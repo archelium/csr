@@ -12,9 +12,9 @@ has no account, login, server, database, analytics, or telemetry.
 - The folder path you choose is saved locally in `csr_config.json` so you don't
   have to pick it again.
 - The game's **telemetry stream** on your own PC (`127.0.0.1:2942`), while you play.
-  Recording it needs one line in your channel's `user.cfg`
-  (`grpc.client.server.enabled = true`). CSR adds it only when you click **Enable**,
-  and keeps a `.csr-bak` copy of the file first.
+  Recording it needs a few lines in your channel's `user.cfg`: the enable switch and a
+  passphrase (`server.game.telemetry.passphrase`). CSR adds them only when you click
+  **Enable**, and keeps a `.csr-bak` copy of the file first. The passphrase stays on your PC.
 
 ## What CSR sends over the internet
 Only to fetch **public game data and artwork** so names and images look right.

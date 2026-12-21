@@ -1441,9 +1441,15 @@ _CHANNEL_DIRS = {}
 #: telemetry index entries no session claimed. Filled by the page build.
 _TLM_UNMATCHED: list = []
 
+# 5.0 reads server.game.telemetry.*, 1.0 (TECH-PREVIEW) reads grpc.client.server.*.
+# Both are written so one user.cfg works on every channel.
 TLM_CFG_LINE = "grpc.client.server.enabled = true"
-_TLM_CFG_RE = re.compile(r"^\s*grpc\.client\.server\.enabled\s*=\s*(true|1)\s*$", re.I)
-_TLM_APPLIED_NAMES = ("GRPC_CLIENT_SERVER_ENABLED", "grpc-client-server-enabled")
+TLM_CFG_LINE_50 = "server.game.telemetry.enabled = 1"
+TLM_PASS_KEY = "server.game.telemetry.passphrase"
+_TLM_CFG_RE = re.compile(
+    r"^\s*(grpc\.client\.server\.enabled\s*=\s*(true|1)|server\.game\.telemetry\.enabled\s*=\s*(true|1))\s*$", re.I)
+_TLM_APPLIED_NAMES = ("GRPC_CLIENT_SERVER_ENABLED", "grpc-client-server-enabled",
+                      "SERVER_GAME_TELEMETRY_ENABLED", "server-game-telemetry-enabled")
 _TLM_APPLIED_LINES = 300
 # the game says at startup whether it started the telemetry service (line ~180)
 _TLM_SERVICE_ON = ("Service 'sc.game.telemetry.v1.GameTelemetryService' registered",
@@ -1478,6 +1484,19 @@ def _user_cfg_has_line(path):
             return any(_TLM_CFG_RE.match(ln) for ln in fh)
     except OSError:
         return False
+
+
+def _user_cfg_passphrase(path):
+    """The value of server.game.telemetry.passphrase in user.cfg, or None."""
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as fh:
+            for ln in fh:
+                m = re.match(r"^\s*server\.game\.telemetry\.passphrase\s*=\s*(\S.*?)\s*$", ln, re.I)
+                if m:
+                    return m.group(1)
+    except OSError:
+        pass
+    return None
 
 
 def user_cfg_state(channel_dir):
@@ -1516,15 +1535,23 @@ def user_cfg_state(channel_dir):
 
 
 def enable_user_cfg(channel_dir):
-    """Append the telemetry line to the channel's user.cfg. Every other line is kept and
-    the old file is copied to user.cfg.csr-bak first. An existing backup is kept, so it
-    always holds the file from before CSR first touched it. The game reads user.cfg only at
+    """Add the telemetry lines to the channel's user.cfg: the enable switch for 5.0 and 1.0,
+    and a passphrase CSR makes when there is none. Every other line is kept and the old
+    file is copied to user.cfg.csr-bak first. An existing backup is kept, so it always
+    holds the file from before CSR first touched it. The game reads user.cfg only at
     launch, so this is safe while it runs. Returns (ok, message)."""
     if not channel_dir or not os.path.isdir(channel_dir):
         return False, "No folder for that channel."
     path = os.path.join(channel_dir, "user.cfg")
-    if _user_cfg_has_line(path):
+    has_on = _user_cfg_has_line(path)
+    has_pass = _user_cfg_passphrase(path) is not None
+    if has_on and has_pass:
         return True, "Already in user.cfg."
+    add_lines = []
+    if not has_on:
+        add_lines += [TLM_CFG_LINE_50, TLM_CFG_LINE]
+    if not has_pass:
+        add_lines.append(f"{TLM_PASS_KEY} = {secrets.token_urlsafe(24)}")
     try:
         data = b""
         if os.path.isfile(path):
@@ -1532,7 +1559,7 @@ def enable_user_cfg(channel_dir):
                 data = fh.read()
             if not os.path.exists(path + ".csr-bak"):
                 shutil.copy2(path, path + ".csr-bak")
-        add = (TLM_CFG_LINE + "\r\n").encode("utf-8")
+        add = "".join(ln + "\r\n" for ln in add_lines).encode("utf-8")
         if data and not data.endswith(b"\n"):
             add = b"\r\n" + add
         with open(path, "ab") as fh:

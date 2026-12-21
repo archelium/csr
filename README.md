@@ -241,8 +241,8 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   The card's Turn on button adds it.
 - **Turn it on** in the Telemetry section of **💾 Backup & Transfer** (or **Telemetry
   settings** in the Kestrel K-7 drawer). **Enable** adds
-  `grpc.client.server.enabled = true` to your channel's user.cfg and keeps a `.csr-bak`
-  backup. It takes effect on the next game launch.
+  the telemetry lines to your channel's user.cfg: `server.game.telemetry.enabled = 1`,
+  a passphrase CSR makes, and the 1.0 line. It keeps a `.csr-bak` backup. It takes effect on the next game launch.
 - **Disk use** per hour of play: Full 1.7 MB, Normal 0.4 MB, Light 0.1 MB. Keep
   recordings forever, 1 year, 3 months or 1 month. **Space limit** caps the total at
   1 GB by default, oldest deleted first. Career stats from deleted recordings stay.
