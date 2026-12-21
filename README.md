@@ -13,7 +13,7 @@ weapons, shields and hull in your seat, vitals and loadout on foot, contracts an
 notices from the log. Click **Kestrel K-7** at the top of the sidebar and scan the QR
 code. See [Telemetry](#telemetry).
 
-**Patch coverage — tested on 4.1 → 4.10.3** (November 2026). CSR reads the version out of each
+**Patch coverage — tested on 4.1 → 4.10.3** (November 2026). On 5.0 LIVE, telemetry and contracts are checked in game (December 2026). CSR reads the version out of each
 log rather than working from a fixed list, so **older patches will often work too**, and
 newer ones should. Neither is tested: Star Citizen changes its log format between
 builds, so expect gaps or misparsed figures outside that range — and please
@@ -122,12 +122,12 @@ CSR is portable, so updating is just **replace the exe**:
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
 belt-and-braces backup first, open CSR and use **💾 Backup & transfer → Export**.
 
-What happens on your first run of v2.0.0-beta.2, depending on where you're coming from:
+What happens on your first run of v2.0.0-beta.3, depending on where you're coming from:
 
 | Coming from | What to expect |
 |---|---|
 | **v1.0.0** | v1.0.0 kept no archive, so your history is rebuilt from whatever logs you still have. If your saved folder was `…\StarCitizen\LIVE`, CSR now finds `PTU` and `TECH-PREVIEW` beside it on its own — **no need to re-pick a folder** — and a **Channel** dropdown appears if it finds any. |
-| **v1.1.0 – v2.0.0-beta** | Your archive carries over untouched. |
+| **v1.1.0 – v2.0.0-beta.2** | Your archive carries over untouched. Logs are re-read once (a minute or so). |
 | **Any earlier version** | The first scan re-reads **every** log (a minute or so). This is deliberate: each release fixes parsing bugs or extracts new data, so nothing older is trusted. It happens once — after that CSR starts, and refreshes, in about a second. |
 
 Coming from **v1.2.0** specifically, the first run also *moves* some existing numbers,
