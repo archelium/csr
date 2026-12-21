@@ -60,12 +60,12 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.2"
+CSR_VERSION = "2.0.0-beta.3"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 27
+PARSER_VERSION = 28
 
 
 # --------------------------------------------------------------------------- #
@@ -1441,9 +1441,15 @@ _CHANNEL_DIRS = {}
 #: telemetry index entries no session claimed. Filled by the page build.
 _TLM_UNMATCHED: list = []
 
+# 5.0 reads server.game.telemetry.*, 1.0 (TECH-PREVIEW) reads grpc.client.server.*.
+# Both are written so one user.cfg works on every channel. 5.0 also has the switch in its
+# Options menu (saved in the profile) and makes its own passphrase, so CSR writes none.
 TLM_CFG_LINE = "grpc.client.server.enabled = true"
-_TLM_CFG_RE = re.compile(r"^\s*grpc\.client\.server\.enabled\s*=\s*(true|1)\s*$", re.I)
-_TLM_APPLIED_NAMES = ("GRPC_CLIENT_SERVER_ENABLED", "grpc-client-server-enabled")
+TLM_CFG_LINE_50 = "server.game.telemetry.enabled = 1"
+_TLM_CFG_RE_10 = re.compile(r"^\s*grpc\.client\.server\.enabled\s*=\s*(true|1)\s*$", re.I)
+_TLM_CFG_RE_50 = re.compile(r"^\s*server\.game\.telemetry\.enabled\s*=\s*(true|1)\s*$", re.I)
+_TLM_APPLIED_NAMES = ("GRPC_CLIENT_SERVER_ENABLED", "grpc-client-server-enabled",
+                      "SERVER_GAME_TELEMETRY_ENABLED", "server-game-telemetry-enabled")
 _TLM_APPLIED_LINES = 300
 # the game says at startup whether it started the telemetry service (line ~180)
 _TLM_SERVICE_ON = ("Service 'sc.game.telemetry.v1.GameTelemetryService' registered",
@@ -1472,25 +1478,31 @@ def tlm_channel_now():
     return (best[1], best[2]) if best else None
 
 
-def _user_cfg_has_line(path):
+def _user_cfg_lines(path):
+    """(1.0 enable line present, 5.0 enable line present) in a user.cfg."""
     try:
         with open(path, encoding="utf-8-sig", errors="replace") as fh:
-            return any(_TLM_CFG_RE.match(ln) for ln in fh)
+            lines = fh.readlines()
     except OSError:
-        return False
+        return False, False
+    return (any(_TLM_CFG_RE_10.match(ln) for ln in lines),
+            any(_TLM_CFG_RE_50.match(ln) for ln in lines))
 
 
 def user_cfg_state(channel_dir):
-    """{"line": user.cfg turns the telemetry port on, "applied": the game launched after
-    user.cfg last changed and its Game.log names the setting in its first lines,
-    "service": True when that log shows the game started its telemetry service, False when
-    it says it started none, None when the log doesn't say}."""
-    out = {"line": False, "applied": False, "service": None}
+    """{"line": user.cfg has a telemetry enable line (either version), "line50": it has the
+    5.0 one, "game": Game Telemetry in the game's own options (None without a profile),
+    "applied": the game launched after user.cfg last changed and its Game.log names the
+    setting in its first lines, "service": True when that log shows the game started its
+    telemetry service, False when it says it started none, None when the log doesn't say}."""
+    out = {"line": False, "line50": False, "game": None, "applied": False, "service": None}
     if not channel_dir:
         return out
     cfg = os.path.join(channel_dir, "user.cfg")
     log = os.path.join(channel_dir, "Game.log")
-    out["line"] = _user_cfg_has_line(cfg)
+    has10, has50 = _user_cfg_lines(cfg)
+    out["line"], out["line50"] = has10 or has50, has50
+    out["game"] = sc_telemetry.read_profile(channel_dir)["enabled"]
     try:
         cfg_mt = os.path.getmtime(cfg)
     except OSError:
@@ -1516,14 +1528,17 @@ def user_cfg_state(channel_dir):
 
 
 def enable_user_cfg(channel_dir):
-    """Append the telemetry line to the channel's user.cfg. Every other line is kept and
-    the old file is copied to user.cfg.csr-bak first. An existing backup is kept, so it
-    always holds the file from before CSR first touched it. The game reads user.cfg only at
+    """Add the telemetry enable lines for 5.0 and 1.0 to the channel's user.cfg, each one
+    only when it's missing. No passphrase: the game makes its own. Every other line is kept and the old
+    file is copied to user.cfg.csr-bak first. An existing backup is kept, so it always
+    holds the file from before CSR first touched it. The game reads user.cfg only at
     launch, so this is safe while it runs. Returns (ok, message)."""
     if not channel_dir or not os.path.isdir(channel_dir):
         return False, "No folder for that channel."
     path = os.path.join(channel_dir, "user.cfg")
-    if _user_cfg_has_line(path):
+    has10, has50 = _user_cfg_lines(path)
+    add_lines = ([] if has50 else [TLM_CFG_LINE_50]) + ([] if has10 else [TLM_CFG_LINE])
+    if not add_lines:
         return True, "Already in user.cfg."
     try:
         data = b""
@@ -1532,7 +1547,7 @@ def enable_user_cfg(channel_dir):
                 data = fh.read()
             if not os.path.exists(path + ".csr-bak"):
                 shutil.copy2(path, path + ".csr-bak")
-        add = (TLM_CFG_LINE + "\r\n").encode("utf-8")
+        add = "".join(ln + "\r\n" for ln in add_lines).encode("utf-8")
         if data and not data.endswith(b"\n"):
             add = b"\r\n" + add
         with open(path, "ab") as fh:
@@ -4206,7 +4221,11 @@ def scan_log(path):
     contracts_acc = Counter()          # contract display name -> accepted
     contracts_done = Counter()         # contract display name -> completed
     contracts_failed = Counter()
-    hud_n = 0                          # HUD notifications seen at all (era detection)
+    acc_title = {}                     # mission id -> title from its Contract Accepted notice
+    end_title = {}                     # mission id -> title from the bare notice after <EndMission> (5.0)
+    end_wait = set()                   # ended mission ids still waiting for that notice
+    notice_end = set()                 # mission ids a "Contract Complete/Failed:" notice already counted
+    hud_n = 0                         # HUD notifications seen at all (era detection)
     pu_joins = []                      # times the client finished joining a PU server
     srv_ev = []                        # ("J" joined a server | "F" back to the menu, UTC time)
     fleet_max = 0
@@ -4482,6 +4501,7 @@ def scan_log(path):
                     m = MISSION_RE.search(line)
                     if m:
                         missions[m.group(1)] = m.group(2)
+                        end_wait.add(m.group(1))
                 elif "Received Blueprint:" in line:
                     # one receipt is 2-4 lines (queue, continuation, lifecycle) sharing an id
                     m = BLUEPRINT_RE.search(line)
@@ -4508,6 +4528,13 @@ def scan_log(path):
                     if nm:
                         hud_n += 1
                         txt = _notif_clean(nm.group(1))
+                        if end_wait and "Objective" not in txt:
+                            # 5.0 announces a finished contract by its bare title
+                            mo = NOTIF_MISSION_RE.search(line)
+                            if mo and mo.group(1) in end_wait:
+                                end_wait.discard(mo.group(1))
+                                if not CONTRACT_NOTIF_RE.match(txt):
+                                    end_title[mo.group(1)] = txt
                         if txt.startswith("Hangar Request Completed"):
                             hangars += 1
                         elif txt.startswith("Entering Armistice Zone"):
@@ -4524,6 +4551,12 @@ def scan_log(path):
                                     (contracts_acc if cm.group(1) == "Accepted" else
                                      contracts_done if cm.group(1) == "Complete" else
                                      contracts_failed)[cm.group(2)] += 1
+                                    mo = NOTIF_MISSION_RE.search(line)
+                                    if mo:
+                                        if cm.group(1) == "Accepted":
+                                            acc_title[mo.group(1)] = cm.group(2)
+                                        else:
+                                            notice_end.add(mo.group(1))
                                 elif txt.startswith("New Objective: Deliver "):
                                     hm = HAUL_RE.match(txt)
                                     mo = NOTIF_MISSION_RE.search(line)
@@ -4880,6 +4913,12 @@ def scan_log(path):
     _end = parse_dt(last)                      # UTC, like party_open; dt1 is already local
     if party_open and _end and _end > party_open:
         party_secs += min((_end - party_open).total_seconds(), 12 * 3600)
+    # 5.0 dropped the "Contract Complete:" / "Contract Failed:" notices: count by mission id
+    for mid, st in missions.items():
+        if st in ("Complete", "Fail") and mid not in notice_end:
+            title = end_title.get(mid) or acc_title.get(mid)
+            if title:
+                (contracts_done if st == "Complete" else contracts_failed)[title] += 1
     haul_scu = haul_lost = haul_runs = haul_max = 0
     haul_com, haul_dest, _per = Counter(), Counter(), Counter()
     for (mid, _oid), (n, com, dest) in haul_obj.items():
@@ -12487,7 +12526,8 @@ function tlmLine(t){
   if(!t||t.state==='idle') return '';
   if(t.state==='live') return t.file?'recording':(t.reason==='write'?"can't write the file":'live, not recording');
   if(t.state==='waiting') return 'waiting for the game';
-  if(t.state==='off') return t.reason==='schema'?'no schema':(t.reason==='other'?'recording in another CSR window':'off in the game');
+  if(t.state==='off') return t.reason==='schema'?'no schema':(t.reason==='other'?'recording in another CSR window'
+    :t.reason==='pass'?'game refused the connection':'off in the game');
   return '';
 }
 var LAST_WATCH=null;
@@ -13785,7 +13825,9 @@ function tlmRecText(r,chs){
   if(r.state==='waiting') return 'Waiting for the game';
   if(r.state==='off'&&r.reason==='port'&&ch.service===false) return 'This game build started no telemetry service';
   if(r.state==='off') return r.reason==='schema' ? 'No telemetry schema for this game build.'
-    : r.reason==='other' ? 'Recording in another CSR window.' : 'Telemetry off in the game';
+    : r.reason==='other' ? 'Recording in another CSR window.'
+    : r.reason==='pass' ? 'Game refused the connection. Turn on Game Telemetry in Options > Comms, FOIP, VR & Head Tracking.'
+    : 'Telemetry off in the game';
   return 'Game not running';
 }
 function tlmErr(t){ const e=$('#tlmErr'); if(e) e.textContent=t||''; }
@@ -13804,13 +13846,15 @@ function tlmRenderChannels(chs){
   box.textContent='';
   Object.keys(chs||{}).forEach(lab=>{
     const c=chs[lab]||{};
-    const t=c.line&&c.applied&&c.service===false?'Enabled, but this game build started no telemetry service'
-      :c.line&&c.applied?'Enabled in user.cfg':(c.line?'Enabled. Applies on next game launch.':'Disabled in user.cfg');
+    const t=c.game===true?'On in the game options'
+      :c.line&&c.applied&&c.service===false?'Enabled, but this game build started no telemetry service'
+      :c.line50&&c.applied?'Enabled in user.cfg':(c.line50?'Enabled. Applies on next game launch.'
+      :c.line?'Old setting only. Enable again for 5.0.':'Disabled in user.cfg');
     const row=document.createElement('div'); row.className='tlmrow';
     const n=document.createElement('span'); n.className='tlml'; n.textContent=lab;
     const m=document.createElement('span'); m.textContent=t;
     row.append(n,m);
-    if(!c.line){
+    if(!c.line50&&c.game!==true){
       const b=document.createElement('button');
       b.className='mbtn ghost tlmbtn'; b.id='tlmEnable-'+lab; b.textContent='Enable';
       b.onclick=()=>confirmBtn(b,'Confirm',()=>{
