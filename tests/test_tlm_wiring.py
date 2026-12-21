@@ -1,6 +1,7 @@
 """Telemetry wiring in sc_stats: config helpers, user.cfg, settings validation, channel pick."""
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -11,6 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_stats  # noqa: E402
 
 LINE = "grpc.client.server.enabled = true"
+LINE_50 = "server.game.telemetry.enabled = 1"
+PASS_RE = re.compile(rb"^server\.game\.telemetry\.passphrase = \S{16,}\r\n$", re.M)
 BOM = bytes([0xEF, 0xBB, 0xBF])
 
 
@@ -192,7 +195,7 @@ class UserCfgTests(_TmpDir):
 
     def test_user_cfg_state_bom(self):
         with open(os.path.join(self.tmp, "user.cfg"), "wb") as fh:
-            fh.write(b"\xef\xbb\xbf" + LINE.encode() + b"\r\n")
+            fh.write(b"\xef\xbb\xbf" + LINE.encode() + b"\r\nserver.game.telemetry.passphrase = abc\r\n")
         self.assertTrue(sc_stats.user_cfg_state(self.tmp)["line"])
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
         self.assertTrue(ok)
@@ -217,7 +220,10 @@ class UserCfgTests(_TmpDir):
         self.assertTrue(ok, msg)
         with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
             data = fh.read()
-        self.assertEqual(data, original + (LINE + "\r\n").encode())
+        self.assertTrue(data.startswith(original))
+        tail = data[len(original):]
+        self.assertIn((LINE_50 + "\r\n" + LINE + "\r\n").encode(), tail)
+        self.assertRegex(tail, PASS_RE)
         with open(os.path.join(self.tmp, "user.cfg.csr-bak"), "rb") as fh:
             self.assertEqual(fh.read(), original)
         self.assertTrue(sc_stats.user_cfg_state(self.tmp)["line"])
@@ -228,10 +234,13 @@ class UserCfgTests(_TmpDir):
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
         self.assertTrue(ok)
         with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
-            self.assertEqual(fh.read(), b"g_language = english\r\n" + (LINE + "\r\n").encode())
+            data = fh.read()
+        self.assertTrue(data.startswith(b"g_language = english\r\n" + (LINE_50 + "\r\n").encode()))
+        self.assertRegex(data, PASS_RE)
 
     def test_enable_user_cfg_noop_when_present(self):
-        original = ("g_language = english\r\n" + LINE + "\r\n").encode()
+        original = ("g_language = english\r\n" + LINE + "\r\n"
+                    "server.game.telemetry.passphrase = abcdefghijklmnop\r\n").encode()
         with open(os.path.join(self.tmp, "user.cfg"), "wb") as fh:
             fh.write(original)
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
@@ -240,11 +249,25 @@ class UserCfgTests(_TmpDir):
             self.assertEqual(fh.read(), original)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "user.cfg.csr-bak")))
 
+    def test_enable_user_cfg_adds_passphrase_when_missing(self):
+        with open(os.path.join(self.tmp, "user.cfg"), "wb") as fh:
+            fh.write((LINE + "\r\n").encode())
+        ok, _ = sc_stats.enable_user_cfg(self.tmp)
+        self.assertTrue(ok)
+        with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
+            data = fh.read()
+        self.assertTrue(data.startswith((LINE + "\r\n").encode()))
+        self.assertRegex(data, PASS_RE)
+        key = re.search(rb"passphrase = (\S+)", data).group(1).decode()
+        self.assertEqual(sc_stats._user_cfg_passphrase(os.path.join(self.tmp, "user.cfg")), key)
+
     def test_enable_user_cfg_creates_file(self):
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
         self.assertTrue(ok)
         with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
-            self.assertEqual(fh.read(), (LINE + "\r\n").encode())
+            data = fh.read()
+        self.assertTrue(data.startswith((LINE_50 + "\r\n" + LINE + "\r\n").encode()))
+        self.assertRegex(data, PASS_RE)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "user.cfg.csr-bak")))
 
     def test_enable_user_cfg_no_folder(self):

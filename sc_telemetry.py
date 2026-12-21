@@ -1,7 +1,9 @@
 """Star Citizen game-telemetry stream: protobuf decode, schema from the exe, gRPC client.
 
 Stdlib only. The game serves sc.game.telemetry.v1.GameTelemetryService on 127.0.0.1:2942
-(cleartext HTTP/2) when user.cfg has `grpc.client.server.enabled = true`.
+(cleartext HTTP/2) when user.cfg has `server.game.telemetry.enabled = 1` (5.0) or
+`grpc.client.server.enabled = true` (1.0). From 5.0 every call sends the passphrase from
+user.cfg (`server.game.telemetry.passphrase`) as `authorization: Bearer <passphrase>`.
 
 Field names come from the FileDescriptorProtos compiled into StarCitizen.exe, so a patch
 that adds or renumbers fields needs no code change here.
@@ -349,7 +351,7 @@ def _hpack_str(s):
     return _hpack_int(len(b), 7, 0) + b
 
 
-def _request_headers(authority, path):
+def _request_headers(authority, path, passphrase=None):
     # Literal header fields without indexing, no Huffman. Static-table names where they exist.
     h = bytes([0x83, 0x86])                       # :method POST, :scheme http
     h += _hpack_int(4, 4, 0) + _hpack_str(path)   # :path
@@ -357,14 +359,31 @@ def _request_headers(authority, path):
     h += _hpack_int(31, 4, 0) + _hpack_str("application/grpc")
     for k, v in (("te", "trailers"), ("user-agent", "csr-telemetry")):
         h += b"\x00" + _hpack_str(k) + _hpack_str(v)
+    if passphrase:                                # 5.0: every call carries the passphrase
+        h += b"\x00" + _hpack_str("authorization") + _hpack_str("Bearer " + passphrase)
     return h
+
+
+def read_passphrase(channel_dir):
+    """server.game.telemetry.passphrase from the channel's user.cfg, or None."""
+    if not channel_dir:
+        return None
+    try:
+        with open(os.path.join(channel_dir, "user.cfg"), encoding="utf-8-sig", errors="replace") as fh:
+            for ln in fh:
+                m = re.match(r"^\s*server\.game\.telemetry\.passphrase\s*=\s*(\S.*?)\s*$", ln, re.I)
+                if m:
+                    return m.group(1)
+    except OSError:
+        pass
+    return None
 
 
 class GrpcStream:
     """One server-streaming call. Yields raw gRPC message payloads.
     With read_timeout set, messages() yields None whenever that long passes without data."""
 
-    def __init__(self, host, port, path, request=b"", timeout=5.0, read_timeout=None):
+    def __init__(self, host, port, path, request=b"", timeout=5.0, read_timeout=None, passphrase=None):
         self.sock = socket.create_connection((host, port), timeout=timeout)
         self.sock.settimeout(None)
         self.buf = b""
@@ -372,7 +391,7 @@ class GrpcStream:
         out = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
         out += _frame(SETTINGS, 0, 0, settings)
         out += _frame(WINDOW_UPDATE, 0, 0, struct.pack(">I", BIG_WINDOW - 65535))
-        out += _frame(HEADERS, F_END_HEADERS, 1, _request_headers(f"{host}:{port}", path))
+        out += _frame(HEADERS, F_END_HEADERS, 1, _request_headers(f"{host}:{port}", path, passphrase))
         out += _frame(DATA, F_END_STREAM, 1, b"\x00" + struct.pack(">I", len(request)) + request)
         self.sock.sendall(out)
         self.sock.settimeout(read_timeout)
@@ -911,7 +930,7 @@ class Recorder:
             self._set("waiting", "")
         try:
             stream = GrpcStream(self.host, self.port, STREAM_PATH, timeout=CONNECT_TIMEOUT_S,
-                                read_timeout=POLL_S)
+                                read_timeout=POLL_S, passphrase=read_passphrase(cdir))
         except OSError:
             now = time.monotonic()
             if refused[0] is None:
