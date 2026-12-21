@@ -5,6 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Fixed
+- **Kestrel K-7 on 5.0.**
+  - In a seat the game reports the cabin, not the outside. The card says CABIN, judges
+    the outside by air density only and hides gravity. Outside values show on foot and
+    on EVA.
+  - Quantum travel shows QT, the ETA and the destination. The game's speed reads a flat
+    112 m/s while travelling.
+  - IFCS lights are on or off. 5.0 sends a switched-off mode as empty.
+  - Shields: one ring for bubble ships, the right face on each side for quadrant ships.
+  - G reads 0 when the game leaves it out. Junk G maximums are hidden.
+  - EVA: no air, 0 g and no radiation show as values.
+  - Guns keep their spot on the ship drawing when the game reorders them.
+  - Remote turret consoles and second seats get the right view. A second seat that flies
+    gets the pilot view.
+  - Seats changed are counted from the seat name. 5.0 sometimes skips the seat event.
+  - The map follows the stream's system before Game.log names a place.
+
 ## [2.0.0-beta.3] — 2026-12-21
 
 ### Fixed

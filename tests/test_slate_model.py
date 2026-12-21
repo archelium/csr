@@ -128,6 +128,78 @@ class ModelTests(unittest.TestCase):
                                                   "MAJOR_FLASHING", "OFF", None])["levels"]
         self.assertEqual(out, ["ok", "min", "min", "maj", "maj", "off", "off"])
 
+    # ---- LIVE 5.0.205 frames from the first 5.0 session (2026-12-21), name and wallet scrubbed ----
+    def live50(self, name, **kw):
+        with open(os.path.join(FIX, "live50_frames.json"), encoding="utf-8") as fh:
+            return self.run_model(payload(json.load(fh)[name], **kw))["model"]
+
+    def test_50_seat_from_name_and_operator_mode(self):
+        self.assertEqual(self.live50("corsair_turret")["seat"], "gunner")
+        # remote turret console: crew_role stays CREW, operator mode says TURRET
+        self.assertEqual(self.live50("galaxy_remote_turret")["seat"], "gunner")
+        # copilot who can't fly: CREW, own guns
+        self.assertEqual(self.live50("corsair_copilot")["seat"], "crew")
+        # second seat that flies when the pilot seat is empty reads PILOT
+        m = self.live50("hornet_copilot")
+        self.assertEqual(m["seat"], "pilot")
+        self.assertEqual(m["seatName"], "ANVL_Hornet_F7CM_Mk2_Seat_Copilot")
+        self.assertIsNone(self.live50("eva")["seatName"])
+
+    def test_50_ifcs_on_is_active(self):
+        off = self.live50("corsair_decoupled")["ifcs"]["ifcs_coupled"]
+        self.assertIs(off["on"], False)
+        self.assertIs(self.live50("ghost_space")["ifcs"]["ifcs_coupled"]["on"], True)
+
+    def test_50_quantum_replaces_speed(self):
+        m = self.live50("galaxy_qt")
+        self.assertIsNone(m["flight"]["speed"])          # the game sends a flat 112 m/s while travelling
+        q = m["flight"]["quantum"]
+        self.assertEqual((q["state"], q["dest"]), ("traveling", "Nyx I"))
+        self.assertEqual(round(q["eta"]), 119)
+        self.assertAlmostEqual(q["dist"], 33390993606.4, places=0)
+        g = self.live50("ghost_space")["flight"]
+        self.assertEqual(g["quantum"]["state"], "off")
+        self.assertIsNotNone(g["speed"])
+
+    def test_50_g_meter(self):
+        f = self.live50("corsair_decoupled")["flight"]   # g_meter {max: 860.8}: no current = 0 g, max is junk
+        self.assertEqual(f["g"], 0)
+        self.assertIsNone(f["gMax"])
+        f = self.live50("ghost_space")["flight"]
+        self.assertAlmostEqual(f["g"], 1.0003, places=3)
+        self.assertAlmostEqual(f["gMax"], 4.2091, places=3)
+
+    def test_50_seat_readings_are_the_cabin(self):
+        self.assertIs(self.live50("ghost_space")["env"]["cabin"], True)
+        e = self.live50("eva")
+        self.assertIs(e["env"]["cabin"], False)
+        self.assertEqual(e["env"]["temp"], -0.1)
+        self.assertIs(e["env"]["breathable"], False)       # left out = false
+        self.assertEqual(e["vitals"]["gravity"], 0)        # left out = 0
+        self.assertEqual(e["env"]["rad"], 0)
+
+    def test_50_shield_sides(self):
+        q = self.live50("corsair_turret")["shields"]
+        self.assertEqual((q["layout"], q["sides"]), ("quadrant", {"F": 100, "B": 100, "L": 100, "R": 100}))
+        b = self.live50("ghost_space")["shields"]
+        self.assertEqual((b["layout"], b["sides"]), ("bubble", {"F": 100, "B": 100, "L": 100, "R": 100}))
+        snap = {"vehicle": {"state": {"shields": {"faces": [0.1, 0.2, 0.3, 0.4]}}},
+                "actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}}}
+        s = self.run_model(payload(snap))["model"]["shields"]
+        self.assertEqual(s["sides"], {"F": 10, "B": 20, "L": 30, "R": 40})   # SDK order: front, back, left, right
+
+    def test_50_weapons_carry_ids_in_a_stable_order(self):
+        w = self.live50("ghost_space")["weapons"]
+        self.assertEqual(len(w), 6)
+        self.assertTrue(all(x[5] for x in w))
+        keys = [(x[6], x[5]) for x in w]
+        self.assertEqual(keys, sorted(keys))             # by class, then id: same order every frame
+
+    def test_50_place_from_location(self):
+        self.assertEqual(self.live50("eva")["place"], "People's Service Station Lambda")
+        self.assertEqual(self.live50("eva")["system"], "nyx")
+        self.assertEqual(self.live50("galaxy_qt")["place"], "Nyx System")   # in quantum, only the system
+
     def test_events_counted(self):
         p = payload({}, events=[{"t": 1, "type": "ACTOR_DOWNED"}, {"t": 2, "type": "ACTOR_DEAD"},
                                 {"t": 3, "type": "ACTOR_ENTER_SEAT"}, {"t": 4, "type": "ACTOR_ENTER_SEAT"}])
