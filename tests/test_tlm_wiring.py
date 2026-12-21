@@ -10,10 +10,10 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_stats  # noqa: E402
+from tests.test_tlm_auth import write_profile  # noqa: E402
 
 LINE = "grpc.client.server.enabled = true"
 LINE_50 = "server.game.telemetry.enabled = 1"
-PASS_RE = re.compile(rb"^server\.game\.telemetry\.passphrase = \S{16,}\r\n$", re.M)
 BOM = bytes([0xEF, 0xBB, 0xBF])
 
 
@@ -152,9 +152,24 @@ class UserCfgTests(_TmpDir):
         self._cfg("grpc.client.server.enabled = false\n")
         self.assertFalse(sc_stats.user_cfg_state(self.tmp)["line"])
 
+    def test_user_cfg_state_50_line(self):
+        self._cfg(LINE + "\r\n")                  # 4.10 line only: 5.0 telemetry stays off
+        st = sc_stats.user_cfg_state(self.tmp)
+        self.assertTrue(st["line"])
+        self.assertFalse(st["line50"])
+        self._cfg(LINE_50 + "\r\n")
+        self.assertTrue(sc_stats.user_cfg_state(self.tmp)["line50"])
+
+    def test_user_cfg_state_game_profile(self):
+        self.assertIsNone(sc_stats.user_cfg_state(self.tmp)["game"])
+        write_profile(self.tmp, enabled="1")
+        self.assertIs(sc_stats.user_cfg_state(self.tmp)["game"], True)
+        write_profile(self.tmp, enabled="0")
+        self.assertIs(sc_stats.user_cfg_state(self.tmp)["game"], False)
+
     def test_user_cfg_state_missing_files(self):
-        self.assertEqual(sc_stats.user_cfg_state(self.tmp), {"line": False, "applied": False, "service": None})
-        self.assertEqual(sc_stats.user_cfg_state(None), {"line": False, "applied": False, "service": None})
+        self.assertEqual(sc_stats.user_cfg_state(self.tmp), {"line": False, "line50": False, "game": None, "applied": False, "service": None})
+        self.assertEqual(sc_stats.user_cfg_state(None), {"line": False, "line50": False, "game": None, "applied": False, "service": None})
 
     def test_user_cfg_state_applied(self):
         self._log("<boot>\nCVar GRPC_CLIENT_SERVER_ENABLED set\n")
@@ -171,9 +186,11 @@ class UserCfgTests(_TmpDir):
         t = time.time()
         os.utime(log, (t - 600, t - 600))       # log from a launch before the edit
         os.utime(cfg, (t - 60, t - 60))
-        self.assertEqual(sc_stats.user_cfg_state(self.tmp), {"line": True, "applied": False, "service": None})
+        self.assertEqual(sc_stats.user_cfg_state(self.tmp), {"line": True, "line50": False, "game": None,
+                                                           "applied": False, "service": None})
         os.utime(log, (t, t))                   # game launched after the edit
-        self.assertEqual(sc_stats.user_cfg_state(self.tmp), {"line": True, "applied": True, "service": None})
+        self.assertEqual(sc_stats.user_cfg_state(self.tmp), {"line": True, "line50": False, "game": None,
+                                                           "applied": True, "service": None})
 
     def test_user_cfg_state_service(self):
         # LIVE 4.10: the game registers the telemetry service at startup
@@ -195,8 +212,8 @@ class UserCfgTests(_TmpDir):
 
     def test_user_cfg_state_bom(self):
         with open(os.path.join(self.tmp, "user.cfg"), "wb") as fh:
-            fh.write(b"\xef\xbb\xbf" + LINE.encode() + b"\r\nserver.game.telemetry.passphrase = abc\r\n")
-        self.assertTrue(sc_stats.user_cfg_state(self.tmp)["line"])
+            fh.write(b"\xef\xbb\xbf" + LINE_50.encode() + b"\r\n" + LINE.encode() + b"\r\n")
+        self.assertTrue(sc_stats.user_cfg_state(self.tmp)["line50"])
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
         self.assertTrue(ok)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "user.cfg.csr-bak")))
@@ -220,13 +237,17 @@ class UserCfgTests(_TmpDir):
         self.assertTrue(ok, msg)
         with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
             data = fh.read()
-        self.assertTrue(data.startswith(original))
-        tail = data[len(original):]
-        self.assertIn((LINE_50 + "\r\n" + LINE + "\r\n").encode(), tail)
-        self.assertRegex(tail, PASS_RE)
+        self.assertEqual(data, original + (LINE_50 + "\r\n" + LINE + "\r\n").encode())
         with open(os.path.join(self.tmp, "user.cfg.csr-bak"), "rb") as fh:
             self.assertEqual(fh.read(), original)
-        self.assertTrue(sc_stats.user_cfg_state(self.tmp)["line"])
+        st = sc_stats.user_cfg_state(self.tmp)
+        self.assertTrue(st["line"] and st["line50"])
+
+    def test_enable_user_cfg_writes_no_passphrase(self):
+        ok, _ = sc_stats.enable_user_cfg(self.tmp)
+        self.assertTrue(ok)
+        with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
+            self.assertNotIn(b"passphrase", fh.read())
 
     def test_enable_user_cfg_no_trailing_newline(self):
         with open(os.path.join(self.tmp, "user.cfg"), "wb") as fh:
@@ -234,13 +255,10 @@ class UserCfgTests(_TmpDir):
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
         self.assertTrue(ok)
         with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
-            data = fh.read()
-        self.assertTrue(data.startswith(b"g_language = english\r\n" + (LINE_50 + "\r\n").encode()))
-        self.assertRegex(data, PASS_RE)
+            self.assertEqual(fh.read(), b"g_language = english\r\n" + (LINE_50 + "\r\n" + LINE + "\r\n").encode())
 
     def test_enable_user_cfg_noop_when_present(self):
-        original = ("g_language = english\r\n" + LINE + "\r\n"
-                    "server.game.telemetry.passphrase = abcdefghijklmnop\r\n").encode()
+        original = ("g_language = english\r\n" + LINE_50 + "\r\n" + LINE + "\r\n").encode()
         with open(os.path.join(self.tmp, "user.cfg"), "wb") as fh:
             fh.write(original)
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
@@ -249,25 +267,21 @@ class UserCfgTests(_TmpDir):
             self.assertEqual(fh.read(), original)
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "user.cfg.csr-bak")))
 
-    def test_enable_user_cfg_adds_passphrase_when_missing(self):
+    def test_enable_user_cfg_adds_50_line_to_410_cfg(self):
+        # beta.2 wrote only the 4.10 line, which doesn't turn on 5.0 telemetry
+        original = ("g_language = english\r\n" + LINE + "\r\n").encode()
         with open(os.path.join(self.tmp, "user.cfg"), "wb") as fh:
-            fh.write((LINE + "\r\n").encode())
+            fh.write(original)
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
         self.assertTrue(ok)
         with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
-            data = fh.read()
-        self.assertTrue(data.startswith((LINE + "\r\n").encode()))
-        self.assertRegex(data, PASS_RE)
-        key = re.search(rb"passphrase = (\S+)", data).group(1).decode()
-        self.assertEqual(sc_stats._user_cfg_passphrase(os.path.join(self.tmp, "user.cfg")), key)
+            self.assertEqual(fh.read(), original + (LINE_50 + "\r\n").encode())
 
     def test_enable_user_cfg_creates_file(self):
         ok, _ = sc_stats.enable_user_cfg(self.tmp)
         self.assertTrue(ok)
         with open(os.path.join(self.tmp, "user.cfg"), "rb") as fh:
-            data = fh.read()
-        self.assertTrue(data.startswith((LINE_50 + "\r\n" + LINE + "\r\n").encode()))
-        self.assertRegex(data, PASS_RE)
+            self.assertEqual(fh.read(), (LINE_50 + "\r\n" + LINE + "\r\n").encode())
         self.assertFalse(os.path.exists(os.path.join(self.tmp, "user.cfg.csr-bak")))
 
     def test_enable_user_cfg_no_folder(self):

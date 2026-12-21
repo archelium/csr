@@ -148,6 +148,48 @@ class RecorderTests(unittest.TestCase):
         self.assertLessEqual(len(attempts), 25)
         self.assertEqual(out.getvalue() + err.getvalue(), "")
 
+    def test_refused_passphrase_is_off_pass(self):
+        rig = Rig(self)
+
+        class Refusing:                 # what the game does without the right passphrase
+            def __init__(self, *a, **k):
+                pass
+
+            def messages(self):
+                raise tlm.GrpcStatusError(16, "Missing or wrong telemetry passphrase.")
+                yield  # noqa
+
+            def close(self):
+                pass
+
+        with mock.patch.object(tlm, "GrpcStream", Refusing):
+            rec = rig.make(free_port())
+            rec.start()
+            self.assertTrue(wait_for(lambda: rec.status()["reason"] == "pass", 1.0))
+            self.assertEqual(rec.status()["state"], "off")
+            time.sleep(0.2)             # stays put across retries, no flicker to waiting
+            self.assertEqual((rec.status()["state"], rec.status()["reason"]), ("off", "pass"))
+            rec.stop()
+
+    def test_passphrase_from_profile_is_sent(self):
+        rig = Rig(self)
+        d = os.path.join(rig.chan, "USER", "client", "0", "Profiles", "default")
+        os.makedirs(d)
+        with open(os.path.join(d, "attributes.xml"), "w", encoding="utf-8") as fh:
+            fh.write('<Attr name="GameTelemetryPassphrase" value="Prof-Pass"/>\n')
+        seen = []
+
+        def capture(*a, **k):
+            seen.append(k.get("passphrase"))
+            raise ConnectionRefusedError("refused")
+
+        with mock.patch.object(tlm, "GrpcStream", capture):
+            rec = rig.make(free_port())
+            rec.start()
+            self.assertTrue(wait_for(lambda: seen, 1.0))
+            rec.stop()
+        self.assertEqual(seen[0], "Prof-Pass")
+
     def test_waiting_then_live(self):
         rig = Rig(self)
         port = free_port()

@@ -8,6 +8,11 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [Unreleased]
 
 ### Fixed
+- **Telemetry on 5.0.** CSR sends the game's telemetry passphrase, read from your game
+  profile. Turn on Game Telemetry in Options > Comms, FOIP, VR & Head Tracking, or click
+  **Enable**. Enable now adds the 5.0 line to a user.cfg that only has the 4.10 one.
+- **"Game refused the connection"** shows when Game Telemetry is off or the passphrase
+  changed.
 - **Contracts done on 5.0.** The game no longer shows "Contract Complete:" in front of the
   title. The Contracts list on Missions now counts it from the mission's end. Logs are
   re-read once on the next start.

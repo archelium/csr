@@ -1442,12 +1442,12 @@ _CHANNEL_DIRS = {}
 _TLM_UNMATCHED: list = []
 
 # 5.0 reads server.game.telemetry.*, 1.0 (TECH-PREVIEW) reads grpc.client.server.*.
-# Both are written so one user.cfg works on every channel.
+# Both are written so one user.cfg works on every channel. 5.0 also has the switch in its
+# Options menu (saved in the profile) and makes its own passphrase, so CSR writes none.
 TLM_CFG_LINE = "grpc.client.server.enabled = true"
 TLM_CFG_LINE_50 = "server.game.telemetry.enabled = 1"
-TLM_PASS_KEY = "server.game.telemetry.passphrase"
-_TLM_CFG_RE = re.compile(
-    r"^\s*(grpc\.client\.server\.enabled\s*=\s*(true|1)|server\.game\.telemetry\.enabled\s*=\s*(true|1))\s*$", re.I)
+_TLM_CFG_RE_10 = re.compile(r"^\s*grpc\.client\.server\.enabled\s*=\s*(true|1)\s*$", re.I)
+_TLM_CFG_RE_50 = re.compile(r"^\s*server\.game\.telemetry\.enabled\s*=\s*(true|1)\s*$", re.I)
 _TLM_APPLIED_NAMES = ("GRPC_CLIENT_SERVER_ENABLED", "grpc-client-server-enabled",
                       "SERVER_GAME_TELEMETRY_ENABLED", "server-game-telemetry-enabled")
 _TLM_APPLIED_LINES = 300
@@ -1478,38 +1478,31 @@ def tlm_channel_now():
     return (best[1], best[2]) if best else None
 
 
-def _user_cfg_has_line(path):
+def _user_cfg_lines(path):
+    """(1.0 enable line present, 5.0 enable line present) in a user.cfg."""
     try:
         with open(path, encoding="utf-8-sig", errors="replace") as fh:
-            return any(_TLM_CFG_RE.match(ln) for ln in fh)
+            lines = fh.readlines()
     except OSError:
-        return False
-
-
-def _user_cfg_passphrase(path):
-    """The value of server.game.telemetry.passphrase in user.cfg, or None."""
-    try:
-        with open(path, encoding="utf-8-sig", errors="replace") as fh:
-            for ln in fh:
-                m = re.match(r"^\s*server\.game\.telemetry\.passphrase\s*=\s*(\S.*?)\s*$", ln, re.I)
-                if m:
-                    return m.group(1)
-    except OSError:
-        pass
-    return None
+        return False, False
+    return (any(_TLM_CFG_RE_10.match(ln) for ln in lines),
+            any(_TLM_CFG_RE_50.match(ln) for ln in lines))
 
 
 def user_cfg_state(channel_dir):
-    """{"line": user.cfg turns the telemetry port on, "applied": the game launched after
-    user.cfg last changed and its Game.log names the setting in its first lines,
-    "service": True when that log shows the game started its telemetry service, False when
-    it says it started none, None when the log doesn't say}."""
-    out = {"line": False, "applied": False, "service": None}
+    """{"line": user.cfg has a telemetry enable line (either version), "line50": it has the
+    5.0 one, "game": Game Telemetry in the game's own options (None without a profile),
+    "applied": the game launched after user.cfg last changed and its Game.log names the
+    setting in its first lines, "service": True when that log shows the game started its
+    telemetry service, False when it says it started none, None when the log doesn't say}."""
+    out = {"line": False, "line50": False, "game": None, "applied": False, "service": None}
     if not channel_dir:
         return out
     cfg = os.path.join(channel_dir, "user.cfg")
     log = os.path.join(channel_dir, "Game.log")
-    out["line"] = _user_cfg_has_line(cfg)
+    has10, has50 = _user_cfg_lines(cfg)
+    out["line"], out["line50"] = has10 or has50, has50
+    out["game"] = sc_telemetry.read_profile(channel_dir)["enabled"]
     try:
         cfg_mt = os.path.getmtime(cfg)
     except OSError:
@@ -1535,23 +1528,18 @@ def user_cfg_state(channel_dir):
 
 
 def enable_user_cfg(channel_dir):
-    """Add the telemetry lines to the channel's user.cfg: the enable switch for 5.0 and 1.0,
-    and a passphrase CSR makes when there is none. Every other line is kept and the old
+    """Add the telemetry enable lines for 5.0 and 1.0 to the channel's user.cfg, each one
+    only when it's missing. No passphrase: the game makes its own. Every other line is kept and the old
     file is copied to user.cfg.csr-bak first. An existing backup is kept, so it always
     holds the file from before CSR first touched it. The game reads user.cfg only at
     launch, so this is safe while it runs. Returns (ok, message)."""
     if not channel_dir or not os.path.isdir(channel_dir):
         return False, "No folder for that channel."
     path = os.path.join(channel_dir, "user.cfg")
-    has_on = _user_cfg_has_line(path)
-    has_pass = _user_cfg_passphrase(path) is not None
-    if has_on and has_pass:
+    has10, has50 = _user_cfg_lines(path)
+    add_lines = ([] if has50 else [TLM_CFG_LINE_50]) + ([] if has10 else [TLM_CFG_LINE])
+    if not add_lines:
         return True, "Already in user.cfg."
-    add_lines = []
-    if not has_on:
-        add_lines += [TLM_CFG_LINE_50, TLM_CFG_LINE]
-    if not has_pass:
-        add_lines.append(f"{TLM_PASS_KEY} = {secrets.token_urlsafe(24)}")
     try:
         data = b""
         if os.path.isfile(path):
@@ -12538,7 +12526,8 @@ function tlmLine(t){
   if(!t||t.state==='idle') return '';
   if(t.state==='live') return t.file?'recording':(t.reason==='write'?"can't write the file":'live, not recording');
   if(t.state==='waiting') return 'waiting for the game';
-  if(t.state==='off') return t.reason==='schema'?'no schema':(t.reason==='other'?'recording in another CSR window':'off in the game');
+  if(t.state==='off') return t.reason==='schema'?'no schema':(t.reason==='other'?'recording in another CSR window'
+    :t.reason==='pass'?'game refused the connection':'off in the game');
   return '';
 }
 var LAST_WATCH=null;
@@ -13836,7 +13825,9 @@ function tlmRecText(r,chs){
   if(r.state==='waiting') return 'Waiting for the game';
   if(r.state==='off'&&r.reason==='port'&&ch.service===false) return 'This game build started no telemetry service';
   if(r.state==='off') return r.reason==='schema' ? 'No telemetry schema for this game build.'
-    : r.reason==='other' ? 'Recording in another CSR window.' : 'Telemetry off in the game';
+    : r.reason==='other' ? 'Recording in another CSR window.'
+    : r.reason==='pass' ? 'Game refused the connection. Turn on Game Telemetry in Options > Comms, FOIP, VR & Head Tracking.'
+    : 'Telemetry off in the game';
   return 'Game not running';
 }
 function tlmErr(t){ const e=$('#tlmErr'); if(e) e.textContent=t||''; }
@@ -13855,13 +13846,15 @@ function tlmRenderChannels(chs){
   box.textContent='';
   Object.keys(chs||{}).forEach(lab=>{
     const c=chs[lab]||{};
-    const t=c.line&&c.applied&&c.service===false?'Enabled, but this game build started no telemetry service'
-      :c.line&&c.applied?'Enabled in user.cfg':(c.line?'Enabled. Applies on next game launch.':'Disabled in user.cfg');
+    const t=c.game===true?'On in the game options'
+      :c.line&&c.applied&&c.service===false?'Enabled, but this game build started no telemetry service'
+      :c.line50&&c.applied?'Enabled in user.cfg':(c.line50?'Enabled. Applies on next game launch.'
+      :c.line?'Old setting only. Enable again for 5.0.':'Disabled in user.cfg');
     const row=document.createElement('div'); row.className='tlmrow';
     const n=document.createElement('span'); n.className='tlml'; n.textContent=lab;
     const m=document.createElement('span'); m.textContent=t;
     row.append(n,m);
-    if(!c.line){
+    if(!c.line50&&c.game!==true){
       const b=document.createElement('button');
       b.className='mbtn ghost tlmbtn'; b.id='tlmEnable-'+lab; b.textContent='Enable';
       b.onclick=()=>confirmBtn(b,'Confirm',()=>{

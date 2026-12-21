@@ -1,15 +1,17 @@
 """Star Citizen game-telemetry stream: protobuf decode, schema from the exe, gRPC client.
 
 Stdlib only. The game serves sc.game.telemetry.v1.GameTelemetryService on 127.0.0.1:2942
-(cleartext HTTP/2) when user.cfg has `server.game.telemetry.enabled = 1` (5.0) or
-`grpc.client.server.enabled = true` (1.0). From 5.0 every call sends the passphrase from
-user.cfg (`server.game.telemetry.passphrase`) as `authorization: Bearer <passphrase>`.
+(cleartext HTTP/2) when Game Telemetry is on (5.0: the Options toggle or
+`server.game.telemetry.enabled = 1`; 1.0: `grpc.client.server.enabled = true`). From 5.0
+every call sends the passphrase from the game profile as `authorization: Bearer <passphrase>`.
 
 Field names come from the FileDescriptorProtos compiled into StarCitizen.exe, so a patch
 that adds or renumbers fields needs no code change here.
 """
+import glob
 import gzip
 import hashlib
+import html
 import json
 import mmap
 import os
@@ -364,10 +366,53 @@ def _request_headers(authority, path, passphrase=None):
     return h
 
 
+_PROFILE_ATTR_RE = re.compile(r'<Attr\s+name="(GameTelemetry\w+)"\s+value="([^"]*)"')
+
+
+def _profile_file(channel_dir):
+    """The newest USER/client/*/Profiles/*/attributes.xml of a channel, or None."""
+    paths = glob.glob(os.path.join(channel_dir, "USER", "client", "*", "Profiles", "*", "attributes.xml"))
+    best = None
+    for p in paths:
+        try:
+            mt = os.path.getmtime(p)
+        except OSError:
+            continue
+        if best is None or mt > best[0]:
+            best = (mt, p)
+    return best[1] if best else None
+
+
+def read_profile(channel_dir):
+    """The game's own telemetry options (Options > Comms, FOIP, VR & Head Tracking), from
+    the profile's attributes.xml: {"enabled", "actions"} as bools (None without a profile
+    or the attribute) and "passphrase" (None when empty). The game makes the passphrase
+    the first time Game Telemetry is turned on."""
+    out = {"enabled": None, "actions": None, "passphrase": None}
+    path = _profile_file(channel_dir) if channel_dir else None
+    if not path:
+        return out
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            attrs = dict(_PROFILE_ATTR_RE.findall(fh.read()))
+    except OSError:
+        return out
+    if "GameTelemetryEnabled" in attrs:
+        out["enabled"] = attrs["GameTelemetryEnabled"].strip() == "1"
+    if "GameTelemetryTriggerActions" in attrs:
+        out["actions"] = attrs["GameTelemetryTriggerActions"].strip() == "1"
+    out["passphrase"] = html.unescape(attrs.get("GameTelemetryPassphrase", "")).strip() or None
+    return out
+
+
 def read_passphrase(channel_dir):
-    """server.game.telemetry.passphrase from the channel's user.cfg, or None."""
+    """The passphrase the game expects: the one in its profile, else
+    server.game.telemetry.passphrase from the channel's user.cfg, else None."""
     if not channel_dir:
         return None
+    pp = read_profile(channel_dir)["passphrase"]
+    if pp:
+        return pp
     try:
         with open(os.path.join(channel_dir, "user.cfg"), encoding="utf-8-sig", errors="replace") as fh:
             for ln in fh:
@@ -377,6 +422,27 @@ def read_passphrase(channel_dir):
     except OSError:
         pass
     return None
+
+
+# gRPC status codes the game answers with when it won't stream: 16 UNAUTHENTICATED
+# (missing or wrong passphrase), 14 UNAVAILABLE (no passphrase yet, Game Telemetry off).
+REFUSED_CODES = (14, 16)
+
+
+def grpc_status(trailers):
+    """The grpc-status number in a raw trailers block, or None. The game sends it as
+    plain HPACK text."""
+    m = re.search(rb"grpc-status.(\d+)", trailers or b"")
+    return int(m.group(1)) if m else None
+
+
+class GrpcStatusError(ConnectionError):
+    """The game ended the call with a gRPC status."""
+
+    def __init__(self, code, text):
+        super().__init__(f"stream ended by server, grpc-status {code}, trailers: {text!r}")
+        self.code = code
+        self.refused = code in REFUSED_CODES
 
 
 class GrpcStream:
@@ -447,6 +513,9 @@ class GrpcStream:
             elif ftype == HEADERS and stream == 1 and flags & F_END_STREAM:
                 # Trailers. HPACK may be Huffman-coded, show the printable bits.
                 text = re.sub(rb"[^ -~]+", b" ", payload).decode().strip()
+                code = grpc_status(payload)
+                if code is not None:
+                    raise GrpcStatusError(code, text)
                 raise ConnectionError(f"stream ended by server, trailers: {text!r}")
             elif ftype == DATA and stream == 1:
                 if flags & F_PADDED:
@@ -944,10 +1013,14 @@ class Recorder:
         with self._lock:
             self._stream = stream
             self._st["frames"] = 0
-        self._set("waiting", "")
+        if self._st["reason"] != "pass":    # keep a refusal on screen until a frame arrives
+            self._set("waiting", "")
+        refusal = False
         try:
             if not self._stop.is_set():
                 self._read(stream, schema, label, cdir)
+        except GrpcStatusError as e:
+            refusal = e.refused
         except Exception:
             pass
         finally:
@@ -961,6 +1034,9 @@ class Recorder:
         if self.game_running() is False:
             self._set("idle", "", file="", frames=0, streamed=False)
             return IDLE_S
+        if refusal:                         # Game Telemetry off, or the passphrase changed
+            self._set("off", "pass")
+            return RETRY_S
         self._set("waiting", "")
         return RETRY_S
 
