@@ -65,7 +65,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 27
+PARSER_VERSION = 28
 
 
 # --------------------------------------------------------------------------- #
@@ -4206,7 +4206,11 @@ def scan_log(path):
     contracts_acc = Counter()          # contract display name -> accepted
     contracts_done = Counter()         # contract display name -> completed
     contracts_failed = Counter()
-    hud_n = 0                          # HUD notifications seen at all (era detection)
+    acc_title = {}                     # mission id -> title from its Contract Accepted notice
+    end_title = {}                     # mission id -> title from the bare notice after <EndMission> (5.0)
+    end_wait = set()                   # ended mission ids still waiting for that notice
+    notice_end = set()                 # mission ids a "Contract Complete/Failed:" notice already counted
+    hud_n = 0                         # HUD notifications seen at all (era detection)
     pu_joins = []                      # times the client finished joining a PU server
     srv_ev = []                        # ("J" joined a server | "F" back to the menu, UTC time)
     fleet_max = 0
@@ -4482,6 +4486,7 @@ def scan_log(path):
                     m = MISSION_RE.search(line)
                     if m:
                         missions[m.group(1)] = m.group(2)
+                        end_wait.add(m.group(1))
                 elif "Received Blueprint:" in line:
                     # one receipt is 2-4 lines (queue, continuation, lifecycle) sharing an id
                     m = BLUEPRINT_RE.search(line)
@@ -4508,6 +4513,13 @@ def scan_log(path):
                     if nm:
                         hud_n += 1
                         txt = _notif_clean(nm.group(1))
+                        if end_wait and "Objective" not in txt:
+                            # 5.0 announces a finished contract by its bare title
+                            mo = NOTIF_MISSION_RE.search(line)
+                            if mo and mo.group(1) in end_wait:
+                                end_wait.discard(mo.group(1))
+                                if not CONTRACT_NOTIF_RE.match(txt):
+                                    end_title[mo.group(1)] = txt
                         if txt.startswith("Hangar Request Completed"):
                             hangars += 1
                         elif txt.startswith("Entering Armistice Zone"):
@@ -4524,6 +4536,12 @@ def scan_log(path):
                                     (contracts_acc if cm.group(1) == "Accepted" else
                                      contracts_done if cm.group(1) == "Complete" else
                                      contracts_failed)[cm.group(2)] += 1
+                                    mo = NOTIF_MISSION_RE.search(line)
+                                    if mo:
+                                        if cm.group(1) == "Accepted":
+                                            acc_title[mo.group(1)] = cm.group(2)
+                                        else:
+                                            notice_end.add(mo.group(1))
                                 elif txt.startswith("New Objective: Deliver "):
                                     hm = HAUL_RE.match(txt)
                                     mo = NOTIF_MISSION_RE.search(line)
@@ -4880,6 +4898,12 @@ def scan_log(path):
     _end = parse_dt(last)                      # UTC, like party_open; dt1 is already local
     if party_open and _end and _end > party_open:
         party_secs += min((_end - party_open).total_seconds(), 12 * 3600)
+    # 5.0 dropped the "Contract Complete:" / "Contract Failed:" notices: count by mission id
+    for mid, st in missions.items():
+        if st in ("Complete", "Fail") and mid not in notice_end:
+            title = end_title.get(mid) or acc_title.get(mid)
+            if title:
+                (contracts_done if st == "Complete" else contracts_failed)[title] += 1
     haul_scu = haul_lost = haul_runs = haul_max = 0
     haul_com, haul_dest, _per = Counter(), Counter(), Counter()
     for (mid, _oid), (n, com, dest) in haul_obj.items():

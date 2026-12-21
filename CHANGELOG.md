@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Fixed
+- **Contracts done and failed on 5.0.** The game no longer shows "Contract Complete:" or
+  "Contract Failed:" in front of the title. The Contracts list on Missions now counts them
+  from the mission's end. Logs are re-read once on the next start.
+
 ## [2.0.0-beta.2] — 2026-11-26
 
 ### Added
