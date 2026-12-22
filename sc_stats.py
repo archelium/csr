@@ -46,6 +46,7 @@ import tempfile
 import threading
 import urllib.parse
 import zipfile
+import zlib
 import webbrowser
 from collections import defaultdict, Counter, deque
 from datetime import datetime, timedelta, timezone
@@ -65,7 +66,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 29
+PARSER_VERSION = 30
 
 
 # --------------------------------------------------------------------------- #
@@ -859,7 +860,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         if on_seen:
             on_seen()
         try:
-            body = json.dumps(_json_safe(live_payload(_PHONE["live"])), default=str)
+            body = json.dumps(_json_safe(live_payload(_PHONE["live"], urllib.parse.parse_qs(parts.query).get("sv", [None])[0])), default=str)
         except Exception as e:
             self._send(200, json.dumps({"ok": False, "error": str(e)}))
             return
@@ -1096,9 +1097,10 @@ def _slate_gun_names(snapshot, items=()):
     return out
 
 
-def live_payload(live):
-    """The live view's poll: telemetry state, display names for the guns in the frame and
-    the live Game.log state (None when the log can't be read)."""
+def live_payload(live, sv=None):
+    """The live view's poll: telemetry state, display names for the guns in the frame, the
+    live Game.log state (None when the log can't be read) and the known surface places
+    (`sv`: the surface revision the page has, see surface_payload)."""
     data = dict(live())
     try:
         data["log"] = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
@@ -1108,6 +1110,9 @@ def live_payload(live):
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
+    data["surface"] = surface_payload((data["log"] or {}).get("surface"), sv)
+    if data["log"]:
+        data["log"].pop("surface", None)
     return data
 
 
@@ -1171,7 +1176,7 @@ def tlm_api_get(path, live, status, on_seen):
         return None if ship is None else json.dumps(ship)
     if parts.path.endswith("/live"):
         on_seen()
-        data = live_payload(live)
+        data = live_payload(live, urllib.parse.parse_qs(parts.query).get("sv", [None])[0])
     else:
         data = status()
     return json.dumps(_json_safe(data), default=str)
@@ -1512,6 +1517,32 @@ _CHANNEL_DIRS = {}
 
 #: telemetry index entries no session claimed. Filled by the page build.
 _TLM_UNMATCHED: list = []
+
+#: surface places from every archived session, {grid: {name or code: [x, y, z, kind, named]}}.
+#: Filled by the page build, merged with the live log for the slate's SURFACE map.
+_SURFACE: dict = {}
+
+
+def merge_surface(*sources):
+    """One {grid: {key: point}} from several. Later sources win on the same key."""
+    out = {}
+    for src in sources:
+        for grid, pts in (src or {}).items():
+            if isinstance(pts, dict):
+                out.setdefault(grid, {}).update(pts)
+    return out
+
+
+def surface_payload(log_surface=None, sv=None):
+    """The slate's surface places: archive plus the live log, coordinates rounded to 100 m.
+    `grids` is left out when the page already has revision `sv`."""
+    grids = {}
+    for grid, pts in merge_surface(_SURFACE, log_surface).items():
+        grids[grid] = {k: [int(round(p[0], -2)), int(round(p[1], -2)), int(round(p[2], -2)), p[3], 1 if p[4] else 0]
+                       for k, p in pts.items()
+                       if isinstance(p, (list, tuple)) and len(p) >= 5}
+    rev = "%08x" % zlib.crc32(json.dumps(grids, sort_keys=True).encode("utf-8"))
+    return {"rev": rev} if sv == rev else {"rev": rev, "grids": grids}
 
 # 5.0 reads server.game.telemetry.*, 1.0 (TECH-PREVIEW) reads grpc.client.server.*.
 # Both are written so one user.cfg works on every channel. 5.0 also has the switch in its
@@ -4251,6 +4282,7 @@ def scan_log(path):
     injuries = Counter()               # "Severity|Part|Tier" -> notices
     medbed = []                        # (actor, in a ship?, [parts]) per surgery
     places = []                        # (player, location code) per inventory request
+    surface = {}                       # grid -> {name or code: [x, y, z, kind, named]} (5.0 surface places)
     air_open = {}                      # (kind, player) -> [start, helmet off?] while a notice is open
     air_blk = None                     # the open record whose [STAMINA] detail block is being read
     air_spans = []                     # (player, start, end, helmet off?) per closed pair
@@ -4652,6 +4684,10 @@ def scan_log(path):
                                         crew_jumps[qm.group(1)] += 1
                                 elif txt.startswith("CrimeStat Rating Increased"):
                                     crimestat += 1
+                elif sc_livelog.SURF_MARK in line:
+                    pt = sc_livelog.surface_point(line)
+                    if pt:
+                        surface.setdefault(pt[0], {})[pt[1]] = pt[2]
                 elif "<MED BED HEAL>" in line:
                     mb = MEDBED_RE.search(line)
                     if mb:
@@ -5027,7 +5063,7 @@ def scan_log(path):
         "contracts_failed": dict(contracts_failed),
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
-        "places": places_seen, "air": air, "ship_kills": ship_kills, "inv": inv,
+        "places": places_seen, "surface": surface, "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
         "haul_com": dict(haul_com), "haul_dest": dict(haul_dest),
@@ -6586,7 +6622,8 @@ def scan_channels(channels, reuse=None):
 def build_from_sessions(sessions, fresh_profile=False):
     """Bucket already-scanned sessions by their stored channel → per-channel
     datasets. Sessions come from the archive (accumulated) + this run's scan."""
-    global _TLM_UNMATCHED
+    global _TLM_UNMATCHED, _SURFACE
+    _SURFACE = merge_surface(*(s.get("surface") for s in sessions))
     # copies carry `_tlm`, the archive's own dicts stay as they are. Telemetry never
     # fails the page: a bad index leaves the cards out.
     try:

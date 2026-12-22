@@ -37,7 +37,7 @@ class StateTests(unittest.TestCase):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
-                                   "me", "deaths"})
+                                   "me", "deaths", "surface"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0})
         self.assertEqual(st["qt"], {"target": None, "fuel": None, "t": None})
         self.assertIsNone(st["me"])
