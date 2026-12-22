@@ -36,6 +36,7 @@ import sc_slate_meshes  # noqa: E402
 
 BELOW_NORMAL = 0x00004000
 IDLE = 0x00000040
+NORMAL = 0x00000020
 SKIP = {'int', 'interior', 'glow', 'decal', 'decals', 'light', 'lights', 'proxy', 'physics', 'visarea', 'collision',
         'dashboard', 'seat', 'ladder', 'mfd', 'screen', 'holo', 'fx', 'helper', 'occluder', 'audio', 'shield',
         'shields', 'canopy_glass', 'glass', 'flame', 'trail'}
@@ -308,11 +309,11 @@ def main():
     ap.add_argument('--work', default=os.path.join(tempfile.gettempdir(), 'csr-ship-meshes'))
     ap.add_argument('--only', default=None)
     ap.add_argument('--pack-only', action='store_true')
-    ap.add_argument('--priority', choices=('below', 'idle'), default='below')
+    ap.add_argument('--priority', choices=('below', 'idle', 'normal'), default='below')
     ap.add_argument('--no-game-pause', action='store_true', help="keep going while StarCitizen.exe runs")
     ap.add_argument('--worker', default='1/1', help="I/N: this process builds every Nth model, starting at I")
     a = ap.parse_args()
-    prio = IDLE if a.priority == 'idle' else BELOW_NORMAL
+    prio = {'idle': IDLE, 'normal': NORMAL}.get(a.priority, BELOW_NORMAL)
     low_priority(prio)
     wi, wn = (int(x) for x in a.worker.split('/'))
     models = json.load(open(os.path.join(HERE, 'tools', 'ship_models.json'), encoding='utf-8'))
