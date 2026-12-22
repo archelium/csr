@@ -110,6 +110,61 @@ class StateTests(unittest.TestCase):
         self.s.feed(notif("Minor Injury Detected - Right Arm - Tier 3 Injury"), 2)
         self.assertEqual(self.s.state()["injuries"], {"ll": "mod", "ra": "min"})
 
+    def corpse(self, cls, id_="1013422307631"):
+        return (TS + "[Notice] <Adding non kept item [CSCActorCorpseUtils::PopulateItemPortForItemRecoveryEntitlement]> "
+                f"Item '{cls}_{id_} - Class({cls}) - Context(Streamable Runtime-spawned) - Socpak()', Recorded data is: "
+                "Port Name 'Armor_Arms' [Team_ActorFeatures][Actor]")
+
+    def attach(self, cls, port, id_="1"):
+        return TS + f"[Notice] <AttachmentReceived> Player[TestPilot] Attachment[{cls}_{id_}, {cls}, {id_}] Status[persistent] Port[{port}] Elapsed[1.0]"
+
+    def test_your_corpse_clears_injuries_and_counts_a_death(self):
+        # LIVE 5.0.205 (2026-12-22): left arm injury, backspace, then the recovery burst for your own body
+        self.s.feed(self.attach("cds_armor_light_arms_01_03_01", "Armor_Arms"), 1)
+        self.s.feed(notif("Minor Injury Detected - Left arm - Tier 3 Treatment Required"), 2)
+        self.assertEqual(self.s.state()["injuries"], {"la": "min"})
+        for c in ("body_01_noMagicPocket", "cds_armor_light_arms_01_03_01", "thp_light_helmet_01_01_03"):
+            self.s.feed(self.corpse(c), 3)
+        st = self.s.state()
+        self.assertEqual(st["injuries"], {})
+        self.assertEqual(len(st["deaths"]), 1)
+
+    def test_someone_elses_corpse_changes_nothing(self):
+        self.s.feed(self.attach("cds_armor_light_arms_01_03_01", "Armor_Arms"), 1)
+        self.s.feed(notif("Minor Injury Detected - Left arm - Tier 3 Treatment Required"), 2)
+        for c in ("body_01_noMagicPocket", "qrt_utility_heavy_arms_01_04_01"):
+            self.s.feed(self.corpse(c), 3)
+        st = self.s.state()
+        self.assertEqual(st["injuries"], {"la": "min"})
+        self.assertEqual(st["deaths"], [])
+
+    def mission_notif(self, text, mid, oid=""):
+        return (TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "{text}" [1] to queue. '
+                f"New queue size: 1, MissionId: [{mid}], ObjectiveId: [{oid}] [Team_CoreGameplayFeatures][Missions][Comms]")
+
+    def test_respawn_reannounce_keeps_one_contract(self):
+        # LIVE 5.0.205: after a respawn the game sends Contract Accepted again for open contracts
+        mid = "7c3cdfba-2eb1-4273-a957-053f986e9b21"
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery <EM4>[175 Rep]</EM4>: ", mid), 1)
+        self.s.feed(self.mission_notif("New Objective: Recover Lockbox from Killjoy Habs: ", mid, "pickup_1"), 1)
+        self.s.feed(self.mission_notif("Objective Complete: Recover Lockbox from Killjoy Habs: ", mid, "pickup_1"), 2)
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery <EM4>[175 Rep]</EM4>: ", mid), 3)
+        self.s.feed(self.mission_notif("New Objective: Recover Lockbox from Killjoy Habs: ", mid, "pickup_1"), 3)
+        self.s.feed(self.mission_notif("New Objective: Deliver Lockbox To Covalex: ", mid, "drop_1"), 3)
+        cs = self.s.state()["contracts"]
+        self.assertEqual(len(cs), 1)
+        self.assertEqual([o["state"] for o in cs[0]["objectives"]], ["complete", "active"])
+        self.s.feed(TS + f"[Notice] <EndMission> Ending mission for player. MissionId[{mid}] Player[p] PlayerId[1] "
+                    "CompletionType[Complete] Reason[Mission Ended] [Team_MissionFeatures][Missions]", 4)
+        c = self.s.state()["contracts"][0]
+        self.assertEqual(c["status"], "complete")
+        self.assertEqual([o["state"] for o in c["objectives"]], ["complete", "complete"])
+
+    def test_same_contract_name_twice_is_two_contracts(self):
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000001"), 1)
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000002"), 2)
+        self.assertEqual(len(self.s.state()["contracts"]), 2)
+
     def test_kill(self):
         self.s.feed(kill(), 5)
         k = self.s.state()["kills"][-1]

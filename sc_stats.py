@@ -61,7 +61,7 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.7"
+CSR_VERSION = "2.0.0-beta.8"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1087,6 +1087,12 @@ def _slate_gun_names(snapshot, items=()):
                 _SLATE_NAMES.update(json.load(fh).get("names") or {})
         except (OSError, ValueError):
             pass
+        try:        # 5.0 items the wiki doesn't list yet, named from the game files
+            with open(os.path.join(resource_dir(), "sc_item_names_game.json"), encoding="utf-8") as fh:
+                for k, v in (json.load(fh).get("names") or {}).items():
+                    _SLATE_NAMES.setdefault(k, v)
+        except (OSError, ValueError, AttributeError):
+            pass
     out = {}
     guns = [re.sub(r"_\d{6,}$", "", str(w.get("name") or ""))
             for w in (((snapshot or {}).get("weapons") or {}).get("weapons") or [])]
@@ -1134,6 +1140,21 @@ SLATE_LAST_FILE = "slate_last_ship.json"
 SLATE_LAST_SAVE_S = 30
 
 
+def _keep_last_readings(veh, prev):
+    """The game stops sending fuel (and hull) when you power the ship down before leaving the
+    seat. Keep the last values it did send for the same ship. Returns a copy, the frame stays."""
+    veh = json.loads(json.dumps(veh, default=str))
+    state = veh.setdefault("state", {})
+    ins = state.setdefault("flight", {}).setdefault("instruments", {})
+    pins = ((prev.get("flight") or {}).get("instruments") or {})
+    for k in ("hydrogen_fuel", "quantum_fuel"):
+        if ins.get(k) is None and pins.get(k) is not None:
+            ins[k] = pins[k]
+    if state.get("health") is None and prev.get("health") is not None:
+        state["health"] = prev["health"]
+    return veh
+
+
 def _slate_last_ship(snapshot):
     """{"t": epoch, "vehicle": the stream's vehicle block} of the last ship you sat in, or None."""
     st = _SLATE_LAST
@@ -1152,6 +1173,8 @@ def _slate_last_ship(snapshot):
     if cls:
         prev = ((st["data"] or {}).get("vehicle") or {}).get("state") or {}
         now = time.time()
+        if prev.get("class_name") == cls:
+            veh = _keep_last_readings(veh, prev)
         st["data"] = {"t": now, "vehicle": veh}
         if path and (prev.get("class_name") != cls or now - st["saved"] >= SLATE_LAST_SAVE_S):
             st["saved"] = now

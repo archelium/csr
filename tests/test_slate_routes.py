@@ -38,6 +38,25 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(body["lastShip"]["vehicle"]["state"]["class_name"], "DRAK_Marauder")
         self.assertIn("t", body["lastShip"])
 
+    def test_fuel_kept_when_you_power_down(self):
+        # 5.0 stops sending fuel and hull once the ship is powered off, before you leave the seat
+        on = {"state": {"class_name": "RSI_Galaxy", "health": 0.9,
+                        "flight": {"instruments": {"hydrogen_fuel": 0.97, "quantum_fuel": 0.7}}}}
+        off = {"state": {"class_name": "RSI_Galaxy", "flight": {"instruments": {}}}}
+        api("/api/telemetry/live", live=lambda: dict(LIVE, snapshot={"vehicle": on}))
+        body = json.loads(api("/api/telemetry/live", live=lambda: dict(LIVE, snapshot={"vehicle": off})))
+        st = body["lastShip"]["vehicle"]["state"]
+        self.assertEqual(st["flight"]["instruments"], {"hydrogen_fuel": 0.97, "quantum_fuel": 0.7})
+        self.assertEqual(st["health"], 0.9)
+        self.assertEqual(off["state"]["flight"]["instruments"], {})         # the live frame isn't changed
+
+    def test_another_ship_starts_fresh(self):
+        a = {"state": {"class_name": "RSI_Galaxy", "flight": {"instruments": {"hydrogen_fuel": 0.97}}}}
+        b = {"state": {"class_name": "DRAK_Corsair", "flight": {"instruments": {}}}}
+        api("/api/telemetry/live", live=lambda: dict(LIVE, snapshot={"vehicle": a}))
+        body = json.loads(api("/api/telemetry/live", live=lambda: dict(LIVE, snapshot={"vehicle": b})))
+        self.assertEqual(body["lastShip"]["vehicle"]["state"]["flight"]["instruments"], {})
+
     def test_last_ship_survives_a_restart(self):
         veh = {"state": {"class_name": "DRAK_Marauder"}}
         api("/api/telemetry/live", live=lambda: dict(LIVE, snapshot={"vehicle": veh}))

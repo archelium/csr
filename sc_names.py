@@ -233,8 +233,21 @@ class ItemIndex:
             self._fetch()
         self.ok = bool(self.idx)
         if self.ok:
+            self._game_names()
             self.idx.update(NAME_FIX)
         return self.ok
+
+    def _game_names(self):
+        """Fill classes the wiki table lacks from the game files (tools/build_item_names_game.py).
+        5.0 armor and guns reached the game before the wiki."""
+        try:
+            with open(os.path.join(SCRIPT_DIR, "sc_item_names_game.json"), encoding="utf-8") as fh:
+                extra = json.load(fh).get("names") or {}
+        except (OSError, ValueError, AttributeError):
+            return
+        for k, v in extra.items():
+            self.idx.setdefault(k, v)
+        self._by_name = None
 
     def _fetch(self):
         names, guns, pics, meta = {}, {}, {}, {}

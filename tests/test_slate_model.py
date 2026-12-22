@@ -198,6 +198,7 @@ class ModelTests(unittest.TestCase):
     def test_50_place_from_location(self):
         self.assertEqual(self.live50("eva")["place"], "People's Service Station Lambda")
         self.assertEqual(self.live50("eva")["system"], "nyx")
+        self.assertEqual(self.live50("eva")["placePath"], ["Nyx System", "Nyx", "People's Service Station Lambda"])
         self.assertEqual(self.live50("galaxy_qt")["place"], "Nyx System")   # in quantum, only the system
 
     def test_ground_vehicle_gets_no_master_mode_guess(self):

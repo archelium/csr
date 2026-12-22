@@ -75,6 +75,11 @@ NOTIF_END_RE = re.compile(r'" \[\d+\]')
 TS_PREFIX_RE = re.compile(r"^<[^>]*>\s?")
 EVENT_RE = re.compile(r"^\[(?:Notice|Error|Warning|Trace|Info|Debug)\]")   # a new log event, not a continuation
 OWN_RE = re.compile(r"AttachmentReceived> Player\[([^\]]+)\]")
+# 5.0 writes no death line. When you die, the items lost with your body are listed in one burst:
+# "Adding non kept item [CSCActorCorpseUtils::PopulateItemPortForItemRecoveryEntitlement]> Item '<class>_<id> ..."
+# Bursts also come for other players' bodies, so a burst only counts when it lists armor you wear.
+CORPSE_MARK = "PopulateItemPortForItemRecoveryEntitlement"
+CORPSE_CLS_RE = re.compile(r"Item '[^']*? - Class\(([^)]+)\)")
 MARKER_RE = re.compile(r"(Streamed in|Streaming out) party marker id \d+\. TrackedEntityId: (\d+)")
 QT_SEL_RE = re.compile(r"Player has selected point (\S+) as their destination")
 QT_ROUTE_RE = re.compile(r"Successfully calculated route to (\S+) fuel estimate ([\d.]+)")
@@ -172,6 +177,7 @@ class LogState:
         self._pend = None         # lines of a notice still waiting for its closing quote
         self._near = set()        # party markers streamed in
         self._qt_code = None      # raw quantum target, to pair the route line with it
+        self._corpse = (None, False)  # (second of the current corpse burst, already counted as yours)
 
     def state(self):
         s = self._st
@@ -222,6 +228,9 @@ class LogState:
                                    "reason": m.group(4), "killer": m.group(7),
                                    "by_me": s["me"] is not None and m.group(7) == s["me"]})
                 del s["kills"][:-MAX_KILLS]
+            return
+        if CORPSE_MARK in line:
+            self._corpse_item(line, t)
             return
         if "<Actor Death>" in line:
             m = ACTOR_KILL_RE.search(line)
@@ -279,6 +288,10 @@ class LogState:
                 hit = next((c for c in reversed(s["contracts"]) if c.get("mid") == m.group(1)), None)
                 if hit and hit["status"] == "active":
                     hit["status"] = END_KIND.get(m.group(2).strip().lower(), "ended")
+                    if hit["status"] == "complete":       # 5.0 sends no Objective Complete for the last step
+                        for o in hit["objectives"]:
+                            if o.get("state") == "active":
+                                o["state"] = "complete"
             return
         if 'Added notification "' in line:
             if NOTIF_RE.search(line):
@@ -294,6 +307,25 @@ class LogState:
         mid = mm.group(1) if mm else None
         parts = [p for p in (clean(x) for x in m.group(1).split("\n")) if p]
         self._notice(": ".join(parts), t, mid, mm.group(2) if mm else None, parts, m.group(1))
+
+    def _corpse_item(self, line, t):
+        """One item of a corpse burst. The first item that is armor you wear makes it your death:
+        injuries are gone, the death is listed."""
+        m = CORPSE_CLS_RE.search(line)
+        if not m:
+            return
+        sec = int(t) if t is not None else None
+        if self._corpse[0] != sec:
+            self._corpse = (sec, False)
+        if self._corpse[1]:
+            return
+        s = self._st
+        worn = {str(v).lower() for k, v in s["loadout"].items() if str(k).startswith("Armor_")}
+        if m.group(1).strip().lower() in worn:
+            self._corpse = (sec, True)
+            s["injuries"] = {}
+            s["deaths"].append({"t": t, "killer": None, "zone": None})
+            del s["deaths"][:-MAX_DEATHS]
 
     def _attach(self, port, cls, idm):
         """An item lands on a port. It leaves the port it was on before (a drawn rifle leaves wep_stocked_3,
@@ -346,7 +378,9 @@ class LogState:
             o = {"id": oid, "text": text, "optional": opt}
             objs.append(o)
             del objs[:-MAX_OBJECTIVES]
-        o.update(text=text, state=OBJ_STATE[kind])
+        # a respawn re-announces objectives: one that is done stays done
+        if not (o.get("state") == "complete" and OBJ_STATE[kind] == "active" and oid and o["id"] == oid):
+            o.update(text=text, state=OBJ_STATE[kind])
         m = DROP_RE.match(text)
         if m:
             a, b, cargo, to = int(m.group(1)), int(m.group(2)), m.group(3).strip(), m.group(4).strip()
@@ -443,10 +477,12 @@ class LogState:
             name = m.group(2)
             if status == "active":
                 self._close("contract", lambda a: title_match(a["what"], name))
-            hit = (next((c for c in reversed(s["contracts"]) if real_mid(mid) and c.get("mid") == mid), None)
-                   or next((c for c in reversed(s["contracts"]) if c["name"] == name), None))
+            by_mid = next((c for c in reversed(s["contracts"]) if real_mid(mid) and c.get("mid") == mid), None)
+            hit = by_mid or next((c for c in reversed(s["contracts"]) if c["name"] == name), None)
             if hit and status != "active":
                 hit["status"] = status
+            elif status == "active" and by_mid and by_mid["status"] == "active":
+                pass        # 5.0 re-announces open contracts after a respawn: same mission, keep it
             elif status == "active" or not hit:
                 hit = {"name": name, "status": status, "objective": None, "t": t, "mid": mid,
                        "objectives": [], "drops": [], "rep": None, "bp": False}
