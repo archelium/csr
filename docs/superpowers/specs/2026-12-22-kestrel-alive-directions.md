@@ -1,6 +1,7 @@
 # Kestrel K-7, livelier: three directions
 
-Status: user picked A · Holo Bay (2026-12-22). Final design below, waiting for the user's review. Nothing built.
+Status: A · Holo Bay approved and built (2026-12-22) in `sc_slate.py`: `SLATE_HOLO_MODEL_JS` (data mapping, tested in
+`tests/test_slate_holo.py`), `SLATE_HOLO_CSS`, `SLATE_HOLO_JS`.
 Final mock: `.superpowers/brainstorm/kestrel-alive/final/` (local, git-excluded), made by `build_final.py` from the real
 `slate_html()`, the LIVE 5.0 frames and `holo.js`. First-round mock: `directions.html` in the same folder.
 
@@ -51,8 +52,8 @@ The last-ship card's silhouette becomes a small turning hologram of the ship you
 
 ### Motion and reduced motion
 
-Bob, scan line, ripples, streaks and the turret pulse are off under reduced motion (OS setting, plus a slate setting in
-the build). Heading still turns the ship. Ripples become a short flash on the face.
+Bob, scan line, ripples, streaks and the turret pulse are off under reduced motion (the device's prefers-reduced-motion
+setting, like the rest of the page; the slate has no settings of its own to hang a switch on). Heading still turns the ship. Ripples become a short flash on the face.
 
 ### Cost
 
@@ -90,7 +91,7 @@ the stream ~0.5 s later, so keys confirm the same way they do in game. Quantum w
 - New JS block: mesh builders (outline loft, parts), renderer, shell, overlay (`#holoCv`, `#holoHdg`, tag) in
   `.defrow`, phone glance canvas, last-ship canvas. Reads `MODEL`, `SHAPE`, `SDIM`, `DG`, `myTurretObj`.
 - CSS: hide the SVG ship parts under the canvas, keep `#defsvg` and its text (tests look for `id="defsvg"`).
-- Reduced-motion setting in the slate settings.
+- While the page asks you to pick your turret (candidate markers), the 2D view comes back: the tap targets live there.
 - Tests: `test_size` stays under 450 KB, check `holoCv` hooks present. `tools/slate_audit.js`: hologram drawn at every
   audited size, no overlap with the face labels.
 

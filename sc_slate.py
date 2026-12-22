@@ -2,6 +2,8 @@
 
 SLATE_MODEL_JS is a pure function that turns the /api/telemetry/live payload into the
 model the page draws. It runs in Node for tests (tests/test_slate_model.py).
+SLATE_HOLO_MODEL_JS turns that model into what the DEFENSE hologram draws (tests/test_slate_holo.py);
+SLATE_HOLO_JS draws it on canvas.
 
 Every element of the approved mock is accounted for in docs/superpowers/specs/2026-11-25-kestrel-k7-audit.md
 (ported / ported, not wired / not sent on 4.10 / dropped, with reasons). Deck keys send game actions
@@ -1705,7 +1707,7 @@ function suitHud(){const el=document.getElementById('suitsvg');if(!el||!el.getCl
  const Y4=724+4*GP;o+=NS('line',{x1:6,y1:Y4,x2:294,y2:Y4,stroke:C.line})+T(6,Y4+16,'WALLET',{a:'start',s:9,ls:'.16em'})+T(294,Y4+16,'live',{a:'end',s:9,f:C.g});
  o+=T(294,Y4+54,(MODEL.wallet!=null?Math.round(MODEL.wallet).toLocaleString('en-US'):'—'),{a:'end',s:26,f:C.hi,w:700,m:1})+T(6,Y4+54,'aUEC',{a:'start',s:10});
  el.innerHTML=o}
-function lastShipSil(){const e=$('#lsSil');if(e)e.innerHTML=silo(shipK,96,64)}
+function lastShipSil(){const e=$('#lsSil');if(e&&!e.querySelector('canvas'))e.innerHTML=silo(shipK,96,64)}
 function o2(){
  if(seat!=='eva')return; const p=63, C=2*Math.PI*44, off=C*(1-p/100);
  $('#o2ring').innerHTML=`<svg viewBox="0 0 100 100" width="120" height="120"><circle cx="50" cy="50" r="44" fill="none" stroke="#0f2a33" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb347" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 50 50)"/><g transform="translate(32 32)"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round"><use href="#v-o2"/></svg></g></svg>`;
@@ -3060,6 +3062,229 @@ addEventListener('resize',()=>{layout();render()});
 layout();render();poll();
 """
 
+SLATE_HOLO_MODEL_JS = r"""
+/* Holo Bay: what the DEFENSE hologram draws, from the slate model. Pure, runs in Node for tests (tests/test_slate_holo.py).
+   ship: the /api/telemetry/ship payload (shape = game-model outline, dims = scunpacked L/W/H, sys.faces). */
+function holoTint(h) { return h == null ? [120, 170, 185] : h < 35 ? [255, 84, 104] : h < 70 ? [255, 179, 71] : [91, 209, 230]; }
+/* a deployment state (gear, VTOL, wings) as target 0/1 + moving. null when the ship doesn't send it */
+function holoMech(s) {
+  if (s == null) return null;
+  const u = String(s).toUpperCase();
+  return {target: /DEPLOY/.test(u) ? 1 : 0, moving: /ING$/.test(u)};
+}
+function holoState(M, ship) {
+  M = M || {};
+  const f = M.flight || {}, SF = M.shields || {};
+  const bubble = SF.layout ? SF.layout === 'bubble' : ((ship && ship.sys) || {}).faces !== 'Quadrant';
+  const bv = SF.bubble != null ? SF.bubble : SF.sides ? SF.sides.F : null;
+  const faces = bubble ? {F: bv, B: bv, L: bv, R: bv}
+                       : Object.assign({F: null, B: null, L: null, R: null}, SF.sides || {});
+  const q = f.quantum;
+  return {
+    ship: !!M.ship,
+    hdg: f.heading == null ? null : ((f.heading % 360) + 360) % 360,
+    faces: faces, bubble: bubble,
+    // the game drains every face to 0 in NAV: shields are off, not damaged
+    navOff: f.master === 'nav' && ['F', 'B', 'L', 'R'].every(k => !faces[k]),
+    hull: M.hull == null ? null : M.hull, tint: holoTint(M.hull),
+    gear: holoMech(f.gear), vtol: holoMech(f.vtol), wings: holoMech(f.wings),
+    qt: q ? {state: q.state || null, spool: q.spool == null ? null : q.spool} : null,
+    misl: !!(M.ann && M.ann.misl === 'maj')
+  };
+}
+/* mesh builders. x right, y up, z to the nose, metres. */
+function holoLoft(v, f, z0, z1, hw, hh, cx, cy, M, N) {
+  const base = v.length; M = M || 10; N = N || 12; cx = cx || 0; cy = cy || 0;
+  for (let i = 0; i <= N; i++) { const t = i / N, z = z0 + (z1 - z0) * t, a = hw(t), b = hh(t);
+    for (let j = 0; j < M; j++) { const th = j / M * Math.PI * 2; v.push([cx + Math.cos(th) * a, cy + Math.sin(th) * b, z]); } }
+  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
+    const a = base + i * M + j, b = base + i * M + (j + 1) % M, c = base + (i + 1) * M + (j + 1) % M, d = base + (i + 1) * M + j;
+    f.push([a, b, c], [a, c, d]); }
+  const t0 = v.length; v.push([cx, cy, z0]); for (let j = 0; j < M; j++) f.push([t0, base + (j + 1) % M, base + j]);
+  const t1 = v.length; v.push([cx, cy, z1]); for (let j = 0; j < M; j++) f.push([t1, base + N * M + j, base + N * M + (j + 1) % M]);
+}
+function holoSlab(v, f, poly, y, th, xf) {
+  const base = v.length, n = poly.length, T = xf || (p => p);
+  poly.forEach(p => v.push(T([p[0], y + th / 2, p[1]]))); poly.forEach(p => v.push(T([p[0], y - th / 2, p[1]])));
+  for (let i = 1; i < n - 1; i++) { f.push([base, base + i + 1, base + i]); f.push([base + n, base + n + i, base + n + i + 1]); }
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; f.push([base + i, base + j, base + n + j], [base + i, base + n + j, base + n + i]); }
+}
+/* game outline: slice the top-down outline across its length, a plate per slice + a fuselage hump. S = [len, wid, outline, hp] */
+function meshOutline(S, D) {
+  const L = S[0], W = S[1], Hh = Math.max(1.2, (D && D[2]) || L * .22), ol = S[2], N = 34, v = [], f = [];
+  const xs = y => { const r = []; for (let i = 0; i < ol.length; i++) { const a = ol[i], b = ol[(i + 1) % ol.length];
+    if ((a[1] <= y) !== (b[1] <= y)) r.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } return r.sort((p, q) => p - q); };
+  let y0 = Infinity, y1 = -Infinity; ol.forEach(p => { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+  const sl = []; for (let i = 0; i <= N; i++) { const y = y0 + (y1 - y0) * i / N, x = xs(Math.min(y1 - 1e-6, Math.max(y0 + 1e-6, y))), iv = [];
+    for (let k = 0; k + 1 < x.length; k += 2) iv.push([x[k], x[k + 1]]); sl.push({y, iv}); }
+  const th = Math.min(Hh * .16, W * .05), span = iv => [Math.min(...iv.map(q => q[0])), Math.max(...iv.map(q => q[1]))];
+  for (let i = 0; i < N; i++) { const A = sl[i], B = sl[i + 1];
+    if (!A.iv.length || !B.iv.length) continue;
+    if (A.iv.length === B.iv.length) A.iv.forEach((a, k) => holoSlab(v, f, [[a[0], A.y], [a[1], A.y], [B.iv[k][1], B.y], [B.iv[k][0], B.y]], 0, th));
+    else { const a = span(A.iv), b = span(B.iv); holoSlab(v, f, [[a[0], A.y], [a[1], A.y], [b[1], B.y], [b[0], B.y]], 0, th); } }
+  const cw = t => { const s = sl[Math.min(N, Math.round(t * N))]; const c = s.iv.find(q => q[0] <= 0 && q[1] >= 0) || s.iv[0];
+    return c ? Math.max(.2, Math.min((c[1] - c[0]) / 2, W * .17)) : .2; };
+  holoLoft(v, f, y0 + (y1 - y0) * .02, y1 - (y1 - y0) * .01, t => cw(t) * .92,
+           t => Math.min(Hh * .42, cw(t) * .7) * (t > .8 ? Math.max(.18, (1 - t) / .2) : t < .06 ? .6 : 1), 0, Hh * .12, 10, 16);
+  return {v, f, L, W, H: Hh, cz: (y0 + y1) / 2, top: th};
+}
+/* parts-built fallback: no game data, sized from L/W/H. w = wing deploy 0..1 (outer panels fold up) */
+function meshParts(D, tpl, w) {
+  const L = (D && D[0]) || 20, W = (D && D[1]) || 15, Hh = (D && D[2]) || 5, v = [], f = [];
+  w = w == null ? 1 : w;
+  if (tpl === 'fighter') {
+    const hx = W * .2, ang = (1 - w) * 1.25, fold = (x0, a) => p => { const dx = p[0] - x0; return [x0 + dx * Math.cos(a), p[1] + Math.abs(dx) * Math.sin(a), p[2]]; };
+    holoLoft(v, f, -L * .45, L / 2, t => W * .09 * (t > .72 ? Math.max(.12, (1 - t) / .28) : 1), t => Hh * .32 * (t > .75 ? Math.max(.15, (1 - t) / .25) : 1) + (t > .45 && t < .75 ? Hh * .12 : 0));
+    holoLoft(v, f, -L / 2, L * .05, () => W * .07, () => Hh * .22, W * .14, -Hh * .05, 8, 8);
+    holoLoft(v, f, -L / 2, L * .05, () => W * .07, () => Hh * .22, -W * .14, -Hh * .05, 8, 8);
+    holoSlab(v, f, [[-hx, -L * .3], [hx, -L * .3], [hx, L * .1], [-hx, L * .18]], -Hh * .1, Hh * .1);
+    holoSlab(v, f, [[hx, -L * .3], [W / 2, -L * .22], [W / 2, -L * .08], [hx, L * .1]], -Hh * .1, Hh * .08, fold(hx, ang));
+    holoSlab(v, f, [[-W / 2, -L * .22], [-hx, -L * .3], [-hx, L * .1], [-W / 2, -L * .08]], -Hh * .1, Hh * .08, fold(-hx, -ang));
+    [W * .14, -W * .14].forEach(x => holoSlab(v, f, [[-.2, -L * .48], [.2, -L * .48], [.2, -L * .3], [-.2, -L * .36]], Hh * .5, Hh * .6, p => [p[0] + x, p[1], p[2]]));
+  } else {
+    holoLoft(v, f, -L / 2, L / 2, t => W * .2 * (t > .85 ? Math.max(.15, (1 - t) / .15) : t < .06 ? .7 : 1), t => Hh * .38 * (t > .88 ? Math.max(.2, (1 - t) / .12) : 1));
+    holoLoft(v, f, -L * .45, L * .12, () => W * .11, () => Hh * .22, W * .33, -Hh * .05, 8, 8);
+    holoLoft(v, f, -L * .45, L * .12, () => W * .11, () => Hh * .22, -W * .33, -Hh * .05, 8, 8);
+    holoSlab(v, f, [[-W * .33, -L * .1], [W * .33, -L * .1], [W * .33, L * .05], [-W * .33, L * .05]], -Hh * .05, Hh * .18);
+    holoSlab(v, f, [[-W * .08, L * .18], [W * .08, L * .18], [W * .06, L * .32], [-W * .06, L * .32]], Hh * .45, Hh * .18);
+    holoSlab(v, f, [[-.3, -L * .5], [.3, -L * .5], [.3, -L * .3], [-.3, -L * .36]], Hh * .55, Hh * .3);
+  }
+  return {v, f, L, W, H: Hh, cz: 0, top: Hh * .1};
+}
+if (typeof module !== 'undefined') module.exports = {holoState, holoTint, holoMech, meshOutline, meshParts};
+"""
+
+SLATE_HOLO_CSS = r"""
+/* Holo Bay: the DEFENSE ship is a canvas hologram over #defsvg. The SVG keeps its face % labels and the turret picker. */
+.defrow{position:relative}
+#holoCv{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.defrow.holo #defsvg>*:not(text){opacity:0}
+.defrow:not(.holo) #holoCv,.defrow:not(.holo) #holoHdg,.defrow:not(.holo) #holoTag{display:none}
+#holoHdg{position:absolute;left:8px;top:4px;display:flex;align-items:baseline;gap:4px;font:700 11px Bahnschrift,"Segoe UI",sans-serif;color:#6fb8c8;letter-spacing:.12em;z-index:2;pointer-events:none;background:#04121acc;border:1px solid #1f4c5e;border-radius:4px;padding:3px 7px}
+#holoHdg b{font:600 20px Consolas,ui-monospace,monospace;color:#eafcff;letter-spacing:0;min-width:3ch;text-align:right}
+#holoHdg .hu{color:#eafcff}
+#holoHdg.off b{color:#3f6b78}#holoHdg.off .hu{display:none}
+#holoTag{position:absolute;right:8px;top:4px;font:700 10px Bahnschrift,"Segoe UI",sans-serif;letter-spacing:.12em;color:#6fb8c8;z-index:2;pointer-events:none;text-align:right}
+#holoTag i{font-style:normal;display:block;color:#3f6b78;letter-spacing:.04em;font-weight:500}
+#holoTag.q{color:#b18cff}#holoTag.r{color:#ff5468}
+#lsSil canvas{width:100%;height:100%;display:block}
+#app.phone .phdef.holo>svg{display:none}
+#app.phone .phdef canvas.phholo{width:132px;height:112px;display:block}
+"""
+
+SLATE_HOLO_JS = r"""
+/* ---- Holo Bay: DEFENSE hologram, phone glance hologram, last-ship turntable ----
+   Canvas 2D: project, cull back faces, painter's sort, flat shade. Geometry: the game-model outline (SHAPE)
+   lofted into a plate + hump, else parts-built from SDIM. Yaw follows heading, compass ring fixed to the world
+   (north away from you). Shield shell per face, ripple from the face that dropped. Hull % tints the ship.
+   Reduced motion: no bob, scan line, streaks, pulse or flicker; ripples become a short flash. */
+(function(){
+const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
+const H={rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:performance.now(),lastHull:null,hullHit:0,gear:0,wing:1,sig:'',sigT:0,odd:false};
+(RMQ.addEventListener?RMQ.addEventListener.bind(RMQ,'change'):RMQ.addListener.bind(RMQ))(e=>{H.rm=e.matches});
+const DIRS={F:[0,0,1],B:[0,0,-1],L:[-1,0,0],R:[1,0,0]};
+function shipOf(k){return Object.assign({},SHIPS[k]&&SHIPS[k].caps||{},{shape:SHAPE[k],dims:SDIM[k]})}
+function getMesh(k){let tpl='fighter';try{tpl=shipTpl(k)}catch(e){}
+ const S=SHAPE[k]||null,D=SDIM[k]||null,geom=S&&S[2]&&S[2].length>2?'outline':'parts',w=Math.round(H.wing*20)/20,key=k+'|'+geom+'|'+(geom==='parts'?w:'');
+ if(H.cache[key])return H.cache[key];
+ const m=geom==='outline'?meshOutline(S,D):meshParts(D||(S?[S[0],S[1],S[0]*.22]:null),tpl==='fighter'?'fighter':'big',w);
+ m.v=m.v.map(p=>[p[0],p[1],p[2]-m.cz]);m.geom=geom;m.tpl=tpl;
+ m.n=m.f.map(t=>{const a=m.v[t[0]],b=m.v[t[1]],c=m.v[t[2]],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],q=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*q[2]-u[2]*q[1],u[2]*q[0]-u[0]*q[2],u[0]*q[1]-u[1]*q[0]],l=Math.hypot(n[0],n[1],n[2])||1;return[n[0]/l,n[1]/l,n[2]/l]});
+ if(geom==='parts')Object.keys(H.cache).forEach(x=>{if(x.startsWith(k+'|parts'))delete H.cache[x]});
+ H.cache[key]=m;return m}
+function cam(pitch,dist,cw,ch,fov,oy){const cp=Math.cos(pitch),sp=Math.sin(pitch);
+ return p=>{const y2=p[1]*cp+p[2]*sp,zz=-p[1]*sp+p[2]*cp+dist,k=fov*ch/zz;return[cw/2+p[0]*k,ch*oy-y2*k,zz]}}
+const hdgRot=h=>{const r=h*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return p=>[p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c]};
+function fitCv(c){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*d),Hh=Math.round(r.height*d);if(c.width!==W||c.height!==Hh){c.width=W;c.height=Hh;c._fit=null}const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);return[g,r.width,r.height]}
+/* o: {k, st (holoState), mode: 'card'|'mini'|'small', turret, spin} */
+function drawHolo(c,o){const[g,w,h]=fitCv(c);g.clearRect(0,0,w,h);if(w<20||h<20)return;
+ const T=(performance.now()-H.t0)/1000,rm=H.rm,m=getMesh(o.k),st=o.st,small=o.mode==='small',mini=o.mode==='mini';if(!m)return;
+ const hdg=small?null:st.hdg,rot=hdgRot(hdg==null?(o.spin&&!rm?T*25:205):hdg);
+ const span=Math.max(m.L,m.W*1.15),dist=span*2.2,pitch=.55,fl=-m.H*.9;
+ // fit: floor ring + a sphere around the shield shell stay inside the canvas at any heading
+ const fk=m.L+'|'+m.W+'|'+o.mode;if(!c._fit||c._fit.k!==fk){const T0=cam(pitch,dist,w,h,1,0),pts=[],R=small?0:span*.62*1.2,sr=Math.max(m.W*.62,m.L*.62);
+  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(R)pts.push(T0([Math.sin(t)*R,fl,Math.cos(t)*R]));pts.push(T0([Math.sin(t)*sr,0,Math.cos(t)*sr]));pts.push(T0([0,Math.max(m.H*1.2,m.W*.2)*Math.sin(t),sr*Math.cos(t)]))}
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach(q=>{x0=Math.min(x0,q[0]-w/2);x1=Math.max(x1,q[0]-w/2);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+  const fv=Math.min(w*(small?.95:mini?.98:.9)/(x1-x0),h*(small?.95:mini?.92:.74)/(y1-y0));c._fit={k:fk,fov:fv,oy:(small||mini?.5:.55)-fv*(y0+y1)/2/h}}
+ const P0=cam(pitch,dist,w,h,c._fit.fov,c._fit.oy),bob=rm||small?0:Math.sin(T*1.3)*span*.012,P=p=>P0(rot([p[0],p[1]+bob,p[2]]));
+ const qt=st.qt||{},qs=qt.state||'',col=small?holoTint(o.hull):st.tint,cs=col.join(',');
+ if(!small){const R=span*.62,ring=(r,lw,s)=>{g.strokeStyle=s;g.lineWidth=lw;g.beginPath();for(let i=0;i<=64;i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*r,fl,Math.cos(t)*r]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}g.stroke()};
+  const cg=P0([0,fl,0]),glow=g.createRadialGradient(cg[0],cg[1],2,cg[0],cg[1],w*.42);glow.addColorStop(0,`rgba(${st.misl?'255,84,104':cs},.20)`);glow.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=glow;g.fillRect(0,0,w,h);
+  ring(R,1.2,`rgba(${cs},.45)`);ring(R*.78,1,`rgba(${cs},.18)`);ring(R*.3,2,`rgba(${cs},.5)`);
+  const a=P0([-R*.3,fl,0]),b=P0([R*.3,fl,0]),top=P0([0,m.H*2.2,0]);g.fillStyle=`rgba(${cs},.05)`;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(w*.12,top[1]);g.lineTo(w*.88,top[1]);g.lineTo(b[0],b[1]);g.fill();
+  for(let d=0;d<360;d+=10){const t=d*Math.PI/180,p1=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),r2=R*(d%30?1.04:1.08),p2=P0([Math.sin(t)*r2,fl,Math.cos(t)*r2]);g.strokeStyle=`rgba(${cs},${d%90?.35:.8})`;g.lineWidth=d%90?1:1.6;g.beginPath();g.moveTo(p1[0],p1[1]);g.lineTo(p2[0],p2[1]);g.stroke()}
+  g.font='700 11px Bahnschrift,"Segoe UI",sans-serif';g.textAlign='center';(mini?[['N',0]]:[['N',0],['E',90],['S',180],['W',270]]).forEach(([l,d])=>{const t=d*Math.PI/180,q=P0([Math.sin(t)*R*1.17,fl,Math.cos(t)*R*1.17]);g.fillStyle=l==='N'?'#eafcff':`rgba(${cs},.75)`;g.fillText(l,q[0],q[1]+4)});
+  if(hdg!=null){const t=hdg*Math.PI/180,q=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),q2=P0([Math.sin(t)*R*.86,fl,Math.cos(t)*R*.86]);g.strokeStyle='#eafcff';g.lineWidth=2.5;g.beginPath();g.moveTo(q[0],q[1]);g.lineTo(q2[0],q2[1]);g.stroke();g.fillStyle='#eafcff';g.beginPath();g.arc(q[0],q[1],3.5,0,7);g.fill()}
+  if(qs==='aligning'||qs==='traveling'||qs==='cooldown'){const sp=qs==='traveling'?1:qt.spool||0;g.strokeStyle='rgba(177,140,255,.9)';g.lineWidth=4;g.beginPath();for(let i=0;i<=Math.round(64*sp);i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*.9,fl,Math.cos(t)*R*.9]);i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])}g.stroke();
+   if(qs==='traveling'&&!rm)for(let i=0;i<26;i++){const s=(i*.618)%1,u=((T*.8+i*.137)%1),x=(s-.5)*w*.6+w/2,y=h*(.95-u*.9);g.strokeStyle=`rgba(200,180,255,${.6*(1-u)})`;g.lineWidth=1.3;g.beginPath();g.moveTo(x,y);g.lineTo(x,y-18-30*u);g.stroke()}}
+  g.textAlign='left'}
+ const LT=[.45,.8,-.4],cp=Math.cos(pitch),sp=Math.sin(pitch),pv=m.v.map(P),tris=[];
+ for(let i=0;i<m.f.length;i++){const t=m.f[i],A=pv[t[0]],B=pv[t[1]],C=pv[t[2]];if((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0])>0)continue;
+  const n=rot(m.n[i]),lit=Math.max(0,n[0]*LT[0]+(n[1]*cp+n[2]*sp)*LT[1]-(-n[1]*sp+n[2]*cp)*LT[2]);tris.push([A,B,C,(A[2]+B[2]+C[2])/3,lit])}
+ tris.sort((a,b)=>b[3]-a[3]);
+ const hl=small?o.hull:st.hull,flick=rm?1:(1-.06*Math.random()*(hl!=null&&hl<70?2:0))*(1+(small?0:H.hullHit)*.6*Math.random());
+ for(const[A,B,C,,lit]of tris){g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.lineTo(C[0],C[1]);g.closePath();
+  const k2=(.22+.75*lit)*flick;g.fillStyle=`rgba(${Math.round(col[0]*k2)},${Math.round(col[1]*k2)},${Math.round(col[2]*k2)},.82)`;g.fill();g.strokeStyle=`rgba(${cs},${.12+.25*lit})`;g.lineWidth=.6;g.stroke()}
+ if(!rm&&!small&&!mini){const yy=h*(.85-((T*.35)%1)*.75),gr=g.createLinearGradient(0,yy-6,0,yy+6);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.5,`rgba(${cs},.18)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(w*.1,yy-6,w*.8,12)}
+ if(small)return;
+ // gun spots: the same placement the 2D view uses (window.DG), lit when ready
+ const G=window.DG,top=m.top+.15,toShip=(x,y)=>[(x-G.cx)/G.hs*m.W/2*(G.real?1:.9),top,(G.cy-y)/(G.H/2)*m.L/2];
+ if(!mini&&G&&G.guns)G.guns.forEach((q,i)=>{const p=P(toShip(q[0],q[1])),wp=(MODEL.weapons||[])[i],ok=!wp||(wp[2]&&wp[3]);g.fillStyle=ok?'#ffd28a':'#5f6f75';g.beginPath();g.arc(p[0],p[1],2.8,0,7);g.fill();if(ok&&!rm){g.fillStyle='rgba(255,210,138,.18)';g.beginPath();g.arc(p[0],p[1],6,0,7);g.fill()}});
+ if(!mini&&o.turret&&G&&G.turXY){const xy=G.turXY(o.turret);if(xy){const s=toShip(xy[0],xy[1]),p=P([s[0],m.H*.35,s[2]]),r=9+(rm?0:2.5*Math.sin(T*4));
+  g.save();g.shadowColor='#5be69a';g.shadowBlur=10;g.strokeStyle='#7dffb6';g.lineWidth=3;g.beginPath();g.arc(p[0],p[1],r,0,7);g.stroke();g.restore();
+  g.fillStyle='#04121add';g.fillRect(p[0]+r+3,p[1]-8,30,15);g.fillStyle='#7dffb6';g.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g.fillText('YOU',p[0]+r+7,p[1]+3)}}
+ if(H.gear>.02){const legs=m.tpl==='fighter'?[[0,m.L*.28],[m.W*.14,-m.L*.15],[-m.W*.14,-m.L*.15]]:[[m.W*.28,m.L*.22],[-m.W*.28,m.L*.22],[m.W*.28,-m.L*.25],[-m.W*.28,-m.L*.25]];
+  g.strokeStyle=`rgba(${cs},.95)`;g.lineWidth=2;legs.forEach(([x,z])=>{const a=P([x,-m.H*.05,z]),b=P([x,-m.H*.05-m.H*.6*H.gear,z]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.beginPath();g.arc(b[0],b[1],2.2,0,7);g.fillStyle='#eafcff';g.fill()})}
+ // shield shell: lat/long lines coloured per face, dashed grey when NAV has them off
+ const F=st.faces,rx=m.W*.62,ry=Math.max(m.H*1.2,m.W*.2),rz=m.L*.62,LAT=mini?6:8,LON=mini?20:28,nav=st.navOff;
+ const faceOf=(x,z)=>{const a=Math.atan2(x/rx,z/rz);return Math.abs(a)<Math.PI/4?'F':Math.abs(a)>3*Math.PI/4?'B':a<0?'L':'R'};
+ const pt=(i,j)=>{const la=-Math.PI/2+Math.PI*i/LAT,lo=Math.PI*2*j/LON;return[rx*Math.cos(la)*Math.sin(lo),ry*Math.sin(la),rz*Math.cos(la)*Math.cos(lo)]};
+ const cz=P([0,0,0])[2];if(nav)g.setLineDash([3,4]);
+ const seg=(a,b)=>{const pa=P(a),pb=P(b),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,fv=F[faceOf(mx,mz)],v=fv==null?null:fv/100;
+  const n=Math.hypot(mx/rx,my/ry,mz/rz)||1,u=[mx/rx/n,my/ry/n,mz/rz/n];let gl=0;
+  for(const r of H.ripples){const ang=Math.acos(Math.max(-1,Math.min(1,u[0]*r.d[0]+u[1]*r.d[1]+u[2]*r.d[2])));gl=Math.max(gl,rm?(ang<.8&&r.t<.25?.8:0):Math.exp(-((ang-r.t*2.2)**2)/.008)*Math.max(0,1-r.t/1.1)*(ang<1.5?1:0))}
+  const back=(pa[2]+pb[2])/2>cz;let c=nav||v==null?'95,138,150':v<.3?'255,84,104':v<.6?'255,179,71':'91,209,230';
+  let al=nav?(back?.03:.10):v==null?.04:(back?.05:.2)*(.3+v);if(gl>.05){al=Math.min(1,al+gl*.9);if(gl>.4)c='235,250,255'}
+  g.strokeStyle=`rgba(${c},${al})`;g.lineWidth=gl>.2?2:1;g.beginPath();g.moveTo(pa[0],pa[1]);g.lineTo(pb[0],pb[1]);g.stroke()};
+ for(let i=1;i<LAT;i++)for(let j=0;j<LON;j++)seg(pt(i,j),pt(i,j+1));for(let j=0;j<LON;j++)for(let i=0;i<LAT;i++)seg(pt(i,j),pt(i+1,j));
+ if(nav)g.setLineDash([])}
+function ensure(row){let c=row.querySelector('#holoCv');if(c)return c;
+ c=document.createElement('canvas');c.id='holoCv';row.appendChild(c);
+ row.insertAdjacentHTML('beforeend','<div id="holoHdg"><span class="hl">HDG</span><b>—</b><span class="hu">°</span></div><div id="holoTag"></div>');return c}
+let last=performance.now(),lastSil='';
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000);
+ try{if(!shipK&&!MODEL.ship)return;const k=shipK,M=MODEL,st=holoState(M,shipOf(k));
+  // gear legs and wing panels move at the game's pace (gear ~2.5 s, wings ~10 s)
+  const gt=st.gear?st.gear.target:0,wt=st.wings?st.wings.target:1;
+  if(H.rm){H.gear=gt;H.wing=wt}else{H.gear+=Math.sign(gt-H.gear)*Math.min(Math.abs(gt-H.gear),dt/2.5);H.wing+=Math.sign(wt-H.wing)*Math.min(Math.abs(wt-H.wing),dt/10)}
+  const cur=st.faces;
+  if(H.prevF&&H.k===k)for(const d of 'FBLR'){const a=H.prevF[d],b=cur[d];if(a!=null&&b!=null&&a-b>=2){H.ripples.push({d:st.bubble?[[0,0,1],[0,0,-1],[-1,0,0],[1,0,0],[0,1,0]][(Math.random()*5)|0]:DIRS[d],t:0});if(st.bubble)break}}
+  H.prevF=Object.assign({},cur);H.k=k;H.ripples.forEach(r=>r.t+=dt);H.ripples=H.ripples.filter(r=>r.t<1.2);
+  if(H.lastHull!=null&&st.hull!=null&&st.hull<H.lastHull)H.hullHit=1;H.lastHull=st.hull;H.hullHit=Math.max(0,H.hullHit-dt*1.5);
+  // 30 fps once nothing changed for 10 s
+  const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qt(st),st.misl,H.ripples.length,H.hullHit>0,Math.round(H.gear*20),Math.round(H.wing*20)].join('|');
+  if(sig!==H.sig){H.sig=sig;H.sigT=now}H.odd=!H.odd;if(now-H.sigT>10000&&H.odd)return;last=now;
+  const row=document.querySelector('.defrow'),sv=$('#defsvg');
+  if(row&&st.ship){const pick=!!(sv&&sv.querySelector('.tm.cand'));row.classList.toggle('holo',!pick);
+   const c=ensure(row);if(!pick&&c.getClientRects().length){let tur=null;try{const t=myTurretObj();tur=t&&t.id}catch(e){}
+    drawHolo(c,{k,st,mode:'card',turret:tur});
+    const hd=$('#holoHdg');hd.classList.toggle('off',st.hdg==null);hd.querySelector('b').textContent=st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0');
+    const tg=$('#holoTag'),q=st.qt||{};let t,cl='';
+    if(st.misl){t='MISSILE LOCK';cl='r'}else if(q.state==='aligning'){t='QT SPOOL '+Math.round((q.spool||0)*100)+'%';cl='q'}else if(q.state==='traveling'){t='QUANTUM';cl='q'}
+    else if(st.navOff)t='SHIELDS 0<i>NAV mode</i>';else t=(getMesh(k).geom==='outline'?'GAME OUTLINE':'PARTS-BUILT')+`<i>${st.hdg==null?'heading in flying seat only':'turns with heading'}</i>`;
+    if(tg.className!==cl)tg.className=cl;if(tg.innerHTML!==t)tg.innerHTML=t}}
+  const pd=document.querySelector('#app.phone .phdef');if(pd&&st.ship){pd.classList.add('holo');let pc=pd.querySelector('canvas.phholo');if(!pc){pc=document.createElement('canvas');pc.className='phholo';pd.insertBefore(pc,pd.firstChild)}
+   drawHolo(pc,{k,st,mode:'mini'});const g2=pc.getContext('2d'),y=pc.clientHeight-4;g2.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g2.fillStyle='#6fb8c8';g2.fillText('HDG',2,y);
+   g2.font='600 13px Consolas,monospace';g2.fillStyle=st.hdg==null?'#3f6b78':'#eafcff';g2.fillText(st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0')+'°',26,y)}
+  const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){let lc=ls.querySelector('canvas');if(!lc||lastSil!==k){ls.innerHTML='<canvas></canvas>';lc=ls.querySelector('canvas');lastSil=k}
+   drawHolo(lc,{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
+ }catch(e){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}}
+const qt=st=>st.qt?st.qt.state+(st.qt.spool==null?'':Math.round(st.qt.spool*50)):'';
+requestAnimationFrame(frame);
+})();
+"""
+
+
 def slate_html():
     """The whole page. /*__FONTS__*/ is filled in by sc_stats.LIVE_HTML."""
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -3067,5 +3292,6 @@ def slate_html():
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
-            '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + SLATE_CSS + '</style></head><body>'
-            + SLATE_BODY + '<script>' + SLATE_MODEL_JS + SLATE_JS + '</script></body></html>')
+            '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + SLATE_CSS + SLATE_HOLO_CSS + '</style></head><body>'
+            + SLATE_BODY + '<script>' + SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_JS + SLATE_HOLO_JS
+            + '</script></body></html>')

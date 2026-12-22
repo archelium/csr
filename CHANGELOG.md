@@ -5,6 +5,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Added
+- **Holo Bay.** Kestrel's DEFENSE card shows your ship as a turning 3D hologram.
+  - The ship turns with your heading. A compass ring under it marks north, an HDG box
+    shows the number. Turret and copilot seats get no heading from the game and read "—".
+  - Shields are a shell around the ship, one colour per side. A side that drops sends a
+    ripple out from it. In NAV the shell goes grey, the game turns shields off there.
+  - Hull % tints the ship cyan, amber below 70, red below 35.
+  - Gun spots light up when ready. Your turret gets a YOU ring.
+  - Gear legs extend and retract with the game. Quantum shows the spool on the projector
+    floor. Missile lock turns the floor red.
+  - Ship shapes come from the game models. Ships without one get a shape built from
+    their size.
+  - Phones get a small hologram with the heading in the top card. On foot, the last
+    ship card shows the ship you left turning.
+  - Reduced motion in your device settings stops the extra movement. Heading still
+    turns the ship.
+
+
 ## [2.0.0-beta.5] — 2026-12-22
 
 ### Added
