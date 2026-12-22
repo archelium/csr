@@ -3,7 +3,8 @@
 `LiveTail` follows the newest channel's Game.log while the game runs and keeps a small
 state: where you are, the zone, recent HUD notices, contracts and their objectives,
 prompts waiting for an answer in game, the party, the quantum target, ships destroyed
-nearby, your deaths, injuries, the gear you put on and blueprints received.
+nearby, your deaths, injuries, the gear you put on, blueprints received and the surface
+places the game starts tracking as you near them (5.0, `surface_point`).
 A truncated or replaced log (new session) starts the state over.
 
 The patterns are CSR's own (sc_stats.py). tests/test_livelog.py fails if they drift."""
@@ -38,6 +39,33 @@ END_KIND = {"complete": "complete", "abandon": "abandoned", "fail": "failed", "f
 # the item's id, third field of Attachment[...]: the same id on a new port means the item moved
 ATTACH_ID_RE = re.compile(r"Attachment\[[^,\]]+,\s*[^,\]]+,\s*(\d+)\]")
 LINE_TS_RE = re.compile(r"^<(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?Z>")
+
+# 5.0 surface places: the game starts tracking a place as you near it. Coordinates are metres
+# from the planet centre. The name is missing on small spots (meteorite probes).
+#   SURROGATE enabling grid surrogate tracking for cluster_ht_a_compound_l_002_low (Under Gap)
+#   (-6164.377980 656490.255346 -754321.233211) in grid of nyx1
+SURF_MARK = "grid surrogate tracking"
+_NUM = r"(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)"
+SURF_RE = re.compile(r"grid surrogate tracking for (\S+) (?:\((.+)\) )?\(" + _NUM + " " + _NUM + " " + _NUM
+                     + r"\) in grid of (\S+)")
+SURF_KIND_RE = re.compile(r"^(cluster|sector)_ht_a_([a-z]+)")
+
+
+def surface_point(line):
+    """(grid, key, [x, y, z, kind, named]) for a surface tracking line, else None. Named places
+    key by name, unnamed ones by their code. Only clusters (kind from the code: habitation,
+    science, xs, meteorite...) and terrain sectors (kind "sector") count."""
+    m = SURF_RE.search(line)
+    if not m:
+        return None
+    code, name, x, y, z, grid = m.groups()
+    k = SURF_KIND_RE.match(code.lower())
+    if not k:
+        return None
+    kind = "sector" if k.group(1) == "sector" else k.group(2)
+    name = (name or "").strip()
+    return grid.lower(), name or code, [round(float(x)), round(float(y)), round(float(z)), kind, bool(name)]
+
 
 # Many notices run over two or more lines, each with its own timestamp:
 #   Added notification "New Member Joined
@@ -136,7 +164,8 @@ class LogState:
         self._st = {"place": None, "jurisdiction": None, "armistice": None, "notices": [], "contracts": [],
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
-                    "qt": {"target": None, "fuel": None, "t": None}, "places": [], "me": None, "deaths": []}
+                    "qt": {"target": None, "fuel": None, "t": None}, "places": [], "me": None, "deaths": [],
+                    "surface": {}}
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
         self._port_item = {}      # port -> item id on it
@@ -159,7 +188,8 @@ class LogState:
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
                           "near": len(self._near)},
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"],
-                "deaths": [dict(d) for d in s["deaths"]]}
+                "deaths": [dict(d) for d in s["deaths"]],
+                "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
     def feed(self, line, t=None):
         if t is None:
@@ -170,6 +200,11 @@ class LogState:
             if m and (m.group(2), m.group(1)) not in self._bp_seen:
                 self._bp_seen.add((m.group(2), m.group(1)))
                 s["blueprints"] += 1
+        if SURF_MARK in line:
+            pt = surface_point(line)
+            if pt:
+                s["surface"].setdefault(pt[0], {})[pt[1]] = pt[2]
+            return
         if self._pend is not None:
             body = TS_PREFIX_RE.sub("", line, count=1)
             if not EVENT_RE.match(body):

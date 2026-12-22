@@ -1,12 +1,14 @@
 """Dev preview for the Kestrel slate: the page plus a telemetry capture replayed in a loop.
 
   py -3 tools/slate_dev.py --fixture takeoff [--port 7895] [--log path/to/Game.log] [--state waiting] [--range -170:]
+  py -3 tools/slate_dev.py --frame eva --log path/to/Game.log --scan "path/to/logbackups/*.log"
   py -3 tools/slate_dev.py --recording %LOCALAPPDATA%/CSR/telemetry/LIVE/<file>.jsonl.gz [--start 1500] [--speed 4]
 
 Serves /live, /api/telemetry/live and /api/telemetry/ship like CSR does, with no key,
 plus /slate_audit.js (load it in the page, then auditLive({touch: true})).
 For layout work and the browser audit only. Nothing here ships in the exe."""
 import argparse
+import glob
 import re
 import zlib
 import http.server
@@ -92,6 +94,8 @@ def main():
                          "change it live with /frame?name=eva")
     ap.add_argument("--frames-file", default=os.path.join(FIX, "live50_frames.json"),
                     help="where --frame looks its name up (default: the LIVE 5.0 fixture)")
+    ap.add_argument("--scan", action="append", default=[],
+                    help="Game.log files (glob) scanned once for the SURFACE map's archive places")
     ap.add_argument("--send-to-game", action="store_true",
                     help="deck keys go to the running game through CSR's allowlist; default answers OK and sends nothing")
     a = ap.parse_args()
@@ -119,6 +123,8 @@ def main():
             play["i"] += 1
         play["ev"] = play["ev"][-50:]
         return unflatten(play["flat"]), list(play["ev"])
+    scanned = [sc_stats.scan_log(f) for g in a.scan for f in sorted(glob.glob(g))]
+    sc_stats._SURFACE = sc_stats.merge_surface(*(x.get("surface") for x in scanned))
     tail = sc_livelog.LiveTail(lambda: a.log, lambda c: sc_stats.place_name(c)[0]) if a.log else None
 
     held = {"name": a.frame}
@@ -157,6 +163,8 @@ def main():
                 data["log"] = tail.state() if tail else sc_livelog.LogState().state()
                 data["names"] = sc_stats._slate_gun_names(data.get("snapshot"), data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))
+                sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
+                data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
             elif p.path == "/api/telemetry/ship":
                 body = sc_stats.tlm_api_get(self.path, None, None, None)
