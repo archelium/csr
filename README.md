@@ -122,12 +122,12 @@ CSR is portable, so updating is just **replace the exe**:
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
 belt-and-braces backup first, open CSR and use **💾 Backup & transfer → Export**.
 
-What happens on your first run of v2.0.0-beta.4, depending on where you're coming from:
+What happens on your first run of v2.0.0-beta.5, depending on where you're coming from:
 
 | Coming from | What to expect |
 |---|---|
 | **v1.0.0** | v1.0.0 kept no archive, so your history is rebuilt from whatever logs you still have. If your saved folder was `…\StarCitizen\LIVE`, CSR now finds `PTU` and `TECH-PREVIEW` beside it on its own — **no need to re-pick a folder** — and a **Channel** dropdown appears if it finds any. |
-| **v2.0.0-beta.3** | Your archive carries over untouched. No re-read. |
+| **v2.0.0-beta.3 – v2.0.0-beta.4** | Your archive carries over untouched. No re-read. |
 | **v1.1.0 – v2.0.0-beta.2** | Your archive carries over untouched. Logs are re-read once (a minute or so). |
 | **Any earlier version** | The first scan re-reads **every** log (a minute or so). This is deliberate: each release fixes parsing bugs or extracts new data, so nothing older is trusted. It happens once — after that CSR starts, and refreshes, in about a second. |
 
@@ -253,8 +253,13 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   drawer shows it in a browser tab instead.
   Seated: speed, fuel, G, IFCS and power, guns, countermeasures, warnings, shields and
   hull (SC 5.0). On foot and EVA: vitals, injuries, suit, loadout, last ship. Contracts,
-  HUD notices, where you are and ships destroyed nearby come from Game.log. Keys show
-  state only. Nothing on the page sends input to the game.
+  HUD notices, where you are and ships destroyed nearby come from Game.log.
+  **Keys send to the game** once **Game Telemetry Actions** is on in Options > Comms,
+  FOIP, VR & Head Tracking: gear, doors, locks, lights, wings, NAV/SCM, quantum, ping,
+  hail, ATC, power, IFCS, set mode. On foot: mobiGlas, starmap, helmet, flashlight,
+  visor wipe and emotes. A key reads "sent" until the game shows the change.
+  Self-destruct, eject and emergency exit have a cover: tap to open, tap again to send.
+  During a self-destruct the screen flashes red and the key becomes CANCEL. CSR only passes on these keys, nothing else.
 - **Tablet & phone access** is off by default. Click **Kestrel K-7** at the top of the
   sidebar to turn it on and get a QR code and a private link on port 7890-7899. It serves
   Kestrel only and works on your LAN only.

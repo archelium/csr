@@ -68,22 +68,46 @@ class PageTests(unittest.TestCase):
         for m in re.finditer(r'<\w+[^>]*\bid="([^"]+)"[^>]*>([^<]+)<', sc_slate.SLATE_BODY):
             self.assertFalse(re.search(r"\d", m.group(2)), m.group(1) + ": " + m.group(2))
 
-    def test_deck_sends_nothing(self):
-        # the per-ship deck draws action keys (eject, self-destruct, quantum...) marked not wired; none carries an action
-        for s in ("<small>emote</small>", "v_toggle_", "v_set_", "act:'", "method:'POST'", 'method:"POST"'):
-            self.assertNotIn(s, self.html, s)
-        self.assertIn("Not wired yet. Nothing is sent to the game.", self.html)
+    def test_deck_sends_through_csr(self):
+        # keys post to CSR, which checks its own allowlist; the page never talks to the game
+        self.assertIn("/api/telemetry/action", self.html)
+        self.assertNotIn("not wired", self.html.lower())
+        self.assertNotIn("TriggerGameAction", self.html)
+        self.assertNotIn(":2942", self.html)
+
+    def test_page_actions_are_allowed_by_csr(self):
+        import sc_stats
+        acts = set(re.findall(r"act:'([A-Za-z_]+)'", sc_slate.SLATE_JS))
+        acts |= set(re.findall(r"'(v_[a-z_]+)'", sc_slate.SLATE_JS))
+        acts |= {"emote_" + e for e in re.search(r"const EMOTES=\[([^\]]+)\]", sc_slate.SLATE_JS).group(1)
+                 .replace("'", "").split(",")}
+        self.assertTrue(acts)
+        self.assertEqual(acts - sc_stats.SLATE_ACTIONS, set())
+        for gone in ("v_exit", "v_set_missile_mode", "MISSILES:"):
+            self.assertNotIn(gone, sc_slate.SLATE_JS)
+
+    def test_danger_keys_cover(self):
+        js = sc_slate.SLATE_JS
+        for k in ("eject:{", "destr:{", "emexit:{"):
+            self.assertRegex(js, re.escape(k) + r"[^}]*kind:'guard'")
+        self.assertIn("COVER_MS=4000", js)               # first tap opens the cover, second within 4 s sends
+        self.assertIn("function guardTap", js)
+        self.assertIn("sdflash", js + sc_slate.SLATE_CSS)
+        self.assertIn("function sdCancel", js)
 
     def test_deck_per_ship_keys(self):
         for k in ("eject:{", "destr:{", "wings:{", "vtol:{", "qt:{", "seatEject('pilot')", "c.sys.selfDestruct"):
             self.assertIn(k, sc_slate.SLATE_JS, k)
 
-    def test_no_action_hooks(self):
-        low = self.html.lower()
-        self.assertNotIn("triggergameaction", low)
-        self.assertNotIn("v_eject", low)
-        self.assertNotIn("v_self_destruct", low)
-        self.assertNotIn("(mock)", low)
+    def test_auto_ping(self):
+        js = sc_slate.SLATE_JS
+        self.assertIn("AP_STEPS=[3000,2000,1000]", js)  # AUTO cycles 3 s, 2 s, 1 s
+        self.assertIn("AP_MAX=600000", js)              # off after 10 min
+        self.assertIn("seat!=='pilot'", js)             # pilot seat only
+        self.assertIn('data-auto="ping"', js)
+
+    def test_no_mock_hooks(self):
+        self.assertNotIn("(mock)", self.html.lower())
 
     def test_fonts_placeholder(self):
         self.assertIn("/*__FONTS__*/", self.html)

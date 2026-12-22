@@ -5,6 +5,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [2.0.0-beta.5] — 2026-12-22
+
+### Added
+- **Kestrel K-7 keys send to the game.** Turn on Game Telemetry Actions in Options >
+  Comms, FOIP, VR & Head Tracking. Gear, doors, locks, lights, wings, NAV/SCM, quantum,
+  ping, hail, ATC, power, IFCS and set mode on the ship deck. mobiGlas, starmap, helmet,
+  flashlight, visor wipe and 34 emotes on foot.
+  - A key reads "sent" until the stream shows the change, "no effect" after 5 s. Wings,
+    ping, hail, ATC and quantum just flash "sent".
+  - Self-destruct, eject and emergency exit have a cover. The first tap opens it, a
+    second tap within 4 s sends. During a self-destruct the screen flashes red and the
+    key turns into CANCEL with the seconds left. The game sends no countdown, so
+    Kestrel only shows one it started.
+  - With Game Telemetry Actions off, a key reads "actions off" and says where to turn it on.
+  - A key whose state the ship doesn't send (Galaxy VTOL) just flashes "sent".
+  - CSR passes on the deck's own keys only.
+- **Auto-ping.** AUTO on the PING key steps through every 3 s, 2 s, 1 s and off. It pings
+  while you're in the pilot seat and Kestrel is open. Off when you leave the seat, the
+  game stops or after 10 min. Pinging shows your position.
+
+### Removed
+- Missile mode and leave seat keys. The game doesn't allow them as remote actions.
+
 ## [2.0.0-beta.4] — 2026-12-22
 
 ### Fixed
