@@ -18,6 +18,9 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
     ship's countdown with CANCEL. The game sends no countdown, so Kestrel only shows one
     it started.
   - CSR passes on the deck's own keys only.
+- **Auto-ping.** AUTO on the PING key pings every 3 s while you're in the pilot seat and
+  Kestrel is open. Off when you leave the seat, the game stops or after 10 min. The
+  game's ping cooldown still applies, and pinging shows your position.
 
 ### Removed
 - Missile mode and leave seat keys. The game doesn't allow them as remote actions.

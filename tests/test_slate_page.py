@@ -97,6 +97,13 @@ class PageTests(unittest.TestCase):
         for k in ("eject:{", "destr:{", "wings:{", "vtol:{", "qt:{", "seatEject('pilot')", "c.sys.selfDestruct"):
             self.assertIn(k, sc_slate.SLATE_JS, k)
 
+    def test_auto_ping(self):
+        js = sc_slate.SLATE_JS
+        self.assertIn("AP_EVERY=3000", js)              # every 3 s
+        self.assertIn("AP_MAX=600000", js)              # off after 10 min
+        self.assertIn("seat!=='pilot'", js)             # pilot seat only
+        self.assertIn('data-auto="ping"', js)
+
     def test_no_mock_hooks(self):
         self.assertNotIn("(mock)", self.html.lower())
 
