@@ -81,6 +81,13 @@ class HoloTests(unittest.TestCase):
         self.assertFalse(st["bubble"])
         self.assertEqual(st["faces"], {"F": 90, "B": 50, "L": 25, "R": 75})
 
+    def test_vehicle_without_shields_draws_no_shell(self):
+        s, v = self.veh("corsair_decoupled")
+        v["class_name"], v["type"] = "MISC_Raptor", "GROUND"    # ship data: faces "None"
+        v.pop("shields", None)
+        self.assertTrue(self.state(s)["noShield"])
+        self.assertFalse(self.state(self.F["corsair_decoupled"])["noShield"])
+
     def test_bubble_ship_all_sides_equal(self):
         s, v = self.veh("ghost_space")
         v["shields"]["faces"] = [0.4]

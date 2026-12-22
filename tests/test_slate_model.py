@@ -200,6 +200,13 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(self.live50("eva")["system"], "nyx")
         self.assertEqual(self.live50("galaxy_qt")["place"], "Nyx System")   # in quantum, only the system
 
+    def test_ground_vehicle_gets_no_master_mode_guess(self):
+        # NAV/SCM is guessed from the shield and quantum lights on 4.10 ships; never on a rover
+        snap = {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}},
+                "vehicle": {"state": {"class_name": "TMBL_Cyclone", "type": "GROUND",
+                                      "annunciators": {"shld": "NOMINAL", "qdrv": "OFF"}}}}
+        self.assertIsNone(self.run_model(payload(snap))["model"]["flight"]["master"])
+
     def test_events_counted(self):
         p = payload({}, events=[{"t": 1, "type": "ACTOR_DOWNED"}, {"t": 2, "type": "ACTOR_DEAD"},
                                 {"t": 3, "type": "ACTOR_ENTER_SEAT"}, {"t": 4, "type": "ACTOR_ENTER_SEAT"}])

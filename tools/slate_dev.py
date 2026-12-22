@@ -90,6 +90,8 @@ def main():
     ap.add_argument("--frame", default=None,
                     help="hold one LIVE 5.0 frame from tests/fixtures/telemetry/live50_frames.json, e.g. galaxy_qt; "
                          "change it live with /frame?name=eva")
+    ap.add_argument("--frames-file", default=os.path.join(FIX, "live50_frames.json"),
+                    help="where --frame looks its name up (default: the LIVE 5.0 fixture)")
     ap.add_argument("--send-to-game", action="store_true",
                     help="deck keys go to the running game through CSR's allowlist; default answers OK and sends nothing")
     a = ap.parse_args()
@@ -123,7 +125,7 @@ def main():
 
     def live():
         if held["name"]:
-            with open(os.path.join(FIX, "live50_frames.json"), encoding="utf-8") as fh:
+            with open(a.frames_file, encoding="utf-8") as fh:
                 return {"state": "live", "reason": "", "snapshot": json.load(fh)[held["name"]], "events": []}
         if a.state != "live":
             return {"state": a.state, "reason": "", "snapshot": {}, "events": []}

@@ -25,6 +25,10 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
     turns the ship.
 - **Kestrel ship data for 47 more vehicles.** The Caterpillar, M60, RAPTOR, PELICAN,
   hover bikes and ground vehicles now have seats, guns, components and outlines.
+- **Kestrel on bikes and ground vehicles.** No NAV/SCM, gear, ATC or quantum keys where
+  they don't apply. Ground vehicles get one speed band up to their top speed, bikes read
+  MAX instead of NAV. The state chip says MOVING, STOPPED or HOVERING. Vehicles without
+  shields draw no shield shell.
 
 ### Fixed
 - **Your handle on 5.0.** The game no longer writes the login line with your handle. CSR

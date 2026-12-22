@@ -50,7 +50,8 @@ function slateModel(payload, ship){
   let master = mm.indexOf('NAV') === 0 ? 'nav' : mm === 'SCM' ? 'scm' : mm === 'STEALTH' ? 'stealth' : null;
   // 4.10 sends no master mode. NAV switches the shields off and the quantum drive on, SCM the reverse.
   let masterGuess = false;
-  if (!master && inSeat && veh && veh.annunciators) {
+  const vtype = String((veh && veh.type) || '').toUpperCase();
+  if (!master && inSeat && veh && veh.annunciators && vtype !== 'GROUND' && vtype !== 'GRAVLEV') {
     if (ann.qdrv !== 'off' && ann.shld === 'off') master = 'nav';
     else if (ann.qdrv === 'off' && ann.shld !== 'off') master = 'scm';
     masterGuess = !!master;
@@ -1994,12 +1995,12 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
  const P=t=>[(cx+rx*Math.cos(t)).toFixed(1),(cy+ry*Math.sin(t)).toFixed(1)];
  const arc=(t1,t2)=>{const a=P(t1),b=P(t2);return `M${a[0]} ${a[1]} A${rx} ${ry} 0 0 1 ${b[0]} ${b[1]}`};
  const Q={F:-Math.PI/2,R:0,B:Math.PI/2,L:Math.PI},half=40*Math.PI/180,sw=13*u;
- let arcs='';for(const k of 'FRBL'){const c=Q[k],p=Math.max(0,Math.min(100,f[k]))/100;
+ let arcs='';for(const k of NOSH()?'':'FRBL'){const c=Q[k],p=Math.max(0,Math.min(100,f[k]))/100;
   arcs+=`<path d="${arc(c-half,c+half)}" stroke="#12303a" stroke-width="${sw}" fill="none"/>`;
   if(p>0)arcs+=`<path id="f${k}" d="${arc(c-half*p,c+half*p)}" stroke="${shCol(f[k])}" stroke-width="${sw}" fill="none" style="filter:drop-shadow(0 0 ${3*u}px ${shCol(f[k])}66)"/>`}
  const lab=(k,x,y,txt,col)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${15*u}" font-weight="700" fill="${col}">${txt}</text>`;
  let labs='';
- if(!full);else if(bubble){labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))}
+ if(!full||NOSH());else if(bubble){labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))}
  else labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))+lab('B',cx,cy+ry+sw+14*u,pc(f.B),shCol(f.B))+lab('R',cx+rx+sw+18*u,cy+5*u,pc(f.R),shCol(f.R))+lab('L',cx-rx-sw-18*u,cy+5*u,pc(f.L),shCol(f.L));
  const hc=hull==null?'#5f8a96':hull<35?'#ff5468':hull<70?'#ffb347':'#5be69a',yf=hull==null?G.vbH:G.y0+G.H*(1-hull/100);
  const parts=G.real?`<polygon points="${G.body}"/>`:`<polygon points="${G.wl}"/><polygon points="${G.wr}"/><polygon points="${G.body}"/>`;
@@ -2066,12 +2067,13 @@ function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientR
  o+=NS('circle',{cx,cy,r:R+14,fill:'url(#hFace)',stroke:C.line});
  o+=NS('path',{d:ARC(cx,cy,R,A0,ang(SCM)),stroke:'#12404d','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R,ang(SCM),ang(BST)),stroke:'#3a2e10','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R,ang(BST),A1),stroke:'#2a1d40','stroke-width':9,fill:'none'});
  const vc=V<=SCM+.5?C.c:V<=BST?C.a:C.v;if(V>0)o+=`<path d="${ARC(cx,cy,R,A0,Math.max(A0+.5,ang(V)))}" stroke="${vc}" stroke-width="9" fill="none" ${glow(vc)}/>`;
- const ticks=[0,25,50,75,100,125,150,175,200,250,300,350,400,450,500,600,700,800,900,1000,1100,1200,1400,1600,1800,2000].filter(v=>v<=NAV),majors=NAV>1500?[0,200,400,800,1200,1600,2000]:[0,100,200,400,600,800,1000];
+ /* ground vehicles top out at 15-40 m/s: ticks every 5, numbers every 10 */
+ const ticks=NAV<100?Array.from({length:Math.floor(NAV/5)+1},(_,i)=>i*5):[0,25,50,75,100,125,150,175,200,250,300,350,400,450,500,600,700,800,900,1000,1100,1200,1400,1600,1800,2000].filter(v=>v<=NAV),majors=NAV<100?ticks.filter(v=>v%10===0):NAV>1500?[0,200,400,800,1200,1600,2000]:[0,100,200,400,600,800,1000];
  for(const v of ticks){const a=ang(v),mj=majors.includes(v),[x0,y0]=P(cx,cy,R-8,a),[x1,y1]=P(cx,cy,R-(mj?20:14),a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:mj?C.hi:C.c2,'stroke-width':mj?1.6:1});if(mj){const[lx,ly]=P(cx,cy,R-32,a);o+=T(lx,ly+3.5,v,{s:9,m:1})}}
- for(const[v,l,c] of [[SCM,'SCM',C.c],...(BST<NAV?[[BST,'BST',C.a]]:[]),[NAV,BST<NAV?'NAV':'BST·NAV',C.v]]){const a=ang(v),[x0,y0]=P(cx,cy,R+6,a),[x1,y1]=P(cx,cy,R-6,a),[lx,ly]=P(cx,cy,R+20,a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:c,'stroke-width':2.5})+T(lx,ly+3,l,{f:c,s:8.5,w:700})}
+ const VKH=VK();for(const[v,l,c] of VKH==='ground'?[[NAV,'TOP',C.c]]:[[SCM,'SCM',C.c],...(BST<NAV?[[BST,'BST',C.a]]:[]),[NAV,BST<NAV?(VKH==='gravlev'?'MAX':'NAV'):(VKH==='gravlev'?'BST·MAX':'BST·NAV'),C.v]]){const a=ang(v),[x0,y0]=P(cx,cy,R+6,a),[x1,y1]=P(cx,cy,R-6,a),[lx,ly]=P(cx,cy,R+20,a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:c,'stroke-width':2.5})+T(lx,ly+3,l,{f:c,s:8.5,w:700})}
  {const[nx,ny]=P(cx,cy,R-4,ang(V)),[bx,by]=P(cx,cy,-14,ang(V));o+=`<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${C.hi}" stroke-width="3" stroke-linecap="round" ${glow(C.c)}/>`+NS('circle',{cx,cy,r:5,fill:'#0b2430',stroke:C.c,'stroke-width':2})}
  const QS=MF.quantum||{},QT=QS.state==='traveling';
- o+=T(cx,cy+62,QT?'QT':SNOW==null?'—':V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+80,QT?(QS.eta!=null?fmtEta(QS.eta):'quantum')+(QS.dest?' to '+esc(QS.dest):''):'m/s',{s:9,ls:'.16em'})+T(cx,cy+104,`SCM ${SCM} · BST ${BST} · NAV ${NAV.toLocaleString()}`,{s:8.5});
+ o+=T(cx,cy+62,QT?'QT':SNOW==null?'—':V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+80,QT?(QS.eta!=null?fmtEta(QS.eta):'quantum')+(QS.dest?' to '+esc(QS.dest):''):'m/s',{s:9,ls:'.16em'})+T(cx,cy+104,VK()==='ground'?`TOP ${NAV.toLocaleString()} m/s`:`SCM ${SCM} · BST ${BST} · ${VK()==='gravlev'?'MAX':'NAV'} ${NAV.toLocaleString()}`,{s:8.5});
  const box=(x,y,w,l,val,unit,col,sc)=>{let s=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
   const sx=x+6,sw=w-12,sy=y+55;s+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)s+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?s:s+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
  const fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
@@ -2159,7 +2161,7 @@ function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round
  const h=$('#hdg');if(h){const L={0:'N',90:'E',180:'S',270:'W'};let o='';for(let d=Math.ceil((HDG-60)/15)*15;d<=HDG+60;d+=15){const x=50+(d-HDG)/120*100,dd=((d%360)+360)%360;o+=`<i style="left:${x}%"></i>`+(Math.abs(x-50)>13&&x>6&&x<94?`<span class="${L[dd]!=null?'c':''}" style="left:${x}%">${L[dd]??String(dd).padStart(3,'0')}</span>`:'')}
   h.innerHTML=o+`<b>${String(Math.round(((HDG%360)+360)%360)).padStart(3,'0')}°</b>`}}
 /* speedometer: sqrt scale so the SCM band gets room next to NAV */
-const SPDS=()=>SPEEDS[shipK]||[200,500,1000];
+const SPDS=()=>SPEEDS[shipK]||(VK()==='ground'?[40,40,40]:VK()==='gravlev'?[150,250,500]:[200,500,1000]);
 function speedo(v){const el=$('#spdo');if(!el)return;const[scm,bst,max]=SPDS(),A0=-215,A1=35,cx=110,cy=96,r=80;
  const ang=x=>A0+(A1-A0)*Math.sqrt(Math.max(0,Math.min(1,x/max)));
  const pt=(a,rr)=>[cx+rr*Math.cos(a*Math.PI/180),cy+rr*Math.sin(a*Math.PI/180)];
@@ -2167,13 +2169,14 @@ function speedo(v){const el=$('#spdo');if(!el)return;const[scm,bst,max]=SPDS(),A
  const col=v<=scm+.5?'#5bd1e6':v<=bst?'#ffb347':'#b58cff';
  let o=`<path d="${arc(A0,ang(scm),r)}" stroke="#12404d" stroke-width="12" fill="none"/><path d="${arc(ang(scm),ang(bst),r)}" stroke="#3a2e10" stroke-width="12" fill="none"/><path d="${arc(ang(bst),A1,r)}" stroke="#2a1d40" stroke-width="12" fill="none"/>`;
  if(v>0)o+=`<path d="${arc(A0,Math.max(A0+.5,ang(v)),r)}" stroke="${col}" stroke-width="12" fill="none" style="filter:drop-shadow(0 0 4px ${col}88)"/>`;
- const nd=pt(ang(v),r+9),nd2=pt(ang(v),r-9);const lg=document.querySelector('#spdl');if(lg)lg.innerHTML=`<span style="color:#5bd1e6">SCM ${scm.toLocaleString()}</span><span style="color:#ffb347">BOOST ${bst.toLocaleString()}</span><span style="color:#b58cff">NAV ${max.toLocaleString()}</span>`;o+=`<line x1="${nd[0].toFixed(1)}" y1="${nd[1].toFixed(1)}" x2="${nd2[0].toFixed(1)}" y2="${nd2[1].toFixed(1)}" stroke="#eafcff" stroke-width="2.5"/>`;
- for(const[x,l,c] of [[scm,'SCM','#5bd1e6'],...(bst<max?[[bst,'BOOST','#ffb347']]:[]),[max,bst<max?'NAV':'BOOST·NAV','#b58cff']]){const a=ang(x),t1=pt(a,r-7),t2=pt(a,r+7),lp=pt(a,r-22);
+ const nd=pt(ang(v),r+9),nd2=pt(ang(v),r-9);const lg=document.querySelector('#spdl');const VKN=VK();if(lg)lg.innerHTML=VKN==='ground'?`<span style="color:#5bd1e6">TOP ${max.toLocaleString()} m/s</span>`:`<span style="color:#5bd1e6">SCM ${scm.toLocaleString()}</span><span style="color:#ffb347">BOOST ${bst.toLocaleString()}</span><span style="color:#b58cff">${VKN==='gravlev'?'MAX':'NAV'} ${max.toLocaleString()}</span>`;o+=`<line x1="${nd[0].toFixed(1)}" y1="${nd[1].toFixed(1)}" x2="${nd2[0].toFixed(1)}" y2="${nd2[1].toFixed(1)}" stroke="#eafcff" stroke-width="2.5"/>`;
+ for(const[x,l,c] of VKN==='ground'?[[max,'TOP','#5bd1e6']]:[[scm,'SCM','#5bd1e6'],...(bst<max?[[bst,'BOOST','#ffb347']]:[]),[max,bst<max?(VKN==='gravlev'?'MAX':'NAV'):'BOOST·MAX','#b58cff']]){const a=ang(x),t1=pt(a,r-7),t2=pt(a,r+7),lp=pt(a,r-22);
   o+=`<line x1="${t1[0].toFixed(1)}" y1="${t1[1].toFixed(1)}" x2="${t2[0].toFixed(1)}" y2="${t2[1].toFixed(1)}" stroke="${c}" stroke-width="2"/>`}
  el.innerHTML=o}
 /* T: VehicleFlightState (is_landed, gear, vtol, transformation) */
 function fstate(){const el=$('#fstate');if(!el)return;const c=CAPS(),landed=MODEL.flight.landed===true;
  const ch=(t,on,cls='')=>`<span class="fs ${on?'on':''} ${cls}">${t}</span>`;
+ if(VK()!=='space'){const mv=(SNOW||0)>1;el.innerHTML=ch(mv?'MOVING':VK()==='ground'?'STOPPED':'HOVERING',mv);return}
  el.innerHTML=ch(landed?'LANDED':'FLYING',landed)+ch('GEAR '+(STATE.gear==null?'—':STATE.gear?'DOWN':'UP'),STATE.gear)+(c.vtol?ch('VTOL '+(STATE.vtol==null?'—':STATE.vtol?'ON':'OFF'),STATE.vtol):'')+(c.wings?ch('WINGS '+(STATE.wings==null?'—':STATE.wings?'OUT':'FOLDED'),STATE.wings):'')+(STATE.master?ch(STATE.master.toUpperCase(),true,'mm'):'')}
 /* T: VehicleState name / manufacturer / type, lights_enabled, doors */
 function shipInfo(){const S=SH(),id=$('#shipId'),st=$('#shipState');
@@ -2270,6 +2273,10 @@ const OPACT={GUNS:['v_set_guns_mode','combat'],SCAN:['v_set_scan_mode','scanning
 const EMOTES=['wave','salute','point','agree','disagree','greet','cheer','clap','laugh','bow','come','wait','sit','dance','flex','taunt','threaten','rude','angry','cry','gasp','gloat','flirt','bored','sleep','whistle','atease','attention','launch','failure','chicken','blah','burp','smell'];
 const ACTS_OFF='Turn on Game Telemetry Actions in Options > Comms, FOIP, VR & Head Tracking.';
 const CAPS=()=>SH().caps||{};
+/* space, gravlev (hover bikes) or ground: the stream's vehicle type, else the ship data */
+const VK=()=>{const t=String((MODEL.ship||{}).type||'').toUpperCase();return t==='GROUND'?'ground':t==='GRAVLEV'?'gravlev':(CAPS().kind||'space')};
+const NOKEYS={ground:['gear','atc','coupled','qt','wings','vtol','hail'],gravlev:['gear','atc','qt','wings','vtol']};
+const NOSH=()=>((CAPS().sys)||{}).faces==='None'&&!(MODEL.shields&&(MODEL.shields.faces||MODEL.shields.bubble!=null));
 const seatEject=s=>{const c=CAPS(), seats=c.seats||[];
  if(s==='pilot')return seats.some(x=>/helm|pilot/i.test(x[1]||'')&&x[3]);
  const t=myTurretObj(); const m=t&&seats.find(x=>x[0]===t.id||(x[0]||'').replace(/^hardpoint_|seat_/g,'')===t.id.replace(/^hardpoint_/,''));
@@ -2280,10 +2287,10 @@ function opList(){const c=CAPS(), S=SH(), o=[];
  o.push('SCAN'); return o.slice(0,3)}
 function buildDeck(cells){
  if(seat==='gunner'){const ids=['nv',...(seatEject('gunner')?['eject']:[]),'emexit'];return {list:ids.map(id=>({id,...BTN[id]})),info:'Turret aim and modes stay in game.'}}
- const c=CAPS(), guards=[...(seatEject('pilot')?['eject']:[]),...(c.sys&&c.sys.selfDestruct?['destr']:[])];
- const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>!BTN[id].need||BTN[id].need(c));
- const room=cells-3-guards.length;
- return {master:true,ops:opList(),list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
+ const c=CAPS(),vk=VK(),sp=vk==='space',guards=[...(seatEject('pilot')?['eject']:[]),...(c.sys&&c.sys.selfDestruct?['destr']:[])];
+ const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>(!BTN[id].need||BTN[id].need(c))&&!(NOKEYS[vk]||[]).includes(id));
+ const room=cells-(sp?3:0)-guards.length;
+ return {master:sp,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
 /* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
 function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'sent':P.ph==='ok'?(P.read?'done':'sent'):P.ph==='none'?'no effect':(P.msg||'not sent')}
 function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id);
@@ -2955,7 +2962,7 @@ function fmtEta(s){s=Math.max(0,Math.round(s));return s>=60?Math.floor(s/60)+'m 
 function fmtDist(m){return m>=1e9?(m/1e9).toFixed(1)+' Gm':m>=1e6?(m/1e6).toFixed(1)+' Mm':m>=1e3?(m/1e3).toFixed(1)+' km':Math.round(m)+' m'}
 function agoMin(t){const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'now':m+' min'}
 function registerShip(p){const c=Object.assign({},p,{pilotGunList:p.pilotGuns||[]});
- SHIPS[p.class]=fromCaps(c);if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(p.speeds)SPEEDS[p.class]=p.speeds;
+ SHIPS[p.class]=fromCaps(c);if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(!p.speeds&&p.topSpeed)p.speeds=[p.topSpeed,p.topSpeed,p.topSpeed];if(p.speeds)SPEEDS[p.class]=p.speeds;
  if(!ALLSHIPS.some(x=>x.class===p.class))ALLSHIPS.push(c)}
 /* one request per class, kept for the page's life; a class asked under another spelling is aliased */
 const SHIPPEND=new Set();
@@ -3089,7 +3096,9 @@ function holoState(M, ship) {
     hull: M.hull == null ? null : M.hull, tint: holoTint(M.hull),
     gear: holoMech(f.gear), vtol: holoMech(f.vtol), wings: holoMech(f.wings),
     qt: q ? {state: q.state || null, spool: q.spool == null ? null : q.spool} : null,
-    misl: !!(M.ann && M.ann.misl === 'maj')
+    misl: !!(M.ann && M.ann.misl === 'maj'),
+    // ground vehicles and bikes without shields: no shell at all
+    noShield: ((ship && ship.sys) || {}).faces === 'None' && !(SF.faces && SF.faces.length) && SF.bubble == null
   };
 }
 /* mesh builders. x right, y up, z to the nose, metres. */
@@ -3236,6 +3245,7 @@ function drawHolo(c,o){const[g,w,h]=fitCv(c);g.clearRect(0,0,w,h);if(w<20||h<20)
  if(H.gear>.02){const legs=m.tpl==='fighter'?[[0,m.L*.28],[m.W*.14,-m.L*.15],[-m.W*.14,-m.L*.15]]:[[m.W*.28,m.L*.22],[-m.W*.28,m.L*.22],[m.W*.28,-m.L*.25],[-m.W*.28,-m.L*.25]];
   g.strokeStyle=`rgba(${cs},.95)`;g.lineWidth=2;legs.forEach(([x,z])=>{const a=P([x,-m.H*.05,z]),b=P([x,-m.H*.05-m.H*.6*H.gear,z]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.beginPath();g.arc(b[0],b[1],2.2,0,7);g.fillStyle='#eafcff';g.fill()})}
  // shield shell: lat/long lines coloured per face, dashed grey when NAV has them off
+ if(st.noShield)return;
  const F=st.faces,rx=m.W*.62,ry=Math.max(m.H*1.2,m.W*.2),rz=m.L*.62,LAT=mini?6:8,LON=mini?20:28,nav=st.navOff;
  const faceOf=(x,z)=>{const a=Math.atan2(x/rx,z/rz);return Math.abs(a)<Math.PI/4?'F':Math.abs(a)>3*Math.PI/4?'B':a<0?'L':'R'};
  const pt=(i,j)=>{const la=-Math.PI/2+Math.PI*i/LAT,lo=Math.PI*2*j/LON;return[rx*Math.cos(la)*Math.sin(lo),ry*Math.sin(la),rz*Math.cos(la)*Math.cos(lo)]};
