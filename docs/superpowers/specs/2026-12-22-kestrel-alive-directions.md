@@ -60,6 +60,36 @@ the build). Heading still turns the ship. Ripples become a short flash on the fa
 - Draw time on the dev PC at tablet size: 0.8 ms (game outline, 808 triangles), 3.3 ms (parts-built). Mid-range tablet
   estimate 3–8 ms, inside 60 fps. Build plan: cap DPR at 2, 30 fps when nothing changed for 10 s, stop when hidden.
 
+### Deck keys (look only, wiring is built separately)
+
+Same key shapes as today: dark keycap, LED bar on top, label, small state line. The LED and the state line carry the
+new states.
+
+- Idle: state line shows the key's job (`spool · jump`, `request pad`) or the game's state for toggles (`down`, `on`).
+- Sent: amber LED blinking, state line `sent`, a thin amber bar under the label runs down over 5 s.
+- Confirmed: the stream changed the watched field. Green ring and LED for ~1 s, state line `done`, then the page's own
+  lit / state look takes over.
+- No effect: 5 s with no change. Dull orange LED, state line `no effect` for 3 s, then idle.
+- Flash only: keys the stream can't confirm (wings, ping, hail, ATC, eject, emergency exit, on-foot keys, emotes). Cyan
+  LED and `sent` for ~1.3 s.
+- Refused (Game Telemetry Actions off in game): red LED, state line `actions off`, a notice pinned above the deck for
+  10 s: "ACTIONS OFF IN GAME · Turn on Game Telemetry Actions in Options > Comms, FOIP, VR & Head Tracking." The same
+  line goes to the ticker (tablet) or a toast (phone).
+- Double taps: a key ignores taps for 1 s after a send, drawn slightly dimmer.
+- Danger keys (self-destruct, eject, emergency exit): striped as today, state line `hold 2 s`. Holding fills the key
+  red from the left, state line `keep holding`. Letting go early cancels.
+- Self-destruct after the hold: whole slate goes to the red alarm, banner at the top with the countdown from the ship
+  timer (Galaxy 60 s, Corsair 45 s) and a big CANCEL. The key turns red with `CANCEL · 41 s`. Last 10 s blink faster.
+  CANCEL re-sends the action, tap only.
+- Removed: missile mode (not on the allowlist), leave seat (`v_exit`, not on the allowlist). Wings is one key,
+  `WINGS · cycle`.
+- Confirmation fields: gear, VTOL, lights, doors, locks, coupled, power, night vision, NAV / SCM, operator mode (GUNS /
+  SCAN / MINING / SALVAGE), quantum state.
+
+On foot, tablet: the bottom row is MOBIGLAS, STARMAP, HELMET, FLASHLIGHT, VISOR WIPE, EMOTES. EMOTES opens a picker
+over the row with the 6 emote slots (WAVE, SALUTE, POINT, AGREE, SIT, WHISTLE), closes on pick or ✕. Phone: the same 6
+keys in 3 × 2, the picker opens as a bottom sheet.
+
 ### What changes in `sc_slate.py` (when building)
 
 - New JS block: mesh builders (outline loft, parts), renderer, shell, overlay (`#holoCv`, `#holoHdg`, tag) in
