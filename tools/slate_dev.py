@@ -90,6 +90,8 @@ def main():
     ap.add_argument("--frame", default=None,
                     help="hold one LIVE 5.0 frame from tests/fixtures/telemetry/live50_frames.json, e.g. galaxy_qt; "
                          "change it live with /frame?name=eva")
+    ap.add_argument("--send-to-game", action="store_true",
+                    help="deck keys go to the running game through CSR's allowlist; default answers OK and sends nothing")
     a = ap.parse_args()
     lo, hi = (int(x) if x else None for x in a.range.split(":"))
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
@@ -165,6 +167,20 @@ def main():
                     self._send(200, fh.read(), "text/javascript; charset=utf-8")
             else:
                 self._send(404, "{}")
+
+        def do_POST(self):
+            if urllib.parse.urlsplit(self.path).path != "/api/telemetry/action":
+                self._send(404, "{}")
+                return
+            n = int(self.headers.get("Content-Length") or 0)
+            body = json.loads(self.rfile.read(n) or b"{}") if 0 < n <= 1024 else None
+            if a.send_to_game:
+                r = sc_stats.slate_action(body)
+            else:
+                ok = isinstance(body, dict) and body.get("action") in sc_stats.SLATE_ACTIONS
+                r = {"ok": ok, "status": "OK" if ok else "NOT_ALLOWED", "message": ""}
+            print("action", body, "->", r.get("status"), flush=True)
+            self._send(200, json.dumps(r))
 
         def log_message(self, *args):
             pass
