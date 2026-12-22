@@ -5,6 +5,96 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [2.0.0] — unreleased
+
+Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
+4.10 logs and recordings still work. This rolls up the ten 2.0 betas below.
+
+**Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
+re-reads every log once (a minute or so). The exe is about 30 MB with the ship models.
+
+### Added
+- **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
+  Click **Kestrel K-7** at the top of the sidebar for a QR code, or **Open on this PC**.
+  - **In a seat:** speed, fuel, G, IFCS, power, weapons, countermeasures, warnings,
+    shields and hull. CABIN AIR shows the cockpit, the outside is judged by air density.
+    Quantum shows the destination, ETA and distance.
+  - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
+    20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
+    ripples from the side taking damage, hull % tints the ship, gear and wings move with
+    the game, quantum spools on the floor, missile lock turns it red. Devices without
+    WebGL get an outline hologram.
+  - **Combat:** TAKING HITS stays up 4 s after the game's hit light. MISSILE LOCK and
+    proximity from the ship's warning lights.
+  - **On foot and EVA:** health, oxygen, food, water, injuries, suit temperature, what you
+    hold and your loadout. A wide AIR band goes green, amber while venting, red with
+    "helmet on". The heart rate beats at your real rate, coloured LOW, REST, UP, HIGH, MAX.
+    Injuries clear when you die.
+  - **Maps:** SYSTEM, LOCAL and SURFACE. The map follows your system and switches view by
+    where you are. SURFACE draws the planet flat with places you've flown near on 5.0.
+    Missions are pinned where their objectives point. A picked QT route shows its fuel,
+    then its name and a line once the drive spools.
+  - **Missions:** objectives with their state, giver, standing, rep and blueprint chips.
+    Finished, failed and abandoned contracts leave the list.
+  - **Notices** show once, then stay in the bell and on FEED. Party invites, friend
+    requests and shared contracts wait as cards until you answer in game.
+  - **Last ship** keeps its fuel and hull after you power down, and survives reloads and
+    restarts.
+  - **Ship data for 321 vehicles,** hover bikes and ground vehicles included: seats, guns,
+    components, eject seats and self-destruct timers. Bikes and rovers get their own
+    speed band and keys.
+- **Kestrel keys send to the game.** Turn on Game Telemetry Actions in Options > Comms,
+  FOIP, VR & Head Tracking.
+  - Ship: gear, doors, locks, lights, wings, VTOL, NAV/SCM, quantum, ping, hail, ATC,
+    power, IFCS and set mode. On foot: mobiGlas, starmap, helmet, flashlight, visor wipe
+    and 34 emotes.
+  - A key reads "sent" until the game shows the change. "actions off" says where to turn
+    actions on.
+  - Self-destruct, eject and emergency exit have a cover: tap to open, tap again within
+    4 s to send. During self-destruct the screen flashes red and the key turns into CANCEL.
+  - **Auto-ping** every 3 s, 2 s or 1 s while you're in the pilot seat.
+- **Tablet & phone access.** Off by default. A QR code and a private link on port
+  7890-7899, Kestrel only, LAN only. Set Auto-Lock to Never on an iPad to keep the screen
+  on.
+- **Telemetry recording.** CSR records the game's telemetry stream while you play: wallet,
+  flight, weapons, warnings, on-foot and seat state, survival. Turn on Game Telemetry in
+  the game's options or click **Enable** in Backup & Transfer → Telemetry. CSR reads the
+  game's passphrase from your profile. "Game refused the connection" shows when telemetry
+  is off in game.
+  - Full, Normal or Light detail (about 1.7, 0.4 and 0.1 MB per hour). Keep recordings
+    forever, 1 year, 3 months or 1 month. Under 1 GB by default, oldest go first.
+- **Career stats from telemetry.** Wallet on Economy. Flight records, How you fly and
+  Weapons on Flight & Travel. Warnings & countermeasures on Combat. On foot & in seat,
+  Survival, times downed and deaths on Activity.
+- **Time on a server, next to playtime.** Hours from joining a server to the next return
+  to the menu or quitting.
+- **New version notice** in the sidebar, for releases and betas. CSR checks GitHub every
+  6 hours. `"check_updates": false` in csr_config.json turns it off.
+- **CSR lives in the tray.** No console window. Click the icon for the dashboard,
+  right-click for Refresh logs, Start with Windows, Open log, Open data folder and Quit.
+  Starting CSR again opens the running one.
+- **5.0 item names from the game files** for items the wiki doesn't list yet.
+- **Pictures for 116 more blueprints**, some loaded from
+  [xparrow-lite](https://xparrow-lite.pages.dev) while you view the page.
+
+### Changed
+- **Top bar menus** have a cleaner layout, larger text and shorter wording.
+- **Config saves are atomic.** CSR never overwrites a csr_config.json it can't read.
+- **CSR refuses requests from other websites.** Origin and Host are checked.
+- CSR's output goes to `CSR-data\csr.log`. `--console` shows it in a window.
+- CSR keeps running with no dashboard open. It used to quit after 15 minutes.
+- `CSR.exe` carries its name, version and publisher in Windows file details.
+
+### Fixed
+- **5.0 Game.log changes.**
+  - Your handle comes from the connection line. 5.0 dropped the login line.
+  - Deaths are counted from telemetry. 5.0 no longer logs them. Deaths need telemetry on.
+  - Contracts done are counted from the mission's end. 5.0 dropped "Contract Complete:".
+  - One downing counts once. 5.0 sends the downed event several times.
+- Tech Preview places read their name, like Green Dale, not the raw code.
+- Refresh Data cards were titled Export backup and Import / merge.
+- The alert bell's link to a crash opens Stability's Crashes page again.
+
 ## [2.0.0-beta.10] — 2026-12-22
 
 ### Fixed
