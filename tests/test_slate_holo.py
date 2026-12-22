@@ -21,6 +21,9 @@ if(p.tint!==undefined)out.tint=p.tint.map(H.holoTint);
 if(p.mesh){const s=p.mesh;const mk=w=>s.outline?H.meshOutline(s.shape,s.dims):H.meshParts(s.dims,s.tpl,w);
  const a=mk(1),b=mk(0),ext=g=>{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;g.v.forEach(v=>{x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);z0=Math.min(z0,v[2]);z1=Math.max(z1,v[2])});return[x1-x0,z1-z0]};
  out.mesh={faces:a.f.length,verts:a.v.length,ext:ext(a),extFolded:ext(b),bad:a.f.some(t=>t.some(i=>i<0||i>=a.v.length))}}
+if(p.blob){const b=Buffer.from(p.blob,'base64'),ab=b.buffer.slice(b.byteOffset,b.byteOffset+b.length),m=H.holoMeshParse(ab);
+ out.parsed=m&&{nv:m.nv,nt:m.nt,q:m.q,L:m.L,W:m.W,H:m.H,pos:Array.from(m.pos.slice(0,6)),idx:Array.from(m.idx.slice(0,6)),u32:m.idx instanceof Uint32Array,last:m.idx[m.idx.length-1]}}
+if(p.junk)out.junk=H.holoMeshParse(new ArrayBuffer(40));
 process.stdout.write(JSON.stringify(out));"""
 
 
@@ -161,6 +164,30 @@ class HoloTests(unittest.TestCase):
         self.assertAlmostEqual(m["ext"][0], p["shape"][1], delta=p["shape"][1] * 0.1)  # width
         self.assertAlmostEqual(m["ext"][1], p["shape"][0], delta=p["shape"][0] * 0.1)  # length
 
+    def test_mesh_blob_parse(self):
+        import base64
+        import sc_slate_meshes
+        qv = [0, 0, 0, 4095, 0, 0, 0, 4095, 0, 0, 0, 4095]
+        raw = sc_slate_meshes.pack_mesh(qv, [0, 1, 2, 0, 2, 3], [0.01, 0.002, 0.02, -20.5, -4.1, -41.0])
+        got = self.run_js(blob=base64.b64encode(raw).decode(), junk=True)
+        m = got["parsed"]
+        self.assertEqual((m["nv"], m["nt"], m["u32"]), (4, 2, False))
+        self.assertEqual(m["pos"], qv[:6])
+        self.assertEqual(m["idx"], [0, 1, 2, 0, 2, 3])
+        self.assertAlmostEqual(m["W"], 40.95, places=2)
+        self.assertAlmostEqual(m["H"], 8.19, places=2)
+        self.assertAlmostEqual(m["L"], 81.9, places=2)
+        self.assertIsNone(got["junk"])
+
+    def test_mesh_blob_parse_u32(self):
+        import base64
+        import sc_slate_meshes
+        nv = 70000
+        raw = sc_slate_meshes.pack_mesh([i % 4096 for i in range(nv * 3)], [0, 1, nv - 1], [1, 1, 1, 0, 0, 0])
+        m = self.run_js(blob=base64.b64encode(raw).decode())["parsed"]
+        self.assertTrue(m["u32"])
+        self.assertEqual(m["last"], nv - 1)
+
     def test_parts_mesh_folds_wings(self):
         m = self.run_js(mesh={"outline": False, "dims": [22, 20, 5], "tpl": "fighter"})["mesh"]
         self.assertGreater(m["faces"], 100)
@@ -173,7 +200,8 @@ class HoloTests(unittest.TestCase):
 class HoloPageTests(unittest.TestCase):
     def test_parts_in_page(self):
         html = sc_slate.slate_html()
-        for k in ('id="defsvg"', "holoCv", "holoHdg", "phholo", "prefers-reduced-motion", "holoState("):
+        for k in ('id="defsvg"', "holoCv", "holoHdg", "hmini", "prefers-reduced-motion", "holoState(",
+                  "webglcontextlost", "webglcontextrestored", "/api/telemetry/mesh", "OES_standard_derivatives"):
             self.assertIn(k, html, k)
         self.assertLess(len(html), 450_000)
 
