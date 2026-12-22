@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 
 import sc_telemetry as tlm
 
-SUMMARY_VERSION = 2
+SUMMARY_VERSION = 3
 SERIES_MAX = 200
 SERIES_MAX_COMBINED = 400
 
@@ -70,6 +70,7 @@ CREW_KEYS = {"PILOT": "t_pilot", "GUNNER": "t_gunner", "CREW": "t_crew"}
 EVENT_KEYS = {"ACTOR_DOWNED": "n_downed", "ACTOR_DEAD": "n_dead",
               "ACTOR_RESPAWN": "n_respawn", "ACTOR_ENTER_SEAT": "n_seat"}
 EVENT_PREFIX = "GAME_EVENT_TYPE_"
+EVENT_REPEAT_S = 5.0   # 5.0 sends one downing as several events, 60 ms apart
 
 # combine rules
 ADD_KEYS = (
@@ -169,6 +170,7 @@ class _Acc:
         self.prev_cm = None
         self.prev_light = {}
         self.prev = None     # (t, state, ctx) of the previous row
+        self.last_ev = {}    # counter -> t of the last event of that kind
 
     # --- per-row context -------------------------------------------------------
 
@@ -204,7 +206,9 @@ class _Acc:
             for e in events:
                 name = EVENT_KEYS.get(e[len(EVENT_PREFIX):] if e.startswith(EVENT_PREFIX) else e)
                 if name:
-                    self.out[name] += 1
+                    last, self.last_ev[name] = self.last_ev.get(name), t
+                    if name == "n_seat" or last is None or t - last >= EVENT_REPEAT_S:
+                        self.out[name] += 1
         if "wallet" in self.g:
             self._wallet(t, state, ctx[0])
         if "vitals" in self.g:
