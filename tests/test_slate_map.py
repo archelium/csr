@@ -189,8 +189,12 @@ class QtPositionTests(_Node):
 
     def test_estimate_clears_on_a_new_place_and_starts_the_next_jump(self):
         steps = [["traveling", 27.973e9, 147.5, 0], ["traveling", 2.627e9, 32.0, 115], ["idle", None, None, 116]]
-        held = self.run_steps(steps + [["idle", None, None, 900, "Nyx I"]])[-1]
-        self.assertIsNotNone(held["cut"])           # the stream still names the jump's start
+        # the stream kept naming the start at the cut: that stale name holds the estimate
+        stale = [["traveling", 27.973e9, 147.5, 0, "Nyx I"], ["traveling", 2.627e9, 32.0, 115, "Nyx I"],
+                 ["idle", None, None, 116, "Nyx I"], ["idle", None, None, 900, "Nyx I"]]
+        self.assertIsNotNone(self.run_steps(stale)[-1]["cut"])
+        back = self.run_steps(steps + [["idle", None, None, 900, "Nyx I"]])[-1]
+        self.assertIsNone(back["cut"])              # named again after naming nothing: a real fix
         gone = self.run_steps(steps + [["idle", None, None, 900, "Levski"]])[-1]
         self.assertIsNone(gone["cut"])
         nxt = self.run_steps(steps + [["traveling", 2.624e9, 45.5, 4000]])[-1]
@@ -206,4 +210,10 @@ class QtPositionTests(_Node):
         got = self.js("M.qtGuess(%s, 27.973e9, %s)" % (json.dumps(self.A), json.dumps(cands)))
         self.assertEqual(got["name"], "Stanton Gateway")
         self.assertIsNone(self.js("M.qtGuess(%s, 40e9, %s)" % (json.dumps(self.A), json.dumps(cands))))
+
+    def test_short_hop_to_the_gateway_leaves_no_estimate(self):
+        # 21:10 the 50 km hop from the QT arrival point to Stanton Gateway
+        out = self.run_steps([["traveling", 5.0e4, 8.0, 0, "Stanton Gateway"], ["traveling", 7.6e3, 2.0, 6, "Stanton Gateway"],
+                              ["idle", None, None, 7, "Stanton Gateway"]])
+        self.assertIsNone(out[-1]["cut"])
 

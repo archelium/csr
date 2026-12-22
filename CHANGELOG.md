@@ -106,6 +106,9 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   counts it with network faults. Logs are re-read once on the next start.
 - **Last ship card used the old outline.** On foot it now turns the same game model as the
   DEFENSE card.
+- **≈ YOU stuck near Stanton Gateway.** QT drops you about 50 km out and the short hop in
+  counted as a cut-short jump. Hops under 2,000 km aren't tracked now, and the estimate
+  clears as soon as the game names the place you're at.
 
 ## [2.0.0-beta.11] — 2026-12-22
 

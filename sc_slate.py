@@ -2744,7 +2744,7 @@ function drawSystem(s){
  o+=`<g fill="#2f5866">${E.filter(r=>r[1]==='lstation').map(r=>{const[x,y]=P(r);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2"><title>${esc(r[0])}</title></circle>`}).join('')}</g>`;
  o+=`<g fill="none" stroke="#2f5866" stroke-width="1">${E.filter(r=>r[1]==='poi').map(r=>{const[x,y]=P(r);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8"><title>${esc(r[0])}</title></circle>`}).join('')}</g>`;
  const a=s===HERE.sys&&ent(s,HERE.name), b=s===OBJ.sys&&ent(s,OBJ.name);
- const QR=QT.run&&QT.run.a&&QT.run.b&&QT.run.sys===s?QT.run:null,QC=!QR&&QT.cut&&QT.cut.sys===s?QT.cut:null;
+ const QR=QT.run&&QT.run.a&&QT.run.b&&QT.run.sys===s&&QT.run.d0>=QT_MIN_M?QT.run:null,QC=!QR&&QT.cut&&QT.cut.sys===s?QT.cut:null;
  const QA=a||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),QE=QA&&QTD&&ent(s,QTD),QD=!QR&&QE&&QE!==QA?QE:null;
  const PLS=E.filter(r=>r[1]==='planet').map(P);
  const OFF=r=>{const[x,y]=P(r);return PLS.some(([px,py])=>Math.hypot(px-x,py-y)<16)?[x-16,y-16,x,y]:[x,y,x,y]};
@@ -2779,7 +2779,7 @@ function drawSystem(s){
    +`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
    +(QR.b.name?`<text x="${(bx+(rt?16:-16)).toFixed(1)}" y="${(by+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QR.b.name))}</text>`:'');
   o+=youMark(yx,yy,'YOU · QT '+Math.round(QR.p*100)+'%',-18)}
- else if(QC){const[x,y]=PP(QC.x,QC.y);
+ else if(QC){const[x,y]=QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y);
   o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
  else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,a[1]==='gate'?-18:near?38:24)}
  if(s==='nyx')o+=`<text x="300" y="414" font-size="11" fill="#7aa3ae" text-anchor="middle" letter-spacing=".1em">OPENS WITH 5.0</text>`;
@@ -3705,11 +3705,18 @@ function qtGuess(a, d0, cands) {
   }
   return best;
 }
+/* hops shorter than this are moves inside a zone (the last 50 km to a gateway): not tracked */
+const QT_MIN_M = 2e6;
 function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   T = T || {};
   let run = T.run || null, cut = T.cut || null;
-  /* a cut point holds until the system changes or the stream names a place other than the jump's start */
-  if (cut && (cut.sys !== sys || (fix && fix !== cut.from && st !== 'aligning' && st !== 'traveling'))) cut = null;
+  /* a cut point holds while the stream names no place, or the same place it named at the cut.
+     A place named after that is a real fix. A new system also clears it. */
+  if (cut && cut.sys !== sys) cut = null;
+  if (cut && st !== 'aligning' && st !== 'traveling') {
+    if (!fix) cut.fixSeen = null;
+    else if (fix !== cut.fixSeen) cut = null;
+  }
   if (st === 'traveling') {
     if (!run) {
       const s0 = cut && cut.sys === sys ? {x: cut.x, y: cut.y, gate: false, name: null} : a;
@@ -3724,16 +3731,18 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
     else if (run.eta0 > 0) p = qtCurve((nowS - run.t0) / run.eta0);
     if (p != null) run.p = Math.max(run.p, Math.min(1, p));
   } else if (run) {
-    if (run.p < 0.99 && run.a && run.b) {
+    const same = run.a && run.b && run.a.name && run.a.name === run.b.name;
+    if (run.p < 0.99 && run.a && run.b && !same && run.d0 >= QT_MIN_M) {
       const q = qtLerp(run.a, run.b, run.p);
-      cut = {x: q[0], y: q[1], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS};
+      cut = {x: q[0], y: q[1], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS,
+             a: run.a, b: run.b, fixSeen: fix || null};
     }
     run = null;
   }
   return {run: run, cut: cut};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess};
+  qtCurve, qtLerp, qtStep, qtGuess, QT_MIN_M};
 """
 
 
