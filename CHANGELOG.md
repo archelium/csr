@@ -7,6 +7,10 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 ## [Unreleased]
 
+### Added
+- **Kestrel ship data for 47 more vehicles.** The Caterpillar, M60, RAPTOR, PELICAN,
+  hover bikes and ground vehicles now have seats, guns, components and outlines.
+
 ### Fixed
 - **Your handle on 5.0.** The game no longer writes the login line with your handle. CSR
   takes it from the connection line instead. Without it some 5.0 sessions read as a
