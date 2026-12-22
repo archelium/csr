@@ -98,6 +98,16 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **New ships showed as class names.** The Origin M60 read "ORIG m60", with no maker,
+  picture or working wiki link. Ships the RSI ship matrix doesn't list yet now take their
+  name, maker and role from the game files: M60, Origin Jumpworks, Light Fighter.
+- **Ship wiki links and pictures.** Every ship link was checked against the wiki. Editions
+  and game variants now open the right page: Carrack w/C8X goes to Carrack, Corsair PYAM
+  Exec to Corsair, Mercury to Mercury Star Runner. Thumbnails follow the same page.
+
 ## [2.0.0-beta.13] — 2026-12-22
 
 ### Fixed
