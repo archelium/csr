@@ -56,6 +56,7 @@ import sc_qr
 import sc_livelog
 import sc_slate
 import sc_slate_ships
+import sc_slate_meshes
 import sc_telemetry
 import sc_tlm_stats
 
@@ -849,6 +850,13 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, LIVE_HTML(), "text/html; charset=utf-8",
                        extra={"Set-Cookie": cookie})
             return
+        if path == "/api/telemetry/mesh":
+            blob = tlm_mesh(self.path)
+            if blob is None:
+                self._send(404, "{}")
+            else:
+                self._send(200, blob, "application/octet-stream", extra={"Content-Encoding": "gzip"})
+            return
         if path == "/api/telemetry/ship":
             body = tlm_api_get(self.path, None, None, None)
             if body is None:
@@ -1203,6 +1211,12 @@ def tlm_api_get(path, live, status, on_seen):
     else:
         data = status()
     return json.dumps(_json_safe(data), default=str)
+
+
+def tlm_mesh(path):
+    """Gzip blob for GET /api/telemetry/mesh?c=CLASS (Kestrel's hologram hull), or None."""
+    cls = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("c", [None])[0]
+    return sc_slate_meshes.mesh_gz(cls)
 
 
 def _json_safe(o):
@@ -14958,6 +14972,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/telemetry/mesh":
+                blob = tlm_mesh(self.path)
+                if blob is None:
+                    self._send(404, "{}")
+                else:
+                    self._send(200, blob, "application/octet-stream", extra={"Content-Encoding": "gzip"})
             elif p in ("/api/telemetry/live", "/api/telemetry/status", "/api/telemetry/ship"):
                 try:
                     body = tlm_api_get(self.path, recorder.live, tlm_status, phone_seen)

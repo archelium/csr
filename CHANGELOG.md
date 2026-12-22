@@ -5,6 +5,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Added
+- **Real ship models in Holo Bay.** The hologram draws your ship from the game's own
+  exterior model, about 20,000 triangles, on the GPU. Devices without WebGL keep the
+  outline hologram. If the browser drops the GPU context, Kestrel shows the outline until
+  it's back.
+- **Air you can't miss.** A wide AIR band replaces the small lamp: CABIN AIR in the cockpit,
+  AIR in the suit panel, on top of the phone card. Green when breathable, amber while
+  pressure drops or rises (VENTING, REPRESSURISING), red with "helmet on" when there's none.
+  Losing air flashes the band and the panel edge and pops a toast. On the tablet the band
+  also takes the top strip until the air is back.
+- **Heart rate beats.** The HEART tile is an ECG that beats at your real rate. The bpm in the
+  YOU header and on the phone band beats too. Colour by rate: LOW up to 49, REST 50-99,
+  UP 100-139, HIGH 140-169, MAX 170 and up.
+- Reduced motion in your device settings stops the flashing, beating and scrolling. Colours
+  and text still change.
+
+
 ## [2.0.0-beta.8] — 2026-12-22
 
 ### Fixed
