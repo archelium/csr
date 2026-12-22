@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Fixed
+- **Your handle on 5.0.** The game no longer writes the login line with your handle. CSR
+  takes it from the connection line instead. Without it some 5.0 sessions read as a
+  reduced-logging build.
+- **Deaths on 5.0.** Game.log no longer logs your deaths. For 5.0 sessions CSR counts
+  them from the telemetry recording, so deaths need telemetry on.
+- Logs are re-read once on the next start.
+
 ## [2.0.0-beta.5] — 2026-12-22
 
 ### Added
