@@ -2743,22 +2743,24 @@ function drawSystem(s){
  o+=`<circle cx="${cx}" cy="${cy}" r="22" fill="url(#sun)"/><circle cx="${cx}" cy="${cy}" r="7" fill="#ffe7a8"/>`;
  o+=`<g fill="#2f5866">${E.filter(r=>r[1]==='lstation').map(r=>{const[x,y]=P(r);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2"><title>${esc(r[0])}</title></circle>`}).join('')}</g>`;
  const a=s===HERE.sys&&ent(s,HERE.name), b=s===OBJ.sys&&ent(s,OBJ.name);
+ const QA=a||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),QE=QA&&QTD&&ent(s,QTD),QD=QE&&QE!==QA?QE:null;
  const PLS=E.filter(r=>r[1]==='planet').map(P);
  const OFF=r=>{const[x,y]=P(r);return PLS.some(([px,py])=>Math.hypot(px-x,py-y)<16)?[x-16,y-16,x,y]:[x,y,x,y]};
  const BQ=b?OFF(b):null, placed=[...(BQ?[[BQ[0],BQ[1]]]:[]),...(a?[P(a)]:[])];
  const PINS=MISSIONS.filter(m=>m.place&&m.place[0]===s&&m.n!==pinned).map(m=>{const r=ent(s,m.place[1]);if(!r)return null;const q=OFF(r);let x=q[0];while(placed.some(([px,py])=>Math.hypot(px-x,py-q[1])<18))x-=18;placed.push([x,q[1]]);return {m,q:[x,q[1],q[2],q[3]]}}).filter(Boolean);
  const under=(x,y,t)=>{const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,x1=x0+w,y0=y-15,y1=y-4;return PINS.some(p=>p.q[0]+9>x0&&p.q[0]-9<x1&&p.q[1]+9>y0&&p.q[1]-9<y1)||(BQ&&BQ[0]+10>x0&&BQ[0]-10<x1&&BQ[1]+10>y0&&BQ[1]-10<y1)};
  const stLab=n=>n.replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1').replace("People's Service Station","PSS").replace(" Service Station","").replace(" Refueling","").replace(" 'N Supplies","");
- o+=`<g fill="#4f8796" font-size="9" text-anchor="middle">${E.filter(r=>r[1]==='station'&&(!r[2]||(ent(s,r[2])||[])[1]==='star')).map(r=>{const[x,y]=P(r);if(under(x,y,stLab(r[0])))return `<rect x="${(x-2.5).toFixed(1)}" y="${(y-2.5).toFixed(1)}" width="5" height="5"><title>${esc(r[0])}</title></rect>`;return `<rect x="${(x-2.5).toFixed(1)}" y="${(y-2.5).toFixed(1)}" width="5" height="5"/><text x="${x.toFixed(1)}" y="${(y-6).toFixed(1)}" fill="#5f97a6" text-anchor="${anc(x)}">${esc(r[0].replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1').replace("People's Service Station","PSS").replace(" Service Station","").replace(" Refueling","").replace(" 'N Supplies",""))}</text>`}).join('')}</g>`;
+ o+=`<g fill="#4f8796" font-size="9" text-anchor="middle">${E.filter(r=>r[1]==='station'&&(!r[2]||(ent(s,r[2])||[])[1]==='star')).map(r=>{const[x,y]=P(r);if(r===QD||under(x,y,stLab(r[0])))return `<rect x="${(x-2.5).toFixed(1)}" y="${(y-2.5).toFixed(1)}" width="5" height="5"><title>${esc(r[0])}</title></rect>`;return `<rect x="${(x-2.5).toFixed(1)}" y="${(y-2.5).toFixed(1)}" width="5" height="5"/><text x="${x.toFixed(1)}" y="${(y-6).toFixed(1)}" fill="#5f97a6" text-anchor="${anc(x)}">${esc(r[0].replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1').replace("People's Service Station","PSS").replace(" Service Station","").replace(" Refueling","").replace(" 'N Supplies",""))}</text>`}).join('')}</g>`;
  o+=E.filter(r=>r[1]==='gate').map(r=>{const[x,y]=P(r);const to=r[0].replace(' Gateway',''), mc=MISSIONS.filter(m=>m.place&&m.place[0]===to.toLowerCase()).length;return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 -7 L7 0 L0 7 L-7 0Z" fill="#0a1a22" stroke="#b58cff" stroke-width="1.5"/></g><text x="${x.toFixed(1)}" y="${(y+19).toFixed(1)}" font-size="10" fill="#b58cff" text-anchor="${anc(x)}" letter-spacing=".08em">→ ${esc(to.toUpperCase())}${mc?` · ${mc} MSN`:''}</text>`}).join('');
  o+=`<g font-size="12" fill="#8cc9d6" text-anchor="middle">${E.filter(r=>r[1]==='planet').map(r=>{const[x,y]=P(r);return `<circle data-local="${esc(r[0])}" style="cursor:pointer" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${PCOL[r[0]]||'#7a8a96'}"/><text x="${x.toFixed(1)}" y="${(y+22).toFixed(1)}">${esc(r[0])}</text>`}).join('')}</g>`;
  const lead=([x,y,ox,oy])=>x!==ox?`<line x1="${ox}" y1="${oy}" x2="${x}" y2="${y}" stroke="#c8913f" stroke-width="1"/>`:'';
  if(a&&b){const[x1,y1]=P(a),[x2,y2]=OFF(b);o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffb347" stroke-width="2" stroke-dasharray="6 5"/>`}
  o+=PINS.map(({m,q})=>lead(q)+numMark(q[0],q[1],m.n)).join('');
  if(b){const q=OFF(b),[x,y]=q;o+=lead(q);o+=objMark(x,y,pinned+' · '+shortPlace(OBJ.name)+(a?' · '+objDist()+' Gm':''))}
- {const a0=a||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),qd=a0&&QTD&&ent(s,QTD);if(qd&&qd!==a0){const[x1,y1]=P(a0),[x2,y2]=P(qd);o+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`}}
- if(QTX&&s===HERE.sys)o+=`<text x="92" y="36" font-size="10" fill="#b58cff" letter-spacing=".08em">${esc(QTX)}</text>`;
- if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,near?38:24)}
+ if(QD){const[x1,y1]=P(QA),[x2,y2]=P(QD),rt=x2>=cx,lx=x2+(rt?16:-16);
+  o+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
+   +`<text x="${lx.toFixed(1)}" y="${(y2+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QD[0]))}</text>`}
+ if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,a[1]==='gate'?-18:near?38:24)}
  if(s==='nyx')o+=`<text x="300" y="414" font-size="11" fill="#7aa3ae" text-anchor="middle" letter-spacing=".1em">OPENS WITH 5.0</text>`;
  return o;
 }
@@ -2810,8 +2812,7 @@ function drawLocal(s){
  o+=`<g font-size="10" letter-spacing=".08em">`+pls.map((r,i)=>`<text class="lpick" data-local="${esc(r[0])}" x="${92+i*(420/Math.max(pls.length,1))}" y="16" fill="${r[0]===pn?'#eafcff':'#5f8a96'}" style="cursor:pointer;${r[0]===pn?'text-decoration:underline':''}">${esc(r[0].toUpperCase())}</text>`).join('')+`</g>`;
  const h=s===HERE.sys&&ent(s,HERE.name);
  {const pos=r=>!r?null:lps.includes(r)?PL(r):r[0]===pn?[cx,cy]:kids.includes(r)?P(r):null,h0=h||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),qd=h0&&QTD&&ent(s,QTD),A=pos(h0),B=pos(qd);
-  if(A&&B&&qd!==h0)o+=`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${B[0].toFixed(1)}" cy="${B[1].toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`;
-  if(QTX&&s===HERE.sys)o+=`<text x="92" y="34" font-size="10" fill="#b58cff" letter-spacing=".08em">${esc(QTX)}</text>`}
+  if(A&&B&&qd!==h0)o+=`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${B[0].toFixed(1)}" cy="${B[1].toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`;}
  if(h){const isL=lps.includes(h), inside=isL||h[0]===pn||kids.includes(h);
   if(inside){const[x,y]=isL?PL(h):(h[0]===pn?[cx,cy]:P(h));o+=youMark(x,y-(isL?22:0),'YOU · '+HERE.name)}
   else off.unshift({a:Math.atan2(h[4]-pl[4],h[3]-pl[3]),t:`YOU ${HERE.name}`,c:'#5bd1e6'})}
@@ -2916,6 +2917,7 @@ function drawMap(){
  if(mapView===HERE.sys&&hereE){
   rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'no location')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
   rows+=(STARMAP[mapView]).filter(r=>r[1]==='planet').map(r=>[r,gm(r,hereE)]).sort((x,y)=>x[1]-y[1]).map(([r,g])=>`<div class="dr"><span class="sw" style="background:${PCOL[r[0]]||'#7a8a96'}"></span>${esc(r[0])}<b>${Math.round(g)} Gm</b></div>`).join('');
+  if(QTN)rows+=`<div class="dr"><span style="color:#b58cff">${esc(QTN)}</span></div>`;
   rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${esc(HERE.name)}</span></div>`;
  }else{
   rows=MISSIONS.filter(m=>m.place&&m.place[0]===mapView).map(m=>`<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(shortPlace(m.place[1]))}</span></div>`).join('')+`<div class="dr mute">You are in ${SYSN[HERE.sys][0]+SYSN[HERE.sys].slice(1).toLowerCase()}</div>`+(STARMAP[mapView]).filter(r=>r[1]==='gate').map(r=>`<div class="dr"><span class="sw" style="background:#b58cff"></span>${esc(r[0])}</div>`).join('');
@@ -3026,7 +3028,7 @@ function placeIn(txt){if(!txt)return null;let best=null;
 const MTMAP={Bounty:'bounty',Combat:'combat',Hauling:'haul',Mining:'mining',Delivery:'delivery','FPS / Ground':'fps',Salvage:'recover','Medical / Rescue':'recover',Training:'training'};
 function mtypeOf(n){n=String(n||'');return /bounty/i.test(n)?'bounty':/haul|cargo/i.test(n)?'haul':/deliver/i.test(n)?'delivery':/mining|mine /i.test(n)?'mining':/salvage|recover/i.test(n)?'recover':/eliminate|defend|kill|patrol/i.test(n)?'combat':'contract'}
 let LASTHP=null,DMGUNTIL=0,DOWNUNTIL=0;const ASKSEEN=new Set(),DISMISS=new Set();let ASKSOK=false;
-let QTR={was:null,done:null,from:null},QTD=null,QTX='',MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
+let QTR={was:null,done:null,from:null},QTD=null,QTX='',QTN='',MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
 function zoneLabel(){const G=MODEL.log||{};return G.armistice===true?'Armistice':G.jurisdiction?String(G.jurisdiction):G.armistice===false?'No armistice':''}
 /* minutes of suit O2 left, from the drop over the last 90 s on EVA; null until it is measurable */
 function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1],drop=a[1]-b[1],min=(b[0]-a[0])/60000;
@@ -3098,7 +3100,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   if(QTR.was==='traveling'&&st!=='traveling'&&(G.qt||{}).t!=null)QTR.done=G.qt.t;
   /* where the jump started: the last named place before it, else the log's start location */
   if(st==='aligning'||st==='traveling'){if(!QTR.from)QTR.from=HERE.name||((G.qt||{}).from)||null}else QTR.from=HERE.name||null;QTR.was=st;
-  const r=qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);
+  const r=qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
   const q=$('#navQt');if(q)q.textContent=!r?'—':r.on==='set'?QTX:r.name+(r.eta!=null?' · '+fmtEta(r.eta):'')+(r.dist!=null?' · '+fmtDist(r.dist):'')+(r.surface?' · surface':'')}
  MHIST=(G.contracts||[]).filter(c=>c.status!=='active').reverse().map(c=>[c.name,MTMAP[(c.info||{}).type]||mtypeOf(c.name),c.status==='complete'?'Complete':c.status.charAt(0).toUpperCase()+c.status.slice(1),0,c.status==='complete'?(c.rep||0):0]);
  {const now=Date.now();needs.length=0;

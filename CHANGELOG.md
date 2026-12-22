@@ -104,6 +104,10 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   only opens at a planet or moon with moons or stations around it. Gateways, stations
   orbiting the star and bare planets stay on SYSTEM. The LOCAL button hides when there's
   nothing to show.
+- **QT label sat in the map corner, next to another marker.** The target now carries its own
+  "QT → PSS Alpha" label, on the side away from the sun, and its small station label steps
+  aside. The full QT line with the ETA moved to the list beside the map. At a gateway the
+  YOU label sits above the marker, clear of the gateway's own label.
 
 ## [2.0.0-beta.10] — 2026-12-22
 
