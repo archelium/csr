@@ -443,6 +443,12 @@ class XparrowIcons:
         return {"base": self.BASE, "v": self.ver} if self.ok else None
 
 
+def _game_ver(v):
+    """(5, 0, 205) from "5.0.205-LIVE.13468618", () when unknown."""
+    m = re.match(r"(\d+(?:\.\d+)*)", v or "")
+    return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+
 class BlueprintIndex:
     """Every crafting blueprint in the game, from the SC-Wiki API's extraction of the
     game data (/api/v2/blueprints — 1,606 rows in 4.10). Kept by the OUTPUT item's class
@@ -499,6 +505,11 @@ class BlueprintIndex:
                                  "_l": b.get("link")})
                 last = d.get("meta", {}).get("last_page", 1)
                 page += 1
+            # 5.0 shipped while the API still served 4.10: a catalogue built from newer game
+            # files (tools/build_blueprints_game.py) is kept over an older API one
+            if self.rows and _game_ver(self.version) > _game_ver(ver):
+                print(f"[sc_names] blueprint API is on {ver}, keeping {self.version}")
+                return
             # The list endpoint never includes the unlocking missions; only the detail
             # does. ~700 blueprints carry missions, one call each (~0.13 s), so they are
             # fetched eight at a time. A row keeps "u": [[debug name, chance, title]].
