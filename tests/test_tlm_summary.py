@@ -268,12 +268,19 @@ class SummaryTests(SummaryBase):
         self.assertEqual((s["t_pilot"], s["t_gunner"], s["t_crew"]), (2, 1, 1))
 
     def test_events(self):
-        steps = [(0.0, {}, ["ACTOR_DOWNED"]), (1.0, {}, ["ACTOR_DEAD", "ACTOR_RESPAWN"]),
-                 (2.0, {}, ["ACTOR_ENTER_SEAT"]), (3.0, {}, ["ACTOR_ENTER_SEAT", "ACTOR_DOWNED"])]
+        steps = [(0.0, {}, ["ACTOR_DOWNED"]), (10.0, {}, ["ACTOR_DEAD", "ACTOR_RESPAWN"]),
+                 (20.0, {}, ["ACTOR_ENTER_SEAT"]), (30.0, {}, ["ACTOR_ENTER_SEAT", "ACTOR_DOWNED"])]
         s = self.sum(steps)
         self.assertEqual((s["n_downed"], s["n_dead"], s["n_respawn"], s["n_seat"]), (2, 1, 1, 2))
         s = self.sum([(t, {WALLET: int(t)}, ev) for t, _, ev in steps], groups=["wallet"])
         self.assertNotIn("n_downed", s)
+
+    def test_event_burst_counts_once(self):
+        # 5.0 sent one downing as four events 60 ms apart (LIVE 5.0, 2026-12-22)
+        steps = [(100.0 + i * 0.06, {}, ["ACTOR_DOWNED"]) for i in range(4)]
+        steps += [(300.0, {}, ["ACTOR_DEAD"]), (400.0, {}, ["ACTOR_DOWNED"])]
+        s = self.sum(steps)
+        self.assertEqual((s["n_downed"], s["n_dead"]), (2, 1))
 
     def test_vitals(self):
         steps = [(0.0, {OXY: 1.0, OXY_MAX: 1.0, HEALTH: 0.9, HEALTH_MAX: 1.0, HUNGER: 0.5, HUNGER_MAX: 1.0,

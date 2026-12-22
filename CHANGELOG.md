@@ -5,6 +5,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Fixed
+- **Times downed counted one downing as four.** 5.0 sends the downed event several times
+  within a split second. A repeat within 5 s now counts once, on the dashboard and in
+  Kestrel. Recordings are re-summarized once on the next start.
+
 ## [2.0.0-beta.9] — 2026-12-22
 
 ### Added

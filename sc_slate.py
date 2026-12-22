@@ -94,13 +94,16 @@ function slateModel(payload, ship){
     if (n != null && t.indexOf('DECOY') >= 0) cm.decoy = (cm.decoy || 0) + n;
     if (n != null && t.indexOf('NOISE') >= 0) cm.noise = (cm.noise || 0) + n;
   });
-  const ev = {downed: 0, dead: 0, respawn: 0, seat: 0};
+  const ev = {downed: 0, dead: 0, respawn: 0, seat: 0}, evLast = {};
+  // 5.0 sends one downing as several events 60 ms apart: a repeat within 5 s counts once
   (payload.events || []).forEach(e => {
     const t = String(e.type || '');
-    if (t.indexOf('DOWNED') >= 0) ev.downed++;
-    else if (t.indexOf('RESPAWN') >= 0) ev.respawn++;
-    else if (t.indexOf('DEAD') >= 0) ev.dead++;
-    else if (t.indexOf('ENTER_SEAT') >= 0) ev.seat++;
+    const k = t.indexOf('DOWNED') >= 0 ? 'downed' : t.indexOf('RESPAWN') >= 0 ? 'respawn'
+      : t.indexOf('DEAD') >= 0 ? 'dead' : t.indexOf('ENTER_SEAT') >= 0 ? 'seat' : null;
+    if (!k) return;
+    const at = num(e.t), last = evLast[k];
+    evLast[k] = at;
+    if (k === 'seat' || last == null || at == null || at - last >= 5) ev[k]++;
   });
   const emptyLog = {place: null, jurisdiction: null, armistice: null, notices: [], contracts: [], kills: [],
                     injuries: {}, loadout: {}, blueprints: 0, seq: 0};
@@ -3018,7 +3021,9 @@ function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1]
  if(drop<=0.2||min<0.25)return null;return Math.max(0,Math.round(b[1]/(drop/min)))}
 const T0=Date.now();let WAL0=null,FLOWN=0,LASTT=0;const SESS={downed:0,dead:0,respawn:0,seat:0},SEEN=new Set();let SEATNAME=null;
 /* the recorder keeps the last 50 events: count each one once, by time and type */
+const EVLAST={};
 function countEvents(evs){(evs||[]).forEach(e=>{const k=e.t+'|'+e.type;if(SEEN.has(k))return;SEEN.add(k);const t=String(e.type||'');
+ const kind=t.indexOf('DOWNED')>=0?'d':t.indexOf('RESPAWN')>=0?'r':t.indexOf('DEAD')>=0?'x':'';if(kind){const l=EVLAST[kind];EVLAST[kind]=e.t;if(l!=null&&e.t-l<5)return}
  if(t.indexOf('DOWNED')>=0){SESS.downed++;if(Date.now()-e.t*1000<60000)DOWNUNTIL=Math.max(DOWNUNTIL,e.t*1000+60000)}else if(t.indexOf('RESPAWN')>=0)SESS.respawn++;else if(t.indexOf('DEAD')>=0)SESS.dead++})}
 function phDmgRows(tot,hull){const r=[];if(tot!=null)r.push([tot<30?'maj':'min','SHIELDS',tot+'%',tot]);if(hull!=null)r.push([hull<35?'maj':'min','HULL',hull+'%',hull]);
  Object.entries(MODEL.ann||{}).forEach(([k,l])=>{if(l==='maj'||l==='min')r.push([l,k.toUpperCase(),l==='maj'?'fault':'warning',null])});return r}
