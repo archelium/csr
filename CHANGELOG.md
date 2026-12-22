@@ -109,6 +109,12 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   aside. The full QT line with the ETA moved to the list beside the map. At a gateway the
   YOU label sits above the marker, clear of the gateway's own label.
 
+### Added
+- **Nyx QT points on the map.** Glaciem transit points Alpha, Bravo and Charlie and the ten
+  named breaker stations (BRK-127 and up), read from the game files. The unnamed QV Breaker
+  and QV Extraction Stations show as small dots. Breaker stations that sit together share a
+  label.
+
 ## [2.0.0-beta.10] — 2026-12-22
 
 ### Fixed

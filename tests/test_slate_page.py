@@ -153,3 +153,25 @@ class SwitchOverTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NyxStarmapTests(unittest.TestCase):
+    """Nyx QT points from the 5.0 game files (tools/build_starmap_nyx.py)."""
+
+    def setUp(self):
+        import json
+        import re
+        m = re.search(r"const STARMAP=(\{.*?\});\n", sc_slate.slate_html(), re.S)
+        self.nyx = {r[0]: r for r in json.loads(m.group(1))["nyx"]}
+
+    def test_transit_points_and_breakers(self):
+        for n in ("Transit Point Glaciem Alpha", "Transit Point Glaciem Bravo", "Transit Point Glaciem Charlie",
+                  "QV Breaker Station BRK-127", "QV Breaker Station BRK-608"):
+            self.assertEqual(self.nyx[n][1], "station", n)
+        self.assertEqual(self.nyx["QV Breaker Station"][1], "poi")
+        self.assertEqual(self.nyx["QV Extraction Station"][1], "poi")
+
+    def test_gates_match_game_files(self):
+        self.assertAlmostEqual(self.nyx["Pyro Gateway"][3], -12.0, places=2)
+        self.assertAlmostEqual(self.nyx["Stanton Gateway"][4], -23.3827, places=2)
+
