@@ -114,6 +114,9 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   named breaker stations (BRK-127 and up), read from the game files. The unnamed QV Breaker
   and QV Extraction Stations show as small dots. Breaker stations that sit together share a
   label.
+- **Stanton and Pyro QT points.** CRU-L2 and CRU-L3, and Pyro's 25 Lagrange points, which
+  also show on the planet's LOCAL view. Comm arrays, mining bases, Pyro clusters and RAB/RMB
+  points show as small dots with the name on hover.
 
 - **Your ship moves during quantum.** YOU slides along the QT route as the jump goes, from the
   game's remaining distance. Flown part solid, the rest dashed, with the % on the label.

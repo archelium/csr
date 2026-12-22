@@ -156,13 +156,15 @@ if __name__ == "__main__":
 
 
 class NyxStarmapTests(unittest.TestCase):
-    """Nyx QT points from the 5.0 game files (tools/build_starmap_nyx.py)."""
+    """QT points from the 5.0 game files (tools/build_starmap_points.py)."""
 
     def setUp(self):
         import json
         import re
         m = re.search(r"const STARMAP=(\{.*?\});\n", sc_slate.slate_html(), re.S)
-        self.nyx = {r[0]: r for r in json.loads(m.group(1))["nyx"]}
+        sm = json.loads(m.group(1))
+        self.nyx = {r[0]: r for r in sm["nyx"]}
+        self.sm = sm
 
     def test_transit_points_and_breakers(self):
         for n in ("Transit Point Glaciem Alpha", "Transit Point Glaciem Bravo", "Transit Point Glaciem Charlie",
@@ -174,4 +176,14 @@ class NyxStarmapTests(unittest.TestCase):
     def test_gates_match_game_files(self):
         self.assertAlmostEqual(self.nyx["Pyro Gateway"][3], -12.0, places=2)
         self.assertAlmostEqual(self.nyx["Stanton Gateway"][4], -23.3827, places=2)
+
+    def test_stanton_and_pyro_points(self):
+        st = {r[0]: r for r in self.sm["stanton"]}
+        py = {r[0]: r for r in self.sm["pyro"]}
+        for n in ("CRU-L2", "CRU-L3"):
+            self.assertEqual(st[n][1], "lstation", n)
+        for k in (1, 2, 3, 5, 6):
+            self.assertEqual(py["PYR%d-L1" % k][1], "lstation")
+        self.assertTrue(any(r[0].startswith("Comm Array ") and r[1] == "poi" for r in self.sm["stanton"]))
+        self.assertTrue(any(r[0].startswith("RMB-") and r[1] == "poi" for r in self.sm["pyro"]))
 
