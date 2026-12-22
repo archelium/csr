@@ -14,6 +14,9 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 - **Kestrel kept injuries after you died.** 5.0 logs no death line. Kestrel now reads your
   death from the items the game lists for your body, clears your injuries and counts the
   death.
+- **Kestrel kept finished missions open.** After a respawn 5.0 announces your open
+  contracts again. Kestrel counted each as a new mission and only closed the newest copy.
+  It now keeps one per mission and ticks off the last step when the mission completes.
 
 ## [2.0.0-beta.7] — 2026-12-22
 

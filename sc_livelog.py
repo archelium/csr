@@ -288,6 +288,10 @@ class LogState:
                 hit = next((c for c in reversed(s["contracts"]) if c.get("mid") == m.group(1)), None)
                 if hit and hit["status"] == "active":
                     hit["status"] = END_KIND.get(m.group(2).strip().lower(), "ended")
+                    if hit["status"] == "complete":       # 5.0 sends no Objective Complete for the last step
+                        for o in hit["objectives"]:
+                            if o.get("state") == "active":
+                                o["state"] = "complete"
             return
         if 'Added notification "' in line:
             if NOTIF_RE.search(line):
@@ -374,7 +378,9 @@ class LogState:
             o = {"id": oid, "text": text, "optional": opt}
             objs.append(o)
             del objs[:-MAX_OBJECTIVES]
-        o.update(text=text, state=OBJ_STATE[kind])
+        # a respawn re-announces objectives: one that is done stays done
+        if not (o.get("state") == "complete" and OBJ_STATE[kind] == "active" and oid and o["id"] == oid):
+            o.update(text=text, state=OBJ_STATE[kind])
         m = DROP_RE.match(text)
         if m:
             a, b, cargo, to = int(m.group(1)), int(m.group(2)), m.group(3).strip(), m.group(4).strip()
@@ -471,10 +477,12 @@ class LogState:
             name = m.group(2)
             if status == "active":
                 self._close("contract", lambda a: title_match(a["what"], name))
-            hit = (next((c for c in reversed(s["contracts"]) if real_mid(mid) and c.get("mid") == mid), None)
-                   or next((c for c in reversed(s["contracts"]) if c["name"] == name), None))
+            by_mid = next((c for c in reversed(s["contracts"]) if real_mid(mid) and c.get("mid") == mid), None)
+            hit = by_mid or next((c for c in reversed(s["contracts"]) if c["name"] == name), None)
             if hit and status != "active":
                 hit["status"] = status
+            elif status == "active" and by_mid and by_mid["status"] == "active":
+                pass        # 5.0 re-announces open contracts after a respawn: same mission, keep it
             elif status == "active" or not hit:
                 hit = {"name": name, "status": status, "objective": None, "t": t, "mid": mid,
                        "objectives": [], "drops": [], "rep": None, "bp": False}

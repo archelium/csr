@@ -138,6 +138,33 @@ class StateTests(unittest.TestCase):
         self.assertEqual(st["injuries"], {"la": "min"})
         self.assertEqual(st["deaths"], [])
 
+    def mission_notif(self, text, mid, oid=""):
+        return (TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "{text}" [1] to queue. '
+                f"New queue size: 1, MissionId: [{mid}], ObjectiveId: [{oid}] [Team_CoreGameplayFeatures][Missions][Comms]")
+
+    def test_respawn_reannounce_keeps_one_contract(self):
+        # LIVE 5.0.205: after a respawn the game sends Contract Accepted again for open contracts
+        mid = "7c3cdfba-2eb1-4273-a957-053f986e9b21"
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery <EM4>[175 Rep]</EM4>: ", mid), 1)
+        self.s.feed(self.mission_notif("New Objective: Recover Lockbox from Killjoy Habs: ", mid, "pickup_1"), 1)
+        self.s.feed(self.mission_notif("Objective Complete: Recover Lockbox from Killjoy Habs: ", mid, "pickup_1"), 2)
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery <EM4>[175 Rep]</EM4>: ", mid), 3)
+        self.s.feed(self.mission_notif("New Objective: Recover Lockbox from Killjoy Habs: ", mid, "pickup_1"), 3)
+        self.s.feed(self.mission_notif("New Objective: Deliver Lockbox To Covalex: ", mid, "drop_1"), 3)
+        cs = self.s.state()["contracts"]
+        self.assertEqual(len(cs), 1)
+        self.assertEqual([o["state"] for o in cs[0]["objectives"]], ["complete", "active"])
+        self.s.feed(TS + f"[Notice] <EndMission> Ending mission for player. MissionId[{mid}] Player[p] PlayerId[1] "
+                    "CompletionType[Complete] Reason[Mission Ended] [Team_MissionFeatures][Missions]", 4)
+        c = self.s.state()["contracts"][0]
+        self.assertEqual(c["status"], "complete")
+        self.assertEqual([o["state"] for o in c["objectives"]], ["complete", "complete"])
+
+    def test_same_contract_name_twice_is_two_contracts(self):
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000001"), 1)
+        self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000002"), 2)
+        self.assertEqual(len(self.s.state()["contracts"]), 2)
+
     def test_kill(self):
         self.s.feed(kill(), 5)
         k = self.s.state()["kills"][-1]
