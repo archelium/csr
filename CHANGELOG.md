@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
-## [Unreleased]
+## [2.0.0-beta.8] — 2026-12-22
 
 ### Fixed
 - **5.0 armor and gun names.** Items the wiki doesn't list yet showed as game class names
