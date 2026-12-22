@@ -2,14 +2,18 @@
 
     py -3 tools/build_ship_meshes.py [--extract D:\\SC-Extract\\Data] [--converter cgf-converter.exe]
                                      [--tris 20000] [--work DIR] [--only CLASS,...] [--pack-only]
+                                     [--priority below|idle] [--no-game-pause] [--worker I/N]
 
 Per unique model in tools/ship_models.json (class -> exterior .cga, the same picks as the outlines):
 convert with cgf-converter to glTF, keep hull parts, pre-cluster on a 640-cell grid, keep faces seen from
 outside (depth buffer from 26 directions, each face turned toward a side it was seen from), quadric edge
 collapse to --tris, quantize to 12 bits, gzip. Blobs are cached in --work, so a stopped run resumes.
 
-Runs as one process at below-normal priority and stops whenever StarCitizen.exe is running: the user
-plays on this PC. Needs an unp4k extract of Data.p4k and cgf-converter. Developer tool, not part of the app."""
+Runs at below-normal priority (--priority idle for less) and stops whenever StarCitizen.exe is running, unless
+--no-game-pause: the user plays on this PC. Parallel: start N processes with --worker 1/N .. N/N. Each takes every
+Nth model, a lock file per model keeps two workers off the same one, results are written atomically, and the
+last worker to finish packs sc_ship_meshes.bin. Progress and the PID go to <work>/progress-<I>.json.
+Needs an unp4k extract of Data.p4k and cgf-converter. Developer tool, not part of the app."""
 import argparse
 import ctypes
 import gzip
@@ -31,15 +35,55 @@ sys.path.insert(0, HERE)
 import sc_slate_meshes  # noqa: E402
 
 BELOW_NORMAL = 0x00004000
+IDLE = 0x00000040
 SKIP = {'int', 'interior', 'glow', 'decal', 'decals', 'light', 'lights', 'proxy', 'physics', 'visarea', 'collision',
         'dashboard', 'seat', 'ladder', 'mfd', 'screen', 'holo', 'fx', 'helper', 'occluder', 'audio', 'shield',
         'shields', 'canopy_glass', 'glass', 'flame', 'trail'}
 
 
 # ---------- guard: below-normal priority, never while the game runs ----------
-def low_priority():
+def low_priority(cls=BELOW_NORMAL):
+    """child processes (cgf-converter) inherit an idle or below-normal class"""
     if os.name == 'nt':
-        ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), BELOW_NORMAL)
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = wintypes.HANDLE   # untyped, the 64-bit handle gets cut and the call fails
+        k.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        if not k.SetPriorityClass(k.GetCurrentProcess(), cls):
+            print('Could not lower the priority.', flush=True)
+
+
+def pid_alive(pid):
+    if os.name != 'nt':
+        try:
+            os.kill(pid, 0); return True
+        except OSError:
+            return False
+    from ctypes import wintypes
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = wintypes.HANDLE
+    k.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(ctypes.c_ulong)]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    h = k.OpenProcess(0x1000, False, pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    code = ctypes.c_ulong(); ok = k.GetExitCodeProcess(h, ctypes.byref(code)); k.CloseHandle(h)
+    return bool(ok) and code.value == 259   # STILL_ACTIVE
+
+
+def lock_held(lock):
+    """a lock counts while the process that wrote it runs; a stale one is removed"""
+    try:
+        pid = int(open(lock).read().strip() or 0)
+    except (OSError, ValueError):
+        return False
+    if pid and pid_alive(pid):
+        return True
+    try:
+        os.remove(lock)
+    except OSError:
+        pass
+    return False
 
 
 def game_running():
@@ -264,43 +308,81 @@ def main():
     ap.add_argument('--work', default=os.path.join(tempfile.gettempdir(), 'csr-ship-meshes'))
     ap.add_argument('--only', default=None)
     ap.add_argument('--pack-only', action='store_true')
+    ap.add_argument('--priority', choices=('below', 'idle'), default='below')
+    ap.add_argument('--no-game-pause', action='store_true', help="keep going while StarCitizen.exe runs")
+    ap.add_argument('--worker', default='1/1', help="I/N: this process builds every Nth model, starting at I")
     a = ap.parse_args()
-    low_priority()
+    prio = IDLE if a.priority == 'idle' else BELOW_NORMAL
+    low_priority(prio)
+    wi, wn = (int(x) for x in a.worker.split('/'))
     models = json.load(open(os.path.join(HERE, 'tools', 'ship_models.json'), encoding='utf-8'))
     only = set(a.only.split(',')) if a.only else None
     os.makedirs(a.work, exist_ok=True)
     uniq = sorted({p.lower(): p for c, p in models.items() if not only or c in only}.values())
-    for k, rel in enumerate(uniq):
-        name = re.sub(r'[^A-Za-z0-9_]+', '_', rel.lower()) + '.%d.gz' % a.tris
-        out = os.path.join(a.work, name)
+    blob_path = lambda rel: os.path.join(a.work, re.sub(r'[^A-Za-z0-9_]+', '_', rel.lower()) + '.%d.gz' % a.tris)
+    mine = [rel for k, rel in enumerate(uniq) if k % wn == wi - 1]
+    prog = os.path.join(a.work, 'progress-%d.json' % wi)
+
+    def report(cur=None):
+        done = sum(os.path.exists(blob_path(r)) for r in uniq)
+        tmpf = prog + '.tmp'
+        with open(tmpf, 'w') as fh:
+            json.dump({'pid': os.getpid(), 'worker': a.worker, 'priority': a.priority, 'done': done, 'total': len(uniq),
+                       'mine_left': sum(not os.path.exists(blob_path(r)) for r in mine), 'current': cur,
+                       't': time.strftime('%H:%M:%S')}, fh)
+        os.replace(tmpf, prog)
+    for k, rel in enumerate(mine):
+        out = blob_path(rel)
         if a.pack_only or os.path.exists(out):
             continue
-        if game_running():
-            print('StarCitizen.exe is running. Stopped, run again later to resume (%d of %d done).' % (k, len(uniq)))
+        if not a.no_game_pause and game_running():
+            report()
+            print('StarCitizen.exe is running. Stopped, run again later to resume.')
             return 2
+        lock = out + '.lock'
+        if os.path.exists(lock) and lock_held(lock):
+            continue   # another worker has it
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            continue
+        os.write(fd, str(os.getpid()).encode()); os.close(fd)
+        report(rel)
         t0 = time.time(); tmp = tempfile.mkdtemp(prefix='csr-gltf-')
         try:
             src = os.path.join(a.extract, rel)
             subprocess.run([a.converter, src, '-objectdir', a.extract, '-gltf', '-notex', '-outdir', tmp, '-loglevel', 'error'],
-                           capture_output=True, timeout=900, creationflags=BELOW_NORMAL if os.name == 'nt' else 0)
+                           capture_output=True, timeout=900, creationflags=prio if os.name == 'nt' else 0)
             g = os.path.join(tmp, os.path.splitext(os.path.basename(rel))[0] + '.gltf')
             if not os.path.exists(g):
-                print('%3d/%d %s: no glTF' % (k + 1, len(uniq), rel)); continue
+                print('%3d/%d %s: no glTF' % (k + 1, len(mine), rel), flush=True); continue
             blob = build_mesh(g, a.tris)
             if sc_slate_meshes.roundtrip_ok(blob):
-                open(out, 'wb').write(blob)
-            print('%3d/%d %s: %d KB, %ds' % (k + 1, len(uniq), os.path.basename(rel), len(blob) // 1024, time.time() - t0), flush=True)
+                with open(out + '.part', 'wb') as fh:
+                    fh.write(blob)
+                os.replace(out + '.part', out)
+            print('%3d/%d %s: %d KB, %ds' % (k + 1, len(mine), os.path.basename(rel), len(blob) // 1024, time.time() - t0), flush=True)
         except Exception as e:  # one bad model shouldn't stop the fleet
-            print('%3d/%d %s: FAILED %s: %s' % (k + 1, len(uniq), rel, type(e).__name__, e), flush=True)
+            print('%3d/%d %s: FAILED %s: %s' % (k + 1, len(mine), rel, type(e).__name__, e), flush=True)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+            try:
+                os.remove(lock)
+            except OSError:
+                pass
+            report()
+    report()
+    if not a.pack_only and any(os.path.exists(blob_path(r) + '.lock') and lock_held(blob_path(r) + '.lock') for r in uniq):
+        print('Other workers are still building. The last one packs.')
+        return 0
     blobs = {}
     for cls, rel in models.items():
         p = os.path.join(a.work, re.sub(r'[^A-Za-z0-9_]+', '_', rel.lower()) + '.%d.gz' % a.tris)
         if os.path.exists(p):
             blobs[cls] = open(p, 'rb').read()
     dst = os.path.join(HERE, sc_slate_meshes.FILE)
-    sc_slate_meshes.write_bin(dst, blobs)
+    sc_slate_meshes.write_bin(dst + '.part', blobs)
+    os.replace(dst + '.part', dst)
     print('%s: %d classes, %d models, %.1f MB' % (sc_slate_meshes.FILE, len(blobs), len(set(blobs.values())),
                                                   os.path.getsize(dst) / 1e6))
     return 0
