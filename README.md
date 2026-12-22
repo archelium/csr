@@ -253,8 +253,13 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   drawer shows it in a browser tab instead.
   Seated: speed, fuel, G, IFCS and power, guns, countermeasures, warnings, shields and
   hull (SC 5.0). On foot and EVA: vitals, injuries, suit, loadout, last ship. Contracts,
-  HUD notices, where you are and ships destroyed nearby come from Game.log. Keys show
-  state only. Nothing on the page sends input to the game.
+  HUD notices, where you are and ships destroyed nearby come from Game.log.
+  **Keys send to the game** once **Game Telemetry Actions** is on in Options > Comms,
+  FOIP, VR & Head Tracking: gear, doors, locks, lights, wings, NAV/SCM, quantum, ping,
+  hail, ATC, power, IFCS, set mode. On foot: mobiGlas, starmap, helmet, flashlight,
+  visor wipe and emotes. A key reads "sent" until the game shows the change.
+  Self-destruct, eject and emergency exit need a 2 s hold. Self-destruct shows the
+  ship's countdown and CANCEL. CSR only passes on these keys, nothing else.
 - **Tablet & phone access** is off by default. Click **Kestrel K-7** at the top of the
   sidebar to turn it on and get a QR code and a private link on port 7890-7899. It serves
   Kestrel only and works on your LAN only.

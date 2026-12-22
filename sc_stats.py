@@ -868,7 +868,19 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
     def _not_found(self):
         self._send(404, "Not found.", "text/plain; charset=utf-8")
 
-    do_POST = do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
+    def do_POST(self):
+        """Deck keys: /api/telemetry/action with the same key as the live page."""
+        parts = urllib.parse.urlsplit(self.path)
+        if parts.path != "/api/telemetry/action":
+            self._not_found()
+            return
+        if not self._key_ok(urllib.parse.parse_qs(parts.query)):
+            self._send(403, json.dumps({"ok": False, "status": "FORBIDDEN", "message": ""}))
+            return
+        body = _read_action_body(self)
+        self._send(200, json.dumps(slate_action(body)))
+
+    do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
     def log_message(self, *a):
         pass
@@ -979,6 +991,63 @@ def phone_status():
     # why: "ports", "config" or "error" when it is on but not listening
     return {"on": True, "url": url, "qr_svg": svg,
             "why": None if url else (_PHONE.get("why") or "error")}
+
+
+# Game actions the Kestrel deck may send, and nothing else: a tablet with the link can't
+# reach the rest of the game's 191 allowed actions. Checked against LIVE 5.0.205.
+SLATE_ACTIONS = frozenset({
+    # ship deck
+    "v_toggle_qdrive_engagement", "v_toggle_landing_system", "v_transform_cycle", "v_vtol_toggle",
+    "v_invoke_ping", "v_toggle_all_doors", "v_toggle_all_doorlocks", "v_lights", "v_atc_request",
+    "v_target_hail", "v_ifcs_vector_decoupling_toggle", "v_power_toggle", "v_light_amplification_toggle",
+    "v_master_mode_set_nav", "v_master_mode_set_scm",
+    "v_set_guns_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
+    # danger keys (2 s hold on the page)
+    "v_eject", "v_self_destruct", "v_emergency_exit",
+    # on foot
+    "mobiglas", "v_starmap", "toggleEquipHelmet", "toggle_flashlight", "visor_wipe",
+    "emote_agree", "emote_angry", "emote_atease", "emote_attention", "emote_blah", "emote_bored",
+    "emote_bow", "emote_burp", "emote_cheer", "emote_chicken", "emote_clap", "emote_come", "emote_cry",
+    "emote_dance", "emote_disagree", "emote_failure", "emote_flex", "emote_flirt", "emote_gasp",
+    "emote_gloat", "emote_greet", "emote_laugh", "emote_launch", "emote_point", "emote_rude",
+    "emote_salute", "emote_sit", "emote_sleep", "emote_smell", "emote_taunt", "emote_threaten",
+    "emote_wait", "emote_wave", "emote_whistle",
+})
+ACTION_GAP_S = 0.8          # one press per key per 0.8 s, whatever the page sends
+_ACTION_LAST = {}
+_ACTION_LOCK = threading.Lock()
+
+
+def slate_action(body):
+    """Send one deck key to the game. {"ok", "status", "message"}. status is the game's
+    (OK, FILTERED...) or NOT_ALLOWED, RATE_LIMITED, NO_GAME, REFUSED, OFFLINE, ERROR."""
+    name = (body or {}).get("action") if isinstance(body, dict) else None
+    if not isinstance(name, str) or name not in SLATE_ACTIONS:
+        return {"ok": False, "status": "NOT_ALLOWED", "message": ""}
+    with _ACTION_LOCK:
+        now = time.monotonic()
+        if now - _ACTION_LAST.get(name, -1e9) < ACTION_GAP_S:
+            return {"ok": False, "status": "RATE_LIMITED", "message": ""}
+        _ACTION_LAST[name] = now
+    ch = tlm_channel_now()
+    if not ch:
+        return {"ok": False, "status": "NO_GAME", "message": ""}
+    r = sc_telemetry.trigger_action(ch[1], name)
+    return {"ok": r.get("status") == "OK", **r}
+
+
+def _read_action_body(handler):
+    """The small JSON body of an action POST, or None."""
+    try:
+        n = int(handler.headers.get("Content-Length") or 0)
+    except ValueError:
+        return None
+    if n <= 0 or n > 1024:
+        return None
+    try:
+        return json.loads(handler.rfile.read(n).decode("utf-8"))
+    except (ValueError, OSError):
+        return None
 
 
 def local_request_ok(method, headers, port):
@@ -15143,6 +15212,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     return
                 self._send(200, json.dumps(_json_safe({"ok": True, **tlm_status()}),
                                            default=str))
+            elif p == "/api/telemetry/action":
+                self._send(200, json.dumps(slate_action(_read_action_body(self))))
             elif p == "/api/telemetry/enable":
                 try:
                     chan = (json.loads(self._body() or "{}") or {}).get("channel")

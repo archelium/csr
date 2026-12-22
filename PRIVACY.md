@@ -16,6 +16,9 @@ has no account, login, server, database, analytics, or telemetry.
   `user.cfg`. CSR changes `user.cfg` only when you click **Enable**, and keeps a
   `.csr-bak` copy of the file first. CSR reads the game's telemetry passphrase from your
   game profile (`attributes.xml`) and sends it only to the game on `127.0.0.1`.
+- **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
+  `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
+  anyone on your network with the private link can press them.
 
 ## What CSR sends over the internet
 Only to fetch **public game data and artwork** so names and images look right.

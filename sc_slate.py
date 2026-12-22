@@ -4,8 +4,9 @@ SLATE_MODEL_JS is a pure function that turns the /api/telemetry/live payload int
 model the page draws. It runs in Node for tests (tests/test_slate_model.py).
 
 Every element of the approved mock is accounted for in docs/superpowers/specs/2026-11-25-kestrel-k7-audit.md
-(ported / ported, not wired / not sent on 4.10 / dropped, with reasons). Action keys are drawn but send
-nothing to the game. A value the game didn't send reads "—"."""
+(ported / ported, not wired / not sent on 4.10 / dropped, with reasons). Deck keys send game actions
+through CSR (POST /api/telemetry/action, CSR's own allowlist) once Game Telemetry Actions is on in the
+game. A value the game didn't send reads "—"."""
 
 SLATE_MODEL_JS = r"""
 function annunciatorLevel(v){
@@ -110,6 +111,7 @@ function slateModel(payload, ship){
     wait: live ? '' : 'Waiting for the game',
     seat: seat,
     seatName: loco === 'SEATED' ? seatName : null,
+    opMode: loco === 'SEATED' && opm ? opm.toLowerCase() : null,
     place: hier.length ? hier[hier.length - 1].display_name : null,
     system: hier.length ? String(hier[0].id || hier[0].display_name || '').replace(/SolarSystem$|\s*System$/i, '').toLowerCase() || null : null,
     ship: inSeat && veh ? {cls: veh.class_name || null,
@@ -1250,6 +1252,22 @@ body{background:#07090a!important}
 .btn.guard .bl,.btn.guard small{position:relative;z-index:1;padding:1px 5px;white-space:normal;text-align:center;max-width:100%;border-radius:2px;background:rgba(8,10,11,.92);color:#ffd89a!important}
 .btn.guard svg.ic{position:relative;z-index:1;background:rgba(8,10,11,.85);border-radius:3px;padding:2px}
 .btn.armed{background:linear-gradient(#6b1f2a,#3a0e14)!important;color:#fff!important;box-shadow:0 0 14px var(--r)!important}
+/* deck keys: 2 s hold fills from the left, pending states after a press */
+.btn.guard::before{content:"";position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--r);transform:scaleX(0);transform-origin:left;pointer-events:none}
+.btn.guard.armed::before{transform:scaleX(1);transition:transform 2s linear}
+.btn.guard{touch-action:none;user-select:none;-webkit-user-select:none}
+.btn.p-sent small,.btn .seg.sent small{color:#eafcff!important}
+.btn.p-sent{border-color:#5bd1e6!important;box-shadow:inset 0 0 10px rgba(91,209,230,.35)}
+.btn.p-ok{animation:flash .35s;border-color:var(--g)!important}
+.btn.p-none small{color:var(--a)!important}.btn.p-err small{color:var(--r)!important}
+.sdbar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;padding:8px 10px 8px 16px;background:linear-gradient(#5a0812,#2a040a);border:1px solid #ff2d43;box-shadow:0 0 24px rgba(255,45,67,.55);color:#fff;font-size:12px;letter-spacing:.16em;animation:sdpulse 1s infinite}
+.sdbar b{font-size:26px;letter-spacing:.04em;min-width:70px;text-align:right}
+.sdbar .btn{min-height:44px;min-width:120px;animation:none}
+.emenu{position:fixed;inset:auto 12px 12px 12px;z-index:55;max-height:60vh;overflow:auto;padding:10px;background:#071419;border:1px solid var(--line);box-shadow:0 0 30px rgba(0,0,0,.7)}
+.emenu .emh{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.16em;color:var(--dim);margin-bottom:8px}
+.emenu .emx{background:none;border:1px solid var(--line);color:#a8e6f2;font:inherit;padding:4px 10px;cursor:pointer}
+.emenu .emg{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.emenu .btn{min-height:44px;font-size:10px}
 .btn.sdbtn{background:linear-gradient(#a3122a,#5a0812)!important;color:#fff!important}
 .btn .seg{border-radius:3px}
 .bell{border-radius:3px;background:linear-gradient(#2a3439,#161c20);box-shadow:0 2px 0 #050708,inset 0 1px 0 rgba(255,255,255,.08)}
@@ -1456,14 +1474,7 @@ SLATE_BODY = r"""
     </div>
    </div>
    <div class="deck seat" id="deck"></div>
-   <div class="deck foot emotes" id="emoteDeck">
-    <button class="btn cut nw" data-id="emote" title="Not wired yet. Nothing is sent to the game."><svg class="ic"><use href="#i-party"/></svg>WAVE<small>not wired</small></button>
-    <button class="btn cut nw" data-id="emote" title="Not wired yet. Nothing is sent to the game."><svg class="ic"><use href="#i-ready"/></svg>SALUTE<small>not wired</small></button>
-    <button class="btn cut nw" data-id="emote" title="Not wired yet. Nothing is sent to the game."><svg class="ic"><use href="#i-obj"/></svg>POINT<small>not wired</small></button>
-    <button class="btn cut nw" data-id="emote" title="Not wired yet. Nothing is sent to the game."><svg class="ic"><use href="#i-friend"/></svg>AGREE<small>not wired</small></button>
-    <button class="btn cut nw" data-id="emote" title="Not wired yet. Nothing is sent to the game."><svg class="ic"><use href="#i-zone"/></svg>SIT<small>not wired</small></button>
-    <button class="btn cut nw" data-id="emote" title="Not wired yet. Nothing is sent to the game."><svg class="ic"><use href="#i-ping"/></svg>WHISTLE<small>not wired</small></button>
-   </div>
+   <div class="deck foot emotes" id="emoteDeck"></div>
   </section>
 
   <!-- MISSIONS -->
@@ -2213,64 +2224,127 @@ function fig(){
 
 /* ---- deck ---- */
 /* ---- control deck: built per ship and seat from ship data (scunpacked) + the 5.0 action allowlist ---- */
-/* keys show the game's state only. Live View never sends input to the game. */
+/* deck keys send game actions through CSR. The game says OK even when nothing happens, so a key
+   reads "sent" until the stream shows the change, "no effect" after 5 s. Wings, ping, hail, ATC and
+   quantum can't be confirmed from the stream: they flash "sent". */
 let STATE={master:null,gear:null,vtol:null,wings:null,doors:null,locks:null,lights:null,coupled:null,power:null,nv:null};
 /* keys per ship and seat (S: ship data, eject from the game's seat records). tog keys light from the stream's state.
-   Action keys are drawn as designed but not wired: the page sends nothing to the game. */
+   act: the game action. Guard keys need a 2 s hold. */
 const BTN={
- qt:{icon:'i-qt',l:'QUANTUM',kind:'mom',s:'spool · jump',need:c=>c.sys&&(c.sys.qd||[]).length>0},
- gear:{icon:'i-gear',l:'GEAR',kind:'tog',st:'gear',on:'down',off:'up'},
- wings:{icon:'i-wings',l:'WINGS',kind:'tog',st:'wings',on:'extended',off:'folded',need:c=>c.wings},
- vtol:{icon:'i-vtol',l:'VTOL',kind:'tog',st:'vtol',on:'on',off:'off',need:c=>c.vtol},
- ping:{icon:'i-ping',l:'PING',kind:'hold',s:'hold'},
- doors:{icon:'i-doors',l:'DOORS',kind:'tog',st:'doors',on:'open',off:'closed'},
- locks:{icon:'i-lock',l:'LOCKS',kind:'tog',st:'locks',on:'locked',off:'unlocked'},
- lights:{icon:'i-lights',l:'LIGHTS',kind:'tog',st:'lights',on:'on',off:'off'},
- atc:{icon:'i-atc',l:'ATC',kind:'mom',s:'request pad'},
- hail:{icon:'i-hailc',l:'HAIL',kind:'mom',s:'target'},
- coupled:{icon:'i-coupled',l:'COUPLED',kind:'tog',st:'coupled',on:'on',off:'decoupled'},
- power:{icon:'i-power',l:'POWER',kind:'tog',st:'power',on:'on',off:'off'},
- eject:{icon:'i-eject',l:'EJECT',kind:'guard'},
- destr:{icon:'i-destr',l:'SELF-DESTRUCT',kind:'guard'},
- nv:{icon:'i-eye',l:'NIGHT VISION',kind:'tog',st:'nv',on:'on',off:'off'},
- exit:{icon:'i-exit',l:'LEAVE SEAT',kind:'mom',s:'stand up'},
- emexit:{icon:'i-exit',l:'EMERGENCY EXIT',kind:'guard'},
+ qt:{icon:'i-qt',l:'QUANTUM',kind:'mom',s:'spool · jump',act:'v_toggle_qdrive_engagement',need:c=>c.sys&&(c.sys.qd||[]).length>0},
+ gear:{icon:'i-gear',l:'GEAR',kind:'tog',st:'gear',on:'down',off:'up',act:'v_toggle_landing_system'},
+ wings:{icon:'i-wings',l:'WINGS',kind:'tog',st:'wings',on:'extended',off:'folded',act:'v_transform_cycle',lock:10000,need:c=>c.wings},
+ vtol:{icon:'i-vtol',l:'VTOL',kind:'tog',st:'vtol',on:'on',off:'off',act:'v_vtol_toggle',need:c=>c.vtol},
+ ping:{icon:'i-ping',l:'PING',kind:'mom',s:'radar',act:'v_invoke_ping'},
+ doors:{icon:'i-doors',l:'DOORS',kind:'tog',st:'doors',on:'open',off:'closed',act:'v_toggle_all_doors'},
+ locks:{icon:'i-lock',l:'LOCKS',kind:'tog',st:'locks',on:'locked',off:'unlocked',act:'v_toggle_all_doorlocks'},
+ lights:{icon:'i-lights',l:'LIGHTS',kind:'tog',st:'lights',on:'on',off:'off',act:'v_lights'},
+ atc:{icon:'i-atc',l:'ATC',kind:'mom',s:'request pad',act:'v_atc_request'},
+ hail:{icon:'i-hailc',l:'HAIL',kind:'mom',s:'target',act:'v_target_hail'},
+ coupled:{icon:'i-coupled',l:'COUPLED',kind:'tog',st:'coupled',on:'on',off:'decoupled',act:'v_ifcs_vector_decoupling_toggle'},
+ power:{icon:'i-power',l:'POWER',kind:'tog',st:'power',on:'on',off:'off',act:'v_power_toggle'},
+ eject:{icon:'i-eject',l:'EJECT',kind:'guard',act:'v_eject'},
+ destr:{icon:'i-destr',l:'SELF-DESTRUCT',kind:'guard',act:'v_self_destruct'},
+ nv:{icon:'i-eye',l:'NIGHT VISION',kind:'tog',st:'nv',on:'on',off:'off',act:'v_light_amplification_toggle'},
+ emexit:{icon:'i-exit',l:'EMERGENCY EXIT',kind:'guard',act:'v_emergency_exit'},
+ /* on foot */
+ mobi:{icon:'t-feed',l:'MOBIGLAS',kind:'mom',s:'open',act:'mobiglas'},
+ star:{icon:'t-nav',l:'STARMAP',kind:'mom',s:'open',act:'v_starmap'},
+ helm:{icon:'s-helmet',l:'HELMET',kind:'mom',s:'on · off',act:'toggleEquipHelmet'},
+ torch:{icon:'i-lights',l:'FLASHLIGHT',kind:'mom',s:'on · off',act:'toggle_flashlight'},
+ visor:{icon:'i-eye',l:'VISOR',kind:'mom',s:'wipe',act:'visor_wipe'},
+ emotes:{icon:'i-party',l:'EMOTES',kind:'menu',s:'pick one'},
 };
-const OPS={GUNS:'i-cross',MISSILES:'i-missile',SCAN:'i-scan',MINING:'i-mine',SALVAGE:'i-salv'};
-const NOTWIRED='Not wired yet. Nothing is sent to the game.';
+/* SET MODE keys: action and the operator mode that confirms it */
+const OPS={GUNS:'i-cross',SCAN:'i-scan',MINING:'i-mine',SALVAGE:'i-salv'};
+const OPACT={GUNS:['v_set_guns_mode','combat'],SCAN:['v_set_scan_mode','scanning'],MINING:['v_set_mining_mode','mining'],SALVAGE:['v_set_salvage_mode','salvage']};
+const EMOTES=['wave','salute','point','agree','disagree','greet','cheer','clap','laugh','bow','come','wait','sit','dance','flex','taunt','threaten','rude','angry','cry','gasp','gloat','flirt','bored','sleep','whistle','atease','attention','launch','failure','chicken','blah','burp','smell'];
+const ACTS_OFF='Turn on Game Telemetry Actions in Options > Comms, FOIP, VR & Head Tracking.';
 const CAPS=()=>SH().caps||{};
 const seatEject=s=>{const c=CAPS(), seats=c.seats||[];
  if(s==='pilot')return seats.some(x=>/helm|pilot/i.test(x[1]||'')&&x[3]);
  const t=myTurretObj(); const m=t&&seats.find(x=>x[0]===t.id||(x[0]||'').replace(/^hardpoint_|seat_/g,'')===t.id.replace(/^hardpoint_/,''));
  return m?m[3]:seats.some(x=>/turret|gunner/i.test(x[1]||'')&&x[3])};
 function opList(){const c=CAPS(), S=SH(), o=[];
- const guns=S.pilot.length>0, mis=(c.missiles||0)>0;
  if(c.mining)o.push('MINING'); if(c.salvage)o.push('SALVAGE');
- if(guns)o.push('GUNS'); if(mis&&o.length<2)o.push('MISSILES');
+ if(S.pilot.length>0)o.push('GUNS');
  o.push('SCAN'); return o.slice(0,3)}
 function buildDeck(cells){
- if(seat==='gunner'){const ids=['nv','exit',...(seatEject('gunner')?['eject']:[]),'emexit'];return {list:ids.map(id=>({id,...BTN[id]})),info:'Turret aim and modes stay in game.'}}
+ if(seat==='gunner'){const ids=['nv',...(seatEject('gunner')?['eject']:[]),'emexit'];return {list:ids.map(id=>({id,...BTN[id]})),info:'Turret aim and modes stay in game.'}}
  const c=CAPS(), guards=[...(seatEject('pilot')?['eject']:[]),...(c.sys&&c.sys.selfDestruct?['destr']:[])];
  const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>!BTN[id].need||BTN[id].need(c));
  const room=cells-3-guards.length;
  return {master:true,ops:opList(),list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
-function btnHtml(b){let cls='btn cut',sub='';
- if(b.kind==='tog'){const on=STATE[b.st];if(on)cls+=' lit';sub=on==null?'—':on?b.on:b.off;return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${sub}</small></button>`}
- cls+=(b.kind==='guard'?' guard':'')+' nw';
- sub=b.id==='destr'?`${(CAPS().sys||{}).selfDestruct} s · not wired`:'not wired';
- return `<button class="${cls}" data-id="${b.id}" title="${NOTWIRED}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${sub}</small></button>`}
+/* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
+function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'sent':P.ph==='ok'?(P.read?'done':'sent'):P.ph==='none'?'no effect':(P.msg||'not sent')}
+function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id);
+ if(P)cls+=' p-'+P.ph;
+ if(b.kind==='tog'){const on=STATE[b.st];if(on)cls+=' lit';sub=ps||(on==null?'—':on?b.on:b.off);return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
+ if(b.kind==='guard'){cls+=' guard';sub=ps||(b.id==='destr'?`hold 2 s · ${(CAPS().sys||{}).selfDestruct} s timer`:'hold 2 s')}
+ else sub=ps||b.s||'';
+ return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
 function deckHtml(cells){const D=buildDeck(cells);let h='';
- if(D.master)h+=`<div class="btn cut split"><button class="seg ${STATE.master==='nav'?'on':''}" data-mm="nav">NAV<small>travel</small></button><button class="seg ${STATE.master==='scm'?'on':''}" data-mm="scm">SCM<small>combat</small></button></div>`+
-  (D.ops.length?`<div class="btn cut opm nw" title="${NOTWIRED}"><span class="opl">SET MODE · NOT WIRED</span><div class="opsegs">${D.ops.map(o=>`<button class="seg" data-op="${o}">${ic(OPS[o],'ic sm')}${o}</button>`).join('')}</div></div>`:'');
+ const mmc=m=>(STATE.master===m?'on':'')+(PEND['mm-'+m]&&PEND['mm-'+m].ph==='sent'?' sent':'');
+ if(D.master)h+=`<div class="btn cut split"><button class="seg ${mmc('nav')}" data-mm="nav">NAV<small>${PEND['mm-nav']?esc(pendSub('mm-nav')):'travel'}</small></button><button class="seg ${mmc('scm')}" data-mm="scm">SCM<small>${PEND['mm-scm']?esc(pendSub('mm-scm')):'combat'}</small></button></div>`+
+  (D.ops.length?`<div class="btn cut opm"><span class="opl">SET MODE</span><div class="opsegs">${D.ops.map(o=>`<button class="seg ${MODEL.opMode===OPACT[o][1]?'on':''}${PEND['op-'+o]&&PEND['op-'+o].ph==='sent'?' sent':''}" data-op="${o}">${ic(OPS[o],'ic sm')}${o}</button>`).join('')}</div></div>`:'');
  h+=D.list.map(btnHtml).join('');
  if(D.info)h+=`<div class="deckinfo" style="grid-column:1/-1">${D.info}</div>`;
  return h}
-/* a tap on an action key says it isn't wired; state keys and the mode split only show the game's state */
-function bindDeck(root){root.querySelectorAll('.nw,[data-op]').forEach(el=>el.onclick=e=>{e.stopPropagation();press(el.dataset.id||el.dataset.op)})}
-function deckRender(){const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:'';bindDeck(d)}
-let PRESSED=0;
-{const ed=document.getElementById('emoteDeck');if(ed)bindDeck(ed)}
-function press(id){if(Date.now()-PRESSED<3000)return;PRESSED=Date.now();toast('i-bell','tip',NOTWIRED)}
+/* tap keys send on click; guard keys send after a 2 s hold (let go early to cancel) */
+function bindDeck(root){
+ root.querySelectorAll('[data-id]').forEach(el=>{const id=el.dataset.id,b=BTN[id];if(!b&&!/^em-/.test(id))return;
+  if(b&&b.kind==='guard'){let tm=null;const stop=()=>{if(tm){clearTimeout(tm);tm=null}el.classList.remove('armed')};
+   el.onpointerdown=e=>{e.preventDefault();stop();el.classList.add('armed');tm=setTimeout(()=>{tm=null;el.classList.remove('armed');press(id)},2000)};
+   el.onpointerup=el.onpointerleave=el.onpointercancel=stop;el.onclick=e=>e.stopPropagation();return}
+  el.onclick=e=>{e.stopPropagation();press(id)}});
+ root.querySelectorAll('[data-mm]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('mm-'+el.dataset.mm)});
+ root.querySelectorAll('[data-op]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('op-'+el.dataset.op)})}
+function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:'';bindDeck(d)}
+const PEND={},LOCKT={};let SD=null,EMOPEN=false;
+/* key id -> [action, how to read the confirming state or null] */
+function keyAct(id){if(id.startsWith('mm-'))return [id==='mm-nav'?'v_master_mode_set_nav':'v_master_mode_set_scm',()=>STATE.master];
+ if(id.startsWith('op-')){const o=OPACT[id.slice(3)];return o?[o[0],()=>MODEL.opMode]:null}
+ if(id.startsWith('em-'))return ['emote_'+id.slice(3),null];
+ const b=BTN[id];if(!b||!b.act)return null;return [b.act,b.kind==='tog'&&b.id!=='wings'?()=>STATE[b.st]:null]}
+function press(id){
+ if(id==='emotes'){EMOPEN=!EMOPEN;emoteMenu();return}
+ const k=keyAct(id);if(!k)return;const now=Date.now(),b=BTN[id]||{};
+ if(LOCKT[id]&&now<LOCKT[id])return;LOCKT[id]=now+(b.lock||1000);
+ if(id==='destr'&&SD){sdCancel();return}
+ PEND[id]={ph:'sent',t:now,before:k[1]?k[1]():undefined,read:k[1]};deckRedraw();
+ fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:k[0]})})
+  .then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{const P=PEND[id];if(!P||P.t!==now)return;
+   if(!r.ok){const st=r.status||'';if(st==='RATE_LIMITED'){delete PEND[id];deckRedraw();return}
+    const off=st==='REFUSED'||(st==='ERROR'&&/action|disabl|trigger/i.test(r.message||''));
+    P.ph='err';P.msg=off?'actions off':st==='NO_GAME'||st==='OFFLINE'?'no game':st==='FILTERED'?'blocked in game':st==='NOT_ALLOWED'?'not allowed':'failed';
+    if(off)toast('i-bell','tip',ACTS_OFF,true);setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},4000);deckRedraw();return}
+   if(id==='destr'){SD={until:now+1000*((CAPS().sys||{}).selfDestruct||60)};sdBar()}
+   if(!P.read){P.ph='ok';setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},1200);deckRedraw()}})}
+/* each poll: a pending key is confirmed when its state moves, or reads "no effect" after 5 s */
+function settle(){const now=Date.now();let ch=false;
+ Object.entries(PEND).forEach(([id,P])=>{if(P.ph!=='sent'||!P.read)return;
+  const v=P.read(),want=id.startsWith('mm-')?id.slice(3):id.startsWith('op-')?OPACT[id.slice(3)][1]:undefined;
+  if(want!==undefined?v===want:v!==P.before){P.ph='ok';ch=true;setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},1200)}
+  else if(now-P.t>5000){P.ph='none';ch=true;setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},3000)}});
+ if(ch)deckRedraw()}
+function deckRedraw(){deckRender();const pd=$('#phFootDeck');if(pd){pd.innerHTML=footDeckHtml(PHFOOT);bindDeck(pd)}emoteMenu()}
+const PHFOOT=['mobi','star','helm','emotes'];
+function footDeckHtml(ids){return (ids||['mobi','star','helm','torch','visor','emotes']).map(id=>btnHtml({id,...BTN[id]})).join('')}
+function emoteMenu(){let m=$('#emoteMenu');if(!EMOPEN||!foot){if(m)m.remove();EMOPEN=EMOPEN&&foot;return}
+ if(!m){m=document.createElement('div');m.id='emoteMenu';m.className='emenu';document.body.appendChild(m)}
+ m.innerHTML=`<div class="emh">EMOTES<button class="emx" data-x="1">✕</button></div><div class="emg">${EMOTES.map(e=>`<button class="btn cut ${PEND['em-'+e]?'p-'+PEND['em-'+e].ph:''}" data-id="em-${e}">${e.toUpperCase()}</button>`).join('')}</div>`;
+ m.querySelector('[data-x]').onclick=()=>{EMOPEN=false;emoteMenu()};bindDeck(m)}
+/* self-destruct: the game shows no countdown in the stream, so Kestrel runs the ship's timer when it
+   started it. CANCEL sends the same action again. */
+function sdBar(){let el=$('#sdBar');if(!SD){if(el)el.remove();return}
+ const left=Math.ceil((SD.until-Date.now())/1000);if(left<=0){SD=null;if(el)el.remove();return}
+ if(!el){el=document.createElement('div');el.id='sdBar';el.className='sdbar';document.body.appendChild(el)}
+ el.innerHTML=`<span>SELF-DESTRUCT</span><b>${left} s</b><button class="btn cut sdbtn" data-sd="1">CANCEL<small>tap</small></button>`;
+ el.querySelector('[data-sd]').onclick=()=>sdCancel()}
+function sdCancel(){if(!SD)return;const was=SD;SD=null;sdBar();
+ fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'v_self_destruct'})})
+  .then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){SD=was;sdBar();toast('i-bell','tip','Cancel not sent. Cancel in game.',true)}})}
+setInterval(()=>{if(SD)sdBar()},250);
 
 /* ---- needs + feed ---- */
 /* notifications: bell in the threat strip, recent list behind it, toasts for new ones */
@@ -2550,7 +2624,7 @@ function phoneRender(){applyShip();
   deckIds=[];
  }
  const pdeck=(seat==='pilot'||seat==='gunner')?deckHtml(8):''; const pcols=seat==='gunner'?(pdeck.match(/data-id=/g)||[]).length:4;
- const emotes=(seat==='foot'||seat==='eva')?`<div class="phdeck">${['WAVE','SALUTE','POINT','AGREE'].map(e=>`<button class="btn cut nw" data-id="emote" title="${NOTWIRED}">${ic('i-party')}${e}<small>not wired</small></button>`).join('')}</div>`:'';
+ const emotes=(seat==='foot'||seat==='eva')?`<div class="phdeck" id="phFootDeck">${footDeckHtml(PHFOOT)}</div>`:'';
  el.classList.toggle('mapbig',phMapBig&&!pfight);
  const tight=short&&pfight; el.classList.toggle('tight',tight);
  el.innerHTML=glance+mapstrip+loc+env+(tight?'':msn)+wait+(pdeck?`<div class="phdeck" style="grid-template-columns:repeat(${pcols},1fr)">${pdeck}</div>`:'')+emotes;
@@ -2934,7 +3008,7 @@ async function poll(){let wait=2000,p=null;
  try{const r=await fetch(api('/api/telemetry/live'),{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
-  applyModel();applyWeapons();countHits();
+  applyModel();applyWeapons();countHits();settle();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;

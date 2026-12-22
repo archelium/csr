@@ -81,6 +81,35 @@ class PhoneScopeTests(_PhoneBase):
         self.assertEqual(self.get("/api/telemetry/new-link?k=k1", method="POST")[0], 404)
         self.assertEqual(self.get("/live?k=k1", method="HEAD")[0], 404)
 
+    def post(self, path, body, cookie=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        headers = {"Content-Type": "application/json"}
+        if cookie:
+            headers["Cookie"] = cookie
+        c.request("POST", path, body=body, headers=headers)
+        r = c.getresponse()
+        out = r.read()
+        c.close()
+        return r.status, out
+
+    def test_action_needs_the_key(self):
+        self.start("k1")
+        sent = []
+        with mock.patch.object(sc_stats, "slate_action",
+                               lambda b: sent.append(b) or {"ok": True, "status": "OK", "message": ""}):
+            self.assertEqual(self.post("/api/telemetry/action", '{"action":"v_lights"}')[0], 403)
+            self.assertEqual(self.post("/api/telemetry/action", '{"action":"v_lights"}', "csrk=bad")[0], 403)
+            st, body = self.post("/api/telemetry/action", '{"action":"v_lights"}', "csrk=k1")
+            self.assertEqual(st, 200)
+            self.assertTrue(json.loads(body)["ok"])
+            st, body = self.post("/api/telemetry/action?k=k1", "x" * 2000)        # too big: no body
+            self.assertEqual(st, 200)
+        self.assertEqual(sent, [{"action": "v_lights"}, None])
+
+    def test_action_route_only(self):
+        self.start("k1")
+        self.assertEqual(self.post("/api/telemetry/settings?k=k1", "{}")[0], 404)
+
     def test_seen_only_on_valid_poll(self):
         self.start("k1")
         self.get("/api/telemetry/live")

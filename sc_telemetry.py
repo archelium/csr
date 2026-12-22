@@ -445,6 +445,61 @@ class GrpcStatusError(ConnectionError):
         self.refused = code in REFUSED_CODES
 
 
+TRIGGER_PATH = f"/{PKG}.GameTelemetryService/TriggerGameAction"
+TRIGGER_STATUS = {0: "UNSPECIFIED", 1: "OK", 2: "UNKNOWN_ACTION", 3: "MAP_INACTIVE", 4: "RATE_LIMITED",
+                  5: "FAILED", 6: "HOLD_NOT_ALLOWED", 7: "FILTERED"}
+
+
+def _uvarint(n):
+    out = bytearray()
+    while True:
+        b, n = n & 0x7F, n >> 7
+        out.append(b | 0x80 if n else b)
+        if not n:
+            return bytes(out)
+
+
+def trigger_request(name, hold_ms=0):
+    """TriggerGameActionRequest: 1 action_name, 2 hold_ms."""
+    b = name.encode()
+    out = b"\x0a" + _uvarint(len(b)) + b
+    if hold_ms:
+        out += b"\x10" + _uvarint(int(hold_ms))
+    return out
+
+
+def trigger_action(channel_dir, name, hold_ms=0, host=HOST, port=PORT, timeout=3.0):
+    """Press a game action once (or hold it hold_ms). {"status", "message"[, "code"]}:
+    the game's own status (OK, RATE_LIMITED, FILTERED...), REFUSED (Game Telemetry off or
+    wrong passphrase), ERROR (another gRPC status, the game's text kept), OFFLINE (no game
+    on the port), TIMEOUT. OK means the game took the action, not that anything changed."""
+    try:
+        call = GrpcStream(host, port, TRIGGER_PATH, request=trigger_request(name, hold_ms),
+                          timeout=timeout, read_timeout=timeout, passphrase=read_passphrase(channel_dir))
+    except OSError:
+        return {"status": "OFFLINE", "message": ""}
+    try:
+        for msg in call.messages():
+            if msg is None:
+                return {"status": "TIMEOUT", "message": ""}
+            code, text = 0, ""
+            for f, w, v in wire_fields(msg):
+                if f == 1 and w == 0:
+                    code = v
+                elif f == 2 and w == 2:
+                    text = v.decode("utf-8", "replace")
+            return {"status": TRIGGER_STATUS.get(code, "UNSPECIFIED"), "message": text}
+        return {"status": "ERROR", "message": "no reply"}
+    except GrpcStatusError as e:
+        msg = str(e).split("trailers: ", 1)[-1].strip("'\"")
+        return ({"status": "REFUSED", "message": msg, "code": e.code} if e.refused
+                else {"status": "ERROR", "message": msg, "code": e.code})
+    except (ConnectionError, OSError) as e:
+        return {"status": "ERROR", "message": str(e)[:200]}
+    finally:
+        call.close()
+
+
 class GrpcStream:
     """One server-streaming call. Yields raw gRPC message payloads.
     With read_timeout set, messages() yields None whenever that long passes without data."""
