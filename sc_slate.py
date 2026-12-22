@@ -3077,9 +3077,11 @@ function applyModel(){const M=MODEL,f=M.flight;
  /* off the seat: CSR keeps the last vehicle frame (payload lastShip), so a reload on foot still knows the ship */
  if(!M.ship&&M.lastShip&&M.lastShip.vehicle&&!LASTSHIP.seen){const lm=slateModel({state:'live',snapshot:{vehicle:M.lastShip.vehicle,actor:{state:{locomotion:'SEATED'}}}});
   if(lm.ship&&lm.ship.cls){if(!shipK){shipK=lm.ship.cls;loadShip(shipK)}const SFo=lm.shields||{};
-   Object.assign(LASTSHIP,{seen:true,restored:true,t:LASTSHIP.t||Math.round((M.lastShip.t||0)*1000),hull:lm.hull,sh:SFo.bubble!=null?Math.round(SFo.bubble):SFo.faces?Math.round(SFo.faces.reduce((a,b)=>a+b,0)/SFo.faces.length):null,
+   Object.assign(LASTSHIP,{seen:true,restored:true,cls:lm.ship.cls,t:LASTSHIP.t||Math.round((M.lastShip.t||0)*1000),hull:lm.hull,sh:SFo.bubble!=null?Math.round(SFo.bubble):SFo.faces?Math.round(SFo.faces.reduce((a,b)=>a+b,0)/SFo.faces.length):null,
     h2:lm.flight.h2==null?null:Math.round(lm.flight.h2),qt:lm.flight.qt==null?null:Math.round(lm.flight.qt)})}}
- if(M.ship){const SFl=M.shields||{};Object.assign(LASTSHIP,{seen:true,restored:false,hull:M.hull,sh:SFl.bubble!=null?Math.round(SFl.bubble):SFl.faces?Math.round(SFl.faces.reduce((a,b)=>a+b,0)/SFl.faces.length):null,h2:f.h2==null?null:Math.round(f.h2),qt:f.qt==null?null:Math.round(f.qt)})}
+ /* powered down, the game stops sending fuel and hull: the same ship keeps its last readings */
+ if(M.ship){const SFl=M.shields||{},same=LASTSHIP.cls===M.ship.cls,kp=(v,o)=>v!=null?v:same?o:null;
+  Object.assign(LASTSHIP,{seen:true,restored:false,cls:M.ship.cls,hull:kp(M.hull,LASTSHIP.hull),sh:SFl.bubble!=null?Math.round(SFl.bubble):SFl.faces?Math.round(SFl.faces.reduce((a,b)=>a+b,0)/SFl.faces.length):null,h2:kp(f.h2==null?null:Math.round(f.h2),LASTSHIP.h2),qt:kp(f.qt==null?null:Math.round(f.qt),LASTSHIP.qt)})}
  const pctv=v=>v==null?'—':Math.round(v)+'%',bar=(id,p)=>{const e=$('#'+id);if(e)e.style.width=(p==null?0:Math.max(0,Math.min(100,p)))+'%'};
  sx('qtt',pctv(f.qt));bar('qtb',f.qt);const br=(f.boost||{}).reserves;sx('bst',pctv(br));bar('bstb',br);
  ['decoy','noise'].forEach(k=>{if(M.cm[k]!=null)CMMAX[k]=Math.max(CMMAX[k],M.cm[k])});

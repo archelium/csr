@@ -18,6 +18,8 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
   a location's inventory, so Kestrel stayed on Stanton Gateway after you reached Nyx I.
   Kestrel now takes your place from the game's live location and the log only when that's
   missing.
+- **Last ship lost its fuel when you powered down.** The game stops sending fuel and hull
+  once the ship is off. Kestrel keeps the last readings for that ship.
 - **Kestrel kept finished missions open.** After a respawn 5.0 announces your open
   contracts again. Kestrel counted each as a new mission and only closed the newest copy.
   It now keeps one per mission and ticks off the last step when the mission completes.
