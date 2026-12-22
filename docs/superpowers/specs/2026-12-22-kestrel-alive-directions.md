@@ -1,8 +1,77 @@
 # Kestrel K-7, livelier: three directions
 
-Status: proposal. Waiting for the user's pick. Nothing built.
-Mockup: `.superpowers/brainstorm/kestrel-alive/directions.html` (local, git-excluded). It has a direction / scene / device
-switch, event buttons and a reduced-motion toggle. Every animation in it is driven by a field 5.0 sends.
+Status: user picked A · Holo Bay (2026-12-22). Final design below, waiting for the user's review. Nothing built.
+Final mock: `.superpowers/brainstorm/kestrel-alive/final/` (local, git-excluded), made by `build_final.py` from the real
+`slate_html()`, the LIVE 5.0 frames and `holo.js`. First-round mock: `directions.html` in the same folder.
+
+## Final design: Holo Bay on the current K-7 page
+
+Everything stays as the current page draws it: housing, rail, threat strip, map, YOU rings, instrument cluster with the
+heading tape, deck keys, combat view, phone layout. The mock runs the real page code on the 5.0 frames. Only the ship
+picture changes.
+
+### DEFENSE card (tablet)
+
+- The SVG ship, its hull fill and the shield arcs are replaced by a canvas hologram. The face % labels, HULL and GUNS
+  stay where the page puts them.
+- Projector floor: emitter rings, a light cone, a compass ring fixed to the world (N away from you, E right).
+- Heading: the ship turns with `heading`. A white bug on the compass ring marks where the nose points. An HDG box
+  top-left shows the number (`219°`), same as the tape in the cluster. Turret and copilot seats get no heading from the
+  game: box shows `—`, ship holds a fixed 3/4 view, tag says "heading in flying seat only".
+- Shields: a wire shell around the ship, each face coloured by its value (cyan, amber under 60, red under 30). A face that
+  drops sends a ripple out from that side. Bubble ships ripple from a random side. NAV with all faces at 0: shell goes
+  grey and dashed, tag "SHIELDS 0 · NAV mode".
+- Hull: the whole hologram is tinted by hull % (cyan, amber under 70, red under 35) and flickers when hull drops.
+- Gun spots: same placement as today's SVG (game hardpoints, else name rules). Lit when ready, grey when not.
+- Turret seat: a green ring with a "YOU" tag on the turret you sit in.
+- Gear: legs extend and retract over ~2.5 s on DEPLOYING / RETRACTING. Wings fold on the parts-built model only.
+- Quantum: spool ring fills on the floor while ALIGNING, tag `QT SPOOL 64%`. TRAVELING: full ring, streaks up the cone.
+- Missile lock: the floor glow turns red, tag `MISSILE LOCK`. The page's own combat view opens as it does today, the
+  hologram moves with the DEFENSE card into it.
+- Top-right tag says which geometry is drawn: `GAME OUTLINE` or `PARTS-BUILT`.
+
+### Phone
+
+The glance card's mini silhouette becomes a 132×112 hologram with the shell, compass ring and heading bug, plus an
+`HDG 255°` readout. Everything else on the phone page is unchanged.
+
+### On foot
+
+The last-ship card's silhouette becomes a small turning hologram of the ship you left.
+
+### Geometry
+
+- Default: loft of the top-down outline CSR already ships (`SHAPE`), plate per slice plus a fuselage hump, height from
+  `SDIM`. Gun spots from the same hardpoints.
+- Fallback, same renderer: parts-built from `SDIM` and the class template. Used for ships without an outline, or for
+  every ship if the game-derived outlines get pulled from public releases. The mock has a switch for both.
+- Licensing: the user's call is to use game-derived geometry (personal use in a small Discord group, no money). The CSR
+  repo and its releases on GitHub are public. The parent session is raising that with the user. The design works either
+  way.
+
+### Motion and reduced motion
+
+Bob, scan line, ripples, streaks and the turret pulse are off under reduced motion (OS setting, plus a slate setting in
+the build). Heading still turns the ship. Ripples become a short flash on the face.
+
+### Cost
+
+- `holo.js` in the mock: ~19 KB unminified with its CSS. Page goes from 305 KB to ~325 KB, under the 450 KB test.
+- Draw time on the dev PC at tablet size: 0.8 ms (game outline, 808 triangles), 3.3 ms (parts-built). Mid-range tablet
+  estimate 3–8 ms, inside 60 fps. Build plan: cap DPR at 2, 30 fps when nothing changed for 10 s, stop when hidden.
+
+### What changes in `sc_slate.py` (when building)
+
+- New JS block: mesh builders (outline loft, parts), renderer, shell, overlay (`#holoCv`, `#holoHdg`, tag) in
+  `.defrow`, phone glance canvas, last-ship canvas. Reads `MODEL`, `SHAPE`, `SDIM`, `DG`, `myTurretObj`.
+- CSS: hide the SVG ship parts under the canvas, keep `#defsvg` and its text (tests look for `id="defsvg"`).
+- Reduced-motion setting in the slate settings.
+- Tests: `test_size` stays under 450 KB, check `holoCv` hooks present. `tools/slate_audit.js`: hologram drawn at every
+  audited size, no overlap with the face labels.
+
+---
+
+# First round (for reference)
 
 ## Intent
 
