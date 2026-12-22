@@ -2744,7 +2744,7 @@ function drawSystem(s){
  o+=`<g fill="#2f5866">${E.filter(r=>r[1]==='lstation').map(r=>{const[x,y]=P(r);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2"><title>${esc(r[0])}</title></circle>`}).join('')}</g>`;
  o+=`<g fill="none" stroke="#2f5866" stroke-width="1">${E.filter(r=>r[1]==='poi').map(r=>{const[x,y]=P(r);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8"><title>${esc(r[0])}</title></circle>`}).join('')}</g>`;
  const a=s===HERE.sys&&ent(s,HERE.name), b=s===OBJ.sys&&ent(s,OBJ.name);
- const QR=QT.run&&QT.run.a&&QT.run.b&&QT.run.sys===s?QT.run:null,QC=!QR&&QT.cut&&QT.cut.sys===s?QT.cut:null;
+ const QR=QT.run&&QT.run.a&&QT.run.b&&QT.run.sys===s&&QT.run.d0>=QT_MIN_M?QT.run:null,QC=!QR&&QT.cut&&QT.cut.sys===s?QT.cut:null;
  const QA=a||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),QE=QA&&QTD&&ent(s,QTD),QD=!QR&&QE&&QE!==QA?QE:null;
  const PLS=E.filter(r=>r[1]==='planet').map(P);
  const OFF=r=>{const[x,y]=P(r);return PLS.some(([px,py])=>Math.hypot(px-x,py-y)<16)?[x-16,y-16,x,y]:[x,y,x,y]};
@@ -2779,7 +2779,7 @@ function drawSystem(s){
    +`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
    +(QR.b.name?`<text x="${(bx+(rt?16:-16)).toFixed(1)}" y="${(by+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QR.b.name))}</text>`:'');
   o+=youMark(yx,yy,'YOU · QT '+Math.round(QR.p*100)+'%',-18)}
- else if(QC){const[x,y]=PP(QC.x,QC.y);
+ else if(QC){const[x,y]=QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y);
   o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
  else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,a[1]==='gate'?-18:near?38:24)}
  if(s==='nyx')o+=`<text x="300" y="414" font-size="11" fill="#7aa3ae" text-anchor="middle" letter-spacing=".1em">OPENS WITH 5.0</text>`;
@@ -3324,6 +3324,7 @@ SLATE_HOLO_CSS = r"""
 #lsSil canvas{width:100%;height:100%;display:block}
 #app.phone .phdef.holo>svg{display:none}
 #app.phone .phdef .hstack.hmini{position:relative;inset:auto;width:132px;height:112px;flex:none}
+.hstack.hlast{position:relative;inset:auto;width:100%;height:100%}
 """
 
 SLATE_HOLO_JS = r"""
@@ -3400,7 +3401,7 @@ function glClear(cv){if(!cv||!cv._gl||cv._gl.lost)return;const gl=cv._gl.gl;gl.c
 /* L: layers {bg, gl, top} (bg and top may be the same 2D canvas). o: {k, st (holoState), mode: 'card'|'mini'|'small', turret, spin, hull} */
 function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2(L.bg)[0];if(w<20||h<20)return;
  const T=(performance.now()-H.t0)/1000,rm=H.rm,st=o.st,small=o.mode==='small',mini=o.mode==='mini';
- const real=!small&&L.gl&&H.mesh[o.k]&&glOf(L.gl)?H.mesh[o.k]:null;
+ const real=L.gl&&H.mesh[o.k]&&glOf(L.gl)?H.mesh[o.k]:null;
  let m=getMesh(o.k);if(!m)return;
  const D=real?{L:real.L,W:real.W,H:real.H,top:0,tpl:m.tpl}:m;
  const hdg=small?null:st.hdg,yawDeg=hdg==null?(o.spin&&!rm?T*25:205):hdg,rot=hdgRot(yawDeg);
@@ -3461,7 +3462,7 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
    context each time would leak */
 function stack(cls){const w=document.createElement('div');w.className='hstack '+cls;w.innerHTML='<canvas class="hbg"></canvas><canvas class="hgl"></canvas><canvas class="htop"></canvas>';
  const c=w.querySelectorAll('canvas');return{el:w,bg:c[0],gl:c[1],top:c[2]}}
-let CARD=null,MINI=null;
+let CARD=null,MINI=null,LAST=null;
 function cardStack(row){if(!CARD){CARD=stack('hcard');CARD.top.id='holoCv';row.appendChild(CARD.el);
   row.insertAdjacentHTML('beforeend','<div id="holoHdg"><span class="hl">HDG</span><b>—</b><span class="hu">°</span></div><div id="holoTag"></div>')}
  else if(CARD.el.parentNode!==row)row.appendChild(CARD.el);return CARD}
@@ -3495,8 +3496,8 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   const pd=document.querySelector('#app.phone .phdef');if(pd&&st.ship){pd.classList.add('holo');if(!MINI)MINI=stack('hmini');if(MINI.el.parentNode!==pd)pd.insertBefore(MINI.el,pd.firstChild);
    drawHolo(MINI,{k,st,mode:'mini'});const g2=MINI.top.getContext('2d'),y=MINI.top.clientHeight-4;g2.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g2.fillStyle='#6fb8c8';g2.fillText('HDG',2,y);
    g2.font='600 13px Consolas,monospace';g2.fillStyle=st.hdg==null?'#3f6b78':'#eafcff';g2.fillText(st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0')+'°',26,y)}
-  const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){let lc=ls.querySelector('canvas');if(!lc||lastSil!==k){ls.innerHTML='<canvas></canvas>';lc=ls.querySelector('canvas');lastSil=k}
-   drawHolo({bg:lc,top:lc,gl:null},{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
+  const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){if(!LAST)LAST=stack('hlast');if(LAST.el.parentNode!==ls||lastSil!==k){ls.innerHTML='';ls.appendChild(LAST.el);lastSil=k}
+   drawHolo(LAST,{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
  }catch(e){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}}
 const qtSig=st=>st.qt?st.qt.state+(st.qt.spool==null?'':Math.round(st.qt.spool*50)):'';
 requestAnimationFrame(frame);
@@ -3637,7 +3638,8 @@ function mapWant(s) {
   if (!s || !s.sys) return null;
   let mode = 'sys';
   if (s.qt === 'aligning' || s.qt === 'traveling') mode = 'sys';
-  else if (s.surf && (s.atmo || ((s.landed || (s.foot && !s.eva)) && s.onBody))) mode = 'surf';
+  /* station and gateway hangars have air and a floor too: SURFACE needs a planet or moon under you */
+  else if (s.surf && s.onBody && (s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
   else if (s.deep > 0 && s.local) mode = 'loc';
   return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
 }
@@ -3704,11 +3706,18 @@ function qtGuess(a, d0, cands) {
   }
   return best;
 }
+/* hops shorter than this are moves inside a zone (the last 50 km to a gateway): not tracked */
+const QT_MIN_M = 2e6;
 function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   T = T || {};
   let run = T.run || null, cut = T.cut || null;
-  /* a cut point holds until the system changes or the stream names a place other than the jump's start */
-  if (cut && (cut.sys !== sys || (fix && fix !== cut.from && st !== 'aligning' && st !== 'traveling'))) cut = null;
+  /* a cut point holds while the stream names no place, or the same place it named at the cut.
+     A place named after that is a real fix. A new system also clears it. */
+  if (cut && cut.sys !== sys) cut = null;
+  if (cut && st !== 'aligning' && st !== 'traveling') {
+    if (!fix) cut.fixSeen = null;
+    else if (fix !== cut.fixSeen) cut = null;
+  }
   if (st === 'traveling') {
     if (!run) {
       const s0 = cut && cut.sys === sys ? {x: cut.x, y: cut.y, gate: false, name: null} : a;
@@ -3723,16 +3732,18 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
     else if (run.eta0 > 0) p = qtCurve((nowS - run.t0) / run.eta0);
     if (p != null) run.p = Math.max(run.p, Math.min(1, p));
   } else if (run) {
-    if (run.p < 0.99 && run.a && run.b) {
+    const same = run.a && run.b && run.a.name && run.a.name === run.b.name;
+    if (run.p < 0.99 && run.a && run.b && !same && run.d0 >= QT_MIN_M) {
       const q = qtLerp(run.a, run.b, run.p);
-      cut = {x: q[0], y: q[1], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS};
+      cut = {x: q[0], y: q[1], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS,
+             a: run.a, b: run.b, fixSeen: fix || null};
     }
     run = null;
   }
   return {run: run, cut: cut};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess};
+  qtCurve, qtLerp, qtStep, qtGuess, QT_MIN_M};
 """
 
 

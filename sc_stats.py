@@ -62,12 +62,12 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.11"
+CSR_VERSION = "2.0.0-beta.12"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 30
+PARSER_VERSION = 31
 
 
 # --------------------------------------------------------------------------- #
@@ -1912,7 +1912,11 @@ def _scan_chunk(text, channel, test=False):
                     c.get("gpu_msg") or advice,
                     {"exception": exc, "digest": c.get("digest"), "crash": c,
                      "actionable": actionable, "test": test})
-    for code, reason in DISCO_RE.findall(text):
+    for line in text.splitlines():
+        m = DISCO_RE.search(line) if "cause=" in line else None
+        if not m or NET_LOCAL_MARK in line:
+            continue
+        code, reason = m.groups()
         if code in BENIGN_NET_CODES:
             continue
         meaning = NET_CODE_MEANING.get(code)
@@ -2540,6 +2544,9 @@ CORPSE_BODY_RE = re.compile(r"(body_|pu_protos_|pu_head_|default_lensdisplay|hai
 #: codes that fire during EVERY normal session — 30010 alone appears ~5× per log.
 #: Alerting on these would bury a real fault in noise, so they are never raised.
 BENIGN_NET_CODES = {"30010", "30016", "30028"}
+#: the game's own menu channel closing on every load-in (cause=30076 DisconnectLight).
+#: Its remote end is the client itself, a real disconnect names the server's address.
+NET_LOCAL_MARK = "remoteAddr=<local>"
 #: the ones worth interrupting someone for. The community calls these "30k errors";
 #: there is no literal "30k" in the log — it is shorthand for the 30000-series codes.
 NET_CODE_MEANING = {
@@ -4581,7 +4588,7 @@ def scan_log(path):
                 # network faults worth surfacing — benign per-session chatter excluded
                 elif "cause=" in line and "reason=" in line:
                     m = DISCO_RE.search(line)
-                    if m and m.group(1) not in BENIGN_NET_CODES:
+                    if m and m.group(1) not in BENIGN_NET_CODES and NET_LOCAL_MARK not in line:
                         net_events[m.group(1)] += 1
                     if BOOT_DISCO_RE.search(line):
                         _bt = parse_dt(p) if p else None
