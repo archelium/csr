@@ -15,7 +15,7 @@ import shutil
 import tempfile
 import zipfile
 
-VERSION = "2.0.0-beta.8"
+VERSION = "2.0.0-beta.9"
 EXES = ["dist/CSR.exe"]
 DOCS = {"README.md": "README.txt", "PRIVACY.md": "PRIVACY.txt",
         "DISCLAIMER.md": "DISCLAIMER.txt", "LICENSE": "LICENSE.txt",
