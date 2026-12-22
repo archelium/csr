@@ -1087,6 +1087,12 @@ def _slate_gun_names(snapshot, items=()):
                 _SLATE_NAMES.update(json.load(fh).get("names") or {})
         except (OSError, ValueError):
             pass
+        try:        # 5.0 items the wiki doesn't list yet, named from the game files
+            with open(os.path.join(resource_dir(), "sc_item_names_game.json"), encoding="utf-8") as fh:
+                for k, v in (json.load(fh).get("names") or {}).items():
+                    _SLATE_NAMES.setdefault(k, v)
+        except (OSError, ValueError, AttributeError):
+            pass
     out = {}
     guns = [re.sub(r"_\d{6,}$", "", str(w.get("name") or ""))
             for w in (((snapshot or {}).get("weapons") or {}).get("weapons") or [])]

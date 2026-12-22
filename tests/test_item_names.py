@@ -48,3 +48,9 @@ class GameNamesTests(unittest.TestCase):
         self.assertEqual(idx.idx.get("rrs_specialist_heavy_core_01_06_01"), "Morozov-SH Core First Legion R2")
         self.assertEqual(idx.idx.get("asad_rifle_energy_01"), "Model-K2 Rifle")
         self.assertEqual(idx.idx.get("behr_rifle_ballistic_01"), "P4-AR Rifle")      # the wiki's name stays
+
+    def test_slate_names_include_game_names(self):
+        sc_stats._SLATE_NAMES.clear()
+        n = sc_stats._slate_gun_names({}, ["rrs_specialist_heavy_core_01_06_01", "behr_sniper_ballistic_01"])
+        self.assertEqual(n["rrs_specialist_heavy_core_01_06_01"], "Morozov-SH Core First Legion R2")
+        self.assertEqual(n["behr_sniper_ballistic_01"], "P6-LR Sniper Rifle")

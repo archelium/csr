@@ -116,6 +116,7 @@ function slateModel(payload, ship){
     seatName: loco === 'SEATED' ? seatName : null,
     opMode: loco === 'SEATED' && opm ? opm.toLowerCase() : null,
     place: hier.length ? hier[hier.length - 1].display_name : null,
+    placePath: hier.map(h => h.display_name),
     system: hier.length ? String(hier[0].id || hier[0].display_name || '').replace(/SolarSystem$|\s*System$/i, '').toLowerCase() || null : null,
     ship: inSeat && veh ? {cls: veh.class_name || null,
                            name: String(veh.name || veh.class_name || '').replace(/_\d{6,}$/, ''),
@@ -1911,7 +1912,7 @@ function threat(){
  app.classList.toggle('incombat',combat);
  app.classList.toggle('gunner',seat==='gunner');
  app.classList.toggle('eva',seat==='eva');
- const place=G.place||'', zone=G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
+ const place=placeNow()||'', zone=G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
  const yw=$('#youWhere'); if(yw)yw.textContent=seat==='eva'?'EVA · outside the '+(SH().short||'ship'):'on foot'+(place?' · '+place:'');
  const gw=$('#gunWhere'); if(gw)gw.textContent=SH().short+(myTurretObj()?' · '+myTurretObj().n.toLowerCase()+' turret':'');
  const lt=$('#lsTitle'); if(lt){lt.textContent=SH().short||'—';$('#lsFull').textContent=SH().full;const hideFull=!SH().full||SH().full.endsWith(SH().short)&&SH().full.length-SH().short.length<8;$('#lsFull').style.display=hideFull?'none':'';$('#lsSep').style.display=hideFull?'none':'';$('#lsWhere').textContent=seat==='eva'?'you left it':'last ship'}
@@ -2280,6 +2281,9 @@ const CAPS=()=>SH().caps||{};
 /* space, gravlev (hover bikes) or ground: the stream's vehicle type, else the ship data */
 const VK=()=>{const t=String((MODEL.ship||{}).type||'').toUpperCase();return t==='GROUND'?'ground':t==='GRAVLEV'?'gravlev':(CAPS().kind||'space')};
 const NOKEYS={ground:['gear','atc','coupled','qt','wings','vtol','hail'],gravlev:['gear','atc','qt','wings','vtol']};
+/* where you are: the stream's location while live (5.0 sends it every frame), else Game.log's last
+   place. On 5.0 the log's place only moves when the game asks for a location's inventory. */
+function placeNow(){const M=MODEL;return M.live&&M.place?M.place:((M.log||{}).place||M.place||null)}
 const NOSH=()=>((CAPS().sys)||{}).faces==='None'&&!(MODEL.shields&&(MODEL.shields.faces||MODEL.shields.bubble!=null));
 const seatEject=s=>{const c=CAPS(), seats=c.seats||[];
  if(s==='pilot')return seats.some(x=>/helm|pilot/i.test(x[1]||'')&&x[3]);
@@ -2655,7 +2659,7 @@ function phoneRender(){applyShip();
  const A=window.AS||{}, v=VIT(), tall=app.classList.contains('phtall'), short=app.classList.contains('phshort');
  const SFm=MODEL.shields||{},tot=SFm.bubble!=null?Math.round(SFm.bubble):SFm.faces?Math.round(SFm.faces.reduce((a,b)=>a+b,0)/SFm.faces.length):null, hull=MODEL.hull, open=needs.filter(n=>!n.done).length;
  const lights=Object.entries(A).filter(([k,s])=>s==='min'||s==='maj').map(([k,s])=>`<span class="pl ${s}">${k}</span>`).join('')||'<span class="pl ok">ALL SYSTEMS OK</span>';
- const loc=`<button class="phrow" data-go="nav">${ic('t-nav','ic sm')}<span><b>${esc((MODEL.log||{}).place||'—')}</b> ${(MODEL.log||{}).armistice===true?'<span class="zoneA">Armistice</span>':''}</span><span class="unit" style="margin-left:auto">▸</span></button>`;
+ const loc=`<button class="phrow" data-go="nav">${ic('t-nav','ic sm')}<span><b>${esc(placeNow()||'—')}</b> ${(MODEL.log||{}).armistice===true?'<span class="zoneA">Armistice</span>':''}</span><span class="unit" style="margin-left:auto">▸</span></button>`;
  const pm=PM(), po=pm?curObj(pm):null;
  const msn=!pm?`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="unit">No contracts yet</span></button>`:`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="mnum s">${pm.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po[0])}</span>${po[2]?`<span class="unit" style="margin-left:auto">${po[2].replace(/ /g,'')}</span>`:''}<span class="unit">${MISSIONS.length} active</span></button>`;
  const EV=foot?null:envCard(), env=EV?`<button class="phrow env ${EV[0]}" data-go="you">${ic('v-air','ic sm')}<span><b>${EV[1].split(' · ')[0]}</b></span><span class="unit" style="margin-left:auto">${EV[2].temp==null?'space':EV[2].temp+' °C'} · ${fu(EV[2].grav,1,' g')}</span></button>`:'';
@@ -3042,12 +3046,15 @@ function applyModel(){const M=MODEL,f=M.flight;
  hrNow=M.vitals.hr==null?null:Math.round(M.vitals.hr);if(!M.env.cabin&&M.env.temp!=null)outT=Math.round(M.env.temp);
  const G=M.log||{};
  feed=(G.notices||[]).slice().reverse().map(n=>[new Date(n.t*1000).toTimeString().slice(0,5),GICON[n.group]||'i-bell',n.group,n.text,false,'','']);
- /* no place in Game.log yet: the stream's system still puts the map on the right system */
- if(!G.place&&M.system&&STARMAP[M.system]){HERE.sys=M.system;if(!MAPSET){mapView=M.system;MAPSET=true}}
- if(G.place){const sy=Object.keys(STARMAP).find(s=>STARMAP[s].some(r=>r[0]===G.place));
-  if(sy){HERE.sys=sy;if(!MAPSET){mapView=sy;MAPSET=true}}HERE.name=G.place;
-  if(!PLACES.length||PLACES[0].n!==G.place){PLACES.unshift({n:G.place,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
- const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===G.place?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">No places yet</div>';
+ /* the map marks the deepest place of the stream's path the starmap knows (Nyx I, a station),
+    else the log's place; the system alone still picks the right map */
+ {const P=placeNow(),path=M.live&&M.placePath&&M.placePath.length?M.placePath:(P?[P]:[]);let sy=null,nm=null;
+  for(let i=path.length-1;i>=0&&!sy;i--){const n=path[i],s2=Object.keys(STARMAP).find(k=>STARMAP[k].some(r=>r[0]===n));if(s2){sy=s2;nm=n}}
+  if(!sy&&M.system&&STARMAP[M.system])sy=M.system;
+  if(sy){HERE.sys=sy;if(!MAPSET){mapView=sy;MAPSET=true}}
+  if(nm)HERE.name=nm;
+  if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
+ const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">No places yet</div>';
  {const Q=G.qt||{},q=$('#navQt'),QS=f.quantum||{};if(q)q.textContent=QS.state==='traveling'&&QS.dest?QS.dest+(QS.eta!=null?' · '+fmtEta(QS.eta):'')+(QS.dist!=null?' · '+fmtDist(QS.dist):''):Q.target?Q.target+(Q.fuel!=null?' · fuel '+Math.round(Q.fuel):''):'—'}
  MHIST=(G.contracts||[]).filter(c=>c.status!=='active').reverse().map(c=>[c.name,MTMAP[(c.info||{}).type]||mtypeOf(c.name),c.status==='complete'?'Complete':c.status.charAt(0).toUpperCase()+c.status.slice(1),0,c.status==='complete'?(c.rep||0):0]);
  {const now=Date.now();needs.length=0;
@@ -3064,7 +3071,7 @@ function applyModel(){const M=MODEL,f=M.flight;
    kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null}});
  {const pm=PM();if(pm&&pm.place){OBJ.sys=pm.place[0];OBJ.name=pm.place[1]}else{OBJ.sys=null;OBJ.name=''}}
  const sx=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
- sx('navPlace',G.place||M.place||'—');sx('mapPlace',G.place||M.place||'');sx('h2t',f.h2==null?'—':Math.round(f.h2)+'%');
+ sx('navPlace',placeNow()||'—');sx('mapPlace',placeNow()||'');sx('h2t',f.h2==null?'—':Math.round(f.h2)+'%');
  const hb=$('#h2');if(hb)hb.style.width=(f.h2||0)+'%';sx('navJur',G.jurisdiction||'—');sx('navZone',G.armistice===true?'Armistice':G.armistice===false?'Outside armistice':'—');
  /* last ship: the values seen while seated, kept once you leave the seat */
  /* off the seat: CSR keeps the last vehicle frame (payload lastShip), so a reload on foot still knows the ship */
@@ -3109,7 +3116,7 @@ async function poll(){let wait=2000,p=null;
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
   const wp=$('#waitPanel');if(wp){wp.hidden=MODEL.live;wp.querySelector('b').textContent=MODEL.wait}
-  const k=[MODEL.live,seat,shipK,combat,!!SHIPS[shipK],n,(G.contracts||[]).length,(G.kills||[]).length,G.place,(SURF||{}).rev].join('|');
+  const k=[MODEL.live,seat,shipK,combat,!!SHIPS[shipK],n,(G.contracts||[]).length,(G.kills||[]).length,placeNow(),(SURF||{}).rev].join('|');
   if(k!==LASTK||Date.now()-LASTR>=1000){LASTK=k;LASTR=Date.now();render()}else if(MODEL.live)liveTick()}catch(e){console.error(e);(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}
  setTimeout(poll,wait)}
 const _render=render;render=function(){_render();applyWeapons()};
