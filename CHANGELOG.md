@@ -100,6 +100,10 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 ### Fixed
 - **Tablets and phones showed the outline hologram.** The tablet link didn't serve the ship
   models. Only Kestrel on the PC got them.
+- **Map jumped to an empty LOCAL view.** At Stanton Gateway it showed Nyx I alone. LOCAL now
+  only opens at a planet or moon with moons or stations around it. Gateways, stations
+  orbiting the star and bare planets stay on SYSTEM. The LOCAL button hides when there's
+  nothing to show.
 
 ## [2.0.0-beta.10] — 2026-12-22
 

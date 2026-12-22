@@ -12,7 +12,7 @@ import sc_slate  # noqa: E402
 
 NODE = shutil.which("node")
 BASE = {"sys": "stanton", "place": "", "deep": 0, "qt": "idle", "landed": False, "foot": False, "eva": False,
-        "atmo": False, "onBody": False, "surf": True}
+        "atmo": False, "onBody": False, "surf": True, "local": True}
 
 
 class _Node(unittest.TestCase):
@@ -65,6 +65,14 @@ class MapFollowTests(_Node):
         self.assertEqual(self.mode(deep=3, place="Lorville", foot=True, onBody=True), "surf")
         self.assertEqual(self.mode(deep=2, place="Port Tressler", foot=True), "loc")
         self.assertEqual(self.mode(deep=2, place="PSS Lambda", foot=True, eva=True, onBody=True), "loc")   # EVA floats
+
+    def test_no_local_view_stays_on_system(self):
+        # outside Stanton Gateway (Nyx): a gateway, nothing around a planet
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Stanton Gateway", local=False), "sys")
+        # near Nyx I, which has no moons or stations in the starmap
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", onBody=True, local=False), "sys")
+        # landing there still goes to SURFACE
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", atmo=True, local=False), "surf")
 
     def test_system_follows(self):
         w = self.js("M.mapWant(%s)" % json.dumps(dict(BASE, sys="nyx")))

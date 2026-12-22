@@ -2769,6 +2769,17 @@ function anchorFor(s){
  const pl=(STARMAP[s]||[]).filter(r=>r[1]==='planet');
  return (pl.map(p=>[p[0],(STARMAP[s]).filter(r=>r[2]===p[0]).length]).sort((x,y)=>y[1]-x[1])[0]||[''])[0];
 }
+/* the planet the path puts you at: a planet, a moon's planet, or the body a station or city sits on.
+   Gateways and stations orbiting the star give none. */
+function localPlanet(s,path){for(let i=path.length-1;i>=0;i--){let e=ent(s,path[i]);if(!e)continue;
+  if(e[1]==='station'||e[1]==='city'||e[1]==='lstation'){const par=ent(s,e[2]);if(!par||par[1]==='star')return null;e=par}
+  if(e[1]==='moon'){const par=ent(s,e[2]);return par&&par[1]==='planet'?par[0]:null}
+  if(e[1]==='planet')return e[0];
+  if(e[1]==='star'||e[1]==='gate')return null}return null}
+/* LOCAL is worth showing when the planet has moons, stations or Lagrange stations in the starmap */
+function localHas(s,pn){const E=STARMAP[s]||[],pl=ent(s,pn);if(!pl)return false;
+ const code=Object.keys(LCODE).find(c=>LCODE[c]===pn);
+ return E.some(r=>r!==pl&&(r[2]===pn||(ent(s,r[2])||[])[2]===pn))||(!!code&&E.some(r=>r[1]==='lstation'&&r[0].startsWith(code+'-')))}
 function drawLocal(s){
  const E=STARMAP[s]||[], pn=anchorFor(s), pl=ent(s,pn); if(!pl)return '';
  const cx=300, cy=205, kids=E.filter(r=>r[2]===pn||(ent(s,r[2])||[])[2]===pn);
@@ -2895,6 +2906,7 @@ function drawMap(){
  sv.style.display=mapMode==='sys'?'':'none'; lv.style.display=mapMode==='loc'?'':'none';
  const uv=$('#mapSurf'); uv.innerHTML=drawSurface(mapView); uv.style.display=mapMode==='surf'?'':'none';
  $$('.mapmodes button[data-z="surf"]').forEach(b=>b.hidden=!surfOK(mapView)&&mapMode!=='surf');
+ $$('.mapmodes button[data-z="loc"]').forEach(b=>b.hidden=!localHas(mapView,anchorFor(mapView))&&mapMode!=='loc');
  const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=sv.innerHTML;nl.innerHTML=lv.innerHTML;nu.innerHTML=uv.innerHTML;ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
@@ -3075,7 +3087,8 @@ function applyModel(){const M=MODEL,f=M.flight;
    const deep=path.filter(n=>!/ System$/.test(n)&&kind(n)!=='star'&&n!==sy).length;
    const onBody=path.some(n=>MAP_BODY[kind(n)])&&!(kind(last)==='station'||kind(last)==='lstation'||kind(last)==='gate')||surfPts(surfPlanet(sy)).some(p=>p[0]===last);
    const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
-    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody,surf:surfOK(sy)});
+    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody,surf:surfOK(sy),
+    local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
    const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
@@ -3589,14 +3602,15 @@ requestAnimationFrame(frame);
 
 SLATE_MAP_MODEL_JS = r"""
 /* Map auto-follow: which system and view the maps show. Pure, runs in Node for tests (tests/test_slate_map.py).
-   s: {sys, place, deep (path entries below the system and its star), qt, landed, foot, eva, atmo, onBody, surf} */
+   s: {sys, place, deep (path entries below the system and its star), qt, landed, foot, eva, atmo, onBody, surf,
+      local (at a planet or moon with moons or stations around it; else SYSTEM)} */
 const MAP_BODY = {planet: 1, moon: 1, city: 1};
 function mapWant(s) {
   if (!s || !s.sys) return null;
   let mode = 'sys';
   if (s.qt === 'aligning' || s.qt === 'traveling') mode = 'sys';
   else if (s.surf && (s.atmo || ((s.landed || (s.foot && !s.eva)) && s.onBody))) mode = 'surf';
-  else if (s.deep > 0) mode = 'loc';
+  else if (s.deep > 0 && s.local) mode = 'loc';
   return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
 }
 /* follow the player unless they tapped since the situation last changed */
