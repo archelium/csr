@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
-## [Unreleased]
+## [2.0.0-beta.6] — 2026-12-22
 
 ### Added
 - **Holo Bay.** Kestrel's DEFENSE card shows your ship as a turning 3D hologram.
