@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
-## [Unreleased]
+## [2.0.0-beta.5] — 2026-12-22
 
 ### Added
 - **Kestrel K-7 keys send to the game.** Turn on Game Telemetry Actions in Options >
