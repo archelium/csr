@@ -60,12 +60,12 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.5"
+CSR_VERSION = "2.0.0-beta.6"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 28
+PARSER_VERSION = 29
 
 
 # --------------------------------------------------------------------------- #
@@ -2290,6 +2290,7 @@ def _notif_clean(text):
     return t.rstrip(":").strip()
 DEAD_RE = "ActorState] Dead"
 LOGIN_RE = re.compile(r"Handle\[([^\]]+)\]")
+NICK_RE = re.compile(r'nickname="([^"]+)"')
 # Fallback for reduced-logging builds (e.g. some 4.10 PTU) that drop the Handle[…]
 # login line: the LOCAL player's own inventory/actor errors name them as the
 # container owner. This is local-player-specific (CSCLocalPlayer… class), so it
@@ -4555,6 +4556,12 @@ def scan_log(path):
                     m = LOCAL_HANDLE_RE.search(line)
                     if m:
                         handle_fb = m.group(1)
+                elif "<LoginCompleted>" in line:
+                    saw_login = True                       # 5.0 dropped the Handle[...] login line
+                elif handle is None and handle_fb is None and "<Expect Incoming Connection>" in line:
+                    m = NICK_RE.search(line)               # 5.0: the client's own connection names you
+                    if m:
+                        handle_fb = m.group(1)
                 if 'gamerules="' in line:
                     gm = GAMERULES_RE.search(line)
                     if gm:
@@ -5140,6 +5147,20 @@ def blank_patch():
     }
 
 
+def _session_deaths(s):
+    """Deaths in one session. 5.0 dropped the <[ActorState] Dead> line from Game.log, so a
+    5.0+ session with no log deaths takes the telemetry recording's ACTOR_DEAD count."""
+    n = s.get("deaths") or 0
+    if n:
+        return n
+    try:
+        major = int(str(s.get("patch") or "0").split(".")[0])
+    except ValueError:
+        major = 0
+    t = s.get("_tlm") or {}
+    return int(t.get("n_dead") or 0) if major >= 5 else 0
+
+
 def fold(agg, s):
     if s.get("handle"):
         _KNOWN_HANDLES.add(s["handle"].lower().strip())
@@ -5153,7 +5174,7 @@ def fold(agg, s):
     if s.get("limited"):
         agg["limited_sessions"] += 1
         agg["limited_seconds"] += s["dur"]
-    agg["deaths"] += s["deaths"]
+    agg["deaths"] += _session_deaths(s)
     agg["collisions"] += s["collisions"]
     agg["qt"] += s["qt"]
     agg["qt_targets"] += s.get("qt_targets", 0)

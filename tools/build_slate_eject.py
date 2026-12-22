@@ -3,7 +3,8 @@
   py -3 tools/build_slate_eject.py D:/SC-Extract/dcb
 
 Reads the converted Game2.dcb records (unforge): every spaceship and ground vehicle's default loadout names an
-entity per seat hardpoint, and a seat entity that carries the "ejection" interaction can eject. Writes
+entity per seat hardpoint, and a seat entity with an SCItemSeatEjectParams block can eject. The "ejection"
+interaction alone isn't enough: the Galaxy's seats carry it with no ejection block, and don't eject in game. Writes
 sc_slate_eject.py: {ship class lowercased: [seat hardpoints that eject]}."""
 import glob
 import json
@@ -13,12 +14,12 @@ import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF_RE = re.compile(r'__ref="([0-9a-f-]{36})"')
-EJECT_RE = re.compile(r'<[^>]*\bName="(?:ejection|eject)"', re.I)
+EJECT_RE = re.compile(r'<SCItemSeatEjectParams\b')
 PORT_RE = re.compile(r'itemPortName="([^"]*seat[^"]*)"\s+entityClassReference="([0-9a-f-]{36})"', re.I)
 
 
 def seat_refs(records):
-    """{seat entity guid: True when it carries the ejection interaction}."""
+    """{seat entity guid: True when it has an ejection block}."""
     out = {}
     for f in glob.glob(os.path.join(records, "entities", "scitem", "ships", "seat", "*.xml")):
         with open(f, encoding="utf-8", errors="replace") as fh:
