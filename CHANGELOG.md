@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
-## [Unreleased]
+## [2.0.0-beta.9] — 2026-12-22
 
 ### Added
 - **Real ship models in Holo Bay.** The hologram draws your ship from the game's own
