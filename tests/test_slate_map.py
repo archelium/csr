@@ -15,8 +15,7 @@ BASE = {"sys": "stanton", "place": "", "deep": 0, "qt": "idle", "landed": False,
         "atmo": False, "onBody": False, "surf": True}
 
 
-@unittest.skipUnless(NODE, "node not installed")
-class MapFollowTests(unittest.TestCase):
+class _Node(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls._td = tempfile.TemporaryDirectory()
@@ -33,6 +32,10 @@ class MapFollowTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class MapFollowTests(_Node):
     def mode(self, **kw):
         return self.js("M.mapWant(%s)" % json.dumps(dict(BASE, **kw)))["mode"]
 
@@ -78,6 +81,50 @@ class MapFollowTests(unittest.TestCase):
         self.assertEqual(got, [True, False, False, True, True, True, False, True])
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class QtRouteTests(_Node):
+    Q = {"target": "990902384811", "id": "990902384811", "fuel": 129.05, "surface": True, "from": "Nyx I", "t": 1000}
+
+    def route(self, Q, QS, now, done=None):
+        return self.js("M.qtRoute(%s,%s,%s,%s)" % (json.dumps(Q), json.dumps(QS), now, json.dumps(done)))
+
+    def test_set_route_shows_fuel_and_surface(self):
+        r = self.route(self.Q, {"state": "idle"}, 1060)
+        self.assertEqual((r["on"], r["name"], r["surface"]), ("set", None, True))   # numeric id is no name
+        self.assertEqual(self.js("M.qtRouteText(%s)" % json.dumps(r)), "QT ROUTE SET · fuel 129 · surface")
+
+    def test_named_target_and_big_fuel(self):
+        r = self.route(dict(self.Q, target="Orison", surface=False, fuel=678464.0), {}, 1060)
+        self.assertEqual(self.js("M.qtRouteText(%s)" % json.dumps(r)), "QT ROUTE SET · Orison · fuel 678,464")
+
+    def test_stream_names_destination(self):
+        r = self.route(self.Q, {"state": "traveling", "dest": "Nyx I", "eta": 41, "dist": 3.3e10}, 1100)
+        self.assertEqual((r["on"], r["name"], r["eta"]), ("traveling", "Nyx I", 41))
+        self.assertEqual(self.js("M.qtRouteText(%s)" % json.dumps(r)), "QT → Nyx I · surface")
+        r = self.route(None, {"state": "aligning", "dest": "Nyx I"}, 1100)
+        self.assertEqual(self.js("M.qtRouteText(%s)" % json.dumps(r)), "QT SPOOL → Nyx I")
+
+    def test_stale_pick_doesnt_mark_a_new_jump(self):
+        r = self.route(self.Q, {"state": "traveling", "dest": "Nyx I"}, 1000 + 2400)
+        self.assertEqual((r["name"], r["surface"], r["fuel"]), ("Nyx I", False, None))
+        r = self.route(self.Q, {"state": "traveling", "dest": "Nyx I"}, 1100, 1000)   # that pick was flown already
+        self.assertFalse(r["surface"])
+
+    def test_route_clears(self):
+        self.assertIsNone(self.route(self.Q, {"state": "idle"}, 1000 + 1801))           # after 30 min
+        self.assertIsNone(self.route(self.Q, {"state": "idle"}, 1060, 1000))            # its jump ended
+        self.assertIsNotNone(self.route(dict(self.Q, t=1200), {"state": "idle"}, 1260, 1000))   # newer pick
+        self.assertIsNone(self.route(dict(self.Q, fuel=None), {"state": "idle"}, 1060))  # no route calculated
+        self.assertIsNone(self.route(None, {"state": "idle"}, 1060))
+
+    def test_surface_place_in_objective(self):
+        names = ["Warrior's Pride Depot", "Covalex Center R1YW67", "Depot", "Pride"]
+        got = self.js("[%s].map(t=>M.surfIn(t,%s))" % (",".join(json.dumps(t) for t in (
+            "Recover Lockbox from Warrior's Pride Depot", "Deliver to covalex center r1yw67",
+            "Go to the Depotville outpost", "Defeat Hostile Ships", None)), json.dumps(names)))
+        self.assertEqual(got, ["Warrior's Pride Depot", "Covalex Center R1YW67", None, None, None])
+
+
 class MapPageTests(unittest.TestCase):
     def test_wired(self):
         js = sc_slate.SLATE_JS
@@ -85,6 +132,8 @@ class MapPageTests(unittest.TestCase):
         self.assertEqual(js.count("MAPF.manual=true"), 5)   # system, surface place, local place, phone mode, map mode
         self.assertNotIn("MAPSET", js)
         self.assertIn("mapWant(", sc_slate.slate_html())
+        self.assertIn("qtRoute(G.qt", js)
+        self.assertIn("surf:surfOf(", js)
 
 
 if __name__ == "__main__":

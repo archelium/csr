@@ -26,6 +26,13 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
   during quantum, LOCAL near a station, moon or planet, SURFACE when you land, walk on a
   planet or fly in its air (if CSR knows places there). Same on the main map, NAV and the
   phone. A tap holds until you move on.
+- **QT route on the map.** Picking a destination shows QT ROUTE SET with the fuel estimate in
+  NAV and on the map, plus "surface" when it ends on a planet. 5.0 logs no name for it.
+  Once the drive spools, Kestrel names it from the game, counts down the ETA and draws a line
+  to it. The route clears when the jump ends, when you pick another, or after 30 min.
+- **Missions on the SURFACE map.** A mission whose objective names a place you've flown near,
+  like "Recover Lockbox from Warrior's Pride Depot", gets its number on that place. The
+  mission list shows the place and planet.
 
 ### Fixed
 - **Kestrel missed hits in combat.** The game flashes its hit light for a second or two.

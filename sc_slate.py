@@ -2753,6 +2753,8 @@ function drawSystem(s){
  if(a&&b){const[x1,y1]=P(a),[x2,y2]=OFF(b);o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffb347" stroke-width="2" stroke-dasharray="6 5"/>`}
  o+=PINS.map(({m,q})=>lead(q)+numMark(q[0],q[1],m.n)).join('');
  if(b){const q=OFF(b),[x,y]=q;o+=lead(q);o+=objMark(x,y,pinned+' · '+shortPlace(OBJ.name)+(a?' · '+objDist()+' Gm':''))}
+ {const a0=a||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),qd=a0&&QTD&&ent(s,QTD);if(qd&&qd!==a0){const[x1,y1]=P(a0),[x2,y2]=P(qd);o+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`}}
+ if(QTX&&s===HERE.sys)o+=`<text x="92" y="36" font-size="10" fill="#b58cff" letter-spacing=".08em">${esc(QTX)}</text>`;
  if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,near?38:24)}
  if(s==='nyx')o+=`<text x="300" y="414" font-size="11" fill="#7aa3ae" text-anchor="middle" letter-spacing=".1em">OPENS WITH 5.0</text>`;
  return o;
@@ -2793,6 +2795,9 @@ function drawLocal(s){
  const pls=E.filter(r=>r[1]==='planet');
  o+=`<g font-size="10" letter-spacing=".08em">`+pls.map((r,i)=>`<text class="lpick" data-local="${esc(r[0])}" x="${92+i*(420/Math.max(pls.length,1))}" y="16" fill="${r[0]===pn?'#eafcff':'#5f8a96'}" style="cursor:pointer;${r[0]===pn?'text-decoration:underline':''}">${esc(r[0].toUpperCase())}</text>`).join('')+`</g>`;
  const h=s===HERE.sys&&ent(s,HERE.name);
+ {const pos=r=>!r?null:lps.includes(r)?PL(r):r[0]===pn?[cx,cy]:kids.includes(r)?P(r):null,h0=h||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),qd=h0&&QTD&&ent(s,QTD),A=pos(h0),B=pos(qd);
+  if(A&&B&&qd!==h0)o+=`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${B[0].toFixed(1)}" cy="${B[1].toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`;
+  if(QTX&&s===HERE.sys)o+=`<text x="92" y="34" font-size="10" fill="#b58cff" letter-spacing=".08em">${esc(QTX)}</text>`}
  if(h){const isL=lps.includes(h), inside=isL||h[0]===pn||kids.includes(h);
   if(inside){const[x,y]=isL?PL(h):(h[0]===pn?[cx,cy]:P(h));o+=youMark(x,y-(isL?22:0),'YOU · '+HERE.name)}
   else off.unshift({a:Math.atan2(h[4]-pl[4],h[3]-pl[3]),t:`YOU ${HERE.name}`,c:'#5bd1e6'})}
@@ -2810,6 +2815,9 @@ function surfPts(pn){const G=(SURF&&SURF.grids)||{},out=[];for(const g in G)if(G
 function surfPlanet(s){const a=anchorFor(s);if(localAnchor&&ent(s,localAnchor)||surfPts(a).length)return a;
  const b=(STARMAP[s]||[]).filter(r=>r[1]==='planet').map(r=>[r[0],surfPts(r[0]).length]).sort((x,y)=>y[1]-x[1])[0];return b&&b[1]?b[0]:a}
 const surfOK=s=>surfPts(surfPlanet(s)).length>0;
+/* a mission's surface place: the first of its texts that names a logged surface place -> {pn, name} */
+function surfOf(texts){const G=(SURF&&SURF.grids)||{},by={};for(const g in G)for(const k in G[g]){const v=G[g][k];if(v[4]&&v[3]!=='sector'&&GRIDP[g])by[k]=GRIDP[g]}
+ const names=Object.keys(by);if(!names.length)return null;for(const t of texts){const n=surfIn(t,names);if(n)return {pn:by[n],name:n}}return null}
 function drawSurface(s){
  const pn=surfPlanet(s), P=surfPts(pn), X0=92, W=416, Y0=64, H=208;
  const XY=p=>{const[lo,la]=surfLL(p[1],p[2],p[3]);return [X0+(lo+180)/360*W, Y0+(90-la)/180*H]};
@@ -2831,6 +2839,8 @@ function drawSurface(s){
  const pl=named.filter(p=>p[4]!=='sector').map(p=>[p,...XY(p)]).sort((a,b)=>a[2]-b[2]);
  pl.forEach(([,x,y])=>boxes.push([x-3,y-3,x+3,y+3]));
  o+=pl.map(([p,x,y])=>{const c=(SKIND[p[4]]||['#7a8a96'])[0];return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.6" fill="${c}"><title>${esc(p[0])} · ${esc((SKIND[p[4]]||[0,p[4]])[1].toLowerCase())}</title></circle>`}).join('');
+ {const used=[];MISSIONS.filter(m=>m.surf&&m.surf.pn===pn).forEach(m=>{const q=pl.find(([p])=>p[0]===m.surf.name);if(!q)return;let x=q[1]+10,y=q[2]-10;while(used.some(([ux,uy])=>Math.hypot(ux-x,uy-y)<17))x+=17;used.push([x,y]);boxes.push([x-8,y-8,x+8,y+8]);
+  o+=`<line x1="${q[1].toFixed(1)}" y1="${q[2].toFixed(1)}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#c8913f" stroke-width="1"/>`+numMark(x,y,m.n)})}
  o+=`<g font-size="9" fill="#a9c7cf">`+pl.map(([p,x,y])=>{const w=p[0].length*5+2;
   for(const[dx,dy,an] of [[5,3,'start'],[-5,3,'end'],[0,-6,'middle'],[0,12,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-8,x0+w,y+dy+1];
    if(inMap(b)&&!hit(b)){boxes.push(b);return `<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" text-anchor="${an}">${esc(p[0])}</text>`}}return ''}).join('')+`</g>`;
@@ -2918,7 +2928,7 @@ let pinned=1;
 const PM=()=>MISSIONS.find(m=>m.n===pinned)||MISSIONS[MISSIONS.length-1]||null;
 const shortPlace=n=>n.replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1');
 function mDist(m){if(!m||!m.place||m.place[0]!==HERE.sys)return null;const a=ent(HERE.sys,HERE.name),b=ent(m.place[0],m.place[1]);return a&&b?Math.round(gm(a,b)):null}
-function mWhere(m){if(!m.place)return m.placeName?m.placeName+' · not on the map':'no location';const d=mDist(m);return d!=null?`${shortPlace(m.place[1])} · ${d} Gm`:`${shortPlace(m.place[1])} · ${SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase()}`}
+function mWhere(m){if(!m.place&&m.surf)return `${m.surf.name} · ${m.surf.pn} surface`;if(!m.place)return m.placeName?m.placeName+' · not on the map':'no location';const d=mDist(m);return d!=null?`${shortPlace(m.place[1])} · ${d} Gm`:`${shortPlace(m.place[1])} · ${SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase()}`}
 function curObj(m){return m.obj.find(o=>o[1]===1)||m.obj[0]}
 function pin(n){pinned=n;const m=PM();if(!m){render();return}if(m.place){OBJ.sys=m.place[0];OBJ.name=m.place[1]}else{OBJ.sys=null;OBJ.name=''}render()}
 function numMark(x,y,n){return `<g class="mpin" data-pin="${n}" style="cursor:pointer" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="#0a1a22" stroke="#c8913f" stroke-width="1.5"/><text y="3.5" font-size="10" fill="#ffcf8a" text-anchor="middle">${n}</text></g>`}
@@ -3001,7 +3011,7 @@ function placeIn(txt){if(!txt)return null;let best=null;
 const MTMAP={Bounty:'bounty',Combat:'combat',Hauling:'haul',Mining:'mining',Delivery:'delivery','FPS / Ground':'fps',Salvage:'recover','Medical / Rescue':'recover',Training:'training'};
 function mtypeOf(n){n=String(n||'');return /bounty/i.test(n)?'bounty':/haul|cargo/i.test(n)?'haul':/deliver/i.test(n)?'delivery':/mining|mine /i.test(n)?'mining':/salvage|recover/i.test(n)?'recover':/eliminate|defend|kill|patrol/i.test(n)?'combat':'contract'}
 let LASTHP=null,DMGUNTIL=0,DOWNUNTIL=0;const ASKSEEN=new Set(),DISMISS=new Set();let ASKSOK=false;
-let MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
+let QTR={was:null,done:null,from:null},QTD=null,QTX='',MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
 function zoneLabel(){const G=MODEL.log||{};return G.armistice===true?'Armistice':G.jurisdiction?String(G.jurisdiction):G.armistice===false?'No armistice':''}
 /* minutes of suit O2 left, from the drop over the last 90 s on EVA; null until it is measurable */
 function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1],drop=a[1]-b[1],min=(b[0]-a[0])/60000;
@@ -3065,7 +3075,13 @@ function applyModel(){const M=MODEL,f=M.flight;
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
  const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">No places yet</div>';
- {const Q=G.qt||{},q=$('#navQt'),QS=f.quantum||{};if(q)q.textContent=QS.state==='traveling'&&QS.dest?QS.dest+(QS.eta!=null?' · '+fmtEta(QS.eta):'')+(QS.dist!=null?' · '+fmtDist(QS.dist):''):Q.target?Q.target+(Q.fuel!=null?' · fuel '+Math.round(Q.fuel):''):'—'}
+ {const QS=f.quantum||{},st=QS.state||null;
+  /* a route is done once a jump that started after it ends */
+  if(QTR.was==='traveling'&&st!=='traveling'&&(G.qt||{}).t!=null)QTR.done=G.qt.t;
+  /* where the jump started: the last named place before it, else the log's start location */
+  if(st==='aligning'||st==='traveling'){if(!QTR.from)QTR.from=HERE.name||((G.qt||{}).from)||null}else QTR.from=HERE.name||null;QTR.was=st;
+  const r=qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);
+  const q=$('#navQt');if(q)q.textContent=!r?'—':r.on==='set'?QTX:r.name+(r.eta!=null?' · '+fmtEta(r.eta):'')+(r.dist!=null?' · '+fmtDist(r.dist):'')+(r.surface?' · surface':'')}
  MHIST=(G.contracts||[]).filter(c=>c.status!=='active').reverse().map(c=>[c.name,MTMAP[(c.info||{}).type]||mtypeOf(c.name),c.status==='complete'?'Complete':c.status.charAt(0).toUpperCase()+c.status.slice(1),0,c.status==='complete'?(c.rep||0):0]);
  {const now=Date.now();needs.length=0;
   (G.asks||[]).forEach(a=>{const key=a.t+'|'+a.kind+'|'+(a.who||'')+'|'+(a.what||''),age=now-a.t*1000;
@@ -3078,7 +3094,8 @@ function applyModel(){const M=MODEL,f=M.flight;
   const cur=(ob.find(o=>o[1]===1)||[])[0]||c.objective;
   return {n:i+1,live:true,type:MTMAP[inf.type]||mtypeOf(c.name),title:c.name,obj:ob.length?ob:[[c.objective||'No objective logged',1,'',false]],
    place:placeIn(cur)||placeIn(c.name),placeName:'',giver:inf.giver||'',rank:inf.standing||'',rep:c.rep||inf.rep||0,bp:!!(c.bp||inf.bp),party:'—',time:agoMin(c.t),
-   kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null}});
+   kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null,
+   surf:surfOf([cur,...ob.map(o=>o[0]),c.name])}});
  {const pm=PM();if(pm&&pm.place){OBJ.sys=pm.place[0];OBJ.name=pm.place[1]}else{OBJ.sys=null;OBJ.name=''}}
  const sx=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
  sx('navPlace',placeNow()||'—');sx('mapPlace',placeNow()||'');sx('h2t',f.h2==null?'—':Math.round(f.h2)+'%');
@@ -3583,7 +3600,43 @@ function mapFollow(prevKey, want, manual) {
   if (want.key !== prevKey) return {apply: true, key: want.key, manual: false};
   return {apply: !manual, key: prevKey, manual: manual};
 }
-if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY};
+/* QT route: the log has what the player picked (fuel, surface end; on 5.0 only a numeric id), the stream names
+   the destination once the drive spools. doneT: log time of a route whose jump has ended. Times in seconds. */
+function qtRoute(Q, QS, nowS, doneT) {
+  QS = QS || {};
+  /* the log's pick only belongs to this jump while it is fresh and not flown yet */
+  const fresh = !!(Q && Q.t != null && nowS - Q.t <= 1800 && (doneT == null || Q.t > doneT));
+  const surface = fresh && !!Q.surface, fuel = fresh && Q.fuel != null ? Q.fuel : null;
+  if ((QS.state === 'aligning' || QS.state === 'traveling') && QS.dest)
+    return {on: QS.state, name: QS.dest, eta: QS.eta == null ? null : QS.eta, dist: QS.dist == null ? null : QS.dist,
+            fuel: fuel, surface: surface};
+  if (!fresh || fuel == null) return null;
+  const nm = Q.target && !/^\d+$/.test(String(Q.target)) ? Q.target : null;
+  return {on: 'set', name: nm, fuel: fuel, surface: surface, from: Q.from || null};
+}
+function qtRouteText(r) {
+  if (!r) return '';
+  const f = r.fuel == null ? '' : ' · fuel ' + Math.round(r.fuel).toLocaleString('en-US'), sf = r.surface ? ' · surface' : '';
+  if (r.on === 'set') return 'QT ROUTE SET' + (r.name ? ' · ' + r.name : '') + f + sf;
+  return (r.on === 'traveling' ? 'QT → ' : 'QT SPOOL → ') + r.name + sf;
+}
+/* the longest logged surface place named in a mission's text, case ignored, whole words only */
+function surfIn(txt, names) {
+  if (!txt) return null;
+  const t = String(txt).toLowerCase(), w = c => /[a-z0-9]/.test(c || '');
+  let best = null;
+  for (const n of names || []) {
+    const k = String(n).toLowerCase();
+    if (k.length < 4) continue;
+    let i = t.indexOf(k);
+    while (i >= 0) {
+      if (!w(t[i - 1]) && !w(t[i + k.length])) { if (!best || n.length > best.length) best = n; break; }
+      i = t.indexOf(k, i + 1);
+    }
+  }
+  return best;
+}
+if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn};
 """
 
 
