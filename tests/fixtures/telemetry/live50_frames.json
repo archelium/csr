@@ -1,0 +1,1573 @@
+{
+ "corsair_copilot": {
+  "actor": {
+   "environment": {
+    "breathable_atmosphere": true,
+    "external_temperature": 21.0
+   },
+   "state": {
+    "crew_role": "CREW",
+    "location": {
+     "armistice_zone": true,
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      },
+      {
+       "display_name": "Nyx",
+       "id": "NyxStar"
+      },
+      {
+       "display_name": "People's Service Station Lambda",
+       "id": "AsteroidClusterBase_Nyx_Social_Keeger_004"
+      }
+     ],
+     "jurisdiction": {
+      "display_name": "People's Alliance",
+      "id": "PeoplesAlliance"
+     }
+    },
+    "locomotion": "SEATED",
+    "operator_mode": "COMBAT",
+    "player_name": "TestPilot",
+    "seat_name": "DRAK_Corsair_Seat_Copilot_1010915829799",
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "gravity": 1.0003,
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 58.9771,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 1.0,
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  },
+  "vehicle": {
+   "state": {
+    "annunciators": {
+     "cool": "OFF",
+     "hit": "NOMINAL",
+     "misl": "NOMINAL",
+     "prox": "NOMINAL",
+     "pwr": "NOMINAL",
+     "qdrv": "OFF",
+     "radr": "NOMINAL",
+     "shld": "NOMINAL",
+     "thr": "NOMINAL",
+     "wpn": "NOMINAL"
+    },
+    "class_name": "DRAK_Corsair",
+    "doors": {
+     "lock_state": "UNLOCKED",
+     "open_state": "CLOSED"
+    },
+    "flight": {
+     "instruments": {
+      "atmospheric_density": 0.002,
+      "boost": {
+       "reserves": 1.0
+      },
+      "radar_altitude": 3.4028234663852886e+38,
+      "speed": 0.0
+     },
+     "settings": {
+      "ifcs_command_behaviour": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_core": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_coupled": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_cruise_mode": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_esp": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe_disabled_by_boost": true,
+      "ifcs_gravity_compensation": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_proximity_assist": {
+       "enabled": true
+      },
+      "ifcs_proximity_assist_landing": {
+       "enabled": true
+      },
+      "ifcs_spacebreak_enables_boost": true,
+      "ifcs_speed_limiter": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_stability": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_wind_compensation": {
+       "active": true,
+       "enabled": true
+      }
+     },
+     "state": {
+      "gear": "DEPLOYED"
+     }
+    },
+    "health": 1.0,
+    "manufacturer": "Drake Interplanetary",
+    "master_mode": {
+     "mode": "SCM",
+     "spooled": true
+    },
+    "name": "Drake Corsair",
+    "power": {
+     "coolers": true,
+     "engines": true,
+     "life_support": true,
+     "powerplants": true,
+     "sensors": true,
+     "shield_emitters": true,
+     "shield_generators": true,
+     "weapons": true
+    },
+    "quantum_travel": {
+     "state": "IDLE"
+    },
+    "shields": {
+     "faces": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "level": 1.0
+    },
+    "type": "SPACESHIP"
+   }
+  },
+  "weapons": {
+   "countermeasures": [
+    {
+     "type": "DECOY"
+    },
+    {
+     "type": "NOISE"
+    }
+   ],
+   "settings": {
+    "gimbals_locked": true,
+    "use_fading_pips": true
+   },
+   "weapons": [
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_BallisticCannon_S4_1010915829778",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_BallisticCannon_S4_1010915829797",
+     "ready_to_fire": true
+    }
+   ]
+  }
+ },
+ "corsair_decoupled": {
+  "actor": {
+   "environment": {
+    "breathable_atmosphere": true,
+    "external_temperature": 21.0
+   },
+   "state": {
+    "crew_role": "PILOT",
+    "location": {
+     "armistice_zone": true,
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      },
+      {
+       "display_name": "Nyx",
+       "id": "NyxStar"
+      },
+      {
+       "display_name": "People's Service Station Lambda",
+       "id": "AsteroidClusterBase_Nyx_Social_Keeger_004"
+      }
+     ],
+     "jurisdiction": {
+      "display_name": "People's Alliance",
+      "id": "PeoplesAlliance"
+     }
+    },
+    "locomotion": "SEATED",
+    "operator_mode": "COMBAT",
+    "player_name": "TestPilot",
+    "seat_name": "DRAK_Corsair_Seat_Pilot_1010915829719",
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "gravity": 1.0003,
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 59.5403,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 1.0,
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  },
+  "vehicle": {
+   "state": {
+    "annunciators": {
+     "cool": "OFF",
+     "hit": "NOMINAL",
+     "misl": "NOMINAL",
+     "prox": "NOMINAL",
+     "pwr": "NOMINAL",
+     "qdrv": "OFF",
+     "radr": "NOMINAL",
+     "shld": "NOMINAL",
+     "thr": "NOMINAL",
+     "wpn": "MINOR_ON"
+    },
+    "class_name": "DRAK_Corsair",
+    "doors": {
+     "lock_state": "UNLOCKED",
+     "open_state": "CLOSED"
+    },
+    "flight": {
+     "instruments": {
+      "atmospheric_density": 0.002,
+      "boost": {
+       "reserves": 1.0
+      },
+      "g_meter": {
+       "max": 860.7715
+      },
+      "heading": 218.6473,
+      "hydrogen_fuel": 0.9981,
+      "quantum_fuel": 1.0,
+      "radar_altitude": 3.4028234663852886e+38,
+      "speed": 0.0006
+     },
+     "settings": {
+      "advanced_hud_enabled_nav": true,
+      "advanced_hud_enabled_scm": true,
+      "course_prediction": true,
+      "ifcs_command_behaviour": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_core": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_coupled": {},
+      "ifcs_cruise_mode": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_esp": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe_disabled_by_boost": true,
+      "ifcs_gravity_compensation": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_proximity_assist": {
+       "enabled": true
+      },
+      "ifcs_proximity_assist_landing": {
+       "enabled": true
+      },
+      "ifcs_spacebreak_enables_boost": true,
+      "ifcs_speed_limiter": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_stability": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_wind_compensation": {
+       "active": true,
+       "enabled": true
+      }
+     },
+     "state": {
+      "gear": "RETRACTED",
+      "vtol": "RETRACTED"
+     }
+    },
+    "health": 1.0,
+    "manufacturer": "Drake Interplanetary",
+    "master_mode": {
+     "mode": "SCM",
+     "spooled": true
+    },
+    "name": "Drake Corsair",
+    "power": {
+     "coolers": true,
+     "engines": true,
+     "life_support": true,
+     "powerplants": true,
+     "sensors": true,
+     "shield_emitters": true,
+     "shield_generators": true,
+     "weapons": true
+    },
+    "quantum_travel": {
+     "state": "IDLE"
+    },
+    "shields": {
+     "faces": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "level": 1.0
+    },
+    "type": "SPACESHIP"
+   }
+  },
+  "weapons": {
+   "countermeasures": [
+    {
+     "amount": 48,
+     "type": "DECOY"
+    },
+    {
+     "amount": 5,
+     "type": "NOISE"
+    }
+   ],
+   "settings": {
+    "precision_lines": true,
+    "staggered_fire": true,
+    "use_lag_pips": true
+   },
+   "weapons": [
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_BallisticCannon_S4_1010915829778",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_BallisticCannon_S4_1010915829797",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_BallisticCannon_S4_1010915829648",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_BallisticCannon_S4_1010915829625",
+     "ready_to_fire": true
+    }
+   ]
+  }
+ },
+ "corsair_turret": {
+  "actor": {
+   "environment": {
+    "breathable_atmosphere": true,
+    "external_temperature": 21.0
+   },
+   "state": {
+    "crew_role": "GUNNER",
+    "location": {
+     "armistice_zone": true,
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      },
+      {
+       "display_name": "Nyx",
+       "id": "NyxStar"
+      },
+      {
+       "display_name": "People's Service Station Lambda",
+       "id": "AsteroidClusterBase_Nyx_Social_Keeger_004"
+      }
+     ],
+     "jurisdiction": {
+      "display_name": "People's Alliance",
+      "id": "PeoplesAlliance"
+     }
+    },
+    "locomotion": "SEATED",
+    "operator_mode": "TURRET",
+    "player_name": "TestPilot",
+    "seat_name": "DRAK_Corsair_Turret_Manned_1010915829627",
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "gravity": 1.0003,
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 60.0557,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 1.0,
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  },
+  "turret": {},
+  "vehicle": {
+   "state": {
+    "annunciators": {
+     "cool": "OFF",
+     "hit": "NOMINAL",
+     "misl": "NOMINAL",
+     "prox": "NOMINAL",
+     "pwr": "NOMINAL",
+     "qdrv": "OFF",
+     "radr": "NOMINAL",
+     "shld": "NOMINAL",
+     "thr": "NOMINAL",
+     "wpn": "MINOR_ON"
+    },
+    "class_name": "DRAK_Corsair",
+    "doors": {
+     "lock_state": "UNLOCKED",
+     "open_state": "CLOSED"
+    },
+    "flight": {
+     "instruments": {
+      "atmospheric_density": 0.002,
+      "boost": {
+       "reserves": 1.0
+      },
+      "radar_altitude": 3.4028234663852886e+38,
+      "speed": 0.0
+     },
+     "settings": {
+      "ifcs_command_behaviour": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_core": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_coupled": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_cruise_mode": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_esp": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe_disabled_by_boost": true,
+      "ifcs_gravity_compensation": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_proximity_assist": {
+       "enabled": true
+      },
+      "ifcs_proximity_assist_landing": {
+       "enabled": true
+      },
+      "ifcs_spacebreak_enables_boost": true,
+      "ifcs_speed_limiter": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_stability": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_wind_compensation": {
+       "active": true,
+       "enabled": true
+      }
+     },
+     "state": {
+      "gear": "DEPLOYED"
+     }
+    },
+    "health": 1.0,
+    "manufacturer": "Drake Interplanetary",
+    "master_mode": {
+     "mode": "SCM",
+     "spooled": true
+    },
+    "name": "Drake Corsair",
+    "power": {
+     "coolers": true,
+     "engines": true,
+     "life_support": true,
+     "powerplants": true,
+     "sensors": true,
+     "shield_emitters": true,
+     "shield_generators": true,
+     "weapons": true
+    },
+    "quantum_travel": {
+     "state": "IDLE"
+    },
+    "shields": {
+     "faces": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "level": 1.0
+    },
+    "type": "SPACESHIP"
+   }
+  },
+  "weapons": {
+   "countermeasures": [
+    {
+     "type": "DECOY"
+    },
+    {
+     "type": "NOISE"
+    }
+   ],
+   "settings": {
+    "precision_lines": true,
+    "staggered_fire": true,
+    "use_lag_pips": true
+   },
+   "weapons": [
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "ESPR_BallisticCannon_S2_1010915829631",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "ESPR_BallisticCannon_S2_1010915829638",
+     "ready_to_fire": true
+    }
+   ]
+  }
+ },
+ "eva": {
+  "actor": {
+   "environment": {
+    "external_temperature": -0.1
+   },
+   "state": {
+    "location": {
+     "armistice_zone": true,
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      },
+      {
+       "display_name": "Nyx",
+       "id": "NyxStar"
+      },
+      {
+       "display_name": "People's Service Station Lambda",
+       "id": "AsteroidClusterBase_Nyx_Social_Keeger_004"
+      }
+     ],
+     "jurisdiction": {
+      "display_name": "People's Alliance",
+      "id": "PeoplesAlliance"
+     }
+    },
+    "locomotion": "EVA",
+    "player_name": "TestPilot",
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 60.1868,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 0.001,
+    "thirst": {
+     "current": 93.553,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  }
+ },
+ "galaxy_qt": {
+  "actor": {
+   "environment": {
+    "breathable_atmosphere": true,
+    "external_temperature": 21.0
+   },
+   "state": {
+    "crew_role": "PILOT",
+    "location": {
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      }
+     ]
+    },
+    "locomotion": "SEATED",
+    "operator_mode": "QUANTUM_NAVIGATION",
+    "player_name": "TestPilot",
+    "seat_name": "RSI_Galaxy_Pilot_SeatDashboard_1011791478555",
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "gravity": 1.0003,
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 59.8817,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 1.0,
+    "thirst": {
+     "current": 91.7132,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  },
+  "vehicle": {
+   "state": {
+    "annunciators": {
+     "cool": "OFF",
+     "hit": "NOMINAL",
+     "misl": "NOMINAL",
+     "prox": "NOMINAL",
+     "pwr": "NOMINAL",
+     "qdrv": "NOMINAL",
+     "radr": "NOMINAL",
+     "shld": "OFF",
+     "thr": "NOMINAL",
+     "wpn": "NOMINAL"
+    },
+    "class_name": "RSI_Galaxy",
+    "doors": {
+     "lock_state": "UNLOCKED",
+     "open_state": "CLOSED"
+    },
+    "flight": {
+     "instruments": {
+      "atmospheric_density": 0.002,
+      "boost": {
+       "reserves": 1.0
+      },
+      "g_meter": {
+       "max": 5.7847
+      },
+      "heading": 218.752,
+      "hydrogen_fuel": 0.9963,
+      "quantum_fuel": 0.9872,
+      "radar_altitude": 3.4028234663852886e+38,
+      "speed": 112.0945
+     },
+     "settings": {
+      "advanced_hud_enabled_nav": true,
+      "advanced_hud_enabled_scm": true,
+      "course_prediction": true,
+      "ifcs_command_behaviour": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_core": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_coupled": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_cruise_mode": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_esp": {
+       "enabled": true
+      },
+      "ifcs_g_safe": {
+       "enabled": true
+      },
+      "ifcs_g_safe_disabled_by_boost": true,
+      "ifcs_gravity_compensation": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_proximity_assist": {
+       "enabled": true
+      },
+      "ifcs_proximity_assist_landing": {
+       "enabled": true
+      },
+      "ifcs_spacebreak_enables_boost": true,
+      "ifcs_speed_limiter": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_stability": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_wind_compensation": {
+       "active": true,
+       "enabled": true
+      }
+     },
+     "state": {
+      "gear": "RETRACTED"
+     }
+    },
+    "health": 1.0,
+    "manufacturer": "Roberts Space Industries",
+    "master_mode": {
+     "mode": "NAVIGATION",
+     "spooled": true
+    },
+    "name": "RSI Galaxy",
+    "power": {
+     "coolers": true,
+     "engines": true,
+     "life_support": true,
+     "powerplants": true,
+     "sensors": true,
+     "weapons": true
+    },
+    "quantum_travel": {
+     "calibration_ratio": 1.0,
+     "destination": {
+      "display_name": "Nyx I",
+      "id": "Nyx1"
+     },
+     "eta_seconds": 118.9638,
+     "remaining_distance_m": 33390993606.4387,
+     "spool_ratio": 1.0,
+     "state": "TRAVELING"
+    },
+    "shields": {
+     "faces": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "type": "SPACESHIP"
+   }
+  },
+  "weapons": {
+   "countermeasures": [
+    {
+     "amount": 50,
+     "type": "DECOY"
+    },
+    {
+     "amount": 20,
+     "type": "NOISE"
+    }
+   ],
+   "preset_index": 1,
+   "settings": {
+    "precision_lines": true,
+    "staggered_fire": true,
+    "use_lag_pips": true
+   },
+   "weapons": [
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S5_1011791478469",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S5_1011791478432",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S5_1011791478430",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S5_1011791478467",
+     "ready_to_fire": true
+    }
+   ]
+  }
+ },
+ "galaxy_remote_turret": {
+  "actor": {
+   "environment": {
+    "breathable_atmosphere": true,
+    "external_temperature": 21.0
+   },
+   "state": {
+    "crew_role": "CREW",
+    "location": {
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      },
+      {
+       "display_name": "Nyx",
+       "id": "NyxStar"
+      },
+      {
+       "display_name": "Nyx I",
+       "id": "Nyx1"
+      }
+     ],
+     "jurisdiction": {
+      "display_name": "Ungoverned",
+      "id": "UnclaimedSpace"
+     }
+    },
+    "locomotion": "SEATED",
+    "operator_mode": "TURRET",
+    "player_name": "TestPilot",
+    "seat_name": "RSI_Galaxy_Gunner_Front_SeatDashboard_Right_1011791478717",
+    "tracked_contract": {
+     "revision": 1
+    },
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "gravity": 1.0003,
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 60.6315,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 1.0,
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  },
+  "turret": {},
+  "vehicle": {
+   "state": {
+    "annunciators": {
+     "cool": "OFF",
+     "hit": "NOMINAL",
+     "misl": "NOMINAL",
+     "prox": "NOMINAL",
+     "pwr": "NOMINAL",
+     "qdrv": "OFF",
+     "radr": "NOMINAL",
+     "shld": "NOMINAL",
+     "thr": "OFF",
+     "wpn": "MINOR_ON"
+    },
+    "class_name": "RSI_Galaxy",
+    "doors": {
+     "lock_state": "UNLOCKED",
+     "open_state": "CLOSED"
+    },
+    "flight": {
+     "instruments": {
+      "altitude": 2460.5625,
+      "atmospheric_density": 0.9313,
+      "boost": {
+       "reserves": 1.0
+      },
+      "radar_altitude": 12.1845
+     },
+     "settings": {
+      "ifcs_command_behaviour": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_core": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_coupled": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_cruise_mode": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_esp": {
+       "enabled": true
+      },
+      "ifcs_g_safe": {
+       "enabled": true
+      },
+      "ifcs_g_safe_disabled_by_boost": true,
+      "ifcs_gravity_compensation": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_proximity_assist": {
+       "enabled": true
+      },
+      "ifcs_proximity_assist_landing": {
+       "enabled": true
+      },
+      "ifcs_spacebreak_enables_boost": true,
+      "ifcs_speed_limiter": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_stability": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_wind_compensation": {
+       "active": true,
+       "enabled": true
+      }
+     },
+     "state": {
+      "gear": "DEPLOYED",
+      "is_landed": true
+     }
+    },
+    "health": 1.0,
+    "manufacturer": "Roberts Space Industries",
+    "master_mode": {
+     "mode": "SCM",
+     "spooled": true
+    },
+    "name": "RSI Galaxy",
+    "power": {
+     "coolers": true,
+     "life_support": true,
+     "powerplants": true,
+     "sensors": true,
+     "shield_emitters": true,
+     "shield_generators": true,
+     "weapons": true
+    },
+    "quantum_travel": {
+     "state": "IDLE"
+    },
+    "shields": {
+     "faces": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+     ],
+     "level": 1.0
+    },
+    "type": "SPACESHIP"
+   }
+  },
+  "weapons": {
+   "countermeasures": [
+    {
+     "type": "DECOY"
+    },
+    {
+     "type": "NOISE"
+    }
+   ],
+   "settings": {
+    "precision_lines": true,
+    "staggered_fire": true,
+    "use_lag_pips": true
+   },
+   "weapons": [
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S5_1011791478430",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S5_1011791478432",
+     "ready_to_fire": true
+    }
+   ]
+  }
+ },
+ "ghost_space": {
+  "actor": {
+   "environment": {
+    "breathable_atmosphere": true,
+    "external_temperature": 21.0
+   },
+   "state": {
+    "crew_role": "PILOT",
+    "location": {
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      },
+      {
+       "display_name": "Nyx",
+       "id": "NyxStar"
+      },
+      {
+       "display_name": "People's Service Station Lambda",
+       "id": "AsteroidClusterBase_Nyx_Social_Keeger_004"
+      }
+     ]
+    },
+    "locomotion": "SEATED",
+    "operator_mode": "COMBAT",
+    "player_name": "TestPilot",
+    "seat_name": "ANVL_Hornet_F7C_Mk2_Seat_Pilot_1011992533460",
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "gravity": 1.0003,
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 58.9219,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 1.0,
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  },
+  "vehicle": {
+   "state": {
+    "annunciators": {
+     "cool": "OFF",
+     "hit": "NOMINAL",
+     "misl": "NOMINAL",
+     "prox": "NOMINAL",
+     "pwr": "NOMINAL",
+     "qdrv": "OFF",
+     "radr": "NOMINAL",
+     "shld": "MINOR_ON",
+     "thr": "NOMINAL",
+     "wpn": "NOMINAL"
+    },
+    "class_name": "ANVL_Hornet_F7CS_Mk2",
+    "doors": {
+     "lock_state": "LOCKED",
+     "open_state": "CLOSED"
+    },
+    "flight": {
+     "instruments": {
+      "atmospheric_density": 1.2,
+      "boost": {
+       "reserves": 1.0
+      },
+      "g_meter": {
+       "current": 1.0003,
+       "max": 4.2091
+      },
+      "heading": 0.0181,
+      "hydrogen_fuel": 0.9996,
+      "quantum_fuel": 1.0,
+      "radar_altitude": 54.0128,
+      "speed": 0.0005,
+      "vertical_speed_indicator": 0.0
+     },
+     "settings": {
+      "advanced_hud_enabled_nav": true,
+      "advanced_hud_enabled_scm": true,
+      "course_prediction": true,
+      "ifcs_command_behaviour": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_core": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_coupled": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_cruise_mode": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_esp": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe_disabled_by_boost": true,
+      "ifcs_gravity_compensation": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_proximity_assist": {
+       "enabled": true
+      },
+      "ifcs_proximity_assist_landing": {
+       "enabled": true
+      },
+      "ifcs_spacebreak_enables_boost": true,
+      "ifcs_speed_limiter": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_stability": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_wind_compensation": {
+       "active": true,
+       "enabled": true
+      }
+     },
+     "state": {
+      "gear": "RETRACTED"
+     }
+    },
+    "health": 1.0,
+    "manufacturer": "Anvil Aerospace",
+    "master_mode": {
+     "mode": "SCM",
+     "spooled": true
+    },
+    "name": "Anvil F7C-S Hornet Ghost Mk II",
+    "power": {
+     "coolers": true,
+     "engines": true,
+     "life_support": true,
+     "powerplants": true,
+     "sensors": true,
+     "shield_emitters": true,
+     "shield_generators": true,
+     "weapons": true
+    },
+    "quantum_travel": {
+     "state": "OFF"
+    },
+    "shields": {
+     "faces": [
+      1.0
+     ],
+     "level": 1.0
+    },
+    "type": "SPACESHIP"
+   }
+  },
+  "weapons": {
+   "countermeasures": [
+    {
+     "amount": 96,
+     "type": "DECOY"
+    },
+    {
+     "amount": 10,
+     "type": "NOISE"
+    }
+   ],
+   "settings": {
+    "precision_lines": true,
+    "staggered_fire": true,
+    "use_lag_pips": true
+   },
+   "weapons": [
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "MXOX_NeutronRepeater_S3_1011992533482",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "PRAR_DistortionScatterGun_S4_1011992533447",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S2_CleanAir_1011992533512",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "PRAR_DistortionScatterGun_S4_1011992533450",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "BEHR_LaserCannon_S2_CleanAir_1011992533511",
+     "ready_to_fire": true
+    },
+    {
+     "contained_in_preset": true,
+     "is_powered": true,
+     "name": "MXOX_NeutronRepeater_S3_1011992533487",
+     "ready_to_fire": true
+    }
+   ]
+  }
+ },
+ "hornet_copilot": {
+  "actor": {
+   "environment": {
+    "breathable_atmosphere": true,
+    "external_temperature": 21.0
+   },
+   "state": {
+    "crew_role": "PILOT",
+    "location": {
+     "hierarchy": [
+      {
+       "display_name": "Nyx System",
+       "id": "NyxSolarSystem"
+      },
+      {
+       "display_name": "Nyx",
+       "id": "NyxStar"
+      },
+      {
+       "display_name": "People's Service Station Lambda",
+       "id": "AsteroidClusterBase_Nyx_Social_Keeger_004"
+      }
+     ]
+    },
+    "locomotion": "SEATED",
+    "operator_mode": "COMBAT",
+    "player_name": "TestPilot",
+    "seat_name": "ANVL_Hornet_F7CM_Mk2_Seat_Copilot_1011540685605",
+    "uec_balance": 1000000
+   },
+   "vitals": {
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "gravity": 1.0003,
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "heart_rate": 60.8417,
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "pressure": 1.0,
+    "thirst": {
+     "current": 98.6583,
+     "max": 100.0
+    }
+   }
+  },
+  "game": {
+   "game_mode": "SC_Default",
+   "state": "IN_GAME"
+  },
+  "vehicle": {
+   "state": {
+    "annunciators": {
+     "cool": "OFF",
+     "hit": "NOMINAL",
+     "misl": "NOMINAL",
+     "prox": "NOMINAL",
+     "pwr": "NOMINAL",
+     "qdrv": "OFF",
+     "radr": "OFF",
+     "shld": "OFF",
+     "thr": "OFF",
+     "wpn": "OFF"
+    },
+    "class_name": "ANVL_Hornet_F7CM_Mk2",
+    "doors": {
+     "lock_state": "LOCKED",
+     "open_state": "OPENED"
+    },
+    "flight": {
+     "instruments": {
+      "atmospheric_density": 1.2,
+      "boost": {
+       "reserves": 1.0
+      },
+      "g_meter": {
+       "max": 1.0003
+      },
+      "heading": 359.9998,
+      "radar_altitude": 3.6082,
+      "speed": 0.0003,
+      "vertical_speed_indicator": 0.0003
+     },
+     "settings": {
+      "course_prediction": true,
+      "ifcs_command_behaviour": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_core": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_coupled": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_cruise_mode": {},
+      "ifcs_esp": {},
+      "ifcs_g_safe": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_g_safe_disabled_by_boost": true,
+      "ifcs_gravity_compensation": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_proximity_assist": {
+       "enabled": true
+      },
+      "ifcs_proximity_assist_landing": {
+       "enabled": true
+      },
+      "ifcs_spacebreak_enables_boost": true,
+      "ifcs_speed_limiter": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_stability": {
+       "active": true,
+       "enabled": true
+      },
+      "ifcs_wind_compensation": {
+       "active": true,
+       "enabled": true
+      }
+     },
+     "state": {
+      "gear": "DEPLOYED",
+      "is_landed": true
+     }
+    },
+    "health": 1.0,
+    "manufacturer": "Anvil Aerospace",
+    "master_mode": {
+     "mode": "SCM",
+     "spooled": true
+    },
+    "name": "Anvil F7C-M Super Hornet Mk II",
+    "power": {
+     "coolers": true,
+     "life_support": true,
+     "powerplants": true
+    },
+    "quantum_travel": {
+     "state": "OFF"
+    },
+    "shields": {
+     "faces": [
+      0.0
+     ]
+    },
+    "type": "SPACESHIP"
+   }
+  },
+  "weapons": {
+   "countermeasures": [
+    {
+     "type": "DECOY"
+    },
+    {
+     "type": "NOISE"
+    }
+   ],
+   "settings": {
+    "gimbals_locked": true,
+    "use_fading_pips": true
+   },
+   "weapons": [
+    {
+     "contained_in_preset": true,
+     "name": "MXOX_NeutronRepeater_S3_1011540685567"
+    },
+    {
+     "contained_in_preset": true,
+     "name": "MXOX_NeutronRepeater_S3_1011540685573"
+    }
+   ]
+  }
+ }
+}

@@ -87,6 +87,9 @@ def main():
     ap.add_argument("--recording", default=None, help="a CSR recording (.jsonl.gz) to replay instead of a fixture")
     ap.add_argument("--start", type=float, default=0.0, help="recording: start at this many seconds in")
     ap.add_argument("--speed", type=float, default=1.0, help="recording: playback speed")
+    ap.add_argument("--frame", default=None,
+                    help="hold one LIVE 5.0 frame from tests/fixtures/telemetry/live50_frames.json, e.g. galaxy_qt; "
+                         "change it live with /frame?name=eva")
     a = ap.parse_args()
     lo, hi = (int(x) if x else None for x in a.range.split(":"))
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
@@ -114,7 +117,12 @@ def main():
         return unflatten(play["flat"]), list(play["ev"])
     tail = sc_livelog.LiveTail(lambda: a.log, lambda c: sc_stats.place_name(c)[0]) if a.log else None
 
+    held = {"name": a.frame}
+
     def live():
+        if held["name"]:
+            with open(os.path.join(FIX, "live50_frames.json"), encoding="utf-8") as fh:
+                return {"state": "live", "reason": "", "snapshot": json.load(fh)[held["name"]], "events": []}
         if a.state != "live":
             return {"state": a.state, "reason": "", "snapshot": {}, "events": []}
         if rec is not None:
@@ -149,6 +157,9 @@ def main():
             elif p.path == "/api/telemetry/ship":
                 body = sc_stats.tlm_api_get(self.path, None, None, None)
                 self._send(404, "{}") if body is None else self._send(200, body)
+            elif p.path == "/frame":
+                held["name"] = urllib.parse.parse_qs(p.query).get("name", [held["name"]])[0]
+                self._send(200, json.dumps({"frame": held["name"]}))
             elif p.path == "/slate_audit.js":
                 with open(os.path.join(HERE, "tools", "slate_audit.js"), encoding="utf-8") as fh:
                     self._send(200, fh.read(), "text/javascript; charset=utf-8")

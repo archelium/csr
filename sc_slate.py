@@ -25,8 +25,14 @@ function slateModel(payload, ship){
   const actor = snap.actor || {}, ast = actor.state || {}, vit = actor.vitals || {}, env = actor.environment || {};
   const veh = (snap.vehicle || {}).state || null;
   const loco = String(ast.locomotion || '').toUpperCase(), role = String(ast.crew_role || '').toUpperCase();
+  // 5.0: crew_role says who flies (a second seat reads PILOT when it has the controls), and a
+  // remote turret console reads CREW. The seat name and operator mode say gunner.
+  const opm = String(ast.operator_mode || '').toUpperCase();
+  const seatName = ast.seat_name ? String(ast.seat_name).replace(/_\d{6,}$/, '') : null;
   let seat = null;
-  if (loco === 'SEATED') seat = role === 'GUNNER' ? 'gunner' : role === 'CREW' ? 'crew' : 'pilot';
+  if (loco === 'SEATED') seat = role === 'PILOT' ? 'pilot'
+    : role === 'GUNNER' || opm === 'TURRET' || /turret|gunner/i.test(seatName || '') ? 'gunner'
+    : role === 'CREW' ? 'crew' : 'pilot';
   else if (loco === 'ON_FOOT') seat = 'foot';
   else if (loco === 'EVA') seat = 'eva';
   const inSeat = seat === 'pilot' || seat === 'gunner' || seat === 'crew';
@@ -51,17 +57,32 @@ function slateModel(payload, ship){
   const ifcs = {};
   Object.keys(set).forEach(k => {
     const v = set[k];
-    if (v && typeof v === 'object') ifcs[k] = {enabled: !!v.enabled, active: !!v.active};
+    // 5.0 sends {} when a mode is switched off, so "enabled" can't mean fitted: on = active
+    if (v && typeof v === 'object') ifcs[k] = {enabled: !!v.enabled, active: !!v.active, on: !!v.active};
   });
   const sh = veh && veh.shields;
+  // faces come front, back, left, right: 1 (bubble), 2 or 4 by the ship's shield layout
+  const fc = sh && Array.isArray(sh.faces) && sh.faces.length ? sh.faces.map(pct) : null;
+  const shLevel = sh ? pct(sh.level) : null;
+  const sides = fc ? (fc.length >= 4 ? {F: fc[0], B: fc[1], L: fc[2], R: fc[3]}
+                      : fc.length === 2 ? {F: fc[0], B: fc[1], L: null, R: null}
+                      : {F: fc[0], B: fc[0], L: fc[0], R: fc[0]})
+              : shLevel != null ? {F: shLevel, B: shLevel, L: shLevel, R: shLevel} : null;
+  const qtv = veh && veh.quantum_travel ? veh.quantum_travel : null;
+  const qst = qtv && qtv.state ? String(qtv.state).toLowerCase() : null;
+  const hier = ((ast.location || {}).hierarchy || []).filter(h => h && h.display_name);
   const names = payload.names || {};
   const wf = snap.weapons || {};
+  // [name, size, powered, ready, in preset, entity id, class]. The game's list order changes
+  // between sessions, so sort by class, then id: the same gun keeps its slot.
   const weapons = (inSeat ? (wf.weapons || []) : []).map(w => {
-    const cls = String(w.name || '').replace(/_\d{6,}$/, '');
+    const raw = String(w.name || ''), idm = /_(\d{6,})$/.exec(raw);
+    const cls = raw.replace(/_\d{6,}$/, '');
     const m = /_S(\d+)/i.exec(cls);
     return [names[cls.toLowerCase()] || cls, m ? 'S' + m[1] : '', !!w.is_powered, !!w.ready_to_fire,
-            !!w.contained_in_preset];
-  });
+            !!w.contained_in_preset, idm ? idm[1] : '', cls];
+  }).sort((a, b) => a[6] < b[6] ? -1 : a[6] > b[6] ? 1
+                  : a[5].length - b[5].length || (a[5] < b[5] ? -1 : a[5] > b[5] ? 1 : 0));
   const cm = {decoy: null, noise: null};
   (inSeat ? (wf.countermeasures || []) : []).forEach(c => {
     const t = String(c.type || '').toUpperCase();
@@ -81,32 +102,42 @@ function slateModel(payload, ship){
                     injuries: {}, loadout: {}, blueprints: 0, seq: 0};
   const doors = veh && veh.doors ? veh.doors : null;
   const o2 = gauge(vit.oxygen);
+  // the game leaves out zeros and false: a field missing from a block that was sent is 0 / false
+  const hasVit = Object.keys(vit).length > 0, hasEnv = Object.keys(env).length > 0;
+  const z = (v, has) => num(v) != null ? num(v) : has ? 0 : null;
   return {
     live: live,
     wait: live ? '' : 'Waiting for the game',
     seat: seat,
+    seatName: loco === 'SEATED' ? seatName : null,
+    place: hier.length ? hier[hier.length - 1].display_name : null,
+    system: hier.length ? String(hier[0].id || hier[0].display_name || '').replace(/SolarSystem$|\s*System$/i, '').toLowerCase() || null : null,
     ship: inSeat && veh ? {cls: veh.class_name || null,
                            name: String(veh.name || veh.class_name || '').replace(/_\d{6,}$/, ''),
                            type: veh.type || null, maker: veh.manufacturer || null,
                            lights: veh.lights_enabled == null ? null : !!veh.lights_enabled,
                            doorsOpen: doors ? String(doors.open_state || '').indexOf('OPEN') >= 0 : null,
                            doorsLocked: doors ? String(doors.lock_state || '').toUpperCase() === 'LOCKED' : null} : null,
-    flight: {speed: num(ins.speed), alt: big(ins.altitude), radarAlt: big(ins.radar_altitude),
+    flight: {speed: qst === 'traveling' ? null : num(ins.speed), alt: big(ins.altitude), radarAlt: big(ins.radar_altitude),
              vsi: num(ins.vertical_speed_indicator), density: num(ins.atmospheric_density),
-             heading: num(ins.heading), g: ins.g_meter ? num(ins.g_meter.current) : null,
-             gMax: ins.g_meter ? num(ins.g_meter.max) : null, h2: pct(ins.hydrogen_fuel), qt: pct(ins.quantum_fuel),
+             // g_meter without "current" is 0 g (proto3 drops zeros). A max over 50 is junk.
+             heading: num(ins.heading), g: ins.g_meter ? (num(ins.g_meter.current) == null ? 0 : num(ins.g_meter.current)) : null,
+             gMax: ins.g_meter && num(ins.g_meter.max) != null && num(ins.g_meter.max) <= 50 ? num(ins.g_meter.max) : null, h2: pct(ins.hydrogen_fuel), qt: pct(ins.quantum_fuel),
              boost: ins.boost ? {reserves: pct(ins.boost.reserves), critical: !!ins.boost.critical,
                                  engaged: !!ins.boost.engaged} : null,
              gear: dep(fst.gear), vtol: dep(fst.vtol), wings: dep(fst.transformation),
              landed: fst.is_landed == null ? null : !!fst.is_landed,
              master: master, masterGuess: masterGuess,
-             spooled: veh && veh.master_mode ? !!veh.master_mode.spooled : null},
+             spooled: veh && veh.master_mode ? !!veh.master_mode.spooled : null,
+             quantum: qtv ? {state: qst, dest: qtv.destination ? qtv.destination.display_name || null : null,
+                             eta: num(qtv.eta_seconds), dist: num(qtv.remaining_distance_m),
+                             spool: num(qtv.spool_ratio)} : null},
     ifcs: ifcs,
     power: veh && veh.power ? Object.assign({}, veh.power) : {},
     ann: ann,
     threat: ann.misl === 'maj' || ann.hit === 'maj',
-    shields: {faces: sh && Array.isArray(sh.faces) && sh.faces.length ? sh.faces.map(pct) : null,
-              bubble: sh ? pct(sh.level) : null},
+    shields: {faces: fc, bubble: shLevel, sides: sides,
+              layout: !fc ? null : fc.length >= 4 ? 'quadrant' : fc.length === 2 ? 'front-back' : 'bubble'},
     hull: veh ? pct(veh.health) : null,
     weapons: weapons,
     preset: wf.preset_name || null,
@@ -116,10 +147,11 @@ function slateModel(payload, ship){
     cm: cm,
     vitals: {hp: gauge(vit.health), o2: o2 == null ? null : Math.round(o2 <= 1.0001 ? o2 * 100 : o2),
              food: gauge(vit.hunger), water: gauge(vit.thirst), temp: gauge(vit.body_temperature),
-             hr: num(vit.heart_rate), gravity: num(vit.gravity), pressure: num(vit.pressure),
+             hr: num(vit.heart_rate), gravity: z(vit.gravity, hasVit), pressure: z(vit.pressure, hasVit),
              intox: num(vit.intoxication_level)},
-    env: {temp: num(env.external_temperature), rad: num(env.ambient_radiation_rate),
-          breathable: env.breathable_atmosphere == null ? null : !!env.breathable_atmosphere},
+    // in any seat the game reports the cockpit or cabin, even in a one-seat fighter in space
+    env: {cabin: inSeat, temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
+          breathable: hasEnv ? !!env.breathable_atmosphere : null},
     wallet: num(ast.uec_balance),
     events: ev,
     log: payload.log || emptyLog,
@@ -1736,7 +1768,11 @@ const myTurret=()=>bigShip&&seat==='gunner'&&firstManned()?(turretPick[shipK]||f
 const seatExact=()=>{const t=SH().turrets.find(x=>x.id===myTurret());return !!t&&(SH().caps.seats||[]).some(x=>x[0]===t.id)};
 const candidates=()=>{const me=SH().turrets.find(t=>t.id===myTurret());if(!me)return [];if(seatExact())return [me];return SH().turrets.filter(t=>(t.kind==='m'||t.kind==='r')&&t.ctl!=='pilot'&&tLabel(t)===tLabel(me))};
 const myTurretObj=()=>SH().turrets.find(x=>x.id===myTurret());
-function applyShip(){const S=SH();if(seat==='gunner'&&!hasGunnerSeat(shipK))seat='pilot';bigShip=S.turrets.some(t=>t.kind==='m'||t.kind==='r');const t=myTurretObj();weapons=t?tg(t):S.pilot.concat(S.turrets.filter(pilotTur).flatMap(x=>tg(x)));if(MODEL.weapons&&MODEL.weapons.length)weapons=MODEL.weapons.map(w=>w.slice())}
+function applyShip(){const S=SH();if(seat==='gunner'&&!hasGunnerSeat(shipK))seat='pilot';bigShip=S.turrets.some(t=>t.kind==='m'||t.kind==='r');const t=myTurretObj();weapons=t?tg(t):S.pilot.concat(S.turrets.filter(pilotTur).flatMap(x=>tg(x)));if(MODEL.weapons&&MODEL.weapons.length)weapons=alignGuns(MODEL.weapons.map(w=>w.slice()))}
+/* live guns onto the ship's gun spots: the same name and size first, then the same size, the rest after */
+function alignGuns(L){if(myTurretObj())return L;const ref=SH().pilot||[];if(!ref.length)return L;const used=new Set(),out=[];
+ ref.forEach(r=>{let j=L.findIndex((w,k)=>!used.has(k)&&w[0]===r[0]&&w[1]===r[1]);if(j<0)j=L.findIndex((w,k)=>!used.has(k)&&w[1]===r[1]);if(j>=0){used.add(j);out.push(L[j])}});
+ L.forEach((w,k)=>{if(!used.has(k))out.push(w)});return out}
 let FIREGROUP='', CM={decoy:null,noise:null};
 /* T: WeaponsFrame.preset_name + WeaponsSettings */
 let WSET={gimbals:false,stagger:false};
@@ -2014,7 +2050,8 @@ function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientR
  for(const v of ticks){const a=ang(v),mj=majors.includes(v),[x0,y0]=P(cx,cy,R-8,a),[x1,y1]=P(cx,cy,R-(mj?20:14),a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:mj?C.hi:C.c2,'stroke-width':mj?1.6:1});if(mj){const[lx,ly]=P(cx,cy,R-32,a);o+=T(lx,ly+3.5,v,{s:9,m:1})}}
  for(const[v,l,c] of [[SCM,'SCM',C.c],...(BST<NAV?[[BST,'BST',C.a]]:[]),[NAV,BST<NAV?'NAV':'BST·NAV',C.v]]){const a=ang(v),[x0,y0]=P(cx,cy,R+6,a),[x1,y1]=P(cx,cy,R-6,a),[lx,ly]=P(cx,cy,R+20,a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:c,'stroke-width':2.5})+T(lx,ly+3,l,{f:c,s:8.5,w:700})}
  {const[nx,ny]=P(cx,cy,R-4,ang(V)),[bx,by]=P(cx,cy,-14,ang(V));o+=`<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${C.hi}" stroke-width="3" stroke-linecap="round" ${glow(C.c)}/>`+NS('circle',{cx,cy,r:5,fill:'#0b2430',stroke:C.c,'stroke-width':2})}
- o+=T(cx,cy+62,SNOW==null?'—':V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+80,'m/s',{s:9,ls:'.16em'})+T(cx,cy+104,`SCM ${SCM} · BST ${BST} · NAV ${NAV.toLocaleString()}`,{s:8.5});
+ const QS=MF.quantum||{},QT=QS.state==='traveling';
+ o+=T(cx,cy+62,QT?'QT':SNOW==null?'—':V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+80,QT?(QS.eta!=null?fmtEta(QS.eta):'quantum')+(QS.dest?' to '+esc(QS.dest):''):'m/s',{s:9,ls:'.16em'})+T(cx,cy+104,`SCM ${SCM} · BST ${BST} · NAV ${NAV.toLocaleString()}`,{s:8.5});
  const box=(x,y,w,l,val,unit,col,sc)=>{let s=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
   const sx=x+6,sw=w-12,sy=y+55;s+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)s+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?s:s+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
  const fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
@@ -2032,7 +2069,7 @@ function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientR
  const grid=(x,y,l,items)=>{let s=T(x,y-6,l,{a:'start',s:8.5,ls:'.18em'});items.forEach(([n,st,tt],i)=>{const cx=x+(i%3)*48,cy=y+Math.floor(i/3)*23,col=st==='on'?C.g:st==='warn'?C.a:st==='bad'?C.r:st==='en'?C.c2:'#22343a';
   s+=`<g><title>${tt}</title><rect x="${cx}" y="${cy}" width="44" height="19" rx="2" fill="${st==='on'?'rgba(91,230,154,.18)':st==='warn'?'rgba(255,179,71,.22)':st==='bad'?'rgba(255,84,104,.25)':'#0a161b'}" stroke="${col}" ${st==='on'||st==='warn'||st==='bad'?glow(col):''}/>`+T(cx+22,cy+13,n,{f:st==='off'?C.mute:col,s:8,w:700,ls:'.02em'})+'</g>'});return s};
  const AB={COUPLED:'COUPLED',ESP:'ESP','G-SAFE':'G-SAFE',CRUISE:'CRUISE',LIMITER:'LIMIT',PROX:'PROX',LANDING:'LAND','GRAV COMP':'G-COMP',STABILITY:'STAB'};
- o+=grid(6,YL,'IFCS',Object.entries(IFCS()).map(([n,[en,ac]])=>[AB[n]||n,ac?'on':en?'en':'off',n.toLowerCase()+' · '+(ac?'active':en?'on':'off')]));
+ o+=grid(6,YL,'IFCS',Object.entries(IFCS()).map(([n,on])=>[AB[n]||n,on?'on':'off',n.toLowerCase()+' · '+(on==null?'not sent':on?'on':'off')]));
  const A=window.AS||{},PW=[['PLANT','PWR','power plants'],['ENGINE','THR','engines'],['SH GEN','SHLD','shield generators'],['SH EMIT','SHLD','shield emitters'],['WEAPON','WPN','weapons'],['COOLER','COOL','coolers'],['SENSOR','RADR','sensors'],['LIFE','','life support'],['GRAV','','gravity generators']];
  o+=grid(154,YL,'POWER',PW.map(([n,k,tt])=>[n,A[k]==='maj'?'bad':A[k]==='min'?'warn':'on',tt]));
  const E=envData(),[vcl,vtx]=envVerdict(E),RT=suitRating(true);
@@ -2041,7 +2078,8 @@ function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientR
  o+=box(6,YO+24,92,'TEMP',E.temp==null?'—':String(E.temp).replace('-','−'),(RT.tmin==null?'°C':`°C · suit ${RT.tmin}`),E.temp==null||RT.tmin==null?C.mute:E.temp<RT.tmin||E.temp>RT.tmax?C.r:C.g,{v:E.temp==null?null:fr(E.temp,-100,100),z:[[0,fr(RT.tmin,-100,100),'#2a1d40'],[fr(RT.tmin,-100,100),fr(RT.tmax,-100,100),'#173d2a'],[fr(RT.tmax,-100,100),1,'#4a1018']]})
   +box(104,YO+24,92,'PRESS',fu(E.press,2),'atm',E.press==null?C.mute:E.press<.5?C.r:C.hi,{v:E.press==null?null:fr(E.press,0,2),z:[[0,.25,'#4a1018'],[.25,1,'#12404d']]});
  const lb=(x,y,t,c,lit)=>`<rect x="${x}" y="${y}" width="90" height="19" fill="${lit?c+'33':'#0a161b'}" stroke="${lit?c:C.line}" ${lit?glow(c):''}/>`+T(x+45,y+13.5,t,{f:lit?c:C.mute,s:9,w:700,ls:'.12em'});
- o+=lb(204,YO+24,E.breath==null?'AIR —':E.breath?'AIR OK':'NO AIR',E.breath==null?C.mute:E.breath?C.g:C.r,E.breath!=null)+lb(204,YO+46,vcl==='ok'?'HELMET OFF OK':'HELMET ON',vcl==='ok'?C.g:vcl==='warn'?C.a:C.r,true)+lb(204,YO+68,E.rad>.5?'RADIATION':'RAD',E.rad>.5?C.r:C.g,E.rad>.5)+T(249,YO+102,fu(E.grav,1,' g'),{s:9});
+ const CAB=!!MODEL.env.cabin;
+ o+=lb(204,YO+24,E.breath==null?'AIR —':E.breath?'AIR OK':'NO AIR',E.breath==null?C.mute:E.breath?C.g:C.r,E.breath!=null)+lb(204,YO+46,CAB&&vcl!=='bad'?'SEE ON FOOT':vcl==='ok'?'HELMET OFF OK':'HELMET ON',CAB&&vcl!=='bad'?C.mute:vcl==='ok'?C.g:vcl==='warn'?C.a:C.r,!(CAB&&vcl!=='bad'))+lb(204,YO+68,E.rad>.5?'RADIATION':'RAD',E.rad>.5?C.r:C.g,E.rad>.5)+(CAB?'':T(249,YO+102,fu(E.grav,1,' g'),{s:9}));
  o+=`<title>${vtx}</title>`;
  el.innerHTML=o}
 /* combat view: on with a missile lock or hits (T annunciators), back to calm 1 minute after the last one.
@@ -2078,8 +2116,8 @@ function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{
  $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span><b>${esc(x.killer||'Unknown')}</b> destroyed a ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>No ships destroyed nearby</span>');
  cviewHead()}
 function defense(){
- const bubble=((SH().caps||{}).sys||{}).faces!=='Quadrant';
- const SF=MODEL.shields||{},fc=SF.faces,bv=SF.bubble,f=bubble||!fc?(v=>({F:v,R:v,L:v,B:v}))(bv==null?null:bv):{F:fc[0],R:fc[1],B:fc[2],L:fc[3]};
+ let bubble=((SH().caps||{}).sys||{}).faces!=='Quadrant';
+ const SF=MODEL.shields||{},bv=SF.bubble;if(SF.layout)bubble=SF.layout==='bubble';const f=bubble?(v=>({F:v,R:v,L:v,B:v}))(bv!=null?bv:SF.sides?SF.sides.F:null):Object.assign({F:null,R:null,L:null,B:null},SF.sides||{});
  const hull=MODEL.hull;
  window.DG=drawDefense(f,hull,bubble);dlist(f,hull,bubble);cviewHead();cview();
  const A=window.AS||{}, zone={THR:['sEng'],WPN:['sWL','sWR'],PWR:['sCore'],COOL:['sCore'],RADR:['sNose'],QDRV:['sQt']};
@@ -2090,8 +2128,8 @@ function defense(){
 
 /* ---- power: on/off only (5.0 has no pip levels) ---- */
 /* T: VehicleFlightSettings Availability (enabled, active) */
-const IFCS=()=>{const I=MODEL.ifcs||{},m={COUPLED:'ifcs_coupled',ESP:'ifcs_esp','G-SAFE':'ifcs_g_safe',CRUISE:'ifcs_cruise_mode',LIMITER:'ifcs_speed_limiter',PROX:'ifcs_proximity_assist',LANDING:'ifcs_proximity_assist_landing','GRAV COMP':'ifcs_gravity_compensation',STABILITY:'ifcs_stability'},o={};Object.entries(m).forEach(([n,k])=>{const v=I[k];o[n]=[v&&v.enabled?1:0,v&&v.active?1:0]});return o};
-function ifcs(){const el=$('#ifcs');if(!el)return;el.innerHTML=Object.entries(IFCS()).map(([n,[en,ac]])=>`<span class="pc ${ac?'on':en?'en':''}" title="${n.toLowerCase()} · ${ac?'active':en?'on, not active':'off'}">${n}</span>`).join('')}
+const IFCS=()=>{const I=MODEL.ifcs||{},m={COUPLED:'ifcs_coupled',ESP:'ifcs_esp','G-SAFE':'ifcs_g_safe',CRUISE:'ifcs_cruise_mode',LIMITER:'ifcs_speed_limiter',PROX:'ifcs_proximity_assist',LANDING:'ifcs_proximity_assist_landing','GRAV COMP':'ifcs_gravity_compensation',STABILITY:'ifcs_stability'},o={};Object.entries(m).forEach(([n,k])=>{const v=I[k];o[n]=v?(v.on?1:0):null});return o};
+function ifcs(){const el=$('#ifcs');if(!el)return;el.innerHTML=Object.entries(IFCS()).map(([n,on])=>`<span class="pc ${on?'on':''}" title="${n.toLowerCase()} · ${on==null?'not sent':on?'on':'off'}">${n}</span>`).join('')}
 /* T: instruments. altitude >= 1e38 means no reference body */
 let HDG=0;
 function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round(F.alt).toLocaleString()+' m',agl:F.radarAlt==null?'—':Math.round(F.radarAlt).toLocaleString()+' m',atm:F.density==null?'—':F.density<0.01?'vacuum':F.density.toFixed(2),vsi:F.vsi==null?null:Math.round(F.vsi)};
@@ -2124,6 +2162,9 @@ function shipInfo(){const S=SH(),id=$('#shipId'),st=$('#shipState');
 /* T: ActorEnvironment (temp, radiation, breathable) + ActorVitals (gravity, pressure) + VehicleFlightInstruments.atmospheric_density */
 function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e.breathable==null?'—':e.breathable===false?'no air':'breathable',breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:v.pressure,grav:v.gravity==null?null:v.gravity,rad:e.rad==null?null:e.rad,dens:F.density==null?null:F.density}}
 function envVerdict(E){const R=suitRating(true);
+ /* in a seat the game reports the cabin: judge the outside by the ship's air density only */
+ if(MODEL.env.cabin){if(E.dens!=null&&E.dens<0.05)return ['bad','Vacuum outside · helmet on before you leave'];
+  return ['',E.dens==null?'Cabin readings · outside unknown':'Atmosphere outside · check it on foot']}
  if(E.breath==null&&E.dens==null&&E.press==null&&E.temp==null)return ['','No outside readings'];
  if(E.breath===false||(E.dens!=null&&E.dens<0.05))return ['bad',E.dens!=null&&E.dens<0.05?'Vacuum outside · keep your helmet on':'No breathable air · keep your helmet on'];
  if(E.press!=null&&E.press<0.5)return ['bad','Low pressure · keep your helmet on'];
@@ -2136,7 +2177,9 @@ function envCard(){const E=envData(),[cls,txt]=envVerdict(E),R=suitRating(true),
  if(v){v.className='envv '+cls;v.textContent=txt}
  const IJ=INJ(),TN={min:'minor',mod:'moderate',sev:'severe'},ij=Object.entries(IJ).filter(([k,l])=>TN[l]).map(([k,l])=>PART[k].toLowerCase().replace('left ','L ').replace('right ','R ')+' '+TN[l]),ie=$('#envInj');if(ie)ie.textContent=ij.length?ij.join(' · '):'no injuries';
  const V=VIT(),vv=$('#envVit');if(vv)vv.innerHTML=[['HP',V.hp],['O₂',V.o2],['FOOD',V.food],['WATER',V.water]].map(([n,x])=>`<span><span class="unit">${n}</span> <b style="color:${lvl(x)}">${x}%</b></span>`).join('');
- if(g)g.innerHTML=[['AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['TEMP',E.temp==null?'—':E.temp+' °C',E.temp==null||R.tmin==null?'':E.temp<R.tmin||E.temp>R.tmax?'warn':'ok'],['PRESSURE',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['GRAVITY',fu(E.grav,1,' g'),''],['RADIATION',fu(E.rad,1,' REM/s'),E.rad>0.5?'warn':''],['DENSITY',fu(E.dens,2),'']].map(([n,val,c])=>`<div class="ek"><span class="unit">${n}</span><b class="${c}">${val}</b></div>`).join('');
+ const CB=!!MODEL.env.cabin;
+ if(g)g.innerHTML=(CB?[['CABIN AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['CABIN TEMP',E.temp==null?'—':E.temp+' °C',''],['CABIN PRESS',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['RADIATION',fu(E.rad,1,' REM/s'),E.rad>0.5?'warn':''],['OUTSIDE',E.dens==null?'—':E.dens<0.01?'vacuum':fu(E.dens,2,' kg/m³'),E.dens!=null&&E.dens<0.05?'bad':'']]
+  :[['AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['TEMP',E.temp==null?'—':E.temp+' °C',E.temp==null||R.tmin==null?'':E.temp<R.tmin||E.temp>R.tmax?'warn':'ok'],['PRESSURE',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['GRAVITY',fu(E.grav,1,' g'),''],['RADIATION',fu(E.rad,1,' REM/s'),E.rad>0.5?'warn':''],['DENSITY',fu(E.dens,2),'']]).map(([n,val,c])=>`<div class="ek"><span class="unit">${n}</span><b class="${c}">${val}</b></div>`).join('');
  return [cls,txt,E]}
 function pips(){
  /* T: VehiclePowerState, 9 groups */
@@ -2477,7 +2520,7 @@ function doll(){
 }
 
 /* ---- phone MAIN ---- */
-function miniShip(){const bubble=((SH().caps||{}).sys||{}).faces!=='Quadrant';const SF=MODEL.shields||{},fc=SF.faces,f=bubble||!fc?(v=>({F:v,R:v,L:v,B:v}))(SF.bubble==null?null:SF.bubble):{F:fc[0],R:fc[1],B:fc[2],L:fc[3]};
+function miniShip(){const SF=MODEL.shields||{},bubble=SF.layout?SF.layout==='bubble':((SH().caps||{}).sys||{}).faces!=='Quadrant';const f=bubble?(v=>({F:v,R:v,L:v,B:v}))(SF.bubble!=null?SF.bubble:SF.sides?SF.sides.F:null):Object.assign({F:null,R:null,L:null,B:null},SF.sides||{});
  const G=shipGeo(shipK),hull=MODEL.hull,pad=11*G.u;
  return `<svg viewBox="${G.cx-G.rx-pad} ${G.cy-G.ry-pad} ${2*(G.rx+pad)} ${2*(G.ry+pad)}" class="msh">${defMarkup(G,f,hull,bubble,false,'hullclipm')}</svg>`}
 let phMapBig=false;
@@ -2528,14 +2571,14 @@ function scTime(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.
 function tick(){const pc=$('#pclk');if(pc)pc.textContent=new Date().toTimeString().slice(0,5);const c=$('#clk');if(!c)return;c.textContent=c.classList.contains('sct')?scTime():new Date().toTimeString().slice(0,8)}
 function liveTick(){
  tick();
- $('#spd')&&($('#spd').textContent=SNOW==null?'—':SNOW);speedo(SNOW||0);
+ const QTR=(MODEL.flight.quantum||{}).state==='traveling';$('#spd')&&($('#spd').textContent=QTR?'QT':SNOW==null?'—':SNOW);speedo(SNOW||0);
  $('#g')&&($('#g').textContent=GNOW==null?'—':GNOW.toFixed(1));$('#gmax')&&($('#gmax').textContent=MODEL.flight.gMax?' / '+MODEL.flight.gMax.toFixed(1):'');
  instruments();hud();suitHud();
  $$('[data-guns]').forEach(e=>{if(!e.closest('.zclone'))e.innerHTML=gunsInner()});gunMarks();
  rings();
  $('#hr')&&($('#hr').textContent=hrNow==null?'—':hrNow+' bpm');$('#hrb')&&($('#hrb').style.width=hrNow==null?'0':Math.min(100,Math.max(0,hrNow-30))+'%');
  $$('.hrx').forEach(e=>e.textContent=hrNow?hrNow+' bpm':'—');
- const pb=document.querySelector('.phspd .big'); if(phone&&seat==='pilot'&&pb)pb.textContent=SNOW==null?'—':SNOW;
+ const pb=document.querySelector('.phspd .big'); if(phone&&seat==='pilot'&&pb)pb.textContent=QTR?'QT':SNOW==null?'—':SNOW;
 }
 
 
@@ -2787,12 +2830,14 @@ function zoneLabel(){const G=MODEL.log||{};return G.armistice===true?'Armistice'
 /* minutes of suit O2 left, from the drop over the last 90 s on EVA; null until it is measurable */
 function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1],drop=a[1]-b[1],min=(b[0]-a[0])/60000;
  if(drop<=0.2||min<0.25)return null;return Math.max(0,Math.round(b[1]/(drop/min)))}
-const T0=Date.now();let WAL0=null,FLOWN=0,LASTT=0;const SESS={downed:0,dead:0,respawn:0,seat:0},SEEN=new Set();
+const T0=Date.now();let WAL0=null,FLOWN=0,LASTT=0;const SESS={downed:0,dead:0,respawn:0,seat:0},SEEN=new Set();let SEATNAME=null;
 /* the recorder keeps the last 50 events: count each one once, by time and type */
 function countEvents(evs){(evs||[]).forEach(e=>{const k=e.t+'|'+e.type;if(SEEN.has(k))return;SEEN.add(k);const t=String(e.type||'');
- if(t.indexOf('DOWNED')>=0){SESS.downed++;if(Date.now()-e.t*1000<60000)DOWNUNTIL=Math.max(DOWNUNTIL,e.t*1000+60000)}else if(t.indexOf('RESPAWN')>=0)SESS.respawn++;else if(t.indexOf('DEAD')>=0)SESS.dead++;else if(t.indexOf('ENTER_SEAT')>=0)SESS.seat++})}
+ if(t.indexOf('DOWNED')>=0){SESS.downed++;if(Date.now()-e.t*1000<60000)DOWNUNTIL=Math.max(DOWNUNTIL,e.t*1000+60000)}else if(t.indexOf('RESPAWN')>=0)SESS.respawn++;else if(t.indexOf('DEAD')>=0)SESS.dead++})}
 function phDmgRows(tot,hull){const r=[];if(tot!=null)r.push([tot<30?'maj':'min','SHIELDS',tot+'%',tot]);if(hull!=null)r.push([hull<35?'maj':'min','HULL',hull+'%',hull]);
  Object.entries(MODEL.ann||{}).forEach(([k,l])=>{if(l==='maj'||l==='min')r.push([l,k.toUpperCase(),l==='maj'?'fault':'warning',null])});return r}
+function fmtEta(s){s=Math.max(0,Math.round(s));return s>=60?Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s':s+'s'}
+function fmtDist(m){return m>=1e9?(m/1e9).toFixed(1)+' Gm':m>=1e6?(m/1e6).toFixed(1)+' Mm':m>=1e3?(m/1e3).toFixed(1)+' km':Math.round(m)+' m'}
 function agoMin(t){const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'now':m+' min'}
 function registerShip(p){const c=Object.assign({},p,{pilotGunList:p.pilotGuns||[]});
  SHIPS[p.class]=fromCaps(c);if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(p.speeds)SPEEDS[p.class]=p.speeds;
@@ -2809,6 +2854,8 @@ function applyModel(){const M=MODEL,f=M.flight;
  const s=M.seat==='crew'?'gunner':(M.seat||'pilot');
  if(s!==seat){if((seat==='pilot'||seat==='gunner')&&LASTSHIP.seen)LASTSHIP.t=Date.now();lastSeat=seat;seat=s}
  foot=seat==='foot'||seat==='eva';
+ /* seats from the seat name: 5.0 doesn't always send ENTER_SEAT */
+ if(M.live){if(M.seatName&&M.seatName!==SEATNAME)SESS.seat++;SEATNAME=M.seatName}
  /* on foot: health falling = taking damage (8 s), the ship's lights drive combat otherwise */
  {const hp=M.vitals.hp;if(foot&&hp!=null&&LASTHP!=null&&hp<LASTHP-0.5)DMGUNTIL=Date.now()+8000;LASTHP=hp}
  combat=!!M.threat||(foot&&Date.now()<DMGUNTIL);
@@ -2822,14 +2869,16 @@ function applyModel(){const M=MODEL,f=M.flight;
   coupled:M.ifcs.ifcs_coupled?!!M.ifcs.ifcs_coupled.active:null,power:(M.power||{}).powerplants==null?null:M.power.powerplants!==false});
  const md=$('#mode');if(md)md.textContent=f.master?f.master.toUpperCase():'—';
  const P=M.power||{};PGON={pw:P.powerplants!==false,en:P.engines!==false,sh:P.shield_generators!==false,wp:P.weapons!==false};
- hrNow=M.vitals.hr==null?null:Math.round(M.vitals.hr);if(M.env.temp!=null)outT=Math.round(M.env.temp);
+ hrNow=M.vitals.hr==null?null:Math.round(M.vitals.hr);if(!M.env.cabin&&M.env.temp!=null)outT=Math.round(M.env.temp);
  const G=M.log||{};
  feed=(G.notices||[]).slice().reverse().map(n=>[new Date(n.t*1000).toTimeString().slice(0,5),GICON[n.group]||'i-bell',n.group,n.text,false,'','']);
+ /* no place in Game.log yet: the stream's system still puts the map on the right system */
+ if(!G.place&&M.system&&STARMAP[M.system]){HERE.sys=M.system;if(!MAPSET){mapView=M.system;MAPSET=true}}
  if(G.place){const sy=Object.keys(STARMAP).find(s=>STARMAP[s].some(r=>r[0]===G.place));
   if(sy){HERE.sys=sy;if(!MAPSET){mapView=sy;MAPSET=true}}HERE.name=G.place;
   if(!PLACES.length||PLACES[0].n!==G.place){PLACES.unshift({n:G.place,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
  const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===G.place?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">No places yet</div>';
- {const Q=G.qt||{},q=$('#navQt');if(q)q.textContent=Q.target?Q.target+(Q.fuel!=null?' · fuel '+Math.round(Q.fuel):''):'—'}
+ {const Q=G.qt||{},q=$('#navQt'),QS=f.quantum||{};if(q)q.textContent=QS.state==='traveling'&&QS.dest?QS.dest+(QS.eta!=null?' · '+fmtEta(QS.eta):'')+(QS.dist!=null?' · '+fmtDist(QS.dist):''):Q.target?Q.target+(Q.fuel!=null?' · fuel '+Math.round(Q.fuel):''):'—'}
  MHIST=(G.contracts||[]).filter(c=>c.status!=='active').reverse().map(c=>[c.name,MTMAP[(c.info||{}).type]||mtypeOf(c.name),c.status==='complete'?'Complete':c.status.charAt(0).toUpperCase()+c.status.slice(1),0,c.status==='complete'?(c.rep||0):0]);
  {const now=Date.now();needs.length=0;
   (G.asks||[]).forEach(a=>{const key=a.t+'|'+a.kind+'|'+(a.who||'')+'|'+(a.what||''),age=now-a.t*1000;
@@ -2845,7 +2894,7 @@ function applyModel(){const M=MODEL,f=M.flight;
    kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null}});
  {const pm=PM();if(pm&&pm.place){OBJ.sys=pm.place[0];OBJ.name=pm.place[1]}else{OBJ.sys=null;OBJ.name=''}}
  const sx=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
- sx('navPlace',G.place||'—');sx('mapPlace',G.place||'');sx('h2t',f.h2==null?'—':Math.round(f.h2)+'%');
+ sx('navPlace',G.place||M.place||'—');sx('mapPlace',G.place||M.place||'');sx('h2t',f.h2==null?'—':Math.round(f.h2)+'%');
  const hb=$('#h2');if(hb)hb.style.width=(f.h2||0)+'%';sx('navJur',G.jurisdiction||'—');sx('navZone',G.armistice===true?'Armistice':G.armistice===false?'Outside armistice':'—');
  /* last ship: the values seen while seated, kept once you leave the seat */
  /* off the seat: CSR keeps the last vehicle frame (payload lastShip), so a reload on foot still knows the ship */
@@ -2861,7 +2910,7 @@ function applyModel(){const M=MODEL,f=M.flight;
  sx('gNoi',M.cm.noise==null?'—':String(M.cm.noise));bar('gNoib',M.cm.noise==null||!CMMAX.noise?null:100*M.cm.noise/CMMAX.noise);
  const vo=M.vitals.o2;if(seat==='eva'&&vo!=null){O2H.push([Date.now(),vo]);while(O2H.length&&Date.now()-O2H[0][0]>90000)O2H.shift()}else O2H=[];
  sx('o2v',pctv(vo));const om=o2Mins();sx('o2t',om==null?'—':om+' min');
- sx('o2env',[seat==='eva'?'EVA':'',M.env.breathable===false?'no air':M.env.breathable?'air':'',M.vitals.gravity!=null?M.vitals.gravity.toFixed(1)+' g':''].filter(Boolean).join(' · '));
+ sx('o2env',[seat==='eva'?'EVA':'',M.env.breathable===false?'no air':M.env.breathable?'air':'',!M.env.cabin&&M.vitals.gravity!=null?M.vitals.gravity.toFixed(1)+' g':''].filter(Boolean).join(' · '));
  const pc=v=>v==null?'—':v+'%';sx('lsHull',pc(LASTSHIP.hull));sx('lsSh',pc(LASTSHIP.sh));sx('lsH2',pc(LASTSHIP.h2));sx('lsQt',pc(LASTSHIP.qt));
  /* this session: since the page opened */
  const now=Date.now();if(M.live&&M.ship&&LASTT)FLOWN+=(f.speed||0)*Math.min(5,(now-LASTT)/1000);LASTT=now;
@@ -2875,7 +2924,7 @@ function applyModel(){const M=MODEL,f=M.flight;
 }
 const GUNHOLD={};
 function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const now=Date.now();
- weapons=MODEL.weapons.map((w,i)=>{w=w.slice();if(w[2]&&!w[3])GUNHOLD[i]=now;else if(w[2]&&GUNHOLD[i]&&now-GUNHOLD[i]<1500)w[3]=false;return w})}
+ weapons=alignGuns(MODEL.weapons.map((w,i)=>{w=w.slice();const k=w[5]||i;if(w[2]&&!w[3])GUNHOLD[k]=now;else if(w[2]&&GUNHOLD[k]&&now-GUNHOLD[k]<1500)w[3]=false;return w}))}
 /* hits: the HIT light flashes while shots land. 4.10 sends no hull or shield numbers. */
 const HITS={n:0,t:0,on:false};
 function countHits(){const on=MODEL.ann&&MODEL.ann.hit==='maj';if(on&&!HITS.on){HITS.n++;HITS.t=Date.now()}HITS.on=on;if(!MODEL.ship){HITS.n=0;HITS.on=false}}
