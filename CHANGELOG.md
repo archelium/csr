@@ -22,6 +22,10 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
   UP 100-139, HIGH 140-169, MAX 170 and up.
 - Reduced motion in your device settings stops the flashing, beating and scrolling. Colours
   and text still change.
+- **The map follows you.** It switches system when you jump. SYSTEM in open space and
+  during quantum, LOCAL near a station, moon or planet, SURFACE when you land, walk on a
+  planet or fly in its air (if CSR knows places there). Same on the main map, NAV and the
+  phone. A tap holds until you move on.
 
 ### Fixed
 - **Kestrel missed hits in combat.** The game flashes its hit light for a second or two.

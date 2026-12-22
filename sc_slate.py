@@ -2898,12 +2898,12 @@ function drawMap(){
  d.innerHTML=`<div class="dh">MISSIONS</div>`+rows; const nd=$('#navDist'); if(nd)nd.innerHTML=d.innerHTML;
 }
 document.addEventListener('click',e=>{
- const sb=e.target.closest('.mapp .sysbtn'); if(sb){mapView=sb.dataset.sysn;localAnchor=null;drawMap();phoneRender();return}
- const sp=e.target.closest('.mapp [data-surfp], .phmap [data-surfp]'); if(sp&&!sp.closest('.zclone')){localAnchor=sp.dataset.surfp;mapMode='surf';drawMap();phoneRender();return}
- const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){localAnchor=lp.dataset.local;mapMode='loc';drawMap();phoneRender();return}
- const pm=e.target.closest('.phmhead button[data-z]'); if(pm){mapMode=pm.dataset.z;drawMap();phoneRender();return}
+ const sb=e.target.closest('.mapp .sysbtn'); if(sb){MAPF.manual=true;mapView=sb.dataset.sysn;localAnchor=null;drawMap();phoneRender();return}
+ const sp=e.target.closest('.mapp [data-surfp], .phmap [data-surfp]'); if(sp&&!sp.closest('.zclone')){MAPF.manual=true;localAnchor=sp.dataset.surfp;mapMode='surf';drawMap();phoneRender();return}
+ const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;mapMode='loc';drawMap();phoneRender();return}
+ const pm=e.target.closest('.phmhead button[data-z]'); if(pm){MAPF.manual=true;mapMode=pm.dataset.z;drawMap();phoneRender();return}
  if(e.target.closest('.phexp')){phMapBig=!phMapBig;phoneRender();return}
- const mb=e.target.closest('.mapp .mapmodes button'); if(mb){mapMode=mb.dataset.z;setTimeout(drawMap,0)}
+ const mb=e.target.closest('.mapp .mapmodes button'); if(mb){MAPF.manual=true;mapMode=mb.dataset.z;setTimeout(drawMap,0)}
 });
 
 /* ---- active missions: all accepted contracts from Game.log; the pin is Live View's own ---- */
@@ -3001,7 +3001,7 @@ function placeIn(txt){if(!txt)return null;let best=null;
 const MTMAP={Bounty:'bounty',Combat:'combat',Hauling:'haul',Mining:'mining',Delivery:'delivery','FPS / Ground':'fps',Salvage:'recover','Medical / Rescue':'recover',Training:'training'};
 function mtypeOf(n){n=String(n||'');return /bounty/i.test(n)?'bounty':/haul|cargo/i.test(n)?'haul':/deliver/i.test(n)?'delivery':/mining|mine /i.test(n)?'mining':/salvage|recover/i.test(n)?'recover':/eliminate|defend|kill|patrol/i.test(n)?'combat':'contract'}
 let LASTHP=null,DMGUNTIL=0,DOWNUNTIL=0;const ASKSEEN=new Set(),DISMISS=new Set();let ASKSOK=false;
-let PLACES=[],MAPSET=false,O2H=[],CMMAX={decoy:0,noise:0};
+let MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
 function zoneLabel(){const G=MODEL.log||{};return G.armistice===true?'Armistice':G.jurisdiction?String(G.jurisdiction):G.armistice===false?'No armistice':''}
 /* minutes of suit O2 left, from the drop over the last 90 s on EVA; null until it is measurable */
 function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1],drop=a[1]-b[1],min=(b[0]-a[0])/60000;
@@ -3053,8 +3053,16 @@ function applyModel(){const M=MODEL,f=M.flight;
  {const P=placeNow(),path=M.live&&M.placePath&&M.placePath.length?M.placePath:(P?[P]:[]);let sy=null,nm=null;
   for(let i=path.length-1;i>=0&&!sy;i--){const n=path[i],s2=Object.keys(STARMAP).find(k=>STARMAP[k].some(r=>r[0]===n));if(s2){sy=s2;nm=n}}
   if(!sy&&M.system&&STARMAP[M.system])sy=M.system;
-  if(sy){HERE.sys=sy;if(!MAPSET){mapView=sy;MAPSET=true}}
+  if(sy){HERE.sys=sy}
   if(nm)HERE.name=nm;
+  /* maps follow the player's system and situation; a tap holds until that changes */
+  if(sy&&M.live){const F=M.flight||{},kind=n=>{const e=ent(sy,n);return e?e[1]:null},last=path[path.length-1]||'';
+   const deep=path.filter(n=>!/ System$/.test(n)&&kind(n)!=='star'&&n!==sy).length;
+   const onBody=path.some(n=>MAP_BODY[kind(n)])&&!(kind(last)==='station'||kind(last)==='lstation'||kind(last)==='gate')||surfPts(surfPlanet(sy)).some(p=>p[0]===last);
+   const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
+    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody,surf:surfOK(sy)});
+   const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
+   if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
  const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">No places yet</div>';
  {const Q=G.qt||{},q=$('#navQt'),QS=f.quantum||{};if(q)q.textContent=QS.state==='traveling'&&QS.dest?QS.dest+(QS.eta!=null?' · '+fmtEta(QS.eta):'')+(QS.dist!=null?' · '+fmtDist(QS.dist):''):Q.target?Q.target+(Q.fuel!=null?' · fuel '+Math.round(Q.fuel):''):'—'}
@@ -3120,7 +3128,7 @@ async function poll(){let wait=2000,p=null;
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
   const wp=$('#waitPanel');if(wp){wp.hidden=MODEL.live;wp.querySelector('b').textContent=MODEL.wait}
-  const k=[MODEL.live,seat,shipK,combat,!!SHIPS[shipK],n,(G.contracts||[]).length,(G.kills||[]).length,placeNow(),(SURF||{}).rev].join('|');
+  const k=[MODEL.live,seat,shipK,combat,!!SHIPS[shipK],n,(G.contracts||[]).length,(G.kills||[]).length,placeNow(),(SURF||{}).rev,mapView,mapMode].join('|');
   if(k!==LASTK||Date.now()-LASTR>=1000){LASTK=k;LASTR=Date.now();render()}else if(MODEL.live)liveTick()}catch(e){console.error(e);(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}
  setTimeout(poll,wait)}
 const _render=render;render=function(){_render();applyWeapons()};
@@ -3557,6 +3565,28 @@ requestAnimationFrame(frame);
 """
 
 
+SLATE_MAP_MODEL_JS = r"""
+/* Map auto-follow: which system and view the maps show. Pure, runs in Node for tests (tests/test_slate_map.py).
+   s: {sys, place, deep (path entries below the system and its star), qt, landed, foot, eva, atmo, onBody, surf} */
+const MAP_BODY = {planet: 1, moon: 1, city: 1};
+function mapWant(s) {
+  if (!s || !s.sys) return null;
+  let mode = 'sys';
+  if (s.qt === 'aligning' || s.qt === 'traveling') mode = 'sys';
+  else if (s.surf && (s.atmo || ((s.landed || (s.foot && !s.eva)) && s.onBody))) mode = 'surf';
+  else if (s.deep > 0) mode = 'loc';
+  return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
+}
+/* follow the player unless they tapped since the situation last changed */
+function mapFollow(prevKey, want, manual) {
+  if (!want) return {apply: false, key: prevKey, manual: manual};
+  if (want.key !== prevKey) return {apply: true, key: want.key, manual: false};
+  return {apply: !manual, key: prevKey, manual: manual};
+}
+if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY};
+"""
+
+
 def slate_html():
     """The whole page. /*__FONTS__*/ is filled in by sc_stats.LIVE_HTML."""
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -3566,4 +3596,4 @@ def slate_html():
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS
             + '</style></head><body>' + SLATE_BODY + '<script>' + SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS
-            + SLATE_VITALS_MODEL_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '</script></body></html>')
+            + SLATE_VITALS_MODEL_JS + SLATE_MAP_MODEL_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '</script></body></html>')
