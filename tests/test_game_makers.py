@@ -145,8 +145,7 @@ class GunMarkLogoTests(unittest.TestCase):
         import base64
         import sc_stats
         uri = sc_stats._man_logo("Associated Sciences & Development")
-        self.assertTrue(uri.startswith("data:image/svg+xml;base64,"))
-        svg = base64.b64decode(uri.split(",", 1)[1]).decode()
-        self.assertIn("<title>ASD</title>", svg)
-        self.assertIn("#e5484d", svg)   # the red triangle
+        self.assertTrue(uri.startswith("data:image/png;base64,"))
+        png = base64.b64decode(uri.split(",", 1)[1])
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")   # cut from the game's decal sheet
 
