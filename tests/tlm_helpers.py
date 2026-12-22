@@ -179,6 +179,17 @@ def exe_bytes(blobs):
 
 # --- fake gRPC server -------------------------------------------------------------
 
+def wait_for_hangup(c, timeout=30.0):
+    """After the trailers, read until the client closes. Closing a socket with unread
+    input sends a reset on Windows, and a reset drops frames a slow client hasn't read."""
+    c.settimeout(timeout)
+    try:
+        while c.recv(65536):
+            pass
+    except OSError:
+        pass
+
+
 class FakeGrpcServer:
     """Serves `frames` (raw message bytes) on one connection, each split across two DATA
     frames, then trailers. `.port` is set once the context is entered."""
@@ -217,7 +228,7 @@ class FakeGrpcServer:
                     time.sleep(self.gap)
             c.sendall(tlm._frame(tlm.HEADERS, tlm.F_END_HEADERS | tlm.F_END_STREAM, 1,
                                  b"\x00\x0bgrpc-status\x010"))
-            time.sleep(0.2)
+            wait_for_hangup(c)
         except OSError:
             pass
         finally:
@@ -304,7 +315,7 @@ class StreamServer:
             if end == "trailers":
                 c.sendall(tlm._frame(tlm.HEADERS, tlm.F_END_HEADERS | tlm.F_END_STREAM, 1,
                                      b"\x00\x0bgrpc-status\x010"))
-                time.sleep(0.2)
+                wait_for_hangup(c, 5.0)
         except OSError:
             pass
         finally:
