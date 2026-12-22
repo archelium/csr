@@ -38,3 +38,13 @@ class UnlistedItemTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GameNamesTests(unittest.TestCase):
+    def test_game_names_fill_wiki_gaps(self):
+        import sc_names
+        idx = sc_names.ItemIndex()
+        idx.load(allow_fetch=False)
+        self.assertEqual(idx.idx.get("rrs_specialist_heavy_core_01_06_01"), "Morozov-SH Core First Legion R2")
+        self.assertEqual(idx.idx.get("asad_rifle_energy_01"), "Model-K2 Rifle")
+        self.assertEqual(idx.idx.get("behr_rifle_ballistic_01"), "P4-AR Rifle")      # the wiki's name stays

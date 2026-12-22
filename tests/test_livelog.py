@@ -110,6 +110,34 @@ class StateTests(unittest.TestCase):
         self.s.feed(notif("Minor Injury Detected - Right Arm - Tier 3 Injury"), 2)
         self.assertEqual(self.s.state()["injuries"], {"ll": "mod", "ra": "min"})
 
+    def corpse(self, cls, id_="1013422307631"):
+        return (TS + "[Notice] <Adding non kept item [CSCActorCorpseUtils::PopulateItemPortForItemRecoveryEntitlement]> "
+                f"Item '{cls}_{id_} - Class({cls}) - Context(Streamable Runtime-spawned) - Socpak()', Recorded data is: "
+                "Port Name 'Armor_Arms' [Team_ActorFeatures][Actor]")
+
+    def attach(self, cls, port, id_="1"):
+        return TS + f"[Notice] <AttachmentReceived> Player[TestPilot] Attachment[{cls}_{id_}, {cls}, {id_}] Status[persistent] Port[{port}] Elapsed[1.0]"
+
+    def test_your_corpse_clears_injuries_and_counts_a_death(self):
+        # LIVE 5.0.205 (2026-12-22): left arm injury, backspace, then the recovery burst for your own body
+        self.s.feed(self.attach("cds_armor_light_arms_01_03_01", "Armor_Arms"), 1)
+        self.s.feed(notif("Minor Injury Detected - Left arm - Tier 3 Treatment Required"), 2)
+        self.assertEqual(self.s.state()["injuries"], {"la": "min"})
+        for c in ("body_01_noMagicPocket", "cds_armor_light_arms_01_03_01", "thp_light_helmet_01_01_03"):
+            self.s.feed(self.corpse(c), 3)
+        st = self.s.state()
+        self.assertEqual(st["injuries"], {})
+        self.assertEqual(len(st["deaths"]), 1)
+
+    def test_someone_elses_corpse_changes_nothing(self):
+        self.s.feed(self.attach("cds_armor_light_arms_01_03_01", "Armor_Arms"), 1)
+        self.s.feed(notif("Minor Injury Detected - Left arm - Tier 3 Treatment Required"), 2)
+        for c in ("body_01_noMagicPocket", "qrt_utility_heavy_arms_01_04_01"):
+            self.s.feed(self.corpse(c), 3)
+        st = self.s.state()
+        self.assertEqual(st["injuries"], {"la": "min"})
+        self.assertEqual(st["deaths"], [])
+
     def test_kill(self):
         self.s.feed(kill(), 5)
         k = self.s.state()["kills"][-1]
