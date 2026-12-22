@@ -115,6 +115,13 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   and QV Extraction Stations show as small dots. Breaker stations that sit together share a
   label.
 
+- **Your ship moves during quantum.** YOU slides along the QT route as the jump goes, from the
+  game's remaining distance. Flown part solid, the rest dashed, with the % on the label.
+- **≈ YOU after a cut-short jump.** A cancelled or interrupted jump leaves a hollow marker
+  where you dropped out. It stays through a relog until the game names a new place, you jump
+  again or you change system. A jump without a destination name is matched to a place by
+  its length.
+
 ## [2.0.0-beta.10] — 2026-12-22
 
 ### Fixed

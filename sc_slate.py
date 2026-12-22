@@ -2744,7 +2744,8 @@ function drawSystem(s){
  o+=`<g fill="#2f5866">${E.filter(r=>r[1]==='lstation').map(r=>{const[x,y]=P(r);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2"><title>${esc(r[0])}</title></circle>`}).join('')}</g>`;
  o+=`<g fill="none" stroke="#2f5866" stroke-width="1">${E.filter(r=>r[1]==='poi').map(r=>{const[x,y]=P(r);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8"><title>${esc(r[0])}</title></circle>`}).join('')}</g>`;
  const a=s===HERE.sys&&ent(s,HERE.name), b=s===OBJ.sys&&ent(s,OBJ.name);
- const QA=a||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),QE=QA&&QTD&&ent(s,QTD),QD=QE&&QE!==QA?QE:null;
+ const QR=QT.run&&QT.run.a&&QT.run.b&&QT.run.sys===s?QT.run:null,QC=!QR&&QT.cut&&QT.cut.sys===s?QT.cut:null;
+ const QA=a||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),QE=QA&&QTD&&ent(s,QTD),QD=!QR&&QE&&QE!==QA?QE:null;
  const PLS=E.filter(r=>r[1]==='planet').map(P);
  const OFF=r=>{const[x,y]=P(r);return PLS.some(([px,py])=>Math.hypot(px-x,py-y)<16)?[x-16,y-16,x,y]:[x,y,x,y]};
  const BQ=b?OFF(b):null, placed=[...(BQ?[[BQ[0],BQ[1]]]:[]),...(a?[P(a)]:[])];
@@ -2769,7 +2770,18 @@ function drawSystem(s){
  if(QD){const[x1,y1]=P(QA),[x2,y2]=P(QD),rt=x2>=cx,lx=x2+(rt?16:-16);
   o+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
    +`<text x="${lx.toFixed(1)}" y="${(y2+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QD[0]))}</text>`}
- if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,a[1]==='gate'?-18:near?38:24)}
+ /* QT estimate: interpolate in Gm, project, and pull gate ends onto their drawn ring */
+ const PP=(x,y)=>P(['','pt','',x,y]),QP=(A,B,p)=>{const q=qtLerp(A,B,p);let[x,y]=PP(q[0],q[1]);
+  for(const[e,w] of [[A,1-p],[B,p]])if(e&&e.gate){const g=ent(s,e.name);if(g){const[dx,dy]=P(g),[tx,ty]=PP(e.x,e.y);x+=w*(dx-tx);y+=w*(dy-ty)}}return [x,y]};
+ if(QR){const N=16,pts=k=>Array.from({length:k+1},(_,i)=>QP(QR.a,QR.b,i/k)),pl=ps=>ps.map(([x,y])=>x.toFixed(1)+','+y.toFixed(1)).join(' '),
+   n=Math.max(1,Math.round(QR.p*N)),flown=Array.from({length:n+1},(_,i)=>QP(QR.a,QR.b,QR.p*i/n)),[bx,by]=QP(QR.a,QR.b,1),[yx,yy]=QP(QR.a,QR.b,QR.p),rt=bx>=cx;
+  o+=`<polyline points="${pl(pts(N))}" fill="none" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4" stroke-opacity=".7"/><polyline points="${pl(flown)}" fill="none" stroke="#b58cff" stroke-width="2.5"/>`
+   +`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
+   +(QR.b.name?`<text x="${(bx+(rt?16:-16)).toFixed(1)}" y="${(by+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QR.b.name))}</text>`:'');
+  o+=youMark(yx,yy,'YOU · QT '+Math.round(QR.p*100)+'%',-18)}
+ else if(QC){const[x,y]=PP(QC.x,QC.y);
+  o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
+ else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,a[1]==='gate'?-18:near?38:24)}
  if(s==='nyx')o+=`<text x="300" y="414" font-size="11" fill="#7aa3ae" text-anchor="middle" letter-spacing=".1em">OPENS WITH 5.0</text>`;
  return o;
 }
@@ -3037,7 +3049,7 @@ function placeIn(txt){if(!txt)return null;let best=null;
 const MTMAP={Bounty:'bounty',Combat:'combat',Hauling:'haul',Mining:'mining',Delivery:'delivery','FPS / Ground':'fps',Salvage:'recover','Medical / Rescue':'recover',Training:'training'};
 function mtypeOf(n){n=String(n||'');return /bounty/i.test(n)?'bounty':/haul|cargo/i.test(n)?'haul':/deliver/i.test(n)?'delivery':/mining|mine /i.test(n)?'mining':/salvage|recover/i.test(n)?'recover':/eliminate|defend|kill|patrol/i.test(n)?'combat':'contract'}
 let LASTHP=null,DMGUNTIL=0,DOWNUNTIL=0;const ASKSEEN=new Set(),DISMISS=new Set();let ASKSOK=false;
-let QTR={was:null,done:null,from:null},QTD=null,QTX='',QTN='',MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
+let QTR={was:null,done:null,from:null},QTD=null,QTX='',QTN='',FIXNOW=null,QT={run:null,cut:(()=>{try{return JSON.parse(localStorage.getItem('k7qtcut')||'null')}catch(e){return null}})()},MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
 function zoneLabel(){const G=MODEL.log||{};return G.armistice===true?'Armistice':G.jurisdiction?String(G.jurisdiction):G.armistice===false?'No armistice':''}
 /* minutes of suit O2 left, from the drop over the last 90 s on EVA; null until it is measurable */
 function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1],drop=a[1]-b[1],min=(b[0]-a[0])/60000;
@@ -3093,6 +3105,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   if(!sy&&M.system&&STARMAP[M.system])sy=M.system;
   if(sy){HERE.sys=sy}
   if(nm)HERE.name=nm;
+  FIXNOW=nm||null;
   /* maps follow the player's system and situation; a tap holds until that changes */
   if(sy&&M.live){const F=M.flight||{},kind=n=>{const e=ent(sy,n);return e?e[1]:null},last=path[path.length-1]||'';
    const deep=path.filter(n=>!/ System$/.test(n)&&kind(n)!=='star'&&n!==sy).length;
@@ -3109,6 +3122,10 @@ function applyModel(){const M=MODEL,f=M.flight;
   if(QTR.was==='traveling'&&st!=='traveling'&&(G.qt||{}).t!=null)QTR.done=G.qt.t;
   /* where the jump started: the last named place before it, else the log's start location */
   if(st==='aligning'||st==='traveling'){if(!QTR.from)QTR.from=HERE.name||((G.qt||{}).from)||null}else QTR.from=HERE.name||null;QTR.was=st;
+  {const end=n=>{const e=n&&HERE.sys&&ent(HERE.sys,n);return e?{x:e[3],y:e[4],gate:e[1]==='gate',name:e[0]}:null},was=JSON.stringify(QT.cut);
+   QT=qtStep(QT,st,QS.dist,QS.eta,Date.now()/1000,end(QTR.from),end(QS.dest||QTD),HERE.sys,FIXNOW,
+    (STARMAP[HERE.sys]||[]).filter(e=>e[1]!=='poi'&&e[1]!=='star').map(e=>({x:e[3],y:e[4],gate:e[1]==='gate',name:e[0]})));
+   if(JSON.stringify(QT.cut)!==was)try{QT.cut?localStorage.setItem('k7qtcut',JSON.stringify(QT.cut)):localStorage.removeItem('k7qtcut')}catch(e){}}
   const r=qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
   const q=$('#navQt');if(q)q.textContent=!r?'—':r.on==='set'?QTX:r.name+(r.eta!=null?' · '+fmtEta(r.eta):'')+(r.dist!=null?' · '+fmtDist(r.dist):'')+(r.surface?' · surface':'')}
  MHIST=(G.contracts||[]).filter(c=>c.status!=='active').reverse().map(c=>[c.name,MTMAP[(c.info||{}).type]||mtypeOf(c.name),c.status==='complete'?'Complete':c.status.charAt(0).toUpperCase()+c.status.slice(1),0,c.status==='complete'?(c.rep||0):0]);
@@ -3666,7 +3683,56 @@ function surfIn(txt, names) {
   }
   return best;
 }
-if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn};
+/* QT position estimate. The stream sends no coordinates. During a jump remaining_distance_m counts down
+   from the route length, so progress p = 1 - dist/d0. Without a reading, the drive's curve: constant
+   acceleration to the midpoint, then the same braking (fits recorded Wanderer jumps to 0.5 %).
+   a, b: route ends {x, y (starmap Gm), gate, name} or null. T: {run, cut}. Times in seconds. */
+function qtCurve(u) {
+  if (!(u > 0)) return 0;
+  if (u >= 1) return 1;
+  return u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
+}
+function qtLerp(a, b, p) { return [a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p]; }
+/* no destination name: the place whose starmap distance from the start matches the route length (1 %) */
+function qtGuess(a, d0, cands) {
+  if (!a || !(d0 > 0) || !cands) return null;
+  let best = null, err = 0.01;
+  for (const c of cands) {
+    if (c.name === a.name) continue;
+    const e = Math.abs(Math.hypot(c.x - a.x, c.y - a.y) * 1e9 - d0) / d0;
+    if (e < err) { err = e; best = c; }
+  }
+  return best;
+}
+function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
+  T = T || {};
+  let run = T.run || null, cut = T.cut || null;
+  /* a cut point holds until the system changes or the stream names a place other than the jump's start */
+  if (cut && (cut.sys !== sys || (fix && fix !== cut.from && st !== 'aligning' && st !== 'traveling'))) cut = null;
+  if (st === 'traveling') {
+    if (!run) {
+      const s0 = cut && cut.sys === sys ? {x: cut.x, y: cut.y, gate: false, name: null} : a;
+      run = {a: s0, b: b, d0: dist == null ? null : dist, eta0: eta == null ? null : eta, t0: nowS, p: 0, sys: sys};
+      cut = null;
+    }
+    if (b && !run.b) run.b = b;
+    if (run.d0 == null && dist != null) run.d0 = dist;
+    if (!run.b) run.b = qtGuess(run.a, run.d0, cands);
+    let p = null;
+    if (dist != null && run.d0 > 0) p = 1 - dist / run.d0;
+    else if (run.eta0 > 0) p = qtCurve((nowS - run.t0) / run.eta0);
+    if (p != null) run.p = Math.max(run.p, Math.min(1, p));
+  } else if (run) {
+    if (run.p < 0.99 && run.a && run.b) {
+      const q = qtLerp(run.a, run.b, run.p);
+      cut = {x: q[0], y: q[1], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS};
+    }
+    run = null;
+  }
+  return {run: run, cut: cut};
+}
+if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
+  qtCurve, qtLerp, qtStep, qtGuess};
 """
 
 
