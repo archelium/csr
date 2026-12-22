@@ -5,13 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
-## [Unreleased]
+## [2.0.0-beta.7] — 2026-12-22
 
 ### Added
 - **SURFACE map in Kestrel.** A third map mode next to SYSTEM and LOCAL. It draws the
   planet flat with the places you flew near on 5.0, coloured by kind, plus terrain
   regions. Places come from all your logs and the current session. The button shows up
-  once the planet has places.
+  once the planet has places. North and east may not match the game's starmap.
+- Logs are re-read once on the next start.
 
 ## [2.0.0-beta.6] — 2026-12-22
 
