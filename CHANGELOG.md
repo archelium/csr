@@ -100,12 +100,6 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 
 ## [Unreleased]
 
-### Changed
-- **Blueprint catalogue updated to 5.0.** The wiki's data is still 4.10, so CSR now ships one
-  built from the 5.0 game files: 1,661 blueprints, 71 new (the Model-K2 and its variants,
-  new attachments and armor), and the missions that award them. The weekly refresh keeps it
-  until the wiki catches up.
-
 ### Fixed
 - **New ships showed as class names.** The Origin M60 read "ORIG m60", with no maker,
   picture or working wiki link. Ships the RSI ship matrix doesn't list yet now take their

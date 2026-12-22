@@ -1290,17 +1290,6 @@ def _cache_fetched(path):
         return ""
 
 
-def _cache_version(path):
-    """Game version of a catalogue, (5, 0, 205) from "version": "5.0.205-LIVE...", () if none."""
-    try:
-        with open(path, encoding="utf-8") as fh:
-            head = fh.read(200)
-        m = re.search(r'"version":\s*"([^"]*)"', head)
-        return sc_names._game_ver(m.group(1)) if m else ()
-    except OSError:
-        return ()
-
-
 def cache_file(name):
     """A cache path in app_dir, seeded from the bundled copy — and RE-seeded when the
     bundled copy is newer. The old rule (copy only when missing) meant a 1.5.0 exe kept
@@ -1316,8 +1305,6 @@ def cache_file(name):
         if not replace and name.endswith(".json"):
             bundled = _cache_fetched(src)
             replace = bool(bundled) and bundled > _cache_fetched(dst)
-            # a catalogue built from newer game files beats an API copy fetched the same day
-            replace = replace or _cache_version(src) > _cache_version(dst)
         if replace:
             try:
                 import shutil
