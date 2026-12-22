@@ -36,7 +36,7 @@ outside your suit. On EVA a missing value means false.
 
 `actor.vitals.heart_rate`, e.g. 59–70 bpm resting.
 
-- **Bands:**
+- **Bands** (approved by the user 2026-12-22; the colour changes as the rate rises):
 
   | bpm | band | colour |
   |---|---|---|
@@ -77,6 +77,40 @@ outside your suit. On EVA a missing value means false.
 | Hornet Ghost Mk II (ANVL_Hornet) | 110,508 | 10,175 | 1,499 | 38.6 KB | 14.6 KB | 6 s |
 | Galaxy | 819,216 | 26,181 | 1,500 | 48.3 KB | 19.9 KB | 18 s |
 | Corsair | 1,292,651 | 27,834 | 1,500 | 45.3 KB | 18.2 KB | 27 s |
+
+### Higher tiers (user asked for more detail)
+
+Same pipeline with a finer pre-cluster (640 cells) and visibility pass (512 px), decimated to 5k, 10k and 20k. The
+Hornet tops out at 18,111: that's every face visible from outside.
+
+| Tier | Hornet gz | Galaxy gz | Corsair gz | All 278 ships (JSON gz / binary est.) | Draw, dev PC (measured) | iPad M4 (est.) |
+|---|---|---|---|---|---|---|
+| 1.5k | 14.6 KB | 19.9 KB | 18.2 KB | ~4.9 MB / ~3.7 MB | ~1.7 ms | ~2 ms |
+| 5k | 41.3 KB | 59.3 KB | 58.5 KB | ~15 MB / ~11 MB | ~5.5 ms | ~6 ms |
+| 10k | 79.8 KB | 110.2 KB | 109.5 KB | ~28 MB / ~21 MB | ~10.7 ms | ~12 ms |
+| 20k | 158.8 KB | 205.2 KB | 205.9 KB | ~53 MB / ~40 MB | ~22 ms | ~25 ms |
+
+- **Draw time.** Measured with the canvas 2D renderer Holo Bay uses today, one ship, on the dev PC. The hologram adds
+  ~0.5 ms for the ring and shield shell. Cost grows linearly with triangles. A frame at 60 fps has 16.7 ms.
+- **iPad M4.** Estimated from the dev PC, not measured. Its per-core speed is about the dev PC's, and canvas 2D cost is
+  per triangle on the CPU. A mid-range phone is ~3× slower than either.
+- **Totals.** These use the three ships' average, so they're an upper bound: most of the 278 ships are smaller and cap
+  lower. Binary is 16-bit vertices and faces with zlib, about 25% smaller than gzipped JSON.
+- **Build time.** 5k–20k take 15 s (Hornet) to 60 s (Corsair) a ship. For the fleet, 2–4 h, once per patch for changed
+  models.
+
+**Recommendation: 5k on tablets, 1.5k on phones.**
+
+- 5k shows the panel lines, intakes and fins the 1.5k hull loses. On an iPad it leaves ~10 ms of the frame for the rest
+  of the slate.
+- Phones, the phone glance card and the last-ship turntable stay on 1.5k.
+- Pick by device (phone layout = 1.5k, tablet layout = 5k), plus a setting, "Ship detail: Standard / High", to force
+  either.
+- Both tiers ship: ~19 MB of gzipped JSON in the exe, ~15 MB as binary. The page only fetches the one it uses, ~55 KB a
+  ship for 5k.
+- 10k and 20k only make sense with a WebGL renderer, where 20k triangles cost well under 1 ms on the GPU. That's a
+  renderer swap (~8–10 KB hand-rolled, plus context-loss handling on iPad Safari), and the exe would grow by 20–40 MB.
+  Not for 2.0.
 
 ### How it would ship
 
