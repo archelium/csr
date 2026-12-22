@@ -109,6 +109,8 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - **≈ YOU stuck near Stanton Gateway.** QT drops you about 50 km out and the short hop in
   counted as a cut-short jump. Hops under 2,000 km aren't tracked now, and the estimate
   clears as soon as the game names the place you're at.
+- **Map jumped to a planet's SURFACE in a station hangar.** The hangar's air and floor read
+  like flying in an atmosphere. SURFACE now needs a planet or moon under you.
 
 ## [2.0.0-beta.11] — 2026-12-22
 

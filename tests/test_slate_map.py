@@ -55,7 +55,11 @@ class MapFollowTests(_Node):
 
     def test_landed_or_in_atmosphere_is_surface(self):
         self.assertEqual(self.mode(deep=2, place="Hurston", landed=True, onBody=True), "surf")
-        self.assertEqual(self.mode(deep=1, place="Hurston", atmo=True), "surf")
+        self.assertEqual(self.mode(deep=1, place="Hurston", atmo=True, onBody=True), "surf")
+
+    def test_gateway_hangar_is_not_surface(self):
+        # Stanton Gateway hangar, 21:13: landed, hangar air (1.2 kg/m3) and a radar altitude
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Stanton Gateway", landed=True, atmo=True, local=False), "sys")
 
     def test_surface_needs_places(self):
         self.assertEqual(self.mode(deep=1, place="Hurston", atmo=True, surf=False), "loc")
@@ -72,7 +76,7 @@ class MapFollowTests(_Node):
         # near Nyx I, which has no moons or stations in the starmap
         self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", onBody=True, local=False), "sys")
         # landing there still goes to SURFACE
-        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", atmo=True, local=False), "surf")
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", atmo=True, onBody=True, local=False), "surf")
 
     def test_system_follows(self):
         w = self.js("M.mapWant(%s)" % json.dumps(dict(BASE, sys="nyx")))

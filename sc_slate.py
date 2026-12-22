@@ -3638,7 +3638,8 @@ function mapWant(s) {
   if (!s || !s.sys) return null;
   let mode = 'sys';
   if (s.qt === 'aligning' || s.qt === 'traveling') mode = 'sys';
-  else if (s.surf && (s.atmo || ((s.landed || (s.foot && !s.eva)) && s.onBody))) mode = 'surf';
+  /* station and gateway hangars have air and a floor too: SURFACE needs a planet or moon under you */
+  else if (s.surf && s.onBody && (s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
   else if (s.deep > 0 && s.local) mode = 'loc';
   return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
 }
