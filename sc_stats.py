@@ -3700,6 +3700,8 @@ def _bp_catalog_payload():
             c = (r[2] or "").lower()
             if ITEMS.meta.get(c):
                 meta[r[0]] = ITEMS.meta[c]
+            elif ITEMS.maker(c):                 # 5.0 items the wiki lacks: the game names the maker
+                meta[r[0]] = ["", "", ITEMS.maker(c)]
             d = art_src(ITEMS.imgs.get(c)) or XP.art(c)
             if d:
                 img[r[0]] = d
@@ -7340,6 +7342,10 @@ def _gun_page_img(name):
         u = sc_names.wiki_weapon_image(t)
         if u:
             return u
+    # the wiki may give the gun another type word: Model-K2 Rifle is its Model-K2 DMR
+    hit = sc_names.wiki_search_title(short or name)
+    if hit and hit not in titles:
+        return sc_names.wiki_gun_image(hit, min_score=0) or sc_names.wiki_weapon_image(hit)
     return None
 
 
@@ -7359,7 +7365,7 @@ def _ship_entry(name, count, first=None, last=None, takeoffs=0, aboard=0, seat=0
 
 def _gun_entry(name, count, meta, reloads=0, carried=0, reloads_known=True):
     gtype, ammo, man, img = ((meta.get(name) or []) + ["", "", "", ""])[:4]
-    full = sc_names.WEAPON_MAN.get((man or "").lower(), "")   # BEHR -> Behring
+    full = sc_names.weapon_maker_name(man)   # BEHR -> Behring
     return {"name": name, "count": count, "type": gtype, "ammo": ammo, "code": man,
             "man": full, "logo": _man_logo(full), "img": _gun_img(name, img or None),
             "reloads": reloads, "carried": carried,

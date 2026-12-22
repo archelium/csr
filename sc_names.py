@@ -35,8 +35,10 @@ WEAPON_MAN = {
     "crlf": "CureLife", "volt": "Volt", "lbco": "Lightning Bolt Co.",
     "gmni": "Gemini", "ndsl": "Klaus & Werner", "amrs": "Amon & Reese Co.",
     "hdgw": "Hedeby Gunworks", "utfl": "UltiFlex", "sasu": "Sakura Sun", "vlk": "Behring",
-    "glsn": "Grey's Market",
+    "glsn": "Grey's Market", "asad": "Associated Sciences & Development",
 }
+# The game's own maker names where the wiki page (and its logo) goes by another name
+GAME_MAN_FIX = {"Associated Science and Development": "Associated Sciences & Development"}
 # Grey's Market guns carry no maker in their class (none_...). Their wiki pages give the
 # maker code GLSN, which is Grey's Market. The Deadrig is listed as unknown everywhere.
 NONE_MAKER = {
@@ -56,8 +58,18 @@ def weapon_maker_code(cls):
         for base, code in NONE_MAKER.items():
             if c == base or c.startswith(base + "_"):
                 return code
-        return ""
-    return tok if tok in WEAPON_MAN else ""
+    elif tok in WEAPON_MAN:
+        return tok
+    # a new maker prefix: the game files name the maker (tools/build_item_names_game.py)
+    return ITEMS.maker_code(c).lower() if ITEMS is not None and hasattr(ITEMS, "maker_code") else ""
+
+
+def weapon_maker_name(code):
+    """Full maker name for a weapon maker code ('behr' -> 'Behring'), '' when unknown."""
+    c = (code or "").lower()
+    if c in WEAPON_MAN:
+        return WEAPON_MAN[c]
+    return ITEMS.maker_name(c) if ITEMS is not None and hasattr(ITEMS, "maker_name") else ""
 
 
 # Confirmed weapon/tool model names (base class -> model). Only entries we're
@@ -211,6 +223,8 @@ class ItemIndex:
         self.guns = {}          # class -> [type, ammo class, image url] for personal weapons
         self.imgs = {}          # class -> catalogue image url, every item that has one
         self.meta = {}          # class -> [class, grade, maker] for ship, FPS and wearable items
+        self.makers = {}        # class -> maker code, from the game files
+        self.man = {}           # maker code -> maker name, from the game files
         self._by_name = None
         self.fetched = None
         self.ok = False
@@ -242,12 +256,28 @@ class ItemIndex:
         5.0 armor and guns reached the game before the wiki."""
         try:
             with open(os.path.join(SCRIPT_DIR, "sc_item_names_game.json"), encoding="utf-8") as fh:
-                extra = json.load(fh).get("names") or {}
+                game = json.load(fh)
+            extra = game.get("names") or {}
         except (OSError, ValueError, AttributeError):
             return
         for k, v in extra.items():
             self.idx.setdefault(k, v)
+        self.makers = game.get("makers") or {}
+        self.man = {c: GAME_MAN_FIX.get(n, n) for c, n in (game.get("man") or {}).items()}
         self._by_name = None
+
+    def maker_code(self, cls):
+        """The game files' maker code for a class or its base class ('ASD'), '' when none."""
+        c = (cls or "").lower()
+        return self.makers.get(c) or self.makers.get(strip_variant(c)) or ""
+
+    def maker_name(self, code):
+        """The game files' name for a maker code, '' when unknown."""
+        return self.man.get((code or "").upper(), "")
+
+    def maker(self, cls):
+        """The maker's name for a class from the game files, '' when none."""
+        return self.maker_name(self.maker_code(cls))
 
     def _fetch(self):
         names, guns, pics, meta = {}, {}, {}, {}
@@ -1185,6 +1215,33 @@ def wiki_gun_image(page_title, size=640, min_score=1):
         return best if best_s >= min_score else None
     except Exception:
         return None
+
+
+def wiki_search_title(model):
+    """The starcitizen.tools page whose title starts with a model name, else None. The
+    wiki and the game don't always agree on the type word: the game's Model-K2 Rifle is
+    the wiki's Model-K2 DMR."""
+    if not model:
+        return None
+    try:
+        import urllib.parse
+        api = ("https://starcitizen.tools/api.php?action=query&format=json&list=search"
+               "&srnamespace=0&srlimit=10&srsearch=" + urllib.parse.quote(model))
+        req = urllib.request.Request(api, headers=_UA)
+        d = json.loads(urllib.request.urlopen(req, timeout=20, context=_SSL).read())
+        return pick_search_title(model, [r.get("title", "") for r in d.get("query", {}).get("search", [])])
+    except Exception:
+        return None
+
+
+def pick_search_title(model, titles):
+    """The first title that is the model name plus a type word ("Model-K2 DMR")."""
+    m = (model or "").lower()
+    for t in titles:
+        rest = t[len(m):] if t.lower().startswith(m + " ") else ""
+        if rest.strip() and "(" not in rest and len(rest.split()) <= 3:
+            return t
+    return None
 
 
 def wiki_file_logo(filename, size=320):
