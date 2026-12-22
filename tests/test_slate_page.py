@@ -99,7 +99,7 @@ class PageTests(unittest.TestCase):
 
     def test_auto_ping(self):
         js = sc_slate.SLATE_JS
-        self.assertIn("AP_EVERY=3000", js)              # every 3 s
+        self.assertIn("AP_STEPS=[3000,2000,1000]", js)  # AUTO cycles 3 s, 2 s, 1 s
         self.assertIn("AP_MAX=600000", js)              # off after 10 min
         self.assertIn("seat!=='pilot'", js)             # pilot seat only
         self.assertIn('data-auto="ping"', js)

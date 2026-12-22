@@ -385,8 +385,9 @@ def _profile_file(channel_dir):
 
 def read_profile(channel_dir):
     """The game's own telemetry options (Options > Comms, FOIP, VR & Head Tracking), from
-    the profile's attributes.xml: {"enabled", "actions"} as bools (None without a profile
-    or the attribute) and "passphrase" (None when empty). The game makes the passphrase
+    the profile's attributes.xml: {"enabled", "actions"} as bools (None without a profile,
+    False when the game left the switch out, which it does for off) and "passphrase"
+    (None when empty). The game makes the passphrase
     the first time Game Telemetry is turned on."""
     out = {"enabled": None, "actions": None, "passphrase": None}
     path = _profile_file(channel_dir) if channel_dir else None
@@ -397,10 +398,9 @@ def read_profile(channel_dir):
             attrs = dict(_PROFILE_ATTR_RE.findall(fh.read()))
     except OSError:
         return out
-    if "GameTelemetryEnabled" in attrs:
-        out["enabled"] = attrs["GameTelemetryEnabled"].strip() == "1"
-    if "GameTelemetryTriggerActions" in attrs:
-        out["actions"] = attrs["GameTelemetryTriggerActions"].strip() == "1"
+    # the game only writes options that aren't at their default: a missing switch is off
+    out["enabled"] = attrs.get("GameTelemetryEnabled", "0").strip() == "1"
+    out["actions"] = attrs.get("GameTelemetryTriggerActions", "0").strip() == "1"
     out["passphrase"] = html.unescape(attrs.get("GameTelemetryPassphrase", "")).strip() or None
     return out
 

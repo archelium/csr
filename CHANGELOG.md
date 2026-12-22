@@ -17,10 +17,12 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
   - Self-destruct, eject and emergency exit need a 2 s hold. Self-destruct shows the
     ship's countdown with CANCEL. The game sends no countdown, so Kestrel only shows one
     it started.
+  - With Game Telemetry Actions off, a key reads "actions off" and says where to turn it on.
+  - A key whose state the ship doesn't send (Galaxy VTOL) just flashes "sent".
   - CSR passes on the deck's own keys only.
-- **Auto-ping.** AUTO on the PING key pings every 3 s while you're in the pilot seat and
-  Kestrel is open. Off when you leave the seat, the game stops or after 10 min. The
-  game's ping cooldown still applies, and pinging shows your position.
+- **Auto-ping.** AUTO on the PING key steps through every 3 s, 2 s, 1 s and off. It pings
+  while you're in the pilot seat and Kestrel is open. Off when you leave the seat, the
+  game stops or after 10 min. Pinging shows your position.
 
 ### Removed
 - Missile mode and leave seat keys. The game doesn't allow them as remote actions.

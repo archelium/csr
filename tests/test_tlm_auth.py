@@ -62,6 +62,17 @@ class PassphraseTests(unittest.TestCase):
             self.assertEqual(sc_telemetry.read_profile(tmp),
                              {"enabled": False, "actions": True, "passphrase": None})
 
+    def test_read_profile_missing_switch_is_off(self):
+        # LIVE 5.0.205 drops GameTelemetryTriggerActions from attributes.xml when it's switched off
+        with tempfile.TemporaryDirectory() as tmp:
+            d = os.path.join(tmp, "USER", "client", "0", "Profiles", "default")
+            os.makedirs(d)
+            with open(os.path.join(d, "attributes.xml"), "w", encoding="utf-8") as fh:
+                fh.write('<Attr name="GameTelemetryEnabled" value="1"/>\n')
+            r = sc_telemetry.read_profile(tmp)
+            self.assertIs(r["enabled"], True)
+            self.assertIs(r["actions"], False)
+
     def test_bearer_header_sent_only_with_passphrase(self):
         with_pass = sc_telemetry._request_headers("127.0.0.1:2942", sc_telemetry.STREAM_PATH, "abc")
         self.assertIn(b"authorization", with_pass)

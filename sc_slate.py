@@ -2236,7 +2236,7 @@ const BTN={
  gear:{icon:'i-gear',l:'GEAR',kind:'tog',st:'gear',on:'down',off:'up',act:'v_toggle_landing_system'},
  wings:{icon:'i-wings',l:'WINGS',kind:'tog',st:'wings',on:'extended',off:'folded',act:'v_transform_cycle',lock:10000,need:c=>c.wings},
  vtol:{icon:'i-vtol',l:'VTOL',kind:'tog',st:'vtol',on:'on',off:'off',act:'v_vtol_toggle',need:c=>c.vtol},
- ping:{icon:'i-ping',l:'PING',kind:'ping',s:'radar',act:'v_invoke_ping'},
+ ping:{icon:'i-ping',l:'PING',kind:'ping',s:'radar',act:'v_invoke_ping',lock:900},
  doors:{icon:'i-doors',l:'DOORS',kind:'tog',st:'doors',on:'open',off:'closed',act:'v_toggle_all_doors'},
  locks:{icon:'i-lock',l:'LOCKS',kind:'tog',st:'locks',on:'locked',off:'unlocked',act:'v_toggle_all_doorlocks'},
  lights:{icon:'i-lights',l:'LIGHTS',kind:'tog',st:'lights',on:'on',off:'off',act:'v_lights'},
@@ -2279,8 +2279,7 @@ function buildDeck(cells){
 /* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
 function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'sent':P.ph==='ok'?(P.read?'done':'sent'):P.ph==='none'?'no effect':(P.msg||'not sent')}
 function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id);
- if(b.kind==='ping'){const a=AP.on,nx=a?Math.max(0,Math.ceil((AP.next-Date.now())/1000)):0;
-  return `<div class="btn cut split ping"><button class="seg ${P?'p-'+P.ph:''}" data-id="ping">${ic(b.icon,'ic sm')}PING<small>${esc(ps||b.s)}</small></button><button class="seg ${a?'on':''}" data-auto="ping">AUTO<small>${a?'next '+nx+' s':'off'}</small></button></div>`}
+ if(b.kind==='ping')return `<div class="btn cut split ping"><button class="seg ${P?'p-'+P.ph:''}" data-id="ping">${ic(b.icon,'ic sm')}PING<small>${esc(ps||b.s)}</small></button><button class="seg ${AP.on?'on':''}" data-auto="ping">AUTO<small>${apLabel()}</small></button></div>`;
  if(P)cls+=' p-'+P.ph;
  if(b.kind==='tog'){const on=STATE[b.st];if(on)cls+=' lit';sub=ps||(on==null?'—':on?b.on:b.off);return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
  if(b.kind==='guard'){cls+=' guard';sub=ps||(b.id==='destr'?`hold 2 s · ${(CAPS().sys||{}).selfDestruct} s timer`:'hold 2 s')}
@@ -2301,10 +2300,10 @@ function bindDeck(root){
    el.onpointerup=el.onpointerleave=el.onpointercancel=stop;el.onclick=e=>e.stopPropagation();return}
   el.onclick=e=>{e.stopPropagation();press(id)}});
  root.querySelectorAll('[data-mm]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('mm-'+el.dataset.mm)});
- root.querySelectorAll('[data-auto]').forEach(el=>el.onclick=e=>{e.stopPropagation();autoPing(!AP.on)});
+ root.querySelectorAll('[data-auto]').forEach(el=>el.onclick=e=>{e.stopPropagation();autoPingStep()});
  root.querySelectorAll('[data-op]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('op-'+el.dataset.op)})}
 function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:'';bindDeck(d)}
-const PEND={},LOCKT={},AP={on:false,next:0,until:0};let SD=null,EMOPEN=false;
+const PEND={},LOCKT={},AP={on:false,next:0,until:0,every:3000};let SD=null,EMOPEN=false;
 /* key id -> [action, how to read the confirming state or null] */
 function keyAct(id){if(id.startsWith('mm-'))return [id==='mm-nav'?'v_master_mode_set_nav':'v_master_mode_set_scm',()=>STATE.master];
  if(id.startsWith('op-')){const o=OPACT[id.slice(3)];return o?[o[0],()=>MODEL.opMode]:null}
@@ -2315,11 +2314,13 @@ function press(id){
  const k=keyAct(id);if(!k)return;const now=Date.now(),b=BTN[id]||{};
  if(LOCKT[id]&&now<LOCKT[id])return;LOCKT[id]=now+(b.lock||1000);
  if(id==='destr'&&SD){sdCancel();return}
- PEND[id]={ph:'sent',t:now,before:k[1]?k[1]():undefined,read:k[1]};deckRedraw();
+ /* a state this ship doesn't send (Galaxy VTOL) can't confirm: flash "sent" like wings */
+ const rd=k[1]&&k[1]()!=null?k[1]:null;
+ PEND[id]={ph:'sent',t:now,before:rd?rd():undefined,read:rd};deckRedraw();
  fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:k[0]})})
   .then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{const P=PEND[id];if(!P||P.t!==now)return;
    if(!r.ok){const st=r.status||'';if(st==='RATE_LIMITED'){delete PEND[id];deckRedraw();return}
-    const off=st==='REFUSED'||(st==='ERROR'&&/action|disabl|trigger/i.test(r.message||''));
+    const off=st==='ACTIONS_OFF'||st==='REFUSED';
     P.ph='err';P.msg=off?'actions off':st==='NO_GAME'||st==='OFFLINE'?'no game':st==='FILTERED'?'blocked in game':st==='NOT_ALLOWED'?'not allowed':'failed';
     if(off)toast('i-bell','tip',ACTS_OFF,true);setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},4000);deckRedraw();return}
    if(id==='destr'){SD={until:now+1000*((CAPS().sys||{}).selfDestruct||60)};sdBar()}
@@ -2349,18 +2350,23 @@ function sdCancel(){if(!SD)return;const was=SD;SD=null;sdBar();
  fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'v_self_destruct'})})
   .then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){SD=was;sdBar();toast('i-bell','tip','Cancel not sent. Cancel in game.',true)}})}
 setInterval(()=>{if(SD)sdBar()},250);
-/* auto-ping: presses PING every 3 s while you sit in the pilot seat and this page is open.
+/* auto-ping: tapping AUTO cycles off, every 3 s, 2 s, 1 s. Presses PING while you sit in the pilot seat and this page is open.
    Off when you leave the seat, the stream stops or after 10 min. The game's own ping
    cooldown still applies, and pinging shows your position. */
-const AP_EVERY=3000,AP_MAX=600000;
+const AP_STEPS=[3000,2000,1000],AP_MAX=600000;
 function autoPing(on,why){AP.on=on;if(on){AP.until=Date.now()+AP_MAX;AP.next=Date.now()}
  else if(why)toast('i-ping','tip','Auto-ping off · '+why);deckRedraw()}
+/* off -> 3 s -> 2 s -> 1 s -> off */
+function autoPingStep(){if(!AP.on){AP.every=AP_STEPS[0];autoPing(true);return}
+ const i=AP_STEPS.indexOf(AP.every);if(i<0||i===AP_STEPS.length-1){autoPing(false);return}
+ AP.every=AP_STEPS[i+1];AP.next=Math.min(AP.next,Date.now()+AP.every);deckRedraw()}
 setInterval(()=>{if(!AP.on)return;const now=Date.now();
  if(seat!=='pilot')return autoPing(false,'left the seat');
  if(!MODEL.live)return autoPing(false,'no game');
  if(now>AP.until)return autoPing(false,'10 min');
- if(now>=AP.next){AP.next=now+AP_EVERY;press('ping')}
- const k=document.querySelector('#deck [data-auto]');if(k){const sm=k.querySelector('small');if(sm)sm.textContent='next '+Math.max(0,Math.ceil((AP.next-now)/1000))+' s'}},250);
+ if(now>=AP.next){AP.next=now+AP.every;press('ping')}
+ const k=document.querySelector('#deck [data-auto]');if(k){const sm=k.querySelector('small');if(sm)sm.textContent=apLabel()}},100);
+function apLabel(){return AP.on?'every '+AP.every/1000+' s':'off'}
 
 /* ---- needs + feed ---- */
 /* notifications: bell in the threat strip, recent list behind it, toasts for new ones */

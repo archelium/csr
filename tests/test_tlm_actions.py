@@ -114,6 +114,16 @@ class SlateActionTests(unittest.TestCase):
         self.assertEqual(r["status"], "RATE_LIMITED")
         self.assertEqual(self.sent, ["v_lights"])
 
+    def test_failed_with_actions_off_in_profile(self):
+        # LIVE 5.0.205 with Game Telemetry Actions off: status FAILED, no text
+        with mock.patch.object(sc_telemetry_mod(), "trigger_action", lambda d, n, h=0: {"status": "FAILED", "message": ""}), \
+                mock.patch.object(sc_telemetry_mod(), "read_profile", lambda d: {"enabled": True, "actions": False, "passphrase": "x"}):
+            self.assertEqual(sc_stats.slate_action({"action": "v_lights"})["status"], "ACTIONS_OFF")
+        sc_stats._ACTION_LAST.clear()
+        with mock.patch.object(sc_telemetry_mod(), "trigger_action", lambda d, n, h=0: {"status": "FAILED", "message": ""}), \
+                mock.patch.object(sc_telemetry_mod(), "read_profile", lambda d: {"enabled": True, "actions": True, "passphrase": "x"}):
+            self.assertEqual(sc_stats.slate_action({"action": "v_lights"})["status"], "FAILED")
+
     def test_no_game(self):
         with mock.patch.object(sc_stats, "tlm_channel_now", lambda: None):
             self.assertEqual(sc_stats.slate_action({"action": "v_lights"})["status"], "NO_GAME")

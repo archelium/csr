@@ -1033,6 +1033,9 @@ def slate_action(body):
     if not ch:
         return {"ok": False, "status": "NO_GAME", "message": ""}
     r = sc_telemetry.trigger_action(ch[1], name)
+    # with Game Telemetry Actions off the game answers FAILED with no text; the profile says why
+    if r.get("status") == "FAILED" and sc_telemetry.read_profile(ch[1])["actions"] is False:
+        r = {**r, "status": "ACTIONS_OFF"}
     return {"ok": r.get("status") == "OK", **r}
 
 
