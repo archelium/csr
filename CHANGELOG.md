@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Fixed
+- **5.0 guns had no maker logo or picture.** The Model-K2 Rifle showed a bare card. Makers
+  now come from the game files: the Model-K2 shows the ASD logo, 16 blueprints gain a maker.
+  Gun pictures also try the wiki's own name for the gun (the Model-K2 is its Model-K2 DMR).
+
+
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
