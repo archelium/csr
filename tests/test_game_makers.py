@@ -138,3 +138,15 @@ class WikiSearchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GunMarkLogoTests(unittest.TestCase):
+    def test_asd_uses_the_mark_on_the_gun(self):
+        import base64
+        import sc_stats
+        uri = sc_stats._man_logo("Associated Sciences & Development")
+        self.assertTrue(uri.startswith("data:image/svg+xml;base64,"))
+        svg = base64.b64decode(uri.split(",", 1)[1]).decode()
+        self.assertIn("<title>ASD</title>", svg)
+        self.assertIn("#e5484d", svg)   # the red triangle
+

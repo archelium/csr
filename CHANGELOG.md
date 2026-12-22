@@ -98,6 +98,12 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **ASD logo didn't match the gun.** The Model-K2 card showed ASD's corporate star. It now
+  shows the red triangle and ASD wordmark printed on the gun.
+
 ## [2.0.0-beta.12] — 2026-12-22
 
 ### Fixed

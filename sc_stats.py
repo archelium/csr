@@ -7288,6 +7288,11 @@ _LOGO_FILE_OVERRIDE = {
     "Sakura Sun": "Sakura Sun - JP0904.svg",                  # the page's lead image is a photo
     "Vanduul": "VanduulSwarmLogo.png",                        # the page's lead image is a Vanduul
 }
+# Makers whose mark on the item isn't the wiki's corporate logo. ASD's guns carry a red
+# triangle over an ASD wordmark (Model-K2), not the lilac star on the wiki.
+_LOGO_DATA_OVERRIDE = {
+    "Associated Sciences & Development": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48dGl0bGU+QVNEPC90aXRsZT48ZyBmaWxsPSJub25lIiBzdHJva2U9IiNlNTQ4NGQiIHN0cm9rZS13aWR0aD0iNS41IiBzdHJva2UtbGluZWpvaW49Im1pdGVyIiBzdHJva2UtbGluZWNhcD0iYnV0dCI+PHBhdGggZD0iTTQzIDI4IEwzOCAyOCBMNTAgNyBMNzkgNTciLz48cGF0aCBkPSJNMzQgMzUgTDIxIDU3IEw0OSA1NyBMNTIuNSA1MyBMNzYgNTMiLz48L2c+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZDNlNGU0IiBzdHJva2Utd2lkdGg9IjYuNSIgc3Ryb2tlLWxpbmVqb2luPSJtaXRlciI+PHBhdGggZD0iTTkgOTQgTDE5IDcwIEwyOSA5NCIvPjxwYXRoIGQ9Ik01OCA3MCBINDIuNSBBNiA2IDAgMCAwIDQyLjUgODIgSDUxLjUgQTYgNiAwIDAgMSA1MS41IDk0IEgzNSIvPjxwYXRoIGQ9Ik02NSA3MCBINzUgQTEyIDEyIDAgMCAxIDc1IDk0IEg2NSBaIi8+PC9nPjxwYXRoIGQ9Ik0xNS41IDkyIEwxOSA4NSBMMjIuNSA5MiBaIiBmaWxsPSIjZTU0ODRkIi8+PC9zdmc+",
+}
 # bump when the logo choices above change: cached logos are fetched again once
 _MAN_VER = 2
 
@@ -7297,6 +7302,8 @@ def _man_logo(name):
     'tried, none' so we don't re-hit the network."""
     if not name:
         return None
+    if name in _LOGO_DATA_OVERRIDE:
+        return _LOGO_DATA_OVERRIDE[name]
     if name not in _MAN_IMG:
         if name in _LOGO_FILE_OVERRIDE:
             url = sc_names.wiki_file_logo(_LOGO_FILE_OVERRIDE[name])
