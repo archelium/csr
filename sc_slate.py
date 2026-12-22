@@ -1619,6 +1619,8 @@ const app=$('#app');
 const ic=(id,cls='ic')=>`<svg class="${cls}"><use href="#${id}"/></svg>`;
 
 /* ---- state ---- */
+let HITUNTIL=0;
+function hitHot(){return !!(MODEL&&MODEL.ship)&&Date.now()<HITUNTIL}
 let combat=false, phone=false, foot=false, tablet=false, rot='land', hrNow=null, seat='pilot', lastSeat='pilot';
 let lowVit=false;
 const VIT=()=>{const v=MODEL.vitals,e=MODEL.env,r=x=>x==null?NaN:Math.round(x);return {intox:v.intox==null?NaN:v.intox,hp:r(v.hp),o2:r(v.o2),food:r(v.food),water:r(v.water),temp:v.temp==null?NaN:+v.temp.toFixed(1),hr:r(v.hr),rad:e.rad==null?NaN:e.rad,air:e.breathable==null?null:e.breathable!==false}};
@@ -1922,7 +1924,7 @@ function threat(){
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
   el.innerHTML=(place?`<span class="loc">${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}${scrHtml()}${bellHtml()}`}
- else if(combat){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(MODEL.ann.hit==='maj'?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
+ else if(combat){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
  else{el.className='threat cut';el.innerHTML=`${vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
  tick();
@@ -3032,7 +3034,7 @@ function applyModel(){const M=MODEL,f=M.flight;
  if(M.live){if(M.seatName&&M.seatName!==SEATNAME)SESS.seat++;SEATNAME=M.seatName}
  /* on foot: health falling = taking damage (8 s), the ship's lights drive combat otherwise */
  {const hp=M.vitals.hp;if(foot&&hp!=null&&LASTHP!=null&&hp<LASTHP-0.5)DMGUNTIL=Date.now()+8000;LASTHP=hp}
- combat=!!M.threat||(foot&&Date.now()<DMGUNTIL);
+ combat=!!M.threat||hitHot()||(foot&&Date.now()<DMGUNTIL);
  if(M.ship&&M.ship.cls){shipK=M.ship.cls;loadShip(shipK)}
  SNOW=f.speed==null?null:Math.round(f.speed);GNOW=f.g;if(f.heading!=null)HDG=f.heading;
  CM={decoy:M.cm.decoy,noise:M.cm.noise};FIREGROUP=M.preset||'';WSET={gimbals:!!M.gimbalsLocked,stagger:!!M.staggered};
@@ -3106,7 +3108,7 @@ function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const n
  weapons=alignGuns(MODEL.weapons.map((w,i)=>{w=w.slice();const k=w[5]||i;if(w[2]&&!w[3])GUNHOLD[k]=now;else if(w[2]&&GUNHOLD[k]&&now-GUNHOLD[k]<1500)w[3]=false;return w}))}
 /* hits: the HIT light flashes while shots land. 4.10 sends no hull or shield numbers. */
 const HITS={n:0,t:0,on:false};
-function countHits(){const on=MODEL.ann&&MODEL.ann.hit==='maj';if(on&&!HITS.on){HITS.n++;HITS.t=Date.now()}HITS.on=on;if(!MODEL.ship){HITS.n=0;HITS.on=false}}
+function countHits(){const on=MODEL.ann&&MODEL.ann.hit==='maj';if(on)HITUNTIL=Date.now()+4000;if(on&&!HITS.on){HITS.n++;HITS.t=Date.now()}HITS.on=on;if(!MODEL.ship){HITS.n=0;HITS.on=false}}
 let LASTN=0,LASTR=0,LASTK='',LASTSEQ=0,SEQOK=false;
 /* 4 polls a second while live: instruments every poll, the full redraw once a second or when the scene changes */
 async function poll(){let wait=2000,p=null;
@@ -3325,8 +3327,13 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   const gt=st.gear?st.gear.target:0,wt=st.wings?st.wings.target:1;
   if(H.rm){H.gear=gt;H.wing=wt}else{H.gear+=Math.sign(gt-H.gear)*Math.min(Math.abs(gt-H.gear),dt/2.5);H.wing+=Math.sign(wt-H.wing)*Math.min(Math.abs(wt-H.wing),dt/10)}
   const cur=st.faces;
-  if(H.prevF&&H.k===k)for(const d of 'FBLR'){const a=H.prevF[d],b=cur[d];if(a!=null&&b!=null&&a-b>=2){H.ripples.push({d:st.bubble?[[0,0,1],[0,0,-1],[-1,0,0],[1,0,0],[0,1,0]][(Math.random()*5)|0]:DIRS[d],t:0});if(st.bubble)break}}
-  H.prevF=Object.assign({},cur);H.k=k;H.ripples.forEach(r=>r.t+=dt);H.ripples=H.ripples.filter(r=>r.t<1.2);
+  const rip=d=>{if(H.ripples.length<6)H.ripples.push({d:st.bubble||!d?[[0,0,1],[0,0,-1],[-1,0,0],[1,0,0],[0,1,0]][(Math.random()*5)|0]:DIRS[d],t:0})};
+  if(!H.refF||H.k!==k)H.refF=Object.assign({},cur);
+  let worst=null,wd=0;for(const d of 'FBLR'){const a=H.refF[d],b=cur[d];if(b==null)continue;if(a==null||b>a){H.refF[d]=b;continue}if(a-b>=.5&&a-b>wd){wd=a-b;worst=d}}
+  const hitNow=MODEL.ann&&MODEL.ann.hit==='maj';
+  if(worst){rip(worst);H.lastD=worst;for(const d of 'FBLR')if(cur[d]!=null&&cur[d]<H.refF[d])H.refF[d]=cur[d]}
+  else if(hitNow&&!H.hitWas)rip(H.lastD||null);
+  H.hitWas=hitNow;H.prevF=Object.assign({},cur);H.k=k;H.ripples.forEach(r=>r.t+=dt);H.ripples=H.ripples.filter(r=>r.t<1.2);
   if(H.lastHull!=null&&st.hull!=null&&st.hull<H.lastHull)H.hullHit=1;H.lastHull=st.hull;H.hullHit=Math.max(0,H.hullHit-dt*1.5);
   // 30 fps once nothing changed for 10 s
   const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qt(st),st.misl,H.ripples.length,H.hullHit>0,Math.round(H.gear*20),Math.round(H.wing*20)].join('|');

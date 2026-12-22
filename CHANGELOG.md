@@ -5,6 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [Unreleased]
+
+### Fixed
+- **Kestrel missed hits in combat.** The game flashes its hit light for a second or two.
+  TAKING HITS now stays up 4 s after the last flash.
+- **No shield ripple when shields wore down.** Shields drop about 1% a hit. The hologram
+  now ripples from the side that lost 0.5% or more, and on every new hit.
+
 ## [2.0.0-beta.8] — 2026-12-22
 
 ### Fixed
