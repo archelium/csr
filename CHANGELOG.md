@@ -104,6 +104,8 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - **"Disconnected (code 30076)" on every load-in.** That's the game closing its own menu
   connection as it joins a server, not a lost connection. CSR no longer alerts on it or
   counts it with network faults. Logs are re-read once on the next start.
+- **Last ship card used the old outline.** On foot it now turns the same game model as the
+  DEFENSE card.
 
 ## [2.0.0-beta.11] — 2026-12-22
 

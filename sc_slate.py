@@ -3324,6 +3324,7 @@ SLATE_HOLO_CSS = r"""
 #lsSil canvas{width:100%;height:100%;display:block}
 #app.phone .phdef.holo>svg{display:none}
 #app.phone .phdef .hstack.hmini{position:relative;inset:auto;width:132px;height:112px;flex:none}
+.hstack.hlast{position:relative;inset:auto;width:100%;height:100%}
 """
 
 SLATE_HOLO_JS = r"""
@@ -3400,7 +3401,7 @@ function glClear(cv){if(!cv||!cv._gl||cv._gl.lost)return;const gl=cv._gl.gl;gl.c
 /* L: layers {bg, gl, top} (bg and top may be the same 2D canvas). o: {k, st (holoState), mode: 'card'|'mini'|'small', turret, spin, hull} */
 function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2(L.bg)[0];if(w<20||h<20)return;
  const T=(performance.now()-H.t0)/1000,rm=H.rm,st=o.st,small=o.mode==='small',mini=o.mode==='mini';
- const real=!small&&L.gl&&H.mesh[o.k]&&glOf(L.gl)?H.mesh[o.k]:null;
+ const real=L.gl&&H.mesh[o.k]&&glOf(L.gl)?H.mesh[o.k]:null;
  let m=getMesh(o.k);if(!m)return;
  const D=real?{L:real.L,W:real.W,H:real.H,top:0,tpl:m.tpl}:m;
  const hdg=small?null:st.hdg,yawDeg=hdg==null?(o.spin&&!rm?T*25:205):hdg,rot=hdgRot(yawDeg);
@@ -3461,7 +3462,7 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
    context each time would leak */
 function stack(cls){const w=document.createElement('div');w.className='hstack '+cls;w.innerHTML='<canvas class="hbg"></canvas><canvas class="hgl"></canvas><canvas class="htop"></canvas>';
  const c=w.querySelectorAll('canvas');return{el:w,bg:c[0],gl:c[1],top:c[2]}}
-let CARD=null,MINI=null;
+let CARD=null,MINI=null,LAST=null;
 function cardStack(row){if(!CARD){CARD=stack('hcard');CARD.top.id='holoCv';row.appendChild(CARD.el);
   row.insertAdjacentHTML('beforeend','<div id="holoHdg"><span class="hl">HDG</span><b>—</b><span class="hu">°</span></div><div id="holoTag"></div>')}
  else if(CARD.el.parentNode!==row)row.appendChild(CARD.el);return CARD}
@@ -3495,8 +3496,8 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   const pd=document.querySelector('#app.phone .phdef');if(pd&&st.ship){pd.classList.add('holo');if(!MINI)MINI=stack('hmini');if(MINI.el.parentNode!==pd)pd.insertBefore(MINI.el,pd.firstChild);
    drawHolo(MINI,{k,st,mode:'mini'});const g2=MINI.top.getContext('2d'),y=MINI.top.clientHeight-4;g2.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g2.fillStyle='#6fb8c8';g2.fillText('HDG',2,y);
    g2.font='600 13px Consolas,monospace';g2.fillStyle=st.hdg==null?'#3f6b78':'#eafcff';g2.fillText(st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0')+'°',26,y)}
-  const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){let lc=ls.querySelector('canvas');if(!lc||lastSil!==k){ls.innerHTML='<canvas></canvas>';lc=ls.querySelector('canvas');lastSil=k}
-   drawHolo({bg:lc,top:lc,gl:null},{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
+  const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){if(!LAST)LAST=stack('hlast');if(LAST.el.parentNode!==ls||lastSil!==k){ls.innerHTML='';ls.appendChild(LAST.el);lastSil=k}
+   drawHolo(LAST,{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
  }catch(e){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}}
 const qtSig=st=>st.qt?st.qt.state+(st.qt.spool==null?'':Math.round(st.qt.spool*50)):'';
 requestAnimationFrame(frame);
