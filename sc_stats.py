@@ -837,7 +837,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
         path = parts.path
-        if path not in ("/live", "/api/telemetry/live", "/api/telemetry/ship"):
+        if path not in ("/live", "/api/telemetry/live", "/api/telemetry/ship", "/api/telemetry/mesh"):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):

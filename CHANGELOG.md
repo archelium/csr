@@ -95,6 +95,12 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **Tablets and phones showed the outline hologram.** The tablet link didn't serve the ship
+  models. Only Kestrel on the PC got them.
+
 ## [2.0.0-beta.10] — 2026-12-22
 
 ### Fixed
