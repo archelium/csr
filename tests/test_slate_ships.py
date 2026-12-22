@@ -26,8 +26,15 @@ class ShipDataTests(unittest.TestCase):
                          sc_slate_ships.ship_payload("RSI_Apollo_Medivac")["speeds"])
 
     def test_eject_from_game_records(self):
-        seats = {x[0]: x[3] for x in sc_slate_ships.ship_payload("DRAK_Marauder")["seats"]}
+        # the seat record's ejection block (SCItemSeatEjectParams) adds seats scunpacked misses
+        seats = {x[0]: x[3] for x in sc_slate_ships.ship_payload("ANVL_Hornet_F7CM_Mk2")["seats"]}
         self.assertTrue(seats["hardpoint_seat_pilot"])
+
+    def test_no_eject_from_a_leftover_handle(self):
+        # the Galaxy's seats carry an "ejection" interaction but no ejection block: no eject in game
+        for cls in ("RSI_Galaxy", "DRAK_Marauder"):
+            seats = {x[0]: x[3] for x in sc_slate_ships.ship_payload(cls)["seats"]}
+            self.assertFalse(seats["hardpoint_seat_pilot"], cls)
 
     def test_eject_keeps_scunpacked_seats(self):
         seats = {x[0]: x[3] for x in sc_slate_ships.ship_payload("AEGS_Gladius")["seats"]}

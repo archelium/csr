@@ -13,6 +13,9 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
   reduced-logging build.
 - **Deaths on 5.0.** Game.log no longer logs your deaths. For 5.0 sessions CSR counts
   them from the telemetry recording, so deaths need telemetry on.
+- **Kestrel EJECT key on ships without eject seats.** The Galaxy, Hammerhead, Perseus,
+  Constellations and 40 more carried a leftover eject handle in the game files. Kestrel
+  now only shows EJECT for seats with a real ejection setup, rebuilt from 5.0 files.
 - Logs are re-read once on the next start.
 
 ## [2.0.0-beta.5] — 2026-12-22
