@@ -62,7 +62,7 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.13"
+CSR_VERSION = "2.0.0-beta.14"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -7611,7 +7611,7 @@ def build_list_art(data):
     no_pic = [n for k, n in rows if k == "item" and not (ITEMS.ok and ITEMS.image_for(n))]
     _wiki_leads([t for k, n in rows if k == "place" for t in _place_titles(n)]
                 + [t for n in no_pic for t in _item_titles(n)]
-                + [n for k, n in rows if k == "ship" and not (SHIPS.record_by_name(n) or {}).get("img_large")]
+                + [SHIPS.wiki_title(n) for k, n in rows if k == "ship" and not (SHIPS.record_by_name(n) or {}).get("img_large")]
                 + [what for _rx, (how, what) in _PLACE_FAMILY if how == "page"])
     gun_meta = {}
     for v in _views(data):
@@ -7623,7 +7623,7 @@ def build_list_art(data):
         if rec and rec.get("img_large"):
             picks[(kind, n)] = rec
         elif kind == "ship":
-            picks[(kind, n)] = _WIKI_LEAD.get(n)
+            picks[(kind, n)] = _WIKI_LEAD.get(SHIPS.wiki_title(n))
         elif kind == "gun":
             picks[(kind, n)] = _gun_pick(n, gun_meta.get(n))
         elif kind == "item":
@@ -7681,6 +7681,9 @@ def _pack_images(data):
 def render_html(data):
     # Log text rides along in the data (crash errors, notifications); a "</script>" in it
     # would end the page's script early. "<\/" is the same string to JSON.parse and JS.
+    wiki = SHIPS.wiki_map() if SHIPS.ok else {}          # ship name -> wiki page title
+    if wiki:
+        data = dict(data, WIKI=wiki)
     payload = json.dumps(_pack_images(data), separators=(",", ":")).replace("</", "<\\/")
     fonts = sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css"))
     return (HTML_TEMPLATE
@@ -10507,7 +10510,7 @@ function icon(name){ return ICON[name]||''; }
 
 // ---- external link helpers ----
 const RSI='https://robertsspaceindustries.com';
-const wikiURL = name => 'https://starcitizen.tools/'+encodeURIComponent((name||'').replace(/ /g,'_'));
+const wikiURL = name => 'https://starcitizen.tools/'+encodeURIComponent((((DATA&&DATA.WIKI)||{})[name]||name||'').replace(/ /g,'_'));
 const citizenURL = h => `${RSI}/citizens/${encodeURIComponent(h||'')}`;
 const orgURL = sid => `${RSI}/orgs/${encodeURIComponent(sid||'')}`;
 function link(url, txt, cls){ return url ? `<a href="${url}" target="_blank" rel="noopener" class="${cls||''}">${txt}</a>` : txt; }
