@@ -138,3 +138,14 @@ class WikiSearchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GunMarkLogoTests(unittest.TestCase):
+    def test_asd_uses_the_mark_on_the_gun(self):
+        import base64
+        import sc_stats
+        uri = sc_stats._man_logo("Associated Sciences & Development")
+        self.assertTrue(uri.startswith("data:image/png;base64,"))
+        png = base64.b64decode(uri.split(",", 1)[1])
+        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")   # cut from the game's decal sheet
+
