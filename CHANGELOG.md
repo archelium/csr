@@ -5,18 +5,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
-## [Unreleased]
-
-### Fixed
-- **5.0 guns had no maker logo or picture.** The Model-K2 Rifle showed a bare card. Makers
-  now come from the game files: the Model-K2 shows the ASD logo, 16 blueprints gain a maker.
-  Gun pictures also try the wiki's own name for the gun (the Model-K2 is its Model-K2 DMR).
-
-
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the ten 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the eleven 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 30 MB with the ship models.
@@ -41,7 +33,10 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   - **Maps:** SYSTEM, LOCAL and SURFACE. The map follows your system and switches view by
     where you are. SURFACE draws the planet flat with places you've flown near on 5.0.
     Missions are pinned where their objectives point. A picked QT route shows its fuel,
-    then its name and a line once the drive spools.
+    then its name and a line once the drive spools. Lagrange points, transit points,
+    breaker stations, comm arrays and other QT points come from the game files.
+  - **Quantum:** YOU moves along the route during a jump. A cut-short jump leaves a ≈ YOU
+    marker where you dropped out.
   - **Missions:** objectives with their state, giver, standing, rep and blueprint chips.
     Finished, failed and abandoned contracts leave the list.
   - **Notices** show once, then stay in the bell and on FEED. Party invites, friend
@@ -81,7 +76,7 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - **CSR lives in the tray.** No console window. Click the icon for the dashboard,
   right-click for Refresh logs, Start with Windows, Open log, Open data folder and Quit.
   Starting CSR again opens the running one.
-- **5.0 item names from the game files** for items the wiki doesn't list yet.
+- **5.0 item names and makers from the game files** for items the wiki doesn't list yet.
 - **Pictures for 116 more blueprints**, some loaded from
   [xparrow-lite](https://xparrow-lite.pages.dev) while you view the page.
 
@@ -103,7 +98,22 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.11] — 2026-12-22
+
+### Added
+- **Nyx QT points on the map.** Glaciem transit points Alpha, Bravo and Charlie and the ten
+  named breaker stations (BRK-127 and up), read from the game files. The unnamed QV Breaker
+  and QV Extraction Stations show as small dots. Breaker stations that sit together share a
+  label.
+- **Stanton and Pyro QT points.** CRU-L2 and CRU-L3, and Pyro's 25 Lagrange points, which
+  also show on the planet's LOCAL view. Comm arrays, mining bases, Pyro clusters and RAB/RMB
+  points show as small dots with the name on hover.
+- **Your ship moves during quantum.** YOU slides along the QT route as the jump goes, from the
+  game's remaining distance. Flown part solid, the rest dashed, with the % on the label.
+- **≈ YOU after a cut-short jump.** A cancelled or interrupted jump leaves a hollow marker
+  where you dropped out. It stays through a relog until the game names a new place, you jump
+  again or you change system. A jump without a destination name is matched to a place by
+  its length.
 
 ### Fixed
 - **Tablets and phones showed the outline hologram.** The tablet link didn't serve the ship
@@ -116,22 +126,9 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   "QT → PSS Alpha" label, on the side away from the sun, and its small station label steps
   aside. The full QT line with the ETA moved to the list beside the map. At a gateway the
   YOU label sits above the marker, clear of the gateway's own label.
-
-### Added
-- **Nyx QT points on the map.** Glaciem transit points Alpha, Bravo and Charlie and the ten
-  named breaker stations (BRK-127 and up), read from the game files. The unnamed QV Breaker
-  and QV Extraction Stations show as small dots. Breaker stations that sit together share a
-  label.
-- **Stanton and Pyro QT points.** CRU-L2 and CRU-L3, and Pyro's 25 Lagrange points, which
-  also show on the planet's LOCAL view. Comm arrays, mining bases, Pyro clusters and RAB/RMB
-  points show as small dots with the name on hover.
-
-- **Your ship moves during quantum.** YOU slides along the QT route as the jump goes, from the
-  game's remaining distance. Flown part solid, the rest dashed, with the % on the label.
-- **≈ YOU after a cut-short jump.** A cancelled or interrupted jump leaves a hollow marker
-  where you dropped out. It stays through a relog until the game names a new place, you jump
-  again or you change system. A jump without a destination name is matched to a place by
-  its length.
+- **5.0 guns had no maker logo or picture.** The Model-K2 Rifle showed a bare card. Makers
+  now come from the game files: the Model-K2 shows the ASD logo, 16 blueprints gain a maker.
+  Gun pictures also try the wiki's own name for the gun (the Model-K2 is its Model-K2 DMR).
 
 ## [2.0.0-beta.10] — 2026-12-22
 
