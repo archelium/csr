@@ -143,10 +143,12 @@ def main():
         return {"state": "live", "reason": "", "snapshot": snap, "events": [{"t": time.time(), "type": e} for e in evs]}
 
     class H(http.server.BaseHTTPRequestHandler):
-        def _send(self, code, body, ctype="application/json; charset=utf-8"):
-            b = body.encode("utf-8")
+        def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
+            b = body.encode("utf-8") if isinstance(body, str) else body
             self.send_response(code)
             self.send_header("Content-Type", ctype)
+            for k, v in (extra or {}).items():
+                self.send_header(k, v)
             self.send_header("Content-Length", str(len(b)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -169,6 +171,10 @@ def main():
             elif p.path == "/api/telemetry/ship":
                 body = sc_stats.tlm_api_get(self.path, None, None, None)
                 self._send(404, "{}") if body is None else self._send(200, body)
+            elif p.path == "/api/telemetry/mesh":
+                blob = sc_stats.tlm_mesh(self.path)
+                self._send(404, "{}") if blob is None else self._send(200, blob, "application/octet-stream",
+                                                                       {"Content-Encoding": "gzip"})
             elif p.path == "/frame":
                 held["name"] = urllib.parse.parse_qs(p.query).get("name", [held["name"]])[0]
                 self._send(200, json.dumps({"frame": held["name"]}))

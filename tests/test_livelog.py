@@ -39,7 +39,7 @@ class StateTests(unittest.TestCase):
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
                                    "me", "deaths", "surface"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0})
-        self.assertEqual(st["qt"], {"target": None, "fuel": None, "t": None})
+        self.assertEqual(st["qt"], sc_livelog.QT_NONE)
         self.assertIsNone(st["me"])
         self.assertEqual(st["notices"], [])
         self.assertEqual(st["blueprints"], 0)
@@ -381,13 +381,36 @@ class LiveTests(unittest.TestCase):
         s.feed(TS + f"[Notice] <Player Selected Quantum Target - Local> {ship}OnPlayerSelectedQuantumTarget|"
                "Player has selected point Orison_LOC as their destination, routing locally "
                "[Team_CGP4][QuantumTravel]", 3)
-        self.assertEqual(s.state()["qt"], {"target": "Orison", "fuel": None, "t": 3})
+        self.assertEqual(s.state()["qt"], dict(sc_livelog.QT_NONE, target="Orison", id="Orison_LOC", t=3))
         s.feed(TS + f"[Notice] <Calculate Route> {ship}CalculateRoute|Successfully calculated route to Orison_LOC "
                "fuel estimate 338.661255 [Team_CGP4][QuantumTravel]", 3)
         self.assertEqual(s.state()["qt"]["fuel"], 338.661255)
         s.feed(TS + f"[Notice] <Calculate Route> {ship}CalculateRoute|Successfully calculated route to "
                "PartyMemberMarker_555 fuel estimate 12.5 [Team_CGP4][QuantumTravel]", 4)
-        self.assertEqual(s.state()["qt"], {"target": "PartyMemberMarker_555", "fuel": 12.5, "t": 4})
+        self.assertEqual(s.state()["qt"], dict(sc_livelog.QT_NONE, target="PartyMemberMarker_555", id="PartyMemberMarker_555", fuel=12.5, t=4))
+
+    def test_qt_route_50(self):
+        """5.0: numeric id only, start location, surface end."""
+        s = sc_livelog.LogState()
+        nav = "[ItemNavigation][CL][21808] | NOT AUTH | RSI_Galaxy_1011791478402[1011791478402]|CSCItemNavigation::"
+        for ln in ("[Notice] <Player Selected Quantum Target - Local> " + nav + "OnPlayerSelectedQuantumTarget|Player has "
+                   "selected point 990902384811 as their destination, routing locally [Team_CGP4][QuantumTravel]",
+                   "[Notice] <Calculate Route> " + nav + "CalculateRoute|Projected Start Location is Nyx I for route to "
+                   "destination 990902384811 [Team_CGP4][QuantumTravel]",
+                   "[Notice] <Calculate Route!> " + nav + "CalculateRoute|Adding surface location 990902384811 to end of "
+                   "route. New final index 1 [Team_CGP4][QuantumTravel]",
+                   "[Notice] <Calculate Route> " + nav + "CalculateRoute|Successfully calculated route to 990902384811 "
+                   "fuel estimate 129.052414 [Team_CGP4][QuantumTravel]"):
+            s.feed(TS + ln, 7)
+        self.assertEqual(s.state()["qt"], {"target": "990902384811", "id": "990902384811", "fuel": 129.052414,
+                                           "surface": True, "from": "Nyx I", "t": 7})
+        # a new pick replaces it; lines for another id don't leak in
+        s.feed(TS + "[Notice] <Player Selected Quantum Target - Local> " + nav + "OnPlayerSelectedQuantumTarget|Player "
+               "has selected point 990840585964 as their destination, routing locally [Team_CGP4][QuantumTravel]", 9)
+        s.feed(TS + "[Notice] <Calculate Route!> " + nav + "CalculateRoute|Adding surface location 111 to end of route. "
+               "New final index 1 [Team_CGP4][QuantumTravel]", 9)
+        q = s.state()["qt"]
+        self.assertEqual((q["id"], q["surface"], q["from"], q["fuel"], q["t"]), ("990840585964", False, None, None, 9))
 
     def test_places_history(self):
         s = sc_livelog.LogState(place_name=lambda code: {"A_1": "Alpha"}.get(code))

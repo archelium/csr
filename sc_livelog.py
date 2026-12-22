@@ -83,6 +83,8 @@ CORPSE_CLS_RE = re.compile(r"Item '[^']*? - Class\(([^)]+)\)")
 MARKER_RE = re.compile(r"(Streamed in|Streaming out) party marker id \d+\. TrackedEntityId: (\d+)")
 QT_SEL_RE = re.compile(r"Player has selected point (\S+) as their destination")
 QT_ROUTE_RE = re.compile(r"Successfully calculated route to (\S+) fuel estimate ([\d.]+)")
+QT_SURF_RE = re.compile(r"Adding surface location (\S+) to end of route")
+QT_FROM_RE = re.compile(r"Projected Start Location is (.+?) for route to destination (\S+)")
 OBJ_RE = re.compile(r"^(New Objective|Objective Complete|Objective Withdrawn|Objective Failed):\s*(.+)$")
 OBJ_STATE = {"New Objective": "active", "Objective Complete": "complete",
              "Objective Withdrawn": "withdrawn", "Objective Failed": "failed"}
@@ -158,6 +160,11 @@ def title_match(shared, name):
     return re.fullmatch(".+?".join(re.escape(p) for p in parts), name) is not None
 
 
+# QT route the player picked. 5.0 logs only a numeric id for the destination: the name comes from the
+# telemetry stream once the jump starts. surface: the route ends on a planet's surface. from: start location.
+QT_NONE = {"target": None, "id": None, "fuel": None, "surface": False, "from": None, "t": None}
+
+
 class LogState:
     """State built from Game.log lines fed in order."""
 
@@ -169,7 +176,7 @@ class LogState:
         self._st = {"place": None, "jurisdiction": None, "armistice": None, "notices": [], "contracts": [],
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
-                    "qt": {"target": None, "fuel": None, "t": None}, "places": [], "me": None, "deaths": [],
+                    "qt": dict(QT_NONE), "places": [], "me": None, "deaths": [],
                     "surface": {}}
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
@@ -178,6 +185,10 @@ class LogState:
         self._near = set()        # party markers streamed in
         self._qt_code = None      # raw quantum target, to pair the route line with it
         self._corpse = (None, False)  # (second of the current corpse burst, already counted as yours)
+
+    def _qt_new(self, code, t):
+        self._qt_code = code
+        return dict(QT_NONE, target=self._place_name(code) or code, id=code, t=t)
 
     def state(self):
         s = self._st
@@ -264,14 +275,24 @@ class LogState:
             m = QT_SEL_RE.search(line)
             if m:
                 self._qt_code = m.group(1)
-                s["qt"] = {"target": self._place_name(m.group(1)) or m.group(1), "fuel": None, "t": t}
+                s["qt"] = self._qt_new(m.group(1), t)
+            return
+        if "Projected Start Location is" in line:
+            m = QT_FROM_RE.search(line)
+            if m and m.group(2) == self._qt_code:
+                s["qt"]["from"] = m.group(1).strip()
+            return
+        if "Adding surface location" in line:
+            m = QT_SURF_RE.search(line)
+            if m and m.group(1) == self._qt_code:
+                s["qt"]["surface"] = True
             return
         if "Successfully calculated route" in line:
             m = QT_ROUTE_RE.search(line)
             if m:
                 if m.group(1) != self._qt_code:
                     self._qt_code = m.group(1)
-                    s["qt"] = {"target": self._place_name(m.group(1)) or m.group(1), "fuel": None, "t": t}
+                    s["qt"] = self._qt_new(m.group(1), t)
                 s["qt"]["fuel"] = float(m.group(2))
             return
         if "Handle[" in line and "login" in line.lower():

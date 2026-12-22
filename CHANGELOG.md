@@ -5,6 +5,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [2.0.0-beta.9] — 2026-12-22
+
+### Added
+- **Real ship models in Holo Bay.** The hologram draws your ship from the game's own
+  exterior model, about 20,000 triangles, on the GPU. Devices without WebGL keep the
+  outline hologram. If the browser drops the GPU context, Kestrel shows the outline until
+  it's back.
+- **Air you can't miss.** A wide AIR band replaces the small lamp: CABIN AIR in the cockpit,
+  AIR in the suit panel, on top of the phone card. Green when breathable, amber while
+  pressure drops or rises (VENTING, REPRESSURISING), red with "helmet on" when there's none.
+  Losing air flashes the band and the panel edge and pops a toast. On the tablet the band
+  also takes the top strip until the air is back.
+- **Heart rate beats.** The HEART tile is an ECG that beats at your real rate. The bpm in the
+  YOU header and on the phone band beats too. Colour by rate: LOW up to 49, REST 50-99,
+  UP 100-139, HIGH 140-169, MAX 170 and up.
+- Reduced motion in your device settings stops the flashing, beating and scrolling. Colours
+  and text still change.
+- **The map follows you.** It switches system when you jump. SYSTEM in open space and
+  during quantum, LOCAL near a station, moon or planet, SURFACE when you land, walk on a
+  planet or fly in its air (if CSR knows places there). Same on the main map, NAV and the
+  phone. A tap holds until you move on.
+- **QT route on the map.** Picking a destination shows QT ROUTE SET with the fuel estimate in
+  NAV and on the map, plus "surface" when it ends on a planet. 5.0 logs no name for it.
+  Once the drive spools, Kestrel names it from the game, counts down the ETA and draws a line
+  to it. The route clears when the jump ends, when you pick another, or after 30 min.
+- **Missions on the SURFACE map.** A mission whose objective names a place you've flown near,
+  like "Recover Lockbox from Warrior's Pride Depot", gets its number on that place. The
+  mission list shows the place and planet.
+
+### Fixed
+- **Kestrel missed hits in combat.** The game flashes its hit light for a second or two.
+  TAKING HITS now stays up 4 s after the last flash.
+- **No shield ripple when shields wore down.** Shields drop about 1% a hit. The hologram
+  now ripples from the side that lost 0.5% or more, and on every new hit.
+
 ## [2.0.0-beta.8] — 2026-12-22
 
 ### Fixed
