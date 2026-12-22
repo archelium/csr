@@ -98,7 +98,7 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.12] — 2026-12-22
 
 ### Fixed
 - **"Disconnected (code 30076)" on every load-in.** That's the game closing its own menu
