@@ -258,8 +258,8 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   FOIP, VR & Head Tracking: gear, doors, locks, lights, wings, NAV/SCM, quantum, ping,
   hail, ATC, power, IFCS, set mode. On foot: mobiGlas, starmap, helmet, flashlight,
   visor wipe and emotes. A key reads "sent" until the game shows the change.
-  Self-destruct, eject and emergency exit need a 2 s hold. Self-destruct shows the
-  ship's countdown and CANCEL. CSR only passes on these keys, nothing else.
+  Self-destruct, eject and emergency exit have a cover: tap to open, tap again to send.
+  During a self-destruct the screen flashes red and the key becomes CANCEL. CSR only passes on these keys, nothing else.
 - **Tablet & phone access** is off by default. Click **Kestrel K-7** at the top of the
   sidebar to turn it on and get a QR code and a private link on port 7890-7899. It serves
   Kestrel only and works on your LAN only.

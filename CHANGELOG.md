@@ -14,9 +14,10 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
   flashlight, visor wipe and 34 emotes on foot.
   - A key reads "sent" until the stream shows the change, "no effect" after 5 s. Wings,
     ping, hail, ATC and quantum just flash "sent".
-  - Self-destruct, eject and emergency exit need a 2 s hold. Self-destruct shows the
-    ship's countdown with CANCEL. The game sends no countdown, so Kestrel only shows one
-    it started.
+  - Self-destruct, eject and emergency exit have a cover. The first tap opens it, a
+    second tap within 4 s sends. During a self-destruct the screen flashes red and the
+    key turns into CANCEL with the seconds left. The game sends no countdown, so
+    Kestrel only shows one it started.
   - With Game Telemetry Actions off, a key reads "actions off" and says where to turn it on.
   - A key whose state the ship doesn't send (Galaxy VTOL) just flashes "sent".
   - CSR passes on the deck's own keys only.

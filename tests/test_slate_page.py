@@ -86,11 +86,13 @@ class PageTests(unittest.TestCase):
         for gone in ("v_exit", "v_set_missile_mode", "MISSILES:"):
             self.assertNotIn(gone, sc_slate.SLATE_JS)
 
-    def test_danger_keys_hold(self):
+    def test_danger_keys_cover(self):
         js = sc_slate.SLATE_JS
         for k in ("eject:{", "destr:{", "emexit:{"):
             self.assertRegex(js, re.escape(k) + r"[^}]*kind:'guard'")
-        self.assertIn("},2000)", js)                    # the 2 s hold
+        self.assertIn("COVER_MS=4000", js)               # first tap opens the cover, second within 4 s sends
+        self.assertIn("function guardTap", js)
+        self.assertIn("sdflash", js + sc_slate.SLATE_CSS)
         self.assertIn("function sdCancel", js)
 
     def test_deck_per_ship_keys(self):

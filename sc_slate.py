@@ -1254,9 +1254,15 @@ body{background:#07090a!important}
 .btn.armed{background:linear-gradient(#6b1f2a,#3a0e14)!important;color:#fff!important;box-shadow:0 0 14px var(--r)!important}
 /* deck keys: 2 s hold fills from the left, pending states after a press */
 .btn.split.ping .seg{gap:2px}.btn.split.ping .seg.on{background:linear-gradient(#5a4210,#2a1d06);color:#ffe2a8;box-shadow:inset 0 0 10px rgba(255,179,71,.45)}
-.btn.guard::before{content:"";position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--r);transform:scaleX(0);transform-origin:left;pointer-events:none}
-.btn.guard.armed::before{transform:scaleX(1);transition:transform 2s linear}
-.btn.guard{touch-action:none;user-select:none;-webkit-user-select:none}
+/* danger keys: striped cover; open = red, CONFIRM; during a self-destruct the key is CANCEL */
+.btn.guard{user-select:none;-webkit-user-select:none}
+.btn.guard.open{background:linear-gradient(#b3122d,#5a0812)!important;border-color:#ff2d43!important;color:#fff!important;box-shadow:0 0 18px rgba(255,45,67,.7)!important;animation:sdpulse .6s infinite}
+.btn.guard.open .bl{font-size:13px;font-weight:700;letter-spacing:.16em}.btn.guard.open small{color:#ffd0d6!important}
+.btn.guard.sdact{background:linear-gradient(#e8f6ff,#9fd2de)!important;border-color:#fff!important;color:#5a0812!important;box-shadow:0 0 22px rgba(255,255,255,.7)!important}
+.btn.guard.sdact .bl{font-size:15px;font-weight:800;letter-spacing:.18em}.btn.guard.sdact small{color:#5a0812!important;font-weight:700}
+.sdflash{position:fixed;inset:0;z-index:58;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,30,50,.12),rgba(255,30,50,.45));box-shadow:inset 0 0 120px 30px rgba(255,20,40,.8);animation:sdflash 1s infinite}
+@keyframes sdflash{0%,100%{opacity:.25}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.sdflash{animation:none;opacity:.7}.btn.guard.open{animation:none}}
 .btn.p-sent small,.btn .seg.sent small{color:#eafcff!important}
 .btn.p-sent{border-color:#5bd1e6!important;box-shadow:inset 0 0 10px rgba(91,209,230,.35)}
 .btn.p-ok{animation:flash .35s;border-color:var(--g)!important}
@@ -2230,7 +2236,7 @@ function fig(){
    quantum can't be confirmed from the stream: they flash "sent". */
 let STATE={master:null,gear:null,vtol:null,wings:null,doors:null,locks:null,lights:null,coupled:null,power:null,nv:null};
 /* keys per ship and seat (S: ship data, eject from the game's seat records). tog keys light from the stream's state.
-   act: the game action. Guard keys need a 2 s hold. */
+   act: the game action. Guard keys have a cover: the first tap opens it, a second tap within 4 s sends. */
 const BTN={
  qt:{icon:'i-qt',l:'QUANTUM',kind:'mom',s:'spool · jump',act:'v_toggle_qdrive_engagement',need:c=>c.sys&&(c.sys.qd||[]).length>0},
  gear:{icon:'i-gear',l:'GEAR',kind:'tog',st:'gear',on:'down',off:'up',act:'v_toggle_landing_system'},
@@ -2282,7 +2288,11 @@ function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id)
  if(b.kind==='ping')return `<div class="btn cut split ping"><button class="seg ${P?'p-'+P.ph:''}" data-id="ping">${ic(b.icon,'ic sm')}PING<small>${esc(ps||b.s)}</small></button><button class="seg ${AP.on?'on':''}" data-auto="ping">AUTO<small>${apLabel()}</small></button></div>`;
  if(P)cls+=' p-'+P.ph;
  if(b.kind==='tog'){const on=STATE[b.st];if(on)cls+=' lit';sub=ps||(on==null?'—':on?b.on:b.off);return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
- if(b.kind==='guard'){cls+=' guard';sub=ps||(b.id==='destr'?`hold 2 s · ${(CAPS().sys||{}).selfDestruct} s timer`:'hold 2 s')}
+ if(b.kind==='guard'){
+  if(b.id==='destr'&&SD)return `<button class="btn cut guard sdact" data-id="destr">${ic(b.icon)}<span class="bl">CANCEL</span><small>${sdLeft()} s · tap to stop</small></button>`;
+  const open=COVER.id===b.id&&Date.now()<COVER.until;
+  cls+=' guard'+(open?' open':'');
+  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${open?'CONFIRM':b.l}</span><small>${esc(ps||(open?'tap again · '+b.l.toLowerCase():b.id==='destr'?`cover · ${(CAPS().sys||{}).selfDestruct} s timer`:'cover · tap to open'))}</small></button>`}
  else sub=ps||b.s||'';
  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
 function deckHtml(cells){const D=buildDeck(cells);let h='';
@@ -2292,18 +2302,22 @@ function deckHtml(cells){const D=buildDeck(cells);let h='';
  h+=D.list.map(btnHtml).join('');
  if(D.info)h+=`<div class="deckinfo" style="grid-column:1/-1">${D.info}</div>`;
  return h}
-/* tap keys send on click; guard keys send after a 2 s hold (let go early to cancel) */
+/* tap keys send on click. Guard keys: first tap opens the cover, a second tap within 4 s sends,
+   during a self-destruct countdown the key is CANCEL. */
 function bindDeck(root){
  root.querySelectorAll('[data-id]').forEach(el=>{const id=el.dataset.id,b=BTN[id];if(!b&&!/^em-/.test(id))return;
-  if(b&&b.kind==='guard'){let tm=null;const stop=()=>{if(tm){clearTimeout(tm);tm=null}el.classList.remove('armed')};
-   el.onpointerdown=e=>{e.preventDefault();stop();el.classList.add('armed');tm=setTimeout(()=>{tm=null;el.classList.remove('armed');press(id)},2000)};
-   el.onpointerup=el.onpointerleave=el.onpointercancel=stop;el.onclick=e=>e.stopPropagation();return}
+  if(b&&b.kind==='guard'){el.onclick=e=>{e.stopPropagation();guardTap(id)};return}
   el.onclick=e=>{e.stopPropagation();press(id)}});
  root.querySelectorAll('[data-mm]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('mm-'+el.dataset.mm)});
  root.querySelectorAll('[data-auto]').forEach(el=>el.onclick=e=>{e.stopPropagation();autoPingStep()});
  root.querySelectorAll('[data-op]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('op-'+el.dataset.op)})}
 function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:'';bindDeck(d)}
-const PEND={},LOCKT={},AP={on:false,next:0,until:0,every:3000};let SD=null,EMOPEN=false;
+const PEND={},LOCKT={},AP={on:false,next:0,until:0,every:3000},COVER={id:null,until:0},COVER_MS=4000;let SD=null,EMOPEN=false;
+function guardTap(id){const now=Date.now();
+ if(id==='destr'&&SD){sdCancel();return}
+ if(COVER.id===id&&now<COVER.until){COVER.id=null;press(id);return}
+ COVER.id=id;COVER.until=now+COVER_MS;deckRedraw();setTimeout(()=>{if(COVER.id===id&&Date.now()>=COVER.until){COVER.id=null;deckRedraw()}},COVER_MS+50)}
+function sdLeft(){return SD?Math.max(0,Math.ceil((SD.until-Date.now())/1000)):0}
 /* key id -> [action, how to read the confirming state or null] */
 function keyAct(id){if(id.startsWith('mm-'))return [id==='mm-nav'?'v_master_mode_set_nav':'v_master_mode_set_scm',()=>STATE.master];
  if(id.startsWith('op-')){const o=OPACT[id.slice(3)];return o?[o[0],()=>MODEL.opMode]:null}
@@ -2323,7 +2337,7 @@ function press(id){
     const off=st==='ACTIONS_OFF'||st==='REFUSED';
     P.ph='err';P.msg=off?'actions off':st==='NO_GAME'||st==='OFFLINE'?'no game':st==='FILTERED'?'blocked in game':st==='NOT_ALLOWED'?'not allowed':'failed';
     if(off)toast('i-bell','tip',ACTS_OFF,true);setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},4000);deckRedraw();return}
-   if(id==='destr'){SD={until:now+1000*((CAPS().sys||{}).selfDestruct||60)};sdBar()}
+   if(id==='destr'){SD={until:now+1000*((CAPS().sys||{}).selfDestruct||60)};sdBar();deckRedraw()}
    if(!P.read){P.ph='ok';setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},1200);deckRedraw()}})}
 /* each poll: a pending key is confirmed when its state moves, or reads "no effect" after 5 s */
 function settle(){const now=Date.now();let ch=false;
@@ -2341,15 +2355,18 @@ function emoteMenu(){let m=$('#emoteMenu');if(!EMOPEN||!foot){if(m)m.remove();EM
  m.querySelector('[data-x]').onclick=()=>{EMOPEN=false;emoteMenu()};bindDeck(m)}
 /* self-destruct: the game shows no countdown in the stream, so Kestrel runs the ship's timer when it
    started it. CANCEL sends the same action again. */
-function sdBar(){let el=$('#sdBar');if(!SD){if(el)el.remove();return}
- const left=Math.ceil((SD.until-Date.now())/1000);if(left<=0){SD=null;if(el)el.remove();return}
+function sdBar(){let el=$('#sdBar'),fl=$('#sdFlash');
+ const left=sdLeft();if(SD&&left<=0)SD=null;
+ if(!SD){if(el)el.remove();if(fl)fl.remove();deckRedraw();return}
+ if(!fl){fl=document.createElement('div');fl.id='sdFlash';fl.className='sdflash';document.body.appendChild(fl)}
+ {const k=document.querySelector('#deck [data-id="destr"] small');if(k)k.textContent=left+' s · tap to stop'}
  if(!el){el=document.createElement('div');el.id='sdBar';el.className='sdbar';document.body.appendChild(el)}
  el.innerHTML=`<span>SELF-DESTRUCT</span><b>${left} s</b><button class="btn cut sdbtn" data-sd="1">CANCEL<small>tap</small></button>`;
  el.querySelector('[data-sd]').onclick=()=>sdCancel()}
-function sdCancel(){if(!SD)return;const was=SD;SD=null;sdBar();
+function sdCancel(){if(!SD)return;const was=SD;SD=null;sdBar();deckRedraw();
  fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'v_self_destruct'})})
   .then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){SD=was;sdBar();toast('i-bell','tip','Cancel not sent. Cancel in game.',true)}})}
-setInterval(()=>{if(SD)sdBar()},250);
+setInterval(()=>{if(SD||$('#sdFlash'))sdBar()},250);
 /* auto-ping: tapping AUTO cycles off, every 3 s, 2 s, 1 s. Presses PING while you sit in the pilot seat and this page is open.
    Off when you leave the seat, the stream stops or after 10 min. The game's own ping
    cooldown still applies, and pinging shows your position. */
