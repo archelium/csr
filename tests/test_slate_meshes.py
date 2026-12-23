@@ -75,5 +75,63 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(q[2] * 4095, 8)
 
 
+def tiny_gltf(td, name, nodes):
+    """nodes: [(name, translation, children, has_mesh)] with one unit triangle mesh"""
+    import json as _j
+    import struct as _s
+    data = _s.pack("<9f", 0, 0, 0, 1, 0, 0, 0, 1, 0) + _s.pack("<3H", 0, 1, 2) + b"\0\0"
+    open(os.path.join(td, name + ".bin"), "wb").write(data)
+    g = {"buffers": [{"uri": name + ".bin", "byteLength": len(data)}],
+         "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 36}, {"buffer": 0, "byteOffset": 36, "byteLength": 6}],
+         "accessors": [{"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+                       {"bufferView": 1, "componentType": 5123, "count": 3, "type": "SCALAR"}],
+         "meshes": [{"name": "hull", "primitives": [{"attributes": {"POSITION": 0}, "indices": 1}]}],
+         "nodes": []}
+    for nm, t, kids, mesh in nodes:
+        n = {"name": nm, "translation": list(t), "children": kids}
+        if mesh:
+            n["mesh"] = 0
+        g["nodes"].append(n)
+    p = os.path.join(td, name + ".gltf")
+    open(p, "w").write(_j.dumps(g))
+    return p
+
+
+class AssembleTests(unittest.TestCase):
+    def test_affine_inverse(self):
+        m = [[0, -2, 0, 5], [2, 0, 0, -1], [0, 0, 2, 3], [0, 0, 0, 1]]
+        r = B.matmul(B.affine_inv(m), m)
+        for i in range(4):
+            for j in range(4):
+                self.assertAlmostEqual(r[i][j], 1.0 if i == j else 0.0)
+
+    def test_parts_land_on_helpers(self):
+        with tempfile.TemporaryDirectory() as td:
+            main = B.Gltf(tiny_gltf(td, "main", [("body", (0, 0, 0), [1, 2], True), ("hardpoint_rear", (0, 0, -4), [], False),
+                                                ("AAsus_wheel_FL", (1, -1, 2), [], False)]))
+            rear = B.Gltf(tiny_gltf(td, "rear", [("rear", (0, 0, 0), [], True)]))
+            # the wheel model keeps its tire away from the origin: only the piece's own frame counts
+            wheel = B.Gltf(tiny_gltf(td, "wheel", [("root", (0, 0, 0), [1], False), ("tire_fl", (7, 7, 7), [], True)]))
+            parts = [[-1, "hardpoint_rear", "rear.cga", None], [-1, "AAsus_wheel_FL", "wheel.cga", "tire_fl"],
+                     [-1, "no_such_helper", "rear.cga", None]]
+            tris, ok, skip = B.assemble(main, parts, [rear, wheel, rear])
+            self.assertEqual((ok, skip, len(tris)), (2, 1, 3))
+            self.assertEqual(tris[1][0], (0, 0, -4))     # rear module at the helper
+            self.assertEqual(tris[2][0], (1, -1, 2))     # tire piece at the wheel node, not at (7,7,7)
+
+    def test_model_key(self):
+        a = {"main": "x/GRIN_MXC.cga", "parts": [[-1, "hardpoint_rear", "x/GRIN_MFC_Rear.cga", None]]}
+        b = {"main": "x/GRIN_MXC.cga", "parts": [[-1, "hardpoint_rear", "x/GRIN_MTC_Rear.cga", None]]}
+        self.assertEqual(B.model_key("x/a.cga"), "x/a.cga")
+        self.assertTrue(B.model_key(a).startswith("asm_GRIN_MXC.cga_"))
+        self.assertNotEqual(B.model_key(a), B.model_key(b))   # MFC and MTC get their own mesh
+        self.assertEqual(B.model_key(a), B.model_key(json_roundtrip(a)))
+
+
+def json_roundtrip(o):
+    import json as _j
+    return _j.loads(_j.dumps(o))
+
+
 if __name__ == "__main__":
     unittest.main()
