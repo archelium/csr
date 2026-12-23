@@ -37,7 +37,7 @@ class StateTests(unittest.TestCase):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
-                                   "me", "deaths", "surface"})
+                                   "me", "me_id", "deaths", "surface"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
         self.assertIsNone(st["me"])
@@ -431,6 +431,16 @@ class LiveTests(unittest.TestCase):
         self.feed(kill(killer="Pilot_Me"))
         self.feed(kill(killer="pilot_me"))
         self.assertEqual([k["by_me"] for k in self.s.state()["kills"]], [False, True, False])
+
+    def test_kill_of_my_ship(self):
+        # LIVE 5.0 HOTFIX, 2026-12-23: Glory111 destroyed the player's Galaxy (owner = their geid)
+        self.feed(TS + "[Notice] <AccountLoginCharacterStatus_Character> Character: createdAt 1 - updatedAt 2 - "
+                       "geid 204821712526 - accountId 5412430 - name archelium - state STATE_CURRENT ")
+        self.feed(kill(cls="RSI_Galaxy_1011791478402", owner="204821712526", reason="SelfDestruct", killer="Glory111"))
+        self.feed(kill(cls="DRAK_Corsair_1019801627820", owner="865517870165", killer="Glory111"))
+        k = self.s.state()["kills"]
+        self.assertEqual([x["mine"] for x in k], [True, False])
+        self.assertEqual(self.s.state()["me_id"], "204821712526")
 
     def _death(self, victim, killer):
         return (TS + f"[Notice] <Actor Death> CActor::Kill: '{victim}' [1] in zone 'SHIP_A_555' killed by "

@@ -519,6 +519,7 @@ main{overflow-x:hidden}
 #app .gunneronly,#app .evaonly{display:none}
 #app.gunner .gunneronly{display:block}
 #app.gunner .pilotonly{display:none}
+.krow.mine .kn b,.krow.mine .kst{color:#ff5468}.krow.mine{box-shadow:inset 3px 0 0 #ff5468}#cLog .mine,#cLog .mine b{color:#ff5468}em.mine,#cLog .mine em{color:#ff5468;font-style:normal;font-weight:700}
 .gflt{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 10px;margin:2px 0 8px;padding-bottom:6px;border-bottom:1px solid #163a48}.gflt .kv b{font-size:15px}.gflt .kv.q{grid-column:1/-1;color:#b58cff}
 #app.eva .evaonly{display:flex}
 #app.onfoot .ann{display:none}
@@ -2147,7 +2148,7 @@ function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{
  const ms=S.missiles||0;
  $('#cCm').innerHTML=`<div class="sub">COUNTERMEASURES</div><div class="cmx"><span>DECOY</span><b>${CM.decoy??'—'}</b></div><div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<8?'lo':''}">${CM.noise??'—'}</b></div>`
   +(ms?`<div class="sub" style="margin-top:6px">MISSILES <em>loadout</em></div><div class="msl">${Array.from({length:Math.min(ms,12)},()=>'<i></i>').join('')}</div><div class="note2">${ms} on the racks · not tracked live</div>`:'');
- $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span><b>${esc(x.killer||'Unknown')}</b> destroyed a ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>No ships destroyed nearby</span>');
+ $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span${x.mine?' class="mine"':''}><b>${esc(x.killer||'Unknown')}</b> destroyed ${x.mine?'<em>your</em>':'a'} ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>No ships destroyed nearby</span>');
  cviewHead()}
 function defense(){
  let bubble=((SH().caps||{}).sys||{}).faces!=='Quadrant';
@@ -2866,13 +2867,13 @@ function silo(k,w,h){const S=SHAPE[k];if(!S)return ic('t-ship','ic');const sc=Ma
 function baseCls(c){return String(c||'').replace(/_\d+$/,'').replace(/_(PU_)?AI(_.*)?$/i,'')}
 const isShipId=n=>/^[A-Z]{3,4}_\w+_\d{6,}$/.test(n||'');
 function pplShips(){const e=$('#pplShips');if(!e)return;const G=MODEL.log||{},K=(G.kills||[]).slice().reverse();
- const n={you:0,other:0,crash:0};K.forEach(r=>{if(r.reason==='Collision')n.crash++;else if(r.by_me)n.you++;else n.other++});
+ const n={you:0,other:0,crash:0};K.forEach(r=>{if(r.reason==='Collision')n.crash++;else if(r.by_me&&!r.mine)n.you++;else if(!r.by_me)n.other++});
  const ago=m=>m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min';
  e.innerHTML=`<div class="ph">SHIPS DESTROYED NEARBY<span class="r">this session · ${K.length}</span></div>`+(K.length?
   `<div class="ktal"><span class="you">BY YOU<b>${n.you}</b></span><span class="other">OTHERS<b>${n.other}</b></span><span class="crash">CRASHED<b>${n.crash}</b></span></div>
   <div class="kills">${K.map(r=>{const b=baseCls(r.cls);loadShip(b);const npc=/(^|_)AI(_|$)/i.test(r.cls||''),crash=r.reason==='Collision',lv=r.level>=2?2:1,m=Math.max(0,Math.round((Date.now()/1000-r.t)/60)),w=r.by_me?'you':'other',by=r.by_me?'you':isShipId(r.killer)?shipNameOf(baseCls(r.killer)):(r.killer||'unknown');
-   return `<div class="krow ${lv===2?'dst':'dis'}${m>10?' old':''}"><span class="sil">${silo(b,64,42)}</span>
-    <span class="kn"><b>${esc(shipNameOf(b))}</b><small>${npc?'NPC':'player ship'} · ${crash?'collision':'combat'}</small></span>
+   return `<div class="krow ${lv===2?'dst':'dis'}${m>10?' old':''}${r.mine?' mine':''}"><span class="sil">${silo(b,64,42)}</span>
+    <span class="kn"><b>${r.mine?'Your ':''}${esc(shipNameOf(b))}</b><small>${r.mine?'your ship':npc?'NPC':'player ship'} · ${crash?'collision':'combat'}</small></span>
     <span class="kst">${lv===2?'DESTROYED':'DISABLED'}</span>
     <span class="kby ${w}">${crash?'crashed':`${ic('i-kill','ic sm')}<b>${esc(by)}</b>`}</span>
     <span class="kt">${ago(m)}</span></div>`}).join('')}</div>`:'<div class="row unit">No ships destroyed nearby</div>');
@@ -3010,6 +3011,12 @@ const KEY=new URLSearchParams(location.search).get('k');
 function api(p){const u=new URL(p,location.href);if(KEY)u.searchParams.set('k',KEY);return u}
 function shipNameOf(c){const x=ALLSHIPS.find(a=>a.class===c)||(SHIPS[c]&&SHIPS[c].caps);return x&&x.name?x.name:String(c||'').replace(/_\d+$/,'').replace(/^[A-Z]{3,4}_/,'').replace(/_/g,' ')}
 function killRows(n){return(((MODEL.log||{}).kills)||[]).slice(-n).reverse()}
+const LOSTSEEN=new Set();let LOSTREADY=false;
+function lossAlerts(){const K=((MODEL.log||{}).kills)||[];
+ for(const k of K){if(!k.mine)continue;const id=k.t+'|'+k.cls;if(LOSTSEEN.has(id))continue;LOSTSEEN.add(id);
+  if(LOSTREADY&&Date.now()/1000-k.t<300){const who=k.reason==='Collision'?'Crashed':k.by_me?'Destroyed by you':'Destroyed by '+(isShipId(k.killer)?shipNameOf(baseCls(k.killer)):(k.killer||'unknown'));
+   toast('i-kill','SHIP LOST',`Your ${shipNameOf(baseCls(k.cls))}. ${who}.`)}}
+ if(MODEL.log)LOSTREADY=true}
 /* the map place an objective names ("Go to … above Aberdeen"): the most specific starmap name wins (station over moon over planet), then the last one.
    Positions aren't logged, so the marker sits on the named body. */
 const PRANK={station:3,lstation:3,city:3,gate:3,moon:2,planet:1};
@@ -3155,7 +3162,7 @@ function applyModel(){const M=MODEL,f=M.flight;
  sx('sWal',dW==null?'—':(dW>0?'+':dW<0?'−':'')+Math.abs(dW).toLocaleString('en-US'));sx('sBal',M.wallet==null?'—':big(Math.round(M.wallet)));
  sx('sFlown',FLOWN>=1000?(FLOWN/1000).toFixed(1)+' km':Math.round(FLOWN)+' m');sx('sBp',G.blueprints==null?'—':String(G.blueprints));
  sx('sDown',String(SESS.downed));sx('sDead',String(SESS.dead));sx('sResp',SESS.respawn?String(SESS.respawn):'—');sx('sSeat',String(SESS.seat));
- const nr=$('#mainNear');if(nr){const k=killRows(2);nr.innerHTML=k.length?k.map(x=>`<div class="line unit">${x.by_me?'You':esc(isShipId(x.killer)?shipNameOf(baseCls(x.killer)):(x.killer||'Unknown'))} destroyed a ${esc(shipNameOf(baseCls(x.cls)))} · ${agoMin(x.t)}</div>`).join(''):'<div class="line unit">No ships destroyed nearby</div>'}
+ const nr=$('#mainNear');if(nr){const k=killRows(2);nr.innerHTML=k.length?k.map(x=>`<div class="line unit">${x.by_me?'You':esc(isShipId(x.killer)?shipNameOf(baseCls(x.killer)):(x.killer||'Unknown'))} destroyed ${x.mine?'<em class="mine">your</em>':'a'} ${esc(shipNameOf(baseCls(x.cls)))} · ${agoMin(x.t)}</div>`).join(''):'<div class="line unit">No ships destroyed nearby</div>'}
 }
 const GUNHOLD={};
 function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const now=Date.now();
@@ -3169,7 +3176,7 @@ async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
-  applyModel();applyWeapons();countHits();settle();
+  applyModel();applyWeapons();countHits();lossAlerts();settle();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;

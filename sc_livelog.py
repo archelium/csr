@@ -22,6 +22,8 @@ VKILL_RE = re.compile(
     r"<Vehicle Destroyed> Vehicle '[^']+' \[(\d+)\] class '([^']+)' "
     r"\(owner player \[(\d+)\], driver \[\d+\]\) destroyed: reason \[(\w+)\] "
     r"level \[(\d+)\] -> \[(\d+)\] .*?killer '([^']*)' \[(\d+)\]")
+# your character id: the owner id on your ships' <Vehicle Destroyed> lines
+GEID_RE = re.compile(r"<AccountLoginCharacterStatus_Character> .*? geid (\d+) .*? name (\S+)")
 ACTOR_KILL_RE = re.compile(
     r"<Actor Death> CActor::Kill: '([^']+)' \[\d+\] in zone '([^']*)' "
     r"killed by '([^']+)' \[\d+\] using '([^']*)' \[Class [^\]]*\] "
@@ -176,7 +178,7 @@ class LogState:
         self._st = {"place": None, "jurisdiction": None, "armistice": None, "notices": [], "contracts": [],
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
-                    "qt": dict(QT_NONE), "places": [], "me": None, "deaths": [],
+                    "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [],
                     "surface": {}}
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
@@ -204,7 +206,7 @@ class LogState:
                 "asks": [dict(a) for a in s["asks"]],
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
                           "near": len(self._near)},
-                "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"],
+                "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]],
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
@@ -237,7 +239,8 @@ class LogState:
             if m:
                 s["kills"].append({"t": t, "cls": m.group(2), "level": int(m.group(6)),
                                    "reason": m.group(4), "killer": m.group(7),
-                                   "by_me": s["me"] is not None and m.group(7) == s["me"]})
+                                   "by_me": s["me"] is not None and m.group(7) == s["me"],
+                                   "mine": s["me_id"] is not None and m.group(3) == s["me_id"]})
                 del s["kills"][:-MAX_KILLS]
             return
         if CORPSE_MARK in line:
@@ -294,6 +297,11 @@ class LogState:
                     self._qt_code = m.group(1)
                     s["qt"] = self._qt_new(m.group(1), t)
                 s["qt"]["fuel"] = float(m.group(2))
+            return
+        if "<AccountLoginCharacterStatus_Character>" in line:
+            m = GEID_RE.search(line)
+            if m:
+                s["me_id"] = m.group(1)
             return
         if "Handle[" in line and "login" in line.lower():
             m = LOGIN_RE.search(line)
