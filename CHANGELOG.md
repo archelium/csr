@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the sixteen 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the seventeen 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 35 MB with the ship models.
@@ -106,11 +106,13 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   - One downing counts once. 5.0 sends the downed event several times.
   - No disconnect alert for code 30076. That's the game closing its own menu connection on
     every load-in.
+- **The 30000 alert blamed the server.** It now says a timeout could be the server or your
+  connection.
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.17] — 2026-12-24
 
 ### Fixed
 - **The 30000 alert blamed the server.** A timeout only means nothing arrived for 30 s, and
