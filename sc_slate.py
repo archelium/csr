@@ -519,6 +519,7 @@ main{overflow-x:hidden}
 #app .gunneronly,#app .evaonly{display:none}
 #app.gunner .gunneronly{display:block}
 #app.gunner .pilotonly{display:none}
+.gflt{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 10px;margin:2px 0 8px;padding-bottom:6px;border-bottom:1px solid #163a48}.gflt .kv b{font-size:15px}.gflt .kv.q{grid-column:1/-1;color:#b58cff}
 #app.eva .evaonly{display:flex}
 #app.onfoot .ann{display:none}
 #app.morph main{animation:morph .45s}
@@ -1404,6 +1405,7 @@ SLATE_BODY = r"""
      </div>
      <div class="panel cut gunneronly">
       <div class="ph">TURRET · GUNNER<span class="r" id="gunWhere"></span></div>
+      <div class="gflt" id="gFlt" hidden></div>
       <div class="wl" id="gunlist"></div>
       <div class="fbars" style="margin-top:6px">
        <div><div class="kv">DECOYS <b id="gDec">—</b></div><div class="bar"><i id="gDecb" style="width:0"></i></div></div>
@@ -3158,6 +3160,18 @@ function applyModel(){const M=MODEL,f=M.flight;
  const pctv=v=>v==null?'—':Math.round(v)+'%',bar=(id,p)=>{const e=$('#'+id);if(e)e.style.width=(p==null?0:Math.max(0,Math.min(100,p)))+'%'};
  sx('qtt',pctv(f.qt));bar('qtb',f.qt);const br=(f.boost||{}).reserves;sx('bst',pctv(br));bar('bstb',br);
  ['decoy','noise'].forEach(k=>{if(M.cm[k]!=null)CMMAX[k]=Math.max(CMMAX[k],M.cm[k])});
+ /* crew and gunner seats: the flight data the game sends them (no fuel, no heading) */
+ {const g=$('#gFlt');if(g){const q=f.quantum||{},rows=[];
+  if(q.state==='traveling'||q.state==='aligning')rows.push(['q',(q.state==='traveling'?'QT → ':'QT SPOOL → ')+(q.dest||'—')+(q.eta!=null?' · '+fmtEta(q.eta):'')]);
+  /* the stream drops zeros: no speed next to other flight values means standing still */
+  else{const sp=f.speed!=null?f.speed:(f.alt!=null||f.radarAlt!=null||f.density!=null)?0:null;
+   if(sp!=null)rows.push(['','SPEED',Math.round(sp).toLocaleString('en-US')+' m/s'])}
+  const al=f.radarAlt!=null&&f.radarAlt<5000?['RADAR ALT',f.radarAlt]:f.alt!=null?['ALT',f.alt]:null;
+  if(al)rows.push(['',al[0],al[1]>=10000?(al[1]/1000).toFixed(1)+' km':Math.round(al[1]).toLocaleString('en-US')+' m']);
+  if(f.master)rows.push(['','MODE',String(f.master).toUpperCase()]);
+  if((f.boost||{}).reserves!=null)rows.push(['','BOOST',Math.round(f.boost.reserves)+'%']);
+  const h=rows.map(r=>r[0]==='q'?`<div class="kv q">${esc(r[1])}</div>`:`<div class="kv">${r[1]} <b>${esc(r[2])}</b></div>`).join('');
+  if(g.innerHTML!==h)g.innerHTML=h;g.hidden=!rows.length}}
  sx('gDec',M.cm.decoy==null?'—':String(M.cm.decoy));bar('gDecb',M.cm.decoy==null||!CMMAX.decoy?null:100*M.cm.decoy/CMMAX.decoy);
  sx('gNoi',M.cm.noise==null?'—':String(M.cm.noise));bar('gNoib',M.cm.noise==null||!CMMAX.noise?null:100*M.cm.noise/CMMAX.noise);
  const vo=M.vitals.o2;if(seat==='eva'&&vo!=null){O2H.push([Date.now(),vo]);while(O2H.length&&Date.now()-O2H[0][0]>90000)O2H.shift()}else O2H=[];

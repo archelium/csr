@@ -98,6 +98,13 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Added
+- **Flight data in crew and gunner seats.** The game sends crew speed, altitude, mode and
+  boost, and the quantum jump in progress. Kestrel's turret panel shows them. Fuel and
+  heading only reach the pilot.
+
 ## [2.0.0-beta.14] — 2026-12-23
 
 ### Fixed
