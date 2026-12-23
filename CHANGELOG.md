@@ -24,6 +24,10 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
     ripples from the side taking damage, hull % tints the ship, gear and wings move with
     the game, quantum spools on the floor, missile lock turns it red. Devices without
     WebGL get an outline hologram.
+  - Ground vehicles, the Dragonfly, X1, Nox, Pulse, M60 and HoverQuad have 3D models
+    too, built from all their parts: the MFC and MTC with their rear modules, the Spartan
+    and Auxilia with their bodies, Cyclones with their module, rovers with their wheels.
+    The Caterpillar keeps its outline.
   - **Combat:** TAKING HITS stays up 4 s after the game's hit light. MISSILE LOCK and
     proximity from the ship's warning lights.
   - **On foot and EVA:** health, oxygen, food, water, injuries, suit temperature, what you
@@ -97,6 +101,14 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.16] — 2026-12-24
+
+### Added
+- **3D models for 45 more vehicles.** Ground vehicles, the Dragonfly, X1, Nox, Pulse, M60
+  and HoverQuad turn as real models in Holo Bay. Multi-part vehicles are put together from
+  their cab, rear body, modules and wheels: the MFC, MTC and MDC, the Spartan and Auxilia,
+  the Ursa and Nursa, the Cyclones. The Caterpillar keeps its outline.
 
 ## [2.0.0-beta.15] — 2026-12-24
 
