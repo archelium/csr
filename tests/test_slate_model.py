@@ -67,6 +67,14 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(scm["ann"]["hit"], "maj")
         self.assertTrue(scm["threat"])
 
+    def test_event_burst_counts_once(self):
+        # 5.0 sent one downing as four events 60 ms apart
+        evs = [{"t": 1000.0 + i * 0.06, "type": "ACTOR_DOWNED"} for i in range(4)]
+        evs += [{"t": 1200.0, "type": "ACTOR_DEAD"}, {"t": 1300.0, "type": "ACTOR_DOWNED"}]
+        snap = {"actor": {"state": {"locomotion": "ON_FOOT"}}}
+        m = self.run_model(payload(snap, events=evs))["model"]
+        self.assertEqual((m["events"]["downed"], m["events"]["dead"]), (2, 1))
+
     def test_410_fixture_flight(self):
         snap = frame("live-4.10-takeoff", "middle")
         m = self.run_model(payload(snap, names={"klwe_laserrepeater_s3": "CF-337 Panther Repeater"}),

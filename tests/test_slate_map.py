@@ -12,7 +12,7 @@ import sc_slate  # noqa: E402
 
 NODE = shutil.which("node")
 BASE = {"sys": "stanton", "place": "", "deep": 0, "qt": "idle", "landed": False, "foot": False, "eva": False,
-        "atmo": False, "onBody": False, "surf": True}
+        "atmo": False, "onBody": False, "surf": True, "local": True}
 
 
 class _Node(unittest.TestCase):
@@ -55,7 +55,11 @@ class MapFollowTests(_Node):
 
     def test_landed_or_in_atmosphere_is_surface(self):
         self.assertEqual(self.mode(deep=2, place="Hurston", landed=True, onBody=True), "surf")
-        self.assertEqual(self.mode(deep=1, place="Hurston", atmo=True), "surf")
+        self.assertEqual(self.mode(deep=1, place="Hurston", atmo=True, onBody=True), "surf")
+
+    def test_gateway_hangar_is_not_surface(self):
+        # Stanton Gateway hangar, 21:13: landed, hangar air (1.2 kg/m3) and a radar altitude
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Stanton Gateway", landed=True, atmo=True, local=False), "sys")
 
     def test_surface_needs_places(self):
         self.assertEqual(self.mode(deep=1, place="Hurston", atmo=True, surf=False), "loc")
@@ -65,6 +69,14 @@ class MapFollowTests(_Node):
         self.assertEqual(self.mode(deep=3, place="Lorville", foot=True, onBody=True), "surf")
         self.assertEqual(self.mode(deep=2, place="Port Tressler", foot=True), "loc")
         self.assertEqual(self.mode(deep=2, place="PSS Lambda", foot=True, eva=True, onBody=True), "loc")   # EVA floats
+
+    def test_no_local_view_stays_on_system(self):
+        # outside Stanton Gateway (Nyx): a gateway, nothing around a planet
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Stanton Gateway", local=False), "sys")
+        # near Nyx I, which has no moons or stations in the starmap
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", onBody=True, local=False), "sys")
+        # landing there still goes to SURFACE
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", atmo=True, onBody=True, local=False), "surf")
 
     def test_system_follows(self):
         w = self.js("M.mapWant(%s)" % json.dumps(dict(BASE, sys="nyx")))
@@ -138,3 +150,74 @@ class MapPageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class QtPositionTests(_Node):
+    """QT position estimate, checked against the 2026-12-22 Galaxy jumps in Nyx."""
+    A = {"x": 6.4952, "y": -3.75, "gate": False, "name": "Nyx I"}
+    B = {"x": -13.4999, "y": -23.3827, "gate": True, "name": "Stanton Gateway"}
+
+    def test_curve(self):
+        got = self.js("[0,0.25,0.5,0.75,1,1.2].map(M.qtCurve)")
+        self.assertEqual(got, [0, 0.125, 0.5, 0.875, 1, 1])
+
+    def run_steps(self, steps):
+        a, b = json.dumps(self.A), json.dumps(self.B)
+        js = "(()=>{let T={};const out=[];for(const [st,d,eta,t,fix] of %s){T=M.qtStep(T,st,d,eta,t,%s,%s,'nyx',fix||null);" \
+             "out.push(JSON.parse(JSON.stringify(T)))}return out})()" % (json.dumps(steps), a, b)
+        return self.js(js)
+
+    def test_progress_from_remaining_distance(self):
+        out = self.run_steps([["aligning", None, None, 0], ["traveling", 27.972e9, 147.5, 1],
+                              ["traveling", 13.986e9, 74.0, 74]])
+        self.assertIsNone(out[0]["run"])
+        self.assertAlmostEqual(out[1]["run"]["p"], 0, places=3)
+        self.assertAlmostEqual(out[2]["run"]["p"], 0.5, places=3)
+
+    def test_cut_short_leaves_an_estimate(self):
+        # 18:28 jump Nyx I -> Stanton Gateway, cancelled at 90.6 %
+        out = self.run_steps([["traveling", 27.973e9, 147.5, 0], ["traveling", 2.627e9, 32.0, 115],
+                              ["idle", None, None, 116], ["cooldown", None, None, 117]])
+        cut = out[-1]["cut"]
+        self.assertAlmostEqual(cut["p"], 0.9061, places=3)
+        self.assertAlmostEqual(cut["x"], -11.62, places=1)
+        self.assertAlmostEqual(cut["y"], -21.54, places=1)
+        self.assertEqual(cut["to"], "Stanton Gateway")
+
+    def test_arrival_leaves_no_estimate(self):
+        out = self.run_steps([["traveling", 27.972e9, 147.5, 0], ["traveling", 1e6, 0.1, 147],
+                              ["idle", None, None, 148]])
+        self.assertIsNone(out[-1]["cut"])
+        self.assertIsNone(out[-1]["run"])
+
+    def test_estimate_clears_on_a_new_place_and_starts_the_next_jump(self):
+        steps = [["traveling", 27.973e9, 147.5, 0], ["traveling", 2.627e9, 32.0, 115], ["idle", None, None, 116]]
+        # the stream kept naming the start at the cut: that stale name holds the estimate
+        stale = [["traveling", 27.973e9, 147.5, 0, "Nyx I"], ["traveling", 2.627e9, 32.0, 115, "Nyx I"],
+                 ["idle", None, None, 116, "Nyx I"], ["idle", None, None, 900, "Nyx I"]]
+        self.assertIsNotNone(self.run_steps(stale)[-1]["cut"])
+        back = self.run_steps(steps + [["idle", None, None, 900, "Nyx I"]])[-1]
+        self.assertIsNone(back["cut"])              # named again after naming nothing: a real fix
+        gone = self.run_steps(steps + [["idle", None, None, 900, "Levski"]])[-1]
+        self.assertIsNone(gone["cut"])
+        nxt = self.run_steps(steps + [["traveling", 2.624e9, 45.5, 4000]])[-1]
+        self.assertIsNone(nxt["cut"])
+        self.assertAlmostEqual(nxt["run"]["a"]["x"], -11.62, places=1)   # the resumed jump starts at the estimate
+
+    def test_no_distance_uses_the_curve(self):
+        out = self.run_steps([["traveling", None, 100.0, 0], ["traveling", None, None, 50]])
+        self.assertAlmostEqual(out[-1]["run"]["p"], 0.5, places=3)
+
+    def test_missing_destination_matched_by_distance(self):
+        cands = [self.B, {"x": -9.6417, "y": -11.4907, "gate": False, "name": "Levski"}]
+        got = self.js("M.qtGuess(%s, 27.973e9, %s)" % (json.dumps(self.A), json.dumps(cands)))
+        self.assertEqual(got["name"], "Stanton Gateway")
+        self.assertIsNone(self.js("M.qtGuess(%s, 40e9, %s)" % (json.dumps(self.A), json.dumps(cands))))
+
+    def test_short_hop_to_the_gateway_leaves_no_estimate(self):
+        # 21:10 the 50 km hop from the QT arrival point to Stanton Gateway
+        out = self.run_steps([["traveling", 5.0e4, 8.0, 0, "Stanton Gateway"], ["traveling", 7.6e3, 2.0, 6, "Stanton Gateway"],
+                              ["idle", None, None, 7, "Stanton Gateway"]])
+        self.assertIsNone(out[-1]["cut"])
+

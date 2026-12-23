@@ -5,6 +5,168 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and CSR
 uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 
 
+## [2.0.0] — unreleased
+
+Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
+4.10 logs and recordings still work. This rolls up the eleven 2.0 betas below.
+
+**Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
+re-reads every log once (a minute or so). The exe is about 30 MB with the ship models.
+
+### Added
+- **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
+  Click **Kestrel K-7** at the top of the sidebar for a QR code, or **Open on this PC**.
+  - **In a seat:** speed, fuel, G, IFCS, power, weapons, countermeasures, warnings,
+    shields and hull. CABIN AIR shows the cockpit, the outside is judged by air density.
+    Quantum shows the destination, ETA and distance.
+  - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
+    20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
+    ripples from the side taking damage, hull % tints the ship, gear and wings move with
+    the game, quantum spools on the floor, missile lock turns it red. Devices without
+    WebGL get an outline hologram.
+  - **Combat:** TAKING HITS stays up 4 s after the game's hit light. MISSILE LOCK and
+    proximity from the ship's warning lights.
+  - **On foot and EVA:** health, oxygen, food, water, injuries, suit temperature, what you
+    hold and your loadout. A wide AIR band goes green, amber while venting, red with
+    "helmet on". The heart rate beats at your real rate, coloured LOW, REST, UP, HIGH, MAX.
+    Injuries clear when you die.
+  - **Maps:** SYSTEM, LOCAL and SURFACE. The map follows your system and switches view by
+    where you are. SURFACE draws the planet flat with places you've flown near on 5.0.
+    Missions are pinned where their objectives point. A picked QT route shows its fuel,
+    then its name and a line once the drive spools. Lagrange points, transit points,
+    breaker stations, comm arrays and other QT points come from the game files.
+  - **Quantum:** YOU moves along the route during a jump. A cut-short jump leaves a ≈ YOU
+    marker where you dropped out.
+  - **Missions:** objectives with their state, giver, standing, rep and blueprint chips.
+    Finished, failed and abandoned contracts leave the list.
+  - **Notices** show once, then stay in the bell and on FEED. Party invites, friend
+    requests and shared contracts wait as cards until you answer in game.
+  - **Last ship** keeps its fuel and hull after you power down, and survives reloads and
+    restarts.
+  - **Ship data for 321 vehicles,** hover bikes and ground vehicles included: seats, guns,
+    components, eject seats and self-destruct timers. Bikes and rovers get their own
+    speed band and keys.
+- **Kestrel keys send to the game.** Turn on Game Telemetry Actions in Options > Comms,
+  FOIP, VR & Head Tracking.
+  - Ship: gear, doors, locks, lights, wings, VTOL, NAV/SCM, quantum, ping, hail, ATC,
+    power, IFCS and set mode. On foot: mobiGlas, starmap, helmet, flashlight, visor wipe
+    and 34 emotes.
+  - A key reads "sent" until the game shows the change. "actions off" says where to turn
+    actions on.
+  - Self-destruct, eject and emergency exit have a cover: tap to open, tap again within
+    4 s to send. During self-destruct the screen flashes red and the key turns into CANCEL.
+  - **Auto-ping** every 3 s, 2 s or 1 s while you're in the pilot seat.
+- **Tablet & phone access.** Off by default. A QR code and a private link on port
+  7890-7899, Kestrel only, LAN only. Set Auto-Lock to Never on an iPad to keep the screen
+  on.
+- **Telemetry recording.** CSR records the game's telemetry stream while you play: wallet,
+  flight, weapons, warnings, on-foot and seat state, survival. Turn on Game Telemetry in
+  the game's options or click **Enable** in Backup & Transfer → Telemetry. CSR reads the
+  game's passphrase from your profile. "Game refused the connection" shows when telemetry
+  is off in game.
+  - Full, Normal or Light detail (about 1.7, 0.4 and 0.1 MB per hour). Keep recordings
+    forever, 1 year, 3 months or 1 month. Under 1 GB by default, oldest go first.
+- **Career stats from telemetry.** Wallet on Economy. Flight records, How you fly and
+  Weapons on Flight & Travel. Warnings & countermeasures on Combat. On foot & in seat,
+  Survival, times downed and deaths on Activity.
+- **Time on a server, next to playtime.** Hours from joining a server to the next return
+  to the menu or quitting.
+- **New version notice** in the sidebar, for releases and betas. CSR checks GitHub every
+  6 hours. `"check_updates": false` in csr_config.json turns it off.
+- **CSR lives in the tray.** No console window. Click the icon for the dashboard,
+  right-click for Refresh logs, Start with Windows, Open log, Open data folder and Quit.
+  Starting CSR again opens the running one.
+- **5.0 item names and makers from the game files** for items the wiki doesn't list yet.
+- **Pictures for 116 more blueprints**, some loaded from
+  [xparrow-lite](https://xparrow-lite.pages.dev) while you view the page.
+
+### Changed
+- **Top bar menus** have a cleaner layout, larger text and shorter wording.
+- **Config saves are atomic.** CSR never overwrites a csr_config.json it can't read.
+- **CSR refuses requests from other websites.** Origin and Host are checked.
+- CSR's output goes to `CSR-data\csr.log`. `--console` shows it in a window.
+- CSR keeps running with no dashboard open. It used to quit after 15 minutes.
+- `CSR.exe` carries its name, version and publisher in Windows file details.
+
+### Fixed
+- **5.0 Game.log changes.**
+  - Your handle comes from the connection line. 5.0 dropped the login line.
+  - Deaths are counted from telemetry. 5.0 no longer logs them. Deaths need telemetry on.
+  - Contracts done are counted from the mission's end. 5.0 dropped "Contract Complete:".
+  - One downing counts once. 5.0 sends the downed event several times.
+- Tech Preview places read their name, like Green Dale, not the raw code.
+- Refresh Data cards were titled Export backup and Import / merge.
+- The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.14] — 2026-12-23
+
+### Fixed
+- **New ships showed as class names.** The Origin M60 read "ORIG m60", with no maker,
+  picture or working wiki link. Ships the RSI ship matrix doesn't list yet now take their
+  name, maker and role from the game files: M60, Origin Jumpworks, Light Fighter.
+- **Ship wiki links and pictures.** Every ship link was checked against the wiki. Editions
+  and game variants now open the right page: Carrack w/C8X goes to Carrack, Corsair PYAM
+  Exec to Corsair, Mercury to Mercury Star Runner. Thumbnails follow the same page.
+
+## [2.0.0-beta.13] — 2026-12-22
+
+### Fixed
+- **ASD logo didn't match the gun.** The Model-K2 card showed ASD's corporate star. It now
+  shows the red triangle and ASD wordmark printed on the gun, taken from the game's decals.
+
+## [2.0.0-beta.12] — 2026-12-22
+
+### Fixed
+- **"Disconnected (code 30076)" on every load-in.** That's the game closing its own menu
+  connection as it joins a server, not a lost connection. CSR no longer alerts on it or
+  counts it with network faults. Logs are re-read once on the next start.
+- **Last ship card used the old outline.** On foot it now turns the same game model as the
+  DEFENSE card.
+- **≈ YOU stuck near Stanton Gateway.** QT drops you about 50 km out and the short hop in
+  counted as a cut-short jump. Hops under 2,000 km aren't tracked now, and the estimate
+  clears as soon as the game names the place you're at.
+- **Map jumped to a planet's SURFACE in a station hangar.** The hangar's air and floor read
+  like flying in an atmosphere. SURFACE now needs a planet or moon under you.
+
+## [2.0.0-beta.11] — 2026-12-22
+
+### Added
+- **Nyx QT points on the map.** Glaciem transit points Alpha, Bravo and Charlie and the ten
+  named breaker stations (BRK-127 and up), read from the game files. The unnamed QV Breaker
+  and QV Extraction Stations show as small dots. Breaker stations that sit together share a
+  label.
+- **Stanton and Pyro QT points.** CRU-L2 and CRU-L3, and Pyro's 25 Lagrange points, which
+  also show on the planet's LOCAL view. Comm arrays, mining bases, Pyro clusters and RAB/RMB
+  points show as small dots with the name on hover.
+- **Your ship moves during quantum.** YOU slides along the QT route as the jump goes, from the
+  game's remaining distance. Flown part solid, the rest dashed, with the % on the label.
+- **≈ YOU after a cut-short jump.** A cancelled or interrupted jump leaves a hollow marker
+  where you dropped out. It stays through a relog until the game names a new place, you jump
+  again or you change system. A jump without a destination name is matched to a place by
+  its length.
+
+### Fixed
+- **Tablets and phones showed the outline hologram.** The tablet link didn't serve the ship
+  models. Only Kestrel on the PC got them.
+- **Map jumped to an empty LOCAL view.** At Stanton Gateway it showed Nyx I alone. LOCAL now
+  only opens at a planet or moon with moons or stations around it. Gateways, stations
+  orbiting the star and bare planets stay on SYSTEM. The LOCAL button hides when there's
+  nothing to show.
+- **QT label sat in the map corner, next to another marker.** The target now carries its own
+  "QT → PSS Alpha" label, on the side away from the sun, and its small station label steps
+  aside. The full QT line with the ETA moved to the list beside the map. At a gateway the
+  YOU label sits above the marker, clear of the gateway's own label.
+- **5.0 guns had no maker logo or picture.** The Model-K2 Rifle showed a bare card. Makers
+  now come from the game files: the Model-K2 shows the ASD logo, 16 blueprints gain a maker.
+  Gun pictures also try the wiki's own name for the gun (the Model-K2 is its Model-K2 DMR).
+
+## [2.0.0-beta.10] — 2026-12-22
+
+### Fixed
+- **Times downed counted one downing as four.** 5.0 sends the downed event several times
+  within a split second. A repeat within 5 s now counts once, on the dashboard and in
+  Kestrel. Recordings are re-summarized once on the next start.
+
 ## [2.0.0-beta.9] — 2026-12-22
 
 ### Added

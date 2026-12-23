@@ -151,6 +151,19 @@ class PhoneRouteTests(unittest.TestCase):
         self.assertEqual(self.get("/api/telemetry/ship?c=RSI_Perseus")[0], 403)
         self.assertEqual(self.get("/api/telemetry/ship?c=RSI_Perseus&k=bad")[0], 403)
 
+    def test_phone_mesh_route(self):
+        # the tablet server used to 404 the ship model, the iPad drew the outline instead
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        c.request("GET", "/api/telemetry/mesh?c=RSI_Galaxy&k=k1")
+        r = c.getresponse()
+        body = r.read()
+        c.close()
+        self.assertEqual(r.status, 200)
+        self.assertEqual(r.getheader("Content-Encoding"), "gzip")
+        self.assertGreater(len(body), 10000)
+        self.assertEqual(self.get("/api/telemetry/mesh?c=RSI_Galaxy")[0], 403)
+        self.assertEqual(self.get("/api/telemetry/mesh?c=NOPE&k=k1")[0], 404)
+
     def test_phone_ship_unknown(self):
         self.assertEqual(self.get("/api/telemetry/ship?c=NOPE&k=k1")[0], 404)
 

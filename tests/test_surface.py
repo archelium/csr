@@ -72,7 +72,7 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(s["stanton1"]["Rising Park"], [100, 200, 1000000, "science", True])
 
     def test_parser_version(self):
-        self.assertEqual(scan("")["_pv"], 30)
+        self.assertEqual(scan("")["_pv"], 31)
         self.assertEqual(scan("")["surface"], {})
 
     def test_build_merges_sessions(self):

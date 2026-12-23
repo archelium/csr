@@ -35,8 +35,10 @@ WEAPON_MAN = {
     "crlf": "CureLife", "volt": "Volt", "lbco": "Lightning Bolt Co.",
     "gmni": "Gemini", "ndsl": "Klaus & Werner", "amrs": "Amon & Reese Co.",
     "hdgw": "Hedeby Gunworks", "utfl": "UltiFlex", "sasu": "Sakura Sun", "vlk": "Behring",
-    "glsn": "Grey's Market",
+    "glsn": "Grey's Market", "asad": "Associated Sciences & Development",
 }
+# The game's own maker names where the wiki page (and its logo) goes by another name
+GAME_MAN_FIX = {"Associated Science and Development": "Associated Sciences & Development"}
 # Grey's Market guns carry no maker in their class (none_...). Their wiki pages give the
 # maker code GLSN, which is Grey's Market. The Deadrig is listed as unknown everywhere.
 NONE_MAKER = {
@@ -56,8 +58,18 @@ def weapon_maker_code(cls):
         for base, code in NONE_MAKER.items():
             if c == base or c.startswith(base + "_"):
                 return code
-        return ""
-    return tok if tok in WEAPON_MAN else ""
+    elif tok in WEAPON_MAN:
+        return tok
+    # a new maker prefix: the game files name the maker (tools/build_item_names_game.py)
+    return ITEMS.maker_code(c).lower() if ITEMS is not None and hasattr(ITEMS, "maker_code") else ""
+
+
+def weapon_maker_name(code):
+    """Full maker name for a weapon maker code ('behr' -> 'Behring'), '' when unknown."""
+    c = (code or "").lower()
+    if c in WEAPON_MAN:
+        return WEAPON_MAN[c]
+    return ITEMS.maker_name(c) if ITEMS is not None and hasattr(ITEMS, "maker_name") else ""
 
 
 # Confirmed weapon/tool model names (base class -> model). Only entries we're
@@ -211,6 +223,8 @@ class ItemIndex:
         self.guns = {}          # class -> [type, ammo class, image url] for personal weapons
         self.imgs = {}          # class -> catalogue image url, every item that has one
         self.meta = {}          # class -> [class, grade, maker] for ship, FPS and wearable items
+        self.makers = {}        # class -> maker code, from the game files
+        self.man = {}           # maker code -> maker name, from the game files
         self._by_name = None
         self.fetched = None
         self.ok = False
@@ -242,12 +256,28 @@ class ItemIndex:
         5.0 armor and guns reached the game before the wiki."""
         try:
             with open(os.path.join(SCRIPT_DIR, "sc_item_names_game.json"), encoding="utf-8") as fh:
-                extra = json.load(fh).get("names") or {}
+                game = json.load(fh)
+            extra = game.get("names") or {}
         except (OSError, ValueError, AttributeError):
             return
         for k, v in extra.items():
             self.idx.setdefault(k, v)
+        self.makers = game.get("makers") or {}
+        self.man = {c: GAME_MAN_FIX.get(n, n) for c, n in (game.get("man") or {}).items()}
         self._by_name = None
+
+    def maker_code(self, cls):
+        """The game files' maker code for a class or its base class ('ASD'), '' when none."""
+        c = (cls or "").lower()
+        return self.makers.get(c) or self.makers.get(strip_variant(c)) or ""
+
+    def maker_name(self, code):
+        """The game files' name for a maker code, '' when unknown."""
+        return self.man.get((code or "").upper(), "")
+
+    def maker(self, cls):
+        """The maker's name for a class from the game files, '' when none."""
+        return self.maker_name(self.maker_code(cls))
 
     def _fetch(self):
         names, guns, pics, meta = {}, {}, {}, {}
@@ -750,6 +780,25 @@ SHIP_EXTRA = {
                   "img_small": "", "img_large": ""},
 }
 
+def _load_game_ships():
+    """sc_ships_game.json (tools/build_ships_game.py): {lowercase class: {name, man, focus}}."""
+    try:
+        with open(os.path.join(SCRIPT_DIR, "sc_ships_game.json"), encoding="utf-8") as fh:
+            return json.load(fh).get("ships") or {}
+    except (OSError, ValueError):
+        return {}
+
+
+# RSI matrix names whose starcitizen.tools page has another title: editions, packages
+# and the two names that are disambiguation pages. Checked against the wiki 2026-12-22.
+SHIP_WIKI = {
+    "Anvil Ballista Dunestalker": "Ballista Dunestalker", "Anvil Ballista Snowblind": "Ballista Snowblind",
+    "Argo Mole Carbon Edition": "MOLE", "Argo Mole Talus Edition": "MOLE",
+    "Carrack Expedition w/C8X": "Carrack Expedition", "Carrack w/C8X": "Carrack",
+    "Nautilus Solstice Edition": "Nautilus", "Valkyrie Liberator Edition": "Valkyrie Liberator",
+    "Genesis": "Genesis Starliner", "Mercury": "Mercury Star Runner",
+}
+
 _ROMAN = {"i": "1", "ii": "2", "iii": "3", "iv": "4", "v": "5"}
 _MK_RE = re.compile(r"\bmk\.?\s*(iv|iii|ii|i|v)\b", re.I)
 
@@ -797,6 +846,7 @@ class ShipIndex:
         self.by_code = {}
         self.by_name = {}
         self.extra = {}         # SHIP_EXTRA entries in use
+        self.game = {}          # lowercase class -> name/maker/role from the game files
         self._resolved = {}     # class -> record cache
         self.ok = False
         self.fetched = None
@@ -830,11 +880,49 @@ class ShipIndex:
                       and _norm(r["man"] + r["name"]) not in listed}
         for r in self.extra.values():
             self.by_name[r["name"]] = r
+        self.game = _load_game_ships()
         self.ok = True
         return True
 
+    def _game_record(self, base):
+        """Record from the game's own names for a class the matrix lacks (5.0's Origin M60).
+        Joins by_name only once a class resolves to it, so fuzzy matching never picks it."""
+        g = self.game.get(base.lower())
+        if not g or not g.get("name"):
+            return None
+        have = self.by_name.get(g["name"])
+        if have:
+            return have
+        rec = {"name": g["name"], "man": g.get("man") or "", "code": base.split("_")[0].upper(),
+               "url": "", "size": "", "type": "", "focus": g.get("focus") or "",
+               "img_small": "", "img_large": "", "game": True}
+        if g.get("wiki"):
+            rec["wiki"] = g["wiki"]
+        self.by_name[rec["name"]] = rec
+        return rec
+
     def record_by_name(self, name):
         return self.by_name.get(name)
+
+    def wiki_title(self, name):
+        """starcitizen.tools page title for a ship name: the name itself unless the wiki
+        calls it something else (editions, game variants, maker prefixes)."""
+        if name in SHIP_WIKI:
+            return SHIP_WIKI[name]
+        rec = self.by_name.get(name) or {}
+        if rec.get("wiki"):
+            return rec["wiki"]
+        if not rec:
+            g = next((g for g in self.game.values() if g.get("name") == name and g.get("wiki")), None)
+            if g:
+                return g["wiki"]
+        return name
+
+    def wiki_map(self):
+        """{ship name: wiki title} where they differ, for the page's links."""
+        out = {n: t for n, t in SHIP_WIKI.items()}
+        out.update({g["name"]: g["wiki"] for g in self.game.values() if g.get("wiki") and g.get("name")})
+        return out
 
     def _fetch(self):
         try:
@@ -907,6 +995,8 @@ class ShipIndex:
             rec = self._best(list(self.by_name.values()), tokens, strict=True)
         if rec is None:
             rec = self.extra.get(base)      # hull the matrix doesn't list
+        if rec is None:
+            rec = self._game_record(base)   # newer still: named from the game files
         self._resolved[cls] = rec
         return rec
 
@@ -1185,6 +1275,33 @@ def wiki_gun_image(page_title, size=640, min_score=1):
         return best if best_s >= min_score else None
     except Exception:
         return None
+
+
+def wiki_search_title(model):
+    """The starcitizen.tools page whose title starts with a model name, else None. The
+    wiki and the game don't always agree on the type word: the game's Model-K2 Rifle is
+    the wiki's Model-K2 DMR."""
+    if not model:
+        return None
+    try:
+        import urllib.parse
+        api = ("https://starcitizen.tools/api.php?action=query&format=json&list=search"
+               "&srnamespace=0&srlimit=10&srsearch=" + urllib.parse.quote(model))
+        req = urllib.request.Request(api, headers=_UA)
+        d = json.loads(urllib.request.urlopen(req, timeout=20, context=_SSL).read())
+        return pick_search_title(model, [r.get("title", "") for r in d.get("query", {}).get("search", [])])
+    except Exception:
+        return None
+
+
+def pick_search_title(model, titles):
+    """The first title that is the model name plus a type word ("Model-K2 DMR")."""
+    m = (model or "").lower()
+    for t in titles:
+        rest = t[len(m):] if t.lower().startswith(m + " ") else ""
+        if rest.strip() and "(" not in rest and len(rest.split()) <= 3:
+            return t
+    return None
 
 
 def wiki_file_logo(filename, size=320):
