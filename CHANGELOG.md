@@ -102,6 +102,14 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [2.0.0-beta.16] — 2026-12-24
+
+### Added
+- **3D models for 45 more vehicles.** Ground vehicles, the Dragonfly, X1, Nox, Pulse, M60
+  and HoverQuad turn as real models in Holo Bay. Multi-part vehicles are put together from
+  their cab, rear body, modules and wheels: the MFC, MTC and MDC, the Spartan and Auxilia,
+  the Ursa and Nursa, the Cyclones. The Caterpillar keeps its outline.
+
 ## [2.0.0-beta.15] — 2026-12-24
 
 ### Added
