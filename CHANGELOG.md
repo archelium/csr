@@ -11,7 +11,7 @@ Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0
 4.10 logs and recordings still work. This rolls up the eleven 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
-re-reads every log once (a minute or so). The exe is about 30 MB with the ship models.
+re-reads every log once (a minute or so). The exe is about 35 MB with the ship models.
 
 ### Added
 - **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
