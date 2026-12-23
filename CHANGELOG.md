@@ -98,7 +98,7 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.15] — 2026-12-24
 
 ### Added
 - **Flight data in crew and gunner seats.** The game sends crew speed, altitude, mode and
