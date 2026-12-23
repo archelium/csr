@@ -8,10 +8,10 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the eleven 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the seventeen 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
-re-reads every log once (a minute or so). The exe is about 30 MB with the ship models.
+re-reads every log once (a minute or so). The exe is about 35 MB with the ship models.
 
 ### Added
 - **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
@@ -29,16 +29,19 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
     and Auxilia with their bodies, Cyclones with their module, rovers with their wheels.
     The Caterpillar keeps its outline.
   - **Combat:** TAKING HITS stays up 4 s after the game's hit light. MISSILE LOCK and
-    proximity from the ship's warning lights.
+    proximity from the ship's warning lights. Ships destroyed nearby list who did it, and
+    your own losses show in red with a SHIP LOST alert.
+  - **Crew and gunner seats:** the turret panel shows the flight data the game sends crew:
+    speed, altitude, mode, boost and the jump in progress.
   - **On foot and EVA:** health, oxygen, food, water, injuries, suit temperature, what you
     hold and your loadout. A wide AIR band goes green, amber while venting, red with
     "helmet on". The heart rate beats at your real rate, coloured LOW, REST, UP, HIGH, MAX.
     Injuries clear when you die.
-  - **Maps:** SYSTEM, LOCAL and SURFACE. The map follows your system and switches view by
-    where you are. SURFACE draws the planet flat with places you've flown near on 5.0.
-    Missions are pinned where their objectives point. A picked QT route shows its fuel,
-    then its name and a line once the drive spools. Lagrange points, transit points,
-    breaker stations, comm arrays and other QT points come from the game files.
+  - **Maps:** SYSTEM and LOCAL. The map follows your system and opens LOCAL at a planet or
+    moon with stations around it. Missions are pinned where their objectives point. A
+    picked QT route shows its fuel, then its name and a line once the drive spools.
+    Lagrange points, transit points, breaker stations, comm arrays and other QT points
+    come from the game files.
   - **Quantum:** YOU moves along the route during a jump. A cut-short jump leaves a ≈ YOU
     marker where you dropped out.
   - **Missions:** objectives with their state, giver, standing, rep and blueprint chips.
@@ -81,6 +84,9 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   right-click for Refresh logs, Start with Windows, Open log, Open data folder and Quit.
   Starting CSR again opens the running one.
 - **5.0 item names and makers from the game files** for items the wiki doesn't list yet.
+  ASD guns show the mark printed on the gun.
+- **Ships the RSI matrix doesn't list yet** take their name, maker and role from the game
+  files (the Origin M60). Every ship links to its wiki page, with that page's picture.
 - **Pictures for 116 more blueprints**, some loaded from
   [xparrow-lite](https://xparrow-lite.pages.dev) while you view the page.
 
@@ -98,9 +104,19 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   - Deaths are counted from telemetry. 5.0 no longer logs them. Deaths need telemetry on.
   - Contracts done are counted from the mission's end. 5.0 dropped "Contract Complete:".
   - One downing counts once. 5.0 sends the downed event several times.
+  - No disconnect alert for code 30076. That's the game closing its own menu connection on
+    every load-in.
+- **The 30000 alert blamed the server.** It now says a timeout could be the server or your
+  connection.
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.17] — 2026-12-24
+
+### Fixed
+- **The 30000 alert blamed the server.** A timeout only means nothing arrived for 30 s, and
+  your own connection dropping looks the same. The alert now says it could be either.
 
 ## [2.0.0-beta.16] — 2026-12-24
 

@@ -62,7 +62,7 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.16"
+CSR_VERSION = "2.0.0-beta.17"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1922,6 +1922,7 @@ def _scan_chunk(text, channel, test=False):
         meaning = NET_CODE_MEANING.get(code)
         _push_event("net", "warn" if meaning else "info",
                     f"{meaning or 'Disconnected (code ' + code + ')'} — {channel}",
+                    f"{NET_TIMEOUT_TEXT} Code 30000." if code == "30000" else
                     f"Star Citizen reported code {code}: {reason.strip() or 'no reason given'}."
                     + (" That is a server-side fault — nothing on your PC caused it."
                        if code in NET_SERVER_SIDE else ""),
@@ -2566,8 +2567,11 @@ NET_CODE_MEANING = {
 }
 #: which of the above are CIG's problem rather than the player's, so the alert can
 #: say so outright instead of leaving someone to suspect their own connection
-NET_SERVER_SIDE = {"30024", "30000", "30013", "41045", "41058", "41070",
+#: 30000 is not one of them: it only means nothing arrived for 30 s, and a dropped
+#: connection at the player's end logs exactly the same line as a dead server
+NET_SERVER_SIDE = {"30024", "30013", "41045", "41058", "41070",
                    "64004", "64008", "64010", "67001"}
+NET_TIMEOUT_TEXT = "No data from the server for 30 s. Could be the server or your connection."
 #: plain-English translation + whether the player can act on it
 CRASH_KIND = {
     "STATUS_CRYENGINE_GPU_CRASH":  ("Graphics driver crash", True,
