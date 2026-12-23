@@ -98,6 +98,20 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [2.0.0-beta.15] — 2026-12-24
+
+### Added
+- **Flight data in crew and gunner seats.** The game sends crew speed, altitude, mode and
+  boost, and the quantum jump in progress. Kestrel's turret panel shows them. Fuel and
+  heading only reach the pilot.
+- **Your own ship losses stand out.** Kestrel marks ships you own in red, "Glory111
+  destroyed your Galaxy", and pops a SHIP LOST alert. Blowing up your own ship no longer
+  counts as a kill by you.
+
+### Removed
+- **SURFACE map.** The game sends no position on a planet's surface, so it could show the
+  places you flew near but never you. Near a planet the map stays on SYSTEM or LOCAL.
+
 ## [2.0.0-beta.14] — 2026-12-23
 
 ### Fixed
