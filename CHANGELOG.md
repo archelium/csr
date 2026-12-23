@@ -105,6 +105,10 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
   boost, and the quantum jump in progress. Kestrel's turret panel shows them. Fuel and
   heading only reach the pilot.
 
+### Removed
+- **SURFACE map.** The game sends no position on a planet's surface, so it could show the
+  places you flew near but never you. Near a planet the map stays on SYSTEM or LOCAL.
+
 ## [2.0.0-beta.14] — 2026-12-23
 
 ### Fixed
