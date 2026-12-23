@@ -16,6 +16,10 @@ LOCAL = ('<2026-12-22T14:03:10.239Z> [Notice] <Channel Disconnected> cause=30076
 SERVER = ('<2026-12-22T15:10:00.000Z> [Notice] <Channel Disconnected> cause=30024 '
           'reason="Back-end services are unresponsive" frame=9 isRemote=1 remoteAddr=34.62.138.194:64320 '
           'localAddr=0.0.0.0:64090\n')
+TIMEOUT = ('<2026-12-23T16:52:11.000Z> [Notice] <Channel Process Disconnection> cause=30000 '
+           'reason="CNetChannel::InactivityTimerCallback connection has timed out (timeSinceRecv 30.000006 > '
+           'net_inactivitytimeout 30.000000)" frame=287684 isRemote=0 map="megamap" gamerules="SC_Default" '
+           'hostType="Replicant" remoteAddr=34.21.67.80:64329 localAddr=0.0.0.0:64090\n')
 
 
 class LocalDisconnectTests(unittest.TestCase):
@@ -39,6 +43,18 @@ class LocalDisconnectTests(unittest.TestCase):
     def test_server_disconnect_still_raises(self):
         sc_stats._scan_chunk(LOCAL + SERVER, "LIVE")
         self.assertEqual([e["code"] for e in self.net()], ["30024"])
+
+    def test_timeout_does_not_blame_the_server(self):
+        # LIVE 5.0 HOTFIX, 2026-12-23: the player's own WAN had dropped
+        sc_stats._scan_chunk(LOCAL + TIMEOUT, "LIVE")
+        ev = self.net()
+        self.assertEqual([e["code"] for e in ev], ["30000"])
+        self.assertEqual(ev[0]["detail"], "No data from the server for 30 s. Could be the server or "
+                                          "your connection. Code 30000.")
+
+    def test_server_fault_still_says_so(self):
+        sc_stats._scan_chunk(SERVER, "LIVE")
+        self.assertIn("server-side fault", self.net()[0]["detail"])
 
 
 if __name__ == "__main__":
