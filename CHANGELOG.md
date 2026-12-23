@@ -24,6 +24,10 @@ re-reads every log once (a minute or so). The exe is about 30 MB with the ship m
     ripples from the side taking damage, hull % tints the ship, gear and wings move with
     the game, quantum spools on the floor, missile lock turns it red. Devices without
     WebGL get an outline hologram.
+  - Ground vehicles, the Dragonfly, X1, Nox, Pulse, M60 and HoverQuad have 3D models
+    too, built from all their parts: the MFC and MTC with their rear modules, the Spartan
+    and Auxilia with their bodies, Cyclones with their module, rovers with their wheels.
+    The Caterpillar keeps its outline.
   - **Combat:** TAKING HITS stays up 4 s after the game's hit light. MISSILE LOCK and
     proximity from the ship's warning lights.
   - **On foot and EVA:** health, oxygen, food, water, injuries, suit temperature, what you

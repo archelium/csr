@@ -36,6 +36,7 @@ import sc_slate_meshes  # noqa: E402
 
 BELOW_NORMAL = 0x00004000
 IDLE = 0x00000040
+NORMAL = 0x00000020
 SKIP = {'int', 'interior', 'glow', 'decal', 'decals', 'light', 'lights', 'proxy', 'physics', 'visarea', 'collision',
         'dashboard', 'seat', 'ladder', 'mfd', 'screen', 'holo', 'fx', 'helper', 'occluder', 'audio', 'shield',
         'shields', 'canopy_glass', 'glass', 'flame', 'trail'}
@@ -121,33 +122,97 @@ def accessor(g, binb, i):
     return [struct.unpack_from('<' + fmt * n, binb, off + k * stride) for k in range(cnt)]
 
 
-def hull_tris(path):
-    g = json.load(open(path))
-    binb = open(os.path.join(os.path.dirname(path), g['buffers'][0]['uri']), 'rb').read()
-    N = g['nodes']; parent = {}
-    for i, n in enumerate(N):
-        for c in n.get('children', []):
-            parent[c] = i
-    world = {}
+class Gltf:
+    """a converted model: node world matrices by index, node index by name (lower case)"""
+    def __init__(self, path):
+        self.g = json.load(open(path))
+        self.bin = open(os.path.join(os.path.dirname(path), self.g['buffers'][0]['uri']), 'rb').read()
+        self.N = self.g['nodes']; self.parent = {}; self.world = {}
+        for i, n in enumerate(self.N):
+            for c in n.get('children', []):
+                self.parent[c] = i
+        self.names = {}
+        for i, n in enumerate(self.N):
+            self.names.setdefault(n.get('name', '').lower(), i)
 
-    def W(i):
-        if i not in world:
-            m = node_mat(N[i]); world[i] = matmul(W(parent[i]), m) if i in parent else m
-        return world[i]
-    tris = []
-    for i, n in enumerate(N):
-        if 'mesh' not in n:
-            continue
-        toks = set(re.split(r'[^a-z0-9]+', (n.get('name', '') + ' ' + g['meshes'][n['mesh']].get('name', '')).lower()))
-        if toks & SKIP or any(t.startswith(('glow', 'decal', 'light', 'proxy', 'interior')) for t in toks):
-            continue
-        r0, r1, r2, _ = W(i)
-        for pr in g['meshes'][n['mesh']]['primitives']:
-            P = [(r0[0] * x + r0[1] * y + r0[2] * z + r0[3], r1[0] * x + r1[1] * y + r1[2] * z + r1[3],
-                  r2[0] * x + r2[1] * y + r2[2] * z + r2[3]) for x, y, z in accessor(g, binb, pr['attributes']['POSITION'])]
-            idx = [t[0] for t in accessor(g, binb, pr['indices'])] if 'indices' in pr else list(range(len(P)))
-            tris.extend((P[idx[k]], P[idx[k + 1]], P[idx[k + 2]]) for k in range(0, len(idx) - 2, 3))
-    return tris
+    def W(self, i):
+        if i not in self.world:
+            m = node_mat(self.N[i]); self.world[i] = matmul(self.W(self.parent[i]), m) if i in self.parent else m
+        return self.world[i]
+
+    def subtree(self, r):
+        out, todo = [], [r]
+        while todo:
+            i = todo.pop(); out.append(i); todo.extend(self.N[i].get('children', []))
+        return out
+
+    def tris(self, nodes=None, M=None, rel=None):
+        """hull triangles of the given nodes (all by default); rel: express them in that node's frame;
+        M: then place them with this matrix"""
+        g, out = self.g, []
+        for i in (nodes if nodes is not None else range(len(self.N))):
+            n = self.N[i]
+            if 'mesh' not in n:
+                continue
+            toks = set(re.split(r'[^a-z0-9]+', (n.get('name', '') + ' ' + g['meshes'][n['mesh']].get('name', '')).lower()))
+            if toks & SKIP or any(t.startswith(('glow', 'decal', 'light', 'proxy', 'interior')) for t in toks):
+                continue
+            w = self.W(i)
+            if rel is not None:
+                w = matmul(affine_inv(rel), w)
+            if M is not None:
+                w = matmul(M, w)
+            r0, r1, r2, _ = w
+            for pr in g['meshes'][n['mesh']]['primitives']:
+                P = [(r0[0] * x + r0[1] * y + r0[2] * z + r0[3], r1[0] * x + r1[1] * y + r1[2] * z + r1[3],
+                      r2[0] * x + r2[1] * y + r2[2] * z + r2[3]) for x, y, z in accessor(g, self.bin, pr['attributes']['POSITION'])]
+                idx = [t[0] for t in accessor(g, self.bin, pr['indices'])] if 'indices' in pr else list(range(len(P)))
+                out.extend((P[idx[k]], P[idx[k + 1]], P[idx[k + 2]]) for k in range(0, len(idx) - 2, 3))
+        return out
+
+
+def affine_inv(m):
+    a = [r[:3] for r in m[:3]]
+    det = (a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+           + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])) or 1e-12
+    inv = [[(a[(j + 1) % 3][(i + 1) % 3] * a[(j + 2) % 3][(i + 2) % 3] - a[(j + 1) % 3][(i + 2) % 3] * a[(j + 2) % 3][(i + 1) % 3]) / det
+            for j in range(3)] for i in range(3)]
+    t = [m[0][3], m[1][3], m[2][3]]
+    ti = [-sum(inv[i][k] * t[k] for k in range(3)) for i in range(3)]
+    return [inv[0] + [ti[0]], inv[1] + [ti[1]], inv[2] + [ti[2]], [0, 0, 0, 1]]
+
+
+def hull_tris(path):
+    return Gltf(path).tris()
+
+
+def assemble(main, parts, part_gltfs):
+    """main: Gltf. parts: [[parent, node, cga, piece], ...]. part_gltfs: Gltf per part (None if it didn't convert).
+    A loadout part sits at its host's helper node, else at the main model's node of that name; a wheel piece is that
+    one node of its model, in its own frame, placed at the main model's node of the part's name, or the whole model
+    when the converter merged the pieces. Returns (triangles, parts placed, parts skipped)."""
+    tris = main.tris(); placed = [None] * len(parts); n_ok = n_skip = 0
+    for i, (par, node, _cga, piece) in enumerate(parts):
+        G = part_gltfs[i]
+        host = main if par == -1 else part_gltfs[par]
+        base = None if par == -1 else placed[par]
+        hi = host.names.get(node.lower()) if host is not None else None
+        if hi is None and par != -1:   # helper not in the parent item: the main model may carry it
+            host, base, hi = main, None, main.names.get(node.lower())
+        if G is None or hi is None or (host is not main and base is None):
+            n_skip += 1; continue
+        M = host.W(hi) if base is None else matmul(base, host.W(hi))
+        placed[i] = M
+        if piece:
+            r = G.names.get(piece.lower())
+            if r is None:   # pieces merged into one node: take the model whole
+                tris += G.tris(M=M)
+            else:
+                tris += G.tris(G.subtree(r), M=M, rel=G.W(r))
+        else:
+            tris += G.tris(M=M)
+        n_ok += 1
+    return tris, n_ok, n_skip
 
 
 # ---------- geometry ----------
@@ -288,9 +353,9 @@ def quantize(v, f, bits=12):
     return [round((p[i] - lo[i]) / sc[i]) for p in v for i in range(3)], [i for t in f for i in t], sc + lo
 
 
-def build_mesh(gltf, tris=20000, pre=640, res=512):
-    """gltf -> gzip blob"""
-    t = to_holo(hull_tris(gltf))
+def build_mesh(gltf, tris=20000, pre=640, res=512, raw=None):
+    """gltf (or raw triangles in glTF space) -> gzip blob"""
+    t = to_holo(raw if raw is not None else hull_tris(gltf))
     v, f = cluster(t, pre)
     f = visible(v, f, res)
     used = sorted({i for x in f for i in x}); remap = {o: k for k, o in enumerate(used)}
@@ -298,6 +363,14 @@ def build_mesh(gltf, tris=20000, pre=640, res=512):
     v, f = qem(v, f, tris)
     qv, qf, q = quantize(v, f)
     return gzip.compress(sc_slate_meshes.pack_mesh(qv, qf, q), 9)
+
+
+def model_key(spec):
+    """cache key: the model path, or for an assembled vehicle its main model plus a hash of its parts"""
+    if isinstance(spec, str):
+        return spec
+    import hashlib
+    return 'asm_' + os.path.basename(spec['main']) + '_' + hashlib.sha1(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:10]
 
 
 def main():
@@ -308,17 +381,19 @@ def main():
     ap.add_argument('--work', default=os.path.join(tempfile.gettempdir(), 'csr-ship-meshes'))
     ap.add_argument('--only', default=None)
     ap.add_argument('--pack-only', action='store_true')
-    ap.add_argument('--priority', choices=('below', 'idle'), default='below')
+    ap.add_argument('--priority', choices=('below', 'idle', 'normal'), default='below')
     ap.add_argument('--no-game-pause', action='store_true', help="keep going while StarCitizen.exe runs")
     ap.add_argument('--worker', default='1/1', help="I/N: this process builds every Nth model, starting at I")
+    ap.add_argument('--wait-for-game', action='store_true', help="wait while StarCitizen.exe runs instead of stopping")
     a = ap.parse_args()
-    prio = IDLE if a.priority == 'idle' else BELOW_NORMAL
+    prio = {'idle': IDLE, 'normal': NORMAL}.get(a.priority, BELOW_NORMAL)
     low_priority(prio)
     wi, wn = (int(x) for x in a.worker.split('/'))
     models = json.load(open(os.path.join(HERE, 'tools', 'ship_models.json'), encoding='utf-8'))
     only = set(a.only.split(',')) if a.only else None
     os.makedirs(a.work, exist_ok=True)
-    uniq = sorted({p.lower(): p for c, p in models.items() if not only or c in only}.values())
+    uniq = sorted({model_key(p): model_key(p) for c, p in models.items() if not only or c in only}.values())
+    entry = {model_key(p): p for p in models.values()}
     blob_path = lambda rel: os.path.join(a.work, re.sub(r'[^A-Za-z0-9_]+', '_', rel.lower()) + '.%d.gz' % a.tris)
     mine = [rel for k, rel in enumerate(uniq) if k % wn == wi - 1]
     prog = os.path.join(a.work, 'progress-%d.json' % wi)
@@ -336,9 +411,14 @@ def main():
         if a.pack_only or os.path.exists(out):
             continue
         if not a.no_game_pause and game_running():
-            report()
-            print('StarCitizen.exe is running. Stopped, run again later to resume.')
-            return 2
+            report('waiting: StarCitizen.exe is running' if a.wait_for_game else None)
+            if not a.wait_for_game:
+                print('StarCitizen.exe is running. Stopped, run again later to resume.')
+                return 2
+            print('StarCitizen.exe is running. Waiting.', flush=True)
+            while game_running():
+                time.sleep(60)
+            print('Game closed. Going on.', flush=True)
         lock = out + '.lock'
         if os.path.exists(lock) and lock_held(lock):
             continue   # another worker has it
@@ -350,18 +430,34 @@ def main():
         report(rel)
         t0 = time.time(); tmp = tempfile.mkdtemp(prefix='csr-gltf-')
         try:
-            src = os.path.join(a.extract, rel)
-            subprocess.run([a.converter, src, '-objectdir', a.extract, '-gltf', '-notex', '-outdir', tmp, '-loglevel', 'error'],
-                           capture_output=True, timeout=900, creationflags=prio if os.name == 'nt' else 0)
-            g = os.path.join(tmp, os.path.splitext(os.path.basename(rel))[0] + '.gltf')
-            if not os.path.exists(g):
-                print('%3d/%d %s: no glTF' % (k + 1, len(mine), rel), flush=True); continue
-            blob = build_mesh(g, a.tris)
+            def convert(cga, sub):
+                d = os.path.join(tmp, sub); os.makedirs(d, exist_ok=True)
+                subprocess.run([a.converter, os.path.join(a.extract, cga), '-objectdir', a.extract, '-gltf', '-notex',
+                                '-outdir', d, '-loglevel', 'error'],
+                               capture_output=True, timeout=900, creationflags=prio if os.name == 'nt' else 0)
+                g = os.path.join(d, os.path.splitext(os.path.basename(cga))[0] + '.gltf')
+                return g if os.path.exists(g) else None
+            spec = entry[rel]
+            if isinstance(spec, str):
+                g = convert(spec, 'main')
+                if not g:
+                    print('%3d/%d %s: no glTF' % (k + 1, len(mine), rel), flush=True); continue
+                blob = build_mesh(g, a.tris); note = ''
+            else:
+                g = convert(spec['main'], 'main')
+                if not g:
+                    print('%3d/%d %s: no glTF' % (k + 1, len(mine), rel), flush=True); continue
+                conv = {}
+                for j, cga in enumerate(sorted({p[2].lower(): p[2] for p in spec['parts']}.values())):
+                    path = convert(cga, 'p%d' % j)
+                    conv[cga.lower()] = Gltf(path) if path else None
+                tris, n_ok, n_skip = assemble(Gltf(g), spec['parts'], [conv[p[2].lower()] for p in spec['parts']])
+                blob = build_mesh(None, a.tris, raw=tris); note = ', %d parts placed, %d skipped' % (n_ok, n_skip)
             if sc_slate_meshes.roundtrip_ok(blob):
                 with open(out + '.part', 'wb') as fh:
                     fh.write(blob)
                 os.replace(out + '.part', out)
-            print('%3d/%d %s: %d KB, %ds' % (k + 1, len(mine), os.path.basename(rel), len(blob) // 1024, time.time() - t0), flush=True)
+            print('%3d/%d %s: %d KB, %ds%s' % (k + 1, len(mine), os.path.basename(rel), len(blob) // 1024, time.time() - t0, note), flush=True)
         except Exception as e:  # one bad model shouldn't stop the fleet
             print('%3d/%d %s: FAILED %s: %s' % (k + 1, len(mine), rel, type(e).__name__, e), flush=True)
         finally:
@@ -377,7 +473,7 @@ def main():
         return 0
     blobs = {}
     for cls, rel in models.items():
-        p = os.path.join(a.work, re.sub(r'[^A-Za-z0-9_]+', '_', rel.lower()) + '.%d.gz' % a.tris)
+        p = blob_path(model_key(rel))
         if os.path.exists(p):
             blobs[cls] = open(p, 'rb').read()
     dst = os.path.join(HERE, sc_slate_meshes.FILE)
