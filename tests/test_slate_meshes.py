@@ -118,6 +118,13 @@ class AssembleTests(unittest.TestCase):
             self.assertEqual((ok, skip, len(tris)), (2, 1, 3))
             self.assertEqual(tris[1][0], (0, 0, -4))     # rear module at the helper
             self.assertEqual(tris[2][0], (1, -1, 2))     # tire piece at the wheel node, not at (7,7,7)
+            # a rack whose helper the turret lacks lands on the main model's helper; a merged wheel goes whole
+            parts = [[-1, "hardpoint_rear", "rear.cga", None], [0, "AAsus_wheel_FL", "rear.cga", None],
+                     [-1, "AAsus_wheel_FL", "rear.cga", "tyre"]]
+            tris, ok, skip = B.assemble(main, parts, [rear, rear, rear])
+            self.assertEqual((ok, skip), (3, 0))
+            self.assertEqual(tris[2][0], (1, -1, 2))
+            self.assertEqual(tris[3][0], (1, -1, 2))
 
     def test_model_key(self):
         a = {"main": "x/GRIN_MXC.cga", "parts": [[-1, "hardpoint_rear", "x/GRIN_MFC_Rear.cga", None]]}

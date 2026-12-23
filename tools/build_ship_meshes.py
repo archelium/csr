@@ -188,23 +188,27 @@ def hull_tris(path):
 
 def assemble(main, parts, part_gltfs):
     """main: Gltf. parts: [[parent, node, cga, piece], ...]. part_gltfs: Gltf per part (None if it didn't convert).
-    A loadout part sits at its host's helper node; a wheel piece is that one node of its model, in its own frame,
-    placed at the main model's node of the part's name. Returns (triangles, parts placed, parts skipped)."""
+    A loadout part sits at its host's helper node, else at the main model's node of that name; a wheel piece is that
+    one node of its model, in its own frame, placed at the main model's node of the part's name, or the whole model
+    when the converter merged the pieces. Returns (triangles, parts placed, parts skipped)."""
     tris = main.tris(); placed = [None] * len(parts); n_ok = n_skip = 0
     for i, (par, node, _cga, piece) in enumerate(parts):
         G = part_gltfs[i]
         host = main if par == -1 else part_gltfs[par]
         base = None if par == -1 else placed[par]
         hi = host.names.get(node.lower()) if host is not None else None
-        if G is None or hi is None or (par != -1 and base is None):
+        if hi is None and par != -1:   # helper not in the parent item: the main model may carry it
+            host, base, hi = main, None, main.names.get(node.lower())
+        if G is None or hi is None or (host is not main and base is None):
             n_skip += 1; continue
         M = host.W(hi) if base is None else matmul(base, host.W(hi))
         placed[i] = M
         if piece:
             r = G.names.get(piece.lower())
-            if r is None:
-                n_skip += 1; continue
-            tris += G.tris(G.subtree(r), M=M, rel=G.W(r))
+            if r is None:   # pieces merged into one node: take the model whole
+                tris += G.tris(M=M)
+            else:
+                tris += G.tris(G.subtree(r), M=M, rel=G.W(r))
         else:
             tris += G.tris(M=M)
         n_ok += 1

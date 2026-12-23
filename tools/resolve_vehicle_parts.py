@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # exterior parts that change the silhouette; interior fittings and small items stay out
 KEEP = re.compile(r'rear|module|body|bed|roof|cargo|container|flatbed|canopy|windshield|turret|arm|wheel|tire|track|'
-                  r'door|hatch|blastshield|missile|rack_s0|brush|ramp', re.I)
+                  r'door|hatch|blastshield|missile|rack_s0|brush|ramp|mount', re.I)
 DROP = re.compile(r'interior|/int/|_int_|screen|seat|storage|locker|weapon_?rack|weaponrack|personal|button|panel|'
                   r'fuelport|fuel_port|fabricator|light|decal|glass|mfd|cooler|powerplant|shield_gen|relay|fuse|'
                   r'medbay|bed_|suitlocker|cargoslot|_glows|controller', re.I)
