@@ -130,7 +130,10 @@ function slateModel(payload, ship){
                            type: veh.type || null, maker: veh.manufacturer || null,
                            lights: veh.lights_enabled == null ? null : !!veh.lights_enabled,
                            doorsOpen: doors ? String(doors.open_state || '').indexOf('OPEN') >= 0 : null,
-                           doorsLocked: doors ? String(doors.lock_state || '').toUpperCase() === 'LOCKED' : null} : null,
+                           doorsLocked: doors ? String(doors.lock_state || '').toUpperCase() === 'LOCKED' : null}
+      // no vehicle block (Cyclone, 5.0): the seat's name tells which one, everything else stays unknown
+      : inSeat && payload.seatShip ? {cls: payload.seatShip, name: payload.seatShip, type: null, maker: null, lights: null,
+                                      doorsOpen: null, doorsLocked: null, noData: true} : null,
     flight: {speed: qst === 'traveling' ? null : num(ins.speed), alt: big(ins.altitude), radarAlt: big(ins.radar_altitude),
              vsi: num(ins.vertical_speed_indicator), density: num(ins.atmospheric_density),
              // g_meter without "current" is 0 g (proto3 drops zeros). A max over 50 is junk.

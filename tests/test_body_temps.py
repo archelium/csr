@@ -63,5 +63,14 @@ class BodyTempTests(unittest.TestCase):
         self.assertEqual(self.feed("Yela", [21.0], "SEATED")["min"], -43)
 
 
+class SeatShipTests(unittest.TestCase):
+    def test_vehicle_from_the_seat_name(self):
+        f = sc_stats.sc_slate_ships.class_of_seat
+        self.assertEqual(f("TMBL_Cyclone_SCItem_Seat_Driver_1022196342748"), "TMBL_Cyclone")
+        self.assertEqual(str(f("RSI_Zeus_ES_SeatDashboard_Pilot_1")).lower(), "rsi_zeus_es")
+        self.assertIsNone(f("Shop_Chair_12"))
+        self.assertIsNone(f(None))
+
+
 if __name__ == "__main__":
     unittest.main()
