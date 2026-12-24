@@ -145,6 +145,12 @@ class K2Tests(unittest.TestCase):
                                [5, 10, 100], ["none", "none", "space", "ground", "land", "ground", "sea", "veh", "veh", "space"]])
 
 
+    def test_helmet_card_on_open_vehicle(self):
+        """bad air on an open vehicle without a helmet: a red HELMET card first, none with a helmet"""
+        got = self.js("const a=K.k2Step(null,{seat:'pilot',hp:100,helmNeed:true},0),b=K.k2Step(null,{seat:'pilot',hp:100,helmNeed:false},0);"
+                      "return [a.cards,a.lv.helm,b.cards,K.k2CardText('helm',null,null,{helmText:'VACUUM'})]")
+        self.assertEqual(got, [["helm"], 2, [], "VACUUM"])
+
     def test_hover_bike_ride_fly_space(self):
         """into flight above 40 m, back under 25 m, space without any height, each change held 1 s"""
         got = self.js("const st={m:null},o=[],F=(g,a)=>({radarAlt:g,alt:a});"

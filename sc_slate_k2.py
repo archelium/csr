@@ -21,10 +21,10 @@ const K2_RULES = {
   h2: {c: 25, r: 10}, qt: {c: 25, r: 10}
 };
 const K2_LABEL = {hull: 'HULL', shields: 'SHIELDS', hp: 'HEALTH', o2: 'SUIT O₂', hr: 'HEART', water: 'WATER', food: 'FOOD',
-  h2: 'H₂', qt: 'QT FUEL', rad: 'RAD', sys: 'SYSTEMS', suit: 'SUIT'};
+  h2: 'H₂', qt: 'QT FUEL', rad: 'RAD', sys: 'SYSTEMS', suit: 'SUIT', helm: 'HELMET'};
 const K2_PRIO = {
-  combat: ['hull', 'sys', 'shields', 'hp', 'o2', 'rad', 'h2', 'suit', 'hr', 'qt', 'water', 'food'],
-  calm: ['hp', 'o2', 'rad', 'hull', 'sys', 'suit', 'h2', 'qt', 'water', 'food', 'shields'],
+  combat: ['helm', 'hull', 'sys', 'shields', 'hp', 'o2', 'rad', 'h2', 'suit', 'hr', 'qt', 'water', 'food'],
+  calm: ['helm', 'hp', 'o2', 'rad', 'hull', 'sys', 'suit', 'h2', 'qt', 'water', 'food', 'shields'],
   foot: ['hp', 'o2', 'rad', 'suit', 'hr', 'water', 'food'],
   eva: ['o2', 'rad', 'hp', 'suit', 'hr', 'water', 'food']
 };
@@ -71,6 +71,7 @@ function k2Step(S, i, now) {
   if (i.radLv === 'warn') lv.rad = 1; else if (i.radLv === 'bad') lv.rad = 2;
   if (i.sysDown > 0) lv.sys = 2;
   if (i.suitLv) lv.suit = i.suitLv;
+  if (i.helmNeed) lv.helm = 2;  // an open vehicle in bad air without a helmet
   S.lv = lv;
   const order = K2_PRIO[ctx].filter(k => lv[k]);
   const quiet = k => ctx === 'combat' && K2_QUIET[k];
@@ -107,6 +108,7 @@ function k2CardText(k, v, rate, x) {
   if (k === 'sys') return (x.sysList || '') + ' · ' + (x.sysSec || 0) + ' s · POSSIBLE DISTORTION';
   if (k === 'rad') return x.radText || '';
   if (k === 'suit') return x.suitText || '';
+  if (k === 'helm') return x.helmText || 'HELMET REQUIRED';
   if (k === 'hr') return x.held != null ? 'HELD ' + Math.round(x.held) + ' s' : '';
   if (k === 'hull' || k === 'shields' || k === 'hp') {
     if (rate == null || Math.abs(rate) < 0.05) return 'STEADY';
@@ -342,7 +344,7 @@ K2_CSS = r"""
 
 
 
-.k2cg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;height:38px}.k2gt.k2t.T{display:grid;grid-template-columns:auto 34px minmax(0,1fr);grid-template-rows:1fr;align-items:center;column-gap:6px;padding:3px 10px;height:38px}.k2gt .tb{height:20px}.k2gt .tb .ga{position:static;height:20px;width:34px;transform:none}.k2gt .tv .n{font-size:22px!important;min-width:0!important;white-space:nowrap}.k2t.T.k2gt .tv .u{display:none}.k2gt .tl svg.ic,.k2side .k2s[data-f=slope] svg.ic{display:none}.k2side .k2s[data-f=slope] .ch{margin-left:auto}.k2gt .tv{min-width:0;overflow:hidden}.k2side{display:flex;align-items:center;padding:3px 10px;height:38px}.k2side .k2s{display:flex;gap:8px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden}.k2side .k2s .ch{flex-wrap:nowrap}.k2side .k2s[data-f=land]>.lb{font-size:0;letter-spacing:0}#k2f .k2s[data-f=slope],#k2f.veh .k2s[data-f=land]{display:none}#k2f.veh .k2s[data-f=slope]{display:flex}#k2f.xq>[data-al=qt],#k2f.xb>[data-al=boost],#k2f.xc>.k2cg{display:none}#defName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#page-ship .defense .ph{flex-wrap:nowrap}#page-ship .defense .ph .r{flex:none;white-space:nowrap}.k2s[data-f=slope] .n{font-size:18px;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}#k2f>.k2s[data-f=ifcs],#k2f>.k2s[data-f=pwr],#k2f>.k2s[data-f=ann]{position:relative;display:flex;flex-wrap:nowrap;gap:4px 8px;align-items:center;border:1px solid #173a47;background:rgba(9,30,38,.5);padding:0 8px;height:30px;overflow:hidden}#k2f>.k2s .ch{flex-wrap:nowrap;overflow:hidden}#k2f>.k2s .lb{letter-spacing:.06em}#k2f>.k2s[data-f=ifcs],#k2f>.k2s[data-f=pwr]{padding:0 6px;gap:6px}#k2f>.k2s .k2k,#k2f .k2side .k2k{padding:3px 5px;letter-spacing:.06em}#k2f>.k2s .ch,#k2f .k2side .ch{gap:4px}#k2f .k2side::after,#k2f>.k2s[data-f=ifcs]::after,#k2f>.k2s[data-f=pwr]::after,#k2f>.k2s[data-f=ann]::after{content:'';position:absolute;inset:-1px;pointer-events:none;opacity:.8;--b:linear-gradient(#5bd1e6,#5bd1e6);background:var(--b) 0 0/8px 2px,var(--b) 0 0/2px 8px,var(--b) 100% 100%/8px 2px,var(--b) 100% 100%/2px 8px;background-repeat:no-repeat}#k2f .k2env{gap:3px;padding-top:5px;height:62px;overflow:hidden;align-content:start}
+.k2cg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;height:38px}.k2gt.k2t.T{display:grid;grid-template-columns:auto 34px minmax(0,1fr);grid-template-rows:1fr;align-items:center;column-gap:6px;padding:3px 10px;height:38px}.k2gt .tb{height:20px}.k2gt .tb .ga{position:static;height:20px;width:34px;transform:none}.k2gt .tv .n{font-size:22px!important;min-width:0!important;white-space:nowrap}.k2t.T.k2gt .tv .u{display:none}.k2gt .tl svg.ic,.k2side .k2s[data-f=slope] svg.ic{display:none}.k2side .k2s[data-f=slope] .ch{margin-left:auto}.k2gt .tv{min-width:0;overflow:hidden}.k2side{display:flex;align-items:center;padding:3px 10px;height:38px}.k2side .k2s{display:flex;gap:8px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden}.k2side .k2s .ch{flex-wrap:nowrap}.k2side .k2s[data-f=land]>.lb{font-size:0;letter-spacing:0}#k2f .k2s[data-f=slope],#k2f.veh .k2s[data-f=land]{display:none}#k2f.veh .k2s[data-f=slope]{display:flex}#k2f.bsp .k2gt{display:none}#k2f.bsp .k2cg{grid-template-columns:minmax(0,1fr)}#k2f.xq>[data-al=qt],#k2f.xb>[data-al=boost],#k2f.xc>.k2cg{display:none}#defName{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#page-ship .defense .ph{flex-wrap:nowrap}#page-ship .defense .ph .r{flex:none;white-space:nowrap}.k2s[data-f=slope] .n{font-size:18px;min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}#k2f>.k2s[data-f=ifcs],#k2f>.k2s[data-f=pwr],#k2f>.k2s[data-f=ann]{position:relative;display:flex;flex-wrap:nowrap;gap:4px 8px;align-items:center;border:1px solid #173a47;background:rgba(9,30,38,.5);padding:0 8px;height:30px;overflow:hidden}#k2f>.k2s .ch{flex-wrap:nowrap;overflow:hidden}#k2f>.k2s .lb{letter-spacing:.06em}#k2f>.k2s[data-f=ifcs],#k2f>.k2s[data-f=pwr]{padding:0 6px;gap:6px}#k2f>.k2s .k2k,#k2f .k2side .k2k{padding:3px 5px;letter-spacing:.06em}#k2f>.k2s .ch,#k2f .k2side .ch{gap:4px}#k2f .k2side::after,#k2f>.k2s[data-f=ifcs]::after,#k2f>.k2s[data-f=pwr]::after,#k2f>.k2s[data-f=ann]::after{content:'';position:absolute;inset:-1px;pointer-events:none;opacity:.8;--b:linear-gradient(#5bd1e6,#5bd1e6);background:var(--b) 0 0/8px 2px,var(--b) 0 0/2px 8px,var(--b) 100% 100%/8px 2px,var(--b) 100% 100%/2px 8px;background-repeat:no-repeat}#k2f .k2env{gap:3px;padding-top:5px;height:62px;overflow:hidden;align-content:start}
 
 
 
@@ -448,7 +450,7 @@ K2_CSS = r"""
 @keyframes k2cfl{50%{box-shadow:0 0 34px rgba(255,84,104,.9)}}
 #k2lead{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#k2lead path{fill:none;stroke:#ff5468;stroke-width:1.4;stroke-dasharray:4 3;opacity:.65}#k2lead circle{fill:#ff5468}
 /* phone: one card line under the top card */
-#k2pb{display:none}#app.phone.k2alert #toasts{margin-top:68px}#app.phone #k2pb.on{display:flex;align-items:center;gap:10px;margin:6px 0;padding:6px 10px;border:1px solid #ff5468;background:linear-gradient(90deg,rgba(60,8,16,.97),rgba(18,6,10,.9));color:#fff;font-size:13px}
+#k2pb{display:none;position:absolute;left:0;right:0;z-index:6}#phmain{position:relative}#app.phone.k2alert #toasts{margin-top:68px}#app.phone #k2pb.on{display:flex;align-items:center;gap:10px;margin:0;padding:6px 10px;border:1px solid #ff5468;background:linear-gradient(90deg,rgba(60,8,16,.97),rgba(18,6,10,.9));color:#fff;font-size:13px}
 #k2pb svg.ic{width:22px;height:22px}#k2pb b{font-size:20px;font-variant-numeric:tabular-nums}#k2pb .t{color:#ffc2ca;font-size:11px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #k2pb button{font:inherit;color:#ffc2ca;background:none;border:1px solid rgba(255,84,104,.5);width:34px;height:30px}
 /* connection icon */
@@ -516,18 +518,19 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  /* a jump is drawn in the horizon card. The speed card shows the quantum speed, worked out from the distance left */
  if(!inQt)K2.qt0=0;else if(q.dist!=null)K2.qt0=Math.max(K2.qt0||0,q.dist);el._sp.classList.toggle('inq',inQt);
  const QV=K2.qtv=inQt?K2.qtv||{b:[],v:[],top:0}:null,qs=QV?k2QtSpeed(QV,performance.now()/1000,q.dist):null,qx=qs?k2QtText(qs.v):null;el._sp.classList.toggle('nov',inQt&&!qx);k2set(el._spl,inQt?'QT SPEED'+(qs.stage?' · '+qs.stage:''):'SPEED');
- {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev';k2set(F.spd,inQt?(qx?qx[0]:'IN QUANTUM'):f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,qx?qx[1]:'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const fr=k2SpeedF(f.speed,scm,bst,nav);
+ {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev'||vk0==='bspace';k2set(F.spd,inQt?(qx?qx[0]:'IN QUANTUM'):f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,qx?qx[1]:'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const fr=k2SpeedF(f.speed,scm,bst,nav);
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
   [['SCM ',scm],['BST ',bst],['NAV ',nav]].forEach(([l,v],i)=>k2set(el._zl[i],l+k2fmt(v)))}
  if(f.heading!=null){const h=((f.heading%360)+360)%360;el._tk.style.transform=`translateX(${(-h*2.6).toFixed(1)}px)`;k2set(el._hd,String(Math.round(h)%360).padStart(3,'0')+'°')}else k2set(el._hd,'HDG —');
  const g=groundH(f.radarAlt),low=g!=null,land=low&&(f.gear==='DEPLOYED'||(f.speed!=null&&f.speed<40));
- const vk1=VKE(),vh=vk1==='ground'||vk1==='gravlev',ab=vk1==='gravlev'&&f.alt==null&&f.radarAlt!=null&&f.radarAlt<1e6,/* elevation first. A hangar has none, there the height above ground moves up */key=ab?'ABOVE GND':vh?'ELEVATION':low?'GND':'SEA';el._alt.classList.toggle('hznoalt',vh&&!ab&&f.alt==null);if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key);F.alt.style.minWidth=key==='GND'?'3.2ch':key==='ELEVATION'||key==='ABOVE GND'?'3.2ch':'5.6ch';const hl=el.querySelector('.hd .lb');if(hl)hl.innerHTML=ic('x-speed','ic')+(vk1==='ground'?'DRIVE':'FLIGHT')}
- k2set(F.alt,ab?(f.radarAlt<10?f.radarAlt.toFixed(1):k2fmt(f.radarAlt)):vh?k2fmt(f.alt):low?(g<10?g.toFixed(1):k2fmt(g)):k2fmt(f.alt));F.alt.style.color=vh?'':low?(g<5&&land?K2C.g:(f.vsi!=null&&f.vsi<-.5?K2C.a:'')):(f.alt==null?'var(--mute)':'');
+ const vk1=VKE(),bsp=vk1==='bspace',vh=vk1==='ground'||vk1==='gravlev',ab=vk1==='gravlev'&&f.alt==null&&f.radarAlt!=null&&f.radarAlt<1e6,/* elevation first. A hangar has none, there the height above ground moves up */key=bsp?'SPACE':ab?'ABOVE GND':vh?'ELEVATION':low?'GND':'SEA';el._alt.classList.toggle('hznoalt',vh&&!ab&&f.alt==null);if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key);F.alt.style.minWidth=key==='GND'||key==='SPACE'?'3.2ch':key==='ELEVATION'||key==='ABOVE GND'?'3.2ch':'5.6ch';k2set(el._alt.querySelector('.tv .u'),bsp?'g':'m');const hl=el.querySelector('.hd .lb');if(hl)hl.innerHTML=ic('x-speed','ic')+(vk1==='ground'?'DRIVE':'FLIGHT')}
+ /* a hover bike in space: G in the box */k2set(F.alt,bsp?(f.g==null?'—':f.g.toFixed(1)):ab?(f.radarAlt<10?f.radarAlt.toFixed(1):k2fmt(f.radarAlt)):vh?k2fmt(f.alt):low?(g<10?g.toFixed(1):k2fmt(g)):k2fmt(f.alt));F.alt.style.color=vh||bsp?'':low?(g<5&&land?K2C.g:(f.vsi!=null&&f.vsi<-.5?K2C.a:'')):(f.alt==null?'var(--mute)':'');
  const lw=K2.lw,A=el._alt.classList,lc=lw&&K2LW[lw][1];A.toggle('lw',!!lw);A.toggle('lw-r',lc==='r');A.toggle('lw-a',lc==='a');
- const vk=VKE(),veh=vk==='ground'||vk==='gravlev';el._sp.classList.toggle('veh',veh);el.classList.toggle('veh',veh);/* rows with nothing to say leave the grid: QT without a quantum drive, QT and BOOST on ground vehicles, G and slope without data */
+ const vk=VKE(),veh=vk==='ground'||vk==='gravlev'||vk==='bspace';el._sp.classList.toggle('veh',veh);el.classList.toggle('veh',veh);el.classList.toggle('bsp',vk==='bspace');/* rows with nothing to say leave the grid: QT without a quantum drive, QT and BOOST on ground vehicles, G and slope without data */
  {const xq=vk==='ground'||!((CAPS().sys||{}).qd||[]).length&&f.qt==null,xb=vk==='ground',xc=k2NoData(),gr='max-content 26px 104px minmax(180px,1fr)'+(xc?'':' 38px')+' max-content'+(xq?'':' max-content')+(xb?'':' max-content')+' 30px 30px 62px';
- el.classList.toggle('xq',xq);el.classList.toggle('xb',xb);el.classList.toggle('xc',xc);if(K2.last.gr!==gr){K2.last.gr=gr;el.style.gridTemplateRows=gr}}if(veh){const s0=hzFpa(f.speed,f.vsi,3),sl=s0!=null&&Math.abs(s0)>50?null:s0,h=k2lab('x-vsi','SLOPE')+`<span class="ch"><b class="n">${sl==null?'—':(sl>=0?'+':'−')+Math.min(999,Math.abs(Math.round(Math.tan(sl*Math.PI/180)*100)))}</b><span class="k2v">%</span></span>`;if(K2.last.slope!==h){K2.last.slope=h;F.slope.innerHTML=h}}
+ el.classList.toggle('xq',xq);el.classList.toggle('xb',xb);el.classList.toggle('xc',xc);if(K2.last.gr!==gr){K2.last.gr=gr;el.style.gridTemplateRows=gr}}if(veh){const s0=hzFpa(f.speed,f.vsi,3),sl=s0!=null&&Math.abs(s0)>50?null:s0,pc=sl==null?null:Math.min(999,Math.round(Math.abs(Math.tan(sl*Math.PI/180)*100))),
+  /* in space the slot shows the highest G instead, G itself is in the card */h=vk==='bspace'?k2lab('x-g','MAX G')+`<span class="ch"><b class="n">${f.gMax==null?'—':f.gMax.toFixed(1)}</b><span class="k2v">g</span></span>`:k2lab('x-vsi','SLOPE')+`<span class="ch"><b class="n">${pc==null?'—':(pc?(sl>=0?'+':'−'):'')+pc}</b><span class="k2v">%</span></span>`;if(K2.last.slope!==h){K2.last.slope=h;F.slope.innerHTML=h}}
  k2set(F.g,f.g==null?'—':f.g.toFixed(1));const gm=f.gMax||5,ga=k2garc(f.g,gm);if(F.garc.getAttribute('d')!==ga)F.garc.setAttribute('d',ga);F.garc.setAttribute('stroke',f.g>gm*.8?K2C.r:f.g>gm*.6?K2C.a:K2C.c);
  const em=K2.lv||{},b=f.boost||{};
  [['h2',f.h2,'c'],['qt',f.qt,'q']].forEach(([k,v,base])=>{const e=em[k]?(em[k]===2?'r':'a'):null;k2gs(el._gg[k],v,e||base);const row=el._gg[k].parentNode;row.classList.toggle('em',!!e);row.classList.toggle('em-a',e==='a');row.classList.toggle('em-r',e==='r');k2set(F[k==='h2'?'h2':'qtf'],v==null?'—':Math.round(v)+'%')});
@@ -555,12 +558,17 @@ function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slo
  H('env',k2Env(true))}
 
 /* environment: seated = cabin values + outside density. On foot the suit column shows the room or outside. */
-function k2Env(seated){const E=envData(),V=envVerdict(E)||['',''],cls=V[0],t=V[1];
+/* open vehicles (bikes, open cars): the rider breathes the outside. need: bad air and no helmet in the loadout */
+function k2Helm(){const E=envData(),V=envVerdict(E)||['',''],open=MODEL.env.cabin===false&&(seat==='pilot'||seat==='gunner'||seat==='crew'),bad=V[0]==='bad'&&/HELMET REQUIRED/.test(V[1]||''),L=LIVESET(),/* no loadout at all (no log yet): unknown, never a false alarm */on=L.helmet?true:L.undersuit||L.core||L.arms||L.legs?false:null;
+ return {open,bad,on,need:open&&bad&&on===false,t:(V[1]||'').replace(/\s*·\s*HELMET REQUIRED/,'')}}
+function k2Env(seated){const E=envData(),V0=envVerdict(E)||['',''],Hm=seated?k2Helm():{},V=Hm.open&&Hm.bad&&Hm.on?['ok',Hm.t+' · HELMET ON']:V0,cls=V[0],t=V[1];
  const air=E.breath,cab=`<span class="k2k ${air===false?'r':air?'':'off'}">${air==null?'AIR —':air?'AIR OK':'NO AIR'}</span><span class="k2v">${E.temp==null?'—':E.temp+' °C'}</span><span class="k2v">${E.press==null?'—':E.press.toFixed(2)+' atm'}</span>`;
  /* the stream drops zeros: no density and no altitude next to other flight values is space */
  const b=seated&&MODEL.env.body,F=MODEL.flight,dn=E.dens==null&&F.alt==null&&F.speed!=null?0:E.dens,vac=dn!=null&&dn<.05,out=dn==null?'—':vac?'vacuum':dn.toFixed(2)+' kg/m³';
- const c=cls==='bad'?(vac&&air!==false?'a':'r'):cls==='warn'?'a':'';
- return `<div class="k2s">${k2lab('v-air',MODEL.env.cabin?'CABIN':'AIR')}<span class="ch">${cab}</span></div><div class="k2s">${k2lab('x-alt','OUTSIDE')}<span class="ch"><span class="k2v${vac?' a':''}">${out}</span></span></div>${c&&t?`<div class="k2vt ${c}">${esc(t)}</div>`:b?`<div class="k2vt">${esc(b.body)} range ${k2tn(b.min)} to ${k2tn(b.max)} °C</div>`:''}`}
+ const c=V!==V0?'calm':cls==='bad'?(vac&&air!==false?'a':'r'):cls==='warn'?'a':'';
+ /* open vehicle: the suit instead of OUTSIDE, O₂ and the helmet as on foot */
+ const o2=(MODEL.vitals||{}).o2,row2=Hm.open?`<div class="k2s">${k2lab('s-helmet','SUIT')}<span class="ch"><span class="k2k ${Hm.on?'':Hm.bad&&Hm.on===false?'r':'off'}">${Hm.on?'HELMET ON':Hm.on===false?'NO HELMET':'HELMET —'}</span><span class="k2v">O₂ ${o2==null?'—':o2+' %'}</span></span></div>`:`<div class="k2s">${k2lab('x-alt','OUTSIDE')}<span class="ch"><span class="k2v${vac?' a':''}">${out}</span></span></div>`;
+ return `<div class="k2s">${k2lab('v-air',MODEL.env.cabin?'CABIN':'AIR')}<span class="ch">${cab}</span></div>${row2}${c&&t?`<div class="k2vt ${c}">${esc(t)}</div>`:b?`<div class="k2vt">${esc(b.body)} range ${k2tn(b.min)} to ${k2tn(b.max)} °C</div>`:''}`}
 /* ---------- DEFENSE strip: hull plates, guns, shields total ---------- */
 function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||phone)return;let el=$('#k2def');
  if(!el){const row=dp.querySelector('.defrow');if(!row)return;row.insertAdjacentHTML('afterend',`<div class="k2 k2def" id="k2def"><span data-f="hl">${k2lab('x-hull','HULL')}</span><span class="lb" data-f="guns"></span><div class="hrow" data-al="hull">${k2g('plates',12,70,35)}<span class="n" data-f="hull">—</span></div></div>`);
@@ -669,10 +677,10 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
 /* ---------- alerts: rules from K2_MODEL_JS, drawn here ---------- */
 const K2FAST={hull:1,shields:1,hp:1};
 const K2AL={hull:'hull',shields:'shields',hp:'hp',o2:'o2',hr:'hr',water:'water',food:'food',h2:'h2',qt:'qt',rad:'rad',sys:'sys',suit:'suit'};
-const K2ICON={hull:'x-hull',shields:'i-shield',hp:'v-hp',o2:'v-o2',hr:'v-pulse',water:'v-water',food:'v-food',h2:'x-h2',qt:'i-qt',rad:'v-rad',sys:'i-power',suit:'v-temp'};
+const K2ICON={hull:'x-hull',shields:'i-shield',hp:'v-hp',o2:'v-o2',hr:'v-pulse',water:'v-water',food:'v-food',h2:'x-h2',qt:'i-qt',rad:'v-rad',sys:'i-power',suit:'v-temp',helm:'s-helmet'};
 function k2Vals(){const v=VIT(),f=MODEL.flight,n=x=>x==null||isNaN(x)?null:x,X=radNow();
  return {hull:MODEL.hull,shields:k2Shield(),hp:n(v.hp),o2:n(v.o2),hr:n(v.hr),water:n(v.water),food:n(v.food),h2:f.h2,qt:f.qt,rad:X.rate,sys:(K2.sysRes&&K2.sysRes.down.length)||0}}
-function k2ValTxt(k,v){if(k==='suit')return K2.suit?K2.suit.val:'—';if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return v+' DOWN';if(k==='suit')return K2.suit?K2.suit.val:'—';return Math.round(v)+'%'}
+function k2ValTxt(k,v){if(k==='helm')return 'REQUIRED';if(k==='suit')return K2.suit?K2.suit.val:'—';if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return v+' DOWN';if(k==='suit')return K2.suit?K2.suit.val:'—';return Math.round(v)+'%'}
 const k2L=k=>k==='suit'&&K2.suit?K2.suit.head:K2_LABEL[k];
 /* suit against the temperature. Seated: the planet's known range near the ground, card for the first 15 s of an
    approach, chip until takeoff. On foot: the measured temperature, card until hidden. */
@@ -692,7 +700,7 @@ function k2Alerts(){const now=Date.now();if(K2.at&&now-K2.at<230)return k2Place(
  /* downed or dead: no cards for heart, health, oxygen and the rest of you. Hull and systems stay in a seat */
  if(dn){val.hp=val.hr=val.o2=val.water=val.food=null}
  const r=k2Step(K2.S,{seat,combat:!!combat,hull:val.hull,shields:val.shields,shieldsOff:holoNavOff()||NOSH()||k2GenOff(),hp:val.hp,o2:val.o2,breathable:MODEL.env.breathable,hr:val.hr,water:val.water,food:val.food,
-  h2:val.h2,qt:val.qt,radLv:dn?null:X.lv,sysDown:(seat==='pilot'||seat==='gunner')?val.sys:0,suitLv:(K2.suit=dn?null:k2SuitAl(now))?K2.suit.lv:0,suitCard:!!(K2.suit&&K2.suit.card)},now);
+  h2:val.h2,qt:val.qt,radLv:dn?null:X.lv,sysDown:(seat==='pilot'||seat==='gunner')?val.sys:0,suitLv:(K2.suit=dn?null:k2SuitAl(now))?K2.suit.lv:0,suitCard:!!(K2.suit&&K2.suit.card),helmNeed:k2Helm().need},now);
  K2.S=r.state;K2.r=r;K2.lv=r.lv;K2.val=val;k2Dock(r);k2Place()}
 function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msncard');const want=r?r.cards:[];
  if(phone){if(K2.dock)K2.dock.style.display='none';const h0=document.querySelector('#page-ship .msncard');if(h0)h0.classList.remove('k2cov');k2Phone(r);return}
@@ -703,9 +711,9 @@ function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msn
  want.forEach(k=>{let c=d.querySelector(`[data-k="${k}"]`);if(!c){c=document.createElement('div');c.className='k2card enter';c.dataset.k=k;c.setAttribute('role','alert');
    c.innerHTML=`<div class="ico">${ic(K2ICON[k],'ic')}</div><div><div class="h"><span>${k2L(k)}</span><b>CRITICAL</b><button type="button" title="hide">✕</button></div><div class="v"><span class="n"></span></div><div class="bar"><i></i></div><div class="t"></div></div>`;
    c.querySelector('button').onclick=e=>{e.stopPropagation();k2Dismiss(K2.S,k,K2.val[k]);K2.at=0;k2Alerts()};d.appendChild(c);setTimeout(()=>c.classList.remove('enter'),1600)}
-  const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'?'none':'';
+  const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'||k==='helm'?'none':'';
   c.querySelector('.bar i').style.width=(k==='sys'?100:k==='hr'?k2cl(v/2,0,100):k==='rad'?k2cl(X.max?v/X.max*100:0,0,100):k2cl(v||0,0,100))+'%';
-  const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:(S.down||[]).join(', '),sysSec:S.sec,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
+  const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:(S.down||[]).join(', '),sysSec:S.sec,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
  d.classList.toggle('two',want.length===2);const dh=parseFloat(d.style.height);d.classList.toggle('sm',dh<110);d.classList.toggle('xs',dh<72)}
 /* brackets on the stat itself, one leader line from the first card */
 function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K2.dock;if(d0&&host&&d0.style.display!=='none'){const b=host.getBoundingClientRect();d0.style.left=(b.left+8)+'px';d0.style.top=(b.top+8)+'px';d0.style.width=(b.width-16)+'px';d0.style.height=(b.height-16)+'px'}
@@ -726,8 +734,10 @@ function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K
 /* phone: the first card as one line under the top card */
 function k2Phone(r){const pm=$('#phmain');if(!pm)return;let b=K2.pb;if(!b){b=K2.pb=document.createElement('div');b.id='k2pb';b.setAttribute('role','alert')}
  if(b.parentNode!==pm||b!==pm.children[1]){const first=pm.firstElementChild;if(first)first.insertAdjacentElement('afterend',b);else pm.appendChild(b)}
+ /* over the systems strip and map header under the glance, not between rows: nothing below moves when a card comes or goes */
+ {const f0=pm.querySelector('.phglance')||pm.firstElementChild;if(f0&&f0!==b){const tp=(f0.offsetTop+f0.offsetHeight+6)+'px';if(b.style.top!==tp)b.style.top=tp}}
  const k=r&&r.cards[0];b.classList.toggle('on',!!k);b.classList.toggle('a',!!k&&K2.lv[k]===1);app.classList.toggle('k2alert',!!k);if(!k)return;const v=K2.val[k];
- const h=`${ic(K2ICON[k],'ic')}<span>${k2L(k)}</span><b>${k2ValTxt(k,v)}</b><span class="t">${esc(k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:((K2.sysRes||{}).down||[]).join(', '),sysSec:(K2.sysRes||{}).sec,suitText:K2.suit&&K2.suit.text}))}</span><button type="button">✕</button>`;
+ const h=`${ic(K2ICON[k],'ic')}<span>${k2L(k)}</span><b>${k2ValTxt(k,v)}</b><span class="t">${esc(k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:((K2.sysRes||{}).down||[]).join(', '),sysSec:(K2.sysRes||{}).sec,suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t}))}</span><button type="button">✕</button>`;
  if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h;b.querySelector('button').onclick=()=>{k2Dismiss(K2.S,k,v);K2.at=0;k2Alerts()}}}
 /* top-bar chips replace the old vital chips; downed, injured and suit temperature stay */
 vitalChips=function(){const v=VIT(),out=[],r=K2.r;K2.seen=K2.seen||new Set();
@@ -1045,21 +1055,21 @@ function hzLoop(now){requestAnimationFrame(hzLoop);if(document.hidden||phone)ret
  if(q0.state==='traveling'){if(!Q.tr){Q.tr=true;Q.d0=null;Q.left=null;Q.drop=null;Q.arr=null}if(ok(q0.dist)){Q.d0=Math.max(Q.d0||0,q0.dist);Q.left=q0.dist}if(q0.dest)Q.dest=q0.dest}
  else if(Q.tr){Q.tr=false;if(Q.d0&&Q.left!=null&&Q.left>Q.d0*.01)Q.drop={at:now,pct:1-Q.left/Q.d0,left:Q.left};else Q.arr={at:now,dest:Q.dest||null}}
  /* after a drop out 8 s, after an arrival 20 s: the quantum card stays up, then back to what fits */
- const drop=Q.drop&&now-Q.drop.at<8000,arr=Q.arr&&now-Q.arr.at<20000,mode=MODEL.live?(drop||arr?'space':hzHold(hzMode(f,vk),now)):'none',grp=hzGrp(mode);
+ const drop=Q.drop&&now-Q.drop.at<8000,arr=Q.arr&&now-Q.arr.at<20000,mode=MODEL.live?(drop||arr?'space':hzHold(vk==='bspace'&&hzOk(f.speed)?'bsp':hzMode(f,vk),now)):'none',grp=hzGrp(mode);
  const t={spd:ok(f.speed)?f.speed:0,vsi:ok(f.vsi)?f.vsi:0,gnd:ok(gnd)?Math.max(0,gnd):null,sea:ok(f.alt)?f.alt:null,hdg:ok(f.heading)?f.heading:0};
  if(grp!==HZ.grp){HZ.old=HZ.grp;HZ.grp=grp;HZ.fadeAt=HZ.old?now:-1e9;HZ.d=null}
  if(!HZ.d)HZ.d=Object.assign({},t);else{const k=1-Math.exp(-dt/.12),D=HZ.d;for(const n of ['spd','vsi','sea'])D[n]=t[n]==null||D[n]==null?t[n]:D[n]+(t[n]-D[n])*k;
   D.gnd=t.gnd==null||D.gnd==null?t.gnd:D.gnd+(t.gnd-D.gnd)*k;let dh=((t.hdg-D.hdg+540)%360)-180;D.hdg=(D.hdg+dh*k+360)%360}
  {const tv=el._alt.querySelector('.tv');HZ.bw=tv.offsetWidth||0;HZ.bh=tv.offsetHeight||0}const d=HZ.d,w8=typeof K2!=='undefined'&&K2.lw&&grp==='hz'?K2.lw:null,moving=!HZ.rm&&((grp==='hz'||grp==='veh')&&d.spd>1||grp==='space'&&q0.state==='traveling'),fade=now-HZ.fadeAt<600,flash=!!w8&&!HZ.rm;
- if(grp==='space')HZ.G.push([now,ok(f.g)?f.g:0]);while(HZ.G.length&&now-HZ.G[0][0]>10000)HZ.G.shift();
+ if(grp==='space'||grp==='bsp')HZ.G.push([now,ok(f.g)?f.g:0]);while(HZ.G.length&&now-HZ.G[0][0]>10000)HZ.G.shift();
  const cv=el._alt.querySelector('.hzc'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dp=Math.min(2,devicePixelRatio||1),rs=W!==HZ.W||H!==HZ.H||cv!==HZ.cv;/* a fullscreen change rebuilds the card: a new canvas needs its size and the card its classes, also at the same W and H */
  const q=f.quantum||{},sig=[mode,w8,Math.round(d.spd*10),Math.round(d.vsi*10),d.gnd==null?'':Math.round(d.gnd*10),d.sea==null?'':Math.round(d.sea),Math.round(d.hdg),q.spool,q.calib,q.dist,q.state,drop,arr,HZ.vs?HZ.vs.k:''].join();
- if(!rs&&!moving&&!fade&&!flash&&grp!=='space'&&sig===HZ.sig)return;HZ.sig=sig;
+ if(!rs&&!moving&&!fade&&!flash&&grp!=='space'&&grp!=='bsp'&&sig===HZ.sig)return;HZ.sig=sig;
  const t0=performance.now();if(rs){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);HZ.W=W;HZ.H=H;HZ.cv=cv}
  if(!HZ.fam)HZ.fam=getComputedStyle(el._alt.querySelector('.tv .n')).fontFamily;
  const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);if(moving)HZ.dist+=d.spd*dt;
- {const gg=fade&&now-HZ.fadeAt<300?HZ.old:grp;el._alt.classList.toggle('hzsp',gg==='space'||gg==='none');el._alt.classList.toggle('hzveh',gg==='veh')}
- const draw=(G0,a)=>{g.save();g.globalAlpha=a;if(G0==='space')hzSpace(g,W,H,f,now);else if(G0==='none')hzNone(g,W,H,vk);else if(G0==='veh')hzVeh(g,W,H,d,vk,now);else hzHud(g,W,H,d,mode,w8,now);g.restore()};
+ {const gg=fade&&now-HZ.fadeAt<300?HZ.old:grp;el._alt.classList.toggle('hzsp',gg==='space'||gg==='none');el._alt.classList.toggle('hzveh',gg==='veh'||gg==='bsp')}
+ const draw=(G0,a)=>{g.save();g.globalAlpha=a;if(G0==='space')hzSpace(g,W,H,f,now);else if(G0==='bsp')hzBikeSpace(g,W,H,d,f,now);else if(G0==='none')hzNone(g,W,H,vk);else if(G0==='veh')hzVeh(g,W,H,d,vk,now);else hzHud(g,W,H,d,mode,w8,now);g.restore()};
  if(fade&&HZ.old){const a=(now-HZ.fadeAt)/600;draw(HZ.old,1-a);draw(grp,a)}else draw(grp,1);
  HZ.ms.push(performance.now()-t0);if(HZ.ms.length>300)HZ.ms.shift()}
 function hzFont(s){return '700 '+s+'px '+HZ.fam}
@@ -1109,12 +1119,12 @@ function hzHud(g,W,H,d,mode,w8,now){const C='#7ff0d8',CG='rgba(127,240,216,',WC=
 /* space: the quantum drive as a targeting display, G over the last 10 s without one */
 /* ground vehicles and hover bikes: the vehicle's own model from the side, standing on the slope line at its angle */
 function hzVehSprite(k,w,h){const M=HZ.mesh[k];if(!M){if(!HZ.mreq[k]){HZ.mreq[k]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{const m=b&&holoMeshParse(b);if(m)HZ.mesh[k]=m;else HZ.mreq[k]=2;HZ.sig=''}).catch(()=>{})}return null}
- if(HZ.vs&&HZ.vs.k===k+w+'x'+h)return HZ.vs;const q=M.q,P=M.pos;let z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;
+ const dk=k+w+'x'+h+'@'+(devicePixelRatio||1);if(HZ.vs&&HZ.vs.k===dk)return HZ.vs;const q=M.q,P=M.pos;let z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;
  for(let i=0;i<M.nv;i++){const y=P[i*3+1]*q[1]+q[4],z=P[i*3+2]*q[2]+q[5];if(z<z0)z0=z;if(z>z1)z1=z;if(y<y0)y0=y;if(y>y1)y1=y}
  const sc=Math.min(w/(z1-z0),h/(y1-y0)),cw=Math.ceil((z1-z0)*sc)+4,ch=Math.ceil((y1-y0)*sc)+4,dp=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas');c.width=cw*dp;c.height=ch*dp;
  const g=c.getContext('2d');g.scale(dp,dp);g.globalCompositeOperation='lighter';g.fillStyle='rgba(91,209,230,.07)';const I=M.idx,X=j=>(P[j*3+2]*q[2]+q[5]-z0)*sc+2,Y=j=>(y1-(P[j*3+1]*q[1]+q[4]))*sc+2;
  for(let t=0;t<M.nt;t++){const a=I[t*3],b=I[t*3+1],e=I[t*3+2];g.beginPath();g.moveTo(X(a),Y(a));g.lineTo(X(b),Y(b));g.lineTo(X(e),Y(e));g.fill()}
- return HZ.vs={k:k+w+'x'+h,c,cw,ch,sc}}
+ return HZ.vs={k:dk,c,cw,ch,sc}}
 function hzVeh(g,W,H2,d,vk,now){const H=H2,C='#7ff0d8',tW=54,tX=W-12-tW,hz=tX-6,cx=hz*.46,cy=H*.76,fp0=hzFpa(d.spd,d.vsi,3),fpa=fp0!=null&&Math.abs(fp0)>50?null:fp0,/* a bike rising on the spot is no slope */a=Math.max(-45,Math.min(45,(fpa||0)*1.5))*Math.PI/180;
  g.save();g.beginPath();g.rect(0,0,hz,H);g.clip();let sk=g.createLinearGradient(0,0,0,H);sk.addColorStop(0,'rgba(6,26,34,.2)');sk.addColorStop(1,'rgba(20,82,96,.45)');g.fillStyle=sk;g.fillRect(0,0,hz,H);
  const dx=Math.cos(a)*hz,dy=Math.sin(a)*hz;g.fillStyle='rgba(255,179,71,.10)';g.beginPath();g.moveTo(cx-dx,cy+dy);g.lineTo(cx+dx,cy-dy);g.lineTo(cx+dx,H);g.lineTo(cx-dx,H);g.fill();
@@ -1170,9 +1180,20 @@ function hzSpace(g,W,H,f,now){const q=f.quantum||{},Q=HZ.qt,st=(typeof qtReady==
 /* no flight data. A vehicle known only from its seat stands dimmed on a flat line */
 /* the kind the flight column shows: a hover bike in flight or in space shows like a ship */
 const K2BK={m:null,c:null,at:0};
-function VKE(){const v=VK();if(v!=='gravlev')return v;return hzBike(K2BK,MODEL.flight,Date.now())==='ride'?'gravlev':'space'}
+function VKE(){const v=VK();if(v!=='gravlev')return v;const m=hzBike(K2BK,MODEL.flight,Date.now());return m==='ride'?'gravlev':m==='space'?'bspace':'space'}
+/* a hover bike in space: its model floats over a few stars, streaks grow with speed, no tilt (no attitude is sent).
+   The G of the last 10 s runs along the bottom, the box top right holds G */
+function hzBikeSpace(g,W,H,d,f,now){const bw=(HZ.bw||90)+24,cx=(W-bw)/2+8,cy=H*.46;
+ g.fillStyle='rgba(234,252,255,.55)';let r=7;for(let i=0;i<44;i++){r=(r*9301+49297)%233280;const x=r/233280*W;r=(r*9301+49297)%233280;const y=r/233280*(H-40);g.fillRect(x,y,i%7?1:1.6,i%7?1:1.6)}
+ const sp=shipK?hzVehSprite(shipK,(W-bw)*.72,H*.34):null,v=d.spd||0;
+ if(!HZ.rm&&v>1){const L=Math.min(W*.45,12+v*.9),st=Math.max(30,W*.08),o=now*v*.004%st;g.lineWidth=1.2;
+  for(let i=0;i<9;i++){const y=cy-H*.13+i*H*.033,x0=cx-(sp?sp.cw*.35:30)-((i*37)%st)-o;const gr=g.createLinearGradient(x0,0,x0-L,0);gr.addColorStop(0,'rgba(127,240,216,.5)');gr.addColorStop(1,'rgba(127,240,216,0)');g.strokeStyle=gr;g.beginPath();g.moveTo(x0,y);g.lineTo(x0-L,y);g.stroke()}}
+ if(sp){g.shadowColor='#7ff0d8';g.shadowBlur=10;g.drawImage(sp.c,cx-sp.cw/2,cy-sp.ch/2,sp.cw,sp.ch);g.shadowBlur=0}
+ const G=HZ.G,t1=now,y0=H-8,gh=26,mx=Math.max(2,...G.map(p=>p[1]));g.fillStyle='rgba(3,14,20,.6)';g.fillRect(0,y0-gh-14,W,gh+22);
+ g.font=hzFont(10);g.textAlign='left';g.fillStyle='#6fb8c8';g.fillText('G · LAST 10 S',10,y0-gh-3);
+ if(G.length>1){g.strokeStyle='#ffb347';g.lineWidth=1.4;g.beginPath();G.forEach(([t,v2],i)=>{const x=W-10-(t1-t)/10000*(W-20),y=y0-Math.min(1,v2/mx)*gh;i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
 /* a seat without a vehicle block. Leaving a ship sends seconds of that: the ship that just sent data isn't a vehicle without data */
-function k2NoData(){const S=MODEL.ship,now=Date.now();if(!S)return false;if(!S.noData){K2.nds={cls:S.cls,at:now};return false}const v=K2.nds;return !(v&&v.cls===S.cls&&now-v.at<15000)}
+function k2NoData(){const S=MODEL.ship,now=Date.now();if(!S)return false;if(!S.noData){K2.nds={cls:S.cls,at:now};return false}const v=K2.nds;/* the seat names the base class (DRAK_Dragonfly), the vehicle block the paint (DRAK_Dragonfly_Pink) */const same=v&&v.cls&&S.cls&&(v.cls.indexOf(S.cls)===0||S.cls.indexOf(v.cls)===0);return !(same&&now-v.at<15000)}
 /* one frame without data doesn't switch the card: the last mode holds for half a second */
 function hzHold(m,now){if(m!=='none'){HZ.mk=m;HZ.mAt=now;return m}return HZ.mk&&now-HZ.mAt<500?HZ.mk:m}
 function hzNone(g,W,H,vk){const nd=k2NoData(),y=H*(nd?.7:.55),sp=nd&&shipK?hzVehSprite(shipK,W*.55,H*.4):null;g.strokeStyle='rgba(127,240,216,.25)';g.lineWidth=1;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();
