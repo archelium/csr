@@ -132,6 +132,9 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   they count from where you dropped out.
 
 ### Fixed
+- **Primary and secondary weapon were swapped** on the on-foot page.
+- **Items you put down, hand in or store leave IN HAND.** The game doesn't log a plain drop. Those
+  clear when you pick up something else.
 - **YOU sat on the sun after a jump into open space.** It now sits at the jump's destination.
 - **SHIP LOST alerts had the heading MISSIONS.**
 - **Suit ratings for all armor.** Temperature and radiation ratings were blank for most pieces.

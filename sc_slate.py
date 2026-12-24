@@ -2649,7 +2649,7 @@ const GEARCAT={"cds_combat_light_legs_03_03_xenothreat":["FBL-8a Legs Justified"
 function itemName(c){const N=MODEL.names||{};return N[String(c).toLowerCase()]||String(c)}
 function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];return c&&c!=='Default'?c:null},
  slots=re=>{const k=Object.keys(lo);return k.length?k.filter(x=>re.test(x)&&g(x)).length:null};
- const w={};Object.keys(lo).filter(k=>/^wep_stocked_\d+$/.test(k)).sort().forEach((k,i)=>{const c=g(k);if(c&&!w[i?'Secondary':'Primary'])w[i?'Secondary':'Primary']=[itemName(c),'']});
+ const w={};[['Primary','wep_stocked_3'],['Secondary','wep_stocked_2']].forEach(([n,k])=>{const c=g(k);if(c)w[n]=[itemName(c),'']}); /* the game's own port names */
  if(g('wep_sidearm'))w.Sidearm=[itemName(g('wep_sidearm')),''];
  const pcs=['Armor_Helmet','Armor_Torso','Armor_Arms','Armor_Legs'].map(g).filter(Boolean),br=pcs.map(c=>itemName(c).split(' ')[0]);
  return {label:pcs.length?(br.every(b=>b===br[0])?br[0]+' set':'mixed armor'):'',helmet:g('Armor_Helmet'),core:g('Armor_Torso'),arms:g('Armor_Arms'),legs:g('Armor_Legs'),
