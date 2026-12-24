@@ -92,7 +92,13 @@ K2P_CSS = r"""
 #k2f .k2s.pga{cursor:pointer}
 #k2f .k2s.pga>.lb::after{content:'›';position:absolute;right:7px;top:6px;color:var(--c)}
 #k2f .hzjump{position:absolute;z-index:3;border-radius:50%;border:2px solid #5be69a;background:radial-gradient(circle,#1d6b48,#08241a 72%);color:#eafff3;font:inherit;font-size:24px;font-weight:700;letter-spacing:.14em;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(91,230,154,.45);cursor:pointer}
-#k2f .hzjump small{font-size:10px;font-weight:400;letter-spacing:.1em;margin-top:3px}
+#k2f .hzjump small{font-size:12px;font-weight:700;letter-spacing:.14em;line-height:14px;height:14px}
+/* ready: a ring runs outwards and the button lights up, until it's pressed. Nothing moves the text */
+#k2f .hzjump.rdy::before,#k2f .hzjump.rdy::after{content:"";position:absolute;inset:-2px;border-radius:50%;pointer-events:none;z-index:-1}
+#k2f .hzjump.rdy::before{background:radial-gradient(circle,rgba(91,230,154,.55),rgba(91,230,154,.12) 72%);animation:k2jl 1.2s ease-in-out infinite}
+#k2f .hzjump.rdy::after{border:3px solid #5be69a;animation:k2jr 1.2s ease-out infinite}
+@keyframes k2jl{0%,100%{opacity:0}50%{opacity:1}}@keyframes k2jr{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+@media (prefers-reduced-motion:reduce){#k2f .hzjump.rdy::before,#k2f .hzjump.rdy::after{animation:none;opacity:.35}}
 #k2f .hzjump.p-sent{border-color:#ffb347;color:#ffd9a0}
 #k2f .hzjump.p-none,#k2f .hzjump.p-err{border-color:#ff5468;color:#ffc2ca}
 #k2netpop.ch{width:380px}
@@ -208,7 +214,7 @@ function pgJump(){const a=$('#k2f .k2alt');if(!a)return;let b=a.querySelector('.
  if(!b){if(!show)return;b=document.createElement('button');b.type='button';b.addEventListener('click',e=>{e.stopPropagation();press('jump')});a.appendChild(b)}
  const W=a.clientWidth,H=a.clientHeight,R=Math.min(W*.4,H*.34),d=Math.max(88,Math.round(R*1.2)),s=`display:${show?'flex':'none'};left:${Math.round(W/2-d/2)}px;top:${Math.round(H*.47-d/2)}px;width:${d}px;height:${d}px`;
  if(b.dataset.s!==s){b.dataset.s=s;b.style.cssText=s}if(!show)return;
- const P=PEND.jump,ps=pendSub('jump'),c='hzjump'+(P?' p-'+P.ph:''),h=`JUMP<small>${esc(ps?ps.toUpperCase():'TAP ONCE')}</small>`;if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}
+ const P=PEND.jump,ps=pendSub('jump'),c='hzjump'+(P?' p-'+P.ph:' rdy'),h=`<small>QUANTUM</small>JUMP<small>${esc(ps?ps.toUpperCase():'')}</small>`;if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}
 /* ---------- connection popup: 2 min of performance, 2 samples a second ---------- */
 const PGN=[];
 setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,t:N.fps?1000/N.fps:null,s:N.sfps,v:N.vram,m:N.vramMax}:null);if(PGN.length>240)PGN.shift()},500);
