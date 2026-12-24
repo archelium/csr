@@ -1135,7 +1135,7 @@ function hzSpace(g,W,H,f,now){const q=f.quantum||{},Q=HZ.qt,st=(typeof qtReady==
  g.fillStyle='#6fb8c8';g.font=hzFont(10);g.textAlign='right';g.fillText('G · LAST 10 S',W-10,20);g.textAlign='left';g.fillText('IN SPACE',10,20)}
 /* no flight data. A vehicle known only from its seat stands dimmed on a flat line */
 /* a seat without a vehicle block. Leaving a ship sends seconds of that: the ship that just sent data isn't a vehicle without data */
-function k2NoData(){const S=MODEL.ship,now=Date.now();if(!S)return false;if(!S.noData){K2.seen={cls:S.cls,at:now};return false}const v=K2.seen;return !(v&&v.cls===S.cls&&now-v.at<15000)}
+function k2NoData(){const S=MODEL.ship,now=Date.now();if(!S)return false;if(!S.noData){K2.nds={cls:S.cls,at:now};return false}const v=K2.nds;return !(v&&v.cls===S.cls&&now-v.at<15000)}
 /* one frame without data doesn't switch the card: the last mode holds for half a second */
 function hzHold(m,now){if(m!=='none'){HZ.mk=m;HZ.mAt=now;return m}return HZ.mk&&now-HZ.mAt<500?HZ.mk:m}
 function hzNone(g,W,H,vk){const nd=k2NoData(),y=H*(nd?.7:.55),sp=nd&&shipK?hzVehSprite(shipK,W*.55,H*.4):null;g.strokeStyle='rgba(127,240,216,.25)';g.lineWidth=1;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();
