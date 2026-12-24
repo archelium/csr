@@ -223,7 +223,7 @@ K2_CSS = r"""
 
 .k2k{font-size:10px;letter-spacing:.1em;padding:3px 7px;border:1px solid #2b7a55;color:#5be69a;background:rgba(91,230,154,.07);white-space:nowrap}
 #app:not(.phone) #page-ship .panel>.ph{height:18px;min-height:18px;max-height:18px;line-height:18px;overflow:visible;align-items:center}#page-ship .panel>.ph .hrpill{line-height:1}
-.btn .qbar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(157,140,255,.14);border-radius:2px;overflow:hidden}.btn .qbar i{display:block;height:100%;width:0;background:#9d8cff}.btn.lit .qbar i{background:#5be69a}
+.btn.qon>*:not(.qbar),.btn.lit[data-id="qt"]>*:not(.qbar){transform:translateY(-5px)}.btn.qon small{transform:translateY(-8px)}.btn .qbar{position:absolute;left:6px;right:6px;bottom:2px;height:5px;display:flex;flex-direction:column;gap:1px;opacity:0}.btn.qon .qbar,.btn.lit .qbar{opacity:1}.btn .qbar i{display:block;height:2px;width:0;border-radius:1px}.btn .qbar{background:linear-gradient(rgba(177,140,255,.16) 0 2px,transparent 2px 3px,rgba(91,209,230,.14) 3px 5px)}.btn .qbar .s{background:#b18cff}.btn .qbar .c{background:#5bd1e6}.btn.lit .qbar i{background:#5be69a}
 .k2k.air{letter-spacing:.06em;overflow:hidden}.k2k.off{border-color:#24414b;color:var(--mute);background:none}.k2k.a{border-color:#7a5a2b;color:#ffb347;background:rgba(255,179,71,.08)}
 .k2k.r{border-color:#ff5468;color:#ff5468;background:rgba(255,84,104,.12)}.k2k.b{border-color:#5bd1e6;color:#5bd1e6;background:rgba(91,209,230,.08)}
 .k2k.blink{animation:k2bl 1s infinite}@keyframes k2bl{50%{opacity:.35}}
@@ -428,8 +428,8 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  k2gs(el._gg.boost,b.reserves,b.critical?'a':'a');k2set(F.bst,b.reserves==null?'—':Math.round(b.reserves)+'%');
  k2FlightSlow(el)}
 /* the QUANTUM key shows what the drive is doing, between full redraws too */
-function k2QtKey(Q){document.querySelectorAll('[data-id="qt"]').forEach(b=>{if(PEND.qt)return;const s=b.querySelector('small'),i=b.querySelector('.qbar i');if(!s||!i)return;
- k2set(s,Q?Q.txt.replace('spooled · ',''):BTN.qt.s);const w=(Q&&Q.frac!=null?Math.round(Q.frac*100):0)+'%';if(i.style.width!==w)i.style.width=w;b.classList.toggle('lit',!!Q&&Q.k==='ready')})}
+function k2QtKey(Q){const q=MODEL.flight.quantum||{},on=!!Q&&Q.k!=='travel'&&Q.k!=='align';document.querySelectorAll('[data-id="qt"]').forEach(b=>{if(PEND.qt)return;const s=b.querySelector('small'),is=b.querySelector('.qbar .s'),ic2=b.querySelector('.qbar .c');if(!s||!is||!ic2)return;
+ k2set(s,Q?Q.txt.replace('spooled · ',''):BTN.qt.s);const ws=(on?Math.round((q.spool||0)*100):0)+'%',wc=(on?Math.round((q.calib||0)*100):0)+'%';if(is.style.width!==ws)is.style.width=ws;if(ic2.style.width!==wc)ic2.style.width=wc;b.classList.toggle('lit',!!Q&&Q.k==='ready');b.classList.toggle('qon',on)})}
 function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slowAt&&now-el._slowAt<240)return;el._slowAt=now;
  const m=k2M()||'—';const Q=qtReady(f.quantum,f.master),mh=`${ic(m==='SCM'?'i-scm':'i-nav','ic')}${m}`;if(F.mode.innerHTML!==mh)F.mode.innerHTML=mh;
  const qh=Q&&Q.k!=='travel'?`<span class="qr ${Q.k}">${ic('i-qt','ic')}${esc(Q.txt.replace('spooled · ',''))}</span>`:'';if(K2.last.qr!==qh){K2.last.qr=qh;F.qr.innerHTML=qh}
