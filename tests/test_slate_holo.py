@@ -107,7 +107,7 @@ class HoloTests(unittest.TestCase):
         self.assertFalse(self.state(s)["navOff"])
 
     def test_hull_tint(self):
-        t = self.run_js(tint=[100, 70, 69, 35, 34, 0, None])["tint"]
+        t = self.run_js(tint=[100, 75, 74, 25, 24, 0, None])["tint"]
         cyan, amber, red, grey = [91, 209, 230], [255, 179, 71], [255, 84, 104], [120, 170, 185]
         self.assertEqual(t, [cyan, cyan, amber, amber, red, red, grey])
         s, v = self.veh("corsair_decoupled")

@@ -2068,7 +2068,7 @@ function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{
  $('#cWpn').innerHTML=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
  const ms=S.missiles||0;
  $('#cCm').innerHTML=`<div class="sub">COUNTERMEASURES</div><div class="cmx"><span>DECOY</span><b>${CM.decoy??'—'}</b></div><div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<8?'lo':''}">${CM.noise??'—'}</b></div>`
-  +(ms?`<div class="sub" style="margin-top:6px">MISSILES <em>loadout</em></div><div class="msl">${Array.from({length:Math.min(ms,12)},()=>'<i></i>').join('')}</div><div class="note2">${ms} on the racks · not tracked live</div>`:'');
+  +'';/* missile racks: no live count in the data, dropped */
  $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span${x.mine?' class="mine"':''}><b>${esc(x.killer||'Unknown')}</b> destroyed ${x.mine?'<em>your</em>':'a'} ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>No ships destroyed nearby</span>');
  cviewHead()}
 function defense(){
@@ -3160,7 +3160,7 @@ layout();render();poll();fastOpen();
 SLATE_HOLO_MODEL_JS = r"""
 /* Holo Bay: what the DEFENSE hologram draws, from the slate model. Pure, runs in Node for tests (tests/test_slate_holo.py).
    ship: the /api/telemetry/ship payload (shape = game-model outline, dims = scunpacked L/W/H, sys.faces). */
-function holoTint(h) { return h == null ? [120, 170, 185] : h < 35 ? [255, 84, 104] : h < 70 ? [255, 179, 71] : [91, 209, 230]; }
+function holoTint(h) { return h == null ? [120, 170, 185] : h < 25 ? [255, 84, 104] : h < 75 ? [255, 179, 71] : [91, 209, 230]; }
 /* a deployment state (gear, VTOL, wings) as target 0/1 + moving. null when the ship doesn't send it */
 function holoMech(s) {
   if (s == null) return null;
@@ -3296,7 +3296,8 @@ SLATE_HOLO_JS = r"""
    30 fps once nothing changed for 10 s, no drawing while the page is hidden (requestAnimationFrame stops). */
 (function(){
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
-const H={rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:performance.now(),lastHull:null,hullHit:0,gear:0,wing:1,sig:'',sigT:0,odd:false,mesh:{},meshReq:{}};
+const D2=()=>H.span||20;
+const H={sparks:[],rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:performance.now(),lastHull:null,hullHit:0,gear:0,wing:1,sig:'',sigT:0,odd:false,mesh:{},meshReq:{}};
 (RMQ.addEventListener?RMQ.addEventListener.bind(RMQ,'change'):RMQ.addListener.bind(RMQ))(e=>{H.rm=e.matches});
 const DIRS={F:[0,0,1],B:[0,0,-1],L:[-1,0,0],R:[1,0,0]};
 function shipOf(k){return Object.assign({},SHIPS[k]&&SHIPS[k].caps||{},{shape:SHAPE[k],dims:SDIM[k]})}
@@ -3319,19 +3320,25 @@ function sizeCv(c){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRat
 function ctx2(c){const[w,h,d]=sizeCv(c),g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
 
 /* ---- WebGL ship ---- */
-const VS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR,uPc;uniform float uBob,uDist,uFov,uOy,uAsp,uZn,uZf;varying vec3 vV;
-void main(){vec3 p=aP*uS+uO;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y+uBob;float y2=y*uPc.x+z*uPc.y,zz=-y*uPc.y+z*uPc.x+uDist;
+const VS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR,uPc;uniform float uBob,uDist,uFov,uOy,uAsp,uZn,uZf;varying vec3 vV,vO;
+void main(){vec3 p=aP*uS+uO;vO=p;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y+uBob;float y2=y*uPc.x+z*uPc.y,zz=-y*uPc.y+z*uPc.x+uDist;
 vV=vec3(x,y2,zz);gl_Position=vec4(x*uFov*2.0*uAsp,y2*2.0*uFov+(1.0-2.0*uOy)*zz,((zz-uZn)/(uZf-uZn)*2.0-1.0)*zz,zz);}`;
 const FS=`#extension GL_OES_standard_derivatives : enable
-precision highp float;varying vec3 vV;uniform vec3 uC;uniform float uA,uF;
+precision highp float;varying vec3 vV,vO;uniform vec3 uC;uniform float uA,uF,uW,uSz;
+float ln(vec3 q,vec3 d,vec3 e,float f){return abs(fract(dot(q,d)*f+.18*sin(dot(q,e)*6.0))-.5);}
 void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.8+n.z*.4)),rim=1.0-abs(n.z);
-float k=min(1.25,.32+.78*l+.3*rim*rim);gl_FragColor=vec4(min(vec3(1.0),uC*k*uF)*uA,uA);}`;
+float k=min(1.25,.32+.78*l+.3*rim*rim);vec3 c=min(vec3(1.0),uC*k*uF);float a=uA;
+if(uW>.5){float per=uW>2.5?3.0:uW>1.5?4.0:6.0;if(mod(floor(gl_FragCoord.y/2.0),per)<.5)a*=.18;
+vec3 q=vO/uSz;float cr=0.0,w=.010;if(uW>1.5&&ln(q,vec3(.8,.3,.5),vec3(.2,1.1,.7),1.6)<w)cr=1.0;
+if(uW>2.5&&(ln(q,vec3(-.4,.6,.9),vec3(.9,.2,.3),2.1)<w||ln(q,vec3(.9,-.5,.2),vec3(.1,.7,1.2),1.3)<w))cr=1.0;
+c=mix(c,vec3(1.0,.88,.9),cr);a=max(a,cr*.95);}
+gl_FragColor=vec4(c*a,a);}`;
 function glInit(cv){let gl=null;try{gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true})}catch(e){}
  if(!gl||!gl.getExtension('OES_standard_derivatives'))return null;
  const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null};
  const v=sh(gl.VERTEX_SHADER,VS),f=sh(gl.FRAGMENT_SHADER,FS);if(!v||!f)return null;
  const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return null;
- const u={};['uS','uO','uR','uPc','uBob','uDist','uFov','uOy','uAsp','uZn','uZf','uC','uA','uF'].forEach(n=>u[n]=gl.getUniformLocation(p,n));
+ const u={};['uS','uO','uR','uPc','uBob','uDist','uFov','uOy','uAsp','uZn','uZf','uC','uA','uF','uW','uSz'].forEach(n=>u[n]=gl.getUniformLocation(p,n));
  return{gl,p,u,a:gl.getAttribLocation(p,'aP'),u32:gl.getExtension('OES_element_index_uint'),buf:null}}
 /* one GL layer per canvas; context loss falls back to 2D until the browser restores it */
 function glOf(cv){if(cv._gl!==undefined)return cv._gl&&!cv._gl.lost?cv._gl:null;
@@ -3351,7 +3358,7 @@ function glShip(cv,m,o){const G=glOf(cv);if(!G)return false;const gl=G.gl;if(gl.
  gl.uniform2f(U.uR,Math.cos(r),Math.sin(r));gl.uniform2f(U.uPc,Math.cos(o.pitch),Math.sin(o.pitch));
  gl.uniform1f(U.uBob,o.bob);gl.uniform1f(U.uDist,o.dist);gl.uniform1f(U.uFov,o.fov);gl.uniform1f(U.uOy,o.oy);gl.uniform1f(U.uAsp,h/w);
  gl.uniform1f(U.uZn,Math.max(.1,o.dist-span*1.5));gl.uniform1f(U.uZf,o.dist+span*1.5);
- gl.uniform3f(U.uC,o.col[0]/255,o.col[1]/255,o.col[2]/255);gl.uniform1f(U.uA,.82);gl.uniform1f(U.uF,o.flick);
+ gl.uniform3f(U.uC,o.col[0]/255,o.col[1]/255,o.col[2]/255);gl.uniform1f(U.uA,.82);gl.uniform1f(U.uF,o.flick);gl.uniform1f(U.uW,o.wear||0);gl.uniform1f(U.uSz,span*.5);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);return true}
 function glClear(cv){if(!cv||!cv._gl||cv._gl.lost)return;const gl=cv._gl.gl;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
@@ -3384,7 +3391,8 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
   gb.textAlign='left'}
  // ship
  const hl=small?o.hull:st.hull,flick=rm?1:(1-.06*Math.random()*(hl!=null&&hl<70?2:0))*(1+(small?0:H.hullHit)*.6*Math.random());
- const viaGl=real&&glShip(L.gl,real,{hdg:yawDeg,pitch,bob,dist,fov,oy,col,flick});
+ const wear=small||mini?0:k2Wear(hl),flk=wear===3&&!rm&&Math.random()<.08?flick*.45:flick;
+ const viaGl=real&&glShip(L.gl,real,{hdg:yawDeg,pitch,bob,dist,fov,oy,col,flick:flk,wear});
  if(!viaGl){if(L.gl)glClear(L.gl);
   const LT=[.45,.8,-.4],cp=Math.cos(pitch),sp=Math.sin(pitch),pv=m.v.map(P),tris=[];
   for(let i=0;i<m.f.length;i++){const t=m.f[i],A=pv[t[0]],B=pv[t[1]],C=pv[t[2]];if((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0])>0)continue;
@@ -3408,14 +3416,24 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
  const faceOf=(x,z)=>{const a=Math.atan2(x/rx,z/rz);return Math.abs(a)<Math.PI/4?'F':Math.abs(a)>3*Math.PI/4?'B':a<0?'L':'R'};
  const pt=(i,j)=>{const la=-Math.PI/2+Math.PI*i/LAT,lo=Math.PI*2*j/LON;return[rx*Math.cos(la)*Math.sin(lo),ry*Math.sin(la),rz*Math.cos(la)*Math.cos(lo)]};
  const cz=P([0,0,0])[2];if(nav)g.setLineDash([3,4]);
- const seg=(a,b)=>{const pa=P(a),pb=P(b),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,fv=F[faceOf(mx,mz)],v=fv==null?null:fv/100;
+ const seg=(a,b,id)=>{const pa=P(a),pb=P(b),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,fv=F[faceOf(mx,mz)],v=fv==null?null:fv/100;
   const n=Math.hypot(mx/rx,my/ry,mz/rz)||1,u=[mx/rx/n,my/ry/n,mz/rz/n];let gl=0;
   for(const r of H.ripples){const ang=Math.acos(Math.max(-1,Math.min(1,u[0]*r.d[0]+u[1]*r.d[1]+u[2]*r.d[2])));gl=Math.max(gl,rm?(ang<.8&&r.t<.25?.8:0):Math.exp(-((ang-r.t*2.2)**2)/.008)*Math.max(0,1-r.t/1.1)*(ang<1.5?1:0))}
+  if(v!=null&&!nav&&v<.6&&gl<.2&&(((id*2654435761)>>>0)%100)/100<(.6-v)/.6*.85)return;
   const back=(pa[2]+pb[2])/2>cz;let c=nav||v==null?'95,138,150':v<.3?'255,84,104':v<.6?'255,179,71':'91,209,230';
   let al=nav?(back?.03:.10):v==null?.04:(back?.05:.2)*(.3+v);if(gl>.05){al=Math.min(1,al+gl*.9);if(gl>.4)c='235,250,255'}
   g.strokeStyle=`rgba(${c},${al})`;g.lineWidth=gl>.2?2:1;g.beginPath();g.moveTo(pa[0],pa[1]);g.lineTo(pb[0],pb[1]);g.stroke()};
- for(let i=1;i<LAT;i++)for(let j=0;j<LON;j++)seg(pt(i,j),pt(i,j+1));for(let j=0;j<LON;j++)for(let i=0;i<LAT;i++)seg(pt(i,j),pt(i+1,j));
- if(nav)g.setLineDash([])}
+ for(let i=1;i<LAT;i++)for(let j=0;j<LON;j++)seg(pt(i,j),pt(i,j+1),i*97+j);for(let j=0;j<LON;j++)for(let i=0;i<LAT;i++)seg(pt(i,j),pt(i+1,j),5000+i*97+j);
+ if(nav)g.setLineDash([]);
+ H.span=Math.max(D.W,D.L)*.5;
+ if(!mini)holoFx(g,P,D,rx,rz,rm)}
+/* hull loss: a few sparks on the side that lost shield. Systems down: violet arcs over the ship, a steady outline with reduced motion */
+function holoFx(g,P,D,rx,rz,rm){const dir={F:[0,1],B:[0,-1],L:[-1,0],R:[1,0]}[H.lastD]||[0,1];
+ if(!rm)for(const s of H.sparks){const a=P([dir[0]*rx*.7+s.vx*s.t,s.vy*s.t,dir[1]*rz*.7+s.vz*s.t]);g.fillStyle=`rgba(255,243,196,${Math.max(0,1-s.t/.5)})`;g.beginPath();g.arc(a[0],a[1],1.8,0,7);g.fill()}
+ if(!window.K2SYS)return;const c=[[-D.W/2,0,-D.L/2],[D.W/2,0,-D.L/2],[D.W/2,0,D.L/2],[-D.W/2,0,D.L/2]].map(P),xs=c.map(p=>p[0]),ys=c.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ g.save();g.strokeStyle='#b9a6ff';g.lineWidth=1.5;g.setLineDash(rm?[]:[3,5]);g.beginPath();g.ellipse((x0+x1)/2,(y0+y1)/2,(x1-x0)/2+8,(y1-y0)/2+8,0,0,7);g.stroke();g.setLineDash([]);
+ if(!rm)for(let b=0;b<3;b++){if(Math.random()<.45)continue;const yy=y0+(y1-y0)*(.25+Math.random()*.5);g.strokeStyle=b?'#b9a6ff':'#e6ddff';g.beginPath();for(let k=0;k<=7;k++){const x=x0+(x1-x0)*(.1+.8*k/7),y=yy+(Math.random()-.5)*(y1-y0)*.4;k?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+ g.fillStyle='#cfc4ff';g.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g.textAlign='center';g.fillText('SYSTEMS DOWN',(x0+x1)/2,y0-12);g.restore()}
 /* layer stacks, kept as persistent nodes: the phone glance is rebuilt every second and a new WebGL
    context each time would leak */
 function stack(cls){const w=document.createElement('div');w.className='hstack '+cls;w.innerHTML='<canvas class="hbg"></canvas><canvas class="hgl"></canvas><canvas class="htop"></canvas>';
@@ -3438,9 +3456,9 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   if(worst){rip(worst);H.lastD=worst;for(const d of 'FBLR')if(cur[d]!=null&&cur[d]<H.refF[d])H.refF[d]=cur[d]}
   else if(hitNow&&!H.hitWas)rip(H.lastD||null);
   H.hitWas=hitNow;H.prevF=Object.assign({},cur);H.k=k;H.ripples.forEach(r=>r.t+=dt);H.ripples=H.ripples.filter(r=>r.t<1.2);
-  if(H.lastHull!=null&&st.hull!=null&&st.hull<H.lastHull)H.hullHit=1;H.lastHull=st.hull;H.hullHit=Math.max(0,H.hullHit-dt*1.5);
+  if(H.lastHull!=null&&st.hull!=null&&st.hull<H.lastHull){H.hullHit=1;if(!H.rm&&H.sparks.length<16)for(let i=0;i<5;i++)H.sparks.push({t:0,vx:(Math.random()-.5)*D2(),vy:Math.random()*D2()*.6,vz:(Math.random()-.5)*D2()})}H.lastHull=st.hull;H.sparks.forEach(p=>p.t+=dt);H.sparks=H.sparks.filter(p=>p.t<.5);H.hullHit=Math.max(0,H.hullHit-dt*1.5);
   // 30 fps once nothing changed for 10 s
-  const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qtSig(st),st.misl,H.ripples.length,H.hullHit>0,Math.round(H.gear*20),Math.round(H.wing*20),!!H.mesh[k]].join('|');
+  const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qtSig(st),st.misl,H.ripples.length,H.hullHit>0,H.sparks.length,!!window.K2SYS&&Math.random(),Math.round(H.gear*20),Math.round(H.wing*20),!!H.mesh[k]].join('|');
   if(sig!==H.sig){H.sig=sig;H.sigT=now}H.odd=!H.odd;if(now-H.sigT>10000&&H.odd)return;last=now;
   const row=document.querySelector('.defrow'),sv=$('#defsvg');
   if(row&&st.ship){const pick=!!(sv&&sv.querySelector('.tm.cand'));row.classList.toggle('holo',!pick);

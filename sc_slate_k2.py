@@ -255,7 +255,7 @@ K2_CSS = r"""
 /* defense strip */
 .defrow{position:relative}.k2def{flex:none;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:2px 4px 4px}
 .k2def .hrow{display:grid;grid-template-columns:1fr 100px;gap:10px;align-items:center;grid-column:1/3}.k2def .hrow .n{font-size:clamp(22px,3.4vw,38px);min-width:3.2ch}
-.k2shw{position:absolute;right:10px;top:34px;text-align:right;z-index:3;pointer-events:none}.k2shw .n{font-size:30px;min-width:3.2ch}.k2shw .fc{font-size:10px;color:var(--mute);letter-spacing:.06em}
+.k2shw{position:absolute;right:10px;top:34px;}#app.cview .k2shw{top:auto;bottom:6px;right:6px}.k2shw{text-align:right;z-index:3;pointer-events:none}.k2shw .n{font-size:30px;min-width:3.2ch}.k2shw .fc{font-size:10px;color:var(--mute);letter-spacing:.06em}
 .k2shw .off{font-size:11px;letter-spacing:.16em;color:var(--mute)}
 .k2shw .tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.12em;font-weight:700;color:#fff;background:#a8323f;padding:2px 6px;margin-top:3px}
 /* YOU compact */
@@ -301,16 +301,17 @@ K2_CSS = r"""
 .k2br i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.k2br i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
 .k2br.lock{animation:k2lock .38s cubic-bezier(.2,.9,.3,1.2)}@keyframes k2lock{0%{transform:scale(1.45);opacity:0}100%{transform:none;opacity:1}}
 #k2dock{position:absolute;inset:8px;display:flex;gap:8px;z-index:41;pointer-events:auto}
-.k2card{position:relative;flex:1 1 0;min-width:0;max-width:62%;display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:start;background:linear-gradient(135deg,rgba(60,8,16,.97),rgba(18,6,10,.97));border:1px solid #ff5468;padding:8px 12px;color:var(--hi);
+.k2card{position:relative;flex:1 1 0;min-width:0;max-width:62%;overflow:hidden;display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:start;background:linear-gradient(135deg,rgba(60,8,16,.97),rgba(18,6,10,.97));border:1px solid #ff5468;padding:8px 12px;color:var(--hi);
  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:0 0 22px rgba(255,84,104,.35);cursor:default}
 #k2dock.two .k2card{max-width:none}
 .k2card .ico{color:#fff;padding-top:4px}.k2card .ico svg{width:36px;height:36px;stroke-width:1.5}
 .k2card .h{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.18em;color:#ffc2ca}
 .k2card .h b{font-size:9px;letter-spacing:.14em;padding:1px 5px;background:#ff5468;color:#fff}
 .k2card .h button{margin-left:auto;font:inherit;font-size:13px;color:#ffc2ca;background:none;border:1px solid rgba(255,84,104,.5);width:30px;height:26px;cursor:pointer}
-.k2card .v .n{font-size:38px;color:#fff;text-align:left;min-width:3ch;text-shadow:none}
+.k2card .v .n{font-size:clamp(24px,3.2vw,36px);color:#fff;text-align:left;min-width:3ch;text-shadow:none}
 .k2card .bar{height:7px;background:rgba(255,84,104,.18);margin:3px 0 5px}.k2card .bar i{display:block;height:100%;background:#ff5468;width:0}
-.k2card .t{font-size:12px;color:#ffc2ca;line-height:1.25}
+.k2card .t{font-size:12px;color:#ffc2ca;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.k2card[data-k=sys] .v .n{font-size:clamp(20px,2.6vw,30px)}
 .k2card.enter{animation:k2cin .32s ease-out,k2cfl .42s .32s 3}
 @keyframes k2cin{0%{transform:translateX(-28px) scale(.94);opacity:0}100%{transform:none;opacity:1}}
 @keyframes k2cfl{50%{box-shadow:0 0 34px rgba(255,84,104,.9)}}
