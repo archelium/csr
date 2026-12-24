@@ -1093,7 +1093,7 @@ _SLATE_GEAR = {}
 
 
 def _slate_gear(items):
-    """{class: [slot, weight, temp min, temp max, radiation, carry]} for the worn pieces
+    """{class: [slot, weight, temp min, temp max, radiation, carry, ports, weapons, size]} for the worn pieces
     (sc_gear_game.json, built from the game files)."""
     if not _SLATE_GEAR:
         try:

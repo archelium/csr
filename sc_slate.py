@@ -2553,10 +2553,10 @@ function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];retu
   mag:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),med:slots(/^medPen_attach_\d+$/),oxy:slots(/^oxyPen_attach_\d+$/),util:slots(/^utility_attach_\d+$/)}}
 let outT=null;
 /* ratings come from the game files, sent by CSR for what you wear. The table adds the slots of a few sets */
-const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],{},[]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
+const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],r[6]||{},r[7]||[],null,r[8]==null?null:r[8]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
 function gearSlots(){const L=LIVESET(), core=G(L.core), legs=G(L.legs), us=G(L.undersuit), bp=G(L.backpack);
  const cp=core?core[8]:(us?us[8]:{}), cw=core?core[9]:(us?us[9]:[]), lp=legs?legs[8]:(us?us[8]:{});
- const weap=[...cw].sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(bp?bp[9].map((w,i)=>['Backpack '+(i+1),w[1]]):[]).concat(lp.side?[['Sidearm',1]]:[]);
+ const weap=[...cw].sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(bp?bp[9].map((w,i)=>['Backpack '+(i+1),w[1]]):[]).concat(lp.side||L.w.Sidearm?[['Sidearm',lp.side?1:null]]:[]);
  const util=(core?cp.util||0:0)+(legs?lp.util||0:0)+(!core&&!legs&&us?us[8].util||0:0);
  return {weap,mag:cp.mag||0,gren:cp.gren||0,med:lp.med||0,oxy:lp.oxy||0,util,bpMax:cp.bp||0,bp,core,legs,us}}
 function suitRating(noHelmet){const L=LIVESET(), us=G(L.undersuit);
@@ -2606,13 +2606,14 @@ function doll(){
   return tile(icon,label,esc(nm),sub,chip+(injK?inj(...injK):'')).replace('<div class="sn">',`<div class="sn" title="${esc(x[0])}">`)};
  $('#slotsL').innerHTML=piece('helmet','s-helmet','HELMET',['h'])+piece('core','s-core','CORE',['t'])+piece('arms','s-arms','ARMS',['la','ra'])+piece('legs','s-legs','LEGS',['ll','rl'])+piece('undersuit','s-suit','UNDERSUIT');
  const bp=S.bp, fits=!bp||(bp[11]||0)<=S.bpMax;
- const bpTile=S.bpMax||bp?tile('s-pack','BACKPACK',bp?esc(bp[0].replace(/\s+Backpack\b/,'')):'none',bp?(bp[7]!=null?`size ${bp[11]} · ${fmtU(bp[7])} µSCU${fits?'':' · too big for this core'}`:''):`fits up to size ${S.bpMax}`,'',!bp):tile('s-pack','BACKPACK','no backpack port','',' ',true);
- const wt=S.weap.map(([slot,max])=>{const w=L.w[slot];return tile(slot==='Sidearm'?'i-weapon':'i-weapon',slot.toUpperCase(),w?esc(w[0]):'empty',w?(w[1]||''):`size ${max} slot`,'',!w)}).join('');
+ const bpTile=S.bpMax||bp?tile('s-pack','BACKPACK',bp?esc(bp[0].replace(/\s+Backpack\b/,'')):'none',bp?(bp[7]!=null?`${bp[11]!=null?'size '+bp[11]+' · ':''}${fmtU(bp[7])} µSCU${fits?'':' · too big for this core'}`:''):`fits up to size ${S.bpMax}`,'',!bp):tile('s-pack','BACKPACK','no backpack port','',' ',true);
+ const wl=S.weap.length?S.weap:Object.keys(L.w).map(k=>[k,null]);/* no port data for this core: show what the log says is carried */
+ const wt=wl.map(([slot,max])=>{const w=L.w[slot];return tile('i-weapon',slot.toUpperCase(),w?esc(w[0]):'empty',w?(w[1]||''):max!=null?`size ${max} slot`:'','',!w)}).join('');
  const hand=tile('s-tool','IN HAND',L.hand?esc(L.hand[0]):'Nothing',L.hand?L.hand[1]:'','',!L.hand);
  $('#slotsR').innerHTML=bpTile+wt+hand;
  const p=(k,d)=>`<path d="${d}" fill="${s[k]==='ok'?'#0f2a33':col[s[k]]+'55'}" stroke="${s[k]==='ok'?'#5bd1e6':col[s[k]]}" stroke-width="1.6"/>`;
  $('#dollFig').innerHTML=bodySvg(s,'dollsvg',{fill:v=>v==='ok'?'#0f2a33':col[v]+'55',stroke:v=>v==='ok'?'#5bd1e6':col[v],sw:1.6,glow:true}).replace('</svg>','<text x="6" y="228" font-size="10" fill="#5f8a96">R</text><text x="108" y="228" font-size="10" fill="#5f8a96">L</text></svg>')+`<div class="dollnote">${Object.entries(s).filter(([k,v])=>v!=='ok').map(([k,v])=>`<span style="color:${col[v]}">${{la:'Left arm',ra:'Right arm',ll:'Left leg',rl:'Right leg',t:'Torso',h:'Head'}[k]} · ${word[v]}</span>`).join('<br>')||'No injuries'}</div>`;
- const c=(icon,name,n,cap)=>cap?`<div class="ctile cut ${n>cap?'over':''}">${ic(icon,'ic sm')}<span>${name}</span><b>${n} / ${cap}</b></div>`:'';
+ const c=(icon,name,n,cap)=>cap?`<div class="ctile cut ${n>cap?'over':''}">${ic(icon,'ic sm')}<span>${name}</span><b>${n} / ${cap}</b></div>`:n>0?`<div class="ctile cut">${ic(icon,'ic sm')}<span>${name}</span><b>${n}</b></div>`:'';
  const nv=v=>v==null?'—':v;$('#carry').innerHTML=c('s-mag','Magazines',nv(L.mag),S.mag)+c('s-gren','Throwables',nv(L.gren),S.gren)+c('v-hp','MedPens',nv(L.med),S.med)+c('v-o2','OxyPens',nv(L.oxy),S.oxy)+c('s-tool','Utility',nv(L.util),S.util);
  const sp=$('#suitPanel'); if(sp){
   const pr=k=>k;

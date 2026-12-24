@@ -232,7 +232,7 @@ K2_CSS = r"""
 #k2f{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.85fr) auto auto auto auto auto auto auto auto;gap:7px;padding:10px 12px 8px;align-content:space-between}
 #k2f .hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
 #k2f .chip{font-size:11px;letter-spacing:.12em;padding:2px 9px;border:1px solid var(--c);color:var(--c);font-weight:700;display:inline-flex;gap:5px;align-items:center}
-#k2f .chip svg.ic{width:13px;height:13px}#k2f .qrw{flex:1;min-width:0;text-align:right;margin:0 8px;overflow:hidden}#k2f .qr{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;letter-spacing:.03em;color:#9d8cff;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}#k2f .qr.ready{color:#5be69a;font-weight:700}#k2f .qr.cool{color:var(--mute)}.k2vt.n{color:var(--dim)}
+#k2f .chip svg.ic{width:13px;height:13px}#k2f .qrw{flex:1;min-width:0;text-align:right;margin:0 8px;overflow:hidden}#k2f .qr{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;letter-spacing:.03em;color:#9d8cff;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}#k2f .qr.ready{color:#5be69a;font-weight:700}#k2f .qr.cool{color:var(--mute)}.k2vt.n{color:var(--dim)}.k2vt.g{color:#5be69a}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 .k2tape{position:relative;height:26px;border:1px solid #173a47;background:rgba(9,30,38,.55);overflow:hidden}
 .k2tape .tk{position:absolute;top:0;bottom:0;left:50%;will-change:transform}
 .k2tape .tk span{position:absolute;top:6px;font-size:11px;color:var(--dim);transform:translateX(-50%)}
@@ -450,7 +450,7 @@ function k2Env(seated){const E=envData(),V=envVerdict(E)||['',''],cls=V[0],t=V[1
  const air=E.breath,cab=`<span class="k2k ${air===false?'r':air?'':'off'}">${air==null?'AIR —':air?'AIR OK':'NO AIR'}</span><span class="k2v">${E.temp==null?'—':E.temp+' °C'}</span><span class="k2v">${E.press==null?'—':E.press.toFixed(2)+' atm'}</span>`;
  /* the stream drops zeros: no density and no altitude next to other flight values is space */
  const F=MODEL.flight,dn=E.dens==null&&F.alt==null&&F.speed!=null?0:E.dens,vac=dn!=null&&dn<.05,out=dn==null?'—':vac?'vacuum':dn.toFixed(2)+' kg/m³';
- const c=cls==='bad'?(vac&&air!==false?'a':'r'):cls?'a':'';
+ const c=cls==='bad'?(vac&&air!==false?'a':'r'):cls==='warn'?'a':'';
  return `<div class="k2s">${k2lab('v-air','CABIN')}<span class="ch">${cab}</span></div><div class="k2s">${k2lab('x-alt','OUTSIDE')}<span class="ch"><span class="k2v${vac?' a':''}">${out}</span></span></div>${c&&t?`<div class="k2vt ${c}">${esc(t)}</div>`:''}`}
 /* ---------- DEFENSE strip: hull plates, guns, shields total ---------- */
 function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||phone)return;let el=$('#k2def');
@@ -510,7 +510,7 @@ function k2Suit(){const sp=document.querySelector('.suitpanel');if(!sp)return;le
   else o=`<div class="k2row" data-al="o2" style="grid-template-columns:84px 1fr 46px">${k2lab('v-o2','SUIT O₂')}${k2g('bubbles',12)}<span class="n" style="font-size:15px">${v.o2}%</span></div>`}
  if(K2.last.so2!==o){K2.last.so2=o;F.o2.innerHTML=o}const ob=F.o2.querySelector('.gg');if(ob)k2gs(ob,v.o2,em.o2===2?'r':em.o2?'a':'c');
  const E=envData(),air=E.breath,ah=`<div class="k2k ${air===false?'r':air?'':'off'} air"><span class="lb" style="color:inherit">${ic('v-air','ic')}${air==null?'AIR · —':air?'AIR · breathable':LIVESET().helmet?'NO AIR · helmet on':'NOT BREATHABLE'}</span><span class="lb" style="color:inherit">${ic('v-temp','ic')}${E.temp==null?'—':E.temp+' °C'}</span></div>`;
- const T=crew?{ok:true}:suitTempState(),V=envVerdict(E)||['',''],vc=/unknown/.test(V[1]||'')?'n':V[0]==='bad'?'r':V[0]?'a':'';
+ const T=crew?{ok:true}:suitTempState(),V=envVerdict(E)||['',''],vc=/unknown/.test(V[1]||'')?'n':V[0]==='bad'?'r':V[0]==='warn'?'a':V[0]==='ok'?'g':'';
  const ah2=crew?`<div class="k2env" style="border:0;padding:0">${k2Env(true)}</div>`:ah.replace(`${E.temp==null?'—':E.temp+' °C'}`,`<span style="color:${T.ok?'inherit':'#ff5468'}">${E.temp==null?'—':E.temp+' °C'}${T.ok?'':T.cold?' · too cold for suit':' · too hot for suit'}</span>`)+(vc&&V[1]?`<div class="k2vt ${vc}" style="margin-top:4px">${esc(V[1])}</div>`:'');
  if(K2.last.sair!==ah2){K2.last.sair=ah2;F.air.innerHTML=ah2}
  const eh=`<span>PRESS <b${E.press!=null&&E.press<.5?' style="color:#ffb347"':''}>${E.press==null?'—':E.press.toFixed(2)}</b></span><span>GRAV <b>${E.grav==null?'—':E.grav.toFixed(1)}</b></span><span class="lb" style="letter-spacing:.08em">${ic('v-temp','ic')}<b>${isNaN(v.temp)?'—':v.temp+'°'}</b></span>`;
