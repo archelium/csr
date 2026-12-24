@@ -1680,27 +1680,8 @@ function gunList(){
 /* outside and suit readings; null when the game sent nothing */
 const fu=(v,d,u)=>v==null||!isFinite(v)?'—':(+v).toFixed(d)+(u||'');
 function footEnv(){const e=MODEL.env,v=MODEL.vitals;return {breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:+v.pressure.toFixed(2),grav:v.gravity==null?null:v.gravity}}
-function bodyCard(){const el=$('#bodyCard');if(!el||!foot)return;
- const s=INJ(),L=LIVESET(),sh={h:'HEAD',t:'TORSO',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},word={min:'MINOR',mod:'MODERATE',sev:'SEVERE'},lc={min:'a',mod:'o',sev:'r'},cc={min:'#ffb347',mod:'#ff8a3d',sev:'#ff5468'};
- const hurt=Object.keys(sh).filter(k=>s[k]&&s[k]!=='ok'),rk={sev:0,mod:1,min:2};hurt.sort((a,b)=>rk[s[a]]-rk[s[b]]);
- const lamps=hurt.map(k=>`<span class="lmp ${lc[s[k]]}">${sh[k]} · ${word[s[k]]}</span>`).join('')+`<span class="lmp g">${hurt.length?'REST OK':'NO INJURIES'}</span>`;
- const worst=(...ks)=>ks.map(k=>s[k]).filter(v=>v&&v!=='ok').sort((a,b)=>rk[a]-rk[b])[0];
- const row=(icon,lab,name,extra='',val='',inj)=>`<div class="bslot${inj?' inj':''}"${inj?` style="--ic:${cc[inj]}"`:''}><span class="sic">${ic(icon)}</span><span class="stx"><span class="sl">${lab}${extra}</span><span class="sn">${esc(name)}</span></span>${val}</div>`;
- const armor=[['helmet','s-helmet','HELMET',['h']],['core','s-core','CORE',['t']],['arms','s-arms','ARMS',['la','ra']],['legs','s-legs','LEGS',['ll','rl']]].map(([k,icn,lab,ps])=>{const x=G(L[k]),w=worst(...ps);
-  return row(icn,lab,x?x[0]:'none worn',(x&&x[2]?`<span class="cls cls${x[2]}">${x[2]}</span>`:'')+(w?`<span class="ichip" style="border-color:${cc[w]};color:${cc[w]}">${word[w]}</span>`:''),'',w)}).join('');
- const gear=(L.hand?row('s-tool','IN HAND',L.hand[0],'','',null):'')+(Object.entries(L.w).slice(0,3).map(([slot,w])=>row('i-weapon',slot.toUpperCase(),w[0])).join('')||(L.hand?'':'<div class="unit">No weapons in the log yet</div>'));
- const S=gearSlots(),cnt=(lab,v,max,warn)=>`<span class="bcnt${warn?' w':''}"><i>${lab}</i><b>${v==null?'—':v}</b>${max?`<small>/ ${max}</small>`:''}</span>`;
- const fig=bodySvg(s,'bfig',{fill:v=>v==='ok'?'#0f2a33':cc[v]+'88',stroke:v=>v==='ok'?'#5be69a':cc[v],sw:2,glow:true});
- const v=VIT(),R=suitRating();
- el.innerHTML=`<div class="ph">BODY<span class="r">${seat==='eva'?'EVA · outside the '+esc(SH().short):'on foot'}</span></div>
-  <div class="lamps">${lamps}</div>
-  <div class="bmid"><div class="bfigw">${fig}</div><div class="blist">
-   <div class="bgrp"><div class="bsec">ARMOR<em>${esc(L.label)}</em></div>${armor}</div>
-   <div class="bgrp"><div class="bsec">GEAR<em>from Game.log</em></div>${gear}
-   <div class="bcnts">${cnt('MAGS',L.mag,S.mag)}${cnt('MEDPENS',L.med,S.med,L.med===0)}${cnt('OXYPENS',L.oxy,S.oxy,seat==='eva'&&L.oxy===0)}</div></div>
-  </div></div>
-  <div class="bfoot"><span><i>HEALTH</i><b style="color:${v.hp<40?'#ff5468':v.hp<60?'#ffb347':'#5be69a'}">${isNaN(v.hp)?'—':v.hp+'%'}</b></span><span class="r"><i>SUIT RATED</i><b>${R.tmin==null?'—':R.tmin+' to '+R.tmax+' °C'}</b></span></div>`}
-/* drawn by K2 (sc_slate_k2.K2_JS) */
+/* replaced by the Kestrel redesign (sc_slate_k2) */
+function bodyCard(){}
 function suitHud(){}
 function lastShipSil(){const e=$('#lsSil');if(e&&!e.querySelector('canvas'))e.innerHTML=silo(shipK,96,64)}
 function o2(){
@@ -2102,18 +2083,8 @@ function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round
   h.innerHTML=o+`<b>${String(Math.round(((HDG%360)+360)%360)).padStart(3,'0')}°</b>`}}
 /* speedometer: sqrt scale so the SCM band gets room next to NAV */
 const SPDS=()=>SPEEDS[shipK]||(VK()==='ground'?[40,40,40]:VK()==='gravlev'?[150,250,500]:[200,500,1000]);
-function speedo(v){const el=$('#spdo');if(!el)return;const[scm,bst,max]=SPDS(),A0=-215,A1=35,cx=110,cy=96,r=80;
- const ang=x=>A0+(A1-A0)*Math.sqrt(Math.max(0,Math.min(1,x/max)));
- const pt=(a,rr)=>[cx+rr*Math.cos(a*Math.PI/180),cy+rr*Math.sin(a*Math.PI/180)];
- const arc=(a,b,rr)=>{const p=pt(a,rr),q=pt(b,rr);return `M${p[0].toFixed(1)} ${p[1].toFixed(1)} A${rr} ${rr} 0 ${b-a>180?1:0} 1 ${q[0].toFixed(1)} ${q[1].toFixed(1)}`};
- const col=v<=scm+.5?'#5bd1e6':v<=bst?'#ffb347':'#b58cff';
- let o=`<path d="${arc(A0,ang(scm),r)}" stroke="#12404d" stroke-width="12" fill="none"/><path d="${arc(ang(scm),ang(bst),r)}" stroke="#3a2e10" stroke-width="12" fill="none"/><path d="${arc(ang(bst),A1,r)}" stroke="#2a1d40" stroke-width="12" fill="none"/>`;
- if(v>0)o+=`<path d="${arc(A0,Math.max(A0+.5,ang(v)),r)}" stroke="${col}" stroke-width="12" fill="none" style="filter:drop-shadow(0 0 4px ${col}88)"/>`;
- const nd=pt(ang(v),r+9),nd2=pt(ang(v),r-9);const lg=document.querySelector('#spdl');const VKN=VK();if(lg)lg.innerHTML=VKN==='ground'?`<span style="color:#5bd1e6">TOP ${max.toLocaleString()} m/s</span>`:`<span style="color:#5bd1e6">SCM ${scm.toLocaleString()}</span><span style="color:#ffb347">BOOST ${bst.toLocaleString()}</span><span style="color:#b58cff">${VKN==='gravlev'?'MAX':'NAV'} ${max.toLocaleString()}</span>`;o+=`<line x1="${nd[0].toFixed(1)}" y1="${nd[1].toFixed(1)}" x2="${nd2[0].toFixed(1)}" y2="${nd2[1].toFixed(1)}" stroke="#eafcff" stroke-width="2.5"/>`;
- for(const[x,l,c] of VKN==='ground'?[[max,'TOP','#5bd1e6']]:[[scm,'SCM','#5bd1e6'],...(bst<max?[[bst,'BOOST','#ffb347']]:[]),[max,bst<max?(VKN==='gravlev'?'MAX':'NAV'):'BOOST·MAX','#b58cff']]){const a=ang(x),t1=pt(a,r-7),t2=pt(a,r+7),lp=pt(a,r-22);
-  o+=`<line x1="${t1[0].toFixed(1)}" y1="${t1[1].toFixed(1)}" x2="${t2[0].toFixed(1)}" y2="${t2[1].toFixed(1)}" stroke="${c}" stroke-width="2"/>`}
- el.innerHTML=o}
-/* T: VehicleFlightState (is_landed, gear, vtol, transformation) */
+/* replaced by the Kestrel redesign (sc_slate_k2) */
+function speedo(){}
 function fstate(){const el=$('#fstate');if(!el)return;const c=CAPS(),landed=MODEL.flight.landed===true;
  const ch=(t,on,cls='')=>`<span class="fs ${on?'on':''} ${cls}">${t}</span>`;
  if(VK()!=='space'){const mv=(SNOW||0)>1;el.innerHTML=ch(mv?'MOVING':VK()==='ground'?'STOPPED':'HOVERING',mv);return}
@@ -3859,7 +3830,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS) + '</style></head><body>' + SLATE_BODY + '<script>' + sc_slate_k2.packed(
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS) + '</style></head><body>' + SLATE_BODY + '<script>' + sc_slate_k2.packed(
                 SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + SLATE_MAP_MODEL_JS
                 + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS) + '</script></body></html>')
