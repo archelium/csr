@@ -216,7 +216,7 @@ function k2Lost(before, after) {
 /* ---- flight horizon: the height card ----
    The game sends no pitch or roll. The ladder shows the flight path angle: asin(climb / speed). */
 const hzOk = v => typeof v === 'number' && isFinite(v);
-function hzFpa(speed, vsi) { return hzOk(speed) && hzOk(vsi) && speed >= 5 ? Math.asin(Math.max(-1, Math.min(1, vsi / speed))) * 180 / Math.PI : null }
+function hzFpa(speed, vsi, min) { return hzOk(speed) && hzOk(vsi) && speed >= (min || 5) ? Math.asin(Math.max(-1, Math.min(1, vsi / speed))) * 180 / Math.PI : null }
 /* the flight path marker sits at cy, the horizon is the climb angle below it: pd px per degree, held inside +-60 */
 function hzLadderY(fpa, cy, pd) { return cy + Math.max(-60, Math.min(60, hzOk(fpa) ? fpa : 0)) * pd }
 /* seconds to the ground while sinking faster than 1 m/s, null otherwise or past 99 s */
@@ -332,7 +332,7 @@ K2_CSS = r"""
 .phalt.lw-r b,.phalt.lw-r .lwt{color:#ff5468}.phalt.lw-a b,.phalt.lw-a .lwt{color:#f2b84b}
 @keyframes k2lwf{0%{opacity:1}100%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.phalt.lw b{animation:none}}
-/* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:26px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}
+/* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:26px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}#app:not(.phone) #holoHdg{display:none!important}
 
 
 .k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
@@ -492,10 +492,10 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
   [['SCM ',scm],['BST ',bst],['NAV ',nav]].forEach(([l,v],i)=>k2set(el._zl[i],l+k2fmt(v)))}
  if(f.heading!=null){const h=((f.heading%360)+360)%360;el._tk.style.transform=`translateX(${(-h*2.6).toFixed(1)}px)`;k2set(el._hd,String(Math.round(h)%360).padStart(3,'0')+'°')}else k2set(el._hd,'HDG —');
  const g=groundH(f.radarAlt),low=g!=null,land=low&&(f.gear==='DEPLOYED'||(f.speed!=null&&f.speed<40));
- const key=low?'GND':'SEA';if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key)}
- k2set(F.alt,low?(g<10?g.toFixed(1):k2fmt(g)):k2fmt(f.alt));F.alt.style.color=low?(g<5&&land?K2C.g:(f.vsi!=null&&f.vsi<-.5?K2C.a:'')):(f.alt==null?'var(--mute)':'');
+ const vk1=VK(),vh=vk1==='ground'||vk1==='gravlev',key=vh?'ELEVATION':low?'GND':'SEA';if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key)}
+ k2set(F.alt,vh?k2fmt(f.alt):low?(g<10?g.toFixed(1):k2fmt(g)):k2fmt(f.alt));F.alt.style.color=low?(g<5&&land?K2C.g:(f.vsi!=null&&f.vsi<-.5?K2C.a:'')):(f.alt==null?'var(--mute)':'');
  const lw=K2.lw,lc0='k2t k2alt'+(lw?' lw lw-'+K2LW[lw][1]:'')+(el._alt.classList.contains('hzsp')?' hzsp':'');if(el._alt.className!==lc0)el._alt.className=lc0;
- const vk=VK(),veh=vk==='ground'||vk==='gravlev';el._sp.classList.toggle('veh',veh);el.classList.toggle('veh',veh);if(veh){const sl=hzFpa(f.speed,f.vsi),h=k2lab('x-vsi','SLOPE')+`<span class="ch"><b class="n">${sl==null?'—':(sl>=0?'+':'−')+Math.abs(Math.round(Math.tan(sl*Math.PI/180)*100))}</b><span class="k2v">%</span></span>`;if(K2.last.slope!==h){K2.last.slope=h;F.slope.innerHTML=h}}
+ const vk=VK(),veh=vk==='ground'||vk==='gravlev';el._sp.classList.toggle('veh',veh);el.classList.toggle('veh',veh);if(veh){const sl=hzFpa(f.speed,f.vsi,1),h=k2lab('x-vsi','SLOPE')+`<span class="ch"><b class="n">${sl==null?'—':(sl>=0?'+':'−')+Math.abs(Math.round(Math.tan(sl*Math.PI/180)*100))}</b><span class="k2v">%</span></span>`;if(K2.last.slope!==h){K2.last.slope=h;F.slope.innerHTML=h}}
  k2set(F.g,f.g==null?'—':f.g.toFixed(1));const gm=f.gMax||5,ga=k2garc(f.g,gm);if(F.garc.getAttribute('d')!==ga)F.garc.setAttribute('d',ga);F.garc.setAttribute('stroke',f.g>gm*.8?K2C.r:f.g>gm*.6?K2C.a:K2C.c);
  const em=K2.lv||{},b=f.boost||{};
  [['h2',f.h2,'c'],['qt',f.qt,'q']].forEach(([k,v,base])=>{const e=em[k]?(em[k]===2?'r':'a'):null;k2gs(el._gg[k],v,e||base);const row=el._gg[k].parentNode;row.classList.toggle('em',!!e);row.classList.toggle('em-a',e==='a');row.classList.toggle('em-r',e==='r');k2set(F[k==='h2'?'h2':'qtf'],v==null?'—':Math.round(v)+'%')});
@@ -1009,7 +1009,7 @@ function hzLoop(now){requestAnimationFrame(hzLoop);if(document.hidden||phone)ret
  if(grp!==HZ.grp){HZ.old=HZ.grp;HZ.grp=grp;HZ.fadeAt=HZ.old?now:-1e9;HZ.d=null}
  if(!HZ.d)HZ.d=Object.assign({},t);else{const k=1-Math.exp(-dt/.12),D=HZ.d;for(const n of ['spd','vsi','sea'])D[n]=t[n]==null||D[n]==null?t[n]:D[n]+(t[n]-D[n])*k;
   D.gnd=t.gnd==null||D.gnd==null?t.gnd:D.gnd+(t.gnd-D.gnd)*k;let dh=((t.hdg-D.hdg+540)%360)-180;D.hdg=(D.hdg+dh*k+360)%360}
- const d=HZ.d,w8=typeof K2!=='undefined'&&K2.lw&&grp==='hz'?K2.lw:null,moving=!HZ.rm&&(grp==='hz'||grp==='veh')&&d.spd>1,fade=now-HZ.fadeAt<600,flash=!!w8&&!HZ.rm;
+ HZ.bw=el._alt.querySelector('.tv').offsetWidth||0;const d=HZ.d,w8=typeof K2!=='undefined'&&K2.lw&&grp==='hz'?K2.lw:null,moving=!HZ.rm&&(grp==='hz'||grp==='veh')&&d.spd>1,fade=now-HZ.fadeAt<600,flash=!!w8&&!HZ.rm;
  if(grp==='space')HZ.G.push([now,ok(f.g)?f.g:0]);while(HZ.G.length&&now-HZ.G[0][0]>10000)HZ.G.shift();
  const cv=el._alt.querySelector('.hzc'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dp=Math.min(2,devicePixelRatio||1),rs=W!==HZ.W||H!==HZ.H;
  const q=f.quantum||{},sig=[mode,w8,Math.round(d.spd*10),Math.round(d.vsi*10),d.gnd==null?'':Math.round(d.gnd*10),d.sea==null?'':Math.round(d.sea),Math.round(d.hdg),q.spool,q.calib,q.dist,q.state].join();
@@ -1025,8 +1025,8 @@ function hzFont(s){return '700 '+s+'px '+HZ.fam}
 function hzHatch(g,x,y,w,h,c){if(h<=0)return;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.strokeStyle=c;g.lineWidth=1;g.beginPath();for(let k=-h;k<w+h;k+=5){g.moveTo(x+k,y+h);g.lineTo(x+k+h,y)}g.stroke();g.restore()}
 function hzHud(g,W,H,d,veh,mode,w8,now,vk){const C='#7ff0d8',CG='rgba(127,240,216,',WC=w8?(w8==='pull'?'#ff5468':'#f2b84b'):null;
  /* right edge: climb caret scale, radar height bar, height tape. The climb number has a fixed box above the tape. */
- const vsW=9,vsX=W-vsW-3,rbW=7,rbX=vsX-4-rbW,tW=54,tX=rbX-3-tW,hz=tX-4,cx=hz*.44,cy=H*.55,pd=(H*.42)/20,top=48,bot=H-46;
- const fpa=hzFpa(d.spd,d.vsi),hy=hzLadderY(fpa,cy,pd);
+ const vsW=9,vsX=W-vsW-3,rbW=7,rbX=vsX-4-rbW,tW=54,tX=rbX-3-tW,hz=tX-4,cx=Math.max(40,Math.min(hz*.44,W-26-HZ.bw-30)),cy=H*.55,pd=(H*.42)/20,top=48,bot=H-46;
+ const fpa=hzFpa(d.spd,d.vsi,veh?1:5),hy=hzLadderY(fpa,cy,pd);
  g.save();g.beginPath();g.rect(0,0,hz,H);g.clip();
  let sk=g.createLinearGradient(0,0,0,Math.max(10,hy));sk.addColorStop(0,'rgba(6,26,34,.2)');sk.addColorStop(1,'rgba(20,82,96,.55)');g.fillStyle=sk;g.fillRect(0,0,hz,Math.max(0,Math.min(H,hy)));
  let gr=g.createLinearGradient(0,hy,0,H);gr.addColorStop(0,'rgba(30,40,30,.55)');gr.addColorStop(1,'rgba(8,14,12,.75)');g.fillStyle=gr;g.fillRect(0,Math.max(0,hy),hz,H);
@@ -1075,7 +1075,7 @@ function hzSpace(g,W,H,f,now){const q=f.quantum||{},st=(typeof qtReady==='functi
   g.strokeStyle='#3f8798';g.lineWidth=1;g.beginPath();for(let a=0;a<72;a++){const r2=R+(a%6?12:18),th=a/72*6.283;g.moveTo(cx+Math.cos(th)*(R+8),cy+Math.sin(th)*(R+8));g.lineTo(cx+Math.cos(th)*r2,cy+Math.sin(th)*r2)}g.stroke();
   g.strokeStyle='#eafcff';g.lineWidth=1.5;g.beginPath();g.moveTo(cx-10,cy);g.lineTo(cx-4,cy);g.moveTo(cx+4,cy);g.lineTo(cx+10,cy);g.moveTo(cx,cy-10);g.lineTo(cx,cy-4);g.moveTo(cx,cy+4);g.lineTo(cx,cy+10);g.stroke();
   g.textAlign='center';g.fillStyle='#eafcff';g.font=hzFont(15);g.fillText(q.dest||(tr?'in quantum':'target set'),cx,24);g.font=hzFont(11);g.fillStyle='#9d8cff';g.fillText(st.txt||'',cx,cy+R*.3);
-  g.fillStyle='#6fb8c8';g.font=hzFont(10);g.textAlign='left';if(tr){if(q0)g.fillText('JUMP '+Math.round(sp*100)+'% DONE',10,H-12)}else{g.fillText('SPOOL '+Math.round(sp*100)+'%',10,H-28);g.fillText('CALIB '+Math.round(ca*100)+'%',10,H-12)}return}
+  g.fillStyle='#6fb8c8';g.font=hzFont(10);g.textAlign='left';if(tr){if(q0&&hzOk(q.dist)&&q0>q.dist*1.02)g.fillText('JUMP '+Math.round(sp*100)+'% DONE',10,H-12)}else{g.fillText('SPOOL '+Math.round(sp*100)+'%',10,H-28);g.fillText('CALIB '+Math.round(ca*100)+'%',10,H-12)}return}
  /* no quantum target: G over the last 10 s */
  const y=v=>H-18-Math.min(9,Math.max(0,v))/9*(H-50);g.strokeStyle='#173a47';g.lineWidth=1;g.beginPath();for(const v of [0,3,6,9]){g.moveTo(10,y(v));g.lineTo(W-10,y(v))}g.stroke();
  g.strokeStyle='#5bd1e6';g.lineWidth=2;g.beginPath();HZ.G.forEach((p,i)=>{const x=10+(p[0]-(now-10000))/10000*(W-20);i?g.lineTo(x,y(p[1])):g.moveTo(x,y(p[1]))});g.stroke();
