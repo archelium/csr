@@ -62,6 +62,35 @@ class VitalsTests(unittest.TestCase):
         self.assertIn("connection looks fine", v(175, sfps=5)["txt"])
         self.assertIn("server itself runs fine", v(175, loss=6)["txt"])
 
+    def test_crime_stat_changes(self):
+        self.assertEqual(self.js("[[null,2],[0,0],[0,2],[3,1],[2,null]].map(a=>V.crimeStep(...a))"),
+                         [None, None, "up", "down", None])
+
+    def test_contract_deadline(self):
+        now = 1798100000000
+        self.assertEqual(self.js("[%d,%d,0,null,%d].map(e=>V.contractLeft(e,%d))" % (
+            now + 3900000, now - 5000, 32247400707433, now)), [3900, 0, None, None, None])
+        self.assertEqual(self.js("[3900,125,40,0,200000,null].map(V.leftText)"),
+                         ["1h 05m", "2m 05s", "40s", "time is up", "2 days", ""])
+        self.assertEqual(self.js("[[700,599],[599,500],[121,120],[800,100],[null,50]].map(a=>V.leftMark(...a))"),
+                         [600, None, 120, 120, None])
+
+    def test_contract_titles_match_the_log(self):
+        self.assertEqual(self.js("['Clear the Board [175 Rep] [BP]','Clear the Board <EM4>[175 Rep]</EM4>','Clear the Board',null].map(V.titleKey)"),
+                         ["clear the board"] * 3 + [""])
+
+    def test_injuries_lower_the_healing_cap(self):
+        self.assertEqual(self.js("[100,95.16,99.6,null].map(V.healthCap)"), [None, 95, None, None])
+
+    def test_quantum_readiness_as_recorded(self):
+        # 2026-12-22 and -24: NAV selected, spool, target, calibration, jump, cooldown
+        q = [["idle", None, None, "scm"], ["idle", 0.36, None, "nav"], ["idle", 1, None, "nav"], ["idle", 1, 0.2446, "nav"],
+             ["idle", 1, 1, "nav"], ["aligning", 1, 1, "nav"], ["traveling", 1, 1, "nav"], ["cooldown", None, None, "nav"],
+             ["off", None, None, "nav"]]
+        got = self.js("%s.map(([state,spool,calib,m])=>{const r=V.qtReady({state,spool,calib},m);return r&&r.txt})" % json.dumps(q))
+        self.assertEqual(got, [None, "spooling 36%", "spooled · line up a target", "calibrating 24%", "ready to jump",
+                               "aligning", "in quantum", "cooling down", None])
+
     def test_heart_bands(self):
         got = self.js("[30,49,50,99,100,139,140,169,170,210,99.4,null,NaN].map(b=>{const x=V.hrBand(b);return x&&x[2]})")
         self.assertEqual(got, ["LOW", "LOW", "REST", "REST", "UP", "UP", "HIGH", "HIGH", "MAX", "MAX", "REST", None, None])

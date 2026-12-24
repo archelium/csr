@@ -140,7 +140,7 @@ function slateModel(payload, ship){
              spooled: veh && veh.master_mode ? !!veh.master_mode.spooled : null,
              quantum: qtv ? {state: qst, dest: qtv.destination ? qtv.destination.display_name || null : null,
                              eta: num(qtv.eta_seconds), dist: num(qtv.remaining_distance_m),
-                             spool: num(qtv.spool_ratio)} : null},
+                             spool: num(qtv.spool_ratio), calib: num(qtv.calibration_ratio)} : null},
     ifcs: ifcs,
     power: veh && veh.power ? Object.assign({}, veh.power) : {},
     ann: ann,
@@ -154,7 +154,7 @@ function slateModel(payload, ship){
     staggered: wf.settings ? !!wf.settings.staggered_fire : null,
     weaponSettings: wf.settings || {},
     cm: cm,
-    vitals: {hp: gauge(vit.health), o2: o2 == null ? null : Math.round(o2 <= 1.0001 ? o2 * 100 : o2),
+    vitals: {hp: gauge(vit.health), hpMax: vit.health ? num(vit.health.max) : null, o2: o2 == null ? null : Math.round(o2 <= 1.0001 ? o2 * 100 : o2),
              food: gauge(vit.hunger), water: gauge(vit.thirst), temp: gauge(vit.body_temperature),
              hr: num(vit.heart_rate), gravity: z(vit.gravity, hasVit), pressure: z(vit.pressure, hasVit),
              intox: num(vit.intoxication_level)},
@@ -162,6 +162,10 @@ function slateModel(payload, ship){
     env: {cabin: inSeat, temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
           breathable: hasEnv ? !!env.breathable_atmosphere : null},
     net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
+    // left out at 0, like every zero
+    crime: live && Object.keys(ast).length ? num(ast.crime_stat) || 0 : null,
+    track: (d => d ? {id: d.contract_id || null, title: d.title || null, ends: num(Number(d.ends_at_unix_ms)) || null,
+                      done: num(d.objectives_completed) || 0, total: num(d.objectives_total)} : null)((ast.tracked_contract || {}).details),
     wallet: num(ast.uec_balance),
     events: ev,
     log: payload.log || emptyLog,
@@ -1912,7 +1916,7 @@ const NTYPE={party:['i-party','Party invite','"Party Invite Received"','You have
 const needs=[];
 /* feed groups and the notification kinds that feed them */
 const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96'],
- 'SHIP LOST':['SHIP LOST','#ff5468'],CONNECTION:['CONNECTION','#ffb347'],RADIATION:['RADIATION','#ff5468']};
+ 'SHIP LOST':['SHIP LOST','#ff5468'],CONNECTION:['CONNECTION','#ffb347'],RADIATION:['RADIATION','#ff5468'],'CRIME STAT':['CRIME STAT','#ff5468'],CONTRACT:['CONTRACT','#ffb347']};
 const OLDCAT={cbt:'alert',pay:'money',soc:'people'};
 /* [time, icon, group, text, new, sub, flags] flags: aw = aUEC award (merges), chan = comms channel (SHIP only), bp = blueprint */
 let feed=[];
@@ -2200,7 +2204,7 @@ let HDG=0;
 function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round(F.alt).toLocaleString()+' m',agl:groundH(F.radarAlt)==null?'—':Math.round(F.radarAlt).toLocaleString()+' m',atm:F.density==null?'—':F.density<0.01?'vacuum':F.density.toFixed(2),vsi:F.vsi==null?null:Math.round(F.vsi)};
  if($('#alt'))$('#alt').textContent=sp.alt;if($('#agl'))$('#agl').textContent=sp.agl;if($('#atm'))$('#atm').textContent=sp.atm;
  const v=$('#vsi');if(v){v.className='vsi'+(sp.vsi==null?' na':sp.vsi<0?' dn':'');v.textContent=sp.vsi==null?'VSI —':(sp.vsi<0?'▼ ':'▲ ')+Math.abs(sp.vsi)+' m/s'}
- const sp2=$('#spool');if(sp2)sp2.textContent=STATE.master==='nav'?' · spooled':'';
+ const sp2=$('#spool');if(sp2){const Q=qtReady(MODEL.flight.quantum,MODEL.flight.master);sp2.textContent=Q?' · '+Q.txt:''}
  const h=$('#hdg');if(h){const L={0:'N',90:'E',180:'S',270:'W'};let o='';for(let d=Math.ceil((HDG-60)/15)*15;d<=HDG+60;d+=15){const x=50+(d-HDG)/120*100,dd=((d%360)+360)%360;o+=`<i style="left:${x}%"></i>`+(Math.abs(x-50)>13&&x>6&&x<94?`<span class="${L[dd]!=null?'c':''}" style="left:${x}%">${L[dd]??String(dd).padStart(3,'0')}</span>`:'')}
   h.innerHTML=o+`<b>${String(Math.round(((HDG%360)+360)%360)).padStart(3,'0')}°</b>`}}
 /* speedometer: sqrt scale so the SCM band gets room next to NAV */
@@ -2238,6 +2242,14 @@ function radText(X){if(X.lv==null||X.lv==='none')return '';const r=fu(X.rate,X.r
  return `Radiation ${r} · suit clears ${Math.round(X.scrub)}`}
 function radTick(){RADS=MODEL.live?radStep(RADS,MODEL.env.rad,suitRating().rad,Date.now()/1000):null;const X=radNow(),lv=X.lv||'none';
  if(lv!==RADWAS){if(MODEL.live&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
+/* crime stat changes, and a tracked contract running out */
+let CRIME=null;const ENDS={},LEFTWAS={};
+function crimeTick(){if(!MODEL.live){CRIME=null;return}const c=MODEL.crime,d=crimeStep(CRIME,c);if(c!=null)CRIME=c;
+ if(d)toast('i-skull','CRIME STAT',d==='up'?`Now ${c}.`:c?`Down to ${c}.`:'Cleared.')}
+function endsTick(){const T=MODEL.track,k=T&&titleKey(T.title);if(!k)return;if(T.ends)ENDS[k]=T.ends;else delete ENDS[k];
+ const s=contractLeft(ENDS[k],Date.now()),m=leftMark(LEFTWAS[k],s);LEFTWAS[k]=s;if(m)toast('i-obj','CONTRACT',`${m/60} minutes left on ${T.title.replace(/\s*\[[^\]]*\]/g,'')}.`)}
+/* seconds left on a mission from the log. The stream's contract id is the contract type, so titles are matched */
+const missionLeft=name=>contractLeft(ENDS[titleKey(name)],Date.now());
 /* one sample a second, 5 minutes kept */
 function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODEL.live)NETH.length=0;return}
  if(now-NETAT<950)return;NETAT=now;NETH.push(N);if(NETH.length>300)NETH.shift();
@@ -3037,7 +3049,7 @@ function msnRender(){
   const done=m.obj.filter(o=>o[1]===2).length, open=m.obj.filter(o=>o[1]!==2).slice(0,2);
   card.innerHTML=`<div class="ph">PINNED · ${MTYPE[m.type][0]}<span class="r">${done?done+' done · ':''}<button class="mapbtn" id="pinNext">${m.n} of ${MISSIONS.length} ▸</button></span></div>
    <div class="mgrid"><div><div class="title">${esc(m.title)}</div>${open.map(objHtml).join('')}</div>
-   <div class="mside">${m.live?'':`<div><div class="unit">DISTANCE</div><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]]:'—'}</b></div><div><div class="unit">PROGRESS</div><b>${met[0]}</b></div>`}<div><div class="unit">TIME ON IT</div><b>${m.time}</b></div></div></div>`;
+   <div class="mside">${m.live?'':`<div><div class="unit">DISTANCE</div><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]]:'—'}</b></div><div><div class="unit">PROGRESS</div><b>${met[0]}</b></div>`}<div><div class="unit">${m.left!=null?'TIME LEFT':'TIME ON IT'}</div><b>${m.left!=null?leftText(m.left):m.time}</b></div></div></div>`;
   $('#pinNext').onclick=e=>{e.stopPropagation();pin(pinned%MISSIONS.length+1)};
  }
  const pp=$('#msnPinned'); if(pp)pp.innerHTML=`<div class="ph">PINNED<span class="r">${m.shared?'shared by '+esc(m.shared)+' · ':''}${m.time}</span></div>
@@ -3145,7 +3157,7 @@ function applyModel(){const M=MODEL,f=M.flight;
  /* the map marks the deepest place of the stream's path the starmap knows (Nyx I, a station),
     else the log's place; the system alone still picks the right map */
  {const P=placeNow(),path=M.live&&M.placePath&&M.placePath.length?M.placePath:(P?[P]:[]);let sy=null,nm=null;
-  {const f=findPlace(path,sysOrder(Object.keys(STARMAP),M.live?M.system:null,HERE.sys),(k,n)=>(ent(k,n)||[])[0]);if(f){sy=f.sys;nm=f.name}}
+  {const f=findPlace(path,sysOrder(Object.keys(STARMAP),M.live?M.system:null,HERE.sys),(k,n)=>{const e=ent(k,n);return e&&e[1]!=='star'?e[0]:null});if(f){sy=f.sys;nm=f.name}}
   if(!sy&&M.system&&STARMAP[M.system])sy=M.system;
   if(sy){HERE.sys=sy}
   if(nm)HERE.name=nm;
@@ -3166,9 +3178,11 @@ function applyModel(){const M=MODEL,f=M.flight;
   if(QTR.was==='traveling'&&st!=='traveling'&&(G.qt||{}).t!=null)QTR.done=G.qt.t;
   /* where the jump started: the last named place before it, else the log's start location */
   if(st==='aligning'||st==='traveling'){if(!QTR.from)QTR.from=HERE.name||((G.qt||{}).from)||null}else QTR.from=HERE.name||null;QTR.was=st;
-  {const end=n=>{const e=n&&HERE.sys&&ent(HERE.sys,n);return e?{x:e[3],y:e[4],z:e[5]||0,gate:e[1]==='gate',name:e[0]}:null},was=JSON.stringify(QT.cut);
+  {const end=n=>{const e=n&&HERE.sys&&ent(HERE.sys,n);return e&&e[1]!=='star'?{x:e[3],y:e[4],z:e[5]||0,gate:e[1]==='gate',name:e[0]}:null},was=JSON.stringify(QT.cut);
    QT=qtStep(QT,st,QS.dist,QS.eta,Date.now()/1000,end(QTR.from),end(QS.dest||QTD),HERE.sys,FIXNOW,
     (STARMAP[HERE.sys]||[]).filter(e=>e[1]!=='poi'&&e[1]!=='star').map(e=>({x:e[3],y:e[4],z:e[5]||0,gate:e[1]==='gate',name:e[0]})));
+   /* arrived where the stream names nothing: you are at the destination, '' when that isn't on the map */
+   if(QT.at!=null&&!FIXNOW)HERE.name=QT.at;
    if(JSON.stringify(QT.cut)!==was)try{QT.cut?localStorage.setItem('k7qtcut',JSON.stringify(QT.cut)):localStorage.removeItem('k7qtcut')}catch(e){}}
   const r=qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
   const q=$('#navQt');if(q)q.textContent=!r?'—':r.on==='set'?QTX:r.name+(r.eta!=null?' · '+fmtEta(r.eta):'')+(r.dist!=null?' · '+fmtDist(r.dist):'')+(r.surface?' · surface':'')}
@@ -3183,7 +3197,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   const ob=(c.objectives||[]).map(o=>[o.text,o.state==='complete'?2:o.state==='active'?1:0,o.state==='withdrawn'||o.state==='failed'?o.state:'',!!o.optional]);
   const cur=(ob.find(o=>o[1]===1)||[])[0]||c.objective;
   return {n:i+1,live:true,type:MTMAP[inf.type]||mtypeOf(c.name),title:c.name,obj:ob.length?ob:[[c.objective||'No objective logged',1,'',false]],
-   place:placeIn(cur)||placeIn(c.name),placeName:'',giver:inf.giver||'',rank:inf.standing||'',rep:c.rep||inf.rep||0,bp:!!(c.bp||inf.bp),party:'—',time:agoMin(c.t),
+   place:placeIn(cur)||placeIn(c.name),placeName:'',giver:inf.giver||'',rank:inf.standing||'',rep:c.rep||inf.rep||0,bp:!!(c.bp||inf.bp),party:'—',time:agoMin(c.t),left:missionLeft(c.name),
    kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null,
    surf:surfOf([cur,...ob.map(o=>o[0]),c.name])}});
  {const pm=PM();if(pm&&pm.place){OBJ.sys=pm.place[0];OBJ.name=pm.place[1]}else{OBJ.sys=null;OBJ.name=''}}
@@ -3255,7 +3269,7 @@ async function poll(){let wait=2000,p=null;
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
  try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
-  applyModel();applyWeapons();countHits();lossAlerts();settle();radTick();netTick();netPanel();
+  applyModel();applyWeapons();countHits();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
@@ -3636,8 +3650,41 @@ function netVerdict(N, usual) {
     : srv !== 'ok' ? 'Server is slow. Your connection looks fine.' : 'Connection and server look fine.';
   return {cls: cls, link: link, srv: srv, txt: txt};
 }
+/* "Clear the Board [175 Rep] [BP]" and the log's "Clear the Board" are the same contract */
+function titleKey(t) { return String(t || '').replace(/<[^>]*>|\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+/* crime stat against the last one: up, down or null. The first reading is no change */
+function crimeStep(prev, cur) { return prev == null || cur == null || prev === cur ? null : cur > prev ? 'up' : 'down'; }
+/* seconds left on a contract with a deadline. null without one, or when the time makes no sense (over 60 days off) */
+function contractLeft(endsMs, nowMs) {
+  if (!(endsMs > 0)) return null;
+  const s = (endsMs - nowMs) / 1000;
+  return Math.abs(s) > 60 * 86400 ? null : Math.max(0, s);
+}
+function leftText(s) {
+  if (s == null) return '';
+  if (s <= 0) return 'time is up';
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h >= 48 ? Math.floor(h / 24) + ' days' : h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m ? m + 'm ' + String(Math.floor(s % 60)).padStart(2, '0') + 's' : Math.floor(s) + 's';
+}
+/* the mark just passed on the way down: 600 or 120 s, else null */
+function leftMark(prev, s) { return prev == null || s == null ? null : [120, 600].find(m => prev > m && s <= m) || null; }
+/* injuries lower the most you can heal to. null while it is full */
+function healthCap(max) { return max == null || max >= 99.5 ? null : Math.round(max); }
+/* what the quantum drive is waiting for: off, spool, target, calib, ready, align, travel, cool */
+function qtReady(q, master) {
+  if (!q || !q.state || q.state === 'off') return null;
+  const st = q.state, pc = v => Math.min(99, Math.floor((v || 0) * 100)), r = (k, txt, f) => ({k: k, txt: txt, frac: f == null ? null : f});
+  if (st === 'traveling') return r('travel', 'in quantum', 1);
+  if (st === 'aligning') return r('align', 'aligning', 1);
+  if (st === 'cooldown') return r('cool', 'cooling down', null);
+  if (master != null && master !== 'nav') return null;
+  if (!(q.spool >= 1)) return r('spool', 'spooling ' + pc(q.spool) + '%', q.spool || 0);
+  if (!(q.calib > 0)) return r('target', 'spooled · line up a target', 1);
+  return q.calib >= 1 ? r('ready', 'ready to jump', 1) : r('calib', 'calibrating ' + pc(q.calib) + '%', q.calib);
+}
 const median = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
-if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS, radScrub, radLevel, radStep, netInfo, netVerdict, median};
+if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS, radScrub, radLevel, radStep, netInfo, netVerdict, median,
+  titleKey, crimeStep, contractLeft, leftText, leftMark, healthCap, qtReady};
 """
 
 SLATE_VITALS_CSS = r"""
@@ -3813,7 +3860,8 @@ function sysOrder(all, live, last) {
   if (live && all.includes(live)) return [live];
   return all.includes(last) ? [last].concat(all.filter(k => k !== last)) : all;
 }
-/* the deepest place of a path the starmap knows. has(sys, name) gives its starmap name. */
+/* the deepest place of a path the starmap knows. has(sys, name) gives its starmap name, null for the star:
+   open space reads "Nyx System, Nyx". */
 function findPlace(path, order, has) {
   for (let i = path.length - 1; i >= 0; i--) for (const k of order) { const n = has(k, path[i]); if (n) return {sys: k, name: n}; }
   return null;
@@ -3851,6 +3899,7 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   let run = T.run || null, cut = T.cut || null;
   /* a cut point holds while the stream names no place, or the same place it named at the cut.
      A place named after that is a real fix. A new system also clears it. */
+  let at = null;
   if (cut && cut.sys !== sys) cut = null;
   if (cut && st !== 'aligning' && st !== 'traveling') {
     if (!fix) cut.fixSeen = null;
@@ -3875,10 +3924,10 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
       const q = qtLerp(run.a, run.b, run.p);
       cut = {x: q[0], y: q[1], z: q[2], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS,
              a: run.a, b: run.b, fixSeen: fix || null};
-    }
+    } else if (run.p >= 0.99 && run.d0 >= QT_MIN_M) at = run.b && run.b.name || '';
     run = null;
   }
-  return {run: run, cut: cut};
+  return {run: run, cut: cut, at: at};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
   qtCurve, qtLerp, qtStep, qtGuess, qtHere, groundH, lName, sysOrder, findPlace, QT_MIN_M};
