@@ -286,7 +286,7 @@ K2_CSS = r"""
 /* suit column */
 #app.onfoot:not(.phone) .suitpanel>#suitsvg{display:none!important}
 #app.onfoot:not(.phone) .suitpanel>#k2s{display:grid!important}
-#k2s{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto auto auto auto auto auto auto minmax(0,1fr) auto;align-content:stretch;gap:8px;padding:10px 12px}
+#k2s{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto auto auto auto auto auto auto auto;align-content:space-between;gap:8px;padding:10px 12px}
 #k2s .hb,#k2s .hp{display:grid;align-content:center}#k2s [data-f=inj]>span{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis}#page-you .youside>.panel:first-child{flex:none}#page-you #suitPanel{overflow:hidden;min-height:0}#page-you #suitPanel .vbox{display:none}#page-you #suitPanel .kv{display:flex;justify-content:space-between;gap:10px}.k2yp{gap:6px}#app:not(.phone) #page-you .dollgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)!important;align-items:stretch;flex:1;min-height:0}#app:not(.phone) #page-you .doll{display:flex;flex-direction:column}#app:not(.phone) #page-you .slots{align-self:center}#k2s .hb .big{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;margin-top:4px}#k2s .hb .big .k2beat{margin-right:auto;align-self:center}#k2s .hb .big .u{min-width:30px}#k2s .hb .big .n{font-size:clamp(34px,9cqh,66px);min-width:3ch}
 #k2s .hb .band{display:flex;gap:3px;margin-top:6px;align-items:flex-end}#k2s .hb .band i{flex:1;height:4px;opacity:.3}#k2s .hb .band i.on{height:8px;opacity:1}
 #k2s .hp .row{display:grid;grid-template-columns:1fr 108px;gap:10px;align-items:center;margin-top:6px}#k2s .hp .row .n{font-size:clamp(26px,5.8cqh,42px);min-width:3.3ch}
@@ -495,7 +495,7 @@ function k2SuitBuild(el){el.innerHTML=`<div class="hd" style="display:flex;justi
  <div class="k2t k2msn" data-f="msn"></div><div data-f="o2"></div><div data-f="air"></div><div class="env" data-f="env"></div>
  <div class="k2row" data-al="food" style="grid-template-columns:84px 1fr 46px">${k2lab('v-food','FOOD')}${k2g('vital',0,30,15)}<span class="n" data-f="food" style="font-size:14px">—</span></div>
  <div class="k2row" data-al="water" style="grid-template-columns:84px 1fr 46px">${k2lab('v-water','WATER')}${k2g('liquid',0,30,15)}<span class="n" data-f="water" style="font-size:14px">—</span></div>
- <div data-f="rad"></div><div data-f="bdl"></div><div></div><div class="wal"><span class="lb">${ic('i-pay','ic')}WALLET</span><span><span class="n" data-f="uec">—</span><span class="u">aUEC</span></span></div>`;
+ <div data-f="rad"></div><div data-f="bdl"></div><div class="wal"><span class="lb">${ic('i-pay','ic')}WALLET</span><span><span class="n" data-f="uec">—</span><span class="u">aUEC</span></span></div>`;
  el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._hp=el.querySelector('.hp .gg');el._fd=el.querySelector('[data-al="food"] .gg');el._wt=el.querySelector('[data-al="water"] .gg')}
 function k2Suit(){const sp=document.querySelector('.suitpanel');if(!sp)return;let el=$('#k2s');if(!el){sp.insertAdjacentHTML('beforeend','<div class="k2" id="k2s"></div>');el=$('#k2s')}
  if(!el.getClientRects().length)return;if(!el._f)k2SuitBuild(el);const F=el._f,v=VIT(),crew=seat==='crew',eva=seat==='eva',em=K2.lv||{};
@@ -643,6 +643,7 @@ suitHud=function(){k2Suit()};
 {const t0=threat;threat=function(){t0();k2NetBtn()}}
 {const p0=press;press=function(id){K2.keyAt=Date.now();return p0(id)}}
 {const pr0=phoneRender;phoneRender=function(){pr0();if(K2.r)k2Phone(K2.r)}}
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{layout();render()});setTimeout(()=>{layout();render()},700);
 addEventListener('resize',()=>{const f=$('#k2f');if(f)f._f=null;const s=$('#k2s');if(s)s._f=null;K2.last={}});
 """
 
@@ -656,12 +657,12 @@ bodyCard=function(){const el=$('#bodyCard');if(!el||!foot)return;
  const wr=[['IN HAND','s-tool',L.hand&&L.hand[0]]].concat(Object.entries(L.w).map(([k,w])=>[k.toUpperCase(),k==='Sidearm'?'x-pistol':'i-weapon',w[0]]));
  const weap=wr.filter(x=>x[2]).map(([l,icn,n])=>`<div class="k2w">${k2lab(icn,l)}<span class="k2v" title="${esc(n)}">${esc(n)}</span></div>`).join('')||'<div class="k2vt">No weapons in the log yet</div>';
  const cell=(icn,l,n,cap)=>{if(n==null&&!cap)return '';const c=cap&&cap<=16?cap:0,f=cap?k2cl((n||0)/cap*100,0,100):0;
-  return `<div class="k2row" style="grid-template-columns:104px 1fr 66px">${k2lab(icn,l)}${c?k2g('cells',c).replace('class="gg cells"','class="gg cells l-c" data-f="'+f+'"'):cap?k2g('vital',0).replace('class="gg vital"','class="gg vital l-c" data-f="'+f+'"'):'<span></span>'}<span class="n" style="font-size:15px">${n==null?'—':n}${cap?'<small style="color:var(--mute);font-size:11px"> / '+cap+'</small>':''}</span></div>`};
+  return `<div class="k2row" style="grid-template-columns:104px 1fr 66px">${k2lab(icn,l)}${c?k2g('cells',c).replace('class="gg cells"','class="gg cells l-c" data-f="'+f+'"'):cap?k2g('vital',0).replace('class="gg vital"','class="gg vital l-c" data-f="'+f+'"'):'<span></span>'}<span class="n" style="font-size:15px">${n==null?(cap?0:'—'):n}${cap?'<small style="color:var(--mute);font-size:11px"> / '+cap+'</small>':''}</span></div>`};
  const ammo=cell('s-mag','MAGS',L.mag,S.mag)+cell('s-gren','THROWABLES',L.gren,S.gren)+cell('v-hp','MEDPENS',L.med,S.med)+cell('v-o2','OXYPENS',L.oxy,S.oxy)||'<div class="k2vt">Nothing carried in the log yet</div>';
  const lo=-120,hi=140,X=t=>k2cl((t-lo)/(hi-lo)*100,0,100),T=suitTempState(),tc=T.ok?K2C.c:K2C.r;
  const range=R.tmin==null?'<div class="k2vt">Suit rating unknown</div>':`<div class="k2trange"><i class="rg" style="left:${X(R.tmin)}%;width:${X(R.tmax)-X(R.tmin)}%"></i>${E.temp!=null?`<i class="mk" style="left:${X(E.temp)}%;background:${tc}"></i>`:''}</div>
    <div class="k2tl"><span>${R.tmin} °C</span><span style="color:${tc}">${E.temp==null?'outside —':'outside '+E.temp+' °C'}</span><span>${R.tmax} °C</span></div>`;
- const X2=radNow(),rad=R.rad!=null?`<div class="k2s">${k2lab('v-rad','RAD')}<span class="ch" style="flex-wrap:nowrap"><span class="k2v" style="white-space:nowrap">${fmtU(R.rad)} REM · clears ${X2.scrub?Math.round(X2.scrub):'—'}/s</span></span></div>`:'';
+ const X2=radNow(),rad=R.rad!=null?`<div class="k2s" style="grid-template-columns:56px minmax(0,1fr)">${k2lab('v-rad','RAD')}<span class="ch" style="flex-wrap:nowrap"><span class="k2v" style="white-space:nowrap">${fmtU(R.rad)} REM · clears ${X2.scrub?Math.round(X2.scrub):'—'}/s</span></span></div>`:'';
  const h=`<div class="ph">BODY<span class="r">${seat==='eva'?'EVA · outside the '+esc(SH().short):seat==='crew'?'seated':'on foot'}</span></div>
   <div class="k2 k2body"><div class="lamps2">${lamps}</div>
   <div class="bmid2"><div class="bfigw">${fig}</div><div class="bcol">
@@ -696,7 +697,7 @@ K2_FOOT_CSS = r"""
 #app.onfoot:not(.phone) .bodycard>:not(.ph):not(.k2body){display:none!important}
 .lastship.k2none>:not(#k2sess){display:none!important}.lastship.k2none{opacity:1!important;border-style:solid!important}
 #page-you [data-rings="full"]{display:block!important}.k2yp{display:grid;gap:9px;padding:4px 2px}.k2yp .k2row{grid-template-columns:minmax(0,1fr) auto!important;row-gap:4px}.k2yp .k2row .gg{grid-column:1/3;grid-row:2;height:10px}.k2yp .k2s{grid-template-columns:minmax(0,1fr)!important;row-gap:2px}.k2yp .k2s .ch{justify-content:flex-end}.k2yp .k2s{grid-template-columns:90px minmax(0,1fr)}
-.k2msn{display:grid;gap:5px;padding:8px 10px}.k2msn .k2s{grid-template-columns:84px minmax(0,1fr)}.k2msn .k2v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}.lastship.k2none{align-self:stretch}
+.k2msn{display:grid;gap:5px;padding:8px 10px}.k2msn .k2s{grid-template-columns:84px minmax(0,1fr)}.k2msn .k2v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}#app.onfoot:not(.phone) #page-ship .lastship{align-self:stretch}
 #k2sess .k2sg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}#k2sess .lb{display:block;font-size:9px;letter-spacing:.16em;color:var(--dim)}
 """
 
@@ -722,8 +723,8 @@ function figWeight(){const L=LIVESET(),c=G(L.core)||G(L.undersuit);const w=c&&c[
 function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c=figure_'+w),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return;
  const d=new DataView(b);if(d.getUint32(0,true)!==0x314d484b)return;const nv=d.getUint32(4,true),nt=d.getUint32(8,true),q=[];for(let i=0;i<6;i++)q.push(d.getFloat32(12+i*4,true));
  const vo=36,pos=new Uint16Array(b,vo,nv*3);let io=vo+nv*6;io+=(4-io%4)%4;const idx=nv>65535?new Uint32Array(b,io,nt*3):new Uint16Array(b,io,nt*3);
- const c=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];for(let i=0;i<nv;i++){const x=pos[i*3],p=x>>12,a=c[p]||c[0];a[0]+=(x&4095)*q[0]+q[3];a[1]+=pos[i*3+1]*q[1]+q[4];a[2]+=pos[i*3+2]*q[2]+q[5];a[3]++}
- FIG.m[w]={pos,idx,q,nv,nt,cen:c.map(a=>a[3]?[a[0]/a[3],a[1]/a[3],a[2]/a[3]]:null)};k2FigDraw(true)}).catch(()=>{})}
+ const c=[0,1,2,3,4,5].map(()=>[0,0,0,0,-9]);for(let i=0;i<nv;i++){const x=pos[i*3],p=x>>12,a=c[p]||c[0],y=pos[i*3+1]*q[1]+q[4];a[0]+=(x&4095)*q[0]+q[3];a[1]+=y;a[2]+=pos[i*3+2]*q[2]+q[5];a[3]++;if(y>a[4])a[4]=y}
+ FIG.m[w]={pos,idx,q,nv,nt,cen:c.map(a=>a[3]?[a[0]/a[3],a[1]/a[3],a[2]/a[3],a[4]]:null)};k2FigDraw(true)}).catch(()=>{})}
 const FVS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR;uniform float uAsp,uK;varying vec3 vV;varying float vPt;varying vec3 vO;
 void main(){float pt=floor(aP.x/4096.0);vec3 p=vec3(aP.x-pt*4096.0,aP.y,aP.z)*uS+uO;vO=p;vPt=pt;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y-0.94;vV=vec3(x,y,z);
 gl_Position=vec4(-x*uK*uAsp,y*uK,z*0.2,1.0);}`;
@@ -757,7 +758,7 @@ function k2FigSlot(slot){const w=figWeight();figLoad(w);const M=FIG.m[w];slot.cl
  const c2=slot.querySelector('canvas.k2figc');if(c2){if(c2.width!==W||c2.height!==H){c2.width=W;c2.height=H}const g=c2.getContext('2d');g.clearRect(0,0,W,H);g.font=(10*dp)+'px Bahnschrift,"Segoe UI",sans-serif';
   const nm={t:'TORSO',h:'HEAD',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},wd={1:'MINOR',2:'MODERATE',3:'SEVERE'},cc={1:'#ffb347',2:'#ff8a3d',3:'#ff5468'};let row=0;
   FIGPT.forEach((k,i)=>{const lv=hv[i],c=M.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(-x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,out=sx>=W/2?1:-1,lx=sx+out*46*dp;row++;
-   const tx=nm[k]+' · '+wd[lv],tw=g.measureText(tx).width;let ex=lx+out*8*dp,tx0=lx+out*11*dp;if(out>0&&tx0+tw>W-4*dp){tx0=W-4*dp-tw;ex=tx0-3*dp}if(out<0&&tx0-tw<4*dp){tx0=4*dp+tw;ex=tx0+3*dp}const ly=sy-14*dp;
-   g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ly);g.stroke();g.fillStyle='rgba(5,20,28,.75)';g.fillRect(out>0?tx0-2*dp:tx0-tw-2*dp,ly-11*dp,tw+4*dp,14*dp);g.fillStyle=cc[lv];g.textAlign=out>0?'left':'right';g.fillText(tx,tx0,ly)})}}
+   const tx=nm[k]+' · '+wd[lv],tw=g.measureText(tx).width,ty=(.5-(c[3]+.06-.94)*K*.5)*H;let tx0=out>0?Math.min(sx+6*dp,W-4*dp-tw):Math.max(sx-6*dp,4*dp+tw),ex=sx;const ly=Math.max(14*dp,ty-row*0);
+   g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ly+3*dp);g.stroke();g.fillStyle='rgba(5,20,28,.75)';g.fillRect(out>0?tx0-2*dp:tx0-tw-2*dp,ly-11*dp,tw+4*dp,14*dp);g.fillStyle=cc[lv];g.textAlign=out>0?'left':'right';g.fillText(tx,tx0,ly)})}}
 (function figLoop(){requestAnimationFrame(figLoop);if(document.hidden)return;k2FigDraw(false)})();
 """

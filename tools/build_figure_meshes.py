@@ -26,7 +26,8 @@ sys.path.insert(0, HERE)
 import sc_slate_meshes  # noqa: E402
 
 SETS = {
-    "figure_l": ["m_cds_combat_light_core_03", "m_cds_combat_light_arms_03", "m_cds_combat_light_legs_03",
+    "figure_l": ["m_cds_combat_light_core_03", "m_cds_combat_light_arms_03", "m_cds_combat_medium_legs_03",  # light legs end at the ankle
+                
                  "m_cds_combat_light_helmet_03"],
     "figure_m": ["m_cds_combat_medium_core_03", "m_cds_combat_medium_arms_03", "m_cds_combat_medium_legs_03",
                  "m_cds_combat_medium_helmet_03"],
