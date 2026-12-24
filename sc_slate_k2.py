@@ -285,8 +285,8 @@ K2_CSS = r"""
 /* suit column */
 #app.onfoot:not(.phone) .suitpanel>#suitsvg{display:none!important}
 #app.onfoot:not(.phone) .suitpanel>#k2s{display:grid!important}
-#k2s{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto auto auto auto auto auto auto;align-content:space-between;gap:8px;padding:10px 12px}
-#k2s .hb .big{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;margin-top:4px}#k2s .hb .big .k2beat{margin-right:auto;align-self:center}#k2s .hb .big .u{min-width:30px}#k2s .hb .big .n{font-size:clamp(34px,9cqh,66px);min-width:3ch}
+#k2s{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1.3fr) minmax(0,1fr) auto auto auto auto auto auto auto auto;align-content:stretch;gap:8px;padding:10px 12px}
+#k2s .hb,#k2s .hp{display:grid;align-content:center}#k2s .hb .big{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;margin-top:4px}#k2s .hb .big .k2beat{margin-right:auto;align-self:center}#k2s .hb .big .u{min-width:30px}#k2s .hb .big .n{font-size:clamp(34px,9cqh,66px);min-width:3ch}
 #k2s .hb .band{display:flex;gap:3px;margin-top:6px;align-items:flex-end}#k2s .hb .band i{flex:1;height:4px;opacity:.3}#k2s .hb .band i.on{height:8px;opacity:1}
 #k2s .hp .row{display:grid;grid-template-columns:1fr 108px;gap:10px;align-items:center;margin-top:6px}#k2s .hp .row .n{font-size:clamp(26px,5.8cqh,42px);min-width:3.3ch}
 #k2s .air{font-size:12px;padding:6px 10px;display:flex;justify-content:space-between}
@@ -649,9 +649,9 @@ bodyCard=function(){const el=$('#bodyCard');if(!el||!foot)return;
  const lamps=hurt.map(k=>`<span class="k2k ${s[k]==='sev'?'r':'a'}">${sh[k]} · ${word[s[k]]}</span>`).join('')||'<span class="k2k">NO INJURIES</span>';
  const fig=bodySvg(s,'bfig',{fill:v=>v==='ok'?'#0f2a33':cc[v]+'88',stroke:v=>v==='ok'?'#5be69a':cc[v],sw:2,glow:true});
  const wr=[['IN HAND','s-tool',L.hand&&L.hand[0]]].concat(Object.entries(L.w).map(([k,w])=>[k.toUpperCase(),'i-weapon',w[0]]));
- const weap=wr.filter(x=>x[2]).map(([l,icn,n])=>`<div class="k2s">${k2lab(icn,l)}<span class="ch"><span class="k2v" title="${esc(n)}">${esc(n)}</span></span></div>`).join('')||'<div class="k2vt">No weapons in the log yet</div>';
+ const weap=wr.filter(x=>x[2]).map(([l,icn,n])=>`<div class="k2w">${k2lab(icn,l)}<span class="k2v" title="${esc(n)}">${esc(n)}</span></div>`).join('')||'<div class="k2vt">No weapons in the log yet</div>';
  const cell=(icn,l,n,cap)=>{if(n==null&&!cap)return '';const c=cap&&cap<=12?cap:0,f=c?k2cl((n||0)/c*100,0,100):0;
-  return `<div class="k2row" style="grid-template-columns:96px 1fr 64px">${k2lab(icn,l)}${c?k2g('cells',c).replace('class="gg cells"','class="gg cells l-c" data-f="'+f+'"'):'<span></span>'}<span class="n" style="font-size:15px">${n==null?'—':n}${cap?'<small style="color:var(--mute);font-size:11px"> / '+cap+'</small>':''}</span></div>`};
+  return `<div class="k2row" style="grid-template-columns:112px 1fr 56px">${k2lab(icn,l)}${c?k2g('cells',c).replace('class="gg cells"','class="gg cells l-c" data-f="'+f+'"'):'<span></span>'}<span class="n" style="font-size:15px">${n==null?'—':n}${cap?'<small style="color:var(--mute);font-size:11px"> / '+cap+'</small>':''}</span></div>`};
  const ammo=cell('s-mag','MAGS',L.mag,S.mag)+cell('s-gren','THROWABLES',L.gren,S.gren)+cell('v-hp','MEDPENS',L.med,S.med)+cell('v-o2','OXYPENS',L.oxy,S.oxy)||'<div class="k2vt">Nothing carried in the log yet</div>';
  const lo=-120,hi=140,X=t=>k2cl((t-lo)/(hi-lo)*100,0,100),T=suitTempState(),tc=T.ok?K2C.c:K2C.r;
  const range=R.tmin==null?'<div class="k2vt">Suit rating unknown</div>':`<div class="k2trange"><i class="rg" style="left:${X(R.tmin)}%;width:${X(R.tmax)-X(R.tmin)}%"></i>${E.temp!=null?`<i class="mk" style="left:${X(E.temp)}%;background:${tc}"></i>`:''}</div>
@@ -677,11 +677,13 @@ function k2Session(){const ls=document.querySelector('#page-ship .lastship');if(
 K2_FOOT_CSS = r"""
 .k2body{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;height:calc(100% - 26px)}
 .k2body .lamps2{display:flex;gap:5px;flex-wrap:wrap}
-.k2body .bmid2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:12px;min-height:0}
-.k2body .bfigw{display:grid;place-items:center;min-height:0;position:relative}.k2body .bfigw canvas{position:absolute;inset:0;width:100%;height:100%}.k2body .bfigw svg{max-height:100%;width:100%}
+.k2body .bmid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;min-height:0}
+.k2body .bfigw{display:grid;place-items:center;min-height:0;position:relative}.k2body .bfigw canvas,.k2figs>canvas{position:absolute;inset:0;width:100%;height:100%}
+.k2figs{position:relative}#dollFig.k2figs{align-self:stretch;min-height:360px;height:100%;width:100%}#dollFig.k2figs>*:not(canvas){display:none!important}.k2figs::before{content:"";position:absolute;left:15%;right:15%;top:6%;bottom:6%;background:linear-gradient(0deg,rgba(91,209,230,.16),rgba(91,209,230,0) 75%);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);pointer-events:none}.k2figs::after{content:"";position:absolute;left:18%;right:18%;bottom:3%;height:9%;border:2px solid rgba(91,209,230,.45);border-radius:50%;box-shadow:0 0 14px rgba(91,209,230,.35),inset 0 0 10px rgba(91,209,230,.25);pointer-events:none}.k2body .bfigw svg{max-height:100%;width:100%}
 .k2body .bcol{display:grid;gap:8px;align-content:start;min-height:0;overflow:hidden}
-.k2body .k2t{display:grid;gap:6px;padding:8px 10px}.k2body .k2t .tl{display:flex;gap:10px;align-items:center}.k2body .k2s{grid-template-columns:96px minmax(0,1fr)}
-.k2body .k2v{overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.k2body .k2t{display:grid;gap:6px;padding:8px 10px}.k2body .k2t .tl{display:flex;gap:10px;align-items:center}.k2body .k2s{grid-template-columns:100px minmax(0,1fr);column-gap:10px}
+.k2body .k2v{overflow:hidden;max-width:100%;white-space:normal;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.k2w{display:grid;gap:2px}.k2w .k2v{font-size:13px;color:var(--hi);padding-left:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k2trange{position:relative;height:12px;background:#0b2630;border:1px solid #1a4250;margin-top:4px}
 .k2trange .rg{position:absolute;top:0;bottom:0;background:linear-gradient(90deg,#2c6070,#5bd1e6,#2c6070);opacity:.7}
 .k2trange .mk{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;border-radius:1px}
@@ -731,16 +733,17 @@ function figGL(cv){if(cv._g!==undefined)return cv._g;let gl=null;try{gl=cv.getCo
  const v=sh(gl.VERTEX_SHADER,FVS),f=sh(gl.FRAGMENT_SHADER,FFS);if(!v||!f)return cv._g=null;const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
  const u={};['uS','uO','uR','uAsp','uK','uH0','uH1','uT','uB','uC'].forEach(n=>u[n]=gl.getUniformLocation(p,n));gl.getExtension('OES_element_index_uint');return cv._g={gl,p,u,a:gl.getAttribLocation(p,'aP'),buf:null}}
 const FIGPT=['t','h','la','ra','ll','rl'],FIGLV={min:1,mod:2,sev:3};
-function k2FigDraw(force){const slot=document.querySelector('#bodyCard .bfigw');if(!slot||!slot.getClientRects().length)return;const w=figWeight();figLoad(w);const M=FIG.m[w];
+function k2FigDraw(force){const now=performance.now();if(!force&&now-FIG.last<33)return;FIG.last=now;['#bodyCard .bfigw','#dollFig'].forEach(q=>{const el=document.querySelector(q);if(el&&el.getClientRects().length)k2FigSlot(el)})}
+function k2FigSlot(slot){const w=figWeight();figLoad(w);const M=FIG.m[w];slot.classList.add('k2figs');
  let cv=slot.querySelector('canvas.k2fig');if(!M){return}
- if(!cv){slot.querySelectorAll('svg').forEach(e=>e.style.display='none');slot.insertAdjacentHTML('afterbegin','<canvas class="k2fig"></canvas><canvas class="k2figc"></canvas>');cv=slot.querySelector('canvas.k2fig')}
+ if(!cv){slot.querySelectorAll(':scope>svg,:scope>.fig,:scope>svg.dollsvg').forEach(e=>e.style.display='none');slot.insertAdjacentHTML('afterbegin','<canvas class="k2fig"></canvas><canvas class="k2figc"></canvas>');cv=slot.querySelector('canvas.k2fig')}
  const G2=figGL(cv);if(!G2){cv.remove();slot.querySelectorAll('svg').forEach(e=>e.style.display='');return}
- const now=performance.now(),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;if(!force&&now-FIG.last<33)return;FIG.last=now;
+ const now=performance.now(),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const r=cv.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*dp),H=Math.round(r.height*dp);if(!W||!H)return;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
  const gl=G2.gl,u=G2.u;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
  if(!G2.buf||G2.buf.m!==M){const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,M.pos,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,M.idx,gl.STATIC_DRAW);G2.buf={m:M,vb,ib}}
  gl.useProgram(G2.p);gl.bindBuffer(gl.ARRAY_BUFFER,G2.buf.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G2.buf.ib);gl.enableVertexAttribArray(G2.a);gl.vertexAttribPointer(G2.a,3,gl.UNSIGNED_SHORT,false,0,0);
- const t=(now-FIG.t0)/1000,yaw=rm?0.45:t*0.4,q=M.q,K=1.7/2.05,s=INJ(),hv=FIGPT.map(k=>FIGLV[s[k]]||0),v=VIT(),bpm=isNaN(v.hr)?0:v.hr,ph=bpm?((t*bpm/60)%1):1;
+ const t=(now-FIG.t0)/1000,yaw=rm?0:0.7*Math.sin(t*0.35),q=M.q,K=1.8/2.0,s=INJ(),hv=FIGPT.map(k=>FIGLV[s[k]]||0),v=VIT(),bpm=isNaN(v.hr)?0:v.hr,ph=bpm?((t*bpm/60)%1):1;
  const T=suitTempState(),X=radNow(),col=X.lv==='bad'?[1,.45,.35]:!T.ok?[1,.6,.3]:[.36,.82,.9];
  gl.uniform3f(u.uS,q[0],q[1],q[2]);gl.uniform3f(u.uO,q[3],q[4],q[5]);gl.uniform2f(u.uR,Math.cos(yaw),Math.sin(yaw));gl.uniform1f(u.uAsp,H/W);gl.uniform1f(u.uK,K);
  gl.uniform4f(u.uH0,hv[0],hv[1],hv[2],hv[3]);gl.uniform4f(u.uH1,hv[4],hv[5],0,0);gl.uniform1f(u.uT,rm?0:t);gl.uniform1f(u.uB,rm||!bpm?0:.6*Math.exp(-ph*7));gl.uniform3f(u.uC,col[0],col[1],col[2]);
@@ -749,5 +752,5 @@ function k2FigDraw(force){const slot=document.querySelector('#bodyCard .bfigw');
   const nm={t:'TORSO',h:'HEAD',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},wd={1:'MINOR',2:'MODERATE',3:'SEVERE'},cc={1:'#ffb347',2:'#ff8a3d',3:'#ff5468'};let row=0;
   FIGPT.forEach((k,i)=>{const lv=hv[i],c=M.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,lx=W-6*dp,ly=(18+row*16)*dp;row++;
    g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(lx-90*dp,ly);g.lineTo(lx,ly);g.stroke();g.textAlign='right';g.fillText(nm[k]+' · '+wd[lv],lx,ly-3*dp)})}}
-(function figLoop(){requestAnimationFrame(figLoop);if(document.hidden||!foot)return;k2FigDraw(false)})();
+(function figLoop(){requestAnimationFrame(figLoop);if(document.hidden)return;k2FigDraw(false)})();
 """

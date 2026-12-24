@@ -35,8 +35,9 @@ SETS = {
 }
 BODY = "m_body"
 PARTS = {"torso": 0, "head": 1, "larm": 2, "rarm": 3, "lleg": 4, "rleg": 5}
-CELL = 0.016          # cluster size in metres
-ARM_DOWN = 72.0       # degrees the arms turn down from the T-pose
+CELL = 0.009          # cluster size in metres
+ARM_DOWN = 66.0       # degrees the arms turn down from the T-pose, a little away from the body
+LEG_OUT = 4.0         # degrees each leg turns out, feet apart
 FORE = ("ForeArm", "Hand", "Finger", "Thumb", "Index", "Middle", "Ring", "Pinky", "Wrist")
 
 
@@ -63,7 +64,7 @@ def part_of(name):
 
 
 def find(root, base):
-    hits = glob.glob(os.path.join(root, "**", base + "_lod2.skin"), recursive=True) or \
+    hits = glob.glob(os.path.join(root, "**", base + "_lod1.skin"), recursive=True) or \
         glob.glob(os.path.join(root, "**", base + ".skin"), recursive=True)
     return hits[0] if hits else None
 
@@ -170,7 +171,7 @@ def arms_down(pos, armw, joint_pos):
         dy, dz = h[1] - e[1], h[2] - e[2]
         th = (math.pi - math.atan2(dz, dy))
         th = (th + math.pi) % (2 * math.pi) - math.pi
-        th *= 0.85
+        th *= 0.95
         ct, st = math.cos(th), math.sin(th)
         for v, aw in zip(pos, armw):
             w = aw[side[0] + "fore"]
@@ -179,6 +180,22 @@ def arms_down(pos, armw, joint_pos):
             yy, zz = v[1] - e[1], v[2] - e[2]
             v[1] += w * (e[1] + yy * ct - zz * st - v[1])
             v[2] += w * (e[2] + yy * st + zz * ct - v[2])
+
+
+def legs_apart(pos, parts, joint_pos):
+    """turn each leg out about its hip so the feet stand apart"""
+    for side, joint, sgn in (("lleg", "LeftUpLeg", 1), ("rleg", "RightUpLeg", -1)):
+        p = joint_pos.get(joint)
+        if not p:
+            continue
+        out = 1.0 if p[0] > 0 else -1.0
+        a = math.radians(LEG_OUT) * out
+        ca, sa = math.cos(a), math.sin(a)
+        for v, pt in zip(pos, parts):
+            if pt != side:
+                continue
+            dx, dy = v[0] - p[0], v[1] - p[1]
+            v[0], v[1] = p[0] + dx * ca - dy * sa, p[1] + dx * sa + dy * ca
 
 
 def cluster(pos, parts, tris, cell):
@@ -243,6 +260,7 @@ def main():
                 continue
             pos, parts, armw, tris, joints = load(gl)
             arms_down(pos, armw, joints)
+            legs_apart(pos, parts, joints)
             off = len(P)
             P += pos; PT += parts; T += [off + i for i in tris]
             print(cls, os.path.basename(gl), len(pos), "verts", len(tris) // 3, "tris")
