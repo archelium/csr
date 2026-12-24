@@ -72,7 +72,7 @@ class SoundPageTests(unittest.TestCase):
     @unittest.skipUnless(NODE, "node not installed")
     def test_which_cue_when(self):
         js = "const module={exports:{}};" + sc_slate_snd.SND_MODEL_JS + """
-const run=(q)=>{const S={},o=[];q.forEach((x,k)=>{const c=sndStep(S,Object.assign({mode:'all',pull:false,sink:false,misl:false,crit:[]},x),k/10);if(c)o.push([k,c])});return o};
+const run=(q)=>{const S={},o=[];q.forEach((x,k)=>{const c=sndStep(S,Object.assign({mode:'all',pull:false,sink:false,misl:false,ready:false,crit:[]},x),k/10);if(c)o.push([k,c])});return o};
 const rep=(x,n)=>Array.from({length:n},()=>x);
 console.log(JSON.stringify([
  run([...rep({sink:true},20),...rep({pull:true},20),...rep({},5)]),
@@ -80,7 +80,9 @@ console.log(JSON.stringify([
  run([...rep({crit:['hull']},30),...rep({},2),...rep({crit:['hull']},3)]),
  run([...rep({pull:true,crit:['o2']},3),...rep({crit:['o2']},3)]),
  run([...rep({misl:true},10),...rep({misl:true,pull:true},2)]),
- run(rep({mode:'ground',misl:true,crit:['o2']},9)), run(rep({mode:'ground',pull:true},2)), run(rep({mode:'off',pull:true},9))]))"""
+ run([...rep({ready:true},30),...rep({},5),...rep({ready:true},5),...rep({},35),...rep({ready:true},3)]),
+ run([...rep({ready:true,sink:true},3),...rep({ready:true},20)]),
+ run(rep({mode:'ground',misl:true,ready:true,crit:['o2']},9)), run(rep({mode:'ground',pull:true},2)), run(rep({mode:'off',pull:true},9))]))"""
         r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [
@@ -89,6 +91,8 @@ console.log(JSON.stringify([
             [[0, "alarm"], [32, "alarm"]],
             [[0, "pull"], [3, "stop"], [4, "alarm"]],
             [[0, "misl"], [8, "misl"], [10, "pull"]],
+            [[0, "ready"], [75, "ready"]],
+            [[0, "sink"], [12, "ready"]],
             [], [[0, "pull"]], []])
 
 
