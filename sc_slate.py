@@ -3736,17 +3736,29 @@ function findPlace(path, order, has) {
 }
 /* Low altitude warning, stepped with every fast frame. Limits from 58 recorded landings (Dec 2026).
    pull: gear up, sinking over 10 m/s, and the room left is less than lowStop needs. The radar height is measured from the
-   middle of the ship: a Zeus nose down touches at 28 m, so half the length (len) comes off. No pitch is sent. sink: gear down, over 14 m/s, under 1.5 s.
-   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed, len}.
+   middle of the ship: a Zeus nose down touches at 28 m, so half the length (len) comes off. No pitch is sent.
+   Above 500 m the ground is estimated (lowGround). sink: the same with 2.5 s more to react, amber. Also gear down, over 14 m/s, under 1.5 s.
+   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed, len, alt}.
    pull also when the ground comes up at the ship: gear up, over 40 m/s, radar height falling over 20 m/s and
    under 2.5 s to zero, for 0.4 s (radar jumps over cliffs and buildings).
    Holds 0.7 s, so a banked frame without radar doesn't make it flicker. Returns the new state, .w is the warning. */
-/* metres to stop a closing speed: 1 s to react, then braking. 6.5 m/s2 is what the Zeus did in the dive of 2026-12-25,
+/* metres to stop a closing speed: 2 s to react, then braking. 6.5 m/s2 is what the Zeus did in the dive of 2026-12-25,
    3.6 for the long ships (Galaxy recordings). The game sends no thrust */
-function lowStop(v, len) { return v + v * v / (2 * (len > 90 ? 3.6 : 6.5)); }
+function lowStop(v, len, react) { return v * (react == null ? 2 : react) + v * v / (2 * (len > 90 ? 3.6 : 6.5)); }
+/* height above the ground for the warning. Radar under 500 m. Above that from the last ground level seen on the way
+   (302 returns in the recordings: under 300 m off within 5 km), less 60 m for every km flown since. st: {ter, td, tt} */
+function lowGround(st, i, nowS) {
+  const dt = st.tt == null ? 9 : nowS - st.tt; st.tt = nowS;
+  if (i.alt == null || dt > 3) { st.ter = null; st.td = 0; }
+  if (i.gnd != null) { if (i.alt != null) { st.ter = i.alt - i.gnd; st.td = 0; } return i.gnd; }
+  st.td = (st.td || 0) + (i.speed || 0) * Math.min(dt, 3);
+  if (i.alt == null || st.ter == null || st.td > 5000) return null;
+  return Math.max(500, i.alt - st.ter - st.td * .06);
+}
 const LOW_RANK = {pull: 3, sink: 2, gear: 1};
 function lowAlt(S, i, nowS) {
   const p = S || {w: null, t: -9}, up = i.gear === 'RETRACTED' || i.gear === 'RETRACTING', sink = -(i.vsi || 0);
+  const G = {ter: p.ter, td: p.td, tt: p.tt}, eg = lowGround(G, i, nowS);
   let w = null, g = p.g, gt = p.gt, cl = p.cl || 0, rs = p.rs == null ? null : p.rs;
   if (i.gnd == null || i.landed) { g = null; cl = 0; }
   else if (g == null) { g = i.gnd; gt = nowS; cl = 0; }
@@ -3759,12 +3771,19 @@ function lowAlt(S, i, nowS) {
   rs = rise ? (rs == null ? nowS : rs) : null;
   if (i.gnd != null && !i.landed && i.gear) {
     const s = sink > 0 ? i.gnd / sink : Infinity;
-    if (up && sink > 10 && i.gnd - (i.len || 0) / 2 < lowStop(sink, i.len) || rise && nowS - rs >= .4) w = 'pull';
+    if (rise && nowS - rs >= .4) w = 'pull';
     else if (!up && sink > 14 && s < 1.5) w = 'sink';
     else if (i.gear === 'RETRACTED' && i.gnd < 25 && (i.speed || 0) < 15 && sink > 1) w = 'gear';
   }
-  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS, g, gt, cl, rs};
-  return {w: p.w && !i.landed && nowS - p.t <= .7 ? p.w : null, t: p.t, g, gt, cl, rs};
+  if (up && !i.landed && sink > 10 && w !== 'pull') {
+    // a fast descent from orbit is normal: red only in the last 8 s, amber in the last 14 s. Ground never seen on the
+    // way down: at least sea level is there, and too fast for the radar's 500 m is amber on its own
+    const half = (i.len || 0) / 2, room = (eg == null ? i.alt : eg) - half, red = lowStop(sink, i.len), known = eg != null || i.alt != null;
+    if (known && room < Math.min(red, sink * 8)) w = 'pull';
+    else if (sink > 14 && known && (room < Math.min(lowStop(sink, i.len, 4.5), sink * 14) || eg == null && i.alt < 6500 && sink > 95)) w = 'sink';
+  }
+  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS, g, gt, cl, rs, ...G};
+  return {w: p.w && !i.landed && nowS - p.t <= .7 ? p.w : null, t: p.t, g, gt, cl, rs, ...G};
 }
 /* height above the ground, null out of the radar's 500 m range (the game repeats the altitude there) */
 function groundH(radar) { return radar != null && radar < 500 ? radar : null; }

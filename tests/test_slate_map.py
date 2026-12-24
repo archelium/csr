@@ -296,7 +296,8 @@ class QtPositionTests(_Node):
         f = lambda **k: dict({"gnd": None, "vsi": 0, "speed": 80, "gear": "RETRACTED", "landed": False}, **k)
         one = lambda i: self.js("M.lowAlt(null,%s,0).w" % json.dumps(i))
         self.assertEqual(one(f(gnd=224, vsi=-92, speed=177)), "pull")        # Nyx I, 2026-12-24 14:26
-        self.assertIsNone(one(f(gnd=224, vsi=-40)))
+        self.assertEqual(one(f(gnd=224, vsi=-40)), "sink")                   # early, amber
+        self.assertIsNone(one(f(gnd=400, vsi=-40)))
         self.assertIsNone(one(f(gnd=12, vsi=-9, speed=9, gear="DEPLOYED")))  # a normal landing
         self.assertEqual(one(f(gnd=18, vsi=-18, speed=18, gear="DEPLOYED")), "sink")
         self.assertEqual(one(f(gnd=22, vsi=-2, speed=3)), "gear")
@@ -310,8 +311,18 @@ class QtPositionTests(_Node):
         self.assertEqual(one(f(gnd=350, vsi=-60, speed=60, len=46)), "pull")
         self.assertIsNone(one(f(gnd=350, vsi=-40, speed=40, len=46)))
         self.assertEqual(one(f(gnd=125, vsi=-19.6, speed=20, len=110)), "pull")  # long ships brake worse
-        self.assertIsNone(one(f(gnd=100, vsi=-19.6, speed=20, len=46)))
-        self.assertIsNone(one(f(gnd=80, vsi=-19.6, speed=20)))
+        self.assertEqual(one(f(gnd=100, vsi=-19.6, speed=20, len=46)), "sink")
+        self.assertIsNone(one(f(gnd=160, vsi=-19.6, speed=20, len=46)))
+        self.assertEqual(one(f(gnd=80, vsi=-19.6, speed=20)), "sink")
+        # over 500 m the ground comes from the last level seen: here 3000 m, 4 s earlier
+        up = [f(gnd=480, alt=3480, vsi=60)] + [f(alt=3600 + 100 * k, vsi=60) for k in range(4)]
+        run = lambda q: self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k)).w)})()" % json.dumps(q))
+        self.assertEqual(run(up + [f(alt=3800, vsi=-120, speed=130, len=46)])[-1], "pull")
+        self.assertIsNone(run(up + [f(alt=3800, vsi=-30, speed=130, len=46)])[-1])
+        # ground never seen: amber when too fast for the radar's 500 m, nothing high up
+        self.assertEqual(one(f(alt=6000, vsi=-120)), "sink")
+        self.assertIsNone(one(f(alt=9000, vsi=-250)))
+        self.assertEqual(one(f(alt=600, vsi=-90)), "pull")
         # one frame without radar in a bank keeps it, then it goes
         seq = [f(gnd=50, vsi=-30), f(vsi=-30), f(gnd=300, vsi=5), f(gnd=300, vsi=5)]
         got = self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.4)).w)})()" % json.dumps(seq))
