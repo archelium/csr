@@ -305,7 +305,11 @@ class QtPositionTests(_Node):
         self.assertIsNone(one(f(gnd=20, vsi=-20, gear=None)))                # no landing gear
         self.assertIsNone(one(f(gnd=1, vsi=-20, landed=True)))
         # the user's Zeus, nose down, 2026-12-25: braked at 48 m, touched at 28 m, no warning. The length counts now
-        self.assertEqual(one(f(gnd=80, vsi=-19.6, speed=20, len=46)), "pull")
+        self.assertEqual(one(f(gnd=71, vsi=-19.6, speed=20, len=46)), "pull")
+        # room to stop: twice the speed needs more than twice the height
+        self.assertEqual(one(f(gnd=350, vsi=-60, speed=60, len=46)), "pull")
+        self.assertIsNone(one(f(gnd=350, vsi=-40, speed=40, len=46)))
+        self.assertEqual(one(f(gnd=125, vsi=-19.6, speed=20, len=110)), "pull")  # long ships brake worse
         self.assertIsNone(one(f(gnd=100, vsi=-19.6, speed=20, len=46)))
         self.assertIsNone(one(f(gnd=80, vsi=-19.6, speed=20)))
         # one frame without radar in a bank keeps it, then it goes
