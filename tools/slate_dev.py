@@ -15,6 +15,7 @@ import http.server
 import json
 import os
 import sys
+import threading
 import time
 import urllib.parse
 
@@ -103,6 +104,7 @@ def main():
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
     rec = recording(a.recording) if a.recording else None
     play = {"i": 0, "flat": {}, "ev": []}
+    lock = threading.Lock()
     t0 = time.time()
 
     def rec_frame():
@@ -136,8 +138,10 @@ def main():
         if a.state != "live":
             return {"state": a.state, "reason": "", "snapshot": {}, "events": []}
         if rec is not None:
-            snap, evs = rec_frame()
-            return {"state": "live", "reason": "", "snapshot": snap, "events": evs}
+            with lock:
+                snap, evs = rec_frame()
+                n = play["i"]
+            return {"t": n, "state": "live", "reason": "", "snapshot": snap, "events": evs}
         i = int((time.time() - t0) * 14) % len(fr)
         snap, evs = fr[i]
         return {"state": "live", "reason": "", "snapshot": snap, "events": [{"t": time.time(), "type": e} for e in evs]}
@@ -168,6 +172,8 @@ def main():
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
+            elif p.path == "/api/telemetry/fast":
+                sc_stats.serve_fast(self, live)
             elif p.path == "/api/telemetry/ship":
                 body = sc_stats.tlm_api_get(self.path, None, None, None)
                 self._send(404, "{}") if body is None else self._send(200, body)

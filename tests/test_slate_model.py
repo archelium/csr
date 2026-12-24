@@ -54,6 +54,23 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
+    def test_fast_frame_goes_into_the_last_payload(self):
+        base = {"t": 10, "state": "live", "snapshot": {"vehicle": {"state": {
+            "class_name": "A", "health": 1, "shields": {"level": 1}, "doors": {"open_state": "OPEN"},
+            "flight": {"instruments": {"speed": 5, "radar_altitude": 90}, "settings": {"esp": {}}}}}}}
+        fast = {"t": 11, "v": {"class_name": "A", "health": 0.5, "flight": {"instruments": {"speed": 7}}}}
+        js = "const m=require('./model.js'),b=%s,f=%s,c=x=>JSON.parse(JSON.stringify(x));const p=c(b);" \
+             "const r=[m.fastInto(p,f),p.snapshot.vehicle.state,m.fastInto(c(b),{...f,t:9})," \
+             "m.fastInto(c(b),{...f,v:{...f.v,class_name:'B'}}),m.fastInto({snapshot:{}},f),m.fastInto(null,f)];" \
+             "process.stdout.write(JSON.stringify(r))" % (json.dumps(base), json.dumps(fast))
+        r = subprocess.run([NODE, "-e", js], cwd=self._td.name, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ok, st, older, other_ship, no_ship, nothing = json.loads(r.stdout)
+        self.assertEqual((ok, older, other_ship, no_ship, nothing), (True, False, False, False, False))
+        # moved numbers replaced, fields the frame lacks gone, slow blocks kept
+        self.assertEqual(st, {"class_name": "A", "health": 0.5, "doors": {"open_state": "OPEN"},
+                              "flight": {"instruments": {"speed": 7}, "settings": {"esp": {}}}})
+
     def test_master_mode_from_annunciators(self):
         def snap(**ann):
             return {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}},

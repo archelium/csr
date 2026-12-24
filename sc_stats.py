@@ -837,7 +837,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
         path = parts.path
-        if path not in ("/live", "/api/telemetry/live", "/api/telemetry/ship", "/api/telemetry/mesh"):
+        if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
+                        "/api/telemetry/mesh"):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -863,6 +864,10 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                 self._send(404, "{}")
             else:
                 self._send(200, body)
+            return
+        if path == "/api/telemetry/fast":
+            key, srv = _PHONE["key"], self.server       # a new link or switching access off ends the stream
+            serve_fast(self, _PHONE["live"], lambda: _PHONE["key"] == key and _PHONE["srv"] is srv)
             return
         on_seen = _PHONE["on_seen"]
         if on_seen:
@@ -1211,6 +1216,67 @@ def tlm_api_get(path, live, status, on_seen):
     else:
         data = status()
     return json.dumps(_json_safe(data), default=str)
+
+
+# GET /api/telemetry/fast: server-sent events with the numbers that move, one per game frame (about 20 a
+# second). The full live payload stays on the page's slower poll.
+FAST_POLL_S = 0.012         # how often a stream looks for a new frame
+FAST_BEAT_S = 5.0           # a comment line when nothing changes, it also finds closed pages
+FAST_MAX_STREAMS = 8
+_FAST_SLOTS = threading.BoundedSemaphore(FAST_MAX_STREAMS)
+_FAST_KEYS = ("class_name", "health", "shields", "annunciators", "quantum_travel", "master_mode")
+
+
+def fast_frame(data):
+    """The fast part of a live() result, in the stream's own shape. None without a ship block."""
+    if data.get("state") != "live":
+        return None
+    veh = ((data.get("snapshot") or {}).get("vehicle") or {}).get("state")
+    if not veh:
+        return None
+    out = {k: veh[k] for k in _FAST_KEYS if k in veh}
+    fl = veh.get("flight") or {}
+    out["flight"] = {k: fl[k] for k in ("instruments", "state") if k in fl}
+    return {"t": data.get("t"), "v": out}
+
+
+def serve_fast(handler, live, ok=lambda: True):
+    """Answer `handler` with the event stream until the page goes away or ok() turns false."""
+    handler.close_connection = True
+    slots = _FAST_SLOTS
+    if not slots.acquire(blocking=False):
+        handler._send(503, "{}")
+        return
+    try:
+        sock = handler.connection
+        sock.settimeout(10)
+        # no batching of small packets, and little queued for a slow link: late numbers are useless
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 8192)
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        handler.send_header("Cache-Control", "no-store")
+        handler.end_headers()
+        handler.wfile.write(b"retry: 2000\n\n")
+        last, sent = None, time.monotonic()
+        while ok():
+            data = live()
+            now = time.monotonic()
+            if data.get("t") != last:
+                last = data.get("t")
+                f = fast_frame(data)
+                if f:
+                    body = json.dumps(_json_safe(f), default=str, separators=(",", ":"))
+                    handler.wfile.write(b"data: " + body.encode("utf-8") + b"\n\n")
+                    sent = now
+            if now - sent >= FAST_BEAT_S:
+                handler.wfile.write(b":\n\n")
+                sent = now
+            time.sleep(FAST_POLL_S)
+    except (OSError, ValueError):
+        pass                # page closed
+    finally:
+        slots.release()
 
 
 def tlm_mesh(path):
@@ -15006,6 +15072,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(404, "{}")
                 else:
                     self._send(200, blob, "application/octet-stream", extra={"Content-Encoding": "gzip"})
+            elif p == "/api/telemetry/fast":
+                serve_fast(self, recorder.live)
             elif p in ("/api/telemetry/live", "/api/telemetry/status", "/api/telemetry/ship"):
                 try:
                     body = tlm_api_get(self.path, recorder.live, tlm_status, phone_seen)

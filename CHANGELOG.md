@@ -115,6 +115,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 ## [Unreleased]
 
 ### Changed
+- **Flight numbers update about 20 times a second,** up from 4. Speed, both heights, climb, G,
+  heading, fuel, hull and shields. That's every update the game sends.
 - **Map distances follow you through quantum.** The planet and mission distances beside the
   map count from your position on the route, updated every second. After a cut-short jump
   they count from where you dropped out.

@@ -167,7 +167,21 @@ function slateModel(payload, ship){
     shipData: ship || null
   };
 }
-if (typeof module !== 'undefined') module.exports = {slateModel, annunciatorLevel};
+/* puts a fast frame (/api/telemetry/fast) into the last full payload, in place.
+   false when it can't: no ship there, another ship, or the payload is newer */
+function fastInto(p, m) {
+  const st = p && p.snapshot && p.snapshot.vehicle && p.snapshot.vehicle.state;
+  if (!st || !m || !m.v || (p.t != null && m.t != null && m.t < p.t)) return false;
+  if ((st.class_name || null) !== (m.v.class_name || null)) return false;
+  // a block the frame lacks is gone from the stream too
+  ['health', 'shields', 'annunciators', 'quantum_travel', 'master_mode'].forEach(k => {
+    if (m.v[k] === undefined) delete st[k]; else st[k] = m.v[k];
+  });
+  const f = m.v.flight || {};
+  st.flight = Object.assign({}, st.flight, {instruments: f.instruments, state: f.state});
+  return true;
+}
+if (typeof module !== 'undefined') module.exports = {slateModel, annunciatorLevel, fastInto};
 """
 
 SLATE_CSS = r"""
@@ -3180,8 +3194,22 @@ const HITS={n:0,t:0,on:false};
 function countHits(){const on=MODEL.ann&&MODEL.ann.hit==='maj';if(on)HITUNTIL=Date.now()+4000;if(on&&!HITS.on){HITS.n++;HITS.t=Date.now()}HITS.on=on;if(!MODEL.ship){HITS.n=0;HITS.on=false}}
 let LASTN=0,LASTR=0,LASTK='',LASTSEQ=0,SEQOK=false;
 /* 4 polls a second while live: instruments every poll, the full redraw once a second or when the scene changes */
+/* the moving numbers come as a push, one per game frame. Without it (older CSR, lost link) the poll carries on alone */
+let LASTP=null,FASTM=null,FASTQ=false,ES=null;
+function fastOpen(){if(ES||!window.EventSource||document.hidden)return;ES=new EventSource(api('/api/telemetry/fast'));
+ ES.onmessage=e=>{try{const m=JSON.parse(e.data);FASTM=m;if(!MODEL.live||!fastInto(LASTP,m))return;
+  const n=slateModel(LASTP,SHIPS[shipK]?SH().caps:null);['flight','hull','shields','ann','threat'].forEach(k=>MODEL[k]=n[k]);
+  if(!FASTQ){FASTQ=true;requestAnimationFrame(()=>{FASTQ=false;fastTick()})}}catch(x){console.error(x)}};
+ ES.onerror=()=>{if(ES&&ES.readyState===2){ES=null;setTimeout(fastOpen,5000)}}}
+function fastClose(){if(ES){ES.close();ES=null}FASTM=null}
+document.addEventListener('visibilitychange',()=>document.hidden?fastClose():fastOpen());
+function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.speed);GNOW=f.g;if(f.heading!=null)HDG=f.heading;countHits();
+ const q=(f.quantum||{}).state==='traveling';if($('#spd'))$('#spd').textContent=q?'QT':SNOW==null?'—':SNOW;speedo(SNOW||0);
+ if($('#g'))$('#g').textContent=GNOW==null?'—':GNOW.toFixed(1);instruments();hud();
+ const pb=document.querySelector('.phspd .big');if(phone&&seat==='pilot'&&pb)pb.textContent=q?'QT':SNOW==null?'—':SNOW}
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
+ LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
  try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();lossAlerts();settle();
@@ -3194,7 +3222,7 @@ async function poll(){let wait=2000,p=null;
  setTimeout(poll,wait)}
 const _render=render;render=function(){_render();applyWeapons()};
 addEventListener('resize',()=>{layout();render()});
-layout();render();poll();
+layout();render();poll();fastOpen();
 """
 
 SLATE_HOLO_MODEL_JS = r"""
