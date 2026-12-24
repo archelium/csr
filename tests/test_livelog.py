@@ -33,11 +33,16 @@ class StateTests(unittest.TestCase):
     def setUp(self):
         self.s = sc_livelog.LogState()
 
+    def test_emergency_services_notice_is_a_death(self):
+        s = sc_livelog.LogState()
+        s._notice("Standby, Local Emergency Services Are En Route: ", 1000)
+        self.assertEqual(s.state()["dead_at"], 1000)
+
     def test_empty_state_keys(self):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
-                                   "me", "me_id", "deaths", "surface"})
+                                   "me", "me_id", "deaths", "dead_at", "surface", "server"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
         self.assertIsNone(st["me"])
@@ -160,6 +165,55 @@ class StateTests(unittest.TestCase):
         self.assertEqual(c["status"], "complete")
         self.assertEqual([o["state"] for o in c["objectives"]], ["complete", "complete"])
 
+    # rejoining a server: LIVE 5.0, 2026-12-21 (30k) and 2026-12-24 (left to the menu)
+    MID = "803e431a-4ec0-4fc8-92aa-c6964fc4f0c3"
+
+    def _accept(self, s):
+        s.feed(TS + '[Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted: Split-Location '
+               'Recovery <EM4>[100 Rep]</EM4>: " [16] to queue. New queue size: 3, MissionId: [' + self.MID +
+               '], ObjectiveId: [] [Team_CoreGameplayFeatures]')
+
+    def _join(self, s, shard):
+        s.feed(TS + "[Notice] <Join PU> address[34.156.195.232] port[64308] shard[" + shard + "] locationId[1]")
+
+    def _cut(self, s, cause, addr="34.156.195.232:64308"):
+        s.feed(TS + f'[Notice] <Channel Process Disconnection> cause={cause} reason="x" frame=1 isRemote=1 '
+                    f'gamerules="SC_Default" remoteAddr={addr} localAddr=0.0.0.0:64090')
+
+    def _marker(self, s):
+        s.feed(TS + "[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId ["
+               + self.MID + "], generator name [HockrowAgency_CareerBoard]")
+
+    def _after(self, cause, shard="b", then=None):
+        s = sc_livelog.LogState()
+        self._join(s, "a")
+        self._accept(s)
+        self._cut(s, cause)
+        self._join(s, shard)
+        if then:
+            then(s)
+        return [c["status"] for c in s.state()["contracts"]]
+
+    def test_leaving_to_the_menu_drops_missions(self):
+        self.assertEqual(self._after("30016"), ["dropped"])
+        self.assertEqual(self._after("30016", "a"), ["dropped"])     # same shard too
+        self.assertEqual(self._after("30028", "a"), ["dropped"])     # kicked for being idle
+
+    def test_30k_back_to_the_same_shard_keeps_missions(self):
+        self.assertEqual(self._after("30000", "a"), ["active"])
+        self.assertEqual(self._after("30000", "b"), ["dropped"])
+
+    def test_dropped_mission_comes_back_when_the_game_shows_it(self):
+        self.assertEqual(self._after("30000", "b", self._marker), ["active"])
+        self.assertEqual(self._after("30016", "b", self._accept), ["active"])       # still one mission
+
+    def test_first_join_and_menu_channel_drop_nothing(self):
+        s = sc_livelog.LogState()
+        self._accept(s)
+        self._join(s, "a")
+        self._cut(s, "30076", "<local>:12300")
+        self.assertEqual([c["status"] for c in s.state()["contracts"]], ["active"])
+
     def test_same_contract_name_twice_is_two_contracts(self):
         self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000001"), 1)
         self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000002"), 2)
@@ -202,6 +256,29 @@ class StateTests(unittest.TestCase):
         lo = self.s.state()["loadout"]
         self.assertNotIn("weapon_attach_hand_left", lo)
         self.assertEqual(lo.get("helmethook_attach"), "vgl_flightsuit_helmet_01")
+
+    def test_item_put_down_or_stored_leaves_the_hand(self):
+        # 2026-12-24: a mission lockbox into a drop-off locker, a drink put down, a lockbox into the backpack
+        pre = "<2026-12-24T08:21:59.069Z> [Notice] "
+        place = pre + "<[ActorState] Place> [ACTOR STATE][CSCActorControlAdditiveStatePlace::"
+        box, hand = "GPI_Carryables_1H_Lockbox", "weapon_attach_hand_right"
+        self._att(box, "1022825460698", hand)
+        self.s.feed(place + "Place] 'archelium' [204821712526] placing '%s_1022825460698' [1022825460698] in itemport 0 "
+                    "on 'locker_dropoff_1_a_hightech-003 [990716740377]" % box)
+        self.assertIn(hand, self.s.state()["loadout"])          # not there yet
+        self.s.feed(place + "DoPlace] 'archelium' [204821712526] placed '%s_1022825460698' [1022825460698] in lootable "
+                    "container 'locker_dropoff_1_a_hightech-003' [990716740377]" % box)
+        self.assertNotIn(hand, self.s.state()["loadout"])
+        self._att("Drink_bottle_cruz_01_lux_a", "1009763315042", hand)
+        self.s.feed(place + "Place] 'archelium' [204821712526] placing 'Drink_bottle_cruz_01_lux_a_1009763315042' [1009763315042]")
+        self.assertNotIn(hand, self.s.state()["loadout"])
+        self._att(box, "1009721662302", hand)
+        store = pre + ("<Add Inventory Management Move> New Request[131] Player[archelium] Type[Store] SourceInventory[1:Container:0] "
+                       "TargetInventory[INVALID] ItemClass[%s] StoredEntity[%s_%s] LocallyDetached[Yes]")
+        self.s.feed(store % (box, box, "555"))
+        self.assertIn(hand, self.s.state()["loadout"])          # another one
+        self.s.feed(store % (box, box, "1009721662302"))
+        self.assertNotIn(hand, self.s.state()["loadout"])
 
     def test_new_item_in_hand_replaces_old(self):
         self._att("Drink_bottle_cruz_01", "947", "weapon_attach_hand_right")
@@ -569,6 +646,19 @@ class TailTests(unittest.TestCase):
         tail = sc_livelog.LiveTail(lambda: None)
         tail.poll()
         self.assertEqual(tail.state()["contracts"], [])
+
+
+
+class ServerTests(unittest.TestCase):
+    def test_shard_and_server_of_the_last_join(self):
+        st = sc_livelog.LogState()
+        self.assertIsNone(st.state()["server"])
+        for addr, port, shard in (("207.175.172.52", 64317, "pub_euw1b_1_240"), ("34.156.195.232", 64324, "pub_euw1b_1_100")):
+            st.feed("<2026-12-24T04:57:55.705Z> [Notice] <Join PU> address[%s] port[%d] shard[%s] "
+                    "locationId[1] [Team_GameServices][GIM][Matchmaking]" % (addr, port, shard))
+        got = st.state()["server"]
+        self.assertEqual((got["addr"], got["port"], got["shard"]), ("34.156.195.232", "64324", "pub_euw1b_1_100"))
+        self.assertIsNotNone(got["t"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,75 @@
+"""Sound for Kestrel's critical warnings: which cue plays when, the sound button, playing on the tablet or the PC."""
+
+SND_CSS = r"""
+#app .threat #sndBtn{margin-left:6px}
+#sndBtn.lock{color:#ffb347;border-color:#ffb347}
+#sndBtn.off{color:var(--mute)}
+#sndBtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+#k2sndpop{position:fixed;z-index:60;width:290px;padding:10px 12px;background:rgba(5,20,28,.97);border:1px solid #2b6b80;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#k2sndpop .sh{font-size:10px;letter-spacing:.14em;color:var(--dim);margin:10px 0 5px}
+#k2sndpop .sr{display:flex;gap:6px}
+#k2sndpop button{flex:1;min-height:40px;font:inherit;font-size:12px;letter-spacing:.08em;background:#0a222c;border:1px solid #2b6b80;color:var(--c);cursor:pointer}
+#k2sndpop button.on{background:#5bd1e6;border-color:#5bd1e6;color:#04121a;font-weight:700}
+#k2sndpop .sn{font-size:11px;line-height:15px;min-height:15px;margin-top:8px;color:#ffb347}
+"""
+
+SND_MODEL_JS = r"""
+/* which warning sound to start now. S: {cue, at, crit}, i: {mode, pull, sink, misl, crit: [names]}, t in seconds.
+   Returns a cue, 'stop' (PULL UP is over) or null. PULL UP repeats and cuts in, the lock beeps repeat, SINK RATE every
+   3.5 s, a new critical alert sounds once. crit keeps what already sounded until it is gone. The jump pulse repeats
+   while the drive is ready and the button isn't pressed. */
+const SND_LEN = {pull: 1.5, misl: .75, sink: 3.5, alarm: 1.2, ready: 2.4};
+function sndStep(S, i, t) {
+  const seen = S.crit = S.crit || {}, all = i.mode === 'all', since = t - (S.at == null ? -99 : S.at), go = c => { S.cue = c; S.at = t; return c; };
+  let fresh = false;
+  for (const k in seen) if (!i.crit.includes(k)) delete seen[k];
+  for (const k of i.crit) if (!seen[k]) { fresh = true; if (all && !i.pull && !i.misl && S.cue !== 'pull') seen[k] = 1; }
+  if (i.mode === 'off') { S.cue = null; return null; }
+  if (i.pull) return S.cue !== 'pull' || since >= SND_LEN.pull ? go('pull') : null;
+  if (S.cue === 'pull') { S.cue = null; S.at = null; return since < SND_LEN.pull ? 'stop' : null; }
+  if (all && i.misl) return S.cue !== 'misl' || since >= SND_LEN.misl ? go('misl') : null;
+  if (all && fresh) return go('alarm');
+  if (S.cue === 'alarm' && since < SND_LEN.alarm) return null;
+  if (i.sink) return S.cue !== 'sink' || since >= SND_LEN.sink ? go('sink') : null;
+  if (S.cue === 'sink' && since < 1.2) return null;
+  if (all && i.ready) return S.cue !== 'ready' || since >= SND_LEN.ready ? go('ready') : null;
+  if (S.cue === 'ready') { S.cue = null; return since < 1.6 ? 'stop' : null; }
+  if (S.cue) S.cue = null;
+  return null;
+}
+if (typeof module !== 'undefined') Object.assign(module.exports, {sndStep, SND_LEN});
+"""
+
+SND_JS = r"""
+/* ---------- warning sounds ---------- */
+const SND={S:{},mode:'all',out:'dev',ctx:null,buf:{},src:null,open:false,err:''};
+try{const v=JSON.parse(localStorage.getItem('k7snd')||'{}');if(['all','ground','off'].includes(v.mode))SND.mode=v.mode;if(['dev','pc'].includes(v.out))SND.out=v.out}catch(e){}
+const sndSave=()=>{try{localStorage.setItem('k7snd',JSON.stringify({mode:SND.mode,out:SND.out}))}catch(e){}};
+/* Safari only allows sound after a tap: every tap tries until the context runs */
+function sndWake(){if(SND.mode==='off'||SND.out!=='dev')return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+ if(!SND.ctx){SND.ctx=new C();['pull','sink','misl','alarm','ready'].forEach(sndLoad)}if(SND.ctx.state!=='running')SND.ctx.resume().then(sndBtn).catch(()=>{})}
+function sndLoad(c){return fetch(api('/api/telemetry/sound?c='+c),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((y,n)=>SND.ctx.decodeAudioData(b,y,n))).then(b=>{SND.buf[c]=b}).catch(()=>{setTimeout(()=>{if(!SND.buf[c])sndLoad(c)},5000)})}
+const sndLocked=()=>SND.out==='dev'&&SND.mode!=='off'&&(!SND.ctx||SND.ctx.state!=='running');
+function sndCut(){if(SND.src){try{SND.src.stop()}catch(e){}SND.src=null}}
+function sndPlay(c){if(SND.out==='pc'){fetch(api('/api/telemetry/sound'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({cue:c})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{const e=r.ok||r.status==='RATE_LIMITED'?'':'NO SOUND FROM THE PC';if(e!==SND.err){SND.err=e;sndPop()}});return}
+ sndCut();if(c==='stop'||!SND.ctx||SND.ctx.state!=='running'||!SND.buf[c])return;const s=SND.ctx.createBufferSource();s.buffer=SND.buf[c];s.connect(SND.ctx.destination);s.start();SND.src=s}
+function sndTick(){if(phone||document.hidden)return;const live=MODEL.live,L=live&&K2.lv||{},air=seat==='pilot'||seat==='gunner',dn=typeof k2Down==='function'&&k2Down(),
+  c=sndStep(SND.S,{mode:SND.mode,pull:live&&K2.lw==='pull',sink:live&&K2.lw==='sink',misl:live&&air&&!!MODEL.ann&&MODEL.ann.misl==='maj',ready:live&&seat==='pilot'&&!PEND.jump&&(MODEL.flight.quantum||{}).state!=='traveling'&&(qtReady(MODEL.flight.quantum,MODEL.flight.master)||{}).k==='ready',crit:live&&!dn?['helm','o2','hull'].filter(k=>L[k]===2):[]},performance.now()/1000);if(c)sndPlay(c)}
+setInterval(sndTick,100);
+['pointerup','touchend','keydown'].forEach(n=>document.addEventListener(n,sndWake,true));
+function sndBtn(){const th=$('#threat');if(!th||phone)return;let b=$('#sndBtn');if(!b||b.parentNode!==th){if(b)b.remove();b=document.createElement('button');b.type='button';b.id='sndBtn';b.title='Sound';th.insertBefore(b,$('#bellBtn'));
+  b.onclick=e=>{e.stopPropagation();SND.open=!SND.open;sndPop()}}
+ const lk=sndLocked(),c='bell '+(SND.mode==='off'?'off':lk?'lock':''),h=`<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${SND.mode==='off'?'<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>':`<path d="M16 9a4 4 0 0 1 0 6"/>${SND.mode==='all'?'<path d="M18.5 6.5a8 8 0 0 1 0 11"/>':''}`}</svg>`;
+ if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}
+function sndPop(){let p=$('#k2sndpop');sndBtn();if(!SND.open){if(p)p.remove();return}
+ if(!p){document.body.insertAdjacentHTML('beforeend','<div id="k2sndpop" class="k2"></div>');p=$('#k2sndpop');p.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;
+   if(b.dataset.m)SND.mode=b.dataset.m;if(b.dataset.o){sndPlay('stop');SND.out=b.dataset.o;SND.err=''}sndSave();sndWake();if(b.dataset.t)sndTest();sndPop()})}
+ const b=$('#sndBtn');if(b){const r=b.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(innerWidth-300,r.right-280))+'px'}
+ const k=(a,v,l,on)=>`<button type="button" data-${a}="${v}" class="${on?'on':''}">${l}</button>`;
+ p.innerHTML=`<span class="lb">SOUND</span><div class="sh">WARNINGS</div><div class="sr">${k('m','all','ALL',SND.mode==='all')}${k('m','ground','GROUND',SND.mode==='ground')}${k('m','off','OFF',SND.mode==='off')}</div>
+  <div class="sh">PLAY ON</div><div class="sr">${k('o','dev','THIS DEVICE',SND.out==='dev')}${k('o','pc','PC',SND.out==='pc')}</div><div class="sr" style="margin-top:10px">${k('t','1','TEST PULL UP',false)}</div><div class="sn">${esc(SND.err)}</div>`}
+/* the first test may have to wait for the sound to load */
+function sndTest(n){n=n||0;if(SND.out==='dev'&&(!SND.buf.pull||SND.ctx.state!=='running')&&n<40){setTimeout(()=>sndTest(n+1),150);return}if(SND.out==='dev'&&!SND.buf.pull){SND.err='SOUND NOT LOADED';sndPop();return}sndPlay('pull')}
+document.addEventListener('click',e=>{if(SND.open&&!(e.target.closest&&e.target.closest('#sndBtn,#k2sndpop'))){SND.open=false;sndPop()}});
+{const t0=threat;threat=function(){t0();sndBtn()}}
+"""

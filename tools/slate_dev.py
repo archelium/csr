@@ -15,6 +15,8 @@ import http.server
 import json
 import os
 import sys
+import tempfile
+import threading
 import time
 import urllib.parse
 
@@ -103,6 +105,7 @@ def main():
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
     rec = recording(a.recording) if a.recording else None
     play = {"i": 0, "flat": {}, "ev": []}
+    lock = threading.Lock()
     t0 = time.time()
 
     def rec_frame():
@@ -136,8 +139,10 @@ def main():
         if a.state != "live":
             return {"state": a.state, "reason": "", "snapshot": {}, "events": []}
         if rec is not None:
-            snap, evs = rec_frame()
-            return {"state": "live", "reason": "", "snapshot": snap, "events": evs}
+            with lock:
+                snap, evs = rec_frame()
+                n = play["i"]
+            return {"t": n, "state": "live", "reason": "", "snapshot": snap, "events": evs}
         i = int((time.time() - t0) * 14) % len(fr)
         snap, evs = fr[i]
         return {"state": "live", "reason": "", "snapshot": snap, "events": [{"t": time.time(), "type": e} for e in evs]}
@@ -164,13 +169,20 @@ def main():
                     tail.poll()
                 data["log"] = tail.state() if tail else sc_livelog.LogState().state()
                 data["names"] = sc_stats._slate_gun_names(data.get("snapshot"), data["log"]["loadout"].values())
+                data["gear"] = sc_stats._slate_gear(data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))
+                data["seatShip"] = sc_stats._slate_seat_ship(data.get("snapshot"))
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
+            elif p.path == "/api/telemetry/fast":
+                sc_stats.serve_fast(self, live)
             elif p.path == "/api/telemetry/ship":
                 body = sc_stats.tlm_api_get(self.path, None, None, None)
                 self._send(404, "{}") if body is None else self._send(200, body)
+            elif p.path == "/api/telemetry/sound":
+                blob = sc_stats.sc_sound.cue_bytes(urllib.parse.parse_qs(p.query).get("c", [None])[0], tempfile.gettempdir())
+                self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             elif p.path == "/api/telemetry/mesh":
                 blob = sc_stats.tlm_mesh(self.path)
                 self._send(404, "{}") if blob is None else self._send(200, blob, "application/octet-stream",
@@ -178,6 +190,9 @@ def main():
             elif p.path == "/frame":
                 held["name"] = urllib.parse.parse_qs(p.query).get("name", [held["name"]])[0]
                 self._send(200, json.dumps({"frame": held["name"]}))
+            elif p.path == "/shift_check.js":
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shift_check.js"), encoding="utf-8") as fh:
+                    self._send(200, fh.read(), "text/javascript; charset=utf-8")
             elif p.path == "/slate_audit.js":
                 with open(os.path.join(HERE, "tools", "slate_audit.js"), encoding="utf-8") as fh:
                     self._send(200, fh.read(), "text/javascript; charset=utf-8")
@@ -185,6 +200,11 @@ def main():
                 self._send(404, "{}")
 
         def do_POST(self):
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/sound":   # named here, never played
+                n = int(self.headers.get("Content-Length") or 0)
+                print("sound", self.rfile.read(min(n, 1024)), flush=True)
+                self._send(200, '{"ok": true, "status": "OK"}')
+                return
             if urllib.parse.urlsplit(self.path).path != "/api/telemetry/action":
                 self._send(404, "{}")
                 return

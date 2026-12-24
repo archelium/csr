@@ -9,6 +9,17 @@ SHIPS_JSON = r'''{"ARGO_MOLE_BTALA":{"name":"ARGO MOLE Alliance","short":"MOLE A
 _SHIPS = None
 
 
+def class_of_seat(seat_name):
+    """The ship or vehicle a seat belongs to: TMBL_Cyclone_SCItem_Seat_Driver_1022 -> TMBL_Cyclone.
+    None for seats that aren't in a known one. The longest class wins (RSI_Zeus_ES before RSI_Zeus)."""
+    s = str(seat_name or "").lower()
+    if not s:
+        return None
+    ship_payload(s)         # loads the table
+    hits = [k for k in _SHIPS if s.startswith(k + "_")]
+    return _SHIPS[max(hits, key=len)][0] if hits else None
+
+
 def ship_payload(cls):
     """One ship's data, or None when the class is unknown. Case-insensitive."""
     global _SHIPS

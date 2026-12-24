@@ -33,9 +33,25 @@ PLACE_RE = re.compile(r"<RequestLocationInventory> Player\[([^\]]+)\] requested 
 HAUL_RE = re.compile(r"^New Objective: Deliver (\d+)/(\d+) SCU of (.+?) to (.+?):?\s*$")
 ATTACH_RE = re.compile(r"AttachmentReceived> Player\[[^\]]+\] Attachment\[[^,]+,\s*([^,]+),")
 ATTACH_PORT_RE = re.compile(r"Port\[([a-zA-Z0-9_]+)\]")
+# an item leaving you, by id: put down or handed in, stored in an inventory, dragged to the ground.
+# A plain drop from the hand writes nothing.
+GONE_RE = re.compile(r"AdditiveStatePlace::\w+\] '[^']*' \[\d+\] (?:placed '[^']*' \[(\d+)\]|placing '[^']*' \[(\d+)\](?! in itemport))"
+                     r"|<Add Inventory Management Move>.*?Type\[Store\].*?StoredEntity\[\w*?_(\d+)\]"
+                     r"|<OnInventoryStoreItem> Entity\[\w*?_(\d+) "
+                     r"|drag and drop to ground item \[(\d+)\]")
+GONE_MARKS = ("AdditiveStatePlace::", "Type[Store]", "<OnInventoryStoreItem>", "drag and drop to ground")
 LOGIN_RE = re.compile(r"Handle\[([^\]]+)\]")
 # mission ends (abandon raises no HUD notice) and the mission id a notice carries, as in sc_stats
 MISSION_RE = re.compile(r"MissionId\[([^\]]+)\].*?CompletionType\[([^\]]+)\]")
+# Leaving to the menu drops every open contract, and the game logs no EndMission for them.
+# A 30k back onto the same shard keeps them: the marker is drawn again a second after spawning.
+# Seen on every rejoin in 103 logs, Oct - Dec 2026.
+JOIN_ADDR_RE = re.compile(r"<Join PU>.*?address\[([^\]]*)\](?:.*?port\[(\d+)\])?")
+SHARD_RE = re.compile(r"<Join PU>.*?shard\[([^\]]*)\]")
+SERVER_DROP_RE = re.compile(r"<Channel (?:Process )?Disconnect(?:ed|ion)> cause=(\d+)")
+LEFT_CODES = {"30016", "30028"}       # you left, or were kicked for being idle
+SEEN_MISSION_RE = re.compile(r"(?:MissionId: \[|missionId \[|MissionId\[)([0-9a-f-]{36})\]")
+SEEN_MISSION_MARKS = ("CLocalMissionPhaseMarker::CreateMarker", 'Added notification "', "<EndMission>")
 NOTIF_MISSION_RE = re.compile(r"MissionId: \[([0-9a-f-]+)\], ObjectiveId: \[([^\]]*)\]")
 END_KIND = {"complete": "complete", "abandon": "abandoned", "fail": "failed", "failed": "failed"}
 # the item's id, third field of Attachment[...]: the same id on a new port means the item moved
@@ -178,15 +194,32 @@ class LogState:
         self._st = {"place": None, "jurisdiction": None, "armistice": None, "notices": [], "contracts": [],
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
-                    "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [],
-                    "surface": {}}
+                    "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
+                    "surface": {}, "server": None}
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
         self._port_item = {}      # port -> item id on it
         self._pend = None         # lines of a notice still waiting for its closing quote
         self._near = set()        # party markers streamed in
         self._qt_code = None      # raw quantum target, to pair the route line with it
+        self._shard = None        # server shard you last joined
+        self._drop = None         # disconnect code since then, None when none was logged
         self._corpse = (None, False)  # (second of the current corpse burst, already counted as yours)
+
+    def _joined(self, line, t=None):
+        """A server join. Any but the first one drops the open contracts, unless a lost
+        connection put you back on the same shard."""
+        m = SHARD_RE.search(line)
+        shard = m.group(1) if m else None
+        lost = self._drop is not None and self._drop not in LEFT_CODES
+        if self._shard is not None and not (lost and shard == self._shard):
+            for c in self._st["contracts"]:
+                if c["status"] == "active":
+                    c["status"] = "dropped"
+        self._shard, self._drop = shard, None
+        a = JOIN_ADDR_RE.search(line)
+        self._st["server"] = {"shard": shard, "addr": a.group(1) if a else None,
+                              "port": a.group(2) if a else None, "t": t}
 
     def _qt_new(self, code, t):
         self._qt_code = code
@@ -207,13 +240,26 @@ class LogState:
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
                           "near": len(self._near)},
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
-                "deaths": [dict(d) for d in s["deaths"]],
+                "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
+                "server": dict(s["server"]) if s["server"] else None,
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
     def feed(self, line, t=None):
         if t is None:
             t = line_time(line) or time.time()
         s = self._st
+        if "<Join PU>" in line:
+            self._joined(line, t)
+            return
+        if "cause=" in line and "remoteAddr=<local>" not in line:
+            m = SERVER_DROP_RE.search(line)
+            if m:
+                self._drop = m.group(1)
+        if any(c["status"] == "dropped" for c in s["contracts"]) and any(k in line for k in SEEN_MISSION_MARKS):
+            m = SEEN_MISSION_RE.search(line)
+            for c in s["contracts"] if m else ():
+                if c["status"] == "dropped" and c.get("mid") == m.group(1):
+                    c["status"] = "active"          # the game still has it
         if "Received Blueprint:" in line:
             m = BLUEPRINT_RE.search(line)
             if m and (m.group(2), m.group(1)) not in self._bp_seen:
@@ -268,6 +314,11 @@ class LogState:
             m, p = ATTACH_RE.search(line), ATTACH_PORT_RE.search(line)
             if m and p:
                 self._attach(p.group(1), m.group(1).strip(), ATTACH_ID_RE.search(line))
+            return
+        if any(k in line for k in GONE_MARKS):
+            m = GONE_RE.search(line)
+            if m:
+                self._gone(next(x for x in m.groups() if x))
             return
         if "<CPartyMarkerComponent" in line:
             m = MARKER_RE.search(line)
@@ -372,6 +423,13 @@ class LogState:
             self._item_port[iid] = port
             self._port_item[port] = iid
         lo[port] = cls
+
+    def _gone(self, iid):
+        """The item left you: its port is empty again."""
+        port = self._item_port.pop(iid, None)
+        if port is not None and self._port_item.get(port) == iid:
+            del self._port_item[port]
+            self._st["loadout"].pop(port, None)
 
     def _ask(self, kind, who, what, t):
         asks = self._st["asks"]
@@ -490,6 +548,8 @@ class LogState:
         if len(parts) == 1 and parts[0] in PARTY_GONE and self._party(parts[0], ""):
             return
         low = txt.lower()
+        if "local emergency services are en route" in low:      # logged at every death, backspace included
+            s["dead_at"] = t
         if low.startswith("entering armistice zone"):
             s["armistice"] = True
             return

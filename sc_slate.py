@@ -9,6 +9,12 @@ Every element of the approved mock is accounted for in docs/superpowers/specs/20
 (ported / ported, not wired / not sent on 4.10 / dropped, with reasons). Deck keys send game actions
 through CSR (POST /api/telemetry/action, CSR's own allowlist) once Game Telemetry Actions is on in the
 game. A value the game didn't send reads "—"."""
+import json
+
+import sc_slate_k2
+import sc_slate_k2p
+import sc_slate_snd
+
 
 SLATE_MODEL_JS = r"""
 function annunciatorLevel(v){
@@ -18,6 +24,8 @@ function annunciatorLevel(v){
   if (v.indexOf('MINOR') === 0) return 'min';
   return 'off';
 }
+/* no cabin: ground vehicles and hover bikes without a life support unit. Our data lacks it for the HM6 trucks */
+function openTop(ship){ return !!ship && (ship.kind === 'ground' || ship.kind === 'gravlev') && !!ship.sys && !(ship.sys.life || []).length && !/HM6/i.test(ship.short || ship.name || ''); }
 function slateModel(payload, ship){
   payload = payload || {};
   const snap = payload.snapshot || {};
@@ -110,11 +118,11 @@ function slateModel(payload, ship){
   const doors = veh && veh.doors ? veh.doors : null;
   const o2 = gauge(vit.oxygen);
   // the game leaves out zeros and false: a field missing from a block that was sent is 0 / false
-  const hasVit = Object.keys(vit).length > 0, hasEnv = Object.keys(env).length > 0;
+  const hasIns = Object.keys(ins).length > 0, hasVit = Object.keys(vit).length > 0, hasEnv = Object.keys(env).length > 0;
   const z = (v, has) => num(v) != null ? num(v) : has ? 0 : null;
   return {
     live: live,
-    wait: live ? '' : 'Waiting for the game',
+    wait: live ? '' : 'STANDBY · NO GAME LINK',
     seat: seat,
     seatName: loco === 'SEATED' ? seatName : null,
     opMode: loco === 'SEATED' && opm ? opm.toLowerCase() : null,
@@ -126,8 +134,12 @@ function slateModel(payload, ship){
                            type: veh.type || null, maker: veh.manufacturer || null,
                            lights: veh.lights_enabled == null ? null : !!veh.lights_enabled,
                            doorsOpen: doors ? String(doors.open_state || '').indexOf('OPEN') >= 0 : null,
-                           doorsLocked: doors ? String(doors.lock_state || '').toUpperCase() === 'LOCKED' : null} : null,
-    flight: {speed: qst === 'traveling' ? null : num(ins.speed), alt: big(ins.altitude), radarAlt: big(ins.radar_altitude),
+                           doorsLocked: doors ? String(doors.lock_state || '').toUpperCase() === 'LOCKED' : null}
+      // no vehicle block (Cyclone, 5.0): the seat's name tells which one, everything else stays unknown
+      : inSeat && payload.seatShip ? {cls: payload.seatShip, name: payload.seatShip, type: null, maker: null, lights: null,
+                                      doorsOpen: null, doorsLocked: null, noData: true} : null,
+    // standing still sends no speed: with an instruments block that is 0, not unknown
+    flight: {speed: qst === 'traveling' ? null : z(ins.speed, hasIns), alt: big(ins.altitude), radarAlt: big(ins.radar_altitude),
              vsi: num(ins.vertical_speed_indicator), density: num(ins.atmospheric_density),
              // g_meter without "current" is 0 g (proto3 drops zeros). A max over 50 is junk.
              heading: num(ins.heading), g: ins.g_meter ? (num(ins.g_meter.current) == null ? 0 : num(ins.g_meter.current)) : null,
@@ -140,9 +152,11 @@ function slateModel(payload, ship){
              spooled: veh && veh.master_mode ? !!veh.master_mode.spooled : null,
              quantum: qtv ? {state: qst, dest: qtv.destination ? qtv.destination.display_name || null : null,
                              eta: num(qtv.eta_seconds), dist: num(qtv.remaining_distance_m),
-                             spool: num(qtv.spool_ratio)} : null},
+                             spool: num(qtv.spool_ratio), calib: num(qtv.calibration_ratio)} : null},
     ifcs: ifcs,
     power: veh && veh.power ? Object.assign({}, veh.power) : {},
+    // the power block is there even with every system off ({}): false values are left out
+    pwrBlk: !!(veh && veh.power),
     ann: ann,
     threat: ann.misl === 'maj' || ann.hit === 'maj',
     shields: {faces: fc, bubble: shLevel, sides: sides,
@@ -154,23 +168,44 @@ function slateModel(payload, ship){
     staggered: wf.settings ? !!wf.settings.staggered_fire : null,
     weaponSettings: wf.settings || {},
     cm: cm,
-    vitals: {hp: gauge(vit.health), o2: o2 == null ? null : Math.round(o2 <= 1.0001 ? o2 * 100 : o2),
+    vitals: {hp: gauge(vit.health), hpMax: vit.health ? num(vit.health.max) : null, o2: o2 == null ? null : Math.round(o2 <= 1.0001 ? o2 * 100 : o2),
              food: gauge(vit.hunger), water: gauge(vit.thirst), temp: gauge(vit.body_temperature),
              hr: num(vit.heart_rate), gravity: z(vit.gravity, hasVit), pressure: z(vit.pressure, hasVit),
              intox: num(vit.intoxication_level)},
     // in any seat the game reports the cockpit or cabin, even in a one-seat fighter in space
-    env: {cabin: inSeat, temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
-          breathable: hasEnv ? !!env.breathable_atmosphere : null},
+    // on a hover bike or in an open car you sit outside: the game sends the real air there (Dragonfly in space: -273, no air)
+    env: {cabin: inSeat && !openTop(ship), temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
+          breathable: hasEnv ? !!env.breathable_atmosphere : null, body: payload.bodyTemp || null},
+    net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
+    // left out at 0, like every zero
+    crime: live && Object.keys(ast).length ? num(ast.crime_stat) || 0 : null,
+    track: (d => d ? {id: d.contract_id || null, title: d.title || null, ends: num(Number(d.ends_at_unix_ms)) || null,
+                      done: num(d.objectives_completed) || 0, total: num(d.objectives_total)} : null)((ast.tracked_contract || {}).details),
     wallet: num(ast.uec_balance),
     events: ev,
     log: payload.log || emptyLog,
     shipData: ship || null
   };
 }
-if (typeof module !== 'undefined') module.exports = {slateModel, annunciatorLevel};
+/* puts a fast frame (/api/telemetry/fast) into the last full payload, in place.
+   false when it can't: no ship there, another ship, or the payload is newer */
+function fastInto(p, m) {
+  const st = p && p.snapshot && p.snapshot.vehicle && p.snapshot.vehicle.state;
+  if (!st || !m || !m.v || (p.t != null && m.t != null && m.t < p.t)) return false;
+  if ((st.class_name || null) !== (m.v.class_name || null)) return false;
+  // a block the frame lacks is gone from the stream too
+  ['health', 'shields', 'annunciators', 'quantum_travel', 'master_mode'].forEach(k => {
+    if (m.v[k] === undefined) delete st[k]; else st[k] = m.v[k];
+  });
+  const f = m.v.flight || {};
+  st.flight = Object.assign({}, st.flight, {instruments: f.instruments, state: f.state});
+  return true;
+}
+if (typeof module !== 'undefined') module.exports = {slateModel, annunciatorLevel, fastInto};
 """
 
 SLATE_CSS = r"""
+.shipstate{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
 :root{--bg:#050d12;--panel:rgba(6,20,26,.78);--line:#1f4c5e;--c:#5bd1e6;--c2:#2c9fb5;--txt:#bfeaf3;--dim:#6fb8c8;--mute:#3f6b78;--a:#ffb347;--r:#ff5468;--g:#5be69a;--hi:#eafcff}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.3 "Bahnschrift","Segoe UI",system-ui,sans-serif;overflow:hidden}
@@ -190,9 +225,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .chip.r{background:var(--r);color:#fff;box-shadow:0 0 10px var(--r)}.chip.a{background:var(--a);color:#000}.chip.c{border:1px solid var(--line);color:var(--dim)}
 .threat .sep{color:var(--mute)}
 .threat .clock{margin-left:auto;color:var(--dim)}
-.demo{display:flex;gap:4px;margin-left:10px}
-.demo button{font-size:10px;letter-spacing:.1em;padding:3px 7px;border:1px solid var(--line);color:var(--dim)}
-.demo button.on{background:#123744;color:var(--c);border-color:var(--c2)}
+
+
+
 
 /* bezel */
 .bezel{display:flex;flex-direction:column;gap:8px}
@@ -217,16 +252,16 @@ main{position:relative;overflow:auto;min-height:0}
 .ann .maj{color:#fff;background:var(--r);border-color:var(--r);box-shadow:0 0 8px var(--r)}
 
 /* ship page grid */
-.shipgrid{display:grid;grid-template-columns:1fr 1.35fr 1fr;gap:10px;flex:1;min-height:0}
+
 #page-ship .defense svg{max-height:min(46vh,420px)!important;height:auto}
 #page-ship .deck .btn{min-height:clamp(62px,10vh,96px)}
 #page-ship .deck svg.ic{width:24px;height:24px}
 #page-ship .pips{height:clamp(96px,30vh,260px)}
-#page-ship .pip i{height:clamp(8px,4.2vh,40px)}
-.demo{position:fixed;top:6px;right:8px;z-index:60;background:rgba(5,13,18,.9);padding:3px;border:1px solid var(--line)}
+
+
 .threat .clock{margin-right:0}
-#app.phone .shipgrid,#app.portrait .shipgrid{flex:none}
-#app.phone .shipgrid>.panel:first-child,#app.portrait .shipgrid>.panel:first-child{grid-column:1/3}
+
+
 #app.phone #page-ship .defense svg,#app.portrait #page-ship .defense svg{max-height:30vh!important}
 #app.phone #page-ship .deck .btn,#app.portrait #page-ship .deck .btn{min-height:58px}
 #app.phone,#app.portrait{padding-top:8px}
@@ -241,20 +276,20 @@ main{position:relative;overflow:auto;min-height:0}
 .injury{display:inline-block;margin-top:5px;font-size:10px;padding:2px 6px;border:1px solid var(--a);color:var(--a);letter-spacing:.06em}
 .zoneU{color:var(--a)}.zoneA{color:var(--g)}
 #page-ship .pwr .pips{height:clamp(80px,22vh,200px)}
-#page-ship .pip i{height:clamp(7px,3vh,30px)}
+
 /* on foot */
 #app .foot{display:none}
 #app.onfoot .seat{display:none}
 #app.onfoot .foot{display:grid}
-.footgrid{grid-template-columns:1.2fr 1fr;gap:10px;flex:1;min-height:0}
-.vbig{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 22px}
-.vbig .bar{height:12px}
-.vbig .kv b{font-size:20px}
+
+
+
+
 .emotes{grid-template-columns:repeat(6,1fr);gap:8px}
 #app.phone .sumrow,#app.portrait .sumrow{grid-template-columns:1fr}
-#app.phone .footgrid,#app.portrait .footgrid{grid-template-columns:1fr}
+
 #app.phone .emotes,#app.portrait .emotes{grid-template-columns:repeat(3,1fr)}
-#app.phone .vbig,#app.portrait .vbig{gap:8px 14px}
+
 
 /* ======== TABLET + MAP-FIRST MAIN ======== */
 body.tabletmode{background:#02070a}
@@ -267,9 +302,9 @@ body.tabletmode{background:#02070a}
 .hero{display:grid;grid-template-columns:1.9fr 1fr;gap:10px;flex:1;min-height:0}
 .mapp .ph .r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.mapp .ph .r:has(button){overflow:visible}
 .dist{min-width:132px;padding:5px 8px}.dr{font-size:11px}
-#page-ship .mini-pips{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px 12px}
-#page-ship .mini-pips .pip{justify-content:flex-start}
-#page-ship .mini-pips .pip span{width:30px;margin:0}
+
+
+
 .mapp{display:flex;flex-direction:column;min-height:0;padding:8px 10px}
 .mapp .ph{margin-bottom:4px}
 .sysbtns{display:flex;gap:2px}
@@ -296,13 +331,13 @@ body.tabletmode{background:#02070a}
 #app .sidecol.foot{display:none}#app.onfoot .sidecol.foot{display:flex}
 .sidecol .defense{flex:1;min-height:0;display:flex;flex-direction:column}
 .sidecol .defense svg{flex:1;min-height:0;max-height:230px!important}
-.frow{display:flex;align-items:baseline;justify-content:space-between}
+
 .fbars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}
 .fbars .kv{margin:6px 0 3px}
-#page-ship .mini-pips{height:auto;margin-top:8px;justify-content:space-between}
-#page-ship .mini-pips .pip{flex-direction:row;gap:2px;align-items:center}
-#page-ship .mini-pips .pip i{width:7px;height:12px}
-#page-ship .mini-pips .pip span{margin:0 4px 0 0;order:9}
+
+
+
+
 .sumrow{grid-template-columns:1.2fr 1fr}
 #app.onfoot .sumrow{grid-template-columns:1.2fr 1fr}
 #page-ship .deck .btn{min-height:68px}
@@ -343,20 +378,20 @@ body.tabletmode{background:#02070a}
 .mapp.fight .mapwrap{display:none}
 .mapp.fight{border-color:#7a1d26;box-shadow:inset 0 0 20px rgba(255,84,104,.12)}
 .mapbtn{font-size:10px;letter-spacing:.12em;padding:3px 10px;border:1px solid var(--c2);color:var(--c);background:#0b2330}
-.drow{display:grid;grid-template-columns:44px 1fr 120px;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);background:#071a22}
-.drow.maj{border-color:var(--r);background:linear-gradient(90deg,rgba(255,84,104,.22),rgba(7,26,34,.9))}
-.drow.min{border-color:var(--a);background:linear-gradient(90deg,rgba(255,179,71,.14),rgba(7,26,34,.9))}
-.drow .dic{width:44px;height:44px;display:grid;place-items:center;border:1px solid currentColor}
-.drow.maj .dic{color:var(--r)}.drow.min .dic{color:var(--a)}
-.drow .dic svg.ic{width:26px;height:26px}
-.drow .dn{font-size:15px;color:var(--hi);letter-spacing:.06em}
-.drow .dsev{font-size:9px;letter-spacing:.14em;padding:1px 6px;margin-left:6px;vertical-align:2px}
-.drow.maj .dsev{background:var(--r);color:#fff}.drow.min .dsev{background:var(--a);color:#000}
-.drow .dd{font-size:13px;color:var(--txt);margin-top:2px}.drow .ds{font-size:10px;color:var(--dim)}
-.dbar{height:8px;background:#0f2a33;position:relative}.dbar i{position:absolute;inset:0 auto 0 0}
-.drow.maj .dbar i{background:var(--r)}.drow.min .dbar i{background:var(--a)}
-.dok,.dloc{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--g);padding:6px 4px}
-.dloc{color:var(--txt);margin-top:auto;border-top:1px solid var(--line);padding-top:8px}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /* paper doll */
 .youtop{display:grid;grid-template-columns:1.7fr 1fr;gap:10px}
 .dollgrid{display:grid;grid-template-columns:1fr 150px 1fr;gap:12px;align-items:center}
@@ -413,10 +448,10 @@ body.tabletmode{background:#02070a}
 /* loadout */
 .loadcard .lrow,.loadfull .lrow{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;border-bottom:1px solid rgba(31,76,94,.35)}
 .loadcard .lrow .unit{margin-left:auto}
-.loadfull{display:grid;grid-template-columns:1fr 1.7fr 1fr 1fr;gap:14px}
+
 .lsec .lh{font-size:9px;letter-spacing:.16em;color:var(--dim);margin-bottom:4px}
 .lk{width:72px;flex:none;font-size:10px;letter-spacing:.08em;color:var(--dim)}
-#app.portrait .loadfull{grid-template-columns:1fr 1fr}
+
 #app.onfoot:not(.portrait) .sidecol.foot{overflow:auto}
 #app.portrait.onfoot .sidecol.foot .loadcard{grid-column:1/3}
 
@@ -438,10 +473,10 @@ body.tabletmode{background:#02070a}
 #app.phone .phmain{display:flex!important;flex-direction:column;gap:6px}
 #moreSheet{position:absolute;left:8px;right:8px;bottom:62px;z-index:20;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#06141a;border:1px solid var(--c2)}
 .phglance{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:8px 10px}
-.phspd{display:flex;flex-direction:column}.phspd .big{font-size:40px}
+.phspd{display:flex;flex-direction:column}.phspd .big{font-size:40px}.phalt{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.phalt b{font-size:20px;color:var(--hi);font-weight:600}
 .phdef{display:flex;align-items:center;gap:6px}
 .msh{width:96px;height:96px}
-.phdv{display:grid;grid-template-columns:auto auto;gap:0 6px;align-items:baseline;font-size:18px;font-weight:700}
+.phdv{display:grid;grid-template-columns:minmax(4.2ch,auto) auto;gap:0 6px;align-items:baseline;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.phdv>span:nth-child(odd){text-align:right}
 .phdv .unit{font-size:9px;letter-spacing:.12em}
 .phlights{display:flex;flex-wrap:wrap;gap:4px}
 .pl{font-size:9px;letter-spacing:.08em;padding:3px 6px;border:1px solid var(--line)}
@@ -479,9 +514,9 @@ body.tabletmode{background:#02070a}
 .phdeck{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 #app.phone .phdeck .btn{min-height:62px;font-size:9px}
 .phglance.foot{grid-template-columns:1fr auto}
-.phglance.foot .pho2{grid-column:1/3;display:flex;align-items:baseline;gap:10px}
-.phrings{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.phrings .ring svg.g{width:44px;height:44px}
+
+
+
 #app.phone.phshort .msh{width:76px;height:76px}
 #app.phone.phshort .phspd .big{font-size:32px}
 #app.phone.phtall .phdeck .btn{min-height:70px}
@@ -527,7 +562,7 @@ main{overflow-x:hidden}
 @keyframes morph{0%{opacity:.25;filter:blur(2px)}100%{opacity:1;filter:none}}
 .lastship{opacity:.78;border-style:dashed}
 .lastship .ls{display:grid;grid-template-columns:auto 1fr repeat(4,auto);gap:4px 14px;align-items:center}
-.lsicon{width:44px;height:36px}
+
 .lsv{display:flex;flex-direction:column;align-items:center}.lsv b{font-size:15px;color:var(--txt)}
 .o2hero{gap:16px;align-items:center;border-color:var(--a)!important;background:rgba(255,179,71,.06)!important}
 .o2big{font-size:44px;font-weight:700;color:var(--a);line-height:1}
@@ -547,21 +582,15 @@ main{overflow-x:hidden}
 #app.portrait.onfoot .sidecol.foot>.panel:last-child{grid-column:1/3}
 #app.portrait .defense .defrow{min-height:220px}
 #app.tablet.portrait .deck.emotes{grid-template-columns:repeat(6,1fr)!important}
-.dstat{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:0}
-.vbar{flex:1;width:14px;background:#0f2a33;position:relative;min-height:60px;border:1px solid var(--line)}
-.vbar i{position:absolute;left:0;right:0;bottom:0;background:var(--c);box-shadow:0 0 8px var(--c);transition:height .4s}
-.vbar.g i{background:var(--g);box-shadow:0 0 8px var(--g)}
-.dstat .v{font-size:18px;font-weight:700;color:var(--hi)}
-.dstat .lab{font-size:9px;letter-spacing:.14em;color:var(--dim)}
+
+
+
+
+
+
 .shipbig{width:100%;height:100%;min-height:0}
 .sidecol .defense svg.shipbig{max-height:none!important}
 /* power chips */
-.pchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px}
-.pc{font-size:9px;letter-spacing:.08em;padding:4px 0;text-align:center;white-space:nowrap;border:1px solid var(--line);color:var(--mute);border-style:dashed}
-.pc.on{border-style:solid}
-.pc.on.min{color:#ffb347;border-color:#7a5520;background:rgba(255,179,71,.1)}
-.pc.on.maj{color:#ff8a94;border-color:#7a2a33;background:rgba(255,90,106,.12)}
-.pc.on{color:var(--g);border-color:#1d5a3b;background:rgba(91,230,154,.08)}
 .dguns{padding:7px 9px;background:#0a1418;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .dgl{display:flex;align-items:baseline;gap:6px;font-size:12px;flex-wrap:wrap}.dgl .dgn{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--hi)}.dgl b{color:var(--g);font-weight:600}
 .dgl .dgu{color:var(--mute)}.dgl .dgx{margin-left:auto}
@@ -589,23 +618,23 @@ main{overflow-x:hidden}
 #wlist .row.tgrp{color:var(--dim)}#wlist .row.tgrp.me{color:var(--hi)}#wlist .row.sub{padding-left:18px}
 /* compact combat damage card */
 .mapp.fight .dmgp{gap:5px;overflow:hidden}
-.drow{grid-template-columns:24px minmax(0,1fr) 84px;gap:8px;padding:5px 8px;cursor:pointer}
-.drow .dic{width:24px;height:24px;border:0}.drow .dic svg.ic{width:18px;height:18px}
-.drow .dtx{display:flex;align-items:baseline;gap:7px;min-width:0;white-space:nowrap;overflow:hidden}
-.drow .dnl{display:inline-flex;align-items:baseline;gap:7px}.drow .dn{font-size:13px;font-weight:600}.drow .dsev{margin-left:0;vertical-align:1px}
-.drow .dd{font-size:11px;color:var(--txt);margin:0;overflow:hidden;text-overflow:ellipsis}
-.drow .dval{display:flex;flex-direction:column;align-items:flex-end;gap:3px}.drow .dval b{font-size:13px;color:var(--hi);font-weight:600}
-.drow .dbar{height:5px;width:100%}
-.dmore{font-size:11px;color:var(--a);padding:2px 8px;cursor:pointer}
+
+
+
+
+
+
+
+
 .dguns{padding:5px 8px;gap:3px}.dgl{align-items:center}.dgl .gdots{display:inline-flex;gap:3px}.gdots i{width:12px;height:7px}
-.dfoot{margin-top:auto;display:flex;flex-wrap:wrap;column-gap:14px;row-gap:2px;border-top:1px solid var(--line);padding-top:5px}
-.dfoot .dok,.dfoot .dloc{padding:0;border:0;margin:0;font-size:11px}
+
+
 #app:not(.portrait):not(.phone) .mapp.fight .dmgp{gap:8px}
-#app:not(.portrait):not(.phone) .drow{grid-template-columns:34px minmax(0,1fr) 110px;padding:11px 10px}
-#app:not(.portrait):not(.phone) .drow .dic{width:34px;height:34px}#app:not(.portrait):not(.phone) .drow .dic svg.ic{width:24px;height:24px}
-#app:not(.portrait):not(.phone) .drow .dtx{flex-direction:column;align-items:flex-start;gap:3px}
-#app:not(.portrait):not(.phone) .drow .dn{font-size:15px}#app:not(.portrait):not(.phone) .drow .dd{font-size:12px}
-#app:not(.portrait):not(.phone) .drow .dval b{font-size:16px}#app:not(.portrait):not(.phone) .drow .dbar{height:7px}
+
+
+
+
+
 #app:not(.portrait):not(.phone) .dguns{padding:9px 10px}#app:not(.portrait):not(.phone) .dgl .dgn{font-size:14px}
 #app:not(.portrait):not(.phone) .gdots i{width:16px;height:9px}
 .threat .chip.v{cursor:pointer;flex:none}
@@ -679,7 +708,7 @@ main{overflow-x:hidden}
 .btn.ro{opacity:.6;cursor:default}
 .sys .st.nd{color:var(--mute);border-color:var(--line);border-style:dashed}
 .defense svg.shipbig.bubble #fF,.defense svg.shipbig.bubble #fR,.defense svg.shipbig.bubble #fB,.defense svg.shipbig.bubble #fL{stroke-linecap:butt}
-.cls{font-size:9px;letter-spacing:.08em;padding:0 4px;border:1px solid;margin-left:4px}.clsH{color:#ff8a94;border-color:#7a2a33}.clsM{color:#ffcf8a;border-color:#7a5520}.clsL{color:#8cc9d6;border-color:#2b6b80}
+.cls{font-size:9px;letter-spacing:.08em;padding:0 4px;border:1px solid;margin-left:4px}
 .ctile.over{border-color:var(--r)}
 #suitPanel .kv b{font-size:12px}
 /* missions per type */
@@ -713,26 +742,26 @@ main{overflow-x:hidden}
 .need .nwhat{color:var(--dim);font-size:11px}
 .need.done{opacity:.55}
 /* alarm overlay: whole interface */
-#app.sdalarm{box-shadow:0 0 0 3px #ff2d43,0 0 60px rgba(255,45,67,.6)!important}
-#app.sdalarm::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:40;background:radial-gradient(ellipse at center,rgba(255,45,67,.14) 20%,rgba(255,45,67,.5) 100%);box-shadow:inset 0 0 0 4px rgba(255,45,67,.9),inset 0 0 80px rgba(255,45,67,.55);animation:sdpulse 1s infinite}
-#app.sdfinal::after{animation-duration:.4s}
-#app.sdboom::after{background:rgba(255,45,67,.45);animation:none}
+
+
+
+
 @keyframes sdpulse{0%,100%{opacity:.45}50%{opacity:1}}
-#app.sdalarm .panel{border-color:rgba(255,84,104,.7)!important;background-color:#1a0a10!important}
-#app.sdalarm .osb,#app.sdalarm .phtab{border-color:#ff2d43!important}
-#app.sdalarm .threat{background:#4a0d16!important;border-color:#ff2d43!important}
-#sdBanner{position:absolute;left:50%;top:44px;transform:translateX(-50%);z-index:45;display:flex;align-items:center;gap:16px;padding:8px 18px;background:rgba(40,4,10,.94);border:2px solid #ff2d43;box-shadow:0 0 30px rgba(255,45,67,.7);color:#fff}
-#sdBanner .sdl,#sdBanner .sdh{white-space:nowrap}
-#sdBanner .sdl{font-size:11px;letter-spacing:.18em;color:#ff8a94}
-#sdBanner .sdt{font-size:40px;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;line-height:1}
-#sdBanner .sdh{font-size:12px;color:#ffd3d8}
-#sdBanner .sdc{font:inherit;font-size:12px;letter-spacing:.14em;padding:10px 18px;min-height:40px;background:#ff2d43;color:#fff;border:0;cursor:pointer}
-#app.sdfinal #sdBanner .sdt{animation:sdblink .5s steps(2) infinite}
+
+
+
+
+
+
+
+
+
+
 @keyframes sdblink{50%{opacity:.25}}
 .btn.sdbtn{background:linear-gradient(#a3122a,#5a0812)!important;border-color:#ff2d43!important;color:#fff!important;animation:sdpulse 1s infinite}
 .btn.sdbtn small{color:#fff!important;font-size:12px!important;font-weight:700}
-#app.phone #sdBanner{top:34px;width:calc(100% - 20px);justify-content:space-between;padding:6px 10px;gap:8px}
-#app.phone #sdBanner .sdt{font-size:30px}#app.phone #sdBanner .sdh{display:none}
+
+
 @media (prefers-reduced-motion:reduce){#app.sdalarm::after,.btn.sdbtn,#app.sdfinal #sdBanner .sdt{animation:none}}
 /* touch: small header controls get a bigger invisible hit area */
 .sysbtn,.mapmodes button,.mapbtn,.phmhead button,.ph .r[data-go]{position:relative}
@@ -766,24 +795,14 @@ main{overflow-x:hidden}
 #toasts.instrip .toast>div{display:flex;gap:8px;align-items:baseline;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #toasts.instrip .toast .tl{flex:none}
 #app.phone #toasts,#app.phone #bellPanel{left:8px;right:8px;width:auto;top:34px}
-#app.sdalarm #toasts{top:122px}
+
 @media (prefers-reduced-motion:reduce){.toast,.toast.out{animation:none}}
 /* MAIN landscape: map | defense | flight, each full height */
 #app:not(.onfoot):not(.portrait):not(.phone) .hero{grid-template-columns:minmax(0,1.25fr) minmax(0,2fr)}
 #app:not(.onfoot):not(.portrait):not(.phone) .sidecol.seat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 #app:not(.onfoot):not(.portrait):not(.phone) .sidecol.seat>.panel{min-height:0}
 /* flight instruments */
-.flight .frow .vsi{font-size:13px;color:var(--hi);font-weight:700}.flight .frow .vsi.dn{color:#ffb347}.flight .frow .vsi.na{color:var(--mute);font-weight:400}
-.hdg{position:relative;height:30px;margin:6px 0 4px;border:1px solid var(--line);background:#081820;overflow:hidden}
-.hdg span{position:absolute;top:4px;transform:translateX(-50%);font-size:10px;color:var(--dim);letter-spacing:.06em}
-.hdg span.c{color:#ffcf8a}
-.hdg i{position:absolute;bottom:0;width:1px;height:6px;background:#2b6b80}
-.hdg b{position:absolute;left:50%;top:0;bottom:0;width:46px;transform:translateX(-50%);border:1px solid var(--c);background:rgba(8,24,32,.95);color:var(--hi);font-size:13px;display:flex;align-items:center;justify-content:center}
-.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-.fgrid .kv{margin:5px 0 2px}
 .flight .ph.sub{margin:10px 0 0;font-size:9px}
-.flight .pchips{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:5px}
-.pc.en{border-style:solid;color:#8cc9d6;border-color:#2b6b80}
 .setgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
 .setgrid .sh{grid-column:1/-1;font-size:9px;letter-spacing:.16em;color:var(--dim);margin-top:6px}
 .setgrid .sr{display:flex;justify-content:space-between;font-size:12px;color:var(--txt);padding:3px 0;border-bottom:1px solid rgba(31,76,94,.35)}
@@ -794,6 +813,13 @@ main{overflow-x:hidden}
 #app:not(.portrait):not(.phone) #page-sys>.two{grid-column:1;grid-row:1;grid-template-columns:1fr!important}
 #app:not(.portrait):not(.phone) #page-sys>.sysweap{grid-column:1;grid-row:2}
 #app:not(.portrait):not(.phone) #page-sys>.syspanel{grid-column:2;grid-row:1/4}
+#netPanel{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.netg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px;margin-top:8px}
+.netg .ek{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.netg .ek b{color:var(--hi)}.netg .ek b.bad{color:#ff8a94}.netg .ek b.warn{color:var(--a)}
+.netg.nets{grid-template-columns:1fr 1fr}
+.netg small{font-size:.62em;color:var(--dim);font-weight:400}
+.netp{display:flex;align-items:center;gap:8px;margin-top:8px}.netp svg{flex:1;height:34px;min-width:0}
 #app:not(.portrait):not(.phone) #page-sys>.setpanel{grid-column:1;grid-row:3}
 #wlist .row{flex-wrap:wrap;row-gap:4px}#wlist .row .r{margin-left:auto}#wlist .gdots{flex-wrap:wrap;min-width:0}
 #app:not(.portrait):not(.phone).gunner #page-sys>.syspanel{grid-row:1/4}
@@ -813,12 +839,6 @@ main{overflow-x:hidden}
 /* MAIN landscape, seated: damage | defense | flight, then mission | you & outside, flight runs full height */
 #app:not(.onfoot) .sumrow>.oldyou{display:none!important}
 #app.onfoot .envcard{display:none!important}
-.spdo{position:relative;margin:0 auto;width:100%;max-width:230px}
-.spdl{display:flex;justify-content:center;gap:12px;font-size:10px;letter-spacing:.06em;margin-top:2px}
-.spdo svg{display:block;width:100%;height:auto}
-.spdc{position:absolute;left:0;right:0;top:52%;transform:translateY(-50%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:0}
-.spdc .big{font-size:34px;line-height:1}.spdc .vsi{font-size:12px;margin-top:2px}
-.fstate,.shipstate{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
 .fs{font-size:9px;letter-spacing:.1em;padding:3px 7px;border:1px solid var(--line);color:var(--dim)}
 .fs.on{color:var(--g);border-color:#1d5a3b;background:rgba(91,230,154,.08)}.fs.mm{color:var(--c);border-color:var(--c2);background:#0f2f3a}
 .shipid{margin:-4px 0 2px;letter-spacing:.06em}
@@ -886,13 +906,13 @@ main{overflow-x:hidden}
 .bar.a i{background:var(--a);box-shadow:none}.bar.r i{background:var(--r)}.bar.g i{background:var(--g)}
 .kv{display:flex;align-items:baseline;justify-content:space-between;margin:9px 0 4px;font-size:11px;color:var(--dim);letter-spacing:.06em}
 .kv b{font-weight:600;color:var(--hi);font-size:13px;letter-spacing:0}
-.def{display:grid;grid-template-columns:1fr;gap:4px}
+
 .pips{display:flex;justify-content:space-around;align-items:flex-end;height:96px;padding-top:4px}
-.pip{display:flex;flex-direction:column-reverse;gap:3px;align-items:center}
-.pip i{display:block;width:18px;height:8px;background:#0f2a33;border:1px solid var(--line)}
-.pip i.f{background:var(--c);border-color:var(--c);box-shadow:0 0 5px var(--c)}
-.pip i.off{opacity:.25}
-.pip span{font-size:10px;color:var(--dim);margin-top:4px;letter-spacing:.08em}
+
+
+
+
+
 
 /* deck */
 .deck{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
@@ -901,9 +921,9 @@ main{overflow-x:hidden}
 .btn small{font-size:9px;letter-spacing:.02em;color:var(--dim)}
 .btn.lit{background:linear-gradient(#1f6b52,#0e3a2c);border-color:var(--g);color:#d8ffea;box-shadow:inset 0 0 12px rgba(91,230,154,.45)}
 .btn.lit small{color:#9fe8c4}
-.btn.nw{opacity:.55}.btn.nw small{color:var(--dim)}
+
 .btn.guard{background:repeating-linear-gradient(45deg,#3a2a08 0 8px,#1a1404 8px 16px);border-color:var(--a);color:var(--a)}
-.btn.armed{background:linear-gradient(#6b1f2a,#3a0e14);border-color:var(--r);color:#fff;box-shadow:0 0 14px var(--r);animation:pulse .8s infinite alternate}
+
 @keyframes pulse{to{box-shadow:0 0 4px var(--r)}}
 .btn.flash{animation:flash .35s}
 @keyframes flash{50%{background:#5bd1e6;color:#000}}
@@ -943,7 +963,7 @@ main{overflow-x:hidden}
 #app.phone,#app.portrait{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;padding:8px}
 #app.phone .threat,#app.portrait .threat{grid-column:1;font-size:11px;gap:6px;overflow:hidden;white-space:nowrap}
 #app.phone .threat .long,#app.portrait .threat .long{display:none}
-#app.phone .demo,#app.portrait .demo{margin-left:auto}
+
 #app.phone .threat .clock,#app.portrait .threat .clock{display:none}
 #app.phone .rail,#app.portrait .rail{grid-row:2;order:0;margin-bottom:8px}
 #app.phone .rail .feedbox,#app.portrait .rail .feedbox{display:none}
@@ -953,16 +973,16 @@ main{overflow-x:hidden}
 #app.phone main,#app.portrait main{grid-row:3}
 #app.phone .bezel,#app.portrait .bezel{grid-row:4;display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:8px}
 #app.phone .osb,#app.portrait .osb{padding:7px 0 5px;font-size:9px}
-#app.phone .shipgrid,#app.portrait .shipgrid{grid-template-columns:1fr 1fr}
-#app.phone .shipgrid .pwr,#app.portrait .shipgrid .pwr{display:none}
-#app.phone .shipgrid .defense,#app.portrait .shipgrid .defense{grid-row:1;grid-column:1/3}
+
+
+
 #app.phone .ann,#app.portrait .ann{grid-template-columns:repeat(5,1fr)}
 #app.phone .deck,#app.portrait .deck{grid-template-columns:repeat(4,1fr)}
 #app.phone .big,#app.portrait .big{font-size:32px}
 #app.phone .vit,#app.portrait .vit{grid-template-columns:1fr}
 #app.phone .two,#app.portrait .two{grid-template-columns:1fr !important}
 #app.phone #page-feed.on ~ * {}
-.hideonrail{}
+
 #app.feedpage .rail{display:none}
 #app.feedpage{grid-template-columns:76px 1fr}
 #app.feedpage .threat{grid-column:1/3}
@@ -1061,27 +1081,8 @@ main{overflow-x:hidden}
 #app.onfoot.portrait:not(.phone) #page-ship .deck.foot{grid-column:1/3!important;grid-row:5!important}
 .bodycard .lamps{display:flex;flex-wrap:wrap;gap:5px}
 .lmp.o{color:#ffc9a3;border-color:#ff8a3d;background:rgba(255,138,61,.18);box-shadow:0 0 9px rgba(255,138,61,.4)}
-.bmid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:10px}
 .bfigw{min-height:0;display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at 50% 55%,rgba(91,209,230,.08),transparent 65%)}
 .bfigw svg.bfig{height:100%;width:auto;max-width:100%;max-height:340px}
-.blist{display:flex;flex-direction:column;gap:4px;min-width:0;min-height:0;overflow:hidden}
-.bsec{font-size:9px;letter-spacing:.18em;color:var(--dim);display:flex;justify-content:space-between;gap:6px;margin-top:2px}.bsec em{font-style:normal;color:var(--c);letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bslot{display:flex;gap:7px;align-items:center;padding:3px 7px 3px 3px;background:linear-gradient(90deg,rgba(18,55,68,.7),rgba(8,25,35,.6));border:1px solid #2b6b80;min-width:0;flex:none}
-.bslot .sic{width:24px;height:24px;flex:none;display:grid;place-items:center;border:1px solid var(--line);background:#071a22;color:var(--c)}.bslot .sic svg.ic{width:15px;height:15px}
-.bslot .stx{min-width:0;flex:1;display:flex;flex-direction:column}.bslot .sl{font-size:9px;letter-spacing:.14em;color:var(--dim);display:flex;gap:5px;align-items:center}
-.bslot .sn{font-size:11.5px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bslot.inj{border-color:var(--ic);background:linear-gradient(90deg,color-mix(in srgb,var(--ic) 18%,transparent),rgba(8,25,35,.6))}.bslot.inj .sic{color:var(--ic);border-color:var(--ic)}
-.bslot .cls{margin-left:0;font-size:8.5px}.bslot .ichip{font-size:8.5px;padding:0 4px}
-.bgrp{display:flex;flex-direction:column;gap:4px;min-width:0}
-#app.onfoot.portrait:not(.phone) .bmid{grid-template-columns:minmax(0,.55fr) minmax(0,1.45fr)}
-#app.onfoot.portrait:not(.phone) .blist{flex-direction:row;gap:8px}#app.onfoot.portrait:not(.phone) .bgrp{flex:1}
-.bcnts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:2px}
-.bcnt{display:flex;flex-direction:column;align-items:center;padding:3px 2px;border:1px solid var(--line);background:rgba(0,0,0,.3)}
-.bcnt i{font-style:normal;font-size:8.5px;letter-spacing:.12em;color:var(--dim)}.bcnt b{font:700 15px ui-monospace,Consolas,monospace;color:var(--hi)}.bcnt small{font-size:9px;color:var(--mute)}
-.bcnt.w{border-color:var(--a)}.bcnt.w b{color:var(--a)}
-.bfoot{display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid var(--line);padding-top:5px}
-.bfoot i{display:block;font-style:normal;font-size:8.5px;letter-spacing:.16em;color:#9fd2de}.bfoot b{font:700 20px ui-monospace,Consolas,monospace}
-.bfoot .r{text-align:right}.bfoot .r b{font-family:inherit;font-size:13px;font-weight:600;color:var(--hi)}
 /* last ship: silhouette */
 .lssil{display:none}
 #app.onfoot:not(.phone) .lastship{opacity:1;border-style:solid}
@@ -1222,9 +1223,9 @@ main{overflow-x:hidden}
 .cv .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}.cv .chips span{font-size:8.5px;letter-spacing:.1em;padding:3px 6px;border:1px solid #22343a;color:var(--dim)}.cv .chips span.on{color:var(--c);border-color:var(--c2)}
 .cmx{display:flex;justify-content:space-between;align-items:baseline;padding:3px 10px;background:rgba(0,0,0,.3);border:1px solid var(--line)}.cmx span{font-size:10px;letter-spacing:.16em;color:var(--dim)}
 .cmx b{font:700 24px ui-monospace,Consolas,monospace;color:var(--hi)}.cmx b.lo{color:var(--a)}
-.msl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.msl i{height:20px;border:1px solid var(--c2);background:linear-gradient(#0f2f3a,#081a20);clip-path:polygon(50% 0,100% 30%,100% 100%,0 100%,0 30%)}
-.note2{font-size:9.5px;color:var(--mute)}
-.clog{grid-area:log;gap:16px;align-items:center;font-size:11px;color:#9fb3ba;border-top:1px solid var(--line);padding-top:6px;white-space:nowrap;overflow:hidden}.clog b{color:var(--hi)}.clog .kc{margin-left:auto}
+
+
+.clog{grid-area:log;gap:16px;align-items:center;font-size:11px;color:#9fb3ba;border-top:1px solid var(--line);padding-top:6px;white-space:nowrap;overflow:hidden}.clog b{color:var(--hi)}
 .mapback{font:inherit;font-size:10px;letter-spacing:.14em;color:var(--c);background:linear-gradient(#123744,#0a2129);border:1px solid var(--c2);padding:4px 10px;border-radius:3px;cursor:pointer;position:relative}
 .mapback::after{content:"";position:absolute;inset:-8px -4px}
 #app.cview.portrait .clog{flex-wrap:wrap;white-space:normal;row-gap:4px}#app.cview.portrait .clog>span{white-space:nowrap}
@@ -1244,7 +1245,7 @@ body{background:#07090a!important}
  background:radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 0 0/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 100% 0/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 0 100%/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 100% 100%/8px 8px no-repeat}
 .panel::after,.phglance::after,.phmap::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:3px;z-index:2;
  background:linear-gradient(128deg,rgba(255,255,255,.05) 0,rgba(255,255,255,0) 30%),repeating-linear-gradient(0deg,rgba(0,0,0,.1) 0 1px,transparent 1px 3px)}
-#app.sdalarm .panel{box-shadow:0 0 0 4px #3a1218,0 0 0 5px #ff2d43,inset 0 0 22px rgba(0,0,0,.7)!important}
+
 .threat{border-radius:3px;border:1px solid #000!important;background:#0e0b0c!important;box-shadow:0 0 0 4px #1b2327,0 0 0 5px #3c474d,inset 0 0 14px rgba(0,0,0,.8)}
 .threat.hot{background:linear-gradient(90deg,#2a0b12,#120a0c)!important}
 .threat .chip.r,.threat .chip.r.v{background:linear-gradient(rgba(255,84,104,.26),rgba(120,16,30,.32))!important;border:1px solid #ff5468!important;color:#ffb3bb!important;border-radius:2px;box-shadow:0 0 10px rgba(255,84,104,.45),inset 0 0 8px rgba(255,84,104,.25)!important;text-shadow:0 0 6px rgba(255,84,104,.6)}
@@ -1263,7 +1264,7 @@ body{background:#07090a!important}
 .btn.guard{color:#ffe3b0!important;background:repeating-linear-gradient(135deg,rgba(214,160,20,.5) 0 7px,rgba(16,16,16,.92) 7px 14px),linear-gradient(#2c363b,#12181b)!important;box-shadow:0 3px 0 #050708,0 0 0 2px #4a3a10,inset 0 1px 0 rgba(255,255,255,.1)!important}
 .btn.guard .bl,.btn.guard small{position:relative;z-index:1;padding:1px 5px;white-space:normal;text-align:center;max-width:100%;border-radius:2px;background:rgba(8,10,11,.92);color:#ffd89a!important}
 .btn.guard svg.ic{position:relative;z-index:1;background:rgba(8,10,11,.85);border-radius:3px;padding:2px}
-.btn.armed{background:linear-gradient(#6b1f2a,#3a0e14)!important;color:#fff!important;box-shadow:0 0 14px var(--r)!important}
+
 /* deck keys: 2 s hold fills from the left, pending states after a press */
 .btn.split.ping .seg{gap:2px}.btn.split.ping .seg.on{background:linear-gradient(#5a4210,#2a1d06);color:#ffe2a8;box-shadow:inset 0 0 10px rgba(255,179,71,.45)}
 /* danger keys: striped cover; open = red, CONFIRM; during a self-destruct the key is CANCEL */
@@ -1421,8 +1422,8 @@ SLATE_BODY = r"""
       <div class="fstate" id="fstate"></div>
       <div class="hdg" id="hdg"></div>
       <div class="fgrid">
-       <div class="kv">ALT <b id="alt">—</b></div><div class="kv">G <b><span id="g">—</span><span class="unit" id="gmax"></span></b></div>
-       <div class="kv">GROUND <b id="agl">—</b></div><div class="kv">AIR <b id="atm">—</b></div>
+       <div class="kv">SEA <b id="alt">—</b></div><div class="kv">G <b><span id="g">—</span><span class="unit" id="gmax"></span></b></div>
+       <div class="kv">GND <b id="agl">—</b></div><div class="kv">AIR <b id="atm">—</b></div>
       </div>
       <div class="fbars">
        <div><div class="kv">H₂ <b id="h2t">—</b></div><div class="bar"><i id="h2" style="width:0"></i></div></div>
@@ -1454,7 +1455,7 @@ SLATE_BODY = r"""
       <div>
        <div class="unit">OXYGEN · EVA</div>
        <div class="o2big" id="o2v">—</div>
-       <div class="o2left">about <b id="o2t">—</b> left at this rate</div>
+       <div class="o2left">EST. <b id="o2t">—</b> REMAINING</div>
        <div class="unit" style="margin-top:4px" id="o2env"></div>
       </div>
      </div>
@@ -1477,7 +1478,7 @@ SLATE_BODY = r"""
     <div class="panel cut msncard" data-go="msn" style="cursor:pointer"></div>
     <div class="panel cut foot" data-go="ppl" style="cursor:pointer;grid-template-columns:1fr">
      <div class="ph">NEARBY</div>
-     <div id="mainNear"><div class="line unit">No ships destroyed nearby</div></div>
+     <div id="mainNear"><div class="line unit">NO SHIP LOSSES LOGGED</div></div>
     </div>
     <div class="panel cut seat envcard" data-go="you" style="cursor:pointer">
      <div class="ph">YOU<span class="r hrx">—</span></div>
@@ -1502,23 +1503,24 @@ SLATE_BODY = r"""
   <section class="page" id="page-sys">
    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <div class="panel cut">
-     <div class="ph">POWER<span class="r" id="pgNote">tap to switch</span></div>
+     <div class="ph">POWER<span class="r" id="pgNote">TAP · ON / OFF</span></div>
      <div class="deck" id="pgroups"></div>
-     <div class="unit" style="margin-top:10px">On or off per group. No pip levels in the game data.</div>
+     <div class="unit" style="margin-top:10px">ON / OFF PER GROUP · NO PIP DATA</div>
     </div>
     <div class="panel cut" id="cmPanel"></div>
    </div>
    <div class="panel cut list sysweap">
-    <div class="ph">WEAPONS<span class="r">live from telemetry</span></div>
+    <div class="ph">WEAPONS<span class="r">LIVE</span></div>
     <div id="wlist"></div>
    </div>
    <div class="panel cut syspanel">
     <div class="ph" id="sysHead">SYSTEMS</div>
     <div class="sysgrid" id="sysgrid"></div>
     <div class="unit" id="sysNote" style="margin-top:8px"></div>
+    <div id="netPanel"></div>
    </div>
    <div class="panel cut pilotonly setpanel">
-    <div class="ph">SETTINGS<span class="r">from the game · change them in game</span></div>
+    <div class="ph">SETTINGS<span class="r">READ ONLY</span></div>
     <div class="setgrid" id="setgrid"></div>
    </div>
   </section>
@@ -1532,7 +1534,7 @@ SLATE_BODY = r"""
   <!-- FEED -->
   <section class="page" id="page-feed">
    <div class="panel cut">
-    <div class="ph">ANSWER IN GAME<span class="r">closes itself when the log shows the answer</span></div>
+    <div class="ph">ANSWER IN GAME<span class="r">CLEARS ON RESPONSE</span></div>
     <div id="needFull"></div>
    </div>
    <div class="panel cut scrolls" style="flex:1;min-height:0;overflow:auto">
@@ -1547,7 +1549,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-nav">
    <div class="navgrid">
     <div class="panel cut mapp navmapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button></span><span class="r">tap a planet for LOCAL</span></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
      <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 30 440 310" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
     </div>
     <div class="navside">
@@ -1561,7 +1563,7 @@ SLATE_BODY = r"""
      <div class="panel cut list" id="navParty"></div>
           <div class="panel cut list">
       <div class="ph">LAST STOPS</div>
-      <div id="navStops"><div class="row unit">No places yet</div></div>
+      <div id="navStops"><div class="row unit">NO PLACES LOGGED</div></div>
      </div>
     </div>
    </div>
@@ -1575,7 +1577,7 @@ SLATE_BODY = r"""
    </div>
    <div class="panel cut list pplships scrolls" id="pplShips"></div>
    <div class="panel cut list">
-    <div class="ph">THIS SESSION<span class="r">from the game log</span></div>
+    <div class="ph">THIS SESSION<span class="r">SOURCE · GAME LOG</span></div>
     <div class="stiles pplsess"><div class="stile"><span class="sti"><svg class="ic"><use href="#i-kill"/></svg></span><span class="stl">SHIPS YOU DESTROYED</span><b id="pDst">—</b></div><div class="stile"><span class="sti"><svg class="ic"><use href="#i-skull"/></svg></span><span class="stl">LAST KILLED BY</span><b id="pDead">—</b></div><div class="stile"><span class="sti"><svg class="ic"><use href="#i-downed"/></svg></span><span class="stl">INCAPACITATED</span><b id="pDown">—</b></div></div>
    </div>
   </section>
@@ -1584,7 +1586,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-you">
    <div class="youtop">
     <div class="panel cut doll">
-     <div class="ph">LOADOUT · BODY<span class="r">gear from Game.log · injuries from HUD notices</span></div>
+     <div class="ph">LOADOUT · BODY<span class="r">SOURCE · GAME LOG, HUD</span></div>
      <div class="dollgrid">
       <div class="slots left" id="slotsL"></div>
       <div class="dollfig" id="dollFig"></div>
@@ -1616,7 +1618,7 @@ SLATE_BODY = r"""
  </aside>
 </div>
 
-<div id="waitPanel" class="waitp"><b>Waiting for the game</b><span>Start Star Citizen with telemetry on. This page updates by itself.</span></div>
+<div id="waitPanel" class="waitp"><b>STANDBY · NO GAME LINK</b><span>Start Star Citizen with Game Telemetry on.</span></div>
 """
 
 SLATE_JS = r"""
@@ -1630,14 +1632,6 @@ function hitHot(){return !!(MODEL&&MODEL.ship)&&Date.now()<HITUNTIL}
 let combat=false, phone=false, foot=false, tablet=false, rot='land', hrNow=null, seat='pilot', lastSeat='pilot';
 let lowVit=false;
 const VIT=()=>{const v=MODEL.vitals,e=MODEL.env,r=x=>x==null?NaN:Math.round(x);return {intox:v.intox==null?NaN:v.intox,hp:r(v.hp),o2:r(v.o2),food:r(v.food),water:r(v.water),temp:v.temp==null?NaN:+v.temp.toFixed(1),hr:r(v.hr),rad:e.rad==null?NaN:e.rad,air:e.breathable==null?null:e.breathable!==false}};
-function setSeat(s){
- if(s===seat)return;
- const words={pilot:'Sat in pilot seat',gunner:'Sat in gunner seat',foot:'Left the seat',eva:'Started EVA'};
- const icon={pilot:'t-ship',gunner:'i-hail',foot:'t-you',eva:'v-o2'};
- lastSeat=seat; seat=s; foot=(s==='foot'||s==='eva'); if(foot)combat=false;
- app.classList.add('morph'); setTimeout(()=>app.classList.remove('morph'),450);
- render();
-}
 
 function gunList(){
  const g=weapons;
@@ -1649,78 +1643,9 @@ function gunList(){
 /* outside and suit readings; null when the game sent nothing */
 const fu=(v,d,u)=>v==null||!isFinite(v)?'—':(+v).toFixed(d)+(u||'');
 function footEnv(){const e=MODEL.env,v=MODEL.vitals;return {breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:+v.pressure.toFixed(2),grav:v.gravity==null?null:v.gravity}}
-function bodyCard(){const el=$('#bodyCard');if(!el||!foot)return;
- const s=INJ(),L=LIVESET(),sh={h:'HEAD',t:'TORSO',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},word={min:'MINOR',mod:'MODERATE',sev:'SEVERE'},lc={min:'a',mod:'o',sev:'r'},cc={min:'#ffb347',mod:'#ff8a3d',sev:'#ff5468'};
- const hurt=Object.keys(sh).filter(k=>s[k]&&s[k]!=='ok'),rk={sev:0,mod:1,min:2};hurt.sort((a,b)=>rk[s[a]]-rk[s[b]]);
- const lamps=hurt.map(k=>`<span class="lmp ${lc[s[k]]}">${sh[k]} · ${word[s[k]]}</span>`).join('')+`<span class="lmp g">${hurt.length?'REST OK':'NO INJURIES'}</span>`;
- const worst=(...ks)=>ks.map(k=>s[k]).filter(v=>v&&v!=='ok').sort((a,b)=>rk[a]-rk[b])[0];
- const row=(icon,lab,name,extra='',val='',inj)=>`<div class="bslot${inj?' inj':''}"${inj?` style="--ic:${cc[inj]}"`:''}><span class="sic">${ic(icon)}</span><span class="stx"><span class="sl">${lab}${extra}</span><span class="sn">${esc(name)}</span></span>${val}</div>`;
- const armor=[['helmet','s-helmet','HELMET',['h']],['core','s-core','CORE',['t']],['arms','s-arms','ARMS',['la','ra']],['legs','s-legs','LEGS',['ll','rl']]].map(([k,icn,lab,ps])=>{const x=G(L[k]),w=worst(...ps);
-  return row(icn,lab,x?x[0]:'none worn',(x&&x[2]?`<span class="cls cls${x[2]}">${x[2]}</span>`:'')+(w?`<span class="ichip" style="border-color:${cc[w]};color:${cc[w]}">${word[w]}</span>`:''),'',w)}).join('');
- const gear=(L.hand?row('s-tool','IN HAND',L.hand[0],'','',null):'')+(Object.entries(L.w).slice(0,3).map(([slot,w])=>row('i-weapon',slot.toUpperCase(),w[0])).join('')||(L.hand?'':'<div class="unit">No weapons in the log yet</div>'));
- const S=gearSlots(),cnt=(lab,v,max,warn)=>`<span class="bcnt${warn?' w':''}"><i>${lab}</i><b>${v==null?'—':v}</b>${max?`<small>/ ${max}</small>`:''}</span>`;
- const fig=bodySvg(s,'bfig',{fill:v=>v==='ok'?'#0f2a33':cc[v]+'88',stroke:v=>v==='ok'?'#5be69a':cc[v],sw:2,glow:true});
- const v=VIT(),R=suitRating();
- el.innerHTML=`<div class="ph">BODY<span class="r">${seat==='eva'?'EVA · outside the '+esc(SH().short):'on foot'}</span></div>
-  <div class="lamps">${lamps}</div>
-  <div class="bmid"><div class="bfigw">${fig}</div><div class="blist">
-   <div class="bgrp"><div class="bsec">ARMOR<em>${esc(L.label)}</em></div>${armor}</div>
-   <div class="bgrp"><div class="bsec">GEAR<em>from Game.log</em></div>${gear}
-   <div class="bcnts">${cnt('MAGS',L.mag,S.mag)}${cnt('MEDPENS',L.med,S.med,L.med===0)}${cnt('OXYPENS',L.oxy,S.oxy,seat==='eva'&&L.oxy===0)}</div></div>
-  </div></div>
-  <div class="bfoot"><span><i>HEALTH</i><b style="color:${v.hp<40?'#ff5468':v.hp<60?'#ffb347':'#5be69a'}">${isNaN(v.hp)?'—':v.hp+'%'}</b></span><span class="r"><i>SUIT RATED</i><b>${R.tmin==null?'—':R.tmin+' to '+R.tmax+' °C'}</b></span></div>`}
-function suitHud(){const el=document.getElementById('suitsvg');if(!el||!el.getClientRects().length)return;
- const bb=el.getBoundingClientRect(),HV=Math.max(800,Math.round(300*bb.height/Math.max(1,bb.width))),GP=(HV-800)/4;el.setAttribute('viewBox',`0 0 300 ${HV}`);
- const C={bg:'#03121a',c:'#5bd1e6',c2:'#2b6b80',g:'#5be69a',a:'#ffb347',r:'#ff5468',dim:'#7aa3ae',line:'#1f4c5e',hi:'#eafcff',mute:'#4f6f78'};
- const NS=(t,a,txt)=>{let q=`<${t}`;for(const k in a)q+=` ${k}="${a[k]}"`;return q+(txt!==undefined?`>${txt}</${t}>`:'/>')};
- const T=(x,y,t,o={})=>NS('text',{x,y,'font-size':o.s||10,fill:o.f||C.dim,'text-anchor':o.a||'middle','font-weight':o.w||400,'letter-spacing':o.ls||0,'font-family':o.m?'ui-monospace,Consolas,monospace':'inherit'},t);
- const P=(cx,cy,r,a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];
- const ARC=(cx,cy,r,a0,a1)=>{const[x0,y0]=P(cx,cy,r,a0),[x1,y1]=P(cx,cy,r,a1);return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
- const glow=c=>`style="filter:drop-shadow(0 0 4px ${c})"`,fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
- const box=(x,y,w,l,val,unit,col,sc)=>{let q=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
-  const sx=x+6,sw=w-12,sy=y+55;q+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)q+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?q:q+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
- const tank=(x,y,w,h,lab,f,col,txt)=>{let q=NS('rect',{x,y,width:w,height:h,rx:w/2,fill:'url(#sTank)',stroke:C.line,'stroke-width':1.5});
-  q+=`<rect x="${x+4}" y="${(y+4+(h-8)*(1-f)).toFixed(1)}" width="${w-8}" height="${((h-8)*f).toFixed(1)}" rx="${(w-8)/2}" fill="${col}" opacity=".85" ${glow(col)}/>`;
-  for(let i=1;i<4;i++)q+=NS('line',{x1:x+w,y1:y+h*i/4,x2:x+w+5,y2:y+h*i/4,stroke:C.mute});return q+T(x+w/2,y+h+14,lab,{s:8.5,ls:'.16em'})+T(x+w/2,y+h+28,txt,{s:12,f:C.hi,w:700,m:1})};
- const lamp=(x,y,w,t,st)=>{const S={g:['#5be69a','#0e2c1e'],a:['#ffb347','#3a2a0c'],r:['#ff5468','#3a0c14'],o:['#4f6f78','#0a161b']}[st];return NS('rect',{x,y,width:w,height:19,rx:2,fill:S[1],stroke:S[0],'stroke-opacity':st==='o'?.4:.9})+T(x+w/2,y+13,t,{s:8.5,f:S[0],w:700,ls:'.06em'})};
- const v=VIT(),E=footEnv(),R=suitRating(),eva=seat==='eva';
- let o=`<defs><linearGradient id="sTank" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a2a33"/><stop offset=".5" stop-color="#103a46"/><stop offset="1" stop-color="#0a2a33"/></linearGradient><radialGradient id="sFace"><stop offset="0" stop-color="#0b2430"/><stop offset="1" stop-color="#061219"/></radialGradient></defs>`;
- o+=T(6,14,'SUIT',{a:'start',s:9,ls:'.16em'})+T(294,14,LIVESET().label,{a:'end',s:9});
- // O2 dial, built like the speed dial
- const V=v.o2,cx=150,cy=146,R0=104,A0=135,A1=405,ang=p=>A0+(A1-A0)*p/100;
- o+=NS('circle',{cx,cy,r:R0+14,fill:'url(#sFace)',stroke:C.line});
- o+=NS('path',{d:ARC(cx,cy,R0,A0,ang(10)),stroke:'#4a1018','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R0,ang(10),ang(25)),stroke:'#3a2e10','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R0,ang(25),A1),stroke:'#12404d','stroke-width':9,fill:'none'});
- const vc=V<=10?C.r:V<=25?C.a:eva?C.a:C.c;if(V>0)o+=`<path d="${ARC(cx,cy,R0,A0,Math.max(A0+.5,ang(V)-.01))}" stroke="${vc}" stroke-width="9" fill="none" ${glow(vc)}/>`;
- for(let p=0;p<=100;p+=5){const a=ang(p),mj=p%25===0,[x0,y0]=P(cx,cy,R0-8,a),[x1,y1]=P(cx,cy,R0-(mj?20:14),a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:mj?C.hi:C.c2,'stroke-width':mj?1.6:1});if(mj){const[lx,ly]=P(cx,cy,R0-32,a);o+=T(lx,ly+3.5,p,{s:9,m:1})}}
- for(const[p,l,c] of [[10,'CRIT',C.r],[25,'LOW',C.a]]){const a=ang(p),[x0,y0]=P(cx,cy,R0+6,a),[x1,y1]=P(cx,cy,R0-6,a),[lx,ly]=P(cx,cy,R0+20,a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:c,'stroke-width':2.5})+T(lx,ly+3,l,{f:c,s:8.5,w:700})}
- {const[nx,ny]=P(cx,cy,R0-4,ang(V)),[bx,by]=P(cx,cy,-14,ang(V));o+=`<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${C.hi}" stroke-width="3" stroke-linecap="round" ${glow(C.c)}/>`+NS('circle',{cx,cy,r:5,fill:'#0b2430',stroke:C.c,'stroke-width':2})}
- const mins=o2Mins();
- o+=T(cx,cy-36,'O₂',{s:10,ls:'.16em'})+T(cx,cy+60,V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+78,'% suit oxygen',{s:9,ls:'.16em'})+T(cx,cy+100,eva&&mins!=null?`≈ ${mins} min left at this rate`:'',{s:9,f:eva?(V<=25?C.r:C.a):C.dim});
- // outside
- const Y1=272+GP;o+=NS('line',{x1:6,y1:Y1,x2:294,y2:Y1,stroke:C.line})+T(6,Y1+16,'OUTSIDE',{a:'start',s:9,ls:'.16em'})+NS('rect',{id:'mkAir',x:70,y:Y1+3,width:224,height:19,fill:'none'});
- const tin=R.tmin==null||E.temp==null||E.temp>=R.tmin&&E.temp<=R.tmax,z=t=>fr(t,-250,150);
- o+=box(6,Y1+24,92,'TEMP',E.temp==null?'—':E.temp,'°C',E.temp==null?C.mute:tin?C.hi:C.r,{v:E.temp==null?null:z(E.temp),z:[[0,z(R.tmin),'#4a1018'],[z(R.tmin),z(R.tmax),'#12404d'],[z(R.tmax),1,'#4a1018']]})
-  +box(104,Y1+24,92,'PRESS',fu(E.press,2),'atm',E.press==null?C.mute:E.press<.5?C.a:C.hi,{v:E.press==null?null:fr(E.press,0,2),z:[[0,.25,'#3a2e10'],[.25,1,'#12404d']]})
-  +box(202,Y1+24,92,'GRAV',fu(E.grav,1),'g',E.grav==null?C.mute:C.hi,{v:E.grav==null?null:fr(E.grav,0,2),z:[[0,1,'#12404d']]});
- // body
- const Y2=372+2*GP;o+=NS('line',{x1:6,y1:Y2,x2:294,y2:Y2,stroke:C.line})+T(6,Y2+16,'BODY',{a:'start',s:9,ls:'.16em'});
- const tc=p=>p<20?C.r:p<45?C.a:C.g;
- o+=tank(24,Y2+26,42,104,'FOOD',v.food/100,tc(v.food),v.food+'%')+tank(92,Y2+26,42,104,'WATER',v.water/100,tc(v.water),v.water+'%')+tank(160,Y2+26,42,104,'TEMP',fr(v.temp,34,40),C.c,v.temp+'°');
- o+=NS('rect',{x:222,y:Y2+26,width:72,height:132,fill:C.bg,stroke:C.line})+T(228,Y2+39,'HEART',{a:'start',s:8.5,ls:'.16em'});
- o+=NS('rect',{id:'mkHr',x:222,y:Y2+26,width:72,height:132,fill:'none'});
- 
- // status
- const Y3=548+3*GP;o+=NS('line',{x1:6,y1:Y3,x2:294,y2:Y3,stroke:C.line})+T(6,Y3+16,'STATUS',{a:'start',s:9,ls:'.16em'});
- const helm=E.breath===false||(E.press!=null&&E.press<.5)||!tin;
- const L=[[E.breath==null?'AIR —':E.breath?'AIR OK':'AIR NONE',E.breath==null?'o':E.breath?'g':'r'],[helm?'HELMET ON':'HELMET OFF',helm?(eva?'g':'a'):'o'],[E.temp==null||R.tmin==null?'TEMP —':tin?'TEMP OK':E.temp<R.tmin?'TOO COLD':'TOO HOT',E.temp==null||R.tmin==null?'o':tin?'g':'r'],
-  [isNaN(v.rad)?'RAD —':v.rad>1?'RAD HIGH':'RAD OK',isNaN(v.rad)?'o':v.rad>1?'a':'g'],[isNaN(v.intox)?'INTOX —':v.intox?'INTOX '+v.intox:'SOBER',isNaN(v.intox)?'o':v.intox?'a':'o'],[eva?'EVA':'ON FOOT',eva?'a':'g']];
- L.forEach((l,i)=>{o+=lamp(6+(i%3)*98,Y3+24+Math.floor(i/3)*25,90,l[0],l[1])});
- o+=box(6,Y3+80,140,'RADIATION',fu(v.rad,1),'REM/s',v.rad>1?C.a:isNaN(v.rad)?C.mute:C.hi,{v:isNaN(v.rad)?null:fr(v.rad,0,10),z:[[0,.5,'#12404d'],[.5,.8,'#3a2e10'],[.8,1,'#4a1018']]})
-  +box(152,Y3+80,142,'INTOX',isNaN(v.intox)?'—':v.intox,'level',v.intox?C.a:isNaN(v.intox)?C.mute:C.hi,{v:isNaN(v.intox)?null:fr(v.intox,0,5),z:[[0,.4,'#12404d'],[.4,1,'#3a2e10']]});
- // wallet: uec_balance from the actor state
- const Y4=724+4*GP;o+=NS('line',{x1:6,y1:Y4,x2:294,y2:Y4,stroke:C.line})+T(6,Y4+16,'WALLET',{a:'start',s:9,ls:'.16em'})+T(294,Y4+16,'live',{a:'end',s:9,f:C.g});
- o+=T(294,Y4+54,(MODEL.wallet!=null?Math.round(MODEL.wallet).toLocaleString('en-US'):'—'),{a:'end',s:26,f:C.hi,w:700,m:1})+T(6,Y4+54,'aUEC',{a:'start',s:10});
- el.innerHTML=o}
+/* replaced by the Kestrel redesign (sc_slate_k2) */
+function bodyCard(){}
+function suitHud(){}
 function lastShipSil(){const e=$('#lsSil');if(e&&!e.querySelector('canvas'))e.innerHTML=silo(shipK,96,64)}
 function o2(){
  if(seat!=='eva')return; const p=63, C=2*Math.PI*44, off=C*(1-p/100);
@@ -1744,14 +1669,14 @@ function vitBox(k,o={}){const v=VIT(),fr=(x,a,b)=>(x-a)/(b-a),eva=seat==='eva';
   case 'water':return vbox('WATER',v.water,'%',cOf(v.water,20,45),v.water/100,[[0,.2,ZR],[.2,.45,ZA],[.45,1,ZT]]);
   case 'temp':return vbox('BODY',v.temp,'°C',v.temp<35.5||v.temp>38.5?'#ffb347':'#eafcff',fr(v.temp,34,40),[[0,.25,ZA],[.25,.75,ZT],[.75,1,ZR]]);
   case 'hr':return vbox('HEART',v.hr,'bpm',v.hr>140?'#ff5468':v.hr>110?'#ffb347':'#eafcff',fr(v.hr,40,180),[[0,.43,ZT],[.43,.71,ZA],[.71,1,ZR]]);
-  case 'rad':return vbox('RADIATION',fu(v.rad,1),'REM/s',v.rad>5?'#ff5468':v.rad>1?'#ffb347':'#eafcff',v.rad/10,[[0,.1,ZT],[.1,.5,ZA],[.5,1,ZR]]);
+  case 'rad':return vbox('RADIATION',fu(v.rad,1),'REM/s',radCol(radNow()),Math.min(1,v.rad/radNow().max),radZones(ZT,ZA,ZR));
   case 'air':return vbox('AIR',v.air==null?'—':v.air?'OK':'NONE','',v.air==null?'#5f8a96':v.air?'#5be69a':'#ff5468',null,[[0,1,v.air?'#1d5a3b':v.air==null?ZT:ZR]]);
   case 'intox':return vbox('INTOX',v.intox,'level',v.intox?'#ffb347':'#eafcff',v.intox/5,[[0,.4,ZT],[.4,1,ZA]]);
  }}
 function rings(){
  const v=VIT();
  const mini=ring('v-hp','HEALTH',v.hp/100,v.hp+'%',lvl(v.hp))+ring('v-o2','OXYGEN',v.o2/100,v.o2+'%','#5bd1e6')+ring('v-food','FOOD',v.food/100,v.food+'%',lvl(v.food))+ring('v-water','WATER',v.water/100,v.water+'%',lvl(v.water));
- const full=mini+ring('v-temp','BODY',(v.temp-30)/12,v.temp+' °C','#5bd1e6')+ring('v-pulse','HEART',(v.hr-40)/140,v.hr+' bpm',(hrBand(v.hr)||[0,0,0,'#5bd1e6'])[3],'pulse')+ring('v-rad','RAD RATE',v.rad/10,v.rad.toFixed(1),'#5be69a')+ring('v-air','AIR',v.air?1:0,v.air?'OK':'NONE',v.air?'#5be69a':'#ff5468');
+ const full=mini+ring('v-temp','BODY',(v.temp-30)/12,v.temp+' °C','#5bd1e6')+ring('v-pulse','HEART',(v.hr-40)/140,v.hr+' bpm',(hrBand(v.hr)||[0,0,0,'#5bd1e6'])[3],'pulse')+ring('v-rad','RAD RATE',Math.min(1,v.rad/radNow().max),v.rad.toFixed(1),v.rad>0?radCol(radNow()):'#5be69a')+ring('v-air','AIR',v.air?1:0,v.air?'OK':'NONE',v.air?'#5be69a':'#ff5468');
  $$('[data-rings="mini"]').forEach(e=>e.innerHTML=mini);
  const boxes=`<div class="vgrid">${['hp','o2','food','water','temp','hr','rad','air','intox'].map(k=>vitBox(k)).join('')}</div>`;
  $$('[data-rings="full"]').forEach(e=>e.innerHTML=boxes);
@@ -1797,7 +1722,8 @@ const TG={}; const tg=t=>TG[shipK+t.id]||(TG[shipK+t.id]=t.guns&&t.guns.length?t
 const turretPick={};
 const pilotTur=t=>t.ctl==='pilot'||t.ctl==='both';
 const firstManned=()=>SH().turrets.find(t=>t.kind==='m')||SH().turrets.find(t=>t.kind==='r'&&t.ctl!=='pilot');
-const myTurret=()=>bigShip&&seat==='gunner'&&firstManned()?(turretPick[shipK]||firstManned().id):null;
+const seatTurret=()=>{const sn=String(MODEL.seatName||'').toLowerCase(),W=['left','right','front','rear','top','bottom','upper','lower','nose','tail'].filter(w=>sn.indexOf(w)>=0);if(!W.length)return null;let best=null,bs=0;for(const t of SH().turrets||[]){const n=String(t.n||'').toLowerCase(),sc=W.filter(w=>n.indexOf(w)>=0).length-W.filter(w=>n.indexOf(w)<0&&/left|right/.test(w)&&/left|right/.test(n)).length*2;if(sc>bs){bs=sc;best=t}}return best&&best.id};
+const myTurret=()=>bigShip&&seat==='gunner'&&firstManned()?(turretPick[shipK]||seatTurret()||firstManned().id):null;
 /* telemetry doesn't say which turret: every turret with the same guns is a candidate */
 const seatExact=()=>{const t=SH().turrets.find(x=>x.id===myTurret());return !!t&&(SH().caps.seats||[]).some(x=>x[0]===t.id)};
 const candidates=()=>{const me=SH().turrets.find(t=>t.id===myTurret());if(!me)return [];if(seatExact())return [me];return SH().turrets.filter(t=>(t.kind==='m'||t.kind==='r')&&t.ctl!=='pilot'&&tLabel(t)===tLabel(me))};
@@ -1818,24 +1744,24 @@ function gunsInner(){
    :S.pilot.length?`<div class="dgl"><span class="dgn">PILOT GUNS</span><b>${rd}/${weapons.length}</b>${dots}<span class="unit dgx">${CM.decoy} decoys · ${CM.noise} noise</span></div>`
    :`<div class="dgl"><span class="dgn">YOUR SEAT</span><span class="dgu">pilot · no guns · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`;
   return mine+`<div class="dgl dgship"><span class="unit">${S.short} · ${S.pilot.length?'pilot guns + ':''}${S.turrets.length} turrets · ${tot} guns${S.pdc?` · ${S.pdc} point defense`:''} · other seats not live</span></div>`}
- if(!weapons.length)return `<div class="dgl"><span class="dgn">GUNS</span><span class="dgu">none on this ship</span><span class="unit dgx">${SH().caps.mining?'mining laser not in telemetry':SH().caps.salvage?'salvage heads not in telemetry':''}</span></div>`;
+ if(!weapons.length)return `<div class="dgl"><span class="dgn">GUNS</span><span class="dgu">none on this ship</span><span class="unit dgx">${SH().caps.mining?'MINING LASER · NO DATA':SH().caps.salvage?'SALVAGE HEADS · NO DATA':''}</span></div>`;
  const n=weapons.length, rd=weapons.filter(w=>w[2]&&w[3]).length, up=weapons.filter(w=>!w[2]).length;
  return `<div class="dgl"><span class="dgn">GUNS</span><b>${rd}/${n}</b><span class="gdots">${weapons.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'} ${w[4]?'':'nog'}" title="${esc(w[0])} ${w[1]}"></i>`).join('')}</span>${up?`<span class="dgu">${up} off</span>`:''}<span class="unit dgx">${FIREGROUP} · gimbals ${WSET.gimbals?'locked':'free'}${WSET.stagger?' · staggered':''} · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`}
 
 const PG={pw:{l:'ALL POWER',i:'i-power'},en:{l:'ENGINES',i:'i-thr'},sh:{l:'SHIELDS',i:'i-shield'},wp:{l:'WEAPONS',i:'i-cross'}};
 let PGON={pw:true,en:true,sh:true,wp:true};
 const partTxt=g=>(g||[]).map(([n,sz,c])=>`${c>1?c+' × ':''}${n}${sz?' · S'+sz:''}`).join(', ');
-function settings(){const el=$('#setgrid');if(!el)return;const r=(n,v,t)=>`<div class="sr">${n}<b class="${v?'y':''}">${t||(v?'on':'off')}</b></div>`;
- const I=MODEL.ifcs||{},S=MODEL.weaponSettings||{},a=k=>I[k]?(I[k].active?'active':I[k].enabled?'on':'off'):'—',b=k=>S[k]===undefined?null:!!S[k];
+function settings(){const el=$('#setgrid');if(!el)return;const r=(n,v,t)=>`<div class="sr">${n}<b class="${v?'y':''}">${t||(v==null?'—':v?'on':'off')}</b></div>`;
+ const I=MODEL.ifcs||{},S=MODEL.weaponSettings||{},a=k=>!Object.keys(I).length?'—':I[k]&&I[k].active?'active':'off',b=k=>MODEL.gimbalsLocked==null?null:!!S[k],G=MODEL.gimbalsLocked;
  el.innerHTML=`<div class="sh">FLIGHT</div>`+r('IFCS core',I.ifcs_core&&I.ifcs_core.active,a('ifcs_core'))+r('Wind compensation',I.ifcs_wind_compensation&&I.ifcs_wind_compensation.active,a('ifcs_wind_compensation'))+r('Command behaviour',I.ifcs_command_behaviour&&I.ifcs_command_behaviour.enabled,a('ifcs_command_behaviour'))
-  +`<div class="sh">WEAPONS</div>`+r('Preset',!!MODEL.preset,MODEL.preset||'—')+r('Gimbals',WSET.gimbals,WSET.gimbals?'locked':'free')+r('Staggered fire',WSET.stagger)+r('Fallback convergence',b('fallback_convergence_distance'))+r('Precision lines',b('precision_lines'))+r('Magnified UI',b('magnified_ui'))+r('Lag pips',b('use_lag_pips'))+r('Single pips',b('use_single_pips'))+r('Fading pips',b('use_fading_pips'))}
+  +`<div class="sh">WEAPONS</div>`+r('Preset',!!MODEL.preset,MODEL.preset||'—')+r('Gimbals',G,G==null?'—':G?'locked':'free')+r('Staggered fire',b('staggered_fire'))+r('Fallback convergence',b('fallback_convergence_distance'))+r('Precision lines',b('precision_lines'))+r('Magnified UI',b('magnified_ui'))+r('Lag pips',b('use_lag_pips'))+r('Single pips',b('use_single_pips'))+r('Fading pips',b('use_fading_pips'))}
 function sys(){settings();
  const S=SH(), C=S.caps, Y=C.sys||{}, pilotSeat=seat==='pilot';
  const hasGuns=S.pilot.length||S.turrets.some(t=>t.kind!=='p')||(S.missiles||0)>0;
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
  $('#pgroups').style.gridTemplateColumns=`repeat(${ids.length},1fr)`;
- $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<button class="btn cut ${PGON[id]?'lit':''} ${pilotSeat?'':'ro'}" data-g="${id}">${ic(g.i)}${g.l}<small>${PGON[id]?'on':'off'}</small></button>`}).join('');
- $('#pgNote').textContent='from the game';
+ $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<button class="btn cut ${PGON[id]?'lit':''} ${pilotSeat?'':'ro'}" data-g="${id}">${ic(g.i)}${g.l}<small>${PGON[id]==null?'—':PGON[id]?'on':'off'}</small></button>`}).join('');
+ $('#pgNote').textContent='LIVE';
 
  // countermeasures: only the launcher types this ship carries
  const cm=$('#cmPanel'); if(cm){
@@ -1865,18 +1791,18 @@ function sys(){settings();
  $('#sysgrid').innerHTML=T.map(s=>{const st=s[2]?s[3]:'off',lab={ok:'OK',min:'WARNING',maj:'CRITICAL',off:'OFF',nd:'NO DATA'}[st];
   return `<div class="sys cut st-${st} ${st==='maj'?'warnmaj':st==='min'?'warnmin':''}" data-sys="${s[5]}"><div class="top">${ic(s[0],'ic sm')}<span class="nm">${s[1]}</span><span class="st ${st}">${lab}</span></div><div class="part" title="${esc(s[4])}">${esc(s[4])}</div></div>`}).join('');
  const none=[!(Y.qd&&Y.qd.length)?'quantum drive':'',!(Y.shield&&Y.shield.length)?'shields':'',!hasGuns?'guns':'',!(Y.decoy||Y.noise)?'countermeasures':''].filter(Boolean);
- $('#sysNote').textContent=(none.length?'No '+none.join(', ')+' on this ship. ':'')+'No HP per part. The game sends on or off and a warning level per system.';
- const SS=SH(), wph=$('#wlist').previousElementSibling; if(wph)wph.innerHTML=bigShip?`WEAPONS · ${SS.short}<span class="r">your seat live · rest from ship data</span>`:`WEAPONS · ${SS.short}<span class="r">live from telemetry</span>`;
+ $('#sysNote').textContent=(none.length?'No '+none.join(', ')+' on this ship. ':'')+'SUBSYSTEM HP · NO DATA';
+ const SS=SH(), wph=$('#wlist').previousElementSibling; if(wph)wph.innerHTML=bigShip?`WEAPONS · ${SS.short}<span class="r">your seat live · rest from ship data</span>`:`WEAPONS · ${SS.short}<span class="r">LIVE</span>`;
  const live=w=>`<div class="row sub"><span class="dot ${w[2]?(w[3]?'':'a'):'m'}"></span>${w[0]} <span class="tag">${w[1]}</span><span class="r">${w[2]?(w[3]?'ready':'not ready'):'unpowered'}</span></div>`;
  if(bigShip){const mt=myTurret(), pilotMe=!mt&&seat==='pilot';
-  const pilotRow=SS.pilot.length?`<div class="row tgrp ${pilotMe?'me':''}"><span class="dot ${pilotMe?'':'m'}"></span>${pilotMe?'<b>Pilot guns</b>':'Pilot guns'} <span class="tag">${SS.pilot.length} × ${SS.pilot[0][0].replace(KW,'')} ${SS.pilot[0][1]}</span><span class="r">${pilotMe?'your seat · live':'not live'}</span></div>`+(pilotMe?SS.pilot.map(live).join(''):'')
+  const pilotRow=SS.pilot.length?`<div class="row tgrp ${pilotMe?'me':''}"><span class="dot ${pilotMe?'':'m'}"></span>${pilotMe?'<b>Pilot guns</b>':'Pilot guns'} <span class="tag">${SS.pilot.length} × ${SS.pilot[0][0].replace(KW,'')} ${SS.pilot[0][1]}</span><span class="r">${pilotMe?'YOUR SEAT · LIVE':'NO DATA'}</span></div>`+(pilotMe?SS.pilot.map(live).join(''):'')
    :`<div class="row tgrp"><span class="dot m"></span>Pilot seat <span class="tag">${SS.turrets.some(pilotTur)?'fires the slaved turret':'no guns'}</span><span class="r">${pilotMe?'your seat':''}</span></div>`;
-  $('#wlist').innerHTML=pilotRow+(SS.missiles?`<div class="row tgrp"><span class="dot m"></span>Missiles <span class="tag">${SS.missiles} · ship data</span><span class="r">not in telemetry</span></div>`:'')+
+  $('#wlist').innerHTML=pilotRow+(SS.missiles?`<div class="row tgrp"><span class="dot m"></span>Missiles <span class="tag">${SS.missiles} · ship data</span><span class="r">NO DATA</span></div>`:'')+
    SS.turrets.map(t=>t.id===mt||(pilotMe&&pilotTur(t))?`<div class="row tgrp me"><span class="dot"></span><b>${t.n}</b> <span class="tag">${t.id===mt?'your seat':'slaved to you'}</span><span class="r">live</span></div>`+(t.id===mt?weapons:tg(t)).map(live).join('')
     :`<div class="row tgrp"><span class="dot m"></span>${t.n} <span class="tag">${t.kind==='r'?(t.ctl==='both'?'remote · pilot-slaved · ':t.ctl==='pilot'?'remote · pilot · ':'remote · '):t.kind==='x'?'missile · ':''}${t.kind==='x'?t.mounts+' × '+gunLabel(t):tLabel(t)}</span><span class="r">not live</span></div>`).join('')+
-   (SS.pdc?`<div class="row tgrp"><span class="dot m"></span>Point defense <span class="tag">${SS.pdc} × automatic</span><span class="r">not in telemetry</span></div>`:'');
+   (SS.pdc?`<div class="row tgrp"><span class="dot m"></span>Point defense <span class="tag">${SS.pdc} × automatic</span><span class="r">NO DATA</span></div>`:'');
  }else
- if(!weapons.length)$('#wlist').innerHTML=`<div class="row unit">No guns on this ship.${SH().caps.mining?' Mining laser state is not in telemetry.':SH().caps.salvage?' Salvage head state is not in telemetry.':''}</div>`;else
+ if(!weapons.length)$('#wlist').innerHTML=`<div class="row unit">NO WEAPONS FITTED${SH().caps.mining?' MINING LASER · NO DATA':SH().caps.salvage?' SALVAGE HEADS · NO DATA':''}</div>`;else
  {const grp={};weapons.forEach(w=>{const k=w[0]+'|'+w[1];(grp[k]=grp[k]||{n:w[0],s:w[1],g:[]}).g.push(w)});
   $('#wlist').innerHTML=Object.values(grp).map(x=>{const rd=x.g.filter(w=>w[2]&&w[3]).length,off=x.g.filter(w=>!w[2]).length,ch=x.g.length-rd-off;
    return `<div class="row"><span class="dot ${off?'m':ch?'a':''}"></span>${x.g.length>1?x.g.length+' × ':''}${x.n} <span class="tag">${x.s}</span><span class="gdots">${x.g.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'}"></i>`).join('')}</span><span class="r">${[rd?rd+' ready':'',ch?ch+' charging':'',off?off+' off':''].filter(Boolean).join(' · ')}</span></div>`}).join('')}
@@ -1887,7 +1813,8 @@ const NTYPE={party:['i-party','Party invite','"Party Invite Received"','You have
  money:['i-pay','Money offered','"wants to send you … UEC"','has sent you']};
 const needs=[];
 /* feed groups and the notification kinds that feed them */
-const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96']};
+const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96'],
+ 'SHIP LOST':['SHIP LOST','#ff5468'],CONNECTION:['CONNECTION','#ffb347'],RADIATION:['RADIATION','#ff5468'],'CRIME STAT':['CRIME STAT','#ff5468'],CONTRACT:['CONTRACT','#ffb347']};
 const OLDCAT={cbt:'alert',pay:'money',soc:'people'};
 /* [time, icon, group, text, new, sub, flags] flags: aw = aUEC award (merges), chan = comms channel (SHIP only), bp = blueprint */
 let feed=[];
@@ -1895,20 +1822,8 @@ let filter='all';
 
 /* ---- threat strip ---- */
 const PART={h:'HEAD',t:'TORSO',la:'LEFT ARM',ra:'RIGHT ARM',ll:'LEFT LEG',rl:'RIGHT LEG'};
-function vitalChips(){const v=VIT(), out=[];
- if(Date.now()<DOWNUNTIL)out.push(['r','DOWNED']);
- if(v.hp<60)out.push([v.hp<40?'r':'a','HEALTH '+v.hp+'%']);
- if(seat==='eva'&&v.o2<40)out.push([v.o2<25?'r':'a','O₂ '+v.o2+'%']);
- const inj=INJ(), rank={sev:2,mod:1}, worst=Object.entries(inj).filter(([k,l])=>rank[l]).sort((a,b)=>rank[b[1]]-rank[a[1]])[0];
- if(worst){const more=Object.values(inj).filter(l=>rank[l]).length-1;out.push([worst[1]==='sev'?'r':'a','INJURED · '+(phone?PART[worst[0]].replace('LEFT ','L ').replace('RIGHT ','R '):PART[worst[0]])+(more?' +'+more:'')])}
- if(foot){const T=suitTempState(); if(!T.ok)out.push(['r',(T.cold?'TOO COLD ':'TOO HOT ')+outT+' °C'])}
- if(v.water<20)out.push(['a','WATER '+v.water+'%']);
- if(v.intox>0)out.push(['a','INTOXICATED '+v.intox]);
- if(v.food<20)out.push(['a','FOOD '+v.food+'%']);
- out.sort((x,y)=>(x[0]==='r'?0:1)-(y[0]==='r'?0:1));
- const lim=phone?(combat?1:2):(app.classList.contains('portrait')?3:5), shown=out.slice(0,lim), rest=out.slice(lim);
- const sh=t=>t.replace('INJURED · ','INJ ').replace('HEALTH ','HP ').replace('TOO COLD ','COLD ').replace('TOO HOT ','HOT ');
- return shown.map(([c,t])=>`<span class="chip v ${c}" data-vgo="you" data-short="${sh(t)}">${t}</span>`).join('')+(rest.length?`<span class="chip v ${rest.some(r=>r[0]==='r')?'r':'a'}" data-vgo="you">+${rest.length}</span>`:'')}
+/* vitalChips is sc_slate_k2's (top-bar chips from the alert model) */
+function vitalChips(){return ''}
 function fitThreat(){const el=document.querySelector('#threat');if(!el||!el.clientWidth)return;const over=()=>el.scrollWidth>el.clientWidth+1||[...el.children].some(c=>c.tagName==='SPAN'&&c.offsetParent&&c.scrollWidth>c.clientWidth);
  el.querySelectorAll('[data-full]').forEach(x=>{x.textContent=x.dataset.full;delete x.dataset.full});el.querySelectorAll('.zn,.zsep,.long').forEach(x=>x.style.display='');
  if(!over())return;el.querySelectorAll('.long').forEach(x=>x.style.display='none');
@@ -1921,16 +1836,16 @@ function threat(){
  app.classList.toggle('gunner',seat==='gunner');
  app.classList.toggle('eva',seat==='eva');
  const place=placeNow()||'', zone=G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
- const yw=$('#youWhere'); if(yw)yw.textContent=seat==='eva'?'EVA · outside the '+(SH().short||'ship'):'on foot'+(place?' · '+place:'');
+ const yw=$('#youWhere'); if(yw)yw.textContent=seat==='eva'?'EVA · '+(SH().short||'ship'):'on foot'+(place?' · '+place:'');
  const gw=$('#gunWhere'); if(gw)gw.textContent=SH().short+(myTurretObj()?' · '+myTurretObj().n.toLowerCase()+' turret':'');
- const lt=$('#lsTitle'); if(lt){lt.textContent=SH().short||'—';$('#lsFull').textContent=SH().full;const hideFull=!SH().full||SH().full.endsWith(SH().short)&&SH().full.length-SH().short.length<8;$('#lsFull').style.display=hideFull?'none':'';$('#lsSep').style.display=hideFull?'none':'';$('#lsWhere').textContent=seat==='eva'?'you left it':'last ship'}
- const lsr=document.querySelector('.lastship .ph .r'); if(lsr)lsr.textContent=LASTSHIP.t?'as of '+new Date(LASTSHIP.t).toTimeString().slice(0,5)+(LASTSHIP.restored?'':' · you left the '+(lastSeat==='gunner'?'gunner':'pilot')+' seat'):'None yet';
+ const lt=$('#lsTitle'); if(lt){lt.textContent=SH().short||'—';$('#lsFull').textContent=SH().full;const hideFull=!SH().full||SH().full.endsWith(SH().short)&&SH().full.length-SH().short.length<8;$('#lsFull').style.display=hideFull?'none':'';$('#lsSep').style.display=hideFull?'none':'';$('#lsWhere').textContent=seat==='eva'?'last ship':'last ship'}
+ const lsr=document.querySelector('.lastship .ph .r'); if(lsr)lsr.textContent=LASTSHIP.t?'as of '+new Date(LASTSHIP.t).toTimeString().slice(0,5)+(LASTSHIP.restored?'':' · LEFT '+(lastSeat==='gunner'?'GUNNER':'PILOT')+' SEAT'):'NO DATA';
  const zt=$('#zoneTxt'); if(zt){zt.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'';zt.className=G.armistice?'zoneA':'zoneU'}
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(place?`<span class="loc">${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}${scrHtml()}${bellHtml()}`}
- else if(combat){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(place?`<span class="loc">${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}${scrHtml()}${bellHtml()}`}
+ else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
  else{el.className='threat cut';el.innerHTML=`${vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
  tick();
@@ -1964,10 +1879,9 @@ function ann(){
 }
 
 /* ---- defense ---- */
-function shieldCol(p){return p<30?'#ff5468':p<60?'#ffb347':'#5bd1e6'}
 const GUNSPOTS=[[84,110],[156,110],[95,104],[145,104],[114,80],[126,80],[100,112],[140,112]];
 /* outline per ship: fighter / hauler / capital shape scaled to the ship's length and width.
-   Stand-in until real outlines come from the game models. */
+   Stand-in until real outlines come GAME MODELs. */
 const TPL={
  fighter:{body:[[0,0],[.14,.16],[.18,.5],[.16,.9],[.1,1],[-.1,1],[-.16,.9],[-.18,.5],[-.14,.16]],wing:[[.17,.4],[1,.72],[.97,.83],[.17,.8]],nose:[[0,0],[.08,.13],[-.08,.13]],core:.72},
  hauler:{body:[[0,0],[.3,.05],[.52,.18],[.58,.85],[.48,1],[-.48,1],[-.58,.85],[-.52,.18],[-.3,.05]],wing:[[.58,.34],[1,.4],[1,.78],[.58,.84]],nose:[[0,.02],[.2,.1],[-.2,.1]],core:.7},
@@ -2013,7 +1927,7 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
   if(p>0)arcs+=`<path id="f${k}" d="${arc(c-half*p,c+half*p)}" stroke="${shCol(f[k])}" stroke-width="${sw}" fill="none" style="filter:drop-shadow(0 0 ${3*u}px ${shCol(f[k])}66)"/>`}
  const lab=(k,x,y,txt,col)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${15*u}" font-weight="700" fill="${col}">${txt}</text>`;
  let labs='';
- if(!full||NOSH());else if(bubble){labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))}
+ if(!full||NOSH()||window.K2);else if(bubble){labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))}
  else labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))+lab('B',cx,cy+ry+sw+14*u,pc(f.B),shCol(f.B))+lab('R',cx+rx+sw+18*u,cy+5*u,pc(f.R),shCol(f.R))+lab('L',cx-rx-sw-18*u,cy+5*u,pc(f.L),shCol(f.L));
  const hc=hull==null?'#5f8a96':hull<35?'#ff5468':hull<70?'#ffb347':'#5be69a',yf=hull==null?G.vbH:G.y0+G.H*(1-hull/100);
  const parts=G.real?`<polygon points="${G.body}"/>`:`<polygon points="${G.wl}"/><polygon points="${G.wr}"/><polygon points="${G.body}"/>`;
@@ -2026,14 +1940,14 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
    <circle id="sCore" cx="${G.core[0]}" cy="${G.core[1].toFixed(1)}" r="${6*u}"/><circle id="sQt" cx="${G.core[0]}" cy="${G.core[1].toFixed(1)}" r="${10*u}" stroke="#2b6b80" stroke-dasharray="${3*u} ${3*u}"/>
    ${G.real?`<g clip-path="url(#${cid||'hullclip'})" stroke="none" fill="transparent"><rect class="zband" id="sEng" x="0" y="${G.y0+G.H*.88}" width="${G.W}" height="${G.H*.12}"/></g>`:`<path id="sEng" d="${G.eng.map(([x,y])=>`M${x.toFixed(1)} ${y.toFixed(1)} h${(G.hs*.08).toFixed(1)} v${(G.H*.05).toFixed(1)} h${(-G.hs*.08).toFixed(1)}z`).join(' ')}"/>`}
   </g>
-  <text x="${4*u}" y="${G.vbH-26*u}" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">HULL</text>
-  <text x="${4*u}" y="${G.vbH-6*u}" font-size="${21*u}" font-weight="700" fill="${hc}">${pc(hull)}</text>
-  ${(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,gc=rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${rd}/${w.length}</text>`})()}
+  ${full&&window.K2?'':`<text x="${4*u}" y="${G.vbH-26*u}" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">HULL</text>
+<text x="${4*u}" y="${G.vbH-6*u}" font-size="${21*u}" font-weight="700" fill="${hc}">${pc(hull)}</text>`}
+  ${full&&window.K2?'':(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,gc=rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${rd}/${w.length}</text>`})()}
   <g id="gunmarks"></g>${arcs}${labs}`}
 function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipGeo(shipK),U=G.u,gs=G.guns;const lt0=$('#layoutTag');if(lt0)lt0.textContent='';
  if(bigShip){const S=SH(), mt=myTurret(), pilotMe=!mt&&seat==='pilot';
   const pg=S.pilot.map((w,i)=>{const[x,y]=gs[i]||G.ref(...GUNSPOTS[i%GUNSPOTS.length]),st=pilotMe?(!w[2]?'off':w[3]?'rdy':'chg'):'crew';
-   return `<rect class="gm ${st}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>Pilot gun · ${esc(w[0])} ${w[1]}${pilotMe?'':' · not live'}</title></rect>`}).join('');
+   return `<rect class="gm ${st}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>Pilot gun · ${esc(w[0])} ${w[1]}${pilotMe?'':' · NO DATA'}</title></rect>`}).join('');
   const P=placeAll(shipK), cand=candidates(), picked=!!turretPick[shipK];
   const pdcs=Array.from({length:S.pdc||0},(_,i)=>{const[x,y]=G.ref(120+(i%2?7:-7),58+i*(92/Math.max(1,S.pdc)));return `<circle class="pdc" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${1.6*U}"><title>Point defense · automatic · not in telemetry</title></circle>`}).join('');
   g.innerHTML=pg+pdcs+S.turrets.map(t=>{const{xy:[x0,y0],under}=P[t.id],[x,y]=G.turXY(t.id)||G.ref(x0,y0),me=t.id===mt,maybe=!picked&&cand.length>1&&cand.includes(t);
@@ -2042,9 +1956,9 @@ function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipG
    const r6=6*U,r5=5*U,shape=t.kind==='r'?`<path d="M${x} ${y-r6} L${x+r6} ${y} L${x} ${y+r6} L${x-r6} ${y}Z"/>`:t.kind==='x'?`<path d="M${x} ${y-r6} L${x+r6} ${y+r5} L${x-r6} ${y+r5}Z"/>`:`<circle cx="${x}" cy="${y}" r="${r5}"/>`;
    return `<g class="tm ${st} ${under?'under':''}" data-tpick="${t.id}" style="cursor:pointer">${shape}${st!=='crew'&&st!=='cand'?`<circle class="tmr" cx="${x}" cy="${y}" r="${9.5*U}"/>`:''}<title>${t.n} · ${t.kind==='r'?(t.ctl==='both'?'remote · pilot, or a gunner':t.ctl==='pilot'?'remote · pilot':'remote · gunner'):t.kind==='x'?'missile':t.kind==='u'?'turret':'manned'} · ${t.kind==='x'?t.mounts+' × '+t.gn:tLabel(t)}${under?' · underside':''}</title></g>`}).join('');
   g.querySelectorAll('[data-tpick]').forEach(e=>e.onclick=()=>{if(seat!=='gunner'||(SH().turrets.find(x=>x.id===e.dataset.tpick)||{}).ctl==='pilot')return;turretPick[shipK]=e.dataset.tpick;render()});
-  const lt=$('#layoutTag'); if(lt)lt.textContent=G.real?'from the game model':LAYOUT[shipK]?'hand-made layout':'layout from turret names';
+  const lt=$('#layoutTag'); if(lt)lt.textContent=G.real?'GAME MODEL':LAYOUT[shipK]?'SCHEMATIC':'APPROX. LAYOUT';
   return}
- const lt2=$('#layoutTag'); if(lt2)lt2.textContent=G.real?'from the game model':'shape from ship size';
+ const lt2=$('#layoutTag'); if(lt2)lt2.textContent=G.real?'GAME MODEL':'APPROX. SHAPE';
  g.innerHTML=weapons.map((w,i)=>{const[x,y,und]=gs[i]||G.ref(...GUNSPOTS[i%GUNSPOTS.length]),st=!w[2]?'off':w[3]?'rdy':'chg';
   return `<rect class="gm ${st}${und?' under':''}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>${esc(w[0])} ${w[1]} · ${st==='off'?'unpowered':st==='rdy'?'ready':'not ready'}</title></rect>`}).join('')}
 /* damaged parts only, under the ship (T annunciators, shields, hull, weapons) */
@@ -2059,64 +1973,8 @@ function dlist(f,hull,bubble){const el=$('#dlist');if(!el)return;const A=window.
  el.innerHTML=nod+(rows.length?rows.map(([c,n,v])=>`<div class="dr2 ${c}"><span>${c==='maj'?'▲':'●'} ${n}</span><b>${v}</b></div>`).join(''):`<div class="dr2 ok"><span>✓ All systems OK</span><b></b></div>`)+gun}
 /* instrument cluster (right column): T speed, heading, alt, VSI, g_meter, fuel, boost, IFCS, power, environment; S speed limits */
 let SNOW=null,GNOW=null;
-function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientRects().length)return;
- const bb=el.getBoundingClientRect(),HV=Math.max(742,Math.round(300*bb.height/Math.max(1,bb.width))),GP=Math.max(6,(HV-692-6)/5);
- el.setAttribute('viewBox',`0 0 300 ${HV}`);
- const YD=66+GP,CY=YD+126,YR=YD+252+GP,YT=YR+64+GP,YL=YT+129+GP+10,YO=YL-10+77+GP;
- const NS=(t,a,i='')=>`<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${i}</${t}>`;
- const P=(cx,cy,r,a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];
- const ARC=(cx,cy,r,a0,a1)=>{const[x0,y0]=P(cx,cy,r,a0),[x1,y1]=P(cx,cy,r,a1);return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
- const C={c:'#5bd1e6',c2:'#2b6b80',g:'#5be69a',a:'#ffb347',r:'#ff5468',v:'#b58cff',dim:'#7aa3ae',mute:'#4f6f78',hi:'#eafcff',bg:'#081820',line:'#1f4c5e'};
- const T=(x,y,t,o={})=>NS('text',{x,y,'font-size':o.s||10,fill:o.f||C.dim,'text-anchor':o.a||'middle','font-weight':o.w||400,'letter-spacing':o.ls||'.06em','font-family':o.m?'ui-monospace,Consolas,monospace':'inherit'},t);
- const glow=c=>`style="filter:drop-shadow(0 0 4px ${c})"`;
- const[SCM,BST,NAV]=SPDS(),V=SNOW||0,H=Math.round(((HDG%360)+360)%360),MF=MODEL.flight,BOOST=(MF.boost||{}).reserves==null?null:MF.boost.reserves/100,FV={alt:MF.alt==null?null:Math.round(MF.alt),vsi:MF.vsi==null?null:Math.round(MF.vsi)};
- let o=`<defs><linearGradient id="hTank" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a2a33"/><stop offset=".5" stop-color="#103a46"/><stop offset="1" stop-color="#0a2a33"/></linearGradient><radialGradient id="hFace"><stop offset="0" stop-color="#0b2430"/><stop offset="1" stop-color="#061219"/></radialGradient></defs>`;
- o+=T(6,14,'FLIGHT',{a:'start',s:10,ls:'.18em'})+NS('rect',{x:238,y:3,width:58,height:15,fill:'#0f2f3a',stroke:C.c})+T(267,14,STATE.master?STATE.master.toUpperCase():'—',{f:C.c,w:700,s:10})+(MODEL.flight.masterGuess?`<title>From the shield and quantum drive lights</title>`:'');
- o+=NS('rect',{x:6,y:26,width:288,height:34,fill:C.bg,stroke:C.line});
- for(let dd=Math.ceil((H-60)/5)*5;dd<=H+60;dd+=5){const x=150+(dd-H)*2.3;if(x<10||x>290)continue;const d=((dd%360)+360)%360,maj=d%15===0;o+=NS('line',{x1:x,y1:60,x2:x,y2:maj?50:55,stroke:maj?C.c:C.c2});
-  if(maj&&Math.abs(x-150)>22){const L={0:'N',90:'E',180:'S',270:'W'};o+=T(x,44,L[d]??String(d).padStart(3,'0'),{f:L[d]!=null?C.a:C.dim,s:10})}}
- o+=NS('path',{d:'M150 60 L144 66 L156 66Z',fill:C.c})+NS('rect',{x:128,y:29,width:44,height:19,fill:'#061219',stroke:C.c})+T(150,43,String(H).padStart(3,'0')+'°',{f:C.hi,w:700,s:12,m:1});
- const cx=150,cy=CY,R=112,A0=135,A1=405,ang=v=>A0+(A1-A0)*Math.sqrt(Math.min(1,Math.max(0,v)/NAV));
- o+=NS('circle',{cx,cy,r:R+14,fill:'url(#hFace)',stroke:C.line});
- o+=NS('path',{d:ARC(cx,cy,R,A0,ang(SCM)),stroke:'#12404d','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R,ang(SCM),ang(BST)),stroke:'#3a2e10','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R,ang(BST),A1),stroke:'#2a1d40','stroke-width':9,fill:'none'});
- const vc=V<=SCM+.5?C.c:V<=BST?C.a:C.v;if(V>0)o+=`<path d="${ARC(cx,cy,R,A0,Math.max(A0+.5,ang(V)))}" stroke="${vc}" stroke-width="9" fill="none" ${glow(vc)}/>`;
- /* ground vehicles top out at 15-40 m/s: ticks every 5, numbers every 10 */
- const ticks=NAV<100?Array.from({length:Math.floor(NAV/5)+1},(_,i)=>i*5):[0,25,50,75,100,125,150,175,200,250,300,350,400,450,500,600,700,800,900,1000,1100,1200,1400,1600,1800,2000].filter(v=>v<=NAV),majors=NAV<100?ticks.filter(v=>v%10===0):NAV>1500?[0,200,400,800,1200,1600,2000]:[0,100,200,400,600,800,1000];
- for(const v of ticks){const a=ang(v),mj=majors.includes(v),[x0,y0]=P(cx,cy,R-8,a),[x1,y1]=P(cx,cy,R-(mj?20:14),a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:mj?C.hi:C.c2,'stroke-width':mj?1.6:1});if(mj){const[lx,ly]=P(cx,cy,R-32,a);o+=T(lx,ly+3.5,v,{s:9,m:1})}}
- const VKH=VK();for(const[v,l,c] of VKH==='ground'?[[NAV,'TOP',C.c]]:[[SCM,'SCM',C.c],...(BST<NAV?[[BST,'BST',C.a]]:[]),[NAV,BST<NAV?(VKH==='gravlev'?'MAX':'NAV'):(VKH==='gravlev'?'BST·MAX':'BST·NAV'),C.v]]){const a=ang(v),[x0,y0]=P(cx,cy,R+6,a),[x1,y1]=P(cx,cy,R-6,a),[lx,ly]=P(cx,cy,R+20,a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:c,'stroke-width':2.5})+T(lx,ly+3,l,{f:c,s:8.5,w:700})}
- {const[nx,ny]=P(cx,cy,R-4,ang(V)),[bx,by]=P(cx,cy,-14,ang(V));o+=`<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${C.hi}" stroke-width="3" stroke-linecap="round" ${glow(C.c)}/>`+NS('circle',{cx,cy,r:5,fill:'#0b2430',stroke:C.c,'stroke-width':2})}
- const QS=MF.quantum||{},QT=QS.state==='traveling';
- o+=T(cx,cy+62,QT?'QT':SNOW==null?'—':V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+80,QT?(QS.eta!=null?fmtEta(QS.eta):'quantum')+(QS.dest?' to '+esc(QS.dest):''):'m/s',{s:9,ls:'.16em'})+T(cx,cy+104,VK()==='ground'?`TOP ${NAV.toLocaleString()} m/s`:`SCM ${SCM} · BST ${BST} · ${VK()==='gravlev'?'MAX':'NAV'} ${NAV.toLocaleString()}`,{s:8.5});
- const box=(x,y,w,l,val,unit,col,sc)=>{let s=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
-  const sx=x+6,sw=w-12,sy=y+55;s+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)s+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?s:s+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
- const fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
- o+=box(6,YR,92,'ALT',FV.alt==null?'—':FV.alt.toLocaleString(),FV.alt==null?'no body':'m',FV.alt==null?C.mute:C.hi,{v:FV.alt==null?null:fr(FV.alt,0,20000),z:[[0,1,'#12404d']]})
-  +box(104,YR,92,'VSI',FV.vsi==null?'—':(FV.vsi<0?'▼ ':FV.vsi>0?'▲ ':'')+Math.abs(FV.vsi),'m/s',FV.vsi==null?C.mute:FV.vsi<0?C.a:C.hi,{v:FV.vsi==null?null:fr(FV.vsi,-50,50),z:[[0,.5,'#3a2e10'],[.5,1,'#12404d']]})
-  +box(202,YR,92,'G',GNOW==null?'—':GNOW.toFixed(1),MF.gMax?'of '+Math.round(MF.gMax):'',GNOW==null?C.mute:GNOW>12?C.a:C.hi,{v:GNOW==null?null:fr(GNOW,0,20),z:[[0,.6,'#12404d'],[.6,.95,'#3a2e10'],[.95,1,'#4a1018']]});
- const tank=(x,y,w,h,l,id,p0,c)=>{const p=p0==null?0:p0;let s=NS('rect',{x,y,width:w,height:h,rx:w/2,fill:'url(#hTank)',stroke:C.c2,'stroke-width':1.5});const fh=(h-8)*p,top=y+4+(h-8)-fh;
-  s+=`<clipPath id="hc${id}"><rect x="${x+4}" y="${y+4}" width="${w-8}" height="${h-8}" rx="${(w-8)/2}"/></clipPath><rect x="${x}" y="${top}" width="${w}" height="${fh}" fill="${c}" opacity=".55" clip-path="url(#hc${id})"/><line x1="${x+4}" x2="${x+w-4}" y1="${top}" y2="${top}" stroke="${c}" stroke-width="2" ${glow(c)}/>`;
-  for(const[q,lb] of [[1,'F'],[.75,''],[.5,'½'],[.25,''],[0,'E']]){const yy=y+4+(h-8)*(1-q);s+=NS('line',{x1:x+w,y1:yy,x2:x+w+6,y2:yy,stroke:C.c2})+(lb?T(x+w+13,yy+3.5,lb,{s:9}):'')}
-  if(p0==null)s+=T(x+w/2,y+h/2+3,'NO',{f:C.mute,s:8.5,w:700,ls:'.12em'})+T(x+w/2,y+h/2+14,'DATA',{f:C.mute,s:8.5,w:700,ls:'.12em'});
-  return s+T(x+w/2,y+h+16,l,{s:9,ls:'.16em'})+T(x+w/2,y+h+31,p0==null?'—':Math.round(p*100)+'%',{f:p0==null?C.mute:C.hi,s:12,w:700,m:1})};
- o+=tank(22,YT,46,96,'H₂','h2',MF.h2==null?null:MF.h2/100,C.c)+tank(112,YT,46,96,'QT','qt',MF.qt==null?null:MF.qt/100,'#8fb4ff');
- {const x=210,y=YT,n=10,low=BOOST!=null&&BOOST<.2,bc=low?C.r:C.a;for(let i=0;i<n;i++){const on=i<(BOOST==null?0:Math.max(1,Math.round(BOOST*n))),yy=y+96-(i+1)*9.6;o+=`<rect x="${x}" y="${yy.toFixed(1)}" width="56" height="7.6" fill="${on?bc:'#13262c'}" stroke="${on?bc:C.line}" ${on?glow(bc):''}/>`}
-  o+=T(x+28,y+112,'BOOST',{s:9,ls:'.16em'})+T(x+28,y+127,(BOOST==null?'—':Math.round(BOOST*100)+'%')+(low?' · LOW':''),{f:low?C.r:C.hi,s:12,w:700,m:1})}
- const grid=(x,y,l,items)=>{let s=T(x,y-6,l,{a:'start',s:8.5,ls:'.18em'});items.forEach(([n,st,tt],i)=>{const cx=x+(i%3)*48,cy=y+Math.floor(i/3)*23,col=st==='on'?C.g:st==='warn'?C.a:st==='bad'?C.r:st==='en'?C.c2:'#22343a';
-  s+=`<g><title>${tt}</title><rect x="${cx}" y="${cy}" width="44" height="19" rx="2" fill="${st==='on'?'rgba(91,230,154,.18)':st==='warn'?'rgba(255,179,71,.22)':st==='bad'?'rgba(255,84,104,.25)':'#0a161b'}" stroke="${col}" ${st==='on'||st==='warn'||st==='bad'?glow(col):''}/>`+T(cx+22,cy+13,n,{f:st==='off'?C.mute:col,s:8,w:700,ls:'.02em'})+'</g>'});return s};
- const AB={COUPLED:'COUPLED',ESP:'ESP','G-SAFE':'G-SAFE',CRUISE:'CRUISE',LIMITER:'LIMIT',PROX:'PROX',LANDING:'LAND','GRAV COMP':'G-COMP',STABILITY:'STAB'};
- o+=grid(6,YL,'IFCS',Object.entries(IFCS()).map(([n,on])=>[AB[n]||n,on?'on':'off',n.toLowerCase()+' · '+(on==null?'not sent':on?'on':'off')]));
- const A=window.AS||{},PW=[['PLANT','PWR','power plants'],['ENGINE','THR','engines'],['SH GEN','SHLD','shield generators'],['SH EMIT','SHLD','shield emitters'],['WEAPON','WPN','weapons'],['COOLER','COOL','coolers'],['SENSOR','RADR','sensors'],['LIFE','','life support'],['GRAV','','gravity generators']];
- o+=grid(154,YL,'POWER',PW.map(([n,k,tt])=>[n,A[k]==='maj'?'bad':A[k]==='min'?'warn':'on',tt]));
- const E=envData(),[vcl,vtx]=envVerdict(E),RT=suitRating(true);
- o+=NS('line',{x1:6,y1:YO,x2:294,y2:YO,stroke:C.line})+T(6,YO+16,'CABIN',{a:'start',s:9,ls:'.18em'})
-  +NS('rect',{id:'mkCab',x:56,y:YO+3,width:238,height:19,fill:'none'});
- o+=box(6,YO+24,92,'TEMP',E.temp==null?'—':String(E.temp).replace('-','−'),(RT.tmin==null?'°C':`°C · suit ${RT.tmin}`),E.temp==null||RT.tmin==null?C.mute:E.temp<RT.tmin||E.temp>RT.tmax?C.r:C.g,{v:E.temp==null?null:fr(E.temp,-100,100),z:[[0,fr(RT.tmin,-100,100),'#2a1d40'],[fr(RT.tmin,-100,100),fr(RT.tmax,-100,100),'#173d2a'],[fr(RT.tmax,-100,100),1,'#4a1018']]})
-  +box(104,YO+24,92,'PRESS',fu(E.press,2),'atm',E.press==null?C.mute:E.press<.5?C.r:C.hi,{v:E.press==null?null:fr(E.press,0,2),z:[[0,.25,'#4a1018'],[.25,1,'#12404d']]});
- const lb=(x,y,t,c,lit)=>`<rect x="${x}" y="${y}" width="90" height="19" fill="${lit?c+'33':'#0a161b'}" stroke="${lit?c:C.line}" ${lit?glow(c):''}/>`+T(x+45,y+13.5,t,{f:lit?c:C.mute,s:9,w:700,ls:'.12em'});
- const CAB=!!MODEL.env.cabin;
- o+=lb(204,YO+24,E.breath==null?'AIR —':E.breath?'AIR OK':'NO AIR',E.breath==null?C.mute:E.breath?C.g:C.r,E.breath!=null)+lb(204,YO+46,CAB&&vcl!=='bad'?'SEE ON FOOT':vcl==='ok'?'HELMET OFF OK':'HELMET ON',CAB&&vcl!=='bad'?C.mute:vcl==='ok'?C.g:vcl==='warn'?C.a:C.r,!(CAB&&vcl!=='bad'))+lb(204,YO+68,E.rad>.5?'RADIATION':'RAD',E.rad>.5?C.r:C.g,E.rad>.5)+(CAB?'':T(249,YO+102,fu(E.grav,1,' g'),{s:9}));
- o+=`<title>${vtx}</title>`;
- el.innerHTML=o}
+/* drawn by K2 (sc_slate_k2.K2_JS) */
+function hud(){}
 /* combat view: on with a missile lock or hits (T annunciators), back to calm 1 minute after the last one.
    ◂ MAP VIEW leaves it by hand until the next engagement. */
 const CV={on:false,last:0,sup:false,peek:false,manual:false};
@@ -2141,14 +1999,14 @@ function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{
  const ports=(SDIM[shipK]||[])[3]||[],mt=myTurretObj&&myTurretObj(),w=weapons||[];
  const mount=i=>mt?mt.n.toLowerCase():(ports[i]||'').replace(/^(weapon|gun)s?_?/,'').replace(/_/g,' ').replace(/\b(class\d|s\d)\b/g,'').trim()||'mount';
  const tile=(x,i)=>{const st=!x[2]?'off':x[3]?'rdy':'chg';return `<div class="gun ${st}"><b>${x[1]||''}</b><span>${esc(x[0])}<small>${esc(mount(i))}</small></span><i>${st==='rdy'?'READY':st==='chg'?'CHARGING':'OFF'}</i></div>`};
- let wl='';if(!w.length)wl=`<div class="unit">${seat==='pilot'&&bigShip?'Pilot seat · no guns. Turrets are crewed.':'No guns on this seat.'}</div>`;
+ let wl='';if(!w.length)wl=`<div class="unit">${seat==='pilot'&&bigShip?'NO PILOT WEAPONS · TURRETS CREWED':'NO WEAPONS AT THIS SEAT'}</div>`;
  else if(w.length<=6)wl=w.map(tile).join('');
  else{const g={};w.forEach(x=>{const k=x[0]+'|'+x[1];(g[k]=g[k]||{x,n:0,r:0}).n++;if(x[2]&&x[3])g[k].r++});wl=Object.values(g).map(({x,n,r})=>`<div class="gun ${r===n?'rdy':'chg'}"><b>${x[1]||''}</b><span>${n} × ${esc(x[0])}<small>${r} ready</small></span><i>${r===n?'READY':r+'/'+n}</i></div>`).join('')}
  $('#cWpn').innerHTML=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
  const ms=S.missiles||0;
  $('#cCm').innerHTML=`<div class="sub">COUNTERMEASURES</div><div class="cmx"><span>DECOY</span><b>${CM.decoy??'—'}</b></div><div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<8?'lo':''}">${CM.noise??'—'}</b></div>`
-  +(ms?`<div class="sub" style="margin-top:6px">MISSILES <em>loadout</em></div><div class="msl">${Array.from({length:Math.min(ms,12)},()=>'<i></i>').join('')}</div><div class="note2">${ms} on the racks · not tracked live</div>`:'');
- $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span${x.mine?' class="mine"':''}><b>${esc(x.killer||'Unknown')}</b> destroyed ${x.mine?'<em>your</em>':'a'} ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>No ships destroyed nearby</span>');
+  +'';/* missile racks: no live count in the data, dropped */
+ $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span${x.mine?' class="mine"':''}><b>${esc(x.killer||'Unknown')}</b> destroyed ${x.mine?'<em>your</em>':'a'} ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>NO SHIP LOSSES LOGGED</span>');
  cviewHead()}
 function defense(){
  let bubble=((SH().caps||{}).sys||{}).faces!=='Quadrant';
@@ -2164,58 +2022,80 @@ function defense(){
 /* ---- power: on/off only (5.0 has no pip levels) ---- */
 /* T: VehicleFlightSettings Availability (enabled, active) */
 const IFCS=()=>{const I=MODEL.ifcs||{},m={COUPLED:'ifcs_coupled',ESP:'ifcs_esp','G-SAFE':'ifcs_g_safe',CRUISE:'ifcs_cruise_mode',LIMITER:'ifcs_speed_limiter',PROX:'ifcs_proximity_assist',LANDING:'ifcs_proximity_assist_landing','GRAV COMP':'ifcs_gravity_compensation',STABILITY:'ifcs_stability'},o={};Object.entries(m).forEach(([n,k])=>{const v=I[k];o[n]=v?(v.on?1:0):null});return o};
-function ifcs(){const el=$('#ifcs');if(!el)return;el.innerHTML=Object.entries(IFCS()).map(([n,on])=>`<span class="pc ${on?'on':''}" title="${n.toLowerCase()} · ${on==null?'not sent':on?'on':'off'}">${n}</span>`).join('')}
+function ifcs(){}
 /* T: instruments. altitude >= 1e38 means no reference body */
 let HDG=0;
-function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round(F.alt).toLocaleString()+' m',agl:F.radarAlt==null?'—':Math.round(F.radarAlt).toLocaleString()+' m',atm:F.density==null?'—':F.density<0.01?'vacuum':F.density.toFixed(2),vsi:F.vsi==null?null:Math.round(F.vsi)};
- if($('#alt'))$('#alt').textContent=sp.alt;if($('#agl'))$('#agl').textContent=sp.agl;if($('#atm'))$('#atm').textContent=sp.atm;
- const v=$('#vsi');if(v){v.className='vsi'+(sp.vsi==null?' na':sp.vsi<0?' dn':'');v.textContent=sp.vsi==null?'VSI —':(sp.vsi<0?'▼ ':'▲ ')+Math.abs(sp.vsi)+' m/s'}
- const sp2=$('#spool');if(sp2)sp2.textContent=STATE.master==='nav'?' · spooled':'';
- const h=$('#hdg');if(h){const L={0:'N',90:'E',180:'S',270:'W'};let o='';for(let d=Math.ceil((HDG-60)/15)*15;d<=HDG+60;d+=15){const x=50+(d-HDG)/120*100,dd=((d%360)+360)%360;o+=`<i style="left:${x}%"></i>`+(Math.abs(x-50)>13&&x>6&&x<94?`<span class="${L[dd]!=null?'c':''}" style="left:${x}%">${L[dd]??String(dd).padStart(3,'0')}</span>`:'')}
-  h.innerHTML=o+`<b>${String(Math.round(((HDG%360)+360)%360)).padStart(3,'0')}°</b>`}}
+function instruments(){}
 /* speedometer: sqrt scale so the SCM band gets room next to NAV */
 const SPDS=()=>SPEEDS[shipK]||(VK()==='ground'?[40,40,40]:VK()==='gravlev'?[150,250,500]:[200,500,1000]);
-function speedo(v){const el=$('#spdo');if(!el)return;const[scm,bst,max]=SPDS(),A0=-215,A1=35,cx=110,cy=96,r=80;
- const ang=x=>A0+(A1-A0)*Math.sqrt(Math.max(0,Math.min(1,x/max)));
- const pt=(a,rr)=>[cx+rr*Math.cos(a*Math.PI/180),cy+rr*Math.sin(a*Math.PI/180)];
- const arc=(a,b,rr)=>{const p=pt(a,rr),q=pt(b,rr);return `M${p[0].toFixed(1)} ${p[1].toFixed(1)} A${rr} ${rr} 0 ${b-a>180?1:0} 1 ${q[0].toFixed(1)} ${q[1].toFixed(1)}`};
- const col=v<=scm+.5?'#5bd1e6':v<=bst?'#ffb347':'#b58cff';
- let o=`<path d="${arc(A0,ang(scm),r)}" stroke="#12404d" stroke-width="12" fill="none"/><path d="${arc(ang(scm),ang(bst),r)}" stroke="#3a2e10" stroke-width="12" fill="none"/><path d="${arc(ang(bst),A1,r)}" stroke="#2a1d40" stroke-width="12" fill="none"/>`;
- if(v>0)o+=`<path d="${arc(A0,Math.max(A0+.5,ang(v)),r)}" stroke="${col}" stroke-width="12" fill="none" style="filter:drop-shadow(0 0 4px ${col}88)"/>`;
- const nd=pt(ang(v),r+9),nd2=pt(ang(v),r-9);const lg=document.querySelector('#spdl');const VKN=VK();if(lg)lg.innerHTML=VKN==='ground'?`<span style="color:#5bd1e6">TOP ${max.toLocaleString()} m/s</span>`:`<span style="color:#5bd1e6">SCM ${scm.toLocaleString()}</span><span style="color:#ffb347">BOOST ${bst.toLocaleString()}</span><span style="color:#b58cff">${VKN==='gravlev'?'MAX':'NAV'} ${max.toLocaleString()}</span>`;o+=`<line x1="${nd[0].toFixed(1)}" y1="${nd[1].toFixed(1)}" x2="${nd2[0].toFixed(1)}" y2="${nd2[1].toFixed(1)}" stroke="#eafcff" stroke-width="2.5"/>`;
- for(const[x,l,c] of VKN==='ground'?[[max,'TOP','#5bd1e6']]:[[scm,'SCM','#5bd1e6'],...(bst<max?[[bst,'BOOST','#ffb347']]:[]),[max,bst<max?(VKN==='gravlev'?'MAX':'NAV'):'BOOST·MAX','#b58cff']]){const a=ang(x),t1=pt(a,r-7),t2=pt(a,r+7),lp=pt(a,r-22);
-  o+=`<line x1="${t1[0].toFixed(1)}" y1="${t1[1].toFixed(1)}" x2="${t2[0].toFixed(1)}" y2="${t2[1].toFixed(1)}" stroke="${c}" stroke-width="2"/>`}
- el.innerHTML=o}
-/* T: VehicleFlightState (is_landed, gear, vtol, transformation) */
-function fstate(){const el=$('#fstate');if(!el)return;const c=CAPS(),landed=MODEL.flight.landed===true;
- const ch=(t,on,cls='')=>`<span class="fs ${on?'on':''} ${cls}">${t}</span>`;
- if(VK()!=='space'){const mv=(SNOW||0)>1;el.innerHTML=ch(mv?'MOVING':VK()==='ground'?'STOPPED':'HOVERING',mv);return}
- el.innerHTML=ch(landed?'LANDED':'FLYING',landed)+ch('GEAR '+(STATE.gear==null?'—':STATE.gear?'DOWN':'UP'),STATE.gear)+(c.vtol?ch('VTOL '+(STATE.vtol==null?'—':STATE.vtol?'ON':'OFF'),STATE.vtol):'')+(c.wings?ch('WINGS '+(STATE.wings==null?'—':STATE.wings?'OUT':'FOLDED'),STATE.wings):'')+(STATE.master?ch(STATE.master.toUpperCase(),true,'mm'):'')}
+/* replaced by the Kestrel redesign (sc_slate_k2) */
+function speedo(){}
+function fstate(){}
 /* T: VehicleState name / manufacturer / type, lights_enabled, doors */
 function shipInfo(){const S=SH(),id=$('#shipId'),st=$('#shipState');
  if(id)id.textContent=`${S.full} · spaceship`;
  if(st)st.innerHTML=[['LIGHTS',STATE.lights==null?'—':STATE.lights?'on':'off',STATE.lights],['DOORS',STATE.doors==null?'—':STATE.doors?'open':'closed',STATE.doors],['LOCK',STATE.locks==null?'—':STATE.locks?'locked':'unlocked',STATE.locks]].map(([n,v,on])=>`<span class="fs ${on?'on':''}">${n} ${v.toUpperCase()}</span>`).join('')}
 /* T: ActorEnvironment (temp, radiation, breathable) + ActorVitals (gravity, pressure) + VehicleFlightInstruments.atmospheric_density */
+let RADS=null,RADWAS='none';const NETH=[];let NETAT=0,NETBAD=0,NETSAID=0;
+/* the worn suit against the rate around you */
+function radNow(){const r=MODEL.env.rad,R=suitRating(),sh=!!MODEL.env.cabin&&R.rad!=null||!!LIVESET().helmet&&R.rad!=null;
+ return {rate:r,cap:R.rad,scrub:radScrub(R.rad),lv:radLevel(r,R.rad,sh),S:RADS||{},max:(radScrub(R.rad)||10)*1.5}}
+const RADC={bad:'#ff5468',warn:'#ffb347',low:'#eafcff',none:'#eafcff'};
+const radCol=X=>RADC[X.lv]||'#4f6f78',radZones=(a,b,c)=>[[0,1/3,a],[1/3,2/3,b],[2/3,1,c]];
+function radText(X){if(X.lv==null||X.lv==='none')return '';const r=fu(X.rate,X.rate<10?1:0)+' REM/s';
+ if(!X.scrub)return `Radiation ${r} · suit rating unknown`;
+ if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit full`:`Radiation ${r} · suit full in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r}`+(helmState()===false?' · helmet required':helmState()?' · helmet on':'');
+ return `Radiation ${r} · suit clears ${Math.round(X.scrub)}`}
+function radTick(){RADS=MODEL.live?radStep(RADS,MODEL.env.rad,suitRating().rad,Date.now()/1000):null;const X=radNow(),lv=X.lv||'none';
+ if(lv!==RADWAS){if(MODEL.live&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
+/* crime stat changes, and a tracked contract running out */
+let CRIME=null;const ENDS={},LEFTWAS={};
+function crimeTick(){if(!MODEL.live){CRIME=null;return}const c=MODEL.crime,d=crimeStep(CRIME,c);if(c!=null)CRIME=c;
+ if(d)toast('i-skull','CRIME STAT',d==='up'?`Now ${c}.`:c?`Down to ${c}.`:'Cleared.')}
+function endsTick(){const T=MODEL.track,k=T&&titleKey(T.title);if(!k)return;if(T.ends)ENDS[k]=T.ends;else delete ENDS[k];
+ const s=contractLeft(ENDS[k],Date.now()),m=leftMark(LEFTWAS[k],s);LEFTWAS[k]=s;if(m)toast('i-obj','CONTRACT',`${m/60} minutes left on ${T.title.replace(/\s*\[[^\]]*\]/g,'')}.`)}
+/* seconds left on a mission from the log. The stream's contract id is the contract type, so titles are matched */
+const missionLeft=name=>contractLeft(ENDS[titleKey(name)],Date.now());
+/* one sample a second, 5 minutes kept */
+function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODEL.live)NETH.length=0;return}
+ if(now-NETAT<950)return;NETAT=now;NETH.push(N);if(NETH.length>300)NETH.shift();
+ const V=netVerdict(N,netUsual());NETBAD=V&&V.cls==='bad'?NETBAD+1:0;
+ if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
+function netUsual(){return NETH.length<20?null:median(NETH.map(n=>n.ping).filter(v=>v!=null))}
+function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
+ if(!N){el.innerHTML=`<div class="ph">CONNECTION</div><div class="unit">${MODEL.live?'ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS':'STANDBY · NO GAME LINK'}</div>`;return}
+ const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard;
+ const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
+ const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
+ const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
+ el.innerHTML=`<div class="ph">CONNECTION</div><div class="envv ${V.cls}">${V.txt}</div>
+  <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOST',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('YOUR GAME',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
+  <div class="netg nets">${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
+  ${P.length>2?`<div class="netp"><span class="unit">PING · 5 MIN</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5bd1e6" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span class="unit">${Math.round(Math.min(...P))} – ${Math.round(Math.max(...P))} ms</span></div>`:''}`}
 function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e.breathable==null?'—':e.breathable===false?'no air':'breathable',breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:v.pressure,grav:v.gravity==null?null:v.gravity,rad:e.rad==null?null:e.rad,dens:F.density==null?null:F.density}}
 function envVerdict(E){const R=suitRating(true);
  /* in a seat the game reports the cabin: judge the outside by the ship's air density only */
- if(MODEL.env.cabin){if(E.dens!=null&&E.dens<0.05)return ['bad','Vacuum outside · helmet on before you leave'];
-  return ['',E.dens==null?'Cabin readings · outside unknown':'Atmosphere outside · check it on foot']}
- if(E.breath==null&&E.dens==null&&E.press==null&&E.temp==null)return ['','No outside readings'];
- if(E.breath===false||(E.dens!=null&&E.dens<0.05))return ['bad',E.dens!=null&&E.dens<0.05?'Vacuum outside · keep your helmet on':'No breathable air · keep your helmet on'];
- if(E.press!=null&&E.press<0.5)return ['bad','Low pressure · keep your helmet on'];
- if(E.temp!=null&&R.tmin!=null&&E.temp<R.tmin)return ['warn',`Too cold without a helmet · ${E.temp} °C, suit ${R.tmin} °C`];
- if(E.temp!=null&&R.tmax!=null&&E.temp>R.tmax)return ['warn',`Too hot without a helmet · ${E.temp} °C, suit ${R.tmax} °C`];
- if(E.rad>0.5)return ['warn','Radiation outside · keep your helmet on'];
+ if(MODEL.env.cabin){const X=radNow();if(X.lv==='bad'||X.lv==='warn')return [X.lv,radText(X).replace('Radiation','Cabin radiation')];
+  if(E.dens!=null&&E.dens<0.05)return ['bad','EXTERIOR VACUUM · HELMET REQUIRED'];
+  {const A=suitAhead(MODEL.env.body,suitRating());if(A&&nearGround(groundH(MODEL.flight.radarAlt),MODEL.flight.landed))return ['warn',A.text]}
+  return ['',E.dens==null?'CABIN DATA ONLY · EXTERIOR UNKNOWN':'EXTERIOR ATMOSPHERE · BREATHABILITY UNKNOWN']}
+ {const X=radNow();if(X.lv==='bad')return ['bad',radText(X)]}
+ if(E.breath==null&&E.dens==null&&E.press==null&&E.temp==null)return ['','NO ENVIRONMENT DATA'];
+ if(E.breath===false||(E.dens!=null&&E.dens<0.05))return ['bad',E.dens!=null&&E.dens<0.05?'VACUUM · HELMET REQUIRED':'AIR NOT BREATHABLE · HELMET REQUIRED'];
+ if(E.press!=null&&E.press<0.5)return ['bad','LOW PRESSURE · HELMET REQUIRED'];
+ if(E.temp!=null&&R.tmin!=null&&E.temp<R.tmin)return ['warn',`LOW TEMP ${E.temp} °C · HELMET REQUIRED`];
+ if(E.temp!=null&&R.tmax!=null&&E.temp>R.tmax)return ['warn',`HIGH TEMP ${E.temp} °C · HELMET REQUIRED`];
+ {const X=radNow();if(X.lv==='warn')return ['warn',radText(X)]}
  /* air and pressure are fine; temperature can only be judged against a known suit rating */
- return R.tmin==null||E.temp==null?['ok','Breathable air · suit rating unknown']:['ok','Safe without a helmet']}
+ return R.tmin==null||E.temp==null?['ok','AIR BREATHABLE · SUIT RATING UNKNOWN']:['ok','HELMET NOT REQUIRED']}
+const radCls=()=>{const l=radNow().lv;return l==='bad'||l==='warn'?l:''};
 function envCard(){const E=envData(),[cls,txt]=envVerdict(E),R=suitRating(true),v=$('#envVerdict'),g=$('#envGrid');
  if(v){v.className='envv '+cls;v.textContent=txt}
  const IJ=INJ(),TN={min:'minor',mod:'moderate',sev:'severe'},ij=Object.entries(IJ).filter(([k,l])=>TN[l]).map(([k,l])=>PART[k].toLowerCase().replace('left ','L ').replace('right ','R ')+' '+TN[l]),ie=$('#envInj');if(ie)ie.textContent=ij.length?ij.join(' · '):'no injuries';
  const V=VIT(),vv=$('#envVit');if(vv)vv.innerHTML=[['HP',V.hp],['O₂',V.o2],['FOOD',V.food],['WATER',V.water]].map(([n,x])=>`<span><span class="unit">${n}</span> <b style="color:${lvl(x)}">${x}%</b></span>`).join('');
  const CB=!!MODEL.env.cabin;
- if(g)g.innerHTML=(CB?[['CABIN AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['CABIN TEMP',E.temp==null?'—':E.temp+' °C',''],['CABIN PRESS',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['RADIATION',fu(E.rad,1,' REM/s'),E.rad>0.5?'warn':''],['OUTSIDE',E.dens==null?'—':E.dens<0.01?'vacuum':fu(E.dens,2,' kg/m³'),E.dens!=null&&E.dens<0.05?'bad':'']]
-  :[['AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['TEMP',E.temp==null?'—':E.temp+' °C',E.temp==null||R.tmin==null?'':E.temp<R.tmin||E.temp>R.tmax?'warn':'ok'],['PRESSURE',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['GRAVITY',fu(E.grav,1,' g'),''],['RADIATION',fu(E.rad,1,' REM/s'),E.rad>0.5?'warn':''],['DENSITY',fu(E.dens,2),'']]).map(([n,val,c])=>`<div class="ek"><span class="unit">${n}</span><b class="${c}">${val}</b></div>`).join('');
+ if(g)g.innerHTML=(CB?[['CABIN AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['CABIN TEMP',E.temp==null?'—':E.temp+' °C',''],['CABIN PRESS',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['RADIATION',fu(E.rad,1,' REM/s'),radCls()],['OUTSIDE',E.dens==null?'—':E.dens<0.01?'vacuum':fu(E.dens,2,' kg/m³'),E.dens!=null&&E.dens<0.05?'bad':'']]
+  :[['AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['TEMP',E.temp==null?'—':E.temp+' °C',E.temp==null||R.tmin==null?'':E.temp<R.tmin||E.temp>R.tmax?'warn':'ok'],['PRESSURE',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['GRAVITY',fu(E.grav,1,' g'),''],['RADIATION',fu(E.rad,1,' REM/s'),radCls()],['DENSITY',fu(E.dens,2),'']]).map(([n,val,c])=>`<div class="ek"><span class="unit">${n}</span><b class="${c}">${val}</b></div>`).join('');
  return [cls,txt,E]}
 function pips(){
  /* T: VehiclePowerState, 9 groups */
@@ -2304,20 +2184,25 @@ function opList(){const c=CAPS(), S=SH(), o=[];
 function buildDeck(cells){
  if(seat==='gunner'){const ids=['nv',...(seatEject('gunner')?['eject']:[]),'emexit'];return {list:ids.map(id=>({id,...BTN[id]})),info:'Turret aim and modes stay in game.'}}
  const c=CAPS(),vk=VK(),sp=vk==='space',guards=[...(seatEject('pilot')?['eject']:[]),...(c.sys&&c.sys.selfDestruct?['destr']:[])];
- const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>(!BTN[id].need||BTN[id].need(c))&&!(NOKEYS[vk]||[]).includes(id));
- const room=cells-(sp?3:0)-guards.length;
- return {master:sp,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
+ /* a vehicle block without a doors block: no doors (Dragonfly) */
+ const S0=MODEL.ship,nod=S0&&!S0.noData&&S0.doorsOpen==null&&S0.doorsLocked==null;
+ const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>(!BTN[id].need||BTN[id].need(c))&&!(NOKEYS[vk]||[]).includes(id)&&!(nod&&(id==='doors'||id==='locks')));
+ /* hover bikes send a master mode: NAV and SCM, no SET MODE */
+ const gm=!sp&&vk==='gravlev'&&MODEL.flight.master!=null,room=cells-(sp?3:gm?1:0)-guards.length;
+ return {master:sp||gm,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
 /* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
-function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'sent':P.ph==='ok'?(P.read?'done':'sent'):P.ph==='none'?'no effect':(P.msg||'not sent')}
+function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'SENT':P.ph==='ok'?(P.read?'DONE':'SENT'):P.ph==='none'?'NO EFFECT':(P.msg||'NOT SENT')}
 function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id);
  if(b.kind==='ping')return `<div class="btn cut split ping"><button class="seg ${P?'p-'+P.ph:''}" data-id="ping">${ic(b.icon,'ic sm')}PING<small>${esc(ps||b.s)}</small></button><button class="seg ${AP.on?'on':''}" data-auto="ping">AUTO<small>${apLabel()}</small></button></div>`;
  if(P)cls+=' p-'+P.ph;
  if(b.kind==='tog'){const on=STATE[b.st];if(on)cls+=' lit';sub=ps||(on==null?'—':on?b.on:b.off);return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
  if(b.kind==='guard'){
-  if(b.id==='destr'&&SD)return `<button class="btn cut guard sdact" data-id="destr">${ic(b.icon)}<span class="bl">CANCEL</span><small>${sdLeft()} s · tap to stop</small></button>`;
+  if(b.id==='destr'&&SD)return `<button class="btn cut guard sdact" data-id="destr">${ic(b.icon)}<span class="bl">CANCEL</span><small>${sdLeft()} s · TAP TO CANCEL</small></button>`;
   const open=COVER.id===b.id&&Date.now()<COVER.until;
   cls+=' guard'+(open?' open':'');
-  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${open?'CONFIRM':b.l}</span><small>${esc(ps||(open?'tap again · '+b.l.toLowerCase():b.id==='destr'?`cover · ${(CAPS().sys||{}).selfDestruct} s timer`:'cover · tap to open'))}</small></button>`}
+  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${open?'CONFIRM':b.l}</span><small>${esc(ps||(open?'TAP TO CONFIRM':b.id==='destr'?`cover · ${(CAPS().sys||{}).selfDestruct} s timer`:'cover · tap to open'))}</small></button>`}
+ else if(b.id==='qt'){const Q=MODEL.live?qtReady(MODEL.flight.quantum,MODEL.flight.master):null;sub=ps||(Q?Q.txt.replace('SPOOLED · ',''):b.s);
+  return `<button class="${cls}${Q&&Q.k==='ready'?' lit':''}" data-id="qt">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small><i class="qbar"><i class="s" style="width:${Math.round(((MODEL.flight.quantum||{}).spool||0)*100)}%"></i><i class="c" style="width:${Math.round(((MODEL.flight.quantum||{}).calib||0)*100)}%"></i></i></button>`}
  else sub=ps||b.s||'';
  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
 function deckHtml(cells){const D=buildDeck(cells);let h='';
@@ -2336,7 +2221,9 @@ function bindDeck(root){
  root.querySelectorAll('[data-mm]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('mm-'+el.dataset.mm)});
  root.querySelectorAll('[data-auto]').forEach(el=>el.onclick=e=>{e.stopPropagation();autoPingStep()});
  root.querySelectorAll('[data-op]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('op-'+el.dataset.op)})}
-function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:'';bindDeck(d)}
+function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');/* few keys: two even rows, wider keys, no gap */
+ const n=[...d.children].reduce((a,e)=>a+(e.classList.contains('opm')?2:e.classList.contains('deckinfo')?0:1),0);
+ d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:!phone&&n<12?`repeat(${Math.max(1,Math.ceil(n/2))},1fr)`:'';bindDeck(d)}
 const PEND={},LOCKT={},AP={on:false,next:0,until:0,every:3000},COVER={id:null,until:0},COVER_MS=4000;let SD=null,EMOPEN=false;
 function guardTap(id){const now=Date.now();
  if(id==='destr'&&SD){sdCancel();return}
@@ -2354,7 +2241,7 @@ function press(id){
  if(LOCKT[id]&&now<LOCKT[id])return;LOCKT[id]=now+(b.lock||1000);
  if(id==='destr'&&SD){sdCancel();return}
  /* a state this ship doesn't send (Galaxy VTOL) can't confirm: flash "sent" like wings */
- const rd=k[1]&&k[1]()!=null?k[1]:null;
+ const rd=k[1]&&!STATE.hold&&k[1]()!=null?k[1]:null;
  PEND[id]={ph:'sent',t:now,before:rd?rd():undefined,read:rd};deckRedraw();
  fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:k[0]})})
   .then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{const P=PEND[id];if(!P||P.t!==now)return;
@@ -2384,28 +2271,28 @@ function sdBar(){let el=$('#sdBar'),fl=$('#sdFlash');
  const left=sdLeft();if(SD&&left<=0)SD=null;
  if(!SD){if(el)el.remove();if(fl)fl.remove();deckRedraw();return}
  if(!fl){fl=document.createElement('div');fl.id='sdFlash';fl.className='sdflash';document.body.appendChild(fl)}
- {const k=document.querySelector('#deck [data-id="destr"] small');if(k)k.textContent=left+' s · tap to stop'}
+ {const k=document.querySelector('#deck [data-id="destr"] small');if(k)k.textContent=left+' s · TAP TO CANCEL'}
  if(!el){el=document.createElement('div');el.id='sdBar';el.className='sdbar';document.body.appendChild(el)}
  el.innerHTML=`<span>SELF-DESTRUCT</span><b>${left} s</b><button class="btn cut sdbtn" data-sd="1">CANCEL<small>tap</small></button>`;
  el.querySelector('[data-sd]').onclick=()=>sdCancel()}
 function sdCancel(){if(!SD)return;const was=SD;SD=null;sdBar();deckRedraw();
  fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'v_self_destruct'})})
-  .then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){SD=was;sdBar();toast('i-bell','tip','Cancel not sent. Cancel in game.',true)}})}
+  .then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){SD=was;sdBar();toast('i-bell','tip','CANCEL FAILED · CANCEL IN GAME',true)}})}
 setInterval(()=>{if(SD||$('#sdFlash'))sdBar()},250);
 /* auto-ping: tapping AUTO cycles off, every 3 s, 2 s, 1 s. Presses PING while you sit in the pilot seat and this page is open.
    Off when you leave the seat, the stream stops or after 10 min. The game's own ping
    cooldown still applies, and pinging shows your position. */
 const AP_STEPS=[3000,2000,1000],AP_MAX=600000;
 function autoPing(on,why){AP.on=on;if(on){AP.until=Date.now()+AP_MAX;AP.next=Date.now()}
- else if(why)toast('i-ping','tip','Auto-ping off · '+why);deckRedraw()}
+ else if(why)toast('i-ping','tip','AUTO PING OFF · '+why);deckRedraw()}
 /* off -> 3 s -> 2 s -> 1 s -> off */
 function autoPingStep(){if(!AP.on){AP.every=AP_STEPS[0];autoPing(true);return}
  const i=AP_STEPS.indexOf(AP.every);if(i<0||i===AP_STEPS.length-1){autoPing(false);return}
  AP.every=AP_STEPS[i+1];AP.next=Math.min(AP.next,Date.now()+AP.every);deckRedraw()}
 setInterval(()=>{if(!AP.on)return;const now=Date.now();
- if(seat!=='pilot')return autoPing(false,'left the seat');
- if(!MODEL.live)return autoPing(false,'no game');
- if(now>AP.until)return autoPing(false,'10 min');
+ if(seat!=='pilot')return autoPing(false,'SEAT EMPTY');
+ if(!MODEL.live)return autoPing(false,'NO GAME LINK');
+ if(now>AP.until)return autoPing(false,'10 MIN LIMIT');
  if(now>=AP.next){AP.next=now+AP.every;press('ping')}
  const k=document.querySelector('#deck [data-auto]');if(k){const sm=k.querySelector('small');if(sm)sm.textContent=apLabel()}},100);
 function apLabel(){return AP.on?'every '+AP.every/1000+' s':'off'}
@@ -2419,7 +2306,7 @@ function bellHtml(){const n=needs.filter(x=>!x.done).length+unread;return `<butt
 const KA_MP4='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMybW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAl10cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHVbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABgG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUBzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MS4zMy4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMAEDxYuSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAqAAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAEAAAgAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAEAAAAAQAAACRzdHN6AAAAAAAAAAAAAAAEAAACgwAAAAoAAAAKAAAACQAAABRzdGNvAAAAAAAAAAEAAANiAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS45LjEwNwAAAAhmcmVlAAACqG1kYXQAAAJwBgX//2zcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMjA0IDM3MzY5N2IgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDI1IC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MTExIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0yIHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAC2WIhAU8mKAAP7+AAAAABkGaOAp6gAAAAAZBmlQCnqAAAAAFQZpgEvU=',KA_WEBM='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIrEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIV7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuOS4xMDdXQYxMYXZmNjEuOS4xMDdEiYhAn0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WI0ljdNRy+CE6cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QdzWUA4JCwgRC6gRCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjkuMTA3c3PWY8CLY8WI0ljdNRy+CE5nyKFFo4dFTkNPREVSRIeUTGF2YzYxLjMzLjEwMiBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwMDAwMDAwMAAfQ7Z17eeBAKOjgQAAgBACAJ0BKhAAEAAARwiFhYiFhIgCAgAMDWAA/v+rUICjlYEB9ACxAQABEBAAGAAYWC/0AAgAAKOVgQPoALEBAAEQEAAYABhYL/QACAAAo5WBBdwAsQEAARAQABgAGFgv9AAIAAAcU7trkbuPs4EAt4r3gQHxggGj8IED';
 const SCR={on:false,lock:null,vid:null,how:''};
 const STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
-function scrHtml(){const t=!SCR.on?'Fullscreen, screen stays on':SCR.how==='blocked'?'Screen stays on: blocked by the browser. Tap to retry.'
+function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='blocked'?'DISPLAY LOCK BLOCKED BY BROWSER · TAP TO RETRY'
   :fsCan()&&!fsEl()?`Screen stays on (${SCR.how||'starting'}). Tap for fullscreen.`:`Screen stays on (${SCR.how||'starting'}). Tap to release.`;
  return `<button class="bell scr ${SCR.on?'on':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
 function scrSync(){const b=$('#scrBtn');if(b)b.outerHTML=scrHtml()}
@@ -2457,7 +2344,7 @@ function threatBell(){const b=document.querySelector('#bellBtn');if(b)b.outerHTM
 function bellRender(){let p=document.querySelector('#bellPanel');if(!bellOpen){if(p)p.remove();return}
  if(!p){p=document.createElement('div');p.id='bellPanel';p.className='cut';app.appendChild(p)}
  const open=needs.filter(n=>!n.done);
- p.innerHTML=(open.length?`<div class="ph">ANSWER IN GAME<span class="r">${open.length} waiting</span></div>${open.map(needHtml).join('')}<div class="ph" style="margin-top:10px">RECENT</div>`:'<div class="ph">RECENT</div>')+`<div class="bellfeed">${foldFeed(feed,'all').slice(0,8).map(feedRow).join('')||'<div class="unit">No notices yet</div>'}</div>
+ p.innerHTML=(open.length?`<div class="ph">ANSWER IN GAME<span class="r">${open.length} waiting</span></div>${open.map(needHtml).join('')}<div class="ph" style="margin-top:10px">RECENT</div>`:'<div class="ph">RECENT</div>')+`<div class="bellfeed">${foldFeed(feed,'all').slice(0,8).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>'}</div>
   <button class="mapbtn bellall" id="bellAll">ALL NOTIFICATIONS ON FEED ▸</button>`;
  p.querySelector('#bellAll').onclick=e=>{e.stopPropagation();closeBell();document.querySelector('#bezel .osb[data-p="feed"]').click()};
  p.querySelectorAll('.need').forEach(el=>el.onclick=e=>{e.stopPropagation();const n=needs.find(x=>x.id==el.dataset.n);n.done='dismissed';DISMISS.add(n.id);needs_();bellRender()})}
@@ -2498,8 +2385,8 @@ function toast(icon,grp,txt,ans){if(!phone){tickerFlash({icon,grp,txt,ans});retu
 function needHtml(n){const T=NTYPE[n.type];return `<div class="need cut ${n.done?'done':''}" data-n="${n.id}" title="closes when the log shows: ${T[3]}">${ic(T[0],'ic sm')}<div><div>${T[1]}${n.what?` <span class="nwhat">· ${esc(n.what)}</span>`:''}</div><div class="who">${n.done?'✓ '+n.done:esc(n.who)}</div></div><span class="t">${n.done?'':n.t}</span></div>`}
 function needs_(){
  const open=needs.filter(n=>!n.done).length, list=[...needs].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
- $('#needRail').innerHTML=list.filter(n=>!n.done).map(needHtml).join('')||'<div class="unit">Nothing waiting.</div>';
- $('#needFull').innerHTML=list.map(needHtml).join('')+`<div class="unit" style="margin-top:6px">Accept or decline with your in-game keys. Each card closes when the game log shows the answer. Tap to dismiss.</div>`;
+ $('#needRail').innerHTML=list.filter(n=>!n.done).map(needHtml).join('')||'<div class="unit">NO PENDING REQUESTS</div>';
+ $('#needFull').innerHTML=list.map(needHtml).join('')+`<div class="unit" style="margin-top:6px">RESPOND IN GAME · TAP TO DISMISS</div>`;
  $('#bdg').textContent=open;$('#bdg').style.display=open?'':'none';$('#needcount').textContent=open||'';threatBell();
  $$('.need').forEach(el=>el.onclick=()=>{const n=needs.find(x=>x.id==el.dataset.n);n.done=n.done?'':'dismissed';n.done?DISMISS.add(n.id):DISMISS.delete(n.id);needs_()});
 }
@@ -2524,16 +2411,14 @@ function trimDist(){mapFit();document.querySelectorAll('.mapwrap .dist').forEach
  for(let i=body.length-1;i>=0&&d.scrollHeight>d.clientHeight+1;i--){const r=body[i];r.style.display='none';const prev=body[i-1];if(prev&&prev.classList.contains('dh')){const next=body.slice(i+1).find(x=>x.style.display!=='none');if(!next||next.classList.contains('dh'))prev.style.display='none'}}})}
 function trimRail(){const fb=document.querySelector('.rail .feedbox');if(!fb)return;const b=fb.getBoundingClientRect().bottom-4;if(!b)return;let cut=false;fb.querySelectorAll('#feedRail .ev').forEach(e=>{e.style.display='';if(cut||e.getBoundingClientRect().bottom>b){e.style.display='none';cut=true}})}
 function feed_(){
- $('#feedRail').innerHTML=foldFeed(feed,'all').slice(0,16).map(feedRow).join('')||'<div class="unit">No notices yet</div>';trimRail();
+ $('#feedRail').innerHTML=foldFeed(feed,'all').slice(0,16).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>';trimRail();
  const list=feed.filter(e=>filter==='all'||e[2]===filter);
- $('#feedFull').innerHTML=foldFeed(list,filter).map(feedRow).join('')||'<div class="unit">No notices yet</div>';
+ $('#feedFull').innerHTML=foldFeed(list,filter).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>';
  const cnt=g=>feed.filter(e=>e[2]===g&&!(e[6]==='chan')).length;
  $('#filters').innerHTML=[['all','ALL',feed.filter(e=>e[6]!=='chan').length],...Object.entries(FG).map(([k,v])=>[k,v[0],cnt(k)])].map(([k,l,n])=>`<button class="${filter===k?'on':''}" data-f="${k}" style="${k!=='all'?'--fc:'+FG[k][1]:''}">${l}<i>${n}</i></button>`).join('');
  $$('#filters button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;feed_()});
  feed.forEach(e=>e[4]=false);
 }
-function addFeed(icon,cat,txt){const d=new Date(),g=OLDCAT[cat]||cat;feed.unshift([d.toTimeString().slice(0,5),icon,g,txt,true,'','']);feed=feed.slice(0,60);feed_();
- if(!document.querySelector('#page-feed.on')){unread++;toast(icon,g,txt)}threatBell();if(bellOpen)bellRender()}
 
 
 
@@ -2573,10 +2458,14 @@ function layout(){
 /* ---- loadout (Game.log AttachmentReceived per port) ---- */
 /* ---- gear: slots come from the pieces worn (scunpacked fps-items ports), ratings from the same data ---- */
 const GEARCAT={"cds_combat_light_legs_03_03_xenothreat":["FBL-8a Legs Justified","legs","L",20,-35,65,26000,2500,{"med":2,"util":2,"oxy":2,"side":1},[]],"qrt_combat_medium_backpack_01_01_15":["Testudo Backpack Earthshake","backpack","M",null,null,null,null,105000,{"util":1},[["Secondary",4],["Primary",5]],"Medium & Heavy",2],"qrt_utility_heavy_backpack_02_01_01":["Palatino Backpack Mark I","backpack","H",null,null,null,null,180000,{"util":1},[["Secondary",4],["Primary",5]],"Heavy",3],"clda_env_armor_heavy_helmet_01_01_expo":["Novikov \"Expo\" Helmet","helmet","H",25,-225,75,33600,0,{"radar":1},[]],"qrt_utility_heavy_helmet_02_01_01":["Palatino Helmet Mark I","helmet","H",40,-70,100,26800,0,{"radar":1},[]],"cds_combat_light_core_03_03_xenothreat":["FBL-8a Core Justified","core","L",20,-32,62,26000,4000,{"mag":4,"gren":2,"bp":1,"util":1},[["Primary",5]]],"qrt_combat_medium_legs_01_01_15":["Testudo Legs Earthshake","legs","M",30,-50,80,26400,4000,{"med":2,"util":2,"oxy":2,"side":1},[]],"qrt_utility_heavy_arms_02_01_01":["Palatino Arms Mark I","arms","H",40,-70,100,26800,0,{},[]],"qrt_specialist_heavy_helmet_01_01_01":["Antium Helmet","helmet","H",40,-85,115,26800,0,{"radar":1},[]],"cds_combat_light_backpack_01_02_10":["Geist Backpack Whiteout","backpack","L",null,null,null,null,54000,{"util":1},[["Secondary",4],["Primary",5]],"All",1],"rsi_odyssey_undersuit_01_01_12":["Odyssey II Undersuit Exec","undersuit","",5,-30,60,15200,0,{"mag":2,"med":1,"util":1,"oxy":1,"side":1},[["Primary",5]]],"qrt_combat_medium_arms_01_01_15":["Testudo Arms Earthshake","arms","M",30,-50,80,26400,0,{},[]],"cds_combat_light_helmet_03_03_xenothreat":["FBL-8a Helmet Justified","helmet","L",20,-35,65,26000,0,{"radar":1},[]],"qrt_utility_heavy_legs_02_01_01":["Palatino Legs Mark I","legs","H",40,-70,100,26800,8000,{"med":2,"util":2,"oxy":2,"side":1},[]],"qrt_combat_medium_helmet_01_01_15":["Testudo Helmet Earthshake","helmet","M",30,-50,80,26400,0,{"radar":1},[]],"clda_env_heavy_backpack_01_01_01":["Novikov Backpack","backpack","H",null,null,null,null,180000,{"util":1},[["Secondary",4],["Primary",5]],"Heavy",3],"qrt_utility_heavy_core_01_01_01":["Palatino Core","core","H",40,-70,100,26800,8000,{"mag":8,"gren":4,"bp":3,"util":1},[["Secondary",4],["Primary",5]]],"clda_env_armor_heavy_suit_01_01_01":["Novikov Exploration Suit","undersuit","H",25,-225,75,33600,22000,{"mag":8,"gren":4,"bp":3,"util":3,"med":2,"oxy":2,"side":1},[["Secondary",4],["Primary",5]]],"rsi_odyssey_undersuit_helmet_01_01_02":["Odyssey II Racing Helmet Red","helmet","",5,-30,60,15200,0,{"radar":1},[]],"qrt_combat_medium_core_01_01_15":["Testudo Core Earthshake","core","M",30,-50,80,26400,8000,{"mag":6,"gren":3,"bp":2,"util":1},[["Secondary",4],["Primary",5]]],"qrt_specialist_heavy_core_01_01_01":["Antium Core","core","H",40,-95,120,26800,10500,{"mag":8,"gren":4,"bp":3,"util":1},[["Secondary",4],["Primary",5]]],"cds_combat_light_arms_03_03_xenothreat":["FBL-8a Arms Justified","arms","L",20,-35,65,26000,0,{},[]]};
-function itemName(c){const N=MODEL.names||{};return N[String(c).toLowerCase()]||String(c)}
+/* no name in CSR's data: say what it is, never the game's code name */
+function itemName(c){const N=MODEL.names||{},k=String(c).toLowerCase();if(N[k]||!/_/.test(k))return N[k]||String(c);
+ const m=/undersuit(?!_helmet)|helmet|backpack|core|arms|legs|sniper|rifle|smg|lmg|shotgun|pistol|knife|gren|mag\b|multitool/.exec(k);return 'Unknown '+({core:'core armor',arms:'arm armor',legs:'leg armor',gren:'grenade',mag:'magazine',smg:'SMG',lmg:'LMG',multitool:'multi-tool'}[m&&m[0]]||m&&m[0]||'item')}
+/* helmet from the loadout: true, false, or null without any loadout (no log yet) */
+function helmState(){const L=LIVESET();return L.helmet?true:L.undersuit||L.core||L.arms||L.legs?false:null}
 function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];return c&&c!=='Default'?c:null},
  slots=re=>{const k=Object.keys(lo);return k.length?k.filter(x=>re.test(x)&&g(x)).length:null};
- const w={};Object.keys(lo).filter(k=>/^wep_stocked_\d+$/.test(k)).sort().forEach((k,i)=>{const c=g(k);if(c&&!w[i?'Secondary':'Primary'])w[i?'Secondary':'Primary']=[itemName(c),'']});
+ const w={};[['Primary','wep_stocked_3'],['Secondary','wep_stocked_2']].forEach(([n,k])=>{const c=g(k);if(c)w[n]=[itemName(c),'']}); /* the game's own port names */
  if(g('wep_sidearm'))w.Sidearm=[itemName(g('wep_sidearm')),''];
  const pcs=['Armor_Helmet','Armor_Torso','Armor_Arms','Armor_Legs'].map(g).filter(Boolean),br=pcs.map(c=>itemName(c).split(' ')[0]);
  return {label:pcs.length?(br.every(b=>b===br[0])?br[0]+' set':'mixed armor'):'',helmet:g('Armor_Helmet'),core:g('Armor_Torso'),arms:g('Armor_Arms'),legs:g('Armor_Legs'),
@@ -2584,10 +2473,13 @@ function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];retu
   hand:g('weapon_attach_hand_right')?[itemName(g('weapon_attach_hand_right')),'right hand']:g('weapon_attach_hand_left')?[itemName(g('weapon_attach_hand_left')),'left hand']:null,
   mag:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),med:slots(/^medPen_attach_\d+$/),oxy:slots(/^oxyPen_attach_\d+$/),util:slots(/^utility_attach_\d+$/)}}
 let outT=null;
-const G=k=>k?(GEARCAT[String(k).toLowerCase()]||[itemName(k),null,null,null,null,null,null,null,{},[]]):null, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
+/* ratings come from the game files, sent by CSR for what you wear. The table adds the slots of a few sets */
+const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],r[6]||{},r[7]||[],null,r[8]==null?null:r[8]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
 function gearSlots(){const L=LIVESET(), core=G(L.core), legs=G(L.legs), us=G(L.undersuit), bp=G(L.backpack);
  const cp=core?core[8]:(us?us[8]:{}), cw=core?core[9]:(us?us[9]:[]), lp=legs?legs[8]:(us?us[8]:{});
- const weap=[...cw].sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(bp?bp[9].map((w,i)=>['Backpack '+(i+1),w[1]]):[]).concat(lp.side?[['Sidearm',1]]:[]);
+ /* a backpack carries the same two guns on its own mounts (wep_stocked_3 and _2), they are not extra slots */
+ const gw=[...cw];(bp?bp[9]:[]).forEach(w=>{if(!gw.some(x=>x[0]===w[0]))gw.push(w)});
+ const weap=gw.sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(lp.side||L.w.Sidearm?[['Sidearm',lp.side?1:null]]:[]);
  const util=(core?cp.util||0:0)+(legs?lp.util||0:0)+(!core&&!legs&&us?us[8].util||0:0);
  return {weap,mag:cp.mag||0,gren:cp.gren||0,med:lp.med||0,oxy:lp.oxy||0,util,bpMax:cp.bp||0,bp,core,legs,us}}
 function suitRating(noHelmet){const L=LIVESET(), us=G(L.undersuit);
@@ -2637,13 +2529,14 @@ function doll(){
   return tile(icon,label,esc(nm),sub,chip+(injK?inj(...injK):'')).replace('<div class="sn">',`<div class="sn" title="${esc(x[0])}">`)};
  $('#slotsL').innerHTML=piece('helmet','s-helmet','HELMET',['h'])+piece('core','s-core','CORE',['t'])+piece('arms','s-arms','ARMS',['la','ra'])+piece('legs','s-legs','LEGS',['ll','rl'])+piece('undersuit','s-suit','UNDERSUIT');
  const bp=S.bp, fits=!bp||(bp[11]||0)<=S.bpMax;
- const bpTile=S.bpMax||bp?tile('s-pack','BACKPACK',bp?esc(bp[0].replace(/\s+Backpack\b/,'')):'none',bp?(bp[7]!=null?`size ${bp[11]} · ${fmtU(bp[7])} µSCU${fits?'':' · too big for this core'}`:''):`fits up to size ${S.bpMax}`,'',!bp):tile('s-pack','BACKPACK','no backpack port','',' ',true);
- const wt=S.weap.map(([slot,max])=>{const w=L.w[slot];return tile(slot==='Sidearm'?'i-weapon':'i-weapon',slot.toUpperCase(),w?esc(w[0]):'empty',w?(w[1]||''):`size ${max} slot`,'',!w)}).join('');
- const hand=tile('s-tool','IN HAND',L.hand?esc(L.hand[0]):'Nothing',L.hand?L.hand[1]:'','',!L.hand);
+ const bpTile=S.bpMax||bp?tile('s-pack','BACKPACK',bp?esc(bp[0].replace(/\s+Backpack\b/,'')):'none',bp?(bp[7]!=null?`${bp[11]!=null?'size '+bp[11]+' · ':''}${fmtU(bp[7])} µSCU${fits?'':' · EXCEEDS CORE LIMIT'}`:''):`fits up to size ${S.bpMax}`,'',!bp):tile('s-pack','BACKPACK','no backpack port','',' ',true);
+ const wl=S.weap.length?S.weap:Object.keys(L.w).map(k=>[k,null]);/* no port data for this core: show what the log says is carried */
+ const wt=wl.map(([slot,max])=>{const w=L.w[slot];return tile('i-weapon',slot.toUpperCase(),w?esc(w[0]):'empty',w?(w[1]||''):max!=null?`size ${max} slot`:'','',!w)}).join('');
+ const hand=tile('s-tool','HAND',L.hand?esc(L.hand[0]):'EMPTY',L.hand?L.hand[1]:'','',!L.hand);
  $('#slotsR').innerHTML=bpTile+wt+hand;
  const p=(k,d)=>`<path d="${d}" fill="${s[k]==='ok'?'#0f2a33':col[s[k]]+'55'}" stroke="${s[k]==='ok'?'#5bd1e6':col[s[k]]}" stroke-width="1.6"/>`;
- $('#dollFig').innerHTML=bodySvg(s,'dollsvg',{fill:v=>v==='ok'?'#0f2a33':col[v]+'55',stroke:v=>v==='ok'?'#5bd1e6':col[v],sw:1.6,glow:true}).replace('</svg>','<text x="6" y="228" font-size="10" fill="#5f8a96">R</text><text x="108" y="228" font-size="10" fill="#5f8a96">L</text></svg>')+`<div class="dollnote">${Object.entries(s).filter(([k,v])=>v!=='ok').map(([k,v])=>`<span style="color:${col[v]}">${{la:'Left arm',ra:'Right arm',ll:'Left leg',rl:'Right leg',t:'Torso',h:'Head'}[k]} · ${word[v]}</span>`).join('<br>')||'No injuries'}</div>`;
- const c=(icon,name,n,cap)=>cap?`<div class="ctile cut ${n>cap?'over':''}">${ic(icon,'ic sm')}<span>${name}</span><b>${n} / ${cap}</b></div>`:'';
+ if(!$('#dollFig').querySelector('canvas.k2fig'))$('#dollFig').innerHTML=bodySvg(s,'dollsvg',{fill:v=>v==='ok'?'#0f2a33':col[v]+'55',stroke:v=>v==='ok'?'#5bd1e6':col[v],sw:1.6,glow:true}).replace('</svg>','<text x="6" y="228" font-size="10" fill="#5f8a96">R</text><text x="108" y="228" font-size="10" fill="#5f8a96">L</text></svg>')+`<div class="dollnote">${Object.entries(s).filter(([k,v])=>v!=='ok').map(([k,v])=>`<span style="color:${col[v]}">${{la:'Left arm',ra:'Right arm',ll:'Left leg',rl:'Right leg',t:'Torso',h:'Head'}[k]} · ${word[v]}</span>`).join('<br>')||'No injuries'}</div>`;
+ const c=(icon,name,n,cap)=>cap?`<div class="ctile cut ${n>cap?'over':''}">${ic(icon,'ic sm')}<span>${name}</span><b>${n} / ${cap}</b></div>`:n>0?`<div class="ctile cut">${ic(icon,'ic sm')}<span>${name}</span><b>${n}</b></div>`:'';
  const nv=v=>v==null?'—':v;$('#carry').innerHTML=c('s-mag','Magazines',nv(L.mag),S.mag)+c('s-gren','Throwables',nv(L.gren),S.gren)+c('v-hp','MedPens',nv(L.med),S.med)+c('v-o2','OxyPens',nv(L.oxy),S.oxy)+c('s-tool','Utility',nv(L.util),S.util);
  const sp=$('#suitPanel'); if(sp){
   const pr=k=>k;
@@ -2651,7 +2544,7 @@ function doll(){
    <div class="kv">TEMP RATING <b>${R.tmin==null?'—':R.tmin+' / '+R.tmax+' °C'}</b></div>
    ${R.coldP?`<div class="unit" style="margin:-2px 0 4px">weakest area: ${pr(R.coldP)}${R.hotP!==R.coldP?' for cold, '+pr(R.hotP)+' for heat':''}</div>`:''}
    <div class="kv">OUTSIDE <b style="color:${T.ok?'var(--g)':'#ff8a94'}">${T.txt}</b></div>
-   <div class="kv">RADIATION <b>${R.rad==null?'—':R.rad.toLocaleString()+' REM'}</b></div>
+   <div class="kv">RADIATION <b>${R.rad==null?'—':R.rad.toLocaleString()+' REM'+(radScrub(R.rad)?' · clears '+Math.round(radScrub(R.rad))+'/s':'')}</b></div>
    <div class="kv">CARRY <b>${R.carry==null?'—':fmtU(R.carry)+' µSCU'}${R.bpCap?' + '+fmtU(R.bpCap)+' pack':''}</b></div>
    <div class="suitscale">${(()=>{const t=seat==='eva'?footEnv().temp:outT,z=x=>Math.max(0,Math.min(1,(x+250)/400)),ok=t>=R.tmin&&t<=R.tmax;
     return vbox('OUTSIDE · SUIT RANGE',t,'°C',ok?'#eafcff':'#ff5468',z(t),[[0,z(R.tmin),ZR],[z(R.tmin),z(R.tmax),ZT],[z(R.tmax),1,ZR]])})()}</div>`}
@@ -2666,10 +2559,10 @@ function phoneRender(){applyShip();
  const el=$('#phmain'); if(!el)return; if(!phone){el.innerHTML='';return}
  const A=window.AS||{}, v=VIT(), tall=app.classList.contains('phtall'), short=app.classList.contains('phshort');
  const SFm=MODEL.shields||{},tot=SFm.bubble!=null?Math.round(SFm.bubble):SFm.faces?Math.round(SFm.faces.reduce((a,b)=>a+b,0)/SFm.faces.length):null, hull=MODEL.hull, open=needs.filter(n=>!n.done).length;
- const lights=Object.entries(A).filter(([k,s])=>s==='min'||s==='maj').map(([k,s])=>`<span class="pl ${s}">${k}</span>`).join('')||'<span class="pl ok">ALL SYSTEMS OK</span>';
+ const lights=Object.entries(A).filter(([k,s])=>s==='min'||s==='maj').map(([k,s])=>`<span class="pl ${s}">${k}</span>`).join('')||((MODEL.ship||{}).noData?'<span class="pl">NO DATA</span>':'<span class="pl ok">ALL SYSTEMS OK</span>');
  const loc=`<button class="phrow" data-go="nav">${ic('t-nav','ic sm')}<span><b>${esc(placeNow()||'—')}</b> ${(MODEL.log||{}).armistice===true?'<span class="zoneA">Armistice</span>':''}</span><span class="unit" style="margin-left:auto">▸</span></button>`;
  const pm=PM(), po=pm?curObj(pm):null;
- const msn=!pm?`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="unit">No contracts yet</span></button>`:`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="mnum s">${pm.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po[0])}</span>${po[2]?`<span class="unit" style="margin-left:auto">${po[2].replace(/ /g,'')}</span>`:''}<span class="unit">${MISSIONS.length} active</span></button>`;
+ const msn=!pm?`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="unit">NO ACTIVE CONTRACTS</span></button>`:`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="mnum s">${pm.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po[0])}</span>${po[2]?`<span class="unit" style="margin-left:auto">${po[2].replace(/ /g,'')}</span>`:''}<span class="unit">${MISSIONS.length} active</span></button>`;
  const EV=foot?null:envCard(), env=EV?`<button class="phrow env ${EV[0]}" data-go="you">${ic('v-air','ic sm')}<span><b>${EV[1].split(' · ')[0]}</b></span><span class="unit" style="margin-left:auto">${EV[2].temp==null?'space':EV[2].temp+' °C'} · ${fu(EV[2].grav,1,' g')}</span></button>`:'';
  const wait=open?`<button class="phrow wait" data-go="feed">${ic('i-party','ic sm')}<span><b>${open} waiting</b> · ${needs.filter(n=>!n.done).map(n=>NTYPE[n.type][1].split(' ')[0]).join(', ')}</span><span class="unit" style="margin-left:auto">▸</span></button>`:'';
  const pfight=combat&&!pinMap&&(seat==='pilot'||seat==='gunner');
@@ -2677,13 +2570,13 @@ function phoneRender(){applyShip();
   :`<div class="phmap"><div class="phmhead"><button data-z="sys" class="${mapMode==='sys'?'on':''}">SYSTEM</button><button data-z="loc" class="${mapMode==='loc'?'on':''}">LOCAL</button><span class="phmsys">${SYSN[mapView]}</span><button class="phexp">${phMapBig?'CLOSE':'EXPAND'}</button></div><div class="phsvg">${$({loc:'#mapLoc',surf:'#mapSurf'}[mapMode]||'#mapSys').outerHTML.replace(/ id="map(Sys|Loc|Surf)"/,'').replace(/ style="[^"]*"/,'')}</div>${phMapBig?`<div class="phdist">${$('.mapwrap .dist').innerHTML}</div>`:''}${combat&&pinMap&&seat!=='foot'&&seat!=='eva'?'<button class="mapbtn phback" id="phDmgBack">DAMAGE</button>':''}</div>`;
  let glance='', deckIds=[];
  if(seat==='pilot'||seat==='gunner'){
-  const left=seat==='pilot'?`<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="unit">G ${$('#g').textContent.split(' /')[0]} · H₂ ${MODEL.flight.h2==null?'—':Math.round(MODEL.flight.h2)+'%'}</span></div>`
+  const left=seat==='pilot'?(()=>{const F=MODEL.flight,gh=groundH(F.radarAlt),f=v=>v==null?'—':Math.round(v).toLocaleString('en-US');return `<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="phalt${window.K2&&K2.lwc||''}"><b>${gh!=null?(gh<10?gh.toFixed(1):f(gh)):f(F.alt)}</b> m ${gh!=null?'GND':'SEA'}${window.K2&&K2.lwt?'<i class="lwt">'+K2.lwt+'</i>':''}</span><span class="phalt"><b>${k2Vsi(F.vsi)}</b> m/s</span><span class="unit">H₂ ${F.h2==null?'—':Math.round(F.h2)+'%'}</span></div>`})()
    :`<div class="phspd"><span class="big" style="font-size:26px">${bigShip&&myTurretObj()?myTurretObj().n.toUpperCase():'TURRET'}</span><span class="unit">${weapons.length} guns · ${weapons.filter(w=>!(w[2]&&w[3])).length} not ready</span><span class="unit">${MODEL.cm.decoy??'—'} decoys · ${MODEL.cm.noise??'—'} noise</span></div>`;
-  glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot!=null&&tot<60?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull!=null&&hull<70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights">${lights}</div>`;
+  glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot==null?'#5bd1e6':tot<=15?'#ff5468':tot<=50?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull==null?'#5be69a':hull<=35?'#ff5468':hull<=70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights${seat==='pilot'&&MODEL.pwrBlk?' pga':''}">${lights}</div>`;
  }else{
   const vb=seat==='eva'?['o2','hp','food','water']:['hp','o2','food','water'];
   glance=`<div class="phglance foot"><div class="vgrid ph">${vb.map(k=>vitBox(k)).join('')}</div><div class="figwrap" data-fig></div></div>
-   <button class="phrow" data-go="you">${ic('i-shield','ic sm')}<span>${esc([LIVESET().label,...Object.values(LIVESET().w).map(x=>x[0])].filter(Boolean).join(' · ')||'No loadout in the log yet')}</span><span class="unit" style="margin-left:auto">▸</span></button>
+   <button class="phrow" data-go="you">${ic('i-shield','ic sm')}<span>${esc([LIVESET().label,...Object.values(LIVESET().w).map(x=>x[0])].filter(Boolean).join(' · ')||'NO LOADOUT DATA')}</span><span class="unit" style="margin-left:auto">▸</span></button>
    ${short?'':`<div class="phrow dim">${ic('t-ship','ic sm')}<span>${esc(SH().short||'—')}${LASTSHIP.hull!=null?' · hull '+LASTSHIP.hull+'%':''}${LASTSHIP.sh!=null?' · shields '+LASTSHIP.sh+'%':''}</span><span class="unit" style="margin-left:auto">${LASTSHIP.t?new Date(LASTSHIP.t).toTimeString().slice(0,5):''}</span></div>`}`;
   deckIds=[];
  }
@@ -2695,6 +2588,7 @@ function phoneRender(){applyShip();
  const pp=el.querySelector('#phMapPin'); if(pp)pp.onclick=()=>{pinMap=true;render()}; const pb2=el.querySelector('#phDmgBack'); if(pb2)pb2.onclick=()=>{pinMap=false;render()};
  el.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>document.querySelector(`#bezel .osb[data-p="${x.dataset.go}"]`).click());
  el.querySelectorAll('.phdeck').forEach(bindDeck);
+ if(window.phAirPlace)phAirPlace(); /* the air strip back in the same frame, or the page jumps by its height */
  fig();
 }
 $('#moreBtn').onclick=()=>{let sh=$('#moreSheet');if(sh){sh.remove();return}sh=document.createElement('div');sh.id='moreSheet';sh.className='panel cut';
@@ -2722,17 +2616,21 @@ function liveTick(){
 
 
 /* ---- star map: positions from scunpacked-data starmap_positions.json (4.10.3-LIVE), trimmed ---- */
-const STARMAP={"nyx":[["Nyx","star","",0.0,0.0],["Pyro Gateway","gate","",-12.0,20.7846],["Nyx II","planet","",-3.5912,9.8668],["Stanton Gateway","gate","",-13.4999,-23.3827],["People's Service Station Theta","station","Nyx",40.4727,-25.8063],["Levski","station","Nyx",-9.6417,-11.4907],["People's Service Station Alpha","station","Nyx",-45.8043,-14.3513],["People's Service Station Delta","station","Nyx",-6.4325,-47.567],["People's Service Station Lambda","station","Nyx",43.3278,20.6568],["Nyx I","planet","",6.4952,-3.75],["Nyx III","planet","",-29.1097,-24.4259],["QV Breaker Station BRK-127","station","Nyx",47.2704,-8.335],["QV Breaker Station BRK-204","station","Nyx",-45.105,16.4169],["QV Breaker Station BRK-235","station","Nyx",-36.77,30.8537],["QV Breaker Station BRK-267","station","Nyx",-40.7061,-25.436],["QV Breaker Station BRK-304","station","Nyx",-45.2815,15.9092],["QV Breaker Station BRK-320","station","Nyx",-27.5312,39.3186],["QV Breaker Station BRK-425","station","Nyx",27.531,-39.3184],["QV Breaker Station BRK-521","station","Nyx",-47.9988,-0.0],["QV Breaker Station BRK-546","station","Nyx",16.4169,45.1052],["QV Breaker Station BRK-608","station","Nyx",-8.3351,47.2705],["Transit Point Glaciem Alpha","station","Nyx",-13.5924,6.3382],["Transit Point Glaciem Bravo","station","Nyx",9.6402,-11.4888],["Transit Point Glaciem Charlie","station","Nyx",9.6402,11.4888],["QV Breaker Station","poi","Nyx",-47.9035,-3.0414],["QV Breaker Station","poi","Nyx",-47.527,6.7221],["QV Breaker Station","poi","Nyx",-41.9921,-23.2522],["QV Breaker Station","poi","Nyx",-34.0711,33.8107],["QV Breaker Station","poi","Nyx",-33.8697,34.0124],["QV Breaker Station","poi","Nyx",-19.3979,-43.9058],["QV Breaker Station","poi","Nyx",-17.9547,-44.5155],["QV Breaker Station","poi","Nyx",-15.1564,-45.5443],["QV Breaker Station","poi","Nyx",-14.7436,45.6796],["QV Breaker Station","poi","Nyx",-10.7352,46.7841],["QV Breaker Station","poi","Nyx",-3.9813,-47.8346],["QV Breaker Station","poi","Nyx",4.5836,47.7806],["QV Breaker Station","poi","Nyx",9.2788,47.0946],["QV Breaker Station","poi","Nyx",12.9852,46.2102],["QV Breaker Station","poi","Nyx",17.6571,-44.6344],["QV Breaker Station","poi","Nyx",20.0177,43.6267],["QV Breaker Station","poi","Nyx",22.191,42.5624],["QV Breaker Station","poi","Nyx",25.4796,40.6791],["QV Breaker Station","poi","Nyx",31.8914,-35.8739],["QV Breaker Station","poi","Nyx",37.9387,29.405],["QV Breaker Station","poi","Nyx",38.5499,28.5991],["QV Breaker Station","poi","Nyx",40.461,25.8245],["QV Breaker Station","poi","Nyx",40.5861,-25.6274],["QV Breaker Station","poi","Nyx",41.4322,24.2358],["QV Breaker Station","poi","Nyx",42.809,-21.7115],["QV Breaker Station","poi","Nyx",45.3745,-15.6575],["QV Breaker Station","poi","Nyx",46.1883,13.0629],["QV Breaker Station","poi","Nyx",46.8771,10.3215],["QV Breaker Station","poi","Nyx",47.9438,2.3217],["QV Breaker Station","poi","Nyx",47.9773,1.475],["QV Extraction Station","poi","Nyx",-34.6098,-9.1878],["QV Extraction Station","poi","Nyx",-30.4422,-17.0874],["QV Extraction Station","poi","Nyx",-30.082,12.7801],["QV Extraction Station","poi","Nyx",-29.6061,-4.9941],["QV Extraction Station","poi","Nyx",-28.4729,1.369],["QV Extraction Station","poi","Nyx",-27.7978,24.3638],["QV Extraction Station","poi","Nyx",-26.3216,-12.6284],["QV Extraction Station","poi","Nyx",-24.7911,6.1535],["QV Extraction Station","poi","Nyx",-22.5501,-19.7453],["QV Extraction Station","poi","Nyx",-20.9597,12.5666],["QV Extraction Station","poi","Nyx",-18.6394,-13.3812],["QV Extraction Station","poi","Nyx",-17.6003,-31.7852],["QV Extraction Station","poi","Nyx",-13.1271,16.0348],["QV Extraction Station","poi","Nyx",-7.8931,-16.9998],["QV Extraction Station","poi","Nyx",-7.7417,-20.949],["QV Extraction Station","poi","Nyx",-7.2136,-26.9762],["QV Extraction Station","poi","Nyx",-4.5285,25.9793],["QV Extraction Station","poi","Nyx",-4.142,35.2069],["QV Extraction Station","poi","Nyx",-1.8317,-24.0244],["QV Extraction Station","poi","Nyx",-0.5178,19.5618],["QV Extraction Station","poi","Nyx",1.2122,29.6462],["QV Extraction Station","poi","Nyx",3.4652,-36.8788],["QV Extraction Station","poi","Nyx",5.614,-30.4325],["QV Extraction Station","poi","Nyx",6.3546,-25.7757],["QV Extraction Station","poi","Nyx",10.4206,17.2008],["QV Extraction Station","poi","Nyx",15.5748,30.2544],["QV Extraction Station","poi","Nyx",16.3354,-13.8129],["QV Extraction Station","poi","Nyx",16.9285,11.3575],["QV Extraction Station","poi","Nyx",18.0818,-23.8901],["QV Extraction Station","poi","Nyx",18.635,18.2909],["QV Extraction Station","poi","Nyx",19.5235,-29.964],["QV Extraction Station","poi","Nyx",21.1848,-17.3495],["QV Extraction Station","poi","Nyx",21.7984,23.8569],["QV Extraction Station","poi","Nyx",24.2557,6.1562],["QV Extraction Station","poi","Nyx",27.7672,15.593],["QV Extraction Station","poi","Nyx",28.8133,-13.7125],["QV Extraction Station","poi","Nyx",30.1033,-21.7676],["QV Extraction Station","poi","Nyx",31.2216,1.7731],["QV Extraction Station","poi","Nyx",34.9852,-5.8254],["QV Extraction Station","poi","Nyx",35.9211,7.1827]],"pyro":[["Pyro","star","",0.0,0.0],["Pyro V","planet","",42.2853,-7.4546],["Adir","moon","Pyro V",42.2638,-7.3557],["Ignis","moon","Pyro V",42.2969,-7.5086],["Pyro IV","planet","",42.6145,-7.273],["Vatra","moon","Pyro V",42.2167,-7.4262],["Vuur","moon","Pyro V",42.1644,-7.5825],["Fairo","moon","Pyro V",42.4031,-7.4985],["Fuego","moon","Pyro V",42.3645,-7.3284],["Gaslight","station","Pyro",46.4944,-8.1909],["Starlight Service Station","station","Pyro",-7.7566,-14.0089],["Patch City","station","Pyro",11.4453,13.6223],["Megumi Refueling","station","Pyro",-59.1456,34.1455],["Endgame","station","Pyro",48.2968,48.292],["Pyro I","planet","",1.72,-8.092],["Rod's Fuel 'N Supplies","station","Pyro",14.6643,40.3386],["Ruin Station","station","Terminus",-52.3368,-43.9179],["Terminus","planet","",-52.3365,-43.9182],["Dudley & Daughters","station","Pyro",23.3426,-64.226],["Monox","planet","",9.1984,5.3107],["Checkmate","station","Pyro",1.8334,10.4345],["Orbituary","station","Bloom",-8.9004,-15.4178],["Bloom","planet","",-8.9008,-15.4171],["Rat's Nest","station","Pyro",3.7326,-42.7669],["Nyx Gateway","gate","",32.994,-38.1517],["Stanton Gateway","gate","",-37.6092,37.4357],["PYR1-L1","lstation","",1.675,-7.2546],["PYR1-L2","lstation","",1.892,-8.9012],["PYR1-L3","lstation","",-1.5339,8.4315],["PYR1-L4","lstation","",7.8679,-2.5564],["PYR1-L5","lstation","",-6.1479,-5.5356],["PYR2-L1","lstation","",8.1923,4.9234],["PYR2-L2","lstation","",10.1183,5.8418],["PYR2-L3","lstation","",-10.4601,-1.8444],["PYR2-L4","lstation","",1.8444,10.4601],["PYR2-L5","lstation","",8.1365,-6.8273],["PYR3-L1","lstation","",-7.7675,-14.0131],["PYR3-L2","lstation","",-9.7911,-16.9588],["PYR3-L3","lstation","",11.443,13.6372],["PYR3-L4","lstation","",8.9011,-15.4171],["PYR3-L5","lstation","",-11.443,13.6372],["PYR5-L1","lstation","",38.0565,-6.7102],["PYR5-L2","lstation","",46.5136,-8.2014],["PYR5-L3","lstation","",-37.1849,21.4686],["PYR5-L4","lstation","",14.6854,40.3479],["PYR5-L5","lstation","",3.7425,-42.7739],["PYR6-L1","lstation","",-49.9424,-43.4147],["PYR6-L2","lstation","",-54.297,-45.5611],["PYR6-L3","lstation","",48.3113,48.3113],["PYR6-L4","lstation","",23.368,-64.202],["PYR6-L5","lstation","",-59.1691,34.1611],["Cluster BGR-560","poi","Pyro",-13.9507,-12.4677],["Cluster CAJ-445","poi","Pyro",-5.4817,-21.4912],["Cluster DLO-486","poi","Pyro",-31.8983,-55.8188],["Cluster EMM-567","poi","Pyro",-54.5008,-42.445],["Cluster FSN-704","poi","Pyro",42.745,-7.2433],["Cluster GRP-839","poi","Pyro",42.494,-7.2991],["Cluster HJS-232","poi","Pyro",-55.619,-47.8427],["Cluster JWY-925","poi","Pyro",-1.0725,-38.7314],["Cluster KKE-717","poi","Pyro",46.4284,-6.1902],["Cluster LHB-976","poi","Pyro",-57.7188,-24.8306],["Cluster MNK-833","poi","Pyro",-38.6251,-38.3062],["Cluster NBD-102","poi","Pyro",13.8098,15.3869],["Cluster RSC-340","poi","Pyro",41.0785,-5.7233],["Cluster WDH-387","poi","Pyro",38.7756,-6.7838],["Cluster YKA-011","poi","Pyro",42.2893,-7.6141],["PYAM-EXHANG-0-1","poi","Pyro",1.0148,-2.2171],["RAB-ALPHA","poi","Pyro",-2.3973,7.2673],["RAB-BRAVO","poi","Pyro",-16.6677,1.9431],["RAB-CHARLIE","poi","Pyro",-2.066,-16.0912],["RAB-COOK","poi","Pyro",-60.6956,-43.7044],["RAB-DELTA","poi","Pyro",42.114,-7.521],["RAB-ECHO","poi","Pyro",42.6389,-7.3328],["RAB-FOXTROT","poi","Pyro",28.676,0.8712],["RAB-GULF","poi","Pyro",-13.17,-24.0824],["RAB-HELIO","poi","Pyro",42.2026,-2.8056],["RAB-IGNITION","poi","Pyro",-12.1743,12.999],["RAB-ION","poi","Pyro",-49.2856,-48.833],["RAB-JAK","poi","Pyro",51.6758,0.3297],["RAB-KILO","poi","Pyro",10.8241,14.0561],["RAB-LAMDA","poi","Pyro",42.5624,-7.2616],["RAB-LYNX","poi","Pyro",-54.2639,-39.3289],["RAB-MAT","poi","Pyro",-39.5149,-21.2875],["RAB-NOVEMBER","poi","Pyro",8.2779,-6.1882],["RAB-OVER","poi","Pyro",42.6032,-7.1983],["RAB-POINT","poi","Pyro",38.2139,-7.1716],["RAB-QUAGMIRE","poi","Pyro",54.0783,-14.4146],["RAB-ROTH","poi","Pyro",24.9009,-12.4142],["RAB-SIERRA","poi","Pyro",46.3909,-8.877],["RAB-TUNG","poi","Pyro",-3.1698,8.674],["RAB-ULTRA","poi","Pyro",-28.2059,-33.3948],["RAB-VICTORY","poi","Pyro",46.1969,-4.7552],["RAB-WHISKEY","poi","Pyro",-8.3813,-17.6976],["RAB-XENO","poi","Pyro",27.6986,-23.6946],["RAB-YORK","poi","Pyro",0.9431,-13.8592],["RAB-ZETA","poi","Pyro",45.1983,-11.4839],["RMB-ALME","poi","Pyro",42.3389,-7.607],["RMB-ARID","poi","Pyro",42.6909,-7.1338],["RMB-AXIL","poi","Pyro",-9.4059,-16.5221],["RMB-BALE","poi","Pyro",-5.972,-6.4113],["RMB-BALM","poi","Pyro",3.2931,-6.7046],["RMB-BASK","poi","Pyro",-10.8123,-17.0474],["RMB-BORS","poi","Pyro",45.8194,-5.8491],["RMB-BUCK","poi","Pyro",-10.5332,-16.1691],["RMB-CEDI","poi","Pyro",-5.2435,-5.5583],["RMB-CHAM","poi","Pyro",-56.4864,-40.9693],["RMB-CRUE","poi","Pyro",-53.1529,-41.7592],["RMB-DARI","poi","Pyro",-13.9956,-12.4005],["RMB-DIRK","poi","Pyro",-32.1646,-55.7322],["RMB-DORY","poi","Pyro",40.9771,-6.0395],["RMB-DREG","poi","Pyro",7.0438,-3.0549],["RMB-ELMS","poi","Pyro",11.2299,4.9222],["RMB-EVEN","poi","Pyro",11.2234,5.9573],["RMB-FLAG","poi","Pyro",46.8306,-5.9763],["RMB-GADE","poi","Pyro",-14.0265,-12.5101],["RMB-GRAY","poi","Pyro",-13.805,-12.4956],["RMB-GREX","poi","Pyro",8.3529,3.6727],["RMB-HADE","poi","Pyro",42.4721,-7.16],["RMB-HARK","poi","Pyro",-50.8586,-41.6901],["RMB-HELM","poi","Pyro",-10.0957,-17.6155],["RMB-HORN","poi","Pyro",-4.9594,-21.5647],["RMB-HOWE","poi","Pyro",7.7976,-7.527],["RMB-IKAN","poi","Pyro",8.9829,-2.7058],["RMB-JADE","poi","Pyro",-59.6735,-47.577],["RMB-JONG","poi","Pyro",-7.2961,-13.2445],["RMB-JUTE","poi","Pyro",38.4834,-6.3853],["RMB-KAIN","poi","Pyro",1.9727,-9.7528],["RMB-KELT","poi","Pyro",-55.8528,-50.3411],["RMB-KIFF","poi","Pyro",-5.7604,-21.3495],["RMB-KNAP","poi","Pyro",-6.7375,-13.9618],["RMB-KYUS","poi","Pyro",40.679,-5.3868],["RMB-LANX","poi","Pyro",42.8412,-7.357],["RMB-LAZO","poi","Pyro",10.8326,6.5615],["RMB-LEST","poi","Pyro",-8.7389,-13.0324],["RMB-LIRE","poi","Pyro",7.403,-6.6873],["RMB-LOWN","poi","Pyro",-54.7888,-40.8392],["RMB-LUNE","poi","Pyro",-13.8727,-12.4245],["RMB-LYES","poi","Pyro",42.2848,-7.6504],["RMB-MAGE","poi","Pyro",-13.9043,-12.527],["RMB-MARA","poi","Pyro",-55.1043,-43.5466],["RMB-MEFF","poi","Pyro",-47.1948,-44.1692],["RMB-MOSK","poi","Pyro",-51.8091,-49.2345],["RMB-MUGG","poi","Pyro",-5.8286,-21.5713],["RMB-MURK","poi","Pyro",46.9498,-8.5698],["RMB-MYAL","poi","Pyro",3.4183,-8.3969],["RMB-NAIN","poi","Pyro",9.5438,7.1141],["RMB-NARY","poi","Pyro",37.5547,-6.893],["RMB-NENE","poi","Pyro",-59.6215,-45.5025],["RMB-NIGH","poi","Pyro",6.8074,5.2442],["RMB-NONG","poi","Pyro",42.5347,-7.433],["RMB-OAKS","poi","Pyro",42.3521,-7.2058],["RMB-OLLA","poi","Pyro",47.1781,-7.9875],["RMB-ONER","poi","Pyro",0.7678,-8.9049],["RMB-OXID","poi","Pyro",-7.0226,-14.8191],["RMB-PALL","poi","Pyro",-8.9755,-17.2211],["RMB-PEKE","poi","Pyro",-5.4421,-21.7362],["RMB-PIZE","poi","Pyro",-51.7249,-45.6143],["RMB-PLEX","poi","Pyro",-32.1217,-55.9494],["RMB-PURI","poi","Pyro",1.5452,-6.3612],["RMB-QINS","poi","Pyro",-53.3112,-47.0777],["RMB-RAIK","poi","Pyro",-53.2878,-50.2894],["RMB-RAWN","poi","Pyro",-57.2733,-44.324],["RMB-RIGG","poi","Pyro",-6.9878,-5.2782],["RMB-RINE","poi","Pyro",42.2549,-7.5898],["RMB-RODE","poi","Pyro",41.5707,-5.3816],["RMB-SAIC","poi","Pyro",-31.7108,-55.7135],["RMB-SEER","poi","Pyro",-56.8781,-42.2251],["RMB-SHEW","poi","Pyro",7.5215,5.991],["RMB-SIJO","poi","Pyro",42.8823,-7.1551],["RMB-SOWL","poi","Pyro",-49.0049,-45.5134],["RMB-SPAW","poi","Pyro",45.8497,-7.8865],["RMB-SURD","poi","Pyro",0.0052,-7.4407],["RMB-TACK","poi","Pyro",-8.9979,-13.7265],["RMB-TIAN","poi","Pyro",9.0958,-6.7829],["RMB-TIGS","poi","Pyro",-31.8045,-56.0225],["RMB-TYRO","poi","Pyro",37.7816,-6.3481],["RMB-UMUS","poi","Pyro",-48.4429,-42.5191],["RMB-VERD","poi","Pyro",46.4451,-6.5416],["RMB-VOES","poi","Pyro",8.072,-1.5363],["RMB-WARB","poi","Pyro",-14.0764,-12.4505],["RMB-YEAD","poi","Pyro",-5.4019,-21.2969],["RMB-ZARF","poi","Pyro",7.3104,4.4382]],"stanton":[["Stanton","star","",0.0,0.0],["Everus Harbor","station","Hurston",12.8499,-0.0009],["Lorville","city","Hurston",12.8501,-0.0008],["Hurston","planet","",12.8505,0.0],["Arial","moon","Hurston",12.8927,-0.0315],["Aberdeen","moon","Hurston",12.9058,0.041],["Ita","moon","Hurston",12.8302,0.1149],["Magda","moon","Hurston",12.7927,-0.0745],["Baijini Point","station","ArcCorp",18.5869,-22.1522],["Area18","city","ArcCorp",18.5869,-22.152],["ArcCorp","planet","",18.5877,-22.1519],["Wala","moon","ArcCorp",18.3796,-22.0005],["Lyria","moon","ArcCorp",18.7036,-22.1217],["Port Tressler","station","microTech",22.4626,37.1863],["New Babbage","city","microTech",22.4626,37.1862],["microTech","planet","",22.4621,37.1857],["Calliope","moon","microTech",22.5258,37.2026],["Euterpe","moon","microTech",22.4361,37.2904],["Clio","moon","microTech",22.4474,37.2805],["Nyx Gateway","gate","",-62.2843,23.4676],["Seraphim Station","station","Crusader",-18.9563,-2.6663],["Orison","city","Crusader",-18.9569,-2.6658],["Crusader","planet","",-18.9622,-2.665],["Grim HEX","station","Yela",-19.0235,-2.6136],["Yela","moon","Crusader",-19.0229,-2.614],["Daymar","moon","Crusader",-18.9305,-2.6102],["Covalex Shipping Hub Gundo","station","Daymar",-18.9308,-2.6097],["Cellin","moon","Crusader",-18.9876,-2.709],["Security Post Kareah","station","Cellin",-18.9876,-2.7094],["Wikelo Emporium Dasi Station","station","Stanton",14.3334,2.0012],["Pyro Gateway","gate","",3.3105,-27.9794],["Wikelo Emporium Selo Station","station","Stanton",-20.1566,-1.2631],["Wikelo Emporium Kinga Station","station","Stanton",23.7614,39.2254],["Terra Gateway","gate","",51.1182,-5.27],["HUR-L1","lstation","",11.5614,-0.0003],["HUR-L5","lstation","",6.4257,-11.1284],["CRU-L4","lstation","",-7.1738,-17.7501],["HUR-L3","lstation","",-12.8447,-0.0016],["ARC-L5","lstation","",-9.8958,-27.1752],["HUR-L2","lstation","",14.1396,-0.002],["CRU-L5","lstation","",-11.785,15.0912],["MIC-L2","lstation","",24.7138,40.9129],["HUR-L4","lstation","",6.4276,11.1248],["ARC-L2","lstation","",20.451,-24.3681],["ARC-L4","lstation","",28.4761,5.0189],["ARC-L1","lstation","",16.7292,-19.942],["ARC-L3","lstation","",-25.0455,14.4633],["MIC-L1","lstation","",20.2158,33.4671],["CRU-L1","lstation","",-17.0688,-2.3995],["MIC-L5","lstation","",43.4486,-0.8577],["MIC-L4","lstation","",-20.9687,38.0561],["MIC-L3","lstation","",-22.4522,-37.1799],["CRU-L2","lstation","",-20.8584,-2.9315],["CRU-L3","lstation","",18.9622,2.665],["Comm Array ST1-02","poi","Stanton",12.8303,0.1144],["Comm Array ST1-13","poi","Stanton",12.8926,-0.031],["Comm Array ST1-48","poi","Stanton",12.793,-0.0741],["Comm Array ST1-61","poi","Stanton",12.8514,-0.0008],["Comm Array ST1-92","poi","Stanton",12.9053,0.0409],["Comm Array ST2-28","poi","Stanton",-18.9874,-2.7087],["Comm Array ST2-47","poi","Stanton",-18.931,-2.6103],["Comm Array ST2-55","poi","Stanton",-18.9636,-2.6562],["Comm Array ST2-76","poi","Stanton",-19.0228,-2.6145],["Comm Array ST3-18","poi","Stanton",18.7032,-22.1216],["Comm Array ST3-35","poi","Stanton",18.38,-22.0007],["Comm Array ST3-90","poi","Stanton",18.5884,-22.1526],["Comm Array ST4-22","poi","Stanton",22.4607,37.1838],["Comm Array ST4-31","poi","Stanton",22.5261,37.2031],["Comm Array ST4-59","poi","Stanton",22.4472,37.281],["Comm Array ST4-64","poi","Stanton",22.4365,37.2906],["Mining Base #01K-I43","poi","Stanton",12.9092,0.056],["Mining Base #0YX-O7Z","poi","Stanton",18.6742,-21.9757],["Mining Base #1XA-3GI","poi","Stanton",22.5163,37.1861],["Mining Base #365-YNZ","poi","Stanton",12.7352,0.0532],["Mining Base #4PI-3YY","poi","Stanton",-18.9799,-2.6943],["Mining Base #4R0-NVX","poi","Stanton",18.525,-21.9293],["Mining Base #51F-OGH","poi","Stanton",-19.0309,-2.6766],["Mining Base #5U5-TLC","poi","Stanton",22.399,37.1222],["Mining Base #6IN-P02","poi","Stanton",12.8959,-0.0438],["Mining Base #74H-2DO","poi","Stanton",18.585,-22.1039],["Mining Base #7IQ-29Q","poi","Stanton",18.6638,-22.1051],["Mining Base #7LI-0OA","poi","Stanton",12.7635,0.0193],["Mining Base #7YH-JX7","poi","Stanton",18.3738,-22.1872],["Mining Base #8CG-OSA","poi","Stanton",18.3827,-22.0206],["Mining Base #8PV-WNE","poi","Stanton",18.4552,-22.3618],["Mining Base #A73-HTJ","poi","Stanton",18.5538,-22.1548],["Mining Base #AL5-XPD","poi","Stanton",22.5576,37.2065],["Mining Base #BBR-4JQ","poi","Stanton",12.9301,0.0774],["Mining Base #BRE-582","poi","Stanton",18.5855,-22.0652],["Mining Base #BSK-IJ5","poi","Stanton",18.6113,-22.1893],["Mining Base #CVF-T6H","poi","Stanton",22.499,37.2293],["Mining Base #CZW-RRY","poi","Stanton",18.7321,-22.1005],["Mining Base #E38-S5G","poi","Stanton",-18.9232,-2.6003],["Mining Base #GO4-CH0","poi","Stanton",22.5286,37.2055],["Mining Base #IGB-FXW","poi","Stanton",12.8299,0.1042],["Mining Base #IO3-H1F","poi","Stanton",-18.8977,-2.7027],["Mining Base #JUG-0KZ","poi","Stanton",22.4561,37.299],["Mining Base #LBP-UN5","poi","Stanton",12.9348,-0.0628],["Mining Base #N6J-XKH","poi","Stanton",18.6939,-22.1254],["Mining Base #ODD-E9B","poi","Stanton",12.7949,-0.1049],["Mining Base #OYV-JKE","poi","Stanton",18.4277,-21.9894],["Mining Base #Q4U-I20","poi","Stanton",-19.0217,-2.5941],["Mining Base #Q9Q-090","poi","Stanton",22.4214,37.1549],["Mining Base #QXS-NBS","poi","Stanton",-18.9852,-2.7164],["Mining Base #R08-Y3K","poi","Stanton",12.7896,-0.0325],["Mining Base #R75-5PZ","poi","Stanton",-18.9918,-2.6491],["Mining Base #R7J-WJ7","poi","Stanton",22.4491,37.2086],["Mining Base #RCD-OB3","poi","Stanton",22.485,37.1411],["Mining Base #RSV-8HL","poi","Stanton",18.3488,-21.9789],["Mining Base #SAG-2UN","poi","Stanton",22.4744,37.1007],["Mining Base #U5X-NGQ","poi","Stanton",22.4329,37.2822],["Mining Base #UDK-IJX","poi","Stanton",22.4126,37.2762],["Mining Base #URB-H3V","poi","Stanton",-19.0181,-2.7118],["Mining Base #UU6-1EI","poi","Stanton",-19.0188,-2.6219],["Mining Base #W79-2H7","poi","Stanton",-18.9455,-2.6282],["Mining Base #WUO-ZRU","poi","Stanton",12.7279,0.0018],["Mining Base #X92-IVA","poi","Stanton",22.4428,37.2792],["Mining Base #XJZ-JR2","poi","Stanton",18.638,-22.32],["Mining Base #XJZ-JR2","poi","Stanton",22.4663,37.2975],["Mining Base #YTO-GLQ","poi","Stanton",12.8486,0.15],["Mining Base #Z48-013","poi","Stanton",-19.0459,-2.6254]]};
+const STARMAP={"nyx":[["Nyx","star","",0.0,0.0],["Pyro Gateway","gate","",-12.0,20.7846],["Nyx II","planet","",-3.5912,9.8668],["Stanton Gateway","gate","",-13.4999,-23.3827],["People's Service Station Theta","station","Nyx",40.4727,-25.8063],["Levski","station","Nyx",-9.6417,-11.4907],["People's Service Station Alpha","station","Nyx",-45.8043,-14.3513],["People's Service Station Delta","station","Nyx",-6.4325,-47.567],["People's Service Station Lambda","station","Nyx",43.3278,20.6568],["Nyx I","planet","",6.4952,-3.75],["Nyx III","planet","",-29.1097,-24.4259],["QV Breaker Station BRK-127","station","Nyx",47.2704,-8.335],["QV Breaker Station BRK-204","station","Nyx",-45.105,16.4169],["QV Breaker Station BRK-235","station","Nyx",-36.77,30.8537],["QV Breaker Station BRK-267","station","Nyx",-40.7061,-25.436],["QV Breaker Station BRK-304","station","Nyx",-45.2815,15.9092],["QV Breaker Station BRK-320","station","Nyx",-27.5312,39.3186],["QV Breaker Station BRK-425","station","Nyx",27.531,-39.3184],["QV Breaker Station BRK-521","station","Nyx",-47.9988,-0.0],["QV Breaker Station BRK-546","station","Nyx",16.4169,45.1052],["QV Breaker Station BRK-608","station","Nyx",-8.3351,47.2705],["Transit Point Glaciem Alpha","station","Nyx",-13.5924,6.3382],["Transit Point Glaciem Bravo","station","Nyx",9.6402,-11.4888],["Transit Point Glaciem Charlie","station","Nyx",9.6402,11.4888],["QV Breaker Station","poi","Nyx",-47.9035,-3.0414],["QV Breaker Station","poi","Nyx",-47.527,6.7221],["QV Breaker Station","poi","Nyx",-41.9921,-23.2522],["QV Breaker Station","poi","Nyx",-34.0711,33.8107],["QV Breaker Station","poi","Nyx",-33.8697,34.0124],["QV Breaker Station","poi","Nyx",-19.3979,-43.9058],["QV Breaker Station","poi","Nyx",-17.9547,-44.5155],["QV Breaker Station","poi","Nyx",-15.1564,-45.5443],["QV Breaker Station","poi","Nyx",-14.7436,45.6796],["QV Breaker Station","poi","Nyx",-10.7352,46.7841],["QV Breaker Station","poi","Nyx",-3.9813,-47.8346],["QV Breaker Station","poi","Nyx",4.5836,47.7806],["QV Breaker Station","poi","Nyx",9.2788,47.0946],["QV Breaker Station","poi","Nyx",12.9852,46.2102],["QV Breaker Station","poi","Nyx",17.6571,-44.6344],["QV Breaker Station","poi","Nyx",20.0177,43.6267],["QV Breaker Station","poi","Nyx",22.191,42.5624],["QV Breaker Station","poi","Nyx",25.4796,40.6791],["QV Breaker Station","poi","Nyx",31.8914,-35.8739],["QV Breaker Station","poi","Nyx",37.9387,29.405],["QV Breaker Station","poi","Nyx",38.5499,28.5991],["QV Breaker Station","poi","Nyx",40.461,25.8245],["QV Breaker Station","poi","Nyx",40.5861,-25.6274],["QV Breaker Station","poi","Nyx",41.4322,24.2358],["QV Breaker Station","poi","Nyx",42.809,-21.7115],["QV Breaker Station","poi","Nyx",45.3745,-15.6575],["QV Breaker Station","poi","Nyx",46.1883,13.0629],["QV Breaker Station","poi","Nyx",46.8771,10.3215],["QV Breaker Station","poi","Nyx",47.9438,2.3217],["QV Breaker Station","poi","Nyx",47.9773,1.475],["QV Extraction Station","poi","Nyx",-34.6098,-9.1878],["QV Extraction Station","poi","Nyx",-30.4422,-17.0874],["QV Extraction Station","poi","Nyx",-30.082,12.7801],["QV Extraction Station","poi","Nyx",-29.6061,-4.9941],["QV Extraction Station","poi","Nyx",-28.4729,1.369],["QV Extraction Station","poi","Nyx",-27.7978,24.3638],["QV Extraction Station","poi","Nyx",-26.3216,-12.6284],["QV Extraction Station","poi","Nyx",-24.7911,6.1535],["QV Extraction Station","poi","Nyx",-22.5501,-19.7453],["QV Extraction Station","poi","Nyx",-20.9597,12.5666],["QV Extraction Station","poi","Nyx",-18.6394,-13.3812],["QV Extraction Station","poi","Nyx",-17.6003,-31.7852],["QV Extraction Station","poi","Nyx",-13.1271,16.0348],["QV Extraction Station","poi","Nyx",-7.8931,-16.9998],["QV Extraction Station","poi","Nyx",-7.7417,-20.949],["QV Extraction Station","poi","Nyx",-7.2136,-26.9762],["QV Extraction Station","poi","Nyx",-4.5285,25.9793],["QV Extraction Station","poi","Nyx",-4.142,35.2069],["QV Extraction Station","poi","Nyx",-1.8317,-24.0244],["QV Extraction Station","poi","Nyx",-0.5178,19.5618],["QV Extraction Station","poi","Nyx",1.2122,29.6462],["QV Extraction Station","poi","Nyx",3.4652,-36.8788],["QV Extraction Station","poi","Nyx",5.614,-30.4325],["QV Extraction Station","poi","Nyx",6.3546,-25.7757],["QV Extraction Station","poi","Nyx",10.4206,17.2008],["QV Extraction Station","poi","Nyx",15.5748,30.2544],["QV Extraction Station","poi","Nyx",16.3354,-13.8129],["QV Extraction Station","poi","Nyx",16.9285,11.3575],["QV Extraction Station","poi","Nyx",18.0818,-23.8901],["QV Extraction Station","poi","Nyx",18.635,18.2909],["QV Extraction Station","poi","Nyx",19.5235,-29.964],["QV Extraction Station","poi","Nyx",21.1848,-17.3495],["QV Extraction Station","poi","Nyx",21.7984,23.8569],["QV Extraction Station","poi","Nyx",24.2557,6.1562],["QV Extraction Station","poi","Nyx",27.7672,15.593],["QV Extraction Station","poi","Nyx",28.8133,-13.7125],["QV Extraction Station","poi","Nyx",30.1033,-21.7676],["QV Extraction Station","poi","Nyx",31.2216,1.7731],["QV Extraction Station","poi","Nyx",34.9852,-5.8254],["QV Extraction Station","poi","Nyx",35.9211,7.1827]],"pyro":[["Pyro","star","",0.0,0.0],["Pyro V","planet","",42.2853,-7.4546],["Adir","moon","Pyro V",42.2638,-7.3557],["Ignis","moon","Pyro V",42.2969,-7.5086],["Pyro IV","planet","",42.6145,-7.273],["Vatra","moon","Pyro V",42.2167,-7.4262],["Vuur","moon","Pyro V",42.1644,-7.5825],["Fairo","moon","Pyro V",42.4031,-7.4985],["Fuego","moon","Pyro V",42.3645,-7.3284],["Gaslight","station","Pyro",46.4944,-8.1909],["Starlight Service Station","station","Pyro",-7.7566,-14.0089],["Patch City","station","Pyro",11.4453,13.6223],["Megumi Refueling","station","Pyro",-59.1456,34.1455],["Endgame","station","Pyro",48.2968,48.292],["Pyro I","planet","",1.72,-8.092],["Rod's Fuel 'N Supplies","station","Pyro",14.6643,40.3386],["Ruin Station","station","Terminus",-52.3368,-43.9179],["Terminus","planet","",-52.3365,-43.9182],["Dudley & Daughters","station","Pyro",23.3426,-64.226],["Monox","planet","",9.1984,5.3107],["Checkmate","station","Pyro",1.8334,10.4345],["Orbituary","station","Bloom",-8.9004,-15.4178],["Bloom","planet","",-8.9008,-15.4171],["Rat's Nest","station","Pyro",3.7326,-42.7669],["Nyx Gateway","gate","",32.994,-38.1517],["Stanton Gateway","gate","",-37.6092,37.4357],["PYR1-L1","lstation","",1.675,-7.2546],["PYR1-L2","lstation","",1.892,-8.9012],["PYR1-L3","lstation","",-1.5339,8.4315],["PYR1-L4","lstation","",7.8679,-2.5564],["PYR1-L5","lstation","",-6.1479,-5.5356],["PYR2-L1","lstation","",8.1923,4.9234],["PYR2-L2","lstation","",10.1183,5.8418],["PYR2-L3","lstation","",-10.4601,-1.8444],["PYR2-L4","lstation","",1.8444,10.4601],["PYR2-L5","lstation","",8.1365,-6.8273],["PYR3-L1","lstation","",-7.7675,-14.0131],["PYR3-L2","lstation","",-9.7911,-16.9588],["PYR3-L3","lstation","",11.443,13.6372],["PYR3-L4","lstation","",8.9011,-15.4171],["PYR3-L5","lstation","",-11.443,13.6372],["PYR5-L1","lstation","",38.0565,-6.7102],["PYR5-L2","lstation","",46.5136,-8.2014],["PYR5-L3","lstation","",-37.1849,21.4686],["PYR5-L4","lstation","",14.6854,40.3479],["PYR5-L5","lstation","",3.7425,-42.7739],["PYR6-L1","lstation","",-49.9424,-43.4147],["PYR6-L2","lstation","",-54.297,-45.5611],["PYR6-L3","lstation","",48.3113,48.3113],["PYR6-L4","lstation","",23.368,-64.202],["PYR6-L5","lstation","",-59.1691,34.1611],["Cluster BGR-560","poi","Pyro",-13.9507,-12.4677],["Cluster CAJ-445","poi","Pyro",-5.4817,-21.4912],["Cluster DLO-486","poi","Pyro",-31.8983,-55.8188],["Cluster EMM-567","poi","Pyro",-54.5008,-42.445],["Cluster FSN-704","poi","Pyro",42.745,-7.2433],["Cluster GRP-839","poi","Pyro",42.494,-7.2991],["Cluster HJS-232","poi","Pyro",-55.619,-47.8427],["Cluster JWY-925","poi","Pyro",-1.0725,-38.7314],["Cluster KKE-717","poi","Pyro",46.4284,-6.1902],["Cluster LHB-976","poi","Pyro",-57.7188,-24.8306],["Cluster MNK-833","poi","Pyro",-38.6251,-38.3062],["Cluster NBD-102","poi","Pyro",13.8098,15.3869],["Cluster RSC-340","poi","Pyro",41.0785,-5.7233],["Cluster WDH-387","poi","Pyro",38.7756,-6.7838],["Cluster YKA-011","poi","Pyro",42.2893,-7.6141],["PYAM-EXHANG-0-1","poi","Pyro",1.0148,-2.2171],["RAB-ALPHA","poi","Pyro",-2.3973,7.2673],["RAB-BRAVO","poi","Pyro",-16.6677,1.9431],["RAB-CHARLIE","poi","Pyro",-2.066,-16.0912],["RAB-COOK","poi","Pyro",-60.6956,-43.7044],["RAB-DELTA","poi","Pyro",42.114,-7.521],["RAB-ECHO","poi","Pyro",42.6389,-7.3328],["RAB-FOXTROT","poi","Pyro",28.676,0.8712],["RAB-GULF","poi","Pyro",-13.17,-24.0824],["RAB-HELIO","poi","Pyro",42.2026,-2.8056],["RAB-IGNITION","poi","Pyro",-12.1743,12.999],["RAB-ION","poi","Pyro",-49.2856,-48.833],["RAB-JAK","poi","Pyro",51.6758,0.3297],["RAB-KILO","poi","Pyro",10.8241,14.0561],["RAB-LAMDA","poi","Pyro",42.5624,-7.2616],["RAB-LYNX","poi","Pyro",-54.2639,-39.3289],["RAB-MAT","poi","Pyro",-39.5149,-21.2875],["RAB-NOVEMBER","poi","Pyro",8.2779,-6.1882],["RAB-OVER","poi","Pyro",42.6032,-7.1983],["RAB-POINT","poi","Pyro",38.2139,-7.1716],["RAB-QUAGMIRE","poi","Pyro",54.0783,-14.4146],["RAB-ROTH","poi","Pyro",24.9009,-12.4142],["RAB-SIERRA","poi","Pyro",46.3909,-8.877],["RAB-TUNG","poi","Pyro",-3.1698,8.674],["RAB-ULTRA","poi","Pyro",-28.2059,-33.3948],["RAB-VICTORY","poi","Pyro",46.1969,-4.7552],["RAB-WHISKEY","poi","Pyro",-8.3813,-17.6976],["RAB-XENO","poi","Pyro",27.6986,-23.6946],["RAB-YORK","poi","Pyro",0.9431,-13.8592],["RAB-ZETA","poi","Pyro",45.1983,-11.4839],["RMB-ALME","poi","Pyro",42.3389,-7.607],["RMB-ARID","poi","Pyro",42.6909,-7.1338],["RMB-AXIL","poi","Pyro",-9.4059,-16.5221],["RMB-BALE","poi","Pyro",-5.972,-6.4113],["RMB-BALM","poi","Pyro",3.2931,-6.7046],["RMB-BASK","poi","Pyro",-10.8123,-17.0474],["RMB-BORS","poi","Pyro",45.8194,-5.8491],["RMB-BUCK","poi","Pyro",-10.5332,-16.1691],["RMB-CEDI","poi","Pyro",-5.2435,-5.5583],["RMB-CHAM","poi","Pyro",-56.4864,-40.9693],["RMB-CRUE","poi","Pyro",-53.1529,-41.7592],["RMB-DARI","poi","Pyro",-13.9956,-12.4005],["RMB-DIRK","poi","Pyro",-32.1646,-55.7322],["RMB-DORY","poi","Pyro",40.9771,-6.0395],["RMB-DREG","poi","Pyro",7.0438,-3.0549],["RMB-ELMS","poi","Pyro",11.2299,4.9222],["RMB-EVEN","poi","Pyro",11.2234,5.9573],["RMB-FLAG","poi","Pyro",46.8306,-5.9763],["RMB-GADE","poi","Pyro",-14.0265,-12.5101],["RMB-GRAY","poi","Pyro",-13.805,-12.4956],["RMB-GREX","poi","Pyro",8.3529,3.6727],["RMB-HADE","poi","Pyro",42.4721,-7.16],["RMB-HARK","poi","Pyro",-50.8586,-41.6901],["RMB-HELM","poi","Pyro",-10.0957,-17.6155],["RMB-HORN","poi","Pyro",-4.9594,-21.5647],["RMB-HOWE","poi","Pyro",7.7976,-7.527],["RMB-IKAN","poi","Pyro",8.9829,-2.7058],["RMB-JADE","poi","Pyro",-59.6735,-47.577],["RMB-JONG","poi","Pyro",-7.2961,-13.2445],["RMB-JUTE","poi","Pyro",38.4834,-6.3853],["RMB-KAIN","poi","Pyro",1.9727,-9.7528],["RMB-KELT","poi","Pyro",-55.8528,-50.3411],["RMB-KIFF","poi","Pyro",-5.7604,-21.3495],["RMB-KNAP","poi","Pyro",-6.7375,-13.9618],["RMB-KYUS","poi","Pyro",40.679,-5.3868],["RMB-LANX","poi","Pyro",42.8412,-7.357],["RMB-LAZO","poi","Pyro",10.8326,6.5615],["RMB-LEST","poi","Pyro",-8.7389,-13.0324],["RMB-LIRE","poi","Pyro",7.403,-6.6873],["RMB-LOWN","poi","Pyro",-54.7888,-40.8392],["RMB-LUNE","poi","Pyro",-13.8727,-12.4245],["RMB-LYES","poi","Pyro",42.2848,-7.6504],["RMB-MAGE","poi","Pyro",-13.9043,-12.527],["RMB-MARA","poi","Pyro",-55.1043,-43.5466],["RMB-MEFF","poi","Pyro",-47.1948,-44.1692],["RMB-MOSK","poi","Pyro",-51.8091,-49.2345],["RMB-MUGG","poi","Pyro",-5.8286,-21.5713],["RMB-MURK","poi","Pyro",46.9498,-8.5698],["RMB-MYAL","poi","Pyro",3.4183,-8.3969],["RMB-NAIN","poi","Pyro",9.5438,7.1141],["RMB-NARY","poi","Pyro",37.5547,-6.893],["RMB-NENE","poi","Pyro",-59.6215,-45.5025],["RMB-NIGH","poi","Pyro",6.8074,5.2442],["RMB-NONG","poi","Pyro",42.5347,-7.433],["RMB-OAKS","poi","Pyro",42.3521,-7.2058],["RMB-OLLA","poi","Pyro",47.1781,-7.9875],["RMB-ONER","poi","Pyro",0.7678,-8.9049],["RMB-OXID","poi","Pyro",-7.0226,-14.8191],["RMB-PALL","poi","Pyro",-8.9755,-17.2211],["RMB-PEKE","poi","Pyro",-5.4421,-21.7362],["RMB-PIZE","poi","Pyro",-51.7249,-45.6143],["RMB-PLEX","poi","Pyro",-32.1217,-55.9494],["RMB-PURI","poi","Pyro",1.5452,-6.3612],["RMB-QINS","poi","Pyro",-53.3112,-47.0777],["RMB-RAIK","poi","Pyro",-53.2878,-50.2894],["RMB-RAWN","poi","Pyro",-57.2733,-44.324],["RMB-RIGG","poi","Pyro",-6.9878,-5.2782],["RMB-RINE","poi","Pyro",42.2549,-7.5898],["RMB-RODE","poi","Pyro",41.5707,-5.3816],["RMB-SAIC","poi","Pyro",-31.7108,-55.7135],["RMB-SEER","poi","Pyro",-56.8781,-42.2251],["RMB-SHEW","poi","Pyro",7.5215,5.991],["RMB-SIJO","poi","Pyro",42.8823,-7.1551],["RMB-SOWL","poi","Pyro",-49.0049,-45.5134],["RMB-SPAW","poi","Pyro",45.8497,-7.8865],["RMB-SURD","poi","Pyro",0.0052,-7.4407],["RMB-TACK","poi","Pyro",-8.9979,-13.7265],["RMB-TIAN","poi","Pyro",9.0958,-6.7829],["RMB-TIGS","poi","Pyro",-31.8045,-56.0225],["RMB-TYRO","poi","Pyro",37.7816,-6.3481],["RMB-UMUS","poi","Pyro",-48.4429,-42.5191],["RMB-VERD","poi","Pyro",46.4451,-6.5416],["RMB-VOES","poi","Pyro",8.072,-1.5363],["RMB-WARB","poi","Pyro",-14.0764,-12.4505],["RMB-YEAD","poi","Pyro",-5.4019,-21.2969],["RMB-ZARF","poi","Pyro",7.3104,4.4382]],"stanton":[["Stanton","star","",0.0,0.0],["Everus Harbor","station","Hurston",12.8499,-0.0009],["Lorville","city","Hurston",12.8501,-0.0008],["Hurston","planet","",12.8505,0.0],["Arial","moon","Hurston",12.8927,-0.0315],["Aberdeen","moon","Hurston",12.9058,0.041],["Ita","moon","Hurston",12.8302,0.1149],["Magda","moon","Hurston",12.7927,-0.0745],["Baijini Point","station","ArcCorp",18.5869,-22.1522],["Area18","city","ArcCorp",18.5869,-22.152],["ArcCorp","planet","",18.5877,-22.1519],["Wala","moon","ArcCorp",18.3796,-22.0005],["Lyria","moon","ArcCorp",18.7036,-22.1217],["Port Tressler","station","microTech",22.4626,37.1863],["New Babbage","city","microTech",22.4626,37.1862],["microTech","planet","",22.4621,37.1857],["Calliope","moon","microTech",22.5258,37.2026],["Euterpe","moon","microTech",22.4361,37.2904],["Clio","moon","microTech",22.4474,37.2805],["Nyx Gateway","gate","",-62.2843,23.4676,20.198],["Seraphim Station","station","Crusader",-18.9563,-2.6663],["Orison","city","Crusader",-18.9569,-2.6658],["Crusader","planet","",-18.9622,-2.665],["Grim HEX","station","Yela",-19.0235,-2.6136],["Yela","moon","Crusader",-19.0229,-2.614],["Daymar","moon","Crusader",-18.9305,-2.6102],["Covalex Shipping Hub Gundo","station","Daymar",-18.9308,-2.6097],["Cellin","moon","Crusader",-18.9876,-2.709],["Security Post Kareah","station","Cellin",-18.9876,-2.7094],["Wikelo Emporium Dasi Station","station","Stanton",14.3334,2.0012],["Pyro Gateway","gate","",3.3105,-27.9794,-2.676],["Wikelo Emporium Selo Station","station","Stanton",-20.1566,-1.2631],["Wikelo Emporium Kinga Station","station","Stanton",23.7614,39.2254],["Terra Gateway","gate","",51.1182,-5.27,-4.34],["HUR-L1","lstation","",11.5614,-0.0003],["HUR-L5","lstation","",6.4257,-11.1284],["CRU-L4","lstation","",-7.1738,-17.7501],["HUR-L3","lstation","",-12.8447,-0.0016],["ARC-L5","lstation","",-9.8958,-27.1752],["HUR-L2","lstation","",14.1396,-0.002],["CRU-L5","lstation","",-11.785,15.0912],["MIC-L2","lstation","",24.7138,40.9129],["HUR-L4","lstation","",6.4276,11.1248],["ARC-L2","lstation","",20.451,-24.3681],["ARC-L4","lstation","",28.4761,5.0189],["ARC-L1","lstation","",16.7292,-19.942],["ARC-L3","lstation","",-25.0455,14.4633],["MIC-L1","lstation","",20.2158,33.4671],["CRU-L1","lstation","",-17.0688,-2.3995],["MIC-L5","lstation","",43.4486,-0.8577],["MIC-L4","lstation","",-20.9687,38.0561],["MIC-L3","lstation","",-22.4522,-37.1799],["CRU-L2","lstation","",-20.8584,-2.9315],["CRU-L3","lstation","",18.9622,2.665],["Comm Array ST1-02","poi","Stanton",12.8303,0.1144],["Comm Array ST1-13","poi","Stanton",12.8926,-0.031],["Comm Array ST1-48","poi","Stanton",12.793,-0.0741],["Comm Array ST1-61","poi","Stanton",12.8514,-0.0008],["Comm Array ST1-92","poi","Stanton",12.9053,0.0409],["Comm Array ST2-28","poi","Stanton",-18.9874,-2.7087],["Comm Array ST2-47","poi","Stanton",-18.931,-2.6103],["Comm Array ST2-55","poi","Stanton",-18.9636,-2.6562],["Comm Array ST2-76","poi","Stanton",-19.0228,-2.6145],["Comm Array ST3-18","poi","Stanton",18.7032,-22.1216],["Comm Array ST3-35","poi","Stanton",18.38,-22.0007],["Comm Array ST3-90","poi","Stanton",18.5884,-22.1526],["Comm Array ST4-22","poi","Stanton",22.4607,37.1838],["Comm Array ST4-31","poi","Stanton",22.5261,37.2031],["Comm Array ST4-59","poi","Stanton",22.4472,37.281],["Comm Array ST4-64","poi","Stanton",22.4365,37.2906],["Mining Base #01K-I43","poi","Stanton",12.9092,0.056],["Mining Base #0YX-O7Z","poi","Stanton",18.6742,-21.9757],["Mining Base #1XA-3GI","poi","Stanton",22.5163,37.1861],["Mining Base #365-YNZ","poi","Stanton",12.7352,0.0532],["Mining Base #4PI-3YY","poi","Stanton",-18.9799,-2.6943],["Mining Base #4R0-NVX","poi","Stanton",18.525,-21.9293],["Mining Base #51F-OGH","poi","Stanton",-19.0309,-2.6766],["Mining Base #5U5-TLC","poi","Stanton",22.399,37.1222],["Mining Base #6IN-P02","poi","Stanton",12.8959,-0.0438],["Mining Base #74H-2DO","poi","Stanton",18.585,-22.1039],["Mining Base #7IQ-29Q","poi","Stanton",18.6638,-22.1051],["Mining Base #7LI-0OA","poi","Stanton",12.7635,0.0193],["Mining Base #7YH-JX7","poi","Stanton",18.3738,-22.1872],["Mining Base #8CG-OSA","poi","Stanton",18.3827,-22.0206],["Mining Base #8PV-WNE","poi","Stanton",18.4552,-22.3618],["Mining Base #A73-HTJ","poi","Stanton",18.5538,-22.1548],["Mining Base #AL5-XPD","poi","Stanton",22.5576,37.2065],["Mining Base #BBR-4JQ","poi","Stanton",12.9301,0.0774],["Mining Base #BRE-582","poi","Stanton",18.5855,-22.0652],["Mining Base #BSK-IJ5","poi","Stanton",18.6113,-22.1893],["Mining Base #CVF-T6H","poi","Stanton",22.499,37.2293],["Mining Base #CZW-RRY","poi","Stanton",18.7321,-22.1005],["Mining Base #E38-S5G","poi","Stanton",-18.9232,-2.6003],["Mining Base #GO4-CH0","poi","Stanton",22.5286,37.2055],["Mining Base #IGB-FXW","poi","Stanton",12.8299,0.1042],["Mining Base #IO3-H1F","poi","Stanton",-18.8977,-2.7027],["Mining Base #JUG-0KZ","poi","Stanton",22.4561,37.299],["Mining Base #LBP-UN5","poi","Stanton",12.9348,-0.0628],["Mining Base #N6J-XKH","poi","Stanton",18.6939,-22.1254],["Mining Base #ODD-E9B","poi","Stanton",12.7949,-0.1049],["Mining Base #OYV-JKE","poi","Stanton",18.4277,-21.9894],["Mining Base #Q4U-I20","poi","Stanton",-19.0217,-2.5941],["Mining Base #Q9Q-090","poi","Stanton",22.4214,37.1549],["Mining Base #QXS-NBS","poi","Stanton",-18.9852,-2.7164],["Mining Base #R08-Y3K","poi","Stanton",12.7896,-0.0325],["Mining Base #R75-5PZ","poi","Stanton",-18.9918,-2.6491],["Mining Base #R7J-WJ7","poi","Stanton",22.4491,37.2086],["Mining Base #RCD-OB3","poi","Stanton",22.485,37.1411],["Mining Base #RSV-8HL","poi","Stanton",18.3488,-21.9789],["Mining Base #SAG-2UN","poi","Stanton",22.4744,37.1007],["Mining Base #U5X-NGQ","poi","Stanton",22.4329,37.2822],["Mining Base #UDK-IJX","poi","Stanton",22.4126,37.2762],["Mining Base #URB-H3V","poi","Stanton",-19.0181,-2.7118],["Mining Base #UU6-1EI","poi","Stanton",-19.0188,-2.6219],["Mining Base #W79-2H7","poi","Stanton",-18.9455,-2.6282],["Mining Base #WUO-ZRU","poi","Stanton",12.7279,0.0018],["Mining Base #X92-IVA","poi","Stanton",22.4428,37.2792],["Mining Base #XJZ-JR2","poi","Stanton",18.638,-22.32],["Mining Base #XJZ-JR2","poi","Stanton",22.4663,37.2975],["Mining Base #YTO-GLQ","poi","Stanton",12.8486,0.15],["Mining Base #Z48-013","poi","Stanton",-19.0459,-2.6254]]};
 const SYSN={stanton:'STANTON',pyro:'PYRO',nyx:'NYX'};
 let HERE={sys:'stanton',name:''}, OBJ={sys:'stanton',name:''};
 const PCOL={Hurston:'#a98a62',Crusader:'#6b8fb5',ArcCorp:'#b06a4a',microTech:'#9fc6d6','Pyro I':'#c07a4a',Monox:'#8a8f7a',Bloom:'#6f9a6a','Pyro IV':'#a88a6a','Pyro V':'#c9a46a',Terminus:'#7a8aa0','Nyx I':'#8f9aa8','Nyx II':'#6f8fa0','Nyx III':'#9a8fb0'};
 const LCODE={HUR:'Hurston',CRU:'Crusader',ARC:'ArcCorp',MIC:'microTech',PYR1:'Pyro I',PYR2:'Monox',PYR3:'Bloom',PYR5:'Pyro V',PYR6:'Terminus'};
 let mapView='stanton', mapMode='sys';
-const ent=(s,n)=>(STARMAP[s]||[]).find(r=>r[0]===n);
+/* the game says 'HUR-L1 Green Glade Station' or 'CRU L2', the starmap 'HUR-L1' */
+const ent=(s,n)=>{const E=STARMAP[s]||[],l=lName(n);return E.find(r=>r[0]===n)||(l?E.find(r=>r[0]===l):undefined)};
 const anc=x=>x>455?'end':x<145?'start':'middle';
-const gm=(a,b)=>Math.hypot(a[3]-b[3],a[4]-b[4]);
+/* r[5] is the height off the system plane, only Stanton's gateways have one */
+const gm=(a,b)=>Math.hypot(a[3]-b[3],a[4]-b[4],(a[5]||0)-(b[5]||0));
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/'/g,'&#39;');
-function objDist(){const a=ent(HERE.sys,HERE.name),b=ent(OBJ.sys,OBJ.name);return a&&b&&HERE.sys===OBJ.sys?Math.round(gm(a,b)):null}
+/* the point distances measure from, as a starmap row: the QT estimate, else your named place */
+function hereRow(){const q=qtHere(QT,HERE.sys);return q?['','pt','',q.x,q.y,q.z]:ent(HERE.sys,HERE.name)}
+function objDist(){const a=hereRow(),b=ent(OBJ.sys,OBJ.name);return a&&b&&HERE.sys===OBJ.sys?Math.round(gm(a,b)):null}
 function youMark(x,y,lab,dy){const pn=partyNear(), pd=Array.from({length:pn},(_,i)=>{const a=-Math.PI/2+i*0.9;return `<circle cx="${(Math.cos(a)*13).toFixed(1)}" cy="${(Math.sin(a)*13).toFixed(1)}" r="2.6" fill="#5be69a" stroke="#06121a"/>`}).join('');
  return `<g transform="translate(${x} ${y})">${pd}</g>`+(pn?`<text x="${x+16}" y="${y-10}" font-size="10" fill="#5be69a">+${pn} party</text>`:'')+`<g transform="translate(${x} ${y})"><circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".35"><animate attributeName="r" values="8;20;8" dur="2.4s" repeatCount="indefinite"/></circle><circle r="7" fill="none" stroke="#5bd1e6" stroke-width="2"/><circle r="3" fill="#5bd1e6"/></g><text x="${x}" y="${y+(dy||24)}" font-size="12" fill="#eafcff" text-anchor="middle">${esc(lab)}</text>`}
 function objMark(x,y,lab){return `<g transform="translate(${x} ${y})"><path d="M0 -9 L9 0 L0 9 L-9 0Z" fill="none" stroke="#ffb347" stroke-width="2"/><circle r="2.5" fill="#ffb347"/></g><text x="${x}" y="${y-14}" font-size="12" fill="#ffb347" text-anchor="middle">${esc(lab)}</text>`}
@@ -2784,8 +2682,7 @@ function drawSystem(s){
   o+=youMark(yx,yy,'YOU · QT '+Math.round(QR.p*100)+'%',-18)}
  else if(QC){const[x,y]=QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y);
   o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
- else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU · '+HERE.name,a[1]==='gate'?-18:near?38:24)}
- if(s==='nyx')o+=`<text x="300" y="414" font-size="11" fill="#7aa3ae" text-anchor="middle" letter-spacing=".1em">OPENS WITH 5.0</text>`;
+ else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU'+(HERE.name?' · '+HERE.name:''),a[1]==='gate'?-18:near?38:24)}
  return o;
 }
 let localAnchor=null;
@@ -2838,7 +2735,7 @@ function drawLocal(s){
  {const pos=r=>!r?null:lps.includes(r)?PL(r):r[0]===pn?[cx,cy]:kids.includes(r)?P(r):null,h0=h||(s===HERE.sys&&QTR.from&&ent(s,QTR.from)),qd=h0&&QTD&&ent(s,QTD),A=pos(h0),B=pos(qd);
   if(A&&B&&qd!==h0)o+=`<line x1="${A[0].toFixed(1)}" y1="${A[1].toFixed(1)}" x2="${B[0].toFixed(1)}" y2="${B[1].toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${B[0].toFixed(1)}" cy="${B[1].toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`;}
  if(h){const isL=lps.includes(h), inside=isL||h[0]===pn||kids.includes(h);
-  if(inside){const[x,y]=isL?PL(h):(h[0]===pn?[cx,cy]:P(h));o+=youMark(x,y-(isL?22:0),'YOU · '+HERE.name)}
+  if(inside){const[x,y]=isL?PL(h):(h[0]===pn?[cx,cy]:P(h));o+=youMark(x,y-(isL?22:0),'YOU'+(HERE.name?' · '+HERE.name:''))}
   else off.unshift({a:Math.atan2(h[4]-pl[4],h[3]-pl[3]),t:`YOU ${HERE.name}`,c:'#5bd1e6'})}
  if(off.length){let x=88;o+=`<line x1="84" y1="392" x2="516" y2="392" stroke="#163a48"/><text x="88" y="406" font-size="9" fill="#5f8a96" letter-spacing=".12em">ELSEWHERE</text>`;x=150;
   o+=off.map(f=>{const w=f.t.length*5.4+22, g=`<g ${f.pin?`class="mpin" data-pin="${f.pin}" style="cursor:pointer"`:''}><g transform="translate(${x+5} 403) rotate(${(-f.a*180/Math.PI).toFixed(1)})"><path d="M-4 -4 L3 0 L-4 4" fill="none" stroke="${f.c}" stroke-width="1.8"/></g><text x="${x+14}" y="407" font-size="10" fill="${f.c}">${esc(f.t)}</text></g>`;x+=w;return g}).join('')}
@@ -2876,7 +2773,7 @@ function pplShips(){const e=$('#pplShips');if(!e)return;const G=MODEL.log||{},K=
     <span class="kn"><b>${r.mine?'Your ':''}${esc(shipNameOf(b))}</b><small>${r.mine?'your ship':npc?'NPC':'player ship'} · ${crash?'collision':'combat'}</small></span>
     <span class="kst">${lv===2?'DESTROYED':'DISABLED'}</span>
     <span class="kby ${w}">${crash?'crashed':`${ic('i-kill','ic sm')}<b>${esc(by)}</b>`}</span>
-    <span class="kt">${ago(m)}</span></div>`}).join('')}</div>`:'<div class="row unit">No ships destroyed nearby</div>');
+    <span class="kt">${ago(m)}</span></div>`}).join('')}</div>`:'<div class="row unit">NO SHIP LOSSES LOGGED</div>');
  const st=(id,v)=>{const x=$('#'+id);if(x)x.textContent=v},D=G.deaths||[];
  st('pDst',G.kills?String(n.you):'—');st('pDead',D.length?(D[D.length-1].killer||'—'):'—');st('pDown',String(SESS.downed));
  partyCards();namesSeen()}
@@ -2886,13 +2783,13 @@ function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.l
  const meLead=ld&&me&&ld.toLowerCase()===me.toLowerCase();
  const head=`<div class="ph">PARTY${M.length?' · '+(M.length+1):''}<span class="r" style="color:var(--g)">${PARTYNEAR?PARTYNEAR+' near you':''}</span></div>`;
  const body=M.length||meLead?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+
-  `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div><div class="row unit">Who is near isn't logged, only how many.</div>`:'<div class="row unit">Not in a party</div>';
+  `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div><div class="row unit">Who is near isn't logged, only how many.</div>`:'<div class="row unit">NO PARTY</div>';
  for(const id of ['pplParty','navParty']){const x=$('#'+id);if(x)x.innerHTML=head+body}}
 /* other players' names: only the log's Vehicle Destroyed lines name them */
 function namesSeen(){const e=$('#pplNames');if(!e)return;const seen=new Map();
  ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
  e.innerHTML='<div class="ph">NAMES SEEN NEARBY<span class="r">from ships destroyed near you</span></div>'+
-  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">No names yet</div>')+
+  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
   '<div class="row unit">Other players only show up here when a ship near you is destroyed.</div>'}
 function drawMap(){
  const sv=$('#mapSys'), lv=$('#mapLoc'); if(!sv)return;
@@ -2905,13 +2802,13 @@ function drawMap(){
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
  $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',b.dataset.z===mapMode));
- const hereE=ent(HERE.sys,HERE.name), d=$('.dist'); if(!d)return;
+ const hereE=hereRow(), est=qtHere(QT,HERE.sys), d=$('.dist'); if(!d)return;
  let rows='';
  if(mapView===HERE.sys&&hereE){
-  rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'no location')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
+  rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'NO LOCATION')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
   rows+=(STARMAP[mapView]).filter(r=>r[1]==='planet').map(r=>[r,gm(r,hereE)]).sort((x,y)=>x[1]-y[1]).map(([r,g])=>`<div class="dr"><span class="sw" style="background:${PCOL[r[0]]||'#7a8a96'}"></span>${esc(r[0])}<b>${Math.round(g)} Gm</b></div>`).join('');
   if(QTN)rows+=`<div class="dr"><span style="color:#b58cff">${esc(QTN)}</span></div>`;
-  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${esc(HERE.name)}</span></div>`;
+  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${est?(est.how==='jump'?'≈ in quantum':'≈ dropped out'):esc(HERE.name)}</span></div>`;
  }else{
   rows=MISSIONS.filter(m=>m.place&&m.place[0]===mapView).map(m=>`<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(shortPlace(m.place[1]))}</span></div>`).join('')+`<div class="dr mute">You are in ${SYSN[HERE.sys][0]+SYSN[HERE.sys].slice(1).toLowerCase()}</div>`+(STARMAP[mapView]).filter(r=>r[1]==='gate').map(r=>`<div class="dr"><span class="sw" style="background:#b58cff"></span>${esc(r[0])}</div>`).join('');
  }
@@ -2937,8 +2834,8 @@ let MHIST=[];
 let pinned=1;
 const PM=()=>MISSIONS.find(m=>m.n===pinned)||MISSIONS[MISSIONS.length-1]||null;
 const shortPlace=n=>n.replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1');
-function mDist(m){if(!m||!m.place||m.place[0]!==HERE.sys)return null;const a=ent(HERE.sys,HERE.name),b=ent(m.place[0],m.place[1]);return a&&b?Math.round(gm(a,b)):null}
-function mWhere(m){if(!m.place&&m.surf)return `${m.surf.name} · ${m.surf.pn} surface`;if(!m.place)return m.placeName?m.placeName+' · not on the map':'no location';const d=mDist(m);return d!=null?`${shortPlace(m.place[1])} · ${d} Gm`:`${shortPlace(m.place[1])} · ${SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase()}`}
+function mDist(m){if(!m||!m.place||m.place[0]!==HERE.sys)return null;const a=hereRow(),b=ent(m.place[0],m.place[1]);return a&&b?Math.round(gm(a,b)):null}
+function mWhere(m){if(!m.place&&m.surf)return `${m.surf.name} · ${m.surf.pn} surface`;if(!m.place)return m.placeName?m.placeName+' · OFF MAP':'NO LOCATION';const d=mDist(m);return d!=null?`${shortPlace(m.place[1])} · ${d} Gm`:`${shortPlace(m.place[1])} · ${SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase()}`}
 function curObj(m){return m.obj.find(o=>o[1]===1)||m.obj[0]}
 function pin(n){pinned=n;const m=PM();if(!m){render();return}if(m.place){OBJ.sys=m.place[0];OBJ.name=m.place[1]}else{OBJ.sys=null;OBJ.name=''}render()}
 function numMark(x,y,n){return `<g class="mpin" data-pin="${n}" style="cursor:pointer" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="#0a1a22" stroke="#c8913f" stroke-width="1.5"/><text y="3.5" font-size="10" fill="#ffcf8a" text-anchor="middle">${n}</text></g>`}
@@ -2954,16 +2851,16 @@ function progHtml(m){if(m.live&&!m.drops&&m.type!=='bounty'&&m.type!=='combat')r
  if(m.drops){const by={};m.drops.forEach(x=>(by[x[3]]=by[x[3]]||[]).push(x));
   return `<div class="mprog"><div class="mph">CARGO · from the log's delivery lines</div>`+Object.entries(by).map(([to,xs])=>`<div class="mdest">${ic('i-obj','ic sm')}${esc(to)}</div>`+xs.map(([c,a,b])=>`<div class="mdrop ${a>=b?'done':''}"><span>${esc(c)}</span><span class="mbar"><i style="width:${Math.round(100*a/b)}%"></i></span><b>${a}/${b} SCU</b></div>`).join('')).join('')+`</div>`}
  if(m.type==='delivery')return `<div class="mprog"><div class="mph">PACKAGES</div><div class="mdrop"><span>Delivered</span><span class="mbar"><i style="width:${Math.round(100*m.boxes[0]/m.boxes[1])}%"></i></span><b>${m.boxes[0]}/${m.boxes[1]}</b></div></div>`;
- if(m.type==='bounty'||m.type==='combat')return `<div class="mprog"><div class="mph">FIGHT</div><div class="mstat"><b>${m.kills}</b><span>ships you destroyed since accepting</span></div>${m.waves?`<div class="mstat"><b>${m.waves}</b><span>wave notices</span></div>`:''}<div class="unit">The game doesn't log how many are left.</div></div>`;
- if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>enemies you killed on foot since accepting</span></div></div>`;
+ if(m.type==='bounty'||m.type==='combat')return `<div class="mprog"><div class="mph">FIGHT</div><div class="mstat"><b>${m.kills}</b><span>ships you destroyed since accepting</span></div>${m.waves?`<div class="mstat"><b>${m.waves}</b><span>wave notices</span></div>`:''}<div class="unit">REMAINING COUNT · NO DATA</div></div>`;
+ if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>GROUND KILLS SINCE ACCEPTED</span></div></div>`;
  return ''}
 function chips(m){const T=MTYPE[m.type];return `<span class="mtype">${ic(T[1],'ic sm')}${T[0]}</span>${m.diff?`<span class="mchip">${m.diff}</span>`:''}${m.rank?`<span class="mchip">${esc(m.rank)}</span>`:''}${m.rep?`<span class="mchip rep">+${m.rep} rep</span>`:''}${m.bp?'<span class="mchip bp">BLUEPRINT</span>':''}`}
 function msnRender(){
  const m=PM(), card=$('.msncard');
- if(!m){if(card)card.innerHTML='<div class="ph">PINNED</div><div class="unit">No contracts yet</div>';
-  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">No contracts yet</div>';
-  const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">No contracts yet</div>';
-  const mh=$('#msnHist');if(mh)mh.innerHTML='<div class="ph">THIS SESSION</div>'+(MHIST.length?'':'<div class="row unit">No contracts finished yet</div>');
+ if(!m){if(card)card.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
+  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
+  const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">NO ACTIVE CONTRACTS</div>';
+  const mh=$('#msnHist');if(mh)mh.innerHTML='<div class="ph">THIS SESSION</div>'+(MHIST.length?'':'<div class="row unit">NO CONTRACTS FINISHED</div>');
   if(!MHIST.length)return}
  const d=m?mDist(m):null, met=m?mMetric(m):null;
  if(m){
@@ -2971,7 +2868,7 @@ function msnRender(){
   const done=m.obj.filter(o=>o[1]===2).length, open=m.obj.filter(o=>o[1]!==2).slice(0,2);
   card.innerHTML=`<div class="ph">PINNED · ${MTYPE[m.type][0]}<span class="r">${done?done+' done · ':''}<button class="mapbtn" id="pinNext">${m.n} of ${MISSIONS.length} ▸</button></span></div>
    <div class="mgrid"><div><div class="title">${esc(m.title)}</div>${open.map(objHtml).join('')}</div>
-   <div class="mside">${m.live?'':`<div><div class="unit">DISTANCE</div><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]]:'—'}</b></div><div><div class="unit">PROGRESS</div><b>${met[0]}</b></div>`}<div><div class="unit">TIME ON IT</div><b>${m.time}</b></div></div></div>`;
+   <div class="mside">${m.live?'':`<div><div class="unit">DISTANCE</div><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]]:'—'}</b></div><div><div class="unit">PROGRESS</div><b>${met[0]}</b></div>`}<div><div class="unit">${m.left!=null?'TIME LEFT':'TIME ON IT'}</div><b>${m.left!=null?leftText(m.left):m.time}</b></div></div></div>`;
   $('#pinNext').onclick=e=>{e.stopPropagation();pin(pinned%MISSIONS.length+1)};
  }
  const pp=$('#msnPinned'); if(pp)pp.innerHTML=`<div class="ph">PINNED<span class="r">${m.shared?'shared by '+esc(m.shared)+' · ':''}${m.time}</span></div>
@@ -2984,7 +2881,7 @@ function msnRender(){
    MISSIONS.map(x=>{const mt=mMetric(x);return `<button class="mrow ${x.n===pinned?'on':''}" data-pin="${x.n}"><span class="mnum">${x.n}</span><span class="mtx"><b>${ic(MTYPE[x.type][1],'ic sm')} ${esc(x.title)}</b><span>${esc(curObj(x)[0])}</span></span><span class="mmet">${mt[1]!=null?`<span class="mbar"><i style="width:${Math.round(100*mt[1])}%"></i></span>`:''}${mt[0]}</span><span class="mwh">${esc(mWhere(x))}</span><span class="mpinb">${x.n===pinned?'PINNED':'PIN'}</span></button>`}).join('');}
  }
  const mh=$('#msnHist'); if(mh)mh.innerHTML=`<div class="ph">THIS SESSION</div>`+
-   MHIST.map(([t,ty,res,pay,rep])=>`<div class="row"><span class="dot ${res==='Complete'?'':res==='Failed'?'r':'m'}"></span>${ic(MTYPE[ty][1],'ic sm')} ${esc(t)}<span class="r">${res==='Complete'?(pay?'+'+pay.toLocaleString()+' aUEC':'complete'):res.toLowerCase()}${rep?` · ${rep>0?'+':''}${rep} rep`:''}</span></div>`).join('')+(MHIST.length?'':'<div class="row unit">No contracts finished yet</div>');
+   MHIST.map(([t,ty,res,pay,rep])=>`<div class="row"><span class="dot ${res==='Complete'?'':res==='Failed'?'r':'m'}"></span>${ic(MTYPE[ty][1],'ic sm')} ${esc(t)}<span class="r">${res==='Complete'?(pay?'+'+pay.toLocaleString()+' aUEC':'complete'):res.toLowerCase()}${rep?` · ${rep>0?'+':''}${rep} rep`:''}</span></div>`).join('')+(MHIST.length?'':'<div class="row unit">NO CONTRACTS FINISHED</div>');
 }
 document.addEventListener('click',e=>{const p=e.target.closest('[data-pin]');if(p&&!p.closest('.zclone')){e.stopPropagation();pin(+p.dataset.pin)}},true);
 
@@ -3071,15 +2968,21 @@ function applyModel(){const M=MODEL,f=M.flight;
  STATE=Object.assign(STATE,{master:f.master,gear:dp(f.gear),vtol:dp(f.vtol),wings:dp(f.wings),
   lights:sv(sp.lights),doors:sv(sp.doorsOpen),locks:sv(sp.doorsLocked),
   coupled:M.ifcs.ifcs_coupled?!!M.ifcs.ifcs_coupled.active:null,power:(M.power||{}).powerplants==null?null:M.power.powerplants!==false});
+ /* leaving a ship sends seconds without a vehicle block: DOORS, LOCKS and GEAR keep their last states for 15 s at most,
+    dropped at once when another vehicle sends data. A press then gets no confirmation from a held state */
+ {const H=STATE.hd=STATE.hd||{},now=Date.now(),S0=M.ship;
+  if(S0&&!S0.noData){H.cls=S0.cls;H.at=now;H.v={gear:STATE.gear,doors:STATE.doors,locks:STATE.locks};STATE.hold=false}
+  else{const same=S0&&S0.cls&&H.cls&&(H.cls.indexOf(S0.cls)===0||S0.cls.indexOf(H.cls)===0);STATE.hold=!!(same&&H.v&&now-H.at<15000);if(STATE.hold)Object.assign(STATE,H.v)}}
  const md=$('#mode');if(md)md.textContent=f.master?f.master.toUpperCase():'—';
- const P=M.power||{};PGON={pw:P.powerplants!==false,en:P.engines!==false,sh:P.shield_generators!==false,wp:P.weapons!==false};
+ const P=M.power||{};/* same reading as the POWER page: false values are left out, no block is no data */
+  const pb=k=>M.pwrBlk?P[k]===true:null;PGON={pw:pb('powerplants'),en:pb('engines'),sh:pb('shield_generators'),wp:pb('weapons')};
  hrNow=M.vitals.hr==null?null:Math.round(M.vitals.hr);if(!M.env.cabin&&M.env.temp!=null)outT=Math.round(M.env.temp);
  const G=M.log||{};
  feed=(G.notices||[]).slice().reverse().map(n=>[new Date(n.t*1000).toTimeString().slice(0,5),GICON[n.group]||'i-bell',n.group,n.text,false,'','']);
  /* the map marks the deepest place of the stream's path the starmap knows (Nyx I, a station),
     else the log's place; the system alone still picks the right map */
  {const P=placeNow(),path=M.live&&M.placePath&&M.placePath.length?M.placePath:(P?[P]:[]);let sy=null,nm=null;
-  for(let i=path.length-1;i>=0&&!sy;i--){const n=path[i],s2=Object.keys(STARMAP).find(k=>STARMAP[k].some(r=>r[0]===n));if(s2){sy=s2;nm=n}}
+  {const f=findPlace(path,sysOrder(Object.keys(STARMAP),M.live?M.system:null,HERE.sys),(k,n)=>{const e=ent(k,n);return e&&e[1]!=='star'?e[0]:null});if(f){sy=f.sys;nm=f.name}}
   if(!sy&&M.system&&STARMAP[M.system])sy=M.system;
   if(sy){HERE.sys=sy}
   if(nm)HERE.name=nm;
@@ -3094,17 +2997,20 @@ function applyModel(){const M=MODEL,f=M.flight;
    const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
- const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">No places yet</div>';
+ const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">NO PLACES LOGGED</div>';
  {const QS=f.quantum||{},st=QS.state||null;
   /* a route is done once a jump that started after it ends */
   if(QTR.was==='traveling'&&st!=='traveling'&&(G.qt||{}).t!=null)QTR.done=G.qt.t;
   /* where the jump started: the last named place before it, else the log's start location */
   if(st==='aligning'||st==='traveling'){if(!QTR.from)QTR.from=HERE.name||((G.qt||{}).from)||null}else QTR.from=HERE.name||null;QTR.was=st;
-  {const end=n=>{const e=n&&HERE.sys&&ent(HERE.sys,n);return e?{x:e[3],y:e[4],gate:e[1]==='gate',name:e[0]}:null},was=JSON.stringify(QT.cut);
+  {const end=n=>{const e=n&&HERE.sys&&ent(HERE.sys,n);return e&&e[1]!=='star'?{x:e[3],y:e[4],z:e[5]||0,gate:e[1]==='gate',name:e[0]}:null},was=JSON.stringify(QT.cut);
    QT=qtStep(QT,st,QS.dist,QS.eta,Date.now()/1000,end(QTR.from),end(QS.dest||QTD),HERE.sys,FIXNOW,
-    (STARMAP[HERE.sys]||[]).filter(e=>e[1]!=='poi'&&e[1]!=='star').map(e=>({x:e[3],y:e[4],gate:e[1]==='gate',name:e[0]})));
+    (STARMAP[HERE.sys]||[]).filter(e=>e[1]!=='poi'&&e[1]!=='star').map(e=>({x:e[3],y:e[4],z:e[5]||0,gate:e[1]==='gate',name:e[0]})));
+   /* arrived where the stream names nothing: you are at the destination, '' when that isn't on the map */
+   if(QT.at!=null&&!FIXNOW)HERE.name=QT.at;
    if(JSON.stringify(QT.cut)!==was)try{QT.cut?localStorage.setItem('k7qtcut',JSON.stringify(QT.cut)):localStorage.removeItem('k7qtcut')}catch(e){}}
-  const r=qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
+  /* a vehicle without a quantum drive has no route: the log's last route is another ship's */
+  const r=(MODEL.ship&&!((CAPS().sys||{}).qd||[]).length)?null:qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
   const q=$('#navQt');if(q)q.textContent=!r?'—':r.on==='set'?QTX:r.name+(r.eta!=null?' · '+fmtEta(r.eta):'')+(r.dist!=null?' · '+fmtDist(r.dist):'')+(r.surface?' · surface':'')}
  MHIST=(G.contracts||[]).filter(c=>c.status!=='active').reverse().map(c=>[c.name,MTMAP[(c.info||{}).type]||mtypeOf(c.name),c.status==='complete'?'Complete':c.status.charAt(0).toUpperCase()+c.status.slice(1),0,c.status==='complete'?(c.rep||0):0]);
  {const now=Date.now();needs.length=0;
@@ -3116,8 +3022,8 @@ function applyModel(){const M=MODEL,f=M.flight;
  MISSIONS=(G.contracts||[]).filter(c=>c.status==='active').map((c,i)=>{const inf=c.info||{};
   const ob=(c.objectives||[]).map(o=>[o.text,o.state==='complete'?2:o.state==='active'?1:0,o.state==='withdrawn'||o.state==='failed'?o.state:'',!!o.optional]);
   const cur=(ob.find(o=>o[1]===1)||[])[0]||c.objective;
-  return {n:i+1,live:true,type:MTMAP[inf.type]||mtypeOf(c.name),title:c.name,obj:ob.length?ob:[[c.objective||'No objective logged',1,'',false]],
-   place:placeIn(cur)||placeIn(c.name),placeName:'',giver:inf.giver||'',rank:inf.standing||'',rep:c.rep||inf.rep||0,bp:!!(c.bp||inf.bp),party:'—',time:agoMin(c.t),
+  return {n:i+1,live:true,type:MTMAP[inf.type]||mtypeOf(c.name),title:c.name,obj:ob.length?ob:[[c.objective||'NO OBJECTIVE DATA',1,'',false]],
+   place:placeIn(cur)||placeIn(c.name),placeName:'',giver:inf.giver||'',rank:inf.standing||'',rep:c.rep||inf.rep||0,bp:!!(c.bp||inf.bp),party:'—',time:agoMin(c.t),left:missionLeft(c.name),
    kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null,
    surf:surfOf([cur,...ob.map(o=>o[0]),c.name])}});
  {const pm=PM();if(pm&&pm.place){OBJ.sys=pm.place[0];OBJ.name=pm.place[1]}else{OBJ.sys=null;OBJ.name=''}}
@@ -3142,8 +3048,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   /* the stream drops zeros: no speed next to other flight values means standing still */
   else{const sp=f.speed!=null?f.speed:(f.alt!=null||f.radarAlt!=null||f.density!=null)?0:null;
    if(sp!=null)rows.push(['','SPEED',Math.round(sp).toLocaleString('en-US')+' m/s'])}
-  const al=f.radarAlt!=null&&f.radarAlt<5000?['RADAR ALT',f.radarAlt]:f.alt!=null?['ALT',f.alt]:null;
-  if(al)rows.push(['',al[0],al[1]>=10000?(al[1]/1000).toFixed(1)+' km':Math.round(al[1]).toLocaleString('en-US')+' m']);
+  for(const al of [['SEA',f.alt],['GND',groundH(f.radarAlt)]])if(al[1]!=null)rows.push(['',al[0],al[1]>=10000?(al[1]/1000).toFixed(1)+' km':Math.round(al[1]).toLocaleString('en-US')+' m']);
   if(f.master)rows.push(['','MODE',String(f.master).toUpperCase()]);
   if((f.boost||{}).reserves!=null)rows.push(['','BOOST',Math.round(f.boost.reserves)+'%']);
   const h=rows.map(r=>r[0]==='q'?`<div class="kv q">${esc(r[1])}</div>`:`<div class="kv">${r[1]} <b>${esc(r[2])}</b></div>`).join('');
@@ -3162,7 +3067,7 @@ function applyModel(){const M=MODEL,f=M.flight;
  sx('sWal',dW==null?'—':(dW>0?'+':dW<0?'−':'')+Math.abs(dW).toLocaleString('en-US'));sx('sBal',M.wallet==null?'—':big(Math.round(M.wallet)));
  sx('sFlown',FLOWN>=1000?(FLOWN/1000).toFixed(1)+' km':Math.round(FLOWN)+' m');sx('sBp',G.blueprints==null?'—':String(G.blueprints));
  sx('sDown',String(SESS.downed));sx('sDead',String(SESS.dead));sx('sResp',SESS.respawn?String(SESS.respawn):'—');sx('sSeat',String(SESS.seat));
- const nr=$('#mainNear');if(nr){const k=killRows(2);nr.innerHTML=k.length?k.map(x=>`<div class="line unit">${x.by_me?'You':esc(isShipId(x.killer)?shipNameOf(baseCls(x.killer)):(x.killer||'Unknown'))} destroyed ${x.mine?'<em class="mine">your</em>':'a'} ${esc(shipNameOf(baseCls(x.cls)))} · ${agoMin(x.t)}</div>`).join(''):'<div class="line unit">No ships destroyed nearby</div>'}
+ const nr=$('#mainNear');if(nr){const k=killRows(2);nr.innerHTML=k.length?k.map(x=>`<div class="line unit">${x.by_me?'You':esc(isShipId(x.killer)?shipNameOf(baseCls(x.killer)):(x.killer||'Unknown'))} destroyed ${x.mine?'<em class="mine">your</em>':'a'} ${esc(shipNameOf(baseCls(x.cls)))} · ${agoMin(x.t)}</div>`).join(''):'<div class="line unit">NO SHIP LOSSES LOGGED</div>'}
 }
 const GUNHOLD={};
 function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const now=Date.now();
@@ -3172,11 +3077,25 @@ const HITS={n:0,t:0,on:false};
 function countHits(){const on=MODEL.ann&&MODEL.ann.hit==='maj';if(on)HITUNTIL=Date.now()+4000;if(on&&!HITS.on){HITS.n++;HITS.t=Date.now()}HITS.on=on;if(!MODEL.ship){HITS.n=0;HITS.on=false}}
 let LASTN=0,LASTR=0,LASTK='',LASTSEQ=0,SEQOK=false;
 /* 4 polls a second while live: instruments every poll, the full redraw once a second or when the scene changes */
+/* the moving numbers come as a push, one per game frame. Without it (older CSR, lost link) the poll carries on alone */
+let LASTP=null,FASTM=null,FASTQ=false,ES=null;
+function fastOpen(){if(ES||!window.EventSource||document.hidden)return;ES=new EventSource(api('/api/telemetry/fast'));
+ ES.onmessage=e=>{try{const m=JSON.parse(e.data);FASTM=m;if(!MODEL.live||!fastInto(LASTP,m))return;
+  const n=slateModel(LASTP,SHIPS[shipK]?SH().caps:null);['flight','hull','shields','ann','threat'].forEach(k=>MODEL[k]=n[k]);
+  if(!FASTQ){FASTQ=true;requestAnimationFrame(()=>{FASTQ=false;fastTick()})}}catch(x){console.error(x)}};
+ ES.onerror=()=>{if(ES&&ES.readyState===2){ES=null;setTimeout(fastOpen,5000)}}}
+function fastClose(){if(ES){ES.close();ES=null}FASTM=null}
+document.addEventListener('visibilitychange',()=>document.hidden?fastClose():fastOpen());
+function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.speed);GNOW=f.g;if(f.heading!=null)HDG=f.heading;countHits();
+ const q=(f.quantum||{}).state==='traveling';if($('#spd'))$('#spd').textContent=q?'QT':SNOW==null?'—':SNOW;speedo(SNOW||0);
+ if($('#g'))$('#g').textContent=GNOW==null?'—':GNOW.toFixed(1);instruments();hud();
+ const pb=document.querySelector('.phspd .big');if(phone&&seat==='pilot'&&pb)pb.textContent=q?'QT':SNOW==null?'—':SNOW}
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
-  applyModel();applyWeapons();countHits();lossAlerts();settle();
+  applyModel();applyWeapons();countHits();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
@@ -3186,13 +3105,13 @@ async function poll(){let wait=2000,p=null;
  setTimeout(poll,wait)}
 const _render=render;render=function(){_render();applyWeapons()};
 addEventListener('resize',()=>{layout();render()});
-layout();render();poll();
+layout();render();poll();fastOpen();
 """
 
 SLATE_HOLO_MODEL_JS = r"""
 /* Holo Bay: what the DEFENSE hologram draws, from the slate model. Pure, runs in Node for tests (tests/test_slate_holo.py).
    ship: the /api/telemetry/ship payload (shape = game-model outline, dims = scunpacked L/W/H, sys.faces). */
-function holoTint(h) { return h == null ? [120, 170, 185] : h < 35 ? [255, 84, 104] : h < 70 ? [255, 179, 71] : [91, 209, 230]; }
+function holoTint(h) { return h == null ? [120, 170, 185] : h < 25 ? [255, 84, 104] : h < 75 ? [255, 179, 71] : [91, 209, 230]; }
 /* a deployment state (gear, VTOL, wings) as target 0/1 + moving. null when the ship doesn't send it */
 function holoMech(s) {
   if (s == null) return null;
@@ -3215,7 +3134,8 @@ function holoState(M, ship) {
     navOff: f.master === 'nav' && ['F', 'B', 'L', 'R'].every(k => !faces[k]),
     hull: M.hull == null ? null : M.hull, tint: holoTint(M.hull),
     gear: holoMech(f.gear), vtol: holoMech(f.vtol), wings: holoMech(f.wings),
-    qt: q ? {state: q.state || null, spool: q.spool == null ? null : q.spool} : null,
+    qt: q ? {state: q.state || null, spool: q.spool || 0, calib: q.calib || 0,
+             r: typeof qtReady === 'function' ? qtReady(q, f.master) : null} : null,
     misl: !!(M.ann && M.ann.misl === 'maj'),
     // ground vehicles and bikes without shields: no shell at all
     noShield: ((ship && ship.sys) || {}).faces === 'None' && !(SF.faces && SF.faces.length) && SF.bubble == null
@@ -3328,7 +3248,8 @@ SLATE_HOLO_JS = r"""
    30 fps once nothing changed for 10 s, no drawing while the page is hidden (requestAnimationFrame stops). */
 (function(){
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
-const H={rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:performance.now(),lastHull:null,hullHit:0,gear:0,wing:1,sig:'',sigT:0,odd:false,mesh:{},meshReq:{}};
+const D2=()=>H.span||20;
+const H={sparks:[],rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:performance.now(),lastHull:null,hullHit:0,gear:0,wing:1,sig:'',sigT:0,odd:false,mesh:{},meshReq:{}};
 (RMQ.addEventListener?RMQ.addEventListener.bind(RMQ,'change'):RMQ.addListener.bind(RMQ))(e=>{H.rm=e.matches});
 const DIRS={F:[0,0,1],B:[0,0,-1],L:[-1,0,0],R:[1,0,0]};
 function shipOf(k){return Object.assign({},SHIPS[k]&&SHIPS[k].caps||{},{shape:SHAPE[k],dims:SDIM[k]})}
@@ -3351,19 +3272,25 @@ function sizeCv(c){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRat
 function ctx2(c){const[w,h,d]=sizeCv(c),g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
 
 /* ---- WebGL ship ---- */
-const VS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR,uPc;uniform float uBob,uDist,uFov,uOy,uAsp,uZn,uZf;varying vec3 vV;
-void main(){vec3 p=aP*uS+uO;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y+uBob;float y2=y*uPc.x+z*uPc.y,zz=-y*uPc.y+z*uPc.x+uDist;
+const VS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR,uPc;uniform float uBob,uDist,uFov,uOy,uAsp,uZn,uZf;varying vec3 vV,vO;
+void main(){vec3 p=aP*uS+uO;vO=p;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y+uBob;float y2=y*uPc.x+z*uPc.y,zz=-y*uPc.y+z*uPc.x+uDist;
 vV=vec3(x,y2,zz);gl_Position=vec4(x*uFov*2.0*uAsp,y2*2.0*uFov+(1.0-2.0*uOy)*zz,((zz-uZn)/(uZf-uZn)*2.0-1.0)*zz,zz);}`;
 const FS=`#extension GL_OES_standard_derivatives : enable
-precision highp float;varying vec3 vV;uniform vec3 uC;uniform float uA,uF;
+precision highp float;varying vec3 vV,vO;uniform vec3 uC;uniform float uA,uF,uW,uSz;
+float ln(vec3 q,vec3 d,vec3 e,float f){return abs(fract(dot(q,d)*f+.18*sin(dot(q,e)*6.0))-.5);}
 void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.8+n.z*.4)),rim=1.0-abs(n.z);
-float k=min(1.25,.32+.78*l+.3*rim*rim);gl_FragColor=vec4(min(vec3(1.0),uC*k*uF)*uA,uA);}`;
+float k=min(1.25,.32+.78*l+.3*rim*rim);vec3 c=min(vec3(1.0),uC*k*uF);float a=uA;
+if(uW>.5){float per=uW>2.5?3.0:uW>1.5?4.0:6.0;if(mod(floor(gl_FragCoord.y/2.0),per)<.5)a*=.18;
+vec3 q=vO/uSz;float cr=0.0,w=.010;if(uW>1.5&&ln(q,vec3(.8,.3,.5),vec3(.2,1.1,.7),1.6)<w)cr=1.0;
+if(uW>2.5&&(ln(q,vec3(-.4,.6,.9),vec3(.9,.2,.3),2.1)<w||ln(q,vec3(.9,-.5,.2),vec3(.1,.7,1.2),1.3)<w))cr=1.0;
+c=mix(c,vec3(1.0,.88,.9),cr);a=max(a,cr*.95);}
+gl_FragColor=vec4(c*a,a);}`;
 function glInit(cv){let gl=null;try{gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true})}catch(e){}
  if(!gl||!gl.getExtension('OES_standard_derivatives'))return null;
  const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null};
  const v=sh(gl.VERTEX_SHADER,VS),f=sh(gl.FRAGMENT_SHADER,FS);if(!v||!f)return null;
  const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return null;
- const u={};['uS','uO','uR','uPc','uBob','uDist','uFov','uOy','uAsp','uZn','uZf','uC','uA','uF'].forEach(n=>u[n]=gl.getUniformLocation(p,n));
+ const u={};['uS','uO','uR','uPc','uBob','uDist','uFov','uOy','uAsp','uZn','uZf','uC','uA','uF','uW','uSz'].forEach(n=>u[n]=gl.getUniformLocation(p,n));
  return{gl,p,u,a:gl.getAttribLocation(p,'aP'),u32:gl.getExtension('OES_element_index_uint'),buf:null}}
 /* one GL layer per canvas; context loss falls back to 2D until the browser restores it */
 function glOf(cv){if(cv._gl!==undefined)return cv._gl&&!cv._gl.lost?cv._gl:null;
@@ -3383,7 +3310,7 @@ function glShip(cv,m,o){const G=glOf(cv);if(!G)return false;const gl=G.gl;if(gl.
  gl.uniform2f(U.uR,Math.cos(r),Math.sin(r));gl.uniform2f(U.uPc,Math.cos(o.pitch),Math.sin(o.pitch));
  gl.uniform1f(U.uBob,o.bob);gl.uniform1f(U.uDist,o.dist);gl.uniform1f(U.uFov,o.fov);gl.uniform1f(U.uOy,o.oy);gl.uniform1f(U.uAsp,h/w);
  gl.uniform1f(U.uZn,Math.max(.1,o.dist-span*1.5));gl.uniform1f(U.uZf,o.dist+span*1.5);
- gl.uniform3f(U.uC,o.col[0]/255,o.col[1]/255,o.col[2]/255);gl.uniform1f(U.uA,.82);gl.uniform1f(U.uF,o.flick);
+ gl.uniform3f(U.uC,o.col[0]/255,o.col[1]/255,o.col[2]/255);gl.uniform1f(U.uA,.82);gl.uniform1f(U.uF,o.flick);gl.uniform1f(U.uW,o.wear||0);gl.uniform1f(U.uSz,span*.5);
  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
  gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);return true}
 function glClear(cv){if(!cv||!cv._gl||cv._gl.lost)return;const gl=cv._gl.gl;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
@@ -3397,8 +3324,8 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
  const hdg=small?null:st.hdg,yawDeg=hdg==null?(o.spin&&!rm?T*25:205):hdg,rot=hdgRot(yawDeg);
  const span=Math.max(D.L,D.W*1.15),dist=span*2.2,pitch=.55,fl=-D.H*.9;
  // fit: floor ring + a sphere around the shield shell stay inside the canvas at any heading
- const fk=D.L+'|'+D.W+'|'+o.mode;if(!L.top._fit||L.top._fit.k!==fk){const T0=cam(pitch,dist,w,h,1,0),pts=[],R=small?0:span*.62*1.2,sr=Math.max(D.W*.62,D.L*.62);
-  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(R)pts.push(T0([Math.sin(t)*R,fl,Math.cos(t)*R]));pts.push(T0([Math.sin(t)*sr,0,Math.cos(t)*sr]));pts.push(T0([0,Math.max(D.H*1.2,D.W*.2)*Math.sin(t),sr*Math.cos(t)]))}
+ const fk=D.L+'|'+D.W+'|'+o.mode;if(!L.top._fit||L.top._fit.k!==fk){const T0=cam(pitch,dist,w,h,1,0),pts=[],R=small?0:span*.62*1.2,sr=Math.max(D.W*.8,D.L*.74);
+  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(R)pts.push(T0([Math.sin(t)*R,fl,Math.cos(t)*R]));pts.push(T0([Math.sin(t)*sr,0,Math.cos(t)*sr]));pts.push(T0([0,Math.max(D.H*1.3,D.W*.24)*Math.sin(t),sr*Math.cos(t)]))}
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach(q=>{x0=Math.min(x0,q[0]-w/2);x1=Math.max(x1,q[0]-w/2);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
   const fv=Math.min(w*(small?.95:mini?.98:.9)/(x1-x0),h*(small?.95:mini?.92:.74)/(y1-y0));L.top._fit={k:fk,fov:fv,oy:(small||mini?.5:.55)-fv*(y0+y1)/2/h}}
  const fov=L.top._fit.fov,oy=L.top._fit.oy,P0=cam(pitch,dist,w,h,fov,oy),bob=rm||small?0:Math.sin(T*1.3)*span*.012,P=p=>P0(rot([p[0],p[1]+bob,p[2]]));
@@ -3411,12 +3338,17 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
   for(let d=0;d<360;d+=10){const t=d*Math.PI/180,p1=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),r2=R*(d%30?1.04:1.08),p2=P0([Math.sin(t)*r2,fl,Math.cos(t)*r2]);gb.strokeStyle=`rgba(${cs},${d%90?.35:.8})`;gb.lineWidth=d%90?1:1.6;gb.beginPath();gb.moveTo(p1[0],p1[1]);gb.lineTo(p2[0],p2[1]);gb.stroke()}
   gb.font='700 11px Bahnschrift,"Segoe UI",sans-serif';gb.textAlign='center';(mini?[['N',0]]:[['N',0],['E',90],['S',180],['W',270]]).forEach(([l,d])=>{const t=d*Math.PI/180,q=P0([Math.sin(t)*R*1.17,fl,Math.cos(t)*R*1.17]);gb.fillStyle=l==='N'?'#eafcff':`rgba(${cs},.75)`;gb.fillText(l,q[0],q[1]+4)});
   if(hdg!=null){const t=hdg*Math.PI/180,q=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),q2=P0([Math.sin(t)*R*.86,fl,Math.cos(t)*R*.86]);gb.strokeStyle='#eafcff';gb.lineWidth=2.5;gb.beginPath();gb.moveTo(q[0],q[1]);gb.lineTo(q2[0],q2[1]);gb.stroke();gb.fillStyle='#eafcff';gb.beginPath();gb.arc(q[0],q[1],3.5,0,7);gb.fill()}
-  if(qs==='aligning'||qs==='traveling'||qs==='cooldown'){const sp=qs==='traveling'?1:qt.spool||0;gb.strokeStyle='rgba(177,140,255,.9)';gb.lineWidth=4;gb.beginPath();for(let i=0;i<=Math.round(64*sp);i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*.9,fl,Math.cos(t)*R*.9]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke();
+  /* the flight column's horizon card shows the quantum drive: no rings or streaks here while it is on screen */
+  const k2f=document.getElementById('k2f'),qr=k2f&&k2f.getClientRects().length?null:qt.r;if(qr){const ring=(rr,f,col,lw)=>{if(f<=0)return;gb.strokeStyle=col;gb.lineWidth=lw;gb.beginPath();for(let i=0;i<=Math.round(64*Math.min(1,f));i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*rr,fl,Math.cos(t)*R*rr]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke()};
+   if(qr.k==='travel'||qr.k==='align')ring(.9,1,'rgba(177,140,255,.95)',mini?4:7);else{const ok=qr.k==='ready',lw=mini?4:7;
+    /* outer: spool, inner: calibration. A faint full track shows a ring that hasn't started */
+    ring(.9,1,'rgba(177,140,255,.14)',lw);ring(.76,1,'rgba(91,209,230,.12)',lw*.8);ring(.9,qt.spool,ok?'rgba(91,230,154,.95)':'rgba(177,140,255,.95)',lw);ring(.76,qt.calib,ok?'rgba(91,230,154,.95)':'rgba(91,209,230,.95)',lw*.8)}
    if(qs==='traveling'&&!rm)for(let i=0;i<26;i++){const s=(i*.618)%1,u=((T*.8+i*.137)%1),x=(s-.5)*w*.6+w/2,y=h*(.95-u*.9);gb.strokeStyle=`rgba(200,180,255,${.6*(1-u)})`;gb.lineWidth=1.3;gb.beginPath();gb.moveTo(x,y);gb.lineTo(x,y-18-30*u);gb.stroke()}}
   gb.textAlign='left'}
  // ship
  const hl=small?o.hull:st.hull,flick=rm?1:(1-.06*Math.random()*(hl!=null&&hl<70?2:0))*(1+(small?0:H.hullHit)*.6*Math.random());
- const viaGl=real&&glShip(L.gl,real,{hdg:yawDeg,pitch,bob,dist,fov,oy,col,flick});
+ const wear=small||mini?0:k2Wear(hl),flk=wear===3&&!rm&&Math.random()<.08?flick*.45:flick;
+ const viaGl=real&&glShip(L.gl,real,{hdg:yawDeg,pitch,bob,dist,fov,oy,col,flick:flk,wear});
  if(!viaGl){if(L.gl)glClear(L.gl);
   const LT=[.45,.8,-.4],cp=Math.cos(pitch),sp=Math.sin(pitch),pv=m.v.map(P),tris=[];
   for(let i=0;i<m.f.length;i++){const t=m.f[i],A=pv[t[0]],B=pv[t[1]],C=pv[t[2]];if((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0])>0)continue;
@@ -3436,18 +3368,28 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
  if(H.gear>.02){const legs=D.tpl==='fighter'?[[0,D.L*.28],[D.W*.14,-D.L*.15],[-D.W*.14,-D.L*.15]]:[[D.W*.28,D.L*.22],[-D.W*.28,D.L*.22],[D.W*.28,-D.L*.25],[-D.W*.28,-D.L*.25]];
   g.strokeStyle=`rgba(${cs},.95)`;g.lineWidth=2;legs.forEach(([x,z])=>{const a=P([x,-D.H*.05,z]),b=P([x,-D.H*.05-D.H*.6*H.gear,z]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.beginPath();g.arc(b[0],b[1],2.2,0,7);g.fillStyle='#eafcff';g.fill()})}
  // shield shell: lat/long lines coloured per face, dashed grey when NAV has them off
- const F=st.faces,rx=D.W*.62,ry=Math.max(D.H*1.2,D.W*.2),rz=D.L*.62,LAT=mini?6:8,LON=mini?20:28,nav=st.navOff;
+ const F=st.faces,rx=D.W*.8,ry=Math.max(D.H*1.3,D.W*.24),rz=D.L*.74,LAT=mini?6:8,LON=mini?20:28,nav=st.navOff;
  const faceOf=(x,z)=>{const a=Math.atan2(x/rx,z/rz);return Math.abs(a)<Math.PI/4?'F':Math.abs(a)>3*Math.PI/4?'B':a<0?'L':'R'};
  const pt=(i,j)=>{const la=-Math.PI/2+Math.PI*i/LAT,lo=Math.PI*2*j/LON;return[rx*Math.cos(la)*Math.sin(lo),ry*Math.sin(la),rz*Math.cos(la)*Math.cos(lo)]};
  const cz=P([0,0,0])[2];if(nav)g.setLineDash([3,4]);
- const seg=(a,b)=>{const pa=P(a),pb=P(b),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,fv=F[faceOf(mx,mz)],v=fv==null?null:fv/100;
+ const seg=(a,b,id)=>{const pa=P(a),pb=P(b),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,fv=F[faceOf(mx,mz)],v=fv==null?null:fv/100;
   const n=Math.hypot(mx/rx,my/ry,mz/rz)||1,u=[mx/rx/n,my/ry/n,mz/rz/n];let gl=0;
   for(const r of H.ripples){const ang=Math.acos(Math.max(-1,Math.min(1,u[0]*r.d[0]+u[1]*r.d[1]+u[2]*r.d[2])));gl=Math.max(gl,rm?(ang<.8&&r.t<.25?.8:0):Math.exp(-((ang-r.t*2.2)**2)/.008)*Math.max(0,1-r.t/1.1)*(ang<1.5?1:0))}
+  if(v!=null&&!nav&&v<.6&&gl<.2&&(((id*2654435761)>>>0)%100)/100<(.6-v)/.6*.85)return;
   const back=(pa[2]+pb[2])/2>cz;let c=nav||v==null?'95,138,150':v<.3?'255,84,104':v<.6?'255,179,71':'91,209,230';
   let al=nav?(back?.03:.10):v==null?.04:(back?.05:.2)*(.3+v);if(gl>.05){al=Math.min(1,al+gl*.9);if(gl>.4)c='235,250,255'}
   g.strokeStyle=`rgba(${c},${al})`;g.lineWidth=gl>.2?2:1;g.beginPath();g.moveTo(pa[0],pa[1]);g.lineTo(pb[0],pb[1]);g.stroke()};
- for(let i=1;i<LAT;i++)for(let j=0;j<LON;j++)seg(pt(i,j),pt(i,j+1));for(let j=0;j<LON;j++)for(let i=0;i<LAT;i++)seg(pt(i,j),pt(i+1,j));
- if(nav)g.setLineDash([])}
+ for(let i=1;i<LAT;i++)for(let j=0;j<LON;j++)seg(pt(i,j),pt(i,j+1),i*97+j);for(let j=0;j<LON;j++)for(let i=0;i<LAT;i++)seg(pt(i,j),pt(i+1,j),5000+i*97+j);
+ if(nav)g.setLineDash([]);
+ H.span=Math.max(D.W,D.L)*.5;
+ if(!mini)holoFx(g,P,D,rx,rz,rm)}
+/* hull loss: a few sparks on the side that lost shield. Systems down: violet arcs over the ship, a steady outline with reduced motion */
+function holoFx(g,P,D,rx,rz,rm){const dir={F:[0,1],B:[0,-1],L:[-1,0],R:[1,0]}[H.lastD]||[0,1];
+ if(!rm)for(const s of H.sparks){const a=P([dir[0]*rx*.7+s.vx*s.t,s.vy*s.t,dir[1]*rz*.7+s.vz*s.t]);g.fillStyle=`rgba(255,243,196,${Math.max(0,1-s.t/.5)})`;g.beginPath();g.arc(a[0],a[1],1.8,0,7);g.fill()}
+ if(!window.K2SYS)return;const c=[[-D.W/2,0,-D.L/2],[D.W/2,0,-D.L/2],[D.W/2,0,D.L/2],[-D.W/2,0,D.L/2]].map(P),xs=c.map(p=>p[0]),ys=c.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ g.save();g.strokeStyle='#b9a6ff';g.lineWidth=1.5;g.setLineDash(rm?[]:[3,5]);g.beginPath();g.ellipse((x0+x1)/2,(y0+y1)/2,(x1-x0)/2+8,(y1-y0)/2+8,0,0,7);g.stroke();g.setLineDash([]);
+ if(!rm)for(let b=0;b<3;b++){if(Math.random()<.45)continue;const yy=y0+(y1-y0)*(.25+Math.random()*.5);g.strokeStyle=b?'#b9a6ff':'#e6ddff';g.beginPath();for(let k=0;k<=7;k++){const x=x0+(x1-x0)*(.1+.8*k/7),y=yy+(Math.random()-.5)*(y1-y0)*.4;k?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+ g.fillStyle='#cfc4ff';g.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g.textAlign='center';g.fillText('SYSTEMS DOWN',(x0+x1)/2,y0-12);g.restore()}
 /* layer stacks, kept as persistent nodes: the phone glance is rebuilt every second and a new WebGL
    context each time would leak */
 function stack(cls){const w=document.createElement('div');w.className='hstack '+cls;w.innerHTML='<canvas class="hbg"></canvas><canvas class="hgl"></canvas><canvas class="htop"></canvas>';
@@ -3470,18 +3412,18 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   if(worst){rip(worst);H.lastD=worst;for(const d of 'FBLR')if(cur[d]!=null&&cur[d]<H.refF[d])H.refF[d]=cur[d]}
   else if(hitNow&&!H.hitWas)rip(H.lastD||null);
   H.hitWas=hitNow;H.prevF=Object.assign({},cur);H.k=k;H.ripples.forEach(r=>r.t+=dt);H.ripples=H.ripples.filter(r=>r.t<1.2);
-  if(H.lastHull!=null&&st.hull!=null&&st.hull<H.lastHull)H.hullHit=1;H.lastHull=st.hull;H.hullHit=Math.max(0,H.hullHit-dt*1.5);
+  if(H.lastHull!=null&&st.hull!=null&&st.hull<H.lastHull){H.hullHit=1;if(!H.rm&&H.sparks.length<16)for(let i=0;i<5;i++)H.sparks.push({t:0,vx:(Math.random()-.5)*D2(),vy:Math.random()*D2()*.6,vz:(Math.random()-.5)*D2()})}H.lastHull=st.hull;H.sparks.forEach(p=>p.t+=dt);H.sparks=H.sparks.filter(p=>p.t<.5);H.hullHit=Math.max(0,H.hullHit-dt*1.5);
   // 30 fps once nothing changed for 10 s
-  const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qtSig(st),st.misl,H.ripples.length,H.hullHit>0,Math.round(H.gear*20),Math.round(H.wing*20),!!H.mesh[k]].join('|');
+  const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qtSig(st),st.misl,H.ripples.length,H.hullHit>0,H.sparks.length,!!window.K2SYS&&Math.random(),Math.round(H.gear*20),Math.round(H.wing*20),!!H.mesh[k]].join('|');
   if(sig!==H.sig){H.sig=sig;H.sigT=now}H.odd=!H.odd;if(now-H.sigT>10000&&H.odd)return;last=now;
   const row=document.querySelector('.defrow'),sv=$('#defsvg');
-  if(row&&st.ship){const pick=!!(sv&&sv.querySelector('.tm.cand'));row.classList.toggle('holo',!pick);
+  if(row&&st.ship){const pick=!!(sv&&sv.querySelector('.tm.cand'))&&!(seat==='gunner'&&(()=>{try{return myTurretObj()}catch(e){return null}})());row.classList.toggle('holo',!pick);
    const L=cardStack(row);if(!pick&&L.top.getClientRects().length){let tur=null;try{const t=myTurretObj();tur=t&&t.id}catch(e){}
     drawHolo(L,{k,st,mode:'card',turret:tur});
     const hd=$('#holoHdg');hd.classList.toggle('off',st.hdg==null);hd.querySelector('b').textContent=st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0');
     const tg=$('#holoTag'),q=st.qt||{};let t,cl='';
     if(st.misl){t='MISSILE LOCK';cl='r'}else if(q.state==='aligning'){t='QT SPOOL '+Math.round((q.spool||0)*100)+'%';cl='q'}else if(q.state==='traveling'){t='QUANTUM';cl='q'}
-    else if(st.navOff)t='SHIELDS 0<i>NAV mode</i>';else t=(L.viaGl?'GAME MODEL':getMesh(k).geom==='outline'?'GAME OUTLINE':'PARTS-BUILT')+`<i>${st.hdg==null?'heading in flying seat only':'turns with heading'}</i>`;
+    else t=(L.viaGl?'GAME MODEL':getMesh(k).geom==='outline'?'GAME OUTLINE':'PARTS-BUILT')+`<i>${st.hdg==null?'heading in flying seat only':'turns with heading'}</i>`;
     if(tg.className!==cl)tg.className=cl;if(tg.innerHTML!==t)tg.innerHTML=t}}
   const pd=document.querySelector('#app.phone .phdef');if(pd&&st.ship){pd.classList.add('holo');if(!MINI)MINI=stack('hmini');if(MINI.el.parentNode!==pd)pd.insertBefore(MINI.el,pd.firstChild);
    drawHolo(MINI,{k,st,mode:'mini'});const g2=MINI.top.getContext('2d'),y=MINI.top.clientHeight-4;g2.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g2.fillStyle='#6fb8c8';g2.fillText('HDG',2,y);
@@ -3489,7 +3431,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){if(!LAST)LAST=stack('hlast');if(LAST.el.parentNode!==ls||lastSil!==k){ls.innerHTML='';ls.appendChild(LAST.el);lastSil=k}
    drawHolo(LAST,{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
  }catch(e){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}}
-const qtSig=st=>st.qt?st.qt.state+(st.qt.spool==null?'':Math.round(st.qt.spool*50)):'';
+const qtSig=st=>st.qt?st.qt.state+(st.qt.r?st.qt.r.k+Math.round((st.qt.spool||0)*50)+'/'+Math.round((st.qt.calib||0)*50):''):'';
 requestAnimationFrame(frame);
 })();
 """
@@ -3510,12 +3452,105 @@ function airKind(breath, press, rate) {
   if (rate > 0.08 && press < 0.98) return 'rep';
   return breath ? 'ok' : 'none';
 }
-function airText(kind, cabin, p) {
-  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'breathable'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', 'helmet on'],
+/* helm: true worn, false not worn, null loadout unknown (then nothing is said about it) */
+function airText(kind, cabin, p, helm) {
+  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'breathable'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', helm === true ? 'HELMET ON' : helm === false ? 'HELMET REQUIRED' : ''],
           vent: ['VENTING', (p || '') + ' ↓'], rep: ['REPRESSURISING', (p || '') + ' ↑'],
           unk: [cabin ? 'CABIN AIR' : 'AIR', '—']}[kind];
 }
-if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS};
+/* Radiation. The game sends the rate around you, no dose. Armor texts give a protection (REM) and a scrub
+   rate (REM/s), always in these pairs. Read as: the suit fills with what comes in over its scrub rate. */
+const RAD_SCRUB = {50: 5, 15200: 81, 16800: 145.8, 26000: 145.8, 26400: 145.8, 26800: 145.8, 33600: 147.42, 52800: 251.1};
+const radScrub = cap => RAD_SCRUB[cap] || null;
+/* none, low, warn (over half of what the suit clears) or bad (more than it clears). Unprotected: any rate is bad */
+function radLevel(rate, cap, shielded) {
+  if (rate == null || isNaN(rate)) return null;
+  if (!(rate > 0)) return 'none';
+  const s = radScrub(cap);
+  if (!shielded || !s) return 'bad';
+  return rate > s ? 'bad' : rate > s / 2 ? 'warn' : 'low';
+}
+/* estimated suit fill, stepped with every reading. left: seconds until full at this rate, null when it isn't filling */
+function radStep(R, rate, cap, nowS) {
+  const s = radScrub(cap), p = R || {dose: 0, t: null};
+  if (!s || rate == null || isNaN(rate)) return {dose: p.dose, t: nowS, frac: null, left: null};
+  const dt = p.t == null ? 0 : Math.max(0, Math.min(5, nowS - p.t)), net = rate - s;
+  const dose = Math.max(0, Math.min(cap, p.dose + net * dt));
+  return {dose: dose, t: nowS, frac: dose / cap, left: net > 0 ? (cap - dose) / net : null};
+}
+/* Connection, from the game's debug info (once a second). The server runs at 30 FPS. Zeros are left out by the stream. */
+function netInfo(dbg) {
+  if (!dbg) return null;
+  const n = v => typeof v === 'number' && isFinite(v) ? v : null, w = dbg.network || null, s = dbg.server || null, m = dbg.vram || {};
+  return {ping: w ? n(w.ping_ms) : null, loss: w ? n(w.packet_loss_percent) || 0 : null,
+          down: w ? n(w.bits_per_second_in) || 0 : null, up: w ? n(w.bits_per_second_out) || 0 : null,
+          sfps: s ? n(s.fps) || 0 : null, hitch: s ? n(s.hitch_count) || 0 : null,
+          fps: n(dbg.fps), cpu: n(dbg.main_thread_ms), gpu: n(dbg.gpu_ms), vram: n(m.used_mb), vramMax: n(m.budget_mb),
+          shard: dbg.shard_id || null};
+}
+/* usual: your normal ping this session (median), so a far server isn't a fault */
+function netVerdict(N, usual) {
+  if (!N || (N.ping == null && N.sfps == null)) return null;
+  const up = N.ping != null && usual != null ? N.ping - usual : 0;
+  const link = N.loss >= 5 || up > 300 ? 'bad' : N.loss >= 1 || up > 120 ? 'warn' : 'ok';
+  const srv = N.sfps == null ? 'ok' : N.sfps < 10 ? 'bad' : N.sfps < 20 ? 'warn' : 'ok';
+  const cls = link === 'bad' || srv === 'bad' ? 'bad' : link === 'warn' || srv === 'warn' ? 'warn' : 'ok';
+  const txt = link !== 'ok' && srv !== 'ok' ? 'LINK DEGRADED · SERVER SLOW'
+    : link !== 'ok' ? 'LINK DEGRADED · SERVER NOMINAL'
+    : srv !== 'ok' ? 'LINK NOMINAL · SERVER SLOW' : 'LINK NOMINAL · SERVER NOMINAL';
+  return {cls: cls, link: link, srv: srv, txt: txt};
+}
+/* "Clear the Board [175 Rep] [BP]" and the log's "Clear the Board" are the same contract */
+function titleKey(t) { return String(t || '').replace(/<[^>]*>|\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+/* crime stat against the last one: up, down or null. The first reading is no change */
+function crimeStep(prev, cur) { return prev == null || cur == null || prev === cur ? null : cur > prev ? 'up' : 'down'; }
+/* seconds left on a contract with a deadline. null without one, or when the time makes no sense (over 60 days off) */
+function contractLeft(endsMs, nowMs) {
+  if (!(endsMs > 0)) return null;
+  const s = (endsMs - nowMs) / 1000;
+  return Math.abs(s) > 60 * 86400 ? null : Math.max(0, s);
+}
+function leftText(s) {
+  if (s == null) return '';
+  if (s <= 0) return 'EXPIRED';
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  return h >= 48 ? Math.floor(h / 24) + ' days' : h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m ? m + 'm ' + String(Math.floor(s % 60)).padStart(2, '0') + 's' : Math.floor(s) + 's';
+}
+/* the mark just passed on the way down: 600 or 120 s, else null */
+function leftMark(prev, s) { return prev == null || s == null ? null : [120, 600].find(m => prev > m && s <= m) || null; }
+/* injuries lower the most you can heal to. null while it is full */
+/* Will the suit do outside? b: the planet's known range {body,min,max}, R: suit rating {tmin,tmax}.
+   null: covered or unknown. The game sends no outside reading while you sit in a ship. */
+function suitAhead(b, R) {
+  if (!b || !R || R.tmin == null || R.tmax == null) return null;
+  const c = R.tmin - b.min, h = b.max - R.tmax;
+  if (c <= 0 && h <= 0) return null;
+  const cold = c >= h, n = v => String(Math.round(v)).replace('-', '\u2212');
+  return {k: cold ? 'cold' : 'hot', over: Math.round(cold ? c : h),
+          always: cold ? b.max < R.tmin : b.min > R.tmax,
+          head: cold ? 'SUIT TOO COLD' : 'SUIT TOO HOT',
+          text: cold ? b.body + ' MIN ' + n(b.min) + ' °C · SUIT LIMIT ' + n(R.tmin) + ' °C'
+                     : b.body + ' MAX ' + n(b.max) + ' °C · SUIT LIMIT ' + n(R.tmax) + ' °C'};
+}
+/* close enough to the ground to think about stepping out */
+function nearGround(gnd, landed) { return !!landed || (gnd != null && gnd < 2000); }
+function healthCap(max) { return max == null || max >= 99.5 ? null : Math.round(max); }
+/* what the quantum drive is waiting for: off, spool, target, calib, ready, align, travel, cool */
+function qtReady(q, master) {
+  if (!q || !q.state || q.state === 'off') return null;
+  const st = q.state, pc = v => Math.min(99, Math.floor((v || 0) * 100)), r = (k, txt, f) => ({k: k, txt: txt, frac: f == null ? null : f});
+  if (st === 'traveling') return r('travel', 'IN QUANTUM', 1);
+  if (st === 'aligning') return r('align', 'ALIGNING', 1);
+  if (st === 'cooldown') return q.spool > 0 && q.spool < 1 ? r('spool', 'SPOOLING ' + pc(q.spool) + '%', q.spool)
+    : q.calib > 0 && q.calib < 1 ? r('calib', 'CALIBRATING ' + pc(q.calib) + '%', q.calib) : r('cool', 'COOLING DOWN', null);
+  if (master != null && master !== 'nav') return null;
+  if (!(q.spool >= 1)) return r('spool', 'SPOOLING ' + pc(q.spool) + '%', q.spool || 0);
+  if (!(q.calib > 0)) return r('target', 'SPOOLED · ALIGN TO TARGET', 1);
+  return q.calib >= 1 ? r('ready', 'READY TO JUMP', 1) : r('calib', 'CALIBRATING ' + pc(q.calib) + '%', q.calib);
+}
+const median = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS, radScrub, radLevel, radStep, netInfo, netVerdict, median,
+  titleKey, crimeStep, contractLeft, leftText, leftMark, healthCap, qtReady, suitAhead, nearGround};
 """
 
 SLATE_VITALS_CSS = r"""
@@ -3559,7 +3594,8 @@ const RMQ=matchMedia('(prefers-reduced-motion: reduce)');let RM=RMQ.matches;(RMQ
 
 const AIR_I='<svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/></svg>';
 const st={};   // per band id: last state, pressure history
-function place(el,mk){const a=app.getBoundingClientRect(),r=mk.getBoundingClientRect();el.style.left=(r.left-a.left)+'px';el.style.top=(r.top-a.top)+'px';el.style.width=r.width+'px';el.style.height=r.height+'px'}
+/* the page is scaled down on short screens: measured px back to the app's own */
+function place(el,mk){const a=app.getBoundingClientRect(),r=mk.getBoundingClientRect(),k=a.width/app.offsetWidth||1;el.style.left=(r.left-a.left)/k+'px';el.style.top=(r.top-a.top)/k+'px';el.style.width=r.width/k+'px';el.style.height=r.height/k+'px'}
 function airState(id,breath,press,now){const s=st[id]||(st[id]={hist:[],last:null});s.hist.push([now,press]);s.hist=s.hist.filter(h=>now-h[0]<1500);
  let rate=0;if(s.hist.length>1&&press!=null&&s.hist[0][1]!=null){const dt=(now-s.hist[0][0])/1000;if(dt>.3)rate=(press-s.hist[0][1])/dt}
  return [airKind(breath,press,rate),rate,s]}
@@ -3567,11 +3603,12 @@ function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().lengt
  const now=performance.now();let el=document.getElementById(id);
  if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);el.style.fontSize=Math.max(10,Math.min(15,mk.getBoundingClientRect().height*.55))+'px';
  const [k,rate,s]=airState(id,breath,press,now),P=press==null?'':press.toFixed(2)+' atm';
- const txt=airText(k,cabin,P);
- const html=`${AIR_I}<b>${txt[0]}</b><span>· ${txt[1]}</span><small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
+ const hm=helmState(),txt=airText(k,cabin,P,hm);
+ const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>· ${txt[1]}</span>`:''}<small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
  const cls='airband '+k;
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';edge(mk);toast('i-bell','alert',cabin?'No cabin air. Helmet on.':'No air. Helmet on.')}
-  else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';toast('i-bell','tip',cabin?'Cabin air back.':'Air breathable.')}else el.className=cls;
+ const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR LOST':'NO AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
+  else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
 function edge(mk){const card=mk.closest('.panel')||mk.closest('svg');if(!card)return;const e=document.createElement('div');e.className='airedge';app.appendChild(e);place(e,card);setTimeout(()=>e.remove(),2500)}
@@ -3597,10 +3634,11 @@ function phone(){const g=document.querySelector('#app.phone .phglance');const id
  if(!g){const o=document.getElementById(id);if(o)o.remove();const o2=document.getElementById('phHr');if(o2)o2.remove();return}
  const M=MODEL,cab=!!M.env.cabin,br=M.env.breathable==null?(seat==='eva'?false:null):M.env.breathable!==false,pr=M.vitals.pressure;
  let mk=document.getElementById('phAirMk');if(!mk){mk=document.createElement('div');mk.id='phAirMk';}
- if(mk.parentNode!==g.parentNode||mk.nextSibling!==g)g.parentNode.insertBefore(mk,g);
+ if(g.parentNode.firstElementChild!==mk)g.parentNode.prepend(mk);
  const show=!cab||br===false||airState('probe',br,pr,performance.now())[0]!=='ok';
  mk.style.cssText=show?'height:30px;margin:0 0 6px':'height:0;margin:0';
  band(id,show?mk:null,br,pr,cab?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow}</span>`:''),cab)}
+window.phAirPlace=phone;
 function frame(){requestAnimationFrame(frame);try{if(typeof MODEL==='undefined')return;
  const M=MODEL,v=M.vitals,e=M.env,eva=seat==='eva';
  const breath=e.breathable==null?(eva?false:null):e.breathable!==false;
@@ -3609,9 +3647,9 @@ function frame(){requestAnimationFrame(frame);try{if(typeof MODEL==='undefined')
  ecg('hrFoot',document.getElementById('mkHr'),v.hr==null?null:Math.round(v.hr),{});
   // top strip (tablet): the same band, wide. Always on foot, in a seat only when the cabin has no air
  {const th=document.getElementById('threat');let mk=document.getElementById('airStripMk');
-  const cabin=!!M.env.cabin,k=airState('stripProbe',breath,v.pressure,performance.now())[0],show=th&&!app.classList.contains('phone')&&k!=='ok'&&k!=='unk';
+  const cabin=!!M.env.cabin,k=airState('stripProbe',breath,v.pressure,performance.now())[0],show=th&&!app.classList.contains('phone')&&k!=='unk';
   if(show){if(!mk){mk=document.createElement('div');mk.id='airStripMk';mk.style.cssText='position:absolute;pointer-events:none';app.appendChild(mk)}
-   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect();Object.assign(mk.style,{left:(r.left-a.left+r.width*.4)+'px',top:(r.top-a.top+5)+'px',width:(r.width*.34)+'px',height:(r.height-10)+'px'})}
+   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect(),z=a.width/app.offsetWidth||1;const nb=document.getElementById('k2net'),rx=(nb?nb.getBoundingClientRect().left:r.left+r.width*.78)-a.left-8,bw=r.width*.2;Object.assign(mk.style,{left:(rx-bw)/z+'px',top:(r.top-a.top+5)/z+'px',width:bw/z+'px',height:(r.height-10)/z+'px'})}
   band('airStrip',show?mk:null,breath,v.pressure,cabin?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow} bpm</span>`:''),cabin)}
  phone()}catch(err){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(err&&err.stack||err).slice(0,300))}}
 requestAnimationFrame(frame);
@@ -3684,25 +3722,104 @@ function qtCurve(u) {
   if (u >= 1) return 1;
   return u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
 }
-function qtLerp(a, b, p) { return [a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p]; }
+function qtLerp(a, b, p) { return [a.x + (b.x - a.x) * p, a.y + (b.y - a.y) * p, (a.z || 0) + ((b.z || 0) - (a.z || 0)) * p]; }
+/* systems to look a place up in. Gateways share names (Stanton and Pyro both have a Nyx Gateway):
+   the system the game names is the only one, else the one you were last in goes first. */
+function sysOrder(all, live, last) {
+  if (live && all.includes(live)) return [live];
+  return all.includes(last) ? [last].concat(all.filter(k => k !== last)) : all;
+}
+/* the deepest place of a path the starmap knows. has(sys, name) gives its starmap name, null for the star:
+   open space reads "Nyx System, Nyx". */
+function findPlace(path, order, has) {
+  for (let i = path.length - 1; i >= 0; i--) for (const k of order) { const n = has(k, path[i]); if (n) return {sys: k, name: n}; }
+  return null;
+}
+/* Low altitude warning, stepped with every fast frame. Limits from 58 recorded landings (Dec 2026).
+   pull: gear up, sinking over 10 m/s, and the room left is less than lowStop needs. The radar height is measured from the
+   middle of the ship: a Zeus nose down touches at 28 m, so half the length (len) comes off. No pitch is sent.
+   Above 500 m the ground is estimated (lowGround). sink: the same with 2.5 s more to react, amber. Also gear down, over 14 m/s, under 1.5 s.
+   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed, len, alt}.
+   pull also when the ground comes up at the ship: gear up, over 40 m/s, radar height falling over 20 m/s and
+   under 2.5 s to zero, for 0.4 s (radar jumps over cliffs and buildings).
+   Holds 0.7 s, so a banked frame without radar doesn't make it flicker. Returns the new state, .w is the warning. */
+/* metres to stop a closing speed: 2 s to react, then braking. 6.5 m/s2 is what the Zeus did in the dive of 2026-12-25,
+   3.6 for the long ships (Galaxy recordings). The game sends no thrust */
+function lowStop(v, len, react) { return v * (react == null ? 2 : react) + v * v / (2 * (len > 90 ? 3.6 : 6.5)); }
+/* height above the ground for the warning. Radar under 500 m. Above that, and when the radar drops out lower down, from the last ground level seen on the way
+   (302 returns in the recordings: under 300 m off within 5 km), less 60 m for every km flown since. st: {ter, td, tt} */
+function lowGround(st, i, nowS) {
+  const dt = st.tt == null ? 9 : nowS - st.tt; st.tt = nowS;
+  if (i.alt == null || dt > 3) { st.ter = null; st.td = 0; }
+  if (i.gnd != null) { if (i.alt != null) { st.ter = i.alt - i.gnd; st.td = 0; } return i.gnd; }
+  st.td = (st.td || 0) + (i.speed || 0) * Math.min(dt, 3);
+  if (i.alt == null || st.ter == null || st.td > 5000) return null;
+  return Math.max(0, i.alt - st.ter - st.td * .06);
+}
+const LOW_RANK = {pull: 3, sink: 2, gear: 1};
+function lowAlt(S, i, nowS) {
+  const p = S || {w: null, t: -9}, up = i.gear === 'RETRACTED' || i.gear === 'RETRACTING', sink = -(i.vsi || 0);
+  const G = {ter: p.ter, td: p.td, tt: p.tt}, eg = lowGround(G, i, nowS);
+  let w = null, g = p.g, gt = p.gt, cl = p.cl || 0, rs = p.rs == null ? null : p.rs;
+  if (i.gnd == null || i.landed) { g = null; cl = 0; }
+  else if (g == null) { g = i.gnd; gt = nowS; cl = 0; }
+  else if (i.gnd !== g) {
+    const dt = nowS - gt;
+    if (dt > 0 && dt < 1) cl += (Math.max(-500, Math.min(500, (g - i.gnd) / dt)) - cl) * Math.min(1, dt / .7); else cl = 0;
+    g = i.gnd; gt = nowS;
+  } else if (nowS - gt > 1) cl = 0;
+  const rise = up && i.gnd != null && !i.landed && i.gnd >= 8 && cl > 20 && (i.speed || 0) > 40 && i.gnd / cl < 2.5;
+  rs = rise ? (rs == null ? nowS : rs) : null;
+  if (i.gnd != null && !i.landed && i.gear) {
+    const s = sink > 0 ? i.gnd / sink : Infinity;
+    if (rise && nowS - rs >= .4) w = 'pull';
+    else if (!up && sink > 14 && s < 1.5) w = 'sink';
+    else if (i.gear === 'RETRACTED' && i.gnd < 25 && (i.speed || 0) < 15 && sink > 1) w = 'gear';
+  }
+  if (up && !i.landed && sink > 10 && w !== 'pull') {
+    // a fast descent from orbit is normal: red only in the last 8 s, amber in the last 14 s. Ground never seen on the
+    // way down: at least sea level is there, and too fast for the radar's 500 m is amber on its own
+    const half = (i.len || 0) / 2, room = (eg == null ? i.alt : eg) - half, red = lowStop(sink, i.len), known = eg != null || i.alt != null;
+    if (known && room < Math.min(red, sink * 8)) w = 'pull';
+    else if (sink > 14 && known && (room < Math.min(lowStop(sink, i.len, 4.5), sink * 14) || eg == null && i.alt < 6500 && sink > 95)) w = 'sink';
+  }
+  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS, g, gt, cl, rs, ...G};
+  return {w: p.w && !i.landed && nowS - p.t <= .7 ? p.w : null, t: p.t, g, gt, cl, rs, ...G};
+}
+/* height above the ground, null out of the radar's 500 m range (the game repeats the altitude there) */
+function groundH(radar) { return radar != null && radar < 500 ? radar : null; }
+/* the starmap name of a Lagrange point or its station, null for anything else */
+function lName(n) { const m = /^([A-Z]{3}\d?)[- ]L([1-5])\b/.exec(n || ''); return m ? m[1] + '-L' + m[2] : null; }
 /* no destination name: the place whose starmap distance from the start matches the route length (1 %) */
 function qtGuess(a, d0, cands) {
   if (!a || !(d0 > 0) || !cands) return null;
   let best = null, err = 0.01;
   for (const c of cands) {
     if (c.name === a.name) continue;
-    const e = Math.abs(Math.hypot(c.x - a.x, c.y - a.y) * 1e9 - d0) / d0;
+    const e = Math.abs(Math.hypot(c.x - a.x, c.y - a.y, (c.z || 0) - (a.z || 0)) * 1e9 - d0) / d0;
     if (e < err) { err = e; best = c; }
   }
   return best;
 }
 /* hops shorter than this are moves inside a zone (the last 50 km to a gateway): not tracked */
 const QT_MIN_M = 2e6;
+/* where the QT estimate puts you in starmap Gm: along the route during a jump, at the drop-out point
+   after a cut one. null when there is no estimate, or an end of the route isn't on the starmap. */
+function qtHere(T, sys) {
+  const r = T && T.run, c = T && T.cut;
+  if (r) {
+    if (r.sys !== sys || !r.a || !r.b || !(r.d0 >= QT_MIN_M)) return null;
+    const q = qtLerp(r.a, r.b, r.p);
+    return {x: q[0], y: q[1], z: q[2], how: 'jump'};
+  }
+  return c && c.sys === sys ? {x: c.x, y: c.y, z: c.z || 0, how: 'cut'} : null;
+}
 function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   T = T || {};
   let run = T.run || null, cut = T.cut || null;
   /* a cut point holds while the stream names no place, or the same place it named at the cut.
      A place named after that is a real fix. A new system also clears it. */
+  let at = null;
   if (cut && cut.sys !== sys) cut = null;
   if (cut && st !== 'aligning' && st !== 'traveling') {
     if (!fix) cut.fixSeen = null;
@@ -3710,7 +3827,7 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   }
   if (st === 'traveling') {
     if (!run) {
-      const s0 = cut && cut.sys === sys ? {x: cut.x, y: cut.y, gate: false, name: null} : a;
+      const s0 = cut && cut.sys === sys ? {x: cut.x, y: cut.y, z: cut.z || 0, gate: false, name: null} : a;
       run = {a: s0, b: b, d0: dist == null ? null : dist, eta0: eta == null ? null : eta, t0: nowS, p: 0, sys: sys};
       cut = null;
     }
@@ -3725,15 +3842,15 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
     const same = run.a && run.b && run.a.name && run.a.name === run.b.name;
     if (run.p < 0.99 && run.a && run.b && !same && run.d0 >= QT_MIN_M) {
       const q = qtLerp(run.a, run.b, run.p);
-      cut = {x: q[0], y: q[1], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS,
+      cut = {x: q[0], y: q[1], z: q[2], p: run.p, sys: run.sys, from: run.a.name || null, to: run.b.name || null, t: nowS,
              a: run.a, b: run.b, fixSeen: fix || null};
-    }
+    } else if (run.p >= 0.99 && run.d0 >= QT_MIN_M) at = run.b && run.b.name || '';
     run = null;
   }
-  return {run: run, cut: cut};
+  return {run: run, cut: cut, at: at};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess, QT_MIN_M};
+  qtCurve, qtLerp, qtStep, qtGuess, qtHere, groundH, lowAlt, lName, sysOrder, findPlace, QT_MIN_M};
 """
 
 
@@ -3744,6 +3861,8 @@ def slate_html():
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
-            '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS
-            + '</style></head><body>' + SLATE_BODY + '<script>' + SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS
-            + SLATE_VITALS_MODEL_JS + SLATE_MAP_MODEL_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '</script></body></html>')
+            '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + SLATE_MAP_MODEL_JS
+                + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

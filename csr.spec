@@ -39,7 +39,7 @@ version_info = VSVersionInfo(
 )
 
 datas = []
-for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_place_names.json", "sc_xparrow.json", "sc_fonts_embed.css", "sc_ship_meshes.bin", "sc_ships_game.json"):
+for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_place_names.json", "sc_xparrow.json", "sc_fonts_embed.css", "sc_ship_meshes.bin", "sc_figure_meshes.bin", "sc_armor_meshes.bin", "sc_ships_game.json", "sc_gear_game.json"):
     if os.path.isfile(f):
         datas.append((f, "."))
 
@@ -48,7 +48,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=datas,
-    hiddenimports=["sc_names", "csr_tray", "sc_telemetry", "sc_tlm_stats", "sc_qr", "sc_slate", "sc_slate_ships", "sc_slate_meshes", "sc_slate_eject", "sc_livelog"],
+    hiddenimports=["sc_names", "csr_tray", "sc_telemetry", "sc_tlm_stats", "sc_qr", "sc_slate", "sc_slate_k2", "sc_slate_ships", "sc_slate_meshes", "sc_slate_eject", "sc_livelog", "sc_sound", "winsound"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

@@ -57,12 +57,13 @@ import sc_livelog
 import sc_slate
 import sc_slate_ships
 import sc_slate_meshes
+import sc_sound
 import sc_telemetry
 import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.17"
+CSR_VERSION = "2.0.0-beta.18"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -837,7 +838,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
         path = parts.path
-        if path not in ("/live", "/api/telemetry/live", "/api/telemetry/ship", "/api/telemetry/mesh"):
+        if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
+                        "/api/telemetry/mesh", "/api/telemetry/sound"):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -849,6 +851,10 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                       f"HttpOnly; SameSite=Strict")
             self._send(200, LIVE_HTML(), "text/html; charset=utf-8",
                        extra={"Set-Cookie": cookie})
+            return
+        if path == "/api/telemetry/sound":
+            blob = sc_sound.cue_bytes(urllib.parse.parse_qs(parts.query).get("c", [None])[0], app_dir())
+            self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             return
         if path == "/api/telemetry/mesh":
             blob = tlm_mesh(self.path)
@@ -864,6 +870,10 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             else:
                 self._send(200, body)
             return
+        if path == "/api/telemetry/fast":
+            key, srv = _PHONE["key"], self.server       # a new link or switching access off ends the stream
+            serve_fast(self, _PHONE["live"], lambda: _PHONE["key"] == key and _PHONE["srv"] is srv)
+            return
         on_seen = _PHONE["on_seen"]
         if on_seen:
             on_seen()
@@ -878,16 +888,16 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         self._send(404, "Not found.", "text/plain; charset=utf-8")
 
     def do_POST(self):
-        """Deck keys: /api/telemetry/action with the same key as the live page."""
+        """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
-        if parts.path != "/api/telemetry/action":
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
             self._send(403, json.dumps({"ok": False, "status": "FORBIDDEN", "message": ""}))
             return
         body = _read_action_body(self)
-        self._send(200, json.dumps(slate_action(body)))
+        self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1011,6 +1021,19 @@ SLATE_ACTIONS = frozenset({
     "v_target_hail", "v_ifcs_vector_decoupling_toggle", "v_power_toggle", "v_light_amplification_toggle",
     "v_master_mode_set_nav", "v_master_mode_set_scm",
     "v_set_guns_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
+    # WEAPONS page and the GIMBALS key: explicit on and off, a tap on the state that is on sends nothing
+    "v_weapon_gimbals_state_set_locked", "v_weapon_gimbals_state_set_unlocked",
+    "v_weapon_staggered_fire_on", "v_weapon_staggered_fire_off",
+    "v_weapon_pip_prec_line_on", "v_weapon_pip_prec_line_off", "v_weapon_pip_set_lead", "v_weapon_pip_set_lag",
+    "v_weapon_pip_combination_type_set_single", "v_weapon_pip_combination_type_set_combined_weapon_group",
+    "v_weapon_pip_fade_on", "v_weapon_pip_fade_off", "v_weapon_ui_scale_on", "v_weapon_ui_scale_off",
+    # POWER page and FLIGHT READY. ESP has only a toggle in the game
+    "v_flightready", "v_power_set_on", "v_power_set_off", "v_power_set_thrusters_on", "v_power_set_thrusters_off",
+    "v_power_set_shields_on", "v_power_set_shields_off", "v_power_set_weapons_on", "v_power_set_weapons_off",
+    "v_ifcs_gsafe_on", "v_ifcs_gsafe_off",
+    "v_ifcs_proximity_assist_toggle",
+    "v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off",
+    "v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off",
     # danger keys (2 s hold on the page)
     "v_eject", "v_self_destruct", "v_emergency_exit",
     # on foot
@@ -1084,6 +1107,20 @@ def _slate_log_path():
 
 
 _SLATE_NAMES = {}
+_SLATE_GEAR = {}
+
+
+def _slate_gear(items):
+    """{class: [slot, weight, temp min, temp max, radiation, carry, ports, weapons, size]} for the worn pieces
+    (sc_gear_game.json, built from the game files)."""
+    if not _SLATE_GEAR:
+        try:
+            with open(os.path.join(resource_dir(), "sc_gear_game.json"), encoding="utf-8") as fh:
+                _SLATE_GEAR.update(json.load(fh).get("gear") or {})
+        except (OSError, ValueError, AttributeError):
+            pass
+    low = {str(i or "").lower() for i in items}
+    return {c: _SLATE_GEAR[c] for c in low if c in _SLATE_GEAR}
 
 
 def _slate_gun_names(snapshot, items=()):
@@ -1121,7 +1158,10 @@ def live_payload(live, sv=None):
     except Exception:
         data["log"] = None
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
+    data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
+    data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
+    data["seatShip"] = _slate_seat_ship(data.get("snapshot"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     # the SURFACE map is gone from Kestrel: its place list isn't sent any more
@@ -1163,6 +1203,15 @@ def _keep_last_readings(veh, prev):
     return veh
 
 
+def _slate_seat_ship(snap):
+    """Some vehicles send no vehicle block at all (Cyclone, 5.0): the seat's name still tells which one it is."""
+    snap = snap or {}
+    seat = (snap.get("actor") or {}).get("state") or {}
+    if seat.get("locomotion") != "SEATED" or (snap.get("vehicle") or {}).get("state"):
+        return None
+    return sc_slate_ships.class_of_seat(seat.get("seat_name"))
+
+
 def _slate_last_ship(snapshot):
     """{"t": epoch, "vehicle": the stream's vehicle block} of the last ship you sat in, or None."""
     st = _SLATE_LAST
@@ -1196,6 +1245,74 @@ def _slate_last_ship(snapshot):
     return st["data"]
 
 
+# coldest and hottest surface temperature per planet and moon, in °C. In a seat the game only sends the
+# cabin's 21 °C, this is what Kestrel can warn from before you step out. Stanton: starcitizen.tools,
+# Nyx I: 324 readings from 16 recordings. None: no figure yet. What you measure yourself widens the range.
+BODY_TEMPS = {
+    "hurston": (0, 34), "arial": (78, 171), "aberdeen": (170, 237), "magda": (-80, 5), "ita": (-22, -10),
+    "crusader": (16, 24), "cellin": (-41, 0), "daymar": (-40, 78), "yela": (-43, 0),
+    "arccorp": None, "lyria": (-20, -4), "wala": (-19, -2),
+    "microtech": (-84, 10), "calliope": (-124, -72), "clio": (-77, -32), "euterpe": (-118, -84),
+    "pyro i": None, "monox": None, "bloom": None, "pyro iv": None, "pyro v": None, "terminus": None,
+    "ignis": None, "vatra": None, "adir": None, "fairo": None, "fuego": None, "vuur": None,
+    "nyx i": (-8, 44), "nyx ii": None, "nyx iii": None, "delamar": None,
+}
+CABIN_C = 21.0
+BODY_TEMP_HOLD_S = 6        # a reading counts once it held steady this long, doors and ramps blend the two climates
+SLATE_TEMPS_FILE = "slate_body_temps.json"
+_SLATE_TEMPS = {"loaded": False, "seen": {}, "win": [], "body": None}
+
+
+def _slate_body_temp(snapshot, now=None):
+    """{"body", "min", "max"} of the planet or moon you're at, None when it has no figure yet.
+    Learns from what the game sends while you're outside on foot."""
+    st, now = _SLATE_TEMPS, time.time() if now is None else now
+    path = os.path.join(_APP_DIR, SLATE_TEMPS_FILE) if _APP_DIR else None
+    if not st["loaded"]:
+        st["loaded"] = True
+        try:
+            with open(path or "", encoding="utf-8") as fh:
+                st["seen"] = {k: [float(v[0]), float(v[1])] for k, v in json.load(fh).items() if k in BODY_TEMPS}
+        except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError):
+            pass
+    actor = (snapshot or {}).get("actor") or {}
+    state = actor.get("state") or {}
+    names = [h.get("display_name") or "" for h in ((state.get("location") or {}).get("hierarchy") or [])
+             if isinstance(h, dict)]
+    body = next((n for n in names if n.lower() in BODY_TEMPS), None)
+    if not body:
+        st["win"], st["body"] = [], None
+        return None
+    key = body.lower()
+    if st["body"] != key:
+        st["win"], st["body"] = [], key
+    t = (actor.get("environment") or {}).get("external_temperature")
+    outside = (isinstance(t, (int, float)) and -200 < t < 400 and abs(t - CABIN_C) > 0.3
+               and state.get("locomotion") not in (None, "SEATED"))
+    if not outside:
+        st["win"] = []
+    else:
+        st["win"].append((now, float(t)))
+        while len(st["win"]) > 1 and now - st["win"][1][0] >= BODY_TEMP_HOLD_S:
+            st["win"].pop(0)
+        v = [x for _, x in st["win"]]
+        if now - st["win"][0][0] >= BODY_TEMP_HOLD_S and max(v) - min(v) <= 3:
+            old = st["seen"].get(key) or [min(v), max(v)]
+            new = [min(old[0], *v), max(old[1], *v)]
+            if key not in st["seen"] or new[0] < old[0] - 0.5 or new[1] > old[1] + 0.5:
+                st["seen"][key] = new
+                if path:
+                    try:
+                        tmp = path + ".tmp"
+                        with open(tmp, "w", encoding="utf-8") as fh:
+                            json.dump(st["seen"], fh)
+                        os.replace(tmp, path)
+                    except OSError:
+                        pass
+    r = [x for x in (BODY_TEMPS[key], st["seen"].get(key)) if x]
+    return {"body": body, "min": round(min(x[0] for x in r)), "max": round(max(x[1] for x in r))} if r else None
+
+
 def tlm_api_get(path, live, status, on_seen):
     """JSON body for GET /api/telemetry/live, /api/telemetry/status and
     /api/telemetry/ship?c=CLASS (None when the ship is unknown). A live poll counts as
@@ -1211,6 +1328,67 @@ def tlm_api_get(path, live, status, on_seen):
     else:
         data = status()
     return json.dumps(_json_safe(data), default=str)
+
+
+# GET /api/telemetry/fast: server-sent events with the numbers that move, one per game frame (about 20 a
+# second). The full live payload stays on the page's slower poll.
+FAST_POLL_S = 0.012         # how often a stream looks for a new frame
+FAST_BEAT_S = 5.0           # a comment line when nothing changes, it also finds closed pages
+FAST_MAX_STREAMS = 8
+_FAST_SLOTS = threading.BoundedSemaphore(FAST_MAX_STREAMS)
+_FAST_KEYS = ("class_name", "health", "shields", "annunciators", "quantum_travel", "master_mode")
+
+
+def fast_frame(data):
+    """The fast part of a live() result, in the stream's own shape. None without a ship block."""
+    if data.get("state") != "live":
+        return None
+    veh = ((data.get("snapshot") or {}).get("vehicle") or {}).get("state")
+    if not veh:
+        return None
+    out = {k: veh[k] for k in _FAST_KEYS if k in veh}
+    fl = veh.get("flight") or {}
+    out["flight"] = {k: fl[k] for k in ("instruments", "state") if k in fl}
+    return {"t": data.get("t"), "v": out}
+
+
+def serve_fast(handler, live, ok=lambda: True):
+    """Answer `handler` with the event stream until the page goes away or ok() turns false."""
+    handler.close_connection = True
+    slots = _FAST_SLOTS
+    if not slots.acquire(blocking=False):
+        handler._send(503, "{}")
+        return
+    try:
+        sock = handler.connection
+        sock.settimeout(10)
+        # no batching of small packets, and little queued for a slow link: late numbers are useless
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 8192)
+        handler.send_response(200)
+        handler.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        handler.send_header("Cache-Control", "no-store")
+        handler.end_headers()
+        handler.wfile.write(b"retry: 2000\n\n")
+        last, sent = None, time.monotonic()
+        while ok():
+            data = live()
+            now = time.monotonic()
+            if data.get("t") != last:
+                last = data.get("t")
+                f = fast_frame(data)
+                if f:
+                    body = json.dumps(_json_safe(f), default=str, separators=(",", ":"))
+                    handler.wfile.write(b"data: " + body.encode("utf-8") + b"\n\n")
+                    sent = now
+            if now - sent >= FAST_BEAT_S:
+                handler.wfile.write(b":\n\n")
+                sent = now
+            time.sleep(FAST_POLL_S)
+    except (OSError, ValueError):
+        pass                # page closed
+    finally:
+        slots.release()
 
 
 def tlm_mesh(path):
@@ -15000,12 +15178,17 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/telemetry/sound":
+                blob = sc_sound.cue_bytes(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [None])[0], app_dir())
+                self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             elif p == "/api/telemetry/mesh":
                 blob = tlm_mesh(self.path)
                 if blob is None:
                     self._send(404, "{}")
                 else:
                     self._send(200, blob, "application/octet-stream", extra={"Content-Encoding": "gzip"})
+            elif p == "/api/telemetry/fast":
+                serve_fast(self, recorder.live)
             elif p in ("/api/telemetry/live", "/api/telemetry/status", "/api/telemetry/ship"):
                 try:
                     body = tlm_api_get(self.path, recorder.live, tlm_status, phone_seen)
@@ -15344,6 +15527,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     return
                 self._send(200, json.dumps(_json_safe({"ok": True, **tlm_status()}),
                                            default=str))
+            elif p == "/api/telemetry/sound":
+                self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/action":
                 self._send(200, json.dumps(slate_action(_read_action_body(self))))
             elif p == "/api/telemetry/enable":

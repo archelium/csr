@@ -1,6 +1,7 @@
 """Kestrel map auto-follow (sc_slate.SLATE_MAP_MODEL_JS) run in Node."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -220,4 +221,133 @@ class QtPositionTests(_Node):
         out = self.run_steps([["traveling", 5.0e4, 8.0, 0, "Stanton Gateway"], ["traveling", 7.6e3, 2.0, 6, "Stanton Gateway"],
                               ["idle", None, None, 7, "Stanton Gateway"]])
         self.assertIsNone(out[-1]["cut"])
+
+    def here(self, steps, sys="nyx"):
+        a, b = json.dumps(self.A), json.dumps(self.B)
+        return self.js("(()=>{let T={};const out=[];for(const [st,d,eta,t,fix] of %s){T=M.qtStep(T,st,d,eta,t,%s,%s,'nyx',"
+                       "fix||null);out.push(M.qtHere(T,'%s'))}return out})()" % (json.dumps(steps), a, b, sys))
+
+    def gm(self, h, e):
+        return ((h["x"] - e["x"]) ** 2 + (h["y"] - e["y"]) ** 2) ** 0.5
+
+    def test_distances_follow_the_jump(self):
+        # the recorded 18:28 jump, Nyx I -> Stanton Gateway, cut at 90.6 %
+        out = self.here([["idle", None, None, 0], ["traveling", 27.973e9, 147.5, 1], ["traveling", 13.986e9, 74, 74],
+                         ["traveling", 2.627e9, 32.0, 115], ["idle", None, None, 116], ["idle", None, None, 200, "Levski"]])
+        self.assertIsNone(out[0])                                   # no jump: the named place answers
+        self.assertAlmostEqual(self.gm(out[1], self.A), 0, places=1)
+        self.assertAlmostEqual(self.gm(out[2], self.A), self.gm(out[2], self.B), places=1)   # halfway
+        self.assertAlmostEqual(self.gm(out[3], self.B), 2.63, places=1)
+        self.assertEqual([o and o["how"] for o in out], [None, "jump", "jump", "jump", "cut", None])
+
+    def test_stanton_gateway_height_names_the_target(self):
+        # 2026-12-24 microTech -> Nyx Gateway, 88.193 Gm, no destination name sent. The gateway is 20.2 Gm
+        # off the plane: a flat map measures 85.85 and MIC-L3 looks closer.
+        rows = json.loads(re.search(r'const STARMAP=(\{.*?\});', sc_slate.slate_html()).group(1))["stanton"]
+        pts = [{"x": r[3], "y": r[4], "z": r[5] if len(r) > 5 else 0, "gate": r[1] == "gate", "name": r[0]}
+               for r in rows if r[1] not in ("poi", "star")]
+        a = next(p for p in pts if p["name"] == "New Babbage")
+        got = self.js("(()=>{const C=%s,A=%s;let T=M.qtStep({},'traveling',88.1927e9,431.9,0,A,null,'stanton','New Babbage',C);"
+                      "T=M.qtStep(T,'traveling',44.09635e9,215,216,A,null,'stanton','New Babbage',C);"
+                      "return [T.run.b.name,M.qtHere(T,'stanton')]})()" % (json.dumps(pts), json.dumps(a)))
+        self.assertEqual(got[0], "Nyx Gateway")
+        self.assertAlmostEqual(got[1]["z"], 10.1, places=1)
+
+    def test_gateway_names_shared_between_systems(self):
+        has = "(k,n)=>({nyx:['Pyro Gateway'],pyro:['Nyx Gateway'],stanton:['Nyx Gateway','Pyro Gateway']}[k].includes(n)?n:null)"
+        find = lambda path, live, last: self.js("M.findPlace(%s,M.sysOrder(['nyx','pyro','stanton'],%s,%s),%s)" % (
+            json.dumps(path), json.dumps(live), json.dumps(last), has))
+        path = ["Stanton System", "Stanton", "Nyx Gateway"]
+        self.assertEqual(find(path, "stanton", "nyx"), {"sys": "stanton", "name": "Nyx Gateway"})
+        self.assertEqual(find(["Nyx Gateway"], None, "stanton")["sys"], "stanton")   # log only: where you were
+        self.assertIsNone(find(["Stanton System", "Levski"], "stanton", "nyx"))
+
+    def test_ground_height_only_in_radar_range(self):
+        # Nyx I, 2026-12-24: 124 m over the ground at altitude 5602. Above 500 m the radar repeats the altitude.
+        self.assertEqual(self.js("[123.67,0,498.9,4537.6,null].map(M.groundH)"), [123.67, 0, 498.9, None, None])
+
+    def test_arrival_in_open_space_names_the_destination(self):
+        out = self.run_steps([["traveling", 27.972e9, 147.5, 0], ["traveling", 1e6, 0.1, 147], ["idle", None, None, 148],
+                              ["idle", None, None, 149]])
+        self.assertEqual([o["at"] for o in out], [None, None, "Stanton Gateway", None])
+        # 2026-12-22: 16.307 Gm from Stanton Gateway to a spot the map doesn't have
+        got = self.js("(()=>{const a=%s;let T=M.qtStep({},'traveling',16.307e9,90,0,a,null,'nyx',null,[a]);"
+                      "T=M.qtStep(T,'traveling',2e6,1,90,a,null,'nyx',null,[a]);"
+                      "return M.qtStep(T,'idle',null,null,91,a,null,'nyx',null,[a])})()" % json.dumps(self.B))
+        self.assertEqual(got, {"run": None, "cut": None, "at": ""})
+
+    def test_jump_stopped_and_resumed_keeps_its_route(self):
+        # 2026-12-24 15:58: microTech -> Nyx Gateway, stopped 52.6 Gm out, jumped again. No names sent.
+        # beta.17 drew the second leg from microTech to ARC-L3
+        rows = json.loads(re.search(r'const STARMAP=(\{.*?\});', sc_slate.slate_html()).group(1))["stanton"]
+        pts = [{"x": r[3], "y": r[4], "z": r[5] if len(r) > 5 else 0, "gate": r[1] == "gate", "name": r[0]}
+               for r in rows if r[1] not in ("poi", "star")]
+        mt = next(p for p in pts if p["name"] == "microTech")
+        steps = [["traveling", 88.193e9, 0], ["traveling", 52.6e9, 150], ["idle", None, 151], ["cooldown", None, 152],
+                 ["traveling", 52.476e9, 163], ["traveling", 24.592e9, 283]]
+        out = self.js("(()=>{const C=%s,A=%s;let T={};return %s.map(([s,d,t])=>{T=M.qtStep(T,s,d,null,t,A,null,'stanton',null,C);"
+                      "return JSON.parse(JSON.stringify(T))})})()" % (json.dumps(pts), json.dumps(mt), json.dumps(steps)))
+        self.assertEqual(out[1]["run"]["b"]["name"], "Nyx Gateway")
+        self.assertEqual(out[3]["cut"]["to"], "Nyx Gateway")
+        self.assertEqual((out[4]["run"]["a"]["name"], out[4]["run"]["b"]["name"]), (None, "Nyx Gateway"))
+        self.assertAlmostEqual(out[5]["run"]["p"], 0.531, places=2)
+
+    def test_low_altitude_warning(self):
+        f = lambda **k: dict({"gnd": None, "vsi": 0, "speed": 80, "gear": "RETRACTED", "landed": False}, **k)
+        one = lambda i: self.js("M.lowAlt(null,%s,0).w" % json.dumps(i))
+        self.assertEqual(one(f(gnd=224, vsi=-92, speed=177)), "pull")        # Nyx I, 2026-12-24 14:26
+        self.assertEqual(one(f(gnd=224, vsi=-40)), "sink")                   # early, amber
+        self.assertIsNone(one(f(gnd=400, vsi=-40)))
+        self.assertIsNone(one(f(gnd=12, vsi=-9, speed=9, gear="DEPLOYED")))  # a normal landing
+        self.assertEqual(one(f(gnd=18, vsi=-18, speed=18, gear="DEPLOYED")), "sink")
+        self.assertEqual(one(f(gnd=22, vsi=-2, speed=3)), "gear")
+        self.assertIsNone(one(f(gnd=22, vsi=-2, speed=3, gear="DEPLOYING")))
+        self.assertIsNone(one(f(gnd=None, vsi=-90)))                         # over 500 m
+        self.assertIsNone(one(f(gnd=20, vsi=-20, gear=None)))                # no landing gear
+        self.assertIsNone(one(f(gnd=1, vsi=-20, landed=True)))
+        # the user's Zeus, nose down, 2026-12-25: braked at 48 m, touched at 28 m, no warning. The length counts now
+        self.assertEqual(one(f(gnd=71, vsi=-19.6, speed=20, len=46)), "pull")
+        # room to stop: twice the speed needs more than twice the height
+        self.assertEqual(one(f(gnd=350, vsi=-60, speed=60, len=46)), "pull")
+        self.assertIsNone(one(f(gnd=350, vsi=-40, speed=40, len=46)))
+        self.assertEqual(one(f(gnd=125, vsi=-19.6, speed=20, len=110)), "pull")  # long ships brake worse
+        self.assertEqual(one(f(gnd=100, vsi=-19.6, speed=20, len=46)), "sink")
+        self.assertIsNone(one(f(gnd=160, vsi=-19.6, speed=20, len=46)))
+        self.assertEqual(one(f(gnd=80, vsi=-19.6, speed=20)), "sink")
+        # over 500 m the ground comes from the last level seen: here 3000 m, 4 s earlier
+        up = [f(gnd=480, alt=3480, vsi=60)] + [f(alt=3600 + 100 * k, vsi=60) for k in range(4)]
+        run = lambda q: self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k)).w)})()" % json.dumps(q))
+        self.assertEqual(run(up + [f(alt=3800, vsi=-120, speed=130, len=46)])[-1], "pull")
+        self.assertIsNone(run(up + [f(alt=3800, vsi=-30, speed=130, len=46)])[-1])
+        # ground never seen: amber when too fast for the radar's 500 m, nothing high up
+        self.assertEqual(one(f(alt=6000, vsi=-120)), "sink")
+        self.assertIsNone(one(f(alt=9000, vsi=-250)))
+        self.assertEqual(one(f(alt=600, vsi=-90)), "pull")
+        # one frame without radar in a bank keeps it, then it goes
+        seq = [f(gnd=50, vsi=-30), f(vsi=-30), f(gnd=300, vsi=5), f(gnd=300, vsi=5)]
+        got = self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.4)).w)})()" % json.dumps(seq))
+        self.assertEqual(got, ["pull", "pull", None, None])
+
+    def test_low_altitude_rising_ground(self):
+        def run(gnd, **k):
+            i = [dict({"gnd": g, "vsi": 0, "speed": 200, "gear": "RETRACTED", "landed": False}, **k) for g in gnd]
+            return self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.1)).w)})()" % json.dumps(i))
+        hill = [400 - 10 * n for n in range(36)]                    # level flight, the ground comes up at 100 m/s
+        got = run(hill)
+        self.assertEqual(got[-1], "pull")
+        self.assertIsNone(got[10])                                  # 300 m, 3 s away
+        self.assertNotIn("pull", run(hill, gear="DEPLOYED"))
+        self.assertNotIn("pull", run(hill, speed=20))
+        self.assertNotIn("pull", run([300] * 10 + [120] + [300] * 10))  # one frame over a tower
+        self.assertNotIn("pull", run([200] * 30))
+
+    def test_lagrange_names(self):
+        names = ["HUR-L1 Green Glade Station", "CRU-L4 Shallow Fields Clinic", "CRU L2", "ARC L1-A", "PYR1 L4",
+                 "HUR-L5", "Levski", "New Babbage", "", None]
+        self.assertEqual(self.js("%s.map(M.lName)" % json.dumps(names)),
+                         ["HUR-L1", "CRU-L4", "CRU-L2", "ARC-L1", "PYR1-L4", "HUR-L5", None, None, None, None])
+
+    def test_no_estimate_for_short_hops_or_another_system(self):
+        self.assertEqual(self.here([["traveling", 5.0e4, 8.0, 0]]), [None])
+        self.assertEqual(self.here([["traveling", 27.973e9, 147.5, 0]], sys="pyro"), [None])
 

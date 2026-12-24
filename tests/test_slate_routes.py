@@ -173,5 +173,15 @@ class PhoneRouteTests(unittest.TestCase):
         self.assertEqual(json.loads(body)["log"]["place"], "Port")
 
 
+
+class GearTests(unittest.TestCase):
+    def test_ratings_for_worn_pieces_only(self):
+        got = sc_stats._slate_gear(["SLAVER_armor_heavy_helmet_01_03_01", "rrs_specialist_heavy_core_01_06_01", None, "nope"])
+        self.assertEqual(got, {"slaver_armor_heavy_helmet_01_03_01": ["helmet", "H", -72, 102, 26800, None, {}, [], 1],
+                               "rrs_specialist_heavy_core_01_06_01": ["core", "H", -90, 115, 26800, 12000,
+                                                                      {"gren": 4, "mag": 8, "bp": 3},
+                                                                      [["Primary", 5], ["Secondary", 4]], 1]})
+
+
 if __name__ == "__main__":
     unittest.main()

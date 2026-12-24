@@ -45,6 +45,65 @@ class _PhoneBase(unittest.TestCase):
         return r.status, r.getheader("Set-Cookie"), body
 
 
+class FastFeedTests(_PhoneBase):
+    """/api/telemetry/fast: the pushed flight numbers."""
+    def setUp(self):
+        super().setUp()
+        self.n = 0
+
+    def live(self):
+        self.n += 1
+        return {"t": self.n, "state": "live", "events": [], "snapshot": {
+            "actor": {"state": {"vitals": {}}},
+            "vehicle": {"state": {"class_name": "DRAK_Clipper", "health": 1.0, "doors": {"open_state": "CLOSED"},
+                                  "flight": {"instruments": {"speed": float(self.n), "altitude": float("inf")},
+                                             "settings": {"esp": {}}}}}}}
+
+    def open(self, path="/api/telemetry/fast?k=k1"):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(c.close)
+        c.request("GET", path)
+        return c.getresponse()
+
+    def frame(self, r):
+        while True:
+            ln = r.readline()
+            if not ln:
+                return None
+            if ln.startswith(b"data: "):
+                return json.loads(ln[6:])
+
+    def test_pushes_new_frames_with_the_fast_fields_only(self):
+        self.port = sc_stats.start_phone_server([0], key="k1", live=self.live, host="127.0.0.1")
+        r = self.open()
+        self.assertEqual((r.status, r.getheader("Content-Type")), (200, "text/event-stream; charset=utf-8"))
+        a, b = self.frame(r), self.frame(r)
+        self.assertGreater(b["t"], a["t"])
+        self.assertEqual(a["v"], {"class_name": "DRAK_Clipper", "health": 1.0,
+                                  "flight": {"instruments": {"speed": float(a["t"]), "altitude": None}}})
+
+    def test_needs_the_key_and_ends_with_it(self):
+        self.port = sc_stats.start_phone_server([0], key="k1", live=self.live, host="127.0.0.1")
+        self.assertEqual(self.open("/api/telemetry/fast?k=bad").status, 403)
+        r = self.open()
+        self.assertIsNotNone(self.frame(r))
+        with mock.patch.dict(sc_stats._PHONE, {"key": "k2"}):
+            while self.frame(r):        # what was already on its way, then the end
+                pass
+
+    def test_a_limit_on_open_streams(self):
+        with mock.patch.object(sc_stats, "_FAST_SLOTS", sc_stats.threading.BoundedSemaphore(1)):
+            self.port = sc_stats.start_phone_server([0], key="k1", live=self.live, host="127.0.0.1")
+            r = self.open()
+            self.assertIsNotNone(self.frame(r))
+            self.assertEqual(self.open().status, 503)
+
+    def test_nothing_without_a_ship_or_a_running_game(self):
+        d = self.live()
+        self.assertIsNone(sc_stats.fast_frame(dict(d, state="waiting")))
+        self.assertIsNone(sc_stats.fast_frame(dict(d, snapshot={"actor": {}})))
+
+
 class PhoneScopeTests(_PhoneBase):
     def test_phone_scope(self):
         self.start("k1")

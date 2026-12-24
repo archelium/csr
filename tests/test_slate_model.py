@@ -54,6 +54,47 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
+    def test_fast_frame_goes_into_the_last_payload(self):
+        base = {"t": 10, "state": "live", "snapshot": {"vehicle": {"state": {
+            "class_name": "A", "health": 1, "shields": {"level": 1}, "doors": {"open_state": "OPEN"},
+            "flight": {"instruments": {"speed": 5, "radar_altitude": 90}, "settings": {"esp": {}}}}}}}
+        fast = {"t": 11, "v": {"class_name": "A", "health": 0.5, "flight": {"instruments": {"speed": 7}}}}
+        js = "const m=require('./model.js'),b=%s,f=%s,c=x=>JSON.parse(JSON.stringify(x));const p=c(b);" \
+             "const r=[m.fastInto(p,f),p.snapshot.vehicle.state,m.fastInto(c(b),{...f,t:9})," \
+             "m.fastInto(c(b),{...f,v:{...f.v,class_name:'B'}}),m.fastInto({snapshot:{}},f),m.fastInto(null,f)];" \
+             "process.stdout.write(JSON.stringify(r))" % (json.dumps(base), json.dumps(fast))
+        r = subprocess.run([NODE, "-e", js], cwd=self._td.name, capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        ok, st, older, other_ship, no_ship, nothing = json.loads(r.stdout)
+        self.assertEqual((ok, older, other_ship, no_ship, nothing), (True, False, False, False, False))
+        # moved numbers replaced, fields the frame lacks gone, slow blocks kept
+        self.assertEqual(st, {"class_name": "A", "health": 0.5, "doors": {"open_state": "OPEN"},
+                              "flight": {"instruments": {"speed": 7}, "settings": {"esp": {}}}})
+
+    def test_standing_still_is_speed_0(self):
+        """the game leaves a speed of 0 out. Unknown would flip the horizon card to NO FLIGHT DATA and back"""
+        def speed(ins, **st):
+            v = dict({"class_name": "MRAI_Pulse", "flight": {"instruments": ins}}, **st)
+            m = self.run_model({"state": "live", "snapshot": {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}},
+                                                              "vehicle": {"state": v}}})
+            return (m.get("model") or m)["flight"]["speed"]
+        self.assertEqual(speed({"radar_altitude": 1.3, "boost": {"reserves": 1}}), 0)
+        self.assertEqual(speed({"speed": 0.4}), 0.4)
+        self.assertIsNone(speed({}))
+        self.assertIsNone(speed({"boost": {}}, quantum_travel={"state": "TRAVELING"}))
+
+    def test_open_vehicles_have_no_cabin(self):
+        """2026-12-25: out of the hangar on a Dragonfly the game sent -273 C and no air at once"""
+        def cabin(cls):
+            m = self.run_model({"state": "live", "snapshot": {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}, "environment": {"external_temperature": -273.15}},
+                                                              "vehicle": {"state": {"class_name": cls}}}}, ship=sc_slate_ships.ship_payload(cls))["model"]
+            self.assertEqual(m["env"]["breathable"], False)
+            return m["env"]["cabin"]
+        for c in ("DRAK_Dragonfly_Pink", "MRAI_Pulse", "TMBL_Cyclone"):
+            self.assertFalse(cabin(c), c)
+        for c in ("RSI_Ursa_Rover", "ANVL_Ballista", "ANVL_Spartan", "RSI_Zeus_ES", "TMBL_Nova"):
+            self.assertTrue(cabin(c), c)
+
     def test_master_mode_from_annunciators(self):
         def snap(**ann):
             return {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}},

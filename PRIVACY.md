@@ -19,6 +19,8 @@ has no account, login, server, database, analytics, or telemetry.
 - **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
   `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
   anyone on your network with the private link can press them.
+- **Warning sounds** are made on your PC, the words by Windows' own voice, and kept in
+  `CSR-data\sounds`. Nothing is sent out for them.
 
 ## What CSR sends over the internet
 Only to fetch **public game data and artwork** so names and images look right.
@@ -50,7 +52,7 @@ Your logs, your handle, and your stats never leave your machine. The generated
 Locally only, in `%LOCALAPPDATA%\CSR` (or next to the program in the Portable
 edition): the generated `CSR.html`, cached game-data files, `csr_config.json`, and
 `csr_prefs.json` (your pinned blueprints and main accounts), `slate_last_ship.json` (the
-last ship Kestrel saw), and `csr.log` (what CSR
+last ship Kestrel saw), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
 did on its last two runs). Delete that folder to remove everything. If you turn on
 **Start with Windows**, CSR adds a `CSR` entry under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
@@ -75,4 +77,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-22 · CSR v2.0.0-beta.17_
+_Last updated: 2026-12-25 · CSR v2.0.0-beta.18_
