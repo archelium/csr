@@ -123,6 +123,11 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 - **Kestrel kept missions after a relog.** Leaving to the menu drops your open missions, but
   the game doesn't log it. They now leave the list when you join a server again. A 30k back
   to the same server keeps them, as the game does.
+- **Jumps to Stanton's gateways track on the map.** They sit far above or below the planets.
+  The map measured them flat and lost the jump. Their distances are right now too.
+- **Map jumped to Pyro or Nyx at a Stanton gateway.** Gateways share names between systems.
+- **Lagrange stations are found on the map** under the game's full names, like HUR-L1 Green
+  Glade Station.
 
 ## [2.0.0-beta.17] — 2026-12-24
 

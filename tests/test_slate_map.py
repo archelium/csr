@@ -1,6 +1,7 @@
 """Kestrel map auto-follow (sc_slate.SLATE_MAP_MODEL_JS) run in Node."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -238,6 +239,34 @@ class QtPositionTests(_Node):
         self.assertAlmostEqual(self.gm(out[2], self.A), self.gm(out[2], self.B), places=1)   # halfway
         self.assertAlmostEqual(self.gm(out[3], self.B), 2.63, places=1)
         self.assertEqual([o and o["how"] for o in out], [None, "jump", "jump", "jump", "cut", None])
+
+    def test_stanton_gateway_height_names_the_target(self):
+        # 2026-12-24 microTech -> Nyx Gateway, 88.193 Gm, no destination name sent. The gateway is 20.2 Gm
+        # off the plane: a flat map measures 85.85 and MIC-L3 looks closer.
+        rows = json.loads(re.search(r'const STARMAP=(\{.*?\});', sc_slate.slate_html()).group(1))["stanton"]
+        pts = [{"x": r[3], "y": r[4], "z": r[5] if len(r) > 5 else 0, "gate": r[1] == "gate", "name": r[0]}
+               for r in rows if r[1] not in ("poi", "star")]
+        a = next(p for p in pts if p["name"] == "New Babbage")
+        got = self.js("(()=>{const C=%s,A=%s;let T=M.qtStep({},'traveling',88.1927e9,431.9,0,A,null,'stanton','New Babbage',C);"
+                      "T=M.qtStep(T,'traveling',44.09635e9,215,216,A,null,'stanton','New Babbage',C);"
+                      "return [T.run.b.name,M.qtHere(T,'stanton')]})()" % (json.dumps(pts), json.dumps(a)))
+        self.assertEqual(got[0], "Nyx Gateway")
+        self.assertAlmostEqual(got[1]["z"], 10.1, places=1)
+
+    def test_gateway_names_shared_between_systems(self):
+        has = "(k,n)=>({nyx:['Pyro Gateway'],pyro:['Nyx Gateway'],stanton:['Nyx Gateway','Pyro Gateway']}[k].includes(n)?n:null)"
+        find = lambda path, live, last: self.js("M.findPlace(%s,M.sysOrder(['nyx','pyro','stanton'],%s,%s),%s)" % (
+            json.dumps(path), json.dumps(live), json.dumps(last), has))
+        path = ["Stanton System", "Stanton", "Nyx Gateway"]
+        self.assertEqual(find(path, "stanton", "nyx"), {"sys": "stanton", "name": "Nyx Gateway"})
+        self.assertEqual(find(["Nyx Gateway"], None, "stanton")["sys"], "stanton")   # log only: where you were
+        self.assertIsNone(find(["Stanton System", "Levski"], "stanton", "nyx"))
+
+    def test_lagrange_names(self):
+        names = ["HUR-L1 Green Glade Station", "CRU-L4 Shallow Fields Clinic", "CRU L2", "ARC L1-A", "PYR1 L4",
+                 "HUR-L5", "Levski", "New Babbage", "", None]
+        self.assertEqual(self.js("%s.map(M.lName)" % json.dumps(names)),
+                         ["HUR-L1", "CRU-L4", "CRU-L2", "ARC-L1", "PYR1-L4", "HUR-L5", None, None, None, None])
 
     def test_no_estimate_for_short_hops_or_another_system(self):
         self.assertEqual(self.here([["traveling", 5.0e4, 8.0, 0]]), [None])
