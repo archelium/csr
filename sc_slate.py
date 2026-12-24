@@ -22,6 +22,8 @@ function annunciatorLevel(v){
   if (v.indexOf('MINOR') === 0) return 'min';
   return 'off';
 }
+/* no cabin: ground vehicles and hover bikes without a life support unit. Our data lacks it for the HM6 trucks */
+function openTop(ship){ return !!ship && (ship.kind === 'ground' || ship.kind === 'gravlev') && !!ship.sys && !(ship.sys.life || []).length && !/HM6/i.test(ship.short || ship.name || ''); }
 function slateModel(payload, ship){
   payload = payload || {};
   const snap = payload.snapshot || {};
@@ -167,7 +169,8 @@ function slateModel(payload, ship){
              hr: num(vit.heart_rate), gravity: z(vit.gravity, hasVit), pressure: z(vit.pressure, hasVit),
              intox: num(vit.intoxication_level)},
     // in any seat the game reports the cockpit or cabin, even in a one-seat fighter in space
-    env: {cabin: inSeat, temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
+    // on a hover bike or in an open car you sit outside: the game sends the real air there (Dragonfly in space: -273, no air)
+    env: {cabin: inSeat && !openTop(ship), temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
           breathable: hasEnv ? !!env.breathable_atmosphere : null, body: payload.bodyTemp || null},
     net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
     // left out at 0, like every zero

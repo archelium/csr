@@ -83,6 +83,18 @@ class ModelTests(unittest.TestCase):
         self.assertIsNone(speed({}))
         self.assertIsNone(speed({"boost": {}}, quantum_travel={"state": "TRAVELING"}))
 
+    def test_open_vehicles_have_no_cabin(self):
+        """2026-12-25: out of the hangar on a Dragonfly the game sent -273 C and no air at once"""
+        def cabin(cls):
+            m = self.run_model({"state": "live", "snapshot": {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}, "environment": {"external_temperature": -273.15}},
+                                                              "vehicle": {"state": {"class_name": cls}}}}, ship=sc_slate_ships.ship_payload(cls))["model"]
+            self.assertEqual(m["env"]["breathable"], False)
+            return m["env"]["cabin"]
+        for c in ("DRAK_Dragonfly_Pink", "MRAI_Pulse", "TMBL_Cyclone"):
+            self.assertFalse(cabin(c), c)
+        for c in ("RSI_Ursa_Rover", "ANVL_Ballista", "ANVL_Spartan", "RSI_Zeus_ES", "TMBL_Nova"):
+            self.assertTrue(cabin(c), c)
+
     def test_master_mode_from_annunciators(self):
         def snap(**ann):
             return {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}},
