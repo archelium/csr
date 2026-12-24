@@ -8,17 +8,27 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the seventeen 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the eighteen 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
-re-reads every log once (a minute or so). The exe is about 35 MB with the ship models.
+re-reads every log once (a minute or so). The exe is about 60 MB with the ship and armor models.
 
 ### Added
 - **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
   Click **Kestrel K-7** at the top of the sidebar for a QR code, or **Open on this PC**.
   - **In a seat:** speed, fuel, G, IFCS, power, weapons, countermeasures, warnings,
     shields and hull. CABIN AIR shows the cockpit, the outside is judged by air density.
-    Quantum shows the destination, ETA and distance.
+    A horizon shows your climb angle and height, about 20 updates a second.
+  - **Quantum display:** spool, calibration, a QUANTUM JUMP button, then speed, time and
+    distance left.
+  - **Ground warnings:** SINK RATE, then PULL UP, early enough to stop. GEAR when you
+    settle low without it.
+  - **Low-value alerts:** what runs low grows, critical ones pop up as a card.
+  - **Warning sounds** on the tablet or the PC.
+  - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
+    FLIGHT READY.
+  - **Downed, dead and back** screens, with your figure in the armor you wear.
+  - **Connection panel:** ping, lost packets, server FPS and your own FPS.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
     20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
     ripples from the side taking damage, hull % tints the ship, gear and wings move with
@@ -112,9 +122,20 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.18] — 2026-12-25
+
+The big Kestrel redesign, tuned in game on an iPad.
 
 ### Added
+- **QUANTUM JUMP button.** Line up a target and the horizon turns into the quantum display, in atmosphere
+  too. Once the drive is spooled and calibrated the middle pulses and starts the jump.
+  Under 500 m or during a ground warning the horizon stays.
+- **Quantum speed on the speed card,** with ACCELERATING, CRUISE or DECELERATING. Worked out from the
+  distance left.
+- **Warning sounds.** The speaker at the top plays them on the tablet or on the PC. Whoops and "Pull up",
+  "Sink rate", beeps on a missile lock, an alarm for no helmet, oxygen or hull critical, and a soft pulse
+  while QUANTUM JUMP is ready. All, ground warnings only or off. Tap the page once on a tablet, Safari
+  needs that. Not on phones yet.
 - **Low-value alerts in Kestrel.** A stat that runs low grows in its own slot and gets a chip in the
   top bar. At critical a card pops up in the PINNED slot with the value and a rate or time left, two
   cards at most. In combat hull and shields come first, food and water stay quiet.
@@ -132,38 +153,39 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   address. Needs **Game Telemetry Debug Info** in the game options.
 - **Radiation judged by your suit.** Warnings follow what your armor can clear. Kestrel estimates how
   long until the suit is full.
-- **Low altitude warning sees mountains.** PULL UP also shows when the ground rises towards you in level flight.
 - **Suit warning before you step out.** Kestrel knows how cold and hot most Stanton planets and moons get and
   compares that with your suit. It learns more every time you walk outside.
 - **Crime stat alerts** when it goes up, down or clears.
 - **Contract countdown** on the pinned mission when it has a deadline, with alerts at 10 and 2 minutes.
-- **Quantum drive status:** spooling, calibrating, ready to jump or cooling down. It shows as a ring
-  around the ship, on the QUANTUM key and next to NAV.
+- **Quantum drive status:** spooling, calibrating, ready to jump or cooling down. It shows as rings
+  in the quantum display and next to NAV.
 - **Downed, dead and back.** When you go down the figure falls in your armor and lies on its side.
   DOWNED counts up and shows where you are and your party. Dead breaks it up and names the killer
   when the log has one. Back shows where you are and any gear you no longer carry.
-- **Low altitude warnings.** PULL UP when you sink fast with the gear up, SINK RATE on a hard landing,
-  GEAR when you settle low without it. They need the ship's radar height, under 500 m.
+- **Ground warnings.** Amber SINK RATE first, then red PULL UP. They compare your speed towards the ground
+  with the height your ship needs to stop, ship length and 2 s to react included. PULL UP also shows when
+  the ground rises towards you. GEAR when you settle low without it.
+  - Over 500 m the game sends no ground height. Kestrel uses the last ground level it saw within 5 km.
 - **WEAPONS page.** Hold GUNS for it. Guns with their state, decoys and noise, and the weapon settings: gimbals, staggered
   fire, precision lines, lead or lag pips, pip type, fading pips, large weapon UI. A gunner opens it from its own key.
-  GIMBALS has its own key next to PING in SCM.
-- **POWER page.** Tap the POWER row. FLIGHT READY, main power, engines, shields and weapons, then decoupled, G-safe, ESP,
+- **POWER page.** Tap the POWER row. FLIGHT READY, main power, engines, shields and weapons, then decoupled, G-safe,
   proximity assist, gravity compensation and the speed limiter. Main power off sits under a cover, engines off too in
-  flight. FLIGHT READY takes the QUANTUM key while the ship is cold.
-  - Every button sends its own on or off action and shows what the game reports. ESP only has a toggle in the game.
+  flight. FLIGHT READY takes the STARMAP key while the ship is cold.
 - **Performance charts** in the connection popup: the last 2 minutes of ping, your FPS, frame time, server FPS and
   video memory. Needs Debug Info in the game's options.
 
 ### Changed
+- **STARMAP replaces QUANTUM** on the tablet's keys. The phone keeps QUANTUM.
+- **The shield bubble** has more room around the ship.
 - **The height card is a horizon.** Climb angle ladder, flight path marker, height tape with the height in a box,
   climb rate caret, radar height bar and a ground grid that moves with you. PULL UP, SINK RATE and GEAR show across it.
   In space it shows the quantum drive or G over the last 10 s. Speed is shorter, the CLIMB card is gone, G shares a row
   with the gear.
-- **Quantum in the horizon card.** Spool and calibration rings with the reticle closing in, READY TO JUMP, the jump with time
+- **Quantum in the horizon card.** Spool and calibration rings with the reticle closing in, the jump with time
   left, distance and percent, DROPPED OUT with how far it got, cooldown after arriving. The hologram drops its rings while the
   flight column shows them.
 - **Ground vehicles and hover bikes** show the vehicle's own model from the side on the slope, with climb or descent, slope and
-  top speed.
+  top speed. Elevation leads, height above ground is smaller. The Dragonfly's TOP over land is the measured 89 m/s.
 - **Hover bikes in flight** get the ship horizon above 40 m over the ground and the space card without any height, back to
   the ride display under 25 m. NAV and SCM keys when the bike sends a master mode. PULL UP on a fast descent, no gear warnings.
 - **Hover bikes in space** keep their card: SPACE, the model floating over a few stars with streaks that grow with speed, G in
@@ -186,6 +208,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   they count from where you dropped out.
 
 ### Fixed
+- **Backspacing showed DOWNED.** It shows DEAD.
+- **The Cyclone showed your last ship.** The game sends no data for it. Kestrel now names it and says NO VEHICLE DATA.
 - **Primary and secondary weapon were swapped** on the on-foot page.
 - **Items you put down, hand in or store leave IN HAND.** The game doesn't log a plain drop. Those
   clear when you pick up something else.
