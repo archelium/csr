@@ -215,12 +215,12 @@ K2_CSS = r"""
 .gg.vital{border-radius:3px;overflow:hidden}.gg.vital>i.f{background:linear-gradient(180deg,color-mix(in srgb,var(--gc),#fff 35%),var(--gc) 55%,color-mix(in srgb,var(--gc),#000 25%))}
 .gg.vital::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(5,20,28,.85) calc(10% - 1px) 10%)}
 .gg.rad{background:#1a1408;border-color:#4a3a12}.gg.rad>i.f{background:repeating-linear-gradient(90deg,var(--gc) 0 5px,color-mix(in srgb,var(--gc),#000 40%) 5px 7px)}
-.k2row{display:grid;grid-template-columns:76px 1fr 48px;gap:8px;align-items:center;font-size:13px}
+.k2row{display:grid;grid-template-columns:76px 1fr 48px;column-gap:8px;align-items:center;font-size:13px}
 .k2row .n{font-size:17px;min-width:3.3ch}
 .k2row.em{padding:2px 4px 2px 6px;margin-left:-6px}
 .em-a{background:linear-gradient(90deg,rgba(255,179,71,.14),rgba(255,179,71,.02));box-shadow:inset 2px 0 0 #ffb347}
 .em-r{background:linear-gradient(90deg,rgba(255,84,104,.18),rgba(255,84,104,.03));box-shadow:inset 2px 0 0 #ff5468}
-.k2s{display:flex;gap:5px;flex-wrap:wrap;align-items:center;font-size:11px;letter-spacing:.08em}
+
 .k2k{font-size:10px;letter-spacing:.1em;padding:3px 7px;border:1px solid #2b7a55;color:#5be69a;background:rgba(91,230,154,.07);white-space:nowrap}
 .k2k.off{border-color:#24414b;color:var(--mute);background:none}.k2k.a{border-color:#7a5a2b;color:#ffb347;background:rgba(255,179,71,.08)}
 .k2k.r{border-color:#ff5468;color:#ff5468;background:rgba(255,84,104,.12)}.k2k.b{border-color:#5bd1e6;color:#5bd1e6;background:rgba(91,209,230,.08)}
@@ -228,7 +228,7 @@ K2_CSS = r"""
 /* flight column */
 #app:not(.phone):not(.onfoot) #page-ship .flight>#hudsvg{display:none!important}
 #app:not(.phone):not(.onfoot) #page-ship .flight>#k2f{display:grid!important}
-#k2f{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.85fr) auto auto auto auto auto auto auto auto;gap:7px;padding:10px 12px 8px}
+#k2f{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.85fr) auto auto auto auto auto auto auto auto;gap:7px;padding:10px 12px 8px;align-content:space-between}
 #k2f .hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
 #k2f .chip{font-size:11px;letter-spacing:.12em;padding:2px 9px;border:1px solid var(--c);color:var(--c);font-weight:700;display:inline-flex;gap:5px;align-items:center}
 #k2f .chip svg.ic{width:13px;height:13px}
@@ -237,24 +237,38 @@ K2_CSS = r"""
 .k2tape .tk span{position:absolute;top:6px;font-size:11px;color:var(--dim);transform:translateX(-50%)}
 .k2tape .tk span.c{color:#ffb347}
 .k2tape b{position:absolute;top:2px;left:50%;transform:translateX(-50%);border:1px solid var(--c);padding:1px 6px;font-size:14px;color:var(--hi);background:#05141c;z-index:1;min-width:4ch;text-align:center}
-.k2spd .arc{position:absolute;left:4%;right:4%;top:4px;width:92%}
-.k2spd .big{position:absolute;left:0;right:0;top:46%;transform:translateY(-38%);display:flex;justify-content:center;align-items:baseline;gap:4px}
-.k2spd .big .n{font-size:clamp(30px,8.6cqh,64px);min-width:4.4ch}
-.k2spd .lb{position:absolute;left:10px;bottom:6px}
-.k2spd.qt .big{display:none}.k2spd .qtv{display:none}.k2spd.qt .qtv{display:block}.k2spd.qt .arc{display:none}
+
+
+
+
+
 .k2spd .qtv .dest{font-size:15px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:4px 0}
 .k2spd .qtv .n.eta{font-size:clamp(26px,7cqh,50px);color:#9d8cff;text-align:left;min-width:3.6ch}
-.k2alt .big{display:flex;align-items:baseline;margin-top:4px}.k2alt .big .n{font-size:clamp(24px,6.4cqh,46px);min-width:5.2ch}
-.k2alt .sub{font-size:11px;color:var(--dim);letter-spacing:.08em;margin-top:4px}.k2alt .sub b{font-size:15px;color:var(--hi);font-weight:600}
-.k2alt .lad{position:absolute;right:8px;top:8px;bottom:8px;width:54px}
+
+
+
 .k2cg{display:grid;grid-template-columns:1fr 96px;gap:8px;min-height:0}
-.k2cl .chev{position:absolute;left:10px;top:26px}.k2cl .chev path{fill:none;stroke:#1d4351;stroke-width:2}.k2cl .chev path.on.u{stroke:#5bd1e6;stroke-width:3}.k2cl .chev path.on.d{stroke:#ffb347;stroke-width:3}
-.k2cl .v{position:absolute;right:10px;bottom:12px;display:flex;align-items:baseline}.k2cl .v .n{font-size:clamp(20px,5.4cqh,42px);min-width:3.6ch}
-.k2gt svg{position:absolute;left:50%;top:28px;transform:translateX(-50%)}.k2gt .v{position:absolute;left:0;right:0;bottom:16px;text-align:center}.k2gt .v .n{font-size:clamp(16px,3.6cqh,26px);min-width:2.6ch;text-align:center}
-.k2gt .mx{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:9px;color:var(--mute)}
+.k2cl .chev path{fill:none;stroke:#1d4351;stroke-width:2}.k2cl .chev path.on.u{stroke:#5bd1e6;stroke-width:3}.k2cl .chev path.on.d{stroke:#ffb347;stroke-width:3}
+
+
+
+.k2t.T{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;row-gap:2px;padding:6px 10px}
+.k2t.T .tl{display:flex;align-items:center;min-height:16px}.k2t.T .tb{position:relative;min-height:0}
+.k2t.T .tv{display:flex;justify-content:flex-end;align-items:baseline;gap:2px;min-width:0}.k2t.T .tv .u{min-width:30px;font-size:13px;margin-left:3px}
+.k2t.T .tf{font-size:11px;color:var(--dim);letter-spacing:.08em;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k2spd .tv .n{font-size:clamp(28px,8.2cqh,62px);min-width:4.4ch}.k2spd .tb .arc{display:block;width:100%;height:auto;max-height:100%}
+.k2spd .ql,.k2spd .qv,.k2spd .qtv{display:none}.k2spd.qt .ql,.k2spd.qt .qv{display:inline-flex}.k2spd.qt .qtv{display:block}.k2spd.qt .sl,.k2spd.qt .sv,.k2spd.qt .arc{display:none}
+.k2spd .qtv .dest{font-size:15px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 6px}.k2spd .qtv .qp{width:100%;height:10px;display:block}
+.k2spd .n.eta{font-size:clamp(26px,7cqh,52px);color:#9d8cff;min-width:3.6ch}
+.k2alt .tv .n{font-size:clamp(24px,6.4cqh,48px);min-width:5.2ch}.k2t.T.k2alt .tb,.k2t.T.k2cl .tb{position:static}.k2alt .lad{position:absolute;left:10px;top:28px;bottom:22px;height:calc(100% - 50px);width:52px}
+.k2cl .tv .n,.k2gt .tv .n{font-size:clamp(20px,4.8cqh,38px);min-width:3.2ch}.k2gt .tv .n{min-width:2.6ch}.k2gt .tv .u{min-width:14px}
+.k2cl .chev{position:absolute;left:10px;top:28px;height:calc(100% - 50px);width:auto}.k2gt .tb .ga{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%)}
+.k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0}
+.k2env{display:grid;gap:6px;border-top:1px solid #173a47;padding-top:6px}.k2v{font-size:12px;color:var(--hi);font-variant-numeric:tabular-nums;white-space:nowrap}.k2v.a{color:#ffb347}.k2v.r{color:#ff5468}
+.k2vt{font-size:11px;color:var(--dim)}.k2vt.a{color:#ffb347}.k2vt.r{color:#ff5468}
 .k2line{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #173a47;padding-top:6px;font-size:11px;letter-spacing:.08em;color:var(--dim)}
 /* defense strip */
-.defrow{position:relative}.k2def{flex:none;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:2px 4px 4px}
+#app:not(.phone) #page-ship .defense>.defrow{position:relative;flex:1 1 auto;min-height:0}.k2def{flex:none;align-content:end;row-gap:2px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:2px 4px 4px}
 .k2def .hrow{display:grid;grid-template-columns:1fr 100px;gap:10px;align-items:center;grid-column:1/3}.k2def .hrow .n{font-size:clamp(22px,3.4vw,38px);min-width:3.2ch}
 .k2shw{position:absolute;right:10px;top:34px;}#app.cview .k2shw{top:auto;bottom:6px;right:6px}.k2shw{text-align:right;z-index:3;pointer-events:none}.k2shw .n{font-size:30px;min-width:3.2ch}.k2shw .fc{font-size:10px;color:var(--mute);letter-spacing:.06em}
 .k2shw .off{font-size:11px;letter-spacing:.16em;color:var(--mute)}
@@ -270,7 +284,7 @@ K2_CSS = r"""
 #app.onfoot:not(.phone) .suitpanel>#suitsvg{display:none!important}
 #app.onfoot:not(.phone) .suitpanel>#k2s{display:grid!important}
 #k2s{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1.3fr) minmax(0,1fr) auto auto auto auto auto auto 1fr auto;gap:8px;padding:10px 12px}
-#k2s .hb .big{display:flex;align-items:center;gap:14px;margin-top:4px}#k2s .hb .big .n{font-size:clamp(34px,9cqh,66px);min-width:3ch}
+#k2s .hb .big{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;margin-top:4px}#k2s .hb .big .k2beat{margin-right:auto;align-self:center}#k2s .hb .big .u{min-width:30px}#k2s .hb .big .n{font-size:clamp(34px,9cqh,66px);min-width:3ch}
 #k2s .hb .band{display:flex;gap:3px;margin-top:6px;align-items:flex-end}#k2s .hb .band i{flex:1;height:4px;opacity:.3}#k2s .hb .band i.on{height:8px;opacity:1}
 #k2s .hp .row{display:grid;grid-template-columns:1fr 108px;gap:10px;align-items:center;margin-top:6px}#k2s .hp .row .n{font-size:clamp(26px,5.8cqh,42px);min-width:3.3ch}
 #k2s .air{font-size:12px;padding:6px 10px;display:flex;justify-content:space-between}
@@ -322,11 +336,11 @@ K2_CSS = r"""
 #k2pb svg.ic{width:22px;height:22px}#k2pb b{font-size:20px;font-variant-numeric:tabular-nums}#k2pb .t{color:#ffc2ca;font-size:11px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #k2pb button{font:inherit;color:#ffc2ca;background:none;border:1px solid rgba(255,84,104,.5);width:34px;height:30px}
 /* connection icon */
-.k2net{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:1px solid #1f4c5e;background:rgba(5,20,28,.9);font:inherit;font-size:11px;letter-spacing:.08em;color:#5bd1e6;cursor:pointer;position:relative;flex:none}
+#app .threat #k2net{margin-left:auto}#app .threat #k2net+#scrBtn{margin-left:6px!important}.k2net{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:1px solid #1f4c5e;background:rgba(5,20,28,.9);font:inherit;font-size:11px;letter-spacing:.08em;color:#5bd1e6;cursor:pointer;position:relative;flex:none}
 .k2net svg.ic{width:16px;height:16px}.k2net.warn{color:#ffb347;border-color:#7a5a2b}.k2net.bad{color:#ff5468;border-color:#a8323f}.k2net.off{color:#3f6b78}
 .k2net.off::after{content:"";position:absolute;left:6px;top:10px;width:18px;height:2px;background:#3f6b78;transform:rotate(-40deg)}
-#k2netpop{position:fixed;z-index:60;width:270px;padding:10px 12px;background:rgba(5,20,28,.97);border:1px solid #2b6b80;box-shadow:0 8px 24px rgba(0,0,0,.5)}
-#k2netpop .g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}#k2netpop .g span{display:block;font-size:9px;letter-spacing:.14em;color:var(--dim)}#k2netpop .g b{font-size:20px;color:var(--hi);font-variant-numeric:tabular-nums}
+#k2netpop{position:fixed;z-index:60;width:290px;padding:10px 12px;background:rgba(5,20,28,.97);border:1px solid #2b6b80;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#k2netpop .g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}#k2netpop .g span{display:block;font-size:9px;letter-spacing:.14em;color:var(--dim)}#k2netpop .g b{font-size:20px;word-break:break-all;color:var(--hi);font-variant-numeric:tabular-nums}
 #k2netpop .g b.warn{color:#ffb347}#k2netpop .g b.bad{color:#ff5468}#k2netpop small{font-size:10px;color:var(--mute)}
 #app .k2 svg.ic,#app .k2shw svg.ic{width:14px!important;height:14px!important;flex:none}#app .k2card .ico svg.ic{width:36px!important;height:36px!important}#app #k2s .hb .big svg.ic{width:48px!important;height:48px!important}#app #k2g .gun .gi svg.ic{width:22px!important;height:22px!important}#app .k2net svg.ic{width:16px!important;height:16px!important}#app #k2pb svg.ic{width:22px!important;height:22px!important}#app .k2y .vc svg.ic{width:12px!important;height:12px!important}#app #k2s svg.lad,#app #k2s svg.chev{width:auto}#app.onfoot #k2s svg:not(.ic){width:100%;height:auto}
 @media (prefers-reduced-motion:reduce){.k2chip.in,.k2br.lock,.k2card.enter,.k2beat,.k2k.blink{animation:none}.k2br i{border-width:3px}.k2card{border-width:2px;box-shadow:none}}
@@ -363,7 +377,7 @@ function k2arcSvg(){const z=[[0,.35,K2C.c],[.35,.6,K2C.a],[.6,1,K2C.q]];let s=`<
  return s+'<circle class="mk" r="5" fill="#eafcff"/></svg>'}
 function k2ladder(){let s='<svg class="lad" viewBox="0 0 54 88" preserveAspectRatio="xMidYMid meet"><line x1="14" y1="8" x2="14" y2="70" stroke="#2c6070"/>';
  for(let i=0;i<=5;i++){const y=70-i*62/5;s+=`<line x1="${i%5?10:7}" y1="${y}" x2="14" y2="${y}" stroke="#2c6070"/>`}
- s+='<text x="18" y="11" font-size="8" fill="#3f6b78">500</text><path class="gr" d="M0 86L8 72L15 78L23 68L31 76L40 70L54 77V88H0z" fill="url(#k2hatch)" stroke="#3f6b78" stroke-width=".8"/>';
+ s+='<path class="gr" d="M0 86L8 72L15 78L23 68L31 76L40 70L54 77V88H0z" fill="url(#k2hatch)" stroke="#3f6b78" stroke-width=".8"/>';
  return s+'<g class="mk"><line class="dr" x1="21" y1="4" x2="21" y2="70" stroke-dasharray="2 2" stroke-opacity=".7"/><path d="M16 0l10 -5v10z"/><text x="29" y="3" font-size="9"></text></g></svg>'}
 function k2chev(){let s='<svg class="chev" width="22" height="64" viewBox="0 0 22 64">';for(let i=0;i<3;i++)s+=`<path class="u u${i}" d="M3 ${26-i*9}l8-6 8 6"/>`;for(let i=0;i<3;i++)s+=`<path class="d d${i}" d="M3 ${38+i*9}l8 6 8-6"/>`;return s+'</svg>'}
 function k2garc(g,max){const f=k2cl((g||0)/(max||5),0,1),R=28,a=Math.PI*(1-f),x=36+R*Math.cos(a),y=36-R*Math.sin(a);return f>.005?`M8 36A28 28 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`:''}
@@ -372,24 +386,24 @@ function k2tape(){let s='<div class="k2tape"><div class="tk">';for(let d=-180;d<
 
 /* ---------- FLIGHT (pilot) ---------- */
 function k2FlightBuild(el){el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="chip" data-f="mode">—</span></div>${k2tape()}
- <div class="k2t k2spd" data-al="spd">${k2arcSvg()}<div class="big"><span class="n" data-f="spd">—</span><span class="u" style="font-size:15px">m/s</span></div>
-  <div class="qtv"><span class="lb" style="color:#9d8cff">${ic('i-qt','ic')}QUANTUM</span><div class="dest" data-f="qdest">—</div><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="n eta" data-f="qeta">—</span><span class="n" style="font-size:22px" data-f="qdist">—</span></div></div>
-  <span class="lb">${ic('x-speed','ic')}SPEED</span></div>
- <div class="k2t k2alt"><span data-f="altl">${k2lab('x-alt','SEA')}</span><div class="big"><span class="n" data-f="alt">—</span><span class="u" style="font-size:15px">m</span></div><div class="sub" data-f="alts">—</div>${k2ladder()}</div>
- <div class="k2cg"><div class="k2t k2cl">${k2lab('x-vsi','CLIMB')}${k2chev()}<div class="v"><span class="n" data-f="vsi">—</span><span class="u">m/s</span></div></div>
-  <div class="k2t k2gt">${k2lab('x-g','G')}<svg width="72" height="40" viewBox="0 0 72 40"><path d="M8 36A28 28 0 0 1 64 36" fill="none" stroke="#1d4351" stroke-width="5"/><path data-f="garc" d="" fill="none" stroke="#5bd1e6" stroke-width="5"/></svg><div class="v"><span class="n" data-f="g">—</span></div><div class="mx" data-f="gmax"></div></div></div>
+ <div class="k2t T k2spd" data-al="spd"><div class="tl"><span class="lb sl">${ic('x-speed','ic')}SPEED</span><span class="lb ql" style="color:#9d8cff">${ic('i-qt','ic')}QUANTUM</span></div>
+  <div class="tb">${k2arcSvg()}<div class="qtv"><div class="dest" data-f="qdest">—</div><svg class="qp" viewBox="0 0 240 10" preserveAspectRatio="none"><line x1="4" y1="5" x2="236" y2="5" stroke="#2b2560" stroke-width="2" stroke-dasharray="3 4"/><line class="qf" x1="4" y1="5" x2="4" y2="5" stroke="#9d8cff" stroke-width="4"/></svg></div></div>
+  <div class="tv"><span class="n sv" data-f="spd">—</span><span class="u sv">m/s</span><span class="n eta qv" data-f="qeta">—</span></div><div class="tf"><span class="qv" data-f="qdist"></span></div></div>
+ <div class="k2t T k2alt"><div class="tl" data-f="altl">${k2lab('x-alt','SEA')}</div><div class="tb">${k2ladder()}</div><div class="tv"><span class="n" data-f="alt">—</span><span class="u">m</span></div><div class="tf" data-f="alts">—</div></div>
+ <div class="k2cg"><div class="k2t T k2cl"><div class="tl">${k2lab('x-vsi','CLIMB')}</div><div class="tb">${k2chev()}</div><div class="tv"><span class="n" data-f="vsi">—</span><span class="u">m/s</span></div><div class="tf"></div></div>
+  <div class="k2t T k2gt"><div class="tl">${k2lab('x-g','G')}</div><div class="tb"><svg class="ga" viewBox="0 0 72 40"><path d="M8 36A28 28 0 0 1 64 36" fill="none" stroke="#1d4351" stroke-width="5"/><path data-f="garc" d="" fill="none" stroke="#5bd1e6" stroke-width="5"/></svg></div><div class="tv"><span class="n" data-f="g">—</span><span class="u">g</span></div><div class="tf" data-f="gmax"></div></div></div>
  <div class="k2row" data-al="h2">${k2lab('x-h2','H₂')}${k2g('liquid',0,25,10)}<span class="n" data-f="h2">—</span></div>
  <div class="k2row" data-al="qt">${k2lab('i-qt','QT')}${k2g('coil',0,25,10)}<span class="n" data-f="qtf">—</span></div>
  <div class="k2row" data-al="boost">${k2lab('x-boost','BOOST')}${k2g('cells',10)}<span class="n" data-f="bst">—</span></div>
  <div class="k2s" data-f="land"></div><div class="k2s" data-f="ifcs"></div><div class="k2s" data-al="sys" data-f="pwr"></div><div class="k2s" data-f="ann"></div>
- <div class="k2line"><span class="lb" data-f="cabin">${ic('v-air','ic')}CABIN · —</span><span style="color:var(--mute)">full detail on SYS</span></div>`;
+ <div class="k2env" data-f="env"></div>`;
  el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._z=[...el.querySelectorAll('.zf')];el._mk=el.querySelector('.arc .mk');el._zl=[...el.querySelectorAll('.zl')];
  el._tk=el.querySelector('.k2tape .tk');el._hd=el.querySelector('.k2tape b');el._lad=el.querySelector('.lad .mk');el._chu=[...el.querySelectorAll('.chev .u')];el._chd=[...el.querySelectorAll('.chev .d')];
  el._gg={};el.querySelectorAll('.k2row').forEach(r=>el._gg[r.dataset.al]=r.querySelector('.gg'));el._sp=el.querySelector('.k2spd')}
 function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship .flight');if(!fp)return;if(!el){fp.insertAdjacentHTML('beforeend','<div class="k2" id="k2f"></div>');el=$('#k2f')}
  if(!el.getClientRects().length)return;if(!el._f)k2FlightBuild(el);const F=el._f,f=MODEL.flight,q=f.quantum||{},inQt=q.state==='traveling';
- el._sp.classList.toggle('qt',inQt);
- if(inQt){k2set(F.qdest,'→ '+(q.dest||'—'));k2set(F.qeta,q.eta==null?'—':Math.floor(q.eta/60)+':'+String(Math.round(q.eta%60)).padStart(2,'0'));k2set(F.qdist,q.dist==null?'—':(q.dist/1e9).toFixed(2)+' Gm')}
+ el._sp.classList.toggle('qt',inQt);if(!inQt)K2.qt0=0;
+ if(inQt){k2set(F.qdest,'→ '+(q.dest||'—'));if(q.dist!=null){K2.qt0=Math.max(K2.qt0||0,q.dist);const fq=1-q.dist/K2.qt0;el.querySelector('.qf').setAttribute('x2',(4+232*k2cl(fq,0,1)).toFixed(1))}k2set(F.qeta,q.eta==null?'—':Math.floor(q.eta/60)+':'+String(Math.round(q.eta%60)).padStart(2,'0'));k2set(F.qdist,q.dist==null?'—':(q.dist/1e9).toFixed(2)+' Gm to go')}
  else{const [scm,bst,nav]=SPDS();k2set(F.spd,f.speed==null?'—':k2fmt(f.speed));const fr=k2SpeedF(f.speed,scm,bst,nav);
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
@@ -403,26 +417,32 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  el._lad.querySelector('line').style.display=lf==null?'none':'';el._lad.querySelector('line').setAttribute('y2',(70-y).toFixed(1));k2set(el._lad.querySelector('text'),f.alt==null?'space':g==null?'›500':g<10?g.toFixed(1):k2fmt(g));
  const t=k2Vsi(f.vsi,K2.vsiDec);K2.vsiDec=/\./.test(t);k2set(F.vsi,t);F.vsi.style.color=land&&f.vsi<-2?K2C.a:'';
  const nc=k2Chevrons(f.vsi),up=(f.vsi||0)>0;el._chu.forEach((p,i)=>p.classList.toggle('on',up&&i<nc));el._chd.forEach((p,i)=>p.classList.toggle('on',!up&&i<nc));
- k2set(F.g,f.g==null?'—':f.g.toFixed(1));const gm=f.gMax||5,ga=k2garc(f.g,gm);if(F.garc.getAttribute('d')!==ga)F.garc.setAttribute('d',ga);F.garc.setAttribute('stroke',f.g>gm*.8?K2C.r:f.g>gm*.6?K2C.a:K2C.c);k2set(F.gmax,f.gMax?'of '+f.gMax.toFixed(0):'');
+ k2set(F.g,f.g==null?'—':f.g.toFixed(1));const gm=f.gMax||5,ga=k2garc(f.g,gm);if(F.garc.getAttribute('d')!==ga)F.garc.setAttribute('d',ga);F.garc.setAttribute('stroke',f.g>gm*.8?K2C.r:f.g>gm*.6?K2C.a:K2C.c);k2set(F.gmax,f.gMax?'max '+f.gMax.toFixed(0):'');
  const em=K2.lv||{},b=f.boost||{};
  [['h2',f.h2,'c'],['qt',f.qt,'q']].forEach(([k,v,base])=>{const e=em[k]?(em[k]===2?'r':'a'):null;k2gs(el._gg[k],v,e||base);const row=el._gg[k].parentNode;row.classList.toggle('em',!!e);row.classList.toggle('em-a',e==='a');row.classList.toggle('em-r',e==='r');k2set(F[k==='h2'?'h2':'qtf'],v==null?'—':Math.round(v)+'%')});
  k2gs(el._gg.boost,b.reserves,b.critical?'a':'a');k2set(F.bst,b.reserves==null?'—':Math.round(b.reserves)+'%');
  k2FlightSlow(el)}
 function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slowAt&&now-el._slowAt<240)return;el._slowAt=now;
  const m=k2M()||'—';const mh=`${ic(m==='SCM'?'i-scm':'i-nav','ic')}${m}`;if(F.mode.innerHTML!==mh)F.mode.innerHTML=mh;
- const H=(k,h)=>{if(K2.last[k]!==h){K2.last[k]=h;F[k].innerHTML=h}};
+ const H=(k,l,c)=>{const h=c==null?l:l+'<span class="ch">'+c+'</span>';if(K2.last[k]!==h){K2.last[k]=h;F[k].innerHTML=h}};
  const gd=f.gear,land=groundH(f.radarAlt)!=null;
- H('land',k2lab('i-gear','LAND')+(gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`)+((window.AS||{}).PROX==='maj'?'<span class="k2k a">PROX</span>':'')+(f.landed?'<span class="k2k">LANDED</span>':''));
+ H('land',k2lab('i-gear','LAND'),(gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`)+((window.AS||{}).PROX==='maj'?'<span class="k2k a">PROX</span>':'')+(f.landed?'<span class="k2k">LANDED</span>':''));
  const I=IFCS(),off=Object.entries(I).filter(([n,v])=>v&&v.enabled===false||v&&v.on===false).map(([n])=>n);
- H('ifcs',k2lab('i-coupled','IFCS')+(Object.keys(I).length?(off.length?off.slice(0,3).map(n=>`<span class="k2k off">${n} off</span>`).join('')+(off.length>3?`<span class="k2k off">+${off.length-3}</span>`:''):'<span class="k2k">all on</span>'):'<span class="k2k off">—</span>'));
+ H('ifcs',k2lab('i-coupled','IFCS'),(Object.keys(I).length?(off.length?off.slice(0,3).map(n=>`<span class="k2k off">${n} off</span>`).join('')+(off.length>3?`<span class="k2k off">+${off.length-3}</span>`:''):'<span class="k2k">all on</span>'):'<span class="k2k off">—</span>'));
  const P=MODEL.power||{},blk=Object.values(P).some(v=>v===true),down=(K2.sysRes&&K2.sysRes.groups)||[],SH={powerplants:'PLANT',engines:'ENG',shield_generators:'GEN',shield_emitters:'EMIT',weapons:'WPN',coolers:'COOL',sensors:'SENS',life_support:'LIFE'};
  const offp=blk?Object.keys(SH).filter(k=>P[k]!==true):[];
- H('pwr',k2lab('i-power','POWER')+(!blk?'<span class="k2k off">—</span>':offp.length?offp.map(k=>`<span class="k2k ${down.indexOf(k)>=0?'r':'off'}">${SH[k]} off</span>`).join(''):'<span class="k2k">all on</span>'));
+ H('pwr',k2lab('i-power','POWER'),(!blk?'<span class="k2k off">—</span>':offp.length?offp.map(k=>`<span class="k2k ${down.indexOf(k)>=0?'r':'off'}">${SH[k]} off</span>`).join(''):'<span class="k2k">all on</span>'));
  const A=MODEL.ann||{},AN={hit:'HIT',misl:'MISL',shld:'SHLD',thr:'THR',pwr:'PWR',wpn:'WPN',cool:'COOL',radr:'RADR',qdrv:'QDRV',prox:'PROX'};
  const al=Object.keys(AN).filter(k=>A[k]==='maj'||A[k]==='min').map(k=>`<span class="k2k ${A[k]==='maj'?'r':'a'}${A[k]==='maj'&&k==='hit'?' blink':''}">${AN[k]}</span>`);
- H('ann',k2lab('x-warn','ALERT')+(al.length?al.join(''):'<span class="k2k off">none</span>'));
- const air=MODEL.env.breathable;H('cabin',`${ic('v-air','ic')}CABIN · ${air==null?'—':air?'breathable':'no air'}`)}
+ H('ann',k2lab('x-warn','ALERT'),(al.length?al.join(''):'<span class="k2k off">none</span>'));
+ H('env',k2Env(true))}
 
+/* environment: seated = cabin values + outside density. On foot the suit column shows the room or outside. */
+function k2Env(seated){const E=envData(),V=envVerdict(E)||['',''],cls=V[0],t=V[1];
+ const air=E.breath,cab=`<span class="k2k ${air===false?'r':air?'':'off'}">${air==null?'AIR —':air?'AIR OK':'NO AIR'}</span><span class="k2v">${E.temp==null?'—':E.temp+' °C'}</span><span class="k2v">${E.press==null?'—':E.press.toFixed(2)+' atm'}</span>`;
+ const vac=E.dens!=null&&E.dens<.05,out=E.dens==null?'—':vac?'vacuum':E.dens.toFixed(2)+' kg/m³';
+ const c=cls==='bad'?(vac&&air!==false?'a':'r'):cls?'a':'';
+ return `<div class="k2s">${k2lab('v-air','CABIN')}<span class="ch">${cab}</span></div><div class="k2s">${k2lab('x-alt','OUTSIDE')}<span class="ch"><span class="k2v${vac?' a':''}">${out}</span></span></div>${c&&t?`<div class="k2vt ${c}">${esc(t)}</div>`:''}`}
 /* ---------- DEFENSE strip: hull plates, guns, shields total ---------- */
 function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||phone)return;let el=$('#k2def');
  if(!el){const row=dp.querySelector('.defrow');if(!row)return;row.insertAdjacentHTML('afterend',`<div class="k2 k2def" id="k2def"><span data-f="hl">${k2lab('x-hull','HULL')}</span><span class="lb" data-f="guns"></span><div class="hrow" data-al="hull">${k2g('plates',12,70,35)}<span class="n" data-f="hull">—</span></div></div>`);
@@ -481,7 +501,9 @@ function k2Suit(){const sp=document.querySelector('.suitpanel');if(!sp)return;le
   else o=`<div class="k2row" data-al="o2" style="grid-template-columns:84px 1fr 46px">${k2lab('v-o2','SUIT O₂')}${k2g('bubbles',12)}<span class="n" style="font-size:15px">${v.o2}%</span></div>`}
  if(K2.last.so2!==o){K2.last.so2=o;F.o2.innerHTML=o}const ob=F.o2.querySelector('.gg');if(ob)k2gs(ob,v.o2,em.o2===2?'r':em.o2?'a':'c');
  const E=envData(),air=E.breath,ah=`<div class="k2k ${air===false?'r':air?'':'off'} air"><span class="lb" style="color:inherit">${ic('v-air','ic')}${air==null?'AIR · —':air?'AIR · breathable':'NOT BREATHABLE'+(LIVESET().helmet?' · helmet on':'')}</span><span class="lb" style="color:inherit">${ic('v-temp','ic')}${E.temp==null?'—':E.temp+' °C'}</span></div>`;
- if(K2.last.sair!==ah){K2.last.sair=ah;F.air.innerHTML=ah}
+ const T=crew?{ok:true}:suitTempState(),V=envVerdict(E)||['',''],vc=V[0]==='bad'?'r':V[0]?'a':'';
+ const ah2=crew?`<div class="k2env" style="border:0;padding:0">${k2Env(true)}</div>`:ah.replace(`${E.temp==null?'—':E.temp+' °C'}`,`<span style="color:${T.ok?'inherit':'#ff5468'}">${E.temp==null?'—':E.temp+' °C'}${T.ok?'':T.cold?' · too cold for suit':' · too hot for suit'}</span>`)+(vc&&V[1]?`<div class="k2vt ${vc}" style="margin-top:4px">${esc(V[1])}</div>`:'');
+ if(K2.last.sair!==ah2){K2.last.sair=ah2;F.air.innerHTML=ah2}
  const eh=`<span>PRESS <b${E.press!=null&&E.press<.5?' style="color:#ffb347"':''}>${E.press==null?'—':E.press.toFixed(2)}</b></span><span>GRAV <b>${E.grav==null?'—':E.grav.toFixed(1)}</b></span><span class="lb" style="letter-spacing:.08em">${ic('v-temp','ic')}<b>${isNaN(v.temp)?'—':v.temp+'°'}</b></span>`;
  if(K2.last.senv!==eh){K2.last.senv=eh;F.env.innerHTML=eh}
  [['food',el._fd,v.food],['water',el._wt,v.water]].forEach(([k,g,p])=>{const e=em[k]?(em[k]===2?'r':'a'):null;k2gs(g,p,e||(k==='water'?'c':k2lv(p,30,15)==='m'?'c':k2lv(p,30,15)));k2set(F[k],isNaN(p)?'—':p+'%');const row=g.parentNode;row.classList.toggle('em',!!e);row.classList.toggle('em-a',e==='a');row.classList.toggle('em-r',e==='r')});
@@ -502,7 +524,7 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
    <div class="shq" data-al="shields"><svg width="60" height="60" viewBox="0 0 60 60"><path data-q="0" d=""/><path data-q="3" d=""/><path data-q="1" d=""/><path data-q="2" d=""/><use href="#x-ship" x="19" y="19" width="22" height="22" style="fill:none;stroke:#9fe6f3;stroke-width:1.4"/></svg>
     <div>${k2lab('i-shield','SHIELDS')}<div><span class="n" data-f="sh" style="font-size:32px">—</span></div><div class="fc" data-f="fc" style="font-size:10px;color:var(--mute)"></div></div></div></div>
   <div class="k2t fl"><div>${k2lab('x-speed','SPEED')}<div><span class="n" data-f="spd">—</span><span class="u">m/s</span></div></div><div>${k2lab('x-alt','SEA')}<div><span class="n" data-f="sea">—</span><span class="u">m</span></div></div>
-   <div class="k2s" data-f="fl2" style="grid-column:1/3"></div></div><div class="k2s" data-f="ann"></div><div class="lb" style="letter-spacing:.06em">Hull is the whole ship. Turret aim stays in game.</div></div>`);
+   <div class="k2s" data-f="fl2" style="grid-column:1/3"></div></div><div class="k2s" data-f="ann"></div><div class="k2env" data-f="env"></div><div class="lb" style="letter-spacing:.06em">Hull is the whole ship. Turret aim stays in game.</div></div>`);
   el=$('#k2g');el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._g=el.querySelector('.gg');el._q=[...el.querySelectorAll('.shq path')];
   const r=25,P=a=>[30+r*Math.cos(a),30+r*Math.sin(a)],D=Math.PI/180,seg=(a0,a1)=>{const[x0,y0]=P(a0*D),[x1,y1]=P(a1*D);return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
   // faces arrive F, B, L, R
@@ -516,10 +538,11 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
  k2set(F.sh,tot==null?'—':Math.round(tot)+'%');F.sh.style.color=sl==='m'?'var(--mute)':K2C[sl];k2set(F.fc,fc.length>1?'F '+fc.map(v=>v==null?'—':Math.round(v)).join(' · B ').replace(' · B ',' · B ').slice(0,60):fc.length?'one face':'');
  if(fc.length===4)k2set(F.fc,`F ${k2num(fc[0])} · B ${k2num(fc[1])} · L ${k2num(fc[2])} · R ${k2num(fc[3])}`);
  const f=MODEL.flight;k2set(F.spd,f.speed==null?'—':k2fmt(f.speed));k2set(F.sea,k2fmt(f.alt));
- const g=groundH(f.radarAlt),fl=`<span>GND <b class="n" style="font-size:15px">${g==null?'—':k2fmt(g)}</b></span><span class="lb">${ic(k2M()==='SCM'?'i-scm':'i-nav','ic')}${k2M()||'—'}</span><span class="lb">${ic('x-boost','ic')}${f.boost&&f.boost.reserves!=null?Math.round(f.boost.reserves)+'%':'—'}</span>`;
+ const g=groundH(f.radarAlt),fl=`<span class="lb">FLIGHT</span><span class="ch"><span>GND <b class="n" style="font-size:15px">${g==null?'—':k2fmt(g)}</b></span><span class="lb">${ic(k2M()==='SCM'?'i-scm':'i-nav','ic')}${k2M()||'—'}</span><span class="lb">${ic('x-boost','ic')}${f.boost&&f.boost.reserves!=null?Math.round(f.boost.reserves)+'%':'—'}</span></span>`;
  if(K2.last.gfl!==fl){K2.last.gfl=fl;F.fl2.innerHTML=fl}
  const A=MODEL.ann||{},al=['hit','shld','thr','wpn','pwr'].filter(k=>A[k]==='maj'||A[k]==='min').map(k=>`<span class="k2k ${A[k]==='maj'?'r':'a'}">${k.toUpperCase()}</span>`).join('');
- const ah=k2lab('x-warn','ALERT')+(al||'<span class="k2k off">none</span>');if(K2.last.gan!==ah){K2.last.gan=ah;F.ann.innerHTML=ah}}
+ const ah=k2lab('x-warn','ALERT')+'<span class="ch">'+(al||'<span class="k2k off">none</span>')+'</span>';if(K2.last.gan!==ah){K2.last.gan=ah;F.ann.innerHTML=ah}
+ const eh=k2Env(true);if(K2.last.genv!==eh){K2.last.genv=eh;F.env.innerHTML=eh}}
 
 /* ---------- alerts: rules from K2_MODEL_JS, drawn here ---------- */
 const K2FAST={hull:1,shields:1,hp:1};
@@ -589,8 +612,8 @@ function k2NetPop(){let p=$('#k2netpop');if(!K2.net){if(p)p.remove();return}if(!
  const b=$('#k2net');if(b){const r=b.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(innerWidth-290,r.right-270))+'px'}
  const N=MODEL.net;if(!N){p.innerHTML=`<div class="lb">${ic('i-ping','ic')}CONNECTION</div><div style="font-size:12px;color:var(--dim);margin-top:6px">Turn on Game Telemetry Debug Info in the game options.</div>`;return}
  const V=netVerdict(N,netUsual())||{cls:'',txt:'No network numbers yet',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),c=(l,v,u,k)=>`<div><span>${l}</span><b class="${k||''}">${v}<small> ${u}</small></b></div>`;
- p.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="lb">${ic('i-ping','ic')}CONNECTION</span><small>${esc(N.shard||'')}</small></div><div style="font-size:12px;margin:6px 0 8px;color:${V.cls==='bad'?'#ff5468':V.cls==='warn'?'#ffb347':'var(--dim)'}">${V.txt}</div>
-  <div class="g">${c('PING',f(N.ping),'ms',V.link)}${c('LOST',f(N.loss,1),'%',N.loss>=5?'bad':N.loss>=1?'warn':'')}${c('SERVER',f(N.sfps),'FPS',V.srv==='ok'?'':V.srv)}${c('YOUR GAME',f(N.fps),'FPS')}</div>`}
+ p.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="lb">${ic('i-ping','ic')}CONNECTION</span></div><div style="font-size:12px;margin:6px 0 8px;color:${V.cls==='bad'?'#ff5468':V.cls==='warn'?'#ffb347':'var(--dim)'}">${V.txt}</div>
+  <div class="g">${c('SHARD',esc(N.shard||((MODEL.log||{}).server||{}).shard||'—'),'')}${c('SERVER IP',(()=>{const S=(MODEL.log||{}).server||{};return S.addr?esc(S.addr)+(S.port?':'+esc(S.port):''):'—'})(),'')}${c('PING',f(N.ping),'ms',V.link)}${c('LOST',f(N.loss,1),'%',N.loss>=5?'bad':N.loss>=1?'warn':'')}${c('SERVER',f(N.sfps),'FPS',V.srv==='ok'?'':V.srv)}${c('YOUR GAME',f(N.fps),'FPS')}</div>`}
 function k2NetOut(e){const p=$('#k2netpop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('#k2net'))){K2.net=false;k2NetPop();document.removeEventListener('click',k2NetOut)}}
 /* ---------- hooks into the page ---------- */
 hud=function(){k2Flight();k2GunCol();k2Def();k2Alerts()};
