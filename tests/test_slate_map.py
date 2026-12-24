@@ -262,6 +262,10 @@ class QtPositionTests(_Node):
         self.assertEqual(find(["Nyx Gateway"], None, "stanton")["sys"], "stanton")   # log only: where you were
         self.assertIsNone(find(["Stanton System", "Levski"], "stanton", "nyx"))
 
+    def test_ground_height_only_in_radar_range(self):
+        # Nyx I, 2026-12-24: 124 m over the ground at altitude 5602. Above 500 m the radar repeats the altitude.
+        self.assertEqual(self.js("[123.67,0,498.9,4537.6,null].map(M.groundH)"), [123.67, 0, 498.9, None, None])
+
     def test_lagrange_names(self):
         names = ["HUR-L1 Green Glade Station", "CRU-L4 Shallow Fields Clinic", "CRU L2", "ARC L1-A", "PYR1 L4",
                  "HUR-L5", "Levski", "New Babbage", "", None]

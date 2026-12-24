@@ -2090,7 +2090,9 @@ function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientR
  const box=(x,y,w,l,val,unit,col,sc)=>{let s=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
   const sx=x+6,sw=w-12,sy=y+55;s+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)s+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?s:s+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
  const fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
- o+=box(6,YR,92,'ALT',FV.alt==null?'—':FV.alt.toLocaleString(),FV.alt==null?'no body':'m',FV.alt==null?C.mute:C.hi,{v:FV.alt==null?null:fr(FV.alt,0,20000),z:[[0,1,'#12404d']]})
+ const GH=groundH(MF.radarAlt);
+ o+=(GH!=null?box(6,YR,92,'GROUND',Math.round(GH).toLocaleString()+' m',FV.alt==null?'':'alt '+FV.alt.toLocaleString()+' m',C.hi,{v:fr(GH,0,500),z:[[0,.1,'#3a2e10'],[.1,1,'#12404d']]})
+  :box(6,YR,92,'ALT',FV.alt==null?'—':FV.alt.toLocaleString(),FV.alt==null?'no body':'m',FV.alt==null?C.mute:C.hi,{v:FV.alt==null?null:fr(FV.alt,0,20000),z:[[0,1,'#12404d']]}))
   +box(104,YR,92,'VSI',FV.vsi==null?'—':(FV.vsi<0?'▼ ':FV.vsi>0?'▲ ':'')+Math.abs(FV.vsi),'m/s',FV.vsi==null?C.mute:FV.vsi<0?C.a:C.hi,{v:FV.vsi==null?null:fr(FV.vsi,-50,50),z:[[0,.5,'#3a2e10'],[.5,1,'#12404d']]})
   +box(202,YR,92,'G',GNOW==null?'—':GNOW.toFixed(1),MF.gMax?'of '+Math.round(MF.gMax):'',GNOW==null?C.mute:GNOW>12?C.a:C.hi,{v:GNOW==null?null:fr(GNOW,0,20),z:[[0,.6,'#12404d'],[.6,.95,'#3a2e10'],[.95,1,'#4a1018']]});
  const tank=(x,y,w,h,l,id,p0,c)=>{const p=p0==null?0:p0;let s=NS('rect',{x,y,width:w,height:h,rx:w/2,fill:'url(#hTank)',stroke:C.c2,'stroke-width':1.5});const fh=(h-8)*p,top=y+4+(h-8)-fh;
@@ -2167,7 +2169,7 @@ const IFCS=()=>{const I=MODEL.ifcs||{},m={COUPLED:'ifcs_coupled',ESP:'ifcs_esp',
 function ifcs(){const el=$('#ifcs');if(!el)return;el.innerHTML=Object.entries(IFCS()).map(([n,on])=>`<span class="pc ${on?'on':''}" title="${n.toLowerCase()} · ${on==null?'not sent':on?'on':'off'}">${n}</span>`).join('')}
 /* T: instruments. altitude >= 1e38 means no reference body */
 let HDG=0;
-function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round(F.alt).toLocaleString()+' m',agl:F.radarAlt==null?'—':Math.round(F.radarAlt).toLocaleString()+' m',atm:F.density==null?'—':F.density<0.01?'vacuum':F.density.toFixed(2),vsi:F.vsi==null?null:Math.round(F.vsi)};
+function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round(F.alt).toLocaleString()+' m',agl:groundH(F.radarAlt)==null?'—':Math.round(F.radarAlt).toLocaleString()+' m',atm:F.density==null?'—':F.density<0.01?'vacuum':F.density.toFixed(2),vsi:F.vsi==null?null:Math.round(F.vsi)};
  if($('#alt'))$('#alt').textContent=sp.alt;if($('#agl'))$('#agl').textContent=sp.agl;if($('#atm'))$('#atm').textContent=sp.atm;
  const v=$('#vsi');if(v){v.className='vsi'+(sp.vsi==null?' na':sp.vsi<0?' dn':'');v.textContent=sp.vsi==null?'VSI —':(sp.vsi<0?'▼ ':'▲ ')+Math.abs(sp.vsi)+' m/s'}
  const sp2=$('#spool');if(sp2)sp2.textContent=STATE.master==='nav'?' · spooled':'';
@@ -3146,7 +3148,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   /* the stream drops zeros: no speed next to other flight values means standing still */
   else{const sp=f.speed!=null?f.speed:(f.alt!=null||f.radarAlt!=null||f.density!=null)?0:null;
    if(sp!=null)rows.push(['','SPEED',Math.round(sp).toLocaleString('en-US')+' m/s'])}
-  const al=f.radarAlt!=null&&f.radarAlt<5000?['RADAR ALT',f.radarAlt]:f.alt!=null?['ALT',f.alt]:null;
+  const al=groundH(f.radarAlt)!=null?['GROUND',f.radarAlt]:f.alt!=null?['ALT',f.alt]:null;
   if(al)rows.push(['',al[0],al[1]>=10000?(al[1]/1000).toFixed(1)+' km':Math.round(al[1]).toLocaleString('en-US')+' m']);
   if(f.master)rows.push(['','MODE',String(f.master).toUpperCase()]);
   if((f.boost||{}).reserves!=null)rows.push(['','BOOST',Math.round(f.boost.reserves)+'%']);
@@ -3700,6 +3702,8 @@ function findPlace(path, order, has) {
   for (let i = path.length - 1; i >= 0; i--) for (const k of order) { const n = has(k, path[i]); if (n) return {sys: k, name: n}; }
   return null;
 }
+/* height above the ground, null out of the radar's 500 m range (the game repeats the altitude there) */
+function groundH(radar) { return radar != null && radar < 500 ? radar : null; }
 /* the starmap name of a Lagrange point or its station, null for anything else */
 function lName(n) { const m = /^([A-Z]{3}\d?)[- ]L([1-5])\b/.exec(n || ''); return m ? m[1] + '-L' + m[2] : null; }
 /* no destination name: the place whose starmap distance from the start matches the route length (1 %) */
@@ -3761,7 +3765,7 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   return {run: run, cut: cut};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess, qtHere, lName, sysOrder, findPlace, QT_MIN_M};
+  qtCurve, qtLerp, qtStep, qtGuess, qtHere, groundH, lName, sysOrder, findPlace, QT_MIN_M};
 """
 
 

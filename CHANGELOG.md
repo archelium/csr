@@ -120,6 +120,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   they count from where you dropped out.
 
 ### Fixed
+- **Height above the ground when you're low.** Under 500 m the ALT gauge shows GROUND, the
+  distance to the terrain. The altitude moves to the small line under it.
 - **Kestrel kept missions after a relog.** Leaving to the menu drops your open missions, but
   the game doesn't log it. They now leave the list when you join a server again. A 30k back
   to the same server keeps them, as the game does.
