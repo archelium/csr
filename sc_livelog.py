@@ -36,6 +36,14 @@ ATTACH_PORT_RE = re.compile(r"Port\[([a-zA-Z0-9_]+)\]")
 LOGIN_RE = re.compile(r"Handle\[([^\]]+)\]")
 # mission ends (abandon raises no HUD notice) and the mission id a notice carries, as in sc_stats
 MISSION_RE = re.compile(r"MissionId\[([^\]]+)\].*?CompletionType\[([^\]]+)\]")
+# Leaving to the menu drops every open contract, and the game logs no EndMission for them.
+# A 30k back onto the same shard keeps them: the marker is drawn again a second after spawning.
+# Seen on every rejoin in 103 logs, Oct - Dec 2026.
+SHARD_RE = re.compile(r"<Join PU>.*?shard\[([^\]]*)\]")
+SERVER_DROP_RE = re.compile(r"<Channel (?:Process )?Disconnect(?:ed|ion)> cause=(\d+)")
+LEFT_CODES = {"30016", "30028"}       # you left, or were kicked for being idle
+SEEN_MISSION_RE = re.compile(r"(?:MissionId: \[|missionId \[|MissionId\[)([0-9a-f-]{36})\]")
+SEEN_MISSION_MARKS = ("CLocalMissionPhaseMarker::CreateMarker", 'Added notification "', "<EndMission>")
 NOTIF_MISSION_RE = re.compile(r"MissionId: \[([0-9a-f-]+)\], ObjectiveId: \[([^\]]*)\]")
 END_KIND = {"complete": "complete", "abandon": "abandoned", "fail": "failed", "failed": "failed"}
 # the item's id, third field of Attachment[...]: the same id on a new port means the item moved
@@ -186,7 +194,21 @@ class LogState:
         self._pend = None         # lines of a notice still waiting for its closing quote
         self._near = set()        # party markers streamed in
         self._qt_code = None      # raw quantum target, to pair the route line with it
+        self._shard = None        # server shard you last joined
+        self._drop = None         # disconnect code since then, None when none was logged
         self._corpse = (None, False)  # (second of the current corpse burst, already counted as yours)
+
+    def _joined(self, line):
+        """A server join. Any but the first one drops the open contracts, unless a lost
+        connection put you back on the same shard."""
+        m = SHARD_RE.search(line)
+        shard = m.group(1) if m else None
+        lost = self._drop is not None and self._drop not in LEFT_CODES
+        if self._shard is not None and not (lost and shard == self._shard):
+            for c in self._st["contracts"]:
+                if c["status"] == "active":
+                    c["status"] = "dropped"
+        self._shard, self._drop = shard, None
 
     def _qt_new(self, code, t):
         self._qt_code = code
@@ -214,6 +236,18 @@ class LogState:
         if t is None:
             t = line_time(line) or time.time()
         s = self._st
+        if "<Join PU>" in line:
+            self._joined(line)
+            return
+        if "cause=" in line and "remoteAddr=<local>" not in line:
+            m = SERVER_DROP_RE.search(line)
+            if m:
+                self._drop = m.group(1)
+        if any(c["status"] == "dropped" for c in s["contracts"]) and any(k in line for k in SEEN_MISSION_MARKS):
+            m = SEEN_MISSION_RE.search(line)
+            for c in s["contracts"] if m else ():
+                if c["status"] == "dropped" and c.get("mid") == m.group(1):
+                    c["status"] = "active"          # the game still has it
         if "Received Blueprint:" in line:
             m = BLUEPRINT_RE.search(line)
             if m and (m.group(2), m.group(1)) not in self._bp_seen:

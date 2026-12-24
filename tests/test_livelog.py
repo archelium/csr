@@ -160,6 +160,55 @@ class StateTests(unittest.TestCase):
         self.assertEqual(c["status"], "complete")
         self.assertEqual([o["state"] for o in c["objectives"]], ["complete", "complete"])
 
+    # rejoining a server: LIVE 5.0, 2026-12-21 (30k) and 2026-12-24 (left to the menu)
+    MID = "803e431a-4ec0-4fc8-92aa-c6964fc4f0c3"
+
+    def _accept(self, s):
+        s.feed(TS + '[Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted: Split-Location '
+               'Recovery <EM4>[100 Rep]</EM4>: " [16] to queue. New queue size: 3, MissionId: [' + self.MID +
+               '], ObjectiveId: [] [Team_CoreGameplayFeatures]')
+
+    def _join(self, s, shard):
+        s.feed(TS + "[Notice] <Join PU> address[34.156.195.232] port[64308] shard[" + shard + "] locationId[1]")
+
+    def _cut(self, s, cause, addr="34.156.195.232:64308"):
+        s.feed(TS + f'[Notice] <Channel Process Disconnection> cause={cause} reason="x" frame=1 isRemote=1 '
+                    f'gamerules="SC_Default" remoteAddr={addr} localAddr=0.0.0.0:64090')
+
+    def _marker(self, s):
+        s.feed(TS + "[Notice] <CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId ["
+               + self.MID + "], generator name [HockrowAgency_CareerBoard]")
+
+    def _after(self, cause, shard="b", then=None):
+        s = sc_livelog.LogState()
+        self._join(s, "a")
+        self._accept(s)
+        self._cut(s, cause)
+        self._join(s, shard)
+        if then:
+            then(s)
+        return [c["status"] for c in s.state()["contracts"]]
+
+    def test_leaving_to_the_menu_drops_missions(self):
+        self.assertEqual(self._after("30016"), ["dropped"])
+        self.assertEqual(self._after("30016", "a"), ["dropped"])     # same shard too
+        self.assertEqual(self._after("30028", "a"), ["dropped"])     # kicked for being idle
+
+    def test_30k_back_to_the_same_shard_keeps_missions(self):
+        self.assertEqual(self._after("30000", "a"), ["active"])
+        self.assertEqual(self._after("30000", "b"), ["dropped"])
+
+    def test_dropped_mission_comes_back_when_the_game_shows_it(self):
+        self.assertEqual(self._after("30000", "b", self._marker), ["active"])
+        self.assertEqual(self._after("30016", "b", self._accept), ["active"])       # still one mission
+
+    def test_first_join_and_menu_channel_drop_nothing(self):
+        s = sc_livelog.LogState()
+        self._accept(s)
+        self._join(s, "a")
+        self._cut(s, "30076", "<local>:12300")
+        self.assertEqual([c["status"] for c in s.state()["contracts"]], ["active"])
+
     def test_same_contract_name_twice_is_two_contracts(self):
         self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000001"), 1)
         self.s.feed(self.mission_notif("Contract Accepted:  Stolen Item Recovery: ", "aaaaaaaa-0000-0000-0000-000000000002"), 2)

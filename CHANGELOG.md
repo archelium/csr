@@ -119,6 +119,11 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   map count from your position on the route, updated every second. After a cut-short jump
   they count from where you dropped out.
 
+### Fixed
+- **Kestrel kept missions after a relog.** Leaving to the menu drops your open missions, but
+  the game doesn't log it. They now leave the list when you join a server again. A 30k back
+  to the same server keeps them, as the game does.
+
 ## [2.0.0-beta.17] — 2026-12-24
 
 ### Fixed
