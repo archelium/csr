@@ -58,6 +58,13 @@ class K2Tests(unittest.TestCase):
         got = self.js("return K.k2Step(null,{seat:'pilot',combat:false,hull:100,shields:0,shieldsOff:true},0).lv")
         self.assertEqual(got, {})
 
+    def test_suit_card_only_while_due_and_below_hull(self):
+        got = self.js("const a=K.k2Step(null,{seat:'pilot',hull:100,suitLv:1,suitCard:true},0);"
+                      "const b=K.k2Step(null,{seat:'pilot',hull:100,suitLv:1,suitCard:false},0);"
+                      "const c=K.k2Step(null,{seat:'pilot',hull:20,suitLv:2,suitCard:true},0);"
+                      "return [a.cards,a.chips,b.cards,b.chips,c.order]")
+        self.assertEqual(got, [["suit"], ["suit"], [], ["suit"], ["hull", "suit"]])
+
     def test_on_foot_ignores_ship_values(self):
         got = self.js("return K.k2Step(null,{seat:'foot',hull:5,h2:1,hp:25,o2:100,breathable:true},0).cards")
         self.assertEqual(got, ["hp"])

@@ -21,12 +21,12 @@ const K2_RULES = {
   h2: {c: 25, r: 10}, qt: {c: 25, r: 10}
 };
 const K2_LABEL = {hull: 'HULL', shields: 'SHIELDS', hp: 'HEALTH', o2: 'SUIT O₂', hr: 'HEART', water: 'WATER', food: 'FOOD',
-  h2: 'H₂', qt: 'QT FUEL', rad: 'RAD', sys: 'SYSTEMS'};
+  h2: 'H₂', qt: 'QT FUEL', rad: 'RAD', sys: 'SYSTEMS', suit: 'SUIT'};
 const K2_PRIO = {
-  combat: ['hull', 'sys', 'shields', 'hp', 'o2', 'rad', 'h2', 'hr', 'qt', 'water', 'food'],
-  calm: ['hp', 'o2', 'rad', 'hull', 'sys', 'h2', 'qt', 'water', 'food', 'shields'],
-  foot: ['hp', 'o2', 'rad', 'hr', 'water', 'food'],
-  eva: ['o2', 'rad', 'hp', 'hr', 'water', 'food']
+  combat: ['hull', 'sys', 'shields', 'hp', 'o2', 'rad', 'h2', 'suit', 'hr', 'qt', 'water', 'food'],
+  calm: ['hp', 'o2', 'rad', 'hull', 'sys', 'suit', 'h2', 'qt', 'water', 'food', 'shields'],
+  foot: ['hp', 'o2', 'rad', 'suit', 'hr', 'water', 'food'],
+  eva: ['o2', 'rad', 'hp', 'suit', 'hr', 'water', 'food']
 };
 const K2_QUIET = {water: 1, food: 1, qt: 1};
 /* 0 ok, 1 caution, 2 critical, with 5 points of hysteresis on the way back */
@@ -39,7 +39,8 @@ function k2Level(rule, v, prev) {
   if (prev >= 1 && !ok(rule.c)) return 1;
   return 0;
 }
-/* in: {seat, combat, hull, shields, shieldsOff, hp, o2, breathable, hr, water, food, h2, qt, radLv, sysDown} */
+/* in: {seat, combat, hull, shields, shieldsOff, hp, o2, breathable, hr, water, food, h2, qt, radLv, sysDown, suitLv, suitCard}
+   suitLv: suit vs temperature, 1 or 2. suitCard: the suit card is due (seated: the first 15 s of an approach). */
 function k2Context(i) {
   if (i.seat === 'eva') return 'eva';
   if (i.seat === 'foot' || i.seat === 'crew') return i.combat && i.seat === 'foot' ? 'combat' : 'foot';
@@ -69,6 +70,7 @@ function k2Step(S, i, now) {
   }
   if (i.radLv === 'warn') lv.rad = 1; else if (i.radLv === 'bad') lv.rad = 2;
   if (i.sysDown > 0) lv.sys = 2;
+  if (i.suitLv) lv.suit = i.suitLv;
   S.lv = lv;
   const order = K2_PRIO[ctx].filter(k => lv[k]);
   const quiet = k => ctx === 'combat' && K2_QUIET[k];
@@ -76,7 +78,7 @@ function k2Step(S, i, now) {
     const d = S.dis[k], v = val[k];
     if (!lv[k] || (v != null && d.v != null && Math.abs(d.v - v) >= 10) || lv[k] > d.lv) delete S.dis[k];
   }
-  const cards = order.filter(k => lv[k] === 2 && !quiet(k) && !S.dis[k]).slice(0, 2);
+  const cards = order.filter(k => (k === 'suit' ? i.suitCard : lv[k] === 2) && !quiet(k) && !S.dis[k]).slice(0, 2);
   return {state: S, ctx: ctx, lv: lv, order: order, cards: cards, chips: order.slice().sort((a, b) => lv[b] - lv[a]).slice(0, 3),
           more: Math.max(0, order.length - 3), quiet: order.filter(quiet), grow: order.filter(k => !quiet(k))};
 }
@@ -104,6 +106,7 @@ function k2CardText(k, v, rate, x) {
   if (k === 'qt') return '';
   if (k === 'sys') return (x.sysList || '') + ' · ' + (x.sysSec || 0) + ' s · possible distortion';
   if (k === 'rad') return x.radText || '';
+  if (k === 'suit') return x.suitText || '';
   if (k === 'hr') return x.held != null ? 'held ' + Math.round(x.held) + ' s' : '';
   if (k === 'hull' || k === 'shields' || k === 'hp') {
     if (rate == null || Math.abs(rate) < 0.05) return 'steady';
@@ -276,7 +279,7 @@ K2_CSS = r"""
 .k2cl .tv .n,.k2gt .tv .n{font-size:clamp(20px,4.8cqh,38px);min-width:3.2ch}.k2cl .tv .n{min-width:0}.k2gt .tv .n{font-size:clamp(18px,4.2cqh,30px);min-width:0}.k2t.T.k2gt .tv .u{min-width:0;margin-left:1px}.k2t.T.k2cl .tv .u{min-width:0}
 .k2cl .chev{position:absolute;left:10px;top:28px;height:calc(100% - 50px);width:auto}.k2gt .tb .ga{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%)}
 .k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
-.k2env{display:grid;gap:6px;border-top:1px solid #173a47;padding-top:6px}.k2v{font-size:12px;color:var(--hi);font-variant-numeric:tabular-nums;white-space:nowrap}.k2v.a{color:#ffb347}.k2v.r{color:#ff5468}
+.k2env{display:grid;gap:6px;border-top:1px solid #173a47;padding-top:6px}.k2v{font-size:12px;color:var(--hi);font-variant-numeric:tabular-nums;white-space:nowrap}.k2v.a{color:#ffb347}.k2v.r{color:#ff5468}.k2v.dim{color:var(--dim)}
 .k2vt{font-size:11px;color:var(--dim)}.k2vt.a{color:#ffb347}.k2vt.r{color:#ff5468}
 .k2line{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #173a47;padding-top:6px;font-size:11px;letter-spacing:.08em;color:var(--dim)}
 /* defense strip */
@@ -340,7 +343,9 @@ K2_CSS = r"""
 .k2card .v .n{font-size:clamp(24px,3.2vw,36px);color:#fff;text-align:left;min-width:3ch;text-shadow:none}
 .k2card .bar{height:7px;background:rgba(255,84,104,.18);margin:3px 0 5px}.k2card .bar i{display:block;height:100%;background:#ff5468;width:0}
 .k2card .t{font-size:12px;color:#ffc2ca;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.k2card[data-k=sys] .v .n{font-size:clamp(20px,2.6vw,30px)}
+.k2card.a{background:linear-gradient(135deg,rgba(58,38,6,.97),rgba(20,14,4,.97));border-color:#f2b84b}.k2card.a .h,.k2card.a .t,.k2card.a .h button{color:#ffe1a8}.k2card.a .h b{background:#f2b84b;color:#1a1204}.k2card.a .h button{border-color:rgba(242,184,75,.5)}
+#app.phone #k2pb.on.a{border-color:#f2b84b;background:linear-gradient(90deg,rgba(58,38,6,.97),rgba(20,14,4,.9))}#k2pb.a .t,#k2pb.a button{color:#ffe1a8}
+.k2card[data-k=suit] .h b{display:none}.k2card[data-k=sys] .v .n{font-size:clamp(20px,2.6vw,30px)}
 .k2card.enter{animation:k2cin .32s ease-out,k2cfl .42s .32s 3}
 @keyframes k2cin{0%{transform:translateX(-28px) scale(.94);opacity:0}100%{transform:none;opacity:1}}
 @keyframes k2cfl{50%{box-shadow:0 0 34px rgba(255,84,104,.9)}}
@@ -462,9 +467,9 @@ function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slo
 function k2Env(seated){const E=envData(),V=envVerdict(E)||['',''],cls=V[0],t=V[1];
  const air=E.breath,cab=`<span class="k2k ${air===false?'r':air?'':'off'}">${air==null?'AIR —':air?'AIR OK':'NO AIR'}</span><span class="k2v">${E.temp==null?'—':E.temp+' °C'}</span><span class="k2v">${E.press==null?'—':E.press.toFixed(2)+' atm'}</span>`;
  /* the stream drops zeros: no density and no altitude next to other flight values is space */
- const F=MODEL.flight,dn=E.dens==null&&F.alt==null&&F.speed!=null?0:E.dens,vac=dn!=null&&dn<.05,out=dn==null?'—':vac?'vacuum':dn.toFixed(2)+' kg/m³';
+ const b=seated&&MODEL.env.body,F=MODEL.flight,dn=E.dens==null&&F.alt==null&&F.speed!=null?0:E.dens,vac=dn!=null&&dn<.05,out=dn==null?'—':vac?'vacuum':dn.toFixed(2)+' kg/m³';
  const c=cls==='bad'?(vac&&air!==false?'a':'r'):cls==='warn'?'a':'';
- return `<div class="k2s">${k2lab('v-air','CABIN')}<span class="ch">${cab}</span></div><div class="k2s">${k2lab('x-alt','OUTSIDE')}<span class="ch"><span class="k2v${vac?' a':''}">${out}</span></span></div>${c&&t?`<div class="k2vt ${c}">${esc(t)}</div>`:''}`}
+ return `<div class="k2s">${k2lab('v-air','CABIN')}<span class="ch">${cab}</span></div><div class="k2s">${k2lab('x-alt','OUTSIDE')}<span class="ch"><span class="k2v${vac?' a':''}">${out}</span></span></div>${c&&t?`<div class="k2vt ${c}">${esc(t)}</div>`:b?`<div class="k2vt">${esc(b.body)} range ${k2tn(b.min)} to ${k2tn(b.max)} °C</div>`:''}`}
 /* ---------- DEFENSE strip: hull plates, guns, shields total ---------- */
 function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||phone)return;let el=$('#k2def');
  if(!el){const row=dp.querySelector('.defrow');if(!row)return;row.insertAdjacentHTML('afterend',`<div class="k2 k2def" id="k2def"><span data-f="hl">${k2lab('x-hull','HULL')}</span><span class="lb" data-f="guns"></span><div class="hrow" data-al="hull">${k2g('plates',12,70,35)}<span class="n" data-f="hull">—</span></div></div>`);
@@ -572,18 +577,29 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
 
 /* ---------- alerts: rules from K2_MODEL_JS, drawn here ---------- */
 const K2FAST={hull:1,shields:1,hp:1};
-const K2AL={hull:'hull',shields:'shields',hp:'hp',o2:'o2',hr:'hr',water:'water',food:'food',h2:'h2',qt:'qt',rad:'rad',sys:'sys'};
-const K2ICON={hull:'x-hull',shields:'i-shield',hp:'v-hp',o2:'v-o2',hr:'v-pulse',water:'v-water',food:'v-food',h2:'x-h2',qt:'i-qt',rad:'v-rad',sys:'i-power'};
+const K2AL={hull:'hull',shields:'shields',hp:'hp',o2:'o2',hr:'hr',water:'water',food:'food',h2:'h2',qt:'qt',rad:'rad',sys:'sys',suit:'suit'};
+const K2ICON={hull:'x-hull',shields:'i-shield',hp:'v-hp',o2:'v-o2',hr:'v-pulse',water:'v-water',food:'v-food',h2:'x-h2',qt:'i-qt',rad:'v-rad',sys:'i-power',suit:'v-temp'};
 function k2Vals(){const v=VIT(),f=MODEL.flight,n=x=>x==null||isNaN(x)?null:x,X=radNow();
  return {hull:MODEL.hull,shields:k2Shield(),hp:n(v.hp),o2:n(v.o2),hr:n(v.hr),water:n(v.water),food:n(v.food),h2:f.h2,qt:f.qt,rad:X.rate,sys:(K2.sysRes&&K2.sysRes.down.length)||0}}
-function k2ValTxt(k,v){if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return v+' DOWN';return Math.round(v)+'%'}
+function k2ValTxt(k,v){if(k==='suit')return K2.suit?K2.suit.val:'—';if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return v+' DOWN';if(k==='suit')return K2.suit?K2.suit.val:'—';return Math.round(v)+'%'}
+const k2L=k=>k==='suit'&&K2.suit?K2.suit.head:K2_LABEL[k];
+/* suit against the temperature. Seated: the planet's known range near the ground, card for the first 15 s of an
+   approach, chip until takeoff. On foot: the measured temperature, card until hidden. */
+function k2tn(v){return String(Math.round(v)).replace('-','−')}
+function k2SuitAl(now){const f=MODEL.flight,su=K2.su=K2.su||{t0:null,off:0};
+ if(seat==='foot'||seat==='eva'){su.t0=null;su.off=0;const T=suitTempState(),R=suitRating();if(T.ok||outT==null)return null;
+  return {lv:2,card:true,head:T.cold?'SUIT TOO COLD':'SUIT TOO HOT',val:k2tn(outT)+' °C',chip:T.cold?'TOO COLD':'TOO HOT',text:'Suit rated '+k2tn(R.tmin)+' to '+k2tn(R.tmax)+' °C'}}
+ const b=MODEL.env.body,A=suitAhead(b,suitRating());
+ if(!A||!nearGround(groundH(f.radarAlt),f.landed)){if(su.t0!=null){if(!su.off)su.off=now;else if(now-su.off>10000){su.t0=null;su.off=0}}return null}
+ su.off=0;if(su.t0==null)su.t0=now;
+ return {lv:A.always?2:1,card:now-su.t0<15000,head:A.head,val:k2tn(A.k==='cold'?b.min:b.max)+' °C',chip:A.k==='cold'?'TOO COLD':'TOO HOT',text:A.text}}
 function k2Alerts(){const now=Date.now();if(K2.at&&now-K2.at<230)return k2Place();K2.at=now;
  if(!MODEL.live){K2.r=null;K2.lv={};k2Dock(null);k2Place();return}
  K2.sysRes=k2Sys(K2.sys,{power:MODEL.power,ann:MODEL.ann,hit:!!(MODEL.ann&&MODEL.ann.hit==='maj'),master:MODEL.flight.master,landed:MODEL.flight.landed,keyAt:K2.keyAt},now);K2.sys=K2.sysRes.state;
  window.K2SYS=K2.sysRes.down.length>0&&(seat==='pilot'||seat==='gunner');
  const val=k2Vals(),X=radNow();
  const r=k2Step(K2.S,{seat,combat:!!combat,hull:val.hull,shields:val.shields,shieldsOff:holoNavOff()||NOSH()||k2GenOff(),hp:val.hp,o2:val.o2,breathable:MODEL.env.breathable,hr:val.hr,water:val.water,food:val.food,
-  h2:val.h2,qt:val.qt,radLv:X.lv,sysDown:(seat==='pilot'||seat==='gunner')?val.sys:0},now);
+  h2:val.h2,qt:val.qt,radLv:X.lv,sysDown:(seat==='pilot'||seat==='gunner')?val.sys:0,suitLv:(K2.suit=k2SuitAl(now))?K2.suit.lv:0,suitCard:!!(K2.suit&&K2.suit.card)},now);
  K2.S=r.state;K2.r=r;K2.lv=r.lv;K2.val=val;k2Dock(r);k2Place()}
 function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msncard');const want=r?r.cards:[];
  if(phone){if(K2.dock)K2.dock.style.display='none';const h0=document.querySelector('#page-ship .msncard');if(h0)h0.classList.remove('k2cov');k2Phone(r);return}
@@ -592,11 +608,11 @@ function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msn
  if(vis){const b=host.getBoundingClientRect();Object.assign(d.style,{left:(b.left+8)+'px',top:(b.top+8)+'px',width:(b.width-16)+'px',height:(b.height-16)+'px'})}
  for(const c of [...d.children])if(want.indexOf(c.dataset.k)<0)c.remove();
  want.forEach(k=>{let c=d.querySelector(`[data-k="${k}"]`);if(!c){c=document.createElement('div');c.className='k2card enter';c.dataset.k=k;c.setAttribute('role','alert');
-   c.innerHTML=`<div class="ico">${ic(K2ICON[k],'ic')}</div><div><div class="h"><span>${K2_LABEL[k]}</span><b>CRITICAL</b><button type="button" title="hide">✕</button></div><div class="v"><span class="n"></span></div><div class="bar"><i></i></div><div class="t"></div></div>`;
+   c.innerHTML=`<div class="ico">${ic(K2ICON[k],'ic')}</div><div><div class="h"><span>${k2L(k)}</span><b>CRITICAL</b><button type="button" title="hide">✕</button></div><div class="v"><span class="n"></span></div><div class="bar"><i></i></div><div class="t"></div></div>`;
    c.querySelector('button').onclick=e=>{e.stopPropagation();k2Dismiss(K2.S,k,K2.val[k]);K2.at=0;k2Alerts()};d.appendChild(c);setTimeout(()=>c.classList.remove('enter'),1600)}
-  const v=K2.val[k],X=radNow();k2set(c.querySelector('.n'),k2ValTxt(k,v));
+  const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'?'none':'';
   c.querySelector('.bar i').style.width=(k==='sys'?100:k==='hr'?k2cl(v/2,0,100):k==='rad'?k2cl(X.max?v/X.max*100:0,0,100):k2cl(v||0,0,100))+'%';
-  const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:(S.down||[]).join(', '),sysSec:S.sec,radText:radText(X).replace(/^Radiation [^·]*· /,''),held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
+  const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:(S.down||[]).join(', '),sysSec:S.sec,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
  d.classList.toggle('two',want.length===2);d.classList.toggle('sm',parseFloat(d.style.height)<110)}
 /* brackets on the stat itself, one leader line from the first card */
 function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K2.dock;if(d0&&host&&d0.style.display!=='none'){const b=host.getBoundingClientRect();d0.style.left=(b.left+8)+'px';d0.style.top=(b.top+8)+'px';d0.style.width=(b.width-16)+'px';d0.style.height=(b.height-16)+'px'}
@@ -617,19 +633,18 @@ function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K
 /* phone: the first card as one line under the top card */
 function k2Phone(r){const pm=$('#phmain');if(!pm)return;let b=K2.pb;if(!b){b=K2.pb=document.createElement('div');b.id='k2pb';b.setAttribute('role','alert')}
  if(b.parentNode!==pm||b!==pm.children[1]){const first=pm.firstElementChild;if(first)first.insertAdjacentElement('afterend',b);else pm.appendChild(b)}
- const k=r&&r.cards[0];b.classList.toggle('on',!!k);app.classList.toggle('k2alert',!!k);if(!k)return;const v=K2.val[k];
- const h=`${ic(K2ICON[k],'ic')}<span>${K2_LABEL[k]}</span><b>${k2ValTxt(k,v)}</b><span class="t">${esc(k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:((K2.sysRes||{}).down||[]).join(', '),sysSec:(K2.sysRes||{}).sec}))}</span><button type="button">✕</button>`;
+ const k=r&&r.cards[0];b.classList.toggle('on',!!k);b.classList.toggle('a',!!k&&K2.lv[k]===1);app.classList.toggle('k2alert',!!k);if(!k)return;const v=K2.val[k];
+ const h=`${ic(K2ICON[k],'ic')}<span>${k2L(k)}</span><b>${k2ValTxt(k,v)}</b><span class="t">${esc(k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:((K2.sysRes||{}).down||[]).join(', '),sysSec:(K2.sysRes||{}).sec,suitText:K2.suit&&K2.suit.text}))}</span><button type="button">✕</button>`;
  if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h;b.querySelector('button').onclick=()=>{k2Dismiss(K2.S,k,v);K2.at=0;k2Alerts()}}}
 /* top-bar chips replace the old vital chips; downed, injured and suit temperature stay */
 vitalChips=function(){const v=VIT(),out=[],r=K2.r;K2.seen=K2.seen||new Set();
  if(Date.now()<DOWNUNTIL)out.push('<span class="chip v r" data-vgo="you">DOWNED</span>');
  const lim=phone?(combat?1:2):(app.classList.contains('portrait')?3:3);
  if(r){r.chips.slice(0,lim).forEach(k=>{const isNew=!K2.seen.has(k);K2.seen.add(k);const lv=r.lv[k]===2?'r':'a',q=r.quiet.indexOf(k)>=0;
-   out.push(`<button type="button" class="k2chip ${lv}${q?' q':''}${K2.S.dis[k]?' hid':''}${isNew?' in':''}" data-k2c="${k}" data-short="${K2_LABEL[k]}">${K2_LABEL[k]} ${k2ValTxt(k,K2.val[k])}</button>`)});
+   out.push(`<button type="button" class="k2chip ${lv}${q?' q':''}${K2.S.dis[k]?' hid':''}${isNew?' in':''}" data-k2c="${k}" data-short="${K2_LABEL[k]}">${k==='suit'&&K2.suit?'SUIT '+K2.suit.chip:K2_LABEL[k]+' '+k2ValTxt(k,K2.val[k])}</button>`)});
   for(const k of [...K2.seen])if(!r.lv[k])K2.seen.delete(k);const more=r.order.length-Math.min(lim,r.chips.length);if(more>0)out.push(`<span class="chip v a">+${more}</span>`)}
  const inj=INJ(),rank={sev:2,mod:1},worst=Object.entries(inj).filter(([k,l])=>rank[l]).sort((a,b)=>rank[b[1]]-rank[a[1]])[0];
  if(worst)out.push(`<span class="chip v ${worst[1]==='sev'?'r':'a'}" data-vgo="you" data-short="INJ">INJURED · ${phone?PART[worst[0]].replace('LEFT ','L ').replace('RIGHT ','R '):PART[worst[0]]}</span>`);
- if(foot){const T=suitTempState();if(!T.ok)out.push(`<span class="chip v r" data-vgo="you">${T.cold?'TOO COLD':'TOO HOT'}</span>`)}
  if(MODEL.crime>0)out.unshift(`<span class="chip v ${MODEL.crime>=3?'r':'a'}" data-short="CS ${MODEL.crime}">CRIMESTAT ${MODEL.crime}</span>`);
  return out.join('')};
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-k2c]');if(!c||!K2.S)return;delete K2.S.dis[c.dataset.k2c];K2.at=0;k2Alerts()});
