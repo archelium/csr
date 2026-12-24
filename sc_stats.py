@@ -1026,7 +1026,7 @@ SLATE_ACTIONS = frozenset({
     "v_flightready", "v_power_set_on", "v_power_set_off", "v_power_set_thrusters_on", "v_power_set_thrusters_off",
     "v_power_set_shields_on", "v_power_set_shields_off", "v_power_set_weapons_on", "v_power_set_weapons_off",
     "v_ifcs_gsafe_on", "v_ifcs_gsafe_off",
-    "v_ifcs_toggle_esp", "v_ifcs_proximity_assist_on", "v_ifcs_proximity_assist_off",
+    "v_ifcs_proximity_assist_toggle",
     "v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off",
     "v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off",
     # danger keys (2 s hold on the page)

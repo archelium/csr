@@ -120,22 +120,21 @@ const PGK={};
  ['en','ENGINES',PGP('engines'),[['ON',true,'v_power_set_thrusters_on'],['OFF',false,'v_power_set_thrusters_off']]],
  ['sh','SHIELDS',PGP('shield_generators'),[['ON',true,'v_power_set_shields_on'],['OFF',false,'v_power_set_shields_off']]],
  ['wp','WEAPONS',PGP('weapons'),[['ON',true,'v_power_set_weapons_on'],['OFF',false,'v_power_set_weapons_off']]],
- /* the game takes _decoupling_on/_off and does nothing (Zeus, 2026-12-25). The toggle works, pgTap only sends it when the state differs */
+ /* the game takes _on/_off for decoupling and proximity assist and does nothing (Zeus, 2026-12-25). The decoupling toggle works,
+    pgTap only sends it when the state differs. v_ifcs_toggle_esp does nothing either, landed or in space: no ESP key */
  ['dc','DECOUPLED',PGI('ifcs_coupled',1),[['ON',true,'v_ifcs_vector_decoupling_toggle'],['OFF',false,'v_ifcs_vector_decoupling_toggle']]],
  ['gs','G-SAFE',PGI('ifcs_g_safe'),[['ON',true,'v_ifcs_gsafe_on'],['OFF',false,'v_ifcs_gsafe_off']]],
- ['esp','ESP',PGI('ifcs_esp'),[['TOGGLE',null,'v_ifcs_toggle_esp']]],
- ['px','PROXIMITY ASSIST',PGI('ifcs_proximity_assist'),[['ON',true,'v_ifcs_proximity_assist_on'],['OFF',false,'v_ifcs_proximity_assist_off']]],
+ ['px','PROXIMITY ASSIST',PGI('ifcs_proximity_assist'),[['ON',true,'v_ifcs_proximity_assist_toggle'],['OFF',false,'v_ifcs_proximity_assist_toggle']]],
  ['gc','GRAVITY COMP',PGI('ifcs_gravity_compensation'),[['ON',true,'v_ifcs_gravity_compensation_on'],['OFF',false,'v_ifcs_gravity_compensation_off']]],
  ['lim','SPEED LIMITER',PGI('ifcs_speed_limiter'),[['ON',true,'v_ifcs_speed_limiter_on'],['OFF',false,'v_ifcs_speed_limiter_off']]]
 ].forEach(([id,t,r,b])=>PGK[id]={t,r,b});
 const PGC={s:false,at:null};
 const pgColdNow=()=>pgCold(MODEL.pwrBlk,MODEL.power);
-/* keys of the pages and the deck: pg-<setting>-<button index>, gim (deck), fr (FLIGHT READY) */
+/* keys of the pages and the deck: pg-<setting>-<button index>, fr (FLIGHT READY) */
 function pgKey(id){const m=/^pg-(\w+)-(\d)$/.exec(id);if(m){const K=PGK[m[1]],B=K&&K.b[+m[2]];return B?[B[2],K.r]:null}
- if(id==='gim'){const g=MODEL.gimbalsLocked;return g==null?null:[PGK.gim.b[g?1:0][2],PGK.gim.r]}
  if(id==='fr')return ['v_flightready',pgColdNow];return undefined}
 keyAct=(o=>id=>{const k=pgKey(id);return k===undefined?o(id):k})(keyAct);
-BTN.gim={kind:'gim'};BTN.fr={kind:'fr'};BTN.wpn={icon:'i-cross',l:'WEAPONS',kind:'mom',s:'SETTINGS'};
+BTN.fr={kind:'fr'};BTN.wpn={icon:'i-cross',l:'WEAPONS',kind:'mom',s:'SETTINGS'};
 /* a gunner opens WEAPONS from a key of its own */
 buildDeck=(o=>c=>{const D=o(c);if(seat==='gunner'&&MODEL.gimbalsLocked!=null)D.list.unshift({id:'wpn',...BTN.wpn});return D})(buildDeck);
 /* main power off always under the cover, engines off too while flying */
@@ -161,7 +160,7 @@ function pgWeapons(){const W=MODEL.weapons||[],rd=W.filter(w=>w[2]&&w[3]).length
 function pgPower(){const c=PGC.s,P=PEND.fr,ps=pendSub('fr'),C=CAPS().sys||{},guns=(MODEL.weapons||[]).length>0;
  return `<div class="pc"><button class="k fr${c?' g':''}${P?' p-'+P.ph:''}" data-fr="1"${c?'':' disabled'}>FLIGHT READY<small>${esc(ps?ps.toUpperCase():c?'SHIP COLD · TAP TO POWER UP':'POWERED')}</small></button>
   ${['mp','en',...((C.shield||[]).length?['sh']:[]),...(guns?['wp']:[])].map(k=>pgSet(k,1)).join('')}</div>
-  <div class="pc"><div class="sl">ASSISTS</div><div class="tg">${['dc','gs','esp','px','gc','lim'].map(k=>pgSet(k)).join('')}</div></div>`}
+  <div class="pc"><div class="sl">ASSISTS</div><div class="tg">${['dc','gs','px','gc','lim'].map(k=>pgSet(k)).join('')}</div></div>`}
 /* WEAPONS: pilot, or a gunner when the game sends that seat's settings. POWER: pilot with the power block */
 const pgOk=k=>k==='w'?seat==='pilot'||seat==='gunner'&&MODEL.gimbalsLocked!=null:seat==='pilot'&&!!MODEL.pwrBlk;
 function pgOpen(k){if(!MODEL.live||!pgOk(k))return;K2.pg=k;pgDraw()}
@@ -177,11 +176,10 @@ function pgDraw(){let el=$('#k2pg');const k=K2.pg;
  el.classList.toggle('w',k==='w');el.classList.toggle('p',k==='p');el.classList.toggle('m',!!phone);
  const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
  if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
-/* ---------- deck: GIMBALS in AUTO's place in SCM, FLIGHT READY on QUANTUM while cold ---------- */
+/* ---------- deck: FLIGHT READY on QUANTUM while cold ---------- */
 btnHtml=(o=>b=>{if(b.id==='qt'&&seat==='pilot'&&PGC.s){const P=PEND.fr,ps=pendSub('fr');
   return `<button class="btn cut fr${P?' p-'+P.ph:''}" data-id="fr">${ic('i-power')}<span class="bl">FLIGHT READY</span><small>${esc(ps||'SHIP COLD')}</small></button>`}
- const h=o(b);if(b.kind!=='ping'||STATE.master!=='scm'||seat!=='pilot'||phone)return h;const g=MODEL.gimbalsLocked,P=PEND.gim,ps=pendSub('gim');
- return h.replace(/<button class="seg[^"]*" data-auto="ping">[\s\S]*?<\/button>/,`<button class="seg${g?' on':''}${P?' p-'+P.ph:''}" data-id="gim"${g==null?' disabled':''}>GIMBALS<small>${esc(ps||(g==null?'NO DATA':g?'LOCKED':'FREE'))}</small></button>`)})(btnHtml);
+ return o(b)})(btnHtml);
 deckHtml=(o=>c=>seat!=='pilot'?o(c):o(c).replace('GUNS</button>','GUNS<i class="pgh">›</i></button>'))(deckHtml);
 /* hold GUNS 0.4 s for the WEAPONS page. The hold sends nothing, the click after it is eaten */
 K2.dkAt=0;K2.dk=false;
