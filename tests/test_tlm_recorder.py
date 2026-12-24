@@ -380,7 +380,8 @@ class RecorderTests(unittest.TestCase):
         rig.running = False
         first = rig.make(free_port())
         first.start()
-        self.assertTrue(wait_for(lambda: first.status()["state"] == "idle"))
+        # "idle" is also the state before the thread runs: wait for the lock itself
+        self.assertTrue(wait_for(lambda: first._plock._fd is not None))
         second = tlm.Recorder(rig.root, lambda: dict(rig.settings), lambda: False,
                               lambda: ("LIVE", rig.chan), rig.closed.append, port=free_port())
         self.addCleanup(second.stop)

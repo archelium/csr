@@ -466,7 +466,7 @@ function k2garc(g,max){const f=k2cl((g||0)/(max||5),0,1),R=28,a=Math.PI*(1-f),x=
 function k2tape(){let s='<div class="k2tape"><div class="tk">';for(let d=-180;d<=540;d+=15){const v=((d%360)+360)%360,l={0:'N',90:'E',180:'S',270:'W'}[v];s+=`<span class="${l?'c':''}" style="left:${(d*2.6).toFixed(1)}px">${l||String(v).padStart(3,'0')}</span>`}return s+'</div><b>—</b></div>'}
 
 /* ---------- FLIGHT (pilot) ---------- */
-function k2FlightBuild(el){el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="qrw" data-f="qr"></span><span class="chip" data-f="mode">—</span></div>${k2tape()}
+function k2FlightBuild(el){K2.last={};/* a rebuilt card is empty: every row must be written again */el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="qrw" data-f="qr"></span><span class="chip" data-f="mode">—</span></div>${k2tape()}
  <div class="k2t T k2spd" data-al="spd"><div class="tl"><span class="lb sl">${ic('x-speed','ic')}SPEED</span></div>
   <div class="tb">${k2arcSvg()}<span class="vtop" data-f="vtop"></span></div>
   <div class="tv"><span class="n sv" data-f="spd">—</span><span class="u sv">m/s</span></div></div>
@@ -561,7 +561,7 @@ function k2You(){if(phone||foot)return;const pnl=document.querySelector('#page-s
  if(K2.last.ych!==ch){K2.last.ych=ch;el._f.chips.innerHTML=ch}}
 
 /* ---------- SUIT (on foot, EVA, crew seat) ---------- */
-function k2SuitBuild(el){el.innerHTML=`<div class="hd" style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:.2em;color:var(--dim)"><span class="lb" data-f="ttl">${ic('s-suit','ic')}SUIT</span><span data-f="sub" style="letter-spacing:.08em"></span></div>
+function k2SuitBuild(el){K2.last={};/* a rebuilt card is empty: every row must be written again */el.innerHTML=`<div class="hd" style="display:flex;justify-content:space-between;font-size:11px;letter-spacing:.2em;color:var(--dim)"><span class="lb" data-f="ttl">${ic('s-suit','ic')}SUIT</span><span data-f="sub" style="letter-spacing:.08em"></span></div>
  <div class="k2t hb" data-al="hr"><span class="lb" data-f="hbl">${ic('v-pulse','ic')}HEART</span><div class="big"><span class="k2beat" data-f="heart">${ic('v-hp','ic')}</span><span class="n" data-f="hr">—</span><span class="u" style="font-size:15px">bpm</span></div><div class="band" data-f="band">${HR_BANDS.map(b=>`<i style="background:${b[3]}"></i>`).join('')}</div></div>
  <div class="k2t hp" data-al="hp">${k2lab('v-hp','HEALTH')}<div class="row">${k2g('vital',0,60,30)}<span class="n" data-f="hp">—</span></div><div class="inj" data-f="inj" style="font-size:12px;margin-top:6px"></div></div>
  <div class="k2t k2msn" data-f="msn"></div><div data-f="o2"></div><div data-f="air"></div><div class="env" data-f="env"></div>
@@ -1016,10 +1016,10 @@ function hzLoop(now){requestAnimationFrame(hzLoop);if(document.hidden||phone)ret
   D.gnd=t.gnd==null||D.gnd==null?t.gnd:D.gnd+(t.gnd-D.gnd)*k;let dh=((t.hdg-D.hdg+540)%360)-180;D.hdg=(D.hdg+dh*k+360)%360}
  {const tv=el._alt.querySelector('.tv');HZ.bw=tv.offsetWidth||0;HZ.bh=tv.offsetHeight||0}const d=HZ.d,w8=typeof K2!=='undefined'&&K2.lw&&grp==='hz'?K2.lw:null,moving=!HZ.rm&&((grp==='hz'||grp==='veh')&&d.spd>1||grp==='space'&&q0.state==='traveling'),fade=now-HZ.fadeAt<600,flash=!!w8&&!HZ.rm;
  if(grp==='space')HZ.G.push([now,ok(f.g)?f.g:0]);while(HZ.G.length&&now-HZ.G[0][0]>10000)HZ.G.shift();
- const cv=el._alt.querySelector('.hzc'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dp=Math.min(2,devicePixelRatio||1),rs=W!==HZ.W||H!==HZ.H;
+ const cv=el._alt.querySelector('.hzc'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dp=Math.min(2,devicePixelRatio||1),rs=W!==HZ.W||H!==HZ.H||cv!==HZ.cv;/* a fullscreen change rebuilds the card: a new canvas needs its size and the card its classes, also at the same W and H */
  const q=f.quantum||{},sig=[mode,w8,Math.round(d.spd*10),Math.round(d.vsi*10),d.gnd==null?'':Math.round(d.gnd*10),d.sea==null?'':Math.round(d.sea),Math.round(d.hdg),q.spool,q.calib,q.dist,q.state,drop,arr,HZ.vs?HZ.vs.k:''].join();
  if(!rs&&!moving&&!fade&&!flash&&grp!=='space'&&sig===HZ.sig)return;HZ.sig=sig;
- const t0=performance.now();if(rs){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);HZ.W=W;HZ.H=H}
+ const t0=performance.now();if(rs){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);HZ.W=W;HZ.H=H;HZ.cv=cv}
  if(!HZ.fam)HZ.fam=getComputedStyle(el._alt.querySelector('.tv .n')).fontFamily;
  const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);if(moving)HZ.dist+=d.spd*dt;
  {const gg=fade&&now-HZ.fadeAt<300?HZ.old:grp;el._alt.classList.toggle('hzsp',gg==='space'||gg==='none');el._alt.classList.toggle('hzveh',gg==='veh')}

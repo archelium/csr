@@ -145,6 +145,17 @@ class SuitColumnTests(unittest.TestCase):
         self.assertNotIn("grid-template-rows:auto", rule)
 
 
+class RebuildTests(unittest.TestCase):
+    def test_a_rebuilt_card_is_drawn_again(self):
+        """toggling fullscreen on the iPad rebuilds the column at the same size: canvas, classes and rows start empty"""
+        import re
+        import sc_slate
+        html = sc_slate.slate_html()
+        self.assertIn("cv!==HZ.cv", html)
+        for b in re.findall(r"function k2[A-Za-z]*Build\(el\)\{.{12}", html):
+            self.assertIn("K2.last={}", b)
+
+
 if __name__ == "__main__":
     unittest.main()
 
