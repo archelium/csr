@@ -28,7 +28,7 @@ def page_actions():
 class PageActionTests(unittest.TestCase):
     def test_every_page_key_is_allowed(self):
         acts = set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS))
-        self.assertEqual(len(acts), 34)
+        self.assertEqual(len(acts), 33)
         self.assertEqual(acts - sc_stats.SLATE_ACTIONS, set())
 
     def test_nothing_else_got_in(self):
@@ -37,7 +37,12 @@ class PageActionTests(unittest.TestCase):
 
     def test_on_and_off_not_toggles(self):
         acts = set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS))
-        self.assertEqual({a for a in acts if "toggle" in a}, {"v_ifcs_toggle_esp"})
+        self.assertEqual({a for a in acts if "toggle" in a}, {"v_ifcs_toggle_esp", "v_ifcs_vector_decoupling_toggle"})
+
+    def test_assists_read_the_setting(self):
+        """proximity assist is enabled without being active, the page showed it as off"""
+        self.assertIn("I[f].enabled", sc_slate_k2p.K2P_JS)
+        self.assertNotIn("I[f].active", sc_slate_k2p.K2P_JS)
 
     def test_server_refuses_what_the_pages_dont_send(self):
         for bad in ("v_power_toggle_shields", "v_weapon_gimbals_state_toggle", "v_ifcs_speed_limiter_up",

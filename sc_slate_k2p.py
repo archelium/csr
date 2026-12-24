@@ -106,7 +106,8 @@ K2P_JS = r"""
 /* settings: [id, title, read, [[label, value, action], ...]]. One action per value, ESP has its toggle */
 const PGW=(f)=>()=>MODEL.gimbalsLocked==null?null:!!(MODEL.weaponSettings||{})[f];
 const PGP=(f)=>()=>MODEL.pwrBlk?(MODEL.power||{})[f]===true:null;
-const PGI=(f,inv)=>()=>{const I=MODEL.ifcs||{};if(!Object.keys(I).length)return null;const v=!!(I[f]&&I[f].active);return inv?!v:v};
+/* enabled is the setting. active only says it is working right now (proximity assist: near something, engines on) */
+const PGI=(f,inv)=>()=>{const I=MODEL.ifcs||{};if(!Object.keys(I).length)return null;const v=!!(I[f]&&I[f].enabled);return inv?!v:v};
 const PGK={};
 [['gim','GIMBALS',PGW('gimbals_locked'),[['LOCKED',true,'v_weapon_gimbals_state_set_locked'],['FREE',false,'v_weapon_gimbals_state_set_unlocked']]],
  ['stg','STAGGERED FIRE',PGW('staggered_fire'),[['ON',true,'v_weapon_staggered_fire_on'],['OFF',false,'v_weapon_staggered_fire_off']]],
@@ -119,7 +120,8 @@ const PGK={};
  ['en','ENGINES',PGP('engines'),[['ON',true,'v_power_set_thrusters_on'],['OFF',false,'v_power_set_thrusters_off']]],
  ['sh','SHIELDS',PGP('shield_generators'),[['ON',true,'v_power_set_shields_on'],['OFF',false,'v_power_set_shields_off']]],
  ['wp','WEAPONS',PGP('weapons'),[['ON',true,'v_power_set_weapons_on'],['OFF',false,'v_power_set_weapons_off']]],
- ['dc','DECOUPLED',PGI('ifcs_coupled',1),[['ON',true,'v_ifcs_vector_decoupling_on'],['OFF',false,'v_ifcs_vector_decoupling_off']]],
+ /* the game takes _decoupling_on/_off and does nothing (Zeus, 2026-12-25). The toggle works, pgTap only sends it when the state differs */
+ ['dc','DECOUPLED',PGI('ifcs_coupled',1),[['ON',true,'v_ifcs_vector_decoupling_toggle'],['OFF',false,'v_ifcs_vector_decoupling_toggle']]],
  ['gs','G-SAFE',PGI('ifcs_g_safe'),[['ON',true,'v_ifcs_gsafe_on'],['OFF',false,'v_ifcs_gsafe_off']]],
  ['esp','ESP',PGI('ifcs_esp'),[['TOGGLE',null,'v_ifcs_toggle_esp']]],
  ['px','PROXIMITY ASSIST',PGI('ifcs_proximity_assist'),[['ON',true,'v_ifcs_proximity_assist_on'],['OFF',false,'v_ifcs_proximity_assist_off']]],
