@@ -1,0 +1,121 @@
+"""Kestrel redesign model (sc_slate_k2.K2_MODEL_JS) runs in Node: alert levels, order, cards, systems knocked out."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import sc_slate_k2  # noqa: E402
+
+NODE = shutil.which("node")
+FIX = os.path.join(ROOT, "tests", "fixtures", "telemetry", "power_changes.json")
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class K2Tests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._td = tempfile.TemporaryDirectory()
+        with open(os.path.join(cls._td.name, "k.js"), "w", encoding="utf-8") as fh:
+            fh.write(sc_slate_k2.K2_MODEL_JS)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._td.cleanup()
+
+    def js(self, body):
+        src = "const K=require('./k.js');process.stdout.write(JSON.stringify((()=>{" + body + "})()))"
+        r = subprocess.run([NODE, "-e", src], cwd=self._td.name, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_levels_with_hysteresis(self):
+        got = self.js("const R=K.K2_RULES.hull;let p=0,o=[];for(const v of [80,70,60,35,30,38,41,72,76]){p=K.k2Level(R,v,p);o.push(p)}return o")
+        self.assertEqual(got, [0, 1, 1, 2, 2, 2, 1, 1, 0])
+
+    def test_missing_value_is_no_alert(self):
+        self.assertEqual(self.js("return [K.k2Level(K.K2_RULES.h2,null,0),K.k2Level(K.K2_RULES.h2,NaN,2)]"), [0, 0])
+
+    def test_combat_order_quiet_and_two_cards(self):
+        got = self.js("const r=K.k2Step(null,{seat:'pilot',combat:true,hull:20,shields:10,hp:100,water:10,food:10,h2:5,qt:5,sysDown:1},0);"
+                      "return [r.ctx,r.order,r.cards,r.chips,r.more,r.quiet]")
+        self.assertEqual(got[0], "combat")
+        self.assertEqual(got[1][:3], ["hull", "sys", "shields"])
+        self.assertEqual(got[2], ["hull", "sys"])
+        self.assertEqual(got[3], ["hull", "sys", "shields"])
+        self.assertEqual(got[4], len(got[1]) - 3)
+        self.assertEqual(sorted(got[5]), ["food", "qt", "water"])
+
+    def test_calm_flight_food_card(self):
+        got = self.js("const r=K.k2Step(null,{seat:'pilot',combat:false,hull:100,food:12,water:80,h2:70,qt:90},0);return [r.ctx,r.cards,r.lv]")
+        self.assertEqual(got, ["calm", ["food"], {"food": 2}])
+
+    def test_shields_off_in_nav_give_no_alert(self):
+        got = self.js("return K.k2Step(null,{seat:'pilot',combat:false,hull:100,shields:0,shieldsOff:true},0).lv")
+        self.assertEqual(got, {})
+
+    def test_on_foot_ignores_ship_values(self):
+        got = self.js("return K.k2Step(null,{seat:'foot',hull:5,h2:1,hp:25,o2:100,breathable:true},0).cards")
+        self.assertEqual(got, ["hp"])
+
+    def test_oxygen_grows_on_a_drop_without_air(self):
+        got = self.js("let S=null,r;for(let t=0;t<=30;t++){r=K.k2Step(S,{seat:'eva',o2:100-t*0.1,breathable:false},t*1000);S=r.state}"
+                      "const a=r.lv.o2;S=null;for(let t=0;t<=30;t++){r=K.k2Step(S,{seat:'eva',o2:100-t*0.1,breathable:true},t*1000);S=r.state}return [a,r.lv.o2||0]")
+        self.assertEqual(got, [1, 0])
+
+    def test_heart_rate_needs_ten_seconds(self):
+        got = self.js("let S=null,o=[];for(let t=0;t<=12;t+=3){const r=K.k2Step(S,{seat:'foot',hr:175},t*1000);S=r.state;o.push(r.lv.hr||0)}return o")
+        self.assertEqual(got, [0, 0, 0, 0, 2])
+
+    def test_dismissed_card_returns_after_ten_more_points(self):
+        got = self.js("let r=K.k2Step(null,{seat:'pilot',combat:true,hull:30},0);K.k2Dismiss(r.state,'hull',30);"
+                      "const a=K.k2Step(r.state,{seat:'pilot',combat:true,hull:26},1000).cards;const b=K.k2Step(r.state,{seat:'pilot',combat:true,hull:19},2000).cards;return [a,b]")
+        self.assertEqual(got, [[], ["hull"]])
+
+    def test_card_text_only_backed_values(self):
+        got = self.js("return [K.k2CardText('qt',8,-0.01),K.k2CardText('hull',30,-2.34),K.k2CardText('food',14,-28/3600),"
+                      "K.k2CardText('sys',2,null,{sysList:'shields, weapons',sysSec:7}),K.k2CardText('h2',8,null)]")
+        self.assertEqual(got, ["", "−2.3 %/s", "about 30 min left", "shields, weapons · 7 s · possible distortion", ""])
+
+    def test_systems_knocked_out_after_a_hit(self):
+        got = self.js("const on={powerplants:true,engines:true,shield_generators:true,shield_emitters:true,weapons:true};let S=null,r;"
+                      "r=K.k2Sys(S,{power:on,ann:{},master:'SCM'},0);S=r.state;r=K.k2Sys(S,{power:on,ann:{},hit:true,master:'SCM'},1000);S=r.state;"
+                      "const off=Object.assign({},on);delete off.shield_generators;delete off.weapons;"
+                      "r=K.k2Sys(S,{power:off,ann:{},master:'SCM'},3000);S=r.state;const a=[r.down,r.sec];"
+                      "r=K.k2Sys(S,{power:off,ann:{},master:'SCM'},9000);S=r.state;const b=r.sec;"
+                      "r=K.k2Sys(S,{power:on,ann:{},master:'SCM'},10000);return [a,b,r.down]")
+        self.assertEqual(got, [[["shields", "weapons"], 1], 6, []])
+
+    def test_systems_silent_without_hit_or_on_nav_switch(self):
+        got = self.js("const on={powerplants:true,shield_generators:true,shield_emitters:true,weapons:true};let S=null,r;"
+                      "r=K.k2Sys(S,{power:on,master:'SCM'},0);S=r.state;r=K.k2Sys(S,{power:on,hit:true,master:'SCM'},1000);S=r.state;"
+                      "const nav={powerplants:true,weapons:true};r=K.k2Sys(S,{power:nav,master:'NAV'},2000);const a=r.down;"
+                      "S=null;r=K.k2Sys(S,{power:on,master:'SCM'},0);S=r.state;r=K.k2Sys(S,{power:{powerplants:true},master:'SCM'},9000);return [a,r.down]")
+        self.assertEqual(got, [[], []])
+
+    def test_systems_silent_on_every_recorded_power_loss(self):
+        shutil.copy(FIX, os.path.join(self._td.name, "fx.json"))
+        got = self.js("const F=require('./fx.json');const code={n:'ok',o:'off',m:'min',M:'maj','-':null};let out=[],drops=0;"
+                      "for(const rec of F.recs){let S=null,prev=null;for(const [t,bits,an,m,landed] of rec.rows){"
+                      "const power={};F.groups.forEach((g,i)=>{if(bits&(1<<i))power[g]=true});const ann={};F.ann.forEach((a,i)=>{const c=code[an[i]];if(c)ann[a]=c});"
+                      "if(prev!=null&&(prev&~bits))drops++;prev=bits;"
+                      "const r=K.k2Sys(S,{power,ann,hit:ann.hit==='maj',master:m==='-'?null:m,landed:!!landed},t*1000);S=r.state;"
+                      "if(r.down.length)out.push([rec.file,t,r.down])}}return [drops,out]")
+        self.assertGreater(got[0], 60)
+        self.assertEqual(got[1], [])
+
+    def test_gauge_helpers(self):
+        got = self.js("return [K.k2SpeedF(145,145,315,950),K.k2SpeedF(315,145,315,950),K.k2SpeedF(2000,145,315,950),K.k2SpeedF(null,145,315,950),"
+                      "[0.2,3,12,40,-25].map(K.k2Chevrons),[K.k2Vsi(4.12),K.k2Vsi(-0.3),K.k2Vsi(-22),K.k2Vsi(10,true),K.k2Vsi(null)],"
+                      "[K.k2Ladder(600),K.k2Ladder(250),K.k2Ladder(null)],[100,74,49,24].map(K.k2Wear),"
+                      "[K.k2Gun(['a','S5',true,true]),K.k2Gun(['a','S5',true,false]),K.k2Gun(['a','S5',false,false])]]")
+        self.assertEqual(got, [0.35, 0.6, 1, 0, [0, 1, 2, 3, 3], ["+4.1", "0", "−22", "+10.0", "—"],
+                               [None, 0.5, None], [0, 1, 2, 3], ["ready", "wait", "down"]])
+
+
+if __name__ == "__main__":
+    unittest.main()
