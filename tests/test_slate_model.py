@@ -71,6 +71,18 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(st, {"class_name": "A", "health": 0.5, "doors": {"open_state": "OPEN"},
                               "flight": {"instruments": {"speed": 7}, "settings": {"esp": {}}}})
 
+    def test_standing_still_is_speed_0(self):
+        """the game leaves a speed of 0 out. Unknown would flip the horizon card to NO FLIGHT DATA and back"""
+        def speed(ins, **st):
+            v = dict({"class_name": "MRAI_Pulse", "flight": {"instruments": ins}}, **st)
+            m = self.run_model({"state": "live", "snapshot": {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}},
+                                                              "vehicle": {"state": v}}})
+            return (m.get("model") or m)["flight"]["speed"]
+        self.assertEqual(speed({"radar_altitude": 1.3, "boost": {"reserves": 1}}), 0)
+        self.assertEqual(speed({"speed": 0.4}), 0.4)
+        self.assertIsNone(speed({}))
+        self.assertIsNone(speed({"boost": {}}, quantum_travel={"state": "TRAVELING"}))
+
     def test_master_mode_from_annunciators(self):
         def snap(**ann):
             return {"actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}},

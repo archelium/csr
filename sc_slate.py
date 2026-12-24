@@ -114,7 +114,7 @@ function slateModel(payload, ship){
   const doors = veh && veh.doors ? veh.doors : null;
   const o2 = gauge(vit.oxygen);
   // the game leaves out zeros and false: a field missing from a block that was sent is 0 / false
-  const hasVit = Object.keys(vit).length > 0, hasEnv = Object.keys(env).length > 0;
+  const hasIns = Object.keys(ins).length > 0, hasVit = Object.keys(vit).length > 0, hasEnv = Object.keys(env).length > 0;
   const z = (v, has) => num(v) != null ? num(v) : has ? 0 : null;
   return {
     live: live,
@@ -134,7 +134,8 @@ function slateModel(payload, ship){
       // no vehicle block (Cyclone, 5.0): the seat's name tells which one, everything else stays unknown
       : inSeat && payload.seatShip ? {cls: payload.seatShip, name: payload.seatShip, type: null, maker: null, lights: null,
                                       doorsOpen: null, doorsLocked: null, noData: true} : null,
-    flight: {speed: qst === 'traveling' ? null : num(ins.speed), alt: big(ins.altitude), radarAlt: big(ins.radar_altitude),
+    // standing still sends no speed: with an instruments block that is 0, not unknown
+    flight: {speed: qst === 'traveling' ? null : z(ins.speed, hasIns), alt: big(ins.altitude), radarAlt: big(ins.radar_altitude),
              vsi: num(ins.vertical_speed_indicator), density: num(ins.atmospheric_density),
              // g_meter without "current" is 0 g (proto3 drops zeros). A max over 50 is junk.
              heading: num(ins.heading), g: ins.g_meter ? (num(ins.g_meter.current) == null ? 0 : num(ins.g_meter.current)) : null,
