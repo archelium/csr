@@ -185,6 +185,9 @@ def main():
             elif p.path == "/frame":
                 held["name"] = urllib.parse.parse_qs(p.query).get("name", [held["name"]])[0]
                 self._send(200, json.dumps({"frame": held["name"]}))
+            elif p.path == "/shift_check.js":
+                with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "shift_check.js"), encoding="utf-8") as fh:
+                    self._send(200, fh.read(), "text/javascript; charset=utf-8")
             elif p.path == "/slate_audit.js":
                 with open(os.path.join(HERE, "tools", "slate_audit.js"), encoding="utf-8") as fh:
                     self._send(200, fh.read(), "text/javascript; charset=utf-8")

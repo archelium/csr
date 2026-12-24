@@ -2612,6 +2612,7 @@ function phoneRender(){applyShip();
  const pp=el.querySelector('#phMapPin'); if(pp)pp.onclick=()=>{pinMap=true;render()}; const pb2=el.querySelector('#phDmgBack'); if(pb2)pb2.onclick=()=>{pinMap=false;render()};
  el.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>document.querySelector(`#bezel .osb[data-p="${x.dataset.go}"]`).click());
  el.querySelectorAll('.phdeck').forEach(bindDeck);
+ if(window.phAirPlace)phAirPlace(); /* the air strip back in the same frame, or the page jumps by its height */
  fig();
 }
 $('#moreBtn').onclick=()=>{let sh=$('#moreSheet');if(sh){sh.remove();return}sh=document.createElement('div');sh.id='moreSheet';sh.className='panel cut';
@@ -3648,10 +3649,11 @@ function phone(){const g=document.querySelector('#app.phone .phglance');const id
  if(!g){const o=document.getElementById(id);if(o)o.remove();const o2=document.getElementById('phHr');if(o2)o2.remove();return}
  const M=MODEL,cab=!!M.env.cabin,br=M.env.breathable==null?(seat==='eva'?false:null):M.env.breathable!==false,pr=M.vitals.pressure;
  let mk=document.getElementById('phAirMk');if(!mk){mk=document.createElement('div');mk.id='phAirMk';}
- if(mk.parentNode!==g.parentNode||mk.nextSibling!==g)g.parentNode.insertBefore(mk,g);
+ if(g.parentNode.firstElementChild!==mk)g.parentNode.prepend(mk);
  const show=!cab||br===false||airState('probe',br,pr,performance.now())[0]!=='ok';
  mk.style.cssText=show?'height:30px;margin:0 0 6px':'height:0;margin:0';
  band(id,show?mk:null,br,pr,cab?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow}</span>`:''),cab)}
+window.phAirPlace=phone;
 function frame(){requestAnimationFrame(frame);try{if(typeof MODEL==='undefined')return;
  const M=MODEL,v=M.vitals,e=M.env,eva=seat==='eva';
  const breath=e.breathable==null?(eva?false:null):e.breathable!==false;
