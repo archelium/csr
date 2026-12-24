@@ -150,6 +150,11 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   climb rate caret, radar height bar and a ground grid that moves with you. PULL UP, SINK RATE and GEAR show across it.
   In space it shows the quantum drive or G over the last 10 s. Speed is shorter, the CLIMB card is gone, G shares a row
   with the gear.
+- **Quantum in the horizon card.** Spool and calibration rings with the reticle closing in, READY TO JUMP, the jump with time
+  left, distance and percent, DROPPED OUT with how far it got, cooldown after arriving. The hologram drops its rings while the
+  flight column shows them.
+- **Ground vehicles and hover bikes** show the vehicle's own model from the side on the slope, with climb or descent, slope and
+  top speed.
 - **A single warning card fills the dock.** Bigger number, the text beside it. Two cards still share it.
 - **Kestrel redesign.** Speed, height and climb are bigger and easier to read. Speed has an arc with
   the SCM, BST and NAV zones, height a ladder that brings the ship down under 500 m, climb chevrons.

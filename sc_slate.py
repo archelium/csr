@@ -1838,20 +1838,8 @@ let filter='all';
 
 /* ---- threat strip ---- */
 const PART={h:'HEAD',t:'TORSO',la:'LEFT ARM',ra:'RIGHT ARM',ll:'LEFT LEG',rl:'RIGHT LEG'};
-function vitalChips(){const v=VIT(), out=[];
- if(Date.now()<DOWNUNTIL)out.push(['r','DOWNED']);
- if(v.hp<60)out.push([v.hp<40?'r':'a','HEALTH '+v.hp+'%']);
- if(seat==='eva'&&v.o2<40)out.push([v.o2<25?'r':'a','O₂ '+v.o2+'%']);
- const inj=INJ(), rank={sev:2,mod:1}, worst=Object.entries(inj).filter(([k,l])=>rank[l]).sort((a,b)=>rank[b[1]]-rank[a[1]])[0];
- if(worst){const more=Object.values(inj).filter(l=>rank[l]).length-1;out.push([worst[1]==='sev'?'r':'a','INJURED · '+(phone?PART[worst[0]].replace('LEFT ','L ').replace('RIGHT ','R '):PART[worst[0]])+(more?' +'+more:'')])}
- if(foot){const T=suitTempState(); if(!T.ok)out.push(['r',(T.cold?'TOO COLD ':'TOO HOT ')+outT+' °C'])}
- if(v.water<20)out.push(['a','WATER '+v.water+'%']);
- if(v.intox>0)out.push(['a','INTOXICATED '+v.intox]);
- if(v.food<20)out.push(['a','FOOD '+v.food+'%']);
- out.sort((x,y)=>(x[0]==='r'?0:1)-(y[0]==='r'?0:1));
- const lim=phone?(combat?1:2):(app.classList.contains('portrait')?3:5), shown=out.slice(0,lim), rest=out.slice(lim);
- const sh=t=>t.replace('INJURED · ','INJ ').replace('HEALTH ','HP ').replace('TOO COLD ','COLD ').replace('TOO HOT ','HOT ');
- return shown.map(([c,t])=>`<span class="chip v ${c}" data-vgo="you" data-short="${sh(t)}">${t}</span>`).join('')+(rest.length?`<span class="chip v ${rest.some(r=>r[0]==='r')?'r':'a'}" data-vgo="you">+${rest.length}</span>`:'')}
+/* vitalChips is sc_slate_k2's (top-bar chips from the alert model) */
+function vitalChips(){return ''}
 function fitThreat(){const el=document.querySelector('#threat');if(!el||!el.clientWidth)return;const over=()=>el.scrollWidth>el.clientWidth+1||[...el.children].some(c=>c.tagName==='SPAN'&&c.offsetParent&&c.scrollWidth>c.clientWidth);
  el.querySelectorAll('[data-full]').forEach(x=>{x.textContent=x.dataset.full;delete x.dataset.full});el.querySelectorAll('.zn,.zsep,.long').forEach(x=>x.style.display='');
  if(!over())return;el.querySelectorAll('.long').forEach(x=>x.style.display='none');
@@ -3355,7 +3343,8 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
   for(let d=0;d<360;d+=10){const t=d*Math.PI/180,p1=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),r2=R*(d%30?1.04:1.08),p2=P0([Math.sin(t)*r2,fl,Math.cos(t)*r2]);gb.strokeStyle=`rgba(${cs},${d%90?.35:.8})`;gb.lineWidth=d%90?1:1.6;gb.beginPath();gb.moveTo(p1[0],p1[1]);gb.lineTo(p2[0],p2[1]);gb.stroke()}
   gb.font='700 11px Bahnschrift,"Segoe UI",sans-serif';gb.textAlign='center';(mini?[['N',0]]:[['N',0],['E',90],['S',180],['W',270]]).forEach(([l,d])=>{const t=d*Math.PI/180,q=P0([Math.sin(t)*R*1.17,fl,Math.cos(t)*R*1.17]);gb.fillStyle=l==='N'?'#eafcff':`rgba(${cs},.75)`;gb.fillText(l,q[0],q[1]+4)});
   if(hdg!=null){const t=hdg*Math.PI/180,q=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),q2=P0([Math.sin(t)*R*.86,fl,Math.cos(t)*R*.86]);gb.strokeStyle='#eafcff';gb.lineWidth=2.5;gb.beginPath();gb.moveTo(q[0],q[1]);gb.lineTo(q2[0],q2[1]);gb.stroke();gb.fillStyle='#eafcff';gb.beginPath();gb.arc(q[0],q[1],3.5,0,7);gb.fill()}
-  const qr=qt.r;if(qr){const ring=(rr,f,col,lw)=>{if(f<=0)return;gb.strokeStyle=col;gb.lineWidth=lw;gb.beginPath();for(let i=0;i<=Math.round(64*Math.min(1,f));i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*rr,fl,Math.cos(t)*R*rr]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke()};
+  /* the flight column's horizon card shows the quantum drive: no rings or streaks here while it is on screen */
+  const k2f=document.getElementById('k2f'),qr=k2f&&k2f.getClientRects().length?null:qt.r;if(qr){const ring=(rr,f,col,lw)=>{if(f<=0)return;gb.strokeStyle=col;gb.lineWidth=lw;gb.beginPath();for(let i=0;i<=Math.round(64*Math.min(1,f));i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*rr,fl,Math.cos(t)*R*rr]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke()};
    if(qr.k==='travel'||qr.k==='align')ring(.9,1,'rgba(177,140,255,.95)',mini?4:7);else{const ok=qr.k==='ready',lw=mini?4:7;
     /* outer: spool, inner: calibration. A faint full track shows a ring that hasn't started */
     ring(.9,1,'rgba(177,140,255,.14)',lw);ring(.76,1,'rgba(91,209,230,.12)',lw*.8);ring(.9,qt.spool,ok?'rgba(91,230,154,.95)':'rgba(177,140,255,.95)',lw);ring(.76,qt.calib,ok?'rgba(91,230,154,.95)':'rgba(91,209,230,.95)',lw*.8)}
