@@ -1089,6 +1089,20 @@ def _slate_log_path():
 
 
 _SLATE_NAMES = {}
+_SLATE_GEAR = {}
+
+
+def _slate_gear(items):
+    """{class: [slot, weight, temp min, temp max, radiation, carry]} for the worn pieces
+    (sc_gear_game.json, built from the game files)."""
+    if not _SLATE_GEAR:
+        try:
+            with open(os.path.join(resource_dir(), "sc_gear_game.json"), encoding="utf-8") as fh:
+                _SLATE_GEAR.update(json.load(fh).get("gear") or {})
+        except (OSError, ValueError, AttributeError):
+            pass
+    low = {str(i or "").lower() for i in items}
+    return {c: _SLATE_GEAR[c] for c in low if c in _SLATE_GEAR}
 
 
 def _slate_gun_names(snapshot, items=()):
@@ -1126,6 +1140,7 @@ def live_payload(live, sv=None):
     except Exception:
         data["log"] = None
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
+    data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))

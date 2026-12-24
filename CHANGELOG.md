@@ -114,6 +114,13 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 
 ## [Unreleased]
 
+### Added
+- **Connection panel on Kestrel's SYS page.** Ping, lost packets, server FPS and your own FPS, with a
+  5-minute ping graph. It tells a slow server from a bad connection. Needs **Game Telemetry Debug
+  Info** in the game options.
+- **Radiation judged by your suit.** Warnings follow what your armor can clear. Kestrel estimates how
+  long until the suit is full.
+
 ### Changed
 - **Flight numbers update about 20 times a second,** up from 4. Speed, both heights, climb, G,
   heading, fuel, hull and shields. That's every update the game sends.
@@ -122,6 +129,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   they count from where you dropped out.
 
 ### Fixed
+- **SHIP LOST alerts had the heading MISSIONS.**
+- **Suit ratings for all armor.** Temperature and radiation ratings were blank for most pieces.
 - **Two heights in the altitude box.** SEA is above the planet's zero level, GND is above the
   terrain. The ship's radar reads GND under 500 m.
 - **Kestrel kept missions after a relog.** Leaving to the menu drops your open missions, but

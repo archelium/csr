@@ -39,7 +39,7 @@ version_info = VSVersionInfo(
 )
 
 datas = []
-for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_place_names.json", "sc_xparrow.json", "sc_fonts_embed.css", "sc_ship_meshes.bin", "sc_ships_game.json"):
+for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_place_names.json", "sc_xparrow.json", "sc_fonts_embed.css", "sc_ship_meshes.bin", "sc_ships_game.json", "sc_gear_game.json"):
     if os.path.isfile(f):
         datas.append((f, "."))
 

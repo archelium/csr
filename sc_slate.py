@@ -161,6 +161,7 @@ function slateModel(payload, ship){
     // in any seat the game reports the cockpit or cabin, even in a one-seat fighter in space
     env: {cabin: inSeat, temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
           breathable: hasEnv ? !!env.breathable_atmosphere : null},
+    net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
     wallet: num(ast.uec_balance),
     events: ev,
     log: payload.log || emptyLog,
@@ -808,6 +809,12 @@ main{overflow-x:hidden}
 #app:not(.portrait):not(.phone) #page-sys>.two{grid-column:1;grid-row:1;grid-template-columns:1fr!important}
 #app:not(.portrait):not(.phone) #page-sys>.sysweap{grid-column:1;grid-row:2}
 #app:not(.portrait):not(.phone) #page-sys>.syspanel{grid-column:2;grid-row:1/4}
+#netPanel{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.netg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px;margin-top:8px}
+.netg .ek{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.netg .ek b{color:var(--hi)}.netg .ek b.bad{color:#ff8a94}.netg .ek b.warn{color:var(--a)}
+.netg small{font-size:.62em;color:var(--dim);font-weight:400}
+.netp{display:flex;align-items:center;gap:8px;margin-top:8px}.netp svg{flex:1;height:34px;min-width:0}
 #app:not(.portrait):not(.phone) #page-sys>.setpanel{grid-column:1;grid-row:3}
 #wlist .row{flex-wrap:wrap;row-gap:4px}#wlist .row .r{margin-left:auto}#wlist .gdots{flex-wrap:wrap;min-width:0}
 #app:not(.portrait):not(.phone).gunner #page-sys>.syspanel{grid-row:1/4}
@@ -1530,6 +1537,7 @@ SLATE_BODY = r"""
     <div class="ph" id="sysHead">SYSTEMS</div>
     <div class="sysgrid" id="sysgrid"></div>
     <div class="unit" id="sysNote" style="margin-top:8px"></div>
+    <div id="netPanel"></div>
    </div>
    <div class="panel cut pilotonly setpanel">
     <div class="ph">SETTINGS<span class="r">from the game · change them in game</span></div>
@@ -1726,10 +1734,11 @@ function suitHud(){const el=document.getElementById('suitsvg');if(!el||!el.getCl
  // status
  const Y3=548+3*GP;o+=NS('line',{x1:6,y1:Y3,x2:294,y2:Y3,stroke:C.line})+T(6,Y3+16,'STATUS',{a:'start',s:9,ls:'.16em'});
  const helm=E.breath===false||(E.press!=null&&E.press<.5)||!tin;
+ const RX=radNow();
  const L=[[E.breath==null?'AIR —':E.breath?'AIR OK':'AIR NONE',E.breath==null?'o':E.breath?'g':'r'],[helm?'HELMET ON':'HELMET OFF',helm?(eva?'g':'a'):'o'],[E.temp==null||R.tmin==null?'TEMP —':tin?'TEMP OK':E.temp<R.tmin?'TOO COLD':'TOO HOT',E.temp==null||R.tmin==null?'o':tin?'g':'r'],
-  [isNaN(v.rad)?'RAD —':v.rad>1?'RAD HIGH':'RAD OK',isNaN(v.rad)?'o':v.rad>1?'a':'g'],[isNaN(v.intox)?'INTOX —':v.intox?'INTOX '+v.intox:'SOBER',isNaN(v.intox)?'o':v.intox?'a':'o'],[eva?'EVA':'ON FOOT',eva?'a':'g']];
+  [isNaN(v.rad)?'RAD —':RX.lv==='bad'||RX.lv==='warn'?'RAD HIGH':'RAD OK',isNaN(v.rad)?'o':RX.lv==='bad'?'r':RX.lv==='warn'?'a':'g'],[isNaN(v.intox)?'INTOX —':v.intox?'INTOX '+v.intox:'SOBER',isNaN(v.intox)?'o':v.intox?'a':'o'],[eva?'EVA':'ON FOOT',eva?'a':'g']];
  L.forEach((l,i)=>{o+=lamp(6+(i%3)*98,Y3+24+Math.floor(i/3)*25,90,l[0],l[1])});
- o+=box(6,Y3+80,140,'RADIATION',fu(v.rad,1),'REM/s',v.rad>1?C.a:isNaN(v.rad)?C.mute:C.hi,{v:isNaN(v.rad)?null:fr(v.rad,0,10),z:[[0,.5,'#12404d'],[.5,.8,'#3a2e10'],[.8,1,'#4a1018']]})
+ o+=box(6,Y3+80,140,'RADIATION',fu(v.rad,1),RX.S.frac>0?'suit ~'+Math.round(RX.S.frac*100)+'% full':'REM/s'+(RX.scrub?' · clears '+Math.round(RX.scrub):''),radCol(RX),{v:isNaN(v.rad)?null:fr(v.rad,0,RX.max),z:radZones('#12404d','#3a2e10','#4a1018')})
   +box(152,Y3+80,142,'INTOX',isNaN(v.intox)?'—':v.intox,'level',v.intox?C.a:isNaN(v.intox)?C.mute:C.hi,{v:isNaN(v.intox)?null:fr(v.intox,0,5),z:[[0,.4,'#12404d'],[.4,1,'#3a2e10']]});
  // wallet: uec_balance from the actor state
  const Y4=724+4*GP;o+=NS('line',{x1:6,y1:Y4,x2:294,y2:Y4,stroke:C.line})+T(6,Y4+16,'WALLET',{a:'start',s:9,ls:'.16em'})+T(294,Y4+16,'live',{a:'end',s:9,f:C.g});
@@ -1758,14 +1767,14 @@ function vitBox(k,o={}){const v=VIT(),fr=(x,a,b)=>(x-a)/(b-a),eva=seat==='eva';
   case 'water':return vbox('WATER',v.water,'%',cOf(v.water,20,45),v.water/100,[[0,.2,ZR],[.2,.45,ZA],[.45,1,ZT]]);
   case 'temp':return vbox('BODY',v.temp,'°C',v.temp<35.5||v.temp>38.5?'#ffb347':'#eafcff',fr(v.temp,34,40),[[0,.25,ZA],[.25,.75,ZT],[.75,1,ZR]]);
   case 'hr':return vbox('HEART',v.hr,'bpm',v.hr>140?'#ff5468':v.hr>110?'#ffb347':'#eafcff',fr(v.hr,40,180),[[0,.43,ZT],[.43,.71,ZA],[.71,1,ZR]]);
-  case 'rad':return vbox('RADIATION',fu(v.rad,1),'REM/s',v.rad>5?'#ff5468':v.rad>1?'#ffb347':'#eafcff',v.rad/10,[[0,.1,ZT],[.1,.5,ZA],[.5,1,ZR]]);
+  case 'rad':return vbox('RADIATION',fu(v.rad,1),'REM/s',radCol(radNow()),Math.min(1,v.rad/radNow().max),radZones(ZT,ZA,ZR));
   case 'air':return vbox('AIR',v.air==null?'—':v.air?'OK':'NONE','',v.air==null?'#5f8a96':v.air?'#5be69a':'#ff5468',null,[[0,1,v.air?'#1d5a3b':v.air==null?ZT:ZR]]);
   case 'intox':return vbox('INTOX',v.intox,'level',v.intox?'#ffb347':'#eafcff',v.intox/5,[[0,.4,ZT],[.4,1,ZA]]);
  }}
 function rings(){
  const v=VIT();
  const mini=ring('v-hp','HEALTH',v.hp/100,v.hp+'%',lvl(v.hp))+ring('v-o2','OXYGEN',v.o2/100,v.o2+'%','#5bd1e6')+ring('v-food','FOOD',v.food/100,v.food+'%',lvl(v.food))+ring('v-water','WATER',v.water/100,v.water+'%',lvl(v.water));
- const full=mini+ring('v-temp','BODY',(v.temp-30)/12,v.temp+' °C','#5bd1e6')+ring('v-pulse','HEART',(v.hr-40)/140,v.hr+' bpm',(hrBand(v.hr)||[0,0,0,'#5bd1e6'])[3],'pulse')+ring('v-rad','RAD RATE',v.rad/10,v.rad.toFixed(1),'#5be69a')+ring('v-air','AIR',v.air?1:0,v.air?'OK':'NONE',v.air?'#5be69a':'#ff5468');
+ const full=mini+ring('v-temp','BODY',(v.temp-30)/12,v.temp+' °C','#5bd1e6')+ring('v-pulse','HEART',(v.hr-40)/140,v.hr+' bpm',(hrBand(v.hr)||[0,0,0,'#5bd1e6'])[3],'pulse')+ring('v-rad','RAD RATE',Math.min(1,v.rad/radNow().max),v.rad.toFixed(1),v.rad>0?radCol(radNow()):'#5be69a')+ring('v-air','AIR',v.air?1:0,v.air?'OK':'NONE',v.air?'#5be69a':'#ff5468');
  $$('[data-rings="mini"]').forEach(e=>e.innerHTML=mini);
  const boxes=`<div class="vgrid">${['hp','o2','food','water','temp','hr','rad','air','intox'].map(k=>vitBox(k)).join('')}</div>`;
  $$('[data-rings="full"]').forEach(e=>e.innerHTML=boxes);
@@ -1901,7 +1910,8 @@ const NTYPE={party:['i-party','Party invite','"Party Invite Received"','You have
  money:['i-pay','Money offered','"wants to send you … UEC"','has sent you']};
 const needs=[];
 /* feed groups and the notification kinds that feed them */
-const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96']};
+const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96'],
+ 'SHIP LOST':['SHIP LOST','#ff5468'],CONNECTION:['CONNECTION','#ffb347'],RADIATION:['RADIATION','#ff5468']};
 const OLDCAT={cbt:'alert',pay:'money',soc:'people'};
 /* [time, icon, group, text, new, sub, flags] flags: aw = aUEC award (merges), chan = comms channel (SHIP only), bp = blueprint */
 let feed=[];
@@ -2133,7 +2143,7 @@ function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientR
   +box(104,YO+24,92,'PRESS',fu(E.press,2),'atm',E.press==null?C.mute:E.press<.5?C.r:C.hi,{v:E.press==null?null:fr(E.press,0,2),z:[[0,.25,'#4a1018'],[.25,1,'#12404d']]});
  const lb=(x,y,t,c,lit)=>`<rect x="${x}" y="${y}" width="90" height="19" fill="${lit?c+'33':'#0a161b'}" stroke="${lit?c:C.line}" ${lit?glow(c):''}/>`+T(x+45,y+13.5,t,{f:lit?c:C.mute,s:9,w:700,ls:'.12em'});
  const CAB=!!MODEL.env.cabin;
- o+=lb(204,YO+24,E.breath==null?'AIR —':E.breath?'AIR OK':'NO AIR',E.breath==null?C.mute:E.breath?C.g:C.r,E.breath!=null)+lb(204,YO+46,CAB&&vcl!=='bad'?'SEE ON FOOT':vcl==='ok'?'HELMET OFF OK':'HELMET ON',CAB&&vcl!=='bad'?C.mute:vcl==='ok'?C.g:vcl==='warn'?C.a:C.r,!(CAB&&vcl!=='bad'))+lb(204,YO+68,E.rad>.5?'RADIATION':'RAD',E.rad>.5?C.r:C.g,E.rad>.5)+(CAB?'':T(249,YO+102,fu(E.grav,1,' g'),{s:9}));
+ o+=lb(204,YO+24,E.breath==null?'AIR —':E.breath?'AIR OK':'NO AIR',E.breath==null?C.mute:E.breath?C.g:C.r,E.breath!=null)+lb(204,YO+46,CAB&&vcl!=='bad'?'SEE ON FOOT':vcl==='ok'?'HELMET OFF OK':'HELMET ON',CAB&&vcl!=='bad'?C.mute:vcl==='ok'?C.g:vcl==='warn'?C.a:C.r,!(CAB&&vcl!=='bad'))+(X=>{const h=X.lv==='bad'||X.lv==='warn';return lb(204,YO+68,h?'RADIATION':'RAD',X.lv==='bad'?C.r:h?C.a:C.g,h)})(radNow())+(CAB?'':T(249,YO+102,fu(E.grav,1,' g'),{s:9}));
  o+=`<title>${vtx}</title>`;
  el.innerHTML=o}
 /* combat view: on with a missile lock or hits (T annunciators), back to calm 1 minute after the last one.
@@ -2215,26 +2225,55 @@ function shipInfo(){const S=SH(),id=$('#shipId'),st=$('#shipState');
  if(id)id.textContent=`${S.full} · spaceship`;
  if(st)st.innerHTML=[['LIGHTS',STATE.lights==null?'—':STATE.lights?'on':'off',STATE.lights],['DOORS',STATE.doors==null?'—':STATE.doors?'open':'closed',STATE.doors],['LOCK',STATE.locks==null?'—':STATE.locks?'locked':'unlocked',STATE.locks]].map(([n,v,on])=>`<span class="fs ${on?'on':''}">${n} ${v.toUpperCase()}</span>`).join('')}
 /* T: ActorEnvironment (temp, radiation, breathable) + ActorVitals (gravity, pressure) + VehicleFlightInstruments.atmospheric_density */
+let RADS=null,RADWAS='none';const NETH=[];let NETAT=0,NETBAD=0,NETSAID=0;
+/* the worn suit against the rate around you */
+function radNow(){const r=MODEL.env.rad,R=suitRating(),sh=!!MODEL.env.cabin&&R.rad!=null||!!LIVESET().helmet&&R.rad!=null;
+ return {rate:r,cap:R.rad,scrub:radScrub(R.rad),lv:radLevel(r,R.rad,sh),S:RADS||{},max:(radScrub(R.rad)||10)*1.5}}
+const RADC={bad:'#ff5468',warn:'#ffb347',low:'#eafcff',none:'#eafcff'};
+const radCol=X=>RADC[X.lv]||'#4f6f78',radZones=(a,b,c)=>[[0,1/3,a],[1/3,2/3,b],[2/3,1,c]];
+function radText(X){if(X.lv==null||X.lv==='none')return '';const r=fu(X.rate,X.rate<10?1:0)+' REM/s';
+ if(!X.scrub)return `Radiation ${r} · suit rating unknown`;
+ if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit full`:`Radiation ${r} · suit full in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r} · helmet on`;
+ return `Radiation ${r} · suit clears ${Math.round(X.scrub)}`}
+function radTick(){RADS=MODEL.live?radStep(RADS,MODEL.env.rad,suitRating().rad,Date.now()/1000):null;const X=radNow(),lv=X.lv||'none';
+ if(lv!==RADWAS){if(MODEL.live&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
+/* one sample a second, 5 minutes kept */
+function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODEL.live)NETH.length=0;return}
+ if(now-NETAT<950)return;NETAT=now;NETH.push(N);if(NETH.length>300)NETH.shift();
+ const V=netVerdict(N,netUsual());NETBAD=V&&V.cls==='bad'?NETBAD+1:0;
+ if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
+function netUsual(){return NETH.length<20?null:median(NETH.map(n=>n.ping).filter(v=>v!=null))}
+function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
+ if(!N){el.innerHTML=`<div class="ph">CONNECTION</div><div class="unit">${MODEL.live?'Turn on Game Telemetry Debug Info in the game options. It sits next to Game Telemetry.':'Waiting for the game'}</div>`;return}
+ const V=netVerdict(N,netUsual())||{cls:'',txt:'No network numbers yet',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
+ const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
+ const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
+ el.innerHTML=`<div class="ph">CONNECTION<span class="r">${esc(N.shard||'')}</span></div><div class="envv ${V.cls}">${V.txt}</div>
+  <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOST',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('YOUR GAME',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
+  ${P.length>2?`<div class="netp"><span class="unit">PING · 5 MIN</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5bd1e6" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span class="unit">${Math.round(Math.min(...P))} – ${Math.round(Math.max(...P))} ms</span></div>`:''}`}
 function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e.breathable==null?'—':e.breathable===false?'no air':'breathable',breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:v.pressure,grav:v.gravity==null?null:v.gravity,rad:e.rad==null?null:e.rad,dens:F.density==null?null:F.density}}
 function envVerdict(E){const R=suitRating(true);
  /* in a seat the game reports the cabin: judge the outside by the ship's air density only */
- if(MODEL.env.cabin){if(E.dens!=null&&E.dens<0.05)return ['bad','Vacuum outside · helmet on before you leave'];
+ if(MODEL.env.cabin){const X=radNow();if(X.lv==='bad'||X.lv==='warn')return [X.lv,radText(X).replace('Radiation','Cabin radiation')];
+  if(E.dens!=null&&E.dens<0.05)return ['bad','Vacuum outside · helmet on before you leave'];
   return ['',E.dens==null?'Cabin readings · outside unknown':'Atmosphere outside · check it on foot']}
+ {const X=radNow();if(X.lv==='bad')return ['bad',radText(X)]}
  if(E.breath==null&&E.dens==null&&E.press==null&&E.temp==null)return ['','No outside readings'];
  if(E.breath===false||(E.dens!=null&&E.dens<0.05))return ['bad',E.dens!=null&&E.dens<0.05?'Vacuum outside · keep your helmet on':'No breathable air · keep your helmet on'];
  if(E.press!=null&&E.press<0.5)return ['bad','Low pressure · keep your helmet on'];
  if(E.temp!=null&&R.tmin!=null&&E.temp<R.tmin)return ['warn',`Too cold without a helmet · ${E.temp} °C, suit ${R.tmin} °C`];
  if(E.temp!=null&&R.tmax!=null&&E.temp>R.tmax)return ['warn',`Too hot without a helmet · ${E.temp} °C, suit ${R.tmax} °C`];
- if(E.rad>0.5)return ['warn','Radiation outside · keep your helmet on'];
+ {const X=radNow();if(X.lv==='warn')return ['warn',radText(X)]}
  /* air and pressure are fine; temperature can only be judged against a known suit rating */
  return R.tmin==null||E.temp==null?['ok','Breathable air · suit rating unknown']:['ok','Safe without a helmet']}
+const radCls=()=>{const l=radNow().lv;return l==='bad'||l==='warn'?l:''};
 function envCard(){const E=envData(),[cls,txt]=envVerdict(E),R=suitRating(true),v=$('#envVerdict'),g=$('#envGrid');
  if(v){v.className='envv '+cls;v.textContent=txt}
  const IJ=INJ(),TN={min:'minor',mod:'moderate',sev:'severe'},ij=Object.entries(IJ).filter(([k,l])=>TN[l]).map(([k,l])=>PART[k].toLowerCase().replace('left ','L ').replace('right ','R ')+' '+TN[l]),ie=$('#envInj');if(ie)ie.textContent=ij.length?ij.join(' · '):'no injuries';
  const V=VIT(),vv=$('#envVit');if(vv)vv.innerHTML=[['HP',V.hp],['O₂',V.o2],['FOOD',V.food],['WATER',V.water]].map(([n,x])=>`<span><span class="unit">${n}</span> <b style="color:${lvl(x)}">${x}%</b></span>`).join('');
  const CB=!!MODEL.env.cabin;
- if(g)g.innerHTML=(CB?[['CABIN AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['CABIN TEMP',E.temp==null?'—':E.temp+' °C',''],['CABIN PRESS',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['RADIATION',fu(E.rad,1,' REM/s'),E.rad>0.5?'warn':''],['OUTSIDE',E.dens==null?'—':E.dens<0.01?'vacuum':fu(E.dens,2,' kg/m³'),E.dens!=null&&E.dens<0.05?'bad':'']]
-  :[['AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['TEMP',E.temp==null?'—':E.temp+' °C',E.temp==null||R.tmin==null?'':E.temp<R.tmin||E.temp>R.tmax?'warn':'ok'],['PRESSURE',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['GRAVITY',fu(E.grav,1,' g'),''],['RADIATION',fu(E.rad,1,' REM/s'),E.rad>0.5?'warn':''],['DENSITY',fu(E.dens,2),'']]).map(([n,val,c])=>`<div class="ek"><span class="unit">${n}</span><b class="${c}">${val}</b></div>`).join('');
+ if(g)g.innerHTML=(CB?[['CABIN AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['CABIN TEMP',E.temp==null?'—':E.temp+' °C',''],['CABIN PRESS',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['RADIATION',fu(E.rad,1,' REM/s'),radCls()],['OUTSIDE',E.dens==null?'—':E.dens<0.01?'vacuum':fu(E.dens,2,' kg/m³'),E.dens!=null&&E.dens<0.05?'bad':'']]
+  :[['AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['TEMP',E.temp==null?'—':E.temp+' °C',E.temp==null||R.tmin==null?'':E.temp<R.tmin||E.temp>R.tmax?'warn':'ok'],['PRESSURE',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['GRAVITY',fu(E.grav,1,' g'),''],['RADIATION',fu(E.rad,1,' REM/s'),radCls()],['DENSITY',fu(E.dens,2),'']]).map(([n,val,c])=>`<div class="ek"><span class="unit">${n}</span><b class="${c}">${val}</b></div>`).join('');
  return [cls,txt,E]}
 function pips(){
  /* T: VehiclePowerState, 9 groups */
@@ -2603,7 +2642,8 @@ function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];retu
   hand:g('weapon_attach_hand_right')?[itemName(g('weapon_attach_hand_right')),'right hand']:g('weapon_attach_hand_left')?[itemName(g('weapon_attach_hand_left')),'left hand']:null,
   mag:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),med:slots(/^medPen_attach_\d+$/),oxy:slots(/^oxyPen_attach_\d+$/),util:slots(/^utility_attach_\d+$/)}}
 let outT=null;
-const G=k=>k?(GEARCAT[String(k).toLowerCase()]||[itemName(k),null,null,null,null,null,null,null,{},[]]):null, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
+/* ratings come from the game files, sent by CSR for what you wear. The table adds the slots of a few sets */
+const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],{},[]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
 function gearSlots(){const L=LIVESET(), core=G(L.core), legs=G(L.legs), us=G(L.undersuit), bp=G(L.backpack);
  const cp=core?core[8]:(us?us[8]:{}), cw=core?core[9]:(us?us[9]:[]), lp=legs?legs[8]:(us?us[8]:{});
  const weap=[...cw].sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(bp?bp[9].map((w,i)=>['Backpack '+(i+1),w[1]]):[]).concat(lp.side?[['Sidearm',1]]:[]);
@@ -2670,7 +2710,7 @@ function doll(){
    <div class="kv">TEMP RATING <b>${R.tmin==null?'—':R.tmin+' / '+R.tmax+' °C'}</b></div>
    ${R.coldP?`<div class="unit" style="margin:-2px 0 4px">weakest area: ${pr(R.coldP)}${R.hotP!==R.coldP?' for cold, '+pr(R.hotP)+' for heat':''}</div>`:''}
    <div class="kv">OUTSIDE <b style="color:${T.ok?'var(--g)':'#ff8a94'}">${T.txt}</b></div>
-   <div class="kv">RADIATION <b>${R.rad==null?'—':R.rad.toLocaleString()+' REM'}</b></div>
+   <div class="kv">RADIATION <b>${R.rad==null?'—':R.rad.toLocaleString()+' REM'+(radScrub(R.rad)?' · clears '+Math.round(radScrub(R.rad))+'/s':'')}</b></div>
    <div class="kv">CARRY <b>${R.carry==null?'—':fmtU(R.carry)+' µSCU'}${R.bpCap?' + '+fmtU(R.bpCap)+' pack':''}</b></div>
    <div class="suitscale">${(()=>{const t=seat==='eva'?footEnv().temp:outT,z=x=>Math.max(0,Math.min(1,(x+250)/400)),ok=t>=R.tmin&&t<=R.tmax;
     return vbox('OUTSIDE · SUIT RANGE',t,'°C',ok?'#eafcff':'#ff5468',z(t),[[0,z(R.tmin),ZR],[z(R.tmin),z(R.tmax),ZT],[z(R.tmax),1,ZR]])})()}</div>`}
@@ -3210,9 +3250,9 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
-  applyModel();applyWeapons();countHits();lossAlerts();settle();
+  applyModel();applyWeapons();countHits();lossAlerts();settle();radTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
@@ -3551,7 +3591,50 @@ function airText(kind, cabin, p) {
           vent: ['VENTING', (p || '') + ' ↓'], rep: ['REPRESSURISING', (p || '') + ' ↑'],
           unk: [cabin ? 'CABIN AIR' : 'AIR', '—']}[kind];
 }
-if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS};
+/* Radiation. The game sends the rate around you, no dose. Armor texts give a protection (REM) and a scrub
+   rate (REM/s), always in these pairs. Read as: the suit fills with what comes in over its scrub rate. */
+const RAD_SCRUB = {50: 5, 15200: 81, 16800: 145.8, 26000: 145.8, 26400: 145.8, 26800: 145.8, 33600: 147.42, 52800: 251.1};
+const radScrub = cap => RAD_SCRUB[cap] || null;
+/* none, low, warn (over half of what the suit clears) or bad (more than it clears). Unprotected: any rate is bad */
+function radLevel(rate, cap, shielded) {
+  if (rate == null || isNaN(rate)) return null;
+  if (!(rate > 0)) return 'none';
+  const s = radScrub(cap);
+  if (!shielded || !s) return 'bad';
+  return rate > s ? 'bad' : rate > s / 2 ? 'warn' : 'low';
+}
+/* estimated suit fill, stepped with every reading. left: seconds until full at this rate, null when it isn't filling */
+function radStep(R, rate, cap, nowS) {
+  const s = radScrub(cap), p = R || {dose: 0, t: null};
+  if (!s || rate == null || isNaN(rate)) return {dose: p.dose, t: nowS, frac: null, left: null};
+  const dt = p.t == null ? 0 : Math.max(0, Math.min(5, nowS - p.t)), net = rate - s;
+  const dose = Math.max(0, Math.min(cap, p.dose + net * dt));
+  return {dose: dose, t: nowS, frac: dose / cap, left: net > 0 ? (cap - dose) / net : null};
+}
+/* Connection, from the game's debug info (once a second). The server runs at 30 FPS. Zeros are left out by the stream. */
+function netInfo(dbg) {
+  if (!dbg) return null;
+  const n = v => typeof v === 'number' && isFinite(v) ? v : null, w = dbg.network || null, s = dbg.server || null, m = dbg.vram || {};
+  return {ping: w ? n(w.ping_ms) : null, loss: w ? n(w.packet_loss_percent) || 0 : null,
+          down: w ? n(w.bits_per_second_in) || 0 : null, up: w ? n(w.bits_per_second_out) || 0 : null,
+          sfps: s ? n(s.fps) || 0 : null, hitch: s ? n(s.hitch_count) || 0 : null,
+          fps: n(dbg.fps), cpu: n(dbg.main_thread_ms), gpu: n(dbg.gpu_ms), vram: n(m.used_mb), vramMax: n(m.budget_mb),
+          shard: dbg.shard_id || null};
+}
+/* usual: your normal ping this session (median), so a far server isn't a fault */
+function netVerdict(N, usual) {
+  if (!N || (N.ping == null && N.sfps == null)) return null;
+  const up = N.ping != null && usual != null ? N.ping - usual : 0;
+  const link = N.loss >= 5 || up > 300 ? 'bad' : N.loss >= 1 || up > 120 ? 'warn' : 'ok';
+  const srv = N.sfps == null ? 'ok' : N.sfps < 10 ? 'bad' : N.sfps < 20 ? 'warn' : 'ok';
+  const cls = link === 'bad' || srv === 'bad' ? 'bad' : link === 'warn' || srv === 'warn' ? 'warn' : 'ok';
+  const txt = link !== 'ok' && srv !== 'ok' ? 'Server is slow and data is getting lost or late.'
+    : link !== 'ok' ? 'Data is getting lost or late. The server itself runs fine.'
+    : srv !== 'ok' ? 'Server is slow. Your connection looks fine.' : 'Connection and server look fine.';
+  return {cls: cls, link: link, srv: srv, txt: txt};
+}
+const median = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS, radScrub, radLevel, radStep, netInfo, netVerdict, median};
 """
 
 SLATE_VITALS_CSS = r"""
