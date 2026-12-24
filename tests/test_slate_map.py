@@ -304,6 +304,10 @@ class QtPositionTests(_Node):
         self.assertIsNone(one(f(gnd=None, vsi=-90)))                         # over 500 m
         self.assertIsNone(one(f(gnd=20, vsi=-20, gear=None)))                # no landing gear
         self.assertIsNone(one(f(gnd=1, vsi=-20, landed=True)))
+        # the user's Zeus, nose down, 2026-12-25: braked at 48 m, touched at 28 m, no warning. The length counts now
+        self.assertEqual(one(f(gnd=80, vsi=-19.6, speed=20, len=46)), "pull")
+        self.assertIsNone(one(f(gnd=100, vsi=-19.6, speed=20, len=46)))
+        self.assertIsNone(one(f(gnd=80, vsi=-19.6, speed=20)))
         # one frame without radar in a bank keeps it, then it goes
         seq = [f(gnd=50, vsi=-30), f(vsi=-30), f(gnd=300, vsi=5), f(gnd=300, vsi=5)]
         got = self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.4)).w)})()" % json.dumps(seq))

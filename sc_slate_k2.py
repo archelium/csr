@@ -773,7 +773,7 @@ function k2NetOut(e){const p=$('#k2netpop');if(p&&!p.contains(e.target)&&!(e.tar
 const K2LW={pull:['PULL UP','r'],sink:['SINK RATE','a'],gear:['GEAR','a']};
 function k2Low(){const f=MODEL.flight,q=(f.quantum||{}).state==='traveling';
  const bk=VK()==='gravlev',ride=bk&&VKE()==='gravlev';
- K2.low=lowAlt(K2.low,{gnd:groundH(f.radarAlt),vsi:f.vsi,speed:f.speed,gear:bk?'RETRACTED':f.gear,landed:f.landed},performance.now()/1000);
+ K2.low=lowAlt(K2.low,{gnd:groundH(f.radarAlt),vsi:f.vsi,speed:f.speed,gear:bk?'RETRACTED':f.gear,landed:f.landed,len:(SDIM[shipK]||[])[0]},performance.now()/1000);
  /* hover bikes have no gear: PULL UP on a fast descent in flight only */
  const w0=seat==='pilot'&&!q&&!ride?K2.low.w:null,w=bk&&w0!=='pull'?null:w0;K2.lw=w;K2.lwc=w?' lw lw-'+K2LW[w][1]:'';K2.lwt=w?K2LW[w][0]:'';
  const pa=phone&&document.querySelector('.phspd .phalt');if(!pa)return;const c='phalt'+K2.lwc;if(pa.className!==c)pa.className=c;

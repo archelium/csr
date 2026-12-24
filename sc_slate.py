@@ -3735,8 +3735,9 @@ function findPlace(path, order, has) {
   return null;
 }
 /* Low altitude warning, stepped with every fast frame. Limits from 58 recorded landings (Dec 2026).
-   pull: gear up, sinking over 12 m/s, under 2.5 s to the ground. sink: gear down, over 14 m/s, under 1.5 s.
-   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed}.
+   pull: gear up, sinking over 10 m/s, under 3 s until the hull touches. The radar height is measured from the
+   middle of the ship: a Zeus nose down touches at 28 m, so half the length (len) comes off. No pitch is sent. sink: gear down, over 14 m/s, under 1.5 s.
+   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed, len}.
    pull also when the ground comes up at the ship: gear up, over 40 m/s, radar height falling over 20 m/s and
    under 2.5 s to zero, for 0.4 s (radar jumps over cliffs and buildings).
    Holds 0.7 s, so a banked frame without radar doesn't make it flicker. Returns the new state, .w is the warning. */
@@ -3755,7 +3756,8 @@ function lowAlt(S, i, nowS) {
   rs = rise ? (rs == null ? nowS : rs) : null;
   if (i.gnd != null && !i.landed && i.gear) {
     const s = sink > 0 ? i.gnd / sink : Infinity;
-    if (up && sink > 12 && s < 2.5 || rise && nowS - rs >= .4) w = 'pull';
+    const hull = sink > 0 ? Math.max(0, i.gnd - (i.len || 0) / 2) / sink : Infinity;
+    if (up && sink > 10 && hull < 3 || rise && nowS - rs >= .4) w = 'pull';
     else if (!up && sink > 14 && s < 1.5) w = 'sink';
     else if (i.gear === 'RETRACTED' && i.gnd < 25 && (i.speed || 0) < 15 && sink > 1) w = 'gear';
   }
