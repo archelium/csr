@@ -382,7 +382,7 @@ class RouteTests(unittest.TestCase):
         body = json.loads(body)
         self.assertNotIn("surface", body)      # the SURFACE map is gone from Kestrel
         self.assertEqual(body, {"state": "live", "x": None, "names": {}, "log": {"place": None},
-                                "gear": {}, "lastShip": None})
+                                "gear": {}, "lastShip": None, "bodyTemp": None})
         self.assertGreater(state["seen"], time.time() - 5)
         state["seen"] = 0.0
         body = sc_stats.tlm_api_get("/api/telemetry/status", lambda: {}, lambda: {"status": 1}, seen)
