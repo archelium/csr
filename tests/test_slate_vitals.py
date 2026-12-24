@@ -109,6 +109,18 @@ class VitalsTests(unittest.TestCase):
         self.assertEqual(got, [["CABIN AIR", "breathable"], ["NO AIR", "helmet on"], ["VENTING", "0.42 atm ↓"]])
 
 
+    def test_suit_ahead(self):
+        got = self.js("[[-84,10,-30,60],[-8,44,-30,60],[170,237,-30,60],[-40,78,-30,60],[-40,78,-90,60]]"
+                      ".map(a=>V.suitAhead({body:'X',min:a[0],max:a[1]},{tmin:a[2],tmax:a[3]}))")
+        self.assertEqual([g and (g["k"], g["over"], g["always"]) for g in got],
+                         [("cold", 54, False), None, ("hot", 177, True), ("hot", 18, False), ("hot", 18, False)])
+        self.assertEqual(got[0]["text"], "X gets down to \u221284 °C, suit rated to \u221230 °C")
+        self.assertEqual(self.js("[V.suitAhead(null,{tmin:1,tmax:2}),V.suitAhead({body:'X',min:1,max:2},{tmin:null})]"),
+                         [None, None])
+        self.assertEqual(self.js("[V.nearGround(null,true),V.nearGround(500,false),V.nearGround(9000,false),"
+                                 "V.nearGround(null,false)]"), [True, True, False, False])
+
+
 class VitalsPageTests(unittest.TestCase):
     def test_slots_in_page(self):
         html = sc_slate.slate_html()

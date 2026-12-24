@@ -164,7 +164,7 @@ function slateModel(payload, ship){
              intox: num(vit.intoxication_level)},
     // in any seat the game reports the cockpit or cabin, even in a one-seat fighter in space
     env: {cabin: inSeat, temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
-          breathable: hasEnv ? !!env.breathable_atmosphere : null},
+          breathable: hasEnv ? !!env.breathable_atmosphere : null, body: payload.bodyTemp || null},
     net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
     // left out at 0, like every zero
     crime: live && Object.keys(ast).length ? num(ast.crime_stat) || 0 : null,
@@ -2106,6 +2106,7 @@ function envVerdict(E){const R=suitRating(true);
  /* in a seat the game reports the cabin: judge the outside by the ship's air density only */
  if(MODEL.env.cabin){const X=radNow();if(X.lv==='bad'||X.lv==='warn')return [X.lv,radText(X).replace('Radiation','Cabin radiation')];
   if(E.dens!=null&&E.dens<0.05)return ['bad','Vacuum outside · helmet on before you leave'];
+  {const A=suitAhead(MODEL.env.body,suitRating());if(A&&nearGround(groundH(MODEL.flight.radarAlt),MODEL.flight.landed))return ['warn',A.text]}
   return ['',E.dens==null?'Cabin readings · outside unknown':'Atmosphere outside · check it on foot']}
  {const X=radNow();if(X.lv==='bad')return ['bad',radText(X)]}
  if(E.breath==null&&E.dens==null&&E.press==null&&E.temp==null)return ['','No outside readings'];
@@ -3531,6 +3532,21 @@ function leftText(s) {
 /* the mark just passed on the way down: 600 or 120 s, else null */
 function leftMark(prev, s) { return prev == null || s == null ? null : [120, 600].find(m => prev > m && s <= m) || null; }
 /* injuries lower the most you can heal to. null while it is full */
+/* Will the suit do outside? b: the planet's known range {body,min,max}, R: suit rating {tmin,tmax}.
+   null: covered or unknown. The game sends no outside reading while you sit in a ship. */
+function suitAhead(b, R) {
+  if (!b || !R || R.tmin == null || R.tmax == null) return null;
+  const c = R.tmin - b.min, h = b.max - R.tmax;
+  if (c <= 0 && h <= 0) return null;
+  const cold = c >= h, n = v => String(Math.round(v)).replace('-', '\u2212');
+  return {k: cold ? 'cold' : 'hot', over: Math.round(cold ? c : h),
+          always: cold ? b.max < R.tmin : b.min > R.tmax,
+          head: cold ? 'SUIT TOO COLD' : 'SUIT TOO HOT',
+          text: cold ? b.body + ' gets down to ' + n(b.min) + ' °C, suit rated to ' + n(R.tmin) + ' °C'
+                     : b.body + ' gets up to ' + n(b.max) + ' °C, suit rated to ' + n(R.tmax) + ' °C'};
+}
+/* close enough to the ground to think about stepping out */
+function nearGround(gnd, landed) { return !!landed || (gnd != null && gnd < 2000); }
 function healthCap(max) { return max == null || max >= 99.5 ? null : Math.round(max); }
 /* what the quantum drive is waiting for: off, spool, target, calib, ready, align, travel, cool */
 function qtReady(q, master) {
@@ -3547,7 +3563,7 @@ function qtReady(q, master) {
 }
 const median = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
 if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS, radScrub, radLevel, radStep, netInfo, netVerdict, median,
-  titleKey, crimeStep, contractLeft, leftText, leftMark, healthCap, qtReady};
+  titleKey, crimeStep, contractLeft, leftText, leftMark, healthCap, qtReady, suitAhead, nearGround};
 """
 
 SLATE_VITALS_CSS = r"""

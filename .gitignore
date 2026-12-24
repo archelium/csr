@@ -73,4 +73,5 @@ desktop.ini
 # ---------------------------------------------------------------------------
 /.claude/
 slate_last_ship.json
+slate_body_temps.json
 sc_updates.json
