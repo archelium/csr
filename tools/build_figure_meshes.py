@@ -4,7 +4,7 @@
 
 Converts the game's male body and one armor set per weight (.skin, LOD 2) to glTF with cgf-converter,
 fixes the converter's offset (it adds each mesh's bounding-box centre twice), turns the arms down from the
-T-pose with the skin weights, marks every vertex with its body part from its strongest bone and clusters
+game's pose with the skin weights, marks every vertex with its body part from its strongest bone and clusters
 the mesh to a few thousand triangles. Writes sc_figure_meshes.bin in the sc_ship_meshes.bin format
 (sc_slate_meshes), classes figure_l / figure_m / figure_h. The body part sits in the top 4 bits of each
 vertex's x value: 0 torso, 1 head, 2 left arm, 3 right arm, 4 left leg, 5 right leg.
@@ -36,7 +36,7 @@ SETS = {
 BODY = "m_body"
 PARTS = {"torso": 0, "head": 1, "larm": 2, "rarm": 3, "lleg": 4, "rleg": 5}
 CELL = 0.009          # cluster size in metres
-ARM_DOWN = 66.0       # degrees the arms turn down from the T-pose, a little away from the body
+ARM_DOWN = 38.0       # degrees the arms turn down. The game's pose already hangs them about 31, 69 in all
 LEG_OUT = 4.0         # degrees each leg turns out, feet apart
 FORE = ("ForeArm", "Hand", "Finger", "Thumb", "Index", "Middle", "Ring", "Pinky", "Wrist")
 
@@ -171,7 +171,7 @@ def arms_down(pos, armw, joint_pos):
         dy, dz = h[1] - e[1], h[2] - e[2]
         th = (math.pi - math.atan2(dz, dy))
         th = (th + math.pi) % (2 * math.pi) - math.pi
-        th *= 0.95
+        th *= 0.8           # elbows a little bent, hands in front of the thighs
         ct, st = math.cos(th), math.sin(th)
         for v, aw in zip(pos, armw):
             w = aw[side[0] + "fore"]
