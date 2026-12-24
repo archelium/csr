@@ -14,6 +14,7 @@ import sys
 
 FILE = "sc_ship_meshes.bin"
 FIGURE_FILE = "sc_figure_meshes.bin"  # tools/build_figure_meshes.py: figure_l / figure_m / figure_h
+ARMOR_FILE = "sc_armor_meshes.bin"  # tools/build_armor_meshes.py: one mesh per armor piece, by item class
 MAGIC, BLOB = b"CSRM", b"KHM1"
 VERSION = 1
 
@@ -68,7 +69,7 @@ def read_index(path):
         return json.loads(fh.read(n)), 12 + n
 
 
-_STATE = {"path": None, "index": None, "base": 0}
+_INDEX = {}  # path -> (mtime, index, base); one entry per file, kept across lookups
 
 
 def _path(name=FILE):
@@ -76,25 +77,41 @@ def _path(name=FILE):
     return os.path.join(base, name)
 
 
+def _index(p):
+    try:
+        mt = os.path.getmtime(p)
+    except OSError:
+        return None, 0
+    hit = _INDEX.get(p)
+    if not hit or hit[0] != mt:
+        try:
+            idx, base = read_index(p)
+        except (OSError, ValueError):
+            idx, base = None, 0
+        hit = _INDEX[p] = (mt, idx, base)
+    return hit[1], hit[2]
+
+
 def mesh_gz(cls, path=None):
-    """The gzip blob for a ship class (case-insensitive), or None."""
+    """The gzip blob for a class (case-insensitive), or None. figure_* come from the figure file,
+    everything else from the ship file, then the armor file."""
     if not cls:
         return None
-    p = path or _path(FIGURE_FILE if str(cls).lower().startswith("figure_") else FILE)
-    if _STATE["path"] != p:
-        _STATE.update(path=p, index=None)
-        if os.path.isfile(p):
-            try:
-                _STATE["index"], _STATE["base"] = read_index(p)
-            except (OSError, ValueError):
-                _STATE["index"] = None
-    idx = _STATE["index"]
-    hit = idx.get(str(cls).lower()) if idx else None
-    if not hit:
-        return None
-    with open(p, "rb") as fh:
-        fh.seek(_STATE["base"] + hit[0])
-        return fh.read(hit[1])
+    key = str(cls).lower()
+    if path:
+        files = [path]
+    elif key.startswith("figure_"):
+        files = [_path(FIGURE_FILE)]
+    else:
+        files = [_path(FILE), _path(ARMOR_FILE)]
+    for p in files:
+        idx, base = _index(p)
+        hit = idx.get(key) if idx else None
+        if hit:
+            with open(p, "rb") as fh:
+                fh.seek(base + hit[0])
+                return fh.read(hit[1])
+    return None
 
 
 def roundtrip_ok(raw):

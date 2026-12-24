@@ -43,6 +43,24 @@ class PackTests(unittest.TestCase):
             self.assertTrue(M.roundtrip_ok(M.mesh_gz("RSI_Galaxy", p)))
             self.assertEqual(os.path.getsize(p) - M.read_index(p)[1], len(a) + len(b))
 
+    def test_armor_file_after_ship_file(self):
+        a = gzip.compress(M.pack_mesh([0, 0, 0, 1, 1, 1, 2, 2, 2], [0, 1, 2], [1] * 6))
+        b = gzip.compress(M.pack_mesh([0, 0, 0, 3, 3, 3, 4, 4, 4], [0, 1, 2], [1] * 6))
+        with tempfile.TemporaryDirectory() as td:
+            M.write_bin(os.path.join(td, M.FILE), {"RSI_Galaxy": a})
+            M.write_bin(os.path.join(td, M.ARMOR_FILE), {"cds_heavy_armor_01_core": b})
+            old = M._path
+            M._path = lambda name=M.FILE: os.path.join(td, name)
+            try:
+                self.assertEqual(M.mesh_gz("RSI_Galaxy"), a)
+                self.assertEqual(M.mesh_gz("CDS_Heavy_Armor_01_Core"), b)
+                self.assertEqual(M.mesh_gz("RSI_Galaxy"), a)   # both indexes stay cached
+                self.assertIsNone(M.mesh_gz("nope"))
+                self.assertIsNone(M.mesh_gz("figure_m"))
+            finally:
+                M._path = old
+                M._INDEX.clear()
+
     def test_missing_file(self):
         self.assertIsNone(M.mesh_gz("RSI_Galaxy", os.path.join(tempfile.gettempdir(), "no-such-meshes.bin")))
 
