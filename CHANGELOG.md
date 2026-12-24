@@ -142,6 +142,7 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   GEAR when you settle low without it. They need the ship's radar height, under 500 m.
 
 ### Changed
+- **A single warning card fills the dock.** Bigger number, the text beside it. Two cards still share it.
 - **Kestrel redesign.** Speed, height and climb are bigger and easier to read. Speed has an arc with
   the SCM, BST and NAV zones, height a ladder that brings the ship down under 500 m, climb chevrons.
   Hull is a plate bar with its %. Each stat has its own icon and gauge. Lamp grids became rows that
