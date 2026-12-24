@@ -138,6 +138,9 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 - **Contract countdown** on the pinned mission when it has a deadline, with alerts at 10 and 2 minutes.
 - **Quantum drive status:** spooling, calibrating, ready to jump or cooling down. It shows as a ring
   around the ship, on the QUANTUM key and next to NAV.
+- **Downed, dead and back.** When you go down the figure falls in your armor and lies on its side.
+  DOWNED counts up and shows where you are and your party. Dead breaks it up and names the killer
+  when the log has one. Back shows where you are and any gear you no longer carry.
 - **Low altitude warnings.** PULL UP when you sink fast with the gear up, SINK RATE on a hard landing,
   GEAR when you settle low without it. They need the ship's radar height, under 500 m.
 

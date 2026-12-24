@@ -1872,8 +1872,8 @@ function threat(){
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(place?`<span class="loc">${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}${scrHtml()}${bellHtml()}`}
- else if(combat){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(place?`<span class="loc">${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}${scrHtml()}${bellHtml()}`}
+ else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
  else{el.className='threat cut';el.innerHTML=`${vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
  tick();
@@ -3619,8 +3619,9 @@ function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().lengt
  const txt=airText(k,cabin,P);
  const html=`${AIR_I}<b>${txt[0]}</b><span>· ${txt[1]}</span><small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
  const cls='airband '+k;
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';edge(mk);toast('i-bell','alert',cabin?'No cabin air. Helmet on.':'No air. Helmet on.')}
-  else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';toast('i-bell','tip',cabin?'Cabin air back.':'Air breathable.')}else el.className=cls;
+ const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',cabin?'No cabin air. Helmet on.':'No air. Helmet on.')}}
+  else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'Cabin air back.':'Air breathable.')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
 function edge(mk){const card=mk.closest('.panel')||mk.closest('svg');if(!card)return;const e=document.createElement('div');e.className='airedge';app.appendChild(e);place(e,card);setTimeout(()=>e.remove(),2500)}

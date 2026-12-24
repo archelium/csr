@@ -128,6 +128,43 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class LifeTests(K2Tests):
+    """downed, dead, respawn from the two recorded deaths"""
+    RUN = ("const run=steps=>{let S=null;const o=[];for(const x of steps){S=K.k2Life(S,Object.assign({live:true,vit:true,hp:100},x));"
+           "o.push(S.st)}return o};")
+
+    def test_downed_then_dead_then_back(self):   # 20261222-160306: 66, 10, 0, ACTOR_DOWNED, ACTOR_DEAD 208 s later
+        got = self.js(self.RUN + "return run([{now:0,hp:66},{now:3,hp:10},{now:6,hp:0,down:true},{now:7,hp:0},{now:100,hp:0},"
+                      "{now:214,hp:0,dead:true},{now:230,vit:false,hp:null},{now:260,hp:100}])")
+        self.assertEqual(got, ["ok", "ok", "down", "down", "down", "dead", "dead", "resp"])
+
+    def test_straight_to_dead_and_actor_gone(self):   # 20261224-104623: 100 to 0, ACTOR_DEAD 0.2 s later, block empty 19 s
+        got = self.js(self.RUN + "return run([{now:0},{now:1,hp:0},{now:1.2,hp:0,dead:true},{now:20,vit:false,hp:null},"
+                      "{now:60,vit:false,hp:null},{now:80,hp:100}])")
+        self.assertEqual(got, ["ok", "down", "dead", "dead", "dead", "resp"])
+
+    def test_no_false_alarms(self):
+        got = self.js(self.RUN + "return [run([{now:0,hp:0},{now:1,hp:0},{now:2,hp:100}]),"           # loading in at 0
+                      "run([{now:0},{now:1,live:false,hp:0},{now:2,vit:false,hp:null},{now:9,vit:false,hp:null},{now:12}]),"  # stream drop, no vitals
+                      "run([{now:0},{now:5,live:false},{now:300,hp:100}])]")               # relog
+        self.assertEqual(got, [["ok", "ok", "ok"], ["ok", "ok", "ok", "ok", "ok"], ["ok", "ok", "ok"]])
+
+    def test_revive_is_no_respawn(self):
+        got = self.js(self.RUN + "return run([{now:0},{now:1,hp:0,down:true},{now:30,hp:0},{now:40,hp:25},{now:41,hp:30},{now:42.5,hp:30}])")
+        self.assertEqual(got, ["ok", "down", "down", "down", "down", "ok"])
+
+    def test_actor_gone_while_downed_is_dead(self):
+        got = self.js(self.RUN + "return run([{now:0},{now:1,hp:0,down:true},{now:10,vit:false,hp:null},{now:16,vit:false,hp:null}])")
+        self.assertEqual(got, ["ok", "down", "down", "dead"])
+
+    def test_lost_by_slot(self):
+        got = self.js("const b={Armor_Helmet:'h1',Armor_Torso:'c1',wep_stocked_3:'r1',backpack:'bp',magazine_attach_1:'m',Armor_Legs:'Default'};"
+                      "return [K.k2Lost(b,Object.assign({},b)),K.k2Lost(b,Object.assign({},b,{wep_stocked_3:null,magazine_attach_1:null})),"
+                      "K.k2Lost(b,{Armor_Helmet:'h2'})]")
+        self.assertEqual(got, [[], [["wep_stocked_3", "r1"]],
+                               [["Armor_Helmet", "h1"], ["Armor_Torso", "c1"], ["backpack", "bp"], ["wep_stocked_3", "r1"]]])
+
+
 class DockLayoutTests(unittest.TestCase):
     def test_single_card_fills_the_dock(self):
         css = sc_slate_k2.K2_CSS

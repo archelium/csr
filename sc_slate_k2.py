@@ -176,7 +176,43 @@ function k2Ladder(gnd) { return gnd == null || gnd >= 500 ? null : Math.max(0, g
 /* hull wear tier for the model: 0 none, 1 under 75, 2 under 50, 3 under 25 */
 function k2Wear(h) { return h == null ? 0 : h < 25 ? 3 : h < 50 ? 2 : h < 75 ? 1 : 0 }
 function k2Gun(w) { return !w ? null : !w[2] ? 'down' : !w[3] ? 'wait' : 'ready' }
-if (typeof module !== 'undefined') module.exports = {K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
+/* ---- downed, dead, respawn ----
+   in: {now (s), live, vit (actor vitals block sent), hp (null when not sent), down, dead, resp (new events this step)}
+   st: ok, down, dead, resp. A dropped stream or missing vitals changes nothing. Health 0 counts only after
+   health above 0 was seen alive, so loading in at 0 is no downing. Health back for 2 s while downed is a revive: straight to ok.
+   Health back or ACTOR_RESPAWN while dead is a respawn. An actor block gone 5 s while downed is a death. */
+const K2_GONE_S = 5;
+function k2Life(S, i) {
+  S = S || {st: 'ok', t0: i.now, alive: false, downAt: null, deadAt: null, goneAt: null};
+  const go = (st) => { S.st = st; S.t0 = i.now; if (st === 'down') S.downAt = i.now; if (st === 'dead') S.deadAt = i.now;
+    if (st === 'ok' || st === 'resp') { S.alive = false; S.downAt = st === 'ok' ? null : S.downAt } return S };
+  if (!i.live) return S;
+  const hp = i.vit ? i.hp : null, up = hp != null && hp > 0;
+  S.goneAt = i.vit ? null : S.goneAt == null ? i.now : S.goneAt;
+  if (S.st === 'ok' || S.st === 'resp') {
+    if (i.dead) return go('dead');
+    if (i.down) return go('down');
+    if (hp === 0 && S.alive) return go('down');
+    if (up) S.alive = true;
+    return S;
+  }
+  if (S.st === 'down') {
+    if (i.dead) return go('dead');
+    S.upAt = up && !i.down ? (S.upAt == null ? i.now : S.upAt) : null;
+    if (S.upAt != null && i.now - S.upAt >= 2) { go('ok'); S.alive = true; S.upAt = null; return S }
+    if (S.goneAt != null && i.now - S.goneAt >= K2_GONE_S) return go('dead');
+    return S;
+  }
+  /* dead */
+  if (i.resp || (up && i.now - S.deadAt >= 1)) return go('resp');
+  return S;
+}
+/* items in the loadout before that are gone or different after, by slot. Armor, backpack and weapons only. */
+function k2Lost(before, after) {
+  const keep = k => /^(armor_|backpack$|wep_)/i.test(k), b = before || {}, a = after || {}, real = v => v && v !== 'Default';
+  return Object.keys(b).filter(k => keep(k) && real(b[k]) && a[k] !== b[k]).sort().map(k => [k, b[k]]);
+}
+if (typeof module !== 'undefined') module.exports = {k2Life, k2Lost, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
   k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Chevrons, k2Vsi, k2Ladder, k2Wear, k2Gun};
 """
 
@@ -604,13 +640,15 @@ function k2SuitAl(now){const f=MODEL.flight,su=K2.su=K2.su||{t0:null,off:0};
  if(!A||!nearGround(groundH(f.radarAlt),f.landed)){if(su.t0!=null){if(!su.off)su.off=now;else if(now-su.off>10000){su.t0=null;su.off=0}}return null}
  su.off=0;if(su.t0==null)su.t0=now;
  return {lv:A.always?2:1,card:now-su.t0<15000,head:A.head,val:(A.k==='cold'?'to ':'up to ')+k2tn(A.k==='cold'?b.min:b.max)+' °C',chip:A.k==='cold'?'TOO COLD':'TOO HOT',text:A.text}}
-function k2Alerts(){const now=Date.now();if(K2.at&&now-K2.at<230)return k2Place();K2.at=now;
+function k2Alerts(){const now=Date.now();if(K2.at&&now-K2.at<230)return k2Place();K2.at=now;if(typeof k2LifeStep==='function')k2LifeStep();
  if(!MODEL.live){K2.r=null;K2.lv={};k2Dock(null);k2Place();return}
  K2.sysRes=k2Sys(K2.sys,{power:MODEL.power,ann:MODEL.ann,hit:!!(MODEL.ann&&MODEL.ann.hit==='maj'),master:MODEL.flight.master,landed:MODEL.flight.landed,keyAt:K2.keyAt},now);K2.sys=K2.sysRes.state;
  window.K2SYS=K2.sysRes.down.length>0&&(seat==='pilot'||seat==='gunner');
- const val=k2Vals(),X=radNow();
+ const val=k2Vals(),X=radNow(),dn=typeof k2Down==='function'&&k2Down();
+ /* downed or dead: no cards for heart, health, oxygen and the rest of you. Hull and systems stay in a seat */
+ if(dn){val.hp=val.hr=val.o2=val.water=val.food=null}
  const r=k2Step(K2.S,{seat,combat:!!combat,hull:val.hull,shields:val.shields,shieldsOff:holoNavOff()||NOSH()||k2GenOff(),hp:val.hp,o2:val.o2,breathable:MODEL.env.breathable,hr:val.hr,water:val.water,food:val.food,
-  h2:val.h2,qt:val.qt,radLv:X.lv,sysDown:(seat==='pilot'||seat==='gunner')?val.sys:0,suitLv:(K2.suit=k2SuitAl(now))?K2.suit.lv:0,suitCard:!!(K2.suit&&K2.suit.card)},now);
+  h2:val.h2,qt:val.qt,radLv:dn?null:X.lv,sysDown:(seat==='pilot'||seat==='gunner')?val.sys:0,suitLv:(K2.suit=dn?null:k2SuitAl(now))?K2.suit.lv:0,suitCard:!!(K2.suit&&K2.suit.card)},now);
  K2.S=r.state;K2.r=r;K2.lv=r.lv;K2.val=val;k2Dock(r);k2Place()}
 function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msncard');const want=r?r.cards:[];
  if(phone){if(K2.dock)K2.dock.style.display='none';const h0=document.querySelector('#page-ship .msncard');if(h0)h0.classList.remove('k2cov');k2Phone(r);return}
@@ -649,7 +687,7 @@ function k2Phone(r){const pm=$('#phmain');if(!pm)return;let b=K2.pb;if(!b){b=K2.
  if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h;b.querySelector('button').onclick=()=>{k2Dismiss(K2.S,k,v);K2.at=0;k2Alerts()}}}
 /* top-bar chips replace the old vital chips; downed, injured and suit temperature stay */
 vitalChips=function(){const v=VIT(),out=[],r=K2.r;K2.seen=K2.seen||new Set();
- if(Date.now()<DOWNUNTIL)out.push('<span class="chip v r" data-vgo="you">DOWNED</span>');
+ if(typeof LIFE!=='undefined'&&k2Down())return `<span class="chip v ${LIFE.st==='dead'?'g':'r'}">${LIFE.st==='dead'?'DEAD':'DOWNED'}</span>`;
  const lim=phone?(combat?1:2):(app.classList.contains('portrait')?3:3);
  if(r){r.chips.slice(0,lim).forEach(k=>{const isNew=!K2.seen.has(k);K2.seen.add(k);const lv=r.lv[k]===2?'r':'a',q=r.quiet.indexOf(k)>=0;
    out.push(`<button type="button" class="k2chip ${lv}${q?' q':''}${K2.S.dis[k]?' hid':''}${isNew?' in':''}" data-k2c="${k}" data-short="${K2_LABEL[k]}">${k==='suit'&&K2.suit?'SUIT '+K2.suit.chip:K2_LABEL[k]+' '+k2ValTxt(k,K2.val[k])}</button>`)});
@@ -741,6 +779,23 @@ K2_FOOT_CSS = r"""
 #page-you [data-rings="full"]{display:block!important}.k2yp{display:grid;gap:9px;padding:4px 2px}.k2yp .k2row{grid-template-columns:minmax(0,1fr) auto!important;row-gap:4px}.k2yp .k2row .gg{grid-column:1/3;grid-row:2;height:10px}.k2yp .k2s{grid-template-columns:minmax(0,1fr)!important;row-gap:2px}.k2yp .k2s .ch{justify-content:flex-end}.k2yp .k2s{grid-template-columns:90px minmax(0,1fr)}
 .k2msn{display:grid;gap:5px;padding:8px 10px}.k2msn .k2s{grid-template-columns:84px minmax(0,1fr)}.k2msn .k2v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}#app.onfoot:not(.phone) #page-ship .lastship{align-self:stretch}
 #k2sess .k2sg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}#k2sess .lb{display:block;font-size:9px;letter-spacing:.16em;color:var(--dim)}
+/* downed, dead, respawn: a card over the BODY slot (DEFENSE in a seat, top of the phone), the rest hidden or dimmed */
+#k2life{position:fixed;z-index:42;display:none;container-type:inline-size;background:linear-gradient(160deg,rgba(14,30,38,.98),rgba(6,16,21,.98));border:1px solid #a8323f;overflow:hidden;box-sizing:border-box;color:var(--hi)}
+#k2life.on{display:block}#k2life.dead{border-color:#3a4b52}#k2life.resp{border-color:#2b7a55;cursor:pointer}
+#k2life::after{content:"";position:absolute;inset:-1px;pointer-events:none;--b:linear-gradient(var(--cc,#ff5468),var(--cc,#ff5468));background:var(--b) 0 0/14px 2px,var(--b) 0 0/2px 14px,var(--b) 100% 0/14px 2px,var(--b) 100% 0/2px 14px,var(--b) 0 100%/14px 2px,var(--b) 0 100%/2px 14px,var(--b) 100% 100%/14px 2px,var(--b) 100% 100%/2px 14px;background-repeat:no-repeat}
+#k2life.dead{--cc:#6f8790}#k2life.resp{--cc:#5be69a}
+#k2life .lf{position:absolute;left:0;right:0;top:0;height:56%}#k2life .lf canvas{position:absolute;inset:0;width:100%;height:100%}
+#k2life .li{position:absolute;left:0;right:0;top:57%;bottom:0;padding:0 18px 12px;display:grid;gap:8px;align-content:start;overflow:hidden}
+#k2life .hd{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+#k2life .big{font-size:clamp(24px,min(4.6vh,10cqw),42px);font-weight:700;letter-spacing:.06em;line-height:1;color:#ff5468}#k2life.dead .big{color:#9fb3ba}#k2life.resp .big{color:#5be69a}
+#k2life .clk{white-space:nowrap;font-size:clamp(18px,min(3.4vh,7cqw),30px);font-variant-numeric:tabular-nums;font-weight:600;line-height:1}#k2life .clk small{font-size:11px;color:var(--dim);letter-spacing:.14em;margin-left:6px;font-weight:400}
+#k2life .row{display:grid;gap:1px;min-width:0}#k2life .lab{font-size:10px;letter-spacing:.18em;color:var(--dim)}
+#k2life .val{font-size:clamp(18px,3.3vh,27px);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#k2life .val.s{font-size:15px}#k2life .sub{font-size:12px;color:var(--dim)}
+#k2life .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#k2life .lost{color:#ffb347;white-space:normal}#k2life .hint{font-size:11px;color:var(--mute);letter-spacing:.08em}
+#app.phone #k2life{position:relative;display:none;margin:6px 0;height:500px;flex:none;z-index:auto}#app.phone #k2life .lf{height:42%}#app.phone #k2life .li{top:43%;gap:6px}#app.phone #k2life .big{font-size:32px}#app.phone #k2life.on{display:block}
+.k2lhide>*{visibility:hidden}.chip.v.g{border-color:#6f8790;color:#9fb3ba;background:none}
+#app.k2lon #page-ship .panel.mapp{opacity:.25}#app.k2lon #page-ship .panel.suitpanel>*,#app.k2lon #page-ship .panel.lastship>*,#app.k2lon #page-ship .panel.oldyou>*{visibility:hidden}
+#app.k2lon .airband small{visibility:hidden}#app.phone.k2lon #phmain>*:not(#k2life):not(#k2pb):not(.phdeck){opacity:.12}
 """
 
 K2_YOU_JS = r"""
@@ -817,5 +872,114 @@ function k2FigSlot(slot){const MS=figMeshes(),M=MS[0];slot.classList.add('k2figs
   FIGPT.forEach((k,i)=>{const lv=hv[i],cm=MS.find(m=>m.cen[i]),c=cm&&cm.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(-x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,out=sx>=W/2?1:-1,lx=sx+out*46*dp;row++;
    const tx=nm[k]+' · '+wd[lv],tw=g.measureText(tx).width,ty=(.5-(c[3]+.06-.94)*K*.5)*H;let tx0=out>0?Math.min(sx+6*dp,W-4*dp-tw):Math.max(sx-6*dp,4*dp+tw),ex=sx;let ly=Math.max(14*dp,ty);while(used.some(e=>e[0]===out&&Math.abs(e[1]-ly)<15*dp))ly+=15*dp;used.push([out,ly]);
    g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ly+3*dp);g.stroke();g.fillStyle='rgba(5,20,28,.75)';g.fillRect(out>0?tx0-2*dp:tx0-tw-2*dp,ly-11*dp,tw+4*dp,14*dp);g.fillStyle=cc[lv];g.textAlign=out>0?'left':'right';g.fillText(tx,tx0,ly)})}}
-(function figLoop(){requestAnimationFrame(figLoop);if(document.hidden)return;k2FigDraw(false)})();
+/* ---------- downed, dead, respawn ---------- */
+const LIFE={S:null,st:'ok',seen:null,hist:null,ev:{},before:null,lost:null,settle:null,tap:false,f0:0,el:null,G:null,fr:null};
+function k2LifeEvents(evs){const fresh=LIFE.seen==null;LIFE.seen=LIFE.seen||new Set();(evs||[]).forEach(e=>{const k=e.t+'|'+e.type;if(LIFE.seen.has(k))return;LIFE.seen.add(k);const t=String(e.type||'');
+ if(fresh){LIFE.hist=t.indexOf('DOWNED')>=0?'down':t.indexOf('RESPAWN')>=0?null:t.indexOf('DEAD')>=0?'dead':LIFE.hist;return}if(t.indexOf('DOWNED')>=0)LIFE.ev.down=1;else if(t.indexOf('RESPAWN')>=0)LIFE.ev.resp=1;else if(t.indexOf('DEAD')>=0)LIFE.ev.dead=1})}
+{const c0=countEvents;countEvents=function(evs){k2LifeEvents(evs);return c0(evs)}}
+const k2Down=()=>LIFE.st==='down'||LIFE.st==='dead';
+function k2LifeStep(){const v=VIT(),now=Date.now()/1000,prev=LIFE.st,lo=(MODEL.log||{}).loadout||{},n=Object.keys(lo).length;
+ /* the game leaves out zeros: a vitals block without health is health 0. gravity is 0, not null, whenever the block is sent */
+ const vit=MODEL.vitals&&MODEL.vitals.gravity!=null;
+ /* opened while downed or dead: the last such event in the history counts while health is still 0 */
+ if(LIFE.hist&&MODEL.live){if(vit&&isNaN(v.hp)||!vit&&LIFE.hist==='dead')LIFE.ev[LIFE.hist]=1;LIFE.hist=null}
+ LIFE.S=k2Life(LIFE.S,{now,live:!!MODEL.live,vit,hp:vit?(isNaN(v.hp)?0:v.hp):null,down:!!LIFE.ev.down,dead:!!LIFE.ev.dead,resp:!!LIFE.ev.resp});LIFE.ev={};
+ let st=LIFE.S.st;if(st==='ok'&&n)LIFE.before=Object.assign({},lo);
+ if(st==='resp'){if(st!==prev){LIFE.settle={j:'',at:now};LIFE.lost=null;LIFE.tap=false}const j=JSON.stringify(lo);
+  if(j!==LIFE.settle.j)LIFE.settle={j,at:now};else if(n&&LIFE.lost==null&&now-LIFE.settle.at>=5&&now-LIFE.S.t0>=3)LIFE.lost=k2Lost(LIFE.before,lo);
+  if(LIFE.tap||now-LIFE.S.t0>=20){LIFE.S.st=st='ok';LIFE.tap=false}}
+ if(st!==prev){LIFE.f0=performance.now();LIFE.fr=null}LIFE.st=st;app.classList.toggle('k2lon',k2Down());k2LifeInfo()}
+function k2LifeHost(){if(phone)return $('#phmain');const pg=$('#page-ship');if(!pg||!pg.getClientRects().length)return null;return foot?$('#bodyCard'):pg.querySelector('.defense')}
+function k2LifeInfo(){const st=LIFE.st;let el=LIFE.el;const host=k2LifeHost();
+ document.querySelectorAll('.k2lhide').forEach(e=>{if(st==='ok'||e!==host||phone)e.classList.remove('k2lhide')});
+ if(st==='ok'||!host){if(el)el.classList.remove('on');return}
+ if(!el){el=LIFE.el=document.createElement('div');el.id='k2life';el.setAttribute('role','alert');el.innerHTML='<div class="lf"><canvas class="lr"></canvas><canvas class="lg"></canvas></div><div class="li"></div>';
+  el.addEventListener('click',e=>{e.stopPropagation();if(LIFE.st==='resp'){LIFE.tap=true;k2LifeStep()}})}
+ if(phone){if(el.parentNode!==host||host.children[1]!==el){const f=host.firstElementChild;if(f)f.insertAdjacentElement('afterend',el);else host.appendChild(el)}}
+ else{if(el.parentNode!==document.body)document.body.appendChild(el);host.classList.add('k2lhide')}
+ el.className='on '+st;const S=LIFE.S,now=Date.now()/1000,lg=MODEL.log||{},place=MODEL.place||'—',zn=zoneLabel(),mem=((lg.party||{}).members||[]);
+ const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');let h;
+ if(st==='down')h=`<div class="hd"><span class="big">DOWNED</span><span class="clk">${fmt(now-S.downAt)}<small>DOWN FOR</small></span></div>
+  <div class="row"><span class="lab">WHERE YOU ARE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
+  ${mem.length?`<div class="row"><span class="lab">PARTY</span><span class="val">${mem.slice(0,4).map(esc).join(' · ')}</span></div>`:''}
+  <div class="row"><span class="lab">HEALTH · HEART</span><span class="val s"><b style="color:#ff5468">0%</b> · —</span></div>`;
+ else if(st==='dead'){const d=(lg.deaths||[]).slice(-1)[0],kill=d&&d.killer&&Math.abs(now-d.t)<600?d.killer:null;
+  h=`<div class="big">DEAD</div><div class="two"><div class="row"><span class="lab">KILLED BY</span><span class="val s">${esc(kill||'Not logged')}</span></div>${S.downAt!=null&&S.deadAt-S.downAt>=2?`<div class="row"><span class="lab">DOWN FOR</span><span class="val s">${fmt(S.deadAt-S.downAt)}</span></div>`:''}</div>
+  <div class="row"><span class="lab">WHERE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
+  <div class="row"><span class="lab">DEATHS THIS SESSION</span><span class="val s">${Math.max(1,SESS.dead)}</span></div>`}
+ else{const L=LIFE.lost;h=`<div class="hd"><span class="big">BACK</span><span class="hint">tap to close</span></div>
+  <div class="row"><span class="lab">WHERE YOU ARE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
+  ${L==null?'':L.length?`<div class="row"><span class="lab">NO LONGER CARRIED</span><span class="val s lost">${L.map(x=>esc(itemName(x[1]))).join(' · ')}</span></div>`:'<div class="row"><span class="lab">GEAR</span><span class="val s">All gear kept</span></div>'}`}
+ const li=el.querySelector('.li');if(li.dataset.h!==h){li.dataset.h=h;li.innerHTML=h}}
+/* pose: every piece bent at fixed joints of the standing pose (part id in the top 4 bits of x) */
+const LP={knL:[-.18,.52,-.01],knR:[.18,.52,-.01],hpL:[-.10,.93,-.02],hpR:[.10,.93,-.02],elL:[-.28,1.17,-.04],elR:[.28,1.17,-.04],shL:[-.21,1.46,0],shR:[.21,1.46,0],ws:[0,1.05,-.01],nk:[0,1.56,-.01],pv:[0,.5,0]};
+const LPA={L:[-.2361,-.9583,-.1250],R:[.2361,-.9583,-.1250]},LPD=Math.PI/180;
+const LPOSE={knL:[105,80],knR:[100,55],hpL:[25,75,40],hpR:[20,40,4],elL:[20,45],elR:[15,30],shL:[15,55,62],shR:[10,140,-5],ws:[32,30,0],nk:[38,25,-38]};
+const lrx=a=>{const c=Math.cos(a),s=Math.sin(a);return [1,0,0,0,c,s,0,-s,c]},lrz=a=>{const c=Math.cos(a),s=Math.sin(a);return [c,s,0,-s,c,0,0,0,1]};
+function lmm(A,B){const o=[];for(let c=0;c<3;c++)for(let r=0;r<3;r++){let s=0;for(let k=0;k<3;k++)s+=A[k*3+r]*B[c*3+k];o[c*3+r]=s}return o}
+const lss=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)},lmix=(a,b,t)=>a+(b-a)*t;
+/* knees give way first, then the body drops on its right side */
+function lifePose(f){const k=lss(0,.42,f),d=lss(.3,1,f),A=LPOSE,fl=a=>lmix(lmix(0,a[0],k),a[1],d),P={};
+ P.knL=lrx(-LPD*fl(A.knL));P.knR=lrx(-LPD*fl(A.knR));P.hpL=lmm(lrx(LPD*fl(A.hpL)),lrz(LPD*A.hpL[2]*d));P.hpR=lmm(lrx(LPD*fl(A.hpR)),lrz(LPD*A.hpR[2]*d));
+ P.elL=lrx(LPD*fl(A.elL));P.elR=lrx(LPD*fl(A.elR));P.shL=lmm(lrx(LPD*fl(A.shL)),lrz(LPD*A.shL[2]*d));P.shR=lmm(lrx(LPD*fl(A.shR)),lrz(LPD*A.shR[2]*d));
+ P.ws=lmm(lrx(-LPD*fl(A.ws)),lrz(LPD*A.ws[2]*d));P.nk=lmm(lrx(-LPD*fl(A.nk)),lrz(LPD*A.nk[2]*d));P.g=lrz(-LPD*90*d);return P}
+function lrot(p,R,c,w){if(w<=0)return p;const x=p[0]-c[0],y=p[1]-c[1],z=p[2]-c[2],q=[R[0]*x+R[3]*y+R[6]*z,R[1]*x+R[4]*y+R[7]*z,R[2]*x+R[5]*y+R[8]*z];return [lmix(p[0],q[0]+c[0],w),lmix(p[1],q[1]+c[1],w),lmix(p[2],q[2]+c[2],w)]}
+function lbend(pt,p0,P){let p=p0;const y=p0[1];
+ if(pt>3){const s=pt===4?'L':'R',k=LP['kn'+s],h=LP['hp'+s];p=lrot(p,P['kn'+s],k,lss(k[1]+.05,k[1]-.05,y));p=lrot(p,P['hp'+s],h,lss(h[1]+.03,h[1]-.12,y))}
+ else if(pt>1){const s=pt===2?'L':'R',a=LPA[s],sh=LP['sh'+s],dd=(p0[0]-sh[0])*a[0]+(p0[1]-sh[1])*a[1]+(p0[2]-sh[2])*a[2];p=lrot(p,P['el'+s],LP['el'+s],lss(.25,.35,dd));p=lrot(p,P['sh'+s],sh,lss(-.02,.10,dd));p=lrot(p,P.ws,LP.ws,1)}
+ else if(pt===1){p=lrot(p,P.nk,LP.nk,lss(1.50,1.60,y));p=lrot(p,P.ws,LP.ws,1)}else p=lrot(p,P.ws,LP.ws,lss(.98,1.20,y));
+ return lrot(p,P.g,LP.pv,1)}
+/* bounds of the posed figure from a sample of vertices: floor offset and middle */
+function lifeFrame(ms,f){const P=lifePose(f),b=[1e9,-1e9,1e9,-1e9,1e9,-1e9];let lo=[0,0];for(const m of ms){const q=m.q,ps=m.pos,st=Math.max(7,Math.ceil(m.nv/1500));for(let i=0;i<m.nv;i+=st){const x=ps[i*3],pt=x>>12;if(m===FIG.sk&&pt===1)continue;
+  const p=lbend(pt,[(x&4095)*q[0]+q[3],ps[i*3+1]*q[1]+q[4],ps[i*3+2]*q[2]+q[5]],P);if(p[1]<b[2])lo=[p[0],p[2]];for(let a=0;a<3;a++){if(p[a]<b[a*2])b[a*2]=p[a];if(p[a]>b[a*2+1])b[a*2+1]=p[a]}}}
+ return {b,lo,floor:-b[2],cen:[(b[0]+b[1])/2,(b[3]-b[2])/2,(b[4]+b[5])/2]}}
+const LVS=`attribute vec3 aP;uniform vec3 uS,uO;uniform mat3 uKL,uKR,uHL,uHR,uEL,uER,uSL,uSR,uW,uN,uG;uniform vec3 uCen;uniform float uFl,uYaw,uPit,uK,uAsp,uFrag,uSk;varying vec3 vV,vO;varying float vPt,vSk;
+const vec3 kL=vec3(-.18,.52,-.01),kR=vec3(.18,.52,-.01),hL=vec3(-.10,.93,-.02),hR=vec3(.10,.93,-.02),eL=vec3(-.28,1.17,-.04),eR=vec3(.28,1.17,-.04),sL=vec3(-.21,1.46,0.),sR=vec3(.21,1.46,0.),wst=vec3(0.,1.05,-.01),nck=vec3(0.,1.56,-.01),pv=vec3(0.,.5,0.),aL=vec3(-.2361,-.9583,-.125),aR=vec3(.2361,-.9583,-.125);
+vec3 rp(vec3 p,mat3 R,vec3 c,float w){return mix(p,c+R*(p-c),w);}
+float h(vec3 p){return fract(sin(dot(floor(p*14.0),vec3(12.9898,78.233,37.719)))*43758.5453);}
+void main(){float pt=floor(aP.x/4096.0);vec3 p0=vec3(aP.x-pt*4096.0,aP.y,aP.z)*uS+uO;vO=p0;vPt=pt;vSk=abs(pt-uSk)<.5?1.:0.;vec3 p=p0;float y=p0.y;
+ if(pt>3.5){bool l=pt<4.5;vec3 k=l?kL:kR,hp=l?hL:hR;p=rp(p,l?uKL:uKR,k,smoothstep(k.y+.05,k.y-.05,y));p=rp(p,l?uHL:uHR,hp,smoothstep(hp.y+.03,hp.y-.12,y));}
+ else if(pt>1.5){bool l=pt<2.5;vec3 s=l?sL:sR;float d=dot(p0-s,l?aL:aR);p=rp(p,l?uEL:uER,l?eL:eR,smoothstep(.25,.35,d));p=rp(p,l?uSL:uSR,s,smoothstep(-.02,.10,d));p=rp(p,uW,wst,1.);}
+ else if(pt>.5){p=rp(p,uN,nck,smoothstep(1.50,1.60,y));p=rp(p,uW,wst,1.);}else{p=rp(p,uW,wst,smoothstep(.98,1.20,y));}
+ p=uG*(p-pv)+pv;p.y+=uFl;p+=uFrag*vec3(h(p0)-.5,(h(p0+1.7)-.2)*.6,h(p0+3.1)-.5)*0.14;
+ vec3 c=p-uCen;float x=c.x*cos(uYaw)+c.z*sin(uYaw),z=-c.x*sin(uYaw)+c.z*cos(uYaw),yy=c.y*cos(uPit)+z*sin(uPit);z=-c.y*sin(uPit)+z*cos(uPit);
+ vV=vec3(x,yy,z);gl_Position=vec4(-x*uK*uAsp,yy*uK,z*0.2,1.0);}`;
+const LFS=`#extension GL_OES_standard_derivatives : enable
+precision mediump float;varying vec3 vV,vO;varying float vPt,vSk;uniform vec3 uC;uniform float uDis,uGrey,uBuild,uBeat;
+float h(vec3 p){return fract(sin(dot(floor(p*18.0),vec3(12.9898,78.233,37.719)))*43758.5453);}
+void main(){if(vSk>.5||vO.y>uBuild||h(vO)<uDis)discard;vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.7+n.z*.55)),rim=1.0-abs(n.z);
+ vec3 c=mix(uC,vec3(.45,.5,.52),uGrey);float beat=vPt<.5?uBeat*exp(-pow(length(vO.xy-vec2(0.0,1.4))*5.0,2.0)):0.0;float edge=uBuild<2.5?smoothstep(.06,0.0,uBuild-vO.y):0.0;
+ float k=(.3+.75*l+.35*rim*rim)+beat+edge*1.5;float a=.86;if(mod(floor(gl_FragCoord.y/2.0),3.0)<.5)a*=.72;gl_FragColor=vec4(min(vec3(1.),mix(c*k,vec3(.8,1.,.9),edge*.6))*a,a);}`;
+function lifeGL(cv){if(cv._g!==undefined)return cv._g;let gl=null;try{gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true})}catch(e){}
+ if(!gl||!gl.getExtension('OES_standard_derivatives'))return cv._g=null;gl.getExtension('OES_element_index_uint');const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return gl.getShaderParameter(o,gl.COMPILE_STATUS)?o:null};
+ const v=sh(gl.VERTEX_SHADER,LVS),f=sh(gl.FRAGMENT_SHADER,LFS);if(!v||!f)return cv._g=null;const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return cv._g=null;
+ const u={};'uS uO uKL uKR uHL uHR uEL uER uSL uSR uW uN uG uCen uFl uYaw uPit uK uAsp uFrag uSk uC uDis uGrey uBuild uBeat'.split(' ').forEach(n=>u[n]=gl.getUniformLocation(p,n));return cv._g={gl,p,u,a:gl.getAttribLocation(p,'aP'),bufs:new Map()}}
+/* screen point of a world point, same camera as the shader */
+function lproj(p,o,W,H){const c=[p[0]-o.cen[0],p[1]-o.cen[1],p[2]-o.cen[2]],x=c[0]*Math.cos(o.yaw)+c[2]*Math.sin(o.yaw),z=-c[0]*Math.sin(o.yaw)+c[2]*Math.cos(o.yaw),y=c[1]*Math.cos(o.pit)+z*Math.sin(o.pit);return [(-x*o.k*H/W*.5+.5)*W,(.5-y*o.k*.5)*H]}
+function lfitK(F,o,W,H,m){const b=F.b,fl=F.floor,ps=[];for(const x of [b[0],b[1]])for(const y of [b[2],b[3]])for(const z of [b[4],b[5]])ps.push(lproj([x,y+fl,z],Object.assign({},o,{k:1}),W,H));
+ const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);return Math.min(W*m/(Math.max(...xs)-Math.min(...xs)),H*m/(Math.max(...ys)-Math.min(...ys)))}
+function k2LifeDraw(){const st=LIFE.st,el=LIFE.el;if(st==='ok'||!el||!el.classList.contains('on'))return;
+ if(!phone){const host=k2LifeHost();if(!host||!host.getClientRects().length){el.classList.remove('on');return}const r=host.getBoundingClientRect();Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
+ const ms=figMeshes();if(!ms.length)return;const cv=el.querySelector('.lg'),rg=el.querySelector('.lr'),G=lifeGL(cv);if(!G)return;
+ const rm=matchMedia('(prefers-reduced-motion: reduce)').matches,t=(performance.now()-LIFE.f0)/1000,dp=Math.min(2,devicePixelRatio||1),W=Math.round(cv.clientWidth*dp),H=Math.round(cv.clientHeight*dp);if(!W||!H)return;
+ if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;rg.width=W;rg.height=H;LIFE.fr=null}
+ const resp=st==='resp',f=resp?0:st==='dead'||rm?1:lss(0,1.2,t)*1;
+ if(!LIFE.fr||LIFE.fr.ms!==ms.length){const lie=lifeFrame(ms,1),stand=lifeFrame(ms,0);LIFE.fr={ms:ms.length,lie,stand,kl:lfitK(lie,{yaw:-.62,pit:.5,cen:lie.cen},W,H,.9),ks:lfitK(stand,{yaw:0,pit:.15,cen:stand.cen},W,H,.88)}}
+ const R=LIFE.fr,d=lss(.3,1,f),F=f>=1?R.lie:f<=0?R.stand:lifeFrame(ms,f);
+ const o={yaw:resp?(rm?0:.5*Math.sin(t*.35)):lmix(0,-.62,lss(0,.5,f)),pit:resp?.15:lmix(.15,.5,d),k:resp?R.ks:lmix(R.ks,R.kl,d),cen:[F.cen[0],resp?R.stand.cen[1]:lmix(R.stand.cen[1],R.lie.cen[1],d),F.cen[2]]};
+ const g=rg.getContext('2d');g.clearRect(0,0,W,H);g.lineWidth=1.5*dp;g.strokeStyle=st==='dead'?'rgba(140,160,166,.35)':st==='down'?'rgba(255,84,104,.35)':'rgba(91,209,230,.4)';
+ const rc=resp||f<=0?[F.cen[0],F.cen[2]]:[lmix(F.lo[0],F.cen[0],d),lmix(F.lo[1],F.cen[2],d)];
+ const ring=r=>{g.beginPath();for(let i=0;i<=48;i++){const a=i/48*6.2832,p=lproj([rc[0]+Math.cos(a)*r,0,rc[1]+Math.sin(a)*r],o,W,H);i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])}g.stroke()};const rr=resp?.45:.45+.55*d;ring(rr);g.globalAlpha=.5;ring(rr*.7);g.globalAlpha=1;
+ const gl=G.gl,u=G.u,P=lifePose(f);gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(G.p);gl.enableVertexAttribArray(G.a);
+ const M3=(n,m)=>gl.uniformMatrix3fv(u[n],false,new Float32Array(m));M3('uKL',P.knL);M3('uKR',P.knR);M3('uHL',P.hpL);M3('uHR',P.hpR);M3('uEL',P.elL);M3('uER',P.elR);M3('uSL',P.shL);M3('uSR',P.shR);M3('uW',P.ws);M3('uN',P.nk);M3('uG',P.g);
+ gl.uniform3f(u.uCen,o.cen[0],o.cen[1],o.cen[2]);gl.uniform1f(u.uFl,F.floor);gl.uniform1f(u.uYaw,o.yaw);gl.uniform1f(u.uPit,o.pit);gl.uniform1f(u.uK,o.k);gl.uniform1f(u.uAsp,H/W);
+ const ph=(t*38/60)%1,dt=st==='dead'?(performance.now()-LIFE.f0)/1000:0;
+ gl.uniform1f(u.uFrag,st==='dead'&&!rm?lss(.6,4,dt):0);gl.uniform1f(u.uDis,st==='dead'?(rm?.5:lss(.6,4.5,dt)*.75):0);gl.uniform1f(u.uGrey,st==='dead'?(rm?1:lss(.2,2.5,dt)):0);
+ gl.uniform1f(u.uBuild,resp&&!rm?lss(.2,3,t)*1.95:9);gl.uniform1f(u.uBeat,st==='down'&&!rm?.55*Math.exp(-ph*5):0);const c=resp?[.36,.82,.9]:[1,.33,.41];gl.uniform3f(u.uC,c[0],c[1],c[2]);
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ for(const [k,b] of G.bufs)if(ms.indexOf(k)<0){gl.deleteBuffer(b.vb);gl.deleteBuffer(b.ib);G.bufs.delete(k)}
+ for(const m of ms){let b=G.bufs.get(m);if(!b){const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);b={vb,ib};G.bufs.set(m,b)}
+  gl.bindBuffer(gl.ARRAY_BUFFER,b.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.ib);gl.vertexAttribPointer(G.a,3,gl.UNSIGNED_SHORT,false,0,0);gl.uniform3f(u.uS,m.q[0],m.q[1],m.q[2]);gl.uniform3f(u.uO,m.q[3],m.q[4],m.q[5]);gl.uniform1f(u.uSk,m===FIG.sk?1:-9);
+  gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0)}}
+(function figLoop(){requestAnimationFrame(figLoop);if(document.hidden)return;k2FigDraw(false);k2LifeDraw()})();
 """
