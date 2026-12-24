@@ -266,6 +266,16 @@ class QtPositionTests(_Node):
         # Nyx I, 2026-12-24: 124 m over the ground at altitude 5602. Above 500 m the radar repeats the altitude.
         self.assertEqual(self.js("[123.67,0,498.9,4537.6,null].map(M.groundH)"), [123.67, 0, 498.9, None, None])
 
+    def test_arrival_in_open_space_names_the_destination(self):
+        out = self.run_steps([["traveling", 27.972e9, 147.5, 0], ["traveling", 1e6, 0.1, 147], ["idle", None, None, 148],
+                              ["idle", None, None, 149]])
+        self.assertEqual([o["at"] for o in out], [None, None, "Stanton Gateway", None])
+        # 2026-12-22: 16.307 Gm from Stanton Gateway to a spot the map doesn't have
+        got = self.js("(()=>{const a=%s;let T=M.qtStep({},'traveling',16.307e9,90,0,a,null,'nyx',null,[a]);"
+                      "T=M.qtStep(T,'traveling',2e6,1,90,a,null,'nyx',null,[a]);"
+                      "return M.qtStep(T,'idle',null,null,91,a,null,'nyx',null,[a])})()" % json.dumps(self.B))
+        self.assertEqual(got, {"run": None, "cut": None, "at": ""})
+
     def test_lagrange_names(self):
         names = ["HUR-L1 Green Glade Station", "CRU-L4 Shallow Fields Clinic", "CRU L2", "ARC L1-A", "PYR1 L4",
                  "HUR-L5", "Levski", "New Babbage", "", None]

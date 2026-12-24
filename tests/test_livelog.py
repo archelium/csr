@@ -252,6 +252,29 @@ class StateTests(unittest.TestCase):
         self.assertNotIn("weapon_attach_hand_left", lo)
         self.assertEqual(lo.get("helmethook_attach"), "vgl_flightsuit_helmet_01")
 
+    def test_item_put_down_or_stored_leaves_the_hand(self):
+        # 2026-12-24: a mission lockbox into a drop-off locker, a drink put down, a lockbox into the backpack
+        pre = "<2026-12-24T08:21:59.069Z> [Notice] "
+        place = pre + "<[ActorState] Place> [ACTOR STATE][CSCActorControlAdditiveStatePlace::"
+        box, hand = "GPI_Carryables_1H_Lockbox", "weapon_attach_hand_right"
+        self._att(box, "1022825460698", hand)
+        self.s.feed(place + "Place] 'archelium' [204821712526] placing '%s_1022825460698' [1022825460698] in itemport 0 "
+                    "on 'locker_dropoff_1_a_hightech-003 [990716740377]" % box)
+        self.assertIn(hand, self.s.state()["loadout"])          # not there yet
+        self.s.feed(place + "DoPlace] 'archelium' [204821712526] placed '%s_1022825460698' [1022825460698] in lootable "
+                    "container 'locker_dropoff_1_a_hightech-003' [990716740377]" % box)
+        self.assertNotIn(hand, self.s.state()["loadout"])
+        self._att("Drink_bottle_cruz_01_lux_a", "1009763315042", hand)
+        self.s.feed(place + "Place] 'archelium' [204821712526] placing 'Drink_bottle_cruz_01_lux_a_1009763315042' [1009763315042]")
+        self.assertNotIn(hand, self.s.state()["loadout"])
+        self._att(box, "1009721662302", hand)
+        store = pre + ("<Add Inventory Management Move> New Request[131] Player[archelium] Type[Store] SourceInventory[1:Container:0] "
+                       "TargetInventory[INVALID] ItemClass[%s] StoredEntity[%s_%s] LocallyDetached[Yes]")
+        self.s.feed(store % (box, box, "555"))
+        self.assertIn(hand, self.s.state()["loadout"])          # another one
+        self.s.feed(store % (box, box, "1009721662302"))
+        self.assertNotIn(hand, self.s.state()["loadout"])
+
     def test_new_item_in_hand_replaces_old(self):
         self._att("Drink_bottle_cruz_01", "947", "weapon_attach_hand_right")
         self._att("none_rifle_multi_01", "939", "weapon_attach_hand_right")

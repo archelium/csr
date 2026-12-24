@@ -33,6 +33,13 @@ PLACE_RE = re.compile(r"<RequestLocationInventory> Player\[([^\]]+)\] requested 
 HAUL_RE = re.compile(r"^New Objective: Deliver (\d+)/(\d+) SCU of (.+?) to (.+?):?\s*$")
 ATTACH_RE = re.compile(r"AttachmentReceived> Player\[[^\]]+\] Attachment\[[^,]+,\s*([^,]+),")
 ATTACH_PORT_RE = re.compile(r"Port\[([a-zA-Z0-9_]+)\]")
+# an item leaving you, by id: put down or handed in, stored in an inventory, dragged to the ground.
+# A plain drop from the hand writes nothing.
+GONE_RE = re.compile(r"AdditiveStatePlace::\w+\] '[^']*' \[\d+\] (?:placed '[^']*' \[(\d+)\]|placing '[^']*' \[(\d+)\](?! in itemport))"
+                     r"|<Add Inventory Management Move>.*?Type\[Store\].*?StoredEntity\[\w*?_(\d+)\]"
+                     r"|<OnInventoryStoreItem> Entity\[\w*?_(\d+) "
+                     r"|drag and drop to ground item \[(\d+)\]")
+GONE_MARKS = ("AdditiveStatePlace::", "Type[Store]", "<OnInventoryStoreItem>", "drag and drop to ground")
 LOGIN_RE = re.compile(r"Handle\[([^\]]+)\]")
 # mission ends (abandon raises no HUD notice) and the mission id a notice carries, as in sc_stats
 MISSION_RE = re.compile(r"MissionId\[([^\]]+)\].*?CompletionType\[([^\]]+)\]")
@@ -308,6 +315,11 @@ class LogState:
             if m and p:
                 self._attach(p.group(1), m.group(1).strip(), ATTACH_ID_RE.search(line))
             return
+        if any(k in line for k in GONE_MARKS):
+            m = GONE_RE.search(line)
+            if m:
+                self._gone(next(x for x in m.groups() if x))
+            return
         if "<CPartyMarkerComponent" in line:
             m = MARKER_RE.search(line)
             if m:
@@ -411,6 +423,13 @@ class LogState:
             self._item_port[iid] = port
             self._port_item[port] = iid
         lo[port] = cls
+
+    def _gone(self, iid):
+        """The item left you: its port is empty again."""
+        port = self._item_port.pop(iid, None)
+        if port is not None and self._port_item.get(port) == iid:
+            del self._port_item[port]
+            self._st["loadout"].pop(port, None)
 
     def _ask(self, kind, who, what, t):
         asks = self._st["asks"]

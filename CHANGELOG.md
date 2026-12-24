@@ -132,6 +132,9 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   address. Needs **Game Telemetry Debug Info** in the game options.
 - **Radiation judged by your suit.** Warnings follow what your armor can clear. Kestrel estimates how
   long until the suit is full.
+- **Crime stat alerts** when it goes up, down or clears.
+- **Contract countdown** on the pinned mission when it has a deadline, with alerts at 10 and 2 minutes.
+- **Quantum drive status** next to NAV: spooling, calibrating, ready to jump or cooling down.
 
 ### Changed
 - **Kestrel redesign.** Speed, height and climb are bigger and easier to read. Speed has an arc with
@@ -150,6 +153,10 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   they count from where you dropped out.
 
 ### Fixed
+- **Primary and secondary weapon were swapped** on the on-foot page.
+- **Items you put down, hand in or store leave IN HAND.** The game doesn't log a plain drop. Those
+  clear when you pick up something else.
+- **YOU sat on the sun after a jump into open space.** It now sits at the jump's destination.
 - **SHIP LOST alerts had the heading MISSIONS.**
 - **Suit ratings for all armor.** Temperature and radiation ratings were blank for most pieces.
 - **Two heights in the altitude box.** SEA is above the planet's zero level, GND is above the
