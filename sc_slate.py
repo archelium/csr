@@ -3885,19 +3885,30 @@ function findPlace(path, order, has) {
 /* Low altitude warning, stepped with every fast frame. Limits from 58 recorded landings (Dec 2026).
    pull: gear up, sinking over 12 m/s, under 2.5 s to the ground. sink: gear down, over 14 m/s, under 1.5 s.
    gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed}.
+   pull also when the ground comes up at the ship: gear up, over 40 m/s, radar height falling over 20 m/s and
+   under 2.5 s to zero, for 0.4 s (radar jumps over cliffs and buildings).
    Holds 0.7 s, so a banked frame without radar doesn't make it flicker. Returns the new state, .w is the warning. */
 const LOW_RANK = {pull: 3, sink: 2, gear: 1};
 function lowAlt(S, i, nowS) {
   const p = S || {w: null, t: -9}, up = i.gear === 'RETRACTED' || i.gear === 'RETRACTING', sink = -(i.vsi || 0);
-  let w = null;
+  let w = null, g = p.g, gt = p.gt, cl = p.cl || 0, rs = p.rs == null ? null : p.rs;
+  if (i.gnd == null || i.landed) { g = null; cl = 0; }
+  else if (g == null) { g = i.gnd; gt = nowS; cl = 0; }
+  else if (i.gnd !== g) {
+    const dt = nowS - gt;
+    if (dt > 0 && dt < 1) cl += (Math.max(-500, Math.min(500, (g - i.gnd) / dt)) - cl) * Math.min(1, dt / .7); else cl = 0;
+    g = i.gnd; gt = nowS;
+  } else if (nowS - gt > 1) cl = 0;
+  const rise = up && i.gnd != null && !i.landed && i.gnd >= 8 && cl > 20 && (i.speed || 0) > 40 && i.gnd / cl < 2.5;
+  rs = rise ? (rs == null ? nowS : rs) : null;
   if (i.gnd != null && !i.landed && i.gear) {
     const s = sink > 0 ? i.gnd / sink : Infinity;
-    if (up && sink > 12 && s < 2.5) w = 'pull';
+    if (up && sink > 12 && s < 2.5 || rise && nowS - rs >= .4) w = 'pull';
     else if (!up && sink > 14 && s < 1.5) w = 'sink';
     else if (i.gear === 'RETRACTED' && i.gnd < 25 && (i.speed || 0) < 15 && sink > 1) w = 'gear';
   }
-  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS};
-  return p.w && !i.landed && nowS - p.t <= .7 ? p : {w: null, t: p.t};
+  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS, g, gt, cl, rs};
+  return {w: p.w && !i.landed && nowS - p.t <= .7 ? p.w : null, t: p.t, g, gt, cl, rs};
 }
 /* height above the ground, null out of the radar's 500 m range (the game repeats the altitude there) */
 function groundH(radar) { return radar != null && radar < 500 ? radar : null; }

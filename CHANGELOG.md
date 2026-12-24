@@ -120,6 +120,7 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   address. Needs **Game Telemetry Debug Info** in the game options.
 - **Radiation judged by your suit.** Warnings follow what your armor can clear. Kestrel estimates how
   long until the suit is full.
+- **Low altitude warning sees mountains.** PULL UP also shows when the ground rises towards you in level flight.
 - **Suit warning before you step out.** Kestrel knows how cold and hot most Stanton planets and moons get and
   compares that with your suit. It learns more every time you walk outside.
 - **Crime stat alerts** when it goes up, down or clears.
