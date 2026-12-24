@@ -9,7 +9,7 @@ import re
 def packed(src):
     """Comments, indentation and blank lines out. Lines stay apart, no reliance on semicolon insertion changes."""
     src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
-    return "\n".join(ln.strip() for ln in src.splitlines() if ln.strip())
+    return "\n".join(ln.strip() for ln in src.splitlines() if ln.strip() and not ln.strip().startswith("//"))
 
 
 K2_MODEL_JS = r"""
@@ -678,7 +678,7 @@ K2_FOOT_CSS = r"""
 .k2body{display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px;height:calc(100% - 26px)}
 .k2body .lamps2{display:flex;gap:5px;flex-wrap:wrap}
 .k2body .bmid2{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:12px;min-height:0}
-.k2body .bfigw{display:grid;place-items:center;min-height:0}.k2body .bfigw svg{max-height:100%;width:100%}
+.k2body .bfigw{display:grid;place-items:center;min-height:0;position:relative}.k2body .bfigw canvas{position:absolute;inset:0;width:100%;height:100%}.k2body .bfigw svg{max-height:100%;width:100%}
 .k2body .bcol{display:grid;gap:8px;align-content:start;min-height:0;overflow:hidden}
 .k2body .k2t{display:grid;gap:6px;padding:8px 10px}.k2body .k2t .tl{display:flex;gap:10px;align-items:center}.k2body .k2s{grid-template-columns:96px minmax(0,1fr)}
 .k2body .k2v{overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -705,4 +705,49 @@ function k2YouPage(){const host=document.querySelector('#page-you [data-rings="f
   ${v.intox>=1?`<div class="k2s">${k2lab('v-pulse','BDL')}<span class="ch"><b class="n" style="font-size:16px">${Math.round(v.intox)}</b></span></div>`:''}</div>`;
  if(host.dataset.h!==h||!host.querySelector('.k2yp')){host.dataset.h=h;host.innerHTML=h;host.querySelectorAll('.gg[data-p]').forEach(g=>{const m=g.className.match(/l-(\w)/);k2gs(g,+g.dataset.p,m?m[1]:'c')});const hg=host.querySelector('.gg.vital');if(hg)k2cap(hg,cap)}}
 {const r1=rings;rings=function(){r1();k2YouPage()}}
+"""
+
+K2_FIG_JS = r"""
+/* ---------- on-foot figure: WebGL person in armor (sc_figure_meshes.bin), outline until it loads ---------- */
+const FIG={m:{},req:{},gl:null,cv:null,t0:performance.now(),last:0};
+function figWeight(){const L=LIVESET(),c=G(L.core)||G(L.undersuit);const w=c&&c[2];return w==='H'?'h':w==='M'?'m':'l'}
+function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c=figure_'+w),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return;
+ const d=new DataView(b);if(d.getUint32(0,true)!==0x314d484b)return;const nv=d.getUint32(4,true),nt=d.getUint32(8,true),q=[];for(let i=0;i<6;i++)q.push(d.getFloat32(12+i*4,true));
+ const vo=36,pos=new Uint16Array(b,vo,nv*3);let io=vo+nv*6;io+=(4-io%4)%4;const idx=nv>65535?new Uint32Array(b,io,nt*3):new Uint16Array(b,io,nt*3);
+ const c=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];for(let i=0;i<nv;i++){const x=pos[i*3],p=x>>12,a=c[p]||c[0];a[0]+=(x&4095)*q[0]+q[3];a[1]+=pos[i*3+1]*q[1]+q[4];a[2]+=pos[i*3+2]*q[2]+q[5];a[3]++}
+ FIG.m[w]={pos,idx,q,nv,nt,cen:c.map(a=>a[3]?[a[0]/a[3],a[1]/a[3],a[2]/a[3]]:null)};k2FigDraw(true)}).catch(()=>{})}
+const FVS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR;uniform float uAsp,uK;varying vec3 vV;varying float vPt;varying vec3 vO;
+void main(){float pt=floor(aP.x/4096.0);vec3 p=vec3(aP.x-pt*4096.0,aP.y,aP.z)*uS+uO;vO=p;vPt=pt;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y-0.94;vV=vec3(x,y,z);
+gl_Position=vec4(x*uK*uAsp,y*uK,z*0.2,1.0);}`;
+const FFS=`#extension GL_OES_standard_derivatives : enable
+precision mediump float;varying vec3 vV,vO;varying float vPt;uniform vec4 uH0,uH1;uniform float uT,uB;uniform vec3 uC;
+void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.7+n.z*.55)),rim=1.0-abs(n.z);
+float h=vPt<.5?uH0.x:vPt<1.5?uH0.y:vPt<2.5?uH0.z:vPt<3.5?uH0.w:vPt<4.5?uH1.x:uH1.y;
+vec3 c=h<.5?uC:h<1.5?vec3(1.,.7,.28):h<2.5?vec3(1.,.54,.24):vec3(1.,.33,.41);float f=h>.5?.75+.25*sin(uT*9.0+vO.y*7.0):1.0;
+float beat=vPt<.5?uB*exp(-pow(length(vO.xy-vec2(0.0,1.4))*6.0,2.0)):0.0;
+float k=(.3+.75*l+.35*rim*rim)*f+beat;float a=.85;if(mod(floor(gl_FragCoord.y/2.0),3.0)<.5)a*=.75;gl_FragColor=vec4(min(vec3(1.),c*k)*a,a);}`;
+function figGL(cv){if(cv._g!==undefined)return cv._g;let gl=null;try{gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true})}catch(e){}
+ if(!gl||!gl.getExtension('OES_standard_derivatives'))return cv._g=null;const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return gl.getShaderParameter(o,gl.COMPILE_STATUS)?o:null};
+ const v=sh(gl.VERTEX_SHADER,FVS),f=sh(gl.FRAGMENT_SHADER,FFS);if(!v||!f)return cv._g=null;const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
+ const u={};['uS','uO','uR','uAsp','uK','uH0','uH1','uT','uB','uC'].forEach(n=>u[n]=gl.getUniformLocation(p,n));gl.getExtension('OES_element_index_uint');return cv._g={gl,p,u,a:gl.getAttribLocation(p,'aP'),buf:null}}
+const FIGPT=['t','h','la','ra','ll','rl'],FIGLV={min:1,mod:2,sev:3};
+function k2FigDraw(force){const slot=document.querySelector('#bodyCard .bfigw');if(!slot||!slot.getClientRects().length)return;const w=figWeight();figLoad(w);const M=FIG.m[w];
+ let cv=slot.querySelector('canvas.k2fig');if(!M){return}
+ if(!cv){slot.querySelectorAll('svg').forEach(e=>e.style.display='none');slot.insertAdjacentHTML('afterbegin','<canvas class="k2fig"></canvas><canvas class="k2figc"></canvas>');cv=slot.querySelector('canvas.k2fig')}
+ const G2=figGL(cv);if(!G2){cv.remove();slot.querySelectorAll('svg').forEach(e=>e.style.display='');return}
+ const now=performance.now(),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;if(!force&&now-FIG.last<33)return;FIG.last=now;
+ const r=cv.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*dp),H=Math.round(r.height*dp);if(!W||!H)return;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
+ const gl=G2.gl,u=G2.u;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ if(!G2.buf||G2.buf.m!==M){const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,M.pos,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,M.idx,gl.STATIC_DRAW);G2.buf={m:M,vb,ib}}
+ gl.useProgram(G2.p);gl.bindBuffer(gl.ARRAY_BUFFER,G2.buf.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G2.buf.ib);gl.enableVertexAttribArray(G2.a);gl.vertexAttribPointer(G2.a,3,gl.UNSIGNED_SHORT,false,0,0);
+ const t=(now-FIG.t0)/1000,yaw=rm?0.45:t*0.4,q=M.q,K=1.7/2.05,s=INJ(),hv=FIGPT.map(k=>FIGLV[s[k]]||0),v=VIT(),bpm=isNaN(v.hr)?0:v.hr,ph=bpm?((t*bpm/60)%1):1;
+ const T=suitTempState(),X=radNow(),col=X.lv==='bad'?[1,.45,.35]:!T.ok?[1,.6,.3]:[.36,.82,.9];
+ gl.uniform3f(u.uS,q[0],q[1],q[2]);gl.uniform3f(u.uO,q[3],q[4],q[5]);gl.uniform2f(u.uR,Math.cos(yaw),Math.sin(yaw));gl.uniform1f(u.uAsp,H/W);gl.uniform1f(u.uK,K);
+ gl.uniform4f(u.uH0,hv[0],hv[1],hv[2],hv[3]);gl.uniform4f(u.uH1,hv[4],hv[5],0,0);gl.uniform1f(u.uT,rm?0:t);gl.uniform1f(u.uB,rm||!bpm?0:.6*Math.exp(-ph*7));gl.uniform3f(u.uC,col[0],col[1],col[2]);
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawElements(gl.TRIANGLES,M.idx.length,M.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);
+ const c2=slot.querySelector('canvas.k2figc');if(c2){if(c2.width!==W||c2.height!==H){c2.width=W;c2.height=H}const g=c2.getContext('2d');g.clearRect(0,0,W,H);g.font=(10*dp)+'px Bahnschrift,"Segoe UI",sans-serif';
+  const nm={t:'TORSO',h:'HEAD',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},wd={1:'MINOR',2:'MODERATE',3:'SEVERE'},cc={1:'#ffb347',2:'#ff8a3d',3:'#ff5468'};let row=0;
+  FIGPT.forEach((k,i)=>{const lv=hv[i],c=M.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,lx=W-6*dp,ly=(18+row*16)*dp;row++;
+   g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(lx-90*dp,ly);g.lineTo(lx,ly);g.stroke();g.textAlign='right';g.fillText(nm[k]+' · '+wd[lv],lx,ly-3*dp)})}}
+(function figLoop(){requestAnimationFrame(figLoop);if(document.hidden||!foot)return;k2FigDraw(false)})();
 """

@@ -194,6 +194,7 @@ if (typeof module !== 'undefined') module.exports = {slateModel, annunciatorLeve
 """
 
 SLATE_CSS = r"""
+.shipstate{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
 :root{--bg:#050d12;--panel:rgba(6,20,26,.78);--line:#1f4c5e;--c:#5bd1e6;--c2:#2c9fb5;--txt:#bfeaf3;--dim:#6fb8c8;--mute:#3f6b78;--a:#ffb347;--r:#ff5468;--g:#5be69a;--hi:#eafcff}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.3 "Bahnschrift","Segoe UI",system-ui,sans-serif;overflow:hidden}
@@ -579,12 +580,6 @@ main{overflow-x:hidden}
 .shipbig{width:100%;height:100%;min-height:0}
 .sidecol .defense svg.shipbig{max-height:none!important}
 /* power chips */
-.pchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px}
-.pc{font-size:9px;letter-spacing:.08em;padding:4px 0;text-align:center;white-space:nowrap;border:1px solid var(--line);color:var(--mute);border-style:dashed}
-.pc.on{border-style:solid}
-.pc.on.min{color:#ffb347;border-color:#7a5520;background:rgba(255,179,71,.1)}
-.pc.on.maj{color:#ff8a94;border-color:#7a2a33;background:rgba(255,90,106,.12)}
-.pc.on{color:var(--g);border-color:#1d5a3b;background:rgba(91,230,154,.08)}
 .dguns{padding:7px 9px;background:#0a1418;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .dgl{display:flex;align-items:baseline;gap:6px;font-size:12px;flex-wrap:wrap}.dgl .dgn{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--hi)}.dgl b{color:var(--g);font-weight:600}
 .dgl .dgu{color:var(--mute)}.dgl .dgx{margin-left:auto}
@@ -796,17 +791,7 @@ main{overflow-x:hidden}
 #app:not(.onfoot):not(.portrait):not(.phone) .sidecol.seat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 #app:not(.onfoot):not(.portrait):not(.phone) .sidecol.seat>.panel{min-height:0}
 /* flight instruments */
-.flight .frow .vsi{font-size:13px;color:var(--hi);font-weight:700}.flight .frow .vsi.dn{color:#ffb347}.flight .frow .vsi.na{color:var(--mute);font-weight:400}
-.hdg{position:relative;height:30px;margin:6px 0 4px;border:1px solid var(--line);background:#081820;overflow:hidden}
-.hdg span{position:absolute;top:4px;transform:translateX(-50%);font-size:10px;color:var(--dim);letter-spacing:.06em}
-.hdg span.c{color:#ffcf8a}
-.hdg i{position:absolute;bottom:0;width:1px;height:6px;background:#2b6b80}
-.hdg b{position:absolute;left:50%;top:0;bottom:0;width:46px;transform:translateX(-50%);border:1px solid var(--c);background:rgba(8,24,32,.95);color:var(--hi);font-size:13px;display:flex;align-items:center;justify-content:center}
-.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
-.fgrid .kv{margin:5px 0 2px}
 .flight .ph.sub{margin:10px 0 0;font-size:9px}
-.flight .pchips{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:5px}
-.pc.en{border-style:solid;color:#8cc9d6;border-color:#2b6b80}
 .setgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
 .setgrid .sh{grid-column:1/-1;font-size:9px;letter-spacing:.16em;color:var(--dim);margin-top:6px}
 .setgrid .sr{display:flex;justify-content:space-between;font-size:12px;color:var(--txt);padding:3px 0;border-bottom:1px solid rgba(31,76,94,.35)}
@@ -843,12 +828,6 @@ main{overflow-x:hidden}
 /* MAIN landscape, seated: damage | defense | flight, then mission | you & outside, flight runs full height */
 #app:not(.onfoot) .sumrow>.oldyou{display:none!important}
 #app.onfoot .envcard{display:none!important}
-.spdo{position:relative;margin:0 auto;width:100%;max-width:230px}
-.spdl{display:flex;justify-content:center;gap:12px;font-size:10px;letter-spacing:.06em;margin-top:2px}
-.spdo svg{display:block;width:100%;height:auto}
-.spdc{position:absolute;left:0;right:0;top:52%;transform:translateY(-50%);text-align:center;display:flex;flex-direction:column;align-items:center;gap:0}
-.spdc .big{font-size:34px;line-height:1}.spdc .vsi{font-size:12px;margin-top:2px}
-.fstate,.shipstate{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
 .fs{font-size:9px;letter-spacing:.1em;padding:3px 7px;border:1px solid var(--line);color:var(--dim)}
 .fs.on{color:var(--g);border-color:#1d5a3b;background:rgba(91,230,154,.08)}.fs.mm{color:var(--c);border-color:var(--c2);background:#0f2f3a}
 .shipid{margin:-4px 0 2px;letter-spacing:.06em}
@@ -2072,23 +2051,15 @@ function defense(){
 /* ---- power: on/off only (5.0 has no pip levels) ---- */
 /* T: VehicleFlightSettings Availability (enabled, active) */
 const IFCS=()=>{const I=MODEL.ifcs||{},m={COUPLED:'ifcs_coupled',ESP:'ifcs_esp','G-SAFE':'ifcs_g_safe',CRUISE:'ifcs_cruise_mode',LIMITER:'ifcs_speed_limiter',PROX:'ifcs_proximity_assist',LANDING:'ifcs_proximity_assist_landing','GRAV COMP':'ifcs_gravity_compensation',STABILITY:'ifcs_stability'},o={};Object.entries(m).forEach(([n,k])=>{const v=I[k];o[n]=v?(v.on?1:0):null});return o};
-function ifcs(){const el=$('#ifcs');if(!el)return;el.innerHTML=Object.entries(IFCS()).map(([n,on])=>`<span class="pc ${on?'on':''}" title="${n.toLowerCase()} · ${on==null?'not sent':on?'on':'off'}">${n}</span>`).join('')}
+function ifcs(){}
 /* T: instruments. altitude >= 1e38 means no reference body */
 let HDG=0;
-function instruments(){const F=MODEL.flight,sp={alt:F.alt==null?'—':Math.round(F.alt).toLocaleString()+' m',agl:groundH(F.radarAlt)==null?'—':Math.round(F.radarAlt).toLocaleString()+' m',atm:F.density==null?'—':F.density<0.01?'vacuum':F.density.toFixed(2),vsi:F.vsi==null?null:Math.round(F.vsi)};
- if($('#alt'))$('#alt').textContent=sp.alt;if($('#agl'))$('#agl').textContent=sp.agl;if($('#atm'))$('#atm').textContent=sp.atm;
- const v=$('#vsi');if(v){v.className='vsi'+(sp.vsi==null?' na':sp.vsi<0?' dn':'');v.textContent=sp.vsi==null?'VSI —':(sp.vsi<0?'▼ ':'▲ ')+Math.abs(sp.vsi)+' m/s'}
- const sp2=$('#spool');if(sp2){const Q=qtReady(MODEL.flight.quantum,MODEL.flight.master);sp2.textContent=Q?' · '+Q.txt:''}
- const h=$('#hdg');if(h){const L={0:'N',90:'E',180:'S',270:'W'};let o='';for(let d=Math.ceil((HDG-60)/15)*15;d<=HDG+60;d+=15){const x=50+(d-HDG)/120*100,dd=((d%360)+360)%360;o+=`<i style="left:${x}%"></i>`+(Math.abs(x-50)>13&&x>6&&x<94?`<span class="${L[dd]!=null?'c':''}" style="left:${x}%">${L[dd]??String(dd).padStart(3,'0')}</span>`:'')}
-  h.innerHTML=o+`<b>${String(Math.round(((HDG%360)+360)%360)).padStart(3,'0')}°</b>`}}
+function instruments(){}
 /* speedometer: sqrt scale so the SCM band gets room next to NAV */
 const SPDS=()=>SPEEDS[shipK]||(VK()==='ground'?[40,40,40]:VK()==='gravlev'?[150,250,500]:[200,500,1000]);
 /* replaced by the Kestrel redesign (sc_slate_k2) */
 function speedo(){}
-function fstate(){const el=$('#fstate');if(!el)return;const c=CAPS(),landed=MODEL.flight.landed===true;
- const ch=(t,on,cls='')=>`<span class="fs ${on?'on':''} ${cls}">${t}</span>`;
- if(VK()!=='space'){const mv=(SNOW||0)>1;el.innerHTML=ch(mv?'MOVING':VK()==='ground'?'STOPPED':'HOVERING',mv);return}
- el.innerHTML=ch(landed?'LANDED':'FLYING',landed)+ch('GEAR '+(STATE.gear==null?'—':STATE.gear?'DOWN':'UP'),STATE.gear)+(c.vtol?ch('VTOL '+(STATE.vtol==null?'—':STATE.vtol?'ON':'OFF'),STATE.vtol):'')+(c.wings?ch('WINGS '+(STATE.wings==null?'—':STATE.wings?'OUT':'FOLDED'),STATE.wings):'')+(STATE.master?ch(STATE.master.toUpperCase(),true,'mm'):'')}
+function fstate(){}
 /* T: VehicleState name / manufacturer / type, lights_enabled, doors */
 function shipInfo(){const S=SH(),id=$('#shipId'),st=$('#shipState');
  if(id)id.textContent=`${S.full} · spaceship`;
@@ -3833,4 +3804,4 @@ def slate_html():
             + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
                 SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + SLATE_MAP_MODEL_JS
                 + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS) + '</script></body></html>')

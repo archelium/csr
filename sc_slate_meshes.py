@@ -13,6 +13,7 @@ import struct
 import sys
 
 FILE = "sc_ship_meshes.bin"
+FIGURE_FILE = "sc_figure_meshes.bin"  # tools/build_figure_meshes.py: figure_l / figure_m / figure_h
 MAGIC, BLOB = b"CSRM", b"KHM1"
 VERSION = 1
 
@@ -70,16 +71,16 @@ def read_index(path):
 _STATE = {"path": None, "index": None, "base": 0}
 
 
-def _path():
+def _path(name=FILE):
     base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-    return os.path.join(base, FILE)
+    return os.path.join(base, name)
 
 
 def mesh_gz(cls, path=None):
     """The gzip blob for a ship class (case-insensitive), or None."""
     if not cls:
         return None
-    p = path or _path()
+    p = path or _path(FIGURE_FILE if str(cls).lower().startswith("figure_") else FILE)
     if _STATE["path"] != p:
         _STATE.update(path=p, index=None)
         if os.path.isfile(p):
