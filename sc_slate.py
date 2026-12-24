@@ -9,6 +9,10 @@ Every element of the approved mock is accounted for in docs/superpowers/specs/20
 (ported / ported, not wired / not sent on 4.10 / dropped, with reasons). Deck keys send game actions
 through CSR (POST /api/telemetry/action, CSR's own allowlist) once Game Telemetry Actions is on in the
 game. A value the game didn't send reads "—"."""
+import json
+
+import sc_slate_k2
+
 
 SLATE_MODEL_JS = r"""
 function annunciatorLevel(v){
@@ -1691,59 +1695,8 @@ function bodyCard(){const el=$('#bodyCard');if(!el||!foot)return;
    <div class="bcnts">${cnt('MAGS',L.mag,S.mag)}${cnt('MEDPENS',L.med,S.med,L.med===0)}${cnt('OXYPENS',L.oxy,S.oxy,seat==='eva'&&L.oxy===0)}</div></div>
   </div></div>
   <div class="bfoot"><span><i>HEALTH</i><b style="color:${v.hp<40?'#ff5468':v.hp<60?'#ffb347':'#5be69a'}">${isNaN(v.hp)?'—':v.hp+'%'}</b></span><span class="r"><i>SUIT RATED</i><b>${R.tmin==null?'—':R.tmin+' to '+R.tmax+' °C'}</b></span></div>`}
-function suitHud(){const el=document.getElementById('suitsvg');if(!el||!el.getClientRects().length)return;
- const bb=el.getBoundingClientRect(),HV=Math.max(800,Math.round(300*bb.height/Math.max(1,bb.width))),GP=(HV-800)/4;el.setAttribute('viewBox',`0 0 300 ${HV}`);
- const C={bg:'#03121a',c:'#5bd1e6',c2:'#2b6b80',g:'#5be69a',a:'#ffb347',r:'#ff5468',dim:'#7aa3ae',line:'#1f4c5e',hi:'#eafcff',mute:'#4f6f78'};
- const NS=(t,a,txt)=>{let q=`<${t}`;for(const k in a)q+=` ${k}="${a[k]}"`;return q+(txt!==undefined?`>${txt}</${t}>`:'/>')};
- const T=(x,y,t,o={})=>NS('text',{x,y,'font-size':o.s||10,fill:o.f||C.dim,'text-anchor':o.a||'middle','font-weight':o.w||400,'letter-spacing':o.ls||0,'font-family':o.m?'ui-monospace,Consolas,monospace':'inherit'},t);
- const P=(cx,cy,r,a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];
- const ARC=(cx,cy,r,a0,a1)=>{const[x0,y0]=P(cx,cy,r,a0),[x1,y1]=P(cx,cy,r,a1);return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
- const glow=c=>`style="filter:drop-shadow(0 0 4px ${c})"`,fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
- const box=(x,y,w,l,val,unit,col,sc)=>{let q=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
-  const sx=x+6,sw=w-12,sy=y+55;q+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)q+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?q:q+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
- const tank=(x,y,w,h,lab,f,col,txt)=>{let q=NS('rect',{x,y,width:w,height:h,rx:w/2,fill:'url(#sTank)',stroke:C.line,'stroke-width':1.5});
-  q+=`<rect x="${x+4}" y="${(y+4+(h-8)*(1-f)).toFixed(1)}" width="${w-8}" height="${((h-8)*f).toFixed(1)}" rx="${(w-8)/2}" fill="${col}" opacity=".85" ${glow(col)}/>`;
-  for(let i=1;i<4;i++)q+=NS('line',{x1:x+w,y1:y+h*i/4,x2:x+w+5,y2:y+h*i/4,stroke:C.mute});return q+T(x+w/2,y+h+14,lab,{s:8.5,ls:'.16em'})+T(x+w/2,y+h+28,txt,{s:12,f:C.hi,w:700,m:1})};
- const lamp=(x,y,w,t,st)=>{const S={g:['#5be69a','#0e2c1e'],a:['#ffb347','#3a2a0c'],r:['#ff5468','#3a0c14'],o:['#4f6f78','#0a161b']}[st];return NS('rect',{x,y,width:w,height:19,rx:2,fill:S[1],stroke:S[0],'stroke-opacity':st==='o'?.4:.9})+T(x+w/2,y+13,t,{s:8.5,f:S[0],w:700,ls:'.06em'})};
- const v=VIT(),E=footEnv(),R=suitRating(),eva=seat==='eva';
- let o=`<defs><linearGradient id="sTank" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a2a33"/><stop offset=".5" stop-color="#103a46"/><stop offset="1" stop-color="#0a2a33"/></linearGradient><radialGradient id="sFace"><stop offset="0" stop-color="#0b2430"/><stop offset="1" stop-color="#061219"/></radialGradient></defs>`;
- o+=T(6,14,'SUIT',{a:'start',s:9,ls:'.16em'})+T(294,14,LIVESET().label,{a:'end',s:9});
- // O2 dial, built like the speed dial
- const V=v.o2,cx=150,cy=146,R0=104,A0=135,A1=405,ang=p=>A0+(A1-A0)*p/100;
- o+=NS('circle',{cx,cy,r:R0+14,fill:'url(#sFace)',stroke:C.line});
- o+=NS('path',{d:ARC(cx,cy,R0,A0,ang(10)),stroke:'#4a1018','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R0,ang(10),ang(25)),stroke:'#3a2e10','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R0,ang(25),A1),stroke:'#12404d','stroke-width':9,fill:'none'});
- const vc=V<=10?C.r:V<=25?C.a:eva?C.a:C.c;if(V>0)o+=`<path d="${ARC(cx,cy,R0,A0,Math.max(A0+.5,ang(V)-.01))}" stroke="${vc}" stroke-width="9" fill="none" ${glow(vc)}/>`;
- for(let p=0;p<=100;p+=5){const a=ang(p),mj=p%25===0,[x0,y0]=P(cx,cy,R0-8,a),[x1,y1]=P(cx,cy,R0-(mj?20:14),a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:mj?C.hi:C.c2,'stroke-width':mj?1.6:1});if(mj){const[lx,ly]=P(cx,cy,R0-32,a);o+=T(lx,ly+3.5,p,{s:9,m:1})}}
- for(const[p,l,c] of [[10,'CRIT',C.r],[25,'LOW',C.a]]){const a=ang(p),[x0,y0]=P(cx,cy,R0+6,a),[x1,y1]=P(cx,cy,R0-6,a),[lx,ly]=P(cx,cy,R0+20,a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:c,'stroke-width':2.5})+T(lx,ly+3,l,{f:c,s:8.5,w:700})}
- {const[nx,ny]=P(cx,cy,R0-4,ang(V)),[bx,by]=P(cx,cy,-14,ang(V));o+=`<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${C.hi}" stroke-width="3" stroke-linecap="round" ${glow(C.c)}/>`+NS('circle',{cx,cy,r:5,fill:'#0b2430',stroke:C.c,'stroke-width':2})}
- const mins=o2Mins();
- o+=T(cx,cy-36,'O₂',{s:10,ls:'.16em'})+T(cx,cy+60,V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+78,'% suit oxygen',{s:9,ls:'.16em'})+T(cx,cy+100,eva&&mins!=null?`≈ ${mins} min left at this rate`:'',{s:9,f:eva?(V<=25?C.r:C.a):C.dim});
- // outside
- const Y1=272+GP;o+=NS('line',{x1:6,y1:Y1,x2:294,y2:Y1,stroke:C.line})+T(6,Y1+16,'OUTSIDE',{a:'start',s:9,ls:'.16em'})+NS('rect',{id:'mkAir',x:70,y:Y1+3,width:224,height:19,fill:'none'});
- const tin=R.tmin==null||E.temp==null||E.temp>=R.tmin&&E.temp<=R.tmax,z=t=>fr(t,-250,150);
- o+=box(6,Y1+24,92,'TEMP',E.temp==null?'—':E.temp,'°C',E.temp==null?C.mute:tin?C.hi:C.r,{v:E.temp==null?null:z(E.temp),z:[[0,z(R.tmin),'#4a1018'],[z(R.tmin),z(R.tmax),'#12404d'],[z(R.tmax),1,'#4a1018']]})
-  +box(104,Y1+24,92,'PRESS',fu(E.press,2),'atm',E.press==null?C.mute:E.press<.5?C.a:C.hi,{v:E.press==null?null:fr(E.press,0,2),z:[[0,.25,'#3a2e10'],[.25,1,'#12404d']]})
-  +box(202,Y1+24,92,'GRAV',fu(E.grav,1),'g',E.grav==null?C.mute:C.hi,{v:E.grav==null?null:fr(E.grav,0,2),z:[[0,1,'#12404d']]});
- // body
- const Y2=372+2*GP;o+=NS('line',{x1:6,y1:Y2,x2:294,y2:Y2,stroke:C.line})+T(6,Y2+16,'BODY',{a:'start',s:9,ls:'.16em'});
- const tc=p=>p<20?C.r:p<45?C.a:C.g;
- o+=tank(24,Y2+26,42,104,'FOOD',v.food/100,tc(v.food),v.food+'%')+tank(92,Y2+26,42,104,'WATER',v.water/100,tc(v.water),v.water+'%')+tank(160,Y2+26,42,104,'TEMP',fr(v.temp,34,40),C.c,v.temp+'°');
- o+=NS('rect',{x:222,y:Y2+26,width:72,height:132,fill:C.bg,stroke:C.line})+T(228,Y2+39,'HEART',{a:'start',s:8.5,ls:'.16em'});
- o+=NS('rect',{id:'mkHr',x:222,y:Y2+26,width:72,height:132,fill:'none'});
- 
- // status
- const Y3=548+3*GP;o+=NS('line',{x1:6,y1:Y3,x2:294,y2:Y3,stroke:C.line})+T(6,Y3+16,'STATUS',{a:'start',s:9,ls:'.16em'});
- const helm=E.breath===false||(E.press!=null&&E.press<.5)||!tin;
- const RX=radNow();
- const L=[[E.breath==null?'AIR —':E.breath?'AIR OK':'AIR NONE',E.breath==null?'o':E.breath?'g':'r'],[helm?'HELMET ON':'HELMET OFF',helm?(eva?'g':'a'):'o'],[E.temp==null||R.tmin==null?'TEMP —':tin?'TEMP OK':E.temp<R.tmin?'TOO COLD':'TOO HOT',E.temp==null||R.tmin==null?'o':tin?'g':'r'],
-  [isNaN(v.rad)?'RAD —':RX.lv==='bad'||RX.lv==='warn'?'RAD HIGH':'RAD OK',isNaN(v.rad)?'o':RX.lv==='bad'?'r':RX.lv==='warn'?'a':'g'],[isNaN(v.intox)?'INTOX —':v.intox?'INTOX '+v.intox:'SOBER',isNaN(v.intox)?'o':v.intox?'a':'o'],[eva?'EVA':'ON FOOT',eva?'a':'g']];
- L.forEach((l,i)=>{o+=lamp(6+(i%3)*98,Y3+24+Math.floor(i/3)*25,90,l[0],l[1])});
- o+=box(6,Y3+80,140,'RADIATION',fu(v.rad,1),RX.S.frac>0?'suit ~'+Math.round(RX.S.frac*100)+'% full':'REM/s'+(RX.scrub?' · clears '+Math.round(RX.scrub):''),radCol(RX),{v:isNaN(v.rad)?null:fr(v.rad,0,RX.max),z:radZones('#12404d','#3a2e10','#4a1018')})
-  +box(152,Y3+80,142,'INTOX',isNaN(v.intox)?'—':v.intox,'level',v.intox?C.a:isNaN(v.intox)?C.mute:C.hi,{v:isNaN(v.intox)?null:fr(v.intox,0,5),z:[[0,.4,'#12404d'],[.4,1,'#3a2e10']]});
- // wallet: uec_balance from the actor state
- const Y4=724+4*GP;o+=NS('line',{x1:6,y1:Y4,x2:294,y2:Y4,stroke:C.line})+T(6,Y4+16,'WALLET',{a:'start',s:9,ls:'.16em'})+T(294,Y4+16,'live',{a:'end',s:9,f:C.g});
- o+=T(294,Y4+54,(MODEL.wallet!=null?Math.round(MODEL.wallet).toLocaleString('en-US'):'—'),{a:'end',s:26,f:C.hi,w:700,m:1})+T(6,Y4+54,'aUEC',{a:'start',s:10});
- el.innerHTML=o}
+/* drawn by K2 (sc_slate_k2.K2_JS) */
+function suitHud(){}
 function lastShipSil(){const e=$('#lsSil');if(e&&!e.querySelector('canvas'))e.innerHTML=silo(shipK,96,64)}
 function o2(){
  if(seat!=='eva')return; const p=63, C=2*Math.PI*44, off=C*(1-p/100);
@@ -2037,7 +1990,7 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
   if(p>0)arcs+=`<path id="f${k}" d="${arc(c-half*p,c+half*p)}" stroke="${shCol(f[k])}" stroke-width="${sw}" fill="none" style="filter:drop-shadow(0 0 ${3*u}px ${shCol(f[k])}66)"/>`}
  const lab=(k,x,y,txt,col)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${15*u}" font-weight="700" fill="${col}">${txt}</text>`;
  let labs='';
- if(!full||NOSH());else if(bubble){labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))}
+ if(!full||NOSH()||(window.K2&&holoNavOff()));else if(bubble){labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))}
  else labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))+lab('B',cx,cy+ry+sw+14*u,pc(f.B),shCol(f.B))+lab('R',cx+rx+sw+18*u,cy+5*u,pc(f.R),shCol(f.R))+lab('L',cx-rx-sw-18*u,cy+5*u,pc(f.L),shCol(f.L));
  const hc=hull==null?'#5f8a96':hull<35?'#ff5468':hull<70?'#ffb347':'#5be69a',yf=hull==null?G.vbH:G.y0+G.H*(1-hull/100);
  const parts=G.real?`<polygon points="${G.body}"/>`:`<polygon points="${G.wl}"/><polygon points="${G.wr}"/><polygon points="${G.body}"/>`;
@@ -2050,9 +2003,9 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
    <circle id="sCore" cx="${G.core[0]}" cy="${G.core[1].toFixed(1)}" r="${6*u}"/><circle id="sQt" cx="${G.core[0]}" cy="${G.core[1].toFixed(1)}" r="${10*u}" stroke="#2b6b80" stroke-dasharray="${3*u} ${3*u}"/>
    ${G.real?`<g clip-path="url(#${cid||'hullclip'})" stroke="none" fill="transparent"><rect class="zband" id="sEng" x="0" y="${G.y0+G.H*.88}" width="${G.W}" height="${G.H*.12}"/></g>`:`<path id="sEng" d="${G.eng.map(([x,y])=>`M${x.toFixed(1)} ${y.toFixed(1)} h${(G.hs*.08).toFixed(1)} v${(G.H*.05).toFixed(1)} h${(-G.hs*.08).toFixed(1)}z`).join(' ')}"/>`}
   </g>
-  <text x="${4*u}" y="${G.vbH-26*u}" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">HULL</text>
-  <text x="${4*u}" y="${G.vbH-6*u}" font-size="${21*u}" font-weight="700" fill="${hc}">${pc(hull)}</text>
-  ${(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,gc=rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${rd}/${w.length}</text>`})()}
+  ${full&&window.K2?'':`<text x="${4*u}" y="${G.vbH-26*u}" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">HULL</text>
+<text x="${4*u}" y="${G.vbH-6*u}" font-size="${21*u}" font-weight="700" fill="${hc}">${pc(hull)}</text>`}
+  ${full&&window.K2?'':(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,gc=rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${rd}/${w.length}</text>`})()}
   <g id="gunmarks"></g>${arcs}${labs}`}
 function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipGeo(shipK),U=G.u,gs=G.guns;const lt0=$('#layoutTag');if(lt0)lt0.textContent='';
  if(bigShip){const S=SH(), mt=myTurret(), pilotMe=!mt&&seat==='pilot';
@@ -2083,69 +2036,8 @@ function dlist(f,hull,bubble){const el=$('#dlist');if(!el)return;const A=window.
  el.innerHTML=nod+(rows.length?rows.map(([c,n,v])=>`<div class="dr2 ${c}"><span>${c==='maj'?'▲':'●'} ${n}</span><b>${v}</b></div>`).join(''):`<div class="dr2 ok"><span>✓ All systems OK</span><b></b></div>`)+gun}
 /* instrument cluster (right column): T speed, heading, alt, VSI, g_meter, fuel, boost, IFCS, power, environment; S speed limits */
 let SNOW=null,GNOW=null;
-function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientRects().length)return;
- const bb=el.getBoundingClientRect(),HV=Math.max(742,Math.round(300*bb.height/Math.max(1,bb.width))),GP=Math.max(6,(HV-692-6)/5);
- el.setAttribute('viewBox',`0 0 300 ${HV}`);
- const YD=66+GP,CY=YD+126,YR=YD+252+GP,YT=YR+64+GP,YL=YT+129+GP+10,YO=YL-10+77+GP;
- const NS=(t,a,i='')=>`<${t} ${Object.entries(a).map(([k,v])=>`${k}="${v}"`).join(' ')}>${i}</${t}>`;
- const P=(cx,cy,r,a)=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];
- const ARC=(cx,cy,r,a0,a1)=>{const[x0,y0]=P(cx,cy,r,a0),[x1,y1]=P(cx,cy,r,a1);return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`};
- const C={c:'#5bd1e6',c2:'#2b6b80',g:'#5be69a',a:'#ffb347',r:'#ff5468',v:'#b58cff',dim:'#7aa3ae',mute:'#4f6f78',hi:'#eafcff',bg:'#081820',line:'#1f4c5e'};
- const T=(x,y,t,o={})=>NS('text',{x,y,'font-size':o.s||10,fill:o.f||C.dim,'text-anchor':o.a||'middle','font-weight':o.w||400,'letter-spacing':o.ls||'.06em','font-family':o.m?'ui-monospace,Consolas,monospace':'inherit'},t);
- const glow=c=>`style="filter:drop-shadow(0 0 4px ${c})"`;
- const[SCM,BST,NAV]=SPDS(),V=SNOW||0,H=Math.round(((HDG%360)+360)%360),MF=MODEL.flight,BOOST=(MF.boost||{}).reserves==null?null:MF.boost.reserves/100,FV={alt:MF.alt==null?null:Math.round(MF.alt),vsi:MF.vsi==null?null:Math.round(MF.vsi)};
- let o=`<defs><linearGradient id="hTank" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a2a33"/><stop offset=".5" stop-color="#103a46"/><stop offset="1" stop-color="#0a2a33"/></linearGradient><radialGradient id="hFace"><stop offset="0" stop-color="#0b2430"/><stop offset="1" stop-color="#061219"/></radialGradient></defs>`;
- o+=T(6,14,'FLIGHT',{a:'start',s:10,ls:'.18em'})+NS('rect',{x:238,y:3,width:58,height:15,fill:'#0f2f3a',stroke:C.c})+T(267,14,STATE.master?STATE.master.toUpperCase():'—',{f:C.c,w:700,s:10})+(MODEL.flight.masterGuess?`<title>From the shield and quantum drive lights</title>`:'');
- o+=NS('rect',{x:6,y:26,width:288,height:34,fill:C.bg,stroke:C.line});
- for(let dd=Math.ceil((H-60)/5)*5;dd<=H+60;dd+=5){const x=150+(dd-H)*2.3;if(x<10||x>290)continue;const d=((dd%360)+360)%360,maj=d%15===0;o+=NS('line',{x1:x,y1:60,x2:x,y2:maj?50:55,stroke:maj?C.c:C.c2});
-  if(maj&&Math.abs(x-150)>22){const L={0:'N',90:'E',180:'S',270:'W'};o+=T(x,44,L[d]??String(d).padStart(3,'0'),{f:L[d]!=null?C.a:C.dim,s:10})}}
- o+=NS('path',{d:'M150 60 L144 66 L156 66Z',fill:C.c})+NS('rect',{x:128,y:29,width:44,height:19,fill:'#061219',stroke:C.c})+T(150,43,String(H).padStart(3,'0')+'°',{f:C.hi,w:700,s:12,m:1});
- const cx=150,cy=CY,R=112,A0=135,A1=405,ang=v=>A0+(A1-A0)*Math.sqrt(Math.min(1,Math.max(0,v)/NAV));
- o+=NS('circle',{cx,cy,r:R+14,fill:'url(#hFace)',stroke:C.line});
- o+=NS('path',{d:ARC(cx,cy,R,A0,ang(SCM)),stroke:'#12404d','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R,ang(SCM),ang(BST)),stroke:'#3a2e10','stroke-width':9,fill:'none'})+NS('path',{d:ARC(cx,cy,R,ang(BST),A1),stroke:'#2a1d40','stroke-width':9,fill:'none'});
- const vc=V<=SCM+.5?C.c:V<=BST?C.a:C.v;if(V>0)o+=`<path d="${ARC(cx,cy,R,A0,Math.max(A0+.5,ang(V)))}" stroke="${vc}" stroke-width="9" fill="none" ${glow(vc)}/>`;
- /* ground vehicles top out at 15-40 m/s: ticks every 5, numbers every 10 */
- const ticks=NAV<100?Array.from({length:Math.floor(NAV/5)+1},(_,i)=>i*5):[0,25,50,75,100,125,150,175,200,250,300,350,400,450,500,600,700,800,900,1000,1100,1200,1400,1600,1800,2000].filter(v=>v<=NAV),majors=NAV<100?ticks.filter(v=>v%10===0):NAV>1500?[0,200,400,800,1200,1600,2000]:[0,100,200,400,600,800,1000];
- for(const v of ticks){const a=ang(v),mj=majors.includes(v),[x0,y0]=P(cx,cy,R-8,a),[x1,y1]=P(cx,cy,R-(mj?20:14),a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:mj?C.hi:C.c2,'stroke-width':mj?1.6:1});if(mj){const[lx,ly]=P(cx,cy,R-32,a);o+=T(lx,ly+3.5,v,{s:9,m:1})}}
- const VKH=VK();for(const[v,l,c] of VKH==='ground'?[[NAV,'TOP',C.c]]:[[SCM,'SCM',C.c],...(BST<NAV?[[BST,'BST',C.a]]:[]),[NAV,BST<NAV?(VKH==='gravlev'?'MAX':'NAV'):(VKH==='gravlev'?'BST·MAX':'BST·NAV'),C.v]]){const a=ang(v),[x0,y0]=P(cx,cy,R+6,a),[x1,y1]=P(cx,cy,R-6,a),[lx,ly]=P(cx,cy,R+20,a);o+=NS('line',{x1:x0,y1:y0,x2:x1,y2:y1,stroke:c,'stroke-width':2.5})+T(lx,ly+3,l,{f:c,s:8.5,w:700})}
- {const[nx,ny]=P(cx,cy,R-4,ang(V)),[bx,by]=P(cx,cy,-14,ang(V));o+=`<line x1="${bx.toFixed(1)}" y1="${by.toFixed(1)}" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="${C.hi}" stroke-width="3" stroke-linecap="round" ${glow(C.c)}/>`+NS('circle',{cx,cy,r:5,fill:'#0b2430',stroke:C.c,'stroke-width':2})}
- const QS=MF.quantum||{},QT=QS.state==='traveling';
- o+=T(cx,cy+62,QT?'QT':SNOW==null?'—':V,{f:C.hi,s:34,w:700,m:1})+T(cx,cy+80,QT?(QS.eta!=null?fmtEta(QS.eta):'quantum')+(QS.dest?' to '+esc(QS.dest):''):'m/s',{s:9,ls:'.16em'})+T(cx,cy+104,VK()==='ground'?`TOP ${NAV.toLocaleString()} m/s`:`SCM ${SCM} · BST ${BST} · ${VK()==='gravlev'?'MAX':'NAV'} ${NAV.toLocaleString()}`,{s:8.5});
- const box=(x,y,w,l,val,unit,col,sc)=>{let s=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
-  const sx=x+6,sw=w-12,sy=y+55;s+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)s+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?s:s+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
- const fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
- /* both heights: over the planet's zero level, and over the terrain within the radar's 500 m */
- const GH=groundH(MF.radarAlt),hv=v=>v==null?'—':v>=1e6?Math.round(v/1000).toLocaleString()+' km':v>=1e4?(v/1000).toFixed(1)+' km':Math.round(v).toLocaleString()+' m',
-  hrow=(y,l,v)=>T(11,y,l,{a:'start',s:8,ls:'.06em'})+T(94,y,hv(v),{a:'end',f:v==null?C.mute:C.hi,s:13,w:700,m:1});
- o+=NS('rect',{x:6,y:YR,width:92,height:64,fill:C.bg,stroke:C.line})+hrow(YR+20,'SEA',FV.alt)+hrow(YR+42,'GND',GH)
-  +NS('rect',{x:12,y:YR+55,width:80,height:4,fill:'#12404d'})+NS('rect',{x:12,y:YR+55,width:8,height:4,fill:'#3a2e10'})
-  +(GH==null?'':`<path d="M${(12+80*fr(GH,0,500)).toFixed(1)} ${YR+53} l-4 -5 h8z" fill="${C.hi}"/>`)
-  +box(104,YR,92,'VSI',FV.vsi==null?'—':(FV.vsi<0?'▼ ':FV.vsi>0?'▲ ':'')+Math.abs(FV.vsi),'m/s',FV.vsi==null?C.mute:FV.vsi<0?C.a:C.hi,{v:FV.vsi==null?null:fr(FV.vsi,-50,50),z:[[0,.5,'#3a2e10'],[.5,1,'#12404d']]})
-  +box(202,YR,92,'G',GNOW==null?'—':GNOW.toFixed(1),MF.gMax?'of '+Math.round(MF.gMax):'',GNOW==null?C.mute:GNOW>12?C.a:C.hi,{v:GNOW==null?null:fr(GNOW,0,20),z:[[0,.6,'#12404d'],[.6,.95,'#3a2e10'],[.95,1,'#4a1018']]});
- const tank=(x,y,w,h,l,id,p0,c)=>{const p=p0==null?0:p0;let s=NS('rect',{x,y,width:w,height:h,rx:w/2,fill:'url(#hTank)',stroke:C.c2,'stroke-width':1.5});const fh=(h-8)*p,top=y+4+(h-8)-fh;
-  s+=`<clipPath id="hc${id}"><rect x="${x+4}" y="${y+4}" width="${w-8}" height="${h-8}" rx="${(w-8)/2}"/></clipPath><rect x="${x}" y="${top}" width="${w}" height="${fh}" fill="${c}" opacity=".55" clip-path="url(#hc${id})"/><line x1="${x+4}" x2="${x+w-4}" y1="${top}" y2="${top}" stroke="${c}" stroke-width="2" ${glow(c)}/>`;
-  for(const[q,lb] of [[1,'F'],[.75,''],[.5,'½'],[.25,''],[0,'E']]){const yy=y+4+(h-8)*(1-q);s+=NS('line',{x1:x+w,y1:yy,x2:x+w+6,y2:yy,stroke:C.c2})+(lb?T(x+w+13,yy+3.5,lb,{s:9}):'')}
-  if(p0==null)s+=T(x+w/2,y+h/2+3,'NO',{f:C.mute,s:8.5,w:700,ls:'.12em'})+T(x+w/2,y+h/2+14,'DATA',{f:C.mute,s:8.5,w:700,ls:'.12em'});
-  return s+T(x+w/2,y+h+16,l,{s:9,ls:'.16em'})+T(x+w/2,y+h+31,p0==null?'—':Math.round(p*100)+'%',{f:p0==null?C.mute:C.hi,s:12,w:700,m:1})};
- o+=tank(22,YT,46,96,'H₂','h2',MF.h2==null?null:MF.h2/100,C.c)+tank(112,YT,46,96,'QT','qt',MF.qt==null?null:MF.qt/100,'#8fb4ff');
- {const x=210,y=YT,n=10,low=BOOST!=null&&BOOST<.2,bc=low?C.r:C.a;for(let i=0;i<n;i++){const on=i<(BOOST==null?0:Math.max(1,Math.round(BOOST*n))),yy=y+96-(i+1)*9.6;o+=`<rect x="${x}" y="${yy.toFixed(1)}" width="56" height="7.6" fill="${on?bc:'#13262c'}" stroke="${on?bc:C.line}" ${on?glow(bc):''}/>`}
-  o+=T(x+28,y+112,'BOOST',{s:9,ls:'.16em'})+T(x+28,y+127,(BOOST==null?'—':Math.round(BOOST*100)+'%')+(low?' · LOW':''),{f:low?C.r:C.hi,s:12,w:700,m:1})}
- const grid=(x,y,l,items)=>{let s=T(x,y-6,l,{a:'start',s:8.5,ls:'.18em'});items.forEach(([n,st,tt],i)=>{const cx=x+(i%3)*48,cy=y+Math.floor(i/3)*23,col=st==='on'?C.g:st==='warn'?C.a:st==='bad'?C.r:st==='en'?C.c2:'#22343a';
-  s+=`<g><title>${tt}</title><rect x="${cx}" y="${cy}" width="44" height="19" rx="2" fill="${st==='on'?'rgba(91,230,154,.18)':st==='warn'?'rgba(255,179,71,.22)':st==='bad'?'rgba(255,84,104,.25)':'#0a161b'}" stroke="${col}" ${st==='on'||st==='warn'||st==='bad'?glow(col):''}/>`+T(cx+22,cy+13,n,{f:st==='off'?C.mute:col,s:8,w:700,ls:'.02em'})+'</g>'});return s};
- const AB={COUPLED:'COUPLED',ESP:'ESP','G-SAFE':'G-SAFE',CRUISE:'CRUISE',LIMITER:'LIMIT',PROX:'PROX',LANDING:'LAND','GRAV COMP':'G-COMP',STABILITY:'STAB'};
- o+=grid(6,YL,'IFCS',Object.entries(IFCS()).map(([n,on])=>[AB[n]||n,on?'on':'off',n.toLowerCase()+' · '+(on==null?'not sent':on?'on':'off')]));
- const A=window.AS||{},PW=[['PLANT','PWR','power plants'],['ENGINE','THR','engines'],['SH GEN','SHLD','shield generators'],['SH EMIT','SHLD','shield emitters'],['WEAPON','WPN','weapons'],['COOLER','COOL','coolers'],['SENSOR','RADR','sensors'],['LIFE','','life support'],['GRAV','','gravity generators']];
- o+=grid(154,YL,'POWER',PW.map(([n,k,tt])=>[n,A[k]==='maj'?'bad':A[k]==='min'?'warn':'on',tt]));
- const E=envData(),[vcl,vtx]=envVerdict(E),RT=suitRating(true);
- o+=NS('line',{x1:6,y1:YO,x2:294,y2:YO,stroke:C.line})+T(6,YO+16,'CABIN',{a:'start',s:9,ls:'.18em'})
-  +NS('rect',{id:'mkCab',x:56,y:YO+3,width:238,height:19,fill:'none'});
- o+=box(6,YO+24,92,'TEMP',E.temp==null?'—':String(E.temp).replace('-','−'),(RT.tmin==null?'°C':`°C · suit ${RT.tmin}`),E.temp==null||RT.tmin==null?C.mute:E.temp<RT.tmin||E.temp>RT.tmax?C.r:C.g,{v:E.temp==null?null:fr(E.temp,-100,100),z:[[0,fr(RT.tmin,-100,100),'#2a1d40'],[fr(RT.tmin,-100,100),fr(RT.tmax,-100,100),'#173d2a'],[fr(RT.tmax,-100,100),1,'#4a1018']]})
-  +box(104,YO+24,92,'PRESS',fu(E.press,2),'atm',E.press==null?C.mute:E.press<.5?C.r:C.hi,{v:E.press==null?null:fr(E.press,0,2),z:[[0,.25,'#4a1018'],[.25,1,'#12404d']]});
- const lb=(x,y,t,c,lit)=>`<rect x="${x}" y="${y}" width="90" height="19" fill="${lit?c+'33':'#0a161b'}" stroke="${lit?c:C.line}" ${lit?glow(c):''}/>`+T(x+45,y+13.5,t,{f:lit?c:C.mute,s:9,w:700,ls:'.12em'});
- const CAB=!!MODEL.env.cabin;
- o+=lb(204,YO+24,E.breath==null?'AIR —':E.breath?'AIR OK':'NO AIR',E.breath==null?C.mute:E.breath?C.g:C.r,E.breath!=null)+lb(204,YO+46,CAB&&vcl!=='bad'?'SEE ON FOOT':vcl==='ok'?'HELMET OFF OK':'HELMET ON',CAB&&vcl!=='bad'?C.mute:vcl==='ok'?C.g:vcl==='warn'?C.a:C.r,!(CAB&&vcl!=='bad'))+(X=>{const h=X.lv==='bad'||X.lv==='warn';return lb(204,YO+68,h?'RADIATION':'RAD',X.lv==='bad'?C.r:h?C.a:C.g,h)})(radNow())+(CAB?'':T(249,YO+102,fu(E.grav,1,' g'),{s:9}));
- o+=`<title>${vtx}</title>`;
- el.innerHTML=o}
+/* drawn by K2 (sc_slate_k2.K2_JS) */
+function hud(){}
 /* combat view: on with a missile lock or hits (T annunciators), back to calm 1 minute after the last one.
    ◂ MAP VIEW leaves it by hand until the next engagement. */
 const CV={on:false,last:0,sup:false,peek:false,manual:false};
@@ -3889,6 +3781,8 @@ def slate_html():
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
-            '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS
-            + '</style></head><body>' + SLATE_BODY + '<script>' + SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS
-            + SLATE_VITALS_MODEL_JS + SLATE_MAP_MODEL_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '</script></body></html>')
+            '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS) + '</style></head><body>' + SLATE_BODY + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + SLATE_MAP_MODEL_JS
+                + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
+                + sc_slate_k2.K2_JS) + '</script></body></html>')
