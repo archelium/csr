@@ -91,7 +91,7 @@ console.log(JSON.stringify([
             [[0, "alarm"], [32, "alarm"]],
             [[0, "pull"], [3, "stop"], [4, "alarm"]],
             [[0, "misl"], [8, "misl"], [10, "pull"]],
-            [[0, "ready"], [12, "ready"], [24, "ready"], [30, "stop"], [50, "ready"], [62, "ready"]],
+            [[0, "ready"], [24, "ready"], [30, "stop"], [50, "ready"]],
             [[0, "sink"], [12, "ready"]],
             [], [[0, "pull"]], []])
 

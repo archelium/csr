@@ -12,7 +12,7 @@ import wave
 RATE = 22050
 WORDS = {"pull": "Pull up!", "sink": "Sink rate."}
 CUES = ("pull", "sink", "misl", "alarm", "ready")
-VERSION = "2"               # new sounds need a new number, the files are kept
+VERSION = "3"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()
@@ -51,8 +51,9 @@ def tones(cue):
         return tone(700, 700, 0.12, 0.55) + quiet(0.06)
     if cue == "misl":
         return (tone(1900, 1900, 0.07, 0.6) + quiet(0.05)) * 5
-    if cue == "ready":      # one gentle pulse, in step with the button's 1.2 s
-        return swell((392, 587), 0.9)
+    if cue == "ready":      # a long gentle pulse, a short pause, two quick higher notes. Repeats every 2.4 s
+        tick = swell((988,), 0.1)
+        return swell((392, 587), 1.15) + quiet(0.12) + tick + quiet(0.07) + tick
     return (tone(980, 980, 0.18, 0.7) + tone(660, 660, 0.24, 0.7) + quiet(0.06)) * 2
 
 
