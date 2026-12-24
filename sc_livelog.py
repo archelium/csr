@@ -39,6 +39,7 @@ MISSION_RE = re.compile(r"MissionId\[([^\]]+)\].*?CompletionType\[([^\]]+)\]")
 # Leaving to the menu drops every open contract, and the game logs no EndMission for them.
 # A 30k back onto the same shard keeps them: the marker is drawn again a second after spawning.
 # Seen on every rejoin in 103 logs, Oct - Dec 2026.
+JOIN_ADDR_RE = re.compile(r"<Join PU>.*?address\[([^\]]*)\](?:.*?port\[(\d+)\])?")
 SHARD_RE = re.compile(r"<Join PU>.*?shard\[([^\]]*)\]")
 SERVER_DROP_RE = re.compile(r"<Channel (?:Process )?Disconnect(?:ed|ion)> cause=(\d+)")
 LEFT_CODES = {"30016", "30028"}       # you left, or were kicked for being idle
@@ -187,7 +188,7 @@ class LogState:
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [],
-                    "surface": {}}
+                    "surface": {}, "server": None}
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
         self._port_item = {}      # port -> item id on it
@@ -198,7 +199,7 @@ class LogState:
         self._drop = None         # disconnect code since then, None when none was logged
         self._corpse = (None, False)  # (second of the current corpse burst, already counted as yours)
 
-    def _joined(self, line):
+    def _joined(self, line, t=None):
         """A server join. Any but the first one drops the open contracts, unless a lost
         connection put you back on the same shard."""
         m = SHARD_RE.search(line)
@@ -209,6 +210,9 @@ class LogState:
                 if c["status"] == "active":
                     c["status"] = "dropped"
         self._shard, self._drop = shard, None
+        a = JOIN_ADDR_RE.search(line)
+        self._st["server"] = {"shard": shard, "addr": a.group(1) if a else None,
+                              "port": a.group(2) if a else None, "t": t}
 
     def _qt_new(self, code, t):
         self._qt_code = code
@@ -230,6 +234,7 @@ class LogState:
                           "near": len(self._near)},
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]],
+                "server": dict(s["server"]) if s["server"] else None,
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
     def feed(self, line, t=None):
@@ -237,7 +242,7 @@ class LogState:
             t = line_time(line) or time.time()
         s = self._st
         if "<Join PU>" in line:
-            self._joined(line)
+            self._joined(line, t)
             return
         if "cause=" in line and "remoteAddr=<local>" not in line:
             m = SERVER_DROP_RE.search(line)
