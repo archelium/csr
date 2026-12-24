@@ -592,7 +592,7 @@ function k2SuitAl(now){const f=MODEL.flight,su=K2.su=K2.su||{t0:null,off:0};
  const b=MODEL.env.body,A=suitAhead(b,suitRating());
  if(!A||!nearGround(groundH(f.radarAlt),f.landed)){if(su.t0!=null){if(!su.off)su.off=now;else if(now-su.off>10000){su.t0=null;su.off=0}}return null}
  su.off=0;if(su.t0==null)su.t0=now;
- return {lv:A.always?2:1,card:now-su.t0<15000,head:A.head,val:k2tn(A.k==='cold'?b.min:b.max)+' °C',chip:A.k==='cold'?'TOO COLD':'TOO HOT',text:A.text}}
+ return {lv:A.always?2:1,card:now-su.t0<15000,head:A.head,val:(A.k==='cold'?'to ':'up to ')+k2tn(A.k==='cold'?b.min:b.max)+' °C',chip:A.k==='cold'?'TOO COLD':'TOO HOT',text:A.text}}
 function k2Alerts(){const now=Date.now();if(K2.at&&now-K2.at<230)return k2Place();K2.at=now;
  if(!MODEL.live){K2.r=null;K2.lv={};k2Dock(null);k2Place();return}
  K2.sysRes=k2Sys(K2.sys,{power:MODEL.power,ann:MODEL.ann,hit:!!(MODEL.ann&&MODEL.ann.hit==='maj'),master:MODEL.flight.master,landed:MODEL.flight.landed,keyAt:K2.keyAt},now);K2.sys=K2.sysRes.state;
