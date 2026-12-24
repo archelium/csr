@@ -158,11 +158,12 @@ class LifeTests(K2Tests):
         self.assertEqual(got, ["ok", "down", "down", "dead"])
 
     def test_lost_by_slot(self):
-        got = self.js("const b={Armor_Helmet:'h1',Armor_Torso:'c1',wep_stocked_3:'r1',backpack:'bp',magazine_attach_1:'m',Armor_Legs:'Default'};"
-                      "return [K.k2Lost(b,Object.assign({},b)),K.k2Lost(b,Object.assign({},b,{wep_stocked_3:null,magazine_attach_1:null})),"
+        got = self.js("const b={Armor_Helmet:'h1',Armor_Torso:'c1',wep_stocked_3:'r1',backpack:'bp',magazine_attach_1:'m',Armor_Legs:'Default',weapon_hand_right:'p1'};"
+                      "return [K.k2Lost(b,Object.assign({},b)),"
+                      "K.k2Lost(b,Object.assign({},b,{wep_stocked_3:null,magazine_attach_1:null,weapon_hand_right:null,wep_sidearm:'p1'})),"
                       "K.k2Lost(b,{Armor_Helmet:'h2'})]")
-        self.assertEqual(got, [[], [["wep_stocked_3", "r1"]],
-                               [["Armor_Helmet", "h1"], ["Armor_Torso", "c1"], ["backpack", "bp"], ["wep_stocked_3", "r1"]]])
+        self.assertEqual(got, [[], [["wep_stocked_3", "r1"]],   # the pistol from the hand is back in its holster
+                               [["Armor_Helmet", "h1"], ["Armor_Torso", "c1"], ["backpack", "bp"], ["weapon_hand_right", "p1"], ["wep_stocked_3", "r1"]]])
 
 
 class DockLayoutTests(unittest.TestCase):

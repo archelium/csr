@@ -207,12 +207,15 @@ function k2Life(S, i) {
   if (i.resp || (up && i.now - S.deadAt >= 1)) return go('resp');
   return S;
 }
-/* items in the loadout before that are gone or different after, by slot. Armor, backpack and weapons only. */
+/* what you wore and carried before, that is nowhere in the loadout after: the nine gear slots and the hand.
+   An item from the hand may come back in a slot, so the whole new loadout is searched. */
+const K2_GEAR = ['armor_undersuit', 'armor_helmet', 'armor_torso', 'armor_arms', 'armor_legs', 'backpack', 'wep_stocked_2', 'wep_stocked_3', 'wep_sidearm'];
+const k2GearSlot = k => K2_GEAR.indexOf(String(k).toLowerCase()) >= 0 || /hand/i.test(k);
 function k2Lost(before, after) {
-  const keep = k => /^(armor_|backpack$|wep_)/i.test(k), b = before || {}, a = after || {}, real = v => v && v !== 'Default';
-  return Object.keys(b).filter(k => keep(k) && real(b[k]) && a[k] !== b[k]).sort().map(k => [k, b[k]]);
+  const b = before || {}, have = new Set(Object.values(after || {}).map(v => String(v).toLowerCase())), real = v => v && v !== 'Default';
+  return Object.keys(b).filter(k => k2GearSlot(k) && real(b[k]) && !have.has(String(b[k]).toLowerCase())).sort().map(k => [k, b[k]]);
 }
-if (typeof module !== 'undefined') module.exports = {k2Life, k2Lost, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
+if (typeof module !== 'undefined') module.exports = {k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
   k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Chevrons, k2Vsi, k2Ladder, k2Wear, k2Gun};
 """
 
@@ -885,9 +888,9 @@ function k2LifeStep(){const v=VIT(),now=Date.now()/1000,prev=LIFE.st,lo=(MODEL.l
  if(LIFE.hist&&MODEL.live){if(vit&&isNaN(v.hp)||!vit&&LIFE.hist==='dead')LIFE.ev[LIFE.hist]=1;LIFE.hist=null}
  LIFE.S=k2Life(LIFE.S,{now,live:!!MODEL.live,vit,hp:vit?(isNaN(v.hp)?0:v.hp):null,down:!!LIFE.ev.down,dead:!!LIFE.ev.dead,resp:!!LIFE.ev.resp});LIFE.ev={};
  let st=LIFE.S.st;if(st==='ok'&&n)LIFE.before=Object.assign({},lo);
- if(st==='resp'){if(st!==prev){LIFE.settle={j:'',at:now};LIFE.lost=null;LIFE.tap=false}const j=JSON.stringify(lo);
-  if(j!==LIFE.settle.j)LIFE.settle={j,at:now};else if(n&&LIFE.lost==null&&now-LIFE.settle.at>=5&&now-LIFE.S.t0>=3)LIFE.lost=k2Lost(LIFE.before,lo);
-  if(LIFE.tap||now-LIFE.S.t0>=20){LIFE.S.st=st='ok';LIFE.tap=false}}
+ if(st==='resp'){if(st!==prev){LIFE.settle={j:'',at:now};LIFE.lost=null;LIFE.tap=false}const j=JSON.stringify(Object.keys(lo).filter(k2GearSlot).sort().map(k=>[k,lo[k]]));
+  if(j!==LIFE.settle.j)LIFE.settle={j,at:now};else if(n&&LIFE.lost==null&&now-LIFE.settle.at>=3&&now-LIFE.S.t0>=12){LIFE.lost=k2Lost(LIFE.before,lo);LIFE.lostAt=now}
+  if(LIFE.tap||now-LIFE.S.t0>=Math.max(20,LIFE.lost!=null?LIFE.lostAt-LIFE.S.t0+8:0)){LIFE.S.st=st='ok';LIFE.tap=false}}
  if(st!==prev){LIFE.f0=performance.now();LIFE.fr=null}LIFE.st=st;app.classList.toggle('k2lon',k2Down());k2LifeInfo()}
 function k2LifeHost(){if(phone)return $('#phmain');const pg=$('#page-ship');if(!pg||!pg.getClientRects().length)return null;return foot?$('#bodyCard'):pg.querySelector('.defense')}
 function k2LifeInfo(){const st=LIFE.st;let el=LIFE.el;const host=k2LifeHost();
@@ -909,7 +912,7 @@ function k2LifeInfo(){const st=LIFE.st;let el=LIFE.el;const host=k2LifeHost();
   <div class="row"><span class="lab">DEATHS THIS SESSION</span><span class="val s">${Math.max(1,SESS.dead)}</span></div>`}
  else{const L=LIFE.lost;h=`<div class="hd"><span class="big">BACK</span><span class="hint">tap to close</span></div>
   <div class="row"><span class="lab">WHERE YOU ARE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
-  ${L==null?'':L.length?`<div class="row"><span class="lab">NO LONGER CARRIED</span><span class="val s lost">${L.map(x=>esc(itemName(x[1]))).join(' · ')}</span></div>`:'<div class="row"><span class="lab">GEAR</span><span class="val s">All gear kept</span></div>'}`}
+  ${L==null?'<div class="row"><span class="lab">GEAR</span><span class="val s" style="color:var(--dim)">Checking gear</span></div>':L.length?`<div class="row"><span class="lab">NOT IN YOUR LOADOUT NOW</span><span class="val s lost">${L.map(x=>esc(itemName(x[1]))).join(' · ')}</span></div>`:'<div class="row"><span class="lab">GEAR</span><span class="val s">All gear kept</span></div>'}`}
  const li=el.querySelector('.li');if(li.dataset.h!==h){li.dataset.h=h;li.innerHTML=h}}
 /* pose: every piece bent at fixed joints of the standing pose (part id in the top 4 bits of x) */
 const LP={knL:[-.18,.52,-.01],knR:[.18,.52,-.01],hpL:[-.10,.93,-.02],hpR:[.10,.93,-.02],elL:[-.28,1.17,-.04],elR:[.28,1.17,-.04],shL:[-.21,1.46,0],shR:[.21,1.46,0],ws:[0,1.05,-.01],nk:[0,1.56,-.01],pv:[0,.5,0]};
