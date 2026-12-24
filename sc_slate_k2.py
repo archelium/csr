@@ -1082,7 +1082,7 @@ function hzHatch(g,x,y,w,h,c){if(h<=0)return;g.save();g.beginPath();g.rect(x,y,w
 function hzHud(g,W,H,d,mode,w8,now){const C='#7ff0d8',CG='rgba(127,240,216,',WC=w8?(w8==='pull'?'#ff5468':'#f2b84b'):null;
  /* right edge: climb caret scale, radar height bar, height tape. The climb number has a fixed box above the tape. */
  const vsW=9,vsX=W-vsW-3,rbW=7,rbX=vsX-4-rbW,tW=54,tX=rbX-3-tW,hz=tX-4,/* the height box has a strip of its own at the top, nothing is drawn under it */TS=8+(HZ.bh||54),cx=hz/2,top=TS+28,bot=H-46,cy=(top+bot)/2,pd=(H*.42)/20;
- const fpa=hzFpa(d.spd,d.vsi),hy=hzLadderY(fpa,cy,pd);
+ const fpa=hzFpa(d.spd,d.vsi,2),hy=hzLadderY(fpa,cy,pd);
  g.save();g.beginPath();g.rect(0,0,hz,H);g.clip();
  let sk=g.createLinearGradient(0,0,0,Math.max(10,hy));sk.addColorStop(0,'rgba(6,26,34,.2)');sk.addColorStop(1,'rgba(20,82,96,.55)');g.fillStyle=sk;g.fillRect(0,0,hz,Math.max(0,Math.min(H,hy)));
  let gr=g.createLinearGradient(0,hy,0,H);gr.addColorStop(0,'rgba(30,40,30,.55)');gr.addColorStop(1,'rgba(8,14,12,.75)');g.fillStyle=gr;g.fillRect(0,Math.max(0,hy),hz,H);
@@ -1091,11 +1091,13 @@ function hzHud(g,W,H,d,mode,w8,now){const C='#7ff0d8',CG='rgba(127,240,216,',WC=
  if(hy<H){g.lineWidth=1;g.strokeStyle='rgba(127,240,216,.13)';g.beginPath();for(let n=0;n<60;n++){const z=S*(n+1)-HZ.dist%S;if(z<=0)continue;const y=hy+hc/z*foc;if(y>H)continue;if(y<hy+.6)break;g.moveTo(0,y);g.lineTo(hz,y)}
   const pan=((d.hdg/360)*S*40)%S;for(let m=-30;m<=30;m++){g.moveTo(cx,hy);g.lineTo(cx+(m*S-pan)*(H-hy)/hc,H)}g.stroke()}
  g.shadowColor=C;g.shadowBlur=6;g.strokeStyle=C;g.lineWidth=1.6;g.beginPath();g.moveTo(0,hy);g.lineTo(hz,hy);g.stroke();g.shadowBlur=0;
+ /* under 2 m/s there is no flight direction to show: the ladder fades and the card says so */const al0=g.globalAlpha;if(fpa==null)g.globalAlpha=al0*.25;
  /* ladder every 5 degrees, minor ticks at 2.5, angled ends, solid above the horizon, dashed below; kept out of the corners */
  g.font=hzFont(10);g.fillStyle=C;g.lineWidth=1.3;
  for(let k=-36;k<=36;k++){const a=k*2.5;if(!a)continue;const y=hy-a*pd;if(y<top||y>bot)continue;const maj=a%5===0,lab=a%10===0;g.strokeStyle=CG+(maj?.95:.55)+')';g.setLineDash(a<0?[5,4]:[]);g.beginPath();
   if(maj){const L=lab?26:18,e=a>0?6:-6;g.moveTo(cx-13-L,y+e);g.lineTo(cx-13-L,y);g.lineTo(cx-13,y);g.moveTo(cx+13,y);g.lineTo(cx+13+L,y);g.lineTo(cx+13+L,y+e)}else{g.moveTo(cx-16,y);g.lineTo(cx-23,y);g.moveTo(cx+16,y);g.lineTo(cx+23,y)}
   g.stroke();g.setLineDash([]);if(lab){g.textAlign='right';g.fillText(Math.abs(a),cx-43,y+3.5);g.textAlign='left';g.fillText(Math.abs(a),cx+43,y+3.5)}}
+ g.globalAlpha=al0;if(fpa==null&&!w8){g.fillStyle='#eafcff';g.font=hzFont(13);g.textAlign='center';g.fillText('HOVER',cx,cy+30);g.font=hzFont(10)}
  const mc=WC||C;g.shadowColor=mc;g.shadowBlur=8;g.strokeStyle=mc;g.lineWidth=2.2;g.beginPath();g.arc(cx,cy,7,0,7);g.moveTo(cx-7,cy);g.lineTo(cx-22,cy);g.moveTo(cx+7,cy);g.lineTo(cx+22,cy);g.moveTo(cx,cy-7);g.lineTo(cx,cy-15);g.stroke();g.shadowBlur=0;
  /* PULL UP, SINK RATE, GEAR: a band centred in the space between the top corner and the marker */
  if(w8){const on=HZ.rm||Math.floor(now/250)%2===0,bh=30,by=Math.round((top+cy-30)/2-bh/2);g.fillStyle=w8==='pull'?(on?'rgba(210,34,54,.92)':'rgba(140,20,34,.75)'):(on?'rgba(200,132,24,.92)':'rgba(130,86,14,.75)');g.fillRect(0,by,hz,bh);
