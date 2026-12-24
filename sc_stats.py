@@ -1142,6 +1142,7 @@ def live_payload(live, sv=None):
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
+    data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     # the SURFACE map is gone from Kestrel: its place list isn't sent any more
@@ -1214,6 +1215,74 @@ def _slate_last_ship(snapshot):
             except OSError:
                 pass
     return st["data"]
+
+
+# coldest and hottest surface temperature per planet and moon, in °C. In a seat the game only sends the
+# cabin's 21 °C, this is what Kestrel can warn from before you step out. Stanton: starcitizen.tools,
+# Nyx I: 324 readings from 16 recordings. None: no figure yet. What you measure yourself widens the range.
+BODY_TEMPS = {
+    "hurston": (0, 34), "arial": (78, 171), "aberdeen": (170, 237), "magda": (-80, 5), "ita": (-22, -10),
+    "crusader": (16, 24), "cellin": (-41, 0), "daymar": (-40, 78), "yela": (-43, 0),
+    "arccorp": None, "lyria": (-20, -4), "wala": (-19, -2),
+    "microtech": (-84, 10), "calliope": (-124, -72), "clio": (-77, -32), "euterpe": (-118, -84),
+    "pyro i": None, "monox": None, "bloom": None, "pyro iv": None, "pyro v": None, "terminus": None,
+    "ignis": None, "vatra": None, "adir": None, "fairo": None, "fuego": None, "vuur": None,
+    "nyx i": (-8, 44), "nyx ii": None, "nyx iii": None, "delamar": None,
+}
+CABIN_C = 21.0
+BODY_TEMP_HOLD_S = 6        # a reading counts once it held steady this long, doors and ramps blend the two climates
+SLATE_TEMPS_FILE = "slate_body_temps.json"
+_SLATE_TEMPS = {"loaded": False, "seen": {}, "win": [], "body": None}
+
+
+def _slate_body_temp(snapshot, now=None):
+    """{"body", "min", "max"} of the planet or moon you're at, None when it has no figure yet.
+    Learns from what the game sends while you're outside on foot."""
+    st, now = _SLATE_TEMPS, time.time() if now is None else now
+    path = os.path.join(_APP_DIR, SLATE_TEMPS_FILE) if _APP_DIR else None
+    if not st["loaded"]:
+        st["loaded"] = True
+        try:
+            with open(path or "", encoding="utf-8") as fh:
+                st["seen"] = {k: [float(v[0]), float(v[1])] for k, v in json.load(fh).items() if k in BODY_TEMPS}
+        except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError):
+            pass
+    actor = (snapshot or {}).get("actor") or {}
+    state = actor.get("state") or {}
+    names = [h.get("display_name") or "" for h in ((state.get("location") or {}).get("hierarchy") or [])
+             if isinstance(h, dict)]
+    body = next((n for n in names if n.lower() in BODY_TEMPS), None)
+    if not body:
+        st["win"], st["body"] = [], None
+        return None
+    key = body.lower()
+    if st["body"] != key:
+        st["win"], st["body"] = [], key
+    t = (actor.get("environment") or {}).get("external_temperature")
+    outside = (isinstance(t, (int, float)) and -200 < t < 400 and abs(t - CABIN_C) > 0.3
+               and state.get("locomotion") not in (None, "SEATED"))
+    if not outside:
+        st["win"] = []
+    else:
+        st["win"].append((now, float(t)))
+        while len(st["win"]) > 1 and now - st["win"][1][0] >= BODY_TEMP_HOLD_S:
+            st["win"].pop(0)
+        v = [x for _, x in st["win"]]
+        if now - st["win"][0][0] >= BODY_TEMP_HOLD_S and max(v) - min(v) <= 3:
+            old = st["seen"].get(key) or [min(v), max(v)]
+            new = [min(old[0], *v), max(old[1], *v)]
+            if key not in st["seen"] or new[0] < old[0] - 0.5 or new[1] > old[1] + 0.5:
+                st["seen"][key] = new
+                if path:
+                    try:
+                        tmp = path + ".tmp"
+                        with open(tmp, "w", encoding="utf-8") as fh:
+                            json.dump(st["seen"], fh)
+                        os.replace(tmp, path)
+                    except OSError:
+                        pass
+    r = [x for x in (BODY_TEMPS[key], st["seen"].get(key)) if x]
+    return {"body": body, "min": round(min(x[0] for x in r)), "max": round(max(x[1] for x in r))} if r else None
 
 
 def tlm_api_get(path, live, status, on_seen):
