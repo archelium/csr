@@ -124,6 +124,16 @@ class K2Tests(unittest.TestCase):
                                [None, 0.5, None], [0, 1, 2, 3], ["ready", "wait", "down"]])
 
 
+class SuitColumnTests(unittest.TestCase):
+    def test_suit_rows_never_collapse(self):
+        """auto rows with overflow:hidden cards shrink to nothing in Safari on the iPad"""
+        import re
+        import sc_slate
+        rule = next(r for r in re.findall(r"#k2s\{[^}]*\}", sc_slate.slate_html()) if "container-type" in r)
+        self.assertIn("grid-auto-rows:max-content", rule)
+        self.assertNotIn("grid-template-rows:auto", rule)
+
+
 if __name__ == "__main__":
     unittest.main()
 

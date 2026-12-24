@@ -2706,7 +2706,6 @@ function drawSystem(s){
  else if(QC){const[x,y]=QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y);
   o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
  else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU'+(HERE.name?' · '+HERE.name:''),a[1]==='gate'?-18:near?38:24)}
- if(s==='nyx')o+=`<text x="300" y="414" font-size="11" fill="#7aa3ae" text-anchor="middle" letter-spacing=".1em">OPENS WITH 5.0</text>`;
  return o;
 }
 let localAnchor=null;
