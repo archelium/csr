@@ -222,6 +222,26 @@ const hzOk = v => typeof v === 'number' && isFinite(v);
 function hzFpa(speed, vsi, min) { return hzOk(speed) && hzOk(vsi) && speed >= (min || 5) ? Math.asin(Math.max(-1, Math.min(1, vsi / speed))) * 180 / Math.PI : null }
 /* the flight path marker sits at cy, the horizon is the climb angle below it: pd px per degree, held inside +-60 */
 function hzLadderY(fpa, cy, pd) { return cy + Math.max(-60, Math.min(60, hzOk(fpa) ? fpa : 0)) * pd }
+/* quantum speed. The game sends none, only the distance left (about 20 a second). S: {b: [[t, m]], v: [[t, speed]], top}.
+   m/s over the last 1.2 s, stage from how it changed over 2 s against the fastest so far */
+function k2QtSpeed(S, t, d) {
+  const b = S.b, l = b[b.length - 1];
+  if (hzOk(d) && (!l || (d !== l[1] && t > l[0]))) { if (l && (d > l[1] || t - l[0] > 3)) { b.length = 0; S.v.length = 0; S.top = 0; } b.push([t, d]); }
+  while (b.length > 2 && b[b.length - 1][0] - b[1][0] >= 1.2) b.shift();
+  const e = b[b.length - 1], a = b[0];
+  if (!e || e[0] - a[0] < .4) return {v: null, stage: null};
+  const v = (a[1] - e[1]) / (e[0] - a[0]), V = S.v;
+  if (!V.length || e[0] > V[V.length - 1][0]) V.push([e[0], v]);
+  while (V.length > 2 && V[V.length - 1][0] - V[1][0] >= 2) V.shift();
+  S.top = Math.max(S.top || 0, v);
+  const dt = V[V.length - 1][0] - V[0][0], k = dt >= .3 ? (v - V[0][1]) / dt / S.top : null;
+  // cruise only near the top speed and once it lasted .6 s, the switch from speeding up to braking is no cruise
+  const n = k == null ? null : k > .015 ? 'ACCELERATING' : k < -.015 || v < S.top * .5 ? 'DECELERATING' : 'CRUISE';
+  if (n !== 'CRUISE') { S.c = null; S.st = n; } else { S.c = S.c == null ? t : S.c; if (t - S.c >= .6 || !S.st) S.st = n; }
+  return {v: v, stage: S.st};
+}
+/* [number, unit]: Mm/s, km/s on short hops */
+function k2QtText(v) { return v == null ? null : v >= 1e6 ? [v >= 1e7 ? String(Math.round(v / 1e6)) : (v / 1e6).toFixed(1), 'Mm/s'] : [String(Math.round(v / 1e3)), 'km/s']; }
 /* seconds to the ground while sinking faster than 1 m/s, null otherwise or past 99 s */
 function hzTTG(gnd, vsi) { if (!hzOk(gnd) || !hzOk(vsi) || vsi > -1) return null; const t = Math.max(0, gnd) / -vsi; return t > 99 ? null : t }
 /* height tape: 5 m steps under 60 m GND, 10 m to 500 m GND, 100 m on SEA */
@@ -248,7 +268,7 @@ function hzBike(st, f, now) {
   return st.m;
 }
 if (typeof module !== 'undefined') module.exports = {hzBike, k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
-  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
+  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2QtSpeed, k2QtText, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
 """
 
 K2_SPRITE = (
@@ -341,7 +361,7 @@ K2_CSS = r"""
 .phalt.lw-r b,.phalt.lw-r .lwt{color:#ff5468}.phalt.lw-a b,.phalt.lw-a .lwt{color:#f2b84b}
 @keyframes k2lwf{0%{opacity:1}100%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.phalt.lw b{animation:none}}
-/* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:26px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}.k2alt.hznoalt .tv{display:none}.k2alt.hzveh .tv{top:30px;right:12px;transform:none}.k2spd.inq .tv .n{font-size:24px;line-height:52px;color:#9d8cff;letter-spacing:.1em}.k2t.k2spd .tv{align-items:flex-end}.k2t.k2spd .tv .u{line-height:1;margin-bottom:6px}.k2spd.inq .arc{opacity:.25}.k2spd.inq .u{visibility:hidden}.k2spd.veh.notop .arc{visibility:hidden}#app:not(.phone) #holoHdg{display:none!important}
+/* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:26px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}.k2alt.hznoalt .tv{display:none}.k2alt.hzveh .tv{top:30px;right:12px;transform:none}.k2spd.inq .tv .n{color:#b9a8ff}.k2spd.nov .tv .n{font-size:24px;line-height:52px;letter-spacing:.1em}.k2t.k2spd .tv{align-items:flex-end}.k2t.k2spd .tv .u{line-height:1;margin-bottom:6px}.k2spd.inq .arc{visibility:hidden}.k2spd.nov .u{visibility:hidden}.k2spd.veh.notop .arc{visibility:hidden}#app:not(.phone) #holoHdg{display:none!important}
 
 
 .k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
@@ -490,12 +510,13 @@ function k2FlightBuild(el){K2.last={};/* a rebuilt card is empty: every row must
  <div class="k2env" data-f="env"></div>`;
  el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._z=[...el.querySelectorAll('.zf')];el._mk=el.querySelector('.arc .mk');el._zl=[...el.querySelectorAll('.zl')];
  el._tk=el.querySelector('.k2tape .tk');el._hd=el.querySelector('.k2tape b');
- el._gg={};el.querySelectorAll('.k2row').forEach(r=>el._gg[r.dataset.al]=r.querySelector('.gg'));el._sp=el.querySelector('.k2spd');el._spu=el.querySelector('.k2spd .u.sv');el._alt=el.querySelector('.k2alt')}
+ el._gg={};el.querySelectorAll('.k2row').forEach(r=>el._gg[r.dataset.al]=r.querySelector('.gg'));el._sp=el.querySelector('.k2spd');el._spl=el.querySelector('.k2spd .sl').lastChild;el._spu=el.querySelector('.k2spd .u.sv');el._alt=el.querySelector('.k2alt')}
 function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship .flight');if(!fp)return;if(!el){fp.insertAdjacentHTML('beforeend','<div class="k2" id="k2f"></div>');el=$('#k2f')}
  if(!el.getClientRects().length)return;if(!el._f)k2FlightBuild(el);const F=el._f,f=MODEL.flight,q=f.quantum||{},inQt=q.state==='traveling';
- /* a jump is drawn in the horizon card. The speed card stays a speed card: no speed is sent during a jump */
+ /* a jump is drawn in the horizon card. The speed card shows the quantum speed, worked out from the distance left */
  if(!inQt)K2.qt0=0;else if(q.dist!=null)K2.qt0=Math.max(K2.qt0||0,q.dist);el._sp.classList.toggle('inq',inQt);
- {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev';k2set(F.spd,inQt?'IN QUANTUM':f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const fr=k2SpeedF(f.speed,scm,bst,nav);
+ const QV=K2.qtv=inQt?K2.qtv||{b:[],v:[],top:0}:null,qs=QV?k2QtSpeed(QV,performance.now()/1000,q.dist):null,qx=qs?k2QtText(qs.v):null;el._sp.classList.toggle('nov',inQt&&!qx);k2set(el._spl,inQt?'QT SPEED'+(qs.stage?' · '+qs.stage:''):'SPEED');
+ {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev';k2set(F.spd,inQt?(qx?qx[0]:'IN QUANTUM'):f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,qx?qx[1]:'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const fr=k2SpeedF(f.speed,scm,bst,nav);
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
   [['SCM ',scm],['BST ',bst],['NAV ',nav]].forEach(([l,v],i)=>k2set(el._zl[i],l+k2fmt(v)))}

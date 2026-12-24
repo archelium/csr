@@ -123,6 +123,16 @@ class K2Tests(unittest.TestCase):
         self.assertEqual(got, [0.35, 0.6, 1, 0, ["+4.1", "0", "−22", "+10.0", "—"],
                                [0, 1, 2, 3], ["ready", "wait", "down"]])
 
+    def test_quantum_speed_from_the_distance_left(self):
+        """10 s up to 200 Mm/s, 10 s cruise, 10 s down, 20 frames a second"""
+        got = self.js("const S={b:[],v:[],top:0};let d=5e9,o=[];for(let i=0;i<=600;i++){const t=i/20,"
+                      "v=2e8*Math.min(1,t/10,(30-t)/10);d-=v/20;const q=K.k2QtSpeed(S,t,d);"
+                      "if([5,100,300,500,596].includes(i))o.push([q.v==null?null:Math.round(q.v/1e6),q.stage])}"
+                      "return [o,K.k2QtText(null),K.k2QtText(2.644e8),K.k2QtText(4.93e6),K.k2QtText(161400)]")
+        self.assertEqual([x[1] for x in got[0]], [None, "ACCELERATING", "CRUISE", "DECELERATING", "DECELERATING"])
+        self.assertEqual(got[0][2][0], 200)
+        self.assertEqual(got[1:], [None, ["264", "Mm/s"], ["4.9", "Mm/s"], ["161", "km/s"]])
+
     def test_horizon_logic(self):
         got = self.js("return [[K.hzFpa(190,-108),K.hzFpa(116,51),K.hzFpa(4,-1),K.hzFpa(null,3),K.hzFpa(100,NaN)].map(v=>v==null?null:+v.toFixed(1)),"
                       "[K.hzLadderY(10,100,5),K.hzLadderY(-35,100,5),K.hzLadderY(90,100,5),K.hzLadderY(null,100,5)],"
