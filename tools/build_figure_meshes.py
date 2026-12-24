@@ -35,6 +35,8 @@ SETS = {
                  "m_basl_combat_heavy_helmet_01"],
 }
 BODY = "m_body"
+HEAD = "Objects/Characters/Human/heads/male/pu/protos_human_male_face_t1_pu/protos_human_male_face_t1_pu_head_lod1.skin"
+BARE = {"figure_body": [BODY, HEAD], "figure_head": [HEAD]}  # under real armor pieces; the undersuit replaces the body
 PARTS = {"torso": 0, "head": 1, "larm": 2, "rarm": 3, "lleg": 4, "rleg": 5}
 CELL = 0.009          # cluster size in metres
 ARM_DOWN = 38.0       # degrees the arms turn down. The game's pose already hangs them about 31, 69 in all
@@ -251,15 +253,17 @@ def main():
     os.makedirs(a.work, exist_ok=True)
     root = os.path.join(a.human, "Objects", "Characters", "Human", "male_v7")
     blobs = {}
-    for cls, pieces in SETS.items():
+    for cls, pieces in [(c, [BODY] + p) for c, p in SETS.items()] + list(BARE.items()):
         P, PT, T = [], [], []
-        for base in [BODY] + pieces:
-            src = find(root, base)
+        for base in pieces:
+            src = os.path.join(a.human, base) if base == HEAD else find(root, base)
             gl = convert(a.converter, src, a.human, a.work) if src else None
             if not gl:
                 print("missing", base)
                 continue
             pos, parts, armw, tris, joints = load(gl)
+            if base == HEAD:
+                parts = ["head"] * len(pos)
             arms_down(pos, armw, joints)
             legs_apart(pos, parts, joints)
             off = len(P)
