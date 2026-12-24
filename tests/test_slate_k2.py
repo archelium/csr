@@ -133,6 +133,10 @@ class K2Tests(unittest.TestCase):
         self.assertEqual(got[0][2][0], 200)
         self.assertEqual(got[1:], [None, ["264", "Mm/s"], ["4.9", "Mm/s"], ["161", "km/s"]])
 
+    def test_ride_top_is_the_measured_one(self):
+        self.assertEqual(self.js("return [K.k2RideTop('DRAK_Dragonfly_Pink'),K.k2RideTop('MRAI_Pulse'),K.k2RideTop(null)]"),
+                         [89, None, None])
+
     def test_horizon_logic(self):
         got = self.js("return [[K.hzFpa(190,-108),K.hzFpa(116,51),K.hzFpa(4,-1),K.hzFpa(null,3),K.hzFpa(100,NaN)].map(v=>v==null?null:+v.toFixed(1)),"
                       "[K.hzLadderY(10,100,5),K.hzLadderY(-35,100,5),K.hzLadderY(90,100,5),K.hzLadderY(null,100,5)],"

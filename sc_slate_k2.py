@@ -244,6 +244,9 @@ function k2QtSpeed(S, t, d) {
 }
 /* [number, unit]: Mm/s, km/s on short hops */
 function k2QtText(v) { return v == null ? null : v >= 1e6 ? [v >= 1e7 ? String(Math.round(v / 1e6)) : (v / 1e6).toFixed(1), 'Mm/s'] : [String(Math.round(v / 1e3)), 'km/s']; }
+/* TOP over land for a hover bike, m/s. The game files say 190 for the Dragonfly, it stops at 89 with SCM, NAV, boost and the
+   limiter on or off (measured 2026-12-25). Bikes not measured yet show no TOP */
+function k2RideTop(cls) { return /^DRAK_Dragonfly/.test(cls || '') ? 89 : null; }
 /* seconds to the ground while sinking faster than 1 m/s, null otherwise or past 99 s */
 function hzTTG(gnd, vsi) { if (!hzOk(gnd) || !hzOk(vsi) || vsi > -1) return null; const t = Math.max(0, gnd) / -vsi; return t > 99 ? null : t }
 /* height tape: 5 m steps under 60 m GND, 10 m to 500 m GND, 100 m on SEA */
@@ -270,7 +273,7 @@ function hzBike(st, f, now) {
   return st.m;
 }
 if (typeof module !== 'undefined') module.exports = {hzBike, k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
-  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2QtSpeed, k2QtText, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
+  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2QtSpeed, k2QtText, k2RideTop, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
 """
 
 K2_SPRITE = (
@@ -518,7 +521,7 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  /* a jump is drawn in the horizon card. The speed card shows the quantum speed, worked out from the distance left */
  if(!inQt)K2.qt0=0;else if(q.dist!=null)K2.qt0=Math.max(K2.qt0||0,q.dist);el._sp.classList.toggle('inq',inQt);
  const QV=K2.qtv=inQt?K2.qtv||{b:[],v:[],top:0}:null,qs=QV?k2QtSpeed(QV,performance.now()/1000,q.dist):null,qx=qs?k2QtText(qs.v):null;el._sp.classList.toggle('nov',inQt&&!qx);k2set(el._spl,inQt?'QT SPEED'+(qs.stage?' · '+qs.stage:''):'SPEED');
- {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev'||vk0==='bspace';k2set(F.spd,inQt?(qx?qx[0]:'IN QUANTUM'):f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,qx?qx[1]:'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const fr=k2SpeedF(f.speed,scm,bst,nav);
+ {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev'||vk0==='bspace';k2set(F.spd,inQt?(qx?qx[0]:'IN QUANTUM'):f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,qx?qx[1]:'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=vk0==='gravlev'?k2RideTop(shipK):sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const rt=vk0==='gravlev'?k2RideTop(shipK):null,fr=rt&&f.speed!=null?Math.max(0,Math.min(1,f.speed/rt)):k2SpeedF(f.speed,scm,bst,nav);
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
   [['SCM ',scm],['BST ',bst],['NAV ',nav]].forEach(([l,v],i)=>k2set(el._zl[i],l+k2fmt(v)))}
