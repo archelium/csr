@@ -112,6 +112,13 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Changed
+- **Map distances follow you through quantum.** The planet and mission distances beside the
+  map count from your position on the route, updated every second. After a cut-short jump
+  they count from where you dropped out.
+
 ## [2.0.0-beta.17] — 2026-12-24
 
 ### Fixed

@@ -2732,7 +2732,9 @@ const ent=(s,n)=>(STARMAP[s]||[]).find(r=>r[0]===n);
 const anc=x=>x>455?'end':x<145?'start':'middle';
 const gm=(a,b)=>Math.hypot(a[3]-b[3],a[4]-b[4]);
 const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/'/g,'&#39;');
-function objDist(){const a=ent(HERE.sys,HERE.name),b=ent(OBJ.sys,OBJ.name);return a&&b&&HERE.sys===OBJ.sys?Math.round(gm(a,b)):null}
+/* the point distances measure from, as a starmap row: the QT estimate, else your named place */
+function hereRow(){const q=qtHere(QT,HERE.sys);return q?['','pt','',q.x,q.y]:ent(HERE.sys,HERE.name)}
+function objDist(){const a=hereRow(),b=ent(OBJ.sys,OBJ.name);return a&&b&&HERE.sys===OBJ.sys?Math.round(gm(a,b)):null}
 function youMark(x,y,lab,dy){const pn=partyNear(), pd=Array.from({length:pn},(_,i)=>{const a=-Math.PI/2+i*0.9;return `<circle cx="${(Math.cos(a)*13).toFixed(1)}" cy="${(Math.sin(a)*13).toFixed(1)}" r="2.6" fill="#5be69a" stroke="#06121a"/>`}).join('');
  return `<g transform="translate(${x} ${y})">${pd}</g>`+(pn?`<text x="${x+16}" y="${y-10}" font-size="10" fill="#5be69a">+${pn} party</text>`:'')+`<g transform="translate(${x} ${y})"><circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".35"><animate attributeName="r" values="8;20;8" dur="2.4s" repeatCount="indefinite"/></circle><circle r="7" fill="none" stroke="#5bd1e6" stroke-width="2"/><circle r="3" fill="#5bd1e6"/></g><text x="${x}" y="${y+(dy||24)}" font-size="12" fill="#eafcff" text-anchor="middle">${esc(lab)}</text>`}
 function objMark(x,y,lab){return `<g transform="translate(${x} ${y})"><path d="M0 -9 L9 0 L0 9 L-9 0Z" fill="none" stroke="#ffb347" stroke-width="2"/><circle r="2.5" fill="#ffb347"/></g><text x="${x}" y="${y-14}" font-size="12" fill="#ffb347" text-anchor="middle">${esc(lab)}</text>`}
@@ -2905,13 +2907,13 @@ function drawMap(){
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
  $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',b.dataset.z===mapMode));
- const hereE=ent(HERE.sys,HERE.name), d=$('.dist'); if(!d)return;
+ const hereE=hereRow(), est=qtHere(QT,HERE.sys), d=$('.dist'); if(!d)return;
  let rows='';
  if(mapView===HERE.sys&&hereE){
   rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'no location')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
   rows+=(STARMAP[mapView]).filter(r=>r[1]==='planet').map(r=>[r,gm(r,hereE)]).sort((x,y)=>x[1]-y[1]).map(([r,g])=>`<div class="dr"><span class="sw" style="background:${PCOL[r[0]]||'#7a8a96'}"></span>${esc(r[0])}<b>${Math.round(g)} Gm</b></div>`).join('');
   if(QTN)rows+=`<div class="dr"><span style="color:#b58cff">${esc(QTN)}</span></div>`;
-  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${esc(HERE.name)}</span></div>`;
+  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${est?(est.how==='jump'?'≈ in quantum':'≈ dropped out'):esc(HERE.name)}</span></div>`;
  }else{
   rows=MISSIONS.filter(m=>m.place&&m.place[0]===mapView).map(m=>`<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(shortPlace(m.place[1]))}</span></div>`).join('')+`<div class="dr mute">You are in ${SYSN[HERE.sys][0]+SYSN[HERE.sys].slice(1).toLowerCase()}</div>`+(STARMAP[mapView]).filter(r=>r[1]==='gate').map(r=>`<div class="dr"><span class="sw" style="background:#b58cff"></span>${esc(r[0])}</div>`).join('');
  }
@@ -2937,7 +2939,7 @@ let MHIST=[];
 let pinned=1;
 const PM=()=>MISSIONS.find(m=>m.n===pinned)||MISSIONS[MISSIONS.length-1]||null;
 const shortPlace=n=>n.replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1');
-function mDist(m){if(!m||!m.place||m.place[0]!==HERE.sys)return null;const a=ent(HERE.sys,HERE.name),b=ent(m.place[0],m.place[1]);return a&&b?Math.round(gm(a,b)):null}
+function mDist(m){if(!m||!m.place||m.place[0]!==HERE.sys)return null;const a=hereRow(),b=ent(m.place[0],m.place[1]);return a&&b?Math.round(gm(a,b)):null}
 function mWhere(m){if(!m.place&&m.surf)return `${m.surf.name} · ${m.surf.pn} surface`;if(!m.place)return m.placeName?m.placeName+' · not on the map':'no location';const d=mDist(m);return d!=null?`${shortPlace(m.place[1])} · ${d} Gm`:`${shortPlace(m.place[1])} · ${SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase()}`}
 function curObj(m){return m.obj.find(o=>o[1]===1)||m.obj[0]}
 function pin(n){pinned=n;const m=PM();if(!m){render();return}if(m.place){OBJ.sys=m.place[0];OBJ.name=m.place[1]}else{OBJ.sys=null;OBJ.name=''}render()}
@@ -3698,6 +3700,17 @@ function qtGuess(a, d0, cands) {
 }
 /* hops shorter than this are moves inside a zone (the last 50 km to a gateway): not tracked */
 const QT_MIN_M = 2e6;
+/* where the QT estimate puts you in starmap Gm: along the route during a jump, at the drop-out point
+   after a cut one. null when there is no estimate, or an end of the route isn't on the starmap. */
+function qtHere(T, sys) {
+  const r = T && T.run, c = T && T.cut;
+  if (r) {
+    if (r.sys !== sys || !r.a || !r.b || !(r.d0 >= QT_MIN_M)) return null;
+    const q = qtLerp(r.a, r.b, r.p);
+    return {x: q[0], y: q[1], how: 'jump'};
+  }
+  return c && c.sys === sys ? {x: c.x, y: c.y, how: 'cut'} : null;
+}
 function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   T = T || {};
   let run = T.run || null, cut = T.cut || null;
@@ -3733,7 +3746,7 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   return {run: run, cut: cut};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess, QT_MIN_M};
+  qtCurve, qtLerp, qtStep, qtGuess, qtHere, QT_MIN_M};
 """
 
 

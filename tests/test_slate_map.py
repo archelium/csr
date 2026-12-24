@@ -221,3 +221,25 @@ class QtPositionTests(_Node):
                               ["idle", None, None, 7, "Stanton Gateway"]])
         self.assertIsNone(out[-1]["cut"])
 
+    def here(self, steps, sys="nyx"):
+        a, b = json.dumps(self.A), json.dumps(self.B)
+        return self.js("(()=>{let T={};const out=[];for(const [st,d,eta,t,fix] of %s){T=M.qtStep(T,st,d,eta,t,%s,%s,'nyx',"
+                       "fix||null);out.push(M.qtHere(T,'%s'))}return out})()" % (json.dumps(steps), a, b, sys))
+
+    def gm(self, h, e):
+        return ((h["x"] - e["x"]) ** 2 + (h["y"] - e["y"]) ** 2) ** 0.5
+
+    def test_distances_follow_the_jump(self):
+        # the recorded 18:28 jump, Nyx I -> Stanton Gateway, cut at 90.6 %
+        out = self.here([["idle", None, None, 0], ["traveling", 27.973e9, 147.5, 1], ["traveling", 13.986e9, 74, 74],
+                         ["traveling", 2.627e9, 32.0, 115], ["idle", None, None, 116], ["idle", None, None, 200, "Levski"]])
+        self.assertIsNone(out[0])                                   # no jump: the named place answers
+        self.assertAlmostEqual(self.gm(out[1], self.A), 0, places=1)
+        self.assertAlmostEqual(self.gm(out[2], self.A), self.gm(out[2], self.B), places=1)   # halfway
+        self.assertAlmostEqual(self.gm(out[3], self.B), 2.63, places=1)
+        self.assertEqual([o and o["how"] for o in out], [None, "jump", "jump", "jump", "cut", None])
+
+    def test_no_estimate_for_short_hops_or_another_system(self):
+        self.assertEqual(self.here([["traveling", 5.0e4, 8.0, 0]]), [None])
+        self.assertEqual(self.here([["traveling", 27.973e9, 147.5, 0]], sys="pyro"), [None])
+
