@@ -740,18 +740,18 @@ bodyCard=function(){const el=$('#bodyCard');if(!el||!foot)return;
  const wr=[['IN HAND','s-tool',L.hand&&L.hand[0]]].concat(Object.entries(L.w).map(([k,w])=>[k.toUpperCase(),k==='Sidearm'?'x-pistol':'i-weapon',w[0]]));
  const weap=wr.filter(x=>x[2]).map(([l,icn,n])=>`<div class="k2w">${k2lab(icn,l)}<span class="k2v" title="${esc(n)}">${esc(n)}</span></div>`).join('')||'<div class="k2vt">No weapons in the log yet</div>';
  const cell=(icn,l,n,cap)=>{if(n==null&&!cap)return '';const c=cap&&cap<=16?cap:0,f=cap?k2cl((n||0)/cap*100,0,100):0;
-  return `<div class="k2row" style="grid-template-columns:104px 1fr 66px">${k2lab(icn,l)}${c?k2g('cells',c).replace('class="gg cells"','class="gg cells l-c" data-f="'+f+'"'):cap?k2g('vital',0).replace('class="gg vital"','class="gg vital l-c" data-f="'+f+'"'):'<span></span>'}<span class="n" style="font-size:15px">${n==null?(cap?0:'—'):n}${cap?'<small style="color:var(--mute);font-size:11px"> / '+cap+'</small>':''}</span></div>`};
+  return `<div class="k2row" style="grid-template-columns:minmax(0,104px) minmax(16px,1fr) auto">${k2lab(icn,l)}${c?k2g('cells',c).replace('class="gg cells"','class="gg cells l-c" data-f="'+f+'"'):cap?k2g('vital',0).replace('class="gg vital"','class="gg vital l-c" data-f="'+f+'"'):'<span></span>'}<span class="n" style="font-size:15px;white-space:nowrap">${n==null?(cap?0:'—'):n}${cap?'<small style="color:var(--mute);font-size:11px"> / '+cap+'</small>':''}</span></div>`};
  const ammo=cell('s-mag','MAGS',L.mag,S.mag)+cell('s-gren','THROWABLES',L.gren,S.gren)+cell('v-hp','MEDPENS',L.med,S.med)+cell('v-o2','OXYPENS',L.oxy,S.oxy)||'<div class="k2vt">Nothing carried in the log yet</div>';
  const lo=-120,hi=140,X=t=>k2cl((t-lo)/(hi-lo)*100,0,100),T=suitTempState(),tc=T.ok?K2C.c:K2C.r;
  const range=R.tmin==null?'<div class="k2vt">Suit rating unknown</div>':`<div class="k2trange"><i class="rg" style="left:${X(R.tmin)}%;width:${X(R.tmax)-X(R.tmin)}%"></i>${E.temp!=null?`<i class="mk" style="left:${X(E.temp)}%;background:${tc}"></i>`:''}</div>
    <div class="k2tl"><span>${R.tmin} °C</span><span style="color:${tc}">${E.temp==null?'outside —':'outside '+E.temp+' °C'}</span><span>${R.tmax} °C</span></div>`;
- const X2=radNow(),rad=R.rad!=null?`<div class="k2s" style="grid-template-columns:56px minmax(0,1fr)">${k2lab('v-rad','RAD')}<span class="ch" style="flex-wrap:nowrap"><span class="k2v" style="white-space:nowrap">${fmtU(R.rad)} REM · clears ${X2.scrub?Math.round(X2.scrub):'—'}/s</span></span></div>`:'';
+ const X2=radNow(),rad=R.rad!=null?`<div class="k2s" style="grid-template-columns:56px minmax(0,1fr)">${k2lab('v-rad','RAD')}<span class="ch" style="flex-wrap:wrap;column-gap:6px;row-gap:0"><span class="k2v">${fmtU(R.rad)} REM</span><span class="k2v" style="color:var(--dim)">clears ${X2.scrub?Math.round(X2.scrub):'—'}/s</span></span></div>`:'';
  const h=`<div class="ph">BODY<span class="r">${seat==='eva'?'EVA · outside the '+esc(SH().short):seat==='crew'?'seated':'on foot'}</span></div>
   <div class="k2 k2body"><div class="lamps2">${lamps}</div>
   <div class="bmid2"><div class="bfigw">${fig}</div><div class="bcol">
    <div class="k2t"><div class="tl">${k2lab('i-weapon','AT HAND')}</div>${weap}</div>
    <div class="k2t"><div class="tl">${k2lab('s-mag','AMMO AND PENS')}</div>${ammo}</div>
-   <div class="k2t"><div class="tl">${k2lab('s-suit','SUIT')}<span class="k2v" style="margin-left:auto;color:var(--dim)">${esc(L.label||'—')}</span></div>${range}${rad}</div>
+   <div class="k2t"><div class="tl">${k2lab('s-suit','SUIT')}</div>${L.label?`<div class="k2v" style="color:var(--dim);white-space:normal;margin:-2px 0 4px">${esc(L.label)}</div>`:''}${range}${rad}</div>
   </div></div></div>`;
  if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h;el.querySelectorAll('.gg[data-f]').forEach(g=>k2gs(g,+g.dataset.f,'c'))}};
 function k2Session(){const ls=document.querySelector('#page-ship .lastship');if(!ls)return;const none=!LASTSHIP.t;ls.classList.toggle('k2none',none);let el=ls.querySelector('#k2sess');
