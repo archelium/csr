@@ -3321,8 +3321,8 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
  const hdg=small?null:st.hdg,yawDeg=hdg==null?(o.spin&&!rm?T*25:205):hdg,rot=hdgRot(yawDeg);
  const span=Math.max(D.L,D.W*1.15),dist=span*2.2,pitch=.55,fl=-D.H*.9;
  // fit: floor ring + a sphere around the shield shell stay inside the canvas at any heading
- const fk=D.L+'|'+D.W+'|'+o.mode;if(!L.top._fit||L.top._fit.k!==fk){const T0=cam(pitch,dist,w,h,1,0),pts=[],R=small?0:span*.62*1.2,sr=Math.max(D.W*.62,D.L*.62);
-  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(R)pts.push(T0([Math.sin(t)*R,fl,Math.cos(t)*R]));pts.push(T0([Math.sin(t)*sr,0,Math.cos(t)*sr]));pts.push(T0([0,Math.max(D.H*1.2,D.W*.2)*Math.sin(t),sr*Math.cos(t)]))}
+ const fk=D.L+'|'+D.W+'|'+o.mode;if(!L.top._fit||L.top._fit.k!==fk){const T0=cam(pitch,dist,w,h,1,0),pts=[],R=small?0:span*.62*1.2,sr=Math.max(D.W*.8,D.L*.74);
+  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(R)pts.push(T0([Math.sin(t)*R,fl,Math.cos(t)*R]));pts.push(T0([Math.sin(t)*sr,0,Math.cos(t)*sr]));pts.push(T0([0,Math.max(D.H*1.3,D.W*.24)*Math.sin(t),sr*Math.cos(t)]))}
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach(q=>{x0=Math.min(x0,q[0]-w/2);x1=Math.max(x1,q[0]-w/2);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
   const fv=Math.min(w*(small?.95:mini?.98:.9)/(x1-x0),h*(small?.95:mini?.92:.74)/(y1-y0));L.top._fit={k:fk,fov:fv,oy:(small||mini?.5:.55)-fv*(y0+y1)/2/h}}
  const fov=L.top._fit.fov,oy=L.top._fit.oy,P0=cam(pitch,dist,w,h,fov,oy),bob=rm||small?0:Math.sin(T*1.3)*span*.012,P=p=>P0(rot([p[0],p[1]+bob,p[2]]));
@@ -3365,7 +3365,7 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
  if(H.gear>.02){const legs=D.tpl==='fighter'?[[0,D.L*.28],[D.W*.14,-D.L*.15],[-D.W*.14,-D.L*.15]]:[[D.W*.28,D.L*.22],[-D.W*.28,D.L*.22],[D.W*.28,-D.L*.25],[-D.W*.28,-D.L*.25]];
   g.strokeStyle=`rgba(${cs},.95)`;g.lineWidth=2;legs.forEach(([x,z])=>{const a=P([x,-D.H*.05,z]),b=P([x,-D.H*.05-D.H*.6*H.gear,z]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.beginPath();g.arc(b[0],b[1],2.2,0,7);g.fillStyle='#eafcff';g.fill()})}
  // shield shell: lat/long lines coloured per face, dashed grey when NAV has them off
- const F=st.faces,rx=D.W*.62,ry=Math.max(D.H*1.2,D.W*.2),rz=D.L*.62,LAT=mini?6:8,LON=mini?20:28,nav=st.navOff;
+ const F=st.faces,rx=D.W*.8,ry=Math.max(D.H*1.3,D.W*.24),rz=D.L*.74,LAT=mini?6:8,LON=mini?20:28,nav=st.navOff;
  const faceOf=(x,z)=>{const a=Math.atan2(x/rx,z/rz);return Math.abs(a)<Math.PI/4?'F':Math.abs(a)>3*Math.PI/4?'B':a<0?'L':'R'};
  const pt=(i,j)=>{const la=-Math.PI/2+Math.PI*i/LAT,lo=Math.PI*2*j/LON;return[rx*Math.cos(la)*Math.sin(lo),ry*Math.sin(la),rz*Math.cos(la)*Math.cos(lo)]};
  const cz=P([0,0,0])[2];if(nav)g.setLineDash([3,4]);
