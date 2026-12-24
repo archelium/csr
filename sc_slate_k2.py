@@ -738,10 +738,12 @@ const FIG={m:{},req:{},bad:{},gl:null,cv:null,t0:performance.now(),last:0};
 function figWeight(){const L=LIVESET(),c=G(L.core)||G(L.undersuit);const w=c&&c[2];return w==='H'?'h':w==='M'?'m':'l'}
 /* real armor: one mesh per worn piece plus the bare body, all in the figure's pose (server: /api/telemetry/mesh?c=CLASS).
    Until every worn piece is in (or known missing), the generic figure for the core's weight stands in. */
-const FIG_BODY='figure_body';
-function figPieces(){const L=LIVESET();return [L.helmet,L.core,L.arms,L.legs,L.undersuit,L.backpack].filter(Boolean).map(c=>String(c).toLowerCase())}
-function figMeshes(){const w='figure_'+figWeight();figLoad(w);const ps=figPieces();if(ps.length){figLoad(FIG_BODY);ps.forEach(figLoad)}
- const want=ps.filter(c=>!FIG.bad[c]);if(ps.length&&FIG.m[FIG_BODY]&&want.length&&want.every(c=>FIG.m[c]))return [FIG.m[FIG_BODY],...want.map(c=>FIG.m[c])];return FIG.m[w]?[FIG.m[w]]:[]}
+const FIG_BODY='figure_body',FIG_HEAD='figure_head';
+function figPieces(){const L=LIVESET();return [L.undersuit,L.legs,L.core,L.arms,L.helmet,L.backpack].filter(Boolean).map(c=>String(c).toLowerCase())}
+/* bare parts under the armor: body and head, the head alone under an undersuit, nothing under undersuit and helmet */
+function figBase(){const L=LIVESET(),u=L.undersuit&&!FIG.bad[String(L.undersuit).toLowerCase()],h=L.helmet&&!FIG.bad[String(L.helmet).toLowerCase()];return u?(h?null:FIG_HEAD):FIG_BODY}
+function figMeshes(){const w='figure_'+figWeight();figLoad(w);const ps=figPieces(),base=ps.length?figBase():null;if(ps.length){if(base)figLoad(base);ps.forEach(figLoad)}
+ const want=ps.filter(c=>!FIG.bad[c]);if(want.length&&(!base||FIG.m[base])&&want.every(c=>FIG.m[c]))return (base?[FIG.m[base]]:[]).concat(want.map(c=>FIG.m[c]));return FIG.m[w]?[FIG.m[w]]:[]}
 function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(w)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b){FIG.bad[w]=1;return}
  const d=new DataView(b);if(d.getUint32(0,true)!==0x314d484b)return;const nv=d.getUint32(4,true),nt=d.getUint32(8,true),q=[];for(let i=0;i<6;i++)q.push(d.getFloat32(12+i*4,true));
  const vo=36,pos=new Uint16Array(b,vo,nv*3);let io=vo+nv*6;io+=(4-io%4)%4;const idx=nv>65535?new Uint32Array(b,io,nt*3):new Uint16Array(b,io,nt*3);
