@@ -1421,8 +1421,8 @@ SLATE_BODY = r"""
       <div class="fstate" id="fstate"></div>
       <div class="hdg" id="hdg"></div>
       <div class="fgrid">
-       <div class="kv">ALT <b id="alt">—</b></div><div class="kv">G <b><span id="g">—</span><span class="unit" id="gmax"></span></b></div>
-       <div class="kv">GROUND <b id="agl">—</b></div><div class="kv">AIR <b id="atm">—</b></div>
+       <div class="kv">SEA <b id="alt">—</b></div><div class="kv">G <b><span id="g">—</span><span class="unit" id="gmax"></span></b></div>
+       <div class="kv">GND <b id="agl">—</b></div><div class="kv">AIR <b id="atm">—</b></div>
       </div>
       <div class="fbars">
        <div><div class="kv">H₂ <b id="h2t">—</b></div><div class="bar"><i id="h2" style="width:0"></i></div></div>
@@ -2090,9 +2090,12 @@ function hud(){const el=document.getElementById('hudsvg');if(!el||!el.getClientR
  const box=(x,y,w,l,val,unit,col,sc)=>{let s=NS('rect',{x,y,width:w,height:64,fill:C.bg,stroke:C.line})+T(x+6,y+13,l,{a:'start',s:8.5,ls:'.16em'})+T(x+w-6,y+36,val,{a:'end',f:col,s:19,w:700,m:1})+T(x+w-6,y+48,unit,{a:'end',s:8.5});
   const sx=x+6,sw=w-12,sy=y+55;s+=NS('rect',{x:sx,y:sy,width:sw,height:4,fill:'#12262c'});for(const[z0,z1,c] of sc.z)s+=NS('rect',{x:sx+sw*z0,y:sy,width:sw*(z1-z0),height:4,fill:c});return sc.v==null?s:s+`<path d="M${(sx+sw*sc.v).toFixed(1)} ${sy-2} l-4 -5 h8z" fill="${C.hi}"/>`};
  const fr=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
- const GH=groundH(MF.radarAlt);
- o+=(GH!=null?box(6,YR,92,'GROUND',Math.round(GH).toLocaleString()+' m',FV.alt==null?'':'alt '+FV.alt.toLocaleString()+' m',C.hi,{v:fr(GH,0,500),z:[[0,.1,'#3a2e10'],[.1,1,'#12404d']]})
-  :box(6,YR,92,'ALT',FV.alt==null?'—':FV.alt.toLocaleString(),FV.alt==null?'no body':'m',FV.alt==null?C.mute:C.hi,{v:FV.alt==null?null:fr(FV.alt,0,20000),z:[[0,1,'#12404d']]}))
+ /* both heights: over the planet's zero level, and over the terrain within the radar's 500 m */
+ const GH=groundH(MF.radarAlt),hv=v=>v==null?'—':v>=1e6?Math.round(v/1000).toLocaleString()+' km':v>=1e4?(v/1000).toFixed(1)+' km':Math.round(v).toLocaleString()+' m',
+  hrow=(y,l,v)=>T(11,y,l,{a:'start',s:8,ls:'.06em'})+T(94,y,hv(v),{a:'end',f:v==null?C.mute:C.hi,s:13,w:700,m:1});
+ o+=NS('rect',{x:6,y:YR,width:92,height:64,fill:C.bg,stroke:C.line})+hrow(YR+20,'SEA',FV.alt)+hrow(YR+42,'GND',GH)
+  +NS('rect',{x:12,y:YR+55,width:80,height:4,fill:'#12404d'})+NS('rect',{x:12,y:YR+55,width:8,height:4,fill:'#3a2e10'})
+  +(GH==null?'':`<path d="M${(12+80*fr(GH,0,500)).toFixed(1)} ${YR+53} l-4 -5 h8z" fill="${C.hi}"/>`)
   +box(104,YR,92,'VSI',FV.vsi==null?'—':(FV.vsi<0?'▼ ':FV.vsi>0?'▲ ':'')+Math.abs(FV.vsi),'m/s',FV.vsi==null?C.mute:FV.vsi<0?C.a:C.hi,{v:FV.vsi==null?null:fr(FV.vsi,-50,50),z:[[0,.5,'#3a2e10'],[.5,1,'#12404d']]})
   +box(202,YR,92,'G',GNOW==null?'—':GNOW.toFixed(1),MF.gMax?'of '+Math.round(MF.gMax):'',GNOW==null?C.mute:GNOW>12?C.a:C.hi,{v:GNOW==null?null:fr(GNOW,0,20),z:[[0,.6,'#12404d'],[.6,.95,'#3a2e10'],[.95,1,'#4a1018']]});
  const tank=(x,y,w,h,l,id,p0,c)=>{const p=p0==null?0:p0;let s=NS('rect',{x,y,width:w,height:h,rx:w/2,fill:'url(#hTank)',stroke:C.c2,'stroke-width':1.5});const fh=(h-8)*p,top=y+4+(h-8)-fh;
@@ -3148,8 +3151,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   /* the stream drops zeros: no speed next to other flight values means standing still */
   else{const sp=f.speed!=null?f.speed:(f.alt!=null||f.radarAlt!=null||f.density!=null)?0:null;
    if(sp!=null)rows.push(['','SPEED',Math.round(sp).toLocaleString('en-US')+' m/s'])}
-  const al=groundH(f.radarAlt)!=null?['GROUND',f.radarAlt]:f.alt!=null?['ALT',f.alt]:null;
-  if(al)rows.push(['',al[0],al[1]>=10000?(al[1]/1000).toFixed(1)+' km':Math.round(al[1]).toLocaleString('en-US')+' m']);
+  for(const al of [['SEA',f.alt],['GND',groundH(f.radarAlt)]])if(al[1]!=null)rows.push(['',al[0],al[1]>=10000?(al[1]/1000).toFixed(1)+' km':Math.round(al[1]).toLocaleString('en-US')+' m']);
   if(f.master)rows.push(['','MODE',String(f.master).toUpperCase()]);
   if((f.boost||{}).reserves!=null)rows.push(['','BOOST',Math.round(f.boost.reserves)+'%']);
   const h=rows.map(r=>r[0]==='q'?`<div class="kv q">${esc(r[1])}</div>`:`<div class="kv">${r[1]} <b>${esc(r[2])}</b></div>`).join('');
