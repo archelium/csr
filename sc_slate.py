@@ -3745,7 +3745,7 @@ function findPlace(path, order, has) {
 /* metres to stop a closing speed: 2 s to react, then braking. 6.5 m/s2 is what the Zeus did in the dive of 2026-12-25,
    3.6 for the long ships (Galaxy recordings). The game sends no thrust */
 function lowStop(v, len, react) { return v * (react == null ? 2 : react) + v * v / (2 * (len > 90 ? 3.6 : 6.5)); }
-/* height above the ground for the warning. Radar under 500 m. Above that from the last ground level seen on the way
+/* height above the ground for the warning. Radar under 500 m. Above that, and when the radar drops out lower down, from the last ground level seen on the way
    (302 returns in the recordings: under 300 m off within 5 km), less 60 m for every km flown since. st: {ter, td, tt} */
 function lowGround(st, i, nowS) {
   const dt = st.tt == null ? 9 : nowS - st.tt; st.tt = nowS;
@@ -3753,7 +3753,7 @@ function lowGround(st, i, nowS) {
   if (i.gnd != null) { if (i.alt != null) { st.ter = i.alt - i.gnd; st.td = 0; } return i.gnd; }
   st.td = (st.td || 0) + (i.speed || 0) * Math.min(dt, 3);
   if (i.alt == null || st.ter == null || st.td > 5000) return null;
-  return Math.max(500, i.alt - st.ter - st.td * .06);
+  return Math.max(0, i.alt - st.ter - st.td * .06);
 }
 const LOW_RANK = {pull: 3, sink: 2, gear: 1};
 function lowAlt(S, i, nowS) {

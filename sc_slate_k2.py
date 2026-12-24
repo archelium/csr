@@ -1106,7 +1106,7 @@ function hzHud(g,W,H,d,mode,w8,now){const C='#7ff0d8',CG='rgba(127,240,216,',WC=
  /* corner readouts */
  g.textAlign='left';g.font=hzFont(11);const rd=(l,v,y,c,m)=>{const w=Math.max(g.measureText(l+' '+v).width,g.measureText(l+' '+(m||'00,000 m')).width)+10;g.fillStyle='rgba(3,14,20,.75)';g.fillRect(6,y-12,w,16);g.fillStyle='#6fb8c8';g.fillText(l,11,y);g.fillStyle=c||'#eafcff';g.fillText(v,11+g.measureText(l+' ').width,y)};
  rd('CLIMB ∠',fpa==null?'—':(fpa>0?'+':fpa<0?'−':'')+Math.abs(fpa).toFixed(1)+'°',TS+15,mc,'−00.0°');
- if(d.gnd!=null){rd('SEA',d.sea==null?'—':k2fmt(d.sea)+' m',H-12);const tt=hzTTG(d.gnd,d.vsi);if(tt!=null)rd('GROUND IN',tt.toFixed(1)+' s',H-31,tt<3?'#ff5468':tt<10?'#ffb347':null,'00.0 s')}else rd('GND','OVER 500 m',H-12);
+ if(d.gnd!=null){rd('SEA',d.sea==null?'—':k2fmt(d.sea)+' m',H-12);const tt=hzTTG(d.gnd,d.vsi);if(tt!=null)rd('GROUND IN',tt.toFixed(1)+' s',H-31,tt<3?'#ff5468':tt<10?'#ffb347':null,'00.0 s')}else rd('GND','NO RADAR',H-12);
  g.restore();
  /* height tape: GND under 500 m (5 m steps under 60 m), SEA above */
  const useG=d.gnd!=null,hv=useG?d.gnd:(d.sea||0),T=hzTape(hv,useG),tt0=TS+28;
