@@ -276,6 +276,22 @@ class QtPositionTests(_Node):
                       "return M.qtStep(T,'idle',null,null,91,a,null,'nyx',null,[a])})()" % json.dumps(self.B))
         self.assertEqual(got, {"run": None, "cut": None, "at": ""})
 
+    def test_jump_stopped_and_resumed_keeps_its_route(self):
+        # 2026-12-24 15:58: microTech -> Nyx Gateway, stopped 52.6 Gm out, jumped again. No names sent.
+        # beta.17 drew the second leg from microTech to ARC-L3
+        rows = json.loads(re.search(r'const STARMAP=(\{.*?\});', sc_slate.slate_html()).group(1))["stanton"]
+        pts = [{"x": r[3], "y": r[4], "z": r[5] if len(r) > 5 else 0, "gate": r[1] == "gate", "name": r[0]}
+               for r in rows if r[1] not in ("poi", "star")]
+        mt = next(p for p in pts if p["name"] == "microTech")
+        steps = [["traveling", 88.193e9, 0], ["traveling", 52.6e9, 150], ["idle", None, 151], ["cooldown", None, 152],
+                 ["traveling", 52.476e9, 163], ["traveling", 24.592e9, 283]]
+        out = self.js("(()=>{const C=%s,A=%s;let T={};return %s.map(([s,d,t])=>{T=M.qtStep(T,s,d,null,t,A,null,'stanton',null,C);"
+                      "return JSON.parse(JSON.stringify(T))})})()" % (json.dumps(pts), json.dumps(mt), json.dumps(steps)))
+        self.assertEqual(out[1]["run"]["b"]["name"], "Nyx Gateway")
+        self.assertEqual(out[3]["cut"]["to"], "Nyx Gateway")
+        self.assertEqual((out[4]["run"]["a"]["name"], out[4]["run"]["b"]["name"]), (None, "Nyx Gateway"))
+        self.assertAlmostEqual(out[5]["run"]["p"], 0.531, places=2)
+
     def test_lagrange_names(self):
         names = ["HUR-L1 Green Glade Station", "CRU-L4 Shallow Fields Clinic", "CRU L2", "ARC L1-A", "PYR1 L4",
                  "HUR-L5", "Levski", "New Babbage", "", None]
