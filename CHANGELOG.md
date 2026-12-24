@@ -136,6 +136,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 - **Contract countdown** on the pinned mission when it has a deadline, with alerts at 10 and 2 minutes.
 - **Quantum drive status:** spooling, calibrating, ready to jump or cooling down. It shows as a ring
   around the ship, on the QUANTUM key and next to NAV.
+- **Low altitude warnings.** PULL UP when you sink fast with the gear up, SINK RATE on a hard landing,
+  GEAR when you settle low without it. They need the ship's radar height, under 500 m.
 
 ### Changed
 - **Kestrel redesign.** Speed, height and climb are bigger and easier to read. Speed has an arc with

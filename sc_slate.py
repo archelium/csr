@@ -3730,6 +3730,23 @@ function findPlace(path, order, has) {
   for (let i = path.length - 1; i >= 0; i--) for (const k of order) { const n = has(k, path[i]); if (n) return {sys: k, name: n}; }
   return null;
 }
+/* Low altitude warning, stepped with every fast frame. Limits from 58 recorded landings (Dec 2026).
+   pull: gear up, sinking over 12 m/s, under 2.5 s to the ground. sink: gear down, over 14 m/s, under 1.5 s.
+   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed}.
+   Holds 0.7 s, so a banked frame without radar doesn't make it flicker. Returns the new state, .w is the warning. */
+const LOW_RANK = {pull: 3, sink: 2, gear: 1};
+function lowAlt(S, i, nowS) {
+  const p = S || {w: null, t: -9}, up = i.gear === 'RETRACTED' || i.gear === 'RETRACTING', sink = -(i.vsi || 0);
+  let w = null;
+  if (i.gnd != null && !i.landed && i.gear) {
+    const s = sink > 0 ? i.gnd / sink : Infinity;
+    if (up && sink > 12 && s < 2.5) w = 'pull';
+    else if (!up && sink > 14 && s < 1.5) w = 'sink';
+    else if (i.gear === 'RETRACTED' && i.gnd < 25 && (i.speed || 0) < 15 && sink > 1) w = 'gear';
+  }
+  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS};
+  return p.w && !i.landed && nowS - p.t <= .7 ? p : {w: null, t: p.t};
+}
 /* height above the ground, null out of the radar's 500 m range (the game repeats the altitude there) */
 function groundH(radar) { return radar != null && radar < 500 ? radar : null; }
 /* the starmap name of a Lagrange point or its station, null for anything else */
@@ -3794,7 +3811,7 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   return {run: run, cut: cut, at: at};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess, qtHere, groundH, lName, sysOrder, findPlace, QT_MIN_M};
+  qtCurve, qtLerp, qtStep, qtGuess, qtHere, groundH, lowAlt, lName, sysOrder, findPlace, QT_MIN_M};
 """
 
 
