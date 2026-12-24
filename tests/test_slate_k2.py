@@ -86,7 +86,7 @@ class K2Tests(unittest.TestCase):
     def test_card_text_only_backed_values(self):
         got = self.js("return [K.k2CardText('qt',8,-0.01),K.k2CardText('hull',30,-2.34),K.k2CardText('food',14,-28/3600),"
                       "K.k2CardText('sys',2,null,{sysList:'shields, weapons',sysSec:7}),K.k2CardText('h2',8,null)]")
-        self.assertEqual(got, ["", "−2.3 %/s", "about 30 min left", "shields, weapons · 7 s · possible distortion", ""])
+        self.assertEqual(got, ["", "−2.3 %/s", "30 MIN LEFT", "shields, weapons · 7 s · POSSIBLE DISTORTION", ""])
 
     def test_systems_knocked_out_after_a_hit(self):
         got = self.js("const on={powerplants:true,engines:true,shield_generators:true,shield_emitters:true,weapons:true};let S=null,r;"

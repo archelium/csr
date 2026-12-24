@@ -59,7 +59,7 @@ class PageTests(unittest.TestCase):
 
     def test_party_and_answers_from_the_log(self):
         for s in ('id="pplParty"', 'id="navParty"', 'id="pplNames"', 'id="navQt"', "ANSWER IN GAME", "G.asks", "G.party",
-                  "Not in a party"):
+                  "NO PARTY"):
             self.assertIn(s, self.html, s)
 
     def test_no_mock_starting_values(self):
