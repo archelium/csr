@@ -718,9 +718,15 @@ function k2YouPage(){const host=document.querySelector('#page-you [data-rings="f
 
 K2_FIG_JS = r"""
 /* ---------- on-foot figure: WebGL person in armor (sc_figure_meshes.bin), outline until it loads ---------- */
-const FIG={m:{},req:{},gl:null,cv:null,t0:performance.now(),last:0};
+const FIG={m:{},req:{},bad:{},gl:null,cv:null,t0:performance.now(),last:0};
 function figWeight(){const L=LIVESET(),c=G(L.core)||G(L.undersuit);const w=c&&c[2];return w==='H'?'h':w==='M'?'m':'l'}
-function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c=figure_'+w),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b)return;
+/* real armor: one mesh per worn piece plus the bare body, all in the figure's pose (server: /api/telemetry/mesh?c=CLASS).
+   Until every worn piece is in (or known missing), the generic figure for the core's weight stands in. */
+const FIG_BODY='figure_body';
+function figPieces(){const L=LIVESET();return [L.helmet,L.core,L.arms,L.legs,L.undersuit,L.backpack].filter(Boolean).map(c=>String(c).toLowerCase())}
+function figMeshes(){const w='figure_'+figWeight();figLoad(w);const ps=figPieces();if(ps.length){figLoad(FIG_BODY);ps.forEach(figLoad)}
+ const want=ps.filter(c=>!FIG.bad[c]);if(ps.length&&FIG.m[FIG_BODY]&&want.length&&want.every(c=>FIG.m[c]))return [FIG.m[FIG_BODY],...want.map(c=>FIG.m[c])];return FIG.m[w]?[FIG.m[w]]:[]}
+function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(w)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b){FIG.bad[w]=1;return}
  const d=new DataView(b);if(d.getUint32(0,true)!==0x314d484b)return;const nv=d.getUint32(4,true),nt=d.getUint32(8,true),q=[];for(let i=0;i<6;i++)q.push(d.getFloat32(12+i*4,true));
  const vo=36,pos=new Uint16Array(b,vo,nv*3);let io=vo+nv*6;io+=(4-io%4)%4;const idx=nv>65535?new Uint32Array(b,io,nt*3):new Uint16Array(b,io,nt*3);
  const c=[0,1,2,3,4,5].map(()=>[0,0,0,0,-9]);for(let i=0;i<nv;i++){const x=pos[i*3],p=x>>12,a=c[p]||c[0],y=pos[i*3+1]*q[1]+q[4];a[0]+=(x&4095)*q[0]+q[3];a[1]+=y;a[2]+=pos[i*3+2]*q[2]+q[5];a[3]++;if(y>a[4])a[4]=y}
@@ -741,20 +747,22 @@ function figGL(cv){if(cv._g!==undefined)return cv._g;let gl=null;try{gl=cv.getCo
  const u={};['uS','uO','uR','uAsp','uK','uH0','uH1','uT','uB','uC'].forEach(n=>u[n]=gl.getUniformLocation(p,n));gl.getExtension('OES_element_index_uint');return cv._g={gl,p,u,a:gl.getAttribLocation(p,'aP'),buf:null}}
 const FIGPT=['t','h','la','ra','ll','rl'],FIGLV={min:1,mod:2,sev:3};
 function k2FigDraw(force){const now=performance.now();if(!force&&now-FIG.last<33)return;FIG.last=now;['#bodyCard .bfigw','#dollFig'].forEach(q=>{const el=document.querySelector(q);if(el&&el.getClientRects().length)k2FigSlot(el)})}
-function k2FigSlot(slot){const w=figWeight();figLoad(w);const M=FIG.m[w];slot.classList.add('k2figs');
+function k2FigSlot(slot){const MS=figMeshes(),M=MS[0];slot.classList.add('k2figs');
  let cv=slot.querySelector('canvas.k2fig');if(!M){return}
  if(!cv){slot.querySelectorAll(':scope>svg,:scope>.fig,:scope>svg.dollsvg').forEach(e=>e.style.display='none');slot.insertAdjacentHTML('afterbegin','<canvas class="k2fig"></canvas><canvas class="k2figc"></canvas>');cv=slot.querySelector('canvas.k2fig')}
  const G2=figGL(cv);if(!G2){cv.remove();slot.querySelectorAll('svg').forEach(e=>e.style.display='');return}
  const now=performance.now(),rm=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const r=cv.getBoundingClientRect(),dp=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*dp),H=Math.round(r.height*dp);if(!W||!H)return;if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H}
  const gl=G2.gl,u=G2.u;gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- if(!G2.buf||G2.buf.m!==M){const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,M.pos,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,M.idx,gl.STATIC_DRAW);G2.buf={m:M,vb,ib}}
- gl.useProgram(G2.p);gl.bindBuffer(gl.ARRAY_BUFFER,G2.buf.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G2.buf.ib);gl.enableVertexAttribArray(G2.a);gl.vertexAttribPointer(G2.a,3,gl.UNSIGNED_SHORT,false,0,0);
+ G2.bufs=G2.bufs||new Map();for(const [k,b] of G2.bufs)if(MS.indexOf(k)<0){gl.deleteBuffer(b.vb);gl.deleteBuffer(b.ib);G2.bufs.delete(k)}
+ MS.forEach(m=>{if(!G2.bufs.has(m)){const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);G2.bufs.set(m,{vb,ib})}});
+ gl.useProgram(G2.p);gl.enableVertexAttribArray(G2.a);
  const t=(now-FIG.t0)/1000,yaw=rm?0:0.7*Math.sin(t*0.35),q=M.q,K=1.8/2.0,s=INJ(),hv=FIGPT.map(k=>FIGLV[s[k]]||0),v=VIT(),bpm=isNaN(v.hr)?0:v.hr,ph=bpm?((t*bpm/60)%1):1;
  const T=suitTempState(),X=radNow(),col=X.lv==='bad'?[1,.45,.35]:!T.ok?[1,.6,.3]:[.36,.82,.9];
- gl.uniform3f(u.uS,q[0],q[1],q[2]);gl.uniform3f(u.uO,q[3],q[4],q[5]);gl.uniform2f(u.uR,Math.cos(yaw),Math.sin(yaw));gl.uniform1f(u.uAsp,H/W);gl.uniform1f(u.uK,K);
+ gl.uniform2f(u.uR,Math.cos(yaw),Math.sin(yaw));gl.uniform1f(u.uAsp,H/W);gl.uniform1f(u.uK,K);
  gl.uniform4f(u.uH0,hv[0],hv[1],hv[2],hv[3]);gl.uniform4f(u.uH1,hv[4],hv[5],0,0);gl.uniform1f(u.uT,rm?0:t);gl.uniform1f(u.uB,rm||!bpm?0:.6*Math.exp(-ph*7));gl.uniform3f(u.uC,col[0],col[1],col[2]);
- gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawElements(gl.TRIANGLES,M.idx.length,M.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);
+ gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ MS.forEach(m=>{const b=G2.bufs.get(m),mq=m.q;gl.bindBuffer(gl.ARRAY_BUFFER,b.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.ib);gl.vertexAttribPointer(G2.a,3,gl.UNSIGNED_SHORT,false,0,0);gl.uniform3f(u.uS,mq[0],mq[1],mq[2]);gl.uniform3f(u.uO,mq[3],mq[4],mq[5]);gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0)});
  const c2=slot.querySelector('canvas.k2figc');if(c2){if(c2.width!==W||c2.height!==H){c2.width=W;c2.height=H}const g=c2.getContext('2d');g.clearRect(0,0,W,H);g.font=(10*dp)+'px Bahnschrift,"Segoe UI",sans-serif';
   const nm={t:'TORSO',h:'HEAD',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},wd={1:'MINOR',2:'MODERATE',3:'SEVERE'},cc={1:'#ffb347',2:'#ff8a3d',3:'#ff5468'};let row=0;
   FIGPT.forEach((k,i)=>{const lv=hv[i],c=M.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(-x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,out=sx>=W/2?1:-1,lx=sx+out*46*dp;row++;
