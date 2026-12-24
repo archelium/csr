@@ -183,15 +183,16 @@ const K2_GONE_S = 5;
 function k2Life(S, i) {
   S = S || {st: 'ok', t0: i.now, alive: false, downAt: null, deadAt: null, goneAt: null};
   const go = (st) => { S.st = st; S.t0 = i.now; if (st === 'down') S.downAt = i.now; if (st === 'dead') S.deadAt = i.now;
-    if (st === 'ok' || st === 'resp') { S.alive = false; S.downAt = st === 'ok' ? null : S.downAt } return S };
+    S.guess = false; if (st === 'ok' || st === 'resp') { S.alive = false; S.downAt = st === 'ok' ? null : S.downAt } return S };
   if (!i.live) return S;
   const hp = i.vit ? i.hp : null, up = hp != null && hp > 0;
   S.goneAt = i.vit ? null : S.goneAt == null ? i.now : S.goneAt;
   if (S.st === 'ok' || S.st === 'resp') {
     if (i.dead) return go('dead');
     if (i.down) return go('down');
-    if (hp === 0 && S.alive) return go('down');
-    if (up) S.alive = true;
+    /* no event with it: from (nearly) full health it's a backspace or a kill outright, after wounds a downing */
+    if (hp === 0 && S.alive) { go(S.hp >= 90 ? 'dead' : 'down'); S.guess = S.st === 'dead'; return S }
+    if (up) { S.alive = true; S.hp = hp; }
     return S;
   }
   if (S.st === 'down') {
@@ -202,6 +203,8 @@ function k2Life(S, i) {
     return S;
   }
   /* dead */
+  if (S.guess && i.down && !i.dead && i.now - S.deadAt < 3) { S.guess = false; return go('down') }
+  if (i.dead) S.guess = false;
   if (i.resp || (up && i.now - S.deadAt >= 1)) return go('resp');
   return S;
 }
@@ -891,6 +894,8 @@ function k2LifeStep(){const v=VIT(),now=Date.now()/1000,prev=LIFE.st,lo=(MODEL.l
  const vit=MODEL.vitals&&MODEL.vitals.gravity!=null;
  /* opened while downed or dead: the last such event in the history counts while health is still 0 */
  if(LIFE.hist&&MODEL.live){if(vit&&isNaN(v.hp)||!vit&&LIFE.hist==='dead')LIFE.ev[LIFE.hist]=1;LIFE.hist=null}
+ /* the game logs the emergency services notice at every death, its ACTOR_DEAD event is often missing */
+ const da=(MODEL.log||{}).dead_at||0;if(LIFE.da==null)LIFE.da=da;else if(da!==LIFE.da){LIFE.da=da;if(da&&(LIFE.st==='down'||vit&&isNaN(v.hp)))LIFE.ev.dead=1}
  LIFE.S=k2Life(LIFE.S,{now,live:!!MODEL.live,vit,hp:vit?(isNaN(v.hp)?0:v.hp):null,down:!!LIFE.ev.down,dead:!!LIFE.ev.dead,resp:!!LIFE.ev.resp});LIFE.ev={};
  let st=LIFE.S.st;if(st==='ok'&&n)LIFE.before=Object.assign({},lo);
  if(st==='resp'){if(st!==prev){LIFE.settle={j:'',at:now};LIFE.lost=null;LIFE.tap=false}const j=JSON.stringify(Object.keys(lo).filter(k2GearSlot).sort().map(k=>[k,lo[k]]));

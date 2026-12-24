@@ -33,11 +33,16 @@ class StateTests(unittest.TestCase):
     def setUp(self):
         self.s = sc_livelog.LogState()
 
+    def test_emergency_services_notice_is_a_death(self):
+        s = sc_livelog.LogState()
+        s._notice("Standby, Local Emergency Services Are En Route: ", 1000)
+        self.assertEqual(s.state()["dead_at"], 1000)
+
     def test_empty_state_keys(self):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
-                                   "me", "me_id", "deaths", "surface", "server"})
+                                   "me", "me_id", "deaths", "dead_at", "surface", "server"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
         self.assertIsNone(st["me"])

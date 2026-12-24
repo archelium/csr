@@ -194,7 +194,7 @@ class LogState:
         self._st = {"place": None, "jurisdiction": None, "armistice": None, "notices": [], "contracts": [],
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
-                    "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [],
+                    "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
                     "surface": {}, "server": None}
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
@@ -240,7 +240,7 @@ class LogState:
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
                           "near": len(self._near)},
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
-                "deaths": [dict(d) for d in s["deaths"]],
+                "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None,
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
@@ -548,6 +548,8 @@ class LogState:
         if len(parts) == 1 and parts[0] in PARTY_GONE and self._party(parts[0], ""):
             return
         low = txt.lower()
+        if "local emergency services are en route" in low:      # logged at every death, backspace included
+            s["dead_at"] = t
         if low.startswith("entering armistice zone"):
             s["armistice"] = True
             return

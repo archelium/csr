@@ -162,7 +162,14 @@ class LifeTests(K2Tests):
     def test_straight_to_dead_and_actor_gone(self):   # 20261224-104623: 100 to 0, ACTOR_DEAD 0.2 s later, block empty 19 s
         got = self.js(self.RUN + "return run([{now:0},{now:1,hp:0},{now:1.2,hp:0,dead:true},{now:20,vit:false,hp:null},"
                       "{now:60,vit:false,hp:null},{now:80,hp:100}])")
-        self.assertEqual(got, ["ok", "down", "dead", "dead", "dead", "resp"])
+        self.assertEqual(got, ["ok", "dead", "dead", "dead", "dead", "resp"])
+
+    def test_backspace_without_any_event_is_dead(self):   # 2026-12-24 15:34 and 23:32: 100 to 0, no event
+        got = self.js(self.RUN + "return [run([{now:0},{now:1,hp:0},{now:2,hp:0},{now:20,vit:false,hp:null},{now:25,hp:100}]),"
+                      "run([{now:0},{now:1,hp:0},{now:1.5,hp:0,down:true},{now:3,hp:0}]),"      # DOWNED comes a poll later
+                      "run([{now:0,hp:60},{now:1,hp:20},{now:2,hp:0},{now:9,hp:0},{now:12,hp:0,dead:true}])]")   # wounded first
+        self.assertEqual(got, [["ok", "dead", "dead", "dead", "resp"], ["ok", "dead", "down", "down"],
+                               ["ok", "ok", "down", "down", "dead"]])
 
     def test_no_false_alarms(self):
         got = self.js(self.RUN + "return [run([{now:0,hp:0},{now:1,hp:0},{now:2,hp:100}]),"           # loading in at 0
