@@ -1778,7 +1778,8 @@ const TG={}; const tg=t=>TG[shipK+t.id]||(TG[shipK+t.id]=t.guns&&t.guns.length?t
 const turretPick={};
 const pilotTur=t=>t.ctl==='pilot'||t.ctl==='both';
 const firstManned=()=>SH().turrets.find(t=>t.kind==='m')||SH().turrets.find(t=>t.kind==='r'&&t.ctl!=='pilot');
-const myTurret=()=>bigShip&&seat==='gunner'&&firstManned()?(turretPick[shipK]||firstManned().id):null;
+const seatTurret=()=>{const sn=String(MODEL.seatName||'').toLowerCase(),W=['left','right','front','rear','top','bottom','upper','lower','nose','tail'].filter(w=>sn.indexOf(w)>=0);if(!W.length)return null;let best=null,bs=0;for(const t of SH().turrets||[]){const n=String(t.n||'').toLowerCase(),sc=W.filter(w=>n.indexOf(w)>=0).length-W.filter(w=>n.indexOf(w)<0&&/left|right/.test(w)&&/left|right/.test(n)).length*2;if(sc>bs){bs=sc;best=t}}return best&&best.id};
+const myTurret=()=>bigShip&&seat==='gunner'&&firstManned()?(turretPick[shipK]||seatTurret()||firstManned().id):null;
 /* telemetry doesn't say which turret: every turret with the same guns is a candidate */
 const seatExact=()=>{const t=SH().turrets.find(x=>x.id===myTurret());return !!t&&(SH().caps.seats||[]).some(x=>x[0]===t.id)};
 const candidates=()=>{const me=SH().turrets.find(t=>t.id===myTurret());if(!me)return [];if(seatExact())return [me];return SH().turrets.filter(t=>(t.kind==='m'||t.kind==='r')&&t.ctl!=='pilot'&&tLabel(t)===tLabel(me))};
@@ -2645,7 +2646,7 @@ function phoneRender(){applyShip();
  if(seat==='pilot'||seat==='gunner'){
   const left=seat==='pilot'?(()=>{const F=MODEL.flight,gh=groundH(F.radarAlt),f=v=>v==null?'—':Math.round(v).toLocaleString('en-US');return `<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="phalt"><b>${gh!=null?(gh<10?gh.toFixed(1):f(gh)):f(F.alt)}</b> m ${gh!=null?'GND':'SEA'}</span><span class="phalt"><b>${k2Vsi(F.vsi)}</b> m/s</span><span class="unit">H₂ ${F.h2==null?'—':Math.round(F.h2)+'%'}</span></div>`})()
    :`<div class="phspd"><span class="big" style="font-size:26px">${bigShip&&myTurretObj()?myTurretObj().n.toUpperCase():'TURRET'}</span><span class="unit">${weapons.length} guns · ${weapons.filter(w=>!(w[2]&&w[3])).length} not ready</span><span class="unit">${MODEL.cm.decoy??'—'} decoys · ${MODEL.cm.noise??'—'} noise</span></div>`;
-  glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot!=null&&tot<60?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull!=null&&hull<70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights">${lights}</div>`;
+  glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot==null?'#5bd1e6':tot<=15?'#ff5468':tot<=50?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull==null?'#5be69a':hull<=35?'#ff5468':hull<=70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights">${lights}</div>`;
  }else{
   const vb=seat==='eva'?['o2','hp','food','water']:['hp','o2','food','water'];
   glance=`<div class="phglance foot"><div class="vgrid ph">${vb.map(k=>vitBox(k)).join('')}</div><div class="figwrap" data-fig></div></div>
@@ -3478,7 +3479,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qtSig(st),st.misl,H.ripples.length,H.hullHit>0,H.sparks.length,!!window.K2SYS&&Math.random(),Math.round(H.gear*20),Math.round(H.wing*20),!!H.mesh[k]].join('|');
   if(sig!==H.sig){H.sig=sig;H.sigT=now}H.odd=!H.odd;if(now-H.sigT>10000&&H.odd)return;last=now;
   const row=document.querySelector('.defrow'),sv=$('#defsvg');
-  if(row&&st.ship){const pick=!!(sv&&sv.querySelector('.tm.cand'));row.classList.toggle('holo',!pick);
+  if(row&&st.ship){const pick=!!(sv&&sv.querySelector('.tm.cand'))&&!(seat==='gunner'&&(()=>{try{return myTurretObj()}catch(e){return null}})());row.classList.toggle('holo',!pick);
    const L=cardStack(row);if(!pick&&L.top.getClientRects().length){let tur=null;try{const t=myTurretObj();tur=t&&t.id}catch(e){}
     drawHolo(L,{k,st,mode:'card',turret:tur});
     const hd=$('#holoHdg');hd.classList.toggle('off',st.hdg==null);hd.querySelector('b').textContent=st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0');
