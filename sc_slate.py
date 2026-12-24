@@ -3833,4 +3833,4 @@ def slate_html():
             + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS) + '</style></head><body>' + SLATE_BODY + '<script>' + sc_slate_k2.packed(
                 SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + SLATE_MAP_MODEL_JS
                 + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS) + '</script></body></html>')

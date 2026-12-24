@@ -233,7 +233,7 @@ K2_CSS = r"""
 #k2f{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.85fr) auto auto auto auto auto auto auto auto;gap:7px;padding:10px 12px 8px;align-content:space-between}
 #k2f .hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
 #k2f .chip{font-size:11px;letter-spacing:.12em;padding:2px 9px;border:1px solid var(--c);color:var(--c);font-weight:700;display:inline-flex;gap:5px;align-items:center}
-#k2f .chip svg.ic{width:13px;height:13px}#k2f .qrw{flex:1;min-width:0;text-align:right;margin:0 8px;overflow:hidden}#k2f .qr{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;letter-spacing:.03em;color:#9d8cff;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}#k2f .qr.ready{color:#5be69a;font-weight:700}#k2f .qr.cool{color:var(--mute)}.k2vt.n{color:var(--dim)}.k2vt.g{color:#5be69a}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#k2f .chip svg.ic{width:13px;height:13px}#k2f .qrw{flex:1;min-width:0;text-align:right;margin:0 8px;overflow:hidden}#k2f .qr{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;letter-spacing:.03em;color:#9d8cff;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}#k2f .qr.ready{color:#5be69a;font-weight:700}#k2f .qr.cool{color:var(--mute)}.k2vt.n{color:var(--dim)}.k2vt.g{color:#5be69a}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{position:fixed;inset:0;width:100%;overscroll-behavior:none}
 .k2tape{position:relative;height:26px;border:1px solid #173a47;background:rgba(9,30,38,.55);overflow:hidden}
 .k2tape .tk{position:absolute;top:0;bottom:0;left:50%;will-change:transform}
 .k2tape .tk span{position:absolute;top:6px;font-size:11px;color:var(--dim);transform:translateX(-50%)}
@@ -688,5 +688,21 @@ K2_FOOT_CSS = r"""
 .k2tl{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
 #app.onfoot:not(.phone) .bodycard>:not(.ph):not(.k2body){display:none!important}
 .lastship.k2none>:not(#k2sess){display:none!important}.lastship.k2none{opacity:1!important;border-style:solid!important}
+#page-you [data-rings="full"]{display:block!important}.k2yp{display:grid;gap:9px;padding:4px 2px}.k2yp .k2row{grid-template-columns:minmax(0,1fr) auto!important;row-gap:4px}.k2yp .k2row .gg{grid-column:1/3;grid-row:2;height:10px}.k2yp .k2s{grid-template-columns:minmax(0,1fr)!important;row-gap:2px}.k2yp .k2s .ch{justify-content:flex-end}.k2yp .k2s{grid-template-columns:90px minmax(0,1fr)}
 #k2sess .k2sg{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}#k2sess .lb{display:block;font-size:9px;letter-spacing:.16em;color:var(--dim)}
+"""
+
+K2_YOU_JS = r"""
+/* ---------- YOU page: vitals as gauges, suit detail ---------- */
+function k2YouPage(){const host=document.querySelector('#page-you [data-rings="full"]');if(!host||!host.getClientRects().length)return;
+ const v=VIT(),cap=healthCap(MODEL.vitals.hpMax),X=radNow(),row=(icn,l,p,lv,kind,txt,c,r)=>`<div class="k2row" style="grid-template-columns:90px 1fr 70px">${k2lab(icn,l)}${k2g(kind,0,c,r).replace('class="gg '+kind+'"','class="gg '+kind+' l-'+lv+'" data-p="'+(isNaN(p)?0:p)+'"')}<span class="n" style="font-size:16px">${txt}</span></div>`;
+ const B=hrBand(v.hr)||[0,0,'—','#5bd1e6'],lv=(p,c,r)=>k2lv(p,c,r)==='m'?'c':k2lv(p,c,r);
+ const h=`<div class="k2 k2yp">${row('v-hp','HEALTH',v.hp,lv(v.hp,60,30),'vital',isNaN(v.hp)?'—':v.hp+'%',60,30)}${cap!=null?`<div class="k2vt a">max ${cap}%, treat the injury</div>`:''}
+  ${row('v-o2','O₂',v.o2,lv(v.o2,50,25),'vital',isNaN(v.o2)?'—':v.o2+'%',50,25)}${row('v-food','FOOD',v.food,lv(v.food,30,15),'vital',isNaN(v.food)?'—':v.food+'%',30,15)}${row('v-water','WATER',v.water,lv(v.water,30,15)==='g'?'c':lv(v.water,30,15),'liquid',isNaN(v.water)?'—':v.water+'%',30,15)}
+  <div class="k2s">${k2lab('v-pulse','HEART')}<span class="ch"><b class="n" style="font-size:20px;color:${B[3]}">${isNaN(v.hr)?'—':v.hr}</b><span class="k2v">bpm · ${B[2]}</span></span></div>
+  <div class="k2s">${k2lab('v-temp','BODY')}<span class="ch"><b class="n" style="font-size:16px">${isNaN(v.temp)?'—':v.temp+' °C'}</b></span></div>
+  <div class="k2s">${k2lab('v-rad','RADIATION')}<span class="ch"><b class="n" style="font-size:16px">${X.rate==null?'—':(X.rate<10?X.rate.toFixed(1):Math.round(X.rate))+' REM/s'}</b>${X.rate>0?`<span class="k2v">${esc(radText(X).replace(/^Radiation [^·]*· /,''))}</span>`:''}</span></div>
+  ${v.intox>=1?`<div class="k2s">${k2lab('v-pulse','BDL')}<span class="ch"><b class="n" style="font-size:16px">${Math.round(v.intox)}</b></span></div>`:''}</div>`;
+ if(host.dataset.h!==h||!host.querySelector('.k2yp')){host.dataset.h=h;host.innerHTML=h;host.querySelectorAll('.gg[data-p]').forEach(g=>{const m=g.className.match(/l-(\w)/);k2gs(g,+g.dataset.p,m?m[1]:'c')});const hg=host.querySelector('.gg.vital');if(hg)k2cap(hg,cap)}}
+{const r1=rings;rings=function(){r1();k2YouPage()}}
 """
