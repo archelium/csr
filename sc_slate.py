@@ -3639,7 +3639,8 @@ const RMQ=matchMedia('(prefers-reduced-motion: reduce)');let RM=RMQ.matches;(RMQ
 
 const AIR_I='<svg class="ai" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h8"/></svg>';
 const st={};   // per band id: last state, pressure history
-function place(el,mk){const a=app.getBoundingClientRect(),r=mk.getBoundingClientRect();el.style.left=(r.left-a.left)+'px';el.style.top=(r.top-a.top)+'px';el.style.width=r.width+'px';el.style.height=r.height+'px'}
+/* the page is scaled down on short screens: measured px back to the app's own */
+function place(el,mk){const a=app.getBoundingClientRect(),r=mk.getBoundingClientRect(),k=a.width/app.offsetWidth||1;el.style.left=(r.left-a.left)/k+'px';el.style.top=(r.top-a.top)/k+'px';el.style.width=r.width/k+'px';el.style.height=r.height/k+'px'}
 function airState(id,breath,press,now){const s=st[id]||(st[id]={hist:[],last:null});s.hist.push([now,press]);s.hist=s.hist.filter(h=>now-h[0]<1500);
  let rate=0;if(s.hist.length>1&&press!=null&&s.hist[0][1]!=null){const dt=(now-s.hist[0][0])/1000;if(dt>.3)rate=(press-s.hist[0][1])/dt}
  return [airKind(breath,press,rate),rate,s]}
@@ -3691,7 +3692,7 @@ function frame(){requestAnimationFrame(frame);try{if(typeof MODEL==='undefined')
  {const th=document.getElementById('threat');let mk=document.getElementById('airStripMk');
   const cabin=!!M.env.cabin,k=airState('stripProbe',breath,v.pressure,performance.now())[0],show=th&&!app.classList.contains('phone')&&k!=='unk';
   if(show){if(!mk){mk=document.createElement('div');mk.id='airStripMk';mk.style.cssText='position:absolute;pointer-events:none';app.appendChild(mk)}
-   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect();const nb=document.getElementById('k2net'),rx=(nb?nb.getBoundingClientRect().left:r.left+r.width*.78)-a.left-8,bw=r.width*.2;Object.assign(mk.style,{left:(rx-bw)+'px',top:(r.top-a.top+5)+'px',width:bw+'px',height:(r.height-10)+'px'})}
+   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect(),z=a.width/app.offsetWidth||1;const nb=document.getElementById('k2net'),rx=(nb?nb.getBoundingClientRect().left:r.left+r.width*.78)-a.left-8,bw=r.width*.2;Object.assign(mk.style,{left:(rx-bw)/z+'px',top:(r.top-a.top+5)/z+'px',width:bw/z+'px',height:(r.height-10)/z+'px'})}
   band('airStrip',show?mk:null,breath,v.pressure,cabin?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow} bpm</span>`:''),cabin)}
  phone()}catch(err){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(err&&err.stack||err).slice(0,300))}}
 requestAnimationFrame(frame);

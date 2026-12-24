@@ -222,7 +222,7 @@ K2_CSS = r"""
 .em-r{background:linear-gradient(90deg,rgba(255,84,104,.18),rgba(255,84,104,.03));box-shadow:inset 2px 0 0 #ff5468}
 
 .k2k{font-size:10px;letter-spacing:.1em;padding:3px 7px;border:1px solid #2b7a55;color:#5be69a;background:rgba(91,230,154,.07);white-space:nowrap}
-.k2k.off{border-color:#24414b;color:var(--mute);background:none}.k2k.a{border-color:#7a5a2b;color:#ffb347;background:rgba(255,179,71,.08)}
+.k2k.air{letter-spacing:.06em;overflow:hidden}.k2k.off{border-color:#24414b;color:var(--mute);background:none}.k2k.a{border-color:#7a5a2b;color:#ffb347;background:rgba(255,179,71,.08)}
 .k2k.r{border-color:#ff5468;color:#ff5468;background:rgba(255,84,104,.12)}.k2k.b{border-color:#5bd1e6;color:#5bd1e6;background:rgba(91,209,230,.08)}
 .k2k.blink{animation:k2bl 1s infinite}@keyframes k2bl{50%{opacity:.35}}
 /* flight column */
@@ -247,7 +247,7 @@ K2_CSS = r"""
 
 
 
-.k2cg{display:grid;grid-template-columns:1fr 96px;gap:8px;min-height:0}
+.k2cg{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;min-height:0}
 .k2cl .chev path{fill:none;stroke:#1d4351;stroke-width:2}.k2cl .chev path.on.u{stroke:#5bd1e6;stroke-width:3}.k2cl .chev path.on.d{stroke:#ffb347;stroke-width:3}
 
 
@@ -261,7 +261,7 @@ K2_CSS = r"""
 .k2spd .qtv .dest{font-size:15px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 6px}.k2spd .qtv .qp{width:100%;height:10px;display:block}
 .k2spd .n.eta{font-size:clamp(26px,7cqh,52px);color:#9d8cff;min-width:3.6ch}
 .k2alt .tv .n{font-size:clamp(24px,6.4cqh,48px);min-width:5.2ch}.k2t.T.k2alt .tb,.k2t.T.k2cl .tb{position:static}.k2alt .lad{position:absolute;left:10px;top:28px;bottom:22px;height:calc(100% - 50px);width:52px}
-.k2cl .tv .n,.k2gt .tv .n{font-size:clamp(20px,4.8cqh,38px);min-width:3.2ch}.k2gt .tv .n{min-width:2.6ch}.k2gt .tv .u{min-width:14px}
+.k2cl .tv .n,.k2gt .tv .n{font-size:clamp(20px,4.8cqh,38px);min-width:3.2ch}.k2cl .tv .n{min-width:0}.k2gt .tv .n{font-size:clamp(18px,4.2cqh,30px);min-width:0}.k2t.T.k2gt .tv .u{min-width:0;margin-left:1px}.k2t.T.k2cl .tv .u{min-width:0}
 .k2cl .chev{position:absolute;left:10px;top:28px;height:calc(100% - 50px);width:auto}.k2gt .tb .ga{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%)}
 .k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
 .k2env{display:grid;gap:6px;border-top:1px solid #173a47;padding-top:6px}.k2v{font-size:12px;color:var(--hi);font-variant-numeric:tabular-nums;white-space:nowrap}.k2v.a{color:#ffb347}.k2v.r{color:#ff5468}
@@ -269,13 +269,13 @@ K2_CSS = r"""
 .k2line{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #173a47;padding-top:6px;font-size:11px;letter-spacing:.08em;color:var(--dim)}
 /* defense strip */
 #app:not(.phone) #page-ship .defense>.defrow{position:relative;flex:1 1 auto;min-height:0}.k2def{flex:none;align-content:end;row-gap:2px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:2px 4px 4px}
-.k2def .hrow{display:grid;grid-template-columns:1fr 100px;gap:10px;align-items:center;grid-column:1/3}.k2def .hrow .n{font-size:clamp(22px,3.4vw,38px);min-width:3.2ch}
+.k2def .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;grid-column:1/3}.k2def .hrow .n{font-size:clamp(22px,3.4vw,38px);min-width:3.2ch}
 .k2shw{grid-column:1/3;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;text-align:right;z-index:3;pointer-events:none}.k2shw .n{font-size:24px;min-width:3.2ch}.k2shw .fc{font-size:10px;color:var(--mute);letter-spacing:.06em;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .k2shw .off{font-size:11px;letter-spacing:.16em;color:var(--mute)}
 .k2shw .tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.12em;font-weight:700;color:#fff;background:#a8323f;padding:2px 6px;margin-top:3px}
 /* YOU compact */
 .k2y{display:grid;gap:8px;padding:4px 2px 0}
-.k2y .hrow{display:grid;grid-template-columns:84px 1fr 66px;gap:10px;align-items:center}.k2y .hrow .n{font-size:26px;min-width:3.3ch}
+.k2y .hrow{display:grid;grid-template-columns:84px minmax(0,1fr) auto;gap:10px;align-items:center}.k2y .hrow .n{font-size:26px;min-width:3.3ch}
 .k2y .inj{font-size:13px;color:var(--dim);display:flex;gap:6px;align-items:center}.k2y .inj.hurt{color:#ffb347}
 .k2y .chips{display:flex;gap:12px}.k2y .vc{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--dim)}.k2y .vc .rg{position:relative;width:24px;height:24px;display:inline-grid;place-items:center}
 .k2y .vc .rg svg.r{position:absolute;inset:0}.k2y .vc svg.ic{width:12px;height:12px;color:#5be69a}
@@ -496,14 +496,14 @@ function k2Suit(){const sp=document.querySelector('.suitpanel');if(!sp)return;le
  const hb=`${ic('v-pulse','ic')}HEART <b style="color:${B[3]}">${B[2]}</b>`;if(K2.last.shb!==hb){K2.last.shb=hb;F.hbl.innerHTML=hb}
  [...F.band.children].forEach((i,n)=>i.classList.toggle('on',HR_BANDS[n]===B));
  const hl=k2lv(v.hp,60,30),cap=healthCap(MODEL.vitals.hpMax);k2gs(el._hp,v.hp,hl==='m'?'c':hl);k2cap(el._hp,cap);k2set(F.hp,isNaN(v.hp)?'—':v.hp+'%');F.hp.style.color=hl==='m'?'var(--mute)':K2C[hl];
- const inj=Object.entries(INJ()).filter(([k,l])=>l==='sev'||l==='mod'),ih=inj.length?`<span style="color:#ffb347">${ic('s-suit','ic sm')} ${inj.map(([k,l])=>PART[k]+(l==='sev'?' · severe':'')).join(' · ')}</span>`:`<span style="color:var(--dim)">${ic('s-suit','ic sm')} No injuries</span>`;const ih2=ih+(cap!=null?`<div style="color:#ffb347;margin-top:3px">max ${cap}%, treat the injury</div>`:'');
+ const inj=Object.entries(INJ()).filter(([k,l])=>l==='sev'||l==='mod'),ih=inj.length?`<span style="color:#ffb347">${ic('s-suit','ic sm')} ${inj.map(([k,l])=>PART[k]+(l==='sev'?' · severe':'')).join(' · ')}</span>`:`<span style="color:var(--dim);display:flex;gap:6px;align-items:center">${ic('s-suit','ic sm')}No injuries</span>`;const ih2=ih+(cap!=null?`<div style="color:#ffb347;margin-top:3px">max ${cap}%, treat the injury</div>`:'');
  if(K2.last.sinj!==ih2){K2.last.sinj=ih2;F.inj.innerHTML=ih2}
  // oxygen: small row, big tile on the rule. Not in a seat.
  let o='';if(!crew&&!isNaN(v.o2)){const lv=em.o2,c=lv===2?'r':lv?'a':'c';
   if(lv){const rate=k2Rate(K2.S,'o2',20),left=k2Eta(k2Left(v.o2,rate));o=`<div class="k2t big2 ${lv===2?'crit':'warn'}" data-al="o2"><span class="lb" style="color:${K2C[c]}">${ic('v-o2','ic')}SUIT O₂${rate!=null&&rate<0?' · dropping '+(Math.abs(rate)*60).toFixed(1)+' %/min':''}</span><div class="row">${k2g('bubbles',12)}<span class="n" style="color:${K2C[c]}">${v.o2}%</span></div><div class="fine" style="color:${K2C[c]}">${left||''}</div></div>`}
   else o=`<div class="k2row" data-al="o2" style="grid-template-columns:84px 1fr 46px">${k2lab('v-o2','SUIT O₂')}${k2g('bubbles',12)}<span class="n" style="font-size:15px">${v.o2}%</span></div>`}
  if(K2.last.so2!==o){K2.last.so2=o;F.o2.innerHTML=o}const ob=F.o2.querySelector('.gg');if(ob)k2gs(ob,v.o2,em.o2===2?'r':em.o2?'a':'c');
- const E=envData(),air=E.breath,ah=`<div class="k2k ${air===false?'r':air?'':'off'} air"><span class="lb" style="color:inherit">${ic('v-air','ic')}${air==null?'AIR · —':air?'AIR · breathable':'NOT BREATHABLE'+(LIVESET().helmet?' · helmet on':'')}</span><span class="lb" style="color:inherit">${ic('v-temp','ic')}${E.temp==null?'—':E.temp+' °C'}</span></div>`;
+ const E=envData(),air=E.breath,ah=`<div class="k2k ${air===false?'r':air?'':'off'} air"><span class="lb" style="color:inherit">${ic('v-air','ic')}${air==null?'AIR · —':air?'AIR · breathable':LIVESET().helmet?'NO AIR · helmet on':'NOT BREATHABLE'}</span><span class="lb" style="color:inherit">${ic('v-temp','ic')}${E.temp==null?'—':E.temp+' °C'}</span></div>`;
  const T=crew?{ok:true}:suitTempState(),V=envVerdict(E)||['',''],vc=/unknown/.test(V[1]||'')?'n':V[0]==='bad'?'r':V[0]?'a':'';
  const ah2=crew?`<div class="k2env" style="border:0;padding:0">${k2Env(true)}</div>`:ah.replace(`${E.temp==null?'—':E.temp+' °C'}`,`<span style="color:${T.ok?'inherit':'#ff5468'}">${E.temp==null?'—':E.temp+' °C'}${T.ok?'':T.cold?' · too cold for suit':' · too hot for suit'}</span>`)+(vc&&V[1]?`<div class="k2vt ${vc}" style="margin-top:4px">${esc(V[1])}</div>`:'');
  if(K2.last.sair!==ah2){K2.last.sair=ah2;F.air.innerHTML=ah2}
