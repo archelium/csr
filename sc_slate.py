@@ -12,6 +12,7 @@ game. A value the game didn't send reads "—"."""
 import json
 
 import sc_slate_k2
+import sc_slate_k2p
 
 
 SLATE_MODEL_JS = r"""
@@ -153,6 +154,8 @@ function slateModel(payload, ship){
                              spool: num(qtv.spool_ratio), calib: num(qtv.calibration_ratio)} : null},
     ifcs: ifcs,
     power: veh && veh.power ? Object.assign({}, veh.power) : {},
+    // the power block is there even with every system off ({}): false values are left out
+    pwrBlk: !!(veh && veh.power),
     ann: ann,
     threat: ann.misl === 'maj' || ann.hit === 'maj',
     shields: {faces: fc, bubble: shLevel, sides: sides,
@@ -1755,16 +1758,16 @@ function gunsInner(){
 const PG={pw:{l:'ALL POWER',i:'i-power'},en:{l:'ENGINES',i:'i-thr'},sh:{l:'SHIELDS',i:'i-shield'},wp:{l:'WEAPONS',i:'i-cross'}};
 let PGON={pw:true,en:true,sh:true,wp:true};
 const partTxt=g=>(g||[]).map(([n,sz,c])=>`${c>1?c+' × ':''}${n}${sz?' · S'+sz:''}`).join(', ');
-function settings(){const el=$('#setgrid');if(!el)return;const r=(n,v,t)=>`<div class="sr">${n}<b class="${v?'y':''}">${t||(v?'on':'off')}</b></div>`;
- const I=MODEL.ifcs||{},S=MODEL.weaponSettings||{},a=k=>I[k]?(I[k].active?'active':I[k].enabled?'on':'off'):'—',b=k=>S[k]===undefined?null:!!S[k];
+function settings(){const el=$('#setgrid');if(!el)return;const r=(n,v,t)=>`<div class="sr">${n}<b class="${v?'y':''}">${t||(v==null?'—':v?'on':'off')}</b></div>`;
+ const I=MODEL.ifcs||{},S=MODEL.weaponSettings||{},a=k=>!Object.keys(I).length?'—':I[k]&&I[k].active?'active':'off',b=k=>MODEL.gimbalsLocked==null?null:!!S[k],G=MODEL.gimbalsLocked;
  el.innerHTML=`<div class="sh">FLIGHT</div>`+r('IFCS core',I.ifcs_core&&I.ifcs_core.active,a('ifcs_core'))+r('Wind compensation',I.ifcs_wind_compensation&&I.ifcs_wind_compensation.active,a('ifcs_wind_compensation'))+r('Command behaviour',I.ifcs_command_behaviour&&I.ifcs_command_behaviour.enabled,a('ifcs_command_behaviour'))
-  +`<div class="sh">WEAPONS</div>`+r('Preset',!!MODEL.preset,MODEL.preset||'—')+r('Gimbals',WSET.gimbals,WSET.gimbals?'locked':'free')+r('Staggered fire',WSET.stagger)+r('Fallback convergence',b('fallback_convergence_distance'))+r('Precision lines',b('precision_lines'))+r('Magnified UI',b('magnified_ui'))+r('Lag pips',b('use_lag_pips'))+r('Single pips',b('use_single_pips'))+r('Fading pips',b('use_fading_pips'))}
+  +`<div class="sh">WEAPONS</div>`+r('Preset',!!MODEL.preset,MODEL.preset||'—')+r('Gimbals',G,G==null?'—':G?'locked':'free')+r('Staggered fire',b('staggered_fire'))+r('Fallback convergence',b('fallback_convergence_distance'))+r('Precision lines',b('precision_lines'))+r('Magnified UI',b('magnified_ui'))+r('Lag pips',b('use_lag_pips'))+r('Single pips',b('use_single_pips'))+r('Fading pips',b('use_fading_pips'))}
 function sys(){settings();
  const S=SH(), C=S.caps, Y=C.sys||{}, pilotSeat=seat==='pilot';
  const hasGuns=S.pilot.length||S.turrets.some(t=>t.kind!=='p')||(S.missiles||0)>0;
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
  $('#pgroups').style.gridTemplateColumns=`repeat(${ids.length},1fr)`;
- $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<button class="btn cut ${PGON[id]?'lit':''} ${pilotSeat?'':'ro'}" data-g="${id}">${ic(g.i)}${g.l}<small>${PGON[id]?'on':'off'}</small></button>`}).join('');
+ $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<button class="btn cut ${PGON[id]?'lit':''} ${pilotSeat?'':'ro'}" data-g="${id}">${ic(g.i)}${g.l}<small>${PGON[id]==null?'—':PGON[id]?'on':'off'}</small></button>`}).join('');
  $('#pgNote').textContent='LIVE';
 
  // countermeasures: only the launcher types this ship carries
@@ -2559,7 +2562,7 @@ function phoneRender(){applyShip();
  const el=$('#phmain'); if(!el)return; if(!phone){el.innerHTML='';return}
  const A=window.AS||{}, v=VIT(), tall=app.classList.contains('phtall'), short=app.classList.contains('phshort');
  const SFm=MODEL.shields||{},tot=SFm.bubble!=null?Math.round(SFm.bubble):SFm.faces?Math.round(SFm.faces.reduce((a,b)=>a+b,0)/SFm.faces.length):null, hull=MODEL.hull, open=needs.filter(n=>!n.done).length;
- const lights=Object.entries(A).filter(([k,s])=>s==='min'||s==='maj').map(([k,s])=>`<span class="pl ${s}">${k}</span>`).join('')||'<span class="pl ok">ALL SYSTEMS OK</span>';
+ const lights=Object.entries(A).filter(([k,s])=>s==='min'||s==='maj').map(([k,s])=>`<span class="pl ${s}">${k}</span>`).join('')||((MODEL.ship||{}).noData?'<span class="pl">NO DATA</span>':'<span class="pl ok">ALL SYSTEMS OK</span>');
  const loc=`<button class="phrow" data-go="nav">${ic('t-nav','ic sm')}<span><b>${esc(placeNow()||'—')}</b> ${(MODEL.log||{}).armistice===true?'<span class="zoneA">Armistice</span>':''}</span><span class="unit" style="margin-left:auto">▸</span></button>`;
  const pm=PM(), po=pm?curObj(pm):null;
  const msn=!pm?`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="unit">NO ACTIVE CONTRACTS</span></button>`:`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="mnum s">${pm.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po[0])}</span>${po[2]?`<span class="unit" style="margin-left:auto">${po[2].replace(/ /g,'')}</span>`:''}<span class="unit">${MISSIONS.length} active</span></button>`;
@@ -2572,7 +2575,7 @@ function phoneRender(){applyShip();
  if(seat==='pilot'||seat==='gunner'){
   const left=seat==='pilot'?(()=>{const F=MODEL.flight,gh=groundH(F.radarAlt),f=v=>v==null?'—':Math.round(v).toLocaleString('en-US');return `<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="phalt${window.K2&&K2.lwc||''}"><b>${gh!=null?(gh<10?gh.toFixed(1):f(gh)):f(F.alt)}</b> m ${gh!=null?'GND':'SEA'}${window.K2&&K2.lwt?'<i class="lwt">'+K2.lwt+'</i>':''}</span><span class="phalt"><b>${k2Vsi(F.vsi)}</b> m/s</span><span class="unit">H₂ ${F.h2==null?'—':Math.round(F.h2)+'%'}</span></div>`})()
    :`<div class="phspd"><span class="big" style="font-size:26px">${bigShip&&myTurretObj()?myTurretObj().n.toUpperCase():'TURRET'}</span><span class="unit">${weapons.length} guns · ${weapons.filter(w=>!(w[2]&&w[3])).length} not ready</span><span class="unit">${MODEL.cm.decoy??'—'} decoys · ${MODEL.cm.noise??'—'} noise</span></div>`;
-  glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot==null?'#5bd1e6':tot<=15?'#ff5468':tot<=50?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull==null?'#5be69a':hull<=35?'#ff5468':hull<=70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights">${lights}</div>`;
+  glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot==null?'#5bd1e6':tot<=15?'#ff5468':tot<=50?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull==null?'#5be69a':hull<=35?'#ff5468':hull<=70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights${seat==='pilot'&&MODEL.pwrBlk?' pga':''}">${lights}</div>`;
  }else{
   const vb=seat==='eva'?['o2','hp','food','water']:['hp','o2','food','water'];
   glance=`<div class="phglance foot"><div class="vgrid ph">${vb.map(k=>vitBox(k)).join('')}</div><div class="figwrap" data-fig></div></div>
@@ -2969,7 +2972,8 @@ function applyModel(){const M=MODEL,f=M.flight;
   lights:sv(sp.lights),doors:sv(sp.doorsOpen),locks:sv(sp.doorsLocked),
   coupled:M.ifcs.ifcs_coupled?!!M.ifcs.ifcs_coupled.active:null,power:(M.power||{}).powerplants==null?null:M.power.powerplants!==false});
  const md=$('#mode');if(md)md.textContent=f.master?f.master.toUpperCase():'—';
- const P=M.power||{};PGON={pw:P.powerplants!==false,en:P.engines!==false,sh:P.shield_generators!==false,wp:P.weapons!==false};
+ const P=M.power||{};/* same reading as the POWER page: false values are left out, no block is no data */
+  const pb=k=>M.pwrBlk?P[k]===true:null;PGON={pw:pb('powerplants'),en:pb('engines'),sh:pb('shield_generators'),wp:pb('weapons')};
  hrNow=M.vitals.hr==null?null:Math.round(M.vitals.hr);if(!M.env.cabin&&M.env.temp!=null)outT=Math.round(M.env.temp);
  const G=M.log||{};
  feed=(G.notices||[]).slice().reverse().map(n=>[new Date(n.t*1000).toTimeString().slice(0,5),GICON[n.group]||'i-bell',n.group,n.text,false,'','']);
@@ -3831,7 +3835,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + SLATE_MAP_MODEL_JS
                 + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS) + '</script></body></html>')

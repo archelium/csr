@@ -144,6 +144,13 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   when the log has one. Back shows where you are and any gear you no longer carry.
 - **Low altitude warnings.** PULL UP when you sink fast with the gear up, SINK RATE on a hard landing,
   GEAR when you settle low without it. They need the ship's radar height, under 500 m.
+- **WEAPONS page.** Hold GUNS for it. Guns with their state, decoys and noise, and the weapon settings: gimbals, staggered
+  fire, precision lines, lead or lag pips, pip type, fading pips, large weapon UI. A gunner opens it from its own key.
+  GIMBALS has its own key next to PING in SCM.
+- **POWER page.** Tap the POWER row. FLIGHT READY, main power, engines, shields and weapons, then decoupled, G-safe, ESP,
+  proximity assist, gravity compensation and the speed limiter. Main power off sits under a cover, engines off too in
+  flight. FLIGHT READY takes the QUANTUM key while the ship is cold.
+  - Every button sends its own on or off action and shows what the game reports. ESP only has a toggle in the game.
 
 ### Changed
 - **The height card is a horizon.** Climb angle ladder, flight path marker, height tape with the height in a box,

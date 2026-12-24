@@ -1016,6 +1016,19 @@ SLATE_ACTIONS = frozenset({
     "v_target_hail", "v_ifcs_vector_decoupling_toggle", "v_power_toggle", "v_light_amplification_toggle",
     "v_master_mode_set_nav", "v_master_mode_set_scm",
     "v_set_guns_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
+    # WEAPONS page and the GIMBALS key: explicit on and off, a tap on the state that is on sends nothing
+    "v_weapon_gimbals_state_set_locked", "v_weapon_gimbals_state_set_unlocked",
+    "v_weapon_staggered_fire_on", "v_weapon_staggered_fire_off",
+    "v_weapon_pip_prec_line_on", "v_weapon_pip_prec_line_off", "v_weapon_pip_set_lead", "v_weapon_pip_set_lag",
+    "v_weapon_pip_combination_type_set_single", "v_weapon_pip_combination_type_set_combined_weapon_group",
+    "v_weapon_pip_fade_on", "v_weapon_pip_fade_off", "v_weapon_ui_scale_on", "v_weapon_ui_scale_off",
+    # POWER page and FLIGHT READY. ESP has only a toggle in the game
+    "v_flightready", "v_power_set_on", "v_power_set_off", "v_power_set_thrusters_on", "v_power_set_thrusters_off",
+    "v_power_set_shields_on", "v_power_set_shields_off", "v_power_set_weapons_on", "v_power_set_weapons_off",
+    "v_ifcs_vector_decoupling_on", "v_ifcs_vector_decoupling_off", "v_ifcs_gsafe_on", "v_ifcs_gsafe_off",
+    "v_ifcs_toggle_esp", "v_ifcs_proximity_assist_on", "v_ifcs_proximity_assist_off",
+    "v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off",
+    "v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off",
     # danger keys (2 s hold on the page)
     "v_eject", "v_self_destruct", "v_emergency_exit",
     # on foot

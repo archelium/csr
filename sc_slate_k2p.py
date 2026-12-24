@@ -1,0 +1,189 @@
+"""Kestrel K-7: the WEAPONS and POWER pages and the GIMBALS and FLIGHT READY deck keys.
+Packed into the page by sc_slate.slate_html().
+
+Every action a key here sends must be in sc_stats.SLATE_ACTIONS, or the server refuses it.
+Explicit on and off actions only. ESP is the one setting the game offers only as a toggle.
+"""
+
+# pure helpers, run in Node by tests/test_slate_k2p.py
+K2P_MODEL_JS = r"""
+/* the ship is cold: main power or engines off. Shields off alone is NAV, not cold */
+function pgCold(blk, P) { return !!blk && !!P && (P.powerplants !== true || P.engines !== true); }
+/* what a key shows lags the stream: the change waits 1.5 s and never lands while a finger is on the deck
+   or for 2 s after a press there. st: {s, at}. Returns the state to show. */
+function pgHold(st, raw, now, busy) {
+  if (raw === st.s) { st.at = null; return st.s; }
+  if (st.at == null) st.at = now;
+  if (now - st.at >= 1500 && !busy) { st.s = raw; st.at = null; }
+  return st.s;
+}
+/* a key sends only when the game's state is known and differs */
+function pgSend(cur, want) { return cur != null && cur !== want; }
+/* chart path for the last n samples, right aligned, broken where a sample is missing */
+function pgPath(a, n, w, h, lo, hi) {
+  let d = '', pen = false;
+  const k = n - a.length;
+  for (let i = 0; i < a.length; i++) {
+    const v = a[i];
+    if (v == null || !isFinite(v)) { pen = false; continue; }
+    const x = (k + i) / (n - 1) * w, y = h - (Math.min(hi, Math.max(lo, v)) - lo) / ((hi - lo) || 1) * h;
+    d += (pen ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    pen = true;
+  }
+  return d;
+}
+if (typeof module !== 'undefined') module.exports = {pgCold, pgHold, pgSend, pgPath};
+"""
+
+K2P_CSS = r"""
+/* pages over the map and DEFENSE panels. The alert layer (40) and the downed card (42) stay above */
+#k2pg{position:fixed;z-index:30;display:none;grid-template-rows:28px minmax(0,1fr);gap:10px;padding:12px 14px;background:linear-gradient(#0a1f28,#061419);border:1px solid #2b6b80;box-shadow:0 10px 40px rgba(0,0,0,.6);overflow:hidden;font-variant-numeric:tabular-nums}
+#k2pg.on{display:grid}
+#k2pg .ph{display:flex;align-items:center;justify-content:space-between}
+#k2pg .pt{font-size:14px;letter-spacing:.16em;color:var(--hi)}
+#k2pg .px{font:inherit;font-size:12px;letter-spacing:.12em;height:28px;padding:0 12px;border:1px solid #2b6b80;background:none;color:var(--c)}
+#k2pg .pb{display:grid;gap:14px;min-height:0}
+#k2pg.w .pb{grid-template-columns:minmax(0,.85fr) minmax(0,2fr)}
+#k2pg.p .pb{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#k2pg .pc{display:grid;gap:8px;align-content:start;min-width:0;overflow:hidden}
+#k2pg .sl{font-size:10px;letter-spacing:.16em;color:var(--dim);height:14px;white-space:nowrap;overflow:hidden}
+#k2pg .tg{display:grid;gap:8px}
+#k2pg.w .tg{grid-template-columns:repeat(3,minmax(0,1fr))}
+#k2pg.p .tg{grid-template-columns:repeat(2,minmax(0,1fr))}
+#k2pg .t{display:grid;grid-template-rows:14px 32px;gap:6px;height:66px;padding:6px 8px;border:1px solid #1d3d48;background:rgba(8,26,34,.8);min-width:0}
+#k2pg .t.r{grid-template-rows:none;grid-template-columns:minmax(0,1fr) 172px;align-items:center;height:50px}
+#k2pg .tn{display:flex;justify-content:space-between;gap:6px;font-size:10px;letter-spacing:.14em;color:var(--txt);white-space:nowrap;overflow:hidden}
+#k2pg .t.r .tn{flex-direction:column;gap:3px}
+#k2pg .tn i{font-style:normal;color:var(--dim)}
+#k2pg .tn i.y{color:#5be69a}
+#k2pg .bt{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+#k2pg .k{font:inherit;height:32px;padding:0 4px;border:1px solid #2b6b80;background:#0b2630;color:var(--c);font-size:12px;letter-spacing:.1em;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;white-space:nowrap;overflow:hidden}
+#k2pg .k small{font-size:9px;letter-spacing:.08em}
+#k2pg .k.on{background:#5bd1e6;border-color:#5bd1e6;color:#04161c}
+#k2pg .k[disabled]{opacity:.35}
+#k2pg .k.cov{background:repeating-linear-gradient(-45deg,#3a2e0a 0 7px,#1c1606 7px 14px);border-color:#b8902a;color:#ffd27a}
+#k2pg .k.open{background:#ff2d43;border-color:#ff2d43;color:#fff}
+#k2pg .k.p-sent{border-color:#ffb347;color:#ffb347}
+#k2pg .k.p-err,#k2pg .k.p-none{border-color:#ff5468;color:#ff8a94}
+#k2pg .k.fr{height:60px;font-size:15px;letter-spacing:.16em}
+#k2pg .k.fr small{font-size:10px}
+#k2pg .k.fr.g{border-color:#5be69a;color:#5be69a;background:rgba(91,230,154,.08)}
+#k2pg .gn{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;height:44px;padding:4px 8px;border:1px solid #1d3d48;background:rgba(8,26,34,.8)}
+#k2pg .gn b{font-weight:400;font-size:13px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#k2pg .gn i{font-style:normal;font-size:10px;letter-spacing:.1em;color:var(--dim)}
+#k2pg .gn .k2k{grid-row:1/3;grid-column:2}
+#k2pg .cm{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#k2pg .cm div{height:56px;padding:5px 8px;border:1px solid #1d3d48;background:rgba(8,26,34,.8);font-size:10px;letter-spacing:.14em;color:var(--txt)}
+#k2pg .cm b{display:block;font-size:26px;letter-spacing:0;color:var(--hi)}
+#k2pg.m{padding:10px}
+#k2pg.m .pb{grid-template-columns:minmax(0,1fr)!important;overflow-y:auto;align-content:start}
+#k2pg.m .tg{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#k2pg.m .t.r{grid-template-columns:minmax(0,1fr) 150px}
+#k2pg.m .pc{overflow:visible}
+#phmain .phlights.pga{cursor:pointer;position:relative;padding-right:14px}
+#phmain .phlights.pga::after{content:'›';position:absolute;right:2px;top:50%;transform:translateY(-50%);color:var(--c)}
+#k2pg .nd{font-size:12px;letter-spacing:.12em;color:var(--dim)}
+#deck [data-op="GUNS"]{position:relative}
+#deck .pgh{position:absolute;right:8px;top:5px;font-style:normal;color:var(--c)}
+#deck .seg.hold::after{content:'';position:absolute;left:0;bottom:0;height:3px;background:var(--c);animation:k2ph .4s linear forwards}
+@keyframes k2ph{from{width:0}to{width:100%}}
+#app #deck .btn.fr{color:#5be69a!important;box-shadow:inset 0 0 0 1px #2fa77a,inset 0 -2px 0 rgba(0,0,0,.35)!important}
+.btn[data-id="fr"]>*{transform:translateY(-5px)}
+#k2f .k2s.pga{cursor:pointer}
+#k2f .k2s.pga>.lb::after{content:'›';position:absolute;right:7px;top:6px;color:var(--c)}
+"""
+
+K2P_JS = r"""
+/* ---------- WEAPONS and POWER pages ---------- */
+/* settings: [id, title, read, [[label, value, action], ...]]. One action per value, ESP has its toggle */
+const PGW=(f)=>()=>MODEL.gimbalsLocked==null?null:!!(MODEL.weaponSettings||{})[f];
+const PGP=(f)=>()=>MODEL.pwrBlk?(MODEL.power||{})[f]===true:null;
+const PGI=(f,inv)=>()=>{const I=MODEL.ifcs||{};if(!Object.keys(I).length)return null;const v=!!(I[f]&&I[f].active);return inv?!v:v};
+const PGK={};
+[['gim','GIMBALS',PGW('gimbals_locked'),[['LOCKED',true,'v_weapon_gimbals_state_set_locked'],['FREE',false,'v_weapon_gimbals_state_set_unlocked']]],
+ ['stg','STAGGERED FIRE',PGW('staggered_fire'),[['ON',true,'v_weapon_staggered_fire_on'],['OFF',false,'v_weapon_staggered_fire_off']]],
+ ['prl','PRECISION LINES',PGW('precision_lines'),[['ON',true,'v_weapon_pip_prec_line_on'],['OFF',false,'v_weapon_pip_prec_line_off']]],
+ ['lag','PIPS',PGW('use_lag_pips'),[['LEAD',false,'v_weapon_pip_set_lead'],['LAG',true,'v_weapon_pip_set_lag']]],
+ ['sgl','PIP TYPE',PGW('use_single_pips'),[['SINGLE',true,'v_weapon_pip_combination_type_set_single'],['GROUP',false,'v_weapon_pip_combination_type_set_combined_weapon_group']]],
+ ['fad','FADING PIPS',PGW('use_fading_pips'),[['ON',true,'v_weapon_pip_fade_on'],['OFF',false,'v_weapon_pip_fade_off']]],
+ ['mag','LARGE WEAPON UI',PGW('magnified_ui'),[['ON',true,'v_weapon_ui_scale_on'],['OFF',false,'v_weapon_ui_scale_off']]],
+ ['mp','MAIN POWER',PGP('powerplants'),[['ON',true,'v_power_set_on'],['OFF',false,'v_power_set_off']]],
+ ['en','ENGINES',PGP('engines'),[['ON',true,'v_power_set_thrusters_on'],['OFF',false,'v_power_set_thrusters_off']]],
+ ['sh','SHIELDS',PGP('shield_generators'),[['ON',true,'v_power_set_shields_on'],['OFF',false,'v_power_set_shields_off']]],
+ ['wp','WEAPONS',PGP('weapons'),[['ON',true,'v_power_set_weapons_on'],['OFF',false,'v_power_set_weapons_off']]],
+ ['dc','DECOUPLED',PGI('ifcs_coupled',1),[['ON',true,'v_ifcs_vector_decoupling_on'],['OFF',false,'v_ifcs_vector_decoupling_off']]],
+ ['gs','G-SAFE',PGI('ifcs_g_safe'),[['ON',true,'v_ifcs_gsafe_on'],['OFF',false,'v_ifcs_gsafe_off']]],
+ ['esp','ESP',PGI('ifcs_esp'),[['TOGGLE',null,'v_ifcs_toggle_esp']]],
+ ['px','PROXIMITY ASSIST',PGI('ifcs_proximity_assist'),[['ON',true,'v_ifcs_proximity_assist_on'],['OFF',false,'v_ifcs_proximity_assist_off']]],
+ ['gc','GRAVITY COMP',PGI('ifcs_gravity_compensation'),[['ON',true,'v_ifcs_gravity_compensation_on'],['OFF',false,'v_ifcs_gravity_compensation_off']]],
+ ['lim','SPEED LIMITER',PGI('ifcs_speed_limiter'),[['ON',true,'v_ifcs_speed_limiter_on'],['OFF',false,'v_ifcs_speed_limiter_off']]]
+].forEach(([id,t,r,b])=>PGK[id]={t,r,b});
+const PGC={s:false,at:null};
+const pgColdNow=()=>pgCold(MODEL.pwrBlk,MODEL.power);
+/* keys of the pages and the deck: pg-<setting>-<button index>, gim (deck), fr (FLIGHT READY) */
+function pgKey(id){const m=/^pg-(\w+)-(\d)$/.exec(id);if(m){const K=PGK[m[1]],B=K&&K.b[+m[2]];return B?[B[2],K.r]:null}
+ if(id==='gim'){const g=MODEL.gimbalsLocked;return g==null?null:[PGK.gim.b[g?1:0][2],PGK.gim.r]}
+ if(id==='fr')return ['v_flightready',pgColdNow];return undefined}
+keyAct=(o=>id=>{const k=pgKey(id);return k===undefined?o(id):k})(keyAct);
+BTN.gim={kind:'gim'};BTN.fr={kind:'fr'};BTN.wpn={icon:'i-cross',l:'WEAPONS',kind:'mom',s:'SETTINGS'};
+/* a gunner opens WEAPONS from a key of its own */
+buildDeck=(o=>c=>{const D=o(c);if(seat==='gunner'&&MODEL.gimbalsLocked!=null)D.list.unshift({id:'wpn',...BTN.wpn});return D})(buildDeck);
+/* main power off always under the cover, engines off too while flying */
+const pgFly=()=>MODEL.flight.landed!==true;
+const pgCov=(id,i)=>i===1&&(id==='mp'||id==='en'&&pgFly());
+function pgTap(id,i){const K=PGK[id],B=K&&K.b[i];if(!B)return;const cur=K.r(),kid='pg-'+id+'-'+i;
+ if(cur==null||B[1]!=null&&!pgSend(cur,B[1]))return;
+ if(pgCov(id,i)){const now=Date.now();if(!(COVER.id===kid&&now<COVER.until)){COVER.id=kid;COVER.until=now+COVER_MS;pgDraw();return}COVER.id=null}
+ press(kid);pgDraw()}
+function pgSet(id,row){const K=PGK[id],v=K.r(),none=v==null;
+ const bs=K.b.map((B,i)=>{const kid='pg-'+id+'-'+i,P=PEND[kid],ps=pendSub(kid),cov=pgCov(id,i),open=cov&&COVER.id===kid&&Date.now()<COVER.until;
+  const sub=ps?ps.toUpperCase():open?(pgFly()?'SHIP WILL FALL':'TAP TO CONFIRM'):cov?'COVER':'';
+  return `<button class="k${B[1]!=null&&v===B[1]?' on':''}${cov?' cov':''}${open?' open':''}${P?' p-'+P.ph:''}" data-k="${id}" data-i="${i}"${none?' disabled':''}>${open?'CONFIRM':B[0]}${sub?`<small>${esc(sub)}</small>`:''}</button>`}).join('');
+ /* the lit button is the state. A row and the ESP toggle say it in words */
+ const st=none?'NO DATA':row||K.b[0][1]==null?(v?'ON':'OFF'):'';
+ return `<div class="t${row?' r':''}"><div class="tn">${K.t}<i class="${v?'y':''}">${st}</i></div><div class="bt">${bs}</div></div>`}
+function pgWeapons(){const W=MODEL.weapons||[],rd=W.filter(w=>w[2]&&w[3]).length,cm=MODEL.cm||{},S=MODEL.weaponSettings||{},blk=MODEL.gimbalsLocked!=null;
+ const gun=w=>`<div class="gn"><b>${esc(w[0])}</b><span class="k2k${w[2]&&w[3]?'':w[2]?' a':' off'}">${!w[2]?'NO POWER':w[3]?'READY':'CHARGING'}</span><i>${esc(w[1]||'')}${w[4]?'':' · NOT IN GROUP'}</i></div>`;
+ return `<div class="pc"><div class="sl">GUNS · ${W.length?rd+'/'+W.length:'NONE'}${MODEL.preset?' · '+esc(MODEL.preset).toUpperCase():''}</div>${W.slice(0,4).map(gun).join('')}${W.length>4?`<div class="sl">+${W.length-4} MORE</div>`:''}
+  ${seat==='pilot'?`<div class="sl">COUNTERMEASURES</div><div class="cm"><div>DECOYS<b>${cm.decoy==null?'—':cm.decoy}</b></div><div>NOISE<b>${cm.noise==null?'—':cm.noise}</b></div></div>`:''}</div>
+  <div class="pc"><div class="sl">SETTINGS${blk?'':' · NO DATA'}</div><div class="tg">${['gim','stg','prl','lag','sgl','fad','mag'].map(k=>pgSet(k)).join('')}
+  <div class="t"><div class="tn">CONVERGENCE<i></i></div><div class="nd">${blk?(S.fallback_convergence_distance?'FALLBACK':'AUTO'):'NO DATA'}<br>SET IN GAME</div></div></div></div>`}
+function pgPower(){const c=PGC.s,P=PEND.fr,ps=pendSub('fr'),C=CAPS().sys||{},guns=(MODEL.weapons||[]).length>0;
+ return `<div class="pc"><button class="k fr${c?' g':''}${P?' p-'+P.ph:''}" data-fr="1"${c?'':' disabled'}>FLIGHT READY<small>${esc(ps?ps.toUpperCase():c?'SHIP COLD · TAP TO POWER UP':'POWERED')}</small></button>
+  ${['mp','en',...((C.shield||[]).length?['sh']:[]),...(guns?['wp']:[])].map(k=>pgSet(k,1)).join('')}</div>
+  <div class="pc"><div class="sl">ASSISTS</div><div class="tg">${['dc','gs','esp','px','gc','lim'].map(k=>pgSet(k)).join('')}</div></div>`}
+/* WEAPONS: pilot, or a gunner when the game sends that seat's settings. POWER: pilot with the power block */
+const pgOk=k=>k==='w'?seat==='pilot'||seat==='gunner'&&MODEL.gimbalsLocked!=null:seat==='pilot'&&!!MODEL.pwrBlk;
+function pgOpen(k){if(!MODEL.live||!pgOk(k))return;K2.pg=k;pgDraw()}
+function pgClose(){K2.pg=null;pgDraw()}
+/* one writer: the page's html only changes when its text does */
+function pgDraw(){let el=$('#k2pg');const k=K2.pg;
+ if(!el){document.body.insertAdjacentHTML('beforeend','<div id="k2pg" class="k2"></div>');el=$('#k2pg');
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(b.dataset.x)return pgClose();if(b.dataset.fr)return PGC.s&&press('fr');if(b.dataset.k)pgTap(b.dataset.k,+b.dataset.i)})}
+ el.classList.toggle('on',!!k);if(!k){K2.pgh='';return}
+ /* tablet: over the map and DEFENSE. Phone: the whole page between the top bar and the tabs */
+ const a=phone?$('#threat'):document.querySelector('#page-ship .hero>.panel'),d=phone?$('#bezel'):document.querySelector('#page-ship .defense');if(a&&d){const A=a.getBoundingClientRect(),D=d.getBoundingClientRect(),
+  s=phone?`left:8px;top:${A.bottom+6}px;width:${innerWidth-16}px;height:${D.top-A.bottom-12}px`:`left:${Math.min(A.left,D.left)}px;top:${Math.min(A.top,D.top)}px;width:${Math.max(A.right,D.right)-Math.min(A.left,D.left)}px;height:${Math.max(A.bottom,D.bottom)-Math.min(A.top,D.top)}px`;if(el.style.cssText!==s)el.style.cssText=s}
+ el.classList.toggle('w',k==='w');el.classList.toggle('p',k==='p');el.classList.toggle('m',!!phone);
+ const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
+ if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
+/* ---------- deck: GIMBALS in AUTO's place in SCM, FLIGHT READY on QUANTUM while cold ---------- */
+btnHtml=(o=>b=>{if(b.id==='qt'&&seat==='pilot'&&PGC.s){const P=PEND.fr,ps=pendSub('fr');
+  return `<button class="btn cut fr${P?' p-'+P.ph:''}" data-id="fr">${ic('i-power')}<span class="bl">FLIGHT READY</span><small>${esc(ps||'SHIP COLD')}</small></button>`}
+ const h=o(b);if(b.kind!=='ping'||STATE.master!=='scm'||seat!=='pilot'||phone)return h;const g=MODEL.gimbalsLocked,P=PEND.gim,ps=pendSub('gim');
+ return h.replace(/<button class="seg[^"]*" data-auto="ping">[\s\S]*?<\/button>/,`<button class="seg${g?' on':''}${P?' p-'+P.ph:''}" data-id="gim"${g==null?' disabled':''}>GIMBALS<small>${esc(ps||(g==null?'NO DATA':g?'LOCKED':'FREE'))}</small></button>`)})(btnHtml);
+deckHtml=(o=>c=>seat!=='pilot'?o(c):o(c).replace('GUNS</button>','GUNS<i class="pgh">›</i></button>'))(deckHtml);
+/* hold GUNS 0.4 s for the WEAPONS page. The hold sends nothing, the click after it is eaten */
+K2.dkAt=0;K2.dk=false;
+document.addEventListener('pointerdown',e=>{const t=e.target.closest?e.target:null,g=t&&t.closest('[data-op="GUNS"]');K2.gx=0;K2.dk=!!(t&&t.closest('#deck'));if(K2.dk)K2.dkAt=Date.now();
+ if(!g||seat!=='pilot')return;g.classList.add('hold');K2.gh=setTimeout(()=>{K2.gh=0;K2.gx=1;g.classList.remove('hold');pgOpen('w')},400)},true);
+const pgUp=()=>{if(K2.gh){clearTimeout(K2.gh);K2.gh=0}document.querySelectorAll('#deck .seg.hold').forEach(e=>e.classList.remove('hold'));if(K2.dk)K2.dkAt=Date.now();K2.dk=false};
+document.addEventListener('pointerup',pgUp,true);document.addEventListener('pointercancel',pgUp,true);
+document.addEventListener('click',e=>{const t=e.target.closest&&e.target;if(K2.gx&&t&&t.closest('[data-op="GUNS"]')){K2.gx=0;e.stopPropagation();e.preventDefault()}
+ if(t&&t.closest('[data-id="wpn"]')){e.stopPropagation();pgOpen('w')}
+ if(t&&t.closest('#k2f .k2s.pga,#phmain .phlights.pga'))pgOpen('p')},true);
+setInterval(()=>{if(document.hidden)return;
+ const was=PGC.s,s=pgHold(PGC,seat==='pilot'&&MODEL.live&&pgColdNow(),Date.now(),K2.dk||Date.now()-K2.dkAt<2000);if(s!==was)deckRedraw();
+ const pr=$('#k2f .k2s[data-f=pwr]');if(pr)pr.classList.toggle('pga',pgOk('p'));
+ if(K2.pg&&(!MODEL.live||!pgOk(K2.pg)||!$('#page-ship.on')))pgClose();else if(K2.pg)pgDraw()},250);
+"""
