@@ -740,10 +740,15 @@ function figWeight(){const L=LIVESET(),c=G(L.core)||G(L.undersuit);const w=c&&c[
    Until every worn piece is in (or known missing), the generic figure for the core's weight stands in. */
 const FIG_BODY='figure_body',FIG_HEAD='figure_head';
 function figPieces(){const L=LIVESET();return [L.undersuit,L.legs,L.core,L.arms,L.helmet,L.backpack].filter(Boolean).map(c=>String(c).toLowerCase())}
-/* bare parts under the armor: body and head, the head alone under an undersuit, nothing under undersuit and helmet */
-function figBase(){const L=LIVESET(),u=L.undersuit&&!FIG.bad[String(L.undersuit).toLowerCase()],h=L.helmet&&!FIG.bad[String(L.helmet).toLowerCase()];return u?(h?null:FIG_HEAD):FIG_BODY}
-function figMeshes(){const w='figure_'+figWeight();figLoad(w);const ps=figPieces(),base=ps.length?figBase():null;if(ps.length){if(base)figLoad(base);ps.forEach(figLoad)}
- const want=ps.filter(c=>!FIG.bad[c]);if(want.length&&(!base||FIG.m[base])&&want.every(c=>FIG.m[c]))return (base?[FIG.m[base]]:[]).concat(want.map(c=>FIG.m[c]));return FIG.m[w]?[FIG.m[w]]:[]}
+/* bare parts under the armor: an undersuit replaces the body (no head in it), a helmet hides the bare head.
+   A piece that failed to load counts as not worn. While a new piece loads the last complete figure stays. */
+function figBase(){const L=LIVESET(),ok=c=>c&&!FIG.bad[String(c).toLowerCase()],h=ok(L.helmet);return ok(L.undersuit)?(h?null:FIG_HEAD):FIG_BODY}
+function figMeshes(){const w='figure_'+figWeight();figLoad(w);const ps=figPieces(),base=ps.length?figBase():null;if(ps.length){figLoad(FIG_BODY);figLoad(FIG_HEAD);ps.forEach(figLoad)}
+ const want=ps.filter(c=>!FIG.bad[c]),L=LIVESET();
+ if(want.length&&(!base||FIG.m[base])&&want.every(c=>FIG.m[c])){const ms=(base?[FIG.m[base]]:[]).concat(want.map(c=>FIG.m[c]));
+  FIG.sk=base===FIG_BODY&&L.helmet&&!FIG.bad[String(L.helmet).toLowerCase()]?FIG.m[FIG_BODY]:null;FIG.lastSk=FIG.sk;return FIG.lastMS=ms}
+ if(ps.length&&FIG.lastMS&&(want.some(c=>!FIG.m[c])||base&&!FIG.m[base]&&!FIG.bad[base])){FIG.sk=FIG.lastSk;return FIG.lastMS}
+ FIG.sk=null;return FIG.m[w]?[FIG.m[w]]:[]}
 function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(w)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b){FIG.bad[w]=1;return}
  const d=new DataView(b);if(d.getUint32(0,true)!==0x314d484b)return;const nv=d.getUint32(4,true),nt=d.getUint32(8,true),q=[];for(let i=0;i<6;i++)q.push(d.getFloat32(12+i*4,true));
  const vo=36,pos=new Uint16Array(b,vo,nv*3);let io=vo+nv*6;io+=(4-io%4)%4;const idx=nv>65535?new Uint32Array(b,io,nt*3):new Uint16Array(b,io,nt*3);
@@ -753,8 +758,8 @@ const FVS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR;uniform float uA
 void main(){float pt=floor(aP.x/4096.0);vec3 p=vec3(aP.x-pt*4096.0,aP.y,aP.z)*uS+uO;vO=p;vPt=pt;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y-0.94;vV=vec3(x,y,z);
 gl_Position=vec4(-x*uK*uAsp,y*uK,z*0.2,1.0);}`;
 const FFS=`#extension GL_OES_standard_derivatives : enable
-precision mediump float;varying vec3 vV,vO;varying float vPt;uniform vec4 uH0,uH1;uniform float uT,uB;uniform vec3 uC;
-void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.7+n.z*.55)),rim=1.0-abs(n.z);
+precision mediump float;varying vec3 vV,vO;varying float vPt;uniform vec4 uH0,uH1;uniform float uT,uB,uSk;uniform vec3 uC;
+void main(){if(abs(vPt-uSk)<.5)discard;vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.7+n.z*.55)),rim=1.0-abs(n.z);
 float h=vPt<.5?uH0.x:vPt<1.5?uH0.y:vPt<2.5?uH0.z:vPt<3.5?uH0.w:vPt<4.5?uH1.x:uH1.y;
 vec3 c=h<.5?uC:h<1.5?vec3(1.,.7,.28):h<2.5?vec3(1.,.54,.24):vec3(1.,.33,.41);float f=h>.5?.75+.25*sin(uT*9.0+vO.y*7.0):1.0;
 float beat=vPt<.5?uB*exp(-pow(length(vO.xy-vec2(0.0,1.4))*6.0,2.0)):0.0;
@@ -762,7 +767,7 @@ float k=(.3+.75*l+.35*rim*rim)*f+beat;float a=.85;if(mod(floor(gl_FragCoord.y/2.
 function figGL(cv){if(cv._g!==undefined)return cv._g;let gl=null;try{gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true})}catch(e){}
  if(!gl||!gl.getExtension('OES_standard_derivatives'))return cv._g=null;const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return gl.getShaderParameter(o,gl.COMPILE_STATUS)?o:null};
  const v=sh(gl.VERTEX_SHADER,FVS),f=sh(gl.FRAGMENT_SHADER,FFS);if(!v||!f)return cv._g=null;const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);
- const u={};['uS','uO','uR','uAsp','uK','uH0','uH1','uT','uB','uC'].forEach(n=>u[n]=gl.getUniformLocation(p,n));gl.getExtension('OES_element_index_uint');return cv._g={gl,p,u,a:gl.getAttribLocation(p,'aP'),buf:null}}
+ const u={};['uS','uO','uR','uAsp','uK','uH0','uH1','uT','uB','uC','uSk'].forEach(n=>u[n]=gl.getUniformLocation(p,n));gl.getExtension('OES_element_index_uint');return cv._g={gl,p,u,a:gl.getAttribLocation(p,'aP'),buf:null}}
 const FIGPT=['t','h','la','ra','ll','rl'],FIGLV={min:1,mod:2,sev:3};
 function k2FigDraw(force){const now=performance.now();if(!force&&now-FIG.last<33)return;FIG.last=now;['#bodyCard .bfigw','#dollFig'].forEach(q=>{const el=document.querySelector(q);if(el&&el.getClientRects().length)k2FigSlot(el)})}
 function k2FigSlot(slot){const MS=figMeshes(),M=MS[0];slot.classList.add('k2figs');
@@ -780,11 +785,11 @@ function k2FigSlot(slot){const MS=figMeshes(),M=MS[0];slot.classList.add('k2figs
  gl.uniform2f(u.uR,Math.cos(yaw),Math.sin(yaw));gl.uniform1f(u.uAsp,H/W);gl.uniform1f(u.uK,K);
  gl.uniform4f(u.uH0,hv[0],hv[1],hv[2],hv[3]);gl.uniform4f(u.uH1,hv[4],hv[5],0,0);gl.uniform1f(u.uT,rm?0:t);gl.uniform1f(u.uB,rm||!bpm?0:.6*Math.exp(-ph*7));gl.uniform3f(u.uC,col[0],col[1],col[2]);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
- MS.forEach(m=>{const b=G2.bufs.get(m),mq=m.q;gl.bindBuffer(gl.ARRAY_BUFFER,b.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.ib);gl.vertexAttribPointer(G2.a,3,gl.UNSIGNED_SHORT,false,0,0);gl.uniform3f(u.uS,mq[0],mq[1],mq[2]);gl.uniform3f(u.uO,mq[3],mq[4],mq[5]);gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0)});
+ MS.forEach(m=>{const b=G2.bufs.get(m),mq=m.q;gl.bindBuffer(gl.ARRAY_BUFFER,b.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.ib);gl.vertexAttribPointer(G2.a,3,gl.UNSIGNED_SHORT,false,0,0);gl.uniform3f(u.uS,mq[0],mq[1],mq[2]);gl.uniform3f(u.uO,mq[3],mq[4],mq[5]);gl.uniform1f(u.uSk,m===FIG.sk?1:-9);gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0)});
  const c2=slot.querySelector('canvas.k2figc');if(c2){if(c2.width!==W||c2.height!==H){c2.width=W;c2.height=H}const g=c2.getContext('2d');g.clearRect(0,0,W,H);g.font=(10*dp)+'px Bahnschrift,"Segoe UI",sans-serif';
-  const nm={t:'TORSO',h:'HEAD',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},wd={1:'MINOR',2:'MODERATE',3:'SEVERE'},cc={1:'#ffb347',2:'#ff8a3d',3:'#ff5468'};let row=0;
-  FIGPT.forEach((k,i)=>{const lv=hv[i],c=M.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(-x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,out=sx>=W/2?1:-1,lx=sx+out*46*dp;row++;
-   const tx=nm[k]+' · '+wd[lv],tw=g.measureText(tx).width,ty=(.5-(c[3]+.06-.94)*K*.5)*H;let tx0=out>0?Math.min(sx+6*dp,W-4*dp-tw):Math.max(sx-6*dp,4*dp+tw),ex=sx;const ly=Math.max(14*dp,ty-row*0);
+  const nm={t:'TORSO',h:'HEAD',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},wd={1:'MINOR',2:'MODERATE',3:'SEVERE'},cc={1:'#ffb347',2:'#ff8a3d',3:'#ff5468'},used=[];let row=0;
+  FIGPT.forEach((k,i)=>{const lv=hv[i],cm=MS.find(m=>m.cen[i]),c=cm&&cm.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(-x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,out=sx>=W/2?1:-1,lx=sx+out*46*dp;row++;
+   const tx=nm[k]+' · '+wd[lv],tw=g.measureText(tx).width,ty=(.5-(c[3]+.06-.94)*K*.5)*H;let tx0=out>0?Math.min(sx+6*dp,W-4*dp-tw):Math.max(sx-6*dp,4*dp+tw),ex=sx;let ly=Math.max(14*dp,ty);while(used.some(e=>e[0]===out&&Math.abs(e[1]-ly)<15*dp))ly+=15*dp;used.push([out,ly]);
    g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ly+3*dp);g.stroke();g.fillStyle='rgba(5,20,28,.75)';g.fillRect(out>0?tx0-2*dp:tx0-tw-2*dp,ly-11*dp,tw+4*dp,14*dp);g.fillStyle=cc[lv];g.textAlign=out>0?'left':'right';g.fillText(tx,tx0,ly)})}}
 (function figLoop(){requestAnimationFrame(figLoop);if(document.hidden)return;k2FigDraw(false)})();
 """
