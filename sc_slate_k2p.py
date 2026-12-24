@@ -183,7 +183,7 @@ function pgDraw(){let el=$('#k2pg');const k=K2.pg;
  const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
  if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
 /* ---------- deck: FLIGHT READY on QUANTUM while cold ---------- */
-btnHtml=(o=>b=>{/* mockup only: DECOUPLED in QUANTUM's slot */if(b.id==='qt'&&K2.qtc&&!(seat==='pilot'&&PGC.s))return o({id:'coupled',...BTN.coupled});
+btnHtml=(o=>b=>{/* JUMP sits in the quantum display, the slot opens the starmap to pick a target. The phone has no JUMP and keeps QUANTUM */if(b.id==='qt'&&!phone&&seat==='pilot'&&!PGC.s)return o({id:'star',...BTN.star});
  if(b.id==='qt'&&seat==='pilot'&&PGC.s){const P=PEND.fr,ps=pendSub('fr');
   return `<button class="btn cut fr${P?' p-'+P.ph:''}" data-id="fr">${ic('i-power')}<span class="bl">FLIGHT READY</span><small>${esc(ps||'SHIP COLD')}</small></button>`}
  return o(b)})(btnHtml);

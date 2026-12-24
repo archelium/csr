@@ -366,7 +366,7 @@ K2_CSS = r"""
 .phalt.lw-r b,.phalt.lw-r .lwt{color:#ff5468}.phalt.lw-a b,.phalt.lw-a .lwt{color:#f2b84b}
 @keyframes k2lwf{0%{opacity:1}100%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.phalt.lw b{animation:none}}
-/* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:26px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}.k2alt.hznoalt .tv{display:none}.k2alt.hzveh .tv{top:30px;right:12px;transform:none}.k2spd.inq .tv .n{color:#b9a8ff}.k2spd.nov .tv .n{font-size:24px;line-height:52px;letter-spacing:.1em}.k2t.k2spd .tv{align-items:flex-end}.k2t.k2spd .tv .u{line-height:1;margin-bottom:6px}.k2spd.inq .arc{visibility:hidden}.k2spd.nov .u{visibility:hidden}.k2spd.veh.notop .arc{visibility:hidden}#app:not(.phone) #holoHdg{display:none!important}
+/* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:3px;top:4px;z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 8px;box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}.k2alt.hznoalt .tv{display:none}.k2alt.hzveh .tv{top:30px;right:12px;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%)}.k2spd.inq .tv .n{color:#b9a8ff}.k2spd.nov .tv .n{font-size:24px;line-height:52px;letter-spacing:.1em}.k2t.k2spd .tv{align-items:flex-end}.k2t.k2spd .tv .u{line-height:1;margin-bottom:6px}.k2spd.inq .arc{visibility:hidden}.k2spd.nov .u{visibility:hidden}.k2spd.veh.notop .arc{visibility:hidden}#app:not(.phone) #holoHdg{display:none!important}
 
 
 .k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
@@ -1081,7 +1081,7 @@ function hzFont(s){return '700 '+s+'px '+HZ.fam}
 function hzHatch(g,x,y,w,h,c){if(h<=0)return;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.strokeStyle=c;g.lineWidth=1;g.beginPath();for(let k=-h;k<w+h;k+=5){g.moveTo(x+k,y+h);g.lineTo(x+k+h,y)}g.stroke();g.restore()}
 function hzHud(g,W,H,d,mode,w8,now){const C='#7ff0d8',CG='rgba(127,240,216,',WC=w8?(w8==='pull'?'#ff5468':'#f2b84b'):null;
  /* right edge: climb caret scale, radar height bar, height tape. The climb number has a fixed box above the tape. */
- const vsW=9,vsX=W-vsW-3,rbW=7,rbX=vsX-4-rbW,tW=54,tX=rbX-3-tW,hz=tX-4,cx=Math.max(40,Math.min(hz*.44,W-26-HZ.bw-30)),cy=H*.55,pd=(H*.42)/20,top=48,bot=H-46;
+ const vsW=9,vsX=W-vsW-3,rbW=7,rbX=vsX-4-rbW,tW=54,tX=rbX-3-tW,hz=tX-4,/* the height box has a strip of its own at the top, nothing is drawn under it */TS=8+(HZ.bh||54),cx=hz/2,top=TS+28,bot=H-46,cy=(top+bot)/2,pd=(H*.42)/20;
  const fpa=hzFpa(d.spd,d.vsi),hy=hzLadderY(fpa,cy,pd);
  g.save();g.beginPath();g.rect(0,0,hz,H);g.clip();
  let sk=g.createLinearGradient(0,0,0,Math.max(10,hy));sk.addColorStop(0,'rgba(6,26,34,.2)');sk.addColorStop(1,'rgba(20,82,96,.55)');g.fillStyle=sk;g.fillRect(0,0,hz,Math.max(0,Math.min(H,hy)));
@@ -1103,24 +1103,25 @@ function hzHud(g,W,H,d,mode,w8,now){const C='#7ff0d8',CG='rgba(127,240,216,',WC=
   if(w8==='pull'){g.shadowColor='#ff5468';g.shadowBlur=10;g.strokeStyle='#ff5468';g.lineWidth=3;for(const k of [0,1]){const y=cy-26-k*14;if(y<by+bh+4)continue;g.beginPath();g.moveTo(cx-24,y+10);g.lineTo(cx,y);g.lineTo(cx+24,y+10);g.stroke()}g.shadowBlur=0}}
  /* corner readouts */
  g.textAlign='left';g.font=hzFont(11);const rd=(l,v,y,c,m)=>{const w=Math.max(g.measureText(l+' '+v).width,g.measureText(l+' '+(m||'00,000 m')).width)+10;g.fillStyle='rgba(3,14,20,.75)';g.fillRect(6,y-12,w,16);g.fillStyle='#6fb8c8';g.fillText(l,11,y);g.fillStyle=c||'#eafcff';g.fillText(v,11+g.measureText(l+' ').width,y)};
- rd('CLIMB ∠',fpa==null?'—':(fpa>0?'+':fpa<0?'−':'')+Math.abs(fpa).toFixed(1)+'°',38,mc,'−00.0°');
+ rd('CLIMB ∠',fpa==null?'—':(fpa>0?'+':fpa<0?'−':'')+Math.abs(fpa).toFixed(1)+'°',TS+15,mc,'−00.0°');
  if(d.gnd!=null){rd('SEA',d.sea==null?'—':k2fmt(d.sea)+' m',H-12);const tt=hzTTG(d.gnd,d.vsi);if(tt!=null)rd('GROUND IN',tt.toFixed(1)+' s',H-31,tt<3?'#ff5468':tt<10?'#ffb347':null,'00.0 s')}else rd('GND','OVER 500 m',H-12);
  g.restore();
  /* height tape: GND under 500 m (5 m steps under 60 m), SEA above */
- const useG=d.gnd!=null,hv=useG?d.gnd:(d.sea||0),T=hzTape(hv,useG),tt0=32;
+ const useG=d.gnd!=null,hv=useG?d.gnd:(d.sea||0),T=hzTape(hv,useG),tt0=TS+28;
  g.fillStyle='rgba(3,14,20,.62)';g.fillRect(tX,tt0,tW,H-tt0-6);g.strokeStyle='#1d4351';g.lineWidth=1;g.strokeRect(tX+.5,tt0+.5,tW-1,H-tt0-7);
  g.save();g.beginPath();g.rect(tX,tt0,tW,H-tt0-6);g.clip();g.strokeStyle='#8fc3cf';g.fillStyle='#8fc3cf';g.font=hzFont(10);g.textAlign='right';g.beginPath();
  const span=(H/2)/T.ppx*T.step;for(let v=Math.floor((hv-span)/T.step)*T.step;v<=hv+span;v+=T.step){if(v<0)continue;const y=cy-(v-hv)/T.step*T.ppx,M=v%T.major===0;g.moveTo(tX,y);g.lineTo(tX+(M?10:5),y);if(M)g.fillText(k2fmt(v),tX+tW-4,y+3.5)}g.stroke();
  if(useG){const gy=cy+hv/T.step*T.ppx;if(gy<H){g.fillStyle='rgba(255,179,71,.16)';g.fillRect(tX,gy,tW,H);hzHatch(g,tX,gy,tW,H-gy,'rgba(255,179,71,.55)');g.strokeStyle='#ffb347';g.beginPath();g.moveTo(tX,gy);g.lineTo(tX+tW,gy);g.stroke()}}g.restore();
+ /* where you are on the tape */g.fillStyle='#eafcff';g.beginPath();g.moveTo(tX-4,cy-6);g.lineTo(tX+6,cy);g.lineTo(tX-4,cy+6);g.fill();g.strokeStyle='#eafcff';g.lineWidth=1.5;g.beginPath();g.moveTo(tX+6,cy);g.lineTo(tX+tW,cy);g.stroke();g.lineWidth=1;
  /* radar height bar: the ground hatched, rising as you get lower */
  const bt=tt0,bb=H-6,bh2=bb-bt;g.strokeStyle='#3f8798';g.strokeRect(rbX+.5,bt+.5,rbW-1,bh2-1);if(d.gnd!=null){const fh=(1-Math.min(500,d.gnd)/500)*bh2;hzHatch(g,rbX,bb-fh,rbW,fh,d.gnd<50?'rgba(255,84,104,.9)':'rgba(255,179,71,.85)')}
 
  /* climb rate: the caret moves on its scale, the number sits in a fixed box */
- const vf=v=>Math.sign(v)*Math.min(1,Math.sqrt(Math.abs(v)/150)),vy=v=>cy-vf(v)*(bh2/2-6);g.fillStyle='rgba(3,14,20,.65)';g.fillRect(vsX,bt,vsW,bh2);g.strokeStyle='#3f8798';g.beginPath();
+ const vf=v=>Math.sign(v)*Math.min(1,Math.sqrt(Math.abs(v)/150)),vR=Math.min(cy-bt,bb-cy)-6,vy=v=>cy-vf(v)*vR;g.fillStyle='rgba(3,14,20,.65)';g.fillRect(vsX,bt,vsW,bh2);g.strokeStyle='#3f8798';g.beginPath();
  for(const v of [-150,-40,-10,-2,0,2,10,40,150]){const y=vy(v);g.moveTo(vsX+(v?5:0),y);g.lineTo(vsX+vsW,y)}g.stroke();
  const vc=WC||(mode==='land'&&d.vsi<-4?'#ffb347':'#eafcff'),yy=vy(d.vsi);g.shadowColor=vc;g.shadowBlur=6;g.fillStyle=vc;g.beginPath();g.moveTo(vsX+vsW,yy);g.lineTo(vsX-1,yy-6);g.lineTo(vsX-1,yy+6);g.fill();g.shadowBlur=0;
  const vt=(d.vsi>0?'+':d.vsi<0?'−':'')+(Math.abs(d.vsi)<10?Math.abs(d.vsi).toFixed(1):Math.round(Math.abs(d.vsi)))+' m/s';g.font=hzFont(mode==='land'?18:16);g.textAlign='right';
- g.fillStyle='rgba(3,14,20,.9)';g.fillRect(tX,4,W-3-tX,24);g.strokeStyle=vc;g.strokeRect(tX+.5,4.5,W-4-tX,23);g.fillStyle=vc;g.fillText(vt,W-8,22)}
+ g.fillStyle='rgba(3,14,20,.9)';g.fillRect(tX,TS,W-3-tX,24);g.strokeStyle=vc;g.strokeRect(tX+.5,TS+.5,W-4-tX,23);g.fillStyle=vc;g.fillText(vt,W-8,TS+18)}
 /* space: the quantum drive as a targeting display, G over the last 10 s without one */
 /* ground vehicles and hover bikes: the vehicle's own model from the side, standing on the slope line at its angle */
 function hzVehSprite(k,w,h){const M=HZ.mesh[k];if(!M){if(!HZ.mreq[k]){HZ.mreq[k]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{const m=b&&holoMeshParse(b);if(m)HZ.mesh[k]=m;else HZ.mreq[k]=2;HZ.sig=''}).catch(()=>{})}return null}
