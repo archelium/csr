@@ -2498,7 +2498,9 @@ let outT=null;
 const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],r[6]||{},r[7]||[],null,r[8]==null?null:r[8]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
 function gearSlots(){const L=LIVESET(), core=G(L.core), legs=G(L.legs), us=G(L.undersuit), bp=G(L.backpack);
  const cp=core?core[8]:(us?us[8]:{}), cw=core?core[9]:(us?us[9]:[]), lp=legs?legs[8]:(us?us[8]:{});
- const weap=[...cw].sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(bp?bp[9].map((w,i)=>['Backpack '+(i+1),w[1]]):[]).concat(lp.side||L.w.Sidearm?[['Sidearm',lp.side?1:null]]:[]);
+ /* a backpack carries the same two guns on its own mounts (wep_stocked_3 and _2), they are not extra slots */
+ const gw=[...cw];(bp?bp[9]:[]).forEach(w=>{if(!gw.some(x=>x[0]===w[0]))gw.push(w)});
+ const weap=gw.sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(lp.side||L.w.Sidearm?[['Sidearm',lp.side?1:null]]:[]);
  const util=(core?cp.util||0:0)+(legs?lp.util||0:0)+(!core&&!legs&&us?us[8].util||0:0);
  return {weap,mag:cp.mag||0,gren:cp.gren||0,med:lp.med||0,oxy:lp.oxy||0,util,bpMax:cp.bp||0,bp,core,legs,us}}
 function suitRating(noHelmet){const L=LIVESET(), us=G(L.undersuit);
