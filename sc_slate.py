@@ -13,6 +13,7 @@ import json
 
 import sc_slate_k2
 import sc_slate_k2p
+import sc_slate_snd
 
 
 SLATE_MODEL_JS = r"""
@@ -3861,7 +3862,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + SLATE_MAP_MODEL_JS
                 + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

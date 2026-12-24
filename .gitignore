@@ -22,6 +22,8 @@ csr_icon.png
 
 # Per-user runtime data & caches
 CSR-data/
+# warning sounds made on the PC
+sounds/
 csr_config.json
 # your pinned blueprints and main accounts
 csr_prefs.json

@@ -15,6 +15,7 @@ import http.server
 import json
 import os
 import sys
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -179,6 +180,9 @@ def main():
             elif p.path == "/api/telemetry/ship":
                 body = sc_stats.tlm_api_get(self.path, None, None, None)
                 self._send(404, "{}") if body is None else self._send(200, body)
+            elif p.path == "/api/telemetry/sound":
+                blob = sc_stats.sc_sound.cue_bytes(urllib.parse.parse_qs(p.query).get("c", [None])[0], tempfile.gettempdir())
+                self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             elif p.path == "/api/telemetry/mesh":
                 blob = sc_stats.tlm_mesh(self.path)
                 self._send(404, "{}") if blob is None else self._send(200, blob, "application/octet-stream",
@@ -196,6 +200,11 @@ def main():
                 self._send(404, "{}")
 
         def do_POST(self):
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/sound":   # named here, never played
+                n = int(self.headers.get("Content-Length") or 0)
+                print("sound", self.rfile.read(min(n, 1024)), flush=True)
+                self._send(200, '{"ok": true, "status": "OK"}')
+                return
             if urllib.parse.urlsplit(self.path).path != "/api/telemetry/action":
                 self._send(404, "{}")
                 return

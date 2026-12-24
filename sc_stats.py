@@ -57,6 +57,7 @@ import sc_livelog
 import sc_slate
 import sc_slate_ships
 import sc_slate_meshes
+import sc_sound
 import sc_telemetry
 import sc_tlm_stats
 
@@ -838,7 +839,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         parts = urllib.parse.urlsplit(self.path)
         path = parts.path
         if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
-                        "/api/telemetry/mesh"):
+                        "/api/telemetry/mesh", "/api/telemetry/sound"):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -850,6 +851,10 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                       f"HttpOnly; SameSite=Strict")
             self._send(200, LIVE_HTML(), "text/html; charset=utf-8",
                        extra={"Set-Cookie": cookie})
+            return
+        if path == "/api/telemetry/sound":
+            blob = sc_sound.cue_bytes(urllib.parse.parse_qs(parts.query).get("c", [None])[0], app_dir())
+            self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             return
         if path == "/api/telemetry/mesh":
             blob = tlm_mesh(self.path)
@@ -883,16 +888,16 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         self._send(404, "Not found.", "text/plain; charset=utf-8")
 
     def do_POST(self):
-        """Deck keys: /api/telemetry/action with the same key as the live page."""
+        """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
-        if parts.path != "/api/telemetry/action":
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
             self._send(403, json.dumps({"ok": False, "status": "FORBIDDEN", "message": ""}))
             return
         body = _read_action_body(self)
-        self._send(200, json.dumps(slate_action(body)))
+        self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -15173,6 +15178,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/telemetry/sound":
+                blob = sc_sound.cue_bytes(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [None])[0], app_dir())
+                self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             elif p == "/api/telemetry/mesh":
                 blob = tlm_mesh(self.path)
                 if blob is None:
@@ -15519,6 +15527,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     return
                 self._send(200, json.dumps(_json_safe({"ok": True, **tlm_status()}),
                                            default=str))
+            elif p == "/api/telemetry/sound":
+                self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/action":
                 self._send(200, json.dumps(slate_action(_read_action_body(self))))
             elif p == "/api/telemetry/enable":
