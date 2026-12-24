@@ -465,7 +465,7 @@ body.tabletmode{background:#02070a}
 .phspd{display:flex;flex-direction:column}.phspd .big{font-size:40px}.phalt{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.phalt b{font-size:20px;color:var(--hi);font-weight:600}
 .phdef{display:flex;align-items:center;gap:6px}
 .msh{width:96px;height:96px}
-.phdv{display:grid;grid-template-columns:auto auto;gap:0 6px;align-items:baseline;font-size:18px;font-weight:700}
+.phdv{display:grid;grid-template-columns:minmax(4.2ch,auto) auto;gap:0 6px;align-items:baseline;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.phdv>span:nth-child(odd){text-align:right}
 .phdv .unit{font-size:9px;letter-spacing:.12em}
 .phlights{display:flex;flex-wrap:wrap;gap:4px}
 .pl{font-size:9px;letter-spacing:.08em;padding:3px 6px;border:1px solid var(--line)}

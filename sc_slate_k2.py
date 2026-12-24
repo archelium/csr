@@ -419,7 +419,7 @@ K2_CSS = r"""
 #k2pb button{font:inherit;color:#ffc2ca;background:none;border:1px solid rgba(255,84,104,.5);width:34px;height:30px}
 /* connection icon */
 #app .threat #k2net{margin-left:auto}#app .threat #k2net+#scrBtn{margin-left:6px!important}.k2net{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border:1px solid #1f4c5e;background:rgba(5,20,28,.9);font:inherit;font-size:11px;letter-spacing:.08em;color:#5bd1e6;cursor:pointer;position:relative;flex:none}
-.k2net svg.ic{width:16px;height:16px}.k2net.warn{color:#ffb347;border-color:#7a5a2b}.k2net.bad{color:#ff5468;border-color:#a8323f}.k2net.off{color:#3f6b78}
+#app .threat #k2net{min-width:88px;box-sizing:border-box;justify-content:center;font-variant-numeric:tabular-nums}.k2net svg.ic{width:16px;height:16px}.k2net.warn{color:#ffb347;border-color:#7a5a2b}.k2net.bad{color:#ff5468;border-color:#a8323f}.k2net.off{color:#3f6b78}
 .k2net.off::after{content:"";position:absolute;left:6px;top:10px;width:18px;height:2px;background:#3f6b78;transform:rotate(-40deg)}
 #k2netpop{position:fixed;z-index:60;width:290px;padding:10px 12px;background:rgba(5,20,28,.97);border:1px solid #2b6b80;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #k2netpop .g{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}#k2netpop .g span{display:block;font-size:9px;letter-spacing:.14em;color:var(--dim)}#k2netpop .g b{font-size:20px;word-break:break-all;color:var(--hi);font-variant-numeric:tabular-nums}
@@ -501,7 +501,7 @@ function k2QtKey(Q){const q=MODEL.flight.quantum||{},on=!!Q&&Q.k!=='travel'&&Q.k
  /* the key text is the deck render's (one writer), only the bars move here */const ws=(on?Math.round((q.spool||0)*100):0)+'%',wc=(on?Math.round((q.calib||0)*100):0)+'%';if(is.style.width!==ws)is.style.width=ws;if(ic2.style.width!==wc)ic2.style.width=wc;b.classList.toggle('lit',!!Q&&Q.k==='ready');b.classList.toggle('qon',on)})}
 function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slowAt&&now-el._slowAt<240)return;el._slowAt=now;
  const m=k2M()||'—';const Q=qtReady(f.quantum,f.master),mh=`${ic(m==='SCM'?'i-scm':'i-nav','ic')}${m}`;if(F.mode.innerHTML!==mh)F.mode.innerHTML=mh;
- const qh=Q&&Q.k!=='travel'?`<span class="qr ${Q.k}">${ic('i-qt','ic')}${esc(Q.txt.replace('SPOOLED · ',''))}</span>`:'';if(K2.last.qr!==qh){K2.last.qr=qh;F.qr.innerHTML=qh}
+ const qh=Q&&Q.k==='target'?`<span class="qr ${Q.k}">${ic('i-qt','ic')}${esc(Q.txt.replace('SPOOLED · ',''))}</span>`:'';if(K2.last.qr!==qh){K2.last.qr=qh;F.qr.innerHTML=qh}
  k2QtKey(Q);
  const H=(k,l,c)=>{const h=c==null?l:l+'<span class="ch">'+c+'</span>';if(K2.last[k]!==h){K2.last[k]=h;F[k].innerHTML=h}};
  const gd=f.gear,land=groundH(f.radarAlt)!=null;
