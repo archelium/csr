@@ -2284,6 +2284,8 @@ function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id)
   const open=COVER.id===b.id&&Date.now()<COVER.until;
   cls+=' guard'+(open?' open':'');
   return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${open?'CONFIRM':b.l}</span><small>${esc(ps||(open?'tap again · '+b.l.toLowerCase():b.id==='destr'?`cover · ${(CAPS().sys||{}).selfDestruct} s timer`:'cover · tap to open'))}</small></button>`}
+ else if(b.id==='qt'){const Q=MODEL.live?qtReady(MODEL.flight.quantum,MODEL.flight.master):null;sub=ps||(Q?Q.txt.replace('spooled · ',''):b.s);
+  return `<button class="${cls}${Q&&Q.k==='ready'?' lit':''}" data-id="qt">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small><i class="qbar"><i style="width:${Q&&Q.frac!=null?Math.round(Q.frac*100):0}%"></i></i></button>`}
  else sub=ps||b.s||'';
  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
 function deckHtml(cells){const D=buildDeck(cells);let h='';
@@ -3201,7 +3203,8 @@ function holoState(M, ship) {
     navOff: f.master === 'nav' && ['F', 'B', 'L', 'R'].every(k => !faces[k]),
     hull: M.hull == null ? null : M.hull, tint: holoTint(M.hull),
     gear: holoMech(f.gear), vtol: holoMech(f.vtol), wings: holoMech(f.wings),
-    qt: q ? {state: q.state || null, spool: q.spool == null ? null : q.spool} : null,
+    qt: q ? {state: q.state || null, spool: q.spool == null ? null : q.spool,
+             r: typeof qtReady === 'function' ? qtReady(q, f.master) : null} : null,
     misl: !!(M.ann && M.ann.misl === 'maj'),
     // ground vehicles and bikes without shields: no shell at all
     noShield: ((ship && ship.sys) || {}).faces === 'None' && !(SF.faces && SF.faces.length) && SF.bubble == null
@@ -3404,7 +3407,7 @@ function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2
   for(let d=0;d<360;d+=10){const t=d*Math.PI/180,p1=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),r2=R*(d%30?1.04:1.08),p2=P0([Math.sin(t)*r2,fl,Math.cos(t)*r2]);gb.strokeStyle=`rgba(${cs},${d%90?.35:.8})`;gb.lineWidth=d%90?1:1.6;gb.beginPath();gb.moveTo(p1[0],p1[1]);gb.lineTo(p2[0],p2[1]);gb.stroke()}
   gb.font='700 11px Bahnschrift,"Segoe UI",sans-serif';gb.textAlign='center';(mini?[['N',0]]:[['N',0],['E',90],['S',180],['W',270]]).forEach(([l,d])=>{const t=d*Math.PI/180,q=P0([Math.sin(t)*R*1.17,fl,Math.cos(t)*R*1.17]);gb.fillStyle=l==='N'?'#eafcff':`rgba(${cs},.75)`;gb.fillText(l,q[0],q[1]+4)});
   if(hdg!=null){const t=hdg*Math.PI/180,q=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),q2=P0([Math.sin(t)*R*.86,fl,Math.cos(t)*R*.86]);gb.strokeStyle='#eafcff';gb.lineWidth=2.5;gb.beginPath();gb.moveTo(q[0],q[1]);gb.lineTo(q2[0],q2[1]);gb.stroke();gb.fillStyle='#eafcff';gb.beginPath();gb.arc(q[0],q[1],3.5,0,7);gb.fill()}
-  if(qs==='aligning'||qs==='traveling'||qs==='cooldown'){const sp=qs==='traveling'?1:qt.spool||0;gb.strokeStyle='rgba(177,140,255,.9)';gb.lineWidth=4;gb.beginPath();for(let i=0;i<=Math.round(64*sp);i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*.9,fl,Math.cos(t)*R*.9]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke();
+  const qr=qt.r;if(qr&&qr.frac!=null){const sp=qr.frac;gb.strokeStyle=qr.k==='ready'?'rgba(91,230,154,.95)':qr.k==='target'?'rgba(177,140,255,.4)':'rgba(177,140,255,.95)';gb.lineWidth=mini?4:7;gb.beginPath();for(let i=0;i<=Math.round(64*sp);i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*.9,fl,Math.cos(t)*R*.9]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke();
    if(qs==='traveling'&&!rm)for(let i=0;i<26;i++){const s=(i*.618)%1,u=((T*.8+i*.137)%1),x=(s-.5)*w*.6+w/2,y=h*(.95-u*.9);gb.strokeStyle=`rgba(200,180,255,${.6*(1-u)})`;gb.lineWidth=1.3;gb.beginPath();gb.moveTo(x,y);gb.lineTo(x,y-18-30*u);gb.stroke()}}
   gb.textAlign='left'}
  // ship
@@ -3493,7 +3496,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)
   const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){if(!LAST)LAST=stack('hlast');if(LAST.el.parentNode!==ls||lastSil!==k){ls.innerHTML='';ls.appendChild(LAST.el);lastSil=k}
    drawHolo(LAST,{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
  }catch(e){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}}
-const qtSig=st=>st.qt?st.qt.state+(st.qt.spool==null?'':Math.round(st.qt.spool*50)):'';
+const qtSig=st=>st.qt?st.qt.state+(st.qt.r?st.qt.r.k+Math.round((st.qt.r.frac||0)*50):''):'';
 requestAnimationFrame(frame);
 })();
 """
@@ -3587,7 +3590,8 @@ function qtReady(q, master) {
   const st = q.state, pc = v => Math.min(99, Math.floor((v || 0) * 100)), r = (k, txt, f) => ({k: k, txt: txt, frac: f == null ? null : f});
   if (st === 'traveling') return r('travel', 'in quantum', 1);
   if (st === 'aligning') return r('align', 'aligning', 1);
-  if (st === 'cooldown') return r('cool', 'cooling down', null);
+  if (st === 'cooldown') return q.spool > 0 && q.spool < 1 ? r('spool', 'spooling ' + pc(q.spool) + '%', q.spool)
+    : q.calib > 0 && q.calib < 1 ? r('calib', 'calibrating ' + pc(q.calib) + '%', q.calib) : r('cool', 'cooling down', null);
   if (master != null && master !== 'nav') return null;
   if (!(q.spool >= 1)) return r('spool', 'spooling ' + pc(q.spool) + '%', q.spool || 0);
   if (!(q.calib > 0)) return r('target', 'spooled · line up a target', 1);

@@ -222,6 +222,7 @@ K2_CSS = r"""
 .em-r{background:linear-gradient(90deg,rgba(255,84,104,.18),rgba(255,84,104,.03));box-shadow:inset 2px 0 0 #ff5468}
 
 .k2k{font-size:10px;letter-spacing:.1em;padding:3px 7px;border:1px solid #2b7a55;color:#5be69a;background:rgba(91,230,154,.07);white-space:nowrap}
+.btn .qbar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(157,140,255,.14);border-radius:2px;overflow:hidden}.btn .qbar i{display:block;height:100%;width:0;background:#9d8cff}.btn.lit .qbar i{background:#5be69a}
 .k2k.air{letter-spacing:.06em;overflow:hidden}.k2k.off{border-color:#24414b;color:var(--mute);background:none}.k2k.a{border-color:#7a5a2b;color:#ffb347;background:rgba(255,179,71,.08)}
 .k2k.r{border-color:#ff5468;color:#ff5468;background:rgba(255,84,104,.12)}.k2k.b{border-color:#5bd1e6;color:#5bd1e6;background:rgba(91,209,230,.08)}
 .k2k.blink{animation:k2bl 1s infinite}@keyframes k2bl{50%{opacity:.35}}
@@ -231,7 +232,7 @@ K2_CSS = r"""
 #k2f{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.85fr) auto auto auto auto auto auto auto auto;gap:7px;padding:10px 12px 8px;align-content:space-between}
 #k2f .hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
 #k2f .chip{font-size:11px;letter-spacing:.12em;padding:2px 9px;border:1px solid var(--c);color:var(--c);font-weight:700;display:inline-flex;gap:5px;align-items:center}
-#k2f .chip svg.ic{width:13px;height:13px}#k2f .qrw{flex:1;min-width:0;text-align:right;margin:0 8px;overflow:hidden}#k2f .qr{display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.08em;color:#9d8cff;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}#k2f .qr.ready{color:#5be69a;font-weight:700}#k2f .qr.cool{color:var(--mute)}.k2vt.n{color:var(--dim)}
+#k2f .chip svg.ic{width:13px;height:13px}#k2f .qrw{flex:1;min-width:0;text-align:right;margin:0 8px;overflow:hidden}#k2f .qr{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;letter-spacing:.03em;color:#9d8cff;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}#k2f .qr.ready{color:#5be69a;font-weight:700}#k2f .qr.cool{color:var(--mute)}.k2vt.n{color:var(--dim)}
 .k2tape{position:relative;height:26px;border:1px solid #173a47;background:rgba(9,30,38,.55);overflow:hidden}
 .k2tape .tk{position:absolute;top:0;bottom:0;left:50%;will-change:transform}
 .k2tape .tk span{position:absolute;top:6px;font-size:11px;color:var(--dim);transform:translateX(-50%)}
@@ -424,9 +425,13 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  [['h2',f.h2,'c'],['qt',f.qt,'q']].forEach(([k,v,base])=>{const e=em[k]?(em[k]===2?'r':'a'):null;k2gs(el._gg[k],v,e||base);const row=el._gg[k].parentNode;row.classList.toggle('em',!!e);row.classList.toggle('em-a',e==='a');row.classList.toggle('em-r',e==='r');k2set(F[k==='h2'?'h2':'qtf'],v==null?'—':Math.round(v)+'%')});
  k2gs(el._gg.boost,b.reserves,b.critical?'a':'a');k2set(F.bst,b.reserves==null?'—':Math.round(b.reserves)+'%');
  k2FlightSlow(el)}
+/* the QUANTUM key shows what the drive is doing, between full redraws too */
+function k2QtKey(Q){document.querySelectorAll('[data-id="qt"]').forEach(b=>{if(PEND.qt)return;const s=b.querySelector('small'),i=b.querySelector('.qbar i');if(!s||!i)return;
+ k2set(s,Q?Q.txt.replace('spooled · ',''):BTN.qt.s);const w=(Q&&Q.frac!=null?Math.round(Q.frac*100):0)+'%';if(i.style.width!==w)i.style.width=w;b.classList.toggle('lit',!!Q&&Q.k==='ready')})}
 function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slowAt&&now-el._slowAt<240)return;el._slowAt=now;
  const m=k2M()||'—';const Q=qtReady(f.quantum,f.master),mh=`${ic(m==='SCM'?'i-scm':'i-nav','ic')}${m}`;if(F.mode.innerHTML!==mh)F.mode.innerHTML=mh;
  const qh=Q&&Q.k!=='travel'?`<span class="qr ${Q.k}">${ic('i-qt','ic')}${esc(Q.txt.replace('spooled · ',''))}</span>`:'';if(K2.last.qr!==qh){K2.last.qr=qh;F.qr.innerHTML=qh}
+ k2QtKey(Q);
  const H=(k,l,c)=>{const h=c==null?l:l+'<span class="ch">'+c+'</span>';if(K2.last[k]!==h){K2.last[k]=h;F[k].innerHTML=h}};
  const gd=f.gear,land=groundH(f.radarAlt)!=null;
  H('land',k2lab('i-gear','LAND'),(gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`)+((window.AS||{}).PROX==='maj'?'<span class="k2k a">PROX</span>':'')+(f.landed?'<span class="k2k">LANDED</span>':''));
@@ -443,7 +448,8 @@ function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slo
 /* environment: seated = cabin values + outside density. On foot the suit column shows the room or outside. */
 function k2Env(seated){const E=envData(),V=envVerdict(E)||['',''],cls=V[0],t=V[1];
  const air=E.breath,cab=`<span class="k2k ${air===false?'r':air?'':'off'}">${air==null?'AIR —':air?'AIR OK':'NO AIR'}</span><span class="k2v">${E.temp==null?'—':E.temp+' °C'}</span><span class="k2v">${E.press==null?'—':E.press.toFixed(2)+' atm'}</span>`;
- const vac=E.dens!=null&&E.dens<.05,out=E.dens==null?'—':vac?'vacuum':E.dens.toFixed(2)+' kg/m³';
+ /* the stream drops zeros: no density and no altitude next to other flight values is space */
+ const F=MODEL.flight,dn=E.dens==null&&F.alt==null&&F.speed!=null?0:E.dens,vac=dn!=null&&dn<.05,out=dn==null?'—':vac?'vacuum':dn.toFixed(2)+' kg/m³';
  const c=cls==='bad'?(vac&&air!==false?'a':'r'):cls?'a':'';
  return `<div class="k2s">${k2lab('v-air','CABIN')}<span class="ch">${cab}</span></div><div class="k2s">${k2lab('x-alt','OUTSIDE')}<span class="ch"><span class="k2v${vac?' a':''}">${out}</span></span></div>${c&&t?`<div class="k2vt ${c}">${esc(t)}</div>`:''}`}
 /* ---------- DEFENSE strip: hull plates, guns, shields total ---------- */
