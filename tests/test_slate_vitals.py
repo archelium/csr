@@ -105,8 +105,10 @@ class VitalsTests(unittest.TestCase):
         self.assertEqual(got, ["ok", "none", "vent", "rep", "unk", "ok", "none", "ok"])
 
     def test_air_text(self):
-        got = self.js("[V.airText('ok',true),V.airText('none',false),V.airText('vent',false,'0.42 atm')]")
-        self.assertEqual(got, [["CABIN AIR", "breathable"], ["NO AIR", "helmet on"], ["VENTING", "0.42 atm ↓"]])
+        got = self.js("[V.airText('ok',true),V.airText('none',false),V.airText('vent',false,'0.42 atm'),"
+                      "V.airText('none',false,'',true),V.airText('none',true,'',false)]")
+        self.assertEqual(got, [["CABIN AIR", "breathable"], ["NO AIR", ""], ["VENTING", "0.42 atm ↓"],
+                               ["NO AIR", "HELMET ON"], ["NO CABIN AIR", "HELMET REQUIRED"]])
 
 
     def test_suit_ahead(self):

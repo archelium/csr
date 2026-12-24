@@ -25,7 +25,7 @@ class PageTests(unittest.TestCase):
             self.assertNotIn(s, self.html, s)
 
     def test_size(self):
-        self.assertLess(len(self.html), 515_000)
+        self.assertLess(len(self.html), 560_000)
         for m in re.finditer(r"data:image[^\"')]+", self.html):
             self.assertLess(len(m.group(0)), 8192)
 

@@ -2043,7 +2043,7 @@ const RADC={bad:'#ff5468',warn:'#ffb347',low:'#eafcff',none:'#eafcff'};
 const radCol=X=>RADC[X.lv]||'#4f6f78',radZones=(a,b,c)=>[[0,1/3,a],[1/3,2/3,b],[2/3,1,c]];
 function radText(X){if(X.lv==null||X.lv==='none')return '';const r=fu(X.rate,X.rate<10?1:0)+' REM/s';
  if(!X.scrub)return `Radiation ${r} · suit rating unknown`;
- if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit full`:`Radiation ${r} · suit full in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r} · helmet on`;
+ if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit full`:`Radiation ${r} · suit full in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r}`+(helmState()===false?' · helmet required':helmState()?' · helmet on':'');
  return `Radiation ${r} · suit clears ${Math.round(X.scrub)}`}
 function radTick(){RADS=MODEL.live?radStep(RADS,MODEL.env.rad,suitRating().rad,Date.now()/1000):null;const X=radNow(),lv=X.lv||'none';
  if(lv!==RADWAS){if(MODEL.live&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
@@ -2460,6 +2460,8 @@ const GEARCAT={"cds_combat_light_legs_03_03_xenothreat":["FBL-8a Legs Justified"
 /* no name in CSR's data: say what it is, never the game's code name */
 function itemName(c){const N=MODEL.names||{},k=String(c).toLowerCase();if(N[k]||!/_/.test(k))return N[k]||String(c);
  const m=/undersuit(?!_helmet)|helmet|backpack|core|arms|legs|sniper|rifle|smg|lmg|shotgun|pistol|knife|gren|mag\b|multitool/.exec(k);return 'Unknown '+({core:'core armor',arms:'arm armor',legs:'leg armor',gren:'grenade',mag:'magazine',smg:'SMG',lmg:'LMG',multitool:'multi-tool'}[m&&m[0]]||m&&m[0]||'item')}
+/* helmet from the loadout: true, false, or null without any loadout (no log yet) */
+function helmState(){const L=LIVESET();return L.helmet?true:L.undersuit||L.core||L.arms||L.legs?false:null}
 function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];return c&&c!=='Default'?c:null},
  slots=re=>{const k=Object.keys(lo);return k.length?k.filter(x=>re.test(x)&&g(x)).length:null};
  const w={};[['Primary','wep_stocked_3'],['Secondary','wep_stocked_2']].forEach(([n,k])=>{const c=g(k);if(c)w[n]=[itemName(c),'']}); /* the game's own port names */
@@ -3001,7 +3003,8 @@ function applyModel(){const M=MODEL,f=M.flight;
    /* arrived where the stream names nothing: you are at the destination, '' when that isn't on the map */
    if(QT.at!=null&&!FIXNOW)HERE.name=QT.at;
    if(JSON.stringify(QT.cut)!==was)try{QT.cut?localStorage.setItem('k7qtcut',JSON.stringify(QT.cut)):localStorage.removeItem('k7qtcut')}catch(e){}}
-  const r=qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
+  /* a vehicle without a quantum drive has no route: the log's last route is another ship's */
+  const r=(MODEL.ship&&!((CAPS().sys||{}).qd||[]).length)?null:qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
   const q=$('#navQt');if(q)q.textContent=!r?'—':r.on==='set'?QTX:r.name+(r.eta!=null?' · '+fmtEta(r.eta):'')+(r.dist!=null?' · '+fmtDist(r.dist):'')+(r.surface?' · surface':'')}
  MHIST=(G.contracts||[]).filter(c=>c.status!=='active').reverse().map(c=>[c.name,MTMAP[(c.info||{}).type]||mtypeOf(c.name),c.status==='complete'?'Complete':c.status.charAt(0).toUpperCase()+c.status.slice(1),0,c.status==='complete'?(c.rep||0):0]);
  {const now=Date.now();needs.length=0;
@@ -3443,8 +3446,9 @@ function airKind(breath, press, rate) {
   if (rate > 0.08 && press < 0.98) return 'rep';
   return breath ? 'ok' : 'none';
 }
-function airText(kind, cabin, p) {
-  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'breathable'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', 'helmet on'],
+/* helm: true worn, false not worn, null loadout unknown (then nothing is said about it) */
+function airText(kind, cabin, p, helm) {
+  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'breathable'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', helm === true ? 'HELMET ON' : helm === false ? 'HELMET REQUIRED' : ''],
           vent: ['VENTING', (p || '') + ' ↓'], rep: ['REPRESSURISING', (p || '') + ' ↑'],
           unk: [cabin ? 'CABIN AIR' : 'AIR', '—']}[kind];
 }
@@ -3593,11 +3597,11 @@ function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().lengt
  const now=performance.now();let el=document.getElementById(id);
  if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);el.style.fontSize=Math.max(10,Math.min(15,mk.getBoundingClientRect().height*.55))+'px';
  const [k,rate,s]=airState(id,breath,press,now),P=press==null?'':press.toFixed(2)+' atm';
- const txt=airText(k,cabin,P);
- const html=`${AIR_I}<b>${txt[0]}</b><span>· ${txt[1]}</span><small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
+ const hm=helmState(),txt=airText(k,cabin,P,hm);
+ const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>· ${txt[1]}</span>`:''}<small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
  const cls='airband '+k;
  const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',cabin?'CABIN AIR LOST · HELMET ON':'NO AIR · HELMET ON')}}
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR LOST':'NO AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
   else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
