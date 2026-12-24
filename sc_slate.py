@@ -457,7 +457,7 @@ body.tabletmode{background:#02070a}
 #app.phone .phmain{display:flex!important;flex-direction:column;gap:6px}
 #moreSheet{position:absolute;left:8px;right:8px;bottom:62px;z-index:20;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#06141a;border:1px solid var(--c2)}
 .phglance{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:8px 10px}
-.phspd{display:flex;flex-direction:column}.phspd .big{font-size:40px}
+.phspd{display:flex;flex-direction:column}.phspd .big{font-size:40px}.phalt{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.phalt b{font-size:20px;color:var(--hi);font-weight:600}
 .phdef{display:flex;align-items:center;gap:6px}
 .msh{width:96px;height:96px}
 .phdv{display:grid;grid-template-columns:auto auto;gap:0 6px;align-items:baseline;font-size:18px;font-weight:700}
@@ -2628,7 +2628,7 @@ function phoneRender(){applyShip();
   :`<div class="phmap"><div class="phmhead"><button data-z="sys" class="${mapMode==='sys'?'on':''}">SYSTEM</button><button data-z="loc" class="${mapMode==='loc'?'on':''}">LOCAL</button><span class="phmsys">${SYSN[mapView]}</span><button class="phexp">${phMapBig?'CLOSE':'EXPAND'}</button></div><div class="phsvg">${$({loc:'#mapLoc',surf:'#mapSurf'}[mapMode]||'#mapSys').outerHTML.replace(/ id="map(Sys|Loc|Surf)"/,'').replace(/ style="[^"]*"/,'')}</div>${phMapBig?`<div class="phdist">${$('.mapwrap .dist').innerHTML}</div>`:''}${combat&&pinMap&&seat!=='foot'&&seat!=='eva'?'<button class="mapbtn phback" id="phDmgBack">DAMAGE</button>':''}</div>`;
  let glance='', deckIds=[];
  if(seat==='pilot'||seat==='gunner'){
-  const left=seat==='pilot'?`<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="unit">G ${$('#g').textContent.split(' /')[0]} · H₂ ${MODEL.flight.h2==null?'—':Math.round(MODEL.flight.h2)+'%'}</span></div>`
+  const left=seat==='pilot'?(()=>{const F=MODEL.flight,gh=groundH(F.radarAlt),f=v=>v==null?'—':Math.round(v).toLocaleString('en-US');return `<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="phalt"><b>${gh!=null?(gh<10?gh.toFixed(1):f(gh)):f(F.alt)}</b> m ${gh!=null?'GND':'SEA'}</span><span class="phalt"><b>${k2Vsi(F.vsi)}</b> m/s</span><span class="unit">H₂ ${F.h2==null?'—':Math.round(F.h2)+'%'}</span></div>`})()
    :`<div class="phspd"><span class="big" style="font-size:26px">${bigShip&&myTurretObj()?myTurretObj().n.toUpperCase():'TURRET'}</span><span class="unit">${weapons.length} guns · ${weapons.filter(w=>!(w[2]&&w[3])).length} not ready</span><span class="unit">${MODEL.cm.decoy??'—'} decoys · ${MODEL.cm.noise??'—'} noise</span></div>`;
   glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot!=null&&tot<60?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull!=null&&hull<70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights">${lights}</div>`;
  }else{

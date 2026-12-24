@@ -115,6 +115,18 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 ## [Unreleased]
 
 ### Added
+- **Low-value alerts in Kestrel.** A stat that runs low grows in its own slot and gets a chip in the
+  top bar. At critical a card pops up in the PINNED slot with the value and a rate or time left, two
+  cards at most. In combat hull and shields come first, food and water stay quiet.
+- **Systems knocked out.** When power groups drop out within 3 s of a hit, one SYSTEMS card lists them
+  and counts the seconds. The POWER row and the shield readout show it, the hologram gets violet arcs.
+  A guess: the game sends no distortion value.
+- **Hull on the hologram.** The ship goes amber under 75 %, red under 25 %, loses scan lines and
+  cracks along its surface as hull drops. Each hit flashes it and throws sparks.
+- **Radiation and blood drug level rows** on the suit column. Radiation grows into a tile at warn and
+  bad, with an estimated suit fill.
+- **Connection icon in the top bar.** It turns amber or red with the connection. Tap it for ping,
+  lost packets and server FPS.
 - **Connection panel on Kestrel's SYS page.** Ping, lost packets, server FPS and your own FPS, with a
   5-minute ping graph. It tells a slow server from a bad connection. Needs **Game Telemetry Debug
   Info** in the game options.
@@ -122,6 +134,15 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   long until the suit is full.
 
 ### Changed
+- **Kestrel redesign.** Speed, height and climb are bigger and easier to read. Speed has an arc with
+  the SCM, BST and NAV zones, height a ladder that brings the ship down under 500 m, climb chevrons.
+  Hull is a plate bar with its %. Each stat has its own icon and gauge. Lamp grids became rows that
+  list only what is off.
+- **On foot heart rate and health lead.** Oxygen is a small row until it runs low or drops without
+  air.
+- **Gunner view shows your guns first,** ready, not ready or down, then ship hull and shields.
+- **Shields off in NAV read SHIELDS OFF** instead of four red 0 %.
+- **Missile rack grid removed** from the combat view. The game sends no live missile count.
 - **Flight numbers update about 20 times a second,** up from 4. Speed, both heights, climb, G,
   heading, fuel, hull and shields. That's every update the game sends.
 - **Map distances follow you through quantum.** The planet and mission distances beside the
