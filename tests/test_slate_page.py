@@ -45,8 +45,13 @@ class PageTests(unittest.TestCase):
 
     def test_log_pages_and_empty_states(self):
         for i in ('id="page-msn"', 'id="page-feed"', 'id="page-nav"', 'id="page-ppl"',
-                  "No contracts yet", "No notices yet", "No ships destroyed nearby"):
+                  "NO ACTIVE CONTRACTS", "NO NOTICES", "NO SHIP LOSSES LOGGED"):
             self.assertIn(i, self.html, i)
+
+    def test_display_wording(self):
+        """status texts read like a cockpit display, not like chat"""
+        for s in ("look fine", "looks fine", "Nothing waiting", "you left it", "Safe without a helmet", "tap to stop"):
+            self.assertNotIn(s, self.html, s)
 
     def test_no_demo_stops_or_party(self):
         for s in ('Port Tressler<span class="r">', "ARC-L4 · 42 Gm", "42 min ago", "PARTY · 3", "1 near you</span>"):

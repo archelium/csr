@@ -59,8 +59,8 @@ class VitalsTests(unittest.TestCase):
         self.assertEqual(v(175)["cls"], "ok")
         self.assertEqual([v(175, loss=2)["link"], v(175, loss=6)["link"], v(175, ping=520)["link"]], ["warn", "bad", "bad"])
         self.assertEqual([v(175, sfps=12)["srv"], v(175, sfps=5)["srv"]], ["warn", "bad"])
-        self.assertIn("connection looks fine", v(175, sfps=5)["txt"])
-        self.assertIn("server itself runs fine", v(175, loss=6)["txt"])
+        self.assertIn("LINK NOMINAL", v(175, sfps=5)["txt"])
+        self.assertIn("SERVER NOMINAL", v(175, loss=6)["txt"])
 
     def test_crime_stat_changes(self):
         self.assertEqual(self.js("[[null,2],[0,0],[0,2],[3,1],[2,null]].map(a=>V.crimeStep(...a))"),
@@ -71,7 +71,7 @@ class VitalsTests(unittest.TestCase):
         self.assertEqual(self.js("[%d,%d,0,null,%d].map(e=>V.contractLeft(e,%d))" % (
             now + 3900000, now - 5000, 32247400707433, now)), [3900, 0, None, None, None])
         self.assertEqual(self.js("[3900,125,40,0,200000,null].map(V.leftText)"),
-                         ["1h 05m", "2m 05s", "40s", "time is up", "2 days", ""])
+                         ["1h 05m", "2m 05s", "40s", "EXPIRED", "2 days", ""])
         self.assertEqual(self.js("[[700,599],[599,500],[121,120],[800,100],[null,50]].map(a=>V.leftMark(...a))"),
                          [600, None, 120, 120, None])
 
@@ -88,8 +88,8 @@ class VitalsTests(unittest.TestCase):
              ["idle", 1, 1, "nav"], ["aligning", 1, 1, "nav"], ["traveling", 1, 1, "nav"], ["cooldown", None, None, "nav"],
              ["cooldown", 0.5, None, "nav"], ["cooldown", 1, 0.75, "nav"], ["cooldown", 1, 1, "nav"], ["off", None, None, "nav"]]
         got = self.js("%s.map(([state,spool,calib,m])=>{const r=V.qtReady({state,spool,calib},m);return r&&r.txt})" % json.dumps(q))
-        self.assertEqual(got, [None, "spooling 36%", "spooled · line up a target", "calibrating 24%", "ready to jump",
-                               "aligning", "in quantum", "cooling down", "spooling 50%", "calibrating 75%", "cooling down", None])
+        self.assertEqual(got, [None, "SPOOLING 36%", "SPOOLED · ALIGN TO TARGET", "CALIBRATING 24%", "READY TO JUMP",
+                               "ALIGNING", "IN QUANTUM", "COOLING DOWN", "SPOOLING 50%", "CALIBRATING 75%", "COOLING DOWN", None])
 
     def test_heart_bands(self):
         got = self.js("[30,49,50,99,100,139,140,169,170,210,99.4,null,NaN].map(b=>{const x=V.hrBand(b);return x&&x[2]})")
@@ -114,7 +114,7 @@ class VitalsTests(unittest.TestCase):
                       ".map(a=>V.suitAhead({body:'X',min:a[0],max:a[1]},{tmin:a[2],tmax:a[3]}))")
         self.assertEqual([g and (g["k"], g["over"], g["always"]) for g in got],
                          [("cold", 54, False), None, ("hot", 177, True), ("hot", 18, False), ("hot", 18, False)])
-        self.assertEqual(got[0]["text"], "X gets down to \u221284 °C, suit rated to \u221230 °C")
+        self.assertEqual(got[0]["text"], "X MIN \u221284 °C · SUIT LIMIT \u221230 °C")
         self.assertEqual(self.js("[V.suitAhead(null,{tmin:1,tmax:2}),V.suitAhead({body:'X',min:1,max:2},{tmin:null})]"),
                          [None, None])
         self.assertEqual(self.js("[V.nearGround(null,true),V.nearGround(500,false),V.nearGround(9000,false),"

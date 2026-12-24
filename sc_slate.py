@@ -118,7 +118,7 @@ function slateModel(payload, ship){
   const z = (v, has) => num(v) != null ? num(v) : has ? 0 : null;
   return {
     live: live,
-    wait: live ? '' : 'Waiting for the game',
+    wait: live ? '' : 'STANDBY · NO GAME LINK',
     seat: seat,
     seatName: loco === 'SEATED' ? seatName : null,
     opMode: loco === 'SEATED' && opm ? opm.toLowerCase() : null,
@@ -1463,7 +1463,7 @@ SLATE_BODY = r"""
       <div>
        <div class="unit">OXYGEN · EVA</div>
        <div class="o2big" id="o2v">—</div>
-       <div class="o2left">about <b id="o2t">—</b> left at this rate</div>
+       <div class="o2left">EST. <b id="o2t">—</b> REMAINING</div>
        <div class="unit" style="margin-top:4px" id="o2env"></div>
       </div>
      </div>
@@ -1486,7 +1486,7 @@ SLATE_BODY = r"""
     <div class="panel cut msncard" data-go="msn" style="cursor:pointer"></div>
     <div class="panel cut foot" data-go="ppl" style="cursor:pointer;grid-template-columns:1fr">
      <div class="ph">NEARBY</div>
-     <div id="mainNear"><div class="line unit">No ships destroyed nearby</div></div>
+     <div id="mainNear"><div class="line unit">NO SHIP LOSSES LOGGED</div></div>
     </div>
     <div class="panel cut seat envcard" data-go="you" style="cursor:pointer">
      <div class="ph">YOU<span class="r hrx">—</span></div>
@@ -1511,14 +1511,14 @@ SLATE_BODY = r"""
   <section class="page" id="page-sys">
    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <div class="panel cut">
-     <div class="ph">POWER<span class="r" id="pgNote">tap to switch</span></div>
+     <div class="ph">POWER<span class="r" id="pgNote">TAP · ON / OFF</span></div>
      <div class="deck" id="pgroups"></div>
-     <div class="unit" style="margin-top:10px">On or off per group. No pip levels in the game data.</div>
+     <div class="unit" style="margin-top:10px">ON / OFF PER GROUP · NO PIP DATA</div>
     </div>
     <div class="panel cut" id="cmPanel"></div>
    </div>
    <div class="panel cut list sysweap">
-    <div class="ph">WEAPONS<span class="r">live from telemetry</span></div>
+    <div class="ph">WEAPONS<span class="r">LIVE</span></div>
     <div id="wlist"></div>
    </div>
    <div class="panel cut syspanel">
@@ -1528,7 +1528,7 @@ SLATE_BODY = r"""
     <div id="netPanel"></div>
    </div>
    <div class="panel cut pilotonly setpanel">
-    <div class="ph">SETTINGS<span class="r">from the game · change them in game</span></div>
+    <div class="ph">SETTINGS<span class="r">READ ONLY</span></div>
     <div class="setgrid" id="setgrid"></div>
    </div>
   </section>
@@ -1542,7 +1542,7 @@ SLATE_BODY = r"""
   <!-- FEED -->
   <section class="page" id="page-feed">
    <div class="panel cut">
-    <div class="ph">ANSWER IN GAME<span class="r">closes itself when the log shows the answer</span></div>
+    <div class="ph">ANSWER IN GAME<span class="r">CLEARS ON RESPONSE</span></div>
     <div id="needFull"></div>
    </div>
    <div class="panel cut scrolls" style="flex:1;min-height:0;overflow:auto">
@@ -1557,7 +1557,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-nav">
    <div class="navgrid">
     <div class="panel cut mapp navmapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button></span><span class="r">tap a planet for LOCAL</span></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
      <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 30 440 310" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
     </div>
     <div class="navside">
@@ -1571,7 +1571,7 @@ SLATE_BODY = r"""
      <div class="panel cut list" id="navParty"></div>
           <div class="panel cut list">
       <div class="ph">LAST STOPS</div>
-      <div id="navStops"><div class="row unit">No places yet</div></div>
+      <div id="navStops"><div class="row unit">NO PLACES LOGGED</div></div>
      </div>
     </div>
    </div>
@@ -1585,7 +1585,7 @@ SLATE_BODY = r"""
    </div>
    <div class="panel cut list pplships scrolls" id="pplShips"></div>
    <div class="panel cut list">
-    <div class="ph">THIS SESSION<span class="r">from the game log</span></div>
+    <div class="ph">THIS SESSION<span class="r">SOURCE · GAME LOG</span></div>
     <div class="stiles pplsess"><div class="stile"><span class="sti"><svg class="ic"><use href="#i-kill"/></svg></span><span class="stl">SHIPS YOU DESTROYED</span><b id="pDst">—</b></div><div class="stile"><span class="sti"><svg class="ic"><use href="#i-skull"/></svg></span><span class="stl">LAST KILLED BY</span><b id="pDead">—</b></div><div class="stile"><span class="sti"><svg class="ic"><use href="#i-downed"/></svg></span><span class="stl">INCAPACITATED</span><b id="pDown">—</b></div></div>
    </div>
   </section>
@@ -1594,7 +1594,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-you">
    <div class="youtop">
     <div class="panel cut doll">
-     <div class="ph">LOADOUT · BODY<span class="r">gear from Game.log · injuries from HUD notices</span></div>
+     <div class="ph">LOADOUT · BODY<span class="r">SOURCE · GAME LOG, HUD</span></div>
      <div class="dollgrid">
       <div class="slots left" id="slotsL"></div>
       <div class="dollfig" id="dollFig"></div>
@@ -1626,7 +1626,7 @@ SLATE_BODY = r"""
  </aside>
 </div>
 
-<div id="waitPanel" class="waitp"><b>Waiting for the game</b><span>Start Star Citizen with telemetry on. This page updates by itself.</span></div>
+<div id="waitPanel" class="waitp"><b>STANDBY · NO GAME LINK</b><span>Start Star Citizen with Game Telemetry on.</span></div>
 """
 
 SLATE_JS = r"""
@@ -1760,7 +1760,7 @@ function gunsInner(){
    :S.pilot.length?`<div class="dgl"><span class="dgn">PILOT GUNS</span><b>${rd}/${weapons.length}</b>${dots}<span class="unit dgx">${CM.decoy} decoys · ${CM.noise} noise</span></div>`
    :`<div class="dgl"><span class="dgn">YOUR SEAT</span><span class="dgu">pilot · no guns · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`;
   return mine+`<div class="dgl dgship"><span class="unit">${S.short} · ${S.pilot.length?'pilot guns + ':''}${S.turrets.length} turrets · ${tot} guns${S.pdc?` · ${S.pdc} point defense`:''} · other seats not live</span></div>`}
- if(!weapons.length)return `<div class="dgl"><span class="dgn">GUNS</span><span class="dgu">none on this ship</span><span class="unit dgx">${SH().caps.mining?'mining laser not in telemetry':SH().caps.salvage?'salvage heads not in telemetry':''}</span></div>`;
+ if(!weapons.length)return `<div class="dgl"><span class="dgn">GUNS</span><span class="dgu">none on this ship</span><span class="unit dgx">${SH().caps.mining?'MINING LASER · NO DATA':SH().caps.salvage?'SALVAGE HEADS · NO DATA':''}</span></div>`;
  const n=weapons.length, rd=weapons.filter(w=>w[2]&&w[3]).length, up=weapons.filter(w=>!w[2]).length;
  return `<div class="dgl"><span class="dgn">GUNS</span><b>${rd}/${n}</b><span class="gdots">${weapons.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'} ${w[4]?'':'nog'}" title="${esc(w[0])} ${w[1]}"></i>`).join('')}</span>${up?`<span class="dgu">${up} off</span>`:''}<span class="unit dgx">${FIREGROUP} · gimbals ${WSET.gimbals?'locked':'free'}${WSET.stagger?' · staggered':''} · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`}
 
@@ -1777,7 +1777,7 @@ function sys(){settings();
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
  $('#pgroups').style.gridTemplateColumns=`repeat(${ids.length},1fr)`;
  $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<button class="btn cut ${PGON[id]?'lit':''} ${pilotSeat?'':'ro'}" data-g="${id}">${ic(g.i)}${g.l}<small>${PGON[id]?'on':'off'}</small></button>`}).join('');
- $('#pgNote').textContent='from the game';
+ $('#pgNote').textContent='LIVE';
 
  // countermeasures: only the launcher types this ship carries
  const cm=$('#cmPanel'); if(cm){
@@ -1807,18 +1807,18 @@ function sys(){settings();
  $('#sysgrid').innerHTML=T.map(s=>{const st=s[2]?s[3]:'off',lab={ok:'OK',min:'WARNING',maj:'CRITICAL',off:'OFF',nd:'NO DATA'}[st];
   return `<div class="sys cut st-${st} ${st==='maj'?'warnmaj':st==='min'?'warnmin':''}" data-sys="${s[5]}"><div class="top">${ic(s[0],'ic sm')}<span class="nm">${s[1]}</span><span class="st ${st}">${lab}</span></div><div class="part" title="${esc(s[4])}">${esc(s[4])}</div></div>`}).join('');
  const none=[!(Y.qd&&Y.qd.length)?'quantum drive':'',!(Y.shield&&Y.shield.length)?'shields':'',!hasGuns?'guns':'',!(Y.decoy||Y.noise)?'countermeasures':''].filter(Boolean);
- $('#sysNote').textContent=(none.length?'No '+none.join(', ')+' on this ship. ':'')+'No HP per part. The game sends on or off and a warning level per system.';
- const SS=SH(), wph=$('#wlist').previousElementSibling; if(wph)wph.innerHTML=bigShip?`WEAPONS · ${SS.short}<span class="r">your seat live · rest from ship data</span>`:`WEAPONS · ${SS.short}<span class="r">live from telemetry</span>`;
+ $('#sysNote').textContent=(none.length?'No '+none.join(', ')+' on this ship. ':'')+'SUBSYSTEM HP · NO DATA';
+ const SS=SH(), wph=$('#wlist').previousElementSibling; if(wph)wph.innerHTML=bigShip?`WEAPONS · ${SS.short}<span class="r">your seat live · rest from ship data</span>`:`WEAPONS · ${SS.short}<span class="r">LIVE</span>`;
  const live=w=>`<div class="row sub"><span class="dot ${w[2]?(w[3]?'':'a'):'m'}"></span>${w[0]} <span class="tag">${w[1]}</span><span class="r">${w[2]?(w[3]?'ready':'not ready'):'unpowered'}</span></div>`;
  if(bigShip){const mt=myTurret(), pilotMe=!mt&&seat==='pilot';
-  const pilotRow=SS.pilot.length?`<div class="row tgrp ${pilotMe?'me':''}"><span class="dot ${pilotMe?'':'m'}"></span>${pilotMe?'<b>Pilot guns</b>':'Pilot guns'} <span class="tag">${SS.pilot.length} × ${SS.pilot[0][0].replace(KW,'')} ${SS.pilot[0][1]}</span><span class="r">${pilotMe?'your seat · live':'not live'}</span></div>`+(pilotMe?SS.pilot.map(live).join(''):'')
+  const pilotRow=SS.pilot.length?`<div class="row tgrp ${pilotMe?'me':''}"><span class="dot ${pilotMe?'':'m'}"></span>${pilotMe?'<b>Pilot guns</b>':'Pilot guns'} <span class="tag">${SS.pilot.length} × ${SS.pilot[0][0].replace(KW,'')} ${SS.pilot[0][1]}</span><span class="r">${pilotMe?'YOUR SEAT · LIVE':'NO DATA'}</span></div>`+(pilotMe?SS.pilot.map(live).join(''):'')
    :`<div class="row tgrp"><span class="dot m"></span>Pilot seat <span class="tag">${SS.turrets.some(pilotTur)?'fires the slaved turret':'no guns'}</span><span class="r">${pilotMe?'your seat':''}</span></div>`;
-  $('#wlist').innerHTML=pilotRow+(SS.missiles?`<div class="row tgrp"><span class="dot m"></span>Missiles <span class="tag">${SS.missiles} · ship data</span><span class="r">not in telemetry</span></div>`:'')+
+  $('#wlist').innerHTML=pilotRow+(SS.missiles?`<div class="row tgrp"><span class="dot m"></span>Missiles <span class="tag">${SS.missiles} · ship data</span><span class="r">NO DATA</span></div>`:'')+
    SS.turrets.map(t=>t.id===mt||(pilotMe&&pilotTur(t))?`<div class="row tgrp me"><span class="dot"></span><b>${t.n}</b> <span class="tag">${t.id===mt?'your seat':'slaved to you'}</span><span class="r">live</span></div>`+(t.id===mt?weapons:tg(t)).map(live).join('')
     :`<div class="row tgrp"><span class="dot m"></span>${t.n} <span class="tag">${t.kind==='r'?(t.ctl==='both'?'remote · pilot-slaved · ':t.ctl==='pilot'?'remote · pilot · ':'remote · '):t.kind==='x'?'missile · ':''}${t.kind==='x'?t.mounts+' × '+gunLabel(t):tLabel(t)}</span><span class="r">not live</span></div>`).join('')+
-   (SS.pdc?`<div class="row tgrp"><span class="dot m"></span>Point defense <span class="tag">${SS.pdc} × automatic</span><span class="r">not in telemetry</span></div>`:'');
+   (SS.pdc?`<div class="row tgrp"><span class="dot m"></span>Point defense <span class="tag">${SS.pdc} × automatic</span><span class="r">NO DATA</span></div>`:'');
  }else
- if(!weapons.length)$('#wlist').innerHTML=`<div class="row unit">No guns on this ship.${SH().caps.mining?' Mining laser state is not in telemetry.':SH().caps.salvage?' Salvage head state is not in telemetry.':''}</div>`;else
+ if(!weapons.length)$('#wlist').innerHTML=`<div class="row unit">NO WEAPONS FITTED${SH().caps.mining?' MINING LASER · NO DATA':SH().caps.salvage?' SALVAGE HEADS · NO DATA':''}</div>`;else
  {const grp={};weapons.forEach(w=>{const k=w[0]+'|'+w[1];(grp[k]=grp[k]||{n:w[0],s:w[1],g:[]}).g.push(w)});
   $('#wlist').innerHTML=Object.values(grp).map(x=>{const rd=x.g.filter(w=>w[2]&&w[3]).length,off=x.g.filter(w=>!w[2]).length,ch=x.g.length-rd-off;
    return `<div class="row"><span class="dot ${off?'m':ch?'a':''}"></span>${x.g.length>1?x.g.length+' × ':''}${x.n} <span class="tag">${x.s}</span><span class="gdots">${x.g.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'}"></i>`).join('')}</span><span class="r">${[rd?rd+' ready':'',ch?ch+' charging':'',off?off+' off':''].filter(Boolean).join(' · ')}</span></div>`}).join('')}
@@ -1864,10 +1864,10 @@ function threat(){
  app.classList.toggle('gunner',seat==='gunner');
  app.classList.toggle('eva',seat==='eva');
  const place=placeNow()||'', zone=G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
- const yw=$('#youWhere'); if(yw)yw.textContent=seat==='eva'?'EVA · outside the '+(SH().short||'ship'):'on foot'+(place?' · '+place:'');
+ const yw=$('#youWhere'); if(yw)yw.textContent=seat==='eva'?'EVA · '+(SH().short||'ship'):'on foot'+(place?' · '+place:'');
  const gw=$('#gunWhere'); if(gw)gw.textContent=SH().short+(myTurretObj()?' · '+myTurretObj().n.toLowerCase()+' turret':'');
- const lt=$('#lsTitle'); if(lt){lt.textContent=SH().short||'—';$('#lsFull').textContent=SH().full;const hideFull=!SH().full||SH().full.endsWith(SH().short)&&SH().full.length-SH().short.length<8;$('#lsFull').style.display=hideFull?'none':'';$('#lsSep').style.display=hideFull?'none':'';$('#lsWhere').textContent=seat==='eva'?'you left it':'last ship'}
- const lsr=document.querySelector('.lastship .ph .r'); if(lsr)lsr.textContent=LASTSHIP.t?'as of '+new Date(LASTSHIP.t).toTimeString().slice(0,5)+(LASTSHIP.restored?'':' · you left the '+(lastSeat==='gunner'?'gunner':'pilot')+' seat'):'None yet';
+ const lt=$('#lsTitle'); if(lt){lt.textContent=SH().short||'—';$('#lsFull').textContent=SH().full;const hideFull=!SH().full||SH().full.endsWith(SH().short)&&SH().full.length-SH().short.length<8;$('#lsFull').style.display=hideFull?'none':'';$('#lsSep').style.display=hideFull?'none':'';$('#lsWhere').textContent=seat==='eva'?'last ship':'last ship'}
+ const lsr=document.querySelector('.lastship .ph .r'); if(lsr)lsr.textContent=LASTSHIP.t?'as of '+new Date(LASTSHIP.t).toTimeString().slice(0,5)+(LASTSHIP.restored?'':' · LEFT '+(lastSeat==='gunner'?'GUNNER':'PILOT')+' SEAT'):'NO DATA';
  const zt=$('#zoneTxt'); if(zt){zt.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'';zt.className=G.armistice?'zoneA':'zoneU'}
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
@@ -1910,7 +1910,7 @@ function ann(){
 function shieldCol(p){return p<30?'#ff5468':p<60?'#ffb347':'#5bd1e6'}
 const GUNSPOTS=[[84,110],[156,110],[95,104],[145,104],[114,80],[126,80],[100,112],[140,112]];
 /* outline per ship: fighter / hauler / capital shape scaled to the ship's length and width.
-   Stand-in until real outlines come from the game models. */
+   Stand-in until real outlines come GAME MODELs. */
 const TPL={
  fighter:{body:[[0,0],[.14,.16],[.18,.5],[.16,.9],[.1,1],[-.1,1],[-.16,.9],[-.18,.5],[-.14,.16]],wing:[[.17,.4],[1,.72],[.97,.83],[.17,.8]],nose:[[0,0],[.08,.13],[-.08,.13]],core:.72},
  hauler:{body:[[0,0],[.3,.05],[.52,.18],[.58,.85],[.48,1],[-.48,1],[-.58,.85],[-.52,.18],[-.3,.05]],wing:[[.58,.34],[1,.4],[1,.78],[.58,.84]],nose:[[0,.02],[.2,.1],[-.2,.1]],core:.7},
@@ -1976,7 +1976,7 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
 function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipGeo(shipK),U=G.u,gs=G.guns;const lt0=$('#layoutTag');if(lt0)lt0.textContent='';
  if(bigShip){const S=SH(), mt=myTurret(), pilotMe=!mt&&seat==='pilot';
   const pg=S.pilot.map((w,i)=>{const[x,y]=gs[i]||G.ref(...GUNSPOTS[i%GUNSPOTS.length]),st=pilotMe?(!w[2]?'off':w[3]?'rdy':'chg'):'crew';
-   return `<rect class="gm ${st}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>Pilot gun · ${esc(w[0])} ${w[1]}${pilotMe?'':' · not live'}</title></rect>`}).join('');
+   return `<rect class="gm ${st}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>Pilot gun · ${esc(w[0])} ${w[1]}${pilotMe?'':' · NO DATA'}</title></rect>`}).join('');
   const P=placeAll(shipK), cand=candidates(), picked=!!turretPick[shipK];
   const pdcs=Array.from({length:S.pdc||0},(_,i)=>{const[x,y]=G.ref(120+(i%2?7:-7),58+i*(92/Math.max(1,S.pdc)));return `<circle class="pdc" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${1.6*U}"><title>Point defense · automatic · not in telemetry</title></circle>`}).join('');
   g.innerHTML=pg+pdcs+S.turrets.map(t=>{const{xy:[x0,y0],under}=P[t.id],[x,y]=G.turXY(t.id)||G.ref(x0,y0),me=t.id===mt,maybe=!picked&&cand.length>1&&cand.includes(t);
@@ -1985,9 +1985,9 @@ function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipG
    const r6=6*U,r5=5*U,shape=t.kind==='r'?`<path d="M${x} ${y-r6} L${x+r6} ${y} L${x} ${y+r6} L${x-r6} ${y}Z"/>`:t.kind==='x'?`<path d="M${x} ${y-r6} L${x+r6} ${y+r5} L${x-r6} ${y+r5}Z"/>`:`<circle cx="${x}" cy="${y}" r="${r5}"/>`;
    return `<g class="tm ${st} ${under?'under':''}" data-tpick="${t.id}" style="cursor:pointer">${shape}${st!=='crew'&&st!=='cand'?`<circle class="tmr" cx="${x}" cy="${y}" r="${9.5*U}"/>`:''}<title>${t.n} · ${t.kind==='r'?(t.ctl==='both'?'remote · pilot, or a gunner':t.ctl==='pilot'?'remote · pilot':'remote · gunner'):t.kind==='x'?'missile':t.kind==='u'?'turret':'manned'} · ${t.kind==='x'?t.mounts+' × '+t.gn:tLabel(t)}${under?' · underside':''}</title></g>`}).join('');
   g.querySelectorAll('[data-tpick]').forEach(e=>e.onclick=()=>{if(seat!=='gunner'||(SH().turrets.find(x=>x.id===e.dataset.tpick)||{}).ctl==='pilot')return;turretPick[shipK]=e.dataset.tpick;render()});
-  const lt=$('#layoutTag'); if(lt)lt.textContent=G.real?'from the game model':LAYOUT[shipK]?'hand-made layout':'layout from turret names';
+  const lt=$('#layoutTag'); if(lt)lt.textContent=G.real?'GAME MODEL':LAYOUT[shipK]?'SCHEMATIC':'APPROX. LAYOUT';
   return}
- const lt2=$('#layoutTag'); if(lt2)lt2.textContent=G.real?'from the game model':'shape from ship size';
+ const lt2=$('#layoutTag'); if(lt2)lt2.textContent=G.real?'GAME MODEL':'APPROX. SHAPE';
  g.innerHTML=weapons.map((w,i)=>{const[x,y,und]=gs[i]||G.ref(...GUNSPOTS[i%GUNSPOTS.length]),st=!w[2]?'off':w[3]?'rdy':'chg';
   return `<rect class="gm ${st}${und?' under':''}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>${esc(w[0])} ${w[1]} · ${st==='off'?'unpowered':st==='rdy'?'ready':'not ready'}</title></rect>`}).join('')}
 /* damaged parts only, under the ship (T annunciators, shields, hull, weapons) */
@@ -2028,14 +2028,14 @@ function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{
  const ports=(SDIM[shipK]||[])[3]||[],mt=myTurretObj&&myTurretObj(),w=weapons||[];
  const mount=i=>mt?mt.n.toLowerCase():(ports[i]||'').replace(/^(weapon|gun)s?_?/,'').replace(/_/g,' ').replace(/\b(class\d|s\d)\b/g,'').trim()||'mount';
  const tile=(x,i)=>{const st=!x[2]?'off':x[3]?'rdy':'chg';return `<div class="gun ${st}"><b>${x[1]||''}</b><span>${esc(x[0])}<small>${esc(mount(i))}</small></span><i>${st==='rdy'?'READY':st==='chg'?'CHARGING':'OFF'}</i></div>`};
- let wl='';if(!w.length)wl=`<div class="unit">${seat==='pilot'&&bigShip?'Pilot seat · no guns. Turrets are crewed.':'No guns on this seat.'}</div>`;
+ let wl='';if(!w.length)wl=`<div class="unit">${seat==='pilot'&&bigShip?'NO PILOT WEAPONS · TURRETS CREWED':'NO WEAPONS AT THIS SEAT'}</div>`;
  else if(w.length<=6)wl=w.map(tile).join('');
  else{const g={};w.forEach(x=>{const k=x[0]+'|'+x[1];(g[k]=g[k]||{x,n:0,r:0}).n++;if(x[2]&&x[3])g[k].r++});wl=Object.values(g).map(({x,n,r})=>`<div class="gun ${r===n?'rdy':'chg'}"><b>${x[1]||''}</b><span>${n} × ${esc(x[0])}<small>${r} ready</small></span><i>${r===n?'READY':r+'/'+n}</i></div>`).join('')}
  $('#cWpn').innerHTML=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
  const ms=S.missiles||0;
  $('#cCm').innerHTML=`<div class="sub">COUNTERMEASURES</div><div class="cmx"><span>DECOY</span><b>${CM.decoy??'—'}</b></div><div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<8?'lo':''}">${CM.noise??'—'}</b></div>`
   +'';/* missile racks: no live count in the data, dropped */
- $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span${x.mine?' class="mine"':''}><b>${esc(x.killer||'Unknown')}</b> destroyed ${x.mine?'<em>your</em>':'a'} ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>No ships destroyed nearby</span>');
+ $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span${x.mine?' class="mine"':''}><b>${esc(x.killer||'Unknown')}</b> destroyed ${x.mine?'<em>your</em>':'a'} ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>NO SHIP LOSSES LOGGED</span>');
  cviewHead()}
 function defense(){
  let bubble=((SH().caps||{}).sys||{}).faces!=='Quadrant';
@@ -2092,9 +2092,9 @@ function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODE
  if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
 function netUsual(){return NETH.length<20?null:median(NETH.map(n=>n.ping).filter(v=>v!=null))}
 function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
- if(!N){el.innerHTML=`<div class="ph">CONNECTION</div><div class="unit">${MODEL.live?'Turn on Game Telemetry Debug Info in the game options. It sits next to Game Telemetry.':'Waiting for the game'}</div>`;return}
+ if(!N){el.innerHTML=`<div class="ph">CONNECTION</div><div class="unit">${MODEL.live?'ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS':'STANDBY · NO GAME LINK'}</div>`;return}
  const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard;
- const V=netVerdict(N,netUsual())||{cls:'',txt:'No network numbers yet',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
+ const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
  const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
  const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
  el.innerHTML=`<div class="ph">CONNECTION</div><div class="envv ${V.cls}">${V.txt}</div>
@@ -2105,18 +2105,18 @@ function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e
 function envVerdict(E){const R=suitRating(true);
  /* in a seat the game reports the cabin: judge the outside by the ship's air density only */
  if(MODEL.env.cabin){const X=radNow();if(X.lv==='bad'||X.lv==='warn')return [X.lv,radText(X).replace('Radiation','Cabin radiation')];
-  if(E.dens!=null&&E.dens<0.05)return ['bad','Vacuum outside · helmet on before you leave'];
+  if(E.dens!=null&&E.dens<0.05)return ['bad','EXTERIOR VACUUM · HELMET REQUIRED'];
   {const A=suitAhead(MODEL.env.body,suitRating());if(A&&nearGround(groundH(MODEL.flight.radarAlt),MODEL.flight.landed))return ['warn',A.text]}
-  return ['',E.dens==null?'Cabin readings · outside unknown':'Atmosphere outside · check it on foot']}
+  return ['',E.dens==null?'CABIN DATA ONLY · EXTERIOR UNKNOWN':'EXTERIOR ATMOSPHERE · BREATHABILITY UNKNOWN']}
  {const X=radNow();if(X.lv==='bad')return ['bad',radText(X)]}
- if(E.breath==null&&E.dens==null&&E.press==null&&E.temp==null)return ['','No outside readings'];
- if(E.breath===false||(E.dens!=null&&E.dens<0.05))return ['bad',E.dens!=null&&E.dens<0.05?'Vacuum outside · keep your helmet on':'No breathable air · keep your helmet on'];
- if(E.press!=null&&E.press<0.5)return ['bad','Low pressure · keep your helmet on'];
- if(E.temp!=null&&R.tmin!=null&&E.temp<R.tmin)return ['warn',`Too cold without a helmet · ${E.temp} °C, suit ${R.tmin} °C`];
- if(E.temp!=null&&R.tmax!=null&&E.temp>R.tmax)return ['warn',`Too hot without a helmet · ${E.temp} °C, suit ${R.tmax} °C`];
+ if(E.breath==null&&E.dens==null&&E.press==null&&E.temp==null)return ['','NO ENVIRONMENT DATA'];
+ if(E.breath===false||(E.dens!=null&&E.dens<0.05))return ['bad',E.dens!=null&&E.dens<0.05?'VACUUM · HELMET REQUIRED':'AIR NOT BREATHABLE · HELMET REQUIRED'];
+ if(E.press!=null&&E.press<0.5)return ['bad','LOW PRESSURE · HELMET REQUIRED'];
+ if(E.temp!=null&&R.tmin!=null&&E.temp<R.tmin)return ['warn',`LOW TEMP ${E.temp} °C · HELMET REQUIRED`];
+ if(E.temp!=null&&R.tmax!=null&&E.temp>R.tmax)return ['warn',`HIGH TEMP ${E.temp} °C · HELMET REQUIRED`];
  {const X=radNow();if(X.lv==='warn')return ['warn',radText(X)]}
  /* air and pressure are fine; temperature can only be judged against a known suit rating */
- return R.tmin==null||E.temp==null?['ok','Breathable air · suit rating unknown']:['ok','Safe without a helmet']}
+ return R.tmin==null||E.temp==null?['ok','AIR BREATHABLE · SUIT RATING UNKNOWN']:['ok','HELMET NOT REQUIRED']}
 const radCls=()=>{const l=radNow().lv;return l==='bad'||l==='warn'?l:''};
 function envCard(){const E=envData(),[cls,txt]=envVerdict(E),R=suitRating(true),v=$('#envVerdict'),g=$('#envGrid');
  if(v){v.className='envv '+cls;v.textContent=txt}
@@ -2223,11 +2223,11 @@ function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id)
  if(P)cls+=' p-'+P.ph;
  if(b.kind==='tog'){const on=STATE[b.st];if(on)cls+=' lit';sub=ps||(on==null?'—':on?b.on:b.off);return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
  if(b.kind==='guard'){
-  if(b.id==='destr'&&SD)return `<button class="btn cut guard sdact" data-id="destr">${ic(b.icon)}<span class="bl">CANCEL</span><small>${sdLeft()} s · tap to stop</small></button>`;
+  if(b.id==='destr'&&SD)return `<button class="btn cut guard sdact" data-id="destr">${ic(b.icon)}<span class="bl">CANCEL</span><small>${sdLeft()} s · TAP TO CANCEL</small></button>`;
   const open=COVER.id===b.id&&Date.now()<COVER.until;
   cls+=' guard'+(open?' open':'');
-  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${open?'CONFIRM':b.l}</span><small>${esc(ps||(open?'tap again · '+b.l.toLowerCase():b.id==='destr'?`cover · ${(CAPS().sys||{}).selfDestruct} s timer`:'cover · tap to open'))}</small></button>`}
- else if(b.id==='qt'){const Q=MODEL.live?qtReady(MODEL.flight.quantum,MODEL.flight.master):null;sub=ps||(Q?Q.txt.replace('spooled · ',''):b.s);
+  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${open?'CONFIRM':b.l}</span><small>${esc(ps||(open?'TAP TO CONFIRM':b.id==='destr'?`cover · ${(CAPS().sys||{}).selfDestruct} s timer`:'cover · tap to open'))}</small></button>`}
+ else if(b.id==='qt'){const Q=MODEL.live?qtReady(MODEL.flight.quantum,MODEL.flight.master):null;sub=ps||(Q?Q.txt.replace('SPOOLED · ',''):b.s);
   return `<button class="${cls}${Q&&Q.k==='ready'?' lit':''}" data-id="qt">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small><i class="qbar"><i class="s" style="width:${Math.round(((MODEL.flight.quantum||{}).spool||0)*100)}%"></i><i class="c" style="width:${Math.round(((MODEL.flight.quantum||{}).calib||0)*100)}%"></i></i></button>`}
  else sub=ps||b.s||'';
  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
@@ -2295,28 +2295,28 @@ function sdBar(){let el=$('#sdBar'),fl=$('#sdFlash');
  const left=sdLeft();if(SD&&left<=0)SD=null;
  if(!SD){if(el)el.remove();if(fl)fl.remove();deckRedraw();return}
  if(!fl){fl=document.createElement('div');fl.id='sdFlash';fl.className='sdflash';document.body.appendChild(fl)}
- {const k=document.querySelector('#deck [data-id="destr"] small');if(k)k.textContent=left+' s · tap to stop'}
+ {const k=document.querySelector('#deck [data-id="destr"] small');if(k)k.textContent=left+' s · TAP TO CANCEL'}
  if(!el){el=document.createElement('div');el.id='sdBar';el.className='sdbar';document.body.appendChild(el)}
  el.innerHTML=`<span>SELF-DESTRUCT</span><b>${left} s</b><button class="btn cut sdbtn" data-sd="1">CANCEL<small>tap</small></button>`;
  el.querySelector('[data-sd]').onclick=()=>sdCancel()}
 function sdCancel(){if(!SD)return;const was=SD;SD=null;sdBar();deckRedraw();
  fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'v_self_destruct'})})
-  .then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){SD=was;sdBar();toast('i-bell','tip','Cancel not sent. Cancel in game.',true)}})}
+  .then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){SD=was;sdBar();toast('i-bell','tip','CANCEL FAILED · CANCEL IN GAME',true)}})}
 setInterval(()=>{if(SD||$('#sdFlash'))sdBar()},250);
 /* auto-ping: tapping AUTO cycles off, every 3 s, 2 s, 1 s. Presses PING while you sit in the pilot seat and this page is open.
    Off when you leave the seat, the stream stops or after 10 min. The game's own ping
    cooldown still applies, and pinging shows your position. */
 const AP_STEPS=[3000,2000,1000],AP_MAX=600000;
 function autoPing(on,why){AP.on=on;if(on){AP.until=Date.now()+AP_MAX;AP.next=Date.now()}
- else if(why)toast('i-ping','tip','Auto-ping off · '+why);deckRedraw()}
+ else if(why)toast('i-ping','tip','AUTO PING OFF · '+why);deckRedraw()}
 /* off -> 3 s -> 2 s -> 1 s -> off */
 function autoPingStep(){if(!AP.on){AP.every=AP_STEPS[0];autoPing(true);return}
  const i=AP_STEPS.indexOf(AP.every);if(i<0||i===AP_STEPS.length-1){autoPing(false);return}
  AP.every=AP_STEPS[i+1];AP.next=Math.min(AP.next,Date.now()+AP.every);deckRedraw()}
 setInterval(()=>{if(!AP.on)return;const now=Date.now();
- if(seat!=='pilot')return autoPing(false,'left the seat');
- if(!MODEL.live)return autoPing(false,'no game');
- if(now>AP.until)return autoPing(false,'10 min');
+ if(seat!=='pilot')return autoPing(false,'SEAT EMPTY');
+ if(!MODEL.live)return autoPing(false,'NO GAME LINK');
+ if(now>AP.until)return autoPing(false,'10 MIN LIMIT');
  if(now>=AP.next){AP.next=now+AP.every;press('ping')}
  const k=document.querySelector('#deck [data-auto]');if(k){const sm=k.querySelector('small');if(sm)sm.textContent=apLabel()}},100);
 function apLabel(){return AP.on?'every '+AP.every/1000+' s':'off'}
@@ -2330,7 +2330,7 @@ function bellHtml(){const n=needs.filter(x=>!x.done).length+unread;return `<butt
 const KA_MP4='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMybW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAl10cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHVbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABgG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUBzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MS4zMy4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMAEDxYuSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAqAAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAEAAAgAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAEAAAAAQAAACRzdHN6AAAAAAAAAAAAAAAEAAACgwAAAAoAAAAKAAAACQAAABRzdGNvAAAAAAAAAAEAAANiAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS45LjEwNwAAAAhmcmVlAAACqG1kYXQAAAJwBgX//2zcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMjA0IDM3MzY5N2IgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDI1IC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MTExIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0yIHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAC2WIhAU8mKAAP7+AAAAABkGaOAp6gAAAAAZBmlQCnqAAAAAFQZpgEvU=',KA_WEBM='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIrEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIV7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuOS4xMDdXQYxMYXZmNjEuOS4xMDdEiYhAn0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WI0ljdNRy+CE6cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QdzWUA4JCwgRC6gRCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjkuMTA3c3PWY8CLY8WI0ljdNRy+CE5nyKFFo4dFTkNPREVSRIeUTGF2YzYxLjMzLjEwMiBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwMDAwMDAwMAAfQ7Z17eeBAKOjgQAAgBACAJ0BKhAAEAAARwiFhYiFhIgCAgAMDWAA/v+rUICjlYEB9ACxAQABEBAAGAAYWC/0AAgAAKOVgQPoALEBAAEQEAAYABhYL/QACAAAo5WBBdwAsQEAARAQABgAGFgv9AAIAAAcU7trkbuPs4EAt4r3gQHxggGj8IED';
 const SCR={on:false,lock:null,vid:null,how:''};
 const STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
-function scrHtml(){const t=!SCR.on?'Fullscreen, screen stays on':SCR.how==='blocked'?'Screen stays on: blocked by the browser. Tap to retry.'
+function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='blocked'?'DISPLAY LOCK BLOCKED BY BROWSER · TAP TO RETRY'
   :fsCan()&&!fsEl()?`Screen stays on (${SCR.how||'starting'}). Tap for fullscreen.`:`Screen stays on (${SCR.how||'starting'}). Tap to release.`;
  return `<button class="bell scr ${SCR.on?'on':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
 function scrSync(){const b=$('#scrBtn');if(b)b.outerHTML=scrHtml()}
@@ -2368,7 +2368,7 @@ function threatBell(){const b=document.querySelector('#bellBtn');if(b)b.outerHTM
 function bellRender(){let p=document.querySelector('#bellPanel');if(!bellOpen){if(p)p.remove();return}
  if(!p){p=document.createElement('div');p.id='bellPanel';p.className='cut';app.appendChild(p)}
  const open=needs.filter(n=>!n.done);
- p.innerHTML=(open.length?`<div class="ph">ANSWER IN GAME<span class="r">${open.length} waiting</span></div>${open.map(needHtml).join('')}<div class="ph" style="margin-top:10px">RECENT</div>`:'<div class="ph">RECENT</div>')+`<div class="bellfeed">${foldFeed(feed,'all').slice(0,8).map(feedRow).join('')||'<div class="unit">No notices yet</div>'}</div>
+ p.innerHTML=(open.length?`<div class="ph">ANSWER IN GAME<span class="r">${open.length} waiting</span></div>${open.map(needHtml).join('')}<div class="ph" style="margin-top:10px">RECENT</div>`:'<div class="ph">RECENT</div>')+`<div class="bellfeed">${foldFeed(feed,'all').slice(0,8).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>'}</div>
   <button class="mapbtn bellall" id="bellAll">ALL NOTIFICATIONS ON FEED ▸</button>`;
  p.querySelector('#bellAll').onclick=e=>{e.stopPropagation();closeBell();document.querySelector('#bezel .osb[data-p="feed"]').click()};
  p.querySelectorAll('.need').forEach(el=>el.onclick=e=>{e.stopPropagation();const n=needs.find(x=>x.id==el.dataset.n);n.done='dismissed';DISMISS.add(n.id);needs_();bellRender()})}
@@ -2409,8 +2409,8 @@ function toast(icon,grp,txt,ans){if(!phone){tickerFlash({icon,grp,txt,ans});retu
 function needHtml(n){const T=NTYPE[n.type];return `<div class="need cut ${n.done?'done':''}" data-n="${n.id}" title="closes when the log shows: ${T[3]}">${ic(T[0],'ic sm')}<div><div>${T[1]}${n.what?` <span class="nwhat">· ${esc(n.what)}</span>`:''}</div><div class="who">${n.done?'✓ '+n.done:esc(n.who)}</div></div><span class="t">${n.done?'':n.t}</span></div>`}
 function needs_(){
  const open=needs.filter(n=>!n.done).length, list=[...needs].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
- $('#needRail').innerHTML=list.filter(n=>!n.done).map(needHtml).join('')||'<div class="unit">Nothing waiting.</div>';
- $('#needFull').innerHTML=list.map(needHtml).join('')+`<div class="unit" style="margin-top:6px">Accept or decline with your in-game keys. Each card closes when the game log shows the answer. Tap to dismiss.</div>`;
+ $('#needRail').innerHTML=list.filter(n=>!n.done).map(needHtml).join('')||'<div class="unit">NO PENDING REQUESTS</div>';
+ $('#needFull').innerHTML=list.map(needHtml).join('')+`<div class="unit" style="margin-top:6px">RESPOND IN GAME · TAP TO DISMISS</div>`;
  $('#bdg').textContent=open;$('#bdg').style.display=open?'':'none';$('#needcount').textContent=open||'';threatBell();
  $$('.need').forEach(el=>el.onclick=()=>{const n=needs.find(x=>x.id==el.dataset.n);n.done=n.done?'':'dismissed';n.done?DISMISS.add(n.id):DISMISS.delete(n.id);needs_()});
 }
@@ -2435,9 +2435,9 @@ function trimDist(){mapFit();document.querySelectorAll('.mapwrap .dist').forEach
  for(let i=body.length-1;i>=0&&d.scrollHeight>d.clientHeight+1;i--){const r=body[i];r.style.display='none';const prev=body[i-1];if(prev&&prev.classList.contains('dh')){const next=body.slice(i+1).find(x=>x.style.display!=='none');if(!next||next.classList.contains('dh'))prev.style.display='none'}}})}
 function trimRail(){const fb=document.querySelector('.rail .feedbox');if(!fb)return;const b=fb.getBoundingClientRect().bottom-4;if(!b)return;let cut=false;fb.querySelectorAll('#feedRail .ev').forEach(e=>{e.style.display='';if(cut||e.getBoundingClientRect().bottom>b){e.style.display='none';cut=true}})}
 function feed_(){
- $('#feedRail').innerHTML=foldFeed(feed,'all').slice(0,16).map(feedRow).join('')||'<div class="unit">No notices yet</div>';trimRail();
+ $('#feedRail').innerHTML=foldFeed(feed,'all').slice(0,16).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>';trimRail();
  const list=feed.filter(e=>filter==='all'||e[2]===filter);
- $('#feedFull').innerHTML=foldFeed(list,filter).map(feedRow).join('')||'<div class="unit">No notices yet</div>';
+ $('#feedFull').innerHTML=foldFeed(list,filter).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>';
  const cnt=g=>feed.filter(e=>e[2]===g&&!(e[6]==='chan')).length;
  $('#filters').innerHTML=[['all','ALL',feed.filter(e=>e[6]!=='chan').length],...Object.entries(FG).map(([k,v])=>[k,v[0],cnt(k)])].map(([k,l,n])=>`<button class="${filter===k?'on':''}" data-f="${k}" style="${k!=='all'?'--fc:'+FG[k][1]:''}">${l}<i>${n}</i></button>`).join('');
  $$('#filters button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;feed_()});
@@ -2553,10 +2553,10 @@ function doll(){
   return tile(icon,label,esc(nm),sub,chip+(injK?inj(...injK):'')).replace('<div class="sn">',`<div class="sn" title="${esc(x[0])}">`)};
  $('#slotsL').innerHTML=piece('helmet','s-helmet','HELMET',['h'])+piece('core','s-core','CORE',['t'])+piece('arms','s-arms','ARMS',['la','ra'])+piece('legs','s-legs','LEGS',['ll','rl'])+piece('undersuit','s-suit','UNDERSUIT');
  const bp=S.bp, fits=!bp||(bp[11]||0)<=S.bpMax;
- const bpTile=S.bpMax||bp?tile('s-pack','BACKPACK',bp?esc(bp[0].replace(/\s+Backpack\b/,'')):'none',bp?(bp[7]!=null?`${bp[11]!=null?'size '+bp[11]+' · ':''}${fmtU(bp[7])} µSCU${fits?'':' · too big for this core'}`:''):`fits up to size ${S.bpMax}`,'',!bp):tile('s-pack','BACKPACK','no backpack port','',' ',true);
+ const bpTile=S.bpMax||bp?tile('s-pack','BACKPACK',bp?esc(bp[0].replace(/\s+Backpack\b/,'')):'none',bp?(bp[7]!=null?`${bp[11]!=null?'size '+bp[11]+' · ':''}${fmtU(bp[7])} µSCU${fits?'':' · EXCEEDS CORE LIMIT'}`:''):`fits up to size ${S.bpMax}`,'',!bp):tile('s-pack','BACKPACK','no backpack port','',' ',true);
  const wl=S.weap.length?S.weap:Object.keys(L.w).map(k=>[k,null]);/* no port data for this core: show what the log says is carried */
  const wt=wl.map(([slot,max])=>{const w=L.w[slot];return tile('i-weapon',slot.toUpperCase(),w?esc(w[0]):'empty',w?(w[1]||''):max!=null?`size ${max} slot`:'','',!w)}).join('');
- const hand=tile('s-tool','IN HAND',L.hand?esc(L.hand[0]):'Nothing',L.hand?L.hand[1]:'','',!L.hand);
+ const hand=tile('s-tool','HAND',L.hand?esc(L.hand[0]):'EMPTY',L.hand?L.hand[1]:'','',!L.hand);
  $('#slotsR').innerHTML=bpTile+wt+hand;
  const p=(k,d)=>`<path d="${d}" fill="${s[k]==='ok'?'#0f2a33':col[s[k]]+'55'}" stroke="${s[k]==='ok'?'#5bd1e6':col[s[k]]}" stroke-width="1.6"/>`;
  if(!$('#dollFig').querySelector('canvas.k2fig'))$('#dollFig').innerHTML=bodySvg(s,'dollsvg',{fill:v=>v==='ok'?'#0f2a33':col[v]+'55',stroke:v=>v==='ok'?'#5bd1e6':col[v],sw:1.6,glow:true}).replace('</svg>','<text x="6" y="228" font-size="10" fill="#5f8a96">R</text><text x="108" y="228" font-size="10" fill="#5f8a96">L</text></svg>')+`<div class="dollnote">${Object.entries(s).filter(([k,v])=>v!=='ok').map(([k,v])=>`<span style="color:${col[v]}">${{la:'Left arm',ra:'Right arm',ll:'Left leg',rl:'Right leg',t:'Torso',h:'Head'}[k]} · ${word[v]}</span>`).join('<br>')||'No injuries'}</div>`;
@@ -2586,7 +2586,7 @@ function phoneRender(){applyShip();
  const lights=Object.entries(A).filter(([k,s])=>s==='min'||s==='maj').map(([k,s])=>`<span class="pl ${s}">${k}</span>`).join('')||'<span class="pl ok">ALL SYSTEMS OK</span>';
  const loc=`<button class="phrow" data-go="nav">${ic('t-nav','ic sm')}<span><b>${esc(placeNow()||'—')}</b> ${(MODEL.log||{}).armistice===true?'<span class="zoneA">Armistice</span>':''}</span><span class="unit" style="margin-left:auto">▸</span></button>`;
  const pm=PM(), po=pm?curObj(pm):null;
- const msn=!pm?`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="unit">No contracts yet</span></button>`:`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="mnum s">${pm.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po[0])}</span>${po[2]?`<span class="unit" style="margin-left:auto">${po[2].replace(/ /g,'')}</span>`:''}<span class="unit">${MISSIONS.length} active</span></button>`;
+ const msn=!pm?`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="unit">NO ACTIVE CONTRACTS</span></button>`:`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="mnum s">${pm.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po[0])}</span>${po[2]?`<span class="unit" style="margin-left:auto">${po[2].replace(/ /g,'')}</span>`:''}<span class="unit">${MISSIONS.length} active</span></button>`;
  const EV=foot?null:envCard(), env=EV?`<button class="phrow env ${EV[0]}" data-go="you">${ic('v-air','ic sm')}<span><b>${EV[1].split(' · ')[0]}</b></span><span class="unit" style="margin-left:auto">${EV[2].temp==null?'space':EV[2].temp+' °C'} · ${fu(EV[2].grav,1,' g')}</span></button>`:'';
  const wait=open?`<button class="phrow wait" data-go="feed">${ic('i-party','ic sm')}<span><b>${open} waiting</b> · ${needs.filter(n=>!n.done).map(n=>NTYPE[n.type][1].split(' ')[0]).join(', ')}</span><span class="unit" style="margin-left:auto">▸</span></button>`:'';
  const pfight=combat&&!pinMap&&(seat==='pilot'||seat==='gunner');
@@ -2600,7 +2600,7 @@ function phoneRender(){applyShip();
  }else{
   const vb=seat==='eva'?['o2','hp','food','water']:['hp','o2','food','water'];
   glance=`<div class="phglance foot"><div class="vgrid ph">${vb.map(k=>vitBox(k)).join('')}</div><div class="figwrap" data-fig></div></div>
-   <button class="phrow" data-go="you">${ic('i-shield','ic sm')}<span>${esc([LIVESET().label,...Object.values(LIVESET().w).map(x=>x[0])].filter(Boolean).join(' · ')||'No loadout in the log yet')}</span><span class="unit" style="margin-left:auto">▸</span></button>
+   <button class="phrow" data-go="you">${ic('i-shield','ic sm')}<span>${esc([LIVESET().label,...Object.values(LIVESET().w).map(x=>x[0])].filter(Boolean).join(' · ')||'NO LOADOUT DATA')}</span><span class="unit" style="margin-left:auto">▸</span></button>
    ${short?'':`<div class="phrow dim">${ic('t-ship','ic sm')}<span>${esc(SH().short||'—')}${LASTSHIP.hull!=null?' · hull '+LASTSHIP.hull+'%':''}${LASTSHIP.sh!=null?' · shields '+LASTSHIP.sh+'%':''}</span><span class="unit" style="margin-left:auto">${LASTSHIP.t?new Date(LASTSHIP.t).toTimeString().slice(0,5):''}</span></div>`}`;
   deckIds=[];
  }
@@ -2796,7 +2796,7 @@ function pplShips(){const e=$('#pplShips');if(!e)return;const G=MODEL.log||{},K=
     <span class="kn"><b>${r.mine?'Your ':''}${esc(shipNameOf(b))}</b><small>${r.mine?'your ship':npc?'NPC':'player ship'} · ${crash?'collision':'combat'}</small></span>
     <span class="kst">${lv===2?'DESTROYED':'DISABLED'}</span>
     <span class="kby ${w}">${crash?'crashed':`${ic('i-kill','ic sm')}<b>${esc(by)}</b>`}</span>
-    <span class="kt">${ago(m)}</span></div>`}).join('')}</div>`:'<div class="row unit">No ships destroyed nearby</div>');
+    <span class="kt">${ago(m)}</span></div>`}).join('')}</div>`:'<div class="row unit">NO SHIP LOSSES LOGGED</div>');
  const st=(id,v)=>{const x=$('#'+id);if(x)x.textContent=v},D=G.deaths||[];
  st('pDst',G.kills?String(n.you):'—');st('pDead',D.length?(D[D.length-1].killer||'—'):'—');st('pDown',String(SESS.downed));
  partyCards();namesSeen()}
@@ -2806,13 +2806,13 @@ function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.l
  const meLead=ld&&me&&ld.toLowerCase()===me.toLowerCase();
  const head=`<div class="ph">PARTY${M.length?' · '+(M.length+1):''}<span class="r" style="color:var(--g)">${PARTYNEAR?PARTYNEAR+' near you':''}</span></div>`;
  const body=M.length||meLead?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+
-  `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div><div class="row unit">Who is near isn't logged, only how many.</div>`:'<div class="row unit">Not in a party</div>';
+  `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div><div class="row unit">Who is near isn't logged, only how many.</div>`:'<div class="row unit">NO PARTY</div>';
  for(const id of ['pplParty','navParty']){const x=$('#'+id);if(x)x.innerHTML=head+body}}
 /* other players' names: only the log's Vehicle Destroyed lines name them */
 function namesSeen(){const e=$('#pplNames');if(!e)return;const seen=new Map();
  ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
  e.innerHTML='<div class="ph">NAMES SEEN NEARBY<span class="r">from ships destroyed near you</span></div>'+
-  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">No names yet</div>')+
+  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
   '<div class="row unit">Other players only show up here when a ship near you is destroyed.</div>'}
 function drawMap(){
  const sv=$('#mapSys'), lv=$('#mapLoc'); if(!sv)return;
@@ -2828,7 +2828,7 @@ function drawMap(){
  const hereE=hereRow(), est=qtHere(QT,HERE.sys), d=$('.dist'); if(!d)return;
  let rows='';
  if(mapView===HERE.sys&&hereE){
-  rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'no location')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
+  rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'NO LOCATION')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
   rows+=(STARMAP[mapView]).filter(r=>r[1]==='planet').map(r=>[r,gm(r,hereE)]).sort((x,y)=>x[1]-y[1]).map(([r,g])=>`<div class="dr"><span class="sw" style="background:${PCOL[r[0]]||'#7a8a96'}"></span>${esc(r[0])}<b>${Math.round(g)} Gm</b></div>`).join('');
   if(QTN)rows+=`<div class="dr"><span style="color:#b58cff">${esc(QTN)}</span></div>`;
   rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${est?(est.how==='jump'?'≈ in quantum':'≈ dropped out'):esc(HERE.name)}</span></div>`;
@@ -2858,7 +2858,7 @@ let pinned=1;
 const PM=()=>MISSIONS.find(m=>m.n===pinned)||MISSIONS[MISSIONS.length-1]||null;
 const shortPlace=n=>n.replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1');
 function mDist(m){if(!m||!m.place||m.place[0]!==HERE.sys)return null;const a=hereRow(),b=ent(m.place[0],m.place[1]);return a&&b?Math.round(gm(a,b)):null}
-function mWhere(m){if(!m.place&&m.surf)return `${m.surf.name} · ${m.surf.pn} surface`;if(!m.place)return m.placeName?m.placeName+' · not on the map':'no location';const d=mDist(m);return d!=null?`${shortPlace(m.place[1])} · ${d} Gm`:`${shortPlace(m.place[1])} · ${SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase()}`}
+function mWhere(m){if(!m.place&&m.surf)return `${m.surf.name} · ${m.surf.pn} surface`;if(!m.place)return m.placeName?m.placeName+' · OFF MAP':'NO LOCATION';const d=mDist(m);return d!=null?`${shortPlace(m.place[1])} · ${d} Gm`:`${shortPlace(m.place[1])} · ${SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase()}`}
 function curObj(m){return m.obj.find(o=>o[1]===1)||m.obj[0]}
 function pin(n){pinned=n;const m=PM();if(!m){render();return}if(m.place){OBJ.sys=m.place[0];OBJ.name=m.place[1]}else{OBJ.sys=null;OBJ.name=''}render()}
 function numMark(x,y,n){return `<g class="mpin" data-pin="${n}" style="cursor:pointer" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="#0a1a22" stroke="#c8913f" stroke-width="1.5"/><text y="3.5" font-size="10" fill="#ffcf8a" text-anchor="middle">${n}</text></g>`}
@@ -2874,16 +2874,16 @@ function progHtml(m){if(m.live&&!m.drops&&m.type!=='bounty'&&m.type!=='combat')r
  if(m.drops){const by={};m.drops.forEach(x=>(by[x[3]]=by[x[3]]||[]).push(x));
   return `<div class="mprog"><div class="mph">CARGO · from the log's delivery lines</div>`+Object.entries(by).map(([to,xs])=>`<div class="mdest">${ic('i-obj','ic sm')}${esc(to)}</div>`+xs.map(([c,a,b])=>`<div class="mdrop ${a>=b?'done':''}"><span>${esc(c)}</span><span class="mbar"><i style="width:${Math.round(100*a/b)}%"></i></span><b>${a}/${b} SCU</b></div>`).join('')).join('')+`</div>`}
  if(m.type==='delivery')return `<div class="mprog"><div class="mph">PACKAGES</div><div class="mdrop"><span>Delivered</span><span class="mbar"><i style="width:${Math.round(100*m.boxes[0]/m.boxes[1])}%"></i></span><b>${m.boxes[0]}/${m.boxes[1]}</b></div></div>`;
- if(m.type==='bounty'||m.type==='combat')return `<div class="mprog"><div class="mph">FIGHT</div><div class="mstat"><b>${m.kills}</b><span>ships you destroyed since accepting</span></div>${m.waves?`<div class="mstat"><b>${m.waves}</b><span>wave notices</span></div>`:''}<div class="unit">The game doesn't log how many are left.</div></div>`;
- if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>enemies you killed on foot since accepting</span></div></div>`;
+ if(m.type==='bounty'||m.type==='combat')return `<div class="mprog"><div class="mph">FIGHT</div><div class="mstat"><b>${m.kills}</b><span>ships you destroyed since accepting</span></div>${m.waves?`<div class="mstat"><b>${m.waves}</b><span>wave notices</span></div>`:''}<div class="unit">REMAINING COUNT · NO DATA</div></div>`;
+ if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>GROUND KILLS SINCE ACCEPTED</span></div></div>`;
  return ''}
 function chips(m){const T=MTYPE[m.type];return `<span class="mtype">${ic(T[1],'ic sm')}${T[0]}</span>${m.diff?`<span class="mchip">${m.diff}</span>`:''}${m.rank?`<span class="mchip">${esc(m.rank)}</span>`:''}${m.rep?`<span class="mchip rep">+${m.rep} rep</span>`:''}${m.bp?'<span class="mchip bp">BLUEPRINT</span>':''}`}
 function msnRender(){
  const m=PM(), card=$('.msncard');
- if(!m){if(card)card.innerHTML='<div class="ph">PINNED</div><div class="unit">No contracts yet</div>';
-  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">No contracts yet</div>';
-  const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">No contracts yet</div>';
-  const mh=$('#msnHist');if(mh)mh.innerHTML='<div class="ph">THIS SESSION</div>'+(MHIST.length?'':'<div class="row unit">No contracts finished yet</div>');
+ if(!m){if(card)card.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
+  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
+  const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">NO ACTIVE CONTRACTS</div>';
+  const mh=$('#msnHist');if(mh)mh.innerHTML='<div class="ph">THIS SESSION</div>'+(MHIST.length?'':'<div class="row unit">NO CONTRACTS FINISHED</div>');
   if(!MHIST.length)return}
  const d=m?mDist(m):null, met=m?mMetric(m):null;
  if(m){
@@ -2904,7 +2904,7 @@ function msnRender(){
    MISSIONS.map(x=>{const mt=mMetric(x);return `<button class="mrow ${x.n===pinned?'on':''}" data-pin="${x.n}"><span class="mnum">${x.n}</span><span class="mtx"><b>${ic(MTYPE[x.type][1],'ic sm')} ${esc(x.title)}</b><span>${esc(curObj(x)[0])}</span></span><span class="mmet">${mt[1]!=null?`<span class="mbar"><i style="width:${Math.round(100*mt[1])}%"></i></span>`:''}${mt[0]}</span><span class="mwh">${esc(mWhere(x))}</span><span class="mpinb">${x.n===pinned?'PINNED':'PIN'}</span></button>`}).join('');}
  }
  const mh=$('#msnHist'); if(mh)mh.innerHTML=`<div class="ph">THIS SESSION</div>`+
-   MHIST.map(([t,ty,res,pay,rep])=>`<div class="row"><span class="dot ${res==='Complete'?'':res==='Failed'?'r':'m'}"></span>${ic(MTYPE[ty][1],'ic sm')} ${esc(t)}<span class="r">${res==='Complete'?(pay?'+'+pay.toLocaleString()+' aUEC':'complete'):res.toLowerCase()}${rep?` · ${rep>0?'+':''}${rep} rep`:''}</span></div>`).join('')+(MHIST.length?'':'<div class="row unit">No contracts finished yet</div>');
+   MHIST.map(([t,ty,res,pay,rep])=>`<div class="row"><span class="dot ${res==='Complete'?'':res==='Failed'?'r':'m'}"></span>${ic(MTYPE[ty][1],'ic sm')} ${esc(t)}<span class="r">${res==='Complete'?(pay?'+'+pay.toLocaleString()+' aUEC':'complete'):res.toLowerCase()}${rep?` · ${rep>0?'+':''}${rep} rep`:''}</span></div>`).join('')+(MHIST.length?'':'<div class="row unit">NO CONTRACTS FINISHED</div>');
 }
 document.addEventListener('click',e=>{const p=e.target.closest('[data-pin]');if(p&&!p.closest('.zclone')){e.stopPropagation();pin(+p.dataset.pin)}},true);
 
@@ -3014,7 +3014,7 @@ function applyModel(){const M=MODEL,f=M.flight;
    const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
- const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">No places yet</div>';
+ const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">NO PLACES LOGGED</div>';
  {const QS=f.quantum||{},st=QS.state||null;
   /* a route is done once a jump that started after it ends */
   if(QTR.was==='traveling'&&st!=='traveling'&&(G.qt||{}).t!=null)QTR.done=G.qt.t;
@@ -3038,7 +3038,7 @@ function applyModel(){const M=MODEL,f=M.flight;
  MISSIONS=(G.contracts||[]).filter(c=>c.status==='active').map((c,i)=>{const inf=c.info||{};
   const ob=(c.objectives||[]).map(o=>[o.text,o.state==='complete'?2:o.state==='active'?1:0,o.state==='withdrawn'||o.state==='failed'?o.state:'',!!o.optional]);
   const cur=(ob.find(o=>o[1]===1)||[])[0]||c.objective;
-  return {n:i+1,live:true,type:MTMAP[inf.type]||mtypeOf(c.name),title:c.name,obj:ob.length?ob:[[c.objective||'No objective logged',1,'',false]],
+  return {n:i+1,live:true,type:MTMAP[inf.type]||mtypeOf(c.name),title:c.name,obj:ob.length?ob:[[c.objective||'NO OBJECTIVE DATA',1,'',false]],
    place:placeIn(cur)||placeIn(c.name),placeName:'',giver:inf.giver||'',rank:inf.standing||'',rep:c.rep||inf.rep||0,bp:!!(c.bp||inf.bp),party:'—',time:agoMin(c.t),left:missionLeft(c.name),
    kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null,
    surf:surfOf([cur,...ob.map(o=>o[0]),c.name])}});
@@ -3083,7 +3083,7 @@ function applyModel(){const M=MODEL,f=M.flight;
  sx('sWal',dW==null?'—':(dW>0?'+':dW<0?'−':'')+Math.abs(dW).toLocaleString('en-US'));sx('sBal',M.wallet==null?'—':big(Math.round(M.wallet)));
  sx('sFlown',FLOWN>=1000?(FLOWN/1000).toFixed(1)+' km':Math.round(FLOWN)+' m');sx('sBp',G.blueprints==null?'—':String(G.blueprints));
  sx('sDown',String(SESS.downed));sx('sDead',String(SESS.dead));sx('sResp',SESS.respawn?String(SESS.respawn):'—');sx('sSeat',String(SESS.seat));
- const nr=$('#mainNear');if(nr){const k=killRows(2);nr.innerHTML=k.length?k.map(x=>`<div class="line unit">${x.by_me?'You':esc(isShipId(x.killer)?shipNameOf(baseCls(x.killer)):(x.killer||'Unknown'))} destroyed ${x.mine?'<em class="mine">your</em>':'a'} ${esc(shipNameOf(baseCls(x.cls)))} · ${agoMin(x.t)}</div>`).join(''):'<div class="line unit">No ships destroyed nearby</div>'}
+ const nr=$('#mainNear');if(nr){const k=killRows(2);nr.innerHTML=k.length?k.map(x=>`<div class="line unit">${x.by_me?'You':esc(isShipId(x.killer)?shipNameOf(baseCls(x.killer)):(x.killer||'Unknown'))} destroyed ${x.mine?'<em class="mine">your</em>':'a'} ${esc(shipNameOf(baseCls(x.cls)))} · ${agoMin(x.t)}</div>`).join(''):'<div class="line unit">NO SHIP LOSSES LOGGED</div>'}
 }
 const GUNHOLD={};
 function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const now=Date.now();
@@ -3509,9 +3509,9 @@ function netVerdict(N, usual) {
   const link = N.loss >= 5 || up > 300 ? 'bad' : N.loss >= 1 || up > 120 ? 'warn' : 'ok';
   const srv = N.sfps == null ? 'ok' : N.sfps < 10 ? 'bad' : N.sfps < 20 ? 'warn' : 'ok';
   const cls = link === 'bad' || srv === 'bad' ? 'bad' : link === 'warn' || srv === 'warn' ? 'warn' : 'ok';
-  const txt = link !== 'ok' && srv !== 'ok' ? 'Server is slow and data is getting lost or late.'
-    : link !== 'ok' ? 'Data is getting lost or late. The server itself runs fine.'
-    : srv !== 'ok' ? 'Server is slow. Your connection looks fine.' : 'Connection and server look fine.';
+  const txt = link !== 'ok' && srv !== 'ok' ? 'LINK DEGRADED · SERVER SLOW'
+    : link !== 'ok' ? 'LINK DEGRADED · SERVER NOMINAL'
+    : srv !== 'ok' ? 'LINK NOMINAL · SERVER SLOW' : 'LINK NOMINAL · SERVER NOMINAL';
   return {cls: cls, link: link, srv: srv, txt: txt};
 }
 /* "Clear the Board [175 Rep] [BP]" and the log's "Clear the Board" are the same contract */
@@ -3526,7 +3526,7 @@ function contractLeft(endsMs, nowMs) {
 }
 function leftText(s) {
   if (s == null) return '';
-  if (s <= 0) return 'time is up';
+  if (s <= 0) return 'EXPIRED';
   const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
   return h >= 48 ? Math.floor(h / 24) + ' days' : h ? h + 'h ' + String(m).padStart(2, '0') + 'm' : m ? m + 'm ' + String(Math.floor(s % 60)).padStart(2, '0') + 's' : Math.floor(s) + 's';
 }
@@ -3543,8 +3543,8 @@ function suitAhead(b, R) {
   return {k: cold ? 'cold' : 'hot', over: Math.round(cold ? c : h),
           always: cold ? b.max < R.tmin : b.min > R.tmax,
           head: cold ? 'SUIT TOO COLD' : 'SUIT TOO HOT',
-          text: cold ? b.body + ' gets down to ' + n(b.min) + ' °C, suit rated to ' + n(R.tmin) + ' °C'
-                     : b.body + ' gets up to ' + n(b.max) + ' °C, suit rated to ' + n(R.tmax) + ' °C'};
+          text: cold ? b.body + ' MIN ' + n(b.min) + ' °C · SUIT LIMIT ' + n(R.tmin) + ' °C'
+                     : b.body + ' MAX ' + n(b.max) + ' °C · SUIT LIMIT ' + n(R.tmax) + ' °C'};
 }
 /* close enough to the ground to think about stepping out */
 function nearGround(gnd, landed) { return !!landed || (gnd != null && gnd < 2000); }
@@ -3553,14 +3553,14 @@ function healthCap(max) { return max == null || max >= 99.5 ? null : Math.round(
 function qtReady(q, master) {
   if (!q || !q.state || q.state === 'off') return null;
   const st = q.state, pc = v => Math.min(99, Math.floor((v || 0) * 100)), r = (k, txt, f) => ({k: k, txt: txt, frac: f == null ? null : f});
-  if (st === 'traveling') return r('travel', 'in quantum', 1);
-  if (st === 'aligning') return r('align', 'aligning', 1);
-  if (st === 'cooldown') return q.spool > 0 && q.spool < 1 ? r('spool', 'spooling ' + pc(q.spool) + '%', q.spool)
-    : q.calib > 0 && q.calib < 1 ? r('calib', 'calibrating ' + pc(q.calib) + '%', q.calib) : r('cool', 'cooling down', null);
+  if (st === 'traveling') return r('travel', 'IN QUANTUM', 1);
+  if (st === 'aligning') return r('align', 'ALIGNING', 1);
+  if (st === 'cooldown') return q.spool > 0 && q.spool < 1 ? r('spool', 'SPOOLING ' + pc(q.spool) + '%', q.spool)
+    : q.calib > 0 && q.calib < 1 ? r('calib', 'CALIBRATING ' + pc(q.calib) + '%', q.calib) : r('cool', 'COOLING DOWN', null);
   if (master != null && master !== 'nav') return null;
-  if (!(q.spool >= 1)) return r('spool', 'spooling ' + pc(q.spool) + '%', q.spool || 0);
-  if (!(q.calib > 0)) return r('target', 'spooled · line up a target', 1);
-  return q.calib >= 1 ? r('ready', 'ready to jump', 1) : r('calib', 'calibrating ' + pc(q.calib) + '%', q.calib);
+  if (!(q.spool >= 1)) return r('spool', 'SPOOLING ' + pc(q.spool) + '%', q.spool || 0);
+  if (!(q.calib > 0)) return r('target', 'SPOOLED · ALIGN TO TARGET', 1);
+  return q.calib >= 1 ? r('ready', 'READY TO JUMP', 1) : r('calib', 'CALIBRATING ' + pc(q.calib) + '%', q.calib);
 }
 const median = a => { if (!a.length) return null; const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
 if (typeof module !== 'undefined') module.exports = {hrBand, airKind, airText, HR_BANDS, radScrub, radLevel, radStep, netInfo, netVerdict, median,
@@ -3621,8 +3621,8 @@ function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().lengt
  const html=`${AIR_I}<b>${txt[0]}</b><span>· ${txt[1]}</span><small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
  const cls='airband '+k;
  const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',cabin?'No cabin air. Helmet on.':'No air. Helmet on.')}}
-  else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'Cabin air back.':'Air breathable.')}else el.className=cls;
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',cabin?'CABIN AIR LOST · HELMET ON':'NO AIR · HELMET ON')}}
+  else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
 function edge(mk){const card=mk.closest('.panel')||mk.closest('svg');if(!card)return;const e=document.createElement('div');e.className='airedge';app.appendChild(e);place(e,card);setTimeout(()=>e.remove(),2500)}
