@@ -162,7 +162,6 @@ function k2SpeedF(v, scm, bst, nav) {
   if (v <= bst) return .35 + .25 * (v - scm) / Math.max(1, bst - scm);
   return Math.min(1, .6 + .4 * (v - bst) / Math.max(1, nav - bst));
 }
-function k2Chevrons(vsi) { if (vsi == null) return 0; const a = Math.abs(vsi); return a < .5 ? 0 : a < 5 ? 1 : a < 20 ? 2 : 3 }
 /* climb text: signed, one decimal under 9.5, whole above 10.5, the step in between keeps the last form */
 function k2Vsi(v, prevDec) {
   if (v == null || isNaN(v)) return '—';
@@ -172,7 +171,6 @@ function k2Vsi(v, prevDec) {
   return (v > 0 ? '+' : '−') + (dec ? a.toFixed(1) : String(Math.round(a)));
 }
 /* ground ladder: marker 0..1 of the 0-500 m scale, null over 500 or without radar height */
-function k2Ladder(gnd) { return gnd == null || gnd >= 500 ? null : Math.max(0, gnd) / 500 }
 /* hull wear tier for the model: 0 none, 1 under 75, 2 under 50, 3 under 25 */
 function k2Wear(h) { return h == null ? 0 : h < 25 ? 3 : h < 50 ? 2 : h < 75 ? 1 : 0 }
 function k2Gun(w) { return !w ? null : !w[2] ? 'down' : !w[3] ? 'wait' : 'ready' }
@@ -215,8 +213,28 @@ function k2Lost(before, after) {
   const b = before || {}, have = new Set(Object.values(after || {}).map(v => String(v).toLowerCase())), real = v => v && v !== 'Default';
   return Object.keys(b).filter(k => k2GearSlot(k) && real(b[k]) && !have.has(String(b[k]).toLowerCase())).sort().map(k => [k, b[k]]);
 }
+/* ---- flight horizon: the height card ----
+   The game sends no pitch or roll. The ladder shows the flight path angle: asin(climb / speed). */
+const hzOk = v => typeof v === 'number' && isFinite(v);
+function hzFpa(speed, vsi) { return hzOk(speed) && hzOk(vsi) && speed >= 5 ? Math.asin(Math.max(-1, Math.min(1, vsi / speed))) * 180 / Math.PI : null }
+/* the flight path marker sits at cy, the horizon is the climb angle below it: pd px per degree, held inside +-60 */
+function hzLadderY(fpa, cy, pd) { return cy + Math.max(-60, Math.min(60, hzOk(fpa) ? fpa : 0)) * pd }
+/* seconds to the ground while sinking faster than 1 m/s, null otherwise or past 99 s */
+function hzTTG(gnd, vsi) { if (!hzOk(gnd) || !hzOk(vsi) || vsi > -1) return null; const t = Math.max(0, gnd) / -vsi; return t > 99 ? null : t }
+/* height tape: 5 m steps under 60 m GND, 10 m to 500 m GND, 100 m on SEA */
+function hzTape(h, gnd) { return gnd ? (h < 60 ? {step: 5, major: 25, ppx: 14} : {step: 10, major: 50, ppx: 10}) : {step: 100, major: 500, ppx: 12} }
+/* what the card shows: none (no flight data), veh, space (also during a jump, no speed is sent then), land (gear down under 50 m GND), ground (radar height), sea */
+function hzMode(f, vk) {
+  if (f && (f.quantum || {}).state === 'traveling') return 'space';
+  if (!f || !hzOk(f.speed)) return 'none';
+  if (vk === 'ground' || vk === 'gravlev') return 'veh';
+  if (!hzOk(f.alt)) return 'space';
+  const g = hzOk(f.radarAlt) && f.radarAlt < 500 ? f.radarAlt : null;
+  if (g != null && g < 50 && f.gear === 'DEPLOYED') return 'land';
+  return g != null ? 'ground' : 'sea';
+}
 if (typeof module !== 'undefined') module.exports = {k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
-  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Chevrons, k2Vsi, k2Ladder, k2Wear, k2Gun};
+  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
 """
 
 K2_SPRITE = (
@@ -273,7 +291,7 @@ K2_CSS = r"""
 /* flight column */
 #app:not(.phone):not(.onfoot) #page-ship .flight>#hudsvg{display:none!important}
 #app:not(.phone):not(.onfoot) #page-ship .flight>#k2f{display:grid!important}
-#k2f{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1.25fr) minmax(0,1.05fr) minmax(0,.85fr) auto auto auto auto auto auto auto auto;gap:7px;padding:10px 12px 8px;align-content:space-between}
+#k2f{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:max-content 26px 104px minmax(180px,1fr) 38px max-content max-content max-content 30px 30px 62px;gap:6px;padding:10px 12px 8px}#k2f>*{grid-column:1/-1;min-height:0}#k2f>.k2s[data-f=ifcs],#k2f>.k2s[data-f=pwr]{grid-column:auto}
 #k2f .hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.2em;color:var(--dim)}
 #k2f .chip{font-size:11px;letter-spacing:.12em;padding:2px 9px;border:1px solid var(--c);color:var(--c);font-weight:700;display:inline-flex;gap:5px;align-items:center}
 #k2f .chip svg.ic{width:13px;height:13px}#k2f .qrw{flex:1;min-width:0;text-align:right;margin:0 8px;overflow:hidden}#k2f .qr{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;letter-spacing:.03em;color:#9d8cff;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}#k2f .qr.ready{color:#5be69a;font-weight:700}#k2f .qr.cool{color:var(--mute)}.k2vt.n{color:var(--dim)}.k2vt.g{color:#5be69a}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}body{position:fixed;inset:0;width:100%;overscroll-behavior:none}
@@ -292,8 +310,8 @@ K2_CSS = r"""
 
 
 
-.k2cg{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;min-height:0}
-.k2cl .chev path{fill:none;stroke:#1d4351;stroke-width:2}.k2cl .chev path.on.u{stroke:#5bd1e6;stroke-width:3}.k2cl .chev path.on.d{stroke:#ffb347;stroke-width:3}
+.k2cg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;height:38px}.k2gt.k2t.T{display:grid;grid-template-columns:auto 34px minmax(0,1fr);grid-template-rows:1fr;align-items:center;column-gap:6px;padding:3px 10px;height:38px}.k2gt .tb{height:20px}.k2gt .tb .ga{position:static;height:20px;width:34px;transform:none}.k2gt .tv .n{font-size:22px!important;min-width:0!important;white-space:nowrap}.k2t.T.k2gt .tv .u{display:none}.k2gt .tv .n::after{content:' g';font-size:12px;font-weight:400;color:var(--dim)}.k2side{display:flex;align-items:center;padding:3px 10px;height:38px}.k2side .k2s{display:flex;gap:8px;align-items:center;min-width:0;flex-wrap:nowrap;overflow:hidden}.k2side .k2s .ch{flex-wrap:nowrap}.k2side .k2s>.lb,#k2f>.k2s:has(.ch .k2k+.k2k) .lb{font-size:0;letter-spacing:0}#k2f .k2s[data-f=slope],#k2f.veh .k2s[data-f=land]{display:none}#k2f.veh .k2s[data-f=slope]{display:flex}.k2s[data-f=slope] .n{font-size:18px}#k2f>.k2s[data-f=ifcs],#k2f>.k2s[data-f=pwr],#k2f>.k2s[data-f=ann]{position:relative;display:flex;flex-wrap:nowrap;gap:4px 8px;align-items:center;border:1px solid #173a47;background:rgba(9,30,38,.5);padding:0 8px;height:30px;overflow:hidden}#k2f>.k2s .ch{flex-wrap:nowrap;overflow:hidden}#k2f>.k2s .lb{letter-spacing:.06em}#k2f>.k2s[data-f=ifcs],#k2f>.k2s[data-f=pwr]{padding:0 6px;gap:6px}#k2f>.k2s .k2k,#k2f .k2side .k2k{padding:3px 5px;letter-spacing:.06em}#k2f>.k2s .ch,#k2f .k2side .ch{gap:4px}#k2f .k2side::after,#k2f>.k2s[data-f=ifcs]::after,#k2f>.k2s[data-f=pwr]::after,#k2f>.k2s[data-f=ann]::after{content:'';position:absolute;inset:-1px;pointer-events:none;opacity:.8;--b:linear-gradient(#5bd1e6,#5bd1e6);background:var(--b) 0 0/8px 2px,var(--b) 0 0/2px 8px,var(--b) 100% 100%/8px 2px,var(--b) 100% 100%/2px 8px;background-repeat:no-repeat}#k2f .k2env{gap:3px;padding-top:5px;height:62px;overflow:hidden;align-content:start}
+
 
 
 
@@ -301,22 +319,22 @@ K2_CSS = r"""
 .k2t.T .tl{display:flex;align-items:center;min-height:16px}.k2t.T .tb{position:relative;min-height:0}
 .k2t.T .tv{display:flex;justify-content:flex-end;align-items:baseline;gap:2px;min-width:0}.k2t.T .tv .u{min-width:30px;font-size:13px;margin-left:3px}
 .k2t.T .tf{font-size:11px;color:var(--dim);letter-spacing:.08em;min-height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.k2spd .tv .n{font-size:clamp(28px,8.2cqh,62px);min-width:4.4ch}.k2spd .tb .arc{display:block;width:100%;height:100%;margin:0 auto}.k2spd .tf:empty{display:none}.k2spd.k2t.T{grid-template-rows:auto minmax(0,1fr) auto}
+.k2spd.k2t.T{grid-template-columns:auto minmax(0,1fr);grid-template-rows:40px minmax(0,1fr);column-gap:10px;row-gap:0;padding:4px 10px;height:104px}.k2spd .tl{align-self:start;padding-top:2px}.k2spd .tb{min-height:0;height:40px}.k2spd .tb .arc{display:block;height:40px;width:100%;margin:0}.k2spd .tv{grid-column:1/-1;align-self:end}.k2spd .tf{display:none}.k2spd .tv .n{font-size:52px;min-width:0;line-height:1}.k2spd.veh .arc path[stroke-opacity],.k2spd.veh .arc .zl,.k2spd.veh .arc line[stroke-width='2']{display:none}.k2spd.veh .arc .zf{stroke:#5bd1e6}
 .k2spd .ql,.k2spd .qv,.k2spd .qtv{display:none}.k2spd.qt .ql,.k2spd.qt .qv{display:inline-flex}.k2spd.qt .qtv{display:block}.k2spd.qt .sl,.k2spd.qt .sv,.k2spd.qt .arc{display:none}
 .k2spd .qtv .dest{font-size:15px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:2px 0 6px}.k2spd .qtv .qp{width:100%;height:10px;display:block}
 .k2spd .n.eta{font-size:clamp(26px,7cqh,52px);color:#9d8cff;min-width:3.6ch}
-.k2alt .lwb{position:absolute;left:66px;right:8px;top:26px;text-align:right;white-space:nowrap;font-weight:800;font-size:clamp(18px,4.4cqh,34px);letter-spacing:.06em;color:#fff;pointer-events:none;display:none;z-index:2;text-shadow:0 1px 3px rgba(0,0,0,.6)}
-.k2alt.lw .lwb{display:block}.k2alt.lw .lad{opacity:.35}
-.k2t.k2alt.lw-r{background:linear-gradient(160deg,rgba(190,34,52,.8),rgba(120,18,30,.75));border-color:#ff5468}
-.k2t.k2alt.lw-a{background:linear-gradient(160deg,rgba(176,118,24,.8),rgba(110,70,12,.75));border-color:#f2b84b}
-.k2alt.lw .tv .n{animation:k2lwf .5s steps(2,jump-none) infinite}
+
+
+.k2t.k2alt.lw-r{border-color:#ff5468}
+.k2t.k2alt.lw-a{border-color:#f2b84b}
+
 .phalt.lw b{animation:k2lwf .5s steps(2,jump-none) infinite}.phalt.lw-r{color:#ff5468}.phalt.lw-a{color:#f2b84b}.phalt .lwt{font-style:normal;font-weight:800;margin-left:6px;font-size:12px;letter-spacing:.04em;white-space:nowrap}
 .phalt.lw-r b,.phalt.lw-r .lwt{color:#ff5468}.phalt.lw-a b,.phalt.lw-a .lwt{color:#f2b84b}
 @keyframes k2lwf{0%{opacity:1}100%{opacity:.25}}
-@media (prefers-reduced-motion:reduce){.k2alt.lw .tv .n,.phalt.lw b{animation:none}}
-.k2alt .tv .n{font-size:clamp(24px,6.4cqh,48px);min-width:5.2ch}.k2t.T.k2alt .tb,.k2t.T.k2cl .tb{position:static}.k2alt .lad{position:absolute;left:10px;top:28px;bottom:22px;height:calc(100% - 50px);width:52px}
-.k2cl .tv .n,.k2gt .tv .n{font-size:clamp(20px,4.8cqh,38px);min-width:3.2ch}.k2cl .tv .n{min-width:0}.k2gt .tv .n{font-size:clamp(18px,4.2cqh,30px);min-width:0}.k2t.T.k2gt .tv .u{min-width:0;margin-left:1px}.k2t.T.k2cl .tv .u{min-width:0}
-.k2cl .chev{position:absolute;left:10px;top:28px;height:calc(100% - 50px);width:auto}.k2gt .tb .ga{position:absolute;left:50%;top:0;height:100%;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.phalt.lw b{animation:none}}
+/* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:26px;top:50%;transform:translateY(-50%);z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%);box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}
+
+
 .k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
 .k2env{display:grid;gap:6px;border-top:1px solid #173a47;padding-top:6px}.k2v{font-size:12px;color:var(--hi);font-variant-numeric:tabular-nums;white-space:nowrap}.k2v.a{color:#ffb347}.k2v.r{color:#ff5468}.k2v.dim{color:var(--dim)}
 .k2vt{font-size:11px;color:var(--dim)}.k2vt.a{color:#ffb347}.k2vt.r{color:#ff5468}
@@ -445,11 +463,6 @@ function k2arcSvg(){const z=[[0,.35,K2C.c],[.35,.6,K2C.a],[.6,1,K2C.q]];let s=`<
  for(let i=0;i<=20;i++){const [x,y]=k2pt(i/20),[x2,y2]=k2pt(i/20,24,14);s+=`<line x1="${x.toFixed(1)}" y1="${(y+6).toFixed(1)}" x2="${x2.toFixed(1)}" y2="${(y2+4).toFixed(1)}" stroke="#2c6070"/>`}
  s+=[[.35,0,K2C.c],[.6,1,K2C.a],[1,2,K2C.q]].map(([q,i,c])=>{const [x,y]=k2pt(q);return `<line x1="${x.toFixed(1)}" y1="${(y-7).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y+7).toFixed(1)}" stroke="${c}" stroke-width="2"/><text class="zl zl${i}" x="${Math.min(K2A.W-2,x).toFixed(1)}" y="${(y+18).toFixed(1)}" font-size="9" fill="${c}" text-anchor="${q===1?'end':'middle'}" letter-spacing=".08em"></text>`}).join('');
  return s+'<circle class="mk" r="5" fill="#eafcff"/></svg>'}
-function k2ladder(){let s='<svg class="lad" viewBox="0 0 54 88" preserveAspectRatio="xMidYMid meet"><line x1="14" y1="8" x2="14" y2="70" stroke="#2c6070"/>';
- for(let i=0;i<=5;i++){const y=70-i*62/5;s+=`<line x1="${i%5?10:7}" y1="${y}" x2="14" y2="${y}" stroke="#2c6070"/>`}
- s+='<path class="gr" d="M0 86L8 72L15 78L23 68L31 76L40 70L54 77V88H0z" fill="url(#k2hatch)" stroke="#3f6b78" stroke-width=".8"/>';
- return s+'<g class="mk"><line class="dr" x1="21" y1="4" x2="21" y2="70" stroke-dasharray="2 2" stroke-opacity=".7"/><path d="M16 0l10 -5v10z"/><text x="29" y="3" font-size="9"></text></g></svg>'}
-function k2chev(){let s='<svg class="chev" width="22" height="64" viewBox="0 0 22 64">';for(let i=0;i<3;i++)s+=`<path class="u u${i}" d="M3 ${26-i*9}l8-6 8 6"/>`;for(let i=0;i<3;i++)s+=`<path class="d d${i}" d="M3 ${38+i*9}l8 6 8-6"/>`;return s+'</svg>'}
 function k2garc(g,max){const f=k2cl((g||0)/(max||5),0,1),R=28,a=Math.PI*(1-f),x=36+R*Math.cos(a),y=36-R*Math.sin(a);return f>.005?`M8 36A28 28 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`:''}
 /* heading tape: ticks built once for 0..720, moved with a transform */
 function k2tape(){let s='<div class="k2tape"><div class="tk">';for(let d=-180;d<=540;d+=15){const v=((d%360)+360)%360,l={0:'N',90:'E',180:'S',270:'W'}[v];s+=`<span class="${l?'c':''}" style="left:${(d*2.6).toFixed(1)}px">${l||String(v).padStart(3,'0')}</span>`}return s+'</div><b>—</b></div>'}
@@ -459,22 +472,21 @@ function k2FlightBuild(el){el.innerHTML=`<div class="hd"><span class="lb">${ic('
  <div class="k2t T k2spd" data-al="spd"><div class="tl"><span class="lb sl">${ic('x-speed','ic')}SPEED</span><span class="lb ql" style="color:#9d8cff">${ic('i-qt','ic')}QUANTUM</span></div>
   <div class="tb">${k2arcSvg()}<div class="qtv"><div class="dest" data-f="qdest">—</div><svg class="qp" viewBox="0 0 240 10" preserveAspectRatio="none"><line x1="4" y1="5" x2="236" y2="5" stroke="#2b2560" stroke-width="2" stroke-dasharray="3 4"/><line class="qf" x1="4" y1="5" x2="4" y2="5" stroke="#9d8cff" stroke-width="4"/></svg></div></div>
   <div class="tv"><span class="n sv" data-f="spd">—</span><span class="u sv">m/s</span><span class="n eta qv" data-f="qeta">—</span></div><div class="tf"><span class="qv" data-f="qdist"></span></div></div>
- <div class="k2t T k2alt"><div class="tl" data-f="altl">${k2lab('x-alt','SEA')}</div><div class="tb">${k2ladder()}</div><div class="tv"><span class="n" data-f="alt">—</span><span class="u">m</span></div><div class="tf" data-f="alts">—</div><div class="lwb" data-f="lwb"></div></div>
- <div class="k2cg"><div class="k2t T k2cl"><div class="tl">${k2lab('x-vsi','CLIMB')}</div><div class="tb">${k2chev()}</div><div class="tv"><span class="n" data-f="vsi">—</span><span class="u">m/s</span></div><div class="tf"></div></div>
-  <div class="k2t T k2gt"><div class="tl">${k2lab('x-g','G')}</div><div class="tb"><svg class="ga" viewBox="0 0 72 40"><path d="M8 36A28 28 0 0 1 64 36" fill="none" stroke="#1d4351" stroke-width="5"/><path data-f="garc" d="" fill="none" stroke="#5bd1e6" stroke-width="5"/></svg></div><div class="tv"><span class="n" data-f="g">—</span><span class="u">g</span></div><div class="tf" data-f="gmax"></div></div></div>
+ <div class="k2t k2alt"><canvas class="hzc"></canvas><div class="tl" data-f="altl">${k2lab('x-alt','SEA')}</div><div class="tv"><span class="n" data-f="alt">—</span><span class="u">m</span></div></div>
+ <div class="k2cg"><div class="k2t T k2gt"><div class="tl">${k2lab('x-g','G')}</div><div class="tb"><svg class="ga" viewBox="0 0 72 40"><path d="M8 36A28 28 0 0 1 64 36" fill="none" stroke="#1d4351" stroke-width="5"/><path data-f="garc" d="" fill="none" stroke="#5bd1e6" stroke-width="5"/></svg></div><div class="tv"><span class="n" data-f="g">—</span><span class="u">g</span></div></div><div class="k2t k2side"><div class="k2s" data-f="land"></div><div class="k2s" data-f="slope"></div></div></div>
  <div class="k2row" data-al="h2">${k2lab('x-h2','H₂')}${k2g('liquid',0,25,10)}<span class="n" data-f="h2">—</span></div>
  <div class="k2row" data-al="qt">${k2lab('i-qt','QT')}${k2g('coil',0,25,10)}<span class="n" data-f="qtf">—</span></div>
  <div class="k2row" data-al="boost">${k2lab('x-boost','BOOST')}${k2g('cells',10)}<span class="n" data-f="bst">—</span></div>
- <div class="k2s" data-f="land"></div><div class="k2s" data-f="ifcs"></div><div class="k2s" data-al="sys" data-f="pwr"></div><div class="k2s" data-f="ann"></div>
+ <div class="k2s" data-f="ifcs"></div><div class="k2s" data-al="sys" data-f="pwr"></div><div class="k2s" data-f="ann"></div>
  <div class="k2env" data-f="env"></div>`;
  el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._z=[...el.querySelectorAll('.zf')];el._mk=el.querySelector('.arc .mk');el._zl=[...el.querySelectorAll('.zl')];
- el._tk=el.querySelector('.k2tape .tk');el._hd=el.querySelector('.k2tape b');el._lad=el.querySelector('.lad .mk');el._chu=[...el.querySelectorAll('.chev .u')];el._chd=[...el.querySelectorAll('.chev .d')];
- el._gg={};el.querySelectorAll('.k2row').forEach(r=>el._gg[r.dataset.al]=r.querySelector('.gg'));el._sp=el.querySelector('.k2spd');el._alt=el.querySelector('.k2alt')}
+ el._tk=el.querySelector('.k2tape .tk');el._hd=el.querySelector('.k2tape b');
+ el._gg={};el.querySelectorAll('.k2row').forEach(r=>el._gg[r.dataset.al]=r.querySelector('.gg'));el._sp=el.querySelector('.k2spd');el._spu=el.querySelector('.k2spd .u.sv');el._alt=el.querySelector('.k2alt')}
 function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship .flight');if(!fp)return;if(!el){fp.insertAdjacentHTML('beforeend','<div class="k2" id="k2f"></div>');el=$('#k2f')}
  if(!el.getClientRects().length)return;if(!el._f)k2FlightBuild(el);const F=el._f,f=MODEL.flight,q=f.quantum||{},inQt=q.state==='traveling';
  el._sp.classList.toggle('qt',inQt);if(!inQt)K2.qt0=0;
  if(inQt){k2set(F.qdest,'→ '+(q.dest||'—'));if(q.dist!=null){K2.qt0=Math.max(K2.qt0||0,q.dist);const fq=1-q.dist/K2.qt0;el.querySelector('.qf').setAttribute('x2',(4+232*k2cl(fq,0,1)).toFixed(1))}k2set(F.qeta,q.eta==null?'—':Math.floor(q.eta/60)+':'+String(Math.round(q.eta%60)).padStart(2,'0'));k2set(F.qdist,q.dist==null?'—':(q.dist/1e9).toFixed(2)+' Gm to go')}
- else{const [scm,bst,nav]=SPDS();k2set(F.spd,f.speed==null?'—':k2fmt(f.speed));const fr=k2SpeedF(f.speed,scm,bst,nav);
+ else{const [scm,bst,nav]=SPDS(),vk0=VK(),kmh=vk0==='ground'||vk0==='gravlev';k2set(F.spd,f.speed==null?'—':k2fmt(kmh?f.speed*3.6:f.speed));k2set(el._spu,kmh?'km/h':'m/s');const fr=k2SpeedF(f.speed,scm,bst,nav);
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
   [['SCM ',scm],['BST ',bst],['NAV ',nav]].forEach(([l,v],i)=>k2set(el._zl[i],l+k2fmt(v)))}
@@ -482,13 +494,9 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  const g=groundH(f.radarAlt),low=g!=null,land=low&&(f.gear==='DEPLOYED'||(f.speed!=null&&f.speed<40));
  const key=low?'GND':'SEA';if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key)}
  k2set(F.alt,low?(g<10?g.toFixed(1):k2fmt(g)):k2fmt(f.alt));F.alt.style.color=low?(g<5&&land?K2C.g:(f.vsi!=null&&f.vsi<-.5?K2C.a:'')):(f.alt==null?'var(--mute)':'');
- k2set(F.alts,low?'SEA '+k2fmt(f.alt)+' m':f.alt==null?'in space':'GND over 500 m');
- const lw=K2.lw,lc0=lw?'k2t T k2alt lw lw-'+K2LW[lw][1]:'k2t T k2alt';if(el._alt.className!==lc0)el._alt.className=lc0;k2set(F.lwb,lw?K2LW[lw][0]:'');if(lw)F.alt.style.color='#fff';
- const lf=k2Ladder(g),y=lf==null?8:70-lf*62,lc=g!=null&&g<5&&land?K2C.g:g!=null&&f.vsi!=null&&f.vsi<-.5?K2C.a:K2C.c;el._lad.setAttribute('transform',`translate(0 ${y.toFixed(1)})`);el._lad.setAttribute('fill',f.alt==null?'#3f6b78':lc);el._lad.setAttribute('stroke',lc);
- el._lad.querySelector('line').style.display=lf==null?'none':'';el._lad.querySelector('line').setAttribute('y2',(70-y).toFixed(1));k2set(el._lad.querySelector('text'),f.alt==null||g==null?'':g<10?g.toFixed(1):k2fmt(g));
- const t=k2Vsi(f.vsi,K2.vsiDec);K2.vsiDec=/\./.test(t);k2set(F.vsi,t);F.vsi.style.color=land&&f.vsi<-2?K2C.a:'';
- const nc=k2Chevrons(f.vsi),up=(f.vsi||0)>0;el._chu.forEach((p,i)=>p.classList.toggle('on',up&&i<nc));el._chd.forEach((p,i)=>p.classList.toggle('on',!up&&i<nc));
- k2set(F.g,f.g==null?'—':f.g.toFixed(1));const gm=f.gMax||5,ga=k2garc(f.g,gm);if(F.garc.getAttribute('d')!==ga)F.garc.setAttribute('d',ga);F.garc.setAttribute('stroke',f.g>gm*.8?K2C.r:f.g>gm*.6?K2C.a:K2C.c);k2set(F.gmax,f.gMax?'max '+f.gMax.toFixed(0):'');
+ const lw=K2.lw,lc0='k2t k2alt'+(lw?' lw lw-'+K2LW[lw][1]:'')+(el._alt.classList.contains('hzsp')?' hzsp':'');if(el._alt.className!==lc0)el._alt.className=lc0;
+ const vk=VK(),veh=vk==='ground'||vk==='gravlev';el._sp.classList.toggle('veh',veh);el.classList.toggle('veh',veh);if(veh){const sl=hzFpa(f.speed,f.vsi),h=k2lab('x-vsi','SLOPE')+`<span class="ch"><b class="n">${sl==null?'—':(sl>=0?'+':'−')+Math.abs(Math.round(Math.tan(sl*Math.PI/180)*100))}</b><span class="k2v">%</span></span>`;if(K2.last.slope!==h){K2.last.slope=h;F.slope.innerHTML=h}}
+ k2set(F.g,f.g==null?'—':f.g.toFixed(1));const gm=f.gMax||5,ga=k2garc(f.g,gm);if(F.garc.getAttribute('d')!==ga)F.garc.setAttribute('d',ga);F.garc.setAttribute('stroke',f.g>gm*.8?K2C.r:f.g>gm*.6?K2C.a:K2C.c);
  const em=K2.lv||{},b=f.boost||{};
  [['h2',f.h2,'c'],['qt',f.qt,'q']].forEach(([k,v,base])=>{const e=em[k]?(em[k]===2?'r':'a'):null;k2gs(el._gg[k],v,e||base);const row=el._gg[k].parentNode;row.classList.toggle('em',!!e);row.classList.toggle('em-a',e==='a');row.classList.toggle('em-r',e==='r');k2set(F[k==='h2'?'h2':'qtf'],v==null?'—':Math.round(v)+'%')});
  k2gs(el._gg.boost,b.reserves,b.critical?'a':'a');k2set(F.bst,b.reserves==null?'—':Math.round(b.reserves)+'%');
@@ -502,15 +510,16 @@ function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slo
  k2QtKey(Q);
  const H=(k,l,c)=>{const h=c==null?l:l+'<span class="ch">'+c+'</span>';if(K2.last[k]!==h){K2.last[k]=h;F[k].innerHTML=h}};
  const gd=f.gear,land=groundH(f.radarAlt)!=null;
- H('land',k2lab('i-gear','LAND'),(gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`)+((window.AS||{}).PROX==='maj'?'<span class="k2k a">PROX</span>':'')+(f.landed?'<span class="k2k">LANDED</span>':''));
+ /* the gear shares the G row: one chip. PROX is in the ALERT row */
+ H('land',k2lab('i-gear','LAND'),f.landed?'<span class="k2k">LANDED</span>':gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`);
  const I=IFCS(),off=Object.entries(I).filter(([n,v])=>v&&v.enabled===false||v&&v.on===false).map(([n])=>n);
- H('ifcs',k2lab('i-coupled','IFCS'),(Object.keys(I).length?(off.length?off.slice(0,3).map(n=>`<span class="k2k off">${n} off</span>`).join('')+(off.length>3?`<span class="k2k off">+${off.length-3}</span>`:''):'<span class="k2k">all on</span>'):'<span class="k2k off">—</span>'));
+ H('ifcs',k2lab('i-coupled','IFCS'),(Object.keys(I).length?(off.length?`<span class="k2k off">${off[0]} off</span>`+(off.length>1?`<span class="k2k off">+${off.length-1}</span>`:''):'<span class="k2k">all on</span>'):'<span class="k2k off">—</span>'));
  const P=MODEL.power||{},blk=Object.values(P).some(v=>v===true),down=(K2.sysRes&&K2.sysRes.groups)||[],SH={powerplants:'PLANT',engines:'ENG',shield_generators:'GEN',shield_emitters:'EMIT',weapons:'WPN',coolers:'COOL',sensors:'SENS',life_support:'LIFE'};
  const offp=blk?Object.keys(SH).filter(k=>P[k]!==true):[];
- H('pwr',k2lab('i-power','POWER'),(!blk?'<span class="k2k off">—</span>':offp.length?offp.map(k=>`<span class="k2k ${down.indexOf(k)>=0?'r':'off'}">${SH[k]} off</span>`).join(''):'<span class="k2k">all on</span>'));
+ H('pwr',k2lab('i-power','POWER'),(!blk?'<span class="k2k off">—</span>':offp.length?`<span class="k2k ${down.indexOf(offp[0])>=0?'r':'off'}">${SH[offp[0]]} off</span>`+(offp.length>1?`<span class="k2k ${offp.slice(1).some(k=>down.indexOf(k)>=0)?'r':'off'}">+${offp.length-1}</span>`:''):'<span class="k2k">all on</span>'));
  const A=MODEL.ann||{},AN={hit:'HIT',misl:'MISL',shld:'SHLD',thr:'THR',pwr:'PWR',wpn:'WPN',cool:'COOL',radr:'RADR',qdrv:'QDRV',prox:'PROX'};
  const al=Object.keys(AN).filter(k=>A[k]==='maj'||A[k]==='min').map(k=>`<span class="k2k ${A[k]==='maj'?'r':'a'}${A[k]==='maj'&&k==='hit'?' blink':''}">${AN[k]}</span>`);
- H('ann',k2lab('x-warn','ALERT'),(al.length?al.join(''):'<span class="k2k off">none</span>'));
+ H('ann',k2lab('x-warn','ALERT'),(al.length?al.slice(0,4).join('')+(al.length>4?`<span class="k2k a">+${al.length-4}</span>`:''):'<span class="k2k off">none</span>'));
  H('env',k2Env(true))}
 
 /* environment: seated = cabin values + outside density. On foot the suit column shows the room or outside. */
@@ -987,5 +996,91 @@ function k2LifeDraw(){const st=LIFE.st,el=LIFE.el;if(st==='ok'||!el||!el.classLi
  for(const m of ms){let b=G.bufs.get(m);if(!b){const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);b={vb,ib};G.bufs.set(m,b)}
   gl.bindBuffer(gl.ARRAY_BUFFER,b.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b.ib);gl.vertexAttribPointer(G.a,3,gl.UNSIGNED_SHORT,false,0,0);gl.uniform3f(u.uS,m.q[0],m.q[1],m.q[2]);gl.uniform3f(u.uO,m.q[3],m.q[4],m.q[5]);gl.uniform1f(u.uSk,m===FIG.sk?1:-9);
   gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0)}}
+/* ---------- the height card as a horizon ----------
+   Drawn on a canvas from the fast feed: at most 30 frames a second, only when something changed or moves,
+   nothing while the page is hidden, another page is open or on the phone. Reduced motion: no moving grid, no flashing. */
+const HZ={at:0,sig:'',dist:0,d:null,grp:null,old:null,fadeAt:-1e9,G:[],ms:[],fam:null,W:0,H:0,rm:false,rmAt:0};
+const hzGrp=m=>m==='ground'||m==='sea'||m==='land'?'hz':m;
+function hzLoop(now){requestAnimationFrame(hzLoop);if(document.hidden||phone)return;const el=$('#k2f');if(!el||!el._alt||!el.getClientRects().length)return;
+ if(now-HZ.at<33)return;const dt=Math.min(.2,(now-(HZ.at||now))/1000);HZ.at=now;
+ if(now-HZ.rmAt>1000){HZ.rm=matchMedia('(prefers-reduced-motion: reduce)').matches;HZ.rmAt=now}
+ const f=MODEL.flight||{},vk=VK(),mode=MODEL.live?hzMode(f,vk):'none',grp=hzGrp(mode),ok=hzOk,gnd=groundH(f.radarAlt);
+ const t={spd:ok(f.speed)?f.speed:0,vsi:ok(f.vsi)?f.vsi:0,gnd:ok(gnd)?Math.max(0,gnd):null,sea:ok(f.alt)?f.alt:null,hdg:ok(f.heading)?f.heading:0};
+ if(grp!==HZ.grp){HZ.old=HZ.grp;HZ.grp=grp;HZ.fadeAt=HZ.old?now:-1e9;HZ.d=null}
+ if(!HZ.d)HZ.d=Object.assign({},t);else{const k=1-Math.exp(-dt/.12),D=HZ.d;for(const n of ['spd','vsi','sea'])D[n]=t[n]==null||D[n]==null?t[n]:D[n]+(t[n]-D[n])*k;
+  D.gnd=t.gnd==null||D.gnd==null?t.gnd:D.gnd+(t.gnd-D.gnd)*k;let dh=((t.hdg-D.hdg+540)%360)-180;D.hdg=(D.hdg+dh*k+360)%360}
+ const d=HZ.d,w8=typeof K2!=='undefined'&&K2.lw&&grp==='hz'?K2.lw:null,moving=!HZ.rm&&(grp==='hz'||grp==='veh')&&d.spd>1,fade=now-HZ.fadeAt<600,flash=!!w8&&!HZ.rm;
+ if(grp==='space')HZ.G.push([now,ok(f.g)?f.g:0]);while(HZ.G.length&&now-HZ.G[0][0]>10000)HZ.G.shift();
+ const cv=el._alt.querySelector('.hzc'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dp=Math.min(2,devicePixelRatio||1),rs=W!==HZ.W||H!==HZ.H;
+ const q=f.quantum||{},sig=[mode,w8,Math.round(d.spd*10),Math.round(d.vsi*10),d.gnd==null?'':Math.round(d.gnd*10),d.sea==null?'':Math.round(d.sea),Math.round(d.hdg),q.spool,q.calib,q.dist,q.state].join();
+ if(!rs&&!moving&&!fade&&!flash&&grp!=='space'&&sig===HZ.sig)return;HZ.sig=sig;
+ const t0=performance.now();if(rs){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);HZ.W=W;HZ.H=H}
+ if(!HZ.fam)HZ.fam=getComputedStyle(el._alt.querySelector('.tv .n')).fontFamily;
+ const g=cv.getContext('2d');g.setTransform(dp,0,0,dp,0,0);g.clearRect(0,0,W,H);if(moving)HZ.dist+=d.spd*dt;
+ {const gg=fade&&now-HZ.fadeAt<300?HZ.old:grp;el._alt.classList.toggle('hzsp',gg==='space'||gg==='none')}
+ const draw=(G0,a)=>{g.save();g.globalAlpha=a;if(G0==='space')hzSpace(g,W,H,f,now);else if(G0==='none')hzNone(g,W,H);else hzHud(g,W,H,d,G0==='veh',mode,w8,now,vk);g.restore()};
+ if(fade&&HZ.old){const a=(now-HZ.fadeAt)/600;draw(HZ.old,1-a);draw(grp,a)}else draw(grp,1);
+ HZ.ms.push(performance.now()-t0);if(HZ.ms.length>300)HZ.ms.shift()}
+function hzFont(s){return '700 '+s+'px '+HZ.fam}
+function hzHatch(g,x,y,w,h,c){if(h<=0)return;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.strokeStyle=c;g.lineWidth=1;g.beginPath();for(let k=-h;k<w+h;k+=5){g.moveTo(x+k,y+h);g.lineTo(x+k+h,y)}g.stroke();g.restore()}
+function hzHud(g,W,H,d,veh,mode,w8,now,vk){const C='#7ff0d8',CG='rgba(127,240,216,',WC=w8?(w8==='pull'?'#ff5468':'#f2b84b'):null;
+ /* right edge: climb caret scale, radar height bar, height tape. The climb number has a fixed box above the tape. */
+ const vsW=9,vsX=W-vsW-3,rbW=7,rbX=vsX-4-rbW,tW=54,tX=rbX-3-tW,hz=tX-4,cx=hz*.44,cy=H*.55,pd=(H*.42)/20,top=48,bot=H-46;
+ const fpa=hzFpa(d.spd,d.vsi),hy=hzLadderY(fpa,cy,pd);
+ g.save();g.beginPath();g.rect(0,0,hz,H);g.clip();
+ let sk=g.createLinearGradient(0,0,0,Math.max(10,hy));sk.addColorStop(0,'rgba(6,26,34,.2)');sk.addColorStop(1,'rgba(20,82,96,.55)');g.fillStyle=sk;g.fillRect(0,0,hz,Math.max(0,Math.min(H,hy)));
+ let gr=g.createLinearGradient(0,hy,0,H);gr.addColorStop(0,'rgba(30,40,30,.55)');gr.addColorStop(1,'rgba(8,14,12,.75)');g.fillStyle=gr;g.fillRect(0,Math.max(0,hy),hz,H);
+ /* the ground: a perspective grid moving with speed and heading, the camera at the real radar height */
+ const hc=Math.max(4,Math.min(500,d.gnd!=null?d.gnd:500)),S=hc>150?80:hc>40?30:12,foc=H*.9;
+ if(hy<H){g.lineWidth=1;g.strokeStyle='rgba(127,240,216,.13)';g.beginPath();for(let n=0;n<60;n++){const z=S*(n+1)-HZ.dist%S;if(z<=0)continue;const y=hy+hc/z*foc;if(y>H)continue;if(y<hy+.6)break;g.moveTo(0,y);g.lineTo(hz,y)}
+  const pan=((d.hdg/360)*S*40)%S;for(let m=-30;m<=30;m++){g.moveTo(cx,hy);g.lineTo(cx+(m*S-pan)*(H-hy)/hc,H)}g.stroke()}
+ g.shadowColor=C;g.shadowBlur=6;g.strokeStyle=C;g.lineWidth=1.6;g.beginPath();g.moveTo(0,hy);g.lineTo(hz,hy);g.stroke();g.shadowBlur=0;
+ /* ladder every 5 degrees, minor ticks at 2.5, angled ends, solid above the horizon, dashed below; kept out of the corners */
+ g.font=hzFont(10);g.fillStyle=C;g.lineWidth=1.3;
+ for(let k=-36;k<=36;k++){const a=k*2.5;if(!a)continue;const y=hy-a*pd;if(y<top||y>bot)continue;const maj=a%5===0,lab=a%10===0;g.strokeStyle=CG+(maj?.95:.55)+')';g.setLineDash(a<0?[5,4]:[]);g.beginPath();
+  if(maj){const L=lab?26:18,e=a>0?6:-6;g.moveTo(cx-13-L,y+e);g.lineTo(cx-13-L,y);g.lineTo(cx-13,y);g.moveTo(cx+13,y);g.lineTo(cx+13+L,y);g.lineTo(cx+13+L,y+e)}else{g.moveTo(cx-16,y);g.lineTo(cx-23,y);g.moveTo(cx+16,y);g.lineTo(cx+23,y)}
+  g.stroke();g.setLineDash([]);if(lab){g.textAlign='right';g.fillText(Math.abs(a),cx-43,y+3.5);g.textAlign='left';g.fillText(Math.abs(a),cx+43,y+3.5)}}
+ const mc=WC||C;g.shadowColor=mc;g.shadowBlur=8;g.strokeStyle=mc;g.lineWidth=2.2;g.beginPath();g.arc(cx,cy,7,0,7);g.moveTo(cx-7,cy);g.lineTo(cx-22,cy);g.moveTo(cx+7,cy);g.lineTo(cx+22,cy);g.moveTo(cx,cy-7);g.lineTo(cx,cy-15);g.stroke();g.shadowBlur=0;
+ /* PULL UP, SINK RATE, GEAR: a band centred in the space between the top corner and the marker */
+ if(w8){const on=HZ.rm||Math.floor(now/250)%2===0,bh=30,by=Math.round((top+cy-30)/2-bh/2);g.fillStyle=w8==='pull'?(on?'rgba(210,34,54,.92)':'rgba(140,20,34,.75)'):(on?'rgba(200,132,24,.92)':'rgba(130,86,14,.75)');g.fillRect(0,by,hz,bh);
+  g.fillStyle='#fff';g.font=hzFont(22);g.textAlign='center';g.fillText(K2LW[w8][0],hz/2,by+bh/2+8);
+  if(w8==='pull'){g.shadowColor='#ff5468';g.shadowBlur=10;g.strokeStyle='#ff5468';g.lineWidth=3;for(const k of [0,1]){const y=cy-26-k*14;if(y<by+bh+4)continue;g.beginPath();g.moveTo(cx-24,y+10);g.lineTo(cx,y);g.lineTo(cx+24,y+10);g.stroke()}g.shadowBlur=0}}
+ /* corner readouts */
+ g.textAlign='left';g.font=hzFont(11);const rd=(l,v,y,c)=>{const w=g.measureText(l+' '+v).width+10;g.fillStyle='rgba(3,14,20,.75)';g.fillRect(6,y-12,w,16);g.fillStyle='#6fb8c8';g.fillText(l,11,y);g.fillStyle=c||'#eafcff';g.fillText(v,11+g.measureText(l+' ').width,y)};
+ if(!veh)rd('CLIMB ∠',fpa==null?'—':(fpa>0?'+':fpa<0?'−':'')+Math.abs(fpa).toFixed(1)+'°',38,mc);
+ if(veh){if(vk==='gravlev'&&d.gnd!=null)rd('ABOVE GROUND',(d.gnd<10?d.gnd.toFixed(1):Math.round(d.gnd))+' m',H-12)}
+ else if(d.gnd!=null){rd('SEA',d.sea==null?'—':k2fmt(d.sea)+' m',H-12);const tt=hzTTG(d.gnd,d.vsi);if(tt!=null)rd('GROUND IN',tt.toFixed(1)+' s',H-31,tt<3?'#ff5468':tt<10?'#ffb347':null)}else rd('GND','over 500 m',H-12);
+ g.restore();
+ /* height tape: GND under 500 m (5 m steps under 60 m), SEA above, elevation for vehicles */
+ const useG=!veh&&d.gnd!=null,hv=useG?d.gnd:(d.sea||0),T=hzTape(hv,useG),tt0=32;
+ g.fillStyle='rgba(3,14,20,.62)';g.fillRect(tX,tt0,tW,H-tt0-6);g.strokeStyle='#1d4351';g.lineWidth=1;g.strokeRect(tX+.5,tt0+.5,tW-1,H-tt0-7);
+ g.save();g.beginPath();g.rect(tX,tt0,tW,H-tt0-6);g.clip();g.strokeStyle='#8fc3cf';g.fillStyle='#8fc3cf';g.font=hzFont(10);g.textAlign='right';g.beginPath();
+ const span=(H/2)/T.ppx*T.step;for(let v=Math.floor((hv-span)/T.step)*T.step;v<=hv+span;v+=T.step){if(v<0)continue;const y=cy-(v-hv)/T.step*T.ppx,M=v%T.major===0;g.moveTo(tX,y);g.lineTo(tX+(M?10:5),y);if(M)g.fillText(k2fmt(v),tX+tW-4,y+3.5)}g.stroke();
+ if(useG){const gy=cy+hv/T.step*T.ppx;if(gy<H){g.fillStyle='rgba(255,179,71,.16)';g.fillRect(tX,gy,tW,H);hzHatch(g,tX,gy,tW,H-gy,'rgba(255,179,71,.55)');g.strokeStyle='#ffb347';g.beginPath();g.moveTo(tX,gy);g.lineTo(tX+tW,gy);g.stroke()}}g.restore();
+ /* radar height bar: the ground hatched, rising as you get lower */
+ const bt=tt0,bb=H-6,bh2=bb-bt;g.strokeStyle='#3f8798';g.strokeRect(rbX+.5,bt+.5,rbW-1,bh2-1);if(d.gnd!=null){const fh=(1-Math.min(500,d.gnd)/500)*bh2;hzHatch(g,rbX,bb-fh,rbW,fh,d.gnd<50?'rgba(255,84,104,.9)':'rgba(255,179,71,.85)')}
+ if(veh)return;
+ /* climb rate: the caret moves on its scale, the number sits in a fixed box */
+ const vf=v=>Math.sign(v)*Math.min(1,Math.sqrt(Math.abs(v)/150)),vy=v=>cy-vf(v)*(bh2/2-6);g.fillStyle='rgba(3,14,20,.65)';g.fillRect(vsX,bt,vsW,bh2);g.strokeStyle='#3f8798';g.beginPath();
+ for(const v of [-150,-40,-10,-2,0,2,10,40,150]){const y=vy(v);g.moveTo(vsX+(v?5:0),y);g.lineTo(vsX+vsW,y)}g.stroke();
+ const vc=WC||(mode==='land'&&d.vsi<-4?'#ffb347':'#eafcff'),yy=vy(d.vsi);g.shadowColor=vc;g.shadowBlur=6;g.fillStyle=vc;g.beginPath();g.moveTo(vsX+vsW,yy);g.lineTo(vsX-1,yy-6);g.lineTo(vsX-1,yy+6);g.fill();g.shadowBlur=0;
+ const vt=(d.vsi>0?'+':d.vsi<0?'−':'')+(Math.abs(d.vsi)<10?Math.abs(d.vsi).toFixed(1):Math.round(Math.abs(d.vsi)))+' m/s';g.font=hzFont(mode==='land'?18:16);g.textAlign='right';
+ g.fillStyle='rgba(3,14,20,.9)';g.fillRect(tX,4,W-3-tX,24);g.strokeStyle=vc;g.strokeRect(tX+.5,4.5,W-4-tX,23);g.fillStyle=vc;g.fillText(vt,W-8,22)}
+function hzSpace(g,W,H,f,now){const q=f.quantum||{},st=(typeof qtReady==='function'?qtReady(q,f.master):null)||{},cx=W/2,cy=H*.52,R=Math.min(W,H)*.3;
+ for(let i=0;i<40;i++){g.fillStyle='rgba(160,210,225,'+(.15+((i*7)%5)/12)+')';g.fillRect((i*97.3)%W,(i*53.1)%H,1.2,1.2)}
+ if(st.k&&st.k!=='off'&&st.k!=='target'){const tr=st.k==='travel',q0=K2.qt0||null,sp=tr?(q0&&hzOk(q.dist)?Math.max(0,Math.min(1,1-q.dist/q0)):1):Math.max(0,Math.min(1,q.spool||0)),ca=tr?1:Math.max(0,Math.min(1,q.calib||0));
+  g.strokeStyle='rgba(157,140,255,.25)';g.lineWidth=6;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();g.strokeStyle='rgba(91,209,230,.2)';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R*.8,0,7);g.stroke();
+  g.shadowColor='#9d8cff';g.shadowBlur=8;g.strokeStyle='#9d8cff';g.lineWidth=6;g.beginPath();g.arc(cx,cy,R,-Math.PI/2,-Math.PI/2+sp*6.283);g.stroke();
+  g.shadowColor='#5bd1e6';g.strokeStyle=ca>=1?'#5be69a':'#5bd1e6';g.lineWidth=3;g.beginPath();g.arc(cx,cy,R*.8,-Math.PI/2,-Math.PI/2+ca*6.283);g.stroke();g.shadowBlur=0;
+  g.strokeStyle='#3f8798';g.lineWidth=1;g.beginPath();for(let a=0;a<72;a++){const r2=R+(a%6?12:18),th=a/72*6.283;g.moveTo(cx+Math.cos(th)*(R+8),cy+Math.sin(th)*(R+8));g.lineTo(cx+Math.cos(th)*r2,cy+Math.sin(th)*r2)}g.stroke();
+  g.strokeStyle='#eafcff';g.lineWidth=1.5;g.beginPath();g.moveTo(cx-10,cy);g.lineTo(cx-4,cy);g.moveTo(cx+4,cy);g.lineTo(cx+10,cy);g.moveTo(cx,cy-10);g.lineTo(cx,cy-4);g.moveTo(cx,cy+4);g.lineTo(cx,cy+10);g.stroke();
+  g.textAlign='center';g.fillStyle='#eafcff';g.font=hzFont(15);g.fillText(q.dest||(tr?'in quantum':'target set'),cx,24);g.font=hzFont(11);g.fillStyle='#9d8cff';g.fillText(st.txt||'',cx,cy+R*.3);
+  g.fillStyle='#6fb8c8';g.font=hzFont(10);g.textAlign='left';if(tr){if(q0)g.fillText('JUMP '+Math.round(sp*100)+'% DONE',10,H-12)}else{g.fillText('SPOOL '+Math.round(sp*100)+'%',10,H-28);g.fillText('CALIB '+Math.round(ca*100)+'%',10,H-12)}return}
+ /* no quantum target: G over the last 10 s */
+ const y=v=>H-18-Math.min(9,Math.max(0,v))/9*(H-50);g.strokeStyle='#173a47';g.lineWidth=1;g.beginPath();for(const v of [0,3,6,9]){g.moveTo(10,y(v));g.lineTo(W-10,y(v))}g.stroke();
+ g.strokeStyle='#5bd1e6';g.lineWidth=2;g.beginPath();HZ.G.forEach((p,i)=>{const x=10+(p[0]-(now-10000))/10000*(W-20);i?g.lineTo(x,y(p[1])):g.moveTo(x,y(p[1]))});g.stroke();
+ g.fillStyle='#6fb8c8';g.font=hzFont(10);g.textAlign='right';g.fillText('G · LAST 10 S',W-10,20);g.textAlign='left';g.fillText('IN SPACE',10,20)}
+function hzNone(g,W,H){g.strokeStyle='rgba(127,240,216,.25)';g.lineWidth=1;g.beginPath();g.moveTo(0,H*.55);g.lineTo(W,H*.55);g.stroke();g.fillStyle='#3f6b78';g.font=hzFont(11);g.textAlign='center';g.fillText('NO FLIGHT DATA',W/2,H*.55-8)}
+requestAnimationFrame(hzLoop);
 (function figLoop(){requestAnimationFrame(figLoop);if(document.hidden)return;k2FigDraw(false);k2LifeDraw()})();
 """

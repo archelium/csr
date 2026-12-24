@@ -117,11 +117,22 @@ class K2Tests(unittest.TestCase):
 
     def test_gauge_helpers(self):
         got = self.js("return [K.k2SpeedF(145,145,315,950),K.k2SpeedF(315,145,315,950),K.k2SpeedF(2000,145,315,950),K.k2SpeedF(null,145,315,950),"
-                      "[0.2,3,12,40,-25].map(K.k2Chevrons),[K.k2Vsi(4.12),K.k2Vsi(-0.3),K.k2Vsi(-22),K.k2Vsi(10,true),K.k2Vsi(null)],"
-                      "[K.k2Ladder(600),K.k2Ladder(250),K.k2Ladder(null)],[100,74,49,24].map(K.k2Wear),"
+                      "[K.k2Vsi(4.12),K.k2Vsi(-0.3),K.k2Vsi(-22),K.k2Vsi(10,true),K.k2Vsi(null)],"
+                      "[100,74,49,24].map(K.k2Wear),"
                       "[K.k2Gun(['a','S5',true,true]),K.k2Gun(['a','S5',true,false]),K.k2Gun(['a','S5',false,false])]]")
-        self.assertEqual(got, [0.35, 0.6, 1, 0, [0, 1, 2, 3, 3], ["+4.1", "0", "−22", "+10.0", "—"],
-                               [None, 0.5, None], [0, 1, 2, 3], ["ready", "wait", "down"]])
+        self.assertEqual(got, [0.35, 0.6, 1, 0, ["+4.1", "0", "−22", "+10.0", "—"],
+                               [0, 1, 2, 3], ["ready", "wait", "down"]])
+
+    def test_horizon_logic(self):
+        got = self.js("return [[K.hzFpa(190,-108),K.hzFpa(116,51),K.hzFpa(4,-1),K.hzFpa(null,3),K.hzFpa(100,NaN)].map(v=>v==null?null:+v.toFixed(1)),"
+                      "[K.hzLadderY(10,100,5),K.hzLadderY(-35,100,5),K.hzLadderY(90,100,5),K.hzLadderY(null,100,5)],"
+                      "[K.hzTTG(167,-108),K.hzTTG(15,-0.8),K.hzTTG(400,-2),K.hzTTG(null,-5),K.hzTTG(20,-4)].map(v=>v==null?null:+v.toFixed(2)),"
+                      "[K.hzTape(30,true).step,K.hzTape(200,true).step,K.hzTape(7895,false).step],"
+                      "[K.hzMode(null),K.hzMode({speed:null}),K.hzMode({speed:149,alt:null}),K.hzMode({speed:190,alt:6073,radarAlt:167}),"
+                      "K.hzMode({speed:4,alt:63,radarAlt:15,gear:'DEPLOYED'}),K.hzMode({speed:4,alt:63,radarAlt:15,gear:'RETRACTED'}),"
+                      "K.hzMode({speed:116,alt:7895,radarAlt:7890}),K.hzMode({speed:17,alt:2408},'ground'),K.hzMode({speed:40,alt:1890},'gravlev'),K.hzMode({speed:null,alt:null,quantum:{state:'traveling'}})]]")
+        self.assertEqual(got, [[-34.6, 26.1, None, None, None], [150, -75, 400, 100], [1.55, None, None, None, 5.0],
+                               [5, 10, 100], ["none", "none", "space", "ground", "land", "ground", "sea", "veh", "veh", "space"]])
 
 
 class SuitColumnTests(unittest.TestCase):
