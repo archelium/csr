@@ -331,10 +331,21 @@ K2_CSS = r"""
 .k2br i:nth-child(3){left:0;bottom:0;border-right:0;border-top:0}.k2br i:nth-child(4){right:0;bottom:0;border-left:0;border-top:0}
 .k2br.lock{animation:k2lock .38s cubic-bezier(.2,.9,.3,1.2)}@keyframes k2lock{0%{transform:scale(1.45);opacity:0}100%{transform:none;opacity:1}}
 #k2dock{position:fixed;display:flex;gap:8px;z-index:41;pointer-events:auto}.msncard.k2cov>*{visibility:hidden}
-.k2card{position:relative;flex:1 1 0;min-width:0;max-width:62%;overflow:hidden;display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:start;box-sizing:border-box;background:linear-gradient(135deg,rgba(60,8,16,.97),rgba(18,6,10,.97));border:1px solid #ff5468;padding:8px 12px;color:var(--hi);
+.k2card{position:relative;flex:1 1 0;min-width:0;overflow:hidden;container-type:size;display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;align-items:start;box-sizing:border-box;background:linear-gradient(135deg,rgba(60,8,16,.97),rgba(18,6,10,.97));border:1px solid #ff5468;padding:8px 12px;color:var(--hi);
  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));box-shadow:0 0 22px rgba(255,84,104,.35);cursor:default}
 #k2dock.sm .k2card{grid-template-columns:24px minmax(0,1fr);padding:4px 10px;align-items:center}#k2dock.sm .k2card .ico svg.ic{width:22px!important;height:22px!important}#k2dock.sm .k2card>div:last-child{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px}#k2dock.sm .k2card .h{grid-column:1/3}#k2dock.sm .k2card .v .n{font-size:22px}#k2dock.sm .k2card .bar{display:none}#k2dock.sm .k2card .t{grid-column:1/3;-webkit-line-clamp:1}
-#k2dock.two .k2card{max-width:none;grid-template-columns:28px minmax(0,1fr);gap:8px;padding:8px 10px}#k2dock.two .k2card .ico svg.ic{width:26px!important;height:26px!important}#k2dock.two .k2card .h b{display:none}
+#k2dock:not(.two):not(.sm) .k2card{grid-template-columns:clamp(40px,26cqh,64px) minmax(0,1fr);gap:16px;padding:10px 16px;align-items:center}
+#k2dock:not(.two):not(.sm) .k2card .ico svg.ic{width:clamp(36px,24cqh,58px)!important;height:clamp(36px,24cqh,58px)!important}
+#k2dock:not(.two):not(.sm) .k2card>div:last-child{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:22px;align-items:center;align-self:stretch;align-content:center}
+#k2dock:not(.two):not(.sm) .k2card .h{grid-column:1/3;font-size:clamp(11px,8cqh,15px)}
+#k2dock:not(.two):not(.sm) .k2card .v .n{font-size:clamp(28px,30cqh,60px);line-height:1.05}
+#k2dock:not(.two):not(.sm) .k2card .t{font-size:clamp(12px,10cqh,18px);line-height:1.25;-webkit-line-clamp:3}
+#k2dock:not(.two):not(.sm) .k2card .bar{grid-column:1/3;grid-row:3;height:8px;margin:6px 0 0}
+#k2dock:not(.two):not(.sm) .k2card .v{grid-column:1;grid-row:2}#k2dock:not(.two):not(.sm) .k2card .t{grid-column:2;grid-row:2}
+#k2dock.xs .k2card{padding:2px 12px;grid-template-columns:minmax(0,1fr);gap:0}#k2dock.xs .k2card .ico{display:none}#k2dock.xs .k2card>div:last-child{grid-template-columns:auto auto minmax(0,1fr) auto;grid-template-rows:auto;column-gap:12px}
+#k2dock.xs .k2card .h{display:contents}#k2dock.xs .k2card .h span{grid-column:1;grid-row:1;letter-spacing:.06em}#k2dock.xs .k2card .h b{display:none}#k2dock.xs .k2card .h button{grid-column:4;grid-row:1;height:24px}
+#k2dock.xs .k2card .v{grid-column:2;grid-row:1}#k2dock.xs .k2card .v .n{font-size:clamp(16px,48cqh,26px)}#k2dock.xs .k2card .t{grid-column:3;grid-row:1;white-space:nowrap;font-size:12px;text-overflow:ellipsis;display:block}
+#k2dock.two .k2card{grid-template-columns:28px minmax(0,1fr);gap:8px;padding:8px 10px}#k2dock.two .k2card .ico svg.ic{width:26px!important;height:26px!important}#k2dock.two .k2card .h b{display:none}
 .k2card>div{min-width:0}.k2card .h span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.k2card .h button{flex:none}.k2card .v .n{white-space:nowrap}
 .k2card .ico{color:#fff;padding-top:4px}.k2card .ico svg{width:36px;height:36px;stroke-width:1.5}
 .k2card .h{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.18em;color:#ffc2ca}
@@ -588,7 +599,7 @@ const k2L=k=>k==='suit'&&K2.suit?K2.suit.head:K2_LABEL[k];
 function k2tn(v){return String(Math.round(v)).replace('-','−')}
 function k2SuitAl(now){const f=MODEL.flight,su=K2.su=K2.su||{t0:null,off:0};
  if(seat==='foot'||seat==='eva'){su.t0=null;su.off=0;const T=suitTempState(),R=suitRating();if(T.ok||outT==null)return null;
-  return {lv:2,card:true,head:T.cold?'SUIT TOO COLD':'SUIT TOO HOT',val:k2tn(outT)+' °C',chip:T.cold?'TOO COLD':'TOO HOT',text:'Suit rated '+k2tn(R.tmin)+' to '+k2tn(R.tmax)+' °C'}}
+  return {lv:2,card:true,head:T.cold?'SUIT TOO COLD':'SUIT TOO HOT',val:k2tn(outT)+' °C',chip:T.cold?'TOO COLD':'TOO HOT',text:'Rated '+k2tn(R.tmin)+' to '+k2tn(R.tmax)+' °C'}}
  const b=MODEL.env.body,A=suitAhead(b,suitRating());
  if(!A||!nearGround(groundH(f.radarAlt),f.landed)){if(su.t0!=null){if(!su.off)su.off=now;else if(now-su.off>10000){su.t0=null;su.off=0}}return null}
  su.off=0;if(su.t0==null)su.t0=now;
@@ -613,7 +624,7 @@ function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msn
   const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'?'none':'';
   c.querySelector('.bar i').style.width=(k==='sys'?100:k==='hr'?k2cl(v/2,0,100):k==='rad'?k2cl(X.max?v/X.max*100:0,0,100):k2cl(v||0,0,100))+'%';
   const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:(S.down||[]).join(', '),sysSec:S.sec,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
- d.classList.toggle('two',want.length===2);d.classList.toggle('sm',parseFloat(d.style.height)<110)}
+ d.classList.toggle('two',want.length===2);const dh=parseFloat(d.style.height);d.classList.toggle('sm',dh<110);d.classList.toggle('xs',dh<72)}
 /* brackets on the stat itself, one leader line from the first card */
 function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K2.dock;if(d0&&host&&d0.style.display!=='none'){const b=host.getBoundingClientRect();d0.style.left=(b.left+8)+'px';d0.style.top=(b.top+8)+'px';d0.style.width=(b.width-16)+'px';d0.style.height=(b.height-16)+'px'}
  let L=$('#k2layer');if(!L){document.body.insertAdjacentHTML('beforeend','<div id="k2layer"><svg id="k2lead"></svg></div>');L=$('#k2layer')}

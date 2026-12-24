@@ -126,3 +126,12 @@ class K2Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DockLayoutTests(unittest.TestCase):
+    def test_single_card_fills_the_dock(self):
+        css = sc_slate_k2.K2_CSS
+        self.assertNotIn("max-width:62%", css)
+        self.assertIn("#k2dock:not(.two):not(.sm) .k2card", css)   # one card: number and text side by side
+        self.assertIn("#k2dock.xs .k2card", css)                    # short dock: one row
+        self.assertIn("d.classList.toggle('xs',dh<72)", sc_slate_k2.K2_JS)
