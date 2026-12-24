@@ -12,7 +12,7 @@ import wave
 RATE = 22050
 WORDS = {"pull": "Pull up!", "sink": "Sink rate."}
 CUES = ("pull", "sink", "misl", "alarm", "ready")
-VERSION = "1"               # new sounds need a new number, the files are kept
+VERSION = "2"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()
@@ -30,23 +30,12 @@ def tone(f0, f1, secs, vol=0.8):
     return out
 
 
-def bell(freq, secs, vol=0.5):
-    """A struck note that rings out."""
+def swell(freqs, secs, vol=0.3):
+    """Soft notes together, fading in and out like a breath."""
     n = int(RATE * secs)
-    return array.array("h", (int(32767 * vol * min(1.0, i / 90) * math.exp(-5.0 * i / n) * (1 - i / n)
-                                 * (0.75 * math.sin(2 * math.pi * freq * i / RATE)
-                                    + 0.25 * math.sin(4 * math.pi * freq * i / RATE))) for i in range(n)))
-
-
-def mix(*parts):
-    """Overlay samples, each (start in seconds, samples)."""
-    n = max(int(RATE * at) + len(a) for at, a in parts)
-    out = [0] * n
-    for at, a in parts:
-        o = int(RATE * at)
-        for i, v in enumerate(a):
-            out[o + i] += v
-    return array.array("h", (max(-32767, min(32767, v)) for v in out))
+    return array.array("h", (int(32767 * vol * math.sin(math.pi * i / n) ** 2
+                                 * sum(math.sin(2 * math.pi * f * i / RATE) for f in freqs) / len(freqs))
+                             for i in range(n)))
 
 
 def quiet(secs):
@@ -62,8 +51,8 @@ def tones(cue):
         return tone(700, 700, 0.12, 0.55) + quiet(0.06)
     if cue == "misl":
         return (tone(1900, 1900, 0.07, 0.6) + quiet(0.05)) * 5
-    if cue == "ready":      # G5 C6 E6 rising
-        return mix((0, bell(784, 0.7)), (0.13, bell(1047, 0.7)), (0.26, bell(1319, 1.0)))
+    if cue == "ready":      # one gentle pulse, in step with the button's 1.2 s
+        return swell((392, 587), 0.9)
     return (tone(980, 980, 0.18, 0.7) + tone(660, 660, 0.24, 0.7) + quiet(0.06)) * 2
 
 

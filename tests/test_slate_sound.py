@@ -80,7 +80,7 @@ console.log(JSON.stringify([
  run([...rep({crit:['hull']},30),...rep({},2),...rep({crit:['hull']},3)]),
  run([...rep({pull:true,crit:['o2']},3),...rep({crit:['o2']},3)]),
  run([...rep({misl:true},10),...rep({misl:true,pull:true},2)]),
- run([...rep({ready:true},30),...rep({},5),...rep({ready:true},5),...rep({},35),...rep({ready:true},3)]),
+ run([...rep({ready:true},30),...rep({},20),...rep({ready:true},14)]),
  run([...rep({ready:true,sink:true},3),...rep({ready:true},20)]),
  run(rep({mode:'ground',misl:true,ready:true,crit:['o2']},9)), run(rep({mode:'ground',pull:true},2)), run(rep({mode:'off',pull:true},9))]))"""
         r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
@@ -91,7 +91,7 @@ console.log(JSON.stringify([
             [[0, "alarm"], [32, "alarm"]],
             [[0, "pull"], [3, "stop"], [4, "alarm"]],
             [[0, "misl"], [8, "misl"], [10, "pull"]],
-            [[0, "ready"], [75, "ready"]],
+            [[0, "ready"], [12, "ready"], [24, "ready"], [30, "stop"], [50, "ready"], [62, "ready"]],
             [[0, "sink"], [12, "ready"]],
             [], [[0, "pull"]], []])
 
