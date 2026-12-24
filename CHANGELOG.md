@@ -151,6 +151,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   proximity assist, gravity compensation and the speed limiter. Main power off sits under a cover, engines off too in
   flight. FLIGHT READY takes the QUANTUM key while the ship is cold.
   - Every button sends its own on or off action and shows what the game reports. ESP only has a toggle in the game.
+- **Performance charts** in the connection popup: the last 2 minutes of ping, your FPS, frame time, server FPS and
+  video memory. Needs Debug Info in the game's options.
 
 ### Changed
 - **The height card is a horizon.** Climb angle ladder, flight path marker, height tape with the height in a box,

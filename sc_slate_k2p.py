@@ -1,5 +1,5 @@
-"""Kestrel K-7: the WEAPONS and POWER pages and the GIMBALS and FLIGHT READY deck keys.
-Packed into the page by sc_slate.slate_html().
+"""Kestrel K-7: the WEAPONS and POWER pages, the GIMBALS and FLIGHT READY deck keys and the
+performance charts in the connection popup. Packed into the page by sc_slate.slate_html().
 
 Every action a key here sends must be in sc_stats.SLATE_ACTIONS, or the server refuses it.
 Explicit on and off actions only. ESP is the one setting the game offers only as a toggle.
@@ -91,6 +91,14 @@ K2P_CSS = r"""
 .btn[data-id="fr"]>*{transform:translateY(-5px)}
 #k2f .k2s.pga{cursor:pointer}
 #k2f .k2s.pga>.lb::after{content:'›';position:absolute;right:7px;top:6px;color:var(--c)}
+#k2netpop.ch{width:380px}
+#k2netpop .ch2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;margin:10px 0 8px}
+#k2netpop .cc{display:grid;gap:3px;min-width:0}
+#k2netpop .cc.w{grid-column:1/-1}
+#k2netpop .ct{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:.12em;color:var(--dim);white-space:nowrap}
+#k2netpop .ct b{font-size:15px;letter-spacing:0;color:var(--hi);min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
+#k2netpop .cc svg{display:block;width:100%;height:34px;background:#07171e}
+#k2netpop .cs{font-size:9.5px;letter-spacing:.08em;color:var(--dim);height:12px;white-space:nowrap}
 """
 
 K2P_JS = r"""
@@ -186,4 +194,17 @@ setInterval(()=>{if(document.hidden)return;
  const was=PGC.s,s=pgHold(PGC,seat==='pilot'&&MODEL.live&&pgColdNow(),Date.now(),K2.dk||Date.now()-K2.dkAt<2000);if(s!==was)deckRedraw();
  const pr=$('#k2f .k2s[data-f=pwr]');if(pr)pr.classList.toggle('pga',pgOk('p'));
  if(K2.pg&&(!MODEL.live||!pgOk(K2.pg)||!$('#page-ship.on')))pgClose();else if(K2.pg)pgDraw()},250);
+/* ---------- connection popup: 2 min of performance, 2 samples a second ---------- */
+const PGN=[];
+setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,t:N.fps?1000/N.fps:null,s:N.sfps,v:N.vram,m:N.vramMax}:null);if(PGN.length>240)PGN.shift()},500);
+k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p)return;p.classList.toggle('ch',!!N);if(!N)return;
+ const b=$('#k2net');if(b){const r=b.getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-388,r.right-380))+'px'}
+ const col=k=>PGN.map(x=>x?x[k]:null),num=a=>a.filter(v=>v!=null&&isFinite(v)),f0=v=>v==null||!isFinite(v)?'—':Math.round(v);
+ const ch=(l,v,u,a,lo,hi,c,sub,w)=>`<div class="cc${w?' w':''}"><div class="ct">${l}<b>${v}<small> ${u}</small></b></div><svg viewBox="0 0 200 34" preserveAspectRatio="none"><path d="${pgPath(a,240,200,34,lo,hi)}" fill="none" stroke="${c}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><div class="cs">${sub}</div></div>`;
+ const P=col('p'),F=col('f'),T=col('t'),S=col('s'),V=col('v'),np=num(P),nf=num(F),nt=num(T),ns=num(S),vm=N.vramMax;
+ const lo=a=>a.length?Math.round(Math.min(...a)):'—',hi=a=>a.length?Math.round(Math.max(...a)):'—';
+ const h=`<div class="ch2">${ch('PING · LAST 2 MIN',f0(N.ping),'ms',P,0,Math.max(100,...np)*1.15,'#5bd1e6',np.length?`LOW ${lo(np)} · HIGH ${hi(np)} MS`:'',1)}
+  ${ch('YOUR FPS',f0(N.fps),'',F,0,Math.max(60,...nf),'#5be69a',nf.length?`LOW ${lo(nf)} · 2 MIN`:'')}${ch('FRAME TIME',N.fps?f0(1000/N.fps):'—','ms',T,0,Math.max(40,...nt),'#5bd1e6',nt.length?`HIGH ${hi(nt)} MS`:'')}
+  ${ch('SERVER FPS',f0(N.sfps),'',S,0,Math.max(30,...ns),'#ffb347',ns.length?`LOW ${lo(ns)} · 2 MIN`:'')}${ch('VIDEO MEMORY',N.vram==null?'—':(N.vram/1024).toFixed(1),vm?'/ '+Math.round(vm/1024)+' GB':'GB',V,0,vm||Math.max(1,...num(V)),'#9d8cff',vm&&N.vram!=null?`${Math.round(N.vram/vm*100)} % USED`:'')}</div>`;
+ const s=p.querySelector('.srv');if(s)s.insertAdjacentHTML('beforebegin',h)})(k2NetPop);
 """
