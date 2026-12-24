@@ -795,9 +795,10 @@ K2_FOOT_CSS = r"""
 #k2life .row{display:grid;gap:1px;min-width:0}#k2life .lab{font-size:10px;letter-spacing:.18em;color:var(--dim)}
 #k2life .val{font-size:clamp(18px,3.3vh,27px);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#k2life .val.s{font-size:15px}#k2life .sub{font-size:12px;color:var(--dim)}
 #k2life .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#k2life .lost{color:#ffb347;white-space:normal}#k2life .hint{font-size:11px;color:var(--mute);letter-spacing:.08em}
+#k2life.wide .lf{right:auto;width:60%;height:100%}#k2life.wide .li{left:60%;top:0;padding:28px 22px 16px 4px;align-content:center;gap:12px}#k2life.wide .hd{flex-direction:column;align-items:flex-start;gap:8px}#k2life.wide .big{font-size:clamp(30px,5.4vh,46px)}
 #app.phone #k2life{position:relative;display:none;margin:6px 0;height:500px;flex:none;z-index:auto}#app.phone #k2life .lf{height:42%}#app.phone #k2life .li{top:43%;gap:6px}#app.phone #k2life .big{font-size:32px}#app.phone #k2life.on{display:block}
 .k2lhide>*{visibility:hidden}.chip.v.g{border-color:#6f8790;color:#9fb3ba;background:none}
-#app.k2lon #page-ship .panel.mapp{opacity:.25}#app.k2lon #page-ship .panel.suitpanel>*,#app.k2lon #page-ship .panel.lastship>*,#app.k2lon #page-ship .panel.oldyou>*{visibility:hidden}
+#app.k2lon #page-ship .panel.mapp{opacity:.25}#app.k2lon #page-ship .panel.suitpanel{visibility:hidden}#app.k2lon #page-ship .panel.suitpanel>*,#app.k2lon #page-ship .panel.lastship>*,#app.k2lon #page-ship .panel.oldyou>*{visibility:hidden}
 #app.k2lon .airband small{visibility:hidden}#app.phone.k2lon #phmain>*:not(#k2life):not(#k2pb):not(.phdeck){opacity:.12}
 """
 
@@ -900,7 +901,7 @@ function k2LifeInfo(){const st=LIFE.st;let el=LIFE.el;const host=k2LifeHost();
   el.addEventListener('click',e=>{e.stopPropagation();if(LIFE.st==='resp'){LIFE.tap=true;k2LifeStep()}})}
  if(phone){if(el.parentNode!==host||host.children[1]!==el){const f=host.firstElementChild;if(f)f.insertAdjacentElement('afterend',el);else host.appendChild(el)}}
  else{if(el.parentNode!==document.body)document.body.appendChild(el);host.classList.add('k2lhide')}
- el.className='on '+st;const S=LIFE.S,now=Date.now()/1000,lg=MODEL.log||{},place=MODEL.place||'—',zn=zoneLabel(),mem=((lg.party||{}).members||[]);
+ el.className='on '+st+(el.classList.contains('wide')?' wide':'');const S=LIFE.S,now=Date.now()/1000,lg=MODEL.log||{},place=MODEL.place||'—',zn=zoneLabel(),mem=((lg.party||{}).members||[]);
  const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');let h;
  if(st==='down')h=`<div class="hd"><span class="big">DOWNED</span><span class="clk">${fmt(now-S.downAt)}<small>DOWN FOR</small></span></div>
   <div class="row"><span class="lab">WHERE YOU ARE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
@@ -962,7 +963,9 @@ function lproj(p,o,W,H){const c=[p[0]-o.cen[0],p[1]-o.cen[1],p[2]-o.cen[2]],x=c[
 function lfitK(F,o,W,H,m){const b=F.b,fl=F.floor,ps=[];for(const x of [b[0],b[1]])for(const y of [b[2],b[3]])for(const z of [b[4],b[5]])ps.push(lproj([x,y+fl,z],Object.assign({},o,{k:1}),W,H));
  const xs=ps.map(p=>p[0]),ys=ps.map(p=>p[1]);return Math.min(W*m/(Math.max(...xs)-Math.min(...xs)),H*m/(Math.max(...ys)-Math.min(...ys)))}
 function k2LifeDraw(){const st=LIFE.st,el=LIFE.el;if(st==='ok'||!el||!el.classList.contains('on'))return;
- if(!phone){const host=k2LifeHost();if(!host||!host.getClientRects().length){el.classList.remove('on');return}const r=host.getBoundingClientRect();Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})}
+ if(!phone){const host=k2LifeHost();if(!host||!host.getClientRects().length){el.classList.remove('on');return}const r=host.getBoundingClientRect(),sp=foot&&k2Down()&&document.querySelector('#page-ship .suitpanel'),q=sp&&sp.getClientRects().length?sp.getBoundingClientRect():null;
+  /* on foot the card also takes the suit column: its contents are hidden while downed or dead */
+  const wd=q&&q.left>r.left?q.right-r.left:r.width;Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:wd+'px',height:r.height+'px'});if(el.classList.contains('wide')!==(wd>600)){el.classList.toggle('wide',wd>600);LIFE.fr=null}}
  const ms=figMeshes();if(!ms.length)return;const cv=el.querySelector('.lg'),rg=el.querySelector('.lr'),G=lifeGL(cv);if(!G)return;
  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches,t=(performance.now()-LIFE.f0)/1000,dp=Math.min(2,devicePixelRatio||1),W=Math.round(cv.clientWidth*dp),H=Math.round(cv.clientHeight*dp);if(!W||!H)return;
  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;rg.width=W;rg.height=H;LIFE.fr=null}
