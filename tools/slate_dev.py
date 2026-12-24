@@ -170,6 +170,7 @@ def main():
                 data["names"] = sc_stats._slate_gun_names(data.get("snapshot"), data["log"]["loadout"].values())
                 data["gear"] = sc_stats._slate_gear(data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))
+                data["seatShip"] = sc_stats._slate_seat_ship(data.get("snapshot"))
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))

@@ -1143,11 +1143,7 @@ def live_payload(live, sv=None):
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
-    # some vehicles send no vehicle block at all (Cyclone, 5.0): the seat's name still tells which one it is
-    snap = data.get("snapshot") or {}
-    seat = ((snap.get("actor") or {}).get("state") or {})
-    data["seatShip"] = (sc_slate_ships.class_of_seat(seat.get("seat_name"))
-                        if seat.get("locomotion") == "SEATED" and not (snap.get("vehicle") or {}).get("state") else None)
+    data["seatShip"] = _slate_seat_ship(data.get("snapshot"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     # the SURFACE map is gone from Kestrel: its place list isn't sent any more
@@ -1187,6 +1183,15 @@ def _keep_last_readings(veh, prev):
     if state.get("health") is None and prev.get("health") is not None:
         state["health"] = prev["health"]
     return veh
+
+
+def _slate_seat_ship(snap):
+    """Some vehicles send no vehicle block at all (Cyclone, 5.0): the seat's name still tells which one it is."""
+    snap = snap or {}
+    seat = (snap.get("actor") or {}).get("state") or {}
+    if seat.get("locomotion") != "SEATED" or (snap.get("vehicle") or {}).get("state"):
+        return None
+    return sc_slate_ships.class_of_seat(seat.get("seat_name"))
 
 
 def _slate_last_ship(snapshot):
