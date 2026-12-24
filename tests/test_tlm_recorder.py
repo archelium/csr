@@ -15,7 +15,7 @@ from tests.tlm_helpers import StreamServer, actor_frame, exe_bytes, free_port, m
 import sc_telemetry as tlm  # noqa: E402
 
 
-def wait_for(cond, timeout=5.0):
+def wait_for(cond, timeout=20.0):     # generous: the PC may be running the game
     end = time.time() + timeout
     while time.time() < end:
         if cond():

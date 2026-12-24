@@ -2189,7 +2189,7 @@ function buildDeck(cells){
  const room=cells-(sp?3:0)-guards.length;
  return {master:sp,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
 /* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
-function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'sent':P.ph==='ok'?(P.read?'done':'sent'):P.ph==='none'?'no effect':(P.msg||'not sent')}
+function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'SENT':P.ph==='ok'?(P.read?'DONE':'SENT'):P.ph==='none'?'NO EFFECT':(P.msg||'NOT SENT')}
 function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id);
  if(b.kind==='ping')return `<div class="btn cut split ping"><button class="seg ${P?'p-'+P.ph:''}" data-id="ping">${ic(b.icon,'ic sm')}PING<small>${esc(ps||b.s)}</small></button><button class="seg ${AP.on?'on':''}" data-auto="ping">AUTO<small>${apLabel()}</small></button></div>`;
  if(P)cls+=' p-'+P.ph;
