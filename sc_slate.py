@@ -2484,7 +2484,9 @@ function layout(){
 /* ---- loadout (Game.log AttachmentReceived per port) ---- */
 /* ---- gear: slots come from the pieces worn (scunpacked fps-items ports), ratings from the same data ---- */
 const GEARCAT={"cds_combat_light_legs_03_03_xenothreat":["FBL-8a Legs Justified","legs","L",20,-35,65,26000,2500,{"med":2,"util":2,"oxy":2,"side":1},[]],"qrt_combat_medium_backpack_01_01_15":["Testudo Backpack Earthshake","backpack","M",null,null,null,null,105000,{"util":1},[["Secondary",4],["Primary",5]],"Medium & Heavy",2],"qrt_utility_heavy_backpack_02_01_01":["Palatino Backpack Mark I","backpack","H",null,null,null,null,180000,{"util":1},[["Secondary",4],["Primary",5]],"Heavy",3],"clda_env_armor_heavy_helmet_01_01_expo":["Novikov \"Expo\" Helmet","helmet","H",25,-225,75,33600,0,{"radar":1},[]],"qrt_utility_heavy_helmet_02_01_01":["Palatino Helmet Mark I","helmet","H",40,-70,100,26800,0,{"radar":1},[]],"cds_combat_light_core_03_03_xenothreat":["FBL-8a Core Justified","core","L",20,-32,62,26000,4000,{"mag":4,"gren":2,"bp":1,"util":1},[["Primary",5]]],"qrt_combat_medium_legs_01_01_15":["Testudo Legs Earthshake","legs","M",30,-50,80,26400,4000,{"med":2,"util":2,"oxy":2,"side":1},[]],"qrt_utility_heavy_arms_02_01_01":["Palatino Arms Mark I","arms","H",40,-70,100,26800,0,{},[]],"qrt_specialist_heavy_helmet_01_01_01":["Antium Helmet","helmet","H",40,-85,115,26800,0,{"radar":1},[]],"cds_combat_light_backpack_01_02_10":["Geist Backpack Whiteout","backpack","L",null,null,null,null,54000,{"util":1},[["Secondary",4],["Primary",5]],"All",1],"rsi_odyssey_undersuit_01_01_12":["Odyssey II Undersuit Exec","undersuit","",5,-30,60,15200,0,{"mag":2,"med":1,"util":1,"oxy":1,"side":1},[["Primary",5]]],"qrt_combat_medium_arms_01_01_15":["Testudo Arms Earthshake","arms","M",30,-50,80,26400,0,{},[]],"cds_combat_light_helmet_03_03_xenothreat":["FBL-8a Helmet Justified","helmet","L",20,-35,65,26000,0,{"radar":1},[]],"qrt_utility_heavy_legs_02_01_01":["Palatino Legs Mark I","legs","H",40,-70,100,26800,8000,{"med":2,"util":2,"oxy":2,"side":1},[]],"qrt_combat_medium_helmet_01_01_15":["Testudo Helmet Earthshake","helmet","M",30,-50,80,26400,0,{"radar":1},[]],"clda_env_heavy_backpack_01_01_01":["Novikov Backpack","backpack","H",null,null,null,null,180000,{"util":1},[["Secondary",4],["Primary",5]],"Heavy",3],"qrt_utility_heavy_core_01_01_01":["Palatino Core","core","H",40,-70,100,26800,8000,{"mag":8,"gren":4,"bp":3,"util":1},[["Secondary",4],["Primary",5]]],"clda_env_armor_heavy_suit_01_01_01":["Novikov Exploration Suit","undersuit","H",25,-225,75,33600,22000,{"mag":8,"gren":4,"bp":3,"util":3,"med":2,"oxy":2,"side":1},[["Secondary",4],["Primary",5]]],"rsi_odyssey_undersuit_helmet_01_01_02":["Odyssey II Racing Helmet Red","helmet","",5,-30,60,15200,0,{"radar":1},[]],"qrt_combat_medium_core_01_01_15":["Testudo Core Earthshake","core","M",30,-50,80,26400,8000,{"mag":6,"gren":3,"bp":2,"util":1},[["Secondary",4],["Primary",5]]],"qrt_specialist_heavy_core_01_01_01":["Antium Core","core","H",40,-95,120,26800,10500,{"mag":8,"gren":4,"bp":3,"util":1},[["Secondary",4],["Primary",5]]],"cds_combat_light_arms_03_03_xenothreat":["FBL-8a Arms Justified","arms","L",20,-35,65,26000,0,{},[]]};
-function itemName(c){const N=MODEL.names||{};return N[String(c).toLowerCase()]||String(c)}
+/* no name in CSR's data: say what it is, never the game's code name */
+function itemName(c){const N=MODEL.names||{},k=String(c).toLowerCase();if(N[k]||!/_/.test(k))return N[k]||String(c);
+ const m=/undersuit(?!_helmet)|helmet|backpack|core|arms|legs|sniper|rifle|smg|lmg|shotgun|pistol|knife|gren|mag\b|multitool/.exec(k);return 'Unknown '+({core:'core armor',arms:'arm armor',legs:'leg armor',gren:'grenade',mag:'magazine',smg:'SMG',lmg:'LMG',multitool:'multi-tool'}[m&&m[0]]||m&&m[0]||'item')}
 function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];return c&&c!=='Default'?c:null},
  slots=re=>{const k=Object.keys(lo);return k.length?k.filter(x=>re.test(x)&&g(x)).length:null};
  const w={};[['Primary','wep_stocked_3'],['Secondary','wep_stocked_2']].forEach(([n,k])=>{const c=g(k);if(c)w[n]=[itemName(c),'']}); /* the game's own port names */
@@ -3750,19 +3752,30 @@ function findPlace(path, order, has) {
 /* Low altitude warning, stepped with every fast frame. Limits from 58 recorded landings (Dec 2026).
    pull: gear up, sinking over 12 m/s, under 2.5 s to the ground. sink: gear down, over 14 m/s, under 1.5 s.
    gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed}.
+   pull also when the ground comes up at the ship: gear up, over 40 m/s, radar height falling over 20 m/s and
+   under 2.5 s to zero, for 0.4 s (radar jumps over cliffs and buildings).
    Holds 0.7 s, so a banked frame without radar doesn't make it flicker. Returns the new state, .w is the warning. */
 const LOW_RANK = {pull: 3, sink: 2, gear: 1};
 function lowAlt(S, i, nowS) {
   const p = S || {w: null, t: -9}, up = i.gear === 'RETRACTED' || i.gear === 'RETRACTING', sink = -(i.vsi || 0);
-  let w = null;
+  let w = null, g = p.g, gt = p.gt, cl = p.cl || 0, rs = p.rs == null ? null : p.rs;
+  if (i.gnd == null || i.landed) { g = null; cl = 0; }
+  else if (g == null) { g = i.gnd; gt = nowS; cl = 0; }
+  else if (i.gnd !== g) {
+    const dt = nowS - gt;
+    if (dt > 0 && dt < 1) cl += (Math.max(-500, Math.min(500, (g - i.gnd) / dt)) - cl) * Math.min(1, dt / .7); else cl = 0;
+    g = i.gnd; gt = nowS;
+  } else if (nowS - gt > 1) cl = 0;
+  const rise = up && i.gnd != null && !i.landed && i.gnd >= 8 && cl > 20 && (i.speed || 0) > 40 && i.gnd / cl < 2.5;
+  rs = rise ? (rs == null ? nowS : rs) : null;
   if (i.gnd != null && !i.landed && i.gear) {
     const s = sink > 0 ? i.gnd / sink : Infinity;
-    if (up && sink > 12 && s < 2.5) w = 'pull';
+    if (up && sink > 12 && s < 2.5 || rise && nowS - rs >= .4) w = 'pull';
     else if (!up && sink > 14 && s < 1.5) w = 'sink';
     else if (i.gear === 'RETRACTED' && i.gnd < 25 && (i.speed || 0) < 15 && sink > 1) w = 'gear';
   }
-  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS};
-  return p.w && !i.landed && nowS - p.t <= .7 ? p : {w: null, t: p.t};
+  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7)) return {w: w, t: nowS, g, gt, cl, rs};
+  return {w: p.w && !i.landed && nowS - p.t <= .7 ? p.w : null, t: p.t, g, gt, cl, rs};
 }
 /* height above the ground, null out of the radar's 500 m range (the game repeats the altitude there) */
 function groundH(radar) { return radar != null && radar < 500 ? radar : null; }

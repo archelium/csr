@@ -309,6 +309,19 @@ class QtPositionTests(_Node):
         got = self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.4)).w)})()" % json.dumps(seq))
         self.assertEqual(got, ["pull", "pull", None, None])
 
+    def test_low_altitude_rising_ground(self):
+        def run(gnd, **k):
+            i = [dict({"gnd": g, "vsi": 0, "speed": 200, "gear": "RETRACTED", "landed": False}, **k) for g in gnd]
+            return self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.1)).w)})()" % json.dumps(i))
+        hill = [400 - 10 * n for n in range(36)]                    # level flight, the ground comes up at 100 m/s
+        got = run(hill)
+        self.assertEqual(got[-1], "pull")
+        self.assertIsNone(got[10])                                  # 300 m, 3 s away
+        self.assertNotIn("pull", run(hill, gear="DEPLOYED"))
+        self.assertNotIn("pull", run(hill, speed=20))
+        self.assertNotIn("pull", run([300] * 10 + [120] + [300] * 10))  # one frame over a tower
+        self.assertNotIn("pull", run([200] * 30))
+
     def test_lagrange_names(self):
         names = ["HUR-L1 Green Glade Station", "CRU-L4 Shallow Fields Clinic", "CRU L2", "ARC L1-A", "PYR1 L4",
                  "HUR-L5", "Levski", "New Babbage", "", None]
