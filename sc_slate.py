@@ -1631,14 +1631,6 @@ function hitHot(){return !!(MODEL&&MODEL.ship)&&Date.now()<HITUNTIL}
 let combat=false, phone=false, foot=false, tablet=false, rot='land', hrNow=null, seat='pilot', lastSeat='pilot';
 let lowVit=false;
 const VIT=()=>{const v=MODEL.vitals,e=MODEL.env,r=x=>x==null?NaN:Math.round(x);return {intox:v.intox==null?NaN:v.intox,hp:r(v.hp),o2:r(v.o2),food:r(v.food),water:r(v.water),temp:v.temp==null?NaN:+v.temp.toFixed(1),hr:r(v.hr),rad:e.rad==null?NaN:e.rad,air:e.breathable==null?null:e.breathable!==false}};
-function setSeat(s){
- if(s===seat)return;
- const words={pilot:'Sat in pilot seat',gunner:'Sat in gunner seat',foot:'Left the seat',eva:'Started EVA'};
- const icon={pilot:'t-ship',gunner:'i-hail',foot:'t-you',eva:'v-o2'};
- lastSeat=seat; seat=s; foot=(s==='foot'||s==='eva'); if(foot)combat=false;
- app.classList.add('morph'); setTimeout(()=>app.classList.remove('morph'),450);
- render();
-}
 
 function gunList(){
  const g=weapons;
@@ -1886,7 +1878,6 @@ function ann(){
 }
 
 /* ---- defense ---- */
-function shieldCol(p){return p<30?'#ff5468':p<60?'#ffb347':'#5bd1e6'}
 const GUNSPOTS=[[84,110],[156,110],[95,104],[145,104],[114,80],[126,80],[100,112],[140,112]];
 /* outline per ship: fighter / hauler / capital shape scaled to the ship's length and width.
    Stand-in until real outlines come GAME MODELs. */
@@ -2427,8 +2418,6 @@ function feed_(){
  $$('#filters button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;feed_()});
  feed.forEach(e=>e[4]=false);
 }
-function addFeed(icon,cat,txt){const d=new Date(),g=OLDCAT[cat]||cat;feed.unshift([d.toTimeString().slice(0,5),icon,g,txt,true,'','']);feed=feed.slice(0,60);feed_();
- if(!document.querySelector('#page-feed.on')){unread++;toast(icon,g,txt)}threatBell();if(bellOpen)bellRender()}
 
 
 

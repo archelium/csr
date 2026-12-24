@@ -91,6 +91,10 @@ K2P_CSS = r"""
 .btn[data-id="fr"]>*{transform:translateY(-5px)}
 #k2f .k2s.pga{cursor:pointer}
 #k2f .k2s.pga>.lb::after{content:'›';position:absolute;right:7px;top:6px;color:var(--c)}
+#k2f .hzjump{position:absolute;z-index:3;border-radius:50%;border:2px solid #5be69a;background:radial-gradient(circle,#1d6b48,#08241a 72%);color:#eafff3;font:inherit;font-size:24px;font-weight:700;letter-spacing:.14em;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(91,230,154,.45);cursor:pointer}
+#k2f .hzjump small{font-size:10px;font-weight:400;letter-spacing:.1em;margin-top:3px}
+#k2f .hzjump.p-sent{border-color:#ffb347;color:#ffd9a0}
+#k2f .hzjump.p-none,#k2f .hzjump.p-err{border-color:#ff5468;color:#ffc2ca}
 #k2netpop.ch{width:380px}
 #k2netpop .ch2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;margin:10px 0 8px}
 #k2netpop .cc{display:grid;gap:3px;min-width:0}
@@ -132,7 +136,9 @@ const PGC={s:false,at:null};
 const pgColdNow=()=>pgCold(MODEL.pwrBlk,MODEL.power);
 /* keys of the pages and the deck: pg-<setting>-<button index>, fr (FLIGHT READY) */
 function pgKey(id){const m=/^pg-(\w+)-(\d)$/.exec(id);if(m){const K=PGK[m[1]],B=K&&K.b[+m[2]];return B?[B[2],K.r]:null}
- if(id==='fr')return ['v_flightready',pgColdNow];return undefined}
+ if(id==='fr')return ['v_flightready',pgColdNow];
+ /* JUMP in the quantum display: one tap, confirmed when the quantum state moves */
+ if(id==='jump')return ['v_toggle_qdrive_engagement',()=>(MODEL.flight.quantum||{}).state];return undefined}
 keyAct=(o=>id=>{const k=pgKey(id);return k===undefined?o(id):k})(keyAct);
 BTN.fr={kind:'fr'};BTN.wpn={icon:'i-cross',l:'WEAPONS',kind:'mom',s:'SETTINGS'};
 /* a gunner opens WEAPONS from a key of its own */
@@ -177,7 +183,8 @@ function pgDraw(){let el=$('#k2pg');const k=K2.pg;
  const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
  if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
 /* ---------- deck: FLIGHT READY on QUANTUM while cold ---------- */
-btnHtml=(o=>b=>{if(b.id==='qt'&&seat==='pilot'&&PGC.s){const P=PEND.fr,ps=pendSub('fr');
+btnHtml=(o=>b=>{/* mockup only: DECOUPLED in QUANTUM's slot */if(b.id==='qt'&&K2.qtc&&!(seat==='pilot'&&PGC.s))return o({id:'coupled',...BTN.coupled});
+ if(b.id==='qt'&&seat==='pilot'&&PGC.s){const P=PEND.fr,ps=pendSub('fr');
   return `<button class="btn cut fr${P?' p-'+P.ph:''}" data-id="fr">${ic('i-power')}<span class="bl">FLIGHT READY</span><small>${esc(ps||'SHIP COLD')}</small></button>`}
  return o(b)})(btnHtml);
 deckHtml=(o=>c=>seat!=='pilot'?o(c):o(c).replace('GUNS</button>','GUNS<i class="pgh">›</i></button>'))(deckHtml);
@@ -192,8 +199,16 @@ document.addEventListener('click',e=>{const t=e.target.closest&&e.target;if(K2.g
  if(t&&t.closest('#k2f .k2s.pga,#phmain .phlights.pga'))pgOpen('p')},true);
 setInterval(()=>{if(document.hidden)return;
  const was=PGC.s,s=pgHold(PGC,seat==='pilot'&&MODEL.live&&pgColdNow(),Date.now(),K2.dk||Date.now()-K2.dkAt<2000);if(s!==was)deckRedraw();
+ pgJump();
  const pr=$('#k2f .k2s[data-f=pwr]');if(pr)pr.classList.toggle('pga',pgOk('p'));
  if(K2.pg&&(!MODEL.live||!pgOk(K2.pg)||!$('#page-ship.on')))pgClose();else if(K2.pg)pgDraw()},250);
+/* JUMP button in the middle of the rings once spool and calibration are full. Not while traveling: a stray tap can't drop the jump */
+function pgJump(){const a=$('#k2f .k2alt');if(!a)return;let b=a.querySelector('.hzjump');
+ const q=MODEL.flight.quantum||{},st=MODEL.live&&seat==='pilot'&&HZ.grp==='space'?qtReady(q,MODEL.flight.master):null,show=!!st&&st.k==='ready'&&q.state!=='traveling';
+ if(!b){if(!show)return;b=document.createElement('button');b.type='button';b.addEventListener('click',e=>{e.stopPropagation();press('jump')});a.appendChild(b)}
+ const W=a.clientWidth,H=a.clientHeight,R=Math.min(W*.4,H*.34),d=Math.max(88,Math.round(R*1.2)),s=`display:${show?'flex':'none'};left:${Math.round(W/2-d/2)}px;top:${Math.round(H*.47-d/2)}px;width:${d}px;height:${d}px`;
+ if(b.dataset.s!==s){b.dataset.s=s;b.style.cssText=s}if(!show)return;
+ const P=PEND.jump,ps=pendSub('jump'),c='hzjump'+(P?' p-'+P.ph:''),h=`JUMP<small>${esc(ps?ps.toUpperCase():'TAP ONCE')}</small>`;if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}
 /* ---------- connection popup: 2 min of performance, 2 samples a second ---------- */
 const PGN=[];
 setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,t:N.fps?1000/N.fps:null,s:N.sfps,v:N.vram,m:N.vramMax}:null);if(PGN.length>240)PGN.shift()},500);

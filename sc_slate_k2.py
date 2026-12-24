@@ -1055,7 +1055,7 @@ function hzLoop(now){requestAnimationFrame(hzLoop);if(document.hidden||phone)ret
  if(q0.state==='traveling'){if(!Q.tr){Q.tr=true;Q.d0=null;Q.left=null;Q.drop=null;Q.arr=null}if(ok(q0.dist)){Q.d0=Math.max(Q.d0||0,q0.dist);Q.left=q0.dist}if(q0.dest)Q.dest=q0.dest}
  else if(Q.tr){Q.tr=false;if(Q.d0&&Q.left!=null&&Q.left>Q.d0*.01)Q.drop={at:now,pct:1-Q.left/Q.d0,left:Q.left};else Q.arr={at:now,dest:Q.dest||null}}
  /* after a drop out 8 s, after an arrival 20 s: the quantum card stays up, then back to what fits */
- const drop=Q.drop&&now-Q.drop.at<8000,arr=Q.arr&&now-Q.arr.at<20000,mode=MODEL.live?(drop||arr?'space':hzHold(vk==='bspace'&&hzOk(f.speed)?'bsp':hzMode(f,vk),now)):'none',grp=hzGrp(mode);
+ const drop=Q.drop&&now-Q.drop.at<8000,arr=Q.arr&&now-Q.arr.at<20000,mode=MODEL.live?(drop||arr?'space':hzHold(hzQt(vk==='bspace'&&hzOk(f.speed)?'bsp':hzMode(f,vk),f,gnd,now),now)):'none',grp=hzGrp(mode);
  const t={spd:ok(f.speed)?f.speed:0,vsi:ok(f.vsi)?f.vsi:0,gnd:ok(gnd)?Math.max(0,gnd):null,sea:ok(f.alt)?f.alt:null,hdg:ok(f.heading)?f.heading:0};
  if(grp!==HZ.grp){HZ.old=HZ.grp;HZ.grp=grp;HZ.fadeAt=HZ.old?now:-1e9;HZ.d=null}
  if(!HZ.d)HZ.d=Object.assign({},t);else{const k=1-Math.exp(-dt/.12),D=HZ.d;for(const n of ['spd','vsi','sea'])D[n]=t[n]==null||D[n]==null?t[n]:D[n]+(t[n]-D[n])*k;
@@ -1163,7 +1163,7 @@ function hzSpace(g,W,H,f,now){const q=f.quantum||{},Q=HZ.qt,st=(typeof qtReady==
   g.strokeStyle='rgba(157,140,255,.2)';g.lineWidth=7;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();if(pc!=null)ring(R,pc,'#9d8cff',7,10);ticks(R+6);
   g.fillStyle='rgba(3,12,17,.72)';g.beginPath();g.arc(cx,cy,R*.62,0,7);g.fill();
   txt(q.dest||Q.dest||'DESTINATION UNKNOWN',cx,24,15,'#eafcff');lab('TIME LEFT',cx,cy-22);txt(ok(q.eta)?mmss(q.eta):'—',cx,cy+12,34,'#b9a8ff');if(pc!=null)txt(Math.round(pc*100)+' % DONE',cx,cy+32,13,'#9d8cff');
- lab('LEFT',12,H-28,'left');txt(ok(q.dist)?gm(q.dist):'—',12,H-10,15,'#eafcff','left');return}
+ lab('LEFT',12,H-28,'left');txt(ok(q.dist)?gm(q.dist):'—',12,H-10,15,'#eafcff','left');hzAltSmall(g,f,W-12,H-9,'right');return}
  /* spool and calibration: outer and inner ring, the reticle closes in as calibration rises */
  if(st.k&&st.k!=='off'){const sp=Math.max(0,Math.min(1,q.spool||0)),ca=Math.max(0,Math.min(1,q.calib||0)),rd=st.k==='ready',cool=st.k==='cool',P=rd?'#5be69a':'#9d8cff',C=rd?'#5be69a':'#5bd1e6';
   g.strokeStyle='rgba(157,140,255,.18)';g.lineWidth=7;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();g.strokeStyle='rgba(91,209,230,.16)';g.lineWidth=4;g.beginPath();g.arc(cx,cy,R*.78,0,7);g.stroke();
@@ -1171,8 +1171,8 @@ function hzSpace(g,W,H,f,now){const q=f.quantum||{},Q=HZ.qt,st=(typeof qtReady==
   const gp=8+R*.5*(1-ca),bl=10;g.strokeStyle=rd?'#5be69a':'#eafcff';g.lineWidth=2;g.beginPath();for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=cx+sx*gp,y=cy+sy*gp;g.moveTo(x,y-sy*bl);g.lineTo(x,y);g.lineTo(x-sx*bl,y)}g.stroke();
   g.fillStyle=rd?'#5be69a':'#eafcff';g.beginPath();g.arc(cx,cy,2,0,7);g.fill();
   const title=cool?(Q.arr&&Q.arr.dest&&now-Q.arr.at<600000?'ARRIVED · '+Q.arr.dest:'COOLDOWN'):st.k==='spool'?'SPOOLING':st.k==='target'?'NO TARGET':st.k==='align'?'ALIGNING':'TARGET SET';
-  txt(title,cx,24,14,'#eafcff');if(rd){g.shadowColor='#5be69a';g.shadowBlur=10;txt('READY',cx,cy+R*.42,15,'#5be69a');txt('TO JUMP',cx,cy+R*.42+16,11,'#5be69a');g.shadowBlur=0}else if(st.k==='target')lab('ALIGN TO TARGET',cx,cy+R+22);else if(cool)lab('COOLING DOWN',cx,cy+R+22);
-  lab('SPOOL',12,H-30,'left');const pc=v=>v>=1?100:Math.min(99,Math.floor(v*100));txt(pc(sp)+' %',12,H-9,20,P,'left');lab('CALIB',W-12,H-30,'right');txt(pc(ca)+' %',W-12,H-9,20,C,'right');return}
+  txt(title,cx,24,14,'#eafcff');if(rd&&seat!=='pilot'){/* the pilot gets the JUMP button there */g.shadowColor='#5be69a';g.shadowBlur=10;txt('READY',cx,cy+R*.42,15,'#5be69a');txt('TO JUMP',cx,cy+R*.42+16,11,'#5be69a');g.shadowBlur=0}else if(cool)lab('COOLING DOWN',cx,cy+R+22);else{/* what is still missing, in the middle where JUMP will be */const miss=st.k==='spool'?'SPOOLING':st.k==='target'?'ALIGN TO TARGET':st.k==='calib'?'CALIBRATING':st.k==='align'?'ALIGNING':'';if(miss)txt(miss,cx,cy+R*.6,12,'#eafcff')}
+  lab('SPOOL',12,H-30,'left');const pc=v=>v>=1?100:Math.min(99,Math.floor(v*100));txt(pc(sp)+' %',12,H-9,20,P,'left');lab('CALIB',W-12,H-30,'right');txt(pc(ca)+' %',W-12,H-9,20,C,'right');hzAltSmall(g,f,cx,H-9,'center');return}
  /* no quantum target: G over the last 10 s */
  const y=v=>H-18-Math.min(9,Math.max(0,v))/9*(H-50);g.strokeStyle='#173a47';g.lineWidth=1;g.beginPath();for(const v of [0,3,6,9]){g.moveTo(10,y(v));g.lineTo(W-10,y(v))}g.stroke();
  g.strokeStyle='#5bd1e6';g.lineWidth=2;g.beginPath();HZ.G.forEach((p,i)=>{const x=10+(p[0]-(now-10000))/10000*(W-20);i?g.lineTo(x,y(p[1])):g.moveTo(x,y(p[1]))});g.stroke();
@@ -1194,6 +1194,12 @@ function hzBikeSpace(g,W,H,d,f,now){const bw=(HZ.bw||90)+24,cx=(W-bw)/2+8,cy=H*.
  if(G.length>1){g.strokeStyle='#ffb347';g.lineWidth=1.4;g.beginPath();G.forEach(([t,v2],i)=>{const x=W-10-(t1-t)/10000*(W-20),y=y0-Math.min(1,v2/mx)*gh;i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()}}
 /* a seat without a vehicle block. Leaving a ship sends seconds of that: the ship that just sent data isn't a vehicle without data */
 function k2NoData(){const S=MODEL.ship,now=Date.now();if(!S)return false;if(!S.noData){K2.nds={cls:S.cls,at:now};return false}const v=K2.nds;/* the seat names the base class (DRAK_Dragonfly), the vehicle block the paint (DRAK_Dragonfly_Pink) */const same=v&&v.cls&&S.cls&&(v.cls.indexOf(S.cls)===0||S.cls.indexOf(v.cls)===0);return !(same&&now-v.at<15000)}
+/* a quantum target lined up shows the quantum display in an atmosphere too: NAV with calibration, or aligning.
+   Never under 500 m over the ground or during a PULL UP or SINK RATE warning. 1 s hold each way */
+function hzQt(m,f,gnd,now){const q=f.quantum||{},want=(q.state==='aligning'||STATE.master==='nav'&&(q.calib||0)>0)&&!(gnd!=null&&gnd<500)&&!(typeof K2!=='undefined'&&K2.lw);
+ HZ.qh=HZ.qh||{s:false,at:null};return pgHold(HZ.qh,want,now,false)&&(m==='ground'||m==='sea'||m==='land')?'space':m}
+/* height and climb kept small in the quantum display while there is an altitude */
+function hzAltSmall(g,f,x,y,al){if(!hzOk(f.alt))return;const g0=groundH(f.radarAlt),v=f.vsi;g.textAlign=al;g.font=hzFont(10);g.fillStyle='#6fb8c8';g.fillText(g0!=null?'GND':'SEA',x,y-21);g.font=hzFont(14);g.fillStyle='#eafcff';g.fillText(k2fmt(g0!=null?g0:f.alt)+' m'+(hzOk(v)?'  '+(v>=0?'+':'−')+Math.abs(v).toFixed(0)+' m/s':''),x,y)}
 /* one frame without data doesn't switch the card: the last mode holds for half a second */
 function hzHold(m,now){if(m!=='none'){HZ.mk=m;HZ.mAt=now;return m}return HZ.mk&&now-HZ.mAt<500?HZ.mk:m}
 function hzNone(g,W,H,vk){const nd=k2NoData(),y=H*(nd?.7:.55),sp=nd&&shipK?hzVehSprite(shipK,W*.55,H*.4):null;g.strokeStyle='rgba(127,240,216,.25)';g.lineWidth=1;g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();

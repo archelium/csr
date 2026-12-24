@@ -28,7 +28,7 @@ def page_actions():
 class PageActionTests(unittest.TestCase):
     def test_every_page_key_is_allowed(self):
         acts = set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS))
-        self.assertEqual(len(acts), 31)
+        self.assertEqual(len(acts), 32)
         self.assertEqual(acts - sc_stats.SLATE_ACTIONS, set())
 
     def test_nothing_else_got_in(self):
@@ -37,7 +37,8 @@ class PageActionTests(unittest.TestCase):
 
     def test_on_and_off_not_toggles(self):
         acts = set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS))
-        self.assertEqual({a for a in acts if "toggle" in a}, {"v_ifcs_proximity_assist_toggle", "v_ifcs_vector_decoupling_toggle"})
+        self.assertEqual({a for a in acts if "toggle" in a}, {"v_ifcs_proximity_assist_toggle", "v_ifcs_vector_decoupling_toggle",
+                          "v_toggle_qdrive_engagement"})  # JUMP: the game has only the toggle, sent only when ready
 
     def test_assists_read_the_setting(self):
         """proximity assist is enabled without being active, the page showed it as off"""
