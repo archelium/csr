@@ -292,6 +292,23 @@ class QtPositionTests(_Node):
         self.assertEqual((out[4]["run"]["a"]["name"], out[4]["run"]["b"]["name"]), (None, "Nyx Gateway"))
         self.assertAlmostEqual(out[5]["run"]["p"], 0.531, places=2)
 
+    def test_low_altitude_warning(self):
+        f = lambda **k: dict({"gnd": None, "vsi": 0, "speed": 80, "gear": "RETRACTED", "landed": False}, **k)
+        one = lambda i: self.js("M.lowAlt(null,%s,0).w" % json.dumps(i))
+        self.assertEqual(one(f(gnd=224, vsi=-92, speed=177)), "pull")        # Nyx I, 2026-12-24 14:26
+        self.assertIsNone(one(f(gnd=224, vsi=-40)))
+        self.assertIsNone(one(f(gnd=12, vsi=-9, speed=9, gear="DEPLOYED")))  # a normal landing
+        self.assertEqual(one(f(gnd=18, vsi=-18, speed=18, gear="DEPLOYED")), "sink")
+        self.assertEqual(one(f(gnd=22, vsi=-2, speed=3)), "gear")
+        self.assertIsNone(one(f(gnd=22, vsi=-2, speed=3, gear="DEPLOYING")))
+        self.assertIsNone(one(f(gnd=None, vsi=-90)))                         # over 500 m
+        self.assertIsNone(one(f(gnd=20, vsi=-20, gear=None)))                # no landing gear
+        self.assertIsNone(one(f(gnd=1, vsi=-20, landed=True)))
+        # one frame without radar in a bank keeps it, then it goes
+        seq = [f(gnd=50, vsi=-30), f(vsi=-30), f(gnd=300, vsi=5), f(gnd=300, vsi=5)]
+        got = self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.4)).w)})()" % json.dumps(seq))
+        self.assertEqual(got, ["pull", "pull", None, None])
+
     def test_lagrange_names(self):
         names = ["HUR-L1 Green Glade Station", "CRU-L4 Shallow Fields Clinic", "CRU L2", "ARC L1-A", "PYR1 L4",
                  "HUR-L5", "Levski", "New Babbage", "", None]

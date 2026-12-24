@@ -123,6 +123,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 - **Crime stat alerts** when it goes up, down or clears.
 - **Contract countdown** on the pinned mission when it has a deadline, with alerts at 10 and 2 minutes.
 - **Quantum drive status** next to NAV: spooling, calibrating, ready to jump or cooling down.
+- **Low altitude warnings.** PULL UP when you sink fast with the gear up, SINK RATE on a hard landing,
+  GEAR when you settle low without it. They need the ship's radar height, under 500 m.
 
 ### Changed
 - **Flight numbers update about 20 times a second,** up from 4. Speed, both heights, climb, G,
