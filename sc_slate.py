@@ -2192,7 +2192,9 @@ function opList(){const c=CAPS(), S=SH(), o=[];
 function buildDeck(cells){
  if(seat==='gunner'){const ids=['nv',...(seatEject('gunner')?['eject']:[]),'emexit'];return {list:ids.map(id=>({id,...BTN[id]})),info:'Turret aim and modes stay in game.'}}
  const c=CAPS(),vk=VK(),sp=vk==='space',guards=[...(seatEject('pilot')?['eject']:[]),...(c.sys&&c.sys.selfDestruct?['destr']:[])];
- const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>(!BTN[id].need||BTN[id].need(c))&&!(NOKEYS[vk]||[]).includes(id));
+ /* a vehicle block without a doors block: no doors (Dragonfly) */
+ const S0=MODEL.ship,nod=S0&&!S0.noData&&S0.doorsOpen==null&&S0.doorsLocked==null;
+ const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>(!BTN[id].need||BTN[id].need(c))&&!(NOKEYS[vk]||[]).includes(id)&&!(nod&&(id==='doors'||id==='locks')));
  const room=cells-(sp?3:0)-guards.length;
  return {master:sp,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
 /* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
@@ -2226,7 +2228,9 @@ function bindDeck(root){
  root.querySelectorAll('[data-mm]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('mm-'+el.dataset.mm)});
  root.querySelectorAll('[data-auto]').forEach(el=>el.onclick=e=>{e.stopPropagation();autoPingStep()});
  root.querySelectorAll('[data-op]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('op-'+el.dataset.op)})}
-function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:'';bindDeck(d)}
+function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');/* few keys: two even rows, wider keys, no gap */
+ const n=[...d.children].reduce((a,e)=>a+(e.classList.contains('opm')?2:e.classList.contains('deckinfo')?0:1),0);
+ d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:!phone&&n<12?`repeat(${Math.max(1,Math.ceil(n/2))},1fr)`:'';bindDeck(d)}
 const PEND={},LOCKT={},AP={on:false,next:0,until:0,every:3000},COVER={id:null,until:0},COVER_MS=4000;let SD=null,EMOPEN=false;
 function guardTap(id){const now=Date.now();
  if(id==='destr'&&SD){sdCancel();return}
