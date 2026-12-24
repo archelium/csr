@@ -91,14 +91,24 @@ K2P_CSS = r"""
 .btn[data-id="fr"]>*{transform:translateY(-5px)}
 #k2f .k2s.pga{cursor:pointer}
 #k2f .k2s.pga>.lb::after{content:'›';position:absolute;right:7px;top:6px;color:var(--c)}
-#k2f .hzjump{position:absolute;z-index:3;border-radius:50%;border:2px solid #5be69a;background:radial-gradient(circle,#1d6b48,#08241a 72%);color:#eafff3;font:inherit;font-size:24px;font-weight:700;letter-spacing:.14em;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(91,230,154,.45);cursor:pointer}
-#k2f .hzjump small{font-size:12px;font-weight:700;letter-spacing:.14em;line-height:14px;height:14px}
-/* ready: a ring runs outwards and the button lights up, until it's pressed. Nothing moves the text */
-#k2f .hzjump.rdy::before,#k2f .hzjump.rdy::after{content:"";position:absolute;inset:-2px;border-radius:50%;pointer-events:none;z-index:-1}
-#k2f .hzjump.rdy::before{background:radial-gradient(circle,rgba(91,230,154,.55),rgba(91,230,154,.12) 72%);animation:k2jl 1.2s ease-in-out infinite}
-#k2f .hzjump.rdy::after{border:3px solid #5be69a;animation:k2jr 1.2s ease-out infinite}
-@keyframes k2jl{0%,100%{opacity:0}50%{opacity:1}}@keyframes k2jr{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.5);opacity:0}}
-@media (prefers-reduced-motion:reduce){#k2f .hzjump.rdy::before,#k2f .hzjump.rdy::after{animation:none;opacity:.35}}
+#k2f .hzjump{position:absolute;z-index:3;border-radius:50%;border:2px solid #b9a8ff;background:radial-gradient(circle at 50% 42%,#2f8f62,#0d3a30 48%,#1c1440 100%);color:#fff;font:inherit;font-weight:700;align-items:center;justify-content:center;box-shadow:0 0 22px rgba(157,140,255,.55),inset 0 0 18px rgba(157,140,255,.45);cursor:pointer;padding:0}
+/* the label is centred on its own. SENT and NO EFFECT sit below it and don't move it */
+#k2f .hzjump .jt{display:block;text-align:center;font-size:25px;line-height:25px;letter-spacing:.14em;margin-right:-.14em;text-shadow:0 0 10px rgba(91,230,154,.8)}
+#k2f .hzjump .jt small{display:block;font-size:12px;line-height:15px;letter-spacing:.14em;color:#d6ccff;text-shadow:none}
+#k2f .hzjump .js{position:absolute;left:0;right:0;bottom:17%;text-align:center;font-size:10px;line-height:12px;letter-spacing:.1em}
+#k2f .hzjump.p-sent .js{color:#ffd9a0}
+#k2f .hzjump.p-none,#k2f .hzjump.p-err{border-color:#ff5468;color:#ffc2ca}
+/* ready: light circles on both rings in opposite directions, the core glows, a ring runs outwards */
+#k2f .hzjump i{position:absolute;border-radius:50%;pointer-events:none;z-index:-1}
+#k2f .hzjump .o1,#k2f .hzjump .o2{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--w)),#000 calc(100% - var(--w) + 1px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--w)),#000 calc(100% - var(--w) + 1px))}
+#k2f .hzjump .o1{--w:7px;inset:-17%;background:conic-gradient(transparent 0 8%,rgba(157,140,255,.15) 14%,#9d8cff 44%,#f3efff 50%,transparent 50.5% 58%,rgba(157,140,255,.15) 64%,#9d8cff 94%,#f3efff 100%);animation:k2jo 1.8s linear infinite}
+#k2f .hzjump .o2{--w:9px;inset:-36%;background:conic-gradient(#f3efff 0,#c05cff 5%,rgba(192,92,255,.12) 30%,transparent 34%);animation:k2jo 2.6s linear infinite reverse}
+#k2f .hzjump .gl{inset:0;background:radial-gradient(circle,rgba(125,255,190,.6),rgba(157,140,255,.25) 72%);animation:k2jl 1.2s ease-in-out infinite}
+#k2f .hzjump .rg{inset:-2px;border:3px solid #b9a8ff;animation:k2jr 1.2s ease-out infinite}
+#k2f .hzjump.p-sent .o1{animation-duration:.6s}#k2f .hzjump.p-sent .o2{animation-duration:.8s}
+#k2f .hzjump.p-none i,#k2f .hzjump.p-err i{display:none}
+@keyframes k2jo{to{transform:rotate(360deg)}}@keyframes k2jl{0%,100%{opacity:0}50%{opacity:1}}@keyframes k2jr{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.5);opacity:0}}
+@media (prefers-reduced-motion:reduce){#k2f .hzjump i{animation:none}#k2f .hzjump .gl{opacity:.35}#k2f .hzjump .rg{display:none}}
 #k2f .hzjump.p-sent{border-color:#ffb347;color:#ffd9a0}
 #k2f .hzjump.p-none,#k2f .hzjump.p-err{border-color:#ff5468;color:#ffc2ca}
 #k2netpop.ch{width:380px}
@@ -211,10 +221,10 @@ setInterval(()=>{if(document.hidden)return;
 /* JUMP button in the middle of the rings once spool and calibration are full. Not while traveling: a stray tap can't drop the jump */
 function pgJump(){const a=$('#k2f .k2alt');if(!a)return;let b=a.querySelector('.hzjump');
  const q=MODEL.flight.quantum||{},st=MODEL.live&&seat==='pilot'&&HZ.grp==='space'?qtReady(q,MODEL.flight.master):null,show=!!st&&st.k==='ready'&&q.state!=='traveling';
- if(!b){if(!show)return;b=document.createElement('button');b.type='button';b.addEventListener('click',e=>{e.stopPropagation();press('jump')});a.appendChild(b)}
+ if(!b){if(!show)return;b=document.createElement('button');b.type='button';b.innerHTML='<i class="o2"></i><i class="o1"></i><i class="gl"></i><i class="rg"></i><span class="jt"><small>QUANTUM</small>JUMP</span><span class="js"></span>';b.addEventListener('click',e=>{e.stopPropagation();press('jump')});a.appendChild(b)}
  const W=a.clientWidth,H=a.clientHeight,R=Math.min(W*.4,H*.34),d=Math.max(88,Math.round(R*1.2)),s=`display:${show?'flex':'none'};left:${Math.round(W/2-d/2)}px;top:${Math.round(H*.47-d/2)}px;width:${d}px;height:${d}px`;
  if(b.dataset.s!==s){b.dataset.s=s;b.style.cssText=s}if(!show)return;
- const P=PEND.jump,ps=pendSub('jump'),c='hzjump'+(P?' p-'+P.ph:' rdy'),h=`<small>QUANTUM</small>JUMP<small>${esc(ps?ps.toUpperCase():'')}</small>`;if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}
+ const P=PEND.jump,ps=pendSub('jump'),c='hzjump'+(P?' p-'+P.ph:' rdy'),h=ps?ps.toUpperCase():'';if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.querySelector('.js').textContent=h}}
 /* ---------- connection popup: 2 min of performance, 2 samples a second ---------- */
 const PGN=[];
 setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,t:N.fps?1000/N.fps:null,s:N.sfps,v:N.vram,m:N.vramMax}:null);if(PGN.length>240)PGN.shift()},500);
