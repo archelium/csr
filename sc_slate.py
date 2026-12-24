@@ -2240,7 +2240,7 @@ function press(id){
  if(LOCKT[id]&&now<LOCKT[id])return;LOCKT[id]=now+(b.lock||1000);
  if(id==='destr'&&SD){sdCancel();return}
  /* a state this ship doesn't send (Galaxy VTOL) can't confirm: flash "sent" like wings */
- const rd=k[1]&&k[1]()!=null?k[1]:null;
+ const rd=k[1]&&!STATE.hold&&k[1]()!=null?k[1]:null;
  PEND[id]={ph:'sent',t:now,before:rd?rd():undefined,read:rd};deckRedraw();
  fetch(api('/api/telemetry/action'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:k[0]})})
   .then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{const P=PEND[id];if(!P||P.t!==now)return;
@@ -2967,6 +2967,11 @@ function applyModel(){const M=MODEL,f=M.flight;
  STATE=Object.assign(STATE,{master:f.master,gear:dp(f.gear),vtol:dp(f.vtol),wings:dp(f.wings),
   lights:sv(sp.lights),doors:sv(sp.doorsOpen),locks:sv(sp.doorsLocked),
   coupled:M.ifcs.ifcs_coupled?!!M.ifcs.ifcs_coupled.active:null,power:(M.power||{}).powerplants==null?null:M.power.powerplants!==false});
+ /* leaving a ship sends seconds without a vehicle block: DOORS, LOCKS and GEAR keep their last states for 15 s at most,
+    dropped at once when another vehicle sends data. A press then gets no confirmation from a held state */
+ {const H=STATE.hd=STATE.hd||{},now=Date.now(),S0=M.ship;
+  if(S0&&!S0.noData){H.cls=S0.cls;H.at=now;H.v={gear:STATE.gear,doors:STATE.doors,locks:STATE.locks};STATE.hold=false}
+  else{const same=S0&&S0.cls&&H.cls&&(H.cls.indexOf(S0.cls)===0||S0.cls.indexOf(H.cls)===0);STATE.hold=!!(same&&H.v&&now-H.at<15000);if(STATE.hold)Object.assign(STATE,H.v)}}
  const md=$('#mode');if(md)md.textContent=f.master?f.master.toUpperCase():'—';
  const P=M.power||{};/* same reading as the POWER page: false values are left out, no block is no data */
   const pb=k=>M.pwrBlk?P[k]===true:null;PGON={pw:pb('powerplants'),en:pb('engines'),sh:pb('shield_generators'),wp:pb('weapons')};
