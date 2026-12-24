@@ -2195,8 +2195,9 @@ function buildDeck(cells){
  /* a vehicle block without a doors block: no doors (Dragonfly) */
  const S0=MODEL.ship,nod=S0&&!S0.noData&&S0.doorsOpen==null&&S0.doorsLocked==null;
  const pri=['qt','gear','wings','vtol','ping','doors','locks','lights','atc','hail','coupled','power'].filter(id=>(!BTN[id].need||BTN[id].need(c))&&!(NOKEYS[vk]||[]).includes(id)&&!(nod&&(id==='doors'||id==='locks')));
- const room=cells-(sp?3:0)-guards.length;
- return {master:sp,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
+ /* hover bikes send a master mode: NAV and SCM, no SET MODE */
+ const gm=!sp&&vk==='gravlev'&&MODEL.flight.master!=null,room=cells-(sp?3:gm?1:0)-guards.length;
+ return {master:sp||gm,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
 /* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
 function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'SENT':P.ph==='ok'?(P.read?'DONE':'SENT'):P.ph==='none'?'NO EFFECT':(P.msg||'NOT SENT')}
 function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id);

@@ -164,6 +164,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
   flight column shows them.
 - **Ground vehicles and hover bikes** show the vehicle's own model from the side on the slope, with climb or descent, slope and
   top speed.
+- **Hover bikes in flight** get the ship horizon above 40 m over the ground and the space card without any height, back to
+  the ride display under 25 m. NAV and SCM keys when the bike sends a master mode. PULL UP on a fast descent, no gear warnings.
 - **A single warning card fills the dock.** Bigger number, the text beside it. Two cards still share it.
 - **Kestrel redesign.** Speed, height and climb are bigger and easier to read. Speed has an arc with
   the SCM, BST and NAV zones, height a ladder that brings the ship down under 500 m, climb chevrons.

@@ -236,7 +236,18 @@ function hzMode(f, vk) {
   if (g != null && g < 50 && f.gear === 'DEPLOYED') return 'land';
   return g != null ? 'ground' : 'sea';
 }
-if (typeof module !== 'undefined') module.exports = {k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
+/* hover bikes: ride near the ground, fly higher up in an atmosphere, space without any height.
+   Into flight above 40 m, back to riding under 25 m, a change holds for 1 s. st: {m, c, at} */
+function hzBike(st, f, now) {
+  const g = f && hzOk(f.radarAlt) && f.radarAlt < 1e6 ? f.radarAlt : null, sea = f && hzOk(f.alt) ? f.alt : null;
+  const want = g == null && sea == null ? 'space' : g == null ? 'fly' : st.m === 'fly' ? (g < 25 ? 'ride' : 'fly') : (g > 40 ? 'fly' : 'ride');
+  if (!st.m) { st.m = want; st.c = null; return want; }
+  if (want === st.m) { st.c = null; return st.m; }
+  if (st.c !== want) { st.c = want; st.at = now; }
+  if (now - st.at >= 1000) { st.m = want; st.c = null; }
+  return st.m;
+}
+if (typeof module !== 'undefined') module.exports = {hzBike, k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
   k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
 """
 
@@ -484,16 +495,16 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  if(!el.getClientRects().length)return;if(!el._f)k2FlightBuild(el);const F=el._f,f=MODEL.flight,q=f.quantum||{},inQt=q.state==='traveling';
  /* a jump is drawn in the horizon card. The speed card stays a speed card: no speed is sent during a jump */
  if(!inQt)K2.qt0=0;else if(q.dist!=null)K2.qt0=Math.max(K2.qt0||0,q.dist);el._sp.classList.toggle('inq',inQt);
- {const [scm,bst,nav]=SPDS(),vk0=VK(),kmh=vk0==='ground'||vk0==='gravlev';k2set(F.spd,inQt?'IN QUANTUM':f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=sv?sv[0]:null,th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const fr=k2SpeedF(f.speed,scm,bst,nav);
+ {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev';k2set(F.spd,inQt?'IN QUANTUM':f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const fr=k2SpeedF(f.speed,scm,bst,nav);
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
   [['SCM ',scm],['BST ',bst],['NAV ',nav]].forEach(([l,v],i)=>k2set(el._zl[i],l+k2fmt(v)))}
  if(f.heading!=null){const h=((f.heading%360)+360)%360;el._tk.style.transform=`translateX(${(-h*2.6).toFixed(1)}px)`;k2set(el._hd,String(Math.round(h)%360).padStart(3,'0')+'°')}else k2set(el._hd,'HDG —');
  const g=groundH(f.radarAlt),low=g!=null,land=low&&(f.gear==='DEPLOYED'||(f.speed!=null&&f.speed<40));
- const vk1=VK(),vh=vk1==='ground'||vk1==='gravlev',ab=vk1==='gravlev'&&f.alt==null&&f.radarAlt!=null&&f.radarAlt<1e6,/* elevation first. A hangar has none, there the height above ground moves up */key=ab?'ABOVE GND':vh?'ELEVATION':low?'GND':'SEA';el._alt.classList.toggle('hznoalt',vh&&!ab&&f.alt==null);if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key);F.alt.style.minWidth=key==='GND'?'3.2ch':key==='ELEVATION'||key==='ABOVE GND'?'3.2ch':'5.6ch';const hl=el.querySelector('.hd .lb');if(hl)hl.innerHTML=ic('x-speed','ic')+(vk1==='ground'?'DRIVE':'FLIGHT')}
+ const vk1=VKE(),vh=vk1==='ground'||vk1==='gravlev',ab=vk1==='gravlev'&&f.alt==null&&f.radarAlt!=null&&f.radarAlt<1e6,/* elevation first. A hangar has none, there the height above ground moves up */key=ab?'ABOVE GND':vh?'ELEVATION':low?'GND':'SEA';el._alt.classList.toggle('hznoalt',vh&&!ab&&f.alt==null);if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key);F.alt.style.minWidth=key==='GND'?'3.2ch':key==='ELEVATION'||key==='ABOVE GND'?'3.2ch':'5.6ch';const hl=el.querySelector('.hd .lb');if(hl)hl.innerHTML=ic('x-speed','ic')+(vk1==='ground'?'DRIVE':'FLIGHT')}
  k2set(F.alt,ab?(f.radarAlt<10?f.radarAlt.toFixed(1):k2fmt(f.radarAlt)):vh?k2fmt(f.alt):low?(g<10?g.toFixed(1):k2fmt(g)):k2fmt(f.alt));F.alt.style.color=vh?'':low?(g<5&&land?K2C.g:(f.vsi!=null&&f.vsi<-.5?K2C.a:'')):(f.alt==null?'var(--mute)':'');
  const lw=K2.lw,A=el._alt.classList,lc=lw&&K2LW[lw][1];A.toggle('lw',!!lw);A.toggle('lw-r',lc==='r');A.toggle('lw-a',lc==='a');
- const vk=VK(),veh=vk==='ground'||vk==='gravlev';el._sp.classList.toggle('veh',veh);el.classList.toggle('veh',veh);/* rows with nothing to say leave the grid: QT without a quantum drive, QT and BOOST on ground vehicles, G and slope without data */
+ const vk=VKE(),veh=vk==='ground'||vk==='gravlev';el._sp.classList.toggle('veh',veh);el.classList.toggle('veh',veh);/* rows with nothing to say leave the grid: QT without a quantum drive, QT and BOOST on ground vehicles, G and slope without data */
  {const xq=vk==='ground'||!((CAPS().sys||{}).qd||[]).length&&f.qt==null,xb=vk==='ground',xc=k2NoData(),gr='max-content 26px 104px minmax(180px,1fr)'+(xc?'':' 38px')+' max-content'+(xq?'':' max-content')+(xb?'':' max-content')+' 30px 30px 62px';
  el.classList.toggle('xq',xq);el.classList.toggle('xb',xb);el.classList.toggle('xc',xc);if(K2.last.gr!==gr){K2.last.gr=gr;el.style.gridTemplateRows=gr}}if(veh){const s0=hzFpa(f.speed,f.vsi,3),sl=s0!=null&&Math.abs(s0)>50?null:s0,h=k2lab('x-vsi','SLOPE')+`<span class="ch"><b class="n">${sl==null?'—':(sl>=0?'+':'−')+Math.min(999,Math.abs(Math.round(Math.tan(sl*Math.PI/180)*100)))}</b><span class="k2v">%</span></span>`;if(K2.last.slope!==h){K2.last.slope=h;F.slope.innerHTML=h}}
  k2set(F.g,f.g==null?'—':f.g.toFixed(1));const gm=f.gMax||5,ga=k2garc(f.g,gm);if(F.garc.getAttribute('d')!==ga)F.garc.setAttribute('d',ga);F.garc.setAttribute('stroke',f.g>gm*.8?K2C.r:f.g>gm*.6?K2C.a:K2C.c);
@@ -511,7 +522,7 @@ function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slo
  const H=(k,l,c)=>{const h=c==null?l:l+'<span class="ch">'+c+'</span>';if(K2.last[k]!==h){K2.last[k]=h;F[k].innerHTML=h}};
  const gd=f.gear,land=groundH(f.radarAlt)!=null;
  /* the gear shares the G row: one chip. PROX is in the ALERT row */
- H('land',k2lab('i-gear','LAND'),f.landed?'<span class="k2k">LANDED</span>':gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`);
+ H('land',k2lab('i-gear','LAND'),f.landed?'<span class="k2k">LANDED</span>':VK()==='gravlev'?'<span class="k2k off">NO GEAR</span>':gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`);
  const I=IFCS(),off=Object.entries(I).filter(([n,v])=>v&&v.enabled===false||v&&v.on===false).map(([n])=>n);
  H('ifcs',k2lab('i-coupled','IFCS'),(Object.values(I).some(v=>v!=null)?(off.length?`<span class="k2k off">${off.length>1?off.length:off[0]} OFF</span>`:'<span class="k2k">ALL ON</span>'):'<span class="k2k off">NO DATA</span>'));
  const P=MODEL.power||{},blk=Object.values(P).some(v=>v===true),down=(K2.sysRes&&K2.sysRes.groups)||[],SH={powerplants:'PLANT',engines:'ENG',shield_generators:'GEN',shield_emitters:'EMIT',weapons:'WPN',coolers:'COOL',sensors:'SENS',life_support:'LIFE'};
@@ -725,8 +736,10 @@ function k2NetOut(e){const p=$('#k2netpop');if(p&&!p.contains(e.target)&&!(e.tar
 /* ---------- hooks into the page ---------- */
 const K2LW={pull:['PULL UP','r'],sink:['SINK RATE','a'],gear:['GEAR','a']};
 function k2Low(){const f=MODEL.flight,q=(f.quantum||{}).state==='traveling';
- K2.low=lowAlt(K2.low,{gnd:groundH(f.radarAlt),vsi:f.vsi,speed:f.speed,gear:f.gear,landed:f.landed},performance.now()/1000);
- const w=seat==='pilot'&&!q?K2.low.w:null;K2.lw=w;K2.lwc=w?' lw lw-'+K2LW[w][1]:'';K2.lwt=w?K2LW[w][0]:'';
+ const bk=VK()==='gravlev',ride=bk&&VKE()==='gravlev';
+ K2.low=lowAlt(K2.low,{gnd:groundH(f.radarAlt),vsi:f.vsi,speed:f.speed,gear:bk?'RETRACTED':f.gear,landed:f.landed},performance.now()/1000);
+ /* hover bikes have no gear: PULL UP on a fast descent in flight only */
+ const w0=seat==='pilot'&&!q&&!ride?K2.low.w:null,w=bk&&w0!=='pull'?null:w0;K2.lw=w;K2.lwc=w?' lw lw-'+K2LW[w][1]:'';K2.lwt=w?K2LW[w][0]:'';
  const pa=phone&&document.querySelector('.phspd .phalt');if(!pa)return;const c='phalt'+K2.lwc;if(pa.className!==c)pa.className=c;
  let i=pa.querySelector('.lwt');if(w&&!i){i=document.createElement('i');i.className='lwt';pa.appendChild(i)}if(i)k2set(i,K2.lwt)}
 hud=function(){k2Low();k2Flight();k2GunCol();k2Def();k2Alerts()};
@@ -1006,7 +1019,7 @@ const hzGrp=m=>m==='ground'||m==='sea'||m==='land'?'hz':m;
 function hzLoop(now){requestAnimationFrame(hzLoop);if(document.hidden||phone)return;const el=$('#k2f');if(!el||!el._alt||!el.getClientRects().length)return;
  if(now-HZ.at<33)return;const dt=Math.min(.2,(now-(HZ.at||now))/1000);HZ.at=now;
  if(now-HZ.rmAt>1000){HZ.rm=matchMedia('(prefers-reduced-motion: reduce)').matches;HZ.rmAt=now}
- const f=MODEL.flight||{},vk=VK(),ok=hzOk,gnd=groundH(f.radarAlt),q0=f.quantum||{},Q=HZ.qt;
+ const f=MODEL.flight||{},vk=VKE(),ok=hzOk,gnd=groundH(f.radarAlt),q0=f.quantum||{},Q=HZ.qt;
  /* a jump: keep the start distance, the last distance left and the destination. Ending more than 1 % short is a drop out */
  if(q0.state==='traveling'){if(!Q.tr){Q.tr=true;Q.d0=null;Q.left=null;Q.drop=null;Q.arr=null}if(ok(q0.dist)){Q.d0=Math.max(Q.d0||0,q0.dist);Q.left=q0.dist}if(q0.dest)Q.dest=q0.dest}
  else if(Q.tr){Q.tr=false;if(Q.d0&&Q.left!=null&&Q.left>Q.d0*.01)Q.drop={at:now,pct:1-Q.left/Q.d0,left:Q.left};else Q.arr={at:now,dest:Q.dest||null}}
@@ -1134,6 +1147,9 @@ function hzSpace(g,W,H,f,now){const q=f.quantum||{},Q=HZ.qt,st=(typeof qtReady==
  g.strokeStyle='#5bd1e6';g.lineWidth=2;g.beginPath();HZ.G.forEach((p,i)=>{const x=10+(p[0]-(now-10000))/10000*(W-20);i?g.lineTo(x,y(p[1])):g.moveTo(x,y(p[1]))});g.stroke();
  g.fillStyle='#6fb8c8';g.font=hzFont(10);g.textAlign='right';g.fillText('G · LAST 10 S',W-10,20);g.textAlign='left';g.fillText('IN SPACE',10,20)}
 /* no flight data. A vehicle known only from its seat stands dimmed on a flat line */
+/* the kind the flight column shows: a hover bike in flight or in space shows like a ship */
+const K2BK={m:null,c:null,at:0};
+function VKE(){const v=VK();if(v!=='gravlev')return v;return hzBike(K2BK,MODEL.flight,Date.now())==='ride'?'gravlev':'space'}
 /* a seat without a vehicle block. Leaving a ship sends seconds of that: the ship that just sent data isn't a vehicle without data */
 function k2NoData(){const S=MODEL.ship,now=Date.now();if(!S)return false;if(!S.noData){K2.nds={cls:S.cls,at:now};return false}const v=K2.nds;return !(v&&v.cls===S.cls&&now-v.at<15000)}
 /* one frame without data doesn't switch the card: the last mode holds for half a second */

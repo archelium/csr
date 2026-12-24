@@ -135,6 +135,18 @@ class K2Tests(unittest.TestCase):
                                [5, 10, 100], ["none", "none", "space", "ground", "land", "ground", "sea", "veh", "veh", "space"]])
 
 
+    def test_hover_bike_ride_fly_space(self):
+        """into flight above 40 m, back under 25 m, space without any height, each change held 1 s"""
+        got = self.js("const st={m:null},o=[],F=(g,a)=>({radarAlt:g,alt:a});"
+                      "o.push(K.hzBike(st,F(2,null),0));o.push(K.hzBike(st,F(35,900),100));o.push(K.hzBike(st,F(45,900),200));"
+                      "o.push(K.hzBike(st,F(45,900),1100));o.push(K.hzBike(st,F(45,900),1250));o.push(K.hzBike(st,F(30,900),2000));"
+                      "o.push(K.hzBike(st,F(20,900),2100));o.push(K.hzBike(st,F(30,900),2600));o.push(K.hzBike(st,F(20,900),2700));"
+                      "o.push(K.hzBike(st,F(20,900),3800));o.push(K.hzBike(st,F(null,null),3900));o.push(K.hzBike(st,F(null,null),5000));"
+                      "o.push(K.hzBike({m:null},F(null,1200),0));o.push(K.hzBike({m:null},F(1e38,null),0));return o")
+        self.assertEqual(got, ["ride", "ride", "ride", "ride", "fly", "fly", "fly", "fly", "fly", "ride", "ride", "space",
+                               "fly", "space"])
+
+
 class SuitColumnTests(unittest.TestCase):
     def test_suit_rows_never_collapse(self):
         """auto rows with overflow:hidden cards shrink to nothing in Safari on the iPad"""
