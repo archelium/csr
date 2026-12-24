@@ -551,7 +551,7 @@ function k2You(){if(phone||foot)return;const pnl=document.querySelector('#page-s
  if(!el){pnl.insertAdjacentHTML('beforeend',`<div class="k2 k2y" id="k2y"><div class="hrow" data-al="hp">${k2lab('v-hp','HEALTH')}${k2g('vital',0,60,30)}<span class="n" data-f="hp">—</span></div><div data-f="mid"></div><div class="chips" data-f="chips"></div></div>`);
   el=$('#k2y');el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._g=el.querySelector('.gg');pnl.classList.add('k2you')}
  const v=VIT(),lv=k2lv(v.hp,60,30),cap=healthCap(MODEL.vitals.hpMax);k2gs(el._g,v.hp,lv==='m'?'c':lv);k2cap(el._g,cap);k2set(el._f.hp,isNaN(v.hp)?'—':v.hp+'%');el._f.hp.style.color=lv==='m'?'var(--mute)':K2C[lv];
- const hr=pnl.querySelector('.ph .r');if(hr){const h=isNaN(v.hr)?'':`<span class="k2beat" style="--hb:${(60/v.hr).toFixed(2)}s;color:#5be69a">${ic('v-hp','ic sm')}</span> ${v.hr} bpm`;if(K2.last.yhr!==h){K2.last.yhr=h;hr.innerHTML=h}}
+ /* the heart rate in the YOU header is hrPill's (sc_slate) */
  const em=K2.lv||{},items=[['v-o2','O₂','o2',v.o2],['v-food','FOOD','food',v.food],['v-water','WATER','water',v.water]],quiet=K2.r&&K2.r.quiet||[];
  const grown=items.filter(i=>em[i[2]]&&quiet.indexOf(i[2])<0);
  const inj=Object.values(INJ()).filter(l=>l==='sev'||l==='mod').length;
