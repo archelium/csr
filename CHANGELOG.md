@@ -116,8 +116,8 @@ re-reads every log once (a minute or so). The exe is about 35 MB with the ship m
 
 ### Added
 - **Connection panel on Kestrel's SYS page.** Ping, lost packets, server FPS and your own FPS, with a
-  5-minute ping graph. It tells a slow server from a bad connection. Needs **Game Telemetry Debug
-  Info** in the game options.
+  5-minute ping graph. It tells a slow server from a bad connection and names your shard and server
+  address. Needs **Game Telemetry Debug Info** in the game options.
 - **Radiation judged by your suit.** Warnings follow what your armor can clear. Kestrel estimates how
   long until the suit is full.
 

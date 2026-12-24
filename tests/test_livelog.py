@@ -37,7 +37,7 @@ class StateTests(unittest.TestCase):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
-                                   "me", "me_id", "deaths", "surface"})
+                                   "me", "me_id", "deaths", "surface", "server"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
         self.assertIsNone(st["me"])
@@ -618,6 +618,19 @@ class TailTests(unittest.TestCase):
         tail = sc_livelog.LiveTail(lambda: None)
         tail.poll()
         self.assertEqual(tail.state()["contracts"], [])
+
+
+
+class ServerTests(unittest.TestCase):
+    def test_shard_and_server_of_the_last_join(self):
+        st = sc_livelog.LogState()
+        self.assertIsNone(st.state()["server"])
+        for addr, port, shard in (("207.175.172.52", 64317, "pub_euw1b_1_240"), ("34.156.195.232", 64324, "pub_euw1b_1_100")):
+            st.feed("<2026-12-24T04:57:55.705Z> [Notice] <Join PU> address[%s] port[%d] shard[%s] "
+                    "locationId[1] [Team_GameServices][GIM][Matchmaking]" % (addr, port, shard))
+        got = st.state()["server"]
+        self.assertEqual((got["addr"], got["port"], got["shard"]), ("34.156.195.232", "64324", "pub_euw1b_1_100"))
+        self.assertIsNotNone(got["t"])
 
 
 if __name__ == "__main__":

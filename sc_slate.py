@@ -813,6 +813,7 @@ main{overflow-x:hidden}
 .netg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px;margin-top:8px}
 .netg .ek{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .netg .ek b{color:var(--hi)}.netg .ek b.bad{color:#ff8a94}.netg .ek b.warn{color:var(--a)}
+.netg.nets{grid-template-columns:1fr 1fr}
 .netg small{font-size:.62em;color:var(--dim);font-weight:400}
 .netp{display:flex;align-items:center;gap:8px;margin-top:8px}.netp svg{flex:1;height:34px;min-width:0}
 #app:not(.portrait):not(.phone) #page-sys>.setpanel{grid-column:1;grid-row:3}
@@ -2245,11 +2246,13 @@ function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODE
 function netUsual(){return NETH.length<20?null:median(NETH.map(n=>n.ping).filter(v=>v!=null))}
 function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
  if(!N){el.innerHTML=`<div class="ph">CONNECTION</div><div class="unit">${MODEL.live?'Turn on Game Telemetry Debug Info in the game options. It sits next to Game Telemetry.':'Waiting for the game'}</div>`;return}
+ const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard;
  const V=netVerdict(N,netUsual())||{cls:'',txt:'No network numbers yet',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
  const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
  const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
- el.innerHTML=`<div class="ph">CONNECTION<span class="r">${esc(N.shard||'')}</span></div><div class="envv ${V.cls}">${V.txt}</div>
+ el.innerHTML=`<div class="ph">CONNECTION</div><div class="envv ${V.cls}">${V.txt}</div>
   <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOST',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('YOUR GAME',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
+  <div class="netg nets">${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
   ${P.length>2?`<div class="netp"><span class="unit">PING · 5 MIN</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5bd1e6" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span class="unit">${Math.round(Math.min(...P))} – ${Math.round(Math.max(...P))} ms</span></div>`:''}`}
 function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e.breathable==null?'—':e.breathable===false?'no air':'breathable',breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:v.pressure,grav:v.gravity==null?null:v.gravity,rad:e.rad==null?null:e.rad,dens:F.density==null?null:F.density}}
 function envVerdict(E){const R=suitRating(true);
