@@ -285,8 +285,8 @@ K2_CSS = r"""
 /* suit column */
 #app.onfoot:not(.phone) .suitpanel>#suitsvg{display:none!important}
 #app.onfoot:not(.phone) .suitpanel>#k2s{display:grid!important}
-#k2s{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1.3fr) minmax(0,1fr) auto auto auto auto auto auto auto auto;align-content:stretch;gap:8px;padding:10px 12px}
-#k2s .hb,#k2s .hp{display:grid;align-content:center}#k2s .hb .big{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;margin-top:4px}#k2s .hb .big .k2beat{margin-right:auto;align-self:center}#k2s .hb .big .u{min-width:30px}#k2s .hb .big .n{font-size:clamp(34px,9cqh,66px);min-width:3ch}
+#k2s{display:none;container-type:size;flex:1 1 auto;width:100%;min-width:0;height:100%;min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,.9fr) minmax(0,.7fr) auto auto auto auto auto auto auto auto;align-content:space-between;gap:8px;padding:10px 12px}
+#k2s .hb,#k2s .hp{display:grid;align-content:center}#k2s [data-f=inj]>span{white-space:nowrap;display:inline-flex;align-items:center;gap:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis}#page-you .youside>.panel:first-child{flex:none}#page-you #suitPanel{overflow:hidden;min-height:0}#page-you #suitPanel .vbox{display:none}#page-you #suitPanel .kv{display:flex;justify-content:space-between;gap:10px}.k2yp{gap:6px}#app:not(.phone) #page-you .dollgrid{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr)!important;align-items:stretch;flex:1;min-height:0}#app:not(.phone) #page-you .doll{display:flex;flex-direction:column}#app:not(.phone) #page-you .slots{align-self:center}#k2s .hb .big{display:flex;align-items:baseline;justify-content:flex-end;gap:4px;margin-top:4px}#k2s .hb .big .k2beat{margin-right:auto;align-self:center}#k2s .hb .big .u{min-width:30px}#k2s .hb .big .n{font-size:clamp(34px,9cqh,66px);min-width:3ch}
 #k2s .hb .band{display:flex;gap:3px;margin-top:6px;align-items:flex-end}#k2s .hb .band i{flex:1;height:4px;opacity:.3}#k2s .hb .band i.on{height:8px;opacity:1}
 #k2s .hp .row{display:grid;grid-template-columns:1fr 108px;gap:10px;align-items:center;margin-top:6px}#k2s .hp .row .n{font-size:clamp(26px,5.8cqh,42px);min-width:3.3ch}
 #k2s .air{font-size:12px;padding:6px 10px;display:flex;justify-content:space-between}
@@ -593,7 +593,7 @@ function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K
   Object.assign(e.style,{left:(b.left-p)+'px',top:(b.top-p)+'px',width:(b.width+2*p)+'px',height:(b.height+2*p)+'px'})}
  L.querySelectorAll('.k2br').forEach(e=>{if(!keep.has(e.dataset.k))e.remove()});
  const svg=$('#k2lead'),d=K2.dock,k=r&&r.cards[0],c=d&&k?d.querySelector(`[data-k="${k}"]`):null,b=k?L.querySelector(`.k2br[data-k="${k}"]`):null;let h='';
- if(c&&b&&!phone&&host){const cr=c.getBoundingClientRect(),pr=host.getBoundingClientRect(),br=b.getBoundingClientRect(),gy=pr.top-4,x0=cr.left+cr.width/2,y0=cr.top;
+ if(c&&b&&!phone&&host&&!foot){const cr=c.getBoundingClientRect(),pr=host.getBoundingClientRect(),br=b.getBoundingClientRect(),gy=pr.top-4,x0=cr.left+cr.width/2,y0=cr.top;
   let path=`M${x0.toFixed(0)} ${y0.toFixed(0)}V${gy.toFixed(0)}`,ex,ey;
   if(br.bottom<gy){ex=k2cl(x0,br.left+8,br.right-8);ey=br.bottom;path+=`H${ex.toFixed(0)}V${ey.toFixed(0)}`}
   else{const tp=b.dataset.k&&document.querySelector(`#page-ship [data-al="${K2AL[k]}"]`),pn=tp&&tp.closest('.panel'),gx=pn?pn.getBoundingClientRect().left-4:br.left-6;ex=br.left;ey=br.top+br.height/2;path+=`H${gx.toFixed(0)}V${ey.toFixed(0)}H${ex.toFixed(0)}`}
@@ -720,7 +720,7 @@ function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/
  FIG.m[w]={pos,idx,q,nv,nt,cen:c.map(a=>a[3]?[a[0]/a[3],a[1]/a[3],a[2]/a[3]]:null)};k2FigDraw(true)}).catch(()=>{})}
 const FVS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR;uniform float uAsp,uK;varying vec3 vV;varying float vPt;varying vec3 vO;
 void main(){float pt=floor(aP.x/4096.0);vec3 p=vec3(aP.x-pt*4096.0,aP.y,aP.z)*uS+uO;vO=p;vPt=pt;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y-0.94;vV=vec3(x,y,z);
-gl_Position=vec4(x*uK*uAsp,y*uK,z*0.2,1.0);}`;
+gl_Position=vec4(-x*uK*uAsp,y*uK,z*0.2,1.0);}`;
 const FFS=`#extension GL_OES_standard_derivatives : enable
 precision mediump float;varying vec3 vV,vO;varying float vPt;uniform vec4 uH0,uH1;uniform float uT,uB;uniform vec3 uC;
 void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.7+n.z*.55)),rim=1.0-abs(n.z);
@@ -750,7 +750,8 @@ function k2FigSlot(slot){const w=figWeight();figLoad(w);const M=FIG.m[w];slot.cl
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawElements(gl.TRIANGLES,M.idx.length,M.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);
  const c2=slot.querySelector('canvas.k2figc');if(c2){if(c2.width!==W||c2.height!==H){c2.width=W;c2.height=H}const g=c2.getContext('2d');g.clearRect(0,0,W,H);g.font=(10*dp)+'px Bahnschrift,"Segoe UI",sans-serif';
   const nm={t:'TORSO',h:'HEAD',la:'L ARM',ra:'R ARM',ll:'L LEG',rl:'R LEG'},wd={1:'MINOR',2:'MODERATE',3:'SEVERE'},cc={1:'#ffb347',2:'#ff8a3d',3:'#ff5468'};let row=0;
-  FIGPT.forEach((k,i)=>{const lv=hv[i],c=M.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,lx=W-6*dp,ly=(18+row*16)*dp;row++;
-   g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(lx-90*dp,ly);g.lineTo(lx,ly);g.stroke();g.textAlign='right';g.fillText(nm[k]+' · '+wd[lv],lx,ly-3*dp)})}}
+  FIGPT.forEach((k,i)=>{const lv=hv[i],c=M.cen[i];if(!lv||!c)return;const x=c[0]*Math.cos(yaw)+c[2]*Math.sin(yaw),y=c[1]-.94,sx=(-x*K*H/W*.5+.5)*W,sy=(.5-y*K*.5)*H,out=sx>=W/2?1:-1,lx=sx+out*46*dp;row++;
+   const tx=nm[k]+' · '+wd[lv],tw=g.measureText(tx).width;let ex=lx+out*8*dp,tx0=lx+out*11*dp;if(out>0&&tx0+tw>W-4*dp){tx0=W-4*dp-tw;ex=tx0-3*dp}if(out<0&&tx0-tw<4*dp){tx0=4*dp+tw;ex=tx0+3*dp}const ly=sy-14*dp;
+   g.strokeStyle=g.fillStyle=cc[lv];g.lineWidth=dp;g.beginPath();g.arc(sx,sy,3*dp,0,7);g.fill();g.beginPath();g.moveTo(sx,sy);g.lineTo(ex,ly);g.stroke();g.fillStyle='rgba(5,20,28,.75)';g.fillRect(out>0?tx0-2*dp:tx0-tw-2*dp,ly-11*dp,tw+4*dp,14*dp);g.fillStyle=cc[lv];g.textAlign=out>0?'left':'right';g.fillText(tx,tx0,ly)})}}
 (function figLoop(){requestAnimationFrame(figLoop);if(document.hidden)return;k2FigDraw(false)})();
 """
