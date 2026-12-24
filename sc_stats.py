@@ -890,13 +890,13 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
+        body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
         if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
             self._send(403, json.dumps({"ok": False, "status": "FORBIDDEN", "message": ""}))
             return
-        body = _read_action_body(self)
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
@@ -1077,7 +1077,13 @@ def _read_action_body(handler):
         n = int(handler.headers.get("Content-Length") or 0)
     except ValueError:
         return None
-    if n <= 0 or n > 1024:
+    if n > 1024:
+        try:
+            handler.rfile.read(min(n, 65536))
+        except OSError:
+            pass
+        return None
+    if n <= 0:
         return None
     try:
         return json.loads(handler.rfile.read(n).decode("utf-8"))

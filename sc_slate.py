@@ -2063,12 +2063,12 @@ function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODE
  if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
 function netUsual(){return NETH.length<20?null:median(NETH.map(n=>n.ping).filter(v=>v!=null))}
 function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
- if(!N){el.innerHTML=`<div class="ph">CONNECTION</div><div class="unit">${MODEL.live?'ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS':'STANDBY · NO GAME LINK'}</div>`;return}
+ if(!N){el.innerHTML=`<div class="ph">PERFORMANCE</div><div class="unit">${MODEL.live?'ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS':'STANDBY · NO GAME LINK'}</div>`;return}
  const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard;
  const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
  const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
  const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
- el.innerHTML=`<div class="ph">CONNECTION</div><div class="envv ${V.cls}">${V.txt}</div>
+ el.innerHTML=`<div class="ph">PERFORMANCE</div><div class="envv ${V.cls}">${V.txt}</div>
   <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOST',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('YOUR GAME',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
   <div class="netg nets">${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
   ${P.length>2?`<div class="netp"><span class="unit">PING · 5 MIN</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5bd1e6" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span class="unit">${Math.round(Math.min(...P))} – ${Math.round(Math.max(...P))} ms</span></div>`:''}`}

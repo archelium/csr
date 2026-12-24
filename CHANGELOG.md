@@ -122,6 +122,12 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Changed
+- **The connection popup is called PERFORMANCE.** GPU TIME replaces VIDEO MEMORY. The game leaves video
+  memory empty.
+
 ## [2.0.0-beta.18] — 2026-12-25
 
 The big Kestrel redesign, tuned in game on an iPad.
