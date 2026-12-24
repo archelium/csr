@@ -222,6 +222,7 @@ K2_CSS = r"""
 .em-r{background:linear-gradient(90deg,rgba(255,84,104,.18),rgba(255,84,104,.03));box-shadow:inset 2px 0 0 #ff5468}
 
 .k2k{font-size:10px;letter-spacing:.1em;padding:3px 7px;border:1px solid #2b7a55;color:#5be69a;background:rgba(91,230,154,.07);white-space:nowrap}
+#app:not(.phone) #page-ship .panel>.ph{height:18px;min-height:18px;max-height:18px;line-height:18px;overflow:visible;align-items:center}#page-ship .panel>.ph .hrpill{line-height:1}
 .btn .qbar{position:absolute;left:0;right:0;bottom:0;height:4px;background:rgba(157,140,255,.14);border-radius:2px;overflow:hidden}.btn .qbar i{display:block;height:100%;width:0;background:#9d8cff}.btn.lit .qbar i{background:#5be69a}
 .k2k.air{letter-spacing:.06em;overflow:hidden}.k2k.off{border-color:#24414b;color:var(--mute);background:none}.k2k.a{border-color:#7a5a2b;color:#ffb347;background:rgba(255,179,71,.08)}
 .k2k.r{border-color:#ff5468;color:#ff5468;background:rgba(255,84,104,.12)}.k2k.b{border-color:#5bd1e6;color:#5bd1e6;background:rgba(91,209,230,.08)}
