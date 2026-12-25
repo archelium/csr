@@ -11,6 +11,7 @@ CSS = r"""
 .pp.on{border-color:#5be69a;box-shadow:inset 0 0 0 1px #5be69a,0 0 12px rgba(91,230,154,.25);color:#5be69a}
 .pp.ed{border-color:#ffb347;box-shadow:inset 0 0 0 1px #ffb347;color:#ffb347}
 .cwpn .pps{margin-top:0}.cwpn .pp{height:52px;font-size:11px}.cwpn .ppsub{margin-top:auto}.cwpn .chips{margin-top:4px!important}
+@media (max-height:890px){#app.cview:not(.phone) #page-ship .mapdrawer{top:20%}.cwpn:has(.gun:nth-of-type(6)) .gun small{display:none}.cwpn:has(.gun:nth-of-type(6)) .gun{padding:3px 8px}}
 .ppb{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ppb .k{height:34px!important}.ppb .k.sv{border-color:#5be69a!important;color:#5be69a!important}
 .ppv{font-size:17px;color:#ffb347;text-align:center;font-variant-numeric:tabular-nums;font-weight:700}.ppg.e{grid-template-columns:22px minmax(0,1fr) 40px 44px 40px 54px}
 """
