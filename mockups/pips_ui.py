@@ -1,6 +1,6 @@
 CSS = r"""
-#k2pg.p.pp .pb{grid-template-columns:minmax(0,.95fr) minmax(0,1.3fr) minmax(0,.95fr)}
-#k2pg.p.pp .t.r{grid-template-columns:minmax(0,1fr) 128px}#k2pg.p.pp .as .tg{grid-template-columns:minmax(0,1fr)}
+#k2pg.p.pgm .pb{grid-template-columns:minmax(0,.95fr) minmax(0,1.3fr) minmax(0,.95fr)}
+#k2pg.p.pgm .t.r{grid-template-columns:minmax(0,1fr) 128px}#k2pg.p.pgm .as .tg{grid-template-columns:minmax(0,1fr)}
 /* the game's columns: flat bars from the bottom up, the reset mark on the left, the group's key below */
 .pv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0}
 .pvc{display:grid;gap:7px;min-width:0;align-content:end}
@@ -25,34 +25,36 @@ CSS = r"""
 .cpv .pps{gap:6px}.cpv .pp{height:auto;font-size:11px;padding:5px 2px;gap:3px;letter-spacing:.06em}.cpv .pp .m{padding:0 6px}.cpv .pp .m u{height:3px}
 #app.cview:not(.phone) #page-ship .mapdrawer{top:20%}.cwpn:has(.gun:nth-of-type(6)) .gun small{display:none}.cwpn:has(.gun:nth-of-type(6)) .gun{padding:3px 8px}
 @media (max-height:890px){.cpv .pvc svg{height:13px!important}.cpv .pvb u{height:6px;border-width:1px}.cpv .pp{padding:3px 2px}.cpv .pp .m u{height:2px}.cpv .pvc{padding:4px 5px 3px;gap:3px}}
-/* depth and a colour per group: weapons orange, engines yellow, shields cyan */
-.gw{--g1:#ffc39a;--g2:#ff7a45;--gg:255,122,69}.ge{--g1:#ffe9ae;--g2:#ffc23d;--gg:255,194,61}.gs{--g1:#c4f4ff;--g2:#3ec6e4;--gg:62,198,228}
-#k2pg.p.pp{background:radial-gradient(120% 90% at 50% 0,#12313d 0,#0a1c24 45%,#050f14 100%);border-color:#3b7f95;box-shadow:inset 0 1px 0 rgba(160,225,240,.25),inset 0 0 50px rgba(0,0,0,.55),0 10px 40px rgba(0,0,0,.6)}
-#k2pg.p.pp .ph{border-bottom:1px solid rgba(91,209,230,.3);background:linear-gradient(90deg,rgba(91,209,230,.16),transparent 55%);margin:-4px -6px 0;padding:0 6px 4px 12px;border-left:3px solid #5bd1e6}
-#k2pg.p.pp .sl{display:flex;align-items:center;gap:8px}#k2pg.p.pp .sl::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(91,209,230,.45),transparent)}
-#k2pg.p.pp .sl.edt{color:#ffb347}#k2pg.p.pp .sl.edt::after{background:linear-gradient(90deg,#ffb347,transparent)}
-#k2pg.p.pp .t{background:linear-gradient(#0e2a35,#07171e);box-shadow:inset 0 1px 0 rgba(160,225,240,.12),0 2px 4px rgba(0,0,0,.4)}
-#k2pg.p.pp .k:not(.on):not(.cov):not(.open):not(.fr){background:linear-gradient(#17424f,#0a2029);box-shadow:inset 0 1px 0 rgba(160,225,240,.25),0 2px 3px rgba(0,0,0,.5)}
-#k2pg.p.pp .k.on{background:linear-gradient(#8be6f6,#3fb4cb);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 10px rgba(91,209,230,.35)}
-.pv .pvc{position:relative}
-#k2pg .pvc{padding:9px 9px 9px 7px;background:linear-gradient(rgba(var(--gg),.13),rgba(var(--gg),.03) 40%,rgba(0,0,0,.35));border:1px solid rgba(var(--gg),.28);box-shadow:inset 0 1px 0 rgba(var(--gg),.25),inset 0 0 22px rgba(0,0,0,.45)}
-#k2pg .pvc::before,#k2pg .pvc::after{content:"";position:absolute;width:12px;height:12px;border:2px solid var(--g2);pointer-events:none}#k2pg .pvc::before{left:-1px;top:-1px;border-right:0;border-bottom:0}#k2pg .pvc::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
-#k2pg .pvk .k:not(.mx){color:var(--g1)}#k2pg .pvk .k{height:38px!important;border-color:rgba(var(--gg),.45)}
-.pvb{padding:4px 4px 4px 14px;background:rgba(0,0,0,.4);box-shadow:inset 0 2px 6px rgba(0,0,0,.7)}
-.pvb u{border-color:rgba(var(--gg),.3);background:linear-gradient(rgba(var(--gg),.1),rgba(var(--gg),.03))}
-.pvb u.f,.pvb.ed u.f{background:linear-gradient(var(--g1),var(--g2) 60%,rgba(var(--gg),.75));border-color:var(--g1);box-shadow:0 0 7px rgba(var(--gg),.45),inset 0 1px 0 rgba(255,255,255,.55)}
-.pvb u.tp{background:linear-gradient(#fff,var(--g1));box-shadow:0 0 12px rgba(var(--gg),.9)}
-.pvb u.m::before{left:3px;border-left-color:#fff;filter:drop-shadow(0 0 3px rgba(var(--gg),1))}
-.pvi{position:relative;border:1px solid #0b1013;border-radius:4px;background:linear-gradient(#39444a,#1d2428 55%,#13181b);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 5px rgba(0,0,0,.6);padding-top:5px;height:50px}
-.pvi svg{color:var(--g2);filter:drop-shadow(0 0 5px rgba(var(--gg),.7))}.pvi::before{content:"";position:absolute;top:3px;left:50%;width:26px;margin-left:-13px;height:3px;border-radius:2px;background:var(--g2);box-shadow:0 0 7px rgba(var(--gg),.9)}
-.pvi.off svg{color:#6d7b81;filter:none}.pvi.off::before{background:#0c1114;box-shadow:none}
-.pp{position:relative;border-radius:3px;border-color:#2f6476;background:linear-gradient(#1a4351,#0b222b 60%,#081a21);box-shadow:inset 0 1px 0 rgba(160,225,240,.28),0 2px 4px rgba(0,0,0,.5)}
-.pp .m u.f{background:var(--g2);box-shadow:0 0 4px rgba(var(--gg),.5)}
-.pp.on{background:linear-gradient(#1d5a41,#0c2b20 60%,#081c16);box-shadow:inset 0 0 0 1px #5be69a,inset 0 1px 0 rgba(200,255,225,.4),0 0 14px rgba(91,230,154,.35)}
-.pp.ed{background:linear-gradient(#5a431d,#2b1f0c 60%,#1b1408);box-shadow:inset 0 0 0 1px #ffb347,0 0 14px rgba(255,179,71,.3)}
-.cpv .pvc{border-color:rgba(var(--gg),.5);border-radius:3px;background:linear-gradient(rgba(var(--gg),.2),rgba(var(--gg),.05) 45%,rgba(0,0,0,.4));box-shadow:inset 0 1px 0 rgba(var(--gg),.5),0 2px 4px rgba(0,0,0,.5)}
-.cpv .pvb{padding:2px 2px 2px 8px}.cpv .pvb u.m::before{left:1px}.cpv .pvc svg{color:var(--g2);filter:drop-shadow(0 0 4px rgba(var(--gg),.7))}
-@media (max-height:890px){.cpv .pvb{padding:1px 1px 1px 8px}.cpv .pvb u{height:5.75px}}
+/* Kestrel's own look: gunmetal housing, one cyan, green for on, amber for editing */
+#k2pg.p.pgm{border:1px solid #0a0d0e;border-radius:4px;padding:16px 18px;
+ background:radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 5px 5px/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) calc(100% - 5px) 5px/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 5px calc(100% - 5px)/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) calc(100% - 5px) calc(100% - 5px)/8px 8px no-repeat,linear-gradient(#071821,#030b10);
+ box-shadow:0 0 0 4px #1b2327,0 0 0 5px #3c474d,inset 0 0 30px rgba(0,0,0,.6),0 12px 34px rgba(0,0,0,.75)}
+#k2pg.p.pgm .ph{border-bottom:1px solid var(--line)}
+#k2pg.p.pgm .sl{color:#8fa3ab}#k2pg.p.pgm .sl.edt{color:var(--a)}
+#k2pg.p.pgm .t{background:rgba(0,0,0,.3);border-color:var(--line)}
+/* every key on the page is a deck key: matte metal, a lamp slot on top */
+#k2pg.p.pgm .k:not(.cov):not(.open),#k2pg.p.pgm .px,.pvi,.pp{border:1px solid #0a0d0e!important;border-radius:4px;background:linear-gradient(#323a3e,#1d2326 60%,#171c1f);color:#a9b8be;text-shadow:0 1px 0 #000;box-shadow:0 2px 0 #050708,0 3px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1)}
+#k2pg.p.pgm .k.on{background:linear-gradient(#1f6b52,#0e3a2c)!important;color:#d8ffea!important;box-shadow:0 2px 0 #050708,inset 0 0 10px rgba(91,230,154,.35)!important}
+#k2pg.p.pgm .k.fr{color:#6f8087}#k2pg.p.pgm .k.sv{color:#5be69a!important}
+#k2pg .pvc{gap:8px;padding:8px;border:1px solid var(--line);background:rgba(0,0,0,.25);position:relative}
+#k2pg .pvk .k{height:38px!important}#k2pg .pvk .k:not(.mx){color:#dfe9ec}
+.pvb{padding:4px 4px 4px 15px;background:#02080b;border:1px solid #16262d}
+/* scale marks beside the bars, like the gauges */
+.pvb::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:4px;background:repeating-linear-gradient(#35505a 0 1px,transparent 1px 17px)}
+.pvb u,.pvb u.f,.pvb.ed u.f{border:0;background:#12303b;box-shadow:none}
+.pvb u.f{background:linear-gradient(#6fd6e8,#4bb4c8)}.pvb.ed u.f{background:linear-gradient(#ffc06a,#dc9333)}
+.pvb u.m::before{left:3px;border-left-color:#e6eef0;filter:none}
+.pvi{position:relative;height:50px;padding-top:7px;color:#cfdade;letter-spacing:.14em}.pvi svg{color:#cfdade}
+.pvi::before,.pp::before{content:"";position:absolute;top:4px;left:50%;width:18px;height:3px;margin-left:-9px;border-radius:2px;background:#0d1417}
+.pvi::before{background:var(--g);box-shadow:0 0 6px rgba(91,230,154,.6)}.pvi.off{opacity:1;border-style:solid;color:#6f8087}.pvi.off svg{color:#6f8087}.pvi.off::before{background:#0d1417;box-shadow:none}
+.pp{position:relative;padding-top:11px;height:62px;color:#a9b8be}.pp .m u{background:#0f2028}.pp .m u.f{background:#7f979f}
+.pp.on{color:#c9ffe2;box-shadow:0 2px 0 #050708,0 3px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1)}.pp.on::before{background:var(--g);box-shadow:0 0 8px var(--g)}.pp.on .m u.f{background:#5bd1e6}
+.pp.ed{color:var(--a);box-shadow:0 2px 0 #050708,0 3px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1)}.pp.ed::before{background:var(--a);box-shadow:0 0 8px var(--a)}.pp.ed .m u.f{background:var(--a)}
+.cpv .pvc{border:1px solid #0a0d0e;border-radius:4px;background:linear-gradient(#323a3e,#1d2326 60%,#171c1f);box-shadow:0 2px 0 #050708,0 3px 5px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.1);padding:4px;color:#cfdade}
+.cpv .pvb{padding:3px 3px 3px 8px}.cpv .pvb::before{display:none}.cpv .pvb u.m::before{left:1px}
+.cpv .pp{padding-top:9px;height:auto}.cpv .pp::before{top:3px;height:2px}
+.cwpn .chips{margin-top:6px!important}
+@media (max-height:890px){.cpv .pvb{padding:1px 2px 1px 8px}.cpv .pvb u{height:4.75px}.cpv .pp{padding:6px 2px 3px;gap:2px}.cpv .pp::before{top:2px}.cwpn .chips{margin-top:4px!important}}
 """
 JS = r"""
 var PPS=[{n:'FIGHT',w:'max',e:0,s:1},{n:'TANK',w:0,e:0,s:'max'},{n:'RUN',w:-2,e:'max',s:0},{n:'EVEN',w:0,e:0,s:0}],PPL='FIGHT',PPE=null;
@@ -71,7 +73,7 @@ pgPower=()=>{const ed=PPE!=null,p=ed?PPS[PPE]:ppNow(),c=PGC.s;
   <div class="sl${ed?' edt':''}">${ed?'EDIT PRESET':'PRESETS'}</div>${ppGrid(ed)}<div class="ppb">${ed?'<button class="k">RENAME</button><button class="k sv">SAVE</button>':'<button class="k">RESET</button><button class="k">EDIT PRESETS</button>'}</div></div>
   <div class="pc"><div class="sl${ed?' edt':''}">${ed?'EDITING '+p.n:'PIPS · LAST SENT'}</div><div class="pv">${PVG.map(([k,l,g])=>{const on=PGK[g].r()!==false;return `<div class="pvc g${k}"><div class="pvk"><button class="k">+</button><button class="k mx">MAX</button></div>${pvBars(p[k],ed)}<div class="pvk"><button class="k">−</button><button class="k mx">MIN</button></div><button class="pvi${on?'':' off'}">${PVI[k]}<span>${l}</span></button></div>`}).join('')}</div></div>
   <div class="pc as"><div class="sl">ASSISTS</div><div class="tg">${['dc','gs','px','gc','lim'].map(k=>pgSet(k,1)).join('')}</div></div>`};
-pgDraw=(o=>()=>{o();const e=$('#k2pg');if(e)e.classList.toggle('pp',K2.pg==='p')})(pgDraw);
+pgDraw=(o=>()=>{o();const e=$('#k2pg');if(e)e.classList.toggle('pgm',K2.pg==='p')})(pgDraw);
 """
 import sys
 SH=sys.argv[1]
