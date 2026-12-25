@@ -136,6 +136,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   Models that failed to load are now asked for again after 30 seconds.
 - **Pens are counted by what they are.** MedPens in a slot meant for OxyPens showed as OxyPens. Other pens have their
   own row.
+- **The Greycat MFC, MTC and MDC are recognised.** The game sends no vehicle data for the MFC. Kestrel names it and says so.
 - **Sound and PERFORMANCE popups** no longer open on top of each other.
 - **PERFORMANCE shows GPU time and video memory** when the game sends both. It doesn't on every PC.
 

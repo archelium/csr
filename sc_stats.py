@@ -1237,7 +1237,7 @@ def live_payload(live, sv=None):
     data["afk"] = _AFK.status() if _AFK else None
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
-    data["seatShip"] = _slate_seat_ship(data.get("snapshot"))
+    data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     # the SURFACE map is gone from Kestrel: its place list isn't sent any more
@@ -1279,13 +1279,14 @@ def _keep_last_readings(veh, prev):
     return veh
 
 
-def _slate_seat_ship(snap):
+def _slate_seat_ship(snap, channels=()):
     """Some vehicles send no vehicle block at all (Cyclone, 5.0): the seat's name still tells which one it is."""
     snap = snap or {}
     seat = (snap.get("actor") or {}).get("state") or {}
     if seat.get("locomotion") != "SEATED" or (snap.get("vehicle") or {}).get("state"):
         return None
-    return sc_slate_ships.class_of_seat(seat.get("seat_name"))
+    name = seat.get("seat_name")
+    return sc_slate_ships.class_of_seat(name) or sc_slate_ships.class_of_channel(channels, name)
 
 
 def _slate_last_ship(snapshot):

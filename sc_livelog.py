@@ -121,6 +121,8 @@ MAX_NOTICES = 40
 MAX_KILLS = 30
 MAX_CONTRACTS = 30
 MAX_ASKS = 20
+# boarding a ship or vehicle joins its voice channel, 'Greycat MFC : its owner'
+CHANNEL_RE = re.compile(r"^You have (joined|left) channel '(.+?) : ")
 SHARE_MID_RE = re.compile(r"<MissionShared> .*?missionId\[([0-9a-fA-F-]+)\]")
 # what happens to a prompt's banner. A party prompt's text runs over two lines, this is the second
 SHARE_ACT_RE = re.compile(r'(?:Notification "Contract Shared: .*|> Party Invite Received: Accept Invitation\?: |'
@@ -207,7 +209,8 @@ class LogState:
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
-                    "surface": {}, "server": None, "joining": None}
+                    "surface": {}, "server": None, "joining": None,
+                    "channels": []}
         self._nid = None
         self._share_mids = []     # missions of shares whose notice is still to come
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
@@ -256,6 +259,7 @@ class LogState:
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
+                "channels": list(s["channels"]),
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
     def feed(self, line, t=None):
@@ -265,7 +269,7 @@ class LogState:
         if "EALobbyQuit>" in line:      # leaving the menu's lobby: the region list and the join popup are next
             s["joining"] = t
         if "<Join PU>" in line:
-            s["joining"] = None
+            s["joining"], s["channels"] = None, []
             self._joined(line, t)
             return
         if "cause=" in line and "remoteAddr=<local>" not in line:
@@ -588,6 +592,9 @@ class LogState:
         s["seq"] += 1             # notices are capped, the count of notices seen is not
         del s["notices"][:-MAX_NOTICES]
         parts = parts or [txt]
+        m = CHANNEL_RE.match(parts[0])
+        if m:
+            s["channels"] = [c for c in s["channels"] if c != m.group(2)][-4:] + ([m.group(2)] if m.group(1) == "joined" else [])
         if self._asks(txt, parts, t, raw):
             return
         if len(parts) > 1 and self._party(parts[0], parts[1]):

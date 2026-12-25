@@ -20,6 +20,18 @@ def class_of_seat(seat_name):
     return _SHIPS[max(hits, key=len)][0] if hits else None
 
 
+def class_of_channel(channels, seat_name):
+    """The vehicle a seat belongs to when its name hides it: the MFC, MTC and MDC all seat you in a GRIN_MXC_... seat. The
+    newest voice channel of the same maker names it ("Greycat MFC")."""
+    maker = str(seat_name or "").lower().split("_")[0]
+    ship_payload("x")         # loads the table
+    for ch in reversed(channels or []):
+        for k, (cls, v) in _SHIPS.items():
+            if maker and k.startswith(maker + "_") and str(v.get("name") or "").lower() == str(ch).lower():
+                return cls
+    return None
+
+
 def ship_payload(cls):
     """One ship's data, or None when the class is unknown. Case-insensitive."""
     global _SHIPS
