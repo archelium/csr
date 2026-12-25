@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-one 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-two 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 60 MB with the ship and armor models.
@@ -30,6 +30,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   - **Downed, dead and back** screens, with your figure in the armor you wear.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
+  - **SURFACE map of Nyx I** with your position and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
   - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
@@ -125,12 +126,12 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.22] — 2026-12-25
 
 ### Added
 - **SURFACE map of Nyx I, with you on it.** Places around you with distance and direction, or the whole planet with its
-  night side. Shows the time to sunrise or sunset where you are. Needs `r_displayinfo 4` on screen and reading the
-  screen turned on in Settings.
+  night side. Shows the time to sunrise or sunset where you are. Needs `r_displayinfo 4` on screen and the
+  "Read server name, player count, position…" setting on.
 - **Shield sides and recent hits in combat view.** A bar for each side, and the last hits with the side, the loss and
   how long ago. Ships with one bubble shield get the hits.
 
