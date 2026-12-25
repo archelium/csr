@@ -735,7 +735,7 @@ function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msn
  if(phone){if(K2.dock)K2.dock.style.display='none';const h0=document.querySelector('#page-ship .msncard');if(h0)h0.classList.remove('k2cov');k2Phone(r);return}
  if(K2.pb){K2.pb.classList.remove('on');app.classList.remove('k2alert')}let d=K2.dock;if(!d){d=K2.dock=document.createElement('div');d.id='k2dock';document.body.appendChild(d);d.addEventListener('click',e=>e.stopPropagation())}
  const vis=host&&host.getClientRects().length&&want.length;d.style.display=vis?'':'none';if(host)host.classList.toggle('k2cov',!!vis);
- if(vis){const b=host.getBoundingClientRect();Object.assign(d.style,{left:(b.left+8)+'px',top:(b.top+8)+'px',width:(b.width-16)+'px',height:(b.height-16)+'px'})}
+ if(vis){const b=host.getBoundingClientRect();overBox(d,b.left+8*pageZ,b.top+8*pageZ,b.width-16*pageZ,b.height-16*pageZ)}
  for(const c of [...d.children])if(want.indexOf(c.dataset.k)<0)c.remove();
  want.forEach(k=>{let c=d.querySelector(`[data-k="${k}"]`);if(!c){c=document.createElement('div');c.className='k2card enter';c.dataset.k=k;c.setAttribute('role','alert');
    c.innerHTML=`<div class="ico">${ic(K2ICON[k],'ic')}</div><div><div class="h"><span>${k2L(k)}</span><b>CRITICAL</b><button type="button" title="hide">✕</button></div><div class="v"><span class="n"></span></div><div class="bar"><i></i></div><div class="t"></div></div>`;
@@ -745,7 +745,7 @@ function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msn
   const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:(S.down||[]).join(', '),sysSec:S.sec,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
  d.classList.toggle('two',want.length===2);const dh=parseFloat(d.style.height);d.classList.toggle('sm',dh<110);d.classList.toggle('xs',dh<72)}
 /* brackets on the stat itself, one leader line from the first card */
-function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K2.dock;if(d0&&host&&d0.style.display!=='none'){const b=host.getBoundingClientRect();d0.style.left=(b.left+8)+'px';d0.style.top=(b.top+8)+'px';d0.style.width=(b.width-16)+'px';d0.style.height=(b.height-16)+'px'}
+function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K2.dock;if(d0&&host&&d0.style.display!=='none'){const b=host.getBoundingClientRect();overBox(d0,b.left+8*pageZ,b.top+8*pageZ,b.width-16*pageZ,b.height-16*pageZ)}
  let L=$('#k2layer');if(!L){document.body.insertAdjacentHTML('beforeend','<div id="k2layer"><svg id="k2lead"></svg></div>');L=$('#k2layer')}
  const r=K2.r,keep=new Set();if(r&&!phone)for(const k of r.grow){const t=[...document.querySelectorAll(`#page-ship [data-al="${K2AL[k]}"]`)].find(e=>e.getClientRects().length&&!e.closest('[hidden]'));if(!t)continue;
   const b=t.getBoundingClientRect();if(!b.width)continue;keep.add(k);let e=L.querySelector(`.k2br[data-k="${k}"]`);const lv=r.lv[k]===2?'r':'a';
@@ -787,7 +787,7 @@ function k2NetBtn(){const th=$('#threat');if(!th)return;const N=MODEL.net,V=N?ne
  if(!b||b.parentNode!==th){if(b)b.remove();const sc=$('#scrBtn');th.insertAdjacentHTML(sc?'beforeend':'beforeend',`<button type="button" class="k2net" id="k2net" title="Performance"></button>`);b=$('#k2net');if(sc)th.insertBefore(b,sc);b.onclick=e=>{e.stopPropagation();K2.net=!K2.net;if(K2.net&&SND.open){SND.open=false;sndPop()}k2NetPop()}}
  if(b.className!=='k2net '+cls)b.className='k2net '+cls;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}if(K2.net)k2NetPop()}
 function k2NetPop(){let p=$('#k2netpop');if(!K2.net){if(p)p.remove();return}if(!p){document.body.insertAdjacentHTML('beforeend','<div id="k2netpop" class="k2"></div>');p=$('#k2netpop');document.addEventListener('click',k2NetOut)}
- const b=$('#k2net');if(b){const r=b.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(innerWidth-290,r.right-270))+'px'}
+ const b=$('#k2net');if(b){const r=b.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(innerWidth-290*pageZ,r.right-270*pageZ))+'px';p.style.transformOrigin='0 0';p.style.transform=pageZ===1?'':`scale(${pageZ})`}
  const N=MODEL.net;if(!N){p.innerHTML=`<div class="lb">${ic('i-ping','ic')}PERFORMANCE</div><div style="font-size:12px;color:var(--dim);margin-top:6px">ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS</div>`;return}
  const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),c=(l,v,u,k)=>`<div><span>${l}</span><b class="${k||''}">${v}<small> ${u}</small></b></div>`;
  p.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="lb">${ic('i-ping','ic')}PERFORMANCE</span>${shardName()?`<b style="font-size:13px;letter-spacing:.06em;color:var(--hi)">${esc(shardName())}</b>`:''}</div><div style="font-size:12px;margin:6px 0 8px;color:${V.cls==='bad'?'#ff5468':V.cls==='warn'?'#ffb347':'var(--dim)'}">${V.txt}</div>
@@ -1049,7 +1049,7 @@ function lfitK(F,o,W,H,m){const b=F.b,fl=F.floor,ps=[];for(const x of [b[0],b[1]
 function k2LifeDraw(){const st=LIFE.st,el=LIFE.el;if(st==='ok'||!el||!el.classList.contains('on'))return;
  if(!phone){const host=k2LifeHost();if(!host||!host.getClientRects().length){el.classList.remove('on');return}const r=host.getBoundingClientRect(),sp=foot&&k2Down()&&document.querySelector('#page-ship .suitpanel'),q=sp&&sp.getClientRects().length?sp.getBoundingClientRect():null;
   /* on foot the card also takes the suit column: its contents are hidden while downed or dead */
-  const wd=q&&q.left>r.left?q.right-r.left:r.width;Object.assign(el.style,{left:r.left+'px',top:r.top+'px',width:wd+'px',height:r.height+'px'});if(el.classList.contains('wide')!==(wd>600)){el.classList.toggle('wide',wd>600);LIFE.fr=null}}
+  const wd=q&&q.left>r.left?q.right-r.left:r.width;overBox(el,r.left,r.top,wd,q&&q.top>=r.bottom?q.bottom-r.top:r.height);if(el.classList.contains('wide')!==(wd/pageZ>600)){el.classList.toggle('wide',wd/pageZ>600);LIFE.fr=null}}
  const ms=figMeshes();if(!ms.length)return;const cv=el.querySelector('.lg'),rg=el.querySelector('.lr'),G=lifeGL(cv);if(!G)return;
  const rm=matchMedia('(prefers-reduced-motion: reduce)').matches,t=(performance.now()-LIFE.f0)/1000,dp=Math.min(2,devicePixelRatio||1),W=Math.round(cv.clientWidth*dp),H=Math.round(cv.clientHeight*dp);if(!W||!H)return;
  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;rg.width=W;rg.height=H;LIFE.fr=null}
@@ -1091,7 +1091,7 @@ function hzLoop(now){requestAnimationFrame(hzLoop);if(document.hidden||phone)ret
   D.gnd=t.gnd==null||D.gnd==null?t.gnd:D.gnd+(t.gnd-D.gnd)*k;let dh=((t.hdg-D.hdg+540)%360)-180;D.hdg=(D.hdg+dh*k+360)%360}
  {const tv=el._alt.querySelector('.tv');HZ.bw=tv.offsetWidth||0;HZ.bh=tv.offsetHeight||0}const d=HZ.d,w8=typeof K2!=='undefined'&&K2.lw&&grp==='hz'?K2.lw:null,moving=!HZ.rm&&((grp==='hz'||grp==='veh')&&d.spd>1||grp==='space'&&q0.state==='traveling'),fade=now-HZ.fadeAt<600,flash=!!w8&&!HZ.rm;
  if(grp==='space'||grp==='bsp')HZ.G.push([now,ok(f.g)?f.g:0]);while(HZ.G.length&&now-HZ.G[0][0]>10000)HZ.G.shift();
- const cv=el._alt.querySelector('.hzc'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dp=Math.min(2,devicePixelRatio||1),rs=W!==HZ.W||H!==HZ.H||cv!==HZ.cv;/* a fullscreen change rebuilds the card: a new canvas needs its size and the card its classes, also at the same W and H */
+ const cv=el._alt.querySelector('.hzc'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;const dp=Math.min(2,(devicePixelRatio||1)*Math.max(1,pageZ)),rs=W!==HZ.W||H!==HZ.H||cv!==HZ.cv;/* a fullscreen change rebuilds the card: a new canvas needs its size and the card its classes, also at the same W and H */
  const q=f.quantum||{},sig=[mode,w8,Math.round(d.spd*10),Math.round(d.vsi*10),d.gnd==null?'':Math.round(d.gnd*10),d.sea==null?'':Math.round(d.sea),Math.round(d.hdg),q.spool,q.calib,q.dist,q.state,drop,arr,HZ.vs?HZ.vs.k:''].join();
  if(!rs&&!moving&&!fade&&!flash&&grp!=='space'&&grp!=='bsp'&&sig===HZ.sig)return;HZ.sig=sig;
  const t0=performance.now();if(rs){cv.width=Math.round(W*dp);cv.height=Math.round(H*dp);HZ.W=W;HZ.H=H;HZ.cv=cv}
