@@ -132,7 +132,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 
 ### Fixed
 - **Unknown guns and armor in Kestrel.** Restarting CSR from its own menu lost the item names, suit ratings and 3D
-  models. Until you update: quit CSR and start it again.
+  models. Until you update: quit CSR, start it again and reload Kestrel.
+  Models that failed to load are now asked for again after 30 seconds.
 - **Pens are counted by what they are.** MedPens in a slot meant for OxyPens showed as OxyPens. Other pens have their
   own row.
 - **Sound and PERFORMANCE popups** no longer open on top of each other.

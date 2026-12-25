@@ -903,11 +903,11 @@ function figMeshes(){const w='figure_'+figWeight();figLoad(w);const ps=figPieces
   FIG.sk=base===FIG_BODY&&L.helmet&&!FIG.bad[String(L.helmet).toLowerCase()]?FIG.m[FIG_BODY]:null;FIG.lastSk=FIG.sk;return FIG.lastMS=ms}
  if(ps.length&&FIG.lastMS&&(want.some(c=>!FIG.m[c])||base&&!FIG.m[base]&&!FIG.bad[base])){FIG.sk=FIG.lastSk;return FIG.lastMS}
  FIG.sk=null;return FIG.m[w]?[FIG.m[w]]:[]}
-function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(w)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b){FIG.bad[w]=1;return}
+function figLoad(w){if(FIG.m[w]||FIG.req[w])return;FIG.req[w]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(w)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{if(!b){FIG.bad[w]=1;setTimeout(()=>{delete FIG.bad[w];delete FIG.req[w]},MESH_RETRY);return}
  const d=new DataView(b);if(d.getUint32(0,true)!==0x314d484b)return;const nv=d.getUint32(4,true),nt=d.getUint32(8,true),q=[];for(let i=0;i<6;i++)q.push(d.getFloat32(12+i*4,true));
  const vo=36,pos=new Uint16Array(b,vo,nv*3);let io=vo+nv*6;io+=(4-io%4)%4;const idx=nv>65535?new Uint32Array(b,io,nt*3):new Uint16Array(b,io,nt*3);
  const c=[0,1,2,3,4,5].map(()=>[0,0,0,0,-9]);for(let i=0;i<nv;i++){const x=pos[i*3],p=x>>12,a=c[p]||c[0],y=pos[i*3+1]*q[1]+q[4];a[0]+=(x&4095)*q[0]+q[3];a[1]+=y;a[2]+=pos[i*3+2]*q[2]+q[5];a[3]++;if(y>a[4])a[4]=y}
- FIG.m[w]={pos,idx,q,nv,nt,cen:c.map(a=>a[3]?[a[0]/a[3],a[1]/a[3],a[2]/a[3],a[4]]:null)};k2FigDraw(true)}).catch(()=>{})}
+ FIG.m[w]={pos,idx,q,nv,nt,cen:c.map(a=>a[3]?[a[0]/a[3],a[1]/a[3],a[2]/a[3],a[4]]:null)};k2FigDraw(true)}).catch(()=>{setTimeout(()=>{delete FIG.req[w]},MESH_RETRY)})}
 const FVS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR;uniform float uAsp,uK;varying vec3 vV;varying float vPt;varying vec3 vO;
 void main(){float pt=floor(aP.x/4096.0);vec3 p=vec3(aP.x-pt*4096.0,aP.y,aP.z)*uS+uO;vO=p;vPt=pt;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y-0.94;vV=vec3(x,y,z);
 gl_Position=vec4(-x*uK*uAsp,y*uK,z*0.2,1.0);}`;
@@ -1137,7 +1137,7 @@ function hzHud(g,W,H,d,mode,w8,now){const C='#7ff0d8',CG='rgba(127,240,216,',WC=
  g.fillStyle='rgba(3,14,20,.9)';g.fillRect(tX,TS,W-3-tX,24);g.strokeStyle=vc;g.strokeRect(tX+.5,TS+.5,W-4-tX,23);g.fillStyle=vc;g.fillText(vt,W-8,TS+18)}
 /* space: the quantum drive as a targeting display, G over the last 10 s without one */
 /* ground vehicles and hover bikes: the vehicle's own model from the side, standing on the slope line at its angle */
-function hzVehSprite(k,w,h){const M=HZ.mesh[k];if(!M){if(!HZ.mreq[k]){HZ.mreq[k]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{const m=b&&holoMeshParse(b);if(m)HZ.mesh[k]=m;else HZ.mreq[k]=2;HZ.sig=''}).catch(()=>{})}return null}
+function hzVehSprite(k,w,h){const M=HZ.mesh[k];if(!M){if(!HZ.mreq[k]){HZ.mreq[k]=1;fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{const m=b&&holoMeshParse(b);if(m)HZ.mesh[k]=m;else throw 0;HZ.sig=''}).catch(()=>{HZ.mreq[k]=2;setTimeout(()=>{delete HZ.mreq[k]},MESH_RETRY)})}return null}
  const dk=k+w+'x'+h+'@'+(devicePixelRatio||1);if(HZ.vs&&HZ.vs.k===dk)return HZ.vs;const q=M.q,P=M.pos;let z0=1e9,z1=-1e9,y0=1e9,y1=-1e9;
  for(let i=0;i<M.nv;i++){const y=P[i*3+1]*q[1]+q[4],z=P[i*3+2]*q[2]+q[5];if(z<z0)z0=z;if(z>z1)z1=z;if(y<y0)y0=y;if(y>y1)y1=y}
  const sc=Math.min(w/(z1-z0),h/(y1-y0)),cw=Math.ceil((z1-z0)*sc)+4,ch=Math.ceil((y1-y0)*sc)+4,dp=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas');c.width=cw*dp;c.height=ch*dp;

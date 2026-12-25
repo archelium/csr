@@ -3278,10 +3278,11 @@ const H={sparks:[],rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:perform
 (RMQ.addEventListener?RMQ.addEventListener.bind(RMQ,'change'):RMQ.addListener.bind(RMQ))(e=>{H.rm=e.matches});
 const DIRS={F:[0,0,1],B:[0,0,-1],L:[-1,0,0],R:[1,0,0]};
 function shipOf(k){return Object.assign({},SHIPS[k]&&SHIPS[k].caps||{},{shape:SHAPE[k],dims:SDIM[k]})}
-/* game-model hull, once per ship */
+/* game-model hull, once per ship. One that didn't come is asked for again: CSR may just be starting */
+const MESH_RETRY=30000;
 function wantMesh(k){if(!k||H.meshReq[k])return;H.meshReq[k]=1;
  fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null)
-  .then(b=>{const m=b&&holoMeshParse(b);if(m)H.mesh[k]=m}).catch(()=>{})}
+  .then(b=>{const m=b&&holoMeshParse(b);if(m)H.mesh[k]=m;else throw 0}).catch(()=>{setTimeout(()=>{delete H.meshReq[k]},MESH_RETRY)})}
 function getMesh(k){let tpl='fighter';try{tpl=shipTpl(k)}catch(e){}
  const S=SHAPE[k]||null,D=SDIM[k]||null,geom=S&&S[2]&&S[2].length>2?'outline':'parts',w=Math.round(H.wing*20)/20,key=k+'|'+geom+'|'+(geom==='parts'?w:'');
  if(H.cache[key])return H.cache[key];
