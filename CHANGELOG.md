@@ -75,7 +75,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   - **Auto-ping** every 3 s, 2 s or 1 s while you're in the pilot seat.
 - **Tablet & phone access.** Off by default. A QR code and a private link on port
   7890-7899, Kestrel only, LAN only. On an iPad or iPhone, tap Kestrel once and the screen
-  stays on.
+  stays on. Added to the Home Screen it runs without Safari's bars.
 - **Telemetry recording.** CSR records the game's telemetry stream while you play: wallet,
   flight, weapons, warnings, on-foot and seat state, survival. Turn on Game Telemetry in
   the game's options or click **Enable** in Backup & Transfer → Telemetry. CSR reads the

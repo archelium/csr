@@ -1109,7 +1109,7 @@ main{overflow-x:hidden}
 .bell.scr.wait .led{background:#ffb347!important;box-shadow:0 0 6px #ffb347!important}
 .bell.scr.on{color:var(--g)}.bell.scr.on .led{background:var(--g);box-shadow:0 0 6px var(--g)}
 /* Home Screen app with a translucent status bar: keep clear of the notch and home bar */
-@supports (margin:env(safe-area-inset-top)){#app{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+@supports (margin:env(safe-area-inset-top)){#app{margin:var(--sat,env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
 /* ===== session tiles ===== */
 .stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #app:not(.phone) .stiles.sessgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
@@ -2314,8 +2314,8 @@ function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='bl
  return `<button class="bell scr ${SCR.on?'on':''}${SCR.on&&SCR.how==='blocked'?' wait':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
 function scrSync(){const b=$('#scrBtn');if(b)b.outerHTML=scrHtml()}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
-function fsCan(){const e=document.documentElement;return !!(e.requestFullscreen||e.webkitRequestFullscreen)}
-function fsGo(){const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||fsEl())return;try{const r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(x){}}
+function fsCan(){const e=document.documentElement;return !(WAKE_TAP&&STANDALONE)&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
+function fsGo(){const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||fsEl()||!fsCan())return;try{const r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function fsExit(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(!fsEl()||!f)return;try{const r=f.call(document);if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function scrVideo(){if(!SCR.vid){const v=WAKE_TAP?wakeVideo():document.createElement('video');
   if(!WAKE_TAP){v.muted=true;v.loop=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');
@@ -2344,6 +2344,17 @@ document.addEventListener('click',e=>{if(e.target.closest('#scrBtn')){e.stopProp
 // the wake lock drops and the video pauses while the tab is hidden: pick it back up on return
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid)SCR.vid.pause();return}if(SCR.on&&!SCR.lock)scrHold().then(scrSync)});
 ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,scrSync));
+/* iPadOS lays its close button over a fullscreen page for 4 s after every touch and pushes the page down for it.
+   The page can't stop the button. It keeps the smallest top inset it has seen in fullscreen and stays where it is. */
+const SAT={el:null};
+function satKeep(){if(!SAT.el)return;const k='csr.sat.'+innerWidth+'x'+innerHeight,r=document.documentElement.style;
+ if(!fsEl()){r.removeProperty('--sat');return}
+ let m=null;try{m=localStorage.getItem(k)}catch(x){}const h=SAT.el.offsetHeight;if(!h)return;     // not in place yet
+ m=satMin(m,h);try{localStorage.setItem(k,m)}catch(x){}r.setProperty('--sat',m+'px')}
+if(WAKE_TAP&&window.ResizeObserver){const p=SAT.el=document.createElement('div');p.setAttribute('aria-hidden','true');
+ p.style.cssText='position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
+ document.body.appendChild(p);new ResizeObserver(satKeep).observe(p);
+ ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,satKeep));addEventListener('resize',satKeep)}
 // the slate is meant to stay up: keep the screen on from the start unless it was switched off
 (function(){let off=false;try{off=localStorage.getItem('csr.awake')==='0'}catch(x){}
  if(off)return;SCR.on=true;scrHold().then(scrSync);
