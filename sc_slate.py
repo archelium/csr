@@ -3663,7 +3663,7 @@ function frame(){requestAnimationFrame(frame);try{if(typeof MODEL==='undefined')
  {const th=document.getElementById('threat');let mk=document.getElementById('airStripMk');
   const cabin=!!M.env.cabin,k=airState('stripProbe',breath,v.pressure,performance.now())[0],show=th&&!app.classList.contains('phone')&&k!=='unk';
   if(show){if(!mk){mk=document.createElement('div');mk.id='airStripMk';mk.style.cssText='position:absolute;pointer-events:none';app.appendChild(mk)}
-   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect(),z=a.width/app.offsetWidth||1;const nb=document.getElementById('k2net'),rx=(nb?nb.getBoundingClientRect().left:r.left+r.width*.78)-a.left-8,bw=r.width*.2;Object.assign(mk.style,{left:(rx-bw)/z+'px',top:(r.top-a.top+5)/z+'px',width:bw/z+'px',height:(r.height-10)/z+'px'})}
+   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect(),z=a.width/app.offsetWidth||1;const nb=document.getElementById('k2afk')||document.getElementById('k2net'),rx=(nb?nb.getBoundingClientRect().left:r.left+r.width*.78)-a.left-8,bw=r.width*.2;Object.assign(mk.style,{left:(rx-bw)/z+'px',top:(r.top-a.top+5)/z+'px',width:bw/z+'px',height:(r.height-10)/z+'px'})}
   band('airStrip',show?mk:null,breath,v.pressure,cabin?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow} bpm</span>`:''),cabin)}
  phone()}catch(err){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(err&&err.stack||err).slice(0,300))}}
 requestAnimationFrame(frame);
