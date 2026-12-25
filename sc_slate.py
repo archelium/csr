@@ -2350,10 +2350,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid
 /* use the whole screen of an iPad. Fullscreen: no safe margins, iPadOS lays its close button over the top for 4 s after
    every touch and would push the page down for it. Home Screen app: from under the clock to the bottom edge. The bezel is
    painted behind it all. An iPad doesn't always say it runs as an app: a page that lacks just the clock's height is one */
-function appGap(){if(fsEl())return 0;const g=webGap(innerWidth,innerHeight,screen.width,screen.height);if(g||!STANDALONE)return g;
- const p=document.createElement('div');p.style.cssText='position:fixed;top:0;width:1px;height:100vh;visibility:hidden';document.body.appendChild(p);const d=p.offsetHeight-innerHeight;p.remove();return d>0&&d<=60?d:0}
+/* the height a fixed element really gets, innerHeight can already be the full one */
+function fixH(){const p=document.createElement('div');p.style.cssText='position:fixed;top:0;bottom:0;width:1px;visibility:hidden';document.body.appendChild(p);const h=p.offsetHeight;p.remove();return h||innerHeight}
+function appGap(){return fsEl()?0:webGap(innerWidth,fixH(),screen.width,screen.height)}
 function edgeFill(){const s=getComputedStyle(app),b=document.body.style,r=document.documentElement,fs=!!fsEl(),g=appGap(),set=(k,v)=>v==null?r.style.removeProperty(k):r.style.setProperty(k,v);
- b.setProperty('background',s.background,'important');set('--sat',fs?'0px':null);set('--sab',fs||g||STANDALONE?'0px':null);set('--gap',g+'px');r.style.height=b.height=g?innerHeight+g+'px':''}
+ b.setProperty('background',s.background,'important');set('--sat',fs?'0px':null);set('--sab',fs||g||STANDALONE?'0px':null);set('--gap',g+'px');r.style.height=b.height=g?fixH()+g+'px':''}
 if(WAKE_TAP){edgeFill();addEventListener('resize',edgeFill);['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,edgeFill));setTimeout(edgeFill,1500)}
 // the slate is meant to stay up: keep the screen on from the start unless it was switched off
 (function(){let off=false;try{off=localStorage.getItem('csr.awake')==='0'}catch(x){}

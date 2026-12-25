@@ -61,8 +61,10 @@ class ScreenKeyTests(unittest.TestCase):
     def test_margins_by_mode(self):
         r = self.run_js("""const st={};document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};
           const see=(h,f)=>{innerHeight=h;fs=f;edgeFill();return [st['--sat']||'',st['--sab']||'',st['--gap']]};
-          out.safari=see(838,null);out.full=see(970,{});out.app=see(938,null);out.back=see(838,null)""")
-        self.assertEqual(r, {"safari": ["", "", "0px"], "full": ["0px", "0px", "0px"], "app": ["", "0px", "32px"], "back": ["", "", "0px"]})
+          out.safari=see(838,null);out.full=see(970,{});out.app=see(938,null);out.back=see(838,null);
+          const mk=document.createElement;document.createElement=t=>Object.assign(mk(t),{offsetHeight:938});out.odd=see(970,null)""")
+        self.assertEqual(r, {"safari": ["", "", "0px"], "full": ["0px", "0px", "0px"], "app": ["", "0px", "32px"], "back": ["", "", "0px"],
+                             "odd": ["", "0px", "32px"]})      # the page says 970, a fixed element gets 938
 
     def test_home_screen_app_never_goes_fullscreen(self):
         r = self.run_js("out.can=fsCan()")
