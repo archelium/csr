@@ -2354,7 +2354,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid
 function fixH(){const p=document.createElement('div');p.style.cssText='position:fixed;top:0;bottom:0;width:1px;visibility:hidden';document.body.appendChild(p);const h=p.offsetHeight;p.remove();return h||innerHeight}
 function appGap(){return fsEl()?0:webGap(innerWidth,fixH(),screen.width,screen.height)}
 function edgeFill(){const s=getComputedStyle(app),b=document.body.style,r=document.documentElement,fs=!!fsEl(),g=appGap(),set=(k,v)=>v==null?r.style.removeProperty(k):r.style.setProperty(k,v);
- b.setProperty('background',s.background,'important');set('--sat',fs?'0px':null);set('--sab',fs||g||STANDALONE?'0px':null);set('--gap',g+'px');r.style.height=b.height=g?fixH()+g+'px':''}
+ b.setProperty('background',s.background,'important');set('--sat',fs?'0px':null);set('--sab',phone&&!fs?null:'0px');set('--gap',g+'px');r.style.height=b.height=g?fixH()+g+'px':''}
 if(WAKE_TAP){edgeFill();addEventListener('resize',edgeFill);['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,edgeFill));setTimeout(edgeFill,1500)}
 // the slate is meant to stay up: keep the screen on from the start unless it was switched off
 (function(){let off=false;try{off=localStorage.getItem('csr.awake')==='0'}catch(x){}

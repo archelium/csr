@@ -27,7 +27,7 @@ const nav=SAFARI?{standalone:false,audioSession:{type:'auto'}}:{};
 Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});
 const window={isSecureContext:false},matchMedia=()=>({matches:false}),localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
 globalThis.innerWidth=1408;globalThis.innerHeight=838;
-const app={},getComputedStyle=()=>({background:'x'}),screen={width:1210,height:834},addEventListener=()=>{};document.body.style={setProperty(){}};document.documentElement.style={setProperty(){},removeProperty(){}};
+const phone=false,app={},getComputedStyle=()=>({background:'x'}),screen={width:1210,height:834},addEventListener=()=>{};document.body.style={setProperty(){}};document.documentElement.style={setProperty(){},removeProperty(){}};
 const $=()=>null,ic=()=>'',toast=(...a)=>toasts.push(a[2]);
 const setTimeout=f=>globalThis.setImmediate(f);
 const rest=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))};
@@ -63,7 +63,7 @@ class ScreenKeyTests(unittest.TestCase):
           const see=(h,f)=>{innerHeight=h;fs=f;edgeFill();return [st['--sat']||'',st['--sab']||'',st['--gap']]};
           out.safari=see(838,null);out.full=see(970,{});out.app=see(938,null);out.back=see(838,null);
           const mk=document.createElement;document.createElement=t=>Object.assign(mk(t),{offsetHeight:938});out.odd=see(970,null)""")
-        self.assertEqual(r, {"safari": ["", "", "0px"], "full": ["0px", "0px", "0px"], "app": ["", "0px", "32px"], "back": ["", "", "0px"],
+        self.assertEqual(r, {"safari": ["", "0px", "0px"], "full": ["0px", "0px", "0px"], "app": ["", "0px", "32px"], "back": ["", "0px", "0px"],
                              "odd": ["", "0px", "32px"]})      # the page says 970, a fixed element gets 938
 
     def test_home_screen_app_never_goes_fullscreen(self):
