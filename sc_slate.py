@@ -15,6 +15,7 @@ import sc_slate_k2
 import sc_slate_k2p
 import sc_slate_hits
 import sc_slate_share
+import sc_slate_surf
 import sc_slate_snd
 import sc_slate_wake
 
@@ -1392,12 +1393,12 @@ SLATE_BODY = r"""
    <div class="ann seat" id="ann"></div>
    <div class="hero">
     <div class="panel cut mapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button></span><span class="r" id="mapPlace"></span></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button></span><span class="r" id="mapPlace"></span></div>
      <div class="dmgp" id="dmgp"></div>
      <div class="mapwrap"><button class="dhandle" type="button" title="missions and planets">MISSIONS <span>◂</span></button>
       <svg id="mapSys" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet"></svg>
       <svg id="mapLoc" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg>
-      <svg id="mapSurf" viewBox="80 30 440 310" preserveAspectRatio="xMidYMid meet" style="display:none"></svg>
+      <svg id="mapSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg>
       <div class="dist"></div>
      </div>
     </div>
@@ -1555,8 +1556,8 @@ SLATE_BODY = r"""
   <section class="page" id="page-nav">
    <div class="navgrid">
     <div class="panel cut mapp navmapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
-     <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 30 440 310" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
+     <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
     </div>
     <div class="navside">
      <div class="panel cut">
@@ -2591,7 +2592,7 @@ function phoneRender(){applyShip();
  const wait=open?`<button class="phrow wait" data-go="feed">${ic('i-party','ic sm')}<span><b>${open} waiting</b> · ${needs.filter(n=>!n.done).map(n=>NTYPE[n.type][1].split(' ')[0]).join(', ')}</span><span class="unit" style="margin-left:auto">▸</span></button>`:'';
  const pfight=combat&&!pinMap&&(seat==='pilot'||seat==='gunner');
  const mapstrip=pfight?`<div class="phdmg"><div class="phdh"><span>DAMAGE</span><button class="mapbtn" id="phMapPin">MAP</button></div>${phDmgRows(tot,hull).map(r=>`<button class="phdr ${r[0]}" data-go="sys"><span class="phdn">${r[0]==='maj'?'▲':'●'} ${r[1]}</span><span class="phdd">${r[2]}</span>${r[3]!=null?`<span class="phbar"><i style="width:${r[3]}%"></i></span>`:''}</button>`).join('')}<div class="dguns ph" data-guns>${gunsInner()}</div><div class="phdok">${Object.values(MODEL.ann||{}).filter(l=>l==='ok').length} systems OK</div></div>`
-  :`<div class="phmap"><div class="phmhead"><button data-z="sys" class="${mapMode==='sys'?'on':''}">SYSTEM</button><button data-z="loc" class="${mapMode==='loc'?'on':''}">LOCAL</button><span class="phmsys">${SYSN[mapView]}</span><button class="phexp">${phMapBig?'CLOSE':'EXPAND'}</button></div><div class="phsvg">${$({loc:'#mapLoc',surf:'#mapSurf'}[mapMode]||'#mapSys').outerHTML.replace(/ id="map(Sys|Loc|Surf)"/,'').replace(/ style="[^"]*"/,'')}</div>${phMapBig?`<div class="phdist">${$('.mapwrap .dist').innerHTML}</div>`:''}${combat&&pinMap&&seat!=='foot'&&seat!=='eva'?'<button class="mapbtn phback" id="phDmgBack">DAMAGE</button>':''}</div>`;
+  :`<div class="phmap"><div class="phmhead"><button data-z="sys" class="${mapMode==='sys'?'on':''}">SYSTEM</button><button data-z="loc" class="${mapMode==='loc'?'on':''}">LOCAL</button>${surfOK(mapView)?`<button data-z="surf" class="${mapMode==='surf'?'on':''}">SURFACE</button>`:''}<span class="phmsys">${SYSN[mapView]}</span><button class="phexp">${phMapBig?'CLOSE':'EXPAND'}</button></div><div class="phsvg">${mapCopy($({loc:'#mapLoc',surf:'#mapSurf'}[mapMode]||'#mapSys').outerHTML,'p').replace(/ id="map(Sys|Loc|Surf)"/,'').replace(/ style="[^"]*"/,'')}</div>${phMapBig?`<div class="phdist">${$('.mapwrap .dist').innerHTML}</div>`:''}${combat&&pinMap&&seat!=='foot'&&seat!=='eva'?'<button class="mapbtn phback" id="phDmgBack">DAMAGE</button>':''}</div>`;
  let glance='', deckIds=[];
  if(seat==='pilot'||seat==='gunner'){
   const left=seat==='pilot'?(()=>{const F=MODEL.flight,gh=groundH(F.radarAlt),f=v=>v==null?'—':Math.round(v).toLocaleString('en-US');return `<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="phalt${window.K2&&K2.lwc||''}"><b>${gh!=null?(gh<10?gh.toFixed(1):f(gh)):f(F.alt)}</b> m ${gh!=null?'GND':'SEA'}${window.K2&&K2.lwt?'<i class="lwt">'+K2.lwt+'</i>':''}</span><span class="phalt"><b>${k2Vsi(F.vsi)}</b> m/s</span><span class="unit">H₂ ${F.h2==null?'—':Math.round(F.h2)+'%'}</span></div>`})()
@@ -2775,12 +2776,9 @@ function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/
 function surfPts(pn){const G=(SURF&&SURF.grids)||{},out=[];for(const g in G)if(GRIDP[g]===pn)for(const k in G[g])out.push([k,...G[g][k]]);return out}
 function surfPlanet(s){const a=anchorFor(s);if(localAnchor&&ent(s,localAnchor)||surfPts(a).length)return a;
  const b=(STARMAP[s]||[]).filter(r=>r[1]==='planet').map(r=>[r[0],surfPts(r[0]).length]).sort((x,y)=>y[1]-x[1])[0];return b&&b[1]?b[0]:a}
-/* SURFACE map removed: the game sends no position on a planet, so it could never show you */
-const surfOK=()=>false;
 /* a mission's surface place: the first of its texts that names a logged surface place -> {pn, name} */
 function surfOf(texts){const G=(SURF&&SURF.grids)||{},by={};for(const g in G)for(const k in G[g]){const v=G[g][k];if(v[4]&&v[3]!=='sector'&&GRIDP[g])by[k]=GRIDP[g]}
  const names=Object.keys(by);if(!names.length)return null;for(const t of texts){const n=surfIn(t,names);if(n)return {pn:by[n],name:n}}return null}
-function drawSurface(){return ''}
 let PARTY=[], PARTYNEAR=0;
 const partyNear=()=>PARTYNEAR;
 let KILLS=[];
@@ -2816,6 +2814,8 @@ function namesSeen(){const e=$('#pplNames');if(!e)return;const seen=new Map();
  e.innerHTML='<div class="ph">NAMES SEEN NEARBY<span class="r">from ships destroyed near you</span></div>'+
   ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
   '<div class="row unit">Other players only show up here when a ship near you is destroyed.</div>'}
+/* a copy of a map needs its own gradients: those of a hidden map don't draw */
+function mapCopy(h,k){return h.replace(/(id="|url\(#)(sun|sf[gcd])\b/g,'$1'+k+'$2')}
 function drawMap(){
  const sv=$('#mapSys'), lv=$('#mapLoc'); if(!sv)return;
  sv.innerHTML=drawSystem(mapView); lv.innerHTML=drawLocal(mapView); sv.setAttribute('viewBox','80 0 440 420'); lv.setAttribute('viewBox','80 0 440 420');
@@ -2823,7 +2823,7 @@ function drawMap(){
  const uv=$('#mapSurf'); uv.innerHTML=drawSurface(mapView); uv.style.display=mapMode==='surf'?'':'none';
  $$('.mapmodes button[data-z="surf"]').forEach(b=>b.hidden=!surfOK(mapView)&&mapMode!=='surf');
  $$('.mapmodes button[data-z="loc"]').forEach(b=>b.hidden=!localHas(mapView,anchorFor(mapView))&&mapMode!=='loc');
- const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=sv.innerHTML;nl.innerHTML=lv.innerHTML;nu.innerHTML=uv.innerHTML;ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display}
+ const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
  $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',b.dataset.z===mapMode));
@@ -2837,10 +2837,10 @@ function drawMap(){
  }else{
   rows=MISSIONS.filter(m=>m.place&&m.place[0]===mapView).map(m=>`<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(shortPlace(m.place[1]))}</span></div>`).join('')+`<div class="dr mute">You are in ${SYSN[HERE.sys][0]+SYSN[HERE.sys].slice(1).toLowerCase()}</div>`+(STARMAP[mapView]).filter(r=>r[1]==='gate').map(r=>`<div class="dr"><span class="sw" style="background:#b58cff"></span>${esc(r[0])}</div>`).join('');
  }
- d.innerHTML=`<div class="dh">MISSIONS</div>`+rows; const nd=$('#navDist'); if(nd)nd.innerHTML=d.innerHTML;
+ d.innerHTML=`<div class="dh">MISSIONS</div>`+rows; if(mapMode==='surf'&&surfOK(mapView))d.innerHTML=surfSide(mapView); const nd=$('#navDist'); if(nd)nd.innerHTML=d.innerHTML;
 }
 document.addEventListener('click',e=>{
- const sb=e.target.closest('.mapp .sysbtn'); if(sb){MAPF.manual=true;mapView=sb.dataset.sysn;localAnchor=null;drawMap();phoneRender();return}
+ const sb=e.target.closest('.mapp .sysbtn'); if(sb){MAPF.manual=true;mapView=sb.dataset.sysn;localAnchor=null;if(mapMode==='surf'&&!surfOK(mapView))mapMode='sys';drawMap();phoneRender();return}
  const sp=e.target.closest('.mapp [data-surfp], .phmap [data-surfp]'); if(sp&&!sp.closest('.zclone')){MAPF.manual=true;localAnchor=sp.dataset.surfp;mapMode='surf';drawMap();phoneRender();return}
  const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;mapMode='loc';drawMap();phoneRender();return}
  const pm=e.target.closest('.phmhead button[data-z]'); if(pm){MAPF.manual=true;mapMode=pm.dataset.z;drawMap();phoneRender();return}
@@ -3017,7 +3017,7 @@ function applyModel(){const M=MODEL,f=M.flight;
    const deep=path.filter(n=>!/ System$/.test(n)&&kind(n)!=='star'&&n!==sy).length;
    const onBody=path.some(n=>MAP_BODY[kind(n)])&&!(kind(last)==='station'||kind(last)==='lstation'||kind(last)==='gate')||surfPts(surfPlanet(sy)).some(p=>p[0]===last);
    const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
-    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody,surf:surfOK(sy),
+    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody,surf:surfFollow(sy),
     local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
    const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
@@ -3895,7 +3895,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_surf.SURF_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_surf.SURF_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

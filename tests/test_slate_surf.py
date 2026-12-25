@@ -1,0 +1,74 @@
+"""SURFACE map: the spot on Nyx I from the star-system position, and its sunrise and sunset."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_slate  # noqa: E402
+import sc_slate_surf  # noqa: E402
+
+NODE = shutil.which("node")
+# r_displayinfo 4 on 2026-12-25: (UTC as unix time, star-system position in Gm, planet position in m)
+AT_1703 = (1798193005, {"x": 6.46897932, "y": -3.7938044115, "z": -0.0007014838}, [-702561.5, -147084.2, -701483.8])
+AT_1833 = (1798198422, {"x": 6.470004659, "y": -3.7946934488, "z": -0.0007018529}, [-703272.96, -141525.84, -701852.88])
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class SurfTests(unittest.TestCase):
+    def js(self, expr):
+        src = ("const module={exports:{}};" + sc_slate_surf.SURF_MODEL_JS + "const B=SURF_SUN['Nyx I'];"
+               "process.stdout.write(JSON.stringify(%s))" % expr)
+        r = subprocess.run([NODE, "-e", src], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_the_game_says_the_same_spot(self):
+        # the phase comes from a reading at 03:00:55 UTC on another shard
+        for t, gm, m in (AT_1703, AT_1833):
+            km = self.js("surfTo(B,surfFix(B,%s,%d).u,surfUnit(%s)).km" % (json.dumps(gm), t, json.dumps(m)))
+            self.assertLess(km, 1.0)
+
+    def test_new_hamlet(self):
+        got = self.js("surfTo(B,surfUnit(%s),surfUnit([-705537,-135641,-700525]))" % json.dumps(AT_1833[2]))
+        self.assertAlmostEqual(got["km"], 6.4, delta=1)
+
+    def test_day_and_night(self):
+        day = self.js("surfSun(B,surfUnit(%s),%d)" % (json.dumps(AT_1703[2]), AT_1703[0]))
+        night = self.js("surfSun(B,surfUnit(%s),%d)" % (json.dumps(AT_1833[2]), AT_1833[0]))
+        self.assertTrue(day["day"])
+        self.assertAlmostEqual(day["elev"], 38.5, delta=1)
+        self.assertFalse(night["day"])
+        self.assertEqual((day["next"], night["next"]), ("sunset", "sunrise"))
+        self.assertAlmostEqual(night["s"] / 60, 33.7, delta=1)
+
+    def test_countdown_ends_at_the_horizon(self):
+        got = self.js("[0,1,2,3,4,5,6].map(i=>{const u=surfUnit([Math.cos(i),Math.sin(i),i/9-.3]),t=1798198422+i*777,"
+                      "s=surfSun(B,u,t),e=surfSun(B,u,t+s.s);return [Math.abs(e.elev)<.01,s.s>0&&s.s<=2.48*1800+1,"
+                      "surfSun(B,u,t+s.s+30).day===!s.day]})")
+        self.assertTrue(all(all(x) for x in got), got)
+
+    def test_bearings(self):
+        got = self.js("[[0,0,1],[0,1,0],[0,-1,0],[0,0,-1]].map(v=>Math.round(surfTo(B,[1,0,0],surfUnit([v[0]+1,v[1],v[2]])).b))")
+        self.assertEqual(got, [0, 90, 270, 180])
+
+    def test_only_near_the_planet(self):
+        self.assertIsNone(self.js("surfFix(B,{x:6.4483,y:-3.8135,z:0},1798198422)"))     # PSS Delta
+        self.assertIsNone(self.js("surfFix(B,null,1798198422)"))
+
+    def test_words(self):
+        self.assertEqual(self.js("[20,34*60,75*60].map(surfIn2)"), ["NOW", "IN 34 MIN", "IN 1 H 15 MIN"])
+
+
+class PageTests(unittest.TestCase):
+    def test_in_the_page(self):
+        h = sc_slate.slate_html()
+        self.assertEqual(h.count('data-z="surf" hidden'), 2)
+        self.assertEqual(h.count("function drawSurface("), 1)
+        self.assertEqual(h.count("function surfOK("), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

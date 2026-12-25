@@ -128,6 +128,9 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 ## [Unreleased]
 
 ### Added
+- **SURFACE map of Nyx I, with you on it.** Places around you with distance and direction, or the whole planet with its
+  night side. Shows the time to sunrise or sunset where you are. Needs `r_displayinfo 4` on screen and reading the
+  screen turned on in Settings.
 - **Shield sides and recent hits in combat view.** A bar for each side, and the last hits with the side, the loss and
   how long ago. Ships with one bubble shield get the hits.
 

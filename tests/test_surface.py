@@ -135,8 +135,8 @@ class PageTests(unittest.TestCase):
         cls.html = sc_slate.slate_html()
 
     def test_surface_mode(self):
-        self.assertNotIn(">SURFACE</button>", self.html)
-        self.assertIn("const surfOK=()=>false;", self.html)
+        self.assertIn(">SURFACE</button>", self.html)
+        self.assertIn("function surfFollow(", self.html)
         self.assertIn('id="mapSurf"', self.html)
         self.assertIn('id="navSurf"', self.html)
         self.assertIn("function drawSurface(", self.html)
