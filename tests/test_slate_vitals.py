@@ -89,7 +89,7 @@ class VitalsTests(unittest.TestCase):
              ["cooldown", 0.5, None, "nav"], ["cooldown", 1, 0.75, "nav"], ["cooldown", 1, 1, "nav"], ["off", None, None, "nav"]]
         got = self.js("%s.map(([state,spool,calib,m])=>{const r=V.qtReady({state,spool,calib},m);return r&&r.txt})" % json.dumps(q))
         self.assertEqual(got, [None, "SPOOLING 36%", "SPOOLED · ALIGN TO TARGET", "CALIBRATING 24%", "READY TO JUMP",
-                               "ALIGNING", "IN QUANTUM", "COOLING DOWN", "SPOOLING 50%", "CALIBRATING 75%", "COOLING DOWN", None])
+                               "ALIGNING", "IN QUANTUM", "COOLDOWN", "SPOOLING 50%", "CALIBRATING 75%", "COOLDOWN", None])
 
     def test_heart_bands(self):
         got = self.js("[30,49,50,99,100,139,140,169,170,210,99.4,null,NaN].map(b=>{const x=V.hrBand(b);return x&&x[2]})")

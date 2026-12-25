@@ -56,7 +56,7 @@ class K2Tests(unittest.TestCase):
     def test_what_broke(self):
         got = self.js("const all=['engines','sensors','powerplants','shield_generators','life_support'];return [K.k2Broke(all,{sec:4,fall:true,hit:true}),"
                       "K.k2Broke(['sensors'],{sec:2}),K.k2Broke([],{sec:0})]")
-        self.assertEqual(got[0], {"head": "POWER PLANT", "text": "NO ENGINES, FALLING · DAMAGED"})
+        self.assertEqual(got[0], {"head": "POWER PLANT", "text": "NO THRUST · DESCENDING · DAMAGED"})
         self.assertEqual(got[1], {"head": "SENSORS", "text": "POSSIBLE DISTORTION · 2 s"})
         self.assertIsNone(got[2])
 
@@ -105,8 +105,8 @@ class K2Tests(unittest.TestCase):
 
     def test_card_text_only_backed_values(self):
         got = self.js("return [K.k2CardText('qt',8,-0.01),K.k2CardText('hull',30,-2.34),K.k2CardText('food',14,-28/3600),"
-                      "K.k2CardText('sys',2,null,{sysText:'SENSORS OUT TOO'}),K.k2CardText('h2',8,null)]")
-        self.assertEqual(got, ["", "−2.3 %/s · GONE IN 13 s", "30 MIN LEFT", "SENSORS OUT TOO", ""])
+                      "K.k2CardText('sys',2,null,{sysText:'SENSORS FAIL'}),K.k2CardText('h2',8,null)]")
+        self.assertEqual(got, ["", "−2.3 %/s · FAILURE IN 13 s", "30 MIN LEFT", "SENSORS FAIL", ""])
 
     def test_systems_knocked_out_after_a_hit(self):
         got = self.js("const on={powerplants:true,engines:true,shield_generators:true,shield_emitters:true,weapons:true};let S=null,r;"

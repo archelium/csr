@@ -139,7 +139,9 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   back to you 8 seconds after the last touch.
 
 ### Changed
-- **SYSTEMS card names what broke:** POWER PLANT OUT, NO ENGINES, FALLING. It said 5 DOWN.
+- **SYSTEMS card names what broke:** POWER PLANT FAIL, NO THRUST. It said 5 DOWN.
+- **Alert wording.** Failed systems read FAIL, hull and shields show FAILURE IN or DEPLETED IN with the seconds, a broken-off
+  jump reads QT INTERRUPTED.
 - **No compass in space.** The heading the game sends there means nothing.
 - **PERFORMANCE names the server's region.** Asia and Australia both showed as AP. Now ASIA, AUSTRALIA, EUROPE, US EAST
   and US WEST.
