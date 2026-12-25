@@ -129,6 +129,11 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **Places on the Nyx I map with old names.** Places from PTU and Tech Preview logs were mixed in, many spots had two names.
+
 ## [2.0.0-beta.24] — 2026-12-25
 
 ### Added
