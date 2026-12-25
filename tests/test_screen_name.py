@@ -116,6 +116,48 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(s.Names(self.path).map, {})
 
 
+class PopTests(unittest.TestCase):
+    def test_counts(self):
+        one = lambda t: s.pop_in([("FPS 58", [0, 0, 1, 1]), (t, [0, 0, 1, 1])])
+        self.assertEqual(one("pop. [shard 29, srv 3]"), (29, 3))
+        self.assertEqual(one("s O, pop. [shard 42, srv 3)"), (42, 3))   # the real display, 2026-12-25
+        self.assertEqual(one("pop. [shard 2O1, sry 1l]"), (201, 11))
+        self.assertEqual(one("pop. [shard 221, srv 31"), (221, 3))      # the bracket read as a 1
+        self.assertEqual(one("pop. [shard 221, srv 31]"), (221, 31))
+        for bad in ("pop. [shard 3, srv 29]", "pub_euw1b_13459838_050", "shard 130", "pop. [shard 0, srv 0]"):
+            self.assertIsNone(one(bad), bad)
+
+    def reader(self, looks, st, on=True):
+        clock = [1000.0]
+        r = s.Reader(lambda: on, lambda: st, None, self.said.append, Eye, None, lambda x: None, lambda: clock[0],
+                     lambda eye: looks.pop(0))
+        return r, clock
+
+    def setUp(self):
+        self.said, Eye.closed = [], 0
+
+    def test_only_on_a_server_and_every_two_seconds(self):
+        st = {"server": {"shard": "pub_a_1", "t": 1}, "joining": None}
+        r, clock = self.reader([("none", None, None), ("pop", (29, 3), None), ("odd", None, "shard 2x")], st)
+        self.assertEqual(r.step_pop(), "none")
+        self.assertIsNone(r.step_pop())
+        clock[0] += 2
+        r.step_pop()
+        self.assertEqual(r.pop, {"id": "pub_a_1", "shard": 29, "srv": 3, "t": 1002.0})
+        clock[0] += 2
+        r.step_pop()
+        self.assertEqual((r.pop["shard"], len(self.said)), (29, 1))
+        st["joining"] = 5
+        clock[0] += 2
+        r.step_pop()
+        self.assertEqual((r.eye, Eye.closed), (None, 1))
+
+    def test_off(self):
+        r, _ = self.reader([], {"server": {"shard": "a"}}, on=False)
+        self.assertIsNone(r.step_pop())
+        self.assertIsNone(r.eye)
+
+
 class WiringTests(unittest.TestCase):
     def test_log_marks_the_join(self):
         st = sc_livelog.LogState()

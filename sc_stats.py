@@ -1156,17 +1156,19 @@ def _slate_gun_names(snapshot, items=()):
 
 
 _SHARD_NAMES = None         # sc_screen.Names once the trial reader runs
+_SHARD_READER = None
 
 
 def start_name_reader():
     """The trial that reads the server's name off the join popup. Idle while the setting is off."""
-    global _SHARD_NAMES
+    global _SHARD_NAMES, _SHARD_READER
     if os.name != "nt" or _SHARD_NAMES is not None:
         return
     _SHARD_NAMES = sc_screen.Names(os.path.join(app_dir(), "csr_shard_names.json"))
     r = sc_screen.Reader(lambda: bool(tlm_settings().get("read_name")),
                          lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
                          _SHARD_NAMES, cok)
+    _SHARD_READER = r
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
 
 
@@ -1180,6 +1182,9 @@ def live_payload(live, sv=None):
         srv = data["log"].get("server")
         if srv and _SHARD_NAMES:
             srv["name"] = _SHARD_NAMES.map.get(srv.get("shard"))
+            pop = _SHARD_READER and _SHARD_READER.pop
+            if pop and pop["id"] == srv.get("shard") and pop["t"] >= (srv.get("t") or 0):
+                srv["pop"] = {"shard": pop["shard"], "srv": pop["srv"], "age": round(time.time() - pop["t"])}
     except Exception:
         data["log"] = None
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
@@ -10456,9 +10461,9 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
             <button class="mbtn ghost tlmbtn" id="tlmNewLink" style="margin-top:8px">New link</button>
             <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div></div></div>
       </div>
-      <div class="tlmrow"><label for="tlmReadName">Read the server name off the join popup (trial)</label>
+      <div class="tlmrow"><label for="tlmReadName">Read server name and player count off the screen (trial)</label>
         <input type="checkbox" id="tlmReadName"></div>
-      <div class="tlmrow tlmhint">CSR looks at the game window from the menu until you join. Pictures are never saved or sent.</div>
+      <div class="tlmrow tlmhint">The name comes from the join popup. For the count, type <code>r_displayinfo 2</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
       <div class="tlmerr" id="tlmErr"></div>
       <div class="dmnote">Detail and group changes apply to the next recording.</div>
     </div>

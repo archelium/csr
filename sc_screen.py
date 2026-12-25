@@ -1,5 +1,7 @@
-"""Trial: the server's two-word name, read off the game's join popup ("Connecting to responsive_vacuum."). The game
-writes it nowhere. Looks only between the lobby and the join, only at the game's own window while it is in front.
+"""Trial: what the game only shows on the screen. The server's two-word name off the join popup ("Connecting to
+responsive_vacuum."), and the player count off r_displayinfo's "pop. [shard 29, srv 3]". The game writes neither
+anywhere. Looks only at the game's own window while it is in front: the whole picture between the lobby and the join,
+the top right corner every 2 s while you play.
 Pictures stay in memory. Text recognition is the one built into Windows, run in a hidden PowerShell."""
 import collections
 import ctypes
@@ -16,6 +18,10 @@ LONG_S = 900            # stop looking after this long without a popup
 TITLE_RE = re.compile(r"SERVER\s*QUEUE", re.I)
 NAME_RE = re.compile(r"onnecting\s+to\s+([a-z]{3,20})[ _]{1,2}([a-z]{3,20})(?![a-z_])", re.I)
 GAME_EXE = "starcitizen.exe"
+POP_S = 2.0             # between looks at the corner while you play
+POP_W, POP_H = .42, .36 # the corner, as parts of the picture
+_N = r"([\dOolI|]{1,4})"
+POP_RE = re.compile(r"shard\W{0,3}" + _N + r"\W{1,4}[a-z]{2,6}\W{0,3}" + _N + r"(?![\w])", re.I)
 
 OCR_PS = r"""
 $ErrorActionPreference='Stop'
@@ -64,7 +70,8 @@ class Ocr:
     def __init__(self):
         self.p = subprocess.Popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", OCR_PS],
                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                                  | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
         # a hung reader is ended, readline then returns
         self.ready = self._line(20).strip() == b"READY"
 
@@ -176,6 +183,38 @@ def look(ocr, window=game_window, shot=grab):
     return ("name" if name else "blur"), name
 
 
+def pop_in(lines):
+    """(players on the shard, players on this server) from r_displayinfo's lines, None when it isn't there."""
+    for text, _ in lines:
+        m = POP_RE.search(text)
+        if m:
+            a, b = m.groups()
+            if len(b) > 1 and b[-1] in "1lI|" and not re.match(r"\s*[\])}]", text[m.end():]):
+                b = b[:-1]                      # the closing bracket, read as a 1
+            shard, srv = (int(re.sub(r"[lI|]", "1", re.sub(r"[Oo]", "0", g))) for g in (a, b))
+            if 0 < shard <= 2000 and srv <= shard:
+                return shard, srv
+    return None
+
+
+def look_pop(ocr, window=game_window, shot=grab):
+    """One look at the corner: (what, counts, the line that didn't parse)."""
+    win = window()
+    if win is None:
+        return "away", None, None
+    x, y, w, h = win
+    cw, ch = int(w * POP_W), int(h * POP_H)
+    raw = shot(x + w - cw, y, cw, ch, cw, ch)
+    lines = ocr.read(cw, ch, raw)
+    if h <= 1700 and any(re.search(r"shard|pop\W|fps|srv|server", t, re.I) for t, _ in lines):
+        lines = ocr.read(cw, ch, raw, 2)        # display text is there: once more, twice as large
+    pop = pop_in(lines)
+    if pop:
+        return "pop", pop, None
+    odd = next((t for t, _ in lines if re.search(r"shard\W{0,3}[\dOolI|]", t, re.I)), None)
+    return ("odd" if odd else "none"), None, odd
+
+
 class Names:
     """Shard id -> name, kept in a small file."""
 
@@ -201,13 +240,22 @@ class Names:
             pass
 
 
+def game_window_gone(fn):
+    """True while the game isn't in front, asked before a text reader is started for the corner."""
+    return fn is look_pop and game_window() is None
+
+
 class Reader:
     """Watches the log state and reads the popup of every join. on: () -> bool, state: () -> the live log state."""
 
-    def __init__(self, on, state, names, say=lambda s: None, ocr=Ocr, look=look, sleep=time.sleep, now=time.time):
+    def __init__(self, on, state, names, say=lambda s: None, ocr=Ocr, look=look, sleep=time.sleep, now=time.time,
+                 look_pop=look_pop):
         self.on, self.state, self.names, self.say = on, state, names, say
         self.ocr, self.look, self.sleep, self.now = ocr, look, sleep, now
         self.done = None            # the lobby exit already handled
+        self.look_pop, self.eye, self.next = look_pop, None, 0
+        self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
+        self.told = 0
 
     def step(self):
         """Handle one join when there is one. True after a look at the screen."""
@@ -258,10 +306,44 @@ class Reader:
             self.say("server name: not read, looks %s" % dict(seen))
         return True
 
+    def step_pop(self):
+        """One look at the corner while you're on a server. The text reader stays up between looks."""
+        st = (self.state() or {}) if self.on() else {}
+        srv = st.get("server") or {}
+        if not srv.get("shard") or st.get("joining"):
+            return self.rest()
+        if self.now() < self.next:
+            return None
+        self.next = self.now() + POP_S
+        try:
+            if self.eye is None:
+                if game_window_gone(self.look_pop):
+                    return None
+                self.eye = self.ocr()
+                if not self.eye.ready:
+                    self.next = self.now() + 3600
+                    return self.rest()
+            what, pop, odd = self.look_pop(self.eye)
+        except (OSError, ValueError):
+            self.next = self.now() + 30         # a new reader after a pause
+            return self.rest()
+        if pop:
+            self.pop = {"id": srv["shard"], "shard": pop[0], "srv": pop[1], "t": self.now()}
+        elif odd and self.told < 5:
+            self.told += 1
+            self.say("player count: could not read %r" % odd[:80])
+        return what
+
+    def rest(self):
+        if self.eye is not None:
+            self.eye.close()
+            self.eye = None
+
     def run(self):
         while True:
             try:
                 self.step()
+                self.step_pop()
             except Exception as e:      # a trial must never take CSR down
                 self.say("server name: %s" % e)
             self.sleep(1.0)
