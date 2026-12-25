@@ -132,6 +132,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   They no longer flicker between stages, and a jump no longer starts with DECELERATING.
 
 ### Fixed
+- **The shields number was cut off in combat view.**
 - **Joined parties showed NO PARTY.** The log names nobody who is already in a party. Kestrel now lists who invited you
   and how many more are near you.
 - **PSS Delta was in the wrong place on the Nyx map.** It orbits Nyx I, 28,000 km out. Nyx I itself moved 51,000 km.

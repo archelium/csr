@@ -396,6 +396,8 @@ K2_CSS = r"""
 #app:not(.phone) #page-ship .defense>.defrow{position:relative;flex:1 1 auto;min-height:0}.k2def{flex:none;align-content:end;row-gap:2px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:2px 4px 4px}
 .k2def .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;grid-column:1/3}.k2def .hrow .n{font-size:clamp(22px,3.4vw,38px);min-width:3.2ch}
 .k2shw{grid-column:1/3;height:30px;overflow:hidden;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:right;z-index:3;pointer-events:none}.k2shw .n{font-size:24px;min-width:3.2ch}.k2shw .fc{font-size:10px;color:var(--mute);letter-spacing:.06em;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* combat view draws the number at 44px: the row has to hold it, the same height with shields off */
+#app.cview:not(.phone) #page-ship .k2shw{height:46px}.k2shw .n{line-height:1}
 .k2shw .off{font-size:11px;letter-spacing:.16em;color:var(--mute)}
 .k2shw .tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.12em;font-weight:700;color:#fff;background:#a8323f;padding:2px 6px;margin-top:3px}
 /* YOU compact */
