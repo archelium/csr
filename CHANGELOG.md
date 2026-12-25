@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the eighteen 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the nineteen 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 60 MB with the ship and armor models.
@@ -28,7 +28,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
     FLIGHT READY.
   - **Downed, dead and back** screens, with your figure in the armor you wear.
-  - **Connection panel:** ping, lost packets, server FPS and your own FPS.
+  - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
+  - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
     20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
     ripples from the side taking damage, hull % tints the ship, gear and wings move with
@@ -122,16 +123,24 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.19] — 2026-12-25
 
 ### Added
 - **Anti-AFK,** a switch in the PERFORMANCE popup, off by default. After 5 minutes away it opens mobiGlas, then
-  switches the starmap every 4 minutes. Work in another window counts as away. AFK shows in the top bar while it's on. The game drops you after 15. It needs Game Telemetry Actions. CIG doesn't allow
-  automatic commands.
+  switches the starmap every 4 minutes. Work in another window counts as away. AFK shows in the top bar while
+  it's on. The game drops you after 15 minutes. Tested for 21. It needs Game Telemetry Actions. CIG doesn't
+  allow automatic commands.
+- **iPad and iPhone stay awake.** Tap Kestrel once and the screen stays on, whatever Auto-Lock says. A reload
+  needs a new tap.
 
 ### Changed
 - **The connection popup is called PERFORMANCE.** GPU TIME replaces VIDEO MEMORY. The game leaves video
   memory empty. The server is on top, each number shows once with its own chart.
+- **Kestrel on the iPad's Home Screen** runs without Safari's bars. In Safari, tap Share, then Add to Home Screen.
+
+### Fixed
+- **Fullscreen on an iPad** no longer pushes the page down on every touch.
+- **A refused key press** always gets its answer on the key.
 
 ## [2.0.0-beta.18] — 2026-12-25
 
