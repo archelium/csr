@@ -21,9 +21,9 @@ const K2_RULES = {
   h2: {c: 25, r: 10}, qt: {c: 25, r: 10}
 };
 const K2_LABEL = {hull: 'HULL', shields: 'SHIELDS', hp: 'HEALTH', o2: 'SUIT O₂', hr: 'HEART', water: 'WATER', food: 'FOOD',
-  h2: 'H₂', qt: 'QT FUEL', rad: 'RAD', sys: 'SYSTEMS', suit: 'SUIT', helm: 'HELMET'};
+  h2: 'H₂', qt: 'QT FUEL', rad: 'RAD', sys: 'SYSTEMS', suit: 'SUIT', helm: 'HELMET', side: 'SHIELD SIDE'};
 const K2_PRIO = {
-  combat: ['helm', 'hull', 'sys', 'shields', 'hp', 'o2', 'rad', 'h2', 'suit', 'hr', 'qt', 'water', 'food'],
+  combat: ['helm', 'sys', 'hull', 'side', 'shields', 'hp', 'o2', 'rad', 'h2', 'suit', 'hr', 'qt', 'water', 'food'],
   calm: ['helm', 'hp', 'o2', 'rad', 'hull', 'sys', 'suit', 'h2', 'qt', 'water', 'food', 'shields'],
   foot: ['hp', 'o2', 'rad', 'suit', 'hr', 'water', 'food'],
   eva: ['o2', 'rad', 'hp', 'suit', 'hr', 'water', 'food']
@@ -70,6 +70,20 @@ function k2Step(S, i, now) {
   }
   if (i.radLv === 'warn') lv.rad = 1; else if (i.radLv === 'bad') lv.rad = 2;
   if (i.sysDown > 0) lv.sys = 2;
+  /* the hull going fast is critical at any height: a Galaxy under S8 turrets lost its power plant at 41 % (2026-12-25) */
+  const F = S.fast = (S.fast || []).filter(p => t - p[0] <= 2);
+  if (val.hull != null) {
+    if (F.length && Math.max(...F.map(p => p[1])) - val.hull >= 6) S.burst = t;
+    F.push([t, val.hull]);
+    if (S.burst != null && t - S.burst < 5) lv.hull = 2;
+  }
+  /* one side of the shield gone while the others hold the total up */
+  if (i.side && val.shields != null && i.combat) {
+    const v = i.side.v, was = S.side && S.side.k === i.side.k ? S.side.l : 0;
+    const l = v <= 20 || was === 2 && v <= 30 ? 2 : v <= 50 || was && v <= 55 ? 1 : 0;
+    S.side = {k: i.side.k, l: l};
+    if (l && lv.shields !== 2) lv.side = l;
+  } else S.side = null;
   if (i.suitLv) lv.suit = i.suitLv;
   if (i.helmNeed) lv.helm = 2;  // an open vehicle in bad air without a helmet
   S.lv = lv;
@@ -84,9 +98,10 @@ function k2Step(S, i, now) {
           more: Math.max(0, order.length - 3), quiet: order.filter(quiet), grow: order.filter(k => !quiet(k))};
 }
 function k2Dismiss(S, k, v) { if (S && S.lv[k]) S.dis[k] = {v: v == null ? null : v, lv: S.lv[k]} }
-/* change per second over the kept minute, null without two samples */
-function k2Rate(S, k, minSpan) {
-  const h = S && S.hist[k];
+/* change per second over the kept minute, or its last few seconds. null without two samples */
+function k2Rate(S, k, minSpan, last) {
+  let h = S && S.hist[k];
+  if (h && last) h = h.filter(p => h[h.length - 1][0] - p[0] <= last);
   if (!h || h.length < 2) return null;
   const a = h[0], b = h[h.length - 1];
   if (b[0] - a[0] < (minSpan || 0)) return null;
@@ -105,16 +120,36 @@ function k2Eta(s) {
 function k2CardText(k, v, rate, x) {
   x = x || {};
   if (k === 'qt') return '';
-  if (k === 'sys') return (x.sysList || '') + ' · ' + (x.sysSec || 0) + ' s · POSSIBLE DISTORTION';
+  if (k === 'sys') return x.sysText || '';
+  if (k === 'side') return 'HULL EXPOSED';
   if (k === 'rad') return x.radText || '';
   if (k === 'suit') return x.suitText || '';
   if (k === 'helm') return x.helmText || 'HELMET REQUIRED';
   if (k === 'hr') return x.held != null ? 'HELD ' + Math.round(x.held) + ' s' : '';
   if (k === 'hull' || k === 'shields' || k === 'hp') {
     if (rate == null || Math.abs(rate) < 0.05) return 'STEADY';
-    return (rate < 0 ? '−' : '+') + Math.abs(rate).toFixed(1) + ' %/s';
+    const left = k === 'hp' || rate > -1.5 ? null : k2Left(v, rate);
+    return (rate < 0 ? '−' : '+') + Math.abs(rate).toFixed(1) + ' %/s' + (left != null && left < 60 ? (k === 'hull' ? ' · FAILURE IN ' : ' · DEPLETED IN ') + Math.max(1, Math.round(left)) + ' s' : '');
   }
   return k2Eta(k2Left(v, rate)) || '';
+}
+
+/* what the card says about knocked out groups: the cause first. The power plant takes the others with it.
+   x: {sec, fall: no engines and going down, hit: the hull lost something just before} */
+const K2_FIRST = ['powerplants', 'engines', 'shield_generators', 'weapons', 'coolers', 'sensors', 'shield_emitters', 'life_support'];
+function k2Broke(groups, x) {
+  const G = K2_FIRST.filter(g => (groups || []).includes(g)), names = [...new Set(G.map(g => K2_GROUPS[g][1]))];
+  if (!names.length) return null;
+  const rest = names.slice(1, 3).map(n => n.toUpperCase());
+  return {head: names[0].toUpperCase(), text: [x.fall ? 'NO THRUST · DESCENDING' : rest.length ? rest.join(', ') + ' FAILURE' : '',
+    x.hit ? 'DAMAGED' : 'POSSIBLE DISTORTION', x.fall ? '' : x.sec + ' s'].filter(Boolean).join(' · ')};
+}
+/* the weakest side of a shield with sides */
+function k2Side(sides) {
+  const e = Object.entries(sides || {}).filter(p => p[1] != null);
+  if (e.length < 2) return null;
+  const m = e.reduce((a, b) => b[1] < a[1] ? b : a);
+  return {k: m[0], v: m[1]};
 }
 
 /* ---- systems knocked out ----
@@ -152,7 +187,9 @@ function k2Sys(S, f, now) {
   const names = [];
   let since = null;
   for (const g in S.down) { const n = K2_GROUPS[g][1]; if (names.indexOf(n) < 0) names.push(n); since = since == null ? S.down[g] : Math.min(since, S.down[g]) }
-  return {state: S, down: names, groups: Object.keys(S.down), sec: since == null ? 0 : Math.max(1, Math.round((now - since) / 1000))};
+  if (f.hull != null) { if (S.hull != null && S.hull - f.hull >= 1) S.lostAt = now; if (S.hull == null || f.hull > S.hull || S.hull - f.hull >= 1) S.hull = f.hull; }
+  if (since != null && S.dmg == null) S.dmg = S.lostAt != null && since - S.lostAt < 5000; else if (since == null) S.dmg = null;
+  return {state: S, down: names, hit: !!S.dmg, groups: Object.keys(S.down), sec: since == null ? 0 : Math.max(1, Math.round((now - since) / 1000))};
 }
 
 /* ---- gauges ---- */
@@ -288,7 +325,7 @@ function hzBike(st, f, now) {
   if (now - st.at >= 1000) { st.m = want; st.c = null; }
   return st.m;
 }
-if (typeof module !== 'undefined') module.exports = {hzBike, k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
+if (typeof module !== 'undefined') module.exports = {k2Broke, k2Side, hzBike, k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
   k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2QtSpeed, k2QtText, k2RideTop, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
 """
 
@@ -546,7 +583,9 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
   [['SCM ',scm],['BST ',bst],['NAV ',nav]].forEach(([l,v],i)=>k2set(el._zl[i],l+k2fmt(v)))}
- if(f.heading!=null){const h=((f.heading%360)+360)%360;el._tk.style.transform=`translateX(${(-h*2.6).toFixed(1)}px)`;k2set(el._hd,String(Math.round(h)%360).padStart(3,'0')+'°')}else k2set(el._hd,'HDG —');
+ /* without an altitude the heading means nothing: the same jump read 146, 360 and 33 degrees */
+ const hdOk=f.heading!=null&&!(f.alt==null&&f.speed!=null)&&!inQt;el._tk.style.visibility=hdOk||f.heading==null?'':'hidden';
+ if(hdOk){const h=((f.heading%360)+360)%360;el._tk.style.transform=`translateX(${(-h*2.6).toFixed(1)}px)`;k2set(el._hd,String(Math.round(h)%360).padStart(3,'0')+'°')}else k2set(el._hd,f.heading==null?'HDG —':'—');
  const g=groundH(f.radarAlt),low=g!=null,land=low&&(f.gear==='DEPLOYED'||(f.speed!=null&&f.speed<40));
  const vk1=VKE(),bsp=vk1==='bspace',vh=vk1==='ground'||vk1==='gravlev',ab=vk1==='gravlev'&&f.alt==null&&f.radarAlt!=null&&f.radarAlt<1e6,/* elevation first. A hangar has none, there the height above ground moves up */key=bsp?'SPACE':ab?'ABOVE GND':vh?'ELEVATION':low?'GND':'SEA';el._alt.classList.toggle('hznoalt',vh&&!ab&&f.alt==null);if(F.altl.dataset.k!==key){F.altl.dataset.k=key;F.altl.innerHTML=k2lab('x-alt',key);F.alt.style.minWidth=key==='GND'||key==='SPACE'?'3.2ch':key==='ELEVATION'||key==='ABOVE GND'?'3.2ch':'5.6ch';k2set(el._alt.querySelector('.tv .u'),bsp?'g':'m');const hl=el.querySelector('.hd .lb');if(hl)hl.innerHTML=ic('x-speed','ic')+(vk1==='ground'?'DRIVE':'FLIGHT')}
  /* a hover bike in space: G in the box */k2set(F.alt,bsp?(f.g==null?'—':f.g.toFixed(1)):ab?(f.radarAlt<10?f.radarAlt.toFixed(1):k2fmt(f.radarAlt)):vh?k2fmt(f.alt):low?(g<10?g.toFixed(1):k2fmt(g)):k2fmt(f.alt));F.alt.style.color=vh||bsp?'':low?(g<5&&land?K2C.g:(f.vsi!=null&&f.vsi<-.5?K2C.a:'')):(f.alt==null?'var(--mute)':'');
@@ -688,7 +727,7 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
   // faces arrive F, B, L, R
   [[-130,-50],[50,130],[140,220],[-40,40]].forEach(([a,b],i)=>el.querySelector(`.shq path[data-q="${i}"]`).setAttribute('d',seg(a,b)))}
  if(!el.getClientRects().length)return;const F=el._f,w=MODEL.weapons||[];
- const gh=w.length?w.map(x=>{const s=k2Gun(x),t={ready:'READY',wait:'NOT READY',down:'DOWN'}[s],sub={ready:'POWERED · READY',wait:'POWERED',down:'NO POWER'}[s];return `<div class="gun ${s}"><span class="gi">${ic('i-weapon','ic')}</span><span class="gn" title="${esc(x[0])}">${esc(x[0])}${x[1]?` <small>${x[1]}</small>`:''}</span><b class="gs">${t}</b></div>`}).join(''):'<div class="unit" style="margin-top:6px">NO GUN DATA</div>';
+ const gh=w.length?w.map(x=>{const s=k2Gun(x),t={ready:'READY',wait:'NOT READY',down:'OFFLINE'}[s],sub={ready:'POWERED · READY',wait:'POWERED',down:'NO POWER'}[s];return `<div class="gun ${s}"><span class="gi">${ic('i-weapon','ic')}</span><span class="gn" title="${esc(x[0])}">${esc(x[0])}${x[1]?` <small>${x[1]}</small>`:''}</span><b class="gs">${t}</b></div>`}).join(''):'<div class="unit" style="margin-top:6px">NO GUN DATA</div>';
  if(K2.last.gg!==gh){K2.last.gg=gh;F.guns.innerHTML=gh}k2set(F.gl.lastChild,'YOUR GUNS'+(w.length?' · '+w.length:''));
  const h=MODEL.hull,hl=k2lv(h,70,35);k2gs(el._g,h,hl==='m'?'c':hl);k2set(F.hull,h==null?'—':Math.round(h)+'%');F.hull.style.color=hl==='m'?'var(--mute)':K2C[hl];
  const S=MODEL.shields||{},fc=S.faces||(S.bubble!=null?[S.bubble]:[]),tot=k2Shield(),sl=k2lv(tot,50,15,'c');
@@ -704,12 +743,12 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
 
 /* ---------- alerts: rules from K2_MODEL_JS, drawn here ---------- */
 const K2FAST={hull:1,shields:1,hp:1};
-const K2AL={hull:'hull',shields:'shields',hp:'hp',o2:'o2',hr:'hr',water:'water',food:'food',h2:'h2',qt:'qt',rad:'rad',sys:'sys',suit:'suit'};
-const K2ICON={hull:'x-hull',shields:'i-shield',hp:'v-hp',o2:'v-o2',hr:'v-pulse',water:'v-water',food:'v-food',h2:'x-h2',qt:'i-qt',rad:'v-rad',sys:'i-power',suit:'v-temp',helm:'s-helmet'};
+const K2AL={hull:'hull',shields:'shields',hp:'hp',o2:'o2',hr:'hr',water:'water',food:'food',h2:'h2',qt:'qt',rad:'rad',sys:'sys',suit:'suit',side:'shields'};
+const K2ICON={hull:'x-hull',shields:'i-shield',hp:'v-hp',o2:'v-o2',hr:'v-pulse',water:'v-water',food:'v-food',h2:'x-h2',qt:'i-qt',rad:'v-rad',sys:'i-power',suit:'v-temp',helm:'s-helmet',side:'i-shield'};
 function k2Vals(){const v=VIT(),f=MODEL.flight,n=x=>x==null||isNaN(x)?null:x,X=radNow();
- return {hull:MODEL.hull,shields:k2Shield(),hp:n(v.hp),o2:n(v.o2),hr:n(v.hr),water:n(v.water),food:n(v.food),h2:f.h2,qt:f.qt,rad:X.rate,sys:(K2.sysRes&&K2.sysRes.down.length)||0}}
-function k2ValTxt(k,v){if(k==='helm')return 'REQUIRED';if(k==='suit')return K2.suit?K2.suit.val:'—';if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return v+' DOWN';if(k==='suit')return K2.suit?K2.suit.val:'—';return Math.round(v)+'%'}
-const k2L=k=>k==='suit'&&K2.suit?K2.suit.head:K2_LABEL[k];
+ return {hull:MODEL.hull,shields:k2Shield(),hp:n(v.hp),o2:n(v.o2),hr:n(v.hr),water:n(v.water),food:n(v.food),h2:f.h2,qt:f.qt,rad:X.rate,sys:(K2.sysRes&&K2.sysRes.down.length)||0,side:K2.side?K2.side.v:null}}
+function k2ValTxt(k,v){if(k==='helm')return 'REQUIRED';if(k==='suit')return K2.suit?K2.suit.val:'—';if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return 'FAILURE';if(k==='side')return Math.round(Math.max(0,v))+'%';if(k==='suit')return K2.suit?K2.suit.val:'—';return Math.round(v)+'%'}
+const k2L=k=>k==='suit'&&K2.suit?K2.suit.head:k==='sys'&&K2.broke?K2.broke.head:k==='side'&&K2.side?{F:'FRONT',R:'RIGHT',L:'LEFT',B:'REAR'}[K2.side.k]+' SHIELD':K2_LABEL[k];
 /* suit against the temperature. Seated: the planet's known range near the ground, card for the first 15 s of an
    approach, chip until takeoff. On foot: the measured temperature, card until hidden. */
 function k2tn(v){return String(Math.round(v)).replace('-','−')}
@@ -723,12 +762,13 @@ function k2SuitAl(now){const f=MODEL.flight,su=K2.su=K2.su||{t0:null,off:0};
  return {lv:A.always?2:1,card:now-su.t0<15000,head:A.head,val:(A.k==='cold'?'TO ':'UP TO ')+k2tn(A.k==='cold'?b.min:b.max)+' °C',chip:A.k==='cold'?'LIMIT · COLD':'LIMIT · HEAT',text:A.text}}
 function k2Alerts(){const now=Date.now();if(K2.at&&now-K2.at<230)return k2Place();K2.at=now;if(typeof k2LifeStep==='function')k2LifeStep();
  if(!MODEL.live){K2.r=null;K2.lv={};k2Dock(null);k2Place();return}
- K2.sysRes=k2Sys(K2.sys,{power:MODEL.power,ann:MODEL.ann,hit:!!(MODEL.ann&&MODEL.ann.hit==='maj'),master:MODEL.flight.master,landed:MODEL.flight.landed,keyAt:K2.keyAt},now);K2.sys=K2.sysRes.state;
+ K2.sysRes=k2Sys(K2.sys,{power:MODEL.power,ann:MODEL.ann,hit:!!(MODEL.ann&&MODEL.ann.hit==='maj'),master:MODEL.flight.master,landed:MODEL.flight.landed,keyAt:K2.keyAt,hull:MODEL.hull},now);K2.sys=K2.sysRes.state;
  window.K2SYS=K2.sysRes.down.length>0&&(seat==='pilot'||seat==='gunner');
+ {const f=MODEL.flight,q=K2.sysRes;K2.broke=k2Broke(q.groups,{sec:q.sec,hit:q.hit,fall:q.groups.includes('engines')&&f.vsi!=null&&f.vsi<-5});const v=shieldVals();K2.side='S' in v?null:k2Side(v)}
  const val=k2Vals(),X=radNow(),dn=typeof k2Down==='function'&&k2Down();
  /* downed or dead: no cards for heart, health, oxygen and the rest of you. Hull and systems stay in a seat */
  if(dn){val.hp=val.hr=val.o2=val.water=val.food=null}
- const r=k2Step(K2.S,{seat,combat:!!combat,hull:val.hull,shields:val.shields,shieldsOff:holoNavOff()||NOSH()||k2GenOff(),hp:val.hp,o2:val.o2,breathable:MODEL.env.breathable,hr:val.hr,water:val.water,food:val.food,
+ const r=k2Step(K2.S,{seat,combat:!!combat,hull:val.hull,shields:val.shields,side:K2.side,shieldsOff:holoNavOff()||NOSH()||k2GenOff(),hp:val.hp,o2:val.o2,breathable:MODEL.env.breathable,hr:val.hr,water:val.water,food:val.food,
   h2:val.h2,qt:val.qt,radLv:dn?null:X.lv,sysDown:(seat==='pilot'||seat==='gunner')?val.sys:0,suitLv:(K2.suit=dn?null:k2SuitAl(now))?K2.suit.lv:0,suitCard:!!(K2.suit&&K2.suit.card),helmNeed:k2Helm().need},now);
  K2.S=r.state;K2.r=r;K2.lv=r.lv;K2.val=val;k2Dock(r);k2Place()}
 function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msncard');const want=r?r.cards:[];
@@ -737,12 +777,12 @@ function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msn
  const vis=host&&host.getClientRects().length&&want.length;d.style.display=vis?'':'none';if(host)host.classList.toggle('k2cov',!!vis);
  if(vis){const b=host.getBoundingClientRect();overBox(d,b.left+8*pageZ,b.top+8*pageZ,b.width-16*pageZ,b.height-16*pageZ)}
  for(const c of [...d.children])if(want.indexOf(c.dataset.k)<0)c.remove();
- want.forEach(k=>{let c=d.querySelector(`[data-k="${k}"]`);if(!c){c=document.createElement('div');c.className='k2card enter';c.dataset.k=k;c.setAttribute('role','alert');
+ want.forEach((k,at)=>{let c=d.querySelector(`[data-k="${k}"]`);if(!c){c=document.createElement('div');c.className='k2card enter';c.dataset.k=k;c.setAttribute('role','alert');
    c.innerHTML=`<div class="ico">${ic(K2ICON[k],'ic')}</div><div><div class="h"><span>${k2L(k)}</span><b>CRITICAL</b><button type="button" title="hide">✕</button></div><div class="v"><span class="n"></span></div><div class="bar"><i></i></div><div class="t"></div></div>`;
    c.querySelector('button').onclick=e=>{e.stopPropagation();k2Dismiss(K2.S,k,K2.val[k]);K2.at=0;k2Alerts()};d.appendChild(c);setTimeout(()=>c.classList.remove('enter'),1600)}
-  const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'||k==='helm'?'none':'';
-  c.querySelector('.bar i').style.width=(k==='sys'?100:k==='hr'?k2cl(v/2,0,100):k==='rad'?k2cl(X.max?v/X.max*100:0,0,100):k2cl(v||0,0,100))+'%';
-  const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:(S.down||[]).join(', '),sysSec:S.sec,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
+  c.style.order=at;const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'||k==='helm'||k==='sys'?'none':'';
+  c.querySelector('.bar i').style.width=(k==='sys'?100:k==='side'?k2cl(v||0,0,100):k==='hr'?k2cl(v/2,0,100):k==='rad'?k2cl(X.max?v/X.max*100:0,0,100):k2cl(v||0,0,100))+'%';
+  const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20,k==='hull'||k==='shields'?5:0),{sysText:K2.broke&&K2.broke.text,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
  d.classList.toggle('two',want.length===2);const dh=parseFloat(d.style.height);d.classList.toggle('sm',dh<110);d.classList.toggle('xs',dh<72)}
 /* brackets on the stat itself, one leader line from the first card */
 function k2Place(){const host=document.querySelector('#page-ship .msncard'),d0=K2.dock;if(d0&&host&&d0.style.display!=='none'){const b=host.getBoundingClientRect();overBox(d0,b.left+8*pageZ,b.top+8*pageZ,b.width-16*pageZ,b.height-16*pageZ)}
@@ -766,14 +806,14 @@ function k2Phone(r){const pm=$('#phmain');if(!pm)return;let b=K2.pb;if(!b){b=K2.
  /* over the systems strip and map header under the glance, not between rows: nothing below moves when a card comes or goes */
  {const f0=pm.querySelector('.phglance')||pm.firstElementChild;if(f0&&f0!==b){const tp=(f0.offsetTop+f0.offsetHeight+6)+'px';if(b.style.top!==tp)b.style.top=tp}}
  const k=r&&r.cards[0];b.classList.toggle('on',!!k);b.classList.toggle('a',!!k&&K2.lv[k]===1);app.classList.toggle('k2alert',!!k);if(!k)return;const v=K2.val[k];
- const h=`${ic(K2ICON[k],'ic')}<span>${k2L(k)}</span><b>${k2ValTxt(k,v)}</b><span class="t">${esc(k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20),{sysList:((K2.sysRes||{}).down||[]).join(', '),sysSec:(K2.sysRes||{}).sec,suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t}))}</span><button type="button">✕</button>`;
+ const h=`${ic(K2ICON[k],'ic')}<span>${k2L(k)}</span><b>${k2ValTxt(k,v)}</b><span class="t">${esc(k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20,k==='hull'||k==='shields'?5:0),{sysText:K2.broke&&K2.broke.text,suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t}))}</span><button type="button">✕</button>`;
  if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h;b.querySelector('button').onclick=()=>{k2Dismiss(K2.S,k,v);K2.at=0;k2Alerts()}}}
 /* top-bar chips replace the old vital chips; downed, injured and suit temperature stay */
 vitalChips=function(){const v=VIT(),out=[],r=K2.r;K2.seen=K2.seen||new Set();
  if(typeof LIFE!=='undefined'&&k2Down())return `<span class="chip v ${LIFE.st==='dead'?'g':'r'}">${LIFE.st==='dead'?'DEAD':'DOWNED'}</span>`;
- const lim=phone?(combat?1:2):(app.classList.contains('portrait')?3:3);
+ const lim=phone?(combat?1:2):r&&r.lv.sys?2:3;
  if(r){r.chips.slice(0,lim).forEach(k=>{const isNew=!K2.seen.has(k);K2.seen.add(k);const lv=r.lv[k]===2?'r':'a',q=r.quiet.indexOf(k)>=0;
-   out.push(`<button type="button" class="k2chip ${lv}${q?' q':''}${K2.S.dis[k]?' hid':''}${isNew?' in':''}" data-k2c="${k}" data-short="${K2_LABEL[k]}">${k==='suit'&&K2.suit?'SUIT '+K2.suit.chip:k==='helm'?'NO HELMET':K2_LABEL[k]+' '+k2ValTxt(k,K2.val[k])}</button>`)});
+   out.push(`<button type="button" class="k2chip ${lv}${q?' q':''}${K2.S.dis[k]?' hid':''}${isNew?' in':''}" data-k2c="${k}" data-short="${k2L(k)}">${k==='suit'&&K2.suit?'SUIT '+K2.suit.chip:k==='helm'?'NO HELMET':k2L(k)+' '+k2ValTxt(k,K2.val[k])}</button>`)});
   for(const k of [...K2.seen])if(!r.lv[k])K2.seen.delete(k);const more=r.order.length-Math.min(lim,r.chips.length);if(more>0)out.push(`<span class="chip v a">+${more}</span>`)}
  const inj=INJ(),rank={sev:2,mod:1},worst=Object.entries(inj).filter(([k,l])=>rank[l]).sort((a,b)=>rank[b[1]]-rank[a[1]])[0];
  if(worst)out.push(`<span class="chip v ${worst[1]==='sev'?'r':'a'}" data-vgo="you" data-short="INJ">INJURED · ${phone?PART[worst[0]].replace('LEFT ','L ').replace('RIGHT ','R '):PART[worst[0]]}</span>`);
@@ -782,7 +822,7 @@ vitalChips=function(){const v=VIT(),out=[],r=K2.r;K2.seen=K2.seen||new Set();
 document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-k2c]');if(!c||!K2.S)return;delete K2.S.dis[c.dataset.k2c];K2.at=0;k2Alerts()});
 /* ---------- connection icon: colour only, panel on a tap ---------- */
 function k2NetBtn(){const th=$('#threat');if(!th)return;const N=MODEL.net,V=N?netVerdict(N,netUsual()):null,cls=!N?'off':V?V.cls:'ok';
- const short=!N?'':!V||V.cls==='ok'?(N.ping==null?'':Math.round(N.ping)+' ms'):V.srv!=='ok'?'SERVER '+Math.round(N.sfps)+' FPS':N.loss>=1?'LOST '+N.loss.toFixed(1)+'%':'PING '+Math.round(N.ping);
+ const short=!N?'':!V||V.cls==='ok'?(N.ping==null?'':Math.round(N.ping)+' ms'):V.srv!=='ok'?'SERVER '+Math.round(N.sfps)+' FPS':N.loss>=1?'LOSS '+N.loss.toFixed(1)+'%':'PING '+Math.round(N.ping);
  let b=$('#k2net');const h=`${ic('i-ping','ic')}<b>${short}</b>`;
  if(!b||b.parentNode!==th){if(b)b.remove();const sc=$('#scrBtn');th.insertAdjacentHTML(sc?'beforeend':'beforeend',`<button type="button" class="k2net" id="k2net" title="Performance"></button>`);b=$('#k2net');if(sc)th.insertBefore(b,sc);b.onclick=e=>{e.stopPropagation();K2.net=!K2.net;if(K2.net&&SND.open){SND.open=false;sndPop()}k2NetPop()}}
  if(b.className!=='k2net '+cls)b.className='k2net '+cls;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}if(K2.net)k2NetPop()}
@@ -791,7 +831,7 @@ function k2NetPop(){let p=$('#k2netpop');if(!K2.net){if(p)p.remove();return}if(!
  const N=MODEL.net;if(!N){p.innerHTML=`<div class="lb">${ic('i-ping','ic')}PERFORMANCE</div><div style="font-size:12px;color:var(--dim);margin-top:6px">ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS</div>`;return}
  const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),c=(l,v,u,k)=>`<div><span>${l}</span><b class="${k||''}">${v}<small> ${u}</small></b></div>`;
  p.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="lb">${ic('i-ping','ic')}PERFORMANCE</span>${shardName()?`<b style="font-size:13px;letter-spacing:.06em;color:var(--hi)">${esc(shardName())}</b>`:''}</div><div style="font-size:12px;margin:6px 0 8px;color:${V.cls==='bad'?'#ff5468':V.cls==='warn'?'#ffb347':'var(--dim)'}">${V.txt}</div>
-  <div class="g">${c('PING',f(N.ping),'ms',V.link)}${c('LOST',f(N.loss,1),'%',N.loss>=5?'bad':N.loss>=1?'warn':'')}${c('SERVER',f(N.sfps),'FPS',V.srv==='ok'?'':V.srv)}${c('YOUR GAME',f(N.fps),'FPS')}</div><div class="srv">SHARD ${esc(N.shard||((MODEL.log||{}).server||{}).shard||'—')}<br>SERVER IP ${(()=>{const S=(MODEL.log||{}).server||{};return S.addr?esc(S.addr)+(S.port?':'+esc(S.port):''):'—'})()}</div>`}
+  <div class="g">${c('PING',f(N.ping),'ms',V.link)}${c('LOSS',f(N.loss,1),'%',N.loss>=5?'bad':N.loss>=1?'warn':'')}${c('SERVER',f(N.sfps),'FPS',V.srv==='ok'?'':V.srv)}${c('CLIENT',f(N.fps),'FPS')}</div><div class="srv">SHARD ${esc(N.shard||((MODEL.log||{}).server||{}).shard||'—')}<br>SERVER IP ${(()=>{const S=(MODEL.log||{}).server||{};return S.addr?esc(S.addr)+(S.port?':'+esc(S.port):''):'—'})()}</div>`}
 function k2NetOut(e){const p=$('#k2netpop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('#k2net'))){K2.net=false;k2NetPop();document.removeEventListener('click',k2NetOut)}}
 /* ---------- hooks into the page ---------- */
 const K2LW={pull:['PULL UP','r'],sink:['SINK RATE','a'],gear:['GEAR','a']};
@@ -1189,22 +1229,24 @@ function hzSpace(g,W,H,f,now){const q=f.quantum||{},Q=HZ.qt,st=(typeof qtReady==
  const mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'),gm=m=>(m/1e9).toFixed(2)+' Gm';
  /* dropped out of a jump: how far it got */
  if(Q.drop&&now-Q.drop.at<8000){g.strokeStyle='rgba(255,179,71,.18)';g.lineWidth=7;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();ring(R,Q.drop.pct,'#ffb347',7,8);ticks(R+6);
-  txt('DROPPED OUT',cx,24,15,'#ffb347');txt(Math.round(Q.drop.pct*100)+' %',cx,cy+8,32,'#eafcff');lab('OF THE WAY',cx,cy+26);lab('SHORT',12,H-28,'left');txt(gm(Q.drop.left),12,H-10,14,'#ffb347','left');return}
+  txt('QT INTERRUPTED',cx,24,15,'#ffb347');txt(Math.round(Q.drop.pct*100)+' %',cx,cy+8,32,'#eafcff');lab('COMPLETE',cx,cy+26);lab('REMAINING',12,H-28,'left');txt(gm(Q.drop.left),12,H-10,14,'#ffb347','left');return}
  /* the jump: streaks from the centre, progress around the edge, time left the biggest number */
  if(st.k==='travel'){const d0=Q.d0,pc=d0&&ok(q.dist)&&d0>q.dist*1.02?Math.max(0,Math.min(1,1-q.dist/d0)):null;
   if(!HZ.rm){const T=now/1000;g.lineCap='round';for(let i=0;i<44;i++){const a=i*2.399,u=(T*.9+i*.137)%1,r1=R*.18+u*R*.95,l=6+u*u*26;g.strokeStyle='rgba(190,170,255,'+(.15+.55*u)+')';g.lineWidth=1+u*1.2;g.beginPath();g.moveTo(cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);g.lineTo(cx+Math.cos(a)*(r1+l),cy+Math.sin(a)*(r1+l));g.stroke()}g.lineCap='butt'}
   g.strokeStyle='rgba(157,140,255,.2)';g.lineWidth=7;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();if(pc!=null)ring(R,pc,'#9d8cff',7,10);ticks(R+6);
   g.fillStyle='rgba(3,12,17,.72)';g.beginPath();g.arc(cx,cy,R*.62,0,7);g.fill();
-  txt(q.dest||Q.dest||'DESTINATION UNKNOWN',cx,24,15,'#eafcff');lab('TIME LEFT',cx,cy-22);txt(ok(q.eta)?mmss(q.eta):'—',cx,cy+12,34,'#b9a8ff');if(pc!=null)txt(Math.round(pc*100)+' % DONE',cx,cy+32,13,'#9d8cff');
- lab('LEFT',12,H-28,'left');txt(ok(q.dist)?gm(q.dist):'—',12,H-10,15,'#eafcff','left');hzAltSmall(g,f,W-12,H-9,'right');return}
+  txt(q.dest||Q.dest||'DESTINATION UNKNOWN',cx,24,15,'#eafcff');lab('TIME TO ARRIVAL',cx,cy-22);txt(ok(q.eta)?mmss(q.eta):'—',cx,cy+12,34,'#b9a8ff');if(pc!=null)txt(Math.round(pc*100)+' % COMPLETE',cx,cy+32,13,'#9d8cff');
+ lab('REMAINING',12,H-28,'left');txt(ok(q.dist)?gm(q.dist):'—',12,H-10,15,'#eafcff','left');hzAltSmall(g,f,W-12,H-9,'right');return}
  /* spool and calibration: outer and inner ring, the reticle closes in as calibration rises */
+ /* no target yet: where to go instead of full rings */
+ if((st.k==='target'||st.k==='spool')&&!((q.calib||0)>0)){hzNav(g,W,H,f,now,st);return}
  if(st.k&&st.k!=='off'){const sp=Math.max(0,Math.min(1,q.spool||0)),ca=Math.max(0,Math.min(1,q.calib||0)),rd=st.k==='ready',cool=st.k==='cool',P=rd?'#5be69a':'#9d8cff',C=rd?'#5be69a':'#5bd1e6';
   g.strokeStyle='rgba(157,140,255,.18)';g.lineWidth=7;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();g.strokeStyle='rgba(91,209,230,.16)';g.lineWidth=4;g.beginPath();g.arc(cx,cy,R*.78,0,7);g.stroke();
   ring(R,cool?sp:sp,P,7,8);ring(R*.78,ca,C,4,8);ticks(R+6);
   const gp=8+R*.5*(1-ca),bl=10;g.strokeStyle=rd?'#5be69a':'#eafcff';g.lineWidth=2;g.beginPath();for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const x=cx+sx*gp,y=cy+sy*gp;g.moveTo(x,y-sy*bl);g.lineTo(x,y);g.lineTo(x-sx*bl,y)}g.stroke();
   g.fillStyle=rd?'#5be69a':'#eafcff';g.beginPath();g.arc(cx,cy,2,0,7);g.fill();
   const title=cool?(Q.arr&&Q.arr.dest&&now-Q.arr.at<600000?'ARRIVED · '+Q.arr.dest:'COOLDOWN'):st.k==='spool'?'SPOOLING':st.k==='target'?'NO TARGET':st.k==='align'?'ALIGNING':'TARGET SET';
-  txt(title,cx,24,14,'#eafcff');if(rd&&seat!=='pilot'){/* the pilot gets the JUMP button there */g.shadowColor='#5be69a';g.shadowBlur=10;txt('READY',cx,cy+R*.42,15,'#5be69a');txt('TO JUMP',cx,cy+R*.42+16,11,'#5be69a');g.shadowBlur=0}else if(cool)lab('COOLING DOWN',cx,cy+R+22);else{/* what is still missing, in the middle where JUMP will be */const miss=st.k==='spool'?'SPOOLING':st.k==='target'?'ALIGN TO TARGET':st.k==='calib'?'CALIBRATING':st.k==='align'?'ALIGNING':'';if(miss)txt(miss,cx,cy+R*.6,12,'#eafcff')}
+  txt(title,cx,24,14,'#eafcff');if(rd&&seat!=='pilot'){/* the pilot gets the JUMP button there */g.shadowColor='#5be69a';g.shadowBlur=10;txt('READY',cx,cy+R*.42,15,'#5be69a');txt('TO JUMP',cx,cy+R*.42+16,11,'#5be69a');g.shadowBlur=0}else if(cool)lab('COOLDOWN',cx,cy+R+22);else{/* what is still missing, in the middle where JUMP will be */const miss=st.k==='spool'?'SPOOLING':st.k==='target'?'ALIGN TO TARGET':st.k==='calib'?'CALIBRATING':st.k==='align'?'ALIGNING':'';if(miss)txt(miss,cx,cy+R*.6,12,'#eafcff')}
   lab('SPOOL',12,H-30,'left');const pc=v=>v>=1?100:Math.min(99,Math.floor(v*100));txt(pc(sp)+' %',12,H-9,20,P,'left');lab('CALIB',W-12,H-30,'right');txt(pc(ca)+' %',W-12,H-9,20,C,'right');hzAltSmall(g,f,cx,H-9,'center');return}
  /* no quantum target: G over the last 10 s */
  const y=v=>H-18-Math.min(9,Math.max(0,v))/9*(H-50);g.strokeStyle='#173a47';g.lineWidth=1;g.beginPath();for(const v of [0,3,6,9]){g.moveTo(10,y(v));g.lineTo(W-10,y(v))}g.stroke();

@@ -133,11 +133,36 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - **Your 3D figure holds what you hold.** 538 guns, tools, knives and pens with the game's own models, on MAIN and YOU.
   The multi-tool shows the head you fitted. Drinks, boxes and grenades are not shown. The game doesn't log a dropped
   gun, the figure keeps it until you take the next item.
+- **MASTER WARNING.** Fills the screen when the power plant or the engines fail after a hit, or when the hull has under 10
+  seconds left. Shows your ship see-through in 3D with the failed parts in red, where they are from the pilot seat, and the
+  keys RESTART POWER, OPEN DOORS and EMERGENCY EXIT. Stays up while you walk to the part. MINIMIZE leaves a bar at the top.
+- **Jump board in NAV.** In space without a target the card under SPEED shows the nearest place and where you can jump to,
+  with distance, time and quantum fuel. Contract destinations come first. QT RANGE is how far your fuel gets you.
+- **FRONT SHIELD card.** A side of the shield that is nearly gone gets its own alert, the total can still look fine.
+- **HULL card while it drops fast,** at any percentage, with the seconds left at that rate.
+- **NEW VERSION, TAP TO RELOAD** when CSR was updated while the page stayed open. Works from the next update on.
+- **Turn and zoom Nyx I.** Drag the planet in WHOLE PLANET, pinch or use the keys to zoom, also in AROUND YOU. It goes
+  back to you 8 seconds after the last touch.
 
 ### Changed
 - **WEAPONS on the BODY card** always has the same four rows, one line each. Drawing a gun no longer moves the cards
   below it.
-- The exe is about 9 MB bigger.
+- **New warning sounds and a spoken voice.** PULL UP, SINK RATE, missile, critical alert and invites. MASTER WARNING has its
+  own horn and says what failed, it repeats until you tap the screen. Same voice on every PC.
+- **Volume in the sound menu,** for this device and for the PC.
+- **SYSTEMS card names what broke:** POWER PLANT FAILURE, NO THRUST. It said 5 DOWN.
+- **Alert wording.** Failed systems read FAILURE, hull and shields show FAILURE IN or DEPLETED IN with the seconds, a broken-off
+  jump reads QT INTERRUPTED.
+- **No compass in space.** The heading the game sends there means nothing.
+- **PERFORMANCE names the server's region.** Asia and Australia both showed as AP. Now ASIA, AUSTRALIA, EUROPE, US EAST
+  and US WEST.
+- **The map opens SURFACE when you arrive at Nyx I or orbit it.** It waited for a position reading before.
+- **Tapping Nyx I on the map** opens its SURFACE map. It opened LOCAL, which has next to nothing there.
+- **SURFACE map while you're elsewhere** lists what is on Nyx I by kind. It asked for `r_displayinfo 4` before.
+
+### Fixed
+- **A character or vehicle model that failed to load** stayed missing until a reload. It's asked for again after 30 s.
+- **You were missing on the SURFACE map over forests and in tinted views.** CSR couldn't read `r_displayinfo 4` there.
 
 ## [2.0.0-beta.23] — 2026-12-25
 

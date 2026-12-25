@@ -54,9 +54,41 @@ class SurfTests(unittest.TestCase):
         got = self.js("[[0,0,1],[0,1,0],[0,-1,0],[0,0,-1]].map(v=>Math.round(surfTo(B,[1,0,0],surfUnit([v[0]+1,v[1],v[2]])).b))")
         self.assertEqual(got, [0, 90, 270, 180])
 
+    def test_the_ground_follows_the_finger(self):
+        # drag right: what was west comes to the middle. Down: what was north
+        got = self.js("[surfSpin([1,0,0],.5,0),surfSpin([1,0,0],0,.5),surfSpin([1,0,0],0,9)]")
+        self.assertLess(got[0][1], -.4)
+        self.assertGreater(got[1][2], .4)
+        self.assertLess(got[2][2], 1)
+        self.assertGreater(got[2][0], 0)
+
+    def test_the_planets_own_line(self):
+        got = self.js("surfGround(B,{x:-704,y:-146,z:-703})")
+        self.assertAlmostEqual(got["up"], 5.6, delta=.1)
+        self.assertLess(self.js("surfTo(B,surfGround(B,{x:-704,y:-146,z:-703}).u,surfUnit([-704.2521,-146.1492,-703.6111])).km"), 1)
+        self.assertIsNone(self.js("surfGround(B,{x:-49,y:100,z:-3})"))      # the region's line
+
+    def test_rings_and_the_way_back(self):
+        self.assertEqual(self.js("surfRings(250)"), [50, 100, 150, 200])
+        self.assertEqual(self.js("[10,40,1000].map(r=>surfRings(r).length)"), [4, 3, 4])
+        got = self.js("[0,.5,1].map(f=>surfGlide([1,0,0],[0,1,0],f))")
+        self.assertAlmostEqual(got[0][0], 1)
+        self.assertAlmostEqual(got[1][0], got[1][1])
+        self.assertAlmostEqual(got[2][1], 1)
+
     def test_only_near_the_planet(self):
         self.assertIsNone(self.js("surfFix(B,{x:6.4483,y:-3.8135,z:0},1798198422)"))     # PSS Delta
         self.assertIsNone(self.js("surfFix(B,null,1798198422)"))
+
+    def test_near_the_planet(self):
+        path = json.dumps(["Nyx System", "Nyx", "Nyx I"])
+        near = lambda args: self.js("surfNear('Nyx I',%s)" % args)      # noqa: E731
+        self.assertTrue(near(path + ",true,49982,false,false"))         # a jump just ended there, no reading
+        self.assertTrue(near(path + ",false,null,false,false"))         # on foot
+        self.assertFalse(near(path + ",true,null,false,false"))         # still named after a jump to PSS Delta
+        self.assertFalse(near(path + ",true,49982,false,true"))         # a young reading says elsewhere
+        self.assertTrue(near('["Nyx System"],true,null,true,false'))    # only the reading knows
+        self.assertFalse(near('["Nyx System","Nyx","Stanton Gateway"],true,null,false,false'))
 
     def test_words(self):
         self.assertEqual(self.js("[20,34*60,75*60].map(surfIn2)"), ["NOW", "IN 34 MIN", "IN 1 H 15 MIN"])
@@ -68,6 +100,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(h.count('data-z="surf" hidden'), 2)
         self.assertEqual(h.count("function drawSurface("), 1)
         self.assertEqual(h.count("function surfOK("), 1)
+        self.assertIn("surfBody(mapView)===localAnchor?'surf':'loc'", h)
 
 
 if __name__ == "__main__":

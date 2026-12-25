@@ -1,18 +1,20 @@
-"""Warning sounds for Kestrel. The tones are made here, the words are spoken once by the PC's own Windows voice and
-kept as WAV files in CSR's folder. The tablet fetches the files, or CSR plays them on the PC."""
+"""Warning sounds for Kestrel: finished WAVs from sc_sounds.bin (tools/build_sounds.py), written to CSR's folder. The tablet
+fetches them, or CSR plays them on the PC."""
 import array
 import io
+import json
 import math
 import os
-import subprocess
+import sys
 import threading
 import time
 import wave
+import zlib
 
 RATE = 22050
-WORDS = {"pull": "Pull up!", "sink": "Sink rate."}
-CUES = ("pull", "sink", "misl", "alarm", "ready", "share")
-VERSION = "3"               # new sounds need a new number, the files are kept
+PACK = "sc_sounds.bin"
+CUES = ("pull", "sink", "misl", "alarm", "ready", "share", "w_power", "w_thrust", "w_hull")
+VERSION = "5"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()
@@ -69,67 +71,62 @@ def wav(samples):
     return b.getvalue()
 
 
-def speak(text, path):
-    """Samples of the words in the Windows voice, None when there is no voice. text is one of WORDS."""
-    if os.name != "nt":
-        return None
-    script = ("Add-Type -AssemblyName System.Speech;$s=New-Object System.Speech.Synthesis.SpeechSynthesizer;"
-              "$f=New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(%d,"
-              "[System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen,[System.Speech.AudioFormat.AudioChannel]::Mono);"
-              "$s.Rate=0;$s.Volume=100;$s.SetOutputToWaveFile($env:CSR_WAV,$f);$s.Speak($env:CSR_SAY);$s.Dispose()" % RATE)
+def _packed(cue):
+    """A cue's finished WAV from the pack, None when the pack is missing."""
+    p = os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), PACK)
     try:
-        subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script], timeout=20, check=True,
-                       env=dict(os.environ, CSR_WAV=path, CSR_SAY=text), stdout=subprocess.DEVNULL,
-                       stderr=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        with wave.open(path, "rb") as w:
-            if w.getframerate() != RATE or w.getnchannels() != 1 or w.getsampwidth() != 2:
+        with open(p, "rb") as fh:
+            if fh.read(4) != b"CSRS":
                 return None
-            a = array.array("h", w.readframes(w.getnframes()))
-    except (OSError, subprocess.SubprocessError, wave.Error, EOFError):
+            n = int.from_bytes(fh.read(4), "little")
+            at = json.loads(fh.read(n)).get(cue)
+            if not at:
+                return None
+            fh.seek(8 + n + at[0])
+            return zlib.decompress(fh.read(at[1]))
+    except (OSError, ValueError, zlib.error):
         return None
-    finally:
-        try:
-            os.remove(path)
-        except OSError:
-            pass
-    loud = [i for i, v in enumerate(a) if abs(v) > 500]
-    if not loud:
-        return None
-    a = a[max(0, loud[0] - 200):loud[-1] + 400]
-    k = 32000 / max(1, max(abs(v) for v in a))
-    return array.array("h", (int(v * k) for v in a))
 
 
-def cue_file(cue, folder, say=speak):
-    """Path of a cue's WAV, made on the first call. None for an unknown cue. Without a voice the tones are used and
-    not kept, the voice gets another try after a restart."""
+def cue_file(cue, folder):
+    """Path of a cue's WAV, written on the first call. None for an unknown cue. Without the pack it is plain tones."""
     if cue not in CUES:
         return None
     with _LOCK:
         d = os.path.join(folder, "sounds")
         path = os.path.join(d, "%s-%s.wav" % (cue, VERSION))
-        plain = os.path.join(d, "%s-tone.wav" % cue)
         if os.path.exists(path):
             return path
-        if cue in _NO_VOICE and os.path.exists(plain):
-            return plain
         os.makedirs(d, exist_ok=True)
-        body = tones(cue)
-        if cue in WORDS:
-            words = say(WORDS[cue], os.path.join(d, cue + "-voice.tmp"))
-            if words is None:
-                _NO_VOICE.add(cue)
-                path = plain
-            else:
-                body = body + words + quiet(0.05)
+        blob = _packed(cue)
+        if blob is None:
+            blob, path = wav(tones(cue)), os.path.join(d, "%s-tone.wav" % cue)
         tmp = path + ".part"
         with open(tmp, "wb") as fh:
-            fh.write(wav(body))
+            fh.write(blob)
         os.replace(tmp, path)
         return path
 
 
-_NO_VOICE = set()
+def volume_file(cue, folder, vol):
+    """The cue at vol percent for playing on the PC, winsound has no volume. One file per cue, for the last volume."""
+    src = cue_file(cue, folder)
+    if vol >= 100:
+        return src
+    path = os.path.join(folder, "sounds", "%s-pc.wav" % cue)
+    with _LOCK:
+        if _PC_VOL.get(cue) != (vol, src) or not os.path.exists(path):
+            with wave.open(src, "rb") as w:
+                a = array.array("h", w.readframes(w.getnframes()))
+            k = (vol / 100) ** 2        # the same curve as on the page
+            with open(path + ".part", "wb") as fh:
+                fh.write(wav(array.array("h", (int(v * k) for v in a))))
+            os.replace(path + ".part", path)
+            _PC_VOL[cue] = (vol, src)
+    return path
+
+
+_PC_VOL = {}
 
 
 def cue_bytes(cue, folder):
@@ -144,7 +141,7 @@ def cue_bytes(cue, folder):
 
 
 def play(body, folder):
-    """Play a cue on the PC: {"cue": name}, "stop" ends the one playing. {"ok", "status"}."""
+    """Play a cue on the PC: {"cue": name, "vol": 10-100}, "stop" ends the one playing. {"ok", "status"}."""
     cue = body.get("cue") if isinstance(body, dict) else None
     if cue != "stop" and cue not in CUES:
         return {"ok": False, "status": "NOT_ALLOWED"}
@@ -161,7 +158,10 @@ def play(body, folder):
             if now - _LAST[0] < PLAY_GAP_S:
                 return {"ok": False, "status": "RATE_LIMITED"}
             _LAST[0] = now
-            winsound.PlaySound(cue_file(cue, folder), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            vol = body.get("vol")
+            vol = max(10, min(100, vol)) if isinstance(vol, int) and not isinstance(vol, bool) else 100
+            winsound.PlaySound(None, 0)     # the file may be playing, Windows keeps it open
+            winsound.PlaySound(volume_file(cue, folder, vol), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         except (RuntimeError, OSError):
             return {"ok": False, "status": "NO_SOUND"}
     return {"ok": True, "status": "OK"}
