@@ -127,6 +127,10 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 
 ## [Unreleased]
 
+### Added
+- **Shield sides and recent hits in combat view.** A bar for each side, and the last hits with the side, the loss and
+  how long ago. Ships with one bubble shield get the hits.
+
 ### Changed
 - **Arrows on the speed card in quantum.** Green up while speeding up, amber down while braking, two bars in cruise.
   They no longer flicker between stages, and a jump no longer starts with DECELERATING.

@@ -606,7 +606,7 @@ function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||
  const w=MODEL.weapons||[];const rd=w.filter(x=>x[2]&&x[3]).length;const gh=w.length?`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:18px;color:${rd===w.length?K2C.g:rd?K2C.a:K2C.r}">${rd}/${w.length}</b>`:'';if(K2.last.guns!==gh){K2.last.guns=gh;el._f.guns.innerHTML=gh}
  const sh=$('#k2sh');if(sh){const S=MODEL.shields||{},off=holoNavOff(),tot=k2Shield();let s;
   if(NOSH())s='';else if(off||k2GenOff())s=`<span class="lb">${ic('i-shield','ic')}SHIELDS</span><span class="off">OFF · ${off?'NAV MODE':'GENERATOR OFF'}</span>`;
-  else{const sl=k2lv(tot,50,15,'c'),fc=S.faces&&S.faces.length>1?'F '+S.faces.map(v=>v==null?'—':Math.round(v)).join(' · '):'ONE FACE',gen=(K2.sysRes&&K2.sysRes.groups||[]).some(g=>/shield/.test(g));
+  else{const sl=k2lv(tot,50,15,'c'),fc=app.classList.contains('cview')?'':S.faces&&S.faces.length>1?'F '+S.faces.map(v=>v==null?'—':Math.round(v)).join(' · '):'ONE FACE',gen=(K2.sysRes&&K2.sysRes.groups||[]).some(g=>/shield/.test(g));
    s=`<span class="lb">${ic('i-shield','ic')}SHIELDS</span><span class="fc">${gen?`<span class="tag">${ic('i-power','ic')}GENERATOR OFF</span>`:fc}</span><span class="n" style="color:${sl==='m'?'var(--mute)':K2C[sl]}">${tot==null?'—':Math.round(tot)+'%'}</span>`}
   if(K2.last.sh!==s){K2.last.sh=s;sh.innerHTML=s}}}
 function k2M(){return String(MODEL.flight.master||'').toUpperCase()}
