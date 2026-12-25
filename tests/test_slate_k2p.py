@@ -75,6 +75,15 @@ class PageLogicTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
+    def test_region_names(self):
+        # Asia and Australia share the first two letters. All but usw2 are from real logs
+        import sc_stats
+        ids = ["pub_ape1a_13459838_010", "pub_apse2a_13459838_010", "pub_euw1b_1_050", "pub_use1b_1_001", "pub_usw2a_1_001", "pub_sae1a_1_001"]
+        self.assertEqual(self.js("return %s.map(K.netRegion)" % json.dumps(ids)), ["ASIA", "AUSTRALIA", "EUROPE", "US EAST", "US WEST", "SAE1"])
+        self.assertIsNone(self.js("return K.netRegion(null)"))
+        for code, name in sc_stats.REGION_NAMES.items():
+            self.assertEqual(self.js("return K.netRegion('pub_%sa_1_1')" % code), name.upper())
+
     def test_cold_is_main_power_or_engines_off(self):
         got = self.js("const all={powerplants:true,engines:true};return [K.pgCold(true,all),K.pgCold(true,{powerplants:true}),"
                       "K.pgCold(true,{engines:true}),K.pgCold(true,{}),K.pgCold(false,{}),"

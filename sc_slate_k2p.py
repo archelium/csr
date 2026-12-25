@@ -32,7 +32,13 @@ function pgPath(a, n, w, h, lo, hi) {
   }
   return d;
 }
-if (typeof module !== 'undefined') module.exports = {pgCold, pgHold, pgSend, pgPath};
+/* pub_apse2a_13459838_010 -> AUSTRALIA. The same names as CSR's region stats, a new code stays as the game writes it */
+const NET_REGION = {use1: 'US EAST', usw2: 'US WEST', euw1: 'EUROPE', ape1: 'ASIA', apse2: 'AUSTRALIA'};
+function netRegion(shard) {
+  const m = /^[a-z]+_([a-z]+\d+)[a-z]?_/.exec(shard || '');
+  return m ? NET_REGION[m[1]] || m[1].toUpperCase() : null;
+}
+if (typeof module !== 'undefined') module.exports = {netRegion, pgCold, pgHold, pgSend, pgPath};
 """
 
 K2P_CSS = r"""
@@ -267,7 +273,7 @@ k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p)return;p.classLis
  const P=col('p'),F=col('f'),T=col('t'),S=col('s'),V=col('v'),G=col('g'),ng=num(G),np=num(P),nf=num(F),nt=num(T),ns=num(S),vm=N.vramMax;
  const lo=a=>a.length?Math.round(Math.min(...a)):'—',hi=a=>a.length?Math.round(Math.max(...a)):'—';
  const V1=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},cl=k=>k==='ok'||!k?'':k,L=(MODEL.log||{}).server||{},sh=N.shard||L.shard,sm=/^pub_([a-z]{2})[a-z0-9]*_\d+_(\d+)$/.exec(sh||''),nm=shardName(),
-  /* eu and us are plain, the other codes stay as the game writes them */rg=sm?`${{eu:'EU',us:'US'}[sm[1]]||sm[1].toUpperCase()} · SHARD ${sm[2]}`:'',big=nm||rg||'SERVER UNKNOWN',lost=N.loss==null?'':`<span${N.loss>=1?` style="color:${N.loss>=5?'#ff5468':'#ffb347'}"`:''}>LOST ${N.loss.toFixed(1)} %</span>`;
+  rg=sm?`${netRegion(sh)} · SHARD ${sm[2]}`:'',big=nm||rg||'SERVER UNKNOWN',lost=N.loss==null?'':`<span${N.loss>=1?` style="color:${N.loss>=5?'#ff5468':'#ffb347'}"`:''}>LOST ${N.loss.toFixed(1)} %</span>`;
  p.innerHTML=`<div class="ph1"><span class="lb">${ic('i-ping','ic')}PERFORMANCE</span><span class="st ${cl(V1.cls)}">${V1.txt}</span></div>
   <div class="sv"><b>${esc(big)}</b>${nm&&rg?`<i>${rg}</i>`:''}${L.pop?`<i class="pp">${L.pop.shard} PLAYERS · ${L.pop.srv} ON THIS SERVER · ${ageTxt(L.pop.age)}</i>`:''}<small>${esc([sh,L.addr?L.addr+(L.port?':'+L.port:''):null].filter(Boolean).join(' · '))||'—'}</small></div>${afkRow()}
   <div class="ch2">${ch('PING',f0(N.ping),'ms',P,0,Math.max(100,...np)*1.15,'#5bd1e6',(np.length?`LOW ${lo(np)} · HIGH ${hi(np)} MS · 2 MIN`:'')+(lost?' · '+lost:''),1,cl(V1.link))}
