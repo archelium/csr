@@ -127,6 +127,10 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 
 ## [Unreleased]
 
+### Changed
+- **Arrows on the speed card in quantum.** Green up while speeding up, amber down while braking, two bars in cruise.
+  They no longer flicker between stages, and a jump no longer starts with DECELERATING.
+
 ### Fixed
 - **Joined parties showed NO PARTY.** The log names nobody who is already in a party. Kestrel now lists who invited you
   and how many more are near you.
