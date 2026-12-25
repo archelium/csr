@@ -54,6 +54,14 @@ class SurfTests(unittest.TestCase):
         got = self.js("[[0,0,1],[0,1,0],[0,-1,0],[0,0,-1]].map(v=>Math.round(surfTo(B,[1,0,0],surfUnit([v[0]+1,v[1],v[2]])).b))")
         self.assertEqual(got, [0, 90, 270, 180])
 
+    def test_the_ground_follows_the_finger(self):
+        # drag right: what was west comes to the middle. Down: what was north
+        got = self.js("[surfSpin([1,0,0],.5,0),surfSpin([1,0,0],0,.5),surfSpin([1,0,0],0,9)]")
+        self.assertLess(got[0][1], -.4)
+        self.assertGreater(got[1][2], .4)
+        self.assertLess(got[2][2], 1)
+        self.assertGreater(got[2][0], 0)
+
     def test_only_near_the_planet(self):
         self.assertIsNone(self.js("surfFix(B,{x:6.4483,y:-3.8135,z:0},1798198422)"))     # PSS Delta
         self.assertIsNone(self.js("surfFix(B,null,1798198422)"))
