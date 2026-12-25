@@ -13901,7 +13901,8 @@ function kestrelRender(st){
   body.innerHTML=`<div class="kqr"><div class="kcode">${ph.qr_svg||''}</div>
       <ol class="ksteps"><li>Connect your tablet or phone to the same Wi-Fi as this PC.</li>
         <li>Scan the code with its camera, or open the link.</li>
-        <li>Add it to the home screen for a full-screen slate.</li></ol></div>
+        <li>Add it to the home screen for a full-screen slate.</li>
+        <li>On an iPad or iPhone, tap Kestrel once. The screen then stays on.</li></ol></div>
     <div class="kurl"><code id="kUrl">${esc(ph.url)}</code><button class="mbtn ghost tlmbtn" id="kCopy">Copy link</button>
       <button class="mbtn ghost tlmbtn" id="kNew" title="Old links and devices stop working">New link</button></div>
     <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>${rec}`;
