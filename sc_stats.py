@@ -1238,6 +1238,7 @@ def live_payload(live, sv=None):
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["afk"] = _AFK.status() if _AFK else None
+    data["app"] = CSR_VERSION            # an open page is older after an update: it offers to reload
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
@@ -14646,7 +14647,7 @@ def ONBOARD_HTML():
 
 def LIVE_HTML():
     """The Kestrel K-7 slate (sc_slate) with the fonts filled in."""
-    return sc_slate.slate_html().replace(
+    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION).replace(
         "/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
 
 

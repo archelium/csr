@@ -130,10 +130,17 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 ## [Unreleased]
 
 ### Added
+- **Jump board in NAV.** In space without a target the card under SPEED shows the nearest place and where you can jump to,
+  with distance, time and quantum fuel. Contract destinations come first. QT RANGE is how far your fuel gets you.
+- **FRONT SHIELD card.** A side of the shield that is nearly gone gets its own alert, the total can still look fine.
+- **HULL card while it drops fast,** at any percentage, with the seconds left at that rate.
+- **NEW VERSION, TAP TO RELOAD** when CSR was updated while the page stayed open. Works from the next update on.
 - **Turn and zoom Nyx I.** Drag the planet in WHOLE PLANET, pinch or use the keys to zoom, also in AROUND YOU. It goes
   back to you 8 seconds after the last touch.
 
 ### Changed
+- **SYSTEMS card names what broke:** POWER PLANT OUT, NO ENGINES, FALLING. It said 5 DOWN.
+- **No compass in space.** The heading the game sends there means nothing.
 - **PERFORMANCE names the server's region.** Asia and Australia both showed as AP. Now ASIA, AUSTRALIA, EUROPE, US EAST
   and US WEST.
 - **The map opens SURFACE when you arrive at Nyx I or orbit it.** It waited for a position reading before.
