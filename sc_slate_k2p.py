@@ -115,7 +115,7 @@ K2P_CSS = r"""
 #k2netpop .ph1{display:flex;justify-content:space-between;align-items:center}
 #k2netpop .st{font-size:11px;letter-spacing:.1em;color:#5be69a}#k2netpop .st.warn{color:#ffb347}#k2netpop .st.bad{color:#ff5468}
 #k2netpop .sv{margin-top:8px;padding:8px 10px;border:1px solid #1d4351;background:#07171e}
-#k2netpop .sv b{display:block;font-size:19px;line-height:22px;letter-spacing:.04em;color:var(--hi);overflow-wrap:anywhere}
+#k2netpop .sv b{display:block;font-size:19px;line-height:22px;letter-spacing:.04em;color:var(--hi);white-space:nowrap;overflow:hidden}
 #k2netpop .sv i{display:block;font-style:normal;font-size:12px;line-height:16px;letter-spacing:.1em;color:var(--c)}
 #k2netpop .sv small{display:block;margin-top:3px;font-size:10px;line-height:14px;letter-spacing:.04em;color:var(--mute);overflow-wrap:anywhere}
 #k2netpop .af{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -259,4 +259,6 @@ k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p)return;p.classLis
   <div class="ch2">${ch('PING',f0(N.ping),'ms',P,0,Math.max(100,...np)*1.15,'#5bd1e6',(np.length?`LOW ${lo(np)} · HIGH ${hi(np)} MS · 2 MIN`:'')+(lost?' · '+lost:''),1,cl(V1.link))}
   ${ch('SERVER FPS',f0(N.sfps),'',S,0,Math.max(30,...ns),'#ffb347',ns.length?`LOW ${lo(ns)}`:'',0,cl(V1.srv))}${ch('YOUR FPS',f0(N.fps),'',F,0,Math.max(60,...nf),'#5be69a',nf.length?`LOW ${lo(nf)}`:'')}
   ${ch('FRAME TIME',N.fps?f0(1000/N.fps):'—','ms',T,0,Math.max(40,...nt),'#5bd1e6',nt.length?`HIGH ${hi(nt)} MS`:'')}${N.vram==null?/* the game has a video memory field and leaves it empty (5.0.205). GPU time says what slows a frame */ch('GPU TIME',N.gpu==null?'—':N.gpu.toFixed(1),'ms',G,0,Math.max(20,...ng),'#9d8cff',ng.length?`HIGH ${hi(ng)} MS`:''):ch('VIDEO MEMORY',N.vram==null?'—':(N.vram/1024).toFixed(1),vm?'/ '+Math.round(vm/1024)+' GB':'GB',V,0,vm||Math.max(1,...num(V)),'#9d8cff',vm&&N.vram!=null?`${Math.round(N.vram/vm*100)} % USED`:'')}</div>`})(k2NetPop);
+/* the server name stays on one line: a long one gets smaller */
+k2NetPop=(o=>()=>{o();const b=$('#k2netpop .sv b');if(b&&b.scrollWidth>b.clientWidth)b.style.fontSize=Math.floor(190*b.clientWidth/b.scrollWidth)/10+'px'})(k2NetPop);
 """
