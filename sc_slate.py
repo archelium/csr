@@ -1110,7 +1110,9 @@ main{overflow-x:hidden}
 .bell.scr.wait .led{background:#ffb347!important;box-shadow:0 0 6px #ffb347!important}
 .bell.scr.on{color:var(--g)}.bell.scr.on .led{background:var(--g);box-shadow:0 0 6px var(--g)}
 /* Home Screen app with a translucent status bar: keep clear of the notch and home bar */
-@supports (margin:env(safe-area-inset-top)){#app{margin:var(--sat,env(safe-area-inset-top)) env(safe-area-inset-right) var(--sab,env(safe-area-inset-bottom)) env(safe-area-inset-left);bottom:calc(-1*var(--gap,0px))}}
+@supports (margin:env(safe-area-inset-top)){#app.phone{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+/* the slate as a pad: rounded edges in a dark frame. The iPad's clock sits in the frame's top */
+#app:not(.phone){margin:7px 8px 8px;margin-top:var(--sat,max(7px,env(safe-area-inset-top,0px)));padding:12px 14px 14px;border-radius:26px;box-shadow:0 0 0 1px #05080a,0 0 0 2px #33434b,0 0 0 3px #0b1216,inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.6)}
 /* ===== session tiles ===== */
 .stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #app:not(.phone) .stiles.sessgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
@@ -1240,7 +1242,7 @@ main{overflow-x:hidden}
 #app{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='300'><g stroke='%23ffffff' stroke-linecap='round' fill='none'><path d='M40 60 l38 -6' stroke-opacity='.05'/><path d='M300 40 l22 9' stroke-opacity='.04'/><path d='M120 240 l50 -3' stroke-opacity='.035'/><path d='M360 210 l-18 14' stroke-opacity='.05'/><path d='M200 120 l9 2' stroke-opacity='.06'/><path d='M60 180 q20 -4 34 2' stroke-opacity='.03'/></g></svg>"),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),radial-gradient(ellipse at 30% 0%,#20292e 0,#141a1d 55%,#0d1113 100%)}
 #app.tablet{border:1px solid #2d363b!important;box-shadow:0 0 0 9px #0a0d0e,0 0 0 10px #262e32,0 24px 70px #000,inset 0 1px 0 rgba(255,255,255,.06)!important;border-radius:22px!important}
 #app.phone{border-radius:26px}
-body{background:#07090a!important}
+body{background:#040607!important}
 .panel,.threat,.phrow,.phglance,.phmap,.phdmg,#bellPanel{clip-path:none!important}
 .panel,.phglance,.phrow,.phmap,.phdmg{position:relative;border:1px solid #000!important;border-radius:3px;background:radial-gradient(ellipse at 50% 0%,#082029 0,#04121a 70%)!important;
  box-shadow:0 0 0 4px #1b2327,0 0 0 5px #3c474d,0 3px 8px 3px rgba(0,0,0,.5),inset 0 0 22px rgba(0,0,0,.7),inset 0 0 0 1px rgba(91,209,230,.08)!important}
@@ -2317,7 +2319,7 @@ function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='bl
  return `<button class="bell scr ${SCR.on?'on':''}${SCR.on&&SCR.how==='blocked'?' wait':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
 function scrSync(){const b=$('#scrBtn');if(b)b.outerHTML=scrHtml()}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
-function fsCan(){const e=document.documentElement;return !(WAKE_TAP&&(STANDALONE||appGap()))&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
+function fsCan(){const e=document.documentElement;return !(WAKE_TAP&&isApp())&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
 function fsGo(){const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||fsEl()||!fsCan())return;try{const r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function fsExit(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(!fsEl()||!f)return;try{const r=f.call(document);if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function scrVideo(){if(!SCR.vid){const v=WAKE_TAP?wakeVideo():document.createElement('video');
@@ -2347,15 +2349,11 @@ document.addEventListener('click',e=>{if(e.target.closest('#scrBtn')){e.stopProp
 // the wake lock drops and the video pauses while the tab is hidden: pick it back up on return
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid)SCR.vid.pause();return}if(SCR.on&&!SCR.lock)scrHold().then(scrSync)});
 ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,scrSync));
-/* use the whole screen of an iPad. Fullscreen: no safe margins, iPadOS lays its close button over the top for 4 s after
-   every touch and would push the page down for it. Home Screen app: from under the clock to the bottom edge. The bezel is
-   painted behind it all. An iPad doesn't always say it runs as an app: a page that lacks just the clock's height is one */
-/* the height a fixed element really gets, innerHeight can already be the full one */
-function fixH(){const p=document.createElement('div');p.style.cssText='position:fixed;top:0;bottom:0;width:1px;visibility:hidden';document.body.appendChild(p);const h=p.offsetHeight;p.remove();return h||innerHeight}
-function appGap(){return fsEl()?0:webGap(innerWidth,fixH(),screen.width,screen.height)}
-function edgeFill(){const s=getComputedStyle(app),b=document.body.style,r=document.documentElement,fs=!!fsEl(),g=appGap(),set=(k,v)=>v==null?r.style.removeProperty(k):r.style.setProperty(k,v);
- b.setProperty('background',s.background,'important');set('--sat',fs?'0px':null);set('--sab',phone&&!fs?null:'0px');set('--gap',g+'px');r.style.height=b.height=g?fixH()+g+'px':''}
-if(WAKE_TAP){edgeFill();addEventListener('resize',edgeFill);['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,edgeFill));setTimeout(edgeFill,1500)}
+/* fullscreen on an iPad: the clock comes back for 4 s after every touch, the frame keeps its strip free all the time */
+function edgeFill(){const s=document.documentElement.style;if(fsEl())s.setProperty('--sat','32px');else s.removeProperty('--sat');layout()}
+/* a Home Screen app doesn't always say so. Safari's own bars take 100 px and more, the clock only 32 */
+function isApp(){return STANDALONE||!fsEl()&&webGap(innerWidth,innerHeight,screen.width,screen.height)>0}
+if(WAKE_TAP)['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,edgeFill));
 // the slate is meant to stay up: keep the screen on from the start unless it was switched off
 (function(){let off=false;try{off=localStorage.getItem('csr.awake')==='0'}catch(x){}
  if(off)return;SCR.on=true;scrHold().then(scrSync);
@@ -2468,8 +2466,8 @@ function layout(){
  if(phone){delete app.dataset.ds;app.style.setProperty('--s','1');app.style.setProperty('--pw',innerWidth+'px');app.style.setProperty('--ph',innerHeight+'px');app.style.marginTop='0';
   app.classList.toggle('phshort',innerHeight/innerWidth<1.9);app.classList.toggle('phnarrow',innerWidth<=360);app.classList.toggle('phtall',innerHeight/innerWidth>=2.15)}
  else{delete app.dataset.ds;app.style.removeProperty('--s');app.style.marginTop='';
-  const ds=Math.min(1,innerWidth/(port?TMIN[1]:TMIN[0]),innerHeight/(port?TMIN[0]:TMIN[1]));
-  if(ds<1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(innerWidth/ds)+'px',height:Math.round(innerHeight/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
+  const W=app.offsetWidth,H=app.offsetHeight,ds=Math.min(1,W/(port?TMIN[1]:TMIN[0]),H/(port?TMIN[0]:TMIN[1]));     // inside the frame
+  if(ds<1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
  if(typeof phoneRender==='function')phoneRender();
  if(typeof trimRail==='function')trimRail();
  if(typeof trimDist==='function')trimDist();
@@ -3889,8 +3887,8 @@ def slate_html():
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
-            '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
-            '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#050d12">'
+            '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
+            '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
             + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
                 SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + SLATE_MAP_MODEL_JS

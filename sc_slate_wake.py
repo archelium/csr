@@ -63,8 +63,8 @@ WAKE_MP4 = (
 WAKE_JS = "const KA_SND='data:video/mp4;base64," + WAKE_MP4 + "';" + r"""
 /* only Safari needs the tap. A video with sound would stop the music on Android. */
 const WAKE_TAP='standalone' in navigator||'audioSession' in navigator;
-/* Home Screen app: iPadOS counts the page without the status bar's height (938 of 970) and leaves that strip empty at the
-   bottom. The pixels missing, from the screen's shape. 0 when it's something else, like Split View. */
+/* the pixels a page lacks to the whole screen when that's only the clock's strip (938 of 970). 0 when it's something else,
+   like Safari's bars or Split View */
 function webGap(iw,ih,sw,sh){const a=Math.max(sw,sh),b=Math.min(sw,sh),full=Math.round(iw>ih?iw*b/a:iw*a/b),d=full-ih;return d>0&&d<=60?d:0}
 function wakeVideo(){const v=document.createElement('video');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.disableRemotePlayback=true;v.disablePictureInPicture=true;
  v.src=KA_SND;v.addEventListener('timeupdate',()=>{if(v.currentTime>8)v.currentTime=.1});return v}

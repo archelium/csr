@@ -58,13 +58,10 @@ class ScreenKeyTests(unittest.TestCase):
         self.assertEqual(r2, {"a": True, "b": False, "c": True})     # 938: the app, though it says it isn't
         self.assertEqual(r["g"], [32, 32, 31, 0, 0, 0])      # iPad M4 11 inch: across, upright, full already, Split View, Safari
 
-    def test_margins_by_mode(self):
-        r = self.run_js("""const st={};document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};
-          const see=(h,f)=>{innerHeight=h;fs=f;edgeFill();return [st['--sat']||'',st['--sab']||'',st['--gap']]};
-          out.safari=see(838,null);out.full=see(970,{});out.app=see(938,null);out.back=see(838,null);
-          const mk=document.createElement;document.createElement=t=>Object.assign(mk(t),{offsetHeight:938});out.odd=see(970,null)""")
-        self.assertEqual(r, {"safari": ["", "0px", "0px"], "full": ["0px", "0px", "0px"], "app": ["", "0px", "32px"], "back": ["", "0px", "0px"],
-                             "odd": ["", "0px", "32px"]})      # the page says 970, a fixed element gets 938
+    def test_the_clock_strip_stays_free_in_fullscreen(self):
+        r = self.run_js("""const st={};let n=0;document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};globalThis.layout=()=>{n++};
+          const see=f=>{fs=f;edgeFill();return st['--sat']||''};out.v=[see(null),see({}),see(null),n]""")
+        self.assertEqual(r["v"], ["", "32px", "", 3])
 
     def test_home_screen_app_never_goes_fullscreen(self):
         r = self.run_js("out.can=fsCan()")
