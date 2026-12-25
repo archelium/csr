@@ -131,7 +131,11 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 
 ## [Unreleased]
 
+### Changed
+- **Your marker on the Nyx I map moves smoothly while you fly.** Speed and heading fill the seconds between two position readings.
+
 ### Fixed
+- **Injuries treated in a med bed** stayed on your figure.
 - **Places on the Nyx I map with old names.** Places from PTU and Tech Preview logs were mixed in, many spots had two names.
 
 ## [2.0.0-beta.24] — 2026-12-25

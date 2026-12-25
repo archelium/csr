@@ -62,6 +62,37 @@ function surfGround(B, p) {
   const r = Math.hypot(p.x, p.y, p.z);
   return r > B.r * 1.35 || r < B.r * .9 ? null : {u: surfUnit([p.x, p.y, p.z]), up: r - B.r};
 }
+/* you between two readings. S: {fix, prev: {u, t}, path: [[t, east, north] in km], u, ok}. fix: the newest reading {u, t}, v: {gs: ground speed
+   m/s, h: heading} or null, t: now, seconds. Speed and heading only count once they agree with the way between two readings at least 3 km
+   apart: flying sideways or a wrong heading shows itself there. Returns S, S.u is where to draw you */
+function surfTrack(S, B, fix, v, t) {
+  S = S || {fix: null, prev: null, path: [], u: null, ok: false, t: null};
+  const P = S.path, last = P[P.length - 1] || [t, 0, 0], dt = S.t == null ? 0 : t - S.t;
+  S.t = t;
+  if (!v || dt < 0 || dt > 5) { S.path = [[t, 0, 0]]; S.ok = false; S.prev = null; if (fix) { S.fix = fix; S.u = fix.u; } return S; }
+  P.push([t, last[1] + v.gs * dt / 1000 * Math.sin(v.h * SRAD), last[2] + v.gs * dt / 1000 * Math.cos(v.h * SRAD)]);
+  while (P.length > 2 && P[1][0] < t - 120) P.shift();
+  const at = x => { for (let i = P.length - 1; i > 0; i--) if (P[i - 1][0] <= x) { const a = P[i - 1], b = P[i], f = Math.min(1, (x - a[0]) / Math.max(1e-6, b[0] - a[0])); return [a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; } return null; };
+  const go = (u, e, n) => { const A = surfAxes(u); return surfUnit([0, 1, 2].map(i => u[i] + (A.e[i] * e + A.n[i] * n) / B.r)); };
+  if (fix && (!S.fix || fix.t > S.fix.t)) {
+    const was = S.prev || S.fix, a = was && at(was.t), b = at(fix.t);
+    if (a && b) {
+      const w = surfTo(B, was.u, fix.u), e = b[0] - a[0], n = b[1] - a[1], km = Math.hypot(e, n);
+      if (Math.max(w.km, km) >= 3) {
+        const off = Math.hypot(w.km * Math.sin(w.b * SRAD) - e, w.km * Math.cos(w.b * SRAD) - n);
+        S.ok = off <= Math.max(2.5, km * .35); S.prev = fix;
+      } else S.prev = was;
+    } else S.prev = fix;
+    S.fix = fix;
+  }
+  if (!S.fix) return S;
+  const b = at(S.fix.t), now = P[P.length - 1];
+  if (!S.ok || !b || t - S.fix.t > 45) { S.u = S.fix.u; return S; }
+  const want = go(S.fix.u, now[1] - b[0], now[2] - b[1]), d = P[P.length - 2] || now, own = S.u && go(S.u, now[1] - d[1], now[2] - d[2]);
+  /* a reading is right to a kilometre: ease towards it, take it at once when it is far off */
+  S.u = own && surfTo(B, own, want).km < 6 ? surfGlide(own, want, Math.min(1, dt * .25)) : want;
+  return S;
+}
 /* rings for a view of so many km: about five round steps */
 function surfRings(range) {
   const st = [2, 5, 10, 20, 50, 100, 200, 500].find(v => range / v <= 5.5) || 500, o = [];
@@ -88,7 +119,7 @@ function surfNight(u, S, x, y, R) {
   for (let i = 0; i <= 24; i++) { const q = (-90 + i * 7.5) * SRAD; at(-sz * Math.cos(q), Math.sin(q)); }
   return 'M' + P.join('L') + 'Z';
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin, surfNear, surfGround, surfRings, surfGlide});
+if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin, surfNear, surfGround, surfRings, surfGlide, surfTrack});
 """
 
 SURF_JS = r"""
@@ -101,7 +132,12 @@ function surfBody(s){return Object.keys(SURF_SUN).find(n=>SURF_SUN[n].sys===s)||
 function surfNow(){return Date.now()/1000+(SFOFF||0)}
 /* the newest of two readings: the star system's line, or the planet's own while the stream says you're there */
 function surfYou(s){const pn=surfBody(s),V=(MODEL.log||{}).server||{},q=V.pos,p=V.ground&&(MODEL.placePath||[]).includes(pn)?V.ground:null,n=p&&(!q||p.t>q.t)?p:q;if(!pn||!n||HERE.sys!==s)return null;
- if(n!==surfYou.q){surfYou.q=n;SFOFF=n.t+n.age-Date.now()/1000}const f=n===p?surfGround(SURF_SUN[pn],p):surfFix(SURF_SUN[pn],q,q.t);return f&&Object.assign(f,{age:Math.max(0,surfNow()-n.t)})}
+ if(n!==surfYou.q){surfYou.q=n;SFOFF=n.t+n.age-Date.now()/1000}const f=n===p?surfGround(SURF_SUN[pn],p):surfFix(SURF_SUN[pn],q,q.t);if(!f)return f;const T=surfYou.T;if(T&&T.ok&&T.u&&T.fix&&T.fix.q===n)f.u=T.u;return Object.assign(f,{age:Math.max(0,surfNow()-n.t)})}
+/* between two readings the ship's speed and heading move you */
+function surfDrive(){const s=HERE&&HERE.sys,pn=s&&surfBody(s),F=MODEL.flight||{};if(!pn||!MODEL.live||seat!=='pilot'||F.speed==null||F.heading==null||(F.quantum||{}).state==='traveling'){surfYou.T=null;return}
+ const T=surfYou.T;if(T)surfYou.T=null;const y=surfYou(s),n=surfYou.q;surfYou.T=T;if(!y||y.age>120){surfYou.T=null;return}
+ surfYou.T=surfTrack(T,SURF_SUN[pn],T&&T.fix&&T.fix.q===n?T.fix:{u:y.u,t:n.t,q:n},{gs:Math.sqrt(Math.max(0,F.speed*F.speed-(F.vsi||0)*(F.vsi||0))),h:F.heading},surfNow())}
+setInterval(surfDrive,500);
 function surfOK(s){const pn=surfBody(s);return !!pn&&surfPts(pn).some(p=>p[5])}
 /* follow to SURFACE when you arrive, orbit or land */
 function surfFollow(s,path){if(!surfOK(s))return false;const y=surfYou(s),q=((MODEL.log||{}).server||{}).pos,young=!!(y||q)&&(y?y.age:surfNow()-q.t)<120;return surfNear(surfBody(s),path,!!MODEL.ship,(MODEL.flight||{}).alt,!!y&&young,!y&&young)}
