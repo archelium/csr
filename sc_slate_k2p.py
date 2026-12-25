@@ -241,9 +241,9 @@ function pgJump(){const a=$('#k2f .k2alt');if(!a)return;let b=a.querySelector('.
 const PGN=[];
 setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,t:N.fps?1000/N.fps:null,s:N.sfps,v:N.vram,m:N.vramMax,g:N.gpu}:null);if(PGN.length>240)PGN.shift()},500);
 /* anti-AFK (sc_afk): the timer runs in CSR, this is its switch */
-function afkRow(){const A=MODEL.afk;if(!A)return '';const m=v=>Math.max(1,Math.round(v/60)),
-  t=!A.on?`OPENS MOBIGLAS AFTER ${m(A.after)} MIN AWAY`:A.err?(A.err==='ACTIONS_OFF'?'TURN ON GAME TELEMETRY ACTIONS IN THE GAME':'NOT TAKEN BY THE GAME · RETRYING'):A.n?`ACTIVE · LAST ${A.ago<60?'NOW':m(A.ago)+' MIN AGO'}`:A.away>=60?`AWAY ${m(A.away)} MIN · STARTS AT ${m(A.after)}`:'STANDBY · YOU ARE AT THE CONTROLS';
- return `<div class="af"><button type="button" data-afk="1" class="${A.on?'on':''}">ANTI-AFK ${A.on?'ON':'OFF'}</button><span class="${A.on&&A.err?'bad':''}">${t}</span></div>`}
+function afkRow(){const A=MODEL.afk;if(!A)return '';
+ const t=!A.on||!A.err?'':A.err==='ACTIONS_OFF'?'TURN ON GAME TELEMETRY ACTIONS IN THE GAME':'NOT TAKEN BY THE GAME · RETRYING';
+ return `<div class="af"><button type="button" data-afk="1" class="${A.on?'on':''}">ANTI-AFK ${A.on?'ON':'OFF'}</button>${t?`<span class="bad">${t}</span>`:''}</div>`}
 /* the popup is redrawn while open, a click could miss its button: react to the touch itself */
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#k2netpop [data-afk]');if(!b||!MODEL.afk)return;e.preventDefault();const on=!MODEL.afk.on;
  fetch(api('/api/telemetry/afk'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({on})}).then(r=>r.json()).then(r=>{if(r.ok){MODEL.afk=r.afk;k2NetPop()}else toast('i-bell','tip','ANTI-AFK NOT SAVED',true)}).catch(()=>toast('i-bell','tip','ANTI-AFK NOT SAVED',true))},true);
