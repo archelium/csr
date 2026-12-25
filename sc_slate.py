@@ -2483,6 +2483,9 @@ function itemName(c){const N=MODEL.names||{},k=String(c).toLowerCase();if(N[k]||
  const m=/undersuit(?!_helmet)|helmet|backpack|core|arms|legs|sniper|rifle|smg|lmg|shotgun|pistol|knife|gren|mag\b|multitool/.exec(k);return 'Unknown '+({core:'core armor',arms:'arm armor',legs:'leg armor',gren:'grenade',mag:'magazine',smg:'SMG',lmg:'LMG',multitool:'multi-tool'}[m&&m[0]]||m&&m[0]||'item')}
 /* helmet from the loadout: true, false, or null without any loadout (no log yet) */
 function helmState(){const L=LIVESET();return L.helmet?true:L.undersuit||L.core||L.arms||L.legs?false:null}
+/* pens by what they are: any pen fits any pen slot, a MedPen can sit in one called oxyPen */
+function pens(lo){const k=Object.keys(lo);if(!k.length)return {med:null,oxy:null,pen:null};const v=k.filter(x=>/^(med|oxy)Pen_attach_\d+$/.test(x)&&lo[x]&&lo[x]!=='Default').map(x=>String(lo[x]).toLowerCase()),
+ med=v.filter(c=>/consumable_healing/.test(c)).length,oxy=v.filter(c=>/consumable_oxygen/.test(c)).length;return {med,oxy,pen:v.length-med-oxy}}
 function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];return c&&c!=='Default'?c:null},
  slots=re=>{const k=Object.keys(lo);return k.length?k.filter(x=>re.test(x)&&g(x)).length:null};
  const w={};[['Primary','wep_stocked_3'],['Secondary','wep_stocked_2']].forEach(([n,k])=>{const c=g(k);if(c)w[n]=[itemName(c),'']}); /* the game's own port names */
@@ -2491,7 +2494,7 @@ function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];retu
  return {label:pcs.length?(br.every(b=>b===br[0])?br[0]+' set':'mixed armor'):'',helmet:g('Armor_Helmet'),core:g('Armor_Torso'),arms:g('Armor_Arms'),legs:g('Armor_Legs'),
   undersuit:g('Armor_Undersuit'),backpack:g('backpack'),w,
   hand:g('weapon_attach_hand_right')?[itemName(g('weapon_attach_hand_right')),'right hand']:g('weapon_attach_hand_left')?[itemName(g('weapon_attach_hand_left')),'left hand']:null,
-  mag:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),med:slots(/^medPen_attach_\d+$/),oxy:slots(/^oxyPen_attach_\d+$/),util:slots(/^utility_attach_\d+$/)}}
+  mag:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),...pens(lo),util:slots(/^utility_attach_\d+$/)}}
 let outT=null;
 /* ratings come from the game files, sent by CSR for what you wear. The table adds the slots of a few sets */
 const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],r[6]||{},r[7]||[],null,r[8]==null?null:r[8]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
@@ -2501,7 +2504,7 @@ function gearSlots(){const L=LIVESET(), core=G(L.core), legs=G(L.legs), us=G(L.u
  const gw=[...cw];(bp?bp[9]:[]).forEach(w=>{if(!gw.some(x=>x[0]===w[0]))gw.push(w)});
  const weap=gw.sort((x,y)=>(x[0]==='Primary'?0:1)-(y[0]==='Primary'?0:1)).map(w=>[w[0]||'Weapon',w[1]]).concat(lp.side||L.w.Sidearm?[['Sidearm',lp.side?1:null]]:[]);
  const util=(core?cp.util||0:0)+(legs?lp.util||0:0)+(!core&&!legs&&us?us[8].util||0:0);
- return {weap,mag:cp.mag||0,gren:cp.gren||0,med:lp.med||0,oxy:lp.oxy||0,util,bpMax:cp.bp||0,bp,core,legs,us}}
+ return {weap,mag:cp.mag||0,gren:cp.gren||0,pens:(lp.med||0)+(lp.oxy||0),util,bpMax:cp.bp||0,bp,core,legs,us}}
 function suitRating(noHelmet){const L=LIVESET(), us=G(L.undersuit);
  // each body area is rated by its outer layer: armor piece if worn, else the undersuit
  const areas=[['head',(noHelmet?null:G(L.helmet))||us,(L.helmet&&!noHelmet)?'helmet':'undersuit'],['torso',G(L.core)||us,L.core?'core':'undersuit'],['arms',G(L.arms)||us,L.arms?'arms':'undersuit'],['legs',G(L.legs)||us,L.legs?'legs':'undersuit']].filter(a=>a[1]);
@@ -2557,7 +2560,7 @@ function doll(){
  const p=(k,d)=>`<path d="${d}" fill="${s[k]==='ok'?'#0f2a33':col[s[k]]+'55'}" stroke="${s[k]==='ok'?'#5bd1e6':col[s[k]]}" stroke-width="1.6"/>`;
  if(!$('#dollFig').querySelector('canvas.k2fig'))$('#dollFig').innerHTML=bodySvg(s,'dollsvg',{fill:v=>v==='ok'?'#0f2a33':col[v]+'55',stroke:v=>v==='ok'?'#5bd1e6':col[v],sw:1.6,glow:true}).replace('</svg>','<text x="6" y="228" font-size="10" fill="#5f8a96">R</text><text x="108" y="228" font-size="10" fill="#5f8a96">L</text></svg>')+`<div class="dollnote">${Object.entries(s).filter(([k,v])=>v!=='ok').map(([k,v])=>`<span style="color:${col[v]}">${{la:'Left arm',ra:'Right arm',ll:'Left leg',rl:'Right leg',t:'Torso',h:'Head'}[k]} · ${word[v]}</span>`).join('<br>')||'No injuries'}</div>`;
  const c=(icon,name,n,cap)=>cap?`<div class="ctile cut ${n>cap?'over':''}">${ic(icon,'ic sm')}<span>${name}</span><b>${n} / ${cap}</b></div>`:n>0?`<div class="ctile cut">${ic(icon,'ic sm')}<span>${name}</span><b>${n}</b></div>`:'';
- const nv=v=>v==null?'—':v;$('#carry').innerHTML=c('s-mag','Magazines',nv(L.mag),S.mag)+c('s-gren','Throwables',nv(L.gren),S.gren)+c('v-hp','MedPens',nv(L.med),S.med)+c('v-o2','OxyPens',nv(L.oxy),S.oxy)+c('s-tool','Utility',nv(L.util),S.util);
+ const nv=v=>v==null?'—':v;$('#carry').innerHTML=c('s-mag','Magazines',nv(L.mag),S.mag)+c('s-gren','Throwables',nv(L.gren),S.gren)+c('v-hp','MedPens',nv(L.med),S.pens)+(L.oxy?c('v-o2','OxyPens',L.oxy,S.pens):'')+(L.pen?c('v-hp','Other Pens',L.pen,S.pens):'')+c('s-tool','Utility',nv(L.util),S.util);
  const sp=$('#suitPanel'); if(sp){
   const pr=k=>k;
   sp.innerHTML=`<div class="ph">SUIT<span class="r">${esc(L.label)}</span></div>
@@ -3039,7 +3042,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   (G.asks||[]).forEach(a=>{const key=a.t+'|'+a.kind+'|'+(a.who||'')+'|'+(a.what||''),age=now-a.t*1000;
    if(!NTYPE[a.kind]||(a.open?age>30*60000:age>2*60000))return;
    needs.push({id:key,type:a.kind,who:a.who||'',what:a.kind==='contract'?shareName(a.what):a.what||'',t:new Date(a.t*1000).toTimeString().slice(0,5),done:!a.open?'answered':DISMISS.has(key)?'dismissed':''});
-   if(ASKSOK&&a.open&&!ASKSEEN.has(key)&&(phone||a.kind!=='contract'))toast(NTYPE[a.kind][0],'',NTYPE[a.kind][1]+(a.who?' · '+a.who:'')+(a.what?' · '+(a.kind==='contract'?shareName(a.what):a.what):''),true);ASKSEEN.add(key)});
+   if(ASKSOK&&a.open&&!ASKSEEN.has(key)&&(phone||!SHARE_KIND[a.kind]))toast(NTYPE[a.kind][0],'',NTYPE[a.kind][1]+(a.who?' · '+a.who:'')+(a.what?' · '+(a.kind==='contract'?shareName(a.what):a.what):''),true);ASKSEEN.add(key)});
   ASKSOK=true}
  MISSIONS=(G.contracts||[]).filter(c=>c.status==='active').map((c,i)=>{const inf=c.info||{};
   const ob=(c.objectives||[]).map(o=>[o.text,o.state==='complete'?2:o.state==='active'?1:0,o.state==='withdrawn'||o.state==='failed'?o.state:'',!!o.optional]);

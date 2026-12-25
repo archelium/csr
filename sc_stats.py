@@ -1123,6 +1123,14 @@ _SLATE_NAMES = {}
 _SLATE_GEAR = {}
 
 
+def restart_env(env=None):
+    """The environment for a restarted CSR. A frozen exe that starts itself otherwise shares the old one's unpacked files,
+    and those are deleted when the old one ends: no item names, armor or 3D models after a restart."""
+    e = dict(os.environ if env is None else env)
+    e["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return e
+
+
 def _slate_gear(items):
     """{class: [slot, weight, temp min, temp max, radiation, carry, ports, weapons, size]} for the worn pieces
     (sc_gear_game.json, built from the game files)."""
@@ -15067,7 +15075,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             try:
                 import subprocess as _sp
                 time.sleep(0.4)               # let the socket fully close
-                _sp.Popen(cmd, cwd=os.getcwd())
+                _sp.Popen(cmd, cwd=os.getcwd(), env=restart_env())
                 os._exit(0)
             except Exception as e:
                 cerr(f"restart failed: {e}")

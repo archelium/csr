@@ -125,6 +125,17 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Added
+- **Party invites and launches** get the same card, countdown and chime as shared contracts. You have 20 seconds.
+
+### Fixed
+- **Unknown guns and armor in Kestrel.** Restarting CSR from its own menu lost the item names, suit ratings and 3D
+  models. Until you update: quit CSR and start it again.
+- **Pens are counted by what they are.** MedPens in a slot meant for OxyPens showed as OxyPens. Other pens have their
+  own row.
+
 ## [2.0.0-beta.20] — 2026-12-25
 
 ### Added
