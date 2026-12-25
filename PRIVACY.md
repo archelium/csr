@@ -19,6 +19,8 @@ has no account, login, server, database, analytics, or telemetry.
 - **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
   `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
   anyone on your network with the private link can press them.
+- **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
+  what you typed. It isn't kept.
 - **Warning sounds** are made on your PC, the words by Windows' own voice, and kept in
   `CSR-data\sounds`. Nothing is sent out for them.
 

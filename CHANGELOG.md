@@ -124,6 +124,11 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 
 ## [Unreleased]
 
+### Added
+- **Anti-AFK,** a switch in the PERFORMANCE popup, off by default. After 5 minutes away it opens mobiGlas, then
+  switches the starmap every 4 minutes. The game drops you after 15. It needs Game Telemetry Actions. CIG doesn't allow
+  automatic commands.
+
 ### Changed
 - **The connection popup is called PERFORMANCE.** GPU TIME replaces VIDEO MEMORY. The game leaves video
   memory empty. The server is on top, each number shows once with its own chart.
