@@ -126,7 +126,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 
 ### Changed
 - **The connection popup is called PERFORMANCE.** GPU TIME replaces VIDEO MEMORY. The game leaves video
-  memory empty.
+  memory empty. The server is on top, each number shows once with its own chart.
 
 ## [2.0.0-beta.18] — 2026-12-25
 

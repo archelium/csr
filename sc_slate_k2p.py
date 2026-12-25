@@ -112,11 +112,18 @@ K2P_CSS = r"""
 #k2f .hzjump.p-sent{border-color:#ffb347;color:#ffd9a0}
 #k2f .hzjump.p-none,#k2f .hzjump.p-err{border-color:#ff5468;color:#ffc2ca}
 #k2netpop.ch{width:380px}
-#k2netpop .ch2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px;margin:10px 0 8px}
+#k2netpop .ph1{display:flex;justify-content:space-between;align-items:center}
+#k2netpop .st{font-size:11px;letter-spacing:.1em;color:#5be69a}#k2netpop .st.warn{color:#ffb347}#k2netpop .st.bad{color:#ff5468}
+#k2netpop .sv{margin-top:8px;padding:8px 10px;border:1px solid #1d4351;background:#07171e}
+#k2netpop .sv b{display:block;font-size:19px;line-height:22px;letter-spacing:.04em;color:var(--hi);overflow-wrap:anywhere}
+#k2netpop .sv i{display:block;font-style:normal;font-size:12px;line-height:16px;letter-spacing:.1em;color:var(--c)}
+#k2netpop .sv small{display:block;margin-top:3px;font-size:10px;line-height:14px;letter-spacing:.04em;color:var(--mute);overflow-wrap:anywhere}
+#k2netpop .ct b.warn{color:#ffb347}#k2netpop .ct b.bad{color:#ff5468}
+#k2netpop .ch2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 14px;margin:12px 0 2px}
 #k2netpop .cc{display:grid;gap:3px;min-width:0}
 #k2netpop .cc.w{grid-column:1/-1}
 #k2netpop .ct{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:.12em;color:var(--dim);white-space:nowrap}
-#k2netpop .ct b{font-size:15px;letter-spacing:0;color:var(--hi);min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
+#k2netpop .ct b{font-size:20px;line-height:22px;letter-spacing:0;color:var(--hi);min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
 #k2netpop .cc svg{display:block;width:100%;height:34px;background:#07171e}
 #k2netpop .cs{font-size:9.5px;letter-spacing:.08em;color:var(--dim);height:12px;white-space:nowrap}
 """
@@ -231,11 +238,14 @@ setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,
 k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p)return;p.classList.toggle('ch',!!N);if(!N)return;
  const b=$('#k2net');if(b){const r=b.getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-388,r.right-380))+'px'}
  const col=k=>PGN.map(x=>x?x[k]:null),num=a=>a.filter(v=>v!=null&&isFinite(v)),f0=v=>v==null||!isFinite(v)?'—':Math.round(v);
- const ch=(l,v,u,a,lo,hi,c,sub,w)=>`<div class="cc${w?' w':''}"><div class="ct">${l}<b>${v}<small> ${u}</small></b></div><svg viewBox="0 0 200 34" preserveAspectRatio="none"><path d="${pgPath(a,240,200,34,lo,hi)}" fill="none" stroke="${c}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><div class="cs">${sub}</div></div>`;
+ const ch=(l,v,u,a,lo,hi,c,sub,w,k)=>`<div class="cc${w?' w':''}"><div class="ct">${l}<b class="${k||''}">${v}<small> ${u}</small></b></div><svg viewBox="0 0 200 34" preserveAspectRatio="none"><path d="${pgPath(a,240,200,34,lo,hi)}" fill="none" stroke="${c}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><div class="cs">${sub}</div></div>`;
  const P=col('p'),F=col('f'),T=col('t'),S=col('s'),V=col('v'),G=col('g'),ng=num(G),np=num(P),nf=num(F),nt=num(T),ns=num(S),vm=N.vramMax;
  const lo=a=>a.length?Math.round(Math.min(...a)):'—',hi=a=>a.length?Math.round(Math.max(...a)):'—';
- const h=`<div class="ch2">${ch('PING · LAST 2 MIN',f0(N.ping),'ms',P,0,Math.max(100,...np)*1.15,'#5bd1e6',np.length?`LOW ${lo(np)} · HIGH ${hi(np)} MS`:'',1)}
-  ${ch('YOUR FPS',f0(N.fps),'',F,0,Math.max(60,...nf),'#5be69a',nf.length?`LOW ${lo(nf)} · 2 MIN`:'')}${ch('FRAME TIME',N.fps?f0(1000/N.fps):'—','ms',T,0,Math.max(40,...nt),'#5bd1e6',nt.length?`HIGH ${hi(nt)} MS`:'')}
-  ${ch('SERVER FPS',f0(N.sfps),'',S,0,Math.max(30,...ns),'#ffb347',ns.length?`LOW ${lo(ns)} · 2 MIN`:'')}${N.vram==null?/* the game has a video memory field and leaves it empty (5.0.205). GPU time says what slows a frame */ch('GPU TIME',N.gpu==null?'—':N.gpu.toFixed(1),'ms',G,0,Math.max(20,...ng),'#9d8cff',ng.length?`HIGH ${hi(ng)} MS`:''):ch('VIDEO MEMORY',N.vram==null?'—':(N.vram/1024).toFixed(1),vm?'/ '+Math.round(vm/1024)+' GB':'GB',V,0,vm||Math.max(1,...num(V)),'#9d8cff',vm&&N.vram!=null?`${Math.round(N.vram/vm*100)} % USED`:'')}</div>`;
- const s=p.querySelector('.srv');if(s)s.insertAdjacentHTML('beforebegin',h)})(k2NetPop);
+ const V1=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},cl=k=>k==='ok'||!k?'':k,L=(MODEL.log||{}).server||{},sh=N.shard||L.shard,sm=/^pub_([a-z]{2})[a-z0-9]*_\d+_(\d+)$/.exec(sh||''),nm=shardName(),
+  /* eu and us are plain, the other codes stay as the game writes them */rg=sm?`${{eu:'EU',us:'US'}[sm[1]]||sm[1].toUpperCase()} · SHARD ${sm[2]}`:'',big=nm||rg||'SERVER UNKNOWN',lost=N.loss==null?'':`<span${N.loss>=1?` style="color:${N.loss>=5?'#ff5468':'#ffb347'}"`:''}>LOST ${N.loss.toFixed(1)} %</span>`;
+ p.innerHTML=`<div class="ph1"><span class="lb">${ic('i-ping','ic')}PERFORMANCE</span><span class="st ${cl(V1.cls)}">${V1.txt}</span></div>
+  <div class="sv"><b>${esc(big)}</b>${nm&&rg?`<i>${rg}</i>`:''}<small>${esc([sh,L.addr?L.addr+(L.port?':'+L.port:''):null].filter(Boolean).join(' · '))||'—'}</small></div>
+  <div class="ch2">${ch('PING',f0(N.ping),'ms',P,0,Math.max(100,...np)*1.15,'#5bd1e6',(np.length?`LOW ${lo(np)} · HIGH ${hi(np)} MS · 2 MIN`:'')+(lost?' · '+lost:''),1,cl(V1.link))}
+  ${ch('SERVER FPS',f0(N.sfps),'',S,0,Math.max(30,...ns),'#ffb347',ns.length?`LOW ${lo(ns)}`:'',0,cl(V1.srv))}${ch('YOUR FPS',f0(N.fps),'',F,0,Math.max(60,...nf),'#5be69a',nf.length?`LOW ${lo(nf)}`:'')}
+  ${ch('FRAME TIME',N.fps?f0(1000/N.fps):'—','ms',T,0,Math.max(40,...nt),'#5bd1e6',nt.length?`HIGH ${hi(nt)} MS`:'')}${N.vram==null?/* the game has a video memory field and leaves it empty (5.0.205). GPU time says what slows a frame */ch('GPU TIME',N.gpu==null?'—':N.gpu.toFixed(1),'ms',G,0,Math.max(20,...ng),'#9d8cff',ng.length?`HIGH ${hi(ng)} MS`:''):ch('VIDEO MEMORY',N.vram==null?'—':(N.vram/1024).toFixed(1),vm?'/ '+Math.round(vm/1024)+' GB':'GB',V,0,vm||Math.max(1,...num(V)),'#9d8cff',vm&&N.vram!=null?`${Math.round(N.vram/vm*100)} % USED`:'')}</div>`})(k2NetPop);
 """
