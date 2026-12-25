@@ -138,8 +138,8 @@ class PopTests(unittest.TestCase):
 
     def test_two_looks_must_agree(self):
         st = {"server": {"shard": "pub_a_1", "t": 1}, "joining": None}
-        r, clock = self.reader([("none", []), ("text", [(99, 3)]), ("text", []), ("text", [(45, 3), (45, 3)]),
-                                ("text", [(45, 3)])], st)
+        r, clock = self.reader([("none", [], None), ("text", [(99, 3)], None), ("text", [], None), ("text", [(45, 3), (45, 3)], None),
+                                ("text", [(45, 3)], None)], st)
         self.assertEqual(r.step_pop(), "none")
         self.assertIsNone(r.step_pop())             # every 2 s
         for k in range(3):
@@ -153,6 +153,28 @@ class PopTests(unittest.TestCase):
         clock[0] += 2
         r.step_pop()
         self.assertEqual((r.eye, Eye.closed), (None, 1))
+
+    def test_position(self):
+        at = lambda *q: [(t, [0, y, 9, 14]) for t, y in q]
+        sys, root = "Zone: SolarSystem_990401166073 Pos: ", "Zone: Root Pos: "
+        n = "-13413267.6707km -23297693.0070km -35.2057km"
+        want = (-13.413267, -23.297693, -0.000035)
+        self.assertEqual(s.pos_in(at((sys + n, 71), (root + n, 90))), (want, True))
+        self.assertEqual(s.pos_in(at((sys + "km", 71), ("Zone: Root Pos.", 90), ("  -13413267.6707km -23297693.0070km -35%2057km", 91))), (want, False))
+        # near a planet its own zone comes first, alone it is no position
+        self.assertIsNone(s.pos_in(at(("Zone: OOC_Nyx_1 Pos: 812.1km -300.2km 551.0km", 60))))
+        self.assertIsNone(s.pos_in(at(("Pos: -2.18m 8.14m -0.12m", 50))))
+
+    def test_one_unsure_position_waits_for_a_second(self):
+        st = {"server": {"shard": "a", "t": 1}, "joining": None}
+        p = lambda x, sure: ("text", [], ((x, -23.3, 0.0), sure))
+        r, clock = self.reader([p(13.4, False), p(-13.4, False), p(-13.401, False), p(5.0, True)], st)
+        got = []
+        for _ in range(4):
+            r.step_pop()
+            got.append(r.pos and r.pos["x"])
+            clock[0] += 2
+        self.assertEqual(got, [None, None, -13.401, 5.0])
 
     def test_agreed(self):
         self.assertIsNone(s.agreed([[(45, 3), (45, 3)]]))

@@ -2682,6 +2682,7 @@ function drawSystem(s){
    +`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
    +(QR.b.name?`<text x="${(bx+(rt?16:-16)).toFixed(1)}" y="${(by+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QR.b.name))}</text>`:'');
   o+=youMark(yx,yy,'YOU · QT '+Math.round(QR.p*100)+'%',-18)}
+ else if(QC&&QC.exact){const g=E.find(r=>r[1]==='gate'&&gm(r,['','','',QC.x,QC.y,QC.z])<1),[x,y]=g?P(g):PP(QC.x,QC.y),nr=PLS.some(([px,py])=>Math.hypot(px-x,py-y)<40);o+=youMark(x,y,'YOU',g?-18:nr?38:24)}
  else if(QC){const[x,y]=QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y);
   o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
  else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU'+(HERE.name?' · '+HERE.name:''),a[1]==='gate'?-18:near?38:24)}
@@ -2810,7 +2811,7 @@ function drawMap(){
   rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'NO LOCATION')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
   rows+=(STARMAP[mapView]).filter(r=>r[1]==='planet').map(r=>[r,gm(r,hereE)]).sort((x,y)=>x[1]-y[1]).map(([r,g])=>`<div class="dr"><span class="sw" style="background:${PCOL[r[0]]||'#7a8a96'}"></span>${esc(r[0])}<b>${Math.round(g)} Gm</b></div>`).join('');
   if(QTN)rows+=`<div class="dr"><span style="color:#b58cff">${esc(QTN)}</span></div>`;
-  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${est?(est.how==='jump'?'≈ in quantum':'≈ dropped out'):esc(HERE.name)}</span></div>`;
+  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${est?(est.how==='jump'?'≈ in quantum':est.how==='exact'?'exact position':'≈ dropped out'):esc(HERE.name)}</span></div>`;
  }else{
   rows=MISSIONS.filter(m=>m.place&&m.place[0]===mapView).map(m=>`<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(shortPlace(m.place[1]))}</span></div>`).join('')+`<div class="dr mute">You are in ${SYSN[HERE.sys][0]+SYSN[HERE.sys].slice(1).toLowerCase()}</div>`+(STARMAP[mapView]).filter(r=>r[1]==='gate').map(r=>`<div class="dr"><span class="sw" style="background:#b58cff"></span>${esc(r[0])}</div>`).join('');
  }
@@ -2926,7 +2927,7 @@ function placeIn(txt){if(!txt)return null;let best=null;
 const MTMAP={Bounty:'bounty',Combat:'combat',Hauling:'haul',Mining:'mining',Delivery:'delivery','FPS / Ground':'fps',Salvage:'recover','Medical / Rescue':'recover',Training:'training'};
 function mtypeOf(n){n=String(n||'');return /bounty/i.test(n)?'bounty':/haul|cargo/i.test(n)?'haul':/deliver/i.test(n)?'delivery':/mining|mine /i.test(n)?'mining':/salvage|recover/i.test(n)?'recover':/eliminate|defend|kill|patrol/i.test(n)?'combat':'contract'}
 let LASTHP=null,DMGUNTIL=0,DOWNUNTIL=0;const ASKSEEN=new Set(),DISMISS=new Set();let ASKSOK=false;
-let QTR={was:null,done:null,from:null},QTD=null,QTX='',QTN='',FIXNOW=null,QT={run:null,cut:(()=>{try{return JSON.parse(localStorage.getItem('k7qtcut')||'null')}catch(e){return null}})()},MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
+let POSSEEN=null,QTR={was:null,done:null,from:null},QTD=null,QTX='',QTN='',FIXNOW=null,QT={run:null,cut:(()=>{try{return JSON.parse(localStorage.getItem('k7qtcut')||'null')}catch(e){return null}})()},MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
 function zoneLabel(){const G=MODEL.log||{};return G.armistice===true?'Armistice':G.jurisdiction?String(G.jurisdiction):G.armistice===false?'No armistice':''}
 /* minutes of suit O2 left, from the drop over the last 90 s on EVA; null until it is measurable */
 function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1],drop=a[1]-b[1],min=(b[0]-a[0])/60000;
@@ -3010,6 +3011,7 @@ function applyModel(){const M=MODEL,f=M.flight;
     (STARMAP[HERE.sys]||[]).filter(e=>e[1]!=='poi'&&e[1]!=='star').map(e=>({x:e[3],y:e[4],z:e[5]||0,gate:e[1]==='gate',name:e[0]})));
    /* arrived where the stream names nothing: you are at the destination, '' when that isn't on the map */
    if(QT.at!=null&&!FIXNOW)HERE.name=QT.at;
+   {const X=qtExact(QT,((MODEL.log||{}).server||{}).pos,HERE.sys,FIXNOW,POSSEEN);if(X&&st!=='traveling'&&st!=='aligning'){QT=X;POSSEEN=X.cut.t}}
    if(JSON.stringify(QT.cut)!==was)try{QT.cut?localStorage.setItem('k7qtcut',JSON.stringify(QT.cut)):localStorage.removeItem('k7qtcut')}catch(e){}}
   /* a vehicle without a quantum drive has no route: the log's last route is another ship's */
   const r=(MODEL.ship&&!((CAPS().sys||{}).qd||[]).length)?null:qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
@@ -3814,7 +3816,13 @@ function qtHere(T, sys) {
     const q = qtLerp(r.a, r.b, r.p);
     return {x: q[0], y: q[1], z: q[2], how: 'jump'};
   }
-  return c && c.sys === sys ? {x: c.x, y: c.y, z: c.z || 0, how: 'cut'} : null;
+  return c && c.sys === sys ? {x: c.x, y: c.y, z: c.z || 0, how: c.exact ? 'exact' : 'cut'} : null;
+}
+/* the position read off r_displayinfo (sc_screen), once per reading and not during a jump. It takes the drop-out
+   point's place: it holds until the stream names a new place, and the next jump starts from it. */
+function qtExact(T, pos, sys, fix, seen) {
+  if (!pos || pos.t === seen || pos.age > 20 || !sys || T && T.run) return null;
+  return {run: null, at: T && T.at, cut: {x: pos.x, y: pos.y, z: pos.z || 0, p: 1, sys: sys, t: pos.t, exact: true, fixSeen: fix || null}};
 }
 function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   T = T || {};
@@ -3852,7 +3860,7 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   return {run: run, cut: cut, at: at};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess, qtHere, groundH, lowAlt, lName, sysOrder, findPlace, QT_MIN_M};
+  qtCurve, qtLerp, qtStep, qtGuess, qtHere, qtExact, groundH, lowAlt, lName, sysOrder, findPlace, QT_MIN_M};
 """
 
 

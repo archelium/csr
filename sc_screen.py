@@ -197,6 +197,32 @@ def pop_in(lines):
     return None
 
 
+_KM = r"(-?)\s?(\d{1,9})(?:[.,%]\d{0,4})?\s*km"
+POS_RE = re.compile(_KM + r"\W{0,3}?\s*" + _KM + r"\W{0,3}?\s*" + _KM)
+
+
+def pos_in(lines):
+    """((x, y, z) in Gm from the star, sure) from the "Zone: Root Pos" line, None when it isn't there. The star system's
+    zone has the same numbers: sure when both lines read the same."""
+    rows = []
+    for t, (_, y, _, h) in lines:
+        m = POS_RE.search(t)
+        if m:
+            g = m.groups()
+            rows.append((y + h / 2, tuple(int(g[k] + g[k + 1]) / 1e6 for k in (0, 2, 4))))
+    if not rows:
+        return None
+    rows.sort()
+    low, pos = rows[-1]
+    root = any(re.search(r"\bRoot\b", t) and abs(y + h / 2 - low) < 12 for t, (_, y, _, h) in lines)
+    twin = len(rows) > 1 and near(rows[-2][1], pos, 1e-4)
+    return (pos, twin) if root or twin else None
+
+
+def near(a, b, gm=.02):
+    return all(abs(p - q) <= gm for p, q in zip(a, b))
+
+
 def count_row(lines, h):
     """The middle of the count's line, in pixels. Its own line when it was found, else worked out from the two lines
     above and below that read well."""
@@ -243,15 +269,15 @@ class Strip:
 
 
 def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
-    """One look at the corner: ("away" | "none" | "text", [counts read])."""
+    """One look at the corner: ("away" | "none" | "text", [counts read], position or None)."""
     win = window()
     if win is None:
-        return "away", []
+        return "away", [], None
     x, y, w, h = win
     cw, ch = int(w * POP_W), int(h * POP_H)
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
     if not any(re.search(r"shard|pop\W|fps|srv|server", t, re.I) for t, _ in ocr.read(cw, ch, raw)):
-        return "none", []
+        return "none", [], None
     lines = ocr.read(cw, ch, raw, 2)            # display text is there: once more, twice as large
     got = [pop_in(lines)]
     mid = count_row(lines, ch)
@@ -265,7 +291,7 @@ def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
             top = n.most_common(2)
             if top and top[0][1] >= 3 and (len(top) < 2 or top[0][1] >= 2 * top[1][1]):
                 got.append(top[0][0])
-    return "text", [g for g in got if g]
+    return "text", [g for g in got if g], pos_in(lines)
 
 
 def agreed(looks):
@@ -313,6 +339,7 @@ class Reader:
         self.ocr, self.look, self.sleep, self.now = ocr, look, sleep, now
         self.done = None            # the lobby exit already handled
         self.look_pop, self.eye, self.next = look_pop, None, 0
+        self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t"}, the last reads
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
 
@@ -382,7 +409,12 @@ class Reader:
                 if not self.eye.ready:
                     self.next = self.now() + 3600
                     return self.rest()
-            what, got = self.look_pop(self.eye, self.strip)
+            what, got, pos = self.look_pop(self.eye, self.strip)
+            if pos:
+                self.poss = [q for q in self.poss if self.now() - q[0] < 12]
+                if pos[1] or any(near(q, pos[0]) for _, q in self.poss):
+                    self.pos = dict(zip("xyz", pos[0]), t=self.now(), id=srv["shard"])
+                self.poss.append((self.now(), pos[0]))
         except (OSError, ValueError):
             self.next = self.now() + 30         # a new reader after a pause
             return self.rest()

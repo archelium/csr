@@ -328,6 +328,15 @@ class QtPositionTests(_Node):
         got = self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k*.4)).w)})()" % json.dumps(seq))
         self.assertEqual(got, ["pull", "pull", None, None])
 
+    def test_exact_position(self):
+        """read off r_displayinfo: once, not in a jump, until a new place is named, and the next jump starts there"""
+        pos = {"x": -13.4133, "y": -23.2977, "z": 0, "t": 50, "age": 2}
+        got = self.js("""(()=>{const p=%s,e=M.qtExact({},p,'nyx','Stanton Gateway',null);
+          const s=(T,st,fix,d)=>M.qtStep(T,st,d,null,60,null,null,'nyx',fix,[]);
+          return [M.qtHere(e,'nyx'),M.qtExact({},p,'nyx',null,50),M.qtExact({},{...p,age:30},'nyx',null,null),M.qtExact({run:{}},p,'nyx',null,null),
+            !!s(e,'idle','Stanton Gateway').cut,!!s(e,'idle','Nyx I').cut,s(e,'traveling',null,2e10).run.a.x]})()""" % json.dumps(pos))
+        self.assertEqual(got, [{"x": -13.4133, "y": -23.2977, "z": 0, "how": "exact"}, None, None, None, True, False, -13.4133])
+
     def test_low_altitude_rising_ground(self):
         def run(gnd, **k):
             i = [dict({"gnd": g, "vsi": 0, "speed": 200, "gear": "RETRACTED", "landed": False}, **k) for g in gnd]
