@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import sc_slate  # noqa: E402
 import sc_slate_k2p  # noqa: E402
+import sc_slate_warn  # noqa: E402
 import sc_stats  # noqa: E402
 
 NODE = shutil.which("node")
@@ -22,7 +23,7 @@ def page_actions():
     js = sc_slate.SLATE_JS
     acts = set(re.findall(r"act:'([A-Za-z_]+)'", js)) | set(re.findall(r"'(v_[a-z_]+)'", js))
     acts |= {"emote_" + e for e in re.search(r"const EMOTES=\[([^\]]+)\]", js).group(1).replace("'", "").split(",")}
-    return acts | set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS))
+    return acts | set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS + sc_slate_warn.WARN_JS))
 
 
 class PageActionTests(unittest.TestCase):

@@ -130,6 +130,9 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 ## [Unreleased]
 
 ### Added
+- **MASTER WARNING.** Fills the screen when the power plant or the engines fail after a hit, or when the hull has under 10
+  seconds left. Shows your ship see-through in 3D with the failed parts in red, where they are from the pilot seat, and the
+  keys RESTART POWER, OPEN DOORS and EMERGENCY EXIT. Stays up while you walk to the part. MINIMIZE leaves a bar at the top.
 - **Jump board in NAV.** In space without a target the card under SPEED shows the nearest place and where you can jump to,
   with distance, time and quantum fuel. Contract destinations come first. QT RANGE is how far your fuel gets you.
 - **FRONT SHIELD card.** A side of the shield that is nearly gone gets its own alert, the total can still look fine.

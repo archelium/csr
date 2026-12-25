@@ -203,7 +203,7 @@ class HoloPageTests(unittest.TestCase):
         for k in ('id="defsvg"', "holoCv", "holoHdg", "hmini", "prefers-reduced-motion", "holoState(",
                   "webglcontextlost", "webglcontextrestored", "/api/telemetry/mesh", "OES_standard_derivatives"):
             self.assertIn(k, html, k)
-        self.assertLess(len(html), 630_000)
+        self.assertLess(len(html), 660_000)
 
     def test_beta5_deck_untouched(self):
         js = sc_slate.SLATE_JS

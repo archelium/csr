@@ -18,6 +18,7 @@ import sc_slate_nav
 import sc_slate_share
 import sc_slate_surf
 import sc_slate_wide
+import sc_slate_warn
 import sc_slate_snd
 import sc_slate_wake
 
@@ -2976,14 +2977,14 @@ function fmtEta(s){s=Math.max(0,Math.round(s));return s>=60?Math.floor(s/60)+'m 
 function fmtDist(m){return m>=1e9?(m/1e9).toFixed(1)+' Gm':m>=1e6?(m/1e6).toFixed(1)+' Mm':m>=1e3?(m/1e3).toFixed(1)+' km':Math.round(m)+' m'}
 function agoMin(t){const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'now':m+' min'}
 function registerShip(p){const c=Object.assign({},p,{pilotGunList:p.pilotGuns||[]});
- SHIPS[p.class]=fromCaps(c);if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(!p.speeds&&p.topSpeed)p.speeds=[p.topSpeed,p.topSpeed,p.topSpeed];if(p.speeds)SPEEDS[p.class]=p.speeds;
+ SHIPS[p.class]=fromCaps(c);if(p.comp)WA.comp[p.class.toLowerCase()]=p.comp;if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(!p.speeds&&p.topSpeed)p.speeds=[p.topSpeed,p.topSpeed,p.topSpeed];if(p.speeds)SPEEDS[p.class]=p.speeds;
  if(!ALLSHIPS.some(x=>x.class===p.class))ALLSHIPS.push(c)}
 /* one request per class, kept for the page's life; a class asked under another spelling is aliased */
 const SHIPPEND=new Set();
 async function loadShip(cls){if(!cls||SHIPS[cls]||SHIPPEND.has(cls)||SHIPFAIL[cls])return;SHIPPEND.add(cls);
  try{const r=await fetch(api('/api/telemetry/ship?c='+encodeURIComponent(cls)),{credentials:'same-origin'});
   if(r.ok){const p=await r.json();registerShip(p);
-   if(p.class!==cls){SHIPS[cls]=SHIPS[p.class];if(p.shape)SHAPE[cls]=p.shape;if(p.dims)SDIM[cls]=p.dims;if(p.speeds)SPEEDS[cls]=p.speeds}
+   if(p.class!==cls){SHIPS[cls]=SHIPS[p.class];if(p.comp)WA.comp[cls.toLowerCase()]=p.comp;if(p.shape)SHAPE[cls]=p.shape;if(p.dims)SDIM[cls]=p.dims;if(p.speeds)SPEEDS[cls]=p.speeds}
    render()}else SHIPFAIL[cls]=1}catch(e){}finally{SHIPPEND.delete(cls)}}
 const GICON={alert:'i-skull',msn:'i-obj',money:'i-pay',people:'i-party',ship:'i-land',zone:'i-zone',tip:'i-bell'};
 function applyModel(){const M=MODEL,f=M.flight;
@@ -3907,7 +3908,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
             '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

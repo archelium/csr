@@ -15,6 +15,7 @@ import sys
 FILE = "sc_ship_meshes.bin"
 FIGURE_FILE = "sc_figure_meshes.bin"  # tools/build_figure_meshes.py: figure_l / figure_m / figure_h
 ARMOR_FILE = "sc_armor_meshes.bin"  # tools/build_armor_meshes.py: one mesh per armor piece, by item class
+COMPONENT_FILE = "sc_component_meshes.bin"  # tools/build_component_meshes.py: stock ship components, comp_<model>
 MAGIC, BLOB = b"CSRM", b"KHM1"
 VERSION = 1
 
@@ -102,6 +103,8 @@ def mesh_gz(cls, path=None):
         files = [path]
     elif key.startswith("figure_"):
         files = [_path(FIGURE_FILE)]
+    elif key.startswith("comp_"):
+        files = [_path(COMPONENT_FILE)]
     else:
         files = [_path(FILE), _path(ARMOR_FILE)]
     for p in files:
@@ -112,6 +115,24 @@ def mesh_gz(cls, path=None):
                 fh.seek(base + hit[0])
                 return fh.read(hit[1])
     return None
+
+
+_COMP = {}  # mtime -> {class lower: entry} of sc_components.json
+
+
+def components(cls):
+    """Where the ship's stock components sit, for the Master Warning. None when unknown."""
+    p = _path("sc_components.json")
+    try:
+        mt = os.path.getmtime(p)
+        if mt not in _COMP:
+            with open(p, encoding="utf-8") as fh:
+                ships = {k.lower(): v for k, v in json.load(fh)["ships"].items()}
+            _COMP.clear()
+            _COMP[mt] = ships
+        return _COMP[mt].get(str(cls).lower())
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def roundtrip_ok(raw):

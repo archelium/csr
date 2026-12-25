@@ -28,6 +28,8 @@ function sndStep(S, i, t) {
   if (i.pull) return S.cue !== 'pull' || since >= SND_LEN.pull ? go('pull') : null;
   if (S.cue === 'pull') { S.cue = null; S.at = null; return since < SND_LEN.pull ? 'stop' : null; }
   if (all && i.misl) return S.cue !== 'misl' || since >= SND_LEN.misl ? go('misl') : null;
+  /* Master Warning: the alarm repeats until the page is tapped */
+  if (all && i.warn) return S.cue !== 'alarm' || since >= 1.7 ? go('alarm') : null;
   if (all && fresh) return go('alarm');
   if (S.cue === 'alarm' && since < SND_LEN.alarm) return null;
   if (i.sink) return S.cue !== 'sink' || since >= SND_LEN.sink ? go('sink') : null;
@@ -57,7 +59,7 @@ function sndCut(){if(SND.src){try{SND.src.stop()}catch(e){}SND.src=null}}
 function sndPlay(c){if(SND.out==='pc'){fetch(api('/api/telemetry/sound'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({cue:c})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{const e=r.ok||r.status==='RATE_LIMITED'?'':'NO SOUND FROM THE PC';if(e!==SND.err){SND.err=e;sndPop()}});return}
  sndCut();if(c==='stop'||!SND.ctx||SND.ctx.state!=='running'||!SND.buf[c])return;const s=SND.ctx.createBufferSource();s.buffer=SND.buf[c];s.connect(SND.ctx.destination);s.start();SND.src=s}
 function sndTick(){if(phone||document.hidden)return;const live=MODEL.live,L=live&&K2.lv||{},air=seat==='pilot'||seat==='gunner',dn=typeof k2Down==='function'&&k2Down(),
-  c=sndStep(SND.S,{mode:SND.mode,pull:live&&K2.lw==='pull',sink:live&&K2.lw==='sink',misl:live&&air&&!!MODEL.ann&&MODEL.ann.misl==='maj',ready:live&&seat==='pilot'&&!PEND.jump&&(MODEL.flight.quantum||{}).state!=='traveling'&&(qtReady(MODEL.flight.quantum,MODEL.flight.master)||{}).k==='ready',share:live?shareCue():null,crit:live&&!dn?['helm','o2','hull'].filter(k=>L[k]===2):[]},performance.now()/1000);if(c)sndPlay(c)}
+  c=sndStep(SND.S,{mode:SND.mode,pull:live&&K2.lw==='pull',sink:live&&K2.lw==='sink',misl:live&&air&&!!MODEL.ann&&MODEL.ann.misl==='maj',ready:live&&seat==='pilot'&&!PEND.jump&&(MODEL.flight.quantum||{}).state!=='traveling'&&(qtReady(MODEL.flight.quantum,MODEL.flight.master)||{}).k==='ready',share:live?shareCue():null,warn:waLoud(),crit:live&&!dn?['helm','o2','hull'].filter(k=>L[k]===2):[]},performance.now()/1000);if(c)sndPlay(c)}
 setInterval(sndTick,100);
 ['pointerup','touchend','keydown'].forEach(n=>document.addEventListener(n,sndWake,true));
 function sndBtn(){const th=$('#threat');if(!th||phone)return;let b=$('#sndBtn');if(!b||b.parentNode!==th){if(b)b.remove();b=document.createElement('button');b.type='button';b.id='sndBtn';b.title='Sound';th.insertBefore(b,$('#bellBtn'));

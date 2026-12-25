@@ -1042,7 +1042,7 @@ SLATE_ACTIONS = frozenset({
     "v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off",
     "v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off",
     # danger keys (2 s hold on the page)
-    "v_eject", "v_self_destruct", "v_emergency_exit",
+    "v_eject", "v_self_destruct", "v_emergency_exit", "v_open_all_doors",
     # on foot
     "mobiglas", "v_starmap", "toggleEquipHelmet", "toggle_flashlight", "visor_wipe",
     "emote_agree", "emote_angry", "emote_atease", "emote_attention", "emote_blah", "emote_bored",
