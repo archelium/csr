@@ -140,8 +140,8 @@ const K2_FIRST = ['powerplants', 'engines', 'shield_generators', 'weapons', 'coo
 function k2Broke(groups, x) {
   const G = K2_FIRST.filter(g => (groups || []).includes(g)), names = [...new Set(G.map(g => K2_GROUPS[g][1]))];
   if (!names.length) return null;
-  const rest = names.slice(1, 4).map(n => n.toUpperCase());
-  return {head: names[0].toUpperCase(), text: [x.fall ? 'NO THRUST · DESCENDING' : rest.length ? rest.join(', ') + ' FAIL' : '',
+  const rest = names.slice(1, 3).map(n => n.toUpperCase());
+  return {head: names[0].toUpperCase(), text: [x.fall ? 'NO THRUST · DESCENDING' : rest.length ? rest.join(', ') + ' FAILURE' : '',
     x.hit ? 'DAMAGED' : 'POSSIBLE DISTORTION', x.fall ? '' : x.sec + ' s'].filter(Boolean).join(' · ')};
 }
 /* the weakest side of a shield with sides */
@@ -747,7 +747,7 @@ const K2AL={hull:'hull',shields:'shields',hp:'hp',o2:'o2',hr:'hr',water:'water',
 const K2ICON={hull:'x-hull',shields:'i-shield',hp:'v-hp',o2:'v-o2',hr:'v-pulse',water:'v-water',food:'v-food',h2:'x-h2',qt:'i-qt',rad:'v-rad',sys:'i-power',suit:'v-temp',helm:'s-helmet',side:'i-shield'};
 function k2Vals(){const v=VIT(),f=MODEL.flight,n=x=>x==null||isNaN(x)?null:x,X=radNow();
  return {hull:MODEL.hull,shields:k2Shield(),hp:n(v.hp),o2:n(v.o2),hr:n(v.hr),water:n(v.water),food:n(v.food),h2:f.h2,qt:f.qt,rad:X.rate,sys:(K2.sysRes&&K2.sysRes.down.length)||0,side:K2.side?K2.side.v:null}}
-function k2ValTxt(k,v){if(k==='helm')return 'REQUIRED';if(k==='suit')return K2.suit?K2.suit.val:'—';if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return 'FAIL';if(k==='side')return Math.round(Math.max(0,v))+'%';if(k==='suit')return K2.suit?K2.suit.val:'—';return Math.round(v)+'%'}
+function k2ValTxt(k,v){if(k==='helm')return 'REQUIRED';if(k==='suit')return K2.suit?K2.suit.val:'—';if(v==null||isNaN(v))return '—';if(k==='hr')return Math.round(v)+' bpm';if(k==='rad')return (v<10?v.toFixed(1):Math.round(v))+' REM/s';if(k==='sys')return 'FAILURE';if(k==='side')return Math.round(Math.max(0,v))+'%';if(k==='suit')return K2.suit?K2.suit.val:'—';return Math.round(v)+'%'}
 const k2L=k=>k==='suit'&&K2.suit?K2.suit.head:k==='sys'&&K2.broke?K2.broke.head:k==='side'&&K2.side?{F:'FRONT',R:'RIGHT',L:'LEFT',B:'REAR'}[K2.side.k]+' SHIELD':K2_LABEL[k];
 /* suit against the temperature. Seated: the planet's known range near the ground, card for the first 15 s of an
    approach, chip until takeoff. On foot: the measured temperature, card until hidden. */
@@ -780,7 +780,7 @@ function k2Dock(r){const host=phone?null:document.querySelector('#page-ship .msn
  want.forEach((k,at)=>{let c=d.querySelector(`[data-k="${k}"]`);if(!c){c=document.createElement('div');c.className='k2card enter';c.dataset.k=k;c.setAttribute('role','alert');
    c.innerHTML=`<div class="ico">${ic(K2ICON[k],'ic')}</div><div><div class="h"><span>${k2L(k)}</span><b>CRITICAL</b><button type="button" title="hide">✕</button></div><div class="v"><span class="n"></span></div><div class="bar"><i></i></div><div class="t"></div></div>`;
    c.querySelector('button').onclick=e=>{e.stopPropagation();k2Dismiss(K2.S,k,K2.val[k]);K2.at=0;k2Alerts()};d.appendChild(c);setTimeout(()=>c.classList.remove('enter'),1600)}
-  c.style.order=at;const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'||k==='helm'?'none':'';
+  c.style.order=at;const v=K2.val[k],X=radNow(),am=K2.lv[k]===1;k2set(c.querySelector('.n'),k2ValTxt(k,v));k2set(c.querySelector('.h span'),k2L(k));c.classList.toggle('a',am);k2set(c.querySelector('.h b'),am?'CAUTION':'CRITICAL');c.querySelector('.bar').style.display=k==='suit'||k==='helm'||k==='sys'?'none':'';
   c.querySelector('.bar i').style.width=(k==='sys'?100:k==='side'?k2cl(v||0,0,100):k==='hr'?k2cl(v/2,0,100):k==='rad'?k2cl(X.max?v/X.max*100:0,0,100):k2cl(v||0,0,100))+'%';
   const S=K2.sysRes||{};k2set(c.querySelector('.t'),k2CardText(k,v,k2Rate(K2.S,k,K2FAST[k]?1:20,k==='hull'||k==='shields'?5:0),{sysText:K2.broke&&K2.broke.text,radText:radText(X).replace(/^Radiation [^·]*· /,''),suitText:K2.suit&&K2.suit.text,helmText:k2Helm().t,held:K2.S.hold&&K2.S.hold.hr!=null?Date.now()/1000-K2.S.hold.hr:null}))});
  d.classList.toggle('two',want.length===2);const dh=parseFloat(d.style.height);d.classList.toggle('sm',dh<110);d.classList.toggle('xs',dh<72)}
@@ -811,7 +811,7 @@ function k2Phone(r){const pm=$('#phmain');if(!pm)return;let b=K2.pb;if(!b){b=K2.
 /* top-bar chips replace the old vital chips; downed, injured and suit temperature stay */
 vitalChips=function(){const v=VIT(),out=[],r=K2.r;K2.seen=K2.seen||new Set();
  if(typeof LIFE!=='undefined'&&k2Down())return `<span class="chip v ${LIFE.st==='dead'?'g':'r'}">${LIFE.st==='dead'?'DEAD':'DOWNED'}</span>`;
- const lim=phone?(combat?1:2):(app.classList.contains('portrait')?3:3);
+ const lim=phone?(combat?1:2):r&&r.lv.sys?2:3;
  if(r){r.chips.slice(0,lim).forEach(k=>{const isNew=!K2.seen.has(k);K2.seen.add(k);const lv=r.lv[k]===2?'r':'a',q=r.quiet.indexOf(k)>=0;
    out.push(`<button type="button" class="k2chip ${lv}${q?' q':''}${K2.S.dis[k]?' hid':''}${isNew?' in':''}" data-k2c="${k}" data-short="${k2L(k)}">${k==='suit'&&K2.suit?'SUIT '+K2.suit.chip:k==='helm'?'NO HELMET':k2L(k)+' '+k2ValTxt(k,K2.val[k])}</button>`)});
   for(const k of [...K2.seen])if(!r.lv[k])K2.seen.delete(k);const more=r.order.length-Math.min(lim,r.chips.length);if(more>0)out.push(`<span class="chip v a">+${more}</span>`)}

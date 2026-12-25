@@ -139,8 +139,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   back to you 8 seconds after the last touch.
 
 ### Changed
-- **SYSTEMS card names what broke:** POWER PLANT FAIL, NO THRUST. It said 5 DOWN.
-- **Alert wording.** Failed systems read FAIL, hull and shields show FAILURE IN or DEPLETED IN with the seconds, a broken-off
+- **SYSTEMS card names what broke:** POWER PLANT FAILURE, NO THRUST. It said 5 DOWN.
+- **Alert wording.** Failed systems read FAILURE, hull and shields show FAILURE IN or DEPLETED IN with the seconds, a broken-off
   jump reads QT INTERRUPTED.
 - **No compass in space.** The heading the game sends there means nothing.
 - **PERFORMANCE names the server's region.** Asia and Australia both showed as AP. Now ASIA, AUSTRALIA, EUROPE, US EAST
@@ -150,6 +150,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - **SURFACE map while you're elsewhere** lists what is on Nyx I by kind. It asked for `r_displayinfo 4` before.
 
 ### Fixed
+- **A character or vehicle model that failed to load** stayed missing until a reload. It's asked for again after 30 s.
 - **You were missing on the SURFACE map over forests and in tinted views.** CSR couldn't read `r_displayinfo 4` there.
 
 ## [2.0.0-beta.23] — 2026-12-25

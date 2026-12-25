@@ -211,5 +211,12 @@ class HoloPageTests(unittest.TestCase):
             self.assertIn(k, js, k)
 
 
+class MeshRetryTests(unittest.TestCase):
+    def test_retry_time_is_reachable_from_the_other_scripts(self):
+        import sc_slate
+        js = sc_slate.SLATE_HOLO_JS
+        self.assertLess(js.index("const MESH_RETRY="), js.index("(function(){"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3283,6 +3283,8 @@ SLATE_HOLO_JS = r"""
    (north away from you). Shield shell per face, ripple from the face that dropped. Hull % tints the ship.
    Reduced motion: no bob, scan line, streaks, pulse or flicker; ripples become a short flash.
    30 fps once nothing changed for 10 s, no drawing while the page is hidden (requestAnimationFrame stops). */
+/* outside: the figure and the vehicle side view use it too */
+const MESH_RETRY=30000;
 (function(){
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
 const D2=()=>H.span||20;
@@ -3291,7 +3293,6 @@ const H={sparks:[],rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:perform
 const DIRS={F:[0,0,1],B:[0,0,-1],L:[-1,0,0],R:[1,0,0]};
 function shipOf(k){return Object.assign({},SHIPS[k]&&SHIPS[k].caps||{},{shape:SHAPE[k],dims:SDIM[k]})}
 /* game-model hull, once per ship. One that didn't come is asked for again: CSR may just be starting */
-const MESH_RETRY=30000;
 function wantMesh(k){if(!k||H.meshReq[k])return;H.meshReq[k]=1;
  fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null)
   .then(b=>{const m=b&&holoMeshParse(b);if(m)H.mesh[k]=m;else throw 0}).catch(()=>{setTimeout(()=>{delete H.meshReq[k]},MESH_RETRY)})}
@@ -3645,7 +3646,7 @@ function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().lengt
  const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>· ${txt[1]}</span>`:''}<small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
  const cls='airband '+k;
  const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR FAIL':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR FAILURE':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
   else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
