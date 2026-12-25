@@ -8,6 +8,7 @@ import time
 
 AWAY_S = 300            # away this long before it does anything
 EVERY_S = 240
+GAME_EXE = "starcitizen.exe"
 STEPS = ("mobiglas", "v_starmap")       # the first time, then every time after
 
 
@@ -24,6 +25,44 @@ def input_idle():
     k = ctypes.windll.kernel32
     k.GetTickCount.restype = ctypes.c_uint
     return ((k.GetTickCount() - i.dwTime) & 0xffffffff) / 1000.0
+
+
+def game_in_front():
+    """True while the window in front belongs to the game."""
+    if os.name != "nt":
+        return False
+    u, k, vp = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p
+    u.GetForegroundWindow.restype = k.OpenProcess.restype = vp
+    pid = ctypes.c_ulong()
+    u.GetWindowThreadProcessId(vp(u.GetForegroundWindow()), ctypes.byref(pid))
+    ph = k.OpenProcess(0x1000, False, pid.value) if pid.value else None         # name only
+    if not ph:
+        return False
+    buf, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+    ok = k.QueryFullProcessImageNameW(vp(ph), 0, buf, ctypes.byref(n))
+    k.CloseHandle(vp(ph))
+    return bool(ok) and os.path.basename(buf.value).lower() == GAME_EXE
+
+
+class GameInput:
+    """Keyboard and mouse only reach the game while its window is in front. Work in another window is time away."""
+
+    def __init__(self, front=game_in_front, raw=input_idle):
+        self.front, self.raw, self.since, self.last = front, raw, None, None
+
+    def idle(self, now):
+        """Seconds since the last input the game got. Call it every couple of seconds."""
+        if self.last is None:
+            self.last = now
+        if not self.front():
+            self.since = None
+        else:
+            if self.since is None:
+                self.since = now
+            at = now - self.raw()
+            if at >= self.since:
+                self.last = max(self.last, at)
+        return max(0.0, now - self.last)
 
 
 class Flying:
@@ -48,8 +87,8 @@ class Flying:
 class Keeper:
     """on: () -> bool, server: () -> the server you're on or None, snap: () -> the telemetry frame, press: action -> result."""
 
-    def __init__(self, on, server, snap, press, idle=input_idle, now=time.time):
-        self.on, self.server, self.snap, self.press, self.idle, self.now = on, server, snap, press, idle, now
+    def __init__(self, on, server, snap, press, idle=None, now=time.time):
+        self.on, self.server, self.snap, self.press, self.idle, self.now = on, server, snap, press, idle or GameInput().idle, now
         self.fly, self.last, self.next, self.n, self.err, self.away = Flying(), None, None, 0, "", 0.0
         self.lock = threading.Lock()
 
@@ -57,11 +96,11 @@ class Keeper:
         """Once a second or so. The action sent, else None."""
         with self.lock:
             now = self.now()
-            f = self.fly.idle(self.snap(), now)
+            f, hands = self.fly.idle(self.snap(), now), self.idle(now)
             if not self.on() or not self.server():
                 self.n, self.next, self.away, self.err = 0, None, 0.0, ""
                 return None
-            self.away = self.idle() if f is None else min(self.idle(), f)
+            self.away = hands if f is None else min(hands, f)
             if self.away < AWAY_S:
                 self.n, self.next, self.err = 0, None, ""      # back at the controls: mobiGlas first again the next time
                 return None
