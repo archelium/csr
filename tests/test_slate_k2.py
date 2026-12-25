@@ -40,13 +40,33 @@ class K2Tests(unittest.TestCase):
     def test_missing_value_is_no_alert(self):
         self.assertEqual(self.js("return [K.k2Level(K.K2_RULES.h2,null,0),K.k2Level(K.K2_RULES.h2,NaN,2)]"), [0, 0])
 
+    def test_galaxy_under_s8_turrets(self):
+        # 2026-12-25 at New Hamlet, seconds from the recording: front shield, hull, then the power plant at 41 %
+        rows = [(1400.5, 72, 100), (1401.6, 44, 100), (1402.3, 23, 100), (1402.8, 0, 100), (1403.4, 0, 96), (1405.4, 0, 95), (1406.3, 0, 91),
+                (1406.5, 0, 89), (1406.9, 0, 81), (1407.9, 0, 54), (1408.7, 0, 41), (1412.0, 0, 39), (1420.0, 0, 36)]
+        got = self.js("let S=null;return %s.map(([t,f,h])=>{const r=K.k2Step(S,{seat:'pilot',combat:true,hull:h,shields:(f+298)/4,side:K.k2Side({F:f,R:100,L:99,B:99}),"
+                      "sysDown:t>1408.8?5:0},t*1000);S=r.state;return r.cards})" % json.dumps(rows))
+        at = dict(zip((r[0] for r in rows), got))
+        self.assertEqual(at[1400.5], [])
+        self.assertEqual(at[1402.8], ["side"])                  # six seconds before the power went
+        self.assertEqual(at[1406.5], ["hull", "side"])          # the hull going fast, still at 89 %
+        self.assertEqual(at[1412.0], ["sys", "hull"])
+        self.assertEqual(at[1420.0], ["sys", "hull"])
+
+    def test_what_broke(self):
+        got = self.js("const all=['engines','sensors','powerplants','shield_generators','life_support'];return [K.k2Broke(all,{sec:4,fall:true,hit:true}),"
+                      "K.k2Broke(['sensors'],{sec:2}),K.k2Broke([],{sec:0})]")
+        self.assertEqual(got[0], {"head": "POWER PLANT", "text": "NO THRUST · DESCENDING · DAMAGED"})
+        self.assertEqual(got[1], {"head": "SENSORS", "text": "POSSIBLE DISTORTION · 2 s"})
+        self.assertIsNone(got[2])
+
     def test_combat_order_quiet_and_two_cards(self):
         got = self.js("const r=K.k2Step(null,{seat:'pilot',combat:true,hull:20,shields:10,hp:100,water:10,food:10,h2:5,qt:5,sysDown:1},0);"
                       "return [r.ctx,r.order,r.cards,r.chips,r.more,r.quiet]")
         self.assertEqual(got[0], "combat")
-        self.assertEqual(got[1][:3], ["hull", "sys", "shields"])
-        self.assertEqual(got[2], ["hull", "sys"])
-        self.assertEqual(got[3], ["hull", "sys", "shields"])
+        self.assertEqual(got[1][:3], ["sys", "hull", "shields"])
+        self.assertEqual(got[2], ["sys", "hull"])
+        self.assertEqual(got[3], ["sys", "hull", "shields"])
         self.assertEqual(got[4], len(got[1]) - 3)
         self.assertEqual(sorted(got[5]), ["food", "qt", "water"])
 
@@ -85,8 +105,8 @@ class K2Tests(unittest.TestCase):
 
     def test_card_text_only_backed_values(self):
         got = self.js("return [K.k2CardText('qt',8,-0.01),K.k2CardText('hull',30,-2.34),K.k2CardText('food',14,-28/3600),"
-                      "K.k2CardText('sys',2,null,{sysList:'shields, weapons',sysSec:7}),K.k2CardText('h2',8,null)]")
-        self.assertEqual(got, ["", "−2.3 %/s", "30 MIN LEFT", "shields, weapons · 7 s · POSSIBLE DISTORTION", ""])
+                      "K.k2CardText('sys',2,null,{sysText:'SENSORS FAILURE'}),K.k2CardText('h2',8,null)]")
+        self.assertEqual(got, ["", "−2.3 %/s · FAILURE IN 13 s", "30 MIN LEFT", "SENSORS FAILURE", ""])
 
     def test_systems_knocked_out_after_a_hit(self):
         got = self.js("const on={powerplants:true,engines:true,shield_generators:true,shield_emitters:true,weapons:true};let S=null,r;"

@@ -58,6 +58,10 @@ class MapFollowTests(_Node):
         self.assertEqual(self.mode(deep=2, place="Hurston", landed=True, onBody=True), "surf")
         self.assertEqual(self.mode(deep=1, place="Hurston", atmo=True, onBody=True), "surf")
 
+    def test_orbit_is_surface(self):
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", onBody=True, near=True, local=False), "surf")
+        self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", onBody=True, near=True, qt="aligning"), "sys")
+
     def test_gateway_hangar_is_not_surface(self):
         # Stanton Gateway hangar, 21:13: landed, hangar air (1.2 kg/m3) and a radar altitude
         self.assertEqual(self.mode(sys="nyx", deep=1, place="Stanton Gateway", landed=True, atmo=True, local=False), "sys")

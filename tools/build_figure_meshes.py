@@ -8,6 +8,8 @@ game's pose with the skin weights, marks every vertex with its body part from it
 the mesh to a few thousand triangles. Writes sc_figure_meshes.bin in the sc_ship_meshes.bin format
 (sc_slate_meshes), classes figure_l / figure_m / figure_h. The body part sits in the top 4 bits of each
 vertex's x value: 0 torso, 1 head, 2 left arm, 3 right arm, 4 left leg, 5 right leg.
+For the arms that hold something (sc_slate_hand) the top 4 bits of y are the arm bone (BONES, 0 none) and the
+top 4 bits of z the weight on that bone's parent, 0 to 15.
 Needs an extract of Objects/Characters/Human/male_v7. Developer tool, not part of the app."""
 import argparse
 import base64
@@ -39,6 +41,13 @@ HEAD = "Objects/Characters/Human/heads/male/pu/protos_human_male_face_t1_pu/prot
 BARE = {"figure_body": [BODY, HEAD], "figure_head": [HEAD]}  # under real armor pieces; the undersuit replaces the body
 PARTS = {"torso": 0, "head": 1, "larm": 2, "rarm": 3, "lleg": 4, "rleg": 5}
 CELL = 0.009          # cluster size in metres
+HAND_CELL = 0.0065    # the same for hands and fingers
+SKELETON = "Objects/Characters/Human/male_v7/export/bhm_skeleton_v7.chr"
+# arm bones: 0 none, 1 clavicle, 2 upper arm, 3 forearm, 4 hand, index 5-7, middle 8-10, ring and little 11-13, thumb 14-15
+BONES = {"Shoulder": 1, "Arm": 2, "ForeArm": 3, "Hand": 4, "HandIndex1": 5, "HandIndex2": 6, "HandIndex3": 7,
+         "HandMiddle1": 8, "HandMiddle2": 9, "HandMiddle3": 10, "HandRing1": 11, "HandRing2": 12, "HandRing3": 13,
+         "HandPinky1": 11, "HandPinky2": 12, "HandPinky3": 13, "HandThumb1": 14, "HandThumb2": 15, "HandThumb3": 15}
+BONE_PARENT = [0, 0, 1, 2, 3, 4, 5, 6, 4, 8, 9, 4, 11, 12, 4, 14]
 ARM_DOWN = 38.0       # degrees the arms turn down. The game's pose already hangs them about 31, 69 in all
 LEG_OUT = 4.0         # degrees each leg turns out, feet apart
 FORE = ("ForeArm", "Hand", "Finger", "Thumb", "Index", "Middle", "Ring", "Pinky", "Wrist")
@@ -201,21 +210,94 @@ def legs_apart(pos, parts, joint_pos):
             v[0], v[1] = p[0] + dx * ca - dy * sa, p[1] + dx * sa + dy * ca
 
 
-def cluster(pos, parts, tris, cell):
-    """vertex clustering per body part, degenerate triangles dropped"""
+def chr_bones(path):
+    """{bone: (parent, position, [X, Y, Z axes])} of an #ivo .chr, turned into the converter's axes (x, z, -y)"""
+    with open(path, "rb") as fh:
+        b = fh.read()
+    n, off = struct.unpack_from("<II", b, 8)
+    chunks = [struct.unpack_from("<IIQ", b, off + i * 16) for i in range(n)]
+    o = next(c[2] for c in chunks if c[0] == 0xC2011111)
+    end = min([c[2] for c in chunks if c[2] > o] + [len(b)])
+    count = struct.unpack_from("<I", b, o)[0]
+    names = [x.decode("latin1") for x in b[o + 4 + count * 68:end].split(b"\0")][:count]
+    turn = lambda v: [v[0], v[2], -v[1]]
+    out = {}
+    for i in range(count):
+        q = o + 4 + i * 68
+        par = struct.unpack_from("<I", b, q + 8)[0]
+        x, y, z, w = struct.unpack_from("<4f", b, q + 40)
+        r = [[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+             [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+             [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]]
+        out[names[i]] = (names[par] if par < count else None, turn(struct.unpack_from("<3f", b, q + 56)),
+                         [turn([r[k][c] for k in range(3)]) for c in range(3)])
+    return out
+
+
+def bone_code(name, skel):
+    """The arm bone a joint belongs to: its own, or the nearest one above it. 0 for the rest of the body."""
+    for _ in range(40):
+        if not name:
+            return 0
+        for side in ("Left", "Right"):
+            if name.startswith(side) and name[len(side):] in BONES:
+                return BONES[name[len(side):]]
+        name = skel[name][0] if name in skel else None
+    return 0
+
+
+def bone_pair(w):
+    """16 bone weights to (bone, weight on its parent 0..1): the bone and parent that hold the most together"""
+    if w[0] > .999:
+        return 0, 0.0
+    best = (0.0, 0, 0.0)
+    for c in range(1, 16):
+        s = w[c] + w[BONE_PARENT[c]]
+        if w[c] > 0 and s > best[0] + 1e-6:
+            best = (s, c, w[BONE_PARENT[c]] / s)
+    return best[1], best[2]
+
+
+def arm_weights(path, skel):
+    """(bone, weight on its parent) per vertex, in load()'s order"""
+    with open(path, encoding="utf-8") as fh:
+        g = json.load(fh)
+    with open(os.path.join(os.path.dirname(path), g["buffers"][0]["uri"]), "rb") as fh:
+        blob = fh.read()
+    codes = [bone_code(g["nodes"][j].get("name"), skel) for j in g["skins"][0]["joints"]] if g.get("skins") else []
+    out = []
+    for mesh in g["meshes"]:
+        for p in mesh["primitives"]:
+            at = p["attributes"]
+            if "JOINTS_0" not in at:
+                out += [(0, 0.0)] * g["accessors"][at["POSITION"]]["count"]
+                continue
+            for js, ws in zip(accessor(g, blob, at["JOINTS_0"]), accessor(g, blob, at["WEIGHTS_0"])):
+                w = [0.0] * 16
+                for j, x in zip(js, ws):
+                    w[codes[j] if j < len(codes) else 0] += x
+                out.append(bone_pair(w))
+    return out
+
+
+def cluster(pos, parts, tris, cell, arms=None):
+    """vertex clustering per body part and arm bone, degenerate triangles dropped.
+    With arms, (bone, parent weight) per vertex, a fourth list comes back: the same for the new vertices."""
     key, rep, newpos, newpart = {}, [], [], []
-    for v, pt in zip(pos, parts):
-        k = (int(math.floor(v[0] / cell)), int(math.floor(v[1] / cell)), int(math.floor(v[2] / cell)), pt)
+    for n, (v, pt) in enumerate(zip(pos, parts)):
+        b, w = arms[n] if arms else (0, 0.0)
+        c = min(cell, HAND_CELL) if b >= 4 else cell
+        k = (int(math.floor(v[0] / c)), int(math.floor(v[1] / c)), int(math.floor(v[2] / c)), pt, b)
         if k not in key:
             key[k] = len(newpos)
-            newpos.append([0.0, 0.0, 0.0, 0])
+            newpos.append([0.0, 0.0, 0.0, 0, 0.0, b])
             newpart.append(pt)
         i = key[k]
         q = newpos[i]
-        q[0] += v[0]; q[1] += v[1]; q[2] += v[2]; q[3] += 1
+        q[0] += v[0]; q[1] += v[1]; q[2] += v[2]; q[3] += 1; q[4] += w
         rep.append(i)
     for q in newpos:
-        for i in range(3):
+        for i in (0, 1, 2, 4):
             q[i] /= q[3]
     out, seen = [], set()
     for t in range(0, len(tris), 3):
@@ -227,18 +309,20 @@ def cluster(pos, parts, tris, cell):
             continue
         seen.add(s)
         out += [a, b, c]
-    return [q[:3] for q in newpos], newpart, out
+    r = ([q[:3] for q in newpos], newpart, out)
+    return r + ([(q[5], q[4]) for q in newpos],) if arms else r
 
 
-def pack(pos, parts, tris):
+def pack(pos, parts, tris, arms=None):
     lo = [min(v[i] for v in pos) for i in range(3)]
     hi = [max(v[i] for v in pos) for i in range(3)]
     sc = [max(1e-6, (hi[i] - lo[i]) / 4095.0) for i in range(3)]
     qv = []
-    for v, pt in zip(pos, parts):
+    for n, (v, pt) in enumerate(zip(pos, parts)):
         x, y, z = (int(round((v[i] - lo[i]) / sc[i])) for i in range(3))
-        qv += [x | (PARTS[pt] << 12), y, z]
-    # sc_slate_meshes metres = u16 * scale + offset; the page masks the part bits off x first
+        b, w = arms[n] if arms else (0, 0.0)
+        qv += [x | (PARTS[pt] << 12), y | (b << 12), z | (min(15, int(round(w * 15))) << 12)]
+    # sc_slate_meshes metres = u16 * scale + offset; the page takes the part and bone bits off first
     return sc_slate_meshes.pack_mesh(qv, tris, sc + lo)
 
 
@@ -252,9 +336,9 @@ def main():
     idle()
     os.makedirs(a.work, exist_ok=True)
     root = os.path.join(a.human, "Objects", "Characters", "Human", "male_v7")
-    blobs = {}
+    blobs, skel = {}, chr_bones(os.path.join(a.human, SKELETON))
     for cls, pieces in [(c, [BODY] + p) for c, p in SETS.items()] + list(BARE.items()):
-        P, PT, T = [], [], []
+        P, PT, T, W = [], [], [], []
         for base in pieces:
             src = os.path.join(a.human, base) if base == HEAD else find(root, base)
             gl = convert(a.converter, src, a.human, a.work) if src else None
@@ -267,10 +351,10 @@ def main():
             arms_down(pos, armw, joints)
             legs_apart(pos, parts, joints)
             off = len(P)
-            P += pos; PT += parts; T += [off + i for i in tris]
+            P += pos; PT += parts; T += [off + i for i in tris]; W += arm_weights(gl, skel)
             print(cls, os.path.basename(gl), len(pos), "verts", len(tris) // 3, "tris")
-        cp, cpt, ct = cluster(P, PT, T, a.cell)
-        raw = pack(cp, cpt, ct)
+        cp, cpt, ct, cw = cluster(P, PT, T, a.cell, W)
+        raw = pack(cp, cpt, ct, cw)
         blobs[cls] = gzip.compress(raw, 9)
         if not sc_slate_meshes.roundtrip_ok(blobs[cls]):
             raise SystemExit("bad blob " + cls)

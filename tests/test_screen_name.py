@@ -244,5 +244,33 @@ class WiringTests(unittest.TestCase):
         self.assertFalse(sc_stats.validate_tlm_settings({"read_name": 1})[0])
 
 
+class GroundTests(unittest.TestCase):
+    """The planet's own zone line, as Windows reads it over a forest (New Hamlet, 2026-12-25)."""
+
+    def test_reads_the_line_in_pieces(self):
+        box = lambda x, y: [x, y, 90, 24]        # noqa: E731
+        self.assertEqual(s.ground_in([("-703.6111km", box(700, 101)), ("Pos: -704.2521km", box(300, 99)), ("--146. 1492km", box(520, 104))]),
+                         [(-704, -146, -703)])
+        # the region's line and the star system's are something else
+        self.assertEqual(s.ground_in([("Zone: sector Pos: -49.3358km 100.3219km -3211.60m", box(0, 0)),
+                                              ("Zone: Root Pos: 6468627.1675km -3794323.9131km -703.6111km", box(0, 60))]), [])
+
+    def test_two_pictures_have_to_agree(self):
+        v = (-704, -146, -703)
+        self.assertIsNone(s.vote_ground([(200, v), (200, v)]))
+        self.assertEqual(s.vote_ground([(200, v), (190, (-704, -146, -704))]), (-704, -146, -704))
+        self.assertIsNone(s.vote_ground([(200, v), (190, (-104, -746, -703)), (180, (-704, -746, -103))]))
+
+    def test_a_lost_minus_comes_back(self):
+        self.assertEqual(s.vote_ground([(180, (704, -146, -703)), (190, (704, 146, -703)), (200, (-704, -146, -703))]), (-704, -146, -703))
+
+    def test_white_text_only(self):
+        px = bytes((255, 255, 255, 0)) + bytes((90, 200, 230, 0)) + bytes((210, 205, 220, 0)) + bytes((10, 10, 10, 0))
+        w, h, out = s.text_only(px * 40, 4, 40, 200, top=30, bottom=31, wide=4)
+        row = out[(12 * w + 12) * 4:(12 * w + 16) * 4]
+        self.assertEqual(list(row[0::4]), [0, 255, 0, 255])
+        self.assertEqual(len(out), w * h * 4)
+
+
 if __name__ == "__main__":
     unittest.main()

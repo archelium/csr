@@ -14,9 +14,12 @@ import json
 import sc_slate_k2
 import sc_slate_k2p
 import sc_slate_hits
+import sc_slate_hand
+import sc_slate_nav
 import sc_slate_share
 import sc_slate_surf
 import sc_slate_wide
+import sc_slate_warn
 import sc_slate_snd
 import sc_slate_wake
 
@@ -1756,7 +1759,7 @@ function gunsInner(){
  const n=weapons.length, rd=weapons.filter(w=>w[2]&&w[3]).length, up=weapons.filter(w=>!w[2]).length;
  return `<div class="dgl"><span class="dgn">GUNS</span><b>${rd}/${n}</b><span class="gdots">${weapons.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'} ${w[4]?'':'nog'}" title="${esc(w[0])} ${w[1]}"></i>`).join('')}</span>${up?`<span class="dgu">${up} off</span>`:''}<span class="unit dgx">${FIREGROUP} · gimbals ${WSET.gimbals?'locked':'free'}${WSET.stagger?' · staggered':''} · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`}
 
-const PG={pw:{l:'ALL POWER',i:'i-power'},en:{l:'ENGINES',i:'i-thr'},sh:{l:'SHIELDS',i:'i-shield'},wp:{l:'WEAPONS',i:'i-cross'}};
+const PG={pw:{l:'ALL POWER',i:'i-power'},en:{l:'THRUSTERS',i:'i-thr'},sh:{l:'SHIELDS',i:'i-shield'},wp:{l:'WEAPONS',i:'i-cross'}};
 let PGON={pw:true,en:true,sh:true,wp:true};
 const partTxt=g=>(g||[]).map(([n,sz,c])=>`${c>1?c+' × ':''}${n}${sz?' · S'+sz:''}`).join(', ');
 function settings(){const el=$('#setgrid');if(!el)return;const r=(n,v,t)=>`<div class="sr">${n}<b class="${v?'y':''}">${t||(v==null?'—':v?'on':'off')}</b></div>`;
@@ -1782,7 +1785,7 @@ function sys(){settings();
  const turretGuns=S.turrets.filter(t=>t.kind!=='p').reduce((a,t)=>a+t.mounts,0);
  const T=[
   ['i-power','POWER PLANT',true,w('PWR'),partTxt(Y.power),'PWR'],
-  ['i-thr','ENGINES',true,w('THR'),`${Y.main||0} main · ${Y.mav||0} maneuvering${C.vtol?' · VTOL':''}`,'THR'],
+  ['i-thr','THRUSTERS',true,w('THR'),`${Y.main||0} main · ${Y.mav||0} maneuvering${C.vtol?' · VTOL':''}`,'THR'],
   ...(Y.shield&&Y.shield.length?[['i-shield','SHIELDS',true,w('SHLD'),`${partTxt(Y.shield)} · ${Y.faces==='Quadrant'?'4 faces':'bubble'}`,'SHLD']]:[]),
   ['i-zone','COOLERS',true,w('COOL'),partTxt(Y.cool),'COOL'],
   ...(hasGuns?[['i-cross','WEAPONS',true,w('WPN'),[S.pilot.length?S.pilot.length+' pilot':'',turretGuns?turretGuns+' in turrets':'',S.missiles?S.missiles+' missiles':''].filter(Boolean).join(' · '),'WPN']]:[]),
@@ -2052,7 +2055,7 @@ const RADC={bad:'#ff5468',warn:'#ffb347',low:'#eafcff',none:'#eafcff'};
 const radCol=X=>RADC[X.lv]||'#4f6f78',radZones=(a,b,c)=>[[0,1/3,a],[1/3,2/3,b],[2/3,1,c]];
 function radText(X){if(X.lv==null||X.lv==='none')return '';const r=fu(X.rate,X.rate<10?1:0)+' REM/s';
  if(!X.scrub)return `Radiation ${r} · suit rating unknown`;
- if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit full`:`Radiation ${r} · suit full in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r}`+(helmState()===false?' · helmet required':helmState()?' · helmet on':'');
+ if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit limit reached`:`Radiation ${r} · suit limit in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r}`+(helmState()===false?' · helmet required':helmState()?' · helmet on':'');
  return `Radiation ${r} · suit clears ${Math.round(X.scrub)}`}
 function radTick(){RADS=MODEL.live?radStep(RADS,MODEL.env.rad,suitRating().rad,Date.now()/1000):null;const X=radNow(),lv=X.lv||'none';
  if(lv!==RADWAS){if(MODEL.live&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
@@ -2079,7 +2082,7 @@ function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
  const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
  const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
  el.innerHTML=`<div class="ph">PERFORMANCE</div><div class="envv ${V.cls}">${V.txt}</div>
-  <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOST',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('YOUR GAME',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
+  <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOSS',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('CLIENT',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
   <div class="netg nets">${sname?cell('SERVER NAME',esc(sname),''):''}${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
   ${P.length>2?`<div class="netp"><span class="unit">PING · 5 MIN</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5bd1e6" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span class="unit">${Math.round(Math.min(...P))} – ${Math.round(Math.max(...P))} ms</span></div>`:''}`}
 function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e.breathable==null?'—':e.breathable===false?'no air':'breathable',breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:v.pressure,grav:v.gravity==null?null:v.gravity,rad:e.rad==null?null:e.rad,dens:F.density==null?null:F.density}}
@@ -2110,7 +2113,7 @@ function envCard(){const E=envData(),[cls,txt]=envVerdict(E),R=suitRating(true),
 function pips(){
  /* T: VehiclePowerState, 9 groups */
  const P=MODEL.power||{},on=k=>P[k]!==false,p=[['POWER PLANT',on('powerplants')],['ENGINES',on('engines')],['SHIELD GEN',on('shield_generators')],['EMITTERS',on('shield_emitters')],['WEAPONS',on('weapons')],['COOLERS',on('coolers')],['SENSORS',on('sensors')],['LIFE SUP',on('life_support')],['GRAVITY',on('gravity_generators')]];
- const A=window.AS||{}, W={'POWER PLANT':'PWR',ENGINES:'THR',WEAPONS:'WPN','SHIELD GEN':'SHLD',EMITTERS:'SHLD',COOLERS:'COOL',SENSORS:'RADR'};
+ const A=window.AS||{}, W={'POWER PLANT':'PWR',THRUSTERS:'THR',WEAPONS:'WPN','SHIELD GEN':'SHLD',EMITTERS:'SHLD',COOLERS:'COOL',SENSORS:'RADR'};
  ifcs();instruments();fstate();shipInfo();envCard();hud();suitHud();speedo(+($('#spd')||{}).textContent||0);
  $('#pips').innerHTML=p.map(([n,on])=>{const w=on&&(A[W[n]]==='maj'||A[W[n]]==='min')?A[W[n]]:'';return `<span class="pc ${on?'on':''} ${w}">${n}</span>`}).join('');
 }
@@ -2851,7 +2854,7 @@ function drawMap(){
 document.addEventListener('click',e=>{
  const sb=e.target.closest('.mapp .sysbtn'); if(sb){MAPF.manual=true;mapView=sb.dataset.sysn;localAnchor=null;if(mapMode==='surf'&&!surfOK(mapView))mapMode='sys';drawMap();phoneRender();return}
  const sp=e.target.closest('.mapp [data-surfp], .phmap [data-surfp]'); if(sp&&!sp.closest('.zclone')){MAPF.manual=true;localAnchor=sp.dataset.surfp;mapMode='surf';drawMap();phoneRender();return}
- const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;mapMode='loc';drawMap();phoneRender();return}
+ const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;/* a planet with a surface map opens that */mapMode=surfOK(mapView)&&surfBody(mapView)===localAnchor?'surf':'loc';drawMap();phoneRender();return}
  const pm=e.target.closest('.phmhead button[data-z]'); if(pm){MAPF.manual=true;mapMode=pm.dataset.z;drawMap();phoneRender();return}
  if(e.target.closest('.phexp')){phMapBig=!phMapBig;phoneRender();return}
  const mb=e.target.closest('.mapp .mapmodes button'); if(mb){MAPF.manual=true;mapMode=mb.dataset.z;setTimeout(drawMap,0)}
@@ -2975,14 +2978,14 @@ function fmtEta(s){s=Math.max(0,Math.round(s));return s>=60?Math.floor(s/60)+'m 
 function fmtDist(m){return m>=1e9?(m/1e9).toFixed(1)+' Gm':m>=1e6?(m/1e6).toFixed(1)+' Mm':m>=1e3?(m/1e3).toFixed(1)+' km':Math.round(m)+' m'}
 function agoMin(t){const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'now':m+' min'}
 function registerShip(p){const c=Object.assign({},p,{pilotGunList:p.pilotGuns||[]});
- SHIPS[p.class]=fromCaps(c);if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(!p.speeds&&p.topSpeed)p.speeds=[p.topSpeed,p.topSpeed,p.topSpeed];if(p.speeds)SPEEDS[p.class]=p.speeds;
+ SHIPS[p.class]=fromCaps(c);if(p.comp)WA.comp[p.class.toLowerCase()]=p.comp;if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(!p.speeds&&p.topSpeed)p.speeds=[p.topSpeed,p.topSpeed,p.topSpeed];if(p.speeds)SPEEDS[p.class]=p.speeds;
  if(!ALLSHIPS.some(x=>x.class===p.class))ALLSHIPS.push(c)}
 /* one request per class, kept for the page's life; a class asked under another spelling is aliased */
 const SHIPPEND=new Set();
 async function loadShip(cls){if(!cls||SHIPS[cls]||SHIPPEND.has(cls)||SHIPFAIL[cls])return;SHIPPEND.add(cls);
  try{const r=await fetch(api('/api/telemetry/ship?c='+encodeURIComponent(cls)),{credentials:'same-origin'});
   if(r.ok){const p=await r.json();registerShip(p);
-   if(p.class!==cls){SHIPS[cls]=SHIPS[p.class];if(p.shape)SHAPE[cls]=p.shape;if(p.dims)SDIM[cls]=p.dims;if(p.speeds)SPEEDS[cls]=p.speeds}
+   if(p.class!==cls){SHIPS[cls]=SHIPS[p.class];if(p.comp)WA.comp[cls.toLowerCase()]=p.comp;if(p.shape)SHAPE[cls]=p.shape;if(p.dims)SDIM[cls]=p.dims;if(p.speeds)SPEEDS[cls]=p.speeds}
    render()}else SHIPFAIL[cls]=1}catch(e){}finally{SHIPPEND.delete(cls)}}
 const GICON={alert:'i-skull',msn:'i-obj',money:'i-pay',people:'i-party',ship:'i-land',zone:'i-zone',tip:'i-bell'};
 function applyModel(){const M=MODEL,f=M.flight;
@@ -3025,8 +3028,9 @@ function applyModel(){const M=MODEL,f=M.flight;
   if(sy&&M.live){const F=M.flight||{},kind=n=>{const e=ent(sy,n);return e?e[1]:null},last=path[path.length-1]||'';
    const deep=path.filter(n=>!/ System$/.test(n)&&kind(n)!=='star'&&n!==sy).length;
    const onBody=path.some(n=>MAP_BODY[kind(n)])&&!(kind(last)==='station'||kind(last)==='lstation'||kind(last)==='gate')||surfPts(surfPlanet(sy)).some(p=>p[0]===last);
+   const near=surfFollow(sy,path);
    const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
-    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody,surf:surfFollow(sy),
+    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody:onBody||near,near,surf:near,
     local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
    const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
@@ -3281,6 +3285,8 @@ SLATE_HOLO_JS = r"""
    (north away from you). Shield shell per face, ripple from the face that dropped. Hull % tints the ship.
    Reduced motion: no bob, scan line, streaks, pulse or flicker; ripples become a short flash.
    30 fps once nothing changed for 10 s, no drawing while the page is hidden (requestAnimationFrame stops). */
+/* outside: the figure and the vehicle side view use it too */
+const MESH_RETRY=30000;
 (function(){
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
 const D2=()=>H.span||20;
@@ -3289,7 +3295,6 @@ const H={sparks:[],rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:perform
 const DIRS={F:[0,0,1],B:[0,0,-1],L:[-1,0,0],R:[1,0,0]};
 function shipOf(k){return Object.assign({},SHIPS[k]&&SHIPS[k].caps||{},{shape:SHAPE[k],dims:SDIM[k]})}
 /* game-model hull, once per ship. One that didn't come is asked for again: CSR may just be starting */
-const MESH_RETRY=30000;
 function wantMesh(k){if(!k||H.meshReq[k])return;H.meshReq[k]=1;
  fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null)
   .then(b=>{const m=b&&holoMeshParse(b);if(m)H.mesh[k]=m;else throw 0}).catch(()=>{setTimeout(()=>{delete H.meshReq[k]},MESH_RETRY)})}
@@ -3425,7 +3430,7 @@ function holoFx(g,P,D,rx,rz,rm){const dir={F:[0,1],B:[0,-1],L:[-1,0],R:[1,0]}[H.
  if(!window.K2SYS)return;const c=[[-D.W/2,0,-D.L/2],[D.W/2,0,-D.L/2],[D.W/2,0,D.L/2],[-D.W/2,0,D.L/2]].map(P),xs=c.map(p=>p[0]),ys=c.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
  g.save();g.strokeStyle='#b9a6ff';g.lineWidth=1.5;g.setLineDash(rm?[]:[3,5]);g.beginPath();g.ellipse((x0+x1)/2,(y0+y1)/2,(x1-x0)/2+8,(y1-y0)/2+8,0,0,7);g.stroke();g.setLineDash([]);
  if(!rm)for(let b=0;b<3;b++){if(Math.random()<.45)continue;const yy=y0+(y1-y0)*(.25+Math.random()*.5);g.strokeStyle=b?'#b9a6ff':'#e6ddff';g.beginPath();for(let k=0;k<=7;k++){const x=x0+(x1-x0)*(.1+.8*k/7),y=yy+(Math.random()-.5)*(y1-y0)*.4;k?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
- g.fillStyle='#cfc4ff';g.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g.textAlign='center';g.fillText('SYSTEMS DOWN',(x0+x1)/2,y0-12);g.restore()}
+ g.fillStyle='#cfc4ff';g.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g.textAlign='center';g.fillText('SYSTEMS OFFLINE',(x0+x1)/2,y0-12);g.restore()}
 /* layer stacks, kept as persistent nodes: the phone glance is rebuilt every second and a new WebGL
    context each time would leak */
 function stack(cls){const w=document.createElement('div');w.className='hstack '+cls;w.innerHTML='<canvas class="hbg"></canvas><canvas class="hgl"></canvas><canvas class="htop"></canvas>';
@@ -3531,9 +3536,9 @@ function netVerdict(N, usual) {
   const link = N.loss >= 5 || up > 300 ? 'bad' : N.loss >= 1 || up > 120 ? 'warn' : 'ok';
   const srv = N.sfps == null ? 'ok' : N.sfps < 10 ? 'bad' : N.sfps < 20 ? 'warn' : 'ok';
   const cls = link === 'bad' || srv === 'bad' ? 'bad' : link === 'warn' || srv === 'warn' ? 'warn' : 'ok';
-  const txt = link !== 'ok' && srv !== 'ok' ? 'LINK DEGRADED · SERVER SLOW'
+  const txt = link !== 'ok' && srv !== 'ok' ? 'LINK DEGRADED · SERVER DEGRADED'
     : link !== 'ok' ? 'LINK DEGRADED · SERVER NOMINAL'
-    : srv !== 'ok' ? 'LINK NOMINAL · SERVER SLOW' : 'LINK NOMINAL · SERVER NOMINAL';
+    : srv !== 'ok' ? 'LINK NOMINAL · SERVER DEGRADED' : 'LINK NOMINAL · SERVER NOMINAL';
   return {cls: cls, link: link, srv: srv, txt: txt};
 }
 /* "Clear the Board [175 Rep] [BP]" and the log's "Clear the Board" are the same contract */
@@ -3578,7 +3583,7 @@ function qtReady(q, master) {
   if (st === 'traveling') return r('travel', 'IN QUANTUM', 1);
   if (st === 'aligning') return r('align', 'ALIGNING', 1);
   if (st === 'cooldown') return q.spool > 0 && q.spool < 1 ? r('spool', 'SPOOLING ' + pc(q.spool) + '%', q.spool)
-    : q.calib > 0 && q.calib < 1 ? r('calib', 'CALIBRATING ' + pc(q.calib) + '%', q.calib) : r('cool', 'COOLING DOWN', null);
+    : q.calib > 0 && q.calib < 1 ? r('calib', 'CALIBRATING ' + pc(q.calib) + '%', q.calib) : r('cool', 'COOLDOWN', null);
   if (master != null && master !== 'nav') return null;
   if (!(q.spool >= 1)) return r('spool', 'SPOOLING ' + pc(q.spool) + '%', q.spool || 0);
   if (!(q.calib > 0)) return r('target', 'SPOOLED · ALIGN TO TARGET', 1);
@@ -3643,7 +3648,7 @@ function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().lengt
  const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>· ${txt[1]}</span>`:''}<small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
  const cls='airband '+k;
  const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR LOST':'NO AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR FAILURE':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
   else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
@@ -3703,7 +3708,7 @@ function mapWant(s) {
   let mode = 'sys';
   if (s.qt === 'aligning' || s.qt === 'traveling') mode = 'sys';
   /* station and gateway hangars have air and a floor too: SURFACE needs a planet or moon under you */
-  else if (s.surf && s.onBody && (s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
+  else if (s.surf && s.onBody && (s.near || s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
   else if (s.deep > 0 && s.local) mode = 'loc';
   return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
 }
@@ -3903,8 +3908,8 @@ def slate_html():
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
-            '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + SLATE_MAP_MODEL_JS
+            '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_surf.SURF_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

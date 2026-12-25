@@ -12,6 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import sc_slate  # noqa: E402
 import sc_slate_k2p  # noqa: E402
+import sc_slate_warn  # noqa: E402
 import sc_stats  # noqa: E402
 
 NODE = shutil.which("node")
@@ -22,7 +23,7 @@ def page_actions():
     js = sc_slate.SLATE_JS
     acts = set(re.findall(r"act:'([A-Za-z_]+)'", js)) | set(re.findall(r"'(v_[a-z_]+)'", js))
     acts |= {"emote_" + e for e in re.search(r"const EMOTES=\[([^\]]+)\]", js).group(1).replace("'", "").split(",")}
-    return acts | set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS))
+    return acts | set(re.findall(r"'(v_[a-z_]+)'", sc_slate_k2p.K2P_JS + sc_slate_warn.WARN_JS))
 
 
 class PageActionTests(unittest.TestCase):
@@ -74,6 +75,15 @@ class PageLogicTests(unittest.TestCase):
         r = subprocess.run([NODE, "-e", src], cwd=self._td.name, capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
+
+    def test_region_names(self):
+        # Asia and Australia share the first two letters. All but usw2 are from real logs
+        import sc_stats
+        ids = ["pub_ape1a_13459838_010", "pub_apse2a_13459838_010", "pub_euw1b_1_050", "pub_use1b_1_001", "pub_usw2a_1_001", "pub_sae1a_1_001"]
+        self.assertEqual(self.js("return %s.map(K.netRegion)" % json.dumps(ids)), ["ASIA", "AUSTRALIA", "EUROPE", "US EAST", "US WEST", "SAE1"])
+        self.assertIsNone(self.js("return K.netRegion(null)"))
+        for code, name in sc_stats.REGION_NAMES.items():
+            self.assertEqual(self.js("return K.netRegion('pub_%sa_1_1')" % code), name.upper())
 
     def test_cold_is_main_power_or_engines_off(self):
         got = self.js("const all={powerplants:true,engines:true};return [K.pgCold(true,all),K.pgCold(true,{powerplants:true}),"

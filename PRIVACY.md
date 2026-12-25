@@ -25,8 +25,8 @@ has no account, login, server, database, analytics, or telemetry.
   name is kept, in `csr_shard_names.json`.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
   what you typed. It isn't kept.
-- **Warning sounds** are made on your PC, the words by Windows' own voice, and kept in
-  `CSR-data\sounds`. Nothing is sent out for them.
+- **Warning sounds** come with CSR. PULL UP and SINK RATE are made on your PC with Windows'
+  own voice. All are kept in `CSR-data\sounds`. Nothing is sent out for them.
 
 ## What CSR sends over the internet
 Only to fetch **public game data and artwork** so names and images look right.
@@ -83,4 +83,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-25 · CSR v2.0.0-beta.23_
+_Last updated: 2026-12-25 · CSR v2.0.0-beta.24_

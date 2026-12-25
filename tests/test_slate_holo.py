@@ -203,12 +203,19 @@ class HoloPageTests(unittest.TestCase):
         for k in ('id="defsvg"', "holoCv", "holoHdg", "hmini", "prefers-reduced-motion", "holoState(",
                   "webglcontextlost", "webglcontextrestored", "/api/telemetry/mesh", "OES_standard_derivatives"):
             self.assertIn(k, html, k)
-        self.assertLess(len(html), 600_000)
+        self.assertLess(len(html), 660_000)
 
     def test_beta5_deck_untouched(self):
         js = sc_slate.SLATE_JS
         for k in ("function guardTap(", "function sdBar(", "AP_STEPS=[3000,2000,1000]", "COVER_MS=4000"):
             self.assertIn(k, js, k)
+
+
+class MeshRetryTests(unittest.TestCase):
+    def test_retry_time_is_reachable_from_the_other_scripts(self):
+        import sc_slate
+        js = sc_slate.SLATE_HOLO_JS
+        self.assertLess(js.index("const MESH_RETRY="), js.index("(function(){"))
 
 
 if __name__ == "__main__":

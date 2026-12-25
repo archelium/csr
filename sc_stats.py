@@ -66,7 +66,7 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.23"
+CSR_VERSION = "2.0.0-beta.24"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1042,7 +1042,7 @@ SLATE_ACTIONS = frozenset({
     "v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off",
     "v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off",
     # danger keys (2 s hold on the page)
-    "v_eject", "v_self_destruct", "v_emergency_exit",
+    "v_eject", "v_self_destruct", "v_emergency_exit", "v_open_all_doors",
     # on foot
     "mobiglas", "v_starmap", "toggleEquipHelmet", "toggle_flashlight", "visor_wipe",
     "emote_agree", "emote_angry", "emote_atease", "emote_attention", "emote_blah", "emote_bored",
@@ -1230,11 +1230,15 @@ def live_payload(live, sv=None):
             pos = _SHARD_READER and _SHARD_READER.pos
             if pos and pos["id"] == srv.get("shard") and pos["t"] >= (srv.get("t") or 0):
                 srv["pos"] = {**{k: round(pos[k], 6) for k in "xyz"}, "t": round(pos["t"], 1), "age": round(time.time() - pos["t"])}
+            gnd = _SHARD_READER and _SHARD_READER.ground
+            if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
+                srv["ground"] = {**{k: gnd[k] for k in "xyz"}, "t": round(gnd["t"], 1), "age": round(time.time() - gnd["t"])}
     except Exception:
         data["log"] = None
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["afk"] = _AFK.status() if _AFK else None
+    data["app"] = CSR_VERSION            # an open page is older after an update: it offers to reload
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
@@ -14643,7 +14647,7 @@ def ONBOARD_HTML():
 
 def LIVE_HTML():
     """The Kestrel K-7 slate (sc_slate) with the fonts filled in."""
-    return sc_slate.slate_html().replace(
+    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION).replace(
         "/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
 
 
