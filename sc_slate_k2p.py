@@ -117,6 +117,7 @@ K2P_CSS = r"""
 #k2netpop .sv{margin-top:8px;padding:8px 10px;border:1px solid #1d4351;background:#07171e}
 #k2netpop .sv b{display:block;font-size:19px;line-height:22px;letter-spacing:.04em;color:var(--hi);white-space:nowrap;overflow:hidden}
 #k2netpop .sv i{display:block;font-style:normal;font-size:12px;line-height:16px;letter-spacing:.1em;color:var(--c)}
+#k2netpop .sv .pp{color:var(--hi)}
 #k2netpop .sv small{display:block;margin-top:3px;font-size:10px;line-height:14px;letter-spacing:.04em;color:var(--mute);overflow-wrap:anywhere}
 #app .threat #k2afk{margin-left:auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;box-sizing:border-box;border:1px solid #5bd1e6;background:#5bd1e6;color:#04121a;font-size:11px;font-weight:700;letter-spacing:.08em;flex:none;cursor:pointer}#app .threat #k2afk.bad{background:#ffb347;border-color:#ffb347}#app .threat #k2afk+#k2net{margin-left:6px}
 #k2netpop .af{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -130,6 +131,7 @@ K2P_CSS = r"""
 #k2netpop .ct{display:flex;justify-content:space-between;align-items:baseline;font-size:10px;letter-spacing:.12em;color:var(--dim);white-space:nowrap}
 #k2netpop .ct b{font-size:20px;line-height:22px;letter-spacing:0;color:var(--hi);min-width:5ch;text-align:right;font-variant-numeric:tabular-nums}
 #k2netpop .cc svg{display:block;width:100%;height:34px;background:#07171e}
+#k2netpop .mb{height:8px;background:#07171e}#k2netpop .mb i{display:block;height:100%;background:#9d8cff}
 #k2netpop .cs{font-size:9.5px;letter-spacing:.08em;color:var(--dim);height:12px;white-space:nowrap}
 """
 
@@ -241,6 +243,8 @@ function pgJump(){const a=$('#k2f .k2alt');if(!a)return;let b=a.querySelector('.
 const PGN=[];
 setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,t:N.fps?1000/N.fps:null,s:N.sfps,v:N.vram,m:N.vramMax,g:N.gpu}:null);if(PGN.length>240)PGN.shift()},500);
 /* anti-AFK (sc_afk): the timer runs in CSR, this is its switch */
+/* read off the screen, with its age */
+function ageTxt(s){return s<60?'NOW':s<5400?Math.round(s/60)+' MIN AGO':Math.round(s/3600)+' H AGO'}
 function afkRow(){const A=MODEL.afk;if(!A)return '';
  const t=!A.on||!A.err?'':A.err==='ACTIONS_OFF'?'TURN ON GAME TELEMETRY ACTIONS IN THE GAME':'NOT TAKEN BY THE GAME · RETRYING';
  return `<div class="af"><button type="button" data-afk="1" class="${A.on?'on':''}">ANTI-AFK ${A.on?'ON':'OFF'}</button>${t?`<span class="bad">${t}</span>`:''}</div>`}
@@ -255,18 +259,20 @@ function afkLight(){const n=$('#k2net'),A=MODEL.afk,on=!!(n&&A&&A.on);let b=$('#
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#k2netpop [data-afk]');if(!b||!MODEL.afk)return;e.preventDefault();const on=!MODEL.afk.on;
  fetch(api('/api/telemetry/afk'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({on})}).then(r=>r.json()).then(r=>{if(r.ok){MODEL.afk=r.afk;k2NetPop()}else toast('i-bell','tip','ANTI-AFK NOT SAVED',true)}).catch(()=>toast('i-bell','tip','ANTI-AFK NOT SAVED',true))},true);
 k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p)return;p.classList.toggle('ch',!!N);if(!N){p.insertAdjacentHTML('beforeend',afkRow());return}
- const b=$('#k2net');if(b){const r=b.getBoundingClientRect();p.style.left=Math.max(8,Math.min(innerWidth-388,r.right-380))+'px'}
+ /* while the top bar is being rebuilt its buttons are missing and the ping sits elsewhere: keep the last place */
+ const b=$('#k2net');if(b&&(phone||$('#sndBtn')||!K2.at0)){const r=b.getBoundingClientRect();K2.at0=[Math.max(8,Math.min(innerWidth-388,r.right-380))+'px',(r.bottom+6)+'px']}
+ if(K2.at0)[p.style.left,p.style.top]=K2.at0;
  const col=k=>PGN.map(x=>x?x[k]:null),num=a=>a.filter(v=>v!=null&&isFinite(v)),f0=v=>v==null||!isFinite(v)?'—':Math.round(v);
  const ch=(l,v,u,a,lo,hi,c,sub,w,k)=>`<div class="cc${w?' w':''}"><div class="ct">${l}<b class="${k||''}">${v}<small> ${u}</small></b></div><svg viewBox="0 0 200 34" preserveAspectRatio="none"><path d="${pgPath(a,240,200,34,lo,hi)}" fill="none" stroke="${c}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><div class="cs">${sub}</div></div>`;
  const P=col('p'),F=col('f'),T=col('t'),S=col('s'),V=col('v'),G=col('g'),ng=num(G),np=num(P),nf=num(F),nt=num(T),ns=num(S),vm=N.vramMax;
  const lo=a=>a.length?Math.round(Math.min(...a)):'—',hi=a=>a.length?Math.round(Math.max(...a)):'—';
- const V1=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},cl=k=>k==='ok'||!k?'':k,L=(MODEL.log||{}).server||{},sh=N.shard||L.shard,sm=/^pub_([a-z]{2})[a-z0-9]*_\d+_(\d+)$/.exec(sh||''),nm='',
+ const V1=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},cl=k=>k==='ok'||!k?'':k,L=(MODEL.log||{}).server||{},sh=N.shard||L.shard,sm=/^pub_([a-z]{2})[a-z0-9]*_\d+_(\d+)$/.exec(sh||''),nm=shardName(),
   /* eu and us are plain, the other codes stay as the game writes them */rg=sm?`${{eu:'EU',us:'US'}[sm[1]]||sm[1].toUpperCase()} · SHARD ${sm[2]}`:'',big=nm||rg||'SERVER UNKNOWN',lost=N.loss==null?'':`<span${N.loss>=1?` style="color:${N.loss>=5?'#ff5468':'#ffb347'}"`:''}>LOST ${N.loss.toFixed(1)} %</span>`;
  p.innerHTML=`<div class="ph1"><span class="lb">${ic('i-ping','ic')}PERFORMANCE</span><span class="st ${cl(V1.cls)}">${V1.txt}</span></div>
-  <div class="sv"><b>${esc(big)}</b>${nm&&rg?`<i>${rg}</i>`:''}<small>${esc([sh,L.addr?L.addr+(L.port?':'+L.port:''):null].filter(Boolean).join(' · '))||'—'}</small></div>${afkRow()}
+  <div class="sv"><b>${esc(big)}</b>${nm&&rg?`<i>${rg}</i>`:''}${L.pop?`<i class="pp">${L.pop.shard} PLAYERS · ${L.pop.srv} ON THIS SERVER · ${ageTxt(L.pop.age)}</i>`:''}<small>${esc([sh,L.addr?L.addr+(L.port?':'+L.port:''):null].filter(Boolean).join(' · '))||'—'}</small></div>${afkRow()}
   <div class="ch2">${ch('PING',f0(N.ping),'ms',P,0,Math.max(100,...np)*1.15,'#5bd1e6',(np.length?`LOW ${lo(np)} · HIGH ${hi(np)} MS · 2 MIN`:'')+(lost?' · '+lost:''),1,cl(V1.link))}
   ${ch('SERVER FPS',f0(N.sfps),'',S,0,Math.max(30,...ns),'#ffb347',ns.length?`LOW ${lo(ns)}`:'',0,cl(V1.srv))}${ch('YOUR FPS',f0(N.fps),'',F,0,Math.max(60,...nf),'#5be69a',nf.length?`LOW ${lo(nf)}`:'')}
-  ${ch('FRAME TIME',N.fps?f0(1000/N.fps):'—','ms',T,0,Math.max(40,...nt),'#5bd1e6',nt.length?`HIGH ${hi(nt)} MS`:'')}${N.vram==null?/* the game has a video memory field and leaves it empty (5.0.205). GPU time says what slows a frame */ch('GPU TIME',N.gpu==null?'—':N.gpu.toFixed(1),'ms',G,0,Math.max(20,...ng),'#9d8cff',ng.length?`HIGH ${hi(ng)} MS`:''):ch('VIDEO MEMORY',N.vram==null?'—':(N.vram/1024).toFixed(1),vm?'/ '+Math.round(vm/1024)+' GB':'GB',V,0,vm||Math.max(1,...num(V)),'#9d8cff',vm&&N.vram!=null?`${Math.round(N.vram/vm*100)} % USED`:'')}</div>`})(k2NetPop);
+  ${ch('FRAME TIME',N.fps?f0(1000/N.fps):'—','ms',T,0,Math.max(40,...nt),'#5bd1e6',nt.length?`HIGH ${hi(nt)} MS`:'')}${N.vram==null?/* the game has a video memory field and leaves it empty (5.0.205). GPU time says what slows a frame */ch('GPU TIME',N.gpu==null?'—':N.gpu.toFixed(1),'ms',G,0,Math.max(20,...ng),'#9d8cff',ng.length?`HIGH ${hi(ng)} MS`:''):ch('VIDEO MEMORY',N.vram==null?'—':(N.vram/1024).toFixed(1),vm?'/ '+Math.round(vm/1024)+' GB':'GB',V,0,vm||Math.max(1,...num(V)),'#9d8cff',vm&&N.vram!=null?`${Math.round(N.vram/vm*100)} % USED`:'')}${N.vram==null&&L.mem?`<div class="cc w"><div class="ct">VIDEO MEMORY<b class="${L.mem.used>=.95*L.mem.total?'warn':''}">${(L.mem.used/1024).toFixed(1)}<small> / ${(L.mem.total/1024).toFixed(1)} GB</small></b></div><div class="mb"><i style="width:${Math.min(100,L.mem.used/L.mem.total*100).toFixed(1)}%"></i></div><div class="cs">${Math.round(L.mem.used/L.mem.total*100)} % USED · ${ageTxt(L.mem.age)}</div></div>`:''}</div>`})(k2NetPop);
 /* the server name stays on one line: a long one gets smaller */
 k2NetPop=(o=>()=>{o();const b=$('#k2netpop .sv b');if(b&&b.scrollWidth>b.clientWidth)b.style.fontSize=Math.floor(190*b.clientWidth/b.scrollWidth)/10+'px'})(k2NetPop);
 """

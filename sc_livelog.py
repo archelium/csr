@@ -90,6 +90,7 @@ def surface_point(line):
 #   Pilot_A has joined the party.: " [263] to queue. ...
 NOTIF_ML_RE = re.compile(NOTIF_RE.pattern, re.S)
 NOTIF_END_RE = re.compile(r'" \[\d+\]')
+NOTIF_ID_RE = re.compile(r'" \[(\d+)\]')
 TS_PREFIX_RE = re.compile(r"^<[^>]*>\s?")
 EVENT_RE = re.compile(r"^\[(?:Notice|Error|Warning|Trace|Info|Debug)\]")   # a new log event, not a continuation
 OWN_RE = re.compile(r"AttachmentReceived> Player\[([^\]]+)\]")
@@ -120,6 +121,15 @@ MAX_NOTICES = 40
 MAX_KILLS = 30
 MAX_CONTRACTS = 30
 MAX_ASKS = 20
+SHARE_MID_RE = re.compile(r"<MissionShared> .*?missionId\[([0-9a-fA-F-]+)\]")
+SHARE_ACT_RE = re.compile(r'Notification "Contract Shared: .*" \[(\d+)\], Action: (\w+)')
+MS_RE = re.compile(r"^<[^>]*?\.(\d{3})Z?>")
+
+
+def _ms(line):
+    """The milliseconds of a line's timestamp, line_time drops them."""
+    m = MS_RE.match(line)
+    return int(m.group(1)) / 1000 if m else 0.0
 MAX_PLACES = 10
 MAX_DEATHS = 20
 MAX_OBJECTIVES = 20
@@ -196,6 +206,7 @@ class LogState:
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
                     "surface": {}, "server": None, "joining": None}
+        self._share_mids = []     # missions of shares whose notice is still to come
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
         self._port_item = {}      # port -> item id on it
@@ -291,6 +302,14 @@ class LogState:
                                    "by_me": s["me"] is not None and m.group(7) == s["me"],
                                    "mine": s["me_id"] is not None and m.group(3) == s["me_id"]})
                 del s["kills"][:-MAX_KILLS]
+            return
+        if "<MissionShared>" in line:
+            m = SHARE_MID_RE.search(line)
+            if m:
+                self._share_mids = [q for q in self._share_mids if t - q[1] < 10] + [(m.group(1), t)]
+            return
+        if "Contract Shared: " in line and "<UpdateNotificationItem>" in line:
+            self._share_step(line, t)
             return
         if CORPSE_MARK in line:
             self._corpse_item(line, t)
@@ -388,6 +407,8 @@ class LogState:
             return
         mm = NOTIF_MISSION_RE.search(line)
         mid = mm.group(1) if mm else None
+        n = NOTIF_ID_RE.search(line)
+        self._nid = n.group(1) if n else None
         parts = [p for p in (clean(x) for x in m.group(1).split("\n")) if p]
         self._notice(": ".join(parts), t, mid, mm.group(2) if mm else None, parts, m.group(1))
 
@@ -441,6 +462,23 @@ class LogState:
             asks.remove(hit)
         asks.append({"kind": kind, "who": who, "what": what, "t": t, "open": True})
         del asks[:-MAX_ASKS]
+
+    def _share_step(self, line, t):
+        """A share's banner: Next = it's on screen, StartFade 5 s later, Remove. An answer removes it in the same moment
+        it fades, left alone the two are a second apart."""
+        m = SHARE_ACT_RE.search(line)
+        a = m and next((a for a in reversed(self._st["asks"]) if a.get("nid") == m.group(1)), None)
+        if not a:
+            return
+        t += _ms(line)
+        if m.group(2) == "Next":
+            a["up"] = t
+        elif m.group(2) == "StartFade":
+            a["fade"] = t
+        elif m.group(2) == "Remove" and a["gone"] is None:
+            a["gone"] = t
+            if a["fade"] is not None and t - a["fade"] < .3:
+                a["open"] = False
 
     def _close(self, kind, test, every=False):
         """Close the newest open ask of `kind` that passes `test` (any when None), or all of them."""
@@ -512,7 +550,7 @@ class LogState:
             p["leader"] = name
         return True
 
-    def _asks(self, txt, parts, t):
+    def _asks(self, txt, parts, t, raw=None):
         title, body = parts[0], (parts[1] if len(parts) > 1 else "")
         if body == "Party Invite Received: Accept Invitation?":
             self._ask("party", title, None, t)
@@ -526,6 +564,9 @@ class LogState:
             self._close("launch", None, every=True)
         elif txt.startswith("Contract Shared: "):
             self._ask("contract", None, txt[len("Contract Shared: "):].strip(), t)
+            mid = self._share_mids.pop(0)[0] if self._share_mids else None
+            self._st["asks"][-1].update(nid=self._nid, mid=mid, rep=rep_of(raw), bp="[BP]" in (raw or ""), up=None, fade=None,
+                                        gone=None)
         elif MONEY_ASK_RE.match(title):
             m = MONEY_ASK_RE.match(title)
             self._ask("money", m.group(1).strip(), m.group(2).strip(), t)
@@ -544,7 +585,7 @@ class LogState:
         s["seq"] += 1             # notices are capped, the count of notices seen is not
         del s["notices"][:-MAX_NOTICES]
         parts = parts or [txt]
-        if self._asks(txt, parts, t):
+        if self._asks(txt, parts, t, raw):
             return
         if len(parts) > 1 and self._party(parts[0], parts[1]):
             return
@@ -568,7 +609,13 @@ class LogState:
             status = {"Accepted": "active", "Complete": "complete", "Failed": "failed"}[m.group(1)]
             name = m.group(2)
             if status == "active":
-                self._close("contract", lambda a: title_match(a["what"], name))
+                same = lambda a: real_mid(mid) and a.get("mid") == mid
+                for a in s["asks"]:         # answered already by its banner, or taken later
+                    if a["kind"] == "contract" and same(a):
+                        a["open"], a["took"] = False, True
+                        break
+                else:
+                    self._close("contract", lambda a: title_match(a["what"], name))
             by_mid = next((c for c in reversed(s["contracts"]) if real_mid(mid) and c.get("mid") == mid), None)
             hit = by_mid or next((c for c in reversed(s["contracts"]) if c["name"] == name), None)
             if hit and status != "active":
@@ -636,7 +683,16 @@ class LiveTail:
 
 _TAIL = {"tail": None, "thread": None}
 _TAIL_LOCK = threading.Lock()
-POLL_S = 2.0
+def share_ages(log, now=None):
+    """Seconds since each shared contract was logged, its banner came up and left. A tablet's clock can be off."""
+    now = time.time() if now is None else now
+    for a in (log or {}).get("asks") or []:
+        if a["kind"] == "contract":
+            a["age"] = {k: None if a.get(f) is None else round(now - a[f], 2) for k, f in (("added", "t"), ("up", "up"), ("gone", "gone"))}
+    return log
+
+
+POLL_S = .4         # a shared contract can be answered for 5 s, Kestrel counts them down
 
 
 def get_state(path_fn, place_name=None):

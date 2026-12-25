@@ -182,7 +182,18 @@ function k2Gun(w) { return !w ? null : !w[2] ? 'down' : !w[3] ? 'wait' : 'ready'
    health above 0 was seen alive, so loading in at 0 is no downing. Health back for 2 s while downed is a revive: straight to ok.
    Health back or ACTOR_RESPAWN while dead is a respawn. An actor block gone 5 s while downed is a death. */
 const K2_GONE_S = 5;
-function k2Life(S, i) {
+/* a death of your own making: straight from 90 % or more to 0, out of a fight, and the game's own ACTOR_DEAD never came
+   (both recorded backspaces). i adds {ev: ACTOR_DEAD itself, fight}. A guess, S.self says so 2 s after the death. */
+function k2Self(S, i, was) {
+  /* the fight of the step before: the drop to 0 is damage too */
+  if (S.st !== 'dead') { S.own = false; S.fight = !!i.fight; }
+  else if (was !== 'dead') S.own = was !== 'down' && S.hp >= 90 && !i.ev && !S.fight && !i.down;
+  else if (i.ev || i.down) S.own = false;
+  S.self = !!S.own && i.now - S.deadAt >= 2;
+  return S;
+}
+function k2Life(S, i) { const was = S ? S.st : 'ok'; return k2Self(k2LifeOf(S, i), i, was) }
+function k2LifeOf(S, i) {
   S = S || {st: 'ok', t0: i.now, alive: false, downAt: null, deadAt: null, goneAt: null};
   const go = (st) => { S.st = st; S.t0 = i.now; if (st === 'down') S.downAt = i.now; if (st === 'dead') S.deadAt = i.now;
     S.guess = false; if (st === 'ok' || st === 'resp') { S.alive = false; S.downAt = st === 'ok' ? null : S.downAt } return S };
@@ -369,7 +380,7 @@ K2_CSS = r"""
 /* the height card is the horizon: a canvas under the label and the notched height readout */.k2t.k2alt{position:relative;padding:0;overflow:hidden;min-height:180px}.k2alt .hzc{position:absolute;inset:0;width:100%;height:100%;display:block}.k2alt .tl{position:absolute;left:10px;top:6px;z-index:2;display:flex;align-items:center;min-height:16px}.k2alt .tv{position:absolute;right:3px;top:4px;z-index:2;display:flex;align-items:baseline;background:#03141a;border:1.5px solid #eafcff;padding:2px 8px;box-shadow:0 0 12px rgba(91,209,230,.25)}.k2alt .tv .n{font-size:44px;min-width:0}.k2alt .tv .u{font-size:13px;margin-left:3px;color:var(--dim)}.k2alt.lw-r .tv{border-color:#ff5468}.k2alt.lw-a .tv{border-color:#f2b84b}.k2alt.hzsp .tv,.k2alt.hzsp .tl{display:none}.k2alt.hznoalt .tv{display:none}.k2alt.hzveh .tv{top:30px;right:12px;padding:2px 6px 2px 14px;clip-path:polygon(10px 0,100% 0,100% 100%,10px 100%,0 50%)}.k2spd.inq .tv .n{color:#b9a8ff}.k2spd.nov .tv .n{font-size:24px;line-height:52px;letter-spacing:.1em}.k2t.k2spd .tv{align-items:flex-end}.k2t.k2spd .tv .u{line-height:1;margin-bottom:6px}.k2spd.inq .arc{visibility:hidden}.k2spd.nov .u{visibility:hidden}.k2spd.veh.notop .arc{visibility:hidden}#app:not(.phone) #holoHdg{display:none!important}
 
 
-.k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
+.k2s{display:grid;grid-template-columns:76px minmax(0,1fr);column-gap:8px;align-items:center;font-size:11px;letter-spacing:.08em}.k2s[data-f=ifcs] .k2k,.k2s[data-f=pwr] .k2k{letter-spacing:.02em;padding:3px 5px}.k2s[data-f=ifcs] .lb,.k2s[data-f=pwr] .lb{letter-spacing:.06em}.k2s .ch{display:flex;gap:5px;flex-wrap:wrap;min-width:0;align-items:baseline}
 .k2env{display:grid;gap:6px;border-top:1px solid #173a47;padding-top:6px}.k2v{font-size:12px;color:var(--hi);font-variant-numeric:tabular-nums;white-space:nowrap}.k2v.a{color:#ffb347}.k2v.r{color:#ff5468}.k2v.dim{color:var(--dim)}
 .k2vt{font-size:11px;color:var(--dim)}.k2vt.a{color:#ffb347}.k2vt.r{color:#ff5468}
 
@@ -544,17 +555,17 @@ function k2QtKey(Q){const q=MODEL.flight.quantum||{},on=!!Q&&Q.k!=='travel'&&Q.k
  /* the key text is the deck render's (one writer), only the bars move here */const ws=(on?Math.round((q.spool||0)*100):0)+'%',wc=(on?Math.round((q.calib||0)*100):0)+'%';if(is.style.width!==ws)is.style.width=ws;if(ic2.style.width!==wc)ic2.style.width=wc;b.classList.toggle('lit',!!Q&&Q.k==='ready');b.classList.toggle('qon',on)})}
 function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slowAt&&now-el._slowAt<240)return;el._slowAt=now;
  const m=k2M()||'—';const Q=qtReady(f.quantum,f.master),mh=`${ic(m==='SCM'?'i-scm':'i-nav','ic')}${m}`;if(F.mode.innerHTML!==mh)F.mode.innerHTML=mh;
- const qh=Q&&Q.k==='target'?`<span class="qr ${Q.k}">${ic('i-qt','ic')}${esc(Q.txt.replace('SPOOLED · ',''))}</span>`:'';if(K2.last.qr!==qh){K2.last.qr=qh;F.qr.innerHTML=qh}
+ const qh=Q&&Q.k==='target'?`<span class="qr ${Q.k}">${ic('i-qt','ic')}${esc(Q.txt.replace('SPOOLED · ','').replace(' TO TARGET',''))}</span>`:'';if(K2.last.qr!==qh){K2.last.qr=qh;F.qr.innerHTML=qh}
  k2QtKey(Q);
  const H=(k,l,c)=>{const h=c==null?l:l+'<span class="ch">'+c+'</span>';if(K2.last[k]!==h){K2.last[k]=h;F[k].innerHTML=h}};
  const gd=f.gear,land=groundH(f.radarAlt)!=null;
  /* the gear shares the G row: one chip. PROX is in the ALERT row */
  H('land',k2lab('i-gear','LAND'),f.landed?'<span class="k2k">LANDED</span>':VK()==='gravlev'?'<span class="k2k off">NO GEAR</span>':gd==null?'<span class="k2k off">—</span>':gd==='DEPLOYED'?`<span class="k2k${land?'':' b'}">GEAR DOWN</span>`:`<span class="k2k off">GEAR ${gd==='RETRACTED'?'UP':'MOVING'}</span>`);
  const I=IFCS(),off=Object.entries(I).filter(([n,v])=>v&&v.enabled===false||v&&v.on===false).map(([n])=>n);
- H('ifcs',k2lab('i-coupled','IFCS'),(Object.values(I).some(v=>v!=null)?(off.length?`<span class="k2k off">${off.length>1?off.length:off[0]} OFF</span>`:'<span class="k2k">ALL ON</span>'):'<span class="k2k off">NO DATA</span>'));
+ H('ifcs',k2lab('i-coupled','IFCS'),(Object.values(I).some(v=>v!=null)?(off.length?`<span class="k2k off">${off.length} OFF</span>`:'<span class="k2k">ALL ON</span>'):'<span class="k2k off">—</span>'));
  const P=MODEL.power||{},blk=Object.values(P).some(v=>v===true),down=(K2.sysRes&&K2.sysRes.groups)||[],SH={powerplants:'PLANT',engines:'ENG',shield_generators:'GEN',shield_emitters:'EMIT',weapons:'WPN',coolers:'COOL',sensors:'SENS',life_support:'LIFE'};
  const offp=blk?Object.keys(SH).filter(k=>P[k]!==true):[];
- H('pwr',k2lab('i-power','POWER'),(!blk?'<span class="k2k off">NO DATA</span>':offp.length?`<span class="k2k ${offp.some(k=>down.indexOf(k)>=0)?'r':'off'}">${offp.length>1?offp.length:SH[offp[0]]} OFF</span>`:'<span class="k2k">ALL ON</span>'));
+ H('pwr',k2lab('i-power','POWER'),(!blk?'<span class="k2k off">—</span>':offp.length?`<span class="k2k ${offp.some(k=>down.indexOf(k)>=0)?'r':'off'}">${offp.length} OFF</span>`:'<span class="k2k">ALL ON</span>'));
  const A=MODEL.ann||{},AN={hit:'HIT',misl:'MISL',shld:'SHLD',thr:'THR',pwr:'PWR',wpn:'WPN',cool:'COOL',radr:'RADR',qdrv:'QDRV',prox:'PROX'};
  const al=Object.keys(AN).filter(k=>A[k]==='maj'||A[k]==='min').map(k=>`<span class="k2k ${A[k]==='maj'?'r':'a'}${A[k]==='maj'&&k==='hit'?' blink':''}">${AN[k]}</span>`);
  H('ann',k2lab('x-warn','ALERT'),((MODEL.ship||{}).noData?'<span class="k2k off">NO DATA</span>':al.length?al.slice(0,3).join('')+(al.length>3?`<span class="k2k a">+${al.length-3}</span>`:''):'<span class="k2k off">NONE</span>'));
@@ -766,7 +777,7 @@ function k2NetPop(){let p=$('#k2netpop');if(!K2.net){if(p)p.remove();return}if(!
  const b=$('#k2net');if(b){const r=b.getBoundingClientRect();p.style.top=(r.bottom+6)+'px';p.style.left=Math.max(8,Math.min(innerWidth-290,r.right-270))+'px'}
  const N=MODEL.net;if(!N){p.innerHTML=`<div class="lb">${ic('i-ping','ic')}PERFORMANCE</div><div style="font-size:12px;color:var(--dim);margin-top:6px">ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS</div>`;return}
  const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),c=(l,v,u,k)=>`<div><span>${l}</span><b class="${k||''}">${v}<small> ${u}</small></b></div>`;
- p.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="lb">${ic('i-ping','ic')}PERFORMANCE</span></div><div style="font-size:12px;margin:6px 0 8px;color:${V.cls==='bad'?'#ff5468':V.cls==='warn'?'#ffb347':'var(--dim)'}">${V.txt}</div>
+ p.innerHTML=`<div style="display:flex;justify-content:space-between"><span class="lb">${ic('i-ping','ic')}PERFORMANCE</span>${shardName()?`<b style="font-size:13px;letter-spacing:.06em;color:var(--hi)">${esc(shardName())}</b>`:''}</div><div style="font-size:12px;margin:6px 0 8px;color:${V.cls==='bad'?'#ff5468':V.cls==='warn'?'#ffb347':'var(--dim)'}">${V.txt}</div>
   <div class="g">${c('PING',f(N.ping),'ms',V.link)}${c('LOST',f(N.loss,1),'%',N.loss>=5?'bad':N.loss>=1?'warn':'')}${c('SERVER',f(N.sfps),'FPS',V.srv==='ok'?'':V.srv)}${c('YOUR GAME',f(N.fps),'FPS')}</div><div class="srv">SHARD ${esc(N.shard||((MODEL.log||{}).server||{}).shard||'—')}<br>SERVER IP ${(()=>{const S=(MODEL.log||{}).server||{};return S.addr?esc(S.addr)+(S.port?':'+esc(S.port):''):'—'})()}</div>`}
 function k2NetOut(e){const p=$('#k2netpop');if(p&&!p.contains(e.target)&&!(e.target.closest&&e.target.closest('#k2net'))){K2.net=false;k2NetPop();document.removeEventListener('click',k2NetOut)}}
 /* ---------- hooks into the page ---------- */
@@ -937,7 +948,7 @@ function k2FigSlot(slot){const MS=figMeshes(),M=MS[0];slot.classList.add('k2figs
 /* ---------- downed, dead, respawn ---------- */
 const LIFE={S:null,st:'ok',seen:null,hist:null,ev:{},before:null,lost:null,settle:null,tap:false,f0:0,el:null,G:null,fr:null};
 function k2LifeEvents(evs){const fresh=LIFE.seen==null;LIFE.seen=LIFE.seen||new Set();(evs||[]).forEach(e=>{const k=e.t+'|'+e.type;if(LIFE.seen.has(k))return;LIFE.seen.add(k);const t=String(e.type||'');
- if(fresh){LIFE.hist=t.indexOf('DOWNED')>=0?'down':t.indexOf('RESPAWN')>=0?null:t.indexOf('DEAD')>=0?'dead':LIFE.hist;return}if(t.indexOf('DOWNED')>=0)LIFE.ev.down=1;else if(t.indexOf('RESPAWN')>=0)LIFE.ev.resp=1;else if(t.indexOf('DEAD')>=0)LIFE.ev.dead=1})}
+ if(fresh){LIFE.hist=t.indexOf('DOWNED')>=0?'down':t.indexOf('RESPAWN')>=0?null:t.indexOf('DEAD')>=0?'dead':LIFE.hist;return}if(t.indexOf('DOWNED')>=0)LIFE.ev.down=1;else if(t.indexOf('RESPAWN')>=0)LIFE.ev.resp=1;else if(t.indexOf('DEAD')>=0)LIFE.ev.dead=LIFE.ev.own=1})}
 {const c0=countEvents;countEvents=function(evs){k2LifeEvents(evs);return c0(evs)}}
 const k2Down=()=>LIFE.st==='down'||LIFE.st==='dead';
 function k2LifeStep(){const v=VIT(),now=Date.now()/1000,prev=LIFE.st,lo=(MODEL.log||{}).loadout||{},n=Object.keys(lo).length;
@@ -947,7 +958,7 @@ function k2LifeStep(){const v=VIT(),now=Date.now()/1000,prev=LIFE.st,lo=(MODEL.l
  if(LIFE.hist&&MODEL.live){if(vit&&isNaN(v.hp)||!vit&&LIFE.hist==='dead')LIFE.ev[LIFE.hist]=1;LIFE.hist=null}
  /* the game logs the emergency services notice at every death, its ACTOR_DEAD event is often missing */
  const da=(MODEL.log||{}).dead_at||0;if(LIFE.da==null)LIFE.da=da;else if(da!==LIFE.da){LIFE.da=da;if(da&&(LIFE.st==='down'||vit&&isNaN(v.hp)))LIFE.ev.dead=1}
- LIFE.S=k2Life(LIFE.S,{now,live:!!MODEL.live,vit,hp:vit?(isNaN(v.hp)?0:v.hp):null,down:!!LIFE.ev.down,dead:!!LIFE.ev.dead,resp:!!LIFE.ev.resp});LIFE.ev={};
+ LIFE.S=k2Life(LIFE.S,{now,live:!!MODEL.live,vit,hp:vit?(isNaN(v.hp)?0:v.hp):null,down:!!LIFE.ev.down,dead:!!LIFE.ev.dead,resp:!!LIFE.ev.resp,ev:!!LIFE.ev.own,fight:!!combat});LIFE.ev={};
  let st=LIFE.S.st;if(st==='ok'&&n)LIFE.before=Object.assign({},lo);
  if(st==='resp'){if(st!==prev){LIFE.settle={j:'',at:now};LIFE.lost=null;LIFE.tap=false}const j=JSON.stringify(Object.keys(lo).filter(k2GearSlot).sort().map(k=>[k,lo[k]]));
   if(j!==LIFE.settle.j)LIFE.settle={j,at:now};else if(n&&LIFE.lost==null&&now-LIFE.settle.at>=3&&now-LIFE.S.t0>=12){LIFE.lost=k2Lost(LIFE.before,lo);LIFE.lostAt=now}
@@ -968,9 +979,9 @@ function k2LifeInfo(){const st=LIFE.st;let el=LIFE.el;const host=k2LifeHost();
   ${mem.length?`<div class="row"><span class="lab">PARTY</span><span class="val">${mem.slice(0,4).map(esc).join(' · ')}</span></div>`:''}
   <div class="row"><span class="lab">HEALTH · HEART</span><span class="val s"><b style="color:#ff5468">0%</b> · —</span></div>`;
  else if(st==='dead'){const d=(lg.deaths||[]).slice(-1)[0],kill=d&&d.killer&&Math.abs(now-d.t)<600?d.killer:null;
-  h=`<div class="big">DEAD</div><div class="two"><div class="row"><span class="lab">KILLED BY</span><span class="val s">${esc(kill||'NOT LOGGED')}</span></div>${S.downAt!=null&&S.deadAt-S.downAt>=2?`<div class="row"><span class="lab">DOWN FOR</span><span class="val s">${fmt(S.deadAt-S.downAt)}</span></div>`:''}</div>
-  <div class="row"><span class="lab">WHERE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
-  <div class="row"><span class="lab">DEATHS THIS SESSION</span><span class="val s">${Math.max(1,SESS.dead)}</span></div>`}
+  h=`<div class="big">DEAD</div><div class="two"><div class="row"><span class="lab">KILLED BY</span><span class="val s">${esc(kill||(S.self?'THE BACKSPACE KEY':'NOT LOGGED'))}</span></div>${S.downAt!=null&&S.deadAt-S.downAt>=2?`<div class="row"><span class="lab">DOWN FOR</span><span class="val s">${fmt(S.deadAt-S.downAt)}</span></div>`:''}</div>
+  <div class="two" style="grid-template-columns:minmax(0,1fr) max-content"><div class="row"><span class="lab">WHERE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
+  <div class="row"><span class="lab">SESSION DEATHS</span><span class="val s">${Math.max(1,SESS.dead)}</span></div></div>`}
  else{const L=LIFE.lost;h=`<div class="hd"><span class="big">BACK</span><span class="hint">TAP TO CLOSE</span></div>
   <div class="row"><span class="lab">WHERE YOU ARE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
   ${L==null?'<div class="row"><span class="lab">GEAR</span><span class="val s" style="color:var(--dim)">CHECKING GEAR</span></div>':L.length?`<div class="row"><span class="lab">NOT IN YOUR LOADOUT NOW</span><span class="val s lost">${L.map(x=>esc(itemName(x[1]))).join(' · ')}</span></div>`:'<div class="row"><span class="lab">GEAR</span><span class="val s">GEAR COMPLETE</span></div>'}`}

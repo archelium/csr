@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_slate  # noqa: E402
 import sc_stats  # noqa: E402
 
 LIVE = {"state": "streaming", "reason": None, "snapshot": {"t": 1}, "events": []}
@@ -105,6 +106,12 @@ class FastFeedTests(_PhoneBase):
 
 
 class PhoneScopeTests(_PhoneBase):
+    def test_home_screen_icon_needs_no_key(self):
+        self.start("k1")
+        st, _c, body = self.get("/apple-touch-icon.png")
+        self.assertEqual((st, body[:4]), (200, b"\x89PNG"))
+        self.assertIn('rel="apple-touch-icon"', sc_slate.slate_html())
+
     def test_phone_scope(self):
         self.start("k1")
         st, cookie, body = self.get("/live?k=k1")

@@ -168,7 +168,7 @@ def main():
                 data = live()
                 if tail:
                     tail.poll()
-                data["log"] = tail.state() if tail else sc_livelog.LogState().state()
+                data["log"] = sc_livelog.share_ages(tail.state()) if tail else sc_livelog.LogState().state()
                 data["names"] = sc_stats._slate_gun_names(data.get("snapshot"), data["log"]["loadout"].values())
                 data["gear"] = sc_stats._slate_gear(data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))

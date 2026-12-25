@@ -22,6 +22,8 @@ csr_icon.png
 
 # Per-user runtime data & caches
 CSR-data/
+# server names read off the join popup
+csr_shard_names.json
 # warning sounds made on the PC
 sounds/
 csr_config.json

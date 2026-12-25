@@ -13,6 +13,7 @@ import json
 
 import sc_slate_k2
 import sc_slate_k2p
+import sc_slate_share
 import sc_slate_snd
 import sc_slate_wake
 
@@ -266,7 +267,7 @@ main{position:relative;overflow:auto;min-height:0}
 #app.phone #page-ship .defense svg,#app.portrait #page-ship .defense svg{max-height:30vh!important}
 #app.phone #page-ship .deck .btn,#app.portrait #page-ship .deck .btn{min-height:58px}
 #app.phone,#app.portrait{padding-top:8px}
-#app{padding-top:40px}
+#app{padding-top:8px}
 /* summary row on MAIN */
 .sumrow{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;flex:none}
 .sumrow .panel{padding:8px 12px}
@@ -1109,7 +1110,9 @@ main{overflow-x:hidden}
 .bell.scr.wait .led{background:#ffb347!important;box-shadow:0 0 6px #ffb347!important}
 .bell.scr.on{color:var(--g)}.bell.scr.on .led{background:var(--g);box-shadow:0 0 6px var(--g)}
 /* Home Screen app with a translucent status bar: keep clear of the notch and home bar */
-@supports (margin:env(safe-area-inset-top)){#app{margin:var(--sat,env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+@supports (margin:env(safe-area-inset-top)){#app.phone{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+/* the slate as a pad: rounded edges in a dark frame. The iPad's clock sits in the frame's top */
+#app:not(.phone){margin:7px 8px 8px;margin-top:var(--sat,max(7px,env(safe-area-inset-top,0px)));padding:12px 14px 14px;border-radius:26px;box-shadow:0 0 0 1px #05080a,0 0 0 2px #33434b,0 0 0 3px #0b1216,inset 0 1px 0 rgba(255,255,255,.10),inset 0 -1px 0 rgba(0,0,0,.6)}
 /* ===== session tiles ===== */
 .stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #app:not(.phone) .stiles.sessgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
@@ -1239,7 +1242,7 @@ main{overflow-x:hidden}
 #app{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='300'><g stroke='%23ffffff' stroke-linecap='round' fill='none'><path d='M40 60 l38 -6' stroke-opacity='.05'/><path d='M300 40 l22 9' stroke-opacity='.04'/><path d='M120 240 l50 -3' stroke-opacity='.035'/><path d='M360 210 l-18 14' stroke-opacity='.05'/><path d='M200 120 l9 2' stroke-opacity='.06'/><path d='M60 180 q20 -4 34 2' stroke-opacity='.03'/></g></svg>"),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),radial-gradient(ellipse at 30% 0%,#20292e 0,#141a1d 55%,#0d1113 100%)}
 #app.tablet{border:1px solid #2d363b!important;box-shadow:0 0 0 9px #0a0d0e,0 0 0 10px #262e32,0 24px 70px #000,inset 0 1px 0 rgba(255,255,255,.06)!important;border-radius:22px!important}
 #app.phone{border-radius:26px}
-body{background:#07090a!important}
+body{background:#040607!important}
 .panel,.threat,.phrow,.phglance,.phmap,.phdmg,#bellPanel{clip-path:none!important}
 .panel,.phglance,.phrow,.phmap,.phdmg{position:relative;border:1px solid #000!important;border-radius:3px;background:radial-gradient(ellipse at 50% 0%,#082029 0,#04121a 70%)!important;
  box-shadow:0 0 0 4px #1b2327,0 0 0 5px #3c474d,0 3px 8px 3px rgba(0,0,0,.5),inset 0 0 22px rgba(0,0,0,.7),inset 0 0 0 1px rgba(91,209,230,.08)!important}
@@ -2064,15 +2067,17 @@ function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODE
  const V=netVerdict(N,netUsual());NETBAD=V&&V.cls==='bad'?NETBAD+1:0;
  if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
 function netUsual(){return NETH.length<20?null:median(NETH.map(n=>n.ping).filter(v=>v!=null))}
+/* the server's two words, from the game or read off the join popup (sc_screen) */
+const shardName=()=>{const n=(MODEL.net||{}).name||((MODEL.log||{}).server||{}).name;return n?String(n).replace(/_/g,' ').toUpperCase():null};
 function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
  if(!N){el.innerHTML=`<div class="ph">PERFORMANCE</div><div class="unit">${MODEL.live?'ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS':'STANDBY · NO GAME LINK'}</div>`;return}
- const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard;
+ const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard,sname=shardName();
  const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
  const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
  const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
  el.innerHTML=`<div class="ph">PERFORMANCE</div><div class="envv ${V.cls}">${V.txt}</div>
   <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOST',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('YOUR GAME',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
-  <div class="netg nets">${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
+  <div class="netg nets">${sname?cell('SERVER NAME',esc(sname),''):''}${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
   ${P.length>2?`<div class="netp"><span class="unit">PING · 5 MIN</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5bd1e6" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span class="unit">${Math.round(Math.min(...P))} – ${Math.round(Math.max(...P))} ms</span></div>`:''}`}
 function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e.breathable==null?'—':e.breathable===false?'no air':'breathable',breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:v.pressure,grav:v.gravity==null?null:v.gravity,rad:e.rad==null?null:e.rad,dens:F.density==null?null:F.density}}
 function envVerdict(E){const R=suitRating(true);
@@ -2314,7 +2319,7 @@ function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='bl
  return `<button class="bell scr ${SCR.on?'on':''}${SCR.on&&SCR.how==='blocked'?' wait':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
 function scrSync(){const b=$('#scrBtn');if(b)b.outerHTML=scrHtml()}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
-function fsCan(){const e=document.documentElement;return !(WAKE_TAP&&STANDALONE)&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
+function fsCan(){const e=document.documentElement;return !(WAKE_TAP&&isApp())&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
 function fsGo(){const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||fsEl()||!fsCan())return;try{const r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function fsExit(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(!fsEl()||!f)return;try{const r=f.call(document);if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function scrVideo(){if(!SCR.vid){const v=WAKE_TAP?wakeVideo():document.createElement('video');
@@ -2344,17 +2349,11 @@ document.addEventListener('click',e=>{if(e.target.closest('#scrBtn')){e.stopProp
 // the wake lock drops and the video pauses while the tab is hidden: pick it back up on return
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid)SCR.vid.pause();return}if(SCR.on&&!SCR.lock)scrHold().then(scrSync)});
 ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,scrSync));
-/* iPadOS lays its close button over a fullscreen page for 4 s after every touch and pushes the page down for it.
-   The page can't stop the button. It keeps the smallest top inset it has seen in fullscreen and stays where it is. */
-const SAT={el:null};
-function satKeep(){if(!SAT.el)return;const k='csr.sat.'+innerWidth+'x'+innerHeight,r=document.documentElement.style;
- if(!fsEl()){r.removeProperty('--sat');return}
- let m=null;try{m=localStorage.getItem(k)}catch(x){}const h=SAT.el.offsetHeight;if(!h)return;     // not in place yet
- m=satMin(m,h);try{localStorage.setItem(k,m)}catch(x){}r.setProperty('--sat',m+'px')}
-if(WAKE_TAP&&window.ResizeObserver){const p=SAT.el=document.createElement('div');p.setAttribute('aria-hidden','true');
- p.style.cssText='position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
- document.body.appendChild(p);new ResizeObserver(satKeep).observe(p);
- ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,satKeep));addEventListener('resize',satKeep)}
+/* fullscreen on an iPad: the clock comes back for 4 s after every touch, the frame keeps its strip free all the time */
+function edgeFill(){const s=document.documentElement.style;if(fsEl())s.setProperty('--sat','32px');else s.removeProperty('--sat');layout()}
+/* a Home Screen app doesn't always say so. Safari's own bars take 100 px and more, the clock only 32 */
+function isApp(){return STANDALONE||!fsEl()&&webGap(innerWidth,innerHeight,screen.width,screen.height)>0}
+if(WAKE_TAP)['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,edgeFill));
 // the slate is meant to stay up: keep the screen on from the start unless it was switched off
 (function(){let off=false;try{off=localStorage.getItem('csr.awake')==='0'}catch(x){}
  if(off)return;SCR.on=true;scrHold().then(scrSync);
@@ -2467,8 +2466,8 @@ function layout(){
  if(phone){delete app.dataset.ds;app.style.setProperty('--s','1');app.style.setProperty('--pw',innerWidth+'px');app.style.setProperty('--ph',innerHeight+'px');app.style.marginTop='0';
   app.classList.toggle('phshort',innerHeight/innerWidth<1.9);app.classList.toggle('phnarrow',innerWidth<=360);app.classList.toggle('phtall',innerHeight/innerWidth>=2.15)}
  else{delete app.dataset.ds;app.style.removeProperty('--s');app.style.marginTop='';
-  const ds=Math.min(1,innerWidth/(port?TMIN[1]:TMIN[0]),innerHeight/(port?TMIN[0]:TMIN[1]));
-  if(ds<1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(innerWidth/ds)+'px',height:Math.round(innerHeight/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
+  const W=app.offsetWidth,H=app.offsetHeight,ds=Math.min(1,W/(port?TMIN[1]:TMIN[0]),H/(port?TMIN[0]:TMIN[1]));     // inside the frame
+  if(ds<1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
  if(typeof phoneRender==='function')phoneRender();
  if(typeof trimRail==='function')trimRail();
  if(typeof trimDist==='function')trimDist();
@@ -2701,6 +2700,7 @@ function drawSystem(s){
    +`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
    +(QR.b.name?`<text x="${(bx+(rt?16:-16)).toFixed(1)}" y="${(by+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QR.b.name))}</text>`:'');
   o+=youMark(yx,yy,'YOU · QT '+Math.round(QR.p*100)+'%',-18)}
+ else if(QC&&QC.exact){const g=E.find(r=>r[1]==='gate'&&gm(r,['','','',QC.x,QC.y,QC.z])<1),[x,y]=g?P(g):PP(QC.x,QC.y),nr=PLS.some(([px,py])=>Math.hypot(px-x,py-y)<40);o+=youMark(x,y,'YOU',g?-18:nr?38:24)}
  else if(QC){const[x,y]=QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y);
   o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
  else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU'+(HERE.name?' · '+HERE.name:''),a[1]==='gate'?-18:near?38:24)}
@@ -2829,7 +2829,7 @@ function drawMap(){
   rows+=MISSIONS.map(m=>{const d=mDist(m);return `<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(m.place?shortPlace(m.place[1]):'NO LOCATION')}</span><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]][0]+SYSN[m.place[0]].slice(1).toLowerCase():'—'}</b></div>`}).join('')+`<div class="dh" style="margin-top:8px">PLANETS</div>`;
   rows+=(STARMAP[mapView]).filter(r=>r[1]==='planet').map(r=>[r,gm(r,hereE)]).sort((x,y)=>x[1]-y[1]).map(([r,g])=>`<div class="dr"><span class="sw" style="background:${PCOL[r[0]]||'#7a8a96'}"></span>${esc(r[0])}<b>${Math.round(g)} Gm</b></div>`).join('');
   if(QTN)rows+=`<div class="dr"><span style="color:#b58cff">${esc(QTN)}</span></div>`;
-  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${est?(est.how==='jump'?'≈ in quantum':'≈ dropped out'):esc(HERE.name)}</span></div>`;
+  rows+=`<div class="dr dzone"><span class="${(MODEL.log||{}).armistice?'zoneA':'zoneU'}" id="zoneTxt">${esc(zoneLabel())}</span><span class="mute">&nbsp;· ${est?(est.how==='jump'?'≈ in quantum':est.how==='exact'?'exact position':'≈ dropped out'):esc(HERE.name)}</span></div>`;
  }else{
   rows=MISSIONS.filter(m=>m.place&&m.place[0]===mapView).map(m=>`<div class="dr dm ${m.n===pinned?'on':''}" data-pin="${m.n}"><span class="mnum s">${m.n}</span><span class="dmn">${esc(shortPlace(m.place[1]))}</span></div>`).join('')+`<div class="dr mute">You are in ${SYSN[HERE.sys][0]+SYSN[HERE.sys].slice(1).toLowerCase()}</div>`+(STARMAP[mapView]).filter(r=>r[1]==='gate').map(r=>`<div class="dr"><span class="sw" style="background:#b58cff"></span>${esc(r[0])}</div>`).join('');
  }
@@ -2945,7 +2945,7 @@ function placeIn(txt){if(!txt)return null;let best=null;
 const MTMAP={Bounty:'bounty',Combat:'combat',Hauling:'haul',Mining:'mining',Delivery:'delivery','FPS / Ground':'fps',Salvage:'recover','Medical / Rescue':'recover',Training:'training'};
 function mtypeOf(n){n=String(n||'');return /bounty/i.test(n)?'bounty':/haul|cargo/i.test(n)?'haul':/deliver/i.test(n)?'delivery':/mining|mine /i.test(n)?'mining':/salvage|recover/i.test(n)?'recover':/eliminate|defend|kill|patrol/i.test(n)?'combat':'contract'}
 let LASTHP=null,DMGUNTIL=0,DOWNUNTIL=0;const ASKSEEN=new Set(),DISMISS=new Set();let ASKSOK=false;
-let QTR={was:null,done:null,from:null},QTD=null,QTX='',QTN='',FIXNOW=null,QT={run:null,cut:(()=>{try{return JSON.parse(localStorage.getItem('k7qtcut')||'null')}catch(e){return null}})()},MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
+let POSSEEN=null,QTR={was:null,done:null,from:null},QTD=null,QTX='',QTN='',FIXNOW=null,QT={run:null,cut:(()=>{try{return JSON.parse(localStorage.getItem('k7qtcut')||'null')}catch(e){return null}})()},MAPF={key:'',manual:false,dirty:false},PLACES=[],O2H=[],CMMAX={decoy:0,noise:0};
 function zoneLabel(){const G=MODEL.log||{};return G.armistice===true?'Armistice':G.jurisdiction?String(G.jurisdiction):G.armistice===false?'No armistice':''}
 /* minutes of suit O2 left, from the drop over the last 90 s on EVA; null until it is measurable */
 function o2Mins(){if(O2H.length<2)return null;const a=O2H[0],b=O2H[O2H.length-1],drop=a[1]-b[1],min=(b[0]-a[0])/60000;
@@ -3029,6 +3029,7 @@ function applyModel(){const M=MODEL,f=M.flight;
     (STARMAP[HERE.sys]||[]).filter(e=>e[1]!=='poi'&&e[1]!=='star').map(e=>({x:e[3],y:e[4],z:e[5]||0,gate:e[1]==='gate',name:e[0]})));
    /* arrived where the stream names nothing: you are at the destination, '' when that isn't on the map */
    if(QT.at!=null&&!FIXNOW)HERE.name=QT.at;
+   {const X=qtExact(QT,((MODEL.log||{}).server||{}).pos,HERE.sys,FIXNOW,POSSEEN);if(X&&st!=='traveling'&&st!=='aligning'){QT=X;POSSEEN=X.cut.t}}
    if(JSON.stringify(QT.cut)!==was)try{QT.cut?localStorage.setItem('k7qtcut',JSON.stringify(QT.cut)):localStorage.removeItem('k7qtcut')}catch(e){}}
   /* a vehicle without a quantum drive has no route: the log's last route is another ship's */
   const r=(MODEL.ship&&!((CAPS().sys||{}).qd||[]).length)?null:qtRoute(G.qt,QS,Date.now()/1000,QTR.done);QTD=r&&r.on!=='set'?r.name:null;QTX=qtRouteText(r);QTN=r&&r.on!=='set'?QTX+(r.eta!=null?' · '+fmtEta(r.eta):''):QTX;
@@ -3037,8 +3038,8 @@ function applyModel(){const M=MODEL,f=M.flight;
  {const now=Date.now();needs.length=0;
   (G.asks||[]).forEach(a=>{const key=a.t+'|'+a.kind+'|'+(a.who||'')+'|'+(a.what||''),age=now-a.t*1000;
    if(!NTYPE[a.kind]||(a.open?age>30*60000:age>2*60000))return;
-   needs.push({id:key,type:a.kind,who:a.who||'',what:a.what||'',t:new Date(a.t*1000).toTimeString().slice(0,5),done:!a.open?'answered':DISMISS.has(key)?'dismissed':''});
-   if(ASKSOK&&a.open&&!ASKSEEN.has(key))toast(NTYPE[a.kind][0],'',NTYPE[a.kind][1]+(a.who?' · '+a.who:'')+(a.what?' · '+a.what:''),true);ASKSEEN.add(key)});
+   needs.push({id:key,type:a.kind,who:a.who||'',what:a.kind==='contract'?shareName(a.what):a.what||'',t:new Date(a.t*1000).toTimeString().slice(0,5),done:!a.open?'answered':DISMISS.has(key)?'dismissed':''});
+   if(ASKSOK&&a.open&&!ASKSEEN.has(key)&&(phone||a.kind!=='contract'))toast(NTYPE[a.kind][0],'',NTYPE[a.kind][1]+(a.who?' · '+a.who:'')+(a.what?' · '+(a.kind==='contract'?shareName(a.what):a.what):''),true);ASKSEEN.add(key)});
   ASKSOK=true}
  MISSIONS=(G.contracts||[]).filter(c=>c.status==='active').map((c,i)=>{const inf=c.info||{};
   const ob=(c.objectives||[]).map(o=>[o.text,o.state==='complete'?2:o.state==='active'?1:0,o.state==='withdrawn'||o.state==='failed'?o.state:'',!!o.optional]);
@@ -3507,7 +3508,7 @@ function netInfo(dbg) {
           down: w ? n(w.bits_per_second_in) || 0 : null, up: w ? n(w.bits_per_second_out) || 0 : null,
           sfps: s ? n(s.fps) || 0 : null, hitch: s ? n(s.hitch_count) || 0 : null,
           fps: n(dbg.fps), cpu: n(dbg.main_thread_ms), gpu: n(dbg.gpu_ms), vram: n(m.used_mb), vramMax: n(m.budget_mb),
-          shard: dbg.shard_id || null};
+          shard: dbg.shard_id || null, name: dbg.shard_name || null};
 }
 /* usual: your normal ping this session (median), so a far server isn't a fault */
 function netVerdict(N, usual) {
@@ -3833,7 +3834,13 @@ function qtHere(T, sys) {
     const q = qtLerp(r.a, r.b, r.p);
     return {x: q[0], y: q[1], z: q[2], how: 'jump'};
   }
-  return c && c.sys === sys ? {x: c.x, y: c.y, z: c.z || 0, how: 'cut'} : null;
+  return c && c.sys === sys ? {x: c.x, y: c.y, z: c.z || 0, how: c.exact ? 'exact' : 'cut'} : null;
+}
+/* the position read off r_displayinfo (sc_screen), once per reading and not during a jump. It takes the drop-out
+   point's place: it holds until the stream names a new place, and the next jump starts from it. */
+function qtExact(T, pos, sys, fix, seen) {
+  if (!pos || pos.t === seen || pos.age > 20 || !sys || T && T.run) return null;
+  return {run: null, at: T && T.at, cut: {x: pos.x, y: pos.y, z: pos.z || 0, p: 1, sys: sys, t: pos.t, exact: true, fixSeen: fix || null}};
 }
 function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   T = T || {};
@@ -3871,7 +3878,7 @@ function qtStep(T, st, dist, eta, nowS, a, b, sys, fix, cands) {
   return {run: run, cut: cut, at: at};
 }
 if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BODY, qtRoute, qtRouteText, surfIn,
-  qtCurve, qtLerp, qtStep, qtGuess, qtHere, groundH, lowAlt, lName, sysOrder, findPlace, QT_MIN_M};
+  qtCurve, qtLerp, qtStep, qtGuess, qtHere, qtExact, groundH, lowAlt, lName, sysOrder, findPlace, QT_MIN_M};
 """
 
 
@@ -3880,10 +3887,10 @@ def slate_html():
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
-            '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
-            '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
+            '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
+            '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

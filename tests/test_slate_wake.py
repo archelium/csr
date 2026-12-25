@@ -16,7 +16,7 @@ NODE = shutil.which("node")
 
 STUB = r"""
 const on={},vids=[],toasts=[],out={},store={};let allow=!SAFARI,fs=null,fsCalls=0;
-const fake=t=>({tag:t,style:{},attrs:{},ev:{},paused:true,currentTime:0,plays:0,
+const fake=t=>({tag:t,offsetHeight:0,remove(){vids.pop()},style:{},attrs:{},ev:{},paused:true,currentTime:0,plays:0,
   setAttribute(k,v){this.attrs[k]=v},addEventListener(n,f){this.ev[n]=f},
   play(){this.plays++;if(!allow)return Promise.reject(new Error('NotAllowedError'));this.paused=false;return Promise.resolve()},
   pause(){if(!this.paused){this.paused=true;this.ev.pause&&this.ev.pause()}}});
@@ -26,6 +26,8 @@ const document={hidden:false,documentElement:{requestFullscreen(){fsCalls++;fs=t
 const nav=SAFARI?{standalone:false,audioSession:{type:'auto'}}:{};
 Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});
 const window={isSecureContext:false},matchMedia=()=>({matches:false}),localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
+globalThis.innerWidth=1408;globalThis.innerHeight=838;
+const phone=false,app={},getComputedStyle=()=>({background:'x'}),screen={width:1210,height:834},addEventListener=()=>{};document.body.style={setProperty(){}};document.documentElement.style={setProperty(){},removeProperty(){}};
 const $=()=>null,ic=()=>'',toast=(...a)=>toasts.push(a[2]);
 const setTimeout=f=>globalThis.setImmediate(f);
 const rest=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))};
@@ -49,14 +51,17 @@ class ScreenKeyTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
-    def test_page_stays_put_when_ipados_shows_its_bar(self):
-        r = self.run_js("""const st={};document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};
-          globalThis.innerWidth=1408;globalThis.innerHeight=970;SAT.el={offsetHeight:0};
-          const see=h=>{SAT.el.offsetHeight=h;satKeep();return st['--sat']||null};
-          out.normal=see(24);fs={};out.enter=[see(0),see(56),see(40),see(24)];out.touch=[see(56),see(24)];
-          fs=null;out.left=see(24);fs={};out.again=see(56)""")
-        self.assertEqual(r, {"normal": None, "enter": [None, "56px", "40px", "24px"], "touch": ["24px", "24px"],
-                             "left": None, "again": "24px"})
+    def test_home_screen_app_fills_the_screen(self):
+        r = self.run_js("out.g=[webGap(1408,938,1210,834),webGap(1408,938,834,1210),webGap(970,1376,834,1210),webGap(1408,970,1210,834),"
+                        "webGap(700,938,1210,834),webGap(1408,838,1210,834)]")
+        r2 = self.run_js("innerHeight=838;out.a=fsCan();innerHeight=938;out.b=fsCan();innerHeight=970;out.c=fsCan()")
+        self.assertEqual(r2, {"a": True, "b": False, "c": True})     # 938: the app, though it says it isn't
+        self.assertEqual(r["g"], [32, 32, 31, 0, 0, 0])      # iPad M4 11 inch: across, upright, full already, Split View, Safari
+
+    def test_the_clock_strip_stays_free_in_fullscreen(self):
+        r = self.run_js("""const st={};let n=0;document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};globalThis.layout=()=>{n++};
+          const see=f=>{fs=f;edgeFill();return st['--sat']||''};out.v=[see(null),see({}),see(null),n]""")
+        self.assertEqual(r["v"], ["", "32px", "", 3])
 
     def test_home_screen_app_never_goes_fullscreen(self):
         r = self.run_js("out.can=fsCan()")

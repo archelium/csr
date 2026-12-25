@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the nineteen 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 60 MB with the ship and armor models.
@@ -30,6 +30,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   - **Downed, dead and back** screens, with your figure in the armor you wear.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
+  - **Contract share alert** with the seconds left to accept.
+  - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
     20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
     ripples from the side taking damage, hull % tints the ship, gear and wings move with
@@ -122,6 +124,30 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.20] — 2026-12-25
+
+### Added
+- **Server name (trial).** CSR can read the two-word server name off the join popup, like RESPONSIVE VACUUM.
+  Off by default, in Backup & Transfer → Telemetry. It shows in Kestrel's PERFORMANCE popup and on SYS.
+  A short popup or exclusive fullscreen can make it miss.
+- **Player count, video memory and exact position (trial, same switch).** Type `r_displayinfo 4` for a few seconds.
+  CSR reads the shard's and the server's players, your video memory and where you are in the system. The numbers
+  show with their age in the PERFORMANCE popup. YOU moves to the exact spot on the map and your next jump starts
+  there. The game doesn't send any of these.
+- **Contract share alert.** A card over PINNED counts down the 5 seconds you have to accept, with a chime. In a fight
+  it's only a chip in the top bar. Missed shares stay for 2 minutes. You still accept in the game.
+
+### Changed
+- **Kestrel looks like a pad.** Rounded edges in a dark frame, less empty space at the top.
+- **Kestrel as a Home Screen app** fills the iPad's screen and has the Kestrel logo and name. Delete the old icon and
+  add it again.
+- **The DEAD card knows a backspace.** KILLED BY reads THE BACKSPACE KEY. A guess from the way you died, the game
+  doesn't say.
+
+### Fixed
+- **The PERFORMANCE popup** no longer moves right after it opens.
+- **IFCS and POWER** stay inside their boxes on an iPad.
 
 ## [2.0.0-beta.19] — 2026-12-25
 
