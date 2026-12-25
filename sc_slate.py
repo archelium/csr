@@ -2317,7 +2317,7 @@ function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='bl
  return `<button class="bell scr ${SCR.on?'on':''}${SCR.on&&SCR.how==='blocked'?' wait':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
 function scrSync(){const b=$('#scrBtn');if(b)b.outerHTML=scrHtml()}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
-function fsCan(){const e=document.documentElement;return !(WAKE_TAP&&STANDALONE)&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
+function fsCan(){const e=document.documentElement;return !(WAKE_TAP&&(STANDALONE||appGap()))&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
 function fsGo(){const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||fsEl()||!fsCan())return;try{const r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function fsExit(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(!fsEl()||!f)return;try{const r=f.call(document);if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function scrVideo(){if(!SCR.vid){const v=WAKE_TAP?wakeVideo():document.createElement('video');
@@ -2351,10 +2351,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid
    The page can't stop the button. It keeps the smallest top inset it has seen in fullscreen and stays where it is. */
 const SAT={el:null};
 /* no black bars: the bezel runs to the screen's edges behind the clock and the home bar */
+/* an iPad doesn't always say it runs as a Home Screen app: a page that lacks just the status bar's height is one */
+function appGap(){return fsEl()?0:webGap(innerWidth,innerHeight,screen.width,screen.height)}
 function edgeFill(){const s=getComputedStyle(app),b=document.body.style,r=document.documentElement;b.setProperty('background',s.background,'important');
- const g=STANDALONE?webGap(innerWidth,innerHeight,screen.width,screen.height):0,h=g?innerHeight+g+'px':'';
- if(STANDALONE){r.style.setProperty('--gap',g+'px');r.style.setProperty('--sab','8px')}r.style.height=b.height=h}
-if(WAKE_TAP){edgeFill();addEventListener('resize',edgeFill);setTimeout(edgeFill,1500)}
+ const g=appGap();r.style.setProperty('--gap',g+'px');if(g||STANDALONE)r.style.setProperty('--sab','8px');else r.style.removeProperty('--sab');r.style.height=b.height=g?innerHeight+g+'px':''}
+if(WAKE_TAP){edgeFill();addEventListener('resize',edgeFill);['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,edgeFill));setTimeout(edgeFill,1500)}
 function satKeep(){if(!SAT.el)return;const k='csr.sat.'+innerWidth+'x'+innerHeight,r=document.documentElement.style;
  if(!fsEl()){r.removeProperty('--sat');return}
  let m=null;try{m=localStorage.getItem(k)}catch(x){}const h=SAT.el.offsetHeight;if(!h)return;     // not in place yet
@@ -3897,7 +3898,7 @@ def slate_html():
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
-            '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
+            '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#050d12">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
             + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
                 SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + SLATE_MAP_MODEL_JS

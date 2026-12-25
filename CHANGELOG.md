@@ -136,7 +136,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   it's only a chip in the top bar. Missed shares stay for 2 minutes. You still accept in the game.
 
 ### Changed
-- **Kestrel as a Home Screen app** fills the iPad's screen, no black bars.
+- **Kestrel as a Home Screen app** fills the iPad's screen, no black bars. It has the Kestrel logo and name.
+  Delete the old icon and add it again to see them.
 - **The DEAD card knows a backspace.** KILLED BY reads THE BACKSPACE KEY. A guess from the way you died, the game
   doesn't say.
 

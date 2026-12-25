@@ -56,6 +56,7 @@ import sc_names
 import sc_qr
 import sc_livelog
 import sc_slate
+import sc_slate_icon
 import sc_slate_ships
 import sc_slate_meshes
 import sc_screen
@@ -840,6 +841,9 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         parts = urllib.parse.urlsplit(self.path)
         path = parts.path
+        if path == "/apple-touch-icon.png":     # iPadOS asks for it without the key. Only the logo
+            self._send(200, sc_slate_icon.ICON, "image/png")
+            return
         if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
                         "/api/telemetry/mesh", "/api/telemetry/sound"):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
