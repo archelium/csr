@@ -63,7 +63,9 @@ WAKE_MP4 = (
 WAKE_JS = "const KA_SND='data:video/mp4;base64," + WAKE_MP4 + "';" + r"""
 /* only Safari needs the tap. A video with sound would stop the music on Android. */
 const WAKE_TAP='standalone' in navigator||'audioSession' in navigator;
-function wakeVideo(){const v=document.createElement('video');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.disableRemotePlayback=true;
+/* the top inset to use in fullscreen: the smallest seen, kept as text */
+function satMin(was,now){const w=was==null||was===''||!isFinite(+was)?null:+was;return w==null?now:Math.min(w,now)}
+function wakeVideo(){const v=document.createElement('video');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.disableRemotePlayback=true;v.disablePictureInPicture=true;
  v.src=KA_SND;v.addEventListener('timeupdate',()=>{if(v.currentTime>8)v.currentTime=.1});return v}
 /* ambient mixes with music from other apps */
 function wakeMix(){try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}}

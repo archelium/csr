@@ -49,6 +49,26 @@ class ScreenKeyTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
 
+    def test_page_stays_put_when_ipados_shows_its_bar(self):
+        r = self.run_js("""const st={};document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};
+          globalThis.innerWidth=1408;globalThis.innerHeight=970;SAT.el={offsetHeight:0};
+          const see=h=>{SAT.el.offsetHeight=h;satKeep();return st['--sat']||null};
+          out.normal=see(24);fs={};out.enter=[see(0),see(56),see(40),see(24)];out.touch=[see(56),see(24)];
+          fs=null;out.left=see(24);fs={};out.again=see(56)""")
+        self.assertEqual(r, {"normal": None, "enter": [None, "56px", "40px", "24px"], "touch": ["24px", "24px"],
+                             "left": None, "again": "24px"})
+
+    def test_home_screen_app_never_goes_fullscreen(self):
+        r = self.run_js("out.can=fsCan()")
+        self.assertTrue(r["can"])
+        js = STUB.replace("matches:false", "matches:true")
+        self.assertIn("matches:true", js)
+        code = ("const SAFARI=true;" + js + sc_slate_wake.WAKE_JS + screen_js()
+                + "(async()=>{await rest();allow=true;tap(true);await rest();console.log(JSON.stringify([fsCan(),fsCalls,SCR.how]))})();")
+        p = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(json.loads(p.stdout), [False, 0, "video"])
+
     def test_safari_waits_for_a_tap_then_plays_unmuted_and_unlooped(self):
         r = self.run_js("""out.before=SCR.how;out.led=scrHtml().includes(' wait"');out.toasts=toasts.slice();
           allow=true;tap();await rest();const v=vids[0];
