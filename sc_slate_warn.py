@@ -1,4 +1,4 @@
-"""Kestrel's full-screen Master Warning: power plant or engines out after a hit, or the hull about to go.
+"""Kestrel's full-screen Master Warning: power plant or thrusters out after a hit, or the hull about to go.
 
 Shows the ship's hull see-through with its stock components at their real mounts (sc_components.json, models from
 sc_component_meshes.bin, both built by tools/build_component_meshes.py), the failed ones in red."""
@@ -94,10 +94,10 @@ WARN_CSS = r"""
 WARN_JS = r"""
 /* ---------- Master Warning: see-through ship, failed components at their mounts ---------- */
 const WA={S:null,comp:{},mesh:{},req:{},k:'',gl:null,t0:0,snap:{}};
-const WG=[['powerplants','i-power','POWER PLANT'],['engines','i-thr','ENGINES'],['shield_generators','i-shield','SHIELDS'],['life_support','v-air','LIFE SUPPORT'],['sensors','i-scan','SENSORS'],['coolers','v-temp','COOLERS'],['weapons','i-cross','WEAPONS']];
-const WHEAD={power:['POWER PLANT','FAILURE','powerplants'],thrust:['ENGINE','FAILURE','engines'],hull:['HULL','CRITICAL','shield_generators']};
+const WG=[['powerplants','i-power','POWER PLANT'],['engines','i-thr','THRUSTERS'],['shield_generators','i-shield','SHIELDS'],['life_support','v-air','LIFE SUPPORT'],['sensors','i-scan','SENSORS'],['coolers','v-temp','COOLERS'],['weapons','i-cross','WEAPONS']];
+const WHEAD={power:['POWER PLANT','FAILURE','powerplants'],thrust:['THRUSTER','FAILURE','engines'],hull:['HULL','CRITICAL','shield_generators']};
 const WCAP={powerplants:'POWER PLANT',shield_generators:'SHIELD GENERATOR'};
-Object.assign(BTN,{wpow:{l:'RESTART POWER',act:'v_flightready'},wthr:{l:'RESTART ENGINES',act:'v_power_set_thrusters_on'},wdoor:{l:'OPEN DOORS',act:'v_open_all_doors'}});
+Object.assign(BTN,{wpow:{l:'RESTART POWER',act:'v_flightready'},wthr:{l:'RESTART THRUSTERS',act:'v_power_set_thrusters_on'},wdoor:{l:'OPEN DOORS',act:'v_open_all_doors'}});
 function waMesh(k){if(!k||WA.mesh[k]||WA.req[k])return WA.mesh[k];WA.req[k]=1;
  fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null).then(b=>{const m=b&&holoMeshParse(b);if(!m)throw 0;WA.mesh[k]=m}).catch(()=>{setTimeout(()=>{delete WA.req[k]},5000)});return null}
 const waOn=()=>!!(WA.S&&WA.S.on),waLoud=()=>waOn()&&!WA.S.ack&&!WA.S.min;
@@ -108,11 +108,11 @@ function waTick(){const f=MODEL.flight||{},now=Date.now(),t=now/1000,q=K2.sys||{
  waDraw()}
 function waState(g){const S=WA.S,P=WA.snap.power||{};const F=WA.snap.fail||{};return P[g]===true&&!F[g]?'NORM':F[g]||g==='shield_generators'&&F.shield_emitters||S.on==='power'?'FAIL':'OFF'}
 function waKeys(){if(foot)return[['helm','','HELMET',helmState()===true?'ON':helmState()===false?'OFF':''],['min','q','MINIMIZE','']];const S=WA.S,K=[];
- if(S.on==='power')K.push(['wpow','g','RESTART POWER','FLIGHT READY']);if(S.on==='thrust')K.push(['wthr','g','RESTART ENGINES','THRUSTER POWER']);
+ if(S.on==='power')K.push(['wpow','g','RESTART POWER','FLIGHT READY']);if(S.on==='thrust')K.push(['wthr','g','RESTART THRUSTERS','THRUSTER POWER']);
  if((seat==='pilot'||seat==='gunner')&&seatEject(seat))K.push(['eject','cv','EJECT','GUARDED']);K.push(['emexit','cv','EMERGENCY EXIT','GUARDED'],['wdoor','','OPEN DOORS','ALL'],['min','q','MINIMIZE','']);return K}
 function waSub(id,sub){const P=PEND[id];if(COVER.id===id&&Date.now()<COVER.until)return 'CONFIRM';return P?(P.ph==='sent'||P.ph==='ok'?'SENT':String(P.msg||'NO EFFECT').toUpperCase()):sub}
-function waSteps(){const S=WA.S,x=WA.snap,h=helmState(),he=['HELMET',h===true?'ON':h===false?'OFF':'CHECK'];if(S.on==='hull')return[['ABANDON SHIP']];const r=S.on==='power'?['POWER PLANT']:['ENGINES'];
- if(foot)return[['REPAIR '+r[0],'MANUAL'],he,['ABANDON SHIP']];if(x.vsi!=null&&x.vsi<-3&&x.alt!=null)return[['RESTART '+(S.on==='power'?'POWER':'ENGINES')],['EMERGENCY EXIT']];return[['RESTART '+(S.on==='power'?'POWER':'ENGINES')],['REPAIR '+r[0],'MANUAL'],he,['ABANDON SHIP']]}
+function waSteps(){const S=WA.S,x=WA.snap,h=helmState(),he=['HELMET',h===true?'ON':h===false?'OFF':'CHECK'];if(S.on==='hull')return[['ABANDON SHIP']];const r=S.on==='power'?['POWER PLANT']:['THRUSTERS'];
+ if(foot)return[['REPAIR '+r[0],'MANUAL'],he,['ABANDON SHIP']];if(x.vsi!=null&&x.vsi<-3&&x.alt!=null)return[['RESTART '+(S.on==='power'?'POWER':'THRUSTERS')],['EMERGENCY EXIT']];return[['RESTART '+(S.on==='power'?'POWER':'THRUSTERS')],['REPAIR '+r[0],'MANUAL'],he,['ABANDON SHIP']]}
 function waDraw(){const S=WA.S;let e=$('#k2ma'),b=$('#k2mb');const on=waOn(),show=on&&!S.min,bar=on&&S.min&&!(typeof SD!=='undefined'&&SD);
  const T=on?Math.max(0,Date.now()/1000-S.at):0,tm=Math.floor(T/60)+':'+String(Math.floor(T%60)).padStart(2,'0');
  if(!bar){if(b)b.remove()}else{const H=WHEAD[S.on];if(!b){b=document.createElement('button');b.type='button';b.id='k2mb';b.onclick=ev=>{ev.stopPropagation();WA.S.min=false;WA.S.ack=true;waDraw()};document.body.appendChild(b)}const h=`${H[0]} ${H[1]} <b>${tm}</b><span>VIEW</span>`;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}

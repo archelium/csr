@@ -11,7 +11,7 @@ Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0
 4.10 logs and recordings still work. This rolls up the twenty-three 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
-re-reads every log once (a minute or so). The exe is about 60 MB with the ship and armor models.
+re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
 
 ### Added
 - **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
@@ -133,7 +133,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - **Your 3D figure holds what you hold.** 538 guns, tools, knives and pens with the game's own models, on MAIN and YOU.
   The multi-tool shows the head you fitted. Drinks, boxes and grenades are not shown. The game doesn't log a dropped
   gun, the figure keeps it until you take the next item.
-- **MASTER WARNING.** Fills the screen when the power plant or the engines fail after a hit, or when the hull has under 10
+- **MASTER WARNING.** Fills the screen when the power plant or the thrusters fail after a hit, or when the hull has under 10
   seconds left. Shows your ship see-through in 3D with the failed parts in red, where they are from the pilot seat, and the
   keys RESTART POWER, OPEN DOORS and EMERGENCY EXIT. Stays up while you walk to the part. MINIMIZE leaves a bar at the top.
 - **Jump board in NAV.** In space without a target the card under SPEED shows the nearest place and where you can jump to,
@@ -147,8 +147,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 ### Changed
 - **WEAPONS on the BODY card** always has the same four rows, one line each. Drawing a gun no longer moves the cards
   below it.
-- **New warning sounds and a spoken voice.** PULL UP, SINK RATE, missile, critical alert and invites. MASTER WARNING has its
-  own horn and says what failed, it repeats until you tap the screen. Same voice on every PC.
+- **New warning sounds.** MASTER WARNING has a horn and a voice that says what failed, it repeats until you tap the screen.
+  New sounds for missile lock, critical alerts and invites.
 - **Volume in the sound menu,** for this device and for the PC.
 - **SYSTEMS card names what broke:** POWER PLANT FAILURE, NO THRUST. It said 5 DOWN.
 - **Alert wording.** Failed systems read FAILURE, hull and shields show FAILURE IN or DEPLETED IN with the seconds, a broken-off

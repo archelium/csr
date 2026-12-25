@@ -2,8 +2,8 @@
 
     py -3 tools/build_sounds.py [--src D:\\SC-Extract\\kestrel-sounds]
 
-Sources (Envato, not in the repo): Sci-Fi Spaceship Interface SFX Pack and Sci-Fi Alarm SFX Pack 1 by StormwaveAudio, voice.mp3
-with the spoken words. 'ready' is the pulse sc_sound makes itself. Needs ffmpeg. Developer tool, not part of the app."""
+Sources (Envato, not in the repo): Sci-Fi Spaceship Interface SFX Pack and Sci-Fi Alarm SFX Pack 1 by StormwaveAudio, voice.mp3 and
+voice2.mp3 with the spoken words. 'ready' is the pulse sc_sound makes itself, PULL UP and SINK RATE are made on the PC. Needs ffmpeg. Developer tool, not part of the app."""
 import argparse
 import array
 import json
@@ -20,8 +20,8 @@ import sc_sound  # noqa: E402
 
 R = sc_sound.RATE
 UI = 'Sci-Fi Spaceship Interface '
-# seconds in voice.mp3
-VOICE = {'pull': (0, .70), 'sink': (1.15, 1.98), 'power': (2.44, 3.65), 'thrust': (4.10, 5.11), 'hull': (5.63, 6.72), 'misl': (7.14, 8.51)}
+# file and seconds of each spoken line
+VOICE = {'power': ('voice.mp3', 2.44, 3.65), 'thrust': ('voice2.mp3', 0, 1.10), 'hull': ('voice.mp3', 5.63, 6.72), 'misl': ('voice2.mp3', 1.53, 2.41)}
 
 
 def load(path, a=0.0, b=None):
@@ -30,22 +30,13 @@ def load(path, a=0.0, b=None):
     return [v / 32768 for v in s[int(a * R):int(b * R) if b else None]]
 
 
-def level(s, db):
-    """scale to a loudness: RMS of the loud half of 20 ms blocks, peaks held under -1 dB by a soft knee"""
-    n = R // 50
-    e = sorted((sum(v * v for v in s[i:i + n]) / n for i in range(0, max(1, len(s) - n), n)), reverse=True)
-    e = e[:max(1, len(e) // 2)]
-    k = 10 ** (db / 20) / max(1e-6, math.sqrt(sum(e) / len(e)))
-    return [math.tanh(v * k / .89) * .89 for v in s]
-
-
 def edges(s, ms=6):
     n = min(len(s) // 2, R * ms // 1000)
     return [v * min(1, i / n, (len(s) - 1 - i) / n) for i, v in enumerate(s)]
 
 
 # loudness of the finished cues in LUFS: act now, look, gentle. 'ready' stays as sc_sound makes it (-21)
-LUFS = {'pull': -16, 'misl': -16, 'w_power': -16, 'w_thrust': -16, 'w_hull': -16, 'alarm': -18, 'sink': -18, 'share': -21}
+LUFS = {'misl': -18, 'w_power': -18, 'w_thrust': -18, 'w_hull': -18, 'alarm': -18, 'share': -21}
 
 
 def pcm(s):
@@ -70,6 +61,13 @@ def normal(s, target):
     return s
 
 
+def note(hz, sec, rise=.05, fall=.18, parts=(1, .28, .08)):
+    """a soft tone with overtones"""
+    n = int(R * sec)
+    return [min(1, i / (rise * R), (n - 1 - i) / (fall * R)) ** 1.5 * .5 * sum(a * math.sin(2 * math.pi * hz * (k + 1) * i / R)
+            for k, a in enumerate(parts)) for i in range(n)]
+
+
 def gap(sec):
     return [0.0] * int(sec * R)
 
@@ -77,19 +75,19 @@ def gap(sec):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--src', default=r'D:\SC-Extract\kestrel-sounds'); a = ap.parse_args()
     f = lambda n, x=0.0, y=None: edges(load(os.path.join(a.src, n + '.wav'), x, y))
-    say = {k: level(edges(load(os.path.join(a.src, 'voice.mp3'), *v)), -13) for k, v in VOICE.items()}
-    burst = level(f(UI + 'Collision Warning Loop 2', .04, .40), -14)
-    klaxon = level(f('Strong Sci-Fi Alarm Loop 1', 0, 1.71), -13)
+    say = {k: normal(edges(load(os.path.join(a.src, v[0]), v[1], v[2])), -18) for k, v in VOICE.items()}
+    # a low two-tone horn, soft edges. The Envato alarms were too sharp for a sound that repeats
+    horn = normal((note(392, .42) + note(294, .52)) * 2, -20)
+    # pips closing in, as on a radar warning receiver
+    pips = normal([v for d in (.26, .22, .18, .14, .10, .07, .05, .04, .03, .03) for v in note(988, .09, .008, .05, (1, .2)) + gap(d)], -19)
     cues = {
-        'pull': burst + gap(.07) + burst + gap(.05) + say['pull'],
-        'sink': level(f(UI + 'Panel Warning 1', .25, .51), -19) + gap(.05) + level(say['sink'], -15),
-        'misl': level(f(UI + 'Missile Incoming Warning 1', 0, 1.27), -15) + gap(.03) + say['misl'],
-        'alarm': level(f(UI + 'Critical Warning Loop 1', 0, 1.5), -17),
-        'share': level(f(UI + 'Digital Notification 1', 0, .30), -21) + gap(.06) + level(f(UI + 'Digital Notification 1', 0, .30), -19),
+        'misl': pips + gap(.08) + say['misl'] + gap(.2),
+        'alarm': f(UI + 'Critical Warning Loop 1', 0, 1.5),
+        'share': f(UI + 'Digital Notification 1', 0, .30) + gap(.06) + f(UI + 'Digital Notification 1', 0, .30),
         'ready': [v / 32768 for v in sc_sound.tones('ready')],
     }
     for k in ('power', 'thrust', 'hull'):
-        cues['w_' + k] = klaxon + gap(.02) + say[k] + gap(.12)
+        cues['w_' + k] = horn + gap(.12) + say[k] + gap(.3)
     idx, body = {}, b''
     for k, s in cues.items():
         if k in LUFS:

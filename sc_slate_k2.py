@@ -157,7 +157,7 @@ function k2Side(sides) {
    HIT, and no NAV/SCM switch, landing or Kestrel power key explains it. Never while landed: engines
    off on the pad during a HIT is in the recordings. A warning at MAJOR with the power
    still on is damage or empty shields (seen in the recordings during hits), not a system knocked out. */
-const K2_GROUPS = {powerplants: ['pwr', 'power plant'], engines: ['thr', 'engines'], shield_generators: ['shld', 'shields'],
+const K2_GROUPS = {powerplants: ['pwr', 'power plant'], engines: ['thr', 'thrusters'], shield_generators: ['shld', 'shields'],
   shield_emitters: ['shld', 'shields'], weapons: ['wpn', 'weapons'], coolers: ['cool', 'coolers'], sensors: ['radr', 'sensors'],
   life_support: [null, 'life support']};
 const K2_HIT_MS = 3000, K2_EXPLAIN_MS = 3000;

@@ -1759,7 +1759,7 @@ function gunsInner(){
  const n=weapons.length, rd=weapons.filter(w=>w[2]&&w[3]).length, up=weapons.filter(w=>!w[2]).length;
  return `<div class="dgl"><span class="dgn">GUNS</span><b>${rd}/${n}</b><span class="gdots">${weapons.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'} ${w[4]?'':'nog'}" title="${esc(w[0])} ${w[1]}"></i>`).join('')}</span>${up?`<span class="dgu">${up} off</span>`:''}<span class="unit dgx">${FIREGROUP} · gimbals ${WSET.gimbals?'locked':'free'}${WSET.stagger?' · staggered':''} · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`}
 
-const PG={pw:{l:'ALL POWER',i:'i-power'},en:{l:'ENGINES',i:'i-thr'},sh:{l:'SHIELDS',i:'i-shield'},wp:{l:'WEAPONS',i:'i-cross'}};
+const PG={pw:{l:'ALL POWER',i:'i-power'},en:{l:'THRUSTERS',i:'i-thr'},sh:{l:'SHIELDS',i:'i-shield'},wp:{l:'WEAPONS',i:'i-cross'}};
 let PGON={pw:true,en:true,sh:true,wp:true};
 const partTxt=g=>(g||[]).map(([n,sz,c])=>`${c>1?c+' × ':''}${n}${sz?' · S'+sz:''}`).join(', ');
 function settings(){const el=$('#setgrid');if(!el)return;const r=(n,v,t)=>`<div class="sr">${n}<b class="${v?'y':''}">${t||(v==null?'—':v?'on':'off')}</b></div>`;
@@ -1785,7 +1785,7 @@ function sys(){settings();
  const turretGuns=S.turrets.filter(t=>t.kind!=='p').reduce((a,t)=>a+t.mounts,0);
  const T=[
   ['i-power','POWER PLANT',true,w('PWR'),partTxt(Y.power),'PWR'],
-  ['i-thr','ENGINES',true,w('THR'),`${Y.main||0} main · ${Y.mav||0} maneuvering${C.vtol?' · VTOL':''}`,'THR'],
+  ['i-thr','THRUSTERS',true,w('THR'),`${Y.main||0} main · ${Y.mav||0} maneuvering${C.vtol?' · VTOL':''}`,'THR'],
   ...(Y.shield&&Y.shield.length?[['i-shield','SHIELDS',true,w('SHLD'),`${partTxt(Y.shield)} · ${Y.faces==='Quadrant'?'4 faces':'bubble'}`,'SHLD']]:[]),
   ['i-zone','COOLERS',true,w('COOL'),partTxt(Y.cool),'COOL'],
   ...(hasGuns?[['i-cross','WEAPONS',true,w('WPN'),[S.pilot.length?S.pilot.length+' pilot':'',turretGuns?turretGuns+' in turrets':'',S.missiles?S.missiles+' missiles':''].filter(Boolean).join(' · '),'WPN']]:[]),
@@ -2113,7 +2113,7 @@ function envCard(){const E=envData(),[cls,txt]=envVerdict(E),R=suitRating(true),
 function pips(){
  /* T: VehiclePowerState, 9 groups */
  const P=MODEL.power||{},on=k=>P[k]!==false,p=[['POWER PLANT',on('powerplants')],['ENGINES',on('engines')],['SHIELD GEN',on('shield_generators')],['EMITTERS',on('shield_emitters')],['WEAPONS',on('weapons')],['COOLERS',on('coolers')],['SENSORS',on('sensors')],['LIFE SUP',on('life_support')],['GRAVITY',on('gravity_generators')]];
- const A=window.AS||{}, W={'POWER PLANT':'PWR',ENGINES:'THR',WEAPONS:'WPN','SHIELD GEN':'SHLD',EMITTERS:'SHLD',COOLERS:'COOL',SENSORS:'RADR'};
+ const A=window.AS||{}, W={'POWER PLANT':'PWR',THRUSTERS:'THR',WEAPONS:'WPN','SHIELD GEN':'SHLD',EMITTERS:'SHLD',COOLERS:'COOL',SENSORS:'RADR'};
  ifcs();instruments();fstate();shipInfo();envCard();hud();suitHud();speedo(+($('#spd')||{}).textContent||0);
  $('#pips').innerHTML=p.map(([n,on])=>{const w=on&&(A[W[n]]==='maj'||A[W[n]]==='min')?A[W[n]]:'';return `<span class="pc ${on?'on':''} ${w}">${n}</span>`}).join('');
 }
