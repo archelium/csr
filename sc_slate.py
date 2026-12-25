@@ -3025,8 +3025,9 @@ function applyModel(){const M=MODEL,f=M.flight;
   if(sy&&M.live){const F=M.flight||{},kind=n=>{const e=ent(sy,n);return e?e[1]:null},last=path[path.length-1]||'';
    const deep=path.filter(n=>!/ System$/.test(n)&&kind(n)!=='star'&&n!==sy).length;
    const onBody=path.some(n=>MAP_BODY[kind(n)])&&!(kind(last)==='station'||kind(last)==='lstation'||kind(last)==='gate')||surfPts(surfPlanet(sy)).some(p=>p[0]===last);
+   const near=surfFollow(sy,path);
    const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
-    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody,surf:surfFollow(sy),
+    atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody:onBody||near,near,surf:near,
     local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
    const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
@@ -3703,7 +3704,7 @@ function mapWant(s) {
   let mode = 'sys';
   if (s.qt === 'aligning' || s.qt === 'traveling') mode = 'sys';
   /* station and gateway hangars have air and a floor too: SURFACE needs a planet or moon under you */
-  else if (s.surf && s.onBody && (s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
+  else if (s.surf && s.onBody && (s.near || s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
   else if (s.deep > 0 && s.local) mode = 'loc';
   return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
 }

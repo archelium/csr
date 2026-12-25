@@ -133,6 +133,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - **Turn Nyx I with your finger.** Drag the planet in WHOLE PLANET. TO YOU brings you back to the middle.
 
 ### Changed
+- **The map opens SURFACE when you arrive at Nyx I or orbit it.** It waited for a position reading before.
 - **Tapping Nyx I on the map** opens its SURFACE map. It opened LOCAL, which has next to nothing there.
 - **SURFACE map while you're elsewhere** lists what is on Nyx I by kind. It asked for `r_displayinfo 4` before.
 

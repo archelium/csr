@@ -51,6 +51,11 @@ function surfSun(B, u, t) {
   return {elev: Math.asin(Math.max(-1, Math.min(1, d))) / SRAD, az: surfTo(B, u, S).b, day: day, next: day ? 'sunset' : 'sunrise', s: left / 360 * B.h * 3600};
 }
 const surfIn2 = s => { const m = Math.round(s / 60); return m < 1 ? 'NOW' : m < 60 ? 'IN ' + m + ' MIN' : 'IN ' + Math.floor(m / 60) + ' H ' + (m % 60) + ' MIN'; };
+/* at the planet, in orbit too: the stream's path names it and a ship gets an altitude (it stays named for minutes after a
+   jump to PSS Delta, without one). at: a reading there is under two minutes old. off: one that young says somewhere else */
+function surfNear(name, path, ship, alt, at, off) {
+  return !!at || (!off && (path || []).includes(name) && (!ship || alt != null));
+}
 /* the globe's middle after a drag of dx, dy, in globe radii: the ground follows the finger. Never over a pole */
 function surfSpin(u, dx, dy) {
   const lo = Math.atan2(u[1], u[0]) - dx, la = Math.max(-1.5, Math.min(1.5, Math.asin(Math.max(-1, Math.min(1, u[2]))) + dy));
@@ -64,7 +69,7 @@ function surfNight(u, S, x, y, R) {
   for (let i = 0; i <= 24; i++) { const q = (-90 + i * 7.5) * SRAD; at(-sz * Math.cos(q), Math.sin(q)); }
   return 'M' + P.join('L') + 'Z';
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin});
+if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin, surfNear});
 """
 
 SURF_JS = r"""
@@ -78,8 +83,8 @@ function surfNow(){return Date.now()/1000+(SFOFF||0)}
 function surfYou(s){const pn=surfBody(s),q=((MODEL.log||{}).server||{}).pos;if(!pn||!q||HERE.sys!==s)return null;if(q!==surfYou.q){surfYou.q=q;SFOFF=q.t+q.age-Date.now()/1000}
  const f=surfFix(SURF_SUN[pn],q,q.t);return f&&Object.assign(f,{age:Math.max(0,surfNow()-q.t)})}
 function surfOK(s){const pn=surfBody(s);return !!pn&&surfPts(pn).some(p=>p[5])}
-/* follow to SURFACE only with you on it */
-function surfFollow(s){const y=surfOK(s)&&surfYou(s);return !!y&&y.age<900}
+/* follow to SURFACE when you arrive, orbit or land */
+function surfFollow(s,path){if(!surfOK(s))return false;const y=surfYou(s),q=((MODEL.log||{}).server||{}).pos,young=!!q&&surfNow()-q.t<120;return surfNear(surfBody(s),path,!!MODEL.ship,(MODEL.flight||{}).alt,!!y&&young,!y&&young)}
 function surfList(s,u){const pn=surfBody(s),B=SURF_SUN[pn];return surfPts(pn).map(p=>{const v=surfUnit([p[1],p[2],p[3]]);return Object.assign({n:p[0],k:p[4],ok:p[5],v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
 function surfMsn(pn,n){return MISSIONS.find(m=>m.surf&&m.surf.pn===pn&&m.surf.name===n)}
 function sfCol(k){return (SKIND[k]||['#7a8a96'])[0]}
