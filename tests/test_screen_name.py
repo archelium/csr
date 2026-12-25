@@ -130,7 +130,7 @@ class PopTests(unittest.TestCase):
     def reader(self, looks, st, on=True):
         clock = [1000.0]
         r = s.Reader(lambda: on, lambda: st, None, self.said.append, Eye, None, lambda x: None, lambda: clock[0],
-                     lambda eye, strip: looks.pop(0))
+                     lambda eye, strip: (looks.pop(0) + (None,))[:4])
         return r, clock
 
     def setUp(self):
@@ -175,6 +175,33 @@ class PopTests(unittest.TestCase):
             got.append(r.pos and r.pos["x"])
             clock[0] += 2
         self.assertEqual(got, [None, None, -13.401, 5.0])
+
+    def test_video_memory(self):
+        one = lambda t: s.mem_in([("FPS 58", [0, 0, 1, 1]), (t, [0, 50, 1, 1])])
+        self.assertEqual(one("VRAM(MB): 8372 / 15277"), (8372, 15277))     # the real display, 2026-12-25
+        self.assertEqual(one("VRAM(MB): 8O72 / l5277"), (8072, 15277))
+        self.assertEqual(s.mem_in([("/ 15277", [90, 50, 40, 12]), ("VRAM(MB): 8372", [0, 51, 80, 11]), ("GI: Off", [0, 30, 9, 12])]), (8372, 15277))
+        self.assertEqual(one("2676 / 8188"), (2676, 8188))                 # the label lost
+        self.assertIsNone(one("VRAM(MB): 1229 / 1228"))                    # 12282 without its last digit
+        for bad in ("Working Set (OS): 6.69 GiB Committed (OS): 33.32 GiB", "VRAM(MB): 8372", "VRAM(MB): 99372 / 15277", "RL: entities: 32227"):
+            self.assertIsNone(one(bad), bad)
+
+    def test_video_memory_row(self):
+        at = lambda t, y: (t, [0, y - 7, 90, 14])
+        self.assertAlmostEqual(s.mem_row([at("Session: af8e", 153), at("RL: entities: 32227", 282)]), 419, delta=1)    # the real display
+        self.assertIsNone(s.mem_row([at("Session: af8e", 153)]))
+
+    def test_video_memory_needs_a_second_look(self):
+        t = lambda *m: ("text", [], None, m or None)
+        r, clock = self.reader([t(3372, 15277), t(8372, 15277), t(), t(8391, 15277), t(8390, 16277)],
+                               {"server": {"shard": "a", "t": 1}, "joining": None})
+        got = []
+        for _ in range(5):
+            r.step_pop()
+            got.append(r.mem and r.mem["used"])
+            clock[0] += 5
+        self.assertEqual(got, [None, None, None, 8391, 8391])
+        self.assertEqual(r.mem, {"used": 8391, "total": 15277, "t": 1015.0})
 
     def test_agreed(self):
         self.assertIsNone(s.agreed([[(45, 3), (45, 3)]]))

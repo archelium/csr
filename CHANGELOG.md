@@ -129,9 +129,12 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - **Server name (trial).** CSR can read the two-word server name off the join popup, like RESPONSIVE VACUUM.
   Off by default, in Backup & Transfer → Telemetry. It shows in Kestrel's PERFORMANCE popup and on SYS.
   A short popup or exclusive fullscreen can make it miss.
-- **Player count and exact position (trial, same switch).** Type `r_displayinfo 4` for a few seconds. CSR reads the
-  shard's and the server's players and where you are in the system. The count shows with its age, YOU moves to the
-  exact spot on the map and your next jump starts there. The game sends neither anywhere.
+- **Player count, video memory and exact position (trial, same switch).** Type `r_displayinfo 4` for a few seconds.
+  CSR reads the shard's and the server's players, your video memory and where you are in the system. The numbers
+  show with their age in the PERFORMANCE popup. YOU moves to the exact spot on the map and your next jump starts there. The game sends neither anywhere.
+
+### Fixed
+- **The PERFORMANCE popup** no longer moves right after it opens.
 
 ## [2.0.0-beta.19] — 2026-12-25
 

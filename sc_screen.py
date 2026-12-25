@@ -197,6 +197,33 @@ def pop_in(lines):
     return None
 
 
+MEM_RE = re.compile(r"(?<![\w.])([\dOolI|]{3,6})\s*[/|l]\s*([\dOolI|]{4,6})\W*$")
+
+
+def mem_in(lines):
+    """(used, total) video memory in MB from the "VRAM(MB): 8372 / 15277" line, None when it isn't there. The reader often
+    splits the line, the pieces are put together by height first. Its label can be missing."""
+    rows = []
+    for t, (x, y, _, h) in sorted(lines, key=lambda q: q[1][1] + q[1][3] / 2):
+        mid = y + h / 2
+        if rows and mid - rows[-1][0] < 6:
+            rows[-1][1].append((x, t))
+        else:
+            rows.append((mid, [(x, t)]))
+    for _, parts in rows:
+        m = MEM_RE.search(" ".join(t for _, t in sorted(parts)))
+        if m:
+            used, total = (int(re.sub(r"[lI|]", "1", re.sub(r"[Oo]", "0", g))) for g in m.groups())
+            if 2900 <= total <= 200000 and 100 <= used <= 1.1 * total:     # a lost last digit gives a tiny total
+                return used, total
+    return None
+
+
+def same_mem(a, b):
+    """Two readings that back each other up: the same total, used within a tenth of it."""
+    return a[1] == b[1] and abs(a[0] - b[0]) <= .1 * a[1]
+
+
 _KM = r"(-?)\s?(\d{1,9})(?:[.,%]\d{0,4})?\s*km"
 POS_RE = re.compile(_KM + r"\W{0,3}?\s*" + _KM + r"\W{0,3}?\s*" + _KM)
 
@@ -223,16 +250,28 @@ def near(a, b, gm=.02):
     return all(abs(p - q) <= gm for p, q in zip(a, b))
 
 
-def count_row(lines, h):
-    """The middle of the count's line, in pixels. Its own line when it was found, else worked out from the two lines
-    above and below that read well."""
+def _marks(lines):
+    """The middle of the two lines that read well, "Session" and "RL:"."""
     mid = {}
     for t, (_, y, _, lh) in lines:
         for k in ("Session", "RL:"):
             if t.startswith(k) and lh < 26:
                 mid[k] = y + lh / 2
-    if len(mid) == 2:
-        return int(mid["Session"] + .757 * (mid["RL:"] - mid["Session"]))
+    return (mid["Session"], mid["RL:"]) if len(mid) == 2 and mid["RL:"] > mid["Session"] else None
+
+
+def mem_row(lines):
+    """The middle of the video memory line, worked out from the same two lines as the count's."""
+    m = _marks(lines)
+    return int(m[1] + 1.062 * (m[1] - m[0])) if m else None
+
+
+def count_row(lines, h):
+    """The middle of the count's line, in pixels. Its own line when it was found, else worked out from the two lines
+    above and below that read well."""
+    m = _marks(lines)
+    if m:
+        return int(m[0] + .757 * (m[1] - m[0]))
     return next((int(y + lh / 2) for t, (_, y, _, lh) in lines if re.search(r"restarts|pop\W|srv", t) and lh < 26), None)
 
 
@@ -240,10 +279,12 @@ class Strip:
     """The count's line layered over several looks. The text stays, the picture behind it moves: the darkest value of
     each pixel keeps the text and drops name tags and lights behind it."""
     W, H, PAD = 300, 24, 24     # two spare rows above and below, for the shifted cuts
+    FEW = [(c, dy, 3) for c in (130, 150) for dy in (-1, 0, 1)]
     CUTS = [(c, dy, g) for c in (130, 150) for dy in (-1, 0, 1) for g in (3, 4)]
 
     def __init__(self):
         self.rows, self.at, self.n = None, None, 0
+        self.mem = None         # the video memory line's own strip
 
     def add(self, raw, w, h, mid, now):
         if self.rows is None or abs(mid - self.at[0]) > 3 or now - self.at[1] > 8:
@@ -269,15 +310,15 @@ class Strip:
 
 
 def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
-    """One look at the corner: ("away" | "none" | "text", [counts read], position or None)."""
+    """One look at the corner: ("away" | "none" | "text", [counts read], position or None, video memory or None)."""
     win = window()
     if win is None:
-        return "away", [], None
+        return "away", [], None, None
     x, y, w, h = win
     cw, ch = int(w * POP_W), int(h * POP_H)
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
     if not any(re.search(r"shard|pop\W|fps|srv|server", t, re.I) for t, _ in ocr.read(cw, ch, raw)):
-        return "none", [], None
+        return "none", [], None, None
     lines = ocr.read(cw, ch, raw, 2)            # display text is there: once more, twice as large
     got = [pop_in(lines)]
     mid = count_row(lines, ch)
@@ -291,7 +332,17 @@ def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
             top = n.most_common(2)
             if top and top[0][1] >= 3 and (len(top) < 2 or top[0][1] >= 2 * top[1][1]):
                 got.append(top[0][0])
-    return "text", [g for g in got if g], pos_in(lines)
+    mem, mid = mem_in(lines), mem_row(lines)
+    if mem is None and mid is None and strip.mem and now() - strip.mem.at[1] < 8:
+        mid = strip.mem.at[0]
+    if mem is None and mid is not None:
+        strip.mem = strip.mem or Strip()
+        strip.mem.add(raw, cw, ch, mid, now())
+        n = collections.Counter(filter(None, (mem_in(ocr.read(*strip.mem.picture(c, dy), g)) for c, dy, g in Strip.FEW)))
+        top = n.most_common(2)
+        if top and top[0][1] >= 2 and (len(top) < 2 or top[0][1] > top[1][1]):
+            mem = top[0][0]
+    return "text", [g for g in got if g], pos_in(lines), mem
 
 
 def agreed(looks):
@@ -342,6 +393,7 @@ class Reader:
         self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t"}, the last reads
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
+        self.mem, self.mems = None, []      # {"used", "total" in MB, "t"}, the last reads
 
     def step(self):
         """Handle one join when there is one. True after a look at the screen."""
@@ -409,7 +461,12 @@ class Reader:
                 if not self.eye.ready:
                     self.next = self.now() + 3600
                     return self.rest()
-            what, got, pos = self.look_pop(self.eye, self.strip)
+            what, got, pos, mem = self.look_pop(self.eye, self.strip)
+            if mem:
+                self.mems = [q for q in self.mems if self.now() - q[0] < 40]
+                if any(same_mem(q, mem) for _, q in self.mems):
+                    self.mem = {"used": mem[0], "total": mem[1], "t": self.now()}
+                self.mems.append((self.now(), mem))
             if pos:
                 self.poss = [q for q in self.poss if self.now() - q[0] < 12]
                 if pos[1] or any(near(q, pos[0]) for _, q in self.poss):
@@ -425,7 +482,9 @@ class Reader:
         if what == "text":
             # the text is up: look more often, it's gone in seconds. Easy again once read, or when it stays up
             self.up = self.up or self.now()
-            self.next = self.now() + (15 if pop and got else .7 if self.now() - self.up < 20 else 5)
+            young = self.now() - self.up < 20
+            all_in = pop and got and (not young or self.mem and self.now() - self.mem["t"] < 40)
+            self.next = self.now() + (15 if all_in else .7 if young else 5)
         else:
             self.up = None
         return what

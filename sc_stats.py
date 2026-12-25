@@ -1212,6 +1212,9 @@ def live_payload(live, sv=None):
             pop = _SHARD_READER and _SHARD_READER.pop
             if pop and pop["id"] == srv.get("shard") and pop["t"] >= (srv.get("t") or 0):
                 srv["pop"] = {"shard": pop["shard"], "srv": pop["srv"], "age": round(time.time() - pop["t"])}
+            mem = _SHARD_READER and _SHARD_READER.mem
+            if mem:
+                srv["mem"] = {"used": mem["used"], "total": mem["total"], "age": round(time.time() - mem["t"])}
             pos = _SHARD_READER and _SHARD_READER.pos
             if pos and pos["id"] == srv.get("shard") and pos["t"] >= (srv.get("t") or 0):
                 srv["pos"] = {**{k: round(pos[k], 6) for k in "xyz"}, "t": round(pos["t"], 1), "age": round(time.time() - pos["t"])}
@@ -10492,7 +10495,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
             <button class="mbtn ghost tlmbtn" id="tlmNewLink" style="margin-top:8px">New link</button>
             <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div></div></div>
       </div>
-      <div class="tlmrow"><label for="tlmReadName">Read server name, player count and position off the screen (trial)</label>
+      <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen (trial)</label>
         <input type="checkbox" id="tlmReadName"></div>
       <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
       <div class="tlmerr" id="tlmErr"></div>
