@@ -267,7 +267,7 @@ main{position:relative;overflow:auto;min-height:0}
 #app.phone #page-ship .defense svg,#app.portrait #page-ship .defense svg{max-height:30vh!important}
 #app.phone #page-ship .deck .btn,#app.portrait #page-ship .deck .btn{min-height:58px}
 #app.phone,#app.portrait{padding-top:8px}
-#app{padding-top:40px}
+#app{padding-top:8px}
 /* summary row on MAIN */
 .sumrow{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;flex:none}
 .sumrow .panel{padding:8px 12px}
@@ -2347,23 +2347,14 @@ document.addEventListener('click',e=>{if(e.target.closest('#scrBtn')){e.stopProp
 // the wake lock drops and the video pauses while the tab is hidden: pick it back up on return
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid)SCR.vid.pause();return}if(SCR.on&&!SCR.lock)scrHold().then(scrSync)});
 ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,scrSync));
-/* iPadOS lays its close button over a fullscreen page for 4 s after every touch and pushes the page down for it.
-   The page can't stop the button. It keeps the smallest top inset it has seen in fullscreen and stays where it is. */
-const SAT={el:null};
-/* no black bars: the bezel runs to the screen's edges behind the clock and the home bar */
-/* an iPad doesn't always say it runs as a Home Screen app: a page that lacks just the status bar's height is one */
-function appGap(){return fsEl()?0:webGap(innerWidth,innerHeight,screen.width,screen.height)}
-function edgeFill(){const s=getComputedStyle(app),b=document.body.style,r=document.documentElement;b.setProperty('background',s.background,'important');
- const g=appGap();r.style.setProperty('--gap',g+'px');if(g||STANDALONE)r.style.setProperty('--sab','8px');else r.style.removeProperty('--sab');r.style.height=b.height=g?innerHeight+g+'px':''}
+/* use the whole screen of an iPad. Fullscreen: no safe margins, iPadOS lays its close button over the top for 4 s after
+   every touch and would push the page down for it. Home Screen app: from under the clock to the bottom edge. The bezel is
+   painted behind it all. An iPad doesn't always say it runs as an app: a page that lacks just the clock's height is one */
+function appGap(){if(fsEl())return 0;const g=webGap(innerWidth,innerHeight,screen.width,screen.height);if(g||!STANDALONE)return g;
+ const p=document.createElement('div');p.style.cssText='position:fixed;top:0;width:1px;height:100vh;visibility:hidden';document.body.appendChild(p);const d=p.offsetHeight-innerHeight;p.remove();return d>0&&d<=60?d:0}
+function edgeFill(){const s=getComputedStyle(app),b=document.body.style,r=document.documentElement,fs=!!fsEl(),g=appGap(),set=(k,v)=>v==null?r.style.removeProperty(k):r.style.setProperty(k,v);
+ b.setProperty('background',s.background,'important');set('--sat',fs?'0px':null);set('--sab',fs||g||STANDALONE?'0px':null);set('--gap',g+'px');r.style.height=b.height=g?innerHeight+g+'px':''}
 if(WAKE_TAP){edgeFill();addEventListener('resize',edgeFill);['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,edgeFill));setTimeout(edgeFill,1500)}
-function satKeep(){if(!SAT.el)return;const k='csr.sat.'+innerWidth+'x'+innerHeight,r=document.documentElement.style;
- if(!fsEl()){r.removeProperty('--sat');return}
- let m=null;try{m=localStorage.getItem(k)}catch(x){}const h=SAT.el.offsetHeight;if(!h)return;     // not in place yet
- m=satMin(m,h);try{localStorage.setItem(k,m)}catch(x){}r.setProperty('--sat',m+'px')}
-if(WAKE_TAP&&window.ResizeObserver){const p=SAT.el=document.createElement('div');p.setAttribute('aria-hidden','true');
- p.style.cssText='position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
- document.body.appendChild(p);new ResizeObserver(satKeep).observe(p);
- ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,satKeep));addEventListener('resize',satKeep)}
 // the slate is meant to stay up: keep the screen on from the start unless it was switched off
 (function(){let off=false;try{off=localStorage.getItem('csr.awake')==='0'}catch(x){}
  if(off)return;SCR.on=true;scrHold().then(scrSync);

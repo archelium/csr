@@ -16,7 +16,7 @@ NODE = shutil.which("node")
 
 STUB = r"""
 const on={},vids=[],toasts=[],out={},store={};let allow=!SAFARI,fs=null,fsCalls=0;
-const fake=t=>({tag:t,style:{},attrs:{},ev:{},paused:true,currentTime:0,plays:0,
+const fake=t=>({tag:t,offsetHeight:0,remove(){vids.pop()},style:{},attrs:{},ev:{},paused:true,currentTime:0,plays:0,
   setAttribute(k,v){this.attrs[k]=v},addEventListener(n,f){this.ev[n]=f},
   play(){this.plays++;if(!allow)return Promise.reject(new Error('NotAllowedError'));this.paused=false;return Promise.resolve()},
   pause(){if(!this.paused){this.paused=true;this.ev.pause&&this.ev.pause()}}});
@@ -58,14 +58,11 @@ class ScreenKeyTests(unittest.TestCase):
         self.assertEqual(r2, {"a": True, "b": False, "c": True})     # 938: the app, though it says it isn't
         self.assertEqual(r["g"], [32, 32, 31, 0, 0, 0])      # iPad M4 11 inch: across, upright, full already, Split View, Safari
 
-    def test_page_stays_put_when_ipados_shows_its_bar(self):
+    def test_margins_by_mode(self):
         r = self.run_js("""const st={};document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};
-          globalThis.innerWidth=1408;globalThis.innerHeight=970;SAT.el={offsetHeight:0};
-          const see=h=>{SAT.el.offsetHeight=h;satKeep();return st['--sat']||null};
-          out.normal=see(24);fs={};out.enter=[see(0),see(56),see(40),see(24)];out.touch=[see(56),see(24)];
-          fs=null;out.left=see(24);fs={};out.again=see(56)""")
-        self.assertEqual(r, {"normal": None, "enter": [None, "56px", "40px", "24px"], "touch": ["24px", "24px"],
-                             "left": None, "again": "24px"})
+          const see=(h,f)=>{innerHeight=h;fs=f;edgeFill();return [st['--sat']||'',st['--sab']||'',st['--gap']]};
+          out.safari=see(838,null);out.full=see(970,{});out.app=see(938,null);out.back=see(838,null)""")
+        self.assertEqual(r, {"safari": ["", "", "0px"], "full": ["0px", "0px", "0px"], "app": ["", "0px", "32px"], "back": ["", "", "0px"]})
 
     def test_home_screen_app_never_goes_fullscreen(self):
         r = self.run_js("out.can=fsCan()")
