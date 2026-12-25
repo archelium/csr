@@ -19,7 +19,7 @@ class KeeperTests(unittest.TestCase):
     def setUp(self):
         self.t, self.away, self.isOn, self.srv, self.frame, self.sent = 1000.0, 0.0, True, {"shard": "a"}, {}, []
         self.ok = True
-        self.k = sc_afk.Keeper(lambda: self.isOn, lambda: self.srv, lambda: self.frame, self.press, lambda: self.away,
+        self.k = sc_afk.Keeper(lambda: self.isOn, lambda: self.srv, lambda: self.frame, self.press, lambda now: self.away,
                                lambda: self.t)
 
     def press(self, act):
@@ -87,6 +87,45 @@ class KeeperTests(unittest.TestCase):
 
     def test_idle_reads(self):
         self.assertGreaterEqual(sc_afk.input_idle(), 0.0)
+        self.assertIn(sc_afk.game_in_front(), (True, False))
+
+
+class GameInputTests(unittest.TestCase):
+    """raw: seconds since the last input anywhere on the PC."""
+    def setUp(self):
+        self.front, self.raw, self.t = True, 0.0, 1000.0
+        self.g = sc_afk.GameInput(lambda: self.front, lambda: self.raw)
+
+    def run_for(self, secs, front, busy):
+        for _ in range(0, secs, 2):
+            self.t += 2
+            self.front, self.raw = front, 0.0 if busy else self.raw + 2
+            r = self.g.idle(self.t)
+        return r
+
+    def test_playing(self):
+        self.assertEqual(self.run_for(600, True, True), 0)
+        self.assertEqual(self.run_for(300, True, False), 300)
+
+    def test_working_in_another_window_is_away(self):
+        self.run_for(10, True, True)
+        self.assertEqual(self.run_for(900, False, True), 900)
+
+    def test_a_look_at_the_game_without_input_is_still_away(self):
+        self.run_for(10, True, True)
+        self.run_for(400, False, True)
+        self.assertGreater(self.run_for(20, True, False), 400)
+        self.assertEqual(self.run_for(4, True, True), 0)
+
+    def test_works_with_the_timer(self):
+        sent = []
+        k = sc_afk.Keeper(lambda: True, lambda: {"shard": "a"}, lambda: {}, lambda a: sent.append(a) or {"ok": True},
+                          self.g.idle, lambda: self.t)
+        self.front, self.raw = False, 0.0               # busy elsewhere the whole time
+        for _ in range(620):
+            self.t += 2
+            k.step()
+        self.assertEqual(sent, ["mobiglas"] + ["v_starmap"] * 3)
 
 
 class SwitchTests(unittest.TestCase):
