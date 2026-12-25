@@ -124,7 +124,7 @@ class Keys:
                 self.send(c, True)
 
     def run(self, body, channel_dir):
-        """{"ok", "status"}: OK, NOT_ALLOWED, NOT_IN_FRONT, NO_KEY, BUSY or ERROR."""
+        """{"ok", "status"}: OK, NOT_ALLOWED, NOT_IN_FRONT, NO_KEY, BUSY or ERROR. "part": it stopped after the first key."""
         todo = steps(body)
         if todo is None:
             return {"ok": False, "status": "NOT_ALLOWED"}
@@ -134,12 +134,120 @@ class Keys:
         if not self.busy.acquire(blocking=False):
             return {"ok": False, "status": "BUSY"}
         try:
-            for a, held in todo:
+            for n, (a, held) in enumerate(todo):
                 if not self.front():
-                    return {"ok": False, "status": "NOT_IN_FRONT"}
+                    return {"ok": False, "status": "NOT_IN_FRONT", "part": n > 0}
                 if not self.press(keys[a], held):
-                    return {"ok": False, "status": "ERROR"}
+                    return {"ok": False, "status": "ERROR", "part": True}
                 self.sleep(GAP_S)
             return {"ok": True, "status": "OK"}
         finally:
             self.busy.release()
+
+
+# --- presets and what was sent last -----------------------------------------------------
+# The game doesn't send its pips. Kestrel draws a column of BARS bars with the game's reset at RESET_AT.
+BARS, RESET_AT = 8, 4
+STEP_MAX = BARS - RESET_AT - 1          # a preset goes this far from the reset, then comes max or min
+NAME_MAX = 8
+PRESETS = [{"name": "FIGHT", "weapons": "max", "engine": 0, "shields": 1},
+           {"name": "TANK", "weapons": 0, "engine": 0, "shields": "max"},
+           {"name": "RUN", "weapons": -2, "engine": "max", "shields": 0},
+           {"name": "EVEN", "weapons": 0, "engine": 0, "shields": 0}]
+
+
+def level(v):
+    """Bars for a preset's value."""
+    return BARS if v == "max" else 0 if v == "min" else RESET_AT + v
+
+
+def clean_preset(p):
+    """A preset from the page or the config, None when it isn't one."""
+    if not isinstance(p, dict) or not isinstance(p.get("name"), str):
+        return None
+    name = re.sub(r"[^A-Z0-9 +-]", "", p["name"].upper()).strip()[:NAME_MAX].strip()
+    out = {"name": name}
+    for g in GROUPS:
+        v = p.get(g)
+        if v not in ("max", "min") and (isinstance(v, bool) or not isinstance(v, int) or abs(v) > STEP_MAX):
+            return None
+        out[g] = v
+    return out if name else None
+
+
+def clean_presets(rows):
+    """Always four presets. A saved one that can't be read is the default again."""
+    rows = rows if isinstance(rows, list) else []
+    return [(clean_preset(rows[i]) if i < len(rows) else None) or dict(d) for i, d in enumerate(PRESETS)]
+
+
+class Pips:
+    """Kestrel's pips: the switch, the presets on this PC and the bars every device shows.
+    `last` is None until a preset or RESET gave a known start, and again in another ship."""
+
+    def __init__(self, settings, save, channel, keys=None):
+        self.settings, self.save, self.channel, self.keys = settings, save, channel, keys or Keys()
+        self.last, self.preset, self.ship = None, None, None
+
+    def forget(self):
+        self.last = self.preset = None
+
+    def state(self, snap=None):
+        """What the page shows. `snap`: the stream's frame, for the ship you sit in."""
+        cls = (((snap or {}).get("vehicle") or {}).get("state") or {}).get("class_name")
+        if cls and cls != self.ship:
+            self.ship = cls
+            self.forget()
+        s = self.settings()
+        return {"on": bool(s.get("power_keys")), "presets": clean_presets(s.get("pip_presets")),
+                "last": dict(self.last) if self.last else None, "preset": self.preset}
+
+    def reply(self, ok, status):
+        return {"ok": ok, "status": status, "pips": self.state()}
+
+    def do(self, body):
+        """A tap in Kestrel: {"group", "op"}, {"reset": 1}, {"preset": 0-3} or {"save": 0-3, "to": preset}."""
+        body = body if isinstance(body, dict) else {}
+        rows = clean_presets(self.settings().get("pip_presets"))
+        slot = body.get("save", body.get("preset"))
+        known = isinstance(slot, int) and not isinstance(slot, bool) and 0 <= slot < len(rows)
+        if "save" in body:
+            new = clean_preset(body.get("to"))
+            if not known or not new:
+                return self.reply(False, "NOT_ALLOWED")
+            if self.preset == slot and any(rows[slot][g] != new[g] for g in GROUPS):
+                self.preset = None
+            rows[slot] = new
+            ok = self.save({"pip_presets": rows}) is not None
+            return self.reply(ok, "OK" if ok else "NOT_SAVED")
+        if "preset" in body:
+            if not known:
+                return self.reply(False, "NOT_ALLOWED")
+            todo = {"preset": {g: rows[slot][g] for g in GROUPS}}
+        else:
+            todo = {k: body[k] for k in ("reset", "group", "op") if k in body}
+        if steps(todo) is None:
+            return self.reply(False, "NOT_ALLOWED")
+        if not self.settings().get("power_keys"):
+            return self.reply(False, "OFF")
+        ch = self.channel()
+        if not ch:
+            return self.reply(False, "NO_GAME")
+        r = self.keys.run(todo, ch[1])
+        if r["ok"]:
+            self.note(todo, slot)
+        elif r.get("part"):
+            self.forget()                   # stopped halfway: nobody knows where the pips are
+        return self.reply(r["ok"], r["status"])
+
+    def note(self, todo, slot):
+        """Keep the bars in step with the keys that went out."""
+        if "preset" in todo:
+            self.last, self.preset = {g: level(v) for g, v in todo["preset"].items()}, slot
+        elif todo.get("reset"):
+            self.last, self.preset = {g: RESET_AT for g in GROUPS}, None
+        else:
+            self.preset = None
+            if self.last:
+                n, op = self.last[todo["group"]], todo["op"]
+                self.last[todo["group"]] = {"max": BARS, "min": 0, "up": min(BARS, n + 1), "down": max(0, n - 1)}[op]

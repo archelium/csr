@@ -54,6 +54,7 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_qr
+import sc_keys
 import sc_livelog
 import sc_slate
 import sc_slate_icon
@@ -688,7 +689,8 @@ def updates_state():
 
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
-                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False, "anti_afk": False}
+                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False, "anti_afk": False,
+                "power_keys": False, "pip_presets": None}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
 TLM_GROUP_NAMES = [g for g, _ in sc_telemetry.GROUPS] + ["other"]
@@ -719,11 +721,11 @@ def save_tlm_settings(changes):
 
 def validate_tlm_settings(body):
     """(True, cleaned) for a settings POST body, (False, error message) otherwise.
-    Only record, detail, keep_days, max_mb, groups, phone, read_name and anti_afk are taken. Other keys are dropped."""
+    Only record, detail, keep_days, max_mb, groups, phone, read_name, anti_afk and power_keys are taken. Other keys are dropped."""
     if not isinstance(body, dict):
         return False, "Bad request."
     out = {}
-    for key in ("record", "phone", "read_name", "anti_afk"):
+    for key in ("record", "phone", "read_name", "anti_afk", "power_keys"):
         if key in body:
             if not isinstance(body[key], bool):
                 return False, f"{key} must be true or false."
@@ -897,14 +899,15 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
             self._send(403, json.dumps({"ok": False, "status": "FORBIDDEN", "message": ""}))
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
-                                   else set_anti_afk(body) if parts.path.endswith("/afk") else slate_action(body)))
+                                   else set_anti_afk(body) if parts.path.endswith("/afk")
+                                   else _PIPS.do(body) if parts.path.endswith("/pips") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1211,6 +1214,10 @@ def set_anti_afk(body):
     return {"ok": True, "afk": _AFK.status()}
 
 
+# Kestrel's power pips. Off by default, keys only go out while the game is in front (sc_keys)
+_PIPS = sc_keys.Pips(lambda: tlm_settings(), lambda ch: save_tlm_settings(ch), lambda: tlm_channel_now())
+
+
 def live_payload(live, sv=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1235,6 +1242,7 @@ def live_payload(live, sv=None):
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["afk"] = _AFK.status() if _AFK else None
+    data["pips"] = _PIPS.state(data.get("snapshot"))
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
@@ -10509,6 +10517,9 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen (trial)</label>
         <input type="checkbox" id="tlmReadName"></div>
       <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
+      <div class="tlmrow"><label for="tlmPowerKeys">Power pips from Kestrel</label>
+        <input type="checkbox" id="tlmPowerKeys"></div>
+      <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
       <div class="tlmerr" id="tlmErr"></div>
       <div class="dmnote">Detail and group changes apply to the next recording.</div>
     </div>
@@ -14339,6 +14350,7 @@ function tlmRender(st){
   });
   $('#tlmPhone').checked=!!s.phone;
   $('#tlmReadName').checked=!!s.read_name;
+  $('#tlmPowerKeys').checked=!!s.power_keys;
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';
@@ -14373,6 +14385,7 @@ $('#tlmKeep').onchange=e=>tlmSave({keep_days:e.target.value===''?null:+e.target.
 $('#tlmMax').onchange=e=>tlmSave({max_mb:e.target.value===''?null:+e.target.value});
 $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});
 $('#tlmReadName').onchange=e=>tlmSave({read_name:e.target.checked});
+$('#tlmPowerKeys').onchange=e=>tlmSave({power_keys:e.target.checked});
 $('#tlmNewLink').onclick=()=>{
   tlmErr('');
   tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not save.'); tlmLoad(); })
@@ -15614,6 +15627,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/pips":
+                self._send(200, json.dumps(_PIPS.do(_read_action_body(self))))
             elif p == "/api/telemetry/action":
                 self._send(200, json.dumps(slate_action(_read_action_body(self))))
             elif p == "/api/telemetry/enable":

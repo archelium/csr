@@ -3,9 +3,11 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_keys as K  # noqa: E402
+import sc_stats  # noqa: E402
 
 F5, F6, F7, F8, ALT = 63, 64, 65, 66, 56
 
@@ -72,6 +74,78 @@ class KeyTests(unittest.TestCase):
     def test_one_at_a_time(self):
         self.k.busy.acquire()
         self.assertEqual(self.k.run({"reset": 1}, self.dir)["status"], "BUSY")
+
+
+class PipsTests(unittest.TestCase):
+    """The switch, the presets on the PC and the bars."""
+
+    def setUp(self):
+        self.cfg, self.ran, self.answer = {"power_keys": True}, [], {"ok": True, "status": "OK"}
+        keys = mock.Mock(run=lambda body, d: self.ran.append((body, d)) or self.answer)
+        self.p = K.Pips(lambda: self.cfg, lambda ch: self.cfg.update(ch) or self.cfg, lambda: ("LIVE", "C:/x"), keys)
+
+    def test_off_by_default_and_sends_nothing(self):
+        self.assertIs(sc_stats.TLM_DEFAULTS["power_keys"], False)
+        self.cfg["power_keys"] = False
+        self.assertEqual(self.p.do({"preset": 0})["status"], "OFF")
+        self.assertEqual(self.ran, [])
+
+    def test_setting_must_be_a_bool(self):
+        self.assertEqual(sc_stats.validate_tlm_settings({"power_keys": True}), (True, {"power_keys": True}))
+        self.assertFalse(sc_stats.validate_tlm_settings({"power_keys": 1})[0])
+
+    def test_no_game(self):
+        self.p.channel = lambda: None
+        self.assertEqual(self.p.do({"reset": 1})["status"], "NO_GAME")
+        self.assertEqual(self.ran, [])
+
+    def test_bars_only_after_a_known_start(self):
+        self.assertIsNone(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"])
+        self.assertEqual(self.p.do({"reset": 1})["pips"]["last"], {"weapons": 4, "engine": 4, "shields": 4})
+        self.assertEqual(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"]["weapons"], 5)
+        self.assertEqual(self.p.do({"group": "engine", "op": "min"})["pips"]["last"]["engine"], 0)
+        self.assertEqual(self.p.do({"group": "engine", "op": "down"})["pips"]["last"]["engine"], 0)
+
+    def test_preset_is_lit_until_something_else_is_sent(self):
+        r = self.p.do({"preset": 0})["pips"]
+        self.assertEqual((r["preset"], r["last"]), (0, {"weapons": 8, "engine": 4, "shields": 5}))
+        self.assertEqual(self.ran, [({"preset": {"weapons": "max", "engine": 0, "shields": 1}}, "C:/x")])
+        self.assertIsNone(self.p.do({"group": "shields", "op": "up"})["pips"]["preset"])
+
+    def test_another_ship_forgets(self):
+        snap = lambda c: {"vehicle": {"state": {"class_name": c}}}      # noqa: E731
+        self.p.state(snap("A"))
+        self.p.do({"preset": 1})
+        self.assertEqual(self.p.state(snap("A"))["preset"], 1)
+        self.assertEqual(self.p.state({})["preset"], 1)
+        self.assertIsNone(self.p.state(snap("B"))["last"])
+
+    def test_stopped_halfway_forgets_refused_does_not(self):
+        self.p.do({"preset": 1})
+        self.answer = {"ok": False, "status": "NOT_IN_FRONT", "part": False}
+        self.assertEqual(self.p.do({"preset": 2})["pips"]["preset"], 1)
+        self.answer = {"ok": False, "status": "NOT_IN_FRONT", "part": True}
+        self.assertIsNone(self.p.do({"preset": 2})["pips"]["last"])
+
+    def test_save_works_while_switched_off(self):
+        self.cfg["power_keys"] = False
+        r = self.p.do({"save": 3, "to": {"name": "  brawl <b>!", "weapons": 3, "engine": "min", "shields": -3}})
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["pips"]["presets"][3], {"name": "BRAWL B", "weapons": 3, "engine": "min", "shields": -3})
+        self.assertEqual(self.ran, [])
+
+    def test_bad_bodies(self):
+        good = {"name": "A", "weapons": 0, "engine": 0, "shields": 0}
+        for bad in (None, [], {}, {"preset": 4}, {"preset": True}, {"preset": {"weapons": 1}}, {"group": "coolers", "op": "up"},
+                    {"group": "weapons", "op": "off"}, {"save": 9, "to": good}, {"save": 0, "to": {**good, "weapons": 4}},
+                    {"save": 0, "to": {**good, "name": "<>"}}, {"save": 0}):
+            self.assertEqual(self.p.do(bad)["status"], "NOT_ALLOWED", bad)
+        self.assertEqual(self.ran, [])
+        self.assertNotIn("pip_presets", self.cfg)
+
+    def test_broken_saved_presets_are_the_defaults(self):
+        self.cfg["pip_presets"] = [{"name": "X"}, 5]
+        self.assertEqual(self.p.state()["presets"], K.PRESETS)
 
 
 if __name__ == "__main__":
