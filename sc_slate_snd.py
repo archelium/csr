@@ -19,7 +19,7 @@ SND_MODEL_JS = r"""
    Returns a cue, 'stop' (PULL UP is over) or null. PULL UP repeats and cuts in, the lock beeps repeat, SINK RATE every
    3.5 s, a new critical alert sounds once. crit keeps what already sounded until it is gone. The jump pulse repeats
    while the drive is ready and the button isn't pressed. */
-const SND_LEN = {pull: 1.5, misl: 3.3, sink: 3.5, alarm: 1.6, ready: 2.4, share: .8, warn: 3.7};
+const SND_LEN = {pull: 1.5, misl: 3.3, sink: 3.5, alarm: 1.6, ready: 2.4, share: .8, warn: 3.5};
 function sndStep(S, i, t) {
   const seen = S.crit = S.crit || {}, all = i.mode === 'all', since = t - (S.at == null ? -99 : S.at), go = c => { S.cue = c; S.at = t; return c; };
   let fresh = false;

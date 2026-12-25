@@ -24,8 +24,8 @@ UI = 'Sci-Fi Spaceship Interface '
 VOICE = {'power': ('voice.mp3', 2.44, 3.65), 'thrust': ('voice2.mp3', 0, 1.10), 'hull': ('voice.mp3', 5.63, 6.72), 'misl': ('voice2.mp3', 1.53, 2.41)}
 
 
-def load(path, a=0.0, b=None):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(R), '-f', 's16le', '-'], capture_output=True, check=True).stdout
+def load(path, a=0.0, b=None, af='anull'):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-af', af, '-ac', '1', '-ar', str(R), '-f', 's16le', '-'], capture_output=True, check=True).stdout
     s = array.array('h', raw)
     return [v / 32768 for v in s[int(a * R):int(b * R) if b else None]]
 
@@ -76,8 +76,9 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--src', default=r'D:\SC-Extract\kestrel-sounds'); a = ap.parse_args()
     f = lambda n, x=0.0, y=None: edges(load(os.path.join(a.src, n + '.wav'), x, y))
     say = {k: normal(edges(load(os.path.join(a.src, v[0]), v[1], v[2])), -18) for k, v in VOICE.items()}
-    # a low two-tone horn, soft edges. The Envato alarms were too sharp for a sound that repeats
-    horn = normal((note(392, .42) + note(294, .52)) * 2, -20)
+    # two low pulses: the soft alarm an octave down and without its highs, as it came it was too sharp to repeat
+    horn = normal(edges(load(os.path.join(a.src, 'Soft Sci-Fi Alarm Loop 1.wav'), 0, 1.68,
+                             'aresample=44100,asetrate=44100*0.5,aresample=44100,lowpass=f=1300,lowpass=f=1300'), 25), -20)
     # pips closing in, as on a radar warning receiver
     pips = normal([v for d in (.26, .22, .18, .14, .10, .07, .05, .04, .03, .03) for v in note(988, .09, .008, .05, (1, .2)) + gap(d)], -19)
     cues = {

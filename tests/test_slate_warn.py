@@ -97,7 +97,7 @@ class WarnStepTests(unittest.TestCase):
     def test_alarm_repeats_until_acknowledged(self):
         js = sc_slate_snd.SND_MODEL_JS
         got = run("(()=>{const S={},o=[];for(let t=0;t<9;t+=.5)o.push(sndStep(S,{mode:'all',crit:['hull'],warn:t<2?'w_hull':t<7?'w_power':null},t));return o.map((c,k)=>c?[k/2,c]:0).filter(Boolean)})()", js)
-        self.assertEqual(got, [[0, "w_hull"], [2, "w_power"], [6, "w_power"], [7, "stop"]])
+        self.assertEqual(got, [[0, "w_hull"], [2, "w_power"], [5.5, "w_power"], [7, "stop"]])
 
 
 class ComponentTests(unittest.TestCase):

@@ -83,7 +83,7 @@ class SoundFileTests(unittest.TestCase):
         self.assertAlmostEqual(peak(sc_sound.volume_file("misl", self.dir, 80)) / full, .64, 2)
         ws = types.SimpleNamespace(PlaySound=mock.Mock(), SND_FILENAME=1, SND_ASYNC=2, SND_NODEFAULT=4)
         with mock.patch.dict(sys.modules, winsound=ws):
-            for vol, name in ((50, "misl-pc.wav"), (100, "misl-6.wav"), ("x", "misl-6.wav"), (-4, "misl-pc.wav")):
+            for vol, name in ((50, "misl-pc.wav"), (100, "misl-%s.wav" % sc_sound.VERSION), ("x", "misl-%s.wav" % sc_sound.VERSION), (-4, "misl-pc.wav")):
                 sc_sound._LAST[0] = -1e9
                 self.assertTrue(sc_sound.play({"cue": "misl", "vol": vol}, self.dir)["ok"])
                 self.assertTrue(ws.PlaySound.call_args[0][0].endswith(name), vol)
