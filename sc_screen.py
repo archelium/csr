@@ -197,22 +197,81 @@ def pop_in(lines):
     return None
 
 
-def look_pop(ocr, window=game_window, shot=grab):
-    """One look at the corner: (what, counts, the line that didn't parse)."""
+def count_row(lines, h):
+    """The middle of the count's line, in pixels. Its own line when it was found, else worked out from the two lines
+    above and below that read well."""
+    mid = {}
+    for t, (_, y, _, lh) in lines:
+        for k in ("Session", "RL:"):
+            if t.startswith(k) and lh < 26:
+                mid[k] = y + lh / 2
+    if len(mid) == 2:
+        return int(mid["Session"] + .757 * (mid["RL:"] - mid["Session"]))
+    return next((int(y + lh / 2) for t, (_, y, _, lh) in lines if re.search(r"restarts|pop\W|srv", t) and lh < 26), None)
+
+
+class Strip:
+    """The count's line layered over several looks. The text stays, the picture behind it moves: the darkest value of
+    each pixel keeps the text and drops name tags and lights behind it."""
+    W, H, PAD = 300, 24, 24     # two spare rows above and below, for the shifted cuts
+    CUTS = [(c, dy, g) for c in (130, 150) for dy in (-1, 0, 1) for g in (3, 4)]
+
+    def __init__(self):
+        self.rows, self.at, self.n = None, None, 0
+
+    def add(self, raw, w, h, mid, now):
+        if self.rows is None or abs(mid - self.at[0]) > 3 or now - self.at[1] > 8:
+            self.rows, self.n = None, 0
+        self.at = (mid, now)
+        x0, y0 = max(0, w - self.W), max(0, min(h - self.H, mid - self.H // 2))
+        rows = []
+        for y in range(y0, y0 + self.H):
+            a = raw[(y * w + x0) * 4:(y * w + w) * 4]
+            rows.append(list(map(min, a[0::4], a[1::4], a[2::4])))
+        self.rows = rows if self.rows is None else [list(map(min, a, b)) for a, b in zip(self.rows, rows)]
+        self.n += 1
+
+    def picture(self, cut, dy=0):
+        """(width, height, BGRX bytes), black text on white with a margin."""
+        p, w = self.PAD, len(self.rows[0]) + 2 * self.PAD
+        blank = b"\xff" * (w * 4)
+        out = [blank] * p
+        for r in self.rows[2 + dy:self.H - 2 + dy]:
+            line = bytes(0 if v > cut else 255 for v in r)
+            out.append(b"\xff" * (4 * p) + b"".join(bytes((v,)) * 4 for v in line) + b"\xff" * (4 * p))
+        return w, len(self.rows) - 4 + 2 * p, b"".join(out + [blank] * p)
+
+
+def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
+    """One look at the corner: ("away" | "none" | "text", [counts read])."""
     win = window()
     if win is None:
-        return "away", None, None
+        return "away", []
     x, y, w, h = win
     cw, ch = int(w * POP_W), int(h * POP_H)
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
-    lines = ocr.read(cw, ch, raw)
-    if h <= 1700 and any(re.search(r"shard|pop\W|fps|srv|server", t, re.I) for t, _ in lines):
-        lines = ocr.read(cw, ch, raw, 2)        # display text is there: once more, twice as large
-    pop = pop_in(lines)
-    if pop:
-        return "pop", pop, None
-    odd = next((t for t, _ in lines if re.search(r"shard\W{0,3}[\dOolI|]", t, re.I)), None)
-    return ("odd" if odd else "none"), None, odd
+    if not any(re.search(r"shard|pop\W|fps|srv|server", t, re.I) for t, _ in ocr.read(cw, ch, raw)):
+        return "none", []
+    lines = ocr.read(cw, ch, raw, 2)            # display text is there: once more, twice as large
+    got = [pop_in(lines)]
+    mid = count_row(lines, ch)
+    if mid is None and strip.at and now() - strip.at[1] < 8:
+        mid = strip.at[0]                       # its neighbours didn't read this time, the text doesn't move
+    if mid is not None:
+        strip.add(raw, cw, ch, mid, now())
+        if strip.n > 1:
+            # the same line cut a little differently each time: one count has to win clearly
+            n = collections.Counter(filter(None, (pop_in(ocr.read(*strip.picture(c, dy), g)) for c, dy, g in strip.CUTS)))
+            top = n.most_common(2)
+            if top and top[0][1] >= 3 and (len(top) < 2 or top[0][1] >= 2 * top[1][1]):
+                got.append(top[0][0])
+    return "text", [g for g in got if g]
+
+
+def agreed(looks):
+    """The count at least two looks agree on, None when nothing or two different ones do. looks: [[counts], ...]"""
+    n = collections.Counter(c for got in looks for c in set(got)).most_common(2)
+    return n[0][0] if n and n[0][1] >= 2 and (len(n) < 2 or n[0][1] > n[1][1]) else None
 
 
 class Names:
@@ -255,7 +314,7 @@ class Reader:
         self.done = None            # the lobby exit already handled
         self.look_pop, self.eye, self.next = look_pop, None, 0
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
-        self.told = 0
+        self.strip, self.seen, self.up = Strip(), [], None
 
     def step(self):
         """Handle one join when there is one. True after a look at the screen."""
@@ -323,15 +382,20 @@ class Reader:
                 if not self.eye.ready:
                     self.next = self.now() + 3600
                     return self.rest()
-            what, pop, odd = self.look_pop(self.eye)
+            what, got = self.look_pop(self.eye, self.strip)
         except (OSError, ValueError):
             self.next = self.now() + 30         # a new reader after a pause
             return self.rest()
-        if pop:
+        self.seen = [q for q in self.seen if self.now() - q[0] < 12] + ([(self.now(), got)] if got else [])
+        pop = agreed([g for _, g in self.seen])
+        if pop and got:
             self.pop = {"id": srv["shard"], "shard": pop[0], "srv": pop[1], "t": self.now()}
-        elif odd and self.told < 5:
-            self.told += 1
-            self.say("player count: could not read %r" % odd[:80])
+        if what == "text":
+            # the text is up: look more often, it's gone in seconds. Easy again once read, or when it stays up
+            self.up = self.up or self.now()
+            self.next = self.now() + (15 if pop and got else .7 if self.now() - self.up < 20 else 5)
+        else:
+            self.up = None
         return what
 
     def rest(self):

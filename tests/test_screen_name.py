@@ -130,27 +130,48 @@ class PopTests(unittest.TestCase):
     def reader(self, looks, st, on=True):
         clock = [1000.0]
         r = s.Reader(lambda: on, lambda: st, None, self.said.append, Eye, None, lambda x: None, lambda: clock[0],
-                     lambda eye: looks.pop(0))
+                     lambda eye, strip: looks.pop(0))
         return r, clock
 
     def setUp(self):
         self.said, Eye.closed = [], 0
 
-    def test_only_on_a_server_and_every_two_seconds(self):
+    def test_two_looks_must_agree(self):
         st = {"server": {"shard": "pub_a_1", "t": 1}, "joining": None}
-        r, clock = self.reader([("none", None, None), ("pop", (29, 3), None), ("odd", None, "shard 2x")], st)
+        r, clock = self.reader([("none", []), ("text", [(99, 3)]), ("text", []), ("text", [(45, 3), (45, 3)]),
+                                ("text", [(45, 3)])], st)
         self.assertEqual(r.step_pop(), "none")
-        self.assertIsNone(r.step_pop())
+        self.assertIsNone(r.step_pop())             # every 2 s
+        for k in range(3):
+            clock[0] += 2
+            r.step_pop()
+            self.assertIsNone(r.pop)                # 99 once, 45 once
         clock[0] += 2
         r.step_pop()
-        self.assertEqual(r.pop, {"id": "pub_a_1", "shard": 29, "srv": 3, "t": 1002.0})
-        clock[0] += 2
-        r.step_pop()
-        self.assertEqual((r.pop["shard"], len(self.said)), (29, 1))
+        self.assertEqual(r.pop, {"id": "pub_a_1", "shard": 45, "srv": 3, "t": 1008.0})
         st["joining"] = 5
         clock[0] += 2
         r.step_pop()
         self.assertEqual((r.eye, Eye.closed), (None, 1))
+
+    def test_agreed(self):
+        self.assertIsNone(s.agreed([[(45, 3), (45, 3)]]))
+        self.assertIsNone(s.agreed([[(45, 3)], [(99, 3)], [(45, 3)], [(99, 3)]]))
+        self.assertEqual(s.agreed([[(45, 3)], [(99, 3)], [(45, 3)]]), (45, 3))
+
+    def test_strip_keeps_text_and_drops_what_moves(self):
+        w, h = 320, 60
+        def pic(lamp):
+            v = bytearray(w * h * 4)
+            for x in [310, lamp]:
+                v[(30 * w + x) * 4:(30 * w + x) * 4 + 4] = b"\xf0" * 4
+            return bytes(v)
+        st = s.Strip()
+        for k, lamp in enumerate((200, 210, 220)):
+            st.add(pic(lamp), w, h, 30, k)
+        pw, ph, raw = st.picture(130)
+        self.assertEqual((pw, ph, len(raw)), (348, 68, 348 * 68 * 4))
+        self.assertEqual([k for k in range(0, len(raw), 4) if raw[k] == 0], [((24 + 10) * pw + 24 + 290) * 4])
 
     def test_off(self):
         r, _ = self.reader([], {"server": {"shard": "a"}}, on=False)
