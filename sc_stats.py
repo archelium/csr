@@ -1240,9 +1240,7 @@ def live_payload(live, sv=None):
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
-    # the SURFACE map is gone from Kestrel: its place list isn't sent any more
-    if data["log"]:
-        data["log"].pop("surface", None)
+    data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
     return data
 
 
