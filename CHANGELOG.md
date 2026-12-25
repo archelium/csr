@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-three 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-four 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -24,10 +24,12 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   - **Ground warnings:** SINK RATE, then PULL UP, early enough to stop. GEAR when you
     settle low without it.
   - **Low-value alerts:** what runs low grows, critical ones pop up as a card.
-  - **Warning sounds** on the tablet or the PC.
+  - **MASTER WARNING** fills the screen when the power plant or the thrusters fail or the hull is about to go, with the
+    failed parts lit up in a 3D view of your ship.
+  - **Warning sounds** on the tablet or the PC, with a volume.
   - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
     FLIGHT READY.
-  - **Downed, dead and back** screens, with your figure in the armor you wear.
+  - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
@@ -127,7 +129,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.24] — 2026-12-25
 
 ### Added
 - **Your 3D figure holds what you hold.** 538 guns, tools, knives and pens with the game's own models, on MAIN and YOU.
