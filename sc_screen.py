@@ -11,7 +11,7 @@ import subprocess
 import threading
 import time
 
-LOOK_S = 0.6            # between looks
+LOOK_S = 0.35           # between looks, the popup can be gone in a second or two
 LONG_S = 900            # stop looking after this long without a popup
 TITLE_RE = re.compile(r"SERVER\s*QUEUE", re.I)
 NAME_RE = re.compile(r"onnecting\s+to\s+([a-z]{3,20})[ _]{1,2}([a-z]{3,20})(?![a-z_])", re.I)
@@ -51,6 +51,13 @@ while($true){
 """
 
 
+def lines_of(raw):
+    """The reader's answer as [(text, [x, y, w, h]), ...]. PowerShell 5 leaves control characters in its JSON as
+    they are, strict parsing stopped the trial on its first real join (2026-12-25)."""
+    d = json.loads(raw.decode("utf-8", "replace"), strict=False)
+    return [(re.sub(r"[\x00-\x1f\x7f]+", " ", x.get("t") or ""), x.get("r") or [0, 0, 0, 0]) for x in d.get("l") or []]
+
+
 class Ocr:
     """The hidden PowerShell with Windows' text recognition. One picture in, its lines out."""
 
@@ -77,7 +84,7 @@ class Ocr:
         line = self._line(10)
         if not line:
             raise OSError("text reader ended")
-        return [(d.get("t") or "", d.get("r") or [0, 0, 0, 0]) for d in json.loads(line.decode("utf-8", "replace")).get("l") or []]
+        return lines_of(line)
 
     def close(self):
         try:
@@ -220,7 +227,16 @@ class Reader:
                 st = self.state() or {}
                 if st.get("joining") != t0:
                     break
-                what, name = self.look(eye)
+                try:
+                    what, name = self.look(eye)
+                except ValueError:
+                    what, name = "garbled", None        # one bad answer, look again
+                except OSError as e:
+                    what, name = "failed", None
+                    if seen["failed"] >= 3:
+                        raise
+                    eye.close()                         # a new reader, the old one may be gone
+                    eye = self.ocr()
                 seen[what] += 1
                 if what in ("name", "blur"):
                     last = self.now()

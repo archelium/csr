@@ -91,6 +91,25 @@ class ReaderTests(unittest.TestCase):
         self.assertFalse(did)
         self.assertEqual((said, Eye.closed), ([], 0))
 
+    def test_one_bad_answer_does_not_end_it(self):
+        st = {"joining": 100, "server": None}
+        steps = [ValueError("x"), OSError("gone"), ("name", "good_name"), ("name", "good_name")]
+
+        def look(eye):
+            r = steps.pop(0)
+            if not steps:
+                st.update(joining=None, server={"shard": "pub_a_1", "t": 110})
+            if isinstance(r, Exception):
+                raise r
+            return r
+        r = s.Reader(lambda: True, lambda: st, s.Names(self.path), lambda t: None, Eye, look, lambda x: None, lambda: 101)
+        r.step()
+        self.assertEqual(r.names.map, {"pub_a_1": "good_name"})
+
+    def test_control_characters_in_the_answer(self):
+        self.assertEqual(s.lines_of(b'{"l":[{"t":"Connecting\x0bto a_b\x01","r":[1,2,3,4]}]}\r\n'),
+                         [("Connecting to a_b ", [1, 2, 3, 4])])
+
     def test_broken_file(self):
         with open(self.path, "w") as fh:
             fh.write("[1")
