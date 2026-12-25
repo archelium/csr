@@ -207,8 +207,8 @@ function pgDraw(){let el=$('#k2pg');const k=K2.pg;
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(b.dataset.x)return pgClose();if(b.dataset.fr)return PGC.s&&press('fr');if(b.dataset.k)pgTap(b.dataset.k,+b.dataset.i)})}
  el.classList.toggle('on',!!k);if(!k){K2.pgh='';return}
  /* tablet: over the map and DEFENSE. Phone: the whole page between the top bar and the tabs */
- const a=phone?$('#threat'):document.querySelector('#page-ship .hero>.panel'),d=phone?$('#bezel'):document.querySelector('#page-ship .defense');if(a&&d){const A=a.getBoundingClientRect(),D=d.getBoundingClientRect(),
-  s=phone?`left:8px;top:${A.bottom+6}px;width:${innerWidth-16}px;height:${D.top-A.bottom-12}px`:`left:${Math.min(A.left,D.left)}px;top:${Math.min(A.top,D.top)}px;width:${Math.max(A.right,D.right)-Math.min(A.left,D.left)}px;height:${Math.max(A.bottom,D.bottom)-Math.min(A.top,D.top)}px`;if(el.style.cssText!==s)el.style.cssText=s}
+ const a=phone?$('#threat'):document.querySelector('#page-ship .hero>.panel'),d=phone?$('#bezel'):document.querySelector('#page-ship .defense');if(a&&d){const D=d.getBoundingClientRect(),A=!phone&&app.classList.contains('cview')?D:a.getBoundingClientRect(),/* combat view: the map is a drawer off screen */
+  l=Math.min(A.left,D.left),t=Math.min(A.top,D.top);if(phone)overBox(el,8,A.bottom+6,innerWidth-16,D.top-A.bottom-12);else overBox(el,l,t,Math.max(A.right,D.right)-l,Math.max(A.bottom,D.bottom)-t)}
  el.classList.toggle('w',k==='w');el.classList.toggle('p',k==='p');el.classList.toggle('m',!!phone);
  const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
  if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
@@ -260,7 +260,7 @@ document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.c
  fetch(api('/api/telemetry/afk'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({on})}).then(r=>r.json()).then(r=>{if(r.ok){MODEL.afk=r.afk;k2NetPop()}else toast('i-bell','tip','ANTI-AFK NOT SAVED',true)}).catch(()=>toast('i-bell','tip','ANTI-AFK NOT SAVED',true))},true);
 k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p)return;p.classList.toggle('ch',!!N);if(!N){p.insertAdjacentHTML('beforeend',afkRow());return}
  /* while the top bar is being rebuilt its buttons are missing and the ping sits elsewhere: keep the last place */
- const b=$('#k2net');if(b&&(phone||$('#sndBtn')||!K2.at0)){const r=b.getBoundingClientRect();K2.at0=[Math.max(8,Math.min(innerWidth-388,r.right-380))+'px',(r.bottom+6)+'px']}
+ const b=$('#k2net');if(b&&(phone||$('#sndBtn')||!K2.at0)){const r=b.getBoundingClientRect();K2.at0=[Math.max(8,Math.min(innerWidth-388*pageZ,r.right-380*pageZ))+'px',(r.bottom+6)+'px']}
  if(K2.at0)[p.style.left,p.style.top]=K2.at0;
  const col=k=>PGN.map(x=>x?x[k]:null),num=a=>a.filter(v=>v!=null&&isFinite(v)),f0=v=>v==null||!isFinite(v)?'—':Math.round(v);
  const ch=(l,v,u,a,lo,hi,c,sub,w,k)=>`<div class="cc${w?' w':''}"><div class="ct">${l}<b class="${k||''}">${v}<small> ${u}</small></b></div><svg viewBox="0 0 200 34" preserveAspectRatio="none"><path d="${pgPath(a,240,200,34,lo,hi)}" fill="none" stroke="${c}" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><div class="cs">${sub}</div></div>`;
