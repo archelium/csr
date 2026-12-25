@@ -207,7 +207,7 @@ class LogState:
     def reset(self):
         self._st = {"place": None, "jurisdiction": None, "armistice": None, "notices": [], "contracts": [],
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
-                    "asks": [], "party": {"members": [], "leader": None, "near": 0},
+                    "asks": [], "party": {"members": [], "leader": None, "near": 0, "in": False},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
                     "surface": {}, "server": None, "joining": None,
                     "channels": []}
@@ -255,7 +255,7 @@ class LogState:
                 "loadout": dict(s["loadout"]), "blueprints": s["blueprints"], "seq": s["seq"],
                 "asks": [dict(a) for a in s["asks"]],
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
-                          "near": len(self._near)},
+                          "near": len(self._near), "in": bool(p["in"] or p["members"] or self._near)},
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
@@ -528,16 +528,21 @@ class LogState:
         live = [o for o in objs if o["state"] == "active"]
         c["objective"] = (live or objs)[-1]["text"]     # none left open: the last one, with its final count
 
-    def _party(self, title, body):
+    def _party(self, title, body, t=None):
         """Party notices: two lines, a title and the line naming who."""
         p = self._st["party"]
         if title in PARTY_GONE:
-            p.update(members=[], leader=None)
+            p.update(members=[], leader=None, **{"in": False})
             self._near.clear()
             return True
         if title in ("You have joined", "You have created") and body == "party":
-            p.update(members=[], leader=self._st["me"] if title == "You have created" else None)
+            p.update(members=[], leader=self._st["me"] if title == "You have created" else None, **{"in": True})
             if title == "You have joined":
+                # the log names nobody who is already in it. Who invited you is, a minute ago at most
+                who = next((a["who"] for a in reversed(self._st["asks"]) if a["kind"] == "party"), None)
+                last = next((a["t"] for a in reversed(self._st["asks"]) if a["kind"] == "party"), 0)
+                if who and t is not None and t - last <= 60:
+                    p["members"].append(who)
                 self._close("party", None)
             return True
         rx = MEMBER_RE.get(title)
@@ -565,7 +570,13 @@ class LogState:
         elif body == "Friend Request: Add to Friends?":
             self._ask("friend", title, None, t)
         elif body == "Party Launching: Join Party In PU?" and title.startswith("Initiated by "):
-            self._ask("launch", title[len("Initiated by "):].strip(), None, t)
+            who = title[len("Initiated by "):].strip()
+            self._ask("launch", who, None, t)
+            p = self._st["party"]           # only the leader can launch
+            if p["in"]:
+                p["leader"] = who
+                if who.lower() not in [x.lower() for x in p["members"]]:
+                    p["members"].append(who)
         elif title == "Friend Added" and body:
             self._close("friend", lambda a: (a["who"] or "").lower() == body.lower())
         elif title in ("Party Launch Accepted", "Party Launch Failed"):
@@ -597,7 +608,7 @@ class LogState:
             s["channels"] = [c for c in s["channels"] if c != m.group(2)][-4:] + ([m.group(2)] if m.group(1) == "joined" else [])
         if self._asks(txt, parts, t, raw):
             return
-        if len(parts) > 1 and self._party(parts[0], parts[1]):
+        if len(parts) > 1 and self._party(parts[0], parts[1], t):
             return
         if len(parts) == 1 and parts[0] in PARTY_GONE and self._party(parts[0], ""):
             return

@@ -156,7 +156,7 @@ if __name__ == "__main__":
 @unittest.skipUnless(NODE, "node not installed")
 class QtPositionTests(_Node):
     """QT position estimate, checked against the 2026-12-22 Galaxy jumps in Nyx."""
-    A = {"x": 6.4952, "y": -3.75, "gate": False, "name": "Nyx I"}
+    A = {"x": 6.4693, "y": -3.7944, "gate": False, "name": "Nyx I"}
     B = {"x": -13.4999, "y": -23.3827, "gate": True, "name": "Stanton Gateway"}
 
     def test_curve(self):

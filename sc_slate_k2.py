@@ -235,22 +235,27 @@ const hzOk = v => typeof v === 'number' && isFinite(v);
 function hzFpa(speed, vsi, min) { return hzOk(speed) && hzOk(vsi) && speed >= (min || 5) ? Math.asin(Math.max(-1, Math.min(1, vsi / speed))) * 180 / Math.PI : null }
 /* the flight path marker sits at cy, the horizon is the climb angle below it: pd px per degree, held inside +-60 */
 function hzLadderY(fpa, cy, pd) { return cy + Math.max(-60, Math.min(60, hzOk(fpa) ? fpa : 0)) * pd }
-/* quantum speed. The game sends none, only the distance left (about 20 a second). S: {b: [[t, m]], v: [[t, speed]], top}.
-   m/s over the last 1.2 s, stage from how it changed over 2 s against the fastest so far */
+/* quantum speed. The game sends none, only the distance left (about 20 a second). S: {b: [[t, m]], top, st, c, cs, t0}.
+   m/s over the last 1.2 s. The stage compares the two halves of the last 4 s, the distance stutters too much for less, and
+   a new one has to hold for a second. A jump always starts by speeding up. */
 function k2QtSpeed(S, t, d) {
   const b = S.b, l = b[b.length - 1];
-  if (hzOk(d) && (!l || (d !== l[1] && t > l[0]))) { if (l && (d > l[1] || t - l[0] > 3)) { b.length = 0; S.v.length = 0; S.top = 0; } b.push([t, d]); }
-  while (b.length > 2 && b[b.length - 1][0] - b[1][0] >= 1.2) b.shift();
-  const e = b[b.length - 1], a = b[0];
-  if (!e || e[0] - a[0] < .4) return {v: null, stage: null};
-  const v = (a[1] - e[1]) / (e[0] - a[0]), V = S.v;
-  if (!V.length || e[0] > V[V.length - 1][0]) V.push([e[0], v]);
-  while (V.length > 2 && V[V.length - 1][0] - V[1][0] >= 2) V.shift();
-  S.top = Math.max(S.top || 0, v);
-  const dt = V[V.length - 1][0] - V[0][0], k = dt >= .3 ? (v - V[0][1]) / dt / S.top : null;
-  // cruise only near the top speed and once it lasted .6 s, the switch from speeding up to braking is no cruise
-  const n = k == null ? null : k > .015 ? 'ACCELERATING' : k < -.015 || v < S.top * .5 ? 'DECELERATING' : 'CRUISE';
-  if (n !== 'CRUISE') { S.c = null; S.st = n; } else { S.c = S.c == null ? t : S.c; if (t - S.c >= .6 || !S.st) S.st = n; }
+  if (hzOk(d) && (!l || (d !== l[1] && t > l[0]))) {
+    if (l && (d > l[1] || t - l[0] > 3)) { b.length = 0; S.top = 0; S.st = S.c = null; }
+    if (!b.length) S.t0 = t;
+    b.push([t, d]);
+  }
+  while (b.length > 2 && b[b.length - 1][0] - b[1][0] >= 4) b.shift();
+  const e = b[b.length - 1], T = e ? e[0] - b[0][0] : 0;
+  if (!e || T < .4) return {v: null, stage: null};
+  let i = b.length - 1; while (i > 0 && e[0] - b[i][0] < 1.2) i--;
+  const v = (b[i][1] - e[1]) / (e[0] - b[i][0]);
+  let m = 0; while (e[0] - b[m][0] > T / 2) m++;
+  if (e[0] - S.t0 >= 1.2) S.top = Math.max(S.top || 0, v);
+  const v1 = (b[0][1] - b[m][1]) / (b[m][0] - b[0][0] || 1), v2 = (b[m][1] - e[1]) / (e[0] - b[m][0] || 1), k = (v2 - v1) / (T / 2) / (S.top || v || 1);
+  const n = e[0] - S.t0 < 5 || k > .008 ? 'ACCELERATING' : k < -.008 || v < S.top * .5 ? 'DECELERATING' : 'CRUISE';
+  if (n !== S.c) { S.c = n; S.cs = e[0]; }
+  if (!S.st || e[0] - S.cs >= 1) S.st = n;
   return {v: v, stage: S.st};
 }
 /* [number, unit]: Mm/s, km/s on short hops */
@@ -367,7 +372,10 @@ K2_CSS = r"""
 .k2t.T .tl{display:flex;align-items:center;min-height:16px}.k2t.T .tb{position:relative;min-height:0}
 .k2t.T .tv{display:flex;justify-content:flex-end;align-items:baseline;gap:2px;min-width:0}.k2t.T .tv .u{min-width:30px;font-size:13px;margin-left:3px}
 
-.k2spd.k2t.T{grid-template-columns:auto minmax(0,1fr);grid-template-rows:40px minmax(0,1fr);column-gap:10px;row-gap:0;padding:4px 10px;height:104px}.k2spd .tl{align-self:start;padding-top:2px}.k2spd .tb{min-height:0;height:40px}.k2spd .tb .arc{display:block;height:40px;width:100%;margin:0}.k2spd .tv{grid-column:1/-1;align-self:end}.k2spd .tv .n{font-size:52px;min-width:0;line-height:1}.k2spd.veh .arc path[stroke-opacity],.k2spd.veh .arc .zl,.k2spd.veh .arc line[stroke-width='2']{display:none}.k2spd.veh .arc .zf{stroke:#5bd1e6}.k2spd .vtop{display:none}.k2spd.veh .vtop{display:block;position:absolute;right:0;top:2px;font-size:11px;letter-spacing:.1em;color:var(--dim)}.k2spd.veh .vtop b{color:var(--hi);font-size:13px}.k2spd .tb{position:relative}
+.k2spd.k2t.T{grid-template-columns:auto minmax(0,1fr);grid-template-rows:40px minmax(0,1fr);column-gap:10px;row-gap:0;padding:4px 10px;height:104px}.k2spd .tl{align-self:start;padding-top:2px}.k2spd .tb{min-height:0;height:40px}.k2spd .tb .arc{display:block;height:40px;width:100%;margin:0}.k2spd .tv{grid-column:1/-1;align-self:end}.k2spd .tv .n{font-size:52px;min-width:0;line-height:1}.k2spd.veh .arc path[stroke-opacity],.k2spd.veh .arc .zl,.k2spd.veh .arc line[stroke-width='2']{display:none}.k2spd.veh .arc .zf{stroke:#5bd1e6}.k2spd .vtop{display:none}.k2spd.veh .vtop{display:block;position:absolute;right:0;top:2px;font-size:11px;letter-spacing:.1em;color:var(--dim)}.k2spd.veh .vtop b{color:var(--hi);font-size:13px}.k2spd .tb{position:relative}.k2spd.k2t{position:relative}
+/* speeding up, holding or braking in quantum: chevrons that run the way the speed goes */
+.k2ac{position:absolute;left:12px;bottom:8px;width:60px;display:grid;justify-items:center;gap:5px;color:#5be69a;pointer-events:none}.k2ac[hidden]{display:none}.k2ac svg{display:block;width:46px;height:46px;overflow:visible}.k2ac path{fill:none;stroke:currentColor;stroke-width:6;stroke-linejoin:miter;filter:drop-shadow(0 0 5px currentColor)}.k2ac b{font-size:10px;line-height:10px;letter-spacing:.14em;font-weight:700}
+.k2ac.dn{color:#ffb347}.k2ac.dn svg{transform:scaleY(-1)}.k2ac.lv{color:#5bd1e6}.k2ac.up path,.k2ac.dn path{animation:k2acr 1.05s linear infinite}.k2ac path:nth-child(2){animation-delay:.18s!important}.k2ac path:nth-child(1){animation-delay:.36s!important}@keyframes k2acr{0%,100%{opacity:.25}30%{opacity:1}65%{opacity:.4}}@media (prefers-reduced-motion:reduce){.k2ac path{animation:none!important}}
 
 
 .k2t.k2alt.lw-r{border-color:#ff5468}
@@ -388,6 +396,8 @@ K2_CSS = r"""
 #app:not(.phone) #page-ship .defense>.defrow{position:relative;flex:1 1 auto;min-height:0}.k2def{flex:none;align-content:end;row-gap:2px;display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;padding:2px 4px 4px}
 .k2def .hrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;grid-column:1/3}.k2def .hrow .n{font-size:clamp(22px,3.4vw,38px);min-width:3.2ch}
 .k2shw{grid-column:1/3;height:30px;overflow:hidden;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;text-align:right;z-index:3;pointer-events:none}.k2shw .n{font-size:24px;min-width:3.2ch}.k2shw .fc{font-size:10px;color:var(--mute);letter-spacing:.06em;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* combat view draws the number at 44px: the row has to hold it, the same height with shields off */
+#app.cview:not(.phone) #page-ship .k2shw{height:46px}.k2shw .n{line-height:1}
 .k2shw .off{font-size:11px;letter-spacing:.16em;color:var(--mute)}
 .k2shw .tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;letter-spacing:.12em;font-weight:700;color:#fff;background:#a8323f;padding:2px 6px;margin-top:3px}
 /* YOU compact */
@@ -514,7 +524,7 @@ function k2tape(){let s='<div class="k2tape"><div class="tk">';for(let d=-180;d<
 
 /* ---------- FLIGHT (pilot) ---------- */
 function k2FlightBuild(el){K2.last={};/* a rebuilt card is empty: every row must be written again */el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="qrw" data-f="qr"></span><span class="chip" data-f="mode">—</span></div>${k2tape()}
- <div class="k2t T k2spd" data-al="spd"><div class="tl"><span class="lb sl">${ic('x-speed','ic')}SPEED</span></div>
+ <div class="k2t T k2spd" data-al="spd"><div class="tl"><span class="lb sl">${ic('x-speed','ic')}SPEED</span></div><div class="k2ac" hidden></div>
   <div class="tb">${k2arcSvg()}<span class="vtop" data-f="vtop"></span></div>
   <div class="tv"><span class="n sv" data-f="spd">—</span><span class="u sv">m/s</span></div></div>
  <div class="k2t k2alt"><canvas class="hzc"></canvas><div class="tl" data-f="altl">${k2lab('x-alt','SEA')}</div><div class="tv"><span class="n" data-f="alt">—</span><span class="u">m</span></div></div>
@@ -531,7 +541,7 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
  if(!el.getClientRects().length)return;if(!el._f)k2FlightBuild(el);const F=el._f,f=MODEL.flight,q=f.quantum||{},inQt=q.state==='traveling';
  /* a jump is drawn in the horizon card. The speed card shows the quantum speed, worked out from the distance left */
  if(!inQt)K2.qt0=0;else if(q.dist!=null)K2.qt0=Math.max(K2.qt0||0,q.dist);el._sp.classList.toggle('inq',inQt);
- const QV=K2.qtv=inQt?K2.qtv||{b:[],v:[],top:0}:null,qs=QV?k2QtSpeed(QV,performance.now()/1000,q.dist):null,qx=qs?k2QtText(qs.v):null;el._sp.classList.toggle('nov',inQt&&!qx);k2set(el._spl,inQt?'QT SPEED'+(qs.stage?' · '+qs.stage:''):'SPEED');
+ const QV=K2.qtv=inQt?K2.qtv||{b:[],v:[],top:0}:null,qs=QV?k2QtSpeed(QV,performance.now()/1000,q.dist):null,qx=qs?k2QtText(qs.v):null;el._sp.classList.toggle('nov',inQt&&!qx);k2set(el._spl,inQt?'QT SPEED':'SPEED');k2Accel(el,inQt&&qs?qs.stage:null);
  {const [scm,bst,nav]=SPDS(),vk0=VKE(),kmh=vk0==='ground'||vk0==='gravlev'||vk0==='bspace';k2set(F.spd,inQt?(qx?qx[0]:'IN QUANTUM'):f.speed==null?'—':k2fmt(f.speed));k2set(el._spu,qx?qx[1]:'m/s');if(kmh){const sv=typeof SPEEDS!=='undefined'?SPEEDS[shipK]:null,tp=vk0==='gravlev'?k2RideTop(shipK):sv?sv[STATE.master==='nav'?2:0]:null,/* TOP: the limit of the mode the vehicle is in */th=tp?`TOP <b>${Math.round(tp)}</b> m/s`:'';if(K2.last.vtop!==th){K2.last.vtop=th;F.vtop.innerHTML=th}el._sp.classList.toggle('notop',!tp)}const rt=vk0==='gravlev'?k2RideTop(shipK):null,fr=rt&&f.speed!=null?Math.max(0,Math.min(1,f.speed/rt)):k2SpeedF(f.speed,scm,bst,nav);
   [[0,.35],[.35,.6],[.6,1]].forEach(([a,b],i)=>{const d=fr>a?k2arc(a,Math.min(fr,b)):'';if(el._z[i].getAttribute('d')!==d)el._z[i].setAttribute('d',d)});
   const [mx,my]=k2pt(fr);el._mk.setAttribute('cx',mx.toFixed(1));el._mk.setAttribute('cy',my.toFixed(1));el._mk.style.display=f.speed==null?'none':'';
@@ -553,6 +563,9 @@ function k2Flight(){let el=$('#k2f');const fp=document.querySelector('#page-ship
 /* the QUANTUM key shows what the drive is doing, between full redraws too */
 function k2QtKey(Q){const q=MODEL.flight.quantum||{},on=!!Q&&Q.k!=='travel'&&Q.k!=='align';document.querySelectorAll('[data-id="qt"]').forEach(b=>{if(PEND.qt)return;const s=b.querySelector('small'),is=b.querySelector('.qbar .s'),ic2=b.querySelector('.qbar .c');if(!s||!is||!ic2)return;
  /* the key text is the deck render's (one writer), only the bars move here */const ws=(on?Math.round((q.spool||0)*100):0)+'%',wc=(on?Math.round((q.calib||0)*100):0)+'%';if(is.style.width!==ws)is.style.width=ws;if(ic2.style.width!==wc)ic2.style.width=wc;b.classList.toggle('lit',!!Q&&Q.k==='ready');b.classList.toggle('qon',on)})}
+const K2AC={ACCELERATING:['up','ACCEL'],DECELERATING:['dn','DECEL'],CRUISE:['lv','CRUISE']};
+function k2Accel(el,st){const e=el._ac||(el._ac=el.querySelector('.k2ac'));if(!e||e.dataset.s===(st||''))return;e.dataset.s=st||'';const a=K2AC[st];e.hidden=!a;if(!a)return;e.className='k2ac '+a[0];
+ e.innerHTML='<svg viewBox="0 0 46 46">'+(a[0]==='lv'?'<path d="M5 17H41"/><path d="M5 30H41"/>':'<path d="M4 17L23 4L42 17"/><path d="M4 30L23 17L42 30"/><path d="M4 43L23 30L42 43"/>')+'</svg><b>'+a[1]+'</b>'}
 function k2FlightSlow(el){const F=el._f,f=MODEL.flight,now=Date.now();if(el._slowAt&&now-el._slowAt<240)return;el._slowAt=now;
  const m=k2M()||'—';const Q=qtReady(f.quantum,f.master),mh=`${ic(m==='SCM'?'i-scm':'i-nav','ic')}${m}`;if(F.mode.innerHTML!==mh)F.mode.innerHTML=mh;
  const qh=Q&&Q.k==='target'?`<span class="qr ${Q.k}">${ic('i-qt','ic')}${esc(Q.txt.replace('SPOOLED · ','').replace(' TO TARGET',''))}</span>`:'';if(K2.last.qr!==qh){K2.last.qr=qh;F.qr.innerHTML=qh}
@@ -593,7 +606,7 @@ function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||
  const w=MODEL.weapons||[];const rd=w.filter(x=>x[2]&&x[3]).length;const gh=w.length?`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:18px;color:${rd===w.length?K2C.g:rd?K2C.a:K2C.r}">${rd}/${w.length}</b>`:'';if(K2.last.guns!==gh){K2.last.guns=gh;el._f.guns.innerHTML=gh}
  const sh=$('#k2sh');if(sh){const S=MODEL.shields||{},off=holoNavOff(),tot=k2Shield();let s;
   if(NOSH())s='';else if(off||k2GenOff())s=`<span class="lb">${ic('i-shield','ic')}SHIELDS</span><span class="off">OFF · ${off?'NAV MODE':'GENERATOR OFF'}</span>`;
-  else{const sl=k2lv(tot,50,15,'c'),fc=S.faces&&S.faces.length>1?'F '+S.faces.map(v=>v==null?'—':Math.round(v)).join(' · '):'ONE FACE',gen=(K2.sysRes&&K2.sysRes.groups||[]).some(g=>/shield/.test(g));
+  else{const sl=k2lv(tot,50,15,'c'),fc=app.classList.contains('cview')?'':S.faces&&S.faces.length>1?'F '+S.faces.map(v=>v==null?'—':Math.round(v)).join(' · '):'ONE FACE',gen=(K2.sysRes&&K2.sysRes.groups||[]).some(g=>/shield/.test(g));
    s=`<span class="lb">${ic('i-shield','ic')}SHIELDS</span><span class="fc">${gen?`<span class="tag">${ic('i-power','ic')}GENERATOR OFF</span>`:fc}</span><span class="n" style="color:${sl==='m'?'var(--mute)':K2C[sl]}">${tot==null?'—':Math.round(tot)+'%'}</span>`}
   if(K2.last.sh!==s){K2.last.sh=s;sh.innerHTML=s}}}
 function k2M(){return String(MODEL.flight.master||'').toUpperCase()}
@@ -658,7 +671,7 @@ function k2Suit(){const sp=document.querySelector('.suitpanel');if(!sp)return;le
  if(K2.last.sbdl!==bh){K2.last.sbdl=bh;F.bdl.innerHTML=bh}
  const m=typeof PM==='function'?PM():null,mob=m&&m.obj&&m.obj.length?curObj(m):null,d=m?mDist(m):null,Pp=(MODEL.log||{}).party||{},mem=Pp.members||[];
  const mh=`<div class="k2s">${k2lab('i-contract','MISSION')}<span class="ch"><span class="k2v${m?'':' wr'}">${m?esc(m.title):'NO ACTIVE CONTRACTS'}</span>${d!=null?`<span class="k2v" style="color:var(--dim)">${d} Gm</span>`:''}</span></div>${mob?`<div class="k2vt" style="padding-left:20px">${esc(String(mob[0]||''))}</div>`:''}
-  <div class="k2s">${k2lab('i-party','PARTY')}<span class="ch">${mem.length?mem.slice(0,3).map(n=>`<span class="k2v">${esc(n)}</span>`).join('')+(mem.length>3?`<span class="k2v">+${mem.length-3}</span>`:'')+(Pp.near?`<span class="k2v" style="color:#5be69a">${Pp.near} near you</span>`:''):'<span class="k2v" style="color:var(--dim)">NO PARTY</span>'}</span></div>`;
+  <div class="k2s">${k2lab('i-party','PARTY')}<span class="ch">${mem.length||Pp.in?(mem.length?'':'<span class="k2v">IN A PARTY</span>')+mem.slice(0,3).map(n=>`<span class="k2v">${esc(n)}</span>`).join('')+(mem.length>3?`<span class="k2v">+${mem.length-3}</span>`:'')+(Pp.near?`<span class="k2v" style="color:#5be69a">${Pp.near} near you</span>`:''):'<span class="k2v" style="color:var(--dim)">NO PARTY</span>'}</span></div>`;
  if(K2.last.smsn!==mh){K2.last.smsn=mh;F.msn.innerHTML=mh}
  k2set(F.uec,MODEL.wallet==null?'—':k2fmt(MODEL.wallet))}
 

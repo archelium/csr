@@ -43,7 +43,7 @@ class StateTests(unittest.TestCase):
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
                                    "me", "me_id", "deaths", "dead_at", "surface", "server", "joining", "channels"})
-        self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0})
+        self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0, "in": False})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
         self.assertIsNone(st["me"])
         self.assertEqual(st["notices"], [])
@@ -400,6 +400,23 @@ class LiveTests(unittest.TestCase):
         self.feed(ml("Pilot_C has sent you:", "750,000 aUEC", " ", n=10))
         self.assertEqual([a["open"] for a in self.s.state()["asks"]], [False] * 5)
 
+    def test_joining_a_party_names_who_invited_you(self):       # LIVE 2026-12-25: "You have joined / party", no names
+        self.login()
+        self.feed(ml("Pilot_A", "Party Invite Received: Accept Invitation?", n=17), 100)
+        self.feed(ml("You have joined", "party", n=18), 102)
+        p = self.s.state()["party"]
+        self.assertEqual((p["members"], p["leader"], p["in"]), (["Pilot_A"], None, True))
+        self.feed(ml("Initiated by Pilot_B", "Party Launching: Join Party In PU?", n=19), 200)
+        p = self.s.state()["party"]
+        self.assertEqual((p["members"], p["leader"]), (["Pilot_A", "Pilot_B"], "Pilot_B"))
+
+    def test_joining_long_after_an_invite_names_nobody(self):
+        self.login()
+        self.feed(ml("Pilot_A", "Party Invite Received: Accept Invitation?", n=17), 100)
+        self.feed(ml("You have joined", "party", n=18), 900)
+        p = self.s.state()["party"]
+        self.assertEqual((p["members"], p["in"]), ([], True))
+
     def test_decline_closes_party_invite(self):
         self.feed(ml("Pilot_A", "Party Invite Received: Accept Invitation?"))
         self.feed(TS + "[Notice] <Decline invitation> Client 1 decline invitation abc [Team_GameServices][Social]")
@@ -430,7 +447,7 @@ class LiveTests(unittest.TestCase):
         self.feed(ml("New Member Joined", "Pilot_D has joined the group 'Some Org'."))
         self.assertNotIn("Pilot_D", self.s.state()["party"]["members"])
         self.feed(ml("You have been kicked from the party.", ""))
-        self.assertEqual(self.s.state()["party"], {"members": [], "leader": None, "near": 0})
+        self.assertEqual(self.s.state()["party"], {"members": [], "leader": None, "near": 0, "in": False})
 
     def test_party_disbanded_and_left(self):
         for gone in (("Party Disbanded", "The party has been disbanded."), ("You have left the party.", "")):

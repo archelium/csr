@@ -122,11 +122,18 @@ class PayloadTests(unittest.TestCase):
         return json.loads(sc_stats.tlm_api_get(path, lambda: {"state": "live", "snapshot": {}, "events": []},
                                                lambda: {}, lambda: None))
 
-    def test_live_payload_sends_no_surface(self):
-        # the SURFACE map was removed: the game gives no position on a planet's surface
+    def test_live_payload_has_surface(self):
         body = self.get()
-        self.assertNotIn("surface", body)
+        g = body["surface"]["grids"]["nyx1"]
+        self.assertEqual(sorted(g), ["Devil's Vista", "Under Gap", "cluster_ht_a_meteorite_probe_m_066"])
+        self.assertEqual(g["Under Gap"], [-6200, 656500, -754300, "compound", 1])   # 100 m
         self.assertNotIn("surface", body["log"])
+
+    def test_same_revision_sends_no_grids(self):
+        rev = self.get()["surface"]["rev"]
+        body = self.get("/api/telemetry/live?sv=" + rev)
+        self.assertEqual(body["surface"], {"rev": rev})
+        self.assertIn("grids", self.get("/api/telemetry/live?sv=old")["surface"])
 
 
 class PageTests(unittest.TestCase):
@@ -135,8 +142,8 @@ class PageTests(unittest.TestCase):
         cls.html = sc_slate.slate_html()
 
     def test_surface_mode(self):
-        self.assertNotIn(">SURFACE</button>", self.html)
-        self.assertIn("const surfOK=()=>false;", self.html)
+        self.assertIn(">SURFACE</button>", self.html)
+        self.assertIn("function surfFollow(", self.html)
         self.assertIn('id="mapSurf"', self.html)
         self.assertIn('id="navSurf"', self.html)
         self.assertIn("function drawSurface(", self.html)
