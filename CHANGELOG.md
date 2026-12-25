@@ -135,6 +135,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   models. Until you update: quit CSR and start it again.
 - **Pens are counted by what they are.** MedPens in a slot meant for OxyPens showed as OxyPens. Other pens have their
   own row.
+- **Sound and PERFORMANCE popups** no longer open on top of each other.
+- **PERFORMANCE shows GPU time and video memory** when the game sends both. It doesn't on every PC.
 
 ## [2.0.0-beta.20] — 2026-12-25
 
