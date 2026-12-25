@@ -134,6 +134,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 ### Fixed
 - **Joined parties showed NO PARTY.** The log names nobody who is already in a party. Kestrel now lists who invited you
   and how many more are near you.
+- **PSS Delta was in the wrong place on the Nyx map.** It orbits Nyx I, 28,000 km out. Nyx I itself moved 51,000 km.
+  All of Stanton, Pyro and Nyx is checked against the 5.0 game files, except Nyx II and Nyx III.
 
 ## [2.0.0-beta.21] — 2026-12-25
 

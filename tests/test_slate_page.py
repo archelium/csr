@@ -178,6 +178,14 @@ class NyxStarmapTests(unittest.TestCase):
         self.assertEqual(self.nyx["QV Breaker Station"][1], "poi")
         self.assertEqual(self.nyx["QV Extraction Station"][1], "poi")
 
+    def test_delta_is_at_nyx_1(self):
+        # nyx1_l1 in the 5.0 system file, 28,438 km from the planet. A jump there from Nyx I took 4.7 s.
+        a, b = self.nyx["Nyx I"], self.nyx["People's Service Station Delta"]
+        self.assertAlmostEqual(((a[3] - b[3]) ** 2 + (a[4] - b[4]) ** 2) ** .5, .0284, places=3)
+        # Nyx I to the Stanton Gateway: jumps measured 27.97 Gm
+        g = self.nyx["Stanton Gateway"]
+        self.assertAlmostEqual(((a[3] - g[3]) ** 2 + (a[4] - g[4]) ** 2) ** .5, 27.97, places=1)
+
     def test_gates_match_game_files(self):
         self.assertAlmostEqual(self.nyx["Pyro Gateway"][3], -12.0, places=2)
         self.assertAlmostEqual(self.nyx["Stanton Gateway"][4], -23.3827, places=2)
