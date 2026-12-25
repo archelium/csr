@@ -65,7 +65,7 @@ function shareTick(){if(phone)return;const v=SHR.v=k2Down()?null:shareNow(),crit
  let e=$('#k2share');shareChip();if(!on){if(e)e.remove();SHR.h='';return}
  if(!e){e=document.createElement('div');e.id='k2share';e.setAttribute('role','alert');e.onclick=x=>{x.stopPropagation();shareHide()};document.body.appendChild(e);SHR.h=''}
  const b=host.getBoundingClientRect(),W=SHARE_KIND[v.kind],miss=v.mode==='missed',info=[v.rep?`<b>${v.rep} REP</b>`:'',v.bp?'BLUEPRINT':''].filter(Boolean).join(' · ');
- Object.assign(e.style,{left:b.left+8+'px',top:b.top+8+'px',width:b.width-16+'px',height:b.height-16+'px'});e.className=(miss?'m':'')+(b.height<118?' sm':'');
+ overBox(e,b.left+8*pageZ,b.top+8*pageZ,b.width-16*pageZ,b.height-16*pageZ);e.className=(miss?'m':'')+(b.height/pageZ<118?' sm':'');
  const big=miss?(v.ago<60?Math.floor(v.ago)+'<small>s</small>':Math.floor(v.ago/60)+'<small>min</small>')+'<span>AGO</span>':Math.ceil(v.left)+'<small>s</small>';
  const h=`${ic(W.icon,'ic')}<div style="min-width:0"><div class="h">${miss?(v.n>1?v.n+' '+W.misses:W.miss):v.n>1?v.n+' '+W.many:W.one}</div><div class="n">${esc(v.name)}</div><div class="d">${[v.n>1?'NEWEST OF '+v.n:'',info,miss?(v.kind==='contract'?'ASK FOR A NEW SHARE':''):'ACCEPT IN GAME'].filter(Boolean).join(' · ')}</div></div><div class="s">${big}</div><div class="bar"><i></i></div>`;
  if(h!==SHR.h){SHR.h=h;e.innerHTML=h}const i=e.querySelector('.bar i');if(i&&!miss)i.style.transform='scaleX('+(v.left/v.total).toFixed(3)+')'}

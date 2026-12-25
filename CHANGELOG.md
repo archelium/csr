@@ -130,6 +130,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 ### Added
 - **Shield sides and recent hits in combat view.** A bar for each side, and the last hits with the side, the loss and
   how long ago. Ships with one bubble shield get the hits.
+- **Kestrel fits the Corsair Xeneon Edge.** Landscape shows map, ship, flight, contract and keys side by side. Portrait
+  stacks them. Other long touch bars work too. Press F11 to hide the browser's bars.
 
 ### Changed
 - **Arrows on the speed card in quantum.** Green up while speeding up, amber down while braking, two bars in cruise.
@@ -137,6 +139,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 
 ### Fixed
 - **The shields number was cut off in combat view.**
+- **WEAPONS and POWER opened half off screen in combat view.**
+- **Kestrel on a phone held sideways** cut off the damage list and the keys. It has two columns now.
 - **Joined parties showed NO PARTY.** The log names nobody who is already in a party. Kestrel now lists who invited you
   and how many more are near you.
 - **PSS Delta was in the wrong place on the Nyx map.** It orbits Nyx I, 28,000 km out. Nyx I itself moved 51,000 km.

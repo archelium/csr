@@ -15,6 +15,7 @@ import sc_slate_k2
 import sc_slate_k2p
 import sc_slate_hits
 import sc_slate_share
+import sc_slate_wide
 import sc_slate_snd
 import sc_slate_wake
 
@@ -2456,19 +2457,25 @@ $$('[data-go]').forEach(el=>el.onclick=()=>document.querySelector(`#bezel .osb[d
 
 
 const TMIN=[1180,820];
+/* a bar like the Xeneon Edge: laid out this small, then drawn larger or smaller to fill the screen */
+const BARW=[1800,520],BARH=[520,1760];
+/* pageZ: how large the page is drawn. overBox puts a card that sits on the body over its panel, at the same scale (l t w h: screen px) */
+let pageZ=1;
+function overBox(e,l,t,w,h){const s=e.style,z=pageZ,p={left:l+'px',top:t+'px',width:w/z+'px',height:h/z+'px',transformOrigin:'0 0',transform:z===1?'':`scale(${z})`};for(const k in p)if(s[k]!==p[k])s[k]=p[k]}
 function layout(){
- phone=Math.min(innerWidth,innerHeight)<600; tablet=false;
+ const bar=isBar(innerWidth,innerHeight);
+ phone=!bar&&Math.min(innerWidth,innerHeight)<600; tablet=false;
  app.classList.toggle('phone',phone);
  app.classList.remove('tablet');
  document.body.classList.toggle('tabletmode',phone);
  const port=innerHeight>innerWidth;
- app.classList.toggle('portrait',port&&!phone);
+ app.classList.toggle('portrait',port&&!phone);app.classList.toggle('phland',phone&&!port);app.classList.toggle('wide',bar&&!port);app.classList.toggle('tall',bar&&port);
  ['inset','width','height','transform','transformOrigin'].forEach(k=>app.style[k]='');
- if(phone){delete app.dataset.ds;app.style.setProperty('--s','1');app.style.setProperty('--pw',innerWidth+'px');app.style.setProperty('--ph',innerHeight+'px');app.style.marginTop='0';
+ if(phone){pageZ=1;delete app.dataset.ds;app.style.setProperty('--s','1');app.style.setProperty('--pw',innerWidth+'px');app.style.setProperty('--ph',innerHeight+'px');app.style.marginTop='0';
   app.classList.toggle('phshort',innerHeight/innerWidth<1.9);app.classList.toggle('phnarrow',innerWidth<=360);app.classList.toggle('phtall',innerHeight/innerWidth>=2.15)}
  else{delete app.dataset.ds;app.style.removeProperty('--s');app.style.marginTop='';
-  const W=app.offsetWidth,H=app.offsetHeight,ds=Math.min(1,W/(port?TMIN[1]:TMIN[0]),H/(port?TMIN[0]:TMIN[1]));     // inside the frame
-  if(ds<1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
+  const W=app.offsetWidth,H=app.offsetHeight,B=port?BARH:BARW,ds=bar?Math.min(W/B[0],H/B[1]):Math.min(1,W/(port?TMIN[1]:TMIN[0]),H/(port?TMIN[0]:TMIN[1]));pageZ=ds;     // inside the frame
+  if(ds!==1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
  if(typeof phoneRender==='function')phoneRender();
  if(typeof trimRail==='function')trimRail();
  if(typeof trimDist==='function')trimDist();
@@ -2608,7 +2615,9 @@ function phoneRender(){applyShip();
  const emotes=(seat==='foot'||seat==='eva')?`<div class="phdeck" id="phFootDeck">${footDeckHtml(PHFOOT)}</div>`:'';
  el.classList.toggle('mapbig',phMapBig&&!pfight);
  const tight=short&&pfight; el.classList.toggle('tight',tight);
- el.innerHTML=glance+mapstrip+loc+env+(tight?'':msn)+wait+(pdeck?`<div class="phdeck" style="grid-template-columns:repeat(${pcols},1fr)">${pdeck}</div>`:'')+emotes;
+ const keys=(pdeck?`<div class="phdeck" style="grid-template-columns:repeat(${pcols},1fr)">${pdeck}</div>`:'')+emotes,rest=mapstrip+loc+env+(tight?'':msn)+wait;
+ /* held sideways: values and keys left, map or damage right */
+ el.innerHTML=app.classList.contains('phland')?`<div class="phl">${glance+keys}</div><div class="phr">${rest}</div>`:glance+rest+keys;
  const pp=el.querySelector('#phMapPin'); if(pp)pp.onclick=()=>{pinMap=true;render()}; const pb2=el.querySelector('#phDmgBack'); if(pb2)pb2.onclick=()=>{pinMap=false;render()};
  el.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>document.querySelector(`#bezel .osb[data-p="${x.dataset.go}"]`).click());
  el.querySelectorAll('.phdeck').forEach(bindDeck);
@@ -3295,7 +3304,7 @@ function getMesh(k){let tpl='fighter';try{tpl=shipTpl(k)}catch(e){}
 function cam(pitch,dist,cw,ch,fov,oy){const cp=Math.cos(pitch),sp=Math.sin(pitch);
  return p=>{const y2=p[1]*cp+p[2]*sp,zz=-p[1]*sp+p[2]*cp+dist,k=fov*ch/zz;return[cw/2+p[0]*k,ch*oy-y2*k,zz]}}
 const hdgRot=h=>{const r=h*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return p=>[p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c]};
-function sizeCv(c){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*d),Hh=Math.round(r.height*d);if(c.width!==W||c.height!==Hh){c.width=W;c.height=Hh;c._fit=null}return[r.width,r.height,d]}
+function sizeCv(c){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*d),Hh=Math.round(r.height*d);if(c.width!==W||c.height!==Hh){c.width=W;c.height=Hh;c._fit=null}return[r.width/pageZ,r.height/pageZ,d*pageZ]}
 function ctx2(c){const[w,h,d]=sizeCv(c),g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
 
 /* ---- WebGL ship ---- */
@@ -3628,7 +3637,7 @@ function airState(id,breath,press,now){const s=st[id]||(st[id]={hist:[],last:nul
  return [airKind(breath,press,rate),rate,s]}
 function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().length){const o=document.getElementById(id);if(o)o.remove();return}
  const now=performance.now();let el=document.getElementById(id);
- if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);el.style.fontSize=Math.max(10,Math.min(15,mk.getBoundingClientRect().height*.55))+'px';
+ if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);el.style.fontSize=Math.max(10,Math.min(15,mk.getBoundingClientRect().height/pageZ*.55))+'px';
  const [k,rate,s]=airState(id,breath,press,now),P=press==null?'':press.toFixed(2)+' atm';
  const hm=helmState(),txt=airText(k,cabin,P,hm);
  const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>· ${txt[1]}</span>`:''}<small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
@@ -3895,7 +3904,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_wide.WIDE_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
                 + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
