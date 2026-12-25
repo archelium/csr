@@ -371,6 +371,15 @@ class ChannelNowTests(_TmpDir):
             self.assertIsNone(sc_stats.tlm_channel_now())
 
 
+class RestartTests(unittest.TestCase):
+    def test_a_restarted_exe_unpacks_its_own_files(self):
+        """without it the new CSR reads from the old one's folder, which is deleted: beta.20 lost all item names"""
+        env = sc_stats.restart_env({"A": "1"})
+        self.assertEqual(env, {"A": "1", "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+        import inspect
+        self.assertIn("env=restart_env()", inspect.getsource(sc_stats))
+
+
 class RouteTests(unittest.TestCase):
     def test_live_get_counts_as_seen(self):
         state = {"seen": 0.0}

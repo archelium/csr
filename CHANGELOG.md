@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-one 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 60 MB with the ship and armor models.
@@ -30,7 +30,7 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   - **Downed, dead and back** screens, with your figure in the armor you wear.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
-  - **Contract share alert** with the seconds left to accept.
+  - **Contract share and party invite alerts** with the seconds left to accept.
   - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
     20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
@@ -124,6 +124,21 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.21] — 2026-12-25
+
+### Added
+- **Party invites and launches** get the same card, countdown and chime as shared contracts. You have 20 seconds.
+
+### Fixed
+- **Unknown guns and armor in Kestrel.** Restarting CSR from its own menu lost the item names, suit ratings and 3D
+  models. Until you update: quit CSR, start it again and reload Kestrel.
+  Models that failed to load are now asked for again after 30 seconds.
+- **Pens are counted by what they are.** MedPens in a slot meant for OxyPens showed as OxyPens. Other pens have their
+  own row.
+- **The Greycat MFC, MTC and MDC are recognised.** The game sends no vehicle data for the MFC. Kestrel names it and says so.
+- **Sound and PERFORMANCE popups** no longer open on top of each other.
+- **PERFORMANCE shows GPU time and video memory** when the game sends both. It doesn't on every PC.
 
 ## [2.0.0-beta.20] — 2026-12-25
 

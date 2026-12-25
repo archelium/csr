@@ -71,6 +71,21 @@ class SeatShipTests(unittest.TestCase):
         self.assertIsNone(f("Shop_Chair_12"))
         self.assertIsNone(f(None))
 
+    def test_vehicle_from_the_voice_channel(self):
+        """LIVE 2026-12-25: the MFC's seat is GRIN_MXC_..., the log says which one you boarded"""
+        import sc_livelog
+        st = sc_livelog.LogState()
+        for n, name in enumerate(("RSI Galaxy", "Greycat MFC")):
+            st.feed("<2026-12-25T09:27:42.345Z> [Notice] <SHUDEvent_OnNotification> Added notification \"You have joined channel '%s : Pilot_A'." % name)
+            st.feed('<2026-12-25T09:27:42.345Z> : " [%d] to queue. New queue size: 1, MissionId: [0], ObjectiveId: []' % (24 + n))
+        ch = st.state()["channels"]
+        self.assertEqual(ch, ["RSI Galaxy", "Greycat MFC"])
+        snap = lambda seat: {"actor": {"state": {"locomotion": "SEATED", "seat_name": seat}}}
+        f = sc_stats._slate_seat_ship
+        self.assertEqual(f(snap("GRIN_MXC_SCItem_SeatDashboard_Pilot_1026347785858"), ch), "GRIN_MFC")
+        self.assertIsNone(f(snap("GRIN_MXC_SCItem_SeatDashboard_Pilot_1"), ["RSI Galaxy"]))
+        self.assertIsNone(f(snap("Shop_Chair_12"), ch))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -121,8 +121,12 @@ MAX_NOTICES = 40
 MAX_KILLS = 30
 MAX_CONTRACTS = 30
 MAX_ASKS = 20
+# boarding a ship or vehicle joins its voice channel, 'Greycat MFC : its owner'
+CHANNEL_RE = re.compile(r"^You have (joined|left) channel '(.+?) : ")
 SHARE_MID_RE = re.compile(r"<MissionShared> .*?missionId\[([0-9a-fA-F-]+)\]")
-SHARE_ACT_RE = re.compile(r'Notification "Contract Shared: .*" \[(\d+)\], Action: (\w+)')
+# what happens to a prompt's banner. A party prompt's text runs over two lines, this is the second
+SHARE_ACT_RE = re.compile(r'(?:Notification "Contract Shared: .*|> Party Invite Received: Accept Invitation\?: |'
+                          r'> Party Launching: Join Party In PU\?: )" \[(\d+)\], Action: (\w+)')
 MS_RE = re.compile(r"^<[^>]*?\.(\d{3})Z?>")
 
 
@@ -205,7 +209,9 @@ class LogState:
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
-                    "surface": {}, "server": None, "joining": None}
+                    "surface": {}, "server": None, "joining": None,
+                    "channels": []}
+        self._nid = None
         self._share_mids = []     # missions of shares whose notice is still to come
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
@@ -253,6 +259,7 @@ class LogState:
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
+                "channels": list(s["channels"]),
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
     def feed(self, line, t=None):
@@ -262,7 +269,7 @@ class LogState:
         if "EALobbyQuit>" in line:      # leaving the menu's lobby: the region list and the join popup are next
             s["joining"] = t
         if "<Join PU>" in line:
-            s["joining"] = None
+            s["joining"], s["channels"] = None, []
             self._joined(line, t)
             return
         if "cause=" in line and "remoteAddr=<local>" not in line:
@@ -283,6 +290,9 @@ class LogState:
             pt = surface_point(line)
             if pt:
                 s["surface"].setdefault(pt[0], {})[pt[1]] = pt[2]
+            return
+        if '], Action: ' in line and SHARE_ACT_RE.search(line):
+            self._share_step(line, t)
             return
         if self._pend is not None:
             body = TS_PREFIX_RE.sub("", line, count=1)
@@ -307,9 +317,6 @@ class LogState:
             m = SHARE_MID_RE.search(line)
             if m:
                 self._share_mids = [q for q in self._share_mids if t - q[1] < 10] + [(m.group(1), t)]
-            return
-        if "Contract Shared: " in line and "<UpdateNotificationItem>" in line:
-            self._share_step(line, t)
             return
         if CORPSE_MARK in line:
             self._corpse_item(line, t)
@@ -460,11 +467,12 @@ class LogState:
         hit = next((a for a in asks if a["open"] and (a["kind"], a["who"], a["what"]) == (kind, who, what)), None)
         if hit:                   # the same prompt again (a contract shared twice) refreshes it
             asks.remove(hit)
-        asks.append({"kind": kind, "who": who, "what": what, "t": t, "open": True})
+        asks.append({"kind": kind, "who": who, "what": what, "t": t, "open": True, "nid": self._nid, "up": None, "fade": None,
+                     "gone": None})
         del asks[:-MAX_ASKS]
 
     def _share_step(self, line, t):
-        """A share's banner: Next = it's on screen, StartFade 5 s later, Remove. An answer removes it in the same moment
+        """A prompt's banner: Next = it's on screen, StartFade 5 s later (20 s for a party's), Remove. An answer removes it in the same moment
         it fades, left alone the two are a second apart."""
         m = SHARE_ACT_RE.search(line)
         a = m and next((a for a in reversed(self._st["asks"]) if a.get("nid") == m.group(1)), None)
@@ -565,8 +573,7 @@ class LogState:
         elif txt.startswith("Contract Shared: "):
             self._ask("contract", None, txt[len("Contract Shared: "):].strip(), t)
             mid = self._share_mids.pop(0)[0] if self._share_mids else None
-            self._st["asks"][-1].update(nid=self._nid, mid=mid, rep=rep_of(raw), bp="[BP]" in (raw or ""), up=None, fade=None,
-                                        gone=None)
+            self._st["asks"][-1].update(mid=mid, rep=rep_of(raw), bp="[BP]" in (raw or ""))
         elif MONEY_ASK_RE.match(title):
             m = MONEY_ASK_RE.match(title)
             self._ask("money", m.group(1).strip(), m.group(2).strip(), t)
@@ -585,6 +592,9 @@ class LogState:
         s["seq"] += 1             # notices are capped, the count of notices seen is not
         del s["notices"][:-MAX_NOTICES]
         parts = parts or [txt]
+        m = CHANNEL_RE.match(parts[0])
+        if m:
+            s["channels"] = [c for c in s["channels"] if c != m.group(2)][-4:] + ([m.group(2)] if m.group(1) == "joined" else [])
         if self._asks(txt, parts, t, raw):
             return
         if len(parts) > 1 and self._party(parts[0], parts[1]):
@@ -684,10 +694,10 @@ class LiveTail:
 _TAIL = {"tail": None, "thread": None}
 _TAIL_LOCK = threading.Lock()
 def share_ages(log, now=None):
-    """Seconds since each shared contract was logged, its banner came up and left. A tablet's clock can be off."""
+    """Seconds since each prompt was logged, its banner came up and left. A tablet's clock can be off."""
     now = time.time() if now is None else now
     for a in (log or {}).get("asks") or []:
-        if a["kind"] == "contract":
+        if "up" in a:
             a["age"] = {k: None if a.get(f) is None else round(now - a[f], 2) for k, f in (("added", "t"), ("up", "up"), ("gone", "gone"))}
     return log
 

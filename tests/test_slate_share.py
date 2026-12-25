@@ -63,6 +63,21 @@ class LogTests(unittest.TestCase):
         a = self.ask(*shared(1, title="~mission(Contractor|DestroyProbeTitle)"), accepted(4, title="Destroy the Red Wind Probe"))
         self.assertTrue(a["took"])
 
+    def party(self, *acts):                        # LIVE 2026-12-25: the text runs over two lines
+        two = lambda s, head, tail: [at(s, head + "Pilot_A").split(" [Team_")[0], "<2026-12-23T18:00:%06.3fZ> Party Invite Received: Accept Invitation?: %s" % (s, tail)]
+        out = two(7.179, '<SHUDEvent_OnNotification> Added notification "', '" [17] to queue. New queue size: 1, MissionId: [%s], ObjectiveId: []' % ZERO)
+        for s, act in acts:
+            out += two(s, '<UpdateNotificationItem> Notification "', '" [17], Action: %s [Team_CoreGameplayFeatures][Missions][Comms]' % act)
+        return self.ask(*out)
+
+    def test_party_invite(self):
+        a = self.party((7.182, "Next"))
+        self.assertEqual((a["kind"], a["who"], a["open"], a["gone"]), ("party", "Pilot_A", True, None))
+        self.assertAlmostEqual(a["up"] - self.t0, .182, 3)
+        self.assertFalse(self.party((7.182, "Next"), (9.118, "StartFade"), (9.118, "Remove"))["open"])      # accepted
+        a = self.party((7.182, "Next"), (27.2, "StartFade"), (28.2, "Remove"))
+        self.assertTrue(a["open"] and a["gone"])
+
     def test_ages(self):
         s = sc_livelog.LogState()
         for ln in shared(31.4) + [step(32, "Next")]:
@@ -95,6 +110,22 @@ class ViewTests(unittest.TestCase):
     def test_several(self):
         got = self.js("const v=shareView([A('Old',{added:9,up:8,gone:2}),A('B',{added:3,up:2}),A('C',{added:1})]);return [v.mode,v.n,v.name]")
         self.assertEqual(got, ["new", 2, "C"])
+
+    def test_party_cards(self):
+        got = self.js("const P=(kind,age,x)=>Object.assign(A(null,age),{kind,who:'Pilot_A'},x),f=v=>v&&[v.kind,v.mode,v.name,v.n,v.left??v.ago];return ["
+                      "f(shareView([P('party',{added:3,up:2})])),f(shareView([P('launch',{added:19,up:18})])),f(shareView([P('party',{added:30,up:29,gone:8})])),"
+                      "f(shareView([A('X',{added:3,up:2}),P('party',{added:1})])),"                                  # counted by kind
+                      "f(shareView([P('party',{added:30,up:29,gone:8}),P('party',{added:4,up:3,gone:1},{open:false})]))]")    # invited again, accepted
+        self.assertEqual(got, [["party", "new", "Pilot_A", 1, 18], ["launch", "new", "Pilot_A", 1, 2], ["party", "missed", "Pilot_A", 1, 8],
+                               ["party", "new", "Pilot_A", 1, 20], None])
+
+    def test_pens_by_what_they_are(self):
+        src = sc_slate.SLATE_JS
+        i = src.index("function pens(lo){")
+        fn = src[i:src.index("\nfunction LIVESET", i)]
+        got = self.js(fn + ";const h='crlf_consumable_healing_01';return [pens({medPen_attach_1:h,medPen_attach_2:h,oxyPen_attach_1:h,oxyPen_attach_2:h}),"
+                      "pens({medPen_attach_1:h,oxyPen_attach_1:'crlf_consumable_oxygen_01',oxyPen_attach_2:'crlf_consumable_overdoseRevival_01',medPen_attach_2:'Default'}),pens({})]")
+        self.assertEqual(got, [{"med": 4, "oxy": 0, "pen": 0}, {"med": 1, "oxy": 1, "pen": 1}, {"med": None, "oxy": None, "pen": None}])
 
     def test_not_shown(self):
         got = self.js("const a=A('X',{added:8,up:7,gone:1});return [shareView([A('X',{added:3,up:2},{open:false})]),shareView([A('X',{added:3,up:2},{took:true})]),"

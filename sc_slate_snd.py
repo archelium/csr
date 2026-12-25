@@ -61,7 +61,7 @@ function sndTick(){if(phone||document.hidden)return;const live=MODEL.live,L=live
 setInterval(sndTick,100);
 ['pointerup','touchend','keydown'].forEach(n=>document.addEventListener(n,sndWake,true));
 function sndBtn(){const th=$('#threat');if(!th||phone)return;let b=$('#sndBtn');if(!b||b.parentNode!==th){if(b)b.remove();b=document.createElement('button');b.type='button';b.id='sndBtn';b.title='Sound';th.insertBefore(b,$('#bellBtn'));
-  b.onclick=e=>{e.stopPropagation();SND.open=!SND.open;sndPop()}}
+  b.onclick=e=>{e.stopPropagation();SND.open=!SND.open;if(SND.open&&K2.net){K2.net=false;k2NetPop()}sndPop()}}
  const lk=sndLocked(),c='bell '+(SND.mode==='off'?'off':lk?'lock':''),h=`<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${SND.mode==='off'?'<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>':`<path d="M16 9a4 4 0 0 1 0 6"/>${SND.mode==='all'?'<path d="M18.5 6.5a8 8 0 0 1 0 11"/>':''}`}</svg>`;
  if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}
 function sndPop(){let p=$('#k2sndpop');sndBtn();if(!SND.open){if(p)p.remove();return}

@@ -66,7 +66,7 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.20"
+CSR_VERSION = "2.0.0-beta.21"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1123,6 +1123,14 @@ _SLATE_NAMES = {}
 _SLATE_GEAR = {}
 
 
+def restart_env(env=None):
+    """The environment for a restarted CSR. A frozen exe that starts itself otherwise shares the old one's unpacked files,
+    and those are deleted when the old one ends: no item names, armor or 3D models after a restart."""
+    e = dict(os.environ if env is None else env)
+    e["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    return e
+
+
 def _slate_gear(items):
     """{class: [slot, weight, temp min, temp max, radiation, carry, ports, weapons, size]} for the worn pieces
     (sc_gear_game.json, built from the game files)."""
@@ -1229,7 +1237,7 @@ def live_payload(live, sv=None):
     data["afk"] = _AFK.status() if _AFK else None
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
-    data["seatShip"] = _slate_seat_ship(data.get("snapshot"))
+    data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     # the SURFACE map is gone from Kestrel: its place list isn't sent any more
@@ -1271,13 +1279,14 @@ def _keep_last_readings(veh, prev):
     return veh
 
 
-def _slate_seat_ship(snap):
+def _slate_seat_ship(snap, channels=()):
     """Some vehicles send no vehicle block at all (Cyclone, 5.0): the seat's name still tells which one it is."""
     snap = snap or {}
     seat = (snap.get("actor") or {}).get("state") or {}
     if seat.get("locomotion") != "SEATED" or (snap.get("vehicle") or {}).get("state"):
         return None
-    return sc_slate_ships.class_of_seat(seat.get("seat_name"))
+    name = seat.get("seat_name")
+    return sc_slate_ships.class_of_seat(name) or sc_slate_ships.class_of_channel(channels, name)
 
 
 def _slate_last_ship(snapshot):
@@ -15067,7 +15076,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             try:
                 import subprocess as _sp
                 time.sleep(0.4)               # let the socket fully close
-                _sp.Popen(cmd, cwd=os.getcwd())
+                _sp.Popen(cmd, cwd=os.getcwd(), env=restart_env())
                 os._exit(0)
             except Exception as e:
                 cerr(f"restart failed: {e}")
