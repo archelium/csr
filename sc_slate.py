@@ -14,6 +14,7 @@ import json
 import sc_slate_k2
 import sc_slate_k2p
 import sc_slate_snd
+import sc_slate_wake
 
 
 SLATE_MODEL_JS = r"""
@@ -1105,6 +1106,7 @@ main{overflow-x:hidden}
 /* SCREEN key */
 .bell.scr{min-width:34px}
 .bell.scr .led{position:absolute;top:3px;left:3px;width:5px;height:5px;border-radius:50%;background:#2a3a40;box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
+.bell.scr.wait .led{background:#ffb347!important;box-shadow:0 0 6px #ffb347!important}
 .bell.scr.on{color:var(--g)}.bell.scr.on .led{background:var(--g);box-shadow:0 0 6px var(--g)}
 /* Home Screen app with a translucent status bar: keep clear of the notch and home bar */
 @supports (margin:env(safe-area-inset-top)){#app{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
@@ -2304,28 +2306,36 @@ function apLabel(){return AP.on?'every '+AP.every/1000+' s':'off'}
 let unread=0, bellOpen=false;
 function bellHtml(){const n=needs.filter(x=>!x.done).length+unread;return `<button class="bell ${bellOpen?'open':''}" id="bellBtn" title="notifications">${ic('i-bell')}${n?`<i class="bb">${n>99?'99+':n}</i>`:''}</button>`}
 /* SCREEN key: fullscreen where the browser allows it, and the screen stays on.
-   Wake Lock only exists on HTTPS or localhost. The LAN link is plain HTTP, so a muted looping video holds the screen there. */
+   Wake Lock only exists on HTTPS or localhost. On the plain HTTP link a video holds the screen: muted and looping
+   on Android, with a silent sound track after the first tap on iPad and iPhone (sc_slate_wake). */
 const KA_MP4='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMybW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAl10cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHVbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABgG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUBzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MS4zMy4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMAEDxYuSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAqAAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAEAAAgAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAEAAAAAQAAACRzdHN6AAAAAAAAAAAAAAAEAAACgwAAAAoAAAAKAAAACQAAABRzdGNvAAAAAAAAAAEAAANiAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS45LjEwNwAAAAhmcmVlAAACqG1kYXQAAAJwBgX//2zcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMjA0IDM3MzY5N2IgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDI1IC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MTExIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0yIHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAC2WIhAU8mKAAP7+AAAAABkGaOAp6gAAAAAZBmlQCnqAAAAAFQZpgEvU=',KA_WEBM='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIrEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIV7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuOS4xMDdXQYxMYXZmNjEuOS4xMDdEiYhAn0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WI0ljdNRy+CE6cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QdzWUA4JCwgRC6gRCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjkuMTA3c3PWY8CLY8WI0ljdNRy+CE5nyKFFo4dFTkNPREVSRIeUTGF2YzYxLjMzLjEwMiBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwMDAwMDAwMAAfQ7Z17eeBAKOjgQAAgBACAJ0BKhAAEAAARwiFhYiFhIgCAgAMDWAA/v+rUICjlYEB9ACxAQABEBAAGAAYWC/0AAgAAKOVgQPoALEBAAEQEAAYABhYL/QACAAAo5WBBdwAsQEAARAQABgAGFgv9AAIAAAcU7trkbuPs4EAt4r3gQHxggGj8IED';
 const SCR={on:false,lock:null,vid:null,how:''};
 const STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
-function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='blocked'?'DISPLAY LOCK BLOCKED BY BROWSER · TAP TO RETRY'
+function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='blocked'?'TAP TO KEEP THE SCREEN ON'
   :fsCan()&&!fsEl()?`Screen stays on (${SCR.how||'starting'}). Tap for fullscreen.`:`Screen stays on (${SCR.how||'starting'}). Tap to release.`;
- return `<button class="bell scr ${SCR.on?'on':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
+ return `<button class="bell scr ${SCR.on?'on':''}${SCR.on&&SCR.how==='blocked'?' wait':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
 function scrSync(){const b=$('#scrBtn');if(b)b.outerHTML=scrHtml()}
 function fsEl(){return document.fullscreenElement||document.webkitFullscreenElement}
 function fsCan(){const e=document.documentElement;return !!(e.requestFullscreen||e.webkitRequestFullscreen)}
 function fsGo(){const e=document.documentElement,f=e.requestFullscreen||e.webkitRequestFullscreen;if(!f||fsEl())return;try{const r=f.call(e,{navigationUI:'hide'});if(r&&r.catch)r.catch(()=>{})}catch(x){}}
 function fsExit(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(!fsEl()||!f)return;try{const r=f.call(document);if(r&&r.catch)r.catch(()=>{})}catch(x){}}
-function scrVideo(){if(!SCR.vid){const v=document.createElement('video');v.muted=true;v.loop=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');
+function scrVideo(){if(!SCR.vid){const v=WAKE_TAP?wakeVideo():document.createElement('video');
+  if(!WAKE_TAP){v.muted=true;v.loop=true;v.setAttribute('muted','');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');
+   v.innerHTML=`<source src="${KA_WEBM}" type="video/webm"><source src="${KA_MP4}" type="video/mp4">`}
   v.style.cssText='position:fixed;inset:0;width:100vw;height:100vh;object-fit:fill;opacity:.01;pointer-events:none;z-index:-1;background:#000';
-  v.innerHTML=`<source src="${KA_WEBM}" type="video/webm"><source src="${KA_MP4}" type="video/mp4">`;document.body.appendChild(v);SCR.vid=v}
- return SCR.vid.play().then(()=>{SCR.how='video'}).catch(()=>{SCR.how='blocked'})}
+  v.addEventListener('pause',()=>setTimeout(scrRetry,1000));document.body.appendChild(v);SCR.vid=v}
+ wakeMix();return SCR.vid.play().then(()=>{SCR.how='video'}).catch(()=>{if(!SCR.on)return;SCR.how='blocked';
+  if(WAKE_TAP&&!SCR.told){SCR.told=true;toast('i-screen','tip','Tap once to keep the screen on')}})}
+/* the browser refused the video or something paused it. The SCREEN key does its own retry. */
+function scrRetry(e){if(e&&e.target.closest&&e.target.closest('#scrBtn'))return;
+ if(SCR.on&&!SCR.lock&&!document.hidden&&SCR.vid&&SCR.vid.paused)scrHold().then(scrSync)}
 function scrHold(){
  if('wakeLock' in navigator&&window.isSecureContext)return navigator.wakeLock.request('screen').then(l=>{SCR.lock=l;SCR.how='wake lock';l.addEventListener('release',()=>{SCR.lock=null})}).catch(scrVideo);
  return scrVideo()}
 function scrRelease(){if(SCR.lock){SCR.lock.release().catch(()=>{});SCR.lock=null}if(SCR.vid)SCR.vid.pause();SCR.how=''}
 function scrPref(on){try{localStorage.setItem('csr.awake',on?'1':'0')}catch(x){}}
 function scrToggle(){
+ if(SCR.on&&SCR.how==='blocked'){scrHold().then(scrSync);fsGo();return}
  // on but not fullscreen yet: the tap goes fullscreen and keeps the screen on
  if(SCR.on&&fsCan()&&!fsEl()){fsGo();if(SCR.how!=='wake lock'&&SCR.how!=='video')scrHold().then(scrSync);scrSync();return}
  if(SCR.on){SCR.on=false;scrPref(false);scrRelease();fsExit();scrSync();return}
@@ -2334,14 +2344,14 @@ function scrToggle(){
   if(!seen)toast('i-screen','tip','For fullscreen: Share › Add to Home Screen')}}
 document.addEventListener('click',e=>{if(e.target.closest('#scrBtn')){e.stopPropagation();scrToggle()}},true);
 // the wake lock drops and the video pauses while the tab is hidden: pick it back up on return
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&SCR.on&&!SCR.lock)scrHold().then(scrSync)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid)SCR.vid.pause();return}if(SCR.on&&!SCR.lock)scrHold().then(scrSync)});
 ['fullscreenchange','webkitfullscreenchange'].forEach(t=>document.addEventListener(t,scrSync));
 // the slate is meant to stay up: keep the screen on from the start unless it was switched off
 (function(){let off=false;try{off=localStorage.getItem('csr.awake')==='0'}catch(x){}
  if(off)return;SCR.on=true;scrHold().then(scrSync);
- // autoplay can be refused (battery saver, data saver): the first touch anywhere retries
- const retry=()=>{if(SCR.on&&SCR.how==='blocked')scrHold().then(scrSync)};
- document.addEventListener('pointerdown',retry,{capture:true,once:true})})();
+})();
+// autoplay can be refused (iPad, battery saver, data saver): any tap retries. Safari only counts touchend and click.
+['touchend','click'].forEach(n=>document.addEventListener(n,scrRetry,{capture:true,passive:true}));
 function threatBell(){const b=document.querySelector('#bellBtn');if(b)b.outerHTML=bellHtml()}
 function bellRender(){let p=document.querySelector('#bellPanel');if(!bellOpen){if(p)p.remove();return}
  if(!p){p=document.createElement('div');p.id='bellPanel';p.className='cut';app.appendChild(p)}
@@ -3874,5 +3884,5 @@ def slate_html():
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
             + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
                 SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + SLATE_MAP_MODEL_JS
-                + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
+                + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
                 + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

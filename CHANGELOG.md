@@ -74,8 +74,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
     4 s to send. During self-destruct the screen flashes red and the key turns into CANCEL.
   - **Auto-ping** every 3 s, 2 s or 1 s while you're in the pilot seat.
 - **Tablet & phone access.** Off by default. A QR code and a private link on port
-  7890-7899, Kestrel only, LAN only. Set Auto-Lock to Never on an iPad to keep the screen
-  on.
+  7890-7899, Kestrel only, LAN only. On an iPad or iPhone, tap Kestrel once and the screen
+  stays on.
 - **Telemetry recording.** CSR records the game's telemetry stream while you play: wallet,
   flight, weapons, warnings, on-foot and seat state, survival. Turn on Game Telemetry in
   the game's options or click **Enable** in Backup & Transfer → Telemetry. CSR reads the
