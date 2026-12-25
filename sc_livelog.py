@@ -139,6 +139,10 @@ MAX_DEATHS = 20
 MAX_OBJECTIVES = 20
 PARTS = {"head": "h", "torso": "t", "chest": "t", "body": "t", "left arm": "la", "right arm": "ra",
          "left leg": "ll", "right leg": "rl"}
+# a med bed's surgery names every part, true for the ones it treated
+HEAL_RE = re.compile(r"<MED BED HEAL> Actor: (\S+) .*Perform surgery event Success")
+HEAL_PART_RE = re.compile(r"\b(head|torso|leftArm|rightArm|leftLeg|rightLeg): true\b")
+HEAL_PARTS = {"head": "h", "torso": "t", "leftArm": "la", "rightArm": "ra", "leftLeg": "ll", "rightLeg": "rl"}
 LEVEL = {"minor": "min", "moderate": "mod", "severe": "sev", "critical": "sev"}
 GROUPS = (("alert", ("injury", "destroyed", "crimestat", "hostile", "warning")),
           ("msn", ("contract", "objective")),
@@ -286,6 +290,12 @@ class LogState:
             if m and (m.group(2), m.group(1)) not in self._bp_seen:
                 self._bp_seen.add((m.group(2), m.group(1)))
                 s["blueprints"] += 1
+        if "<MED BED HEAL>" in line:
+            m = HEAL_RE.search(line)
+            if m and (not s.get("me") or m.group(1).lower() == s["me"].lower()):
+                for k in HEAL_PART_RE.findall(line):
+                    s["injuries"].pop(HEAL_PARTS[k], None)
+            return
         if SURF_MARK in line:
             pt = surface_point(line)
             if pt:

@@ -35,6 +35,33 @@ class SurfTests(unittest.TestCase):
         got = self.js("surfTo(B,surfUnit(%s),surfUnit([-705537,-135641,-700525]))" % json.dumps(AT_1833[2]))
         self.assertAlmostEqual(got["km"], 6.4, delta=1)
 
+    def fly(self, gs, course, nose, secs=120, stop=None):
+        """a flight with whole-kilometre readings every 7 s: [furthest off (tracked), furthest off (last reading), biggest step km, ok at the end]"""
+        return self.js("""(()=>{let u=surfUnit([-702,-141,-702]),S=null,fix=null,o=[0,0,0],was=null;const step=(u,km,b)=>{const A=surfAxes(u);return surfUnit([0,1,2].map(i=>u[i]+(A.e[i]*Math.sin(b*SRAD)+A.n[i]*Math.cos(b*SRAD))*km/B.r))};
+          for(let k=0;k<%d;k++){const t=1000+k*.5,gs=%s&&k*.5>%s?0:%d;u=step(u,gs*.5/1000,%d);if(k%%14===0){const p=u.map(x=>Math.round(x*B.r));fix={u:surfUnit(p),t}}
+           S=surfTrack(S,B,fix,{gs,h:%d},t);if(k>80){o[0]=Math.max(o[0],surfTo(B,S.u,u).km);o[1]=Math.max(o[1],surfTo(B,fix.u,u).km);o[2]=Math.max(o[2],surfTo(B,was,S.u).km)}was=S.u}
+          return [...o,S.ok]})()""" % (secs * 2, "true" if stop else "false", stop or 0, gs, course, nose))
+
+    def test_marker_moves_between_readings(self):
+        off, last, step, ok = self.fly(900, 60, 60)
+        self.assertTrue(ok)
+        self.assertLess(off, 1.6)
+        self.assertGreater(last, 5.5)       # what the map showed before
+        self.assertLess(step, 0.8)          # 0.45 km of flight per step and a little easing
+
+    def test_wrong_heading_is_noticed(self):
+        off, last, step, ok = self.fly(900, 60, 150)
+        self.assertFalse(ok)
+        self.assertAlmostEqual(off, last, delta=0.05)   # the readings as they are
+
+    def test_stopping(self):
+        off, _, _, _ = self.fly(600, 200, 200, stop=60)
+        self.assertLess(off, 1.8)
+
+    def test_no_speed_no_guess(self):
+        got = self.js("(()=>{const u=surfUnit([-702,-141,-702]),f={u,t:10};let S=surfTrack(null,B,f,{gs:900,h:0},10);S=surfTrack(S,B,f,null,11);return [S.ok,surfTo(B,S.u,u).km]})()")
+        self.assertEqual(got, [False, 0])
+
     def test_day_and_night(self):
         day = self.js("surfSun(B,surfUnit(%s),%d)" % (json.dumps(AT_1703[2]), AT_1703[0]))
         night = self.js("surfSun(B,surfUnit(%s),%d)" % (json.dumps(AT_1833[2]), AT_1833[0]))

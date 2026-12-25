@@ -115,6 +115,23 @@ class StateTests(unittest.TestCase):
         self.s.feed(notif("Minor Injury Detected - Right Arm - Tier 3 Injury"), 2)
         self.assertEqual(self.s.state()["injuries"], {"ll": "mod", "ra": "min"})
 
+    def test_med_bed_clears_what_it_treated(self):
+        # LIVE 5.0.205 (2026-12-25), a Galaxy's own bed
+        def bed(who, **on):
+            parts = " ".join(f"{p}: {str(on.get(p, False)).lower()}" for p in ("head", "torso", "leftArm", "rightArm", "leftLeg", "rightLeg"))
+            return (TS + f"[Notice] <MED BED HEAL> Actor: {who} (Non-Authoritative CLIENT: {who}) | [CEntityComponentMedBed::HandleComponentEvent:1101] "
+                    "| -> Perform surgery event Success, med bed name: Bed_Single_Medical_Ship_NoCanister_T3_Vehicle_Template-000, "
+                    f"vehicle name: @vehicle_NameRSI_Galaxy, {parts} [Team_ActorFeatures][Actor]")
+        self.s.feed(self.attach("cds_armor_light_arms_01_03_01", "Armor_Arms"), 1)
+        self.s.feed(notif("Minor Injury Detected - Left arm - Tier 3 Treatment Required"), 2)
+        self.s.feed(notif("Severe Injury Detected - Right Leg - Tier 1 Treatment Required"), 2)
+        self.s.feed(bed("SomeoneElse", leftArm=True), 3)
+        self.assertEqual(self.s.state()["injuries"], {"la": "min", "rl": "sev"})
+        self.s.feed(bed("TestPilot", leftArm=True), 4)
+        self.assertEqual(self.s.state()["injuries"], {"rl": "sev"})
+        self.s.feed(notif("Minor Injury Detected - Left arm - Tier 3 Treatment Required"), 5)
+        self.assertEqual(self.s.state()["injuries"], {"la": "min", "rl": "sev"})
+
     def corpse(self, cls, id_="1013422307631"):
         return (TS + "[Notice] <Adding non kept item [CSCActorCorpseUtils::PopulateItemPortForItemRecoveryEntitlement]> "
                 f"Item '{cls}_{id_} - Class({cls}) - Context(Streamable Runtime-spawned) - Socpak()', Recorded data is: "

@@ -66,7 +66,7 @@ import sc_tlm_stats
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.24"
+CSR_VERSION = "2.0.0-beta.25"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1812,26 +1812,53 @@ _CHANNEL_DIRS = {}
 #: telemetry index entries no session claimed. Filled by the page build.
 _TLM_UNMATCHED: list = []
 
-#: surface places from every archived session, {grid: {name or code: [x, y, z, kind, named]}}.
-#: Filled by the page build, merged with the live log for the slate's SURFACE map.
+#: surface places from the archive, {channel: {grid: {name or code: [x, y, z, kind, named]}}}. By channel: the same
+#: spot had another name on the PTU and the Tech Preview. Filled by the page build, merged with the live log for the slate's SURFACE map.
 _SURFACE: dict = {}
 
 
 def merge_surface(*sources):
-    """One {grid: {key: point}} from several. Later sources win on the same key."""
+    """One {grid: {key: point}} from several, oldest first. Later sources win on the same key, and on the same spot:
+    a patch can rename a place."""
     out = {}
     for src in sources:
         for grid, pts in (src or {}).items():
             if isinstance(pts, dict):
-                out.setdefault(grid, {}).update(pts)
+                g = out.setdefault(grid, {})
+                for k, p in pts.items():
+                    g.pop(k, None)      # the newest sighting goes last
+                    g[k] = p
+    for grid, g in out.items():
+        kept, spots = {}, {}
+        for k in reversed(g):
+            p = g[k]
+            if isinstance(p, (list, tuple)) and len(p) >= 5 and p[4]:
+                near = spots.setdefault(p[3], [])
+                if any(abs(p[0] - q[0]) < 300 and abs(p[1] - q[1]) < 300 and abs(p[2] - q[2]) < 300 for q in near):
+                    continue
+                near.append(p)
+            kept[k] = p
+        out[grid] = dict(reversed(kept.items()))
     return out
 
 
+def surface_by_channel(sessions):
+    """{channel: surface places of its sessions, the latest names}"""
+    by = {}
+    for s in sessions:
+        if s.get("surface"):
+            by.setdefault(s.get("channel") or "LIVE", []).append(s)
+    first = lambda s: str((s.get("fp") or ("",))[0] or "") if isinstance(s.get("fp"), (list, tuple)) else ""
+    return {c: merge_surface(*(s["surface"] for s in sorted(ss, key=first))) for c, ss in by.items()}
+
+
 def surface_payload(log_surface=None, sv=None):
-    """The slate's surface places: archive plus the live log, coordinates rounded to 100 m.
+    """The slate's surface places: the archive of the channel being played plus the live log, rounded to 100 m.
     `grids` is left out when the page already has revision `sv`."""
     grids = {}
-    for grid, pts in merge_surface(_SURFACE, log_surface).items():
+    now = tlm_channel_now()
+    chan = CHANNEL_ALIAS.get(now[0], now[0]) if now else "LIVE"
+    for grid, pts in merge_surface(_SURFACE.get(chan), log_surface).items():
         grids[grid] = {k: [int(round(p[0], -2)), int(round(p[1], -2)), int(round(p[2], -2)), p[3], 1 if p[4] else 0]
                        for k, p in pts.items()
                        if isinstance(p, (list, tuple)) and len(p) >= 5}
@@ -6930,7 +6957,7 @@ def build_from_sessions(sessions, fresh_profile=False):
     """Bucket already-scanned sessions by their stored channel → per-channel
     datasets. Sessions come from the archive (accumulated) + this run's scan."""
     global _TLM_UNMATCHED, _SURFACE
-    _SURFACE = merge_surface(*(s.get("surface") for s in sessions))
+    _SURFACE = surface_by_channel(sessions)
     # copies carry `_tlm`, the archive's own dicts stay as they are. Telemetry never
     # fails the page: a bad index leaves the cards out.
     try:

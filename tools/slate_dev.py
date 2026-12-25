@@ -127,7 +127,7 @@ def main():
         play["ev"] = play["ev"][-50:]
         return unflatten(play["flat"]), list(play["ev"])
     scanned = [sc_stats.scan_log(f) for g in a.scan for f in sorted(glob.glob(g))]
-    sc_stats._SURFACE = sc_stats.merge_surface(*(x.get("surface") for x in scanned))
+    sc_stats._SURFACE = sc_stats.surface_by_channel(scanned)
     tail = sc_livelog.LiveTail(lambda: a.log, lambda c: sc_stats.place_name(c)[0]) if a.log else None
 
     held = {"name": a.frame}

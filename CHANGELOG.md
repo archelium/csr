@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-four 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-five 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -128,6 +128,15 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.25] — 2026-12-26
+
+### Changed
+- **Your marker on the Nyx I map moves smoothly while you fly.** Speed and heading fill the seconds between two position readings.
+
+### Fixed
+- **Injuries treated in a med bed** stayed on your figure.
+- **Places on the Nyx I map with old names.** Places from PTU and Tech Preview logs were mixed in, many spots had two names.
 
 ## [2.0.0-beta.24] — 2026-12-25
 

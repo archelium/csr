@@ -87,8 +87,34 @@ class ScanTests(unittest.TestCase):
                 p.start()
                 self.addCleanup(p.stop)
             sc_stats.build_from_sessions([a, b])
-            self.assertEqual(sorted(sc_stats._SURFACE["nyx1"]), ["Under Gap", "cluster_ht_a_meteorite_probe_m_066"])
-            self.assertIn("stanton1", sc_stats._SURFACE)
+            self.assertEqual(sorted(sc_stats._SURFACE["LIVE"]["nyx1"]), ["Under Gap", "cluster_ht_a_meteorite_probe_m_066"])
+            self.assertIn("stanton1", sc_stats._SURFACE["LIVE"])
+
+
+class ChannelTests(unittest.TestCase):
+    """the PTU and the Tech Preview had other names for the same spots"""
+    def s(self, chan, at, **pts):
+        return {"channel": chan, "fp": [at], "surface": {"nyx1": {k.replace("_", " "): v for k, v in pts.items()}}}
+
+    def test_channels_stay_apart(self):
+        got = sc_stats.surface_by_channel([self.s("TP", "2026-10", New_Haven=[0, 0, 9, "habitation", True]),
+                                           self.s("LIVE", "2026-12", Stone_Landings=[0, 0, 9, "habitation", True])])
+        self.assertEqual({c: list(g["nyx1"]) for c, g in got.items()}, {"TP": ["New Haven"], "LIVE": ["Stone Landings"]})
+
+    def test_a_renamed_place_keeps_the_latest_name(self):
+        new, old = self.s("LIVE", "2027-01", B=[100, 0, 9, "science", True]), self.s("LIVE", "2026-12", A=[0, 0, 9, "science", True],
+                          C=[0, 0, 9, "xs", True], D=[5000, 0, 9, "science", True])
+        self.assertEqual(sorted(sc_stats.surface_by_channel([new, old])["LIVE"]["nyx1"]), ["B", "C", "D"])
+
+    def test_unnamed_spots_side_by_side_stay(self):
+        a = self.s("LIVE", "2026-12", m1=[0, 0, 9, "meteorite", False], m2=[50, 0, 9, "meteorite", False])
+        self.assertEqual(len(sc_stats.surface_by_channel([a])["LIVE"]["nyx1"]), 2)
+
+    def test_hotfix_uses_live_and_ptu_its_own(self):
+        with mock.patch.object(sc_stats, "_SURFACE", {"LIVE": {"nyx1": {"L": [0, 0, 9, "xs", True]}}, "PTU": {"nyx1": {"P": [0, 0, 9, "xs", True]}}}):
+            for now, want in ((("HOTFIX", ""), "L"), (("PTU", ""), "P"), (None, "L")):
+                with mock.patch.object(sc_stats, "tlm_channel_now", lambda now=now: now):
+                    self.assertEqual(list(sc_stats.surface_payload()["grids"]["nyx1"]), [want])
 
 
 class LogStateTests(unittest.TestCase):
@@ -111,8 +137,9 @@ class PayloadTests(unittest.TestCase):
         state = log.state()
         state["loadout"] = {}
         for target, attr, val in ((sc_livelog, "get_state", lambda *a, **k: json.loads(json.dumps(state))),
-                                  (sc_stats, "_SURFACE", {"nyx1": {"Under Gap": [-6164, 656490, -754321,
-                                                                                 "compound", True]}}),
+                                  (sc_stats, "tlm_channel_now", lambda: ("LIVE", "x")),
+                                  (sc_stats, "_SURFACE", {"LIVE": {"nyx1": {"Under Gap": [-6164, 656490, -754321, "compound", True]}},
+                                                          "TP": {"nyx1": {"Old Name": [1, 2, 3, "compound", True]}}}),
                                   (sc_stats, "_slate_last_ship", lambda snap: None)):
             p = mock.patch.object(target, attr, val)
             p.start()
