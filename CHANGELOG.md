@@ -133,6 +133,10 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   CSR reads the shard's and the server's players, your video memory and where you are in the system. The numbers
   show with their age in the PERFORMANCE popup. YOU moves to the exact spot on the map and your next jump starts there. The game sends neither anywhere.
 
+### Changed
+- **The DEAD card knows a backspace.** KILLED BY reads THE BACKSPACE KEY. A guess from the way you died, the game
+  doesn't say.
+
 ### Fixed
 - **The PERFORMANCE popup** no longer moves right after it opens.
 

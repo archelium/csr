@@ -214,6 +214,16 @@ class LifeTests(K2Tests):
         self.assertEqual(got, [["ok", "dead", "dead", "dead", "resp"], ["ok", "dead", "down", "down"],
                                ["ok", "ok", "down", "down", "dead"]])
 
+    def test_backspace_is_named(self):
+        run = self.RUN.replace("o.push(S.st)", "o.push(S.self?'self':S.st)")
+        got = self.js(run + "return [run([{now:0},{now:1,hp:0,fight:true},{now:2,hp:0},{now:3.1,hp:0},{now:20,vit:false,hp:null},{now:25,hp:100}]),"
+                      "run([{now:0},{now:1,hp:0,dead:true},{now:3.5,hp:0}]),"               # the log's notice in the same poll
+                      "run([{now:0},{now:1,hp:0},{now:1.2,hp:0,dead:true,ev:true},{now:9,hp:0}]),"    # ACTOR_DEAD: killed
+                      "run([{now:0,fight:true},{now:1,hp:0},{now:9,hp:0}]),"
+                      "run([{now:0,hp:60},{now:1,hp:0},{now:9,hp:0,dead:true},{now:19,hp:0}])]")      # wounded, downed, dead
+        self.assertEqual(got, [["ok", "dead", "dead", "self", "self", "resp"], ["ok", "dead", "self"],
+                               ["ok", "dead", "dead", "dead"], ["ok", "dead", "dead"], ["ok", "down", "dead", "dead"]])
+
     def test_no_false_alarms(self):
         got = self.js(self.RUN + "return [run([{now:0,hp:0},{now:1,hp:0},{now:2,hp:100}]),"           # loading in at 0
                       "run([{now:0},{now:1,live:false,hp:0},{now:2,vit:false,hp:null},{now:9,vit:false,hp:null},{now:12}]),"  # stream drop, no vitals

@@ -182,7 +182,18 @@ function k2Gun(w) { return !w ? null : !w[2] ? 'down' : !w[3] ? 'wait' : 'ready'
    health above 0 was seen alive, so loading in at 0 is no downing. Health back for 2 s while downed is a revive: straight to ok.
    Health back or ACTOR_RESPAWN while dead is a respawn. An actor block gone 5 s while downed is a death. */
 const K2_GONE_S = 5;
-function k2Life(S, i) {
+/* a death of your own making: straight from 90 % or more to 0, out of a fight, and the game's own ACTOR_DEAD never came
+   (both recorded backspaces). i adds {ev: ACTOR_DEAD itself, fight}. A guess, S.self says so 2 s after the death. */
+function k2Self(S, i, was) {
+  /* the fight of the step before: the drop to 0 is damage too */
+  if (S.st !== 'dead') { S.own = false; S.fight = !!i.fight; }
+  else if (was !== 'dead') S.own = was !== 'down' && S.hp >= 90 && !i.ev && !S.fight && !i.down;
+  else if (i.ev || i.down) S.own = false;
+  S.self = !!S.own && i.now - S.deadAt >= 2;
+  return S;
+}
+function k2Life(S, i) { const was = S ? S.st : 'ok'; return k2Self(k2LifeOf(S, i), i, was) }
+function k2LifeOf(S, i) {
   S = S || {st: 'ok', t0: i.now, alive: false, downAt: null, deadAt: null, goneAt: null};
   const go = (st) => { S.st = st; S.t0 = i.now; if (st === 'down') S.downAt = i.now; if (st === 'dead') S.deadAt = i.now;
     S.guess = false; if (st === 'ok' || st === 'resp') { S.alive = false; S.downAt = st === 'ok' ? null : S.downAt } return S };
@@ -937,7 +948,7 @@ function k2FigSlot(slot){const MS=figMeshes(),M=MS[0];slot.classList.add('k2figs
 /* ---------- downed, dead, respawn ---------- */
 const LIFE={S:null,st:'ok',seen:null,hist:null,ev:{},before:null,lost:null,settle:null,tap:false,f0:0,el:null,G:null,fr:null};
 function k2LifeEvents(evs){const fresh=LIFE.seen==null;LIFE.seen=LIFE.seen||new Set();(evs||[]).forEach(e=>{const k=e.t+'|'+e.type;if(LIFE.seen.has(k))return;LIFE.seen.add(k);const t=String(e.type||'');
- if(fresh){LIFE.hist=t.indexOf('DOWNED')>=0?'down':t.indexOf('RESPAWN')>=0?null:t.indexOf('DEAD')>=0?'dead':LIFE.hist;return}if(t.indexOf('DOWNED')>=0)LIFE.ev.down=1;else if(t.indexOf('RESPAWN')>=0)LIFE.ev.resp=1;else if(t.indexOf('DEAD')>=0)LIFE.ev.dead=1})}
+ if(fresh){LIFE.hist=t.indexOf('DOWNED')>=0?'down':t.indexOf('RESPAWN')>=0?null:t.indexOf('DEAD')>=0?'dead':LIFE.hist;return}if(t.indexOf('DOWNED')>=0)LIFE.ev.down=1;else if(t.indexOf('RESPAWN')>=0)LIFE.ev.resp=1;else if(t.indexOf('DEAD')>=0)LIFE.ev.dead=LIFE.ev.own=1})}
 {const c0=countEvents;countEvents=function(evs){k2LifeEvents(evs);return c0(evs)}}
 const k2Down=()=>LIFE.st==='down'||LIFE.st==='dead';
 function k2LifeStep(){const v=VIT(),now=Date.now()/1000,prev=LIFE.st,lo=(MODEL.log||{}).loadout||{},n=Object.keys(lo).length;
@@ -947,7 +958,7 @@ function k2LifeStep(){const v=VIT(),now=Date.now()/1000,prev=LIFE.st,lo=(MODEL.l
  if(LIFE.hist&&MODEL.live){if(vit&&isNaN(v.hp)||!vit&&LIFE.hist==='dead')LIFE.ev[LIFE.hist]=1;LIFE.hist=null}
  /* the game logs the emergency services notice at every death, its ACTOR_DEAD event is often missing */
  const da=(MODEL.log||{}).dead_at||0;if(LIFE.da==null)LIFE.da=da;else if(da!==LIFE.da){LIFE.da=da;if(da&&(LIFE.st==='down'||vit&&isNaN(v.hp)))LIFE.ev.dead=1}
- LIFE.S=k2Life(LIFE.S,{now,live:!!MODEL.live,vit,hp:vit?(isNaN(v.hp)?0:v.hp):null,down:!!LIFE.ev.down,dead:!!LIFE.ev.dead,resp:!!LIFE.ev.resp});LIFE.ev={};
+ LIFE.S=k2Life(LIFE.S,{now,live:!!MODEL.live,vit,hp:vit?(isNaN(v.hp)?0:v.hp):null,down:!!LIFE.ev.down,dead:!!LIFE.ev.dead,resp:!!LIFE.ev.resp,ev:!!LIFE.ev.own,fight:!!combat});LIFE.ev={};
  let st=LIFE.S.st;if(st==='ok'&&n)LIFE.before=Object.assign({},lo);
  if(st==='resp'){if(st!==prev){LIFE.settle={j:'',at:now};LIFE.lost=null;LIFE.tap=false}const j=JSON.stringify(Object.keys(lo).filter(k2GearSlot).sort().map(k=>[k,lo[k]]));
   if(j!==LIFE.settle.j)LIFE.settle={j,at:now};else if(n&&LIFE.lost==null&&now-LIFE.settle.at>=3&&now-LIFE.S.t0>=12){LIFE.lost=k2Lost(LIFE.before,lo);LIFE.lostAt=now}
@@ -968,9 +979,9 @@ function k2LifeInfo(){const st=LIFE.st;let el=LIFE.el;const host=k2LifeHost();
   ${mem.length?`<div class="row"><span class="lab">PARTY</span><span class="val">${mem.slice(0,4).map(esc).join(' · ')}</span></div>`:''}
   <div class="row"><span class="lab">HEALTH · HEART</span><span class="val s"><b style="color:#ff5468">0%</b> · —</span></div>`;
  else if(st==='dead'){const d=(lg.deaths||[]).slice(-1)[0],kill=d&&d.killer&&Math.abs(now-d.t)<600?d.killer:null;
-  h=`<div class="big">DEAD</div><div class="two"><div class="row"><span class="lab">KILLED BY</span><span class="val s">${esc(kill||'NOT LOGGED')}</span></div>${S.downAt!=null&&S.deadAt-S.downAt>=2?`<div class="row"><span class="lab">DOWN FOR</span><span class="val s">${fmt(S.deadAt-S.downAt)}</span></div>`:''}</div>
-  <div class="row"><span class="lab">WHERE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
-  <div class="row"><span class="lab">DEATHS THIS SESSION</span><span class="val s">${Math.max(1,SESS.dead)}</span></div>`}
+  h=`<div class="big">DEAD</div><div class="two"><div class="row"><span class="lab">KILLED BY</span><span class="val s">${esc(kill||(S.self?'THE BACKSPACE KEY':'NOT LOGGED'))}</span></div>${S.downAt!=null&&S.deadAt-S.downAt>=2?`<div class="row"><span class="lab">DOWN FOR</span><span class="val s">${fmt(S.deadAt-S.downAt)}</span></div>`:''}</div>
+  <div class="two" style="grid-template-columns:minmax(0,1fr) max-content"><div class="row"><span class="lab">WHERE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
+  <div class="row"><span class="lab">SESSION DEATHS</span><span class="val s">${Math.max(1,SESS.dead)}</span></div></div>`}
  else{const L=LIFE.lost;h=`<div class="hd"><span class="big">BACK</span><span class="hint">TAP TO CLOSE</span></div>
   <div class="row"><span class="lab">WHERE YOU ARE</span><span class="val">${esc(place)}</span>${zn?`<span class="sub">${esc(zn)}</span>`:''}</div>
   ${L==null?'<div class="row"><span class="lab">GEAR</span><span class="val s" style="color:var(--dim)">CHECKING GEAR</span></div>':L.length?`<div class="row"><span class="lab">NOT IN YOUR LOADOUT NOW</span><span class="val s lost">${L.map(x=>esc(itemName(x[1]))).join(' · ')}</span></div>`:'<div class="row"><span class="lab">GEAR</span><span class="val s">GEAR COMPLETE</span></div>'}`}
