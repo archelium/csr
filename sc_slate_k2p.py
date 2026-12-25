@@ -118,6 +118,7 @@ K2P_CSS = r"""
 #k2netpop .sv b{display:block;font-size:19px;line-height:22px;letter-spacing:.04em;color:var(--hi);white-space:nowrap;overflow:hidden}
 #k2netpop .sv i{display:block;font-style:normal;font-size:12px;line-height:16px;letter-spacing:.1em;color:var(--c)}
 #k2netpop .sv small{display:block;margin-top:3px;font-size:10px;line-height:14px;letter-spacing:.04em;color:var(--mute);overflow-wrap:anywhere}
+#app .threat #k2afk{margin-left:auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;box-sizing:border-box;border:1px solid #5bd1e6;background:#5bd1e6;color:#04121a;font-size:11px;font-weight:700;letter-spacing:.08em;flex:none;cursor:pointer}#app .threat #k2afk.bad{background:#ffb347;border-color:#ffb347}#app .threat #k2afk+#k2net{margin-left:6px}
 #k2netpop .af{display:flex;align-items:center;gap:10px;margin-top:8px}
 #k2netpop .af button{flex:none;width:112px;min-height:40px;font:inherit;font-size:12px;letter-spacing:.08em;background:#0a222c;border:1px solid #2b6b80;color:var(--c);cursor:pointer}
 #k2netpop .af button.on{background:#5bd1e6;border-color:#5bd1e6;color:#04121a;font-weight:700}
@@ -243,6 +244,12 @@ setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,
 function afkRow(){const A=MODEL.afk;if(!A)return '';
  const t=!A.on||!A.err?'':A.err==='ACTIONS_OFF'?'TURN ON GAME TELEMETRY ACTIONS IN THE GAME':'NOT TAKEN BY THE GAME · RETRYING';
  return `<div class="af"><button type="button" data-afk="1" class="${A.on?'on':''}">ANTI-AFK ${A.on?'ON':'OFF'}</button>${t?`<span class="bad">${t}</span>`:''}</div>`}
+/* AFK in the top bar while the switch is on, amber when the game refuses. A tap opens the popup */
+function afkLight(){const n=$('#k2net'),A=MODEL.afk,on=!!(n&&A&&A.on);let b=$('#k2afk');
+ if(!on||(b&&b.nextElementSibling!==n)){if(b)b.remove();b=null}if(!on)return;
+ if(!b){b=document.createElement('span');b.id='k2afk';b.textContent='AFK';b.onclick=e=>{e.stopPropagation();n.click()};n.parentNode.insertBefore(b,n)}
+ b.className=A.err?'bad':''}
+setInterval(afkLight,250);
 /* the popup is redrawn while open, a click could miss its button: react to the touch itself */
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#k2netpop [data-afk]');if(!b||!MODEL.afk)return;e.preventDefault();const on=!MODEL.afk.on;
  fetch(api('/api/telemetry/afk'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({on})}).then(r=>r.json()).then(r=>{if(r.ok){MODEL.afk=r.afk;k2NetPop()}else toast('i-bell','tip','ANTI-AFK NOT SAVED',true)}).catch(()=>toast('i-bell','tip','ANTI-AFK NOT SAVED',true))},true);
