@@ -2851,7 +2851,7 @@ function drawMap(){
 document.addEventListener('click',e=>{
  const sb=e.target.closest('.mapp .sysbtn'); if(sb){MAPF.manual=true;mapView=sb.dataset.sysn;localAnchor=null;if(mapMode==='surf'&&!surfOK(mapView))mapMode='sys';drawMap();phoneRender();return}
  const sp=e.target.closest('.mapp [data-surfp], .phmap [data-surfp]'); if(sp&&!sp.closest('.zclone')){MAPF.manual=true;localAnchor=sp.dataset.surfp;mapMode='surf';drawMap();phoneRender();return}
- const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;mapMode='loc';drawMap();phoneRender();return}
+ const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;/* a planet with a surface map opens that */mapMode=surfOK(mapView)&&surfBody(mapView)===localAnchor?'surf':'loc';drawMap();phoneRender();return}
  const pm=e.target.closest('.phmhead button[data-z]'); if(pm){MAPF.manual=true;mapMode=pm.dataset.z;drawMap();phoneRender();return}
  if(e.target.closest('.phexp')){phMapBig=!phMapBig;phoneRender();return}
  const mb=e.target.closest('.mapp .mapmodes button'); if(mb){MAPF.manual=true;mapMode=mb.dataset.z;setTimeout(drawMap,0)}

@@ -127,6 +127,12 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Changed
+- **Tapping Nyx I on the map** opens its SURFACE map. It opened LOCAL, which has next to nothing there.
+- **SURFACE map while you're elsewhere** lists what is on Nyx I by kind. It asked for `r_displayinfo 4` before.
+
 ## [2.0.0-beta.23] — 2026-12-25
 
 ### Added

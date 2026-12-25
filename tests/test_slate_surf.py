@@ -68,6 +68,7 @@ class PageTests(unittest.TestCase):
         self.assertEqual(h.count('data-z="surf" hidden'), 2)
         self.assertEqual(h.count("function drawSurface("), 1)
         self.assertEqual(h.count("function surfOK("), 1)
+        self.assertIn("surfBody(mapView)===localAnchor?'surf':'loc'", h)
 
 
 if __name__ == "__main__":

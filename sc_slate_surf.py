@@ -83,7 +83,7 @@ function drawSurface(s){const pn=surfBody(s);if(!pn||!surfOK(s))return '';
  const P=(v,km,b)=>near?[cx+Math.sin(b*SRAD)*km/SFR*R,cy-Math.cos(b*SRAD)*km/SFR*R]:[cx+surfDot(v,A.e)*R,cy-surfDot(v,A.n)*R];
  let o=`<defs><radialGradient id="sfg" cx=".42" cy=".36"><stop offset="0" stop-color="#1d4050"/><stop offset=".7" stop-color="#0d232d"/><stop offset="1" stop-color="#06121a"/></radialGradient><radialGradient id="sfc" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="120"><stop offset="0" stop-color="#5bd1e6" stop-opacity=".34"/><stop offset="1" stop-color="#5bd1e6" stop-opacity="0"/></radialGradient><clipPath id="sfd"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath></defs>`;
  const tab=(m,x,l,on)=>`<text data-sfv="${m}" x="${x}" y="15" font-size="11" letter-spacing=".1em" text-anchor="middle" fill="${on?'#eafcff':'#5f8a96'}" style="cursor:pointer${on?';text-decoration:underline':''}">${l}</text>`;
- o+=(Y?tab('near',190,'AROUND YOU',near):'')+tab('globe',near||Y?410:300,'WHOLE PLANET',!near)+(near?'':tab('far',458,SFFAR?'NEAR SIDE':'FAR SIDE',false).replace('y="15"','y="408"'));
+ o+=(Y?tab('near',190,'AROUND YOU',near):'')+tab('globe',Y?410:190,'WHOLE PLANET',!near)+(near?'':tab('far',458,SFFAR?'NEAR SIDE':'FAR SIDE',false).replace('y="15"','y="408"'));
  o+=`<circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#sfg)" stroke="#2f7f95" stroke-width="1.2"/>`;
  const ll=(lo,la)=>[Math.cos(la*SRAD)*Math.cos(lo*SRAD),Math.cos(la*SRAD)*Math.sin(lo*SRAD),Math.sin(la*SRAD)];
  const line=pp=>{let d='',on=false;for(const v of pp){const q=near?surfTo(B,u,v):null;if(near?q.km>SFR*1.15:surfDot(v,u)<=0){on=false;continue}const[x,y]=P(v,q&&q.km,q&&q.b);d+=(on?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);on=true}return d};
@@ -110,7 +110,10 @@ function drawSurface(s){const pn=surfBody(s);if(!pn||!surfOK(s))return '';
  if(you){const old=Y.age>120;o+=`<g transform="translate(${cx} ${cy})">${old?'':'<circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".4"><animate attributeName="r" values="8;22;8" dur="2.4s" repeatCount="indefinite"/></circle>'}<path d="M0 -11L7.5 8L0 4L-7.5 8Z" transform="rotate(${(HDG||0).toFixed(0)})" fill="${old?'#ffb347':'#eafcff'}" stroke="${old?'#7a5320':'#5bd1e6'}" stroke-width="1.5"/></g><text x="${cx}" y="${cy+26}" font-size="12" fill="${old?'#ffb347':'#eafcff'}" text-anchor="middle" paint-order="stroke" stroke="#0c2029" stroke-width="3">YOU</text>`}
  return o}
 function surfAge(a){return a<90?'JUST NOW':a<5400?Math.round(a/60)+' MIN AGO':Math.round(a/3600)+' H AGO'}
-function surfSide(s){const pn=surfBody(s),B=SURF_SUN[pn],Y=surfYou(s);if(!Y)return '<div class="dh">SURFACE</div><div class="dr mute">NO POSITION</div><div class="sfage">NEEDS r_displayinfo 4</div>';
+function surfSide(s){const pn=surfBody(s),B=SURF_SUN[pn],Y=surfYou(s);if(!Y){/* only looking: what is there by kind. On the planet without a reading: what it takes */
+  const on=HERE.sys===s&&HERE.name===pn,P=surfPts(pn).filter(p=>p[5]&&p[4]!=='sector'),n={};P.forEach(p=>n[p[4]]=(n[p[4]]||0)+1);
+  return `<div class="dh">${esc(pn.toUpperCase())} · ${P.length} PLACES</div>`+Object.keys(n).sort((a,b)=>n[b]-n[a]).map(k=>`<div class="dr"><span class="sw" style="background:${sfCol(k)}"></span>${esc((SKIND[k]||[0,k.toUpperCase()])[1])}<b>${n[k]}</b></div>`).join('')
+   +(on?'<div class="sfage old" style="margin-top:auto">NO POSITION</div><div class="sfage">NEEDS r_displayinfo 4</div>':`<div class="sfage" style="margin-top:auto">YOU ARE NOT ON ${esc(pn.toUpperCase())}</div>`)}
  const L=surfList(s,Y.u).filter(p=>p.ok),pc=L.filter(p=>p.k!=='sector'),reg=L.find(p=>p.k==='sector'),ms=MISSIONS.filter(m=>m.surf&&m.surf.pn===pn).slice(0,3);
  const arr=p=>`<i class="sfa" style="background:${sfCol(p.k)};transform:rotate(${(p.b-(HDG||0)).toFixed(0)}deg)"></i>`,km=p=>(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km';
  const row=p=>`<div class="dr sfr">${arr(p)}<span>${esc(p.n)}</span><b>${km(p)}</b></div>`;
