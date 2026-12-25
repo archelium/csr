@@ -12,9 +12,17 @@ identification and informational purposes only, under nominative fair use. All
 ship names, artwork, and game data belong to their respective owners and are shown
 for **non-commercial, informational** use.
 
-CSR is provided free of charge. It does not modify the game, interact with game
-servers, or provide any in-game advantage — it only reads log files the game has
-already written to your disk.
+CSR is provided free of charge.
+
+## What CSR does with the game
+- **It reads** the log files the game writes, and the game's own telemetry stream on your PC. With the screen
+  reader on, it also reads text off the game's window. It does not read the game's memory.
+- **It does not change the game's files.** The one exception is a line in `user.cfg`, only when you click
+  **Enable**. A copy is kept first.
+- **It sends commands to the game** when you press a key in Kestrel. They go through the game's telemetry
+  interface and only work while **Game Telemetry Actions** is on in the game's options.
+- **Anti-AFK and auto-ping send commands by themselves.** Both are off until you turn them on. CIG's terms for
+  telemetry tools do not allow automatic commands. Using them is at your own risk.
 
 ## No warranty
 CSR is provided **"as is", without warranty of any kind**, express or implied.
