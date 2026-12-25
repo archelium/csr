@@ -2062,15 +2062,17 @@ function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODE
  const V=netVerdict(N,netUsual());NETBAD=V&&V.cls==='bad'?NETBAD+1:0;
  if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
 function netUsual(){return NETH.length<20?null:median(NETH.map(n=>n.ping).filter(v=>v!=null))}
+/* the server's two words, from the game or read off the join popup (sc_screen) */
+const shardName=()=>{const n=(MODEL.net||{}).name||((MODEL.log||{}).server||{}).name;return n?String(n).replace(/_/g,' ').toUpperCase():null};
 function netPanel(){const el=$('#netPanel');if(!el)return;const N=MODEL.net;
  if(!N){el.innerHTML=`<div class="ph">PERFORMANCE</div><div class="unit">${MODEL.live?'ENABLE GAME TELEMETRY DEBUG INFO IN GAME OPTIONS':'STANDBY · NO GAME LINK'}</div>`;return}
- const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard;
+ const SV=(MODEL.log||{}).server||{},shard=N.shard||SV.shard,sname=shardName();
  const V=netVerdict(N,netUsual())||{cls:'',txt:'NO LINK DATA',link:'ok',srv:'ok'},f=(v,d=0)=>v==null?'—':v.toFixed(d),mb=v=>v==null?'—':(v/1e6).toFixed(1);
  const cell=(l,v,u,c)=>`<div class="ek"><span class="unit">${l}</span><b class="${c||''}">${v}<small>${u}</small></b></div>`;
  const P=NETH.map(n=>n.ping).filter(v=>v!=null),hi=Math.max(100,...P)*1.1,W=300,H=34,pts=P.map((v,i)=>`${(W-(P.length-1-i)*(W/299)).toFixed(1)},${(H-v/hi*H).toFixed(1)}`).join(' ');
  el.innerHTML=`<div class="ph">PERFORMANCE</div><div class="envv ${V.cls}">${V.txt}</div>
   <div class="netg">${cell('PING',f(N.ping),' ms',V.link)}${cell('LOST',f(N.loss,1),' %',N.loss>=5?'bad':N.loss>=1?'warn':'ok')}${cell('SERVER',f(N.sfps),' FPS',V.srv)}${cell('YOUR GAME',f(N.fps),' FPS')}${cell('DOWN / UP',mb(N.down)+' / '+mb(N.up),' Mbit/s')}${cell('CPU / GPU',f(N.cpu)+' / '+f(N.gpu),' ms')}</div>
-  <div class="netg nets">${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
+  <div class="netg nets">${sname?cell('SERVER NAME',esc(sname),''):''}${cell('SHARD',shard?esc(shard):'—','')}${cell('SERVER IP',SV.addr?esc(SV.addr)+(SV.port?':'+esc(SV.port):''):'—','')}</div>
   ${P.length>2?`<div class="netp"><span class="unit">PING · 5 MIN</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="#5bd1e6" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg><span class="unit">${Math.round(Math.min(...P))} – ${Math.round(Math.max(...P))} ms</span></div>`:''}`}
 function envData(){const e=MODEL.env,v=MODEL.vitals,F=MODEL.flight;return {air:e.breathable==null?'—':e.breathable===false?'no air':'breathable',breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:v.pressure,grav:v.gravity==null?null:v.gravity,rad:e.rad==null?null:e.rad,dens:F.density==null?null:F.density}}
 function envVerdict(E){const R=suitRating(true);
@@ -3486,7 +3488,7 @@ function netInfo(dbg) {
           down: w ? n(w.bits_per_second_in) || 0 : null, up: w ? n(w.bits_per_second_out) || 0 : null,
           sfps: s ? n(s.fps) || 0 : null, hitch: s ? n(s.hitch_count) || 0 : null,
           fps: n(dbg.fps), cpu: n(dbg.main_thread_ms), gpu: n(dbg.gpu_ms), vram: n(m.used_mb), vramMax: n(m.budget_mb),
-          shard: dbg.shard_id || null};
+          shard: dbg.shard_id || null, name: dbg.shard_name || null};
 }
 /* usual: your normal ping this session (median), so a far server isn't a fault */
 function netVerdict(N, usual) {

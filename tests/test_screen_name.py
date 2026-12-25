@@ -1,0 +1,117 @@
+"""Trial: the server name read off the join popup."""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import sc_livelog  # noqa: E402
+import sc_screen as s  # noqa: E402
+import sc_stats  # noqa: E402
+
+QUIT = "<2026-12-24T16:31:09.674Z> [Notice] <[EALobby] EALobbyQuit> [EALobby][CEALobby::RequestQuitLobby] x Requesting QuitLobby"
+JOIN = ("<2026-12-24T16:31:17.976Z> [Notice] <Join PU> address[136.0.0.62] port[64363] "
+        "shard[pub_use1b_13459838_130] locationId[-28] [Team_GameServices][GIM][Matchmaking]")
+
+
+class Eye:
+    ready = True
+    closed = 0
+
+    def __init__(self, *pages):
+        self.pages, self.grow = list(pages), []
+
+    def read(self, w, h, raw, grow=1):
+        self.grow.append((w, h, grow))
+        return self.pages.pop(0)
+
+    def close(self):
+        Eye.closed += 1
+
+
+class NameTests(unittest.TestCase):
+    def test_name(self):
+        L = lambda *t: [(x, [0, 0, 1, 1]) for x in t]
+        self.assertEqual(s.name_in(L("GAME SERVER QUEUE", "Connecting to responsive_vacuum.")), "responsive_vacuum")
+        self.assertEqual(s.name_in(L("Connecting to Observative sysadmin,")), "observative_sysadmin")
+        for bad in ("Connecting to resp", "Connecting to re _v", "Your current position in the queue is 362.", ""):
+            self.assertIsNone(s.name_in(L(bad)), bad)
+
+    def test_look(self):
+        win, pic = lambda: (100, 50, 2560, 1440), lambda *a: b"\x20" * (a[4] * a[5] * 4)
+        shots = []
+        shot = lambda *a: shots.append(a) or pic(*a)
+        eye = Eye([("GAME SERVER QUEUE", [510, 284, 165, 16])], [("Connecting to responsive_vacuum.", [0, 0, 9, 9])])
+        self.assertEqual(s.look(eye, win, shot), ("name", "responsive_vacuum"))
+        self.assertEqual(shots[0], (100, 50, 2560, 1440, 1280, 720))
+        x, y, w, h = shots[1][:4]
+        self.assertTrue(100 < x < 1120 and 50 < y < 650 and x + w <= 2660 and y + h <= 1490)
+        self.assertEqual(eye.grow[1][2], 2)
+        self.assertEqual(s.look(Eye([("MENU", [0, 0, 1, 1])]), win, pic)[0], "none")
+        self.assertEqual(s.look(Eye(), lambda: None, None)[0], "away")
+        self.assertEqual(s.look(Eye(), win, lambda *a: bytes(a[4] * a[5] * 4))[0], "black")
+
+
+class ReaderTests(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.path = os.path.join(self.dir, "n.json")
+
+    def run_join(self, looks, on=True):
+        """The menu's lobby is left at 100, the join comes after the last look."""
+        st = {"joining": 100, "server": None}
+        looks, said, Eye.closed = list(looks), [], 0
+
+        def look(eye):
+            r = looks.pop(0)
+            if not looks:
+                st.update(joining=None, server={"shard": "pub_a_1", "t": 110})
+            return r
+        r = s.Reader(lambda: on, lambda: st, s.Names(self.path), said.append, Eye, look, lambda x: None, lambda: 101)
+        return r.step(), r, said
+
+    def test_most_read_name_wins_and_is_kept(self):
+        did, r, said = self.run_join([("none", None), ("name", "a_b"), ("name", "good_name"), ("blur", None), ("name", "good_name")])
+        self.assertTrue(did)
+        self.assertEqual(s.Names(self.path).map, {"pub_a_1": "good_name"})
+        self.assertIn("2 of 3", said[-1])
+        self.assertEqual(Eye.closed, 1)
+        self.assertFalse(r.step())              # the same join isn't read twice
+
+    def test_nothing_read(self):
+        _, r, said = self.run_join([("black", None), ("away", None)])
+        self.assertEqual(r.names.map, {})
+        self.assertIn("not read", said[-1])
+
+    def test_off_never_looks(self):
+        did, r, said = self.run_join([("name", "a_b")], on=False)
+        self.assertFalse(did)
+        self.assertEqual((said, Eye.closed), ([], 0))
+
+    def test_broken_file(self):
+        with open(self.path, "w") as fh:
+            fh.write("[1")
+        self.assertEqual(s.Names(self.path).map, {})
+
+
+class WiringTests(unittest.TestCase):
+    def test_log_marks_the_join(self):
+        st = sc_livelog.LogState()
+        self.assertIsNone(st.state()["joining"])
+        st.feed(QUIT)
+        self.assertTrue(st.state()["joining"])
+        st.feed(JOIN)
+        self.assertIsNone(st.state()["joining"])
+        self.assertEqual(st.state()["server"]["shard"], "pub_use1b_13459838_130")
+
+    def test_off_by_default(self):
+        self.assertIs(sc_stats.TLM_DEFAULTS["read_name"], False)
+        self.assertEqual(sc_stats.validate_tlm_settings({"read_name": True}), (True, {"read_name": True}))
+        self.assertFalse(sc_stats.validate_tlm_settings({"read_name": 1})[0])
+
+
+if __name__ == "__main__":
+    unittest.main()

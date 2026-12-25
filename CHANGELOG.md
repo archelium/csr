@@ -124,6 +124,11 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 
 ## [Unreleased]
 
+### Added
+- **Server name (trial).** CSR can read the two-word server name off the join popup, like RESPONSIVE VACUUM.
+  Off by default, in Backup & Transfer → Telemetry. It shows in Kestrel's PERFORMANCE popup and on SYS.
+  A short popup or exclusive fullscreen can make it miss.
+
 ### Changed
 - **The connection popup is called PERFORMANCE.** GPU TIME replaces VIDEO MEMORY. The game leaves video
   memory empty.

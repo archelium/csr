@@ -195,7 +195,7 @@ class LogState:
                     "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
-                    "surface": {}, "server": None}
+                    "surface": {}, "server": None, "joining": None}
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
         self._port_item = {}      # port -> item id on it
@@ -241,14 +241,17 @@ class LogState:
                           "near": len(self._near)},
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
-                "server": dict(s["server"]) if s["server"] else None,
+                "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
     def feed(self, line, t=None):
         if t is None:
             t = line_time(line) or time.time()
         s = self._st
+        if "EALobbyQuit>" in line:      # leaving the menu's lobby: the region list and the join popup are next
+            s["joining"] = t
         if "<Join PU>" in line:
+            s["joining"] = None
             self._joined(line, t)
             return
         if "cause=" in line and "remoteAddr=<local>" not in line:

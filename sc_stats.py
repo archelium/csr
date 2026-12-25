@@ -57,6 +57,7 @@ import sc_livelog
 import sc_slate
 import sc_slate_ships
 import sc_slate_meshes
+import sc_screen
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
@@ -685,7 +686,7 @@ def updates_state():
 
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
-                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None}
+                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
 TLM_GROUP_NAMES = [g for g, _ in sc_telemetry.GROUPS] + ["other"]
@@ -716,11 +717,11 @@ def save_tlm_settings(changes):
 
 def validate_tlm_settings(body):
     """(True, cleaned) for a settings POST body, (False, error message) otherwise.
-    Only record, detail, keep_days, max_mb, groups and phone are taken. Other keys are dropped."""
+    Only record, detail, keep_days, max_mb, groups, phone and read_name are taken. Other keys are dropped."""
     if not isinstance(body, dict):
         return False, "Bad request."
     out = {}
-    for key in ("record", "phone"):
+    for key in ("record", "phone", "read_name"):
         if key in body:
             if not isinstance(body[key], bool):
                 return False, f"{key} must be true or false."
@@ -1154,6 +1155,21 @@ def _slate_gun_names(snapshot, items=()):
     return out
 
 
+_SHARD_NAMES = None         # sc_screen.Names once the trial reader runs
+
+
+def start_name_reader():
+    """The trial that reads the server's name off the join popup. Idle while the setting is off."""
+    global _SHARD_NAMES
+    if os.name != "nt" or _SHARD_NAMES is not None:
+        return
+    _SHARD_NAMES = sc_screen.Names(os.path.join(app_dir(), "csr_shard_names.json"))
+    r = sc_screen.Reader(lambda: bool(tlm_settings().get("read_name")),
+                         lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
+                         _SHARD_NAMES, cok)
+    threading.Thread(target=r.run, name="shard-name", daemon=True).start()
+
+
 def live_payload(live, sv=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1161,6 +1177,9 @@ def live_payload(live, sv=None):
     data = dict(live())
     try:
         data["log"] = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+        srv = data["log"].get("server")
+        if srv and _SHARD_NAMES:
+            srv["name"] = _SHARD_NAMES.map.get(srv.get("shard"))
     except Exception:
         data["log"] = None
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
@@ -10437,6 +10456,9 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
             <button class="mbtn ghost tlmbtn" id="tlmNewLink" style="margin-top:8px">New link</button>
             <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div></div></div>
       </div>
+      <div class="tlmrow"><label for="tlmReadName">Read the server name off the join popup (trial)</label>
+        <input type="checkbox" id="tlmReadName"></div>
+      <div class="tlmrow tlmhint">CSR looks at the game window from the menu until you join. Pictures are never saved or sent.</div>
       <div class="tlmerr" id="tlmErr"></div>
       <div class="dmnote">Detail and group changes apply to the next recording.</div>
     </div>
@@ -14265,6 +14287,7 @@ function tlmRender(st){
     };
   });
   $('#tlmPhone').checked=!!s.phone;
+  $('#tlmReadName').checked=!!s.read_name;
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';
@@ -14298,6 +14321,7 @@ $('#tlmDetail').onchange=e=>tlmSave({detail:e.target.value});
 $('#tlmKeep').onchange=e=>tlmSave({keep_days:e.target.value===''?null:+e.target.value});
 $('#tlmMax').onchange=e=>tlmSave({max_mb:e.target.value===''?null:+e.target.value});
 $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});
+$('#tlmReadName').onchange=e=>tlmSave({read_name:e.target.checked});
 $('#tlmNewLink').onclick=()=>{
   tlmErr('');
   tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not save.'); tlmLoad(); })
@@ -15121,6 +15145,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         if err:
             cerr(err)
 
+    start_name_reader()
     csr_banner()
     # scanning runs in the BACKGROUND so the browser can open onto the animated
     # loading terminal immediately, instead of waiting for the scan to finish.
