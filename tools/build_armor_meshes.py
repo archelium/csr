@@ -3,7 +3,8 @@
   py -3 tools/build_armor_meshes.py [--dcb D:/SC-Extract/dcb] [--human D:/SC-Extract/human/Data] [--only CLASS,...]
 
 Reads the armor item records (converted Game2.dcb), takes the worn male model of each, and builds it in the
-same pose, place and scale as tools/build_figure_meshes.py: metres, body part in the top 4 bits of x.
+same pose, place and scale as tools/build_figure_meshes.py: metres, body part in the top 4 bits of x,
+arm bone and weight in the top 4 bits of y and z.
 Colour variants share a model. Writes sc_armor_meshes.bin (sc_slate_meshes format), its index has one entry
 per item class. Finished models are kept in --work, a second run only builds what is missing.
 Needs extracts of Objects/Characters/Human (male_v7, backpack). Developer tool, not part of the app."""
@@ -103,7 +104,7 @@ def build_pack(src, full, a, mount, cell):
     return blob if sc_slate_meshes.roundtrip_ok(blob) else None
 
 
-def build(src, a, joints, cell):
+def build(src, a, joints, cell, skel):
     gl = fig.convert(a.converter, src, a.human, a.work)
     if not gl:
         return None
@@ -112,8 +113,9 @@ def build(src, a, joints, cell):
         return None             # no skeleton: a rigid piece, placed by its attach point
     fig.arms_down(pos, armw, joints)
     fig.legs_apart(pos, parts, joints)
-    cp, cpt, ct = fig.cluster(pos, parts, tris, cell)
-    blob = gzip.compress(fig.pack(cp, cpt, ct), 9)
+    arms = fig.arm_weights(gl, skel)
+    cp, cpt, ct, cw = fig.cluster(pos, parts, tris, cell, arms)
+    blob = gzip.compress(fig.pack(cp, cpt, ct, cw), 9)
     return blob if sc_slate_meshes.roundtrip_ok(blob) else None
 
 
@@ -134,6 +136,7 @@ def main():
         models = {c: models[c] for c in a.only.lower().split(",") if c in models}
     body = fig.convert(a.converter, fig.find(os.path.join(a.human, "Objects/Characters/Human/male_v7"), fig.BODY), a.human, a.work)
     joints = fig.load(body)[4]
+    skel = fig.chr_bones(os.path.join(a.human, fig.SKELETON))
     # packs hang where the reference core carries them, "mounts" has the other cores' difference
     ref = bind(fig.convert(a.converter, source(a.human, REF_CORE), a.human, a.work), "backpack_attach_1_override")
     mount = ref
@@ -142,14 +145,14 @@ def main():
     k, m = (int(x) for x in a.part.split("/"))
     todo = [p for i, p in enumerate(todo) if i % m == k]
     for n, path in enumerate(todo, 1):
-        out = os.path.join(a.work, re.sub(r"[^a-z0-9]+", "_", path) + "_%d.gz" % round(a.cell * 10000))
+        out = os.path.join(a.work, re.sub(r"[^a-z0-9]+", "_", path) + "_%d_a.gz" % round(a.cell * 10000))
         if not os.path.isfile(out):
             src = source(a.human, path)
             blob = None
             try:
                 full = os.path.join(a.human, path)
                 blob = None if not src else build_pack(src, full, a, mount, a.cell) if "/backpack/" in path \
-                    else build(src, a, joints, a.cell)
+                    else build(src, a, joints, a.cell, skel)
             except (ValueError, KeyError, IndexError, struct.error, OSError) as e:
                 print("failed", path, type(e).__name__, e, flush=True)
             if blob is None:

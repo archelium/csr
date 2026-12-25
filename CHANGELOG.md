@@ -127,6 +127,18 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Added
+- **Your 3D figure holds what you hold.** 538 guns, tools, knives and pens with the game's own models, on MAIN and YOU.
+  The multi-tool shows the head you fitted. Drinks, boxes and grenades are not shown. The game doesn't log a dropped
+  gun, the figure keeps it until you take the next item.
+
+### Changed
+- **WEAPONS on the BODY card** always has the same four rows, one line each. Drawing a gun no longer moves the cards
+  below it.
+- The exe is about 9 MB bigger.
+
 ## [2.0.0-beta.23] — 2026-12-25
 
 ### Added

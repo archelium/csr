@@ -15,6 +15,7 @@ import sys
 FILE = "sc_ship_meshes.bin"
 FIGURE_FILE = "sc_figure_meshes.bin"  # tools/build_figure_meshes.py: figure_l / figure_m / figure_h
 ARMOR_FILE = "sc_armor_meshes.bin"  # tools/build_armor_meshes.py: one mesh per armor piece, by item class
+HAND_FILE = "sc_hand_meshes.bin"  # tools/build_hand_meshes.py: hand_<model> and hand_meta (JSON), held items
 MAGIC, BLOB = b"CSRM", b"KHM1"
 VERSION = 1
 
@@ -93,7 +94,7 @@ def _index(p):
 
 
 def mesh_gz(cls, path=None):
-    """The gzip blob for a class (case-insensitive), or None. figure_* come from the figure file,
+    """The gzip blob for a class (case-insensitive), or None. figure_* come from the figure file, hand_* from the hand file,
     everything else from the ship file, then the armor file."""
     if not cls:
         return None
@@ -102,6 +103,8 @@ def mesh_gz(cls, path=None):
         files = [path]
     elif key.startswith("figure_"):
         files = [_path(FIGURE_FILE)]
+    elif key.startswith("hand_"):
+        files = [_path(HAND_FILE)]
     else:
         files = [_path(FILE), _path(ARMOR_FILE)]
     for p in files:
