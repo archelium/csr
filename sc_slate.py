@@ -2803,10 +2803,10 @@ function pplShips(){const e=$('#pplShips');if(!e)return;const G=MODEL.log||{},K=
  partyCards();namesSeen()}
 /* party from the log's party notices: names, leader, how many members are streamed in near you (no positions) */
 function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.leader,me=G.me;
- PARTY=M.map(x=>({n:x,lead:x===ld}));PARTYNEAR=M.length?(P.near||0):0;
+ PARTY=M.map(x=>({n:x,lead:x===ld}));PARTYNEAR=P.near||0;const more=Math.max(0,PARTYNEAR-M.length);
  const meLead=ld&&me&&ld.toLowerCase()===me.toLowerCase();
- const head=`<div class="ph">PARTY${M.length?' · '+(M.length+1):''}<span class="r" style="color:var(--g)">${PARTYNEAR?PARTYNEAR+' near you':''}</span></div>`;
- const body=M.length||meLead?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+
+ const head=`<div class="ph">PARTY${M.length?' · '+(M.length+1+more)+(more?'+':''):''}<span class="r" style="color:var(--g)">${PARTYNEAR?PARTYNEAR+' near you':''}</span></div>`;
+ const body=M.length||meLead||P.in?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+(more||!M.length&&!meLead?`<div class="row"><span class="dot c"></span>${more?more+' more':'Members'}<span class="r">name not logged</span></div>`:'')+
   `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div><div class="row unit">Who is near isn't logged, only how many.</div>`:'<div class="row unit">NO PARTY</div>';
  for(const id of ['pplParty','navParty']){const x=$('#'+id);if(x)x.innerHTML=head+body}}
 /* other players' names: only the log's Vehicle Destroyed lines name them */

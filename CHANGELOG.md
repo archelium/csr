@@ -125,6 +125,12 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **Joined parties showed NO PARTY.** The log names nobody who is already in a party. Kestrel now lists who invited you
+  and how many more are near you.
+
 ## [2.0.0-beta.21] — 2026-12-25
 
 ### Added

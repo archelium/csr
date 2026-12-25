@@ -658,7 +658,7 @@ function k2Suit(){const sp=document.querySelector('.suitpanel');if(!sp)return;le
  if(K2.last.sbdl!==bh){K2.last.sbdl=bh;F.bdl.innerHTML=bh}
  const m=typeof PM==='function'?PM():null,mob=m&&m.obj&&m.obj.length?curObj(m):null,d=m?mDist(m):null,Pp=(MODEL.log||{}).party||{},mem=Pp.members||[];
  const mh=`<div class="k2s">${k2lab('i-contract','MISSION')}<span class="ch"><span class="k2v${m?'':' wr'}">${m?esc(m.title):'NO ACTIVE CONTRACTS'}</span>${d!=null?`<span class="k2v" style="color:var(--dim)">${d} Gm</span>`:''}</span></div>${mob?`<div class="k2vt" style="padding-left:20px">${esc(String(mob[0]||''))}</div>`:''}
-  <div class="k2s">${k2lab('i-party','PARTY')}<span class="ch">${mem.length?mem.slice(0,3).map(n=>`<span class="k2v">${esc(n)}</span>`).join('')+(mem.length>3?`<span class="k2v">+${mem.length-3}</span>`:'')+(Pp.near?`<span class="k2v" style="color:#5be69a">${Pp.near} near you</span>`:''):'<span class="k2v" style="color:var(--dim)">NO PARTY</span>'}</span></div>`;
+  <div class="k2s">${k2lab('i-party','PARTY')}<span class="ch">${mem.length||Pp.in?(mem.length?'':'<span class="k2v">IN A PARTY</span>')+mem.slice(0,3).map(n=>`<span class="k2v">${esc(n)}</span>`).join('')+(mem.length>3?`<span class="k2v">+${mem.length-3}</span>`:'')+(Pp.near?`<span class="k2v" style="color:#5be69a">${Pp.near} near you</span>`:''):'<span class="k2v" style="color:var(--dim)">NO PARTY</span>'}</span></div>`;
  if(K2.last.smsn!==mh){K2.last.smsn=mh;F.msn.innerHTML=mh}
  k2set(F.uec,MODEL.wallet==null?'—':k2fmt(MODEL.wallet))}
 
