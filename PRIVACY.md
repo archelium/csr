@@ -23,6 +23,8 @@ has no account, login, server, database, analytics, or telemetry.
   while the game is in front. The whole window from the menu until you join, then its top right
   corner every 2 seconds. Pictures stay in memory and are never saved or sent. Only the server
   name is kept, in `csr_shard_names.json`.
+- **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
+  what you typed. It isn't kept.
 - **Warning sounds** are made on your PC, the words by Windows' own voice, and kept in
   `CSR-data\sounds`. Nothing is sent out for them.
 

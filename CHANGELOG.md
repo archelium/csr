@@ -131,6 +131,9 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - **Player count and exact position (trial, same switch).** Type `r_displayinfo 4` for a few seconds. CSR reads the
   shard's and the server's players and where you are in the system. The count shows with its age, YOU moves to the
   exact spot on the map and your next jump starts there. The game sends neither anywhere.
+- **Anti-AFK,** a switch in the PERFORMANCE popup, off by default. After 5 minutes away it opens mobiGlas, then
+  switches the starmap every 4 minutes. The game drops you after 15. It needs Game Telemetry Actions. CIG doesn't allow
+  automatic commands.
 
 ### Changed
 - **The connection popup is called PERFORMANCE.** GPU TIME replaces VIDEO MEMORY. The game leaves video

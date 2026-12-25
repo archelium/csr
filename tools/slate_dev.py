@@ -131,6 +131,7 @@ def main():
     tail = sc_livelog.LiveTail(lambda: a.log, lambda c: sc_stats.place_name(c)[0]) if a.log else None
 
     held = {"name": a.frame}
+    afk = {"on": False, "away": 0, "after": 300, "n": 0, "err": "", "ago": None}
 
     def live():
         if held["name"]:
@@ -172,6 +173,7 @@ def main():
                 data["gear"] = sc_stats._slate_gear(data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))
                 data["seatShip"] = sc_stats._slate_seat_ship(data.get("snapshot"))
+                data["afk"] = afk
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
@@ -204,6 +206,11 @@ def main():
                 n = int(self.headers.get("Content-Length") or 0)
                 print("sound", self.rfile.read(min(n, 1024)), flush=True)
                 self._send(200, '{"ok": true, "status": "OK"}')
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/afk":     # the switch only, nothing is pressed
+                n = int(self.headers.get("Content-Length") or 0)
+                afk["on"] = bool(json.loads(self.rfile.read(min(n, 1024)) or b"{}").get("on"))
+                self._send(200, json.dumps({"ok": True, "afk": afk}))
                 return
             if urllib.parse.urlsplit(self.path).path != "/api/telemetry/action":
                 self._send(404, "{}")

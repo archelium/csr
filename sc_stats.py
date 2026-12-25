@@ -51,6 +51,7 @@ import webbrowser
 from collections import defaultdict, Counter, deque
 from datetime import datetime, timedelta, timezone
 
+import sc_afk
 import sc_names
 import sc_qr
 import sc_livelog
@@ -686,7 +687,7 @@ def updates_state():
 
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
-                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False}
+                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False, "anti_afk": False}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
 TLM_GROUP_NAMES = [g for g, _ in sc_telemetry.GROUPS] + ["other"]
@@ -717,11 +718,11 @@ def save_tlm_settings(changes):
 
 def validate_tlm_settings(body):
     """(True, cleaned) for a settings POST body, (False, error message) otherwise.
-    Only record, detail, keep_days, max_mb, groups, phone and read_name are taken. Other keys are dropped."""
+    Only record, detail, keep_days, max_mb, groups, phone, read_name and anti_afk are taken. Other keys are dropped."""
     if not isinstance(body, dict):
         return False, "Bad request."
     out = {}
-    for key in ("record", "phone", "read_name"):
+    for key in ("record", "phone", "read_name", "anti_afk"):
         if key in body:
             if not isinstance(body[key], bool):
                 return False, f"{key} must be true or false."
@@ -892,13 +893,14 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
             self._send(403, json.dumps({"ok": False, "status": "FORBIDDEN", "message": ""}))
             return
-        self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound") else slate_action(body)))
+        self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
+                                   else set_anti_afk(body) if parts.path.endswith("/afk") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1172,6 +1174,31 @@ def start_name_reader():
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
 
 
+_AFK = None                 # sc_afk.Keeper once CSR serves
+
+
+def start_anti_afk(live):
+    """The anti-AFK timer. Idle while the setting is off."""
+    global _AFK
+    if os.name != "nt" or _AFK is not None:
+        return
+
+    def server():
+        st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+        return None if st.get("joining") else st.get("server")
+    _AFK = sc_afk.Keeper(lambda: bool(tlm_settings().get("anti_afk")), server,
+                         lambda: (live() or {}).get("snapshot"), lambda act: slate_action({"action": act}))
+    threading.Thread(target=_AFK.run, name="anti-afk", daemon=True).start()
+
+
+def set_anti_afk(body):
+    """{"on": bool} from Kestrel. {"ok", "afk"}."""
+    on = body.get("on") if isinstance(body, dict) else None
+    if not isinstance(on, bool) or _AFK is None or save_tlm_settings({"anti_afk": on}) is None:
+        return {"ok": False}
+    return {"ok": True, "afk": _AFK.status()}
+
+
 def live_payload(live, sv=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1192,6 +1219,7 @@ def live_payload(live, sv=None):
         data["log"] = None
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
+    data["afk"] = _AFK.status() if _AFK else None
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"))
@@ -15154,6 +15182,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             cerr(err)
 
     start_name_reader()
+    start_anti_afk(recorder.live)
     csr_banner()
     # scanning runs in the BACKGROUND so the browser can open onto the animated
     # loading terminal immediately, instead of waiting for the scan to finish.
@@ -15568,6 +15597,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                                            default=str))
             elif p == "/api/telemetry/sound":
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
+            elif p == "/api/telemetry/afk":
+                self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
             elif p == "/api/telemetry/action":
                 self._send(200, json.dumps(slate_action(_read_action_body(self))))
             elif p == "/api/telemetry/enable":
