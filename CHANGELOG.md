@@ -142,6 +142,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
   back to you 8 seconds after the last touch.
 
 ### Changed
+- **New warning sounds and a spoken voice.** PULL UP, SINK RATE, missile, critical alert and invites. MASTER WARNING has its
+  own horn and says what failed, it repeats until you tap the screen. Same voice on every PC.
 - **SYSTEMS card names what broke:** POWER PLANT FAILURE, NO THRUST. It said 5 DOWN.
 - **Alert wording.** Failed systems read FAILURE, hull and shields show FAILURE IN or DEPLETED IN with the seconds, a broken-off
   jump reads QT INTERRUPTED.
