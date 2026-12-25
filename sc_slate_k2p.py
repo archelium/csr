@@ -250,7 +250,8 @@ function afkLight(){const n=$('#k2net'),A=MODEL.afk,on=!!(n&&A&&A.on);let b=$('#
  if(!on||(b&&b.nextElementSibling!==n)){if(b)b.remove();b=null}if(!on)return;
  if(!b){b=document.createElement('span');b.id='k2afk';b.textContent='AFK';b.onclick=e=>{e.stopPropagation();n.click()};n.parentNode.insertBefore(b,n)}
  b.className=A.err?'bad':''}
-setInterval(afkLight,250);
+/* the top bar is rebuilt over and over: put the light back in the same go, the air band lines up on it */
+{const t0=threat;threat=function(){t0();afkLight()}}
 /* the popup is redrawn while open, a click could miss its button: react to the touch itself */
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#k2netpop [data-afk]');if(!b||!MODEL.afk)return;e.preventDefault();const on=!MODEL.afk.on;
  fetch(api('/api/telemetry/afk'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({on})}).then(r=>r.json()).then(r=>{if(r.ok){MODEL.afk=r.afk;k2NetPop()}else toast('i-bell','tip','ANTI-AFK NOT SAVED',true)}).catch(()=>toast('i-bell','tip','ANTI-AFK NOT SAVED',true))},true);
