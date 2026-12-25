@@ -14,7 +14,7 @@ import zlib
 RATE = 22050
 PACK = "sc_sounds.bin"
 CUES = ("pull", "sink", "misl", "alarm", "ready", "share", "w_power", "w_thrust", "w_hull")
-VERSION = "4"               # new sounds need a new number, the files are kept
+VERSION = "5"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()
@@ -108,6 +108,27 @@ def cue_file(cue, folder):
         return path
 
 
+def volume_file(cue, folder, vol):
+    """The cue at vol percent for playing on the PC, winsound has no volume. One file per cue, for the last volume."""
+    src = cue_file(cue, folder)
+    if vol >= 100:
+        return src
+    path = os.path.join(folder, "sounds", "%s-pc.wav" % cue)
+    with _LOCK:
+        if _PC_VOL.get(cue) != (vol, src) or not os.path.exists(path):
+            with wave.open(src, "rb") as w:
+                a = array.array("h", w.readframes(w.getnframes()))
+            k = (vol / 100) ** 2        # the same curve as on the page
+            with open(path + ".part", "wb") as fh:
+                fh.write(wav(array.array("h", (int(v * k) for v in a))))
+            os.replace(path + ".part", path)
+            _PC_VOL[cue] = (vol, src)
+    return path
+
+
+_PC_VOL = {}
+
+
 def cue_bytes(cue, folder):
     try:
         path = cue_file(cue, folder)
@@ -120,7 +141,7 @@ def cue_bytes(cue, folder):
 
 
 def play(body, folder):
-    """Play a cue on the PC: {"cue": name}, "stop" ends the one playing. {"ok", "status"}."""
+    """Play a cue on the PC: {"cue": name, "vol": 10-100}, "stop" ends the one playing. {"ok", "status"}."""
     cue = body.get("cue") if isinstance(body, dict) else None
     if cue != "stop" and cue not in CUES:
         return {"ok": False, "status": "NOT_ALLOWED"}
@@ -137,7 +158,10 @@ def play(body, folder):
             if now - _LAST[0] < PLAY_GAP_S:
                 return {"ok": False, "status": "RATE_LIMITED"}
             _LAST[0] = now
-            winsound.PlaySound(cue_file(cue, folder), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            vol = body.get("vol")
+            vol = max(10, min(100, vol)) if isinstance(vol, int) and not isinstance(vol, bool) else 100
+            winsound.PlaySound(None, 0)     # the file may be playing, Windows keeps it open
+            winsound.PlaySound(volume_file(cue, folder, vol), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         except (RuntimeError, OSError):
             return {"ok": False, "status": "NO_SOUND"}
     return {"ok": True, "status": "OK"}

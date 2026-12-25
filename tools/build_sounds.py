@@ -9,6 +9,7 @@ import array
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import zlib
@@ -43,6 +44,32 @@ def edges(s, ms=6):
     return [v * min(1, i / n, (len(s) - 1 - i) / n) for i, v in enumerate(s)]
 
 
+# loudness of the finished cues in LUFS: act now, look, gentle. 'ready' stays as sc_sound makes it (-21)
+LUFS = {'pull': -16, 'misl': -16, 'w_power': -16, 'w_thrust': -16, 'w_hull': -16, 'alarm': -18, 'sink': -18, 'share': -21}
+
+
+def pcm(s):
+    return array.array('h', (int(max(-1, min(1, v)) * 32000) for v in s))
+
+
+def lufs(s):
+    """integrated loudness, the cue repeated to 6 s"""
+    a = pcm(s)
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], capture_output=True,
+                       input=sc_sound.wav(a * max(1, 6 * R // len(a))))
+    return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', r.stderr.decode('utf-8', 'replace'))[-1])
+
+
+def normal(s, target):
+    for _ in range(4):
+        d = target - lufs(s)
+        if abs(d) < .15:
+            break
+        k = 10 ** (d / 20)
+        s = [math.tanh(v * k / .92) * .92 if abs(v * k) > .6 else v * k for v in s]
+    return s
+
+
 def gap(sec):
     return [0.0] * int(sec * R)
 
@@ -65,9 +92,11 @@ def main():
         cues['w_' + k] = klaxon + gap(.02) + say[k] + gap(.12)
     idx, body = {}, b''
     for k, s in cues.items():
-        w = zlib.compress(sc_sound.wav(array.array('h', (int(max(-1, min(1, v)) * 32000) for v in s))), 9)
+        if k in LUFS:
+            s = normal(s, LUFS[k])
+        w = zlib.compress(sc_sound.wav(pcm(s)), 9)
         idx[k] = [len(body), len(w), round(len(s) / R, 2)]; body += w
-        print('%-9s %.2f s  %d KB' % (k, len(s) / R, len(w) // 1024))
+        print('%-9s %.2f s  %d KB  %.1f LUFS  peak %.2f' % (k, len(s) / R, len(w) // 1024, lufs(s), max(map(abs, s))))
     head = json.dumps(idx, separators=(',', ':')).encode()
     with open(os.path.join(HERE, sc_sound.PACK), 'wb') as fh:
         fh.write(b'CSRS' + len(head).to_bytes(4, 'little') + head + body)

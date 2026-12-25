@@ -1,5 +1,6 @@
 """Warning sounds: the WAV files, playing on the PC, and which cue plays when."""
 import io
+import array
 import json
 import os
 import re
@@ -60,8 +61,21 @@ class SoundFileTests(unittest.TestCase):
             self.assertTrue(sc_sound.play({"cue": "stop"}, self.dir)["ok"])
             for bad in ({"cue": "x"}, {}, None, [1]):
                 self.assertEqual(sc_sound.play(bad, self.dir)["status"], "NOT_ALLOWED")
-        self.assertEqual(ws.PlaySound.call_count, 2)
+        self.assertEqual(ws.PlaySound.call_count, 3)     # what plays is stopped first, then the cue, then stop
         self.assertEqual(ws.PlaySound.call_args[0], (None, 0))
+
+
+    def test_volume_on_the_pc(self):
+        peak = lambda p: max(map(abs, array.array("h", wave.open(p).readframes(10 ** 7))))
+        full = peak(sc_sound.volume_file("pull", self.dir, 100))
+        self.assertAlmostEqual(peak(sc_sound.volume_file("pull", self.dir, 50)) / full, .25, 2)
+        self.assertAlmostEqual(peak(sc_sound.volume_file("pull", self.dir, 80)) / full, .64, 2)
+        ws = types.SimpleNamespace(PlaySound=mock.Mock(), SND_FILENAME=1, SND_ASYNC=2, SND_NODEFAULT=4)
+        with mock.patch.dict(sys.modules, winsound=ws):
+            for vol, name in ((50, "misl-pc.wav"), (100, "misl-5.wav"), ("x", "misl-5.wav"), (-4, "misl-pc.wav")):
+                sc_sound._LAST[0] = -1e9
+                self.assertTrue(sc_sound.play({"cue": "misl", "vol": vol}, self.dir)["ok"])
+                self.assertTrue(ws.PlaySound.call_args[0][0].endswith(name), vol)
 
 
 class SoundPageTests(unittest.TestCase):
