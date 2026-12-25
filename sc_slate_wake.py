@@ -65,6 +65,9 @@ WAKE_JS = "const KA_SND='data:video/mp4;base64," + WAKE_MP4 + "';" + r"""
 const WAKE_TAP='standalone' in navigator||'audioSession' in navigator;
 /* the top inset to use in fullscreen: the smallest seen, kept as text */
 function satMin(was,now){const w=was==null||was===''||!isFinite(+was)?null:+was;return w==null?now:Math.min(w,now)}
+/* Home Screen app: iPadOS counts the page without the status bar's height (938 of 970) and leaves that strip empty at the
+   bottom. The pixels missing, from the screen's shape. 0 when it's something else, like Split View. */
+function webGap(iw,ih,sw,sh){const a=Math.max(sw,sh),b=Math.min(sw,sh),full=Math.round(iw>ih?iw*b/a:iw*a/b),d=full-ih;return d>0&&d<=60?d:0}
 function wakeVideo(){const v=document.createElement('video');v.setAttribute('playsinline','');v.setAttribute('aria-hidden','true');v.disableRemotePlayback=true;v.disablePictureInPicture=true;
  v.src=KA_SND;v.addEventListener('timeupdate',()=>{if(v.currentTime>8)v.currentTime=.1});return v}
 /* ambient mixes with music from other apps */

@@ -26,6 +26,8 @@ const document={hidden:false,documentElement:{requestFullscreen(){fsCalls++;fs=t
 const nav=SAFARI?{standalone:false,audioSession:{type:'auto'}}:{};
 Object.defineProperty(globalThis,'navigator',{value:nav,configurable:true});
 const window={isSecureContext:false},matchMedia=()=>({matches:false}),localStorage={getItem:k=>store[k]??null,setItem:(k,v)=>{store[k]=v}};
+globalThis.innerWidth=1408;globalThis.innerHeight=938;
+const app={},getComputedStyle=()=>({background:'x'}),screen={width:1210,height:834},addEventListener=()=>{};document.body.style={setProperty(){}};document.documentElement.style={setProperty(){},removeProperty(){}};
 const $=()=>null,ic=()=>'',toast=(...a)=>toasts.push(a[2]);
 const setTimeout=f=>globalThis.setImmediate(f);
 const rest=async()=>{for(let i=0;i<5;i++)await new Promise(r=>setImmediate(r))};
@@ -48,6 +50,11 @@ class ScreenKeyTests(unittest.TestCase):
         r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout)
+
+    def test_home_screen_app_fills_the_screen(self):
+        r = self.run_js("out.g=[webGap(1408,938,1210,834),webGap(1408,938,834,1210),webGap(970,1376,834,1210),webGap(1408,970,1210,834),"
+                        "webGap(700,938,1210,834),webGap(1408,838,1210,834)]")
+        self.assertEqual(r["g"], [32, 32, 31, 0, 0, 0])      # iPad M4 11 inch: across, upright, full already, Split View, Safari
 
     def test_page_stays_put_when_ipados_shows_its_bar(self):
         r = self.run_js("""const st={};document.documentElement.style={setProperty(k,v){st[k]=v},removeProperty(k){delete st[k]}};

@@ -13,6 +13,7 @@ import json
 
 import sc_slate_k2
 import sc_slate_k2p
+import sc_slate_share
 import sc_slate_snd
 import sc_slate_wake
 
@@ -1109,7 +1110,7 @@ main{overflow-x:hidden}
 .bell.scr.wait .led{background:#ffb347!important;box-shadow:0 0 6px #ffb347!important}
 .bell.scr.on{color:var(--g)}.bell.scr.on .led{background:var(--g);box-shadow:0 0 6px var(--g)}
 /* Home Screen app with a translucent status bar: keep clear of the notch and home bar */
-@supports (margin:env(safe-area-inset-top)){#app{margin:var(--sat,env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+@supports (margin:env(safe-area-inset-top)){#app{margin:var(--sat,env(safe-area-inset-top)) env(safe-area-inset-right) var(--sab,env(safe-area-inset-bottom)) env(safe-area-inset-left);bottom:calc(-1*var(--gap,0px))}}
 /* ===== session tiles ===== */
 .stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #app:not(.phone) .stiles.sessgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
@@ -2349,6 +2350,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){if(SCR.vid
 /* iPadOS lays its close button over a fullscreen page for 4 s after every touch and pushes the page down for it.
    The page can't stop the button. It keeps the smallest top inset it has seen in fullscreen and stays where it is. */
 const SAT={el:null};
+/* no black bars: the bezel runs to the screen's edges behind the clock and the home bar */
+function edgeFill(){const s=getComputedStyle(app),b=document.body.style,r=document.documentElement;b.setProperty('background',s.background,'important');
+ const g=STANDALONE?webGap(innerWidth,innerHeight,screen.width,screen.height):0,h=g?innerHeight+g+'px':'';
+ if(STANDALONE){r.style.setProperty('--gap',g+'px');r.style.setProperty('--sab','8px')}r.style.height=b.height=h}
+if(WAKE_TAP){edgeFill();addEventListener('resize',edgeFill);setTimeout(edgeFill,1500)}
 function satKeep(){if(!SAT.el)return;const k='csr.sat.'+innerWidth+'x'+innerHeight,r=document.documentElement.style;
  if(!fsEl()){r.removeProperty('--sat');return}
  let m=null;try{m=localStorage.getItem(k)}catch(x){}const h=SAT.el.offsetHeight;if(!h)return;     // not in place yet
@@ -3041,8 +3047,8 @@ function applyModel(){const M=MODEL,f=M.flight;
  {const now=Date.now();needs.length=0;
   (G.asks||[]).forEach(a=>{const key=a.t+'|'+a.kind+'|'+(a.who||'')+'|'+(a.what||''),age=now-a.t*1000;
    if(!NTYPE[a.kind]||(a.open?age>30*60000:age>2*60000))return;
-   needs.push({id:key,type:a.kind,who:a.who||'',what:a.what||'',t:new Date(a.t*1000).toTimeString().slice(0,5),done:!a.open?'answered':DISMISS.has(key)?'dismissed':''});
-   if(ASKSOK&&a.open&&!ASKSEEN.has(key))toast(NTYPE[a.kind][0],'',NTYPE[a.kind][1]+(a.who?' · '+a.who:'')+(a.what?' · '+a.what:''),true);ASKSEEN.add(key)});
+   needs.push({id:key,type:a.kind,who:a.who||'',what:a.kind==='contract'?shareName(a.what):a.what||'',t:new Date(a.t*1000).toTimeString().slice(0,5),done:!a.open?'answered':DISMISS.has(key)?'dismissed':''});
+   if(ASKSOK&&a.open&&!ASKSEEN.has(key)&&(phone||a.kind!=='contract'))toast(NTYPE[a.kind][0],'',NTYPE[a.kind][1]+(a.who?' · '+a.who:'')+(a.what?' · '+(a.kind==='contract'?shareName(a.what):a.what):''),true);ASKSEEN.add(key)});
   ASKSOK=true}
  MISSIONS=(G.contracts||[]).filter(c=>c.status==='active').map((c,i)=>{const inf=c.info||{};
   const ob=(c.objectives||[]).map(o=>[o.text,o.state==='complete'?2:o.state==='active'?1:0,o.state==='withdrawn'||o.state==='failed'?o.state:'',!!o.optional]);
@@ -3893,7 +3899,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">'
             '<meta name="apple-mobile-web-app-title" content="CSR Live"><meta name="theme-color" content="#050d12">'
             '<title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

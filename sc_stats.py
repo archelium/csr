@@ -1205,7 +1205,7 @@ def live_payload(live, sv=None):
     (`sv`: the surface revision the page has, see surface_payload)."""
     data = dict(live())
     try:
-        data["log"] = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+        data["log"] = sc_livelog.share_ages(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]))
         srv = data["log"].get("server")
         if srv and _SHARD_NAMES:
             srv["name"] = _SHARD_NAMES.map.get(srv.get("shard"))
