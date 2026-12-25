@@ -246,6 +246,80 @@ def pos_in(lines):
     return (pos, twin) if root or twin else None
 
 
+GROUND_NUM = re.compile(r"(?<![\d.,])([-\u2013\u2014~]*)\s?(\d{2,4})\s?['.,\u00b7]")
+GROUND_NEAR = 4                 # readings of the last seconds are one place: that far you get at 300 m/s
+GROUND_R = (900, 1300)          # km from the planet's centre: Nyx I is 1000 km, up to a high orbit
+
+
+def rows_of(lines):
+    """The reader's pieces put together by height, left to right."""
+    out = []
+    for t, (x, y, _, h) in sorted(lines, key=lambda q: q[1][1] + q[1][3] / 2):
+        mid = y + h / 2
+        if out and abs(out[-1][0] - mid) < 14:
+            out[-1][1].append((x, t))
+        else:
+            out.append((mid, [(x, t)]))
+    return [" ".join(t for _, t in sorted(r)) for _, r in out]
+
+
+def ground_in(lines):
+    """[(x, y, z)] in whole km from the planet's centre, from its own zone line ("Zone: nyx1 Pos: -704.2521km ..."): the
+    decimals flicker while you move. The other zones' numbers are far too small, only a triple as long as the planet's
+    radius counts."""
+    out = []
+    for t in rows_of(lines):
+        n = [(-1 if a else 1) * int(b) for a, b in GROUND_NUM.findall(t)]
+        for k in range(len(n) - 2):
+            if GROUND_R[0] <= sum(c * c for c in n[k:k + 3]) ** .5 <= GROUND_R[1]:
+                out.append(tuple(n[k:k + 3]))
+    return out
+
+
+def text_only(raw, w, h, cut, top=30, bottom=172, wide=920):
+    """(width, height, BGRX) of the zone lines at the top right: what is nearly white turns black, the rest white. Forests,
+    snow and tinted views behind the text go away."""
+    bottom, x0, p = min(h, max(bottom, int(h * .08 / .36))), max(0, w - wide), 12
+    look = bytes(0 if v > cut else 255 for v in range(256))
+    n = w - x0 + 2 * p
+    blank = b"\xff" * (n * 4)
+    out = [blank] * p
+    for y in range(min(top, h), bottom):
+        a = raw[(y * w + x0) * 4:(y * w + w) * 4]
+        line = bytes(map(min, a[0::4], a[1::4], a[2::4])).translate(look)
+        row = bytearray(b"\xff" * (len(line) * 4))
+        row[0::4] = row[1::4] = row[2::4] = line
+        out.append(b"\xff" * (4 * p) + bytes(row) + b"\xff" * (4 * p))
+    return n, len(out) + p, b"".join(out + [blank] * p)
+
+
+def vote_ground(seen):
+    """One place out of [(picture, (x, y, z))], or None. Two differently cleaned pictures have to agree on the numbers. A
+    minus gets lost against the background, it is never made up: a third of the readings with one is enough."""
+    best = []
+    for _, v in seen:
+        same = [(c, q) for c, q in seen if near(map(abs, v), map(abs, q), GROUND_NEAR)]
+        if len({c for c, _ in same}) > 1 and len(same) > len(best):
+            best = same
+    if not best or 2 * len(best) <= len(seen):
+        return None
+    out = []
+    for k in range(3):
+        a = sorted(abs(q[k]) for _, q in best)[len(best) // 2]
+        out.append(-a if 3 * sum(q[k] < 0 for _, q in best) >= len(best) else a)
+    return tuple(out)
+
+
+def look_ground(ocr, raw, w, h):
+    """[(picture, (x, y, z))]: what eight cleaned pictures of the zone lines say about the place on the planet."""
+    seen = []
+    for cut in (180, 190, 200, 210):
+        pic = text_only(raw, w, h, cut)
+        for grow in (2, 3):
+            seen += [(cut, v) for v in ground_in(ocr.read(*pic, grow))]
+    return seen
+
+
 def near(a, b, gm=.02):
     return all(abs(p - q) <= gm for p, q in zip(a, b))
 
@@ -310,15 +384,16 @@ class Strip:
 
 
 def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
-    """One look at the corner: ("away" | "none" | "text", [counts read], position or None, video memory or None)."""
+    """One look at the corner: ("away" | "none" | "text", [counts read], position or None, video memory or None,
+    readings of the place on the planet)."""
     win = window()
     if win is None:
-        return "away", [], None, None
+        return "away", [], None, None, None
     x, y, w, h = win
     cw, ch = int(w * POP_W), int(h * POP_H)
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
     if not any(re.search(r"shard|pop\W|fps|srv|server", t, re.I) for t, _ in ocr.read(cw, ch, raw)):
-        return "none", [], None, None
+        return "none", [], None, None, None
     lines = ocr.read(cw, ch, raw, 2)            # display text is there: once more, twice as large
     got = [pop_in(lines)]
     mid = count_row(lines, ch)
@@ -342,7 +417,8 @@ def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
         top = n.most_common(2)
         if top and top[0][1] >= 2 and (len(top) < 2 or top[0][1] > top[1][1]):
             mem = top[0][0]
-    return "text", [g for g in got if g], pos_in(lines), mem
+    pos = pos_in(lines)
+    return "text", [g for g in got if g], pos, mem, [] if pos else look_ground(ocr, raw, cw, ch)
 
 
 def agreed(looks):
@@ -391,6 +467,8 @@ class Reader:
         self.done = None            # the lobby exit already handled
         self.look_pop, self.eye, self.next = look_pop, None, 0
         self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t"}, the last reads
+        self.grounds = []
+        self.ground = None          # {"x", "y", "z" in km from the planet's centre, "t"}
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
         self.mem, self.mems = None, []      # {"used", "total" in MB, "t"}, the last reads
@@ -461,7 +539,13 @@ class Reader:
                 if not self.eye.ready:
                     self.next = self.now() + 3600
                     return self.rest()
-            what, got, pos, mem = self.look_pop(self.eye, self.strip)
+            what, got, pos, mem, *rest = self.look_pop(self.eye, self.strip)
+            if rest and rest[0]:
+                self.grounds = [q for q in self.grounds if self.now() - q[0] < 13] + [
+                    (self.now(), ((self.now(), c), v)) for c, v in rest[0]]
+                place = vote_ground([q for _, q in self.grounds])
+                if place:
+                    self.ground = dict(zip("xyz", place), t=self.now(), id=srv["shard"])
             if mem:
                 self.mems = [q for q in self.mems if self.now() - q[0] < 40]
                 if any(same_mem(q, mem) for _, q in self.mems):

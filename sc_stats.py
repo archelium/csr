@@ -1230,6 +1230,9 @@ def live_payload(live, sv=None):
             pos = _SHARD_READER and _SHARD_READER.pos
             if pos and pos["id"] == srv.get("shard") and pos["t"] >= (srv.get("t") or 0):
                 srv["pos"] = {**{k: round(pos[k], 6) for k in "xyz"}, "t": round(pos["t"], 1), "age": round(time.time() - pos["t"])}
+            gnd = _SHARD_READER and _SHARD_READER.ground
+            if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
+                srv["ground"] = {**{k: gnd[k] for k in "xyz"}, "t": round(gnd["t"], 1), "age": round(time.time() - gnd["t"])}
     except Exception:
         data["log"] = None
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())

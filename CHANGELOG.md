@@ -130,7 +130,8 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 ## [Unreleased]
 
 ### Added
-- **Turn Nyx I with your finger.** Drag the planet in WHOLE PLANET. TO YOU brings you back to the middle.
+- **Turn and zoom Nyx I.** Drag the planet in WHOLE PLANET, pinch or use the keys to zoom, also in AROUND YOU. It goes
+  back to you 8 seconds after the last touch.
 
 ### Changed
 - **PERFORMANCE names the server's region.** Asia and Australia both showed as AP. Now ASIA, AUSTRALIA, EUROPE, US EAST
@@ -138,6 +139,9 @@ re-reads every log once (a minute or so). The exe is about 60 MB with the ship a
 - **The map opens SURFACE when you arrive at Nyx I or orbit it.** It waited for a position reading before.
 - **Tapping Nyx I on the map** opens its SURFACE map. It opened LOCAL, which has next to nothing there.
 - **SURFACE map while you're elsewhere** lists what is on Nyx I by kind. It asked for `r_displayinfo 4` before.
+
+### Fixed
+- **You were missing on the SURFACE map over forests and in tinted views.** CSR couldn't read `r_displayinfo 4` there.
 
 ## [2.0.0-beta.23] — 2026-12-25
 

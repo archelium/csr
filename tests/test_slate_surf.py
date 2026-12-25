@@ -62,6 +62,20 @@ class SurfTests(unittest.TestCase):
         self.assertLess(got[2][2], 1)
         self.assertGreater(got[2][0], 0)
 
+    def test_the_planets_own_line(self):
+        got = self.js("surfGround(B,{x:-704,y:-146,z:-703})")
+        self.assertAlmostEqual(got["up"], 5.6, delta=.1)
+        self.assertLess(self.js("surfTo(B,surfGround(B,{x:-704,y:-146,z:-703}).u,surfUnit([-704.2521,-146.1492,-703.6111])).km"), 1)
+        self.assertIsNone(self.js("surfGround(B,{x:-49,y:100,z:-3})"))      # the region's line
+
+    def test_rings_and_the_way_back(self):
+        self.assertEqual(self.js("surfRings(250)"), [50, 100, 150, 200])
+        self.assertEqual(self.js("[10,40,1000].map(r=>surfRings(r).length)"), [4, 3, 4])
+        got = self.js("[0,.5,1].map(f=>surfGlide([1,0,0],[0,1,0],f))")
+        self.assertAlmostEqual(got[0][0], 1)
+        self.assertAlmostEqual(got[1][0], got[1][1])
+        self.assertAlmostEqual(got[2][1], 1)
+
     def test_only_near_the_planet(self):
         self.assertIsNone(self.js("surfFix(B,{x:6.4483,y:-3.8135,z:0},1798198422)"))     # PSS Delta
         self.assertIsNone(self.js("surfFix(B,null,1798198422)"))
