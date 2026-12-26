@@ -133,6 +133,11 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **Scrollbars in CSR's own look.** Slim and rounded, in dark and light. The gray Windows bar cut through the edge of Backup & Transfer.
+
 ## [2.0.0-beta.28] — 2026-12-27
 
 **Last update by hand.** From this version on CSR updates itself.

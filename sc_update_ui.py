@@ -49,7 +49,7 @@ UPDATE_CSS = r"""
 .un-item .uv{font-family:var(--font-mono);font-size:11px;color:var(--dim);white-space:nowrap;margin-left:7px}
 .kAdded{--kc:var(--green)}.kChanged{--kc:var(--cyan)}.kFixed{--kc:var(--amber)}
 .un-h{display:flex;align-items:baseline;gap:9px;font-size:16px;font-weight:600;margin:0;color:var(--txt)}.un-h i{font-style:normal;font-family:var(--font-mono);font-size:12px;color:var(--kc)}
-.uscroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.uscroll{overflow-y:auto}
 .ureport{display:none}.bad .ureport{display:block}.bad .unotes{display:none!important}
 .urow{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}.urow:last-child{border:0}.urow svg{width:22px;height:22px;flex:none;color:var(--c,var(--muted));margin-top:1px}
 .urow small{display:block;font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}.urow b{display:block;font-size:16px;font-weight:600}.urow p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5}

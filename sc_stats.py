@@ -8097,6 +8097,7 @@ def render_html(data):
     fonts = sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css"))
     return (HTML_TEMPLATE
             .replace("/*__FONTS__*/", fonts)
+            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
@@ -8557,6 +8558,24 @@ BOOT_TEMPLATE = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 </body></html>"""
 
 
+# One scrollbar for every box that scrolls, on the dashboard and the setup page. Don't set
+# scrollbar-width or scrollbar-color on an element: Chrome and Edge then ignore the
+# ::-webkit-scrollbar rules for it and draw the system bar. scrollbar-width:none is fine.
+# Touch-only devices keep their own overlay bars.
+SCROLL_CSS = r"""
+  :root{color-scheme:dark;--sb-thumb:var(--hover-line,#2b4056);--sb-hover:var(--dim)}
+  :root[data-theme="light"]{color-scheme:light;--sb-hover:color-mix(in srgb,var(--muted) 50%,var(--hover-line))}
+  @media (any-pointer:fine){
+    ::-webkit-scrollbar{width:12px;height:12px;background:transparent}
+    ::-webkit-scrollbar-track{background:transparent;margin:var(--sb-inset,0px)}
+    ::-webkit-scrollbar-corner{background:transparent}
+    ::-webkit-scrollbar-button{display:none}
+    ::-webkit-scrollbar-thumb{background:var(--sb-thumb) padding-box;border:3px solid transparent;border-radius:6px}
+    ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background-color:var(--sb-hover)}
+    @supports not selector(::-webkit-scrollbar){ *{scrollbar-width:thin;scrollbar-color:var(--sb-thumb) transparent} }
+  }
+"""
+
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8592,6 +8611,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --sidebar-bg:rgba(255,255,255,.72); --topbar-bg:rgba(247,250,253,.86);
     --card-shadow:0 1px 2px rgba(23,35,47,.05); --heat-rgb:13,130,150; --hud-grid:rgba(14,147,168,.06);
   }
+/*__SCROLL_CSS__*/
   *{box-sizing:border-box}
   html,body{margin:0}
   body{font-family:var(--font-display);color:var(--txt);letter-spacing:.2px;
@@ -9685,6 +9705,11 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 
 /* ---- top-right menus: layout pass ---- */
 .modal{position:relative}
+/* scrollbars: clear of the rounded corners, and inside the right padding of the long modals */
+.modal,.sidebar,.kpop,.bellmenu,.statusmenu,.upanel{--sb-inset:12px}
+@media(any-pointer:fine){
+  .modal.data,.modal.about{scrollbar-gutter:stable;padding-right:16px}
+}
 .mx{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:24px;line-height:1;
   cursor:pointer;padding:4px 8px;border-radius:8px}
 .mx:hover{color:var(--txt);background:var(--hover-tint)}
@@ -9728,6 +9753,7 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
   .onlinebar{flex-direction:column;align-items:stretch}
   .modal{padding:22px 18px 18px}
 }
+@media(max-width:640px) and (any-pointer:fine){ .modal.data{padding-right:6px} }
 /* alerts + status menus */
 .bellmenu{width:360px}
 .bm-head{padding:12px 14px}
@@ -10023,9 +10049,9 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 
 /* sidebar: scrolls inside itself when the window is short, and lists the open tab's
    groups ("On this page") in the space under the nav on long pages */
-.sidebar{overflow-y:auto;scrollbar-width:thin}
+.sidebar{overflow-x:hidden;overflow-y:auto}
 .side-toc{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-height:0;overflow-y:auto;
-  margin:16px 0 12px;padding:14px 4px 0;border-top:1px solid var(--line);scrollbar-width:thin}
+  margin:16px 0 12px;padding:14px 4px 0;border-top:1px solid var(--line)}
 .side-toc[hidden]{display:none}
 .toc-h{font-family:var(--font-mono);font-size:var(--fs-xs);letter-spacing:.12em;text-transform:uppercase;
   color:var(--dim);padding:0 10px 8px}
@@ -14659,6 +14685,7 @@ ONBOARD_TEMPLATE = r"""<!DOCTYPE html>
     --cyan:#5bd1e6;--red:#ff5468;
     --font-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
     --font-mono:'Share Tech Mono',ui-monospace,Consolas,monospace;}
+/*__SCROLL_CSS__*/
   *{box-sizing:border-box}html,body{margin:0}
   body{font-family:var(--font-display);color:var(--txt);min-height:100vh;display:flex;
     align-items:center;justify-content:center;padding:24px;background:
@@ -14759,6 +14786,7 @@ $('#pathIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#usePath').c
 def ONBOARD_HTML():
     return (ONBOARD_TEMPLATE
             .replace("/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
+            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT))
