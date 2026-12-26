@@ -461,7 +461,7 @@ K2_CSS = r"""
 #app:not(.phone) .oldyou.k2you>.youcard{display:none!important}
 #k2g{display:grid;gap:8px;container-type:inline-size}
 #k2g .gun{display:flex;align-items:center;gap:10px;margin-top:6px;padding:4px 8px;border:1px solid #173a47;background:rgba(5,20,28,.5);--gc:#5be69a}
-#k2g .gun.wait{--gc:#ffb347}#k2g .gun.down{--gc:#ff5468;background:rgba(60,8,16,.5)}
+#k2g .gun.wait{--gc:#ffb347}#k2g .gun.nav{--gc:#4f7f8e}#k2g .gun.down{--gc:#ff5468;background:rgba(60,8,16,.5)}
 #k2g .gun .gi{color:var(--gc);display:inline-flex}#k2g .gun .gi svg{width:22px;height:22px}
 #k2g .gun .gn{font-size:14px;color:var(--hi);flex:1;line-height:1.2;white-space:normal;overflow-wrap:anywhere;min-width:0}
 #k2g .gun .gn small{font-size:10px;color:var(--mute);letter-spacing:.08em}
@@ -642,7 +642,7 @@ function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||
   el=$('#k2def');el.insertAdjacentHTML('beforeend','<div class="k2shw" id="k2sh"></div>');el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._g=el.querySelector('.gg')}
  const h=MODEL.hull,lv=k2lv(h,70,35);k2gs(el._g,h,lv==='m'?'c':lv);k2set(el._f.hull,h==null?'—':Math.round(h)+'%');el._f.hull.style.color=lv==='m'?'var(--mute)':K2C[lv];
  const hk=lv==='g'||lv==='m'?'':lv;if(el._f.hl.dataset.k!==hk){el._f.hl.dataset.k=hk;el._f.hl.innerHTML=k2lab('x-hull','HULL',hk?K2C[hk]:'')}
- const w=MODEL.weapons||[];const rd=w.filter(x=>x[2]&&x[3]).length;const gh=w.length?`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:18px;color:${rd===w.length?K2C.g:rd?K2C.a:K2C.r}">${rd}/${w.length}</b>`:'';if(K2.last.guns!==gh){K2.last.guns=gh;el._f.guns.innerHTML=gh}
+ const w=MODEL.weapons||[];const rd=w.filter(x=>x[2]&&x[3]).length;const gnav=!rd&&k2M()==='NAV'&&w.some(x=>x[2]);const gh=w.length?gnav?`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:14px;color:var(--mute)">NAV</b>`:`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:18px;color:${rd===w.length?K2C.g:rd?K2C.a:K2C.r}">${rd}/${w.length}</b>`:'';if(K2.last.guns!==gh){K2.last.guns=gh;el._f.guns.innerHTML=gh}
  const sh=$('#k2sh');if(sh){const S=MODEL.shields||{},off=holoNavOff(),tot=k2Shield();let s;
   if(NOSH())s='';else if(off||k2GenOff())s=`<span class="lb">${ic('i-shield','ic')}SHIELDS</span><span class="off">OFF · ${off?'NAV MODE':'GENERATOR OFF'}</span>`;
   else{const sl=k2lv(tot,50,15,'c'),fc=app.classList.contains('cview')?'':S.faces&&S.faces.length>1?'F '+S.faces.map(v=>v==null?'—':Math.round(v)).join(' · '):'ONE FACE',gen=(K2.sysRes&&K2.sysRes.groups||[]).some(g=>/shield/.test(g));
@@ -727,7 +727,7 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
   // faces arrive F, B, L, R
   [[-130,-50],[50,130],[140,220],[-40,40]].forEach(([a,b],i)=>el.querySelector(`.shq path[data-q="${i}"]`).setAttribute('d',seg(a,b)))}
  if(!el.getClientRects().length)return;const F=el._f,w=MODEL.weapons||[];
- const gh=w.length?w.map(x=>{const s=k2Gun(x),t={ready:'READY',wait:'NOT READY',down:'OFFLINE'}[s],sub={ready:'POWERED · READY',wait:'POWERED',down:'NO POWER'}[s];return `<div class="gun ${s}"><span class="gi">${ic('i-weapon','ic')}</span><span class="gn" title="${esc(x[0])}">${esc(x[0])}${x[1]?` <small>${x[1]}</small>`:''}</span><b class="gs">${t}</b></div>`}).join(''):'<div class="unit" style="margin-top:6px">NO GUN DATA</div>';
+ const gh=w.length?w.map(x=>{const s0=k2Gun(x),s=s0==='wait'&&k2M()==='NAV'?'nav':s0,/* NAV switches guns off, that is no fault */t={ready:'READY',wait:'NOT READY',nav:'NAV MODE',down:'OFFLINE'}[s],sub={ready:'POWERED · READY',wait:'POWERED',nav:'POWERED',down:'NO POWER'}[s];return `<div class="gun ${s}"><span class="gi">${ic('i-weapon','ic')}</span><span class="gn" title="${esc(x[0])}">${esc(x[0])}${x[1]?` <small>${x[1]}</small>`:''}</span><b class="gs">${t}</b></div>`}).join(''):'<div class="unit" style="margin-top:6px">NO GUN DATA</div>';
  if(K2.last.gg!==gh){K2.last.gg=gh;F.guns.innerHTML=gh}k2set(F.gl.lastChild,'YOUR GUNS'+(w.length?' · '+w.length:''));
  const h=MODEL.hull,hl=k2lv(h,70,35);k2gs(el._g,h,hl==='m'?'c':hl);k2set(F.hull,h==null?'—':Math.round(h)+'%');F.hull.style.color=hl==='m'?'var(--mute)':K2C[hl];
  const S=MODEL.shields||{},fc=S.faces||(S.bubble!=null?[S.bubble]:[]),nav=holoNavOff(),/* NAV turns shields off, 0 % is no damage */tot=nav?null:k2Shield(),sl=k2lv(tot,50,15,'c');
