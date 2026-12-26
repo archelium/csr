@@ -115,6 +115,20 @@ class StateTests(unittest.TestCase):
         self.s.feed(notif("Minor Injury Detected - Right Arm - Tier 3 Injury"), 2)
         self.assertEqual(self.s.state()["injuries"], {"ll": "mod", "ra": "min"})
 
+    def test_rescue_and_respawn_heal_you(self):
+        # LIVE 5.0.205 (2026-12-26): incapacitated in a station, no med bed line and no corpse burst
+        spawned = TS + "[CSessionManager::OnClientSpawned] Spawned!"
+        self.s.feed(notif("Minor Injury Detected - Torso - Tier 3 Treatment Required"), 100)
+        self.s.feed(spawned, 110)                       # joining a server is no rescue
+        self.assertEqual(self.s.state()["injuries"], {"t": "min"})
+        self.s.feed(notif("Standby, Local Emergency Services Are En Route"), 3000)
+        self.assertEqual(self.s.state()["injuries"], {"t": "min"})
+        self.s.feed(spawned, 3043)
+        self.assertEqual(self.s.state()["injuries"], {})
+        self.s.feed(notif("Minor Injury Detected - Left arm - Tier 3 Treatment Required"), 3100)
+        self.s.feed(spawned, 9000)
+        self.assertEqual(self.s.state()["injuries"], {"la": "min"})
+
     def test_med_bed_clears_what_it_treated(self):
         # LIVE 5.0.205 (2026-12-25), a Galaxy's own bed
         def bed(who, **on):

@@ -141,6 +141,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.
 
 ### Fixed
+- **Injuries stayed on your figure** after a station rescued you and you woke up in its hospital.
 - **Gateways on the system map** are where they really are. They were pinned to the edge, far outside their real distance.
 - **ACCEL, CRUISE and DECEL arrows in quantum** went missing when a value arrived late or after going fullscreen. Turret seats show them and the
   quantum speed too.
