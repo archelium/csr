@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>CSR Auto-Update Mockups</title>
+<link rel="stylesheet" href="../../../sc_fonts_embed.css">
+<style>
+:root{--font-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;--font-mono:'Share Tech Mono',ui-monospace,Consolas,monospace;
+--bg:#070b11;--panel:#111a26;--panel2:#0d1622;--line:#1d2c3d;--txt:#dbe7f4;--muted:#8fa7bd;--dim:#7d93a9;--amber:#f4a92a;--cyan:#5bd1e6;--green:#4ade80;--red:#ff5468;--violet:#a78bfa;--side:rgba(9,13,19,.7);--track:#0a121c;--hover-line:#2b4056}
+*{box-sizing:border-box}body{margin:0;padding:28px;font-family:var(--font-display);color:var(--txt);letter-spacing:.2px;background:radial-gradient(1000px 500px at 85% -5%,#14283a 0%,transparent 55%),var(--bg);width:1240px}
+h1{font-size:22px;margin:0 0 22px}h2{font-size:15px;margin:30px 0 12px;color:var(--cyan)}
+.cap{font-size:12.5px;color:var(--muted);margin:0 0 8px;min-height:18px}
+.row{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.cell{width:222px}
+.foot{border:1px solid var(--line);background:var(--side);border-radius:12px;padding:12px;font-size:10.5px;color:var(--dim)}
+.foot-link{display:block;width:100%;font-family:var(--font-mono);font-size:11px;text-align:center;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:6px 10px;margin:10px 0 0}
+.c{position:relative;padding:10px 12px;border-radius:10px;border:1px solid rgba(167,139,250,.5);background:linear-gradient(90deg,rgba(167,139,250,.16),rgba(167,139,250,.03));color:var(--txt)}
+.c.s{border-color:rgba(74,222,128,.45);background:linear-gradient(90deg,rgba(74,222,128,.14),rgba(74,222,128,.03))}.c.s .k{color:var(--green)}
+.c.e{border-color:rgba(255,84,104,.45);background:linear-gradient(90deg,rgba(255,84,104,.12),rgba(255,84,104,.02))}.c.e .k{color:var(--red)}
+.k{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--violet)}
+.c b{display:block;font-size:13px;margin-top:2px}.c small{display:block;font-size:11px;color:var(--muted);margin-top:2px;line-height:1.45}
+.x{position:absolute;top:6px;right:10px;font-size:16px;color:var(--muted)}
+.b{display:flex;gap:8px;margin-top:9px;align-items:center}
+.btn{font-weight:700;font-size:12px;border-radius:8px;padding:7px 12px;border:1px solid var(--line);white-space:nowrap}
+.btn.go{color:#06121f;background:linear-gradient(90deg,var(--cyan),#8fe6f2);border:0}.btn.g{color:var(--muted)}
+.lnk{font-size:11px;color:var(--cyan)}
+.bar{height:5px;border-radius:3px;background:var(--track);margin-top:9px;overflow:hidden}.bar i{display:block;height:100%;background:var(--violet)}
+.modal{width:600px;background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:20px;padding:22px 26px}
+.mh{font-weight:700;font-size:19px;text-align:center}.dsec{font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:18px 0 8px}
+.card{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:4px 16px}
+.r{display:flex;align-items:center;gap:12px;font-size:13.5px;color:var(--muted);padding:9px 0;border-bottom:1px solid var(--line);min-height:40px}.r:last-child,.r.nb{border:0}
+.r>span:first-child{min-width:170px}.r .v{color:var(--txt)}.h{font-size:12px;color:var(--dim);padding:0 0 10px 182px;margin-top:-4px;border-bottom:1px solid var(--line)}
+.sel{font-size:13px;color:var(--txt);border:1px solid var(--line);background:var(--track);border-radius:8px;padding:6px 12px;min-width:150px;display:flex;justify-content:space-between}
+.ck{width:16px;height:16px;border-radius:4px;background:var(--cyan);color:#06121f;font-size:12px;line-height:16px;text-align:center;font-weight:700}
+.sm{width:300px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:16px}.smh{display:flex;gap:9px;align-items:center;font-weight:700;font-size:14.5px;margin-bottom:12px}.dot{width:9px;height:9px;border-radius:50%;background:var(--green)}
+.toast{width:340px;background:#202020;border:1px solid #383838;border-radius:8px;padding:14px 16px;font-family:'Segoe UI',sans-serif;font-size:13px;letter-spacing:0;color:#ddd}.toast b{display:block;color:#fff;margin-bottom:3px}
+</style></head><body>
+<h1>CSR Auto-Update · Mockups</h1>
+<h2>1 · Notice And Progress, Bottom Of The Sidebar</h2>
+<div class="row">
+<div class="cell"><p class="cap">New beta</p><div class="foot"><div class="c"><i class="x">×</i><span class="k">Beta</span><b>2.0.0-beta.27</b><small>74 MB · 27 Dec</small><div class="b"><span class="btn go">Update</span><span class="lnk">What's New</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">New stable release</p><div class="foot"><div class="c s"><span class="k">Update</span><b>2.0.0</b><small>74 MB · 9 Jan</small><div class="b"><span class="btn go">Update</span><span class="lnk">What's New</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">Star Citizen is running</p><div class="foot"><div class="c"><i class="x">×</i><span class="k">Beta</span><b>2.0.0-beta.27</b><small>Star Citizen is running.</small><div class="b"><span class="btn g">Update After Playing</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">Downloading</p><div class="foot"><div class="c"><span class="k">Downloading</span><b>2.0.0-beta.27</b><small>31 of 74 MB</small><div class="bar"><i style="width:42%"></i></div><div class="b"><span class="btn g">Cancel</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">Checked, swapping</p><div class="foot"><div class="c"><span class="k">Installing</span><b>2.0.0-beta.27</b><small>CSR restarts. This page reconnects.</small><div class="bar"><i style="width:100%"></i></div></div><span class="foot-link">About &amp; legal</span></div></div>
+</div>
+<div class="row" style="margin-top:20px">
+<div class="cell"><p class="cap">Automatic, page still open</p><div class="foot"><div class="c"><span class="k">Ready</span><b>2.0.0-beta.27</b><small>Installs when you close this page.</small><div class="b"><span class="btn go">Restart Now</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">Program Files</p><div class="foot"><div class="c"><i class="x">×</i><span class="k">Beta</span><b>2.0.0-beta.27</b><small>Windows asks for admin rights.</small><div class="b"><span class="btn go">Update</span><span class="lnk">What's New</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">After the restart</p><div class="foot"><div class="c s"><i class="x">×</i><span class="k">Updated</span><b>2.0.0-beta.27</b><small><span class="lnk">What's New</span></small></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">New version didn't start</p><div class="foot"><div class="c e"><span class="k">Update Failed</span><b>beta.27 didn't start</b><small>Back on 2.0.0-beta.26.</small><div class="b"><span class="btn g">Try Again</span><span class="lnk">GitHub</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+<div class="cell"><p class="cap">Bad download</p><div class="foot"><div class="c e"><span class="k">Update Failed</span><b>Download is damaged</b><small>Nothing was installed.</small><div class="b"><span class="btn g">Try Again</span><span class="lnk">GitHub</span></div></div><span class="foot-link">About &amp; legal</span></div></div>
+</div>
+<div class="row" style="gap:30px"><div><h2>2 · Settings, In Backup &amp; Transfer</h2>
+<div class="modal"><div class="mh">Backup &amp; Transfer</div><div class="dsec">Updates</div><div class="card">
+<div class="r"><span>Version</span><span class="v">2.0.0-beta.26</span><span class="btn g" style="margin-left:auto">Check Now</span></div>
+<div class="r"><span>New Versions</span><span class="sel">Ask First <i>▾</i></span></div>
+<div class="r nb"><span>Include Betas</span><span class="ck">✓</span></div></div>
+<p class="cap" style="margin:16px 0 8px">The list opened, and betas switched off while on a beta</p><div class="card">
+<div class="r"><span>New Versions</span><span class="sel" style="display:block;line-height:1.9"><b style="color:var(--cyan)">Ask First</b><br>Automatic<br>Off</span></div>
+<div class="r nb"><span>Include Betas</span><span class="ck" style="background:var(--track);border:1px solid var(--line)"></span></div>
+<div class="h" style="border:0">You stay on 2.0.0-beta.26 until 2.0.0 is out.</div></div></div></div>
+<div><h2>3 · Narrow Screens, In The Status Menu</h2><div class="sm"><div class="smh"><span class="dot"></span>CSR ON</div><div class="c"><i class="x">×</i><span class="k">Beta</span><b>2.0.0-beta.27</b><small>74 MB · 27 Dec</small><div class="b"><span class="btn go">Update</span><span class="lnk">What's New</span></div></div></div>
+<h2>4 · Windows Notification, Automatic Only</h2><div class="toast"><b>CSR updated to 2.0.0-beta.27</b>Click to open the dashboard.</div></div></div>
+</body></html>
