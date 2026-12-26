@@ -19,6 +19,8 @@ has no account, login, server, database, analytics, or telemetry.
 - **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
   `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
   anyone on your network with the private link can press them.
+- **Your power keys,** only with Power pips from Kestrel on. CSR reads their bindings from the game's
+  profile and presses them on this PC, only while the game is in front.
 - **The game's window on your screen,** only with "Read server name, player count, position and video memory" on and only
   while the game is in front. The whole window from the menu until you join, then its top right
   corner every 2 seconds. Pictures stay in memory and are never saved or sent. Only the server
@@ -83,4 +85,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-26 · CSR v2.0.0-beta.25_
+_Last updated: 2026-12-27 · CSR v2.0.0-beta.26_

@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-five 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-six 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -29,11 +29,13 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   - **Warning sounds** on the tablet or the PC, with a volume.
   - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
     FLIGHT READY.
+  - **Power pips (experimental),** off by default. Bars and presets for weapons, thrusters and shields, sent with your own
+    power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
-  - **SURFACE map of Nyx I** with your position and the time to sunrise or sunset.
+  - **SURFACE map of Nyx I** with your position, 640 named markers and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
   - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
@@ -129,10 +131,10 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.26] — 2026-12-27
 
 ### Added
-- **Power pips from Kestrel,** off by default. Turn on **Power pips from Kestrel** in the telemetry settings. Bars like the
+- **Power pips from Kestrel (experimental),** off by default. Turn on **Power pips from Kestrel** in the telemetry settings. Bars like the
   game's power display, four presets you can edit and rename, RESET. On POWER MANAGEMENT and in combat view. CSR presses
   your own power keys, only while the game is in front. The bars show what Kestrel sent last. The game doesn't send its pips.
 
