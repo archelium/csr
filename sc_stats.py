@@ -6860,6 +6860,30 @@ def _scan_workers():
     return max(2, min(8, (os.cpu_count() or 2) // 2))
 
 
+def _end_with_parent():
+    """In a scan worker: end when CSR does, also when it is killed. A worker waits on a pipe it
+    holds open itself, so it would never notice."""
+    import multiprocessing
+    parent = multiprocessing.parent_process()
+    if parent:
+        threading.Thread(target=lambda: (parent.join(), os._exit(1)), daemon=True).start()
+
+
+def stop_scan_workers():
+    """End the scan's worker processes before CSR leaves."""
+    import multiprocessing
+    for _ in range(20):
+        kids = multiprocessing.active_children()
+        if not kids:
+            return
+        for k in kids:
+            try:
+                k.terminate()
+                k.join(.1)
+            except (OSError, ValueError, AssertionError):
+                pass
+
+
 def _parse_logs(paths, on_done):
     """scan_log over every path → {path: session}, calling on_done(n) as each one
     finishes. A full re-read (every log, after a parser bump) runs in worker
@@ -6871,7 +6895,7 @@ def _parse_logs(paths, on_done):
         import concurrent.futures as cf
         import pickle
         try:
-            with cf.ProcessPoolExecutor(max_workers=_scan_workers()) as ex:
+            with cf.ProcessPoolExecutor(max_workers=_scan_workers(), initializer=_end_with_parent) as ex:
                 futs = {ex.submit(scan_log, p): p for p in paths}
                 for f in cf.as_completed(futs):
                     out[futs[f]] = f.result()
@@ -7066,26 +7090,145 @@ def _from_cachegen(s):
     return _is_cachegen_log(str(s.get("_src") or ""))
 
 
-def load_archive():
+#: a scan, an import and the start read and write the archive on different threads
+_ARCHIVE_LOCK = threading.RLock()
+#: True while the archive is there but Windows won't let CSR read it. Nothing is saved over it then.
+_ARCHIVE_UNREAD = False
+
+
+def _read_archive_file(path):
+    """The stored sessions of an archive file, not rehydrated. ValueError when it is damaged."""
+    with open(path, encoding="utf-8") as fh:
+        raw = json.load(fh)
+    if not isinstance(raw, dict) or not isinstance(raw.get("sessions"), list):
+        raise ValueError("not a CSR archive")
+    return [s for s in raw["sessions"] if isinstance(s, dict)]
+
+
+def _salvage_sessions(path):
+    """The whole sessions at the start of an archive that was cut short."""
+    out = []
     try:
-        with open(archive_path(), encoding="utf-8") as fh:
-            raw = json.load(fh)
-        return [_deser_session(s) for s in raw.get("sessions", [])
-                if not _from_cachegen(s)]
-    except Exception:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+        pos = text.index('"sessions": [') + len('"sessions": [')
+        dec = json.JSONDecoder()
+        while True:
+            s, pos = dec.raw_decode(text, pos)
+            if isinstance(s, dict):
+                out.append(s)
+            if text[pos:pos + 2] != ", ":
+                break
+            pos += 2
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def _rehydrate(raw):
+    return [_deser_session(s) for s in raw if not _from_cachegen(s)]
+
+
+def _archive_backup():
+    try:
+        return _rehydrate(_read_archive_file(archive_path() + ".bak"))
+    except (OSError, ValueError):
         return []
 
 
-def save_archive(sessions):
+def _repair_archive(path):
+    """The archive can't be parsed: keep it under another name and carry on with what it
+    still holds plus the backup."""
+    global _ARCHIVE_UNREAD
+    got = merge_sessions(_rehydrate(_salvage_sessions(path)), _archive_backup())
+    aside = os.path.join(os.path.dirname(path),
+                         "csr_archive.damaged-%s.json" % datetime.now().strftime("%Y%m%d-%H%M%S"))
     try:
-        payload = {"v": ARCHIVE_VERSION, "app": "CSR", "version": CSR_VERSION,
-                   "saved": datetime.now().isoformat(), "sessions": sessions}
-        json.dump(payload, open(archive_path(), "w", encoding="utf-8"),
-                  default=_json_default)
-        return True
-    except Exception as e:
-        cerr(f"could not save archive: {e}")
-        return False
+        os.replace(path, aside)
+    except OSError as e:
+        _ARCHIVE_UNREAD = True
+        cerr(f"archive is damaged and could not be moved: {e}")
+        return got
+    cwarn(f"archive was damaged, {len(got):,} sessions recovered. The damaged file is kept: {aside}")
+    if got:
+        save_archive(got)
+        _push_event("archive", "warn", "Career History Repaired",
+                    f"The history file was damaged. {len(got):,} sessions recovered. The damaged file is kept.")
+    else:
+        _push_event("archive", "bad", "Career History Damaged",
+                    "The history file could not be read. It is kept as " + os.path.basename(aside) + ".")
+    return got
+
+
+def load_archive():
+    """Every session on file. A damaged file is repaired, one that can't be opened is left alone."""
+    global _ARCHIVE_UNREAD
+    path = archive_path()
+    with _ARCHIVE_LOCK:
+        for wait in (.2, .5, 1, None):
+            try:
+                raw = _read_archive_file(path)
+                _ARCHIVE_UNREAD = False
+                return _rehydrate(raw)
+            except FileNotFoundError:
+                _ARCHIVE_UNREAD = False
+                got = _archive_backup()
+                if got:
+                    save_archive(got)
+                    _push_event("archive", "warn", "Career History Restored",
+                                f"The history file was missing. {len(got):,} sessions restored from the backup.")
+                return got
+            except ValueError:
+                _ARCHIVE_UNREAD = False
+                return _repair_archive(path)
+            except OSError as e:          # locked by another program, no access
+                if wait is None:
+                    _ARCHIVE_UNREAD = True
+                    cerr(f"could not open archive: {e}")
+                    _push_event("archive", "bad", "Career History Not Available",
+                                "Windows can't open the history file. Nothing is saved until it can.")
+                    return _archive_backup()
+                time.sleep(wait)
+
+
+def save_archive(sessions):
+    """Write the archive through a temp file, so a kill or a power cut leaves the old one whole.
+    The version before it stays as csr_archive.json.bak. Returns True when saved."""
+    path = archive_path()
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    with _ARCHIVE_LOCK:
+        if _ARCHIVE_UNREAD:
+            cerr("archive not saved: the one on file could not be read")
+            return False
+        try:
+            payload = {"v": ARCHIVE_VERSION, "app": "CSR", "version": CSR_VERSION,
+                       "saved": datetime.now().isoformat(), "sessions": sessions}
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(payload, fh, default=_json_default)
+                fh.flush()
+                os.fsync(fh.fileno())
+            if os.path.exists(path):
+                try:
+                    shutil.copyfile(path, tmp + "2")
+                    os.replace(tmp + "2", path + ".bak")
+                except OSError as e:
+                    cwarn(f"archive backup skipped: {e}")
+            for wait in (.2, .5, 1, None):    # a virus scanner can hold the file for a moment
+                try:
+                    os.replace(tmp, path)
+                    return True
+                except PermissionError:
+                    if wait is None:
+                        raise
+                    time.sleep(wait)
+        except Exception as e:
+            cerr(f"could not save archive: {e}")
+            for p in (tmp, tmp + "2"):
+                try:
+                    os.remove(p)
+                except OSError:
+                    pass
+            return False
 
 
 def _nlines(s):
@@ -7140,7 +7283,8 @@ def import_archive_file(path_or_sessions):
     existing = load_archive()
     before = len(existing)
     merged = merge_sessions(existing, incoming)
-    save_archive(merged)
+    if not save_archive(merged):
+        return 0, before
     return len(merged) - before, len(merged)
 
 
@@ -7432,7 +7576,8 @@ def import_log_folder(path):
     # existing first: a session already on file keeps its version unless the
     # incoming copy is more complete (merge_sessions prefers the longer log)
     merged = merge_sessions(existing, scanned)
-    save_archive(merged)
+    if not save_archive(merged):
+        raise ValueError("the career history could not be saved")
     return len(merged) - before, len(merged), len(scanned)
 
 
@@ -15115,6 +15260,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             srv.server_close()                # release the port before the new process
         except Exception:
             pass
+        stop_scan_workers()
         if restart:
             clog(f"{_paint(_g('⟳', '~'), _CY)} restarting…", _CY)
             # Popen, NOT os.execv: on Windows execv doesn't quote its arguments, so an
@@ -15161,6 +15307,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 show_console(True)
                 clog(f"{_paint(_g('◼', '#'), _AMB)} no dashboard open for 15 minutes — "
                      f"powering down.", _AMB)
+                stop_scan_workers()
                 os._exit(0)
 
     def do_generate(quick=False):
@@ -15764,6 +15911,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         clog(f"{_paint(_g('◼', '#'), _AMB)} terminal powered down. fly safe, Citizen.", _AMB)
         recorder.stop()
         stop_phone_server()
+        stop_scan_workers()
         srv.shutdown()
 
 
