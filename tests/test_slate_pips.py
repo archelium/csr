@@ -11,6 +11,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_keys  # noqa: E402
 import sc_slate  # noqa: E402
+import sc_slate_k2p  # noqa: E402
 import sc_slate_pips as P  # noqa: E402
 import sc_stats  # noqa: E402
 
@@ -52,6 +53,11 @@ class PageTests(unittest.TestCase):
         html = sc_slate.slate_html()
         for s in ("/api/telemetry/pips", "function ppCombat", "MODEL.pips=", "POWER MANAGEMENT"):
             self.assertIn(s, html)
+
+    def test_ground_vehicles_get_the_key_too(self):
+        # the Spartan sends no power block and has no quantum key (2026-12-26)
+        self.assertIn("D.list.splice(k<0?D.list.length:k,0,{id:'pgp'", sc_slate_pips.PIPS_JS)
+        self.assertIn("VK()!=='space'&&!!(MODEL.pips&&MODEL.pips.on)", sc_slate_k2p.K2P_JS)
 
     def test_switch_in_the_settings(self):
         with open(sc_stats.__file__, encoding="utf-8") as fh:

@@ -201,7 +201,7 @@ function pgWeapons(){const W=MODEL.weapons||[],rd=W.filter(w=>w[2]&&w[3]).length
   <div class="pc"><div class="sl">SETTINGS${blk?'':' · NO DATA'}</div><div class="tg">${['gim','stg','prl','lag','sgl','fad','mag'].map(k=>pgSet(k)).join('')}
   <div class="t"><div class="tn">CONVERGENCE<i></i></div><div class="nd">${blk?(S.fallback_convergence_distance?'FALLBACK':'AUTO'):'NO DATA'}<br>SET IN GAME</div></div></div></div>`}
 /* WEAPONS: pilot, or a gunner when the game sends that seat's settings. POWER: pilot with the power block */
-const pgOk=k=>k==='w'?seat==='pilot'||seat==='gunner'&&MODEL.gimbalsLocked!=null:seat==='pilot'&&!!MODEL.pwrBlk;
+const pgOk=k=>k==='w'?seat==='pilot'||seat==='gunner'&&MODEL.gimbalsLocked!=null:seat==='pilot'&&(!!MODEL.pwrBlk||VK()!=='space'&&!!(MODEL.pips&&MODEL.pips.on));/* most ground vehicles send no power block, the pip keys work without one */
 function pgOpen(k){if(!MODEL.live||!pgOk(k))return;K2.pg=k;pgDraw()}
 function pgClose(){K2.pg=null;pgDraw()}
 /* one writer: the page's html only changes when its text does */
