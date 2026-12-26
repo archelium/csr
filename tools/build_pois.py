@@ -197,7 +197,7 @@ class Catalog:
             (self.left if g is None else self.unknown)[re.sub(r"\d+", "#", re.sub(r"\{.*?\}", "", code))[:60]] += 1
             return None
         return [name or t, g, t] + [int(round(v)) for v in at] + [area, region, 1 if name and name not in GENERIC else 0,
-                (0 if not rec or not rec["qt"] else 1 if rec["arrive"] else -1), int(rec["arrive"] / 1000) if rec and rec["qt"] else 0]
+                (0 if not rec or not rec["qt"] else 1 if rec["arrive"] else -1), round(rec["arrive"] / 1000, 1) if rec and rec["qt"] else 0]
 
     # ---- bodies ----
     def body(self, code, path, sysn, at, parent):
