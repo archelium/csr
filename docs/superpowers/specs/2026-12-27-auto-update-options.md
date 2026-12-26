@@ -182,7 +182,7 @@ New module `sc_update.py`, so `sc_stats.py` only gets routes, settings and cards
 
 | # | Step | Tests |
 |---|---|---|
-| 1 | Archive: temp file and rename, never overwrite an unreadable or newer one. Stop scan workers on exit | Cut-short file keeps its content. Newer `v` is not overwritten. No workers left after shutdown |
+| 1 | Bring in 388e820 (archive written safely with a `.bak`, scan workers stopped on exit). Then: never write over an archive with a newer `ARCHIVE_VERSION` | Newer `v` is not overwritten, by a scan or an import. The tests from 388e820 still pass |
 | 2 | Release list with assets, verified HTTPS, 100 entries, beta choice | Fake lists: beta and stable, missing `CSR.exe`, missing digest, foreign address, older version |
 | 3 | Download: resume, cancel, size and SHA-256 | Local server: cut off, wrong hash, too big, redirect to a foreign host, disk full |
 | 4 | `--self-test`, swap, health check, undo | Temp folders with fake files for each failure point. The six proof cases with test exes, run before a release |
