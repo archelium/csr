@@ -56,7 +56,7 @@ class PageTests(unittest.TestCase):
 
     def test_ground_vehicles_get_the_key_too(self):
         # the Spartan sends no power block and has no quantum key (2026-12-26)
-        self.assertIn("D.list.splice(k<0?D.list.length:k,0,{id:'pgp'", sc_slate_pips.PIPS_JS)
+        self.assertIn("D.list.splice(k<0?D.list.length:k,0,{id:'pgp'", P.PIPS_JS)
         self.assertIn("VK()!=='space'&&!!(MODEL.pips&&MODEL.pips.on)", sc_slate_k2p.K2P_JS)
 
     def test_switch_in_the_settings(self):
