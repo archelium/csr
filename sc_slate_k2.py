@@ -277,8 +277,9 @@ function hzLadderY(fpa, cy, pd) { return cy + Math.max(-60, Math.min(60, hzOk(fp
    a new one has to hold for a second. A jump always starts by speeding up. */
 function k2QtSpeed(S, t, d) {
   const b = S.b, l = b[b.length - 1];
-  if (hzOk(d) && (!l || (d !== l[1] && t > l[0]))) {
-    if (l && (d > l[1] || t - l[0] > 3)) { b.length = 0; S.top = 0; S.st = S.c = null; }
+  /* two feeds bring the distance: one that arrives late is a little further out. Only 3 s of that is a new jump */
+  if (hzOk(d) && (!l || (t > l[0] && (d < l[1] || t - l[0] > 3)))) {
+    if (l && t - l[0] > 3) { b.length = 0; S.top = 0; S.st = S.c = null; }
     if (!b.length) S.t0 = t;
     b.push([t, d]);
   }
@@ -734,8 +735,9 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
  el._q.forEach(p=>{const i=+p.dataset.q,v=nav?null:fc.length===1?fc[0]:fc[i];const c=v==null?'#24414b':v<=15?K2C.r:v<=50?K2C.a:K2C.c;p.setAttribute('stroke',c);p.setAttribute('stroke-opacity',v==null?1:(.25+.75*k2cl(v,0,100)/100).toFixed(2))});
  k2set(F.sh,nav?'OFF':tot==null?'—':Math.round(tot)+'%');F.sh.style.color=sl==='m'?'var(--mute)':K2C[sl];k2set(F.fc,fc.length>1?'F '+fc.map(v=>v==null?'—':Math.round(v)).join(' · B ').replace(' · B ',' · B ').slice(0,60):fc.length?'ONE FACE':'');if(nav)k2set(F.fc,'NAV MODE');
  else if(fc.length===4)k2set(F.fc,`F ${k2num(fc[0])} · B ${k2num(fc[1])} · L ${k2num(fc[2])} · R ${k2num(fc[3])}`);
- const f=MODEL.flight;k2set(F.spd,f.speed==null?'—':k2fmt(f.speed));k2set(F.sea,k2fmt(f.alt));
- const g=groundH(f.radarAlt),fl=`<span class="ch" style="display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center"><span>GND <b class="n" style="font-size:15px">${g==null?'—':k2fmt(g)}</b></span><span class="lb">${ic(k2M()==='SCM'?'i-scm':'i-nav','ic')}${k2M()||'—'}</span><span class="lb">${ic('x-boost','ic')}${f.boost&&f.boost.reserves!=null?Math.round(f.boost.reserves)+'%':'—'}</span></span>`;
+ const f=MODEL.flight,inQ=(f.quantum||{}).state==='traveling',QV=K2.qtg=inQ?K2.qtg||{b:[],top:0}:null,qs=QV?k2QtSpeed(QV,performance.now()/1000,f.quantum.dist):null,qx=qs&&k2QtText(qs.v);
+ k2set(F.spd,qx?qx[0]:f.speed==null?'—':k2fmt(f.speed));{const u=F.spd.nextElementSibling;if(u)k2set(u,qx?qx[1]:'m/s')}k2set(F.sea,k2fmt(f.alt));
+ const g=groundH(f.radarAlt),ac=qs&&K2AC[qs.stage],fl=`<span class="ch" style="display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center">${ac?`<b style="font-size:13px;color:${ac[0]==='up'?'#5be69a':ac[0]==='dn'?'#ffb347':'#5bd1e6'}">${ac[0]==='up'?'▲ ':ac[0]==='dn'?'▼ ':'= '}${ac[1]}</b>`:''}<span>GND <b class="n" style="font-size:15px">${g==null?'—':k2fmt(g)}</b></span><span class="lb">${ic(k2M()==='SCM'?'i-scm':'i-nav','ic')}${k2M()||'—'}</span><span class="lb">${ic('x-boost','ic')}${f.boost&&f.boost.reserves!=null?Math.round(f.boost.reserves)+'%':'—'}</span></span>`;
  if(K2.last.gfl!==fl){K2.last.gfl=fl;F.fl2.innerHTML=fl}
  const A=MODEL.ann||{},al=['hit','shld','thr','wpn','pwr'].filter(k=>A[k]==='maj'||A[k]==='min').map(k=>`<span class="k2k ${A[k]==='maj'?'r':'a'}">${k.toUpperCase()}</span>`).join('');
  const ah=k2lab('x-warn','ALERT')+'<span class="ch">'+(al||'<span class="k2k off">NONE</span>')+'</span>';if(K2.last.gan!==ah){K2.last.gan=ah;F.ann.innerHTML=ah}

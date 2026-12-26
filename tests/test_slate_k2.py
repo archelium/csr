@@ -143,6 +143,12 @@ class K2Tests(unittest.TestCase):
         self.assertEqual(got, [0.35, 0.6, 1, 0, ["+4.1", "0", "−22", "+10.0", "—"],
                                [0, 1, 2, 3], ["ready", "wait", "down"]])
 
+    def test_a_late_distance_does_not_hide_the_stage(self):
+        # 2026-12-26: every fifth value 0.3 s old, as when the slow feed answers after the fast one
+        got = self.js("const S={b:[],v:[],top:0},D=[];let d=3e10,hid=0,n=0,st=new Set();for(let k=0;k<600;k++){const t=k/20,v=2e8*Math.min(1,t/10,(30-t)/10);d-=v/20;D.push(d);"
+                      "const q=K.k2QtSpeed(S,t,k%5===4?D[Math.max(0,k-6)]:d);if(t<1)continue;n++;if(!q.stage)hid++;else st.add(q.stage)}return [hid,[...st]]")
+        self.assertEqual(got, [0, ["ACCELERATING", "CRUISE", "DECELERATING"]])
+
     def test_quantum_speed_from_the_distance_left(self):
         """10 s up to 200 Mm/s, 10 s cruise, 10 s down, 20 frames a second"""
         got = self.js("const S={b:[],v:[],top:0};let d=5e9,o=[];for(let i=0;i<=600;i++){const t=i/20,"
