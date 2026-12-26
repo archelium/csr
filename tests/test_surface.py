@@ -115,6 +115,7 @@ class ChannelTests(unittest.TestCase):
             for now, want in ((("HOTFIX", ""), "L"), (("PTU", ""), "P"), (None, "L")):
                 with mock.patch.object(sc_stats, "tlm_channel_now", lambda now=now: now):
                     self.assertEqual(list(sc_stats.surface_payload()["grids"]["nyx1"]), [want])
+                    self.assertEqual(sc_stats.surface_payload()["marks"], want == "L")
 
 
 class LogStateTests(unittest.TestCase):

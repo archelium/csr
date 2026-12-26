@@ -136,6 +136,9 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   game's power display, four presets you can edit and rename, RESET. On POWER MANAGEMENT and in combat view. CSR presses
   your own power keys, only while the game is in front. The bars show what Kestrel sent last. The game doesn't send its pips.
 
+- **Quantum marker names on the Nyx I map.** 640 of them with their exact spots, from the game's files, visited or not. Markers that sit
+  too close join into one pin with a count, zoom in to split them. The area's name shows when you are close. LIVE only.
+
 ### Changed
 - **POWER MANAGEMENT took the STARMAP key's place** on the tablet's pilot deck. Thrusters, shields and weapons switch on the
   key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.

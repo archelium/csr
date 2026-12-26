@@ -1,14 +1,19 @@
 """SURFACE map: the spot on Nyx I from the star-system position, and its sunrise and sunset."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 import unittest
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_slate  # noqa: E402
 import sc_slate_surf  # noqa: E402
+from sc_slate_marks import MARKS  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+import build_surface_marks  # noqa: E402
 
 NODE = shutil.which("node")
 # r_displayinfo 4 on 2026-12-25: (UTC as unix time, star-system position in Gm, planet position in m)
@@ -30,6 +35,10 @@ class SurfTests(unittest.TestCase):
         for t, gm, m in (AT_1703, AT_1833):
             km = self.js("surfTo(B,surfFix(B,%s,%d).u,surfUnit(%s)).km" % (json.dumps(gm), t, json.dumps(m)))
             self.assertLess(km, 1.0)
+
+    def test_pins_that_touch_join(self):
+        got = self.js("surfJoin([['a',10,10,false],['b',13,12,false],['c',40,10,false],['m',11,11,true]],7)")
+        self.assertEqual(got, [["a", 10, 10, 1], ["c", 40, 10, 0], ["m", 11, 11, 0]])      # a mission's pin always shows
 
     def test_new_hamlet(self):
         got = self.js("surfTo(B,surfUnit(%s),surfUnit([-705537,-135641,-700525]))" % json.dumps(AT_1833[2]))
@@ -128,6 +137,25 @@ class PageTests(unittest.TestCase):
         self.assertEqual(h.count("function drawSurface("), 1)
         self.assertEqual(h.count("function surfOK("), 1)
         self.assertIn("surfBody(mapView)===localAnchor?'surf':'loc'", h)
+
+
+
+class MarkTests(unittest.TestCase):
+    def test_markers_are_on_the_planet(self):
+        M = MARKS["Nyx I"]
+        with open(sc_slate.__file__, encoding="utf-8") as f:
+            kinds = re.findall(r"(\w+):\['#", re.search(r"const SKIND=.*", f.read()).group(0))
+        self.assertGreater(len(M), 600)
+        for n, x, y, z, k in M:
+            self.assertTrue(980e3 < (x * x + y * y + z * z) ** .5 < 1035e3, n)
+        self.assertEqual(sorted({m[4] for m in M} - set(kinds)), [])
+
+    def test_child_positions_turn_with_their_parent(self):
+        half = 2 ** -.5
+        root = ET.fromstring('<ObjectContainer><ChildObjectContainers><Child entityName="cluster_ht_a_x (Area)" pos="1000,0,0" rot="%f,0,0,%f">'
+                             '<ChildObjectContainers><Child entityName="location_ht_a_securitypost_m_001 (Post A1)" pos="100,0,0" rot="1,0,0,0"/>'
+                             '<Child entityName="location_ht_a_probe_xs_001" pos="5,0,0"/></ChildObjectContainers></Child></ChildObjectContainers></ObjectContainer>' % (half, half))
+        self.assertEqual(build_surface_marks.marks(root), [["Post A1", 1000, 100, 0, "security"]])
 
 
 if __name__ == "__main__":

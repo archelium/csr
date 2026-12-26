@@ -1877,8 +1877,9 @@ def surface_payload(log_surface=None, sv=None):
         grids[grid] = {k: [int(round(p[0], -2)), int(round(p[1], -2)), int(round(p[2], -2)), p[3], 1 if p[4] else 0]
                        for k, p in pts.items()
                        if isinstance(p, (list, tuple)) and len(p) >= 5}
-    rev = "%08x" % zlib.crc32(json.dumps(grids, sort_keys=True).encode("utf-8"))
-    return {"rev": rev} if sv == rev else {"rev": rev, "grids": grids}
+    marks = chan == "LIVE"      # the built-in marker names are LIVE's, other channels name the same spots differently
+    rev = "%08x" % zlib.crc32(json.dumps([grids, marks], sort_keys=True).encode("utf-8"))
+    return {"rev": rev} if sv == rev else {"rev": rev, "grids": grids, "marks": marks}
 
 # 5.0 reads server.game.telemetry.*, 1.0 (TECH-PREVIEW) reads grpc.client.server.*.
 # Both are written so one user.cfg works on every channel. 5.0 also has the switch in its
