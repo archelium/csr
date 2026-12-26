@@ -3914,9 +3914,12 @@ def _rep_payload(contracts_cls):
         gains = row[7] or ([[row[2], row[6]]] if row[2] and row[6] else [])
         if row[2]:                     # event missions have no faction and give no rep
             done[row[2]] += n
+        low = {}                       # a contract can list a faction once per level, it pays one of them
         for fac, amt in gains:
             if fac:
-                rep[fac] += amt * n
+                low[fac] = min(amt, low.get(fac, amt))
+        for fac, amt in low.items():
+            rep[fac] += amt * n
     out = []
     for fac in sorted(set(rep) | set(done), key=lambda f: -rep[f]):
         lad = (MIS.factions.get(fac) or {}).get("l") or []

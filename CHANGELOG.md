@@ -140,6 +140,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   Tablet access, screen reading and power pips moved from Telemetry to Kestrel.
 
 ### Fixed
+- **Standing Floors were too high** for contracts that list several rep amounts for one faction. CSR added all of them, it counts the lowest now.
 - **Scrollbars in CSR's own look.** Slim and rounded, in dark and light. The gray Windows bar cut through the edge of the settings window.
 - The recorder status and disk use in the telemetry settings didn't update while the window was open.
 
