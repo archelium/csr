@@ -139,6 +139,9 @@ MAX_DEATHS = 20
 MAX_OBJECTIVES = 20
 PARTS = {"head": "h", "torso": "t", "chest": "t", "body": "t", "left arm": "la", "right arm": "ra",
          "left leg": "ll", "right leg": "rl"}
+# the emergency services notice, then this 20 to 45 s later: you are back in a hospital bed with a healed body
+SPAWN_MARK = "[CSessionManager::OnClientSpawned] Spawned!"
+RESCUE_S = 300
 # a med bed's surgery names every part, true for the ones it treated
 HEAL_RE = re.compile(r"<MED BED HEAL> Actor: (\S+) .*Perform surgery event Success")
 HEAL_PART_RE = re.compile(r"\b(head|torso|leftArm|rightArm|leftLeg|rightLeg): true\b")
@@ -290,6 +293,10 @@ class LogState:
             if m and (m.group(2), m.group(1)) not in self._bp_seen:
                 self._bp_seen.add((m.group(2), m.group(1)))
                 s["blueprints"] += 1
+        if SPAWN_MARK in line:
+            if t is not None and s["dead_at"] is not None and 0 <= t - s["dead_at"] <= RESCUE_S:
+                s["injuries"] = {}
+            return
         if "<MED BED HEAL>" in line:
             m = HEAL_RE.search(line)
             if m and (not s.get("me") or m.group(1).lower() == s["me"].lower()):

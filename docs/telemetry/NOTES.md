@@ -56,3 +56,21 @@ balance set to 1,000,000.
 ## Not in the stream
 
 Position, location name, target, kills, missions, inventory, cargo. The Game.log stays the source for those.
+
+## Power Pips By Key Press
+
+The stream has no pip values and the game has no telemetry action for pips. `sc_keys.py` presses the player's power keys.
+
+- Defaults: F5 weapons, F6 engines, F7 shields. Tap adds one, hold is max. Left Alt with the same key takes one or goes to
+  min. F8 resets. Rebinds come from `actionmaps.xml`.
+- Timing: tap 0.05 s, hold 0.6 s, 0.07 s between keys. A preset is F8, then min and minus, then plus, then max.
+- Keys go out only while `StarCitizen.exe` owns the front window, checked before every key.
+- The bars are Kestrel's count from the last preset or RESET. They clear in another ship, and when a preset stops halfway.
+- Eight bars for every ship, the reset at four. The game's number of bars depends on the ship.
+- A max can take pips from the other groups in the game. The bars don't show that.
+
+Not tested in the game yet:
+
+- Is 0.6 s long enough for a hold.
+- Does F8 give the same starting point on every ship.
+- Do taps 0.07 s apart all count.

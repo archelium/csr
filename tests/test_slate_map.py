@@ -62,6 +62,11 @@ class MapFollowTests(_Node):
         self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", onBody=True, near=True, local=False), "surf")
         self.assertEqual(self.mode(sys="nyx", deep=1, place="Nyx I", onBody=True, near=True, qt="aligning"), "sys")
 
+    def test_gateways_at_their_true_distance(self):
+        # they were drawn on a fixed ring at the rim: Stanton Gateway in Nyx is 27 Gm out, the stations 48
+        self.assertNotIn("Math.cos(a)*200", sc_slate.SLATE_JS)
+        self.assertNotIn("r[1]!=='city'&&r[1]!=='gate'", sc_slate.SLATE_JS)
+
     def test_gateway_hangar_is_not_surface(self):
         # Stanton Gateway hangar, 21:13: landed, hangar air (1.2 kg/m3) and a radar altitude
         self.assertEqual(self.mode(sys="nyx", deep=1, place="Stanton Gateway", landed=True, atmo=True, local=False), "sys")

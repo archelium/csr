@@ -277,8 +277,9 @@ function hzLadderY(fpa, cy, pd) { return cy + Math.max(-60, Math.min(60, hzOk(fp
    a new one has to hold for a second. A jump always starts by speeding up. */
 function k2QtSpeed(S, t, d) {
   const b = S.b, l = b[b.length - 1];
-  if (hzOk(d) && (!l || (d !== l[1] && t > l[0]))) {
-    if (l && (d > l[1] || t - l[0] > 3)) { b.length = 0; S.top = 0; S.st = S.c = null; }
+  /* two feeds bring the distance: one that arrives late is a little further out. Only 3 s of that is a new jump */
+  if (hzOk(d) && (!l || (t > l[0] && (d < l[1] || t - l[0] > 3)))) {
+    if (l && t - l[0] > 3) { b.length = 0; S.top = 0; S.st = S.c = null; }
     if (!b.length) S.t0 = t;
     b.push([t, d]);
   }
@@ -461,9 +462,9 @@ K2_CSS = r"""
 #app:not(.phone) .oldyou.k2you>.youcard{display:none!important}
 #k2g{display:grid;gap:8px;container-type:inline-size}
 #k2g .gun{display:flex;align-items:center;gap:10px;margin-top:6px;padding:4px 8px;border:1px solid #173a47;background:rgba(5,20,28,.5);--gc:#5be69a}
-#k2g .gun.wait{--gc:#ffb347}#k2g .gun.down{--gc:#ff5468;background:rgba(60,8,16,.5)}
+#k2g .gun.wait{--gc:#ffb347}#k2g .gun.nav{--gc:#4f7f8e}#k2g .gun.down{--gc:#ff5468;background:rgba(60,8,16,.5)}
 #k2g .gun .gi{color:var(--gc);display:inline-flex}#k2g .gun .gi svg{width:22px;height:22px}
-#k2g .gun .gn{font-size:14px;color:var(--hi);flex:1;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#k2g .gun .gn{font-size:14px;color:var(--hi);flex:1;line-height:1.2;white-space:normal;overflow-wrap:anywhere;min-width:0}
 #k2g .gun .gn small{font-size:10px;color:var(--mute);letter-spacing:.08em}
 #k2g .gun .gs{flex:none;font-size:10px;letter-spacing:.1em;color:#03141a;background:var(--gc);padding:3px 6px;text-align:center;font-weight:700}
 #k2g .shq{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center}#k2g .shq path{fill:none;stroke-width:5}
@@ -560,7 +561,7 @@ function k2garc(g,max){const f=k2cl((g||0)/(max||5),0,1),R=28,a=Math.PI*(1-f),x=
 function k2tape(){let s='<div class="k2tape"><div class="tk">';for(let d=-180;d<=540;d+=15){const v=((d%360)+360)%360,l={0:'N',90:'E',180:'S',270:'W'}[v];s+=`<span class="${l?'c':''}" style="left:${(d*2.6).toFixed(1)}px">${l||String(v).padStart(3,'0')}</span>`}return s+'</div><b>—</b></div>'}
 
 /* ---------- FLIGHT (pilot) ---------- */
-function k2FlightBuild(el){K2.last={};/* a rebuilt card is empty: every row must be written again */el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="qrw" data-f="qr"></span><span class="chip" data-f="mode">—</span></div>${k2tape()}
+function k2FlightBuild(el){K2.last={};el._ac=null;/* a rebuilt card is empty: every row must be written again */el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="qrw" data-f="qr"></span><span class="chip" data-f="mode">—</span></div>${k2tape()}
  <div class="k2t T k2spd" data-al="spd"><div class="tl"><span class="lb sl">${ic('x-speed','ic')}SPEED</span></div><div class="k2ac" hidden></div>
   <div class="tb">${k2arcSvg()}<span class="vtop" data-f="vtop"></span></div>
   <div class="tv"><span class="n sv" data-f="spd">—</span><span class="u sv">m/s</span></div></div>
@@ -642,7 +643,7 @@ function k2Def(){const dp=document.querySelector('#page-ship .defense');if(!dp||
   el=$('#k2def');el.insertAdjacentHTML('beforeend','<div class="k2shw" id="k2sh"></div>');el._f={};el.querySelectorAll('[data-f]').forEach(e=>el._f[e.dataset.f]=e);el._g=el.querySelector('.gg')}
  const h=MODEL.hull,lv=k2lv(h,70,35);k2gs(el._g,h,lv==='m'?'c':lv);k2set(el._f.hull,h==null?'—':Math.round(h)+'%');el._f.hull.style.color=lv==='m'?'var(--mute)':K2C[lv];
  const hk=lv==='g'||lv==='m'?'':lv;if(el._f.hl.dataset.k!==hk){el._f.hl.dataset.k=hk;el._f.hl.innerHTML=k2lab('x-hull','HULL',hk?K2C[hk]:'')}
- const w=MODEL.weapons||[];const rd=w.filter(x=>x[2]&&x[3]).length;const gh=w.length?`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:18px;color:${rd===w.length?K2C.g:rd?K2C.a:K2C.r}">${rd}/${w.length}</b>`:'';if(K2.last.guns!==gh){K2.last.guns=gh;el._f.guns.innerHTML=gh}
+ const w=MODEL.weapons||[];const rd=w.filter(x=>x[2]&&x[3]).length;const gnav=!rd&&k2M()==='NAV'&&w.some(x=>x[2]);const gh=w.length?gnav?`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:14px;color:var(--mute)">NAV</b>`:`${ic('i-weapon','ic')}GUNS <b class="n" style="font-size:18px;color:${rd===w.length?K2C.g:rd?K2C.a:K2C.r}">${rd}/${w.length}</b>`:'';if(K2.last.guns!==gh){K2.last.guns=gh;el._f.guns.innerHTML=gh}
  const sh=$('#k2sh');if(sh){const S=MODEL.shields||{},off=holoNavOff(),tot=k2Shield();let s;
   if(NOSH())s='';else if(off||k2GenOff())s=`<span class="lb">${ic('i-shield','ic')}SHIELDS</span><span class="off">OFF · ${off?'NAV MODE':'GENERATOR OFF'}</span>`;
   else{const sl=k2lv(tot,50,15,'c'),fc=app.classList.contains('cview')?'':S.faces&&S.faces.length>1?'F '+S.faces.map(v=>v==null?'—':Math.round(v)).join(' · '):'ONE FACE',gen=(K2.sysRes&&K2.sysRes.groups||[]).some(g=>/shield/.test(g));
@@ -727,15 +728,16 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
   // faces arrive F, B, L, R
   [[-130,-50],[50,130],[140,220],[-40,40]].forEach(([a,b],i)=>el.querySelector(`.shq path[data-q="${i}"]`).setAttribute('d',seg(a,b)))}
  if(!el.getClientRects().length)return;const F=el._f,w=MODEL.weapons||[];
- const gh=w.length?w.map(x=>{const s=k2Gun(x),t={ready:'READY',wait:'NOT READY',down:'OFFLINE'}[s],sub={ready:'POWERED · READY',wait:'POWERED',down:'NO POWER'}[s];return `<div class="gun ${s}"><span class="gi">${ic('i-weapon','ic')}</span><span class="gn" title="${esc(x[0])}">${esc(x[0])}${x[1]?` <small>${x[1]}</small>`:''}</span><b class="gs">${t}</b></div>`}).join(''):'<div class="unit" style="margin-top:6px">NO GUN DATA</div>';
+ const gh=w.length?w.map(x=>{const s0=k2Gun(x),s=s0==='wait'&&k2M()==='NAV'?'nav':s0,/* NAV switches guns off, that is no fault */t={ready:'READY',wait:'NOT READY',nav:'NAV MODE',down:'OFFLINE'}[s],sub={ready:'POWERED · READY',wait:'POWERED',nav:'POWERED',down:'NO POWER'}[s];return `<div class="gun ${s}"><span class="gi">${ic('i-weapon','ic')}</span><span class="gn" title="${esc(x[0])}">${esc(x[0])}${x[1]?` <small>${x[1]}</small>`:''}</span><b class="gs">${t}</b></div>`}).join(''):'<div class="unit" style="margin-top:6px">NO GUN DATA</div>';
  if(K2.last.gg!==gh){K2.last.gg=gh;F.guns.innerHTML=gh}k2set(F.gl.lastChild,'YOUR GUNS'+(w.length?' · '+w.length:''));
  const h=MODEL.hull,hl=k2lv(h,70,35);k2gs(el._g,h,hl==='m'?'c':hl);k2set(F.hull,h==null?'—':Math.round(h)+'%');F.hull.style.color=hl==='m'?'var(--mute)':K2C[hl];
- const S=MODEL.shields||{},fc=S.faces||(S.bubble!=null?[S.bubble]:[]),tot=k2Shield(),sl=k2lv(tot,50,15,'c');
- el._q.forEach(p=>{const i=+p.dataset.q,v=fc.length===1?fc[0]:fc[i];const c=v==null?'#24414b':v<=15?K2C.r:v<=50?K2C.a:K2C.c;p.setAttribute('stroke',c);p.setAttribute('stroke-opacity',v==null?1:(.25+.75*k2cl(v,0,100)/100).toFixed(2))});
- k2set(F.sh,tot==null?'—':Math.round(tot)+'%');F.sh.style.color=sl==='m'?'var(--mute)':K2C[sl];k2set(F.fc,fc.length>1?'F '+fc.map(v=>v==null?'—':Math.round(v)).join(' · B ').replace(' · B ',' · B ').slice(0,60):fc.length?'ONE FACE':'');
- if(fc.length===4)k2set(F.fc,`F ${k2num(fc[0])} · B ${k2num(fc[1])} · L ${k2num(fc[2])} · R ${k2num(fc[3])}`);
- const f=MODEL.flight;k2set(F.spd,f.speed==null?'—':k2fmt(f.speed));k2set(F.sea,k2fmt(f.alt));
- const g=groundH(f.radarAlt),fl=`<span class="ch" style="display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center"><span>GND <b class="n" style="font-size:15px">${g==null?'—':k2fmt(g)}</b></span><span class="lb">${ic(k2M()==='SCM'?'i-scm':'i-nav','ic')}${k2M()||'—'}</span><span class="lb">${ic('x-boost','ic')}${f.boost&&f.boost.reserves!=null?Math.round(f.boost.reserves)+'%':'—'}</span></span>`;
+ const S=MODEL.shields||{},fc=S.faces||(S.bubble!=null?[S.bubble]:[]),nav=holoNavOff(),/* NAV turns shields off, 0 % is no damage */tot=nav?null:k2Shield(),sl=k2lv(tot,50,15,'c');
+ el._q.forEach(p=>{const i=+p.dataset.q,v=nav?null:fc.length===1?fc[0]:fc[i];const c=v==null?'#24414b':v<=15?K2C.r:v<=50?K2C.a:K2C.c;p.setAttribute('stroke',c);p.setAttribute('stroke-opacity',v==null?1:(.25+.75*k2cl(v,0,100)/100).toFixed(2))});
+ k2set(F.sh,nav?'OFF':tot==null?'—':Math.round(tot)+'%');F.sh.style.color=sl==='m'?'var(--mute)':K2C[sl];k2set(F.fc,fc.length>1?'F '+fc.map(v=>v==null?'—':Math.round(v)).join(' · B ').replace(' · B ',' · B ').slice(0,60):fc.length?'ONE FACE':'');if(nav)k2set(F.fc,'NAV MODE');
+ else if(fc.length===4)k2set(F.fc,`F ${k2num(fc[0])} · B ${k2num(fc[1])} · L ${k2num(fc[2])} · R ${k2num(fc[3])}`);
+ const f=MODEL.flight,inQ=(f.quantum||{}).state==='traveling',QV=K2.qtg=inQ?K2.qtg||{b:[],top:0}:null,qs=QV?k2QtSpeed(QV,performance.now()/1000,f.quantum.dist):null,qx=qs&&k2QtText(qs.v);
+ k2set(F.spd,qx?qx[0]:f.speed==null?'—':k2fmt(f.speed));{const u=F.spd.nextElementSibling;if(u)k2set(u,qx?qx[1]:'m/s')}k2set(F.sea,k2fmt(f.alt));
+ const g=groundH(f.radarAlt),ac=qs&&K2AC[qs.stage],fl=`<span class="ch" style="display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center">${ac?`<b style="font-size:13px;color:${ac[0]==='up'?'#5be69a':ac[0]==='dn'?'#ffb347':'#5bd1e6'}">${ac[0]==='up'?'▲ ':ac[0]==='dn'?'▼ ':'= '}${ac[1]}</b>`:''}<span>GND <b class="n" style="font-size:15px">${g==null?'—':k2fmt(g)}</b></span><span class="lb">${ic(k2M()==='SCM'?'i-scm':'i-nav','ic')}${k2M()||'—'}</span><span class="lb">${ic('x-boost','ic')}${f.boost&&f.boost.reserves!=null?Math.round(f.boost.reserves)+'%':'—'}</span></span>`;
  if(K2.last.gfl!==fl){K2.last.gfl=fl;F.fl2.innerHTML=fl}
  const A=MODEL.ann||{},al=['hit','shld','thr','wpn','pwr'].filter(k=>A[k]==='maj'||A[k]==='min').map(k=>`<span class="k2k ${A[k]==='maj'?'r':'a'}">${k.toUpperCase()}</span>`).join('');
  const ah=k2lab('x-warn','ALERT')+'<span class="ch">'+(al||'<span class="k2k off">NONE</span>')+'</span>';if(K2.last.gan!==ah){K2.last.gan=ah;F.ann.innerHTML=ah}

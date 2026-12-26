@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-five 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-six 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -29,11 +29,13 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   - **Warning sounds** on the tablet or the PC, with a volume.
   - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
     FLIGHT READY.
+  - **Power pips (experimental),** off by default. Bars and presets for weapons, thrusters and shields, sent with your own
+    power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
-  - **SURFACE map of Nyx I** with your position and the time to sunrise or sunset.
+  - **SURFACE map of Nyx I** with your position, 640 named markers and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
   - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
@@ -128,6 +130,30 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.26] — 2026-12-27
+
+### Added
+- **Power pips from Kestrel (experimental),** off by default. Turn on **Power pips from Kestrel** in the telemetry settings. Bars like the
+  game's power display, four presets you can edit and rename, RESET. On POWER MANAGEMENT and in combat view. CSR presses
+  your own power keys, only while the game is in front. The bars show what Kestrel sent last. The game doesn't send its pips.
+- **Marker names on the Nyx I map.** 640 of them with their exact spots, from the game's files, visited or not. Markers that sit
+  too close join into one pin with a count, zoom in to split them. The area's name shows when you are close. LIVE only.
+
+### Changed
+- **POWER MANAGEMENT took the STARMAP key's place** on the tablet's pilot deck. Thrusters, shields and weapons switch on the
+  key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.
+
+### Fixed
+- **Injuries stayed on your figure** after a station rescued you and you woke up in its hospital.
+- **Gateways on the system map** are where they really are. They were pinned to the edge, far outside their real distance.
+- **ACCEL, CRUISE and DECEL arrows in quantum** went missing when a value arrived late or after going fullscreen. Turret seats show them and the
+  quantum speed too.
+- **NAV mode for gunners and pilots:** guns read NAV MODE and shields OFF. They showed NOT READY and 0% in red, like a fault.
+- **Long gun names in a turret seat** are no longer cut off.
+- **PING is always bottom left,** under NAV / SCM. It moved with the keys a ship has.
+- **The HM6 Auxilia showed as a Spartan,** variants like the Cyclone RN as the base model. They share a seat, the voice channel
+  names the right one.
 
 ## [2.0.0-beta.25] — 2026-12-26
 

@@ -16,6 +16,7 @@ import sc_slate_k2p
 import sc_slate_hits
 import sc_slate_hand
 import sc_slate_nav
+import sc_slate_pips
 import sc_slate_share
 import sc_slate_surf
 import sc_slate_wide
@@ -1953,7 +1954,7 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
   </g>
   ${full&&window.K2?'':`<text x="${4*u}" y="${G.vbH-26*u}" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">HULL</text>
 <text x="${4*u}" y="${G.vbH-6*u}" font-size="${21*u}" font-weight="700" fill="${hc}">${pc(hull)}</text>`}
-  ${full&&window.K2?'':(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,gc=rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${rd}/${w.length}</text>`})()}
+  ${full&&window.K2?'':(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,nv=!rd&&k2M()==='NAV'&&w.some(x=>x[2]),gc=nv?'#4f7f8e':rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${nv?'NAV':rd+'/'+w.length}</text>`})()}
   <g id="gunmarks"></g>${arcs}${labs}`}
 function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipGeo(shipK),U=G.u,gs=G.guns;const lt0=$('#layoutTag');if(lt0)lt0.textContent='';
  if(bigShip){const S=SH(), mt=myTurret(), pilotMe=!mt&&seat==='pilot';
@@ -2013,7 +2014,8 @@ function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{
  let wl='';if(!w.length)wl=`<div class="unit">${seat==='pilot'&&bigShip?'NO PILOT WEAPONS · TURRETS CREWED':'NO WEAPONS AT THIS SEAT'}</div>`;
  else if(w.length<=6)wl=w.map(tile).join('');
  else{const g={};w.forEach(x=>{const k=x[0]+'|'+x[1];(g[k]=g[k]||{x,n:0,r:0}).n++;if(x[2]&&x[3])g[k].r++});wl=Object.values(g).map(({x,n,r})=>`<div class="gun ${r===n?'rdy':'chg'}"><b>${x[1]||''}</b><span>${n} × ${esc(x[0])}<small>${r} ready</small></span><i>${r===n?'READY':r+'/'+n}</i></div>`).join('')}
- $('#cWpn').innerHTML=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
+ const pp=ppCombat(),cw=$('#cWpn'),ch=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}${pp}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
+ cw.classList.toggle('pip',!!pp);cw.classList.toggle('many',w.length>4&&w.length<7);if(cw._h!==ch){cw._h=ch;cw.innerHTML=ch}
  const ms=S.missiles||0;
  $('#cCm').innerHTML=`<div class="sub">COUNTERMEASURES</div><div class="cmx"><span>DECOY</span><b>${CM.decoy??'—'}</b></div><div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<8?'lo':''}">${CM.noise??'—'}</b></div>`
   +`<div id="cDef">${defHtml()}</div>`;/* missile racks: no live count in the data, dropped */
@@ -2673,9 +2675,10 @@ function youMark(x,y,lab,dy){const pn=partyNear(), pd=Array.from({length:pn},(_,
 function objMark(x,y,lab){return `<g transform="translate(${x} ${y})"><path d="M0 -9 L9 0 L0 9 L-9 0Z" fill="none" stroke="#ffb347" stroke-width="2"/><circle r="2.5" fill="#ffb347"/></g><text x="${x}" y="${y-14}" font-size="12" fill="#ffb347" text-anchor="middle">${esc(lab)}</text>`}
 function drawSystem(s){
  const E=STARMAP[s]||[], cx=300, cy=210;
- const far=Math.max(...E.filter(r=>r[1]!=='moon'&&r[1]!=='city'&&r[1]!=='gate').map(r=>Math.hypot(r[3],r[4])));
+ const far=Math.max(...E.filter(r=>r[1]!=='moon'&&r[1]!=='city').map(r=>Math.hypot(r[3],r[4])));
+ /* everything at its true angle and distance, the distance as a square root. Gateways too: they were pinned to the rim once */
  const rad=d=>176*Math.sqrt(d/far);
- const P=r=>{const a=Math.atan2(r[4],r[3]);if(r[1]==='gate')return [cx+Math.cos(a)*200, cy-Math.sin(a)*188];const q=rad(Math.hypot(r[3],r[4]));return [cx+Math.cos(a)*q, cy-Math.sin(a)*q]};
+ const P=r=>{const a=Math.atan2(r[4],r[3]);const q=rad(Math.hypot(r[3],r[4]));return [cx+Math.cos(a)*q, cy-Math.sin(a)*q]};
  let o=`<defs><radialGradient id="sun"><stop offset="0" stop-color="#fff2c4"/><stop offset=".5" stop-color="#ffd27a"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>`;
  o+=`<g fill="none" stroke="#163a48">${E.filter(r=>r[1]==='planet').map(r=>`<circle cx="${cx}" cy="${cy}" r="${rad(Math.hypot(r[3],r[4])).toFixed(1)}"/>`).join('')}</g>`;
  o+=`<circle cx="${cx}" cy="${cy}" r="22" fill="url(#sun)"/><circle cx="${cx}" cy="${cy}" r="7" fill="#ffe7a8"/>`;
@@ -2694,13 +2697,13 @@ function drawSystem(s){
  o+=`<g fill="#4f8796" font-size="9" text-anchor="middle">${(()=>{const hit=(b,c)=>b[0]<c[2]&&b[2]>c[0]&&b[1]<c[3]&&b[3]>c[1];
   const GZ=E.filter(r=>r[1]==='gate').map(r=>{const[gx,gy]=P(r);return [gx-36,gy-12,gx+36,gy+22]}),L=[];if(a&&a[1]!=='gate'){const[x,y]=P(a),w=(stLab(HERE.name).length+6)*3.4,d=PLS.some(([px,py])=>Math.hypot(px-x,py-y)<40)?38:24;GZ.push([x-w,y+d-11,x+w,y+d+3])}
   const items=E.filter(r=>r[1]==='station'&&(!r[2]||(ent(s,r[2])||[])[1]==='star')).map(r=>{const[x,y]=P(r),t=stLab(r[0]);let lab=null;
-   if(r!==QD&&r!==a&&!under(x,y,t)){const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,b=[x0,y-15,x0+w,y-4],c=L.find(l=>hit(l.b,b));
-    if(c){if(/^BRK-/.test(c.t)&&/^BRK-/.test(t))c.t+=' · '+t.slice(4)}else if(!GZ.some(g=>hit(g,b))){lab={t,x,y,an,b};L.push(lab)}}
+   if(r!==QD&&r!==a&&!under(x,y,t)){const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,/* above the mark, below it when that is taken */at=dy=>[x0,y+dy-9,x0+w,y+dy+2],c=L.find(l=>hit(l.b,at(-6)));
+    if(c&&/^BRK-/.test(c.t)&&/^BRK-/.test(t))c.t+=' · '+t.slice(4);else for(const dy of [-6,14]){const b=at(dy);if(L.some(l=>hit(l.b,b))||GZ.some(g=>hit(g,b))||dy>0&&PLS.some(([px,py])=>hit([px-26,py-9,px+26,py+25],b)))continue;lab={t,x,y:y+dy+6,an,b};L.push(lab);break}}
    return {r,x,y,lab}});
   return items.map(({r,x,y,lab})=>`<rect x="${(x-2.5).toFixed(1)}" y="${(y-2.5).toFixed(1)}" width="5" height="5"><title>${esc(r[0])}</title></rect>`
-   +(lab?`<text x="${x.toFixed(1)}" y="${(y-6).toFixed(1)}" fill="#5f97a6" text-anchor="${lab.an}">${esc(lab.t)}</text>`:'')).join('')})()}</g>`;
+   +(lab?`<text x="${x.toFixed(1)}" y="${(lab.y-6).toFixed(1)}" fill="#5f97a6" text-anchor="${lab.an}">${esc(lab.t)}</text>`:'')).join('')})()}</g>`;
  o+=E.filter(r=>r[1]==='gate').map(r=>{const[x,y]=P(r);const to=r[0].replace(' Gateway',''), mc=MISSIONS.filter(m=>m.place&&m.place[0]===to.toLowerCase()).length;return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 -7 L7 0 L0 7 L-7 0Z" fill="#0a1a22" stroke="#b58cff" stroke-width="1.5"/></g><text x="${x.toFixed(1)}" y="${(y+19).toFixed(1)}" font-size="10" fill="#b58cff" text-anchor="${anc(x)}" letter-spacing=".08em">→ ${esc(to.toUpperCase())}${mc?` · ${mc} MSN`:''}</text>`}).join('');
- o+=`<g font-size="12" fill="#8cc9d6" text-anchor="middle">${E.filter(r=>r[1]==='planet').map(r=>{const[x,y]=P(r);return `<circle data-local="${esc(r[0])}" style="cursor:pointer" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${PCOL[r[0]]||'#7a8a96'}"/><text x="${x.toFixed(1)}" y="${(y+22).toFixed(1)}">${esc(r[0])}</text>`}).join('')}</g>`;
+ o+=`<g font-size="12" fill="#8cc9d6" text-anchor="middle">${E.filter(r=>r[1]==='planet').map((r,i,A)=>{const[x,y]=P(r),/* Pyro IV circles Pyro V: one label for both */tw=A.filter(q=>Math.hypot(P(q)[0]-x,P(q)[1]-y)<14),t=tw[0]!==r?'':tw.map((q,k)=>k?q[0].split(' ').pop():q[0]).join(' · ');return `<circle data-local="${esc(r[0])}" style="cursor:pointer" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${PCOL[r[0]]||'#7a8a96'}"/>${t?`<text x="${x.toFixed(1)}" y="${(y+22).toFixed(1)}">${esc(t)}</text>`:''}`}).join('')}</g>`;
  const lead=([x,y,ox,oy])=>x!==ox?`<line x1="${ox}" y1="${oy}" x2="${x}" y2="${y}" stroke="#c8913f" stroke-width="1"/>`:'';
  if(a&&b){const[x1,y1]=P(a),[x2,y2]=OFF(b);o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffb347" stroke-width="2" stroke-dasharray="6 5"/>`}
  o+=PINS.map(({m,q})=>lead(q)+numMark(q[0],q[1],m.n)).join('');
@@ -2783,13 +2786,14 @@ function drawLocal(s){
    Places from every scanned log plus the live one (payload surface). z is up: lat = asin(z/r), lon = atan2(y, x). ---- */
 let SURF=null;
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
-const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE']};
+const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE']};
 function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
 function surfPts(pn){const G=(SURF&&SURF.grids)||{},out=[];for(const g in G)if(GRIDP[g]===pn)for(const k in G[g])out.push([k,...G[g][k]]);return out}
 function surfPlanet(s){const a=anchorFor(s);if(localAnchor&&ent(s,localAnchor)||surfPts(a).length)return a;
  const b=(STARMAP[s]||[]).filter(r=>r[1]==='planet').map(r=>[r[0],surfPts(r[0]).length]).sort((x,y)=>y[1]-x[1])[0];return b&&b[1]?b[0]:a}
 /* a mission's surface place: the first of its texts that names a logged surface place -> {pn, name} */
 function surfOf(texts){const G=(SURF&&SURF.grids)||{},by={};for(const g in G)for(const k in G[g]){const v=G[g][k];if(v[4]&&v[3]!=='sector'&&GRIDP[g])by[k]=GRIDP[g]}
+ for(const pn in SURF_SUN)for(const m of surfMarks(pn))by[m[0]]=pn;
  const names=Object.keys(by);if(!names.length)return null;for(const t of texts){const n=surfIn(t,names);if(n)return {pn:by[n],name:n}}return null}
 let PARTY=[], PARTYNEAR=0;
 const partyNear=()=>PARTYNEAR;
@@ -3132,7 +3136,7 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.afk=(p&&p.afk)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
@@ -3909,7 +3913,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
             '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_pips.PIPS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS) + '</script></body></html>')

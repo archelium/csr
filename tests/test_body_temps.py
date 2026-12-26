@@ -86,6 +86,18 @@ class SeatShipTests(unittest.TestCase):
         self.assertIsNone(f(snap("GRIN_MXC_SCItem_SeatDashboard_Pilot_1"), ["RSI Galaxy"]))
         self.assertIsNone(f(snap("Shop_Chair_12"), ch))
 
+    def test_variants_that_share_a_seat(self):
+        # LIVE 5.0.205 (2026-12-26): the Auxilia sits you in ANVL_Spartan_SCItem_Seat_Driver and sends no vehicle block
+        f = lambda seat, ch: sc_stats._slate_seat_ship({"actor": {"state": {"locomotion": "SEATED", "seat_name": seat}}}, ch)
+        spartan, cyclone = "ANVL_Spartan_SCItem_Seat_Driver_1028833352281", "TMBL_Cyclone_SCItem_Seat_Driver_1"
+        self.assertEqual(f(spartan, ["Anvil HM6 Auxilia"]), "ANVL_Auxilia")
+        self.assertEqual(f(spartan, []), "ANVL_Spartan")
+        self.assertEqual(f(spartan, ["Anvil HM6 Auxilia", "Anvil HM6 Spartan"]), "ANVL_Spartan")     # the newest
+        self.assertEqual(f(spartan, ["Anvil Carrack"]), "ANVL_Spartan")     # parked inside another Anvil ship
+        self.assertEqual(f(spartan, ["Anvil HM6 Auxilia", "Anvil Carrack"]), "ANVL_Auxilia")
+        self.assertEqual(f(cyclone, ["Tumbril Cyclone RN"]), "TMBL_Cyclone_RN")
+        self.assertEqual(f(cyclone, ["Tumbril Nova"]), "TMBL_Cyclone")
+
 
 if __name__ == "__main__":
     unittest.main()

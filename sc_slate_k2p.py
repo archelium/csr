@@ -38,7 +38,15 @@ function netRegion(shard) {
   const m = /^[a-z]+_([a-z]+\d+)[a-z]?_/.exec(shard || '');
   return m ? NET_REGION[m[1]] || m[1].toUpperCase() : null;
 }
-if (typeof module !== 'undefined') module.exports = {netRegion, pgCold, pgHold, pgSend, pgPath};
+/* PING always starts the second row, under NAV / SCM. lead: cells before the list (NAV / SCM 1, SET MODE 2). The columns as deckRender lays them out */
+function pingFirst(list, lead, up) {
+  const i = list.findIndex(b => b.id === 'ping'), n = lead + list.length, cols = n < 12 ? Math.ceil(n / 2) : up ? 4 : 6, at = cols - lead;
+  if (i < 0 || at < 0 || at >= list.length) return list;
+  const l = list.filter((_, k) => k !== i);
+  l.splice(at, 0, list[i]);
+  return l;
+}
+if (typeof module !== 'undefined') module.exports = {pingFirst, netRegion, pgCold, pgHold, pgSend, pgPath};
 """
 
 K2P_CSS = r"""
@@ -158,7 +166,7 @@ const PGK={};
  ['fad','FADING PIPS',PGW('use_fading_pips'),[['ON',true,'v_weapon_pip_fade_on'],['OFF',false,'v_weapon_pip_fade_off']]],
  ['mag','LARGE WEAPON UI',PGW('magnified_ui'),[['ON',true,'v_weapon_ui_scale_on'],['OFF',false,'v_weapon_ui_scale_off']]],
  ['mp','MAIN POWER',PGP('powerplants'),[['ON',true,'v_power_set_on'],['OFF',false,'v_power_set_off']]],
- ['en','ENGINES',PGP('engines'),[['ON',true,'v_power_set_thrusters_on'],['OFF',false,'v_power_set_thrusters_off']]],
+ ['en','THRUSTERS',PGP('engines'),[['ON',true,'v_power_set_thrusters_on'],['OFF',false,'v_power_set_thrusters_off']]],
  ['sh','SHIELDS',PGP('shield_generators'),[['ON',true,'v_power_set_shields_on'],['OFF',false,'v_power_set_shields_off']]],
  ['wp','WEAPONS',PGP('weapons'),[['ON',true,'v_power_set_weapons_on'],['OFF',false,'v_power_set_weapons_off']]],
  /* the game takes _on/_off for decoupling and proximity assist and does nothing (Zeus, 2026-12-25). The decoupling toggle works,
@@ -200,12 +208,8 @@ function pgWeapons(){const W=MODEL.weapons||[],rd=W.filter(w=>w[2]&&w[3]).length
   ${seat==='pilot'?`<div class="sl">COUNTERMEASURES</div><div class="cm"><div>DECOYS<b>${cm.decoy==null?'—':cm.decoy}</b></div><div>NOISE<b>${cm.noise==null?'—':cm.noise}</b></div></div>`:''}</div>
   <div class="pc"><div class="sl">SETTINGS${blk?'':' · NO DATA'}</div><div class="tg">${['gim','stg','prl','lag','sgl','fad','mag'].map(k=>pgSet(k)).join('')}
   <div class="t"><div class="tn">CONVERGENCE<i></i></div><div class="nd">${blk?(S.fallback_convergence_distance?'FALLBACK':'AUTO'):'NO DATA'}<br>SET IN GAME</div></div></div></div>`}
-function pgPower(){const c=PGC.s,P=PEND.fr,ps=pendSub('fr'),C=CAPS().sys||{},guns=(MODEL.weapons||[]).length>0;
- return `<div class="pc"><button class="k fr${c?' g':''}${P?' p-'+P.ph:''}" data-fr="1"${c?'':' disabled'}>FLIGHT READY<small>${esc(ps?ps.toUpperCase():c?'SHIP COLD · TAP TO POWER UP':'POWERED')}</small></button>
-  ${['mp','en',...((C.shield||[]).length?['sh']:[]),...(guns?['wp']:[])].map(k=>pgSet(k,1)).join('')}</div>
-  <div class="pc"><div class="sl">ASSISTS</div><div class="tg">${['dc','gs','px','gc','lim'].map(k=>pgSet(k)).join('')}</div></div>`}
 /* WEAPONS: pilot, or a gunner when the game sends that seat's settings. POWER: pilot with the power block */
-const pgOk=k=>k==='w'?seat==='pilot'||seat==='gunner'&&MODEL.gimbalsLocked!=null:seat==='pilot'&&!!MODEL.pwrBlk;
+const pgOk=k=>k==='w'?seat==='pilot'||seat==='gunner'&&MODEL.gimbalsLocked!=null:seat==='pilot'&&(!!MODEL.pwrBlk||VK()!=='space'&&!!(MODEL.pips&&MODEL.pips.on));/* most ground vehicles send no power block, the pip keys work without one */
 function pgOpen(k){if(!MODEL.live||!pgOk(k))return;K2.pg=k;pgDraw()}
 function pgClose(){K2.pg=null;pgDraw()}
 /* one writer: the page's html only changes when its text does */
@@ -217,7 +221,7 @@ function pgDraw(){let el=$('#k2pg');const k=K2.pg;
  const a=phone?$('#threat'):document.querySelector('#page-ship .hero>.panel'),d=phone?$('#bezel'):document.querySelector('#page-ship .defense');if(a&&d){const D=d.getBoundingClientRect(),A=!phone&&app.classList.contains('cview')?D:a.getBoundingClientRect(),/* combat view: the map is a drawer off screen */
   l=Math.min(A.left,D.left),t=Math.min(A.top,D.top);if(phone)overBox(el,8,A.bottom+6,innerWidth-16,D.top-A.bottom-12);else overBox(el,l,t,Math.max(A.right,D.right)-l,Math.max(A.bottom,D.bottom)-t)}
  el.classList.toggle('w',k==='w');el.classList.toggle('p',k==='p');el.classList.toggle('m',!!phone);
- const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
+ const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER MANAGEMENT'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
  if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
 /* ---------- deck: FLIGHT READY on QUANTUM while cold ---------- */
 btnHtml=(o=>b=>{/* JUMP sits in the quantum display, the slot opens the starmap to pick a target. The phone has no JUMP and keeps QUANTUM */if(b.id==='qt'&&!phone&&seat==='pilot'&&!PGC.s)return o({id:'star',...BTN.star});
