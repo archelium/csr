@@ -133,6 +133,26 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+**Last update by hand.** From this version on CSR updates itself.
+
+### Added
+- **Update button.** **Update Available** in the sidebar opens a window with what's new and one button. CSR downloads the new version,
+  checks it, restarts and the page reconnects. Someone who skipped a few betas sees the changes of all of them.
+- **Undo.** If the new version doesn't start, the old one comes back by itself. The last version stays as `CSR-previous.exe`, a copy
+  of your career data in `CSR-data\before-update`.
+- **Automatic updates,** off by default. **Backup & Transfer > Updates > Automatic** installs after you play, once no CSR page is open.
+- **Include Betas** switch. Off, you get finished versions only.
+- **Never while you play.** With Star Citizen running the button says **Update After Playing**.
+
+### Changed
+- **The update check verifies GitHub's certificate.** It didn't before.
+- **The beta and stable cards in the sidebar** are one row now.
+
+### Fixed
+- **An older CSR could write over career data from a newer one.** It only reads it now.
+
 ## [2.0.0-beta.27] — 2026-12-27
 
 ### Fixed

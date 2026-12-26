@@ -108,15 +108,28 @@ Pick whichever fits you. To record the game's live telemetry, see
 
 ### Updating from an earlier version
 
-CSR tells you when a new version is out: a card at the bottom of the sidebar, or a dot on
-the status light on narrow screens. Newer betas show as a separate card you can hide.
+**From v2.0.0-beta.28 on, CSR updates itself.** When a new version is out, **Update Available** shows at the bottom of
+the sidebar. On narrow screens it is an icon. Click it, read what's new, click **Update**. CSR downloads the new version
+from GitHub, checks it, restarts and the page reconnects. If the new version doesn't start, the old one comes back.
 
-CSR is portable, so updating is just **replace the exe**:
+**Backup & Transfer > Updates** has the choices:
+
+- **Ask First** (default): CSR shows new versions, you click.
+- **Automatic:** installs 10 minutes after you play, once no CSR page is open.
+- **Off:** no checks, no downloads.
+- **Include Betas:** on if you run a beta. Off, you stay on yours until the finished version is out.
+
+Nothing is downloaded or installed while Star Citizen runs. In *Program Files* Windows asks for admin rights each time.
+
+**By hand,** needed for v2.0.0-beta.27 and older:
 
 1. Close CSR — **Quit CSR** from the tray icon, or **Shut down** in the status light.
-2. Extract the new `CSR.exe` **over the old one**, in the same folder.
-3. Start it. That's it — your settings, cached artwork and career history live in
-   the `CSR-data` folder beside the exe and are picked up automatically.
+2. Put the new `CSR.exe` **over the old one**, in the same folder.
+3. Start it. Your settings, cached artwork and career history live in the `CSR-data` folder
+   beside the exe and are picked up automatically.
+
+**Back to the version before:** quit CSR, delete `CSR.exe`, rename `CSR-previous.exe` to `CSR.exe`. Copy the files from
+`CSR-data\before-update` back into `CSR-data`.
 
 **Don't delete `CSR-data`** — from v1.1.0 on it holds your session *archive*, which
 keeps sessions Star Citizen has since deleted from your log folder. If you want a

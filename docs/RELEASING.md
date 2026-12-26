@@ -38,8 +38,18 @@ copyright should all be filled in.
 
 ## 4. Publish
 
-Push `main`, then create the GitHub release with the zip and paste the SHA-256 lines
-from `CSR-vX.Y.Z.sha256.txt` under the notes.
+Push `main`, then create the GitHub release **as a draft**. Attach `dist\CSR.exe` under exactly that name and the zip,
+paste the SHA-256 lines from `CSR-vX.Y.Z.sha256.txt` under the notes, then publish. The tag is `vX.Y.Z` or `vX.Y.Z-beta.N`,
+betas are marked as pre-release.
+
+CSR's updater needs this:
+
+- **`CSR.exe` attached before publishing.** Without it people only get a link.
+- **Never replace a published `CSR.exe`.** Make a new version. **Immutable releases** in the repository settings
+  enforces that.
+- **Notes under `### Added`, `### Changed` and `### Fixed`,** one `- ` line per item. The update window shows those.
+- A bad beta: delete the release or publish the next one. People who have it stay on it until then.
+- Try the update once from the version before.
 
 ## Why these steps
 
