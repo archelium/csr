@@ -52,6 +52,12 @@ SERVER_DROP_RE = re.compile(r"<Channel (?:Process )?Disconnect(?:ed|ion)> cause=
 LEFT_CODES = {"30016", "30028"}       # you left, or were kicked for being idle
 SEEN_MISSION_RE = re.compile(r"(?:MissionId: \[|missionId \[|MissionId\[)([0-9a-f-]{36})\]")
 SEEN_MISSION_MARKS = ("CLocalMissionPhaseMarker::CreateMarker", 'Added notification "', "<EndMission>")
+# drawn right before the Accepted notice: the contract's class, who generated it, and where the objective
+# is. Metres from the centre of the body in its turning frame, or of a station's own zone.
+CONTRACT_MARK_RE = re.compile(
+    r"<CLocalMissionPhaseMarker::CreateMarker> .*?missionId \[([0-9a-f-]{36})\], generator name \[([^\]]*)\], "
+    r"contract \[([^\]]*)\].*?objectiveId \[([^\]]*)\](?:.*?position \[x: (\S+), y: (\S+), z: ([^\]\s]+)\])?")
+MAX_MARKED = 60
 NOTIF_MISSION_RE = re.compile(r"MissionId: \[([0-9a-f-]+)\], ObjectiveId: \[([^\]]*)\]")
 END_KIND = {"complete": "complete", "abandon": "abandoned", "fail": "failed", "failed": "failed"}
 # the item's id, third field of Attachment[...]: the same id on a new port means the item moved
@@ -219,6 +225,7 @@ class LogState:
                     "surface": {}, "server": None, "joining": None,
                     "channels": []}
         self._nid = None
+        self._marked = {}         # mission id -> {"cls", "gen", "pos": {objective id: [x, y, z]}}
         self._share_mids = []     # missions of shares whose notice is still to come
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
@@ -248,6 +255,33 @@ class LogState:
     def _qt_new(self, code, t):
         self._qt_code = code
         return dict(QT_NONE, target=self._place_name(code) or code, id=code, t=t)
+
+    def _mark(self, line):
+        m = CONTRACT_MARK_RE.search(line)
+        if not m:
+            return
+        mid, gen, cls, oid, *pos = m.groups()
+        rec = self._marked.pop(mid, None) or {"pos": {}}
+        rec.update(gen=gen, cls=cls)
+        try:
+            rec["pos"][oid] = [round(float(v), 1) for v in pos]
+        except (TypeError, ValueError):
+            pass
+        self._marked[mid] = rec
+        while len(self._marked) > MAX_MARKED:
+            del self._marked[next(iter(self._marked))]
+
+    def missions(self):
+        """{"contracts": [...]} like state(), each contract also with cls and gen, each objective with
+        its id and, where the game drew a marker, pos. marks has every marker of the contract, also
+        of objectives the HUD hasn't announced. For sc_plan, Kestrel's state stays as it is."""
+        out = []
+        for c in self._st["contracts"]:
+            rec = self._marked.get(c.get("mid")) or {"pos": {}}
+            objs = [dict(o, pos=rec["pos"].get(o.get("id"))) for o in c["objectives"]]
+            out.append(dict(c, objectives=objs, drops=[dict(d) for d in c["drops"]],
+                            cls=rec.get("cls"), gen=rec.get("gen"), marks=dict(rec["pos"])))
+        return {"contracts": out}
 
     def state(self):
         s = self._st
@@ -288,6 +322,9 @@ class LogState:
             for c in s["contracts"] if m else ():
                 if c["status"] == "dropped" and c.get("mid") == m.group(1):
                     c["status"] = "active"          # the game still has it
+        if "CLocalMissionPhaseMarker::CreateMarker" in line:
+            self._mark(line)
+            return
         if "Received Blueprint:" in line:
             m = BLUEPRINT_RE.search(line)
             if m and (m.group(2), m.group(1)) not in self._bp_seen:
@@ -718,6 +755,10 @@ class LiveTail:
         with self._lock:
             return self._state.state()
 
+    def missions(self):
+        with self._lock:
+            return self._state.missions()
+
 
 _TAIL = {"tail": None, "thread": None}
 _TAIL_LOCK = threading.Lock()
@@ -728,6 +769,12 @@ def share_ages(log, now=None):
         if "up" in a:
             a["age"] = {k: None if a.get(f) is None else round(now - a[f], 2) for k, f in (("added", "t"), ("up", "up"), ("gone", "gone"))}
     return log
+
+
+def get_missions():
+    """LogState.missions() of the running tail, no contracts before get_state() started it."""
+    tail = _TAIL["tail"]
+    return tail.missions() if tail else {"contracts": []}
 
 
 POLL_S = .4         # a shared contract can be answered for 5 s, Kestrel counts them down

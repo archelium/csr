@@ -53,6 +53,7 @@ from datetime import datetime, timedelta, timezone
 
 import sc_afk
 import sc_names
+import sc_plan
 import sc_qr
 import sc_keys
 import sc_livelog
@@ -706,6 +707,23 @@ def tlm_settings_reply(status, saved):
         tlm = (saved or {}).get("tlm")
         s = {**TLM_DEFAULTS, **(tlm if isinstance(tlm, dict) else {})}
         return {"ok": True, "settings": {k: v for k, v in s.items() if k != "phone_key"}}
+
+
+def save_own_rep(account, body, counted=0):
+    """Save or remove the player's own rep with a faction, for one account. body: {"faction", "rep"},
+    an empty rep removes it. counted: the counted minimum right now. (True, {faction: entry}) or
+    (False, error message). Other keys of the config are kept."""
+    if not isinstance(account, str) or not account:
+        return False, "No account."
+    ok, got = sc_plan.validate_own_rep(body, MIS.factions if MIS.ok else {})
+    if not ok:
+        return False, got
+    with _CONFIG_LOCK:
+        cfg = _config_for_update()
+        if cfg is None:
+            return False, "The settings file can't be read."
+        cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, account, *got, counted=counted)})
+    return (True, sc_plan.own_rep(cfg, account)) if cfg else (False, "Not saved.")
 
 
 # --- phone listener --------------------------------------------------------------------
