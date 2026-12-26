@@ -1,4 +1,5 @@
 """The career archive survives a cut-short save, and the scan workers end with CSR."""
+import json
 import os
 import subprocess
 import sys
@@ -28,6 +29,26 @@ class ArchiveTests(unittest.TestCase):
             p = mock.patch.object(sc_stats, name, v)
             p.start()
             self.addCleanup(p.stop)
+
+    def newer(self, sessions):
+        with open(self.path, "w", encoding="utf-8") as fh:
+            json.dump({"v": sc_stats.ARCHIVE_VERSION + 1, "sessions": sessions, "extra": 1}, fh)
+        with open(self.path, encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_a_newer_archive_is_read_but_never_written(self):
+        before = self.newer([sess(1), sess(2)])
+        self.assertEqual(self.srcs(), [1, 2])
+        self.assertFalse(sc_stats.save_archive([sess(3)]))
+        self.assertEqual(sc_stats.import_archive_file([sess(4)]), (0, 2))
+        with open(self.path, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), before)
+        self.assertEqual(os.listdir(self.dir), ["csr_archive.json"])      # not treated as damaged
+
+    def test_a_newer_archive_of_another_shape(self):
+        self.newer({"a": 1})
+        self.assertEqual(sc_stats.load_archive(), [])
+        self.assertFalse(sc_stats.save_archive([sess(3)]))
 
     def srcs(self):
         return sorted(s["fp"][2] for s in sc_stats.load_archive())

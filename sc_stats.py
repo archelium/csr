@@ -7096,10 +7096,21 @@ _ARCHIVE_LOCK = threading.RLock()
 _ARCHIVE_UNREAD = False
 
 
+class NewerArchive(ValueError):
+    """The archive was written by a later CSR with another format. `sessions` is what this one can read."""
+    def __init__(self, sessions):
+        super().__init__("archive from a newer CSR")
+        self.sessions = sessions
+
+
 def _read_archive_file(path):
-    """The stored sessions of an archive file, not rehydrated. ValueError when it is damaged."""
+    """The stored sessions of an archive file, not rehydrated. ValueError when it is damaged,
+    NewerArchive when a later version wrote it."""
     with open(path, encoding="utf-8") as fh:
         raw = json.load(fh)
+    if isinstance(raw, dict) and isinstance(raw.get("v"), int) and raw["v"] > ARCHIVE_VERSION:
+        got = raw.get("sessions")
+        raise NewerArchive([s for s in got if isinstance(s, dict)] if isinstance(got, list) else [])
     if not isinstance(raw, dict) or not isinstance(raw.get("sessions"), list):
         raise ValueError("not a CSR archive")
     return [s for s in raw["sessions"] if isinstance(s, dict)]
@@ -7178,6 +7189,15 @@ def load_archive():
                     _push_event("archive", "warn", "Career History Restored",
                                 f"The history file was missing. {len(got):,} sessions restored from the backup.")
                 return got
+            except NewerArchive as e:
+                _ARCHIVE_UNREAD = True        # never saved over: this version would lose what it doesn't know
+                cerr("archive is from a newer CSR, nothing is saved to it")
+                _push_event("archive", "bad", "Career History From A Newer CSR",
+                            "This version can't save to it. Update CSR.")
+                try:
+                    return _rehydrate(e.sessions)
+                except Exception:
+                    return []
             except ValueError:
                 _ARCHIVE_UNREAD = False
                 return _repair_archive(path)
