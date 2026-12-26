@@ -1,6 +1,6 @@
 # Auto-Update: Options And Build Plan
 
-Status: panel layout decided on 2026-12-27, the dialog. Update way (button, or button plus Automatic) still open. Nothing built. The mockups are kept outside the repo, they show real play stats.
+Status: built for beta.28 on 2026-12-27, button plus Automatic. Code in `sc_update.py` and `sc_update_ui.py`.
 
 ## Recommendation
 
