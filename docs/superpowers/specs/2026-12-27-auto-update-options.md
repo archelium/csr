@@ -99,6 +99,34 @@ answered 1.3 s after start.
 - **Kestrel:** shows nothing new. It reconnects by itself and has NEW VERSION, TAP TO RELOAD already.
 - The release notes come from the release list CSR already reads. They must be shown as text, never as HTML from GitHub.
 
+### Flow And Texts
+
+The look may change, this part holds for both the dialog and the drawer. Four steps, always in view: Download, Verify, Install,
+Restart. One status line, one main button, one small link. "Mockup" says whether the state is drawn.
+
+| State | Status line | Main button | Link | Next | Mockup |
+|---|---|---|---|---|---|
+| New version | Career data stays untouched | Update | Not Now | Download | yes |
+| Star Citizen running | Star Citizen is running | Update After Playing | Not Now | Queued | yes |
+| Queued | Starts after you play | Cancel | Hide | Download, 10 minutes after the game closed | yes |
+| Download | 31.2 of 74.2 MB, 7.7 MB/s | Cancel | Hide | Verify | yes |
+| Verify | Verifying | Cancel | Hide | Install | yes |
+| Windows prompt | Answer the Windows prompt | Cancel | Prompt hidden? Check the taskbar. | Install, or Declined | yes |
+| Install | Installing | none | none | Restart | yes |
+| Restart | CSR is restarting | none | none | Updated, Failed or No answer | yes |
+| Updated | CSR is up to date | Done | none | closed for good | yes |
+| Ready (Automatic) | Ready to install | Restart Now | Later | Install when all CSR pages are closed | yes |
+| Failed to start | Back on beta.23 | Try Again | Download From GitHub | Download | yes |
+| Damaged download | Still on beta.23 | Try Again | Download From GitHub | Download | yes |
+| No answer | CSR is not running | Try To Reconnect | Download From GitHub | Restart | yes |
+| Prompt declined | Windows prompt declined | Try Again | Not Now | Windows prompt, no new download | no |
+| No connection | Download stopped at 31.2 MB | Try Again | Download From GitHub | Download, resumes | no |
+| Game started during the update | Star Citizen is running | Cancel | Hide | Queued, keeps what is downloaded | no |
+
+- One click on Update runs all four steps, also with the panel hidden. Cancel works until Install starts.
+- Not Now closes the panel. The sidebar row stays.
+- Check Now in the settings answers in place: "Up to date", "beta.26 available" or "GitHub did not answer".
+
 ## Safety
 
 - Verified HTTPS only. Asset name exactly `CSR.exe`, address under `github.com/archelium/csr/releases/download/`,
