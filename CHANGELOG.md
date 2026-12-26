@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-six 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-seven 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -127,9 +127,18 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
     every load-in.
 - **The 30000 alert blamed the server.** It now says a timeout could be the server or your
   connection.
+- **Career history could get lost** when CSR was killed or the PC lost power while saving. CSR keeps a backup and repairs a
+  damaged file.
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.27] — 2026-12-27
+
+### Fixed
+- **Career history could get lost** when CSR was killed or the PC lost power while saving. The old file stays whole now and the
+  version before it is kept as `csr_archive.json.bak`. A damaged file is repaired from both and kept. An alert says so.
+- **`CSR.exe` processes left running** after closing CSR during a scan.
 
 ## [2.0.0-beta.26] — 2026-12-27
 
