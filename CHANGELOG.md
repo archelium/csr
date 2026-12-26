@@ -131,6 +131,13 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **Career history could get lost** when CSR was killed or the PC lost power while saving. The old file stays whole now and the
+  version before it is kept as `csr_archive.json.bak`. A damaged file is repaired from both and kept. An alert says so.
+- **`CSR.exe` processes left running** after closing CSR during a scan.
+
 ## [2.0.0-beta.26] — 2026-12-27
 
 ### Added
