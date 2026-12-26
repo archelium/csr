@@ -1296,7 +1296,14 @@ def _slate_seat_ship(snap, channels=()):
     if seat.get("locomotion") != "SEATED" or (snap.get("vehicle") or {}).get("state"):
         return None
     name = seat.get("seat_name")
-    return sc_slate_ships.class_of_seat(name) or sc_slate_ships.class_of_channel(channels, name)
+    by_seat = sc_slate_ships.class_of_seat(name)
+    if not by_seat:
+        return sc_slate_ships.class_of_channel(channels, name)
+    for ch in reversed(channels or []):     # variants share a seat: the HM6 Auxilia sits you in the Spartan's
+        c = sc_slate_ships.class_of_channel([ch], name)
+        if c and sc_slate_ships.same_series(by_seat, c):
+            return c
+    return by_seat
 
 
 def _slate_last_ship(snapshot):

@@ -140,6 +140,10 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - **POWER MANAGEMENT took the STARMAP key's place** on the tablet's pilot deck. Thrusters, shields and weapons switch on the
   key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.
 
+### Fixed
+- **The HM6 Auxilia showed as a Spartan,** variants like the Cyclone RN as the base model. They share a seat, the voice channel
+  names the right one.
+
 ## [2.0.0-beta.25] — 2026-12-26
 
 ### Changed
