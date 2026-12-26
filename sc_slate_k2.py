@@ -463,7 +463,7 @@ K2_CSS = r"""
 #k2g .gun{display:flex;align-items:center;gap:10px;margin-top:6px;padding:4px 8px;border:1px solid #173a47;background:rgba(5,20,28,.5);--gc:#5be69a}
 #k2g .gun.wait{--gc:#ffb347}#k2g .gun.down{--gc:#ff5468;background:rgba(60,8,16,.5)}
 #k2g .gun .gi{color:var(--gc);display:inline-flex}#k2g .gun .gi svg{width:22px;height:22px}
-#k2g .gun .gn{font-size:14px;color:var(--hi);flex:1;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#k2g .gun .gn{font-size:14px;color:var(--hi);flex:1;line-height:1.2;white-space:normal;overflow-wrap:anywhere;min-width:0}
 #k2g .gun .gn small{font-size:10px;color:var(--mute);letter-spacing:.08em}
 #k2g .gun .gs{flex:none;font-size:10px;letter-spacing:.1em;color:#03141a;background:var(--gc);padding:3px 6px;text-align:center;font-weight:700}
 #k2g .shq{display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center}#k2g .shq path{fill:none;stroke-width:5}
@@ -730,10 +730,10 @@ function k2GunCol(){const gp=document.querySelector('#page-ship .gunneronly');if
  const gh=w.length?w.map(x=>{const s=k2Gun(x),t={ready:'READY',wait:'NOT READY',down:'OFFLINE'}[s],sub={ready:'POWERED · READY',wait:'POWERED',down:'NO POWER'}[s];return `<div class="gun ${s}"><span class="gi">${ic('i-weapon','ic')}</span><span class="gn" title="${esc(x[0])}">${esc(x[0])}${x[1]?` <small>${x[1]}</small>`:''}</span><b class="gs">${t}</b></div>`}).join(''):'<div class="unit" style="margin-top:6px">NO GUN DATA</div>';
  if(K2.last.gg!==gh){K2.last.gg=gh;F.guns.innerHTML=gh}k2set(F.gl.lastChild,'YOUR GUNS'+(w.length?' · '+w.length:''));
  const h=MODEL.hull,hl=k2lv(h,70,35);k2gs(el._g,h,hl==='m'?'c':hl);k2set(F.hull,h==null?'—':Math.round(h)+'%');F.hull.style.color=hl==='m'?'var(--mute)':K2C[hl];
- const S=MODEL.shields||{},fc=S.faces||(S.bubble!=null?[S.bubble]:[]),tot=k2Shield(),sl=k2lv(tot,50,15,'c');
- el._q.forEach(p=>{const i=+p.dataset.q,v=fc.length===1?fc[0]:fc[i];const c=v==null?'#24414b':v<=15?K2C.r:v<=50?K2C.a:K2C.c;p.setAttribute('stroke',c);p.setAttribute('stroke-opacity',v==null?1:(.25+.75*k2cl(v,0,100)/100).toFixed(2))});
- k2set(F.sh,tot==null?'—':Math.round(tot)+'%');F.sh.style.color=sl==='m'?'var(--mute)':K2C[sl];k2set(F.fc,fc.length>1?'F '+fc.map(v=>v==null?'—':Math.round(v)).join(' · B ').replace(' · B ',' · B ').slice(0,60):fc.length?'ONE FACE':'');
- if(fc.length===4)k2set(F.fc,`F ${k2num(fc[0])} · B ${k2num(fc[1])} · L ${k2num(fc[2])} · R ${k2num(fc[3])}`);
+ const S=MODEL.shields||{},fc=S.faces||(S.bubble!=null?[S.bubble]:[]),nav=holoNavOff(),/* NAV turns shields off, 0 % is no damage */tot=nav?null:k2Shield(),sl=k2lv(tot,50,15,'c');
+ el._q.forEach(p=>{const i=+p.dataset.q,v=nav?null:fc.length===1?fc[0]:fc[i];const c=v==null?'#24414b':v<=15?K2C.r:v<=50?K2C.a:K2C.c;p.setAttribute('stroke',c);p.setAttribute('stroke-opacity',v==null?1:(.25+.75*k2cl(v,0,100)/100).toFixed(2))});
+ k2set(F.sh,nav?'OFF':tot==null?'—':Math.round(tot)+'%');F.sh.style.color=sl==='m'?'var(--mute)':K2C[sl];k2set(F.fc,fc.length>1?'F '+fc.map(v=>v==null?'—':Math.round(v)).join(' · B ').replace(' · B ',' · B ').slice(0,60):fc.length?'ONE FACE':'');if(nav)k2set(F.fc,'NAV MODE');
+ else if(fc.length===4)k2set(F.fc,`F ${k2num(fc[0])} · B ${k2num(fc[1])} · L ${k2num(fc[2])} · R ${k2num(fc[3])}`);
  const f=MODEL.flight;k2set(F.spd,f.speed==null?'—':k2fmt(f.speed));k2set(F.sea,k2fmt(f.alt));
  const g=groundH(f.radarAlt),fl=`<span class="ch" style="display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center"><span>GND <b class="n" style="font-size:15px">${g==null?'—':k2fmt(g)}</b></span><span class="lb">${ic(k2M()==='SCM'?'i-scm':'i-nav','ic')}${k2M()||'—'}</span><span class="lb">${ic('x-boost','ic')}${f.boost&&f.boost.reserves!=null?Math.round(f.boost.reserves)+'%':'—'}</span></span>`;
  if(K2.last.gfl!==fl){K2.last.gfl=fl;F.fl2.innerHTML=fl}

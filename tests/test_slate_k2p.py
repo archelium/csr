@@ -85,6 +85,10 @@ class PageLogicTests(unittest.TestCase):
         for code, name in sc_stats.REGION_NAMES.items():
             self.assertEqual(self.js("return K.netRegion('pub_%sa_1_1')" % code), name.upper())
 
+    def test_gunner_shields_are_off_in_nav(self):
+        # Asgard turret in quantum (2026-12-26): the stream sends 0 on every face
+        self.assertIn("nav?'OFF':tot==null?", sc_slate.slate_html())
+
     def test_ping_starts_the_second_row(self):
         got = self.js("const L=s=>s.split(' ').map(id=>({id})),f=(s,lead,up)=>{const l=K.pingFirst(L(s),lead,up).map(b=>b.id),n=lead+l.length,c=n<12?Math.ceil(n/2):up?4:6;return [l.indexOf('ping')+lead-c,l.length]};"
                       "return [f('fr gear ping doors locks lights atc pgp destr',3),f('qt gear vtol ping doors locks lights atc destr',3),f('qt gear wings vtol ping doors locks lights destr',3,true),"

@@ -141,6 +141,8 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.
 
 ### Fixed
+- **Turret seat:** shields read OFF in NAV, they showed 0% in red. Long gun names are no longer cut off.
+- **PING is always bottom left,** under NAV / SCM. It moved with the keys a ship has.
 - **The HM6 Auxilia showed as a Spartan,** variants like the Cyclone RN as the base model. They share a seat, the voice channel
   names the right one.
 
