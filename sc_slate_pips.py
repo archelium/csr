@@ -79,7 +79,7 @@ const PP={q:[],busy:false,k:null,ph:null,msg:null,t:0,ed:null,ren:false,dn:null}
 /* the game's own signs: rounds, chevrons, shield */
 const PPI={weapons:'<svg viewBox="0 0 24 20" fill="currentColor"><path d="M4 18V7l2-4 2 4v11zM10 18V7l2-4 2 4v11zM16 18V7l2-4 2 4v11z"/></svg>',engine:'<svg viewBox="0 0 24 20" fill="currentColor"><path d="M2 3h4l5 7-5 7H2l5-7zM9 3h4l5 7-5 7H9l5-7zM16 3h3l5 7-5 7h-3l5-7z"/></svg>',
  shields:'<svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l7 2.5V9c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V4.5z"/><path d="M12 6v8" stroke-width="3"/></svg>'};
-const PPT={weapons:['WEAPONS','wp'],engine:['ENGINES','en'],shields:['SHIELDS','sh']};
+const PPT={weapons:['WEAPONS','wp'],engine:['THRUSTERS','en'],shields:['SHIELDS','sh']};
 const ppOn=()=>!!(MODEL.pips&&MODEL.pips.on);
 /* no column for what the ship doesn't have */
 const ppGroups=()=>PIP_G.filter(g=>g==='weapons'?(MODEL.weapons||[]).length>0:g==='shields'?(((CAPS().sys)||{}).shield||[]).length>0:true);

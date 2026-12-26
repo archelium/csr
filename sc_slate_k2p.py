@@ -158,7 +158,7 @@ const PGK={};
  ['fad','FADING PIPS',PGW('use_fading_pips'),[['ON',true,'v_weapon_pip_fade_on'],['OFF',false,'v_weapon_pip_fade_off']]],
  ['mag','LARGE WEAPON UI',PGW('magnified_ui'),[['ON',true,'v_weapon_ui_scale_on'],['OFF',false,'v_weapon_ui_scale_off']]],
  ['mp','MAIN POWER',PGP('powerplants'),[['ON',true,'v_power_set_on'],['OFF',false,'v_power_set_off']]],
- ['en','ENGINES',PGP('engines'),[['ON',true,'v_power_set_thrusters_on'],['OFF',false,'v_power_set_thrusters_off']]],
+ ['en','THRUSTERS',PGP('engines'),[['ON',true,'v_power_set_thrusters_on'],['OFF',false,'v_power_set_thrusters_off']]],
  ['sh','SHIELDS',PGP('shield_generators'),[['ON',true,'v_power_set_shields_on'],['OFF',false,'v_power_set_shields_off']]],
  ['wp','WEAPONS',PGP('weapons'),[['ON',true,'v_power_set_weapons_on'],['OFF',false,'v_power_set_weapons_off']]],
  /* the game takes _on/_off for decoupling and proximity assist and does nothing (Zeus, 2026-12-25). The decoupling toggle works,

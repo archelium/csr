@@ -137,7 +137,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   your own power keys, only while the game is in front. The bars show what Kestrel sent last. The game doesn't send its pips.
 
 ### Changed
-- **POWER MANAGEMENT took the STARMAP key's place** on the tablet's pilot deck. Engines, shields and weapons switch on the
+- **POWER MANAGEMENT took the STARMAP key's place** on the tablet's pilot deck. Thrusters, shields and weapons switch on the
   key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.
 
 ## [2.0.0-beta.25] — 2026-12-26
