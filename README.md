@@ -112,7 +112,7 @@ Pick whichever fits you. To record the game's live telemetry, see
 the sidebar. On narrow screens it is an icon. Click it, read what's new, click **Update**. CSR downloads the new version
 from GitHub, checks it, restarts and the page reconnects. If the new version doesn't start, the old one comes back.
 
-**Backup & Transfer > Updates** has the choices:
+**Settings > Updates** has the choices:
 
 - **Ask First** (default): CSR shows new versions, you click.
 - **Automatic:** installs 10 minutes after you play, once no CSR page is open.
@@ -133,7 +133,7 @@ Nothing is downloaded or installed while Star Citizen runs. In *Program Files* W
 
 **Don't delete `CSR-data`** — from v1.1.0 on it holds your session *archive*, which
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
-belt-and-braces backup first, open CSR and use **💾 Backup & transfer → Export**.
+belt-and-braces backup first, open CSR and use **Settings > Transfer > Download archive**.
 
 What happens on your first run of v2.0.0-beta.28, depending on where you're coming from:
 
@@ -252,9 +252,8 @@ weapons, warnings, on-foot and seat state, survival. It adds stat cards to Econo
 Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
 
 - **CSR records by default.** The game's own telemetry setting starts off.
-  The card's Turn on button adds it.
-- **Turn it on** in the Telemetry section of **💾 Backup & Transfer** (or **Telemetry
-  settings** in the Kestrel K-7 drawer). On 5.0 the simplest way is in the game:
+  The **Enable** button adds it.
+- **Turn it on** in **Settings > Telemetry**, the wrench at the top right. On 5.0 the simplest way is in the game:
   **Options > Comms, FOIP, VR & Head Tracking > Game Telemetry: Yes**. CSR reads the
   passphrase the game makes. **Enable** in CSR adds `server.game.telemetry.enabled = 1`
   and the 1.0 line to your channel's user.cfg instead, with a `.csr-bak` backup. That
@@ -273,7 +272,7 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   visor wipe and emotes. A key reads "sent" until the game shows the change.
   Self-destruct, eject and emergency exit have a cover: tap to open, tap again to send.
   During a self-destruct the screen flashes red and the key becomes CANCEL. CSR only passes on these keys, nothing else.
-  **Power pips from Kestrel** is a switch of its own in the telemetry settings, off by default. CSR then presses your
+  **Power pips from Kestrel** is a switch of its own in **Settings > Kestrel**, off by default. CSR then presses your
   own power keys (F5 to F8 unless you changed them), only while the game is in front.
 - **Tablet & phone access** is off by default. Click **Kestrel K-7** at the top of the
   sidebar to turn it on and get a QR code and a private link on port 7890-7899. It serves
@@ -283,7 +282,7 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
 ### Playing on more than one PC
 
 Star Citizen deletes old logs, and each machine only ever sees its own. CSR keeps a
-running **archive** so your career survives both. Open **💾 Backup & transfer**:
+running **archive** so your career survives both. Open **Settings > Transfer**:
 
 | You have | Use |
 |---|---|

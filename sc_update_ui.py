@@ -254,12 +254,12 @@ function row(v){
   en.querySelector('.ue-p i').style.width=pc+'%'; rail.className=m[3]==='gone'?'gone':''; rail.title=m[0]; rail.setAttribute('aria-label',m[0]);
 }
 
-// ---- settings, first in Backup & Transfer
-const dm=document.querySelector('#dataModal .modal'), sec=document.createElement('div'); sec.id='uSet'; let chk='';
-sec.innerHTML=`<div class="dsec">Updates</div><div class="uset"><div class="uset-top"><div><div class="uver"></div><small id="uChk"></small></div><div class="r"><button class="mbtn ghost" id="uNow" type="button">Check Now</button><button class="mbtn go" id="uSee" type="button">See Update</button></div></div>
+// ---- Settings > Updates
+const sec=document.createElement('div'); sec.id='uSet'; let chk='';
+sec.innerHTML=`<div class="uset"><div class="uset-top"><div><div class="uver"></div><small id="uChk"></small></div><div class="r"><button class="mbtn ghost" id="uNow" type="button">Check Now</button><button class="mbtn go" id="uSee" type="button">See Update</button></div></div>
 <div class="uopts" role="radiogroup" aria-label="New versions">${[['ask','Ask First',ICON.bell,'CSR shows new versions. You click Update.'],['auto','Automatic',ICON.refresh,'Installs after you play, with no CSR page open.'],['off','Off',ICON.no,'No checks, no downloads.']].map(o=>`<button class="uopt" type="button" role="radio" data-m="${o[0]}"><b>${o[2]}${o[1]}</b><p>${o[3]}</p></button>`).join('')}</div>
 <div class="ubeta"><div><b>Include Betas</b><p id="uBt"></p></div><button class="usw" type="button" role="switch" aria-label="Include Betas"></button></div></div>`;
-dm.querySelector('.dsec').before(sec);
+document.querySelector('#set-updates').append(sec);
 sec.querySelectorAll('.uopt').forEach(o=>o.onclick=()=>set({mode:o.dataset.m}));
 sec.querySelector('.usw').onclick=()=>set({betas:!up.betas});
 const set=b=>{ chk=''; post('settings',b).then(r=>{ if(!r.ok){ chk='Could not save'; paint(); } }).catch(()=>{}); };
