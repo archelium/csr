@@ -1954,7 +1954,7 @@ function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>
   </g>
   ${full&&window.K2?'':`<text x="${4*u}" y="${G.vbH-26*u}" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">HULL</text>
 <text x="${4*u}" y="${G.vbH-6*u}" font-size="${21*u}" font-weight="700" fill="${hc}">${pc(hull)}</text>`}
-  ${full&&window.K2?'':(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,gc=rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${rd}/${w.length}</text>`})()}
+  ${full&&window.K2?'':(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,nv=!rd&&k2M()==='NAV'&&w.some(x=>x[2]),gc=nv?'#4f7f8e':rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${nv?'NAV':rd+'/'+w.length}</text>`})()}
   <g id="gunmarks"></g>${arcs}${labs}`}
 function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipGeo(shipK),U=G.u,gs=G.guns;const lt0=$('#layoutTag');if(lt0)lt0.textContent='';
  if(bigShip){const S=SH(), mt=myTurret(), pilotMe=!mt&&seat==='pilot';
