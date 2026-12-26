@@ -138,5 +138,6 @@ BTN.pgp={icon:'i-power',l:'POWER MANAGEMENT',kind:'mom',s:'open'};
 const ppSlot=()=>!phone&&seat==='pilot'&&!PGC.s&&pgOk('p');
 btnHtml=(o=>b=>(b.id==='qt'||b.id==='pgp')&&(b.id==='pgp'||ppSlot())?o({id:'pgp',...BTN.pgp,s:K2.pg==='p'?'close':'open'}):o(b))(btnHtml);
 buildDeck=(o=>c=>{const D=o(c);if(!phone&&seat==='pilot'&&PGC.s&&pgOk('p')){/* cold: FLIGHT READY has the slot, HAIL makes room */let k=D.list.findIndex(b=>b.id==='hail');if(k<0)k=D.list.findIndex(b=>b.id==='power');if(k>=0)D.list[k]={id:'pgp',...BTN.pgp};return D}if(!ppSlot())return D;if(D.list.some(b=>b.id==='qt'))D.list=D.list.filter(b=>b.id!=='power');else{/* no quantum key on ground vehicles and hover bikes */const k=D.list.findIndex(b=>b.kind==='guard');D.list.splice(k<0?D.list.length:k,0,{id:'pgp',...BTN.pgp})}return D})(buildDeck);
+buildDeck=(o=>c=>{const D=o(c);if(!phone&&seat==='pilot')D.list=pingFirst(D.list,(D.master?1:0)+(D.ops.length?2:0),app.classList.contains('portrait'));return D})(buildDeck);
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-id="pgp"]')){e.stopPropagation();if(K2.pg==='p')pgClose();else pgOpen('p');deckRedraw()}},true);
 """
