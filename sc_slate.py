@@ -2675,9 +2675,10 @@ function youMark(x,y,lab,dy){const pn=partyNear(), pd=Array.from({length:pn},(_,
 function objMark(x,y,lab){return `<g transform="translate(${x} ${y})"><path d="M0 -9 L9 0 L0 9 L-9 0Z" fill="none" stroke="#ffb347" stroke-width="2"/><circle r="2.5" fill="#ffb347"/></g><text x="${x}" y="${y-14}" font-size="12" fill="#ffb347" text-anchor="middle">${esc(lab)}</text>`}
 function drawSystem(s){
  const E=STARMAP[s]||[], cx=300, cy=210;
- const far=Math.max(...E.filter(r=>r[1]!=='moon'&&r[1]!=='city'&&r[1]!=='gate').map(r=>Math.hypot(r[3],r[4])));
+ const far=Math.max(...E.filter(r=>r[1]!=='moon'&&r[1]!=='city').map(r=>Math.hypot(r[3],r[4])));
+ /* everything at its true angle and distance, the distance as a square root. Gateways too: they were pinned to the rim once */
  const rad=d=>176*Math.sqrt(d/far);
- const P=r=>{const a=Math.atan2(r[4],r[3]);if(r[1]==='gate')return [cx+Math.cos(a)*200, cy-Math.sin(a)*188];const q=rad(Math.hypot(r[3],r[4]));return [cx+Math.cos(a)*q, cy-Math.sin(a)*q]};
+ const P=r=>{const a=Math.atan2(r[4],r[3]);const q=rad(Math.hypot(r[3],r[4]));return [cx+Math.cos(a)*q, cy-Math.sin(a)*q]};
  let o=`<defs><radialGradient id="sun"><stop offset="0" stop-color="#fff2c4"/><stop offset=".5" stop-color="#ffd27a"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient></defs>`;
  o+=`<g fill="none" stroke="#163a48">${E.filter(r=>r[1]==='planet').map(r=>`<circle cx="${cx}" cy="${cy}" r="${rad(Math.hypot(r[3],r[4])).toFixed(1)}"/>`).join('')}</g>`;
  o+=`<circle cx="${cx}" cy="${cy}" r="22" fill="url(#sun)"/><circle cx="${cx}" cy="${cy}" r="7" fill="#ffe7a8"/>`;
@@ -2696,13 +2697,13 @@ function drawSystem(s){
  o+=`<g fill="#4f8796" font-size="9" text-anchor="middle">${(()=>{const hit=(b,c)=>b[0]<c[2]&&b[2]>c[0]&&b[1]<c[3]&&b[3]>c[1];
   const GZ=E.filter(r=>r[1]==='gate').map(r=>{const[gx,gy]=P(r);return [gx-36,gy-12,gx+36,gy+22]}),L=[];if(a&&a[1]!=='gate'){const[x,y]=P(a),w=(stLab(HERE.name).length+6)*3.4,d=PLS.some(([px,py])=>Math.hypot(px-x,py-y)<40)?38:24;GZ.push([x-w,y+d-11,x+w,y+d+3])}
   const items=E.filter(r=>r[1]==='station'&&(!r[2]||(ent(s,r[2])||[])[1]==='star')).map(r=>{const[x,y]=P(r),t=stLab(r[0]);let lab=null;
-   if(r!==QD&&r!==a&&!under(x,y,t)){const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,b=[x0,y-15,x0+w,y-4],c=L.find(l=>hit(l.b,b));
-    if(c){if(/^BRK-/.test(c.t)&&/^BRK-/.test(t))c.t+=' · '+t.slice(4)}else if(!GZ.some(g=>hit(g,b))){lab={t,x,y,an,b};L.push(lab)}}
+   if(r!==QD&&r!==a&&!under(x,y,t)){const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,/* above the mark, below it when that is taken */at=dy=>[x0,y+dy-9,x0+w,y+dy+2],c=L.find(l=>hit(l.b,at(-6)));
+    if(c&&/^BRK-/.test(c.t)&&/^BRK-/.test(t))c.t+=' · '+t.slice(4);else for(const dy of [-6,14]){const b=at(dy);if(L.some(l=>hit(l.b,b))||GZ.some(g=>hit(g,b))||dy>0&&PLS.some(([px,py])=>hit([px-26,py-9,px+26,py+25],b)))continue;lab={t,x,y:y+dy+6,an,b};L.push(lab);break}}
    return {r,x,y,lab}});
   return items.map(({r,x,y,lab})=>`<rect x="${(x-2.5).toFixed(1)}" y="${(y-2.5).toFixed(1)}" width="5" height="5"><title>${esc(r[0])}</title></rect>`
-   +(lab?`<text x="${x.toFixed(1)}" y="${(y-6).toFixed(1)}" fill="#5f97a6" text-anchor="${lab.an}">${esc(lab.t)}</text>`:'')).join('')})()}</g>`;
+   +(lab?`<text x="${x.toFixed(1)}" y="${(lab.y-6).toFixed(1)}" fill="#5f97a6" text-anchor="${lab.an}">${esc(lab.t)}</text>`:'')).join('')})()}</g>`;
  o+=E.filter(r=>r[1]==='gate').map(r=>{const[x,y]=P(r);const to=r[0].replace(' Gateway',''), mc=MISSIONS.filter(m=>m.place&&m.place[0]===to.toLowerCase()).length;return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 -7 L7 0 L0 7 L-7 0Z" fill="#0a1a22" stroke="#b58cff" stroke-width="1.5"/></g><text x="${x.toFixed(1)}" y="${(y+19).toFixed(1)}" font-size="10" fill="#b58cff" text-anchor="${anc(x)}" letter-spacing=".08em">→ ${esc(to.toUpperCase())}${mc?` · ${mc} MSN`:''}</text>`}).join('');
- o+=`<g font-size="12" fill="#8cc9d6" text-anchor="middle">${E.filter(r=>r[1]==='planet').map(r=>{const[x,y]=P(r);return `<circle data-local="${esc(r[0])}" style="cursor:pointer" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${PCOL[r[0]]||'#7a8a96'}"/><text x="${x.toFixed(1)}" y="${(y+22).toFixed(1)}">${esc(r[0])}</text>`}).join('')}</g>`;
+ o+=`<g font-size="12" fill="#8cc9d6" text-anchor="middle">${E.filter(r=>r[1]==='planet').map((r,i,A)=>{const[x,y]=P(r),/* Pyro IV circles Pyro V: one label for both */tw=A.filter(q=>Math.hypot(P(q)[0]-x,P(q)[1]-y)<14),t=tw[0]!==r?'':tw.map((q,k)=>k?q[0].split(' ').pop():q[0]).join(' · ');return `<circle data-local="${esc(r[0])}" style="cursor:pointer" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" fill="${PCOL[r[0]]||'#7a8a96'}"/>${t?`<text x="${x.toFixed(1)}" y="${(y+22).toFixed(1)}">${esc(t)}</text>`:''}`}).join('')}</g>`;
  const lead=([x,y,ox,oy])=>x!==ox?`<line x1="${ox}" y1="${oy}" x2="${x}" y2="${y}" stroke="#c8913f" stroke-width="1"/>`:'';
  if(a&&b){const[x1,y1]=P(a),[x2,y2]=OFF(b);o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffb347" stroke-width="2" stroke-dasharray="6 5"/>`}
  o+=PINS.map(({m,q})=>lead(q)+numMark(q[0],q[1],m.n)).join('');

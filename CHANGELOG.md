@@ -141,6 +141,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.
 
 ### Fixed
+- **Gateways on the system map** are where they really are. They were pinned to the edge, far outside their real distance.
 - **ACCEL, CRUISE and DECEL arrows in quantum** went missing when a value arrived late or after going fullscreen. Turret seats show them and the
   quantum speed too.
 - **NAV mode for gunners and pilots:** guns read NAV MODE and shields OFF. They showed NOT READY and 0% in red, like a fault.
