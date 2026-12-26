@@ -601,10 +601,12 @@ def updates_state():
 def self_test(out):
     """--self-test: the updater runs a downloaded exe with this before it replaces anything. Loads
     what CSR needs, writes the version to `out`, touches no data."""
+    global _APP_DIR
+    _APP_DIR = os.path.dirname(os.path.abspath(out))      # or the downloaded exe makes a CSR-data beside itself
     for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_fonts_embed.css"):
         if not os.path.isfile(os.path.join(resource_dir(), f)):
             return 3
-    if len(HTML_TEMPLATE) < 1000 or not LIVE_HTML():
+    if len(HTML_TEMPLATE) < 1000 or not sc_slate.slate_html():
         return 3
     with open(out, "w", encoding="utf-8") as fh:
         json.dump({"version": CSR_VERSION}, fh)
