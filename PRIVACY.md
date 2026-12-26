@@ -85,4 +85,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-27 · CSR v2.0.0-beta.26_
+_Last updated: 2026-12-27 · CSR v2.0.0-beta.27_
