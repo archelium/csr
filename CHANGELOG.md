@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-seven 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-eight 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -97,8 +97,8 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   Survival, times downed and deaths on Activity.
 - **Time on a server, next to playtime.** Hours from joining a server to the next return
   to the menu or quitting.
-- **New version notice** in the sidebar, for releases and betas. CSR checks GitHub every
-  6 hours. `"check_updates": false` in csr_config.json turns it off.
+- **CSR updates itself.** A notice in the sidebar opens what's new and one Update button. Automatic updates are off by default,
+  a version that doesn't start is undone. Never while you play. **Backup & Transfer > Updates** turns it off.
 - **CSR lives in the tray.** No console window. Click the icon for the dashboard,
   right-click for Refresh logs, Start with Windows, Open log, Open data folder and Quit.
   Starting CSR again opens the running one.
@@ -133,7 +133,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.28] — 2026-12-27
 
 **Last update by hand.** From this version on CSR updates itself.
 
