@@ -561,7 +561,7 @@ function k2garc(g,max){const f=k2cl((g||0)/(max||5),0,1),R=28,a=Math.PI*(1-f),x=
 function k2tape(){let s='<div class="k2tape"><div class="tk">';for(let d=-180;d<=540;d+=15){const v=((d%360)+360)%360,l={0:'N',90:'E',180:'S',270:'W'}[v];s+=`<span class="${l?'c':''}" style="left:${(d*2.6).toFixed(1)}px">${l||String(v).padStart(3,'0')}</span>`}return s+'</div><b>—</b></div>'}
 
 /* ---------- FLIGHT (pilot) ---------- */
-function k2FlightBuild(el){K2.last={};/* a rebuilt card is empty: every row must be written again */el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="qrw" data-f="qr"></span><span class="chip" data-f="mode">—</span></div>${k2tape()}
+function k2FlightBuild(el){K2.last={};el._ac=null;/* a rebuilt card is empty: every row must be written again */el.innerHTML=`<div class="hd"><span class="lb">${ic('x-speed','ic')}FLIGHT</span><span class="qrw" data-f="qr"></span><span class="chip" data-f="mode">—</span></div>${k2tape()}
  <div class="k2t T k2spd" data-al="spd"><div class="tl"><span class="lb sl">${ic('x-speed','ic')}SPEED</span></div><div class="k2ac" hidden></div>
   <div class="tb">${k2arcSvg()}<span class="vtop" data-f="vtop"></span></div>
   <div class="tv"><span class="n sv" data-f="spd">—</span><span class="u sv">m/s</span></div></div>

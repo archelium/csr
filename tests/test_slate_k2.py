@@ -149,6 +149,10 @@ class K2Tests(unittest.TestCase):
                       "const q=K.k2QtSpeed(S,t,k%5===4?D[Math.max(0,k-6)]:d);if(t<1)continue;n++;if(!q.stage)hid++;else st.add(q.stage)}return [hid,[...st]]")
         self.assertEqual(got, [0, ["ACCELERATING", "CRUISE", "DECELERATING"]])
 
+    def test_a_rebuilt_speed_card_gets_its_own_arrow(self):
+        # fullscreen rebuilds the card (2026-12-26): the arrow kept from the old one was no longer on the page
+        self.assertIn("function k2FlightBuild(el){K2.last={};el._ac=null;", sc_slate_k2.K2_JS)
+
     def test_quantum_speed_from_the_distance_left(self):
         """10 s up to 200 Mm/s, 10 s cruise, 10 s down, 20 frames a second"""
         got = self.js("const S={b:[],v:[],top:0};let d=5e9,o=[];for(let i=0;i<=600;i++){const t=i/20,"

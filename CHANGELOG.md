@@ -141,7 +141,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   key under their bars. WEAPONS and POWER MANAGEMENT have the same metal keys as the deck.
 
 ### Fixed
-- **ACCEL, CRUISE and DECEL arrows in quantum** went missing when a value arrived late. Turret seats show them and the
+- **ACCEL, CRUISE and DECEL arrows in quantum** went missing when a value arrived late or after going fullscreen. Turret seats show them and the
   quantum speed too.
 - **NAV mode for gunners and pilots:** guns read NAV MODE and shields OFF. They showed NOT READY and 0% in red, like a fault.
 - **Long gun names in a turret seat** are no longer cut off.
