@@ -467,14 +467,168 @@ def times_done(done, rows, match):
     return dict(out)
 
 
+# ---- standings proven by contracts you accepted yourself ------------------------------------
+# A contract asks for a standing when you accept it. One shared with you doesn't. Measured on
+# 4,520 accepted contracts, Dec 2025 to Dec 2026:
+# - The game writes <MissionShared> with the mission id for every contract somebody shares. In 35
+#   shared ones another player was in the contract before you, in none of the others.
+# - After a rejoin the open contracts are announced again. The share is in the older log then
+#   (62 times), so ids are compared over all sessions and only the first notice counts.
+# - The wiki can list a class under another giver than the one in the log, so both must agree.
+# - Hauling titles name the standing themselves: "Master Rank - Direct Bulk Cargo Haul".
+SHARED_RE = re.compile(r"<MissionShared> .*?missionId\[([0-9a-fA-F-]{36})\]")
+ACCEPT_RE = re.compile(r'Added notification "Contract Accepted:\s*(.*?)" \[\d+\].*?MissionId: \[([0-9a-fA-F-]{36})\]')
+GEN_RE = re.compile(r"missionId \[([0-9a-fA-F-]{36})\], generator name \[([^\]]*)\], contract \[([^\]]*)\]")
+RANK_RE = re.compile(r"^(?:<EM\d>)?\s*([A-Z][a-z]+)(?: Rank\b| \|)")
+ACCEPT_MARKS = ("<MissionShared>", "Contract Accepted:", "CLocalMissionPhaseMarker::CreateMarker", "<Join PU>")
+REJOIN_S = 120          # a notice this soon after joining a server can be an old contract
+_MONTH = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+class AcceptLog:
+    """Reads one Game.log line by line for the session key "accepts":
+    {"own": {id: [sec, class, generator, standing named in the title or None]}, "shared": [id]}.
+    ids are the first 13 characters of the mission id. sec counts from the first line."""
+
+    def __init__(self):
+        self.shared, self.own, self.kind, self.joined = {}, {}, {}, None
+
+    def feed(self, line, stamp):
+        if "CLocalMissionPhaseMarker::CreateMarker" in line:
+            m = GEN_RE.search(line)
+            if m:
+                self.kind[m.group(1)[:13]] = (m.group(3), m.group(2))
+        elif "<MissionShared>" in line:
+            m = SHARED_RE.search(line)
+            if m:
+                self.shared[m.group(1)[:13]] = 1
+        elif "<Join PU>" in line:
+            self.joined = stamp
+        elif "Contract Accepted:" in line:
+            m = ACCEPT_RE.search(line)
+            if m and m.group(2).strip("0-"):
+                self.own.setdefault(m.group(2)[:13], (stamp, self.joined, m.group(1)))
+
+    def result(self, first, sec):
+        """sec(first, stamp) gives the seconds between two stamps, None for a bad one."""
+        own, shared = {}, set(self.shared)
+        for i, (at, joined, title) in self.own.items():
+            t, since = sec(first, at), sec(joined, at) if joined else None
+            if i in shared:
+                continue
+            if t is None or since is None or since < REJOIN_S:
+                shared.add(i)           # can't tell, so it never counts, in later logs either
+                continue
+            m = RANK_RE.match(title)
+            cls, gen = self.kind.get(i) or (None, None)
+            if cls:
+                own[i] = [t, cls, gen, m.group(1) if m else None]
+        return {"own": own, "shared": sorted(shared)}
+
+
+def generator_faction(gen, factions):
+    """The faction behind a generator name ("RedWind_Hauling" -> Red Wind Linehaul), None when
+    it isn't exactly one."""
+    g = _squash(str(gen or "").split("_")[0])
+    if len(g) < 3:
+        return None
+    hit = [f for f in factions if _squash(f) == g] or [f for f in factions if _squash(f).startswith(g)] \
+        or [f for f in factions if len(g) >= 5 and _squash(f).endswith(g)]
+    return hit[0] if len(hit) == 1 else None
+
+
+def asked_standing(cls, gen, rank, index, rows, factions):
+    """(faction, standing, rep) an accepted contract proves, None when that isn't certain. The title
+    goes first, it is the game's own word. index: {class in lower case: row index}, exact names only."""
+    fac = generator_faction(gen, factions)
+    if not fac:
+        return None
+    steps = {n: need for n, need in factions[fac].get("l") or []}
+    if rank in steps:
+        return (fac, rank, steps[rank]) if steps[rank] > 0 else None
+    i = index.get((cls or "").lower())
+    if i is None:
+        return None
+    r = rows[i]
+    if r[GIVER] != fac or (r[THRESHOLD] or 0) <= 0 or steps.get(r[STANDING]) != r[THRESHOLD]:
+        return None
+    return fac, r[STANDING], r[THRESHOLD]
+
+
+def since_start(sessions, start=None):
+    """The sessions to count: all of them, or from a patch on ("4.8"). A session on a build without a
+    number goes by its date against the first one of that patch."""
+    if start is None:
+        return list(sessions)
+    ver = lambda p: tuple(int(x) for x in str(p).split(".")[:2]) if re.fullmatch(r"\d+\.\d+(\.\d+)*", str(p or "")) else None
+    want = ver(start)
+    known = [s["start"] for s in sessions if s.get("start") and ver(s.get("patch")) and ver(s["patch"]) >= want]
+    if not known:
+        return []
+    return [s for s in sessions if (ver(s.get("patch")) >= want if ver(s.get("patch"))
+                                    else bool(s.get("start")) and s["start"] >= min(known))]
+
+
+def proven_rep(sessions, rows, factions, start=None):
+    """{faction: {rep, standing, at, id, by, reason}}, the highest standing an own accepted contract
+    proves and the first time it did. by is "title" or "wiki".
+    reason: "Master Rank Contract Accepted, May 18"."""
+    index = {}
+    for i, r in enumerate(rows):
+        index.setdefault((r[DBG] or "").lower(), i)
+    shared = {i for s in sessions for i in (s.get("accepts") or {}).get("shared") or ()}
+    best, seen = {}, set()
+    picked = {id(s) for s in since_start(sessions, start)}
+    for s in sorted((s for s in sessions if s.get("start") and s.get("accepts")), key=lambda s: s["start"]):
+        for i, (sec, cls, gen, rank) in sorted(s["accepts"]["own"].items(), key=lambda q: q[1][0]):
+            if i in shared or i in seen:
+                continue
+            seen.add(i)
+            if id(s) not in picked:
+                continue
+            got = asked_standing(cls, gen, rank, index, rows, factions)
+            if not got or got[2] <= best.get(got[0], {"rep": 0})["rep"]:
+                continue
+            fac, name, need = got
+            at = s["start"] + timedelta(seconds=sec)
+            word = f"{name} Rank" if rank == name else name
+            best[fac] = {"rep": need, "standing": name, "at": at.isoformat(timespec="seconds"), "id": cls,
+                         "by": "title" if rank == name else "wiki",
+                         "reason": f"{word} Contract Accepted, {_MONTH[at.month - 1]} {at.day}"}
+    return best
+
+
+class KnownRep(dict):
+    """{faction: counted rep} with .proven beside it, see proven_rep(). Goes wherever `counted` does.
+    Kept apart, the player's own entry adds only what was counted after it."""
+
+    def __init__(self, counted=(), proven=None):
+        super().__init__(counted or {})
+        self.proven = proven or {}
+
+
+def known_rep(sessions, rows, factions, match, start=None):
+    """Counted and proven rep of these sessions as KnownRep, all time or since a patch."""
+    done = Counter()
+    for s in since_start(sessions, start):
+        done.update(s.get("contracts_cls") or {})
+    return KnownRep(counted_rep(done, rows, match), proven_rep(sessions, rows, factions, start))
+
+
 def rep_have(faction, counted, own=None):
-    """(rep, source) to reckon with. The player's own entry when there is one, plus what was
-    counted since. Never less than the counted minimum."""
+    """(rep, source) to reckon with: the highest of the counted rep, the proven standing (KnownRep)
+    and the player's own entry plus what was counted since. source: counted, proven or entry."""
     low = (counted or {}).get(faction, 0)
+    best = (low, "counted")
+    p = getattr(counted, "proven", {}).get(faction)
+    if p and p["rep"] > low:
+        best = (p["rep"], "proven")
     e = (own or {}).get(faction)
-    if not e:
-        return low, "counted"
-    return max(low, e["rep"] + max(0, low - e.get("counted", 0))), "entry"
+    if e:
+        mine = e["rep"] + max(0, low - e.get("counted", 0))
+        if mine >= best[0]:
+            best = (mine, "entry")
+    return best
 
 
 def standing_at(ladder, rep):
@@ -503,7 +657,7 @@ def contract_gap(row, factions, counted, own=None):
 
 def rep_runs(faction, rows, factions, counted, own=None, done=None, limit=None):
     """What brings a faction to its next standing:
-    {faction, counted, entry, have, source, standing, next, next_rep, gap,
+    {faction, counted, proven, entry, have, source, standing, next, next_rep, gap,
      contracts: [{row, id, title, giver, systems, rep, rep_max, runs, done}]}
     contracts: open now and paying this faction, most rep first. runs is at most, from the lowest
     rep. gap and runs are None at the last standing. done: times_done()."""
@@ -520,6 +674,7 @@ def rep_runs(faction, rows, factions, counted, own=None, done=None, limit=None):
                     "done": (done or {}).get(i, 0)})
     out.sort(key=lambda c: (-c["rep"], -c["done"], c["title"], c["id"]))
     return {"faction": faction, "counted": (counted or {}).get(faction, 0),
+            "proven": getattr(counted, "proven", {}).get(faction),
             "entry": dict(own[faction]) if (own or {}).get(faction) else None, "have": have, "source": source,
             "standing": now, "next": nxt[0] if nxt else None, "next_rep": nxt[1] if nxt else None, "gap": gap,
             "contracts": out[:limit]}

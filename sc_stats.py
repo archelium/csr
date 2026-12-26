@@ -4703,6 +4703,7 @@ def scan_log(path):
         pass
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
+    accepts = sc_plan.AcceptLog()      # contracts you accepted yourself, and the shared ones
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
@@ -4738,6 +4739,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_plan.ACCEPT_MARKS):
+                    accepts.feed(line, p)
                 if "Loading screen for " in line or (load_t.login_at is None and "<LoginCompleted>" in line):
                     load_t.feed(line, p)
                 if "<Vehicle Destroyed>" in line:
@@ -5400,7 +5403,8 @@ def scan_log(path):
         "contracts_failed": dict(contracts_failed),
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
-        "places": places_seen, "surface": surface, "shiplog": shiplog, "air": air, "ship_kills": ship_kills, "inv": inv,
+        "places": places_seen, "surface": surface, "shiplog": shiplog,
+        "accepts": accepts.result(first, _sec), "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
         "haul_com": dict(haul_com), "haul_dest": dict(haul_dest),

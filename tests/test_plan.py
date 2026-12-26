@@ -296,7 +296,7 @@ class Rep(unittest.TestCase):
         own = {"Acme": {"rep": 2900, "counted": 300, "at": None}}
         self.assertEqual(P.rep_have("Acme", {"Acme": 350}, own), (2950, "entry"))
         self.assertEqual(P.rep_have("Acme", {"Acme": 4000}, own), (6600, "entry"))
-        self.assertEqual(P.rep_have("Acme", {"Acme": 350}, {"Acme": {"rep": 10, "counted": 350}}), (350, "entry"))
+        self.assertEqual(P.rep_have("Acme", {"Acme": 350}, {"Acme": {"rep": 10, "counted": 350}}), (350, "counted"))
         r = P.rep_runs("Acme", ROWS, FACTIONS, {"Acme": 350}, own)
         self.assertEqual((r["next"], r["gap"], r["contracts"][0]["id"], r["contracts"][0]["runs"]), ("Expert", 50, "Acme_Hard", 1))
         self.assertIsNone(P.rep_runs("Acme", ROWS, FACTIONS, {"Acme": 3000})["gap"])
@@ -335,6 +335,108 @@ class Rep(unittest.TestCase):
             self.assertEqual(P.own_rep(bad, "p"), {})
         self.assertEqual(P.with_own_rep({P.REP_KEY: "x"}, "p", "Acme", 5, now=datetime(2030, 1, 1)),
                          {"p": {"Acme": {"rep": 5, "counted": 0, "at": "2030-01-01T00:00:00"}}})
+
+
+RANKS = {"c": 9000, "l": [["Trainee", 0], ["Rookie", 50], ["Master", 7000]]}
+HAUL = {"Acme": LADDER, "Bolt": LADDER, "Red Line Haul": RANKS}
+
+
+class Proven(unittest.TestCase):
+    """Contracts the player accepted, mission ids and names are made up."""
+
+    def log(self, *steps):
+        """steps: (second, "join") | (second, "share", n) | (second, "accept", n, title, class, generator)"""
+        a = P.AcceptLog()
+        t = lambda s: f"2030-01-01T10:{s // 60:02d}:{s % 60:02d}"
+        for sec, kind, *x in steps:
+            if kind == "join":
+                a.feed("<Join PU> address[1] shard[x]", t(sec))
+                continue
+            mid = f"{x[0]:08d}-0000-4000-8000-000000000000"
+            if kind == "share":
+                a.feed(f"[Notice] <MissionShared> Received share push message: ownerId[5] - missionId[{mid}] [Team]", t(sec))
+                continue
+            if len(x) > 2:
+                a.feed(f"<CLocalMissionPhaseMarker::CreateMarker> Creating objective marker: missionId [{mid}], generator name [{x[3]}], "
+                       f"contract [{x[2]}], contractDefinitionId[z]", t(sec))
+            a.feed(f'<SHUDEvent_OnNotification> Added notification "Contract Accepted:  {x[1]}: " [4] to queue. New queue size: 1, '
+                   f"MissionId: [{mid}], ObjectiveId: [] [Team]", t(sec))
+        diff = lambda a, b: round((datetime.fromisoformat(b) - datetime.fromisoformat(a)).total_seconds())
+        return a.result(t(0), diff)
+
+    def sess(self, day, *steps, patch="9.0", done=None):
+        return {"start": datetime(2030, 5, day, 10), "patch": patch, "accepts": self.log((0, "join"), *steps), "contracts_cls": done or {}}
+
+    HARD = ("Hard Job <EM4>[BP]</EM4>", "Acme_Hard", "Acme_Generator")
+
+    def proven(self, *sessions, **kw):
+        return {f: (p["rep"], p["standing"], p["by"], p["at"][:10]) for f, p in P.proven_rep(sessions, ROWS, HAUL, **kw).items()}
+
+    def test_own_contract_proves_its_standing(self):
+        s = [self.sess(3, (300, "accept", 1, *self.HARD)), self.sess(4, (300, "accept", 2, *self.HARD))]
+        self.assertEqual(self.proven(*s), {"Acme": (1000, "Pro", "wiki", "2030-05-03")})
+        self.assertEqual(P.proven_rep(s, ROWS, HAUL)["Acme"]["reason"], "Pro Contract Accepted, May 3")
+
+    def test_title_names_the_standing(self):
+        s = self.sess(18, (300, "accept", 1, "Master Rank - Direct Bulk Cargo Haul", "Not_In_The_Wiki", "RedLine_Hauling"))
+        self.assertEqual(self.proven(s), {"Red Line Haul": (7000, "Master", "title", "2030-05-18")})
+        self.assertEqual(P.proven_rep([s], ROWS, HAUL)["Red Line Haul"]["reason"], "Master Rank Contract Accepted, May 18")
+        for title in ("Trainee Rank - Haul", "Mastery of Nothing", "Expert Rank - Haul"):
+            self.assertEqual(self.proven(self.sess(1, (300, "accept", 1, title, "X", "RedLine_Hauling"))), {}, title)
+
+    def test_shared_contracts_prove_nothing(self):
+        self.assertEqual(self.proven(self.sess(1, (290, "share", 1), (300, "accept", 1, *self.HARD))), {})
+        self.assertEqual(self.proven(self.sess(1, (300, "accept", 1, *self.HARD), (900, "share", 1))), {})
+        # shared in an older log, announced again in a later one
+        old, late = self.sess(1, (290, "share", 1)), self.sess(2, (900, "accept", 1, *self.HARD))
+        self.assertEqual(self.proven(old, late), {})
+        self.assertEqual(self.proven(old, late, start="9.0"), {})
+
+    def test_a_notice_right_after_joining_is_not_sure(self):
+        early, late = self.sess(1, (60, "accept", 1, *self.HARD)), self.sess(2, (900, "accept", 1, *self.HARD))
+        self.assertEqual(self.proven(early, late), {})
+        a = P.AcceptLog()                       # no server join in the log at all
+        a.feed('Added notification "Contract Accepted: X: " [4] MissionId: [00000001-0000-4000-8000-000000000000]', "2030-01-01T10:00:00")
+        self.assertEqual(a.result("2030-01-01T10:00:00", lambda x, y: 0)["own"], {})
+
+    def test_an_old_contract_announced_after_the_start_is_not_new(self):
+        s = [self.sess(1, (300, "accept", 1, *self.HARD), patch="8.9"), self.sess(2, (900, "accept", 1, *self.HARD))]
+        self.assertEqual(self.proven(*s, start="9.0"), {})
+        self.assertEqual(self.proven(*s), {"Acme": (1000, "Pro", "wiki", "2030-05-01")})
+
+    def test_giver_and_wiki_have_to_agree(self):
+        ask = lambda cls, gen, rank=None, rows=ROWS: P.asked_standing(cls, gen, rank, {r[0].lower(): i for i, r in enumerate(rows)}, rows, HAUL)
+        self.assertEqual(ask("acme_hard", "Acme_Generator"), ("Acme", "Pro", 1000))
+        self.assertIsNone(ask("Acme_Hard", "Bolt_Generator"))
+        self.assertIsNone(ask("Acme_Hard", "Somebody_Generator"))
+        self.assertIsNone(ask("Acme_Hard_2", "Acme_Generator"))          # a class like it is not enough
+        self.assertIsNone(ask("Acme_Easy", "Acme_Generator"))
+        self.assertIsNone(ask("Odd", "Acme_Generator", rows=[con("Odd", "Acme", 1234, [["Acme", 1]])]))     # no step of the ladder
+        self.assertEqual(ask("Acme_Hard", "RedLine_Hauling", "Master"), ("Red Line Haul", "Master", 7000))
+
+    def test_generator_names(self):
+        f = {"Red Line Haul": 1, "Mia Volt": 1, "Acme": 1, "Acme Two": 1, "Twin A": 1, "Twin B": 1}
+        for gen, want in (("RedLine_Hauling", "Red Line Haul"), ("Acme_X", "Acme"), ("Twin_X", None), ("Volta_X", None), ("", None), (None, None)):
+            self.assertEqual(P.generator_faction(gen, f), want, gen)
+        self.assertEqual(P.generator_faction("Voltan_X", {"Mia Voltan": 1}), "Mia Voltan")
+
+    def test_start_is_a_choice(self):
+        s = [self.sess(1, (300, "accept", 1, *self.HARD), patch="8.9", done={"Acme_Easy": 9}), self.sess(5, patch="9.1", done={"Acme_Easy": 2}),
+             self.sess(6, patch="preview", done={"Acme_Easy": 1}), self.sess(2, patch="preview", done={"Acme_Easy": 1})]
+        every, late = (P.known_rep(s, ROWS, HAUL, MATCH, start=x) for x in (None, "9.0"))
+        self.assertEqual((every["Acme"], every.proven["Acme"]["rep"]), (1300, 1000))
+        self.assertEqual((late["Acme"], late.proven), (300, {}))
+        self.assertEqual(P.since_start(s, "10.0"), [])
+
+    def test_the_highest_of_the_three(self):
+        k = P.KnownRep({"Acme": 300}, {"Acme": {"rep": 1000}})
+        self.assertEqual(P.rep_have("Acme", k), (1000, "proven"))
+        self.assertEqual(P.rep_have("Acme", P.KnownRep({"Acme": 1200}, k.proven)), (1200, "counted"))
+        self.assertEqual(P.rep_have("Acme", k, {"Acme": {"rep": 1500, "counted": 200}}), (1600, "entry"))    # not 1500 + 800
+        self.assertEqual(P.rep_have("Acme", k, {"Acme": {"rep": 20, "counted": 300}}), (1000, "proven"))
+        r = P.rep_runs("Acme", ROWS, FACTIONS, k)
+        self.assertEqual((r["counted"], r["proven"]["rep"], r["have"], r["source"], r["gap"], r["contracts"][0]["id"]),
+                         (300, 1000, 1000, "proven", 2000, "Acme_Hard"))
 
 
 def bp(key, *src):
