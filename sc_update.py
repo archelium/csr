@@ -905,6 +905,7 @@ class Updater:
                     ev.set("end")
                 return host.leave(0)
             code = "nostart"
+            host.log(f"{v} did not answer, putting the old version back")
             subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, creationflags=NO_WINDOW)
             p.wait(10)
         except Exception as e:
