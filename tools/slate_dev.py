@@ -22,6 +22,7 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+import sc_keys  # noqa: E402
 import sc_livelog  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_stats  # noqa: E402
@@ -98,6 +99,8 @@ def main():
                     help="where --frame looks its name up (default: the LIVE 5.0 fixture)")
     ap.add_argument("--scan", action="append", default=[],
                     help="Game.log files (glob) scanned once for the SURFACE map's archive places")
+    ap.add_argument("--pips", default="on", choices=("on", "off", "away", "nokey"),
+                    help="Kestrel's pip keys: work, turned off, game not in front, no key set. Nothing is ever pressed")
     ap.add_argument("--send-to-game", action="store_true",
                     help="deck keys go to the running game through CSR's allowlist; default answers OK and sends nothing")
     a = ap.parse_args()
@@ -132,6 +135,12 @@ def main():
 
     held = {"name": a.frame}
     afk = {"on": False, "away": 0, "after": 300, "n": 0, "err": "", "ago": None}
+
+    pcfg = {"power_keys": a.pips != "off"}
+    fake = sc_keys.Keys(front=lambda: a.pips != "away", send=lambda c, up: True)
+    if a.pips == "nokey":
+        fake.run = lambda body, d: {"ok": False, "status": "NO_KEY"}
+    pips = sc_keys.Pips(lambda: pcfg, lambda ch: pcfg.update(ch) or pcfg, lambda: ("LIVE", ""), fake)
 
     def live():
         if held["name"]:
@@ -174,6 +183,7 @@ def main():
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))
                 data["seatShip"] = sc_stats._slate_seat_ship(data.get("snapshot"), data["log"].get("channels"))
                 data["afk"] = afk
+                data["pips"] = pips.state(data.get("snapshot"))
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
@@ -214,6 +224,13 @@ def main():
                 n = int(self.headers.get("Content-Length") or 0)
                 afk["on"] = bool(json.loads(self.rfile.read(min(n, 1024)) or b"{}").get("on"))
                 self._send(200, json.dumps({"ok": True, "afk": afk}))
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/pips":    # a sender that presses nothing
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 1024)) or b"{}")
+                r = pips.do(body)
+                print("pips", body, "->", r["status"], flush=True)
+                self._send(200, json.dumps(r))
                 return
             if urllib.parse.urlsplit(self.path).path != "/api/telemetry/action":
                 self._send(404, "{}")

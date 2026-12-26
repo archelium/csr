@@ -16,6 +16,7 @@ import sc_slate_k2p
 import sc_slate_hits
 import sc_slate_hand
 import sc_slate_nav
+import sc_slate_pips
 import sc_slate_share
 import sc_slate_surf
 import sc_slate_wide
@@ -2013,7 +2014,8 @@ function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{
  let wl='';if(!w.length)wl=`<div class="unit">${seat==='pilot'&&bigShip?'NO PILOT WEAPONS · TURRETS CREWED':'NO WEAPONS AT THIS SEAT'}</div>`;
  else if(w.length<=6)wl=w.map(tile).join('');
  else{const g={};w.forEach(x=>{const k=x[0]+'|'+x[1];(g[k]=g[k]||{x,n:0,r:0}).n++;if(x[2]&&x[3])g[k].r++});wl=Object.values(g).map(({x,n,r})=>`<div class="gun ${r===n?'rdy':'chg'}"><b>${x[1]||''}</b><span>${n} × ${esc(x[0])}<small>${r} ready</small></span><i>${r===n?'READY':r+'/'+n}</i></div>`).join('')}
- $('#cWpn').innerHTML=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
+ const pp=ppCombat(),cw=$('#cWpn'),ch=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}${pp}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
+ cw.classList.toggle('pip',!!pp);cw.classList.toggle('many',w.length>4&&w.length<7);if(cw._h!==ch){cw._h=ch;cw.innerHTML=ch}
  const ms=S.missiles||0;
  $('#cCm').innerHTML=`<div class="sub">COUNTERMEASURES</div><div class="cmx"><span>DECOY</span><b>${CM.decoy??'—'}</b></div><div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<8?'lo':''}">${CM.noise??'—'}</b></div>`
   +`<div id="cDef">${defHtml()}</div>`;/* missile racks: no live count in the data, dropped */
@@ -3132,7 +3134,7 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.afk=(p&&p.afk)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
@@ -3909,7 +3911,7 @@ def slate_html():
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
             '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS
+            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
+                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS
                 + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_pips.PIPS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
