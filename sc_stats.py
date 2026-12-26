@@ -64,10 +64,12 @@ import sc_screen
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
+import sc_update
+import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.27"
+CSR_VERSION = "2.0.0-beta.28"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -138,6 +140,21 @@ def _console_ready():
                 ok = False
     _ANSI = bool(ok)
     return _ANSI
+
+
+def leave_log():
+    """During an update two CSRs run for a moment. The old one writes to update.log from here on,
+    csr.log belongs to the new one."""
+    if not _LOG["path"]:
+        return
+    old = sys.stdout
+    try:
+        sys.stdout = sys.stderr = open(os.path.join(app_dir(), "update.log"), "w", encoding="utf-8",
+                                       errors="replace", buffering=1)
+        _LOG["path"] = None
+        old.close()
+    except OSError:
+        pass
 
 
 def _paint(s, col):
@@ -583,109 +600,32 @@ def remember_folder(path):
 
 
 # --- new versions ----------------------------------------------------------------------
-# One GitHub API call every 6 hours while CSR runs. The answer is cached in
-# sc_updates.json. "check_updates": false in csr_config.json turns it off.
-CSR_RELEASES_API = "https://api.github.com/repos/archelium/csr/releases?per_page=30"
-CSR_RELEASES_PAGE = "https://github.com/archelium/csr/releases"
-UPDATES_FILE = "sc_updates.json"
-UPDATE_CHECK_S = 6 * 3600
-_UPDATES = {"t": 0.0, "releases": None, "loaded": False}
-_VER_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.]+))?$")
-
-
-def version_key(v):
-    """Sortable key for "1.11.0" or "2.0.0-beta.2". A release sorts after its pre-releases.
-    None for anything else."""
-    m = _VER_RE.match(str(v or "").strip())
-    if not m:
-        return None
-    pre = m.group(4)
-    parts = tuple((0, int(x), "") if x.isdigit() else (1, 0, x) for x in (pre or "").split(".") if x)
-    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 1 if pre is None else 0, parts)
-
-
-def update_info(releases, current):
-    """{"current", "stable", "beta"}: stable is the newest release newer than `current`,
-    beta the newest pre-release newer than both `current` and the newest release.
-    Each is {"version", "url", "date"} or None."""
-    out = {"current": current, "stable": None, "beta": None}
-    cur = version_key(current)
-    if cur is None:
-        return out
-    best = {"stable": None, "beta": None}
-    for r in releases or []:
-        if not isinstance(r, dict) or r.get("draft"):
-            continue
-        k = version_key(r.get("tag"))
-        if k is None:
-            continue
-        ch = "beta" if r.get("prerelease") else "stable"
-        if best[ch] is None or k > best[ch][0]:
-            best[ch] = (k, r)
-    top_stable = best["stable"][0] if best["stable"] else None
-    for ch in ("stable", "beta"):
-        b = best[ch]
-        if not b or b[0] <= cur:
-            continue
-        if ch == "beta" and top_stable is not None and b[0] <= top_stable:
-            continue
-        r = b[1]
-        out[ch] = {"version": str(r.get("tag")).lstrip("v"), "url": r.get("url") or CSR_RELEASES_PAGE,
-                   "date": str(r.get("date") or "")[:10]}
-    return out
-
-
-def _updates_path():
-    try:
-        return os.path.join(app_dir(), UPDATES_FILE)
-    except Exception:
-        return None
-
-
-def check_updates(force=False):
-    """Refresh the release list from GitHub when it's older than UPDATE_CHECK_S. Quiet on
-    any failure: the last good list stays."""
-    st = _UPDATES
-    path = _updates_path()
-    if not st["loaded"]:
-        st["loaded"] = True
-        try:
-            with open(path, encoding="utf-8") as fh:
-                d = json.load(fh)
-            if isinstance(d, dict) and isinstance(d.get("releases"), list):
-                st["t"], st["releases"] = float(d.get("t") or 0), d["releases"]
-        except (OSError, ValueError, TypeError):
-            pass
-    if load_config().get("check_updates") is False:
-        return
-    if not force and time.time() - st["t"] < UPDATE_CHECK_S:
-        return
-    try:
-        import urllib.request
-        req = urllib.request.Request(CSR_RELEASES_API, headers={
-            "User-Agent": "CSR-update-check", "Accept": "application/vnd.github+json"})
-        raw = json.loads(urllib.request.urlopen(req, timeout=15, context=sc_names._SSL).read())
-    except Exception:
-        return
-    rel = [{"tag": r.get("tag_name"), "prerelease": bool(r.get("prerelease")), "draft": bool(r.get("draft")),
-            "url": r.get("html_url"), "date": r.get("published_at")} for r in raw if isinstance(r, dict)]
-    st["t"], st["releases"] = time.time(), rel
-    if path:
-        try:
-            tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump({"t": st["t"], "releases": rel}, fh)
-            os.replace(tmp, path)
-        except OSError:
-            pass
+# sc_update.py does the work. One GitHub API call every 6 hours while CSR runs, cached in
+# sc_updates.json. "updates" in csr_config.json holds the choice, "check_updates": false turns
+# it off as before.
+version_key, update_info = sc_update.version_key, sc_update.update_info
+_UPDATER = {"u": None}
 
 
 def updates_state():
     """What /api/status reports about new versions."""
-    info = update_info(_UPDATES["releases"], CSR_VERSION)
-    info["checked"] = _UPDATES["t"] or None
-    info["off"] = load_config().get("check_updates") is False
-    return info
+    u = _UPDATER["u"]
+    return u.state() if u else dict(update_info(None, CSR_VERSION), phase="idle", target=None, result=None)
+
+
+def self_test(out):
+    """--self-test: the updater runs a downloaded exe with this before it replaces anything. Loads
+    what CSR needs, writes the version to `out`, touches no data."""
+    global _APP_DIR
+    _APP_DIR = os.path.dirname(os.path.abspath(out))      # or the downloaded exe makes a CSR-data beside itself
+    for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_fonts_embed.css"):
+        if not os.path.isfile(os.path.join(resource_dir(), f)):
+            return 3
+    if len(HTML_TEMPLATE) < 1000 or not sc_slate.slate_html():
+        return 3
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump({"version": CSR_VERSION}, fh)
+    return 0
 
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
@@ -7096,10 +7036,21 @@ _ARCHIVE_LOCK = threading.RLock()
 _ARCHIVE_UNREAD = False
 
 
+class NewerArchive(ValueError):
+    """The archive was written by a later CSR with another format. `sessions` is what this one can read."""
+    def __init__(self, sessions):
+        super().__init__("archive from a newer CSR")
+        self.sessions = sessions
+
+
 def _read_archive_file(path):
-    """The stored sessions of an archive file, not rehydrated. ValueError when it is damaged."""
+    """The stored sessions of an archive file, not rehydrated. ValueError when it is damaged,
+    NewerArchive when a later version wrote it."""
     with open(path, encoding="utf-8") as fh:
         raw = json.load(fh)
+    if isinstance(raw, dict) and isinstance(raw.get("v"), int) and raw["v"] > ARCHIVE_VERSION:
+        got = raw.get("sessions")
+        raise NewerArchive([s for s in got if isinstance(s, dict)] if isinstance(got, list) else [])
     if not isinstance(raw, dict) or not isinstance(raw.get("sessions"), list):
         raise ValueError("not a CSR archive")
     return [s for s in raw["sessions"] if isinstance(s, dict)]
@@ -7178,6 +7129,15 @@ def load_archive():
                     _push_event("archive", "warn", "Career History Restored",
                                 f"The history file was missing. {len(got):,} sessions restored from the backup.")
                 return got
+            except NewerArchive as e:
+                _ARCHIVE_UNREAD = True        # never saved over: this version would lose what it doesn't know
+                cerr("archive is from a newer CSR, nothing is saved to it")
+                _push_event("archive", "bad", "Career History From A Newer CSR",
+                            "This version can't save to it. Update CSR.")
+                try:
+                    return _rehydrate(e.sessions)
+                except Exception:
+                    return []
             except ValueError:
                 _ARCHIVE_UNREAD = False
                 return _repair_archive(path)
@@ -8137,6 +8097,8 @@ def render_html(data):
     fonts = sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css"))
     return (HTML_TEMPLATE
             .replace("/*__FONTS__*/", fonts)
+            .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
+            .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9798,22 +9760,6 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .kstat span{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 
 .ov-srv b{color:var(--txt)}.ov-cov{color:var(--dim)}
-/* ---- new versions: sidebar cards + a dot on the status light ---- */
-#updBox{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
-#updBox:empty{display:none}
-.updcard{position:relative;display:block;text-decoration:none;padding:10px 30px 10px 12px;border-radius:var(--r-sm,10px);
-  border:1px solid rgba(74,222,128,.45);background:linear-gradient(90deg,rgba(74,222,128,.14),rgba(74,222,128,.03));color:var(--txt)}
-.updcard.beta{border-color:rgba(167,139,250,.5);background:linear-gradient(90deg,rgba(167,139,250,.16),rgba(167,139,250,.03))}
-.updcard:hover{filter:brightness(1.15)}
-.updcard .uk{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#4ade80}
-.updcard.beta .uk{color:#a78bfa}
-.updcard b{display:block;font-size:13px;margin-top:2px}
-.updcard small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
-.updcard .ux{position:absolute;top:6px;right:8px;font-style:normal;font-size:16px;color:var(--muted);cursor:pointer;padding:0 4px}
-.updcard .ux:hover{color:var(--txt)}
-.sm-upd{display:flex;flex-direction:column;gap:8px;margin-top:12px}
-.sm-upd:empty{display:none}
-.statusbtn.hasupd::before{content:"";position:absolute;top:6px;right:6px;width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 2px var(--bg)}
 .statusbtn{position:relative}
 
 /* ---- modals + limited-data banner ---- */
@@ -10476,6 +10422,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
   .phero .ph-k{position:relative;left:auto;right:auto;bottom:auto;padding:150px 12px 12px}
   .phero .ph-k .hero{grid-template-columns:1fr 1fr;gap:8px}
   .phero .ph-k .kpi{padding:10px 12px} .phero .ph-k .kpi .v{font-size:22px} }
+/*__UPDATE_CSS__*/
 </style>
 </head>
 <body>
@@ -10570,7 +10517,6 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
           <div class="statusmenu" id="statusMenu">
             <div class="sm-head"><span class="dot"></span><span id="smState">Checking…</span></div>
             <div class="sm-body" id="smBody"></div>
-            <div class="sm-upd" id="smUpd"></div>
             <div class="sm-acts" id="smActs"></div>
           </div>
         </div>
@@ -14179,27 +14125,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
 // pollStatus are declared — calling setPollRate() from here would hit the temporal
 // dead zone on POLL_MS and abort the rest of this script.
 $('#refreshBtn').onclick=()=>modal('refreshModal',true);
-// ---- new versions: a stable update stays until you install it, a newer beta can be hidden
-function updHidden(v){try{return localStorage.getItem('csr.hideBeta')===v}catch(e){return false}}
-function updCard(kind,u){
-  const beta=kind==='beta';
-  return `<a class="updcard ${beta?'beta':'stable'}" href="${esc(u.url)}" target="_blank" rel="noopener" title="${beta?'Pre-release':'Release'} ${esc(u.version)}${u.date?' · '+esc(u.date):''}">
-    <span class="uk">${beta?'Beta':'Update'}</span><b>${beta?'Try '+esc(u.version):esc(u.version)+' available'}</b>
-    <small>${beta?'New features, may have bugs':'Download from GitHub'}</small>${beta?'<i class="ux" data-hide="'+esc(u.version)+'" title="Hide this beta">×</i>':''}</a>`;
-}
-function renderUpdates(up){
-  const box=$('#updBox'); if(!box) return;
-  up=up||{}; let h='';
-  if(up.stable) h+=updCard('stable',up.stable);
-  if(up.beta&&!updHidden(up.beta.version)) h+=updCard('beta',up.beta);
-  box.innerHTML=h;
-  // narrow screens hide the sidebar footer: the status light carries it instead
-  const st=$('#statusBtn'); if(st) st.classList.toggle('hasupd',!!(up.stable||(up.beta&&!updHidden(up.beta.version))));
-  const sm=$('#smUpd'); if(sm) sm.innerHTML=h;
-  document.querySelectorAll('#updBox [data-hide],#smUpd [data-hide]').forEach(x=>x.onclick=e=>{e.preventDefault();e.stopPropagation();
-    try{localStorage.setItem('csr.hideBeta',x.dataset.hide)}catch(_){} renderUpdates(up);});
-  window.CSR_UPDATES=up;
-}
+/*__UPDATE_JS__*/
 $('#rfCancel').onclick=()=>modal('refreshModal',false);
 function runRefresh(full){
   modal('refreshModal',false);
@@ -15248,6 +15174,29 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         """Stop CSR from the page or the tray. On restart, relaunch with --no-browser so
         the tab you're already looking at is reused instead of a duplicate opening."""
         time.sleep(0.35)                      # let the HTTP reply flush
+        _close_down()
+        if restart:
+            clog(f"{_paint(_g('⟳', '~'), _CY)} restarting…", _CY)
+            try:
+                import subprocess as _sp
+                time.sleep(0.4)               # let the socket fully close
+                _sp.Popen(_start_command(), cwd=os.getcwd(), env=restart_env())
+                os._exit(0)
+            except Exception as e:
+                cerr(f"restart failed: {e}")
+        tui_disable()
+        clog(f"{_paint(_g('◼', '#'), _AMB)} terminal powered down. fly safe, Citizen.", _AMB)
+        os._exit(0)
+
+    def _start_command():
+        # Popen, NOT os.execv: on Windows execv doesn't quote its arguments, so an
+        # install path containing spaces ("G:\\My Drive\\…") is split and the
+        # relaunch dies with "can't open file". Popen quotes properly.
+        args = [a for a in sys.argv[1:] if a != "--no-browser"] + ["--no-browser"]
+        return [sys.executable] + ([] if is_frozen() else [os.path.abspath(sys.argv[0])]) + args
+
+    def _close_down():
+        """Everything CSR holds, let go of. The process itself stays."""
         if TRAY["t"]:
             TRAY["t"].stop()                  # no dead icon left behind
         try:
@@ -15261,24 +15210,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         except Exception:
             pass
         stop_scan_workers()
-        if restart:
-            clog(f"{_paint(_g('⟳', '~'), _CY)} restarting…", _CY)
-            # Popen, NOT os.execv: on Windows execv doesn't quote its arguments, so an
-            # install path containing spaces ("G:\\My Drive\\…") is split and the
-            # relaunch dies with "can't open file". Popen quotes properly.
-            release_instance()                # the new process takes the lock
-            args = [a for a in sys.argv[1:] if a != "--no-browser"] + ["--no-browser"]
-            cmd = [sys.executable] + ([] if is_frozen() else [os.path.abspath(sys.argv[0])]) + args
-            try:
-                import subprocess as _sp
-                time.sleep(0.4)               # let the socket fully close
-                _sp.Popen(cmd, cwd=os.getcwd(), env=restart_env())
-                os._exit(0)
-            except Exception as e:
-                cerr(f"restart failed: {e}")
-        tui_disable()
-        clog(f"{_paint(_g('◼', '#'), _AMB)} terminal powered down. fly safe, Citizen.", _AMB)
-        os._exit(0)
+        release_instance()                    # a restarted CSR takes the lock
 
     def ready_banner():
         """Re-print how to stop CSR once the scan output has finished, then get out of
@@ -15332,6 +15264,34 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             state["log_count"] = data["log_count"]
             state["sessions"] = data["log_count"]
             return True
+
+    class UpdateHost:
+        """What the updater may use of CSR."""
+        base_port = port                      # `port` itself is set once the server has one
+        config, save_config = staticmethod(load_config), staticmethod(update_config)
+        command = staticmethod(_start_command)
+        leave = staticmethod(os._exit)
+
+        @staticmethod
+        def blocked():
+            if _sc_process_running():
+                return "game"
+            if recorder.connected:
+                return "recording"
+            return "scan" if state["busy"] else None
+
+        @staticmethod
+        def last_page():
+            return state["seen"]
+
+        @staticmethod
+        def close_down():
+            _close_down()
+            leave_log()
+
+        @staticmethod
+        def log(text):
+            clog(text, _CY)
 
     # Telemetry recorder: its own thread, records while the game streams. Index upkeep
     # and the page rebuild after a recording closes run on tlm_worker, never on the
@@ -15460,6 +15420,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/update/notes":
+                self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
             elif p == "/api/telemetry/sound":
                 blob = sc_sound.cue_bytes(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [None])[0], app_dir())
                 self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
@@ -15686,6 +15648,19 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # reply first, then bring the process down from a side thread so the
                 # browser actually receives the response
                 threading.Thread(target=_power_down, args=(False,), daemon=True).start()
+            elif p in ("/api/update/start", "/api/update/cancel", "/api/update/seen", "/api/update/check",
+                       "/api/update/settings"):
+                u, what, ok = _UPDATER["u"], p.rsplit("/", 1)[1], False
+                body = self._body()
+                if u and what == "settings":
+                    try:
+                        ok = u.set_settings(json.loads(body or "{}"))
+                    except ValueError:
+                        ok = False
+                elif u:
+                    ok = {"start": u.start, "cancel": u.cancel, "seen": lambda: (u.seen(), True)[1],
+                          "check": lambda: u.check(force=True)}[what]()
+                self._send(200, json.dumps({"ok": bool(ok), "updates": updates_state()}))
             elif p == "/api/restart":
                 self._send(200, json.dumps({"ok": True, "port": port}))
                 threading.Thread(target=_power_down, args=(True,), daemon=True).start()
@@ -15862,10 +15837,20 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     phone_sync()         # phone view, when it's on in settings
     threading.Thread(target=tlm_worker, name="tlm-index", daemon=True).start()
 
+    UpdateHost.port = port                    # the one that was free
+    _UPDATER["u"] = updater = sc_update.Updater(UpdateHost, CSR_VERSION, app_dir(),
+                                                sys.executable if is_frozen() else None)
+
     def update_loop():
+        news = updater.take_news()
+        if news and TRAY["t"]:
+            TRAY["t"].notify("CSR Updated", f"{news} is running. Click for what's new.")
         while True:
-            check_updates()
-            time.sleep(600)               # cheap: a real call only every UPDATE_CHECK_S
+            try:
+                updater.tick()
+            except Exception as e:
+                cwarn(f"updater: {e!r}")
+            time.sleep(30)                # cheap: a real call only every 6 hours
     threading.Thread(target=update_loop, name="updates", daemon=True).start()
     # Hide the console straight away rather than after the scan: the browser's
     # flight-recorder terminal is already showing that progress, so leaving this
@@ -15929,9 +15914,15 @@ def main():
     ap.add_argument("--no-browser", action="store_true",
                     help="serve without opening a browser tab (used when restarting)")
     ap.add_argument("--allow-second", action="store_true", help=argparse.SUPPRESS)   # dev: run beside an installed CSR
+    ap.add_argument("--self-test", metavar="FILE", help=argparse.SUPPRESS)       # the updater checks a download
+    ap.add_argument("--apply-update", nargs=3, metavar=("FILE", "SHA256", "TOKEN"), help=argparse.SUPPRESS)  # with admin rights
     ap.add_argument("--console", action="store_true",
                     help="show a console window with CSR's output (it lives in the tray otherwise)")
     args = ap.parse_args()
+    if args.self_test:
+        sys.exit(self_test(args.self_test))
+    if args.apply_update:
+        sys.exit(sc_update.apply_update(sys.executable, *args.apply_update) if is_frozen() else 2)
     serving = args.serve or (is_frozen() and not args.open and not args.out)
     # one CSR at a time: a second start opens the running one's dashboard and leaves,
     # before it touches the log the running one is writing
