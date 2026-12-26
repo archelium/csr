@@ -6,6 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -36,6 +37,27 @@ class PageTests(unittest.TestCase):
     def test_a_foreign_page_can_not_start_an_update(self):
         h = {"Host": "127.0.0.1:7878", "Origin": "https://evil.example"}
         self.assertFalse(sc_stats.local_request_ok("POST", h, 7878))
+
+
+class LogTests(unittest.TestCase):
+    def test_the_old_csr_lets_go_of_the_log(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "csr.log")
+            out, err = sys.stdout, sys.stderr
+            sys.stdout = sys.stderr = open(path, "w", encoding="utf-8")
+            try:
+                with mock.patch.dict(sc_stats._LOG, path=path), mock.patch.object(sc_stats, "app_dir", lambda: d):
+                    print("before")
+                    sc_stats.leave_log()
+                    os.replace(path, path + ".1")          # what the new one does first
+                    print("after")
+                    sys.stdout.close()
+            finally:
+                sys.stdout, sys.stderr = out, err
+            with open(path + ".1", encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "before\n")
+            with open(os.path.join(d, "update.log"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "after\n")
 
 
 class SwitchTests(unittest.TestCase):

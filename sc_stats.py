@@ -142,6 +142,21 @@ def _console_ready():
     return _ANSI
 
 
+def leave_log():
+    """During an update two CSRs run for a moment. The old one writes to update.log from here on,
+    csr.log belongs to the new one."""
+    if not _LOG["path"]:
+        return
+    old = sys.stdout
+    try:
+        sys.stdout = sys.stderr = open(os.path.join(app_dir(), "update.log"), "w", encoding="utf-8",
+                                       errors="replace", buffering=1)
+        _LOG["path"] = None
+        old.close()
+    except OSError:
+        pass
+
+
 def _paint(s, col):
     return f"{col}{s}{_RST}" if _console_ready() else s
 
@@ -15254,7 +15269,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         """What the updater may use of CSR."""
         base_port = port                      # `port` itself is set once the server has one
         config, save_config = staticmethod(load_config), staticmethod(update_config)
-        close_down, command = staticmethod(_close_down), staticmethod(_start_command)
+        command = staticmethod(_start_command)
         leave = staticmethod(os._exit)
 
         @staticmethod
@@ -15268,6 +15283,11 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         @staticmethod
         def last_page():
             return state["seen"]
+
+        @staticmethod
+        def close_down():
+            _close_down()
+            leave_log()
 
         @staticmethod
         def log(text):

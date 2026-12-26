@@ -64,7 +64,7 @@ Locally only, in `%LOCALAPPDATA%\CSR` (or next to the program in the Portable
 edition): the generated `CSR.html`, cached game-data files, `csr_config.json`, and
 `csr_prefs.json` (your pinned blueprints and main accounts), `slate_last_ship.json` (the
 last ship Kestrel saw), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
-did on its last two runs). Delete that folder to remove everything. If you turn on
+did on its last two runs) and `update.log` (the last update). Delete that folder to remove everything. If you turn on
 **Start with Windows**, CSR adds a `CSR` entry under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
 removes it.
