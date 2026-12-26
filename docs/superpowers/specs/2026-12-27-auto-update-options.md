@@ -1,6 +1,6 @@
 # Auto-Update: Options And Build Plan
 
-Status: proposal, nothing built. The mockups are kept outside the repo, they show real play stats.
+Status: panel layout decided on 2026-12-27, the dialog. Update way (button, or button plus Automatic) still open. Nothing built. The mockups are kept outside the repo, they show real play stats.
 
 ## Recommendation
 
@@ -87,9 +87,9 @@ answered 1.3 s after start.
 
 - **Sidebar entry:** one slim row above About & legal. It opens the update panel and shows the percentage while the panel is
   closed. On narrow screens it is an icon at the end of the rail.
-- **Update panel, a dialog (recommended):** version, date, size, the four steps Download, Verify, Install, Restart and one main button on
+- **Update panel, a dialog (decided):** version, date, size, the four steps Download, Verify, Install, Restart and one main button on
   the left. What's New on the right, all skipped versions merged under Added, Changed and Fixed, two lines each, click for
-  the rest. Alternative: a drawer on the right with one block per version.
+  the rest. A drawer with one block per version was the other choice.
 - **Fixed size:** every part keeps its place in every state. Checked in the mockup on desktop and phone.
 - **Restart:** the panel stays on the page and polls `/api/status`. When the new version answers, the page reloads and opens
   the same panel as What's New, once per version.
@@ -101,7 +101,7 @@ answered 1.3 s after start.
 
 ### Flow And Texts
 
-The look may change, this part holds for both the dialog and the drawer. Four steps, always in view: Download, Verify, Install,
+The look may change, this part stays. Four steps, always in view: Download, Verify, Install,
 Restart. One status line, one main button, one small link. "Mockup" says whether the state is drawn.
 
 | State | Status line | Main button | Link | Next | Mockup |
