@@ -1,0 +1,547 @@
+{
+ "places": {
+  "3058615591": "AsteroidClusterBase_Nyx_Social_Keeger_001",
+  "1123010922": "AsteroidClusterBase_Nyx_Social_Keeger_002",
+  "2721991621": "AsteroidClusterBase_Nyx_Social_Keeger_003",
+  "4219165830": "AsteroidClusterBase_Nyx_Social_Keeger_003",
+  "2263490509": "AsteroidClusterBase_Nyx_Social_Keeger_004",
+  "2945677146": "AsteroidClusterBase_Nyx_Social_Keeger_004",
+  "3781743795": "GrimHEX",
+  "888812681": "Nyx_Kaboos",
+  "3723364946": "Nyx_Levski",
+  "4075597421": "Nyx_Levski",
+  "2588965375": "Nyx_TSG_QVExtractionStation_003",
+  "546949838": "Nyx_TSG_QVExtractionStation_005",
+  "3352893222": "Nyx_TSG_QVExtractionStation_007",
+  "2202170148": "Nyx_TSG_QVExtractionStation_008",
+  "3637896426": "Nyx_TSG_QVExtractionStation_009",
+  "4201260870": "Nyx_TSG_QVExtractionStation_010",
+  "2179265936": "Nyx_TSG_QVExtractionStation_011",
+  "790310426": "Nyx_TSG_QVExtractionStation_013",
+  "4020130470": "Nyx_TSG_QVExtractionStation_014",
+  "773433841": "Nyx_TSG_QVExtractionStation_015",
+  "1524804654": "Nyx_TSG_QVExtractionStation_017",
+  "338194137": "Nyx_TSG_QVExtractionStation_018",
+  "800787862": "Nyx_TSG_QVExtractionStation_020",
+  "151001728": "Nyx_TSG_QVExtractionStation_023",
+  "1292085400": "Nyx_TSG_QVExtractionStation_025",
+  "388928911": "Nyx_TSG_QVExtractionStation_027",
+  "3970696132": "Nyx_TSG_QVExtractionStation_028",
+  "4256334714": "Nyx_TSG_QVExtractionStation_029",
+  "1042633302": "Nyx_TSG_QVExtractionStation_032",
+  "3993599831": "Nyx_TSG_QVExtractionStation_033",
+  "3821139779": "Nyx_TSG_QVExtractionStation_034",
+  "1438077039": "Nyx_TSG_QVExtractionStation_037",
+  "2028915632": "Nyx_TSG_QVExtractionStation_038",
+  "1822271880": "Nyx_TSG_QVExtractionStation_039",
+  "1906078369": "Nyx_TSG_QVExtractionStation_040",
+  "3810646780": "Nyx_TSG_QVExtractionStation_041",
+  "1883072451": "Nyx_TSG_QVExtractionStation_042",
+  "717335982": "Nyx_TSG_QVExtractionStation_045",
+  "660609338": "Nyx_TSG_QVExtractionStation_046",
+  "2729548683": "Nyx_TSG_QVExtractionStation_048",
+  "956492112": "Nyx_TSG_QVExtractionStation_049",
+  "1902077174": "Nyx_TSG_QVExtractionStation_050",
+  "2949498628": "Outpost_OLP_Stanton1b_Ruptura",
+  "2693659347": "Outpost_PAF_Stanton1b_Ruptura_1",
+  "1922146854": "Outpost_PAF_Stanton1b_Ruptura_2",
+  "2397375642": "Outpost_PAF_Stanton1b_Vivere_3",
+  "3554465802": "Outpost_PAF_Stanton2b_Attritus_2",
+  "2268693696": "Outpost_PAF_Stanton2b_Lamina_1",
+  "3341805609": "PrisonMine_Stanton1b",
+  "3683845452": "Pyro1_ASD_Monorail_LazarusTransportHub_Phoenix_1B",
+  "1589667106": "Pyro1_ASD_Monorail_LazarusTransportHub_Phoenix_1B",
+  "2837950221": "Pyro1_Outpost_col_m_scrp_otlw_001",
+  "4275291168": "Pyro2_Outpost_col_m_scrp_indy_001",
+  "47006767": "Pyro2_Outpost_col_m_trdp_indy_001",
+  "2916285176": "Pyro3_Outpost_col_m_frm_indy_001",
+  "2245184496": "Pyro3_Outpost_col_m_mng_indy_001",
+  "280772851": "Pyro3_Outpost_col_m_trdpst_otlw_006",
+  "71005877": "Pyro3_Outpost_col_s_scrp_otlw_002",
+  "2013612479": "Pyro4_Outpost_col_m_scrp_indy_001",
+  "686807411": "Pyro4_Outpost_col_m_trdpst_indy_001",
+  "3549512226": "Pyro4_Outpost_col_m_trdpst_otlw_001",
+  "3355123519": "Pyro5b_Outpost_col_m_scrp_otlw_001",
+  "650602829": "Pyro6_Outpost_col_m_scrp_otlw_001",
+  "979247948": "RR_ARC_L1",
+  "1311943844": "RR_ARC_L1",
+  "4129327548": "RR_ARC_L2",
+  "2551368652": "RR_ARC_L3",
+  "3490636373": "RR_ARC_LEO",
+  "1510935576": "RR_CRU_L1",
+  "980181845": "RR_CRU_L5",
+  "1752411604": "RR_CRU_LEO",
+  "85446772": "RR_CRU_LEO",
+  "661473714": "RR_HUR_L1",
+  "2900774186": "RR_HUR_L2",
+  "3443757243": "RR_HUR_L3",
+  "4243852663": "RR_HUR_L4",
+  "4075093849": "RR_HUR_L5",
+  "308639451": "RR_HUR_LEO",
+  "1409305106": "RR_HUR_LEO",
+  "141810852": "RR_JP_NyxCastra",
+  "3310153053": "RR_JP_NyxCastra",
+  "3978634644": "RR_JP_NyxPyro",
+  "3311135897": "RR_JP_NyxPyro",
+  "3503445867": "RR_JP_PyroNyx",
+  "639835600": "RR_JP_PyroStanton",
+  "3335971174": "RR_JP_StantonMagnus",
+  "1547955914": "RR_JP_StantonPyro",
+  "3513657059": "RR_MIC_L1",
+  "2035410908": "RR_MIC_L2",
+  "3196629118": "RR_MIC_L4",
+  "4001550471": "RR_MIC_L5",
+  "2147648880": "RR_MIC_LEO",
+  "3839298489": "RR_MIC_LEO",
+  "810966700": "RR_P2_L4",
+  "3515131989": "RR_P2_L4",
+  "844538234": "RR_P3_L1",
+  "2303296320": "RR_P3_L1",
+  "1183702464": "RR_P3_L3",
+  "848868938": "RR_P3_LEO",
+  "3531251586": "RR_P5_L2",
+  "1823132997": "RR_P5_L2",
+  "2421159735": "RR_P5_L4",
+  "660982239": "RR_P5_L5",
+  "4067808819": "RR_P6_L3",
+  "1309454298": "RR_P6_L4",
+  "1912693472": "RR_P6_L5",
+  "2026442305": "RR_P6_LEO",
+  "2283360369": "Stanton1_DistributionCentre_Hurston_Farnesway",
+  "785395909": "Stanton1_HurdynMining_HDMSHadley",
+  "748317539": "Stanton1_HurdynMining_HDMSThedus",
+  "4005457614": "Stanton1_Lorville",
+  "2788831084": "Stanton1d_HurdynMining_HDMSRyder",
+  "1105811199": "Stanton2_Orison",
+  "2010388510": "Stanton2a_RayariHydro_HickesResearch",
+  "1882438059": "Stanton2b_ShubinMining_SCD1",
+  "3815750331": "Stanton2c_ASD_Delve_Facility_005",
+  "426701908": "Stanton2c_ASD_Delve_Facility_006",
+  "3278159406": "Stanton2c_DrugLab_Jumptown",
+  "1108403092": "Stanton2c_RayariHydro_DeakinsResearch",
+  "2273540638": "Stanton3_Area18",
+  "1752580222": "Stanton3b_ArcCorp_Area045",
+  "3077275643": "Stanton4_DistributionCentre_Astro_Plant19-02",
+  "1734189135": "Stanton4_DistributionCentre_Covalex_S4DC05",
+  "3170699229": "Stanton4_NewBabbage",
+  "2065796676": "Stanton4_NewBabbage",
+  "2050626662": "Stanton4_RayariHydro_Deltana",
+  "48776985": "TheCollectorAsteroid_Stanton4"
+ },
+ "sites": {
+  "3802239945": [
+   "Ratbag's Lab",
+   "Nyx I"
+  ],
+  "1816612946": [
+   "Bloodthirst Storage",
+   "Nyx I"
+  ],
+  "2104822848": [
+   "Deathrite Lab",
+   "Nyx I"
+  ],
+  "2110068453": [
+   "Liberated Stronghold Olivia",
+   "Nyx I"
+  ]
+ },
+ "areas": {
+  "4167598756": [
+   "Calliope",
+   "Stanton"
+  ],
+  "2239851768": [
+   "Cellin",
+   "Stanton"
+  ],
+  "2610496815": [
+   "Daymar",
+   "Stanton"
+  ],
+  "467417103": [
+   "Hurston",
+   "Stanton"
+  ],
+  "1865367164": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2110068453": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3718727775": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2368285478": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1280998932": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2747399092": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4088225659": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2452734346": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1731904773": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "768607463": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2261011343": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1347543355": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4260240322": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3767834150": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "444161560": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4280008524": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3945707166": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4246276195": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3593451924": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2327195536": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1317504911": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2321292174": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "481618899": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3151521444": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4001812098": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2426860240": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4266531870": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1189626561": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1237678846": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4023942113": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2268442282": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1410621082": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1336487800": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "382830829": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3915496418": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2592387634": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3391105331": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "398509743": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "12764999": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3645294361": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2084759866": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2967968769": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2331144499": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2921409000": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3802239945": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1226567063": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2973384936": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1401724958": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "4144408475": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1891384884": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "486772407": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "944746780": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2586329998": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2104822848": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1709372499": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "75536848": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2257921425": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1543030166": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2944618461": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "307173042": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "892699435": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1816612946": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "546117252": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3736957470": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1676756605": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3437168490": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3711879169": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "623051497": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "874254508": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1953218184": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2463018572": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1938548350": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "430145431": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3791974087": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2489440710": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1658868044": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "836740789": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "826896861": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1903082564": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1981313794": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2943560033": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1434920743": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "1697859362": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "315637357": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2330163312": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3633713552": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2978594319": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "2258759449": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "3609277219": [
+   "Nyx I",
+   "Nyx"
+  ],
+  "308027484": [
+   "microTech",
+   "Stanton"
+  ],
+  "126935608": [
+   null,
+   "Nyx"
+  ],
+  "2627827560": [
+   null,
+   "Nyx"
+  ],
+  "3276125312": [
+   null,
+   "Nyx"
+  ],
+  "2444617619": [
+   null,
+   "Nyx"
+  ],
+  "1902223495": [
+   null,
+   "Stanton"
+  ]
+ }
+}

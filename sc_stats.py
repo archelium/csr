@@ -62,6 +62,7 @@ import sc_slate_icon
 import sc_slate_ships
 import sc_slate_meshes
 import sc_screen
+import sc_ship_log
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
@@ -75,7 +76,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 31
+PARSER_VERSION = 32
 
 
 # --------------------------------------------------------------------------- #
@@ -3039,6 +3040,13 @@ def logs_vehicle_kills(patch, build):
     return p > (4, 10) or (p == (4, 10) and _ver_tuple(build)[:3] >= (4, 10, 200))
 
 
+def logs_lost_ships(session):
+    """Does the build of this session write a line for a destroyed ship, old or new format?"""
+    p, b = _ver_tuple(session.get("patch")), _ver_tuple(session.get("build"))[:3]
+    old = (0,) < p and (p < (4, 4) or (p == (4, 4) and b <= (4, 4, 162)))
+    return old or logs_vehicle_kills(session.get("patch"), session.get("build"))
+
+
 SHIP_HOSTS = {"caterpillar", "ironclad"}    # ships a Drake Command Module plugs into
 
 
@@ -3062,6 +3070,15 @@ def _union_secs(spans):
             total += (b - end).total_seconds()
             end = b
     return total
+
+
+def _stretches(spans, gap=60):
+    """How many times: spans less than `gap` seconds apart are one."""
+    n, end = 0, None
+    for a, b in sorted(spans):
+        n += end is None or (a - end).total_seconds() >= gap
+        end = b if end is None else max(end, b)
+    return n
 
 
 class ShipTime:
@@ -3203,7 +3220,8 @@ class ShipTime:
                 "aboard_secs": round(_union_secs(all_spans)),
                 "crew_secs": round(_union_secs(crew)),
                 "seat": {k: round(_union_secs(v)) for k, v in seat.items()
-                         if round(_union_secs(v)) > 0}}
+                         if round(_union_secs(v)) > 0},
+                "seat_n": {k: _stretches(v) for k, v in seat.items()}}
 
 
 # Loading screens. The game writes one line when each screen closes, with how long it
@@ -4685,6 +4703,7 @@ def scan_log(path):
         pass
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
+    ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
     boot_pending = None                # a drop awaiting its front-end confirmation
@@ -4717,6 +4736,8 @@ def scan_log(path):
                 if ctx is not None and not saw_crash:
                     ctx.feed(line, p)
                 ship_time.feed(line, p)
+                if any(k in line for k in sc_ship_log.MARKS):
+                    ship_log.feed(line, p)
                 if "Loading screen for " in line or (load_t.login_at is None and "<LoginCompleted>" in line):
                     load_t.feed(line, p)
                 if "<Vehicle Destroyed>" in line:
@@ -5326,6 +5347,11 @@ def scan_log(path):
     medbed_ship = sum(1 for a, ship, _p in medbed if ship and (not _me or a.lower() == _me))
     places_seen = sorted({c for a, c in places if not _me or a.lower() == _me})
     air = air_episodes(air_spans, _me)
+
+    def _sec(a, b):
+        a, b = parse_dt(a), parse_dt(b)
+        return round((b - a).total_seconds()) if a and b else None
+    shiplog = ship_log.result(first, _me, me_id, _sec)
     ship_kills = ship_kill_events(vkills, _me, me_id)
     inv = inventory_check(inv_reads, inv_votes, inv_sorts, inv_budget, inv_rewards, _me, me_id)
     medbed_parts = Counter()
@@ -5363,7 +5389,7 @@ def scan_log(path):
         "ships": ships, "ship_events": ship_events, "missions": missions, "weapons": weapons,
         **load_res,
         "aboard": ship_t["aboard"], "aboard_secs": ship_t["aboard_secs"],
-        "crew_secs": ship_t["crew_secs"], "seat": ship_t["seat"],
+        "crew_secs": ship_t["crew_secs"], "seat": ship_t["seat"], "seat_n": ship_t["seat_n"],
         "reloads": reloads, "repools": repools, "carried": carried,
         "loot_boxes": loot_boxes, "transfers": transfers, "corpse_loots": corpse_loots,
         "deaths": deaths, "collisions": collisions, "death_ships": death_ships,
@@ -5374,7 +5400,7 @@ def scan_log(path):
         "contracts_failed": dict(contracts_failed),
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
-        "places": places_seen, "surface": surface, "air": air, "ship_kills": ship_kills, "inv": inv,
+        "places": places_seen, "surface": surface, "shiplog": shiplog, "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
         "haul_com": dict(haul_com), "haul_dest": dict(haul_dest),
@@ -6175,6 +6201,32 @@ def vehicle_ship_name(cls):
         if nm:
             return nm
     return plain
+
+
+def ship_history(name, sessions, tlm_index=None):
+    """Everything the Ship page needs about one ship, by its name as CSR shows it:
+    {"flights": ..., "losses": ..., "hours": ...}, see sc_ship_log. sessions of one account and
+    channel, tlm_index from sc_tlm_stats.load_index()."""
+    seen = {}
+
+    def named(key):
+        if key not in seen:
+            if not _ship_is_cls(key):
+                rec = SHIPS.match_display(key)
+                seen[key] = rec["name"] if rec else key
+            else:
+                seen[key] = None if is_ship_junk(key) else SHIPS.display(key)[0]
+        return seen[key]
+
+    def mine(cls):
+        return named(cls) == name
+    table = sc_ship_log.spot_table()
+    where = sc_ship_log.Where(sc_ship_log.known_codes(sessions, table), table, place_name, _PLACE_BODY)
+    matched = sc_tlm_stats.match(sessions, tlm_index)[0] if tlm_index else {}
+    return {"flights": sc_ship_log.ship_flights(sessions, matched, mine, where),
+            "losses": sc_ship_log.ship_losses(sessions, mine, where, logs_lost_ships),
+            "hours": sc_ship_log.ship_hours(sessions, name, named,
+                                            lambda s: has_crew_channel(s.get("patch"), s.get("build")))}
 
 
 def _ship_kills_summary(agg):
@@ -7333,7 +7385,7 @@ class ImportTooLarge(ValueError):
 
 _TOO_LARGE = "Import stopped. A recording in the zip is too large."
 _WIN_RESERVED = re.compile(r"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", re.I)
-_TLM_ENTRY_KEYS = ("file", "channel", "started", "ended", "build", "groups", "v", "sum", "empty")
+_TLM_ENTRY_KEYS = ("file", "channel", "started", "ended", "build", "groups", "v", "sum", "empty", "flights")
 _TLM_GROUP_NAMES = frozenset([g for g, _ in sc_telemetry.GROUPS] + ["other", "force_feedback"])
 TLM_MEMBER_MAX = 256 * 1024 ** 2
 TLM_TOTAL_MAX = 8 * 1024 ** 3
@@ -7363,6 +7415,15 @@ def _sum_value_ok(key, v):
     if isinstance(v, dict):
         return all(isinstance(k, str) and _finite(x) for k, x in v.items())
     return _finite(v)
+
+
+def _flights_ok(v):
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and _finite(x) and x >= 0
+    text = lambda x: isinstance(x, str) and len(x) <= 120
+    place = lambda p: p is None or (isinstance(p, list) and len(p) == 2 and all(text(x) for x in p))
+    return isinstance(v, list) and len(v) <= 5000 and all(
+        isinstance(r, list) and len(r) == 6 and num(r[0]) and (r[1] is None or num(r[1])) and text(r[2])
+        and num(r[3]) and place(r[4]) and place(r[5]) for r in v)
 
 
 def _clean_entry(e):
@@ -7397,6 +7458,9 @@ def _clean_entry(e):
         elif k == "empty":
             if not isinstance(v, bool):
                 return None
+        elif k == "flights":
+            if not _flights_ok(v):
+                continue
         out[k] = v
     return out
 

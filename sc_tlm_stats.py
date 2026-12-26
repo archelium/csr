@@ -25,7 +25,7 @@ from datetime import datetime, timedelta
 
 import sc_telemetry as tlm
 
-SUMMARY_VERSION = 3
+SUMMARY_VERSION = 4
 SERIES_MAX = 200
 SERIES_MAX_COMBINED = 400
 
@@ -42,6 +42,8 @@ LANDED = "vehicle.state.flight.state.is_landed"
 GEAR = "vehicle.state.flight.state.gear"
 INSTR = "vehicle.state.flight.instruments."
 SPEED = INSTR + "speed"
+CLASS = "vehicle.state.class_name"
+HIER = "actor.state.location.hierarchy[%d].%s"
 GMETER = INSTR + "g_meter.current"
 GMAX = INSTR + "g_meter.max"
 G_LIMIT_FACTOR = 1.25
@@ -422,6 +424,53 @@ def _round(o):
     return out
 
 
+class _Flights:
+    """Every flight of a recording: [start, seconds or None, ship class, seconds seen in the air,
+    where it began, where it ended]. A place is [id, name] of the deepest location the stream names.
+    A flight starts when is_landed goes and ends when it comes back. You may leave the seat on the
+    way. When the ship stands on the ground as you sit down again, nobody saw the landing: seconds
+    is None, as it is for a flight that is still open at the end."""
+
+    def __init__(self):
+        self.rows, self.open, self.prev, self.away = [], None, None, False
+
+    @staticmethod
+    def _place(state):
+        for i in range(7, -1, -1):
+            code = state.get(HIER % (i, "id"))
+            if code:
+                return [code, state.get(HIER % (i, "display_name")) or ""]
+        return None
+
+    def _close(self, secs=None, place=None):
+        t, cls, seen, a = self.open
+        self.rows.append([round(t, 1), None if secs is None else round(secs, 1), cls, round(seen, 1), a, place])
+        self.open = None
+
+    def step(self, t, state, veh):
+        cls = state.get(CLASS) if veh else None
+        if not cls:
+            self.away, self.prev = True, None
+            return
+        landed = bool(state.get(LANDED))
+        if self.open and (self.open[1] != cls or (self.away and landed)):
+            self._close()
+        self.away = False
+        if self.prev is not None and self.prev[0] == cls:
+            if self.prev[1] and not landed:
+                self.open = [t, cls, 0.0, self._place(state)]
+            elif landed and not self.prev[1] and self.open:
+                self._close(t - self.open[0], self._place(state))
+        if self.open:
+            self.open[2] = t - self.open[0]
+        self.prev = (cls, landed)
+
+    def result(self):
+        if self.open:
+            self._close()
+        return self.rows
+
+
 def summarize(path):
     header, rows = tlm.read_recording(path)
     if not rows:
@@ -429,18 +478,22 @@ def summarize(path):
     started = _parse_iso(header.get("started"))
     groups = [g for g in header.get("groups") or () if isinstance(g, str)]
     acc = _Acc(groups, started)
+    fly = _Flights() if {"flight", "ship"} <= set(groups) else None
     last_t = 0.0
     for t, state, events, peaks in tlm.iter_states(rows):
         if not _num(t):
             continue
         acc.step(t, state, events, peaks)
+        if fly:
+            fly.step(t, state, "veh" in acc.prev[2][0])
         last_t = t
     ended = None
     if started is not None:
         ended = (started + timedelta(seconds=last_t)).isoformat(timespec="seconds")
     return {"file": os.path.basename(path), "channel": header.get("channel"),
             "started": header.get("started"), "ended": ended, "build": header.get("build"),
-            "groups": groups, "v": SUMMARY_VERSION, "sum": acc.result()}
+            "groups": groups, "v": SUMMARY_VERSION, "sum": acc.result(),
+            **({"flights": fly.result()} if fly else {})}
 
 
 def combine(entries):
