@@ -1,6 +1,6 @@
 # Auto-Update: Options And Build Plan
 
-Status: proposal, nothing built. Mockups: `2026-12-27-auto-update-mockups.html`.
+Status: proposal, nothing built. The mockups are kept outside the repo, they show real play stats.
 
 ## Recommendation
 
@@ -82,6 +82,22 @@ answered 1.3 s after start.
   `%LOCALAPPDATA%\CSR`, elsewhere it is `CSR-data` beside the exe, so moving the exe alone starts with an empty record.
   The data has to be copied too.
 - Downloads and desktop: works without a prompt.
+
+## Interface
+
+- **Sidebar entry:** one slim row above About & legal. It opens the update panel and shows the percentage while the panel is
+  closed. On narrow screens it is an icon at the end of the rail.
+- **Update panel, a dialog (recommended):** version, date, size, the four steps Download, Verify, Install, Restart and one main button on
+  the left. What's New on the right, all skipped versions merged under Added, Changed and Fixed, two lines each, click for
+  the rest. Alternative: a drawer on the right with one block per version.
+- **Fixed size:** every part keeps its place in every state. Checked in the mockup on desktop and phone.
+- **Restart:** the panel stays on the page and polls `/api/status`. When the new version answers, the page reloads and opens
+  the same panel as What's New, once per version.
+- **Failure:** same panel. What Happened, Running Now, Career Data, then Try Again or Download From GitHub.
+- **Settings:** an Updates block at the top of Backup & Transfer. Version, last check, tiles for Ask First, Automatic and Off, a switch for
+  Include Betas.
+- **Kestrel:** shows nothing new. It reconnects by itself and has NEW VERSION, TAP TO RELOAD already.
+- The release notes come from the release list CSR already reads. They must be shown as text, never as HTML from GitHub.
 
 ## Safety
 
