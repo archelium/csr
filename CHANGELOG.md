@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-five 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-eight 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -29,11 +29,13 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   - **Warning sounds** on the tablet or the PC, with a volume.
   - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
     FLIGHT READY.
+  - **Power pips (experimental),** off by default. Bars and presets for weapons, thrusters and shields, sent with your own
+    power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
-  - **SURFACE map of Nyx I** with your position and the time to sunrise or sunset.
+  - **SURFACE map of Nyx I** with your position, 640 named markers and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
   - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
@@ -95,8 +97,8 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   Survival, times downed and deaths on Activity.
 - **Time on a server, next to playtime.** Hours from joining a server to the next return
   to the menu or quitting.
-- **New version notice** in the sidebar, for releases and betas. CSR checks GitHub every
-  6 hours. `"check_updates": false` in csr_config.json turns it off.
+- **CSR updates itself.** A notice in the sidebar opens what's new and one Update button. Automatic updates are off by default,
+  a version that doesn't start is undone. Never while you play. **Backup & Transfer > Updates** turns it off.
 - **CSR lives in the tray.** No console window. Click the icon for the dashboard,
   right-click for Refresh logs, Start with Windows, Open log, Open data folder and Quit.
   Starting CSR again opens the running one.
@@ -125,18 +127,46 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
     every load-in.
 - **The 30000 alert blamed the server.** It now says a timeout could be the server or your
   connection.
+- **Career history could get lost** when CSR was killed or the PC lost power while saving. CSR keeps a backup and repairs a
+  damaged file.
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.28] — 2026-12-27
+
+**Last update by hand.** From this version on CSR updates itself.
 
 ### Added
-- **Power pips from Kestrel,** off by default. Turn on **Power pips from Kestrel** in the telemetry settings. Bars like the
+- **Update button.** **Update Available** in the sidebar opens a window with what's new and one button. CSR downloads the new version,
+  checks it, restarts and the page reconnects. Someone who skipped a few betas sees the changes of all of them.
+- **Undo.** If the new version doesn't start, the old one comes back by itself. The last version stays as `CSR-previous.exe`, a copy
+  of your career data in `CSR-data\before-update`.
+- **Automatic updates,** off by default. **Backup & Transfer > Updates > Automatic** installs after you play, once no CSR page is open.
+- **Include Betas** switch. Off, you get finished versions only.
+- **Never while you play.** With Star Citizen running the button says **Update After Playing**.
+
+### Changed
+- **The update check verifies GitHub's certificate.** It didn't before.
+- **The beta and stable cards in the sidebar** are one row now.
+
+### Fixed
+- **An older CSR could write over career data from a newer one.** It only reads it now.
+
+## [2.0.0-beta.27] — 2026-12-27
+
+### Fixed
+- **Career history could get lost** when CSR was killed or the PC lost power while saving. The old file stays whole now and the
+  version before it is kept as `csr_archive.json.bak`. A damaged file is repaired from both and kept. An alert says so.
+- **`CSR.exe` processes left running** after closing CSR during a scan.
+
+## [2.0.0-beta.26] — 2026-12-27
+
+### Added
+- **Power pips from Kestrel (experimental),** off by default. Turn on **Power pips from Kestrel** in the telemetry settings. Bars like the
   game's power display, four presets you can edit and rename, RESET. On POWER MANAGEMENT and in combat view. CSR presses
   your own power keys, only while the game is in front. The bars show what Kestrel sent last. The game doesn't send its pips.
-
-- **Quantum marker names on the Nyx I map.** 640 of them with their exact spots, from the game's files, visited or not. Markers that sit
+- **Marker names on the Nyx I map.** 640 of them with their exact spots, from the game's files, visited or not. Markers that sit
   too close join into one pin with a count, zoom in to split them. The area's name shows when you are close. LIVE only.
 
 ### Changed

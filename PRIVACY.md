@@ -19,6 +19,8 @@ has no account, login, server, database, analytics, or telemetry.
 - **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
   `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
   anyone on your network with the private link can press them.
+- **Your power keys,** only with Power pips from Kestrel on. CSR reads their bindings from the game's
+  profile and presses them on this PC, only while the game is in front.
 - **The game's window on your screen,** only with "Read server name, player count, position and video memory" on and only
   while the game is in front. The whole window from the menu until you join, then its top right
   corner every 2 seconds. Pictures stay in memory and are never saved or sent. Only the server
@@ -38,8 +40,11 @@ While it is **building the dashboard**, CSR contacts:
 - **xparrow-lite.pages.dev** — the list of item icons it hosts. Only on *Update now*,
   since CSR ships with a copy.
 - **api.github.com** — the list of CSR releases, once every 6 hours while CSR runs, to show
-  when a new version or beta is out. Nothing about you is sent. Set `"check_updates": false`
-  in `csr_config.json` to turn it off.
+  when a new version or beta is out. GitHub sees your IP address and the name "CSR-update-check".
+  Nothing about you is sent.
+- **github.com** / **release-assets.githubusercontent.com** — the new `CSR.exe`, when you click
+  **Update** or have updates on **Automatic**. GitHub counts downloads. **Backup & Transfer >
+  Updates > Off** stops the check and the downloads.
 - **fonts.googleapis.com / fonts.gstatic.com** — the display fonts (fetched once,
   then cached locally; the generated page embeds them and needs no further access).
 
@@ -59,10 +64,13 @@ Locally only, in `%LOCALAPPDATA%\CSR` (or next to the program in the Portable
 edition): the generated `CSR.html`, cached game-data files, `csr_config.json`, and
 `csr_prefs.json` (your pinned blueprints and main accounts), `slate_last_ship.json` (the
 last ship Kestrel saw), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
-did on its last two runs). Delete that folder to remove everything. If you turn on
+did on its last two runs) and `update.log` (the last update). Delete that folder to remove everything. If you turn on
 **Start with Windows**, CSR adds a `CSR` entry under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
 removes it.
+
+Updates are kept in an `update` folder there while they run, and a copy of your archive, settings and pins
+from before the last update in `before-update`. The version before stays beside `CSR.exe` as `CSR-previous.exe`.
 
 Telemetry recordings go to a `telemetry` folder there, one compressed file per session. The
 **Space limit** and **Keep recordings** settings delete old ones. **Delete all
@@ -83,4 +91,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-26 · CSR v2.0.0-beta.25_
+_Last updated: 2026-12-27 · CSR v2.0.0-beta.28_
