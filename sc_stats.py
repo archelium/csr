@@ -8678,144 +8678,35 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   a.lk{color:inherit;text-decoration:none;border-bottom:1px dotted transparent;transition:.12s}
   a.lk:hover{color:var(--cyan);border-bottom-color:var(--cyan)}
   /* HUD telemetry readout type — Share Tech Mono */
-  .kpi .l,.kpi .s,.patch-meta,.bar-row .vv,.axis,.row-title .tag,.chip-c,.vpill .vc{font-family:var(--font-mono)}
   .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
   .who{color:var(--cyan);font-weight:var(--w-strong)}
-
   .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:8px 0 26px}
-  .kpi{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
-    border-radius:14px;padding:18px 18px 16px;position:relative;overflow:hidden;box-shadow:var(--card-shadow)}
-  .kpi::after{content:"";position:absolute;left:0;top:0;height:3px;width:100%;
-    background:linear-gradient(90deg,var(--amber),var(--cyan))}
-  .kpi::before{content:"";position:absolute;top:9px;right:9px;width:9px;height:9px;
-    border-top:1px solid var(--cyan);border-right:1px solid var(--cyan);opacity:.45}
-  .kpi .v{font-size:30px;font-weight:var(--w-strong);line-height:1;letter-spacing:.5px}
   /* Overview snapshot: four headline tiles, then a strip of supporting numbers.
      Eight equal tiles used to wrap into a lopsided 6 + 2. */
-  .snap .hero{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
-  .minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:10px;margin:12px 0 26px}
-  .mini{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;
-    background:var(--panel2);border:1px solid var(--line);position:relative;overflow:hidden}
-  .mini::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cyan);opacity:.55}
-  .mini .mi{display:flex;align-items:center;color:var(--cyan);flex:none}
-  .mini .mi .csr-ic{width:20px;height:20px;stroke-width:1.6}
-  .mini .mv{font-size:19px;font-weight:var(--w-strong);font-variant-numeric:tabular-nums;letter-spacing:.4px}
-  .mini .ml{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);
-    margin-left:auto;text-align:right;line-height:1.25}
-  .mini.na{opacity:.72}.mini.na::before{background:var(--line)}
-  .mini.na .mv{color:var(--dim);font-size:16px}.mini.na .mi{color:var(--dim)}
-  .kpi.warn .v{color:var(--amber)}
-  .kpi.bad .v{color:var(--red)}
   /* a stat this patch's game build never recorded — muted so it reads "absent", not "zero" */
-  .kpi.na .v{color:var(--dim);font-size:24px}
-  .kpi.na::after{background:linear-gradient(90deg,var(--line),transparent)}
-  .kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-top:8px}
-  .kpi .s{font-size:11px;color:var(--dim);margin-top:3px}
-
   .showcase{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
   @media(max-width:720px){.showcase{grid-template-columns:1fr}}
   /* periodic cyan light sweep across the art (flight-recorder scanner) */
-  /* flight-recorder HUD chips: take-offs + first/last flown */
-  .mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .mchip{display:flex;flex-direction:column;gap:1px;padding:4px 8px 4px 9px;position:relative;
-    border:1px solid var(--track-line);border-left:2px solid var(--cyan);border-radius:4px;
-    background:rgba(91,209,230,.05)}
-  .mchip.to{border-left-color:var(--amber);background:rgba(240,180,60,.06)}
-  .mchip .mk{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.12em;color:var(--muted)}
-  .mchip .mv{font-family:var(--font-mono);font-size:12.5px;color:var(--txt);font-variant-numeric:tabular-nums;line-height:1.15;font-weight:var(--w-strong)}
-  .mchip.to .mv{color:var(--amber)}
   /* data the game build never recorded — muted so it reads as "absent", not "zero" */
-  .mchip.na{border-left-color:var(--line);background:transparent}
-  .mchip.na .mv{color:var(--dim);font-weight:var(--w-strong)}
-  .bar-row .vv .vv-u{font-family:var(--font-mono);font-size:9.5px;color:var(--dim);letter-spacing:.06em}
-  .bar-row .bsub .mchips{margin-top:5px}
   /* machine spec sheet — a read-out panel, one row per component */
-  .specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:1px;
-    background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .spec{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--panel)}
-  .spec .sk{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.14em;
-    text-transform:uppercase;color:var(--muted)}
-  .spec .sv{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);line-height:1.3;word-break:break-word}
-  .spec .ss{font-family:var(--font-mono);font-size:10px;color:var(--dim)}
-  .spec.na .sv{color:var(--dim);font-weight:var(--w-strong)}
   /* dated list of hardware / driver changes */
-  .tline{display:flex;flex-direction:column;gap:0;margin-top:2px}
-  .tev{display:flex;gap:12px;align-items:baseline;padding:8px 2px;border-bottom:1px dashed var(--line)}
-  .tev:last-child{border-bottom:0}
   /* filler rows that keep a paged list the same height on its short last page */
-  .tev.ghost{border-bottom-color:transparent;pointer-events:none}
-  .tev .td{font-family:var(--font-mono);font-size:11px;color:var(--amber);
-    white-space:nowrap;min-width:88px;font-variant-numeric:tabular-nums}
-  .tev .tw{font-size:12.5px;color:var(--txt)}
-  .tev .tv{font-family:var(--font-mono);font-size:11px;color:var(--dim);margin-left:auto;
-    white-space:nowrap;padding-left:10px}
   /* crash rows: line 1 = when · where · verdict, line 2 = what happened + a details toggle.
      Both lines stay on one line each (ellipsis) so every row, ghost padding included,
      is the same height and the card does not move between pages. */
-  .tev.crow{--cin:132px;flex-direction:column;align-items:stretch;gap:3px}
-  .crow .cl1{display:flex;gap:12px;min-width:0}
-  .crow .cl1{align-items:baseline}
   /* fixed stamp column: line 2 and the details indent to exactly where line 1's text starts */
-  .crow .td{flex:none;width:120px;min-width:120px}
-  .crow .cl1{align-items:center}
-  .crow .cl1 .tw .cs{color:var(--dim)}
-  .crow .cl1 .tv{flex:none;white-space:nowrap}
-  .crow .cl1 .tw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-  .crow .cs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-    font-size:12px;color:var(--dim)}
-  .crow .cdet{width:auto;flex:none;padding:0 9px;line-height:20px;font-size:11px}
-  .crow .cdt{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 14px;
-    margin:6px 0 2px var(--cin);padding:8px 11px;border-left:2px solid var(--line);background:var(--panel);
-    font-family:var(--font-mono);font-size:10.5px;color:var(--txt)}
-  .crow .cdt[hidden]{display:none}
-  .crow .cdt .dk{color:var(--dim);letter-spacing:.08em;text-transform:uppercase;font-size:9.5px}
-  .crow .cdt .dv{min-width:0;overflow-wrap:anywhere}
-  .card h3 .cclr{width:auto;display:inline;padding:1px 8px;font-size:11px;line-height:1.4;
-    text-transform:none;letter-spacing:.03em}
   /* "Your last crash": the where/phase line, same look as a row's line 1 text */
-  .cwhere{font-size:13.5px;color:var(--muted);margin:2px 0 8px}
   /* phone widths: stamp + verdict on line 1, where/when on its own line, then the
      sentence (up to two lines). The sentence box is always two lines tall so the
      ghost rows still match. */
-  @media (max-width:600px){
-    .tev.crow{--cin:0px}
-    .crow .cl1{flex-wrap:wrap;row-gap:2px}
-    .crow .td{width:auto;min-width:0;order:1}
-    .crow .cl1 .tv{order:2}
-    .crow .cl1 .tw{order:3;flex:0 0 100%}
-    .crow .cs{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-      line-height:17px;min-height:34px}
-    .crow .cdt{margin-left:0}
-  }
   /* "What has crashed you": yours to fix | Star Citizen bugs. Each row is a button that filters
      Every crash; stacks under 700px. */
-  .cbcols{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
-  .cbcol{min-width:0}
-  .cbh{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;
-    color:var(--cyan);margin:6px 0 2px}
-  .tev.cbrow{flex-direction:column;align-items:stretch;gap:2px;--cbi:56px}
-  .cbrow .cbtn{display:flex;gap:12px;align-items:baseline;width:100%;padding:0;margin:0;border:0;
-    background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
-  .cbrow .cbtn:hover .tw{color:var(--cyan)}
-  .cbrow .td{min-width:44px;flex:none}
-  .cbrow .tw{min-width:0}
-  .cbrow .cbq{color:var(--green)}
-  .cbrow .cbsub{padding-left:var(--cbi);font-size:11.5px;color:var(--dim);overflow-wrap:anywhere}
-  .cbrow .cbw{width:auto;display:inline;padding:0 7px;font-size:11px;line-height:1.5;letter-spacing:.03em}
-  @media (max-width:700px){
-    .cbcols{grid-template-columns:1fr}
-    .cbrow .cbtn{flex-wrap:wrap;row-gap:2px}
-  }
   /* configuration health check — diagnosis rows, never tuning advice */
   .chk{display:flex;gap:11px;align-items:flex-start;padding:11px 13px;border-radius:9px;
     border:1px solid var(--line);border-left:3px solid var(--dim);background:var(--panel);margin-top:9px}
-  .chk .ci{flex:0 0 auto;width:19px;height:19px;color:var(--dim);margin-top:1px}
-  .chk .ci svg{width:19px;height:19px}
-  .chk .ct2{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);margin-bottom:2px}
-  .chk .cd{font-size:12.5px;color:var(--muted);line-height:1.6}
-  .chk.bad{border-left-color:#ff5468} .chk.bad .ci{color:#ff5468}
-  .chk.warn{border-left-color:var(--amber)} .chk.warn .ci{color:var(--amber)}
-  .chk.ok{border-left-color:#4ade80} .chk.ok .ci{color:#4ade80}
+  .chk.bad{border-left-color:#ff5468}
+  .chk.warn{border-left-color:var(--amber)}
+  .chk.ok{border-left-color:#4ade80}
   /* live crash / disconnect alerts — fixed so they land wherever you're reading */
   #alerts{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;flex-direction:column;
     gap:9px;max-width:min(430px,calc(100vw - 36px))}
@@ -8835,48 +8726,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .alert .amore{margin-top:7px;font-family:var(--font-mono);font-size:10.5px;color:var(--dim)}
   /* A dot alone reads as decoration. The sweeping bar is the thing that says "this is
      running right now", and it is the first element in the card for that reason. */
-  .wscan{border:1px solid var(--line);border-radius:10px;background:var(--panel2);
-    padding:14px 16px;margin-bottom:13px}
-  .wscan-top{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
-  .wscan .wdot{width:11px;height:11px;border-radius:50%;background:#4ade80;flex:none;
-    animation:sPulse 1.9s ease-out infinite}
-  .wscan.hot .wdot{background:var(--amber);animation-duration:.85s}
-  .wscan.dead .wdot{background:#5a6e81;animation:none}
-  .wscan .wst{font-family:var(--font-display);font-size:15px;letter-spacing:.02em;color:var(--txt)}
-  .wscan.hot .wst{color:var(--amber)}
-  .wscan .wsub{font-family:var(--font-mono);font-size:11px;letter-spacing:.07em;
-    color:var(--dim);margin-left:auto}
-  .wtrack{position:relative;height:5px;border-radius:3px;overflow:hidden;margin-top:12px;
-    background:rgba(120,150,180,.14)}
-  .wtrack::after{content:"";position:absolute;top:0;bottom:0;width:34%;border-radius:3px;
-    background:linear-gradient(90deg,transparent,#4ade80,transparent);
-    animation:wsweep 2.6s cubic-bezier(.5,0,.5,1) infinite}
-  .wscan.hot .wtrack::after{background:linear-gradient(90deg,transparent,var(--amber),transparent);
-    animation-duration:1.15s}
-  .wscan.dead .wtrack::after{animation:none;opacity:.25;
-    background:linear-gradient(90deg,transparent,#5a6e81,transparent)}
   @keyframes wsweep{0%{left:-34%}100%{left:100%}}
-  @media(prefers-reduced-motion:reduce){
-    .wtrack::after{animation:none;left:0;width:100%;opacity:.5}
-    .wscan .wdot{animation:none}}
-  .slights{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:10px}
-  .slight{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:9px;
-    border:1px solid var(--line);background:var(--panel2);font-family:var(--font-mono)}
-  .slight .dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:var(--dim);
-    box-shadow:0 0 0 0 rgba(0,0,0,0)}
-  .slight.live .dot{background:#4ade80;animation:sPulse 1.9s ease-out infinite}
-  .slight.idle .dot{background:var(--cyan);opacity:.75}
-  .slight.off  .dot{background:#5a6e81;opacity:.5}
   @keyframes sPulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}
     100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
-  .slight .sn{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);letter-spacing:.05em}
-  .slight .sm{margin-left:auto;text-align:right;font-size:11px;color:var(--dim);line-height:1.5}
-  .slight .sm b{color:var(--txt);font-weight:var(--w-strong);letter-spacing:.04em}
-  .slight.live .sm b{color:#4ade80}
-  .wbar{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
-  .wbar span{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--dim);
-    border:1px solid var(--line);border-radius:7px;padding:7px 11px;background:var(--panel2)}
-  .wbar b{color:var(--cyan);font-weight:var(--w-strong)}
   /* paste-the-path escape hatch: the native folder dialog can end up behind the
      browser on some setups, and there has to be a way through that doesn't depend on
      winning a fight with Windows over window focus */
@@ -8895,56 +8747,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
   .pasterow input:focus{outline:none;border-color:var(--cyan)}
   /* ---- blueprint library: compact filter pills + search, list rows reuse .tline ---- */
-  .vpill.sm{font-size:12px;padding:6px 11px;border-radius:8px}
-  .vpill.sm .vc{font-size:10px;margin-left:5px;opacity:.75}
   /* pager under a long list */
-  .pager{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
-  .pager .pgi{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;color:var(--dim)}
-  .pager .foot-link[disabled]{opacity:.35;cursor:default;pointer-events:none}
   /* ---- collapsible detail panels ---- */
-  details.fold{border:1px solid var(--line);border-radius:9px;background:var(--panel2);
-    margin-top:9px;overflow:hidden}
-  details.fold>summary{cursor:pointer;list-style:none;padding:10px 13px;display:flex;
-    align-items:center;gap:9px;font-size:12px;color:var(--muted);user-select:none}
-  details.fold>summary::-webkit-details-marker{display:none}
-  details.fold>summary::before{content:"▸";color:var(--cyan);font-size:10px;transition:transform .15s}
-  details.fold[open]>summary::before{transform:rotate(90deg)}
-  details.fold>summary:hover{color:var(--txt)}
-  details.fold>summary b{color:var(--txt);font-weight:var(--w-strong)}
-  details.fold>summary .cnt{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--dim)}
   /* section footnotes: one line, folded detail */
-  details.fold.nf{margin-top:26px;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
-  details.fold.nf>summary{padding:14px 0 0;font-size:11.5px;color:var(--dim);line-height:1.6;align-items:baseline}
-  details.fold.nf>summary .nfm{margin-left:auto;padding-left:12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.09em;color:var(--dim);text-transform:uppercase;flex:none}
-  details.fold.nf[open]>summary .nfm{opacity:.45}
-  details.fold.nf .nfb{padding:10px 0 2px 17px;font-size:11.5px;color:var(--dim);line-height:1.6}
-  details.fold .foldbody{padding:2px 13px 11px}
   /* ---- setting level meter ---- */
-  .setg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(216px,1fr));gap:8px}
-  .sitem{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
-  .sitem .sk2{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
-  .sitem .sk2 b{color:var(--txt);font-family:var(--font-mono);font-size:11.5px}
-  .lvl{display:flex;gap:3px;margin-top:6px}
-  .lvl i{flex:1;height:4px;border-radius:2px;background:var(--track-line)}
-  .lvl i.on{background:linear-gradient(90deg,var(--cyan),rgba(91,209,230,.6))}
-  .lvl.max i.on{background:linear-gradient(90deg,var(--amber),rgba(240,180,60,.6))}
   /* ---- beta badge + action grid ---- */
   .beta{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:4px;
     border:1px solid rgba(240,180,60,.45);background:rgba(240,180,60,.1);color:var(--amber);
     font-family:var(--font-mono);font-size:8.5px;letter-spacing:.16em;vertical-align:middle}
-  .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px}
   .act{padding:12px 13px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
-  .act .at2{font-size:12.5px;color:var(--txt);font-weight:var(--w-strong);margin-bottom:3px}
-  .act .ad2{font-size:11.5px;color:var(--dim);line-height:1.5;margin-bottom:9px}
   .act .row{display:flex;gap:7px;flex-wrap:wrap}
   .act button{font-family:inherit}
   .act .warn{color:var(--amber)}
   /* shareable summary block */
-  .sharebox{margin-top:12px}
-  .sharebox textarea{width:100%;box-sizing:border-box;min-height:132px;resize:vertical;
-    background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;
-    padding:12px 13px;font-family:var(--font-mono);font-size:11.5px;line-height:1.65}
-
   .card{position:relative;background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
     border-radius:14px;padding:18px;box-shadow:var(--card-shadow)}
   /* flight-recorder corner brackets (all four corners) */
@@ -8958,88 +8773,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .card h3::before{content:"";width:3px;height:12px;background:var(--cyan);border-radius:1px;
     box-shadow:0 0 6px rgba(91,209,230,.5);flex:none}
   .card h3 .u{color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0;font-size:11.5px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .grid3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px}
-  @media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
-
   /* patch tabs */
   .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
   .tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);
     padding:8px 15px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:var(--w-strong);
     transition:.15s;user-select:none}
   .tab:hover{color:var(--txt);border-color:var(--hover-line)}
-  .tab.active{color:#06121f;background:linear-gradient(90deg,var(--amber),#ffca5f);
-    border-color:var(--amber)}
-  .tab.all.active{background:linear-gradient(90deg,var(--cyan),#8fe6f2)}
-
   /* legacy PU/AC venue toggle */
-  .vtoggle{display:flex;gap:10px;margin:2px 0 6px;flex-wrap:wrap}
-  .vpill{font-family:inherit;font-size:14px;font-weight:var(--w-strong);cursor:pointer;
-    border:1px solid var(--line);background:var(--panel);color:var(--muted);
-    padding:10px 18px;border-radius:11px;transition:.14s}
-  .vpill:hover:not(:disabled){color:var(--txt);border-color:var(--hover-line)}
-  .vpill.on{color:#06121f;background:linear-gradient(90deg,var(--amber),#ffca5f);border-color:var(--amber)}
-  .vpill:disabled{opacity:.4;cursor:not-allowed}
-  .vpill .vc{font-family:var(--mono);font-size:11.5px;opacity:.8;margin-left:7px}
-
   /* bars */
   .bars{display:flex;flex-direction:column;gap:11px}
-  .bar-row{display:block}
-  .bar-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:5px}
-  .bar-row .nm{color:var(--txt);font-size:13.5px;font-weight:var(--w-strong);line-height:1.2}
-  .bar-row .rk{color:var(--dim);font-weight:var(--w-strong);margin-right:7px}
-  .bar-track{background:var(--track);border-radius:6px;height:14px;overflow:hidden;border:1px solid var(--track-line)}
-  .bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--cyan),#2b9fb3)}
-  .bar-row .vv{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
-  .bar-row .bsub{font-family:var(--font-mono);color:var(--dim);font-size:10.5px;
-    letter-spacing:.03em;margin:-1px 0 6px 22px}
-  .bar-row .bsub b{color:var(--cyan);font-weight:400}
-  .tool .bar-fill{background:linear-gradient(90deg,var(--purple),#7d5bb0)}
-
   /* first-flight date list */
-
   .empty{color:var(--dim);font-size:12.5px;padding:8px 0}
-  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
-  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:middle}
-  .kpi .v{font-variant-numeric:tabular-nums}
-
   /* showcase classification chips */
-  .chip-c{font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);
-    background:var(--tile);color:var(--muted);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
-  .chip-c.sz{color:#06121f;font-weight:var(--w-strong);border:0}
-  .chip-c.sz.Small{background:#6fbf7f}.chip-c.sz.Medium{background:#42d0e6}
-  .chip-c.sz.Large{background:#f4a92a}.chip-c.sz.Capital{background:#ff5468}
-  .chip-c.sz.Vehicle,.chip-c.sz.Gravlev{background:#8aa0b8}
-
   /* RSI profile strip */
   .profile{display:flex;align-items:center;gap:16px;background:linear-gradient(180deg,var(--panel),var(--panel2));
     border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:4px 0 8px}
   .profile img{width:58px;height:58px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:var(--tile)}
-  .profile .pmain{display:flex;flex-direction:column;gap:2px}
   .profile .ph{font-size:17px;font-weight:var(--w-strong)}
-  .profile .psub{color:var(--muted);font-size:12.5px}
-  .profile .pfacts{margin-left:auto;display:flex;gap:22px;flex-wrap:wrap;text-align:right}
-  .profile .pf .l{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim)}
-  .profile .pf .v{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong)}
-  @media(max-width:680px){.profile .pfacts{margin-left:0;width:100%;text-align:left}}
   .note{color:var(--dim);font-size:11.5px;margin-top:26px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
   svg{display:block;width:100%;height:auto;overflow:visible}
-  .axis{fill:var(--muted);font-size:11px}
   rect.hover:hover{opacity:.82;cursor:default}
-  rect.hitcol{cursor:pointer}
-  rect.hitcol:hover{fill:rgba(91,209,230,.07)}
-  .patch-meta{color:var(--muted);font-size:12.5px;margin:2px 0 20px}
-
   /* app shell: sidebar + main */
   .app{display:flex;min-height:100vh}
   /* the logo doubles as a home button — resets channel/account/patch to defaults */
   .csr-ic{width:1em;height:1em}
   /* inline HUD icons that replaced emoji across tiles, titles, callouts & buttons */
-    .kpi .v .csr-ic{width:23px;height:23px;color:var(--cyan);vertical-align:-2px;margin-right:8px;stroke-width:1.6}
-    .row-title .csr-ic{width:18px;height:18px;color:var(--cyan);vertical-align:-2px;margin-right:6px;stroke-width:1.6}
-    .callout .ci .csr-ic{width:24px;height:24px;color:var(--cyan);stroke-width:1.6}
     .mbtn .csr-ic,.dct .csr-ic{width:18px;height:18px;vertical-align:-2px;margin-right:6px;stroke-width:1.6}
-    .vpill .csr-ic{width:17px;height:17px;vertical-align:-2px;margin-right:5px;stroke-width:1.6}
   /* the watcher's heartbeat, in the nav — green while CSR is tailing your logs, and
      faster while Star Citizen is actually writing one. Hidden entirely for a saved
      copy of the page, where nothing is running behind it. */
@@ -9048,7 +8807,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* The bar itself still spans the window so its rule and blur reach both edges; the
      controls inside are capped to the same 1180px column the content uses, so they
      line up with the cards below instead of drifting off to the right. */
-  #secTitle{font-size:19px;font-weight:var(--w-strong)}
   /* one-time coach mark: only ever shown to people who actually have several
      accounts, and only until they answer it (choice remembered in this browser) */
   /* One square for every top-bar button. They were 44px while the bell came out at 40
@@ -9069,7 +8827,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   @keyframes pulseAmber{
     0%,100%{box-shadow:0 0 0 0 rgba(244,169,42,.6)}
     70%{box-shadow:0 0 0 6px rgba(244,169,42,0)}}
-
   /* refresh confirm modal + progress overlay */
   .modal-back{position:fixed;inset:0;background:rgba(4,8,13,.72);backdrop-filter:blur(3px);
     display:none;align-items:center;justify-content:center;z-index:60;padding:24px}
@@ -9134,72 +8891,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
      row it has to size to its own label, and an <a> has to be boxed like a <button>
      or it renders as a bare underlined link sitting next to one. */
   .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-  .row .foot-link,.pager .foot-link{width:auto;display:inline-flex;align-items:center;
+  .row .foot-link{width:auto;display:inline-flex;align-items:center;
     justify-content:center;gap:7px;text-decoration:none;font-size:11.5px;padding:9px 14px;line-height:1}
-  .row .foot-link .csr-ic,.pager .foot-link .csr-ic{width:15px;height:15px;flex:none;stroke-width:1.7}
+  .row .foot-link .csr-ic{width:15px;height:15px;flex:none;stroke-width:1.7}
   .row .foot-link.danger{border-color:rgba(235,110,110,.45);color:#eb6e6e;background:rgba(235,110,110,.08)}
   .content{padding:22px 26px 70px;max-width:1180px}
   @media(max-width:760px){                 /* enable the hover tooltip */               /* ...and actually show it on hover */.content{padding:18px 14px 60px}}
-
-  .row-title{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
-    margin:26px 0 12px;display:flex;align-items:center;gap:9px}
-  .row-title::before{content:"▲";color:var(--cyan);font-size:8.5px}
-  .row-title:first-child{margin-top:2px}
-  .row-title .tag{color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0;font-size:11px}
-
   /* grouped sub-sections (Combat = ship / FPS / looting). A numbered badge, an icon
      tile and a full-width rule make each group read as its own block. */
-  .gsec{margin:30px 0 0;padding:18px 0 4px;border-top:1px solid var(--line);position:relative}
-  .gsec:first-of-type{margin-top:20px}
-  .gsec::before{content:"";position:absolute;top:-1px;left:0;width:86px;height:2px;
-    background:linear-gradient(90deg,var(--cyan),transparent)}
-  .ghead{display:flex;align-items:center;gap:13px;margin-bottom:16px}
-  .gnum{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;color:var(--cyan);
-    border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:rgba(91,209,230,.06)}
-  .gic{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;
-    border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--cyan)}
-  .gic .csr-ic{width:24px;height:24px;stroke-width:1.6}
   .gt{font-family:var(--font-display);font-size:16px;font-weight:var(--w-strong);letter-spacing:.05em;
     text-transform:uppercase;color:var(--txt);line-height:1.15}
-  .gs{font-family:var(--font-mono);font-size:11px;color:var(--dim);margin-top:3px;letter-spacing:.02em}
-  .gbody>.hero{margin-top:0}
-  @media(max-width:760px){.gnum{display:none}.gt{font-size:14px}.gs{font-size:10px}}
-
+  @media(max-width:760px){.gt{font-size:14px}}
   /* heatmap */
   .heat{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px}
-  .heat .hc{aspect-ratio:1;border-radius:2px;background:var(--tile)}
-  .heat .hl{font-size:9.5px;color:var(--dim);display:flex;align-items:center}
   .heat .hx{font-size:8.5px;color:var(--dim);text-align:center}
-
   /* org cards */
   .orgs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   @media(max-width:700px){.orgs{grid-template-columns:1fr}}
-  .org-card{display:flex;gap:14px;align-items:center;background:linear-gradient(180deg,var(--panel),var(--panel2));
-    border:1px solid var(--line);border-radius:14px;padding:15px 17px}
-  .org-card img{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--tile);border:1px solid var(--line)}
-  .org-card .ologo{width:52px;height:52px;border-radius:10px;background:var(--tile);display:flex;
-    align-items:center;justify-content:center;font-size:22px;border:1px solid var(--line)}
-  .org-card .ologo .csr-ic{width:30px;height:30px;color:var(--cyan);stroke-width:1.5}
-  .org-card .oname{font-weight:var(--w-strong);font-size:15px}
-  .org-card .osub{color:var(--muted);font-size:12px;margin-top:2px}
-  .org-card .obadge{margin-left:auto;text-align:right}
-  .org-card .obadge .k{font-size:10px;text-transform:uppercase;color:var(--dim);letter-spacing:.5px}
-  .org-card .obadge .m{font-size:15px;font-weight:var(--w-strong);color:var(--cyan)}
-  .kind-main{color:var(--amber);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:var(--w-strong)}
-  .kind-aff{color:var(--purple);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:var(--w-strong)}
   .note{color:var(--dim);font-size:11.5px;margin-top:26px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
   /* section explainer callout */
-  .callout{display:flex;gap:13px;align-items:flex-start;
-    background:linear-gradient(180deg,var(--panel),var(--panel2));
-    border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:12px;
-    padding:14px 17px;margin:2px 0 18px;font-size:12.8px;line-height:1.6;color:var(--muted);box-shadow:var(--card-shadow)}
-  .callout .ci{font-size:19px;flex:none;line-height:1.3}
-  .callout b{color:var(--txt);font-weight:var(--w-strong)}
-  .callout .ct{color:var(--cyan)}
   .clink{color:var(--cyan);cursor:pointer;font-weight:var(--w-strong);white-space:nowrap;
     border-bottom:1px solid transparent;transition:border-color .12s}
   .clink:hover{border-bottom-color:var(--cyan)}
-
 /* ---- tokens: additions + contrast fixes ---- */
 :root{
   --dim:#7d93a9;                                   /* was #647a90: 4.1:1 -> 5.7:1 on panels */
@@ -9218,13 +8931,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --tint-cyan:rgba(14,147,168,.10); --tint-amber:rgba(212,138,18,.14);
   --scan:transparent;
 }
-
 /* ---- accessibility baseline ---- */
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
-
 /* ---- surfaces: card / kpi / mini / callout / fold share one glass panel ---- */
-.card,.kpi,.mini,.callout,details.fold:not(.nf){
+.card{
   background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);
   -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 .card{border-radius:var(--r-lg);padding:22px 24px}
@@ -9232,88 +8943,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .card h3{font-size:15px;font-weight:var(--w-strong);letter-spacing:.06em;margin:0 0 16px}
 .card h3::before{display:none}
 .card h3 .u{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
-.grid2,.grid3{gap:20px}
-
 /* ---- section titles ---- */
-.row-title{font-size:16px;font-weight:var(--w-strong);letter-spacing:.06em;color:var(--txt);margin-top:34px}
-.row-title::before{display:none}
-.row-title .tag{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
-
 /* ---- group(n, icon, title, sub, body) ---- */
-.gsec{margin:44px 0 0;padding:0;border-top:0}
-.gsec:first-of-type{margin-top:22px}
-.gsec::before{display:none}
-.ghead{gap:14px;margin-bottom:18px}
-.gnum{font-size:11px;border-radius:999px;padding:4px 9px;background:var(--tint-cyan);border-color:transparent}
-.gic{width:44px;height:44px;border-radius:var(--r-md);background:var(--glass);border-color:var(--glass-line)}
 .gt{font-size:18px;font-weight:var(--w-strong);letter-spacing:.04em}
-.gs{font-size:12px}
-
 /* ---- kpiRow([[icon,value,label,sub,'na']]) ---- */
 .hero{gap:16px}
-.kpi{border-radius:var(--r-lg);padding:20px 22px 18px}
-.kpi::after,.kpi::before{display:none}           /* accent line belongs to the page hero only */
-.kpi .v{font-size:34px;font-weight:var(--w-strong);letter-spacing:-.01em}
-.kpi .l{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;margin-top:10px}
-.kpi .s{font-family:var(--font-mono);font-size:12px;color:var(--dim);margin-top:4px}
-.kpi.na .v{font-size:26px}
-
+           /* accent line belongs to the page hero only */
 /* ---- miniTile ---- */
-.minis{gap:12px}
-.mini{border-radius:var(--r-md);padding:12px 16px}
-.mini::before{display:none}
-.mini .mv{font-family:var(--font-mono);font-weight:400;font-size:20px}
-.mini .ml{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em}
-
 /* ---- hbars() / barsCard ---- */
 .bars{gap:14px}
-.bar-head .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}  /* long ship names ellipsise */
-.bar-row .nm{font-size:14px;font-weight:var(--w-strong)}
-.bar-row .rk{font-family:var(--font-mono);font-weight:400}
-.bar-row .vv{font-family:var(--font-mono);font-size:13px}
-.bar-row .vv .vv-u,.bar-row .bsub{font-size:11px}
-.bar-track{height:8px;border-radius:999px;border:0;background:var(--track)}
-.bar-fill{border-radius:999px}
-
-/* ---- pills: .vpill / .vpill.sm (+ .vc) ---- */
-.vpill{border-radius:999px;font-weight:var(--w-strong);background:var(--glass);border-color:var(--glass-line)}
-.vpill.on{background:var(--tint-amber);border-color:var(--amber);color:var(--amber)}
-.vpill.sm{border-radius:999px;padding:6px 13px}
-.vpill.sm .vc,.vpill .vc{font-size:11px}
-
-/* ---- .tline > .tev(.td .tw .tv) ---- */
-.tev{padding:10px 2px;border-bottom-style:solid;border-bottom-color:var(--glass-line)}
-.tev .td,.tev .tv{font-size:11.5px}
-.tev .tw{font-size:13.5px}
-
-/* ---- .pager ---- */
-.pager .pgi{font-size:11px}
-
-/* ---- noteFold() / details.fold ---- */
-details.fold:not(.nf){border-radius:var(--r-md)}
-details.fold.nf{margin-top:30px;padding:14px 18px;border-radius:var(--r-md);
-  background:var(--glass);border:1px solid var(--glass-line)}
-details.fold.nf>summary{padding:0;font-size:13.5px;color:var(--muted)}
-details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
-.note{font-size:13px}
-
+  /* long ship names ellipsise */
 /* ---- callout / empty ---- */
-.callout{border-radius:var(--r-md);font-size:13.5px}
 .empty{font-size:13px}
-
 /* ==== CSR Hybrid — shell layer (spec 2) =======================================
    Appended after the spec-1 primitives block. Goes with the spec-2 topbar markup
    (scope pill + popover) and the shell JS next to maybeShowHint(). Sidebar markup
    is unchanged.
    ========================================================================== */
-
 :root{ --menu-bg:rgba(13,20,30,.97); --menu-shadow:0 18px 48px rgba(0,0,0,.55);
   --hover-tint:rgba(255,255,255,.06); --soft:rgba(255,255,255,.04); }
 :root[data-theme="light"]{ --menu-bg:rgba(255,255,255,.98); --menu-shadow:0 18px 48px rgba(23,35,47,.16);
   --hover-tint:rgba(23,35,47,.05); --soft:rgba(23,35,47,.04); }
-
 /* ---- sidebar: floating glass rail ---- */
-
 /* the bar and the cards share one fluid width and the same side padding, so their
    edges line up at any window size */
 .content{max-width:none}
@@ -9321,8 +8972,6 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
 /* charts keep their aspect ratio. On a very wide window a full-width chart stops
    growing taller here and centres in its card */
 .content .card svg{max-height:460px}
-#secTitle{font-size:28px;font-weight:var(--w-strong);letter-spacing:-.01em}
-
 /* ---- top-right menus: layout pass ---- */
 .modal{position:relative}
 /* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
@@ -9415,154 +9064,45 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
 .kon{width:100%;min-height:42px}
 .kstat{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--txt)}
 .kstat span{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-
 /* ---- modals + limited-data banner ---- */
 .modal-back{background:rgba(4,8,13,.6);backdrop-filter:blur(6px)}
 :root[data-theme="light"] .modal-back{background:rgba(23,35,47,.25)}
 .modal{border-radius:var(--r-lg);background:var(--menu-bg);border-color:var(--glass-line);box-shadow:var(--menu-shadow)}
-
 /* ---- signature cards (ships + guns share .sig) ---- */
 .showcase{gap:20px}
 .sig{display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-lg);
   background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}   /* Constellation Mk IV Phoenix */
-.chip-c{font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:5px}
-.chip-c.mk{color:var(--muted)}
-/* HUD chips: one row of key + value pills (also restyles any other .mchip) */
-.mchips{gap:6px;margin-top:0}
-.mchip{flex-direction:row;align-items:center;gap:6px;padding:4px 8px;white-space:nowrap;border-radius:6px;
-  border:1px solid var(--glass-line);background:var(--soft)}
-.mchip.to{border-left-color:var(--glass-line);background:var(--soft)}
-.mchip .mk{font-size:11px;letter-spacing:.1em;color:var(--dim)}
-.mchip .mv,.mchip.to .mv{font-size:12px;font-weight:400;color:var(--cyan)}
-.mchip:not(.to) .mv{color:var(--txt)}
-.mchip.na{background:transparent}.mchip.na .mv{color:var(--dim)}
-
-/* ---- old Overview blocks no longer rendered (safe to delete later): .profile on
-        Overview, .snap, .show-card/.show-img/.show-body. .profile stays for Orgs: ---- */
-.profile{border-radius:var(--r-lg);background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}
 .profile img{border-radius:16px}
-.profile .pf .l{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em}
 @media(max-width:1000px){ .showcase{grid-template-columns:repeat(2,minmax(0,1fr))} }
 @media(max-width:760px){ .showcase{grid-template-columns:1fr}
 }
-
 /* ==== CSR Hybrid — split bar (spec 4) — after the spec-3 block ==== */
 .sb{display:flex;flex-direction:column;gap:14px}
-.sb-head{display:flex;align-items:baseline;gap:10px}
-.sb-big{font-size:34px;font-weight:var(--w-strong);line-height:1;font-variant-numeric:tabular-nums;color:var(--txt)}
-.sb-small{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.sb-bar{display:flex;gap:3px;height:14px;border-radius:999px;overflow:hidden;background:var(--track)}
-.sb-seg{min-width:4px;height:100%}
-.sb-seg:first-child{border-radius:999px 0 0 999px}.sb-seg:last-child{border-radius:0 999px 999px 0}
-.sb-seg:only-child{border-radius:999px}
-.sb-legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 24px}
-.sb-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--glass-line);font-size:14px}
-.sb-sw{width:10px;height:10px;border-radius:3px;flex:none}
-.sb-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
-.sb-v{font-family:var(--font-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sb-p{font-family:var(--font-mono);font-size:13px;color:var(--txt);min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
-.sb-empty{opacity:.5}
-
 /* type baseline: one scale, nothing under 12px, mono for numbers and labels only */
 :root{--fs-xs:12px;--fs-sm:13px;--fs-md:14px}
-.kpi .l{font-size:var(--fs-xs);letter-spacing:.08em}
-.kpi .s,.gs,.card h3 .u{font-family:var(--font-display);font-size:var(--fs-sm);letter-spacing:0;
+.card h3 .u{font-family:var(--font-display);font-size:var(--fs-sm);letter-spacing:0;
   text-transform:none;color:var(--muted)}
-.callout{font-size:var(--fs-md);line-height:1.6}
-.patch-meta{font-size:var(--fs-xs)}
-.bar-row .nm{font-size:var(--fs-md)}
-.bar-row .vv{font-size:var(--fs-sm)}
-.kpi .v,.bar-row .vv{font-variant-numeric:tabular-nums}
 /* small labels, chips and table cells that sat at 8.5–11.5px. Selectors match the rules
    they override, so the later one wins at the same specificity */
-.tev .td,.tev .tv,.mchip .mk,.bar-row .vv .vv-u,.sitem .sk2,.sitem .sk2 b,
-.vpill.sm .vc,details.fold.nf > summary .nfm,details.fold.nf .nfb,.cbrow .cbsub,.cbrow .cbw,
-.wbar span,.row .foot-link,.pager .foot-link,.spec .ss,.profile .pf .l,.slight .sm,
-.cbh,.pager .pgi,details.fold > summary .cnt,.act .ad2,.gnum,
-.sb-small,.chip-c,.card h3 .u,.wscan .wsub,.amore{font-size:var(--fs-xs)}
+.row .foot-link,.card h3 .u,.amore{font-size:var(--fs-xs)}
 /* heatmap and spec-sheet axis labels and tiny badges sit in cells too narrow for 12px */
-.heat .hl,.heat .hx,.spec .sk,.beta,.kind-main,.kind-aff,.org-card .obadge .k{font-size:11px}
-
+.heat .hx,.beta{font-size:11px}
 /* panels: bevelled top-right and bottom-left corners, a cyan top edge, a faint lit top.
    corner-shape cuts the border and background together, so nothing inside is clipped.
    Browsers without it keep the asymmetric radius. */
-.card,.kpi,.callout{border-radius:3px 14px 3px 14px;corner-shape:round bevel round bevel}
-.card,.kpi{border-top-color:color-mix(in srgb,var(--cyan) 55%,transparent);
+.card{border-radius:3px 14px 3px 14px;corner-shape:round bevel round bevel}
+.card{border-top-color:color-mix(in srgb,var(--cyan) 55%,transparent);
   background-image:linear-gradient(180deg,color-mix(in srgb,var(--cyan) 6%,transparent),transparent 45%)}
-.callout{border-left:3px solid var(--cyan)}
 /* readouts */
-.kpi .v{font-size:38px;color:color-mix(in srgb,var(--txt) 90%,var(--cyan));
-  text-shadow:0 0 18px color-mix(in srgb,var(--cyan) 35%,transparent)}
-.kpi .l::before{content:"";display:inline-block;width:6px;height:6px;background:var(--cyan);
-  margin-right:8px;vertical-align:1px}
 /* group heads: a rule with a lit cyan rail under the title */
-.ghead{position:relative;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.ghead::after{content:"";position:absolute;left:0;bottom:-1px;width:140px;height:2px;background:var(--cyan);
-  box-shadow:0 0 10px color-mix(in srgb,var(--cyan) 60%,transparent)}
-.gnum{color:var(--amber);background:var(--tint-amber)}
 .card h3{letter-spacing:.12em}
 /* bars: a lit gradient, amber for the top entry of a list */
-.bar-fill{background:linear-gradient(90deg,color-mix(in srgb,var(--cyan) 30%,transparent),var(--cyan));
-  box-shadow:0 0 8px color-mix(in srgb,var(--cyan) 35%,transparent)}
-.bar-row:first-child .rk,.bar-row:first-child .vv{color:var(--amber)}
 /* light theme: glows read as smudges on white */
-:root[data-theme="light"] .kpi .v{text-shadow:none;color:var(--txt)}
-:root[data-theme="light"] .ghead::after,:root[data-theme="light"] .bar-fill{box-shadow:none}
-
 /* ---- page art (layout B): a hero on the page's #1, top-3 picture tiles, row thumbnails.
    A subject with no picture keeps its slot: the list's icon on a dark panel, same size,
    so rows stay aligned and the ranking never skips anyone. */
-.phero{position:relative;height:290px;border-radius:var(--r-lg,12px);overflow:hidden;margin:6px 0 16px;
-  border:1px solid rgba(91,209,230,.24);background:#070b11 linear-gradient(135deg,#0d1824,#070b11)}
-.phero.nok{height:190px}
-.phero .phi{position:absolute;inset:0}
-.phero .phi>img{object-position:center 45%}
-.phi>img,.bgi>img,.bthumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.bgi,.bthumb{position:relative;overflow:hidden}
-.phero .phi.ph{display:flex;align-items:center;justify-content:flex-end;padding-right:6%;color:rgba(91,209,230,.16)}
-.phero .phi.ph .csr-ic{width:240px;height:240px;stroke-width:.8}
-.phero::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(90deg,rgba(7,11,17,.96) 0%,rgba(7,11,17,.8) 32%,rgba(7,11,17,.18) 72%,rgba(7,11,17,0) 100%),
-             linear-gradient(0deg,rgba(7,11,17,.92),rgba(7,11,17,0) 48%)}
-.phero .ph-tx{position:absolute;left:32px;top:22px;z-index:2;max-width:70%}
-.phero .ph-eb{font-family:var(--font-mono);font-size:var(--fs-xs,12px);letter-spacing:.16em;text-transform:uppercase;color:#f4a92a}
-.phero .ph-t{font-family:var(--font-display);font-size:34px;font-weight:var(--w-strong);line-height:1.1;margin-top:8px;color:#fff;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.phero .ph-t a{color:inherit;text-decoration:none}
-.phero .ph-t a:hover{color:#5bd1e6}
-.phero .ph-s{font-family:var(--font-mono);font-size:var(--fs-sm,13px);color:#9fb4c6;margin-top:8px}
-.phero .ph-k{position:absolute;left:24px;right:24px;bottom:18px;z-index:2}
-.phero .ph-k .hero{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.phero .ph-k .kpi{background:rgba(10,18,28,.74);backdrop-filter:blur(6px);border-color:rgba(91,209,230,.22);
-  padding:12px 16px;min-height:0;color:#dbe7f4}
-.phero .ph-k .kpi .v{font-size:26px;color:#fff}
-.phero .ph-k .kpi .l,.phero .ph-k .kpi .s{color:#9fb4c6}
-.bgal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:2px 0 14px}
-.bgt{position:relative;border-radius:var(--r-md,8px);overflow:hidden;background:var(--tile);border:1px solid var(--line);
-  display:flex;flex-direction:column;min-width:0}
-.bgt .bgi{display:block;aspect-ratio:16/9;max-height:170px;background-size:cover;background-position:center;background-color:#0b1520}
-.bgt .bgr{position:absolute;left:9px;top:9px;font-family:var(--font-mono);font-size:var(--fs-xs,12px);
-  background:rgba(7,11,17,.82);color:#5bd1e6;border:1px solid rgba(91,209,230,.35);border-radius:4px;padding:1px 7px}
-.bgt:first-child .bgr{color:#f4a92a;border-color:rgba(244,169,42,.55)}
-.bgt .bgn{padding:9px 11px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
-.bgt .bgnm{font-size:var(--fs-md,14px);font-weight:var(--w-strong);color:var(--txt);line-height:1.25;overflow-wrap:anywhere}
-.bgt .bgnm a{color:inherit}
-.bgt .bgv{font-family:var(--font-mono);font-size:var(--fs-sm,13px);color:var(--cyan)}
-.bgt:first-child .bgv{color:var(--amber)}
-.bar-row.art{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:12px;align-items:center}
-.bar-row.art>.bthumb{grid-row:1/span 4;width:56px;height:32px;border-radius:4px;background-size:cover;
-  background-position:center;background-color:#0b1520;border:1px solid rgba(91,209,230,.16)}
-.bar-row.art>*:not(.bthumb){grid-column:2;min-width:0}
-.bgi.ph,.bthumb.ph{display:flex;align-items:center;justify-content:center;color:rgba(91,209,230,.42);
-  background:repeating-linear-gradient(135deg,#0b1520 0 6px,#0d1926 6px 12px)}
-.bgi.ph .csr-ic{width:34%;height:auto;max-height:60%}
-.bthumb.ph .csr-ic{width:18px;height:18px}
-:root[data-theme="light"] .bgi.ph,:root[data-theme="light"] .bthumb.ph{
-  color:rgba(14,147,168,.5);background:repeating-linear-gradient(135deg,#e7edf4 0 6px,#eef3f8 6px 12px)}
 /* ---- Blueprints collection: totals, every category in the armour-set row style, album */
 [data-bpplan]{cursor:pointer}
-.ac.ns .st{border-style:dashed}
-.ac.ns:not(.on) .pic img{opacity:.6}
 /* the Kestrel K-7 code: a drawer beside the sidebar entry, a bottom sheet on phones */
 .kpop{display:none;position:fixed;z-index:61;width:min(430px,calc(100vw - 24px));padding:18px 18px 14px;
   background:var(--menu-bg,var(--panel));border:1px solid rgba(244,169,42,.45);border-radius:var(--r-lg,16px);
@@ -9597,74 +9137,17 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 *:has(> img[src*="xparrow-lite.pages.dev"]) > svg{visibility:hidden}
 /* the top menu: a page's sections as tabs, icon, name and headline number. Sticks under
    the top bar on wide screens, scrolls sideways when it doesn't fit */
-.snav-at{height:0}
-.snav{display:block;min-width:0;max-width:100%;box-sizing:border-box;position:sticky;top:var(--tbh,0px);z-index:12;margin:0 0 4px;padding:5px;border:1px solid var(--line);border-radius:14px;
-  background:var(--topbar-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.snav-in{display:flex;gap:3px;width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
-.snav-in::-webkit-scrollbar{display:none}
-.snav-in.ovf{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
-.snav-in.ovl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px);mask-image:linear-gradient(90deg,transparent,#000 48px)}
-.snav-in.ovf.ovl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent)}
-.snav-b{all:unset;box-sizing:border-box;flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 14px;
-  border-radius:10px;color:var(--muted);cursor:pointer;font-size:14px;font-weight:var(--w-strong);white-space:nowrap;transition:background .12s,color .12s}
-.snav-b i{display:grid;place-items:center;width:20px;height:20px;flex:none}
-.snav-b i svg{width:19px;height:19px;display:block}
-.snav-b b{font-family:var(--font-mono);font-size:11px;font-weight:var(--w-strong);line-height:1;padding:4px 7px;border-radius:999px;background:rgba(139,155,180,.14);color:var(--muted)}
-.snav-b b.warn{color:var(--amber);background:rgba(244,169,42,.14)} .snav-b b.bad{color:var(--red);background:rgba(255,84,104,.14)} .snav-b b.ok{color:var(--green);background:rgba(74,222,128,.12)}
-.snav-b:hover{color:var(--txt);background:rgba(139,155,180,.08)}
-.snav-b.on{color:var(--cyan);background:var(--tint-cyan);box-shadow:inset 0 -2px 0 var(--cyan)}
-.snav-b.on b:not(.warn):not(.bad):not(.ok){background:rgba(91,209,230,.18);color:var(--cyan)}
-.snav-b:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
-@media (prefers-reduced-motion:reduce){ .snav-b{transition:none} }
-.snav-sep{flex:none;width:1px;align-self:stretch;margin:8px 3px;background:var(--line)}
-.snav-cap{font-size:13.5px;color:var(--muted);margin:10px 4px 16px}
-.snav + .gsec,.snav + .spage{margin-top:16px}
-.snav-cap + .gsec,.snav-cap + .spage{margin-top:0}
-.gsec.tabbed{margin-top:0}
-.gsec.tabbed>.ghead{display:none}
-.gsec[hidden]{display:none!important}
-.spage{min-width:0;display:flex;flex-direction:column;gap:20px}
-.spage>*{margin-top:0!important}
-.lstrip{margin:0 0 12px}
 /* Stability: the live watcher as one line on every page */
-.lstrip>.card{padding:10px 14px;margin:0}
-.lstrip #watchBody{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
-.lstrip .wscan{flex:1 1 320px;min-width:0;padding:0;border:0;background:none;margin:0;box-shadow:none}
-.lstrip .wscan-top{margin:0}
-.lstrip .wtrack,.lstrip .wbar{display:none}
-.lstrip .slights{display:flex;gap:8px;margin:0;flex-wrap:wrap}
-.lstrip .slight{padding:4px 10px;min-height:0;gap:8px}
-.lstrip .slight .sm{font-size:0;line-height:1}
-.lstrip .slight .sm b{font-size:11px}
-.stov{align-items:start}
-.invpart{color:var(--amber)}
-#bugMsg{font-size:13px;line-height:1.55;color:var(--muted)}
 /* phones and tablets: the top bar scrolls away so the menu gets the top of the screen */
 @media(max-width:760px){
   /* two rows: the page title with pins, alerts and status, then the scope picker with
      backup, refresh and theme. The handle, scope badge and patch arrows are already in
      the picker */
-  #secTitle{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   #dataBtn{grid-area:data} #refreshBtn{grid-area:refresh} #themeBtn{grid-area:theme}
   /* the scope line on one line, swipe for the rest */
-  .patch-meta{white-space:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}
-  .patch-meta::-webkit-scrollbar{display:none}
-  .patch-meta{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
-
-  .snav{border-radius:0;border-left:0;border-right:0;margin-left:-14px;margin-right:-14px;padding:4px 8px}
-  .snav-b{padding:7px 11px;font-size:13px;gap:7px}
-  .snav-cap{margin:8px 2px 12px;font-size:13px}
   /* the page banner: figures only, no notes or icons, so it fits a phone screen */
-  .phero .ph-k .kpi{padding:10px 12px}
-  .phero .ph-k .kpi .s,.phero .ph-k .kpi .v .csr-ic,.phero .ph-k .kpi .v svg{display:none}
-  .phero .ph-k .kpi .v{font-size:21px}
-  .lstrip .slight{flex:none;width:auto}
-  .lstrip .slights{gap:6px;display:flex!important;flex-direction:row;flex-wrap:wrap;grid-template-columns:none}
-  .lstrip .wscan-top{flex-wrap:wrap;row-gap:2px}
   /* headline tiles two to a row */
   .hero{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
-  .kpi{padding:12px 14px}
-  .kpi .v{font-size:26px}
 }
 /* narrow phones: the picker keeps channel and handle. The scope line under it names the patch */
 .ac[data-bpplan]:hover{border-color:var(--cyan)}
@@ -9684,13 +9167,6 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 .ac .cp{display:flex;flex-wrap:wrap;gap:4px}
 .ac .cp i{font-style:normal;font-family:var(--font-mono);font-size:10.5px;padding:1px 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
 :root[data-theme="light"] .ac .pic{background:repeating-linear-gradient(135deg,#e7edf4 0 6px,#eef3f8 6px 12px);color:rgba(14,147,168,.45)}
-@media(max-width:760px){ .bgal{grid-template-columns:1fr 1fr} .bgal .bgt:nth-child(3){display:none}
-  .phero{height:auto;min-height:300px} .phero.nok{min-height:200px}
-  .phero .ph-tx{left:20px;right:20px;top:20px;max-width:none}
-  .phero .ph-t{white-space:normal;font-size:26px}
-  .phero .ph-k{position:relative;left:auto;right:auto;bottom:auto;padding:150px 12px 12px}
-  .phero .ph-k .hero{grid-template-columns:1fr 1fr;gap:8px}
-  .phero .ph-k .kpi{padding:10px 12px} .phero .ph-k .kpi .v{font-size:22px} }
 /*__UPDATE_CSS__*/
 /*__STEEL_CSS__*/
 </style>
@@ -9954,60 +9430,8 @@ function prefSet(k, lsKey, val){
 // every web link opens in a new tab, including any built without a target
 document.addEventListener('click', e=>{ const a=e.target.closest && e.target.closest('a[href^="http"]');
   if(a && a.target!=='_blank'){ a.target='_blank'; a.rel='noopener'; } }, true);
-const LART=DATA.list_art||{};
-const ART_IC={ship:'ship', gun:'gun', item:'cargo', place:'planet'};
-function lart(kind, name){ const k=LART[kind]; return (k && k[name]) || null; }
-// Pictures load from their source when on screen. Each size is a list of urls, best
-// first: the wiki answers 404 for a width past the original's, RSI lacks a hub render for
-// some hulls, so a failed url steps to the next and the last failure leaves the icon.
-const WIKI_MEDIA='https://media.starcitizen.tools/';
-function artUrls(d, size){
-  if(!d) return [];
-  if(d[0]==='r'){ const sm=d[1], lg=d[2];
-    return [[sm, lg], [lg, sm], [lg.replace('store_large','store_hub_large'), lg]][size]; }
-  if(d[0]==='x'){ const x=DATA.xp; if(!x) return [];       // xparrow-lite fan icon, 128 px
-    if(d[2]==='t') return [x.base+'thumbs/sc/'+d[1]+'.webp'];   // armour and clothing, 256 px
-    return [x.base+(d[2]==='s'?'icons/ship/128/':'icons/128/')+d[1]+'.webp?v='+encodeURIComponent((x.v||{})[d[2]]||'')]; }
-  if(d[0]==='w'){ const p=d[1], n=p.split('/').pop(), orig=WIKI_MEDIA+p;
-    const t=w=>`${WIKI_MEDIA}thumb/${p}/${w}px-${n}${/\.webp$/i.test(n)?'':'.webp'}`;
-    // the wiki resizes to fixed widths only (240, 320, 480, 640, 800, 960, 1200, 1280):
-    // 200 or 400 px answers 404 unless someone asked for that file at that width before
-    return [[t(240), t(320), orig], [t(640), t(480), orig], [t(1280), t(960), t(800), orig]][size]; }
-  return [d[1]];
-}
-function artNext(img){
-  const rest=(img.dataset.alt||'').split('|').filter(Boolean);
-  if(rest.length){ img.dataset.alt=rest.slice(1).join('|'); img.src=rest[0]; } else img.remove();
-}
-function artImg(urls, eager){
-  return urls.length ? `<img src="${esc(urls[0])}" data-alt="${esc(urls.slice(1).join('|'))}" alt=""`+
-    ` ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async" onerror="artNext(this)">` : '';
-}
-// a picture box in one of three sizes (0 row, 1 tile, 2 hero). The list's icon on a
-// hatched panel sits under the picture: it shows while loading, offline, and for
-// anything with no picture at all.
-function artBox(kind, name, size, cls){
-  const u=artUrls(lart(kind, name), size);
-  return `<span class="${cls} ph"${u.length?` role="img" aria-label="${esc(name)}"`:' aria-hidden="true"'}>`+
-    `${ICON[ART_IC[kind]]||ICON.cargo}${artImg(u)}</span>`;
-}
-// the page opens on its #1: picture, name, a value line, and the first KPI row moved in
-function mountHero(kind, name, eyebrow, sub, href, kpis=true){
-  const c=$('#content'); if(!c || !name) return;
-  const u=artUrls(lart(kind, name), 2);
-  const img=`<div class="phi ph"${u.length?` role="img" aria-label="${esc(name)}"`:' aria-hidden="true"'}>`+
-    `${ICON[ART_IC[kind]]||ICON.cargo}${artImg(u, true)}</div>`;
-  const t = href ? link(href, esc(name)) : esc(name);
-  const h=document.createElement('div'); h.className='phero'+(kpis?'':' nok');
-  h.innerHTML=img+`<div class="ph-tx"><div class="ph-eb">${esc(eyebrow)}</div><div class="ph-t" title="${esc(name)}">${t}</div>`+
-    `<div class="ph-s">${sub||''}</div></div><div class="ph-k"></div>`;
-  const row=kpis && c.querySelector('.hero'); if(row) h.querySelector('.ph-k').append(row); else h.classList.add('nok');
-  const meta=c.querySelector('.patch-meta');
-  if(meta) meta.after(h); else c.prepend(h);
-}
 const $ = s => document.querySelector(s);
 const fmt = n => n.toLocaleString();
-const auec = n => n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'k':fmt(n);
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 let current = 'all';
@@ -10114,255 +9538,15 @@ const citizenURL = h => `${RSI}/citizens/${encodeURIComponent(h||'')}`;
 const orgURL = sid => `${RSI}/orgs/${encodeURIComponent(sid||'')}`;
 function link(url, txt, cls){ return url ? `<a href="${url}" target="_blank" rel="noopener" class="${cls||''}">${txt}</a>` : txt; }
 
-// ---- reusable builders ----
-function kpiRow(cards){
-  return `<div class="hero">`+cards.map(([i,v,l,s,cls])=>
-    `<div class="kpi ${cls||''}"><div class="v">${i} ${v}</div><div class="l">${l}</div><div class="s">${s||''}</div></div>`).join('')+`</div>`;
-}
-// Quantum jumps are only in the log from patch 4.4 onward — older builds have no
-// player-attributable jump event, so those scopes read N/A rather than a false 0.
-function qtTile(v){
-  return v.qt_known===false
-    ? [icon('space'), 'N/A', 'Quantum jumps', 'not logged before patch 4.4', 'na']
-    : [icon('space'), fmt(v.qt), 'Quantum jumps', v.qt_targets ? `arrivals · ${fmt(v.qt_targets)} targets set` : 'arrivals'];
-}
-// Your ASOP vehicle count only appears in the log from 4.8 ("Retrieved N entitlements
-// out of M vehicules"). Older builds report an "entitlements" figure that counts pledge
-// items, not ships — it reads 42, 68, then 209, 227 while the real fleet is ~60 — so it
-// is deliberately NOT used rather than showing a number that is wrong.
-// Crew-channel lines are in the log from build 10967244 (Dec 2025).
-// flights of 30 s and more, from the game's telemetry
-function takeoffTile(){
-  const S=(A().csr||{}).ships||{};
-  if(!S.since) return [icon('space'), 'N/A', 'Take-offs', 'logged since Nov 2026', 'na'];
-  const n=Object.entries(S.takeoffs).reduce((a,[p,k])=>a+(current==='all'||(isEra(current)?inEra(current,p):p===current)?k:0),0);
-  return [icon('space'), fmt(n), 'Take-offs', 'since Nov 2026'];
-}
-function aboardTile(v){
-  if(!v.aboard_hours) return [icon('time'), 'N/A', 'Time aboard ships', 'crew channel, from Dec 2025', 'na'];
-  return [icon('time'), v.aboard_hours+'h', 'Time aboard ships',
-          v.crew_hours ? `${v.crew_hours}h in other players’ ships` : 'crew channel, from Dec 2025'];
-}
-function fleetTile(n){
-  return n ? [icon('fleet'), n, 'Fleet size', 'ships at ASOP (all-time)']
-           : [icon('fleet'), 'N/A', 'Fleet size', 'not logged before patch 4.8', 'na'];
-}
-function cardHTML(title, unit, innerId, extra){
-  return `<div class="card" ${extra||''}><h3>${title}${unit?` <span class="u">— ${unit}</span>`:''}</h3><div id="${innerId}"></div></div>`;
-}
-function barsCard(title, unit, innerId){
-  return `<div class="card"><h3>${title}${unit?` <span class="u">— ${unit}</span>`:''}</h3><div class="bars" id="${innerId}"></div></div>`;
-}
 // A titled group of cards. Used where one tab holds several distinct subjects (the
 // Combat tab covers ship combat, on-foot combat and looting) — the numbered badge and
 // full-width rule make the boundaries obvious instead of relying on a small caption.
 // ---- the top menu: one tab per section of a page, with its icon, its name and its headline
 // number. Only the open tab shows. Pages built from group() get it on their own; Blueprints
 // and Stability build theirs from their own pages. The open tab is kept per page.
-let TABS={}; try{ TABS=JSON.parse(localStorage.getItem('csr_tabs')||'{}')||{}; }catch(e){}
-function tabsSave(){ try{ localStorage.setItem('csr_tabs', JSON.stringify(TABS)); }catch(e){} }
-// items: [attributes, icon html, name, number, number class, open?] or '|' for a divider
-function snavHTML(items, label, cap){
-  return `<div class="snav-at"></div><nav class="snav" aria-label="${esc(label)}"><div class="snav-in">`+
-    items.map(x=>x==='|' ? '<span class="snav-sep" aria-hidden="true"></span>' :
-      `<button type="button" class="snav-b${x[5]?' on':''}" ${x[0]}${x[5]?' aria-current="page"':''}>`+
-      `<i>${x[1]}</i><span class="snav-l">${esc(x[2])}</span>`+
-      (x[3]!==''&&x[3]!=null?`<b class="${x[4]||''}">${esc(String(x[3]))}</b>`:'')+`</button>`).join('')+
-    `</div></nav>`+(cap?`<div class="snav-cap">${cap}</div>`:'');
-}
-// the tabs' edges fade where more of them wait
-function snavTop(){
-  document.querySelectorAll('.snav-in').forEach(x=>{
-    const fade=()=>{ x.classList.toggle('ovf', x.scrollWidth>x.clientWidth+2 && x.scrollLeft+x.clientWidth<x.scrollWidth-2);
-      x.classList.toggle('ovl', x.scrollLeft>2); };
-    if(!x.dataset.fade){ x.dataset.fade='1'; x.addEventListener('scroll', fade, {passive:true}); }
-    fade(); });
-}
-// after a tab change: the open tab in view inside the menu, and the page back at the menu
-// when it had scrolled past it
-function snavSettle(){
-  const c=$('#content'); if(!c) return;
-  const on=c.querySelector('.snav-b.on'), box=on&&on.parentElement;
-  if(box && box.scrollWidth>box.clientWidth) box.scrollLeft=on.offsetLeft-box.clientWidth/2+on.offsetWidth/2;
-  const at=c.querySelector('.snav-at'); snavTop();
-  if(at){ const y=at.getBoundingClientRect().top; if(y<0) scrollToY(window.pageYOffset+y); }
-}
-function tabify(){
-  const c=$('#content'); if(!c || section==='orgs' || c.querySelector('.snav')) return;
-  const gs=[...c.children].filter(e=>e.classList.contains('gsec') && e.id);
-  if(gs.length<2){ snavTop(); return; }
-  const act=gs.find(g=>g.id===TABS[section])||gs[0];
-  const items=gs.map((g,i)=>{
-    // the number on a tab: the section's first headline figure. The first section's
-    // figures may have moved up into the page's banner
-    const k=g.querySelector('.kpi')||(i===0?c.querySelector('.phero .kpi'):null);
-    let n=k?((k.querySelector('.v')||{}).textContent||'').trim():'';
-    if(n.length>9||n==='N/A'||n==='\u2014') n='';
-    const cls=k&&/\b(bad|warn)\b/.exec(k.className);
-    return [`data-tab="${g.id}"`, (g.querySelector('.gic')||{}).innerHTML||'', (g.querySelector('.gt')||{}).textContent||'', n, cls?cls[1]:'', g===act]; });
-  gs[0].insertAdjacentHTML('beforebegin', snavHTML(items, 'Sections', esc((act.querySelector('.gs')||{}).textContent||'')));
-  gs.forEach(g=>{ g.classList.add('tabbed'); g.hidden=g!==act; });
-  snavTop();
-}
-document.addEventListener('click', e=>{
-  const b=e.target.closest('#content .snav [data-tab]'); if(!b) return;
-  const c=$('#content'), id=b.dataset.tab; TABS[section]=id; tabsSave();
-  c.querySelectorAll('.gsec.tabbed').forEach(g=>{ g.hidden=g.id!==id; });
-  c.querySelectorAll('.snav [data-tab]').forEach(x=>{ const on=x===b; x.classList.toggle('on',on);
-    if(on) x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current'); });
-  const g=document.getElementById(id), cap=c.querySelector('.snav-cap');
-  if(cap) cap.textContent=g?((g.querySelector('.gs')||{}).textContent||''):'';
-  snavSettle();
-});
-window.addEventListener('resize', ()=>snavTop());
-function group(n, ic, title, sub, body){
-  return `<section class="gsec" id="grp-${n}">`+
-    `<div class="ghead"><div class="gnum">${String(n).padStart(2,'0')}</div>`+
-    `<div class="gic">${icon(ic)}</div>`+
-    `<div class="gtx"><div class="gt">${title}</div><div class="gs">${sub||''}</div></div></div>`+
-    `<div class="gbody">${body}</div></section>`;
-}
 // ISO YYYY-MM-DD -> DD-Mon-YYYY (e.g. 2025-07-27 -> 27-Jul-2025)
 const ddmm = s => { const p=(s||'').split('-'); return p.length===3 ? `${String(p[2]).padStart(2,'0')}-${MON[+p[1]-1]||p[1]}-${p[0]}` : (s||''); };
-// flight-recorder HUD chips: take-offs + first/last flown, for a ship
-// ---- ship chips: TAKE-OFFS + one FLOWN range chip (was FIRST FLOWN + LAST FLOWN) ----
-function shipMetaHTML(first,last,aboard,seat,sess){
-  const cell=(k,v,cls,ttl)=>`<span class="mchip ${cls||''}"${ttl?` title="${ttl}"`:''}><span class="mk">${k}</span><span class="mv">${v}</span></span>`;
-  let out='';
-  if(sess) out+=cell('SESSIONS',fmt(sess),'','Play sessions this ship appeared in');
-  if(aboard) out+=cell('ABOARD',aboard+'h','','Time aboard, from the ship’s crew channel');
-  if(seat) out+=cell('SEAT',seat+'h','','Time in the pilot seat');
-  if(first) out+=cell('FLOWN', ddmm(first)+(last&&last!==first?' → '+ddmm(last):''), '', 'First and last time you flew it');
-  return out?`<div class="mchips">${out}</div>`:'';
-}
-function fmtLongDate(s){
-  const m=(s||'').match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/); if(!m) return s||'';
-  const names=['january','february','march','april','may','june','july','august','september','october','november','december'];
-  const i=names.findIndex(n=>n.startsWith(m[1].toLowerCase().slice(0,3)));
-  return `${String(m[2]).padStart(2,'0')}-${i>=0?MON[i]:m[1]}-${m[3]}`;
-}
-function toItems(pairs, color, link){
-  // link: true|'wiki' -> SC wiki ; 'citizen' -> RSI player profile ; else none
-  const url = n => (link==='citizen') ? citizenURL(n) : (link ? wikiURL(n) : null);
-  return (pairs||[]).map(([n,c])=>({label:n, full:n, value:c, disp:fmt(c), color, href:url(n)}));
-}
 
-function profileHTML(){
-  const p = A().profile; if(!p) return '';
-  const av = p.avatar ? `<img src="${p.avatar}" alt="">` : '';
-  const org = p.org_name ? `${esc(p.org_name)} [${esc(p.org_sid||'')}] · ${esc(p.org_rank||'')}` : 'No affiliation';
-  const facts = [['Citizen record', p.record],['Rank', p.rank],['Enlisted', fmtLongDate(p.enlisted)],['Fluency', p.fluency],['Location', p.location]]
-    .filter(f=>f[1]).map(f=>`<div class="pf"><div class="l">${f[0]}</div><div class="v">${esc(f[1])}</div></div>`).join('');
-  const orgL = p.org_sid ? link(orgURL(p.org_sid), org, 'lk') : org;
-  return `<div class="profile">${av}<div class="pmain"><div class="ph">${link(citizenURL(p.handle), esc(p.handle)+' ↗','lk')}</div><div class="psub">${orgL}</div></div><div class="pfacts">${facts}</div></div>`;
-}
-// ---- weekday x hour heatmap ----
-function heatmap(el, grid){
-  let max=1; grid.forEach(r=>r.forEach(x=>{ if(x>max) max=x; }));
-  let h='<div class="heat"><div class="hl"></div>';
-  for(let x=0;x<24;x++) h+=`<div class="hx">${x%3===0?x:''}</div>`;
-  DOW.forEach((d,r)=>{ h+=`<div class="hl">${d}</div>`;
-    for(let c=0;c<24;c++){ const v=grid[r][c]; const a=v?(0.12+0.88*v/max):0;
-      h+=`<div class="hc" style="background:rgba(var(--heat-rgb),${a.toFixed(2)})" title="${d} ${c}:00 — ${v} sessions"></div>`; } });
-  h+='</div>'; el.innerHTML=h;
-}
-
-// ---- vertical bar chart with Y-axis gridlines + labels ----
-function niceMax(v){
-  if(v<=0) return 1;
-  const p=Math.pow(10,Math.floor(Math.log10(v)));
-  for(const m of [1,1.2,1.5,2,2.5,3,4,5,6,8,10]){ if(p*m>=v) return p*m; }
-  return p*10;
-}
-function vbars(el, items, opts={}){
-  const rot=!!opts.rot;
-  const W=opts.w||380, H=opts.h||210;
-  const padL=36, padR=12, padT=14, padB=rot?52:26;
-  const plotW=W-padL-padR, plotH=H-padT-padB;
-  const max=niceMax(Math.max(1,...items.map(d=>d.value)));
-  const n=items.length, step=plotW/n, bw=Math.min(opts.maxbw||40, step*0.7);
-  const yOf=v=>padT+plotH*(1-v/max);
-  let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
-  // gridlines + y labels
-  const lines=4;
-  for(let g=0; g<=lines; g++){
-    const val=max*g/lines, y=yOf(val);
-    s+=`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}" style="stroke:var(--grid)"/>`;
-    s+=`<text class="axis" x="${padL-6}" y="${(y+3).toFixed(1)}" text-anchor="end">${opts.fmtY?opts.fmtY(val):Math.round(val)}</text>`;
-  }
-  const click=!!opts.onClick;
-  items.forEach((d,i)=>{
-    const bx=padL + i*step + (step-bw)/2, by=yOf(d.value), bh=padT+plotH-by;
-    s+=`<rect class="hover" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,bh).toFixed(1)}" rx="2.5" fill="var(--g2)"><title>${esc(d.full||d.label)}: ${d.disp!==undefined?d.disp:d.value}</title></rect>`;
-    const lx=bx+bw/2, ly=H-padB+13;
-    if(rot) s+=`<text class="axis" x="${lx.toFixed(1)}" y="${ly}" text-anchor="end" transform="rotate(-45 ${lx.toFixed(1)} ${ly})">${esc(d.label)}</text>`;
-    else if(d.label!=='') s+=`<text class="axis" x="${lx.toFixed(1)}" y="${ly}" text-anchor="middle">${esc(d.label)}</text>`;
-  });
-  // full-height transparent hit columns for click-to-filter
-  if(click){
-    items.forEach((d,i)=>{
-      const cx0=padL + i*step;
-      s+=`<rect class="hitcol" data-i="${i}" x="${cx0.toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${(H-padT-4).toFixed(1)}" fill="transparent"><title>${esc(d.full||d.label)}: ${d.disp!==undefined?d.disp:d.value} — click to filter</title></rect>`;
-    });
-  }
-  s+='</svg>';
-  el.innerHTML=s;
-  if(click){
-    el.querySelectorAll('rect.hitcol').forEach(r=>
-      r.addEventListener('click',()=>opts.onClick(items[+r.dataset.i], +r.dataset.i)));
-  }
-}
-
-// ---- horizontal bar list ----
-// opts.art = picture kind (ship, gun, item, place) or per row d.ak: the top 3 become
-// picture tiles (4+ rows only) and the rest get a thumbnail
-function hbars(el, items, opts={}){
-  if(!items.length){ el.innerHTML='<div class="empty">None recorded here.</div>'; return; }
-  const max=Math.max(1,...items.map(d=>d.value));
-  const kindOf=d=>d.ak||opts.art, key=d=>d.full||d.label;
-  const galN = opts.art && items.length>=4 ? 3 : 0;
-  const disp=d=>d.disp!==undefined?d.disp:d.value;
-  const tile=(d,i)=>{ const nm = d.href ? link(d.href, esc(d.label), 'lk') : esc(d.label);
-    return `<div class="bgt">${artBox(kindOf(d), key(d), 1, 'bgi')}<span class="bgr">#${i+1}</span>`+
-      `<div class="bgn"><span class="bgnm">${nm}</span><span class="bgv">${disp(d)}</span></div></div>`; };
-  const gal = galN ? `<div class="bgal">${items.slice(0,galN).map(tile).join('')}</div>` : '';
-  el.innerHTML = gal + items.slice(galN).map((d,j)=>{ const i=j+galN;
-    const pct=Math.max(2, 100*d.value/max);
-    const nm = d.href ? link(d.href, esc(d.label), 'lk') : esc(d.label);
-    const sub = d.subHtml ? `<div class="bsub">${d.subHtml}</div>` : (d.sub ? `<div class="bsub">${esc(d.sub)}</div>` : '');
-    const k=kindOf(d), th = k ? artBox(k, key(d), 0, 'bthumb') : '';
-    return `<div class="bar-row ${d.tool?'tool':''}${k?' art':''}"${d.title?` title="${esc(d.title)}"`:''}>`+th+
-      `<div class="bar-head"><div class="nm"><span class="rk">${i+1}</span>${nm}</div>`+
-      `<div class="vv">${disp(d)}</div></div>`+sub+
-      `<div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
-  }).join('');
-}
-
-// ---- donut: tilted 3D ring with leader-line labels (SC star-map vibe) ----
-// ---- flat split bar (Hybrid redesign, spec 4) — the share chart on Flight, Combat,
-// Missions and Stability. It replaced a tilted 3D ring whose leader labels collided
-// when there were several small slices and whose tilt misreported area; one 100% bar
-// plus a legend shows the same shares exactly. Hull-size colours are keyed by NAME so
-// a size keeps its colour across patches — the palette the .chip-c.sz.* chips use.
-const SIZE_COLOR={Small:'#6fbf7f',Medium:'#42d0e6',Large:'#f4a92a',Capital:'#ff5468',
-  Vehicle:'#8aa0b8',Gravlev:'#8aa0b8',Snub:'#b98bff'};
-function splitbar(el, parts, center){
-  const all=(parts||[]).filter(p=>p.value>0).map((p,i)=>({...p, color:/fail|crash|lost/i.test(p.label)?'var(--bad)':`var(--g${Math.min(i+1,5)})`})), total=all.reduce((a,p)=>a+p.value,0);
-  const head=`<div class="sb-head"><span class="sb-big">${center.big}</span>`+
-    `<span class="sb-small">${esc(center.small||'')}</span></div>`;
-  if(!total){ el.innerHTML=`<div class="sb">${head}<div class="sb-bar sb-empty"></div><div class="empty">Nothing recorded in this scope.</div></div>`; return; }
-  const pct=p=>100*p.value/total, lbl=p=>{ const q=pct(p); return q<1?'<1%':Math.round(q)+'%'; };
-  // segments are visual only (aria-hidden); the legend carries every number for
-  // screen readers and keyboard users, so there's nothing to focus in the bar itself
-  const segs=all.map(p=>`<span class="sb-seg" style="flex:${p.value} 0 0;background:${p.color}" title="${esc(p.label)}: ${fmt(p.value)} (${lbl(p)})"></span>`).join('');
-  const rows=all.map(p=>`<li class="sb-row"><i class="sb-sw" style="background:${p.color}"></i>`+
-    `<span class="sb-l">${esc(p.label)}</span><span class="sb-v">${fmt(p.value)}</span><span class="sb-p">${lbl(p)}</span></li>`).join('');
-  el.innerHTML=`<div class="sb">${head}<div class="sb-bar" aria-hidden="true">${segs}</div><ul class="sb-legend">${rows}</ul></div>`;
-}
-
-const NOTE = noteFold(
-  `Built from your client logs. Playtime, ships, missions, deaths, travel and loadout are real. K/D and accuracy aren't in the log any more. Ship kills are logged from 4.10.3.`,
-  `CIG moved combat server-side in the 2026 builds. A weapon's drawn count is how often you pulled it into your hand, not shots fired. Reloads are magazine swaps read off the weapon from 4.10 (ammo-box repools are counted separately), and the repool events before that; carried comes from your stow and holster slots. Armour, attachments and props are left out of the loadout lists. The log names ship deaths. On-foot deaths only show up as gear lost, read from the list the game writes for your body.`);
 // Patch labels. A numeric version reads "Patch 4.8"; a Tech-Preview feature branch
 // carries no version at all (Branch: scp-crafting) so it is named after the feature
 // it was previewing, and 'unknown' is the catch-all for anything else.
@@ -10401,35 +9585,27 @@ function pShort(p){
   return pFeature(p)+' TP';
 }
 const scopeLabel = () => current==='all' ? 'entire career' : pLabel(current).toLowerCase();
-function metaLine(v){ return `<div class="patch-meta">${scopeLabel()} · ${v.first?ddmm(v.first):'—'} → ${v.last?ddmm(v.last):'—'} · ${fmt(v.hours)} h · ${fmt(v.sessions)} sessions · ${v.active_days} active days</div>`; }
-// One plain sentence on the page; the detail one click away. Most people only need to
-// know whether to trust the number. The rest can open it.
-function noteFold(line, more){
-  if(!more) return `<div class="note">${line}</div>`;
-  return `<details class="fold nf"><summary>${line}<span class="nfm">more</span></summary><div class="nfb">${more}</div></details>`;
-}
-function callout(icon, html){ return `<div class="callout"><span class="ci">${icon}</span><div>${html}</div></div>`; }
 
 // ==== SECTION RENDERERS ====
 const SECTIONS = {
-  overview:{title:'Overview', fn:secOverview, steel:true},
-  next:{title:'What\u2019s Next', fn:secNext, steel:true},
-  blueprints:{title:'Blueprints', fn:secBlueprints, steel:true},
-  reputation:{title:'Reputation', fn:secReputation, steel:true},
-  ships:{title:'Ships', fn:secShips, steel:true},
-  ship:{title:'Ship', fn:secShip, steel:true},
-  flight:{title:'Flight & Travel', fn:secFlight, steel:true},
-  combat:{title:'Combat', fn:secCombat, steel:true},
-  legacy:{title:'Legacy Combat', fn:secLegacy, steel:true},
-  missions:{title:'Missions', fn:secMissions, steel:true},
+  overview:{title:'Overview', fn:secOverview},
+  next:{title:'What\u2019s Next', fn:secNext},
+  blueprints:{title:'Blueprints', fn:secBlueprints},
+  reputation:{title:'Reputation', fn:secReputation},
+  ships:{title:'Ships', fn:secShips},
+  ship:{title:'Ship', fn:secShip},
+  flight:{title:'Flight & Travel', fn:secFlight},
+  combat:{title:'Combat', fn:secCombat},
+  legacy:{title:'Legacy Combat', fn:secLegacy},
+  missions:{title:'Missions', fn:secMissions},
   // Travel merged into Flight (it only had 2 stats; fuel/distance/POI aren't logged).
   // Kept as an alias so an existing bookmark or in-page link still resolves.
-  travel:{title:'Flight & Travel', fn:secFlight, alias:'flight', steel:true},
-  economy:{title:'Economy', fn:secEconomy, steel:true},
-  activity:{title:'Activity', fn:secActivity, steel:true},
-  system:{title:'Your Machine', fn:secSystem, steel:true},
-  stability:{title:'Stability', fn:secStability, steel:true},
-  orgs:{title:'Orgs & Profile', fn:secOrgs, steel:true},
+  travel:{title:'Flight & Travel', fn:secFlight, alias:'flight'},
+  economy:{title:'Economy', fn:secEconomy},
+  activity:{title:'Activity', fn:secActivity},
+  system:{title:'Your Machine', fn:secSystem},
+  stability:{title:'Stability', fn:secStability},
+  orgs:{title:'Orgs & Profile', fn:secOrgs},
 };
 
 // ==== telemetry ====
@@ -10713,33 +9889,11 @@ const loadSecs=x=>x===null||x===undefined ? '—'
 let section='overview';
 function view(){ return current==='all' ? A().career : ((A().eras||{})[current] || A().patches[current] || A().career); }
 function render(){
-  const S=SECTIONS[section], steel=!!S.steel, c=$('#content');
+  const S=SECTIONS[section];
   updateScopePill(); renderNav();
-  $('#head').hidden=steel; c.classList.toggle('old', !steel);
   document.title=S.title+' \u00b7 CSR';
-  if(steel){ $('#limitedNote').style.display='none'; S.fn(view()); return; }
-  $('#secTitle').textContent=S.title; $('#headScope').innerHTML=scopeSeg();
-  renderLimitedNote();
   S.fn(view());
-  tabify();
 }
-// banner shown when the current view includes sessions from a game build that
-// logged far less than usual (playtime counts; weapons/kills/missions may be missing)
-function renderLimitedNote(){
-  const el=$('#limitedNote'); if(!el) return;
-  const v=view(); const n=(v&&v.limited_sessions)||0;
-  if(n>0){
-    const h=(v.limited_hours||0), s=n>1?'s':'', those=n>1?'those sessions':'that session';
-    el.style.display='';
-    el.innerHTML=`${icon('warning')} <b>Limited data</b> — ${fmt(n)} session${s} (${h} h) ran on a game `+
-      `build that logged less than usual (seen on some 4.10 PTU builds). The playtime is `+
-      `counted, but weapons, kills, ships and missions from ${those} weren't recorded in the log.`;
-  } else { el.style.display='none'; }
-}
-
-// eras first (since the wipe, the career, before the wipe), then every patch
-const scopeList = () => { const e=Object.keys(A().eras||{});
-  return e.filter(k=>k.startsWith('since-')).concat(['all'], e.filter(k=>k.startsWith('pre-')), A().order||[]); };
 function stepPatch(d){
   const L=scopeList(), i=L.indexOf(current);
   if(i<0) return;
