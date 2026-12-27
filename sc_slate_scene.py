@@ -492,5 +492,27 @@ function startScene(o){api=o.api;STARS=o.stars;cv=o.gl;ov=o.ov;g2=ov.getContext(
 const SC={now:()=>T,spin:SP0,/* back to the view from above, right away */home:()=>{if(spinHome(SP0,T0c))wake=3},/* seconds a drive takes on this ship */dur:k=>((MESHES[A.k]||{}).dur||{})[k]||DRV[k],/* the model stands on the pad */get ready(){return !!MESHES[A.k]},bad:k=>!!BAD[k],info:(k,i)=>{INFO[k]=i},mesh:k=>MESHES[k],hasFig:k=>!!FIGS[k],setFail,parse,ask,get mr(){return(A.geo&&A.geo.mr)||0},S,A,P,KC,sysO,hit,fit,frame,setShip,arm,tgt,start:startScene,figAdd,css,kmT,turnT,FN,wake:n=>{wake=Math.max(wake,n||3)},scale:v=>{if(SCALE!==v){SCALE=v;if(K)fit()}},get on(){return !!K},get drawn(){return drawn},get fps(){return fps},get res(){return D}};window.K7SC=SC;
 })();
 
-window.K7ATLAS={BOD,PLC,v:PLV};})();
+/* ---- the surface behind the NAV page's SURFACE map ---- */
+/* where a point of the round map is on the body. x, y: -1..1 from the middle, y up. Close up kilometres from the middle, else a globe seen from
+   above, zoomed by z. null: beside the globe */
+const navAt=(x,y,m)=>{const A=[0,1,2].map(i=>m.e[i]*x+m.n[i]*y);if(m.near){const q=Math.hypot(x,y)||1e-9,a=q*m.km/m.r;return[0,1,2].map(i=>m.u[i]*Math.cos(a)+A[i]/q*Math.sin(a))}const h=1-(x*x+y*y)/(m.z*m.z);return h<0?null:[0,1,2].map(i=>m.u[i]*Math.sqrt(h)+A[i]/m.z)};
+const NP={gl:null,cv:null,pics:null,e:null,last:null,bad:false};
+function navKit(){if(NP.gl||NP.bad)return NP.gl;const cv=document.createElement('canvas');cv.id='navPic';cv.setAttribute('aria-hidden','true');cv.style.cssText='position:absolute;pointer-events:none;z-index:0';
+ const gl=cv.getContext('webgl2',{alpha:true,antialias:false,depth:false,preserveDrawingBuffer:true,powerPreference:'low-power'});if(!gl){NP.bad=true;return null}
+ const v='#version 300 es\nin vec2 aP;out vec2 q;void main(){q=aP;gl_Position=vec4(aP,0.,1.);}',f='#version 300 es\nprecision highp float;in vec2 q;out vec4 o;uniform sampler2D uTx;uniform vec3 uU,uE,uN;uniform float uNear,uA,uZ;'+BODY_GLSL+
+  'void main(){float r=length(q),d=r/uZ,h=1.-d*d;vec3 A=uE*q.x+uN*q.y,p=uNear>.5?uU*cos(r*uA)+A/max(r,1e-5)*sin(r*uA):uU*sqrt(max(h,0.))+A/uZ;vec3 c=bodyCalm(bodyAt(uTx,normalize(p)));float l=dot(c,vec3(.3,.59,.11));c*=mix(1.15,.38,smoothstep(.1,.6,l));if(uNear<.5)c*=.45+.55*sqrt(max(h,0.));float a=1.-smoothstep(1.-2.*fwidth(r),1.,r);if(uNear<.5)a*=1.-smoothstep(1.-2.*fwidth(d),1.,d);o=vec4(c*a,a);}',
+  p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS)){console.warn('nav picture',gl.getShaderInfoLog(x));NP.bad=true;return null}gl.attachShader(p,x)}
+ gl.bindAttribLocation(p,0,'aP');gl.linkProgram(p);gl.useProgram(p);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ NP.p=p;NP.gl=gl;NP.cv=cv;NP.pics=new BodyPics(gl,(n,z)=>api('/api/pic?k=body&c='+encodeURIComponent(n)+'&s='+z),()=>NP.last&&navPic(...NP.last));NP.pics.still=e=>e===NP.e;
+ cv.addEventListener('webglcontextlost',()=>{NP.pics.end();cv.remove();NP.gl=NP.cv=NP.e=null});return gl}
+/* svg: the map on screen, null: none. m: {n: body, r: km, u, e, n0: the middle, east and north, near, km: to the rim, z, cx, cy, R: the circle in the drawing} */
+function navPic(svg,m){NP.last=svg&&m?[svg,m]:null;const off=()=>{NP.e=null;if(NP.cv)NP.cv.hidden=true};const B=m&&BOD[m.n];if(!svg||!B||!B[5].length)return off();
+ const r=svg.getBoundingClientRect(),w=svg.parentNode,k=w.getBoundingClientRect(),f=k.width/w.offsetWidth||1;if(!r.width||!k.width)return off();if(!navKit())return;
+ const s=Math.min(r.width/440,r.height/420),R=m.R*s,x=r.left+(r.width-440*s)/2+(m.cx-80)*s,y=r.top+(r.height-420*s)/2+m.cy*s,D=Math.min(2,devicePixelRatio||1),px=Math.max(2,Math.round(2*R*D)),cv=NP.cv,gl=NP.gl;
+ const e=NP.e=NP.pics.get(m.n,B[5],(m.near?m.r/m.km:m.z)*R*D);if(!e){cv.hidden=true;return}
+ if(cv.parentNode!==w)w.insertBefore(cv,w.firstChild);if(getComputedStyle(w).position==='static')w.style.position='relative';if(getComputedStyle(svg).position==='static')svg.style.position='relative';svg.style.zIndex=1;
+ if(cv.width!==px){cv.width=cv.height=px}Object.assign(cv.style,{left:(x-R-k.left)/f+'px',top:(y-R-k.top)/f+'px',width:2*R/f+'px',height:2*R/f+'px'});cv.hidden=false;
+ const U=n=>gl.getUniformLocation(NP.p,n);gl.viewport(0,0,px,px);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,e.tex);gl.uniform1i(U('uTx'),0);gl.uniform3fv(U('uU'),m.u);gl.uniform3fv(U('uE'),m.e);gl.uniform3fv(U('uN'),m.n0);gl.uniform1f(U('uNear'),m.near?1:0);gl.uniform1f(U('uA'),m.near?m.km/m.r:0);gl.uniform1f(U('uZ'),m.near?1:m.z);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.drawArrays(gl.TRIANGLES,0,3);
+ const c=svg.querySelector('circle[fill*="sfg"]');if(c)c.setAttribute('fill-opacity','0')}
+window.K7NAV={draw:navPic,at:navAt};window.K7ATLAS={BOD,PLC,v:PLV};})();
 """

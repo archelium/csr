@@ -163,10 +163,22 @@ console.log(JSON.stringify([[gunsOut(true,{powerplants:true,weapons:true}),gunsO
     def test_tablets_fill_the_screen_to_the_bottom(self):
         """2026-12-27: an empty strip as high as the iPad's home bar, back after beta.20."""
         import sc_slate_steel
-        css = open(sc_slate_steel.__file__, encoding="utf-8").read()
+        with open(sc_slate_steel.__file__, encoding="utf-8") as fh:
+            css = fh.read()
         rules = re.findall(r"#app:not\(\.phone\)\{margin:([^;]*);", css)
         self.assertEqual(len(rules), 1)
         self.assertNotIn("inset-bottom", rules[0])
+
+    def test_nav_surface_points_match_its_markers(self):
+        """The picture behind the NAV map: the ground under a marker is the marker's own spot, in both views."""
+        import sc_slate_surf
+        at = re.search(r"const navAt=.*?\n", S.SCENE_JS).group(0)
+        code = sc_slate_surf.SURF_MODEL_JS + at + """
+const u=surfUnit([-44.8,698,-715]),v=surfUnit([-60,712,-690]),A=surfAxes(u),B={r:1000},w=surfTo(B,u,v),km=80,b=w.b*SRAD,off=p=>Math.hypot(p[0]-v[0],p[1]-v[1],p[2]-v[2])*1000;
+const n=navAt(Math.sin(b)*w.km/km,Math.cos(b)*w.km/km,{near:true,km,r:1000,u,e:A.e,n:A.n}),g=navAt(surfDot(v,A.e)*2,surfDot(v,A.n)*2,{near:false,z:2,u,e:A.e,n:A.n});
+console.log(JSON.stringify([off(n)<.05,off(g)<.05,navAt(.9,.9,{near:false,z:1,u,e:A.e,n:A.n})]))"""
+        r = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True)
+        self.assertEqual(json.loads(r.stdout or "0"), [True, True, None], r.stderr[-400:])
 
     def test_the_display_reminder(self):
         src = re.search(r"function dispHint\(.*?\n", M.MAIN_JS).group(0)
