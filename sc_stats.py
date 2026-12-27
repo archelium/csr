@@ -65,6 +65,7 @@ import sc_qr
 import sc_keys
 import sc_livelog
 import sc_live_files
+import sc_off
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -1262,6 +1263,10 @@ def _reading(p):
     return {"t": round(p["t"], 3), "age": round(time.time() - p["t"], 2), "err": p["err"], "src": p["src"]}
 
 
+# where the game is while you are off a server, and your last session
+_OFF = sc_off.Keeper(lambda: os.path.join(_APP_DIR, sc_off.FILE) if _APP_DIR else None)
+
+
 def live_payload(live, sv=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1295,6 +1300,8 @@ def live_payload(live, sv=None):
     data["app"] = CSR_VERSION            # an open page is older after an update: it offers to reload
     data["pips"] = _PIPS.state(data.get("snapshot"))
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
+    data["off"] = _OFF.step(data, data["log"], sc_livelog.last_written(), _SHARD_NAMES.map if _SHARD_NAMES else None)
+    (data["log"] or {}).pop("play", None)
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
     for c in ((data["log"] or {}).get("contracts") or []):

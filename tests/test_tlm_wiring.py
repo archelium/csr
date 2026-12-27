@@ -385,14 +385,14 @@ class RouteTests(unittest.TestCase):
         state = {"seen": 0.0}
         seen = lambda: state.__setitem__("seen", time.time())  # noqa: E731
         with mock.patch.object(sc_stats.sc_livelog, "get_state", lambda *a, **k: {"place": None}),                 mock.patch.object(sc_stats, "_SLATE_LAST", {"loaded": True, "data": None, "saved": 0}), \
-                mock.patch.object(sc_stats, "_SURFACE", {}):
+                mock.patch.object(sc_stats, "_SURFACE", {}), mock.patch.object(sc_stats, "_OFF", mock.Mock(step=lambda *a: None)):
             body = sc_stats.tlm_api_get("/api/telemetry/live", lambda: {"state": "live", "x": float("nan")},
                                         lambda: {"status": 1}, seen)
         body = json.loads(body)
         self.assertEqual(body.pop("surface")["grids"], {})
         self.assertEqual(sorted(body.pop("pips")), ["last", "on", "preset", "presets"])
         self.assertEqual(body, {"state": "live", "x": None, "names": {}, "turns": {}, "log": {"place": None}, "route": None,
-                                "afk": None, "app": sc_stats.CSR_VERSION, "gear": {}, "lastShip": None, "bodyTemp": None, "seatShip": None})
+                                "afk": None, "app": sc_stats.CSR_VERSION, "gear": {}, "lastShip": None, "bodyTemp": None, "seatShip": None, "off": None})
         self.assertGreater(state["seen"], time.time() - 5)
         state["seen"] = 0.0
         body = sc_stats.tlm_api_get("/api/telemetry/status", lambda: {}, lambda: {"status": 1}, seen)
