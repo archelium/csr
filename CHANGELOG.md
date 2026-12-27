@@ -8,10 +8,10 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-nine 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
-re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor and gun models are downloaded when needed.
+re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
 
 ### Added
 - **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
@@ -140,7 +140,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.30] — 2026-12-27
 
 ### Added
 - **New look.** Steel and copper, softer text, a light theme to match. Every page, Settings, alerts, updates, the
@@ -167,6 +167,8 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - **The map moves on with your ship** after an exact reading and shows how far off it may be.
 - **Sunrise and sunset** on every planet and moon CSR has read once.
 - **Kestrel's ship carries the guns you have mounted.** They follow when you swap them. 199 guns on all ships with gun mounts.
+- **A page for when you're not on a server.** With the game closed, in the menu or joining, Kestrel shows a turning emblem,
+  your last session and your last ship. While you join it shows the server and how long loading usually takes.
 - **Missing turrets are back** on the Vanguard, Retaliator, Star Runner, Cutlass Steel and older Constellations. The F8C has its own model.
 
 ### Changed
@@ -174,7 +176,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - **Kestrel reminds you** to enter `r_displayinfo 4` while the display is off.
 - **More contracts count for rep.** Refuels and hauls from before 5.0 that CSR didn't know now count with the lowest amount their faction paid.
 - **Folding guns and missile racks move on Kestrel's ship.** Guns fold in when their power is switched off, missile racks come out in missile mode, on the M80, Hurricane and others.
-- **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
+- **CSR.exe is 13 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
   **Settings > Online Data > Download All** gets everything at once, about 250 MB. The switch beside it turns downloads off.
 - **A shared contract is hard to miss now.** A soft chord, a voice saying "Contract shared", then the chord again. It ends when you accept.
   Party invites and party launches have a sound and voice of their own.
