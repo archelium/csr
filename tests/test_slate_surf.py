@@ -58,6 +58,37 @@ class SurfTests(unittest.TestCase):
         self.assertGreater(last, 5.5)       # what the map showed before
         self.assertLess(step, 0.8)          # 0.45 km of flight per step and a little easing
 
+    def exact(self, course, nose, secs=300, every=None, km=.001):
+        """A flight at 200 m/s with an exact reading at the start, and every so many seconds: [km off at the end, error it claims, ok]"""
+        return self.js("""(()=>{const M=SURF_SUN.Daymar;let u=surfUnit([153,-201,149]),S=null,fix=null;const step=(u,km,b)=>{const A=surfAxes(u);return surfUnit([0,1,2].map(i=>u[i]+(A.e[i]*Math.sin(b*SRAD)+A.n[i]*Math.cos(b*SRAD))*km/M.r))};
+          for(let k=0;k<%d;k++){const t=1000+k*.5;if(k)u=step(u,.1,%d);if(k===0||%d&&k%%%d===0)fix={u:u.slice(),t,err:%s};S=surfTrack(S,M,fix,{gs:200,h:%d},t)}
+          return [surfTo(M,S.u,u).km,S.err,S.ok]})()""" % (secs * 2, course, every or 0, (every or 1) * 2, km, nose))
+
+    def test_one_exact_reading_lasts(self):
+        off, err, ok = self.exact(60, 60)
+        self.assertTrue(ok)
+        self.assertLess(off, .3)                                # 60 km further, before it stayed where it was
+        self.assertAlmostEqual(err, .6, delta=.05)              # one percent of the way
+
+    def test_a_new_exact_reading_is_taken_at_once(self):
+        off, err, ok = self.exact(60, 60, 301, every=100)
+        self.assertTrue(ok)
+        self.assertLess(off, .01)
+        self.assertLess(err, .05)
+
+    def test_opened_in_mid_flight(self):
+        """Where the ship went before the page was open is not known. A reading of a moment ago is close enough to count back."""
+        late = lambda age: self.js("(()=>{const M=SURF_SUN.Daymar,u=surfUnit([153,-201,149]);let S=null;for(let k=0;k<9;k++)S=surfTrack(S,M,{u,t:1000,err:.001},{gs:200,h:90},1000+%s+k*.5);return [S.ok,S.err,surfTo(M,u,S.u).km]})()" % age)      # noqa: E731
+        self.assertEqual(late(90), [False, None, 0])
+        ok, err, km = late(2)
+        self.assertTrue(ok)
+        self.assertAlmostEqual(km, 1.2, delta=.05)              # 6 s at 200 m/s
+
+    def test_sideways_with_exact_readings(self):
+        off, err, ok = self.exact(60, 150, 304, every=100)
+        self.assertFalse(ok)                                    # the way between two readings says otherwise
+        self.assertAlmostEqual(off, .6, delta=.15)              # the reading as it is, 3 s old
+
     def test_wrong_heading_is_noticed(self):
         off, last, step, ok = self.fly(900, 60, 150)
         self.assertFalse(ok)
@@ -86,6 +117,27 @@ class SurfTests(unittest.TestCase):
                       "surfSun(B,u,t+s.s+30).day===!s.day]})")
         self.assertTrue(all(all(x) for x in got), got)
 
+    def test_every_planet_and_moon(self):
+        self.assertEqual(self.js("Object.keys(SURF_SUN).length"), 29)
+        self.assertEqual(self.js("[SURF_SUN.Daymar.sys,SURF_SUN.Daymar.r,SURF_SUN.Daymar.h]"), ["stanton", 295, 2.48])
+
+    def test_no_sun_while_the_turn_is_unknown(self):
+        self.assertIsNone(self.js("surfSun(SURF_SUN.Daymar,[1,0,0],1798198422)"))
+        got = self.js("(()=>{surfTurns({Daymar:[40,1798198422],Nowhere:[1,2]});return surfSun(SURF_SUN.Daymar,[1,0,0],1798198422)})()")
+        self.assertIn(got["next"], ("sunrise", "sunset"))
+        self.assertIsNone(self.js("(()=>{surfTurns({Fuego:[40,1]});return surfSun(SURF_SUN.Fuego,[1,0,0],9)})()"))     # it stands still
+
+    def test_which_planet(self):
+        body = lambda *a: self.js("surfWhich(%s)" % ",".join(json.dumps(v) for v in a))       # noqa: E731
+        self.assertEqual(body("stanton", ["Stanton System", "Crusader", "Daymar", "Eager Flats"], None), "Daymar")
+        self.assertEqual(body("stanton", ["Stanton System"], "Hurston"), "Hurston")
+        self.assertIsNone(body("stanton", ["Stanton System"], "Nyx I"))         # a reading from another system
+        self.assertIsNone(body("stanton", [], None))
+        self.assertEqual(body("nyx", [], None), "Nyx I")                        # its markers come with the page
+
+    def test_error_in_words(self):
+        self.assertEqual(self.js("[.001,.0472,.344,1.24].map(surfErr)"), ["10 m", "50 m", "340 m", "1.2 km"])
+
     def test_bearings(self):
         got = self.js("[[0,0,1],[0,1,0],[0,-1,0],[0,0,-1]].map(v=>Math.round(surfTo(B,[1,0,0],surfUnit([v[0]+1,v[1],v[2]])).b))")
         self.assertEqual(got, [0, 90, 270, 180])
@@ -103,6 +155,7 @@ class SurfTests(unittest.TestCase):
         self.assertAlmostEqual(got["up"], 5.6, delta=.1)
         self.assertLess(self.js("surfTo(B,surfGround(B,{x:-704,y:-146,z:-703}).u,surfUnit([-704.2521,-146.1492,-703.6111])).km"), 1)
         self.assertIsNone(self.js("surfGround(B,{x:-49,y:100,z:-3})"))      # the region's line
+        self.assertAlmostEqual(self.js("surfGround(SURF_SUN.Daymar,{x:153.4123,y:-201.7741,z:149.0312})")["up"], -.7, delta=.5)
 
     def test_rings_and_the_way_back(self):
         self.assertEqual(self.js("surfRings(250)"), [50, 100, 150, 200])
@@ -133,7 +186,7 @@ class SurfTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_in_the_page(self):
         h = sc_slate.slate_html()
-        self.assertEqual(h.count('data-z="surf" hidden'), 2)
+        self.assertEqual(h.count('data-z="surf" hidden'), 1)     # NAV. MAIN has its own keys (sc_slate_main)
         self.assertEqual(h.count("function drawSurface("), 1)
         self.assertEqual(h.count("function surfOK("), 1)
         self.assertIn("surfBody(mapView)===localAnchor?'surf':'loc'", h)

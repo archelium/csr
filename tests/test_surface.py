@@ -72,7 +72,7 @@ class ScanTests(unittest.TestCase):
         self.assertEqual(s["stanton1"]["Rising Park"], [100, 200, 1000000, "science", True])
 
     def test_parser_version(self):
-        self.assertEqual(scan("")["_pv"], 31)
+        self.assertEqual(scan("")["_pv"], 32)
         self.assertEqual(scan("")["surface"], {})
 
     def test_build_merges_sessions(self):
@@ -81,7 +81,7 @@ class ScanTests(unittest.TestCase):
                                                               "_missions_payload", "cstep")]
         quiet += [(sc_stats.sc_tlm_stats, "load_index", lambda *x: {}),
                   (sc_stats.sc_tlm_stats, "attach", lambda sessions, idx: (sessions, []))]
-        with mock.patch.object(sc_stats, "_SURFACE", {}), mock.patch.object(sc_stats, "XP", mock.Mock()):
+        with mock.patch.object(sc_stats, "_SURFACE", {}):
             for t, n, v in quiet:
                 p = mock.patch.object(t, n, v)
                 p.start()
@@ -178,7 +178,8 @@ class PageTests(unittest.TestCase):
         self.assertIn("'sv'", self.html)
 
     def test_phone_clones_surface(self):
-        self.assertIn("surf:'#mapSurf'", self.html)
+        import sc_slate_main      # without WebGL MAIN shows NAV's own maps
+        self.assertIn("surf:'#mapSurf'", sc_slate_main.MAIN_JS)
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

@@ -1,7 +1,7 @@
 """Presses the player's own power keys in Star Citizen: the game has no telemetry command for power pips.
 
 Only the pip actions below, only while the game's window is in front, only when the player taps a key in Kestrel.
-Keys come from the game's defaults (5.0) and the player's actionmaps.xml. Off by default ("power_keys")."""
+Keys come from the game's defaults (5.0) and the player's actionmaps.xml. On by default, a switch in Settings ("power_keys")."""
 import ctypes
 import os
 import re

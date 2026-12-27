@@ -24,6 +24,7 @@ csr_icon.png
 CSR-data/
 # server names read off the join popup
 csr_shard_names.json
+csr_planet_turns.json
 # warning sounds made on the PC
 sounds/
 csr_config.json
@@ -73,9 +74,10 @@ desktop.ini
 # ---------------------------------------------------------------------------
 # KEPT (intentionally NOT ignored) so `build_exe.bat` bundles them and a fresh
 # clone builds an exe with data ready (delete-to-refetch still works):
-#   sc_ship_matrix.json   sc_item_names.json   sc_blueprints.json   sc_missions.json   sc_fonts_embed.css   csr.ico
+#   sc_ship_matrix.json   sc_item_names.json   sc_blueprints.json   sc_missions.json   csr.ico
 # ---------------------------------------------------------------------------
 /.claude/
 slate_last_ship.json
+slate_last_session.json
 slate_body_temps.json
 sc_updates.json

@@ -49,9 +49,18 @@ MISSION_RE = re.compile(r"MissionId\[([^\]]+)\].*?CompletionType\[([^\]]+)\]")
 JOIN_ADDR_RE = re.compile(r"<Join PU>.*?address\[([^\]]*)\](?:.*?port\[(\d+)\])?")
 SHARD_RE = re.compile(r"<Join PU>.*?shard\[([^\]]*)\]")
 SERVER_DROP_RE = re.compile(r"<Channel (?:Process )?Disconnect(?:ed|ion)> cause=(\d+)")
+LOADED_RE = re.compile(r"Loading screen for (\S+) : \S+ closed after ([\d.]+) seconds")
+MENU_MARK = "Requesting game mode Frontend_Main"
+MAX_EVENTS, MAX_LOADS, LOAD_HUNG_S = 60, 40, 900
 LEFT_CODES = {"30016", "30028"}       # you left, or were kicked for being idle
 SEEN_MISSION_RE = re.compile(r"(?:MissionId: \[|missionId \[|MissionId\[)([0-9a-f-]{36})\]")
 SEEN_MISSION_MARKS = ("CLocalMissionPhaseMarker::CreateMarker", 'Added notification "', "<EndMission>")
+# drawn right before the Accepted notice: the contract's class, who generated it, and where the objective
+# is. Metres from the centre of the body in its turning frame, or of a station's own zone.
+CONTRACT_MARK_RE = re.compile(
+    r"<CLocalMissionPhaseMarker::CreateMarker> .*?missionId \[([0-9a-f-]{36})\], generator name \[([^\]]*)\], "
+    r"contract \[([^\]]*)\].*?objectiveId \[([^\]]*)\](?:.*?position \[x: (\S+), y: (\S+), z: ([^\]\s]+)\])?")
+MAX_MARKED = 60
 NOTIF_MISSION_RE = re.compile(r"MissionId: \[([0-9a-f-]+)\], ObjectiveId: \[([^\]]*)\]")
 END_KIND = {"complete": "complete", "abandon": "abandoned", "fail": "failed", "failed": "failed"}
 # the item's id, third field of Attachment[...]: the same id on a new port means the item moved
@@ -204,6 +213,18 @@ def title_match(shared, name):
 QT_NONE = {"target": None, "id": None, "fuel": None, "surface": False, "from": None, "t": None}
 
 
+# attackers the game only has a code for. The first that fits
+_ATTACKERS = [(re.compile(p, re.I), n) for p, n in (
+    (r"^AIModule_.*OrbitalSentry", "Orbital Sentry"), (r"^AIModule_.*_PDC(_|$)", "Point Defense Turret"),
+    (r"^AIModule_.*SecurityNetwork", "Security Turret"), (r"^AIModule_", "Unmanned Turret"),
+    (r"^PU_Pilots?(\W|_|$)", "NPC Pilot"), (r"^addon_fueltank", "Exploding Fuel Tank"))]
+
+
+def attacker(name):
+    """A readable name for what destroyed a vehicle, players and ships as they are."""
+    return next((n for p, n in _ATTACKERS if p.search(name or "")), name)
+
+
 class LogState:
     """State built from Game.log lines fed in order."""
 
@@ -219,6 +240,7 @@ class LogState:
                     "surface": {}, "server": None, "joining": None,
                     "channels": []}
         self._nid = None
+        self._marked = {}         # mission id -> {"cls", "gen", "pos": {objective id: [x, y, z]}}
         self._share_mids = []     # missions of shares whose notice is still to come
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
@@ -228,7 +250,46 @@ class LogState:
         self._qt_code = None      # raw quantum target, to pair the route line with it
         self._shard = None        # server shard you last joined
         self._drop = None         # disconnect code since then, None when none was logged
+        self._phase = (None, None)    # "menu", "join", "in" or "quit", and since when
+        self._cut = None              # disconnect code since the last join or menu
+        self._end = None              # {"code", "t", "join": it never got onto the server} once you are off a server
+        self._visit = self._next = None     # your last time on a server, the one being joined
+        self._loads = []              # [[t, seconds]] of the joins in this log
         self._corpse = (None, False)  # (second of the current corpse burst, already counted as yours)
+
+    def _event(self, kind, name, t):
+        v = self._next or self._visit
+        if v and v["t1"] is None:
+            v["ev"].append({"t": t, "k": kind, "n": name})
+            del v["ev"][:-MAX_EVENTS]
+            if kind in v["n"]:
+                v["n"][kind] += 1
+
+    def _off(self, t, phase):
+        """Off the server: the menu comes up or the game quits."""
+        was, self._phase = self._phase[0], (phase, t)
+        if was in ("in", "join"):
+            self._end = {"code": self._cut, "t": t, "join": was == "join"}
+            v = self._visit
+            if was == "in" and v and v["t1"] is None:
+                v.update(t1=t, code=self._cut)
+        self._next = self._cut = None
+
+    def _play(self, line, t):
+        """Menu, join, on a server, from the lines every log has."""
+        if MENU_MARK in line:
+            self._off(t, "menu")
+        elif "<SystemQuit>" in line:
+            self._off(t, "quit")
+        elif "Loading screen for " in line:
+            m = LOADED_RE.search(line)
+            if not m or m.group(1) == "Frontend_Main":
+                return
+            self._phase, self._end, self._cut = ("in", t), None, None
+            if self._next:                      # none for Arena Commander and Star Marine
+                self._visit, self._next = self._next, None
+                if float(m.group(2)) <= LOAD_HUNG_S:
+                    self._loads = (self._loads + [[t, float(m.group(2))]])[-MAX_LOADS:]
 
     def _joined(self, line, t=None):
         """A server join. Any but the first one drops the open contracts, unless a lost
@@ -241,6 +302,11 @@ class LogState:
                 if c["status"] == "active":
                     c["status"] = "dropped"
         self._shard, self._drop = shard, None
+        if self._visit and self._visit["t1"] is None:       # from one server straight to the next
+            self._visit.update(t1=t, code=self._cut)
+        self._phase, self._cut, self._end = ("join", t), None, None
+        self._next = {"shard": shard, "t0": t, "t1": None, "code": None, "ev": [],
+                      "n": {"done": 0, "kill": 0, "death": 0, "bp": 0}}
         a = JOIN_ADDR_RE.search(line)
         self._st["server"] = {"shard": shard, "addr": a.group(1) if a else None,
                               "port": a.group(2) if a else None, "t": t}
@@ -248,6 +314,33 @@ class LogState:
     def _qt_new(self, code, t):
         self._qt_code = code
         return dict(QT_NONE, target=self._place_name(code) or code, id=code, t=t)
+
+    def _mark(self, line):
+        m = CONTRACT_MARK_RE.search(line)
+        if not m:
+            return
+        mid, gen, cls, oid, *pos = m.groups()
+        rec = self._marked.pop(mid, None) or {"pos": {}}
+        rec.update(gen=gen, cls=cls)
+        try:
+            rec["pos"][oid] = [round(float(v), 1) for v in pos]
+        except (TypeError, ValueError):
+            pass
+        self._marked[mid] = rec
+        while len(self._marked) > MAX_MARKED:
+            del self._marked[next(iter(self._marked))]
+
+    def missions(self):
+        """{"contracts": [...]} like state(), each contract also with cls and gen, each objective with
+        its id and, where the game drew a marker, pos. marks has every marker of the contract, also
+        of objectives the HUD hasn't announced. For sc_plan, Kestrel's state stays as it is."""
+        out = []
+        for c in self._st["contracts"]:
+            rec = self._marked.get(c.get("mid")) or {"pos": {}}
+            objs = [dict(o, pos=rec["pos"].get(o.get("id"))) for o in c["objectives"]]
+            out.append(dict(c, objectives=objs, drops=[dict(d) for d in c["drops"]],
+                            cls=rec.get("cls"), gen=rec.get("gen"), marks=dict(rec["pos"])))
+        return {"contracts": out}
 
     def state(self):
         s = self._st
@@ -267,6 +360,9 @@ class LogState:
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
                 "channels": list(s["channels"]),
+                "play": {"phase": self._phase[0], "t": self._phase[1], "end": dict(self._end) if self._end else None,
+                         "visit": dict(self._visit, ev=[dict(e) for e in self._visit["ev"]], n=dict(self._visit["n"]))
+                         if self._visit else None, "loads": [list(x) for x in self._loads]},
                 "surface": {g: {k: list(v) for k, v in pts.items()} for g, pts in s["surface"].items()}}
 
     def feed(self, line, t=None):
@@ -275,6 +371,9 @@ class LogState:
         s = self._st
         if "EALobbyQuit>" in line:      # leaving the menu's lobby: the region list and the join popup are next
             s["joining"] = t
+        if MENU_MARK in line or "<SystemQuit>" in line or "Loading screen for " in line:
+            self._play(line, t)
+            return
         if "<Join PU>" in line:
             s["joining"], s["channels"] = None, []
             self._joined(line, t)
@@ -282,17 +381,21 @@ class LogState:
         if "cause=" in line and "remoteAddr=<local>" not in line:
             m = SERVER_DROP_RE.search(line)
             if m:
-                self._drop = m.group(1)
+                self._drop = self._cut = m.group(1)
         if any(c["status"] == "dropped" for c in s["contracts"]) and any(k in line for k in SEEN_MISSION_MARKS):
             m = SEEN_MISSION_RE.search(line)
             for c in s["contracts"] if m else ():
                 if c["status"] == "dropped" and c.get("mid") == m.group(1):
                     c["status"] = "active"          # the game still has it
+        if "CLocalMissionPhaseMarker::CreateMarker" in line:
+            self._mark(line)
+            return
         if "Received Blueprint:" in line:
             m = BLUEPRINT_RE.search(line)
             if m and (m.group(2), m.group(1)) not in self._bp_seen:
                 self._bp_seen.add((m.group(2), m.group(1)))
                 s["blueprints"] += 1
+                self._event("bp", m.group(1), t)
         if SPAWN_MARK in line:
             if t is not None and s["dead_at"] is not None and 0 <= t - s["dead_at"] <= RESCUE_S:
                 s["injuries"] = {}
@@ -325,9 +428,11 @@ class LogState:
             m = VKILL_RE.search(line)
             if m:
                 s["kills"].append({"t": t, "cls": m.group(2), "level": int(m.group(6)),
-                                   "reason": m.group(4), "killer": m.group(7),
+                                   "reason": m.group(4), "killer": attacker(m.group(7)), "npc": attacker(m.group(7)) != m.group(7),
                                    "by_me": s["me"] is not None and m.group(7) == s["me"],
                                    "mine": s["me_id"] is not None and m.group(3) == s["me_id"]})
+                if s["kills"][-1]["by_me"]:
+                    self._event("kill", m.group(2), t)
                 del s["kills"][:-MAX_KILLS]
             return
         if "<MissionShared>" in line:
@@ -342,6 +447,7 @@ class LogState:
             m = ACTOR_KILL_RE.search(line)
             if m and s["me"] is not None and m.group(1) == s["me"]:
                 s["deaths"].append({"t": t, "killer": m.group(3), "zone": m.group(2)})
+                self._event("death", None, t)
                 del s["deaths"][:-MAX_DEATHS]
             return
         if "<RequestLocationInventory>" in line:
@@ -414,6 +520,8 @@ class LogState:
                 hit = next((c for c in reversed(s["contracts"]) if c.get("mid") == m.group(1)), None)
                 if hit and hit["status"] == "active":
                     hit["status"] = END_KIND.get(m.group(2).strip().lower(), "ended")
+                    if hit["status"] in ("complete", "failed"):
+                        self._event("done" if hit["status"] == "complete" else "failed", hit["name"], t)
                     if hit["status"] == "complete":       # 5.0 sends no Objective Complete for the last step
                         for o in hit["objectives"]:
                             if o.get("state") == "active":
@@ -453,6 +561,7 @@ class LogState:
             self._corpse = (sec, True)
             s["injuries"] = {}
             s["deaths"].append({"t": t, "killer": None, "zone": None})
+            self._event("death", None, t)
             del s["deaths"][:-MAX_DEATHS]
 
     def _attach(self, port, cls, idm):
@@ -657,6 +766,8 @@ class LogState:
             by_mid = next((c for c in reversed(s["contracts"]) if real_mid(mid) and c.get("mid") == mid), None)
             hit = by_mid or next((c for c in reversed(s["contracts"]) if c["name"] == name), None)
             if hit and status != "active":
+                if hit["status"] != status:
+                    self._event("done" if status == "complete" else "failed", name, t)
                 hit["status"] = status
             elif status == "active" and by_mid and by_mid["status"] == "active":
                 pass        # 5.0 re-announces open contracts after a respawn: same mission, keep it
@@ -718,6 +829,18 @@ class LiveTail:
         with self._lock:
             return self._state.state()
 
+    def missions(self):
+        with self._lock:
+            return self._state.missions()
+
+
+    def written(self):
+        """When the followed log was last written, None without one."""
+        try:
+            return os.path.getmtime(self._path)
+        except (OSError, TypeError):
+            return None
+
 
 _TAIL = {"tail": None, "thread": None}
 _TAIL_LOCK = threading.Lock()
@@ -728,6 +851,23 @@ def share_ages(log, now=None):
         if "up" in a:
             a["age"] = {k: None if a.get(f) is None else round(now - a[f], 2) for k, f in (("added", "t"), ("up", "up"), ("gone", "gone"))}
     return log
+
+
+def get_missions():
+    """LogState.missions() of the running tail, no contracts before get_state() started it."""
+    tail = _TAIL["tail"]
+    return tail.missions() if tail else {"contracts": []}
+
+
+def following():
+    """Has a Game.log been read already?"""
+    tail = _TAIL["tail"]
+    return bool(tail and tail._path)
+
+
+def last_written():
+    tail = _TAIL["tail"]
+    return tail.written() if tail else None
 
 
 POLL_S = .4         # a shared contract can be answered for 5 s, Kestrel counts them down

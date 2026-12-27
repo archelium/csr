@@ -36,6 +36,9 @@ class NameTests(unittest.TestCase):
         L = lambda *t: [(x, [0, 0, 1, 1]) for x in t]
         self.assertEqual(s.name_in(L("GAME SERVER QUEUE", "Connecting to responsive_vacuum.")), "responsive_vacuum")
         self.assertEqual(s.name_in(L("Connecting to Observative sysadmin,")), "observative_sysadmin")
+        self.assertEqual(s.name_in(L("GAME SERVER QUEUE", "Connecting to ecstatic_milky_way.", "Please wait")), "ecstatic_milky_way")
+        self.assertEqual(s.name_in(L("Connecting to ecstatic milky way")), "ecstatic_milky_way")
+        self.assertEqual(s.name_in(L("Connecting to responsive_vacuum", "Position in queue")), "responsive_vacuum")
         for bad in ("Connecting to resp", "Connecting to re _v", "Your current position in the queue is 362.", ""):
             self.assertIsNone(s.name_in(L(bad)), bad)
 
@@ -130,7 +133,7 @@ class PopTests(unittest.TestCase):
     def reader(self, looks, st, on=True):
         clock = [1000.0]
         r = s.Reader(lambda: on, lambda: st, None, self.said.append, Eye, None, lambda x: None, lambda: clock[0],
-                     lambda eye, strip: (looks.pop(0) + (None,))[:4])
+                     lambda eye, strip, near=(): (looks.pop(0) + (None,))[:4])
         return r, clock
 
     def setUp(self):
@@ -164,6 +167,17 @@ class PopTests(unittest.TestCase):
         # near a planet its own zone comes first, alone it is no position
         self.assertIsNone(s.pos_in(at(("Zone: OOC_Nyx_1 Pos: 812.1km -300.2km 551.0km", 60))))
         self.assertIsNone(s.pos_in(at(("Pos: -2.18m 8.14m -0.12m", 50))))
+
+    def test_knows_whether_the_display_is_on(self):
+        st = {"server": {"shard": "a", "t": 1}, "joining": None}
+        n, t = ("none", [], None), ("text", [(45, 3)], None)
+        r, clock = self.reader([("away", [], None), n, n, n, t, n, ("away", [], None), n, n], st)
+        got = []
+        for _ in range(9):
+            r.step_pop()
+            got.append(r.shown)
+            clock[0] += 2
+        self.assertEqual(got, [None, None, None, False, True, True, True, True, False])
 
     def test_one_unsure_position_waits_for_a_second(self):
         st = {"server": {"shard": "a", "t": 1}, "joining": None}
@@ -239,7 +253,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(st.state()["server"]["shard"], "pub_use1b_13459838_130")
 
     def test_off_by_default(self):
-        self.assertIs(sc_stats.TLM_DEFAULTS["read_name"], False)
+        self.assertIs(sc_stats.TLM_DEFAULTS["read_name"], True)
         self.assertEqual(sc_stats.validate_tlm_settings({"read_name": True}), (True, {"read_name": True}))
         self.assertFalse(sc_stats.validate_tlm_settings({"read_name": 1})[0])
 

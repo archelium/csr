@@ -336,6 +336,22 @@ class ValidationTests(unittest.TestCase):
 
 
 class ChannelNowTests(_TmpDir):
+    def test_last_log_when_csr_starts_after_the_game(self):
+        """2026-12-27: Kestrel's last session was empty, the game had been closed for 20 minutes."""
+        dirs = {}
+        for label, age in (("LIVE", 1200), ("PTU", 90000)):
+            dirs[label] = os.path.join(self.tmp, label)
+            os.makedirs(dirs[label])
+            log = os.path.join(dirs[label], "Game.log")
+            open(log, "w").close()
+            os.utime(log, (time.time() - age,) * 2)
+        with mock.patch.object(sc_stats, "_CHANNEL_DIRS", dirs):
+            self.assertIsNone(sc_stats.tlm_channel_now())
+            with mock.patch.object(sc_stats.sc_livelog, "following", lambda: False):
+                self.assertEqual(sc_stats._slate_log_path(), os.path.join(dirs["LIVE"], "Game.log"))
+            with mock.patch.object(sc_stats.sc_livelog, "following", lambda: True):
+                self.assertIsNone(sc_stats._slate_log_path())
+
     def test_tlm_channel_now(self):
         old, new = os.path.join(self.tmp, "LIVE"), os.path.join(self.tmp, "PTU")
         for d in (old, new):
@@ -385,14 +401,14 @@ class RouteTests(unittest.TestCase):
         state = {"seen": 0.0}
         seen = lambda: state.__setitem__("seen", time.time())  # noqa: E731
         with mock.patch.object(sc_stats.sc_livelog, "get_state", lambda *a, **k: {"place": None}),                 mock.patch.object(sc_stats, "_SLATE_LAST", {"loaded": True, "data": None, "saved": 0}), \
-                mock.patch.object(sc_stats, "_SURFACE", {}):
+                mock.patch.object(sc_stats, "_SURFACE", {}), mock.patch.object(sc_stats, "_OFF", mock.Mock(step=lambda *a: None)):
             body = sc_stats.tlm_api_get("/api/telemetry/live", lambda: {"state": "live", "x": float("nan")},
                                         lambda: {"status": 1}, seen)
         body = json.loads(body)
         self.assertEqual(body.pop("surface")["grids"], {})
         self.assertEqual(sorted(body.pop("pips")), ["last", "on", "preset", "presets"])
-        self.assertEqual(body, {"state": "live", "x": None, "names": {}, "log": {"place": None},
-                                "afk": None, "app": sc_stats.CSR_VERSION, "gear": {}, "lastShip": None, "bodyTemp": None, "seatShip": None})
+        self.assertEqual(body, {"state": "live", "x": None, "names": {}, "turns": {}, "log": {"place": None}, "route": None,
+                                "afk": None, "app": sc_stats.CSR_VERSION, "gear": {}, "lastShip": None, "bodyTemp": None, "seatShip": None, "off": None})
         self.assertGreater(state["seen"], time.time() - 5)
         state["seen"] = 0.0
         body = sc_stats.tlm_api_get("/api/telemetry/status", lambda: {}, lambda: {"status": 1}, seen)

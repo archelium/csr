@@ -26,8 +26,6 @@ class SoundFileTests(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.dir, True)
-        sc_sound._NO_VOICE.clear()
-        self.addCleanup(sc_sound._NO_VOICE.clear)
 
     def secs(self, path):
         with wave.open(path) as w:
@@ -36,27 +34,33 @@ class SoundFileTests(unittest.TestCase):
 
     def test_every_cue_is_packed_and_shorter_than_its_repeat(self):
         lens = dict(re.findall(r"(\w+): ([\d.]+)", re.search(r"SND_LEN = \{([^}]+)\}", sc_slate_snd.SND_MODEL_JS).group(1)))
-        say = lambda text, path: sc_sound.tone(300, 300, 0.7)
         for cue in sc_sound.CUES:
-            p = sc_sound.cue_file(cue, self.dir, say)
+            p = sc_sound.cue_file(cue, self.dir)
             self.assertTrue(p.endswith("%s-%s.wav" % (cue, sc_sound.VERSION)), p)
-            self.assertLess(self.secs(p), float(lens["warn" if cue.startswith("w_") else cue]))
-            self.assertEqual(sc_sound.cue_file(cue, self.dir, say), p)
+            self.assertLess(self.secs(p), float(lens["warn" if cue.startswith("w_") else "crit" if cue.startswith("c_") else cue]))
+            self.assertEqual(sc_sound.cue_file(cue, self.dir), p)
 
     def test_without_the_pack_plain_tones(self):
         with mock.patch.object(sc_sound, "PACK", "nope.bin"):
             p = sc_sound.cue_file("misl", self.dir)
+            for cue in sc_sound.CUES:
+                self.assertGreater(self.secs(sc_sound.cue_file(cue, self.dir)), .1)
         self.assertTrue(p.endswith("misl-tone.wav"))
         self.assertTrue(sc_sound.cue_file("misl", self.dir).endswith("misl-%s.wav" % sc_sound.VERSION))
 
-    def test_pull_up_is_the_whoop_and_the_pcs_own_voice(self):
-        say = mock.Mock(return_value=sc_sound.tone(300, 300, 0.5))
-        a = sc_sound.cue_file("pull", self.dir, say)
-        self.assertAlmostEqual(self.secs(a), 0.74 + 0.5 + 0.05, 2)
-        self.assertEqual(sc_sound.cue_file("pull", self.dir, say), a)
-        say.assert_called_once()
-        self.assertEqual(say.call_args[0][0], "Pull up!")
-        self.assertTrue(sc_sound.cue_file("sink", self.dir, lambda *x: None).endswith("sink-tone.wav"))
+    def test_three_levels_without_clipping(self):
+        rms = {}
+        for cue in sc_sound.CUES:
+            with wave.open(sc_sound.cue_file(cue, self.dir)) as w:
+                a = array.array("h", w.readframes(10 ** 7))
+            self.assertLess(max(map(abs, a)), 32000, cue)
+            n = sc_sound.RATE // 5
+            rms[cue] = max(sum(v * v for v in a[i:i + n]) for i in range(0, len(a) - n, n))
+        self.assertGreater(min(rms["pull"], rms["w_power"]), max(rms["ready"], rms["share"], rms["party"]))
+
+    def test_the_page_loads_every_cue(self):
+        page = re.search(r"SND_CUES=\[([^\]]+)\]", sc_slate_snd.SND_JS).group(1)
+        self.assertEqual(sorted(re.findall(r"'(\w+)'", page)), sorted(sc_sound.CUES))
 
     def test_unknown_cue(self):
         for bad in ("../x", "pull.wav", "", None):
@@ -108,18 +112,46 @@ console.log(JSON.stringify([
  run([...rep({misl:true},35),...rep({misl:true,pull:true},2)]),
  run([...rep({ready:true},30),...rep({},20),...rep({ready:true},14)]),
  run([...rep({ready:true,sink:true},3),...rep({ready:true},20)]),
- run(rep({mode:'ground',misl:true,ready:true,crit:['o2']},9)), run(rep({mode:'ground',pull:true},2)), run(rep({mode:'off',pull:true},9))]))"""
+ run(rep({mode:'ground',misl:true,ready:true,crit:['o2']},9)), run(rep({mode:'ground',pull:true},2)), run(rep({mode:'off',pull:true},9)),
+ run(rep({misl:true,crit:['hull','o2']},80)), run([...rep({misl:true},40),...rep({},30),...rep({misl:true},3),...rep({},120),...rep({misl:true},3)]),
+ run([...rep({gear:true},30),...rep({},20),...rep({gear:true},5),...rep({},110),...rep({gear:true,mode:'ground'},3)]),
+ run(rep({warn:'w_hull',crit:['hull']},5).concat(rep({crit:['hull']},30))), run(rep({arr:7,ready:true},26)), run(rep({arr:7,mode:'ground'},5)),
+ run(rep({misl:true,shields:3,crit:['hull']},90)), run(rep({shields:3,mode:'ground'},5))]))"""
         r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [
-            [[0, "sink"], [20, "pull"], [35, "pull"], [40, "stop"]],
+            [[0, "sink"], [20, "pull"], [36, "pull"], [40, "stop"]],
             [[0, "sink"], [35, "sink"]],
-            [[0, "alarm"], [32, "alarm"]],
-            [[0, "pull"], [3, "stop"], [4, "alarm"]],
-            [[0, "misl"], [33, "misl"], [35, "pull"]],
-            [[0, "ready"], [24, "ready"], [30, "stop"], [50, "ready"]],
-            [[0, "sink"], [12, "ready"]],
-            [], [[0, "pull"]], []])
+            [[0, "c_hull"], [32, "c_hull"]],
+            [[0, "pull"], [3, "stop"], [4, "c_o2"]],
+            [[0, "misl"], [33, "misl2"], [35, "pull"]],
+            [[0, "ready"], [50, "ready"]],
+            [[0, "sink"], [15, "ready"]],
+            [], [[0, "pull"]], [],
+            [[0, "misl"], [33, "c_hull"], [54, "c_o2"], [76, "misl2"]],
+            [[0, "misl"], [33, "misl2"], [70, "misl2"], [193, "misl"]],
+            [[0, "gear"], [165, "gear"]],
+            [[0, "w_hull"], [5, "stop"]], [[0, "arrive"], [24, "ready"]], [],
+            [[0, "misl"], [33, "c_hull"], [54, "shields"], [79, "misl2"]], []])
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_shields_down_once_and_only_in_a_fight(self):
+        js = "const module={exports:{}};" + sc_slate_snd.SND_MODEL_JS + """
+const run=q=>{const A={};return q.map(([v,f],k)=>sndShields(A,v,f,k*6))};
+console.log(JSON.stringify([run([[100,1],[40,1],[0,1],[0,1],[10,1],[0,1],[25,1],[0,1]]),run([[100,0],[0,0]]),run([[0,1],[0,1]]),run([[100,1],[null,1],[0,1]])]))"""
+        r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        n = None
+        self.assertEqual(json.loads(r.stdout), [[n, n, 12, n, n, n, n, 42], [n, n], [n, n], [n, n, n]])
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_arrival_but_not_a_drop_out(self):
+        js = "const module={exports:{}};" + sc_slate_snd.SND_MODEL_JS + """
+const fly=(ds,after)=>{const A={};ds.forEach((d,k)=>sndArr(A,{state:'traveling',dist:d},k));return [0,3,6].map(x=>sndArr(A,after,ds.length+x))};
+console.log(JSON.stringify([fly([1000,500,5],{state:'off'}),fly([1000,500,5],null),fly([1000,500],{state:'off'}),fly([null],null),[sndArr({},{state:'aligning'},1)]]))"""
+        r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [[3, 3, None], [3, 3, None], [None] * 3, [None] * 3, [None]])
 
 
 if __name__ == "__main__":

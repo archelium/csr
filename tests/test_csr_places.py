@@ -1,0 +1,288 @@
+"""Mission Plan and Places: the place list, where you were, the plan with places and order set by hand, the endpoints' data."""
+import gzip
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from datetime import datetime
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_csr_data  # noqa: E402
+import sc_csr_pages  # noqa: E402
+import sc_csr_placedata as D  # noqa: E402
+import sc_csr_places as P  # noqa: E402
+import sc_csr_steel  # noqa: E402
+import sc_plan  # noqa: E402
+import sc_poi_data as poi  # noqa: E402
+import sc_poi_pics  # noqa: E402
+import sc_slate_surf  # noqa: E402
+import sc_stats  # noqa: E402
+
+R = 1e6
+MID = "%08d-1111-4111-8111-111111111111"
+
+
+def on(lon, lat=0):
+    a, b = math.radians(lon), math.radians(lat)
+    return [R * math.cos(b) * math.cos(a), R * math.cos(b) * math.sin(a), R * math.sin(b)]
+
+
+def small():
+    row = lambda name, pos, area="": [name, "facility", "Lab", *pos, area, ""]
+    return sc_plan.Catalog({"Nyx I": {"sys": "nyx", "r": 1000, "code": "nyx1"}, "Bloom": {"sys": "pyro", "r": 200, "code": "pyro3"}},
+                           {"Nyx I": [row("Start Lab", on(0)), row("One Q1QQ11", on(10), "Ridge"), row("Two", on(20)), row("Three", on(30))],
+                            "Bloom": [row("Moon Base", [2e5, 0, 0])]},
+                           {"nyx": [["Levski", "city", "Landing Zone", 9e9, 0, 0, "", ""]]})
+
+
+def mission(n, *objs):
+    return {"id": MID % n, "title": f"Job {n}", "objectives": [
+        {"id": f"{role}_{k}", "text": text, "state": "active", "optional": False, "role": role, "place": place, "why": "" if place else "none"}
+        for k, (role, text, place) in enumerate(objs)]}
+
+
+class PlaceList(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cat = sc_plan.load_catalog()
+        cls.d = json.loads(gzip.decompress(D.places_gz()[1]))
+
+    def test_every_place_is_in_it(self):
+        self.assertEqual(len(self.d["p"]), sum(map(len, [*poi.PLACES.values(), *poi.SPACE.values()])))
+        for i in (0, 1500, 2500, 4000, len(self.d["p"]) - 1):
+            r, p = self.d["p"][i], self.cat.rows[i]
+            self.assertEqual(r[3:6], [round(v) for v in p["xyz"]])
+            self.assertEqual(self.d["f"].get(str(i), r[0]), p["name"])
+            self.assertEqual(self.d["b"][r[1]][0] if r[1] >= 0 else None, p["body"])
+            self.assertEqual(self.d["s"][self.d["b"][r[1]][1] if r[1] >= 0 else -1 - r[1]][0], p["sys"])
+            self.assertEqual(self.d["t"][r[2]], [p["type"], p["group"]])
+            self.assertEqual((self.d["a"][r[6]], self.d["g"][r[7]]), (p["area"], p["region"]))
+
+    def test_names_have_no_site_code_the_marker_name_keeps_it(self):
+        i = next(i for i, p in enumerate(self.cat.rows) if p["name"] == "Covalex Center T4UC27")
+        self.assertEqual((self.d["p"][i][0], self.d["f"][str(i)]), ("Covalex Center", "Covalex Center T4UC27"))
+
+    def test_sent_once(self):
+        code, body, _, head = D.places_answer()
+        self.assertEqual((code, head["Content-Encoding"]), (200, "gzip"))
+        self.assertLess(len(body), 120_000)
+        code, body, _, _ = D.places_answer(head["ETag"])
+        self.assertEqual((code, body), (304, b""))
+
+    def test_not_in_the_page(self):
+        self.assertNotIn("Covalex Center", P.PLACES_JS)
+
+    def test_picture_keys(self):
+        self.assertEqual(D.pic_key("stanton", "Aberdeen"), ("own", "Aberdeen"))
+        self.assertEqual(D.pic_key("nyx", "Pyro Gateway", "Gateway"), ("own", "nyx|Pyro Gateway"))
+        self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement"), ("similar", "Settlement|nyx"))
+        self.assertEqual(D.pic_key("nyx", "Moraine Base", "Outlaw Depot"), ("similar", "Moraine Base"))
+        self.assertEqual(D.pic_key("nyx", "Meteorite", "Meteorite"), ("", ""))
+        known = {*sc_poi_pics.WIKI, *sc_poi_pics.EXACT, *sc_poi_pics.TYPES, *(s for s, _ in sc_poi_pics.SERIES)}
+        self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
+
+    def test_turn_is_the_one_kestrel_uses(self):
+        src = json.loads(re.search(r"const SURF_SUN = (\{.*?\});", sc_slate_surf.SURF_MODEL_JS).group(1))
+        self.assertEqual({k: src["Nyx I"][k] for k in ("c", "h", "a0", "t0")}, D.TURN["Nyx I"])
+
+
+class Seen(unittest.TestCase):
+    def test_names_of_the_log_find_the_game_files(self):
+        cat = sc_plan.load_catalog()
+        at = lambda *a: (lambda i: cat.rows[i]["name"] if i is not None else None)(D.match(cat, *a))
+        self.assertEqual((at("Checkmate Station", "Pyro"), at("GrimHEX", "Stanton"), at("Nyx Gateway (Stanton)")), ("Checkmate", "Grim HEX", "Nyx Gateway"))
+        self.assertEqual((at("Cave"), at("Nowhere"), at(None), at("Nyx Gateway")), (None, None, None, None))
+
+    def test_a_session_counts_once_per_place(self):
+        cat, core = small(), mock.Mock()
+        core.place_name = lambda code, patch=None: {"L": ("Levski", "Nyx", "City"), "T": ("Two", "Unknown", "Other")}.get(code, ("Elsewhere", "Nyx", "Other"))
+        ses = [{"places": ["L", "L", "X"], "start": datetime(2026, 5, 2)}, {"places": ["L", "T"], "start": datetime(2026, 5, 1)}, {"start": None}]
+        self.assertEqual(D.seen(core, ses, cat), {5: [2, "2026-05-01", "2026-05-02"], 2: [1, "2026-05-01", "2026-05-01"]})
+
+
+class Plan(unittest.TestCase):
+    def setUp(self):
+        self.cat = small()
+        self.at = {p["name"]: p for p in self.cat.rows}
+        self.key = {n: D.key_of(p) for n, p in self.at.items()}
+
+    def plan(self, ms, store=None, start="Start Lab"):
+        return D.plan(ms, start and self.at[start], store, self.cat)
+
+    def test_order_course_and_sums(self):
+        a = self.at
+        got = self.plan([mission(1, ("other", "Go", a["Three"])), mission(2, ("pickup", "Collect Tin from Two", a["Two"]), ("deliver", "Deliver Tin to One", a["One Q1QQ11"]))])
+        self.assertEqual([(s["name"], s["course"]) for s in got["stops"]], [("Two", 90), ("Three", 90), ("One", 270)])
+        self.assertEqual([round(s["leg"]) for s in got["stops"]], [349, 174, 349])
+        self.assertEqual(got["stops"][2]["waits"], ["Stop 1"])
+        self.assertEqual(got["stops"][2]["before"], [got["stops"][0]["id"]])
+        self.assertEqual((got["stops"][0]["ll"], got["stops"][0]["up"]), ([0, 20], 0))
+        self.assertEqual((got["start"]["name"], got["route"], got["manual"]), ("Start Lab", 2, False))
+        self.assertEqual([n for n, _ in got["asked"]["seq"]], [2, 1, 3])
+        json.dumps(got)
+
+    def test_accepted_order_that_delivers_first_has_no_length(self):
+        a = self.at
+        got = self.plan([mission(1, ("deliver", "Deliver Tin to One", a["One Q1QQ11"]), ("pickup", "Collect Tin from Two", a["Two"]))])
+        self.assertIsNone(got["asked"])
+        self.assertEqual([s["name"] for s in got["stops"]], ["Two", "One"])
+
+    def test_own_order_kept_and_new_stops_fitted_in(self):
+        a, k = self.at, self.key
+        ms = [mission(1, ("other", "", a["One Q1QQ11"])), mission(2, ("other", "", a["Three"]))]
+        got = self.plan(ms, {"order": [k["Three"], k["One Q1QQ11"]]})
+        self.assertEqual(([s["name"] for s in got["stops"]], got["manual"]), (["Three", "One"], True))
+        self.assertGreater(got["km"], got["short"])
+        got = self.plan(ms + [mission(3, ("other", "", a["Two"]))], {"order": [k["Three"], k["One Q1QQ11"]]})
+        self.assertEqual([s["name"] for s in got["stops"]], ["Two", "Three", "One"])       # on the way there
+        self.assertFalse(self.plan(ms, {"order": [k["One Q1QQ11"], k["Three"]]})["manual"])       # that is the shortest
+
+    def test_own_order_never_delivers_before_the_pickup(self):
+        a, k = self.at, self.key
+        ms = [mission(1, ("pickup", "Collect Tin from Two", a["Two"]), ("deliver", "Deliver Tin to One", a["One Q1QQ11"]))]
+        got = self.plan(ms, {"order": [k["One Q1QQ11"], k["Two"]]})
+        self.assertEqual(([s["name"] for s in got["stops"]], got["manual"]), (["Two", "One"], False))
+
+    def test_place_set_by_hand(self):
+        ms = [mission(1, ("other", "Reach Beacon", None)), mission(2), mission(3)]
+        got = self.plan(ms, {"set": {MID % 1: self.key["Two"], MID % 2: self.key["Levski"]}})
+        self.assertEqual((got["placed"], [m["title"] for m in got["open"]]), (2, ["Job 3"]))
+        self.assertEqual((got["stops"][0]["tasks"], got["stops"][0]["set"]), (["Reach Beacon"], [MID % 1]))
+        self.assertEqual((got["other"][0]["name"], got["other"][0]["tasks"]), ("Levski", ["Job 2"]))
+        self.assertIsNone(ms[0]["objectives"][0]["place"])
+        found = [mission(1, ("other", "Reach Beacon", self.at["Three"]))]          # the game's own marker wins
+        self.assertEqual(self.plan(found, {"set": {MID % 1: self.key["Two"]}})["stops"][0]["name"], "Three")
+
+    def test_own_places_and_other_bodies(self):
+        got = self.plan([mission(1, ("pickup", "Collect Tin from Levski", self.at["Levski"]), ("deliver", "Deliver Tin to Two", self.at["Two"]))],
+                        {"own": [self.key["Two"], self.key["Moon Base"], "nyx|Nyx I|Gone|1|2|3"]})
+        self.assertEqual((got["stops"][0]["own"], got["stops"][0]["tasks"], got["stops"][0]["waits"]), (True, ["Deliver Tin", "Added by You"], ["Levski"]))
+        self.assertEqual([(s["name"], s["body"]) for s in got["other"]], [("Levski", None), ("Moon Base", "Bloom")])
+
+    def test_empty_and_without_catalog(self):
+        self.assertEqual((self.plan([])["stops"], self.plan([])["n"]), ([], 0))
+        with mock.patch.object(sc_csr_data, "catalog", return_value=None):
+            self.assertEqual(D.plan([mission(1)])["open"][0]["title"], "Job 1")
+
+    def test_your_position_has_to_be_fresh(self):
+        g = {"x": R / 1000, "y": 0, "z": 0, "t": 1000, "id": "s", "body": "Nyx I"}
+        at = lambda server, now, **k: D.here(mock.Mock(ground=dict(g, **k)), server, self.cat, now)       # noqa: E731
+        self.assertLess(math.dist(at({"shard": "s"}, 1005)["xyz"], [R, 0, 0]), 1)
+        self.assertIsNone(at({"shard": "s"}, 1000 + D.HERE_S))
+        self.assertIsNone(at({"shard": "other"}, 1005))
+        self.assertIsNone(at(None, 1005, body="Nowhere"))
+        self.assertIsNone(D.here(mock.Mock(ground=None), None, self.cat, 1005))
+
+
+class Store(unittest.TestCase):
+    TS = "<2026-12-24T20:00:00.000Z> "
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.cat = small()
+        for p in (mock.patch.object(sc_stats, "_APP_DIR", self.dir.name), mock.patch.object(sc_csr_data, "catalog", return_value=self.cat),
+                  mock.patch.object(D, "places_gz", return_value=("rev", b"")), mock.patch.dict(sc_stats._CHANNEL_DIRS, {"LIVE": self.dir.name}, clear=True),
+                  mock.patch.object(sc_stats, "_SHARD_READER", None), mock.patch.dict(D._REPLAY, at=None), mock.patch.dict(D._SENT, clear=True)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.log = {"contracts": [{"mid": MID % 1, "name": "Haul", "status": "active", "objectives": [{"id": "x", "text": "Go to Two", "state": "active"}]},
+                                  {"mid": MID % 2, "name": "Lost", "status": "active", "objectives": []}]}
+
+    def now(self, live=True):
+        return D.current(sc_stats, live, {"place": "Start Lab"}, self.log)
+
+    def act(self, **b):
+        return D.act(sc_stats, b, self.now)
+
+    def test_last_known_plan_after_the_game(self):
+        self.assertTrue(self.now()["live"])
+        got = self.now(False)
+        self.assertEqual((got["live"], got["n"], [s["name"] for s in got["stops"]], got["start"]["name"]), (False, 2, ["Two"], "Start Lab"))
+        self.assertGreater(got["at"], 0)
+
+    def test_last_known_plan_from_the_log_when_no_page_was_open(self):
+        with open(os.path.join(self.dir.name, "Game.log"), "w", encoding="utf-8") as fh:
+            fh.write(self.TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted:  Haul: " [1] to queue. New queue size: 1, MissionId: [{MID % 1}], ObjectiveId: [] [T]\n')
+            fh.write(self.TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "New Objective: Go to Two: " [1] to queue. New queue size: 1, MissionId: [{MID % 1}], ObjectiveId: [x] [T]\n')
+        got = self.now(False)
+        self.assertEqual((got["n"], [s["name"] for s in got["stops"]]), (1, ["Two"]))
+        self.assertEqual(self.now(False)["n"], 1)
+
+    def test_nothing_known(self):
+        got = self.now(False)
+        self.assertEqual((got["n"], got["stops"], got["at"]), (0, [], None))
+
+    def test_changes(self):
+        self.assertEqual([m["title"] for m in self.now()["open"]], ["Lost"])
+        got = self.act(do="set", mission=MID % 2, i=3, rev="rev")
+        self.assertEqual(([s["name"] for s in got["plan"]["stops"]], got["plan"]["open"]), (["Two", "Three"], []))
+        got = self.act(do="order", ids=[s["id"] for s in reversed(got["plan"]["stops"])])
+        self.assertTrue(got["plan"]["manual"])
+        self.assertFalse(self.act(do="shortest")["plan"]["manual"])
+        self.assertEqual(len(self.act(do="add", i=1, rev="rev")["plan"]["stops"]), 3)
+        self.assertEqual(len(self.act(do="remove", id=D.key_of(self.cat.rows[1]))["plan"]["stops"]), 2)
+        self.assertEqual(len(self.act(do="unset", mission=MID % 2)["plan"]["open"]), 1)
+
+    def test_refused(self):
+        for bad in ({"do": "set", "mission": MID % 2, "i": 3, "rev": "old"}, {"do": "add", "i": 99, "rev": "rev"}, {"do": "add", "i": True, "rev": "rev"},
+                    {"do": "set", "mission": "n0", "i": 1, "rev": "rev"}, {"do": "order", "ids": "x"}, {"do": "nothing"}, {}):
+            got = D.act(sc_stats, bad, self.now)
+            self.assertFalse(got["ok"], bad)
+            self.assertTrue(got["error"].endswith("."))
+        self.assertFalse(D.act(sc_stats, [], self.now)["ok"])
+
+    def test_route_for_kestrel(self):
+        self.assertIsNone(D.for_kestrel(sc_stats))
+        self.act(do="add", i=5, rev="rev")
+        self.act(do="kestrel")
+        got = D.for_kestrel(sc_stats)
+        self.assertEqual([(s["name"], s["body"], s["task"]) for s in got["stops"]], [("Two", "Nyx I", "Go to Two"), ("Levski", None, "Added by You")])
+        self.assertEqual((got["stops"][0]["ll"], got["stops"][1]["ll"]), ([0, 20], None))
+        self.assertEqual(self.now()["sent"]["ids"], [D.key_of(self.cat.rows[2]), D.key_of(self.cat.rows[5])])
+        self.act(do="kestrel", i=1, rev="rev")
+        self.assertEqual([(s["name"], s["marker"]) for s in D.for_kestrel(sc_stats)["stops"]], [("One", "One Q1QQ11")])
+        self.act(do="kestrel_off")
+        self.assertIsNone(D.for_kestrel(sc_stats))
+
+    def test_button_waits_for_kestrel(self):
+        import sc_slate
+        with mock.patch.object(sc_slate, "SHOWS_ROUTE", True, create=True):
+            self.assertTrue(self.now()["kestrel"])
+        with mock.patch.object(sc_slate, "SHOWS_ROUTE", False, create=True):
+            self.assertFalse(self.now()["kestrel"])
+
+
+class Markup(unittest.TestCase):
+    def test_colors_only_in_the_tokens(self):
+        rules = re.sub(r"--[\w-]+:[^;}]+", "", P.PLACES_CSS)
+        self.assertIsNone(re.search(r"#[0-9a-f]{3,8}\b(?!.*\{)|rgba?\(", re.sub(r"/\*.*?\*/", "", rules)))
+        self.assertIsNone(re.search(r"'#[0-9a-f]{3,8}'|rgba?\(", P.PLACES_JS))
+
+    def test_styles_keep_to_their_own_classes(self):
+        css = re.sub(r"/\*.*?\*/", "", P.PLACES_CSS, flags=re.S)
+        for sel in re.findall(r"(?:^|\})\s*([^{}@]+)\{", css):
+            for one in re.split(r",(?![^(]*\))", sel):
+                self.assertRegex(one.strip(), r"^(?::root\[data-theme=\"light\"\] )?\.s-", one)
+
+    def test_in_the_menu_not_in_a_saved_copy(self):
+        self.assertIn("location.protocol==='file:'?{}:{plan:{title:'Mission Plan'", sc_stats.HTML_TEMPLATE)
+
+    @unittest.skipUnless(shutil.which("node"), "no node")
+    def test_script_parses(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "p.js")
+            with open(f, "w", encoding="utf-8") as fh:
+                fh.write(sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + P.PLACES_JS)
+            r = subprocess.run(["node", "--check", f], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[:800])
+
+
+if __name__ == "__main__":
+    unittest.main()

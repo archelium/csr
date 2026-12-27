@@ -8,10 +8,10 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-nine 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
-re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
+re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
 
 ### Added
 - **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
@@ -29,15 +29,22 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   - **Warning sounds** on the tablet or the PC, with a volume.
   - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
     FLIGHT READY.
-  - **Power pips (experimental),** off by default. Bars and presets for weapons, thrusters and shields, sent with your own
+  - **Power pips (beta).** Bars and presets for weapons, thrusters and shields, sent with your own
     power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
+  - **Off a server** MAIN shows where the game is: Game Closed, No Telemetry, Main Menu, Joining or Connection Lost with
+    its cause. The Kestrel emblem turns on the pad, with your last session, last ship and last contract around it. While
+    joining the ring fills up to your usual load time, next to the new server's name, region, server FPS and ping. It
+    turns amber when a join takes longer. Three seconds after you spawn the normal page is back.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
+  - **Your ship in 3D** on MAIN, with the map around it, shields, hull and failed parts. Gear and doors move with the game.
+    Drag to turn it, also from below. A double tap brings the view back.
+  - **SURFACE and SYSTEM maps** of Stanton, Pyro and Nyx on MAIN. Tap a place on Nyx I for a route to it.
   - **SURFACE map of Nyx I** with your position, 640 named markers and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
-  - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
+  - **Read off the screen (beta):** server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
     20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
     ripples from the side taking damage, hull % tints the ship, gear and wings move with
@@ -132,6 +139,58 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.30] — 2026-12-27
+
+### Added
+- **New look.** Steel and copper, softer text, a light theme to match. Every page, Settings, alerts, updates, the
+  progress window and the setup are in it.
+- **Pictures everywhere.** Ships, items, places and factions show one next to their name.
+- **Injuries on a figure.** Combat, Injuries marks each body part by how often it was hurt. Treatments stand next to it.
+- **Orgs show more.** Type, commitment, activities and history from the org's RSI page, after the next profile update.
+- **Crashes have plain names.** Memory Error, Graphics Driver Crash, Out of Memory. The raw code is in the copied report.
+- **What's Next.** Your next blueprint and its contract, the missions you accepted with their stops, the rep you need.
+- **Mission Plan.** The stops of your accepted missions in the shortest order, with course, distance and what waits for a pickup.
+  Set a place where the game gives none, add your own, change the order. After the game the last known plan stays.
+- **Places.** 4,449 places in Stanton, Pyro and Nyx. Search, filter by body and type, a globe to turn and zoom, distances
+  from any place, how often you were there.
+- **Planet Surfaces.** The globes in CSR and Kestrel show the real surface of 26 planets and moons, from the game's height and climate
+  maps. ArcCorp, Crusader and Pyro V stay plain. Downloaded when needed.
+- **Reputation.** Every faction with your standing, what each standing opens, the contracts that pay most. Enter your
+  real rep and CSR counts from there.
+- **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
+- **Blueprints redone.** Track a blueprint and see its path. A contract gives 1 to 3 new blueprints per run.
+- **Your exact position on every planet and moon (beta).** Kestrel's SURFACE map shows you and the named places around you
+  in Stanton, Pyro and Nyx. Read to the metre off `r_displayinfo 4`, it was a kilometre and Nyx I only.
+- **Position from /showlocation,** off by default. Type it in the game's chat, CSR picks it up from the clipboard. On a
+  planet CSR needs one look at `r_displayinfo 4` there first. Nyx I works right away.
+- **The map moves on with your ship** after an exact reading and shows how far off it may be.
+- **Sunrise and sunset** on every planet and moon CSR has read once.
+- **Kestrel's ship carries the guns you have mounted.** They follow when you swap them. 199 guns on all ships with gun mounts.
+- **A page for when you're not on a server.** With the game closed, in the menu or joining, Kestrel shows a turning emblem,
+  your last session and your last ship. While you join it shows the server and how long loading usually takes.
+- **Missing turrets are back** on the Vanguard, Retaliator, Star Runner, Cutlass Steel and older Constellations. The F8C has its own model.
+
+### Changed
+- **Power pips and screen reading are on by default,** both still beta. Turn them off in **Settings > Kestrel**.
+- **Kestrel reminds you** to enter `r_displayinfo 4` while the display is off.
+- **More contracts count for rep.** Refuels and hauls from before 5.0 that CSR didn't know now count with the lowest amount their faction paid.
+- **Folding guns and missile racks move on Kestrel's ship.** Guns fold in when their power is switched off, missile racks come out in missile mode, on the M80, Hurricane and others.
+- **CSR.exe is 13 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
+  **Settings > Online Data > Download All** gets everything at once, about 250 MB. The switch beside it turns downloads off.
+- **A shared contract is hard to miss now.** A soft chord, a voice saying "Contract shared", then the chord again. It ends when you accept.
+  Party invites and party launches have a sound and voice of their own.
+- **Warning sounds redone,** softer and in one warm voice. A critical alert says "Hull critical", "Oxygen low" or "Helmet required".
+  A missile lock is called out once, then only a quiet pulse. MASTER WARNING has a new alarm that carries on small speakers.
+  Loudness has three levels: act now, look, for information.
+- **New sounds:** "Landing gear" when you settle low without it, "Shields down" in a fight, and "Arrival" at the end of a quantum jump.
+- **Missions and blueprints for 5.0.** 2,491 contracts and 1,709 blueprints, straight from the game files. Ranks use the new 5.0 steps,
+  Contractor needs 750 rep now instead of 2,200. The ranks you earned from 4.8 to 4.10 carry over to them.
+
+### Fixed
+- **Take-offs** counted every time you took the pilot seat. They come from real flights now, since November 2026.
+- **"Standing Floors" are called Minimum Rep.**
+- **Hermes and 135c had the wrong 3D model.** The Hermes was only an engine, the 135c a 300i.
 
 ## [2.0.0-beta.29] — 2026-12-27
 

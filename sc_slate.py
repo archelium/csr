@@ -23,6 +23,8 @@ import sc_slate_wide
 import sc_slate_warn
 import sc_slate_snd
 import sc_slate_wake
+import sc_slate_steel
+import sc_live_files
 
 
 SLATE_MODEL_JS = r"""
@@ -214,36 +216,18 @@ if (typeof module !== 'undefined') module.exports = {slateModel, annunciatorLeve
 """
 
 SLATE_CSS = r"""
-.shipstate{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 2px}
 :root{--bg:#050d12;--panel:rgba(6,20,26,.78);--line:#1f4c5e;--c:#5bd1e6;--c2:#2c9fb5;--txt:#bfeaf3;--dim:#6fb8c8;--mute:#3f6b78;--a:#ffb347;--r:#ff5468;--g:#5be69a;--hi:#eafcff}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.3 "Bahnschrift","Segoe UI",system-ui,sans-serif;overflow:hidden}
 body{background:radial-gradient(120% 80% at 50% 0%,#0d2a36 0%,#050d12 65%)}
-
 svg.ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
 svg.ic.sm{width:14px;height:14px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .cut{clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
-
 /* ---------- shell ---------- */
 #app{position:fixed;inset:0;display:grid;grid-template-columns:76px 1fr 300px;grid-template-rows:auto 1fr;gap:0 10px;padding:10px 12px 12px}
 #app.phone{inset:0 auto 0 50%;width:390px;transform:translateX(-50%);border-left:1px solid var(--line);border-right:1px solid var(--line)}
-.threat{grid-column:1/4;display:flex;align-items:center;gap:10px;height:30px;padding:0 12px;margin-bottom:10px;font-size:12px;letter-spacing:.08em;color:var(--dim);border:1px solid var(--line);background:rgba(6,20,26,.6)}
-.threat .chip{padding:2px 7px;font-weight:700;letter-spacing:.06em}
-.threat.hot{color:#ffd0d5;border-color:#7a1d26;background:linear-gradient(90deg,rgba(255,84,104,.38),rgba(255,84,104,.06))}
 .chip.r{background:var(--r);color:#fff;box-shadow:0 0 10px var(--r)}.chip.a{background:var(--a);color:#000}.chip.c{border:1px solid var(--line);color:var(--dim)}
-.threat .sep{color:var(--mute)}
-.threat .clock{margin-left:auto;color:var(--dim)}
-
-
-
-
-/* bezel */
-.bezel{display:flex;flex-direction:column;gap:8px}
-.osb{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 2px 8px;font-size:10px;letter-spacing:.12em;color:var(--c);background:linear-gradient(#123744,#0a2129);border:1px solid #2b6b80}
-.osb.on{background:linear-gradient(var(--c),var(--c2));color:#03141a;font-weight:700;box-shadow:0 0 14px rgba(91,209,230,.6)}
-.osb .bdg{position:absolute;top:3px;right:4px;background:var(--a);color:#000;font-size:9px;font-weight:700;padding:0 4px}
-
 /* main page */
 main{position:relative;overflow:auto;min-height:0}
 .page{display:none;height:100%}.page.on{display:flex;flex-direction:column;gap:10px}
@@ -253,67 +237,28 @@ main{position:relative;overflow:auto;min-height:0}
 .big{font-size:40px;font-weight:600;color:var(--hi);line-height:1}
 .unit{font-size:11px;color:var(--dim);letter-spacing:.04em}
 .mute{color:var(--mute)}
-
 /* annunciators */
 .ann{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
 .ann div{font-size:10px;text-align:center;padding:5px 0;border:1px solid #1e4452;color:var(--mute);background:#071a22;letter-spacing:.06em}
 .ann .ok{color:var(--g);border-color:#1d5a3b}.ann .min{color:#03141a;background:var(--a);border-color:var(--a)}
 .ann .maj{color:#fff;background:var(--r);border-color:var(--r);box-shadow:0 0 8px var(--r)}
-
 /* ship page grid */
-
-#page-ship .defense svg{max-height:min(46vh,420px)!important;height:auto}
-#page-ship .deck .btn{min-height:clamp(62px,10vh,96px)}
-#page-ship .deck svg.ic{width:24px;height:24px}
-#page-ship .pips{height:clamp(96px,30vh,260px)}
-
-
-.threat .clock{margin-right:0}
-
-
-#app.phone #page-ship .defense svg,#app.portrait #page-ship .defense svg{max-height:30vh!important}
-#app.phone #page-ship .deck .btn,#app.portrait #page-ship .deck .btn{min-height:58px}
 #app.phone,#app.portrait{padding-top:8px}
 #app{padding-top:8px}
 /* summary row on MAIN */
-.sumrow{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;flex:none}
-.sumrow .panel{padding:8px 12px}
-.sumrow .title{font-size:15px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sumrow .line{font-size:12px;color:var(--txt);margin-top:3px;display:flex;align-items:center;gap:6px}
 .mini{display:grid;grid-template-columns:auto 1fr auto;gap:4px 8px;align-items:center;font-size:10px;letter-spacing:.08em;color:var(--dim)}
 .mini .bar{height:6px}.mini b{color:var(--hi);font-weight:600;font-size:11px;letter-spacing:0}
 .injury{display:inline-block;margin-top:5px;font-size:10px;padding:2px 6px;border:1px solid var(--a);color:var(--a);letter-spacing:.06em}
 .zoneU{color:var(--a)}.zoneA{color:var(--g)}
-#page-ship .pwr .pips{height:clamp(80px,22vh,200px)}
-
 /* on foot */
 #app .foot{display:none}
 #app.onfoot .seat{display:none}
 #app.onfoot .foot{display:grid}
-
-
-
-
 .emotes{grid-template-columns:repeat(6,1fr);gap:8px}
-#app.phone .sumrow,#app.portrait .sumrow{grid-template-columns:1fr}
-
 #app.phone .emotes,#app.portrait .emotes{grid-template-columns:repeat(3,1fr)}
-
-
 /* ======== TABLET + MAP-FIRST MAIN ======== */
-body.tabletmode{background:#02070a}
-#app.tablet{inset:auto;left:50%;top:50%;width:var(--lw,1180px);height:var(--lh,820px);transform:translate(-50%,-50%) scale(var(--s,1));transform-origin:center;border:10px solid #0b1418;border-radius:28px;box-shadow:0 0 0 2px #1a2b32,0 20px 80px #000;padding:12px 14px 14px}
-
-#app.tablet{grid-template-columns:72px 1fr 250px}
-#app.tablet.feedpage{grid-template-columns:72px 1fr}
-#app.tablet.portrait{grid-template-columns:1fr}
-#page-ship.on{gap:8px}
-.hero{display:grid;grid-template-columns:1.9fr 1fr;gap:10px;flex:1;min-height:0}
 .mapp .ph .r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.mapp .ph .r:has(button){overflow:visible}
 .dist{min-width:132px;padding:5px 8px}.dr{font-size:11px}
-
-
-
 .mapp{display:flex;flex-direction:column;min-height:0;padding:8px 10px}
 .mapp .ph{margin-bottom:4px}
 .sysbtns{display:flex;gap:2px}
@@ -336,20 +281,6 @@ body.tabletmode{background:#02070a}
 .mapwrap .dist{overflow:hidden}
 .dr{display:flex;align-items:center;gap:7px;font-size:12px;padding:1px 0}.dr b{margin-left:auto;color:var(--hi);font-weight:600}
 .sw{width:8px;height:8px;border-radius:50%}
-.sidecol{display:flex;flex-direction:column;gap:10px;min-height:0}
-#app .sidecol.foot{display:none}#app.onfoot .sidecol.foot{display:flex}
-.sidecol .defense{flex:1;min-height:0;display:flex;flex-direction:column}
-.sidecol .defense svg{flex:1;min-height:0;max-height:230px!important}
-
-.fbars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px}
-.fbars .kv{margin:6px 0 3px}
-
-
-
-
-.sumrow{grid-template-columns:1.2fr 1fr}
-#app.onfoot .sumrow{grid-template-columns:1.2fr 1fr}
-#page-ship .deck .btn{min-height:68px}
 /* rings */
 .rings{display:grid;gap:8px}
 .rings.small{grid-template-columns:repeat(4,1fr)}
@@ -365,42 +296,15 @@ body.tabletmode{background:#02070a}
 .pulse{animation:beat 1s infinite}
 @keyframes beat{0%,100%{transform:scale(1)}15%{transform:scale(1.12)}}
 /* portrait tablet */
-#app.portrait .hero{grid-template-columns:1fr;grid-template-rows:minmax(300px,1.2fr) auto}
-#app.portrait .sidecol.seat{display:grid;grid-template-columns:1.1fr 1fr}
-#app.onfoot.portrait .sidecol.seat{display:none}
-#app.portrait .sidecol .defense svg{max-height:170px!important}
-#app.portrait .sumrow{grid-template-columns:1.2fr 1fr}
 #app.portrait .deck{grid-template-columns:repeat(6,1fr)}
 #app.portrait .rings.big{grid-template-columns:repeat(4,1fr)}
-#app.tablet.portrait .rail{grid-row:2;margin-bottom:8px}
-#app.tablet.portrait .rail .needbox{display:block}
-#app.tablet.portrait .rail .need{display:inline-flex;width:calc(33.3% - 6px);margin-right:6px;vertical-align:top}
-#app.tablet.portrait .rail .need:nth-child(n+4){display:inline-flex}
 /* damage strip + combat damage panel */
 .ann{display:flex!important;flex-wrap:wrap;gap:4px}
 .ann>div{padding:5px 10px!important;letter-spacing:.08em}
 .ann .dmg i{font-style:normal;opacity:.85;font-size:9px;margin-left:4px}
-.ann .okall{flex:1;text-align:left!important}
-.ann .offall{color:var(--mute);border:1px dashed var(--line)!important;background:none!important}
-.dmgp{display:none}
-.mapp.fight .dmgp{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;overflow:auto}
 .mapp.fight .mapwrap{display:none}
 .mapp.fight{border-color:#7a1d26;box-shadow:inset 0 0 20px rgba(255,84,104,.12)}
 .mapbtn{font-size:10px;letter-spacing:.12em;padding:3px 10px;border:1px solid var(--c2);color:var(--c);background:#0b2330}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* paper doll */
 .youtop{display:grid;grid-template-columns:1.7fr 1fr;gap:10px}
 .dollgrid{display:grid;grid-template-columns:1fr 150px 1fr;gap:12px;align-items:center}
@@ -455,227 +359,49 @@ body.tabletmode{background:#02070a}
 #app.phone .youside .rings.big{grid-template-columns:repeat(4,1fr)!important;gap:8px 4px}
 #app.phone .youside .ring svg.g{width:50px!important;height:50px!important}
 /* loadout */
-.loadcard .lrow,.loadfull .lrow{display:flex;align-items:center;gap:8px;padding:4px 0;font-size:12px;border-bottom:1px solid rgba(31,76,94,.35)}
-.loadcard .lrow .unit{margin-left:auto}
-
 .lsec .lh{font-size:9px;letter-spacing:.16em;color:var(--dim);margin-bottom:4px}
 .lk{width:72px;flex:none;font-size:10px;letter-spacing:.08em;color:var(--dim)}
-
-#app.onfoot:not(.portrait) .sidecol.foot{overflow:auto}
-#app.portrait.onfoot .sidecol.foot .loadcard{grid-column:1/3}
-
 /* ======== PHONE ======== */
-.phmain,.phonly{display:none!important}
 #app.phone{inset:auto!important;left:50%!important;top:50%!important;width:var(--pw)!important;height:var(--ph)!important;transform:translate(-50%,-50%) scale(var(--s,1))!important;
   border:9px solid #0b1418;border-radius:34px;box-shadow:0 0 0 2px #1a2b32,0 20px 80px #000;padding:10px 8px 8px!important;
   grid-template-columns:1fr!important;grid-template-rows:auto 1fr auto!important;gap:6px!important}
-#app.phone .threat{grid-column:1!important;height:26px;font-size:10px;margin:0;padding:0 8px}
-#app.phone .threat .clock,#app.phone .threat .long{display:none}
-#app.phone .rail{display:none!important}
 #app.phone main{grid-row:2!important;overflow-y:auto;overflow-x:hidden}
-#app.phone .bezel{grid-row:3!important;display:grid!important;grid-template-columns:repeat(5,1fr)!important;gap:4px;margin:0!important}
-#app.phone .bezel .osb[data-p="sys"],#app.phone .bezel .osb[data-p="ppl"],#app.phone .bezel .osb[data-p="you"]{display:none}
-#app.phone .phonly{display:flex!important}
-#app.phone .osb{padding:6px 0 4px;font-size:8px;gap:2px}
-#app.phone .osb svg.ic{width:18px;height:18px}
-#app.phone #page-ship.on>*:not(.phmain){display:none!important}
-#app.phone .phmain{display:flex!important;flex-direction:column;gap:6px}
-#moreSheet{position:absolute;left:8px;right:8px;bottom:62px;z-index:20;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#06141a;border:1px solid var(--c2)}
 .phglance{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);padding:8px 10px}
-.phspd{display:flex;flex-direction:column}.phspd .big{font-size:40px}.phalt{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.phalt b{font-size:20px;color:var(--hi);font-weight:600}
-.phdef{display:flex;align-items:center;gap:6px}
-.msh{width:96px;height:96px}
-.phdv{display:grid;grid-template-columns:minmax(4.2ch,auto) auto;gap:0 6px;align-items:baseline;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}.phdv>span:nth-child(odd){text-align:right}
-.phdv .unit{font-size:9px;letter-spacing:.12em}
-.phlights{display:flex;flex-wrap:wrap;gap:4px}
 .pl{font-size:9px;letter-spacing:.08em;padding:3px 6px;border:1px solid var(--line)}
 .pl.min{background:var(--a);color:#000;border-color:var(--a)}.pl.maj{background:var(--r);color:#fff;border-color:var(--r)}.pl.ok{color:var(--g);border-color:#1d5a3b}
-.phrow{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);padding:9px 10px;font-size:12px;color:var(--txt)}
-.phrow b{color:var(--hi)}.phrow.wait{border-left:3px solid var(--a);background:rgba(255,179,71,.08);color:#ffe2b8}.phrow.dim{opacity:.7;border-style:dashed}
-.phbar{flex:1;height:5px;background:#0f2a33;position:relative;min-width:40px}.phbar i{position:absolute;inset:0 auto 0 0;background:var(--c)}
-.phdmg{flex:1;min-height:80px;background:var(--panel);border:1px solid #ff5a6a55;display:flex;flex-direction:column;gap:6px;padding:8px;overflow:auto}
-.phdh{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.12em;color:#ff8a94}
-.phdr{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;text-align:left;background:#0a1418;border:1px solid var(--line);border-left:3px solid #ffb347;padding:7px 9px;color:inherit;font:inherit;cursor:pointer}
-.phdr.maj{border-left-color:#ff5a6a;background:#1a0b0e}
-.phdn{font-size:13px;font-weight:600;letter-spacing:.06em}.phdr.maj .phdn{color:#ff8a94}.phdr.min .phdn{color:#ffb347}
-.phdd{font-size:12px;color:var(--dim)}
-.phdr .phbar{grid-column:1/-1;width:100%}.phdr.maj .phbar i{background:#ff5a6a}.phdr.min .phbar i{background:#ffb347}
-.phdok{font-size:11px;color:#5be69a;margin-top:auto}
-#phmain.tight .phlights,#phmain.tight .phdok{display:none}
-#phmain.tight .phdmg{gap:4px;padding:6px}
-#phmain.tight .phdr{grid-template-columns:auto 1fr 56px;padding:4px 8px;gap:2px 8px}
-#phmain.tight .phdr{position:relative}#phmain.tight .phdr::after{content:"";position:absolute;inset:-6px -1px}
-#phmain.tight .phdr .phbar{grid-column:auto;width:56px}
-#phmain.tight .dguns.ph{padding:4px 8px}#phmain.tight .dguns.ph .dgship{display:none}
-.phback{position:absolute;bottom:6px;right:6px;z-index:2}
 .phmap{height:150px;background:var(--panel);border:1px solid var(--line);position:relative}
 .phmap svg{position:absolute;inset:0;width:100%;height:100%}
 #app.phone .phmap{display:flex;flex-direction:column}
 .phsvg{position:relative;flex:1;min-height:0}
 .phmhead{display:flex;gap:2px;align-items:center;padding:4px;border-bottom:1px solid var(--line)}
-.phmsys{margin-left:auto;margin-right:6px;font-size:9px;letter-spacing:.14em;color:var(--dim)}
-#phmain.mapbig>:not(.phmap){display:none!important}#phmain.mapbig>.phmap{flex:1}
-#phmain.mapbig .phsvg{flex:none;aspect-ratio:440/420}
-.phdist{flex:1;min-height:0;overflow:auto;padding:6px 10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:3px}
-.phdist .dr{font-size:13px}.phdist .dzone{margin-top:auto}
 .phmhead button{font-size:9px;letter-spacing:.12em;padding:3px 7px;min-height:28px;border:1px solid var(--line);color:var(--dim);background:rgba(5,13,18,.85);font-family:inherit;cursor:pointer}
 .phmhead button.on{background:#123744;color:var(--c);border-color:var(--c2)}
-.phdeck{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-#app.phone .phdeck .btn{min-height:62px;font-size:9px}
 .phglance.foot{grid-template-columns:1fr auto}
-
-
-
-#app.phone.phshort .msh{width:76px;height:76px}
-#app.phone.phshort .phspd .big{font-size:32px}
-#app.phone.phtall .phdeck .btn{min-height:70px}
-#app.phone #bezel{grid-template-columns:repeat(5,1fr)!important}
-#app.phone #page-ship.on{height:100%}
-#app.phone .phmain{flex:1;min-height:100%}
-#app.phone .phmain>.phdeck:first-of-type{margin-top:auto}
 #app.phone .phmap{flex:1;min-height:80px}
 #app.phone.phshort .phmap{min-height:70px}
-
 /* ship zones */
-#shipg .zband.zmin{fill:rgba(255,179,71,.45)!important;stroke:none!important}#shipg .zband.zmaj{fill:rgba(255,84,104,.5)!important;stroke:none!important}
-#shipg .zmin{stroke:#ffb347!important;stroke-width:2.6!important;filter:drop-shadow(0 0 4px #ffb347)}
-#shipg .zmaj{stroke:#ff5468!important;stroke-width:3!important;filter:drop-shadow(0 0 5px #ff5468);animation:zp .9s infinite alternate}
 @keyframes zp{to{opacity:.55}}
-#shipg.hitflash{animation:hit 1.6s infinite}
 @keyframes hit{0%,8%{filter:drop-shadow(0 0 10px #ff5468)}20%,100%{filter:none}}
 #ann [data-a]{cursor:pointer}
 .sys.ping{animation:spg 1.6s}
 @keyframes spg{0%,40%{box-shadow:0 0 0 2px #5bd1e6,0 0 18px #5bd1e6}}
-.shiplegend{display:flex;justify-content:center;gap:10px;font-size:9px;letter-spacing:.08em;color:var(--dim);margin-top:2px}
-.shiplegend i{display:inline-block;width:8px;height:8px;margin-right:4px;vertical-align:-1px}
 /* seat states */
-.hero>*,.sumrow>*,.sidecol>*{min-width:0}
-#app.onfoot .hero{grid-template-columns:1.25fr 1fr}
 #app.onfoot .rings.big .ring svg.g{width:62px;height:62px}
 #app.onfoot .rings.big{gap:10px 4px}
-.lastship .ph .r{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
-.lastship .ls{grid-template-columns:auto 1fr repeat(4,auto)!important;gap:2px 10px}
-.lastship .lsname{min-width:0}.lastship .lsname .unit{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 main{overflow-x:hidden}
-.figwrap.big{flex-direction:column;align-items:center;text-align:center}
-.figwrap.big .figtxt{max-width:84px;font-size:11px}
-.lastship .lsname .title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#app .gunneronly,#app .evaonly{display:none}
-#app.gunner .gunneronly{display:block}
 #app.gunner .pilotonly{display:none}
-.krow.mine .kn b,.krow.mine .kst{color:#ff5468}.krow.mine{box-shadow:inset 3px 0 0 #ff5468}#cLog .mine,#cLog .mine b{color:#ff5468}em.mine,#cLog .mine em{color:#ff5468;font-style:normal;font-weight:700}
-.gflt{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 10px;margin:2px 0 8px;padding-bottom:6px;border-bottom:1px solid #163a48}.gflt .kv b{font-size:15px}.gflt .kv.q{grid-column:1/-1;color:#b58cff}
-#app.eva .evaonly{display:flex}
+.krow.mine .kn b,.krow.mine .kst{color:#ff5468}.krow.mine{box-shadow:inset 3px 0 0 #ff5468}em.mine{color:#ff5468;font-style:normal;font-weight:700}
 #app.onfoot .ann{display:none}
-#app.morph main{animation:morph .45s}
 @keyframes morph{0%{opacity:.25;filter:blur(2px)}100%{opacity:1;filter:none}}
-.lastship{opacity:.78;border-style:dashed}
-.lastship .ls{display:grid;grid-template-columns:auto 1fr repeat(4,auto);gap:4px 14px;align-items:center}
-
-.lsv{display:flex;flex-direction:column;align-items:center}.lsv b{font-size:15px;color:var(--txt)}
-.o2hero{gap:16px;align-items:center;border-color:var(--a)!important;background:rgba(255,179,71,.06)!important}
-.o2big{font-size:44px;font-weight:700;color:var(--a);line-height:1}
-.o2left{font-size:13px;color:#ffe2b8;margin-top:2px}.o2left b{color:#fff}
-#app.eva .lastship .ph .r::after{content:" · EVA"}
-#app.portrait .lastship .ls{grid-template-columns:auto 1fr repeat(2,auto)}
-/* defense v2 */
-.defense .defrow{flex:1;min-height:0;display:flex;align-items:stretch}
-#app:not(.onfoot) .hero{grid-template-columns:1.6fr 1fr}
-#app.portrait .hero,#app.portrait.onfoot .hero{grid-template-columns:1fr!important;grid-template-rows:minmax(260px,1fr) auto}
-#app.portrait .sidecol.seat{display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
-#app.portrait.onfoot .sidecol.seat{display:none}
-#app.portrait .sidecol.foot{display:none}
-#app.portrait.onfoot .sidecol.foot{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#app.portrait.onfoot .sidecol.foot .lastship{grid-column:1/3}
-#app.portrait.eva .sidecol.foot .lastship{grid-column:1/2}#app.portrait.eva .sidecol.foot .o2hero{grid-column:2/3;grid-row:1}
-#app.portrait.onfoot .sidecol.foot>.panel:last-child{grid-column:1/3}
-#app.portrait .defense .defrow{min-height:220px}
-#app.tablet.portrait .deck.emotes{grid-template-columns:repeat(6,1fr)!important}
-
-
-
-
-
-
-.shipbig{width:100%;height:100%;min-height:0}
-.sidecol .defense svg.shipbig{max-height:none!important}
 /* power chips */
-.dguns{padding:7px 9px;background:#0a1418;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
-.dgl{display:flex;align-items:baseline;gap:6px;font-size:12px;flex-wrap:wrap}.dgl .dgn{font-size:13px;font-weight:600;letter-spacing:.06em;color:var(--hi)}.dgl b{color:var(--g);font-weight:600}
-.dgl .dgu{color:var(--mute)}.dgl .dgx{margin-left:auto}
 .gdots{display:flex;gap:5px}.gdots i{width:16px;height:8px;border:1px solid var(--line);background:#0f2a33}
 .gdots i.rdy{background:var(--g);border-color:var(--g);box-shadow:0 0 5px rgba(91,230,154,.5)}
 .gdots i.chg{background:#ffb347;border-color:#ffb347}
 .gdots i.off{background:none;border-style:dashed}
-.gdots i.nog{opacity:.45}
-.dguns.ph{padding:6px 8px}.dguns.ph .dgx{display:none}
-.dguns{text-align:left;align-items:stretch}.dguns .dgl,.dguns .gdots{justify-content:flex-start}
-.shiplegend span{white-space:nowrap}.shiplegend{column-gap:6px}
-#gunmarks .gm{stroke-width:1.2}
-#gunmarks .gm.rdy{fill:#5be69a;stroke:#5be69a}
-#gunmarks .gm.chg{fill:#ffb347;stroke:#ffb347}
-#gunmarks .gm.under{stroke-dasharray:2 1.5}
-#gunmarks .gm.off{fill:#06121a;stroke:#7a8a96;stroke-dasharray:2 1.5}
-.shiplegend i.lg{border-radius:0;width:7px;height:7px}.shiplegend i.lg.rdy{background:#5be69a}.shiplegend i.lg.chg{background:#ffb347}.shiplegend i.lg.off{background:none;border:1px dashed #7a8a96}
-#gunmarks .tm circle{stroke-width:1.4}
-#gunmarks .tm.crew circle{fill:#06121a;stroke:#7a8a96}
-#gunmarks .tm.rdy circle{fill:#5be69a;stroke:#5be69a}#gunmarks .tm.chg circle{fill:#ffb347;stroke:#ffb347}#gunmarks .tm.off circle{fill:#06121a;stroke:#7a8a96;stroke-dasharray:2 1.5}
-#gunmarks .tm .tmr{fill:none!important;stroke:#5bd1e6!important;stroke-dasharray:none!important}
-.shiplegend .lgb{display:none}body.bigship .shiplegend .lgb{display:inline-flex}body.bigship .shiplegend .lgs{display:none}
-.shiplegend i.lg.tme{border-radius:50%;background:#5be69a;box-shadow:0 0 0 2px #06121a,0 0 0 3px #5bd1e6}.shiplegend i.lg.tcr{border-radius:50%;background:none;border:1px solid #7a8a96}
-.dgl.dgship{margin-top:2px}
 #wlist .row.tgrp{color:var(--dim)}#wlist .row.tgrp.me{color:var(--hi)}#wlist .row.sub{padding-left:18px}
 /* compact combat damage card */
-.mapp.fight .dmgp{gap:5px;overflow:hidden}
-
-
-
-
-
-
-
-
-.dguns{padding:5px 8px;gap:3px}.dgl{align-items:center}.dgl .gdots{display:inline-flex;gap:3px}.gdots i{width:12px;height:7px}
-
-
-#app:not(.portrait):not(.phone) .mapp.fight .dmgp{gap:8px}
-
-
-
-
-
-#app:not(.portrait):not(.phone) .dguns{padding:9px 10px}#app:not(.portrait):not(.phone) .dgl .dgn{font-size:14px}
+.gdots i{width:12px;height:7px}
 #app:not(.portrait):not(.phone) .gdots i{width:16px;height:9px}
-.threat .chip.v{cursor:pointer;flex:none}
-.threat .chip.v.r{background:none;color:#ff8a94;border:1px solid var(--r);box-shadow:inset 0 0 8px rgba(255,84,104,.35)}
-.threat .chip.v.a{background:none;color:#ffcf8a;border:1px solid var(--a)}
-.threat .chip{flex:none}
-.threat>span:not(.chip):not(.sep):not(.clock){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.threat span.long:not(.sep){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.threat .clock{flex:none}
-/* last ship: name readable, stats on the right */
-.lastship .ls{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:4px 12px!important;align-items:center}
-.lastship .lsname .title{font-size:16px!important}
-.lastship .lsl2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.lsstats{display:grid;grid-template-columns:repeat(4,auto);gap:2px 10px}
-#app.onfoot:not(.portrait) .lsstats{grid-template-columns:repeat(2,auto);gap:0 10px}#app.onfoot:not(.portrait) .lsstats .lsv{flex-direction:row;gap:5px;align-items:baseline}
-.lsstats .lsv{display:flex;flex-direction:column;align-items:flex-end}.lsstats .lsv b{font-size:13px}
-#app.portrait .lsstats{grid-template-columns:repeat(4,auto)}
-/* personal strip */
-.ann .pers{cursor:pointer}
-/* EVA compact */
-#app.eva .o2hero{padding:8px 12px!important;gap:12px}
-#app.eva .o2ring svg{width:66px!important;height:66px!important}
-#app.eva .o2big{font-size:30px}
-#app.eva .o2left{font-size:12px}
-.loadcard .lone{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-#app.eva .sidecol.foot .rings.big .ring svg.g{width:46px;height:46px}#app.eva .sidecol.foot .rings.big{gap:6px 4px;margin:2px 0}
-#app.eva .sidecol.foot .rings.big .ring .val{font-size:12px}
-#app.portrait.onfoot .sidecol.foot .rings.big .ring svg.g{width:46px;height:46px}#app.portrait.onfoot .sidecol.foot .rings.big{gap:6px 4px;margin:2px 0}
-#gunmarks .tm path{stroke-width:1.4}
-#gunmarks .tm.crew path{fill:#06121a;stroke:#7a8a96}
-#gunmarks .tm.cand circle:not(.tmr),#gunmarks .tm.cand path{fill:#06121a;stroke:#5bd1e6;stroke-dasharray:2 2}
-#gunmarks .tm.under>circle:not(.tmr),#gunmarks .tm.under>path{stroke-dasharray:2 1.5}
-#gunmarks .pdc{fill:#7a8a96;opacity:.7}
 /* NAV: big map + side column */
 #page-nav .navgrid{flex:1}
 .navgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:10px;height:100%;min-height:0}
@@ -699,29 +425,14 @@ main{overflow-x:hidden}
 #app.phone #page-nav .ph .r{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:45%}
 /* deck: master mode split, operator modes, info tile */
 .btn.split{padding:0;flex-direction:row;gap:0;overflow:hidden}
-.btn .seg{flex:1;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:0;background:none;color:var(--dim);font:inherit;font-size:12px;letter-spacing:.12em;cursor:pointer}
-.btn .seg small{font-size:9px}#app.phnarrow .btn .seg small{display:none}
-.btn .seg.on{background:linear-gradient(#1f6b52,#0e3a2c);color:#d8ffea;box-shadow:inset 0 0 10px rgba(91,230,154,.45)}
-.btn .seg+.seg{border-left:1px solid var(--line)}
-.btn .seg{position:relative}.btn .seg::after{content:"";position:absolute;inset:-3px -2px}
-.btn.opm{grid-column:span 2;padding:4px 4px 0;gap:2px;justify-content:flex-start}
-.btn.opm .opl{font-size:9px;letter-spacing:.14em;color:var(--dim)}
-.btn.opm .opsegs{display:flex;flex:1;width:100%;border-top:1px solid var(--line)}
-.btn.opm .seg{flex-direction:column;font-size:10px}.btn.opm .seg svg.ic{width:16px!important;height:16px!important}
-.btn .seg.sent{background:rgba(91,209,230,.25);color:#eafcff}
 .btn .bl{white-space:nowrap}
-.deck.gdeck .btn{min-height:clamp(70px,12vh,110px)!important}
-.deckinfo{display:flex;align-items:center;padding:6px 12px;font-size:11px;color:var(--dim);border:1px dashed var(--line);line-height:1.4}
-.phdeck .btn.opm{grid-column:span 2}.phdeck .deckinfo{grid-column:1/-1!important;font-size:10px}
-#app.phone .btn .bl{font-size:9px}#app.phone .btn .seg{font-size:10px}
+#app.phone .btn .bl{font-size:9px}
 .btn.ro{opacity:.6;cursor:default}
 .sys .st.nd{color:var(--mute);border-color:var(--line);border-style:dashed}
-.defense svg.shipbig.bubble #fF,.defense svg.shipbig.bubble #fR,.defense svg.shipbig.bubble #fB,.defense svg.shipbig.bubble #fL{stroke-linecap:butt}
 .cls{font-size:9px;letter-spacing:.08em;padding:0 4px;border:1px solid;margin-left:4px}
 .ctile.over{border-color:var(--r)}
 #suitPanel .kv b{font-size:12px}
 /* missions per type */
-.msncard .obj{display:block!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.msncard .obj .box{display:inline-block;vertical-align:-1px;margin-right:6px}.msncard .mgrid>div:first-child{min-width:0}
 .mchips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.mchips.sm{margin:2px 0 4px}.mchips.sm .mchip,.mchips.sm .mtype{font-size:8px;padding:0 4px}
 .mtype{display:inline-flex;align-items:center;gap:4px;font-size:9px;letter-spacing:.12em;color:#06121a;background:#5bd1e6;padding:1px 6px}.mtype svg.ic{width:11px;height:11px}
 .mchip{font-size:9px;letter-spacing:.08em;padding:1px 6px;border:1px solid var(--line);color:var(--dim)}.mchip.rep{color:var(--g);border-color:#1d5a3b}.mchip.bp{color:#c9a4ff;border-color:#5a3d7a}
@@ -741,9 +452,6 @@ main{overflow-x:hidden}
 .mrow .mtx b svg.ic{width:12px;height:12px;vertical-align:-2px}
 /* feed per notification type */
 .ev{border-left:2px solid transparent;padding-left:6px}
-.ev.g-alert{border-left-color:#ff5468}.ev.g-alert svg.ic{color:#ff8a94}
-.ev.g-msn{border-left-color:#2b6b80}.ev.g-money{border-left-color:#1d5a3b}.ev.g-money svg.ic{color:#5be69a}
-.ev.g-people{border-left-color:#3d5a8a}.ev.g-people svg.ic{color:#8fb4ff}.ev.g-zone{opacity:.7}.ev.g-ship svg.ic{color:#7aa3ae}
 .ev.bp{border-left-color:#7a5aa8}.ev.bp svg.ic{color:#c9a4ff}
 .ev .evt{display:flex;flex-direction:column;min-width:0}.ev .evs{font-size:10px;color:var(--dim)}
 #filters button i{font-style:normal;font-size:9px;margin-left:5px;color:var(--fc,var(--dim))}
@@ -751,45 +459,19 @@ main{overflow-x:hidden}
 .need .nwhat{color:var(--dim);font-size:11px}
 .need.done{opacity:.55}
 /* alarm overlay: whole interface */
-
-
-
-
 @keyframes sdpulse{0%,100%{opacity:.45}50%{opacity:1}}
-
-
-
-
-
-
-
-
-
-
 @keyframes sdblink{50%{opacity:.25}}
 .btn.sdbtn{background:linear-gradient(#a3122a,#5a0812)!important;border-color:#ff2d43!important;color:#fff!important;animation:sdpulse 1s infinite}
 .btn.sdbtn small{color:#fff!important;font-size:12px!important;font-weight:700}
-
-
-@media (prefers-reduced-motion:reduce){#app.sdalarm::after,.btn.sdbtn,#app.sdfinal #sdBanner .sdt{animation:none}}
+@media (prefers-reduced-motion:reduce){.btn.sdbtn{animation:none}}
 /* touch: small header controls get a bigger invisible hit area */
 .sysbtn,.mapmodes button,.mapbtn,.phmhead button,.ph .r[data-go]{position:relative}
 .sysbtn::after,.mapmodes button::after,.mapbtn::after,.phmhead button::after,.ph .r[data-go]::after{content:"";position:absolute;inset:-8px -3px}
 .ph .r[data-go]::after{inset:-11px -4px}
 /* no right rail: notifications live behind the bell, full list on FEED */
-#app .rail{display:none!important}
-#app,#app.tablet,#app.tablet.feedpage,#app.feedpage{grid-template-columns:72px 1fr}
+#app,#app.feedpage{grid-template-columns:72px 1fr}
 #app.phone,#app.phone.feedpage{grid-template-columns:1fr}
-#app .threat{grid-column:1/-1!important}
-.bell{flex:none;position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-width:36px;height:24px;padding:0 7px!important;margin-left:8px;background:none;border:1px solid var(--line);color:var(--c);cursor:pointer;padding:0}
-.bell svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
-.bell::after{content:"";position:absolute;inset:-8px -4px}
-.bell .bb{position:static;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#ffb347;color:#06121a;font-size:10px;font-weight:700;line-height:17px;text-align:center;font-style:normal;letter-spacing:0}
-.bell.open{background:#123744;border-color:var(--c2)}
 /* SCREEN + bell: one group at the right end of the strip */
-.threat #scrBtn{margin-left:auto}
-.threat .clock+#scrBtn{margin-left:10px}
-.threat #bellBtn{margin-left:6px;margin-right:0}
 #bellPanel{position:absolute;top:48px;right:14px;width:390px;max-height:calc(100% - 64px);overflow:auto;z-index:50;background:rgba(6,18,26,.98);border:1px solid var(--c2);box-shadow:0 14px 44px #000;padding:10px 12px}
 #bellPanel .need{margin-bottom:6px}
 #bellPanel .bellall{display:block;width:100%;margin-top:10px;min-height:34px}
@@ -804,12 +486,7 @@ main{overflow-x:hidden}
 #toasts.instrip .toast>div{display:flex;gap:8px;align-items:baseline;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #toasts.instrip .toast .tl{flex:none}
 #app.phone #toasts,#app.phone #bellPanel{left:8px;right:8px;width:auto;top:34px}
-
 @media (prefers-reduced-motion:reduce){.toast,.toast.out{animation:none}}
-/* MAIN landscape: map | defense | flight, each full height */
-#app:not(.onfoot):not(.portrait):not(.phone) .hero{grid-template-columns:minmax(0,1.25fr) minmax(0,2fr)}
-#app:not(.onfoot):not(.portrait):not(.phone) .sidecol.seat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-#app:not(.onfoot):not(.portrait):not(.phone) .sidecol.seat>.panel{min-height:0}
 /* flight instruments */
 .flight .ph.sub{margin:10px 0 0;font-size:9px}
 .setgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px}
@@ -846,26 +523,10 @@ main{overflow-x:hidden}
 #app:not(.portrait):not(.phone) .sessgrid{grid-template-columns:repeat(8,minmax(0,1fr))!important}
 #app:not(.portrait):not(.phone) #page-feed>.panel:first-child .ph .r{display:none}
 /* MAIN landscape, seated: damage | defense | flight, then mission | you & outside, flight runs full height */
-#app:not(.onfoot) .sumrow>.oldyou{display:none!important}
-#app.onfoot .envcard{display:none!important}
-.fs{font-size:9px;letter-spacing:.1em;padding:3px 7px;border:1px solid var(--line);color:var(--dim)}
-.fs.on{color:var(--g);border-color:#1d5a3b;background:rgba(91,230,154,.08)}.fs.mm{color:var(--c);border-color:var(--c2);background:#0f2f3a}
-.shipid{margin:-4px 0 2px;letter-spacing:.06em}
-.shipstate{justify-content:center;margin:4px 0}
-.envcard{display:flex;flex-direction:column;gap:6px}
 .envv{font-size:12px;font-weight:700;letter-spacing:.04em;padding:6px 9px;border:1px solid}
 .envv.ok{color:var(--g);border-color:#1d5a3b;background:rgba(91,230,154,.08)}
 .envv.warn{color:#ffcf8a;border-color:#7a5520;background:rgba(255,179,71,.1)}
 .envv.bad{color:#ff8a94;border-color:#7a2a33;background:rgba(255,90,106,.12)}
-.envg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 10px}
-.envg .ek{display:flex;flex-direction:column;min-width:0}.envg .ek b{font-size:13px;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.envg b.ok{color:var(--g)}.envg b.warn{color:#ffcf8a}.envg b.bad{color:#ff8a94}
-.envvit{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin-top:auto;padding-top:4px;border-top:1px solid rgba(31,76,94,.4)}.envvit b{font-weight:700}
-.envcard .rings.small{display:grid;grid-template-columns:repeat(2,auto);gap:2px 8px;margin:0}
-.envcard .ring svg.g{width:34px;height:34px}.envcard .ring .val{font-size:11px}.envcard .ring .lab{display:none}
-.envg b{font-size:12px!important}
-/* MAIN portrait, seated: damage over defense | flight full height, then mission | you & outside */
-.phrow.env.bad{border-color:#7a2a33}.phrow.env.bad b{color:#ff8a94}.phrow.env.warn b{color:#ffcf8a}.phrow.env.ok b{color:var(--g)}
 /* mission card */
 .mnum{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:1.5px solid #c8913f;color:#ffcf8a;font-size:11px;flex:none;background:#0a1a22}
 .mnum.s{width:16px;height:16px;font-size:9px;border-width:1px}
@@ -878,23 +539,10 @@ main{overflow-x:hidden}
 .mrow .mwh{font-size:11px;color:var(--dim);white-space:nowrap}
 .mrow .mpinb{font-size:9px;letter-spacing:.14em;padding:3px 8px;border:1px solid var(--line);color:var(--dim)}.mrow.on .mpinb{color:#ffcf8a;border-color:#c8913f}
 #app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto}#app.phone .mrow .mwh{display:none}
-
-.sumrow{grid-template-columns:1.45fr 1fr!important}
-.msncard .mgrid{display:grid;grid-template-columns:1fr auto;gap:12px}
-.msncard .title{margin-bottom:2px}
-.msncard .obj{padding:2px 0;font-size:12px}
-.mside{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px;align-content:start;border-left:1px solid var(--line);padding-left:12px}
-.mside b{font-size:14px;color:var(--hi);font-weight:600}
 /* you card + figure */
-.youcard{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
-.figwrap{display:flex;align-items:center;gap:6px}
-.figwrap svg.fig{width:34px;height:58px}
-.figwrap.big svg.fig{width:60px;height:104px}
 .figtxt{font-size:10px;color:#ffd39a;line-height:1.35;max-width:90px}
-.figwrap.big .figtxt{font-size:12px;max-width:120px}
 .rings.small .ring svg.g{width:46px;height:46px}
 /* feed rail fills */
-.rail .feedbox{overflow:hidden}
 .sysgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sys{border:1px solid var(--line);background:rgba(8,25,35,.8);padding:8px 10px;display:flex;flex-direction:column;gap:3px}
 .sys .top{display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:.1em;color:var(--hi)}
@@ -908,21 +556,12 @@ main{overflow-x:hidden}
 #app.portrait .sysgrid{grid-template-columns:repeat(2,1fr)}
 #app.phone .sysgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.sys{min-width:0}.sys .top{min-width:0;white-space:nowrap;overflow:hidden}.sys .part{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #app.phone #page-sys .two,#app.phone #page-sys [style*='grid-template-columns']{grid-template-columns:1fr!important}#app.phone #page-sys>*{min-width:0}
-#app.tablet.portrait .bezel,#app.phone .bezel,#app.portrait .bezel{grid-template-columns:repeat(7,1fr)!important}
-#app.tablet.portrait .osb{flex-direction:row;justify-content:center;gap:6px;font-size:11px;padding:10px 0}
 .bar{height:8px;background:#0f2a33;position:relative;overflow:hidden}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--c);box-shadow:0 0 6px var(--c)}
 .bar.a i{background:var(--a);box-shadow:none}.bar.r i{background:var(--r)}.bar.g i{background:var(--g)}
 .kv{display:flex;align-items:baseline;justify-content:space-between;margin:9px 0 4px;font-size:11px;color:var(--dim);letter-spacing:.06em}
 .kv b{font-weight:600;color:var(--hi);font-size:13px;letter-spacing:0}
-
 .pips{display:flex;justify-content:space-around;align-items:flex-end;height:96px;padding-top:4px}
-
-
-
-
-
-
 /* deck */
 .deck{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px;font-size:10px;letter-spacing:.1em;color:#a8e6f2;background:linear-gradient(#0f3340,#081f27);border:1px solid #2b6b80;transition:transform .06s}
@@ -930,15 +569,11 @@ main{overflow-x:hidden}
 .btn small{font-size:9px;letter-spacing:.02em;color:var(--dim)}
 .btn.lit{background:linear-gradient(#1f6b52,#0e3a2c);border-color:var(--g);color:#d8ffea;box-shadow:inset 0 0 12px rgba(91,230,154,.45)}
 .btn.lit small{color:#9fe8c4}
-
 .btn.guard{background:repeating-linear-gradient(45deg,#3a2a08 0 8px,#1a1404 8px 16px);border-color:var(--a);color:var(--a)}
-
 @keyframes pulse{to{box-shadow:0 0 4px var(--r)}}
 .btn.flash{animation:flash .35s}
 @keyframes flash{50%{background:#5bd1e6;color:#000}}
-
 /* feed rail */
-.rail{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
 .need{display:flex;align-items:center;gap:8px;padding:8px 10px;border-left:3px solid var(--a);background:rgba(255,179,71,.08);color:#ffe2b8;margin-bottom:6px;cursor:pointer}
 .need .who{font-size:11px;color:#c9a97a}
 .need .t{margin-left:auto;font-size:10px;color:#c9a97a}
@@ -950,7 +585,6 @@ main{overflow-x:hidden}
 .filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .filters button{font-size:10px;letter-spacing:.1em;padding:4px 12px;min-height:34px;border:1px solid var(--line);color:var(--dim)}
 .filters button.on{background:#123744;color:var(--c);border-color:var(--c2)}
-
 /* missions */
 .obj{display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px}
 .obj .box{width:14px;height:14px;border:1px solid var(--c);flex:none}
@@ -959,67 +593,26 @@ main{overflow-x:hidden}
 .tag{font-size:10px;letter-spacing:.08em;padding:2px 6px;border:1px solid var(--line);color:var(--dim)}
 .list .row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(31,76,94,.4)}
 .list .row .r:not(.dot){margin-left:auto;color:var(--dim);font-size:12px}
-
 /* people */
 .dot{width:8px;height:8px;border-radius:50%;background:var(--g);flex:none}.dot.c{background:#5bd1e6}.dot.a{background:var(--a)}.dot.m{background:var(--mute)}.dot.r{background:var(--r)}
-
 /* you */
 .vit{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 18px}
 .body svg path{fill:#0f2a33;stroke:var(--line)}
 .body svg .hurt{fill:rgba(255,179,71,.55);stroke:var(--a)}
-
 /* ---------- phone / portrait ---------- */
 #app.phone,#app.portrait{grid-template-columns:1fr;grid-template-rows:auto auto 1fr auto;padding:8px}
-#app.phone .threat,#app.portrait .threat{grid-column:1;font-size:11px;gap:6px;overflow:hidden;white-space:nowrap}
-#app.phone .threat .long,#app.portrait .threat .long{display:none}
-
-#app.phone .threat .clock,#app.portrait .threat .clock{display:none}
-#app.phone .rail,#app.portrait .rail{grid-row:2;order:0;margin-bottom:8px}
-#app.phone .rail .feedbox,#app.portrait .rail .feedbox{display:none}
-#app.phone .rail .needbox .ph,#app.portrait .rail .needbox .ph{display:none}
-#app.phone .rail .needbox,#app.portrait .rail .needbox{padding:0;border:0;background:none}
-#app.phone .rail .need:nth-child(n+4),#app.portrait .rail .need:nth-child(n+4){display:none}
 #app.phone main,#app.portrait main{grid-row:3}
-#app.phone .bezel,#app.portrait .bezel{grid-row:4;display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:8px}
-#app.phone .osb,#app.portrait .osb{padding:7px 0 5px;font-size:9px}
-
-
-
 #app.phone .ann,#app.portrait .ann{grid-template-columns:repeat(5,1fr)}
 #app.phone .deck,#app.portrait .deck{grid-template-columns:repeat(4,1fr)}
 #app.phone .big,#app.portrait .big{font-size:32px}
 #app.phone .vit,#app.portrait .vit{grid-template-columns:1fr}
 #app.phone .two,#app.portrait .two{grid-template-columns:1fr !important}
 #app.phone #page-feed.on ~ * {}
-
-#app.feedpage .rail{display:none}
 #app.feedpage{grid-template-columns:76px 1fr}
-#app.feedpage .threat{grid-column:1/3}
 #app.phone.feedpage,#app.portrait.feedpage{grid-template-columns:1fr}
-
 /* ===== MAIN, seated (tablet + desktop, both rotations): map | ship + damage | instrument cluster ===== */
-#app:not(.phone):not(.onfoot) #page-ship.on{display:grid!important;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr) auto auto;grid-template-areas:"dmg def fly" "msn you fly" "deck deck fly";gap:12px}
-#app.portrait:not(.phone):not(.onfoot) #page-ship.on{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1.15fr) minmax(0,1fr) auto auto auto;grid-template-areas:"dmg fly" "def fly" "msn fly" "you fly" "deck deck"}
-#app:not(.phone):not(.onfoot) #page-ship .hero,#app:not(.phone):not(.onfoot) #page-ship .sidecol.seat,#app:not(.phone):not(.onfoot) #page-ship .sumrow{display:contents!important}
-#app:not(.phone):not(.onfoot) #page-ship .ann{display:none!important}
-#app:not(.phone):not(.onfoot) #page-ship .mapp{grid-area:dmg}
-#app:not(.phone):not(.onfoot) #page-ship .defense{grid-area:def}
-#app:not(.phone):not(.onfoot) #page-ship .flight,#app:not(.phone):not(.onfoot) #page-ship .gunneronly{grid-area:fly}
-#app:not(.phone):not(.onfoot) #page-ship .msncard{grid-area:msn}
-#app:not(.phone):not(.onfoot) #page-ship .envcard{display:none!important}
-#app:not(.phone):not(.onfoot) #page-ship .sumrow>.oldyou{display:block!important;grid-area:you}
-#app:not(.phone):not(.onfoot):not(.portrait) #page-ship .oldyou .youcard{grid-template-columns:1fr;gap:4px}
-#app:not(.phone):not(.onfoot):not(.portrait) #page-ship .oldyou .figwrap{justify-content:flex-start}
-#app:not(.phone):not(.onfoot):not(.portrait) #page-ship .oldyou .figwrap svg.fig{width:16px;height:28px}
-#app:not(.phone):not(.onfoot):not(.portrait) #page-ship .oldyou .figtxt{max-width:none;display:flex;flex-wrap:wrap;gap:0 10px}
-#app:not(.phone):not(.onfoot) #page-ship .deck.seat{grid-area:deck}
-#app:not(.phone):not(.onfoot):not(.gunner) #page-ship .flight{padding:6px 4px!important;display:flex}
-#app:not(.phone):not(.onfoot) #page-ship .flight>*:not(#hudsvg){display:none!important}
-#hudsvg{display:block;width:100%;height:100%;min-height:0}
-#app.portrait:not(.phone) #page-ship .defense .defrow{min-height:0!important}
 .page.on{padding:5px}
 #app.phone .page.on{padding:3px 2px}
-#app.phnarrow .btn .seg{font-size:9px!important;letter-spacing:.02em!important;padding-left:1px!important;padding-right:1px!important}
 .mapp .mapwrap{overflow:hidden}
 .dhandle{display:none}
 .mapp .mapwrap.narrow svg{width:100%!important}
@@ -1030,29 +623,12 @@ main{overflow-x:hidden}
 .mapp .mapwrap.narrow .dhandle::after{content:"";position:absolute;inset:-6px -4px -6px -10px}
 .mapp .mapwrap.narrow.open .dhandle{right:156px}
 @media (prefers-reduced-motion:reduce){.mapp .mapwrap.narrow .dist,.mapp .mapwrap.narrow .dhandle{transition:none}}
-#app.phone #hudsvg{display:none}
-#app:not(.phone) .shipid,#app:not(.phone) .shipstate,#app:not(.phone) .shiplegend{display:none!important}
-#app:not(.phone) .envcard .envv,#app:not(.phone) .envcard .envg{display:none!important}
-.envinj{font-size:11px;color:#ffcf8a}
-#app:not(.incombat) #page-ship .dlist{display:none!important}
-.dlist{display:flex;flex-direction:column;gap:4px;margin-top:6px}
-.dr2{border-left:3px solid var(--line);padding:3px 8px;font-size:12px;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.25);color:var(--dim)}
-.dr2 b{color:var(--hi)}.dr2.maj{border-color:var(--r);color:#ff8a94}.dr2.maj b{color:#ff8a94}.dr2.min{border-color:var(--a);color:#ffcf8a}.dr2.min b{color:#ffcf8a}.dr2.ok{border-color:#1d5a3b;color:var(--g)}.dr2.nd{color:var(--mute);font-size:11px}.dr2.nd b{color:var(--mute);font-weight:400}
-.dr2 .gdots{display:inline-flex;margin-left:6px;vertical-align:middle}.dr2 .gdots i{width:12px;height:7px}
-
-#app.tablet,#app.tablet.feedpage,#app.feedpage,#app:not(.phone){grid-template-columns:58px 1fr}
+#app.feedpage,#app:not(.phone){grid-template-columns:58px 1fr}
 #app.portrait,#app.portrait.feedpage{grid-template-columns:1fr}
-#app:not(.phone):not(.portrait) .osb{font-size:9px!important;letter-spacing:.1em!important;padding:16px 2px 7px!important}
 #app:not(.phone) .btn:not(.split):not(.opm){padding-top:12px!important}
 #app.phone .btn:not(.split):not(.opm){padding-top:9px!important}
-.osb::after,.btn:not(.split):not(.opm)::after{top:5px!important}
+.btn:not(.split):not(.opm)::after{top:5px!important}
 /* debossed CSR mark + tablet name, bottom-left corner under the rail */
-.brand{position:absolute;left:12px;bottom:16px;width:62px;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:1}
-.brand svg{width:34px;height:42px;filter:drop-shadow(0 -1px 0 rgba(0,0,0,.85)) drop-shadow(0 1px 0 rgba(255,255,255,.09));opacity:.78}
-.brand b{font-size:10px;letter-spacing:.26em;color:#46545a;text-shadow:0 -1px 0 #000,0 1px 0 rgba(255,255,255,.07);font-weight:700}
-.brand i{font-style:normal;font-size:6.5px;letter-spacing:.2em;color:#3a464b;text-shadow:0 -1px 0 #000,0 1px 0 rgba(255,255,255,.05);white-space:nowrap}
-#app.phone .brand,#app.portrait .brand{display:none}
-#app:not(.phone) .threat .long{display:none!important}
 #ticker{position:absolute;z-index:6;overflow:hidden;cursor:pointer;border-radius:2px;background:linear-gradient(90deg,rgba(0,0,0,.35),rgba(0,0,0,.15));box-shadow:inset 0 0 0 1px rgba(91,209,230,.12)}
 #ticker .tki{display:flex;align-items:center;gap:8px;height:100%;padding:0 10px;white-space:nowrap;font-size:11px;color:#d6eef3;border-left:3px solid var(--tc)}
 #ticker .tki.in{animation:tkin .35s ease-out}
@@ -1063,42 +639,6 @@ main{overflow-x:hidden}
 #ticker .ic{flex:none;color:var(--tc)}
 @keyframes tkin{from{transform:translateY(100%);opacity:0}}
 @media (prefers-reduced-motion:reduce){#ticker .tki.in{animation:none}}
-.threat .loc{color:var(--hi);font-weight:600;white-space:nowrap}
-.threat .sct{color:var(--dim);font-variant-numeric:tabular-nums;letter-spacing:.04em;white-space:nowrap;flex:none}
-.threat.hot .loc{color:#ffe3e6}
-.threat .pct{display:flex;align-items:baseline;gap:5px;white-space:nowrap;flex:none}.threat .pct i{font-style:normal;font-size:9px;letter-spacing:.14em;color:var(--mute)}.threat .pct b{color:var(--hi);font-weight:600;font-variant-numeric:tabular-nums}
-#app .threat #scrBtn{margin-left:auto!important;margin-right:0!important}#app .threat #bellBtn{margin-left:6px!important}
-/* ===== on foot / EVA dash (tablet + desktop) ===== */
-.footdash{display:none}
-#app.onfoot:not(.phone) #page-ship.on{grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) 300px!important;grid-template-rows:minmax(0,1fr) auto auto!important;gap:12px}
-#app.onfoot:not(.phone) #page-ship .footdash{display:flex}
-#app.onfoot:not(.phone) #page-ship .mapp{grid-column:1!important;grid-row:1!important}
-#app.onfoot:not(.phone) #page-ship .bodycard{grid-column:2;grid-row:1;min-height:0;flex-direction:column;gap:7px}
-#app.onfoot:not(.phone) #page-ship .suitpanel{grid-column:3;grid-row:1/4;min-height:0;padding:6px 4px!important}
-#app.onfoot:not(.phone) #page-ship .suitpanel svg{width:100%;height:100%;display:block}
-#app.onfoot:not(.phone) #page-ship .msncard{grid-column:1!important;grid-row:2!important}
-#app.onfoot:not(.phone) #page-ship .sidecol.foot{grid-column:2!important;grid-row:2!important;display:block!important;overflow:visible}
-#app.onfoot:not(.phone) #page-ship .sidecol.foot>:not(.lastship){display:none!important}
-#app.onfoot:not(.phone) #page-ship .sumrow>.panel.foot{display:none!important}
-#app.onfoot:not(.phone) #page-ship .deck.foot{grid-column:1/3!important;grid-row:3!important}
-#app.onfoot.portrait:not(.phone) #page-ship.on{grid-template-columns:minmax(0,1fr) 300px!important;grid-template-rows:minmax(0,1fr) minmax(0,1.3fr) auto auto auto!important}
-#app.onfoot.portrait:not(.phone) #page-ship .mapp{grid-column:1!important;grid-row:1!important}
-#app.onfoot.portrait:not(.phone) #page-ship .bodycard{grid-column:1;grid-row:2}
-#app.onfoot.portrait:not(.phone) #page-ship .suitpanel{grid-column:2;grid-row:1/5}
-#app.onfoot.portrait:not(.phone) #page-ship .msncard{grid-column:1!important;grid-row:3!important}
-#app.onfoot.portrait:not(.phone) #page-ship .sidecol.foot{grid-column:1!important;grid-row:4!important}
-#app.onfoot.portrait:not(.phone) #page-ship .deck.foot{grid-column:1/3!important;grid-row:5!important}
-.bodycard .lamps{display:flex;flex-wrap:wrap;gap:5px}
-.lmp.o{color:#ffc9a3;border-color:#ff8a3d;background:rgba(255,138,61,.18);box-shadow:0 0 9px rgba(255,138,61,.4)}
-.bfigw{min-height:0;display:flex;justify-content:center;align-items:center;background:radial-gradient(ellipse at 50% 55%,rgba(91,209,230,.08),transparent 65%)}
-.bfigw svg.bfig{height:100%;width:auto;max-width:100%;max-height:340px}
-/* last ship: silhouette */
-.lssil{display:none}
-#app.onfoot:not(.phone) .lastship{opacity:1;border-style:solid}
-#app.onfoot:not(.phone) .lastship .ls{grid-template-columns:104px minmax(0,1fr) repeat(4,auto)!important;column-gap:12px}
-#app.onfoot.portrait:not(.phone) .lastship .ls{grid-template-columns:104px minmax(0,1fr) repeat(4,auto)!important}
-#app.onfoot:not(.phone) .lssil{display:grid;place-items:center;height:68px;border:1px solid #15303a;border-radius:2px;background:radial-gradient(ellipse at center,#0e2830,#050d11);--kc:#5be69a}
-.lssil .silo{width:96px;height:64px}
 /* vitals boxes */
 [data-rings="full"]{display:block!important}
 .vgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
@@ -1110,12 +650,6 @@ main{overflow-x:hidden}
 .vbox .vs{position:relative;display:block;height:4px;background:#12262c}.vbox .vs em{position:absolute;top:0;bottom:0}
 .vbox .vs u{position:absolute;top:-7px;width:0;height:0;margin-left:-4px;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid var(--hi)}
 .vgrid.ph .vbox{padding:4px 5px 6px}.vgrid.ph .vbox .vv b{font-size:15px}.vgrid.ph .vbox .vv small{font-size:8.5px}
-
-/* SCREEN key */
-.bell.scr{min-width:34px}
-.bell.scr .led{position:absolute;top:3px;left:3px;width:5px;height:5px;border-radius:50%;background:#2a3a40;box-shadow:inset 0 1px 1px rgba(0,0,0,.6)}
-.bell.scr.wait .led{background:#ffb347!important;box-shadow:0 0 6px #ffb347!important}
-.bell.scr.on{color:var(--g)}.bell.scr.on .led{background:var(--g);box-shadow:0 0 6px var(--g)}
 /* Home Screen app with a translucent status bar: keep clear of the notch and home bar */
 @supports (margin:env(safe-area-inset-top)){#app.phone{margin:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
 /* the slate as a pad: rounded edges in a dark frame. The iPad's clock sits in the frame's top */
@@ -1182,52 +716,12 @@ main{overflow-x:hidden}
 #app:not(.portrait):not(.phone) #page-sys .sysgrid{flex:1;grid-auto-rows:minmax(52px,1fr);min-height:0}
 #app:not(.portrait):not(.phone) #page-sys .sys{justify-content:center;gap:5px;padding:8px 12px;position:relative}
 #app:not(.portrait):not(.phone) #page-sys .sys::before{content:"";position:absolute;top:7px;left:12px;width:24px;height:3px;border-radius:2px;background:var(--g);box-shadow:0 0 6px rgba(91,230,154,.7)}
-#app:not(.portrait):not(.phone) #page-sys .sys.st-min::before{background:var(--a);box-shadow:0 0 6px rgba(255,179,71,.8)}
-#app:not(.portrait):not(.phone) #page-sys .sys.st-maj::before{background:var(--r);box-shadow:0 0 8px rgba(255,84,104,.9)}
-#app:not(.portrait):not(.phone) #page-sys .sys.st-off::before,#app:not(.portrait):not(.phone) #page-sys .sys.st-nd::before{background:#2a3a40;box-shadow:none}
 #app:not(.portrait):not(.phone) #page-sys .sys .top{font-size:12px;gap:8px}
 #app:not(.portrait):not(.phone) #page-sys .sys .top .ic{width:18px;height:18px}
 #app:not(.portrait):not(.phone) #page-sys .sys .part{padding-left:26px}
-/* on foot / EVA: one grid, top and bottom rows share their column lines */
-#app.onfoot:not(.phone) #page-ship.on{display:grid!important;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto;gap:12px}
-#app.onfoot:not(.phone) #page-ship .hero,#app.onfoot:not(.phone) #page-ship .sumrow{display:contents!important}
-#app.onfoot:not(.phone) #page-ship .ann{display:none!important}
-#app.onfoot:not(.phone) #page-ship .mapp{grid-column:1;grid-row:1;min-height:0}
-#app.onfoot:not(.phone) #page-ship .sidecol.foot{grid-column:2;grid-row:1;min-height:0}
-#app.onfoot:not(.phone) #page-ship .msncard{grid-column:1;grid-row:2}
-#app.onfoot:not(.phone) #page-ship .sumrow>.panel.foot{grid-column:2;grid-row:2;min-width:0}
-#app.onfoot:not(.phone) #page-ship .deck.foot{grid-column:1/-1;grid-row:3}
-#app.onfoot.portrait:not(.phone) #page-ship.on{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(240px,1fr) auto auto auto}
-#app.onfoot.portrait:not(.phone) #page-ship .mapp{grid-column:1/-1}
-#app.onfoot.portrait:not(.phone) #page-ship .sidecol.foot{grid-column:1/-1;grid-row:2;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;gap:12px}
-#app.onfoot.portrait:not(.phone) #page-ship .msncard{grid-row:3}
-#app.onfoot.portrait:not(.phone) #page-ship .sumrow>.panel.foot{grid-row:3}
-#app.onfoot.portrait:not(.phone) #page-ship .deck.foot{grid-row:4}
 /* ===== combat view (tablet + desktop, seated) ===== */
-#page-ship{position:relative}
-.cv,.mapdrawer{display:none}
-#app.cview:not(.phone) #page-ship.on{grid-template-areas:"def def fly" "msn you fly" "deck deck fly"!important}
-#app.cview.portrait:not(.phone) #page-ship.on{grid-template-areas:"def fly" "def fly" "msn fly" "you fly" "deck deck"!important}
-#app.cview:not(.phone) #page-ship .mapp{position:absolute!important;left:5px;top:5px;bottom:5px;width:min(62%,640px);z-index:8;transform:translateX(calc(-100% - 30px));transition:transform .3s ease;box-shadow:0 0 0 4px #1b2327,0 0 0 5px #3c474d,14px 0 34px rgba(0,0,0,.75)!important}
-#app.cview.mappeek:not(.phone) #page-ship .mapp{transform:none}
-#app.cview:not(.phone) #page-ship .mapdrawer{display:flex;position:absolute;left:-1px;top:38%;z-index:9;flex-direction:column;align-items:center;gap:6px;padding:12px 5px;writing-mode:vertical-rl;font:inherit;font-size:9px;letter-spacing:.2em;color:var(--c);cursor:pointer;
- border:1px solid var(--c2);border-left:0;border-radius:0 5px 5px 0;background:linear-gradient(90deg,#123744,#0a2129);box-shadow:3px 0 10px rgba(0,0,0,.6);transition:left .3s ease}
-#app.cview:not(.phone) #page-ship .mapdrawer::after{content:"";position:absolute;inset:-8px -10px -8px -4px}
-#app.cview.mappeek:not(.phone) #page-ship .mapdrawer{left:calc(min(62%,640px) + 9px)}
-#app.cview:not(.phone) #page-ship .defense{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.85fr);grid-template-rows:auto auto minmax(0,1fr) auto;
- grid-template-areas:"ph ph ph" "ann ann ann" "wpn ship cm" "log log log";gap:8px 14px}
-#app.cview.portrait:not(.phone) #page-ship .defense{grid-template-columns:minmax(0,1fr) minmax(0,.9fr);grid-template-rows:auto auto minmax(0,1fr) auto auto;grid-template-areas:"ph ph" "ann ann" "ship ship" "wpn cm" "log log"}
-#app.cview:not(.phone) #page-ship .defense>.ph{grid-area:ph;margin-bottom:0}
-#app.cview:not(.phone) #page-ship .defense>.defrow{grid-area:ship;min-height:0}
-#app.cview:not(.phone) #page-ship .defense>.dlist{display:none!important}
-#app.cview:not(.phone) #page-ship .cv{display:flex}
-.cann{grid-area:ann;flex-wrap:wrap;gap:5px;align-items:center}.cann i{width:1px;height:18px;background:var(--line);margin:0 3px}
-.lmp{font-size:9px;font-weight:700;letter-spacing:.08em;padding:4px 8px;border:1px solid;border-radius:2px}
-.lmp.r{color:#ffb3bb;border-color:#ff5468;background:rgba(255,84,104,.22);box-shadow:0 0 10px rgba(255,84,104,.45)}
-.lmp.a{color:#ffd79a;border-color:#ffb347;background:rgba(255,179,71,.16);box-shadow:0 0 8px rgba(255,179,71,.35)}
-.lmp.g{color:#5be69a;border-color:#1d5a3b;background:rgba(91,230,154,.08)}.lmp.off{color:#4f6f78;border-color:#22343a}
-.lmp.blink{animation:lblink .8s steps(2) infinite}@keyframes lblink{50%{opacity:.35}}
-.cwpn,.ccm{flex-direction:column;gap:5px;min-width:0;min-height:0;overflow:hidden}.cwpn{grid-area:wpn}.ccm{grid-area:cm}
+.cv{display:none}
+@keyframes lblink{50%{opacity:.35}}
 .cv .sub{font-size:9px;letter-spacing:.18em;color:var(--dim);display:flex;justify-content:space-between;gap:6px}.cv .sub em{font-style:normal;color:var(--c);letter-spacing:.06em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gun{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 8px;background:rgba(0,0,0,.3);border:1px solid var(--line);border-left:3px solid}
 .gun b{font-size:10px;color:#9fd2de;border:1px solid var(--c2);padding:1px 4px}.gun span{font-size:12px;color:var(--hi);display:flex;flex-direction:column;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gun small{font-size:9px;color:var(--dim)}
@@ -1235,78 +729,41 @@ main{overflow-x:hidden}
 .cv .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}.cv .chips span{font-size:8.5px;letter-spacing:.1em;padding:3px 6px;border:1px solid #22343a;color:var(--dim)}.cv .chips span.on{color:var(--c);border-color:var(--c2)}
 .cmx{display:flex;justify-content:space-between;align-items:baseline;padding:3px 10px;background:rgba(0,0,0,.3);border:1px solid var(--line)}.cmx span{font-size:10px;letter-spacing:.16em;color:var(--dim)}
 .cmx b{font:700 24px ui-monospace,Consolas,monospace;color:var(--hi)}.cmx b.lo{color:var(--a)}
-
-
-.clog{grid-area:log;gap:16px;align-items:center;font-size:11px;color:#9fb3ba;border-top:1px solid var(--line);padding-top:6px;white-space:nowrap;overflow:hidden}.clog b{color:var(--hi)}
-.mapback{font:inherit;font-size:10px;letter-spacing:.14em;color:var(--c);background:linear-gradient(#123744,#0a2129);border:1px solid var(--c2);padding:4px 10px;border-radius:3px;cursor:pointer;position:relative}
-.mapback::after{content:"";position:absolute;inset:-8px -4px}
-#app.cview.portrait .clog{flex-wrap:wrap;white-space:normal;row-gap:4px}#app.cview.portrait .clog>span{white-space:nowrap}
-/* room for the MAP tab on the left edge */
-#app.cview:not(.phone) #page-ship.on{padding-left:26px}
-.cvcal{font-size:9px;letter-spacing:.12em;color:var(--g);margin-left:6px}
-@media (prefers-reduced-motion:reduce){#app.cview #page-ship .mapp,#app.cview #page-ship .mapdrawer{transition:none}.lmp.blink{animation:none}}
 /* ===== cockpit dash look: matte housing, glass screens in metal bezels, physical keys ===== */
 #app{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='300'><g stroke='%23ffffff' stroke-linecap='round' fill='none'><path d='M40 60 l38 -6' stroke-opacity='.05'/><path d='M300 40 l22 9' stroke-opacity='.04'/><path d='M120 240 l50 -3' stroke-opacity='.035'/><path d='M360 210 l-18 14' stroke-opacity='.05'/><path d='M200 120 l9 2' stroke-opacity='.06'/><path d='M60 180 q20 -4 34 2' stroke-opacity='.03'/></g></svg>"),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>"),radial-gradient(ellipse at 30% 0%,#20292e 0,#141a1d 55%,#0d1113 100%)}
-#app.tablet{border:1px solid #2d363b!important;box-shadow:0 0 0 9px #0a0d0e,0 0 0 10px #262e32,0 24px 70px #000,inset 0 1px 0 rgba(255,255,255,.06)!important;border-radius:22px!important}
 #app.phone{border-radius:26px}
 body{background:#040607!important}
-.panel,.threat,.phrow,.phglance,.phmap,.phdmg,#bellPanel{clip-path:none!important}
-.panel,.phglance,.phrow,.phmap,.phdmg{position:relative;border:1px solid #000!important;border-radius:3px;background:radial-gradient(ellipse at 50% 0%,#082029 0,#04121a 70%)!important;
+.panel,.phglance,.phmap,#bellPanel{clip-path:none!important}
+.panel,.phglance,.phmap{position:relative;border:1px solid #000!important;border-radius:3px;background:radial-gradient(ellipse at 50% 0%,#082029 0,#04121a 70%)!important;
  box-shadow:0 0 0 4px #1b2327,0 0 0 5px #3c474d,0 3px 8px 3px rgba(0,0,0,.5),inset 0 0 22px rgba(0,0,0,.7),inset 0 0 0 1px rgba(91,209,230,.08)!important}
 .panel::before{content:"";position:absolute;inset:1px;pointer-events:none;border-radius:4px;z-index:3;
  background:radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 0 0/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 100% 0/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 0 100%/8px 8px no-repeat,radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px) 100% 100%/8px 8px no-repeat}
 .panel::after,.phglance::after,.phmap::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:3px;z-index:2;
  background:linear-gradient(128deg,rgba(255,255,255,.05) 0,rgba(255,255,255,0) 30%),repeating-linear-gradient(0deg,rgba(0,0,0,.1) 0 1px,transparent 1px 3px)}
-
-.threat{border-radius:3px;border:1px solid #000!important;background:#0e0b0c!important;box-shadow:0 0 0 4px #1b2327,0 0 0 5px #3c474d,inset 0 0 14px rgba(0,0,0,.8)}
-.threat.hot{background:linear-gradient(90deg,#2a0b12,#120a0c)!important}
-.threat .chip.r,.threat .chip.r.v{background:linear-gradient(rgba(255,84,104,.26),rgba(120,16,30,.32))!important;border:1px solid #ff5468!important;color:#ffb3bb!important;border-radius:2px;box-shadow:0 0 10px rgba(255,84,104,.45),inset 0 0 8px rgba(255,84,104,.25)!important;text-shadow:0 0 6px rgba(255,84,104,.6)}
-.threat .chip.a,.threat .chip.a.v{background:linear-gradient(rgba(255,179,71,.2),rgba(120,80,10,.25))!important;border:1px solid #ffb347!important;color:#ffd79a!important;border-radius:2px;box-shadow:0 0 8px rgba(255,179,71,.35),inset 0 0 8px rgba(255,179,71,.18)!important;text-shadow:0 0 6px rgba(255,179,71,.5)}
-.threat .chip.c{border-radius:2px}
 /* keys: side rail and deck */
-.osb,.btn{clip-path:none!important;border-radius:5px!important;border:1px solid #0a0d0e!important;text-shadow:0 1px 0 #000;
+.btn{clip-path:none!important;border-radius:5px!important;border:1px solid #0a0d0e!important;text-shadow:0 1px 0 #000;
  background:radial-gradient(ellipse at 50% 70%,rgba(255,255,255,.04),transparent 60%),linear-gradient(#2c363b,#181f23 60%,#12181b)!important;
  box-shadow:0 3px 0 #050708,0 4px 6px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.35)!important;color:#9fb3ba!important}
-.osb:active,.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #050708,inset 0 1px 0 rgba(255,255,255,.06)!important}
-.osb::after,.btn:not(.split):not(.opm)::after{content:"";position:absolute;top:5px;left:50%;width:18px;height:3px;transform:translateX(-50%);border-radius:2px;background:#1d2a2f;pointer-events:none}
-.osb.on{color:#c8f4ff!important;font-weight:700;text-shadow:0 0 8px rgba(91,209,230,.7)}.osb.on::after{background:var(--c);box-shadow:0 0 8px var(--c)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #050708,inset 0 1px 0 rgba(255,255,255,.06)!important}
+.btn:not(.split):not(.opm)::after{content:"";position:absolute;top:5px;left:50%;width:18px;height:3px;transform:translateX(-50%);border-radius:2px;background:#1d2a2f;pointer-events:none}
 .btn.lit{color:#c9ffe2!important}.btn.lit::after{background:var(--g)!important;box-shadow:0 0 8px var(--g)}
 .btn.lit small{color:#8fd8b2!important}
 .btn small{color:#6f8790!important}
 .btn.guard{color:#ffe3b0!important;background:repeating-linear-gradient(135deg,rgba(214,160,20,.5) 0 7px,rgba(16,16,16,.92) 7px 14px),linear-gradient(#2c363b,#12181b)!important;box-shadow:0 3px 0 #050708,0 0 0 2px #4a3a10,inset 0 1px 0 rgba(255,255,255,.1)!important}
 .btn.guard .bl,.btn.guard small{position:relative;z-index:1;padding:1px 5px;white-space:normal;text-align:center;max-width:100%;border-radius:2px;background:rgba(8,10,11,.92);color:#ffd89a!important}
 .btn.guard svg.ic{position:relative;z-index:1;background:rgba(8,10,11,.85);border-radius:3px;padding:2px}
-
-/* deck keys: 2 s hold fills from the left, pending states after a press */
-.btn.split.ping .seg{gap:2px}.btn.split.ping .seg.on{background:linear-gradient(#5a4210,#2a1d06);color:#ffe2a8;box-shadow:inset 0 0 10px rgba(255,179,71,.45)}
 /* danger keys: striped cover; open = red, CONFIRM; during a self-destruct the key is CANCEL */
 .btn.guard{user-select:none;-webkit-user-select:none}
 .btn.guard.open{background:linear-gradient(#b3122d,#5a0812)!important;border-color:#ff2d43!important;color:#fff!important;box-shadow:0 0 18px rgba(255,45,67,.7)!important;animation:sdpulse .6s infinite}
 .btn.guard.open .bl{font-size:13px;font-weight:700;letter-spacing:.16em}.btn.guard.open small{color:#ffd0d6!important}
-.btn.guard.sdact{background:linear-gradient(#e8f6ff,#9fd2de)!important;border-color:#fff!important;color:#5a0812!important;box-shadow:0 0 22px rgba(255,255,255,.7)!important}
-.btn.guard.sdact .bl{font-size:15px;font-weight:800;letter-spacing:.18em}.btn.guard.sdact small{color:#5a0812!important;font-weight:700}
 .sdflash{position:fixed;inset:0;z-index:58;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,30,50,.12),rgba(255,30,50,.45));box-shadow:inset 0 0 120px 30px rgba(255,20,40,.8);animation:sdflash 1s infinite}
 @keyframes sdflash{0%,100%{opacity:.25}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.sdflash{animation:none;opacity:.7}.btn.guard.open{animation:none}}
-.btn.p-sent small,.btn .seg.sent small{color:#eafcff!important}
-.btn.p-sent{border-color:#5bd1e6!important;box-shadow:inset 0 0 10px rgba(91,209,230,.35)}
-.btn.p-ok{animation:flash .35s;border-color:var(--g)!important}
-.btn.p-none small{color:var(--a)!important}.btn.p-err small{color:var(--r)!important}
 .sdbar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;padding:8px 10px 8px 16px;background:linear-gradient(#5a0812,#2a040a);border:1px solid #ff2d43;box-shadow:0 0 24px rgba(255,45,67,.55);color:#fff;font-size:12px;letter-spacing:.16em;animation:sdpulse 1s infinite}
 .sdbar b{font-size:26px;letter-spacing:.04em;min-width:70px;text-align:right}
 .sdbar .btn{min-height:44px;min-width:120px;animation:none}
-.emenu{position:fixed;inset:auto 12px 12px 12px;z-index:55;max-height:60vh;overflow:auto;padding:10px;background:#071419;border:1px solid var(--line);box-shadow:0 0 30px rgba(0,0,0,.7)}
-.emenu .emh{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.16em;color:var(--dim);margin-bottom:8px}
-.emenu .emx{background:none;border:1px solid var(--line);color:#a8e6f2;font:inherit;padding:4px 10px;cursor:pointer}
-.emenu .emg{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
-.emenu .btn{min-height:44px;font-size:10px}
 .btn.sdbtn{background:linear-gradient(#a3122a,#5a0812)!important;color:#fff!important}
-.btn .seg{border-radius:3px}
-.bell{border-radius:3px;background:linear-gradient(#2a3439,#161c20);box-shadow:0 2px 0 #050708,inset 0 1px 0 rgba(255,255,255,.08)}
-
 .deck.foot.emotes:empty{display:none}
-
-
 .waitp{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;display:flex;flex-direction:column;gap:6px;align-items:center;padding:18px 26px;background:rgba(4,14,20,.94);border:1px solid var(--c2);border-radius:4px;color:var(--hi);font-size:13px;text-align:center}.waitp b{font-size:15px;letter-spacing:.12em;color:var(--c)}.waitp span{color:var(--dim);font-size:12px}.waitp[hidden]{display:none}
 """
 
@@ -1376,7 +833,7 @@ SLATE_BODY = r"""
 </svg>
 
 <div id="app">
- <div class="brand"><svg viewBox="0 0 90 110"><defs><linearGradient id="brC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f8fa0"/><stop offset="1" stop-color="#2a6c7a"/></linearGradient></defs><polygon points="45,4 86,58 68,58 45,30 22,58 4,58" fill="url(#brC)"/><polygon points="45,44 70,78 52,78 45,68 38,78 20,78" fill="#8a979e"/><line x1="45" y1="90" x2="45" y2="104" stroke="#3f8fa0" stroke-width="6" stroke-linecap="round"/></svg><b>KESTREL</b><i>K-7 FLIGHT SLATE</i></div>
+ <div class="brand"><!--LOGO--><span><b>KESTREL</b><i>K-7</i></span></div>
  <div class="threat cut" id="threat"></div>
 
  <nav class="bezel" id="bezel">
@@ -1387,128 +844,13 @@ SLATE_BODY = r"""
   <button class="osb cut" data-p="nav"><svg class="ic"><use href="#t-nav"/></svg>NAV</button>
   <button class="osb cut" data-p="ppl"><svg class="ic"><use href="#t-ppl"/></svg>PPL</button>
   <button class="osb cut" data-p="you"><svg class="ic"><use href="#t-you"/></svg>YOU</button>
-  <button class="osb cut phonly" id="moreBtn"><svg class="ic"><use href="#t-feed"/></svg>MORE</button>
  </nav>
 
  <main>
   <!-- SHIP -->
   <section class="page on" id="page-ship">
-   <button class="mapdrawer" id="mapDrawer" type="button" title="map"><span>MAP</span><b>▸</b></button>
-   <div class="phmain" id="phmain"></div>
-   <div class="ann seat" id="ann"></div>
-   <div class="hero">
-    <div class="panel cut mapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button></span><span class="r" id="mapPlace"></span></div>
-     <div class="dmgp" id="dmgp"></div>
-     <div class="mapwrap"><button class="dhandle" type="button" title="missions and planets">MISSIONS <span>◂</span></button>
-      <svg id="mapSys" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet"></svg>
-      <svg id="mapLoc" viewBox="0 0 600 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg>
-      <svg id="mapSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg>
-      <div class="dist"></div>
-     </div>
-    </div>
-    <div class="sidecol seat">
-     <div class="panel cut defense">
-      <div class="ph"><span id="defName">DEFENSE</span><span class="r"><span id="layoutTag"></span> · 5.0</span></div>
-      <div class="shipid unit" id="shipId"></div>
-      <div class="defrow"><svg class="shipbig" id="defsvg" viewBox="0 0 280 236" preserveAspectRatio="xMidYMid meet"></svg></div>
-      <div class="dlist" id="dlist"></div>
-      <div class="cv cann" id="cAnn"></div><div class="cv cwpn" id="cWpn"></div><div class="cv ccm" id="cCm"></div><div class="cv clog" id="cLog"></div>
-      <div class="shipstate" id="shipState"></div>
-      <div class="shiplegend"><span><i style="background:#ffb347"></i>WARNING</span><span><i style="background:#ff5468"></i>CRITICAL</span><span class="lgs"><i class="lg rdy"></i>READY</span><span class="lgs"><i class="lg chg"></i>NOT READY</span><span class="lgs"><i class="lg off"></i>OFF</span><span class="lgb"><i class="lg tme"></i>YOUR TURRET</span><span class="lgb"><i class="lg tcr"></i>CREWED</span></div>
-     </div>
-     <div class="panel cut gunneronly">
-      <div class="ph">TURRET · GUNNER<span class="r" id="gunWhere"></span></div>
-      <div class="gflt" id="gFlt" hidden></div>
-      <div class="wl" id="gunlist"></div>
-      <div class="fbars" style="margin-top:6px">
-       <div><div class="kv">DECOYS <b id="gDec">—</b></div><div class="bar"><i id="gDecb" style="width:0"></i></div></div>
-       <div><div class="kv">NOISE <b id="gNoi">—</b></div><div class="bar a"><i id="gNoib" style="width:0"></i></div></div>
-      </div>
-     </div>
-     <div class="panel cut flight pilotonly"><svg id="hudsvg" viewBox="0 0 300 772" preserveAspectRatio="xMidYMid meet"></svg>
-      <div class="ph">FLIGHT<span class="r"><span id="mode">—</span><span class="unit" id="spool"></span></span></div>
-      <div class="spdo"><svg id="spdo" viewBox="0 0 220 136" preserveAspectRatio="xMidYMid meet"></svg>
-       <div class="spdc"><span class="big" id="spd">—</span><span class="unit">m/s</span><div class="vsi na" id="vsi">VSI —</div></div></div>
-      <div class="spdl" id="spdl"></div>
-      <div class="fstate" id="fstate"></div>
-      <div class="hdg" id="hdg"></div>
-      <div class="fgrid">
-       <div class="kv">SEA <b id="alt">—</b></div><div class="kv">G <b><span id="g">—</span><span class="unit" id="gmax"></span></b></div>
-       <div class="kv">GND <b id="agl">—</b></div><div class="kv">AIR <b id="atm">—</b></div>
-      </div>
-      <div class="fbars">
-       <div><div class="kv">H₂ <b id="h2t">—</b></div><div class="bar"><i id="h2" style="width:0"></i></div></div>
-       <div><div class="kv">QT <b id="qtt">—</b></div><div class="bar"><i id="qtb" style="width:0"></i></div></div>
-       <div><div class="kv">BOOST <b id="bst">—</b></div><div class="bar a"><i id="bstb" style="width:0"></i></div></div>
-      </div>
-      <div class="ph sub">IFCS<span class="r unit">lit = active · outline = on</span></div>
-      <div class="pchips" id="ifcs"></div>
-      <div class="ph sub">POWER</div>
-      <div class="pchips" id="pips"></div>
-     </div>
-    </div>
-    <div class="sidecol foot">
-     <div class="panel cut lastship">
-      <div class="ph">LAST SHIP<span class="r"></span></div>
-      <div class="ls">
-       <span class="lssil" id="lsSil"></span>
-       <div class="lsname"><div class="title" id="lsTitle">—</div><div class="unit lsl2"><span id="lsFull"></span><span id="lsSep"> · </span><span id="lsWhere"></span></div></div>
-       <div class="lsstats">
-        <div class="lsv"><span class="unit">HULL</span><b id="lsHull">—</b></div>
-        <div class="lsv"><span class="unit">SHIELDS</span><b id="lsSh">—</b></div>
-        <div class="lsv"><span class="unit">H₂</span><b id="lsH2">—</b></div>
-        <div class="lsv"><span class="unit">QT</span><b id="lsQt">—</b></div>
-       </div>
-      </div>
-     </div>
-     <div class="panel cut evaonly o2hero">
-      <div class="o2ring" id="o2ring"></div>
-      <div>
-       <div class="unit">OXYGEN · EVA</div>
-       <div class="o2big" id="o2v">—</div>
-       <div class="o2left">EST. <b id="o2t">—</b> REMAINING</div>
-       <div class="unit" style="margin-top:4px" id="o2env"></div>
-      </div>
-     </div>
-     <div class="panel cut loadcard">
-      <div class="ph">LOADOUT<span class="r" data-go="you" style="cursor:pointer">full list on YOU ▸</span></div>
-      <div data-load="mini"></div>
-     </div>
-     <div class="panel cut" style="flex:1">
-      <div class="ph">YOU<span class="r" id="youWhere"></span></div>
-      <div style="display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center">
-       <div class="rings big" data-rings="full"></div>
-       <div class="figwrap big" data-fig></div>
-      </div>
-     </div>
-    </div>
-   </div>
-   <div class="panel cut footdash bodycard" id="bodyCard"></div>
-   <div class="panel cut footdash suitpanel"><svg id="suitsvg" viewBox="0 0 300 800" preserveAspectRatio="xMidYMid meet"></svg></div>
-   <div class="sumrow">
-    <div class="panel cut msncard" data-go="msn" style="cursor:pointer"></div>
-    <div class="panel cut foot" data-go="ppl" style="cursor:pointer;grid-template-columns:1fr">
-     <div class="ph">NEARBY</div>
-     <div id="mainNear"><div class="line unit">NO SHIP LOSSES LOGGED</div></div>
-    </div>
-    <div class="panel cut seat envcard" data-go="you" style="cursor:pointer">
-     <div class="ph">YOU<span class="r hrx">—</span></div>
-     <div class="envv" id="envVerdict"></div>
-     <div class="envg" id="envGrid"></div>
-     <div class="envvit" id="envVit"></div>
-     <div class="envinj" id="envInj"></div>
-    </div>
-    <div class="panel cut seat oldyou" data-go="you" style="cursor:pointer">
-     <div class="ph">YOU<span class="r hrx">—</span></div>
-     <div class="youcard">
-      <div class="rings small" data-rings="mini"></div>
-      <div class="figwrap" data-fig></div>
-     </div>
-    </div>
-   </div>
-   <div class="deck seat" id="deck"></div>
-   <div class="deck foot emotes" id="emoteDeck"></div>
+   <div id="m3"></div>
+   <div id="mapsrc" class="mapwrap"><svg id="mapSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="mapLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="mapSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><div class="dist"></div></div>
   </section>
 
   <!-- MISSIONS -->
@@ -1624,10 +966,6 @@ SLATE_BODY = r"""
   </section>
  </main>
 
- <aside class="rail" id="rail">
-  <div class="panel cut needbox"><div class="ph">ANSWER IN GAME<span class="r" id="needcount"></span></div><div id="needRail"></div></div>
-  <div class="panel cut feedbox" style="flex:1;min-height:0;overflow:hidden"><div class="ph">FEED</div><div id="feedRail"></div></div>
- </aside>
 </div>
 
 <div id="waitPanel" class="waitp"><b>STANDBY · NO GAME LINK</b><span>Start Star Citizen with Game Telemetry on.</span></div>
@@ -1642,27 +980,13 @@ const ic=(id,cls='ic')=>`<svg class="${cls}"><use href="#${id}"/></svg>`;
 let HITUNTIL=0;
 function hitHot(){return !!(MODEL&&MODEL.ship)&&Date.now()<HITUNTIL}
 let combat=false, phone=false, foot=false, tablet=false, rot='land', hrNow=null, seat='pilot', lastSeat='pilot';
-let lowVit=false;
 const VIT=()=>{const v=MODEL.vitals,e=MODEL.env,r=x=>x==null?NaN:Math.round(x);return {intox:v.intox==null?NaN:v.intox,hp:r(v.hp),o2:r(v.o2),food:r(v.food),water:r(v.water),temp:v.temp==null?NaN:+v.temp.toFixed(1),hr:r(v.hr),rad:e.rad==null?NaN:e.rad,air:e.breathable==null?null:e.breathable!==false}};
 
-function gunList(){
- const g=weapons;
- const grp={};g.forEach(w=>{const k=w[0]+'|'+w[1];(grp[k]=grp[k]||{n:w[0],s:w[1],c:0,r:0}).c++;if(w[3])grp[k].r++});
- $('#gunlist').innerHTML=Object.values(grp).map(x=>`<div class="row" style="display:flex;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid rgba(31,76,94,.4)"><span class="dot ${x.r===x.c?'':'a'}"></span>${x.c>1?x.c+' × ':''}${x.n} <span class="tag">${x.s}</span><span class="unit" style="margin-left:auto">${x.r===x.c?(x.c>1?'all ready':'ready'):x.r+' ready · '+(x.c-x.r)+' charging'}</span></div>`).join('');
-
-}
 /* ---- on foot / EVA: body card and suit cluster (actor telemetry + Game.log loadout) ---- */
 /* outside and suit readings; null when the game sent nothing */
 const fu=(v,d,u)=>v==null||!isFinite(v)?'—':(+v).toFixed(d)+(u||'');
 function footEnv(){const e=MODEL.env,v=MODEL.vitals;return {breath:e.breathable==null?null:e.breathable!==false,temp:e.temp==null?null:Math.round(e.temp),press:v.pressure==null?null:+v.pressure.toFixed(2),grav:v.gravity==null?null:v.gravity}}
 /* replaced by the Kestrel redesign (sc_slate_k2) */
-function bodyCard(){}
-function suitHud(){}
-function lastShipSil(){const e=$('#lsSil');if(e&&!e.querySelector('canvas'))e.innerHTML=silo(shipK,96,64)}
-function o2(){
- if(seat!=='eva')return; const p=63, C=2*Math.PI*44, off=C*(1-p/100);
- $('#o2ring').innerHTML=`<svg viewBox="0 0 100 100" width="120" height="120"><circle cx="50" cy="50" r="44" fill="none" stroke="#0f2a33" stroke-width="8"/><circle cx="50" cy="50" r="44" fill="none" stroke="#ffb347" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 50 50)"/><g transform="translate(32 32)"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffb347" stroke-width="1.6" stroke-linecap="round"><use href="#v-o2"/></svg></g></svg>`;
-}
 function ring(id,label,pct,val,col,extra=''){if(/NaN/.test(String(val)))val='—';
  const C=2*Math.PI*22, off=C*(1-(isFinite(pct)?Math.max(0,Math.min(1,pct)):0));
  return `<div class="ring"><svg class="g" viewBox="0 0 56 56"><circle class="trk" cx="28" cy="28" r="22"/><circle class="arc" cx="28" cy="28" r="22" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${off}"/><g transform="translate(16 16)"><svg class="ico ${extra}" width="24" height="24" viewBox="0 0 24 24" stroke="${col}"><use href="#${id}"/></svg></g></svg><div class="val">${val}</div><div class="lab">${label}</div></div>`;
@@ -1693,7 +1017,6 @@ function rings(){
  const boxes=`<div class="vgrid">${['hp','o2','food','water','temp','hr','rad','air','intox'].map(k=>vitBox(k)).join('')}</div>`;
  $$('[data-rings="full"]').forEach(e=>e.innerHTML=boxes);
 }
-const SMALLGUNS=[];
 let weapons=[], bigShip=false, shipK='';
 const KW='Klaus & Werner ';
 /* turret layout from scunpacked-data ships/*.json (stock loadout); gun names from CSR's sc_item_names.json */
@@ -1708,7 +1031,6 @@ const SHAPE={};
 const SDIM={};
 /* S: FlightCharacteristics.Speeds [SCM, boost forward, NAV max] in m/s */
 const SPEEDS={};
-const LAYOUT={AEGS_Hammerhead_GS:{turret_top:[120,100],turret_side_front_left:[99,82],turret_side_front_right:[141,82],turret_side_back_left:[92,124],turret_side_back_right:[148,124],turret_rear:[120,146]}};
 function fromCaps(c){const T=c.turrets.filter(t=>t[1]!=='p');
  return {full:c.name,short:niceShort(c.short),missiles:c.missiles||0,pdc:c.turrets.filter(t=>t[1]==='p').length,caps:c,
   pilot:c.pilotGunList.map(g=>[g[0],g[1]?'S'+g[1]:'',true,true,true]),
@@ -1717,16 +1039,6 @@ function fromCaps(c){const T=c.turrets.filter(t=>t[1]!=='p');
 const SHIPS={};const NOSHIP=fromCaps({name:'',short:'',class:'',turrets:[],pilotGunList:[],seats:[],sys:{power:[],cool:[],shield:[],qd:[],jump:[],radar:[],life:[],mineLaser:[],salvHead:[],tractorBeam:[]}});
 const hasGunnerSeat=k=>{const S=SHIPS[k];if(!S)return false;return S.turrets.some(t=>t.kind==='m'||t.kind==='r')&&(S.caps.seats||[]).some(x=>/turret|gunner/i.test(x[1]||''))};
 /* name-based placement on the generic ship drawing (viewBox 240x210) */
-function placeAll(k){const S=SHIPS[k], L=LAYOUT[k]||{}, used=[], out={};
- const X=n=>/left/.test(n)?(/side/.test(n)?-28:-21):/right/.test(n)?(/side/.test(n)?28:21):0;
- const Y=n=>/nose/.test(n)?62:/front|fwd/.test(n)?80:/tail/.test(n)?150:/rear|aft/.test(n)?140:/back/.test(n)?128:/centre|center|mid/.test(n)?104:104;
- S.turrets.forEach(t=>{const n=t.id.toLowerCase(), under=/lower|bottom|base_lower/.test(n);
-  let xy=L[t.id]?[...L[t.id]]:[120+X(n),Y(n)+(under?8:0)];
-  const free=([x,y])=>!used.some(([ux,uy])=>Math.hypot(ux-x,uy-y)<10)&&x>22&&x<218&&y>22&&y<188;
-  if(!free(xy)){const R=[[11,0],[-11,0],[0,11],[0,-11],[11,11],[-11,11],[11,-11],[-11,-11],[22,0],[-22,0],[0,22],[0,-22],[22,11],[-22,11],[22,-11],[-22,-11],[11,22],[-11,22],[11,-22],[-11,-22],[33,0],[-33,0]];
-   const hit=R.map(([dx,dy])=>[xy[0]+dx,xy[1]+dy]).find(free); if(hit)xy=hit}
-  used.push(xy); out[t.id]={xy,under,hand:!!L[t.id]}});
- return out}
 const SH=()=>SHIPS[shipK]||NOSHIP;
 const gunLabel=t=>(t.gn.replace(KW,'')+' '+t.sz).trim();
 const tLabel=t=>{if(!t.guns||!t.guns.length)return `${t.mounts} × ${gunLabel(t)}`;const g={};t.guns.forEach(([n,z])=>{const k=(n.replace(KW,'')+' '+z).trim();g[k]=(g[k]||0)+1});return Object.entries(g).map(([k,n])=>`${n} × ${k}`).join(' + ')};
@@ -1740,6 +1052,8 @@ const myTurret=()=>bigShip&&seat==='gunner'&&firstManned()?(turretPick[shipK]||s
 const seatExact=()=>{const t=SH().turrets.find(x=>x.id===myTurret());return !!t&&(SH().caps.seats||[]).some(x=>x[0]===t.id)};
 const candidates=()=>{const me=SH().turrets.find(t=>t.id===myTurret());if(!me)return [];if(seatExact())return [me];return SH().turrets.filter(t=>(t.kind==='m'||t.kind==='r')&&t.ctl!=='pilot'&&tLabel(t)===tLabel(me))};
 const myTurretObj=()=>SH().turrets.find(x=>x.id===myTurret());
+/* a bed or a crew seat counts as a gunner's, on a ship without one as the pilot's. applyShip() says the same: else the page flips between them */
+function seatFor(s,guns){s=s==='crew'?'gunner':s||'pilot';return s==='gunner'&&!guns?'pilot':s}
 function applyShip(){const S=SH();if(seat==='gunner'&&!hasGunnerSeat(shipK))seat='pilot';bigShip=S.turrets.some(t=>t.kind==='m'||t.kind==='r');const t=myTurretObj();weapons=t?tg(t):S.pilot.concat(S.turrets.filter(pilotTur).flatMap(x=>tg(x)));if(MODEL.weapons&&MODEL.weapons.length)weapons=alignGuns(MODEL.weapons.map(w=>w.slice()))}
 /* live guns onto the ship's gun spots: the same name and size first, then the same size, the rest after */
 function alignGuns(L){if(myTurretObj())return L;const ref=SH().pilot||[];if(!ref.length)return L;const used=new Set(),out=[];
@@ -1748,18 +1062,6 @@ function alignGuns(L){if(myTurretObj())return L;const ref=SH().pilot||[];if(!ref
 let FIREGROUP='', CM={decoy:null,noise:null};
 /* T: WeaponsFrame.preset_name + WeaponsSettings */
 let WSET={gimbals:false,stagger:false};
-function gunsInner(){
- if(bigShip){const S=SH(), tot=S.turrets.reduce((a,t)=>a+t.mounts,0)+S.pilot.length, t=myTurretObj();
-  const rd=weapons.filter(w=>w[2]&&w[3]).length, dots=`<span class="gdots">${weapons.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'}"></i>`).join('')}</span>`;
-  const cand=candidates(), unsure=t&&cand.length>1&&!turretPick[shipK];
-  const mine=t?`<div class="dgl"><span class="dgn">${unsure?'TURRET':t.n.toUpperCase()}</span><b>${rd}/${weapons.length}</b>${dots}<span class="unit dgx">${unsure?`one of ${cand.length} · tap it on the ship`:'your seat · from seat name'}</span></div>`
-   :S.pilot.length?`<div class="dgl"><span class="dgn">PILOT GUNS</span><b>${rd}/${weapons.length}</b>${dots}<span class="unit dgx">${CM.decoy} decoys · ${CM.noise} noise</span></div>`
-   :`<div class="dgl"><span class="dgn">YOUR SEAT</span><span class="dgu">pilot · no guns · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`;
-  return mine+`<div class="dgl dgship"><span class="unit">${S.short} · ${S.pilot.length?'pilot guns + ':''}${S.turrets.length} turrets · ${tot} guns${S.pdc?` · ${S.pdc} point defense`:''} · other seats not live</span></div>`}
- if(!weapons.length)return `<div class="dgl"><span class="dgn">GUNS</span><span class="dgu">none on this ship</span><span class="unit dgx">${SH().caps.mining?'MINING LASER · NO DATA':SH().caps.salvage?'SALVAGE HEADS · NO DATA':''}</span></div>`;
- const n=weapons.length, rd=weapons.filter(w=>w[2]&&w[3]).length, up=weapons.filter(w=>!w[2]).length;
- return `<div class="dgl"><span class="dgn">GUNS</span><b>${rd}/${n}</b><span class="gdots">${weapons.map(w=>`<i class="${!w[2]?'off':w[3]?'rdy':'chg'} ${w[4]?'':'nog'}" title="${esc(w[0])} ${w[1]}"></i>`).join('')}</span>${up?`<span class="dgu">${up} off</span>`:''}<span class="unit dgx">${FIREGROUP} · gimbals ${WSET.gimbals?'locked':'free'}${WSET.stagger?' · staggered':''} · ${CM.decoy} decoys · ${CM.noise} noise</span></div>`}
-
 const PG={pw:{l:'ALL POWER',i:'i-power'},en:{l:'THRUSTERS',i:'i-thr'},sh:{l:'SHIELDS',i:'i-shield'},wp:{l:'WEAPONS',i:'i-cross'}};
 let PGON={pw:true,en:true,sh:true,wp:true};
 const partTxt=g=>(g||[]).map(([n,sz,c])=>`${c>1?c+' × ':''}${n}${sz?' · S'+sz:''}`).join(', ');
@@ -1827,11 +1129,15 @@ const needs=[];
 /* feed groups and the notification kinds that feed them */
 const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96'],
  'SHIP LOST':['SHIP LOST','#ff5468'],CONNECTION:['CONNECTION','#ffb347'],RADIATION:['RADIATION','#ff5468'],'CRIME STAT':['CRIME STAT','#ff5468'],CONTRACT:['CONTRACT','#ffb347']};
-const OLDCAT={cbt:'alert',pay:'money',soc:'people'};
 /* [time, icon, group, text, new, sub, flags] flags: aw = aUEC award (merges), chan = comms channel (SHIP only), bp = blueprint */
 let feed=[];
 let filter='all';
 
+/* MAIN (sc_slate_main) draws ship, flight, cards and keys. hud: warnings and alerts (sc_slate_k2) */
+function mainView(){if(window.KMAIN)KMAIN.view()}
+function hud(){}
+/* the ship's warning lights, off reads as '' */
+function ann(){const s={};['pwr','wpn','thr','shld','cool','qdrv','radr','prox','hit','misl'].forEach(k=>{const v=MODEL.ann[k];s[k.toUpperCase()]=v==='off'?'':v});window.AS=s}
 /* ---- threat strip ---- */
 const PART={h:'HEAD',t:'TORSO',la:'LEFT ARM',ra:'RIGHT ARM',ll:'LEFT LEG',rl:'RIGHT LEG'};
 /* vitalChips is sc_slate_k2's (top-bar chips from the alert model) */
@@ -1847,207 +1153,37 @@ function threat(){
  app.classList.toggle('incombat',combat);
  app.classList.toggle('gunner',seat==='gunner');
  app.classList.toggle('eva',seat==='eva');
- const place=placeNow()||'', zone=G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
- const yw=$('#youWhere'); if(yw)yw.textContent=seat==='eva'?'EVA · '+(SH().short||'ship'):'on foot'+(place?' · '+place:'');
- const gw=$('#gunWhere'); if(gw)gw.textContent=SH().short+(myTurretObj()?' · '+myTurretObj().n.toLowerCase()+' turret':'');
- const lt=$('#lsTitle'); if(lt){lt.textContent=SH().short||'—';$('#lsFull').textContent=SH().full;const hideFull=!SH().full||SH().full.endsWith(SH().short)&&SH().full.length-SH().short.length<8;$('#lsFull').style.display=hideFull?'none':'';$('#lsSep').style.display=hideFull?'none':'';$('#lsWhere').textContent=seat==='eva'?'last ship':'last ship'}
- const lsr=document.querySelector('.lastship .ph .r'); if(lsr)lsr.textContent=LASTSHIP.t?'as of '+new Date(LASTSHIP.t).toTimeString().slice(0,5)+(LASTSHIP.restored?'':' · LEFT '+(lastSeat==='gunner'?'GUNNER':'PILOT')+' SEAT'):'NO DATA';
+ const O=window.KOFF||null,place=O?'':placeNow()||'', zone=O?'':G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
  const zt=$('#zoneTxt'); if(zt){zt.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'';zt.className=G.armistice?'zoneA':'zoneU'}
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(place?`<span class="loc">${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span id="airMk"></span>${scrHtml()}${bellHtml()}`}
  else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
- else{el.className='threat cut';el.innerHTML=`${vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
+ else{el.className='threat cut';el.innerHTML=`${O?'':vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
  tick();
 }
 
 /* ---- annunciators ---- */
-function personalStrip(){const v=VIT(), inj=INJ(), rows=[];
- if(v.hp<60)rows.push([v.hp<40?'maj':'min','HEALTH '+v.hp+'%',v.hp<40?'CRITICAL':'LOW']);
- if(seat==='eva'&&v.o2<40)rows.push([v.o2<25?'maj':'min','OXYGEN '+v.o2+'%',v.o2<25?'CRITICAL':'LOW']);
- const word={sev:'SEVERE',mod:'MODERATE',min:'MINOR'}, rk={sev:0,mod:1,min:2};
- Object.entries(inj).filter(([k,l])=>l!=='ok').sort((a,b)=>rk[a[1]]-rk[b[1]]).forEach(([k,l])=>rows.push([l==='sev'?'maj':'min',PART[k],word[l]]));
- {const T=suitTempState(); if(!T.ok)rows.push(['maj',T.cold?'TOO COLD FOR SUIT':'TOO HOT FOR SUIT',outT+' °C']);}
- if(v.water<20)rows.push(['min','WATER '+v.water+'%','LOW']); if(v.food<20)rows.push(['min','FOOD '+v.food+'%','LOW']);
- rows.sort((a,b)=>(a[0]==='maj'?0:1)-(b[0]==='maj'?0:1));
- $('#ann').innerHTML=rows.map(r=>`<div class="${r[0]} dmg pers" data-y="1">${r[0]==='maj'?'▲ ':'● '}${r[1]} <i>${r[2]}</i></div>`).join('')+
-  (rows.length?'':`<div class="ok okall" data-y="1">ALL VITALS OK · NO INJURIES</div>`);
- $$('#ann [data-y]').forEach(el=>el.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
-}
-function ann(){
- const s={};['pwr','wpn','thr','shld','cool','qdrv','radr','prox','hit','misl'].forEach(k=>{const v=MODEL.ann[k];s[k.toUpperCase()]=v==='off'?'':v});
- window.AS=s;
- // damage strip: systems only (threat lights live in the red bar), sorted by severity then importance, OK collapsed
- const PRIO=['SHLD','PWR','THR','COOL','WPN','QDRV','RADR'], NAME={SHLD:'SHIELDS',PWR:'POWER',THR:'THRUSTERS',COOL:'COOLING',WPN:'WEAPONS',QDRV:'QUANTUM',RADR:'RADAR'};
- const sev=v=>v==='maj'?0:v==='min'?1:v===''?3:2;
- const sys=PRIO.map(k=>[k,s[k]]).sort((a,b)=>sev(a[1])-sev(b[1])||PRIO.indexOf(a[0])-PRIO.indexOf(b[0]));
- const bad=sys.filter(([k,v])=>v==='maj'||v==='min'), ok=sys.filter(([k,v])=>v==='ok'), off=sys.filter(([k,v])=>v==='');
- if(seat==='foot'||seat==='eva'){personalStrip();return}
- $('#ann').innerHTML=bad.map(([k,v])=>`<div class="${v} dmg" data-a="${k}">${v==='maj'?'▲ ':'● '}${NAME[k]} <i>${v==='maj'?'CRITICAL':'WARNING'}</i></div>`).join('')+
-  (ok.length?`<div class="ok okall" data-a="">${ok.length} SYSTEMS OK</div>`:'')+(off.length?`<div class="offall">${off.map(([k])=>NAME[k]).join(' · ')} OFF</div>`:'');
- $$('#ann [data-a]').forEach(el=>el.onclick=()=>{document.querySelector('#bezel .osb[data-p="sys"]').click();const t=document.querySelector(`#sysgrid [data-sys="${el.dataset.a}"]`);if(t){t.classList.add('ping');t.scrollIntoView({block:'nearest'});setTimeout(()=>t.classList.remove('ping'),1600)}});
-}
-
-/* ---- defense ---- */
-const GUNSPOTS=[[84,110],[156,110],[95,104],[145,104],[114,80],[126,80],[100,112],[140,112]];
-/* outline per ship: fighter / hauler / capital shape scaled to the ship's length and width.
-   Stand-in until real outlines come GAME MODELs. */
-const TPL={
- fighter:{body:[[0,0],[.14,.16],[.18,.5],[.16,.9],[.1,1],[-.1,1],[-.16,.9],[-.18,.5],[-.14,.16]],wing:[[.17,.4],[1,.72],[.97,.83],[.17,.8]],nose:[[0,0],[.08,.13],[-.08,.13]],core:.72},
- hauler:{body:[[0,0],[.3,.05],[.52,.18],[.58,.85],[.48,1],[-.48,1],[-.58,.85],[-.52,.18],[-.3,.05]],wing:[[.58,.34],[1,.4],[1,.78],[.58,.84]],nose:[[0,.02],[.2,.1],[-.2,.1]],core:.7},
- capital:{body:[[0,0],[.2,.1],[.4,.32],[.5,.6],[.55,.88],[.45,1],[-.45,1],[-.55,.88],[-.5,.6],[-.4,.32],[-.2,.1]],wing:[[.5,.52],[1,.6],[1,.8],[.55,.86]],nose:[[0,0],[.12,.07],[-.12,.07]],core:.74}};
-function shipTpl(k){const D=SDIM[k]||[20,15,5,[],2],a=D[0]/Math.max(D[1],1),ports=D[3].join(' '),c=(ALLSHIPS.find(x=>x.class===k)||{});
- if(D[4]>=5||a>=1.9)return 'capital';
- if(/wing/.test(ports)||(D[4]<=3&&/Combat|Racing|Exploration/i.test(c.career||'')&&!/Industrial/i.test(c.career||'')))return 'fighter';
- return 'hauler'}
-function gunUV(port,tpl){const s=port||'',side=/left|_l$|_l_|port/.test(s)?-1:/right|_r$|_r_|starboard/.test(s)?1:0,under=/bottom|lower|under|chin/.test(s);
- let u=side*.3,v=.3;
- if(/nose/.test(s)){u=side*.08;v=.1}
- else if(/wing/.test(s)){u=side*(/inner/.test(s)?(tpl==='fighter'?.45:.7):/outer/.test(s)?.95:.78);v=tpl==='fighter'?.7:.58}
- else if(/body/.test(s)){u=side*.2;v=.45}
- else if(/front|fwd/.test(s)){u=side*.12;v=.16}
- else if(/center|centre|spine|top|upper|bottom|lower/.test(s)&&!side){u=0;v=.3}
- else if(/top|upper|bottom|lower/.test(s)){u=side*.2;v=.32}
- return [u,v,under]}
-function shipGeo(k){const D=SDIM[k]||[20,15,5,[],2],SS=SHAPE[k],a=Math.max(.6,SS?SS[0]/Math.max(SS[1],1):D[0]/Math.max(D[1],1)),tpl=shipTpl(k),T=TPL[tpl];
- const rx=100;let hs=rx*.56,H=2*hs*a,ry=Math.max(rx*.92,H/2/.72);if(ry>rx*1.6){ry=rx*1.6;H=2*ry*.72;hs=H/(2*a)}
- const bubS=((SHIPS[k]||{}).caps||{}).sys&&SHIPS[k].caps.sys.faces!=='Quadrant',SM=bubS?30:57;
- let u=1,vbH=236,W2=280;for(let i=0;i<5;i++){vbH=2*ry+68*u;W2=2*(rx+SM*u);u=Math.max(W2/280,vbH/236)}vbH=Math.round(vbH);W2=Math.round(W2);
- const cx=W2/2,cy=vbH/2,y0=cy-H/2;
- const X=q=>cx+q*hs,Y=v=>y0+v*H,pts=L=>L.map(([q,v])=>`${X(q).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
- const mir=L=>L.map(([q,v])=>[-q,v]);
- const MX=m=>cx+m/(SS?SS[1]/2:1)*hs, MY=m=>cy-m/(SS?SS[0]/2:1)*(H/2), HP=n=>SS&&SS[3][(n||'').toLowerCase().replace(/^hardpoint_/,'')];
- const used=[];const guns=(D[3]||[]).map(pt=>{const e=HP(pt);if(e){const x=MX(e[0]),y=MY(e[1]);used.push([x,y]);return [x,y,false,true]}let[q,v,under]=gunUV(pt,tpl);let x=X(q),y=Y(v);while(used.some(([ux,uy])=>Math.hypot(ux-x,uy-y)<9*u))y+=9*u;used.push([x,y]);return [x,y,under]});
- // pilot guns in turrets the pilot fires (no gunner seat): place them at the turret on the game model
- {const pc=((SHIPS[k]||{}).caps||{}).pilotTurrets||[],nm=q=>(q||'').toLowerCase().replace(/^hardpoint_/,''),have=new Set((D[3]||[]).map(nm));let miss=((SHIPS[k]||{}).pilot||[]).length-guns.length;
-  for(const [hp,n] of pc){if(miss<=0)break;if(have.has(nm(hp)))continue;const e=HP(hp);if(!e)continue;for(let i=0;i<n&&miss>0;i++,miss--)guns.push([MX(e[0])+(i-(n-1)/2)*8*u,MY(e[1]),false,true])}}
- const real=!!SS, ol=SS?SS[2].map(([x,y])=>`${MX(x).toFixed(1)},${MY(y).toFixed(1)}`).join(' '):null;
- return {k,tpl,a,W:W2,vbH,cx,cy,rx,ry,hs,H,y0,u,X,Y,real,turXY:id=>{const e=HP(id);return e?[MX(e[0]),MY(e[1])]:null},
-  body:ol||pts(T.body),wl:ol?'':pts(mir(T.wing)),wr:ol?'':pts(T.wing),nose:ol?'':pts(T.nose),core:[cx,ol?cy+H*.08:Y(T.core)],
-  eng:[[X(-.12),Y(.95)],[X(.04),Y(.95)]],guns,
-  ref:(x,y)=>[cx+(x-120)/48*hs,y0+(y-50)/108*H]}}
-const shCol=p=>p==null?'#5f8a96':p<30?'#ff5468':p<60?'#ffb347':'#5bd1e6';
-function drawDefense(f,hull,bubble){const G=shipGeo(shipK),sv=$('#defsvg');if(!sv)return G;sv.setAttribute('viewBox',`0 0 ${G.W} ${G.vbH}`);sv.innerHTML=defMarkup(G,f,hull,bubble,true,'hullclip');return G}
-function defMarkup(G,f,hull,bubble,full,cid){const{cx,cy,rx,ry,u}=G;const pc=v=>v==null?'—':v+'%';
- const P=t=>[(cx+rx*Math.cos(t)).toFixed(1),(cy+ry*Math.sin(t)).toFixed(1)];
- const arc=(t1,t2)=>{const a=P(t1),b=P(t2);return `M${a[0]} ${a[1]} A${rx} ${ry} 0 0 1 ${b[0]} ${b[1]}`};
- const Q={F:-Math.PI/2,R:0,B:Math.PI/2,L:Math.PI},half=40*Math.PI/180,sw=13*u;
- let arcs='';for(const k of NOSH()?'':'FRBL'){const c=Q[k],p=Math.max(0,Math.min(100,f[k]))/100;
-  arcs+=`<path d="${arc(c-half,c+half)}" stroke="#12303a" stroke-width="${sw}" fill="none"/>`;
-  if(p>0)arcs+=`<path id="f${k}" d="${arc(c-half*p,c+half*p)}" stroke="${shCol(f[k])}" stroke-width="${sw}" fill="none" style="filter:drop-shadow(0 0 ${3*u}px ${shCol(f[k])}66)"/>`}
- const lab=(k,x,y,txt,col)=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="${15*u}" font-weight="700" fill="${col}">${txt}</text>`;
- let labs='';
- if(!full||NOSH()||window.K2);else if(bubble){labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))}
- else labs+=lab('F',cx,cy-ry-sw-2*u,pc(f.F),shCol(f.F))+lab('B',cx,cy+ry+sw+14*u,pc(f.B),shCol(f.B))+lab('R',cx+rx+sw+18*u,cy+5*u,pc(f.R),shCol(f.R))+lab('L',cx-rx-sw-18*u,cy+5*u,pc(f.L),shCol(f.L));
- const hc=hull==null?'#5f8a96':hull<35?'#ff5468':hull<70?'#ffb347':'#5be69a',yf=hull==null?G.vbH:G.y0+G.H*(1-hull/100);
- const parts=G.real?`<polygon points="${G.body}"/>`:`<polygon points="${G.wl}"/><polygon points="${G.wr}"/><polygon points="${G.body}"/>`;
- if(!full)return `<defs><clipPath id="${cid}">${parts}</clipPath></defs><g fill="#081820">${parts}</g><g clip-path="url(#${cid})"><rect x="0" y="${yf.toFixed(1)}" width="${G.W}" height="${G.vbH}" fill="${hc}" opacity=".5"/></g><g fill="none" stroke="${hc}" stroke-width="${2.4*u}" stroke-linejoin="round">${parts}</g>${arcs.replace(/stroke-width="[\d.]+"/g,`stroke-width="${18*u}"`)}`;
- return `<defs><clipPath id="hullclip">${parts}</clipPath></defs>
-  <g class="hullbase" fill="#081820">${parts}</g>
-  <g clip-path="url(#hullclip)"><rect x="0" y="${yf.toFixed(1)}" width="${G.W}" height="${G.vbH}" fill="${hc}" opacity=".5"/><line x1="0" x2="${G.W}" y1="${yf.toFixed(1)}" y2="${yf.toFixed(1)}" stroke="${hc}" stroke-width="${1.6*u}"/></g>
-  <g id="shipg" fill="none" stroke="${hc}" stroke-width="${1.4*u}" stroke-linejoin="round">
-   ${G.real?`<polygon id="sBody" points="${G.body}"/><g clip-path="url(#${cid||'hullclip'})" stroke="none" fill="transparent"><rect class="zband" id="sNose" x="0" y="${G.y0}" width="${G.W}" height="${G.H*.14}"/><rect class="zband" id="sWL" x="0" y="${G.y0+G.H*.3}" width="${G.cx-G.hs*.35}" height="${G.H*.55}"/><rect class="zband" id="sWR" x="${G.cx+G.hs*.35}" y="${G.y0+G.H*.3}" width="${G.W}" height="${G.H*.55}"/></g>`:`<polygon id="sWL" points="${G.wl}"/><polygon id="sWR" points="${G.wr}"/><polygon id="sBody" points="${G.body}"/><polygon id="sNose" points="${G.nose}" stroke-width="${1*u}"/>`}
-   <circle id="sCore" cx="${G.core[0]}" cy="${G.core[1].toFixed(1)}" r="${6*u}"/><circle id="sQt" cx="${G.core[0]}" cy="${G.core[1].toFixed(1)}" r="${10*u}" stroke="#2b6b80" stroke-dasharray="${3*u} ${3*u}"/>
-   ${G.real?`<g clip-path="url(#${cid||'hullclip'})" stroke="none" fill="transparent"><rect class="zband" id="sEng" x="0" y="${G.y0+G.H*.88}" width="${G.W}" height="${G.H*.12}"/></g>`:`<path id="sEng" d="${G.eng.map(([x,y])=>`M${x.toFixed(1)} ${y.toFixed(1)} h${(G.hs*.08).toFixed(1)} v${(G.H*.05).toFixed(1)} h${(-G.hs*.08).toFixed(1)}z`).join(' ')}"/>`}
-  </g>
-  ${full&&window.K2?'':`<text x="${4*u}" y="${G.vbH-26*u}" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">HULL</text>
-<text x="${4*u}" y="${G.vbH-6*u}" font-size="${21*u}" font-weight="700" fill="${hc}">${pc(hull)}</text>`}
-  ${full&&window.K2?'':(()=>{const w=weapons||[];if(!w.length)return '';const rd=w.filter(x=>x[2]&&x[3]).length,nv=!rd&&k2M()==='NAV'&&w.some(x=>x[2]),gc=nv?'#4f7f8e':rd===w.length?'#5be69a':rd?'#ffb347':'#ff5468';return `<text x="${G.W-4*u}" y="${G.vbH-26*u}" text-anchor="end" font-size="${10*u}" letter-spacing=".16em" fill="#9fd2de">GUNS</text><text x="${G.W-4*u}" y="${G.vbH-6*u}" text-anchor="end" font-size="${21*u}" font-weight="700" fill="${gc}">${nv?'NAV':rd+'/'+w.length}</text>`})()}
-  <g id="gunmarks"></g>${arcs}${labs}`}
-function gunMarks(){const g=$('#gunmarks');if(!g)return;const G=window.DG||shipGeo(shipK),U=G.u,gs=G.guns;const lt0=$('#layoutTag');if(lt0)lt0.textContent='';
- if(bigShip){const S=SH(), mt=myTurret(), pilotMe=!mt&&seat==='pilot';
-  const pg=S.pilot.map((w,i)=>{const[x,y]=gs[i]||G.ref(...GUNSPOTS[i%GUNSPOTS.length]),st=pilotMe?(!w[2]?'off':w[3]?'rdy':'chg'):'crew';
-   return `<rect class="gm ${st}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>Pilot gun · ${esc(w[0])} ${w[1]}${pilotMe?'':' · NO DATA'}</title></rect>`}).join('');
-  const P=placeAll(shipK), cand=candidates(), picked=!!turretPick[shipK];
-  const pdcs=Array.from({length:S.pdc||0},(_,i)=>{const[x,y]=G.ref(120+(i%2?7:-7),58+i*(92/Math.max(1,S.pdc)));return `<circle class="pdc" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${1.6*U}"><title>Point defense · automatic · not in telemetry</title></circle>`}).join('');
-  g.innerHTML=pg+pdcs+S.turrets.map(t=>{const{xy:[x0,y0],under}=P[t.id],[x,y]=G.turXY(t.id)||G.ref(x0,y0),me=t.id===mt,maybe=!picked&&cand.length>1&&cand.includes(t);
-   const mineP=pilotMe&&pilotTur(t),tw=mineP?tg(t):weapons;
-   const st=(me&&(picked||cand.length<2))||mineP?(tw.some(w=>!w[2])?'off':tw.every(w=>w[3])?'rdy':'chg'):maybe?'cand':'crew';
-   const r6=6*U,r5=5*U,shape=t.kind==='r'?`<path d="M${x} ${y-r6} L${x+r6} ${y} L${x} ${y+r6} L${x-r6} ${y}Z"/>`:t.kind==='x'?`<path d="M${x} ${y-r6} L${x+r6} ${y+r5} L${x-r6} ${y+r5}Z"/>`:`<circle cx="${x}" cy="${y}" r="${r5}"/>`;
-   return `<g class="tm ${st} ${under?'under':''}" data-tpick="${t.id}" style="cursor:pointer">${shape}${st!=='crew'&&st!=='cand'?`<circle class="tmr" cx="${x}" cy="${y}" r="${9.5*U}"/>`:''}<title>${t.n} · ${t.kind==='r'?(t.ctl==='both'?'remote · pilot, or a gunner':t.ctl==='pilot'?'remote · pilot':'remote · gunner'):t.kind==='x'?'missile':t.kind==='u'?'turret':'manned'} · ${t.kind==='x'?t.mounts+' × '+t.gn:tLabel(t)}${under?' · underside':''}</title></g>`}).join('');
-  g.querySelectorAll('[data-tpick]').forEach(e=>e.onclick=()=>{if(seat!=='gunner'||(SH().turrets.find(x=>x.id===e.dataset.tpick)||{}).ctl==='pilot')return;turretPick[shipK]=e.dataset.tpick;render()});
-  const lt=$('#layoutTag'); if(lt)lt.textContent=G.real?'GAME MODEL':LAYOUT[shipK]?'SCHEMATIC':'APPROX. LAYOUT';
-  return}
- const lt2=$('#layoutTag'); if(lt2)lt2.textContent=G.real?'GAME MODEL':'APPROX. SHAPE';
- g.innerHTML=weapons.map((w,i)=>{const[x,y,und]=gs[i]||G.ref(...GUNSPOTS[i%GUNSPOTS.length]),st=!w[2]?'off':w[3]?'rdy':'chg';
-  return `<rect class="gm ${st}${und?' under':''}" x="${x-3.5*U}" y="${y-3.5*U}" width="${7*U}" height="${7*U}"><title>${esc(w[0])} ${w[1]} · ${st==='off'?'unpowered':st==='rdy'?'ready':'not ready'}</title></rect>`}).join('')}
-/* damaged parts only, under the ship (T annunciators, shields, hull, weapons) */
-function dlist(f,hull,bubble){const el=$('#dlist');if(!el)return;const A=window.AS||{},rows=[];
- if(HITS.n)rows.push([Date.now()-HITS.t<4000?'maj':'min',Date.now()-HITS.t<4000?'TAKING HITS':'HITS TAKEN',HITS.n+(HITS.n===1?' burst':' bursts')]);
- const wf=Object.entries(f).sort((a,b)=>a[1]-b[1])[0];if(wf[1]!=null&&wf[1]<60)rows.push(['maj',bubble?'SHIELDS':'SHIELDS · '+{F:'front',R:'right',L:'left',B:'rear'}[wf[0]],wf[1]+'%']);
- if(hull!=null&&hull<70)rows.push([hull<35?'maj':'min','HULL',hull+'%']);
- for(const[k,n] of [['THR','THRUSTERS'],['PWR','POWER PLANT'],['COOL','COOLERS'],['QDRV','QUANTUM DRIVE'],['RADR','RADAR'],['WPN','WEAPONS']])if(A[k]==='maj'||A[k]==='min')rows.push([A[k],n,A[k]==='maj'?'critical':'warning']);
- const w=weapons||[],rd=w.filter(x=>x[2]&&x[3]).length;
- const gun=w.length?`<div class="dr2 gun"><span>GUNS <i class="gdots">${w.map(x=>`<i class="${!x[2]?'off':x[3]?'rdy':'chg'}"></i>`).join('')}</i></span><b>${rd}/${w.length} ready</b></div>`:'';
- const nod=hull==null&&Object.values(f).every(v=>v==null)?`<div class="dr2 nd"><span>HULL · SHIELDS</span><b>not sent by this game build</b></div>`:'';
- el.innerHTML=nod+(rows.length?rows.map(([c,n,v])=>`<div class="dr2 ${c}"><span>${c==='maj'?'▲':'●'} ${n}</span><b>${v}</b></div>`).join(''):`<div class="dr2 ok"><span>✓ All systems OK</span><b></b></div>`)+gun}
-/* instrument cluster (right column): T speed, heading, alt, VSI, g_meter, fuel, boost, IFCS, power, environment; S speed limits */
 let SNOW=null,GNOW=null;
 /* drawn by K2 (sc_slate_k2.K2_JS) */
-function hud(){}
 /* combat view: on with a missile lock or hits (T annunciators), back to calm 1 minute after the last one.
-   ◂ MAP VIEW leaves it by hand until the next engagement. */
-const CV={on:false,last:0,sup:false,peek:false,manual:false};
+   Leaving it by hand holds until the next engagement. */
+const CV={on:false,last:0,sup:false,manual:false};
 function cviewSync(){const A=window.AS||{},threat=combat&&(A.MISL==='maj'||A.HIT==='maj'),now=Date.now();
  if(threat){CV.last=now;if(!CV.sup)CV.on=true}else{CV.sup=false;if(CV.on&&!CV.manual&&now-CV.last>60000)CV.on=false}
- const on=CV.on&&!phone&&!foot;app.classList.toggle('cview',on);if(!on)CV.peek=false;app.classList.toggle('mappeek',on&&CV.peek);return on}
-setInterval(()=>{const was=app.classList.contains('cview'),on=cviewSync();if(was!==on)render();else if(on)cviewHead()},1000);
-function cviewHead(){const dn=$('#defName');if(!dn)return;const r=$('.defense .ph .r');
- if(!app.classList.contains('cview')){dn.textContent='DEFENSE · '+SH().short.toUpperCase();
-  if(r&&!phone&&!foot){if(!r.querySelector('#cvGo'))r.innerHTML='<button class="mapback" id="cvGo" type="button">COMBAT VIEW ▸</button>'}
-  else if(r&&!r.querySelector('#layoutTag'))r.innerHTML='<span id="layoutTag"></span> · 5.0';return}
- const A=window.AS||{},threat=combat&&(A.MISL==='maj'||A.HIT==='maj'),left=Math.max(0,60-Math.floor((Date.now()-CV.last)/1000));
- dn.innerHTML=`DEFENSE · ${esc(SH().short.toUpperCase())} · COMBAT${threat||CV.manual?'':` <span class="cvcal">calm in ${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</span>`}`;
- if(r&&!r.querySelector('#mapBack'))r.innerHTML='<button class="mapback" id="mapBack" type="button">◂ MAP VIEW</button>'}
-document.addEventListener('click',e=>{if(e.target.closest('#mapBack')){CV.on=false;CV.sup=true;CV.manual=false;render();return}
- if(e.target.closest('#cvGo')){CV.on=true;CV.manual=true;CV.sup=false;CV.last=Date.now();render();return}
- if(e.target.closest('#mapDrawer')){CV.peek=!CV.peek;app.classList.toggle('mappeek',CV.peek);const b=$('#mapDrawer b');if(b)b.textContent=CV.peek?'◂':'▸';setTimeout(()=>{drawMap&&drawMap();trimDist()},280)}});
-function cview(){if(!app.classList.contains('cview'))return;const A=window.AS||{},S=SH();
- const lamp=(t,st,blink)=>`<span class="lmp ${st}${blink?' blink':''}">${t}</span>`,lv=v=>v==='maj'?'r':v==='min'?'a':v==='ok'?'g':'off';
- $('#cAnn').innerHTML=lamp('MISSILE LOCK',A.MISL==='maj'?'r':'off',A.MISL==='maj')+lamp('HIT',A.HIT==='maj'?'r':A.HIT==='min'?'a':'off')+lamp('PROX',A.PROX==='maj'?'r':A.PROX==='min'?'a':'off')+'<i></i>'
-  +[['PWR','PWR'],['WPN','WPN'],['THR','THR'],['SHLD','SHLD'],['COOL','COOL'],['QDRV','QDRV'],['RADR','RADR']].map(([k,t])=>lamp(t,lv(A[k]))).join('');
- const ports=(SDIM[shipK]||[])[3]||[],mt=myTurretObj&&myTurretObj(),w=weapons||[];
- const mount=i=>mt?mt.n.toLowerCase():(ports[i]||'').replace(/^(weapon|gun)s?_?/,'').replace(/_/g,' ').replace(/\b(class\d|s\d)\b/g,'').trim()||'mount';
- const tile=(x,i)=>{const st=!x[2]?'off':x[3]?'rdy':'chg';return `<div class="gun ${st}"><b>${x[1]||''}</b><span>${esc(x[0])}<small>${esc(mount(i))}</small></span><i>${st==='rdy'?'READY':st==='chg'?'CHARGING':'OFF'}</i></div>`};
- let wl='';if(!w.length)wl=`<div class="unit">${seat==='pilot'&&bigShip?'NO PILOT WEAPONS · TURRETS CREWED':'NO WEAPONS AT THIS SEAT'}</div>`;
- else if(w.length<=6)wl=w.map(tile).join('');
- else{const g={};w.forEach(x=>{const k=x[0]+'|'+x[1];(g[k]=g[k]||{x,n:0,r:0}).n++;if(x[2]&&x[3])g[k].r++});wl=Object.values(g).map(({x,n,r})=>`<div class="gun ${r===n?'rdy':'chg'}"><b>${x[1]||''}</b><span>${n} × ${esc(x[0])}<small>${r} ready</small></span><i>${r===n?'READY':r+'/'+n}</i></div>`).join('')}
- const pp=ppCombat(),cw=$('#cWpn'),ch=`<div class="sub">WEAPONS <em>${mt?esc(mt.n):FIREGROUP}</em></div>${wl}${pp}<div class="chips"><span class="${WSET.gimbals?'':'on'}">GIMBALS ${WSET.gimbals?'LOCKED':'FREE'}</span><span class="${WSET.stagger?'on':''}">${WSET.stagger?'STAGGERED':'NOT STAGGERED'}</span></div>`;
- cw.classList.toggle('pip',!!pp);cw.classList.toggle('many',w.length>4&&w.length<7);if(cw._h!==ch){cw._h=ch;cw.innerHTML=ch}
- const ms=S.missiles||0;
- $('#cCm').innerHTML=`<div class="sub">COUNTERMEASURES</div><div class="cmx"><span>DECOY</span><b>${CM.decoy??'—'}</b></div><div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<8?'lo':''}">${CM.noise??'—'}</b></div>`
-  +`<div id="cDef">${defHtml()}</div>`;/* missile racks: no live count in the data, dropped */
- $('#cLog').innerHTML='<span class="sub">COMBAT LOG</span>'+(killRows(3).map(x=>`<span${x.mine?' class="mine"':''}><b>${esc(x.killer||'Unknown')}</b> destroyed ${x.mine?'<em>your</em>':'a'} ${esc(shipNameOf(x.cls))} · ${agoMin(x.t)}</span>`).join('')||'<span>NO SHIP LOSSES LOGGED</span>');
- cviewHead()}
-function defense(){
- let bubble=((SH().caps||{}).sys||{}).faces!=='Quadrant';
- const SF=MODEL.shields||{},bv=SF.bubble;if(SF.layout)bubble=SF.layout==='bubble';const f=bubble?(v=>({F:v,R:v,L:v,B:v}))(bv!=null?bv:SF.sides?SF.sides.F:null):Object.assign({F:null,R:null,L:null,B:null},SF.sides||{});
- const hull=MODEL.hull;
- window.DG=drawDefense(f,hull,bubble);dlist(f,hull,bubble);cviewHead();cview();
- const A=window.AS||{}, zone={THR:['sEng'],WPN:['sWL','sWR'],PWR:['sCore'],COOL:['sCore'],RADR:['sNose'],QDRV:['sQt']};
- for(const [k,ids] of Object.entries(zone)){const v=A[k];if(v==='min'||v==='maj')ids.forEach(id=>{const e=$('#'+id);if(e)e.classList.add(v==='maj'?'zmaj':'zmin')})}
- const sg=$('#shipg');if(sg)sg.classList.toggle('hitflash',A.HIT==='maj');
- gunMarks();
-}
-
+ if(foot)CV.on=false;return CV.on}
+setInterval(()=>{const was=CV.on;if(cviewSync()!==was)render()},1000);
 /* ---- power: on/off only (5.0 has no pip levels) ---- */
 /* T: VehicleFlightSettings Availability (enabled, active) */
 const IFCS=()=>{const I=MODEL.ifcs||{},m={COUPLED:'ifcs_coupled',ESP:'ifcs_esp','G-SAFE':'ifcs_g_safe',CRUISE:'ifcs_cruise_mode',LIMITER:'ifcs_speed_limiter',PROX:'ifcs_proximity_assist',LANDING:'ifcs_proximity_assist_landing','GRAV COMP':'ifcs_gravity_compensation',STABILITY:'ifcs_stability'},o={};Object.entries(m).forEach(([n,k])=>{const v=I[k];o[n]=v?(v.on?1:0):null});return o};
-function ifcs(){}
 /* T: instruments. altitude >= 1e38 means no reference body */
 let HDG=0;
-function instruments(){}
 /* speedometer: sqrt scale so the SCM band gets room next to NAV */
 const SPDS=()=>SPEEDS[shipK]||(VK()==='ground'?[40,40,40]:VK()==='gravlev'?[150,250,500]:[200,500,1000]);
 /* replaced by the Kestrel redesign (sc_slate_k2) */
-function speedo(){}
-function fstate(){}
 /* T: VehicleState name / manufacturer / type, lights_enabled, doors */
-function shipInfo(){const S=SH(),id=$('#shipId'),st=$('#shipState');
- if(id)id.textContent=`${S.full} · spaceship`;
- if(st)st.innerHTML=[['LIGHTS',STATE.lights==null?'—':STATE.lights?'on':'off',STATE.lights],['DOORS',STATE.doors==null?'—':STATE.doors?'open':'closed',STATE.doors],['LOCK',STATE.locks==null?'—':STATE.locks?'locked':'unlocked',STATE.locks]].map(([n,v,on])=>`<span class="fs ${on?'on':''}">${n} ${v.toUpperCase()}</span>`).join('')}
 /* T: ActorEnvironment (temp, radiation, breathable) + ActorVitals (gravity, pressure) + VehicleFlightInstruments.atmospheric_density */
 let RADS=null,RADWAS='none';const NETH=[];let NETAT=0,NETBAD=0,NETSAID=0;
 /* the worn suit against the rate around you */
@@ -2060,7 +1196,7 @@ function radText(X){if(X.lv==null||X.lv==='none')return '';const r=fu(X.rate,X.r
  if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit limit reached`:`Radiation ${r} · suit limit in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r}`+(helmState()===false?' · helmet required':helmState()?' · helmet on':'');
  return `Radiation ${r} · suit clears ${Math.round(X.scrub)}`}
 function radTick(){RADS=MODEL.live?radStep(RADS,MODEL.env.rad,suitRating().rad,Date.now()/1000):null;const X=radNow(),lv=X.lv||'none';
- if(lv!==RADWAS){if(MODEL.live&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
+ if(lv!==RADWAS){if(MODEL.live&&!offQuiet()&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
 /* crime stat changes, and a tracked contract running out */
 let CRIME=null;const ENDS={},LEFTWAS={};
 function crimeTick(){if(!MODEL.live){CRIME=null;return}const c=MODEL.crime,d=crimeStep(CRIME,c);if(c!=null)CRIME=c;
@@ -2070,7 +1206,7 @@ function endsTick(){const T=MODEL.track,k=T&&titleKey(T.title);if(!k)return;if(T
 /* seconds left on a mission from the log. The stream's contract id is the contract type, so titles are matched */
 const missionLeft=name=>contractLeft(ENDS[titleKey(name)],Date.now());
 /* one sample a second, 5 minutes kept */
-function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODEL.live)NETH.length=0;return}
+function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live||offQuiet()){if(!MODEL.live||offQuiet())NETH.length=0;return}
  if(now-NETAT<950)return;NETAT=now;NETH.push(N);if(NETH.length>300)NETH.shift();
  const V=netVerdict(N,netUsual());NETBAD=V&&V.cls==='bad'?NETBAD+1:0;
  if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
@@ -2103,23 +1239,6 @@ function envVerdict(E){const R=suitRating(true);
  {const X=radNow();if(X.lv==='warn')return ['warn',radText(X)]}
  /* air and pressure are fine; temperature can only be judged against a known suit rating */
  return R.tmin==null||E.temp==null?['ok','AIR BREATHABLE · SUIT RATING UNKNOWN']:['ok','HELMET NOT REQUIRED']}
-const radCls=()=>{const l=radNow().lv;return l==='bad'||l==='warn'?l:''};
-function envCard(){const E=envData(),[cls,txt]=envVerdict(E),R=suitRating(true),v=$('#envVerdict'),g=$('#envGrid');
- if(v){v.className='envv '+cls;v.textContent=txt}
- const IJ=INJ(),TN={min:'minor',mod:'moderate',sev:'severe'},ij=Object.entries(IJ).filter(([k,l])=>TN[l]).map(([k,l])=>PART[k].toLowerCase().replace('left ','L ').replace('right ','R ')+' '+TN[l]),ie=$('#envInj');if(ie)ie.textContent=ij.length?ij.join(' · '):'no injuries';
- const V=VIT(),vv=$('#envVit');if(vv)vv.innerHTML=[['HP',V.hp],['O₂',V.o2],['FOOD',V.food],['WATER',V.water]].map(([n,x])=>`<span><span class="unit">${n}</span> <b style="color:${lvl(x)}">${x}%</b></span>`).join('');
- const CB=!!MODEL.env.cabin;
- if(g)g.innerHTML=(CB?[['CABIN AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['CABIN TEMP',E.temp==null?'—':E.temp+' °C',''],['CABIN PRESS',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['RADIATION',fu(E.rad,1,' REM/s'),radCls()],['OUTSIDE',E.dens==null?'—':E.dens<0.01?'vacuum':fu(E.dens,2,' kg/m³'),E.dens!=null&&E.dens<0.05?'bad':'']]
-  :[['AIR',E.breath==null?'—':E.breath?'breathable':E.air,E.breath==null?'':E.breath?'ok':'bad'],['TEMP',E.temp==null?'—':E.temp+' °C',E.temp==null||R.tmin==null?'':E.temp<R.tmin||E.temp>R.tmax?'warn':'ok'],['PRESSURE',fu(E.press,2,' atm'),E.press==null?'':E.press<0.5?'bad':'ok'],['GRAVITY',fu(E.grav,1,' g'),''],['RADIATION',fu(E.rad,1,' REM/s'),radCls()],['DENSITY',fu(E.dens,2),'']]).map(([n,val,c])=>`<div class="ek"><span class="unit">${n}</span><b class="${c}">${val}</b></div>`).join('');
- return [cls,txt,E]}
-function pips(){
- /* T: VehiclePowerState, 9 groups */
- const P=MODEL.power||{},on=k=>P[k]!==false,p=[['POWER PLANT',on('powerplants')],['ENGINES',on('engines')],['SHIELD GEN',on('shield_generators')],['EMITTERS',on('shield_emitters')],['WEAPONS',on('weapons')],['COOLERS',on('coolers')],['SENSORS',on('sensors')],['LIFE SUP',on('life_support')],['GRAVITY',on('gravity_generators')]];
- const A=window.AS||{}, W={'POWER PLANT':'PWR',THRUSTERS:'THR',WEAPONS:'WPN','SHIELD GEN':'SHLD',EMITTERS:'SHLD',COOLERS:'COOL',SENSORS:'RADR'};
- ifcs();instruments();fstate();shipInfo();envCard();hud();suitHud();speedo(+($('#spd')||{}).textContent||0);
- $('#pips').innerHTML=p.map(([n,on])=>{const w=on&&(A[W[n]]==='maj'||A[W[n]]==='min')?A[W[n]]:'';return `<span class="pc ${on?'on':''} ${w}">${n}</span>`}).join('');
-}
-
 /* ---- injury figure (Game.log: body part + tier) ---- */
 const INJ=()=>Object.assign({h:'ok',t:'ok',la:'ok',ra:'ok',ll:'ok',rl:'ok'},(MODEL.log||{}).injuries||{});
 /* front-facing armoured body, viewBox 0 0 120 230. Parts: h t ra la rl ll. Figure faces you: its right arm is on your left. */
@@ -2176,7 +1295,6 @@ const BTN={
  emotes:{icon:'i-party',l:'EMOTES',kind:'menu',s:'pick one'},
 };
 /* SET MODE keys: action and the operator mode that confirms it */
-const OPS={GUNS:'i-cross',SCAN:'i-scan',MINING:'i-mine',SALVAGE:'i-salv'};
 const OPACT={GUNS:['v_set_guns_mode','combat'],SCAN:['v_set_scan_mode','scanning'],MINING:['v_set_mining_mode','mining'],SALVAGE:['v_set_salvage_mode','salvage']};
 const EMOTES=['wave','salute','point','agree','disagree','greet','cheer','clap','laugh','bow','come','wait','sit','dance','flex','taunt','threaten','rude','angry','cry','gasp','gloat','flirt','bored','sleep','whistle','atease','attention','launch','failure','chicken','blah','burp','smell'];
 const ACTS_OFF='Turn on Game Telemetry Actions in Options > Comms, FOIP, VR & Head Tracking.';
@@ -2207,38 +1325,8 @@ function buildDeck(cells){
  return {master:sp||gm,ops:sp?opList():[],list:[...pri.slice(0,room),...guards].map(id=>({id,...BTN[id]}))}}
 /* what a pending key shows: sent (waiting for the stream), ok (flash), none (no effect), err */
 function pendSub(id){const P=PEND[id];if(!P)return null;return P.ph==='sent'?'SENT':P.ph==='ok'?(P.read?'DONE':'SENT'):P.ph==='none'?'NO EFFECT':(P.msg||'NOT SENT')}
-function btnHtml(b){let cls='btn cut',sub='';const P=PEND[b.id],ps=pendSub(b.id);
- if(b.kind==='ping')return `<div class="btn cut split ping"><button class="seg ${P?'p-'+P.ph:''}" data-id="ping">${ic(b.icon,'ic sm')}PING<small>${esc(ps||b.s)}</small></button><button class="seg ${AP.on?'on':''}" data-auto="ping">AUTO<small>${apLabel()}</small></button></div>`;
- if(P)cls+=' p-'+P.ph;
- if(b.kind==='tog'){const on=STATE[b.st];if(on)cls+=' lit';sub=ps||(on==null?'—':on?b.on:b.off);return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
- if(b.kind==='guard'){
-  if(b.id==='destr'&&SD)return `<button class="btn cut guard sdact" data-id="destr">${ic(b.icon)}<span class="bl">CANCEL</span><small>${sdLeft()} s · TAP TO CANCEL</small></button>`;
-  const open=COVER.id===b.id&&Date.now()<COVER.until;
-  cls+=' guard'+(open?' open':'');
-  return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${open?'CONFIRM':b.l}</span><small>${esc(ps||(open?'TAP TO CONFIRM':b.id==='destr'?`cover · ${(CAPS().sys||{}).selfDestruct} s timer`:'cover · tap to open'))}</small></button>`}
- else if(b.id==='qt'){const Q=MODEL.live?qtReady(MODEL.flight.quantum,MODEL.flight.master):null;sub=ps||(Q?Q.txt.replace('SPOOLED · ',''):b.s);
-  return `<button class="${cls}${Q&&Q.k==='ready'?' lit':''}" data-id="qt">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small><i class="qbar"><i class="s" style="width:${Math.round(((MODEL.flight.quantum||{}).spool||0)*100)}%"></i><i class="c" style="width:${Math.round(((MODEL.flight.quantum||{}).calib||0)*100)}%"></i></i></button>`}
- else sub=ps||b.s||'';
- return `<button class="${cls}" data-id="${b.id}">${ic(b.icon)}<span class="bl">${b.l}</span><small>${esc(sub)}</small></button>`}
-function deckHtml(cells){const D=buildDeck(cells);let h='';
- const mmc=m=>(STATE.master===m?'on':'')+(PEND['mm-'+m]&&PEND['mm-'+m].ph==='sent'?' sent':'');
- if(D.master)h+=`<div class="btn cut split"><button class="seg ${mmc('nav')}" data-mm="nav">NAV<small>${PEND['mm-nav']?esc(pendSub('mm-nav')):'travel'}</small></button><button class="seg ${mmc('scm')}" data-mm="scm">SCM<small>${PEND['mm-scm']?esc(pendSub('mm-scm')):'combat'}</small></button></div>`+
-  (D.ops.length?`<div class="btn cut opm"><span class="opl">SET MODE</span><div class="opsegs">${D.ops.map(o=>`<button class="seg ${MODEL.opMode===OPACT[o][1]?'on':''}${PEND['op-'+o]&&PEND['op-'+o].ph==='sent'?' sent':''}" data-op="${o}">${ic(OPS[o],'ic sm')}${o}</button>`).join('')}</div></div>`:'');
- h+=D.list.map(btnHtml).join('');
- if(D.info)h+=`<div class="deckinfo" style="grid-column:1/-1">${D.info}</div>`;
- return h}
 /* tap keys send on click. Guard keys: first tap opens the cover, a second tap within 4 s sends,
    during a self-destruct countdown the key is CANCEL. */
-function bindDeck(root){
- root.querySelectorAll('[data-id]').forEach(el=>{const id=el.dataset.id,b=BTN[id];if(!b&&!/^em-/.test(id))return;
-  if(b&&b.kind==='guard'){el.onclick=e=>{e.stopPropagation();guardTap(id)};return}
-  el.onclick=e=>{e.stopPropagation();press(id)}});
- root.querySelectorAll('[data-mm]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('mm-'+el.dataset.mm)});
- root.querySelectorAll('[data-auto]').forEach(el=>el.onclick=e=>{e.stopPropagation();autoPingStep()});
- root.querySelectorAll('[data-op]').forEach(el=>el.onclick=e=>{e.stopPropagation();press('op-'+el.dataset.op)})}
-function deckRender(){const ed=$('#emoteDeck');if(ed){ed.innerHTML=footDeckHtml();bindDeck(ed)}const d=$('#deck');if(!d)return;d.innerHTML=deckHtml(12);d.classList.toggle('gdeck',seat==='gunner');/* few keys: two even rows, wider keys, no gap */
- const n=[...d.children].reduce((a,e)=>a+(e.classList.contains('opm')?2:e.classList.contains('deckinfo')?0:1),0);
- d.style.gridTemplateColumns=seat==='gunner'?`repeat(${Math.max(1,d.querySelectorAll('[data-id]').length)},1fr)`:!phone&&n<12?`repeat(${Math.max(1,Math.ceil(n/2))},1fr)`:'';bindDeck(d)}
 const PEND={},LOCKT={},AP={on:false,next:0,until:0,every:3000},COVER={id:null,until:0},COVER_MS=4000;let SD=null,EMOPEN=false;
 function guardTap(id){const now=Date.now();
  if(id==='destr'&&SD){sdCancel();return}
@@ -2251,7 +1339,7 @@ function keyAct(id){if(id.startsWith('mm-'))return [id==='mm-nav'?'v_master_mode
  if(id.startsWith('em-'))return ['emote_'+id.slice(3),null];
  const b=BTN[id];if(!b||!b.act)return null;return [b.act,b.kind==='tog'&&b.id!=='wings'?()=>STATE[b.st]:null]}
 function press(id){
- if(id==='emotes'){EMOPEN=!EMOPEN;emoteMenu();return}
+ if(id==='emotes'){EMOPEN=!EMOPEN;deckRedraw();return}
  const k=keyAct(id);if(!k)return;const now=Date.now(),b=BTN[id]||{};
  if(LOCKT[id]&&now<LOCKT[id])return;LOCKT[id]=now+(b.lock||1000);
  if(id==='destr'&&SD){sdCancel();return}
@@ -2273,20 +1361,13 @@ function settle(){const now=Date.now();let ch=false;
   if(want!==undefined?v===want:v!==P.before){P.ph='ok';ch=true;setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},1200)}
   else if(now-P.t>5000){P.ph='none';ch=true;setTimeout(()=>{if(PEND[id]===P){delete PEND[id];deckRedraw()}},3000)}});
  if(ch)deckRedraw()}
-function deckRedraw(){deckRender();const pd=$('#phFootDeck');if(pd){pd.innerHTML=footDeckHtml(PHFOOT);bindDeck(pd)}emoteMenu()}
-const PHFOOT=['mobi','star','helm','emotes'];
-function footDeckHtml(ids){return (ids||['mobi','star','helm','torch','visor','emotes']).map(id=>btnHtml({id,...BTN[id]})).join('')}
-function emoteMenu(){let m=$('#emoteMenu');if(!EMOPEN||!foot){if(m)m.remove();EMOPEN=EMOPEN&&foot;return}
- if(!m){m=document.createElement('div');m.id='emoteMenu';m.className='emenu';document.body.appendChild(m)}
- m.innerHTML=`<div class="emh">EMOTES<button class="emx" data-x="1">✕</button></div><div class="emg">${EMOTES.map(e=>`<button class="btn cut ${PEND['em-'+e]?'p-'+PEND['em-'+e].ph:''}" data-id="em-${e}">${e.toUpperCase()}</button>`).join('')}</div>`;
- m.querySelector('[data-x]').onclick=()=>{EMOPEN=false;emoteMenu()};bindDeck(m)}
+function deckRedraw(){if(!foot)EMOPEN=false;mainView()}
 /* self-destruct: the game shows no countdown in the stream, so Kestrel runs the ship's timer when it
    started it. CANCEL sends the same action again. */
 function sdBar(){let el=$('#sdBar'),fl=$('#sdFlash');
  const left=sdLeft();if(SD&&left<=0)SD=null;
  if(!SD){if(el)el.remove();if(fl)fl.remove();deckRedraw();return}
  if(!fl){fl=document.createElement('div');fl.id='sdFlash';fl.className='sdflash';document.body.appendChild(fl)}
- {const k=document.querySelector('#deck [data-id="destr"] small');if(k)k.textContent=left+' s · TAP TO CANCEL'}
  if(!el){el=document.createElement('div');el.id='sdBar';el.className='sdbar';document.body.appendChild(el)}
  el.innerHTML=`<span>SELF-DESTRUCT</span><b>${left} s</b><button class="btn cut sdbtn" data-sd="1">CANCEL<small>tap</small></button>`;
  el.querySelector('[data-sd]').onclick=()=>sdCancel()}
@@ -2308,9 +1389,7 @@ setInterval(()=>{if(!AP.on)return;const now=Date.now();
  if(seat!=='pilot')return autoPing(false,'SEAT EMPTY');
  if(!MODEL.live)return autoPing(false,'NO GAME LINK');
  if(now>AP.until)return autoPing(false,'10 MIN LIMIT');
- if(now>=AP.next){AP.next=now+AP.every;press('ping')}
- const k=document.querySelector('#deck [data-auto]');if(k){const sm=k.querySelector('small');if(sm)sm.textContent=apLabel()}},100);
-function apLabel(){return AP.on?'every '+AP.every/1000+' s':'off'}
+ if(now>=AP.next){AP.next=now+AP.every;press('ping')}},100);
 
 /* ---- needs + feed ---- */
 /* notifications: bell in the threat strip, recent list behind it, toasts for new ones */
@@ -2386,14 +1465,14 @@ function placeTicker(){let k=document.querySelector('#ticker');if(phone){if(k)k.
  if(!k){k=document.createElement('div');k.id='ticker';k.title='notifications';app.appendChild(k);k.onclick=e=>{e.stopPropagation();toggleBell()}}
  const th=document.querySelector('#threat');if(!th||!th.offsetWidth){k.style.display='none';return}
  const ck=th.querySelector('.clock'),bl=th.querySelector('#scrBtn')||th.querySelector('#bellBtn');
- const keep=[...th.children].filter(c=>c.offsetParent&&!c.classList.contains('long')&&!c.classList.contains('clock')&&c.id!=='bellBtn'&&c.id!=='scrBtn'&&!c.classList.contains('sep'));
- const anc=ck&&ck.offsetParent?ck:bl;if(!anc){k.style.display='none';return}
+ const keep=[...th.children].filter(c=>c.offsetParent&&!c.classList.contains('long')&&!c.classList.contains('clock')&&!['bellBtn','scrBtn','sndBtn','k2net','k2afk','airMk'].includes(c.id)&&!c.classList.contains('sep'));
+ /* it lies over the air and server readouts while it shows, never over an air alarm */const am=document.getElementById('airStrip'),anc=am&&/none|vent|rep/.test(am.className)&&!/hel/.test(am.className)?document.getElementById('airMk'):bl;if(!anc){k.style.display='none';return}
  const left=(keep.length?Math.max(...keep.map(c=>c.offsetLeft+c.offsetWidth)):th.offsetLeft)+14,right=anc.offsetLeft-12,w=right-left;
  if(w<180){k.style.display='none';return}
  Object.assign(k.style,{display:'',left:left+'px',width:w+'px',top:(th.offsetTop+3)+'px',height:(th.offsetHeight-6)+'px'});tickerRender(false)}
 function tickerRender(anim){const k=document.querySelector('#ticker');if(!k||k.style.display==='none')return;
  const it=TK.flash&&Date.now()<TK.until?TK.flash:null;
- if(!it){k.innerHTML='';return}const G=FG[it.grp]||FG.msn,col=it.ans?'#ffb347':G[1],lab=it.ans?'ANSWER IN GAME':G[0];
+ app.classList.toggle('tkon',!!it);if(!it){k.innerHTML='';return}const G=FG[it.grp]||FG.msn,col=it.ans?'#ffb347':G[1],lab=it.ans?'ANSWER IN GAME':G[0];
  k.innerHTML=`<div class="tki ${anim?'in':''} ${it===TK.flash?'new':''}" style="--tc:${col}">${ic(it.icon,'ic sm')}<span class="tl">${lab}</span><span class="tt">${esc(it.txt)}</span><span class="ta">${it.t||'now'}</span></div>`}
 function tickerNext(){const it=TK.q.shift();TK.flash=it||null;TK.until=it?Date.now()+(it.ans?9000:5000):0;tickerRender(!!it)}
 function tickerFlash(it){it.t='now';TK.q.push(it);if(!(TK.flash&&Date.now()<TK.until))tickerNext()}
@@ -2413,9 +1492,8 @@ function toast(icon,grp,txt,ans){if(!phone){tickerFlash({icon,grp,txt,ans});retu
 function needHtml(n){const T=NTYPE[n.type];return `<div class="need cut ${n.done?'done':''}" data-n="${n.id}" title="closes when the log shows: ${T[3]}">${ic(T[0],'ic sm')}<div><div>${T[1]}${n.what?` <span class="nwhat">· ${esc(n.what)}</span>`:''}</div><div class="who">${n.done?'✓ '+n.done:esc(n.who)}</div></div><span class="t">${n.done?'':n.t}</span></div>`}
 function needs_(){
  const open=needs.filter(n=>!n.done).length, list=[...needs].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
- $('#needRail').innerHTML=list.filter(n=>!n.done).map(needHtml).join('')||'<div class="unit">NO PENDING REQUESTS</div>';
  $('#needFull').innerHTML=list.map(needHtml).join('')+`<div class="unit" style="margin-top:6px">RESPOND IN GAME · TAP TO DISMISS</div>`;
- $('#bdg').textContent=open;$('#bdg').style.display=open?'':'none';$('#needcount').textContent=open||'';threatBell();
+ $('#bdg').textContent=open;$('#bdg').style.display=open?'':'none';threatBell();
  $$('.need').forEach(el=>el.onclick=()=>{const n=needs.find(x=>x.id==el.dataset.n);n.done=n.done?'':'dismissed';n.done?DISMISS.add(n.id):DISMISS.delete(n.id);needs_()});
 }
 /* fold noise: merge back-to-back awards, collapse runs of zone changes, hide comms channels outside SHIP */
@@ -2437,9 +1515,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('.dhandle');if(!b
 function trimDist(){mapFit();document.querySelectorAll('.mapwrap .dist').forEach(d=>{const rows=[...d.children];rows.forEach(r=>r.style.display='');if(getComputedStyle(d).position!=='absolute'||!d.clientHeight)return;
  const body=rows.filter(r=>!r.classList.contains('dzone'));
  for(let i=body.length-1;i>=0&&d.scrollHeight>d.clientHeight+1;i--){const r=body[i];r.style.display='none';const prev=body[i-1];if(prev&&prev.classList.contains('dh')){const next=body.slice(i+1).find(x=>x.style.display!=='none');if(!next||next.classList.contains('dh'))prev.style.display='none'}}})}
-function trimRail(){const fb=document.querySelector('.rail .feedbox');if(!fb)return;const b=fb.getBoundingClientRect().bottom-4;if(!b)return;let cut=false;fb.querySelectorAll('#feedRail .ev').forEach(e=>{e.style.display='';if(cut||e.getBoundingClientRect().bottom>b){e.style.display='none';cut=true}})}
 function feed_(){
- $('#feedRail').innerHTML=foldFeed(feed,'all').slice(0,16).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>';trimRail();
  const list=feed.filter(e=>filter==='all'||e[2]===filter);
  $('#feedFull').innerHTML=foldFeed(list,filter).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>';
  const cnt=g=>feed.filter(e=>e[2]===g&&!(e[6]==='chan')).length;
@@ -2455,14 +1531,14 @@ $$('#bezel .osb').forEach(b=>b.onclick=()=>{
  $$('#bezel .osb').forEach(x=>x.classList.toggle('on',x===b));
  $$('.page').forEach(p=>p.classList.toggle('on',p.id==='page-'+b.dataset.p));
  app.classList.toggle('feedpage',b.dataset.p==='feed');if(b.dataset.p==='feed'){unread=0;threatBell()}closeBell();
- trimRail();trimDist();fitThreat();placeTicker();
+ trimDist();fitThreat();placeTicker();if(b.dataset.p==='ship')mainView();
 });
 
 $$('[data-go]').forEach(el=>el.onclick=()=>document.querySelector(`#bezel .osb[data-p="${el.dataset.go}"]`).click());
 /* ---- layout ---- */
 
 
-const TMIN=[1180,820];
+const TMIN=[1180,740];
 /* a bar like the Xeneon Edge: laid out this small, then drawn larger or smaller to fill the screen */
 const BARW=[1800,520],BARH=[520,1760];
 /* pageZ: how large the page is drawn. overBox puts a card that sits on the body over its panel, at the same scale (l t w h: screen px) */
@@ -2482,8 +1558,6 @@ function layout(){
  else{delete app.dataset.ds;app.style.removeProperty('--s');app.style.marginTop='';
   const W=app.offsetWidth,H=app.offsetHeight,B=port?BARH:BARW,ds=bar?Math.min(W/B[0],H/B[1]):Math.min(1,W/(port?TMIN[1]:TMIN[0]),H/(port?TMIN[0]:TMIN[1]));pageZ=ds;     // inside the frame
   if(ds!==1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
- if(typeof phoneRender==='function')phoneRender();
- if(typeof trimRail==='function')trimRail();
  if(typeof trimDist==='function')trimDist();
  if(typeof fitThreat==='function')fitThreat();
  const tt=document.querySelector('#toasts');if(tt)tt.innerHTML='';
@@ -2588,51 +1662,6 @@ function doll(){
 }
 
 /* ---- phone MAIN ---- */
-function miniShip(){const SF=MODEL.shields||{},bubble=SF.layout?SF.layout==='bubble':((SH().caps||{}).sys||{}).faces!=='Quadrant';const f=bubble?(v=>({F:v,R:v,L:v,B:v}))(SF.bubble!=null?SF.bubble:SF.sides?SF.sides.F:null):Object.assign({F:null,R:null,L:null,B:null},SF.sides||{});
- const G=shipGeo(shipK),hull=MODEL.hull,pad=11*G.u;
- return `<svg viewBox="${G.cx-G.rx-pad} ${G.cy-G.ry-pad} ${2*(G.rx+pad)} ${2*(G.ry+pad)}" class="msh">${defMarkup(G,f,hull,bubble,false,'hullclipm')}</svg>`}
-let phMapBig=false;
-function phoneRender(){applyShip();
- const el=$('#phmain'); if(!el)return; if(!phone){el.innerHTML='';return}
- const A=window.AS||{}, v=VIT(), tall=app.classList.contains('phtall'), short=app.classList.contains('phshort');
- const SFm=MODEL.shields||{},tot=SFm.bubble!=null?Math.round(SFm.bubble):SFm.faces?Math.round(SFm.faces.reduce((a,b)=>a+b,0)/SFm.faces.length):null, hull=MODEL.hull, open=needs.filter(n=>!n.done).length;
- const lights=Object.entries(A).filter(([k,s])=>s==='min'||s==='maj').map(([k,s])=>`<span class="pl ${s}">${k}</span>`).join('')||((MODEL.ship||{}).noData?'<span class="pl">NO DATA</span>':'<span class="pl ok">ALL SYSTEMS OK</span>');
- const loc=`<button class="phrow" data-go="nav">${ic('t-nav','ic sm')}<span><b>${esc(placeNow()||'—')}</b> ${(MODEL.log||{}).armistice===true?'<span class="zoneA">Armistice</span>':''}</span><span class="unit" style="margin-left:auto">▸</span></button>`;
- const pm=PM(), po=pm?curObj(pm):null;
- const msn=!pm?`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="unit">NO ACTIVE CONTRACTS</span></button>`:`<button class="phrow" data-go="msn">${ic('i-obj','ic sm')}<span class="mnum s">${pm.n}</span><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(po[0])}</span>${po[2]?`<span class="unit" style="margin-left:auto">${po[2].replace(/ /g,'')}</span>`:''}<span class="unit">${MISSIONS.length} active</span></button>`;
- const EV=foot?null:envCard(), env=EV?`<button class="phrow env ${EV[0]}" data-go="you">${ic('v-air','ic sm')}<span><b>${EV[1].split(' · ')[0]}</b></span><span class="unit" style="margin-left:auto">${EV[2].temp==null?'space':EV[2].temp+' °C'} · ${fu(EV[2].grav,1,' g')}</span></button>`:'';
- const wait=open?`<button class="phrow wait" data-go="feed">${ic('i-party','ic sm')}<span><b>${open} waiting</b> · ${needs.filter(n=>!n.done).map(n=>NTYPE[n.type][1].split(' ')[0]).join(', ')}</span><span class="unit" style="margin-left:auto">▸</span></button>`:'';
- const pfight=combat&&!pinMap&&(seat==='pilot'||seat==='gunner');
- const mapstrip=pfight?`<div class="phdmg"><div class="phdh"><span>DAMAGE</span><button class="mapbtn" id="phMapPin">MAP</button></div>${phDmgRows(tot,hull).map(r=>`<button class="phdr ${r[0]}" data-go="sys"><span class="phdn">${r[0]==='maj'?'▲':'●'} ${r[1]}</span><span class="phdd">${r[2]}</span>${r[3]!=null?`<span class="phbar"><i style="width:${r[3]}%"></i></span>`:''}</button>`).join('')}<div class="dguns ph" data-guns>${gunsInner()}</div><div class="phdok">${Object.values(MODEL.ann||{}).filter(l=>l==='ok').length} systems OK</div></div>`
-  :`<div class="phmap"><div class="phmhead"><button data-z="sys" class="${mapMode==='sys'?'on':''}">SYSTEM</button><button data-z="loc" class="${mapMode==='loc'?'on':''}">LOCAL</button>${surfOK(mapView)?`<button data-z="surf" class="${mapMode==='surf'?'on':''}">SURFACE</button>`:''}<span class="phmsys">${SYSN[mapView]}</span><button class="phexp">${phMapBig?'CLOSE':'EXPAND'}</button></div><div class="phsvg">${mapCopy($({loc:'#mapLoc',surf:'#mapSurf'}[mapMode]||'#mapSys').outerHTML,'p').replace(/ id="map(Sys|Loc|Surf)"/,'').replace(/ style="[^"]*"/,'')}</div>${phMapBig?`<div class="phdist">${$('.mapwrap .dist').innerHTML}</div>`:''}${combat&&pinMap&&seat!=='foot'&&seat!=='eva'?'<button class="mapbtn phback" id="phDmgBack">DAMAGE</button>':''}</div>`;
- let glance='', deckIds=[];
- if(seat==='pilot'||seat==='gunner'){
-  const left=seat==='pilot'?(()=>{const F=MODEL.flight,gh=groundH(F.radarAlt),f=v=>v==null?'—':Math.round(v).toLocaleString('en-US');return `<div class="phspd"><span class="big">${$('#spd').textContent}</span><span class="unit">m/s · ${$('#mode').textContent}</span><span class="phalt${window.K2&&K2.lwc||''}"><b>${gh!=null?(gh<10?gh.toFixed(1):f(gh)):f(F.alt)}</b> m ${gh!=null?'GND':'SEA'}${window.K2&&K2.lwt?'<i class="lwt">'+K2.lwt+'</i>':''}</span><span class="phalt"><b>${k2Vsi(F.vsi)}</b> m/s</span><span class="unit">H₂ ${F.h2==null?'—':Math.round(F.h2)+'%'}</span></div>`})()
-   :`<div class="phspd"><span class="big" style="font-size:26px">${bigShip&&myTurretObj()?myTurretObj().n.toUpperCase():'TURRET'}</span><span class="unit">${weapons.length} guns · ${weapons.filter(w=>!(w[2]&&w[3])).length} not ready</span><span class="unit">${MODEL.cm.decoy??'—'} decoys · ${MODEL.cm.noise??'—'} noise</span></div>`;
-  glance=`<div class="phglance">${left}<div class="phdef">${miniShip()}<div class="phdv"><span style="color:${tot==null?'#5bd1e6':tot<=15?'#ff5468':tot<=50?'#ffb347':'#5bd1e6'}">${tot==null?'—':tot+'%'}</span><span class="unit">SHIELD</span><span style="color:${hull==null?'#5be69a':hull<=35?'#ff5468':hull<=70?'#ffb347':'#5be69a'}">${hull==null?'—':hull+'%'}</span><span class="unit">HULL</span></div></div></div><div class="phlights${seat==='pilot'&&MODEL.pwrBlk?' pga':''}">${lights}</div>`;
- }else{
-  const vb=seat==='eva'?['o2','hp','food','water']:['hp','o2','food','water'];
-  glance=`<div class="phglance foot"><div class="vgrid ph">${vb.map(k=>vitBox(k)).join('')}</div><div class="figwrap" data-fig></div></div>
-   <button class="phrow" data-go="you">${ic('i-shield','ic sm')}<span>${esc([LIVESET().label,...Object.values(LIVESET().w).map(x=>x[0])].filter(Boolean).join(' · ')||'NO LOADOUT DATA')}</span><span class="unit" style="margin-left:auto">▸</span></button>
-   ${short?'':`<div class="phrow dim">${ic('t-ship','ic sm')}<span>${esc(SH().short||'—')}${LASTSHIP.hull!=null?' · hull '+LASTSHIP.hull+'%':''}${LASTSHIP.sh!=null?' · shields '+LASTSHIP.sh+'%':''}</span><span class="unit" style="margin-left:auto">${LASTSHIP.t?new Date(LASTSHIP.t).toTimeString().slice(0,5):''}</span></div>`}`;
-  deckIds=[];
- }
- const pdeck=(seat==='pilot'||seat==='gunner')?deckHtml(8):''; const pcols=seat==='gunner'?(pdeck.match(/data-id=/g)||[]).length:4;
- const emotes=(seat==='foot'||seat==='eva')?`<div class="phdeck" id="phFootDeck">${footDeckHtml(PHFOOT)}</div>`:'';
- el.classList.toggle('mapbig',phMapBig&&!pfight);
- const tight=short&&pfight; el.classList.toggle('tight',tight);
- const keys=(pdeck?`<div class="phdeck" style="grid-template-columns:repeat(${pcols},1fr)">${pdeck}</div>`:'')+emotes,rest=mapstrip+loc+env+(tight?'':msn)+wait;
- /* held sideways: values and keys left, map or damage right */
- el.innerHTML=app.classList.contains('phland')?`<div class="phl">${glance+keys}</div><div class="phr">${rest}</div>`:glance+rest+keys;
- const pp=el.querySelector('#phMapPin'); if(pp)pp.onclick=()=>{pinMap=true;render()}; const pb2=el.querySelector('#phDmgBack'); if(pb2)pb2.onclick=()=>{pinMap=false;render()};
- el.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>document.querySelector(`#bezel .osb[data-p="${x.dataset.go}"]`).click());
- el.querySelectorAll('.phdeck').forEach(bindDeck);
- if(window.phAirPlace)phAirPlace(); /* the air strip back in the same frame, or the page jumps by its height */
- fig();
-}
-$('#moreBtn').onclick=()=>{let sh=$('#moreSheet');if(sh){sh.remove();return}sh=document.createElement('div');sh.id='moreSheet';sh.className='panel cut';
- sh.innerHTML=['sys','ppl','you'].map(p=>`<button class="osb cut" data-more="${p}">${{sys:'SYS',ppl:'PEOPLE',you:'YOU'}[p]}</button>`).join('');app.appendChild(sh);
- sh.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{document.querySelector(`#bezel .osb[data-p="${b.dataset.more}"]`).click();sh.remove()})};
 $$('.mapmodes button').forEach(b=>b.onclick=()=>{$$('.mapmodes button').forEach(x=>x.classList.toggle('on',x===b));$('#mapSys').style.display=b.dataset.z==='sys'?'':'none';$('#mapLoc').style.display=b.dataset.z==='loc'?'':'none';$('#mapSurf').style.display=b.dataset.z==='surf'?'':'none'});
 addEventListener('resize',layout);
 
@@ -2642,14 +1671,9 @@ function scTime(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.
 function tick(){const pc=$('#pclk');if(pc)pc.textContent=new Date().toTimeString().slice(0,5);const c=$('#clk');if(!c)return;c.textContent=c.classList.contains('sct')?scTime():new Date().toTimeString().slice(0,8)}
 function liveTick(){
  tick();
- const QTR=(MODEL.flight.quantum||{}).state==='traveling';$('#spd')&&($('#spd').textContent=QTR?'QT':SNOW==null?'—':SNOW);speedo(SNOW||0);
- $('#g')&&($('#g').textContent=GNOW==null?'—':GNOW.toFixed(1));$('#gmax')&&($('#gmax').textContent=MODEL.flight.gMax?' / '+MODEL.flight.gMax.toFixed(1):'');
- instruments();hud();suitHud();
- $$('[data-guns]').forEach(e=>{if(!e.closest('.zclone'))e.innerHTML=gunsInner()});gunMarks();
- rings();
+ hud();rings();
  $('#hr')&&($('#hr').textContent=hrNow==null?'—':hrNow+' bpm');$('#hrb')&&($('#hrb').style.width=hrNow==null?'0':Math.min(100,Math.max(0,hrNow-30))+'%');
  $$('.hrx').forEach(e=>window.hrPill?hrPill(e):e.textContent=hrNow?hrNow+' bpm':'—');
- const pb=document.querySelector('.phspd .big'); if(phone&&seat==='pilot'&&pb)pb.textContent=QTR?'QT':SNOW==null?'—':SNOW;
 }
 
 
@@ -2786,7 +1810,7 @@ function drawLocal(s){
    Places from every scanned log plus the live one (payload surface). z is up: lat = asin(z/r), lon = atan2(y, x). ---- */
 let SURF=null;
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
-const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE']};
+const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE'],city:['#eafcff','CITY'],outpost:['#5bd1e6','OUTPOST'],facility:['#8cc9d6','FACILITY'],outlaw:['#ff8a94','OUTLAW'],derelict:['#a9bcc4','DERELICT'],wreck:['#d9a066','WRECK'],other:['#7a8a96','OTHER']};
 function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
 function surfPts(pn){const G=(SURF&&SURF.grids)||{},out=[];for(const g in G)if(GRIDP[g]===pn)for(const k in G[g])out.push([k,...G[g][k]]);return out}
 function surfPlanet(s){const a=anchorFor(s);if(localAnchor&&ent(s,localAnchor)||surfPts(a).length)return a;
@@ -2826,7 +1850,7 @@ function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.l
  for(const id of ['pplParty','navParty']){const x=$('#'+id);if(x)x.innerHTML=head+body}}
 /* other players' names: only the log's Vehicle Destroyed lines name them */
 function namesSeen(){const e=$('#pplNames');if(!e)return;const seen=new Map();
- ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
+ ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||k.npc||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
  e.innerHTML='<div class="ph">NAMES SEEN NEARBY<span class="r">from ships destroyed near you</span></div>'+
   ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
   '<div class="row unit">Other players only show up here when a ship near you is destroyed.</div>'}
@@ -2839,7 +1863,7 @@ function drawMap(){
  const uv=$('#mapSurf'); uv.innerHTML=drawSurface(mapView); uv.style.display=mapMode==='surf'?'':'none';
  $$('.mapmodes button[data-z="surf"]').forEach(b=>b.hidden=!surfOK(mapView)&&mapMode!=='surf');
  $$('.mapmodes button[data-z="loc"]').forEach(b=>b.hidden=!localHas(mapView,anchorFor(mapView))&&mapMode!=='loc');
- const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display}
+ const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
  $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',b.dataset.z===mapMode));
@@ -2856,11 +1880,11 @@ function drawMap(){
  d.innerHTML=`<div class="dh">MISSIONS</div>`+rows; if(mapMode==='surf'&&surfOK(mapView))d.innerHTML=surfSide(mapView); const nd=$('#navDist'); if(nd)nd.innerHTML=d.innerHTML;
 }
 document.addEventListener('click',e=>{
- const sb=e.target.closest('.mapp .sysbtn'); if(sb){MAPF.manual=true;mapView=sb.dataset.sysn;localAnchor=null;if(mapMode==='surf'&&!surfOK(mapView))mapMode='sys';drawMap();phoneRender();return}
- const sp=e.target.closest('.mapp [data-surfp], .phmap [data-surfp]'); if(sp&&!sp.closest('.zclone')){MAPF.manual=true;localAnchor=sp.dataset.surfp;mapMode='surf';drawMap();phoneRender();return}
- const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;/* a planet with a surface map opens that */mapMode=surfOK(mapView)&&surfBody(mapView)===localAnchor?'surf':'loc';drawMap();phoneRender();return}
- const pm=e.target.closest('.phmhead button[data-z]'); if(pm){MAPF.manual=true;mapMode=pm.dataset.z;drawMap();phoneRender();return}
- if(e.target.closest('.phexp')){phMapBig=!phMapBig;phoneRender();return}
+ const sb=e.target.closest('.mapp .sysbtn'); if(sb){MAPF.manual=true;mapView=sb.dataset.sysn;localAnchor=null;if(mapMode==='surf'&&!surfOK(mapView))mapMode='sys';drawMap();return}
+ const sp=e.target.closest('.mapp [data-surfp], .phmap [data-surfp]'); if(sp&&!sp.closest('.zclone')){MAPF.manual=true;localAnchor=sp.dataset.surfp;mapMode='surf';drawMap();return}
+ const lp=e.target.closest('.mapp [data-local], .phmap [data-local]'); if(lp&&!lp.closest('.zclone')){MAPF.manual=true;localAnchor=lp.dataset.local;/* a planet with a surface map opens that */mapMode=surfOK(mapView)&&surfBody(mapView)===localAnchor?'surf':'loc';drawMap();return}
+ const pm=e.target.closest('.phmhead button[data-z]'); if(pm){MAPF.manual=true;mapMode=pm.dataset.z;drawMap();return}
+ if(e.target.closest('.phexp')){phMapBig=!phMapBig;return}
  const mb=e.target.closest('.mapp .mapmodes button'); if(mb){MAPF.manual=true;mapMode=mb.dataset.z;setTimeout(drawMap,0)}
 });
 
@@ -2897,21 +1921,13 @@ function progHtml(m){if(m.live&&!m.drops&&m.type!=='bounty'&&m.type!=='combat')r
  return ''}
 function chips(m){const T=MTYPE[m.type];return `<span class="mtype">${ic(T[1],'ic sm')}${T[0]}</span>${m.diff?`<span class="mchip">${m.diff}</span>`:''}${m.rank?`<span class="mchip">${esc(m.rank)}</span>`:''}${m.rep?`<span class="mchip rep">+${m.rep} rep</span>`:''}${m.bp?'<span class="mchip bp">BLUEPRINT</span>':''}`}
 function msnRender(){
- const m=PM(), card=$('.msncard');
- if(!m){if(card)card.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
-  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
+ const m=PM();
+ if(!m){  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
   const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">NO ACTIVE CONTRACTS</div>';
   const mh=$('#msnHist');if(mh)mh.innerHTML='<div class="ph">THIS SESSION</div>'+(MHIST.length?'':'<div class="row unit">NO CONTRACTS FINISHED</div>');
   if(!MHIST.length)return}
  const d=m?mDist(m):null, met=m?mMetric(m):null;
  if(m){
- if(card){
-  const done=m.obj.filter(o=>o[1]===2).length, open=m.obj.filter(o=>o[1]!==2).slice(0,2);
-  card.innerHTML=`<div class="ph">PINNED · ${MTYPE[m.type][0]}<span class="r">${done?done+' done · ':''}<button class="mapbtn" id="pinNext">${m.n} of ${MISSIONS.length} ▸</button></span></div>
-   <div class="mgrid"><div><div class="title">${esc(m.title)}</div>${open.map(objHtml).join('')}</div>
-   <div class="mside">${m.live?'':`<div><div class="unit">DISTANCE</div><b>${d!=null?d+' Gm':m.place?SYSN[m.place[0]]:'—'}</b></div><div><div class="unit">PROGRESS</div><b>${met[0]}</b></div>`}<div><div class="unit">${m.left!=null?'TIME LEFT':'TIME ON IT'}</div><b>${m.left!=null?leftText(m.left):m.time}</b></div></div></div>`;
-  $('#pinNext').onclick=e=>{e.stopPropagation();pin(pinned%MISSIONS.length+1)};
- }
  const pp=$('#msnPinned'); if(pp)pp.innerHTML=`<div class="ph">PINNED<span class="r">${m.shared?'shared by '+esc(m.shared)+' · ':''}${m.time}</span></div>
    <div style="font-size:20px;color:var(--hi);margin-bottom:4px">${esc(m.title)}</div>
    <div class="mchips">${chips(m)}</div>
@@ -2926,25 +1942,14 @@ function msnRender(){
 }
 document.addEventListener('click',e=>{const p=e.target.closest('[data-pin]');if(p&&!p.closest('.zclone')){e.stopPropagation();pin(+p.dataset.pin)}},true);
 
-let pinMap=false;
-function damage(){
- const el=$('#dmgp'), mp=$('.mapp'); if(!el)return;
- const fight=false;
- mp.classList.toggle('fight',fight);
- const hdr=mp.querySelector('.ph');
- if(!hdr.dataset.orig)hdr.dataset.orig=hdr.innerHTML;
- if(fight){hdr.innerHTML=`<span style="color:#ff8a94">COMBAT · DAMAGE</span><span class="r"><button class="mapbtn" id="mapPin">MAP</button></span>`;$('#mapPin').onclick=()=>{pinMap=true;render()}}
- else{hdr.innerHTML=hdr.dataset.orig+(combat&&pinMap?'':'');
-  if(combat&&pinMap){const r=hdr.querySelector('.r');r.innerHTML='<button class="mapbtn" id="dmgBack">DAMAGE</button>';$('#dmgBack').onclick=()=>{pinMap=false;render()}}
-  hdr.querySelectorAll('.mapmodes button').forEach(b=>b.onclick=()=>{hdr.querySelectorAll('.mapmodes button').forEach(x=>x.classList.toggle('on',x===b));$('#mapSys').style.display=b.dataset.z==='sys'?'':'none';$('#mapLoc').style.display=b.dataset.z==='loc'?'':'none';$('#mapSurf').style.display=b.dataset.z==='surf'?'':'none'})}
- el.innerHTML='';
-}
-let render=function(){applyShip();ann();cviewSync();document.body.classList.toggle('bigship',bigShip);threat();ann();damage();msnRender();drawMap();defense();pips();deckRender();needs_();feed_();rings();sys();fig();gunList();o2();loadout();phoneRender();bodyCard();lastShipSil();suitHud();trimDist();fitThreat();placeTicker();};
+let render=function(){applyShip();ann();cviewSync();document.body.classList.toggle('bigship',bigShip);threat();msnRender();drawMap();hud();needs_();feed_();rings();sys();fig();loadout();trimDist();fitThreat();placeTicker();mainView()};
 
 
 
 /* ---- live: poll CSR, build the model, draw ---- */
 let MODEL=slateModel({}), LASTSHIP={t:0}, SHIPREQ='', SHIPFAIL={};
+/* the player comes in piece by piece, without air first. No alarms off a server and in the first three seconds on one */
+let OFFEND=0;const offQuiet=()=>!!MODEL.off||Date.now()<OFFEND;
 const KEY=new URLSearchParams(location.search).get('k');
 function api(p){const u=new URL(p,location.href);if(KEY)u.searchParams.set('k',KEY);return u}
 function shipNameOf(c){const x=ALLSHIPS.find(a=>a.class===c)||(SHIPS[c]&&SHIPS[c].caps);return x&&x.name?x.name:String(c||'').replace(/_\d+$/,'').replace(/^[A-Z]{3,4}_/,'').replace(/_/g,' ')}
@@ -2976,8 +1981,6 @@ const EVLAST={};
 function countEvents(evs){(evs||[]).forEach(e=>{const k=e.t+'|'+e.type;if(SEEN.has(k))return;SEEN.add(k);const t=String(e.type||'');
  const kind=t.indexOf('DOWNED')>=0?'d':t.indexOf('RESPAWN')>=0?'r':t.indexOf('DEAD')>=0?'x':'';if(kind){const l=EVLAST[kind];EVLAST[kind]=e.t;if(l!=null&&e.t-l<5)return}
  if(t.indexOf('DOWNED')>=0){SESS.downed++;if(Date.now()-e.t*1000<60000)DOWNUNTIL=Math.max(DOWNUNTIL,e.t*1000+60000)}else if(t.indexOf('RESPAWN')>=0)SESS.respawn++;else if(t.indexOf('DEAD')>=0)SESS.dead++})}
-function phDmgRows(tot,hull){const r=[];if(tot!=null)r.push([tot<30?'maj':'min','SHIELDS',tot+'%',tot]);if(hull!=null)r.push([hull<35?'maj':'min','HULL',hull+'%',hull]);
- Object.entries(MODEL.ann||{}).forEach(([k,l])=>{if(l==='maj'||l==='min')r.push([l,k.toUpperCase(),l==='maj'?'fault':'warning',null])});return r}
 function fmtEta(s){s=Math.max(0,Math.round(s));return s>=60?Math.floor(s/60)+'m '+String(s%60).padStart(2,'0')+'s':s+'s'}
 function fmtDist(m){return m>=1e9?(m/1e9).toFixed(1)+' Gm':m>=1e6?(m/1e6).toFixed(1)+' Mm':m>=1e3?(m/1e3).toFixed(1)+' km':Math.round(m)+' m'}
 function agoMin(t){const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'now':m+' min'}
@@ -2993,7 +1996,7 @@ async function loadShip(cls){if(!cls||SHIPS[cls]||SHIPPEND.has(cls)||SHIPFAIL[cl
    render()}else SHIPFAIL[cls]=1}catch(e){}finally{SHIPPEND.delete(cls)}}
 const GICON={alert:'i-skull',msn:'i-obj',money:'i-pay',people:'i-party',ship:'i-land',zone:'i-zone',tip:'i-bell'};
 function applyModel(){const M=MODEL,f=M.flight;
- const s=M.seat==='crew'?'gunner':(M.seat||'pilot');
+ const s=seatFor(M.seat,hasGunnerSeat(shipK));
  if(s!==seat){if((seat==='pilot'||seat==='gunner')&&LASTSHIP.seen)LASTSHIP.t=Date.now();lastSeat=seat;seat=s}
  foot=seat==='foot'||seat==='eva';
  /* seats from the seat name: 5.0 doesn't always send ENTER_SEAT */
@@ -3014,7 +2017,6 @@ function applyModel(){const M=MODEL,f=M.flight;
  {const H=STATE.hd=STATE.hd||{},now=Date.now(),S0=M.ship;
   if(S0&&!S0.noData){H.cls=S0.cls;H.at=now;H.v={gear:STATE.gear,doors:STATE.doors,locks:STATE.locks};STATE.hold=false}
   else{const same=S0&&S0.cls&&H.cls&&(H.cls.indexOf(S0.cls)===0||S0.cls.indexOf(H.cls)===0);STATE.hold=!!(same&&H.v&&now-H.at<15000);if(STATE.hold)Object.assign(STATE,H.v)}}
- const md=$('#mode');if(md)md.textContent=f.master?f.master.toUpperCase():'—';
  const P=M.power||{};/* same reading as the POWER page: false values are left out, no block is no data */
   const pb=k=>M.pwrBlk?P[k]===true:null;PGON={pw:pb('powerplants'),en:pb('engines'),sh:pb('shield_generators'),wp:pb('weapons')};
  hrNow=M.vitals.hr==null?null:Math.round(M.vitals.hr);if(!M.env.cabin&&M.env.temp!=null)outT=Math.round(M.env.temp);
@@ -3071,8 +2073,8 @@ function applyModel(){const M=MODEL,f=M.flight;
    surf:surfOf([cur,...ob.map(o=>o[0]),c.name])}});
  {const pm=PM();if(pm&&pm.place){OBJ.sys=pm.place[0];OBJ.name=pm.place[1]}else{OBJ.sys=null;OBJ.name=''}}
  const sx=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
- sx('navPlace',placeNow()||'—');sx('mapPlace',placeNow()||'');sx('h2t',f.h2==null?'—':Math.round(f.h2)+'%');
- const hb=$('#h2');if(hb)hb.style.width=(f.h2||0)+'%';sx('navJur',G.jurisdiction||'—');sx('navZone',G.armistice===true?'Armistice':G.armistice===false?'Outside armistice':'—');
+ sx('navPlace',placeNow()||'—');
+ sx('navJur',G.jurisdiction||'—');sx('navZone',G.armistice===true?'Armistice':G.armistice===false?'Outside armistice':'—');
  /* last ship: the values seen while seated, kept once you leave the seat */
  /* off the seat: CSR keeps the last vehicle frame (payload lastShip), so a reload on foot still knows the ship */
  if(!M.ship&&M.lastShip&&M.lastShip.vehicle&&!LASTSHIP.seen){const lm=slateModel({state:'live',snapshot:{vehicle:M.lastShip.vehicle,actor:{state:{locomotion:'SEATED'}}}});
@@ -3082,26 +2084,8 @@ function applyModel(){const M=MODEL,f=M.flight;
  /* powered down, the game stops sending fuel and hull: the same ship keeps its last readings */
  if(M.ship){const SFl=M.shields||{},same=LASTSHIP.cls===M.ship.cls,kp=(v,o)=>v!=null?v:same?o:null;
   Object.assign(LASTSHIP,{seen:true,restored:false,cls:M.ship.cls,hull:kp(M.hull,LASTSHIP.hull),sh:SFl.bubble!=null?Math.round(SFl.bubble):SFl.faces?Math.round(SFl.faces.reduce((a,b)=>a+b,0)/SFl.faces.length):null,h2:kp(f.h2==null?null:Math.round(f.h2),LASTSHIP.h2),qt:kp(f.qt==null?null:Math.round(f.qt),LASTSHIP.qt)})}
- const pctv=v=>v==null?'—':Math.round(v)+'%',bar=(id,p)=>{const e=$('#'+id);if(e)e.style.width=(p==null?0:Math.max(0,Math.min(100,p)))+'%'};
- sx('qtt',pctv(f.qt));bar('qtb',f.qt);const br=(f.boost||{}).reserves;sx('bst',pctv(br));bar('bstb',br);
  ['decoy','noise'].forEach(k=>{if(M.cm[k]!=null)CMMAX[k]=Math.max(CMMAX[k],M.cm[k])});
- /* crew and gunner seats: the flight data the game sends them (no fuel, no heading) */
- {const g=$('#gFlt');if(g){const q=f.quantum||{},rows=[];
-  if(q.state==='traveling'||q.state==='aligning')rows.push(['q',(q.state==='traveling'?'QT → ':'QT SPOOL → ')+(q.dest||'—')+(q.eta!=null?' · '+fmtEta(q.eta):'')]);
-  /* the stream drops zeros: no speed next to other flight values means standing still */
-  else{const sp=f.speed!=null?f.speed:(f.alt!=null||f.radarAlt!=null||f.density!=null)?0:null;
-   if(sp!=null)rows.push(['','SPEED',Math.round(sp).toLocaleString('en-US')+' m/s'])}
-  for(const al of [['SEA',f.alt],['GND',groundH(f.radarAlt)]])if(al[1]!=null)rows.push(['',al[0],al[1]>=10000?(al[1]/1000).toFixed(1)+' km':Math.round(al[1]).toLocaleString('en-US')+' m']);
-  if(f.master)rows.push(['','MODE',String(f.master).toUpperCase()]);
-  if((f.boost||{}).reserves!=null)rows.push(['','BOOST',Math.round(f.boost.reserves)+'%']);
-  const h=rows.map(r=>r[0]==='q'?`<div class="kv q">${esc(r[1])}</div>`:`<div class="kv">${r[1]} <b>${esc(r[2])}</b></div>`).join('');
-  if(g.innerHTML!==h)g.innerHTML=h;g.hidden=!rows.length}}
- sx('gDec',M.cm.decoy==null?'—':String(M.cm.decoy));bar('gDecb',M.cm.decoy==null||!CMMAX.decoy?null:100*M.cm.decoy/CMMAX.decoy);
- sx('gNoi',M.cm.noise==null?'—':String(M.cm.noise));bar('gNoib',M.cm.noise==null||!CMMAX.noise?null:100*M.cm.noise/CMMAX.noise);
  const vo=M.vitals.o2;if(seat==='eva'&&vo!=null){O2H.push([Date.now(),vo]);while(O2H.length&&Date.now()-O2H[0][0]>90000)O2H.shift()}else O2H=[];
- sx('o2v',pctv(vo));const om=o2Mins();sx('o2t',om==null?'—':om+' min');
- sx('o2env',[seat==='eva'?'EVA':'',M.env.breathable===false?'no air':M.env.breathable?'air':'',!M.env.cabin&&M.vitals.gravity!=null?M.vitals.gravity.toFixed(1)+' g':''].filter(Boolean).join(' · '));
- const pc=v=>v==null?'—':v+'%';sx('lsHull',pc(LASTSHIP.hull));sx('lsSh',pc(LASTSHIP.sh));sx('lsH2',pc(LASTSHIP.h2));sx('lsQt',pc(LASTSHIP.qt));
  /* this session: since the page opened */
  const now=Date.now();if(M.live&&M.ship&&LASTT)FLOWN+=(f.speed||0)*Math.min(5,(now-LASTT)/1000);LASTT=now;
  if(WAL0==null&&M.wallet!=null)WAL0=M.wallet;
@@ -3110,7 +2094,6 @@ function applyModel(){const M=MODEL,f=M.flight;
  sx('sWal',dW==null?'—':(dW>0?'+':dW<0?'−':'')+Math.abs(dW).toLocaleString('en-US'));sx('sBal',M.wallet==null?'—':big(Math.round(M.wallet)));
  sx('sFlown',FLOWN>=1000?(FLOWN/1000).toFixed(1)+' km':Math.round(FLOWN)+' m');sx('sBp',G.blueprints==null?'—':String(G.blueprints));
  sx('sDown',String(SESS.downed));sx('sDead',String(SESS.dead));sx('sResp',SESS.respawn?String(SESS.respawn):'—');sx('sSeat',String(SESS.seat));
- const nr=$('#mainNear');if(nr){const k=killRows(2);nr.innerHTML=k.length?k.map(x=>`<div class="line unit">${x.by_me?'You':esc(isShipId(x.killer)?shipNameOf(baseCls(x.killer)):(x.killer||'Unknown'))} destroyed ${x.mine?'<em class="mine">your</em>':'a'} ${esc(shipNameOf(baseCls(x.cls)))} · ${agoMin(x.t)}</div>`).join(''):'<div class="line unit">NO SHIP LOSSES LOGGED</div>'}
 }
 const GUNHOLD={};
 function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const now=Date.now();
@@ -3118,7 +2101,7 @@ function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const n
 /* hits: the HIT light flashes while shots land. 4.10 sends no hull or shield numbers. */
 const HITS={n:0,t:0,on:false};
 function countHits(){const on=MODEL.ann&&MODEL.ann.hit==='maj';if(on)HITUNTIL=Date.now()+4000;if(on&&!HITS.on){HITS.n++;HITS.t=Date.now()}HITS.on=on;if(!MODEL.ship){HITS.n=0;HITS.on=false}}
-let LASTN=0,LASTR=0,LASTK='',LASTSEQ=0,SEQOK=false;
+let LASTR=0,LASTK='',LASTSEQ=0,SEQOK=false;
 /* 4 polls a second while live: instruments every poll, the full redraw once a second or when the scene changes */
 /* the moving numbers come as a push, one per game frame. Without it (older CSR, lost link) the poll carries on alone */
 let LASTP=null,FASTM=null,FASTQ=false,ES=null;
@@ -3130,19 +2113,20 @@ function fastOpen(){if(ES||!window.EventSource||document.hidden)return;ES=new Ev
 function fastClose(){if(ES){ES.close();ES=null}FASTM=null}
 document.addEventListener('visibilitychange',()=>document.hidden?fastClose():fastOpen());
 function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.speed);GNOW=f.g;if(f.heading!=null)HDG=f.heading;countHits();
- const q=(f.quantum||{}).state==='traveling';if($('#spd'))$('#spd').textContent=q?'QT':SNOW==null?'—':SNOW;speedo(SNOW||0);
- if($('#g'))$('#g').textContent=GNOW==null?'—':GNOW.toFixed(1);instruments();hud();
- const pb=document.querySelector('.phspd .big');if(phone&&seat==='pilot'&&pb)pb.textContent=q?'QT':SNOW==null?'—':SNOW}
+ hud();mainView()}
+/* CSR's word for being off a server. CSR itself gone for ten seconds counts too, with what it said last */
+const CSRL={at:0,off:null,cur:null};
+function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;if(CSRL.cur&&!p.off)OFFEND=n+3000;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
-  const wp=$('#waitPanel');if(wp){wp.hidden=MODEL.live;wp.querySelector('b').textContent=MODEL.wait}
+  const wp=$('#waitPanel');if(wp){wp.hidden=MODEL.live||!!MODEL.off;wp.querySelector('b').textContent=MODEL.wait}
   const k=[MODEL.live,seat,shipK,combat,!!SHIPS[shipK],n,(G.contracts||[]).length,(G.kills||[]).length,placeNow(),(SURF||{}).rev,mapView,mapMode].join('|');
   if(k!==LASTK||Date.now()-LASTR>=1000){LASTK=k;LASTR=Date.now();render()}else if(MODEL.live)liveTick()}catch(e){console.error(e);(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}
  setTimeout(poll,wait)}
@@ -3152,99 +2136,8 @@ layout();render();poll();fastOpen();
 """
 
 SLATE_HOLO_MODEL_JS = r"""
-/* Holo Bay: what the DEFENSE hologram draws, from the slate model. Pure, runs in Node for tests (tests/test_slate_holo.py).
-   ship: the /api/telemetry/ship payload (shape = game-model outline, dims = scunpacked L/W/H, sys.faces). */
-function holoTint(h) { return h == null ? [120, 170, 185] : h < 25 ? [255, 84, 104] : h < 75 ? [255, 179, 71] : [91, 209, 230]; }
-/* a deployment state (gear, VTOL, wings) as target 0/1 + moving. null when the ship doesn't send it */
-function holoMech(s) {
-  if (s == null) return null;
-  const u = String(s).toUpperCase();
-  return {target: /DEPLOY/.test(u) ? 1 : 0, moving: /ING$/.test(u)};
-}
-function holoState(M, ship) {
-  M = M || {};
-  const f = M.flight || {}, SF = M.shields || {};
-  const bubble = SF.layout ? SF.layout === 'bubble' : ((ship && ship.sys) || {}).faces !== 'Quadrant';
-  const bv = SF.bubble != null ? SF.bubble : SF.sides ? SF.sides.F : null;
-  const faces = bubble ? {F: bv, B: bv, L: bv, R: bv}
-                       : Object.assign({F: null, B: null, L: null, R: null}, SF.sides || {});
-  const q = f.quantum;
-  return {
-    ship: !!M.ship,
-    hdg: f.heading == null ? null : ((f.heading % 360) + 360) % 360,
-    faces: faces, bubble: bubble,
-    // the game drains every face to 0 in NAV: shields are off, not damaged
-    navOff: f.master === 'nav' && ['F', 'B', 'L', 'R'].every(k => !faces[k]),
-    hull: M.hull == null ? null : M.hull, tint: holoTint(M.hull),
-    gear: holoMech(f.gear), vtol: holoMech(f.vtol), wings: holoMech(f.wings),
-    qt: q ? {state: q.state || null, spool: q.spool || 0, calib: q.calib || 0,
-             r: typeof qtReady === 'function' ? qtReady(q, f.master) : null} : null,
-    misl: !!(M.ann && M.ann.misl === 'maj'),
-    // ground vehicles and bikes without shields: no shell at all
-    noShield: ((ship && ship.sys) || {}).faces === 'None' && !(SF.faces && SF.faces.length) && SF.bubble == null
-  };
-}
-/* mesh builders. x right, y up, z to the nose, metres. */
-function holoLoft(v, f, z0, z1, hw, hh, cx, cy, M, N) {
-  const base = v.length; M = M || 10; N = N || 12; cx = cx || 0; cy = cy || 0;
-  for (let i = 0; i <= N; i++) { const t = i / N, z = z0 + (z1 - z0) * t, a = hw(t), b = hh(t);
-    for (let j = 0; j < M; j++) { const th = j / M * Math.PI * 2; v.push([cx + Math.cos(th) * a, cy + Math.sin(th) * b, z]); } }
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
-    const a = base + i * M + j, b = base + i * M + (j + 1) % M, c = base + (i + 1) * M + (j + 1) % M, d = base + (i + 1) * M + j;
-    f.push([a, b, c], [a, c, d]); }
-  const t0 = v.length; v.push([cx, cy, z0]); for (let j = 0; j < M; j++) f.push([t0, base + (j + 1) % M, base + j]);
-  const t1 = v.length; v.push([cx, cy, z1]); for (let j = 0; j < M; j++) f.push([t1, base + N * M + j, base + N * M + (j + 1) % M]);
-}
-function holoSlab(v, f, poly, y, th, xf) {
-  const base = v.length, n = poly.length, T = xf || (p => p);
-  poly.forEach(p => v.push(T([p[0], y + th / 2, p[1]]))); poly.forEach(p => v.push(T([p[0], y - th / 2, p[1]])));
-  for (let i = 1; i < n - 1; i++) { f.push([base, base + i + 1, base + i]); f.push([base + n, base + n + i, base + n + i + 1]); }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; f.push([base + i, base + j, base + n + j], [base + i, base + n + j, base + n + i]); }
-}
-/* game outline: slice the top-down outline across its length, a plate per slice + a fuselage hump. S = [len, wid, outline, hp] */
-function meshOutline(S, D) {
-  const L = S[0], W = S[1], Hh = Math.max(1.2, (D && D[2]) || L * .22), ol = S[2], N = 34, v = [], f = [];
-  const xs = y => { const r = []; for (let i = 0; i < ol.length; i++) { const a = ol[i], b = ol[(i + 1) % ol.length];
-    if ((a[1] <= y) !== (b[1] <= y)) r.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } return r.sort((p, q) => p - q); };
-  let y0 = Infinity, y1 = -Infinity; ol.forEach(p => { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
-  const sl = []; for (let i = 0; i <= N; i++) { const y = y0 + (y1 - y0) * i / N, x = xs(Math.min(y1 - 1e-6, Math.max(y0 + 1e-6, y))), iv = [];
-    for (let k = 0; k + 1 < x.length; k += 2) iv.push([x[k], x[k + 1]]); sl.push({y, iv}); }
-  const th = Math.min(Hh * .16, W * .05), span = iv => [Math.min(...iv.map(q => q[0])), Math.max(...iv.map(q => q[1]))];
-  for (let i = 0; i < N; i++) { const A = sl[i], B = sl[i + 1];
-    if (!A.iv.length || !B.iv.length) continue;
-    if (A.iv.length === B.iv.length) A.iv.forEach((a, k) => holoSlab(v, f, [[a[0], A.y], [a[1], A.y], [B.iv[k][1], B.y], [B.iv[k][0], B.y]], 0, th));
-    else { const a = span(A.iv), b = span(B.iv); holoSlab(v, f, [[a[0], A.y], [a[1], A.y], [b[1], B.y], [b[0], B.y]], 0, th); } }
-  const cw = t => { const s = sl[Math.min(N, Math.round(t * N))]; const c = s.iv.find(q => q[0] <= 0 && q[1] >= 0) || s.iv[0];
-    return c ? Math.max(.2, Math.min((c[1] - c[0]) / 2, W * .17)) : .2; };
-  holoLoft(v, f, y0 + (y1 - y0) * .02, y1 - (y1 - y0) * .01, t => cw(t) * .92,
-           t => Math.min(Hh * .42, cw(t) * .7) * (t > .8 ? Math.max(.18, (1 - t) / .2) : t < .06 ? .6 : 1), 0, Hh * .12, 10, 16);
-  return {v, f, L, W, H: Hh, cz: (y0 + y1) / 2, top: th};
-}
-/* parts-built fallback: no game data, sized from L/W/H. w = wing deploy 0..1 (outer panels fold up) */
-function meshParts(D, tpl, w) {
-  const L = (D && D[0]) || 20, W = (D && D[1]) || 15, Hh = (D && D[2]) || 5, v = [], f = [];
-  w = w == null ? 1 : w;
-  if (tpl === 'fighter') {
-    const hx = W * .2, ang = (1 - w) * 1.25, fold = (x0, a) => p => { const dx = p[0] - x0; return [x0 + dx * Math.cos(a), p[1] + Math.abs(dx) * Math.sin(a), p[2]]; };
-    holoLoft(v, f, -L * .45, L / 2, t => W * .09 * (t > .72 ? Math.max(.12, (1 - t) / .28) : 1), t => Hh * .32 * (t > .75 ? Math.max(.15, (1 - t) / .25) : 1) + (t > .45 && t < .75 ? Hh * .12 : 0));
-    holoLoft(v, f, -L / 2, L * .05, () => W * .07, () => Hh * .22, W * .14, -Hh * .05, 8, 8);
-    holoLoft(v, f, -L / 2, L * .05, () => W * .07, () => Hh * .22, -W * .14, -Hh * .05, 8, 8);
-    holoSlab(v, f, [[-hx, -L * .3], [hx, -L * .3], [hx, L * .1], [-hx, L * .18]], -Hh * .1, Hh * .1);
-    holoSlab(v, f, [[hx, -L * .3], [W / 2, -L * .22], [W / 2, -L * .08], [hx, L * .1]], -Hh * .1, Hh * .08, fold(hx, ang));
-    holoSlab(v, f, [[-W / 2, -L * .22], [-hx, -L * .3], [-hx, L * .1], [-W / 2, -L * .08]], -Hh * .1, Hh * .08, fold(-hx, -ang));
-    [W * .14, -W * .14].forEach(x => holoSlab(v, f, [[-.2, -L * .48], [.2, -L * .48], [.2, -L * .3], [-.2, -L * .36]], Hh * .5, Hh * .6, p => [p[0] + x, p[1], p[2]]));
-  } else {
-    holoLoft(v, f, -L / 2, L / 2, t => W * .2 * (t > .85 ? Math.max(.15, (1 - t) / .15) : t < .06 ? .7 : 1), t => Hh * .38 * (t > .88 ? Math.max(.2, (1 - t) / .12) : 1));
-    holoLoft(v, f, -L * .45, L * .12, () => W * .11, () => Hh * .22, W * .33, -Hh * .05, 8, 8);
-    holoLoft(v, f, -L * .45, L * .12, () => W * .11, () => Hh * .22, -W * .33, -Hh * .05, 8, 8);
-    holoSlab(v, f, [[-W * .33, -L * .1], [W * .33, -L * .1], [W * .33, L * .05], [-W * .33, L * .05]], -Hh * .05, Hh * .18);
-    holoSlab(v, f, [[-W * .08, L * .18], [W * .08, L * .18], [W * .06, L * .32], [-W * .06, L * .32]], Hh * .45, Hh * .18);
-    holoSlab(v, f, [[-.3, -L * .5], [.3, -L * .5], [.3, -L * .3], [-.3, -L * .36]], Hh * .55, Hh * .3);
-  }
-  return {v, f, L, W, H: Hh, cz: 0, top: Hh * .1};
-}
 /* game-model hull from /api/telemetry/mesh (see sc_slate_meshes.py): 'KHM1', u32 nv, u32 nt, 6 f32 (scale, offset),
-   nv*3 u16, pad to 4, nt*3 u16|u32. Sizes in metres, the shader centres it. */
+   nv*3 u16, pad to 4, nt*3 u16|u32. Sizes in metres. */
 function holoMeshParse(buf) {
   if (!buf || buf.byteLength < 36) return null;
   const dv = new DataView(buf);
@@ -3255,232 +2148,13 @@ function holoMeshParse(buf) {
   const pos = new Uint16Array(buf, off, nv * 3);
   off += nv * 6; off += (4 - off % 4) % 4;
   const idx = nv <= 0xFFFF ? new Uint16Array(buf, off, nt * 3) : new Uint32Array(buf, off, nt * 3);
-  return {nv, nt, q, pos, idx, W: q[0] * 4095, H: q[1] * 4095, L: q[2] * 4095};
+  /* 12 or 15 bit steps: the size comes from the points, o is the zero point of the ship's own frame */
+  const lo = [65535, 65535, 65535], hi = [0, 0, 0];
+  for (let i = 0; i < nv * 3; i++) { const a = i % 3, c = pos[i]; if (c < lo[a]) lo[a] = c; if (c > hi[a]) hi[a] = c; }
+  return {nv, nt, q, o: q.slice(3), pos, idx, W: q[0] * (hi[0] - lo[0]), H: q[1] * (hi[1] - lo[1]), L: q[2] * (hi[2] - lo[2])};
 }
-if (typeof module !== 'undefined') module.exports = {holoState, holoTint, holoMech, meshOutline, meshParts, holoMeshParse};
+if (typeof module !== 'undefined') module.exports = {holoMeshParse};
 """
-
-SLATE_HOLO_CSS = r"""
-/* Holo Bay: the DEFENSE ship is a canvas hologram over #defsvg. The SVG keeps its face % labels and the turret picker. */
-.defrow{position:relative}
-.hstack{position:absolute;inset:0;pointer-events:none}
-.hstack canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.defrow.holo #defsvg>*:not(text){opacity:0}
-.defrow:not(.holo) .hcard,.defrow:not(.holo) #holoHdg,.defrow:not(.holo) #holoTag{display:none}
-#holoHdg{position:absolute;left:8px;top:4px;display:flex;align-items:baseline;gap:4px;font:700 11px Bahnschrift,"Segoe UI",sans-serif;color:#6fb8c8;letter-spacing:.12em;z-index:2;pointer-events:none;background:#04121acc;border:1px solid #1f4c5e;border-radius:4px;padding:3px 7px}
-#holoHdg b{font:600 20px Consolas,ui-monospace,monospace;color:#eafcff;letter-spacing:0;min-width:3ch;text-align:right}
-#holoHdg .hu{color:#eafcff}
-#holoHdg.off b{color:#3f6b78}#holoHdg.off .hu{display:none}
-#holoTag{position:absolute;right:8px;top:4px;font:700 10px Bahnschrift,"Segoe UI",sans-serif;letter-spacing:.12em;color:#6fb8c8;z-index:2;pointer-events:none;text-align:right}
-#holoTag i{font-style:normal;display:block;color:#3f6b78;letter-spacing:.04em;font-weight:500}
-#holoTag.q{color:#b18cff}#holoTag.r{color:#ff5468}
-#lsSil canvas{width:100%;height:100%;display:block}
-#app.phone .phdef.holo>svg{display:none}
-#app.phone .phdef .hstack.hmini{position:relative;inset:auto;width:132px;height:112px;flex:none}
-.hstack.hlast{position:relative;inset:auto;width:100%;height:100%}
-"""
-
-SLATE_HOLO_JS = r"""
-/* ---- Holo Bay: DEFENSE hologram, phone glance hologram, last-ship turntable ----
-   Three layers per hologram: 2D floor (rings, compass, quantum spool, glow), the ship, 2D top (scan line, guns,
-   YOU ring, gear, shield shell). The ship is drawn with WebGL from the game-model hull (/api/telemetry/mesh,
-   ~20k triangles). Without WebGL, without a mesh or while the context is lost, the 2D renderer draws the
-   game-model outline lofted, or a parts-built ship. Yaw follows heading, compass ring fixed to the world
-   (north away from you). Shield shell per face, ripple from the face that dropped. Hull % tints the ship.
-   Reduced motion: no bob, scan line, streaks, pulse or flicker; ripples become a short flash.
-   30 fps once nothing changed for 10 s, no drawing while the page is hidden (requestAnimationFrame stops). */
-/* outside: the figure and the vehicle side view use it too */
-const MESH_RETRY=30000;
-(function(){
-const RMQ=matchMedia('(prefers-reduced-motion: reduce)');
-const D2=()=>H.span||20;
-const H={sparks:[],rm:RMQ.matches,ripples:[],prevF:null,k:'',cache:{},t0:performance.now(),lastHull:null,hullHit:0,gear:0,wing:1,sig:'',sigT:0,odd:false,mesh:{},meshReq:{}};
-(RMQ.addEventListener?RMQ.addEventListener.bind(RMQ,'change'):RMQ.addListener.bind(RMQ))(e=>{H.rm=e.matches});
-const DIRS={F:[0,0,1],B:[0,0,-1],L:[-1,0,0],R:[1,0,0]};
-function shipOf(k){return Object.assign({},SHIPS[k]&&SHIPS[k].caps||{},{shape:SHAPE[k],dims:SDIM[k]})}
-/* game-model hull, once per ship. One that didn't come is asked for again: CSR may just be starting */
-function wantMesh(k){if(!k||H.meshReq[k])return;H.meshReq[k]=1;
- fetch(api('/api/telemetry/mesh?c='+encodeURIComponent(k)),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():null)
-  .then(b=>{const m=b&&holoMeshParse(b);if(m)H.mesh[k]=m;else throw 0}).catch(()=>{setTimeout(()=>{delete H.meshReq[k]},MESH_RETRY)})}
-function getMesh(k){let tpl='fighter';try{tpl=shipTpl(k)}catch(e){}
- const S=SHAPE[k]||null,D=SDIM[k]||null,geom=S&&S[2]&&S[2].length>2?'outline':'parts',w=Math.round(H.wing*20)/20,key=k+'|'+geom+'|'+(geom==='parts'?w:'');
- if(H.cache[key])return H.cache[key];
- const m=geom==='outline'?meshOutline(S,D):meshParts(D||(S?[S[0],S[1],S[0]*.22]:null),tpl==='fighter'?'fighter':'big',w);
- m.v=m.v.map(p=>[p[0],p[1],p[2]-m.cz]);m.geom=geom;m.tpl=tpl;
- m.n=m.f.map(t=>{const a=m.v[t[0]],b=m.v[t[1]],c=m.v[t[2]],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],q=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*q[2]-u[2]*q[1],u[2]*q[0]-u[0]*q[2],u[0]*q[1]-u[1]*q[0]],l=Math.hypot(n[0],n[1],n[2])||1;return[n[0]/l,n[1]/l,n[2]/l]});
- if(geom==='parts')Object.keys(H.cache).forEach(x=>{if(x.startsWith(k+'|parts'))delete H.cache[x]});
- H.cache[key]=m;return m}
-function cam(pitch,dist,cw,ch,fov,oy){const cp=Math.cos(pitch),sp=Math.sin(pitch);
- return p=>{const y2=p[1]*cp+p[2]*sp,zz=-p[1]*sp+p[2]*cp+dist,k=fov*ch/zz;return[cw/2+p[0]*k,ch*oy-y2*k,zz]}}
-const hdgRot=h=>{const r=h*Math.PI/180,c=Math.cos(r),s=Math.sin(r);return p=>[p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c]};
-function sizeCv(c){const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1),W=Math.round(r.width*d),Hh=Math.round(r.height*d);if(c.width!==W||c.height!==Hh){c.width=W;c.height=Hh;c._fit=null}return[r.width/pageZ,r.height/pageZ,d*pageZ]}
-function ctx2(c){const[w,h,d]=sizeCv(c),g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);return[g,w,h]}
-
-/* ---- WebGL ship ---- */
-const VS=`attribute vec3 aP;uniform vec3 uS,uO;uniform vec2 uR,uPc;uniform float uBob,uDist,uFov,uOy,uAsp,uZn,uZf;varying vec3 vV,vO;
-void main(){vec3 p=aP*uS+uO;vO=p;float x=p.x*uR.x+p.z*uR.y,z=-p.x*uR.y+p.z*uR.x,y=p.y+uBob;float y2=y*uPc.x+z*uPc.y,zz=-y*uPc.y+z*uPc.x+uDist;
-vV=vec3(x,y2,zz);gl_Position=vec4(x*uFov*2.0*uAsp,y2*2.0*uFov+(1.0-2.0*uOy)*zz,((zz-uZn)/(uZf-uZn)*2.0-1.0)*zz,zz);}`;
-const FS=`#extension GL_OES_standard_derivatives : enable
-precision highp float;varying vec3 vV,vO;uniform vec3 uC;uniform float uA,uF,uW,uSz;
-float ln(vec3 q,vec3 d,vec3 e,float f){return abs(fract(dot(q,d)*f+.18*sin(dot(q,e)*6.0))-.5);}
-void main(){vec3 n=normalize(cross(dFdx(vV),dFdy(vV)));float l=min(1.0,abs(n.x*.45+n.y*.8+n.z*.4)),rim=1.0-abs(n.z);
-float k=min(1.25,.32+.78*l+.3*rim*rim);vec3 c=min(vec3(1.0),uC*k*uF);float a=uA;
-if(uW>.5){float per=uW>2.5?3.0:uW>1.5?4.0:6.0;if(mod(floor(gl_FragCoord.y/2.0),per)<.5)a*=.18;
-vec3 q=vO/uSz;float cr=0.0,w=.010;if(uW>1.5&&ln(q,vec3(.8,.3,.5),vec3(.2,1.1,.7),1.6)<w)cr=1.0;
-if(uW>2.5&&(ln(q,vec3(-.4,.6,.9),vec3(.9,.2,.3),2.1)<w||ln(q,vec3(.9,-.5,.2),vec3(.1,.7,1.2),1.3)<w))cr=1.0;
-c=mix(c,vec3(1.0,.88,.9),cr);a=max(a,cr*.95);}
-gl_FragColor=vec4(c*a,a);}`;
-function glInit(cv){let gl=null;try{gl=cv.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:true})}catch(e){}
- if(!gl||!gl.getExtension('OES_standard_derivatives'))return null;
- const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null};
- const v=sh(gl.VERTEX_SHADER,VS),f=sh(gl.FRAGMENT_SHADER,FS);if(!v||!f)return null;
- const p=gl.createProgram();gl.attachShader(p,v);gl.attachShader(p,f);gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))return null;
- const u={};['uS','uO','uR','uPc','uBob','uDist','uFov','uOy','uAsp','uZn','uZf','uC','uA','uF','uW','uSz'].forEach(n=>u[n]=gl.getUniformLocation(p,n));
- return{gl,p,u,a:gl.getAttribLocation(p,'aP'),u32:gl.getExtension('OES_element_index_uint'),buf:null}}
-/* one GL layer per canvas; context loss falls back to 2D until the browser restores it */
-function glOf(cv){if(cv._gl!==undefined)return cv._gl&&!cv._gl.lost?cv._gl:null;
- cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(cv._gl)cv._gl.lost=true},false);
- cv.addEventListener('webglcontextrestored',()=>{cv._gl=glInit(cv)},false);
- cv._gl=glInit(cv);return cv._gl}
-function glShip(cv,m,o){const G=glOf(cv);if(!G)return false;const gl=G.gl;if(gl.isContextLost()){G.lost=true;return false}
- if(m.idx instanceof Uint32Array&&!G.u32)return false;
- const[w,h,d]=sizeCv(cv);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
- if(!G.buf||G.buf.m!==m){if(G.buf){gl.deleteBuffer(G.buf.vb);gl.deleteBuffer(G.buf.ib)}
-  const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);
-  const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);G.buf={m,vb,ib}}
- gl.useProgram(G.p);gl.bindBuffer(gl.ARRAY_BUFFER,G.buf.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,G.buf.ib);
- gl.enableVertexAttribArray(G.a);gl.vertexAttribPointer(G.a,3,gl.UNSIGNED_SHORT,false,0,0);
- const U=G.u,q=m.q,r=o.hdg*Math.PI/180,span=Math.max(m.L,m.W*1.15);
- gl.uniform3f(U.uS,q[0],q[1],q[2]);gl.uniform3f(U.uO,-q[0]*2047.5,-q[1]*2047.5,-q[2]*2047.5);
- gl.uniform2f(U.uR,Math.cos(r),Math.sin(r));gl.uniform2f(U.uPc,Math.cos(o.pitch),Math.sin(o.pitch));
- gl.uniform1f(U.uBob,o.bob);gl.uniform1f(U.uDist,o.dist);gl.uniform1f(U.uFov,o.fov);gl.uniform1f(U.uOy,o.oy);gl.uniform1f(U.uAsp,h/w);
- gl.uniform1f(U.uZn,Math.max(.1,o.dist-span*1.5));gl.uniform1f(U.uZf,o.dist+span*1.5);
- gl.uniform3f(U.uC,o.col[0]/255,o.col[1]/255,o.col[2]/255);gl.uniform1f(U.uA,.82);gl.uniform1f(U.uF,o.flick);gl.uniform1f(U.uW,o.wear||0);gl.uniform1f(U.uSz,span*.5);
- gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
- gl.drawElements(gl.TRIANGLES,m.idx.length,m.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);return true}
-function glClear(cv){if(!cv||!cv._gl||cv._gl.lost)return;const gl=cv._gl.gl;gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}
-
-/* L: layers {bg, gl, top} (bg and top may be the same 2D canvas). o: {k, st (holoState), mode: 'card'|'mini'|'small', turret, spin, hull} */
-function drawHolo(L,o){const[g,w,h]=ctx2(L.top);let gb=g;if(L.bg!==L.top)gb=ctx2(L.bg)[0];if(w<20||h<20)return;
- const T=(performance.now()-H.t0)/1000,rm=H.rm,st=o.st,small=o.mode==='small',mini=o.mode==='mini';
- const real=L.gl&&H.mesh[o.k]&&glOf(L.gl)?H.mesh[o.k]:null;
- let m=getMesh(o.k);if(!m)return;
- const D=real?{L:real.L,W:real.W,H:real.H,top:0,tpl:m.tpl}:m;
- const hdg=small?null:st.hdg,yawDeg=hdg==null?(o.spin&&!rm?T*25:205):hdg,rot=hdgRot(yawDeg);
- const span=Math.max(D.L,D.W*1.15),dist=span*2.2,pitch=.55,fl=-D.H*.9;
- // fit: floor ring + a sphere around the shield shell stay inside the canvas at any heading
- const fk=D.L+'|'+D.W+'|'+o.mode;if(!L.top._fit||L.top._fit.k!==fk){const T0=cam(pitch,dist,w,h,1,0),pts=[],R=small?0:span*.62*1.2,sr=Math.max(D.W*.8,D.L*.74);
-  for(let i=0;i<24;i++){const t=i/24*Math.PI*2;if(R)pts.push(T0([Math.sin(t)*R,fl,Math.cos(t)*R]));pts.push(T0([Math.sin(t)*sr,0,Math.cos(t)*sr]));pts.push(T0([0,Math.max(D.H*1.3,D.W*.24)*Math.sin(t),sr*Math.cos(t)]))}
-  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;pts.forEach(q=>{x0=Math.min(x0,q[0]-w/2);x1=Math.max(x1,q[0]-w/2);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
-  const fv=Math.min(w*(small?.95:mini?.98:.9)/(x1-x0),h*(small?.95:mini?.92:.74)/(y1-y0));L.top._fit={k:fk,fov:fv,oy:(small||mini?.5:.55)-fv*(y0+y1)/2/h}}
- const fov=L.top._fit.fov,oy=L.top._fit.oy,P0=cam(pitch,dist,w,h,fov,oy),bob=rm||small?0:Math.sin(T*1.3)*span*.012,P=p=>P0(rot([p[0],p[1]+bob,p[2]]));
- const qt=st.qt||{},qs=qt.state||'',col=small?holoTint(o.hull):st.tint,cs=col.join(',');
- // floor
- if(!small){const R=span*.62,ring=(r,lw,s)=>{gb.strokeStyle=s;gb.lineWidth=lw;gb.beginPath();for(let i=0;i<=64;i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*r,fl,Math.cos(t)*r]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke()};
-  const cg=P0([0,fl,0]),glow=gb.createRadialGradient(cg[0],cg[1],2,cg[0],cg[1],w*.42);glow.addColorStop(0,`rgba(${st.misl?'255,84,104':cs},.20)`);glow.addColorStop(1,'rgba(0,0,0,0)');gb.fillStyle=glow;gb.fillRect(0,0,w,h);
-  ring(R,1.2,`rgba(${cs},.45)`);ring(R*.78,1,`rgba(${cs},.18)`);ring(R*.3,2,`rgba(${cs},.5)`);
-  const a=P0([-R*.3,fl,0]),b=P0([R*.3,fl,0]),top=P0([0,D.H*2.2,0]);gb.fillStyle=`rgba(${cs},.05)`;gb.beginPath();gb.moveTo(a[0],a[1]);gb.lineTo(w*.12,top[1]);gb.lineTo(w*.88,top[1]);gb.lineTo(b[0],b[1]);gb.fill();
-  for(let d=0;d<360;d+=10){const t=d*Math.PI/180,p1=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),r2=R*(d%30?1.04:1.08),p2=P0([Math.sin(t)*r2,fl,Math.cos(t)*r2]);gb.strokeStyle=`rgba(${cs},${d%90?.35:.8})`;gb.lineWidth=d%90?1:1.6;gb.beginPath();gb.moveTo(p1[0],p1[1]);gb.lineTo(p2[0],p2[1]);gb.stroke()}
-  gb.font='700 11px Bahnschrift,"Segoe UI",sans-serif';gb.textAlign='center';(mini?[['N',0]]:[['N',0],['E',90],['S',180],['W',270]]).forEach(([l,d])=>{const t=d*Math.PI/180,q=P0([Math.sin(t)*R*1.17,fl,Math.cos(t)*R*1.17]);gb.fillStyle=l==='N'?'#eafcff':`rgba(${cs},.75)`;gb.fillText(l,q[0],q[1]+4)});
-  if(hdg!=null){const t=hdg*Math.PI/180,q=P0([Math.sin(t)*R,fl,Math.cos(t)*R]),q2=P0([Math.sin(t)*R*.86,fl,Math.cos(t)*R*.86]);gb.strokeStyle='#eafcff';gb.lineWidth=2.5;gb.beginPath();gb.moveTo(q[0],q[1]);gb.lineTo(q2[0],q2[1]);gb.stroke();gb.fillStyle='#eafcff';gb.beginPath();gb.arc(q[0],q[1],3.5,0,7);gb.fill()}
-  /* the flight column's horizon card shows the quantum drive: no rings or streaks here while it is on screen */
-  const k2f=document.getElementById('k2f'),qr=k2f&&k2f.getClientRects().length?null:qt.r;if(qr){const ring=(rr,f,col,lw)=>{if(f<=0)return;gb.strokeStyle=col;gb.lineWidth=lw;gb.beginPath();for(let i=0;i<=Math.round(64*Math.min(1,f));i++){const t=i/64*Math.PI*2,q=P0([Math.sin(t)*R*rr,fl,Math.cos(t)*R*rr]);i?gb.lineTo(q[0],q[1]):gb.moveTo(q[0],q[1])}gb.stroke()};
-   if(qr.k==='travel'||qr.k==='align')ring(.9,1,'rgba(177,140,255,.95)',mini?4:7);else{const ok=qr.k==='ready',lw=mini?4:7;
-    /* outer: spool, inner: calibration. A faint full track shows a ring that hasn't started */
-    ring(.9,1,'rgba(177,140,255,.14)',lw);ring(.76,1,'rgba(91,209,230,.12)',lw*.8);ring(.9,qt.spool,ok?'rgba(91,230,154,.95)':'rgba(177,140,255,.95)',lw);ring(.76,qt.calib,ok?'rgba(91,230,154,.95)':'rgba(91,209,230,.95)',lw*.8)}
-   if(qs==='traveling'&&!rm)for(let i=0;i<26;i++){const s=(i*.618)%1,u=((T*.8+i*.137)%1),x=(s-.5)*w*.6+w/2,y=h*(.95-u*.9);gb.strokeStyle=`rgba(200,180,255,${.6*(1-u)})`;gb.lineWidth=1.3;gb.beginPath();gb.moveTo(x,y);gb.lineTo(x,y-18-30*u);gb.stroke()}}
-  gb.textAlign='left'}
- // ship
- const hl=small?o.hull:st.hull,flick=rm?1:(1-.06*Math.random()*(hl!=null&&hl<70?2:0))*(1+(small?0:H.hullHit)*.6*Math.random());
- const wear=small||mini?0:k2Wear(hl),flk=wear===3&&!rm&&Math.random()<.08?flick*.45:flick;
- const viaGl=real&&glShip(L.gl,real,{hdg:yawDeg,pitch,bob,dist,fov,oy,col,flick:flk,wear});
- if(!viaGl){if(L.gl)glClear(L.gl);
-  const LT=[.45,.8,-.4],cp=Math.cos(pitch),sp=Math.sin(pitch),pv=m.v.map(P),tris=[];
-  for(let i=0;i<m.f.length;i++){const t=m.f[i],A=pv[t[0]],B=pv[t[1]],C=pv[t[2]];if((B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0])>0)continue;
-   const n=rot(m.n[i]),lit=Math.max(0,n[0]*LT[0]+(n[1]*cp+n[2]*sp)*LT[1]-(-n[1]*sp+n[2]*cp)*LT[2]);tris.push([A,B,C,(A[2]+B[2]+C[2])/3,lit])}
-  tris.sort((a,b)=>b[3]-a[3]);
-  for(const[A,B,C,,lit]of tris){g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.lineTo(C[0],C[1]);g.closePath();
-   const k2=(.22+.75*lit)*flick;g.fillStyle=`rgba(${Math.round(col[0]*k2)},${Math.round(col[1]*k2)},${Math.round(col[2]*k2)},.82)`;g.fill();g.strokeStyle=`rgba(${cs},${.12+.25*lit})`;g.lineWidth=.6;g.stroke()}}
- L.viaGl=viaGl;
- if(!rm&&!small&&!mini){const yy=h*(.85-((T*.35)%1)*.75),gr=g.createLinearGradient(0,yy-6,0,yy+6);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(.5,`rgba(${cs},.18)`);gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(w*.1,yy-6,w*.8,12)}
- if(small)return;
- // gun spots: the same placement the 2D view uses (window.DG), lit when ready
- const G=window.DG,top=D.top+.15,toShip=(x,y)=>[(x-G.cx)/G.hs*D.W/2*(G.real?1:.9),top,(G.cy-y)/(G.H/2)*D.L/2];
- if(!mini&&G&&G.guns)G.guns.forEach((q,i)=>{const p=P(toShip(q[0],q[1])),wp=(MODEL.weapons||[])[i],ok=!wp||(wp[2]&&wp[3]);g.fillStyle=ok?'#ffd28a':'#5f6f75';g.beginPath();g.arc(p[0],p[1],2.8,0,7);g.fill();if(ok&&!rm){g.fillStyle='rgba(255,210,138,.18)';g.beginPath();g.arc(p[0],p[1],6,0,7);g.fill()}});
- if(!mini&&o.turret&&G&&G.turXY){const xy=G.turXY(o.turret);if(xy){const s=toShip(xy[0],xy[1]),p=P([s[0],D.H*.35,s[2]]),r=9+(rm?0:2.5*Math.sin(T*4));
-  g.save();g.shadowColor='#5be69a';g.shadowBlur=10;g.strokeStyle='#7dffb6';g.lineWidth=3;g.beginPath();g.arc(p[0],p[1],r,0,7);g.stroke();g.restore();
-  g.fillStyle='#04121add';g.fillRect(p[0]+r+3,p[1]-8,30,15);g.fillStyle='#7dffb6';g.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g.fillText('YOU',p[0]+r+7,p[1]+3)}}
- if(H.gear>.02){const legs=D.tpl==='fighter'?[[0,D.L*.28],[D.W*.14,-D.L*.15],[-D.W*.14,-D.L*.15]]:[[D.W*.28,D.L*.22],[-D.W*.28,D.L*.22],[D.W*.28,-D.L*.25],[-D.W*.28,-D.L*.25]];
-  g.strokeStyle=`rgba(${cs},.95)`;g.lineWidth=2;legs.forEach(([x,z])=>{const a=P([x,-D.H*.05,z]),b=P([x,-D.H*.05-D.H*.6*H.gear,z]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.beginPath();g.arc(b[0],b[1],2.2,0,7);g.fillStyle='#eafcff';g.fill()})}
- // shield shell: lat/long lines coloured per face, dashed grey when NAV has them off
- const F=st.faces,rx=D.W*.8,ry=Math.max(D.H*1.3,D.W*.24),rz=D.L*.74,LAT=mini?6:8,LON=mini?20:28,nav=st.navOff;
- const faceOf=(x,z)=>{const a=Math.atan2(x/rx,z/rz);return Math.abs(a)<Math.PI/4?'F':Math.abs(a)>3*Math.PI/4?'B':a<0?'L':'R'};
- const pt=(i,j)=>{const la=-Math.PI/2+Math.PI*i/LAT,lo=Math.PI*2*j/LON;return[rx*Math.cos(la)*Math.sin(lo),ry*Math.sin(la),rz*Math.cos(la)*Math.cos(lo)]};
- const cz=P([0,0,0])[2];if(nav)g.setLineDash([3,4]);
- const seg=(a,b,id)=>{const pa=P(a),pb=P(b),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,mz=(a[2]+b[2])/2,fv=F[faceOf(mx,mz)],v=fv==null?null:fv/100;
-  const n=Math.hypot(mx/rx,my/ry,mz/rz)||1,u=[mx/rx/n,my/ry/n,mz/rz/n];let gl=0;
-  for(const r of H.ripples){const ang=Math.acos(Math.max(-1,Math.min(1,u[0]*r.d[0]+u[1]*r.d[1]+u[2]*r.d[2])));gl=Math.max(gl,rm?(ang<.8&&r.t<.25?.8:0):Math.exp(-((ang-r.t*2.2)**2)/.008)*Math.max(0,1-r.t/1.1)*(ang<1.5?1:0))}
-  if(v!=null&&!nav&&v<.6&&gl<.2&&(((id*2654435761)>>>0)%100)/100<(.6-v)/.6*.85)return;
-  const back=(pa[2]+pb[2])/2>cz;let c=nav||v==null?'95,138,150':v<.3?'255,84,104':v<.6?'255,179,71':'91,209,230';
-  let al=nav?(back?.03:.10):v==null?.04:(back?.05:.2)*(.3+v);if(gl>.05){al=Math.min(1,al+gl*.9);if(gl>.4)c='235,250,255'}
-  g.strokeStyle=`rgba(${c},${al})`;g.lineWidth=gl>.2?2:1;g.beginPath();g.moveTo(pa[0],pa[1]);g.lineTo(pb[0],pb[1]);g.stroke()};
- for(let i=1;i<LAT;i++)for(let j=0;j<LON;j++)seg(pt(i,j),pt(i,j+1),i*97+j);for(let j=0;j<LON;j++)for(let i=0;i<LAT;i++)seg(pt(i,j),pt(i+1,j),5000+i*97+j);
- if(nav)g.setLineDash([]);
- H.span=Math.max(D.W,D.L)*.5;
- if(!mini)holoFx(g,P,D,rx,rz,rm)}
-/* hull loss: a few sparks on the side that lost shield. Systems down: violet arcs over the ship, a steady outline with reduced motion */
-function holoFx(g,P,D,rx,rz,rm){const dir={F:[0,1],B:[0,-1],L:[-1,0],R:[1,0]}[H.lastD]||[0,1];
- if(!rm)for(const s of H.sparks){const a=P([dir[0]*rx*.7+s.vx*s.t,s.vy*s.t,dir[1]*rz*.7+s.vz*s.t]);g.fillStyle=`rgba(255,243,196,${Math.max(0,1-s.t/.5)})`;g.beginPath();g.arc(a[0],a[1],1.8,0,7);g.fill()}
- if(!window.K2SYS)return;const c=[[-D.W/2,0,-D.L/2],[D.W/2,0,-D.L/2],[D.W/2,0,D.L/2],[-D.W/2,0,D.L/2]].map(P),xs=c.map(p=>p[0]),ys=c.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
- g.save();g.strokeStyle='#b9a6ff';g.lineWidth=1.5;g.setLineDash(rm?[]:[3,5]);g.beginPath();g.ellipse((x0+x1)/2,(y0+y1)/2,(x1-x0)/2+8,(y1-y0)/2+8,0,0,7);g.stroke();g.setLineDash([]);
- if(!rm)for(let b=0;b<3;b++){if(Math.random()<.45)continue;const yy=y0+(y1-y0)*(.25+Math.random()*.5);g.strokeStyle=b?'#b9a6ff':'#e6ddff';g.beginPath();for(let k=0;k<=7;k++){const x=x0+(x1-x0)*(.1+.8*k/7),y=yy+(Math.random()-.5)*(y1-y0)*.4;k?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
- g.fillStyle='#cfc4ff';g.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g.textAlign='center';g.fillText('SYSTEMS OFFLINE',(x0+x1)/2,y0-12);g.restore()}
-/* layer stacks, kept as persistent nodes: the phone glance is rebuilt every second and a new WebGL
-   context each time would leak */
-function stack(cls){const w=document.createElement('div');w.className='hstack '+cls;w.innerHTML='<canvas class="hbg"></canvas><canvas class="hgl"></canvas><canvas class="htop"></canvas>';
- const c=w.querySelectorAll('canvas');return{el:w,bg:c[0],gl:c[1],top:c[2]}}
-let CARD=null,MINI=null,LAST=null;
-function cardStack(row){if(!CARD){CARD=stack('hcard');CARD.top.id='holoCv';row.appendChild(CARD.el);
-  row.insertAdjacentHTML('beforeend','<div id="holoHdg"><span class="hl">HDG</span><b>—</b><span class="hu">°</span></div><div id="holoTag"></div>')}
- else if(CARD.el.parentNode!==row)row.appendChild(CARD.el);return CARD}
-let last=performance.now(),lastSil='';
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.1,(now-last)/1000);
- try{if(!shipK&&!MODEL.ship)return;const k=shipK,M=MODEL,st=holoState(M,shipOf(k));wantMesh(k);
-  // gear legs and wing panels move at the game's pace (gear ~2.5 s, wings ~10 s)
-  const gt=st.gear?st.gear.target:0,wt=st.wings?st.wings.target:1;
-  if(H.rm){H.gear=gt;H.wing=wt}else{H.gear+=Math.sign(gt-H.gear)*Math.min(Math.abs(gt-H.gear),dt/2.5);H.wing+=Math.sign(wt-H.wing)*Math.min(Math.abs(wt-H.wing),dt/10)}
-  const cur=st.faces;
-  const rip=d=>{if(H.ripples.length<6)H.ripples.push({d:st.bubble||!d?[[0,0,1],[0,0,-1],[-1,0,0],[1,0,0],[0,1,0]][(Math.random()*5)|0]:DIRS[d],t:0})};
-  if(!H.refF||H.k!==k)H.refF=Object.assign({},cur);
-  let worst=null,wd=0;for(const d of 'FBLR'){const a=H.refF[d],b=cur[d];if(b==null)continue;if(a==null||b>a){H.refF[d]=b;continue}if(a-b>=.5&&a-b>wd){wd=a-b;worst=d}}
-  const hitNow=MODEL.ann&&MODEL.ann.hit==='maj';
-  if(worst){rip(worst);H.lastD=worst;for(const d of 'FBLR')if(cur[d]!=null&&cur[d]<H.refF[d])H.refF[d]=cur[d]}
-  else if(hitNow&&!H.hitWas)rip(H.lastD||null);
-  H.hitWas=hitNow;H.prevF=Object.assign({},cur);H.k=k;H.ripples.forEach(r=>r.t+=dt);H.ripples=H.ripples.filter(r=>r.t<1.2);
-  if(H.lastHull!=null&&st.hull!=null&&st.hull<H.lastHull){H.hullHit=1;if(!H.rm&&H.sparks.length<16)for(let i=0;i<5;i++)H.sparks.push({t:0,vx:(Math.random()-.5)*D2(),vy:Math.random()*D2()*.6,vz:(Math.random()-.5)*D2()})}H.lastHull=st.hull;H.sparks.forEach(p=>p.t+=dt);H.sparks=H.sparks.filter(p=>p.t<.5);H.hullHit=Math.max(0,H.hullHit-dt*1.5);
-  // 30 fps once nothing changed for 10 s
-  const sig=[st.hdg==null?'':Math.round(st.hdg),JSON.stringify(cur),st.hull,gt,wt,qtSig(st),st.misl,H.ripples.length,H.hullHit>0,H.sparks.length,!!window.K2SYS&&Math.random(),Math.round(H.gear*20),Math.round(H.wing*20),!!H.mesh[k]].join('|');
-  if(sig!==H.sig){H.sig=sig;H.sigT=now}H.odd=!H.odd;if(now-H.sigT>10000&&H.odd)return;last=now;
-  const row=document.querySelector('.defrow'),sv=$('#defsvg');
-  if(row&&st.ship){const pick=!!(sv&&sv.querySelector('.tm.cand'))&&!(seat==='gunner'&&(()=>{try{return myTurretObj()}catch(e){return null}})());row.classList.toggle('holo',!pick);
-   const L=cardStack(row);if(!pick&&L.top.getClientRects().length){let tur=null;try{const t=myTurretObj();tur=t&&t.id}catch(e){}
-    drawHolo(L,{k,st,mode:'card',turret:tur});
-    const hd=$('#holoHdg');hd.classList.toggle('off',st.hdg==null);hd.querySelector('b').textContent=st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0');
-    const tg=$('#holoTag'),q=st.qt||{};let t,cl='';
-    if(st.misl){t='MISSILE LOCK';cl='r'}else if(q.state==='aligning'){t='QT SPOOL '+Math.round((q.spool||0)*100)+'%';cl='q'}else if(q.state==='traveling'){t='QUANTUM';cl='q'}
-    else t=(L.viaGl?'GAME MODEL':getMesh(k).geom==='outline'?'GAME OUTLINE':'PARTS-BUILT')+`<i>${st.hdg==null?'heading in flying seat only':'turns with heading'}</i>`;
-    if(tg.className!==cl)tg.className=cl;if(tg.innerHTML!==t)tg.innerHTML=t}}
-  const pd=document.querySelector('#app.phone .phdef');if(pd&&st.ship){pd.classList.add('holo');if(!MINI)MINI=stack('hmini');if(MINI.el.parentNode!==pd)pd.insertBefore(MINI.el,pd.firstChild);
-   drawHolo(MINI,{k,st,mode:'mini'});const g2=MINI.top.getContext('2d'),y=MINI.top.clientHeight-4;g2.font='700 10px Bahnschrift,"Segoe UI",sans-serif';g2.fillStyle='#6fb8c8';g2.fillText('HDG',2,y);
-   g2.font='600 13px Consolas,monospace';g2.fillStyle=st.hdg==null?'#3f6b78':'#eafcff';g2.fillText(st.hdg==null?'—':String(Math.round(st.hdg)%360).padStart(3,'0')+'°',26,y)}
-  const ls=$('#lsSil');if(ls&&!st.ship&&k&&ls.getClientRects().length){if(!LAST)LAST=stack('hlast');if(LAST.el.parentNode!==ls||lastSil!==k){ls.innerHTML='';ls.appendChild(LAST.el);lastSil=k}
-   drawHolo(LAST,{k,st,mode:'small',spin:true,hull:LASTSHIP.hull})}
- }catch(e){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}}
-const qtSig=st=>st.qt?st.qt.state+(st.qt.r?st.qt.r.k+Math.round((st.qt.spool||0)*50)+'/'+Math.round((st.qt.calib||0)*50):''):'';
-requestAnimationFrame(frame);
-})();
-"""
-
 
 SLATE_VITALS_MODEL_JS = r"""
 /* Air band + heart-rate bands. Pure, runs in Node for tests (tests/test_slate_vitals.py). */
@@ -3499,7 +2173,7 @@ function airKind(breath, press, rate) {
 }
 /* helm: true worn, false not worn, null loadout unknown (then nothing is said about it) */
 function airText(kind, cabin, p, helm) {
-  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'breathable'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', helm === true ? 'HELMET ON' : helm === false ? 'HELMET REQUIRED' : ''],
+  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'OK'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', helm === true ? 'HELMET ON' : helm === false ? 'HELMET REQUIRED' : ''],
           vent: ['VENTING', (p || '') + ' ↓'], rep: ['REPRESSURISING', (p || '') + ' ↑'],
           unk: [cabin ? 'CABIN AIR' : 'AIR', '—']}[kind];
 }
@@ -3622,18 +2296,13 @@ SLATE_VITALS_CSS = r"""
 .hrpill i{width:10px;height:10px;display:inline-block;background:currentColor;clip-path:path('M5 9.5 1 5.4A2.4 2.4 0 0 1 5 2.3a2.4 2.4 0 0 1 4 3.1z');animation:hbeat var(--hb,1s) ease-out infinite}
 @keyframes hbeat{0%{transform:scale(1.25)}25%{transform:scale(.9)}100%{transform:scale(1)}}
 .hrcv{position:absolute;z-index:6;pointer-events:none}
-
 @media (prefers-reduced-motion:reduce){.airband::before,.airband::after,.airband.flash,.airedge,.hrpill i{animation:none!important}}
 """
 
 SLATE_VITALS_JS = r"""
-/* ---- air band + heart rate ----
-   The SUIT and FLIGHT clusters are SVGs redrawn every poll, so the new parts sit over marker rects
-   (#mkAir, #mkCab, #mkHr) as persistent HTML / canvas and keep their animation.
-   Air: band. Breathable = green, venting / repressurising = amber with moving chevrons, none = red.
-        A change to none flashes the band 3x and the whole card edge, plus a toast. Back to air = green sweep.
-   Heart: ECG trace that beats at the real rate, colour by band:
-        LOW <= 49, REST 50-99, UP 100-139, HIGH 140-169, MAX >= 170. */
+/* ---- air readout in the top bar ----
+   Breathable = green, venting or filling = amber with moving chevrons, none = red, none with the helmet on = quiet.
+   A change to none flashes it three times, plus a notice. Back to air = a green sweep. */
 (function(){
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');let RM=RMQ.matches;(RMQ.addEventListener?RMQ.addEventListener.bind(RMQ,'change'):RMQ.addListener.bind(RMQ))(e=>{RM=e.matches});
 
@@ -3646,57 +2315,22 @@ function airState(id,breath,press,now){const s=st[id]||(st[id]={hist:[],last:nul
  return [airKind(breath,press,rate),rate,s]}
 function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().length){const o=document.getElementById(id);if(o)o.remove();return}
  const now=performance.now();let el=document.getElementById(id);
- if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);el.style.fontSize=Math.max(10,Math.min(15,mk.getBoundingClientRect().height/pageZ*.55))+'px';
+ if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);
  const [k,rate,s]=airState(id,breath,press,now),P=press==null?'':press.toFixed(2)+' atm';
  const hm=helmState(),txt=airText(k,cabin,P,hm);
- const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>· ${txt[1]}</span>`:''}<small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
- const cls='airband '+k;
- const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR FAILURE':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
+ const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>${txt[1]}</span>`:''}`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
+ const cls='airband '+k+(k==='none'&&hm===true?' hel':'');
+ const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok'||offQuiet();  /* downed, dead or just back: the actor block comes and goes, no air toasts */
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){toast('i-bell','alert',(cabin?'CABIN AIR FAILURE':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
   else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
-function edge(mk){const card=mk.closest('.panel')||mk.closest('svg');if(!card)return;const e=document.createElement('div');e.className='airedge';app.appendChild(e);place(e,card);setTimeout(()=>e.remove(),2500)}
-/* ECG: one beat = P bump, QRS spike, T bump. Scrolls at the real rate. */
-const beat=t=>{const g=(c,w,h)=>h*Math.exp(-((t-c)**2)/(2*w*w));return g(.12,.025,.12)-g(.26,.008,.18)+g(.3,.012,1)-g(.34,.01,.3)+g(.55,.04,.25)};
-function ecg(id,mk,bpm,opt){if(!mk||!mk.getClientRects().length){const o=document.getElementById(id);if(o)o.remove();return}
- let c=document.getElementById(id);if(!c){c=document.createElement('canvas');c.id=id;c.className='hrcv';app.appendChild(c)}place(c,mk);
- const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}
- const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const w=r.width,h=r.height;g.clearRect(0,0,w,h);
- const B=hrBand(bpm),col=B?B[3]:'#4f6f78',T=performance.now()/1000;
- g.fillStyle='#04121a';g.fillRect(0,0,w,h);g.strokeStyle='#1f4c5e';g.strokeRect(.5,.5,w-1,h-1);
- g.font='700 9px Bahnschrift,"Segoe UI",sans-serif';g.fillStyle='#6fb8c8';g.fillText('HEART',7,13);
- if(B){g.textAlign='right';g.fillStyle=col;g.fillText(B[2],w-6,13);g.textAlign='left'}
- const y0=h*(opt.compact?.5:.42),amp=h*(opt.compact?.3:.2),sec=2.6,period=bpm?60/bpm:1;   // window shows 2.6 s
- g.save();g.beginPath();g.rect(2,16,w-4,h*(opt.compact?.8:.55));g.clip();
- g.strokeStyle=col;g.lineWidth=1.7;g.shadowColor=col;g.shadowBlur=bpm>=140?8:4;g.beginPath();
- const now=RM?0:T;for(let x=0;x<=w;x++){const t=now-sec+(x/w)*sec,ph=bpm?((t/period)%1+1)%1:0,y=y0-amp*(bpm?beat(ph):0);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
- if(!RM){const hx=w-2;g.fillStyle='#eafcff';g.beginPath();g.arc(hx,y0-amp*(bpm?beat(((T/period)%1+1)%1):0),2,0,7);g.fill()}
- g.restore();
- if(!opt.compact){g.textAlign='center';g.fillStyle=B?col:'#4f6f78';g.font=`700 ${Math.round(h*.16)}px Consolas,ui-monospace,monospace`;g.fillText(bpm==null?'—':bpm,w/2,h*.86);g.font='500 9px Bahnschrift,"Segoe UI",sans-serif';g.fillStyle='#6fb8c8';g.fillText('bpm',w/2,h*.96);g.textAlign='left'}}
 window.hrPill=e=>{const v=hrNow,B=hrBand(v);if(v==null){e.textContent='—';return}const h=`<span class="hrpill" style="color:${B[3]};--hb:${(60/v).toFixed(2)}s"><i></i>${v} bpm</span>`;if(e.innerHTML!==h)e.innerHTML=h};
-function phone(){const g=document.querySelector('#app.phone .phglance');const id='phAir';
- if(!g){const o=document.getElementById(id);if(o)o.remove();const o2=document.getElementById('phHr');if(o2)o2.remove();return}
- const M=MODEL,cab=!!M.env.cabin,br=M.env.breathable==null?(seat==='eva'?false:null):M.env.breathable!==false,pr=M.vitals.pressure;
- let mk=document.getElementById('phAirMk');if(!mk){mk=document.createElement('div');mk.id='phAirMk';}
- if(g.parentNode.firstElementChild!==mk)g.parentNode.prepend(mk);
- const show=!cab||br===false||airState('probe',br,pr,performance.now())[0]!=='ok';
- mk.style.cssText=show?'height:30px;margin:0 0 6px':'height:0;margin:0';
- band(id,show?mk:null,br,pr,cab?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow}</span>`:''),cab)}
-window.phAirPlace=phone;
 function frame(){requestAnimationFrame(frame);try{if(typeof MODEL==='undefined')return;
  const M=MODEL,v=M.vitals,e=M.env,eva=seat==='eva';
  const breath=e.breathable==null?(eva?false:null):e.breathable!==false;
- band('airFoot',document.getElementById('mkAir'),breath,v.pressure,eva?'EVA · vacuum':(e.temp!=null?Math.round(e.temp)+' °C':''),false);
- const dens=M.flight&&M.flight.density;band('airCab',document.getElementById('mkCab'),breath,v.pressure,dens==null?'':dens<.01?'vacuum out':dens.toFixed(2)+' kg/m³ out',true);
- ecg('hrFoot',document.getElementById('mkHr'),v.hr==null?null:Math.round(v.hr),{});
-  // top strip (tablet): the same band, wide. Always on foot, in a seat only when the cabin has no air
- {const th=document.getElementById('threat');let mk=document.getElementById('airStripMk');
-  const cabin=!!M.env.cabin,k=airState('stripProbe',breath,v.pressure,performance.now())[0],show=th&&!app.classList.contains('phone')&&k!=='unk';
-  if(show){if(!mk){mk=document.createElement('div');mk.id='airStripMk';mk.style.cssText='position:absolute;pointer-events:none';app.appendChild(mk)}
-   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect(),z=a.width/app.offsetWidth||1;const nb=document.getElementById('k2afk')||document.getElementById('k2net'),rx=(nb?nb.getBoundingClientRect().left:r.left+r.width*.78)-a.left-8,bw=r.width*.2;Object.assign(mk.style,{left:(rx-bw)/z+'px',top:(r.top-a.top+5)/z+'px',width:bw/z+'px',height:(r.height-10)/z+'px'})}
-  band('airStrip',show?mk:null,breath,v.pressure,cabin?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow} bpm</span>`:''),cabin)}
- phone()}catch(err){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(err&&err.stack||err).slice(0,300))}}
+ /* the readout in the top bar (tablet). #airMk keeps its place there, the band lies over it */
+ const mk=document.getElementById('airMk'),cabin=!!e.cabin;band('airStrip',mk,breath,v.pressure,'',cabin)}catch(err){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(err&&err.stack||err).slice(0,300))}}
 requestAnimationFrame(frame);
 })();
 """
@@ -3906,14 +2540,20 @@ if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BOD
 
 
 def slate_html():
-    """The whole page. /*__FONTS__*/ is filled in by sc_stats.LIVE_HTML."""
+    """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
+    steel = sc_slate_steel
+    css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + steel.STEEL_CSS)
+    model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
+             + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS)
+    page = (sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
+            + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
+            + sc_slate_pips.PIPS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
-            '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#040607">'
-            '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + sc_slate_k2.packed(SLATE_CSS + SLATE_HOLO_CSS + SLATE_VITALS_CSS)
-            + sc_slate_k2.packed(sc_slate_k2.K2_CSS + sc_slate_k2.K2_FOOT_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS + sc_slate_hits.HITS_CSS + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + '</style></head><body>' + '\n'.join(ln.strip() for ln in SLATE_BODY.splitlines() if ln.strip()) + '<script>' + sc_slate_k2.packed(
-                SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS
-                + sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_HOLO_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-                + sc_slate_k2.K2_JS + sc_slate_k2.K2_FOOT_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS + sc_slate_pips.PIPS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS) + '</script></body></html>')
+            '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#050607">'
+            '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>' + css + '</style></head><body>'
+            + '\n'.join(ln.strip() for ln in SLATE_BODY.replace('<!--LOGO-->', steel.LOGO).splitlines() if ln.strip()) + '<script>'
+            + sc_slate_k2.packed(steel.recolor(model + page) + 'const M3_URLS=' + json.dumps(sc_live_files.urls()) + ';\n' + steel.STEEL_JS) + '</script></body></html>')

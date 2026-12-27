@@ -42,7 +42,7 @@ class StateTests(unittest.TestCase):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
                                    "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
-                                   "me", "me_id", "deaths", "dead_at", "surface", "server", "joining", "channels"})
+                                   "me", "me_id", "deaths", "dead_at", "surface", "server", "joining", "channels", "play"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0, "in": False})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
         self.assertIsNone(st["me"])
@@ -566,6 +566,18 @@ class LiveTests(unittest.TestCase):
         k = self.s.state()["kills"]
         self.assertEqual([x["mine"] for x in k], [True, False])
         self.assertEqual(self.s.state()["me_id"], "204821712526")
+
+    def test_attackers_without_a_name(self):
+        """2026-12-27: Kestrel said AIModule_Unmanned_PU_SecurityNetwork_1031472350233 destroyed your M80."""
+        for raw, want in (("AIModule_Unmanned_PU_SecurityNetwork_1031472350233", "Security Turret"),
+                          ("AIModule_Unmanned_PU_SecurityNetwork_OrbitalSentry_123456", "Orbital Sentry"),
+                          ("AIModule_Unmanned_PU_PDC_1234567", "Point Defense Turret"), ("PU_Pilots-Human-Pirate_1", "NPC Pilot"),
+                          ("addon_fueltank_destructible_1234567", "Exploding Fuel Tank"),
+                          ("Glory111", "Glory111"), ("DRAK_Corsair_1019801627820", "DRAK_Corsair_1019801627820"), ("", "")):
+            self.assertEqual(sc_livelog.attacker(raw), want)
+        self.feed(kill(cls="ORIG_m80_1011791478402", killer="AIModule_Unmanned_PU_SecurityNetwork_1031472350233"))
+        k = self.s.state()["kills"][-1]
+        self.assertEqual((k["killer"], k["npc"], k["by_me"]), ("Security Turret", True, False))
 
     def _death(self, victim, killer):
         return (TS + f"[Notice] <Actor Death> CActor::Kill: '{victim}' [1] in zone 'SHIP_A_555' killed by "

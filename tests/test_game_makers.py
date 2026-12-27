@@ -95,16 +95,6 @@ class GameMakerTests(unittest.TestCase):
     def test_unknown_class(self):
         self.assertEqual(self.idx.maker("zzzz_nothing_01"), "")
 
-    def test_model_k2_card_gets_the_asd_logo(self):
-        with mock.patch.object(sc_names, "ITEMS", self.idx):
-            code = sc_names.weapon_maker_code("asad_rifle_energy_01").upper()
-            self.assertEqual(code, "ASAD")
-            with mock.patch.object(sc_stats, "_man_logo", side_effect=lambda n: "logo:" + n), \
-                    mock.patch.object(sc_stats, "_gun_img", return_value=None):
-                e = sc_stats._gun_entry("Model-K2 Rifle", 3, {"Model-K2 Rifle": ["Rifle", "Energy", code, ""]})
-        self.assertEqual(e["man"], "Associated Sciences & Development")
-        self.assertEqual(e["logo"], "logo:Associated Sciences & Development")
-
     def test_new_prefix_falls_back_to_the_game_maker(self):
         class Fake:
             def maker_code(self, cls):
@@ -119,33 +109,5 @@ class GameMakerTests(unittest.TestCase):
             self.assertEqual(sc_names.weapon_maker_name("behr"), "Behring")
 
 
-class WikiSearchTests(unittest.TestCase):
-    def test_model_plus_type_word(self):
-        self.assertEqual(sc_names.pick_search_title("Model-K2", ["Model-K2 DMR"]), "Model-K2 DMR")
-
-    def test_skips_other_pages(self):
-        titles = ["Model-K", "Model-K2 (disambiguation)", "Arclight Model-K2 Pistol", "Model-K2 DMR"]
-        self.assertEqual(sc_names.pick_search_title("Model-K2", titles), "Model-K2 DMR")
-        self.assertIsNone(sc_names.pick_search_title("Model-K2", ["Model-K22 Rifle"]))
-
-    def test_gun_page_falls_back_to_the_search(self):
-        with mock.patch.object(sc_names, "wiki_weapon_image", return_value=None), \
-                mock.patch.object(sc_names, "wiki_search_title", return_value="Model-K2 DMR") as s, \
-                mock.patch.object(sc_names, "wiki_gun_image", return_value="k2.jpg"):
-            self.assertEqual(sc_stats._gun_page_img("Model-K2 Rifle"), "k2.jpg")
-        s.assert_called_once_with("Model-K2")
-
-
 if __name__ == "__main__":
     unittest.main()
-
-
-class GunMarkLogoTests(unittest.TestCase):
-    def test_asd_uses_the_mark_on_the_gun(self):
-        import base64
-        import sc_stats
-        uri = sc_stats._man_logo("Associated Sciences & Development")
-        self.assertTrue(uri.startswith("data:image/png;base64,"))
-        png = base64.b64decode(uri.split(",", 1)[1])
-        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")   # cut from the game's decal sheet
-

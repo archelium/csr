@@ -84,13 +84,13 @@ Pick whichever fits you. To record the game's live telemetry, see
   `LIVE`, and `PTU` / `TECH-PREVIEW` if you have them), so CSR can build a
   separate career for each channel. Picking a single `LIVE` folder also works —
   CSR finds its siblings automatically.
-- **Refresh:** the **⟳** button (top-right of the page) re-scans your logs. It only
-  re-reads files that changed, so it takes about a second; **Full re-scan** is there
+- **Refresh:** the **⟳** button (bottom left of the page) re-scans your logs. It only
+  re-reads files that changed, so it takes about a second; **Full Re-Scan** is there
   for after a CSR update.
 - **CSR lives in the tray.** No console window. Click the icon to open the dashboard.
   Right-click it for Refresh logs, **Start with Windows**, Open log, Open data folder and
   Quit. Crashes and disconnects pop up as Windows notifications while you play. The
-  **status light** at the top-right of the page restarts or shuts CSR down too. Starting
+  **status light** at the bottom left of the page restarts or shuts CSR down too. Starting
   `CSR.exe` again while it runs just opens the dashboard. Its output goes to
   `CSR-data\csr.log`. Start it with `--console` to see it in a window instead.
 - **Self-contained / portable:** CSR keeps its config, generated page and cached
@@ -135,12 +135,12 @@ Nothing is downloaded or installed while Star Citizen runs. In *Program Files* W
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
 belt-and-braces backup first, open CSR and use **Settings > Transfer > Download archive**.
 
-What happens on your first run of v2.0.0-beta.29, depending on where you're coming from:
+What happens on your first run of v2.0.0-beta.30, depending on where you're coming from:
 
 | Coming from | What to expect |
 |---|---|
 | **v1.0.0** | v1.0.0 kept no archive, so your history is rebuilt from whatever logs you still have. If your saved folder was `…\StarCitizen\LIVE`, CSR now finds `PTU` and `TECH-PREVIEW` beside it on its own — **no need to re-pick a folder** — and a **Channel** dropdown appears if it finds any. |
-| **v2.0.0-beta.12 – v2.0.0-beta.28** | Your archive carries over untouched. No re-read. |
+| **v2.0.0-beta.12 – v2.0.0-beta.29** | Your archive carries over untouched. No re-read. |
 | **v1.1.0 – v2.0.0-beta.11** | Your archive carries over untouched. Logs are re-read once (a minute or so). |
 | **Any earlier version** | The first scan re-reads **every** log (a minute or so). This is deliberate: each release fixes parsing bugs or extracts new data, so nothing older is trusted. It happens once — after that CSR starts, and refreshes, in about a second. |
 
@@ -171,7 +171,7 @@ python sc_stats.py --open       # writes + opens CSR.html, then exits
 python sc_stats.py --live "D:\...\StarCitizen\LIVE"   # point at a specific LIVE folder
 ```
 Produces a **single `CSR.html`** you can open any time or
-share. Ship and item pictures load from RSI, starcitizen.tools and xparrow-lite when you view it. (No server, so no in-page Refresh button — re-run to update.)
+share. It shows silhouettes in place of pictures. (No server, so no in-page Refresh button — re-run to update.)
 
 ---
 
@@ -272,7 +272,7 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   visor wipe and emotes. A key reads "sent" until the game shows the change.
   Self-destruct, eject and emergency exit have a cover: tap to open, tap again to send.
   During a self-destruct the screen flashes red and the key becomes CANCEL. CSR only passes on these keys, nothing else.
-  **Power pips from Kestrel** is a switch of its own in **Settings > Kestrel**, off by default. CSR then presses your
+  **Power pips from Kestrel** (beta) are on by default. The switch is in **Settings > Kestrel**. CSR then presses your
   own power keys (F5 to F8 unless you changed them), only while the game is in front.
 - **Tablet & phone access** is off by default. Click **Kestrel K-7** at the top of the
   sidebar to turn it on and get a QR code and a private link on port 7890-7899. It serves
@@ -302,11 +302,8 @@ so they land in the right career even if you dropped them in the wrong folder.
 Everything is real, from your logs. Backend class IDs become in-fiction names
 (`RSI_Zeus_ES` → **Zeus Mk II ES**, `klwe_rifle_energy_01` → **Klaus & Werner
 Gallant**); ship names/art come from the official **RSI Ship Matrix**, item names
-from the **SC-Wiki** item data. Fonts and maker logos are embedded. Ship, gun, item
-and place pictures load from RSI and starcitizen.tools as you scroll. Items the wiki has no
-picture of use an icon from [xparrow-lite](https://xparrow-lite.pages.dev), a Star Citizen
-fan site, loaded the same way and never stored. Offline, each picture slot shows its icon
-and everything else works.
+from the **SC-Wiki** item data. Ship, item, place and faction pictures are downloaded once
+and kept on your PC. Offline, a missing picture shows as a silhouette and everything else works.
 
 **What CSR can't show** — on-foot kills, K/D, accuracy, damage, and your aUEC *balance /
 earnings*: Star Citizen stopped writing those to the client log in the 2026 builds
@@ -350,11 +347,11 @@ drop a `csr.ico` next to `csr.spec` and rebuild.
 | File | Purpose |
 |------|---------|
 | `sc_stats.py` | ⭐ The whole app — log scan → aggregate → HTML/CSS/JS dashboard + `--serve` local app. |
-| `sc_names.py` | Name resolution & web fetch: ship matrix, item names, RSI profile/orgs, artwork + fonts → data URIs. |
+| `sc_names.py` | Name resolution & web fetch: ship matrix, item names, RSI profile/orgs, artwork + images → data URIs. |
 | `csr_tray.py` | The tray icon, its menu, Windows notifications and Start with Windows (plain Windows API, no extra packages). |
 | `csr.spec`, `build_exe.bat` | PyInstaller build for `dist/CSR.exe`. |
 | `Start CSR.bat` | Double-click launcher for the source app. |
-| `sc_*.json`, `sc_fonts_embed.css` | Cached game data / fonts (delete to refetch). |
+| `sc_*.json` | Cached game data (delete to refetch). |
 | `sc_analyzer.py` | **Deprecated** live death-tracker (kept for reference; not maintained). |
 | `make_release.py` | Assembles the download zip: the exe plus the docs as plain `.txt`, and prints the SHA-256 hashes with their VirusTotal links. |
 | `docs/RELEASING.md` | Release checklist: build, scan on VirusTotal, report false positives, publish. |

@@ -28,30 +28,25 @@ PIPS_CSS = r"""
 .pvi svg,.cpv .pvc svg{width:22px;height:18px;display:block}
 .pvi::before,.ppk::before{content:"";position:absolute;top:4px;left:50%;width:18px;height:3px;margin-left:-9px;border-radius:2px;background:#0d1417}
 .pvi.lit::before{background:var(--g);box-shadow:0 0 6px rgba(91,230,154,.6)}.pvi:not(.lit){color:#6f8087}
-.pvi.open{background:#ff2d43;color:#fff}.pvi.open::before{background:#fff;box-shadow:none}.pvi.p-sent{color:#ffb347}.pvi.p-err,.pvi.p-none{color:#ff8a94}.pvi[disabled]{cursor:default}
+.pvi.open{background:#ff2d43;color:#fff}.pvi.open::before{background:#fff;box-shadow:none}.pvi[disabled]{cursor:default}
 .pps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .ppk{font:inherit;position:relative;height:62px;padding:11px 4px 6px;font-size:12px;letter-spacing:.1em;display:grid;grid-template-rows:auto 1fr;gap:4px;cursor:pointer;min-width:0;overflow:hidden}
 .ppk>b{font-weight:400;white-space:nowrap;overflow:hidden;text-align:center;min-width:0}
 .ppk .m{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;align-items:end;padding:0 8px}.ppk .m i{display:flex;flex-direction:column-reverse;gap:2px}.ppk .m u{height:4px;background:#0f2028}.ppk .m u.f{background:#7f979f}
 .ppk.on{color:#c9ffe2}.ppk.on::before{background:var(--g);box-shadow:0 0 8px var(--g)}.ppk.on .m u.f{background:#5bd1e6}
-.ppk.ed,.ppk.p-sent{color:var(--a)}.ppk.ed::before,.ppk.p-sent::before{background:var(--a);box-shadow:0 0 8px var(--a)}.ppk.ed .m u.f{background:var(--a)}
-.ppk.p-err{color:#ff8a94}.ppk.p-err::before{background:#ff5468}#k2pg .pvk .k.p-sent{color:#ffb347}#k2pg .pvk .k.p-err{color:#ff8a94}
+.ppk.ed{color:var(--a)}.ppk.ed::before{background:var(--a);box-shadow:0 0 8px var(--a)}.ppk.ed .m u.f{background:var(--a)}
 .ppb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}#k2pg .ppb .k{height:40px}
 #ppName{font:inherit;font-size:16px;letter-spacing:.08em;text-transform:uppercase;text-align:center;box-sizing:border-box;width:100%;height:40px;min-width:0;padding:0 4px;border:1px solid var(--a);border-radius:4px;background:#02080b;color:var(--a);outline:0}
 /* combat view: a column is one key. Tap for one more, hold for max, like F5 to F7 in the game */
-.cpv{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;flex:none}.cwpn .ppsub{margin-top:auto;flex:none}.cwpn.pip .chips{margin-top:6px;flex:none}
+.cpv{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;flex:none}
 .cpv .pv{gap:6px}.cpv .pvc{font:inherit;padding:4px;gap:5px;color:#cfdade;cursor:pointer}
 .cpv .pvb{padding:3px 3px 3px 8px;gap:2px}.cpv .pvb::before{display:none}.cpv .pvb u{height:9px}.cpv .pvb u.m::before{left:1px;margin-top:0;border-width:4px;border-left-width:5px}.cpv .pvc svg{height:16px;margin:0 auto}
-.cpv .pvc.p-sent{color:#ffb347}.cpv .pvc.p-err{color:#ff8a94}
 .cpv .ppk{height:auto;padding:9px 2px 5px;gap:3px;font-size:11px;letter-spacing:.02em}.cpv .ppk::before{top:3px;height:2px}.cpv .ppk .m{padding:0 6px}.cpv .ppk .m u{height:3px}
-.cwpn.pip.many .gun small{display:none}.cwpn.pip.many .gun{padding:3px 8px}
-#app.cview.pip:not(.phone) #page-ship .mapdrawer{top:20%}
-@media (max-height:890px){.cpv .pvb{padding:1px 2px 1px 8px}.cpv .pvb u{height:4.4px}.cpv .pvc svg{height:13px}.cpv .pps{gap:5px}.cpv .ppk{padding:6px 2px 3px;gap:2px}.cpv .ppk::before{top:2px}.cpv .ppk .m u{height:2px}.cwpn.pip .chips{margin-top:4px}}
+@media (max-height:890px){.cpv .pvb{padding:1px 2px 1px 8px}.cpv .pvb u{height:4.4px}.cpv .pvc svg{height:13px}.cpv .pps{gap:5px}.cpv .ppk{padding:6px 2px 3px;gap:2px}.cpv .ppk::before{top:2px}.cpv .ppk .m u{height:2px}}
 /* tablet upright: assists below */
 #k2pg.p.up .pb{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-content:start}#k2pg.p.up .as{grid-column:1/3}#k2pg.p.up .as .tg{grid-template-columns:repeat(2,minmax(0,1fr))}#k2pg.p.up .pc:not(.as) .t.r{grid-template-columns:minmax(0,1fr) 116px}#k2pg.p.up .as .t.r{grid-template-columns:minmax(0,1fr) 104px}#k2pg.p.up .as .tn{letter-spacing:.08em}#k2pg.p.up .pv{gap:6px}#k2pg.p.up .pvc{padding:6px}#k2pg.p.up .pvk{gap:4px}#k2pg.p.up .pvk .k.mx{font-size:11px;letter-spacing:.02em}#k2pg.p.up .pvi{letter-spacing:.06em}#k2pg.p.up .ppb .k{letter-spacing:.04em}
 /* a narrow page: two-line names, the lit button says ON or OFF */
 #k2pg.p.nr .t.r{grid-template-columns:minmax(0,1fr) 88px!important}#k2pg.p.nr .t.r .tn{white-space:normal;letter-spacing:.05em;line-height:1.2}#k2pg.p.nr .t.r .tn i{display:none}#k2pg.p.nr .t.r .bt{gap:4px}#k2pg.p.nr .t.r .k{letter-spacing:.02em}#k2pg.p.nr .pb{gap:10px}#k2pg.p.nr .pv{gap:5px}#k2pg.p.nr .pvc{padding:5px}#k2pg.p.nr .pvk{gap:4px}#k2pg.p.nr .pvk .k.mx,#k2pg.p.nr .ppb .k{font-size:10px;letter-spacing:0}#k2pg.p.nr .pvi{letter-spacing:.02em}
-#deck [data-id="pgp"] .bl{white-space:normal;text-align:center;line-height:1.15}
 #k2pg.m{padding:12px}#k2pg.m .as .tg{grid-template-columns:minmax(0,1fr)!important}#k2pg.m .px{letter-spacing:.06em;white-space:nowrap}
 """
 
@@ -91,7 +86,7 @@ function ppKeys(){const M=MODEL.pips||{},E=PP.ed,rows=E?E.rows:M.presets||[];
 /* what the last key did, in the heading: nothing moves */
 function ppNote(idle){if(COVER.id==='pg-en-1'&&Date.now()<COVER.until&&pgFly())return '<em class="bad">SHIP WILL FALL</em>';return PP.msg?`<em class="${PP.ph==='err'?'bad':PP.ph==='ok'?'ok':'w'}">${esc(PP.msg)}</em>`:`<em>${idle}</em>`}
 function ppCombat(){const on=ppOn()&&seat==='pilot',L=on&&MODEL.pips.last||{};app.classList.toggle('pip',on);if(!on)return '';
- return `<div class="sub pph ppsub">PIPS ${ppNote('LAST SENT')}</div><div class="cpv"><div class="pv">${ppGroups().map(g=>`<button type="button" class="pvc${ppCls('g:'+g+':up')||ppCls('g:'+g+':max')}" data-pp="g:${g}:up" data-hold="g:${g}:max" aria-label="${PPT[g][0]}">${ppBars(L[g])}${PPI[g]}</button>`).join('')}</div>${ppKeys()}</div>`}
+ return `<div class="sub pph ppsub">PIPS BETA ${ppNote('LAST SENT')}</div><div class="cpv"><div class="pv">${ppGroups().map(g=>`<button type="button" class="pvc${ppCls('g:'+g+':up')||ppCls('g:'+g+':max')}" data-pp="g:${g}:up" data-hold="g:${g}:max" aria-label="${PPT[g][0]}">${ppBars(L[g])}${PPI[g]}</button>`).join('')}</div>${ppKeys()}</div>`}
 /* the key under a column switches the group, like in the game. Engines keep their cover while flying */
 function ppIcon(g){const [l,id]=PPT[g],v=PGK[id].r(),i=v?1:0,kid='pg-'+id+'-'+i,ps=pendSub(kid)||pendSub('pg-'+id+'-'+(1-i)),P=PEND[kid]||PEND['pg-'+id+'-'+(1-i)],open=COVER.id===kid&&Date.now()<COVER.until;
  return `<button type="button" class="pvi${v?' lit':''}${open?' open':''}${P?' p-'+P.ph:''}"${v==null||PP.ed?' disabled':` data-k="${id}" data-i="${i}"`}>${PPI[g]}<span>${ps?esc(ps.toUpperCase()):open?'CONFIRM OFF':l}</span></button>`}
@@ -101,11 +96,11 @@ function pgPower(){const c=PGC.s,P=PEND.fr,ps=pendSub('fr'),E=PP.ed,has=!!MODEL.
  return `<div class="pc"><button class="k fr${c?' g':''}${P?' p-'+P.ph:''}" data-fr="1"${c?'':' disabled'}>FLIGHT READY<small>${esc(ps?ps.toUpperCase():c?'SHIP COLD · TAP TO POWER UP':MODEL.pwrBlk?'POWERED':'NO DATA')}</small></button>${pgSet('mp',1)}`
  +(has?`<div class="sl${E?' edt':''}">${E?'EDIT PRESET':'PRESETS'}</div>${ppKeys()}<div class="ppb">${E?(PP.ren?`<input id="ppName" maxlength="8" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Preset name" value="${esc(E.rows[E.i].name)}">`:'<button type="button" class="k" data-pp="ren">RENAME</button>')+'<button type="button" class="k sv" data-pp="save">SAVE</button>'
    :`<button type="button" class="k${ppCls('r')}" data-pp="r">RESET</button><button type="button" class="k" data-pp="edit">EDIT PRESETS</button>`}</div>`:'')
- +`</div><div class="pc"><div class="sl pph${E?' edt':''}">${E?'EDITING '+esc(E.rows[E.i].name):'PIPS'} ${ppNote(E?'':ppOn()?'LAST SENT':'TURNED OFF IN CSR')}</div><div class="pv">${ppGroups().map(ppCol).join('')}</div></div>
+ +`</div><div class="pc"><div class="sl pph${E?' edt':''}">${E?'EDITING '+esc(E.rows[E.i].name):'PIPS BETA'} ${ppNote(E?'':ppOn()?'LAST SENT':'TURNED OFF IN CSR')}</div><div class="pv">${ppGroups().map(ppCol).join('')}</div></div>
   <div class="pc as"><div class="sl">ASSISTS</div><div class="tg">${['dc','gs','px','gc','lim'].map(k=>pgSet(k,1)).join('')}</div></div>`};
 /* the open name field is left alone */
 pgDraw=(o=>()=>{if(K2.pg!=='p'){PP.ed=null;PP.ren=false}else if(PP.ren&&$('#ppName'))return;o();const e=$('#k2pg');if(e&&K2.pg==='p'){const up=!phone&&app.classList.contains('portrait');e.classList.toggle('up',up);e.classList.toggle('nr',!phone&&e.offsetWidth<(up?560:860))}})(pgDraw);
-function ppDraw(){if(K2.pg==='p')pgDraw();cview()}
+function ppDraw(){if(K2.pg==='p')pgDraw();mainView()}
 function ppSay(k,ph,msg,ms){PP.k=k;PP.ph=ph;PP.msg=msg;const t=PP.t=Date.now()+Math.random();if(ms)setTimeout(()=>{if(PP.t===t){PP.k=PP.ph=PP.msg=null;ppDraw()}},ms);ppDraw()}
 /* one after the other: quick taps all count. A failed key drops the rest */
 function ppSend(k,body,done){if(PP.q.length>=12)return;PP.q.push([k,body,done]);ppRun()}
@@ -133,11 +128,11 @@ document.addEventListener('pointercancel',ppUp,true);
 document.addEventListener('contextmenu',e=>{if(e.target.closest&&e.target.closest('[data-pp]'))e.preventDefault()});
 document.addEventListener('keydown',e=>{if(e.target.id==='ppName'&&e.key==='Enter'){ppName();ppDraw()}});
 document.addEventListener('focusout',e=>{if(e.target.id==='ppName'&&PP.ren){ppName();ppDraw()}});
-/* deck: POWER MANAGEMENT in the quantum slot. JUMP sits in the quantum display. ALL POWER is MAIN POWER on the page */
-BTN.pgp={icon:'i-power',l:'POWER MANAGEMENT',kind:'mom',s:'open'};
-const ppSlot=()=>!phone&&seat==='pilot'&&!PGC.s&&pgOk('p');
-btnHtml=(o=>b=>(b.id==='qt'||b.id==='pgp')&&(b.id==='pgp'||ppSlot())?o({id:'pgp',...BTN.pgp,s:K2.pg==='p'?'close':'open'}):o(b))(btnHtml);
-buildDeck=(o=>c=>{const D=o(c);if(!phone&&seat==='pilot'&&PGC.s&&pgOk('p')){/* cold: FLIGHT READY has the slot, HAIL makes room */let k=D.list.findIndex(b=>b.id==='hail');if(k<0)k=D.list.findIndex(b=>b.id==='power');if(k>=0)D.list[k]={id:'pgp',...BTN.pgp};return D}if(!ppSlot())return D;if(D.list.some(b=>b.id==='qt'))D.list=D.list.filter(b=>b.id!=='power');else{/* no quantum key on ground vehicles and hover bikes */const k=D.list.findIndex(b=>b.kind==='guard');D.list.splice(k<0?D.list.length:k,0,{id:'pgp',...BTN.pgp})}return D})(buildDeck);
-buildDeck=(o=>c=>{const D=o(c);if(!phone&&seat==='pilot')D.list=pingFirst(D.list,(D.master?1:0)+(D.ops.length?2:0),app.classList.contains('portrait'));return D})(buildDeck);
-document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-id="pgp"]')){e.stopPropagation();if(K2.pg==='p')pgClose();else pgOpen('p');deckRedraw()}},true);
+/* keys: POWER opens the page, ALL POWER is MAIN POWER on it. While the ship is cold FLIGHT READY takes QUANTUM's place */
+BTN.pgp={icon:'i-power',l:'POWER MANAGEMENT',kind:'mom',s:'open'};BTN.fr={icon:'i-power',l:'FLIGHT READY',kind:'fr'};
+buildDeck=(o=>c=>{const D=o(c+1);if(seat!=='pilot')return D;let L=D.list;const cold=PGC.s,g=()=>{const k=L.findIndex(b=>b.kind==='guard');return k<0?L.length:k};
+ if(cold){const k=L.findIndex(b=>b.id==='qt');if(k>=0)L[k]={id:'fr',...BTN.fr};else L.unshift({id:'fr',...BTN.fr})}
+ if(pgOk('p')){L=L.filter(b=>b.id!=='power');L.splice(g(),0,{id:'pgp',...BTN.pgp})}
+ /* what doesn't fit goes: HAIL first, then COUPLED */
+ const lead=(D.master?1:0)+(D.ops.length?1:0);for(const id of ['hail','coupled','atc','lights'])if(lead+L.length>c)L=L.filter(b=>b.id!==id);D.list=L;return D})(buildDeck);
 """

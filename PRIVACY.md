@@ -19,12 +19,15 @@ has no account, login, server, database, analytics, or telemetry.
 - **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
   `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
   anyone on your network with the private link can press them.
-- **Your power keys,** only with Power pips from Kestrel on. CSR reads their bindings from the game's
+- **Your power keys,** with Power pips from Kestrel on, the default. Turn it off in Settings > Kestrel. CSR reads their bindings from the game's
   profile and presses them on this PC, only while the game is in front.
-- **The game's window on your screen,** only with "Read server name, player count, position and video memory" on and only
+- **The game's window on your screen,** with "Read server name, player count, position and video memory" on, the default, and only
   while the game is in front. The whole window from the menu until you join, then its top right
-  corner every 2 seconds. Pictures stay in memory and are never saved or sent. Only the server
-  name is kept, in `csr_shard_names.json`.
+  corner every 2 seconds. Pictures stay in memory and are never saved or sent. Turn it off in Settings > Kestrel. Only the server
+  name is kept, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
+  in `csr_planet_turns.json`, not the position itself.
+- **Your clipboard,** only with "Position From /showlocation" on. CSR reads it when something is copied while the game is
+  in front, and only uses the line `/showlocation` puts there. Other text is dropped at once.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
   what you typed. It isn't kept.
 - **Warning sounds** come with CSR. PULL UP and SINK RATE are made on your PC with Windows'
@@ -33,26 +36,22 @@ has no account, login, server, database, analytics, or telemetry.
 ## What CSR sends over the internet
 Only to fetch **public game data and artwork** so names and images look right.
 While it is **building the dashboard**, CSR contacts:
-- **robertsspaceindustries.com** — the RSI Ship Matrix (ship names/art) and your
+- **robertsspaceindustries.com** — the RSI Ship Matrix (ship names) and your
   **public** RSI Citizen profile & organizations page (the same info anyone can
   see by visiting your public profile).
-- **api.star-citizen.wiki** / **starcitizen.tools** — item names and weapon images.
-- **xparrow-lite.pages.dev** — the list of item icons it hosts. Only on *Update now*,
-  since CSR ships with a copy.
+- **api.star-citizen.wiki** / **starcitizen.tools** — item, mission and blueprint data.
 - **api.github.com** — the list of CSR releases, once every 6 hours while CSR runs, to show
   when a new version or beta is out. GitHub sees your IP address and the name "CSR-update-check".
   Nothing about you is sent.
 - **github.com** / **release-assets.githubusercontent.com** — the new `CSR.exe`, when you click
   **Update** or have updates on **Automatic**. GitHub counts downloads. **Settings >
   Updates > Off** stops the check and the downloads.
-- **fonts.googleapis.com / fonts.gstatic.com** — the display fonts (fetched once,
-  then cached locally; the generated page embeds them and needs no further access).
+- **github.com** / **release-assets.githubusercontent.com** — 3D models and pictures, the first time Kestrel or a page needs
+  one. GitHub sees your IP address and which part of a file is loaded, for example a ship model. **Settings > Online Data >
+  Download when needed** turns it off. What's already on your PC keeps working.
 
-While you **view the dashboard**, your browser loads ship, gun, item and place pictures
-straight from **media.robertsspaceindustries.com**, **media.starcitizen.tools** and, for
-a few items, **cstone.space** and **xparrow-lite.pages.dev**. These are plain image requests. Like any web image, those
-sites see your IP address. Nothing about you or your stats is in them. Offline, the page
-shows icons in place of pictures.
+While you **view the dashboard**, its pictures come from CSR on your PC. Offline, the page
+shows silhouettes for the ones not downloaded yet.
 
 CSR sends **no personal data, no telemetry, and no usage information** to anyone.
 Game telemetry recordings stay on your PC.
@@ -62,12 +61,14 @@ Your logs, your handle, and your stats never leave your machine. The generated
 ## What CSR stores
 Locally only, in `%LOCALAPPDATA%\CSR` (or next to the program in the Portable
 edition): the generated `CSR.html`, cached game-data files, `csr_config.json`, and
-`csr_prefs.json` (your pinned blueprints and main accounts), `slate_last_ship.json` (the
+`csr_prefs.json` (your pinned blueprints and main accounts), `slate_last_session.json` (your last session on a server for Kestrel), `slate_last_ship.json` (the
 last ship Kestrel saw), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
 did on its last two runs) and `update.log` (the last update). Delete that folder to remove everything. If you turn on
 **Start with Windows**, CSR adds a `CSR` entry under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
 removes it.
+
+Downloaded 3D models and pictures are kept in a `models` folder there, up to about 250 MB.
 
 Updates are kept in an `update` folder there while they run, and a copy of your archive, settings and pins
 from before the last update in `before-update`. The version before stays beside `CSR.exe` as `CSR-previous.exe`.
@@ -91,4 +92,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-27 · CSR v2.0.0-beta.29_
+_Last updated: 2026-12-27 · CSR v2.0.0-beta.30_

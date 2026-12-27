@@ -6,6 +6,7 @@ Pictures stay in memory. Text recognition is the one built into Windows, run in 
 import collections
 import ctypes
 import json
+import math
 import os
 import re
 import struct
@@ -13,12 +14,17 @@ import subprocess
 import threading
 import time
 
+import sc_where
+
 LOOK_S = 0.35           # between looks, the popup can be gone in a second or two
 LONG_S = 900            # stop looking after this long without a popup
 TITLE_RE = re.compile(r"SERVER\s*QUEUE", re.I)
-NAME_RE = re.compile(r"onnecting\s+to\s+([a-z]{3,20})[ _]{1,2}([a-z]{3,20})(?![a-z_])", re.I)
+# two words, some servers have three. The third only on the same line, what follows the name is other text
+NAME_RE = re.compile(r"onnecting\s+to\s+([a-z]{3,20})(?:[ _]{1,2}|\n)([a-z]{3,20})((?:[ _]{1,2}[a-z]{3,20}){0,2})(?![a-z_])", re.I)
 GAME_EXE = "starcitizen.exe"
 POP_S = 2.0             # between looks at the corner while you play
+WHERE_S = 2.0           # between looks at the zone lines alone, once the display was read
+WHERE_CUTS = [(190, 3), (180, 2), (200, 3), (180, 3), (190, 2), (210, 3)]   # (brightness, enlargement) of the cleaned pictures
 POP_W, POP_H = .42, .36 # the corner, as parts of the picture
 _N = r"([\dOolI|]{1,4})"
 POP_RE = re.compile(r"shard\W{0,3}" + _N + r"\W{1,4}[a-z]{2,6}\W{0,3}" + _N + r"(?![\w])", re.I)
@@ -157,8 +163,8 @@ def grab(x, y, w, h, tw, th):
 
 def name_in(lines):
     """'responsive_vacuum' from the popup's lines, None when it isn't there in full."""
-    m = NAME_RE.search(" ".join(t for t, _ in lines))
-    return (m.group(1) + "_" + m.group(2)).lower() if m else None
+    m = NAME_RE.search("\n".join(t for t, _ in lines))
+    return "_".join([m.group(1), m.group(2)] + re.findall(r"[a-z]+", m.group(3), re.I)).lower() if m else None
 
 
 def look(ocr, window=game_window, shot=grab):
@@ -224,7 +230,7 @@ def same_mem(a, b):
     return a[1] == b[1] and abs(a[0] - b[0]) <= .1 * a[1]
 
 
-_KM = r"(-?)\s?(\d{1,9})(?:[.,%]\d{0,4})?\s*km"
+_KM = r"(?<!\w)(-?)\s?(\d{1,9})(?:[.,%]\d{0,4})?\s*km"
 POS_RE = re.compile(_KM + r"\W{0,3}?\s*" + _KM + r"\W{0,3}?\s*" + _KM)
 
 
@@ -246,9 +252,89 @@ def pos_in(lines):
     return (pos, twin) if root or twin else None
 
 
+FINE_KM = .001                  # both lines are printed to 0.1 m
+DEEP_KM = 2.0               # no place in the game files lies this far below a planet's nominal radius
+SURE_S, FAST_KMS = 60, 1.5  # how long a sure position vouches for the next one, and how fast you can get away from it
+QUANTUM_GMS = .1            # Gm per second, faster than any quantum drive
+FOOT_S, FOOT_KMS = 300, .015        # the same on foot. A run is 7 m/s, a fall is faster
+_CODES = {b["code"]: n for n, b in sc_where.BODIES.items()}
+_CODE_RE = re.compile(r"(stanton|pyro|nyx)[_ ]?([\dlI])\s?([a-f]?)(?![a-z0-9])", re.I)
+_D = "[0-9oOeQSslI|]"           # Windows reads some digits as letters
+_DIGIT = str.maketrans("oOeQSslI|", "000055111")
+# a whole number only: the end of a broken one is a wrong place. km come with four decimals, m with two
+_ZNUM = re.compile(r"(?<![\w.,%&#\"'])([-\u2013\u2014~]*)\s?(" + _D + r"{1,9})\s?[.,\u00b7%']\s?(?:(" + _D + r"{4})\s?k|(" + _D + r"{2}))\s?[mn]")
+
+
+def zones_in(lines):
+    """[(zone, (x, y, z) in km), ...] of r_displayinfo's zone lines, top row first, decimals kept. zone: "root" for the star
+    system's two lines, a planet's or moon's name, "" for the others and when it wasn't read."""
+    rows = []
+    for t, (x, y, _, h) in sorted(lines, key=lambda q: q[1][1] + q[1][3] / 2):
+        mid = y + h / 2
+        if rows and mid - rows[-1][0] < max(4, .5 * h):
+            rows[-1][1].append((x, t))
+        else:
+            rows.append((mid, [(x, t)]))
+    out = []
+    for _, parts in rows:
+        text = " ".join(t for _, t in sorted(parts))
+        nums = [(sign, a.translate(_DIGIT), k.translate(_DIGIT), m.translate(_DIGIT)) for sign, a, k, m in _ZNUM.findall(text)]
+        # 02433423: a minus and a digit run together
+        if len(nums) != 3 or any(len(a) > 1 and a[0] == "0" for _, a, _, _ in nums):
+            continue
+        v = tuple((-1 if sign else 1) * float(a + "." + (k or m)) / (1 if k else 1000) for sign, a, k, m in nums)
+        name = text[:_ZNUM.search(text).start()]
+        m = _CODE_RE.search(name)
+        # only the star system's numbers are that large
+        root = re.search(r"\bR[o0]{2}t\b|S[o0][l1I]arS", name, re.I) or max(map(abs, v)) > 1e5
+        out.append(("root" if root else _CODES.get(re.sub("[lI]", "1", m[1].lower() + m[2]) + m[3].lower(), "") if m else "", v))
+    return out
+
+
+def settle(reads):
+    """One (x, y, z) out of several readings of the same picture, None unless two agree on every number to half a metre. A
+    minus gets lost, it is never made up."""
+    out = []
+    for vals in zip(*reads):
+        best = max(([b for b in vals if abs(abs(a) - abs(b)) < .0006] for a in vals), key=len)
+        if len(best) < 2:
+            return None
+        out.append(-abs(best[0]) if min(best) < 0 else best[0])
+    return tuple(out) or None
+
+
+def _same_spot(body, star, v, km=.003):
+    """A star-system position and one from the planet's middle, both in km, can be the same spot: it only turns about z."""
+    far = sc_where.from_centre(body, [c / 1e6 for c in star])
+    return abs(far[2] - v[2]) < km and abs(math.hypot(*far) - math.hypot(*v)) < km
+
+
+def place_in(reads, near=()):
+    """Where you are, from several readings (zones_in) of one picture: {"pos": Gm from the star, "ground": km from the middle
+    of "body", "err": km}. near: the bodies the game says you're at, for a planet's line without its name."""
+    # both star lines of one pass can be misread the same way: once per pass
+    stars = [v for r in reads for v in {v for n, v in r if n == "root"}]
+    pos = settle(stars)
+    lines = [(n, v) for r in reads for n, v in {q for q in r if q[0] != "root"}]
+    for v in () if pos else stars:          # or the planet's line says the same: as high above the equator, as far from the middle
+        b = sc_where.body_at(tuple(c / 1e6 for c in v))
+        if b and any(_same_spot(b, v, q) for _, q in lines):
+            pos = v
+            break
+    pos = tuple(c / 1e6 for c in pos) if pos else None
+    body = sc_where.body_at(pos) if pos else None
+    if body:
+        lines = [v for _, v in lines if _same_spot(body, [c * 1e6 for c in pos], v)] * 2
+    elif not pos:
+        named = [n for n, v in lines if n and sc_where.at_radius(n, math.hypot(*v))]
+        body = named[0] if named else next((b for b in near if any(sc_where.at_radius(b, math.hypot(*v)) for n, v in lines if not n)), None)
+        lines = [v for n, v in lines if body and n in (body, "") and sc_where.at_radius(body, math.hypot(*v))]
+    ground = settle(lines) if body else None
+    return {"pos": pos, "ground": ground, "body": body if pos or ground else None, "err": FINE_KM if pos or ground else None}
+
+
 GROUND_NUM = re.compile(r"(?<![\d.,])([-\u2013\u2014~]*)\s?(\d{2,4})\s?['.,\u00b7]")
 GROUND_NEAR = 4                 # readings of the last seconds are one place: that far you get at 300 m/s
-GROUND_R = (900, 1300)          # km from the planet's centre: Nyx I is 1000 km, up to a high orbit
 
 
 def rows_of(lines):
@@ -263,15 +349,15 @@ def rows_of(lines):
     return [" ".join(t for _, t in sorted(r)) for _, r in out]
 
 
-def ground_in(lines):
+def ground_in(lines, near=("Nyx I",)):
     """[(x, y, z)] in whole km from the planet's centre, from its own zone line ("Zone: nyx1 Pos: -704.2521km ..."): the
     decimals flicker while you move. The other zones' numbers are far too small, only a triple as long as the planet's
-    radius counts."""
+    radius counts. near: the bodies you can be at."""
     out = []
     for t in rows_of(lines):
         n = [(-1 if a else 1) * int(b) for a, b in GROUND_NUM.findall(t)]
         for k in range(len(n) - 2):
-            if GROUND_R[0] <= sum(c * c for c in n[k:k + 3]) ** .5 <= GROUND_R[1]:
+            if any(sc_where.at_radius(b, math.hypot(*n[k:k + 3])) for b in near):
                 out.append(tuple(n[k:k + 3]))
     return out
 
@@ -310,14 +396,16 @@ def vote_ground(seen):
     return tuple(out)
 
 
-def look_ground(ocr, raw, w, h):
-    """[(picture, (x, y, z))]: what eight cleaned pictures of the zone lines say about the place on the planet."""
-    seen = []
+def look_ground(ocr, raw, w, h, near=("Nyx I",)):
+    """([(picture, (x, y, z))], [zone lines]): what eight cleaned pictures say about the place on the planet."""
+    seen, zones = [], []
     for cut in (180, 190, 200, 210):
         pic = text_only(raw, w, h, cut)
         for grow in (2, 3):
-            seen += [(cut, v) for v in ground_in(ocr.read(*pic, grow))]
-    return seen
+            lines = ocr.read(*pic, grow)
+            seen += [(cut, v) for v in ground_in(lines, near)]
+            zones.append(zones_in(lines))
+    return seen, zones
 
 
 def near(a, b, gm=.02):
@@ -383,17 +471,17 @@ class Strip:
         return w, len(self.rows) - 4 + 2 * p, b"".join(out + [blank] * p)
 
 
-def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
-    """One look at the corner: ("away" | "none" | "text", [counts read], position or None, video memory or None,
-    readings of the place on the planet)."""
+def look_pop(ocr, strip, near=(), window=game_window, shot=grab, now=time.time):
+    """One look at the corner: ("away" | "none" | "text", [counts read], position to a kilometre or None, video memory or
+    None, readings of the place on the planet to a kilometre, exact place (place_in) or None). near: the bodies you're at."""
     win = window()
     if win is None:
-        return "away", [], None, None, None
+        return "away", [], None, None, [], None
     x, y, w, h = win
     cw, ch = int(w * POP_W), int(h * POP_H)
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
     if not any(re.search(r"shard|pop\W|fps|srv|server", t, re.I) for t, _ in ocr.read(cw, ch, raw)):
-        return "none", [], None, None, None
+        return "none", [], None, None, [], None
     lines = ocr.read(cw, ch, raw, 2)            # display text is there: once more, twice as large
     got = [pop_in(lines)]
     mid = count_row(lines, ch)
@@ -417,8 +505,18 @@ def look_pop(ocr, strip, window=game_window, shot=grab, now=time.time):
         top = n.most_common(2)
         if top and top[0][1] >= 2 and (len(top) < 2 or top[0][1] > top[1][1]):
             mem = top[0][0]
-    pos = pos_in(lines)
-    return "text", [g for g in got if g], pos, mem, [] if pos else look_ground(ocr, raw, cw, ch)
+    pos, seen = pos_in(lines), []
+    # the zone lines larger, until two readings of this picture agree
+    zones, top = [zones_in(lines)], min(ch, max(172, int(.24 * ch)))
+    for grow in (3, 4):
+        zones.append(zones_in(ocr.read(cw, top, raw[:cw * top * 4], grow)))
+        exact = place_in(zones, near)
+        if exact["ground"] or exact["pos"] and not exact["body"]:
+            break
+    if not exact["ground"] and (not (pos or exact["pos"]) and near or exact["body"]):
+        seen, more = look_ground(ocr, raw, cw, ch, near or (exact["body"],))
+        exact = place_in(zones + more, near)
+    return "text", [g for g in got if g], pos, mem, seen, exact if exact["pos"] or exact["ground"] else None
 
 
 def agreed(looks):
@@ -452,6 +550,35 @@ class Names:
             pass
 
 
+def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
+    """A quick look at the zone lines alone: ("away" | "none" | "text", exact place (place_in) or None, the picture that
+    read well). Cleaned pictures one after the other, `first` in front, until the planet's and the star system's line agree."""
+    win = window()
+    if win is None:
+        return "away", None, first
+    x, y, w, h = win
+    cw, ch = int(w * POP_W), max(172, int(h * .08)) + 2
+    raw = shot(x + w - cw, y, cw, ch, cw, ch)
+    reads, any_text, good, exact = [], False, None, None
+    for cut in ([first] if first else []) + [c for c in WHERE_CUTS if c != first]:
+        lines = ocr.read(*text_only(raw, cw, ch, cut[0]), cut[1])
+        any_text = any_text or any(re.search(r"zone|pos\W|root", t, re.I) for t, _ in lines)
+        z = zones_in(lines)
+        if not z:
+            continue
+        good = good or cut
+        reads.append(z)
+        exact = place_in(reads, near)
+        if exact["pos"] and (exact["ground"] or not exact["body"]):
+            break
+    return "text" if any_text else "none", exact if exact and (exact["pos"] or exact["ground"]) else None, good or first
+
+
+def lost_minus(pos, ref, gm=.02):
+    """Do these star-system positions in Gm only differ by the sign of a large number? The screen loses a minus, it never makes one up."""
+    return near(map(abs, pos), map(abs, ref), gm) and any(p * r < 0 and min(abs(p), abs(r)) > gm for p, r in zip(pos, ref))
+
+
 def game_window_gone(fn):
     """True while the game isn't in front, asked before a text reader is started for the corner."""
     return fn is look_pop and game_window() is None
@@ -461,14 +588,25 @@ class Reader:
     """Watches the log state and reads the popup of every join. on: () -> bool, state: () -> the live log state."""
 
     def __init__(self, on, state, names, say=lambda s: None, ocr=Ocr, look=look, sleep=time.sleep, now=time.time,
-                 look_pop=look_pop):
+                 look_pop=look_pop, turns=None, near=lambda: ("Nyx I",), look_where=look_where,
+                 pace=lambda: None, spots=lambda: ()):
         self.on, self.state, self.names, self.say = on, state, names, say
         self.ocr, self.look, self.sleep, self.now = ocr, look, sleep, now
         self.done = None            # the lobby exit already handled
         self.look_pop, self.eye, self.next = look_pop, None, 0
-        self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t"}, the last reads
+        # position: often and small. The rest hardly changes, a full look at `full`
+        self.look_where, self.full, self.cut = look_where, 0, None
+        # is r_displayinfo on? None until it was looked for. Off after three looks without it
+        self.shown, self.blank = None, 0
+        # spots: star-system positions of the station, planet or moon the game says you're at
+        self.spots, self.first, self.odd = spots, None, 0
+        self.pace, self.fast = pace, None       # km/s you can be moving at, None: unknown. The fastest since the last sure spot
+        self.turns, self.near = turns or sc_where.Turns(), near     # near: () -> the bodies the game says you're at
+        self.lock = threading.Lock()        # /showlocation comes from another thread
+        self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t", "err" in km, "src"}, the last reads
+        self.sure = None            # the last spot both lines or /showlocation agreed on
         self.grounds = []
-        self.ground = None          # {"x", "y", "z" in km from the planet's centre, "t"}
+        self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
         self.mem, self.mems = None, []      # {"used", "total" in MB, "t"}, the last reads
@@ -539,13 +677,31 @@ class Reader:
                 if not self.eye.ready:
                     self.next = self.now() + 3600
                     return self.rest()
-            what, got, pos, mem, *rest = self.look_pop(self.eye, self.strip)
-            if rest and rest[0]:
+            t, near_by = self.now(), tuple(self.near())
+            self.hurry()
+            if self.up and t < self.full:
+                what, exact, self.cut = self.look_where(self.eye, near_by, self.cut)
+                self.next = self.now() + WHERE_S
+                if exact:
+                    self.exact(t, srv["shard"], exact)
+                elif what != "text":
+                    self.full = 0           # gone, or another window: the full look says so
+                return what
+            what, got, pos, mem, *rest = self.look_pop(self.eye, self.strip, near_by)
+            exact = rest[1] if len(rest) > 1 else None
+            if what != "away":
+                self.blank = 0 if what == "text" else self.blank + 1
+                self.shown = True if what == "text" else False if self.blank >= 3 else self.shown
+            if exact:
+                self.exact(t, srv["shard"], exact)
+                pos = None
+            elif rest and rest[0]:
                 self.grounds = [q for q in self.grounds if self.now() - q[0] < 13] + [
                     (self.now(), ((self.now(), c), v)) for c, v in rest[0]]
                 place = vote_ground([q for _, q in self.grounds])
-                if place:
-                    self.ground = dict(zip("xyz", place), t=self.now(), id=srv["shard"])
+                body = next((b for b in near_by if place and sc_where.at_radius(b, math.hypot(*place))), None)
+                if body:
+                    self.take(t, srv["shard"], "screen", None, place, body, 1)
             if mem:
                 self.mems = [q for q in self.mems if self.now() - q[0] < 40]
                 if any(same_mem(q, mem) for _, q in self.mems):
@@ -554,7 +710,7 @@ class Reader:
             if pos:
                 self.poss = [q for q in self.poss if self.now() - q[0] < 12]
                 if pos[1] or any(near(q, pos[0]) for _, q in self.poss):
-                    self.pos = dict(zip("xyz", pos[0]), t=self.now(), id=srv["shard"])
+                    self.take(t, srv["shard"], "screen", pos[0], None, sc_where.body_at(pos[0]), 1)
                 self.poss.append((self.now(), pos[0]))
         except (OSError, ValueError):
             self.next = self.now() + 30         # a new reader after a pause
@@ -568,10 +724,96 @@ class Reader:
             self.up = self.up or self.now()
             young = self.now() - self.up < 20
             all_in = pop and got and (not young or self.mem and self.now() - self.mem["t"] < 40)
-            self.next = self.now() + (15 if all_in else .7 if young else 5)
+            self.full = self.now() + (15 if all_in else .7 if young else 5)
+            self.next = min(self.full, self.now() + WHERE_S)
         else:
             self.up = None
         return what
+
+    def exact(self, t, shard, e):
+        """An exact place off the display. Both lines at once also tell how far the planet has turned."""
+        if e["pos"] and e["ground"]:
+            self.turns.measure(e["body"], e["pos"], e["ground"], t)
+        self.take(t, shard, "screen", e["pos"], e["ground"], e["body"], e["err"])
+
+    def fits(self, t, shard, ground, body, turned=True):
+        """Can one line of the display on its own be right? An 8 read as a 3 is off by km and looks the same in every enlargement."""
+        if math.hypot(*ground) < sc_where.BODIES[body]["r"] - DEEP_KM:
+            return False
+        old, foot = self.sure, self.fast is not None and self.fast <= FOOT_KMS
+        if not turned or not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < (FOOT_S if foot else SURE_S):
+            return True
+        return math.dist(ground, old["at"]) < (.03 if foot else .3) + (FAST_KMS if self.fast is None else self.fast) * (t - old["t"])
+
+    def hurry(self):
+        """Keep the fastest you've been since the last sure spot."""
+        v = self.pace()
+        self.fast = FAST_KMS if v is None or self.fast is None else max(v, self.fast)
+
+    def signs(self, t, shard, pos, twice=False):
+        """A star-system position off the display with its minus back, None when it isn't to be trusted yet. twice: read twice already."""
+        for q in self.spots():
+            if lost_minus(pos, q):
+                return tuple(math.copysign(p, r) if min(abs(p), abs(r)) > .02 else p for p, r in zip(pos, q))
+        old = self.pos if self.pos and self.pos["id"] == shard and 0 <= t - self.pos["t"] < SURE_S else None
+        if old:
+            was = tuple(old[c] for c in "xyz")
+            if lost_minus(pos, was, .02 + QUANTUM_GMS * (t - old["t"])):
+                return pos if sum(p < 0 for p in pos) > sum(p < 0 for p in was) else None
+            # on foot nobody gets far. A lift, a respawn or a ship around you: the third reading in a row counts
+            foot = self.fast is not None and self.fast <= FOOT_KMS
+            if foot and math.dist(pos, was) * 1e6 > 1 + FOOT_KMS * (t - old["t"]):
+                self.odd += 1
+                if self.odd < 3:
+                    return None
+        elif not twice and not any(near(pos, q) for q in self.spots()):
+            # nothing to compare with: a second reading has to say the same
+            first, self.first = self.first, (t, shard, pos)
+            if not (first and first[1] == shard and t - first[0] < 30 and not lost_minus(pos, first[2], .02 + QUANTUM_GMS * (t - first[0]))):
+                return None
+        self.odd = 0
+        return pos
+
+    def take(self, t, shard, src, pos, ground, body, err):
+        """Keep a reading. Without the planet's own line the spot on it comes from its turn, where that is known."""
+        with self.lock:
+            if pos and math.hypot(*pos) < 1e-4:
+                return                              # the main menu and the loading screen stand at zero
+            if src == "screen" and pos and not ground:
+                right = self.signs(t, shard, pos, err >= 1)
+                if right is None:
+                    return
+                if right != tuple(pos):
+                    pos, body = right, sc_where.body_at(right)
+            if any(q and q["id"] == shard and q["t"] > t for q in (self.pos if pos else None, self.ground)):
+                return                              # a /showlocation came in while this picture was read
+            both = src != "screen" or pos and ground        # /showlocation, or two lines of the display that agree
+            if not both and body:
+                spot = ground or self.turns.ground(body, pos, t)
+                far = spot or sc_where.from_centre(body, pos)       # its turn isn't known yet: the height still tells
+                if not self.fits(t, shard, far, body, bool(spot)):
+                    self.say("position: %s on %s can't be right, left out" % ([round(v, 1) for v in far], body))
+                    return
+            if pos:
+                self.pos = dict(zip("xyz", pos), t=t, id=shard, err=err, src=src)
+                if not ground and body:
+                    ground = self.turns.ground(body, pos, t)
+                    err = round(err + self.turns.drift(body, sc_where.CLIP_S), 3)
+                if not ground and (self.ground or {}).get("body") != body:
+                    self.ground = None              # you left
+            if ground:
+                self.ground = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
+                if both:
+                    self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body}
+                    self.fast = self.pace()
+
+    def heard(self, pos, t):
+        """A position from /showlocation. False without a server."""
+        srv = (self.state() or {}).get("server") or {}
+        if not srv.get("shard"):
+            return False
+        self.take(t, srv["shard"], "showlocation", pos, None, sc_where.body_at(pos), FINE_KM)
+        return True
 
     def rest(self):
         if self.eye is not None:
