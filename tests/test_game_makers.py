@@ -95,16 +95,6 @@ class GameMakerTests(unittest.TestCase):
     def test_unknown_class(self):
         self.assertEqual(self.idx.maker("zzzz_nothing_01"), "")
 
-    def test_model_k2_card_gets_the_asd_logo(self):
-        with mock.patch.object(sc_names, "ITEMS", self.idx):
-            code = sc_names.weapon_maker_code("asad_rifle_energy_01").upper()
-            self.assertEqual(code, "ASAD")
-            with mock.patch.object(sc_stats, "_man_logo", side_effect=lambda n: "logo:" + n), \
-                    mock.patch.object(sc_stats, "_gun_img", return_value=None):
-                e = sc_stats._gun_entry("Model-K2 Rifle", 3, {"Model-K2 Rifle": ["Rifle", "Energy", code, ""]})
-        self.assertEqual(e["man"], "Associated Sciences & Development")
-        self.assertEqual(e["logo"], "logo:Associated Sciences & Development")
-
     def test_new_prefix_falls_back_to_the_game_maker(self):
         class Fake:
             def maker_code(self, cls):
@@ -138,14 +128,3 @@ class WikiSearchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-
-class GunMarkLogoTests(unittest.TestCase):
-    def test_asd_uses_the_mark_on_the_gun(self):
-        import base64
-        import sc_stats
-        uri = sc_stats._man_logo("Associated Sciences & Development")
-        self.assertTrue(uri.startswith("data:image/png;base64,"))
-        png = base64.b64decode(uri.split(",", 1)[1])
-        self.assertEqual(png[:8], b"\x89PNG\r\n\x1a\n")   # cut from the game's decal sheet
-

@@ -46,13 +46,13 @@ class StandInTests(unittest.TestCase):
 class PackImagesTests(unittest.TestCase):
     def test_each_picture_is_stored_once(self):
         img = "data:image/jpeg;base64," + "A" * 400
-        data = {"showcase": {"all": {"ships": [{"img": img}]}, "4.10": {"ships": [{"img": img}]}},
+        data = {"cards": {"all": {"ships": [{"img": img}]}, "4.10": {"ships": [{"img": img}]}},
                 "note": "data:image/x;short"}
         packed = sc_stats._pack_images(data)
         self.assertEqual(packed["ART"], [img])
         tag = sc_stats._ART_TAG + "0"
-        self.assertEqual(packed["showcase"]["all"]["ships"][0]["img"], tag)
-        self.assertEqual(packed["showcase"]["4.10"]["ships"][0]["img"], tag)
+        self.assertEqual(packed["cards"]["all"]["ships"][0]["img"], tag)
+        self.assertEqual(packed["cards"]["4.10"]["ships"][0]["img"], tag)
         self.assertEqual(packed["note"], "data:image/x;short")     # too short to be a picture
 
     def test_no_pictures_no_store(self):

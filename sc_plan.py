@@ -753,57 +753,92 @@ def _best_rep_run(faction, rows, factions, counted, own):
     return best
 
 
-def blueprint_path(key, bp_rows, rows, factions, counted, own=None, owned=(), pools=None):
-    """The contract that gives this blueprint with the fewest runs, None when no listed one does.
+def blueprint_paths(keys, bp_rows, rows, factions, counted, own=None, owned=(), pools=None):
+    """{key: path} for these blueprints, keys without one left out. keys None: every blueprint. A path is
+    the contract that gives it with the fewest runs, one new blueprint per run reckoned:
     {key, name, row, id, title, giver, systems, open, gap, faction, rep_runs, pool, missing, chance,
      pool_runs, runs, runs_most, reason}
-    One new blueprint per run is reckoned. pool_runs is the average until this one comes,
-    runs_most when it comes last. Both add the runs for the standing, runs is what to sort by."""
+    pool_runs is the average until this one comes, runs_most when it comes last. Both add the runs
+    for the standing, runs is what to sort by."""
     pools = blueprint_pools(bp_rows) if pools is None else pools
-    b = next((b for b in bp_rows if b["k"] == key), None)
-    if not b:
-        return None
-    index = {(r[DBG] or "").lower(): i for i, r in enumerate(rows)}
-    best, per_run = None, {}
-    for dbg, chance, *_ in b.get("u") or []:
-        i = index.get((dbg or "").lower())
-        if i is None or not chance or not listed(rows[i]):
+    index, per_run, need = {(r[DBG] or "").lower(): i for i, r in enumerate(rows)}, {}, {}
+    want, out = None if keys is None else set(keys), {}
+
+    def rep_need(i):
+        """(gap, faction, runs for the standing), None when it can't be told or earned."""
+        gap, fac = contract_gap(rows[i], factions, counted, own)
+        if gap is None or not gap:
+            return None if gap is None else (0, fac, 0)
+        if fac not in per_run:
+            per_run[fac] = _best_rep_run(fac, rows, factions, counted, own)
+        return (gap, fac, math.ceil(gap / per_run[fac])) if per_run[fac] else None
+
+    for b in bp_rows:
+        if want is not None and b["k"] not in want:
             continue
-        r = rows[i]
-        gap, fac = contract_gap(r, factions, counted, own)
-        if gap is None:
-            continue
-        need = 0
-        if gap:
-            if fac not in per_run:
-                per_run[fac] = _best_rep_run(fac, rows, factions, counted, own)
-            if not per_run[fac]:
-                continue                    # nothing open pays this faction
-            need = math.ceil(gap / per_run[fac])
-        pool = pools.get(dbg.lower(), {})
-        missing = sum(1 for k in pool if k not in owned) or 1
-        avg = math.ceil((missing + 1) / 2 / chance)
-        p = {"key": key, "name": b["n"], "row": i, "id": r[DBG], "title": r[TITLE], "giver": r[GIVER] or None,
-             "systems": list(r[SYS]), "open": not gap, "gap": gap, "faction": fac, "rep_runs": need,
-             "pool": len(pool), "missing": missing, "chance": chance, "pool_runs": avg, "runs": need + avg,
-             "runs_most": need + math.ceil(missing / chance)}
-        if best is None or (p["runs"], p["rep_runs"], p["title"], p["id"]) < \
-                (best["runs"], best["rep_runs"], best["title"], best["id"]):
-            best = p
-    if best:
-        best["reason"] = (f"Open now, {best['missing']} of {best['pool']} still missing" if best["open"] else
-                          f"{best['gap']:,} rep to go, then {best['missing']} of {best['pool']} still missing")
-    return best
+        best = None
+        for dbg, chance, *_ in b.get("u") or []:
+            i = index.get((dbg or "").lower())
+            if i is None or not chance or not listed(rows[i]):
+                continue
+            if i not in need:
+                need[i] = rep_need(i)
+            if need[i] is None:
+                continue
+            r, (gap, fac, rep) = rows[i], need[i]
+            pool = pools.get(dbg.lower(), {})
+            missing = sum(1 for k in pool if k not in owned) or 1
+            avg = math.ceil((missing + 1) / 2 / chance)
+            p = {"key": b["k"], "name": b["n"], "row": i, "id": r[DBG], "title": r[TITLE], "giver": r[GIVER] or None,
+                 "systems": list(r[SYS]), "open": not gap, "gap": gap, "faction": fac, "rep_runs": rep,
+                 "pool": len(pool), "missing": missing, "chance": chance, "pool_runs": avg, "runs": rep + avg,
+                 "runs_most": rep + math.ceil(missing / chance)}
+            if best is None or (p["runs"], p["rep_runs"], p["title"], p["id"]) < \
+                    (best["runs"], best["rep_runs"], best["title"], best["id"]):
+                best = p
+        if best:
+            best["reason"] = (f"Open now, {best['missing']} of {best['pool']} still missing" if best["open"] else
+                              f"{best['gap']:,} rep to go, then {best['missing']} of {best['pool']} still missing")
+            out[b["k"]] = best
+    return out
+
+
+def blueprint_path(key, bp_rows, rows, factions, counted, own=None, owned=(), pools=None):
+    """The path of one blueprint, see blueprint_paths(). None when no listed contract gives it."""
+    return blueprint_paths([key], bp_rows, rows, factions, counted, own, owned, pools).get(key)
+
+
+def standings(bp_rows, rows, factions):
+    """What each standing of a faction opens: {faction: [[standing, its rep, contracts, [blueprint key]]]}.
+    A blueprint counts once per faction, at the lowest standing that gives it. Standings below 0 are
+    left out."""
+    where, out = {}, {}
+    for r in rows:
+        fac = contract_gap(r, factions, {})[1]
+        if fac in factions and listed(r):
+            need = 0 if "PLACEHOLDER" in (r[STANDING] or "") else max(0, r[THRESHOLD] or 0)
+            where[(r[DBG] or "").lower()] = (fac, need)
+    n, low = Counter(where.values()), {}
+    for b in bp_rows:
+        for dbg, chance, *_ in b.get("u") or []:
+            at = where.get((dbg or "").lower())
+            if at and chance:
+                low[at[0], b["k"]] = min(at[1], low.get((at[0], b["k"]), at[1]))
+    keys = defaultdict(list)
+    for (fac, k), need in low.items():
+        keys[fac, need].append(k)
+    for fac, f in factions.items():
+        out[fac] = [[name, need, n[fac, need], keys[fac, need]] for name, need in f.get("l") or [] if need >= 0]
+    return out
 
 
 def next_blueprint(tracked, bp_rows, rows, factions, counted, own=None, owned=()):
     """The tracked blueprint with the fewest runs left, as blueprint_path(). On a tie the one
     tracked first. None when nothing tracked is missing or has a contract."""
-    owned, pools, best = set(owned), blueprint_pools(bp_rows), None
+    owned, best = set(owned), None
+    paths = blueprint_paths([k for k in tracked or () if k not in owned], bp_rows, rows, factions, counted, own, owned)
     for key in tracked or ():
-        if key in owned:
-            continue
-        p = blueprint_path(key, bp_rows, rows, factions, counted, own, owned, pools)
+        p = paths.get(key)
         if p and (best is None or p["runs"] < best["runs"]):
             best = p
     return best
