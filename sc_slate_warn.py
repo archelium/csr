@@ -110,6 +110,9 @@ function waState(g){const S=WA.S,P=WA.snap.power||{};const F=WA.snap.fail||{};re
 function waKeys(){if(foot)return[['helm','','HELMET',helmState()===true?'ON':helmState()===false?'OFF':''],['min','q','MINIMIZE','']];const S=WA.S,K=[];
  if(S.on==='power')K.push(['wpow','g','RESTART POWER','FLIGHT READY']);if(S.on==='thrust')K.push(['wthr','g','RESTART THRUSTERS','THRUSTER POWER']);
  if((seat==='pilot'||seat==='gunner')&&seatEject(seat))K.push(['eject','cv','EJECT','GUARDED']);K.push(['emexit','cv','EMERGENCY EXIT','GUARDED'],['wdoor','','OPEN DOORS','ALL'],['min','q','MINIMIZE','']);return K}
+/* the deck's icons */
+const WI={wpow:'pow',wthr:'i-thr',eject:'i-eject',emexit:'i-exit',wdoor:'doors',helm:'helm',min:'x-min'};
+function waIcon(id){return id==='min'?'<svg viewBox="0 0 24 24"><path d="M5 14l7 6 7-6M5 5l7 6 7-6"/></svg>':window.KMAIN?KMAIN.icon(WI[id]):ic(BTN[id]&&BTN[id].icon||'i-power')}
 function waSub(id,sub){const P=PEND[id];if(COVER.id===id&&Date.now()<COVER.until)return 'CONFIRM';return P?(P.ph==='sent'||P.ph==='ok'?'SENT':String(P.msg||'NO EFFECT').toUpperCase()):sub}
 function waSteps(){const S=WA.S,x=WA.snap,h=helmState(),he=['HELMET',h===true?'ON':h===false?'OFF':'CHECK'];if(S.on==='hull')return[['ABANDON SHIP']];const r=S.on==='power'?['POWER PLANT']:['THRUSTERS'];
  if(foot)return[['REPAIR '+r[0],'MANUAL'],he,['ABANDON SHIP']];if(x.vsi!=null&&x.vsi<-3&&x.alt!=null)return[['RESTART '+(S.on==='power'?'POWER':'THRUSTERS')],['EMERGENCY EXIT']];return[['RESTART '+(S.on==='power'?'POWER':'THRUSTERS')],['REPAIR '+r[0],'MANUAL'],he,['ABANDON SHIP']]}
@@ -128,7 +131,7 @@ function waDraw(){const S=WA.S;let e=$('#k2ma'),b=$('#k2mb');const on=waOn(),sho
  const cu=u&&u.m&&waState(g)==='FAIL',D=C&&C.s&&S.on==='power'&&u?u.at.map(a=>warnDir(C.s,a)):[],dd=[...new Set(D)].slice(0,3);
  set('.wr',(cu?`<div class="cu"><div class="cap"><span>${WCAP[g]}</span><span>FAILURE</span></div><div class="ft"><span>UNITS ${u.at.length}</span><span>${g==='powerplants'?'NO OUTPUT':'NO POWER'}</span></div></div>`:'')+`<div>${dd.length?`<div class="wd"><span>FROM PILOT SEAT</span>${dd.map(d=>`<b>${d}</b>`).join('')}</div>`:''}<ol style="margin-top:${dd.length?12:0}px">${waSteps().map(([a,c])=>`<li>${a}${c?`<b>${c}</b>`:''}</li>`).join('')}</ol></div>`);
  set('.wy',WG.map(([k,i,l])=>{const s=waState(k);return `<div class="${s==='FAIL'?'x':s==='NORM'?'o':'z'}${s==='FAIL'&&k===g?' first':''}">${ic(i,'ic')}<span>${l}</span><b>${s}</b></div>`}).join(''));
- set('.wk',waKeys().map(([id,c,a,s])=>{const o=COVER.id===id&&Date.now()<COVER.until,P=PEND[id];return `<button type="button" data-w="${id}" class="${c}${o?' open':''}${P&&(P.ph==='err'||P.ph==='none')?' bad':''}">${a}<small>${waSub(id,s)}</small></button>`}).join(''))}
+ set('.wk',waKeys().map(([id,c,a,s])=>{const o=COVER.id===id&&Date.now()<COVER.until,P=PEND[id];return `<button type="button" data-w="${id}" class="${c}${o?' open':''}${P&&(P.ph==='err'||P.ph==='none')?' bad':''}"><i class="wi">${waIcon(id)}</i><span>${o?'CONFIRM':a}</span><small>${o?'TAP TO CONFIRM':waSub(id,s)}</small></button>`}).join(''))}
 const waComp=()=>WA.comp[String((WA.S&&WA.S.ship)||shipK||'').toLowerCase()]||null;
 const WVS=`attribute vec3 aP;uniform vec3 uS,uO,uAt,uT;uniform mat3 uRt;uniform float uSc,uDist,uK;uniform vec4 uCS;uniform vec2 uSz;varying vec3 vV,vO;void main(){vec3 l=aP*uS+uO;vO=l;vec3 p=uRt*l*uSc+uAt;
 float x=p.x*uCS.x+p.z*uCS.y,z=-p.x*uCS.y+p.z*uCS.x,y2=p.y*uCS.z+z*uCS.w,zz=-p.y*uCS.w+z*uCS.z+uDist;vV=vec3(x,y2,zz);gl_Position=vec4((uT.x+x*uK/zz)/uSz.x*2.-1.,1.-(uT.y-y2*uK/zz)/uSz.y*2.,(zz/uDist-1.)*.8,1.);}`;

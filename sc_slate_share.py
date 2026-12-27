@@ -5,17 +5,6 @@ a party's for 20 s. Of about 770 shares
 that ran out in real logs, 5 at most were accepted later."""
 
 SHARE_CSS = r"""
-#k2share{position:fixed;z-index:42;box-sizing:border-box;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:14px;align-content:center;align-items:center;padding:8px 16px;background:linear-gradient(135deg,#062a38,#041018);border:1px solid #5bd1e6;box-shadow:0 0 18px rgba(91,209,230,.25);color:#e8fbff;cursor:pointer;overflow:hidden}
-#k2share svg.ic{width:46px!important;height:46px!important;color:#5bd1e6;stroke-width:1.4}
-#k2share .h{font-size:12px;letter-spacing:.18em;color:#5bd1e6;font-weight:700;white-space:nowrap}
-#k2share .n{font-size:23px;line-height:28px;color:#fff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#k2share .d{font-size:12px;letter-spacing:.1em;color:#a9dbe6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#k2share .d b{color:#5be69a}
-#k2share .s{text-align:right;font-size:44px;line-height:46px;color:#fff;font-weight:700;font-variant-numeric:tabular-nums;min-width:58px}
-#k2share .s small{font-size:16px;color:#5bd1e6;margin-left:4px}#k2share .s span{display:block;font-size:11px;line-height:14px;letter-spacing:.12em;color:#ffb347}
-#k2share .bar{grid-column:1/-1;height:7px;background:rgba(91,209,230,.16);margin-top:6px}#k2share .bar i{display:block;width:100%;height:100%;background:#5bd1e6;transform-origin:left}
-#k2share.m{background:linear-gradient(135deg,#121e24,#060e12);border-color:#3f6b78;box-shadow:none}#k2share.m .h{color:#ffb347}#k2share.m .bar{display:none}
-#k2share.m svg.ic{color:#5b8794}#k2share.m .n,#k2share.m .s{color:#b9d3da}#k2share.m .s{font-size:30px;line-height:34px}
-#k2share.sm{padding:2px 12px}#k2share.sm svg.ic{width:28px!important;height:28px!important}#k2share.sm .d{display:none}#k2share.sm .n{font-size:18px;line-height:21px}#k2share.sm .s{font-size:28px;line-height:30px}#k2share.sm .bar{height:4px;margin-top:3px}
 #k2shc{font:inherit;font-size:10.5px;letter-spacing:.1em;font-weight:700;padding:2px 8px;border:1px solid #5bd1e6;background:#5bd1e6;color:#04121a;white-space:nowrap;cursor:pointer}
 #k2shc.o{background:rgba(91,209,230,.12);color:#5bd1e6}
 """
@@ -54,21 +43,15 @@ if (typeof module !== 'undefined') Object.assign(module.exports, {shareName, sha
 
 SHARE_JS = r"""
 /* ---------- contract shares and party prompts ---------- */
-const SHR={log:null,at:0,dis:new Set(),v:null,h:''};
+const SHR={log:null,at:0,dis:new Set(),v:null};
 /* ages come from the PC, the tablet's clock can be off */
 function shareNow(){const G=MODEL.live?MODEL.log:null;if(!G)return null;if(G!==SHR.log){SHR.log=G;SHR.at=performance.now()}const d=(performance.now()-SHR.at)/1000;
  return shareView((G.asks||[]).map(a=>a.age?Object.assign({},a,{age:{up:a.age.up==null?null:a.age.up+d,gone:a.age.gone==null?null:a.age.gone+d,added:a.age.added+d}}):a),SHR.dis)}
 const shareHide=()=>{if(SHR.v)SHR.v.keys.forEach(k=>SHR.dis.add(k));shareTick()};
 /* the banner's sound: not in a fight */
 const shareCue=()=>{const v=SHR.v;return v&&v.mode==='new'&&!combat&&!k2Down()?v.key:null};
-function shareTick(){if(phone)return;const v=SHR.v=k2Down()?null:shareNow(),crit=!!(K2.r&&K2.r.cards&&K2.r.cards.length),host=document.querySelector('#page-ship .msncard'),on=v&&!combat&&!crit&&host&&host.getClientRects().length;
- let e=$('#k2share');shareChip();if(!on){if(e)e.remove();SHR.h='';return}
- if(!e){e=document.createElement('div');e.id='k2share';e.setAttribute('role','alert');e.onclick=x=>{x.stopPropagation();shareHide()};document.body.appendChild(e);SHR.h=''}
- const b=host.getBoundingClientRect(),W=SHARE_KIND[v.kind],miss=v.mode==='missed',info=[v.rep?`<b>${v.rep} REP</b>`:'',v.bp?'BLUEPRINT':''].filter(Boolean).join(' · ');
- overBox(e,b.left+8*pageZ,b.top+8*pageZ,b.width-16*pageZ,b.height-16*pageZ);e.className=(miss?'m':'')+(b.height/pageZ<118?' sm':'');
- const big=miss?(v.ago<60?Math.floor(v.ago)+'<small>s</small>':Math.floor(v.ago/60)+'<small>min</small>')+'<span>AGO</span>':Math.ceil(v.left)+'<small>s</small>';
- const h=`${ic(W.icon,'ic')}<div style="min-width:0"><div class="h">${miss?(v.n>1?v.n+' '+W.misses:W.miss):v.n>1?v.n+' '+W.many:W.one}</div><div class="n">${esc(v.name)}</div><div class="d">${[v.n>1?'NEWEST OF '+v.n:'',info,miss?(v.kind==='contract'?'ASK FOR A NEW SHARE':''):'ACCEPT IN GAME'].filter(Boolean).join(' · ')}</div></div><div class="s">${big}</div><div class="bar"><i></i></div>`;
- if(h!==SHR.h){SHR.h=h;e.innerHTML=h}const i=e.querySelector('.bar i');if(i&&!miss)i.style.transform='scaleX('+(v.left/v.total).toFixed(3)+')'}
+/* MAIN draws the card over the pinned contract */
+function shareTick(){SHR.v=k2Down()?null:shareNow();if(!phone)shareChip()}
 /* the chip: solid while there is time, an outline in a fight or behind a warning card. A tap opens the main page */
 function shareChip(){const v=SHR.v,at=document.querySelector('#threat .pct')||$('#clk'),on=v&&v.mode==='new'&&at&&!phone;let c=$('#k2shc');if(!on){if(c)c.remove();return}
  if(!c||c.previousElementSibling!==at){if(c)c.remove();c=document.createElement('button');c.id='k2shc';c.type='button';c.onclick=e=>{e.stopPropagation();const b=document.querySelector('.osb[data-p="ship"]');if(b)b.click()};at.after(c)}

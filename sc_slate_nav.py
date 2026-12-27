@@ -35,24 +35,4 @@ function nvRows(){const h=hereRow(),s=HERE.sys;if(!h)return [];/* contract desti
  const add=(r,m)=>{if(!r||seen.has(r[0]))return;const d=gm(r,h);if(d<.0005)return;seen.add(r[0]);R.push({n:r[0],k:r[1],d,m})};
  MISSIONS.filter(m=>m.place&&m.place[0]===s).slice(0,2).forEach(m=>add(ent(s,m.place[1]),m.n));
  (STARMAP[s]||[]).filter(r=>r[1]==='planet'||r[1]==='gate'||r[1]==='station'||r[1]==='lstation').map(r=>[r,gm(r,h)]).sort((x,y)=>x[1]-y[1]).forEach(([r])=>add(r));
- return R}
-function nvIcon(g,k,x,y,c){g.strokeStyle=c;g.fillStyle=c;g.lineWidth=1.5;g.beginPath();if(k==='planet'){g.arc(x,y,4.5,0,7);g.fill()}else if(k==='gate'){g.moveTo(x,y-6);g.lineTo(x+6,y);g.lineTo(x,y+6);g.lineTo(x-6,y);g.closePath();g.stroke()}else{g.rect(x-3.5,y-3.5,7,7);g.fill()}}
-function hzNav(g,W,H,f,now,st){const T=(t,x,y,s,c,al)=>{g.font=hzFont(s);g.fillStyle=c;g.textAlign=al||'left';g.fillText(t,x,y)},fit=(t,s,w)=>{g.font=hzFont(s);if(g.measureText(t).width<=w)return t;while(t.length>3&&g.measureText(t+'…').width>w)t=t.slice(0,-1);return t.trim()+'…'};
- const short=n=>n.replace("People's Service Station",'PSS').replace(/^Transit Point /,'').replace(/^QV Breaker Station /,''),mm=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
- const sp=Math.max(0,Math.min(1,(f.quantum||{}).spool||0)),spd=f.speed||0,D=nvDrive(),L=nvRows(),top=L.filter(r=>!r.m).sort((a,b)=>a.d-b.d)[0],bh=Math.round(Math.min(112,H*.32));
- /* deep space: streaks run out from the middle, faster with speed */
- const cx=W/2,cy=34+bh/2,sp2=Math.min(1,spd/1000);g.save();g.beginPath();g.rect(0,30,W,bh+8);g.clip();const t=now/1000;for(let i=0;i<70;i++){const a=i*2.399,u=((t*(.05+.5*sp2)+i*.0831)%1),r=14+u*u*W*.75,l=1.5+u*u*46*sp2;g.strokeStyle='rgba(170,225,240,'+(.12+.6*u)+')';g.lineWidth=.8+u*1.1;g.beginPath();g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r*.55);g.lineTo(cx+Math.cos(a)*(r+l),cy+Math.sin(a)*(r+l)*.55);g.stroke()}
- const gr=g.createRadialGradient(cx,cy,4,cx,cy,W*.42);gr.addColorStop(0,'rgba(4,16,22,.94)');gr.addColorStop(.6,'rgba(4,16,22,.7)');gr.addColorStop(1,'rgba(4,16,22,0)');g.fillStyle=gr;g.fillRect(0,30,W,bh+8);g.restore();
- T('NAV · '+SYSN[HERE.sys],10,20,11,'#8cc9d6');
- const rd=st.k==='target',pw=rd?70:92;g.strokeStyle=rd?'#2b7a55':'#5b4aa8';g.lineWidth=1;g.strokeRect(W-pw-8.5,7.5,pw,17);if(!rd){g.fillStyle='rgba(157,140,255,.35)';g.fillRect(W-pw-8,8,pw*sp,16)}T(rd?'QT READY':'QT SPOOL '+Math.floor(sp*100)+'%',W-pw/2-8,20,10,rd?'#5be69a':'#cfc4ff','center');
- if(!top)T('POSITION UNKNOWN',cx,cy,13,'#6fb8c8','center');
- if(top){const km=top.d*1e6,nearby=spd>20&&km*1000/spd<3600;T('NEAREST',cx,cy-24,10,'#6fb8c8','center');T(fit(short(top.n).toUpperCase(),20,W-30),cx,cy,20,'#eafcff','center');T(km<1e5?k2fmt(km)+' km':top.d.toFixed(2)+' Gm',cx,cy+22,17,'#7ff0d8','center');if(nearby)T(mm(km*1000/spd)+' AT THIS SPEED',cx,cy+38,10,'#8cc9d6','center')}
- let y=30+bh+14;g.strokeStyle='#1d4a5a';g.lineWidth=1;g.beginPath();g.moveTo(8,y+5);g.lineTo(W-8,y+5);g.stroke();
- const xF=W-8,xT=W-48,xD=W-96;T('JUMP TO',10,y,9.5,'#6fb8c8');T('Gm',xD,y,9.5,'#6fb8c8','right');T('TIME',xT,y,9.5,'#6fb8c8','right');T('FUEL',xF,y,9.5,'#6fb8c8','right');
- const foot=34,rh=24,n=Math.max(1,Math.floor((H-foot-y-8)/rh)),fuel=f.qt;y+=5;
- L.filter(r=>r.d>=.01||r.m)/* closer than that is flown, NEAREST has it */.slice(0,n).forEach((r,i)=>{const yy=y+rh*(i+.5),use=nvFuel(D,r.d),bad=use!=null&&fuel!=null&&use>fuel,tm=nvTime(D,r.d),c=r.m?'#ffb347':r.k==='planet'?'#8fd0ff':r.k==='gate'?'#b58cff':'#7fb4c2';
-  if(i%2){g.fillStyle='rgba(91,209,230,.045)';g.fillRect(6,yy-rh/2,W-12,rh)}
-  if(r.m){g.strokeStyle='#c8913f';g.lineWidth=1.4;g.beginPath();g.arc(16,yy,7,0,7);g.stroke();T(String(r.m),16,yy+3.5,9.5,'#ffcf8a','center')}else nvIcon(g,r.k,16,yy,c);
-  T(fit(short(r.n),12.5,xD-32-28),28,yy+4.5,12.5,bad?'#7a8a92':r.m?'#ffcf8a':'#eafcff');T(r.d<1?r.d.toFixed(2):r.d<10?r.d.toFixed(1):String(Math.round(r.d)),xD,yy+4.5,12.5,'#cfe9ef','right');T(tm==null?'—':mm(tm),xT,yy+4.5,12.5,'#cfe9ef','right');T(use==null?'—':bad?'NO':use<1?'<1%':Math.round(use)+'%',xF,yy+4.5,12.5,bad?'#ff5468':'#b9a8ff','right')});
- const fy=H-12;g.strokeStyle='#1d4a5a';g.beginPath();g.moveTo(8,H-foot+4);g.lineTo(W-8,H-foot+4);g.stroke();T('QT RANGE',10,fy,10,'#6fb8c8');const rg=nvFuel(D,1);T(rg==null||fuel==null?'—':k2fmt(fuel/rg)+' Gm',W-8,fy+1,15,'#b9a8ff','right')}
-"""
+ return R}"""

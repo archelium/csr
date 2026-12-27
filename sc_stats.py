@@ -56,6 +56,7 @@ import sc_names
 import sc_qr
 import sc_keys
 import sc_livelog
+import sc_live_files
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -754,8 +755,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
-        self.send_header("Cache-Control", "no-store")
-        for k, v in (extra or {}).items():
+        for k, v in {"Cache-Control": "no-store", **(extra or {})}.items():
             self.send_header(k, v)
         self.end_headers()
         try:
@@ -787,7 +787,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, sc_slate_icon.ICON, "image/png")
             return
         if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
-                        "/api/telemetry/mesh", "/api/telemetry/sound"):
+                        "/api/telemetry/mesh", "/api/telemetry/sound", *sc_live_files.SOURCES):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -799,6 +799,9 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                       f"HttpOnly; SameSite=Strict")
             self._send(200, LIVE_HTML(), "text/html; charset=utf-8",
                        extra={"Set-Cookie": cookie})
+            return
+        if path in sc_live_files.SOURCES:
+            self._send(200, *sc_live_files.serve(path))
             return
         if path == "/api/telemetry/sound":
             blob = sc_sound.cue_bytes(urllib.parse.parse_qs(parts.query).get("c", [None])[0], app_dir())
@@ -15498,8 +15501,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(b)))
-            self.send_header("Cache-Control", "no-store")
-            for k, v in (extra or {}).items():
+            for k, v in {"Cache-Control": "no-store", **(extra or {})}.items():
                 self.send_header(k, v)
             self.end_headers()
             try:
@@ -15550,6 +15552,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "updates": updates_state()}))
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
+            elif p in sc_live_files.SOURCES:
+                self._send(200, *sc_live_files.serve(p))
             elif p == "/api/telemetry/sound":
                 blob = sc_sound.cue_bytes(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [None])[0], app_dir())
                 self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
