@@ -19,7 +19,8 @@ import sc_where
 LOOK_S = 0.35           # between looks, the popup can be gone in a second or two
 LONG_S = 900            # stop looking after this long without a popup
 TITLE_RE = re.compile(r"SERVER\s*QUEUE", re.I)
-NAME_RE = re.compile(r"onnecting\s+to\s+([a-z]{3,20})[ _]{1,2}([a-z]{3,20})(?![a-z_])", re.I)
+# two words, some servers have three. The third only on the same line, what follows the name is other text
+NAME_RE = re.compile(r"onnecting\s+to\s+([a-z]{3,20})(?:[ _]{1,2}|\n)([a-z]{3,20})((?:[ _]{1,2}[a-z]{3,20}){0,2})(?![a-z_])", re.I)
 GAME_EXE = "starcitizen.exe"
 POP_S = 2.0             # between looks at the corner while you play
 WHERE_S = 2.0           # between looks at the zone lines alone, once the display was read
@@ -162,8 +163,8 @@ def grab(x, y, w, h, tw, th):
 
 def name_in(lines):
     """'responsive_vacuum' from the popup's lines, None when it isn't there in full."""
-    m = NAME_RE.search(" ".join(t for t, _ in lines))
-    return (m.group(1) + "_" + m.group(2)).lower() if m else None
+    m = NAME_RE.search("\n".join(t for t, _ in lines))
+    return "_".join([m.group(1), m.group(2)] + re.findall(r"[a-z]+", m.group(3), re.I)).lower() if m else None
 
 
 def look(ocr, window=game_window, shot=grab):

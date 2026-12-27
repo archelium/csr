@@ -36,6 +36,9 @@ class NameTests(unittest.TestCase):
         L = lambda *t: [(x, [0, 0, 1, 1]) for x in t]
         self.assertEqual(s.name_in(L("GAME SERVER QUEUE", "Connecting to responsive_vacuum.")), "responsive_vacuum")
         self.assertEqual(s.name_in(L("Connecting to Observative sysadmin,")), "observative_sysadmin")
+        self.assertEqual(s.name_in(L("GAME SERVER QUEUE", "Connecting to ecstatic_milky_way.", "Please wait")), "ecstatic_milky_way")
+        self.assertEqual(s.name_in(L("Connecting to ecstatic milky way")), "ecstatic_milky_way")
+        self.assertEqual(s.name_in(L("Connecting to responsive_vacuum", "Position in queue")), "responsive_vacuum")
         for bad in ("Connecting to resp", "Connecting to re _v", "Your current position in the queue is 362.", ""):
             self.assertIsNone(s.name_in(L(bad)), bad)
 
