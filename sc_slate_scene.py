@@ -79,7 +79,7 @@ void main(){float r=length(vP),a=atan(vP.x,vP.y),rp=r/uPs;/* rp: the pad, smalle
  float px=fwidth(r),edge=1.-smoothstep(uMR-px,uMR+px,r),dist=length(uEye.xz-vP),haze=exp(-max(0.,dist-8.)*.055);
  vec3 c=uBg*(1.15-.75*smoothstep(0.,uMR,r));float al=.96*edge;
  /* the surface under the map: from kilometres around the fixed middle to a direction */
- vec2 km=q*uKm+uOff;float kd=max(length(km),1e-4),an=kd/uRk;vec3 sp=uCen*cos(an)+(uE*km.x+uN*km.y)/kd*sin(an),sf=bodyCalm(bodyAt(uTx,sp))*.72*(uSun.w>.5?mix(.62,1.,smoothstep(-.14,.4,dot(sp,uSun.xyz))):1.)*1.6;sf=-log(1.-min(sf,.92))*.8;c=mix(c,sf*(1.-.55*smoothstep(uMR*.35,uMR,r)),uTa)*edge;
+ vec2 km=q*uKm+uOff;float kd=max(length(km),1e-4),an=kd/uRk;vec3 sp=uCen*cos(an)+(uE*km.x+uN*km.y)/kd*sin(an),sf=bodyCalm(bodyAt(uTx,sp))*.72*(uSun.w>.5?mix(.62,1.,smoothstep(-.14,.4,dot(sp,uSun.xyz))):1.);/* dark ground lifted, snow in the sun held back: lines and names stay readable */sf*=mix(1.7,.42,smoothstep(.06,.5,dot(sf,vec3(.3,.59,.11))));sf=-log(1.-min(sf,.92))*.8;c=mix(c,sf*(1.-.55*smoothstep(uMR*.35,uMR,r)),uTa)*edge;
  /* grid in kilometres, it runs under the ship */
  vec2 g=(q*uKm+uOff)/uStep*2.;vec2 gf=abs(fract(g-.5)-.5)/fwidth(g);float gl=(1.-min(min(gf.x,gf.y),1.))*.16;c+=uLn*gl*edge*uMap*smoothstep(1.6,2.9,rp)*haze;
  float k=r*uKm/uStep,kr=abs(fract(k-.5)-.5)/fwidth(k),rr=1.-smoothstep(.6,1.7,kr);c+=uLn*rr*.42*step(2.72,rp)*edge*uMap*(.55+.45*haze);
