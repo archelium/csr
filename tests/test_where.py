@@ -336,6 +336,25 @@ class ReaderTests(unittest.TestCase):
         for t in (1000.0, 1002.0):
             self.assertIsNone(self.screen(t, (-0.0, 5e-11, 1.74e-09)))
 
+    NYX1 = (6.4686724663, -3.795236594, 2.014e-07)
+
+    def test_dropped_digits_at_a_planet(self):
+        """2026-12-27 at Nyx I: y read as -6.911 km."""
+        bad = (6.4686608579, -6.911e-06, 2.014e-07)
+        self.r.spots = lambda: [self.NYX1]
+        self.assertEqual(self.screen(1000.0, self.NYX1), self.NYX1)
+        self.assertEqual(self.screen(1014.0, bad), self.NYX1)
+        self.assertEqual(self.screen(1016.0, self.NYX1), self.NYX1)
+        self.assertEqual(self.screen(1018.0, bad), self.NYX1)       # each one alone
+
+    def test_a_jump_away_from_a_planet_counts_from_the_second_reading(self):
+        self.r.spots = lambda: [self.NYX1]
+        self.screen(1000.0, self.NYX1)
+        far = [(6.0 - .5 * k, -3.5 + .4 * k, 0.0) for k in range(3)]
+        self.assertEqual(self.screen(1002.0, far[0]), self.NYX1)
+        self.assertEqual(self.screen(1004.0, far[1]), far[1])
+        self.assertEqual(self.screen(1006.0, far[2]), far[2])
+
     def test_quantum_travel_goes_on(self):
         for k in range(8):
             got = self.screen(1000.0 + 2 * k, (-3.0 + .12 * k, .3 - .12 * k, 0.0))

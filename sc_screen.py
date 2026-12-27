@@ -255,7 +255,7 @@ def pos_in(lines):
 FINE_KM = .001                  # both lines are printed to 0.1 m
 DEEP_KM = 2.0               # no place in the game files lies this far below a planet's nominal radius
 SURE_S, FAST_KMS = 60, 1.5  # how long a sure position vouches for the next one, and how fast you can get away from it
-QUANTUM_GMS = .1            # Gm per second, faster than any quantum drive
+QUANTUM_GMS = .3            # Gm per second, light speed. An M80 was read at .26
 FOOT_S, FOOT_KMS = 300, .015        # the same on foot. A run is 7 m/s, a fall is faster
 _CODES = {b["code"]: n for n, b in sc_where.BODIES.items()}
 _CODE_RE = re.compile(r"(stanton|pyro|nyx)[_ ]?([\dlI])\s?([a-f]?)(?![a-z0-9])", re.I)
@@ -766,12 +766,15 @@ class Reader:
                 self.odd += 1
                 if self.odd < 3:
                     return None
-        elif not twice and not any(near(pos, q) for q in self.spots()):
-            # nothing to compare with: a second reading has to say the same
+        # nothing to compare with, or far from the planet you were at and by the game still are: a second reading has to say the same.
+        # A number can lose most of its digits
+        here = [q for q in self.spots() if not old or near(was, q)]
+        if not twice and (here or not old) and not any(near(pos, q) for q in self.spots()):
             first, self.first = self.first, (t, shard, pos)
-            if not (first and first[1] == shard and t - first[0] < 30 and not lost_minus(pos, first[2], .02 + QUANTUM_GMS * (t - first[0]))):
+            if not (first and first[1] == shard and t - first[0] < 30 and near(pos, first[2], .02 + QUANTUM_GMS * (t - first[0]))
+                    and not lost_minus(pos, first[2], .02 + QUANTUM_GMS * (t - first[0]))):
                 return None
-        self.odd = 0
+        self.odd, self.first = 0, None
         return pos
 
     def take(self, t, shard, src, pos, ground, body, err):
