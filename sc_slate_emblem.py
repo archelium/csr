@@ -1,10 +1,11 @@
 """The Kestrel emblem of the off-server page: the logo as bevelled steel with lit teal glass, on the pad of MAIN's scene.
+It turns once in 13 seconds and is the same from both sides.
 Part of /live/scene.js. EMBLEM_PIC is the same piece as a picture, for phones and tablets without WebGL."""
 
 EMBLEM_SH_JS = r"""
 /* ---- the emblem: the logo's outline as bevelled pieces on a mast. Logo units, front is -z ---- */
 SH.emb=[HEAD+`in vec3 aP;uniform mat4 uVP,uM;out vec3 vW,vL;void main(){vL=aP;vec4 w=uM*vec4(aP,1.);vW=w.xyz;gl_Position=uVP*w;}`,
-HEAD+NOISE+`in vec3 vW,vL;out vec4 o;uniform vec3 uEye,uRc;uniform mat4 uM;uniform float uMat,uLit,uGlow,uSw,uCut;
+HEAD+NOISE+`in vec3 vW,vL;out vec4 o;uniform vec3 uEye,uRc;uniform mat4 uM;uniform float uMat,uLit,uGlow,uSw,uCut,uPul,uRunA;uniform vec3 uRun[4];
 /* a dark studio: a wide soft light above left, a tall strip on the right, a low horizon */
 float env(vec3 r){float s=.035+.10*smoothstep(-.1,1.,r.y);float k=max(0.,dot(r,normalize(vec3(-.52,.62,-.58))));s+=1.75*smoothstep(.70,.985,k);
  float az=atan(r.x,-r.z);s+=1.05*(1.-smoothstep(.10,.30,abs(az-1.05)))*smoothstep(-.35,.1,r.y)*(1.-smoothstep(.55,.95,r.y));s+=.42*(1.-smoothstep(.06,.30,abs(az+1.9)))*smoothstep(-.4,.2,r.y);s+=.10*exp(-pow((r.y-.04)*9.,2.));/* a wide card in front, brighter to the left */s+=(.54-.32*smoothstep(-.7,.7,r.x))*smoothstep(-.95,-.25,r.y)*(1.-smoothstep(.15,.75,r.y))*smoothstep(.1,.8,-r.z);return s;}
@@ -14,27 +15,64 @@ void main(){if(vW.y>uCut)discard;vec3 n=normalize(cross(dFdx(vW),dFdy(vW))),v=no
  float up=max(0.,-n.y)*.6+.25*(1.-al.y);
  if(uMat<.5||uMat>1.5){float s=0.,w=0.;for(int i=-3;i<=3;i++){float t=float(i)*.085+g*.16,k=exp(-t*t*9.);vec3 m=normalize(n+T*t);s+=env(reflect(-v,m))*k;w+=k;}s/=w;
   float key=max(0.,dot(n,normalize(vec3(-.45,.75,-.5))));vec3 st=uMat>1.5?vec3(.12,.135,.155):vec3(.60,.655,.72);c=st*(s*(.92+g*.5)+.10*key+.02)+vec3(.8,.86,.93)*pow(f,4.)*.30*(uMat>1.5?.4:1.);c*=mix(.20,1.,uLit);}
- else{float e=env(reflect(-v,n)),k=max(0.,dot(n,normalize(vec3(-.45,.75,-.5))));/* ribbed glass with a lamp behind it */float rb=vL.x*92.,w=fwidth(rb),rib=mix(.5+.5*cos(rb*6.2831853),.5,clamp(w*1.6,0.,1.)),hb=exp(-pow((vL.y-1.28)*2.6,2.))+.75*exp(-pow((vL.y-.30)*7.,2.));vec3 b=vec3(.03,.24,.32);c=b*(.10+.35*k)*(.7+.6*rib)+vec3(.75,.9,1.)*e*(.09+.5*pow(f,3.));c*=mix(.40,1.,uLit);c+=mix(vec3(.02,.27,.38),vec3(.20,.78,.92),hb*.8)*uLit*(.22+.78*hb)*(.72+.42*rib);}
+ else{float e=env(reflect(-v,n)),k=max(0.,dot(n,normalize(vec3(-.45,.75,-.5))));/* ribbed glass with a lamp behind it */float rb=vL.x*92.,w=fwidth(rb),rib=mix(.5+.5*cos(rb*6.2831853),.5,clamp(w*1.6,0.,1.)),hb=exp(-pow((vL.y-1.28)*2.6,2.))+.75*exp(-pow((vL.y-.30)*7.,2.));vec3 b=vec3(.03,.24,.32);c=b*(.10+.35*k)*(.7+.6*rib)+vec3(.75,.9,1.)*e*(.09+.5*pow(f,3.));c*=mix(.40,1.,uLit);c+=mix(vec3(.02,.27,.38),vec3(.20,.78,.92),hb*.8)*uLit*uPul*(.22+.78*hb)*(.72+.42*rib);}
  c+=uRc*uGlow*(up*exp(-vW.y*2.6)*.55+.05*exp(-vW.y*3.));
+ if(uRunA>0.){float q=0.;for(int i=0;i<4;i++){vec2 w=vL.xy-uRun[i].xy;q+=exp(-dot(w,w)*(i==0?420.:300.))*(1.-float(i)*.24);}c+=vec3(.80,.93,1.)*q*uRunA*(uMat>.5&&uMat<1.5?.35:1.5);}
  float d=vW.y*.86+vW.x*.5;c+=vec3(.9,.96,1.)*exp(-pow((d-uSw)*7.,2.))*.7*(.3+f);c+=vec3(.62,.86,1.)*exp(-(uCut-vW.y)*26.)*2.2*step(uCut,4.);
  o=vec4(c,1.);}`];
+"""
+
+EMBLEM_TURN_JS = r"""
+/* the emblem's turn. o: y the angle, v its speed, to where it stops, m how. go: turning. inn: you are in, on to the next front, it has to
+   be there within three seconds. Else it coasts to a stop, but never edge-on. Both sides are a front. True while it moves */
+const EMR = -.30, EMT = Math.PI * 2 / 13;
+const emNew = () => ({y: EMR, v: 0, to: null, m: ''});
+function emTurn(o, go, inn, dt) {
+  if (go) { o.m = ''; o.v += Math.max(-dt * .35, Math.min(dt * .35, EMT - o.v)); o.y += o.v * dt; return true; }
+  const m = inn ? 'in' : 'stop';
+  if (o.m !== m) {
+    o.m = m;
+    if (inn) o.to = EMR + Math.PI * Math.ceil((o.y - EMR - .002) / Math.PI);
+    else if (o.v <= .01) o.to = o.y;
+    else { o.to = o.y + .45; const q = (o.to % Math.PI + Math.PI) % Math.PI; if (q > 1.05 && q < 2.09) o.to += 2.09 - q; }
+  }
+  const d = o.to - o.y;
+  if (d < .003) { const was = o.v > 0 || d > 0; o.y = o.to; o.v = 0; return was; }
+  o.v = Math.min(o.v + dt * (inn ? 3 : .3), inn ? 2.4 : EMT, Math.max(.012, d * (inn ? 3.2 : 1.3)));
+  o.y += Math.min(d, o.v * dt);
+  return true;
+}
+if (typeof module !== 'undefined') module.exports = {EMR, EMT, emNew, emTurn};
 """
 
 EMBLEM_JS = r"""
 const EMK=1.86/103,EMP={wing:[[45,4],[86,58],[68,58],[45,30],[22,58],[4,58]],body:[[45,44],[70,78],[52,78],[45,68],[38,78],[20,78]],tail:(()=>{const L=[];for(let i=0;i<=10;i++)L.push([45+3.5*Math.cos(Math.PI+i/10*Math.PI),89+3.5*Math.sin(Math.PI+i/10*Math.PI)]);for(let i=0;i<=10;i++)L.push([45+3.5*Math.cos(i/10*Math.PI),103+3.5*Math.sin(i/10*Math.PI)]);return L})()};
 /* every edge moved inwards by d */
 function emIn(P,d){const n=P.length;return P.map((p,i)=>{const a=P[(i+n-1)%n],b=P[(i+1)%n],u=[p[0]-a[0],p[1]-a[1]],v=[b[0]-p[0],b[1]-p[1]],lu=Math.hypot(...u)||1,lv=Math.hypot(...v)||1,n1=[-u[1]/lu,u[0]/lu],n2=[-v[1]/lv,v[0]/lv],k=1+n1[0]*n2[0]+n1[1]*n2[1];return[p[0]+(n1[0]+n2[0])/k*d,p[1]+(n1[1]+n2[1])/k*d]})}
-function emBuild(){const M={0:[],1:[],2:[]},pt=(p,z)=>[(p[0]-45)*EMK,(106.5-p[1])*EMK+.13,z*EMK],tri=(m,...L)=>L.forEach(p=>M[m].push(...p));
- const wall=(m,A,za,B,zb)=>A.forEach((p,i)=>{const j=(i+1)%A.length,a=pt(p,za),b=pt(A[j],za),c=pt(B[i],zb),d=pt(B[j],zb);tri(m,a,b,d,a,d,c)}),cap=(m,P,z)=>{if(P.length===6)for(const q of[[0,1,2,3],[0,3,4,5]])tri(m,pt(P[q[0]],z),pt(P[q[1]],z),pt(P[q[2]],z),pt(P[q[0]],z),pt(P[q[2]],z),pt(P[q[3]],z));else for(let i=1;i<P.length-1;i++)tri(m,pt(P[0],z),pt(P[i],z),pt(P[i+1],z))};
- for(const k in EMP){const P=EMP[k],t=k==='tail';{const b=t?.8:1.7,I=emIn(P,b),z=-6;cap(0,I,6);wall(0,I,6,P,6-b);wall(0,P,6-b,P,z+b);wall(0,P,z+b,I,z);if(k==='body')cap(0,I,z);else{const r=emIn(P,t?1.5:3.9);wall(0,I,z,r,z);wall(2,r,z,r,z+1.5);cap(1,r,z+1.3)}}}
- /* the mast behind it and the plate on the floor */
- {const B=[[43,12],[47,12],[47,112],[43,112]];wall(2,B,6,B,10);cap(2,B,10);tri(2,pt(B[0],6),pt(B[1],6),pt(B[2],6),pt(B[0],6),pt(B[2],6),pt(B[3],6))}
- const ring=(r0,y0,r1,y1,m)=>{for(let i=0;i<48;i++){const a=i/24*Math.PI,b=(i+1)/24*Math.PI,q=(r,y,t)=>[Math.cos(t)*r,y,Math.sin(t)*r+.08];tri(m,q(r0,y0,a),q(r0,y0,b),q(r1,y1,b),q(r0,y0,a),q(r1,y1,b),q(r1,y1,a))}};ring(.40,.0,.40,.045,2);ring(.40,.045,.37,.07,0);ring(.37,.07,.12,.07,2);ring(.12,.07,.0,.07,2);
- return Object.entries(M).filter(e=>e[1].length).map(([m,L])=>[+m,K.mesh(new Float32Array(L),null,K.gl.TRIANGLES)])}
-/* standing on the pad. As A.em goes to 0 it is cut away from the top. */
-function emDraw(vp,C){const a=A.em||0;if(a<.004)return;K.em=K.em||emBuild();const gl=K.gl;gl.depthMask(true);K.use('emb',{uVP:vp,uM:M4.rigid(-.30,S.port?.98:1,[0,0,0]),uEye:C.e,uLit:A.emLit,uGlow:A.emRing,uRc:A.emCol,uSw:A.emSw,uCut:a>.997?9:-.15+a*2.35});for(const[m,q]of K.em){K.set({uMat:m});K.draw(q)}gl.depthMask(false)}
-/* S.em is what the page asks for, null on a server: {key, lit, ring, brk, fill, col, typ}. True while it moves */
-function emStep(dt){const e=S.em;let mv=false;const lin=(k,to,s)=>{const v=A[k];if(v==null){A[k]=to;mv=true}else if(v!==to){A[k]=Math.abs(to-v)<=dt/s?to:v+Math.sign(to-v)*dt/s;mv=true}};lin('em',e?1:0,1);if(e){lin('emLit',e.lit,1.6);lin('emRing',e.ring,1.2);lin('emBrk',e.brk,.5);lin('emFill',e.fill,.6);if(!A.emCol)A.emCol=e.col.slice();for(let i=0;i<3;i++){const d=e.col[i]-A.emCol[i];if(Math.abs(d)>.002){A.emCol[i]+=d*Math.min(1,dt*4);mv=true}}/* one pass of light when the state changes */if(A.emKey!==e.key){A.emKey=e.key;A.emSw=-1}}else lin('emBrk',0,.4);if(A.emSw==null)A.emSw=9;if(A.emSw<4){A.emSw+=dt*1.5;mv=true}
+function emBuild(){const M={0:[],1:[],2:[],f0:[],f2:[]},pt=(p,z)=>[(p[0]-45)*EMK,(106.5-p[1])*EMK+.13,z*EMK],tri=(m,...L)=>L.forEach(p=>M[m].push(...p));
+ const wall=(m,A,za,B,zb)=>A.forEach((p,i)=>{const j=(i+1)%A.length,a=pt(p,za),b=pt(A[j],za),c=pt(B[i],zb),d=pt(B[j],zb);tri(m,a,b,d,a,d,c)}),cap=(m,P,z)=>{if(P.length===4)tri(m,pt(P[0],z),pt(P[1],z),pt(P[2],z),pt(P[0],z),pt(P[2],z),pt(P[3],z));else if(P.length===6)for(const q of[[0,1,2,3],[0,3,4,5]])tri(m,pt(P[q[0]],z),pt(P[q[1]],z),pt(P[q[2]],z),pt(P[q[0]],z),pt(P[q[2]],z),pt(P[q[3]],z));else for(let i=1;i<P.length-1;i++)tri(m,pt(P[0],z),pt(P[i],z),pt(P[i+1],z))};
+ /* a glass seam runs round the rim, so it is lit edge-on too */
+ for(const k in EMP){const P=EMP[k],t=k==='tail',b=t?.8:1.7,I=emIn(P,b),Q=emIn(P,.35);if(k==='body')wall(0,P,6-b,P,b-6);else{wall(0,P,6-b,P,1);wall(2,P,1,Q,.75);wall(1,Q,.75,Q,-.75);wall(2,Q,-.75,P,-1);wall(0,P,-1,P,b-6)}
+  for(const s of[-1,1]){const z=6*s;wall(0,P,z-b*s,I,z);if(k==='body')cap(0,I,z);else{const r=emIn(P,t?1.5:3.9);wall(0,I,z,r,z);wall(2,r,z,r,z-1.5*s);cap(1,r,z-1.3*s)}}}
+ /* the mast between the pieces, and the foot. The foot does not turn */
+ for(const[a,b]of[[20,70],[56,92],[100,113]]){const B=[[43.4,a],[46.6,a],[46.6,b],[43.4,b]];wall(2,B,-2.2,B,2.2);cap(2,B,2.2);cap(2,B,-2.2)}
+ const ring=(r0,y0,r1,y1,m)=>{for(let i=0;i<48;i++){const a=i/24*Math.PI,b=(i+1)/24*Math.PI,q=(r,y,t)=>[Math.cos(t)*r,y,Math.sin(t)*r];tri(m,q(r0,y0,a),q(r0,y0,b),q(r1,y1,b),q(r0,y0,a),q(r1,y1,b),q(r1,y1,a))}};ring(.40,.0,.40,.045,'f2');ring(.40,.045,.37,.07,'f0');ring(.37,.07,.14,.07,'f2');ring(.14,.07,.12,.10,'f0');ring(.12,.10,.0,.10,'f2');
+ return Object.entries(M).filter(e=>e[1].length).map(([m,L])=>[m[0]==='f',+m.replace('f',''),K.mesh(new Float32Array(L),null,K.gl.TRIANGLES)])}
+/* a point on the outline of the wing, u 0 to 1 once round */
+const EMO=(()=>{const P=EMP.wing,L=[];let s=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]);L.push([s,l,a,b]);s+=l}return{L,s}})();
+function emAt(u){const s=(u%1+1)%1*EMO.s,q=EMO.L.find(x=>s<=x[0]+x[1])||EMO.L[0],k=(s-q[0])/q[1];return[(q[2][0]+(q[3][0]-q[2][0])*k-45)*EMK,(106.5-q[2][1]-(q[3][1]-q[2][1])*k)*EMK+.13,0]}
+/* standing on the pad. As A.em goes to 0 it is cut away from the top */
+function emDraw(vp,C){const a=A.em||0;if(a<.004)return;K.em=K.em||emBuild();const gl=K.gl,u=A.emU,on=u>=0,run=[],z=S.port?.98:1,T=M4.rigid(A.emT.y,z,[0,0,0]),F=M4.rigid(0,z,[0,0,0]);for(let i=0;i<4;i++)run.push(...(on?emAt(u-i*.022):[9,9,9]));gl.depthMask(true);
+ K.use('emb',{uVP:vp,uEye:C.e,uLit:A.emLit,uGlow:A.emRing,uRc:A.emCol,uSw:A.emSw,uCut:a>.997?9:-.15+a*2.35,uPul:1+A.emPu,uRun:new Float32Array(run),uRunA:on?Math.min(1,u*6)*Math.min(1,(1-u)*5):0});
+ for(const[f,m,q]of K.em){K.set({uM:f?F:T,uMat:m});K.draw(q)}gl.depthMask(false)}
+/* S.em is what the page asks for, null on a server: {key, lit, ring, brk, fill, col, typ, move}. True while something moves */
+function emStep(dt){const e=S.em;let mv=false;const lin=(k,to,s)=>{const v=A[k];if(v==null){A[k]=to;mv=true}else if(v!==to){A[k]=Math.abs(to-v)<=dt/s?to:v+Math.sign(to-v)*dt/s;mv=true}};lin('em',e?1:0,1);if(e){lin('emLit',e.lit,1.6);lin('emRing',e.ring,1.2);lin('emBrk',e.brk,.5);lin('emFill',e.fill,.6);if(!A.emCol)A.emCol=e.col.slice();for(let i=0;i<3;i++){const d=e.col[i]-A.emCol[i];if(Math.abs(d)>.002){A.emCol[i]+=d*Math.min(1,dt*4);mv=true}}/* one pass of light when the state changes */if(A.emKey!==e.key){A.emKey=e.key;A.emSw=-1}}else lin('emBrk',0,.4);
+ {if(!A.emT){A.emT=emNew();A.emC=A.emAm=A.emJ=0}const go=!!(e&&e.move),J=go&&e.key==='join',ea=(k,to,r)=>{const d=to-A[k];if(!d)return;mv=true;A[k]=Math.abs(d)<.002?to:A[k]+d*(1-Math.exp(-dt*r))};ea('emAm',go?1:0,1.2);ea('emJ',J?1:0,1.4);
+  if(A.em>0){if(emTurn(A.emT,go,!e||e.key==='in',dt))mv=true}else{A.emT=emNew();A.emAm=A.emJ=0}
+  if(A.emAm>0){A.emC+=dt;mv=true}
+  /* the glass breathes, quicker while joining. Then a light also runs along the edge, and one round the ring ahead of the fill */
+  A.emPu=A.emAm*((1-A.emJ)*.24*Math.sin(A.emC*Math.PI/2)+A.emJ*.36*Math.sin(A.emC*Math.PI));const q=A.emC%2.7/1.5;A.emU=A.emJ>.5&&q<1?q:-1;A.emRun=A.emJ>.02&&e&&e.fill<1?A.emC%1.8/1.8:-1}
+ if(A.emSw==null)A.emSw=9;if(A.emSw<4){A.emSw+=dt*1.5;mv=true}
  /* the ship or the figure comes once the emblem is gone */if(e||A.em>.1)A.emHold=1;else if(A.emHold){A.emHold=0;A.bld=0;if(MESHES[A.k])A.boot=0;mv=true}return mv}
 """
 

@@ -10,6 +10,9 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_live_files as F  # noqa: E402
 import sc_slate  # noqa: E402
+import sc_slate_k2  # noqa: E402
+import sc_slate_snd  # noqa: E402
+import sc_slate_emblem as E  # noqa: E402
 import sc_slate_off as O  # noqa: E402
 
 NODE = shutil.which("node")
@@ -68,6 +71,10 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(late["col"], self.ring("{st:'lost'}")["col"])
         self.assertNotEqual(white["col"], late["col"])
 
+    def test_what_moves(self):
+        got = self.js("['closed','nodata','menu','join','in','lost','csr'].map(st=>offRing({st,load:null},5).move)")
+        self.assertEqual(got, [False, False, True, True, False, False, False])
+
     def test_ring_without_known_times(self):
         f = self.js("[1,10,30,90,600].map(s=>offRing({st:'join',load:null},s))")
         self.assertEqual([x["fill"] for x in f], sorted(x["fill"] for x in f))
@@ -95,10 +102,57 @@ J=offSample(J,{shard:'pub_x_1_2',age:1},N('pub_x_1_2',90,null),400);return [a,b,
 
 
 @unittest.skipUnless(NODE, "node not installed")
+class TurnTests(unittest.TestCase):
+    """the emblem turns, coasts to a stop or glides to the front"""
+
+    def js(self, body):
+        r = subprocess.run([NODE, "-e", "const module={exports:{}};" + E.EMBLEM_TURN_JS + """const run=(o,go,inn,s,f)=>{let n=0;for(let i=0;i<s*30;i++){const y=o.y,v=o.v;if(emTurn(o,go,inn,1/30))n=i+1;f&&f(o,y,v)}return n/30},
+mod=y=>((y-EMR)%Math.PI+Math.PI)%Math.PI,off=y=>Math.min(mod(y),Math.PI-mod(y));process.stdout.write(JSON.stringify((()=>{""" + body + "})()))"],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        return json.loads(r.stdout)
+
+    def test_once_round_in_13_seconds(self):
+        got = self.js("const o=emNew();run(o,true,false,3);const y=o.y;run(o,true,false,13);return o.y-y")
+        self.assertAlmostEqual(got, 6.2832, 2)
+
+    def test_still_from_the_start(self):
+        self.assertEqual(self.js("const o=emNew();const n=run(o,false,false,2);return [n,o.y===EMR]"), [0, True])
+
+    def test_from_any_angle_to_the_front_in_time_and_without_a_jump(self):
+        got = self.js("""let worst=0,slow=0,jump=0,back=0;for(let a=0;a<26;a++){const o=emNew();run(o,true,false,3+a/2);const t=run(o,false,true,3,(o,y)=>{jump=Math.max(jump,o.y-y);back=Math.min(back,o.y-y)});
+worst=Math.max(worst,off(o.y));slow=Math.max(slow,t)}return [worst,slow,jump,back]""")
+        self.assertLess(got[0], 1e-6)
+        self.assertLess(got[1], 3)
+        self.assertLess(got[2], 2.5 / 30)
+        self.assertGreaterEqual(got[3], 0)
+
+    def test_a_lost_connection_lets_it_coast_but_not_edge_on(self):
+        got = self.js("""let slow=0,edge=9,fast=0;for(let a=0;a<26;a++){const o=emNew();run(o,true,false,3+a/2);const v0=o.v,t=run(o,false,false,9,o=>{fast=Math.max(fast,o.v-v0)});
+slow=Math.max(slow,t);edge=Math.min(edge,Math.abs((((o.y%Math.PI)+Math.PI)%Math.PI)-Math.PI/2));const y=o.y;run(o,false,false,5);if(o.y!==y)return 'moves'}return [slow,edge,fast]""")
+        self.assertLess(got[0], 6)
+        self.assertGreater(got[1], .5)
+        self.assertLessEqual(got[2], 1e-9)
+
+    def test_goes_on_after_a_stop(self):
+        self.assertTrue(self.js("const o=emNew();run(o,true,false,4);run(o,false,false,8);const y=o.y;run(o,true,false,2);return o.y>y+.3"))
+
+
+@unittest.skipUnless(NODE, "node not installed")
 class LinkTests(unittest.TestCase):
+    def test_no_alarms_until_you_are_in(self):
+        J = sc_slate.SLATE_JS
+        src = re.search(r"let OFFEND=0;.*?\n", J).group(0) + re.search(r"const CSRL=.*?\n.*?\n", J).group(0)
+        code = "let N=1000,MODEL={};Date.now=()=>N;" + src + """const o=[],go=(p,dt)=>{N+=dt;MODEL={off:offLink(p)};o.push(offQuiet())};
+go({off:null},0);go({off:{st:'menu',age:1}},100);go({off:{st:'join',age:1}},100);go({off:null},100);go({off:null},2900);go({off:null},200);go({off:null},100);process.stdout.write(JSON.stringify(o))"""
+        r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, timeout=60)
+        self.assertEqual(json.loads(r.stdout or "0"), [False, True, True, True, True, False, False], r.stderr[-300:])
+        for js in (sc_slate_k2.K2_JS, sc_slate_snd.SND_JS, sc_slate.SLATE_VITALS_JS):
+            self.assertIn("offQuiet()", js)
+
     def test_csr_gone(self):
         src = re.search(r"const CSRL=.*?\n.*?\n", sc_slate.SLATE_JS).group(0)
-        code = "let N=1000;Date.now=()=>N;" + src + """const o=[],s=x=>o.push(x&&[x.st,x.age]);s(offLink({off:null}));N+=5000;s(offLink(null));N+=6000;s(offLink(null));
+        code = "let N=1000,OFFEND=0;Date.now=()=>N;" + src + """const o=[],s=x=>o.push(x&&[x.st,x.age]);s(offLink({off:null}));N+=5000;s(offLink(null));N+=6000;s(offLink(null));
 N+=1000;s(offLink({off:{st:'menu',age:4,last:{a:1}}}));N+=3000;s(offLink(null));N+=9000;const x=offLink(null);s(x);process.stdout.write(JSON.stringify([o,x.last]))"""
         r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, timeout=60)
         self.assertEqual(json.loads(r.stdout or "0"), [[None, None, ["csr", 11], ["menu", 4], ["menu", 4], ["csr", 12]], {"a": 1}], r.stderr[-300:])
@@ -115,7 +169,8 @@ class PageTests(unittest.TestCase):
     def test_emblem_is_in_the_scene(self):
         txt = F.built()["/live/scene.js"][1]
         self.assertNotIn("__EMBLEM", txt)
-        for part in ("SH.emb=", "function emBuild(", "emStep(dt)", "emDraw(vp,C)"):
+        self.assertNotIn("module.exports = {EMR", txt)
+        for part in ("SH.emb=", "function emBuild(", "function emTurn(", "emStep(dt)", "emDraw(vp,C)"):
             self.assertIn(part, txt)
 
     def test_the_keys_are_gone_off_a_server(self):

@@ -42,7 +42,7 @@ def _places_version():
 
 def _scene():
     s, e = sc_slate_scene.SCENE_JS.replace("__SPIN__", sc_slate_scene.SPIN_JS), sc_slate_emblem
-    s = s.replace("__EMBLEM_SH__", e.EMBLEM_SH_JS).replace("__EMBLEM__", e.EMBLEM_JS)
+    s = s.replace("__EMBLEM_SH__", e.EMBLEM_SH_JS).replace("__EMBLEM__", e.EMBLEM_TURN_JS.replace("if (typeof module !== 'undefined') module.exports = {EMR, EMT, emNew, emTurn};\n", "") + e.EMBLEM_JS)
     js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
     return s.replace("(()=>{\n", "(()=>{\nconst BOD=" + js(bodies()) + ",PLC={},PLV=" + js(_places_version()) + ";\n" + sc_bodies.BODY_JS, 1)
 
