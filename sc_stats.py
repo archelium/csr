@@ -3795,6 +3795,11 @@ def _bp_match(name, cls):
     return None
 
 
+def _bp_shown(name):
+    """The game leaves out a space in some names: "Stoic Suppressor3"."""
+    return re.sub(r"(?<=[a-z]{3})(?=\d$)", " ", name.replace("\xa0", " ").strip())
+
+
 def blueprint_info(name):
     """(display name, category, kind, catalogue key, class, alias) for a blueprint as the
     HUD announced it. The display name is the catalogue's — the game's own English,
@@ -3809,7 +3814,7 @@ def blueprint_info(name):
     if rec:
         cls = rec["c"]
     display = (rec["n"] if rec else None) or ((ITEMS.idx or {}).get(cls) if cls else None) or name
-    display = display.replace("\xa0", " ").strip()
+    display = _bp_shown(display)
     cat, kind = _bp_classify(cls, name)
     alias = name if _bp_norm(name) != _bp_norm(display) else ""
     out = (display, cat, kind, (rec or {}).get("k") or "", cls, alias)
@@ -4016,7 +4021,7 @@ def _bp_catalog_payload():
         for dbg, chance, title in (r.get("u") or []):
             i = idx.get((dbg or "").lower())
             un.append([i if i is not None else title, chance])
-        rows.append([r["k"], r["n"], r["c"], cat, kind, 1 if r["d"] else 0, r["m"], un])
+        rows.append([r["k"], _bp_shown(r["n"]), r["c"], cat, kind, 1 if r["d"] else 0, r["m"], un])
     # per blueprint, from the item catalogue: [class, grade, maker]
     meta = {}
     if ITEMS.ok:
@@ -8130,6 +8135,7 @@ def render_html(data):
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
+            .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
             .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS)
             .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
@@ -9025,10 +9031,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* app shell: sidebar + main */
   .app{display:flex;min-height:100vh}
   /* the logo doubles as a home button — resets channel/account/patch to defaults */
-  .brand-mark{width:28px;height:34px;flex:none;filter:drop-shadow(0 0 6px rgba(91,209,230,.35))}
-  .brand-mark .c1{fill:var(--cyan)}
-  .brand-mark .c2{fill:currentColor;opacity:.82}
-  .brand-mark .c3{stroke:var(--cyan);stroke-width:3;stroke-linecap:round}
   .csr-ic{width:1em;height:1em}
   /* inline HUD icons that replaced emoji across tiles, titles, callouts & buttons */
     .kpi .v .csr-ic{width:23px;height:23px;color:var(--cyan);vertical-align:-2px;margin-right:8px;stroke-width:1.6}
@@ -9120,7 +9122,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .about-ver{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.04em;margin-top:3px}
   .about-body p{color:var(--muted);font-size:12.8px;line-height:1.65;margin:9px 0}
   .about-body b{color:var(--txt);font-weight:var(--w-strong)}
-  .ab-k{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-right:4px}
   .ab-sec{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;
     color:var(--cyan);margin:18px 0 2px}
   .ab-warranty{font-size:11.5px;color:var(--dim);border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
@@ -9310,7 +9311,6 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
   --hover-tint:rgba(23,35,47,.05); --soft:rgba(23,35,47,.04); }
 
 /* ---- sidebar: floating glass rail ---- */
-.brand-mark{width:30px;height:37px}
 
 /* the bar and the cards share one fluid width and the same side padding, so their
    edges line up at any window size */
@@ -9780,7 +9780,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
     <h3>Online Data</h3>
     <div class="onlinebar">
       <div>
-        <div class="ol-s">Ship and weapon art, manufacturer logos, your RSI profile and orgs, plus the ship,
+        <div class="ol-s">Weapon and place art, your RSI profile and orgs, plus the ship,
           item, mission and blueprint catalogues. Update after a patch or when art is missing.
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
@@ -9873,17 +9873,13 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 
 <div class="modal-back" id="aboutModal">
   <div class="modal about">
-    <div class="about-head">
-      <svg class="brand-mark" style="width:34px;height:41px" viewBox="0 0 90 110" fill="none">
-        <polygon class="c1" points="45,4 86,58 68,58 45,30 22,58 4,58"/>
-        <polygon class="c2" points="45,44 70,78 52,78 45,68 38,78 20,78"/>
-        <line class="c3" x1="45" y1="90" x2="45" y2="104"/></svg>
-      <div><div class="about-name">CSR — Citizen Service Record</div>
-        <div class="about-ver">Version __CSR_VERSION__ · a Star Citizen career dashboard</div></div>
+    <div class="about-head"><!--__LOGO__-->
+      <div><div class="about-name">CSR, Citizen Service Record</div>
+        <div class="about-ver">Version __CSR_VERSION__</div></div>
     </div>
     <div class="about-body">
-      <p><span class="ab-k">Made by</span> <b>archelium</b> · <a class="lk" href="https://archelium.com" target="_blank" rel="noopener">archelium.com</a><br>
-         <span class="ab-k">Contact</span> <a class="lk" href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></p>
+      <p>Made by <b>archelium</b>, <a class="lk" href="https://archelium.com" target="_blank" rel="noopener">archelium.com</a><br>
+         Contact <a class="lk" href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></p>
 
       <div class="ab-sec">Disclaimer</div>
       <p>CSR is an <b>unofficial, fan-made tool</b>. It is <b>not affiliated with, endorsed, sponsored, or approved by
@@ -9892,23 +9888,22 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
          belong to their respective owners and are shown here for informational, non-commercial use.</p>
 
       <div class="ab-sec">Privacy</div>
-      <p>CSR runs <b>entirely on your computer</b>. It reads only your local Star Citizen log files and your public RSI
-         profile. There is <b>no analytics, no tracking, and none of your data is sent anywhere</b>. Ship/weapon artwork
-         and your public profile are fetched from official sources only while the dashboard is being built.</p>
+      <p>CSR runs <b>on your computer</b>. It reads your Star Citizen logs and your public RSI profile.
+         <b>No analytics, no tracking, none of your data is sent anywhere</b>. Your profile, pictures, 3D models and new
+         versions are downloaded.</p>
 
-      <div class="ab-sec">Data sources</div>
-      <p>Ships &amp; art — RSI Ship Matrix. Item names &amp; pictures — Star Citizen Wiki. Icons for items the wiki has
-         no picture of — <a class="lk" href="https://xparrow-lite.pages.dev" target="_blank" rel="noopener">xparrow-lite</a>.
-         Profile &amp; orgs — your public RSI pages. Fonts — Chakra Petch &amp; Share Tech Mono (Google Fonts, OFL).</p>
+      <div class="ab-sec">Data Sources</div>
+      <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files, the RSI Ship Matrix, the
+         Star Citizen Wiki and <a class="lk" href="https://xparrow-lite.pages.dev" target="_blank" rel="noopener">xparrow-lite</a>.
+         Profile and orgs: your public RSI pages.</p>
 
-      <div class="ab-sec">Found a bug or have feedback?</div>
-      <p>Reports genuinely help — the button below opens your email app with a short template (and the version
-         pre-filled). Nothing is sent automatically.</p>
+      <div class="ab-sec">Bugs and Feedback</div>
+      <p>The button below opens your email app with a short template. Nothing is sent by itself.</p>
 
-      <p class="ab-warranty">Provided “as is”, without warranty of any kind. Some figures are inferred from log text and
-         may be approximate — see the notes on each section.</p>
+      <p class="ab-warranty">Provided “as is”, without warranty of any kind. Some figures are read from log text and
+         may be approximate.</p>
     </div>
-    <div class="mactions"><button class="mbtn ghost" id="bugBtn">📮 Report a bug</button>
+    <div class="mactions"><button class="mbtn ghost" id="bugBtn">Report a Bug</button>
       <button class="mbtn go" id="aboutClose">Close</button></div>
   </div>
 </div>
@@ -10647,7 +10642,7 @@ function secFlight(v){
       ])+
       cardHTML('Ship Size Mix','sessions by hull size','sizeChart')+
       `<div class="grid2" style="margin-top:16px">`+
-      barsCard('Most-Flown Ships', v.ships_rank==='time' ? `hours aboard${v.ships_since?' since '+v.ships_since:''} · sessions · take-offs · seat · first / last` : 'sessions flown · take-offs · aboard · seat · first / last','shipBars')+
+      barsCard('Most-Flown Ships', v.ships_rank==='time' ? `hours aboard${v.ships_since?' since '+v.ships_since:''} · sessions · seat · first / last` : 'sessions flown · aboard · seat · first / last','shipBars')+
       barsCard('Roles Flown','sessions by ship role','roleBars')+`</div>`
     )+
     group(2,'satellite','Travel &amp; Navigation','Where you went — quantum travel and the systems you visited',

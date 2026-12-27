@@ -135,6 +135,15 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Added
+- **New look.** Steel and copper, softer text, a light theme to match. The menu, Settings, alerts and updates are in
+  it already. Missions, Flight & Travel, Combat, Economy, Activity and the pages under More follow.
+- **What's Next.** Your next blueprint and its contract, the missions you accepted with their stops, the rep you need.
+- **Reputation.** Every faction with your standing, what each standing opens, the contracts that pay most. Enter your
+  real rep and CSR counts from there.
+- **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
+- **Blueprints redone.** Track a blueprint and see its path. A contract gives 1 to 3 new blueprints per run.
+
 ### Changed
 - **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
   **Settings > Online Data > Download All** gets everything at once, about 100 MB. The switch beside it turns downloads off.
@@ -144,6 +153,8 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   Contractor needs 750 rep now instead of 2,200. The ranks you earned from 4.8 to 4.10 carry over to them.
 
 ### Fixed
+- **Take-offs** counted every time you took the pilot seat. They come from real flights now, since November 2026.
+- **"Standing Floors" are called Minimum Rep.**
 - **Hermes and 135c had the wrong 3D model.** The Hermes was only an engine, the 135c a 300i.
 
 ## [2.0.0-beta.29] — 2026-12-27

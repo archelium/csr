@@ -163,6 +163,11 @@ class Markup(unittest.TestCase):
     def test_blueprints_are_never_guaranteed(self):
         self.assertNotIn("guaranteed", (self.PAGE + sc_stats.HTML_TEMPLATE).lower())
 
+    def test_counted_rep_is_called_minimum_rep(self):
+        for word in ("at least", "at most", "floors"):
+            self.assertNotIn(word, re.sub(r"//.*", "", sc_csr_pages.PAGES_JS).lower())
+        self.assertIn("Minimum Rep", sc_csr_pages.PAGES_JS)
+
     def test_every_picture_goes_through_the_helper(self):
         self.assertEqual(self.PAGE.count("/api/pic"), 1 + 1)      # picSrc() and the comment above it
 
