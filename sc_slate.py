@@ -2533,7 +2533,7 @@ if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BOD
 
 
 def slate_html():
-    """The whole page. /*__FONTS__*/ is filled in by sc_stats.LIVE_HTML. MAIN itself comes from /live/main.js and /live/scene.js."""
+    """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
     css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
                                            + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + steel.STEEL_CSS)
@@ -2547,6 +2547,6 @@ def slate_html():
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#050607">'
-            '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>/*__FONTS__*/' + css + '</style></head><body>'
+            '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>' + css + '</style></head><body>'
             + '\n'.join(ln.strip() for ln in SLATE_BODY.replace('<!--LOGO-->', steel.LOGO).splitlines() if ln.strip()) + '<script>'
             + sc_slate_k2.packed(steel.recolor(model + page) + 'const M3_URLS=' + json.dumps(sc_live_files.urls()) + ';\n' + steel.STEEL_JS) + '</script></body></html>')

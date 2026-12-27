@@ -109,22 +109,5 @@ class GameMakerTests(unittest.TestCase):
             self.assertEqual(sc_names.weapon_maker_name("behr"), "Behring")
 
 
-class WikiSearchTests(unittest.TestCase):
-    def test_model_plus_type_word(self):
-        self.assertEqual(sc_names.pick_search_title("Model-K2", ["Model-K2 DMR"]), "Model-K2 DMR")
-
-    def test_skips_other_pages(self):
-        titles = ["Model-K", "Model-K2 (disambiguation)", "Arclight Model-K2 Pistol", "Model-K2 DMR"]
-        self.assertEqual(sc_names.pick_search_title("Model-K2", titles), "Model-K2 DMR")
-        self.assertIsNone(sc_names.pick_search_title("Model-K2", ["Model-K22 Rifle"]))
-
-    def test_gun_page_falls_back_to_the_search(self):
-        with mock.patch.object(sc_names, "wiki_weapon_image", return_value=None), \
-                mock.patch.object(sc_names, "wiki_search_title", return_value="Model-K2 DMR") as s, \
-                mock.patch.object(sc_names, "wiki_gun_image", return_value="k2.jpg"):
-            self.assertEqual(sc_stats._gun_page_img("Model-K2 Rifle"), "k2.jpg")
-        s.assert_called_once_with("Model-K2")
-
-
 if __name__ == "__main__":
     unittest.main()

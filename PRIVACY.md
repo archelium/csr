@@ -33,12 +33,10 @@ has no account, login, server, database, analytics, or telemetry.
 ## What CSR sends over the internet
 Only to fetch **public game data and artwork** so names and images look right.
 While it is **building the dashboard**, CSR contacts:
-- **robertsspaceindustries.com** — the RSI Ship Matrix (ship names/art) and your
+- **robertsspaceindustries.com** — the RSI Ship Matrix (ship names) and your
   **public** RSI Citizen profile & organizations page (the same info anyone can
   see by visiting your public profile).
-- **api.star-citizen.wiki** / **starcitizen.tools** — item names and weapon images.
-- **xparrow-lite.pages.dev** — the list of item icons it hosts. Only on *Update now*,
-  since CSR ships with a copy.
+- **api.star-citizen.wiki** / **starcitizen.tools** — item, mission and blueprint data.
 - **api.github.com** — the list of CSR releases, once every 6 hours while CSR runs, to show
   when a new version or beta is out. GitHub sees your IP address and the name "CSR-update-check".
   Nothing about you is sent.
@@ -48,14 +46,9 @@ While it is **building the dashboard**, CSR contacts:
 - **github.com** / **release-assets.githubusercontent.com** — 3D models and pictures, the first time Kestrel or a page needs
   one. GitHub sees your IP address and which part of a file is loaded, for example a ship model. **Settings > Online Data >
   Download when needed** turns it off. What's already on your PC keeps working.
-- **fonts.googleapis.com / fonts.gstatic.com** — the display fonts (fetched once,
-  then cached locally; the generated page embeds them and needs no further access).
 
-While you **view the dashboard**, your browser loads ship, gun, item and place pictures
-straight from **media.robertsspaceindustries.com**, **media.starcitizen.tools** and, for
-a few items, **cstone.space** and **xparrow-lite.pages.dev**. These are plain image requests. Like any web image, those
-sites see your IP address. Nothing about you or your stats is in them. Offline, the page
-shows icons in place of pictures.
+While you **view the dashboard**, its pictures come from CSR on your PC. Offline, the page
+shows silhouettes for the ones not downloaded yet.
 
 CSR sends **no personal data, no telemetry, and no usage information** to anyone.
 Game telemetry recordings stay on your PC.

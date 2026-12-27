@@ -81,7 +81,7 @@ class ScanTests(unittest.TestCase):
                                                               "_missions_payload", "cstep")]
         quiet += [(sc_stats.sc_tlm_stats, "load_index", lambda *x: {}),
                   (sc_stats.sc_tlm_stats, "attach", lambda sessions, idx: (sessions, []))]
-        with mock.patch.object(sc_stats, "_SURFACE", {}), mock.patch.object(sc_stats, "XP", mock.Mock()):
+        with mock.patch.object(sc_stats, "_SURFACE", {}):
             for t, n, v in quiet:
                 p = mock.patch.object(t, n, v)
                 p.start()

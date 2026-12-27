@@ -115,9 +115,6 @@ class PageTests(unittest.TestCase):
     def test_no_mock_hooks(self):
         self.assertNotIn("(mock)", self.html.lower())
 
-    def test_fonts_placeholder(self):
-        self.assertIn("/*__FONTS__*/", self.html)
-
     def test_polls_live_and_ship(self):
         self.assertIn("/api/telemetry/live", self.html)
         self.assertIn("/api/telemetry/ship?c=", self.html)
@@ -145,10 +142,8 @@ class PlaceInTests(unittest.TestCase):
 class SwitchOverTests(unittest.TestCase):
     def test_live_html_is_the_slate(self):
         import sc_stats
-        with unittest.mock.patch.object(sc_stats.sc_names, "fetch_google_fonts_embed", lambda *a, **k: "/*fonts*/"):
-            h = sc_stats.LIVE_HTML()
+        h = sc_stats.LIVE_HTML()
         self.assertIn("KESTREL", h)
-        self.assertIn("/*fonts*/", h)
         self.assertNotIn("/*__FONTS__*/", h)
         self.assertNotIn("<title>CSR · Live</title>", h)
 

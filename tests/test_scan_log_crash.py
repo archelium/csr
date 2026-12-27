@@ -97,8 +97,7 @@ class ScanLogCrashTests(unittest.TestCase):
 class EmbeddedDataTests(unittest.TestCase):
     def test_log_text_cannot_close_the_script(self):
         data = {"err": "</script><img src=x onerror=alert(1)>"}
-        with mock.patch.object(sc_stats.sc_names, "fetch_google_fonts_embed", return_value=""):
-            html = sc_stats.render_html(data)
+        html = sc_stats.render_html(data)
         line = next(ln for ln in html.splitlines() if ln.startswith("const DATA = "))
         self.assertNotIn("</", line)
         payload = line[len("const DATA = "):].rstrip(";")
