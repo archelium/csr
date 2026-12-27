@@ -201,18 +201,6 @@ function k2SpeedF(v, scm, bst, nav) {
   if (v <= bst) return .35 + .25 * (v - scm) / Math.max(1, bst - scm);
   return Math.min(1, .6 + .4 * (v - bst) / Math.max(1, nav - bst));
 }
-/* climb text: signed, one decimal under 9.5, whole above 10.5, the step in between keeps the last form */
-function k2Vsi(v, prevDec) {
-  if (v == null || isNaN(v)) return '—';
-  const a = Math.abs(v);
-  if (a < .5) return '0';
-  const dec = a < 9.5 || (a < 10.5 && prevDec);
-  return (v > 0 ? '+' : '−') + (dec ? a.toFixed(1) : String(Math.round(a)));
-}
-/* ground ladder: marker 0..1 of the 0-500 m scale, null over 500 or without radar height */
-/* hull wear tier for the model: 0 none, 1 under 75, 2 under 50, 3 under 25 */
-function k2Wear(h) { return h == null ? 0 : h < 25 ? 3 : h < 50 ? 2 : h < 75 ? 1 : 0 }
-function k2Gun(w) { return !w ? null : !w[2] ? 'down' : !w[3] ? 'wait' : 'ready' }
 /* ---- downed, dead, respawn ----
    in: {now (s), live, vit (actor vitals block sent), hp (null when not sent), down, dead, resp (new events this step)}
    st: ok, down, dead, resp. A dropped stream or missing vitals changes nothing. Health 0 counts only after
@@ -270,8 +258,6 @@ function k2Lost(before, after) {
    The game sends no pitch or roll. The ladder shows the flight path angle: asin(climb / speed). */
 const hzOk = v => typeof v === 'number' && isFinite(v);
 function hzFpa(speed, vsi, min) { return hzOk(speed) && hzOk(vsi) && speed >= (min || 5) ? Math.asin(Math.max(-1, Math.min(1, vsi / speed))) * 180 / Math.PI : null }
-/* the flight path marker sits at cy, the horizon is the climb angle below it: pd px per degree, held inside +-60 */
-function hzLadderY(fpa, cy, pd) { return cy + Math.max(-60, Math.min(60, hzOk(fpa) ? fpa : 0)) * pd }
 /* quantum speed. The game sends none, only the distance left (about 20 a second). S: {b: [[t, m]], top, st, c, cs, t0}.
    m/s over the last 1.2 s. The stage compares the two halves of the last 4 s, the distance stutters too much for less, and
    a new one has to hold for a second. A jump always starts by speeding up. */
@@ -303,8 +289,6 @@ function k2QtText(v) { return v == null ? null : v >= 1e6 ? [v >= 1e7 ? String(M
 function k2RideTop(cls) { return /^DRAK_Dragonfly/.test(cls || '') ? 89 : null; }
 /* seconds to the ground while sinking faster than 1 m/s, null otherwise or past 99 s */
 function hzTTG(gnd, vsi) { if (!hzOk(gnd) || !hzOk(vsi) || vsi > -1) return null; const t = Math.max(0, gnd) / -vsi; return t > 99 ? null : t }
-/* height tape: 5 m steps under 60 m GND, 10 m to 500 m GND, 100 m on SEA */
-function hzTape(h, gnd) { return gnd ? (h < 60 ? {step: 5, major: 25, ppx: 14} : {step: 10, major: 50, ppx: 10}) : {step: 100, major: 500, ppx: 12} }
 /* what the card shows: none (no flight data), veh, space (also during a jump, no speed is sent then), land (gear down under 50 m GND), ground (radar height), sea */
 function hzMode(f, vk) {
   if (f && (f.quantum || {}).state === 'traveling') return 'space';
@@ -327,7 +311,7 @@ function hzBike(st, f, now) {
   return st.m;
 }
 if (typeof module !== 'undefined') module.exports = {k2Broke, k2Side, hzBike, k2Life, k2Lost, k2GearSlot, K2_RULES, K2_PRIO, k2Level, k2Context, k2Step, k2Dismiss, k2Rate, k2Left,
-  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2Vsi, k2QtSpeed, k2QtText, k2RideTop, k2Wear, k2Gun, hzFpa, hzLadderY, hzTTG, hzTape, hzMode};
+  k2Eta, k2CardText, k2Sys, K2_GROUPS, k2SpeedF, k2QtSpeed, k2QtText, k2RideTop, hzFpa, hzTTG, hzMode};
 """
 
 K2_SPRITE = (
@@ -401,19 +385,22 @@ K2_CSS = r"""
 #k2netpop .g b.warn{color:#ffb347}#k2netpop .g b.bad{color:#ff5468}#k2netpop small{font-size:10px;color:var(--mute)}#k2netpop .srv{margin-top:8px;font-size:10px;color:var(--mute);letter-spacing:.06em;line-height:1.5;word-break:break-all}
 #app .k2 svg.ic{width:14px!important;height:14px!important;flex:none}
 @media (prefers-reduced-motion:reduce){.k2chip.in{animation:none}}
+
+.k2figs>canvas{position:absolute;inset:0;width:100%;height:100%}
+.k2figs{position:relative}#dollFig.k2figs{align-self:stretch;min-height:360px;height:100%;width:100%}#dollFig.k2figs>*:not(canvas){display:none!important}.k2figs::before{content:"";position:absolute;left:15%;right:15%;top:6%;bottom:6%;background:linear-gradient(0deg,rgba(91,209,230,.16),rgba(91,209,230,0) 75%);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);pointer-events:none}.k2figs::after{content:"";position:absolute;left:18%;right:18%;bottom:3%;height:9%;border:2px solid rgba(91,209,230,.45);border-radius:50%;box-shadow:0 0 14px rgba(91,209,230,.35),inset 0 0 10px rgba(91,209,230,.25);pointer-events:none}
+#page-you [data-rings="full"]{display:block!important}.k2yp{display:grid;gap:9px;padding:4px 2px}.k2yp .k2row{grid-template-columns:minmax(0,1fr) auto!important;row-gap:4px}.k2yp .k2row .gg{grid-column:1/3;grid-row:2;height:10px}.k2yp .k2s{grid-template-columns:minmax(0,1fr)!important;row-gap:2px}.k2yp .k2s .ch{justify-content:flex-end}.k2yp .k2s{grid-template-columns:90px minmax(0,1fr)}
+/* downed, dead, respawn: a card over the BODY slot (DEFENSE in a seat, top of the phone), the rest hidden or dimmed */
+.chip.v.g{border-color:#6f8790;color:#9fb3ba;background:none}
 """
 
 K2_JS = r"""
 /* ==== K2: Kestrel redesign. Built once per seat/ship, fast values updated in place. ==== */
 (()=>{const sp=document.querySelector('svg symbol#i-thr');if(sp)sp.parentNode.insertAdjacentHTML('beforeend',K2S)})();
 const K2={S:null,sys:null,r:null,key:{},vsiDec:false,keyAt:null,net:false,dock:null,last:{},kept:{}};window.K2=K2;
-const K2C={g:'#5be69a',a:'#ffb347',r:'#ff5468',c:'#5bd1e6',q:'#9d8cff',m:'#3f6b78'};
 const k2cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const k2lv=(p,c,r,base='g')=>p==null||isNaN(p)?'m':p<=r?'r':p<=c?'a':base;
 const k2lab=(icon,t,col)=>`<span class="lb">${ic(icon,'ic')}<span${col?` style="color:${col}"`:''}>${t}</span></span>`;
-const k2num=(v,d=0)=>v==null||isNaN(v)?'—':Number(v).toFixed(d);
 const k2fmt=v=>v==null||isNaN(v)?'—':Math.round(v).toLocaleString('en-US');
-const k2set=(el,t)=>{if(el&&el.textContent!==t)el.textContent=t};
 /* gauges: build once, set() updates in place */
 function k2g(kind,n,c,r){let s=`<div class="gg ${kind}" data-k="${kind}">`;if(n)for(let i=0;i<n;i++)s+='<b></b>';else s+='<i class="f"></i>';
  if(c!=null)s+=`<i class="nt nc" style="left:${c}%"></i><i class="nt nr" style="left:${r}%"></i>`;return s+'</div>'}
@@ -572,7 +559,7 @@ function k2FigSlot(slot){const MS=handMeshes(figMeshes()),M=MS[0];slot.classList
  MS.forEach(m=>{if(!G2.bufs.has(m)){const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.pos,gl.STATIC_DRAW);const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);G2.bufs.set(m,{vb,ib})}});
  gl.useProgram(G2.p);gl.enableVertexAttribArray(G2.a);
  const t=(now-FIG.t0)/1000,hy=HAND.out===MS?HAND.yaw:[0,.7],yaw=rm?hy[0]:hy[0]+hy[1]*Math.sin(t*0.35),q=M.q,K=1.8/2.0,s=INJ(),hv=FIGPT.map(k=>FIGLV[s[k]]||0),v=VIT(),bpm=isNaN(v.hr)?0:v.hr,ph=bpm?((t*bpm/60)%1):1;
- const T=suitTempState(),X=radNow(),col=X.lv==='bad'?[1,.45,.35]:!T.ok?[1,.6,.3]:[.36,.82,.9];
+ const T=suitTempState(),X=radNow(),col=X.lv==='bad'?[1,.45,.35]:!T.ok?[1,.6,.3]:[.78,.83,.90];
  gl.uniform2f(u.uR,Math.cos(yaw),Math.sin(yaw));gl.uniform1f(u.uAsp,H/W);gl.uniform1f(u.uK,K);
  gl.uniform4f(u.uH0,hv[0],hv[1],hv[2],hv[3]);gl.uniform4f(u.uH1,hv[4],hv[5],0,0);gl.uniform1f(u.uT,rm?0:t);gl.uniform1f(u.uB,rm||!bpm?0:.6*Math.exp(-ph*7));gl.uniform3f(u.uC,col[0],col[1],col[2]);
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);

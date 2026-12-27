@@ -1,0 +1,265 @@
+"""Kestrel's MAIN page: served files, the view turned by hand, what the scene is told, the keys, the loader."""
+import gzip
+import http.client
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_live_files as F  # noqa: E402
+import sc_poi_data  # noqa: E402
+import sc_slate  # noqa: E402
+import sc_slate_main as M  # noqa: E402
+import sc_slate_pips  # noqa: E402
+import sc_slate_scene as S  # noqa: E402
+import sc_slate_steel  # noqa: E402
+import sc_stats  # noqa: E402
+
+NODE = shutil.which("node")
+
+
+def node(src, inp=""):
+    r = subprocess.run([NODE, "-e", src], input=inp, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr[-1500:])
+    return json.loads(r.stdout)
+
+
+class FileTests(unittest.TestCase):
+    def test_page_asks_for_the_versions_that_are_served(self):
+        html = sc_slate.slate_html()
+        for path in F.SCRIPTS:
+            m = re.search(re.escape(path) + r"\?v=([0-9a-f]{12})", html)
+            self.assertTrue(m, path)
+            self.assertEqual(m.group(1), F.built()[path][0])
+
+    def test_served_gzipped_and_for_a_year(self):
+        code, body, ctype, extra = F.serve("/live/scene.js?v=1")
+        self.assertEqual((code, extra["Content-Encoding"]), (200, "gzip"))
+        self.assertIn("immutable", extra["Cache-Control"])
+        self.assertIn("javascript", ctype)
+        self.assertEqual(gzip.decompress(body).decode("utf-8"), F.built()["/live/scene.js"][1])
+
+    def test_page_and_files_stay_under_the_limit(self):
+        self.assertLess(len(sc_slate.slate_html()), 700_000)
+        for path, (_, txt, _) in F.built().items():
+            self.assertLess(len(txt), 300_000, path)
+
+    def test_places_of_one_body(self):
+        code, body, _, extra = F.serve("/live/places?b=Nyx%20I&v=1")
+        rows = json.loads(gzip.decompress(body))
+        self.assertEqual((code, len(rows)), (200, len(sc_poi_data.PLACES["Nyx I"])))
+        self.assertIn("immutable", extra["Cache-Control"])
+        named = [r[6] for r in rows]
+        self.assertEqual(named, sorted(named, reverse=True))        # the map opens on the first one
+        r = sorted(sum(x * x for x in q[3:6]) ** .5 for q in rows)[len(rows) // 2]
+        self.assertLess(abs(r - 1000), 20)                          # km, not metres
+
+    def test_places_of_nowhere(self):
+        self.assertEqual(F.serve("/live/places?b=Earth")[0], 404)
+        self.assertEqual(F.serve("/live/places")[0], 404)
+
+    def test_scene_carries_the_bodies_not_their_places(self):
+        txt = F.built()["/live/scene.js"][1]
+        self.assertIn('"Daymar":["stanton","Crusader",295.0', txt)
+        self.assertNotIn("Mayday", txt)
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_scripts_parse(self):
+        for path, (_, txt, _) in F.built().items():
+            r = subprocess.run([NODE, "--check", "-"], input=txt, capture_output=True, text=True, encoding="utf-8", timeout=60)
+            self.assertEqual(r.returncode, 0, path + r.stderr[:400])
+
+
+class TabletServerTests(unittest.TestCase):
+    def setUp(self):
+        self.port = sc_stats.start_phone_server([0], key="k1", live=lambda: {}, host="127.0.0.1")
+        self.addCleanup(sc_stats.stop_phone_server)
+
+    def get(self, path, cookie=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", path, headers={"Cookie": cookie} if cookie else {})
+        r = c.getresponse()
+        b = r.read()
+        c.close()
+        return r, b
+
+    def test_files_need_the_key(self):
+        for p in F.SOURCES:
+            self.assertEqual(self.get(p + "?b=Daymar")[0].status, 403, p)
+            r, b = self.get(p + "?b=Daymar&k=k1")
+            self.assertEqual(r.status, 200, p)
+            self.assertEqual(r.getheader("Content-Encoding"), "gzip")
+            self.assertEqual(r.headers.get_all("Cache-Control"), [F.CACHE])
+            gzip.decompress(b)
+
+    def test_cookie_is_enough(self):
+        self.assertEqual(self.get("/live/main.js", f"{sc_stats.PHONE_COOKIE}=k1")[0].status, 200)
+
+    def test_other_answers_are_not_kept(self):
+        self.assertEqual(self.get("/live?k=k1")[0].headers.get_all("Cache-Control"), ["no-store"])
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class SpinTests(unittest.TestCase):
+    """the ship turned by hand"""
+
+    def js(self, body):
+        return node("const module={exports:{}};" + S.SPIN_JS + "const K=module.exports;const run=(o,t0,t1,f)=>{for(let t=t0;t<t1;t+=.02){spinTick(o,.02,t);f&&f(o,t)}};"
+                    "process.stdout.write(JSON.stringify((()=>{" + body + "})()))")
+
+    def test_all_the_way_round_and_under_the_hull(self):
+        got = self.js("const o=spinNew();spinGrab(o,0);for(let i=0;i<100;i++)spinDrag(o,10,-10,.02,0);return [o.yaw,o.pit,o.el]")
+        self.assertGreater(got[0], 360)
+        self.assertEqual(got[1], got[2][0])         # held at the lowest view
+
+    def test_runs_on_a_little_then_goes_back(self):
+        got = self.js("const o=spinNew();spinGrab(o,0);for(let i=0;i<10;i++)spinDrag(o,8,0,.02,0);const y0=o.yaw;spinDrop(o,.01,0);run(o,0,2);const y1=o.yaw;"
+                      "run(o,2,5.9);const y2=o.yaw;run(o,5.9,6.5);const y3=o.yaw,b=o.home!=null;run(o,6.5,7.2);return [y0,y1,y2,y3,b,o.yaw,o.pit,o.zm,spinAway(o)]")
+        self.assertGreater(got[1], got[0] + 5)
+        self.assertAlmostEqual(got[1], got[2], delta=2)
+        self.assertTrue(0 < got[3] < got[2] and got[4])
+        self.assertEqual(got[5:], [0, 0, 1, False])
+
+    def test_a_finger_that_rests_leaves_no_push(self):
+        got = self.js("const o=spinNew();spinGrab(o,0);for(let i=0;i<10;i++)spinDrag(o,8,0,.02,0);const y=o.yaw;spinDrop(o,.3,.5);run(o,.5,3);return o.yaw-y")
+        self.assertEqual(got, 0)
+
+    def test_never_back_while_the_finger_is_down(self):
+        got = self.js("const o=spinNew();spinGrab(o,0);spinDrag(o,60,20,.02,0);const y=o.yaw;run(o,0,30);return [o.yaw-y,o.down,o.home]")
+        self.assertEqual(got, [0, True, None])
+
+    def test_home_at_once_takes_the_finger_off(self):
+        # double tap, or a red state came up
+        got = self.js("const o=spinNew();spinGrab(o,0);spinDrag(o,900,-90,.02,0);const g=spinHome(o,1),y=o.yaw;run(o,1,2.1);return [g,Math.abs(y)<=180,o.down,o.yaw,o.pit,spinHome(o,3)]")
+        self.assertEqual(got, [True, True, False, 0, 0, False])
+
+    def test_zoom_has_limits_and_goes_back_too(self):
+        got = self.js("const o=spinNew();for(let i=0;i<50;i++)spinZoom(o,.9,0);const a=o.zm;for(let i=0;i<50;i++)spinZoom(o,1.2,0);const b=o.zm;run(o,0,7.2);return [a,b,o.zm,o.lim]")
+        self.assertEqual(got[:2], got[3])
+        self.assertEqual(got[2], 1)
+
+    def test_idle_after_the_return(self):
+        got = self.js("const o=spinNew();let n=0;spinGrab(o,0);spinDrag(o,60,0,.02,0);spinDrop(o,.3,0);run(o,0,8);for(let t=8;t<12;t+=.02)if(spinTick(o,.02,t))n++;return n")
+        self.assertEqual(got, 0)
+
+    def test_the_circle(self):
+        got = self.js("const c=spinHit(810,446,[44,246,14,6]);return [c,spinIn(c,[c.x,c.y]),spinIn(c,[c.x+c.r+1,c.y]),spinIn(c,[60,60]),spinIn(c,[780,200])]")
+        self.assertEqual(got[1:], [True, False, False, False])      # not over the hull number, not over the list
+
+    def test_wired_to_red_states_and_labels(self):
+        self.assertIn("if(SC)SC.home()", M.MAIN_JS)
+        for k in ("K2.lw==='pull'?'pull'", "S.mis?'mis'", "waOn()?'ma'", "K2.lv[x]===2"):
+            self.assertIn(k, M.MAIN_JS)
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class ModelTests(unittest.TestCase):
+    def js(self, body, extra=""):
+        return node("const module={exports:{}};" + M.MAIN_MODEL_JS + extra + "process.stdout.write(JSON.stringify((()=>{" + body + "})()))")
+
+    def test_shield_sides_go_round_clockwise(self):
+        self.assertEqual(self.js("return [m3Sides({F:1,B:2,L:3,R:4}),m3Sides({S:7}),m3Sides({F:null,B:null,L:null,R:null})]"),
+                         [[1, 4, 2, 3], [7, 7, 7, 7], [None] * 4])
+
+    def test_gear_states_of_the_recordings(self):
+        self.assertEqual(self.js("return ['DEPLOYED','DEPLOYING','RETRACTING','RETRACTED',null].map(m3Out)"), [1, 1, 0, 0, None])
+
+    def test_only_a_new_red_state_closes_the_map(self):
+        self.assertEqual(self.js("return [m3Fresh([],['hull']),m3Fresh(['hull'],['hull']),m3Fresh(['hull'],['hull','mis']),m3Fresh(['hull'],[])]"),
+                         [True, False, True, False])
+
+    def test_worn_pieces_become_one_mesh(self):
+        got = self.js("const p=(x,s)=>({pos:new Uint16Array([x<<12|0,0,0,x<<12|4095,4095,4095]),idx:new Uint16Array([0,1,1]),nv:2,q:[1/4095,1/4095,1/4095,s,s,s],cen:[null,null,x===2?[1,2,3,4]:null]});"
+                      "const m=figMerge([p(0,0),p(2,1)]);const at=i=>[0,1,2].map(a=>+(((a?m.pos[i*3+a]:m.pos[i*3]&4095)*m.q[a]+m.q[a+3])).toFixed(2));"
+                      "return [m.nv,[...m.idx],[0,1,2,3].map(i=>m.pos[i*3]>>12),[0,1,2,3].map(at),m.cen[2]]")
+        self.assertEqual(got, [4, [0, 1, 1, 2, 3, 3], [0, 0, 2, 2], [[0, 0, 0], [1, 1, 1], [1, 1, 1], [2, 2, 2]], [1, 2, 3, 4]])
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class KeyTests(unittest.TestCase):
+    """which keys the deck has: POWER always when the page can open, FLIGHT READY in QUANTUM's place while cold"""
+
+    def deck(self, ids, master=True, ops=2, cold=False, power=True, seat="pilot", cells=12):
+        js = sc_slate_pips.PIPS_JS
+        js = js[js.index("BTN.pgp={"):]
+        js = js[:js.index("(buildDeck);") + 12]
+        src = ("const BTN={},PGC={s:%s};let seat=%s;const pgOk=()=>%s;let buildDeck=()=>({master:%s,ops:Array(%d).fill('x'),list:%s.map(id=>({id,kind:['eject','destr'].includes(id)?'guard':'tog'}))});"
+               % (json.dumps(cold), json.dumps(seat), json.dumps(power), json.dumps(master), ops, json.dumps(ids.split())))
+        return node(src + js + "process.stdout.write(JSON.stringify(buildDeck(%d).list.map(b=>b.id)))" % cells)
+
+    def test_power_page_key(self):
+        self.assertEqual(self.deck("qt gear wings ping doors locks lights atc hail coupled power destr"), "qt gear wings ping doors locks lights atc pgp destr".split())
+
+    def test_cold_ship_keeps_both(self):
+        # Asgard with its engines off (2026-12-26)
+        self.assertEqual(self.deck("qt gear ping doors locks lights atc power destr", cold=True)[0], "fr")
+        self.assertIn("pgp", self.deck("qt gear ping doors locks lights atc power destr", cold=True))
+
+    def test_rover_gets_it_too(self):
+        # the Spartan sends no power block and has no quantum key (2026-12-26)
+        self.assertEqual(self.deck("ping doors locks lights power destr", master=False, ops=0), "ping doors locks lights pgp destr".split())
+
+    def test_guards_never_go(self):
+        got = self.deck("qt gear wings vtol ping doors locks lights atc hail coupled power eject destr")
+        self.assertEqual(got[-2:], ["eject", "destr"])
+        self.assertLessEqual(len(got), 10)
+
+
+class PageTests(unittest.TestCase):
+    def test_nav_holds_the_guns_back(self):
+        # 2026-12-27: GUNS and SCM looked live in NAV
+        self.assertIn("on&&!nav,on&&nav", M.MAIN_JS)
+        self.assertIn("'off in NAV'", M.MAIN_JS)
+
+    def test_a_tap_never_drops_a_jump(self):
+        self.assertIn("if(v==='qt'&&(MODEL.flight.quantum||{}).state==='traveling')break;", M.MAIN_JS)
+
+    def test_nav_shields_are_off_not_damaged(self):
+        self.assertIn("S.off=no||holoNavOff()||k2GenOff()", M.MAIN_JS)
+
+    def test_a_rebuilt_column_is_drawn_again(self):
+        # toggling full screen on the iPad: same size, new canvas
+        self.assertIn("LAYK=k;HC.last=''", M.MAIN_JS)
+        self.assertIn("SCALE_=pageZ;", M.MAIN_JS)
+
+    def test_guards_need_two_taps(self):
+        self.assertIn("case'guard':guardTap(v)", M.MAIN_JS)
+        self.assertNotIn("press:eject", M.MAIN_JS)
+        self.assertIn("(BTN[id]||{}).kind==='guard')guardTap(id)", sc_slate.sc_slate_warn.WARN_JS)
+
+    def test_model_loader_waits_longer_each_time(self):
+        js = S.SCENE_JS
+        self.assertIn("r.status===404", js)
+        self.assertIn("Retry-After", js)
+        self.assertIn("3*2**n", js)
+
+    def test_lamps_are_no_keys(self):
+        css = M.MAIN_CSS
+        self.assertIn(".ann i,.ann i.rd,.ann i.am{", css)
+        for block in re.findall(r"\.(?:lmp|chip|ann i)[^{]*\{([^}]*)\}", css):
+            self.assertNotIn("var(--caps)", block)
+            self.assertNotIn("var(--cap)", block)
+
+
+class RecolorTests(unittest.TestCase):
+    def test_teal_becomes_steel(self):
+        r = sc_slate_steel.recolor
+        self.assertEqual(r("a{color:#5bd1e6;border:1px solid rgba(91,209,230,.4)}"), "a{color:#d6dfe8;border:1px solid rgba(214,223,232,.4)}")
+
+    def test_meaning_stays(self):
+        r = sc_slate_steel.recolor
+        for c in ("#ffb347", "#5aa0ff", "#4fb3c8", "#ff2d43"):
+            self.assertEqual(r(c), c)
+
+    def test_ids_are_not_colors(self):
+        for s in ("$('#deck')", "href=\"#i-ea\"", "&#39;"):
+            self.assertEqual(sc_slate_steel.recolor(s), s)
+
+
+if __name__ == "__main__":
+    unittest.main()

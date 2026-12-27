@@ -266,6 +266,19 @@ function hzRide(g,w,h,M,X){const C=HC.C,T=(...a)=>hT(g,...a),f=M.flight,L=X.tr||
  const gy=Y(L[L.length-1][0]),yy=Y(mid),a=-Math.atan2(f.vsi,Math.max(8,f.speed))*1.3;hL(g,xr,yy,xr,gy,'#fff',1.4);g.translate(xr,yy);g.rotate(a);g.fillStyle='#fff';g.beginPath();g.moveTo(22,0);g.lineTo(9,-5);g.lineTo(-6,-6);g.lineTo(-20,-3);g.lineTo(-22,2);g.lineTo(-7,4);g.lineTo(12,3);g.fill();g.restore()}
 """
 
+MAIN_MODEL_JS = r"""
+/* shield sides as the scene wants them: front, right, rear, left. One bubble is all four */
+function m3Sides(v) { return 'S' in v ? [v.S, v.S, v.S, v.S] : [v.F, v.R, v.B, v.L]; }
+/* gear, wings, VTOL: 1 out or on its way out, 0 in, null not sent */
+function m3Out(s) { return s == null ? null : /DEPLOY/.test(s) && !/RETRACT/.test(s) ? 1 : 0; }
+/* a red state that was not there a moment ago */
+function m3Fresh(was, now) { return now.some(x => !was.includes(x)); }
+/* 12 bit steps over all pieces, the body part in the top 4 bits of x as in the files */
+function figMerge(ms){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let nv=0,ni=0;const P=ms.map(m=>{const o=new Float32Array(m.nv*3),q=m.q;for(let i=0;i<m.nv;i++)for(let a=0;a<3;a++){const r=m.pos[i*3+a],v=(a?r:r&4095)*q[a]+q[a+3];o[i*3+a]=v;if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}nv+=m.nv;ni+=m.idx.length;return o});if(!nv)return null;const s=lo.map((v,a)=>Math.max(1e-6,(hi[a]-v)/4095)),pos=new Uint16Array(nv*3),idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni),cen=[];let b=0,c=0;
+ ms.forEach((m,j)=>{for(let i=0;i<m.nv;i++){for(let a=0;a<3;a++)pos[(b+i)*3+a]=Math.round((P[j][i*3+a]-lo[a])/s[a]);pos[(b+i)*3]|=m.pos[i*3]&61440}for(let i=0;i<m.idx.length;i++)idx[c+i]=m.idx[i]+b;b+=m.nv;c+=m.idx.length;m.cen.forEach((x,p)=>{if(x&&p<6)cen[p]=x})});for(let p=0;p<6;p++)cen[p]=cen[p]||null;return{pos,idx,nv,q:[...s,...lo],cen}}
+if(typeof module!=='undefined')module.exports={m3Sides,m3Out,m3Fresh,figMerge};
+"""
+
 MAIN_JS = r"""
 /* ---------- MAIN: the page around the scene. Reads MODEL and the page's own rules, keeps no values of its own ---------- */
 const HOST=document.getElementById('m3'),RT=HOST.attachShadow({mode:'open'}),Q=s=>RT.querySelector(s),R2=Math.PI/180;
@@ -284,7 +297,8 @@ const MAP=document.createElement('div'),PIPS=document.createElement('div');MAP.s
 const RTC=Q('#rt').classList,HD={};
 let SC=null,S={br:null,sel:null,life:'ok',cv:0,zoom:1,nopos:true,places:[],all:[],route:null},A={hd:0,U:[0,0],mv:{}},LAYK='',SGK='',VT=0,LT=0,L4=0,DK='',DE=[],BODN={},PLCN={},MODE='none',SCALE_=1,BRSV=false;
 const D3=()=>!!(SC&&SC.on)&&!phone,onFoot=()=>foot||S.life!=='ok',LC=['','a','r'],lv=(v,c,r)=>v==null||isNaN(v)?0:v<=r?2:v<=c?1:0,shortN=n=>String(n||'').replace("People's Service Station",'PSS').replace('Transit Point ','').replace('QV Breaker Station ',''),comp8=b=>['N','NE','E','SE','S','SW','W','NW'][Math.round(((b%360)+360)%360/45)%8],pct=(v,d)=>v==null||isNaN(v)?'—':v.toFixed(d||0),kmT=k=>k==null?'—':k<1?Math.round(k*1000)+' m':k<10?k.toFixed(1)+' km':fmt(k)+' km',gmT=g=>g<.1?fmt(g*1e6)+' km':(g<10?g.toFixed(1):Math.round(g))+' Gm',go=p=>{const b=document.querySelector(`#bezel .osb[data-p="${p}"]`);if(b)b.click()};
-const visible=()=>!document.hidden&&!!document.querySelector('#page-ship.on');
+/* another page or the Master Warning in front: nothing is drawn */
+const visible=()=>{const w=$('#k2ma');return !document.hidden&&!!document.querySelector('#page-ship.on')&&!(w&&!w.hidden)};
 /* ---------- where you are ---------- */
 const PL={body:null,org:null,u:null,age:null,at:0,near:[],km:0};
 /* km east and north of a fixed middle. A new one when you are 120 km away from it, everything on the map moves over with it */
@@ -303,33 +317,29 @@ const tgt=()=>{const e=S.route.e-A.U[0],n=S.route.n-A.U[1];return{km:Math.hypot(
 const VW={v:'ground',c:null,at:0};
 /* on a planet or in space. A frame without an altitude is no reason to change: it has to hold for a second */
 function viewOf(now){const f=MODEL.flight,ns=MODEL.ship&&MODEL.ship.noData,w=seat==='eva'?'space':foot?'ground':ns?'ground':f.alt!=null||f.radarAlt!=null&&f.radarAlt<1e6?'ground':f.speed!=null?'space':VW.v;if(w===VW.v){VW.c=null;return w}if(VW.c!==w){VW.c=w;VW.at=now}if(now-VW.at>=1000||!VW.on){VW.v=w;VW.c=null}VW.on=true;return VW.v}
-const MIN=(L)=>{let m=null;for(const v of L)if(v!=null&&(m==null||v<m))m=v;return m};
-let WAS=null,LEFT=0,FIGK='',FIGN=0,FWAIT=null,NOW3={},CRITW='';
-function feed(now){const M=MODEL,f=M.flight,k=shipK,s=SH(),sf=shieldVals(),no=NOSH()||!k,q=f.quantum||{},down=x=>x==null?null:/DEPLOY/.test(x)&&!/RETRACT/.test(x);
+let WAS=null,LEFT=0,FIGK='',FIGN=0,FWAIT=null,NOW3={},CRITW=[];
+function feed(now){const M=MODEL,f=M.flight,k=shipK,s=SH(),sf=shieldVals(),no=NOSH()||!k,q=f.quantum||{};
  S.life=LIFE.st;S.foot=onFoot();S.eva=seat==='eva';const wasF=WAS;WAS=S.foot;
  /* out of the seat: the ship stays where you left it, if a reading was young enough */
  if(M.live&&S.foot&&wasF===false&&S.life==='ok'){LEFT=now;S.ship0=!S.nopos&&PL.age<120?{e:A.U[0],n:A.U[1]}:null;S.shipHd=A.hd;S.cv=0;S.route=null;S.sel=null;CV.on=false}
  if(!S.foot&&M.live){if(S.ship0){A.U=[S.ship0.e,S.ship0.n];S.ship0=null}LEFT=0;if(S.route&&S.route.ship)S.route=null}if(S.life==='resp')S.ship0=null;
  S.view=viewOf(now);const tr=q.state==='traveling';if(tr&&!S.foot)S.view='jump';place(now);if(S.eva&&LEFT&&!S.ship0)S.ship0={e:A.U[0]+.02,n:A.U[1]+.05,sign:1};
- S.shape=SHAPE[k]||null;S.hull=M.hull==null?100:M.hull;S.unk=M.hull==null;const bub='S' in sf,a4=bub?[sf.S,sf.S,sf.S,sf.S]:[sf.F,sf.R,sf.B,sf.L];S.sh=a4.map(v=>v==null?0:v);S.off=no||holoNavOff()||k2GenOff()||MIN(a4)==null;
- S.gear=down(f.gear)?1:0;S.vtol=down(f.vtol)?1:0;S.wings=f.wings==null?1:down(f.wings)?1:0;S.doors=STATE.doors?1:0;S.lights=!!STATE.lights;S.pow=!(M.pwrBlk&&(M.power||{}).powerplants!==true);S.landed=!!f.landed;S.speed=tr?1000:f.speed||0;S.thr=f.speed==null?0:cl2(f.speed/(SPDS()[0]||200),0,1);S.bst=!!(f.boost&&f.boost.engaged)&&!f.landed;
+ S.shape=SHAPE[k]||null;S.hull=M.hull==null?100:M.hull;S.unk=M.hull==null;const bub='S' in sf,a4=m3Sides(sf);S.sh=a4.map(v=>v==null?0:v);S.off=no||holoNavOff()||k2GenOff()||a4.every(v=>v==null);
+ /* the wings' state is not sent by every ship that has some: out then */S.gear=m3Out(f.gear)||0;S.vtol=m3Out(f.vtol)||0;S.wings=m3Out(f.wings)==null?1:m3Out(f.wings);S.doors=STATE.doors?1:0;S.lights=!!STATE.lights;S.pow=!(M.pwrBlk&&(M.power||{}).powerplants!==true);S.landed=!!f.landed;S.speed=tr?1000:f.speed||0;S.thr=f.speed==null?0:cl2(f.speed/(SPDS()[0]||200),0,1);S.bst=!!(f.boost&&f.boost.engaged)&&!f.landed;
  if(f.heading!=null&&f.alt!=null&&!tr)S.hd=((f.heading%360)+360)%360;
  NOW3.q=qtReady(f.quantum,f.master);MODE=mode(now);S.q=MODE==='jump'&&!S.foot;S.spool=q.spool||0;S.calib=q.calib||0;{const X=K2.qx=tr?K2.qx||{b:[],top:0}:null,v=X&&k2QtSpeed(X,now/1000,q.dist);NOW3.qs=v;S.qs=v&&v.v?Math.min(1,v.v/(X.top||v.v)):0}
  S.at=HERE.name||null;S.to=(MODE==='jump'||S.br)&&(q.dest||QTD)&&(ent(HERE.sys,q.dest||QTD)||[])[0]||null;S.mis=!!M.ann&&M.ann.misl==='maj'&&!S.foot;
  S.hp=M.vitals.hp==null?S.life==='ok'?100:0:M.vitals.hp;S.bpm=hrNow||72;{const I=INJ(),z={min:1,mod:2,sev:3};S.inj=['t','h','la','ra','ll','rl'].map(p=>z[I[p]]||0)}S.rad=S.foot&&M.env.rad>0?Math.min(1,M.env.rad/(radNow().max||150)):0;
  S.cv=S.life!=='ok'?0:S.foot?S.cv:CV.on?1:0;S.pin={};for(const m of MISSIONS){if(m.surf)S.pin[m.surf.name]=m.n;if(m.place)S.pin[m.place[1]]=m.n}
- const t=seat==='gunner'&&myTurretObj(),hp=t&&(SHAPE[k]||[])[3];S.gun=hp&&hp[t.id.replace(/^hardpoint_/,'')]||null;
+ /* several turrets with the same guns and no name in the seat: nobody knows which one is yours */const t=seat==='gunner'&&candidates().length===1&&myTurretObj(),hp=t&&(SHAPE[k]||[])[3];S.gun=hp&&hp[t.id.replace(/^hardpoint_/,'')]||null;
  if(SC){const c=WA.comp[k.toLowerCase()]||{},lay=(M.shields||{}).layout,fc=no?'None':(lay?lay==='quadrant':!bub)?'Quadrant':'Bubble',ik=[k,fc,s.short,Object.keys(c).length].join();if(HD.ik!==ik){HD.ik=ik;SC.info(k,{n:s.short||'',faces:fc,c:c})}if(k&&D3()&&S.ship!==k){SC.setShip(k);if(foot)A.boot=1}SC.setFail((K2.sysRes&&K2.sysRes.groups)||[]);hitFx();figure(now)}
  /* red states: the map closes and the view goes back */
- const w=[K2.lw==='pull'?'pull':'',S.mis?'mis':'',waOn()?'ma':'',...((K2.r&&K2.r.cards)||[]).filter(x=>K2.lv[x]===2)].filter(Boolean),fresh=w.some(x=>!CRITW.split(',').includes(x));CRITW=w.join();if(fresh){if(S.br&&!S.foot)back();if(SC)SC.home()}}
+ const w=[K2.lw==='pull'?'pull':'',S.mis?'mis':'',waOn()?'ma':'',...((K2.r&&K2.r.cards)||[]).filter(x=>K2.lv[x]===2)].filter(Boolean),fresh=m3Fresh(CRITW,w);CRITW=w;if(fresh){if(S.br&&!S.foot)back();if(SC)SC.home()}}
 /* light where a shield side or the hull just lost charge */
 const HF={};
 function hitFx(){const L=HITT?HITT.list:[],seen={};for(const h of L){seen[h.k]=h.d;const was=HF[h.k]||0;if(h.d>was+.9&&!S.foot)SC.hit({F:0,R:1,B:2,L:3}[h.k],h.k==='H')}for(const k in HF)delete HF[k];Object.assign(HF,seen)}
 /* the pieces you wear and hold as one mesh. Once they rest: an item comes into the hand over half a second */
 function figure(now){if(!S.foot||!D3()||now-FIGN<240)return;FIGN=now;const ms=handMeshes(figMeshes());if(!ms.length)return;const k=ms.map(m=>m.w||'h').join('+')+'|'+(HAND.cur?HAND.cur.id+(HAND.t>=1?'':'~'):'');if(k.endsWith('~'))return;if(k!==FWAIT){FWAIT=k;return}S.fig=k;if(SC.hasFig(k))return;const m=figMerge(ms);if(m){SC.figAdd(k,m.cen,m);FIGK=k}}
-/* 12 bit steps over all pieces, the body part in the top 4 bits of x as in the files */
-function figMerge(ms){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let nv=0,ni=0;const P=ms.map(m=>{const o=new Float32Array(m.nv*3),q=m.q;for(let i=0;i<m.nv;i++)for(let a=0;a<3;a++){const r=m.pos[i*3+a],v=(a?r:r&4095)*q[a]+q[a+3];o[i*3+a]=v;if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}nv+=m.nv;ni+=m.idx.length;return o});if(!nv)return null;const s=lo.map((v,a)=>Math.max(1e-6,(hi[a]-v)/4095)),pos=new Uint16Array(nv*3),idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni),cen=[];let b=0,c=0;
- ms.forEach((m,j)=>{for(let i=0;i<m.nv;i++){for(let a=0;a<3;a++)pos[(b+i)*3+a]=Math.round((P[j][i*3+a]-lo[a])/s[a]);pos[(b+i)*3]|=m.pos[i*3]&61440}for(let i=0;i<m.idx.length;i++)idx[c+i]=m.idx[i]+b;b+=m.nv;c+=m.idx.length;m.cen.forEach((x,p)=>{if(x&&p<6)cen[p]=x})});for(let p=0;p<6;p++)cen[p]=cen[p]||null;return{pos,idx,nv,q:[...s,...lo],cen}}
 /* ---------- which picture the flight column shows ---------- */
 const JT={tr:false,d0:0,left:null,drop:null,arr:null,dest:null,from:null},GH={L:[],t:0,n:0},TR={L:[],t:0};
 function mode(now){const f=MODEL.flight,q=f.quantum||{},vk=VKE();if(seat==='foot'||seat==='eva')return'suit';
@@ -482,25 +492,24 @@ function lists(){const M=MODEL,life=S.life!=='ok',L=S.br?mapList():life?lifeList
  put(Q('#pinc'),pinned3());if(!(M.live)&&!S.br)put(Q('#cap'),'');else put(Q('#cap'),!D3()&&S.br?SYSN[mapView]:S.br==='globe'?((BODN[S.body]||[])[1]?BODN[S.body][1].toUpperCase()+' · ':'')+String(S.body||'').toUpperCase():S.br==='system'?SYSN[S.sys]+' SYSTEM':S.br?String(PL.body||'').toUpperCase():ft?esc(String(LIVESET().label||'').toUpperCase()):esc((SH().short||shipNameOf(shipK)||'').toUpperCase()));
  {const h=!ft&&CV.on&&!S.br&&!phone?ppCombat():'';if(!h)app.classList.remove('pip');hide(PIPS,!h);if(PIPS._h!==h){PIPS._h=h;PIPS.innerHTML=h}}mapShow()}
 function view(now){const M=MODEL,f=M.flight,ft=S.foot,gun=seat==='gunner'&&!ft,life=S.life!=='ok',qb=!!((CAPS().sys||{}).qd||[]).length||f.qt!=null;RTC.toggle('foot',ft);RTC.toggle('life',life);RTC.toggle('out',S.life==='down'||S.life==='dead');RTC.toggle('br',!!S.br);RTC.toggle('cv',!ft&&CV.on);
- systemsT(now);if(ft)footView();else{column(gun?'g':(VK()==='space'?'p':'b'+(VK()==='ground'?'v':''))+(qb?'q':''));const nl=Q('#num').children,tot=k2Shield(),off=S.off,ns=NOSH(),h=M.hull,hc=h==null?'var(--lb)':h<=35?'var(--rd)':h<=70?'var(--am)':'var(--gn)',sc=tot==null||off||ns?'var(--lb)':tot<=15?'var(--rd)':tot<=50?'var(--am)':'var(--bl)',sv=shieldVals();
+ if(ft)footView();else{column(gun?'g':(VK()==='space'?'p':'b'+(VK()==='ground'?'v':''))+(qb?'q':''));const nl=Q('#num').children,tot=k2Shield(),off=S.off,ns=NOSH(),h=M.hull,hc=h==null?'var(--lb)':h<=35?'var(--rd)':h<=70?'var(--am)':'var(--gn)',sc=tot==null||off||ns?'var(--lb)':tot<=15?'var(--rd)':tot<=50?'var(--am)':'var(--bl)',sv=shieldVals();
   put(nl[0],ic('x-hull')+(gun?'SHIP HULL':'HULL'));put(nl[2],ic('i-shield')+'SHIELDS');st(nl[2],'visibility','visible');put(Q('#nh'),`<span style="color:${hc}">${h==null?'—':Math.round(h)+'<u>%</u>'}</span>`);put(Q('#ns'),`<span style="color:${sc}">${ns?'NONE':tot==null?'—':off?'OFF':Math.round(tot)+'<u>%</u>'}</span>`);
   put(Q('#nf'),!('S' in sv)&&!off&&!ns?[['F','F'],['R','R'],['B','B'],['L','L']].map(([k,n])=>`<span>${n}<b class="${LC[lv(sv[k],50,15)]}">${sv[k]==null?'—':Math.round(sv[k])}</b></span>`).join(''):off&&!ns&&tot!=null?`<em>${holoNavOff()?'NAV MODE':'GENERATOR OFF'}</em>`:'');
   const w=weapons,rd=w.filter(x=>x[2]&&x[3]).length,np=w.some(x=>!x[2]),nav=k2M()==='NAV';put(Q('#ng'),!M.live?'':!w.length?ic('i-weapon')+'NO GUNS':ic('i-weapon')+`GUNS <b class="${np?'r':!rd&&!nav?'a':''}">${!(M.weapons||[]).length?'—':nav&&!np&&!rd?'NAV MODE':rd+'/'+w.length}</b>`);
   put(Q('#flt'),S.br||!D3()?((K2.sysRes||{}).groups||[]).slice(0,2).map(k=>`<em>${K2_GROUPS[k][1].toUpperCase()} FAILURE</em>`).join(''):'');
-  put(Q('#md'),(M.ship||{}).noData?'NO DATA':f.landed?ic('i-land')+'LANDED':!f.master?'—':(f.master==='nav'?ic('i-nav'):ic('i-scm'))+String(f.master).toUpperCase());cls(Q('#md'),'gn',f.landed);
+  put(Q('#md'),k2NoData()?'NO DATA':f.landed?ic('i-land')+'LANDED':!f.master?'—':(f.master==='nav'?ic('i-nav'):ic('i-scm'))+String(f.master).toUpperCase());cls(Q('#md'),'gn',f.landed);
   if(gun)gunner();else pilot();systems();put(Q('#env'),envRows());picture(now);vitals()}
  if(ft)vitals();const mis=S.mis,bt=mis?'MISSILE LOCK':S.br&&!ft?K2.lw==='sink'?'SINK RATE':hitHot()?'TAKING HITS':'':'',bn=Q('#ban');hide(bn,!bt);if(bt)put(bn,bt);cls(bn,'x',mis);
  put(Q('#alc'),(life?'':alarm())||(life?'':share()));if(phone||!D3())ft?flatFoot():flat();deck()}
-function systemsT(){}
 function pilot(){const f=MODEL.flight,gv=f.gear,g=Q('#gear'),L=K2.lv||{};speed();const gm=f.gMax||5,gl=f.g>gm*.8?2:f.g>gm*.6?1:0;bar('g',f.g==null?0:f.g/gm*100,gl);put(Q('#ng2'),`<span class="${LC[gl]}">${f.g==null?'—':f.g.toFixed(1)}</span><u>/ ${pct(gm)}</u>`);
  if(!g.firstChild)g.innerHTML=`<span class="chip gr">${ic('gear')}<span></span></span>`;const c=g.firstChild,dn=STATE.gear,mv=/ING$/.test(gv||'');cls(c,'on',dn);cls(c,'gn',dn&&!mv);put(c.lastChild,VK()!=='space'?'NO GEAR':dn==null?'GEAR —':mv?'MOVING':dn?'GEAR DOWN':'GEAR UP');
  bar('h2',f.h2,L.h2);put(Q('#nh2'),f.h2==null?'—':Math.round(f.h2)+'%');if(Q('#bqt')){bar('qt',f.qt,L.qt);put(Q('#nqt'),f.qt==null?'—':Math.round(f.qt)+'%')}const b=f.boost||{};if(Q('#bbs')){bar('bs',b.reserves,b.critical?1:0);put(Q('#nbs'),b.reserves==null?'—':Math.round(b.reserves)+'%')}
  const j=Q('#jump'),Q0=NOW3.q,on=MODE==='jump'&&!!Q0&&Q0.k==='ready'&&seat==='pilot'&&MODEL.live;hide(j,!on);if(on){const P=PEND.jump,ps=pendSub('jump');j.className=P?'p-'+P.ph:'';put(j.lastChild,ps?esc(ps.toUpperCase()):'')}}
-function gunner(){const f=MODEL.flight,w=MODEL.weapons||[],t=myTurretObj(),cm=MODEL.cm,nav=k2M()==='NAV',tr=(f.quantum||{}).state==='traveling',qx=tr&&NOW3.qs?k2QtText(NOW3.qs.v):null,crew=MODEL.seat==='crew'&&!w.length;put(Q('#gst'),crew?'CREW SEAT':t?esc(t.n.toUpperCase()):'GUNNER SEAT');
+function gunner(){const f=MODEL.flight,w=MODEL.weapons||[],t=candidates().length===1&&myTurretObj(),cm=MODEL.cm,nav=k2M()==='NAV',tr=(f.quantum||{}).state==='traveling',qx=tr&&NOW3.qs?k2QtText(NOW3.qs.v):null,crew=MODEL.seat==='crew'&&!w.length;put(Q('#gst'),crew?'CREW SEAT':t?esc(t.n.toUpperCase()):'GUNNER SEAT');
  put(Q('#guns'),(w.slice(0,4).map(x=>`<div class="gun"><span>${ic('i-weapon')}${esc(x[0])} <small class="d">${x[1]}</small></span><b class="chip ${x[2]?x[3]?'gn':'':'rd'}">${x[2]?x[3]?'READY':nav?'NAV MODE':'NOT READY':'NO POWER'}</b></div>`).join('')||'<div class="gun"><span class="d">No guns at this seat</span></div>')+(w.length>4?`<div class="gun"><span class="d">${w.length-4} more</span></div>`:''));
  put(Q('#gfl'),`<div><i>${ic('x-speed')}${tr?'QT SPEED':'SPEED'}</i><b>${qx?qx[0]:fmt(f.speed)}</b><u>${qx?qx[1]:'m/s'}</u></div><div><i>${ic('x-g')}G</i><b>${f.g==null?'—':f.g.toFixed(1)}</b></div>`);put(Q('#stt'),`<div><i>${ic('x-decoy')}DECOY</i><b>${cm.decoy==null?'—':cm.decoy}</b></div><div><i>${ic('x-noise')}NOISE</i><b>${cm.noise==null?'—':cm.noise}</b></div>`)}
 function picture(now){const f=MODEL.flight,rt=S.route&&!S.nopos&&!S.foot?tgt():null,rel=rt?wr(rt.b-(A.hd||0)):0,Q0=NOW3.q,q=f.quantum||{},drop=JT.drop&&now-JT.drop<8000,arr=JT.arr&&now-JT.arr<20000;
- drawHz(Q('#hz canvas'),MODEL,{scale:SCALE_,mode:MODE,hd:f.heading==null||f.alt==null?null:A.hd||0,lw:K2.lw,blink:Math.floor(now/260)%2,route:rt?{n0:S.route.n0,km:rt.km,rel,lock:Math.abs(rel)<4}:null,total:JT.d0,stage:NOW3.qs&&NOW3.qs.stage,qk:Q0&&Q0.k,qe:drop?'drop':arr&&!JT.tr?'arr':'',qd:q.dest||JT.dest,left:JT.left,gh:GH.L,gn:GH.n,tr:TR.L,vk:VKE(),nd:!!(MODEL.ship||{}).noData,live:MODEL.live,kmT})}
+ drawHz(Q('#hz canvas'),MODEL,{scale:SCALE_,mode:MODE,hd:f.heading==null||f.alt==null?null:A.hd||0,lw:K2.lw,blink:Math.floor(now/260)%2,route:rt?{n0:S.route.n0,km:rt.km,rel,lock:Math.abs(rel)<4}:null,total:JT.d0,stage:NOW3.qs&&NOW3.qs.stage,qk:Q0&&Q0.k,qe:drop?'drop':arr&&!JT.tr?'arr':'',qd:q.dest||JT.dest,left:JT.left,gh:GH.L,gn:GH.n,tr:TR.L,vk:VKE(),nd:k2NoData(),live:MODEL.live,kmT})}
 /* ---------- without 3D ---------- */
 let FK='',SIL={};
 /* the ship from above with its parts where the game has them: wings out when they are out. Drawn once per state from the model, else the outline */
@@ -550,5 +559,5 @@ function start3(){const X=window.K7SC;if(!X||SC)return;const G=window.K7ATLAS;BO
  if(phone)return;const was=S;try{X.start({gl:Q('#gl'),ov:Q('#ov'),api:p=>api(p),stars:STARMAP,tap:()=>act('cv'),pick:x=>{pick(x);L4=VT=0}})}catch(e){console.warn('no 3D',e);return}SC=X;const keep={br:null,cv:was.cv};S=X.S;A=X.A;Object.assign(S,keep,{nopos:true,route:null,all:[],places:[]});PL.org=PL.body=null;HD.ik='';hide(Q('#flat'),true);X.onLost=()=>{FK=''};lay()}
 /* a phone turned into a tablet window and back: the scene starts when it is wanted */
 build();const lay0=layout;layout=function(){lay0();lay();if(!SC&&!phone)start3()};lay();requestAnimationFrame(loop);
-window.KMAIN={start3,act,view:()=>{VT=L4=0},get S(){return S},get A(){return A},get SC(){return SC},box:()=>Q('#sc').getBoundingClientRect(),root:RT,PL,figMerge,icon:ic,get mode(){return MODE}};
+window.KMAIN={start3,act,view:()=>{VT=L4=0},get S(){return S},get A(){return A},get SC(){return SC},/* where WEAPONS and POWER go: over the scene, upright over the flight cards too */box:()=>{const a=Q('#sc').getBoundingClientRect(),b=S.port&&Q('#fl').getBoundingClientRect();return b?{left:a.left,top:a.top,width:a.width,height:b.bottom-a.top}:a},root:RT,PL,figMerge,icon:ic,get mode(){return MODE}};
 """

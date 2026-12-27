@@ -30,12 +30,12 @@ class PageTests(unittest.TestCase):
             self.assertLess(len(m.group(0)), 8192)
 
     def test_parts_present(self):
-        for i in ('id="threat"', 'id="bezel"', 'id="page-ship"', 'id="hudsvg"', 'id="defsvg"', 'id="waitPanel"',
+        for i in ('id="threat"', 'id="bezel"', 'id="page-ship"', 'id="m3"', 'id="mapSys"', 'id="mapSurf"', 'id="waitPanel"',
                   'scrBtn', 'bellBtn', "KESTREL"):
             self.assertIn(i, self.html, i)
 
     def test_foot_sys_you_parts_present(self):
-        for i in ('id="bodyCard"', 'id="suitsvg"', 'id="lsSil"', 'id="page-sys"', 'id="page-you"', 'class="vgrid"'):
+        for i in ('id="page-sys"', 'id="page-you"', 'id="dollFig"', 'class="vgrid"'):
             self.assertIn(i, self.html, i)
 
     def test_no_foot_sys_you_demo_values(self):
@@ -109,7 +109,8 @@ class PageTests(unittest.TestCase):
         self.assertIn("AP_STEPS=[3000,2000,1000]", js)  # AUTO cycles 3 s, 2 s, 1 s
         self.assertIn("AP_MAX=600000", js)              # off after 10 min
         self.assertIn("seat!=='pilot'", js)             # pilot seat only
-        self.assertIn('data-auto="ping"', js)
+        import sc_slate_main
+        self.assertIn("'auto','x-clock','AUTO'", sc_slate_main.MAIN_JS)
 
     def test_no_mock_hooks(self):
         self.assertNotIn("(mock)", self.html.lower())

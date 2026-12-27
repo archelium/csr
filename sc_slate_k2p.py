@@ -38,15 +38,7 @@ function netRegion(shard) {
   const m = /^[a-z]+_([a-z]+\d+)[a-z]?_/.exec(shard || '');
   return m ? NET_REGION[m[1]] || m[1].toUpperCase() : null;
 }
-/* PING always starts the second row, under NAV / SCM. lead: cells before the list (NAV / SCM 1, SET MODE 2). The columns as deckRender lays them out */
-function pingFirst(list, lead, up) {
-  const i = list.findIndex(b => b.id === 'ping'), n = lead + list.length, cols = n < 12 ? Math.ceil(n / 2) : up ? 4 : 6, at = cols - lead;
-  if (i < 0 || at < 0 || at >= list.length) return list;
-  const l = list.filter((_, k) => k !== i);
-  l.splice(at, 0, list[i]);
-  return l;
-}
-if (typeof module !== 'undefined') module.exports = {pingFirst, netRegion, pgCold, pgHold, pgSend, pgPath};
+if (typeof module !== 'undefined') module.exports = {netRegion, pgCold, pgHold, pgSend, pgPath};
 """
 
 K2P_CSS = r"""

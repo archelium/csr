@@ -39,9 +39,6 @@ class NavTests(unittest.TestCase):
     def test_short_hops(self):
         self.assertLess(self.js("nvTime(nvData('RSI_Galaxy',['Wanderer',3,1]),.028)"), 10)     # PSS Delta took 4.7 s
 
-    def test_in_the_page(self):
-        self.assertEqual(sc_slate.slate_html().count("function hzNav("), 1)
-
 
 if __name__ == "__main__":
     unittest.main()

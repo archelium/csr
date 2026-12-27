@@ -85,19 +85,6 @@ class PageLogicTests(unittest.TestCase):
         for code, name in sc_stats.REGION_NAMES.items():
             self.assertEqual(self.js("return K.netRegion('pub_%sa_1_1')" % code), name.upper())
 
-    def test_gunner_shields_are_off_in_nav(self):
-        # Asgard turret in quantum (2026-12-26): the stream sends 0 on every face
-        html = sc_slate.slate_html()
-        self.assertIn("nav?'OFF':tot==null?", html)
-        self.assertIn("s0==='wait'&&k2M()==='NAV'?'nav':s0", html)
-
-    def test_ping_starts_the_second_row(self):
-        got = self.js("const L=s=>s.split(' ').map(id=>({id})),f=(s,lead,up)=>{const l=K.pingFirst(L(s),lead,up).map(b=>b.id),n=lead+l.length,c=n<12?Math.ceil(n/2):up?4:6;return [l.indexOf('ping')+lead-c,l.length]};"
-                      "return [f('fr gear ping doors locks lights atc pgp destr',3),f('qt gear vtol ping doors locks lights atc destr',3),f('qt gear wings vtol ping doors locks lights destr',3,true),"
-                      "f('ping doors locks lights power pgp destr',0),f('ping lights',1),f('doors lights',0)]")
-        self.assertEqual(got[:4], [[0, 9], [0, 9], [0, 9], [0, 7]])     # Asgard, a ship with VTOL, upright, a rover
-        self.assertEqual(got[4][1], 2)
-        self.assertEqual(got[5][1], 2)
 
     def test_cold_is_main_power_or_engines_off(self):
         got = self.js("const all={powerplants:true,engines:true};return [K.pgCold(true,all),K.pgCold(true,{powerplants:true}),"

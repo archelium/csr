@@ -25,8 +25,7 @@ function hitStep(s, i) {
   return n;
 }
 const hitAgo = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return s < 2 ? 'NOW' : s < 60 ? s + ' s ago' : Math.floor(s / 60) + ' min ago'; };
-const shieldCol = v => v == null ? 'var(--mute)' : v < 25 ? '#ff5468' : v < 60 ? '#ffb347' : '#5bd1e6';
-if (typeof module !== 'undefined') Object.assign(module.exports, {hitStep, hitAgo, shieldCol});
+if (typeof module !== 'undefined') Object.assign(module.exports, {hitStep, hitAgo});
 """
 
 HITS_JS = r"""

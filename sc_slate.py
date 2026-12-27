@@ -980,7 +980,6 @@ const ic=(id,cls='ic')=>`<svg class="${cls}"><use href="#${id}"/></svg>`;
 let HITUNTIL=0;
 function hitHot(){return !!(MODEL&&MODEL.ship)&&Date.now()<HITUNTIL}
 let combat=false, phone=false, foot=false, tablet=false, rot='land', hrNow=null, seat='pilot', lastSeat='pilot';
-let lowVit=false;
 const VIT=()=>{const v=MODEL.vitals,e=MODEL.env,r=x=>x==null?NaN:Math.round(x);return {intox:v.intox==null?NaN:v.intox,hp:r(v.hp),o2:r(v.o2),food:r(v.food),water:r(v.water),temp:v.temp==null?NaN:+v.temp.toFixed(1),hr:r(v.hr),rad:e.rad==null?NaN:e.rad,air:e.breathable==null?null:e.breathable!==false}};
 
 /* ---- on foot / EVA: body card and suit cluster (actor telemetry + Game.log loadout) ---- */
@@ -1128,7 +1127,6 @@ const needs=[];
 /* feed groups and the notification kinds that feed them */
 const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96'],
  'SHIP LOST':['SHIP LOST','#ff5468'],CONNECTION:['CONNECTION','#ffb347'],RADIATION:['RADIATION','#ff5468'],'CRIME STAT':['CRIME STAT','#ff5468'],CONTRACT:['CONTRACT','#ffb347']};
-const OLDCAT={cbt:'alert',pay:'money',soc:'people'};
 /* [time, icon, group, text, new, sub, flags] flags: aw = aUEC award (merges), chan = comms channel (SHIP only), bp = blueprint */
 let feed=[];
 let filter='all';
@@ -1239,7 +1237,6 @@ function envVerdict(E){const R=suitRating(true);
  {const X=radNow();if(X.lv==='warn')return ['warn',radText(X)]}
  /* air and pressure are fine; temperature can only be judged against a known suit rating */
  return R.tmin==null||E.temp==null?['ok','AIR BREATHABLE · SUIT RATING UNKNOWN']:['ok','HELMET NOT REQUIRED']}
-const radCls=()=>{const l=radNow().lv;return l==='bad'||l==='warn'?l:''};
 /* ---- injury figure (Game.log: body part + tier) ---- */
 const INJ=()=>Object.assign({h:'ok',t:'ok',la:'ok',ra:'ok',ll:'ok',rl:'ok'},(MODEL.log||{}).injuries||{});
 /* front-facing armoured body, viewBox 0 0 120 230. Parts: h t ra la rl ll. Figure faces you: its right arm is on your left. */
@@ -1296,7 +1293,6 @@ const BTN={
  emotes:{icon:'i-party',l:'EMOTES',kind:'menu',s:'pick one'},
 };
 /* SET MODE keys: action and the operator mode that confirms it */
-const OPS={GUNS:'i-cross',SCAN:'i-scan',MINING:'i-mine',SALVAGE:'i-salv'};
 const OPACT={GUNS:['v_set_guns_mode','combat'],SCAN:['v_set_scan_mode','scanning'],MINING:['v_set_mining_mode','mining'],SALVAGE:['v_set_salvage_mode','salvage']};
 const EMOTES=['wave','salute','point','agree','disagree','greet','cheer','clap','laugh','bow','come','wait','sit','dance','flex','taunt','threaten','rude','angry','cry','gasp','gloat','flirt','bored','sleep','whistle','atease','attention','launch','failure','chicken','blah','burp','smell'];
 const ACTS_OFF='Turn on Game Telemetry Actions in Options > Comms, FOIP, VR & Head Tracking.';
@@ -2133,99 +2129,8 @@ layout();render();poll();fastOpen();
 """
 
 SLATE_HOLO_MODEL_JS = r"""
-/* Holo Bay: what the DEFENSE hologram draws, from the slate model. Pure, runs in Node for tests (tests/test_slate_holo.py).
-   ship: the /api/telemetry/ship payload (shape = game-model outline, dims = scunpacked L/W/H, sys.faces). */
-function holoTint(h) { return h == null ? [120, 170, 185] : h < 25 ? [255, 84, 104] : h < 75 ? [255, 179, 71] : [91, 209, 230]; }
-/* a deployment state (gear, VTOL, wings) as target 0/1 + moving. null when the ship doesn't send it */
-function holoMech(s) {
-  if (s == null) return null;
-  const u = String(s).toUpperCase();
-  return {target: /DEPLOY/.test(u) ? 1 : 0, moving: /ING$/.test(u)};
-}
-function holoState(M, ship) {
-  M = M || {};
-  const f = M.flight || {}, SF = M.shields || {};
-  const bubble = SF.layout ? SF.layout === 'bubble' : ((ship && ship.sys) || {}).faces !== 'Quadrant';
-  const bv = SF.bubble != null ? SF.bubble : SF.sides ? SF.sides.F : null;
-  const faces = bubble ? {F: bv, B: bv, L: bv, R: bv}
-                       : Object.assign({F: null, B: null, L: null, R: null}, SF.sides || {});
-  const q = f.quantum;
-  return {
-    ship: !!M.ship,
-    hdg: f.heading == null ? null : ((f.heading % 360) + 360) % 360,
-    faces: faces, bubble: bubble,
-    // the game drains every face to 0 in NAV: shields are off, not damaged
-    navOff: f.master === 'nav' && ['F', 'B', 'L', 'R'].every(k => !faces[k]),
-    hull: M.hull == null ? null : M.hull, tint: holoTint(M.hull),
-    gear: holoMech(f.gear), vtol: holoMech(f.vtol), wings: holoMech(f.wings),
-    qt: q ? {state: q.state || null, spool: q.spool || 0, calib: q.calib || 0,
-             r: typeof qtReady === 'function' ? qtReady(q, f.master) : null} : null,
-    misl: !!(M.ann && M.ann.misl === 'maj'),
-    // ground vehicles and bikes without shields: no shell at all
-    noShield: ((ship && ship.sys) || {}).faces === 'None' && !(SF.faces && SF.faces.length) && SF.bubble == null
-  };
-}
-/* mesh builders. x right, y up, z to the nose, metres. */
-function holoLoft(v, f, z0, z1, hw, hh, cx, cy, M, N) {
-  const base = v.length; M = M || 10; N = N || 12; cx = cx || 0; cy = cy || 0;
-  for (let i = 0; i <= N; i++) { const t = i / N, z = z0 + (z1 - z0) * t, a = hw(t), b = hh(t);
-    for (let j = 0; j < M; j++) { const th = j / M * Math.PI * 2; v.push([cx + Math.cos(th) * a, cy + Math.sin(th) * b, z]); } }
-  for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
-    const a = base + i * M + j, b = base + i * M + (j + 1) % M, c = base + (i + 1) * M + (j + 1) % M, d = base + (i + 1) * M + j;
-    f.push([a, b, c], [a, c, d]); }
-  const t0 = v.length; v.push([cx, cy, z0]); for (let j = 0; j < M; j++) f.push([t0, base + (j + 1) % M, base + j]);
-  const t1 = v.length; v.push([cx, cy, z1]); for (let j = 0; j < M; j++) f.push([t1, base + N * M + j, base + N * M + (j + 1) % M]);
-}
-function holoSlab(v, f, poly, y, th, xf) {
-  const base = v.length, n = poly.length, T = xf || (p => p);
-  poly.forEach(p => v.push(T([p[0], y + th / 2, p[1]]))); poly.forEach(p => v.push(T([p[0], y - th / 2, p[1]])));
-  for (let i = 1; i < n - 1; i++) { f.push([base, base + i + 1, base + i]); f.push([base + n, base + n + i, base + n + i + 1]); }
-  for (let i = 0; i < n; i++) { const j = (i + 1) % n; f.push([base + i, base + j, base + n + j], [base + i, base + n + j, base + n + i]); }
-}
-/* game outline: slice the top-down outline across its length, a plate per slice + a fuselage hump. S = [len, wid, outline, hp] */
-function meshOutline(S, D) {
-  const L = S[0], W = S[1], Hh = Math.max(1.2, (D && D[2]) || L * .22), ol = S[2], N = 34, v = [], f = [];
-  const xs = y => { const r = []; for (let i = 0; i < ol.length; i++) { const a = ol[i], b = ol[(i + 1) % ol.length];
-    if ((a[1] <= y) !== (b[1] <= y)) r.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); } return r.sort((p, q) => p - q); };
-  let y0 = Infinity, y1 = -Infinity; ol.forEach(p => { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
-  const sl = []; for (let i = 0; i <= N; i++) { const y = y0 + (y1 - y0) * i / N, x = xs(Math.min(y1 - 1e-6, Math.max(y0 + 1e-6, y))), iv = [];
-    for (let k = 0; k + 1 < x.length; k += 2) iv.push([x[k], x[k + 1]]); sl.push({y, iv}); }
-  const th = Math.min(Hh * .16, W * .05), span = iv => [Math.min(...iv.map(q => q[0])), Math.max(...iv.map(q => q[1]))];
-  for (let i = 0; i < N; i++) { const A = sl[i], B = sl[i + 1];
-    if (!A.iv.length || !B.iv.length) continue;
-    if (A.iv.length === B.iv.length) A.iv.forEach((a, k) => holoSlab(v, f, [[a[0], A.y], [a[1], A.y], [B.iv[k][1], B.y], [B.iv[k][0], B.y]], 0, th));
-    else { const a = span(A.iv), b = span(B.iv); holoSlab(v, f, [[a[0], A.y], [a[1], A.y], [b[1], B.y], [b[0], B.y]], 0, th); } }
-  const cw = t => { const s = sl[Math.min(N, Math.round(t * N))]; const c = s.iv.find(q => q[0] <= 0 && q[1] >= 0) || s.iv[0];
-    return c ? Math.max(.2, Math.min((c[1] - c[0]) / 2, W * .17)) : .2; };
-  holoLoft(v, f, y0 + (y1 - y0) * .02, y1 - (y1 - y0) * .01, t => cw(t) * .92,
-           t => Math.min(Hh * .42, cw(t) * .7) * (t > .8 ? Math.max(.18, (1 - t) / .2) : t < .06 ? .6 : 1), 0, Hh * .12, 10, 16);
-  return {v, f, L, W, H: Hh, cz: (y0 + y1) / 2, top: th};
-}
-/* parts-built fallback: no game data, sized from L/W/H. w = wing deploy 0..1 (outer panels fold up) */
-function meshParts(D, tpl, w) {
-  const L = (D && D[0]) || 20, W = (D && D[1]) || 15, Hh = (D && D[2]) || 5, v = [], f = [];
-  w = w == null ? 1 : w;
-  if (tpl === 'fighter') {
-    const hx = W * .2, ang = (1 - w) * 1.25, fold = (x0, a) => p => { const dx = p[0] - x0; return [x0 + dx * Math.cos(a), p[1] + Math.abs(dx) * Math.sin(a), p[2]]; };
-    holoLoft(v, f, -L * .45, L / 2, t => W * .09 * (t > .72 ? Math.max(.12, (1 - t) / .28) : 1), t => Hh * .32 * (t > .75 ? Math.max(.15, (1 - t) / .25) : 1) + (t > .45 && t < .75 ? Hh * .12 : 0));
-    holoLoft(v, f, -L / 2, L * .05, () => W * .07, () => Hh * .22, W * .14, -Hh * .05, 8, 8);
-    holoLoft(v, f, -L / 2, L * .05, () => W * .07, () => Hh * .22, -W * .14, -Hh * .05, 8, 8);
-    holoSlab(v, f, [[-hx, -L * .3], [hx, -L * .3], [hx, L * .1], [-hx, L * .18]], -Hh * .1, Hh * .1);
-    holoSlab(v, f, [[hx, -L * .3], [W / 2, -L * .22], [W / 2, -L * .08], [hx, L * .1]], -Hh * .1, Hh * .08, fold(hx, ang));
-    holoSlab(v, f, [[-W / 2, -L * .22], [-hx, -L * .3], [-hx, L * .1], [-W / 2, -L * .08]], -Hh * .1, Hh * .08, fold(-hx, -ang));
-    [W * .14, -W * .14].forEach(x => holoSlab(v, f, [[-.2, -L * .48], [.2, -L * .48], [.2, -L * .3], [-.2, -L * .36]], Hh * .5, Hh * .6, p => [p[0] + x, p[1], p[2]]));
-  } else {
-    holoLoft(v, f, -L / 2, L / 2, t => W * .2 * (t > .85 ? Math.max(.15, (1 - t) / .15) : t < .06 ? .7 : 1), t => Hh * .38 * (t > .88 ? Math.max(.2, (1 - t) / .12) : 1));
-    holoLoft(v, f, -L * .45, L * .12, () => W * .11, () => Hh * .22, W * .33, -Hh * .05, 8, 8);
-    holoLoft(v, f, -L * .45, L * .12, () => W * .11, () => Hh * .22, -W * .33, -Hh * .05, 8, 8);
-    holoSlab(v, f, [[-W * .33, -L * .1], [W * .33, -L * .1], [W * .33, L * .05], [-W * .33, L * .05]], -Hh * .05, Hh * .18);
-    holoSlab(v, f, [[-W * .08, L * .18], [W * .08, L * .18], [W * .06, L * .32], [-W * .06, L * .32]], Hh * .45, Hh * .18);
-    holoSlab(v, f, [[-.3, -L * .5], [.3, -L * .5], [.3, -L * .3], [-.3, -L * .36]], Hh * .55, Hh * .3);
-  }
-  return {v, f, L, W, H: Hh, cz: 0, top: Hh * .1};
-}
 /* game-model hull from /api/telemetry/mesh (see sc_slate_meshes.py): 'KHM1', u32 nv, u32 nt, 6 f32 (scale, offset),
-   nv*3 u16, pad to 4, nt*3 u16|u32. Sizes in metres, the shader centres it. */
+   nv*3 u16, pad to 4, nt*3 u16|u32. Sizes in metres. */
 function holoMeshParse(buf) {
   if (!buf || buf.byteLength < 36) return null;
   const dv = new DataView(buf);
@@ -2236,9 +2141,12 @@ function holoMeshParse(buf) {
   const pos = new Uint16Array(buf, off, nv * 3);
   off += nv * 6; off += (4 - off % 4) % 4;
   const idx = nv <= 0xFFFF ? new Uint16Array(buf, off, nt * 3) : new Uint32Array(buf, off, nt * 3);
-  return {nv, nt, q, pos, idx, W: q[0] * 4095, H: q[1] * 4095, L: q[2] * 4095};
+  /* 12 or 15 bit steps: the size comes from the points, o is the zero point of the ship's own frame */
+  const lo = [65535, 65535, 65535], hi = [0, 0, 0];
+  for (let i = 0; i < nv * 3; i++) { const a = i % 3, c = pos[i]; if (c < lo[a]) lo[a] = c; if (c > hi[a]) hi[a] = c; }
+  return {nv, nt, q, o: q.slice(3), pos, idx, W: q[0] * (hi[0] - lo[0]), H: q[1] * (hi[1] - lo[1]), L: q[2] * (hi[2] - lo[2])};
 }
-if (typeof module !== 'undefined') module.exports = {holoState, holoTint, holoMech, meshOutline, meshParts, holoMeshParse};
+if (typeof module !== 'undefined') module.exports = {holoMeshParse};
 """
 
 SLATE_VITALS_MODEL_JS = r"""
