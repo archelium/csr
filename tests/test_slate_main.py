@@ -190,6 +190,15 @@ console.log(JSON.stringify([off(n)<.05,off(g)<.05,navAt(.9,.9,{near:false,z:1,u,
         r = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True)
         self.assertEqual(json.loads(r.stdout or "0"), [True, True, None], r.stderr[-400:])
 
+    def test_a_bed_on_a_ship_without_gunner_seat(self):
+        """The heading flipped between HULL and SHIP HULL every second in the Zeus ES's bed."""
+        import sc_slate
+        with open(sc_slate.__file__, encoding="utf-8") as fh:
+            src = re.search(r"function seatFor\(.*?\n", fh.read()).group(0)
+        code = src + "console.log(JSON.stringify([seatFor('crew',false),seatFor('crew',true),seatFor('gunner',false),seatFor(null,true),seatFor('foot',false),seatFor('eva',true)]))"
+        out = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True).stdout
+        self.assertEqual(json.loads(out), ["pilot", "gunner", "pilot", "pilot", "foot", "eva"])
+
     def test_the_display_reminder(self):
         src = re.search(r"function dispHint\(.*?\n", M.MAIN_JS).group(0)
         code = "const ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('r_displayinfo 4');" \

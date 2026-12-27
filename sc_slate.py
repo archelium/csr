@@ -1052,6 +1052,8 @@ const myTurret=()=>bigShip&&seat==='gunner'&&firstManned()?(turretPick[shipK]||s
 const seatExact=()=>{const t=SH().turrets.find(x=>x.id===myTurret());return !!t&&(SH().caps.seats||[]).some(x=>x[0]===t.id)};
 const candidates=()=>{const me=SH().turrets.find(t=>t.id===myTurret());if(!me)return [];if(seatExact())return [me];return SH().turrets.filter(t=>(t.kind==='m'||t.kind==='r')&&t.ctl!=='pilot'&&tLabel(t)===tLabel(me))};
 const myTurretObj=()=>SH().turrets.find(x=>x.id===myTurret());
+/* a bed or a crew seat counts as a gunner's, on a ship without one as the pilot's. applyShip() says the same: else the page flips between them */
+function seatFor(s,guns){s=s==='crew'?'gunner':s||'pilot';return s==='gunner'&&!guns?'pilot':s}
 function applyShip(){const S=SH();if(seat==='gunner'&&!hasGunnerSeat(shipK))seat='pilot';bigShip=S.turrets.some(t=>t.kind==='m'||t.kind==='r');const t=myTurretObj();weapons=t?tg(t):S.pilot.concat(S.turrets.filter(pilotTur).flatMap(x=>tg(x)));if(MODEL.weapons&&MODEL.weapons.length)weapons=alignGuns(MODEL.weapons.map(w=>w.slice()))}
 /* live guns onto the ship's gun spots: the same name and size first, then the same size, the rest after */
 function alignGuns(L){if(myTurretObj())return L;const ref=SH().pilot||[];if(!ref.length)return L;const used=new Set(),out=[];
@@ -1992,7 +1994,7 @@ async function loadShip(cls){if(!cls||SHIPS[cls]||SHIPPEND.has(cls)||SHIPFAIL[cl
    render()}else SHIPFAIL[cls]=1}catch(e){}finally{SHIPPEND.delete(cls)}}
 const GICON={alert:'i-skull',msn:'i-obj',money:'i-pay',people:'i-party',ship:'i-land',zone:'i-zone',tip:'i-bell'};
 function applyModel(){const M=MODEL,f=M.flight;
- const s=M.seat==='crew'?'gunner':(M.seat||'pilot');
+ const s=seatFor(M.seat,hasGunnerSeat(shipK));
  if(s!==seat){if((seat==='pilot'||seat==='gunner')&&LASTSHIP.seen)LASTSHIP.t=Date.now();lastSeat=seat;seat=s}
  foot=seat==='foot'||seat==='eva';
  /* seats from the seat name: 5.0 doesn't always send ENTER_SEAT */
