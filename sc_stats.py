@@ -55,6 +55,7 @@ import sc_afk
 import sc_names
 import sc_csr_data
 import sc_csr_pages
+import sc_csr_pages2
 import sc_csr_steel
 import sc_plan
 import sc_qr
@@ -7106,6 +7107,7 @@ def build_from_sessions(sessions, fresh_profile=False):
         "channels": order,
         "default_channel": order[0],
         "ch": ch,
+        "pics": sc_csr_pages2.pics(sys.modules[__name__], {"ch": ch}),
         "generated": datetime.now().strftime("%d-%b-%Y %H:%M"),
         "log_count": total,
         "bp_catalog": _bp_catalog_payload(),
@@ -8136,8 +8138,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -10416,46 +10418,24 @@ const SECTIONS = {
   reputation:{title:'Reputation', fn:secReputation, steel:true},
   ships:{title:'Ships', fn:secShips, steel:true},
   ship:{title:'Ship', fn:secShip, steel:true},
-  flight:{title:'Flight & Travel', fn:secFlight},
-  combat:{title:'Combat', fn:secCombat},
+  flight:{title:'Flight & Travel', fn:secFlight, steel:true},
+  combat:{title:'Combat', fn:secCombat, steel:true},
   legacy:{title:'Legacy Combat', fn:secLegacy},
-  missions:{title:'Missions', fn:secMissions},
+  missions:{title:'Missions', fn:secMissions, steel:true},
   // Travel merged into Flight (it only had 2 stats; fuel/distance/POI aren't logged).
   // Kept as an alias so an existing bookmark or in-page link still resolves.
-  travel:{title:'Flight & Travel', fn:secFlight, alias:'flight'},
-  economy:{title:'Economy', fn:secEconomy},
-  activity:{title:'Activity', fn:secActivity},
+  travel:{title:'Flight & Travel', fn:secFlight, alias:'flight', steel:true},
+  economy:{title:'Economy', fn:secEconomy, steel:true},
+  activity:{title:'Activity', fn:secActivity, steel:true},
   system:{title:'Your Machine', fn:secSystem},
   stability:{title:'Stability & Crashes', fn:secStability},
   orgs:{title:'Orgs & Profile', fn:secOrgs},
 };
 
-// Places visited: the game asks for your stored items when you land or dock somewhere,
-// and again each time an inventory or shop screen opens there.
-function placesHTML(v){
-  const p=v.places;
-  if(!p) return '';
-  const k=Object.fromEntries(p.by_kind);
-  const out=(k.Outpost||0)+(k.Facility||0), st=(k.Station||0)+(k['Rest stop']||0);
-  return kpiRow([
-      [icon('planet'), fmt(p.n), 'Places visited', 'distinct places'],
-      [icon('hall'), esc(p.home), 'Home base', `${fmt(p.rows[0][3])} ${p.rows[0][3]===1?'session':'sessions'}`],
-      [icon('cargo'), fmt(out), 'Outposts & facilities', `${fmt(k.Outpost||0)} outposts · ${fmt(k.Facility||0)} facilities`],
-      [icon('space'), fmt(st), 'Stations & rest stops', `${fmt(k.Station||0)} stations · ${fmt(k['Rest stop']||0)} rest stops`],
-    ])+
-    barsCard('Most Visited Places','sessions · top 15','placeBars')+
-    noteFold(`Logged when you land or dock, and when an inventory or shop screen opens. Flybys don’t show.`);
-}
-// ==== telemetry cards ====
-// From recordings matched to sessions (v.tlm). A stat a recording didn't have is absent:
-// its tile is left out, never shown as 0. Coverage is counted per stat.
-function miniTile(ic, val, label, na){
-  return `<div class="mini${na?' na':''}"><span class="mi">${ic}</span>`+
-    `<span class="mv">${val}</span><span class="ml">${label}</span></div>`;
-}
+// ==== telemetry ====
+// From recordings matched to sessions (v.tlm). A stat a recording didn't have is absent.
 const tlmStats = v => (v.tlm && v.tlm.stats) || {};
 const tlmOn = v => !!(v.tlm && v.tlm.n_tlm);
-const tlmSess = n => `${fmt(n)} ${n===1?'session':'sessions'}`;
 // whole tanks without ".0", two decimals below 1
 const tlmTanks = x => {
   if(!x) return '0 tanks';
@@ -10464,366 +10444,13 @@ const tlmTanks = x => {
   return s+(s==='1'?' tank':' tanks');
 };
 const tlmNum = x => fmt(+x.toFixed(2));
-// tiles: {k: key or [keys], ic, label, f(values...)}. opts.keys: stats used by opts.body.
-function tlmCard(title, sub, tiles, v, opts={}){
-  const t=v.tlm, st=tlmStats(v);
-  if(!t || !t.n_tlm) return '';
-  const ks=x=>[].concat(x.k);
-  const shown=tiles.filter(x=>ks(x).every(k=>st[k]));
-  const used=(opts.keys||[]).filter(k=>st[k]);
-  const ns=shown.flatMap(x=>ks(x).map(k=>st[k].n)).concat(used.map(k=>st[k].n));
-  if(!ns.length) return '';
-  const top=Math.max(...ns);
-  const minis=shown.map(x=>{
-    const n=Math.min(...ks(x).map(k=>st[k].n));
-    return miniTile(icon(x.ic), x.f(...ks(x).map(k=>st[k].v)), x.label+(n<top?` (${tlmSess(n)})`:''));
-  }).join('');
-  return `<div class="card"${opts.id?` id="${opts.id}"`:''}><h3>${title}${sub?` <span class="u">— ${sub}</span>`:''}</h3>`+
-    (minis?`<div class="minis">${minis}</div>`:'')+(used.length&&opts.body?opts.body:'')+
-    `<div class="bsub">From ${fmt(top)} of ${fmt(t.n_sessions)} sessions with telemetry</div></div>`;
-}
-// One group per page holding that page's telemetry cards. Nothing when no card has data.
-function tlmGroup(n, ic, cards){
-  return cards ? group(n, ic, 'Telemetry', 'From your telemetry recordings', cards) : '';
-}
-function tlmPair(a, b){
-  return a&&b ? `<div class="grid2" style="margin-top:16px">${a}${b}</div>` : (a||b ? `<div style="margin-top:16px">${a||b}</div>` : '');
-}
-// split bar of durations in seconds. Minutes under 2 h, hours above.
-function tlmSplit(el, parts, small){
-  if(!el) return;
-  const total=parts.reduce((a,p)=>a+(p.value||0),0), u=total>=7200?3600:60;
-  splitbar(el, parts.map(p=>({...p, value:Math.round((p.value||0)/u*10)/10})),
-    {big:loadSecs(total), small:small+(u===60?' · minutes':' · hours')});
-}
-// running balance as a step line, points evenly spaced, dates under it
-function stepLine(el, pts){
-  if(!el) return;
-  if(pts.length<2){ el.innerHTML='<div class="empty">No balance changes yet.</div>'; return; }
-  const W=560, H=200, padL=64, padR=12, padT=14, padB=26, plotW=W-padL-padR, plotH=H-padT-padB;
-  const vals=pts.map(p=>p[1]);
-  let lo=Math.min(...vals), hi=Math.max(...vals);
-  if(hi===lo){ hi+=1; lo-=1; }
-  const r=hi-lo;
-  const yf=n=>Math.abs(n)>=1e6&&r>=1e5 ? (n/1e6).toFixed(r>=1e6?1:2)+'M'
-    : Math.abs(n)>=1e3&&r>=100 ? (n/1e3).toFixed(r>=1e3?0:1)+'k' : fmt(Math.round(n));
-  const x=i=>padL+plotW*i/(pts.length-1), y=val=>padT+plotH*(1-(val-lo)/r);
-  let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
-  for(let g=0; g<=4; g++){
-    const val=lo+r*g/4, yy=y(val).toFixed(1);
-    s+=`<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" style="stroke:var(--grid)"/>`+
-       `<text class="axis" x="${padL-6}" y="${(+yy+3).toFixed(1)}" text-anchor="end">${yf(val)}</text>`;
-  }
-  let d=`M${x(0).toFixed(1)} ${y(vals[0]).toFixed(1)}`;
-  for(let i=1;i<pts.length;i++) d+=` H${x(i).toFixed(1)} V${y(vals[i]).toFixed(1)}`;
-  s+=`<path d="${d}" fill="none" style="stroke:var(--cyan)" stroke-width="2"/>`;
-  if(pts.length<=120) pts.forEach((p,i)=>{
-    s+=`<circle cx="${x(i).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="2.5" style="fill:var(--cyan)"><title>${esc(ddmm(p[0].slice(0,10)))} ${esc(p[0].slice(11,16))}: ${fmt(p[1])} aUEC</title></circle>`;
-  });
-  const marks=[...new Set([0, Math.floor((pts.length-1)/2), pts.length-1])];
-  marks.forEach(i=>{
-    const anchor=i===0?'start':i===pts.length-1?'end':'middle';
-    s+=`<text class="axis" x="${x(i).toFixed(1)}" y="${H-6}" text-anchor="${anchor}">${esc(ddmm(pts[i][0].slice(0,10)))}</text>`;
-  });
-  el.innerHTML=s+'</svg>';
-}
-function tlmWallet(v){
-  return tlmCard('Wallet', 'aUEC', [
-    {k:'uec_end', ic:'credits', label:current==='all'?'Balance now':'Latest balance', f:auec},
-    {k:'uec_earned', ic:'credits', label:'Earned', f:auec},
-    {k:'uec_spent', ic:'spend', label:'Spent', f:auec},
-    {k:['uec_earned','uec_spent'], ic:'scales', label:'Net', f:(e,s)=>(e>s?'+':e<s?'−':'')+auec(Math.abs(e-s))},
-    {k:'uec_max_rise', ic:'credits', label:'Biggest rise', f:auec},
-    {k:'uec_max_drop', ic:'spend', label:'Biggest drop', f:auec},
-  ], v, {id:'tlm-wallet', keys:['uec_end'], body:`<div id="tlmWalletChart"></div>`});
-}
-function tlmWalletMount(v){ stepLine($('#tlmWalletChart'), (v.tlm||{}).wallet_series||[]); }
 // the settings a player toggles, in card order. The rest stay recorded, not shown.
 const IFCS_SHOWN=[['ifcs_coupled','Coupled'], ['ifcs_esp','ESP'], ['ifcs_g_safe','G-safe'],
   ['ifcs_cruise_mode','Cruise'], ['ifcs_speed_limiter','Speed limiter'], ['ifcs_proximity_assist','Proximity assist'],
   ['ifcs_gravity_compensation','Gravity compensation'], ['flight_light_amplification','Light amplification']];
-function tlmFlightCards(v){
-  const km=m=>(m>=100000 ? fmt(Math.round(m/1000)) : (m/1000).toFixed(1))+' km';
-  const rec=tlmCard('Flight records', '', [
-    {k:'top_speed', ic:'flight', label:'Top speed', f:x=>fmt(Math.round(x))+' m/s'},
-    {k:'max_g', ic:'pulse', label:'Max G', f:x=>x.toFixed(1)+' G'},
-    {k:'dist_m', ic:'space', label:'Distance flown', f:km},
-    {k:'takeoffs', ic:'flight', label:'Take-offs', f:fmt},
-    {k:'landings', ic:'planet', label:'Landings', f:fmt},
-    {k:'gear_cycles', ic:'tools', label:'Gear cycles', f:fmt},
-    {k:'t_boost', ic:'time', label:'Boost time', f:loadSecs},
-    {k:'n_boost_critical', ic:'warning', label:'Boost ran out', f:fmt},
-    {k:'h2_used', ic:'cargo', label:'Hydrogen used', f:tlmTanks},
-    {k:'qt_used', ic:'satellite', label:'Quantum fuel used', f:tlmTanks},
-  ], v, {id:'tlm-flight', keys:['t_nav','t_scm'], body:`<div id="tlmModes"></div>`});
-  const fly=tlmCard('How you fly', 'share of flight time', [], v,
-    {id:'tlm-ifcs', keys:['t_ifcs'], body:`<div class="bars" id="tlmIfcs"></div>`});
-  const wpn=tlmCard('Weapons', 'presets by time used', [], v,
-    {id:'tlm-presets', keys:['presets'], body:`<div class="bars" id="tlmPresets"></div>`});
-  return rec+tlmPair(fly, wpn);
-}
-function tlmFlightMount(v){
-  const st=tlmStats(v);
-  if(st.t_nav||st.t_scm) tlmSplit($('#tlmModes'), [
-    {label:'NAV', value:(st.t_nav||{}).v, color:'#b98bff'},
-    {label:'SCM', value:(st.t_scm||{}).v, color:'#42d0e6'}], 'flying');
-  const fi=$('#tlmIfcs');
-  if(fi && st.t_ifcs){
-    const den=(st.t_flying_ifcs||{}).v||0;
-    const t=st.t_ifcs.v;
-    hbars(fi, IFCS_SHOWN.filter(([k])=>t[k]>0).map(([k,name])=>{
-      const pct=den ? Math.min(100, Math.round(100*t[k]/den)) : 0;
-      return {label:name, value:pct, disp:pct+'%', title:loadSecs(t[k])};
-    }));
-  }
-  const pr=$('#tlmPresets');
-  if(pr && st.presets) hbars(pr, Object.entries(st.presets.v).sort((a,b)=>b[1]-a[1])
-    .map(([k,s])=>({label:k, value:s, disp:loadSecs(s), color:'#f4a92a'})));
-}
 const LIGHT_NAMES={misl:'Missile', hit:'Hit', prox:'Proximity', shld:'Shields', pwr:'Power', wpn:'Weapons',
   thr:'Thrusters', cool:'Cooling', qdrv:'Quantum drive', radr:'Radar'};
 const LIGHT_FIRST=['misl','hit','prox'];
-function tlmCombatCards(v){
-  return tlmCard('Warnings &amp; countermeasures', 'warnings by light', [
-    {k:'cm_used', ic:'target', label:'Decoys used', f:x=>fmt(x.DECOY||0)},
-    {k:'cm_used', ic:'satellite', label:'Noise used', f:x=>fmt(x.NOISE||0)},
-  ], v, {id:'tlm-warn', keys:['warn'], body:`<div class="bars" id="tlmWarn"></div>`});
-}
-function tlmCombatMount(v){
-  const el=$('#tlmWarn'), w=(tlmStats(v).warn||{}).v;
-  if(!el || !w) return;
-  const rank=k=>{ const i=LIGHT_FIRST.indexOf(k); return i<0?99:i; };
-  hbars(el, Object.entries(w).sort((a,b)=>rank(a[0])-rank(b[0]) || b[1]-a[1])
-    .map(([k,n])=>({label:LIGHT_NAMES[k]||k, value:n, disp:fmt(n), color:'#ff9147'})));
-}
-function tlmActivityCards(v){
-  const body=tlmCard('On foot &amp; in seat', 'time split', [], v,
-    {id:'tlm-body', keys:['t_on_foot','t_eva','t_seated','t_pilot','t_gunner','t_crew'],
-     body:`<div class="grid2"><div id="tlmLoco"></div><div id="tlmCrew"></div></div>`});
-  const temp=x=>Math.round(x)+' °C';
-  const surv=tlmCard('Survival', '', [
-    {k:'n_downed', ic:'medical', label:'Times downed', f:fmt},
-    {k:'n_dead', ic:'deaths', label:'Deaths', f:fmt},
-    {k:'t_no_air', ic:'warning', label:'Out of air', f:loadSecs},
-    {k:'min_health', ic:'medical', label:'Lowest health', f:x=>fmt(Math.round(x))},
-    {k:'t_starving', ic:'time', label:'Starving', f:loadSecs},
-    {k:'t_dehydrated', ic:'time', label:'Dehydrated', f:loadSecs},
-    {k:'max_radiation', ic:'warning', label:'Peak radiation', f:tlmNum},
-    {k:'max_intox', ic:'pulse', label:'Peak intoxication', f:tlmNum},
-    {k:'max_ext_temp', ic:'day', label:'Hottest surroundings', f:temp},
-    {k:'min_ext_temp', ic:'night', label:'Coldest surroundings', f:temp},
-  ], v, {id:'tlm-survival'});
-  return tlmPair(body, surv);
-}
-function tlmActivityMount(v){
-  const st=tlmStats(v), s=k=>(st[k]||{}).v;
-  if(st.t_on_foot||st.t_eva||st.t_seated) tlmSplit($('#tlmLoco'), [
-    {label:'On foot', value:s('t_on_foot'), color:'#4ade80'},
-    {label:'EVA', value:s('t_eva'), color:'#b98bff'},
-    {label:'Seated', value:s('t_seated'), color:'#42d0e6'}], 'on foot, EVA, seated');
-  if(st.t_pilot||st.t_gunner||st.t_crew) tlmSplit($('#tlmCrew'), [
-    {label:'Pilot', value:s('t_pilot'), color:'#42d0e6'},
-    {label:'Gunner', value:s('t_gunner'), color:'#ff9147'},
-    {label:'Crew', value:s('t_crew'), color:'#f4a92a'}], 'pilot, gunner, crew');
-}
-
-function secFlight(v){
-  // per-session/per-hour rates only mean something where jumps were actually logged
-  const jps = (v.qt_known!==false && v.sessions) ? (v.qt/v.sessions).toFixed(1) : null;
-  const jph = (v.qt_known!==false && v.hours>0) ? (v.qt/v.hours).toFixed(1) : null;
-  $('#content').innerHTML=metaLine(v)+
-    group(1,'ship','Ships &amp; Hulls','What you flew — hulls, sizes and roles',
-      kpiRow([
-        [icon('ship'), v.ships_unique, 'Distinct ships', `types piloted`],
-        [icon('flight'), fmt(v.ships_flown_total), 'Ship boardings', `sessions × ship`],
-        takeoffTile(),
-        aboardTile(v),
-        fleetTile(v.fleet_max),
-      ])+
-      cardHTML('Ship Size Mix','sessions by hull size','sizeChart')+
-      `<div class="grid2" style="margin-top:16px">`+
-      barsCard('Most-Flown Ships', v.ships_rank==='time' ? `hours aboard${v.ships_since?' since '+v.ships_since:''} · sessions · seat · first / last` : 'sessions flown · aboard · seat · first / last','shipBars')+
-      barsCard('Roles Flown','sessions by ship role','roleBars')+`</div>`
-    )+
-    group(2,'satellite','Travel &amp; Navigation','Where you went — quantum travel and the systems you visited',
-      kpiRow([
-        qtTile(v),
-        [icon('planet'), v.systems.length, 'Systems visited', `of 3 in the 'verse`],
-        (jps!==null ? [icon('flight'), jps, 'Jumps / session', `average per play session`]
-                    : [icon('flight'), 'N/A', 'Jumps / session', `no jump data`, 'na']),
-        (jph!==null ? [icon('time'), jph, 'Jumps / hour', `travel intensity`]
-                    : [icon('time'), 'N/A', 'Jumps / hour', `no jump data`, 'na']),
-      ])+
-      barsCard('Systems Visited','sessions with location activity there','sysBars')+
-      noteFold(
-        `Systems come from location names in the log. `+(tlmOn(v) ? `Fuel and distance aren't in the game log. Flight records come from telemetry.`
-          : `Fuel and distance aren't logged. Turn on telemetry in <a class="clink" onclick="event.preventDefault();setOpen('telemetry')">Settings &gt; Telemetry</a> to record them.`),
-        `Stanton, Pyro and Nyx are the only live systems. A session counts for one if any location there shows up. Refuelling is a server-side transaction. The client only logs an error with no amount.`+(tlmOn(v) ? ` Fuel used comes from telemetry. Refuel spend isn't recorded.` : ` Fuel used and refuel spend can't be shown.`)+` Fuel pods bought at a shop count under Economy as purchases.`)
-    )+
-    group(3,'planet','Where You\u2019ve Been','Jurisdictions, armistice zones and hangar requests from the HUD, plus the places you landed',
-      (v.hud_known ? kpiRow([
-        [icon('hall'), fmt(v.hangars||0), 'Hangars requested', 'ASOP hangar calls completed'],
-        [icon('planet'), fmt(v.lz_visits||0), 'Landing-zone visits', 'armistice-zone stays, 10 min apart or more'],
-        [icon('space'), fmt((v.juris||[]).length), 'Jurisdictions', 'whose space you entered'],
-        (()=>{ const p=(v.juris||[]).filter(([k])=>/Ungoverned|Rough & Ready|People/.test(k)).reduce((a,[,s])=>a+s,0);
-               return p ? [icon('warning'), fmt(p), 'Pyro sessions', 'entered Ungoverned / Rough & Ready / People\u2019s Alliance space'] : [icon('warning'), '0', 'Pyro sessions', 'no lawless space entered', 'na']; })(),
-      ])+kpiRow([
-        [icon('members'), fmt(v.crew_jumps_total||0), 'Jumps as crew', `quantum jumps under someone else’s hands`],
-        (v.party&&v.party.hours ? [icon('orgs'), v.party.hours+'h', 'In a party', `${fmt(v.party.accepts)} invites accepted · ${fmt(v.party.sessions)} sessions`]
-                                : [icon('orgs'), '0', 'In a party', `no invites accepted (time as host isn’t logged)`, 'na']),
-        [icon('warning'), fmt(v.crimestat||0), 'CrimeStat rises', `times your rating went up`],
-      ])+`<div class="grid2">`+barsCard('Jurisdictions Entered','sessions · total entries','jurisBars')+
-      barsCard('Pilots You Flew With','sessions · jumps under their hands','crewBars')+`</div>`
-      : `<div class="card"><div class="empty">The HUD notices these come from are only in the log from patch 4.5 onward.</div></div>`)+
-      placesHTML(v)+
-      noteFold(
-        `From the HUD notices the game writes to the log, 4.5 onward.`,
-        `A jurisdiction is who owns the space: UEE for open Stanton space, the four corporations for their planets, Ungoverned, Rough &amp; Ready and People\u2019s Alliance for Pyro, Klescher for prison. Armistice-zone notices fire at every hangar door, so entries within ten minutes count as one visit. The calibration notice names the pilot, so a jump someone else started is a crew jump. Party time runs from accepting an invite to leaving the group; a party you host leaves no trace.`))+
-    tlmGroup(4,'pulse',tlmFlightCards(v))
-  ;
-  tlmFlightMount(v);
-  const byTime = v.ships_rank==='time';
-  const shipItems=(v.ships_top||[]).map(([n,c,first,last,to,aboard,seat])=>({label:n, full:n,
-    value: byTime ? aboard : c, href:wikiURL(n),
-    disp: byTime ? `${aboard} <span class="vv-u">h</span>` : `${fmt(c)} <span class="vv-u">sess</span>`,
-    subHtml: byTime ? shipMetaHTML(first,last,0,seat,c) : shipMetaHTML(first,last,aboard,seat)}));
-  hbars($('#shipBars'), shipItems, {art:'ship'});
-  if(shipItems.length) mountHero('ship', shipItems[0].label, byTime?'Most time aboard':'Most-flown ship',
-    shipItems[0].disp, shipItems[0].href);
-  // the headline counts ships; the bar measures sessions by hull size (the caption says so)
-  const sz=v.ship_size.map(([n,c])=>({label:n,value:c,color:SIZE_COLOR[n]||'#8aa0b8'}));
-  splitbar($('#sizeChart'), sz, {big:fmt(v.ships_unique), small:'distinct ships · bar = sessions by hull size'});
-  hbars($('#roleBars'), toItems(v.ship_role,'#5bd1e6'));
-  hbars($('#sysBars'), toItems(v.systems,'#b98bff').map(d=>({...d, full:d.label+' System'})), {art:'place'});
-  const jb=$('#jurisBars'); if(jb) hbars(jb, (v.juris||[]).map(([k,s,n])=>({label:k, value:s, disp:`${fmt(s)} <span class="vv-u">sess</span> · ${fmt(n)} entries`})));
-  const pb=$('#placeBars'); if(pb) hbars(pb, ((v.places||{}).rows||[]).slice(0,15).map(([nm,sy,kd,n,first])=>({label:nm, value:n,
-    disp:`${fmt(n)} <span class="vv-u">sess</span>`, title:`${sy} · ${kd.toLowerCase()}${first?' · first visit '+ddmm(first):''}`})), {art:'place'});
-  const cw=$('#crewBars'); if(cw){ const rows=(v.crew_pilots||[]).map(([k,s,n])=>({label:k, value:s, disp:`${fmt(s)} <span class="vv-u">sess</span> · ${fmt(n)} jumps`, color:'#b98bff'}));
-    if(rows.length) hbars(cw, rows); else cw.innerHTML='<div class="empty">Every jump here was your own.</div>'; }
-}
-
-// Out of air: suffocation and depressurization notices, merged into one episode per stretch.
-function airHTML(v){
-  const a=v.air;
-  if(!a) return '';
-  return `<div style="margin-top:16px">`+kpiRow([
-      [icon('warning'), fmt(a.n), 'Out of air episodes', `in ${fmt(a.sessions)} ${a.sessions===1?'session':'sessions'}`],
-      [icon('time'), loadSecs(a.secs), 'Time without air', `median ${loadSecs(a.median)}`],
-      [icon('pulse'), loadSecs(a.longest[0]), 'Longest', a.longest[1]?ddmm(a.longest[1]):'—'],
-      [icon('deaths'), fmt(a.nohelm), 'Helmet off', 'no helmet'],
-    ])+noteFold(`Episodes under 2 s are left out.`)+`</div>`;
-}
-// Ship kills from <Vehicle Destroyed> lines (4.10.3 onward): your kills, crippled ships and losses.
-function shipKillsHTML(v){
-  const k=v.ship_kills;
-  if(!k) return '';
-  if(k.empty) return `<div class="card" style="margin-top:16px"><div class="empty">No ship kills in this scope.</div></div>`;
-  const rw=x=>x.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
-  const lost=(k.lost||[]).map(r=>`<div class="row"><span>${esc(r.ship)}</span> <span class="sub" style="margin:0">${esc(rw(r.reason))}${r.killer?' · '+esc(r.killer):''}${r.date?' · '+ddmm(r.date):''}</span></div>`).join('');
-  const why=(k.by_reason||[]).map(([r,n])=>`${fmt(n)} ${esc(rw(r))}`).join(', ')||'none';
-  return `<div style="margin-top:16px">`+kpiRow([
-      [icon('kills'), fmt(k.kills), 'Ships destroyed', why],
-      [icon('damage'), fmt(k.crippled), 'Crippled', `not destroyed`],
-      [icon('target'), fmt(k.player_ships), 'Player ships', `owned by other players`],
-      (k.per10h!=null ? [icon('time'), fmt(k.per10h), 'Per 10 h', `over ${fmt(k.hours)} h logged`]
-                      : [icon('time'), 'N/A', 'Per 10 h', `under 1 h logged`, 'na']),
-    ])+
-    barsCard('Ships You Destroyed','top 10 by name','shipKillBars')+
-    (lost ? `<div class="card" style="margin-top:16px"><h3>Ships You Lost <span class="u">— latest ${fmt((k.lost||[]).length)}${k.lost_n>k.lost.length?' of '+fmt(k.lost_n):''}, newest first</span></h3>${lost}</div>` : '')+
-    `</div>`;
-}
-function secCombat(v){
-  const dc=v.death_causes;
-  const guns=v.weapons_top.filter(w=>!w[2]), tools=v.weapons_top.filter(w=>w[2]);
-  const lb=v.loot_boxes||{};
-  const lootSub=['Small','Medium','Large','Other'].filter(k=>lb[k]).map(k=>fmt(lb[k])+' '+k[0]).join(' · ')||'crates & lockers';
-  const info = callout(icon('satellite'),
-    `Current-patch combat (${scopeLabel()}). The 2026 builds log your ship deaths. Ship kills are logged from 4.10.3. No K/D or damage. `+
-    `On-foot deaths only show up as the gear you lost. `+
-    `Loadout is ranked by how often you drew each weapon. Your old kills are under `+
-    `<a class="clink" onclick="gotoSec('legacy')">Legacy Combat</a> →.`);
-  $('#content').innerHTML=metaLine(v)+info+
-    group(1,'ship','Ship Combat','Ship kills and losses from the client log',
-      kpiRow([
-        [icon('deaths'), v.deaths, 'Ship deaths', `ships you lost`],
-        [icon('kills'), dc.collision, 'By collision', `flew into something`],
-        [icon('damage'), dc.other, 'Destroyed / other', `shot down, hazards…`],
-      ])+
-      cardHTML('How Your Ship Was Lost','ship-destruction deaths only','causeChart')+
-      `<div style="margin-top:16px">`+barsCard('Ships You Died in Most','deaths per ship','deathShips')+`</div>`+
-      shipKillsHTML(v)
-    )+
-    group(2,'deaths','Gear Lost on Death','What was on your body when you died, on foot or in a ship',
-      gearLostHTML(v))+
-    group(3,'gun','FPS Combat','Your on-foot loadout — ranked by how often you drew each weapon',
-      kpiRow([
-        [icon('gun'), v.guns_distinct||guns.length, 'Guns carried', `distinct weapons`],
-        (v.reloads_total
-          ? [icon('reload'), fmt(v.reloads_total), 'Reloads', v.repools_total ? `magazine swaps · ${fmt(v.repools_total)} repools from ammo boxes` : `magazine swaps`]
-          : [icon('reload'), 'N/A', 'Reloads', `not logged in this patch`, 'na']),
-        [icon('tools'), v.tools_distinct||tools.length, 'Tools carried', `distinct utility`],
-      ])+
-      `<div class="grid2">`+
-      barsCard('Favorite Guns','times drawn','gunBars')+
-      barsCard('Tools & Utility','times drawn','toolBars')+`</div>`
-    )+
-    group(4,'medical','Injuries &amp; Treatment','What hurt you, and where you had it fixed',
-      ((v.injuries_total||(v.medbed&&v.medbed.n)) ? kpiRow([
-        [icon('warning'), fmt(v.injuries_total||0), 'Injuries', `HUD warnings, 4.4 onward`],
-        [icon('damage'), fmt(v.injuries_severe||0), 'Severe or worse', `needed a proper bed`],
-        [icon('medical'), fmt(v.medbed.n||0), 'Med-bed treatments', `surgeries that went through`],
-        [icon('ship'), fmt(v.medbed.ship||0), 'In a ship’s medbay', `the rest in a hospital`],
-      ])+`<div class="grid2">`+
-      barsCard('Where It Hurt','injury warnings by body part','injBars')+
-      barsCard('What the Bed Fixed','body parts treated','medBars')+`</div>`
-      : `<div class="card"><div class="empty">No injuries or treatments in this scope. Injury warnings are in the log from 4.4; med-bed surgeries from every patch.</div></div>`)+
-      airHTML(v)
-    )+
-    group(5,'cargo','Looting &amp; Inventory','What you hauled — client-side events, so this spans every patch',
-      kpiRow([
-        [icon('cargo'), fmt(v.containers_looted||0), 'Containers looted', lootSub],
-        [icon('transfer'), fmt(v.transfers||0), 'Items transferred', `moved between inventories`],
-        [icon('deaths'), fmt(v.corpse_loots||0), 'Corpse loots (approx.)', `gear stripped off NPC bodies`],
-      ])
-    )+
-    tlmGroup(6,'warning',tlmCombatCards(v))+
-    `${NOTE}`;
-  tlmCombatMount(v);
-  hbars($('#gunBars'), toItems(guns.map(w=>[w[0],w[1]]), null, true), {art:'gun'});
-  hbars($('#toolBars'), toItems(tools.map(w=>[w[0],w[1]]), null, true).map(x=>({...x,tool:true})), {art:'item'});
-  splitbar($('#causeChart'), [{label:'Collision',value:dc.collision,color:'#ff9147'},{label:'Destroyed / other',value:dc.other,color:'#ff5468'}], {big:v.deaths, small:'ship deaths'});
-  hbars($('#deathShips'), toItems(v.death_ships,'#ff5468', true), {art:'ship'});
-  const skb=$('#shipKillBars'); if(skb) hbars(skb, toItems((v.ship_kills||{}).top,'#4ade80', true), {art:'ship'});
-  const ib=$('#injBars'); if(ib) hbars(ib, (v.injury_parts||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n), color:'#ff9147'})));
-  const mb=$('#medBars'); if(mb) hbars(mb, ((v.medbed||{}).parts||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n), color:'#4ade80'})));
-  const gl=v.gear_lost;
-  const gc=$('#glCats'); if(gc&&gl) splitbar(gc, gl.cats.map(([k,n])=>({label:k, value:n, color:GEAR_COLOR[k]||'#8b9bb4'})),
-    {big:fmt(gl.items), small:'items lost'});
-  const gt=$('#glTop'); if(gt&&gl) hbars(gt, toItems(gl.top,'#ff5468', true), {art:'item'});
-  // the first numbers on this page are ship deaths: they stay under Ship combat, not on a gun
-  if(guns.length) mountHero('gun', guns[0][0], 'Most-drawn gun', `drawn ${fmt(guns[0][1])}×`, wikiURL(guns[0][0]), false);
-}
-const GEAR_COLOR={'Magazines & ammo':'#f4a92a','Grenades':'#ff9147','Medical':'#4ade80','Tools':'#b98bff',
-  'Armor':'#42d0e6','Weapon attachments':'#6fbf7f','Weapons':'#ff5468'};
-function gearLostHTML(v){
-  const g=v.gear_lost;
-  if(!g) return `<div class="card"><div class="empty">No gear lost to a death in this scope. `+
-    `The game lists what was on your body about 30 seconds after you die.</div></div>`;
-  return kpiRow([
-      [icon('deaths'), fmt(g.n), 'Deaths with gear lost', 'on foot and in ships'],
-      [icon('cargo'), fmt(g.items), 'Items lost', `${fmt(g.median)} per death, typically`],
-      [icon('gun'), fmt(g.weapons), 'Guns lost', 'not counting magazines'],
-      [icon('warning'), fmt(g.max), 'Most in one death', 'items on the body'],
-    ])+
-    callout(icon('satellite'),
-      `About 30 seconds after you die, the game writes down everything on your body. That list is the only `+
-      `trace an on-foot death leaves, so this counts deaths the ship-death figure above can't see. `+
-      `Your body itself (head, hair, mobiGlas) is left out.`)+
-    `<div class="grid2">`+
-    cardHTML('What You Lose','items by kind','glCats')+
-    barsCard('Lost Most Often','items, across every death','glTop')+`</div>`;
-}
-
 function renderCombat(v, L, o){
   const head=(o.prefix||'');
   if(!L || !L.has_data){
@@ -10902,137 +10529,10 @@ function secLegacy(v){
   renderCombat(v, lg[legacyVenue], opts);
 }
 
-function secEconomy(v){
-  const fleet = A().career.fleet_max;   // account-level (ASOP list), not per-patch
-  const comm = v.commodity_spend||0;
-  const K=kpiRow([
-    [icon('spend'), auec(v.spend||0), 'aUEC spent', `on items${comm?' & cargo':''} this scope`],
-    [icon('shop'), fmt(v.purchases), 'Purchases', `buy transactions`],
-    [icon('hall'), (v.shops||[]).length, 'Stores used', `distinct shops`],
-    fleetTile(fleet),
-  ]);
-  // Always rendered, even at zero. Hiding it when you bought no bulk cargo made the
-  // page change shape between patches, which reads as missing data rather than "none".
-  const commRow = group(2,'cargo','Cargo &amp; Commodities','Bulk trade goods, split from ordinary item purchases',
-    kpiRow([
-      (comm ? [icon('cargo'), auec(comm), 'Spent on cargo', `${fmt(v.commodity_buys||0)} commodity buys`]
-            : [icon('cargo'), '0', 'Spent on cargo', `no bulk cargo bought in this scope`, 'na']),
-      [icon('shop'), auec(v.item_spend||0), 'Spent on items', `ships, gear, gun mags…`],
-    ]));
-  $('#content').innerHTML=metaLine(v)+
-    group(1,'spend','Spending','Where your aUEC went — every shop purchase your client sent',
-      K+`<div class="grid2">`+barsCard('Top Items Bought','ranked by aUEC spent · qty shown','itemBars')+
-      barsCard('What You Buy','purchases by item category','catBars')+`</div>`)+commRow+
-    tlmGroup(3,'credits',tlmWallet(v))+
-    noteFold(
-      `Spend is real — the log carries the price of every purchase. `+(tlmOn(v) ? `Balance, earnings and sales aren't in the game log. Wallet is from telemetry.`
-        : `Balance, earnings and sales aren't logged. Turn on telemetry in <a class="clink" onclick="event.preventDefault();setOpen('telemetry')">Settings &gt; Telemetry</a> to record them.`),
-      `Purchases are grouped by item category rather than store; the shop codes in the log aren't reliable brand names. Fleet size is your ASOP list read at a terminal, so it includes ships bought with aUEC as well as pledges.`);
-  const bought=(v.top_items||[]).map(([n,amt,q])=>({label:n, value:amt, disp:auec(amt)+' · ×'+fmt(q), href:wikiURL(n),
-    ak: lart('ship', n) ? 'ship' : 'item'}));
-  hbars($('#itemBars'), bought, {art:'item'});
-  // the page opens on the biggest ship you bought; with none, on the top purchase
-  const topShip=bought.find(d=>d.ak==='ship'), lead=topShip||bought[0];
-  if(lead) mountHero(lead.ak, lead.label, topShip?'Biggest ship purchase':'Top purchase', lead.disp, lead.href);
-  hbars($('#catBars'), (v.buy_cats||[]).map(([n,c])=>({label:n, value:c, disp:fmt(c)+' buys'})));
-  tlmWalletMount(v);
-}
-
-// ---- Blueprints (4.7+) ----
-// The game announces each blueprint you receive as a HUD notification, and that is the
-// ONLY trace it leaves in the client log — there is no ownership list to reconcile
-// against. Owned rows are the ones CSR has seen you receive. The Missing side comes from
-// the SC-Wiki's extraction of the game data (DATA.bp_catalog, ~1,600 blueprints), so
-// "missing" means "never seen received in your logs on this PC", not "confirmed absent".
-// 20 to a page for the same reason the crash list pages: 1,600 rows in a scroll box is
-// a haystack.
-function secMissions(v){
-  const m=v.missions;
-  const K=kpiRow([
-    [icon('missions'), fmt(m.total), 'Missions ended', `all outcomes`],
-    [icon('yes'), fmt(m.complete), 'Completed', `${m.rate}% rate`],
-    [icon('no'), fmt(m.fail), 'Failed', ``],
-    [icon('quit'), fmt(m.abandon), 'Abandoned', ``],
-  ]);
-  const h=v.haul||{};
-  const H = h.scu ? group(3,'cargo','Cargo Hauling','SCU delivered on hauling contracts you completed, from the delivery objectives, 4.5 onward',
-      kpiRow([
-        [icon('cargo'), fmt(h.scu), 'SCU delivered', `${fmt(h.runs)} contracts · ${fmt(h.sessions)} sessions`],
-        [icon('yes'), fmt(h.max), 'Biggest contract', `SCU on one run`],
-        [icon('no'), fmt(h.lost), 'SCU not delivered', `contracts that failed or were abandoned`],
-        [icon('scales'), fmt(h.runs ? Math.round(h.scu/h.runs) : 0), 'SCU per contract', `average`],
-      ])+`<div class="grid2">`+barsCard('By Commodity','SCU delivered','haulComBars')+barsCard('By Destination','SCU delivered','haulDestBars')+`</div>`+
-      noteFold(`A contract counts when it completes. The SCU is its delivery target. Partial drops on a run that failed or was abandoned aren’t counted.`)) : '';
-  $('#content').innerHTML=metaLine(v)+K+
-    group(1,'missions','Outcomes','Completed, failed and abandoned, and the kinds of mission',
-      cardHTML('Outcomes','completed / failed / abandoned','missionChart')+
-      `<div style="margin-top:16px">`+barsCard('Mission Types','by contract category','typeBars')+`</div>`)+
-    ((v.contracts_named||[]).length ? group(2,'yes','Contracts','Every contract by the name the game gave it, 4.5 onward',
-      barsCard('Contracts by Name','accepted · completed — as the game titled them (4.5+)','contractBars')+
-      noteFold(`Contract names come from the HUD notices (4.5 onward), language-pack tags stripped. Accepted but not completed covers failed, abandoned, lost on log-off, or still open.`)) : '')+H;
-  splitbar($('#missionChart'), [{label:'Completed',value:m.complete,color:'#4ade80'},{label:'Failed',value:m.fail,color:'#ff5468'},{label:'Abandoned',value:m.abandon,color:'#f4a92a'}], {big:(m.rate||0)+'%', small:m.total+' total'});
-  hbars($('#typeBars'), toItems(v.mission_types,'#4ade80'));
-  const cb=$('#contractBars'); if(cb) hbars(cb, (v.contracts_named||[]).map(([n,a,d,f])=>({label:n, full:n, value:a, disp:`${fmt(a)} <span class="vv-u">acc</span> · ${fmt(d)} done${f?` · ${fmt(f)} failed`:''}`})));
-  const hc=$('#haulComBars'); if(hc) hbars(hc, (h.com||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n)+' SCU', color:'#f4a92a'})), {art:'item'});
-  const hd=$('#haulDestBars'); if(hd) hbars(hd, (h.dest||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n)+' SCU', color:'#5bd1e6'})), {art:'place'});
-  // the page opens on your top hauling destination: a station or city, not a whole system
-  const dest=(h.dest||[]).find(([k])=>!/\bSystem$/.test(k));
-  if(dest) mountHero('place', dest[0], 'Top hauling destination', `${fmt(dest[1])} SCU delivered`, wikiURL(dest[0]));
-}
-
-
-// Where the logged hours went. Buckets come from finalize() as seconds; zero ones drop out.
-const HOURS_PARTS=[['startup','Starting up','#8b9bb4'],['loading','Loading screens','#ff9147'],
-  ['menu','Main menu','#b98bff'],['aboard','Aboard a ship','#42d0e6'],['foot','On foot','#6fbf7f'],
-  ['unsplit','In game (before Dec 2025)','#f4a92a'],['old','Not split (log deleted)','#5f6b7d']];
-function hoursCard(v){
-  const h=v.hours_split;
-  if(!h || !h.total) return '';
-  return `<div class="card" style="margin-top:16px"><h3>Where Your Hours Go <span class="u">— hours by activity</span></h3>`+
-    `<div id="hoursChart"></div>`+
-    (h.unsplit>0 ? `<div class="bsub">Aboard time is logged from Dec 2025.</div>` : '')+`</div>`;
-}
-function hoursChart(v){
-  const el=$('#hoursChart'), h=v.hours_split;
-  if(!el || !h) return;
-  splitbar(el, HOURS_PARTS.map(([k,label,color])=>({label, value:Math.round(h[k]/360)/10, color})),
-    {big:fmt(Math.round(h.total/3600)), small:'hours logged'});
-}
 // time on a server next to playtime. Sessions read before this figure existed (logs since
 // deleted) aren't in it: the line says what share of playtime it covers.
 function srvPct(v){ return v.srv_of_hours>0 ? Math.round(100*v.srv_hours/v.srv_of_hours) : null; }
 function srvCover(v){ return v.hours>0 ? v.srv_of_hours/v.hours : 0; }
-function secActivity(v){
-  const sp=srvPct(v);
-  const K=kpiRow([
-    [icon('calendar'), v.active_days, 'Active days', `days you logged in`],
-    [icon('planet'), sp==null?'—':fmt(Math.round(v.srv_hours))+'h', 'On a server', sp==null?'no join data':`${sp}% of playtime`+(srvCover(v)<0.95?` · ${fmt(Math.round(v.srv_of_hours))} h with data`:'')],
-    [icon('damage'), v.streak, 'Longest streak', `consecutive days`],
-    [icon('time'), v.avg_min+'m', 'Avg session', `per play session`],
-    [icon('night'), v.longest_h+'h', 'Longest session', `single sitting`],
-  ]);
-  $('#content').innerHTML=metaLine(v)+K+
-    group(1,'calendar','Playtime','Hours per month, and what you spent them on',
-      cardHTML('Playtime by Month','hours per calendar month','monthChart')+hoursCard(v))+
-    group(2,'time','When You Play','Weekday, hour and how long you play',
-      cardHTML('When You Play','sessions started · weekday × hour','heatChart')+
-      `<div class="grid3" style="margin-top:16px">`+
-      cardHTML('By Hour','play start time','hourChart')+
-      cardHTML('By Weekday','','dowChart')+
-      barsCard('Session Length','how long you play','distBars')+`</div>`)+
-    tlmGroup(3,'activity',tlmActivityCards(v));
-  const ms=Object.keys(v.months).sort();
-  const mitems=ms.map(m=>{const [y,mm]=m.split('-');return {label:MON[+mm-1]+" '"+y.slice(2), value:+(v.months[m]/3600).toFixed(1), disp:(v.months[m]/3600).toFixed(0)+' h', full:m, color:'#3fd0e6'};});
-  if(mitems.length) vbars($('#monthChart'), mitems, {h:230, w:Math.max(560,mitems.length*54), rot:true, fmtY:x=>x+'h'});
-  else $('#monthChart').innerHTML='<div class="empty">No month data.</div>';
-  hoursChart(v);
-  heatmap($('#heatChart'), v.weekhour);
-  vbars($('#hourChart'), v.by_hour.map((c,i)=>({label:(i%3===0?String(i):''), value:c, full:i+':00', disp:c+' sessions', color:'#b98bff'})), {h:210, maxbw:16});
-  vbars($('#dowChart'), v.by_dow.map((c,i)=>({label:DOW[i], value:c, full:DOW[i], disp:c+' sessions', color:'#f4a92a'})), {h:210});
-  hbars($('#distBars'), (v.session_dist||[]).map(([n,c])=>({label:n, value:c, disp:fmt(c)})));
-  tlmActivityMount(v);
-}
-
 // ---- System & Stability ----
 // Windows reports memory MINUS what the hardware reserves, so a 64 GB machine logs
 // 63122 MB (61.6 GiB) and a 16 GB card logs 16045 MB. Rounding up to the nearest real

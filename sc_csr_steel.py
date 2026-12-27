@@ -391,7 +391,9 @@ const hrs=h=>h>=10||h===0?fmt(Math.round(h)):h>=.05?h.toFixed(1):'<0.1';
 // ---- a faction's coin. p: counted part of the way to the next standing, null not counted, undefined no ring.
 // o.own: the player's own entry, the unknown part has no marks then
 const FAC_SHORT={'Interstellar Transport Guild':'Transport Guild','United Resource Workers':'Resource Workers','Cornerstone Developments':'Cornerstone','Academy of Science':'Science Academy','Shubin Interstellar':'Shubin','Hockrow Agency':'Hockrow','Eckhart Security':'Eckhart','Clovus Darneely':'C. Darneely','Recco Battaglia':'R. Battaglia','Wildstar Racing':'Wildstar','Citizens For Prosperity':'CFP','InterSec Defense Solutions':'InterSec','Bounty Hunters Guild':'Bounty Guild','Northrock Service Group':'Northrock','Red Wind Linehaul':'Red Wind','Ling Family Hauling':'Ling Family','Rayari Incorporated':'Rayari','Highpoint Wilderness Specialists':'Highpoint','Klescher Rehabilitation Facilities':'Klescher','United Wayfarers Club':'UWC','Unified Distribution Management':'UDM','Civilian Defense Force':'CDF','Tecia "Twitch" Pacheco':'Twitch Pacheco','Foxwell Enforcement':'Foxwell','Hurston Dynamics':'Hurston','Crusader Industries':'Crusader','Adagio Holdings':'Adagio','Wikelo Emporium':'Wikelo'};
-const facShort=f=>FAC_SHORT[f]||f;
+// a faction with several rep tracks: "Eckhart Security (Security)" is the track Security of Eckhart Security
+const facBase=f=>f.replace(/ \([^()]*\)$/,''), facTrack=f=>(/ \(([^()]*)\)$/.exec(f)||[])[1]||'';
+const facName=f=>FAC_SHORT[facBase(f)]||facBase(f), facShort=f=>facName(f)+(facTrack(f)?` (${facTrack(f)})`:'');
 const FAC_WIDE={'Foxwell Enforcement':1.36,'InterSec Defense Solutions':1.34,'Adagio Holdings':1.2,'Wikelo Emporium':1.12,'Red Wind Linehaul':1.24,'Bit Zeros':1.2,'Ling Family Hauling':1.2,'United Wayfarers Club':1.14,'Civilian Defense Force':1.08,'Hockrow Agency':1.05,'Northrock Service Group':1.05,'Hurston Dynamics':1.08,'FTL Courier':1.1};
 const FAC_LUM={'Headhunters':1.75,'Foxwell Enforcement':1.25,'InterSec Defense Solutions':1.35,'Northrock Service Group':2.6,'ArcCorp':1.5,'Red Wind Linehaul':1.2,'Hockrow Agency':1.2,'United Wayfarers Club':1.15,'Unified Distribution Management':1.4,'Civilian Defense Force':1.5};
 const FAC_FACE=['Recco Battaglia','Miles Eckhart','Vaughn','Ruto','Tecia "Twitch" Pacheco','Wallace Klim','Clovus Darneely'];
@@ -402,11 +404,11 @@ function coinHtml(f,p,o={}){
   if(p!==undefined&&!o.own) for(let i=0;i<40;i++){ const q=i/40,M=i%10===0; if(p!=null&&q<p+.012&&i) continue; s+=`<path d="M${P(q,M?46.5:48.5)}L${P(q,54)}" stroke="${p==null?'#3f4852':M?'#c9d3de':'#7d8792'}" stroke-width="${M?1.9:1.3}"/>`; }
   if(o.own) s+='<circle cx="60" cy="60" r="50.5" fill="none" stroke="#2a3037" stroke-width="6"/>';
   if(p>0){ const e=Math.min(p,.999), d=`M${P(0,50.5)}A50.5 50.5 0 ${e>.5?1:0} 1 ${P(e,50.5)}`; s+=`<path d="${d}" fill="none" stroke="#000" stroke-width="8.5"/><path d="${d}" fill="none" stroke="url(#arc)" stroke-width="6"/>`; }
-  const R=p===undefined?53:44, dimmed=p===null?.5:1, ini=f.replace(/"[^"]*" /,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const R=p===undefined?53:44, dimmed=p===null?.5:1, who=facBase(f), ini=who.replace(/"[^"]*" /,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
   s+=`<circle cx="60" cy="60" r="${R}" fill="url(#bz2)"/><circle cx="60" cy="60" r="${R-1.6}" fill="url(#ds)"/><text x="60" y="70" text-anchor="middle" font-size="28" style="font-weight:var(--w-strong)" fill="#98a2ad">${esc(ini)}</text>`;
-  if(!PIC_OFF){ const u=picSrc('faction',f), miss=`onerror="this.closest('.s-coin').classList.add('ini');this.remove()"`;
-    if(FAC_FACE.includes(f)) s+=`<clipPath id="${id}"><circle cx="60" cy="60" r="${R-2}"/></clipPath><image href="${u}" x="${60-R}" y="${60-R*.92}" width="${2*R}" height="${2*R}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})" opacity="${dimmed}" ${miss}/>`;
-    else { const k=R*1.34*(FAC_WIDE[f]||1); s+=`<g class="lg"><image href="${u}" x="${60-k/2}" y="${60-k/2}" width="${k}" height="${k}" style="filter:brightness(${FAC_LUM[f]||1.05})" opacity="${dimmed}" ${miss}/></g>`; } }
+  if(!PIC_OFF){ const u=picSrc('faction',who), miss=`onerror="this.closest('.s-coin').classList.add('ini');this.remove()"`;
+    if(FAC_FACE.includes(who)) s+=`<clipPath id="${id}"><circle cx="60" cy="60" r="${R-2}"/></clipPath><image href="${u}" x="${60-R}" y="${60-R*.92}" width="${2*R}" height="${2*R}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})" opacity="${dimmed}" ${miss}/>`;
+    else { const k=R*1.34*(FAC_WIDE[who]||1); s+=`<g class="lg"><image href="${u}" x="${60-k/2}" y="${60-k/2}" width="${k}" height="${k}" style="filter:brightness(${FAC_LUM[who]||1.05})" opacity="${dimmed}" ${miss}/></g>`; } }
   return `<svg class="s-coin ${PIC_OFF?'ini':''}" viewBox="0 0 120 120" style="${o.st||''}" aria-hidden="true">${s}<circle cx="60" cy="60" r="${R-1.6}" fill="url(#dsh)"/></svg>`;
 }
 """
