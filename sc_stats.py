@@ -6355,8 +6355,9 @@ def _ship_kills_summary(agg):
     hours = agg["vd_secs"] / 3600
     lost = []
     for r in reversed(agg["sk_lost"]):
-        k = re.sub(r"_\d{6,}$", "", r["killer"])
-        if k != r["killer"]:
+        raw = sc_livelog.attacker(r["killer"])
+        k = re.sub(r"_\d{6,}$", "", raw)
+        if k != raw:
             k = vehicle_ship_name(k)
         lost.append({"ship": vehicle_ship_name(r["cls"]), "reason": r["reason"],
                      "killer": "" if k.lower() in ("none", "") else k, "date": r.get("date")})

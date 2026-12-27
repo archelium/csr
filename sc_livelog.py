@@ -213,6 +213,18 @@ def title_match(shared, name):
 QT_NONE = {"target": None, "id": None, "fuel": None, "surface": False, "from": None, "t": None}
 
 
+# attackers the game only has a code for. The first that fits
+_ATTACKERS = [(re.compile(p, re.I), n) for p, n in (
+    (r"^AIModule_.*OrbitalSentry", "Orbital Sentry"), (r"^AIModule_.*_PDC(_|$)", "Point Defense Turret"),
+    (r"^AIModule_.*SecurityNetwork", "Security Turret"), (r"^AIModule_", "Unmanned Turret"),
+    (r"^PU_Pilots?(\W|_|$)", "NPC Pilot"), (r"^addon_fueltank", "Exploding Fuel Tank"))]
+
+
+def attacker(name):
+    """A readable name for what destroyed a vehicle, players and ships as they are."""
+    return next((n for p, n in _ATTACKERS if p.search(name or "")), name)
+
+
 class LogState:
     """State built from Game.log lines fed in order."""
 
@@ -416,7 +428,7 @@ class LogState:
             m = VKILL_RE.search(line)
             if m:
                 s["kills"].append({"t": t, "cls": m.group(2), "level": int(m.group(6)),
-                                   "reason": m.group(4), "killer": m.group(7),
+                                   "reason": m.group(4), "killer": attacker(m.group(7)), "npc": attacker(m.group(7)) != m.group(7),
                                    "by_me": s["me"] is not None and m.group(7) == s["me"],
                                    "mine": s["me_id"] is not None and m.group(3) == s["me_id"]})
                 if s["kills"][-1]["by_me"]:

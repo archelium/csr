@@ -1850,7 +1850,7 @@ function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.l
  for(const id of ['pplParty','navParty']){const x=$('#'+id);if(x)x.innerHTML=head+body}}
 /* other players' names: only the log's Vehicle Destroyed lines name them */
 function namesSeen(){const e=$('#pplNames');if(!e)return;const seen=new Map();
- ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
+ ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||k.npc||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
  e.innerHTML='<div class="ph">NAMES SEEN NEARBY<span class="r">from ships destroyed near you</span></div>'+
   ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
   '<div class="row unit">Other players only show up here when a ship near you is destroyed.</div>'}
