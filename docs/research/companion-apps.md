@@ -155,3 +155,18 @@ Turn values for the other planets: with both lines on screen at once CSR can mea
 - **Updates:** A Spooner release is about 940 MB. CSR's updater is smaller and undoes a bad version.
 - **Tablet, sounds, ground warnings, sun times:** Kestrel has them. VerseGuide adds TOO LOW, fast and under a second of
   flight above the ground (`guide.rs` `warning`), a small extra.
+
+## 3. Spooner's Website
+
+[systems.citizenspooner.com](https://systems.citizenspooner.com/), read on 2026-12-27, version 0.2.5. Text and five of its pictures,
+the videos not watched. It confirms the features above and shows how they look. The ranking stays the same.
+
+- **Markers** ([picture](https://systems.citizenspooner.com/img/reel/map-2-markers.webp)): one row per spot with "59 km from
+  Rayari Embleton Hub, 224°" and one big GUIDE ME button. Distance and direction from a known place reads better than coordinates.
+  Worth taking over for idea 5.
+- **Blueprints** ([picture](https://systems.citizenspooner.com/img/reel/mine-4-bp.webp)): recipe, missions that give it, the hunting
+  list and the total still to gather, side by side on one screen. A good model for idea 7.
+- **Map** ([picture](https://systems.citizenspooner.com/img/reel/map-1-jump.webp)): the services of a place as a row of labels
+  (fuel and repair, medical, refinery), and a search for the nearest one.
+- **Demo:** without the game the app plays sample data, so a new user sees every page at once.
+- The screen reading question on the site names mining and refinery only. EXACT SPOT is in the license text and the code.
