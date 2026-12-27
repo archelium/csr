@@ -212,7 +212,7 @@ function secPlaces(){
     <div class="s-col"><section class="s-sec" style="flex:1.9"><div class="s-hd"><h2 id="plGt"></h2><span id="plGr"></span></div><div class="s-bd"><div class="s-mapbox" id="plMap"><div class="s-mapbtn"><button type="button" class="s-btn s" data-plz="0.625" aria-label="Zoom Out">\u2212</button><button type="button" class="s-btn s" data-plz="1.6" aria-label="Zoom In">+</button></div></div><div class="s-leg" id="plLeg"></div></div></section>
     <section class="s-sec" style="flex:1"><div class="s-hd"><h2>Around It</h2><span id="plAu">km</span></div><div class="s-bd"><div class="s-mapbox"><canvas class="s-map s-flat" id="plAround" role="img" aria-label="Places Around It"></canvas></div></div></section></div>
     <div class="s-plate s-pld" id="plDet"></div></div></div>`;
-  $('#plQ').oninput=e=>{ const was=!!PL.q.trim(); PL.q=e.target.value; if(!was&&PL.q.trim()) PL.sys=PL.body=null; if(!PL.q.trim()) placesAt(PL.i); placesList(); if(PL.map) PL.map.reset(); };
+  $('#plQ').oninput=e=>{ const was=!!PL.q.trim(); PL.q=e.target.value; if(!was&&PL.q.trim()) PL.sys=PL.body=null; if(!PL.q.trim()) placesAt(PL.i); placesShown(); placesList(); if(PL.map) PL.map.reset(); };
   $('#plQ').onkeydown=e=>{ if(e.key==='Escape'&&PL.q){ e.preventDefault(); e.target.value=''; e.target.oninput(e); } else if(e.key==='Enter'){ const b=$('#plList [data-pl]'); if(b&&PL.q.trim()) placesPick(+b.dataset.pl); } };
   new ResizeObserver((q,ro)=>{ if(!$('#plAround')) ro.disconnect(); else placesAround(); }).observe($('#plAround').parentNode); $('#plAround').onclick=e=>{ const r=e.target.getBoundingClientRect(), h=(PL.dots||[]).map(d=>[Math.hypot(d[0]-e.clientX+r.left,d[1]-e.clientY+r.top),d[2]]).sort((a,b)=>a[0]-b[0])[0]; if(h&&h[0]<12*remPx()) placesPick(h[1]); };
   placesAt(PL.i,true); placesList(); placesDetail();
@@ -240,7 +240,7 @@ function placesList(){
   const used=PG.filter(g=>nG[g[0]]&&g[0]!=='other').slice(0,9), by={}; used.forEach(g=>(by[PSIGN[g[0]]]=by[PSIGN[g[0]]]||[g[0],[]])[1].push(g[2])); $('#plLeg').classList.toggle('s-many',Object.keys(by).length>5); $('#plLeg').innerHTML=Object.values(by).map(([k,L])=>`<span>${signSvg(k)}${esc(L.join(', '))}</span>`).join('');
   // the list: what the search finds, else the nearest to the chosen place or to the one you measure from
   let L,t; const ref=PL.from!=null&&(Q||plcP(PL.from)[1]===PL.at)?PL.from:PL.i, one=Q?placesFound():null;
-  if(Q&&one.length!==1){ const W=placesWords(), rank=i=>{ const n=pFull(i).toLowerCase(); return n.startsWith(W[0])?0:W.every(w=>n.includes(w))?1:2; }; L=one.map(i=>[rank(i),pFull(i),i]).sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])||a[2]-b[2]).map(x=>[x[2],pKm(ref,x[2])]); t=`${fmt(L.length)} Found`; }
+  if(Q&&one.length!==1){ const W=placesWords(), rank=i=>{ const n=pFull(i).toLowerCase(); return n.startsWith(W[0])?0:W.every(w=>n.includes(w))?1:2; }; L=one.map(i=>[rank(i),pFull(i),i,pKm(ref,i)]).sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])||(a[3]??1e12)-(b[3]??1e12)||a[2]-b[2]).map(x=>[x[2],x[3]]); t=`${fmt(L.length)} Found`; }
   else { const c=Q?one[0]:ref; L=[]; PLC.p.forEach((p,i)=>{ if(i!==c&&p[1]===plcP(c)[1]&&inGrp(i)) L.push([i,pKm(c,i)]); }); L.sort((a,b)=>a[1]-b[1]); t=Q?'1 Found, Nearest to It':`Nearest to ${plcP(c)[0]}`; }
   const max=Q?250:80, extra=L.length-max; PL.list=L.slice(0,max); $('#plLt').textContent=t; $('#plLt').title=t; $('#plLu').textContent=Q&&one.length!==1&&one.length?`km From ${plcP(ref)[0]}`.slice(0,34):'km';
   const top=Q&&one.length===1?one[0]:!Q?ref:null; $('#plSel').innerHTML=top==null?'':`<button type="button" class="s-row s-plon ${top===PL.i?'s-sel':''}" style="width:100%;box-sizing:border-box" data-pl="${top}">${pSlot(top)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(plcP(top)[0])}</b><small class="s-cutoff">${esc([pType(top)[0],pArea(top)||pWhere(top)].join(', '))}</small></span><span style="font-size:.86rem;align-self:start">${seenOf(top)?`Seen in ${fmt(seenOf(top)[0])}`:''}</span></button>`;
@@ -251,7 +251,7 @@ const pSysOf=b=>b>=0?PLC.b[b][1]:-1-b;
 const placesHead=()=>{ $('#plHead').innerHTML=PL.pick?`<span class="s-cutoff">Place for <b>${esc(PL.pick.title)}</b></span><button type="button" class="s-btn s" data-plx>Cancel</button>`:`${fmt(PLC.p.length)} From the Game Files`; };
 function placesPick(i){
   if(i==null) return; const nearest=!PL.q.trim()&&PL.from==null, moved=plcP(i)[1]!==PL.at; PL.i=i; PL.err=''; placesAt(i);
-  if(nearest||moved) placesList(); else { $$1('#plList [data-pl],#plSel [data-pl]').forEach(b=>b.classList.toggle('s-sel',+b.dataset.pl===i)); } placesDetail();
+  if(nearest||(moved&&!PL.q.trim())) placesList(); else { $$1('#plList [data-pl],#plSel [data-pl]').forEach(b=>b.classList.toggle('s-sel',+b.dataset.pl===i)); } placesDetail();
 }
 // sunrise or sunset at a place, where the planet's turn is known: [word, seconds]
 function sunAt(i){ const b=pBody(i), t=b&&PLC.turn[b[0]]; if(!t) return null; const x=pXyz(i), a=t.a0+(Date.now()/1000-t.t0)/(t.h*3600)*360, sun=Math.atan2(-t.c[1],-t.c[0])*180/Math.PI-a, f=(((Math.atan2(x[1],x[0])*180/Math.PI-sun)%360)+540)%360-180, day=Math.abs(f)<90; return [day?'Sunset':'Sunrise',(day?90-f:((270-f)%360+360)%360)/360*t.h*3600]; }
