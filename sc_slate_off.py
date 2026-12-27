@@ -76,7 +76,7 @@ function offSeq(o, actor) {
 const OFF_FULL = .96;
 function offRing(o, s) {
   const st = o.st, q = f => Math.floor(f * 72 + 1e-6) / 72, W = [.80, .88, .98], A = [1, .60, .17], G = [.18, .92, .47], hi = o.load ? o.load[1] : null;
-  const R = (lit, ring, fill, col, brk, typ, late) => ({key: st, lit: lit, ring: ring, fill: fill, col: col, brk: brk || 0, typ: typ || null, late: !!late, move: st === 'menu' || st === 'join'});
+  const R = (lit, ring, fill, col, brk, typ, late) => ({key: st, lit: lit, ring: ring, fill: fill, col: col, brk: brk || 0, typ: typ || null, late: !!late, move: ['closed', 'nodata', 'menu', 'join'].includes(st)});
   if (st === 'closed' || st === 'nodata') return R(.12, .28, 0, W);
   if (st === 'lost' || st === 'csr') return R(.55, .95, 1, A, 1);
   if (st === 'in') return R(1, 1, 1, G);

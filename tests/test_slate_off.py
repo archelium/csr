@@ -73,7 +73,7 @@ class ModelTests(unittest.TestCase):
 
     def test_what_moves(self):
         got = self.js("['closed','nodata','menu','join','in','lost','csr'].map(st=>offRing({st,load:null},5).move)")
-        self.assertEqual(got, [False, False, True, True, False, False, False])
+        self.assertEqual(got, [True, True, True, True, False, False, False])
 
     def test_ring_without_known_times(self):
         f = self.js("[1,10,30,90,600].map(s=>offRing({st:'join',load:null},s))")
