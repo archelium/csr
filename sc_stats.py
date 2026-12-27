@@ -1551,7 +1551,8 @@ def asset_answer(path):
     keep = {"Cache-Control": "private, max-age=86400"}
     try:
         if u.path == "/api/pic":
-            b = sc_assets.get(f"{q.get('k')}-{q.get('s')}", q.get("c"))
+            # Kestrel says kind: k is the key of the tablet link there
+            b = sc_assets.get(f"{q.get('kind') or q.get('k')}-{q.get('s')}", q.get("c"))
             if b:
                 return 200, b, "image/webp", keep
         elif u.path == "/api/telemetry/motion":

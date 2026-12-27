@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_live_files as F  # noqa: E402
@@ -96,6 +97,15 @@ class TabletServerTests(unittest.TestCase):
             self.assertEqual(r.getheader("Content-Encoding"), "gzip")
             self.assertEqual(r.headers.get_all("Cache-Control"), [F.CACHE])
             gzip.decompress(b)
+
+    def test_surface_pictures_come_through_the_link_with_its_key(self):
+        """2026-12-27: the page asked for k=body, the link's own k went over it. No tablet got a surface."""
+        with mock.patch.object(sc_stats.sc_assets, "get", lambda name, key: b"pic" if (name, key) == ("body-1024", "Nyx I") else None):
+            r, b = self.get("/api/pic?kind=body&c=Nyx+I&s=1024&k=k1")
+            self.assertEqual((r.status, b), (200, b"pic"))
+            self.assertEqual(self.get("/api/pic?kind=body&c=Nyx+I&s=1024")[0].status, 403)
+        for path, (_, txt, _) in F.built().items():
+            self.assertEqual(re.findall(r"/api/[a-z/]+\\?(?:[^'\"`]*&)?k=", txt), [], path)
 
     def test_cookie_is_enough(self):
         self.assertEqual(self.get("/live/main.js", f"{sc_stats.PHONE_COOKIE}=k1")[0].status, 200)
