@@ -1193,7 +1193,8 @@ def start_name_reader(live):
                          _SHARD_NAMES, cok, turns=sc_where.Turns(os.path.join(app_dir(), "csr_planet_turns.json")),
                          near=lambda: _bodies_near(live))
     _SHARD_READER = r
-    clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip")), r.heard, front=lambda: sc_screen.game_window() is not None)
+    clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip")), r.heard,
+                         front=lambda: sc_screen.game_window() is not None, say=cok)
     threading.Thread(target=clip.run, name="showlocation", daemon=True).start()
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
 

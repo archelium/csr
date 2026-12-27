@@ -16,6 +16,7 @@ BODIES = sc_poi_data.BODIES
 #: angle in degrees at a moment in unix seconds. Two readings on 2026-12-25, seven hours apart, agree within 0.02 degrees
 TURN = {"Nyx I": (346.0730602709338, 1798167655)}
 NEAR = (.9, 1.35)           # how far from the middle still counts as there, in radii
+CLIP_TRY_S = 3.0            # how long to keep trying when another program has the clipboard open
 CLIP_S = .05                # between looks at the clipboard's change number. The planet moves 35 m in that time
 SHOW_RE = re.compile(r"\s*Coordinates:\s*x:\s*(-?\d+(?:\.\d+)?)\s+y:\s*(-?\d+(?:\.\d+)?)\s+z:\s*(-?\d+(?:\.\d+)?)\s*")
 
@@ -110,7 +111,7 @@ def clip_number():
 
 
 def clip_text(most=200):
-    """The first characters of the text on the clipboard, "" without any."""
+    """The first characters of the text on the clipboard, "" without any, None while another program has it open."""
     u, k, vp = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p
     u.GetClipboardData.restype = k.GlobalLock.restype = vp
     k.GlobalSize.restype = ctypes.c_size_t
@@ -119,7 +120,7 @@ def clip_text(most=200):
             break
         time.sleep(.02)                     # another program has it open
     else:
-        return ""
+        return None
     try:
         h = vp(u.GetClipboardData(13))      # CF_UNICODETEXT
         p = k.GlobalLock(h) if h else None
@@ -136,27 +137,37 @@ def clip_text(most=200):
 class Clip:
     """Waits for /showlocation. The text is only looked at when it was copied while the game is in front."""
 
-    def __init__(self, on, heard, number=clip_number, text=clip_text, front=lambda: False, now=time.time):
-        self.on, self.heard, self.number, self.text, self.front, self.now = on, heard, number, text, front, now
-        self.last = None
+    def __init__(self, on, heard, number=clip_number, text=clip_text, front=lambda: False, now=time.time, say=lambda s: None):
+        self.on, self.heard, self.number, self.text, self.front, self.now, self.say = on, heard, number, text, front, now, say
+        self.last = self.due = None     # due: (change number, when) of a copy that isn't read yet
 
     def step(self):
         """One look. Seconds until the next one."""
         if not self.on():
-            self.last = None
+            self.last = self.due = None
             return 1.0
         n, t = self.number(), self.now()
         was, self.last = self.last, n
-        if was is not None and n != was and self.front():
-            pos = parse_showlocation(self.text())
+        if was is not None and n != was:
+            self.due = (n, t) if self.front() else None
+        if self.due:
+            text = self.text()
+            if text is None:                # busy: again, until something newer is copied
+                if t - self.due[1] > CLIP_TRY_S:
+                    self.due = None
+                    self.say("/showlocation: another program kept the clipboard open")
+                return CLIP_S
+            (_, at), self.due = self.due, None
+            pos = parse_showlocation(text)
             if pos:
-                self.heard(pos, t)
+                self.say("/showlocation: %s" % ("read" if self.heard(pos, at) else "read, no server known yet"))
         return CLIP_S
 
     def run(self):
         while True:
             try:
                 wait = self.step()
-            except Exception:               # never takes CSR down
-                wait = 5.0
+            except Exception as e:          # never takes CSR down
+                self.say("/showlocation: %s" % e)
+                wait = 1.0
             time.sleep(wait)

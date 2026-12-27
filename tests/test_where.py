@@ -285,6 +285,38 @@ class ClipTests(unittest.TestCase):
         self.c.step()
         self.assertEqual((self.reads[0], self.got), (0, []))
 
+    def test_a_busy_clipboard_is_tried_again(self):
+        self.c.step()
+        self.copy(None)
+        self.c.step()
+        self.assertEqual(self.got, [])
+        self.c.now = lambda: 50.4
+        self.front[0] = False                           # back at the desktop already
+        self.text[0] = "Coordinates: x:1000000000.0 y:2000000000.0 z:3000000.0"
+        self.c.step()
+        self.c.step()
+        self.assertEqual(self.got, [((1.0, 2.0, .003), 50.0)])      # with the moment it was copied
+
+    def test_a_copy_elsewhere_ends_the_retry(self):
+        self.c.step()
+        self.copy(None)
+        self.c.step()
+        self.front[0] = False
+        self.copy("Coordinates: x:1.0 y:2.0 z:3.0")
+        reads = self.reads[0]
+        self.c.step()
+        self.assertEqual((self.reads[0], self.got), (reads, []))
+
+    def test_the_retry_ends(self):
+        self.c.step()
+        self.copy(None)
+        self.c.step()
+        self.c.now = lambda: 60.0
+        self.c.step()
+        reads = self.reads[0]
+        self.c.step()
+        self.assertEqual((self.reads[0], self.c.due), (reads, None))
+
     def test_other_text(self):
         self.c.step()
         self.copy("hello")
