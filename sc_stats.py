@@ -55,6 +55,8 @@ import sc_afk
 import sc_names
 import sc_csr_data
 import sc_csr_pages
+import sc_csr_placedata
+import sc_csr_places
 import sc_csr_steel
 import sc_plan
 import sc_qr
@@ -751,6 +753,15 @@ def accepted_missions():
     return sc_csr_data.missions(sys.modules[__name__], sc_livelog.get_missions(), st.get("place"))
 
 
+def csr_plan():
+    """The plan for the Mission Plan page. See sc_csr_placedata.current()."""
+    live = _sc_process_running()
+    if live is None:
+        live = tlm_channel_now() is not None
+    st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]) if live else None
+    return sc_csr_placedata.current(sys.modules[__name__], live, st, sc_livelog.get_missions() if live else None)
+
+
 # --- phone listener --------------------------------------------------------------------
 # A second HTTP server on the LAN that serves only the live view. Every request needs
 # the private key from the link (?k=) or the cookie set on the first /live visit.
@@ -1233,6 +1244,7 @@ def live_payload(live, sv=None):
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
+    data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
 
@@ -6875,7 +6887,7 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
         "career": career_f, "patches": patches, "order": order, "months": months,
         "patch_playtime": [[k, patches[k]["hours"]] for k in order],
         "eras": eras,
-        "csr": sc_csr_data.account(sys.modules[__name__], sessions, channel, handle),
+        "csr": {**sc_csr_data.account(sys.modules[__name__], sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
         "profile": prof,
         "orgs": orgs,
     }
@@ -8136,8 +8148,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_places.PLACES_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_places.PLACES_JS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -10414,6 +10426,8 @@ const SECTIONS = {
   next:{title:'What\u2019s Next', fn:secNext, steel:true},
   blueprints:{title:'Blueprints', fn:secBlueprints, steel:true},
   reputation:{title:'Reputation', fn:secReputation, steel:true},
+  // a saved copy of the page has no CSR behind it to ask for the places
+  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan, steel:true}, places:{title:'Places', fn:secPlaces, steel:true}}),
   ships:{title:'Ships', fn:secShips, steel:true},
   ship:{title:'Ship', fn:secShip, steel:true},
   flight:{title:'Flight & Travel', fn:secFlight},
@@ -13857,6 +13871,14 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except Exception as e:
                     cwarn(f"accepted missions: {e}")
                     self._send(500, "{}")
+            elif p == "/api/plan":
+                try:
+                    self._send(200, json.dumps(csr_plan()))
+                except Exception as e:
+                    cwarn(f"mission plan: {e!r}")
+                    self._send(500, "{}")
+            elif p == "/api/places":
+                self._send(*sc_csr_placedata.places_answer(self.headers.get("If-None-Match")))
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
             elif p == "/api/telemetry/sound":
@@ -14003,6 +14025,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/rep":                  # the player's own rep with a faction
                 try:
                     res = save_own_rep(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
+            elif p == "/api/plan":                 # a place, a stop or the order set by hand
+                try:
+                    res = sc_csr_placedata.act(sys.modules[__name__], json.loads(self._body() or "{}"), csr_plan)
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
