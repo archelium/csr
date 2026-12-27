@@ -1809,7 +1809,6 @@ function drawLocal(s){
 let SURF=null;
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
 const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE']};
-function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
 function surfPts(pn){const G=(SURF&&SURF.grids)||{},out=[];for(const g in G)if(GRIDP[g]===pn)for(const k in G[g])out.push([k,...G[g][k]]);return out}
 function surfPlanet(s){const a=anchorFor(s);if(localAnchor&&ent(s,localAnchor)||surfPts(a).length)return a;
  const b=(STARMAP[s]||[]).filter(r=>r[1]==='planet').map(r=>[r[0],surfPts(r[0]).length]).sort((x,y)=>y[1]-x[1])[0];return b&&b[1]?b[0]:a}
@@ -2097,7 +2096,7 @@ function applyWeapons(){if(!(MODEL.weapons&&MODEL.weapons.length))return;const n
 /* hits: the HIT light flashes while shots land. 4.10 sends no hull or shield numbers. */
 const HITS={n:0,t:0,on:false};
 function countHits(){const on=MODEL.ann&&MODEL.ann.hit==='maj';if(on)HITUNTIL=Date.now()+4000;if(on&&!HITS.on){HITS.n++;HITS.t=Date.now()}HITS.on=on;if(!MODEL.ship){HITS.n=0;HITS.on=false}}
-let LASTN=0,LASTR=0,LASTK='',LASTSEQ=0,SEQOK=false;
+let LASTR=0,LASTK='',LASTSEQ=0,SEQOK=false;
 /* 4 polls a second while live: instruments every poll, the full redraw once a second or when the scene changes */
 /* the moving numbers come as a push, one per game frame. Without it (older CSR, lost link) the poll carries on alone */
 let LASTP=null,FASTM=null,FASTQ=false,ES=null;

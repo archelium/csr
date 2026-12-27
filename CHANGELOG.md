@@ -35,6 +35,9 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
+  - **Your ship in 3D** on MAIN, with the map around it, shields, hull and failed parts. Gear and doors move with the game.
+    Drag to turn it, also from below. A double tap brings the view back.
+  - **SURFACE and SYSTEM maps** of Stanton, Pyro and Nyx on MAIN. Tap a place on Nyx I for a route to it.
   - **SURFACE map of Nyx I** with your position, 640 named markers and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
   - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
