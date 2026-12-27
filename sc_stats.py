@@ -3879,7 +3879,7 @@ def _rep_payload(contracts_cls):
     """{"rep_floor": [[faction, rep, completions, rank now, next rank, rep to next]],
         "contracts_matched": {mission row index: completions}}
     The floor is the reputation the matched completions alone would have earned —
-    missions CIG has retired, event bonuses and any resets are invisible, so it is a
+    missions CIG has retired and event bonuses are invisible, so it is a
     minimum, never the standing itself."""
     if not MIS.ok or not contracts_cls:
         return {"rep_floor": [], "contracts_matched": {}}
@@ -6703,6 +6703,15 @@ def split_by_wipe(sessions, wipe):
     return after, before
 
 
+def _rep_since_wipe(sessions):
+    """rep_floor from the contracts completed since the latest wipe: 4.8 took all reputation.
+    Blueprints stayed, so everything else in the career keeps counting from the start."""
+    done = Counter()
+    for s in split_by_wipe(sessions, WIPES[-1])[0] if WIPES else sessions:
+        done.update(s.get("contracts_cls") or {})
+    return _rep_payload(done)["rep_floor"]
+
+
 def build_eras(sessions):
     """{'since-4.8': stats, 'pre-4.8': stats} for the latest wipe. Empty when there was
     no play before it (then the career is the same thing) or none after it."""
@@ -6739,6 +6748,7 @@ def build_account(sessions, handle, fresh_profile=False):
     order = sorted(patches.keys(),
                    key=lambda k: (patches[k].get("first") or "9999", patch_key(k)))
     career_f = finalize(career)
+    career_f["rep_floor"] = _rep_since_wipe(sessions)
     eras = build_eras(sessions)
     prof, orgs = fetch_profile_cached(handle, force=fresh_profile)
     months = sorted({m for k in patches for m in patches[k]["months"]})
@@ -12109,7 +12119,7 @@ function bpPathHTML(row){
   const body=groups.map(g=>{
     const floor=g.fac?bpFloorOf(g.fac):0, rank=g.fac?bpRankAt(g.fac,floor):'';
     const fh=`<div class="dr-fh"><b>${esc(g.fac||'No faction')}</b>`+
-      (g.fac?`<span title="Rep your matched completions alone would have earned">you: ${rank?esc(rank)+' \u00b7 ':''}${fmt(floor)} rep</span>`:'')+`</div>`;
+      (g.fac?`<span title="Rep from your matched completions since 4.8">you: ${rank?esc(rank)+' \u00b7 ':''}${fmt(floor)} rep</span>`:'')+`</div>`;
     return `<div class="dr-fac">`+fh+g.ps.map(p=>{
       const m=p.m, done=matched[String(p.mi)]||0, stand=m[MIS_F.STAND], ch=bpChance(p.ch);
       const nm=m[MIS_F.URL]?link(m[MIS_F.URL],esc(m[MIS_F.TITLE]),''):`<span>${esc(m[MIS_F.TITLE])}</span>`;
@@ -12230,7 +12240,7 @@ function bpPinnedHTML(){
 }
 function bpFloorsHTML(){
   const rows=(A().career||{}).rep_floor||[];
-  if(!rows.length) return `<div class="empty">No completed contract matched a mission the SC-Wiki lists.</div>`;
+  if(!rows.length) return `<div class="empty">No contract completed since 4.8 matched a mission the SC-Wiki lists.</div>`;
   return `<div class="tline">`+rows.slice(0,14).map(([fac,rep,done,now,nxt,togo])=>
     `<div class="tev"><span class="td">${fmt(rep)} <span class="bph">rep</span></span>`+
     `<span class="tw">${esc(fac)}<span class="bpk">${now?esc(now):'no rank yet'}${nxt?` · ${fmt(togo)} to ${esc(nxt)}`:''}</span></span>`+
@@ -12483,8 +12493,8 @@ function secBlueprints(v){
       `<div id="bpBoard">${BPV.view==='cards'?`<div class="card bxalb" id="bpAlbum">${bpAlbumHTML(catalog, grpCats(G))}</div>`
         :{armour:P.sets+P.arm, comp:P.comp, sw:P.lad, fps:P.fps, gear:P.gear}[G[0]]}</div>`; }
   else if(BPV.page==='standing') body=
-      `<div class="card"><h3>Standing Floors <span class="u">\u2014 rep your matched completions alone would have earned</span></h3>${bpFloorsHTML()}</div>`+
-      noteFold(`A floor, not your standing. The game never writes reputation to the log. Missions CIG has retired, event bonuses and resets are invisible here.`,
+      `<div class="card"><h3>Standing Floors <span class="u">\u2014 rep from your matched completions since 4.8</span></h3>${bpFloorsHTML()}</div>`+
+      noteFold(`A floor, not your standing. The game never writes reputation to the log. Missions CIG has retired and event bonuses are missing. 4.8 wiped all reputation, older contracts don't count.`,
         `Each completed contract in your log is matched to the SC-Wiki\u2019s mission list by its class name and credited with that mission\u2019s reputation. Generated hauling contracts are matched by family. Gates and ladders come from the same data (${esc(String(DATA.missions.version||'').split('-')[0])}). If you know your real rank is higher, the plan is at least that good.`);
   else if(BPV.page==='library') body=listCard+aboutFold;
   else body=`<div class="grid2">`+cardHTML('Received per Month','notifications, not distinct blueprints','bpMonths')+

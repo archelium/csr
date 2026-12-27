@@ -27,5 +27,16 @@ class RepFloorTests(unittest.TestCase):
         self.assertEqual(self.floor({"a": 2, "b": 1}, rows)["Red Wind"][0], 240)
 
 
+    def test_only_contracts_since_the_wipe(self):
+        from datetime import datetime
+        s = lambda patch, day, n: {"patch": patch, "start": datetime(2026, 5, day), "contracts_cls": {"a": n}}
+        rows = [["a", "A", "Red Wind", 0, "", 0, 100, [["Red Wind", 100]]]]
+        mis = mock.Mock(ok=True, rows=rows, factions={"Red Wind": {"l": [["Rookie", 0], ["Junior", 800]]}})
+        with mock.patch.object(sc_stats, "MIS", mis), mock.patch.object(sc_stats, "_mis_match", {"a": 0}.get):
+            got = sc_stats._rep_since_wipe([s("4.7", 1, 50), s("4.8", 10, 2), s("5.0", 20, 1), s("PTU-x", 2, 9), s("PTU-x", 25, 4)])
+            self.assertEqual(got[0][:3], ["Red Wind", 700, 7])
+            self.assertEqual(sc_stats._rep_since_wipe([s("4.7", 1, 50)]), [])
+
+
 if __name__ == "__main__":
     unittest.main()
