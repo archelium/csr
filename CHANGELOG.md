@@ -29,7 +29,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   - **Warning sounds** on the tablet or the PC, with a volume.
   - **WEAPONS and POWER pages:** weapon settings, power groups, flight assists and
     FLIGHT READY.
-  - **Power pips (experimental),** off by default. Bars and presets for weapons, thrusters and shields, sent with your own
+  - **Power pips (beta).** Bars and presets for weapons, thrusters and shields, sent with your own
     power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
@@ -40,7 +40,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   - **SURFACE and SYSTEM maps** of Stanton, Pyro and Nyx on MAIN. Tap a place on Nyx I for a route to it.
   - **SURFACE map of Nyx I** with your position, 640 named markers and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
-  - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
+  - **Read off the screen (beta):** server name, player count, video memory and exact position.
   - **Holo Bay:** your ship as a turning 3D hologram from the game's own model, about
     20,000 triangles on the GPU. It turns with your heading. Shields are a shell that
     ripples from the side taking damage, hull % tints the ship, gear and wings move with
@@ -154,7 +154,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   real rep and CSR counts from there.
 - **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
 - **Blueprints redone.** Track a blueprint and see its path. A contract gives 1 to 3 new blueprints per run.
-- **Your exact position on every planet and moon (trial).** Kestrel's SURFACE map shows you and the named places around you
+- **Your exact position on every planet and moon (beta).** Kestrel's SURFACE map shows you and the named places around you
   in Stanton, Pyro and Nyx. Read to the metre off `r_displayinfo 4`, it was a kilometre and Nyx I only.
 - **Position from /showlocation,** off by default. Type it in the game's chat, CSR picks it up from the clipboard. On a
   planet CSR needs one look at `r_displayinfo 4` there first. Nyx I works right away.
@@ -162,6 +162,8 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - **Sunrise and sunset** on every planet and moon CSR has read once.
 
 ### Changed
+- **Power pips and screen reading are on by default,** both still beta. Turn them off in **Settings > Kestrel**.
+- **Kestrel reminds you** to enter `r_displayinfo 4` while the display is off.
 - **Folding guns and missile racks move on Kestrel's ship.** Guns fold in when their power is switched off, missile racks come out in missile mode, on the M80, Hurricane and others.
 - **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
   **Settings > Online Data > Download All** gets everything at once, about 100 MB. The switch beside it turns downloads off.

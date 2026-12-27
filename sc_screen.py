@@ -596,6 +596,8 @@ class Reader:
         self.look_pop, self.eye, self.next = look_pop, None, 0
         # position: often and small. The rest hardly changes, a full look at `full`
         self.look_where, self.full, self.cut = look_where, 0, None
+        # is r_displayinfo on? None until it was looked for. Off after three looks without it
+        self.shown, self.blank = None, 0
         # spots: star-system positions of the station, planet or moon the game says you're at
         self.spots, self.first, self.odd = spots, None, 0
         self.pace, self.fast = pace, None       # km/s you can be moving at, None: unknown. The fastest since the last sure spot
@@ -687,6 +689,9 @@ class Reader:
                 return what
             what, got, pos, mem, *rest = self.look_pop(self.eye, self.strip, near_by)
             exact = rest[1] if len(rest) > 1 else None
+            if what != "away":
+                self.blank = 0 if what == "text" else self.blank + 1
+                self.shown = True if what == "text" else False if self.blank >= 3 else self.shown
             if exact:
                 self.exact(t, srv["shard"], exact)
                 pos = None

@@ -116,6 +116,13 @@ console.log(JSON.stringify([[gunsOut(true,{powerplants:true,weapons:true}),gunsO
         self.assertEqual(json.loads(out.stdout or "0"), [[True, False, False, False, False, True],
                          ["guns", "msl", "guns", None, None, None, "msl", "gear", None]], out.stderr[-300:])
 
+    def test_the_display_reminder(self):
+        src = re.search(r"function dispHint\(.*?\n", M.MAIN_JS).group(0)
+        code = "const ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('r_displayinfo 4');" \
+            "console.log(JSON.stringify([f(true,false),f(true,true),f(true,null),f(false,false),dispHint({live:true,log:null})]))"
+        out = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True).stdout
+        self.assertEqual(json.loads(out), [True, False, False, False, ""])
+
     def test_ping_sits_under_nav_and_scm(self):
         src = re.search(r"function pingUnder\(.*?\n", M.MAIN_JS).group(0)
         code = src + """const k=s=>s.split(' ').map(i=>i==='nav'||i==='ping'?{sg:[['press:'+i]]}:{i}),n=x=>x.sg?x.sg[0][0].slice(6):x.i;

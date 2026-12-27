@@ -85,7 +85,7 @@ class PipsTests(unittest.TestCase):
         self.p = K.Pips(lambda: self.cfg, lambda ch: self.cfg.update(ch) or self.cfg, lambda: ("LIVE", "C:/x"), keys)
 
     def test_off_by_default_and_sends_nothing(self):
-        self.assertIs(sc_stats.TLM_DEFAULTS["power_keys"], False)
+        self.assertIs(sc_stats.TLM_DEFAULTS["power_keys"], True)
         self.cfg["power_keys"] = False
         self.assertEqual(self.p.do({"preset": 0})["status"], "OFF")
         self.assertEqual(self.ran, [])

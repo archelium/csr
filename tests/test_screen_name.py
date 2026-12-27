@@ -168,6 +168,17 @@ class PopTests(unittest.TestCase):
         self.assertIsNone(s.pos_in(at(("Zone: OOC_Nyx_1 Pos: 812.1km -300.2km 551.0km", 60))))
         self.assertIsNone(s.pos_in(at(("Pos: -2.18m 8.14m -0.12m", 50))))
 
+    def test_knows_whether_the_display_is_on(self):
+        st = {"server": {"shard": "a", "t": 1}, "joining": None}
+        n, t = ("none", [], None), ("text", [(45, 3)], None)
+        r, clock = self.reader([("away", [], None), n, n, n, t, n, ("away", [], None), n, n], st)
+        got = []
+        for _ in range(9):
+            r.step_pop()
+            got.append(r.shown)
+            clock[0] += 2
+        self.assertEqual(got, [None, None, None, False, True, True, True, True, False])
+
     def test_one_unsure_position_waits_for_a_second(self):
         st = {"server": {"shard": "a", "t": 1}, "joining": None}
         p = lambda x, sure: ("text", [], ((x, -23.3, 0.0), sure))
@@ -242,7 +253,7 @@ class WiringTests(unittest.TestCase):
         self.assertEqual(st.state()["server"]["shard"], "pub_use1b_13459838_130")
 
     def test_off_by_default(self):
-        self.assertIs(sc_stats.TLM_DEFAULTS["read_name"], False)
+        self.assertIs(sc_stats.TLM_DEFAULTS["read_name"], True)
         self.assertEqual(sc_stats.validate_tlm_settings({"read_name": True}), (True, {"read_name": True}))
         self.assertFalse(sc_stats.validate_tlm_settings({"read_name": 1})[0])
 

@@ -19,11 +19,11 @@ has no account, login, server, database, analytics, or telemetry.
 - **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
   `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
   anyone on your network with the private link can press them.
-- **Your power keys,** only with Power pips from Kestrel on. CSR reads their bindings from the game's
+- **Your power keys,** with Power pips from Kestrel on, the default. Turn it off in Settings > Kestrel. CSR reads their bindings from the game's
   profile and presses them on this PC, only while the game is in front.
-- **The game's window on your screen,** only with "Read server name, player count, position and video memory" on and only
+- **The game's window on your screen,** with "Read server name, player count, position and video memory" on, the default, and only
   while the game is in front. The whole window from the menu until you join, then its top right
-  corner every 2 seconds. Pictures stay in memory and are never saved or sent. Only the server
+  corner every 2 seconds. Pictures stay in memory and are never saved or sent. Turn it off in Settings > Kestrel. Only the server
   name is kept, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
   in `csr_planet_turns.json`, not the position itself.
 - **Your clipboard,** only with "Position From /showlocation" on. CSR reads it when something is copied while the game is

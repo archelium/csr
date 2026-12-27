@@ -642,8 +642,8 @@ def self_test(out):
 
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
-                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False, "read_clip": False, "anti_afk": False,
-                "power_keys": False, "pip_presets": None}
+                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": True, "read_clip": False, "anti_afk": False,
+                "power_keys": True, "pip_presets": None}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
 TLM_GROUP_NAMES = [g for g, _ in sc_telemetry.GROUPS] + ["other"]
@@ -1278,6 +1278,7 @@ def live_payload(live, sv=None):
             mem = _SHARD_READER and _SHARD_READER.mem
             if mem:
                 srv["mem"] = {"used": mem["used"], "total": mem["total"], "age": round(time.time() - mem["t"])}
+            srv["display"] = _SHARD_READER.shown if _SHARD_READER and tlm_settings().get("read_name") else None
             pos = _SHARD_READER and _SHARD_READER.pos
             if pos and pos["id"] == srv.get("shard") and pos["t"] >= (srv.get("t") or 0):
                 # 1e-10 Gm is 0.1 m. A planet moves 35 m in 0.05 s, the times keep their decimals too
@@ -8312,6 +8313,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
 .tlmrow>label,.tlmrow>.tlml{min-width:170px}
+.tlmbeta{font-size:10px;font-weight:600;letter-spacing:.1em;color:var(--accent);margin-left:4px}
 .tlmrow.tlmhint{padding:0 0 10px 182px;margin-top:-4px;font-size:12px;color:var(--dim);min-height:0}
 .tlmrow:has(+ .tlmhint){border-bottom:0}
 .tlmrow select{font-size:13px;min-height:32px}
@@ -8623,13 +8625,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
             <button class="mbtn ghost tlmbtn" id="tlmNewLink" style="margin-top:8px">New Link</button>
             <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div></div></div>
       </div>
-      <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen (trial)</label>
+      <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmReadName"></div>
       <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
       <div class="tlmrow"><label for="tlmReadClip">Position From /showlocation</label>
         <input type="checkbox" id="tlmReadClip"></div>
       <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. Other text is ignored.</div>
-      <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel</label>
+      <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
       <div class="tlmerr" id="kesErr"></div>

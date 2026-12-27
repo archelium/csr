@@ -272,7 +272,7 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   visor wipe and emotes. A key reads "sent" until the game shows the change.
   Self-destruct, eject and emergency exit have a cover: tap to open, tap again to send.
   During a self-destruct the screen flashes red and the key becomes CANCEL. CSR only passes on these keys, nothing else.
-  **Power pips from Kestrel** is a switch of its own in **Settings > Kestrel**, off by default. CSR then presses your
+  **Power pips from Kestrel** (beta) are on by default. The switch is in **Settings > Kestrel**. CSR then presses your
   own power keys (F5 to F8 unless you changed them), only while the game is in front.
 - **Tablet & phone access** is off by default. Click **Kestrel K-7** at the top of the
   sidebar to turn it on and get a QR code and a private link on port 7890-7899. It serves
