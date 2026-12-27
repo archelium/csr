@@ -11,6 +11,8 @@ scmdb.net and prints every kind of difference, nothing of it goes into the lists
 Blueprints: k record name, c output class, n name, g category, d default, u [[contract, chance, title]], m len(u).
 Missions: [debug, title, faction, rank index, standing, its rep, rep given, [[faction, rep]...], blueprints?,
 [systems], wiki url, {"also": [[faction, standing, rep]...], "once": 1, "min": minutes}].
+A faction can keep several tracks (Covalex: Hauling and Standing), each with its own steps. The one most contracts
+use goes by the faction's name, the others are "Covalex (Standing)". Affinity is a hidden value, it is left out.
 "also" are further standings the contract asks for, in 5.0 mostly the guild's.
 Older contracts (ContractLegacy) only name a mission broker entry, standing, rep, title and place are in there.
 Contracts marked notForRelease or workInProgress, or with a handler or template marked so, are left out.
@@ -81,6 +83,36 @@ class Game:
         r = self.factions.get(ref)
         return self.text(r.get("displayName")) if r is not None else ""
 
+    def tracks(self):
+        """Which track of a faction is its main one: {faction ref: scope ref}"""
+        n = collections.defaultdict(collections.Counter)
+        for h, c in self.contracts():
+            br = self.brokers.get(c.get("missionBrokerEntry"))
+            if off(h) or off(c) or off(br) or off(self.templates.get(c.get("template"))):
+                continue
+            for e in (c, br):
+                for a in e.iter() if e is not None else ():
+                    if a.tag in ("contractResultReputationAmounts", "SReputationAmountParams"):
+                        n[a.get("factionReputation")][a.get("reputationScope")] += 1
+        return {f: next((s for s, _ in c.most_common() if not self.hidden(s)), None) for f, c in n.items()}
+
+    def hidden(self, scope):
+        r = self.scopes.get(scope)
+        return r is None or r.get("scopeName") == "Affinity"
+
+    def track(self, ref, scope):
+        """The name a faction's track goes by, "" for one that is hidden."""
+        who = self.faction(ref)
+        if not who or self.hidden(scope):
+            return ""
+        if not hasattr(self, "main"):
+            self.main = self.tracks()
+        if self.main.get(ref, scope) in (scope, None):
+            return who
+        s = self.scopes[scope]
+        own = self.text(s.get("displayName")) or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", s.get("scopeName").split("_")[0])
+        return f"{who} ({own})"
+
     def ladder(self, scope):
         """[[standing ref, name, rep]...], lowest first, and the ceiling"""
         r = self.scopes.get(scope)
@@ -132,7 +164,7 @@ class Game:
 
 
 def missions(g, urls):
-    rows, seen, uses, left_out, unlock = [], set(), collections.defaultdict(collections.Counter), 0, {}
+    rows, seen, uses, left_out, unlock = [], set(), {}, 0, {}
     index = {}
     for h, c in g.contracts():
         name = c.get("debugName")
@@ -151,10 +183,10 @@ def missions(g, urls):
             if first != "1" and r.tag != "BlueprintRewards":      # rep for failing or leaving. Wikelo gives a blueprint on accepting
                 continue
             for a in r.findall("contractResultReputationAmounts"):
-                n, who = g.amounts.get(a.get("reward"), 0), g.faction(a.get("factionReputation"))
+                n, who = g.amounts.get(a.get("reward"), 0), g.track(a.get("factionReputation"), a.get("reputationScope"))
                 if n > 0 and who:
                     gains.append([who, n])
-                    uses[a.get("factionReputation")][a.get("reputationScope")] += 1
+                    uses[who] = a.get("reputationScope")
             if r.tag == "BlueprintRewards":
                 bps.append((r.get("blueprintPool"), round(float(r.get("chance") or 1), 3)))
         asks = []
@@ -169,21 +201,24 @@ def missions(g, urls):
             title = title or g.text(br.get("title"))
             box = br.find("missionResultReputationRewards")
             for q in (box[0].iter("SReputationAmountParams") if box is not None and len(box) else ()):
-                n, who = g.amounts.get(q.get("reward"), 0), g.faction(q.get("factionReputation"))
+                n, who = g.amounts.get(q.get("reward"), 0), g.track(q.get("factionReputation"), q.get("reputationScope"))
                 if n > 0 and who:
                     gains.append([who, n])
-                    uses[q.get("factionReputation")][q.get("reputationScope")] += 1
+                    uses[who] = q.get("reputationScope")
             for q in br.findall("reputationRequirements//SReputationMissionGiverRequirementParams"):
                 if (q.get("comparison") or "").startswith("Greater"):
                     asks.append((q.get("factionReputation"), q.get("reputationScope"), q.get("standing")))
         title = re.sub(r"~mission\(([^)|]*)[^)]*\)", r"[\1]", title)      # as the wiki writes it
-        fac = g.faction(fac_ref) or (gains[0][0] if gains else "") or next((g.faction(a[0]) for a in asks if g.faction(a[0])), "")
+        own_track = g.track(fac_ref, h.get("reputationScope")) if fac_ref else ""
+        given = [w for w, _ in gains]
+        fac = own_track if own_track in given or not given or c.get("minStanding") else given[0]
+        fac = fac or g.faction(fac_ref) or next((g.track(a[0], a[1]) for a in asks if g.track(a[0], a[1])), "")
         main, also = None, []
         for ref, scope, st in asks:
-            who = g.faction(ref)
+            who = g.track(ref, scope)
             if not who or st not in g.standings:
                 continue
-            uses[ref][scope] += 1
+            uses[who] = scope
             nm, need = g.standing(st)
             rank = next((i for i, x in enumerate(g.ladder(scope)[0]) if x[0] == st), None)
             if main is None and who == fac:
@@ -211,11 +246,11 @@ def missions(g, urls):
             seen.add(key)
             rows.append(row)
     facs = {}
-    for ref, sc in uses.items():
-        steps, top = g.ladder(sc.most_common(1)[0][0])
+    for who, scope in uses.items():
+        steps, top = g.ladder(scope)
         steps = [[n, v] for _, n, v in steps if n]
-        if g.faction(ref) and steps:
-            facs[g.faction(ref)] = {"c": top, "l": steps}
+        if steps:
+            facs[who] = {"c": top, "l": steps}
     rows.sort(key=lambda r: (r[1].lower(), r[0].lower()))
     return rows, dict(sorted(facs.items())), unlock, index, left_out
 
@@ -266,8 +301,10 @@ def check(path, g, index):
         a, b = (ms.get("minReputation") or 0), row[5]
         note("standing same" if a == b else "standing differs", row[0], ms.get("name"), a, row[4], b)
         r = d["factionRewardsPools"][x["factionRewardsIndex"]] if x.get("factionRewardsIndex") is not None else []
-        want = sorted((d["factions"].get(q["factionGuid"], {}).get("name"), q["amount"]) for q in r if q["amount"] > 0)
-        note("rep same" if want == sorted(map(tuple, row[7])) else "rep differs", row[0], want, row[7])
+        want = sorted((d["factions"].get(q["factionGuid"], {}).get("name"), q["amount"]) for q in r if q["amount"] > 0 and not g.hidden(q["scopeGuid"]))
+        want = sorted((w, v) for w, v in want)
+        mine = sorted((re.sub(r" \([A-Z][^()]*\)$", "", w), v) for w, v in row[7])
+        note("rep same" if want == mine else "rep differs", row[0], want, row[7])
         note("blueprints same" if {q["blueprintPool"] for q in x.get("blueprintRewards") or []} == {p for p, _ in bps} else "blueprints differ", row[0])
         add = sorted((q["factionName"], q["minStanding"]["minReputation"]) for q in x.get("additionalStandings") or [] if (q.get("minStanding") or {}).get("minReputation", 0) > 0)
         note("also same" if add == sorted((w, v) for w, _, v in row[11].get("also", [])) else "also differs", row[0], add, row[11].get("also"))
