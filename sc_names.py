@@ -11,6 +11,7 @@ sc_names  —  turn Star Citizen backend class IDs into real in-fiction names.
 """
 
 import datetime
+import html
 import json
 import os
 import re
@@ -1117,6 +1118,26 @@ def fetch_profile(handle):
     return p
 
 
+def org_details(page):
+    """What an org's RSI page says about it: {type, commitment, does: [activities], history}, only what is there."""
+    def text(s):
+        return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s))).strip()
+    out = {}
+    for key, cls in (("type", "model"), ("commitment", "commitment")):
+        m = re.search(r'<li class="%s">([^<]+)</li>' % cls, page)
+        if m:
+            out[key] = text(m.group(1))
+    focus = re.search(r'<ul class="focus.*?</ul>', page, re.S)
+    does = [text(a) for a in re.findall(r'<img[^>]+alt="([^"]+)"', focus.group(0))] if focus else []
+    if does:
+        out["does"] = list(dict.fromkeys(does))
+    m = re.search(r'id="tab-history">.*?<div class="markitup-text">(.*?)</div>', page, re.S)
+    story = text(m.group(1)) if m else ""
+    if story:
+        out["history"] = story if len(story) <= 220 else story[:220].rsplit(" ", 1)[0] + "\u2026"
+    return out
+
+
 def fetch_orgs(handle):
     """Scrape the citizen Organizations tab: main + affiliate orgs (public)."""
     if not handle:
@@ -1161,6 +1182,7 @@ def fetch_orgs(handle):
             lg = re.search(r'<img src="(/media/[^"]+/logo/[^"]+)"', oh)
             if lg:
                 o["logo"] = fetch_data_uri("https://robertsspaceindustries.com" + lg.group(1))
+            o.update(org_details(oh))
         except Exception:
             pass
         if not o["name"]:

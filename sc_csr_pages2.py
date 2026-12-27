@@ -100,7 +100,7 @@ PAGES2_CSS = r"""
 .p2-bars u{height:.68rem;border-radius:2px;text-decoration:none;display:block;position:relative;background:var(--wellbg);box-shadow:var(--well);overflow:hidden}.p2-bars u i{display:block;height:100%;background:var(--fill)}
 .p2-bars u::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n) - 1px),var(--ln) calc(100%/var(--n) - 1px) calc(100%/var(--n)))}
 .p2-bars .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.p2-bars .v small{color:var(--lb);font-size:.84rem}
-.p2-pg .s-empty{max-height:11rem}.p2-bars>.ax{position:sticky;bottom:0;background:var(--panel2);border:0;box-shadow:none;align-items:start;height:1.1rem;font-size:.76rem;color:var(--dm)}.p2-ax{container-type:inline-size;position:relative;height:1.1rem;grid-column:2}.p2-bars.p .p2-ax{grid-column:3}
+.p2-pg .s-empty{max-height:11rem}.p2-bars>.ax{position:sticky;bottom:0;background:color-mix(in srgb,var(--panel2),var(--panel));border:0;box-shadow:none;align-items:start;height:1.1rem;font-size:.76rem;color:var(--dm)}.p2-ax{container-type:inline-size;position:relative;height:1.1rem;grid-column:2}.p2-bars.p .p2-ax{grid-column:3}
 .p2-ax s{position:absolute;top:0;text-decoration:none;transform:translateX(-50%);padding-top:.25rem;line-height:1}.p2-ax s:first-child{transform:none}.p2-ax s:last-child{transform:translateX(-100%)}@container (max-width:7.5rem){.p2-ax .mid{display:none}}
 /* one bar cut into its parts */
 .p2-split{display:flex;height:1.05rem;gap:2px;padding:3px;border-radius:.25rem;background:var(--wellbg);box-shadow:var(--well)}.p2-split i{display:block;border-radius:1px;min-width:3px}
@@ -125,6 +125,14 @@ PAGES2_CSS = r"""
 .p2-years{display:flex;gap:min(1.1rem,1.2%);font-size:.8rem;color:var(--dm)}.p2-years span{border-top:1px solid var(--ln);padding-top:.1rem}
 .p2-chart{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:0 .6rem;flex:1;min-height:0}.p2-chart .y{display:flex;flex-direction:column;justify-content:space-between;font-size:.8rem;color:var(--dm);text-align:right}.p2-chart svg{width:100%;height:100%;min-height:0;display:block;background:var(--wellbg);box-shadow:var(--well);border-radius:3px}
 .p2-chart .x{grid-column:2;display:flex;justify-content:space-between;font-size:.82rem;color:var(--lb);padding-top:.3rem}
+.s-warn{color:var(--warn)}
+.p2-live{display:flex;align-items:center;gap:.7rem;padding:.55rem 1.1rem;min-height:1.3rem;flex:none;white-space:nowrap;font-size:.92rem}.p2-live>i{width:.7rem;height:.7rem;border-radius:50%;background:var(--ok);box-shadow:0 0 0 2px var(--cut);flex:none}.p2-live>i.off{background:var(--g4)}.p2-live .ch{margin-left:auto;display:flex;gap:1.4rem;color:var(--lb)}.p2-live>.s-m{overflow:hidden;text-overflow:ellipsis}
+.p2-cz{grid-template-columns:2.2rem minmax(0,1fr);gap:.5rem;padding:.28rem 0;width:100%}.p2-cz>b{font-size:1.15rem;text-align:right;padding-right:.3rem}.p2-cz small{display:block;font-size:.84rem;color:var(--lb)}
+.p2-thin .s-cols .bs,.p2-thin .s-cols .xa{gap:1px}.p2-thin .s-cols .xa>span{overflow:visible;text-align:left}
+.p2-chk{display:flex;gap:.8rem;border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2);padding:.5rem 0}.p2-chk:first-child{border:0;box-shadow:none}.p2-chk svg{width:1.1rem;height:1.1rem;flex:none;margin-top:.1rem}
+.p2-lv{display:flex;gap:2px;width:4.7rem;padding:2px;background:var(--wellbg);box-shadow:var(--well);border-radius:2px;box-sizing:border-box}.p2-lv i{flex:1;height:.42rem;background:var(--ln)}.p2-lv i.o{background:var(--fill)}
+.p2-orgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(21rem,1fr));gap:.8rem;max-height:19rem;overflow:auto;padding:2px}.p2-org{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:.6rem 1.1rem;align-items:center;padding:.9rem 1.1rem}.p2-org .s-slot{width:6rem;height:6rem;display:grid;place-items:center;color:var(--lb);font-size:1.4rem}.p2-org .s-slot img{max-width:86%;max-height:86%}.p2-org .nm{display:block;font-size:1.3rem}.p2-org .nm a:hover{text-decoration:underline;text-underline-offset:.2rem}
+.p2-org .ft{grid-column:1/-1}.p2-org .ft p{font-size:.86rem;line-height:1.35;margin-top:.4rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(max-width:900px){.p2-pg .s-head .s-seg{overflow-x:auto;max-width:100%}.p2-pg .s-grid{grid-template-columns:minmax(0,1fr)!important}.p2-kp{flex-wrap:wrap}.p2-ship,.p2-inj{grid-template-columns:minmax(0,1fr)}.p2-inj .fg{height:24rem}.p2-facts{--c:1!important}}
 """
 
@@ -150,8 +158,8 @@ const p2Empty=(t,st)=>`<div class="s-empty" style="${st||''}">${t}</div>`;
 const p2Tlm='Since Nov 2026';
 const p2TlmOff=t=>`<div class="s-empty" style="gap:1.2rem">${t}<button type="button" class="s-btn" data-p2set="telemetry">Telemetry Settings</button></div>`;
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-p2set]'); if(b) setOpen(b.dataset.p2set); });
-// big or small numbers side by side: [value, label, small line]. A value of null reads N/A
-const p2Kp=(a,c,st)=>`<div class="p2-kp ${c||''}" style="${st||''}">${a.filter(Boolean).map(([v,l,s])=>`<div class="${v==null?'p2-na':''}"><b>${v==null?'N/A':p2Num(v)}</b><span>${l}</span>${s?`<i>${s}</i>`:''}</div>`).join('')}</div>`;
+// big or small numbers side by side: [value, label, small line, tooltip]. A value of null reads N/A
+const p2Kp=(a,c,st)=>`<div class="p2-kp ${c||''}" style="${st||''}">${a.filter(Boolean).map(([v,l,s,t])=>`<div class="${v==null?'p2-na':''}" ${t?`title="${attrEsc(t)}"`:''}><b>${v==null?'N/A':p2Num(v)}</b><span>${l}</span>${s?`<i>${s}</i>`:''}</div>`).join('')}</div>`;
 const p2Facts=(a,c=1,cls)=>`<div class="p2-facts c${c} ${cls||''}" style="--c:${c}">${a.filter(Boolean).map(([k,v])=>`<div><span>${k}</span><b>${p2Num(v)}</b></div>`).join('')}</div>`;
 // parts: [name, value, text, color class]
 function p2Split(a){
@@ -337,5 +345,173 @@ function p2Foot(v){
   const rest=[['max_radiation','Peak Radiation',tlmNum],['max_intox','Peak Intoxication',tlmNum],['max_ext_temp','Hottest Surroundings',temp],['min_ext_temp','Coldest Surroundings',temp]].filter(r=>st[r[0]]).map(([k,l,f])=>[l,f(x(k))]);
   return `<div class="s-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${secBox('How You Move',p2Tlm,time([['t_seated','Seated'],['t_on_foot','On Foot','p2-c1'],['t_eva','EVA','p2-c3']]))}${secBox('Your Seat',p2Tlm,time([['t_pilot','Pilot'],['t_crew','Crew','p2-c1'],['t_gunner','Gunner','p2-c3']]))}</div>`+
     secBox('Survival',`${fmt((v.tlm||{}).n_tlm)} Recorded ${v.tlm.n_tlm===1?'Session':'Sessions'}`,(big.length?p2Kp(big,'big wide','padding:.6rem 0 1.1rem'):'')+(rest.length?p2Facts(rest,2):'')||p2Empty('Nothing Recorded Yet'));
+}
+// ==== stability ====
+// what the game's own crash reports mean: [name, yours to fix, what to do]
+const p2Fault=e=>{ const k=crashKind(e); return {n:k[0],yours:k[1],fix:CRASH_FIX[e]||''}; };
+let p2CrashOf=null;                    // the crash list shows one kind only: {exc} or {digest, n}
+const p2When=c=>c.at?`${dayShort(c.at)}, ${c.at.slice(11,16)}`:dayShort(c.date);
+const p2Year=(d,ref)=>d.slice(0,4)===ref.slice(0,4)?'':` ${d.slice(0,4)}`;
+// one short line about this crash alone, empty when nothing is known
+function p2CrashNote(c){
+  if(c.loop&&c.loop.length>1){ const m=loopSpanMin(c); return `${fmt(c.loop.length)} Crashes in a Row${m!=null?`, ${fmt(m)} min`:''}`; }
+  const e=(c.last_err||[])[0];
+  if(e&&e.tag==='Failed attachment') return e.ship?`${e.ship} Parts Were Loading`:VEHICLE_PART_RE.test(e.cls||'')?'Ship Parts Were Loading':'Items Were Loading';
+  if(c.exception==='STATUS_CRYENGINE_OUT_OF_SYSMEM'&&c.ws_mb) return `${gbOf(c.ws_mb)} in Use${c.free_mb!=null?`, ${gbOf(c.free_mb)} Free`:''}`;
+  return c.seen>1?`Same Crash ${fmt(c.seen)} Times`:'';
+}
+const p2CrashWhere=c=>[c.ship||PHASE_WORD[c.phase]||'',c.where||''].filter(Boolean).join(', ');
+const p2Live=()=>SERVED?`<div class="s-plate p2-live" id="watchBody"><i class="off"></i><b>Connecting</b></div>`:'';
+// the log watcher as one line: the game's state, then each channel
+function renderWatch(w){
+  if(w) LAST_WATCH=w; navLive(w); const el=$('#watchBody'); if(!el||!w) return;
+  const ago=s=>s<60?`${Math.max(1,Math.round(s))} s`:s<3600?`${Math.round(s/60)} min`:s<172800?`${Math.round(s/3600)} h`:`${Math.round(s/86400)} days`;
+  const at=t=>{ const d=new Date(t*1000), p=n=>String(n).padStart(2,'0'); return `${MON[d.getMonth()]} ${d.getDate()}, ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  const head=!w.on?'Not Watching':w.live?'Session Live':w.game===true?'Star Citizen Is Open':w.game===false?'Star Citizen Is Closed':'Watching Your Logs';
+  const ch=(w.on?w.channels||[]:[]).map(c=>{ const live=c.exists&&c.idle!=null&&c.idle<30&&w.game!==false; return `<span title="${c.exists?`Written ${c.mtime?at(c.mtime):''}, ${fmt(c.kb)} KB`:'No Log on This PC'}">${esc(CHAN_LABEL[c.channel]||c.channel)} <b class="${live?'s-ok':''}">${!c.exists?'No Log':live?'Live':`Idle ${ago(c.idle)}`}</b></span>`; }).join('');
+  el.innerHTML=`<i class="${w.on&&w.live?'':'off'}"></i><b>${head}</b>${w.on?`<span class="s-m">Every ${w.poll} s, ${plural(w.raised||0,'Alert')}${w.uptime?`, Watching for ${ago(w.uptime)}`:''}${TLM_LINE?`, Telemetry ${esc(capWords(TLM_LINE))}`:''}</span>`:''}<div class="ch">${ch}</div>`;
+}
+function secStability(v){
+  p2Page('stability','Stability',[['overview','Overview',()=>p2Live()+p2StabMain(v)],['crashes','Crashes',()=>p2Live()+p2Crashes(v)],['connection','Connection',()=>p2Live()+p2Conn(v)],['inventory','Inventory',()=>p2Live()+p2Inv(v)]],{done(){
+    if(LAST_WATCH) renderWatch(LAST_WATCH); if(SERVED) pollStatus();
+    const b=$('#bugCopy'); if(b&&v.last_crash) b.onclick=()=>copyText(bugReportText(v,v.last_crash),ok=>{ b.textContent=ok?'Copied':'Not Copied'; setTimeout(()=>{ b.textContent='Copy a Bug Report'; },2200); });
+    $('#content').querySelectorAll('[data-p2crash]').forEach(x=>x.onclick=()=>p2ShowCrashes(x.dataset.p2crash?JSON.parse(x.dataset.p2crash):null));
+  }});
+}
+function p2ShowCrashes(f){ p2CrashOf=f; p2SetTab('stability','crashes'); if(section!=='stability') gotoSec('stability'); else { redraw(); scrollTo(0,0); } }
+// share of rough sessions, bars for patches with enough sessions only
+function p2ByPatch(pick,min,none){
+  const L=patchSeries(p=>{ const q=pick(p); return q&&q.n>=min?q:null; });
+  return L.length?colsHtml(L.map(s=>[esc(s.label),s.value,inScope(s.key),s.disp]),{k:3,h:1.2}):p2Empty(none||'Not Enough Sessions Yet');
+}
+function p2StabMain(v){
+  const oc=v.outcomes||{}, n=v.outcomes_rated||0, c=v.last_crash, b=v.crash_breakdown, ok=oc.clean||0;
+  const lead=`<div class="s-plate p2-lead" style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:3rem;align-items:center">${p2Kp([n<10?[`${fmt(ok)} of ${fmt(n)}`,'Sessions Ended Normally']:[(100-v.rough_pct).toFixed(1)+' %',`of ${fmt(n)} Sessions Ended Normally`,oc.unknown?`${fmt(oc.unknown)} Older Sessions Unknown`:'']],'big')}<div>${p2Split([['Normal',ok],['Crash',oc.crash||0,null,'p2-cr'],['No Report',oc.died||0,null,'p2-c2'],['Servers',oc.backend||0,null,'p2-c3'],['Other',oc.other||0,null,'p2-c4']])}</div></div>`;
+  let last=p2Empty('No Crash in This Period');
+  if(c){ const f=p2Fault(c.exception), timed=typeof c.into_s==='number', where=[timed?`After ${fmtInto(c.into_s)}`:'',p2CrashWhere(c)].filter(Boolean).join(', '), note=p2CrashNote(c);
+    last=`<b style="font-size:1.35rem" class="${f.yours?'s-warn':''}">${f.n}</b><p class="s-m" style="margin:.2rem 0 .7rem">${f.yours?esc(f.fix):'Bug in Star Citizen. Nothing on your PC caused it.'}</p>`+
+      p2Facts([where&&['When',esc(where)],note&&['Seen',esc(note)],c.ws_mb&&['Memory in Use',gbOf(c.ws_mb)],c.free_mb!=null&&['Free at Crash',gbOf(c.free_mb)],c.peak_commit_mb&&['Peak Memory Reserved',gbOf(c.peak_commit_mb)]],1)+
+      `<div style="margin-top:auto;padding-top:.8rem;display:flex;gap:.6rem"><button type="button" class="s-btn" id="bugCopy">Copy a Bug Report</button><a class="s-btn" href="${IC_URL}" target="_blank" rel="noopener">Issue Council</a></div>`; }
+  const row=(x,yours)=>{ const f=p2Fault(x.exc), sub=yours?[x.last?(x.quiet?`None Since ${dayLong(x.last)}`:`Last ${dayLong(x.last)}`):'',f.fix].filter(Boolean).join('. '):[x.distinct?`${fmt(x.distinct)} Different ${x.distinct===1?'Bug':'Bugs'}`:'',x.worst?`The Most Frequent One ${fmt(x.worst[1])} Times`:''].filter(Boolean).join(', ');
+    return `<button type="button" class="s-row p2-cz" data-p2crash="${attrEsc(JSON.stringify({exc:x.exc}))}"><b class="s-n">${fmt(x.n)}</b><span style="min-width:0"><span>${f.n}</span><small class="s-cutoff" title="${attrEsc(sub)}">${esc(sub)||'&nbsp;'}</small></span></button>`; };
+  const col=(t,num,rows,none)=>`<div style="min-width:0"><div class="s-m" style="display:flex;justify-content:space-between;padding-bottom:.25rem"><span>${t}</span><span>${fmt(num)}</span></div>${rows||p2Empty(none)}</div>`;
+  const why=b?`<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.6rem">${col('Yours to Fix',b.yours_n,b.yours.map(x=>row(x,1)).join(''),'None')}${col('Star Citizen Bugs',b.game_n,b.game.map(x=>row(x,0)).join(''),'None')}</div>`:p2Empty('No Crash in This Period');
+  return lead+`<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)">${secBox('Rough Sessions by Patch','% Ending Badly',p2ByPatch(p=>({value:p.rough_pct||0,disp:(p.rough_pct||0)+' %',n:p.outcomes_rated||0}),10))}<div class="s-col">${secBox('Last Crash',c?p2When(c)+p2Year(c.date||c.at,v.last||c.date):'',last,'flex:1')}${secBox('What Crashed You',b?plural(b.yours_n+b.game_n,'Report'):'',why,'flex:none')}</div></div>`;
+}
+function p2Crashes(v){
+  const all=v.crash_list||[], f=p2CrashOf, L=f?all.filter(c=>c.exception===f.exc):all, ref=v.last||'';
+  if(!all.length) return secBox('Every Crash','',p2Empty('No Crash in This Period'),'flex:1');
+  const many=a=>a.reduce((n,c)=>n+(c.loop&&c.loop.length>1?c.loop.length:1),0), kinds=[...new Set(all.map(c=>c.exception))].map(e=>[e,many(all.filter(c=>c.exception===e))]).sort((a,b)=>b[1]-a[1]);
+  const seg=`<div class="s-seg s">${[[null,'All',many(all)]].concat(kinds.map(([e,n])=>[e,p2Fault(e).n,n])).map(([e,t,n])=>`<button type="button" data-p2crash="${e?attrEsc(JSON.stringify({exc:e})):''}" class="${(f?f.exc:null)===e?'on':''}">${t} ${fmt(n)}</button>`).join('')}</div>`;
+  const rows=L.map(c=>{ const k=p2Fault(c.exception); return [`${p2When(c)}<span class="s-m">${p2Year(c.date||c.at,ref)}</span>`,`<b>${k.n}</b>`,esc(p2CrashWhere(c))||'<span class="s-m">Unknown</span>',`<span class="s-m">${esc(p2CrashNote(c))}</span>`,typeof c.into_s==='number'?fmtInto(c.into_s):'',k.yours?'<span class="s-warn">Yours to Fix</span>':'<span class="s-m">Not Yours to Fix</span>']; });
+  return `<section class="s-sec" style="flex:1"><div class="s-hd" style="height:2.6rem"><h2>Every Crash</h2>${seg}</div><div class="s-bd"><div class="s-scroll" style="flex:1">${p2Table([['Date','11rem'],['What','13rem'],['Where',''],['Detail','17rem'],['After','6.5rem',1],['','10rem',1]],rows,'--h:2.15rem')}</div></div></section>`;
+}
+// an episode the log shows now and then: how often, and each month's rate per 10 h
+function p2Episodes(e,none){
+  if(!e) return p2Empty(none);
+  const T=e.trend||[], lab=k=>MON[k.slice(5)-1];
+  return p2Kp([[e.n,e.n===1?'Time':'Times',`in ${p2Sess(e.sessions)}, ${e.session_pct} %`],[e.per10h!=null?e.per10h.toFixed(2):null,'Per 10 h'],e.last&&[dayShort(e.last),'Last Time',e.last.slice(11,16),(e.recent||[]).slice(0,8).map(t=>`${dayShort(t)}, ${t.slice(11,16)}`).join('\n')]],'sm','margin-bottom:.7rem')+(T.length>1?colsHtml(T.map(([k,r])=>[lab(k),r,1,T.length>16?'':r?r.toFixed(1):'0']),{k:3,h:1.2}):'');
+}
+function p2Conn(v){
+  const s=v.servers, top=s&&s.regions[0];
+  const srv=s?p2Kp([[esc(top?top[0]:'Unknown'),'Main Region'],[s.shards,'Servers',`${fmt(s.joins)} Joins, ${p2Sess(s.sessions)}`],[s.hops,'Server Changes'],[s.hop_pct+' %','Sessions With One',`${fmt(s.hop_sessions)} of ${fmt(s.sessions)}`]],'sm','margin-bottom:.9rem')+p2Split(s.regions.map(([k,n])=>[esc(k),n])):p2Empty('Server Joins Are Logged From June 2025');
+  return `<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.25fr) minmax(0,1fr)">${secBox('Back to the Menu','Server Drops and Exits, per 10 h',p2Episodes(v.boots,'Never Back to the Menu in This Period'))}${secBox('Lost Player','No Body, Nothing Responds, per 10 h',p2Episodes(v.soft,'Never Lost in This Period'))}${secBox('Servers','Joins by Region',srv)}${secBox('Sessions With a Server Change','% by Patch',p2ByPatch(p=>p.servers&&{value:p.servers.hop_pct,disp:p.servers.hop_pct+' %',n:p.servers.sessions},10))}</div>`;
+}
+const p2Full=p=>p>=100?'s-bad':p>=80?'s-warn':'';
+function p2Inv(v){
+  const i=v.inventory; if(!i) return p2Empty('Shows After Items Move in Your Home Inventory');
+  const h=i.home, rq=i.req, hd=i.hard||[0], pt=h&&h.partial, S=(h&&h.series||[]).slice(-60), every=Math.max(1,Math.ceil(S.length/9)), sorts=h?h.sorts||[0,0]:[0,0];
+  const lead=`<div class="s-plate p2-lead" style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:3rem;align-items:center">${h?`<div class="p2-kp big"><div><b class="${p2Full(h.pct)}">${Math.round(h.pct)} %</b><span>Home Inventory Full</span><i>${fmt(h.used)} of ${fmt(h.cap)} SCU, ${esc(h.name)}${h.date?', '+dayShort(h.date):''}</i></div></div>`:p2Kp([[null,'Home Inventory Full','Not Read Yet']],'big')}`+
+    p2Kp([[sorts[1],'Failed Sorts',`${fmt(sorts[0])} Worked`],[hd[0],'Dropped Over 1 MB',hd[1]?`Last ${dayShort(hd[1])}`:''],rq&&[`${fmt(rq.kb)} KB`,'Largest Request',`${Math.round(rq.pct)} % of 1 MB${rq.date?', '+dayShort(rq.date):''}`],pt&&[pt[0],'Partial Loads',pt[0]?`Last ${dayShort(pt[2])}`:`None in ${p2Sess(pt[1])}`],i.rewards&&[i.rewards,'Reward Items'],h&&h.latest&&[`${fmt(h.latest.used)} SCU`,'Loaded Last Time',h.latest.date?dayShort(h.latest.date):'']],'wide')+'</div>';
+  const cols=S.length?colsHtml(S.map(([d,p,u,part],k)=>[k%every===0&&d?`<span style="position:relative;left:.2rem">${dayShort(d)}</span>`:'',p,!part,'']),{k:4,h:1.1}):p2Empty('Shows After Items Move in Your Home Inventory');
+  return lead+`<div class="s-grid s-fill" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)">${secBox('Home Inventory by Session',S.some(x=>x[3])?'% Full, Partial Loads Gray':'% Full',`<div class="p2-thin" style="display:flex;flex:1;min-height:0">${cols}</div>`)}${secBox('Other Places','% Full',p2Bars((i.others||[]).map(([n,p,d])=>({n,v:p,d:`<span class="${p2Full(p)}">${p>=1?Math.round(p):p} %</span>`,p:p2Place(n),t:d?dayLong(d):''})),{w:'12rem',max:Math.max(100,...(i.others||[]).map(x=>x[1])),none:'No Other Inventory Read'}))}</div>`;
+}
+
+// ==== your machine ====
+const p2Cpu=s=>(s||'').replace(/\((R|TM)\)/g,'').replace(/^(AMD|Intel)\s+/,'').replace(/\s+(\d+-Core )?Processor$/,'').replace(/\s+w\/.*$/,''), p2Gpu=s=>(s||'').replace(/^(NVIDIA|AMD)\s+/,'').replace(/\((R|TM)\)/g,'');
+// Windows writes NVIDIA's 621.47 as 32.00.16.2147
+function p2Drv(d,gpu){ const m=/^\d\d\.\d+\.\d+\.\d+$/.test(d||'')&&/NVIDIA|GeForce/i.test(gpu||'')?d.split('.').slice(2).join('').slice(-5):null; return m?`${+m.slice(0,3)}.${m.slice(3)}`:(d||'').replace(/(\.0)+$/,''); }
+function secSystem(v){ p2Page('system','Your Machine',[['machine','Machine',()=>p2Machine(v)],['speed','Performance',()=>p2Speed(v)],['settings','Settings',()=>p2Settings(v)]],{done(k){ if(k==='settings') p2SetWire(); const b=$('#shareCopy'); if(b) b.onclick=()=>copyText($('#shareTxt').value,ok=>{ b.textContent=ok?'Copied':'Not Copied'; setTimeout(()=>{ b.textContent='Copy'; },2000); }); }}); }
+function p2Machine(v){
+  const r=v.rig||{}, R=Object.entries(v.renderer||{}).sort((a,b)=>b[1]-a[1]), rt=R.reduce((a,x)=>a+x[1],0), none='<span class="s-m">Not Recorded</span>', pi=v.perf_index;
+  const big=(t,n,s)=>`<div style="min-width:0"><span class="s-m">${t}</span><div class="s-cutoff" style="font-size:1.6rem;line-height:1.3;font-weight:var(--w-strong)" title="${attrEsc(n||'')}">${n?esc(n):none}</div><span class="s-m">${s||'&nbsp;'}</span></div>`;
+  const lead=`<div class="s-plate p2-lead" style="display:grid;grid-template-columns:1.25fr 1.1fr .7fr;gap:2rem">${big('Graphics',p2Gpu(r.gpu),gbz(r.vram_mb)?`${gbz(r.vram_mb)} Video Memory`:'')}${big('Processor',p2Cpu(r.cpu),r.cores?`${fmt(r.cores)} Logical Cores`:'')}${big('Memory',gbz(r.ram_mb,4),r.ram_free_mb?`${gbOf(r.ram_free_mb)} Free at Launch`:'')}</div>`;
+  const win=r.os_build?r.os_build.replace(/^10\.0\.(\d+)$/,(m,b)=>`${+b>=22000?11:10}, Build ${b}`):null;
+  const facts=`<div class="s-plate" style="padding:.35rem 1.3rem;flex:none">${p2Facts([['Display Mode',r.res?esc(r.res.replace('x',' x ')):none],['Renderer',R.length?R.map(([k,n])=>`${esc(k)}${R.length>1?` ${Math.round(100*n/rt)} %`:''}`).join(', '):r.api?esc(r.api):none],['GPU Driver',r.driver?esc(p2Drv(r.driver,r.gpu)):none],['Windows',win?esc(win):none],['DLSS',r.dlss?esc(r.dlss):none],['Benchmarked Launches',pi?pi.n:none]],3)}</div>`;
+  const C=(v.rig_changes||[]).slice().reverse(), D=(v.drivers||[]).slice().reverse(), day=(d,p)=>`<span class="s-m">${dayLong(d)}</span>`;
+  const what=(w,s)=>w.length>=3?`${p2Cpu(s.cpu)}, ${p2Gpu(s.gpu)}`:w.map(x=>capWords(x)).join(', '), now=(w,s)=>w.map(x=>({'Resolution':s.res,'System memory':gbz(s.ram_mb,4),'Video memory':gbz(s.vram_mb),'Processor':p2Cpu(s.cpu),'Graphics card':p2Gpu(s.gpu)}[x]||(s.os_build||'').replace(/^10\.0\./,''))).filter(Boolean).slice(0,1);
+  const changes=C.length?`<div class="s-scroll" style="flex:1">${p2Table([['Date','8rem'],['What',''],['Now','11rem',1]],C.map(([d,w,s])=>[day(d),`<span title="${attrEsc(w.join(', '))}">${esc(what(w,s))}</span>`,esc(w.length>=3?[gbz(s.ram_mb,4),s.res].filter(Boolean).join(', '):now(w,s).join(', ')).replace(/(\d)x(\d)/,'$1 x $2')]))}</div>`:p2Empty('No Change Seen');
+  const drv=D.length?`<div class="s-scroll" style="flex:1">${p2Table([['Since','8rem'],['Driver',''],['Renderer','7rem'],['Sessions','6rem',1]],D.map(([a,d,f,l,n])=>[day(f),esc(p2Drv(d,/^3\d\./.test(d)?r.gpu:'')),`<span class="s-m">${esc(a)}</span>`,fmt(n)]))}</div>`:p2Empty('No Driver Seen');
+  return lead+facts+`<div class="s-grid s-fill" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">${secBox('Changes',C.length?fmt(C.length):'',changes)}${secBox('GPU Drivers',D.length?fmt(D.length):'',drv)}</div>`+
+    secBox('Share Your Setup','Nothing Is Uploaded',`<div style="display:flex;gap:1rem;align-items:stretch"><textarea class="s-inp" id="shareTxt" readonly aria-label="Your Setup as Text" style="flex:1;height:5.4rem;padding:.5rem .8rem;resize:none;font-size:.88rem;line-height:1.35">${esc(shareText(v))}</textarea><button type="button" class="s-btn p" id="shareCopy" style="align-self:center">Copy</button></div>`,'flex:none');
+}
+function p2Speed(v){
+  const f=v.fps, l=v.loading, pi=v.perf_index;
+  const lead=`<div class="s-plate p2-lead">${p2Kp([f?[f.avg,'FPS on Average',`Median ${f.median}, ${f.min} to ${f.max}, ${p2Sess(f.n)}`]:[null,'FPS on Average','Not Logged in This Period'],f&&[f.ms+' ms','Per Frame'],f&&[f.hitch+' %','Frames Over 50 ms'],pi&&[pi.gpu,'Hardware Score, GPU',`${pi.gpu_min} to ${pi.gpu_max}`],pi&&[pi.cpu,'Hardware Score, CPU',`${pi.cpu_min} to ${pi.cpu_max}`]],'wide')}</div>`;
+  const s=l&&l.slowest, load=l?p2Kp([[p2Dur(l.median),'Into the Universe, Typical',`${plural(l.n,'Screen')}, 9 of 10 Under ${p2Dur(l.p90)}`],[p2Dur(l.login_med),'Launch to Login',l.login_n?`Typical, ${plural(l.login_n,'Launch').replace('Launchs','Launches')}`:''],s&&[p2Dur(s[0]),'Slowest',`${esc(s[2])}${s[1]?', '+dayLong(s[1]):''}`],[`${(l.total_s/3600).toFixed(1)} h`,'On Loading Screens','All Destinations'],[l.hung||0,'Hung','Over 15 min']],'wide'):p2Empty('No Loading Screen in This Period','min-height:4rem');
+  return lead+secBox('Loading Screens','',load,'flex:none')+`<div class="s-grid s-fill" style="grid-template-columns:repeat(3,minmax(0,1fr))">${secBox('Load by Destination','Seconds, Typical',p2Bars(l?l.by_dest.map(([k,n,m])=>({n:k,v:m,d:`${Math.round(m)} s`,t:plural(n,'Load')})):[],{w:'10rem'}).replace('p2-bars','p2-bars p2-tall'))}`+
+    secBox('Load by Patch','Seconds, Typical',p2ByPatch(p=>p.loading&&{value:p.loading.median||0,disp:Math.round(p.loading.median||0),n:p.loading.n},10,'Not Enough Loads Yet'))+secBox('Hardware Score by Patch','GPU',p2ByPatch(p=>p.perf_index&&{value:p.perf_index.gpu,disp:Math.round(p.perf_index.gpu),n:p.perf_index.n},1,'No Benchmark Yet'))+'</div>';
+}
+// what the log and the profile show about the setup: [name, good?, what it is]
+function p2Checks(r,st){
+  const g=r.ram_mb?Math.ceil(r.ram_mb/4096)*4:0, vr=r.vram_mb?r.vram_mb/1024:0, out=[];
+  if(r.gpu) out.push(r.gpu_better?['Graphics Card',0,`Runs on ${p2Gpu(r.gpu)}. ${p2Gpu(r.gpu_better)} is idle. Set Star Citizen to High Performance in the Windows graphics settings.`]:['Graphics Card',1,p2Gpu(r.gpu)]);
+  if(g) out.push(['Memory',g>=32,g>=32?`${g} GB`:g>=16?`${g} GB. Star Citizen recommends 32 GB.`:`${g} GB. Star Citizen needs 16 GB.`]);
+  if(vr&&!r.gpu_better) out.push(['Video Memory',vr>=7.5,vr>=7.5?gbz(r.vram_mb):`${gbz(r.vram_mb)}. Star Citizen recommends 8 GB. Lower the textures.`]);
+  if(st&&st.Upscaling!==undefined&&/available/i.test(r.dlss||'')) out.push(['Upscaling',st.Upscaling!=='0',st.Upscaling!=='0'?'On':'Off. Your card has DLSS.']);
+  if(st&&st.AutoDetect!==undefined) out.push(['Auto-Detect',1,st.AutoDetect==='1'?'On. The game picked these settings itself.':'Off']);
+  if(r.api) out.push(['Renderer',1,r.api]);
+  return out;
+}
+const p2SetName=k=>({SysSpec:'Overall Quality',SysSpec_TextureQuality:'Textures',SysSpec_ObjectViewDistance:'View Distance',SysSpec_PlanetVolumetricClouds:'Planet Clouds',SysSpec_WaterSim:'Water',SysSpec_Shading:'Shaders',UpscalingTechnique:'Technique',UpscalingModel:'Model',AutoDetect:'Auto-Detect'}[k]||capWords(_setName(k)));
+function p2Settings(v){
+  const st=(C()||{}).settings, r=v.rig||{}, K=p2Checks(r,st), bad=K.filter(k=>!k[1]).length, can=SERVED&&st, cur=st&&st.SysSpec!==undefined?+st.SysSpec:null;
+  const mark=ok=>ok?'<svg viewBox="0 0 16 16"><path d="M2 8.5l4 4 8-9" fill="none" style="stroke:var(--ok)" stroke-width="2.2"/></svg>':'<svg viewBox="0 0 16 16"><path d="M8 2l7 12H1zM8 6.5v3.5M8 11.7v.8" fill="none" style="stroke:var(--warn)" stroke-width="1.6"/></svg>';
+  const check=secBox('Check',K.length?bad?`${fmt(K.length-bad)} Good, ${fmt(bad)} to Look At`:'All Good':'',K.map(([n,ok,d])=>`<div class="p2-chk">${mark(ok)}<div><b>${n}</b><div class="s-m">${esc(d)}</div></div></div>`).join('')||p2Empty('Shows After the First Session'),'flex:1');
+  const row=(t,b)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem"><span>${t}</span><span style="display:flex;gap:.5rem">${b}</span></div>`, act=(k,val,t)=>`<button type="button" class="s-btn s" data-p2act="${k}" data-v="${val}">${t}</button>`;
+  const edit=secBox('Change Settings',can?'Close Star Citizen First':'',can?`<div style="display:grid;gap:.6rem">${row(`Auto-Detect Is ${st.AutoDetect==='1'?'On':'Off'}`,act('AutoDetect',1,st.AutoDetect==='1'?'Run Again':'Turn On'))}${cur?row(`Overall Quality, ${esc(specTier(cur)||cur)}`,(cur>1?act('SysSpec',cur-1,specTier(cur-1)):'')+(cur<5?act('SysSpec',cur+1,specTier(cur+1)):'')):''}`+
+      (st._csr_prev?row(`<span class="s-m">Undo Point ${esc(st._csr_prev)}</span>`,'<button type="button" class="s-btn s" data-p2undo="prev">Undo Last Change</button>'):'')+(st._csr_original?row(`<span class="s-m">Original From ${esc(st._csr_original)}</span>`,'<button type="button" class="s-btn s" data-p2undo="original">Restore Original</button>'):'')+'</div><div id="setMsg" class="s-m" style="min-height:1.2rem;margin-top:.5rem"></div>':p2Empty(st?'Open CSR as an App to Change Settings':'No Star Citizen Profile Found','min-height:4rem'),'flex:none');
+  const lv=(k,val)=>{ const n=parseInt(val,10), o=_setOpts(k), i=o.indexOf(n)+1||o.filter(x=>x<=n).length; return isNaN(n)?'':`<span class="p2-lv" title="${esc(setTier(k,val)||'')}">${o.map((_,j)=>`<i class="${j<i?'o':''}"></i>`).join('')}</span>`; };
+  let now=p2Empty('No Star Citizen Profile Found');
+  if(st){ const txt=[['AutoDetect',_ONOFF],['MotionBlur',_YESNO],['Upscaling',x=>(_ENUM.Upscaling[x]||x).replace(' (66%)',', 66 %')],['UpscalingTechnique',x=>(_ENUM.UpscalingTechnique[x]||x).replace(/^NVidia /,'')],['UpscalingModel',x=>_ENUM.UpscalingModel[x]||x]].filter(([k])=>st[k]!==undefined).map(([k,f])=>[p2SetName(k),esc(f(st[k]))]);
+    if(st.Width&&st.Height) txt.push(['Resolution',`${esc(st.Width)} x ${esc(st.Height)}`]);
+    const lev=Object.keys(st).filter(k=>/^SysSpec/.test(k)).sort((a,b)=>(a==='SysSpec'?-1:b==='SysSpec'?1:0)||p2SetName(a).localeCompare(p2SetName(b))).map(k=>[p2SetName(k),`<span style="display:flex;align-items:center;gap:.7rem">${esc(setTier(k,st[k])||st[k])}${lv(k,st[k])}</span>`]);
+    now=p2Facts(txt.concat(lev),2,'fill'); }
+  return `<div class="s-grid s-fill" style="grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)"><div class="s-col">${check}${edit}</div>${secBox('Current Graphics Settings','From Your Profile',now)}</div>`;
+}
+// every write asks once more on its own button. The server keeps an undo copy
+function p2SetWire(){
+  const msg=(t,bad)=>{ const e=$('#setMsg'); if(e){ e.textContent=t; e.className=bad?'s-bad':'s-m'; } };
+  const send=(b,url,body,busy)=>{ b.disabled=true; msg(busy); fetch(url,{method:'POST',body:JSON.stringify(Object.assign({channel:currentChannel},body))}).then(r=>r.json()).then(j=>{ msg(j.ok?`${j.msg||'Done'}. Restart Star Citizen to see it.`.replace('..','.'):j.error||j.msg||'Not changed.',!j.ok); if(j.ok) setTimeout(()=>location.reload(),1500); else b.disabled=false; }).catch(()=>{ msg('CSR is not running.',true); b.disabled=false; }); };
+  const arm=(b,run)=>{ const t=b.textContent, w=b.offsetWidth; b.onclick=()=>{ if(b.dataset.armed){ run(b); return; } b.dataset.armed='1'; b.textContent='Confirm'; b.style.minWidth=w+'px'; b.classList.add('p'); setTimeout(()=>{ delete b.dataset.armed; b.textContent=t; b.classList.remove('p'); },5000); }; };
+  $('#content').querySelectorAll('[data-p2act]').forEach(b=>arm(b,x=>send(x,'/api/settings-apply',{changes:{[x.dataset.p2act]:+x.dataset.v}},'Changing')));
+  $('#content').querySelectorAll('[data-p2undo]').forEach(b=>arm(b,x=>send(x,'/api/settings-revert',{which:x.dataset.p2undo},'Restoring')));
+}
+
+// ==== orgs & profile ====
+function secOrgs(v){
+  const p=A().profile, O=A().orgs||[], acc=C().accounts||[], main=O.filter(o=>o.kind==='main').length, clean=s=>String(s||'').replace(/\s+/g,' ').replace(/\s+,/g,',').trim(), T=A().career||{};
+  const when=s=>{ const m=/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(clean(s)); return m?`${m[1]} ${m[2]}, ${+m[3]+930}`:clean(s); };
+  const lead=p?`<div class="s-plate p2-lead" style="display:grid;grid-template-columns:12rem minmax(0,1fr);gap:2rem;align-items:center"><span class="s-slot" style="height:12rem">${p.avatar?`<img src="${p.avatar}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`:picHtml('item','',{sil:'helmet'})}</span><div style="min-width:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:1rem"><div class="s-cutoff" style="font-size:2.7rem;line-height:1.15;font-weight:var(--w-strong)">${esc(p.handle)}</div><a class="s-btn" target="_blank" rel="noopener" href="${citizenURL(p.handle)}">Profile on RSI</a></div>`+
+      `<div class="s-m" style="font-size:1.05rem;margin-bottom:.8rem">${p.org_name?`${esc(p.org_name)}${p.org_rank?', '+esc(p.org_rank):''}`:'No Main Org'}</div>${p2Facts([['Citizen Record',esc(p.record||'Not Public')],['Rank',esc(clean(p.rank)||'Not Public')],['Enlisted',esc(when(p.enlisted)||'Not Public')],['Fluency',esc(clean(p.fluency)||'Not Public')],['Location',esc(clean(p.location)||'Not Shared')],['Orgs',O.length]],2)}</div></div>`
+    :`<div class="s-plate p2-lead" style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:2rem;font-weight:var(--w-strong)">${esc(currentAccount||'')}</div><span class="s-m">No RSI Profile Loaded Yet</span></div><a class="s-btn" target="_blank" rel="noopener" href="${citizenURL(currentAccount)}">Profile on RSI</a></div>`;
+  const card=o=>{ const open=o.sid&&o.sid!=='REDACTED', facts=[o.members&&['Members',esc(fmt(+String(o.members).replace(/,/g,'')||0))],o.rank&&['Your Rank',esc(o.rank)],o.type&&['Type',esc(o.type)],o.commitment&&['Commitment',esc(o.commitment)],(o.does||[]).length&&['Activity',esc(o.does.join(', '))]].filter(Boolean);
+    return `<div class="s-plate p2-org"><span class="s-slot">${o.logo?`<img src="${o.logo}" alt="">`:`<b>${esc(open?o.sid.slice(0,3):'?')}</b>`}</span><div style="min-width:0"><b class="s-cutoff nm">${open?`<a target="_blank" rel="noopener" href="${orgURL(o.sid)}">${esc(o.name||o.sid)}</a>`:'Hidden Org'}</b><span class="s-m">${o.kind==='main'?'Main Org':'Affiliate'}${open?`, ${esc(o.sid)}`:', Hidden on RSI'}</span></div><div class="ft">${facts.length?p2Facts(facts,1):''}${o.history?`<p class="s-m">${esc(o.history)}</p>`:''}</div></div>`; };
+  const orgs=O.length?`<div class="p2-orgs">${O.map(card).join('')}</div>`:p2Empty('No Public Orgs');
+  const party=T.party||{}, crew=(T.crew_pilots||[]).map(([n,s,j])=>({n,v:s,d:`${fmt(s)} <small>${plural(j,'Jump')}</small>`,href:citizenURL(n)}));
+  const mates=secBox('Players You Flew With',party.hours?`${p2Hours(party.hours)} in a Party`:'All Time',p2Bars(crew,{w:'11rem',none:'No Flight With Another Pilot Yet'}));
+  const rows=acc.map(a=>{ const n=typeof a==='string'?a:a.handle||a[0], q=((C().acct[n]||{}).career)||{}; return [n===currentAccount?`<b>${esc(n)}</b>`:esc(n),q.hours!=null?p2Hours(q.hours):'',fmt(q.sessions||0),`<span class="s-m">${q.first?dayLong(q.first):''}</span>`,`<span class="s-m">${q.last?dayLong(q.last):''}</span>`]; });
+  const mine=secBox('Your Accounts',esc(CHAN_LABEL[currentChannel]||currentChannel||''),p2Table([['Account',''],['Hours','5rem',1],['Sessions','5.4rem',1],['First Session','8rem',1],['Last Session','8rem',1]],rows));
+  p2Page('orgs','Orgs &amp; Profile',`${lead}<section class="s-sec" style="flex:none"><div class="s-hd"><h2>Orgs</h2><span>${O.length?`${main?'1 Main':'No Main'}, ${plural(O.length-main,'Affiliate')}`:''}</span></div><div class="s-bd">${orgs}</div></section><div class="s-grid s-fill" style="grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)">${mates}${mine}</div>`,{noScope:1,rt:'Public on RSI'});
+}
+
+// ==== legacy combat ====
+function secLegacy(v){ const L=v.legacy||{}; p2Page('legacy','Legacy Combat',[['pu','Persistent Universe',()=>p2Legacy(L.pu)],['ac','Arena Commander',()=>p2Legacy(L.ac)]]); }
+function p2Legacy(L){
+  if(!L||!L.has_data) return p2Empty('Kills Were Logged up to 4.3. Pick an Older Patch or All Time.');
+  const s=L.ship, f=L.fps, box=(t,a)=>`<div style="min-width:0"><h2 style="margin-bottom:.7rem">${t}</h2>${p2Kp(a,'g')}</div>`, item=(n,x)=>p2ItemRow(n,x), who=(n,x)=>({n,v:x,href:citizenURL(n)}), none='None in This Period';
+  return `<div class="s-plate p2-lead" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2.4rem">${box('In Ships',[[s.kill_pvp,'PvP Kills'],[s.death_pvp,'PvP Deaths'],[s.pvp_kd,'PvP K/D'],[s.kill_pve,'PvE Kills'],[L.veh_kills,'Ships Destroyed'],[L.ram_kills,'Ram Kills']])}${box('On Foot',[[f.kill_pvp,'PvP Kills'],[f.death_pvp,'PvP Deaths'],[f.pvp_kd,'PvP K/D'],[f.kill_pve,'PvE Kills'],[L.suicide,'Suicides']])}</div>`+
+    `<div class="s-grid s-dn" style="grid-template-columns:repeat(3,minmax(0,1fr));flex:1.35">${secBox('Deadliest Ship Weapons','Kills',p2Bars(L.top_weapons_ship.map(x=>item(...x)),{w:'11rem',none}))}${secBox('Deadliest Guns','Kills',p2Bars(L.top_weapons_fps.map(x=>item(...x)),{w:'11rem',none}))}${secBox('Ships You Rammed With','Kills',p2Bars(L.top_ram_ships.map(x=>p2ShipRow(...x)),{w:'10rem',none}))}</div>`+
+    `<div class="s-grid s-dn" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1">${secBox('Players You Killed Most','PvP',p2Bars(L.top_killed.map(x=>who(...x)),{w:'12rem',none}))}${secBox('Players Who Killed You Most','PvP',p2Bars(L.top_killedby.map(x=>who(...x)),{w:'12rem',none}))}</div><span class="s-m" style="font-size:.86rem">4.3 and Older. The Game Stopped Logging Kills With 4.4.</span>`;
 }
 """

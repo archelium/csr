@@ -10420,16 +10420,16 @@ const SECTIONS = {
   ship:{title:'Ship', fn:secShip, steel:true},
   flight:{title:'Flight & Travel', fn:secFlight, steel:true},
   combat:{title:'Combat', fn:secCombat, steel:true},
-  legacy:{title:'Legacy Combat', fn:secLegacy},
+  legacy:{title:'Legacy Combat', fn:secLegacy, steel:true},
   missions:{title:'Missions', fn:secMissions, steel:true},
   // Travel merged into Flight (it only had 2 stats; fuel/distance/POI aren't logged).
   // Kept as an alias so an existing bookmark or in-page link still resolves.
   travel:{title:'Flight & Travel', fn:secFlight, alias:'flight', steel:true},
   economy:{title:'Economy', fn:secEconomy, steel:true},
   activity:{title:'Activity', fn:secActivity, steel:true},
-  system:{title:'Your Machine', fn:secSystem},
-  stability:{title:'Stability & Crashes', fn:secStability},
-  orgs:{title:'Orgs & Profile', fn:secOrgs},
+  system:{title:'Your Machine', fn:secSystem, steel:true},
+  stability:{title:'Stability', fn:secStability, steel:true},
+  orgs:{title:'Orgs & Profile', fn:secOrgs, steel:true},
 };
 
 // ==== telemetry ====
@@ -10451,84 +10451,6 @@ const IFCS_SHOWN=[['ifcs_coupled','Coupled'], ['ifcs_esp','ESP'], ['ifcs_g_safe'
 const LIGHT_NAMES={misl:'Missile', hit:'Hit', prox:'Proximity', shld:'Shields', pwr:'Power', wpn:'Weapons',
   thr:'Thrusters', cool:'Cooling', qdrv:'Quantum drive', radr:'Radar'};
 const LIGHT_FIRST=['misl','hit','prox'];
-function renderCombat(v, L, o){
-  const head=(o.prefix||'');
-  if(!L || !L.has_data){
-    $('#content').innerHTML=head+
-      `<div class="card"><div class="empty" style="padding:24px 4px;font-size:14px;line-height:1.7">${o.empty}</div></div>`;
-    if(o.after) o.after();
-    return;
-  }
-  const sh=L.ship, fp=L.fps;
-  $('#content').innerHTML=head+metaLine(v)+
-    group(1,'ship','Ship Combat','Kills and losses while flying — from the era the log recorded them',
-      kpiRow([
-        [icon('target'), fmt(sh.kill_pvp), 'PvP ship kills', `players downed`],
-        [icon('deaths'), fmt(sh.death_pvp), 'PvP ship deaths', `killed by players`],
-        [icon('scales'), sh.pvp_kd, 'Ship PvP K/D', `ratio`],
-        [icon('npc'), fmt(sh.kill_pve), 'PvE ship kills', `NPC ships`],
-        [icon('ship'), fmt(L.veh_kills), 'Ships destroyed', `vehicles blown up`],
-        [icon('kills'), fmt(L.ram_kills), 'Ram kills', `by collision`],
-      ])+
-      `<div class="grid2">`+
-      barsCard('Deadliest Ship Weapons','kills dealt','lcWpnS')+
-      barsCard('Ships You Rammed With','ram / collision kills','lcRam')+`</div>`
-    )+
-    group(2,'gun','FPS Combat','Kills and losses on foot',
-      kpiRow([
-        [icon('target'), fmt(fp.kill_pvp), 'PvP FPS kills', `players downed`],
-        [icon('deaths'), fmt(fp.death_pvp), 'PvP FPS deaths', `killed by players`],
-        [icon('scales'), fp.pvp_kd, 'FPS PvP K/D', `ratio`],
-        [icon('npc'), fmt(fp.kill_pve), 'PvE FPS kills', `NPCs on foot`],
-        [icon('warning'), fmt(L.suicide), 'Suicides', `self-inflicted`],
-      ])+
-      barsCard('Deadliest FPS Weapons','kills dealt','lcWpnF')
-    )+
-    group(3,'members','Rivals',o.rivalsTag,
-      `<div class="grid2">`+
-      barsCard('Players You Killed Most','PvP kills','lcKilled')+
-      barsCard('Players Who Killed You Most','PvP deaths','lcBy')+`</div>`
-    )+
-    `<div class="note">${o.note}</div>`;
-  hbars($('#lcWpnS'), toItems(L.top_weapons_ship, '#ff9147', true));
-  hbars($('#lcRam'), toItems(L.top_ram_ships, '#ff5468', true));
-  hbars($('#lcWpnF'), toItems(L.top_weapons_fps, '#42d0e6', true));
-  hbars($('#lcKilled'), toItems(L.top_killed, '#4ade80', 'citizen'));
-  hbars($('#lcBy'), toItems(L.top_killedby, '#ff5468', 'citizen'));
-  if(o.after) o.after();
-}
-
-let legacyVenue='pu';
-function _lgKills(L){ return L ? (L.ship.kills+L.fps.kills) : 0; }
-function secLegacy(v){
-  const lg=v.legacy||{}, pu=lg.pu, ac=lg.ac;
-  const puHas=pu&&pu.has_data, acHas=ac&&ac.has_data;
-  if(legacyVenue==='pu'&&!puHas&&acHas) legacyVenue='ac';
-  if(legacyVenue==='ac'&&!acHas&&puHas) legacyVenue='pu';
-  const pill=(k,label,L,has)=>`<button class="vpill ${legacyVenue===k?'on':''}" data-v="${k}" ${has?'':'disabled'}>`+
-    `${label}<span class="vc">${has?fmt(_lgKills(L))+' kills':'no data'}</span></button>`;
-  const anyData = puHas || acHas;
-  const info = callout(icon('legacy'),
-    `Real kills, deaths and K/D — but only from 4.3 and earlier; CIG stopped logging combat client-side in 4.4, which is why `+
-    `<a class="clink" onclick="gotoSec('combat')">Combat</a> can only show ship deaths. The toggle keeps the `+
-    `<b class="ct">Persistent Universe</b> apart from <b class="ct">Arena Commander</b>, where scores get lopsided by design.`);
-  const prefix=`<div class="row-title">Legacy Combat <span class="tag">real PvP / PvE — pre-4.4 patches (4.3 &amp; below)</span></div>`+
-    (anyData ? info : '')+
-    `<div class="vtoggle">${pill('pu',icon('space')+' Persistent Universe',pu,puHas)}${pill('ac',icon('combat')+' Arena Commander',ac,acHas)}</div>`;
-  const wire=()=>document.querySelectorAll('#content .vpill').forEach(b=>b.onclick=()=>{
-    if(!b.disabled&&b.dataset.v!==legacyVenue){ legacyVenue=b.dataset.v; secLegacy(view()); tabify(); }});
-  const opts = legacyVenue==='pu' ? {
-      prefix, after:wire, rivalsTag:'open-world PvP · ship + on-foot',
-      empty:`No <b>persistent-universe</b> combat for <b>${scopeLabel()}</b> — pick a pre-4.4 patch (4.3 or below) or Career.`,
-      note:`Open-world combat only; Arena Commander is on the other toggle. Ship vs FPS is split by the killing blow. Nothing after 4.3 — CIG stopped logging combat client-side.`
-    } : {
-      prefix, after:wire, rivalsTag:'lobby PvP · ship + on-foot',
-      empty:`No <b>Arena Commander</b> matches for <b>${scopeLabel()}</b> — pick a pre-4.4 patch (4.3 or below) or Career.`,
-      note:`Arena Commander matches, kept out of your PU record. Scores here get lopsided by design — private matches, reward farming, feeding a friend.`
-    };
-  renderCombat(v, lg[legacyVenue], opts);
-}
-
 // time on a server next to playtime. Sessions read before this figure existed (logs since
 // deleted) aren't in it: the line says what share of playtime it covers.
 function srvPct(v){ return v.srv_of_hours>0 ? Math.round(100*v.srv_hours/v.srv_of_hours) : null; }
@@ -10544,11 +10466,6 @@ const gbz = (mb, step) => {
   const s=step||1;
   return Math.ceil(g/s)*s+' GB';
 };
-function specRow(k, val, sub){
-  return `<div class="spec${val?'':' na'}"><span class="sk">${k}</span>`+
-    `<span class="sv">${esc(val||'Not recorded')}</span>`+
-    (sub&&val?`<span class="ss">${esc(sub)}</span>`:'')+`</div>`;
-}
 // Per-patch series for a metric, in the account's own patch order. Used for both the
 // stability and benchmark trends so they line up with the Overview playtime chart.
 function patchSeries(pick){
@@ -10557,49 +10474,6 @@ function patchSeries(pick){
     const val=pick(x.p);
     return val===null||val===undefined ? null : {key:x.k, label:pShort(x.k), full:pLabel(x.k), ...val};
   }).filter(Boolean);
-}
-// ---- configuration health check ----
-// Strictly diagnosis: each entry is something objectively misconfigured or below a
-// published requirement. No entry predicts a frame-rate gain, because CSR has no
-// frame-rate data to verify one against — see the note rendered under the list.
-function healthChecks(r, st){
-  const out=[];
-  const gb = mb => Math.round((mb||0)/1024);
-  if(r.gpu_better){
-    out.push(['bad','no',`Star Citizen is not using your fastest graphics card`,
-      `It rendered on <b>${esc(r.gpu)}</b> while <b>${esc(r.gpu_better)}</b> `+
-      `(${gb(r.gpu_better_vram)} GB) sat idle. On laptops this is usually fixed in `+
-      `Windows Graphics settings or your GPU control panel by forcing Star Citizen onto the discrete card.`]);
-  }
-  if(r.ram_mb){
-    const g=Math.ceil(r.ram_mb/1024/4)*4;
-    if(g<16) out.push(['bad','warning',`${g} GB system memory is below Star Citizen's minimum`,
-      `The game asks for 16 GB and behaves best with 32 GB. Below 16 GB, stutter and long loads are expected rather than unusual.`]);
-    else if(g<32) out.push(['warn','memory',`${g} GB system memory meets the minimum, not the recommendation`,
-      `Star Citizen's stated minimum is 16 GB; 32 GB is what it recommends. This is the most common upgrade for the money.`]);
-  }
-  // Only meaningful when the game is on the right card — otherwise this reports the
-  // idle integrated chip's memory, which is both wrong and beside the point.
-  if(!r.gpu_better && r.vram_mb && r.vram_mb/1024 < 7.5)
-    out.push(['warn','display',
-      `${r.vram_mb<1024?r.vram_mb+' MB':gb(r.vram_mb)+' GB'} of video memory is on the low side`,
-      `Star Citizen's own guidance is 8 GB or more, and texture settings are what usually have to give below that.`]);
-  if(st){
-    if(st.Upscaling==='0' && /available/i.test(r.dlss||''))
-      out.push(['warn','pulse',`Upscaling is off, but your GPU reports DLSS as available`,
-        `Your driver advertises DLSS and Star Citizen currently has upscaling disabled. Whether to use it is your call — CSR can't measure the difference.`]);
-    if(st.AutoDetect==='1')
-      out.push(['ok','yes',`Graphics settings were chosen automatically`,
-        `<code>AutoDetect</code> is on, so Star Citizen picked these from its own launch benchmark rather than you setting them.`]);
-  }
-  if(!out.length) out.push(['ok','yes',`Nothing obviously misconfigured`,
-    `Your hardware clears Star Citizen's stated requirements and the game is using the right graphics card.`]);
-  return out;
-}
-function healthHTML(r, st){
-  return healthChecks(r,st).map(([lvl,ic,title,detail])=>
-    `<div class="chk ${lvl}"><span class="ci">${icon(ic)}</span>`+
-    `<div><div class="ct2">${title}</div><div class="cd">${detail}</div></div></div>`).join('');
 }
 // Human-readable labels for the settings we can name with confidence. The SysSpec_*
 // scale is shown as a bare number on purpose — see _SETTING_KEYS in the Python side.
@@ -10656,99 +10530,19 @@ const _ENUM={
 const _ONOFF=v=>v==='1'?'On':(v==='0'?'Off':v);
 const _YESNO=v=>v==='1'?'Yes':(v==='0'?'No':v);   // the menu words motion blur Yes/No
 const _setName=k=>_SETLBL[k]||k.replace(/^SysSpec_?/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
-// The meter counts the options this setting actually has, not the global 1–5 — so a
-// setting sitting at its own ceiling reads as full instead of looking short of Ultra.
-function levelHTML(k,val){
-  const n=parseInt(val,10); if(isNaN(n)||n<1) return '';
-  const opts=_setOpts(k);
-  const rank=opts.indexOf(n)+1 || opts.filter(o=>o<=n).length;
-  if(rank<1) return '';
-  return `<div class="lvl${rank>=opts.length?' max':''}">`+
-    opts.map((_,i)=>`<i class="${i<rank?'on':''}"></i>`).join('')+`</div>`;
-}
-function settingsHTML(st){
-  if(!st) return '';
-  const item=(k,v,lvl)=>`<div class="sitem"><div class="sk2"><span>${esc(_setName(k))}</span>`+
-    `<b>${esc(String(v))}</b></div>${lvl||''}</div>`;
-  const toggles=['AutoDetect','MotionBlur'].filter(k=>st[k]!==undefined)
-    .map(k=>item(k, k==='MotionBlur'?_YESNO(st[k]):_ONOFF(st[k]))).join('');
-  const ups=['Upscaling','UpscalingTechnique','UpscalingModel'].filter(k=>st[k]!==undefined)
-    .map(k=>item(k,(_ENUM[k]||{})[st[k]]||st[k])).join('');
-  // No "Custom (…)" label on the master: sub-settings sitting below the preset number
-  // are usually just at their own ceiling (Ultra puts ground textures at 3, its max),
-  // and the menu still calls that a clean Ultra. Report the stored preset, nothing more.
-  const specs=Object.keys(st).filter(k=>k.indexOf('SysSpec')===0)
-    .sort((a,b)=>a==='SysSpec'?-1:b==='SysSpec'?1:_setName(a).localeCompare(_setName(b)))
-    .map(k=>item(k, setTier(k,st[k])||st[k], levelHTML(k,st[k]))).join('');
-  return `<div class="card"><h3>Current Graphics Settings <span class="u">— read from your profile</span></h3>`+
-    `<div class="setg2">`+toggles+ups+specs+`</div></div>`;
-}
-// ---- settings guidance ----
-// This is guidance, not measurement. Star Citizen DOES log per-session frame rate (see
-// the Performance group), but it is a whole-session average over whatever you happened
-// to be doing — so comparing before/after a settings change only means something across
-// many comparable sessions, which CSR does not yet have. Until then the advice below
-// stays delegated to CIG's own AutoDetect rather than inventing a rule.
-// Only two values are ever written: the master preset and the AutoDetect flag. The 20
-// per-feature SysSpec_* values are left alone — each has its own ceiling (this machine
-// sits at 3, 4 and 5 simultaneously with AutoDetect on), so setting one by hand means
-// deciding what all the others should become, which is exactly the advice CSR can't check.
-// NOTE — there is deliberately no "your hardware should be on preset N" function here.
-// An earlier draft had one (a VRAM/RAM/resolution rule of thumb) and it was tested
-// against the only ground truth available: Star Citizen's own AutoDetect had chosen
-// preset 5 for this machine, and the heuristic said 3. It also put a 4090 at 4K on 3.
-// A rule that contradicts CIG's own tuning on the one case we can check is not worth
-// shipping, and a whole-session FPS average is too coarse to settle it. So the advice
-// below delegates the hard question to AutoDetect — which is calibrated by CIG against
-// the same launch benchmark CSR reads — and otherwise offers only relative nudges the
-// player can evaluate with their own eyes.
-function settingsAdvice(v){
-  const st=(C()||{}).settings;
-  if(!st) return '';
-  const cur=st.SysSpec!==undefined?parseInt(st.SysSpec,10):null;
-  const auto=st.AutoDetect==='1';
-  const canWrite=!!(SERVED&&C().settings);
-  if(!canWrite) return `<div class="card"><div class="empty">Open CSR as an app to change settings.</div></div>`;
-  const act=(k,val,label)=>`<button class="foot-link setact" data-k="${k}" data-v="${val}">${esc(label)}</button>`;
-  const cards=[];
-  cards.push(`<div class="act"><div class="at2">Auto-detect ${auto?'is on':'is off'}</div>`+
-    `<div class="ad2">Star Citizen re-picks every setting from the benchmark it runs at launch.</div>`+
-    `<div class="row">${act('AutoDetect',1,auto?'Re-run auto-detect':'Turn auto-detect on')}</div></div>`);
-  if(cur!==null){
-    const btns=[cur>1?act('SysSpec',cur-1,'↓ '+specTier(cur-1)):'',
-                cur<5?act('SysSpec',cur+1,'↑ '+specTier(cur+1)):''].join('');
-    cards.push(`<div class="act"><div class="at2">Overall quality — ${esc(specTier(cur)||cur)}</div>`+
-      `<div class="ad2">CSR states no opinion on the right value. Move one step and judge by eye.</div>`+
-      `<div class="row">${btns}</div></div>`);
-  }
-  const rp=[];
-  if(st._csr_prev) rp.push(`<button class="foot-link setrevert" data-which="prev">Undo last change</button>`);
-  if(st._csr_original) rp.push(`<button class="foot-link setrevert" data-which="original">Restore original</button>`);
-  if(rp.length) cards.push(`<div class="act"><div class="at2">Restore</div>`+
-    `<div class="ad2">Undo point ${esc(st._csr_prev||'—')}`+
-    `${st._csr_original?` · original from ${esc(st._csr_original)}`:''}.</div>`+
-    `<div class="row">${rp.join('')}</div></div>`);
-  return `<div class="card"><h3>Change Settings <span class="beta">BETA</span> `+
-    `<span class="u">— use at your own risk</span></h3>`+
-    `<div class="bsub" style="margin-bottom:10px">Only the overall preset and the auto-detect flag are `+
-    `ever written. <b>Close Star Citizen first.</b> A copy is saved before every change.</div>`+
-    `<div class="acts">${cards.join('')}</div>`+
-    `<div id="setMsg" class="bsub" style="margin-top:9px"></div></div>`;
-}
 // ---- crash analysis ----
 // Mirrors CRASH_KIND on the Python side: the game's own exception names, translated,
 // with a flag for whether the player can act on it.
 const CRASH_KIND={
-  STATUS_CRYENGINE_GPU_CRASH:['Graphics driver crash',true],
-  STATUS_CRYENGINE_OUT_OF_SYSMEM:['Ran out of system memory',true],
-  STATUS_CRYENGINE_WATCH_DOG:['Hang / watchdog timeout',true],
-  EXCEPTION_ACCESS_VIOLATION:['Game bug',false],
-  EXCEPTION_BREAKPOINT:['Game assertion failed',false],
-  STATUS_CRYENGINE_FATAL_ERROR:['Fatal engine error',false],
+  STATUS_CRYENGINE_GPU_CRASH:['Graphics Driver Crash',true],
+  STATUS_CRYENGINE_OUT_OF_SYSMEM:['Out of Memory',true],
+  STATUS_CRYENGINE_WATCH_DOG:['Game Froze',true],
+  EXCEPTION_ACCESS_VIOLATION:['Memory Error',false],
+  EXCEPTION_BREAKPOINT:['Game Stopped Itself',false],
+  STATUS_CRYENGINE_FATAL_ERROR:['Engine Error',false],
 };
-// An exception the table doesn't know shows as its own name; a missing one, or the
-// parser's UNKNOWN stand-in, shows as "Unknown crash". Neither is something to act on.
-const crashKind=e=>CRASH_KIND[e]||[(!e || e==='UNKNOWN') ? 'Unknown crash' : e, false];
+// a report the table doesn't know is an unknown crash. The raw name stays in the copied report
+const crashKind=e=>CRASH_KIND[e]||['Unknown Crash', false];
 const crashLabel=e=>crashKind(e)[0];
 // "19-Jul-2026 22:16" — the wall clock the session was played on, already converted
 // on the Python side. Older archived crashes carry only a date; they fall back to it.
@@ -10761,7 +10555,7 @@ function whenStamp(at, date){
 // attaches (phase / where / ship / into_s). "leaving" = the game had already started
 // unloading to the main menu; "arena" / "starmarine" = an Arena Commander or Star Marine
 // match. A word for the phase is only shown when there is no ship.
-const PHASE_WORD={loading:'Loading',menu:'Main menu',game:'In game',leaving:'Leaving to menu',
+const PHASE_WORD={loading:'Loading',menu:'Main Menu',game:'In Game',leaving:'Leaving to Menu',
   arena:'Arena Commander',starmarine:'Star Marine'};
 const fmtInto=s=>{ const h=Math.floor(s/3600), m=Math.floor(s%3600/60);
   return h ? h+' h '+m+' m' : m ? m+' m' : s+' s'; };
@@ -10773,158 +10567,11 @@ function loopSpanMin(c){
   const a=Date.parse(L[0]), b=Date.parse(L[L.length-1]);
   return isNaN(a)||isNaN(b) ? null : Math.max(1, Math.round((b-a)/60000));
 }
-// line 1, left: "Polaris · UEE · 1 h 12 m in", loops add "3 crashes in 12 min, same bug".
-// A part the data doesn't have is left out; a row with none of them returns ''.
-function crashWhere(c){
-  const p=[];
-  if(c.ship) p.push(c.ship); else if(PHASE_WORD[c.phase]) p.push(PHASE_WORD[c.phase]);
-  if(c.where) p.push(c.where);
-  if(typeof c.into_s==='number') p.push(fmtInto(c.into_s)+' in');
-  if(c.loop && c.loop.length>1){
-    const m=loopSpanMin(c);
-    p.push(c.loop.length+' crashes'+(m!=null?' in '+m+' min':'')+', same bug');
-  }
-  return p.join(' · ');
-}
 // Failed-attachment lines say a ship's parts were being spawned. Only name the ship when
 // the index resolved one (err.ship); a Vehicle_* class alone only says it was a vehicle part.
 const VEHICLE_PART_RE=/^Vehicle_/;
-const ERR_PHRASE={
-  'Failed attachment':err=>(err.ship || VEHICLE_PART_RE.test(err.cls||''))
-    ? `Crashed while ${err.ship ? err.ship+' ' : 'ship '}parts were streaming in.`
-    : 'Crashed while items were being attached.',
-};
 // The game's message, unless it is only the "GPU CRASH (async):" header with nothing after it.
 const gpuMsgOf=c=>{ const m=(c.gpu_msg||'').trim(); return m && !/:$/.test(m) ? m : null; };
-function crashVerdictText(c){
-  const act=(CRASH_KIND[c.exception]||[0,false])[1];
-  return gpuMsgOf(c) || (act
-    ? 'Star Citizen reported a fault you may be able to do something about.'
-    : 'This was a fault inside Star Citizen. Nothing on your machine caused it, and no setting would have prevented it.');
-}
-// [sentence, where it came from]; the source lets "Your last crash" show only the
-// last_err sentence above its own explanation instead of repeating it.
-function crashSentenceSrc(c){
-  if(c.loop && c.loop.length>1)
-    return ['Crash loop. It went down the same way each time'+
-      (c.phase==='loading' && typeof c.into_s!=='number' ? ' on launch' : '')+'.', 'loop'];
-  if(c.exception==='STATUS_CRYENGINE_OUT_OF_SYSMEM' && c.ws_mb)
-    return [gbOf(c.ws_mb)+' in use'+(c.free_mb!=null?', '+gbOf(c.free_mb)+' free':'')+'.', 'mem'];
-  if(c.exception==='STATUS_CRYENGINE_GPU_CRASH' && gpuMsgOf(c)) return [gpuMsgOf(c), 'gpu'];
-  const e=(c.last_err||[])[0];
-  if(e && Object.prototype.hasOwnProperty.call(ERR_PHRASE, e.tag)) return [ERR_PHRASE[e.tag](e), 'err'];
-  return [crashVerdictText(c), 'verdict'];
-}
-const crashSentence=c=>crashSentenceSrc(c)[0];
-function lastCrashHTML(v){
-  const c=v.last_crash;
-  if(!c) return `<div class="card"><div class="empty">No crash has been recorded in this scope. `+
-    `Star Citizen writes a report whenever it crashes, so this stays empty until it does.</div></div>`;
-  const [label,actionable]=crashKind(c.exception);
-  const where=crashWhere(c);
-  const [sent,sentSrc]=crashSentenceSrc(c);
-  const gb=mb=>mb?(mb/1024).toFixed(1)+' GB':null;
-  const chips=[];
-  if(c.ws_mb) chips.push(['MEMORY IN USE', gb(c.ws_mb)]);
-  if(c.peak_commit_mb) chips.push(['PEAK COMMIT', gb(c.peak_commit_mb)]);
-  if(c.free_mb!=null) chips.push(['FREE AT CRASH', gb(c.free_mb)]);
-  if(c.seen>1) chips.push(['TIMES HIT', String(c.seen)]);
-  return `<div class="card"><h3>Your Last Crash <span class="u">— ${esc(whenStamp(c.at, c.date))}</span></h3>`+
-    (where?`<div class="cwhere">${esc(where)}</div>`:'')+
-    `<div class="chk ${actionable?'warn':'bad'}" style="margin-top:2px">`+
-    `<span class="ci">${icon(actionable?'warning':'bug')}</span><div style="flex:1">`+
-    `<div class="ct2">${esc(label)}</div>`+
-    (sentSrc==='err'?`<div class="cd" style="margin-bottom:4px">${esc(sent)}</div>`:'')+
-    `<div class="cd">${esc(crashVerdictText(c))}`+
-    (c.seen>1?` <b>You have hit this exact crash ${c.seen} times.</b>`:'')+`</div>`+
-    `<div class="mchips">`+chips.map(([k,val])=>
-      `<span class="mchip"><span class="mk">${k}</span><span class="mv">${esc(val)}</span></span>`).join('')+
-    `</div>`+
-    `<div class="amore" style="margin-top:8px;font-family:var(--font-mono);font-size:10.5px;color:var(--dim)">`+
-    `${esc(c.exception||'')}${c.code?' '+esc(c.code):''}${c.digest?' · digest '+esc(c.digest.slice(0,12)):''}</div>`+
-    `<div class="row" style="margin-top:11px">`+
-    `<button class="foot-link" id="bugCopy">${icon('export')} Copy a bug report</button>`+
-    `<a class="foot-link" href="${IC_URL}" target="_blank" rel="noopener">`+
-    `${icon('satellite')} Open the Issue Council</a></div>`+
-    `<div class="bsub" id="bugMsg" style="margin-top:7px">`+
-    (CRASH_SEARCH[c.exception]
-      ? `Nothing is sent anywhere. Search the Issue Council for <b>${esc(CRASH_SEARCH[c.exception])}</b> `+
-        `before filing. Someone may have reported it already.`
-      : `Nothing is sent anywhere. <b>${esc(c.exception||'This exception')}</b> is too generic to `+
-        `search for. It only means the game touched memory it shouldn't have. File the copied report as it is.`)+
-    `</div></div></div></div>`;
-}
-// ---- crash history: every crash, paged ----
-// The aggregate above says WHAT keeps breaking; this says WHEN. 20 to a page rather
-// than a scroll box, because a career's worth of crashes in a 300px scroller is a
-// haystack — with pages you can at least see how many there are.
-const CRASH_PAGE=20;
-let crashPage=0;
-// {kind:'exc'|'digest', val, label[, prefix]} narrows the list to one exception or one digest
-// (prefix: val is the start of the digest, as the breakdown card only has 8 characters);
-// null shows everything. Rows are filtered before paging.
-let crashFilter=null;
-function setCrashFilter(f){
-  crashFilter=f||null; crashPage=0; if(f && section==='stability'){ SV.page='crashes'; svSave(); } render();
-  const el=$('#crashList'); if(el) scrollToY(el.getBoundingClientRect().top+window.pageYOffset-160);
-}
-// Details under a row: everything the row's two lines leave out. Fields the data
-// doesn't carry are not listed.
-function crashDetailsHTML(c){
-  const R=[];
-  const add=(k,val)=>{ if(val!=null && val!=='') R.push(`<span class="dk">${k}</span><span class="dv">${esc(String(val))}</span>`); };
-  add('Exception', (c.exception||'')+(c.code?' '+c.code:''));
-  add('Digest', c.digest);
-  add('Phase', PHASE_WORD[c.phase]);
-  add('Memory', [c.ws_mb?gbOf(c.ws_mb)+' in use':'', c.free_mb!=null?gbOf(c.free_mb)+' free':''].filter(Boolean).join(', '));
-  add('Game said', gpuMsgOf(c));
-  (c.last_err||[]).forEach(e=>add('Last error', e.tag+' ×'+e.n+(e.cls?' · '+e.cls:'')+(e.to?' → '+e.to:'')));
-  if(c.seen>1) add('Seen', c.seen+' times'+(c.first?', first '+ddmm(c.first):''));
-  if(c.loop && c.loop.length>1) add('Crashes', c.loop.map(a=>whenStamp(a, c.date)).join(' · '));
-  return `<div class="cdt" hidden>${R.join('')}</div>`;
-}
-function crashListHTML(v){
-  const all=v.crash_list||[];
-  if(!all.length) return '';
-  const fkey=crashFilter ? (crashFilter.kind==='digest' ? 'digest' : 'exception') : null;
-  const rows=crashFilter ? all.filter(r=>crashFilter.prefix
-    ? String(r[fkey]||'').startsWith(crashFilter.val) : r[fkey]===crashFilter.val) : all;
-  const pages=Math.max(1, Math.ceil(rows.length/CRASH_PAGE));
-  crashPage=Math.min(crashPage, pages-1);
-  const start=crashPage*CRASH_PAGE;
-  const slice=rows.slice(start, start+CRASH_PAGE);
-  // The last page is nearly always short. Padding it out with empty rows of the same
-  // height keeps the card exactly the same size on every page, so paging doesn't make
-  // the whole layout jump up under the cursor. A ghost row carries the same elements
-  // as a real one (including a hidden toggle button) so the two lines match in height.
-  const pad=rows.length ? Array.from({length:Math.max(0, CRASH_PAGE-slice.length)},
-    ()=>`<div class="tev crow ghost"><div class="cl1"><span class="td">&nbsp;</span><span class="tw">&nbsp;</span>`+
-      `<button class="foot-link cdet" tabindex="-1" aria-hidden="true" style="visibility:hidden">▸</button></div></div>`).join('') : '';
-  const body=slice.map((c,i)=>{
-    const [label,act]=crashKind(c.exception);
-    const where=crashWhere(c), [sent,src]=crashSentenceSrc(c);
-    // one line per crash. The stock "fault inside Star Citizen" sentence is left to the label;
-    // a sentence that says something about this crash rides after the place
-    const extra=src==='verdict'?'':sent, tip=[where,sent].filter(Boolean).join(' \u00b7 ');
-    return `<div class="tev crow"><div class="cl1"><span class="td" style="color:${act?'var(--amber)':'#8b9bb4'}">`+
-      `${esc(whenStamp(c.at, c.date))}</span>`+
-      `<span class="tw" title="${attrEsc(tip)}">${where?esc(where):'&nbsp;'}${extra?`<span class="cs"> \u00b7 ${esc(extra)}</span>`:''}</span>`+
-      `<span class="tv" style="color:${act?'var(--amber)':'#8b9bb4'}">${esc(label)}</span>`+
-      `<button class="foot-link cdet" data-cdet="${start+i}" aria-expanded="false" aria-label="Details" title="Details">▸</button></div>`+
-      crashDetailsHTML(c)+`</div>`;
-  }).join('') || `<div class="empty">No crash in this scope matches.</div>`;
-  const nav=pages>1 ? `<div class="pager">`+
-    `<button class="foot-link" data-cpg="${crashPage-1}" ${crashPage?'':'disabled'}>← Newer</button>`+
-    `<span class="pgi">${start+1}–${start+slice.length} of ${fmt(rows.length)}</span>`+
-    `<button class="foot-link" data-cpg="${crashPage+1}" ${crashPage<pages-1?'':'disabled'}>Older →</button>`+
-    `</div>` : '';
-  const sub=crashFilter
-    ? `showing ${esc(crashFilter.label||'')} — <button class="foot-link cclr" data-cflt-clear>clear</button>`
-    : 'newest first';
-  return `<div class="card" style="margin-top:16px"><h3>Every Crash `+
-    `<span class="u">— ${sub}</span></h3>`+
-    `<div class="tline" id="crashList">${body}${pad}</div>${nav}</div>`;
-}
 // ---- taking a crash further ----
 // There is no public database keyed on Star Citizen's crash codes: the wiki has one
 // error-code page (30000) and none for the rest, and the Issue Council is searched by
@@ -10998,66 +10645,6 @@ const CRASH_FIX={
   STATUS_CRYENGINE_OUT_OF_SYSMEM:'Close background apps; more RAM is the only real fix.',
   STATUS_CRYENGINE_WATCH_DOG:"Often a slow drive or a stalled server; move the game to an SSD if it isn't on one.",
 };
-// A memory-access violation is the one game bug worth saying more about; the rest use CRASH_KIND.
-const gameBugLabel=e=>e==='EXCEPTION_ACCESS_VIOLATION' ? 'Game bug (memory access)' : crashLabel(e);
-const shortDay=d=>ddmm(d).slice(0,6);   // 2026-07-11 -> 11-Jul
-function crashCausesHTML(v){
-  const b=v.crash_breakdown;
-  if(!b) return '';
-  const tot=b.yours_n+b.game_n;
-  const yours=b.yours.map(y=>{
-    const when=!y.last ? '' : y.quiet
-      ? `<span class="tv cbq" title="${attrEsc(ddmm(y.last))}">none since ${esc(shortDay(y.last))} ✓</span>`
-      : `<span class="tv" title="${attrEsc(ddmm(y.last))}">last ${esc(shortDay(y.last))}</span>`;
-    const fix=CRASH_FIX[y.exc];
-    return `<div class="tev cbrow"><button class="cbtn" data-cbexc="${attrEsc(y.exc)}" data-cblabel="${attrEsc(crashLabel(y.exc))}">`+
-      `<span class="td" style="color:var(--amber)">${fmt(y.n)}×</span>`+
-      `<span class="tw">${esc(crashLabel(y.exc))}</span>${when}</button>`+
-      (fix?`<div class="cbsub">${esc(fix)}</div>`:'')+`</div>`;
-  }).join('');
-  const game=b.game.map(g=>{
-    const lab=gameBugLabel(g.exc);
-    const bugs=g.distinct ? (g.distinct===1 ? '1 bug' : fmt(g.distinct)+' distinct bugs') : '';
-    const worst=g.worst
-      ? `worst: <button class="foot-link cbw" data-cbdg="${attrEsc(g.worst[0])}" data-cblabel="${attrEsc(lab+' '+g.worst[0])}" `+
-        `title="Show this one in Every crash">${esc(g.worst[0])} ×${fmt(g.worst[1])}</button>` : '';
-    const meta=[bugs,worst].filter(Boolean).join(' · ');
-    return `<div class="tev cbrow"><button class="cbtn" data-cbexc="${attrEsc(g.exc)}" data-cblabel="${attrEsc(lab)}">`+
-      `<span class="td" style="color:#8b9bb4">${fmt(g.n)}×</span><span class="tw">${esc(lab)}</span></button>`+
-      (meta?`<div class="cbsub">${meta}</div>`:'')+`</div>`;
-  }).join('');
-  const none=t=>`<div class="empty">${t}</div>`;
-  const last=b.yours_last ? shortDay(b.yours_last) : '';
-  const sum=b.yours_n
-    ? `<b>${fmt(b.yours_n)} of ${fmt(tot)}</b> were yours to fix`+
-      (last ? (b.yours_quiet ? ` — none of those since ${esc(last)}.` : ` — the last on ${esc(last)}.`) : '.')
-    : `All of these are bugs in Star Citizen itself. Nothing on your machine caused them.`;
-  return `<div class="card" style="margin-top:16px"><h3>What Has Crashed You `+
-    `<span class="u">— ${fmt(tot)} report${tot===1?'':'s'} from the game itself</span></h3>`+
-    `<div class="cbcols">`+
-    `<div class="cbcol"><div class="cbh">Yours to fix — ${fmt(b.yours_n)}</div>`+
-      `<div class="tline">${yours||none('Nothing on your machine caused a crash.')}</div></div>`+
-    `<div class="cbcol"><div class="cbh">Star Citizen bugs — ${fmt(b.game_n)}</div>`+
-      `<div class="tline">${game||none('None.')}</div></div>`+
-    `</div><div class="bsub" style="margin-top:10px">${sum}</div></div>`;
-}
-function fpsHTML(v){
-  const f=v.fps;
-  if(!f) return '';
-  return kpiRow([
-    [icon('pulse'), f.avg, 'Average FPS', `median ${f.median} · across ${fmt(f.n)} sessions`],
-    [icon('time'), f.ms+' ms', 'Average frame time', `lower is smoother`],
-    [icon('warning'), f.hitch+'%', 'Frames over 50 ms', `the stutters you actually feel`],
-  ])+callout(icon('satellite'),
-    `A <b>whole-session average</b> written when a level unloads, not a live counter. `+
-    `Sessions here range ${f.min}–${f.max} FPS.`);
-}
-// ---- live watcher status + test controls ----
-// Only meaningful in the local app: a standalone CSR.html has no server behind it.
-function watchHTML(){
-  if(!SERVED) return `<div class="card"><div class="empty">Live monitoring runs in the CSR app.</div></div>`;
-  return `<div class="card"><div id="watchBody"><div class="bsub">connecting…</div></div></div>`;
-}
 // The nav dot is the watcher's only presence outside its own tab: green while CSR is
 // tailing, amber and faster while Star Citizen is actively writing a log.
 function navLive(w){
@@ -11079,60 +10666,6 @@ function tlmLine(t){
   return '';
 }
 var LAST_WATCH=null;
-function renderWatch(w){
-  if(w) LAST_WATCH=w;
-  navLive(w);
-  const el=$('#watchBody'); if(!el||!w) return;
-  if(!w.on){ el.innerHTML=`<div class="wscan dead"><div class="wscan-top">`+
-    `<span class="wdot"></span><span class="wst">Not watching</span>`+
-    `<span class="wsub">nothing is being read</span></div><div class="wtrack"></div></div>`; return; }
-  const ago=s=>s<1?'now':(s<60?Math.round(s)+'s':(s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h'));
-  // "seen now ago" — ago() returns the word "now", which doesn't take the suffix.
-  const seen=s=>s==null?'':(s<1?'checked just now':'checked '+ago(s)+' ago');
-  // When THIS log was last written — the one fact that actually differs per channel.
-  // Today's logs get a bare clock time; older ones carry the date, so a channel you
-  // last touched in May doesn't read as though it were this morning.
-  const MONS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const written=mt=>{
-    if(!mt) return '';
-    const d=new Date(mt*1000), n=new Date(), p=x=>String(x).padStart(2,'0');
-    const clock=p(d.getHours())+':'+p(d.getMinutes());
-    return d.toDateString()===n.toDateString() ? clock
-      : p(d.getDate())+' '+MONS[d.getMonth()]+' '+clock;
-  };
-  const lights=(w.channels||[]).map(c=>{
-    // w.game===false is authoritative: the game is gone, so nothing is live no matter
-    // how fresh the log looks. undefined/null means we couldn't ask — fall back to age.
-    const live=c.idle!=null&&c.idle<30&&w.game!==false;
-    const cls=!c.exists?'off':(live?'live':'idle');
-    const state=!c.exists?'no log':(live?'SESSION LIVE':'idle '+ago(c.idle));
-    return `<div class="slight ${cls}"><span class="dot"></span>`+
-      `<span class="sn">${esc(c.channel)}</span>`+
-      `<span class="sm"><b>${state}</b><br>`+
-      (c.exists ? `${fmt(c.kb)} KB${c.mtime?' · written '+esc(written(c.mtime)):''}`
-                : 'never written on this PC')+`</span></div>`;
-  }).join('');
-  // Three states, because "the game is running" and "the log is being written" are
-  // different questions and only the pair of them tells you where you are.
-  const headline = w.live ? 'Session live — reading as you play'
-    : w.game===true ? 'Star Citizen is open — waiting for it to write'
-    : w.game===false ? 'Star Citizen is closed — watching for the next session'
-    : 'Watching your logs';
-  const scan=`<div class="wscan ${w.live?'hot':''}">`+
-    `<div class="wscan-top"><span class="wdot"></span>`+
-    `<span class="wst">${headline}</span>`+
-    `<span class="wsub">every ${w.poll}s</span></div>`+
-    `<div class="wtrack"></div></div>`;
-  el.innerHTML=scan+
-    `<div class="slights">${lights||'<div class="bsub">No channels watched.</div>'}</div>`+
-    // "checked N ago" lives here, once: every channel is stat'ed in the same pass, so
-    // printing it on each card just repeated one number three times.
-    `<div class="wbar"><span>Poll <b>${w.poll}s</b></span>`+
-    (w.ago!=null?`<span>All channels <b>${esc(seen(w.ago))}</b></span>`:'')+
-    `<span>Events raised <b>${fmt(w.raised)}</b></span>`+
-    `<span>Watching for <b>${ago(w.uptime)}</b></span>`+
-    (TLM_LINE?`<span>Telemetry: <b>${esc(TLM_LINE)}</b></span>`:'')+`</div>`;
-}
 // ---- inline confirmation ----
 // The button arms into its own confirm rather than opening a modal, so destructive
 // actions stay two-step without leaving the terminal look.
@@ -11156,571 +10689,25 @@ function confirmBtn(btn, label, run){
 function shareText(v){
   const r=v.rig||{}, pi=v.perf_index, oc=v.outcomes||{}, rated=v.outcomes_rated||0;
   const L=[];
-  L.push(`— CSR rig & stability card —`);
+  L.push('CSR Setup');
   if(r.cpu) L.push(`CPU      ${r.cpu}${r.cores?` (${r.cores} threads)`:''}`);
   if(r.gpu) L.push(`GPU      ${r.gpu}${r.vram_mb?` · ${Math.round(r.vram_mb/1024)} GB`:''}`);
   if(r.ram_mb) L.push(`RAM      ${Math.ceil(r.ram_mb/1024/4)*4} GB`);
   if(r.res) L.push(`Display  ${r.res}${r.api?` · ${r.api}`:''}`);
   if(r.driver) L.push(`Driver   ${r.driver}`);
-  if(pi) L.push(`SC index CPU ${pi.cpu} / GPU ${pi.gpu}  (game's own launch benchmark, ${fmt(pi.n)} launches)`);
+  if(pi) L.push(`Score    CPU ${pi.cpu}, GPU ${pi.gpu} (launch benchmark, ${fmt(pi.n)} launches)`);
   if(rated>=10) L.push(`Sessions ${fmt(rated)} rated · ${(100-v.rough_pct).toFixed(1)}% ended normally `+
-    `(${fmt(oc.crash||0)} crash, ${fmt(oc.backend||0)} back-end)`);
-  else if(rated) L.push(`Sessions ${fmt(rated)} rated — too few for a rate`);
+    `(${fmt(oc.crash||0)} crashes, ${fmt(oc.backend||0)} server failures)`);
+  else if(rated) L.push(`Sessions ${fmt(rated)} rated, too few for a rate`);
   L.push(`Scope    ${scopeLabel()}${v.first?` · ${ddmm(v.first)} → ${ddmm(v.last)}`:''}`);
   if(v.fps) L.push(`FPS      ${v.fps.avg} avg · ${v.fps.ms} ms · ${v.fps.hitch}% frames over 50ms (${fmt(v.fps.n)} sessions)`);
   if(v.last_crash) L.push(`Crashes  ${(v.crash_causes||[]).map(([e,n])=>n+'× '+crashLabel(e)).join(', ')}`);
   return L.join('\n');
 }
-// A new player has no career to chart, and suppressed percentages tell them nothing.
-// For thin scopes CSR answers in words instead — which is what they actually came for.
-function newcomerVerdict(v, oc, rated, thin){
-  if(!thin) return '';
-  const bad=(oc.crash||0)+(oc.backend||0), srv=oc.backend||0;
-  let s=`<b>You have ${fmt(rated)} completed session${rated===1?'':'s'} so far</b> — `+
-    `not enough for a meaningful percentage, so here it is in plain terms. `;
-  if(!bad) s+=`<b>Every one of them ended normally.</b> Nothing so far suggests a problem at your end.`;
-  else{
-    s+=`<b>${fmt(bad)}</b> ended badly`;
-    s+= srv===bad ? `, and <b>all of them were Star Citizen's servers going unresponsive</b> — nothing about your PC caused those, and no upgrade would have prevented them.`
-       : (srv ? `; <b>${fmt(srv)}</b> of those was the server side, not your machine.` : `.`);
-    s+=` A handful of bad sessions is normal in this game — come back once you have a few dozen and the number will start to mean something.`;
-  }
-  return callout(icon('profile'), s);
-}
-// ---- back to the main menu ----
-// The thing players describe as "it just booted me to the menu for no reason". Star
-// Citizen records it as the PLAYER asking to disconnect, which is why it has never
-// shown up in any stat. Since the 2026 builds a deliberate exit to menu leaves the SAME
-// trace, so this counts both and is labelled that way — see BOOT_DISCO_RE.
-// A dated list with the gap to the entry before it — these arrive in clusters (five in
-// one evening, 8 minutes apart), and the gap is what you actually want to see.
-function recentHTML(recent){
-  if(!(recent||[]).length) return '';
-  return `<div class="card" style="margin-top:16px">`+
-    `<h3>Most Recent <span class="u">— newest first</span></h3><div class="tline">`+
-    recent.map((t,i)=>{
-      const p=String(t).split('T');
-      const prev=recent[i+1];
-      let gap='';
-      if(prev){
-        const d=(new Date(t)-new Date(prev))/60000;
-        gap = d<90 ? `${Math.round(d)} min after the previous one`
-            : d<2880 ? `${Math.round(d/60)} h after the previous one` : '';
-      }
-      return `<div class="tev"><span class="td">${esc(ddmm(p[0]))} ${esc((p[1]||'').slice(0,5))}</span>`+
-        `<span class="tw"></span><span class="tv">${esc(gap)}</span></div>`;
-    }).join('')+`</div></div>`;
-}
-function bootsHTML(v){
-  const b=v.boots;
-  if(!b) return `<div class="card"><div class="empty">No mid-session returns to the main menu in this scope. `+
-    `CSR looks for a disconnect that puts you back in the front end while you are still `+
-    `playing, followed by more play.</div></div>`;
-  const rate=b.per10h!=null ? b.per10h.toFixed(2) : '—';
-  const kpis=kpiRow([
-    [icon('warning'), fmt(b.n), 'Returns to the menu', 'server drops and exits to menu, together'],
-    [icon('time'), rate, 'Per 10 hours played', 'the rate is what to compare'],
-    [icon('profile'), b.session_pct+'%', 'Sessions affected', `${fmt(b.sessions)} of your sessions`],
-  ]);
-  const recent=recentHTML(b.recent);
-  // Full width, not half: vbars renders into a viewBox that scales to the container, so
-  // a 900px-wide chart squeezed into a half-width column loses its height too and the
-  // bars end up as slivers.
-  const trend=(b.trend||[]).length>1
-    ? `<div style="margin-top:16px">`+
-      barsCard('Returns to the Menu per 10 Hours Played','by month — quiet months shown at zero','bootTrend')+
-      `</div>`
-    : '';
-  return kpis+
-    callout(icon('satellite'),
-      `The game logs every one of these as “Player requested disconnect”, whether the server dropped you or you chose Exit to menu. `+
-      `Since the 2026 builds the log can't tell the two apart, so both are counted. If you never use Exit to menu, these are all drops.`)+
-    noteFold(`Why drops and exits can't be separated any more`,
-      `Up to the 2025 builds the client wrote its own quit request before a deliberate exit, which is how CSR told them apart. In every 2026 build that line comes about 7 s after the disconnect, for drops and exits alike — checked across 274 events and one session where I knew which was which. 4.10 lets you switch shards from the menu, so some of these will be you.`)+
-    trend+recent;
-}
-function softHTML(v){
-  const s=v.soft;
-  if(!s) return `<div class="card"><div class="empty">No lost-player episodes in this scope. `+
-    `CSR looks for the starmap refusing to plot a route because the client has no player entity `+
-    `— the line Star Citizen writes when you are stuck in space with no body.</div></div>`;
-  const rate=s.per10h!=null ? s.per10h.toFixed(2) : '—';
-  const kpis=kpiRow([
-    [icon('bug'), fmt(s.n), 'Lost your player', 'episodes — hits 10 min apart or more'],
-    [icon('time'), rate, 'Per 10 hours played', 'the rate is what to compare'],
-    [icon('profile'), s.session_pct+'%', 'Sessions affected', `${fmt(s.sessions)} of your sessions`],
-  ]);
-  const recent=recentHTML(s.recent);
-  const trend=(s.trend||[]).length>1
-    ? `<div style="margin-top:16px">`+
-      barsCard('Lost Your Player per 10 Hours Played','by month — quiet months shown at zero','softTrend')+
-      `</div>`
-    : '';
-  return kpis+
-    callout(icon('satellite'),
-      `Star Citizen doesn't log losing your player as anything. The only line that gives it away is the starmap `+
-      `cancelling a route because there is no player to route for, so CSR only sees an episode once you open the `+
-      `map or pick a QT target. Close the game without touching the map and it isn't counted. `+
-      `This is the server's replication layer breaking, not your PC — relogging is the only fix.`)+
-    noteFold(`How this line was picked`,
-      `Checked against about 3,700 logs: it appears in none of the clean ones. The other things that session logged — `+
-      `LOST ENTITY PTR bursts, quantum drives whose ship “does not exist”, the Replicant unbinding the player — `+
-      `all turn up in sessions that played on fine, so none of them can be the trigger.`)+
-    trend+recent;
-}
-const REGION_COLOR={'US East':'#42d0e6','US West':'#5bd1e6','Europe':'#b98bff','Asia':'#f4a92a','Australia':'#4ade80'};
-function serversHTML(v){
-  const s=v.servers;
-  if(!s) return `<div class="card"><div class="empty">No server joins in this scope. `+
-    `The log names the server you join from June 2025 onward.</div></div>`;
-  const top=s.regions[0]||['—',0,0];
-  return kpiRow([
-      [icon('satellite'), esc(top[0]), 'Main region', `${Math.round(100*top[1]/s.joins)}% of server joins`],
-      [icon('pulse'), fmt(s.shards), 'Servers joined', `${fmt(s.joins)} joins in ${fmt(s.sessions)} sessions`],
-      [icon('transfer'), fmt(s.hops), 'Server hops', 'moved to a different server mid-session'],
-      [icon('profile'), s.hop_pct+'%', 'Sessions with a hop', `${fmt(s.hop_sessions)} of ${fmt(s.sessions)}`],
-    ])+
-    callout(icon('satellite'),
-      `The region comes from the server ID the game joins: <b>pub_euw1b_…</b> is Europe. A hop is joining a `+
-      `different server in the same session — after a 30k, a crash recovery or a shard switch from the menu. `+
-      `Rejoining the server you were on isn't counted.`)+
-    `<div class="grid2">`+
-    cardHTML('Joins by Region','share of '+fmt(s.joins)+' joins','regionChart')+
-    ((A().order||[]).length>1 ? barsCard('Sessions with a Hop, by Patch','% of sessions that joined a server','hopsByPatch')
-      : '<div class="card"><div class="empty">Only one patch in this scope.</div></div>')+
-    `</div>`;
-}
-const invCls=p=>p>=100?'bad':(p>=80?'warn':'');
-const invColor=p=>p>=100?'#ff5468':(p>=80?'#ff9147':'var(--cyan)');
-function inventoryHTML(v){
-  const i=v.inventory;
-  if(!i) return `<div class="card"><div class="empty">No inventory readings in this scope.</div></div>`;
-  const h=i.home, rq=i.req, hd=i.hard;
-  const hp = h ? Math.round(h.pct) : 0;
-  // the headline is the last full load. A newer session that loaded only part of it is
-  // named under it
-  const pctTile = h ? [icon('cargo'), hp+'%', 'Home inventory full',
-      `${fmt(h.used)} of ${fmt(h.cap)} SCU · ${esc(h.name)}${h.date?' · '+ddmm(h.date):''}`+
-      (h.latest?`<br><span class="invpart">${h.latest.date?ddmm(h.latest.date)+' ':''}loaded only ${fmt(h.latest.used)} SCU</span>`:''), invCls(hp)]
-    : [icon('cargo'), 'N/A', 'Home inventory full', 'no capacity reading here', 'na'];
-  const sorts = h ? h.sorts : [0,0];
-  const sortTile = [icon('transfer'), fmt(sorts[1]), 'Failed sorts', `${fmt(sorts[0])} worked`,
-    sorts[1] ? 'bad' : ''];
-  const reqTile = rq ? [icon('system'), fmt(rq.kb)+' KB', 'Largest inventory request',
-      `${rq.pct}% of the 1 MB cap${rq.date?' · '+ddmm(rq.date):''}`, invCls(rq.pct)]
-    : [icon('system'), 'N/A', 'Largest inventory request', 'none over budget here', 'na'];
-  const hardTile = [icon('warning'), fmt(hd[0]), 'Operations dropped over 1 MB',
-    hd[0] ? `last ${ddmm(hd[1])}` : 'none dropped', hd[0] ? 'bad' : ''];
-  const pt = h && h.partial;
-  const partTile = pt ? [icon('pulse'), fmt(pt[0]), 'Partial loads',
-      pt[0] ? `${fmt(pt[0])} of ${fmt(pt[1])} sessions · last ${ddmm(pt[2])}` : `none in ${fmt(pt[1])} sessions`, pt[0] ? 'warn' : '']
-    : [icon('pulse'), 'N/A', 'Partial loads', 'no capacity reading here', 'na'];
-  return kpiRow([pctTile, partTile, sortTile, reqTile, hardTile])+
-    callout(icon('cargo'),
-      `Over <b>100%</b> the game counts the inventory as overloaded. Sort sends the whole inventory in one request `+
-      `and fails once that request is too big. Anything over 1 MB is dropped.`+
-      (i.rewards ? ` Reward items announced in this scope: <b>${fmt(i.rewards)}</b>.` : ''))+
-    (h && h.series.length ? cardHTML('Home Inventory per Session',
-        `% full, last ${fmt(h.series.length)} sessions that read it · grey: partial load`,'invBySession')+
-        noteFold(`The game logs your home inventory only when you move an item, and only what it has loaded by then. Sometimes that's part of it. Partial loads are grey and skipped.`,
-          `A reading counts as partial when the highest reading in the week before it and the highest in the week after are both at least twice as big. The newest reading has no week after yet and is judged on the one before it. A real clear-out stays low afterwards and isn't flagged.`)
-      : '<div class="card"><div class="empty">No capacity readings in this scope.</div></div>')+
-    (i.others.length ? barsCard('Other Locations','highest % full in the last week each was read','invOthers')
-      : '<div class="card"><div class="empty">No other inventories read.</div></div>');
-}
 // Loading screens: the game logs how long each one stayed up. PU = Stanton, Pyro, Nyx.
 const loadSecs=x=>x===null||x===undefined ? '—'
   : x>=3600 ? Math.floor(x/3600)+'h '+String(Math.floor(x%3600/60)).padStart(2,'0')+'m'
   : (x>=60 ? Math.floor(x/60)+'m '+String(Math.round(x%60)).padStart(2,'0')+'s' : Math.round(x)+'s');
-function loadingHTML(v){
-  const l=v.loading;
-  if(!l) return `<div class="card"><div class="empty">No loading screens in this scope.</div></div>`;
-  const sl=l.slowest;
-  return kpiRow([
-      [icon('time'), loadSecs(l.median), 'Median PU load', l.n ? `p90 ${loadSecs(l.p90)} · ${fmt(l.n)} loads` : 'no PU loads here'],
-      [icon('warning'), sl?loadSecs(sl[0]):'—', 'Slowest PU load', sl?`${sl[1]?ddmm(sl[1])+' · ':''}${esc(sl[2])}`:'no PU loads here'],
-      [icon('pulse'), (l.total_s/3600).toFixed(1)+'h', 'On loading screens', 'every destination, menu included'],
-      [icon('system'), loadSecs(l.login_med), 'Launch to login', l.login_n ? `median of ${fmt(l.login_n)} launches` : 'no login logged'],
-    ])+
-    callout(icon('time'),
-      `The game logs how long each loading screen stayed up. Hung screens over 15 min are left out`+
-      (l.hung ? `, ${fmt(l.hung)} here` : '')+`.`)+
-    `<div class="grid2">`+
-    barsCard('Median Load by Destination','seconds','loadByDest')+
-    ((A().order||[]).length>1 ? barsCard('Median PU Load by Patch','seconds','loadByPatch')
-      : '<div class="card"><div class="empty">Only one patch in this scope.</div></div>')+
-    `</div>`;
-}
-// One renderer, two tabs: `STAB` picks which half of System & Stability to draw.
-// which Stability page is open, kept in this browser
-var SV=(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem('csr_stab_view')||'{}')||{}; }catch(e){} return {page:o.page||'overview'}; })();
-function svSave(){ try{ localStorage.setItem('csr_stab_view', JSON.stringify(SV)); }catch(e){} }
-function secStability(v){ return secSystem(v, true); }
-function secSystem(v, STAB){
-  const r=v.rig||{}, pi=v.perf_index, oc=v.outcomes||{}, rated=v.outcomes_rated||0;
-  const rend=v.renderer||{}, rendTotal=Object.values(rend).reduce((a,b)=>a+b,0);
-  const rendSub=rendTotal ? Object.entries(rend).sort((a,b)=>b[1]-a[1])
-    .map(([k,n])=>`${k} ${Math.round(100*n/rendTotal)}%`).join(' · ') : '';
-
-  // ---- 01 machine ----
-  const specs = `<div class="specs">`+
-    specRow('Processor', r.cpu, r.cores?`${r.cores} logical cores`:'')+
-    specRow('Graphics', r.gpu, gbz(r.vram_mb)?`${gbz(r.vram_mb)} video memory`:'')+
-    specRow('System memory', gbz(r.ram_mb,4))+
-    specRow('Display mode', r.res)+
-    specRow('Renderer', r.api, rendSub)+
-    specRow('GPU driver', r.driver, r.api?`as reported by ${r.api}`:'')+
-    specRow('Windows build', r.os_build)+
-    specRow('DLSS', r.dlss)+
-    `</div>`;
-  // History lives behind a fold: it's reference material you consult occasionally,
-  // not something worth pushing the specs off the screen every visit.
-  const fold=(title,count,body)=>`<details class="fold"><summary><b>${title}</b>`+
-    `<span class="cnt">${count}</span></summary><div class="foldbody">${body}</div></details>`;
-  const changes=(v.rig_changes||[]);
-  const changeCard = changes.length
-    ? fold('Changes over time', changes.length+(changes.length===1?' change':' changes'),
-        `<div class="tline">`+changes.slice().reverse().map(([d,what,snap])=>
-          `<div class="tev"><span class="td">${ddmm(d)}</span><span class="tw">${esc(what.join(', '))}</span>`+
-          `<span class="tv">${esc([snap.res, gbz(snap.ram_mb,4), snap.os_build].filter(Boolean).join(' · '))}</span></div>`).join('')+
-        `</div>`)
-    : '';
-  const drivers=(v.drivers||[]);
-  const driverCard = drivers.length>1
-    ? fold('GPU driver history', drivers.length+' versions',
-        `<div class="tline">`+drivers.slice().reverse().map(([api,dv,f,l,n])=>
-          `<div class="tev"><span class="td">${ddmm(f)}</span>`+
-          `<span class="tw">${esc(dv)} <span class="u">${esc(api)}</span></span>`+
-          `<span class="tv">${fmt(n)} session${n===1?'':'s'}</span></div>`).join('')+
-        `</div>`)
-    : '';
-
-  // ---- 02 stability ----
-  // A percentage off a handful of sessions is noise dressed up as a finding — one
-  // crash in three logs is not "33% unstable". Below the threshold we show the raw
-  // count instead of a rate.
-  const MIN_RATE=10, thin=rated<MIN_RATE;
-  const okPct=(100-v.rough_pct).toFixed(1)+'%';
-  const stabKpis = rated ? kpiRow([
-    [icon('yes'), thin?`${fmt(oc.clean||0)}/${fmt(rated)}`:okPct, 'Sessions ended normally',
-      thin?`too few rated sessions for a rate`:`${fmt(oc.clean||0)} of ${fmt(rated)}`],
-    [icon('bug'), fmt(oc.crash||0), 'Crashes', `the game reported these itself`],
-    [icon('warning'), fmt(oc.died||0), 'Died without a report', `kill, power loss, or driver reset`],
-    [icon('satellite'), fmt(oc.backend||0), 'Back-end unresponsive', `CIG services, not your PC`],
-  ]) : '';
-  // Sessions archived before CSR read exit codes, whose logs Star Citizen has since
-  // deleted, can never be classified. Saying so is better than quietly shrinking the base.
-  const unk=oc.unknown||0;
-  const unkNote = unk ? ` <b>${fmt(unk)} older session${unk===1?'':'s'}</b> in this scope `+
-    `predate this feature and their logs are gone, so they can’t be rated — they’re excluded, not assumed good.` : '';
-  const stabNote = callout(icon('warning'),
-    `<b>Crashes</b> are ones the game reported itself. <b>Died without a report</b> means the log just stops `+
-    `— kill, power loss, or a driver reset. <b>Back-end</b> is CIG's servers, not your PC.`+unkNote);
-
-  // ---- 03 benchmark ----
-  const benchKpis = pi ? kpiRow([
-    [icon('system'), pi.cpu, 'CPU index', `range ${pi.cpu_min}–${pi.cpu_max}`],
-    [icon('display'), pi.gpu, 'GPU index', `range ${pi.gpu_min}–${pi.gpu_max}`],
-    [icon('pulse'), fmt(pi.n), 'Launches benchmarked', `higher is faster`],
-  ]) : `<div class="card"><div class="empty">No launch benchmark recorded in this scope.</div></div>`;
-  // Framed as a COMPARABLE SCORE, not a trend. Measured across this archive, the
-  // index cannot resolve driver changes (±1–2%) or renderer changes (sign flips
-  // between patches) against a per-launch spread of ~250 points. Presenting the
-  // per-patch line as a trend would invite a conclusion the measurement can't carry.
-  const benchNote = callout(icon('scales'),
-    `Not a frame-rate — a hardware score, comparable <b>between machines</b> but too noisy to `+
-    `compare against itself`+
-    (pi&&pi.n>=5&&pi.gpu_max>pi.gpu_min?`: the same hardware here scores <b>${pi.gpu_min}–${pi.gpu_max}</b>`:'')+
-    `. Read the average, ignore small moves.`);
-
-  // ---- "is it me, or was it the game?" ----
-  // The most useful thing this data can tell a newcomer: patches differ enormously,
-  // and the patch you happened to start on colours your whole impression of SC.
-  const pv=(A().patches)||{}, ranked=(A().order||[])
-    .map(k=>({k, p:pv[k]})).filter(x=>x.p && (x.p.outcomes_rated||0)>=MIN_RATE)
-    .map(x=>({k:x.k, pct:x.p.rough_pct||0, n:x.p.outcomes_rated}));
-  let ctx='';
-  if(ranked.length>=2){
-    const best=ranked.reduce((a,b)=>b.pct<a.pct?b:a), worst=ranked.reduce((a,b)=>b.pct>a.pct?b:a);
-    const here=ranked.find(x=>x.k===current);
-    ctx = callout(icon('scales'),
-      `<b>How rough a patch feels is mostly the patch, not your PC.</b> On this same machine `+
-      `<b>${pLabel(worst.k)}</b> ended badly <b>${worst.pct}%</b> of the time, while `+
-      `<b>${pLabel(best.k)}</b> managed <b>${best.pct}%</b> — a ${(worst.pct/Math.max(best.pct,0.1)).toFixed(0)}× `+
-      `difference with nothing changed at your end.`+
-      (here?` You're looking at <b>${pLabel(here.k)}</b> at <b>${here.pct}%</b>.`:'')+
-      ` If you started playing during a bad one, that was the build — not something you did wrong.`);
-  }
-
-  const hasPatchTrend=(A().order||[]).length>1;
-  const st=(C()||{}).settings;
-  const shareCard = `<div class="card" style="margin-top:16px"><h3>Share Your Setup `+
-    `<span class="u">— paste into Discord so others have something to compare against</span></h3>`+
-    `<div class="bsub">Nothing is uploaded. CSR has no server — this is just text for you to copy.</div>`+
-    `<div class="sharebox"><textarea id="shareTxt" readonly></textarea>`+
-    `<button class="foot-link" id="shareCopy" style="margin-top:9px">${icon('export')} Copy to clipboard</button>`+
-    `</div></div>`;
-
-  // Order tells a story: the rig you play on → what CSR is watching right now → what
-  // broke → how often it breaks. Live monitoring used to sit above Your machine and
-  // three groups away from Crashes, which read as two unrelated features.
-  // Split in two tabs at 8 groups: the machine you play on barely changes, while the
-  // stability side is live and is what you open CSR to check. Mixing them meant
-  // scrolling past your CPU model to find out what crashed you an hour ago.
-  // Stability is one page at a time, picked from a menu down the left. The live watcher
-  // sits on every page as one line.
-  let stabHTML='';
-  if(STAB){
-    const b=v.boots, sf=v.soft, sv=v.servers, inv=v.inventory, lc=v.last_crash;
-    const PAGES=['overview','crashes','menu','lost','outcomes','servers','inventory'];
-    if(!PAGES.includes(SV.page)) SV.page='overview';
-    const hp=inv&&inv.home?Math.round(inv.home.pct):null, top=sv&&sv.regions&&sv.regions[0];
-    const it=(page,ic,label,n,cls)=>[`data-sv="${page}"`, icon(ic), label, n, cls, SV.page===page];
-    const CAP={overview:'Headline numbers, your last crash and what has crashed you', crashes:'What Star Citizen said went wrong',
-      menu:'Returned to the front end mid-session and carried on. A server drop or an exit to menu.',
-      lost:'The game kept running but your client had no player entity. No body, nothing responds.',
-      outcomes:'How your sessions ended', servers:'Which region you played on, and how often you changed server mid-session',
-      inventory:'How full your home inventory is, and whether Sort still works'};
-    const nav=snavHTML([it('overview','overview','Overview',''), it('crashes','bug','Crashes',fmt(oc.crash||0)), '|',
-      it('menu','quit','Back to Menu',b?fmt(b.n):'0',b&&b.n?'warn':'ok'),
-      it('lost','space','Lost Player',sf?fmt(sf.n):'0',sf&&sf.n?'warn':'ok'), '|',
-      it('outcomes','pulse','Outcomes',rated?(thin?`${fmt(oc.clean||0)}/${fmt(rated)}`:okPct):''),
-      it('servers','satellite','Servers',top?top[0]:''), it('inventory','cargo','Inventory',hp!=null?hp+'%':'',hp!=null?invCls(hp):'')],
-      'Stability', CAP[SV.page]);
-    const rough=hasPatchTrend?barsCard('Rough Sessions by Patch','% ending badly','roughByPatch')
-      :'<div class="card"><div class="empty">Only one patch in this scope.</div></div>';
-    let body='';
-    if(SV.page==='overview') body=(rated?kpiRow([
-        [icon('yes'), thin?`${fmt(oc.clean||0)}/${fmt(rated)}`:okPct, 'Sessions ended normally', thin?'too few rated sessions for a rate':`${fmt(oc.clean||0)} of ${fmt(rated)}`],
-        [icon('bug'), fmt(oc.crash||0), 'Crashes', lc&&lc.date?`last ${ddmm(lc.date)}`:'the game reported these itself'],
-        [icon('no'), b&&b.per10h!=null?b.per10h.toFixed(2):'0', 'Back to menu per 10 h', b?`${fmt(b.n)} in all`:'none in this scope'],
-        [icon('satellite'), sv?sv.hop_pct+'%':'N/A', 'Sessions with a server hop', sv?`${fmt(sv.hop_sessions)} of ${fmt(sv.sessions)}`:'no server joins here', sv?'':'na'],
-      ]):'')+`<div class="grid2 stov">${lastCrashHTML(v)}${rated?rough:''}</div>`+crashCausesHTML(v)+NOTE;
-    else if(SV.page==='crashes') body=lastCrashHTML(v)+crashCausesHTML(v)+crashListHTML(v);
-    else if(SV.page==='menu') body=bootsHTML(v);
-    else if(SV.page==='lost') body=softHTML(v);
-    else if(SV.page==='servers') body=serversHTML(v);
-    else if(SV.page==='inventory') body=inventoryHTML(v);
-    else body=(rated ? stabKpis+ctx+newcomerVerdict(v,oc,rated,thin)+stabNote+
-        `<div class="grid2">`+cardHTML('How Sessions Ended','share of '+fmt(rated)+' sessions','outcomeChart')+rough+`</div>`
-        : `<div class="card"><div class="empty">No completed sessions rated yet.</div></div>`);
-    stabHTML=metaLine(v)+`<div class="lstrip">${watchHTML()}</div>`+nav+`<div class="spage" id="stMain">${body}</div>`;
-  }
-  $('#content').innerHTML = STAB ? stabHTML : (metaLine(v)+
-    group(1,'system','Your Machine','What the game reports your rig as',
-      specs+changeCard+driverCard)+
-    group(2,'yes','Configuration Check','What you are running, and anything measurably wrong',
-      settingsHTML(st)+
-      `<div style="margin-top:16px">`+healthHTML(r,st)+`</div>`+
-      `<div style="margin-top:16px">`+settingsAdvice(v)+`</div>`)+
-    group(3,'pulse','Performance','Frame rate the game recorded for itself',
-      fpsHTML(v) || `<div class="card"><div class="empty">No frame-rate statistics in this scope.</div></div>`)+
-    group(4,'time','Loading Screens','How long each screen stayed up, and the launch before it',
-      loadingHTML(v))+
-    group(5,'system','Hardware Score','Star Citizen’s own benchmark — comparable between machines',
-      benchKpis+benchNote+
-      (pi&&hasPatchTrend?`<div style="margin-top:16px">`+
-        barsCard('Score per Patch','differences this small are noise','gpuByPatch')+`</div>`:'')+
-      shareCard)+
-    `${NOTE}`);
-
-  // ---- apply / revert settings (app mode only) ----
-  const msg=(t,bad)=>{ const e=$('#setMsg'); if(e){ e.innerHTML=t; e.style.color=bad?'#ff5468':'var(--dim)'; } };
-  // Every write is two-step: the button arms itself into a confirm, and the file is
-  // copied to an undo point before the change lands.
-  document.querySelectorAll('.setact').forEach(b=>{
-    b.onclick=()=>confirmBtn(b, 'Confirm', async ()=>{
-      const k=b.dataset.k, val=b.dataset.v;
-      b.disabled=true; msg('Applying…');
-      try{
-        const r=await fetch('/api/settings-apply',{method:'POST',
-          body:JSON.stringify({channel:currentChannel, changes:{[k]:+val}})});
-        const j=await r.json();
-        if(!j.ok){ msg(esc(j.error||j.msg||'could not apply'), true); b.disabled=false; return; }
-        const ch=Object.entries(j.applied||{}).map(([kk,[a,bb]])=>`${esc(kk)}: ${a} → ${bb}`).join(', ');
-        msg(`${esc(j.msg)}${ch?` (${ch})`:''} · restart Star Citizen to see it`);
-        setTimeout(()=>location.reload(), 1500);
-      }catch(e){ msg('Could not reach CSR.', true); b.disabled=false; }
-    });
-  });
-  document.querySelectorAll('.setrevert').forEach(b=>{
-    b.onclick=()=>confirmBtn(b, 'Confirm restore', async ()=>{
-      b.disabled=true; msg('Restoring…');
-      try{
-        const r=await fetch('/api/settings-revert',{method:'POST',
-          body:JSON.stringify({channel:currentChannel, which:b.dataset.which})});
-        const j=await r.json();
-        msg(esc(j.msg||''), !j.ok);
-        if(j.ok) setTimeout(()=>location.reload(), 1500); else b.disabled=false;
-      }catch(e){ msg('Could not reach CSR.', true); b.disabled=false; }
-    });
-  });
-
-  if(STAB) document.querySelectorAll('#content [data-sv]').forEach(b=>b.onclick=()=>{ SV.page=b.dataset.sv; svSave(); render(); snavSettle(); });
-  if(STAB && LAST_WATCH) renderWatch(LAST_WATCH);
-  if(SERVED) pollStatus();          // fills the Live monitoring card immediately
-  document.querySelectorAll('[data-cpg]').forEach(b=>{
-    b.onclick=()=>{ crashPage=+b.dataset.cpg; render();
-      const el=$('#crashList'); if(el) scrollToY(el.getBoundingClientRect().top+window.pageYOffset-160); };
-  });
-  document.querySelectorAll('[data-cdet]').forEach(b=>{
-    b.onclick=()=>{
-      const d=b.closest('.tev').querySelector('.cdt'); if(!d) return;
-      const open=d.hidden; d.hidden=!open;
-      b.setAttribute('aria-expanded', String(open)); b.textContent=open?'▾':'▸';
-    };
-  });
-  document.querySelectorAll('[data-cflt-clear]').forEach(b=>{ b.onclick=()=>setCrashFilter(null); });
-  document.querySelectorAll('[data-cbexc]').forEach(b=>{
-    b.onclick=()=>setCrashFilter({kind:'exc', val:b.dataset.cbexc, label:b.dataset.cblabel});
-  });
-  document.querySelectorAll('[data-cbdg]').forEach(b=>{
-    b.onclick=()=>setCrashFilter({kind:'digest', val:b.dataset.cbdg, prefix:true, label:b.dataset.cblabel});
-  });
-  const bug=$('#bugCopy');
-  if(bug && v.last_crash) bug.onclick=()=>{
-    copyText(bugReportText(v, v.last_crash), ok=>{
-      const m=$('#bugMsg');
-      if(m) m.innerHTML = ok
-        ? `Copied. Paste it into an <b>Issue Council</b> report and add what you were doing.`
-        : `Could not reach the clipboard — select the text manually.`;
-      bug.innerHTML=icon(ok?'yes':'no')+(ok?' Copied':' Copy failed');
-      setTimeout(()=>{ bug.innerHTML=icon('export')+' Copy a bug report'; },2200);
-    });
-  };
-  // Monthly rate bars for an episode block (menu drops, lost players): same shape,
-  // same thresholds, only the noun in the hover differs.
-  const episodeTrend=(el, blk, noun)=>{
-    if(!el || !blk || (blk.trend||[]).length<2) return;
-    const MONS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const lbl=k=>{ const p=k.split('-'); return (MONS[+p[1]-1]||p[1])+' '+p[0].slice(2); };
-    vbars(el, blk.trend.map(([k,rate,n,h])=>({
-      label:lbl(k), value:rate, disp:rate.toFixed(2),
-      full:`${lbl(k)} — ${n} ${noun}${n===1?'':'s'} in ${h} h played`,
-      color:rate>=3?'#ff5468':(rate>=1?'#ff9147':'var(--cyan)')})),
-      {h:250, w:Math.max(560, blk.trend.length*74), maxbw:54, fmtY:x=>x.toFixed(1)});
-  };
-  episodeTrend($('#bootTrend'), v.boots, 'drop');
-  episodeTrend($('#softTrend'), v.soft, 'episode');
-  if(STAB && v.servers){
-    const rc=$('#regionChart');
-    if(rc) splitbar(rc, v.servers.regions.map(([k,n])=>({label:k, value:n, color:REGION_COLOR[k]||'#8b9bb4'})),
-      {big:esc(v.servers.regions[0][0]), small:'main region'});
-    const hb=$('#hopsByPatch');
-    if(hb){
-      // same floor as the rough-sessions chart: a patch with a handful of sessions can't carry a %
-      const series=patchSeries(p=>{
-        const q=p.servers; if(!q || q.sessions<MIN_RATE) return null;
-        return {value:q.hop_pct, disp:q.hop_pct+'%', n:q.sessions};
-      });
-      if(!series.length) hb.innerHTML='<div class="empty">Not enough sessions per patch yet.</div>';
-      else vbars(hb, series.map(s=>({...s, full:`${s.full} — ${s.disp} of ${fmt(s.n)} sessions`,
-          color:s.value>=40?'#ff9147':'var(--cyan)'})),
-        {h:230, w:Math.max(460, series.length*70), maxbw:48, fmtY:x=>Math.round(x)+'%'});
-    }
-  }
-  if(STAB && v.inventory){
-    const i=v.inventory, im=$('#invBySession');
-    if(im && i.home){
-      // one bar per session, a date under every few. Partial loads grey
-      const se=i.home.series, every=Math.max(1, Math.ceil(se.length/14));
-      const lbl=d=>d?ddmm(d).slice(0,6):'';
-      vbars(im, se.map(([d,p,u,part],k)=>({label:k%every===0?lbl(d):'', value:p, disp:Math.round(p)+'%',
-          full:`${d?ddmm(d):''} — ${fmt(u)} SCU${part?', partial load':''}`, color:part?'#5f6b7d':invColor(p)})),
-        {h:240, w:Math.max(640, se.length*13), maxbw:10, fmtY:x=>Math.round(x)+'%'});
-    }
-    const io=$('#invOthers');
-    if(io) hbars(io, i.others.map(([n,p,d])=>({label:n, value:p, disp:Math.round(p)+'%', color:invColor(p),
-      title:d?ddmm(d):''})));
-  }
-  if(!STAB && v.loading){
-    const bd=$('#loadByDest');
-    if(bd) hbars(bd, v.loading.by_dest.map(([k,n,med])=>({label:k, value:med, disp:loadSecs(med),
-      title:`${fmt(n)} load${n===1?'':'s'}`})));
-    const lp=$('#loadByPatch');
-    if(lp){
-      const series=patchSeries(p=>{
-        const q=p.loading; if(!q || q.n<MIN_RATE) return null;
-        return {value:q.median, disp:loadSecs(q.median), n:q.n};
-      });
-      if(!series.length) lp.innerHTML='<div class="empty">Not enough loads per patch yet.</div>';
-      else vbars(lp, series.map(s=>({...s, full:`${s.full} — ${fmt(s.n)} loads`, color:'var(--cyan)'})),
-        {h:230, w:Math.max(460, series.length*70), maxbw:48, fmtY:x=>Math.round(x)+'s'});
-    }
-  }
-  const sx=$('#shareTxt');
-  if(sx){
-    sx.value=shareText(v);
-    const btn=$('#shareCopy');
-    if(btn) btn.onclick=()=>{
-      sx.select();
-      const done=()=>{ btn.innerHTML=icon('yes')+' Copied'; setTimeout(()=>{ btn.innerHTML=icon('export')+' Copy to clipboard'; },1800); };
-      // execCommand fallback matters here: navigator.clipboard is unavailable on
-      // file:// pages, which is exactly how the standalone CSR.html gets opened.
-      if(navigator.clipboard&&navigator.clipboard.writeText)
-        navigator.clipboard.writeText(sx.value).then(done,()=>{ try{document.execCommand('copy');done();}catch(e){} });
-      else { try{ document.execCommand('copy'); done(); }catch(e){} }
-    };
-  }
-  if(rated && STAB && $('#outcomeChart')){
-    splitbar($('#outcomeChart'), [
-      {label:'Normal exit', value:oc.clean||0, color:'#4ade80'},
-      {label:'Crash (reported)', value:oc.crash||0, color:'#ff5468'},
-      {label:'Died, no report', value:oc.died||0, color:'#c2557a'},
-      {label:'Back-end down', value:oc.backend||0, color:'#ff9147'},
-      {label:'Other', value:oc.other||0, color:'#8b9bb4'},
-    ].filter(p=>p.value>0), {big:thin?`${oc.clean||0}/${rated}`:(100-v.rough_pct).toFixed(0)+'%',
-                             small:'ended normally'});
-  }
-  if(rated && STAB && $('#roughByPatch')){
-    if(hasPatchTrend){
-      // Same rule per bar: a patch you launched three times can't carry a percentage.
-      const all=patchSeries(p=>{
-        const n=p.outcomes_rated||0; if(!n) return null;
-        return {value:p.rough_pct||0, disp:(p.rough_pct||0)+'%', n};
-      });
-      const series=all.filter(s=>s.n>=MIN_RATE), dropped=all.length-series.length;
-      const el=$('#roughByPatch');
-      if(!series.length){ el.innerHTML='<div class="empty">Not enough rated sessions per patch yet.</div>'; }
-      else{
-        vbars(el, series.map(s=>({...s,
-          full:`${s.full} — ${s.disp} of ${fmt(s.n)} sessions ended badly`,
-          color:s.value>=20?'#ff5468':(s.value>=10?'#ff9147':'var(--cyan)')})),
-          {h:230, w:Math.max(460, series.length*70), maxbw:48, fmtY:x=>Math.round(x)+'%'});
-        // Never drop bars silently — a shorter chart would otherwise read as "no such patch".
-        if(dropped) el.insertAdjacentHTML('beforeend',
-          `<div class="bsub" style="margin-top:8px">${dropped} patch${dropped===1?'':'es'} hidden `+
-          `— fewer than ${MIN_RATE} rated sessions.</div>`);
-      }
-    }
-  }
-  if(pi&&hasPatchTrend&&!STAB){
-    const series=patchSeries(p=>{
-      const q=p.perf_index; if(!q) return null;
-      return {value:q.gpu, disp:String(q.gpu), lo:q.gpu_min, hi:q.gpu_max, n:q.n};
-    });
-    vbars($('#gpuByPatch'), series.map(s=>({...s,
-      full:`${s.full} — avg ${s.disp} across ${fmt(s.n)} launches (spread ${s.lo}–${s.hi})`})),
-      {h:230, w:Math.max(460, series.length*70), maxbw:48});
-  }
-}
-
-function secOrgs(v){
-  const orgs=(A().orgs||[]).map(o=>{
-    const logo = o.logo?`<img src="${o.logo}">`:`<div class="ologo">${o.kind==='main'?icon('hall'):icon('members')}</div>`;
-    const kind = o.kind==='main'?'<span class="kind-main">Main org</span>':'<span class="kind-aff">Affiliate</span>';
-    const mem = o.members?`<div class="obadge"><div class="k">Members</div><div class="m">${fmt(+o.members)}</div></div>`:'';
-    const rank = o.rank?` · ${esc(o.rank)}`:'';
-    const nm = o.sid && o.sid!=='REDACTED' ? link(orgURL(o.sid), esc(o.name||o.sid)+' ↗','lk') : esc(o.name||'Redacted');
-    return `<div class="org-card">${logo}<div><div class="oname">${nm}</div><div class="osub">${kind} · [${esc(o.sid)}]${rank}</div></div>${mem}</div>`;
-  }).join('') || '<div class="empty">No public orgs found.</div>';
-  $('#content').innerHTML =
-    group(1,'profile','Citizen Record','Your public RSI profile',profileHTML())+
-    group(2,'orgs','Organizations','Public affiliations, as anyone can see them on RSI',
-      `<div class="orgs">${orgs}</div>`)+
-    `<div class="note">This is the same public information any player can see on your RSI profile — including affiliate orgs, which is how someone can spot an affiliation you didn't announce.</div>`;
-}
-
 /*__STEEL_JS__*/
 // ==== NAV + PATCH ORCHESTRATION ====
 let section='overview';
@@ -12087,9 +11074,8 @@ function setStatus(st, note){
 // already on that tab, which is where most of the links into this live.
 function gotoCrashes(){
   bellMenu(false);
-  SV.page='crashes'; svSave();
+  p2CrashOf=null; p2SetTab('stability','crashes');
   if(section!=='stability') gotoSec('stability'); else render();
-  setTimeout(snavSettle, 60);
 }
 function alertHost(){
   let el=$('#alerts');
