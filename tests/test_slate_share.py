@@ -134,9 +134,14 @@ class ViewTests(unittest.TestCase):
         self.assertEqual(got, [None] * 6)
 
     def test_chime_once_each_and_after_the_warnings(self):
-        got = self.js("const S={},o=[],q=[{share:'a'},{share:'a'},{share:'a',pull:true}];for(let k=0;k<60;k++){const i=k<15?{share:'a'}:k<17?{share:'b',pull:true}:k<40?{share:'b'}:{share:'b',ready:true};"
+        got = self.js("const S={},o=[],q=[{share:'a'},{share:'a'},{share:'a',pull:true}];for(let k=0;k<70;k++){const i=k<15?{share:'a'}:k<17?{share:'b',pull:true}:k<40?{share:'b'}:{share:'b',ready:true};"
                       "const c=sndStep(S,Object.assign({mode:'all',crit:[]},i),k/10);if(c)o.push([k,c])}return [o,sndStep({},{mode:'ground',crit:[],share:'a'},1)]")
-        self.assertEqual(got, [[[0, "share"], [15, "pull"], [17, "stop"], [18, "share"], [40, "ready"]], None])
+        self.assertEqual(got, [[[0, "share"], [15, "pull"], [17, "stop"], [18, "share"], [63, "ready"]], None])
+
+    def test_party_prompts_sound_different_and_end_when_answered(self):
+        got = self.js("return ['party','launch','share'].map(kind=>{const S={},o=[];for(let k=0;k<60;k++){const c=sndStep(S,{mode:'all',crit:[],"
+                      "share:k<8?'a':null,kind},k/10);if(c)o.push([k,c])}return o})")
+        self.assertEqual(got, [[[0, k], [8, "stop"]] for k in ("party", "launch", "share")])
 
 
 class PageTests(unittest.TestCase):

@@ -138,6 +138,8 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 ### Changed
 - **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
   **Settings > Online Data > Download All** gets everything at once, about 100 MB. The switch beside it turns downloads off.
+- **A shared contract is hard to miss now.** A soft chord, a voice saying "Contract shared", then the chord again. It ends when you accept.
+  Party invites have a sound and voice of their own.
 
 ### Fixed
 - **Hermes and 135c had the wrong 3D model.** The Hermes was only an engine, the 135c a 300i.
