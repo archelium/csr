@@ -48,6 +48,16 @@ class SoundFileTests(unittest.TestCase):
         self.assertTrue(p.endswith("misl-tone.wav"))
         self.assertTrue(sc_sound.cue_file("misl", self.dir).endswith("misl-%s.wav" % sc_sound.VERSION))
 
+    def test_three_levels_without_clipping(self):
+        rms = {}
+        for cue in sc_sound.CUES:
+            with wave.open(sc_sound.cue_file(cue, self.dir)) as w:
+                a = array.array("h", w.readframes(10 ** 7))
+            self.assertLess(max(map(abs, a)), 32000, cue)
+            n = sc_sound.RATE // 5
+            rms[cue] = max(sum(v * v for v in a[i:i + n]) for i in range(0, len(a) - n, n))
+        self.assertGreater(min(rms["pull"], rms["w_power"]), max(rms["ready"], rms["share"], rms["party"]))
+
     def test_the_page_loads_every_cue(self):
         page = re.search(r"SND_CUES=\[([^\]]+)\]", sc_slate_snd.SND_JS).group(1)
         self.assertEqual(sorted(re.findall(r"'(\w+)'", page)), sorted(sc_sound.CUES))
@@ -110,13 +120,13 @@ console.log(JSON.stringify([
         r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [
-            [[0, "sink"], [20, "pull"], [35, "pull"], [40, "stop"]],
+            [[0, "sink"], [20, "pull"], [36, "pull"], [40, "stop"]],
             [[0, "sink"], [35, "sink"]],
             [[0, "c_hull"], [32, "c_hull"]],
             [[0, "pull"], [3, "stop"], [4, "c_o2"]],
             [[0, "misl"], [33, "misl2"], [35, "pull"]],
-            [[0, "ready"], [24, "ready"], [30, "stop"], [50, "ready"]],
-            [[0, "sink"], [12, "ready"]],
+            [[0, "ready"], [50, "ready"]],
+            [[0, "sink"], [15, "ready"]],
             [], [[0, "pull"]], [],
             [[0, "misl"], [33, "c_hull"], [54, "c_o2"], [76, "misl2"]],
             [[0, "misl"], [33, "misl2"], [70, "misl2"], [193, "misl"]],
