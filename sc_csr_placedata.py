@@ -19,6 +19,7 @@ import time
 import zlib
 from collections import Counter
 
+import sc_bodies
 import sc_csr_data
 import sc_livelog
 import sc_plan
@@ -69,7 +70,7 @@ def places(cat, raw=None):
                      *(round(v) for v in p["xyz"]), _index(areas, p["area"]), _index(regions, p["region"]), named, qt, arr,
                      {"own": 1, "similar": 2}.get(whose, 0), _index(pics, key) if whose == "similar" or key != p["name"] else -1])
     return {"s": [[k, v] for k, v in sc_plan.SYSTEMS.items()],
-            "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0]] for b, v in cat.bodies.items()],
+            "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
             "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "turn": TURN}
 
 
