@@ -136,8 +136,12 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 ## [Unreleased]
 
 ### Added
-- **New look.** Steel and copper, softer text, a light theme to match. The menu, Settings, alerts and updates are in
-  it already. Missions, Flight & Travel, Combat, Economy, Activity and the pages under More follow.
+- **New look.** Steel and copper, softer text, a light theme to match. Every page, Settings, alerts, updates, the
+  progress window and the setup are in it.
+- **Pictures everywhere.** Ships, items, places and factions show one next to their name.
+- **Injuries on a figure.** Combat, Injuries marks each body part by how often it was hurt. Treatments stand next to it.
+- **Orgs show more.** Type, commitment, activities and history from the org's RSI page, after the next profile update.
+- **Crashes have plain names.** Memory Error, Graphics Driver Crash, Out of Memory. The raw code is in the copied report.
 - **What's Next.** Your next blueprint and its contract, the missions you accepted with their stops, the rep you need.
 - **Reputation.** Every faction with your standing, what each standing opens, the contracts that pay most. Enter your
   real rep and CSR counts from there.

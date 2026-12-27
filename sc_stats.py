@@ -2238,8 +2238,7 @@ def _scan_chunk(text, channel, test=False):
         exc = c.get("exception") or "UNKNOWN"
         label, actionable, advice = CRASH_KIND.get(
             exc, ("Crash", False, "Star Citizen stopped unexpectedly."))
-        _push_event("crash", "bad", f"{label} — {channel}",
-                    c.get("gpu_msg") or advice,
+        _push_event("crash", "bad", f"{label}, {channel}", advice,
                     {"exception": exc, "digest": c.get("digest"), "crash": c,
                      "actionable": actionable, "test": test})
     for line in text.splitlines():
@@ -2266,12 +2265,8 @@ def _scan_chunk(text, channel, test=False):
         _last = _WATCH["soft_last"].get(channel)
         if test or _last is None or _now - _last >= WATCH_SOFT_COOLDOWN:
             _WATCH["soft_last"][channel] = _now
-            _push_event("soft", "bad", f"Lost your player — {channel}",
-                        "The game is still running but your client has no player entity "
-                        "any more: no body, nothing responds, and the starmap can't plot a "
-                        "route. That is the server's replication layer, not your PC. It "
-                        "doesn't recover on its own — exit to menu or close the game and "
-                        "log back in.",
+            _push_event("soft", "bad", f"Lost Your Player, {channel}",
+                        "No body, nothing responds. Server fault, relog to fix it.",
                         {"test": test})
     # Dropped to the main menu. Live, the "did play continue?" test can't be applied
     # yet — so the drop is only PARKED here. watch_tick() raises it once the log has
@@ -2283,10 +2278,8 @@ def _scan_chunk(text, channel, test=False):
     _pend = _WATCH["boot_pending"].get(channel)
     if _pend and all(k in text for k in PU_JOIN):
         _WATCH["boot_pending"].pop(channel, None)
-        _push_event("boot", "warn", f"Back to the main menu — {channel}",
-                    "Star Citizen returned you to the front end mid-session and you carried "
-                    "on. It logs this as you asking to disconnect whether you did or the "
-                    "server dropped you — since the 2026 builds the log cannot tell them apart.",
+        _push_event("boot", "warn", f"Back to the Main Menu, {channel}",
+                    "The server dropped you or you left to the menu. The log shows both the same.",
                     {"test": _pend[1]})
     if BOOT_FRONTEND in text and BOOT_DISCO_RE.search(text):
         cut = BOOT_DISCO_RE.search(text).start()
@@ -2352,7 +2345,7 @@ def watch_tick():
             stamp = None
         if stamp and _WATCH["crash_stamp"] and stamp > _WATCH["crash_stamp"]:
             shot = os.path.join(cd, "screenshot.jpg")
-            _push_event("crash", "bad", "Star Citizen crashed",
+            _push_event("crash", "bad", "Star Citizen Crashed",
                         "A crash report was just written by the game.",
                         {"screenshot": os.path.isfile(shot)})
         if stamp:
@@ -2904,22 +2897,13 @@ NET_SERVER_SIDE = {"30024", "30013", "41045", "41058", "41070",
 NET_TIMEOUT_TEXT = "No data from the server for 30 s. Could be the server or your connection."
 #: plain-English translation + whether the player can act on it
 CRASH_KIND = {
-    "STATUS_CRYENGINE_GPU_CRASH":  ("Graphics driver crash", True,
-        "The GPU stopped responding. Star Citizen's own advice is to update or disable "
-        "overlay/recording software (Discord, OBS, RTSS, GeForce Experience)."),
-    "STATUS_CRYENGINE_OUT_OF_SYSMEM": ("Ran out of system memory", True,
-        "The game exhausted available RAM. Closing background applications, or more RAM, "
-        "is the only real fix."),
-    "STATUS_CRYENGINE_WATCH_DOG":  ("Hang / watchdog timeout", True,
-        "A frame took so long the game gave up on itself — often heavy streaming from a "
-        "slow drive, or a stalled server."),
-    "EXCEPTION_ACCESS_VIOLATION":  ("Game bug", False,
-        "The client read memory it shouldn't have. This is a fault in Star Citizen — "
-        "nothing on your machine caused it and no setting prevents it."),
-    "EXCEPTION_BREAKPOINT":        ("Game assertion failed", False,
-        "The client tripped one of its own internal checks. A build problem, not yours."),
-    "STATUS_CRYENGINE_FATAL_ERROR": ("Fatal engine error", False,
-        "The engine shut itself down deliberately after an unrecoverable error."),
+    "STATUS_CRYENGINE_GPU_CRASH": ("Graphics Driver Crash", True,
+        "The graphics card stopped responding. Update the driver. Turn off overlays and recorders like Discord, OBS and RTSS."),
+    "STATUS_CRYENGINE_OUT_OF_SYSMEM": ("Out of Memory", True, "Close other programs. More memory is the real fix."),
+    "STATUS_CRYENGINE_WATCH_DOG": ("Game Froze", True, "Often a slow drive or a stalled server. Keep the game on an SSD."),
+    "EXCEPTION_ACCESS_VIOLATION": ("Memory Error", False, "Bug in Star Citizen. Nothing on your PC caused it."),
+    "EXCEPTION_BREAKPOINT": ("Game Stopped Itself", False, "Bug in Star Citizen. Nothing on your PC caused it."),
+    "STATUS_CRYENGINE_FATAL_ERROR": ("Engine Error", False, "Bug in Star Citizen. Nothing on your PC caused it."),
 }
 CTX_ERR_WINDOW = 10        # seconds before the crash whose [Error] lines are kept as context
 CTX_ERR_TOP = 3            # distinct error tags reported
@@ -9065,9 +9049,9 @@ function bugReportText(v, c){
 // One line of advice for each fault the player can act on. The longer text is CRASH_KIND on
 // the Python side, which the bug report uses.
 const CRASH_FIX={
-  STATUS_CRYENGINE_GPU_CRASH:'Update the driver, or turn off overlays and recorders — Discord, OBS, RTSS, GeForce Experience.',
-  STATUS_CRYENGINE_OUT_OF_SYSMEM:'Close background apps; more RAM is the only real fix.',
-  STATUS_CRYENGINE_WATCH_DOG:"Often a slow drive or a stalled server; move the game to an SSD if it isn't on one.",
+  STATUS_CRYENGINE_GPU_CRASH:'Update the graphics driver. Turn off overlays and recorders like Discord, OBS and RTSS.',
+  STATUS_CRYENGINE_OUT_OF_SYSMEM:'Close other programs. More memory is the real fix.',
+  STATUS_CRYENGINE_WATCH_DOG:'Often a slow drive or a stalled server. Keep the game on an SSD.',
 };
 // The nav dot is the watcher's only presence outside its own tab: green while CSR is
 // tailing, amber and faster while Star Citizen is actively writing a log.
@@ -9525,10 +9509,9 @@ function bellMenu(on){
 }
 function crashExtra(e){
   const c=e.crash||{}; const bits=[];
-  if(c.ws_mb) bits.push(`${(c.ws_mb/1024).toFixed(1)} GB in use`);
-  if(c.sys_mb&&c.free_mb!=null) bits.push(`${(c.free_mb/1024).toFixed(1)} GB free of ${Math.ceil(c.sys_mb/1024/4)*4} GB`);
-  if(e.exception) bits.push(e.exception);
-  return bits.join(' · ');
+  if(c.ws_mb) bits.push(`${(c.ws_mb/1024).toFixed(1)} GB in Use`);
+  if(c.sys_mb&&c.free_mb!=null) bits.push(`${(c.free_mb/1024).toFixed(1)} GB Free of ${Math.ceil(c.sys_mb/1024/4)*4} GB`);
+  return bits.join(', ');
 }
 function showAlert(e){
   if(!notifAdd(e)) return;      // already toasted this page-load — bell keeps the record

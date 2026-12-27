@@ -208,7 +208,7 @@ const p2Place=n=>slotHtml('place',p2PlaceKey(n),{sil:/\bSystem$/.test(n)?'body':
 const p2ShipRow=(n,v,d,o)=>Object.assign({n,v,d,p:p2Ship(n)},p2Flown(n)?{ship:n}:{href:wikiURL(n)},o);
 const p2ItemRow=(n,v,d,o)=>Object.assign({n,v,d,p:p2Item(n),href:wikiURL(n)},o);
 // one typical piece for a group of items
-const P2_KIND={'Magazines & ammo':['behr_rifle_ballistic_01_mag','mag'],'Magazines':['behr_rifle_ballistic_01_mag','mag'],'Medical':['crlf_medgun_01','item'],'Tools':['grin_multitool_01','mining'],'Tools & gadgets':['grin_multitool_01','mining'],'Armor':['cds_combat_medium_core_01_01_01','core'],'Grenades':['behr_gren_frag_01','item'],'Weapons':['behr_rifle_ballistic_01','rifle'],'Guns':['behr_rifle_ballistic_01','rifle'],
+const P2_KIND={'Magazines & ammo':['behr_rifle_ballistic_01_mag','mag'],'Magazines':['behr_rifle_ballistic_01_mag','mag'],'Medical':['crlf_medgun_01','item'],'Tools':['grin_multitool_01','mining'],'Tools & gadgets':['grin_multitool_01','mining'],'Armor':['cds_combat_medium_core_01_02_01','core'],'Grenades':['behr_gren_frag_01','item'],'Weapons':['behr_rifle_ballistic_01','rifle'],'Guns':['behr_rifle_ballistic_01','rifle'],
   'Weapon attachments':['behr_optics_holo_x1_s1','optic'],'FPS weapons & armor':['behr_rifle_ballistic_01','rifle'],'Ship weapons & components':['behr_lasercannon_s3','shipgun'],'Cargo':['carryable_tbo_fl_1scu_commodity_processedgoods_ventfilters','item'],'Food & drink':['food_burrito_01_a','item'],'Clothing':['987_jacket_01_01_01','shirt'],'Fuel':['carryable_2h_fl_05x05x05_commodity_gas_flammable_hydrogen','item']};
 const p2KindRow=(n,v,d)=>({n:capWords(n),v,d,p:slotHtml('item',(P2_KIND[n]||[])[0]||'',{sil:(P2_KIND[n]||[])[1]||'item'})});
 
@@ -252,7 +252,7 @@ function p2CombatShips(v){
   const has=k&&!k.empty, why=has?(k.by_reason||[]).map(([r,n])=>`${fmt(n)} ${p2Cause(r)}`).join(', '):'';
   const kills=has?p2Kp([[k.kills,'Ships Destroyed',why],[k.crippled,'Crippled'],[k.player_ships,'Player Ships'],[k.per10h,'Per 10 h',k.hours!=null?`Over ${fmt(k.hours)} h Logged, Since 4.10.3`:'Since 4.10.3']],'plate wide'):'';
   const L=has?(k.lost||[]):[], none='Kills Are Logged From 4.10.3';
-  const warn=w||st.cm_used?p2Facts([...Object.entries(w||{}).sort((a,b)=>(p2WarnAt(a[0])-p2WarnAt(b[0]))||b[1]-a[1]).map(([n,x])=>[capWords(LIGHT_NAMES[n]||'Other'),x]),...(st.cm_used?[['Decoys Used',cm.DECOY||0],['Noise Used',cm.NOISE||0]]:[])],4):p2TlmOff('Record Telemetry to See Warnings');
+  const warn=w||st.cm_used?p2Facts([...Object.entries(w||{}).sort((a,b)=>(p2WarnAt(a[0])-p2WarnAt(b[0]))||b[1]-a[1]).map(([n,x])=>[capWords(LIGHT_NAMES[n]||'Other'),x]),...(st.cm_used?[['Decoys',cm.DECOY||0],['Noise',cm.NOISE||0]]:[])],4):p2TlmOff('Record Telemetry to See Warnings');
   return lead+kills+`<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.75fr) minmax(0,1fr) minmax(0,1fr)"><div class="s-col">`+
     secBox('Last Ships Lost',L.length?(k.lost_n>L.length?`Last ${fmt(L.length)} of ${fmt(k.lost_n)}, Since 4.10.3`:`All ${fmt(L.length)} Since 4.10.3`):'',L.length?p2Table([['Date','5rem'],['','4rem'],['Ship',''],['Destroyed By','8.5rem'],['Cause','7.8rem',1]],L.map(r=>[`<span class="s-m">${r.date?dayShort(r.date):''}</span>`,p2Ship(r.ship),esc(r.ship),p2Killer(r.killer,r.ship),p2Cause(r.reason)])):p2Empty(has?'No Ship Lost Since 4.10.3':none),'flex:1')+
     secBox('Warnings and Countermeasures',w?p2Tlm:'',warn,'flex:none')+'</div>'+
