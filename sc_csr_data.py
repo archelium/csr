@@ -8,6 +8,7 @@ missions() the accepted missions, their stops and the globe under them, asked fo
 import json
 import math
 import os
+import re
 from collections import Counter, defaultdict
 
 import sc_plan
@@ -39,7 +40,7 @@ def _spot(p):
     if not p:
         return None
     if p["name"]:
-        return [p["name"], p["area"] or p["system"] or "", "place"]
+        return [plain(p["name"]), p["area"] or p["system"] or "", "place"]
     if p["area"]:
         return [p["area"], p["system"] or "", "body"]
     return [p["system"], "", "system"] if p["system"] else None
@@ -107,7 +108,8 @@ def owned_keys(core, sessions):
 def plan(core, sessions, own=None):
     """Rep and the way to every missing blueprint for one account:
     {"rep": {faction: {have, source, counted, proven, entry, now, next, need, gap, done, runs, from}},
-     "path": {blueprint key: [mission row, rep gap, faction, runs for it, still missing, pool size]},
+     "path": {blueprint key: [mission row, rep gap, faction, runs for it, still missing,
+     pool size, runs in all, about]},
      "counted": [contracts with rep in the wiki, contracts finished]}
     runs: the best three open contracts, [mission row, rep, highest rep, runs at most, systems].
     from: what the counted rep comes from, [title, runs, rep, highest rep, sum]."""
@@ -127,14 +129,15 @@ def plan(core, sessions, own=None):
         for fac, (lo, hi) in sc_plan.rep_gains(rows[i]).items():
             if lo <= 0:
                 continue
-            e = into[fac].setdefault((rows[i][sc_plan.TITLE], lo, hi), [rows[i][sc_plan.TITLE], 0, lo, hi, 0])
+            title = sc_plan.clean_title(rows[i][sc_plan.TITLE])
+            e = into[fac].setdefault((title, lo, hi), [title, 0, lo, hi, 0])
             e[1] += n
             e[4] += n * lo
     rep = {}
     for fac in list(facs) + [f for f in counted if f not in facs]:
         r, best = sc_plan.rep_runs(fac, rows, facs, counted, own), {}
         for c in r["contracts"]:                # one line per name, its variants differ in the place only
-            e = best.setdefault((c["title"], c["rep"], c["rep_max"]), [c["row"], c["rep"], c["rep_max"], c["runs"], []])
+            e = best.setdefault((sc_plan.clean_title(c["title"]), c["rep"], c["rep_max"]), [c["row"], c["rep"], c["rep_max"], c["runs"], []])
             e[4] += [x for x in c["systems"] if x not in e[4]]
         rep[fac] = {"have": r["have"], "source": r["source"], "counted": r["counted"], "proven": r["proven"],
                     "entry": r["entry"], "now": r["standing"], "next": r["next"], "need": r["next_rep"], "gap": r["gap"],
@@ -146,7 +149,7 @@ def plan(core, sessions, own=None):
     if core.BPS.ok:
         have = owned_keys(core, sessions)
         for k, p in sc_plan.blueprint_paths(None, core.BPS.rows, rows, facs, counted, own, have).items():
-            path[k] = [p["row"], p["gap"], p["faction"], p["rep_runs"], p["missing"], p["pool"]]
+            path[k] = [p["row"], p["gap"], p["faction"], p["rep_runs"], p["missing"], p["pool"], p["runs"]]
     return {"rep": rep, "path": path, "counted": [matched, sum(done.values())]}
 
 
@@ -180,6 +183,11 @@ def catalog():
     return _CATALOG[0]
 
 
+def plain(name):
+    """A place's name without the site code the game's map ends it with ("Covalex Center R1YW67")."""
+    return re.sub(r"\s+(?=\w*\d)(?=\w*[A-Z])[A-Z0-9]{5,6}\b", "", str(name or "")).strip()
+
+
 def _unit(p, n=1000):
     r = math.hypot(*p) or 1
     return [round(v / r * n) for v in p]
@@ -209,9 +217,9 @@ def missions(core, state, here=None, cat=None):
     if start and (not start["body"] or not any((s["place"]["sys"], s["place"]["body"]) == (start["sys"], start["body"]) for s in stops)):
         start = None
     r = sc_plan.plan_route(stops, start, cat=cat)
-    out.update(body=r["body"], km=r["km"], asked_km=r["as_accepted_km"], start=start and start["name"],
+    out.update(body=r["body"], km=r["km"], asked_km=r["as_accepted_km"], start=start and plain(start["name"]),
                elsewhere=sum(len(e["stops"]) for e in r["elsewhere"]),
-               stops=[{"name": s["place"]["name"], "area": s["place"]["area"], "km": s["leg_km"], "task": _task(s["tasks"][0]),
+               stops=[{"name": plain(s["place"]["name"]), "area": s["place"]["area"], "km": s["leg_km"], "task": _task(s["tasks"][0]),
                        "more": len(s["tasks"]) - 1} for s in r["stops"]])
     if r["body"]:
         out["route"] = [_unit(p["xyz"]) for p in ([start] if start else []) + [s["place"] for s in r["stops"]]]

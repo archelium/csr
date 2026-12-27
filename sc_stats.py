@@ -54,6 +54,8 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_pages
+import sc_csr_steel
 import sc_plan
 import sc_qr
 import sc_keys
@@ -711,21 +713,40 @@ def tlm_settings_reply(status, saved):
         return {"ok": True, "settings": {k: v for k, v in s.items() if k != "phone_key"}}
 
 
-def save_own_rep(account, body, counted=0):
-    """Save or remove the player's own rep with a faction, for one account. body: {"faction", "rep"},
-    an empty rep removes it. counted: the counted minimum right now. (True, {faction: entry}) or
-    (False, error message). Other keys of the config are kept."""
-    if not isinstance(account, str) or not account:
-        return False, "No account."
+_PLAN_NOW = {}              # "channel|account" -> rep plan worked out since the page was built
+
+
+def save_own_rep(body, sessions=None):
+    """Save or remove the player's own rep with a faction. body: {"channel", "account", "faction", "rep"}, an
+    empty rep removes it. {"ok": True, "plan": the account's plan with it} or {"ok": False, "error"}.
+    Other keys of the config are kept."""
+    body = body if isinstance(body, dict) else {}
+    channel, account = body.get("channel") or "LIVE", body.get("account")
+    if not isinstance(account, str) or not account or not isinstance(channel, str):
+        return {"ok": False, "error": "No account."}
     ok, got = sc_plan.validate_own_rep(body, MIS.factions if MIS.ok else {})
     if not ok:
-        return False, got
+        return {"ok": False, "error": got}
+    sessions = account_sessions(load_archive() if sessions is None else sessions, channel, account)
+    if not sessions:
+        return {"ok": False, "error": "No account."}
+    key, counted = sc_csr_data.rep_key(channel, account), known_rep(sessions).get(got[0], 0)
     with _CONFIG_LOCK:
         cfg = _config_for_update()
         if cfg is None:
-            return False, "The settings file can't be read."
-        cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, account, *got, counted=counted)})
-    return (True, sc_plan.own_rep(cfg, account)) if cfg else (False, "Not saved.")
+            return {"ok": False, "error": "The settings file can't be read."}
+        cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, key, *got, counted=counted)})
+    if not cfg:
+        return {"ok": False, "error": "Not saved."}
+    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key))
+    _PLAN_NOW[f"{channel}|{account}"] = plan
+    return {"ok": True, "plan": plan}
+
+
+def accepted_missions():
+    """The open missions of the log being written, for What's Next. See sc_csr_data.missions()."""
+    st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+    return sc_csr_data.missions(sys.modules[__name__], sc_livelog.get_missions(), st.get("place"))
 
 
 # --- phone listener --------------------------------------------------------------------
@@ -3634,6 +3655,9 @@ def _bp_classify(cls, name):
             slot = next((v for k, v in _BP_SLOT if k in cls), "")
             weight = next((w.title() for w in ("light", "medium", "heavy") if "_" + w + "_" in cls), "")
             kind = " · ".join(x for x in (weight, slot) if x)
+        elif re.search(r"_(?:u?barrel|optics)_", cls):          # they have a size too, S1 to S3
+            cat = "Weapon attachments"
+            kind = "Optic" if "_optics_" in cls else "Barrel attachment"
         elif re.search(r"_s\d{1,2}(?=_|$)", cls) or any(k in cls for k, _ in _BP_SHIPGUN_KIND):
             cat = "Ship weapons"
             kind = next((v for k, v in _BP_SHIPGUN_KIND if k in cls), "")
@@ -3921,6 +3945,7 @@ def _missions_payload():
     rows = []
     for r in MIS.rows:
         r = list(r)
+        r[1] = sc_plan.clean_title(r[1])
         if "PLACEHOLDER" in (r[4] or ""):
             r[4], r[5] = "", 0
         rows.append(r)
@@ -3944,8 +3969,8 @@ def _bp_catalog_payload():
             i = idx.get((dbg or "").lower())
             un.append([i if i is not None else title, chance])
         rows.append([r["k"], r["n"], r["c"], cat, kind, 1 if r["d"] else 0, r["m"], un])
-    # per blueprint, from the item catalogue: [class, grade, maker] and where its picture lives
-    meta, img = {}, {}
+    # per blueprint, from the item catalogue: [class, grade, maker]
+    meta = {}
     if ITEMS.ok:
         for r in rows:
             c = (r[2] or "").lower()
@@ -3953,11 +3978,8 @@ def _bp_catalog_payload():
                 meta[r[0]] = ITEMS.meta[c]
             elif ITEMS.maker(c):                 # 5.0 items the wiki lacks: the game names the maker
                 meta[r[0]] = ["", "", ITEMS.maker(c)]
-            d = art_src(ITEMS.imgs.get(c)) or XP.art(c)
-            if d:
-                img[r[0]] = d
     return {"version": BPS.version, "n": len(rows), "rows": rows,
-            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "img": img}
+            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta}
 
 
 def _pretty_shop(name, cats=None):
@@ -6791,8 +6813,8 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
     }
 
 
-def build_channel(sessions, fresh_profile=False, channel=None):
-    """Group one channel's already-scanned sessions by account → dataset."""
+def split_accounts(sessions):
+    """({account: sessions}, accounts with the most sessions first, the first of them) of one channel."""
     by_acct = defaultdict(list)
     for s in sessions:
         by_acct[s["handle"]].append(s)
@@ -6803,10 +6825,20 @@ def build_channel(sessions, fresh_profile=False, channel=None):
         by_acct[primary].extend(by_acct.pop(None))
         accounts.sort(key=lambda h: -len(by_acct[h]))
     elif None in by_acct:
-        # never logged in on this channel — keep the sessions under "Citizen"
+        # never logged in on this channel: keep the sessions under "Citizen"
         by_acct["Citizen"] = by_acct.pop(None)
         accounts, primary = ["Citizen"], "Citizen"
+    return by_acct, accounts, primary
 
+
+def account_sessions(sessions, channel, account):
+    """The sessions one account's numbers rest on."""
+    return split_accounts([s for s in sessions if (s.get("channel") or "LIVE") == channel])[0].get(account) or []
+
+
+def build_channel(sessions, fresh_profile=False, channel=None):
+    """Group one channel's already-scanned sessions by account → dataset."""
+    by_acct, accounts, primary = split_accounts(sessions)
     csub("citizens on record: " + ", ".join(f"{h} ({len(by_acct[h])})" for h in accounts))
     acct = {h: build_account(by_acct[h], h, fresh_profile, channel) for h in accounts}
     return {
@@ -7778,8 +7810,8 @@ def _gun_page_img(name):
     return None
 
 
-# ---- list art: pictures for the ranked lists on Flight, Combat, Missions, Economy and
-# Blueprints, and the Overview cards. The page holds where each picture lives and the
+# ---- list art: pictures for the ranked lists on Flight, Combat, Missions and Economy.
+# The page holds where each picture lives and the
 # browser loads it when it's on screen: the scan downloads nothing, the page stays small,
 # and a new render at the source shows up on its own. Sizes are picked in the page.
 _WIKI_LEAD = {}         # starcitizen.tools page title -> lead image url, "" when none
@@ -7952,23 +7984,6 @@ def build_list_art(data):
                 kind = "item"
             rows.update((("ship" if SHIPS.record_by_name(n) else "item") if kind == "mixed" else kind, n)
                         for n in ns)
-    # blueprint sets and size ladders you've started: the core piece, the first owned size
-    owned = set()
-    for v in _views(data):
-        owned.update(r[6] for r in v.get("blueprints") or [] if len(r) > 6 and r[6])
-    cat = _bp_catalog_payload() if BPS.ok else None
-    bp = {}
-    if cat:
-        cls_of = {r[0]: r[2] for r in cat["rows"]}
-        for name, _c, _w, pcs in cat["sets"]:
-            o = sum(1 for _s, k, _n in pcs if k in owned)
-            if o:
-                core = next((p for p in pcs if p[0] == 1), pcs[0])     # slot 1 is the core
-                bp[name] = cls_of.get(core[1])
-        for f in cat["fams"]:
-            if any(p[1] in owned for p in f[2]):
-                bp[f[0]] = cls_of.get(f[2][0][1])
-    rows.update(("bp", n) for n in bp)
     # where each subject's picture lives
     picks = {}                                       # (kind, name) -> wiki url or rsi record
     no_pic = [n for k, n in rows if k == "item" and not (ITEMS.ok and ITEMS.image_for(n))]
@@ -7996,9 +8011,6 @@ def build_list_art(data):
             if not u and n in commodities:
                 crate = next((f for rx, f in _CARGO_CRATE if re.search(rx, n, re.I)), None)
             picks[(kind, n)] = _wiki_file(crate) if crate else (u or _xp_by_name(n))
-        elif kind == "bp":
-            c = (bp.get(n) or "").lower()
-            picks[(kind, n)] = (ITEMS.imgs.get(c) if ITEMS.ok else None) or XP.art(c)
         elif kind == "place":
             picks[(kind, n)] = _place_art(n)
 
@@ -8054,6 +8066,9 @@ def render_html(data):
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
+            .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -8591,19 +8606,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   a{color:var(--cyan)}
   a.lk{color:inherit;text-decoration:none;border-bottom:1px dotted transparent;transition:.12s}
   a.lk:hover{color:var(--cyan);border-bottom-color:var(--cyan)}
-  .show-name a.lk:hover{color:var(--cyan)}
   /* HUD telemetry readout type — Share Tech Mono */
-  .kpi .l,.kpi .s,.tb-sub,.patch-meta,.bar-row .vv,.axis,.tt,.acc-lbl,
-  .selwrap>span,.section-title .tag,.row-title .tag,.side-foot,.show-count,
-  .show-sub,.chip-c,.brand-sub,.vpill .vc,.frow .fdate,.frow .fsub{font-family:var(--font-mono)}
+  .kpi .l,.kpi .s,.patch-meta,.bar-row .vv,.axis,.row-title .tag,.chip-c,.vpill .vc{font-family:var(--font-mono)}
   .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
-  header{padding:30px 0 18px;display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap}
-  h1{font-size:26px;margin:0;letter-spacing:.5px;font-weight:800}
-  h1 .d{color:var(--amber)}
-  .sub{color:var(--muted);font-size:13px;margin-top:4px}
-  .who{color:var(--cyan);font-weight:700}
-  .spacer{flex:1}
-  .gen{color:var(--dim);font-size:11px;text-align:right}
+  .who{color:var(--cyan);font-weight:var(--w-strong)}
 
   .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:8px 0 26px}
   .kpi{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
@@ -8612,7 +8618,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background:linear-gradient(90deg,var(--amber),var(--cyan))}
   .kpi::before{content:"";position:absolute;top:9px;right:9px;width:9px;height:9px;
     border-top:1px solid var(--cyan);border-right:1px solid var(--cyan);opacity:.45}
-  .kpi .v{font-size:30px;font-weight:800;line-height:1;letter-spacing:.5px}
+  .kpi .v{font-size:30px;font-weight:var(--w-strong);line-height:1;letter-spacing:.5px}
   /* Overview snapshot: four headline tiles, then a strip of supporting numbers.
      Eight equal tiles used to wrap into a lopsided 6 + 2. */
   .snap .hero{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
@@ -8622,7 +8628,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .mini::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cyan);opacity:.55}
   .mini .mi{display:flex;align-items:center;color:var(--cyan);flex:none}
   .mini .mi .csr-ic{width:20px;height:20px;stroke-width:1.6}
-  .mini .mv{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:.4px}
+  .mini .mv{font-size:19px;font-weight:var(--w-strong);font-variant-numeric:tabular-nums;letter-spacing:.4px}
   .mini .ml{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);
     margin-left:auto;text-align:right;line-height:1.25}
   .mini.na{opacity:.72}.mini.na::before{background:var(--line)}
@@ -8635,52 +8641,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-top:8px}
   .kpi .s{font-size:11px;color:var(--dim);margin-top:3px}
 
-  .section-title{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);
-    margin:30px 0 12px;display:flex;align-items:center;gap:10px}
-  .section-title::before{content:"▲";color:var(--cyan);font-size:9px}
-  .section-title .tag{color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0;font-size:11px}
-
   .showcase{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
   @media(max-width:720px){.showcase{grid-template-columns:1fr}}
-  .show-card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
-    border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
-  .show-img{height:132px;background-size:cover;background-position:center;position:relative;
-    overflow:hidden;background-color:var(--tile)}
   /* periodic cyan light sweep across the art (flight-recorder scanner) */
-  .show-img::after{content:"";position:absolute;top:-25%;bottom:-25%;width:46%;left:-60%;z-index:1;
-    pointer-events:none;transform:skewX(-16deg);
-    background:linear-gradient(90deg,transparent,rgba(120,220,245,.16),transparent);
-    animation:hudsweep 6s ease-in-out infinite}
-  @keyframes hudsweep{0%{left:-60%}55%,100%{left:165%}}
-  @media(prefers-reduced-motion:reduce){.show-img::after{animation:none;display:none}}
-  .show-img.placeholder{display:flex;align-items:center;justify-content:center;font-size:44px;
-    background:radial-gradient(120px 80px at 50% 40%,var(--panel),var(--tile))}
-  /* manufacturer logo badge (bottom-right of the art) — on a light "placard" so
-     the many dark-coloured maker logos (Anvil, Drake, MISC, Origin, K&W…) stay
-     visible on both dark and light dashboards */
-  /* light placard for BOTH themes (dark maker logos need a light backing); the
-     badge stays the same size but the logo fills more of it */
-  .show-logo-badge{position:absolute;right:10px;bottom:10px;z-index:2;height:54px;min-width:58px;max-width:162px;
-    display:flex;align-items:center;justify-content:center;padding:4px 9px;border-radius:11px;
-    background:linear-gradient(180deg,#fbfcfe,#eef2f7);border:1px solid rgba(255,255,255,.55);
-    box-shadow:0 4px 14px rgba(0,0,0,.45),inset 0 0 0 1px rgba(120,150,180,.12)}
-  .show-logo-badge img{max-height:46px;max-width:150px;object-fit:contain;display:block}
-  .show-rank{position:absolute;top:9px;left:9px;background:rgba(6,12,18,.82);color:var(--amber);
-    font-weight:800;font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid #2b4056}
-  .show-tag{position:absolute;top:9px;right:9px;background:rgba(6,12,18,.82);color:var(--cyan);
-    font-size:10px;padding:3px 8px;border-radius:20px;text-transform:uppercase;letter-spacing:.5px}
-  .show-body{padding:12px 14px 14px;position:relative}
-  .show-man{position:absolute;top:12px;right:12px;font-family:var(--font-mono);font-size:10px;font-weight:700;
-    letter-spacing:.08em;color:var(--cyan);border:1px solid var(--line);border-radius:6px;padding:3px 7px;
-    background:var(--tile);white-space:nowrap}
-  /* real manufacturer logo (from the SC wiki) in the maker sub-line */
-  .show-sub.logo{margin-top:5px;min-height:26px;display:flex;align-items:center}
-  .show-logo{height:23px;max-width:150px;object-fit:contain;object-position:left center;display:block}
-  :root[data-theme="light"] .show-logo{filter:brightness(0) saturate(0) opacity(.72)}
-  .show-name{font-weight:800;font-size:16px;line-height:1.15;padding-right:46px}
-  .show-sub{color:var(--muted);font-size:12px;margin-top:2px}
-  .show-count{color:var(--amber);font-size:13.5px;margin-top:8px;font-weight:700}
-  .show-count.g{color:var(--cyan)}
   /* flight-recorder HUD chips: take-offs + first/last flown */
   .mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
   .mchip{display:flex;flex-direction:column;gap:1px;padding:4px 8px 4px 9px;position:relative;
@@ -8688,11 +8651,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background:rgba(91,209,230,.05)}
   .mchip.to{border-left-color:var(--amber);background:rgba(240,180,60,.06)}
   .mchip .mk{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.12em;color:var(--muted)}
-  .mchip .mv{font-family:var(--font-mono);font-size:12.5px;color:var(--txt);font-variant-numeric:tabular-nums;line-height:1.15;font-weight:600}
+  .mchip .mv{font-family:var(--font-mono);font-size:12.5px;color:var(--txt);font-variant-numeric:tabular-nums;line-height:1.15;font-weight:var(--w-strong)}
   .mchip.to .mv{color:var(--amber)}
   /* data the game build never recorded — muted so it reads as "absent", not "zero" */
   .mchip.na{border-left-color:var(--line);background:transparent}
-  .mchip.na .mv{color:var(--dim);font-weight:500}
+  .mchip.na .mv{color:var(--dim);font-weight:var(--w-strong)}
   .bar-row .vv .vv-u{font-family:var(--font-mono);font-size:9.5px;color:var(--dim);letter-spacing:.06em}
   .bar-row .bsub .mchips{margin-top:5px}
   /* machine spec sheet — a read-out panel, one row per component */
@@ -8701,9 +8664,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .spec{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--panel)}
   .spec .sk{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.14em;
     text-transform:uppercase;color:var(--muted)}
-  .spec .sv{font-size:13.5px;color:var(--txt);font-weight:600;line-height:1.3;word-break:break-word}
+  .spec .sv{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);line-height:1.3;word-break:break-word}
   .spec .ss{font-family:var(--font-mono);font-size:10px;color:var(--dim)}
-  .spec.na .sv{color:var(--dim);font-weight:500}
+  .spec.na .sv{color:var(--dim);font-weight:var(--w-strong)}
   /* dated list of hardware / driver changes */
   .tline{display:flex;flex-direction:column;gap:0;margin-top:2px}
   .tev{display:flex;gap:12px;align-items:baseline;padding:8px 2px;border-bottom:1px dashed var(--line)}
@@ -8719,11 +8682,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
      Both lines stay on one line each (ellipsis) so every row, ghost padding included,
      is the same height and the card does not move between pages. */
   .tev.crow{--cin:132px;flex-direction:column;align-items:stretch;gap:3px}
-  .crow .cl1,.crow .cl2{display:flex;gap:12px;min-width:0}
+  .crow .cl1{display:flex;gap:12px;min-width:0}
   .crow .cl1{align-items:baseline}
   /* fixed stamp column: line 2 and the details indent to exactly where line 1's text starts */
   .crow .td{flex:none;width:120px;min-width:120px}
-  .crow .cl2{align-items:center;min-height:24px;padding-left:var(--cin)}
   .crow .cl1{align-items:center}
   .crow .cl1 .tw .cs{color:var(--dim)}
   .crow .cl1 .tv{flex:none;white-space:nowrap}
@@ -8778,17 +8740,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     border:1px solid var(--line);border-left:3px solid var(--dim);background:var(--panel);margin-top:9px}
   .chk .ci{flex:0 0 auto;width:19px;height:19px;color:var(--dim);margin-top:1px}
   .chk .ci svg{width:19px;height:19px}
-  .chk .ct2{font-size:13.5px;color:var(--txt);font-weight:600;margin-bottom:2px}
+  .chk .ct2{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);margin-bottom:2px}
   .chk .cd{font-size:12.5px;color:var(--muted);line-height:1.6}
   .chk.bad{border-left-color:#ff5468} .chk.bad .ci{color:#ff5468}
   .chk.warn{border-left-color:var(--amber)} .chk.warn .ci{color:var(--amber)}
   .chk.ok{border-left-color:#4ade80} .chk.ok .ci{color:#4ade80}
-  /* current graphics settings, shown as raw values (the tier names aren't knowable) */
-  .setg{display:grid;grid-template-columns:repeat(auto-fit,minmax(176px,1fr));gap:7px;margin-top:4px}
-  .setg .st{display:flex;justify-content:space-between;gap:10px;align-items:baseline;
-    padding:7px 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel2)}
-  .setg .st b{font-family:var(--font-mono);font-size:12.5px;color:var(--cyan);font-weight:600}
-  .setg .st span{font-size:11.5px;color:var(--muted)}
   /* live crash / disconnect alerts — fixed so they land wherever you're reading */
   #alerts{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;flex-direction:column;
     gap:9px;max-width:min(430px,calc(100vw - 36px))}
@@ -8800,13 +8756,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .alert .ai{flex:0 0 auto;width:20px;height:20px;color:var(--amber);margin-top:1px}
   .alert.bad .ai{color:#ff5468}
   .alert .ai svg{width:20px;height:20px}
-  .alert .at{font-size:13.5px;font-weight:700;color:var(--txt);margin-bottom:3px}
+  .alert .at{font-size:13.5px;font-weight:var(--w-strong);color:var(--txt);margin-bottom:3px}
   .alert .ad{font-size:12px;color:var(--muted);line-height:1.55}
   .alert .ax{margin-left:auto;background:none;border:0;color:var(--dim);cursor:pointer;
     font-size:17px;line-height:1;padding:0 2px}
   .alert .ax:hover{color:var(--txt)}
   .alert .amore{margin-top:7px;font-family:var(--font-mono);font-size:10.5px;color:var(--dim)}
-  /* ---- watchdog: scanner head + per-channel status lights ---- */
   /* A dot alone reads as decoration. The sweeping bar is the thing that says "this is
      running right now", and it is the first element in the card for that reason. */
   .wscan{border:1px solid var(--line);border-radius:10px;background:var(--panel2);
@@ -8843,14 +8798,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .slight.off  .dot{background:#5a6e81;opacity:.5}
   @keyframes sPulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}
     100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
-  .slight .sn{font-size:13.5px;color:var(--txt);font-weight:700;letter-spacing:.05em}
+  .slight .sn{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);letter-spacing:.05em}
   .slight .sm{margin-left:auto;text-align:right;font-size:11px;color:var(--dim);line-height:1.5}
-  .slight .sm b{color:var(--txt);font-weight:700;letter-spacing:.04em}
+  .slight .sm b{color:var(--txt);font-weight:var(--w-strong);letter-spacing:.04em}
   .slight.live .sm b{color:#4ade80}
   .wbar{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
   .wbar span{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--dim);
     border:1px solid var(--line);border-radius:7px;padding:7px 11px;background:var(--panel2)}
-  .wbar b{color:var(--cyan);font-weight:700}
+  .wbar b{color:var(--cyan);font-weight:var(--w-strong)}
   /* paste-the-path escape hatch: the native folder dialog can end up behind the
      browser on some setups, and there has to be a way through that doesn't depend on
      winning a fight with Windows over window focus */
@@ -8871,44 +8826,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* ---- blueprint library: compact filter pills + search, list rows reuse .tline ---- */
   .vpill.sm{font-size:12px;padding:6px 11px;border-radius:8px}
   .vpill.sm .vc{font-size:10px;margin-left:5px;opacity:.75}
-  .bpbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 12px}
-  .bpq{font-family:var(--font-mono);font-size:11.5px;color:var(--txt);background:var(--panel2);
-    border:1px solid var(--line);border-radius:8px;padding:7px 10px;flex:1;min-width:190px}
-  .bpq:focus{outline:none;border-color:var(--cyan)}
-  .bpk{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;color:var(--dim);margin-left:9px}
-  .bpx{color:var(--amber);font-weight:600}
-  .bph{font-family:var(--font-mono);font-size:10px;color:var(--dim)}
-  .bpsep{width:1px;height:22px;background:var(--line);margin:0 4px}
-  /* planner */
-  .bppl{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--cyan);cursor:pointer;margin-left:9px;text-transform:uppercase}
-  .bppl:hover{text-decoration:underline}
-  .bpph{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:4px 2px 10px;font-size:13.5px}
-  .bpok{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--green);text-transform:uppercase}
-  .bpst{font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;padding:2px 7px;border-radius:4px;margin-left:8px;white-space:nowrap}
-  .bpst.ok{color:var(--green);border:1px solid var(--green)} .bpst.no{color:var(--amber);border:1px solid var(--amber)}
-  /* collection board: armour sets, weapon size ladders, component grid */
-  .bsets{display:flex;flex-direction:column}
-  .bset,.blad{display:flex;gap:12px;align-items:center;padding:7px 2px;border-bottom:1px dashed var(--line);font-size:12.5px}
-  .bset .bsn,.blad .bsn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .bsl{display:flex;gap:4px;flex:none}
-  .bsq,.bdot{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1px solid var(--dim);
-    font-family:var(--font-mono);font-size:10px;font-style:normal;color:var(--dim);box-sizing:border-box}
-  .bsq{border-radius:3px} .bdot{border-radius:50%;width:17px;height:17px}
-  .bsq.on,.bdot.on{background:var(--cyan);border-color:var(--cyan);color:var(--bg);font-weight:700}
-  .bsq.na,.bdot.na{border-style:dotted;opacity:.3}
-  .bsc{font-family:var(--font-mono);font-size:11px;width:34px;text-align:right;flex:none}
-  .bsgo{font-size:11px;color:var(--amber);width:150px;flex:none;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .bsgo.done{color:var(--green)} .bsgo.dim{color:var(--dim)}
-  .bsets .foot-link{align-self:flex-start;margin-top:8px}
-  .bgrid-wrap{overflow-x:auto}
-  .bgrid{border-collapse:separate;border-spacing:3px;width:100%;font-size:12px}
-  .bgrid th{font-family:var(--font-mono);font-weight:400;font-size:10px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase;padding:4px 6px;text-align:left;white-space:nowrap}
-  .bgrid thead th{text-align:center}
-  .bgrid td{text-align:center;padding:9px 4px;border:1px solid var(--line);border-radius:4px;font-family:var(--font-mono);
-    background:rgba(var(--heat-rgb),calc(var(--f,0)*.5))}
-  .bgrid td b{font-weight:700;color:var(--txt)} .bgrid td span{color:var(--dim);font-size:10px}
-  .bgrid td.full{border-color:var(--cyan)} .bgrid td.na{border-style:dotted;background:transparent}
-  @media (max-width:900px){ .bsgo{display:none} }
   /* pager under a long list */
   .pager{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
   .pager .pgi{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;color:var(--dim)}
@@ -8922,7 +8839,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   details.fold>summary::before{content:"▸";color:var(--cyan);font-size:10px;transition:transform .15s}
   details.fold[open]>summary::before{transform:rotate(90deg)}
   details.fold>summary:hover{color:var(--txt)}
-  details.fold>summary b{color:var(--txt);font-weight:600}
+  details.fold>summary b{color:var(--txt);font-weight:var(--w-strong)}
   details.fold>summary .cnt{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--dim)}
   /* section footnotes: one line, folded detail */
   details.fold.nf{margin-top:26px;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
@@ -8946,7 +8863,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     font-family:var(--font-mono);font-size:8.5px;letter-spacing:.16em;vertical-align:middle}
   .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px}
   .act{padding:12px 13px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
-  .act .at2{font-size:12.5px;color:var(--txt);font-weight:600;margin-bottom:3px}
+  .act .at2{font-size:12.5px;color:var(--txt);font-weight:var(--w-strong);margin-bottom:3px}
   .act .ad2{font-size:11.5px;color:var(--dim);line-height:1.5;margin-bottom:9px}
   .act .row{display:flex;gap:7px;flex-wrap:wrap}
   .act button{font-family:inherit}
@@ -8964,7 +8881,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     border-color:var(--cyan);opacity:.45;pointer-events:none;z-index:1}
   .card::before{top:6px;left:6px;border-left:1.5px solid;border-top:1.5px solid;border-top-left-radius:3px}
   .card::after{bottom:6px;right:6px;border-right:1.5px solid;border-bottom:1.5px solid;border-bottom-right-radius:3px}
-  .card h3{margin:0 0 14px;font-size:13px;font-weight:700;color:var(--txt);
+  .card h3{margin:0 0 14px;font-size:13px;font-weight:var(--w-strong);color:var(--txt);
     text-transform:uppercase;letter-spacing:.6px;display:flex;align-items:center;gap:8px}
   /* HUD tick before every card title */
   .card h3::before{content:"";width:3px;height:12px;background:var(--cyan);border-radius:1px;
@@ -8977,7 +8894,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* patch tabs */
   .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
   .tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);
-    padding:8px 15px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;
+    padding:8px 15px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:var(--w-strong);
     transition:.15s;user-select:none}
   .tab:hover{color:var(--txt);border-color:var(--hover-line)}
   .tab.active{color:#06121f;background:linear-gradient(90deg,var(--amber),#ffca5f);
@@ -8986,7 +8903,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
   /* legacy PU/AC venue toggle */
   .vtoggle{display:flex;gap:10px;margin:2px 0 6px;flex-wrap:wrap}
-  .vpill{font-family:inherit;font-size:14px;font-weight:600;cursor:pointer;
+  .vpill{font-family:inherit;font-size:14px;font-weight:var(--w-strong);cursor:pointer;
     border:1px solid var(--line);background:var(--panel);color:var(--muted);
     padding:10px 18px;border-radius:11px;transition:.14s}
   .vpill:hover:not(:disabled){color:var(--txt);border-color:var(--hover-line)}
@@ -8998,8 +8915,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .bars{display:flex;flex-direction:column;gap:11px}
   .bar-row{display:block}
   .bar-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:5px}
-  .bar-row .nm{color:var(--txt);font-size:13.5px;font-weight:600;line-height:1.2}
-  .bar-row .rk{color:var(--dim);font-weight:700;margin-right:7px}
+  .bar-row .nm{color:var(--txt);font-size:13.5px;font-weight:var(--w-strong);line-height:1.2}
+  .bar-row .rk{color:var(--dim);font-weight:var(--w-strong);margin-right:7px}
   .bar-track{background:var(--track);border-radius:6px;height:14px;overflow:hidden;border:1px solid var(--track-line)}
   .bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--cyan),#2b9fb3)}
   .bar-row .vv{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
@@ -9009,239 +8926,70 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .tool .bar-fill{background:linear-gradient(90deg,var(--purple),#7d5bb0)}
 
   /* first-flight date list */
-  .flist{display:flex;flex-direction:column}
-  .frow{display:flex;justify-content:space-between;align-items:baseline;gap:14px;
-    padding:10px 2px;border-bottom:1px solid rgba(30,42,56,.55)}
-  .frow:last-child{border-bottom:0}
-  .frow .fnum{color:var(--dim);font-weight:700;font-size:12px;margin-right:9px;
-    font-variant-numeric:tabular-nums}
-  .frow .fship{font-size:14px;font-weight:600;flex:1;min-width:0}
-  .frow .fsub{color:var(--muted);font-size:11.5px;font-weight:400;margin-left:8px}
-  .frow .fdate{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--amber);
-    font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:.02em}
 
   .empty{color:var(--dim);font-size:12.5px;padding:8px 0}
   .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
   .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:middle}
-
-  .mono{font-variant-numeric:tabular-nums}
   .kpi .v{font-variant-numeric:tabular-nums}
 
   /* showcase classification chips */
-  .show-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
   .chip-c{font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);
     background:var(--tile);color:var(--muted);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
-  .chip-c.sz{color:#06121f;font-weight:700;border:0}
+  .chip-c.sz{color:#06121f;font-weight:var(--w-strong);border:0}
   .chip-c.sz.Small{background:#6fbf7f}.chip-c.sz.Medium{background:#42d0e6}
   .chip-c.sz.Large{background:#f4a92a}.chip-c.sz.Capital{background:#ff5468}
   .chip-c.sz.Vehicle,.chip-c.sz.Gravlev{background:#8aa0b8}
-  .chip-c.energy{border-color:#3fd0e6;color:#3fd0e6}
-  .chip-c.ballistic{border-color:#f4a92a;color:#f4a92a}
-  .chip-c.hybrid{border-color:#b98bff;color:#b98bff}
 
   /* RSI profile strip */
   .profile{display:flex;align-items:center;gap:16px;background:linear-gradient(180deg,var(--panel),var(--panel2));
     border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:4px 0 8px}
   .profile img{width:58px;height:58px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:var(--tile)}
   .profile .pmain{display:flex;flex-direction:column;gap:2px}
-  .profile .ph{font-size:17px;font-weight:800}
+  .profile .ph{font-size:17px;font-weight:var(--w-strong)}
   .profile .psub{color:var(--muted);font-size:12.5px}
   .profile .pfacts{margin-left:auto;display:flex;gap:22px;flex-wrap:wrap;text-align:right}
   .profile .pf .l{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim)}
-  .profile .pf .v{font-size:13.5px;color:var(--txt);font-weight:600}
+  .profile .pf .v{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong)}
   @media(max-width:680px){.profile .pfacts{margin-left:0;width:100%;text-align:left}}
   .note{color:var(--dim);font-size:11.5px;margin-top:26px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
   svg{display:block;width:100%;height:auto;overflow:visible}
-  .tt{fill:var(--txt);font-size:11px}
   .axis{fill:var(--muted);font-size:11px}
   rect.hover:hover{opacity:.82;cursor:default}
   rect.hitcol{cursor:pointer}
   rect.hitcol:hover{fill:rgba(91,209,230,.07)}
-  .chart-reset{font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;text-transform:none;
-    cursor:pointer;color:var(--cyan);background:transparent;border:1px solid var(--line);
-    border-radius:7px;padding:5px 11px;transition:.13s;white-space:nowrap}
-  .chart-reset:hover{border-color:var(--cyan);background:rgba(91,209,230,.09)}
   .patch-meta{color:var(--muted);font-size:12.5px;margin:2px 0 20px}
 
   /* app shell: sidebar + main */
   .app{display:flex;min-height:100vh}
-  .sidebar{width:222px;flex:0 0 222px;border-right:1px solid var(--line);
-    background:var(--sidebar-bg);position:sticky;top:0;height:100vh;display:flex;
-    flex-direction:column;padding:18px 12px;gap:4px;z-index:20}
   /* the logo doubles as a home button — resets channel/account/patch to defaults */
-  .brand{display:flex;align-items:center;gap:10px;padding:4px 8px 15px;width:100%;
-    background:none;border:0;font-family:inherit;text-align:left;cursor:pointer;
-    border-radius:10px;transition:.13s}
-  .brand:hover .brand-mark{filter:drop-shadow(0 0 10px rgba(91,209,230,.75))}
-  .brand:hover .brand-name{color:var(--cyan)}
-  .brand:focus-visible{outline:1px solid var(--cyan);outline-offset:2px}
   .brand-mark{width:28px;height:34px;flex:none;filter:drop-shadow(0 0 6px rgba(91,209,230,.35))}
   .brand-mark .c1{fill:var(--cyan)}
   .brand-mark .c2{fill:currentColor;opacity:.82}
   .brand-mark .c3{stroke:var(--cyan);stroke-width:3;stroke-linecap:round}
-  .brand-name{font-family:var(--font-display);font-weight:700;font-size:22px;letter-spacing:4px;
-    line-height:1;color:var(--txt)}
-  .brand-sub{font-family:var(--font-mono);font-size:7.5px;letter-spacing:1.5px;color:var(--muted);
-    margin-top:5px;white-space:nowrap}
-  nav a{position:relative;display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:10px;
-    color:var(--muted);font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;transition:.13s}
-  nav a span{font-size:15px;width:23px;height:23px;display:flex;align-items:center;justify-content:center}
-  nav a span .csr-ic{width:22px;height:22px;display:block}
   .csr-ic{width:1em;height:1em}
-  .show-img.placeholder .csr-ic{width:60px;height:60px;color:var(--dim);opacity:.65;stroke-width:1.4}
   /* inline HUD icons that replaced emoji across tiles, titles, callouts & buttons */
     .kpi .v .csr-ic{width:23px;height:23px;color:var(--cyan);vertical-align:-2px;margin-right:8px;stroke-width:1.6}
     .row-title .csr-ic{width:18px;height:18px;color:var(--cyan);vertical-align:-2px;margin-right:6px;stroke-width:1.6}
     .callout .ci .csr-ic{width:24px;height:24px;color:var(--cyan);stroke-width:1.6}
     .mbtn .csr-ic,.dct .csr-ic{width:18px;height:18px;vertical-align:-2px;margin-right:6px;stroke-width:1.6}
-    .iconbtn .csr-ic{width:20px;height:20px;stroke-width:1.6}
     .vpill .csr-ic{width:17px;height:17px;vertical-align:-2px;margin-right:5px;stroke-width:1.6}
   /* the watcher's heartbeat, in the nav — green while CSR is tailing your logs, and
      faster while Star Citizen is actually writing one. Hidden entirely for a saved
      copy of the page, where nothing is running behind it. */
-  .navlive{display:none;width:7px;height:7px;border-radius:50%;background:#4ade80;
-    margin-left:auto;flex:none;box-shadow:0 0 0 0 rgba(74,222,128,.55)}
-  .navlive.on{display:block;animation:navpulse 2.4s ease-in-out infinite}
-  .navlive.hot{animation-duration:1s;background:var(--amber);
-    box-shadow:0 0 0 0 rgba(244,169,42,.55)}
-  @keyframes navpulse{
-    0%{box-shadow:0 0 0 0 rgba(74,222,128,.5);opacity:1}
-    70%{box-shadow:0 0 0 6px rgba(74,222,128,0);opacity:.55}
-    100%{box-shadow:0 0 0 0 rgba(74,222,128,0);opacity:1}}
-  @media(prefers-reduced-motion:reduce){.navlive.on{animation:none}}
-  nav a:hover{background:var(--panel);color:var(--txt)}
-  nav a.active{background:linear-gradient(90deg,rgba(244,169,42,.18),rgba(63,208,230,.06));
-    color:var(--txt);box-shadow:inset 2px 0 0 var(--amber)}
   /* CSS tooltip for the collapsed (icon-only) sidebar */
-  nav a::after{content:attr(data-label);position:absolute;left:calc(100% + 10px);top:50%;
-    transform:translateY(-50%);background:var(--panel);color:var(--txt);font-family:var(--font-mono);
-    font-size:11px;letter-spacing:.06em;padding:6px 10px;border:1px solid var(--line);border-radius:7px;
-    white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:30;
-    box-shadow:0 8px 22px rgba(0,0,0,.45);display:none}
-  .side-foot{margin-top:auto;color:var(--dim);font-size:10.5px;padding:10px 12px;line-height:1.5;
-    display:flex;flex-direction:column;gap:12px}
-  .side-foot #gen{line-height:1.55}
   main{flex:1;min-width:0}
   /* The bar itself still spans the window so its rule and blur reach both edges; the
      controls inside are capped to the same 1180px column the content uses, so they
      line up with the cards below instead of drifting off to the right. */
-  .topbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:16px;
-    flex-wrap:wrap;padding:14px 26px;border-bottom:1px solid var(--line);
-    background:var(--topbar-bg);backdrop-filter:blur(6px);
-    max-width:1232px;box-sizing:border-box}
-  .tb-title{display:flex;flex-direction:column;gap:2px}
-  .tb-titlerow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-  #secTitle{font-size:19px;font-weight:800}
-  .scope-badge{font-family:var(--font-mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;
-    color:var(--cyan);border:1px solid var(--line);border-radius:20px;padding:3px 10px;white-space:nowrap}
-  .scope-badge.patch{color:var(--amber);border-color:rgba(244,169,42,.42)}
-  .tb-sub{color:var(--muted);font-size:12px}.tb-sub b{color:var(--cyan)}
-  /* topbar controls: account + patch dropdowns, theme toggle */
-  .tb-controls{margin-left:auto;display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
-  .selwrap{display:flex;flex-direction:column;gap:4px}
-  .selwrap>span{font-size:9.5px;text-transform:uppercase;letter-spacing:.14em;color:var(--dim);padding-left:2px}
-  .selwrap select{font-family:inherit;font-size:13px;font-weight:600;color:var(--txt);
-    background:var(--panel);border:1px solid var(--line);border-radius:9px;
-    padding:8px 32px 8px 12px;cursor:pointer;appearance:none;-webkit-appearance:none;min-width:150px;
-    transition:.13s;
-    background-image:url('data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%226%22%3E%3Cpath d=%22M1 1l4 4 4-4%22 stroke=%22%23808fa2%22 stroke-width=%221.6%22 fill=%22none%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/%3E%3C/svg%3E');
-    background-repeat:no-repeat;background-position:right 12px center}
-  .selwrap select:hover{border-color:var(--hover-line)}
-  .selwrap select:focus{outline:none;border-color:var(--cyan)}
-  /* The patch list is "Career" and a set of two-digit versions — the 150px floor meant
-     for handle-length names is dead space here. The ‹ › steppers flank it, so it reads
-     as a control rather than a stray box at this size. */
-  .selwrap.patch select{font-weight:700;min-width:0;width:112px}
-  /* patch stepper: ‹ dropdown › for walking patches without opening the list */
-  .patchnav{display:flex;align-items:flex-end;gap:6px}
-  .stepbtn{align-self:flex-end;display:flex;align-items:center;justify-content:center;
-    cursor:pointer;color:var(--muted);background:var(--panel);border:1px solid var(--line);
-    border-radius:9px;padding:0;width:30px;height:34px;transition:.13s}
-  .stepbtn:hover:not(:disabled){border-color:var(--hover-line);color:var(--cyan)}
-  .stepbtn:disabled{opacity:.34;cursor:default}
-  .stepbtn .csr-ic{width:18px;height:18px;stroke-width:2}
-  .acctnav{display:flex;align-items:flex-end;gap:6px;position:relative}
+  #secTitle{font-size:19px;font-weight:var(--w-strong)}
   /* one-time coach mark: only ever shown to people who actually have several
      accounts, and only until they answer it (choice remembered in this browser) */
-  .coach{display:none;position:absolute;top:calc(100% + 12px);right:0;z-index:60;width:300px;
-    background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--cyan);
-    border-radius:12px;padding:14px 15px;box-shadow:0 16px 44px rgba(0,0,0,.6);
-    animation:coachIn .28s ease}
-  .coach.on{display:block}
-  .coach::before{content:"";position:absolute;top:-7px;right:16px;width:12px;height:12px;
-    background:var(--panel);border-left:1px solid var(--cyan);border-top:1px solid var(--cyan);
-    transform:rotate(45deg)}
-  @keyframes coachIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-  .coach-t{font-weight:800;font-size:13.5px;color:var(--cyan);margin-bottom:6px}
-  .coach-b{font-size:12px;line-height:1.6;color:var(--muted)}
-  .coach-b b{color:var(--txt)}
-  .coach-a{display:flex;gap:8px;margin-top:12px}
-  .coach-a .mbtn{font-size:11.5px;padding:7px 11px}
-  @media(max-width:760px){.coach{right:auto;left:0;width:min(300px,86vw)}}
-  .stepbtn.pin.on{color:var(--amber);border-color:rgba(240,180,60,.5);background:rgba(240,180,60,.08)}
-  .stepbtn.pin.on:hover{color:var(--amber)}
   /* One square for every top-bar button. They were 44px while the bell came out at 40
      and the status light at 34, which read as three sizes of the same thing. */
-  .iconbtn{align-self:flex-end;display:inline-flex;align-items:center;justify-content:center;
-    font-size:15px;line-height:1;cursor:pointer;color:var(--txt);width:34px;height:34px;
-    background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:0;transition:.13s}
-  .iconbtn:hover{border-color:var(--hover-line)}
   #refreshBtn{font-size:17px}
-  /* alert bell — the standing record of everything the watcher has raised. The
-     toasts are transient by design; this is where they go once you dismiss them. */
-  .bellwrap{position:relative;align-self:flex-end}
-  .iconbtn.bell{position:relative;overflow:visible;color:var(--muted)}
-  .iconbtn.bell svg{width:18px;height:18px;display:block}
-  .bellwrap.has .iconbtn.bell{color:#ff5468}
-  .bellwrap.has .iconbtn.bell{border-color:rgba(235,110,110,.5)}
-  .bbadge{display:none;position:absolute;top:-6px;right:-6px;min-width:17px;height:17px;
-    padding:0 4px;border-radius:9px;background:#ff5468;color:#fff;font-family:var(--font-mono);
-    font-size:10px;font-weight:700;line-height:17px;text-align:center;
-    box-shadow:0 0 0 2px var(--panel)}
-  .bbadge.on{display:block;animation:alertIn .22s ease-out}
-  .bellmenu{display:none;position:absolute;top:calc(100% + 10px);right:0;z-index:70;width:330px;
-    background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
-    border-radius:12px;box-shadow:0 16px 44px rgba(0,0,0,.6);text-align:left;overflow:hidden}
-  .bellmenu.on{display:block;animation:coachIn .2s ease}
-  .bm-head{display:flex;align-items:center;justify-content:space-between;gap:9px;
-    padding:11px 13px;border-bottom:1px solid var(--line);font-family:var(--font-mono);
-    font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
-  .bm-clear{background:none;border:0;color:var(--dim);cursor:pointer;font-family:var(--font-mono);
-    font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:0}
-  .bm-clear:hover{color:var(--txt)}
-  .bm-list{max-height:min(60vh,420px);overflow-y:auto}
-  .bm-ev{display:flex;gap:10px;padding:11px 13px;border-bottom:1px solid var(--line);
-    border-left:3px solid var(--amber)}
-  .bm-ev:last-child{border-bottom:0}
-  .bm-ev.bad{border-left-color:#ff5468}
-  .bm-ev.new{background:rgba(255,84,104,.06)}
-  .bm-ev .bi{flex:0 0 auto;width:16px;height:16px;color:var(--amber);margin-top:2px}
-  .bm-ev.bad .bi{color:#ff5468}
-  .bm-ev .bi svg{width:16px;height:16px}
-  .bm-ev .bt{font-size:12.5px;font-weight:700;color:var(--txt)}
-  .bm-ev .bd{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:2px}
-  .bm-ev .bw{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.1em;color:var(--dim);margin-top:4px}
-  .bm-ev .bw a{color:var(--accent);cursor:pointer;text-decoration:none;margin-left:9px}
-  .bm-ev .bw a:hover{text-decoration:underline}
-  .bm-empty{padding:20px 13px;text-align:center;font-size:11.5px;color:var(--dim)}
-  /* CSR status light — green pulse while the app is serving this page, grey when
-     you're looking at a saved copy with nothing running behind it */
-  .statuswrap{position:relative;align-self:flex-end}
   /* Just the light. The words "CSR ON" cost 50px of top bar to say what a green
      pulsing dot already says; the full state moves to a hover tooltip, and the click
      still opens the menu that can actually do something about it. */
-  .statusbtn{display:flex;align-items:center;justify-content:center;cursor:pointer;
-    font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;color:var(--muted);
-    background:var(--panel);border:1px solid var(--line);border-radius:9px;
-    padding:0;width:34px;height:34px;transition:.13s;position:relative}
-  .statusbtn:hover{border-color:var(--hover-line);color:var(--txt)}
-  .statusbtn .st-tx{display:none}
-  .statusbtn::after{content:attr(data-tip);position:absolute;top:calc(100% + 9px);right:0;
-    background:var(--panel);color:var(--txt);font-family:var(--font-mono);font-size:11px;
-    letter-spacing:.05em;padding:7px 11px;border:1px solid var(--line);border-radius:7px;
-    white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:40;
-    box-shadow:0 8px 22px rgba(0,0,0,.45)}
-  .statusbtn:hover::after,.statusbtn:focus-visible::after{opacity:1}
   .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--dim);
     box-shadow:0 0 0 0 rgba(0,0,0,0)}
   .online .dot{background:#4ade80;animation:pulse 2.1s ease-in-out infinite}
@@ -9254,17 +9002,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   @keyframes pulseAmber{
     0%,100%{box-shadow:0 0 0 0 rgba(244,169,42,.6)}
     70%{box-shadow:0 0 0 6px rgba(244,169,42,0)}}
-  .statusmenu{display:none;position:absolute;top:calc(100% + 10px);right:0;z-index:70;width:264px;
-    background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
-    border-radius:12px;padding:14px;box-shadow:0 16px 44px rgba(0,0,0,.6);text-align:left}
-  .statusmenu.on{display:block;animation:coachIn .2s ease}
-  .sm-head{display:flex;align-items:center;gap:9px;font-weight:800;font-size:13.5px;margin-bottom:7px}
-  .sm-body{font-size:11.5px;line-height:1.6;color:var(--muted)}
-  .sm-acts{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-  .sm-acts .mbtn{font-size:11.5px;padding:7px 11px}
-  .sm-acts .mbtn.danger{border-color:rgba(235,110,110,.45);color:#eb6e6e;background:rgba(235,110,110,.08)}
-  .sm-acts .mbtn.danger:hover{background:rgba(235,110,110,.18);color:#ffd9d9}
-  @media(max-width:760px){.tb-controls{margin-left:0;width:100%}}
 
   /* refresh confirm modal + progress overlay */
   .modal-back{position:fixed;inset:0;background:rgba(4,8,13,.72);backdrop-filter:blur(3px);
@@ -9273,10 +9010,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .modal{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
     border-radius:16px;padding:28px 28px 24px;max-width:430px;width:100%;text-align:center;
     box-shadow:0 24px 70px rgba(0,0,0,.55)}
-  .modal .mh{font-family:var(--font-display);font-weight:700;font-size:19px;letter-spacing:.5px;margin-bottom:9px}
+  .modal .mh{font-family:var(--font-display);font-weight:var(--w-strong);font-size:19px;letter-spacing:.5px;margin-bottom:9px}
   .modal .mb{color:var(--muted);font-size:13.5px;line-height:1.6;margin-bottom:22px}
   .modal .mactions{display:flex;gap:10px;justify-content:center}
-  .mbtn{font-family:var(--font-display);font-weight:700;font-size:14px;letter-spacing:.5px;cursor:pointer;
+  .mbtn{font-family:var(--font-display);font-weight:var(--w-strong);font-size:14px;letter-spacing:.5px;cursor:pointer;
     border-radius:10px;padding:11px 20px;border:1px solid var(--line);transition:.13s}
   .mbtn.ghost{background:transparent;color:var(--muted)}
   .mbtn.ghost:hover{color:var(--txt);border-color:var(--hover-line)}
@@ -9288,7 +9025,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* settings window: cards, telemetry rows */
   .dmnote{font-size:11.5px;color:var(--dim);margin:2px 0 0}
   .tlmcard{text-align:left;margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-  .tlmcard .ol-t{margin-bottom:8px}
   .tlmrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0;font-size:13px;color:var(--muted)}
   .tlmrow>label,.tlmrow>.tlml{min-width:120px;color:var(--txt)}
   .tlmrow.tlmhint{margin-top:-4px;font-size:12px}
@@ -9303,14 +9039,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .tlmerr{color:#ff5468;font-size:12px;min-height:16px}
   .onlinebar{display:flex;align-items:center;gap:14px;text-align:left;margin-top:14px;
     padding:12px 14px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
-  .onlinebar .ol-t{font-weight:700;font-size:13px}
   .onlinebar .ol-s{font-size:11.5px;color:var(--muted);line-height:1.55;margin-top:3px}
   .onlinebar .mbtn{flex:none;white-space:nowrap}
   #olWhen{color:var(--dim);font-family:var(--font-mono);font-size:10.5px}
   .datarow{display:flex;gap:12px;text-align:left;margin-bottom:6px;align-items:stretch}
   .dcard{flex:1 1 0;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);
     border-radius:12px;padding:16px 15px;background:var(--panel2)}
-  .dct{font-family:var(--font-display);font-weight:700;font-size:13.5px;letter-spacing:.4px;margin-bottom:7px}
+  .dct{font-family:var(--font-display);font-weight:var(--w-strong);font-size:13.5px;letter-spacing:.4px;margin-bottom:7px}
   .dcd{color:var(--muted);font-size:12px;line-height:1.55;margin-bottom:14px;flex:1 1 auto}
   .dcard .mbtn{width:100%;padding:10px 12px;font-size:12.5px;box-sizing:border-box;margin-top:auto}
   @media(max-width:520px){.datarow{flex-direction:column}}
@@ -9318,10 +9053,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* about / legal modal */
   .modal.about{max-width:560px;text-align:left;max-height:86vh;overflow:auto;padding:26px 28px 22px}
   .about-head{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:6px}
-  .about-name{font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:.5px}
+  .about-name{font-family:var(--font-display);font-weight:var(--w-strong);font-size:17px;letter-spacing:.5px}
   .about-ver{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.04em;margin-top:3px}
   .about-body p{color:var(--muted);font-size:12.8px;line-height:1.65;margin:9px 0}
-  .about-body b{color:var(--txt);font-weight:600}
+  .about-body b{color:var(--txt);font-weight:var(--w-strong)}
   .ab-k{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim);margin-right:4px}
   .ab-sec{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;
     color:var(--cyan);margin:18px 0 2px}
@@ -9337,30 +9072,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     justify-content:center;gap:7px;text-decoration:none;font-size:11.5px;padding:9px 14px;line-height:1}
   .row .foot-link .csr-ic,.pager .foot-link .csr-ic{width:15px;height:15px;flex:none;stroke-width:1.7}
   .row .foot-link.danger{border-color:rgba(235,110,110,.45);color:#eb6e6e;background:rgba(235,110,110,.08)}
-  .foot-disc{color:var(--dim);font-size:9.5px;line-height:1.5;margin-top:9px;font-family:var(--font-mono);letter-spacing:.03em}
   .content{padding:22px 26px 70px;max-width:1180px}
-  .limited-note{margin:14px 26px 0;max-width:1180px;padding:10px 14px;border-radius:8px;
-    font-size:12.5px;line-height:1.5;color:var(--text);
-    background:rgba(240,180,60,.10);border:1px solid rgba(240,180,60,.42);
-    border-left:3px solid var(--amber)}
-  .limited-note b{color:var(--amber);font-family:var(--font-display);letter-spacing:.02em}
-  .limited-note a{color:var(--cyan)}
-  @media(max-width:760px){.limited-note{margin:12px 14px 0}
-    .sidebar{width:64px;flex-basis:64px;padding:18px 10px;align-items:center}
-    .brand{justify-content:center;padding:4px 0 12px}.brand-tx{display:none}
-    nav{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px}
-    /* gap:0 + font-size:0 so the invisible text label doesn't shove the icon off-centre */
-    /* collapsed rail: the dot rides the icon's top-right corner instead of the row end */
-    .navlive{position:absolute;top:7px;right:7px;margin-left:0}
-    nav a{justify-content:center;gap:0;font-size:0;padding:0;width:44px;height:44px;border-radius:11px}
-    nav a span{font-size:18px;width:auto}
-    /* symmetric active pill (no left inset bar when icon-only) */
-    nav a.active{box-shadow:none;background:linear-gradient(180deg,rgba(91,209,230,.20),rgba(91,209,230,.08));
-      border:1px solid rgba(91,209,230,.4)}
-    nav a.active span{color:var(--cyan)}
-    nav a::after{display:block}                 /* enable the hover tooltip */
-    nav a:hover::after{opacity:1}               /* ...and actually show it on hover */
-    .side-foot{display:none}.content{padding:18px 14px 60px}}
+  @media(max-width:760px){                 /* enable the hover tooltip */               /* ...and actually show it on hover */.content{padding:18px 14px 60px}}
 
   .row-title{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
     margin:26px 0 12px;display:flex;align-items:center;gap:9px}
@@ -9380,7 +9093,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .gic{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;
     border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--cyan)}
   .gic .csr-ic{width:24px;height:24px;stroke-width:1.6}
-  .gt{font-family:var(--font-display);font-size:16px;font-weight:800;letter-spacing:.05em;
+  .gt{font-family:var(--font-display);font-size:16px;font-weight:var(--w-strong);letter-spacing:.05em;
     text-transform:uppercase;color:var(--txt);line-height:1.15}
   .gs{font-family:var(--font-mono);font-size:11px;color:var(--dim);margin-top:3px;letter-spacing:.02em}
   .gbody>.hero{margin-top:0}
@@ -9401,13 +9114,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .org-card .ologo{width:52px;height:52px;border-radius:10px;background:var(--tile);display:flex;
     align-items:center;justify-content:center;font-size:22px;border:1px solid var(--line)}
   .org-card .ologo .csr-ic{width:30px;height:30px;color:var(--cyan);stroke-width:1.5}
-  .org-card .oname{font-weight:800;font-size:15px}
+  .org-card .oname{font-weight:var(--w-strong);font-size:15px}
   .org-card .osub{color:var(--muted);font-size:12px;margin-top:2px}
   .org-card .obadge{margin-left:auto;text-align:right}
   .org-card .obadge .k{font-size:10px;text-transform:uppercase;color:var(--dim);letter-spacing:.5px}
-  .org-card .obadge .m{font-size:15px;font-weight:700;color:var(--cyan)}
-  .kind-main{color:var(--amber);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
-  .kind-aff{color:var(--purple);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
+  .org-card .obadge .m{font-size:15px;font-weight:var(--w-strong);color:var(--cyan)}
+  .kind-main{color:var(--amber);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:var(--w-strong)}
+  .kind-aff{color:var(--purple);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:var(--w-strong)}
   .note{color:var(--dim);font-size:11.5px;margin-top:26px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
   /* section explainer callout */
   .callout{display:flex;gap:13px;align-items:flex-start;
@@ -9415,19 +9128,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:12px;
     padding:14px 17px;margin:2px 0 18px;font-size:12.8px;line-height:1.6;color:var(--muted);box-shadow:var(--card-shadow)}
   .callout .ci{font-size:19px;flex:none;line-height:1.3}
-  .callout b{color:var(--txt);font-weight:600}
+  .callout b{color:var(--txt);font-weight:var(--w-strong)}
   .callout .ct{color:var(--cyan)}
-  .clink{color:var(--cyan);cursor:pointer;font-weight:600;white-space:nowrap;
+  .clink{color:var(--cyan);cursor:pointer;font-weight:var(--w-strong);white-space:nowrap;
     border-bottom:1px solid transparent;transition:border-color .12s}
   .clink:hover{border-bottom-color:var(--cyan)}
-
-/* ==== CSR Hybrid — primitives layer (spec 1) ==================================
-   Appended AFTER every other rule. It only restyles existing classes: no markup,
-   ids, data-* attributes or JS change, so group()/kpiRow()/miniTile()/cardHTML()/
-   barsCard()/hbars()/noteFold()/.vpill/.tline/.pager/.bp* keep working as-is.
-   Delete the block to roll back. Values match Superdesign drafts 421d38a3 (dark,
-   v9) and e9ce8ba7 (light, v2).
-   ========================================================================== */
 
 /* ---- tokens: additions + contrast fixes ---- */
 :root{
@@ -9458,13 +9163,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 .card{border-radius:var(--r-lg);padding:22px 24px}
 .card::before,.card::after{display:none}        /* corner brackets: hero + patch chart only */
-.card h3{font-size:15px;font-weight:500;letter-spacing:.06em;margin:0 0 16px}
+.card h3{font-size:15px;font-weight:var(--w-strong);letter-spacing:.06em;margin:0 0 16px}
 .card h3::before{display:none}
 .card h3 .u{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
 .grid2,.grid3{gap:20px}
 
 /* ---- section titles ---- */
-.row-title{font-size:16px;font-weight:500;letter-spacing:.06em;color:var(--txt);margin-top:34px}
+.row-title{font-size:16px;font-weight:var(--w-strong);letter-spacing:.06em;color:var(--txt);margin-top:34px}
 .row-title::before{display:none}
 .row-title .tag{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
 
@@ -9475,14 +9180,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .ghead{gap:14px;margin-bottom:18px}
 .gnum{font-size:11px;border-radius:999px;padding:4px 9px;background:var(--tint-cyan);border-color:transparent}
 .gic{width:44px;height:44px;border-radius:var(--r-md);background:var(--glass);border-color:var(--glass-line)}
-.gt{font-size:18px;font-weight:600;letter-spacing:.04em}
+.gt{font-size:18px;font-weight:var(--w-strong);letter-spacing:.04em}
 .gs{font-size:12px}
 
 /* ---- kpiRow([[icon,value,label,sub,'na']]) ---- */
 .hero{gap:16px}
 .kpi{border-radius:var(--r-lg);padding:20px 22px 18px}
 .kpi::after,.kpi::before{display:none}           /* accent line belongs to the page hero only */
-.kpi .v{font-size:34px;font-weight:500;letter-spacing:-.01em}
+.kpi .v{font-size:34px;font-weight:var(--w-strong);letter-spacing:-.01em}
 .kpi .l{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;margin-top:10px}
 .kpi .s{font-family:var(--font-mono);font-size:12px;color:var(--dim);margin-top:4px}
 .kpi.na .v{font-size:26px}
@@ -9497,7 +9202,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 /* ---- hbars() / barsCard ---- */
 .bars{gap:14px}
 .bar-head .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}  /* long ship names ellipsise */
-.bar-row .nm{font-size:14px;font-weight:500}
+.bar-row .nm{font-size:14px;font-weight:var(--w-strong)}
 .bar-row .rk{font-family:var(--font-mono);font-weight:400}
 .bar-row .vv{font-family:var(--font-mono);font-size:13px}
 .bar-row .vv .vv-u,.bar-row .bsub{font-size:11px}
@@ -9505,20 +9210,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .bar-fill{border-radius:999px}
 
 /* ---- pills: .vpill / .vpill.sm (+ .vc) ---- */
-.vpill{border-radius:999px;font-weight:500;background:var(--glass);border-color:var(--glass-line)}
+.vpill{border-radius:999px;font-weight:var(--w-strong);background:var(--glass);border-color:var(--glass-line)}
 .vpill.on{background:var(--tint-amber);border-color:var(--amber);color:var(--amber)}
 .vpill.sm{border-radius:999px;padding:6px 13px}
 .vpill.sm .vc,.vpill .vc{font-size:11px}
-
-/* ---- Blueprint/planner bits ---- */
-.bpbar{gap:8px;margin:8px 0 14px}
-.bpq{height:34px;border-radius:999px;padding:0 14px;font-size:12px;background:var(--glass);border:1px solid var(--glass-line)}
-.bpq:focus{outline:none}.bpq:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-.bpk,.bph,.bpok,.bpst{font-size:11px}
-.bpst{border-radius:999px}
-.bset,.blad{font-size:13px;padding:8px 2px}
-.bgrid th,.bgrid td span{font-size:11px}
-.bgrid td{border-radius:var(--r-sm)}
 
 /* ---- .tline > .tev(.td .tw .tv) ---- */
 .tev{padding:10px 2px;border-bottom-style:solid;border-bottom-color:var(--glass-line)}
@@ -9540,10 +9235,6 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
 .callout{border-radius:var(--r-md);font-size:13.5px}
 .empty{font-size:13px}
 
-/* ---- stacking: glass (backdrop-filter) makes stacking contexts; keep topbar popovers
-        (#mainHint, #bellMenu, #statusMenu) above page cards ---- */
-.topbar{z-index:30}
-
 /* ==== CSR Hybrid — shell layer (spec 2) =======================================
    Appended after the spec-1 primitives block. Goes with the spec-2 topbar markup
    (scope pill + popover) and the shell JS next to maybeShowHint(). Sidebar markup
@@ -9556,107 +9247,21 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
   --hover-tint:rgba(23,35,47,.05); --soft:rgba(23,35,47,.04); }
 
 /* ---- sidebar: floating glass rail ---- */
-.sidebar{width:232px;flex:0 0 232px;height:calc(100vh - 32px);top:16px;margin:16px 0 16px 16px;
-  padding:24px 14px 16px;border:1px solid var(--glass-line);border-radius:var(--r-lg);
-  background:var(--glass);box-shadow:var(--glass-shadow);
-  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
-.brand{padding:0 8px 26px}
 .brand-mark{width:30px;height:37px}
-.brand-name{font-size:21px}
-.brand-sub{font-size:10px;letter-spacing:.04em}
-nav a{min-height:42px;padding:0 12px;font-weight:500;border-left:3px solid transparent;border-radius:10px}
-nav a:hover{background:var(--hover-tint)}
-nav a.active{background:linear-gradient(90deg,var(--tint-amber),var(--tint-cyan) 140%);color:var(--amber);
-  box-shadow:none;border-left-color:var(--amber);border-radius:0 10px 10px 0}
-nav a.active span{color:var(--amber)}
-.side-foot{font-size:11px;border-top:1px solid var(--glass-line);padding:14px 4px 0}
-.side-foot .foot-link{min-height:36px;border:1px solid var(--glass-line);border-radius:var(--r-sm)}
-nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow:var(--menu-shadow)}
 
-/* icon rail from 1120px (was 760px) — same rules the app already uses at 760 */
-@media(max-width:1120px){
-  .sidebar{width:76px;flex-basis:76px;padding:20px 10px;align-items:center}
-  .brand{justify-content:center;padding:0 0 18px}.brand-tx{display:none}
-  nav{width:100%;display:flex;flex-direction:column;align-items:center;gap:4px}
-  .navlive{position:absolute;top:7px;right:7px;margin-left:0}
-  nav a{justify-content:center;gap:0;font-size:0;padding:0;width:46px;height:46px;min-height:0;border-left:0;border-radius:12px}
-  nav a span{font-size:18px;width:auto}
-  nav a.active{border:1px solid rgba(244,169,42,.45);border-radius:12px}
-  nav a::after{display:block} nav a:hover::after,nav a:focus-visible::after{opacity:1}
-  .side-foot{display:none}
-}
-@media(max-width:760px){ .sidebar{width:64px;flex-basis:64px;margin:10px 0 10px 10px;height:calc(100vh - 20px);top:10px} }
-
-/* ---- topbar: title · scope pill · tools ---- */
-.topbar{z-index:30;gap:18px;padding:22px 32px 16px;border-bottom:0;
-  background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-  /* no mask or overflow on .topbar: the scope, bell and status popovers hang below it */
 /* the bar and the cards share one fluid width and the same side padding, so their
    edges line up at any window size */
-.topbar,.content,.limited-note{max-width:none}
+.content{max-width:none}
 .content{padding-left:32px;padding-right:32px}
-.limited-note{margin-left:32px;margin-right:32px}
 /* charts keep their aspect ratio. On a very wide window a full-width chart stops
    growing taller here and centres in its card */
 .content .card svg{max-height:460px}
-#secTitle{font-size:28px;font-weight:600;letter-spacing:-.01em}
-.scope-badge{font-size:11px;border-radius:6px;padding:3px 8px;border-color:rgba(91,209,230,.45)}
-.scope-badge.patch{border-color:rgba(244,169,42,.55)}
-.tb-sub{font-size:13px}
-
-.tb-scope{display:flex;align-items:center;gap:6px}
-.stepbtn{width:40px;height:40px;border-radius:50%;border:0;background:var(--soft);align-self:center}
-.stepbtn:hover:not(:disabled){background:var(--hover-tint);color:var(--txt)}
-.scopewrap{position:relative}
-.scopepill{display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;border-radius:999px;cursor:pointer;
-  font-family:inherit;font-size:14px;color:var(--txt);background:var(--glass);border:1px solid var(--glass-line);
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);max-width:min(46vw,420px)}
-.scopepill:hover{background:var(--hover-tint)}
-.scopepill[aria-expanded="true"]{border-color:var(--cyan)}
-.sp-k{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
-.sp-k.sel{color:var(--amber)}
-.sp-acct{font-weight:500;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sp-dot{width:4px;height:4px;border-radius:50%;background:var(--glass-line);flex:none}
-.sp-att{display:none;width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 6px rgba(244,169,42,.7);flex:none}
-.sp-att.on{display:block}
-.sp-chev{width:12px;height:8px;flex:none;fill:none;stroke:var(--dim);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-
-.scopemenu{display:none;position:absolute;top:calc(100% + 10px);left:0;z-index:70;width:340px;padding:18px;
-  background:var(--menu-bg);border:1px solid var(--glass-line);border-radius:16px;box-shadow:var(--menu-shadow)}
-.scopemenu.on{display:flex;flex-direction:column;gap:14px;animation:coachIn .18s ease}
-.scopemenu .selwrap{width:100%}
-.scopemenu .selwrap select,.scopemenu .selwrap.patch select{width:100%;min-width:0;height:40px;border-radius:var(--r-sm);
-  background-color:var(--panel2);font-weight:500}
-.scopemenu .acctnav{width:100%;align-items:flex-end}
-.scopemenu .acctnav .selwrap{flex:1;min-width:0}
-.scopemenu .stepbtn.pin{width:40px;height:40px;border-radius:var(--r-sm);border:1px solid var(--glass-line);background:var(--soft)}
-.scopemenu .patchnav{width:100%}
-.selwrap>span{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em}
-
-/* the coach mark now lives inline at the top of the scope menu */
-.scopemenu .coach{position:static;width:auto;margin:-4px -4px 0;padding:12px 14px;border-radius:12px;
-  background:var(--tint-cyan);border:1px solid rgba(91,209,230,.45);box-shadow:none;animation:none}
-.scopemenu .coach::before{display:none}
-.coach-b{font-size:13px}.coach-a .mbtn{font-size:13px;min-height:34px}
-
-/* tool buttons: one 40px round size, borderless */
-.tb-controls{align-items:center;gap:2px}
-.iconbtn,.statusbtn{width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:var(--muted);align-self:center}
-.iconbtn:hover,.statusbtn:hover{background:var(--hover-tint);color:var(--txt)}
-.bellwrap,.statuswrap{align-self:center}
-.bellwrap.has .iconbtn.bell{background:rgba(255,84,104,.10)}
-.tb-sep{width:1px;height:24px;background:var(--glass-line);margin:0 8px}
-.bbadge{top:-2px;right:-2px;font-size:11px;box-shadow:0 0 0 2px var(--bg)}
-.bellmenu,.statusmenu{background:var(--menu-bg);border-color:var(--glass-line);border-radius:16px;box-shadow:var(--menu-shadow)}
-.bm-head,.bm-clear{font-size:11px}.bm-ev .bt{font-size:13.5px}.bm-ev .bd,.sm-body{font-size:13px}.bm-ev .bw{font-size:11px}
-.bm-empty{font-size:13px}
-.sm-acts .mbtn{font-size:13px;min-height:34px}
-.statusbtn::after,nav a::after{font-size:11px}
+#secTitle{font-size:28px;font-weight:var(--w-strong);letter-spacing:-.01em}
 
 /* ---- top-right menus: layout pass ---- */
 .modal{position:relative}
 /* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
-.modal,.sidebar,.kpop,.bellmenu,.statusmenu,.upanel{--sb-inset:12px}
+.modal,.kpop,.upanel{--sb-inset:12px}
 @media(any-pointer:fine){
   .modal.about{scrollbar-gutter:stable;padding-right:16px}
 }
@@ -9680,7 +9285,7 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
 #olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
-#olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:600;margin-top:4px}
+#olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
 .tlmrow>label,.tlmrow>.tlml{min-width:170px}
@@ -9708,14 +9313,14 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .set-l .mh{margin:0 0 18px;padding:0 12px}
 .set-tabs{display:flex;flex-direction:column;gap:4px}
 .set-tabs button{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;
-  color:var(--muted);font:500 14.5px var(--font-display);text-align:left;cursor:pointer;transition:.13s}
+  color:var(--muted);font:var(--w-strong) 14.5px var(--font-display);text-align:left;cursor:pointer;transition:.13s}
 .set-tabs button:hover{background:var(--hover-tint);color:var(--txt)}
 .set-tabs button[aria-selected="true"]{background:var(--tint-cyan);color:var(--cyan)}
 .set-tabs .csr-ic{width:19px;height:19px;margin:0;flex:none}
 .setw :is(button,input,select,a):focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .set-n{margin:auto 0 0;padding:16px 12px 0;font-size:12px;line-height:1.5;color:var(--muted)}
 .set-r{min-height:0;overflow-y:auto;padding:26px 28px 24px}
-.set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:600;line-height:1.3}
+.set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:var(--w-strong);line-height:1.3}
 .set-p .mb{margin:14px 0 0;min-height:18px}
 .setw .tlmrow.tlmhint{display:block}
 .setw .tlmrow:has(+ .tlmerr){border-bottom:0}
@@ -9734,26 +9339,6 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
   .setw .datarow{flex-direction:column}.setw .datarow.three .dcard{flex:none}
 }
 @media(max-width:760px) and (any-pointer:fine){ .set-r{padding-right:6px} }
-/* alerts + status menus */
-.bellmenu{width:360px}
-.bm-head{padding:12px 14px}
-.bm-clear{padding:4px 6px;margin:-4px -6px;border-radius:6px}
-.bm-clear:hover{background:var(--hover-tint)}
-.bm-ev{padding:12px 14px;gap:11px}
-.bm-ev.new:not(.bad){background:rgba(244,169,42,.06)}
-.bm-ev .bw{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}
-.bm-ev .bw a{margin-left:auto;font-family:inherit;letter-spacing:0;font-size:12px}
-.statusmenu{width:300px;padding:16px}
-.sm-head{font-size:14.5px;margin-bottom:6px}
-.sm-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
-.sm-acts .mbtn{width:100%;padding:8px 10px;min-height:36px}
-.sm-acts #smAuto,.sm-acts .dmnote{grid-column:1/-1}
-.sm-acts .mbtn:not(.danger){background:transparent;color:var(--txt);border-color:var(--line)}
-.sm-acts .mbtn:not(.danger):hover{border-color:var(--hover-line);background:var(--hover-tint)}
-.sm-acts .mbtn.on{border-color:rgba(74,222,128,.5);color:#4ade80}
-@media(max-width:760px){
-  .bellmenu,.statusmenu{position:fixed;top:auto;left:12px;right:12px;width:auto;max-height:75vh;overflow:auto}
-}
 /* Kestrel drawer actions */
 .kacts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .kacts .kbtn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;
@@ -9765,141 +9350,17 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .kstat{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--txt)}
 .kstat span{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 
-.ov-srv b{color:var(--txt)}.ov-cov{color:var(--dim)}
-.statusbtn{position:relative}
-
 /* ---- modals + limited-data banner ---- */
 .modal-back{background:rgba(4,8,13,.6);backdrop-filter:blur(6px)}
 :root[data-theme="light"] .modal-back{background:rgba(23,35,47,.25)}
 .modal{border-radius:var(--r-lg);background:var(--menu-bg);border-color:var(--glass-line);box-shadow:var(--menu-shadow)}
-.limited-note{margin:6px 32px 0;border-radius:var(--r-md);font-size:13.5px}
-
-@media(max-width:760px){
-  .topbar{padding:14px 14px 10px;gap:10px}
-  .tb-scope{order:3;width:100%}
-  .scopepill{flex:1;max-width:none}
-  .scopemenu{width:min(340px,calc(100vw - 100px))}
-  .tb-controls{margin-left:auto;width:auto}
-  .limited-note{margin:6px 14px 0}
-}
-
-/* ==== CSR Hybrid — Overview layer (spec 3) ====================================
-   Appended after the spec-2 shell block. Pairs with heroHTML / clusterHTML / pbars /
-   showCard. New classes are prefixed ov- / pb- / sig- so nothing collides with .hero
-   (kpiRow) or .bar-*.
-   ========================================================================== */
-
-/* ---- pilot hero: the ONE panel with the accent line, HUD grid and a bracket ---- */
-.ov-hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;
-  flex-wrap:wrap;gap:28px;padding:30px 34px;margin-bottom:6px;border-radius:var(--r-lg);
-  background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);
-  -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
-.ov-hero::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--cyan),var(--amber))}
-.ov-hero::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background-image:linear-gradient(var(--hud-grid) 1px,transparent 1px),linear-gradient(90deg,var(--hud-grid) 1px,transparent 1px);
-  background-size:48px 48px;-webkit-mask-image:radial-gradient(100% 100% at 50% 0,#000 20%,transparent 80%);
-  mask-image:radial-gradient(100% 100% at 50% 0,#000 20%,transparent 80%)}
-.ov-hero>*{position:relative;z-index:1}
-.ov-who{display:flex;align-items:center;gap:24px;min-width:0}
-.ov-ava{flex:none;width:92px;height:92px;border-radius:24px;padding:2px;background:linear-gradient(135deg,var(--cyan),var(--amber));box-shadow:0 8px 30px rgba(0,0,0,.35)}
-.ov-ava img,.ov-ava-ph{width:100%;height:100%;border-radius:22px;object-fit:cover;display:flex;align-items:center;justify-content:center;background:var(--panel2);color:var(--dim)}
-.ov-ava-ph .csr-ic{width:44px;height:44px;stroke-width:1.4}
-.ov-id{min-width:0}
-.ov-tags{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.ov-rank{font-size:17px;font-weight:500;color:var(--cyan)}
-.ov-tag{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;padding:3px 8px;border-radius:6px;border:1px solid var(--glass-line);color:var(--muted)}
-.ov-handle{margin:0 0 8px;font-size:44px;font-weight:700;line-height:1.05;letter-spacing:-.01em;color:var(--txt)}
-.ov-handle a.lk{color:inherit;text-decoration:none}
-.ov-handle a:hover{color:var(--cyan)}
-.ov-handle .ext{font-size:22px;color:var(--dim);font-weight:400}
-.ov-org{font-size:26px;font-weight:300;color:var(--dim);margin-left:12px;text-decoration:none}
-.ov-sub{font-size:14px;color:var(--muted);margin-bottom:14px}.ov-sub b{color:var(--txt);font-weight:500}
-.ov-sum{display:flex;flex-wrap:wrap;gap:4px 18px;font-family:var(--font-mono);font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.ov-sum b{color:var(--txt);font-weight:400}
-.ov-nums{display:flex;align-items:center;gap:34px}
-.ov-ring{display:flex;flex-direction:column;align-items:center;gap:8px}
-.ov-rg{position:relative;width:76px;height:76px}
-.ov-rg svg{width:76px;height:76px;transform:rotate(-90deg)}
-.ov-rg circle{fill:none;stroke-width:4}.ov-rt{stroke:var(--glass-line)}.ov-rv{stroke:var(--cyan);stroke-linecap:round}
-.ov-rg span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:18px}
-.ov-k{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);text-align:center}
-.ov-k.c{color:var(--cyan);text-align:right;margin-top:6px}
-.ov-big{text-align:right}
-.ov-n{font-size:80px;font-weight:300;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.ov-s{font-family:var(--font-mono);font-size:12px;color:var(--dim);margin-top:3px}
-
-/* ---- chart + clusters row ---- */
-.ov-mid{display:grid;grid-template-columns:minmax(0,8fr) minmax(0,4fr);gap:20px}
-.ov-chart{display:flex;flex-direction:column}
-.ov-chart::after{display:block;content:"";position:absolute;top:12px;right:12px;width:16px;height:16px;left:auto;bottom:auto;
-  border:0;border-top:2px solid var(--cyan);border-right:2px solid var(--cyan);border-radius:0;opacity:.8}  /* the one card bracket */
-.ov-chart h3{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:22px}
-.ov-chart #patchChart{flex:1;display:flex}
-.chart-reset{border-radius:999px;font-size:12px;min-height:30px;padding:0 12px;color:var(--amber);border-color:rgba(244,169,42,.55);background:var(--tint-amber)}
-.ov-clusters{display:grid;grid-template-rows:repeat(3,1fr);gap:16px}
-.ov-cl{padding:16px 20px;display:flex;flex-direction:column;justify-content:center;border-radius:var(--r-lg);
-  background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}
-.ov-ch{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);
-  border-bottom:1px solid var(--glass-line);padding-bottom:6px;margin-bottom:12px}
-.ov-cp{display:flex;justify-content:space-between;gap:12px}.ov-cp>div:last-child{text-align:right}
-.ov-cv{font-family:var(--font-mono);font-size:22px;color:var(--txt);font-variant-numeric:tabular-nums}
-.ov-cv.red{color:var(--red)}.ov-cv.na{color:var(--dim);font-size:18px}
-.ov-ck{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-
-/* ---- pbars(): patch chart as buttons ---- */
-.pb-plot{position:relative;flex:1;min-height:270px;margin-left:36px}
-.pb-gl{position:absolute;left:0;right:0;height:1px;background:var(--grid)}
-.pb-gl span{position:absolute;right:calc(100% + 8px);top:-7px;font-family:var(--font-mono);font-size:11px;color:var(--dim)}
-.pb-bars{position:absolute;inset:0;display:flex}
-.pb-bar{flex:1;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;padding:28px 0 30px;
-  background:none;border:0;border-radius:10px;color:inherit;font:inherit;cursor:pointer}
-.pb-bar:hover{background:var(--tint-cyan)}
-.pb-trk{position:relative;flex:1;width:100%;display:flex;justify-content:center}
-.pb-col{position:absolute;bottom:0;width:min(36px,62%);border-radius:6px 6px 2px 2px;border-top:2px solid var(--cyan);
-  background:linear-gradient(180deg,color-mix(in srgb,var(--cyan) 80%,transparent),color-mix(in srgb,var(--cyan) 18%,transparent))}
-.pb-val{position:absolute;display:flex;flex-direction:column;align-items:center;gap:2px;font-family:var(--font-mono);font-size:11px;color:var(--muted);white-space:nowrap}
-.pb-peak{font-style:normal;font-size:11px;letter-spacing:.12em;color:var(--cyan);border:1px solid color-mix(in srgb,var(--cyan) 45%,transparent);border-radius:4px;padding:0 4px}
-.pb-x{position:absolute;bottom:6px;max-width:100%;padding:0 2px;font-family:var(--font-mono);font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pb-bar.sel .pb-col{border-top-color:var(--amber);box-shadow:0 0 18px color-mix(in srgb,var(--amber) 30%,transparent);
-  background:linear-gradient(180deg,var(--amber),color-mix(in srgb,var(--amber) 25%,transparent))}
-.pb-bar.sel .pb-val,.pb-bar.sel .pb-x{color:var(--amber)}
-.pb-bars.has-sel .pb-bar:not(.sel) .pb-col{opacity:.45}
-/* a wipe scope: the patches outside it stay, faded */
-.pb-bar.out .pb-col{opacity:.18}
-.pb-bar.out .pb-val,.pb-bar.out .pb-x{opacity:.4}
-.pb-tip{display:none;position:absolute;top:-8px;left:50%;transform:translate(-50%,-100%);z-index:20;width:max-content;max-width:260px;
-  padding:9px 11px;border-radius:10px;background:var(--menu-bg);border:1px solid var(--glass-line);box-shadow:var(--menu-shadow);
-  font-family:var(--font-mono);font-size:12px;line-height:1.5;color:var(--muted);text-align:left;white-space:normal;pointer-events:none}
-.pb-tip b{color:var(--txt);font-weight:400}
-.pb-bar:hover .pb-tip,.pb-bar:focus-visible .pb-tip{display:block}
-.pb-bar:first-child .pb-tip{left:0;transform:translate(0,-100%)}
-.pb-bar:last-child .pb-tip{left:auto;right:0;transform:translate(0,-100%)}
 
 /* ---- signature cards (ships + guns share .sig) ---- */
 .showcase{gap:20px}
 .sig{display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-lg);
-  background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}
-.sig-art{position:relative;height:172px;background-size:cover;background-position:center;background-color:var(--panel2)}
-.sig-art::after{content:"";position:absolute;inset:auto 0 0 0;height:60px;background:linear-gradient(0deg,var(--panel2),transparent);opacity:.9}
-:root[data-theme="light"] .sig-art::after{display:none}
-.sig-art.ph{display:flex;align-items:center;justify-content:center;color:var(--dim)}
-.sig-art.ph .csr-ic{width:60px;height:60px;stroke-width:1.4;opacity:.6}
-.sig-rank{position:absolute;top:12px;left:12px;z-index:2;font-family:var(--font-mono);font-size:12px;padding:3px 8px;border-radius:6px;
-  background:var(--menu-bg);border:1px solid var(--glass-line);color:var(--amber)}
-.sig-placard{position:absolute;right:12px;bottom:12px;z-index:2;height:58px;min-width:58px;max-width:150px;padding:8px;border-radius:14px;
-  display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#fbfcfe,#eef2f7);box-shadow:0 6px 20px rgba(0,0,0,.4)}
-.sig-placard img{max-height:42px;max-width:132px;object-fit:contain;display:block}
-.sig-body{padding:14px 20px 18px;display:flex;flex-direction:column;gap:9px;min-width:0}
-.sig-name{margin:0;font-size:22px;font-weight:700;min-width:0}
-.sig-name a,.sig-name>.nm{display:flex;align-items:baseline;gap:6px;min-width:0;color:var(--txt);text-decoration:none}
-.sig-name a:hover{color:var(--cyan)}
-.sig-name .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* Constellation Mk IV Phoenix */
-.sig-name .ext{font-size:15px;color:var(--dim);font-weight:400;flex:none}
-.sig .show-chips{margin-top:0}
+  background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}   /* Constellation Mk IV Phoenix */
 .chip-c{font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:5px}
 .chip-c.mk{color:var(--muted)}
-.sig-count{font-family:var(--font-mono);font-size:15px;color:var(--amber)}
-.sig-count.g{color:var(--cyan)}
 /* HUD chips: one row of key + value pills (also restyles any other .mchip) */
 .mchips{gap:6px;margin-top:0}
 .mchip{flex-direction:row;align-items:center;gap:6px;padding:4px 8px;white-space:nowrap;border-radius:6px;
@@ -9910,27 +9371,19 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .mchip:not(.to) .mv{color:var(--txt)}
 .mchip.na{background:transparent}.mchip.na .mv{color:var(--dim)}
 
-/* the art scanner sweep is off on the Overview (calm); chart sweeps elsewhere stay */
-.sig-art::before{display:none}
-
 /* ---- old Overview blocks no longer rendered (safe to delete later): .profile on
         Overview, .snap, .show-card/.show-img/.show-body. .profile stays for Orgs: ---- */
 .profile{border-radius:var(--r-lg);background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}
 .profile img{border-radius:16px}
 .profile .pf .l{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em}
-
-@media(max-width:1180px){ .ov-mid{grid-template-columns:1fr} .ov-clusters{grid-template-rows:none;grid-template-columns:repeat(3,1fr)} }
-@media(max-width:1000px){ .showcase{grid-template-columns:repeat(2,minmax(0,1fr))} .ov-n{font-size:64px} .ov-hero{padding:26px} }
-@media(max-width:760px){
-  .ov-clusters{grid-template-columns:1fr} .showcase{grid-template-columns:1fr}
-  .ov-handle{font-size:32px}.ov-org{font-size:20px} .ov-nums{width:100%;justify-content:space-between}
-  .pb-plot{margin-left:30px} .pb-peak{display:none}
+@media(max-width:1000px){ .showcase{grid-template-columns:repeat(2,minmax(0,1fr))} }
+@media(max-width:760px){ .showcase{grid-template-columns:1fr}
 }
 
 /* ==== CSR Hybrid — split bar (spec 4) — after the spec-3 block ==== */
 .sb{display:flex;flex-direction:column;gap:14px}
 .sb-head{display:flex;align-items:baseline;gap:10px}
-.sb-big{font-size:34px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums;color:var(--txt)}
+.sb-big{font-size:34px;font-weight:var(--w-strong);line-height:1;font-variant-numeric:tabular-nums;color:var(--txt)}
 .sb-small{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .sb-bar{display:flex;gap:3px;height:14px;border-radius:999px;overflow:hidden;background:var(--track)}
 .sb-seg{min-width:4px;height:100%}
@@ -9944,60 +9397,23 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .sb-p{font-family:var(--font-mono);font-size:13px;color:var(--txt);min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 .sb-empty{opacity:.5}
 
-/* ==== CSR Hybrid — Blueprints polish (spec 5) — after the spec-4 block ====
-   CSS only (plus BP_PAGE 25 -> 20 in the JS). No markup or id changes. */
-
-/* 1. Armour sets: two columns that read DOWN then across (CSS columns, not grid), so
-      the progress-sorted order is kept. Only the armour card has .bpbar right before
-      .bsets — the ship-weapon ladders card has no tabs and is untouched. */
-.bpbar + .bsets{display:block;columns:2 460px;column-gap:44px}
-.bpbar + .bsets>.bset{break-inside:avoid}
-.bpbar + .bsets>.foot-link,.bpbar + .bsets>.empty{column-span:all;display:inline-flex;margin-top:12px}
-.bsgo{width:150px}                 /* fixed, so the slot squares line up row to row */
-#bpBoard>.grid2{margin-top:20px}    /* armour card no longer touches the ladders/grid row */
-
-/* 2. Slot squares: a slot the set doesn't have reads as "no such piece", not as an
-      empty (missing) box — faint centre dot, no border. */
-.bsq.na,.bdot.na{border-color:transparent;opacity:1;position:relative}
-.bsq.na::after,.bdot.na::after{content:"";position:absolute;inset:0;margin:auto;width:4px;height:4px;border-radius:50%;background:var(--glass-line)}
-.bsq,.bdot{width:20px;height:20px;font-size:11px}
-.bsq{border-radius:5px}
-.bsq.on,.bdot.on{color:#06121f}
-:root[data-theme="light"] .bsq.on,:root[data-theme="light"] .bdot.on{color:#fff}
-
-/* 3. Ship components grid: a complete cell (owned = total) gets a SOLID fill with
-      dark text — the 50% heat tint left "8/8" at ~1.5:1. */
-.bgrid td{border-radius:var(--r-sm);border-color:var(--glass-line)}
-.bgrid td.full{background:var(--cyan);border-color:var(--cyan)}
-.bgrid td.full b,.bgrid td.full span{color:#06121f}
-:root[data-theme="light"] .bgrid td.full b,:root[data-theme="light"] .bgrid td.full span{color:#fff}
-.bgrid td.na{border-color:transparent}
-
-.bppl{font-size:11px}
-
-/* 5. Library list: date column, name and category align on one baseline grid */
-#bpList .tev{display:grid;grid-template-columns:96px minmax(0,1fr) auto;align-items:baseline;column-gap:16px}
-#bpList .tev .tw{min-width:0}
-#bpList .tev .tv{margin-left:0}
-
-/* ==== spec 6: HUD polish (Nov 2026) ==== */
 /* type baseline: one scale, nothing under 12px, mono for numbers and labels only */
 :root{--fs-xs:12px;--fs-sm:13px;--fs-md:14px}
 .kpi .l{font-size:var(--fs-xs);letter-spacing:.08em}
 .kpi .s,.gs,.card h3 .u{font-family:var(--font-display);font-size:var(--fs-sm);letter-spacing:0;
   text-transform:none;color:var(--muted)}
 .callout{font-size:var(--fs-md);line-height:1.6}
-.patch-meta,.foot-disc,.side-foot,.bppl{font-size:var(--fs-xs)}
+.patch-meta{font-size:var(--fs-xs)}
 .bar-row .nm{font-size:var(--fs-md)}
 .bar-row .vv{font-size:var(--fs-sm)}
 .kpi .v,.bar-row .vv{font-variant-numeric:tabular-nums}
 /* small labels, chips and table cells that sat at 8.5–11.5px. Selectors match the rules
    they override, so the later one wins at the same specificity */
-.tev .td,.tev .tv,.mchip .mk,.bar-row .vv .vv-u,.bgrid td span,.bgrid th,.sitem .sk2,.sitem .sk2 b,
-.vpill.sm .vc,details.fold.nf > summary .nfm,details.fold.nf .nfb,.cbrow .cbsub,.cbrow .cbw,.pb-gl span,
-.wbar span,.row .foot-link,.pager .foot-link,.spec .ss,.profile .pf .l,.ov-ch,.slight .sm,.ov-tag,.ov-k,
-.cbh,.pager .pgi,details.fold > summary .cnt,.act .ad2,.bpk,.gnum,.bph,.sp-k,.scope-badge,.pb-val,
-.sb-small,.ov-ck,.chip-c,.card h3 .u,.bsc .u,.bset .bsgo,.pb-peak,.wscan .wsub,.amore{font-size:var(--fs-xs)}
+.tev .td,.tev .tv,.mchip .mk,.bar-row .vv .vv-u,.sitem .sk2,.sitem .sk2 b,
+.vpill.sm .vc,details.fold.nf > summary .nfm,details.fold.nf .nfb,.cbrow .cbsub,.cbrow .cbw,
+.wbar span,.row .foot-link,.pager .foot-link,.spec .ss,.profile .pf .l,.slight .sm,
+.cbh,.pager .pgi,details.fold > summary .cnt,.act .ad2,.gnum,
+.sb-small,.chip-c,.card h3 .u,.wscan .wsub,.amore{font-size:var(--fs-xs)}
 /* heatmap and spec-sheet axis labels and tiny badges sit in cells too narrow for 12px */
 .heat .hl,.heat .hx,.spec .sk,.beta,.kind-main,.kind-aff,.org-card .obadge .k{font-size:11px}
 
@@ -10027,24 +9443,6 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 :root[data-theme="light"] .kpi .v{text-shadow:none;color:var(--txt)}
 :root[data-theme="light"] .ghead::after,:root[data-theme="light"] .bar-fill{box-shadow:none}
 
-/* sidebar: scrolls inside itself when the window is short, and lists the open tab's
-   groups ("On this page") in the space under the nav on long pages */
-.sidebar{overflow-x:hidden;overflow-y:auto}
-.side-toc{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-height:0;overflow-y:auto;
-  margin:16px 0 12px;padding:14px 4px 0;border-top:1px solid var(--line)}
-.side-toc[hidden]{display:none}
-.toc-h{font-family:var(--font-mono);font-size:var(--fs-xs);letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);padding:0 10px 8px}
-.side-toc button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:baseline;
-  padding:6px 10px;border-radius:6px;color:var(--muted);font-size:var(--fs-sm);line-height:1.3}
-.side-toc button i{font-style:normal;font-family:var(--font-mono);font-size:var(--fs-xs);color:var(--dim)}
-.side-toc button:hover{color:var(--txt);background:var(--tint-cyan)}
-.side-toc button.on{color:var(--cyan);background:var(--tint-cyan)}
-.side-toc button.on i{color:var(--amber)}
-.side-toc button:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
-@media(max-width:1120px),(max-height:760px){ .side-toc{display:none} }
-@media(max-height:720px){ .side-foot{gap:8px} .foot-disc{display:none} }
-
 /* ---- page art (layout B): a hero on the page's #1, top-3 picture tiles, row thumbnails.
    A subject with no picture keeps its slot: the list's icon on a dark panel, same size,
    so rows stay aligned and the ranking never skips anyone. */
@@ -10053,8 +9451,8 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .phero.nok{height:190px}
 .phero .phi{position:absolute;inset:0}
 .phero .phi>img{object-position:center 45%}
-.phi>img,.bgi>img,.bthumb>img,.bxth>img,.sig-art>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.bgi,.bthumb,.bxth,.sig-art{position:relative;overflow:hidden}
+.phi>img,.bgi>img,.bthumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.bgi,.bthumb{position:relative;overflow:hidden}
 .phero .phi.ph{display:flex;align-items:center;justify-content:flex-end;padding-right:6%;color:rgba(91,209,230,.16)}
 .phero .phi.ph .csr-ic{width:240px;height:240px;stroke-width:.8}
 .phero::after{content:"";position:absolute;inset:0;pointer-events:none;
@@ -10062,7 +9460,7 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
              linear-gradient(0deg,rgba(7,11,17,.92),rgba(7,11,17,0) 48%)}
 .phero .ph-tx{position:absolute;left:32px;top:22px;z-index:2;max-width:70%}
 .phero .ph-eb{font-family:var(--font-mono);font-size:var(--fs-xs,12px);letter-spacing:.16em;text-transform:uppercase;color:#f4a92a}
-.phero .ph-t{font-family:var(--font-display);font-size:34px;font-weight:700;line-height:1.1;margin-top:8px;color:#fff;
+.phero .ph-t{font-family:var(--font-display);font-size:34px;font-weight:var(--w-strong);line-height:1.1;margin-top:8px;color:#fff;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .phero .ph-t a{color:inherit;text-decoration:none}
 .phero .ph-t a:hover{color:#5bd1e6}
@@ -10081,7 +9479,7 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
   background:rgba(7,11,17,.82);color:#5bd1e6;border:1px solid rgba(91,209,230,.35);border-radius:4px;padding:1px 7px}
 .bgt:first-child .bgr{color:#f4a92a;border-color:rgba(244,169,42,.55)}
 .bgt .bgn{padding:9px 11px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
-.bgt .bgnm{font-size:var(--fs-md,14px);font-weight:600;color:var(--txt);line-height:1.25;overflow-wrap:anywhere}
+.bgt .bgnm{font-size:var(--fs-md,14px);font-weight:var(--w-strong);color:var(--txt);line-height:1.25;overflow-wrap:anywhere}
 .bgt .bgnm a{color:inherit}
 .bgt .bgv{font-family:var(--font-mono);font-size:var(--fs-sm,13px);color:var(--cyan)}
 .bgt:first-child .bgv{color:var(--amber)}
@@ -10089,114 +9487,16 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .bar-row.art>.bthumb{grid-row:1/span 4;width:56px;height:32px;border-radius:4px;background-size:cover;
   background-position:center;background-color:#0b1520;border:1px solid rgba(91,209,230,.16)}
 .bar-row.art>*:not(.bthumb){grid-column:2;min-width:0}
-.bgi.ph,.bthumb.ph,.bxth.ph{display:flex;align-items:center;justify-content:center;color:rgba(91,209,230,.42);
+.bgi.ph,.bthumb.ph{display:flex;align-items:center;justify-content:center;color:rgba(91,209,230,.42);
   background:repeating-linear-gradient(135deg,#0b1520 0 6px,#0d1926 6px 12px)}
 .bgi.ph .csr-ic{width:34%;height:auto;max-height:60%}
-.bthumb.ph .csr-ic,.bxth.ph .csr-ic{width:18px;height:18px}
-.bsn.bxa{display:flex!important;align-items:center;gap:10px}
-.bsn.bxa .bxth{flex:none;width:52px;height:30px;border-radius:4px;background-size:cover;background-position:center;
-  background-color:#0b1520;border:1px solid rgba(91,209,230,.16)}
-:root[data-theme="light"] .bgi.ph,:root[data-theme="light"] .bthumb.ph,:root[data-theme="light"] .bxth.ph{
+.bthumb.ph .csr-ic{width:18px;height:18px}
+:root[data-theme="light"] .bgi.ph,:root[data-theme="light"] .bthumb.ph{
   color:rgba(14,147,168,.5);background:repeating-linear-gradient(135deg,#e7edf4 0 6px,#eef3f8 6px 12px)}
 /* ---- Blueprints collection: totals, every category in the armour-set row style, album */
-.bxtot{margin-bottom:20px}
-.bxr{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.bxr-c{background:var(--tile);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
-.bxr-n{font-family:var(--font-mono);font-size:var(--fs-xs,11px);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bxr-v{display:flex;align-items:baseline;gap:4px;margin-top:4px}
-.bxr-v b{font-size:22px;color:var(--txt);font-weight:600;font-variant-numeric:tabular-nums}
-.bxr-v span{color:var(--dim);font-family:var(--font-mono)}
-.bxr-v em{margin-left:auto;font-style:normal;font-family:var(--font-mono);color:var(--cyan);font-size:var(--fs-sm,13px)}
-.bxr-b{height:4px;background:var(--track);border-radius:2px;margin-top:8px;overflow:hidden}
-.bxr-b i{display:block;height:100%;background:var(--cyan)}
-#bpBoard>.bxboard,#bpBoard>.bxalb{margin-top:20px}
-.bxboard .bsl{flex-wrap:wrap;justify-content:flex-end}
-.bxboard .bset .bsn{min-width:170px}
-.bxboard.one .bpbar + .bsets{columns:1}
-.bxboard.one .bset .bsn{flex:0 0 190px}
-.bxboard.one .bsl{flex:1;flex-wrap:nowrap;justify-content:flex-start;overflow:hidden}
-.bxboard.one .bsgo{width:90px}
-.bxboard.one .bsq{width:18px;height:18px;font-size:10px;border-radius:4px}
-.ccol{display:inline-flex;gap:3px;flex:none;margin-right:10px}
-.chead{border-bottom:1px solid var(--line)!important;padding-top:0!important}
-.chead .ccol{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.bsq.on.new{background:var(--amber);border-color:var(--amber)}
 [data-bpplan]{cursor:pointer}
-.bphunt{margin-bottom:20px;align-items:start}
-.bphit{border-bottom:1px dashed var(--line)}
-.bphit:last-child{border-bottom:0}
-.bph-r{display:flex;align-items:center;gap:10px;padding:8px 2px;cursor:pointer;min-width:0}
-.bph-r:hover{background:var(--tint-cyan)}
-.bph-s{flex:none;width:66px;text-align:center;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;padding:2px 0;border-radius:4px;border:1px solid}
-.bph-s.ok{color:var(--cyan);border-color:var(--cyan)} .bph-s.no{color:var(--amber);border-color:var(--amber)}
-.bph-s.ns{color:var(--dim);border-color:var(--dim);border-style:dashed}
-.bph-n{flex:1;min-width:0;display:flex;flex-direction:column}
-.bph-n b{font-weight:600;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bph-n .bpk{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bph-p{flex:0 1 46%;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bph-p .bpst{margin:0 6px 0 0}
-.bphit.own .bph-p{color:var(--dim)}
-.pinwrap{position:relative;align-self:center}
-.pinwrap .iconbtn{position:relative;overflow:visible}
-.pinwrap .iconbtn svg{width:18px;height:18px;display:block}
-.pinwrap.has .iconbtn{color:var(--amber);border-color:rgba(244,169,42,.5)}
-#pinBtn.pinlbl{width:auto;padding:0 10px 0 9px;gap:7px;display:inline-flex;align-items:center}
-#pinBtn.pinlbl .pl-t{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
-#pinBtn.pinlbl .pl-n{display:none;background:var(--amber);color:#06121f;font-family:var(--font-mono);font-size:11px;font-weight:700;
-  border-radius:8px;padding:0 6px;line-height:17px}
-#pinBtn.pinlbl .pl-n.on{display:inline-block}
-@media(max-width:760px){ #pinBtn.pinlbl .pl-t{display:none} }
-.pinmenu{width:380px}
-.pm-it{display:flex;align-items:center;gap:10px;padding:10px 13px;border-bottom:1px solid var(--line);cursor:pointer}
-.pm-it:last-child{border-bottom:0}
-.pm-it:hover{background:var(--tint-cyan)}
-.pm-it.own{opacity:.7}
-.pm-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.pm-tx b{font-size:13px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pm-tx span{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pm-tx .bpst{margin:0 5px 0 0}
-.pm-empty{padding:14px 13px;font-size:13px;color:var(--muted)}
-.bpin.lbl{width:auto;padding:0 12px;height:30px;margin-left:auto;font-size:12.5px;font-family:var(--font-mono);letter-spacing:.04em;
-  border:1px solid var(--amber);color:var(--amber);white-space:nowrap}
-.bpin.lbl.sm{height:24px;padding:0 8px;font-size:11px;margin-left:0;border-color:var(--line);color:var(--muted)}
-.bpin.lbl:hover{border-color:var(--amber);color:var(--amber)}
-.bpin.lbl.on,.bpin.lbl.sm.on{background:var(--amber);border-color:var(--amber);color:#06121f}
-.ac .pic .bpin.lbl.sm{background:rgba(7,11,17,.8);color:#cfe3f3;border-color:rgba(91,209,230,.35)}
-.ac .pic .bpin.lbl.sm.on{background:var(--amber);color:#06121f;border-color:var(--amber)}
-.bpret{margin-top:8px}
-.bpret summary{cursor:pointer;font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--dim);padding:4px 2px}
-.bpret summary:hover{color:var(--muted)}
-.bph-c{flex:none;width:14px;height:14px;display:grid;place-items:center;color:var(--dim)}
-.bph-c::before{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateX(-2px) rotate(-45deg)}
-.bphit.open .bph-c::before{transform:translateY(2px) rotate(-135deg)}
-.bph-x{padding:4px 0 12px 76px}
-.bpin{all:unset;box-sizing:border-box;flex:none;cursor:pointer;width:24px;height:24px;display:inline-grid;place-items:center;border-radius:5px;
-  color:var(--dim);font-size:15px;line-height:1}
-.bpin:hover{color:var(--amber);background:var(--tint-amber,rgba(244,169,42,.12))}
-.bpin.on{color:var(--amber)}
-.bpin:focus-visible{outline:2px solid var(--cyan)}
-.bpph .bpin{margin-right:6px}
-.ac .pic .bpin{position:absolute;left:6px;top:6px;z-index:1;background:rgba(7,11,17,.72)}
-.bpst.ns{color:var(--dim);border:1px dashed var(--dim)}
-@media(max-width:900px){ .bph-p{display:none} .bph-x{padding-left:0} }
-.bsq.ns,.bdot.ns{border-style:dashed;opacity:.45}
 .ac.ns .st{border-style:dashed}
 .ac.ns:not(.on) .pic img{opacity:.6}
-.bxr-m{font-family:var(--font-mono);font-size:10.5px;color:var(--dim);margin-top:6px;display:flex;flex-direction:column;line-height:1.35}
-.bxr-m span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bxtot .bxkey{display:flex;flex-wrap:wrap;gap:16px;margin-top:12px;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
-.bxtot .bxkey span{display:inline-flex;align-items:center;gap:6px}
-.bxtot .bxkey .bsq{width:14px;height:14px;cursor:default;border-radius:3px}
-.bsq[data-bpplan]:hover,.bdot[data-bpplan]:hover{outline:2px solid var(--cyan);outline-offset:1px}
-/* the Kestrel K-7 entry: first in the sidebar, amber, a device, not a page */
-#nav a.nav-kestrel{margin:0 0 10px;min-height:52px;color:var(--amber);border:1px solid rgba(244,169,42,.45);border-left-width:1px;
-  background:linear-gradient(90deg,rgba(244,169,42,.16),rgba(244,169,42,.03))}
-#nav a.nav-kestrel:hover{background:linear-gradient(90deg,rgba(244,169,42,.26),rgba(244,169,42,.06));color:var(--amber)}
-#nav a.nav-kestrel .kt{display:flex;flex-direction:column;font-style:normal;line-height:1.2;min-width:0}
-#nav a.nav-kestrel .kt b{font-weight:700;letter-spacing:.02em}
-#nav a.nav-kestrel .kt small{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.04em;color:var(--muted);white-space:nowrap}
-@media(max-width:760px){ #nav a.nav-kestrel{box-shadow:0 0 0 2px rgba(244,169,42,.45)} #nav a.nav-kestrel .kt{display:none} }
 /* the Kestrel K-7 code: a drawer beside the sidebar entry, a bottom sheet on phones */
 .kpop{display:none;position:fixed;z-index:61;width:min(430px,calc(100vw - 24px));padding:18px 18px 14px;
   background:var(--menu-bg,var(--panel));border:1px solid rgba(244,169,42,.45);border-radius:var(--r-lg,16px);
@@ -10211,7 +9511,7 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 @keyframes kup{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 .kx{position:absolute;top:8px;right:10px;background:none;border:0;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:4px 8px}
 .kx:hover{color:var(--txt)}
-.kh{font-family:var(--font-display);font-weight:700;font-size:17px;letter-spacing:.4px}
+.kh{font-family:var(--font-display);font-weight:var(--w-strong);font-size:17px;letter-spacing:.4px}
 .khead{display:flex;gap:12px;align-items:center;margin:0 26px 14px 0}
 .khead .kic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--amber);background:rgba(244,169,42,.12);flex:none}
 .khead .kic svg{width:22px;height:22px}
@@ -10240,10 +9540,10 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 .snav-in.ovl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px);mask-image:linear-gradient(90deg,transparent,#000 48px)}
 .snav-in.ovf.ovl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent)}
 .snav-b{all:unset;box-sizing:border-box;flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 14px;
-  border-radius:10px;color:var(--muted);cursor:pointer;font-size:14px;font-weight:500;white-space:nowrap;transition:background .12s,color .12s}
+  border-radius:10px;color:var(--muted);cursor:pointer;font-size:14px;font-weight:var(--w-strong);white-space:nowrap;transition:background .12s,color .12s}
 .snav-b i{display:grid;place-items:center;width:20px;height:20px;flex:none}
 .snav-b i svg{width:19px;height:19px;display:block}
-.snav-b b{font-family:var(--font-mono);font-size:11px;font-weight:500;line-height:1;padding:4px 7px;border-radius:999px;background:rgba(139,155,180,.14);color:var(--muted)}
+.snav-b b{font-family:var(--font-mono);font-size:11px;font-weight:var(--w-strong);line-height:1;padding:4px 7px;border-radius:999px;background:rgba(139,155,180,.14);color:var(--muted)}
 .snav-b b.warn{color:var(--amber);background:rgba(244,169,42,.14)} .snav-b b.bad{color:var(--red);background:rgba(255,84,104,.14)} .snav-b b.ok{color:var(--green);background:rgba(74,222,128,.12)}
 .snav-b:hover{color:var(--txt);background:rgba(139,155,180,.08)}
 .snav-b.on{color:var(--cyan);background:var(--tint-cyan);box-shadow:inset 0 -2px 0 var(--cyan)}
@@ -10260,19 +9560,6 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 .spage{min-width:0;display:flex;flex-direction:column;gap:20px}
 .spage>*{margin-top:0!important}
 .lstrip{margin:0 0 12px}
-/* Blueprints collection: the five pages as chips, Rows or Cards at the end */
-.bpcat{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.bpc{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;
-  color:var(--muted);cursor:pointer;font-size:13.5px;white-space:nowrap}
-.bpc i{display:grid;place-items:center;width:18px;height:18px} .bpc i svg{width:17px;height:17px}
-.bpc b{font-family:var(--font-mono);font-size:11px;font-weight:500;color:var(--dim)}
-.bpc:hover{color:var(--txt);border-color:rgba(91,209,230,.4)}
-.bpc.on{color:var(--cyan);border-color:var(--cyan);background:var(--tint-cyan)} .bpc.on b{color:var(--cyan)}
-.bpc:focus-visible{outline:2px solid var(--cyan)}
-.bpcat .vt{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.bpcat .vt button{all:unset;cursor:pointer;padding:9px 14px;font-family:var(--font-mono);font-size:11.5px;color:var(--muted)}
-.bpcat .vt button.on{background:var(--cyan);color:#06121f}
-.bpcat .vt button:focus-visible{outline:2px solid var(--cyan)}
 /* Stability: the live watcher as one line on every page */
 .lstrip>.card{padding:10px 14px;margin:0}
 .lstrip #watchBody{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
@@ -10286,92 +9573,13 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 .stov{align-items:start}
 .invpart{color:var(--amber)}
 #bugMsg{font-size:13px;line-height:1.55;color:var(--muted)}
-.sp-h .vt{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;align-self:center}
-.sp-h .vt button{all:unset;cursor:pointer;padding:5px 14px;font-family:var(--font-mono);font-size:11px;color:var(--muted)}
-.sp-h .vt button.on{background:var(--cyan);color:#06121f}
-.sp-h .vt button:focus-visible{outline:2px solid var(--cyan)}
-#bpBoard{display:flex;flex-direction:column;gap:20px}
-#bpBoard>*{margin-top:0!important}
-.bpov{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;align-items:start}
-.bpov-c{display:flex;flex-direction:column;gap:20px;min-width:0}
-.bpov-c>.card{margin:0}
-.bprec .tev[data-bpplan]{cursor:pointer}
-.bprec .tev[data-bpplan]:hover .tw{color:var(--cyan)}
-.bxr-c[data-bpv]{cursor:pointer}
-.bxr-c[data-bpv]:hover{border-color:var(--cyan)}
-.bph-r[data-bpplan]{cursor:pointer}
-.bpdr{position:fixed;top:0;right:0;bottom:0;width:min(470px,100vw);z-index:90;box-sizing:border-box;padding:18px 20px 28px;overflow:auto;
-  background:linear-gradient(180deg,var(--panel),var(--panel2));border-left:1px solid var(--line);box-shadow:-18px 0 48px rgba(0,0,0,.5);
-  transform:translateX(105%);transition:transform .18s ease;visibility:hidden}
-.bpdr.on{transform:none;visibility:visible}
-@media (prefers-reduced-motion:reduce){ .bpdr{transition:none} }
-.bpdr .dr-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.bpdr .dr-x{all:unset;cursor:pointer;margin-left:auto;font-family:var(--font-mono);font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:3px 9px}
-.bpdr .dr-x:hover{color:var(--txt)}
-.bpdr .dr-x:focus-visible{outline:2px solid var(--cyan)}
-.bpdr .dr-pic{position:relative;aspect-ratio:16/9;border-radius:8px;overflow:hidden;margin-bottom:12px;background:#0b1520;display:grid;place-items:center;color:var(--dim)}
-.bpdr .dr-pic>svg{width:36px;height:36px}
-.bpdr .dr-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.bpdr .dr-eb{font-family:var(--font-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
-.bpdr .dr-id{display:flex;flex-direction:column;gap:4px;margin:2px 0 14px}
-.bpdr .dr-nm{font-family:var(--font-display);font-size:22px;font-weight:600;line-height:1.2;color:var(--txt)}
-.bpdr .dr-nm a{color:inherit;text-decoration:none}
-.bpdr .dr-nm a:hover{color:var(--cyan)}
-.bpdr .dr-sp{font-size:13px;color:var(--muted)}
-.bpdr .dr-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
-.bpdr .dr-row .bpin.lbl{margin-left:auto}
-.bpdr .dr-state{font-size:12.5px;font-weight:600;padding:6px 11px;border-radius:8px;border:1px solid transparent}
-.bpdr .dr-state.ok{color:var(--green);background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.3)}
-.bpdr .dr-state.no{color:var(--amber);background:rgba(244,169,42,.1);border-color:rgba(244,169,42,.3)}
-.bpdr .dr-state.ns{color:var(--muted);border:1px dashed var(--dim)}
-.bpdr .dr-sum{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:12px 0 2px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
-.bpdr .dr-sum b{color:var(--txt)}
-.bpdr .dr-sum .ok{margin-left:auto;color:var(--green);font-size:12.5px}
-.bpdr .dr-sum .no{margin-left:auto;color:var(--amber);font-size:12.5px}
-.bpdr .dr-fac{margin-top:12px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.bpdr .dr-fh{display:flex;align-items:baseline;gap:10px;padding:9px 14px;background:rgba(91,209,230,.06);border-bottom:1px solid var(--line)}
-.bpdr .dr-fh b{font-size:13px;font-weight:600;color:var(--txt);min-width:0}
-.bpdr .dr-fh span{margin-left:auto;flex:none;font-family:var(--font-mono);font-size:11px;color:var(--dim)}
-.bpdr .dr-m{padding:10px 14px;border-bottom:1px solid var(--line)}
-.bpdr .dr-m:last-child{border-bottom:0}
-.bpdr .dr-m1{display:flex;align-items:flex-start;gap:12px}
-.bpdr .dr-m1>a,.bpdr .dr-m1>span:first-child{flex:1;min-width:0;font-size:14px;line-height:1.35;color:var(--txt);text-decoration:none}
-.bpdr .dr-m1>a:hover{color:var(--cyan)}
-.bpdr .dr-st{flex:none;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.03em;padding:3px 9px;border-radius:999px;white-space:nowrap;margin-top:1px}
-.bpdr .dr-st.ok{color:var(--green);background:rgba(74,222,128,.1);border:1px solid rgba(74,222,128,.35)}
-.bpdr .dr-st.no{color:var(--amber);background:rgba(244,169,42,.1);border:1px solid rgba(244,169,42,.35)}
-.bpdr .dr-m2{margin-top:4px;font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 0}
-.bpdr .dr-m2 i{font-style:normal;color:var(--dim);margin:0 6px}
-.bpdr .dr-m2 .g1{color:var(--cyan)}
-.bpdr .dr-m2 .gp{color:var(--amber)}
-.bpdr .dr-empty{font-size:13.5px;color:var(--muted);padding:14px 0;border-top:1px solid var(--line)}
-.bpdr .bpret{margin-top:14px}
-.bpdr .dr-gone .dr-g{display:flex;gap:12px;justify-content:space-between;padding:6px 2px;font-size:12.5px;color:var(--dim);border-bottom:1px dashed var(--line)}
-.bpdr .dr-gone .dr-g em{font-style:normal;font-family:var(--font-mono);font-size:11px;flex:none}
-@media(max-width:1100px){ .bpov{grid-template-columns:1fr} }
 /* phones and tablets: the top bar scrolls away so the menu gets the top of the screen */
 @media(max-width:760px){
-  .topbar{position:relative}
   /* two rows: the page title with pins, alerts and status, then the scope picker with
      backup, refresh and theme. The handle, scope badge and patch arrows are already in
      the picker */
-  .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;
-    grid-template-areas:"title pin bell status" "scope data refresh theme";
-    align-items:center;column-gap:2px;row-gap:8px;padding:10px 12px 8px}
-  .tb-title{grid-area:title;min-width:0}
-  .tb-titlerow{flex-wrap:nowrap;min-width:0}
   #secTitle{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-  #secScope,.tb-sub,.tb-sep,#patchPrev,#patchNext{display:none!important}
-  .tb-controls{display:contents}
-  #pinWrap{grid-area:pin} .bellwrap{grid-area:bell} .statuswrap{grid-area:status}
   #dataBtn{grid-area:data} #refreshBtn{grid-area:refresh} #themeBtn{grid-area:theme}
-  .tb-scope{grid-area:scope;order:0;width:auto;min-width:0;margin-right:6px}
-  .scopewrap{flex:1;min-width:0}
-  .scopepill{width:100%;height:36px;padding:0 12px;gap:7px;min-width:0}
-  .scopepill .sp-acct{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .iconbtn,.statusbtn{width:36px;height:36px}
-  #pinBtn.pinlbl{padding:0 9px}
-  .statusbtn .st-tx{display:none}
   /* the scope line on one line, swipe for the rest */
   .patch-meta{white-space:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}
   .patch-meta::-webkit-scrollbar{display:none}
@@ -10380,9 +9588,6 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
   .snav{border-radius:0;border-left:0;border-right:0;margin-left:-14px;margin-right:-14px;padding:4px 8px}
   .snav-b{padding:7px 11px;font-size:13px;gap:7px}
   .snav-cap{margin:8px 2px 12px;font-size:13px}
-  .bpcat{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px}
-  .bpcat::-webkit-scrollbar{display:none}
-  .bpc{flex:none}
   /* the page banner: figures only, no notes or icons, so it fits a phone screen */
   .phero .ph-k .kpi{padding:10px 12px}
   .phero .ph-k .kpi .s,.phero .ph-k .kpi .v .csr-ic,.phero .ph-k .kpi .v svg{display:none}
@@ -10396,9 +9601,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
   .kpi .v{font-size:26px}
 }
 /* narrow phones: the picker keeps channel and handle. The scope line under it names the patch */
-@media(max-width:440px){ #spPatch,.scopepill i.sp-dot:nth-of-type(2){display:none} }
 .ac[data-bpplan]:hover{border-color:var(--cyan)}
-.alb{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
 .ac{position:relative;background:var(--tile);border:1px solid var(--track-line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
 .ac .pic{position:relative;aspect-ratio:16/10;display:grid;place-items:center;color:rgba(91,209,230,.35);
   background:repeating-linear-gradient(135deg,#0b1520 0 6px,#0d1926 6px 12px)}
@@ -10410,17 +9613,11 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 .ac.on{border-color:rgba(91,209,230,.45)} .ac.on .st{color:#5bd1e6;border-color:rgba(91,209,230,.5)}
 .ac.new{border-color:rgba(244,169,42,.6)} .ac.new .st{color:#f4a92a;border-color:rgba(244,169,42,.6)}
 .ac .bd{padding:8px 10px 10px;display:flex;flex-direction:column;gap:5px;min-width:0}
-.ac .nm{font-size:13px;font-weight:600;color:var(--txt);line-height:1.2;overflow-wrap:anywhere}
+.ac .nm{font-size:13px;font-weight:var(--w-strong);color:var(--txt);line-height:1.2;overflow-wrap:anywhere}
 .ac:not(.on) .nm{color:var(--muted)}
 .ac .cp{display:flex;flex-wrap:wrap;gap:4px}
 .ac .cp i{font-style:normal;font-family:var(--font-mono);font-size:10.5px;padding:1px 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
-.ac .cp i.gA{color:var(--amber);border-color:var(--amber)}
-.agh{display:flex;align-items:baseline;gap:10px;margin:18px 0 10px}
-.agh b{font-family:var(--font-display);font-size:15px;color:var(--txt)}
-.agh span{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
-.bxalb .bpq{margin-left:auto}
 :root[data-theme="light"] .ac .pic{background:repeating-linear-gradient(135deg,#e7edf4 0 6px,#eef3f8 6px 12px);color:rgba(14,147,168,.45)}
-@media(max-width:900px){ .bxboard.one .bsl{overflow-x:auto} .bxboard.one .bset .bsn{flex-basis:130px} }
 @media(max-width:760px){ .bgal{grid-template-columns:1fr 1fr} .bgal .bgt:nth-child(3){display:none}
   .phero{height:auto;min-height:300px} .phero.nok{min-height:200px}
   .phero .ph-tx{left:20px;right:20px;top:20px;max-width:none}
@@ -10429,124 +9626,25 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
   .phero .ph-k .hero{grid-template-columns:1fr 1fr;gap:8px}
   .phero .ph-k .kpi{padding:10px 12px} .phero .ph-k .kpi .v{font-size:22px} }
 /*__UPDATE_CSS__*/
+/*__STEEL_CSS__*/
 </style>
 </head>
 <body>
-<div class="app">
-  <aside class="sidebar">
-    <button class="brand" id="homeBtn" type="button" title="Back to Overview — resets channel, account and patch to their defaults">
-      <svg class="brand-mark" viewBox="0 0 90 110" fill="none" aria-label="CSR logo">
-        <polygon class="c1" points="45,4 86,58 68,58 45,30 22,58 4,58"/>
-        <polygon class="c2" points="45,44 70,78 52,78 45,68 38,78 20,78"/>
-        <line class="c3" x1="45" y1="90" x2="45" y2="104"/>
-      </svg>
-      <div class="brand-tx"><div class="brand-name">CSR</div>
-        <div class="brand-sub">CITIZEN SERVICE RECORD</div></div>
-    </button>
-    <nav id="nav">
-      <a href="#kestrel" id="navKestrel" class="nav-kestrel" data-label="Kestrel K-7" style="display:none" title="Kestrel K-7 Flight Slate: open it on a tablet or phone"><span>📟</span><em class="kt"><b>Kestrel K-7</b><small>Flight Slate</small></em></a>
-      <a data-sec="overview" data-label="Overview" class="active"><span>📊</span> Overview</a>
-      <a data-sec="flight" data-label="Flight &amp; Travel"><span>🚀</span> Flight &amp; Travel</a>
-      <a data-sec="combat" data-label="Combat"><span>💀</span> Combat</a>
-      <a data-sec="legacy" data-label="Legacy Combat"><span>⚔️</span> Legacy Combat</a>
-      <a data-sec="missions" data-label="Missions"><span>🎯</span> Missions</a>
-      <a data-sec="economy" data-label="Economy"><span>💰</span> Economy</a>
-      <a data-sec="blueprints" data-label="Blueprints"><span>📐</span> Blueprints</a>
-      <a data-sec="activity" data-label="Activity"><span>📆</span> Activity</a>
-      <a data-sec="system" data-label="Your Machine"><span>🖥️</span> Your Machine</a>
-      <a data-sec="stability" data-label="Stability &amp; Crashes"><span>🩺</span> Stability<i class="navlive" id="navLive" title="CSR is watching your logs"></i></a>
-      <a data-sec="orgs" data-label="Orgs &amp; Profile"><span>🪪</span> Orgs &amp; Profile</a>
-    </nav>
-    <div class="side-toc" id="sideToc" aria-label="On this page" hidden></div>
-    <div class="side-foot">
-      <div id="updBox"></div>
-      <button class="foot-link" id="aboutBtn">About &amp; legal</button>
-      <div id="gen"></div>
-      <div class="foot-disc">Fan-made · not affiliated with CIG / RSI</div>
-    </div>
-  </aside>
-  <main>
-    <div class="topbar">
-      <div class="tb-title">
-        <div class="tb-titlerow"><span id="secTitle">Overview</span><span id="secScope" class="scope-badge"></span></div>
-        <span class="tb-sub">Citizen <b class="who" id="who"></b></span></div>
-      <div class="tb-scope">
-        <button class="stepbtn" id="patchPrev" type="button" title="Previous patch (←)" aria-label="Previous patch"></button>
-        <div class="scopewrap" id="scopeWrap">
-          <button class="scopepill" id="scopeBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="scopeMenu" title="Channel, account and patch">
-            <span class="sp-k" id="spChan">LIVE</span><i class="sp-dot" aria-hidden="true"></i><span class="sp-acct" id="spAcct"></span><i class="sp-dot" aria-hidden="true"></i><span class="sp-k" id="spPatch">CAREER</span><i class="sp-att" id="spAtt" title="Multiple accounts detected — check your main"></i><svg class="sp-chev" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg>
-          </button>
-          <div class="scopemenu" id="scopeMenu" role="dialog" aria-label="Channel, account and patch">
-            <div class="coach" id="mainHint" role="note">
-              <div class="coach-t">Multiple accounts detected</div>
-              <div class="coach-b">CSR auto-selects the account with the highest activity as your
-                main — currently <b id="hintWho">this one</b>. If that isn&rsquo;t your main account,
-                choose another below and press <b>&#9733;</b>.</div>
-              <div class="coach-a"><button class="mbtn go" id="hintSet">&#9733; Keep as main</button>
-                <button class="mbtn ghost" id="hintNo">Not now</button></div>
-            </div>
-            <label class="selwrap" id="chanWrap" style="display:none"><span>Channel</span><select id="chanSel"></select></label>
-            <div class="acctnav" id="acctWrap">
-              <label class="selwrap"><span>Account</span><select id="acctSel"></select></label>
-              <button class="stepbtn pin" id="mainBtn" type="button" title="Set as your main account" aria-label="Set as your main account"></button>
-            </div>
-            <div class="patchnav">
-              <label class="selwrap patch"><span>Patch</span><select id="patchSel"></select></label>
-            </div>
-          </div>
-        </div>
-        <button class="stepbtn" id="patchNext" type="button" title="Next patch (→)" aria-label="Next patch"></button>
-      </div>
-      <div class="tb-controls">
-        <div class="pinwrap" id="pinWrap" style="display:none">
-          <button class="iconbtn" id="pinBtn" type="button" title="Pinned blueprints" aria-label="Pinned blueprints" aria-haspopup="true" aria-expanded="false">★<span class="bbadge pbadge" id="pinBadge"></span></button>
-          <div class="bellmenu pinmenu" id="pinMenu">
-            <div class="bm-head"><span>Pinned Blueprints</span><button class="bm-clear" id="pinGo" type="button">Open Blueprints</button></div>
-            <div class="bm-list" id="pinList"></div>
-          </div>
-        </div>
-        <button class="iconbtn" id="dataBtn" title="Settings" aria-label="Settings" style="display:none">💾</button>
-        <button class="iconbtn" id="refreshBtn" title="Refresh data — re-scan your logs" aria-label="Refresh data" style="display:none">⟳</button>
-        <button class="iconbtn" id="themeBtn" title="Toggle light / dark" aria-label="Toggle theme">🌙</button>
-        <i class="tb-sep" aria-hidden="true"></i>
-        <div class="bellwrap" id="bellWrap" style="display:none">
-          <button class="iconbtn bell" id="bellBtn" type="button" title="Crash &amp; disconnect alerts" aria-label="Alerts">🔔<span class="bbadge" id="bellBadge"></span></button>
-          <div class="bellmenu" id="bellMenu">
-            <div class="bm-head"><span>Alerts</span><button class="bm-clear" id="bellClear">Clear all</button></div>
-            <div class="bm-list" id="bellList"></div>
-          </div>
-        </div>
-        <div class="statuswrap">
-          <button class="statusbtn" id="statusBtn" type="button" aria-label="CSR status">
-            <span class="dot"></span><span class="st-tx" id="statusTx">CSR</span>
-          </button>
-          <div class="statusmenu" id="statusMenu">
-            <div class="sm-head"><span class="dot"></span><span id="smState">Checking…</span></div>
-            <div class="sm-body" id="smBody"></div>
-            <div class="sm-acts" id="smActs"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="limited-note" id="limitedNote" style="display:none"></div>
-    <div class="content" id="content"></div>
-  </main>
-</div>
-
+<!--__FRAME__-->
 <div class="modal-back" id="refreshModal">
   <div class="modal rfm">
     <div class="mh">Refresh Data</div>
     <div class="mb">Scan your Star Citizen logs for new sessions.</div>
     <div class="datarow">
       <div class="dcard">
-        <div class="dct" data-ic="refresh">Quick refresh</div>
+        <div class="dct" data-ic="refresh">Quick Refresh</div>
         <div class="dcd">Reads new and changed logs only. Takes a few seconds.</div>
-        <button class="mbtn go" id="rfGo">Quick refresh</button>
+        <button class="mbtn go" id="rfGo">Quick Refresh</button>
       </div>
       <div class="dcard">
-        <div class="dct" data-ic="reload">Full re-scan</div>
+        <div class="dct" data-ic="reload">Full Re-Scan</div>
         <div class="dcd">Re-reads every log. Run it after a CSR update to apply parser fixes to older sessions.</div>
-        <button class="mbtn ghost" id="rfFull">Full re-scan</button>
+        <button class="mbtn ghost" id="rfFull">Full Re-Scan</button>
       </div>
     </div>
     <div class="mactions"><button class="mbtn ghost" id="rfCancel">Cancel</button></div>
@@ -10585,29 +9683,29 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
     <h3>Transfer</h3>
     <div class="datarow three">
       <div class="dcard">
-        <div class="dct" data-ic="export">Export backup</div>
+        <div class="dct" data-ic="export">Export Backup</div>
         <div class="dcd">Your full career in one file. Use it as a backup or to move CSR to another PC.</div>
-        <button class="mbtn go" id="dmExport">Download archive</button>
+        <button class="mbtn go" id="dmExport">Download Archive</button>
         <label class="dfoot tlmchk"><input type="checkbox" id="dmExportTlm"> <span id="dmExportTlmLbl">Include telemetry</span></label>
       </div>
       <div class="dcard">
-        <div class="dct" data-ic="transfer">Import logs</div>
+        <div class="dct" data-ic="transfer">Import Logs</div>
         <div class="dcd">Load a <b>Game.log</b> folder copied from another PC. CSR does not need to be installed there.</div>
-        <button class="mbtn go" id="dmLogsBtn">Choose log folder…</button>
+        <button class="mbtn go" id="dmLogsBtn">Choose Log Folder</button>
         <div class="dfoot pastefall">
           <div class="pastehint" id="dmHint">The folder picker can open behind this window. Check the taskbar, or paste the path below.</div>
-          <button class="linky" id="dmPasteToggle">Paste a folder path</button>
+          <button class="linky" id="dmPasteToggle">Paste a Folder Path</button>
           <div class="pasterow" id="dmPasteRow">
             <input type="text" id="dmPastePath" spellcheck="false"
                    placeholder="D:\path\to\logbackups">
-            <button class="mbtn go" id="dmPasteGo">Use this folder</button>
+            <button class="mbtn go" id="dmPasteGo">Use This Folder</button>
           </div>
         </div>
       </div>
       <div class="dcard">
-        <div class="dct" data-ic="import">Import backup</div>
+        <div class="dct" data-ic="import">Import Backup</div>
         <div class="dcd">Load one or more <b>.json</b> or <b>.zip</b> backups exported from CSR.</div>
-        <button class="mbtn ghost" id="dmImportBtn">Choose backup files…</button>
+        <button class="mbtn ghost" id="dmImportBtn">Choose Backup Files</button>
         <div class="dfoot">Merged by session, no duplicates.</div>
         <input type="file" id="dmFile" accept=".json,.zip,.csr,application/json,application/zip" multiple style="display:none">
       </div>
@@ -10623,7 +9721,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
       </div>
-      <button class="mbtn ghost" id="olBtn">Update now</button>
+      <button class="mbtn ghost" id="olBtn">Update Now</button>
     </div>
   </section>
   <section class="set-p" id="set-telemetry" role="tabpanel" aria-labelledby="setTab-telemetry" hidden>
@@ -10631,7 +9729,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
     <div class="tlmcard" id="tlmCard">
       <div id="tlmChannels"></div>
       <div class="tlmrow"><span class="tlml">Recorder</span><span id="tlmRec">—</span></div>
-      <div class="tlmrow"><label for="tlmRecord">Record telemetry</label>
+      <div class="tlmrow"><label for="tlmRecord">Record Telemetry</label>
         <input type="checkbox" id="tlmRecord"></div>
       <div class="tlmrow"><label for="tlmDetail">Detail</label>
         <select id="tlmDetail">
@@ -10639,14 +9737,14 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
           <option value="normal">Normal · 0.4 MB per hour</option>
           <option value="light">Light · 0.1 MB per hour</option>
         </select></div>
-      <div class="tlmrow"><label for="tlmKeep">Keep recordings</label>
+      <div class="tlmrow"><label for="tlmKeep">Keep Recordings</label>
         <select id="tlmKeep">
           <option value="">Forever</option>
           <option value="365">1 year</option>
           <option value="90">3 months</option>
           <option value="30">1 month</option>
         </select></div>
-      <div class="tlmrow"><label for="tlmMax">Space limit</label>
+      <div class="tlmrow"><label for="tlmMax">Space Limit</label>
         <select id="tlmMax">
           <option value="">No limit</option>
           <option value="5000">5 GB</option>
@@ -10658,7 +9756,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
       <div class="tlmrow tlmhint">Oldest recordings go first. Career stats from them stay.</div>
       <div class="tlmrow"><span class="tlml">Groups</span><div class="tlmgroups" id="tlmGroups"></div></div>
       <div class="tlmrow"><span id="tlmDisk">—</span>
-        <button class="mbtn ghost tlmbtn danger" id="tlmDeleteAll">Delete all recordings</button></div>
+        <button class="mbtn ghost tlmbtn danger" id="tlmDeleteAll">Delete All Recordings</button></div>
       <div class="tlmrow" id="tlmUnmatched" style="display:none"></div>
       <div class="tlmerr" id="tlmErr"></div>
       <div class="dmnote">Detail and group changes apply to the next recording.</div>
@@ -10667,18 +9765,18 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
   <section class="set-p" id="set-kestrel" role="tabpanel" aria-labelledby="setTab-kestrel" hidden>
     <h3>Kestrel</h3>
     <div class="tlmcard" id="kesCard">
-      <div class="tlmrow"><label for="tlmPhone">Tablet &amp; phone access</label>
+      <div class="tlmrow"><label for="tlmPhone">Tablet &amp; Phone Access</label>
         <input type="checkbox" id="tlmPhone"></div>
       <div class="tlmrow" id="tlmPhoneBox" style="display:none">
         <div class="tlmqr"><div id="tlmQr"></div>
           <div><div class="tlmurl" id="tlmUrl"></div>
-            <button class="mbtn ghost tlmbtn" id="tlmNewLink" style="margin-top:8px">New link</button>
+            <button class="mbtn ghost tlmbtn" id="tlmNewLink" style="margin-top:8px">New Link</button>
             <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div></div></div>
       </div>
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen (trial)</label>
         <input type="checkbox" id="tlmReadName"></div>
       <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
-      <div class="tlmrow"><label for="tlmPowerKeys">Power pips from Kestrel</label>
+      <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel</label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
       <div class="tlmerr" id="kesErr"></div>
@@ -10749,6 +9847,8 @@ const DATA = /*__DATA__*/;
 // browser, a port change and a restored backup. The standalone file has no app to save
 // through and keeps them in this browser.
 const PREFS = null/*__PREFS__*/;
+// rep you entered after the page was built
+Object.entries(null/*__PLAN_NOW__*/||{}).forEach(([k,plan])=>{ const i=k.indexOf('|'), a=((DATA.ch[k.slice(0,i)]||{}).acct||{})[k.slice(i+1)]; if(a&&a.csr) a.csr.plan=plan; });
 function prefGet(k, lsKey){
   if(PREFS) return PREFS[k]||(PREFS[k]={});
   try{ return JSON.parse(localStorage.getItem(lsKey)||'{}')||{}; }catch(e){ return {}; }
@@ -10786,7 +9886,7 @@ function prefSet(k, lsKey, val){
 document.addEventListener('click', e=>{ const a=e.target.closest && e.target.closest('a[href^="http"]');
   if(a && a.target!=='_blank'){ a.target='_blank'; a.rel='noopener'; } }, true);
 const LART=DATA.list_art||{};
-const ART_IC={ship:'ship', gun:'gun', item:'cargo', place:'planet', bp:'blueprints'};
+const ART_IC={ship:'ship', gun:'gun', item:'cargo', place:'planet'};
 function lart(kind, name){ const k=LART[kind]; return (k && k[name]) || null; }
 // Pictures load from their source when on screen. Each size is a list of urls, best
 // first: the wiki answers 404 for a width past the original's, RSI lacks a hub render for
@@ -10882,7 +9982,6 @@ const ICON = {
   combat:_SVG('<circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>'),
   legacy:_SVG('<path d="M6 6l12 12M18 6L6 18"/><path d="M5 9.2l3-3M19 9.2l-3-3"/>'),
   missions:_SVG('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3a1 1 0 011-1h4a1 1 0 011 1v1"/><path d="M8.6 12.4l2.4 2.4 4.4-5.2"/>'),
-  travel:_SVG('<path d="M12 2.6l8 9.4-8 9.4-8-9.4z"/><circle cx="12" cy="12" r="2.4"/>'),
   economy:_SVG('<circle cx="12" cy="12" r="8"/><path d="M12 7v10M14.2 9.3c-.7-.7-1.7-1-2.7-1-1.5 0-2.7.9-2.7 2s1.2 2 2.7 2 2.7.9 2.7 2-1.2 2-2.7 2c-1 0-2-.3-2.7-1"/>'),
   activity:_SVG('<path d="M2.5 12h4l2.6-6.5 4 13 2.4-6.5H21"/>'),
   orgs:_SVG('<path d="M12 2.6l7.5 3v6.4c0 4.2-3.2 7.4-7.5 9.4-4.3-2-7.5-5.2-7.5-9.4V5.6z"/><path d="M9 12.4l2.4 2.4 4-4.6"/>'),
@@ -10918,7 +10017,6 @@ const ICON = {
   no:_SVG('<circle cx="12" cy="12" r="8.4"/><path d="M9 9l6 6M15 9l-6 6"/>'),
   day:_SVG('<circle cx="12" cy="12" r="3.9"/><path d="M12 2.6v2.5M12 18.9v2.5M2.6 12h2.5M18.9 12h2.5M5.1 5.1l1.8 1.8M17.1 17.1l1.8 1.8M18.9 5.1l-1.8 1.8M6.9 17.1l-1.8 1.8"/>'),
   night:_SVG('<path d="M20 14.4A8 8 0 019.6 4 8 8 0 1020 14.4z"/>'),
-  backup:_SVG('<path d="M5 4.5h11L19.5 8v11.4a1 1 0 01-1 1H5.5a1 1 0 01-1-1v-14a1 1 0 011-1z"/><path d="M8 4.5v4h6v-4"/><rect x="8" y="12.4" width="8" height="6"/>'),
   export:_SVG('<path d="M12 3.4v9.6"/><path d="M8 9l4 4 4-4"/><path d="M5 16.5v2.5a1 1 0 001 1h12a1 1 0 001-1v-2.5"/>'),
   import:_SVG('<path d="M12 13.4V3.8"/><path d="M8 7.8l4-4 4 4"/><path d="M5 16.5v2.5a1 1 0 001 1h12a1 1 0 001-1v-2.5"/>'),
   bug:_SVG('<path d="M12 8.5v10"/><ellipse cx="12" cy="13.2" rx="4.1" ry="5.1"/><path d="M9.6 7a2.4 2.4 0 014.8 0"/><path d="M8 10.4L5.2 8.6M16 10.4l2.8-1.8M7.9 13.4H4.4M16.1 13.4h3.5M8 16.6l-2.8 1.8M16 16.6l2.8 1.8"/>'),
@@ -10964,6 +10062,13 @@ function qtTile(v){
 // items, not ships — it reads 42, 68, then 209, 227 while the real fleet is ~60 — so it
 // is deliberately NOT used rather than showing a number that is wrong.
 // Crew-channel lines are in the log from build 10967244 (Dec 2025).
+// flights of 30 s and more, from the game's telemetry
+function takeoffTile(){
+  const S=(A().csr||{}).ships||{};
+  if(!S.since) return [icon('space'), 'N/A', 'Take-offs', 'logged since Nov 2026', 'na'];
+  const n=Object.entries(S.takeoffs).reduce((a,[p,k])=>a+(current==='all'||(isEra(current)?inEra(current,p):p===current)?k:0),0);
+  return [icon('space'), fmt(n), 'Take-offs', 'since Nov 2026'];
+}
 function aboardTile(v){
   if(!v.aboard_hours) return [icon('time'), 'N/A', 'Time aboard ships', 'crew channel, from Dec 2025', 'na'];
   return [icon('time'), v.aboard_hours+'h', 'Time aboard ships',
@@ -10996,17 +10101,13 @@ function snavHTML(items, label, cap){
       (x[3]!==''&&x[3]!=null?`<b class="${x[4]||''}">${esc(String(x[3]))}</b>`:'')+`</button>`).join('')+
     `</div></nav>`+(cap?`<div class="snav-cap">${cap}</div>`:'');
 }
-// the menu sticks under the top bar, which only sticks on wide screens
+// the tabs' edges fade where more of them wait
 function snavTop(){
-  const t=document.querySelector('.topbar');
-  const h=t && getComputedStyle(t).position==='sticky' ? Math.round(t.getBoundingClientRect().height) : 0;
-  document.documentElement.style.setProperty('--tbh', h+'px');
   document.querySelectorAll('.snav-in').forEach(x=>{
     const fade=()=>{ x.classList.toggle('ovf', x.scrollWidth>x.clientWidth+2 && x.scrollLeft+x.clientWidth<x.scrollWidth-2);
       x.classList.toggle('ovl', x.scrollLeft>2); };
     if(!x.dataset.fade){ x.dataset.fade='1'; x.addEventListener('scroll', fade, {passive:true}); }
     fade(); });
-  return h;
 }
 // after a tab change: the open tab in view inside the menu, and the page back at the menu
 // when it had scrolled past it
@@ -11014,12 +10115,11 @@ function snavSettle(){
   const c=$('#content'); if(!c) return;
   const on=c.querySelector('.snav-b.on'), box=on&&on.parentElement;
   if(box && box.scrollWidth>box.clientWidth) box.scrollLeft=on.offsetLeft-box.clientWidth/2+on.offsetWidth/2;
-  const at=c.querySelector('.snav-at'), tb=snavTop();
-  if(at){ const y=at.getBoundingClientRect().top; if(y<tb) scrollToY(window.pageYOffset+y-tb); }
+  const at=c.querySelector('.snav-at'); snavTop();
+  if(at){ const y=at.getBoundingClientRect().top; if(y<0) scrollToY(window.pageYOffset+y); }
 }
-const NO_TABS=['overview','orgs'];
 function tabify(){
-  const c=$('#content'); if(!c || NO_TABS.includes(section) || c.querySelector('.snav')) return;
+  const c=$('#content'); if(!c || section==='orgs' || c.querySelector('.snav')) return;
   const gs=[...c.children].filter(e=>e.classList.contains('gsec') && e.id);
   if(gs.length<2){ snavTop(); return; }
   const act=gs.find(g=>g.id===TABS[section])||gs[0];
@@ -11057,28 +10157,15 @@ function group(n, ic, title, sub, body){
 const ddmm = s => { const p=(s||'').split('-'); return p.length===3 ? `${String(p[2]).padStart(2,'0')}-${MON[+p[1]-1]||p[1]}-${p[0]}` : (s||''); };
 // flight-recorder HUD chips: take-offs + first/last flown, for a ship
 // ---- ship chips: TAKE-OFFS + one FLOWN range chip (was FIRST FLOWN + LAST FLOWN) ----
-function shipMetaHTML(to,first,last,aboard,seat,sess){
+function shipMetaHTML(first,last,aboard,seat,sess){
   const cell=(k,v,cls,ttl)=>`<span class="mchip ${cls||''}"${ttl?` title="${ttl}"`:''}><span class="mk">${k}</span><span class="mv">${v}</span></span>`;
   let out='';
   if(sess) out+=cell('SESSIONS',fmt(sess),'','Play sessions this ship appeared in');
-  if(to) out+=cell('TAKE-OFFS',fmt(to),'to');
   if(aboard) out+=cell('ABOARD',aboard+'h','','Time aboard, from the ship’s crew channel');
   if(seat) out+=cell('SEAT',seat+'h','','Time in the pilot seat');
   if(first) out+=cell('FLOWN', ddmm(first)+(last&&last!==first?' → '+ddmm(last):''), '', 'First and last time you flew it');
   return out?`<div class="mchips">${out}</div>`:'';
 }
-// HUD chips for a gun card: reloads (from AmmoRepool) + times carried in loadout.
-// The RELOADS chip is always rendered so cards stay visually consistent: a real count
-// when the scope recorded reloads, otherwise N/A (that build never logged them).
-function gunMetaHTML(reloads,carried,known){
-  const cell=(k,v,cls,ttl)=>`<span class="mchip ${cls||''}"${ttl?` title="${ttl}"`:''}><span class="mk">${k}</span><span class="mv">${v}</span></span>`;
-  let out = known
-    ? cell('RELOADS',fmt(reloads||0),'to','Magazine top-ups recorded for this weapon')
-    : cell('RELOADS','N/A','na','This patch’s game build never wrote reload events to the log');
-  if(carried) out+=cell('CARRIED',fmt(carried),'','Times stowed on your back or holstered');
-  return `<div class="mchips">${out}</div>`;
-}
-// "Mon D, YYYY" / "Month D, YYYY" -> DD-Mon-YYYY (for the scraped RSI enlist date)
 function fmtLongDate(s){
   const m=(s||'').match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/); if(!m) return s||'';
   const names=['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -11091,49 +10178,6 @@ function toItems(pairs, color, link){
   return (pairs||[]).map(([n,c])=>({label:n, full:n, value:c, disp:fmt(c), color, href:url(n)}));
 }
 
-// ---- showcase (top ships / guns with art + classification) ----
-function chip(txt, cls){ return txt ? `<span class="chip-c ${cls||''}">${esc(txt)}</span>` : ''; }
-// ---- signature card: ONE builder for ships and guns (Hybrid redesign, spec 3) ----
-// Both kinds keep the manufacturer placard on the art (no logo -> maker name as a text
-// chip). Ships get shipMetaHTML chips, guns keep gunMetaHTML (RELOADS / N/A, CARRIED).
-function showCard(item, rank, kind){
-  const url = wikiURL(item.name);
-  const placard = item.logo ? `<div class="sig-placard"><img src="${item.logo}" alt="${esc(item.man||'')}" title="${esc(item.man||'')}" loading="lazy"></div>` : '';
-  const au=artUrls(lart(kind, item.name), 1), urls=au.length ? au : (item.img ? [item.img] : []);
-  const art = `<div class="sig-art ph"${urls.length?` role="img" aria-label="${esc(item.name)}"`:''}>`+
-    `${kind==='ship'?ICON.ship:ICON.gun}${artImg(urls)}<span class="sig-rank">#${rank}</span>${placard}</div>`;
-  const maker = item.logo ? '' : (item.man ? `<span class="chip-c mk">${esc(item.man)}</span>` : (item.code ? `<span class="chip-c mk">${esc(item.code)}</span>` : ''));
-  let chips, cnt;
-  if(kind==='ship'){
-    chips = chip(item.size, 'sz '+(item.size||''))+chip(item.role)+maker;   // existing .chip-c.sz.Large etc.
-    cnt = item.rank==='time' && item.aboard
-      ? `<div class="sig-count" title="Time aboard, from the ship’s crew channel">${item.aboard}h aboard</div>`+
-        shipMetaHTML(item.takeoffs, item.first, item.last, 0, item.seat, item.count)
-      : `<div class="sig-count" title="Distinct play sessions this ship appeared in — not individual flights">${fmt(item.count)} sessions flown</div>`+
-        shipMetaHTML(item.takeoffs, item.first, item.last, item.aboard, item.seat);
-  } else {
-    chips = chip(item.type)+chip(item.ammo, (item.ammo||'').toLowerCase())+maker;
-    cnt = `<div class="sig-count g" title="How many times you drew this weapon into your hand — not shots fired (SC doesn't log those)">drawn ${fmt(item.count)}×</div>`+
-          gunMetaHTML(item.reloads, item.carried, item.reloads_known!==false);
-  }
-  const name = url
-    ? `<a class="lk" href="${url}" target="_blank" rel="noopener" title="${esc(item.name)}"><span class="nm">${esc(item.name)}</span> <span class="ext" aria-hidden="true">↗</span></a>`
-    : `<span class="nm" title="${esc(item.name)}">${esc(item.name)}</span>`;
-  return `<article class="sig">${art}<div class="sig-body"><h3 class="sig-name">${name}</h3>`+
-    `<div class="show-chips">${chips}</div>${cnt}</div></article>`;
-}
-function showcaseHTML(){
-  const sc = (A().showcase && A().showcase[current]) || {ships:[],guns:[]};
-  const scope = current==='all' ? 'career' : isEra(current) ? scopeLabel() : ('patch '+current);
-  const ships = sc.ships.map((s,i)=>showCard(s,i+1,'ship')).join('') || '<div class="empty">No ships flown in this scope.</div>';
-  const guns  = sc.guns.map((g,i)=>showCard(g,i+1,'gun')).join('')  || '<div class="empty">No weapons drawn in this scope.</div>';
-  const s0 = sc.ships[0]||{};
-  const how = s0.rank==='time' ? 'most time aboard'+(s0.since?' since '+s0.since:'') : 'most-flown';
-  return `<div class="row-title">Signature Ships <span class="tag">· ${how} · ${scope} · art from RSI</span></div>`+
-    `<div class="showcase">${ships}</div>`+
-    `<div class="row-title">Signature Guns <span class="tag">· most-drawn · ${scope}</span></div>`+
-    `<div class="showcase">${guns}</div>`;
-}
 function profileHTML(){
   const p = A().profile; if(!p) return '';
   const av = p.avatar ? `<img src="${p.avatar}" alt="">` : '';
@@ -11180,7 +10224,7 @@ function vbars(el, items, opts={}){
   const click=!!opts.onClick;
   items.forEach((d,i)=>{
     const bx=padL + i*step + (step-bw)/2, by=yOf(d.value), bh=padT+plotH-by;
-    s+=`<rect class="hover" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,bh).toFixed(1)}" rx="2.5" fill="${d.color||'var(--cyan)'}"><title>${esc(d.full||d.label)}: ${d.disp!==undefined?d.disp:d.value}</title></rect>`;
+    s+=`<rect class="hover" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,bh).toFixed(1)}" rx="2.5" fill="var(--g2)"><title>${esc(d.full||d.label)}: ${d.disp!==undefined?d.disp:d.value}</title></rect>`;
     const lx=bx+bw/2, ly=H-padB+13;
     if(rot) s+=`<text class="axis" x="${lx.toFixed(1)}" y="${ly}" text-anchor="end" transform="rotate(-45 ${lx.toFixed(1)} ${ly})">${esc(d.label)}</text>`;
     else if(d.label!=='') s+=`<text class="axis" x="${lx.toFixed(1)}" y="${ly}" text-anchor="middle">${esc(d.label)}</text>`;
@@ -11234,7 +10278,7 @@ function hbars(el, items, opts={}){
 const SIZE_COLOR={Small:'#6fbf7f',Medium:'#42d0e6',Large:'#f4a92a',Capital:'#ff5468',
   Vehicle:'#8aa0b8',Gravlev:'#8aa0b8',Snub:'#b98bff'};
 function splitbar(el, parts, center){
-  const all=(parts||[]).filter(p=>p.value>0), total=all.reduce((a,p)=>a+p.value,0);
+  const all=(parts||[]).filter(p=>p.value>0).map((p,i)=>({...p, color:/fail|crash|lost/i.test(p.label)?'var(--bad)':`var(--g${Math.min(i+1,5)})`})), total=all.reduce((a,p)=>a+p.value,0);
   const head=`<div class="sb-head"><span class="sb-big">${center.big}</span>`+
     `<span class="sb-small">${esc(center.small||'')}</span></div>`;
   if(!total){ el.innerHTML=`<div class="sb">${head}<div class="sb-bar sb-empty"></div><div class="empty">Nothing recorded in this scope.</div></div>`; return; }
@@ -11287,12 +10331,6 @@ function pShort(p){
   if(/^\d/.test(p)) return p;
   return pFeature(p)+' TP';
 }
-// the build string a patch actually ran, when we know it (a feature branch's only
-// version) — shown so a preview isn't just a bare name
-function pBuild(p){
-  const v=(A().patches[p]||{}).build;
-  return (v && !/^\d/.test(p)) ? v : '';
-}
 const scopeLabel = () => current==='all' ? 'entire career' : pLabel(current).toLowerCase();
 function metaLine(v){ return `<div class="patch-meta">${scopeLabel()} · ${v.first?ddmm(v.first):'—'} → ${v.last?ddmm(v.last):'—'} · ${fmt(v.hours)} h · ${fmt(v.sessions)} sessions · ${v.active_days} active days</div>`; }
 // One plain sentence on the page; the detail one click away. Most people only need to
@@ -11305,7 +10343,12 @@ function callout(icon, html){ return `<div class="callout"><span class="ci">${ic
 
 // ==== SECTION RENDERERS ====
 const SECTIONS = {
-  overview:{title:'Overview', fn:secOverview},
+  overview:{title:'Overview', fn:secOverview, steel:true},
+  next:{title:'What\u2019s Next', fn:secNext, steel:true},
+  blueprints:{title:'Blueprints', fn:secBlueprints, steel:true},
+  reputation:{title:'Reputation', fn:secReputation, steel:true},
+  ships:{title:'Ships', fn:secShips, steel:true},
+  ship:{title:'Ship', fn:secShip, steel:true},
   flight:{title:'Flight & Travel', fn:secFlight},
   combat:{title:'Combat', fn:secCombat},
   legacy:{title:'Legacy Combat', fn:secLegacy},
@@ -11314,98 +10357,11 @@ const SECTIONS = {
   // Kept as an alias so an existing bookmark or in-page link still resolves.
   travel:{title:'Flight & Travel', fn:secFlight, alias:'flight'},
   economy:{title:'Economy', fn:secEconomy},
-  blueprints:{title:'Blueprints', fn:secBlueprints},
   activity:{title:'Activity', fn:secActivity},
   system:{title:'Your Machine', fn:secSystem},
   stability:{title:'Stability & Crashes', fn:secStability},
   orgs:{title:'Orgs & Profile', fn:secOrgs},
 };
-
-// Compact secondary stat — a horizontal strip rather than another big tile, so the
-// snapshot reads as "four headline numbers, then supporting detail" instead of eight
-// equal-weight cards wrapping into a lopsided 6 + 2.
-function miniTile(ic, val, label, na){
-  return `<div class="mini${na?' na':''}"><span class="mi">${ic}</span>`+
-    `<span class="mv">${val}</span><span class="ml">${label}</span></div>`;
-}
-// ---- pilot hero (Overview only). Works without a scraped profile: the handle falls
-// back to the account name, avatar to a glyph, and the RSI facts are simply omitted.
-function heroHTML(v){
-  const p = A().profile || null;
-  const handle = (p && p.handle) || currentAccount || 'Citizen';
-  const av = (p && p.avatar) ? `<img src="${p.avatar}" alt="${esc(handle)}’s RSI avatar">` : `<span class="ov-ava-ph">${icon('profile')}</span>`;
-  const tags = p ? [p.rank ? `<span class="ov-rank">${esc(p.rank)}</span>` : '',
-      p.enlisted ? `<span class="ov-tag">ENLISTED ${esc(fmtLongDate(p.enlisted).toUpperCase())}</span>` : '',
-      p.record ? `<span class="ov-tag">CITIZEN ${esc(p.record)}</span>` : ''].join('') : '';
-  const org = (p && p.org_sid) ? link(orgURL(p.org_sid), `[${esc(p.org_sid)}]`, 'ov-org') : '';
-  const sub = p ? [p.org_name ? `${esc(p.org_name)} · ${esc(p.org_rank||'Member')}` : 'No affiliation',
-      p.fluency ? `Fluency <b>${esc(p.fluency.split(',').map(s=>s.trim()).join(', '))}</b>` : '',
-      p.location ? `Location <b>${esc(p.location)}</b>` : ''].filter(Boolean).join(' · ') : '';
-  const m = v.missions||{total:0,rate:0}, R=32, C=2*Math.PI*R;
-  const ring = m.total
-    ? `<svg viewBox="0 0 72 72" aria-hidden="true"><circle class="ov-rt" cx="36" cy="36" r="${R}"/><circle class="ov-rv" cx="36" cy="36" r="${R}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-m.rate/100)).toFixed(1)}"/></svg><span>${m.rate}%</span>`
-    : `<svg viewBox="0 0 72 72" aria-hidden="true"><circle class="ov-rt" cx="36" cy="36" r="${R}"/></svg><span>—</span>`;
-  return `<section class="ov-hero" aria-label="Pilot">`+
-    `<div class="ov-who"><div class="ov-ava">${av}</div><div class="ov-id">`+
-      (tags?`<div class="ov-tags">${tags}</div>`:'')+
-      `<h2 class="ov-handle">${link(citizenURL(handle), esc(handle)+' <span class="ext" aria-hidden="true">↗</span>', 'lk')}${org}</h2>`+
-      (sub?`<div class="ov-sub">${sub}</div>`:'')+
-      `<div class="ov-sum"><span><b>${fmt(v.active_days)}</b> days</span><span><b>${fmt(v.sessions)}</b> sessions</span><span>avg <b>${v.avg_min}</b> min</span><span><b>${fmt(v.ships_unique)}</b> ships</span></div>`+
-    `</div></div>`+
-    `<div class="ov-nums"><div class="ov-ring" title="${fmt(m.total)} missions ended, ${m.rate}% completed"><div class="ov-rg">${ring}</div><div class="ov-k">of ${fmt(m.total)}<br>missions done</div></div>`+
-      `<div class="ov-big"><div class="ov-n">${fmt(Math.round(v.hours))}</div><div class="ov-k c">Hours played</div>${srvLine(v)}<div class="ov-s">longest ${v.longest_h} h session</div></div></div>`+
-  `</section>`;
-}
-
-// ---- three stat clusters (replaces the six minis on the Overview) ----
-function clusterHTML(v){
-  const qt=qtTile(v), na=qt[4]==='na';
-  const cell=(val,label,cls,ttl)=>`<div${ttl?` title="${ttl}"`:''}><div class="ov-cv ${cls||''}">${val}</div><div class="ov-ck">${label}</div></div>`;
-  const cl=(h,a,b)=>`<section class="ov-cl"><div class="ov-ch">${h}</div><div class="ov-cp">${a}${b}</div></section>`;
-  return `<div class="ov-clusters">`+
-    cl('Flight', cell(fmt(v.takeoffs_total||0),'Take-offs'), cell(qt[1],'Quantum jumps', na?'na':'', na?'Not logged before patch 4.4':''))+
-    cl('Combat', cell(fmt(v.deaths),'Ship deaths','red'), cell(fmt(v.drawn_total||0),'Weapons drawn'))+
-    cl('Logistics', cell(fmt(v.containers_looted||0),'Containers looted'), cell(fmt(v.transfers||0),'Items moved'))+
-  `</div>`;
-}
-
-// ---- patch chart as real buttons (keyboard, aria-pressed, hover/focus card) ----
-// items: {key,label,value,disp,full}. Amber = the selected patch ONLY; the peak gets a
-// PEAK tag. Bars are % heights, so the card can stretch to the cluster column.
-function pbars(el, items, opts={}){
-  const max=niceMax(Math.max(1,...items.map(d=>d.value))), peak=Math.max(...items.map(d=>d.value));
-  const grid=[0,.25,.5,.75,1].map(f=>`<div class="pb-gl" style="bottom:calc(30px + (100% - 58px) * ${f})"><span>${opts.fmtY?opts.fmtY(max*f):Math.round(max*f)}</span></div>`).join('');
-  const bars=items.map((d,i)=>{ const h=Math.max(1.5, 100*d.value/max).toFixed(2), sel=d.key===opts.sel,
-      out=opts.inScope && !opts.inScope(d.key);
-    return `<button type="button" class="pb-bar${sel?' sel':''}${out?' out':''}" data-i="${i}" aria-pressed="${sel}" aria-label="${esc(d.full)}: ${esc(d.disp)}. ${sel?'Selected — press to view career':'Filter to this patch'}">`+
-      `<span class="pb-tip" role="tooltip"><b>${esc(d.disp)}</b> · ${esc(d.full)}</span>`+
-      `<span class="pb-trk"><span class="pb-val" style="bottom:calc(${h}% + 6px)">${d.value===peak?'<i class="pb-peak">PEAK</i>':''}${esc(d.disp)}</span>`+
-      `<span class="pb-col" style="height:${h}%"></span></span><span class="pb-x" title="${esc(d.full)}">${esc(d.label)}</span></button>`; }).join('');
-  el.innerHTML=`<div class="pb-plot">${grid}<div class="pb-bars${opts.sel?' has-sel':''}">${bars}</div></div>`;
-  el.querySelectorAll('.pb-bar').forEach(b=>b.onclick=()=>opts.onClick&&opts.onClick(items[+b.dataset.i]));
-}
-
-function secOverview(v){
-  const reset = current!==defaultScope() ? `<button class="chart-reset" id="patchReset">↩ ${pLabel(defaultScope())}</button>` : '';
-  const chartCard = `<section class="card ov-chart"><h3><span>Playtime by Patch <span class="u">— click a bar to filter</span></span>${reset}</h3>`+
-    `<div id="patchChart"></div></section>`;
-  $('#content').innerHTML = heroHTML(v)+
-    `<div class="row-title">Snapshot <span class="tag">${scopeLabel()}</span></div>`+
-    `<div class="ov-mid">${chartCard}${clusterHTML(v)}</div>`+
-    showcaseHTML()+`${NOTE}`;
-  // axis gets the short name; the hover card carries the full name, the build string
-  // (a feature preview's only version) and when you played it
-  const pfull = k => {
-    const p=A().patches[k]||{}, b=pBuild(k);
-    const when = p.first ? ddmm(p.first)+(p.last&&p.last!==p.first?' → '+ddmm(p.last):'') : '';
-    return pLabel(k)+(b?' · build '+b:'')+(when?' · '+when:'');
-  };
-  const items = A().patch_playtime.map(([k,h])=>({key:k, label:pShort(k), value:h, disp:fmt(Math.round(h))+' h', full:pfull(k)}));
-  pbars($('#patchChart'), items, {sel: (current==='all'||isEra(current))?null:current, fmtY:x=>Math.round(x)+'h',
-    inScope: isEra(current) ? k=>inEra(current, k) : null,
-    onClick:(it)=>{ current = (current===it.key) ? defaultScope() : it.key; renderPatches(); render(); }});
-  const rb=$('#patchReset'); if(rb) rb.onclick=()=>{ current=defaultScope(); renderPatches(); render(); };
-}
 
 // Places visited: the game asks for your stored items when you land or dock somewhere,
 // and again each time an inventory or shop screen opens there.
@@ -11426,6 +10382,10 @@ function placesHTML(v){
 // ==== telemetry cards ====
 // From recordings matched to sessions (v.tlm). A stat a recording didn't have is absent:
 // its tile is left out, never shown as 0. Coverage is counted per stat.
+function miniTile(ic, val, label, na){
+  return `<div class="mini${na?' na':''}"><span class="mi">${ic}</span>`+
+    `<span class="mv">${val}</span><span class="ml">${label}</span></div>`;
+}
 const tlmStats = v => (v.tlm && v.tlm.stats) || {};
 const tlmOn = v => !!(v.tlm && v.tlm.n_tlm);
 const tlmSess = n => `${fmt(n)} ${n===1?'session':'sessions'}`;
@@ -11609,7 +10569,7 @@ function secFlight(v){
       kpiRow([
         [icon('ship'), v.ships_unique, 'Distinct ships', `types piloted`],
         [icon('flight'), fmt(v.ships_flown_total), 'Ship boardings', `sessions × ship`],
-        [icon('space'), fmt(v.takeoffs_total||0), 'Take-offs', `flights recorded`],
+        takeoffTile(),
         aboardTile(v),
         fleetTile(v.fleet_max),
       ])+
@@ -11659,7 +10619,7 @@ function secFlight(v){
   const shipItems=(v.ships_top||[]).map(([n,c,first,last,to,aboard,seat])=>({label:n, full:n,
     value: byTime ? aboard : c, href:wikiURL(n),
     disp: byTime ? `${aboard} <span class="vv-u">h</span>` : `${fmt(c)} <span class="vv-u">sess</span>`,
-    subHtml: byTime ? shipMetaHTML(to,first,last,0,seat,c) : shipMetaHTML(to,first,last,aboard,seat)}));
+    subHtml: byTime ? shipMetaHTML(first,last,0,seat,c) : shipMetaHTML(first,last,aboard,seat)}));
   hbars($('#shipBars'), shipItems, {art:'ship'});
   if(shipItems.length) mountHero('ship', shipItems[0].label, byTime?'Most time aboard':'Most-flown ship',
     shipItems[0].disp, shipItems[0].href);
@@ -11919,603 +10879,6 @@ function secEconomy(v){
 // "missing" means "never seen received in your logs on this PC", not "confirmed absent".
 // 20 to a page for the same reason the crash list pages: 1,600 rows in a scroll box is
 // a haystack.
-const BP_PAGE=20;
-let bpPage=0, bpCat='all', bpQ='', bpMode='owned';
-const bpSkin = n => (n||'').replace(/\s*"[^"]*"\s*/g,' ').replace(/\s+/g,' ').trim();   // 'Arclight "Midnight" Pistol' -> wiki page for the gun
-function bpOwnedKeys(){
-  // the all-time library of this account — Missing is judged against everything you
-  // own, even while a patch scope narrows the Owned list to what arrived then
-  const s=new Set(); ((A().career||{}).blueprints||[]).forEach(r=>{ if(r[6]) s.add(r[6]); else s.add('n:'+r[0].toLowerCase()); }); return s;
-}
-function bpMissingRows(){
-  const cat=DATA.bp_catalog; if(!cat) return [];
-  const own=bpOwnedKeys();
-  // same shape as an owned row: [name, cat, kind, first, recv, sess, key, alias] + [default, missions]
-  return cat.rows.filter(r=>!own.has(r[0]) && !own.has('n:'+r[1].toLowerCase()))
-    .map(r=>[r[1], r[3], r[4], null, 0, 0, r[0], '', r[5], r[6]])
-    .sort((a,b)=>a[1]===b[1]? a[0].localeCompare(b[0]) : a[1].localeCompare(b[1]));
-}
-function bpBase(v){ return bpMode==='missing' ? bpMissingRows() : (v.blueprints||[]); }
-function bpRows(v){
-  let rows=bpBase(v);
-  if(bpCat!=='all') rows=rows.filter(r=>r[1]===bpCat);
-  if(bpQ){ const q=bpQ.toLowerCase(); rows=rows.filter(r=>r[0].toLowerCase().includes(q)||(r[2]||'').toLowerCase().includes(q)||r[1].toLowerCase().includes(q)||(r[7]||'').toLowerCase().includes(q)); }
-  return rows;
-}
-function bpListHTML(v){
-  const rows=bpRows(v), base=bpBase(v);
-  if(!rows.length){
-    const msg = !base.length ? (bpMode==='missing' ? 'Nothing missing — or no catalogue to compare against.' : 'No blueprints received in this scope.') : 'Nothing matches that filter.';
-    return `<div class="tline"><div class="tev"><span class="tw" style="color:var(--dim)">${msg}</span></div></div>`;
-  }
-  const pages=Math.ceil(rows.length/BP_PAGE); bpPage=Math.min(bpPage,pages-1);
-  const slice=rows.slice(bpPage*BP_PAGE,(bpPage+1)*BP_PAGE);
-  const pad=Array.from({length:Math.max(0,BP_PAGE-slice.length)},
-    ()=>`<div class="tev ghost"><span class="td">&nbsp;</span><span class="tw">&nbsp;</span></div>`).join('');
-  const body=slice.map(r=>{
-    const [n,cat,kind,first,recv,sess,key,alias,dflt,missions]=r;
-    const nm=link(wikiURL(bpSkin(n)),esc(n),'lk');
-    const aka=alias?`<span class="bpk" title="as your UI showed it">shown as ${esc(alias)}</span>`:'';
-    const plan=(DATA.missions&&key)?` <a class="bppl" data-bpplan="${esc(key)}" title="which missions drop it, and what they need">plan</a>`:'';
-    if(bpMode==='missing'){
-      const how = dflt ? 'known from the start' : (missions ? `${missions} unlocking mission${missions===1?'':'s'}` : 'no mission source listed');
-      return `<div class="tev"><span class="td" style="color:var(--dim)">missing</span>`+
-        `<span class="tw">${nm}${kind?`<span class="bpk">${esc(kind)}</span>`:''}${plan}</span>`+
-        `<span class="tv">${esc(cat)} <span class="bph">· ${how}</span></span></div>`;
-    }
-    return `<div class="tev"><span class="td">${first?ddmm(first):'—'}</span>`+
-      `<span class="tw">${nm}${kind?`<span class="bpk">${esc(kind)}</span>`:''}${aka}${plan}</span>`+
-      `<span class="tv">${esc(cat)}${recv>1?` <span class="bpx" title="received ${recv} times across ${sess} session${sess===1?'':'s'}">×${recv}</span>`:''}</span></div>`;
-  }).join('');
-  const nav=pages>1?`<div class="pager"><button class="foot-link" data-bpg="${bpPage-1}" ${bpPage?'':'disabled'}>← ${bpMode==='missing'?'Back':'Newer'}</button>`+
-    `<span class="pgi">${bpPage*BP_PAGE+1}–${bpPage*BP_PAGE+slice.length} of ${fmt(rows.length)}</span>`+
-    `<button class="foot-link" data-bpg="${bpPage+1}" ${bpPage<pages-1?'':'disabled'}>${bpMode==='missing'?'Next':'Older'} →</button></div>`:'';
-  return `<div class="tline">${body}${pad}</div>${nav}`;
-}
-// ---- the collection board ----
-// A collector's question is not "how far along is Armour" but "which set am I one
-// piece from finishing" — so armour is shown as sets with a square per slot, ship
-// weapons as size ladders (one family per row, S1..S6), and components as a type × size
-// grid. Sets and families come from the catalogue (DATA.bp_catalog.sets / .fams); the
-// page only decides which squares are filled. Singles are not sets and stay in the list.
-let bpSetTab='partial', bpSetAll=false, bpFamAll=false;
-let bpLead=null;
-const BPB={comp:{tab:'all',all:false}, fps:{tab:'all',all:false}, gear:{tab:'all',all:false}, arm:{tab:'all',all:false}};
-// the collection's five pages and the catalogue categories on each
-const BP_GROUPS=[['armour','Armour',['Armor','Flight suits']], ['comp','Ship Components',['Ship components']],
-  ['sw','Ship Weapons',['Ship weapons']], ['fps','FPS Weapons',['FPS weapons']],
-  ['gear','Magazines & Gear',['Magazines & batteries','Mining & salvage','Clothing','Flair & decor']]];
-const BP_GROUP_IC={armour:'helmet', comp:'system', sw:'target', fps:'gun', gear:'mag'};
-function bpGroupOf(cat){ const g=BP_GROUPS.find(x=>x[2].includes(cat)); return g?g[0]:'gear'; }
-// which Blueprints page is open, kept in this browser
-const BPV=(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem('csr_bp_view')||'{}')||{}; }catch(e){}
-  return {page:o.page||'overview', grp:o.grp||'comp', view:o.view||'rows'}; })();
-function bpSaveView(){ try{ localStorage.setItem('csr_bp_view', JSON.stringify(BPV)); }catch(e){} }
-const BPA={cat:'Ship components', mode:'all', q:'', page:0};
-const BP_CLASSES=['Military','Civilian','Industrial','Stealth','Competition',''];
-const BP_CLS_SHORT={Military:'MIL', Civilian:'CIV', Industrial:'IND', Stealth:'STL', Competition:'CMP', '':'Other'};
-const BP_CATS=['Armor','Ship components','FPS weapons','Ship weapons','Flight suits','Magazines & batteries','Mining & salvage','Clothing','Flair & decor'];
-// when each blueprint first arrived, by catalogue key and by name
-// The SC-Wiki records two sources for a blueprint: given by default, or the missions that
-// drop it. With neither, it may come from an event (the XenoThreat batch did) or not be
-// obtainable yet.
-function bpNoSource(r){ return !!r && !r[5] && !(r[6] || (r[7]||[]).length); }
-const BP_NOSRC_TIP=' \u00b7 no known source: no mission drops it';
-function bpRecv(){ const m={}; ((A().career||{}).blueprints||[]).forEach(r=>{ if(r[6]) m[r[6]]=r[3]; m['n:'+r[0].toLowerCase()]=r[3]; }); return m; }
-// ---- the planner ----
-// A blueprint drops from missions; a mission needs a standing with a faction; a
-// standing is reputation, which the game never writes to the log. So the planner shows
-// the gate from the SC-Wiki's mission data and, against it, the reputation your
-// MATCHED completions alone would have earned — a floor, never your standing.
-const MIS_F = {DBG:0, TITLE:1, FAC:2, RANK:3, STAND:4, THR:5, REP:6, GAINS:7, HASBP:8, SYS:9, URL:10};
-function bpFloorOf(fac){ const r=((A().career||{}).rep_floor||[]).find(x=>x[0]===fac); return r ? r[1] : 0; }
-function bpRankAt(fac, rep){ const lad=((DATA.missions||{}).factions||{})[fac]; if(!lad) return ''; let now=''; (lad.l||[]).forEach(([n,t])=>{ if(rep>=t) now=n; }); return now; }
-// ---- a blueprint's pathway: every mission that drops it, open ones first, then the
-// smallest rep gap. Shared by the planner, Find a blueprint and Pinned.
-function bpOwnedRow(row){ const own=bpOwnedKeys(); return own.has(row[0])||own.has('n:'+row[1].toLowerCase()); }
-function bpPaths(row){
-  const M=DATA.missions; if(!M) return [];
-  return (row[7]||[]).map(([mi,ch])=>{
-    if(typeof mi!=='number') return {retired:true, title:String(mi), ch:ch||0, open:false, gap:Infinity};
-    const m=M.rows[mi], fac=m[MIS_F.FAC], thr=m[MIS_F.THR]||0, floor=fac?bpFloorOf(fac):0, open=!fac||!thr||floor>=thr;
-    return {mi, m, fac, thr, floor, ch:ch||0, open, gap:open?0:thr-floor, title:m[MIS_F.TITLE]}; })
-    .sort((a,b)=>(b.open-a.open)||(a.gap-b.gap)||(b.ch-a.ch)||String(a.title).localeCompare(String(b.title)));
-}
-const bpChance=ch=>ch>=1?'guaranteed':ch>0?Math.round(ch*100)+'% drop':'';
-// one line: where to go next for it
-function bpBestHTML(row){
-  if(row[5]) return `<span class="bpst ok">default</span> available from the start`;
-  const ps=bpPaths(row), live=ps.filter(p=>!p.retired);
-  if(!ps.length) return `<span class="bpst ns">no known source</span> no mission drops it`;
-  if(!live.length) return `<span class="bpst ns">retired</span> only from missions the wiki no longer lists`;
-  const p=live[0], ch=bpChance(p.ch), more=live.length>1?` \u00b7 +${live.length-1} more`:'';
-  return p.open ? `<span class="bpst ok">open now</span> ${esc(p.title)}${ch?' \u00b7 '+ch:''}${more}`
-                : `<span class="bpst no">${fmt(p.gap)} rep to go</span> ${esc(p.title)} \u00b7 ${esc(p.fac)}${more}`;
-}
-// the drawer's body: who it is, owned or not, then every mission that drops it grouped by
-// faction, the faction's standing once at the top of its group
-function bpPathHTML(row){
-  const owned=bpOwnedRow(row), recv=bpRecv(), d=recv[row[0]]||recv['n:'+row[1].toLowerCase()];
-  const matched=(A().career||{}).contracts_matched||{}, meta=((DATA.bp_catalog||{}).meta||{})[row[0]]||[];
-  const spec=[row[3], row[4], meta[0]&&meta[0]+(meta[1]?' grade '+meta[1]:''), meta[2]].filter(Boolean).map(esc).join(' \u00b7 ');
-  const state = owned ? ['ok', `In your library${d?' since '+ddmm(d):''}`] : row[5] ? ['ok','Known from the start']
-    : bpNoSource(row) ? ['ns','Missing \u00b7 no known source'] : ['no','Missing'];
-  const head=`<div class="dr-id"><div class="dr-nm">${link(wikiURL(bpSkin(row[1])),esc(row[1]),'')}</div>`+
-    (spec?`<div class="dr-sp">${spec}</div>`:'')+
-    `<div class="dr-row"><span class="dr-state ${state[0]}">${state[1]}</span>${bpPinBtn(row[0], true)}</div></div>`;
-  const ps=bpPaths(row);
-  if(!ps.length) return head+`<div class="dr-empty">${row[5] ? 'Available by default. No mission needed.'
-    : 'No mission drops this. It may come from an event (your XenoThreat rewards did) or not be obtainable yet.'}</div>`;
-  // missions the wiki no longer lists are folded away: they can't be run
-  const live=ps.filter(p=>!p.retired), gone=ps.filter(p=>p.retired);
-  const goneH=gone.length?`<details class="bpret"><summary>${fmt(gone.length)} retired or unknown mission${gone.length===1?'':'s'}</summary><div class="dr-gone">`+
-    gone.map(p=>`<div class="dr-g"><span>${esc(p.title)}</span><em>${bpChance(p.ch)}</em></div>`).join('')+`</div></details>`:'';
-  if(!live.length) return head+`<div class="dr-empty">No mission running now drops this.</div>`+goneH;
-  const nOpen=live.filter(p=>p.open).length, allG=live.every(p=>p.ch>=1);
-  const sum=`<div class="dr-sum"><span><b>${fmt(live.length)}</b> mission${live.length===1?'':'s'} drop${live.length===1?'s':''} it${allG?`, ${live.length===1?'':'all '}guaranteed`:''}</span>`+
-    (nOpen?`<span class="ok">${fmt(nOpen)} open to you</span>`:`<span class="no">none open to you yet</span>`)+`</div>`;
-  // one group per faction, in path order: the faction with something open comes first
-  const groups=[], at={};
-  live.forEach(p=>{ const k=p.fac||''; if(!(k in at)){ at[k]=groups.length; groups.push({fac:k, ps:[]}); } groups[at[k]].ps.push(p); });
-  const body=groups.map(g=>{
-    const floor=g.fac?bpFloorOf(g.fac):0, rank=g.fac?bpRankAt(g.fac,floor):'';
-    const fh=`<div class="dr-fh"><b>${esc(g.fac||'No faction')}</b>`+
-      (g.fac?`<span title="Rep from your matched completions since 4.8">you: ${rank?esc(rank)+' \u00b7 ':''}${fmt(floor)} rep</span>`:'')+`</div>`;
-    return `<div class="dr-fac">`+fh+g.ps.map(p=>{
-      const m=p.m, done=matched[String(p.mi)]||0, stand=m[MIS_F.STAND], ch=bpChance(p.ch);
-      const nm=m[MIS_F.URL]?link(m[MIS_F.URL],esc(m[MIS_F.TITLE]),''):`<span>${esc(m[MIS_F.TITLE])}</span>`;
-      const st=p.open?`<span class="dr-st ok">Open</span>`:`<span class="dr-st no">${fmt(p.gap)} rep to go</span>`;
-      const bits=[ch&&!allG?`<span class="${p.ch>=1?'g1':'gp'}">${ch}</span>`:'', m[MIS_F.REP]?`+${fmt(m[MIS_F.REP])} rep`:'',
-        !p.open&&stand?`needs ${esc(stand)} (${fmt(p.thr)})`:'', done?`done \u00d7${fmt(done)}`:''].filter(Boolean).join('<i>\u00b7</i>');
-      return `<div class="dr-m"><div class="dr-m1">${nm}${st}</div>${bits?`<div class="dr-m2">${bits}</div>`:''}</div>`; }).join('')+`</div>`; }).join('');
-  return head+sum+body+goneH;
-}
-// ---- pinned blueprints: kept in CSR's data folder, per account, like your main account
-const BP_PIN_KEY='csr_bp_pins';
-function bpPinMap(){ return prefGet('pins', BP_PIN_KEY); }
-function bpPins(){ return bpPinMap()[currentAccount]||[]; }
-function bpTogglePin(k){
-  const m=bpPinMap(), l=(m[currentAccount]||[]).filter(x=>x!==k);
-  if(l.length===(m[currentAccount]||[]).length) l.unshift(k);
-  m[currentAccount]=l; prefSet('pins', BP_PIN_KEY, m);
-}
-// a labelled button everywhere: small in lists and on cards, full size where a blueprint is opened
-const bpPinFace=on=>on?'\u2605 Pinned':'\u2606 Pin';
-function bpPinBtn(k, big){ const on=bpPins().includes(k);
-  return `<button type="button" class="bpin lbl${big?'':' sm'} ${on?'on':''}" data-bppin="${esc(k)}" aria-pressed="${on}" title="${on?'Unpin':'Pin it to track it'}">${bpPinFace(on)}</button>`; }
-// pinned and still to get
-function bpPinTodo(){ const cat=DATA.bp_catalog; if(!cat) return 0; const by={}; cat.rows.forEach(r=>{ by[r[0]]=r; });
-  return bpPins().map(k=>by[k]).filter(r=>r&&!bpOwnedRow(r)).length; }
-function bpPinsChanged(){
-  document.querySelectorAll('#content [data-bppin], #bpDrawer [data-bppin]').forEach(x=>{ const on=bpPins().includes(x.dataset.bppin);
-    x.classList.toggle('on',on); x.textContent=bpPinFace(on); x.setAttribute('aria-pressed',on); x.title=on?'Unpin':'Pin it to track it'; });
-  const pc=$('#bpPinned'); if(pc) pc.innerHTML=bpPinnedHTML();
-  const tp=$('#bptPin');
-  if(tp){ const n=bpPins().length?fmt(bpPinTodo()):''; let b=tp.querySelector('b');
-    if(n && !b){ b=document.createElement('b'); tp.append(b); }
-    if(b){ if(n) b.textContent=n; else b.remove(); } }
-  renderPinMenu();
-}
-// the top-bar pin menu: every pin with its next step, from any page. The badge counts
-// the ones still to get.
-function renderPinMenu(){
-  const w=$('#pinWrap'), cat=DATA.bp_catalog; if(!w) return;
-  w.style.display=cat?'':'none'; if(!cat) return;
-  const by={}; cat.rows.forEach(r=>{ by[r[0]]=r; });
-  const rows=bpPins().map(k=>by[k]).filter(Boolean), todo=rows.filter(r=>!bpOwnedRow(r)), got=rows.filter(bpOwnedRow);
-  const b=$('#pinBadge'); if(b){ b.textContent=todo.length; b.classList.toggle('on', todo.length>0); }
-  w.classList.toggle('has', todo.length>0);
-  const l=$('#pinList'); if(!l) return;
-  if(!rows.length){ l.innerHTML=`<div class="pm-empty">Nothing pinned. Pin a blueprint on the Blueprints page and it shows here with its next step.</div>`; return; }
-  const recv=bpRecv();
-  l.innerHTML=todo.concat(got).map(r=>{ const o=bpOwnedRow(r), d=recv[r[0]]||recv['n:'+r[1].toLowerCase()];
-    const st=o?['ok','OWNED']:r[5]?['ok','DEFAULT']:bpNoSource(r)?['ns','MISSING']:['no','MISSING'];
-    return `<div class="pm-it${o?' own':''}" data-pmopen="${esc(r[0])}" title="Show every mission that drops it">`+
-      `<span class="bph-s ${st[0]}">${st[1]}</span><div class="pm-tx"><b>${esc(r[1])}</b><span>${o?`received ${d?ddmm(d):''}`:bpBestHTML(r)}</span></div>`+
-      `<button type="button" class="bpin lbl sm on" data-pmun="${esc(r[0])}" title="Unpin">\u2605 Pinned</button></div>`; }).join('');
-}
-function pinMenu(on){
-  const m=$('#pinMenu'), b=$('#pinBtn'); if(!m) return;
-  m.classList.toggle('on', !!on); if(b) b.setAttribute('aria-expanded', on?'true':'false');
-  if(on){ renderPinMenu(); if(typeof openScope==='function') openScope(false); if(typeof bellMenu==='function') bellMenu(false); if(typeof statusMenu==='function') statusMenu(false); }
-}
-// the drawer: any blueprint, opened in place from any page. Picture, status, pin and every
-// mission that drops it. Esc, the close button or a click outside closes it.
-let bpDrKey='';
-function bpDrawer(k){
-  let d=$('#bpDrawer');
-  if(!k){ if(d) d.classList.remove('on'); bpDrKey=''; return; }
-  const cat=DATA.bp_catalog, r=cat&&cat.rows.find(x=>x[0]===k); if(!r) return;
-  if(!d){ d=document.createElement('aside'); d.id='bpDrawer'; d.className='bpdr'; d.setAttribute('role','dialog');
-    document.body.append(d);
-    d.addEventListener('click', e=>{
-      if(e.target.closest('[data-bpdrx]')){ bpDrawer(null); return; }
-      const pin=e.target.closest('[data-bppin]'); if(pin){ e.preventDefault(); bpTogglePin(pin.dataset.bppin); bpPinsChanged(); } }); }
-  const was=bpDrKey; bpDrKey=k;
-  const im=(cat.img||{})[k];
-  d.setAttribute('aria-label', r[1]);
-  d.innerHTML=`<div class="dr-h"><span class="dr-eb">Blueprint</span><button type="button" class="dr-x" data-bpdrx title="Close">Esc \u2715</button></div>`+
-    (im?`<div class="dr-pic">${ICON.blueprints}${artImg(artUrls(im,1), true)}</div>`:'')+bpPathHTML(r);
-  d.classList.add('on'); if(was!==k) d.scrollTop=0;
-}
-// redraw an open drawer after a refresh or an account switch
-function bpDrawerRefresh(){ const d=$('#bpDrawer'); if(bpDrKey && d && d.classList.contains('on')) bpDrawer(bpDrKey); }
-document.addEventListener('keydown', e=>{ if(e.key==='Escape' && bpDrKey) bpDrawer(null); });
-document.addEventListener('click', e=>{ if(!bpDrKey || !e.target.isConnected) return;
-  if(e.target.closest('#bpDrawer,[data-bpplan],[data-pmopen],.pinwrap')) return; bpDrawer(null); });
-// a result or a pinned blueprint: owned or not at a glance, the next step, the full path on open
-function bpHitRow(row){
-  const o=bpOwnedRow(row), recv=bpRecv(), d=recv[row[0]]||recv['n:'+row[1].toLowerCase()];
-  const st=o?['ok','OWNED']:row[5]?['ok','DEFAULT']:bpNoSource(row)?['ns','MISSING']:['no','MISSING'];
-  return `<div class="bphit${o?' own':''}"><div class="bph-r" data-bpplan="${esc(row[0])}" title="Show every mission that drops it">`+
-    `<span class="bph-s ${st[0]}">${st[1]}</span>`+
-    `<span class="bph-n"><b>${esc(row[1])}</b><span class="bpk">${esc(row[3])}${row[4]?' \u00b7 '+esc(row[4]):''}</span></span>`+
-    `<span class="bph-p">${o?`received ${d?ddmm(d):''}`:bpBestHTML(row)}</span>${bpPinBtn(row[0])}<span class="bph-c" aria-hidden="true"></span></div></div>`;
-}
-let bpFindQ='';
-function bpFindHTML(){
-  return `<h3>Find a Blueprint <span class="u">\u2014 do you have it, and where it drops</span></h3>`+
-    `<div class="bpbar"><input class="bpq" id="bpFindQ" type="search" placeholder="Name, maker, class or grade\u2026" value="${esc(bpFindQ)}" spellcheck="false" autocomplete="off"></div>`+
-    `<div id="bpFindOut">${bpFindList()}</div>`;
-}
-function bpFindList(){
-  const cat=DATA.bp_catalog, q=bpFindQ.trim().toLowerCase();
-  if(!q) return `<div class="empty">Type a name, maker, class or grade. Each result says owned or missing and where to get it. Click one for every mission that drops it.</div>`;
-  const meta=cat.meta||{}, alias={};
-  ((A().career||{}).blueprints||[]).forEach(b=>{ if(b[6]&&b[7]) alias[b[6]]=b[7]; });
-  const words=q.split(/\s+/).filter(Boolean);
-  const hits=cat.rows.map(r=>{ const hay=[r[1],r[3],r[4],...(meta[r[0]]||[]),alias[r[0]]||''].join(' ').toLowerCase();
-      if(!words.every(w=>hay.includes(w))) return null;
-      const n=r[1].toLowerCase(); return [n===q?0:n.startsWith(q)?1:n.includes(q)?2:3, r]; })
-    .filter(Boolean).sort((a,b)=>a[0]-b[0]||a[1][1].localeCompare(b[1][1]));
-  if(!hits.length) return `<div class="empty">Nothing in the catalogue matches that.</div>`;
-  return hits.slice(0,15).map(([,r])=>bpHitRow(r)).join('')+
-    (hits.length>15?`<div class="bph" style="margin-top:8px">${fmt(hits.length-15)} more. Add a word to narrow it.</div>`:'');
-}
-function bpPinnedHTML(){
-  const cat=DATA.bp_catalog, by={}; cat.rows.forEach(r=>{ by[r[0]]=r; });
-  const rows=bpPins().map(k=>by[k]).filter(Boolean), todo=rows.filter(r=>!bpOwnedRow(r)), got=rows.filter(bpOwnedRow);
-  const h=`<h3>Pinned <span class="u">\u2014 ${rows.length?`${fmt(todo.length)} to get \u00b7 ${fmt(got.length)} got`:'what you\u2019re going after'}</span></h3>`;
-  if(!rows.length) return h+`<div class="empty">Pin a blueprint from Find, the collection or its missions. It stays here with its next step until it\u2019s in your library.</div>`;
-  return h+todo.concat(got).map(r=>bpHitRow(r)).join('');
-}
-function bpFloorsHTML(){
-  const rows=(A().career||{}).rep_floor||[];
-  if(!rows.length) return `<div class="empty">No contract completed since 4.8 matched a mission the SC-Wiki lists.</div>`;
-  return `<div class="tline">`+rows.slice(0,14).map(([fac,rep,done,now,nxt,togo])=>
-    `<div class="tev"><span class="td">${fmt(rep)} <span class="bph">rep</span></span>`+
-    `<span class="tw">${esc(fac)}<span class="bpk">${now?esc(now):'no rank yet'}${nxt?` · ${fmt(togo)} to ${esc(nxt)}`:''}</span></span>`+
-    `<span class="tv"><span class="bph">${fmt(done)} completed</span></span></div>`).join('')+`</div>`;
-}
-const BP_SLOTS={'Armor':['Helmet','Core','Arms','Legs','Backpack'], 'Flight suits':['Helmet','Suit']};
-function bpBoardHTML(catalog){
-  const own=bpOwnedKeys(); const has=(k,n)=>own.has(k)||own.has('n:'+(n||'').toLowerCase());
-  // --- armour sets
-  const RK={}; catalog.rows.forEach(r=>{ RK[r[0]]=r; });
-  const ns=k=>bpNoSource(RK[k]);
-  const sets=(catalog.sets||[]).map(s=>{ const pcs=s[3].map(p=>({si:p[0],key:p[1],n:p[2],on:has(p[1],p[2])}));
-    const o=pcs.filter(p=>p.on).length; return {name:s[0],cat:s[1],w:s[2],pcs,o,t:pcs.length}; });
-  const B={partial:sets.filter(s=>s.o&&s.o<s.t), complete:sets.filter(s=>s.o===s.t), untouched:sets.filter(s=>!s.o)};
-  B.partial.sort((a,b)=>(a.t-a.o)-(b.t-b.o)||b.o-a.o||a.name.localeCompare(b.name));
-  B.complete.sort((a,b)=>b.t-a.t||a.name.localeCompare(b.name));
-  B.untouched.sort((a,b)=>b.t-a.t||a.name.localeCompare(b.name));
-  if(!B[bpSetTab].length) bpSetTab=B.partial.length?'partial':B.complete.length?'complete':'untouched';
-  bpLead = B.partial[0] || B.complete[0] || null;      // the page's hero: your closest set
-  const tabs=[['partial','Started'],['complete','Complete'],['untouched','Untouched']].map(([k,l])=>
-    `<button class="vpill sm ${bpSetTab===k?'on':''}" data-bpst="${k}">${l} <span class="vc">${fmt(B[k].length)}</span></button>`).join('');
-  const LIM=24, list=B[bpSetTab], shown=bpSetAll?list:list.slice(0,LIM);
-  const setRow=s=>{ const labels=BP_SLOTS[s.cat]||[];
-    const sq=labels.map((L,i)=>{ const p=s.pcs.filter(x=>x.si===i);
-      if(!p.length) return `<i class="bsq na" title="no ${L.toLowerCase()} in the catalogue for this set"></i>`;
-      return p.map(x=>{ const n=!x.on&&ns(x.key);
-        return `<i class="bsq ${x.on?'on':''}${n?' ns':''}" data-bpplan="${esc(x.key)}" title="${esc(x.n)} — ${x.on?'owned':'missing'}${n?BP_NOSRC_TIP:' · click for its missions'}">${L[0]}</i>`; }).join(''); }).join('');
-    const togo=s.pcs.filter(p=>!p.on).map(p=>labels[p.si]||'').filter(Boolean);
-    const tail= s.o===s.t ? `<span class="bsgo done">complete</span>`
-      : s.o ? `<span class="bsgo" title="${esc(togo.join(', '))}">${esc(togo.join(', '))} to go</span>`
-      : `<span class="bsgo dim">${s.t} pieces</span>`;
-    const sub=[s.w, s.cat==='Flight suits'?'Flight suit':''].filter(Boolean).join(' · ');
-    return `<div class="bset"><span class="bsn bxa">${artBox('bp', s.name, 0, 'bxth')}<span>${esc(s.name)}${sub?`<span class="bpk">${esc(sub)}</span>`:''}</span></span>`+
-      `<span class="bsl">${sq}</span><span class="bsc">${s.o}<span class="u">/${s.t}</span></span>${tail}</div>`; };
-  const more=list.length>LIM?`<button class="foot-link" data-bpsa="1">${bpSetAll?'Show fewer':`Show all ${fmt(list.length)}`}</button>`:'';
-  const setsCard=`<div class="card"><h3>Armour Sets <span class="u">— ${fmt(B.complete.length)} complete · ${fmt(B.partial.length)} started · ${fmt(B.untouched.length)} untouched</span></h3>`+
-    `<div class="bpbar">${tabs}</div><div class="bsets">${shown.map(setRow).join('')||'<div class="empty">Nothing here.</div>'}${more}</div></div>`;
-  // --- ship-weapon size ladders
-  const fams=(catalog.fams||[]).map(f=>{ const sz=f[2].map(p=>({s:p[0],key:p[1],n:p[2],on:has(p[1],p[2])}));
-    return {name:f[0],kind:f[1],sz,o:sz.filter(p=>p.on).length,t:sz.length}; });
-  const ladders=fams.filter(f=>f.t>1), singles=fams.filter(f=>f.t===1);
-  const maxS=Math.max(1,...ladders.flatMap(f=>f.sz.map(p=>p.s)));
-  ladders.sort((a,b)=>(b.o/b.t)-(a.o/a.t)||b.o-a.o||b.t-a.t||a.name.localeCompare(b.name));
-  const started=ladders.filter(f=>f.o), rest=ladders.filter(f=>!f.o);
-  const lad=f=>{ const dots=Array.from({length:maxS},(_,i)=>i+1).map(s=>{ const p=f.sz.find(x=>x.s===s);
-      if(!p) return `<i class="bdot na"></i>`;
-      const n=!p.on&&ns(p.key);
-      return `<i class="bdot ${p.on?'on':''}${n?' ns':''}" data-bpplan="${esc(p.key)}" title="${esc(p.n)} — ${p.on?'owned':'missing'}${n?BP_NOSRC_TIP:' · click for its missions'}">${s}</i>`; }).join('');
-    return `<div class="blad"><span class="bsn bxa">${artBox('bp', f.name, 0, 'bxth')}<span>${esc(f.name)}<span class="bpk">${esc(f.kind)}</span></span></span><span class="bsl">${dots}</span><span class="bsc">${f.o}<span class="u">/${f.t}</span></span></div>`; };
-  const restH=rest.length?(bpFamAll?rest.map(lad).join(''):'')+`<button class="foot-link" data-bpfa="1">${bpFamAll?'Hide':'Show'} the ${fmt(rest.length)} you haven\u2019t started</button>`:'';
-  // --- every other blueprint, in the same row style as the armour sets
-  const meta=r=>(catalog.meta||{})[r[0]]||[], typeOf=r=>(r[4]||'').split(' \u00b7 ')[0];
-  const sizeOf=r=>{ const m=(r[4]||'').match(/\bS(\d+)\b/); return m?+m[1]:null; };
-  const recv=bpRecv(), cut=Date.now()-30*864e5;
-  const byCatAll={}; catalog.rows.forEach(r=>(byCatAll[r[3]]=byCatAll[r[3]]||[]).push(r));
-  const on=r=>has(r[0],r[1]), fresh=r=>{ const d=recv[r[0]]||recv['n:'+r[1].toLowerCase()]; return d && Date.parse(d)>=cut; };
-  const sq=(r,label)=>{ const m=meta(r), o=on(r);
-    const t=[r[1], m[0]&&m[0]+(m[1]?' grade '+m[1]:''), m[2]].filter(Boolean).join(' \u00b7 ')+(o?' \u2014 owned':' \u2014 missing');
-    const n=!o&&bpNoSource(r);
-    return `<i class="bsq ${o?(fresh(r)?'on new':'on'):''}${n?' ns':''}" data-bpplan="${esc(r[0])}" title="${esc(t)}${n?BP_NOSRC_TIP:' \u00b7 click for its missions'}">${esc(label||'')}</i>`; };
-  const pic=rs=>{ const img=catalog.img||{}, r=rs.find(x=>on(x)&&img[x[0]])||rs.find(x=>img[x[0]]);
-    return `<span class="bxth ph">${ICON.blueprints}${r?artImg(artUrls(img[r[0]],0)):''}</span>`; };
-  const status=rs=>{ const o=rs.filter(on).length; return o===rs.length?'complete':o?'partial':'untouched'; };
-  const row=(name,sub,rs,squares)=>{ const o=rs.filter(on).length, t=rs.length;
-    const tail = o===t ? `<span class="bsgo done">complete</span>` : o ? `<span class="bsgo">${t-o} to go</span>` : `<span class="bsgo dim">${t} to find</span>`;
-    return {st:status(rs), o, html:`<div class="bset"><span class="bsn bxa">${pic(rs)}<span>${esc(name)}${sub?`<span class="bpk">${esc(sub)}</span>`:''}</span></span>`+
-      `<span class="bsl">${squares}</span><span class="bsc">${o}<span class="u">/${t}</span></span>${tail}</div>`}; };
-  const ORDER={partial:0, complete:1, untouched:2};
-  const oneRs=(byCatAll['Ship weapons']||[]).filter(r=>singles.some(f=>f.sz.some(p=>p.key===r[0])));
-  const oneRow=oneRs.length?row('One-size weapons','one size only',oneRs,oneRs.map(r=>sq(r,'')).join('')).html:'';
-  const ladCard=`<div class="card"><h3>Ship Weapons by Size <span class="u">— one family per row, S1 to S${maxS}</span></h3>`+
-    `<div class="bsets">${started.map(lad).join('')||'<div class="empty">No ladder started yet.</div>'}${restH}${oneRow}</div></div>`;
-  const board=(id,title,sub,rows,opt={})=>{ const B=BPB[id];
-    if(B.tab!=='all' && !rows.some(x=>x.st===B.tab)) B.tab='all';
-    const shown=rows.filter(x=>B.tab==='all'||x.st===B.tab), lim=opt.lim||999, cut2=B.all?shown:shown.slice(0,lim);
-    const n=k=>rows.filter(x=>k==='all'||x.st===k).length;
-    const tabs=[['all','All'],['partial','Started'],['complete','Complete'],['untouched','Untouched']].filter(([k])=>k==='all'||n(k))
-      .map(([k,l])=>`<button class="vpill sm ${B.tab===k?'on':''}" data-bpb="${id}:${k}">${l} <span class="vc">${fmt(n(k))}</span></button>`).join('');
-    const more=shown.length>lim?`<button class="foot-link" data-bpb="${id}:+">${B.all?'Show fewer':`Show all ${fmt(shown.length)}`}</button>`:'';
-    return `<div class="card bxboard${opt.one?' one':''}"><h3>${title} <span class="u">\u2014 ${sub}</span></h3><div class="bpbar">${tabs}</div>`+
-      `<div class="bsets">${opt.head||''}${cut2.map(x=>x.html).join('')||'<div class="empty">Nothing here.</div>'}${more}</div></div>`; };
-  const byCat={}; catalog.rows.forEach(r=>(byCat[r[3]]=byCat[r[3]]||[]).push(r));
-  const cnt=c=>{ const rs=byCat[c]||[], miss=rs.filter(r=>!on(r));
-    return {o:rs.filter(on).length, t:rs.length, ns:miss.filter(bpNoSource).length, mi:miss.filter(r=>!bpNoSource(r)).length}; };
-  // collection totals
-  const totals=`<div class="card bxtot"><h3>Collection <span class="u">\u2014 every blueprint in the game, ${fmt(catalog.rows.length)} in all</span></h3><div class="bxr">`+
-    BP_CATS.filter(c=>byCat[c]).map(c=>{ const k=cnt(c), p=k.t?Math.round(100*k.o/k.t):0;
-      return `<div class="bxr-c" data-bpv="collection" data-bpvg="${bpGroupOf(c)}" title="Open ${esc(c.toLowerCase())}"><div class="bxr-n">${esc(c)}</div><div class="bxr-v"><b>${fmt(k.o)}</b><span>/${fmt(k.t)}</span><em>${p}%</em></div>`+
-        `<div class="bxr-b"><i style="width:${Math.max(p,1)}%"></i></div>`+
-        `<div class="bxr-m" title="Missing: ${fmt(k.mi)} that a mission drops, ${fmt(k.ns)} with no known source"><span>${fmt(k.mi)} from missions</span><span>${fmt(k.ns)} no known source</span></div></div>`; }).join('')+
-      `</div><div class="bxkey"><span><i class="bsq on"></i>owned</span><span><i class="bsq on new"></i>this month</span>`+
-      `<span><i class="bsq"></i>missing, a mission drops it</span><span><i class="bsq ns"></i>missing, no known source</span></div></div>`;
-  // ship components: a row per type and size, a fixed column per class, the grade on each square
-  const comps=byCat['Ship components']||[], runs=[];
-  [...new Set(comps.map(typeOf))].forEach(t=>{ const rt=comps.filter(r=>typeOf(r)===t);
-    [...new Set(rt.map(sizeOf))].sort((a,b)=>(a??99)-(b??99)).forEach(z=>runs.push([t,z,rt.filter(r=>sizeOf(r)===z)])); });
-  const CW={}; BP_CLASSES.forEach(c=>{ CW[c]=Math.max(0,...runs.map(([,,rs])=>rs.filter(r=>(meta(r)[0]||'')===c).length)); });
-  const cols=BP_CLASSES.filter(c=>CW[c]), colW=c=>CW[c]*21-3;
-  const compRows=runs.map(([t,z,rs])=>row(t, z!=null?'S'+z:'', rs, cols.map(c=>`<span class="ccol" style="width:${colW(c)}px">`+
-    rs.filter(r=>(meta(r)[0]||'')===c).sort((a,b)=>(meta(a)[1]||'Z').localeCompare(meta(b)[1]||'Z')).map(r=>sq(r, meta(r)[1]||'')).join('')+`</span>`).join('')));
-  const compHead=`<div class="bset chead"><span class="bsn"></span><span class="bsl">`+cols.map(c=>`<span class="ccol" style="width:${colW(c)}px" title="${c||'No class'}">${CW[c]>4?(c||'Other'):BP_CLS_SHORT[c]}</span>`).join('')+
-    `</span><span class="bsc"></span><span class="bsgo dim">letter = grade</span></div>`;
-  const compCard=board('comp','Ship Components', `${fmt(cnt('Ship components').o)} of ${fmt(comps.length)} \u00b7 every component by size, class and grade`, compRows, {one:true, head:compHead});
-  // FPS weapons: a row per gun, the base gun first (\u25c6), then its variants
-  const fam={}; (byCat['FPS weapons']||[]).forEach(r=>{ const f=r[1].replace(/\s*["\u201c][^"\u201d]*["\u201d]\s*/g,' ').replace(/\s+/g,' ').trim(); (fam[f]=fam[f]||[]).push(r); });
-  const fpsRows=Object.entries(fam).map(([f,rs])=>{ rs.sort((a,b)=>(a[1].length-b[1].length)||a[1].localeCompare(b[1]));
-    return row(f, rs[0][4], rs, rs.map((r,i)=>sq(r, i?'':'\u25c6')).join('')); })
-    .sort((a,b)=>ORDER[a.st]-ORDER[b.st]||b.o-a.o);
-  if(BPB.fps.tab==='all' && !BPB.fps.set){ BPB.fps.tab=fpsRows.some(x=>x.st==='partial')?'partial':'all'; BPB.fps.set=1; }
-  const fpsCard=board('fps','FPS Weapons', `${fmt(cnt('FPS weapons').o)} of ${fmt(cnt('FPS weapons').t)} \u00b7 a row per gun, \u25c6 the base gun, then its variants`, fpsRows, {lim:16, one:true});
-  // everything else, so every blueprint has a row: magazines by maker, mining by maker, the
-  // one-size ship weapons, armour and flight-suit pieces outside a set, clothing, decor
-  const inSet=new Set((catalog.sets||[]).flatMap(st=>st[3].map(p=>p[1])));
-  const gear=[], arm=[];
-  const add=(name,sub,rs,to)=>{ if(rs.length) (to||gear).push(row(name,sub,rs,rs.map(r=>sq(r,'')).join(''))); };
-  const by=(rs,f)=>{ const g={}; rs.forEach(r=>{ const k=f(r); (g[k]=g[k]||[]).push(r); }); return Object.entries(g).sort((a,b)=>a[0].localeCompare(b[0])); };
-  by(byCat['Magazines & batteries']||[], r=>(r[4]||'Magazine')+'|'+(meta(r)[2]||'Other makers')).forEach(([k,rs])=>{ const [kind,mk]=k.split('|'); add(mk, kind, rs); });
-  by(byCat['Mining & salvage']||[], r=>(r[4]||'Mining')+'|'+(r[4]==='Mining laser'?(meta(r)[2]||'Other makers'):'')).forEach(([k,rs])=>{ const [kind,mk]=k.split('|'); add(mk||kind, mk?kind:'Mining & salvage', rs); });
-  by((byCat['Armor']||[]).filter(r=>!inSet.has(r[0])), r=>(r[4]||'Armour').split(' \u00b7 ').pop()).forEach(([k,rs])=>add(k, 'Armour, no set', rs, arm));
-  by((byCat['Flight suits']||[]).filter(r=>!inSet.has(r[0])), r=>r[4]||'Flight suit').forEach(([k,rs])=>add(k, 'Flight suit, no set', rs, arm));
-  ['Clothing','Flair & decor'].forEach(c=>add(c, '', byCat[c]||[]));
-  Object.keys(byCat).filter(c=>!BP_CATS.includes(c)).forEach(c=>add(c, '', byCat[c]));
-  const gearCard=board('gear','Magazines, Mining &amp; More', 'magazines, batteries, mining, clothing and decor', gear, {lim:24});
-  const armCard=arm.length?board('arm','Pieces Outside a Set', 'armour and flight-suit pieces that aren\u2019t part of a set', arm, {lim:14}):'';
-  return {totals, sets:setsCard, arm:armCard, comp:compCard, lad:ladCard, fps:fpsCard, gear:gearCard};
-}
-// the album: one category at a time, every blueprint a card with its picture
-function bpAlbumHTML(catalog, cats){
-  const byCat={}; catalog.rows.forEach(r=>(byCat[r[3]]=byCat[r[3]]||[]).push(r));
-  const list=(cats||BP_CATS).filter(c=>byCat[c]);
-  if(!list.includes(BPA.cat)) BPA.cat=list[0]||Object.keys(byCat)[0];
-  const own=bpOwnedKeys(), on=r=>own.has(r[0])||own.has('n:'+r[1].toLowerCase());
-  const tabs=list.length<2?'':list.map(c=>`<button class="vpill sm ${c===BPA.cat?'on':''}" data-bpac="${esc(c)}">${esc(c)} <span class="vc">${fmt(byCat[c].filter(on).length)}/${fmt(byCat[c].length)}</span></button>`).join('');
-  const modes=[['all','All'],['owned','Owned'],['missing','Missing']].map(([k,l])=>`<button class="vpill sm ${BPA.mode===k?'on':''}" data-bpam="${k}">${l}</button>`).join('');
-  return `<h3>Cards <span class="u">\u2014 every blueprint with its picture</span></h3>${tabs?`<div class="bpbar">${tabs}</div>`:''}`+
-    `<div class="bpbar">${modes}<input class="bpq" id="bpAlbQ" type="search" placeholder="Search ${esc(BPA.cat.toLowerCase())}\u2026" value="${esc(BPA.q)}" spellcheck="false" autocomplete="off"></div>`+
-    `<div id="bpAlbList">${bpAlbumList(catalog)}</div>`;
-}
-function bpAlbumList(catalog){
-  const own=bpOwnedKeys(), recv=bpRecv(), cut=Date.now()-30*864e5;
-  const meta=r=>(catalog.meta||{})[r[0]]||[], img=catalog.img||{};
-  const on=r=>own.has(r[0])||own.has('n:'+r[1].toLowerCase());
-  const q=BPA.q.trim().toLowerCase();
-  const sizeOf=r=>{ const m=(r[4]||'').match(/\bS(\d+)\b/); return m?+m[1]:null; };
-  let rs=catalog.rows.filter(r=>r[3]===BPA.cat);
-  if(BPA.mode!=='all') rs=rs.filter(r=>on(r)===(BPA.mode==='owned'));
-  if(q) rs=rs.filter(r=>[r[1], r[4], ...meta(r)].join(' ').toLowerCase().includes(q));
-  const grp=r=>(r[4]||BPA.cat).split(' \u00b7 ')[0];
-  rs.sort((a,b)=>grp(a).localeCompare(grp(b))||(sizeOf(a)??99)-(sizeOf(b)??99)||(on(b)-on(a))||
-    (BP_CLASSES.indexOf(meta(a)[0]||'')-BP_CLASSES.indexOf(meta(b)[0]||''))||(meta(a)[1]||'Z').localeCompare(meta(b)[1]||'Z')||a[1].localeCompare(b[1]));
-  if(!rs.length) return `<div class="empty">${q?'Nothing matches that.':'Nothing here.'}</div>`;
-  const PER=48, pages=Math.ceil(rs.length/PER);
-  BPA.page=Math.max(0, Math.min(BPA.page||0, pages-1));
-  const shown=rs.slice(BPA.page*PER, BPA.page*PER+PER); let out='', last=null;
-  shown.forEach(r=>{ const g=grp(r);
-    if(g!==last){ if(last!==null) out+='</div>'; const all=rs.filter(x=>grp(x)===g);
-      out+=`<div class="agh"><b>${esc(g)}</b><span>${fmt(all.filter(on).length)} of ${fmt(all.length)}</span></div><div class="alb">`; last=g; }
-    const m=meta(r), o=on(r), d=recv[r[0]]||recv['n:'+r[1].toLowerCase()], nw=o&&d&&Date.parse(d)>=cut, z=sizeOf(r);
-    const st = o ? (nw?'NEW \u00b7 '+ddmm(d).slice(0,6):'OWNED') : r[5] ? 'default' : (r[6]?fmt(r[6])+(r[6]===1?' mission':' missions'):'no known source');
-    out+=`<div class="ac ${o?'on':''} ${nw?'new':''}${!o&&bpNoSource(r)?' ns':''}" data-bpplan="${esc(r[0])}" title="${esc(r[1])} \u00b7 click for its missions"><div class="pic">${ICON.blueprints}${bpPinBtn(r[0])}${img[r[0]]?artImg(artUrls(img[r[0]],1)):''}<span class="st">${st}</span></div>`+
-      `<div class="bd"><div class="nm">${esc(r[1])}</div><div class="cp">${z!=null?`<i>S${z}</i>`:''}${m[0]?`<i>${BP_CLS_SHORT[m[0]]||esc(m[0])}</i>`:''}`+
-      `${m[1]?`<i class="g${esc(m[1])}">${esc(m[1])}</i>`:''}${m[2]?`<i>${esc(m[2])}</i>`:''}</div></div></div>`; });
-  out+='</div>';
-  if(pages>1) out+=`<div class="pager"><button class="foot-link" data-bpap="${BPA.page-1}" ${BPA.page?'':'disabled'}>\u2190 Back</button>`+
-    `<span class="pgi">${fmt(BPA.page*PER+1)}\u2013${fmt(BPA.page*PER+shown.length)} of ${fmt(rs.length)}</span>`+
-    `<button class="foot-link" data-bpap="${BPA.page+1}" ${BPA.page<pages-1?'':'disabled'}>Next \u2192</button></div>`;
-  return out;
-}
-// owned / total per category, on one shared scale so the bars are comparable
-function bpProgressHTML(ownedCats, totalCats){
-  const cats=[...new Set([...totalCats.map(c=>c[0]), ...ownedCats.map(c=>c[0])])];
-  const own=Object.fromEntries(ownedCats), tot=Object.fromEntries(totalCats);
-  const rows=cats.map(c=>({c, o:own[c]||0, t:Math.max(tot[c]||0, own[c]||0)})).sort((a,b)=>b.t-a.t);
-  if(!rows.length) return '<div class="empty">None recorded here.</div>';
-  const max=Math.max(1,...rows.map(r=>r.t));
-  return rows.map((r,i)=>`<div class="bar-row"><div class="bar-head"><div class="nm"><span class="rk">${i+1}</span>${esc(r.c)}</div>`+
-    `<div class="vv">${fmt(r.o)} <span class="u">/ ${fmt(r.t)}</span></div></div>`+
-    `<div class="bar-track" style="position:relative"><div class="bar-fill" style="width:${(100*r.t/max).toFixed(1)}%;opacity:.22"></div>`+
-    `<div class="bar-fill" style="width:${(100*r.o/max).toFixed(1)}%;position:absolute;left:0;top:0"></div></div></div>`).join('');
-}
-function secBlueprints(v){
-  const car=A().career||{};
-  const catalog=DATA.bp_catalog||null;
-  if(!catalog) bpMode='owned';
-  const owned=v.blueprints||[];
-  const missing=catalog?bpMissingRows():[];
-  const base=bpBase(v);
-  // category pills follow the side you're looking at
-  const catCount={}; base.forEach(r=>{ catCount[r[1]]=(catCount[r[1]]||0)+1; });
-  const cats=Object.entries(catCount).sort((a,b)=>b[1]-a[1]);
-  if(bpCat!=='all' && !cats.some(([c])=>c===bpCat)) bpCat='all';
-  const total=catalog?catalog.n:0, ownedAll=car.bp_unique||0;
-  const pct=total?Math.round(100*ownedAll/total):0;
-  const K=kpiRow([
-    catalog ? [icon('blueprints'), `${fmt(ownedAll)} <span class="u">/ ${fmt(total)}</span>`, 'Blueprints owned', `${pct}% of the crafting catalogue · ${esc(String(catalog.version||'').split('-')[0])}`]
-            : [icon('blueprints'), fmt(ownedAll), 'Blueprints owned', 'distinct · all-time on this account'],
-    current==='all'||isEra(current) ? [icon('import'), fmt(v.bp_receipts||0), 'Times received', `${fmt(v.bp_repeats||0)} received more than once`]
-                    : [icon('import'), fmt(v.bp_unique||0), 'Received in '+esc(pLabel(current)), `${fmt(v.bp_receipts||0)} notifications`],
-    catalog ? [icon('overview'), fmt(missing.length), 'Still missing', 'never seen received in your logs']
-            : [icon('overview'), fmt(cats.length), 'Categories', cats.length?esc(cats[0][0])+' is the largest':'—'],
-    v.bp_since ? [icon('day'), ddmm(v.bp_since), 'First blueprint', 'earliest receipt in this scope']
-               : [icon('day'), 'N/A', 'First blueprint', 'not logged before patch 4.7', 'na'],
-  ]);
-  const modes = catalog ? `<button class="vpill sm ${bpMode==='owned'?'on':''}" data-bpm="owned">Owned <span class="vc">${fmt(owned.length)}</span></button>`+
-    `<button class="vpill sm ${bpMode==='missing'?'on':''}" data-bpm="missing">Missing <span class="vc">${fmt(missing.length)}</span></button><span class="bpsep"></span>` : '';
-  const pills=`<button class="vpill sm ${bpCat==='all'?'on':''}" data-bpc="all">All <span class="vc">${fmt(base.length)}</span></button>`+
-    cats.map(([c,n])=>`<button class="vpill sm ${bpCat===c?'on':''}" data-bpc="${esc(c)}">${esc(c)} <span class="vc">${fmt(n)}</span></button>`).join('');
-  const bar=`<div class="bpbar">${modes}${pills}<input class="bpq" id="bpQ" type="search" placeholder="Search blueprints…" value="${esc(bpQ)}" spellcheck="false" autocomplete="off"></div>`;
-  const listTitle = bpMode==='missing' ? `Not Yet in Your Library <span class="u">— every catalogue blueprint you haven't been seen to receive</span>`
-    : current==='all'||isEra(current) ? `Your Library <span class="u">— every blueprint you've received${current==='all'?'':' '+esc(scopeLabel())}, newest first</span>`
-                      : `Received in ${esc(pLabel(current))} <span class="u">— newest first</span>`;
-  // ---- one page at a time, picked from the menu down the left
-  const P=catalog?bpBoardHTML(catalog):null;
-  if(!catalog && !['library','history'].includes(BPV.page)) BPV.page='library';
-  if(BPV.page==='standing' && !DATA.missions) BPV.page='overview';
-  const own=catalog?bpOwnedKeys():new Set(), on=r=>own.has(r[0])||own.has('n:'+r[1].toLowerCase());
-  const byCat={}; if(catalog) catalog.rows.forEach(r=>(byCat[r[3]]=byCat[r[3]]||[]).push(r));
-  const grpCats=g=>g[0]==='gear'?g[2].concat(Object.keys(byCat).filter(c=>!BP_CATS.includes(c))):g[2];
-  const gcount=g=>{ const rs=grpCats(g).flatMap(c=>byCat[c]||[]); return [rs.filter(on).length, rs.length]; };
-  const G=BP_GROUPS.find(x=>x[0]===BPV.grp)||BP_GROUPS[1];
-  const [cO,cT]=[ownedAll,total];
-  const tab=(page,ic,label,n,attr)=>[`data-bpv="${page}"${attr||''}`, icon(ic), label, n, '', BPV.page===page];
-  const nav=snavHTML((catalog?[tab('overview','overview','Overview',''), tab('find','search','Find a Blueprint',''),
-      tab('pinned','star','Pinned',bpPins().length?fmt(bpPinTodo()):'',' id="bptPin"'), '|',
-      tab('collection','blueprints','Collection',`${fmt(cO)}/${fmt(cT)}`)]:[])
-    .concat(DATA.missions&&catalog?[tab('standing','scales','Standing','')]:[])
-    .concat(['|', tab('library','import','Your Library',fmt(owned.length)), tab('history','calendar','Unlock History','')]), 'Blueprints',
-    {standing:'Where your completed contracts put you with each faction', library:'Every blueprint the game told you it handed over',
-     history:'When the blueprints arrived, and how far along each category is'}[BPV.page]||'');
-  const listCard=`<div class="card"><h3>${listTitle}</h3>${bar}<div id="bpList">${bpListHTML(v)}</div></div>`;
-  const aboutFold=noteFold(
-      `Blueprints the game announced to you, counted once each. The log has no ownership list, so this is a minimum.`,
-      `Only the Received Blueprint notice is logged. The library itself sits on CIG\u2019s servers. Blueprints from before 4.7, or from another PC whose logs weren\u2019t imported, won\u2019t appear. Language packs (StarStrings, ScCompLangPack) rename items in the notice. CSR matches them back to the real item and keeps your wording as a search alias. <span class="bpx">\u00d72</span> marks a duplicate drop. PTU and Tech Preview run a copy of your account and get their own libraries. Armour sets are read off the game\u2019s item ids (pieces of one set share a variant number), ship-weapon families off the class with the size removed.${catalog?` Missing is measured against the SC-Wiki\u2019s extraction of the game data (${fmt(catalog.n)} blueprints, ${esc(String(catalog.version||'').split('-')[0])}). That includes blueprints you can\u2019t get yet.`:''}`);
-  const recent=owned.slice().sort((a,b)=>String(b[3]).localeCompare(String(a[3]))).slice(0,10);
-  const recentCard=`<div class="card"><h3>Latest Unlocks <span class="u">\u2014 newest first</span></h3>`+(recent.length?`<div class="tline bprec">`+
-    recent.map(b=>`<div class="tev"${b[6]?` data-bpplan="${esc(b[6])}" title="Show every mission that drops it"`:''}><span class="td">${ddmm(b[3])}</span>`+
-      `<span class="tw">${esc(b[0])}<span class="bpk">${esc(b[2]||'')}</span></span><span class="tv"><span class="bph">${esc(b[1])}</span></span></div>`).join('')+`</div>`
-    :`<div class="empty">No blueprints received in this scope.</div>`)+`</div>`;
-  let body='';
-  if(BPV.page==='overview') body=`<div class="bpov"><div class="bpov-c"><div class="card" id="bpPinned">${bpPinnedHTML()}</div>${recentCard}</div>`+
-    `<div class="bpov-c">${P.totals}</div></div>`+aboutFold;
-  else if(BPV.page==='find') body=`<div class="card" id="bpFind">${bpFindHTML()}</div>`;
-  else if(BPV.page==='pinned') body=`<div class="card" id="bpPinned">${bpPinnedHTML()}</div>`;
-  else if(BPV.page==='collection'){
-    // the five collection pages as a row of chips, Rows or Cards at the end
-    body=`<div class="bpcat" role="group" aria-label="Collection">`+BP_GROUPS.map(g=>{ const [o,t]=gcount(g), on=g===G;
-        return `<button type="button" class="bpc${on?' on':''}" data-bpv="collection" data-bpvg="${g[0]}"${on?' aria-pressed="true"':' aria-pressed="false"'}>`+
-          `<i>${icon(BP_GROUP_IC[g[0]])}</i><span>${esc(g[1])}</span><b>${fmt(o)}/${fmt(t)}</b></button>`; }).join('')+
-      `<div class="vt" role="group" aria-label="Show as">${[['rows','Rows'],['cards','Cards']].map(([k,l])=>`<button type="button" data-bpvv="${k}" class="${BPV.view===k?'on':''}" aria-pressed="${BPV.view===k}">${l}</button>`).join('')}</div></div>`+
-      `<div id="bpBoard">${BPV.view==='cards'?`<div class="card bxalb" id="bpAlbum">${bpAlbumHTML(catalog, grpCats(G))}</div>`
-        :{armour:P.sets+P.arm, comp:P.comp, sw:P.lad, fps:P.fps, gear:P.gear}[G[0]]}</div>`; }
-  else if(BPV.page==='standing') body=
-      `<div class="card"><h3>Standing Floors <span class="u">\u2014 rep from your matched completions since 4.8</span></h3>${bpFloorsHTML()}</div>`+
-      noteFold(`A floor, not your standing. The game never writes reputation to the log. Missions CIG has retired and event bonuses are missing. 4.8 wiped all reputation, older contracts don't count.`,
-        `Each completed contract in your log is matched to the SC-Wiki\u2019s mission list by its class name and credited with that mission\u2019s reputation. Generated hauling contracts are matched by family. Gates and ladders come from the same data (${esc(String(DATA.missions.version||'').split('-')[0])}). If you know your real rank is higher, the plan is at least that good.`);
-  else if(BPV.page==='library') body=listCard+aboutFold;
-  else body=`<div class="grid2">`+cardHTML('Received per Month','notifications, not distinct blueprints','bpMonths')+
-      cardHTML(catalog?'Progress by category':'By category', catalog?'owned / in the catalogue':'distinct blueprints in this scope','bpCats')+`</div>`;
-  $('#content').innerHTML=metaLine(v)+K+nav+`<div class="spage" id="bpMain">${body}</div>`;
-  const content=$('#content');
-  if(content && !content.dataset.bpWired){ content.dataset.bpWired='1';
-    content.addEventListener('click', e=>{
-      if(section!=='blueprints') return;
-      const pin=e.target.closest('[data-bppin]');
-      if(pin && content.contains(pin)){ e.preventDefault(); e.stopPropagation(); bpTogglePin(pin.dataset.bppin); bpPinsChanged(); return; }
-      if(e.target.closest('a')) return;            // a wiki link inside a row opens itself
-      const nav=e.target.closest('[data-bpv]');
-      if(nav && content.contains(nav)){ BPV.page=nav.dataset.bpv; if(nav.dataset.bpvg) BPV.grp=nav.dataset.bpvg; bpSaveView();
-        secBlueprints(view()); buildToc(); snavSettle();
-        if(BPV.page==='find'){ const f=$('#bpFindQ'); if(f) f.focus({preventScroll:true}); } return; }
-      const vv=e.target.closest('[data-bpvv]');
-      if(vv && content.contains(vv)){ BPV.view=vv.dataset.bpvv; bpSaveView(); secBlueprints(view()); return; }
-      const b=e.target.closest('[data-bpplan]');
-      if(b && content.contains(b)){ e.preventDefault(); bpDrawer(b.dataset.bpplan); } }); }
-  const draw=()=>{ const el=$('#bpList'); if(!el) return; el.innerHTML=bpListHTML(v); wire(); };
-  const wire=()=>document.querySelectorAll('#content [data-bpg]').forEach(b=>b.onclick=()=>{
-    bpPage=+b.dataset.bpg; draw();
-    const el=$('#bpList'); if(el) scrollToY(el.getBoundingClientRect().top+window.pageYOffset-160);
-  });
-  // pills re-render the whole section (cheap); the search box only redraws the list, so
-  // typing never loses focus
-  document.querySelectorAll('#content [data-bpc]').forEach(b=>b.onclick=()=>{ bpCat=b.dataset.bpc; bpPage=0; secBlueprints(v); });
-  document.querySelectorAll('#content [data-bpm]').forEach(b=>b.onclick=()=>{ bpMode=b.dataset.bpm; bpCat='all'; bpPage=0; secBlueprints(v); });
-  const q=$('#bpQ'); if(q) q.oninput=()=>{ bpQ=q.value; bpPage=0; draw(); };
-  wire();
-  // the collection redraws on its own; nothing else on the page depends on its tabs
-  // a card titled like the page repeats the page head: drop its title
-  const dedupe=()=>document.querySelectorAll('#bpBoard > .card > h3').forEach(h=>{
-    if(h.firstChild && h.firstChild.textContent.trim().toLowerCase()===G[1].toLowerCase()) h.style.display='none'; });
-  const board=()=>{ const el=$('#bpBoard'); if(!el||!catalog) return; const P2=bpBoardHTML(catalog);
-    el.innerHTML={armour:P2.sets+P2.arm, comp:P2.comp, sw:P2.lad, fps:P2.fps, gear:P2.gear}[G[0]]; wireBoard(); dedupe(); };
-  const wireBoard=()=>{
-    document.querySelectorAll('#bpBoard [data-bpst]').forEach(b=>b.onclick=()=>{ bpSetTab=b.dataset.bpst; bpSetAll=false; board(); });
-    document.querySelectorAll('#bpBoard [data-bpsa]').forEach(b=>b.onclick=()=>{ bpSetAll=!bpSetAll; board(); });
-    document.querySelectorAll('#bpBoard [data-bpfa]').forEach(b=>b.onclick=()=>{ bpFamAll=!bpFamAll; board(); });
-    document.querySelectorAll('#bpBoard [data-bpb]').forEach(b=>b.onclick=()=>{ const [id,k]=b.dataset.bpb.split(':');
-      if(k==='+') BPB[id].all=!BPB[id].all; else { BPB[id].tab=k; BPB[id].all=false; } board(); });
-  };
-  const album=()=>{ const el=$('#bpAlbum'); if(!el||!catalog) return; el.innerHTML=bpAlbumHTML(catalog, grpCats(G)); wireAlbum(); };
-  const wireAlbum=()=>{
-    document.querySelectorAll('#bpAlbum [data-bpac]').forEach(b=>b.onclick=()=>{ BPA.cat=b.dataset.bpac; BPA.q=''; BPA.page=0; album(); });
-    document.querySelectorAll('#bpAlbum [data-bpam]').forEach(b=>b.onclick=()=>{ BPA.mode=b.dataset.bpam; BPA.page=0; album(); });
-    // a page change redraws the cards only and brings the top back into view
-    const pager=()=>document.querySelectorAll('#bpAlbum [data-bpap]').forEach(b=>b.onclick=()=>{ BPA.page=+b.dataset.bpap;
-      const l=$('#bpAlbList'); if(l){ l.innerHTML=bpAlbumList(catalog); pager(); }
-      const a=$('#bpAlbum'); if(a) scrollToY(a.getBoundingClientRect().top+window.pageYOffset-90); });
-    pager();
-    const q=$('#bpAlbQ'); if(q) q.oninput=()=>{ BPA.q=q.value; BPA.page=0; const l=$('#bpAlbList'); if(l){ l.innerHTML=bpAlbumList(catalog); pager(); } };
-  };
-  wireBoard(); wireAlbum(); dedupe();
-  // the menu's search box and Find's own box share one query
-  const findOut=()=>{ const o=$('#bpFindOut'); if(o) o.innerHTML=bpFindList(); };
-  const fq=$('#bpFindQ'); if(fq) fq.oninput=()=>{ bpFindQ=fq.value; const t=$('#bpTreeQ'); if(t) t.value=bpFindQ; findOut(); };
-  const tq=$('#bpTreeQ'); if(tq) tq.oninput=()=>{ bpFindQ=tq.value;
-    if(BPV.page!=='find'){ BPV.page='find'; bpSaveView(); secBlueprints(view()); buildToc();
-      const n=$('#bpTreeQ'); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } return; }
-    const f=$('#bpFindQ'); if(f) f.value=bpFindQ; findOut(); };
-  if(bpLead) mountHero('bp', bpLead.name, bpLead.o===bpLead.t?'Complete armour set':'Closest armour set',
-    `${bpLead.o} of ${bpLead.t} pieces`, wikiURL(bpLead.name));
-  snavTop();
-  if(!$('#bpMonths')) return;
-  const months=v.bp_months||[];
-  if(months.length) vbars($('#bpMonths'), months.map(([m,n])=>({label:MON[+m.slice(5,7)-1]+' '+m.slice(2,4), full:m, value:n})), {w:560,h:200,rot:months.length>9});
-  else $('#bpMonths').innerHTML='<div style="color:var(--dim);font-size:12px;padding:8px 2px">Nothing in this scope</div>';
-  if(catalog){
-    const totals={}; catalog.rows.forEach(r=>{ totals[r[3]]=(totals[r[3]]||0)+1; });
-    const ownedCats={}; ((car.blueprints)||[]).forEach(r=>{ ownedCats[r[1]]=(ownedCats[r[1]]||0)+1; });
-    $('#bpCats').innerHTML='<div class="bars">'+bpProgressHTML(Object.entries(ownedCats), Object.entries(totals))+'</div>';
-  } else {
-    $('#bpCats').innerHTML='<div class="bars" id="bpCatsBars"></div>';
-    hbars($('#bpCatsBars'), (v.bp_cats||[]).map(([c,n])=>({label:c, value:n, disp:fmt(n)})));
-  }
-}
-
 function secMissions(v){
   const m=v.missions;
   const K=kpiRow([
@@ -12572,11 +10935,6 @@ function hoursChart(v){
 // deleted) aren't in it: the line says what share of playtime it covers.
 function srvPct(v){ return v.srv_of_hours>0 ? Math.round(100*v.srv_hours/v.srv_of_hours) : null; }
 function srvCover(v){ return v.hours>0 ? v.srv_of_hours/v.hours : 0; }
-function srvLine(v){
-  const p=srvPct(v); if(p==null) return '';
-  const part=srvCover(v)<0.95?` <span class="ov-cov" title="From ${fmt(Math.round(v.srv_of_hours))} of ${fmt(Math.round(v.hours))} h. Older sessions whose logs are gone have no join data.">· ${fmt(Math.round(v.srv_of_hours))} h with data</span>`:'';
-  return `<div class="ov-s ov-srv"><b>${fmt(Math.round(v.srv_hours))} h</b> on a server · ${p}%${part}</div>`;
-}
 function secActivity(v){
   const sp=srvPct(v);
   const K=kpiRow([
@@ -13796,49 +12154,21 @@ function secOrgs(v){
     `<div class="note">This is the same public information any player can see on your RSI profile — including affiliate orgs, which is how someone can spot an affiliation you didn't announce.</div>`;
 }
 
+/*__STEEL_JS__*/
 // ==== NAV + PATCH ORCHESTRATION ====
 let section='overview';
 function view(){ return current==='all' ? A().career : ((A().eras||{})[current] || A().patches[current] || A().career); }
 function render(){
-  updateScopePill();
-  $('#secTitle').textContent=SECTIONS[section].title;
-  const sb=$('#secScope');
-  if(sb){ sb.textContent = pLabel(current);
-    sb.classList.toggle('patch', current!=='all'); }
+  const S=SECTIONS[section], steel=!!S.steel, c=$('#content');
+  updateScopePill(); renderNav();
+  $('#head').hidden=steel; c.classList.toggle('old', !steel);
+  document.title=S.title+' \u00b7 CSR';
+  if(steel){ $('#limitedNote').style.display='none'; S.fn(view()); return; }
+  $('#secTitle').textContent=S.title; $('#headScope').innerHTML=scopeSeg();
   renderLimitedNote();
-  SECTIONS[section].fn(view());
+  S.fn(view());
   tabify();
-  buildToc();
-  renderPinMenu();
-  bpDrawerRefresh();
 }
-// "On this page": the open tab's groups in the sidebar, the one in view lit. Only for
-// tabs with three or more groups. CSS hides it on the icon rail and on short windows.
-function buildToc(){
-  const el=$('#sideToc'); if(!el) return;
-  const gs=[...document.querySelectorAll('#content .gsec[id]')];
-  if(gs.length<3 || $('#content .snav')){ el.hidden=true; el.innerHTML=''; return; }
-  el.innerHTML='<div class="toc-h">On This Page</div>'+gs.map(g=>
-    `<button type="button" data-g="${g.id}"><i>${esc((g.querySelector('.gnum')||{}).textContent||'')}</i>`+
-    `${esc((g.querySelector('.gt')||{}).textContent||'')}</button>`).join('');
-  el.hidden=false;
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{
-    const g=document.getElementById(b.dataset.g); if(!g) return;
-    const tb=document.querySelector('.topbar');
-    scrollToY(g.getBoundingClientRect().top+window.pageYOffset-(tb?tb.offsetHeight:0)-12);
-  });
-  tocSpy();
-}
-function tocSpy(){
-  const el=$('#sideToc'); if(!el||el.hidden) return;
-  const gs=[...document.querySelectorAll('#content .gsec[id]')]; if(!gs.length) return;
-  const tb=document.querySelector('.topbar'), line=(tb?tb.offsetHeight:0)+40;
-  let cur=gs[0].id;
-  for(const g of gs){ if(g.getBoundingClientRect().top<=line) cur=g.id; else break; }
-  if(window.innerHeight+window.pageYOffset>=document.documentElement.scrollHeight-4) cur=gs[gs.length-1].id;
-  el.querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset.g===cur));
-}
-window.addEventListener('scroll', tocSpy, {passive:true});
 // banner shown when the current view includes sessions from a game build that
 // logged far less than usual (playtime counts; weapons/kills/missions may be missing)
 function renderLimitedNote(){
@@ -13853,35 +12183,15 @@ function renderLimitedNote(){
   } else { el.style.display='none'; }
 }
 
-// patch selector (dropdown — saves horizontal space vs a row of tabs), plus a
-// ‹ › stepper so you can walk patches without opening the list every time.
 // eras first (since the wipe, the career, before the wipe), then every patch
 const scopeList = () => { const e=Object.keys(A().eras||{});
   return e.filter(k=>k.startsWith('since-')).concat(['all'], e.filter(k=>k.startsWith('pre-')), A().order||[]); };
-function renderPatches(){
-  const sel=$('#patchSel'); if(!sel) return;
-  // A <select> is as wide as its WIDEST option, so "Career (all patches)" and
-  // "Patch 4.1" were setting the width of the whole control. The field is captioned
-  // PATCH directly above it, so the word is redundant inside every row.
-  let h='';
-  scopeList().forEach(p=>{
-    if(p==='all'||isEra(p)){ h+=`<option value="${p}">${pLabel(p)}</option>`; return; }
-    const v=pBuild(p); h+=`<option value="${p}">${pShort(p)}${v?' · '+v:''}</option>`; });
-  sel.innerHTML=h; sel.value=current;
-  const L=scopeList(), i=L.indexOf(current);
-  const pv=$('#patchPrev'), nx=$('#patchNext');
-  if(pv){ pv.innerHTML=icon('prev'); pv.disabled = i<=0; }
-  if(nx){ nx.innerHTML=icon('next'); nx.disabled = i<0 || i>=L.length-1; }
-}
 function stepPatch(d){
   const L=scopeList(), i=L.indexOf(current);
   if(i<0) return;
   const j=i+d; if(j<0||j>=L.length) return;
-  current=L[j]; renderPatches(); render();
+  current=L[j]; render();
 }
-$('#patchSel').onchange=e=>{ current=e.target.value; renderPatches(); render(); };
-$('#patchPrev').onclick=()=>stepPatch(-1);
-$('#patchNext').onclick=()=>stepPatch(1);
 // keyboard: ← / → step patches (ignored while typing in a field)
 document.addEventListener('keydown',e=>{
   if(e.target.matches('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey) return;
@@ -13889,22 +12199,12 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='ArrowRight') stepPatch(1);
 });
 
-document.querySelectorAll('#nav a').forEach(a=>{
-  if(!a.dataset.sec){   // the Kestrel K-7 opens its own window, not a page
-    const ls=a.querySelector('span'); if(ls&&a.id==='navKestrel') ls.innerHTML=ICON.tablet;
-    if(a.id==='navKestrel') a.onclick=e=>{ e.preventDefault(); kestrelOpen(); };
-    return; }
-  const s=a.querySelector('span'); if(s&&ICON[a.dataset.sec]) s.innerHTML=ICON[a.dataset.sec];  // swap emoji → HUD glyph
-  a.onclick=(e)=>{ e.preventDefault();
-    section=a.dataset.sec; document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('active',x===a)); render();
-    scrollToY(0); };   // a new tab starts at its top, not where the last one was scrolled to
-});
 // swap emoji → HUD glyph on the top-bar chrome buttons & modal headings
 (function(){
   const set=(sel,name,after)=>{const el=document.querySelector(sel);
     if(el) el.innerHTML=icon(name)+(after||'');};
   set('#dataBtn','tools'); set('#refreshBtn','refresh');
-  set('#bugBtn','bug',' Report a bug');
+  set('#bugBtn','bug',' Report a Bug');
 })();
 // jump to a section from an in-content link (e.g. Combat → Legacy Combat)
 // Smooth scrolling is unreliable — it is a no-op under reduced-motion settings and in
@@ -13916,10 +12216,8 @@ function scrollToY(y){
   if(Math.abs(window.scrollY-y)>2) document.documentElement.scrollTop=y;   // last resort
 }
 function gotoSec(sec){
-  // follow an alias (e.g. the retired 'travel' section now lives inside 'flight')
-  const s=SECTIONS[sec]; if(s&&s.alias) sec=s.alias;
-  const a=document.querySelector(`#nav a[data-sec="${sec}"]`);
-  if(a){ a.click(); scrollToY(0); }
+  const s=SECTIONS[sec]; if(!s) return;
+  section=s.alias||sec; render(); scrollToY(0);      // a page starts at its top
 }
 
 // channel selector (LIVE / PTU / TP — hidden when only one channel was found)
@@ -13936,8 +12234,7 @@ function renderChannels(){
 }
 $('#chanSel').onchange=e=>{
   currentChannel=e.target.value; currentAccount=defaultAccount(); current=defaultScope();
-  $('#who').textContent=currentAccount;
-  renderAccts(); renderPatches(); render(); updateGen();
+  renderAccts(); render(); updateGen();
 };
 
 // CSR logo = home: back to Overview with channel, account and patch reset to defaults
@@ -13947,9 +12244,7 @@ $('#homeBtn').onclick=()=>{
   currentAccount=defaultAccount();
   current=defaultScope();
   section='overview';
-  document.querySelectorAll('#nav a').forEach(x=>x.classList.toggle('active',x.dataset.sec==='overview'));
-  $('#who').textContent=currentAccount;
-  renderChannels(); renderAccts(); renderPatches(); render(); updateGen();
+  renderChannels(); renderAccts(); render(); updateGen();
   scrollToY(0);
 };
 
@@ -13979,7 +12274,7 @@ function renderAccts(){
   }
 }
 $('#acctSel').onchange=e=>{ currentAccount=e.target.value; current=defaultScope();
-  $('#who').textContent=currentAccount; renderAccts(); renderPatches(); render(); };
+  renderAccts(); render(); };
 $('#mainBtn').onclick=()=>{
   setMain(currentChannel, savedMain(currentChannel)===currentAccount ? null : currentAccount);
   answerHint();           // pressing the star IS an answer
@@ -14013,21 +12308,15 @@ function maybeShowHint(tries){
 $('#hintSet').onclick=()=>{ setMain(currentChannel,currentAccount); answerHint(); renderAccts(); };
 $('#hintNo').onclick=answerHint;
 
-// ==== CSR Hybrid — shell JS (spec 2) =========================================
-// The channel / account / patch selects live in a popover behind one scope pill.
-// #chanSel/#acctSel/#patchSel/#mainBtn/#hintSet/#hintNo/#patchPrev/#patchNext keep
-// their existing handlers; render() refreshes the pill text, maybeShowHint() opens
-// the popover when the coach mark fires, hideHint() clears the attention dot.
-// scope pill text: channel · account · patch, kept in sync from render()
+// ---- channel and account, in a window beside the menu
 function updateScopePill(){
-  const ch=$('#spChan'), ac=$('#spAcct'), pt=$('#spPatch'), att=$('#spAtt'); if(!ac) return;
-  if(ch) ch.textContent = CHAN_LABEL[currentChannel]||currentChannel;
+  const ac=$('#spAcct'); if(!ac) return;
+  const many=(C().accounts||[]).length>1;
+  $('#scopeWrap').style.display=many||(DATA.channels||[]).length>1?'':'none';
+  $('#spChan').textContent = CHAN_LABEL[currentChannel]||currentChannel;
   ac.textContent = currentAccount||'Citizen';
-  if(pt){ pt.textContent = pShort(current);
-    pt.classList.toggle('sel', current!==defaultScope()); }
-  // amber dot = the first-run "pick your main" question is still open
-  if(att) att.classList.toggle('on',
-    (C().accounts||[]).length>1 && !savedMain(currentChannel) && !hintSeen());
+  // the first-run question about the main account is still open
+  $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen());
 }
 // scope popover. While the coach mark is up it is the question being asked, so a
 // stray outside click doesn't close it (same rule as before: only an answer is final).
@@ -14101,7 +12390,7 @@ function kestrelRender(st){
   if(!s.phone){
     body.innerHTML=`<div class="kstep"><b>Tablet &amp; phone access is off.</b> Turn it on to serve Kestrel on your
       local network (ports 7890-7899). Only Kestrel is exposed. Nothing leaves your network.</div>
-      <button class="mbtn go kon" id="kOn">Turn on tablet &amp; phone access</button>${rec}`;
+      <button class="mbtn go kon" id="kOn">Turn On Tablet &amp; Phone Access</button>${rec}`;
     $('#kOn').onclick=()=>{ $('#kOn').disabled=true;
       tlmPost('/api/telemetry/settings',{phone:true}).then(res=>{
         if(!res.ok) $('#kErr').textContent=res.error||'Could not turn it on.';
@@ -14120,7 +12409,7 @@ function kestrelRender(st){
         <li>Add it to the home screen for a full-screen slate.</li>
         <li>On an iPad or iPhone, tap Kestrel once. The screen then stays on.</li></ol></div>
     <div class="kurl"><code id="kUrl">${esc(ph.url)}</code><button class="mbtn ghost tlmbtn" id="kCopy">Copy link</button>
-      <button class="mbtn ghost tlmbtn" id="kNew" title="Old links and devices stop working">New link</button></div>
+      <button class="mbtn ghost tlmbtn" id="kNew" title="Old links and devices stop working">New Link</button></div>
     <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>${rec}`;
   $('#kCopy').onclick=()=>copyText(ph.url, ok=>{ $('#kCopy').textContent=ok?'Copied':'Copy failed';
     setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
@@ -14200,13 +12489,13 @@ function setStatus(st, note){
   $('#smState').textContent=m[0];
   $('#smBody').innerHTML=(note||m[1]);
   const conBtn = (CSR_CONSOLE.supported
-    ? `<button class="mbtn" id="smConsole">${CSR_CONSOLE.hidden?'Show':'Hide'} console</button>` : '')+
-    (CSR_CONSOLE.log ? `<button class="mbtn" id="smLog">Open log</button>` : '')+
-    (CSR_CONSOLE.autostart!=null ? `<button class="mbtn${CSR_CONSOLE.autostart?' on':''}" id="smAuto" aria-pressed="${!!CSR_CONSOLE.autostart}">Start with Windows: ${CSR_CONSOLE.autostart?'on':'off'}</button>` : '');
+    ? `<button class="mbtn" id="smConsole">${CSR_CONSOLE.hidden?'Show':'Hide'} Console</button>` : '')+
+    (CSR_CONSOLE.log ? `<button class="mbtn" id="smLog">Open Log</button>` : '')+
+    (CSR_CONSOLE.autostart!=null ? `<button class="mbtn${CSR_CONSOLE.autostart?' on':''}" id="smAuto" aria-pressed="${!!CSR_CONSOLE.autostart}">Start With Windows: ${CSR_CONSOLE.autostart?'On':'Off'}</button>` : '');
   $('#smActs').innerHTML = st==='offline'
     ? `<span class="dmnote">Start <b>CSR.exe</b>, then reload this page.</span>`
     : conBtn+`<button class="mbtn" id="smRestart">Restart</button>`+
-      `<button class="mbtn danger" id="smStop">Shut down</button>`;
+      `<button class="mbtn danger" id="smStop">Shut Down</button>`;
   const rb=$('#smRestart'), sb=$('#smStop'), cb=$('#smConsole'), lb=$('#smLog'), ab=$('#smAuto');
   if(lb) lb.onclick=()=>{ fetch('/api/open-log',{method:'POST'}).catch(()=>{}); };
   if(ab) ab.onclick=()=>{
@@ -14348,18 +12637,6 @@ pollStatus();
   document.addEventListener('click',e=>{ if(!e.target.closest('.bellwrap')) bellMenu(false); });
 }
 renderBell();
-{ const pb=$('#pinBtn'), pg=$('#pinGo'), pl=$('#pinList');
-  if(pb){ pb.classList.add('pinlbl'); pb.innerHTML=icon('star')+'<span class="pl-t">Pinned</span><span class="pl-n" id="pinBadge"></span>'; }
-  if(pb) pb.onclick=e=>{ e.stopPropagation(); pinMenu(!$('#pinMenu').classList.contains('on')); };
-  if(pg) pg.onclick=e=>{ e.stopPropagation(); pinMenu(false); BPV.page='pinned'; bpSaveView();
-    const a=document.querySelector('#nav a[data-sec="blueprints"]'); if(section==='blueprints') render(); else if(a) a.click(); };
-  if(pl) pl.addEventListener('click', e=>{ e.stopPropagation();
-    const un=e.target.closest('[data-pmun]'); if(un){ bpTogglePin(un.dataset.pmun); bpPinsChanged(); return; }
-    const it=e.target.closest('[data-pmopen]'); if(it){ pinMenu(false); bpDrawer(it.dataset.pmopen); } });
-  document.addEventListener('click',e=>{ if(!e.target.closest('.pinwrap')) pinMenu(false); });
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && $('#pinMenu') && $('#pinMenu').classList.contains('on')){ pinMenu(false); if(pb) pb.focus(); } });
-}
-renderPinMenu();
 function csrShutdown(){
   $('#smBody').textContent='Shutting down…';
   fetch('/api/shutdown',{method:'POST'}).catch(()=>{});
@@ -14694,10 +12971,9 @@ function updateGen(){
   const multi=(DATA.channels||[]).length>1;
   const n = multi ? ((DATA.ch[currentChannel]||{}).log_count||0) : DATA.log_count;
   const tag = multi ? `${fmt(n)} ${CHAN_LABEL[currentChannel]||currentChannel} logs` : `${fmt(n)} logs`;
-  $('#gen').innerHTML = `generated ${DATA.generated}<br>${tag} · v__CSR_VERSION__`;
+  $('#gen').innerHTML = `Built ${DATA.generated}<br>${tag} · v__CSR_VERSION__`;
 }
-$('#who').textContent = currentAccount;
-renderChannels(); renderAccts(); renderPatches(); render(); updateGen();
+renderChannels(); renderAccts(); render(); updateGen();
 // Show the coach mark once the page has actually settled — on a first run the
 // dashboard arrives via a reload straight out of the loading terminal, and firing
 // too early meant it appeared mid-paint. Only ever shown to multi-account users
@@ -14912,7 +13188,7 @@ def load_resolvers():
         cwarn("crafting catalogue offline — blueprints shown without the missing list")
     ages = catalogue_ages()
     if ages["stale"]:
-        cwarn(f"a catalogue is more than {ages['max_days']} days old — Settings > Online Data > Update now re-pulls them (about two minutes)")
+        cwarn(f"a catalogue is more than {ages['max_days']} days old — Settings > Online Data > Update Now re-pulls them (about two minutes)")
     _RESOLVERS_LOADED = True
 
 
@@ -15328,6 +13604,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 state["configured"] = False
                 return False
             state["html"] = open(out_path, encoding="utf-8").read()
+            _PLAN_NOW.clear()                     # the new page has them built in
             state["configured"] = True
             state["generated"] = data["generated"]
             state["log_count"] = data["log_count"]
@@ -15463,6 +13740,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             if p in ("/", "/index.html", "/CSR.html", "/sc_stats.html"):
                 if state["configured"] and state["html"]:
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
+                    html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
                     self._send(200, html, "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:
                     self._send(200, BOOT_HTML(), "text/html; charset=utf-8")   # scanning → terminal
@@ -15489,6 +13767,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/missions":
+                try:
+                    self._send(200, json.dumps(accepted_missions()))
+                except Exception as e:
+                    cwarn(f"accepted missions: {e}")
+                    self._send(500, "{}")
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
             elif p == "/api/telemetry/sound":
@@ -15634,6 +13918,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     on = False
                 ok = set_autostart(on)
                 self._send(200, json.dumps({"ok": ok, "autostart": autostart_state()}))
+            elif p == "/api/rep":                  # the player's own rep with a faction
+                try:
+                    res = save_own_rep(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/prefs":                # pins / main account from the page
                 try:
                     inc = json.loads(self._body() or "{}")

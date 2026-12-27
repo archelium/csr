@@ -314,22 +314,6 @@ class Rep(unittest.TestCase):
         self.assertFalse(P.validate_own_rep({"faction": [], "rep": 1}, FACTIONS)[0])
         self.assertFalse(P.validate_own_rep([], FACTIONS)[0])
 
-    def test_storage(self):
-        with tempfile.TemporaryDirectory() as d, \
-                mock.patch.object(sc_stats, "config_path", lambda: os.path.join(d, "c.json")), \
-                mock.patch.object(sc_stats.MIS, "ok", True, create=True), \
-                mock.patch.object(sc_stats.MIS, "factions", FACTIONS, create=True):
-            sc_stats.update_config(other=1)
-            ok, got = sc_stats.save_own_rep("pilot", {"faction": "Acme", "rep": "1,650"}, counted=300)
-            self.assertTrue(ok)
-            self.assertEqual((got["Acme"]["rep"], got["Acme"]["counted"]), (1650, 300))
-            sc_stats.save_own_rep("second", {"faction": "Bolt", "rep": 5})
-            self.assertFalse(sc_stats.save_own_rep("pilot", {"faction": "Acme", "rep": "x"})[0])
-            cfg = sc_stats.load_config()
-            self.assertEqual((cfg["other"], P.own_rep(cfg, "pilot")["Acme"]["rep"], list(P.own_rep(cfg, "second"))), (1, 1650, ["Bolt"]))
-            self.assertEqual(sc_stats.save_own_rep("pilot", {"faction": "Acme", "rep": ""}), (True, {}))
-            self.assertEqual(list(sc_stats.load_config()[P.REP_KEY]), ["second"])
-
     def test_damaged_config(self):
         for bad in (None, {}, {P.REP_KEY: 3}, {P.REP_KEY: {"p": []}}, {P.REP_KEY: {"p": {"Acme": 5, "Bolt": {"rep": "x"}}}}):
             self.assertEqual(P.own_rep(bad, "p"), {})

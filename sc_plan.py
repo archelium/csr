@@ -427,6 +427,15 @@ DBG, TITLE, GIVER, _RANK, STANDING, THRESHOLD, REP, GAINS, HAS_BP, SYS = range(1
 _ONCE = re.compile(r"(?:^|_)(?:intro|story|tutorial)(?:_|\d|$)|intro$", re.I)
 
 
+def clean_title(title):
+    """A contract title without the wiki's placeholders: "Bounty: [TargetName]" -> "Bounty: Target"."""
+    def word(m):
+        w = re.sub(r"(Title|Name|Type)(?=$|[A-Z])", "", m.group(1).split("|")[-1])
+        w = "Location" if "Wrapper" in w else w
+        return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", w).strip() or "Contract"
+    return re.sub(r"\[([A-Za-z|]+)\]", word, str(title or "")).strip()
+
+
 def rep_gains(row):
     """{faction: (lowest, highest)} rep of one run. A faction listed twice is one contract with
     more than one level, its title reads [60/100 Rep]. They don't add up."""
@@ -452,8 +461,8 @@ def counted_rep(done, rows, match):
 
 
 def listed(row):
-    """False for contracts to leave out: no system in the wiki, story and intro contracts."""
-    return bool(row[SYS]) and not _ONCE.search(row[DBG] or "")
+    """False for contracts to leave out: no system or no real title in the wiki, story and intro contracts."""
+    return bool(row[SYS]) and not str(row[TITLE]).startswith("<=") and not _ONCE.search(row[DBG] or "")
 
 
 def times_done(done, rows, match):
