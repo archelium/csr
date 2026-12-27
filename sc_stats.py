@@ -65,6 +65,7 @@ import sc_qr
 import sc_keys
 import sc_livelog
 import sc_live_files
+import sc_off
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -1116,8 +1117,8 @@ def local_request_ok(method, headers, port):
 
 
 def _slate_log_path():
-    """The Game.log of the channel being played, or None."""
-    ch = tlm_channel_now()
+    """The Game.log of the channel being played, or None. CSR started after the game: the last one, for Kestrel's last session."""
+    ch = tlm_channel_now() or (None if sc_livelog.following() else tlm_channel_now(None))
     return os.path.join(ch[1], "Game.log") if ch else None
 
 
@@ -1262,6 +1263,10 @@ def _reading(p):
     return {"t": round(p["t"], 3), "age": round(time.time() - p["t"], 2), "err": p["err"], "src": p["src"]}
 
 
+# where the game is while you are off a server, and your last session
+_OFF = sc_off.Keeper(lambda: os.path.join(_APP_DIR, sc_off.FILE) if _APP_DIR else None)
+
+
 def live_payload(live, sv=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1295,6 +1300,8 @@ def live_payload(live, sv=None):
     data["app"] = CSR_VERSION            # an open page is older after an update: it offers to reload
     data["pips"] = _PIPS.state(data.get("snapshot"))
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
+    data["off"] = _OFF.step(data, data["log"], sc_livelog.last_written(), _SHARD_NAMES.map if _SHARD_NAMES else None)
+    (data["log"] or {}).pop("play", None)
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
     for c in ((data["log"] or {}).get("contracts") or []):
@@ -1997,11 +2004,11 @@ _TLM_SERVICE_LINES = 1500
 TLM_CHANNEL_FRESH_S = 600
 
 
-def tlm_channel_now():
+def tlm_channel_now(fresh=TLM_CHANNEL_FRESH_S):
     """(label, folder) of the channel whose Game.log was written last, or None. A log
-    not written in the last 10 minutes doesn't count."""
+    not written in the last 10 minutes doesn't count. fresh=None: however old it is."""
     best = None
-    cutoff = time.time() - TLM_CHANNEL_FRESH_S
+    cutoff = time.time() - fresh if fresh is not None else 0
     for label, cdir in list(_CHANNEL_DIRS.items()):
         try:
             mt = os.path.getmtime(os.path.join(cdir, "Game.log"))
@@ -6867,6 +6874,17 @@ def rep_done(sessions):
     return now, before
 
 
+def rep_givers(sessions):
+    """{contract class: faction} by the generator the log names with each accepted contract."""
+    out = {}
+    for s in sessions:
+        for _, cls, gen, _ in ((s.get("accepts") or {}).get("own") or {}).values():
+            k = sc_rep.base(cls)
+            if k and k not in out:
+                out[k] = sc_plan.generator_faction(gen, MIS.factions)
+    return {k: f for k, f in out.items() if f}
+
+
 def known_rep(sessions):
     """Counted and proven rep since the last wipe as sc_plan.KnownRep. Contracts from before 5.0 count with
     their old amounts, the rank they made carries over (sc_rep). Blueprints stayed through the wipe, so
@@ -6875,7 +6893,7 @@ def known_rep(sessions):
         return sc_plan.KnownRep()
     now, before = rep_done(sessions)
     counted = Counter(sc_plan.counted_rep(now, MIS.rows, _rep_match))
-    counted.update(sc_rep.carried(before, MIS.factions)[0])
+    counted.update(sc_rep.carried(before, MIS.factions, rep_givers(sessions))[0])
     return sc_plan.KnownRep(counted, sc_plan.proven_rep(sessions, MIS.rows, MIS.factions, WIPES[-1] if WIPES else None))
 
 
@@ -7127,6 +7145,7 @@ def build_from_sessions(sessions, fresh_profile=False):
     datasets. Sessions come from the archive (accumulated) + this run's scan."""
     global _TLM_UNMATCHED, _SURFACE
     _SURFACE = surface_by_channel(sessions)
+    _OFF.seed(sessions, PU_DESTS)
     # copies carry `_tlm`, the archive's own dicts stay as they are. Telemetry never
     # fails the page: a bad index leaves the cards out.
     try:

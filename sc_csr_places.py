@@ -4,13 +4,15 @@ The data comes from sc_csr_placedata.py: /api/plan while the page is open, /api/
 mapNew() draws a body, or the space of a system, on a canvas: drag, zoom, places joined into clusters at
 the zoom where they would touch. Its colors are the --m- tokens below, nothing is colored in the script."""
 
+import sc_bodies
+
 PLACES_CSS = r"""
 /* ==== the globe ==== */
 .s-map{--m0:#7a8794;--m1:#4a545f;--m2:#252b32;--m3:#0a0c0f;--m-night:rgba(3,5,8,.82);--m-up:rgba(210,222,235,.035);--m-lo:rgba(0,0,0,.085);--m-grid:rgba(200,212,224,.17);--m-fine:rgba(200,212,224,.06);
-  --m-r0:#dfe8f1;--m-r1:#5a646f;--m-r2:#1b2026;--m-shade:rgba(0,0,0,.9);--m-pt:#e6edf3;--m-halo:rgba(8,10,12,.92);--m-way:#f1f5f9;--m-way2:#6d7883;--m-pin:#e6ebf0;--m-ink:#0b0d10;--m-go:#5be69a;--m-next:#ffb84d;--m-lens0:#39424b;--m-lens1:#101417;--m-ring:#46505b;--m-ring2:#2b323a;
+  --m-r0:#dfe8f1;--m-r1:#5a646f;--m-r2:#1b2026;--m-shade:rgba(0,0,0,.9);--m-pt:#e6edf3;--m-halo:rgba(8,10,12,.92);--m-way:#f1f5f9;--m-way2:#6d7883;--m-pin:#e6ebf0;--m-ink:#0b0d10;--m-go:#5be69a;--m-next:#ffb84d;--m-sub:#bcc6d0;--m-tex:1.06;--m-night2:.2;--m-air:rgba(170,190,215,.5);--m-lens0:#39424b;--m-lens1:#101417;--m-ring:#46505b;--m-ring2:#2b323a;
   position:absolute;inset:0;display:block;touch-action:none;cursor:grab;outline-offset:-2px}
 :root[data-theme="light"] .s-map{--m0:#fdfefe;--m1:#e6ebef;--m2:#c3ccd4;--m3:#93a0ad;--m-night:rgba(70,84,98,.34);--m-up:rgba(255,255,255,.16);--m-lo:rgba(40,54,68,.045);--m-grid:rgba(40,54,68,.2);--m-fine:rgba(40,54,68,.07);
-  --m-r0:#fff;--m-r1:#8d99a5;--m-r2:#66727e;--m-shade:rgba(30,42,54,.4);--m-pt:#28313a;--m-halo:rgba(247,249,250,.94);--m-way:#1d252d;--m-way2:#8d99a5;--m-pin:#f7f9fa;--m-ink:#12171c;--m-lens0:#fbfcfd;--m-lens1:#c9d1d8;--m-ring:#98a5b1;--m-ring2:#b9c3cc}
+  --m-r0:#fff;--m-r1:#8d99a5;--m-r2:#66727e;--m-shade:rgba(30,42,54,.4);--m-pt:#28313a;--m-halo:rgba(247,249,250,.94);--m-way:#1d252d;--m-way2:#8d99a5;--m-pin:#f7f9fa;--m-ink:#12171c;--m-sub:#414c57;--m-tex:1.18;--m-night2:.42;--m-air:rgba(235,242,250,.6);--m-lens0:#fbfcfd;--m-lens1:#c9d1d8;--m-ring:#98a5b1;--m-ring2:#b9c3cc}
 .s-map:active{cursor:grabbing}.s-map.s-flat{cursor:default}.s-mapbox{position:relative;flex:1;min-height:9rem;min-width:0}
 .s-mapbtn{position:absolute;right:0;top:0;display:flex;gap:.4rem}.s-mapbtn .s-btn{width:1.9rem;padding:0}
 .s-sg{width:1.05rem;height:1.05rem;display:block;flex:none;color:var(--g1)}
@@ -47,7 +49,7 @@ PLACES_CSS = r"""
   .s-stop{grid-template-columns:1.9rem minmax(0,1fr) 3.6rem 3.8rem}.s-stop>.s-slot,.s-stop .s-hs{display:none}.s-pltop{flex-wrap:wrap;gap:.6rem 1rem}}
 """
 
-PLACES_JS = r"""
+PLACES_JS = sc_bodies.BODY_JS + r"""
 // ==== mission plan and places ====
 // the place list, loaded once. p rows: 0 name, 1 body or -1 and down for space, 2 type, 3-5 xyz in m, 6 area, 7 region, 8 has a name,
 // 9 quantum travel, 10 arrival km, 11 picture 1 own 2 similar, 12 picture key or -1
@@ -96,7 +98,7 @@ const remPx=()=>parseFloat(getComputedStyle(document.documentElement).fontSize)/
 function canvasFit(cv){ const b=cv.parentNode, w=b.clientWidth, h=b.clientHeight, D=Math.min(2,Math.max(1.25,devicePixelRatio||1)); if(cv.width!==Math.round(w*D)||cv.height!==Math.round(h*D)){ cv.width=Math.round(w*D); cv.height=Math.round(h*D); } cv.style.width=w+'px'; cv.style.height=h+'px'; const g=cv.getContext('2d'); g.setTransform(D,0,0,D,0,0); g.clearRect(0,0,w,h); return [g,w,h]; }
 function tokensOf(el){ const s=getComputedStyle(el), m={}; return k=>m[k]||(m[k]=s.getPropertyValue(k).trim()); }
 const fontOf=(g,px,strong)=>{ const s=getComputedStyle(document.documentElement); g.font=`${s.getPropertyValue(strong?'--w-strong':'--w-text')} ${px}px ${getComputedStyle(document.body).fontFamily}`; };
-function mapText(g,T,x,y,al,s,sub,px){ g.textAlign=al; g.textBaseline='alphabetic'; g.lineJoin='round'; g.lineWidth=px*.32; g.strokeStyle=T('--m-halo'); for(const [q,Y,c,b,z] of [[s,y,'--tx',1,px],[sub,y+px*1.12,'--lb',0,px*.92]]) if(q){ fontOf(g,z,b); g.strokeText(q,x,Y); g.fillStyle=T(c); g.fillText(q,x,Y); } }
+function mapText(g,T,x,y,al,s,sub,px){ g.textAlign=al; g.textBaseline='alphabetic'; g.lineJoin='round'; g.lineWidth=px*.32; g.strokeStyle=T('--m-halo'); for(const [q,Y,c,b,z] of [[s,y,'--tx',1,px],[sub,y+px*1.12,'--m-sub',0,px*.92]]) if(q){ fontOf(g,z,b); g.strokeText(q,x,Y); g.fillStyle=T(c); g.fillText(q,x,Y); } }
 function mapPin(g,T,x,y,s,r,c){ g.fillStyle=T('--cut'); g.beginPath(); g.arc(x,y,r+2,0,7); g.fill(); g.fillStyle=T(c); g.beginPath(); g.arc(x,y,r,0,7); g.fill(); g.fillStyle=T('--m-ink'); fontOf(g,r*1.25,1); g.textAlign='center'; g.textBaseline='middle'; g.fillText(s,x,y+r*.08); }
 function mapSign(g,k,x,y,s){
   g.beginPath(); if(k===0||k===7){ g.arc(x,y,(k?1.5:2)*s,0,7); g.fill(); } else if(k===1) g.fillRect(x-2.5*s,y-2.5*s,5*s,5*s); else if(k===6) g.strokeRect(x-2.2*s,y-2.2*s,4.4*s,4.4*s);
@@ -112,9 +114,31 @@ function mapJoin(ids,pos,th){
   return out;
 }
 const ZMAX=128;
+// the surface on the globe: one WebGL canvas for all maps, put under the lines and marks of the 2D one. null without WebGL
+let bodyGl; // {cv,gl,p,u,pics}, null: can't be had
+function bodyKit(){
+  if(bodyGl!==undefined) return bodyGl; bodyGl=null; if(PIC_OFF) return null;
+  const cv=document.createElement('canvas'), gl=cv.getContext('webgl2',{alpha:true,antialias:false,premultipliedAlpha:true}); if(!gl) return null;
+  const p=gl.createProgram(), sh=(t,s)=>{ const x=gl.createShader(t); gl.shaderSource(x,s); gl.compileShader(x); gl.attachShader(p,x); };
+  sh(gl.VERTEX_SHADER,`#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`);
+  sh(gl.FRAGMENT_SHADER,`#version 300 es\nprecision highp float;out vec4 o;uniform sampler2D uT;uniform vec3 uC,uR,uU,uK;uniform vec4 uAir;${BODY_GLSL}
+void main(){vec2 q=(gl_FragCoord.xy-uC.xy)/uC.z;float r=dot(q,q),z=sqrt(max(0.,1.-r));vec3 n=vec3(q,z),s=bodyCalm(bodyAt(uT,normalize(uR*q.x+uU*q.y+cross(uR,uU)*z)));
+float l=dot(n,normalize(vec3(-.52,.60,.61))),d=mix(uK.y,1.,smoothstep(-.18,.5,l)*(.62+.38*max(l,0.)))*uK.x,a=clamp((1.-sqrt(r))*uC.z+.5,0.,1.);
+s=mix(s*d,uAir.rgb*(.25+.75*max(l,0.)),pow(1.-z,3.)*uAir.a);o=vec4(min(s,vec3(1.))*a,a);}`);
+  gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS)) return null; const u={}; for(const n of ['uT','uC','uR','uU','uK','uAir']) u[n]=gl.getUniformLocation(p,n);
+  const pics=new BodyPics(gl,(n,s)=>picSrc('body',n,s),()=>maps.forEach(m=>m.cv.isConnected&&m.draw())); pics.still=e=>[...maps].some(m=>m.pic===e&&m.cv.isConnected);
+  cv.addEventListener('webglcontextlost',()=>{ pics.end(); bodyGl=undefined; maps.forEach(m=>{ m.pic=null; if(m.cv.isConnected) m.draw(); }); },{once:true});
+  return bodyGl={cv,gl,p,u,pics};
+}
+// the picture as a canvas of the map's size, or null. A: the view's axes, x y S: middle and radius in px, k: canvas pixels per px
+function bodyPaint(e,W,H,k,A,x,y,S,T){
+  const {cv,gl,p,u}=bodyGl; if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; } const c=T('--m-air').match(/[\d.]+/g).map(Number);
+  gl.viewport(0,0,W,H); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(p); gl.bindTexture(gl.TEXTURE_2D,e.tex); gl.uniform3f(u.uC,x*k,H-y*k,S*k); gl.uniform3fv(u.uR,A.r); gl.uniform3fv(u.uU,A.u);
+  gl.uniform3f(u.uK,+T('--m-tex'),+T('--m-night2'),0); gl.uniform4f(u.uAir,c[0]/255,c[1]/255,c[2]/255,c[3]); gl.drawArrays(gl.TRIANGLES,0,3); return cv;
+}
 function mapNew(box,o){
   const cv=document.createElement('canvas'); cv.className='s-map'; cv.tabIndex=0; cv.setAttribute('role','img'); box.prepend(cv);
-  const V=o.view, D2=Math.PI/180; let hits=[], joined=new Map(), tw=0, R0=1, U=1, A;
+  const V=o.view, D2=Math.PI/180; let hits=[], joined=new Map(), tw=0, R0=1, U=1, A, at0=0, had=0, fq=0;
   const m={cv,o,draw,go,zoom,reset(){ joined.clear(); draw(); },end(){ maps.delete(m); ro.disconnect(); cancelAnimationFrame(tw); }};
   const inBody=()=>o.body!=null, unit=()=>inBody()?PLC.b[o.body][3]*1000:U;
   const pos=i=>{ const x=pXyz(i), u=unit(), r=Math.hypot(...x)/u, k=inBody()?Math.min(r,1.3)/r/u:1/u; return x.map(v=>v*k); };
@@ -124,17 +148,20 @@ function mapNew(box,o){
     if(!B) U=PLC.p.reduce((a,p,i)=>p[1]===-1-o.sys?Math.max(a,Math.hypot(p[3],p[4])):a,1);
     R0=Math.max(20,Math.min(w,h)/2-17*z); const S=R0*V.z, C=B?[0,0,0]:V.t||[0,0,0]; A=axes(); m.S=S;
     const pr=(p,k=1)=>{ const q=[p[0]*k-C[0],p[1]*k-C[1],p[2]*k-C[2]]; return [cx+vDot(q,A.r)*S,cy-vDot(q,A.u)*S,vDot(p,A.c)*k]; }, shown=q=>!B||q[2]>.015||Math.hypot(q[0]-cx,q[1]-cy)>S*1.01, inside=q=>q[0]>-20&&q[1]>-20&&q[0]<w+20&&q[1]<h+20;
+    // the surface: there at once when it was already loaded, else it fades in over the plain globe
+    let tex=null, fade=0; if(B){ const b=PLC.b[o.body], K=b[6]&&b[6].length?bodyKit():null, now=performance.now(); m.pic=tex=K&&K.pics.get(b[0],b[6],S*cv.width/w); if(!tex){ at0=0; had=1; } else { if(!at0) at0=had&&!calm()?now:now-600; fade=Math.min(1,(now-at0)/500); if(fade<1&&!fq){ fq=1; requestAnimationFrame(()=>{ fq=0; draw(); }); } } }
     hits=[]; const names=[]; const path=(P,st,lw,lift)=>{ g.strokeStyle=st; g.lineWidth=lw; g.beginPath(); let on=0; P.forEach((p,j)=>{ const q=pr(p,lift?1+Math.sin(j/(P.length-1)*Math.PI)*lift:1); if(B&&q[2]<0){ on=0; return; } on?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]); on=1; }); g.stroke(); };
     if(B){
       g.save(); g.shadowColor=T('--m-shade'); g.shadowBlur=S*.1; g.shadowOffsetY=S*.03; g.fillStyle=T('--m3'); g.beginPath(); g.arc(cx,cy,S,0,7); if(V.z<3) g.fill(); g.restore();
       g.save(); g.beginPath(); g.arc(cx,cy,S,0,7); g.clip(); const L=Math.min(S,Math.max(w,h)), gr=g.createRadialGradient(cx-L*.42,cy-L*.5,L*.04,cx-L*.12,cy-L*.12,L*1.12); [[0,'--m0'],[.32,'--m1'],[.66,'--m2'],[1,'--m3']].forEach(([a,c])=>gr.addColorStop(a,T(c))); g.fillStyle=gr; g.fillRect(0,0,w,h);
-      let sd=7+o.body; const R=()=>(sd=(sd*16807)%2147483647)/2147483647; for(let i=0;i<420;i++){ const a=R()*2-1,b=R()*6.283,q=Math.sqrt(1-a*a),e=R()*R(),l=R()>.5,p=pr([q*Math.cos(b),q*Math.sin(b),a]),s=(.015+e*.1)*S; if(p[2]<.08||p[0]<-s||p[1]<-s||p[0]>w+s||p[1]>h+s) continue; g.save(); g.translate(p[0],p[1]); g.rotate(Math.atan2(p[1]-cy,p[0]-cx)); g.scale(p[2],1); g.fillStyle=T(l?'--m-up':'--m-lo'); g.beginPath(); g.arc(0,0,s,0,7); g.fill(); g.restore(); }
-      const n2=g.createRadialGradient(cx-L*.35,cy-L*.42,L*.5,cx-L*.2,cy-L*.25,L*1.3); n2.addColorStop(0,'transparent'); n2.addColorStop(1,T('--m-night')); g.fillStyle=n2; g.fillRect(0,0,w,h); g.restore();
+      if(fade<1){ let sd=7+o.body; const R=()=>(sd=(sd*16807)%2147483647)/2147483647; for(let i=0;i<420;i++){ const a=R()*2-1,b=R()*6.283,q=Math.sqrt(1-a*a),e=R()*R(),l=R()>.5,p=pr([q*Math.cos(b),q*Math.sin(b),a]),s=(.015+e*.1)*S; if(p[2]<.08||p[0]<-s||p[1]<-s||p[0]>w+s||p[1]>h+s) continue; g.save(); g.translate(p[0],p[1]); g.rotate(Math.atan2(p[1]-cy,p[0]-cx)); g.scale(p[2],1); g.fillStyle=T(l?'--m-up':'--m-lo'); g.beginPath(); g.arc(0,0,s,0,7); g.fill(); g.restore(); }
+      const n2=g.createRadialGradient(cx-L*.35,cy-L*.42,L*.5,cx-L*.2,cy-L*.25,L*1.3); n2.addColorStop(0,'transparent'); n2.addColorStop(1,T('--m-night')); g.fillStyle=n2; g.fillRect(0,0,w,h); } g.restore();
+      if(tex){ g.globalAlpha=fade; g.drawImage(bodyPaint(tex,cv.width,cv.height,cv.width/w,A,cx,cy,S,T),0,0,w,h); g.globalAlpha=1-.45*fade; }
       // degree lines, finer the closer you are, only the part in view
       const st=[30,15,10,5,2,1,.5].filter(v=>v*D2*S>=(v===30?0:46*z)).pop(), half=Math.min(90,Math.hypot(w,h)/2/S/D2*1.25), la0=Math.max(-90,V.la-half), la1=Math.min(90,V.la+half), cl=Math.cos(Math.min(89,Math.abs(V.la)+half)*D2), dl=Math.min(180,half/Math.max(.02,cl)), full=dl>=178, M=st>=15?30:st*5;
       for(let a=Math.ceil(la0/st)*st;a<=la1;a+=st){ if(Math.abs(a)>89) continue; const s=Math.sin(a*D2),q=Math.cos(a*D2),N=full?120:60; path([...Array(N+1)].map((_,i)=>{ const b=(full?i*360/N:V.lo-dl+i*2*dl/N)*D2; return [q*Math.cos(b),q*Math.sin(b),s]; }),T(Math.abs(a/M-Math.round(a/M))<1e-6?'--m-grid':'--m-fine'),1); }
       for(let k=full?0:Math.ceil((V.lo-dl)/st);k*st<(full?360:V.lo+dl);k++){ const b=k*st*D2,x=Math.cos(b),y=Math.sin(b); path([...Array(61)].map((_,i)=>{ const a=(la0+i*(la1-la0)/60)*D2; return [x*Math.cos(a),y*Math.cos(a),Math.sin(a)]; }),T(Math.abs(k*st/M-Math.round(k*st/M))<1e-6?'--m-grid':'--m-fine'),1); }
-      const rg=g.createLinearGradient(cx-S,cy-S,cx+S,cy+S); [[0,'--m-r0'],[.45,'--m-r1'],[1,'--m-r2']].forEach(([a,c])=>rg.addColorStop(a,T(c))); g.strokeStyle=rg; g.lineWidth=1.6; g.beginPath(); g.arc(cx,cy,S-.5,0,7); g.stroke();
+      g.globalAlpha=1; const rg=g.createLinearGradient(cx-S,cy-S,cx+S,cy+S); [[0,'--m-r0'],[.45,'--m-r1'],[1,'--m-r2']].forEach(([a,c])=>rg.addColorStop(a,T(c))); g.strokeStyle=rg; g.lineWidth=1.6; g.beginPath(); g.arc(cx,cy,S-.5,0,7); g.stroke();
       if(V.z<1.15) for(let i=0;i<72;i++){ const a=i*5*D2,big=i%6===0,r0=S+4*z,r1=S+(big?12:i%2?6:8)*z; g.strokeStyle=T(big?'--lb':'--ln'); g.lineWidth=big?1.4:1; g.beginPath(); g.moveTo(cx+r0*Math.sin(a),cy-r0*Math.cos(a)); g.lineTo(cx+r1*Math.sin(a),cy-r1*Math.cos(a)); g.stroke(); }
       if(o.ruler){ fontOf(g,11.5*z); g.fillStyle=T('--lb'); g.textAlign='center'; g.textBaseline='alphabetic'; const at=(la,lo)=>pr([Math.cos(la*D2)*Math.cos(lo*D2),Math.cos(la*D2)*Math.sin(lo*D2),Math.sin(la*D2)]), lo=Math.round(V.lo/30)*30-30;
         if(V.z<2.5){ for(const a of [-60,-30,0,30,60]){ const p=at(a,lo+12); if(p[2]>.25) g.fillText(a?`${Math.abs(a)}\u00b0 ${a<0?'S':'N'}`:'0\u00b0',p[0],p[1]-3*z); } for(let k=-3;k<4;k++){ const b=((lo+30+k*30+540)%360)-180, p=at(V.la>0?18:-18,b); if(p[2]>.25) g.fillText(`${Math.abs(b)}\u00b0${b&&b!==-180?b<0?' W':' E':''}`,p[0]+4*z,p[1]); } } }
@@ -149,9 +176,9 @@ function mapNew(box,o){
     const taken=[], free=(x,y,a,b)=>!taken.some(t=>x<t[2]&&a>t[0]&&y<t[3]&&b>t[1]), pins=o.route?o.route().pts:[], P=pins.map(q=>pr(q.p)), label=(x,y,s,sub,px,must,gap=9)=>{ fontOf(g,px,1); const tw=g.measureText(s).width; fontOf(g,px*.92); const W=Math.max(tw,sub?g.measureText(sub).width:0), H=sub?px*2.1:px; for(const [left,v] of (x>w*.62?[[1,0],[0,0]]:[[0,0],[1,0]]).concat(gap>=16?[[0,-1],[1,-1],[0,1],[1,1]]:[])){ const dy=v*px*1.25, a=left?x-(v?-4*z:gap*z)-W:x+(v?-4*z:gap*z), t=y-px*.8+dy; if(!must&&(a<2||a+W>w-2||t<0||t+H>h)) continue; if(!must&&!free(a,t,a+W,t+H)) continue; taken.push([a-3,t-2,a+W+3,t+H+3]); mapText(g,T,left?a+W:a,y+px*.32+dy,left?'right':'left',s,sub,px); return true; } return false; };
     const onMap=sel!=null&&(B?plcP(sel)[1]===o.body:plcP(sel)[1]===-1-o.sys), S0=onMap&&pr(pos(sel)); if(S0) taken.push([S0[0]-14*z,S0[1]-14*z,S0[0]+14*z,S0[1]+14*z]);
     const dots=[]; for(const e of J){ const q=pr(e.p); if(!shown(q)||!inside(q)) continue; const has=sel!=null&&e.ids.includes(sel); if(has&&!o.dots&&e.ids.length===1) continue; if(S0&&!o.dots&&Math.hypot(q[0]-S0[0],q[1]-S0[1])<13*z){ hits.push([q[0],q[1],e]); continue; } g.globalAlpha=B?Math.max(.3,Math.min(1,.35+.65*Math.abs(q[2]))):.9; g.fillStyle=g.strokeStyle=T('--m-pt'); g.lineWidth=1.3*z;
-      if(o.dots){ g.beginPath(); g.arc(q[0],q[1],1.5*z,0,7); g.fill(); hits.push([q[0],q[1],e]); }
+      if(o.dots){ if(tex){ g.fillStyle=T('--m-halo'); g.beginPath(); g.arc(q[0],q[1],2.4*z,0,7); g.fill(); g.fillStyle=T('--m-pt'); } g.beginPath(); g.arc(q[0],q[1],1.5*z,0,7); g.fill(); hits.push([q[0],q[1],e]); }
       else if(e.ids.length>1){ const n=e.ids.length, r=(n>99?10.5:n>9?8.5:7)*z; if(B&&q[2]<.4&&hits.some(k=>k[2].ids.length>1&&Math.hypot(k[0]-q[0],k[1]-q[1])<14*z)){ g.beginPath(); g.arc(q[0],q[1],1.6*z,0,7); g.fill(); g.globalAlpha=1; continue; } g.fillStyle=T('--m-ring2'); g.beginPath(); g.arc(q[0],q[1],r,0,7); g.fill(); g.strokeStyle=T('--m-pt'); g.lineWidth=1; g.stroke(); g.fillStyle=T('--m-pt'); fontOf(g,10*z,1); g.textAlign='center'; g.textBaseline='middle'; g.fillText(n,q[0],q[1]+.5*z); hits.push([q[0],q[1],e]); taken.push([q[0]-r,q[1]-r,q[0]+r,q[1]+r]); }
-      else { mapSign(g,PSIGN[pType(e.i)[1]]??7,q[0],q[1],z*1.1); hits.push([q[0],q[1],e]); taken.push([q[0]-4*z,q[1]-4*z,q[0]+4*z,q[1]+4*z]); if(plcP(e.i)[8]&&!has) dots.push([q,e]); }
+      else { if(tex){ g.fillStyle=g.strokeStyle=T('--m-halo'); g.lineWidth=3.6*z; mapSign(g,PSIGN[pType(e.i)[1]]??7,q[0],q[1],z*1.55); g.fillStyle=g.strokeStyle=T('--m-pt'); g.lineWidth=1.3*z; } mapSign(g,PSIGN[pType(e.i)[1]]??7,q[0],q[1],z*1.1); hits.push([q[0],q[1],e]); taken.push([q[0]-4*z,q[1]-4*z,q[0]+4*z,q[1]+4*z]); if(plcP(e.i)[8]&&!has) dots.push([q,e]); }
       g.globalAlpha=1; }
     const mark=(xyz,c,r)=>{ const q=pr(xyz); if(!shown(q)) return null; g.strokeStyle=T('--cut'); g.lineWidth=5*z; g.beginPath(); g.arc(q[0],q[1],r*z,0,7); g.stroke(); g.strokeStyle=T(c); g.lineWidth=2.5*z; g.stroke(); g.fillStyle=T(c); g.beginPath(); g.arc(q[0],q[1],r*.4*z,0,7); g.fill(); return q; }, you=o.you&&o.you(), yq=you&&mark(you.xyz.map(v=>v/unit()),'--ok',7);
     const sq=onMap&&mark(pos(sel),'--warn',12); if(sq) label(sq[0],sq[1],plcP(sel)[0],B?llOf(pXyz(sel)).map((v,i)=>deg(v,...(i?['E','W']:['N','S']))).join(', '):'',15*z,1,18);

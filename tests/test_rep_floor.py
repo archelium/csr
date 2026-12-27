@@ -60,6 +60,20 @@ class ConvertTests(unittest.TestCase):
         self.assertEqual(sc_rep.convert(900, [["A", 0], ["B", 500]], [["X", 0], ["Y", 60]]), 60)     # renamed: by place
         self.assertEqual(sc_rep.convert(900, [], self.NEW), 0)
 
+    def test_contracts_the_old_list_lacks_count_by_their_giver(self):
+        """2026-12-27: 136 refuels for the United Wayfarers Club and 114 hauls gave nothing."""
+        rows = {"refueling_nyx_hard": [["Wayfarers", 200]], "refueling_decoy_nyx": [["Wayfarers", 100]],
+                "haulcargo_atob_stanton4": [["Covalex", 50]], "haulcargo_atob_x": [["Red Wind", 200]]}
+        ladder = {"l": [["Rookie", 0], ["Junior", 300], ["Member", 900]]}
+        old = {"ladders": {"Wayfarers": ladder["l"], "Covalex": ladder["l"]}, "rows": rows}
+        facs = {"Wayfarers": ladder, "Covalex": ladder, "Red Wind": ladder}
+        with mock.patch.object(sc_rep, "_OLD", old):
+            done = {"Refueling_Multi_Pyro_Super": 3, "HaulCargo_SingleToMulti4_Ore_Tin": 6, "Iasi_Salvage_Small": 9}
+            self.assertEqual(sc_rep.carried(done, facs), ({"Wayfarers": 300}, {"Wayfarers": 3}))       # two firms haul: whose?
+            givers = {"haulcargo_singletomulti4_ore_tin": "Covalex"}
+            self.assertEqual(sc_rep.carried(done, facs, givers), ({"Wayfarers": 300, "Covalex": 300}, {"Wayfarers": 3, "Covalex": 6}))
+            self.assertIsNone(sc_rep.gave("Iasi_Salvage_Small", givers))
+
     def test_the_shipped_list(self):
         with open(os.path.join(os.path.dirname(sc_rep.__file__), "sc_missions.json"), encoding="utf-8") as fh:
             facs = json.load(fh)["factions"]

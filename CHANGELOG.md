@@ -32,6 +32,9 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   - **Power pips (beta).** Bars and presets for weapons, thrusters and shields, sent with your own
     power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
+  - **Off a server** MAIN shows where the game is: Game Closed, No Telemetry, Main Menu, Joining or Connection Lost with
+    its cause. With the system map, your last session, last ship and last contract. While joining it shows the new
+    server's name, region, server FPS, ping and load time. Three seconds after you spawn the normal page is back.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
@@ -150,6 +153,8 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   Set a place where the game gives none, add your own, change the order. After the game the last known plan stays.
 - **Places.** 4,449 places in Stanton, Pyro and Nyx. Search, filter by body and type, a globe to turn and zoom, distances
   from any place, how often you were there.
+- **Planet Surfaces.** The globes in CSR and Kestrel show the real surface of 26 planets and moons, from the game's height and climate
+  maps. ArcCorp, Crusader and Pyro V stay plain. Downloaded when needed.
 - **Reputation.** Every faction with your standing, what each standing opens, the contracts that pay most. Enter your
   real rep and CSR counts from there.
 - **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
@@ -164,6 +169,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 ### Changed
 - **Power pips and screen reading are on by default,** both still beta. Turn them off in **Settings > Kestrel**.
 - **Kestrel reminds you** to enter `r_displayinfo 4` while the display is off.
+- **More contracts count for rep.** Refuels and hauls from before 5.0 that CSR didn't know now count with the lowest amount their faction paid.
 - **Folding guns and missile racks move on Kestrel's ship.** Guns fold in when their power is switched off, missile racks come out in missile mode, on the M80, Hurricane and others.
 - **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
   **Settings > Online Data > Download All** gets everything at once, about 100 MB. The switch beside it turns downloads off.
