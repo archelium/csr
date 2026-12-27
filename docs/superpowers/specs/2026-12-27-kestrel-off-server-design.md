@@ -1,6 +1,7 @@
 # Kestrel: Off-Server Page
 
-Picked by the user on 2026-12-27: direction A, the System Map.
+Picked by the user on 2026-12-27: direction A, the System Map. Later the same day the map was replaced by the Kestrel
+emblem in brushed steel with lit teal glass, on the pad of the normal page.
 
 **Why.** Off a server MAIN kept showing the last ship, dashes and keys that do nothing.
 
@@ -29,11 +30,14 @@ While joining it leads with the new server's stats. Back in the game it becomes 
 - The frame (scene, two cards, tray, right column) keeps its place, only the contents change.
 - Old values carry their time. A value that is not sent yet is a dash in its place.
 - The new server's values only once `debug.shard_id` is a `pub_` shard. Never the old server's.
-- After the spawn the stats stay for 3 s, then the map closes.
+- After the spawn the stats stay for 3 s, then the emblem gives way to the ship or the avatar. Ring and camera are in place before that.
 - Last session, last position and load times are kept in `slate_last_session.json`, a crash or restart loses nothing.
-- Phones and tablets without WebGL: no map. Phone: a status panel. Tablet: a flat map.
+- The ring shows the load in 72 segments up to 96 % at the longest usual time. It closes only once you are in, after the usual time it is amber.
+- The picture rests when nothing changes.
+- Phones and tablets without WebGL: the emblem as a picture, the ring drawn round it.
 
 ## Parts
 - `sc_livelog.py`: `play` in the log state (phase, how it ended, the visit with its events, load times).
 - `sc_off.py`: picks the state, keeps the last session.
 - `sc_slate_off.py`: the page.
+- `sc_slate_emblem.py`: the emblem in the scene and as a picture.

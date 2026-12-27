@@ -8,6 +8,7 @@ import urllib.parse
 
 import sc_bodies
 import sc_poi_data
+import sc_slate_emblem
 import sc_slate_k2
 import sc_slate_main
 import sc_slate_off
@@ -40,7 +41,8 @@ def _places_version():
 
 
 def _scene():
-    s = sc_slate_scene.SCENE_JS.replace("__SPIN__", sc_slate_scene.SPIN_JS)
+    s, e = sc_slate_scene.SCENE_JS.replace("__SPIN__", sc_slate_scene.SPIN_JS), sc_slate_emblem
+    s = s.replace("__EMBLEM_SH__", e.EMBLEM_SH_JS).replace("__EMBLEM__", e.EMBLEM_JS)
     js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
     return s.replace("(()=>{\n", "(()=>{\nconst BOD=" + js(bodies()) + ",PLC={},PLV=" + js(_places_version()) + ";\n" + sc_bodies.BODY_JS, 1)
 
@@ -48,7 +50,7 @@ def _scene():
 def _main():
     m, o = sc_slate_main, sc_slate_off
     return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + o.OFF_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS)
-            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + o.OFF_MODEL_JS + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS) + "})();\n")
+            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + o.OFF_MODEL_JS + "const OFF_PIC=" + json.dumps(sc_slate_emblem.EMBLEM_PIC) + ";\n" + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS) + "})();\n")
 
 
 SCRIPTS = {"/live/scene.js": _scene, "/live/main.js": _main}
