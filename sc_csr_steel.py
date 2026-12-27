@@ -17,22 +17,22 @@ STEEL_CSS = r"""
      plain accent is 4:1 on a plate). Copper, well away from the amber of a warning */
   --accent:#b9622f;--accent-hi:#dd9468;--accent-lo:#77371a;--accent-dim:rgba(185,98,47,.2);--accent-text:var(--accent-hi);
   --ok:#5be69a;--warn:#ffb84d;--bad:#ff8a94;
-  --hi:rgba(214,228,242,.17);--hi2:rgba(214,228,242,.055);--cut:#050608;--rule:rgba(0,0,0,.55);--tsh:rgba(0,0,0,.8);
-  --plate:linear-gradient(180deg,#1e242a 0,#171b20 5rem,#13171b 100%);
-  --edge:inset 0 1px 0 var(--hi),inset 1px 0 0 rgba(214,228,242,.045),inset -1px 0 0 rgba(0,0,0,.35);
-  --drop:0 0 0 1px var(--cut),0 .15rem .25rem rgba(0,0,0,.55),0 1rem 1.7rem -.8rem rgba(0,0,0,.95);
-  --hd:linear-gradient(180deg,#2b323a,#1f252b);--hds:inset 0 1px 0 rgba(214,228,242,.22),0 1px 0 var(--cut),0 2px 0 rgba(214,228,242,.07);
-  --wellbg:linear-gradient(180deg,#07090b,#0d1013);--well:inset 0 .14rem .3rem rgba(0,0,0,.95),inset 0 0 0 1px #040506,0 1px 0 rgba(214,228,242,.12);
+  --hi:rgba(214,228,242,.10);--hi2:rgba(214,228,242,.045);--cut:#050608;--rule:rgba(0,0,0,.55);--tsh:rgba(0,0,0,.45);
+  --plate:linear-gradient(180deg,#1a1f24 0,#161a1f 5rem,#14181c 100%);
+  --edge:inset 0 1px 0 var(--hi),inset 0 0 0 1px rgba(214,228,242,.02);
+  --drop:0 0 0 1px var(--cut),0 .1rem .2rem rgba(0,0,0,.3),0 .7rem 1.4rem -.8rem rgba(0,0,0,.6);
+  --hd:linear-gradient(180deg,#242a31,#1f242a);--hds:inset 0 1px 0 rgba(214,228,242,.11),0 1px 0 var(--cut);
+  --wellbg:linear-gradient(180deg,#07090b,#0d1013);--well:inset 0 .08rem .2rem rgba(0,0,0,.65),inset 0 0 0 1px #050608,0 1px 0 rgba(214,228,242,.06);
   --slot:radial-gradient(75% 80% at 50% 34%,#444d57 0,#232930 58%,#12161a 100%);
-  --slots:inset 0 .18rem .45rem rgba(0,0,0,.85),inset 0 0 0 1px #040506,0 1px 0 rgba(214,228,242,.14);
+  --slots:inset 0 .1rem .3rem rgba(0,0,0,.5),inset 0 0 0 1px #050608,0 1px 0 rgba(214,228,242,.07);
   --stage:radial-gradient(70% 75% at 50% 38%,#46505b 0,rgba(41,48,55,0) 78%),linear-gradient(180deg,#181d22,#0b0d10);
   --hall:radial-gradient(56% 46% at 50% 33%,#59646f 0,#333a42 40%,#161a1f 78%,#0b0d10 100%);
   --hangar:radial-gradient(46% 62% at 50% 44%,#66727e 0,#363e46 45%,#181c21 100%);
   --tile0:radial-gradient(60% 55% at 50% 38%,#525d68 0,#2b3239 62%,#191d22 100%);
-  --btn:linear-gradient(180deg,#2a3138,#1b2026);--btnh:linear-gradient(180deg,#353d46,#232930);
-  --btns:inset 0 1px 0 rgba(214,228,242,.22),0 0 0 1px var(--cut),0 .2rem .35rem rgba(0,0,0,.6);
+  --btn:linear-gradient(180deg,#272d34,#1f242a);--btnh:linear-gradient(180deg,#353d46,#232930);
+  --btns:inset 0 1px 0 rgba(214,228,242,.12),0 0 0 1px var(--cut),0 .1rem .2rem rgba(0,0,0,.35);
   --go:linear-gradient(180deg,var(--accent-hi),color-mix(in srgb,var(--accent) 75%,var(--accent-hi)));--goh:linear-gradient(180deg,color-mix(in srgb,var(--accent-hi) 70%,#fff),var(--accent-hi));
-  --gos:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(0,0,0,.25),0 0 0 1px var(--cut),0 .2rem .4rem rgba(0,0,0,.7);
+  --gos:inset 0 1px 0 rgba(255,255,255,.28),0 0 0 1px var(--cut),0 .1rem .2rem rgba(0,0,0,.4);
   --raise:linear-gradient(180deg,#303840,#20262c);--fill:linear-gradient(180deg,var(--accent-hi),var(--accent) 45%,var(--accent-lo));
   --bar0:linear-gradient(#68737f,#343c44);--bar1:linear-gradient(var(--accent-hi),var(--accent) 40%,var(--accent-lo));--bark:rgba(0,0,0,.7);
   --sidebg:linear-gradient(90deg,#13171b,#0f1216 82%,#0b0e11);--band:linear-gradient(180deg,#171b20,#0d1013);
@@ -200,8 +200,8 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .s-cols .bs,.s-cols .xa{display:flex;gap:min(1.1rem,1.2%);padding:0 .6rem}.s-cols .bs{position:absolute;inset:0;align-items:flex-end}
 .s-cols .bs>*{all:unset;flex:1;position:relative;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}.s-cols .bs>button{cursor:pointer}.s-cols .bs>button:hover{background:var(--hover-tint)}.s-cols .bs>button:focus-visible{outline:2px solid var(--tx);outline-offset:-2px}
 .s-cols .bs b{font-weight:var(--w-text);font-size:.86rem;color:var(--lb);line-height:1.35}
-.s-cols .bs i{display:block;width:min(74%,5.4rem);background:linear-gradient(90deg,rgba(255,255,255,.12),transparent 18% 82%,rgba(0,0,0,.3)),var(--bar0);box-shadow:inset 0 1px 0 rgba(230,240,250,.55),0 0 .5rem var(--bark)}
-.s-cols .bs .on b{color:var(--tx);font-weight:var(--w-strong);font-size:1rem}.s-cols .bs .on i{background:linear-gradient(90deg,rgba(255,255,255,.4),transparent 18% 80%,rgba(0,0,0,.28)),var(--bar1);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 .6rem var(--bark)}
+.s-cols .bs i{display:block;width:min(74%,5.4rem);background:linear-gradient(90deg,rgba(255,255,255,.06),transparent 14% 86%,rgba(0,0,0,.14)),var(--bar0);box-shadow:inset 0 1px 0 rgba(230,240,250,.3)}
+.s-cols .bs .on b{color:var(--tx);font-weight:var(--w-strong);font-size:1rem}.s-cols .bs .on i{background:linear-gradient(90deg,rgba(255,255,255,.16),transparent 14% 86%,rgba(0,0,0,.14)),var(--bar1);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 .6rem var(--bark)}
 .s-cols .xa{grid-column:2;padding-top:.3rem}.s-cols .xa>span{flex:1;text-align:center;font-size:.86rem;color:var(--lb);white-space:nowrap;min-width:0}.s-cols .xa .on{color:var(--tx)}
 .s-cols .mk{position:absolute;top:0;bottom:0;border-left:1px dashed var(--g2)}.s-cols .mk em{position:absolute;top:.35rem;right:.5rem;font-style:normal;font-size:.8rem;color:var(--ac);white-space:nowrap}
 /* ==== windows and the pages still to be redrawn ==== */

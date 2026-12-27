@@ -220,8 +220,8 @@ function sceneSvg(txt,top,lead){
   let num='';
   if(txt){ const a=me(100), z=100*Math.min(900/a[0],326/a[1]), b=me(z), n=txt.length, cx=n===1?460:n===2?440:620,
       T=(dx,dy,o)=>`<text x="${(cx-b[0]/2+b[2]+dx).toFixed(1)}" y="${(106+b[1]+dy).toFixed(1)}" font-size="${z.toFixed(1)}" style="font-weight:700;${o}" letter-spacing="${(-z*.02).toFixed(2)}">${txt}</text>`;
-    num=`<clipPath id="nc">${T(0,0,'')}</clipPath><g filter="url(#nb)" opacity=".6">${T(14,22,'fill:#000')}</g>${[...Array(11)].map((_,i)=>T((11-i)*.75,(11-i)*.95,`fill:var(--side${i<1?3:i<10?1:2})`)).join('')}${T(-1.1,-2.2,'fill:url(#ned)')}${T(0,0,'fill:url(#nbg)')}`+
-      (has?`<g clip-path="url(#nc)"><g style="filter:brightness(0) blur(9px)" opacity=".7" transform="translate(34 30)">${im('onerror="this.remove()"')}</g></g>`:''); }
+    num=`<clipPath id="nc">${T(0,0,'')}</clipPath><g filter="url(#nb)" opacity=".4">${T(9,14,'fill:#000')}</g>${[...Array(5)].map((_,i)=>T((5-i)*.75,(5-i)*.9,`fill:var(--side${i<1?3:i<4?1:2})`)).join('')}${T(-.6,-1.1,'fill:url(#ned)')}${T(0,0,'fill:url(#nbg)')}`+
+      (has?`<g clip-path="url(#nc)"><g style="filter:brightness(0) blur(11px)" opacity=".5" transform="translate(34 30)">${im('onerror="this.remove()"')}</g></g>`:''); }
   const sil=(x,y,k)=>`<path class="miss" transform="translate(${x} ${y}) scale(${k})" d="${SIL.ship}"/>`, load='onload="this.parentNode.classList.add(\'got\')" onerror="this.remove()"';
   const small=([s,h],x)=>`<g data-ship="${attrEsc(s.n)}" tabindex="0" role="link" aria-label="${attrEsc(s.n)}"><rect x="${x-6}" y="440" width="196" height="150" fill="transparent"/>${ell(x+92,546,92,9)}<g>${sil(x+52,462,.8)}${s.c&&!PIC_OFF?`<image href="${picSrc('ship',s.c)}" x="${x}" y="456" width="184" height="88" preserveAspectRatio="xMidYMax meet" ${load}/>`:''}</g>`+
     `<text class="t" x="${x}" y="578" font-size="15">${esc(s.n.length>17?s.n.slice(0,16)+'\u2026':s.n)}</text><text x="${x+184}" y="578" text-anchor="end" font-size="15">${hrs(h)} h</text></g>`;
