@@ -15,8 +15,8 @@ import zlib
 RATE = 22050
 PACK = "sc_sounds.bin"
 WORDS = {"pull": "Pull up!", "sink": "Sink rate."}
-CUES = ("pull", "sink", "misl", "alarm", "ready", "share", "w_power", "w_thrust", "w_hull")
-VERSION = "7"               # new sounds need a new number, the files are kept
+CUES = ("pull", "sink", "misl", "alarm", "ready", "share", "party", "launch", "w_power", "w_thrust", "w_hull")
+VERSION = "8"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()
@@ -55,8 +55,10 @@ def tones(cue):
         return tone(700, 700, 0.12, 0.55) + quiet(0.06)
     if cue == "misl":
         return (tone(1900, 1900, 0.07, 0.6) + quiet(0.05)) * 5
-    if cue == "share":      # two rising notes, once per shared contract
-        return swell((659,), 0.2, 0.45) + quiet(0.05) + swell((988,), 0.4, 0.45)
+    if cue == "share":      # without the pack: the soft chord, again after 3 s
+        return swell((294, 440, 587), 1.0, 0.45) + quiet(2.0) + swell((294, 440, 587), 1.0, 0.45)
+    if cue in ("party", "launch"):
+        return swell((659,), 0.3, 0.45) + swell((523,), 0.5, 0.45)
     if cue == "ready":      # a long gentle pulse, a short pause, two quick higher notes. Repeats every 2.4 s
         tick = swell((988,), 0.1)
         return swell((392, 587), 1.15) + quiet(0.12) + tick + quiet(0.07) + tick

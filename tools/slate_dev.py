@@ -22,6 +22,7 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+import sc_assets  # noqa: E402
 import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
 import sc_livelog  # noqa: E402
@@ -104,21 +105,17 @@ def main():
                     help="Kestrel's pip keys: work, turned off, game not in front, no key set. Nothing is ever pressed")
     ap.add_argument("--send-to-game", action="store_true",
                     help="deck keys go to the running game through CSR's allowlist; default answers OK and sends nothing")
-    ap.add_argument("--models", default=None,
-                    help="folder with <CLASS>.khm1.gz and <CLASS>.motion.json, served instead of CSR's own ship models")
+    ap.add_argument("--packs", default=None, help="folder with the model packs of sc_assets.json. Without it they come from the release")
+    ap.add_argument("--offline", action="store_true", help="models can't be downloaded: 503, the outline stays")
     ap.add_argument("--state-file", default=None, help="JSON merged over every live answer, e.g. {\"log\": {...}}")
     a = ap.parse_args()
-
-    def model(path):
-        """(mesh, motion) of a ship from --models. Variants fall back to their base class: DRAK_Corsair_Exec_Military -> DRAK_Corsair."""
-        c = re.sub(r"\W", "", urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("c", [""])[0])
-        while a.models and c.count("_") >= 1:
-            f = os.path.join(a.models, c)
-            if os.path.exists(f + ".khm1.gz") and os.path.exists(f + ".motion.json"):
-                with open(f + ".khm1.gz", "rb") as m, open(f + ".motion.json", "rb") as n:
-                    return m.read(), n.read()
-            c = c.rsplit("_", 1)[0]
-        return None
+    store = sc_assets.setup(tempfile.mkdtemp(prefix="k7models"), lambda: not a.offline)
+    if a.packs:
+        def local(pack, first, size):
+            with open(os.path.join(a.packs, store.m["packs"][pack]["file"]), "rb") as fh:
+                fh.seek(first)
+                return fh.read(size)
+        store._range = local
     lo, hi = (int(x) if x else None for x in a.range.split(":"))
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
     rec = recording(a.recording) if a.recording else None
@@ -214,15 +211,10 @@ def main():
                 blob = sc_stats.sc_sound.cue_bytes(urllib.parse.parse_qs(p.query).get("c", [None])[0], tempfile.gettempdir())
                 self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             elif p.path in sc_live_files.SOURCES:
-                self._send(200, *sc_live_files.serve(p.path))
-            elif p.path == "/api/telemetry/motion":
-                got = model(self.path)
-                self._send(404, "{}") if got is None else self._send(200, got[1])
-            elif p.path == "/api/telemetry/mesh":
-                got = model(self.path)
-                blob = got[0] if got else sc_stats.tlm_mesh(self.path)
-                self._send(404, "{}") if blob is None else self._send(200, blob, "application/octet-stream",
-                                                                       {"Content-Encoding": "gzip"})
+                self._send(*sc_live_files.serve(self.path))
+            elif p.path in sc_stats.ASSET_PATHS:
+                code, body, ctype, extra = sc_stats.asset_answer(self.path)
+                self._send(code, body, ctype, extra)
             elif p.path == "/frame":
                 held["name"] = urllib.parse.parse_qs(p.query).get("name", [held["name"]])[0]
                 self._send(200, json.dumps({"frame": held["name"]}))

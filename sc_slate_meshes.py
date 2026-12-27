@@ -12,6 +12,8 @@ import os
 import struct
 import sys
 
+import sc_assets
+
 FILE = "sc_ship_meshes.bin"
 FIGURE_FILE = "sc_figure_meshes.bin"  # tools/build_figure_meshes.py: figure_l / figure_m / figure_h
 ARMOR_FILE = "sc_armor_meshes.bin"  # tools/build_armor_meshes.py: one mesh per armor piece, by item class
@@ -95,11 +97,16 @@ def _index(p):
 
 
 def mesh_gz(cls, path=None):
-    """The gzip blob for a class (case-insensitive), or None. figure_* come from the figure file, hand_* from the hand file,
-    everything else from the ship file, then the armor file."""
+    """The gzip blob for a class (case-insensitive), or None. figure_* are in the exe, all others are downloaded once
+    (sc_assets, raises Offline). From source, without a list or for a class it lacks, the files here are used: hand_*
+    from the hand file, comp_* from the component file, everything else from the ship file, then the armor file."""
     if not cls:
         return None
     key = str(cls).lower()
+    if not path and not key.startswith("figure_"):
+        b = sc_assets.get("mesh", key)
+        if b:
+            return b
     if path:
         files = [path]
     elif key.startswith("figure_"):
