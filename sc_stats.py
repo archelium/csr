@@ -12332,7 +12332,7 @@ function renderAccts(){
   if(b){
     const isMain = pinned===currentAccount;
     // only worth offering when there's more than one account to choose between
-    b.style.display = list.length<2 ? 'none' : 'flex';
+    b.style.display = list.length<2 ? 'none' : 'grid';
     b.classList.toggle('on', isMain);
     b.innerHTML = isMain ? icon('starOn') : icon('star');
     b.title = isMain
