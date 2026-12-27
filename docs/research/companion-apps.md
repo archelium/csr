@@ -20,7 +20,7 @@ VerseMFD does not read the position itself. Its sister app VerseGuide Desktop do
 |---|---|---|
 | Who types it | The player | The player, or the app after a button press |
 | Way into the app | Clipboard. Windows reports each change, the text is read only when the game copied it or is in front (`app/src/win/clipboard.rs`, `wndproc`) | Clipboard. The license text says it looks for that exact wording only, while the game runs. The reading is in the compiled service |
-| What the button does | None | ENTER, CTRL+V, ENTER in the game's chat, 0.6 s after the chat opens. Once per press, at most every 3 s, only with the game in front (`src/SpoonerSystems.cs:304-335` `Locate`, `:4950` `OnLocate`) |
+| What the button does | None | ENTER, CTRL+V, ENTER in the game's chat, 0.6 s after the chat opens. Once per press, at most every 3 s, only with the game in front (`src/SpoonerSystems.cs:304-335` `Locate`, `:4952` `OnLocate`) |
 | How often | When the player types it. Its server takes 5 a minute, 50 an hour | When pressed or typed |
 | The player's clipboard | Overwritten by the game | Overwritten twice: by the app with the command, then by the game. Not restored |
 | Chat | Nothing shows in the game after sending (Spooner's own instructions, `app/app-js/map.js`) | Same |
@@ -56,7 +56,7 @@ is busy, the game ignored letters sent as text (Spooner pastes instead), the but
 | Load | About 80 ms per look at 1440p, plus about 420 ms when it has to clean the picture for the planet's line. Measured on this PC with a drawn picture, without the game | None |
 | Effort | One console command, then hands off | One chat command per position |
 | Clutter | Text in the corner while it's up | None. The clipboard is lost |
-| Fails on | Bright backgrounds, HDR, another window in front, no Windows text recognition | Typing while flying, a forgotten update after a jump |
+| Fails on | Bright backgrounds, another window in front, no Windows text recognition | Typing while flying, a forgotten update after a jump |
 | Language | The zone lines are the same in every language as far as known. Windows needs any recognition language | Independent |
 
 The planet's own line on the screen turns with the planet. It needs no clock and no turn value, which makes the screen
@@ -85,7 +85,7 @@ Turn values for the other planets: with both lines on screen at once CSR can mea
 ## 2. Ideas, Best First
 
 ### 1. Exact position on every planet and moon: yes
-- **For the player:** the surface map works on 29 bodies with 4,449 places instead of Nyx I alone, exact to metres.
+- **For the player:** the surface map works on 29 bodies with 4,449 places instead of Nyx I alone, to a few metres once the decimals are read.
 - **How they did it:** Spooner `src/SpoonerSystems.cs:634` `PosReader.Settle`, `BodyOf`, `Agree3`.
 - **Ours:** places and radii are there (`sc_poi_data.py`), the reader isn't. Theirs is much better.
 - **Effort:** medium. One flight with `r_displayinfo` per system to check.
@@ -152,6 +152,6 @@ Turn values for the other planets: with both lines on screen at once CSR can mea
 - **Free layouts, page rules, marketplace, plugins** (VerseMFD, Spooner EDIT LAYOUT): large, and Kestrel already switches
   its page by situation. VerseMFD's rules are a good model if it ever comes up (`mfds/landscape-16-9.json` `logic`).
 - **Power pips:** neither has something Kestrel lacks. Same way, own keybinds.
-- **Updates:** Spooner downloads about 940 MB per version. CSR's updater is smaller and undoes a bad version.
+- **Updates:** A Spooner release is about 940 MB. CSR's updater is smaller and undoes a bad version.
 - **Tablet, sounds, ground warnings, sun times:** Kestrel has them. VerseGuide adds TOO LOW, fast and under a second of
   flight above the ground (`guide.rs` `warning`), a small extra.
