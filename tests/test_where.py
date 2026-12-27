@@ -227,6 +227,28 @@ class ReaderTests(unittest.TestCase):
         self.r.heard((1.0, 1.0, 0.0), T0 + 60)
         self.assertIsNone(self.r.ground)
 
+    def test_a_misread_digit_is_left_out(self):
+        """2026-12-27 over Pheobe on Nyx I: 698 read as 693, 5 km off and 3 km under the ground."""
+        good, bad = (-44.8466, 698.0591, -715.0055), (-44.8466, 693.0591, -715.0055)
+        self.r.take(1000.0, "a", "screen", None, bad, "Nyx I", s.FINE_KM)
+        self.assertIsNone(self.r.ground)
+        self.r.take(1001.0, "a", "screen", None, good, "Nyx I", s.FINE_KM)
+        self.assertEqual(self.r.ground["y"], good[1])
+
+    def test_a_jump_away_from_a_sure_spot_is_left_out(self):
+        spot, off = (100.0, 200.0, 200.0), (105.0, 200.0, 200.0)
+        self.looks = [self.exact(spot, 40)]
+        self.r.step_pop()
+        self.r.take(1002.0, "a", "screen", None, off, "Daymar", s.FINE_KM)
+        self.assertEqual(self.r.ground["x"], 100.0)
+        self.r.take(1010.0, "a", "screen", None, off, "Daymar", s.FINE_KM)      # flown there by now
+        self.assertEqual(self.r.ground["x"], 105.0)
+
+    def test_an_older_picture_does_not_replace_showlocation(self):
+        self.r.heard(NYX[0], T0)
+        self.r.take(T0 - .6, "a", "screen", None, (-44.8, 698.0, -715.0), "Nyx I", s.FINE_KM)
+        self.assertEqual((self.r.ground["src"], self.r.ground["t"]), ("showlocation", T0))
+
     def test_showlocation_without_a_server(self):
         self.st["server"] = None
         self.assertFalse(self.r.heard(NYX[0], T0))

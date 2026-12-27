@@ -250,6 +250,8 @@ def pos_in(lines):
 
 
 FINE_KM = .001                  # both lines are printed to 0.1 m
+DEEP_KM = 2.0               # no place in the game files lies this far below a planet's nominal radius
+SURE_S, FAST_KMS = 60, 1.5  # how long a sure position vouches for the next one, and how fast you can get away from it
 _CODES = {b["code"]: n for n, b in sc_where.BODIES.items()}
 _CODE_RE = re.compile(r"(stanton|pyro|nyx)[_ ]?([\dlI])\s?([a-f]?)(?![a-z0-9])", re.I)
 _D = "[0-9oOeQSslI|]"           # Windows reads some digits as letters
@@ -560,6 +562,7 @@ class Reader:
         self.turns, self.near = turns or sc_where.Turns(), near     # near: () -> the bodies the game says you're at
         self.lock = threading.Lock()        # /showlocation comes from another thread
         self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t", "err" in km, "src"}, the last reads
+        self.sure = None            # the last spot both lines or /showlocation agreed on
         self.grounds = []
         self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
@@ -674,9 +677,23 @@ class Reader:
             self.up = None
         return what
 
+    def fits(self, t, shard, ground, body):
+        """Can the planet's line on its own be right? An 8 read as a 3 is off by km and looks the same in every enlargement."""
+        if math.hypot(*ground) < sc_where.BODIES[body]["r"] - DEEP_KM:
+            return False
+        old = self.sure
+        if not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < SURE_S:
+            return True
+        return math.dist(ground, old["at"]) < .3 + FAST_KMS * (t - old["t"])
+
     def take(self, t, shard, src, pos, ground, body, err):
         """Keep a reading. Without the planet's own line the spot on it comes from its turn, where that is known."""
         with self.lock:
+            if any(q and q["id"] == shard and q["t"] > t for q in (self.pos if pos else None, self.ground)):
+                return                              # a /showlocation came in while this picture was read
+            if ground and not pos and not self.fits(t, shard, ground, body):
+                self.say("position: %s on %s can't be right, left out" % ([round(v, 1) for v in ground], body))
+                return
             if pos:
                 self.pos = dict(zip("xyz", pos), t=t, id=shard, err=err, src=src)
                 if not ground and body:
@@ -686,6 +703,8 @@ class Reader:
                     self.ground = None              # you left
             if ground:
                 self.ground = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
+                if pos:
+                    self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body}
 
     def heard(self, pos, t):
         """A position from /showlocation. False without a server."""
