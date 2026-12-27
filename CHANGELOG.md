@@ -165,6 +165,8 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   planet CSR needs one look at `r_displayinfo 4` there first. Nyx I works right away.
 - **The map moves on with your ship** after an exact reading and shows how far off it may be.
 - **Sunrise and sunset** on every planet and moon CSR has read once.
+- **Kestrel's ship carries the guns you have mounted.** They follow when you swap them. 199 guns on all ships with gun mounts.
+- **Missing turrets are back** on the Vanguard, Retaliator, Star Runner, Cutlass Steel and older Constellations. The F8C has its own model.
 
 ### Changed
 - **Power pips and screen reading are on by default,** both still beta. Turn them off in **Settings > Kestrel**.
