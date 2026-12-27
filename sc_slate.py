@@ -1158,7 +1158,7 @@ function threat(){
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span id="airMk"></span>${scrHtml()}${bellHtml()}`}
  else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
  else{el.className='threat cut';el.innerHTML=`${vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
@@ -1467,14 +1467,14 @@ function placeTicker(){let k=document.querySelector('#ticker');if(phone){if(k)k.
  if(!k){k=document.createElement('div');k.id='ticker';k.title='notifications';app.appendChild(k);k.onclick=e=>{e.stopPropagation();toggleBell()}}
  const th=document.querySelector('#threat');if(!th||!th.offsetWidth){k.style.display='none';return}
  const ck=th.querySelector('.clock'),bl=th.querySelector('#scrBtn')||th.querySelector('#bellBtn');
- const keep=[...th.children].filter(c=>c.offsetParent&&!c.classList.contains('long')&&!c.classList.contains('clock')&&c.id!=='bellBtn'&&c.id!=='scrBtn'&&!c.classList.contains('sep'));
- const anc=ck&&ck.offsetParent?ck:bl;if(!anc){k.style.display='none';return}
+ const keep=[...th.children].filter(c=>c.offsetParent&&!c.classList.contains('long')&&!c.classList.contains('clock')&&!['bellBtn','scrBtn','sndBtn','k2net','k2afk','airMk'].includes(c.id)&&!c.classList.contains('sep'));
+ /* it lies over the air and server readouts while it shows, never over an air alarm */const am=document.getElementById('airStrip'),anc=am&&/none|vent|rep/.test(am.className)&&!/hel/.test(am.className)?document.getElementById('airMk'):bl;if(!anc){k.style.display='none';return}
  const left=(keep.length?Math.max(...keep.map(c=>c.offsetLeft+c.offsetWidth)):th.offsetLeft)+14,right=anc.offsetLeft-12,w=right-left;
  if(w<180){k.style.display='none';return}
  Object.assign(k.style,{display:'',left:left+'px',width:w+'px',top:(th.offsetTop+3)+'px',height:(th.offsetHeight-6)+'px'});tickerRender(false)}
 function tickerRender(anim){const k=document.querySelector('#ticker');if(!k||k.style.display==='none')return;
  const it=TK.flash&&Date.now()<TK.until?TK.flash:null;
- if(!it){k.innerHTML='';return}const G=FG[it.grp]||FG.msn,col=it.ans?'#ffb347':G[1],lab=it.ans?'ANSWER IN GAME':G[0];
+ app.classList.toggle('tkon',!!it);if(!it){k.innerHTML='';return}const G=FG[it.grp]||FG.msn,col=it.ans?'#ffb347':G[1],lab=it.ans?'ANSWER IN GAME':G[0];
  k.innerHTML=`<div class="tki ${anim?'in':''} ${it===TK.flash?'new':''}" style="--tc:${col}">${ic(it.icon,'ic sm')}<span class="tl">${lab}</span><span class="tt">${esc(it.txt)}</span><span class="ta">${it.t||'now'}</span></div>`}
 function tickerNext(){const it=TK.q.shift();TK.flash=it||null;TK.until=it?Date.now()+(it.ans?9000:5000):0;tickerRender(!!it)}
 function tickerFlash(it){it.t='now';TK.q.push(it);if(!(TK.flash&&Date.now()<TK.until))tickerNext()}
@@ -2258,7 +2258,7 @@ function airKind(breath, press, rate) {
 }
 /* helm: true worn, false not worn, null loadout unknown (then nothing is said about it) */
 function airText(kind, cabin, p, helm) {
-  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'breathable'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', helm === true ? 'HELMET ON' : helm === false ? 'HELMET REQUIRED' : ''],
+  return {ok: [cabin ? 'CABIN AIR' : 'AIR', 'OK'], none: [cabin ? 'NO CABIN AIR' : 'NO AIR', helm === true ? 'HELMET ON' : helm === false ? 'HELMET REQUIRED' : ''],
           vent: ['VENTING', (p || '') + ' ↓'], rep: ['REPRESSURISING', (p || '') + ' ↑'],
           unk: [cabin ? 'CABIN AIR' : 'AIR', '—']}[kind];
 }
@@ -2385,13 +2385,9 @@ SLATE_VITALS_CSS = r"""
 """
 
 SLATE_VITALS_JS = r"""
-/* ---- air band + heart rate ----
-   The SUIT and FLIGHT clusters are SVGs redrawn every poll, so the new parts sit over marker rects
-   (#mkAir, #mkCab, #mkHr) as persistent HTML / canvas and keep their animation.
-   Air: band. Breathable = green, venting / repressurising = amber with moving chevrons, none = red.
-        A change to none flashes the band 3x and the whole card edge, plus a toast. Back to air = green sweep.
-   Heart: ECG trace that beats at the real rate, colour by band:
-        LOW <= 49, REST 50-99, UP 100-139, HIGH 140-169, MAX >= 170. */
+/* ---- air readout in the top bar ----
+   Breathable = green, venting or filling = amber with moving chevrons, none = red, none with the helmet on = quiet.
+   A change to none flashes it three times, plus a notice. Back to air = a green sweep. */
 (function(){
 const RMQ=matchMedia('(prefers-reduced-motion: reduce)');let RM=RMQ.matches;(RMQ.addEventListener?RMQ.addEventListener.bind(RMQ,'change'):RMQ.addListener.bind(RMQ))(e=>{RM=e.matches});
 
@@ -2404,57 +2400,22 @@ function airState(id,breath,press,now){const s=st[id]||(st[id]={hist:[],last:nul
  return [airKind(breath,press,rate),rate,s]}
 function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().length){const o=document.getElementById(id);if(o)o.remove();return}
  const now=performance.now();let el=document.getElementById(id);
- if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);el.style.fontSize=Math.max(10,Math.min(15,mk.getBoundingClientRect().height/pageZ*.55))+'px';
+ if(!el){el=document.createElement('div');el.id=id;el.className='airband';app.appendChild(el)}place(el,mk);
  const [k,rate,s]=airState(id,breath,press,now),P=press==null?'':press.toFixed(2)+' atm';
  const hm=helmState(),txt=airText(k,cabin,P,hm);
- const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>· ${txt[1]}</span>`:''}<small>${extra||''}</small>`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
- const cls='airband '+k;
+ const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>${txt[1]}</span>`:''}`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
+ const cls='airband '+k+(k==='none'&&hm===true?' hel':'');
  const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
- if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){edge(mk);toast('i-bell','alert',(cabin?'CABIN AIR FAILURE':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
+ if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){toast('i-bell','alert',(cabin?'CABIN AIR FAILURE':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
   else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
  s.last=k}
-function edge(mk){const card=mk.closest('.panel')||mk.closest('svg');if(!card)return;const e=document.createElement('div');e.className='airedge';app.appendChild(e);place(e,card);setTimeout(()=>e.remove(),2500)}
-/* ECG: one beat = P bump, QRS spike, T bump. Scrolls at the real rate. */
-const beat=t=>{const g=(c,w,h)=>h*Math.exp(-((t-c)**2)/(2*w*w));return g(.12,.025,.12)-g(.26,.008,.18)+g(.3,.012,1)-g(.34,.01,.3)+g(.55,.04,.25)};
-function ecg(id,mk,bpm,opt){if(!mk||!mk.getClientRects().length){const o=document.getElementById(id);if(o)o.remove();return}
- let c=document.getElementById(id);if(!c){c=document.createElement('canvas');c.id=id;c.className='hrcv';app.appendChild(c)}place(c,mk);
- const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);if(c.width!==Math.round(r.width*d)){c.width=Math.round(r.width*d);c.height=Math.round(r.height*d)}
- const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);const w=r.width,h=r.height;g.clearRect(0,0,w,h);
- const B=hrBand(bpm),col=B?B[3]:'#4f6f78',T=performance.now()/1000;
- g.fillStyle='#04121a';g.fillRect(0,0,w,h);g.strokeStyle='#1f4c5e';g.strokeRect(.5,.5,w-1,h-1);
- g.font='700 9px Bahnschrift,"Segoe UI",sans-serif';g.fillStyle='#6fb8c8';g.fillText('HEART',7,13);
- if(B){g.textAlign='right';g.fillStyle=col;g.fillText(B[2],w-6,13);g.textAlign='left'}
- const y0=h*(opt.compact?.5:.42),amp=h*(opt.compact?.3:.2),sec=2.6,period=bpm?60/bpm:1;   // window shows 2.6 s
- g.save();g.beginPath();g.rect(2,16,w-4,h*(opt.compact?.8:.55));g.clip();
- g.strokeStyle=col;g.lineWidth=1.7;g.shadowColor=col;g.shadowBlur=bpm>=140?8:4;g.beginPath();
- const now=RM?0:T;for(let x=0;x<=w;x++){const t=now-sec+(x/w)*sec,ph=bpm?((t/period)%1+1)%1:0,y=y0-amp*(bpm?beat(ph):0);x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
- if(!RM){const hx=w-2;g.fillStyle='#eafcff';g.beginPath();g.arc(hx,y0-amp*(bpm?beat(((T/period)%1+1)%1):0),2,0,7);g.fill()}
- g.restore();
- if(!opt.compact){g.textAlign='center';g.fillStyle=B?col:'#4f6f78';g.font=`700 ${Math.round(h*.16)}px Consolas,ui-monospace,monospace`;g.fillText(bpm==null?'—':bpm,w/2,h*.86);g.font='500 9px Bahnschrift,"Segoe UI",sans-serif';g.fillStyle='#6fb8c8';g.fillText('bpm',w/2,h*.96);g.textAlign='left'}}
 window.hrPill=e=>{const v=hrNow,B=hrBand(v);if(v==null){e.textContent='—';return}const h=`<span class="hrpill" style="color:${B[3]};--hb:${(60/v).toFixed(2)}s"><i></i>${v} bpm</span>`;if(e.innerHTML!==h)e.innerHTML=h};
-function phone(){const g=document.querySelector('#app.phone .phglance');const id='phAir';
- if(!g){const o=document.getElementById(id);if(o)o.remove();const o2=document.getElementById('phHr');if(o2)o2.remove();return}
- const M=MODEL,cab=!!M.env.cabin,br=M.env.breathable==null?(seat==='eva'?false:null):M.env.breathable!==false,pr=M.vitals.pressure;
- let mk=document.getElementById('phAirMk');if(!mk){mk=document.createElement('div');mk.id='phAirMk';}
- if(g.parentNode.firstElementChild!==mk)g.parentNode.prepend(mk);
- const show=!cab||br===false||airState('probe',br,pr,performance.now())[0]!=='ok';
- mk.style.cssText=show?'height:30px;margin:0 0 6px':'height:0;margin:0';
- band(id,show?mk:null,br,pr,cab?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow}</span>`:''),cab)}
-window.phAirPlace=phone;
 function frame(){requestAnimationFrame(frame);try{if(typeof MODEL==='undefined')return;
  const M=MODEL,v=M.vitals,e=M.env,eva=seat==='eva';
  const breath=e.breathable==null?(eva?false:null):e.breathable!==false;
- band('airFoot',document.getElementById('mkAir'),breath,v.pressure,eva?'EVA · vacuum':(e.temp!=null?Math.round(e.temp)+' °C':''),false);
- const dens=M.flight&&M.flight.density;band('airCab',document.getElementById('mkCab'),breath,v.pressure,dens==null?'':dens<.01?'vacuum out':dens.toFixed(2)+' kg/m³ out',true);
- ecg('hrFoot',document.getElementById('mkHr'),v.hr==null?null:Math.round(v.hr),{});
-  // top strip (tablet): the same band, wide. Always on foot, in a seat only when the cabin has no air
- {const th=document.getElementById('threat');let mk=document.getElementById('airStripMk');
-  const cabin=!!M.env.cabin,k=airState('stripProbe',breath,v.pressure,performance.now())[0],show=th&&!app.classList.contains('phone')&&k!=='unk';
-  if(show){if(!mk){mk=document.createElement('div');mk.id='airStripMk';mk.style.cssText='position:absolute;pointer-events:none';app.appendChild(mk)}
-   const a=app.getBoundingClientRect(),r=th.getBoundingClientRect(),z=a.width/app.offsetWidth||1;const nb=document.getElementById('k2afk')||document.getElementById('k2net'),rx=(nb?nb.getBoundingClientRect().left:r.left+r.width*.78)-a.left-8,bw=r.width*.2;Object.assign(mk.style,{left:(rx-bw)/z+'px',top:(r.top-a.top+5)/z+'px',width:bw/z+'px',height:(r.height-10)/z+'px'})}
-  band('airStrip',show?mk:null,breath,v.pressure,cabin?'':(hrNow?`<span class="hrpill" style="color:${hrBand(hrNow)[3]};--hb:${(60/hrNow).toFixed(2)}s"><i></i>${hrNow} bpm</span>`:''),cabin)}
- phone()}catch(err){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(err&&err.stack||err).slice(0,300))}}
+ /* the readout in the top bar (tablet). #airMk keeps its place there, the band lies over it */
+ const mk=document.getElementById('airMk'),cabin=!!e.cabin;band('airStrip',mk,breath,v.pressure,'',cabin)}catch(err){(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(err&&err.stack||err).slice(0,300))}}
 requestAnimationFrame(frame);
 })();
 """
