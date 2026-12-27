@@ -162,6 +162,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - **Sunrise and sunset** on every planet and moon CSR has read once.
 
 ### Changed
+- **Folding guns and missile racks move on Kestrel's ship.** Guns come out in SCM, missile racks in missile mode, on the M80, Hurricane and others.
 - **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
   **Settings > Online Data > Download All** gets everything at once, about 100 MB. The switch beside it turns downloads off.
 - **A shared contract is hard to miss now.** A soft chord, a voice saying "Contract shared", then the chord again. It ends when you accept.

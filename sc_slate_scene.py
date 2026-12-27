@@ -243,7 +243,7 @@ const KC={habitation:[.3,.8,.9],science:[.70,.50,1],extraction:[1,.66,.25],agric
 const FN={powerplants:'POWER PLANT FAILURE',shield_generators:'SHIELD GENERATOR FAILURE',coolers:'COOLER FAILURE',engines:'THRUSTER FAILURE'},SD=['FRONT','RIGHT','REAR','LEFT'];
 const SP0=spinNew();let T0c=0;/* its own clock: a finger on the ship counts while the scene rests */
 /* ---- what is asked for (S) and what is on screen (A) ---- */
-const S={ship:'',hull:100,sh:[100,100,100,100],fail:{},hd:16,km:24,near:false,cv:0,pal:'STEEL',view:'ground',route:null,places:[],off:false,vtol:0,unk:false,pin:{},shape:null,landed:false,spool:0,calib:0,q:false,qs:0,sys:'nyx',at:null,to:null,zoom:1,gun:null,speed:0,port:false,br:null,byaw:0,bz:12,pan:[0,0],sc:[0,0],sz:1,body:'Nyx I',gy:0,gp:20,gz:1,sel:null,all:[],foot:false,eva:false,fig:'heavy_none',inj:[0,0,0,0,0,0],hp:100,bpm:72,life:'ok',lifeAt:0,ship0:null,shipHd:0,mis:false,nopos:false,rad:0,gear:0,wings:1,doors:0,lights:true,pow:true,thr:0,bst:false,qon:0,dusk:0},
+const S={ship:'',hull:100,sh:[100,100,100,100],fail:{},hd:16,km:24,near:false,cv:0,pal:'STEEL',view:'ground',route:null,places:[],off:false,vtol:0,guns:0,msl:0,unk:false,pin:{},shape:null,landed:false,spool:0,calib:0,q:false,qs:0,sys:'nyx',at:null,to:null,zoom:1,gun:null,speed:0,port:false,br:null,byaw:0,bz:12,pan:[0,0],sc:[0,0],sz:1,body:'Nyx I',gy:0,gp:20,gz:1,sel:null,all:[],foot:false,eva:false,fig:'heavy_none',inj:[0,0,0,0,0,0],hp:100,bpm:72,life:'ok',lifeAt:0,ship0:null,shipHd:0,mis:false,nopos:false,rad:0,gear:0,wings:1,doors:0,lights:true,pow:true,thr:0,bst:false,qon:0,dusk:0},
  A={hull:1,sh:[1,1,1,1],hd:16,vel:0,cv:0,nu:0,km:6.4,fx:{},fix:{},lock:0,ex:[0,0,0,0],flash:0,flashAt:[0,0,0],red:0,boot:0,hits:[],shk:0,sk:[0,0,0,0],U:[0,0],pw:1,gd:1,jp:0,sy:0,rt:0,so:0,ld:0,qv:0,sp:0,ca:0,qs:0,T:[0,0],bw:0,gl:0,bz:12,pan:[0,0],sc:[0,0],sz:1,gy:0,gp:20,gz:1,ft:0,hp:1,inj:[0,0,0,0,0,0],fall:0,red:0,redF:0,grey:0,dis:0,bld:2.1,mis:0,np:0,ev:0,ph:0,fm:0,up:1,pwL:1,pb:1,sw:9,lt:0,th:0,bo:0,td:0,mv:{},clk:0,liveAt:0,swy:0,Ud:[0,0],kq:0},T0=50*RAD;
 A.U=[-24*Math.sin(T0),-24*Math.cos(T0)];
 let P=PAL.STEEL,K,cv,ov,g2,W=0,H=0,D=1,Q=0,wake=2,T=0,parts=[],MESHES={},WAIT={},BAD={},INFO={},NOI={n:'',faces:'None',c:{}},inf=k=>INFO[k]||NOI,STARS=window.STARMAP_K||{},api=p=>p;
@@ -263,12 +263,15 @@ function parse(r){const v=new DataView(r);if(r.byteLength<36||v.getUint32(0,true
 /* ---- the game's own moving parts, from ship-motion. From /api/telemetry/motion, it belongs to the same ship's mesh.
    Those models have 15 bit steps and keep the ship's own frame. Without MOTION a ship is one still piece */
 const MO={},KD={gear:'gear',wings:'wings',door:'doors',vtol:'vtol'};
+/* what drives a clip on ship k. Weapons that fold: guns, and missile racks and doors. The Stingray's missiles float free of
+   theirs, the MPUV's arms hold no guns, bomb bays send no mode: they stay shut */
+function driveOf(c,k){if(c.kind!=='weapon')return c.label==='docking_collar'?null:KD[c.kind]||null;if(/^argo_mpuv/i.test(k)||/bomb/.test(c.label))return null;if(/^(gun|weapon|cannon)/.test(c.label))return'guns';return/^krig_s65/i.test(k)?null:'msl'}
 function fine(k){const m=MESHES[k],M=MO[k];if(!m||!M||m.mo)return;m.mo=M;const p=m.pp,q=m.S,lo=[9e9,9e9,9e9],hi=[-9e9,-9e9,-9e9];const box=(P,J)=>{for(let i=P.v[0];i<P.v[0]+P.v[1];i++){const v=[0,1,2].map(a=>p[i*3+a]*q[a]+m.O[a]),w=J?M4.pt(J,v):v;for(let a=0;a<3;a++){lo[a]=Math.min(lo[a],w[a]);hi[a]=Math.max(hi[a],w[a])}}};
- M.parts.filter(P=>P.joint<0).forEach(P=>box(P));m.W=hi[0]-lo[0];m.H=2*Math.max(-lo[1],hi[1]);m.L=hi[2]-lo[2];/* how far the feet reach down: the ship stands on them */m.dur={};M.clips.forEach(c=>{const d=KD[c.kind];if(d)m.dur[d]=Math.max(m.dur[d]||0,c.sec)});const J=shipPose(M,M.clips.map(c=>c.kind==='gear'?1:0));M.parts.forEach(P=>{const c=P.joint>=0&&clipOf(M,P.joint);if(c&&c.kind==='gear')box(P,J.subarray(P.joint*16,P.joint*16+16))});m.foot=-lo[1];
+ M.parts.filter(P=>P.joint<0).forEach(P=>box(P));m.W=hi[0]-lo[0];m.H=2*Math.max(-lo[1],hi[1]);m.L=hi[2]-lo[2];/* how far the feet reach down: the ship stands on them */m.dur={};m.drv=M.clips.map(c=>driveOf(c,k));M.clips.forEach((c,i)=>{const d=m.drv[i];if(d)m.dur[d]=Math.max(m.dur[d]||0,c.sec)});const J=shipPose(M,M.clips.map(c=>c.kind==='gear'?1:0));M.parts.forEach(P=>{const c=P.joint>=0&&clipOf(M,P.joint);if(c&&c.kind==='gear')box(P,J.subarray(P.joint*16,P.joint*16+16))});m.foot=-lo[1];
  /* wings out: the Corsair's are uneven. The ship moves half of that to the side, then everything has to fit into the dome */const Jw=shipPose(M,M.clips.map(c=>c.kind==='wings'?1:0)),pt=[];let a=lo[0],b=hi[0];M.parts.forEach(P=>{const c=P.joint>=0&&clipOf(M,P.joint);if(!c||c.kind!=='wings')return;const Q=Jw.subarray(P.joint*16,P.joint*16+16);for(let i=P.v[0];i<P.v[0]+P.v[1];i+=3){const w=M4.pt(Q,[0,1,2].map(k=>p[i*3+k]*q[k]+m.O[k]));a=Math.min(a,w[0]);b=Math.max(b,w[0]);pt.push(w)}});m.W=Math.max(m.W,b-a);m.ox=-(a+b)/4;m.rad=0;for(const w of pt)m.rad=Math.max(m.rad,Math.hypot(w[0]+m.ox,w[2]));wake=3}
 const clipOf=(M,j)=>{while(j>=0){if(M.joints[j].clip!=null)return M.clips[M.joints[j].clip];j=M.joints[j].parent}return null};
 /* every joint of the ship for the state on screen. Canopy, ladder and docking collar are not sent, they stay shut */
-function joints(m){return m.jm=shipPose(m.mo,m.mo.clips.map(c=>c.label==='docking_collar'||!KD[c.kind]?0:A.mv[KD[c.kind]]||0),m.jm)}
+function joints(m){return m.jm=shipPose(m.mo,m.mo.clips.map((c,i)=>m.drv[i]?A.mv[m.drv[i]]||0:0),m.jm)}
 /* a model may take seconds the first time or answer 503 while the PC is offline: asked again after 3, 6, 12, 24, then every 60 s. The outline stands until then */
 const wait1=(k,ms,f)=>{clearTimeout(WAIT[k]);WAIT[k]=setTimeout(f,ms)};
 async function ask(p){try{const r=await fetch(api(p),{credentials:'same-origin'});if(r.ok)return{r};if(r.status===404||r.status===400)return{none:true};return{again:+r.headers.get('Retry-After')||0}}catch(e){return{again:0}}}
@@ -280,7 +283,7 @@ async function load(k,n){if(!k||MESHES[k]||BAD[k]||LD[k])return;LD[k]=1;n=n||0;c
 function setShip(k,info){if(info)INFO[k]=info;if(S.ship===k&&A.k===k)return;S.ship=k;S.fail={};A.boot=0;A.k=k;A.fx={};A.fix={};A.mv={};load(k);wake=3}
 /* the models of the parts, only once one of them failed */
 function loadParts(k){const c=inf(k).c;for(const g in c)if(c[g].m)load(c[g].m)}
-const DRV={gear:1.2,wings:1.5,doors:1.0,vtol:1.2},eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+const DRV={gear:1.2,wings:1.5,doors:1.0,vtol:1.2,guns:2,msl:1.5},eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 /* height of the hull over a point, for the turret mark */
 function topAt(m,x,z){const k=x+','+z;m.tc=m.tc||{};if(m.tc[k]!=null)return m.tc[k];let y=-1e9;for(let i=0;i<m.pp.length;i+=3){const a=m.pp[i]*m.S[0]+m.O[0]-x,b=m.pp[i+2]*m.S[2]+m.O[2]-z;if(a*a+b*b<2.2)y=Math.max(y,m.pp[i+1]*m.S[1]+m.O[1])}return m.tc[k]=y<-1e8?m.H*.2:y}
 /* ---- acting on it ---- */
