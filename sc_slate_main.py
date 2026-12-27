@@ -284,7 +284,28 @@ function m3Fresh(was, now) { return now.some(x => !was.includes(x)); }
 /* 12 bit steps over all pieces, the body part in the top 4 bits of x as in the files */
 function figMerge(ms){const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];let nv=0,ni=0;const P=ms.map(m=>{const o=new Float32Array(m.nv*3),q=m.q;for(let i=0;i<m.nv;i++)for(let a=0;a<3;a++){const r=m.pos[i*3+a],v=(a?r:r&4095)*q[a]+q[a+3];o[i*3+a]=v;if(v<lo[a])lo[a]=v;if(v>hi[a])hi[a]=v}nv+=m.nv;ni+=m.idx.length;return o});if(!nv)return null;const s=lo.map((v,a)=>Math.max(1e-6,(hi[a]-v)/4095)),pos=new Uint16Array(nv*3),idx=nv>65535?new Uint32Array(ni):new Uint16Array(ni),cen=[];let b=0,c=0;
  ms.forEach((m,j)=>{for(let i=0;i<m.nv;i++){for(let a=0;a<3;a++)pos[(b+i)*3+a]=Math.round((P[j][i*3+a]-lo[a])/s[a]);pos[(b+i)*3]|=m.pos[i*3]&61440}for(let i=0;i<m.idx.length;i++)idx[c+i]=m.idx[i]+b;b+=m.nv;c+=m.idx.length;m.cen.forEach((x,p)=>{if(x&&p<6)cen[p]=x})});for(let p=0;p<6;p++)cen[p]=cen[p]||null;return{pos,idx,nv,q:[...s,...lo],cen}}
-if(typeof module!=='undefined')module.exports={m3Sides,m3Out,m3Fresh,figMerge};
+/* the heart line. E: t seconds, s the stretches of one rate [from, beats by then, beats a second]. A new rate only counts from now on,
+   what is drawn already stays as it was */
+function ecgStep(E, dt, hr) {
+  E.t += dt;
+  const r = (hr || 60) / 60, L = E.s, q = L[L.length - 1];
+  if (!q || q[2] !== r) L.push([E.t, q ? q[1] + (E.t - q[0]) * q[2] : 0, r]);
+  while (L.length > 1 && L[1][0] < E.t - 5) L.shift();
+}
+function ecgWave(p) { p = ((p % 1) + 1) % 1; const b = (c, s, a) => a * Math.exp(-(((p - c) / s) ** 2)); return b(.18, .028, .14) - b(.27, .010, .16) + b(.295, .012, 1) - b(.325, .013, .30) + b(.50, .045, .24); }
+/* [x, height] over w pixels, 4 seconds. Fine steps through the spike, or its height flickers as it moves */
+function ecgLine(E, w) {
+  const O = [], L = E.s;
+  for (let x = 0, i = 0; ;) {
+    const t = E.t - (w - x) / w * 4;
+    while (i < L.length - 1 && L[i + 1][0] <= t) i++;
+    const q = L[i], p = q[1] + (t - q[0]) * q[2], f = ((p % 1) + 1) % 1;
+    O.push([x, ecgWave(p)]);
+    if (x >= w) return O;
+    x = Math.min(w, x + (f > .22 && f < .38 ? Math.min(1.2, .004 * w / 4 / q[2]) : 1.2));
+  }
+}
+if(typeof module!=='undefined')module.exports={m3Sides,m3Out,m3Fresh,figMerge,ecgStep,ecgWave,ecgLine};
 """
 
 MAIN_JS = r"""
@@ -435,9 +456,9 @@ function footView(){column('foot');const V=VIT(),L=LIVESET(),C=gearSlots(),X=sui
  drawHz(Q('#hz canvas'),MODEL,{scale:SCALE_,mode:'suit',hd:0,suit:{t,r:R.tmin==null?null:[R.tmin,R.tmax],T:T3,rad:rt,R:[rl==='bad'?'r':rl==='warn'?'a':'',!(rt>0)?'NONE':rl==='bad'?rt>sc&&lf!=null?lf===0?'SUIT LIMIT REACHED':'SUIT FILLS IN '+mmss(lf):'HELMET REQUIRED':rl==='warn'?'CLOSE TO THE LIMIT':sc?'SUIT CLEARS IT':'SUIT RATING UNKNOWN'],rate:R.rad,clr:sc,eva:seat==='eva',crew:!!MODEL.env.cabin}});
  const Bf=(i,l,v,k)=>{const x=(K2.lv||{})[k]||0;return`<div class="fu"><i>${ic(i)}${l}</i><div class="bar cells ${LC[x]}"><i style="width:${isNaN(v)?0:v}%"></i><s class="e" style="width:15%"></s><s class="c" style="left:15%;width:15%"></s></div><b class="${LC[x]}">${isNaN(v)?'—':v+'%'}</b></div>`},o2l=(K2.lv||{}).o2?k2Eta(k2Left(V.o2,k2Rate(K2.S,'o2',20))):null;
  put(Q('#youf'),`<h3><em>${ic('v-food')}SUPPLIES</em>${o2l?`<span class="a">O₂ ${o2l}</span>`:`<span class="wal"><em>${ic('i-pay')}aUEC</em>${MODEL.wallet==null?'—':k2fmt(MODEL.wallet)}</span>`}</h3>${Bf('v-food','FOOD',V.food,'food')}${Bf('v-water','WATER',V.water,'water')}${Bf('v-o2','O₂',V.o2,'o2')}`)}
-let ECT=0,ECP=0;
-function ecg(now){const c=Q('#ecg');if(!c||!c.clientWidth||now-ECT<33)return;const dt=Math.min(.1,(now-ECT)/1000);ECT=now;const w=c.clientWidth,h=c.clientHeight,d=Math.min(3,(devicePixelRatio||1)*SCALE_),W=Math.round(w*d),H=Math.round(h*d);if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d'),hr=hrNow,dead=S.life==='dead'||hr==null,r=(hr||60)/60;ECP+=dt*r;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.strokeStyle='#20262c';g.lineWidth=1;for(let x=w%20;x<w;x+=20){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}
- const wv=p=>{p=((p%1)+1)%1;const b=(c0,s,a)=>a*Math.exp(-(((p-c0)/s)**2));return b(.18,.028,.14)-b(.27,.010,.16)+b(.295,.012,1)-b(.325,.013,.30)+b(.50,.045,.24)};g.strokeStyle=dead?'#7a8189':S.life==='down'||hr>=170?'#ff4d5c':hr>=140?'#ffb347':'#e6ebf0';g.lineWidth=1.8;g.lineJoin='round';g.beginPath();for(let x=0;x<=w;x+=1.2){const y=h*.72-(dead?0:wv(ECP-(w-x)/w*4*r))*h*.62;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();if(!dead){g.fillStyle='#fff';g.beginPath();g.arc(w-2,h*.72-wv(ECP)*h*.62,2.4,0,7);g.fill()}}
+let ECT=0;const ECG={t:0,s:[]};
+function ecg(now){const c=Q('#ecg');if(!c||!c.clientWidth||now-ECT<30)return;const dt=Math.min(.1,(now-ECT)/1000);ECT=now;const w=c.clientWidth,h=c.clientHeight,d=Math.min(3,(devicePixelRatio||1)*SCALE_),W=Math.round(w*d),H=Math.round(h*d);if(c.width!==W||c.height!==H){c.width=W;c.height=H}const g=c.getContext('2d'),hr=hrNow,dead=S.life==='dead'||hr==null;ecgStep(ECG,dt,hr);g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.strokeStyle='#20262c';g.lineWidth=1;for(let x=w%20;x<w;x+=20){g.beginPath();g.moveTo(x,0);g.lineTo(x,h);g.stroke()}
+ const P=dead?[[0,0],[w,0]]:ecgLine(ECG,w);g.strokeStyle=dead?'#7a8189':S.life==='down'||hr>=170?'#ff4d5c':hr>=140?'#ffb347':'#e6ebf0';g.lineWidth=1.8;g.lineJoin='round';g.beginPath();for(const[x,y]of P)g.lineTo(x,h*.72-y*h*.62);g.stroke();if(!dead){g.fillStyle='#fff';g.beginPath();g.arc(w-2,h*.72-P[P.length-1][1]*h*.62,2.4,0,7);g.fill()}}
 /* ---------- maps ---------- */
 const unit=v=>{const r=Math.hypot(...v)||1;return v.map(x=>x/r)},dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],BKIND={planet:'Planet',moon:'Moon',gate:'Gateway',station:'Station',lstation:'Station',star:'Star'};
 /* the places of a planet or moon come when its map is opened */

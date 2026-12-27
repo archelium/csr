@@ -1,5 +1,6 @@
 """The 5.0 blueprint catalogue built from the game files must not be swapped back for the
 wiki API's older 4.10 data, by the weekly refresh or by a stale copy in the data folder."""
+import importlib.util
 import io
 import json
 import os
@@ -18,6 +19,36 @@ GAME = {"version": "5.0.205-LIVE.13468618", "fetched": "2026-12-22", "source": "
 API_410 = {"data": [{"key": "BP_CRAFT_x", "output_name": "Old Thing", "output_class": "old_thing",
                      "game_version": "4.10.3-LIVE.13165946", "category_uuid": "11112222"}],
            "meta": {"last_page": 1}}
+
+
+def tool():
+    spec = importlib.util.spec_from_file_location("bcg", os.path.join(os.path.dirname(sc_stats.__file__), "tools", "build_catalogs_game.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class StarStringsTests(unittest.TestCase):
+    TEXT = ("\ufeffPlain_Title=Nothing here\n"
+            "Shubin_Desc=Dig.\\n<EM4>Multiple Blueprint Pools</EM4>\\n<EM4>Pool 1</EM4>\\n- Venture Arms\\n- SnowBlind (Cooler)\\n\\n<EM4>Debug Name(s):</EM4> Shubin_Dig\n"
+            "Shared_Desc=Go.\\n<EM4>Potential Blueprints</EM4>\\n- Karna Rifle\\n\\n<EM4>Debug Name(s):</EM4> Job_A, Job_B\n"
+            "Pays_Desc=Rep only.\\n- a list\\n<EM4>Debug Name(s):</EM4> Job_C\n")
+
+    def setUp(self):
+        self.t = tool()
+        with tempfile.NamedTemporaryFile("w", suffix=".ini", delete=False, encoding="utf-8") as fh:
+            fh.write(self.TEXT)
+        self.addCleanup(os.remove, fh.name)
+        self.texts = self.t.starstrings(fh.name)
+
+    def test_texts(self):
+        self.assertEqual(self.texts, [(["Shubin_Dig"], ["Venture Arms", "SnowBlind (Cooler)"]), (["Job_A", "Job_B"], ["Karna Rifle"])])
+
+    def test_only_a_text_of_one_contract_adds(self):
+        rows = [["Shubin_Dig", "Dig"], ["Job_A", "A"], ["Job_B", "B"]]
+        bp = [{"n": "Venture Arms", "u": [], "m": 0}, {"n": "SnowBlind", "u": [["Shubin_Dig", 1.0, "Dig"]], "m": 1}, {"n": "Karna Rifle", "u": [["Job_A", 1.0, "A"]], "m": 1}]
+        self.assertEqual(self.t.add_missing(rows, bp, self.texts), 1)
+        self.assertEqual([b["u"] for b in bp], [[["Shubin_Dig", 1.0, "Dig"]], [["Shubin_Dig", 1.0, "Dig"]], [["Job_A", 1.0, "A"]]])
 
 
 class BlueprintGameTests(unittest.TestCase):

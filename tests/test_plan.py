@@ -448,6 +448,15 @@ class Blueprints(unittest.TestCase):
     def test_chance(self):
         self.assertEqual(self.next(["g"])["runs"], 4)
 
+    def test_a_contract_switched_off_comes_last(self):
+        off = con("Acme_Off", "Acme", 0, [["Acme", 5000]]) + [{"nr": 1}]
+        rows, stock = ROWS + [off], [bp("x", ("Acme_Off", 1.0)), bp("y", ("Acme_Off", 1.0), ("Acme_Hard", 1.0)), bp("z", ("Acme_Hard", 1.0))]
+        got = P.blueprint_paths(None, stock, rows, FACTIONS, {"Acme": 0})
+        self.assertEqual({k: (p["id"], p["off"]) for k, p in got.items()}, {"x": ("Acme_Off", True), "y": ("Acme_Hard", False), "z": ("Acme_Hard", False)})
+        self.assertEqual(P.next_blueprint(["x", "z"], stock, rows, FACTIONS, {"Acme": 0})["key"], "z")
+        self.assertNotIn("Acme_Off", [c["id"] for c in P.rep_runs("Acme", rows, FACTIONS, {"Acme": 0})["contracts"]])
+        self.assertEqual(P.standings(stock, rows, FACTIONS)["Acme"], P.standings([bp("y", ("Acme_Hard", 1.0)), bp("z", ("Acme_Hard", 1.0))], ROWS, FACTIONS)["Acme"][:1] + [["Pro", 1000, 2, ["y", "z"]]] + [["Expert", 3000, 0, []]])
+
     def test_nothing_to_suggest(self):
         self.assertIsNone(self.next([]))
         self.assertIsNone(self.next(["a"], owned=("a",)))
