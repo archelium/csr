@@ -142,6 +142,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [2.0.0-beta.31] — 2026-12-28
 
+### Changed
+- **Blueprint sources checked against StarStrings** by MrKraken, all of its 392 contract texts match. 29 more blueprints have a source,
+  from contracts that are switched off right now. They say **Not in Game Now** and are never your next step.
+
 ### Fixed
 - **The heart line jumped** about once a second and its spikes flickered. Drawn beats stay as they are now.
 - **Your position jumped away from a planet for a moment** when the screen reader dropped digits from a number.

@@ -3,19 +3,22 @@ BlueprintIndex and MissionIndex keep. The SC-Wiki API is behind the game after a
 
   py -3 tools/build_catalogs_game.py --dcb D:/SC-Extract/dcb
       --loc D:/SC-Extract/loc/Data/Localization/english/global.ini --version 5.0.205-LIVE.13468618
-      [--check scmdb.json]
+      [--check scmdb.json] [--starstrings contracts.ini]
 
 --version is the build the records were unpacked from. --check compares with a merged-*.json of
 scmdb.net and prints every kind of difference, nothing of it goes into the lists.
+--starstrings is src/For_Tool_Creators/contracts.ini of github.com/MrKraken/StarStrings. Where its blueprints differ, it wins:
+a contract that is switched off in the game but has blueprints there stays, marked "nr", and a text that only one
+contract uses adds the blueprints missing here.
 
 Blueprints: k record name, c output class, n name, g category, d default, u [[contract, chance, title]], m len(u).
 Missions: [debug, title, faction, rank index, standing, its rep, rep given, [[faction, rep]...], blueprints?,
-[systems], wiki url, {"also": [[faction, standing, rep]...], "once": 1, "min": minutes}].
+[systems], wiki url, {"also": [[faction, standing, rep]...], "once": 1, "min": minutes, "nr": 1 not released}].
 A faction can keep several tracks (Covalex: Hauling and Standing), each with its own steps. The one most contracts
 use goes by the faction's name, the others are "Covalex (Standing)". Affinity is a hidden value, it is left out.
 "also" are further standings the contract asks for, in 5.0 mostly the guild's.
 Older contracts (ContractLegacy) only name a mission broker entry, standing, rep, title and place are in there.
-Contracts marked notForRelease or workInProgress, or with a handler or template marked so, are left out.
+Contracts marked notForRelease or workInProgress, or with a handler or template marked so, are left out, see --starstrings.
 Developer tool, not part of the app."""
 import argparse
 import collections
@@ -163,13 +166,32 @@ class Game:
                         yield h, c
 
 
-def missions(g, urls):
+def plain(s):
+    """A blueprint's name without the "(Cooler)" StarStrings adds, letters and digits only."""
+    return re.sub(r"[^a-z0-9]", "", s.lower().replace("\xa0", " "))
+
+
+def starstrings(path):
+    """[([contracts of one text], [blueprint names])]"""
+    out = []
+    for line in read(path).lstrip("\ufeff").splitlines():
+        text, sep, names = line.partition("=")[2].partition("Debug Name(s):</EM4>")
+        at = text.find("Blueprint")
+        if sep and at >= 0:
+            who = [x.strip() for x in re.split(r"\\n|,|</?EM\d>|\s-\s", names)]
+            out.append(([x for x in who if re.fullmatch(r"[\w\-./ ]{4,}", x)], [x.strip() for x in re.findall(r"\\n- ([^\\]+)", text[at:])]))
+    return [x for x in out if x[0] and x[1]]
+
+
+def missions(g, urls, keep=()):
+    """keep: contracts in lower case that stay although they are switched off"""
     rows, seen, uses, left_out, unlock = [], set(), {}, 0, {}
     index = {}
     for h, c in g.contracts():
         name = c.get("debugName")
         br = g.brokers.get(c.get("missionBrokerEntry"))
-        if off(h) or off(c) or off(br) or off(g.templates.get(c.get("template"))):
+        dark = off(h) or off(c) or off(br) or off(g.templates.get(c.get("template")))
+        if dark and (name.lower() not in keep or not any(True for _ in c.iter("BlueprintRewards"))):
             left_out += 1
             continue
         fac_ref = h.get("factionReputation")
@@ -226,7 +248,7 @@ def missions(g, urls):
             elif need > 0 and [who, nm, need] not in also and not (main and who == fac and need <= main[2]):
                 also.append([who, nm, need])
         rank, nm, need = main or (None, "", 0)
-        x = {}
+        x = {"nr": 1} if dark else {}
         if also:
             x["also"] = also
         if c.get("onceOnly") == "1" or any(a.get("onceOnly") == "1" for a in ([base] if base is not None else [])):
@@ -284,6 +306,24 @@ def blueprints(g, unlock):
     return sorted(rows, key=lambda r: r["k"].lower())
 
 
+def add_missing(rows, bp, texts):
+    """Blueprints a text of a single contract names and the game files don't. How many were added."""
+    by, titles, n = {}, {r[0].lower(): (r[0], r[1]) for r in rows}, 0
+    for r in bp:
+        by.setdefault(plain(r["n"]), r)
+    for who, names in texts:
+        if len(who) != 1 or who[0].lower() not in titles:
+            continue
+        name, title = titles[who[0].lower()]
+        for x in names:
+            r = by.get(plain(x)) or by.get(plain(re.sub(r"\s*\([^()]*\)$", "", x)))
+            if r and name not in [u[0] for u in r["u"]]:
+                r["u"] = sorted(r["u"] + [[name, 1.0, title]])
+                r["m"] = len(r["u"])
+                n += 1
+    return n
+
+
 def check(path, g, index):
     d = json.load(open(path, encoding="utf-8"))
     A, n, ex = d["contracts"] + d["legacyContracts"], collections.Counter(), {}
@@ -323,17 +363,20 @@ def main():
     for x in ("--dcb", "--loc", "--version"):
         ap.add_argument(x, required=True)
     ap.add_argument("--check")
+    ap.add_argument("--starstrings")
     ap.add_argument("--dry", action="store_true", help="only compare")
     a = ap.parse_args()
     g = Game(a.dcb, a.loc)
     dst = os.path.join(HERE, "sc_missions.json")
     urls = {r[0].lower(): r[10] for r in json.load(open(dst, encoding="utf-8"))["rows"] if r[10]}
-    rows, facs, unlock, index, left_out = missions(g, urls)
+    texts = starstrings(a.starstrings) if a.starstrings else []
+    rows, facs, unlock, index, left_out = missions(g, urls, {x.lower() for who, _ in texts for x in who})
     if a.check:
         check(a.check, g, index)
     if a.dry:
         return print(len(rows), left_out, len(facs))
     bp = blueprints(g, unlock)
+    print(add_missing(rows, bp, texts), "blueprints added by StarStrings,", sum(1 for r in rows if r[11].get("nr")), "contracts kept")
     head = {"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files"}
     for name, body in (("sc_missions.json", {**head, "rows": rows, "factions": facs}), ("sc_blueprints.json", {**head, "rows": bp})):
         with open(os.path.join(HERE, name), "w", encoding="utf-8", newline="\n") as fh:

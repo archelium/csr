@@ -474,7 +474,7 @@ def counted_rep(done, rows, match):
 
 
 def more(row):
-    """What the lists from the game files add to a row: {"also", "once", "min"}."""
+    """What the lists from the game files add to a row: {"also", "once", "min", "nr"}. nr: switched off in the game."""
     return (row[MORE] if len(row) > MORE else None) or {}
 
 
@@ -483,7 +483,7 @@ def listed(row):
     once. A row from the wiki also needs a system there, the game files don't name one for every contract."""
     if not title_of(row) or more(row).get("once") or _ONCE.search(row[DBG] or ""):
         return False
-    return bool(row[SYS]) or len(row) > MORE
+    return (bool(row[SYS]) or len(row) > MORE) and not more(row).get("nr")
 
 
 def times_done(done, rows, match):
@@ -823,7 +823,9 @@ def blueprint_paths(keys, bp_rows, rows, factions, counted, own=None, owned=(), 
         best = None
         for dbg, chance, *_ in b.get("u") or []:
             i = index.get((dbg or "").lower())
-            if i is None or not chance or not listed(rows[i]):
+            # one that is switched off in the game only when nothing else gives it
+            off = i is not None and more(rows[i]).get("nr")
+            if i is None or not chance or not (off and title_of(rows[i]) or listed(rows[i])):
                 continue
             if i not in need:
                 need[i] = rep_need(i)
@@ -836,9 +838,9 @@ def blueprint_paths(keys, bp_rows, rows, factions, counted, own=None, owned=(), 
             p = {"key": b["k"], "name": b["n"], "row": i, "id": r[DBG], "title": r[TITLE], "giver": r[GIVER] or None,
                  "systems": list(r[SYS]), "open": not gap, "gap": gap, "faction": fac, "rep_runs": rep,
                  "pool": len(pool), "missing": missing, "chance": chance, "pool_runs": avg, "runs": rep + avg,
-                 "runs_most": rep + math.ceil(missing / chance)}
-            if best is None or (p["runs"], p["rep_runs"], p["title"], p["id"]) < \
-                    (best["runs"], best["rep_runs"], best["title"], best["id"]):
+                 "runs_most": rep + math.ceil(missing / chance), "off": bool(off)}
+            if best is None or (p["off"], p["runs"], p["rep_runs"], p["title"], p["id"]) < \
+                    (best["off"], best["runs"], best["rep_runs"], best["title"], best["id"]):
                 best = p
         if best:
             best["reason"] = (f"Open now, {best['missing']} of {best['pool']} still missing" if best["open"] else
@@ -883,7 +885,7 @@ def next_blueprint(tracked, bp_rows, rows, factions, counted, own=None, owned=()
     paths = blueprint_paths([k for k in tracked or () if k not in owned], bp_rows, rows, factions, counted, own, owned)
     for key in tracked or ():
         p = paths.get(key)
-        if p and (best is None or p["runs"] < best["runs"]):
+        if p and (best is None or (p["off"], p["runs"]) < (best["off"], best["runs"])):
             best = p
     return best
 
