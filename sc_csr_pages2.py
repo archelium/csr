@@ -305,7 +305,7 @@ function p2FlightShips(v){
     `</div>${secBox('Roles Flown','Sessions',p2Bars((v.ship_role||[]).map(([n,c])=>({n,v:c})),{w:'14rem'}).replace('p2-bars','p2-bars p2-tall'))}</div>`;
 }
 function p2FlightTravel(v){
-  const P=v.places, R=P?P.rows:[], known=v.qt_known!==false, per=(a,b)=>b>0?(a/b).toFixed(1):'0', party=v.party||{}, hud=v.hud_known, na='Logged From 4.5';
+  const P=v.places, R=P?P.rows:[], known=v.qt_known!==false&&v.qt!=null, per=(a,b)=>b>0?(a/b).toFixed(1):'0', party=v.party||{}, hud=v.hud_known, na='Logged From 4.5';
   const photo=r=>`<div class="p2-photo" style="height:10.5rem">${picHtml('place',p2PlaceKey(r[0]),{sil:'place',now:1})}<p><b class="s-cutoff">${esc(r[0])}</b><span>${p2Sess(r[3])}</span></p></div>`;
   const kp=p2Kp([[known?v.qt:null,'Quantum Jumps',known?`${per(v.qt,v.sessions)} per Session, ${per(v.qt,v.hours)} per Hour`:'Logged From 4.4'],P&&[P.n,'Places Seen',`Home Base ${esc(P.home)}`],[hud?v.hangars||0:null,'Hangars Requested',hud?'':na],[hud?v.lz_visits||0:null,'Landing Zone Visits',hud?'':na],[hud?v.crew_jumps_total||0:null,'Jumps as Crew',hud?'':na],[hud?p2Hours(party.hours||0):null,'In a Party',party.hours?`${plural(party.accepts,'Invite')}, ${p2Sess(party.sessions)}`:''],[hud?v.crimestat||0:null,'CrimeStat Rises',hud?'':na]],'plate wide sm');
   const jur=(v.juris||[]).map(([n,s,e])=>({n,v:s,d:`${fmt(s)} <small>${fmt(e)}</small>`,p:coinHtml(/^Klescher/.test(n)?'Klescher Rehabilitation Facilities':n)}));

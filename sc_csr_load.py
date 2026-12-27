@@ -19,7 +19,7 @@ TERMINAL_HTML = r"""
 #csrTerm .ct-n b{display:block;font-size:1.35rem;font-weight:var(--w-strong);font-variant-numeric:tabular-nums;line-height:1.2}#csrTerm .ct-n span{color:var(--lb);font-size:.86rem}
 #csrTerm .ct-f{height:7.2rem;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:.6rem .9rem;border-radius:.3rem;background:var(--wellbg);box-shadow:var(--well);font-size:.9rem;line-height:1.6;color:var(--lb)}
 #csrTerm .ct-f div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}#csrTerm .ct-f div:last-child{color:var(--tx)}#csrTerm .ct-f b{font-weight:var(--w-strong)}
-#csrTerm .ct-e{display:none;align-items:center;gap:1rem;color:var(--bad)}#csrTerm .ct-e .s-btn{margin-left:auto}#csrTerm.failed .ct-e{display:flex}#csrTerm.failed .ct-p{color:var(--bad)}
+#csrTerm .ct-e{display:flex;visibility:hidden;align-items:center;gap:1rem;color:var(--bad)}#csrTerm .ct-e .s-btn{margin-left:auto}#csrTerm.failed .ct-e{visibility:visible}#csrTerm.failed .ct-p{color:var(--bad)}
 </style>
 <div id="csrTerm" role="dialog" aria-label="Progress"><div class="ct">
   <div class="ct-h">""" + sc_csr_steel.LOGO + r"""<div><b id="ctPhase">Starting</b><span>Citizen Service Record __CSR_VERSION__</span></div><div class="ct-p" id="ctPct">0 %</div></div>

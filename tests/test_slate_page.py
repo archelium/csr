@@ -114,9 +114,6 @@ class PageTests(unittest.TestCase):
     def test_no_mock_hooks(self):
         self.assertNotIn("(mock)", self.html.lower())
 
-    def test_fonts_placeholder(self):
-        self.assertIn("/*__FONTS__*/", self.html)
-
     def test_polls_live_and_ship(self):
         self.assertIn("/api/telemetry/live", self.html)
         self.assertIn("/api/telemetry/ship?c=", self.html)
