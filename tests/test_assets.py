@@ -65,6 +65,8 @@ class AssetTests(unittest.TestCase):
                                            "RSI_Constellation", "clda_env_armor_heavy_arms_01_01_02", "comp_powr_x_y_z", None)]
         self.assertEqual(got, [0, 0, None, None, None, None, None])
         self.assertIsNone(s.find("item-480", "rsi_x_y"))
+        self.m["items"]["mesh"]["rsi_constellation_aquila_gs"] = 3
+        self.assertEqual(self.new().find("mesh", "RSI_Constellation_Aquila"), 3)
 
     def test_the_signed_address_is_kept_for_a_while(self):
         self.s.get("mesh", "x")
