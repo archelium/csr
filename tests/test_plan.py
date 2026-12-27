@@ -4,14 +4,12 @@ import math
 import os
 import random
 import sys
-import tempfile
 import unittest
 from datetime import datetime
 from unittest import mock
 
 import sc_livelog
 import sc_plan as P
-import sc_stats
 
 R = 1000.0
 MID = "00000000-0000-4000-8000-00000000000%d"

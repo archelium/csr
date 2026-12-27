@@ -63,6 +63,7 @@ import sc_livelog
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
+import sc_assets
 import sc_slate_meshes
 import sc_screen
 import sc_ship_log
@@ -795,7 +796,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(b)))
-        self.send_header("Cache-Control", "no-store")
+        if "Cache-Control" not in (extra or {}):
+            self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -828,7 +830,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, sc_slate_icon.ICON, "image/png")
             return
         if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
-                        "/api/telemetry/mesh", "/api/telemetry/sound"):
+                        "/api/telemetry/sound", *ASSET_PATHS):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -845,12 +847,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             blob = sc_sound.cue_bytes(urllib.parse.parse_qs(parts.query).get("c", [None])[0], app_dir())
             self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
             return
-        if path == "/api/telemetry/mesh":
-            blob = tlm_mesh(self.path)
-            if blob is None:
-                self._send(404, "{}")
-            else:
-                self._send(200, blob, "application/octet-stream", extra={"Content-Encoding": "gzip"})
+        if path in ASSET_PATHS:
+            self._send(*asset_answer(self.path))
             return
         if path == "/api/telemetry/ship":
             body = tlm_api_get(self.path, None, None, None)
@@ -1466,10 +1464,45 @@ def serve_fast(handler, live, ok=lambda: True):
         slots.release()
 
 
-def tlm_mesh(path):
-    """Gzip blob for GET /api/telemetry/mesh?c=CLASS (Kestrel's hologram hull), or None."""
-    cls = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("c", [None])[0]
-    return sc_slate_meshes.mesh_gz(cls)
+ASSET_PATHS = ("/api/telemetry/mesh", "/api/telemetry/motion", "/api/pic")
+
+
+def asset_answer(path):
+    """(code, body, content type, headers) for a model, its moving parts or a picture. 404 when there is
+    none, 503 when it exists and can't be downloaded now."""
+    u = urllib.parse.urlsplit(path)
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+    keep = {"Cache-Control": "private, max-age=86400"}
+    try:
+        if u.path == "/api/pic":
+            b = sc_assets.get(f"{q.get('k')}-{q.get('s')}", q.get("c"))
+            if b:
+                return 200, b, "image/webp", keep
+        elif u.path == "/api/telemetry/motion":
+            b = sc_assets.get("motion", q.get("c"))
+            if b:
+                return 200, b, "application/json", {"Content-Encoding": "gzip"}
+        else:
+            b = sc_slate_meshes.mesh_gz(q.get("c"))
+            if b:
+                return 200, b, "application/octet-stream", {"Content-Encoding": "gzip"}
+    except sc_assets.Offline:
+        return 503, "{}", "application/json", {"Retry-After": str(sc_assets.REST_S)}
+    return 404, "{}", "application/json", None
+
+
+def models_on():
+    return load_config().get("models") is not False
+
+
+def models_switch(on):
+    with _CONFIG_LOCK:
+        cfg = load_config()
+        cfg.pop("models", None)
+        if not on:
+            cfg["models"] = False
+            sc_assets.store().cancel_all()
+        return save_config(cfg)
 
 
 def _json_safe(o):
@@ -1543,6 +1576,16 @@ def _cache_fetched(path):
         return ""
 
 
+def _cache_version(path):
+    """Game version of a catalogue, (5, 0, 205) from "version": "5.0.205-LIVE...", () if none."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            m = re.search(r'"version":\s*"([^"]*)"', fh.read(200))
+        return sc_names._game_ver(m.group(1)) if m else ()
+    except OSError:
+        return ()
+
+
 def cache_file(name):
     """A cache path in app_dir, seeded from the bundled copy — and RE-seeded when the
     bundled copy is newer. The old rule (copy only when missing) meant a 1.5.0 exe kept
@@ -1558,6 +1601,10 @@ def cache_file(name):
         if not replace and name.endswith(".json"):
             bundled = _cache_fetched(src)
             replace = bool(bundled) and bundled > _cache_fetched(dst)
+            # one for a newer game version always wins, one for an older never does
+            a, b = _cache_version(src), _cache_version(dst)
+            if a and b and a != b:
+                replace = a > b
         if replace:
             try:
                 import shutil
@@ -9284,7 +9331,8 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
 .pastehint{font-size:12px}
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
-#olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
+#olWhen,#mdlWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
+#mdlWhen{color:var(--dim);font-variant-numeric:tabular-nums}#mdlBar{margin-top:12px}#mdlBar .tlmchk{display:flex;gap:8px;align-items:center;margin-top:8px}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
@@ -9722,6 +9770,14 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
         <div id="olWhen"></div>
       </div>
       <button class="mbtn ghost" id="olBtn">Update Now</button>
+    </div>
+    <div class="onlinebar" id="mdlBar">
+      <div>
+        <div class="ol-s"><b>3D Models and Pictures.</b> Downloaded from GitHub the first time they're needed, then kept on this PC.</div>
+        <label class="tlmchk"><input type="checkbox" id="mdlOn"> <span>Download when needed</span></label>
+        <div id="mdlWhen"></div>
+      </div>
+      <button class="mbtn ghost" id="mdlBtn">Download All</button>
     </div>
   </section>
   <section class="set-p" id="set-telemetry" role="tabpanel" aria-labelledby="setTab-telemetry" hidden>
@@ -12685,6 +12741,21 @@ $('#olBtn').onclick=()=>{
     CSRTerm.fail('Lost contact with CSR.'); });
 };
 
+// ---- 3D models and pictures from GitHub ----
+let MDL=null, mdlT=0;
+function mdlShow(m){
+  if(m) MDL=m; if(!MDL||!$('#mdlBar')) return;
+  const mb=n=>fmt(Math.round(n/1e6))+' MB', full=MDL.have>=MDL.total, b=$('#mdlBtn');
+  $('#mdlBar').hidden=!MDL.total; $('#mdlOn').checked=MDL.on;
+  $('#mdlWhen').textContent=full?`All on this PC, ${mb(MDL.of)}`:`${mb(MDL.bytes)} of ${mb(MDL.of)} on this PC`+(MDL.error&&!MDL.running?'. No connection to GitHub, try again later.':'');
+  b.textContent=MDL.running?'Stop':'Download All'; b.disabled=full||(!MDL.on&&!MDL.running);
+  clearTimeout(mdlT); if(MDL.running&&$('#set-online').offsetParent) mdlT=setTimeout(mdlLoad,1000);
+}
+function mdlLoad(){ fetch('/api/models').then(r=>r.json()).then(mdlShow).catch(()=>{}); }
+function mdlPost(w){ fetch('/api/models/'+w,{method:'POST'}).then(r=>r.json()).then(r=>mdlShow(r.models)).catch(()=>{}); }
+$('#mdlBtn').onclick=()=>mdlPost(MDL&&MDL.running?'cancel':'all');
+$('#mdlOn').onchange=e=>mdlPost(e.target.checked?'on':'off');
+
 // ---- settings window ----
 // setOpen('telemetry') opens one section. Without a name it's Updates while one is waiting,
 // otherwise the section that was open last.
@@ -12701,7 +12772,7 @@ function setOpen(name){
   if(!SERVED){ modal('offlineModal',true); return; }
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
-  $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
+  $('#dmMsg').textContent=''; olWhen(); mdlLoad(); setShow(name||(waiting?'updates':setLast));
   modal('dataModal',true); tlmOpen(true); $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
@@ -13643,6 +13714,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     # and the page rebuild after a recording closes run on tlm_worker, never on the
     # recorder thread or a request thread.
     tlm_root = sc_tlm_stats.tlm_dir(app_dir())
+    sc_assets.setup(os.path.join(app_dir(), "models"), models_on)
     tlm_wake = threading.Event()
 
     def tlm_skip():
@@ -13716,7 +13788,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(b)))
-            self.send_header("Cache-Control", "no-store")
+            if "Cache-Control" not in (extra or {}):
+                self.send_header("Cache-Control", "no-store")
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -13778,12 +13851,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/telemetry/sound":
                 blob = sc_sound.cue_bytes(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [None])[0], app_dir())
                 self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
-            elif p == "/api/telemetry/mesh":
-                blob = tlm_mesh(self.path)
-                if blob is None:
-                    self._send(404, "{}")
-                else:
-                    self._send(200, blob, "application/octet-stream", extra={"Content-Encoding": "gzip"})
+            elif p in ASSET_PATHS:
+                self._send(*asset_answer(self.path))
+            elif p == "/api/models":
+                self._send(200, json.dumps(sc_assets.store().state()))
             elif p == "/api/telemetry/fast":
                 serve_fast(self, recorder.live)
             elif p in ("/api/telemetry/live", "/api/telemetry/status", "/api/telemetry/ship"):
@@ -14007,6 +14078,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # reply first, then bring the process down from a side thread so the
                 # browser actually receives the response
                 threading.Thread(target=_power_down, args=(False,), daemon=True).start()
+            elif p in ("/api/models/all", "/api/models/cancel", "/api/models/on", "/api/models/off"):
+                self._body()
+                st = sc_assets.store()
+                ok = {"all": st.start_all, "cancel": st.cancel_all, "on": lambda: models_switch(True),
+                      "off": lambda: models_switch(False)}[p.rsplit("/", 1)[1]]()
+                self._send(200, json.dumps({"ok": bool(ok), "models": st.state()}))
             elif p in ("/api/update/start", "/api/update/cancel", "/api/update/seen", "/api/update/check",
                        "/api/update/settings"):
                 u, what, ok = _UPDATER["u"], p.rsplit("/", 1)[1], False

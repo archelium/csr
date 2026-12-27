@@ -1,0 +1,133 @@
+"""Models and pictures from GitHub: ranges, checks, the folder on disk, being offline."""
+import hashlib
+import io
+import os
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_assets  # noqa: E402
+
+PIECES = [b"a" * 50, b"bb" * 40, b"c" * 7, b"d" * 90]
+
+
+class Answer(io.BytesIO):
+    def __init__(self, body, first, status=206):
+        super().__init__(body)
+        self.status, self.headers = status, {"Content-Range": f"bytes {first}-{first + len(body) - 1}/999"}
+
+    def geturl(self):
+        return "https://release-assets.githubusercontent.com/signed"
+
+
+class AssetTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.body, blobs = b"", []
+        for b in PIECES:
+            blobs.append(["ships", len(self.body), len(b), hashlib.sha256(b).hexdigest()])
+            self.body += b
+        self.m = {"tag": "models-1", "packs": {"ships": {"file": "ships-x.bin", "size": len(self.body)}},
+                  "items": {"mesh": {"drak_corsair": 0, "x": 1, "y": 2, "z": 3}}, "blobs": blobs}
+        self.calls, self.fail, self.t, self.on = [], None, 100.0, True
+        self.s = self.new()
+
+    def new(self):
+        return sc_assets.Store(self.m, self.tmp.name, self.open, lambda: self.on, lambda: self.t)
+
+    def open(self, url, headers=None, timeout=20):
+        a, b = map(int, headers["Range"][6:].split("-"))
+        self.calls.append((url, a, b))
+        if self.fail:
+            raise self.fail
+        return Answer(self.body[a:b + 1], a)
+
+    def test_first_time_only(self):
+        self.assertEqual(self.s.get("mesh", "DRAK_Corsair"), PIECES[0])
+        self.assertEqual(self.calls, [("https://github.com/archelium/csr/releases/download/models-1/ships-x.bin", 0, 49)])
+        self.assertEqual(self.new().get("mesh", "drak_corsair"), PIECES[0])
+        self.assertEqual(len(self.calls), 1)
+
+    def test_unknown_asks_nobody(self):
+        self.assertIsNone(self.s.get("mesh", "nope"))
+        self.assertIsNone(self.s.get("nope", "x"))
+        self.assertIsNone(self.s.get("mesh", None))
+        self.assertEqual(self.calls, [])
+
+    def test_the_signed_address_is_kept_for_a_while(self):
+        self.s.get("mesh", "x")
+        self.s.get("mesh", "y")
+        self.assertIn("signed", self.calls[1][0])
+        self.t += sc_assets.LINK_S + 1
+        self.s.get("mesh", "z")
+        self.assertIn("models-1", self.calls[2][0])
+
+    def test_wrong_content_is_never_kept(self):
+        self.body = self.body.replace(b"a", b"X")
+        with self.assertRaises(sc_assets.Offline):
+            self.s.get("mesh", "drak_corsair")
+        self.assertFalse(os.path.exists(self.s.path(0)))
+
+    def test_a_damaged_file_is_fetched_again(self):
+        self.s.get("mesh", "x")
+        with open(self.s.path(1), "wb") as fh:
+            fh.write(b"short")
+        self.assertEqual(self.s.get("mesh", "x"), PIECES[1])
+        self.assertEqual(len(self.calls), 2)
+
+    def test_offline_rests_then_tries_again(self):
+        self.fail = urllib.error.URLError("no net")
+        for _ in range(3):
+            with self.assertRaises(sc_assets.Offline):
+                self.s.get("mesh", "x")
+        self.assertEqual(len(self.calls), 1)
+        self.fail = None
+        self.t += sc_assets.REST_S + 1
+        self.assertEqual(self.s.get("mesh", "x"), PIECES[1])
+
+    def test_switched_off_uses_only_what_is_here(self):
+        self.s.get("mesh", "x")
+        self.on = False
+        self.assertEqual(self.s.get("mesh", "x"), PIECES[1])
+        with self.assertRaises(sc_assets.Offline):
+            self.s.get("mesh", "y")
+        self.assertFalse(self.s.start_all())
+        self.assertEqual(len(self.calls), 1)
+
+    def test_ten_pages_one_download(self):
+        gate, real = threading.Event(), self.open
+        s = sc_assets.Store(self.m, self.tmp.name, lambda *a, **k: (gate.wait(5), real(*a, **k))[1])
+        got = []
+        ts = [threading.Thread(target=lambda: got.append(s.get("mesh", "z"))) for _ in range(10)]
+        [t.start() for t in ts]
+        gate.set()
+        [t.join(10) for t in ts]
+        self.assertEqual(got, [PIECES[3]] * 10)
+        self.assertEqual(len(self.calls), 1)
+
+    def test_download_all_joins_neighbours(self):
+        self.s.get("mesh", "x")
+        self.assertEqual(self.s.runs(), [[0], [2, 3]])
+        self.calls.clear()
+        self.assertEqual(self.s.state()["have"], 1)
+        self.s._all()
+        self.assertEqual([c[1:] for c in self.calls], [(0, 49), (130, 226)])
+        st = self.s.state()
+        self.assertEqual((st["have"], st["total"], st["bytes"], st["of"], st["running"]), (4, 4, 227, 227, False))
+
+    def test_download_all_says_offline(self):
+        self.fail, self.s.stop.wait = urllib.error.URLError("no net"), lambda s=None: False
+        self.s._all()
+        self.assertEqual(self.s.state()["error"], "offline")
+
+    def test_the_updater_ignores_the_models_release(self):
+        import sc_update
+        self.assertIsNone(sc_update.version_key("models-1"))
+
+
+if __name__ == "__main__":
+    unittest.main()

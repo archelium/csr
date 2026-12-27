@@ -11,7 +11,7 @@ Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0
 4.10 logs and recordings still work. This rolls up the twenty-nine 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
-re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
+re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor and gun models are downloaded when needed.
 
 ### Added
 - **Kestrel K-7 Flight Slate.** A live screen for a tablet or phone beside your keyboard.
@@ -132,6 +132,19 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [Unreleased]
+
+### Changed
+- **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
+  **Settings > Online Data > Download All** gets everything at once, about 100 MB. The switch beside it turns downloads off.
+- **A shared contract is hard to miss now.** A soft chord, a voice saying "Contract shared", then the chord again. It ends when you accept.
+  Party invites have a sound and voice of their own.
+- **Missions and blueprints for 5.0.** 2,491 contracts and 1,709 blueprints, straight from the game files. Ranks use the new 5.0 steps,
+  Contractor needs 750 rep now instead of 2,200.
+
+### Fixed
+- **Hermes and 135c had the wrong 3D model.** The Hermes was only an engine, the 135c a 300i.
 
 ## [2.0.0-beta.29] — 2026-12-27
 

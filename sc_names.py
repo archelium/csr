@@ -443,6 +443,12 @@ class XparrowIcons:
         return {"base": self.BASE, "v": self.ver} if self.ok else None
 
 
+def _game_ver(v):
+    """(5, 0, 205) from "5.0.205-LIVE.13468618", () when unknown."""
+    m = re.match(r"(\d+(?:\.\d+)*)", v or "")
+    return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+
 class BlueprintIndex:
     """Every crafting blueprint in the game, from the SC-Wiki API's extraction of the
     game data (/api/v2/blueprints — 1,606 rows in 4.10). Kept by the OUTPUT item's class
@@ -499,6 +505,10 @@ class BlueprintIndex:
                                  "_l": b.get("link")})
                 last = d.get("meta", {}).get("last_page", 1)
                 page += 1
+            # a list built from newer game files (tools/build_catalogs_game.py) stays until the API catches up
+            if self.rows and _game_ver(self.version) > _game_ver(ver):
+                print(f"[sc_names] blueprint API is on {ver}, keeping {self.version}")
+                return
             # The list endpoint never includes the unlocking missions; only the detail
             # does. ~700 blueprints carry missions, one call each (~0.13 s), so they are
             # fetched eight at a time. A row keeps "u": [[debug name, chance, title]].
@@ -535,7 +545,9 @@ class MissionIndex:
     threshold, the reputation a completion gives, and each faction's rank ladder.
 
     Rows: [debug, title, faction, rank index, standing name, standing threshold,
-           reputation amount, [[faction, amount] …], has blueprints?, [systems], url]."""
+           reputation amount, [[faction, amount] …], has blueprints?, [systems], url].
+    From the game files a row also has {"also": [[faction, standing, reputation] …], "once", "min"}.
+    "also" are more standings the contract asks for, in 5.0 the guild's."""
 
     API = "https://api.star-citizen.wiki/api/v2/missions?limit=200&page="
     FACTIONS = "https://api.star-citizen.wiki/api/v2/factions?limit=200&page="
@@ -591,6 +603,9 @@ class MissionIndex:
                                  m.get("web_url") or ""])
                 last = d.get("meta", {}).get("last_page", 1)
                 page += 1
+            if self.rows and _game_ver(self.version) > _game_ver(ver):
+                print(f"[sc_names] mission API is on {ver}, keeping {self.version}")
+                return
             factions = self._ladders(flinks)
             if rows:
                 self.rows, self.factions, self.version = rows, factions, ver
