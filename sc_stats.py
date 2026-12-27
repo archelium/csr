@@ -54,12 +54,17 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_load
 import sc_csr_pages
+import sc_csr_placedata
+import sc_csr_places
+import sc_csr_pages2
 import sc_csr_steel
 import sc_plan
 import sc_qr
 import sc_keys
 import sc_livelog
+import sc_live_files
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -625,7 +630,7 @@ def self_test(out):
     what CSR needs, writes the version to `out`, touches no data."""
     global _APP_DIR
     _APP_DIR = os.path.dirname(os.path.abspath(out))      # or the downloaded exe makes a CSR-data beside itself
-    for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_fonts_embed.css"):
+    for f in ("sc_ship_matrix.json", "sc_item_names.json"):
         if not os.path.isfile(os.path.join(resource_dir(), f)):
             return 3
     if len(HTML_TEMPLATE) < 1000 or not sc_slate.slate_html():
@@ -751,6 +756,15 @@ def accepted_missions():
     return sc_csr_data.missions(sys.modules[__name__], sc_livelog.get_missions(), st.get("place"))
 
 
+def csr_plan():
+    """The plan for the Mission Plan page. See sc_csr_placedata.current()."""
+    live = _sc_process_running()
+    if live is None:
+        live = tlm_channel_now() is not None
+    st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]) if live else None
+    return sc_csr_placedata.current(sys.modules[__name__], live, st, sc_livelog.get_missions() if live else None)
+
+
 # --- phone listener --------------------------------------------------------------------
 # A second HTTP server on the LAN that serves only the live view. Every request needs
 # the private key from the link (?k=) or the cookie set on the first /live visit.
@@ -831,7 +845,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, sc_slate_icon.ICON, "image/png")
             return
         if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
-                        "/api/telemetry/sound", *ASSET_PATHS):
+                        "/api/telemetry/sound", *ASSET_PATHS, *sc_live_files.SOURCES):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -843,6 +857,9 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                       f"HttpOnly; SameSite=Strict")
             self._send(200, LIVE_HTML(), "text/html; charset=utf-8",
                        extra={"Set-Cookie": cookie})
+            return
+        if path in sc_live_files.SOURCES:
+            self._send(*sc_live_files.serve(self.path))
             return
         if path == "/api/telemetry/sound":
             blob = sc_sound.cue_bytes(urllib.parse.parse_qs(parts.query).get("c", [None])[0], app_dir())
@@ -1233,6 +1250,7 @@ def live_payload(live, sv=None):
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
+    data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
 
@@ -1619,7 +1637,6 @@ def cache_file(name):
 SHIPS = sc_names.ShipIndex()
 ITEMS = sc_names.ItemIndex()
 BPS = sc_names.BlueprintIndex()
-XP = sc_names.XparrowIcons()
 MIS = sc_names.MissionIndex()
 
 # --------------------------------------------------------------------------- #
@@ -2237,8 +2254,7 @@ def _scan_chunk(text, channel, test=False):
         exc = c.get("exception") or "UNKNOWN"
         label, actionable, advice = CRASH_KIND.get(
             exc, ("Crash", False, "Star Citizen stopped unexpectedly."))
-        _push_event("crash", "bad", f"{label} — {channel}",
-                    c.get("gpu_msg") or advice,
+        _push_event("crash", "bad", f"{label}, {channel}", advice,
                     {"exception": exc, "digest": c.get("digest"), "crash": c,
                      "actionable": actionable, "test": test})
     for line in text.splitlines():
@@ -2265,12 +2281,8 @@ def _scan_chunk(text, channel, test=False):
         _last = _WATCH["soft_last"].get(channel)
         if test or _last is None or _now - _last >= WATCH_SOFT_COOLDOWN:
             _WATCH["soft_last"][channel] = _now
-            _push_event("soft", "bad", f"Lost your player — {channel}",
-                        "The game is still running but your client has no player entity "
-                        "any more: no body, nothing responds, and the starmap can't plot a "
-                        "route. That is the server's replication layer, not your PC. It "
-                        "doesn't recover on its own — exit to menu or close the game and "
-                        "log back in.",
+            _push_event("soft", "bad", f"Lost Your Player, {channel}",
+                        "No body, nothing responds. Server fault, relog to fix it.",
                         {"test": test})
     # Dropped to the main menu. Live, the "did play continue?" test can't be applied
     # yet — so the drop is only PARKED here. watch_tick() raises it once the log has
@@ -2282,10 +2294,8 @@ def _scan_chunk(text, channel, test=False):
     _pend = _WATCH["boot_pending"].get(channel)
     if _pend and all(k in text for k in PU_JOIN):
         _WATCH["boot_pending"].pop(channel, None)
-        _push_event("boot", "warn", f"Back to the main menu — {channel}",
-                    "Star Citizen returned you to the front end mid-session and you carried "
-                    "on. It logs this as you asking to disconnect whether you did or the "
-                    "server dropped you — since the 2026 builds the log cannot tell them apart.",
+        _push_event("boot", "warn", f"Back to the Main Menu, {channel}",
+                    "The server dropped you or you left to the menu. The log shows both the same.",
                     {"test": _pend[1]})
     if BOOT_FRONTEND in text and BOOT_DISCO_RE.search(text):
         cut = BOOT_DISCO_RE.search(text).start()
@@ -2351,7 +2361,7 @@ def watch_tick():
             stamp = None
         if stamp and _WATCH["crash_stamp"] and stamp > _WATCH["crash_stamp"]:
             shot = os.path.join(cd, "screenshot.jpg")
-            _push_event("crash", "bad", "Star Citizen crashed",
+            _push_event("crash", "bad", "Star Citizen Crashed",
                         "A crash report was just written by the game.",
                         {"screenshot": os.path.isfile(shot)})
         if stamp:
@@ -2903,22 +2913,13 @@ NET_SERVER_SIDE = {"30024", "30013", "41045", "41058", "41070",
 NET_TIMEOUT_TEXT = "No data from the server for 30 s. Could be the server or your connection."
 #: plain-English translation + whether the player can act on it
 CRASH_KIND = {
-    "STATUS_CRYENGINE_GPU_CRASH":  ("Graphics driver crash", True,
-        "The GPU stopped responding. Star Citizen's own advice is to update or disable "
-        "overlay/recording software (Discord, OBS, RTSS, GeForce Experience)."),
-    "STATUS_CRYENGINE_OUT_OF_SYSMEM": ("Ran out of system memory", True,
-        "The game exhausted available RAM. Closing background applications, or more RAM, "
-        "is the only real fix."),
-    "STATUS_CRYENGINE_WATCH_DOG":  ("Hang / watchdog timeout", True,
-        "A frame took so long the game gave up on itself — often heavy streaming from a "
-        "slow drive, or a stalled server."),
-    "EXCEPTION_ACCESS_VIOLATION":  ("Game bug", False,
-        "The client read memory it shouldn't have. This is a fault in Star Citizen — "
-        "nothing on your machine caused it and no setting prevents it."),
-    "EXCEPTION_BREAKPOINT":        ("Game assertion failed", False,
-        "The client tripped one of its own internal checks. A build problem, not yours."),
-    "STATUS_CRYENGINE_FATAL_ERROR": ("Fatal engine error", False,
-        "The engine shut itself down deliberately after an unrecoverable error."),
+    "STATUS_CRYENGINE_GPU_CRASH": ("Graphics Driver Crash", True,
+        "The graphics card stopped responding. Update the driver. Turn off overlays and recorders like Discord, OBS and RTSS."),
+    "STATUS_CRYENGINE_OUT_OF_SYSMEM": ("Out of Memory", True, "Close other programs. More memory is the real fix."),
+    "STATUS_CRYENGINE_WATCH_DOG": ("Game Froze", True, "Often a slow drive or a stalled server. Keep the game on an SSD."),
+    "EXCEPTION_ACCESS_VIOLATION": ("Memory Error", False, "Bug in Star Citizen. Nothing on your PC caused it."),
+    "EXCEPTION_BREAKPOINT": ("Game Stopped Itself", False, "Bug in Star Citizen. Nothing on your PC caused it."),
+    "STATUS_CRYENGINE_FATAL_ERROR": ("Engine Error", False, "Bug in Star Citizen. Nothing on your PC caused it."),
 }
 CTX_ERR_WINDOW = 10        # seconds before the crash whose [Error] lines are kept as context
 CTX_ERR_TOP = 3            # distinct error tags reported
@@ -6430,7 +6431,6 @@ def finalize(agg):
 
     # ---- weapons: resolve names, drop noise, merge variants, split gun/tool ----
     gun_named, tool_named = Counter(), Counter()
-    gun_meta = {}
     for cls, c in agg["weapons"].items():
         if sc_names.is_noise(cls):
             continue
@@ -6441,10 +6441,6 @@ def finalize(agg):
             tool_named[name] += c
         else:
             gun_named[name] += c
-            if name not in gun_meta:
-                man = sc_names.weapon_maker_code(cls).upper()
-                g = sc_names.ITEMS.gun(cls) if sc_names.ITEMS is not None else None
-                gun_meta[name] = list(sc_names.gun_class_labels(cls, name)) + [man, (g or ["", "", ""])[2] or ""]
     # reloads (from AmmoRepool) & carry (stowed/holstered) resolved to gun names,
     # reusing the same display resolver so they line up with the drawn-weapon names.
     def _resolve_guns(src):
@@ -6606,7 +6602,6 @@ def finalize(agg):
         "air": _air_summary(agg),
         "ship_kills": _ship_kills_summary(agg),
         "gear_lost": _gear_lost_summary(agg),
-        "gun_meta": gun_meta,
         "legacy": legacy,
         "shops": shops_named.most_common(10),
         "buy_cats": buy_cats,
@@ -6877,7 +6872,7 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
         "career": career_f, "patches": patches, "order": order, "months": months,
         "patch_playtime": [[k, patches[k]["hours"]] for k in order],
         "eras": eras,
-        "csr": sc_csr_data.account(sys.modules[__name__], sessions, channel, handle),
+        "csr": {**sc_csr_data.account(sys.modules[__name__], sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
         "profile": prof,
         "orgs": orgs,
     }
@@ -7108,12 +7103,12 @@ def build_from_sessions(sessions, fresh_profile=False):
         "channels": order,
         "default_channel": order[0],
         "ch": ch,
+        "pics": sc_csr_pages2.pics(sys.modules[__name__], {"ch": ch}),
         "generated": datetime.now().strftime("%d-%b-%Y %H:%M"),
         "log_count": total,
         "bp_catalog": _bp_catalog_payload(),
         "missions": _missions_payload(),
         "csr": sc_csr_data.shared(sys.modules[__name__]),
-        "xp": XP.payload(),
     }
 
 
@@ -7740,27 +7735,16 @@ def stamp_online(key):
 
 
 def refresh_online_data():
-    """Force a re-fetch of everything CSR pulls from the network.
-
-    Clears the profile/org cache, drops wiki-image lookups that previously
-    FAILED (a cached null means "tried once, got nothing" — usually the source was down,
-    and without this they would never be retried) and picks every gun's picture again.
-    Pictures themselves are loaded by the page, so a new render shows up on its own."""
+    """Fetch everything CSR pulls from the network again: the catalogues now, profiles and orgs at the
+    next build."""
     global _PROFILE_CACHE
     _PROFILE_CACHE = {}
     try:
         os.remove(_profile_cache_path())
     except OSError:
         pass
-    dropped = 0
-    for k in [k for k, v in _WIKI_LEAD.items() if not v]:
-        del _WIKI_LEAD[k]
-        dropped += 1
-    _GUN_PICK.clear()                  # gun pictures are chosen again from the wiki
-    save_img_cache()
     reload_catalogues()
     stamp_online("forced")
-    return dropped
 
 
 def _profile_cache_path():
@@ -7814,284 +7798,6 @@ def fetch_profile_cached(handle, force=False):
     return prof, orgs
 
 
-# Persisted to disk (app_dir/sc_images.json): the picture chosen for each gun and each wiki
-# page's lead image (urls the page loads).
-_GUN_PICK = {}      # gun name -> chosen picture URL, re-chosen by Update now
-
-
-def _img_cache_path():
-    return os.path.join(app_dir(), "sc_images.json")
-
-
-def load_img_cache():
-    try:
-        d = json.load(open(_img_cache_path(), encoding="utf-8"))
-        _GUN_PICK.update(d.get("pick", {}))
-        _WIKI_LEAD.update(d.get("lead", {}))
-        csub(f"art cache mounted — {len(_GUN_PICK)} arms")
-    except Exception:
-        pass
-
-
-def save_img_cache():
-    try:
-        json.dump({"pick": _GUN_PICK, "lead": _WIKI_LEAD},
-                  open(_img_cache_path(), "w", encoding="utf-8"))
-    except Exception as e:
-        cerr(f"could not save image cache: {e}")
-
-
-def _gun_pick(name, api_url=None):
-    """URL of the picture for a gun card, chosen once and saved until Update now.
-    A hand-pinned wiki file, else a product shot from the gun's wiki page by file
-    name, else the item catalogue's image unless it's an action shot, else any page
-    file named after the gun. Nothing is saved when nothing is found, so a later run
-    tries again."""
-    if _GUN_PICK.get(name):
-        return _GUN_PICK[name]
-    pin = sc_names.GUN_IMG_FILE.get(name)
-    u = (pin and sc_names.wiki_file_logo(pin, size=640)) or sc_names.wiki_gun_image(name)
-    if not u and api_url:
-        import urllib.parse
-        fname = urllib.parse.unquote(api_url.split("?")[0].rsplit("/", 1)[-1])
-        u = api_url if sc_names.gun_image_score(fname) >= 0 else None
-    u = u or sc_names.wiki_gun_image(name, min_score=0) or _gun_page_img(name)
-    if u:
-        _GUN_PICK[name] = u
-    return u
-
-
-def _gun_page_img(name):
-    titles = [name]
-    short = re.sub(r"\s+(Rifle|SMG|LMG|Pistol|Shotgun|Sniper( Rifle)?|"
-                   r"Assault Rifle|Energy Assault Rifle|Laser Sniper Rifle)$", "", name).strip()
-    if short and short != name:
-        titles.append(short)
-    if short == name and " " not in name:       # a bare model name: try the wiki's typed titles
-        titles += [f"{name} Rifle", f"{name} Pistol", f"{name} SMG", f"{name} Shotgun"]
-    for t in titles:
-        u = sc_names.wiki_weapon_image(t)
-        if u:
-            return u
-    # the wiki may give the gun another type word: Model-K2 Rifle is its Model-K2 DMR
-    hit = sc_names.wiki_search_title(short or name)
-    if hit and hit not in titles:
-        return sc_names.wiki_gun_image(hit, min_score=0) or sc_names.wiki_weapon_image(hit)
-    return None
-
-
-# ---- list art: pictures for the ranked lists on Flight, Combat, Missions and Economy.
-# The page holds where each picture lives and the
-# browser loads it when it's on screen: the scan downloads nothing, the page stays small,
-# and a new render at the source shows up on its own. Sizes are picked in the page.
-_WIKI_LEAD = {}         # starcitizen.tools page title -> lead image url, "" when none
-
-
-_XP_NAMES = {}
-
-
-def _xp_by_name(name):
-    """A fan icon for an item CSR knows by name only: its class from the item catalogue,
-    then xparrow-lite's list."""
-    if not (XP.ok and ITEMS.ok and name):
-        return None
-    if not _XP_NAMES:
-        for cls, n in sorted(ITEMS.idx.items(), key=lambda kv: len(kv[0])):   # base class first
-            if cls in XP.ids:
-                _XP_NAMES.setdefault(n, cls)
-    cls = _XP_NAMES.get(name)
-    return XP.art(cls) if cls else None
-
-
-def art_src(src):
-    """Where a picture lives, compact for the page: ["r", small, large] for an RSI ship
-    matrix record, ["w", "a/ab/File.png"] for a starcitizen.tools file (the page asks the
-    wiki for the width it needs), ["u", url] for anything else, None for nothing."""
-    if not src:
-        return None
-    if isinstance(src, dict):
-        big = src.get("img_large")
-        return ["r", src.get("img_small") or big, big] if big else None
-    m = re.match(r"https://media\.starcitizen\.tools/(?:thumb/)?(\w/\w\w/[^/?]+)", src)
-    return ["w", m.group(1)] if m else ["u", src]
-
-
-def _wiki_leads(titles):
-    """Lead image urls for starcitizen.tools pages, 40 titles a call, cached."""
-    import urllib.parse
-    todo = [t for t in dict.fromkeys(titles) if t and t not in _WIKI_LEAD]
-    for i in range(0, len(todo), 40):
-        chunk = todo[i:i + 40]
-        try:
-            q = urllib.parse.urlencode({"action": "query", "format": "json", "redirects": 1,
-                                        "prop": "pageimages", "piprop": "thumbnail",
-                                        "pithumbsize": 600, "titles": "|".join(chunk)})
-            req = urllib.request.Request("https://starcitizen.tools/api.php?" + q, headers=sc_names._UA)
-            d = json.loads(urllib.request.urlopen(req, timeout=20, context=sc_names._SSL).read())
-        except Exception:
-            return
-        back = {}
-        for r in d["query"].get("normalized", []) + d["query"].get("redirects", []):
-            back[r["to"]] = back.get(r["from"], r["from"])
-        for p in d["query"].get("pages", {}).values():
-            _WIKI_LEAD[back.get(p.get("title"), p.get("title"))] = (p.get("thumbnail") or {}).get("source") or ""
-        for t in chunk:
-            _WIKI_LEAD.setdefault(t, "")
-
-
-def _view_lists(v):
-    """The picture-carrying lists of one view as (kind, [names in display order]). A row
-    of top_items is a ship when the matrix knows it, else an item."""
-    haul = v.get("haul") or {}
-    bought = [r[0] for r in v.get("top_items") or []]
-    return [
-        ("ship", [r[0] for r in v.get("ships_top") or []]),
-        ("ship", [r[0] for r in v.get("death_ships") or []]),
-        ("ship", [r[0] for r in ((v.get("ship_kills") or {}).get("top") or [])]),
-        ("mixed", bought),
-        ("gun", [w[0] for w in v.get("weapons_top") or [] if not w[2]]),
-        ("item", [w[0] for w in v.get("weapons_top") or [] if w[2]]),
-        ("item", [r[0] for r in ((v.get("gear_lost") or {}).get("top") or [])]),
-        ("place", [r[0] for r in ((v.get("places") or {}).get("rows") or [])[:15]]),
-        ("commodity", [r[0] for r in haul.get("com") or []]),
-        ("place", [r[0] + " System" for r in v.get("systems") or []]),
-        ("place", [r[0] for r in haul.get("dest") or []]),
-    ]
-
-
-def _views(data):
-    for ch in (data.get("ch") or {}).values():
-        for acct in (ch.get("acct") or {}).values():
-            yield acct.get("career") or {}
-            yield from (acct.get("patches") or {}).values()
-
-
-def _is_system(name):
-    return bool(re.search(r"\bSystem$", name or ""))
-
-
-def _wiki_file(name):
-    """art_src for a starcitizen.tools file by name. MediaWiki keeps an upload under the
-    md5 of its name, so the path needs no lookup."""
-    import hashlib
-    import urllib.parse
-    n = name.replace(" ", "_")
-    h = hashlib.md5(n.encode("utf-8")).hexdigest()
-    return ["w", f"{h[0]}/{h[:2]}/{urllib.parse.quote(n)}"]
-
-
-# A place whose own wiki page has no picture. Systems: their page image is a star map.
-# Stations of one design share a picture: every gateway, service station, Onyx facility
-# and QV station looks like its siblings.
-_SYSTEM_ART = {"Stanton": "Stanton Star Starmap.png", "Pyro": "Pyro star.webp", "Nyx": "Glaciem Ring.png"}
-_PLACE_FAMILY = (
-    (r"^People's Service Station", ("file", "People'sServiceStation1.png")),
-    (r"^Klescher", ("file", "Klescher-facility-02.png")),
-    (r"^Onyx Facility", ("page", "Onyx Facility (ASD)")),
-    (r"^QV (Extraction|Logistics|Breaker)", ("page", "QV Breaker stations")),
-)
-_PLACE_ALIAS = {"NB Int. Spaceport": "New Babbage Interstellar Spaceport"}
-# The SCU crates goods travel in, by commodity type: the catalogue pictures commodities
-# this way too (Titanium is "Cargo - Metal")
-_CARGO_CRATE = (
-    (r"hydrogen|quantum fuel|\bfuel\b", "Cargo - Gas - Hydrogen.png"),
-    (r"astatine|chlorine|fluorine|iodine|nitrogen|\bgas\b", "Cargo - Gas - Astatine.png"),
-    (r"medical", "Cargo - Medical Supplies.png"),
-    (r"agricultur|fertili", "Cargo - Agricultural Supplies.png"),
-    (r"food|spirits|produce|beverage", "Cargo - Non-Perishable Foodstuff.png"),
-    (r"scrap|salvage|recycled|construction", "Cargo - Scrap.png"),
-    (r"waste", "Cargo - Waste.png"),
-    (r"alumin|titanium|iron|copper|gold|tungsten|\btin\b|steel|agricium|laranite|taranite|bexalite|"
-     r"borase|hephaestanite|stileron|riccite|lindinium|ouratite|savrilium|cobalt|aslarite|metal",
-     "Cargo - Metal.png"),
-    (r"potassium|silicon|quartz|diamond|corundum|beryl|\bice\b|sadaryx|carinite|jaclium|mineral|"
-     r"hadanite|aphorite|dolivine|janalite",
-     "Cargo - Minerals.png"),
-)
-
-
-def _place_titles(n):
-    """Wiki page titles to try for a place, most specific first. Mission text names a
-    destination in full ("Gaslight at the L2 Lagrange of Pyro V"), the wiki doesn't."""
-    n = _PLACE_ALIAS.get(n, n)
-    short = re.sub(r"\s+(at the|above|on|near|in orbit of)\s.*$", "", n)
-    out = [n, short, re.sub(r"\s*\(.*?\)$", "", short)]
-    m = re.match(r"^(\w+) Gateway \((\w+)\)$", short)
-    if m:                     # its twins: the same gateway name in the other systems
-        out += [f"{m.group(1)} Gateway ({z})" for z in ("Pyro", "Stanton", "Nyx") if z not in m.groups()]
-    return list(dict.fromkeys(t for t in out if t))
-
-
-def _place_art(n):
-    """art_src for a place: its wiki page's picture, a system's picture, or its family's."""
-    sysname = re.sub(r"\s+System$", "", n)
-    if sysname in _SYSTEM_ART:
-        return _wiki_file(_SYSTEM_ART[sysname])
-    for t in _place_titles(n):
-        if _WIKI_LEAD.get(t):
-            return art_src(_WIKI_LEAD[t])
-    for rx, (how, what) in _PLACE_FAMILY:
-        if re.search(rx, n):
-            return _wiki_file(what) if how == "file" else art_src(_WIKI_LEAD.get(what))
-    return None
-
-
-def _item_titles(n):
-    """Wiki titles for an item the catalogue has no picture of: as named, then without a
-    capacity or size tag ("Killshot Rifle Magazine (45 Cap)", "Ship Ammunition - Size 4")."""
-    return list(dict.fromkeys([n, re.sub(r"\s*\(.*?\)$", "", n), re.sub(r"\s+-\s+Size \d+$", "", n)]))
-
-
-def build_list_art(data):
-    """{kind: {name: source}} for every picture-carrying list in every view and the
-    Overview cards (see art_src). A name with no picture is left out: the page draws the
-    list's icon in its place."""
-    rows, commodities = set(), set()
-    for v in _views(data):
-        for kind, ns in _view_lists(v):
-            if kind == "commodity":
-                commodities.update(ns)
-                kind = "item"
-            rows.update((("ship" if SHIPS.record_by_name(n) else "item") if kind == "mixed" else kind, n)
-                        for n in ns)
-    # where each subject's picture lives
-    picks = {}                                       # (kind, name) -> wiki url or rsi record
-    no_pic = [n for k, n in rows if k == "item" and not (ITEMS.ok and ITEMS.image_for(n))]
-    _wiki_leads([t for k, n in rows if k == "place" for t in _place_titles(n)]
-                + [t for n in no_pic for t in _item_titles(n)]
-                + [SHIPS.wiki_title(n) for k, n in rows if k == "ship" and not (SHIPS.record_by_name(n) or {}).get("img_large")]
-                + [what for _rx, (how, what) in _PLACE_FAMILY if how == "page"])
-    gun_meta = {}
-    for v in _views(data):
-        for n, m in (v.get("gun_meta") or {}).items():
-            if len(m) > 3 and m[3]:
-                gun_meta.setdefault(n, m[3])
-    for kind, n in rows:
-        rec = SHIPS.record_by_name(n) if kind == "ship" else None
-        if rec and rec.get("img_large"):
-            picks[(kind, n)] = rec
-        elif kind == "ship":
-            picks[(kind, n)] = _WIKI_LEAD.get(SHIPS.wiki_title(n))
-        elif kind == "gun":
-            picks[(kind, n)] = _gun_pick(n, gun_meta.get(n))
-        elif kind == "item":
-            u = (ITEMS.image_for(n) if ITEMS.ok else None) or next(
-                (_WIKI_LEAD[t] for t in _item_titles(n) if _WIKI_LEAD.get(t)), None)
-            crate = None
-            if not u and n in commodities:
-                crate = next((f for rx, f in _CARGO_CRATE if re.search(rx, n, re.I)), None)
-            picks[(kind, n)] = _wiki_file(crate) if crate else (u or _xp_by_name(n))
-        elif kind == "place":
-            picks[(kind, n)] = _place_art(n)
-
-    out = defaultdict(dict)
-    for (kind, n), p in picks.items():
-        d = p if isinstance(p, list) else art_src(p)
-        if d:
-            out[kind][n] = d
-    return dict(out)
-
-
 _ART_TAG = "\u0001art:"
 
 
@@ -8130,17 +7836,15 @@ def render_html(data):
     if wiki:
         data = dict(data, WIKI=wiki)
     payload = json.dumps(_pack_images(data), separators=(",", ":")).replace("</", "<\\/")
-    fonts = sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css"))
     return (HTML_TEMPLATE
-            .replace("/*__FONTS__*/", fonts)
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS)
-            .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS)
+            .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
             .replace("/*__DATA__*/", payload))
@@ -8152,450 +7856,11 @@ def render_html(data):
 #  Injected into both the dashboard and the onboarding page via <!--__TERMINAL__-->.
 #  Exposes window.CSRTerm.start() / .finish(cb).
 # --------------------------------------------------------------------------- #
-TERMINAL_HTML = r"""
-<style>
-/* ===== CSR loading terminal — dense SC-MFD HUD (cyan/amber) ===== */
-#csrTerm{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;
-  padding:16px;background:radial-gradient(130% 120% at 50% -10%,#0a1119,#02040a 72%);
-  font-family:'Share Tech Mono',ui-monospace,'Cascadia Mono',Consolas,monospace}
-#csrTerm.on{display:flex;animation:ctIn .35s ease}
-@keyframes ctIn{from{opacity:0}to{opacity:1}}
-#csrTerm *{box-sizing:border-box}
-#csrTerm .ct-mfd{position:relative;width:min(1120px,97vw);max-height:95vh;border:1px solid rgba(91,209,230,.32);
-  border-radius:14px;overflow:hidden;color:#a9bccd;background:linear-gradient(180deg,#070d15,#04070c);
-  box-shadow:0 26px 90px rgba(0,0,0,.75),inset 0 0 100px rgba(91,209,230,.04)}
-#csrTerm .ct-mfd::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.4;
-  background-image:linear-gradient(rgba(91,209,230,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(91,209,230,.12) 1px,transparent 1px);
-  background-size:32px 32px;mask:radial-gradient(130% 100% at 50% 20%,#000 45%,transparent 82%)}
-#csrTerm .ct-mfd::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:8;
-  background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.13) 2px 3px);animation:ctFlick 4.5s infinite steps(60)}
-@keyframes ctFlick{0%,97%{opacity:.5}98%{opacity:.24}100%{opacity:.5}}
-#csrTerm .ct-sweep{position:absolute;left:0;right:0;height:130px;z-index:2;pointer-events:none;
-  background:linear-gradient(180deg,transparent,rgba(91,209,230,.08),transparent);animation:ctSweep 6s linear infinite}
-@keyframes ctSweep{0%{transform:translateY(-150px)}100%{transform:translateY(820px)}}
-#csrTerm .ct-tick{position:absolute;width:14px;height:14px;border-color:#5bd1e6;z-index:6;opacity:.85}
-#csrTerm .ct-tl{top:8px;left:8px;border-left:2px solid;border-top:2px solid}
-#csrTerm .ct-tr{top:8px;right:8px;border-right:2px solid;border-top:2px solid}
-#csrTerm .ct-bl{bottom:8px;left:8px;border-left:2px solid;border-bottom:2px solid}
-#csrTerm .ct-br{bottom:8px;right:8px;border-right:2px solid;border-bottom:2px solid}
-#csrTerm .ct-head{position:relative;z-index:5;display:flex;align-items:center;gap:13px;padding:12px 18px 10px;border-bottom:1px solid rgba(91,209,230,.18)}
-#csrTerm .ct-chev{width:26px;height:31px;flex:none;filter:drop-shadow(0 0 8px rgba(91,209,230,.55))}
-#csrTerm .ct-title b{color:#eaf2f8;font-size:14.5px;letter-spacing:.16em;font-family:'Chakra Petch',system-ui,sans-serif;font-weight:700}
-#csrTerm .ct-title small{display:block;color:#5bd1e6;font-size:9px;letter-spacing:.3em;margin-top:2px}
-#csrTerm .ct-hd-r{margin-left:auto;text-align:right;color:#6c8093;font-size:9.5px;letter-spacing:.16em;line-height:1.55}
-#csrTerm .ct-hd-r b{color:#f0b43c}#csrTerm .ct-hd-r .cx{color:#5bd1e6}
-/* Escape hatch — hidden during a healthy scan, revealed when the run FAULTs so a
-   dead/closed CSR app can never leave the overlay covering the dashboard. */
-#csrTerm .ct-exit{display:none;margin-left:14px;font-family:inherit;font-size:10px;
-  letter-spacing:.18em;color:#eb6e6e;background:rgba(235,110,110,.08);cursor:pointer;
-  border:1px solid rgba(235,110,110,.45);border-radius:7px;padding:7px 12px;transition:.13s}
-#csrTerm .ct-exit:hover{background:rgba(235,110,110,.18);color:#ffd9d9}
-#csrTerm.failed .ct-exit{display:block;animation:ctIn .3s ease}
-#csrTerm.failed .ct-mfd{border-color:rgba(235,110,110,.4)}
-#csrTerm .ct-main{position:relative;z-index:5;display:grid;grid-template-columns:1fr 258px}
-/* The feed lives in its own bordered sub-window (StarLogs-style) so the CSR header,
-   telemetry and progress stay put while only the log text moves inside the frame. */
-#csrTerm .ct-console{padding:13px 14px;border-right:1px solid rgba(91,209,230,.14);height:262px}
-/* No overflow clip here: the title and footer deliberately straddle the border, and
-   clipping the pane sliced both of them in half. The inner scroller does the clipping
-   instead — it needs min-height:0, or a flex child refuses to shrink below its content
-   and the feed spills out of the frame. */
-#csrTerm .ct-pane{position:relative;height:100%;border:1px solid rgba(91,209,230,.30);
-  border-radius:8px;background:rgba(2,6,11,.55);padding:13px 14px 12px;
-  display:flex;flex-direction:column;justify-content:flex-end}
-/* title + footer sit ON the border, like a labelled frame */
-#csrTerm .ct-pane-t,#csrTerm .ct-pane-f{position:absolute;background:#060c14;
-  padding:1px 8px;line-height:1.25;font-size:9px;letter-spacing:.22em;
-  text-transform:uppercase;white-space:nowrap;z-index:2}
-#csrTerm .ct-pane-t{top:-7px;left:13px;color:#5bd1e6}
-#csrTerm .ct-pane-t b{color:#eaf2f8;font-weight:600}
-#csrTerm .ct-pane-f{bottom:-7px;right:13px;color:#6c8093;letter-spacing:.16em}
-#csrTerm .ct-pane-f b{color:#8ba0b2;font-weight:600;font-variant-numeric:tabular-nums}
-#csrTerm .ct-scroll{flex:1 1 auto;min-height:0;overflow:hidden;
-  display:flex;flex-direction:column;justify-content:flex-end}
-#csrTerm #ct-feed{font-size:11px;line-height:1.5;color:#8ba0b2}
-#csrTerm #ct-feed .ct-ln{opacity:0;animation:ctLn .1s forwards;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@keyframes ctLn{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
-#csrTerm #ct-feed .ct-hl{color:#eaf2f8;font-size:11.5px}
-#csrTerm .cx{color:#5bd1e6}#csrTerm .cd{color:#5a6e81}#csrTerm .ca{color:#f0b43c}#csrTerm .cw{color:#dfe9f2}#csrTerm .cg{color:#78de96}#csrTerm .cr{color:#eb6e6e}
-#csrTerm .ct-side{padding:11px 13px;display:flex;flex-direction:column;gap:11px}
-#csrTerm .ct-sh{font-size:8px;letter-spacing:.22em;color:#5a6e81;margin-bottom:6px}
-#csrTerm .ct-sh b{color:#5bd1e6}
-#csrTerm .ct-chart{display:flex;align-items:flex-end;gap:3px;height:46px}
-#csrTerm .ct-chart i{flex:1;background:linear-gradient(180deg,#5bd1e6,rgba(91,209,230,.2));border-radius:1px;transition:height .22s ease;min-height:2px;height:20%}
-#csrTerm .ct-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#csrTerm .ct-stat{border:1px solid rgba(91,209,230,.16);border-radius:7px;padding:6px 9px;background:rgba(91,209,230,.03)}
-#csrTerm .ct-stat .k{font-size:7.5px;letter-spacing:.14em;color:#5a6e81}
-#csrTerm .ct-stat .v{font-size:15px;color:#eaf2f8;font-variant-numeric:tabular-nums;margin-top:2px}
-#csrTerm .ct-stat .v small{font-size:9px;color:#6c8093}
-#csrTerm .ct-wave{height:30px;display:flex;align-items:center;gap:2px}
-#csrTerm .ct-wave i{width:2px;background:#f0b43c;opacity:.85;border-radius:1px;transition:height .18s}
-#csrTerm .ct-tasks{position:relative;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:9px 16px;padding:12px 16px;border-top:1px solid rgba(91,209,230,.16)}
-#csrTerm .ct-task .tl{display:flex;justify-content:space-between;align-items:baseline;font-size:8.5px;letter-spacing:.14em;color:#6c8093;margin-bottom:4px}
-#csrTerm .ct-task .tl b{color:#8ba0b2;transition:color .2s}
-#csrTerm .ct-task.act .tl b,#csrTerm .ct-task.done .tl b{color:#eaf2f8}
-#csrTerm .ct-task .tl .tp{color:#5a6e81}
-#csrTerm .ct-task.act .tl .tp{color:#f0b43c}#csrTerm .ct-task.done .tl .tp{color:#78de96}
-#csrTerm .ct-trail{height:7px;border:1px solid rgba(91,209,230,.22);border-radius:2px;background:rgba(0,0,0,.4);overflow:hidden}
-#csrTerm .ct-tfill{height:100%;width:0;background:linear-gradient(90deg,rgba(91,209,230,.4),#5bd1e6);transition:width .3s;box-shadow:0 0 7px rgba(91,209,230,.35)}
-#csrTerm .ct-task.act .ct-tfill{background:linear-gradient(90deg,rgba(240,180,60,.45),#f0b43c);box-shadow:0 0 7px rgba(240,180,60,.4)}
-#csrTerm .ct-task.done .ct-tfill{background:linear-gradient(90deg,rgba(120,222,150,.45),#78de96);box-shadow:0 0 7px rgba(120,222,150,.4)}
-#csrTerm .ct-master{position:relative;z-index:5;display:flex;align-items:center;gap:13px;padding:10px 16px 4px}
-#csrTerm .ct-mlabel{font-size:9px;letter-spacing:.2em;color:#6c8093;min-width:58px}
-#csrTerm .ct-mrail{flex:1;height:16px;border:1px solid rgba(91,209,230,.3);border-radius:3px;background:rgba(0,0,0,.45);position:relative;overflow:hidden}
-#csrTerm #ct-mfill{position:absolute;inset:0 100% 0 0;background:linear-gradient(90deg,rgba(91,209,230,.55),#5bd1e6);box-shadow:0 0 16px rgba(91,209,230,.6);transition:right .3s ease}
-#csrTerm #ct-mfill::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 11px,rgba(0,0,0,.28) 11px 13px)}
-#csrTerm #ct-mpct{color:#f0b43c;font-size:15px;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
-#csrTerm .ct-metrics{position:relative;z-index:5;display:flex;border-top:1px solid rgba(91,209,230,.16);background:rgba(3,6,11,.5)}
-#csrTerm .ct-mc{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:9px 14px;border-right:1px solid rgba(91,209,230,.09)}
-#csrTerm .ct-mc:last-child{border-right:0}
-#csrTerm .ct-mc .k{font-size:8px;letter-spacing:.16em;color:#5a6e81}
-#csrTerm .ct-mc .v{font-size:12.5px;color:#dfe9f2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#csrTerm .ct-mc .v.cx{color:#5bd1e6}#csrTerm .ct-mc .v.ca{color:#f0b43c}
-@media(max-width:760px){#csrTerm .ct-main{grid-template-columns:1fr}#csrTerm .ct-side{display:none}#csrTerm .ct-tasks{grid-template-columns:repeat(2,1fr)}#csrTerm .ct-metrics{flex-wrap:wrap}}
-</style>
-<div id="csrTerm"><div class="ct-mfd">
-  <span class="ct-tick ct-tl"></span><span class="ct-tick ct-tr"></span><span class="ct-tick ct-bl"></span><span class="ct-tick ct-br"></span>
-  <div class="ct-sweep"></div>
-  <div class="ct-head">
-    <svg class="ct-chev" viewBox="0 0 90 110"><polygon points="45,4 86,58 68,58 45,30 22,58 4,58" fill="#5bd1e6"/>
-      <polygon points="45,44 70,78 52,78 45,68 38,78 20,78" fill="#e7edf2" opacity=".85"/>
-      <line x1="45" y1="90" x2="45" y2="104" stroke="#5bd1e6" stroke-width="4" stroke-linecap="round"/></svg>
-    <div class="ct-title"><b>CITIZEN&nbsp;SERVICE&nbsp;RECORD</b><small>FLIGHT-RECORDER TERMINAL</small></div>
-    <div class="ct-hd-r">NODE&nbsp;<b>CSR-01</b>&nbsp;&middot;&nbsp;STANTON<br><span class="cx" id="ct-clock">--:--:--</span>&nbsp;&middot;&nbsp;v__CSR_VERSION__</div>
-    <button class="ct-exit" id="ct-exit" type="button" title="Return to your dashboard (ESC)">&#10006;&nbsp;CLOSE</button>
-  </div>
-  <div class="ct-main">
-    <div class="ct-console">
-      <div class="ct-pane">
-        <span class="ct-pane-t">&#9670;&nbsp; Telemetry Feed &#183; <b>Live</b></span>
-        <div class="ct-scroll"><div id="ct-feed"></div></div>
-        <span class="ct-pane-f" id="ct-feedcount">standing by</span>
-      </div>
-    </div>
-    <div class="ct-side">
-      <div><div class="ct-sh"><b>&#9670;</b> SIGNAL FLUX</div><div class="ct-chart" id="ct-chart"></div></div>
-      <div><div class="ct-sh"><b>&#9670;</b> DATA STREAM</div><div class="ct-wave" id="ct-wave"></div></div>
-      <div class="ct-stats">
-        <div class="ct-stat"><div class="k">FILES</div><div class="v" id="ct-s-files">0<small id="ct-s-total"></small></div></div>
-        <div class="ct-stat"><div class="k">RECORDS</div><div class="v" id="ct-s-sess">0</div></div>
-        <div class="ct-stat"><div class="k">RATE&nbsp;/s</div><div class="v" id="ct-s-rate">0</div></div>
-        <div class="ct-stat"><div class="k">ELAPSED</div><div class="v" id="ct-s-time">0.0s</div></div>
-      </div>
-    </div>
-  </div>
-  <div class="ct-tasks" id="ct-tasks"></div>
-  <div class="ct-master">
-    <div class="ct-mlabel">MASTER</div><div class="ct-mrail"><div id="ct-mfill"></div></div><div id="ct-mpct">0%</div>
-  </div>
-  <div class="ct-metrics">
-    <div class="ct-mc"><div class="k">PHASE</div><div class="v cx" id="ct-m-phase">STANDBY</div></div>
-    <div class="ct-mc"><div class="k">CHANNELS</div><div class="v" id="ct-m-chan">LIVE&nbsp;&middot;&nbsp;PTU&nbsp;&middot;&nbsp;TP</div></div>
-    <div class="ct-mc"><div class="k">INTEGRITY</div><div class="v ca" id="ct-m-int">NOMINAL</div></div>
-    <div class="ct-mc"><div class="k">LINK</div><div class="v cx">127.0.0.1&nbsp;&middot;&nbsp;SECURE</div></div>
-  </div>
-</div></div>
-<script>
-window.CSRTerm=(function(){
-  var F,mfill,mpct,chart,wave,tasks={},clock,done=false,cb=null,boot=false;
-  var prog=0,target=6,raf=0,pollT=0,streamT=0,fxT=0,clockT=0,t0=0,lastDone=0,lastMs=0,lastPhase='';
-  var TASKS=[['uplink','UPLINK',0,.05],['registry','REGISTRY',.02,.08],['decrypt','DECRYPT',.05,.10],
-             ['parse','PARSE',.10,.85],['compile','COMPILE',.85,.92],['render','RENDER',.92,1]];
-  var PH={'linking to fleet registry':['LINKING',1],'parsing flight telemetry':['PARSING',3],
-    'locating log files':['SCANNING',1],'merging into archive':['MERGING',3],
-    'compiling service record':['COMPILING',4],'embedding hull &amp; armament imagery':['RENDERING',4],
-    'embedding hull & armament imagery':['RENDERING',4],'complete':['COMPLETE',5]};
-  function $(id){return document.getElementById(id);}
-  function clamp(x){return x<0?0:x>1?1:x;}
-  function rnd(n){return Math.floor(Math.random()*n);}
-  function hex(n){var s='';for(var i=0;i<n;i++)s+='0123456789ABCDEF'[rnd(16)];return s;}
-  function build(){
-    F=$('ct-feed');mfill=$('ct-mfill');mpct=$('ct-mpct');chart=$('ct-chart');wave=$('ct-wave');clock=$('ct-clock');
-    var box=$('ct-tasks');box.innerHTML='';tasks={};
-    TASKS.forEach(function(t){var d=document.createElement('div');d.className='ct-task';
-      d.innerHTML='<div class="tl"><b>'+t[1]+'</b><span class="tp">0%</span></div><div class="ct-trail"><div class="ct-tfill"></div></div>';
-      box.appendChild(d);tasks[t[0]]={el:d,fill:d.querySelector('.ct-tfill'),pct:d.querySelector('.tp')};});
-    if(!chart.children.length){for(var i=0;i<11;i++)chart.appendChild(document.createElement('i'));}
-    if(!wave.children.length){for(var j=0;j<28;j++){var w=document.createElement('i');w.style.height='6px';wave.appendChild(w);}}
-  }
-  var HULL=['Drake Cutlass','Anvil Carrack','RSI Polaris','MISC Freelancer','Crusader Intrepid','Aegis Gladius',
-    'Origin 400i','Argo MOLE','Banu Merchantman','RSI Zeus','Aegis Reclaimer','Drake Corsair','Anvil Carrack',
-    'RSI Constellation','Origin 890 Jump','Drake Cutlass Black','MISC Prospector','Aegis Retaliator','Crusader A2 Hercules',
-    'RSI Perseus','Drake Vulture','Origin 300i','Anvil C8X Pisces','Aegis Sabre','Consolidated Nomad'];
-  var SYS=['Stanton','Pyro','Nyx','Terra','Magnus','Odin','Castra','Sol','Ellis','Kellog'];
-  var LOC=['Port Olisar','Everus Harbor','Lorville','Area18','New Babbage','GrimHEX','Orison','Seraphim Station',
-    'microTech','Baijini Point','Klescher Rehabilitation','Ruin Station','Checkmate','the tram platform','a freight elevator'];
-  var ITEM=['railgun','warbond ship','armor set','tractor beam','medgun','multi-tool','mining laser','pledged Idris',
-    'FPS backpack','entire inventory','favorite helmet','ship weapon','quantum drive','box of laglory','crate of Cruz'];
-  function pick(a){return a[rnd(a.length)];}
-  // Don't repeat a joke while it's still on screen or fresh in memory. Each template
-  // remembers when it was last used; picking prefers anything unseen in the last 30s,
-  // and if the pool is exhausted it falls back to whichever line is oldest — so the
-  // spacing is always the best the pool allows rather than collapsing to random.
-  var NO_REPEAT_MS=30000, lastUsed={};
-  function pickFresh(pool, spare){
-    var now=Date.now();
-    function scan(p){
-      // a line never shown yet counts as infinitely old, so it is always eligible —
-      // otherwise nothing qualifies as "fresh" during the first 30 s of a scan and
-      // the picker degenerates to walking the pool in order
-      var fresh=[], oldest=null, at=Infinity;
-      for(var i=0;i<p.length;i++){
-        var t=(p[i] in lastUsed) ? lastUsed[p[i]] : -Infinity;
-        if(now-t>=NO_REPEAT_MS) fresh.push(p[i]);
-        if(t<at){ at=t; oldest=p[i]; }
-      }
-      return {fresh:fresh, oldest:oldest, at:at};
-    }
-    var a=scan(pool), chosen=null;
-    if(a.fresh.length) chosen=a.fresh[rnd(a.fresh.length)];
-    else if(spare){                       // this pool is used up — borrow from the other
-      var b=scan(spare);
-      if(b.fresh.length) chosen=b.fresh[rnd(b.fresh.length)];
-    }
-    // Nothing eligible: return null rather than repeat. The caller waits a moment and
-    // asks again, which makes the 30 s rule absolute instead of best-effort — the only
-    // visible effect is an occasional slightly longer gap between lines.
-    if(chosen) lastUsed[chosen]=now;
-    return chosen;
-  }
-  // proper thousands grouping — digits only, no hex letters ever
-  function grp(n){return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
-  function auec(){var mags=[999,9999,99999,999999,9999999,49999999];return grp(1+Math.floor(Math.random()*pick(mags)));}
-  // The jokes exaggerate, but the NUMBERS have to stay believable or they stop being
-  // funny and just read as broken. So each quantity is bounded to a plausible range:
-  //   {usd}  real money — a big spender, not a fantasy: $2k–$60k, never millions
-  //   {crit} hull left after hitting something at quantum speed: 1–4%
-  //   {gm}   distance to the nearest station when stranded: 18–34 Gm
-  function usd(){return '$'+grp(2000+rnd(58000));}
-  function tok(s){return s.replace(/\{h8\}/g,function(){return hex(8);}).replace(/\{h4\}/g,function(){return hex(4);})
-    .replace(/\{auec\}/g,function(){return auec();})
-    .replace(/\{usd\}/g,function(){return usd();})
-    .replace(/\{crit\}/g,function(){return rnd(4)+1;})
-    .replace(/\{gm\}/g,function(){return rnd(17)+18;})
-    .replace(/\{p3\}/g,function(){return rnd(23)+1;})
-    .replace(/\{n2\}/g,function(){return rnd(99)+1;}).replace(/\{n\}/g,function(){return rnd(9999);})
-    .replace(/\{sys\}/g,function(){return pick(SYS);}).replace(/\{loc\}/g,function(){return pick(LOC);})
-    .replace(/\{item\}/g,function(){return pick(ITEM);})
-    .replace(/\{hull\}/g,function(){return pick(HULL);});}
-  var TECH=[
-    '<span class="cx">OK</span> <span class="cd">0x{h8}</span> entity resolved &#183; verified across <span class="cw">{n2}</span> shards in <span class="cd">{n}ms</span>',
-    '<span class="cd">indexing hull registry</span> <span class="cw">{hull}</span> &#183; loadout port_{h4} <span class="cg">valid</span> &#183; checksum <span class="cd">{h8}</span>',
-    '<span class="cd">session</span> <span class="cd">{h8}</span> decoded &#183; <span class="cx">{n2}</span> events tallied &#183; fingerprint <span class="cd">{h8}&#8228;{h4}</span> <span class="cx">match</span>',
-    '<span class="cd">telemetry stream</span> chunk {n} &#183; <span class="cx">decoded</span> &#183; buffer {n2}% &#183; region <span class="cw">{sys}</span> <span class="cg">nominal</span>',
-    '<span class="cd">cross-referencing patch tags</span> &#183; {n2} manifests &#183; <span class="cx">{n} entries</span> reconciled &#183; clock drift <span class="cd">0.0{n2}s</span>',
-    '<span class="cd">de-duplicating flight records</span> &#183; {n} scanned &#183; <span class="cg">{n2} collapsed</span> &#183; archive integrity <span class="cx">100%</span>',
-    '<span class="cd">resolving weapon manifest</span> &#183; port hardpoint_{h4} &#183; <span class="cx">{n2}</span> mounts mapped &#183; <span class="cg">ok</span>',
-    '<span class="cd">walking quantum log</span> &#183; {n} jumps parsed &#183; drift <span class="cd">{n2}km</span> &#183; frame <span class="cx">{h4}</span> locked',
-    '<span class="cd">hashing kill ledger</span> &#183; <span class="cw">{n2}</span> engagements &#183; PvP/PvE split reconciled &#183; <span class="cg">sealed</span>',
-    '<span class="cd">reconciling ledger</span> &#183; opening balance <span class="cw">{auec}</span> aUEC &#183; <span class="cx">books balanced</span>',
-    '<span class="cd">rebuilding career index</span> &#183; {n2} channels &#183; LIVE / PTU / TP &#183; merge <span class="cg">clean</span>',
-    '<span class="cd">verifying signatures</span> &#183; <span class="cx">{h8}</span> &#183; no tampering &#183; chain of custody <span class="cg">intact</span>',
-    '<span class="cd">normalising timestamps</span> &#183; {n} records &#183; UTC offset <span class="cd">+0{n2}:00</span> &#183; <span class="cg">aligned</span>',
-    '<span class="cd">rebuilding loadout index</span> &#183; {n2} ports &#183; {n} attachments &#183; orphans <span class="cg">0</span>',
-    '<span class="cd">scanning container manifests</span> &#183; {n} crates &#183; seal <span class="cx">{h4}</span> &#183; <span class="cg">unbroken</span>',
-    '<span class="cd">collating death records</span> &#183; {n2} incidents &#183; cause-of-loss resolved &#183; <span class="cx">filed</span>',
-    '<span class="cd">indexing mission contracts</span> &#183; {n} filed &#183; {n2}% closed &#183; ledger <span class="cg">consistent</span>',
-    '<span class="cd">verifying archive integrity</span> &#183; {n} blocks &#183; parity <span class="cx">{h4}</span> &#183; <span class="cg">no corruption</span>',
-    '<span class="cd">mapping hardpoints</span> &#183; <span class="cw">{hull}</span> &#183; {n2} mounts &#183; size class <span class="cx">S{n2}</span> <span class="cg">ok</span>'
-  ];
-  var FUN=[
-    '<span class="cd">spooling quantum drive for jump to</span> <span class="cw">{sys}</span> &#183; calibration {n2}% &#183; <span class="cx">aligned</span>',
-    '<span class="cd">pinging</span> <span class="cw">{loc}</span> &#183; deprecated in patch 3.{p3}, rerouting to <span class="cw">{loc}</span>',
-    '<span class="cd">estimating time to</span> <span class="cw">1.0 release</span> &#183; recomputing &#183; <span class="ca">Soon&#8482;</span>',
-    '<span class="cd">buffing planet tech to</span> v{n2} &#183; polishing the rocks &#183; <span class="cd">please stand by (again)</span>',
-    '<span class="cd">applying server meshing</span> &#183; stitching {n2} shards &#183; status <span class="ca">tentative</span> &#183; do not hold breath',
-    '<span class="cd">reticulating splines &#183; herding NPCs at</span> <span class="cw">{loc}</span> &#183; {n2} wandered into the sea',
-    '<span class="cd">counting your aUEC</span> &#183; balance <span class="cw">{auec}</span> &#183; still not enough for an <span class="cw">Idris</span>',
-    '<span class="cd">bed-logging Citizen</span> &#183; dreams backed up &#183; <span class="cg">consciousness cached</span> to shard',
-    '<span class="cd">rendering</span> <span class="cw">890 Jump</span> interior &#183; loading {n2}% &#183; frames located <span class="cx">eventually</span>',
-    '<span class="cd">verifying pledge</span> &#183; melting nothing today &#183; wallet <span class="cg">safe</span> &#183; concept ship <span class="ca">on sale</span>',
-    '<span class="cd">checking Squadron 42 status</span> &#183; still <span class="ca">When It&#8217;s Done&#8482;</span> &#183; roadmap to the roadmap updated',
-    '<span class="cd">calculating server FPS</span> &#183; result: <span class="cw">{n2}</span> &#183; rounding down to 4 &#183; <span class="cd">good enough</span>',
-    '<span class="cd">ordering ship at ASOP terminal</span> &#183; retrieval timer <span class="cw">{n2} min</span> &#183; go make a coffee',
-    '<span class="cd">tuning quantum boil</span> &#183; fuel at {n2}% &#183; <span class="cd">may explode, may not, thrilling</span>',
-    '<span class="cd">syncing wishlist</span> &#183; {n2} concept jpegs &#183; total <span class="cw">{usd}</span> of real money &#183; <span class="ca">please seek help</span>',
-    '<span class="cd">boarding tram to</span> <span class="cw">{loc}</span> &#183; tram arriving in {n2}s &#183; tram is <span class="cd">imaginary</span>',
-    '<span class="cd">plotting Daymar rally route</span> &#183; {n2} racers &#183; expected survivors <span class="cw">{crit}</span> &#183; <span class="ca">good luck</span>',
-    '<span class="cd">reviewing patch notes</span> &#183; <span class="cw">{n2}</span> fixes &#183; {n2} new bugs &#183; net <span class="ca">character building</span>',
-    '<span class="cd">deploying to</span> <span class="cw">Pyro</span> &#183; lawlessness {n2}% &#183; loot {n2}% &#183; regret <span class="cw">100%</span>',
-    '<span class="cd">wishing you a happy</span> <span class="cw">IAE</span> &#183; warbond total <span class="cw">{usd}</span> &#183; your bank account <span class="cr">disagrees</span>',
-    '<span class="cd">buffing NPC aim</span> &#183; now {n2}% &#183; they can see through walls &#183; <span class="cd">as intended</span>',
-    '<span class="cd">loading character customizer</span> &#183; still no beards &#183; <span class="ca">on the roadmap since 2016</span>',
-    '<span class="cd">queueing for</span> <span class="cw">{loc}</span> elevator &#183; {n2} in line &#183; estimated wait <span class="ca">a patch or two</span>',
-    '<span class="cd">consulting the roadmap</span> &#183; item moved to <span class="ca">next quarter</span> &#183; again &#183; <span class="cd">shocking absolutely no one</span>',
-    '<span class="cd">counting hours in the</span> <span class="cw">{hull}</span> &#183; mostly spent walking to the elevator &#183; <span class="cd">worth it</span>',
-    '<span class="cd">simulating cargo physics</span> &#183; {n2} boxes &#183; {n2} achieved orbit unprompted &#183; <span class="ca">feature</span>',
-    '<span class="cd">polling shard population</span> &#183; <span class="cw">{n2}</span> citizens in <span class="cw">{sys}</span> &#183; {n2}% currently stuck in a door',
-    '<span class="cd">calculating distance to</span> <span class="cw">{loc}</span> &#183; {gm} Gm &#183; brew something, this will take a while',
-    '<span class="cd">indexing your hangar</span> &#183; {n2} ships &#183; {n2} you forgot you owned &#183; <span class="cd">one is still in the wrong system</span>',
-    '<span class="cd">restoring insurance claim</span> &#183; expedite fee <span class="cw">{auec}</span> aUEC &#183; or wait <span class="ca">{n2} minutes</span>',
-    '<span class="cd">checking gravity at</span> <span class="cw">{loc}</span> &#183; {n2}% nominal &#183; do not jump, you will not come back down'
-  ];
-  var WARN=[
-    'freight elevator unresponsive &#183; attempting manual override &#183; override also stuck',
-    'unable to assign power pips &#183; opening engineering menu &#183; menu has despawned',
-    'fire detected in engine bay &#183; locating extinguisher &#183; someone left it on the floor &#183; needs recharge',
-    'setting jump point &#183; NAV refuses to route &#183; have you tried flying there manually?',
-    'hydration critical &#183; Citizen dying of thirst &#183; dispensing <span class="cw">Cruz</span> &#183; vending machine ate your aUEC',
-    'error <span class="cw">30000</span> &#183; connection to shard lost &#183; blaming the elevator',
-    'ship impounded at <span class="cw">{loc}</span> &#183; reason: existing &#183; fine <span class="cw">{auec}</span> aUEC',
-    'tractor beam flung cargo into orbit &#183; recovery odds {n2}% &#183; wishing it well',
-    'quantum fuel at <span class="cw">{crit}%</span> &#183; nearest station <span class="cw">{gm} Gm</span> away &#183; this is fine',
-    'seat ejected Citizen on spawn &#183; medical bed occupied &#183; respawning at <span class="cw">{loc}</span>',
-    'cannot find workaround for bug #{n} &#183; escalating to engineering &#183; <span class="ca">need to wait until next patch</span>',
-    'welp, just lost my <span class="cw">{item}</span> to a bug &#183; filing claim #{n} &#183; recovery in next patch <span class="cd">(maybe)</span>',
-    'CIG has been notified &#183; issue reproduced &#183; marked <span class="ca">fixed in a future release&#8482;</span>',
-    'attempting to exit ship &#183; character stuck in geometry &#183; only fix is <span class="cw">/killself</span>',
-    'inventory desync detected &#183; your <span class="cw">{item}</span> is on another shard &#183; please <span class="cw">re-log</span> and pray',
-    'elevator arrived without a floor &#183; Citizen introduced to the void &#183; <span class="cd">claim ship at</span> <span class="cw">{loc}</span>',
-    'armistice zone disabled &#183; friendly fire enabled &#183; hangar is now <span class="cr">a warzone</span>',
-    'long-term persistence wiped &#183; <span class="cw">{item}</span> gone &#183; account reset &#183; <span class="cd">it builds character</span>',
-    'cargo clipped through the floor &#183; {n2} SCU lost to the planet &#183; <span class="cd">gravity remains undefeated</span>',
-    'ship exploded on hangar spawn &#183; cause: <span class="cd">looked at it wrong</span> &#183; claim timer {n2} min',
-    'quantum travel interrupted by <span class="cd">an asteroid that wasn&#8217;t there</span> &#183; hull integrity <span class="cw">{crit}%</span>',
-    'medical gown equipped &#183; cannot remove &#183; all armor lost &#183; <span class="cr">this is now your look</span>',
-    'sent to <span class="cw">Klescher</span> for a crime you didn&#8217;t commit &#183; sentence: {n2} min of mining',
-    'tried to refuel &#183; refueling arm bugged &#183; now stranded <span class="cw">{gm} Gm</span> from anywhere &#183; <span class="cd">soft death imminent</span>',
-    'party member fell through the map &#183; VOIP replaced with <span class="cd">radio static</span> &#183; reforming group',
-    'pressed <span class="cw">Backspace</span> to respawn &#183; nothing happened &#183; pressed it {n2} more times &#183; still nothing',
-    'delivery box refuses to be picked up &#183; mission failed &#183; reputation -{n2} &#183; <span class="cd">the box wins</span>',
-    'server meshing replication lag &#183; you are now {n2}s in the past &#183; <span class="cd">enjoy the flashback</span>'
-  ];
-  function fakeLine(){
-    var r=Math.random(), t;
-    if(r<.15){
-      t=pickFresh(WARN);
-      return t ? {html:'<span class="cr">&#9888; '+tok(t)+'</span>',warn:true} : null;
-    }
-    // if the chosen category has nothing fresh left, borrow from the other
-    t = r<.52 ? pickFresh(FUN,TECH) : pickFresh(TECH,FUN);
-    return t ? {html:tok(t),warn:false} : null;
-  }
-  var FEED_MAX=15, feedSeen=0;
-  function push(html,hl){var d=document.createElement('div');d.className='ct-ln'+(hl?' ct-hl':'');d.innerHTML=html;
-    F.appendChild(d);while(F.children.length>FEED_MAX)F.removeChild(F.firstChild);
-    feedSeen++;
-    var fc=$('ct-feedcount');
-    // Deliberately NOT "showing N/15": the pane only fits ~11 rows, so the buffer
-    // count would overstate what you can actually see. Buffer depth + total logged
-    // are both true regardless of how tall the frame ends up.
-    if(fc) fc.innerHTML='buffer <b>'+F.children.length+'</b> &#183; <b>'+
-      feedSeen+'</b> logged';}
-  function streamTick(){
-    if(done&&prog>=100){streamT=0;return;}
-    var L=fakeLine();
-    if(!L){                       // every line is still inside its no-repeat window
-      streamT=setTimeout(streamTick,400);
-      return;
-    }
-    push(L.html,!!L.warn);
-    // Regular lines: 399-631ms — tuned by eye over several passes; slow enough to read
-    // a full line without pausing. Warnings hold 2340-3640ms so the joke has time to land.
-    var delay=L.warn?(2340+rnd(1300)):(399+rnd(233));
-    streamT=setTimeout(streamTick,delay);
-  }
-  var TAG='<span class="cx">[CSR]</span> <span class="cx">&#9656;</span> ';
-  function tick(){prog+=Math.max(.3,(target-prog)*0.06);if(prog>target)prog=target;if(prog>100)prog=100;
-    mfill.style.right=(100-prog)+'%';mpct.textContent=Math.round(prog)+'%';
-    TASKS.forEach(function(t){var f=clamp((prog/100-t[2])/(t[3]-t[2]));var o=tasks[t[0]];if(!o)return;
-      o.fill.style.width=(f*100)+'%';o.pct.textContent=Math.round(f*100)+'%';
-      o.el.className='ct-task'+(f>=1?' done':(f>0?' act':''));});
-    raf=requestAnimationFrame(tick);}
-  function fx(){for(var i=0;i<chart.children.length;i++)chart.children[i].style.height=(12+rnd(80)+ (i===rnd(11)?18:0))+'%';
-    var ph=prog/100;for(var j=0;j<wave.children.length;j++){var amp=6+Math.round((2+rnd(22))*(0.4+ph));wave.children[j].style.height=amp+'px';}}
-  function fmtClock(){var d=new Date();function p(n){return(n<10?'0':'')+n;}return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());}
-  function poll(){
-    fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
-      if(!s)return;var pr=s.progress||{},f=(pr.frac!=null?pr.frac:0);
-      var t=Math.min(done?100:99,f*100);if(t>target)target=t;
-      var now=Date.now();
-      if(pr.total){$('ct-s-files').firstChild.nodeValue=pr.done;$('ct-s-total').textContent=' / '+pr.total;
-        var dm=(now-lastMs)/1000;if(dm>0&&lastMs){var rt=Math.max(0,Math.round((pr.done-lastDone)/dm));$('ct-s-rate').textContent=rt;}
-        lastDone=pr.done;lastMs=now;}
-      if(s.sessions!=null)$('ct-s-sess').textContent=(s.sessions).toLocaleString();
-      if(pr.phase&&pr.phase!==lastPhase){lastPhase=pr.phase;var m=PH[pr.phase];
-        if(m){$('ct-m-phase').textContent=m[0];
-          if(pr.phase!=='complete')push(TAG+pr.phase+(pr.total?(' <span class="cd">'+pr.done+' / '+pr.total+'</span>'):''),true);}}
-      if(boot&&s.configured)finish(function(){location.reload();});
-    }).catch(function(){});
-  }
-  function start(opts){build();if(!F)return;boot=!!(opts&&opts.boot);done=false;prog=0;target=6;cb=null;lastPhase='';
-    lastDone=0;lastMs=0;t0=Date.now();F.innerHTML='';$('csrTerm').classList.add('on');
-    push(TAG+'powering on flight-recorder terminal',true);
-    setTimeout(function(){push(TAG+'uplink to fleet registry established',true);},420);
-    setTimeout(function(){push(TAG+'ship &amp; munitions registries synced',true);},820);
-    cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
-    clearTimeout(streamT);streamT=0;setTimeout(streamTick,900);
-    clearInterval(fxT);fx();fxT=setInterval(fx,220);
-    clearInterval(clockT);clock.textContent=fmtClock();clockT=setInterval(function(){clock.textContent=fmtClock();
-      var e=(Date.now()-t0)/1000;$('ct-s-time').textContent=e.toFixed(1)+'s';},1000);
-    clearInterval(pollT);setTimeout(poll,260);pollT=setInterval(poll,450);}
-  // The backend got ~20x faster, so a quick refresh finished in about a second and the
-  // terminal flashed past showing two lines. For anything the user deliberately asked
-  // for, hold it on screen long enough to actually be read; a boot pass gets out of the
-  // way immediately, since nobody asked to look at it.
-  var MIN_SHOW_MS=3000;
-  function finish(done_cb){if(done)return;
-    var waited=Date.now()-t0, hold=boot?0:Math.max(0,MIN_SHOW_MS-waited);
-    if(hold){ setTimeout(function(){finish(done_cb);},hold); return; }
-    cb=done_cb;done=true;target=100;clearInterval(pollT);
-    $('ct-m-phase').textContent='COMPLETE';$('ct-m-int').textContent='SEALED';
-    setTimeout(function(){clearTimeout(streamT);
-      push('<span class="cg">[CSR] &#10004; service record compiled &#8212; sealed</span>',true);
-      push('<span class="cd">      opening dashboard&#8230;</span>');
-      setTimeout(function(){clearInterval(fxT);clearInterval(clockT);cancelAnimationFrame(raf);if(cb)cb();},820);},340);}
-  // Tear the overlay down and hand the page back. Without this a failed scan (most
-  // often: the CSR app was closed, so /api/refresh never answers) left the terminal
-  // covering the dashboard with no way out.
-  function close(){
-    clearInterval(pollT);clearTimeout(streamT);clearInterval(fxT);clearInterval(clockT);
-    cancelAnimationFrame(raf);
-    var el=$('csrTerm'); if(el){el.classList.remove('on');el.classList.remove('failed');}
-    done=true;
-  }
-  function fail(msg){done=true;clearInterval(pollT);clearTimeout(streamT);
-    $('ct-m-phase').textContent='FAULT';$('ct-m-int').textContent='DEGRADED';
-    push('<span class="cr">[CSR] &#10006; '+(msg||'scan failed')+'</span>',true);
-    push('<span class="cd">      press ESC or use the button above to return to your dashboard</span>');
-    var el=$('csrTerm'); if(el) el.classList.add('failed');   // reveals the exit button
-    if(boot) { var b=$('ct-exit'); if(b) b.textContent='RELOAD'; }
-  }
-  // ESC always dismisses a FAILED run (never a healthy one — that would strand the scan)
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'){var el=$('csrTerm'); if(el&&el.classList.contains('failed')) exit();}
-  });
-  function exit(){ if(boot) location.reload(); else close(); }
-  var xb=$('ct-exit'); if(xb) xb.onclick=exit;
-  return {start:start,finish:finish,fail:fail,close:close};
-})();
-</script>
-"""
-
-
 def BOOT_HTML():
-    """Minimal page that opens straight onto the loading terminal while the
-    first scan runs in the background, then reloads into the dashboard."""
-    return (BOOT_TEMPLATE
-            .replace("/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
-            .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
+    """The page of the first start: the progress window while the scan runs, then the dashboard."""
+    return (sc_csr_load.BOOT_HTML
+            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("__CSR_VERSION__", CSR_VERSION))
-
-
-BOOT_TEMPLATE = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>CSR · booting…</title>
-<style>/*__FONTS__*/ html,body{margin:0;height:100%;background:#02040a}</style></head><body>
-<!--__TERMINAL__-->
-<script>window.addEventListener('load',function(){
-  // A startup pass that reused every log finishes in well under a second, so by the
-  // time this page loads the dashboard is often already built. Check first and go
-  // straight there rather than flashing the terminal for half a second.
-  fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
-    if(s&&s.configured&&!s.busy){ location.reload(); return; }
-    CSRTerm.start({boot:true});
-  }).catch(function(){ CSRTerm.start({boot:true}); });
-});</script>
-</body></html>"""
 
 
 # One scrollbar for every box that scrolls, on the dashboard and the setup page. Don't set
@@ -8625,10 +7890,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <title>CSR · Citizen Service Record</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">
 <style>
-/*__FONTS__*/
   :root{
-    --font-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
-    --font-mono:'Share Tech Mono',ui-monospace,Consolas,monospace;
     --bg:#070b11; --bg2:#0b1119; --panel:#111a26; --panel2:#0d1622;
     --line:#1d2c3d; --txt:#dbe7f4; --muted:#8fa7bd; --dim:#647a90;
     --amber:#f4a92a; --cyan:#5bd1e6; --green:#4ade80; --red:#ff5468;
@@ -8677,145 +7939,33 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   a{color:var(--cyan)}
   a.lk{color:inherit;text-decoration:none;border-bottom:1px dotted transparent;transition:.12s}
   a.lk:hover{color:var(--cyan);border-bottom-color:var(--cyan)}
-  /* HUD telemetry readout type — Share Tech Mono */
-  .kpi .l,.kpi .s,.patch-meta,.bar-row .vv,.axis,.row-title .tag,.chip-c,.vpill .vc{font-family:var(--font-mono)}
   .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
   .who{color:var(--cyan);font-weight:var(--w-strong)}
-
   .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:8px 0 26px}
-  .kpi{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
-    border-radius:14px;padding:18px 18px 16px;position:relative;overflow:hidden;box-shadow:var(--card-shadow)}
-  .kpi::after{content:"";position:absolute;left:0;top:0;height:3px;width:100%;
-    background:linear-gradient(90deg,var(--amber),var(--cyan))}
-  .kpi::before{content:"";position:absolute;top:9px;right:9px;width:9px;height:9px;
-    border-top:1px solid var(--cyan);border-right:1px solid var(--cyan);opacity:.45}
-  .kpi .v{font-size:30px;font-weight:var(--w-strong);line-height:1;letter-spacing:.5px}
   /* Overview snapshot: four headline tiles, then a strip of supporting numbers.
      Eight equal tiles used to wrap into a lopsided 6 + 2. */
-  .snap .hero{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
-  .minis{display:grid;grid-template-columns:repeat(auto-fit,minmax(178px,1fr));gap:10px;margin:12px 0 26px}
-  .mini{display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:10px;
-    background:var(--panel2);border:1px solid var(--line);position:relative;overflow:hidden}
-  .mini::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--cyan);opacity:.55}
-  .mini .mi{display:flex;align-items:center;color:var(--cyan);flex:none}
-  .mini .mi .csr-ic{width:20px;height:20px;stroke-width:1.6}
-  .mini .mv{font-size:19px;font-weight:var(--w-strong);font-variant-numeric:tabular-nums;letter-spacing:.4px}
-  .mini .ml{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);
-    margin-left:auto;text-align:right;line-height:1.25}
-  .mini.na{opacity:.72}.mini.na::before{background:var(--line)}
-  .mini.na .mv{color:var(--dim);font-size:16px}.mini.na .mi{color:var(--dim)}
-  .kpi.warn .v{color:var(--amber)}
-  .kpi.bad .v{color:var(--red)}
-  /* a stat this patch's game build never recorded — muted so it reads "absent", not "zero" */
-  .kpi.na .v{color:var(--dim);font-size:24px}
-  .kpi.na::after{background:linear-gradient(90deg,var(--line),transparent)}
-  .kpi .l{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin-top:8px}
-  .kpi .s{font-size:11px;color:var(--dim);margin-top:3px}
-
-  .showcase{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-  @media(max-width:720px){.showcase{grid-template-columns:1fr}}
+  /* a stat this patch's game build never recorded — muted so it reads "absent"{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
   /* periodic cyan light sweep across the art (flight-recorder scanner) */
-  /* flight-recorder HUD chips: take-offs + first/last flown */
-  .mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .mchip{display:flex;flex-direction:column;gap:1px;padding:4px 8px 4px 9px;position:relative;
-    border:1px solid var(--track-line);border-left:2px solid var(--cyan);border-radius:4px;
-    background:rgba(91,209,230,.05)}
-  .mchip.to{border-left-color:var(--amber);background:rgba(240,180,60,.06)}
-  .mchip .mk{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.12em;color:var(--muted)}
-  .mchip .mv{font-family:var(--font-mono);font-size:12.5px;color:var(--txt);font-variant-numeric:tabular-nums;line-height:1.15;font-weight:var(--w-strong)}
-  .mchip.to .mv{color:var(--amber)}
   /* data the game build never recorded — muted so it reads as "absent", not "zero" */
-  .mchip.na{border-left-color:var(--line);background:transparent}
-  .mchip.na .mv{color:var(--dim);font-weight:var(--w-strong)}
-  .bar-row .vv .vv-u{font-family:var(--font-mono);font-size:9.5px;color:var(--dim);letter-spacing:.06em}
-  .bar-row .bsub .mchips{margin-top:5px}
   /* machine spec sheet — a read-out panel, one row per component */
-  .specs{display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:1px;
-    background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-  .spec{display:flex;flex-direction:column;gap:3px;padding:11px 14px;background:var(--panel)}
-  .spec .sk{font-family:var(--font-mono);font-size:8.5px;letter-spacing:.14em;
-    text-transform:uppercase;color:var(--muted)}
-  .spec .sv{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);line-height:1.3;word-break:break-word}
-  .spec .ss{font-family:var(--font-mono);font-size:10px;color:var(--dim)}
-  .spec.na .sv{color:var(--dim);font-weight:var(--w-strong)}
   /* dated list of hardware / driver changes */
-  .tline{display:flex;flex-direction:column;gap:0;margin-top:2px}
-  .tev{display:flex;gap:12px;align-items:baseline;padding:8px 2px;border-bottom:1px dashed var(--line)}
-  .tev:last-child{border-bottom:0}
   /* filler rows that keep a paged list the same height on its short last page */
-  .tev.ghost{border-bottom-color:transparent;pointer-events:none}
-  .tev .td{font-family:var(--font-mono);font-size:11px;color:var(--amber);
-    white-space:nowrap;min-width:88px;font-variant-numeric:tabular-nums}
-  .tev .tw{font-size:12.5px;color:var(--txt)}
-  .tev .tv{font-family:var(--font-mono);font-size:11px;color:var(--dim);margin-left:auto;
-    white-space:nowrap;padding-left:10px}
   /* crash rows: line 1 = when · where · verdict, line 2 = what happened + a details toggle.
      Both lines stay on one line each (ellipsis) so every row, ghost padding included,
      is the same height and the card does not move between pages. */
-  .tev.crow{--cin:132px;flex-direction:column;align-items:stretch;gap:3px}
-  .crow .cl1{display:flex;gap:12px;min-width:0}
-  .crow .cl1{align-items:baseline}
   /* fixed stamp column: line 2 and the details indent to exactly where line 1's text starts */
-  .crow .td{flex:none;width:120px;min-width:120px}
-  .crow .cl1{align-items:center}
-  .crow .cl1 .tw .cs{color:var(--dim)}
-  .crow .cl1 .tv{flex:none;white-space:nowrap}
-  .crow .cl1 .tw{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
-  .crow .cs{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-    font-size:12px;color:var(--dim)}
-  .crow .cdet{width:auto;flex:none;padding:0 9px;line-height:20px;font-size:11px}
-  .crow .cdt{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 14px;
-    margin:6px 0 2px var(--cin);padding:8px 11px;border-left:2px solid var(--line);background:var(--panel);
-    font-family:var(--font-mono);font-size:10.5px;color:var(--txt)}
-  .crow .cdt[hidden]{display:none}
-  .crow .cdt .dk{color:var(--dim);letter-spacing:.08em;text-transform:uppercase;font-size:9.5px}
-  .crow .cdt .dv{min-width:0;overflow-wrap:anywhere}
-  .card h3 .cclr{width:auto;display:inline;padding:1px 8px;font-size:11px;line-height:1.4;
-    text-transform:none;letter-spacing:.03em}
   /* "Your last crash": the where/phase line, same look as a row's line 1 text */
-  .cwhere{font-size:13.5px;color:var(--muted);margin:2px 0 8px}
   /* phone widths: stamp + verdict on line 1, where/when on its own line, then the
      sentence (up to two lines). The sentence box is always two lines tall so the
      ghost rows still match. */
-  @media (max-width:600px){
-    .tev.crow{--cin:0px}
-    .crow .cl1{flex-wrap:wrap;row-gap:2px}
-    .crow .td{width:auto;min-width:0;order:1}
-    .crow .cl1 .tv{order:2}
-    .crow .cl1 .tw{order:3;flex:0 0 100%}
-    .crow .cs{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
-      line-height:17px;min-height:34px}
-    .crow .cdt{margin-left:0}
-  }
   /* "What has crashed you": yours to fix | Star Citizen bugs. Each row is a button that filters
      Every crash; stacks under 700px. */
-  .cbcols{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
-  .cbcol{min-width:0}
-  .cbh{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;
-    color:var(--cyan);margin:6px 0 2px}
-  .tev.cbrow{flex-direction:column;align-items:stretch;gap:2px;--cbi:56px}
-  .cbrow .cbtn{display:flex;gap:12px;align-items:baseline;width:100%;padding:0;margin:0;border:0;
-    background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
-  .cbrow .cbtn:hover .tw{color:var(--cyan)}
-  .cbrow .td{min-width:44px;flex:none}
-  .cbrow .tw{min-width:0}
-  .cbrow .cbq{color:var(--green)}
-  .cbrow .cbsub{padding-left:var(--cbi);font-size:11.5px;color:var(--dim);overflow-wrap:anywhere}
-  .cbrow .cbw{width:auto;display:inline;padding:0 7px;font-size:11px;line-height:1.5;letter-spacing:.03em}
-  @media (max-width:700px){
-    .cbcols{grid-template-columns:1fr}
-    .cbrow .cbtn{flex-wrap:wrap;row-gap:2px}
-  }
   /* configuration health check — diagnosis rows, never tuning advice */
   .chk{display:flex;gap:11px;align-items:flex-start;padding:11px 13px;border-radius:9px;
     border:1px solid var(--line);border-left:3px solid var(--dim);background:var(--panel);margin-top:9px}
-  .chk .ci{flex:0 0 auto;width:19px;height:19px;color:var(--dim);margin-top:1px}
-  .chk .ci svg{width:19px;height:19px}
-  .chk .ct2{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);margin-bottom:2px}
-  .chk .cd{font-size:12.5px;color:var(--muted);line-height:1.6}
-  .chk.bad{border-left-color:#ff5468} .chk.bad .ci{color:#ff5468}
-  .chk.warn{border-left-color:var(--amber)} .chk.warn .ci{color:var(--amber)}
-  .chk.ok{border-left-color:#4ade80} .chk.ok .ci{color:#4ade80}
+  .chk.bad{border-left-color:#ff5468}
+  .chk.warn{border-left-color:var(--amber)}
+  .chk.ok{border-left-color:#4ade80}
   /* live crash / disconnect alerts — fixed so they land wherever you're reading */
   #alerts{position:fixed;right:18px;bottom:18px;z-index:900;display:flex;flex-direction:column;
     gap:9px;max-width:min(430px,calc(100vw - 36px))}
@@ -8835,48 +7985,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .alert .amore{margin-top:7px;font-family:var(--font-mono);font-size:10.5px;color:var(--dim)}
   /* A dot alone reads as decoration. The sweeping bar is the thing that says "this is
      running right now", and it is the first element in the card for that reason. */
-  .wscan{border:1px solid var(--line);border-radius:10px;background:var(--panel2);
-    padding:14px 16px;margin-bottom:13px}
-  .wscan-top{display:flex;align-items:center;gap:11px;flex-wrap:wrap}
-  .wscan .wdot{width:11px;height:11px;border-radius:50%;background:#4ade80;flex:none;
-    animation:sPulse 1.9s ease-out infinite}
-  .wscan.hot .wdot{background:var(--amber);animation-duration:.85s}
-  .wscan.dead .wdot{background:#5a6e81;animation:none}
-  .wscan .wst{font-family:var(--font-display);font-size:15px;letter-spacing:.02em;color:var(--txt)}
-  .wscan.hot .wst{color:var(--amber)}
-  .wscan .wsub{font-family:var(--font-mono);font-size:11px;letter-spacing:.07em;
-    color:var(--dim);margin-left:auto}
-  .wtrack{position:relative;height:5px;border-radius:3px;overflow:hidden;margin-top:12px;
-    background:rgba(120,150,180,.14)}
-  .wtrack::after{content:"";position:absolute;top:0;bottom:0;width:34%;border-radius:3px;
-    background:linear-gradient(90deg,transparent,#4ade80,transparent);
-    animation:wsweep 2.6s cubic-bezier(.5,0,.5,1) infinite}
-  .wscan.hot .wtrack::after{background:linear-gradient(90deg,transparent,var(--amber),transparent);
-    animation-duration:1.15s}
-  .wscan.dead .wtrack::after{animation:none;opacity:.25;
-    background:linear-gradient(90deg,transparent,#5a6e81,transparent)}
   @keyframes wsweep{0%{left:-34%}100%{left:100%}}
-  @media(prefers-reduced-motion:reduce){
-    .wtrack::after{animation:none;left:0;width:100%;opacity:.5}
-    .wscan .wdot{animation:none}}
-  .slights{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:10px}
-  .slight{display:flex;align-items:center;gap:12px;padding:13px 15px;border-radius:9px;
-    border:1px solid var(--line);background:var(--panel2);font-family:var(--font-mono)}
-  .slight .dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:var(--dim);
-    box-shadow:0 0 0 0 rgba(0,0,0,0)}
-  .slight.live .dot{background:#4ade80;animation:sPulse 1.9s ease-out infinite}
-  .slight.idle .dot{background:var(--cyan);opacity:.75}
-  .slight.off  .dot{background:#5a6e81;opacity:.5}
   @keyframes sPulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.55)}70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}
     100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
-  .slight .sn{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong);letter-spacing:.05em}
-  .slight .sm{margin-left:auto;text-align:right;font-size:11px;color:var(--dim);line-height:1.5}
-  .slight .sm b{color:var(--txt);font-weight:var(--w-strong);letter-spacing:.04em}
-  .slight.live .sm b{color:#4ade80}
-  .wbar{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
-  .wbar span{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;color:var(--dim);
-    border:1px solid var(--line);border-radius:7px;padding:7px 11px;background:var(--panel2)}
-  .wbar b{color:var(--cyan);font-weight:var(--w-strong)}
   /* paste-the-path escape hatch: the native folder dialog can end up behind the
      browser on some setups, and there has to be a way through that doesn't depend on
      winning a fight with Windows over window focus */
@@ -8895,56 +8006,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
   .pasterow input:focus{outline:none;border-color:var(--cyan)}
   /* ---- blueprint library: compact filter pills + search, list rows reuse .tline ---- */
-  .vpill.sm{font-size:12px;padding:6px 11px;border-radius:8px}
-  .vpill.sm .vc{font-size:10px;margin-left:5px;opacity:.75}
   /* pager under a long list */
-  .pager{display:flex;align-items:center;gap:12px;margin-top:12px;flex-wrap:wrap}
-  .pager .pgi{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.09em;color:var(--dim)}
-  .pager .foot-link[disabled]{opacity:.35;cursor:default;pointer-events:none}
   /* ---- collapsible detail panels ---- */
-  details.fold{border:1px solid var(--line);border-radius:9px;background:var(--panel2);
-    margin-top:9px;overflow:hidden}
-  details.fold>summary{cursor:pointer;list-style:none;padding:10px 13px;display:flex;
-    align-items:center;gap:9px;font-size:12px;color:var(--muted);user-select:none}
-  details.fold>summary::-webkit-details-marker{display:none}
-  details.fold>summary::before{content:"▸";color:var(--cyan);font-size:10px;transition:transform .15s}
-  details.fold[open]>summary::before{transform:rotate(90deg)}
-  details.fold>summary:hover{color:var(--txt)}
-  details.fold>summary b{color:var(--txt);font-weight:var(--w-strong)}
-  details.fold>summary .cnt{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--dim)}
   /* section footnotes: one line, folded detail */
-  details.fold.nf{margin-top:26px;background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;overflow:visible}
-  details.fold.nf>summary{padding:14px 0 0;font-size:11.5px;color:var(--dim);line-height:1.6;align-items:baseline}
-  details.fold.nf>summary .nfm{margin-left:auto;padding-left:12px;font-family:var(--font-mono);font-size:10px;letter-spacing:.09em;color:var(--dim);text-transform:uppercase;flex:none}
-  details.fold.nf[open]>summary .nfm{opacity:.45}
-  details.fold.nf .nfb{padding:10px 0 2px 17px;font-size:11.5px;color:var(--dim);line-height:1.6}
-  details.fold .foldbody{padding:2px 13px 11px}
   /* ---- setting level meter ---- */
-  .setg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(216px,1fr));gap:8px}
-  .sitem{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
-  .sitem .sk2{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
-  .sitem .sk2 b{color:var(--txt);font-family:var(--font-mono);font-size:11.5px}
-  .lvl{display:flex;gap:3px;margin-top:6px}
-  .lvl i{flex:1;height:4px;border-radius:2px;background:var(--track-line)}
-  .lvl i.on{background:linear-gradient(90deg,var(--cyan),rgba(91,209,230,.6))}
-  .lvl.max i.on{background:linear-gradient(90deg,var(--amber),rgba(240,180,60,.6))}
   /* ---- beta badge + action grid ---- */
   .beta{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:4px;
     border:1px solid rgba(240,180,60,.45);background:rgba(240,180,60,.1);color:var(--amber);
     font-family:var(--font-mono);font-size:8.5px;letter-spacing:.16em;vertical-align:middle}
-  .acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:9px}
   .act{padding:12px 13px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
-  .act .at2{font-size:12.5px;color:var(--txt);font-weight:var(--w-strong);margin-bottom:3px}
-  .act .ad2{font-size:11.5px;color:var(--dim);line-height:1.5;margin-bottom:9px}
   .act .row{display:flex;gap:7px;flex-wrap:wrap}
   .act button{font-family:inherit}
   .act .warn{color:var(--amber)}
   /* shareable summary block */
-  .sharebox{margin-top:12px}
-  .sharebox textarea{width:100%;box-sizing:border-box;min-height:132px;resize:vertical;
-    background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:9px;
-    padding:12px 13px;font-family:var(--font-mono);font-size:11.5px;line-height:1.65}
-
   .card{position:relative;background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);
     border-radius:14px;padding:18px;box-shadow:var(--card-shadow)}
   /* flight-recorder corner brackets (all four corners) */
@@ -8958,88 +8032,32 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .card h3::before{content:"";width:3px;height:12px;background:var(--cyan);border-radius:1px;
     box-shadow:0 0 6px rgba(91,209,230,.5);flex:none}
   .card h3 .u{color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0;font-size:11.5px}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-  .grid3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:16px}
-  @media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
-
   /* patch tabs */
   .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 4px}
   .tab{border:1px solid var(--line);background:var(--panel);color:var(--muted);
     padding:8px 15px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:var(--w-strong);
     transition:.15s;user-select:none}
   .tab:hover{color:var(--txt);border-color:var(--hover-line)}
-  .tab.active{color:#06121f;background:linear-gradient(90deg,var(--amber),#ffca5f);
-    border-color:var(--amber)}
-  .tab.all.active{background:linear-gradient(90deg,var(--cyan),#8fe6f2)}
-
   /* legacy PU/AC venue toggle */
-  .vtoggle{display:flex;gap:10px;margin:2px 0 6px;flex-wrap:wrap}
-  .vpill{font-family:inherit;font-size:14px;font-weight:var(--w-strong);cursor:pointer;
-    border:1px solid var(--line);background:var(--panel);color:var(--muted);
-    padding:10px 18px;border-radius:11px;transition:.14s}
-  .vpill:hover:not(:disabled){color:var(--txt);border-color:var(--hover-line)}
-  .vpill.on{color:#06121f;background:linear-gradient(90deg,var(--amber),#ffca5f);border-color:var(--amber)}
-  .vpill:disabled{opacity:.4;cursor:not-allowed}
-  .vpill .vc{font-family:var(--mono);font-size:11.5px;opacity:.8;margin-left:7px}
-
   /* bars */
   .bars{display:flex;flex-direction:column;gap:11px}
-  .bar-row{display:block}
-  .bar-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:5px}
-  .bar-row .nm{color:var(--txt);font-size:13.5px;font-weight:var(--w-strong);line-height:1.2}
-  .bar-row .rk{color:var(--dim);font-weight:var(--w-strong);margin-right:7px}
-  .bar-track{background:var(--track);border-radius:6px;height:14px;overflow:hidden;border:1px solid var(--track-line)}
-  .bar-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--cyan),#2b9fb3)}
-  .bar-row .vv{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12.5px;white-space:nowrap}
-  .bar-row .bsub{font-family:var(--font-mono);color:var(--dim);font-size:10.5px;
-    letter-spacing:.03em;margin:-1px 0 6px 22px}
-  .bar-row .bsub b{color:var(--cyan);font-weight:400}
-  .tool .bar-fill{background:linear-gradient(90deg,var(--purple),#7d5bb0)}
-
   /* first-flight date list */
-
   .empty{color:var(--dim);font-size:12.5px;padding:8px 0}
-  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:10px}
-  .legend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:5px;vertical-align:middle}
-  .kpi .v{font-variant-numeric:tabular-nums}
-
   /* showcase classification chips */
-  .chip-c{font-size:10.5px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);
-    background:var(--tile);color:var(--muted);text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
-  .chip-c.sz{color:#06121f;font-weight:var(--w-strong);border:0}
-  .chip-c.sz.Small{background:#6fbf7f}.chip-c.sz.Medium{background:#42d0e6}
-  .chip-c.sz.Large{background:#f4a92a}.chip-c.sz.Capital{background:#ff5468}
-  .chip-c.sz.Vehicle,.chip-c.sz.Gravlev{background:#8aa0b8}
-
   /* RSI profile strip */
   .profile{display:flex;align-items:center;gap:16px;background:linear-gradient(180deg,var(--panel),var(--panel2));
     border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin:4px 0 8px}
   .profile img{width:58px;height:58px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:var(--tile)}
-  .profile .pmain{display:flex;flex-direction:column;gap:2px}
   .profile .ph{font-size:17px;font-weight:var(--w-strong)}
-  .profile .psub{color:var(--muted);font-size:12.5px}
-  .profile .pfacts{margin-left:auto;display:flex;gap:22px;flex-wrap:wrap;text-align:right}
-  .profile .pf .l{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim)}
-  .profile .pf .v{font-size:13.5px;color:var(--txt);font-weight:var(--w-strong)}
-  @media(max-width:680px){.profile .pfacts{margin-left:0;width:100%;text-align:left}}
   .note{color:var(--dim);font-size:11.5px;margin-top:26px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
   svg{display:block;width:100%;height:auto;overflow:visible}
-  .axis{fill:var(--muted);font-size:11px}
   rect.hover:hover{opacity:.82;cursor:default}
-  rect.hitcol{cursor:pointer}
-  rect.hitcol:hover{fill:rgba(91,209,230,.07)}
-  .patch-meta{color:var(--muted);font-size:12.5px;margin:2px 0 20px}
-
   /* app shell: sidebar + main */
   .app{display:flex;min-height:100vh}
   /* the logo doubles as a home button — resets channel/account/patch to defaults */
   .csr-ic{width:1em;height:1em}
   /* inline HUD icons that replaced emoji across tiles, titles, callouts & buttons */
-    .kpi .v .csr-ic{width:23px;height:23px;color:var(--cyan);vertical-align:-2px;margin-right:8px;stroke-width:1.6}
-    .row-title .csr-ic{width:18px;height:18px;color:var(--cyan);vertical-align:-2px;margin-right:6px;stroke-width:1.6}
-    .callout .ci .csr-ic{width:24px;height:24px;color:var(--cyan);stroke-width:1.6}
     .mbtn .csr-ic,.dct .csr-ic{width:18px;height:18px;vertical-align:-2px;margin-right:6px;stroke-width:1.6}
-    .vpill .csr-ic{width:17px;height:17px;vertical-align:-2px;margin-right:5px;stroke-width:1.6}
   /* the watcher's heartbeat, in the nav — green while CSR is tailing your logs, and
      faster while Star Citizen is actually writing one. Hidden entirely for a saved
      copy of the page, where nothing is running behind it. */
@@ -9048,7 +8066,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   /* The bar itself still spans the window so its rule and blur reach both edges; the
      controls inside are capped to the same 1180px column the content uses, so they
      line up with the cards below instead of drifting off to the right. */
-  #secTitle{font-size:19px;font-weight:var(--w-strong)}
   /* one-time coach mark: only ever shown to people who actually have several
      accounts, and only until they answer it (choice remembered in this browser) */
   /* One square for every top-bar button. They were 44px while the bell came out at 40
@@ -9069,7 +8086,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   @keyframes pulseAmber{
     0%,100%{box-shadow:0 0 0 0 rgba(244,169,42,.6)}
     70%{box-shadow:0 0 0 6px rgba(244,169,42,0)}}
-
   /* refresh confirm modal + progress overlay */
   .modal-back{position:fixed;inset:0;background:rgba(4,8,13,.72);backdrop-filter:blur(3px);
     display:none;align-items:center;justify-content:center;z-index:60;padding:24px}
@@ -9134,72 +8150,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
      row it has to size to its own label, and an <a> has to be boxed like a <button>
      or it renders as a bare underlined link sitting next to one. */
   .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
-  .row .foot-link,.pager .foot-link{width:auto;display:inline-flex;align-items:center;
+  .row .foot-link{width:auto;display:inline-flex;align-items:center;
     justify-content:center;gap:7px;text-decoration:none;font-size:11.5px;padding:9px 14px;line-height:1}
-  .row .foot-link .csr-ic,.pager .foot-link .csr-ic{width:15px;height:15px;flex:none;stroke-width:1.7}
+  .row .foot-link .csr-ic{width:15px;height:15px;flex:none;stroke-width:1.7}
   .row .foot-link.danger{border-color:rgba(235,110,110,.45);color:#eb6e6e;background:rgba(235,110,110,.08)}
   .content{padding:22px 26px 70px;max-width:1180px}
   @media(max-width:760px){                 /* enable the hover tooltip */               /* ...and actually show it on hover */.content{padding:18px 14px 60px}}
-
-  .row-title{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);
-    margin:26px 0 12px;display:flex;align-items:center;gap:9px}
-  .row-title::before{content:"▲";color:var(--cyan);font-size:8.5px}
-  .row-title:first-child{margin-top:2px}
-  .row-title .tag{color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0;font-size:11px}
-
   /* grouped sub-sections (Combat = ship / FPS / looting). A numbered badge, an icon
      tile and a full-width rule make each group read as its own block. */
-  .gsec{margin:30px 0 0;padding:18px 0 4px;border-top:1px solid var(--line);position:relative}
-  .gsec:first-of-type{margin-top:20px}
-  .gsec::before{content:"";position:absolute;top:-1px;left:0;width:86px;height:2px;
-    background:linear-gradient(90deg,var(--cyan),transparent)}
-  .ghead{display:flex;align-items:center;gap:13px;margin-bottom:16px}
-  .gnum{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;color:var(--cyan);
-    border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:rgba(91,209,230,.06)}
-  .gic{width:42px;height:42px;flex:none;display:flex;align-items:center;justify-content:center;
-    border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--cyan)}
-  .gic .csr-ic{width:24px;height:24px;stroke-width:1.6}
   .gt{font-family:var(--font-display);font-size:16px;font-weight:var(--w-strong);letter-spacing:.05em;
     text-transform:uppercase;color:var(--txt);line-height:1.15}
-  .gs{font-family:var(--font-mono);font-size:11px;color:var(--dim);margin-top:3px;letter-spacing:.02em}
-  .gbody>.hero{margin-top:0}
-  @media(max-width:760px){.gnum{display:none}.gt{font-size:14px}.gs{font-size:10px}}
-
+  @media(max-width:760px){.gt{font-size:14px}}
   /* heatmap */
   .heat{display:grid;grid-template-columns:34px repeat(24,1fr);gap:2px}
-  .heat .hc{aspect-ratio:1;border-radius:2px;background:var(--tile)}
-  .heat .hl{font-size:9.5px;color:var(--dim);display:flex;align-items:center}
   .heat .hx{font-size:8.5px;color:var(--dim);text-align:center}
-
   /* org cards */
   .orgs{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   @media(max-width:700px){.orgs{grid-template-columns:1fr}}
-  .org-card{display:flex;gap:14px;align-items:center;background:linear-gradient(180deg,var(--panel),var(--panel2));
-    border:1px solid var(--line);border-radius:14px;padding:15px 17px}
-  .org-card img{width:52px;height:52px;border-radius:10px;object-fit:cover;background:var(--tile);border:1px solid var(--line)}
-  .org-card .ologo{width:52px;height:52px;border-radius:10px;background:var(--tile);display:flex;
-    align-items:center;justify-content:center;font-size:22px;border:1px solid var(--line)}
-  .org-card .ologo .csr-ic{width:30px;height:30px;color:var(--cyan);stroke-width:1.5}
-  .org-card .oname{font-weight:var(--w-strong);font-size:15px}
-  .org-card .osub{color:var(--muted);font-size:12px;margin-top:2px}
-  .org-card .obadge{margin-left:auto;text-align:right}
-  .org-card .obadge .k{font-size:10px;text-transform:uppercase;color:var(--dim);letter-spacing:.5px}
-  .org-card .obadge .m{font-size:15px;font-weight:var(--w-strong);color:var(--cyan)}
-  .kind-main{color:var(--amber);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:var(--w-strong)}
-  .kind-aff{color:var(--purple);font-size:10px;text-transform:uppercase;letter-spacing:.6px;font-weight:var(--w-strong)}
   .note{color:var(--dim);font-size:11.5px;margin-top:26px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px}
   /* section explainer callout */
-  .callout{display:flex;gap:13px;align-items:flex-start;
-    background:linear-gradient(180deg,var(--panel),var(--panel2));
-    border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:12px;
-    padding:14px 17px;margin:2px 0 18px;font-size:12.8px;line-height:1.6;color:var(--muted);box-shadow:var(--card-shadow)}
-  .callout .ci{font-size:19px;flex:none;line-height:1.3}
-  .callout b{color:var(--txt);font-weight:var(--w-strong)}
-  .callout .ct{color:var(--cyan)}
   .clink{color:var(--cyan);cursor:pointer;font-weight:var(--w-strong);white-space:nowrap;
     border-bottom:1px solid transparent;transition:border-color .12s}
   .clink:hover{border-bottom-color:var(--cyan)}
-
 /* ---- tokens: additions + contrast fixes ---- */
 :root{
   --dim:#7d93a9;                                   /* was #647a90: 4.1:1 -> 5.7:1 on panels */
@@ -9218,13 +8190,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --tint-cyan:rgba(14,147,168,.10); --tint-amber:rgba(212,138,18,.14);
   --scan:transparent;
 }
-
 /* ---- accessibility baseline ---- */
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
-
 /* ---- surfaces: card / kpi / mini / callout / fold share one glass panel ---- */
-.card,.kpi,.mini,.callout,details.fold:not(.nf){
+.card{
   background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow);
   -webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
 .card{border-radius:var(--r-lg);padding:22px 24px}
@@ -9232,88 +8202,28 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .card h3{font-size:15px;font-weight:var(--w-strong);letter-spacing:.06em;margin:0 0 16px}
 .card h3::before{display:none}
 .card h3 .u{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
-.grid2,.grid3{gap:20px}
-
 /* ---- section titles ---- */
-.row-title{font-size:16px;font-weight:var(--w-strong);letter-spacing:.06em;color:var(--txt);margin-top:34px}
-.row-title::before{display:none}
-.row-title .tag{font-family:var(--font-mono);font-size:12px;color:var(--dim)}
-
 /* ---- group(n, icon, title, sub, body) ---- */
-.gsec{margin:44px 0 0;padding:0;border-top:0}
-.gsec:first-of-type{margin-top:22px}
-.gsec::before{display:none}
-.ghead{gap:14px;margin-bottom:18px}
-.gnum{font-size:11px;border-radius:999px;padding:4px 9px;background:var(--tint-cyan);border-color:transparent}
-.gic{width:44px;height:44px;border-radius:var(--r-md);background:var(--glass);border-color:var(--glass-line)}
 .gt{font-size:18px;font-weight:var(--w-strong);letter-spacing:.04em}
-.gs{font-size:12px}
-
 /* ---- kpiRow([[icon,value,label,sub,'na']]) ---- */
 .hero{gap:16px}
-.kpi{border-radius:var(--r-lg);padding:20px 22px 18px}
-.kpi::after,.kpi::before{display:none}           /* accent line belongs to the page hero only */
-.kpi .v{font-size:34px;font-weight:var(--w-strong);letter-spacing:-.01em}
-.kpi .l{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;margin-top:10px}
-.kpi .s{font-family:var(--font-mono);font-size:12px;color:var(--dim);margin-top:4px}
-.kpi.na .v{font-size:26px}
-
+           /* accent line belongs to the page hero only */
 /* ---- miniTile ---- */
-.minis{gap:12px}
-.mini{border-radius:var(--r-md);padding:12px 16px}
-.mini::before{display:none}
-.mini .mv{font-family:var(--font-mono);font-weight:400;font-size:20px}
-.mini .ml{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em}
-
 /* ---- hbars() / barsCard ---- */
 .bars{gap:14px}
-.bar-head .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}  /* long ship names ellipsise */
-.bar-row .nm{font-size:14px;font-weight:var(--w-strong)}
-.bar-row .rk{font-family:var(--font-mono);font-weight:400}
-.bar-row .vv{font-family:var(--font-mono);font-size:13px}
-.bar-row .vv .vv-u,.bar-row .bsub{font-size:11px}
-.bar-track{height:8px;border-radius:999px;border:0;background:var(--track)}
-.bar-fill{border-radius:999px}
-
-/* ---- pills: .vpill / .vpill.sm (+ .vc) ---- */
-.vpill{border-radius:999px;font-weight:var(--w-strong);background:var(--glass);border-color:var(--glass-line)}
-.vpill.on{background:var(--tint-amber);border-color:var(--amber);color:var(--amber)}
-.vpill.sm{border-radius:999px;padding:6px 13px}
-.vpill.sm .vc,.vpill .vc{font-size:11px}
-
-/* ---- .tline > .tev(.td .tw .tv) ---- */
-.tev{padding:10px 2px;border-bottom-style:solid;border-bottom-color:var(--glass-line)}
-.tev .td,.tev .tv{font-size:11.5px}
-.tev .tw{font-size:13.5px}
-
-/* ---- .pager ---- */
-.pager .pgi{font-size:11px}
-
-/* ---- noteFold() / details.fold ---- */
-details.fold:not(.nf){border-radius:var(--r-md)}
-details.fold.nf{margin-top:30px;padding:14px 18px;border-radius:var(--r-md);
-  background:var(--glass);border:1px solid var(--glass-line)}
-details.fold.nf>summary{padding:0;font-size:13.5px;color:var(--muted)}
-details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
-.note{font-size:13px}
-
+  /* long ship names ellipsise */
 /* ---- callout / empty ---- */
-.callout{border-radius:var(--r-md);font-size:13.5px}
 .empty{font-size:13px}
-
 /* ==== CSR Hybrid — shell layer (spec 2) =======================================
    Appended after the spec-1 primitives block. Goes with the spec-2 topbar markup
    (scope pill + popover) and the shell JS next to maybeShowHint(). Sidebar markup
    is unchanged.
    ========================================================================== */
-
 :root{ --menu-bg:rgba(13,20,30,.97); --menu-shadow:0 18px 48px rgba(0,0,0,.55);
   --hover-tint:rgba(255,255,255,.06); --soft:rgba(255,255,255,.04); }
 :root[data-theme="light"]{ --menu-bg:rgba(255,255,255,.98); --menu-shadow:0 18px 48px rgba(23,35,47,.16);
   --hover-tint:rgba(23,35,47,.05); --soft:rgba(23,35,47,.04); }
-
 /* ---- sidebar: floating glass rail ---- */
-
 /* the bar and the cards share one fluid width and the same side padding, so their
    edges line up at any window size */
 .content{max-width:none}
@@ -9321,8 +8231,6 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
 /* charts keep their aspect ratio. On a very wide window a full-width chart stops
    growing taller here and centres in its card */
 .content .card svg{max-height:460px}
-#secTitle{font-size:28px;font-weight:var(--w-strong);letter-spacing:-.01em}
-
 /* ---- top-right menus: layout pass ---- */
 .modal{position:relative}
 /* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
@@ -9415,154 +8323,41 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
 .kon{width:100%;min-height:42px}
 .kstat{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--txt)}
 .kstat span{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-
 /* ---- modals + limited-data banner ---- */
 .modal-back{background:rgba(4,8,13,.6);backdrop-filter:blur(6px)}
 :root[data-theme="light"] .modal-back{background:rgba(23,35,47,.25)}
 .modal{border-radius:var(--r-lg);background:var(--menu-bg);border-color:var(--glass-line);box-shadow:var(--menu-shadow)}
-
 /* ---- signature cards (ships + guns share .sig) ---- */
-.showcase{gap:20px}
 .sig{display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-lg);
   background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}   /* Constellation Mk IV Phoenix */
-.chip-c{font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:5px}
-.chip-c.mk{color:var(--muted)}
-/* HUD chips: one row of key + value pills (also restyles any other .mchip) */
-.mchips{gap:6px;margin-top:0}
-.mchip{flex-direction:row;align-items:center;gap:6px;padding:4px 8px;white-space:nowrap;border-radius:6px;
-  border:1px solid var(--glass-line);background:var(--soft)}
-.mchip.to{border-left-color:var(--glass-line);background:var(--soft)}
-.mchip .mk{font-size:11px;letter-spacing:.1em;color:var(--dim)}
-.mchip .mv,.mchip.to .mv{font-size:12px;font-weight:400;color:var(--cyan)}
-.mchip:not(.to) .mv{color:var(--txt)}
-.mchip.na{background:transparent}.mchip.na .mv{color:var(--dim)}
-
-/* ---- old Overview blocks no longer rendered (safe to delete later): .profile on
-        Overview, .snap, .show-card/.show-img/.show-body. .profile stays for Orgs: ---- */
-.profile{border-radius:var(--r-lg);background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}
 .profile img{border-radius:16px}
-.profile .pf .l{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em}
-@media(max-width:1000px){ .showcase{grid-template-columns:repeat(2,minmax(0,1fr))} }
-@media(max-width:760px){ .showcase{grid-template-columns:1fr}
-}
-
 /* ==== CSR Hybrid — split bar (spec 4) — after the spec-3 block ==== */
 .sb{display:flex;flex-direction:column;gap:14px}
-.sb-head{display:flex;align-items:baseline;gap:10px}
-.sb-big{font-size:34px;font-weight:var(--w-strong);line-height:1;font-variant-numeric:tabular-nums;color:var(--txt)}
-.sb-small{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.sb-bar{display:flex;gap:3px;height:14px;border-radius:999px;overflow:hidden;background:var(--track)}
-.sb-seg{min-width:4px;height:100%}
-.sb-seg:first-child{border-radius:999px 0 0 999px}.sb-seg:last-child{border-radius:0 999px 999px 0}
-.sb-seg:only-child{border-radius:999px}
-.sb-legend{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 24px}
-.sb-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--glass-line);font-size:14px}
-.sb-sw{width:10px;height:10px;border-radius:3px;flex:none}
-.sb-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--txt)}
-.sb-v{font-family:var(--font-mono);font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sb-p{font-family:var(--font-mono);font-size:13px;color:var(--txt);min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
-.sb-empty{opacity:.5}
-
 /* type baseline: one scale, nothing under 12px, mono for numbers and labels only */
 :root{--fs-xs:12px;--fs-sm:13px;--fs-md:14px}
-.kpi .l{font-size:var(--fs-xs);letter-spacing:.08em}
-.kpi .s,.gs,.card h3 .u{font-family:var(--font-display);font-size:var(--fs-sm);letter-spacing:0;
+.card h3 .u{font-family:var(--font-display);font-size:var(--fs-sm);letter-spacing:0;
   text-transform:none;color:var(--muted)}
-.callout{font-size:var(--fs-md);line-height:1.6}
-.patch-meta{font-size:var(--fs-xs)}
-.bar-row .nm{font-size:var(--fs-md)}
-.bar-row .vv{font-size:var(--fs-sm)}
-.kpi .v,.bar-row .vv{font-variant-numeric:tabular-nums}
 /* small labels, chips and table cells that sat at 8.5–11.5px. Selectors match the rules
    they override, so the later one wins at the same specificity */
-.tev .td,.tev .tv,.mchip .mk,.bar-row .vv .vv-u,.sitem .sk2,.sitem .sk2 b,
-.vpill.sm .vc,details.fold.nf > summary .nfm,details.fold.nf .nfb,.cbrow .cbsub,.cbrow .cbw,
-.wbar span,.row .foot-link,.pager .foot-link,.spec .ss,.profile .pf .l,.slight .sm,
-.cbh,.pager .pgi,details.fold > summary .cnt,.act .ad2,.gnum,
-.sb-small,.chip-c,.card h3 .u,.wscan .wsub,.amore{font-size:var(--fs-xs)}
+.row .foot-link,.card h3 .u,.amore{font-size:var(--fs-xs)}
 /* heatmap and spec-sheet axis labels and tiny badges sit in cells too narrow for 12px */
-.heat .hl,.heat .hx,.spec .sk,.beta,.kind-main,.kind-aff,.org-card .obadge .k{font-size:11px}
-
+.heat .hx,.beta{font-size:11px}
 /* panels: bevelled top-right and bottom-left corners, a cyan top edge, a faint lit top.
    corner-shape cuts the border and background together, so nothing inside is clipped.
    Browsers without it keep the asymmetric radius. */
-.card,.kpi,.callout{border-radius:3px 14px 3px 14px;corner-shape:round bevel round bevel}
-.card,.kpi{border-top-color:color-mix(in srgb,var(--cyan) 55%,transparent);
+.card{border-radius:3px 14px 3px 14px;corner-shape:round bevel round bevel}
+.card{border-top-color:color-mix(in srgb,var(--cyan) 55%,transparent);
   background-image:linear-gradient(180deg,color-mix(in srgb,var(--cyan) 6%,transparent),transparent 45%)}
-.callout{border-left:3px solid var(--cyan)}
 /* readouts */
-.kpi .v{font-size:38px;color:color-mix(in srgb,var(--txt) 90%,var(--cyan));
-  text-shadow:0 0 18px color-mix(in srgb,var(--cyan) 35%,transparent)}
-.kpi .l::before{content:"";display:inline-block;width:6px;height:6px;background:var(--cyan);
-  margin-right:8px;vertical-align:1px}
 /* group heads: a rule with a lit cyan rail under the title */
-.ghead{position:relative;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.ghead::after{content:"";position:absolute;left:0;bottom:-1px;width:140px;height:2px;background:var(--cyan);
-  box-shadow:0 0 10px color-mix(in srgb,var(--cyan) 60%,transparent)}
-.gnum{color:var(--amber);background:var(--tint-amber)}
 .card h3{letter-spacing:.12em}
 /* bars: a lit gradient, amber for the top entry of a list */
-.bar-fill{background:linear-gradient(90deg,color-mix(in srgb,var(--cyan) 30%,transparent),var(--cyan));
-  box-shadow:0 0 8px color-mix(in srgb,var(--cyan) 35%,transparent)}
-.bar-row:first-child .rk,.bar-row:first-child .vv{color:var(--amber)}
 /* light theme: glows read as smudges on white */
-:root[data-theme="light"] .kpi .v{text-shadow:none;color:var(--txt)}
-:root[data-theme="light"] .ghead::after,:root[data-theme="light"] .bar-fill{box-shadow:none}
-
 /* ---- page art (layout B): a hero on the page's #1, top-3 picture tiles, row thumbnails.
    A subject with no picture keeps its slot: the list's icon on a dark panel, same size,
    so rows stay aligned and the ranking never skips anyone. */
-.phero{position:relative;height:290px;border-radius:var(--r-lg,12px);overflow:hidden;margin:6px 0 16px;
-  border:1px solid rgba(91,209,230,.24);background:#070b11 linear-gradient(135deg,#0d1824,#070b11)}
-.phero.nok{height:190px}
-.phero .phi{position:absolute;inset:0}
-.phero .phi>img{object-position:center 45%}
-.phi>img,.bgi>img,.bthumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.bgi,.bthumb{position:relative;overflow:hidden}
-.phero .phi.ph{display:flex;align-items:center;justify-content:flex-end;padding-right:6%;color:rgba(91,209,230,.16)}
-.phero .phi.ph .csr-ic{width:240px;height:240px;stroke-width:.8}
-.phero::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(90deg,rgba(7,11,17,.96) 0%,rgba(7,11,17,.8) 32%,rgba(7,11,17,.18) 72%,rgba(7,11,17,0) 100%),
-             linear-gradient(0deg,rgba(7,11,17,.92),rgba(7,11,17,0) 48%)}
-.phero .ph-tx{position:absolute;left:32px;top:22px;z-index:2;max-width:70%}
-.phero .ph-eb{font-family:var(--font-mono);font-size:var(--fs-xs,12px);letter-spacing:.16em;text-transform:uppercase;color:#f4a92a}
-.phero .ph-t{font-family:var(--font-display);font-size:34px;font-weight:var(--w-strong);line-height:1.1;margin-top:8px;color:#fff;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.phero .ph-t a{color:inherit;text-decoration:none}
-.phero .ph-t a:hover{color:#5bd1e6}
-.phero .ph-s{font-family:var(--font-mono);font-size:var(--fs-sm,13px);color:#9fb4c6;margin-top:8px}
-.phero .ph-k{position:absolute;left:24px;right:24px;bottom:18px;z-index:2}
-.phero .ph-k .hero{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
-.phero .ph-k .kpi{background:rgba(10,18,28,.74);backdrop-filter:blur(6px);border-color:rgba(91,209,230,.22);
-  padding:12px 16px;min-height:0;color:#dbe7f4}
-.phero .ph-k .kpi .v{font-size:26px;color:#fff}
-.phero .ph-k .kpi .l,.phero .ph-k .kpi .s{color:#9fb4c6}
-.bgal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:2px 0 14px}
-.bgt{position:relative;border-radius:var(--r-md,8px);overflow:hidden;background:var(--tile);border:1px solid var(--line);
-  display:flex;flex-direction:column;min-width:0}
-.bgt .bgi{display:block;aspect-ratio:16/9;max-height:170px;background-size:cover;background-position:center;background-color:#0b1520}
-.bgt .bgr{position:absolute;left:9px;top:9px;font-family:var(--font-mono);font-size:var(--fs-xs,12px);
-  background:rgba(7,11,17,.82);color:#5bd1e6;border:1px solid rgba(91,209,230,.35);border-radius:4px;padding:1px 7px}
-.bgt:first-child .bgr{color:#f4a92a;border-color:rgba(244,169,42,.55)}
-.bgt .bgn{padding:9px 11px 10px;display:flex;flex-direction:column;gap:3px;min-width:0}
-.bgt .bgnm{font-size:var(--fs-md,14px);font-weight:var(--w-strong);color:var(--txt);line-height:1.25;overflow-wrap:anywhere}
-.bgt .bgnm a{color:inherit}
-.bgt .bgv{font-family:var(--font-mono);font-size:var(--fs-sm,13px);color:var(--cyan)}
-.bgt:first-child .bgv{color:var(--amber)}
-.bar-row.art{display:grid;grid-template-columns:56px minmax(0,1fr);column-gap:12px;align-items:center}
-.bar-row.art>.bthumb{grid-row:1/span 4;width:56px;height:32px;border-radius:4px;background-size:cover;
-  background-position:center;background-color:#0b1520;border:1px solid rgba(91,209,230,.16)}
-.bar-row.art>*:not(.bthumb){grid-column:2;min-width:0}
-.bgi.ph,.bthumb.ph{display:flex;align-items:center;justify-content:center;color:rgba(91,209,230,.42);
-  background:repeating-linear-gradient(135deg,#0b1520 0 6px,#0d1926 6px 12px)}
-.bgi.ph .csr-ic{width:34%;height:auto;max-height:60%}
-.bthumb.ph .csr-ic{width:18px;height:18px}
-:root[data-theme="light"] .bgi.ph,:root[data-theme="light"] .bthumb.ph{
-  color:rgba(14,147,168,.5);background:repeating-linear-gradient(135deg,#e7edf4 0 6px,#eef3f8 6px 12px)}
 /* ---- Blueprints collection: totals, every category in the armour-set row style, album */
 [data-bpplan]{cursor:pointer}
-.ac.ns .st{border-style:dashed}
-.ac.ns:not(.on) .pic img{opacity:.6}
 /* the Kestrel K-7 code: a drawer beside the sidebar entry, a bottom sheet on phones */
 .kpop{display:none;position:fixed;z-index:61;width:min(430px,calc(100vw - 24px));padding:18px 18px 14px;
   background:var(--menu-bg,var(--panel));border:1px solid rgba(244,169,42,.45);border-radius:var(--r-lg,16px);
@@ -9591,80 +8386,19 @@ details.fold.nf>summary .nfm{font-size:11px;color:var(--cyan)}
 .kurl code{font-family:var(--font-mono);font-size:12px;color:var(--cyan);word-break:break-all;flex:1 1 100%}
 .kstat{margin-top:12px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
 .kerr{color:var(--red);font-size:13px;min-height:4px;margin-top:6px}
-/* xparrow-lite icons are 128 px on transparent: shown whole, never blown up */
-img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
-/* their pictures are see-through: hide the placeholder icon behind them */
-*:has(> img[src*="xparrow-lite.pages.dev"]) > svg{visibility:hidden}
 /* the top menu: a page's sections as tabs, icon, name and headline number. Sticks under
    the top bar on wide screens, scrolls sideways when it doesn't fit */
-.snav-at{height:0}
-.snav{display:block;min-width:0;max-width:100%;box-sizing:border-box;position:sticky;top:var(--tbh,0px);z-index:12;margin:0 0 4px;padding:5px;border:1px solid var(--line);border-radius:14px;
-  background:var(--topbar-bg);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-.snav-in{display:flex;gap:3px;width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;overscroll-behavior-x:contain}
-.snav-in::-webkit-scrollbar{display:none}
-.snav-in.ovf{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
-.snav-in.ovl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px);mask-image:linear-gradient(90deg,transparent,#000 48px)}
-.snav-in.ovf.ovl{-webkit-mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,transparent,#000 48px,#000 calc(100% - 48px),transparent)}
-.snav-b{all:unset;box-sizing:border-box;flex:none;scroll-snap-align:start;display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 14px;
-  border-radius:10px;color:var(--muted);cursor:pointer;font-size:14px;font-weight:var(--w-strong);white-space:nowrap;transition:background .12s,color .12s}
-.snav-b i{display:grid;place-items:center;width:20px;height:20px;flex:none}
-.snav-b i svg{width:19px;height:19px;display:block}
-.snav-b b{font-family:var(--font-mono);font-size:11px;font-weight:var(--w-strong);line-height:1;padding:4px 7px;border-radius:999px;background:rgba(139,155,180,.14);color:var(--muted)}
-.snav-b b.warn{color:var(--amber);background:rgba(244,169,42,.14)} .snav-b b.bad{color:var(--red);background:rgba(255,84,104,.14)} .snav-b b.ok{color:var(--green);background:rgba(74,222,128,.12)}
-.snav-b:hover{color:var(--txt);background:rgba(139,155,180,.08)}
-.snav-b.on{color:var(--cyan);background:var(--tint-cyan);box-shadow:inset 0 -2px 0 var(--cyan)}
-.snav-b.on b:not(.warn):not(.bad):not(.ok){background:rgba(91,209,230,.18);color:var(--cyan)}
-.snav-b:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
-@media (prefers-reduced-motion:reduce){ .snav-b{transition:none} }
-.snav-sep{flex:none;width:1px;align-self:stretch;margin:8px 3px;background:var(--line)}
-.snav-cap{font-size:13.5px;color:var(--muted);margin:10px 4px 16px}
-.snav + .gsec,.snav + .spage{margin-top:16px}
-.snav-cap + .gsec,.snav-cap + .spage{margin-top:0}
-.gsec.tabbed{margin-top:0}
-.gsec.tabbed>.ghead{display:none}
-.gsec[hidden]{display:none!important}
-.spage{min-width:0;display:flex;flex-direction:column;gap:20px}
-.spage>*{margin-top:0!important}
-.lstrip{margin:0 0 12px}
 /* Stability: the live watcher as one line on every page */
-.lstrip>.card{padding:10px 14px;margin:0}
-.lstrip #watchBody{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
-.lstrip .wscan{flex:1 1 320px;min-width:0;padding:0;border:0;background:none;margin:0;box-shadow:none}
-.lstrip .wscan-top{margin:0}
-.lstrip .wtrack,.lstrip .wbar{display:none}
-.lstrip .slights{display:flex;gap:8px;margin:0;flex-wrap:wrap}
-.lstrip .slight{padding:4px 10px;min-height:0;gap:8px}
-.lstrip .slight .sm{font-size:0;line-height:1}
-.lstrip .slight .sm b{font-size:11px}
-.stov{align-items:start}
-.invpart{color:var(--amber)}
-#bugMsg{font-size:13px;line-height:1.55;color:var(--muted)}
 /* phones and tablets: the top bar scrolls away so the menu gets the top of the screen */
 @media(max-width:760px){
   /* two rows: the page title with pins, alerts and status, then the scope picker with
      backup, refresh and theme. The handle, scope badge and patch arrows are already in
      the picker */
-  #secTitle{font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   #dataBtn{grid-area:data} #refreshBtn{grid-area:refresh} #themeBtn{grid-area:theme}
   /* the scope line on one line, swipe for the rest */
-  .patch-meta{white-space:nowrap;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}
-  .patch-meta::-webkit-scrollbar{display:none}
-  .patch-meta{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent)}
-
-  .snav{border-radius:0;border-left:0;border-right:0;margin-left:-14px;margin-right:-14px;padding:4px 8px}
-  .snav-b{padding:7px 11px;font-size:13px;gap:7px}
-  .snav-cap{margin:8px 2px 12px;font-size:13px}
   /* the page banner: figures only, no notes or icons, so it fits a phone screen */
-  .phero .ph-k .kpi{padding:10px 12px}
-  .phero .ph-k .kpi .s,.phero .ph-k .kpi .v .csr-ic,.phero .ph-k .kpi .v svg{display:none}
-  .phero .ph-k .kpi .v{font-size:21px}
-  .lstrip .slight{flex:none;width:auto}
-  .lstrip .slights{gap:6px;display:flex!important;flex-direction:row;flex-wrap:wrap;grid-template-columns:none}
-  .lstrip .wscan-top{flex-wrap:wrap;row-gap:2px}
   /* headline tiles two to a row */
   .hero{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px}
-  .kpi{padding:12px 14px}
-  .kpi .v{font-size:26px}
 }
 /* narrow phones: the picker keeps channel and handle. The scope line under it names the patch */
 .ac[data-bpplan]:hover{border-color:var(--cyan)}
@@ -9684,13 +8418,6 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 .ac .cp{display:flex;flex-wrap:wrap;gap:4px}
 .ac .cp i{font-style:normal;font-family:var(--font-mono);font-size:10.5px;padding:1px 5px;border-radius:3px;border:1px solid var(--line);color:var(--muted)}
 :root[data-theme="light"] .ac .pic{background:repeating-linear-gradient(135deg,#e7edf4 0 6px,#eef3f8 6px 12px);color:rgba(14,147,168,.45)}
-@media(max-width:760px){ .bgal{grid-template-columns:1fr 1fr} .bgal .bgt:nth-child(3){display:none}
-  .phero{height:auto;min-height:300px} .phero.nok{min-height:200px}
-  .phero .ph-tx{left:20px;right:20px;top:20px;max-width:none}
-  .phero .ph-t{white-space:normal;font-size:26px}
-  .phero .ph-k{position:relative;left:auto;right:auto;bottom:auto;padding:150px 12px 12px}
-  .phero .ph-k .hero{grid-template-columns:1fr 1fr;gap:8px}
-  .phero .ph-k .kpi{padding:10px 12px} .phero .ph-k .kpi .v{font-size:22px} }
 /*__UPDATE_CSS__*/
 /*__STEEL_CSS__*/
 </style>
@@ -9782,7 +8509,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
     <h3>Online Data</h3>
     <div class="onlinebar">
       <div>
-        <div class="ol-s">Weapon and place art, your RSI profile and orgs, plus the ship,
+        <div class="ol-s">Your RSI profile and orgs, plus the ship,
           item, mission and blueprint catalogues. Update after a patch or when art is missing.
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
@@ -9895,9 +8622,8 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
          versions are downloaded.</p>
 
       <div class="ab-sec">Data Sources</div>
-      <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files, the RSI Ship Matrix, the
-         Star Citizen Wiki and <a class="lk" href="https://xparrow-lite.pages.dev" target="_blank" rel="noopener">xparrow-lite</a>.
-         Profile and orgs: your public RSI pages.</p>
+      <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files and the Star
+         Citizen Wiki. Profile and orgs: your public RSI pages.</p>
 
       <div class="ab-sec">Bugs and Feedback</div>
       <p>The button below opens your email app with a short template. Nothing is sent by itself.</p>
@@ -9954,60 +8680,8 @@ function prefSet(k, lsKey, val){
 // every web link opens in a new tab, including any built without a target
 document.addEventListener('click', e=>{ const a=e.target.closest && e.target.closest('a[href^="http"]');
   if(a && a.target!=='_blank'){ a.target='_blank'; a.rel='noopener'; } }, true);
-const LART=DATA.list_art||{};
-const ART_IC={ship:'ship', gun:'gun', item:'cargo', place:'planet'};
-function lart(kind, name){ const k=LART[kind]; return (k && k[name]) || null; }
-// Pictures load from their source when on screen. Each size is a list of urls, best
-// first: the wiki answers 404 for a width past the original's, RSI lacks a hub render for
-// some hulls, so a failed url steps to the next and the last failure leaves the icon.
-const WIKI_MEDIA='https://media.starcitizen.tools/';
-function artUrls(d, size){
-  if(!d) return [];
-  if(d[0]==='r'){ const sm=d[1], lg=d[2];
-    return [[sm, lg], [lg, sm], [lg.replace('store_large','store_hub_large'), lg]][size]; }
-  if(d[0]==='x'){ const x=DATA.xp; if(!x) return [];       // xparrow-lite fan icon, 128 px
-    if(d[2]==='t') return [x.base+'thumbs/sc/'+d[1]+'.webp'];   // armour and clothing, 256 px
-    return [x.base+(d[2]==='s'?'icons/ship/128/':'icons/128/')+d[1]+'.webp?v='+encodeURIComponent((x.v||{})[d[2]]||'')]; }
-  if(d[0]==='w'){ const p=d[1], n=p.split('/').pop(), orig=WIKI_MEDIA+p;
-    const t=w=>`${WIKI_MEDIA}thumb/${p}/${w}px-${n}${/\.webp$/i.test(n)?'':'.webp'}`;
-    // the wiki resizes to fixed widths only (240, 320, 480, 640, 800, 960, 1200, 1280):
-    // 200 or 400 px answers 404 unless someone asked for that file at that width before
-    return [[t(240), t(320), orig], [t(640), t(480), orig], [t(1280), t(960), t(800), orig]][size]; }
-  return [d[1]];
-}
-function artNext(img){
-  const rest=(img.dataset.alt||'').split('|').filter(Boolean);
-  if(rest.length){ img.dataset.alt=rest.slice(1).join('|'); img.src=rest[0]; } else img.remove();
-}
-function artImg(urls, eager){
-  return urls.length ? `<img src="${esc(urls[0])}" data-alt="${esc(urls.slice(1).join('|'))}" alt=""`+
-    ` ${eager?'fetchpriority="high"':'loading="lazy"'} decoding="async" onerror="artNext(this)">` : '';
-}
-// a picture box in one of three sizes (0 row, 1 tile, 2 hero). The list's icon on a
-// hatched panel sits under the picture: it shows while loading, offline, and for
-// anything with no picture at all.
-function artBox(kind, name, size, cls){
-  const u=artUrls(lart(kind, name), size);
-  return `<span class="${cls} ph"${u.length?` role="img" aria-label="${esc(name)}"`:' aria-hidden="true"'}>`+
-    `${ICON[ART_IC[kind]]||ICON.cargo}${artImg(u)}</span>`;
-}
-// the page opens on its #1: picture, name, a value line, and the first KPI row moved in
-function mountHero(kind, name, eyebrow, sub, href, kpis=true){
-  const c=$('#content'); if(!c || !name) return;
-  const u=artUrls(lart(kind, name), 2);
-  const img=`<div class="phi ph"${u.length?` role="img" aria-label="${esc(name)}"`:' aria-hidden="true"'}>`+
-    `${ICON[ART_IC[kind]]||ICON.cargo}${artImg(u, true)}</div>`;
-  const t = href ? link(href, esc(name)) : esc(name);
-  const h=document.createElement('div'); h.className='phero'+(kpis?'':' nok');
-  h.innerHTML=img+`<div class="ph-tx"><div class="ph-eb">${esc(eyebrow)}</div><div class="ph-t" title="${esc(name)}">${t}</div>`+
-    `<div class="ph-s">${sub||''}</div></div><div class="ph-k"></div>`;
-  const row=kpis && c.querySelector('.hero'); if(row) h.querySelector('.ph-k').append(row); else h.classList.add('nok');
-  const meta=c.querySelector('.patch-meta');
-  if(meta) meta.after(h); else c.prepend(h);
-}
 const $ = s => document.querySelector(s);
 const fmt = n => n.toLocaleString();
-const auec = n => n>=1e9?(n/1e9).toFixed(2)+'B':n>=1e6?(n/1e6).toFixed(1)+'M':n>=1e3?(n/1e3).toFixed(0)+'k':fmt(n);
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const DOW = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 let current = 'all';
@@ -10037,7 +8711,7 @@ function hintSeen(){ try{ return localStorage.getItem(HINT_KEY)==='1'; }catch(e)
 function markHintSeen(){ try{ localStorage.setItem(HINT_KEY,'1'); }catch(e){} }
 function defaultAccount(){ return savedMain(currentChannel) || C().primary; }
 let currentAccount = defaultAccount();
-const A = () => C().acct[currentAccount] || {career:{},patches:{},order:[],showcase:{},patch_playtime:[]};
+const A = () => C().acct[currentAccount] || {career:{},patches:{},order:[],patch_playtime:[]};
 current = defaultScope();
 
 function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
@@ -10114,255 +8788,15 @@ const citizenURL = h => `${RSI}/citizens/${encodeURIComponent(h||'')}`;
 const orgURL = sid => `${RSI}/orgs/${encodeURIComponent(sid||'')}`;
 function link(url, txt, cls){ return url ? `<a href="${url}" target="_blank" rel="noopener" class="${cls||''}">${txt}</a>` : txt; }
 
-// ---- reusable builders ----
-function kpiRow(cards){
-  return `<div class="hero">`+cards.map(([i,v,l,s,cls])=>
-    `<div class="kpi ${cls||''}"><div class="v">${i} ${v}</div><div class="l">${l}</div><div class="s">${s||''}</div></div>`).join('')+`</div>`;
-}
-// Quantum jumps are only in the log from patch 4.4 onward — older builds have no
-// player-attributable jump event, so those scopes read N/A rather than a false 0.
-function qtTile(v){
-  return v.qt_known===false
-    ? [icon('space'), 'N/A', 'Quantum jumps', 'not logged before patch 4.4', 'na']
-    : [icon('space'), fmt(v.qt), 'Quantum jumps', v.qt_targets ? `arrivals · ${fmt(v.qt_targets)} targets set` : 'arrivals'];
-}
-// Your ASOP vehicle count only appears in the log from 4.8 ("Retrieved N entitlements
-// out of M vehicules"). Older builds report an "entitlements" figure that counts pledge
-// items, not ships — it reads 42, 68, then 209, 227 while the real fleet is ~60 — so it
-// is deliberately NOT used rather than showing a number that is wrong.
-// Crew-channel lines are in the log from build 10967244 (Dec 2025).
-// flights of 30 s and more, from the game's telemetry
-function takeoffTile(){
-  const S=(A().csr||{}).ships||{};
-  if(!S.since) return [icon('space'), 'N/A', 'Take-offs', 'logged since Nov 2026', 'na'];
-  const n=Object.entries(S.takeoffs).reduce((a,[p,k])=>a+(current==='all'||(isEra(current)?inEra(current,p):p===current)?k:0),0);
-  return [icon('space'), fmt(n), 'Take-offs', 'since Nov 2026'];
-}
-function aboardTile(v){
-  if(!v.aboard_hours) return [icon('time'), 'N/A', 'Time aboard ships', 'crew channel, from Dec 2025', 'na'];
-  return [icon('time'), v.aboard_hours+'h', 'Time aboard ships',
-          v.crew_hours ? `${v.crew_hours}h in other players’ ships` : 'crew channel, from Dec 2025'];
-}
-function fleetTile(n){
-  return n ? [icon('fleet'), n, 'Fleet size', 'ships at ASOP (all-time)']
-           : [icon('fleet'), 'N/A', 'Fleet size', 'not logged before patch 4.8', 'na'];
-}
-function cardHTML(title, unit, innerId, extra){
-  return `<div class="card" ${extra||''}><h3>${title}${unit?` <span class="u">— ${unit}</span>`:''}</h3><div id="${innerId}"></div></div>`;
-}
-function barsCard(title, unit, innerId){
-  return `<div class="card"><h3>${title}${unit?` <span class="u">— ${unit}</span>`:''}</h3><div class="bars" id="${innerId}"></div></div>`;
-}
 // A titled group of cards. Used where one tab holds several distinct subjects (the
 // Combat tab covers ship combat, on-foot combat and looting) — the numbered badge and
 // full-width rule make the boundaries obvious instead of relying on a small caption.
 // ---- the top menu: one tab per section of a page, with its icon, its name and its headline
 // number. Only the open tab shows. Pages built from group() get it on their own; Blueprints
 // and Stability build theirs from their own pages. The open tab is kept per page.
-let TABS={}; try{ TABS=JSON.parse(localStorage.getItem('csr_tabs')||'{}')||{}; }catch(e){}
-function tabsSave(){ try{ localStorage.setItem('csr_tabs', JSON.stringify(TABS)); }catch(e){} }
-// items: [attributes, icon html, name, number, number class, open?] or '|' for a divider
-function snavHTML(items, label, cap){
-  return `<div class="snav-at"></div><nav class="snav" aria-label="${esc(label)}"><div class="snav-in">`+
-    items.map(x=>x==='|' ? '<span class="snav-sep" aria-hidden="true"></span>' :
-      `<button type="button" class="snav-b${x[5]?' on':''}" ${x[0]}${x[5]?' aria-current="page"':''}>`+
-      `<i>${x[1]}</i><span class="snav-l">${esc(x[2])}</span>`+
-      (x[3]!==''&&x[3]!=null?`<b class="${x[4]||''}">${esc(String(x[3]))}</b>`:'')+`</button>`).join('')+
-    `</div></nav>`+(cap?`<div class="snav-cap">${cap}</div>`:'');
-}
-// the tabs' edges fade where more of them wait
-function snavTop(){
-  document.querySelectorAll('.snav-in').forEach(x=>{
-    const fade=()=>{ x.classList.toggle('ovf', x.scrollWidth>x.clientWidth+2 && x.scrollLeft+x.clientWidth<x.scrollWidth-2);
-      x.classList.toggle('ovl', x.scrollLeft>2); };
-    if(!x.dataset.fade){ x.dataset.fade='1'; x.addEventListener('scroll', fade, {passive:true}); }
-    fade(); });
-}
-// after a tab change: the open tab in view inside the menu, and the page back at the menu
-// when it had scrolled past it
-function snavSettle(){
-  const c=$('#content'); if(!c) return;
-  const on=c.querySelector('.snav-b.on'), box=on&&on.parentElement;
-  if(box && box.scrollWidth>box.clientWidth) box.scrollLeft=on.offsetLeft-box.clientWidth/2+on.offsetWidth/2;
-  const at=c.querySelector('.snav-at'); snavTop();
-  if(at){ const y=at.getBoundingClientRect().top; if(y<0) scrollToY(window.pageYOffset+y); }
-}
-function tabify(){
-  const c=$('#content'); if(!c || section==='orgs' || c.querySelector('.snav')) return;
-  const gs=[...c.children].filter(e=>e.classList.contains('gsec') && e.id);
-  if(gs.length<2){ snavTop(); return; }
-  const act=gs.find(g=>g.id===TABS[section])||gs[0];
-  const items=gs.map((g,i)=>{
-    // the number on a tab: the section's first headline figure. The first section's
-    // figures may have moved up into the page's banner
-    const k=g.querySelector('.kpi')||(i===0?c.querySelector('.phero .kpi'):null);
-    let n=k?((k.querySelector('.v')||{}).textContent||'').trim():'';
-    if(n.length>9||n==='N/A'||n==='\u2014') n='';
-    const cls=k&&/\b(bad|warn)\b/.exec(k.className);
-    return [`data-tab="${g.id}"`, (g.querySelector('.gic')||{}).innerHTML||'', (g.querySelector('.gt')||{}).textContent||'', n, cls?cls[1]:'', g===act]; });
-  gs[0].insertAdjacentHTML('beforebegin', snavHTML(items, 'Sections', esc((act.querySelector('.gs')||{}).textContent||'')));
-  gs.forEach(g=>{ g.classList.add('tabbed'); g.hidden=g!==act; });
-  snavTop();
-}
-document.addEventListener('click', e=>{
-  const b=e.target.closest('#content .snav [data-tab]'); if(!b) return;
-  const c=$('#content'), id=b.dataset.tab; TABS[section]=id; tabsSave();
-  c.querySelectorAll('.gsec.tabbed').forEach(g=>{ g.hidden=g.id!==id; });
-  c.querySelectorAll('.snav [data-tab]').forEach(x=>{ const on=x===b; x.classList.toggle('on',on);
-    if(on) x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current'); });
-  const g=document.getElementById(id), cap=c.querySelector('.snav-cap');
-  if(cap) cap.textContent=g?((g.querySelector('.gs')||{}).textContent||''):'';
-  snavSettle();
-});
-window.addEventListener('resize', ()=>snavTop());
-function group(n, ic, title, sub, body){
-  return `<section class="gsec" id="grp-${n}">`+
-    `<div class="ghead"><div class="gnum">${String(n).padStart(2,'0')}</div>`+
-    `<div class="gic">${icon(ic)}</div>`+
-    `<div class="gtx"><div class="gt">${title}</div><div class="gs">${sub||''}</div></div></div>`+
-    `<div class="gbody">${body}</div></section>`;
-}
 // ISO YYYY-MM-DD -> DD-Mon-YYYY (e.g. 2025-07-27 -> 27-Jul-2025)
 const ddmm = s => { const p=(s||'').split('-'); return p.length===3 ? `${String(p[2]).padStart(2,'0')}-${MON[+p[1]-1]||p[1]}-${p[0]}` : (s||''); };
-// flight-recorder HUD chips: take-offs + first/last flown, for a ship
-// ---- ship chips: TAKE-OFFS + one FLOWN range chip (was FIRST FLOWN + LAST FLOWN) ----
-function shipMetaHTML(first,last,aboard,seat,sess){
-  const cell=(k,v,cls,ttl)=>`<span class="mchip ${cls||''}"${ttl?` title="${ttl}"`:''}><span class="mk">${k}</span><span class="mv">${v}</span></span>`;
-  let out='';
-  if(sess) out+=cell('SESSIONS',fmt(sess),'','Play sessions this ship appeared in');
-  if(aboard) out+=cell('ABOARD',aboard+'h','','Time aboard, from the ship’s crew channel');
-  if(seat) out+=cell('SEAT',seat+'h','','Time in the pilot seat');
-  if(first) out+=cell('FLOWN', ddmm(first)+(last&&last!==first?' → '+ddmm(last):''), '', 'First and last time you flew it');
-  return out?`<div class="mchips">${out}</div>`:'';
-}
-function fmtLongDate(s){
-  const m=(s||'').match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})$/); if(!m) return s||'';
-  const names=['january','february','march','april','may','june','july','august','september','october','november','december'];
-  const i=names.findIndex(n=>n.startsWith(m[1].toLowerCase().slice(0,3)));
-  return `${String(m[2]).padStart(2,'0')}-${i>=0?MON[i]:m[1]}-${m[3]}`;
-}
-function toItems(pairs, color, link){
-  // link: true|'wiki' -> SC wiki ; 'citizen' -> RSI player profile ; else none
-  const url = n => (link==='citizen') ? citizenURL(n) : (link ? wikiURL(n) : null);
-  return (pairs||[]).map(([n,c])=>({label:n, full:n, value:c, disp:fmt(c), color, href:url(n)}));
-}
 
-function profileHTML(){
-  const p = A().profile; if(!p) return '';
-  const av = p.avatar ? `<img src="${p.avatar}" alt="">` : '';
-  const org = p.org_name ? `${esc(p.org_name)} [${esc(p.org_sid||'')}] · ${esc(p.org_rank||'')}` : 'No affiliation';
-  const facts = [['Citizen record', p.record],['Rank', p.rank],['Enlisted', fmtLongDate(p.enlisted)],['Fluency', p.fluency],['Location', p.location]]
-    .filter(f=>f[1]).map(f=>`<div class="pf"><div class="l">${f[0]}</div><div class="v">${esc(f[1])}</div></div>`).join('');
-  const orgL = p.org_sid ? link(orgURL(p.org_sid), org, 'lk') : org;
-  return `<div class="profile">${av}<div class="pmain"><div class="ph">${link(citizenURL(p.handle), esc(p.handle)+' ↗','lk')}</div><div class="psub">${orgL}</div></div><div class="pfacts">${facts}</div></div>`;
-}
-// ---- weekday x hour heatmap ----
-function heatmap(el, grid){
-  let max=1; grid.forEach(r=>r.forEach(x=>{ if(x>max) max=x; }));
-  let h='<div class="heat"><div class="hl"></div>';
-  for(let x=0;x<24;x++) h+=`<div class="hx">${x%3===0?x:''}</div>`;
-  DOW.forEach((d,r)=>{ h+=`<div class="hl">${d}</div>`;
-    for(let c=0;c<24;c++){ const v=grid[r][c]; const a=v?(0.12+0.88*v/max):0;
-      h+=`<div class="hc" style="background:rgba(var(--heat-rgb),${a.toFixed(2)})" title="${d} ${c}:00 — ${v} sessions"></div>`; } });
-  h+='</div>'; el.innerHTML=h;
-}
-
-// ---- vertical bar chart with Y-axis gridlines + labels ----
-function niceMax(v){
-  if(v<=0) return 1;
-  const p=Math.pow(10,Math.floor(Math.log10(v)));
-  for(const m of [1,1.2,1.5,2,2.5,3,4,5,6,8,10]){ if(p*m>=v) return p*m; }
-  return p*10;
-}
-function vbars(el, items, opts={}){
-  const rot=!!opts.rot;
-  const W=opts.w||380, H=opts.h||210;
-  const padL=36, padR=12, padT=14, padB=rot?52:26;
-  const plotW=W-padL-padR, plotH=H-padT-padB;
-  const max=niceMax(Math.max(1,...items.map(d=>d.value)));
-  const n=items.length, step=plotW/n, bw=Math.min(opts.maxbw||40, step*0.7);
-  const yOf=v=>padT+plotH*(1-v/max);
-  let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
-  // gridlines + y labels
-  const lines=4;
-  for(let g=0; g<=lines; g++){
-    const val=max*g/lines, y=yOf(val);
-    s+=`<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W-padR}" y2="${y.toFixed(1)}" style="stroke:var(--grid)"/>`;
-    s+=`<text class="axis" x="${padL-6}" y="${(y+3).toFixed(1)}" text-anchor="end">${opts.fmtY?opts.fmtY(val):Math.round(val)}</text>`;
-  }
-  const click=!!opts.onClick;
-  items.forEach((d,i)=>{
-    const bx=padL + i*step + (step-bw)/2, by=yOf(d.value), bh=padT+plotH-by;
-    s+=`<rect class="hover" x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,bh).toFixed(1)}" rx="2.5" fill="var(--g2)"><title>${esc(d.full||d.label)}: ${d.disp!==undefined?d.disp:d.value}</title></rect>`;
-    const lx=bx+bw/2, ly=H-padB+13;
-    if(rot) s+=`<text class="axis" x="${lx.toFixed(1)}" y="${ly}" text-anchor="end" transform="rotate(-45 ${lx.toFixed(1)} ${ly})">${esc(d.label)}</text>`;
-    else if(d.label!=='') s+=`<text class="axis" x="${lx.toFixed(1)}" y="${ly}" text-anchor="middle">${esc(d.label)}</text>`;
-  });
-  // full-height transparent hit columns for click-to-filter
-  if(click){
-    items.forEach((d,i)=>{
-      const cx0=padL + i*step;
-      s+=`<rect class="hitcol" data-i="${i}" x="${cx0.toFixed(1)}" y="${padT}" width="${step.toFixed(1)}" height="${(H-padT-4).toFixed(1)}" fill="transparent"><title>${esc(d.full||d.label)}: ${d.disp!==undefined?d.disp:d.value} — click to filter</title></rect>`;
-    });
-  }
-  s+='</svg>';
-  el.innerHTML=s;
-  if(click){
-    el.querySelectorAll('rect.hitcol').forEach(r=>
-      r.addEventListener('click',()=>opts.onClick(items[+r.dataset.i], +r.dataset.i)));
-  }
-}
-
-// ---- horizontal bar list ----
-// opts.art = picture kind (ship, gun, item, place) or per row d.ak: the top 3 become
-// picture tiles (4+ rows only) and the rest get a thumbnail
-function hbars(el, items, opts={}){
-  if(!items.length){ el.innerHTML='<div class="empty">None recorded here.</div>'; return; }
-  const max=Math.max(1,...items.map(d=>d.value));
-  const kindOf=d=>d.ak||opts.art, key=d=>d.full||d.label;
-  const galN = opts.art && items.length>=4 ? 3 : 0;
-  const disp=d=>d.disp!==undefined?d.disp:d.value;
-  const tile=(d,i)=>{ const nm = d.href ? link(d.href, esc(d.label), 'lk') : esc(d.label);
-    return `<div class="bgt">${artBox(kindOf(d), key(d), 1, 'bgi')}<span class="bgr">#${i+1}</span>`+
-      `<div class="bgn"><span class="bgnm">${nm}</span><span class="bgv">${disp(d)}</span></div></div>`; };
-  const gal = galN ? `<div class="bgal">${items.slice(0,galN).map(tile).join('')}</div>` : '';
-  el.innerHTML = gal + items.slice(galN).map((d,j)=>{ const i=j+galN;
-    const pct=Math.max(2, 100*d.value/max);
-    const nm = d.href ? link(d.href, esc(d.label), 'lk') : esc(d.label);
-    const sub = d.subHtml ? `<div class="bsub">${d.subHtml}</div>` : (d.sub ? `<div class="bsub">${esc(d.sub)}</div>` : '');
-    const k=kindOf(d), th = k ? artBox(k, key(d), 0, 'bthumb') : '';
-    return `<div class="bar-row ${d.tool?'tool':''}${k?' art':''}"${d.title?` title="${esc(d.title)}"`:''}>`+th+
-      `<div class="bar-head"><div class="nm"><span class="rk">${i+1}</span>${nm}</div>`+
-      `<div class="vv">${disp(d)}</div></div>`+sub+
-      `<div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div></div>`;
-  }).join('');
-}
-
-// ---- donut: tilted 3D ring with leader-line labels (SC star-map vibe) ----
-// ---- flat split bar (Hybrid redesign, spec 4) — the share chart on Flight, Combat,
-// Missions and Stability. It replaced a tilted 3D ring whose leader labels collided
-// when there were several small slices and whose tilt misreported area; one 100% bar
-// plus a legend shows the same shares exactly. Hull-size colours are keyed by NAME so
-// a size keeps its colour across patches — the palette the .chip-c.sz.* chips use.
-const SIZE_COLOR={Small:'#6fbf7f',Medium:'#42d0e6',Large:'#f4a92a',Capital:'#ff5468',
-  Vehicle:'#8aa0b8',Gravlev:'#8aa0b8',Snub:'#b98bff'};
-function splitbar(el, parts, center){
-  const all=(parts||[]).filter(p=>p.value>0).map((p,i)=>({...p, color:/fail|crash|lost/i.test(p.label)?'var(--bad)':`var(--g${Math.min(i+1,5)})`})), total=all.reduce((a,p)=>a+p.value,0);
-  const head=`<div class="sb-head"><span class="sb-big">${center.big}</span>`+
-    `<span class="sb-small">${esc(center.small||'')}</span></div>`;
-  if(!total){ el.innerHTML=`<div class="sb">${head}<div class="sb-bar sb-empty"></div><div class="empty">Nothing recorded in this scope.</div></div>`; return; }
-  const pct=p=>100*p.value/total, lbl=p=>{ const q=pct(p); return q<1?'<1%':Math.round(q)+'%'; };
-  // segments are visual only (aria-hidden); the legend carries every number for
-  // screen readers and keyboard users, so there's nothing to focus in the bar itself
-  const segs=all.map(p=>`<span class="sb-seg" style="flex:${p.value} 0 0;background:${p.color}" title="${esc(p.label)}: ${fmt(p.value)} (${lbl(p)})"></span>`).join('');
-  const rows=all.map(p=>`<li class="sb-row"><i class="sb-sw" style="background:${p.color}"></i>`+
-    `<span class="sb-l">${esc(p.label)}</span><span class="sb-v">${fmt(p.value)}</span><span class="sb-p">${lbl(p)}</span></li>`).join('');
-  el.innerHTML=`<div class="sb">${head}<div class="sb-bar" aria-hidden="true">${segs}</div><ul class="sb-legend">${rows}</ul></div>`;
-}
-
-const NOTE = noteFold(
-  `Built from your client logs. Playtime, ships, missions, deaths, travel and loadout are real. K/D and accuracy aren't in the log any more. Ship kills are logged from 4.10.3.`,
-  `CIG moved combat server-side in the 2026 builds. A weapon's drawn count is how often you pulled it into your hand, not shots fired. Reloads are magazine swaps read off the weapon from 4.10 (ammo-box repools are counted separately), and the repool events before that; carried comes from your stow and holster slots. Armour, attachments and props are left out of the loadout lists. The log names ship deaths. On-foot deaths only show up as gear lost, read from the list the game writes for your body.`);
 // Patch labels. A numeric version reads "Patch 4.8"; a Tech-Preview feature branch
 // carries no version at all (Branch: scp-crafting) so it is named after the feature
 // it was previewing, and 'unknown' is the catch-all for anything else.
@@ -10401,23 +8835,17 @@ function pShort(p){
   return pFeature(p)+' TP';
 }
 const scopeLabel = () => current==='all' ? 'entire career' : pLabel(current).toLowerCase();
-function metaLine(v){ return `<div class="patch-meta">${scopeLabel()} · ${v.first?ddmm(v.first):'—'} → ${v.last?ddmm(v.last):'—'} · ${fmt(v.hours)} h · ${fmt(v.sessions)} sessions · ${v.active_days} active days</div>`; }
-// One plain sentence on the page; the detail one click away. Most people only need to
-// know whether to trust the number. The rest can open it.
-function noteFold(line, more){
-  if(!more) return `<div class="note">${line}</div>`;
-  return `<details class="fold nf"><summary>${line}<span class="nfm">more</span></summary><div class="nfb">${more}</div></details>`;
-}
-function callout(icon, html){ return `<div class="callout"><span class="ci">${icon}</span><div>${html}</div></div>`; }
 
 // ==== SECTION RENDERERS ====
 const SECTIONS = {
-  overview:{title:'Overview', fn:secOverview, steel:true},
-  next:{title:'What\u2019s Next', fn:secNext, steel:true},
-  blueprints:{title:'Blueprints', fn:secBlueprints, steel:true},
-  reputation:{title:'Reputation', fn:secReputation, steel:true},
-  ships:{title:'Ships', fn:secShips, steel:true},
-  ship:{title:'Ship', fn:secShip, steel:true},
+  overview:{title:'Overview', fn:secOverview},
+  next:{title:'What\u2019s Next', fn:secNext},
+  blueprints:{title:'Blueprints', fn:secBlueprints},
+  reputation:{title:'Reputation', fn:secReputation},
+  // a saved copy of the page has no CSR behind it to ask for the places
+  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}}),
+  ships:{title:'Ships', fn:secShips},
+  ship:{title:'Ship', fn:secShip},
   flight:{title:'Flight & Travel', fn:secFlight},
   combat:{title:'Combat', fn:secCombat},
   legacy:{title:'Legacy Combat', fn:secLegacy},
@@ -10428,36 +8856,14 @@ const SECTIONS = {
   economy:{title:'Economy', fn:secEconomy},
   activity:{title:'Activity', fn:secActivity},
   system:{title:'Your Machine', fn:secSystem},
-  stability:{title:'Stability & Crashes', fn:secStability},
+  stability:{title:'Stability', fn:secStability},
   orgs:{title:'Orgs & Profile', fn:secOrgs},
 };
 
-// Places visited: the game asks for your stored items when you land or dock somewhere,
-// and again each time an inventory or shop screen opens there.
-function placesHTML(v){
-  const p=v.places;
-  if(!p) return '';
-  const k=Object.fromEntries(p.by_kind);
-  const out=(k.Outpost||0)+(k.Facility||0), st=(k.Station||0)+(k['Rest stop']||0);
-  return kpiRow([
-      [icon('planet'), fmt(p.n), 'Places visited', 'distinct places'],
-      [icon('hall'), esc(p.home), 'Home base', `${fmt(p.rows[0][3])} ${p.rows[0][3]===1?'session':'sessions'}`],
-      [icon('cargo'), fmt(out), 'Outposts & facilities', `${fmt(k.Outpost||0)} outposts · ${fmt(k.Facility||0)} facilities`],
-      [icon('space'), fmt(st), 'Stations & rest stops', `${fmt(k.Station||0)} stations · ${fmt(k['Rest stop']||0)} rest stops`],
-    ])+
-    barsCard('Most Visited Places','sessions · top 15','placeBars')+
-    noteFold(`Logged when you land or dock, and when an inventory or shop screen opens. Flybys don’t show.`);
-}
-// ==== telemetry cards ====
-// From recordings matched to sessions (v.tlm). A stat a recording didn't have is absent:
-// its tile is left out, never shown as 0. Coverage is counted per stat.
-function miniTile(ic, val, label, na){
-  return `<div class="mini${na?' na':''}"><span class="mi">${ic}</span>`+
-    `<span class="mv">${val}</span><span class="ml">${label}</span></div>`;
-}
+// ==== telemetry ====
+// From recordings matched to sessions (v.tlm). A stat a recording didn't have is absent.
 const tlmStats = v => (v.tlm && v.tlm.stats) || {};
 const tlmOn = v => !!(v.tlm && v.tlm.n_tlm);
-const tlmSess = n => `${fmt(n)} ${n===1?'session':'sessions'}`;
 // whole tanks without ".0", two decimals below 1
 const tlmTanks = x => {
   if(!x) return '0 tanks';
@@ -10466,575 +8872,17 @@ const tlmTanks = x => {
   return s+(s==='1'?' tank':' tanks');
 };
 const tlmNum = x => fmt(+x.toFixed(2));
-// tiles: {k: key or [keys], ic, label, f(values...)}. opts.keys: stats used by opts.body.
-function tlmCard(title, sub, tiles, v, opts={}){
-  const t=v.tlm, st=tlmStats(v);
-  if(!t || !t.n_tlm) return '';
-  const ks=x=>[].concat(x.k);
-  const shown=tiles.filter(x=>ks(x).every(k=>st[k]));
-  const used=(opts.keys||[]).filter(k=>st[k]);
-  const ns=shown.flatMap(x=>ks(x).map(k=>st[k].n)).concat(used.map(k=>st[k].n));
-  if(!ns.length) return '';
-  const top=Math.max(...ns);
-  const minis=shown.map(x=>{
-    const n=Math.min(...ks(x).map(k=>st[k].n));
-    return miniTile(icon(x.ic), x.f(...ks(x).map(k=>st[k].v)), x.label+(n<top?` (${tlmSess(n)})`:''));
-  }).join('');
-  return `<div class="card"${opts.id?` id="${opts.id}"`:''}><h3>${title}${sub?` <span class="u">— ${sub}</span>`:''}</h3>`+
-    (minis?`<div class="minis">${minis}</div>`:'')+(used.length&&opts.body?opts.body:'')+
-    `<div class="bsub">From ${fmt(top)} of ${fmt(t.n_sessions)} sessions with telemetry</div></div>`;
-}
-// One group per page holding that page's telemetry cards. Nothing when no card has data.
-function tlmGroup(n, ic, cards){
-  return cards ? group(n, ic, 'Telemetry', 'From your telemetry recordings', cards) : '';
-}
-function tlmPair(a, b){
-  return a&&b ? `<div class="grid2" style="margin-top:16px">${a}${b}</div>` : (a||b ? `<div style="margin-top:16px">${a||b}</div>` : '');
-}
-// split bar of durations in seconds. Minutes under 2 h, hours above.
-function tlmSplit(el, parts, small){
-  if(!el) return;
-  const total=parts.reduce((a,p)=>a+(p.value||0),0), u=total>=7200?3600:60;
-  splitbar(el, parts.map(p=>({...p, value:Math.round((p.value||0)/u*10)/10})),
-    {big:loadSecs(total), small:small+(u===60?' · minutes':' · hours')});
-}
-// running balance as a step line, points evenly spaced, dates under it
-function stepLine(el, pts){
-  if(!el) return;
-  if(pts.length<2){ el.innerHTML='<div class="empty">No balance changes yet.</div>'; return; }
-  const W=560, H=200, padL=64, padR=12, padT=14, padB=26, plotW=W-padL-padR, plotH=H-padT-padB;
-  const vals=pts.map(p=>p[1]);
-  let lo=Math.min(...vals), hi=Math.max(...vals);
-  if(hi===lo){ hi+=1; lo-=1; }
-  const r=hi-lo;
-  const yf=n=>Math.abs(n)>=1e6&&r>=1e5 ? (n/1e6).toFixed(r>=1e6?1:2)+'M'
-    : Math.abs(n)>=1e3&&r>=100 ? (n/1e3).toFixed(r>=1e3?0:1)+'k' : fmt(Math.round(n));
-  const x=i=>padL+plotW*i/(pts.length-1), y=val=>padT+plotH*(1-(val-lo)/r);
-  let s=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">`;
-  for(let g=0; g<=4; g++){
-    const val=lo+r*g/4, yy=y(val).toFixed(1);
-    s+=`<line x1="${padL}" y1="${yy}" x2="${W-padR}" y2="${yy}" style="stroke:var(--grid)"/>`+
-       `<text class="axis" x="${padL-6}" y="${(+yy+3).toFixed(1)}" text-anchor="end">${yf(val)}</text>`;
-  }
-  let d=`M${x(0).toFixed(1)} ${y(vals[0]).toFixed(1)}`;
-  for(let i=1;i<pts.length;i++) d+=` H${x(i).toFixed(1)} V${y(vals[i]).toFixed(1)}`;
-  s+=`<path d="${d}" fill="none" style="stroke:var(--cyan)" stroke-width="2"/>`;
-  if(pts.length<=120) pts.forEach((p,i)=>{
-    s+=`<circle cx="${x(i).toFixed(1)}" cy="${y(p[1]).toFixed(1)}" r="2.5" style="fill:var(--cyan)"><title>${esc(ddmm(p[0].slice(0,10)))} ${esc(p[0].slice(11,16))}: ${fmt(p[1])} aUEC</title></circle>`;
-  });
-  const marks=[...new Set([0, Math.floor((pts.length-1)/2), pts.length-1])];
-  marks.forEach(i=>{
-    const anchor=i===0?'start':i===pts.length-1?'end':'middle';
-    s+=`<text class="axis" x="${x(i).toFixed(1)}" y="${H-6}" text-anchor="${anchor}">${esc(ddmm(pts[i][0].slice(0,10)))}</text>`;
-  });
-  el.innerHTML=s+'</svg>';
-}
-function tlmWallet(v){
-  return tlmCard('Wallet', 'aUEC', [
-    {k:'uec_end', ic:'credits', label:current==='all'?'Balance now':'Latest balance', f:auec},
-    {k:'uec_earned', ic:'credits', label:'Earned', f:auec},
-    {k:'uec_spent', ic:'spend', label:'Spent', f:auec},
-    {k:['uec_earned','uec_spent'], ic:'scales', label:'Net', f:(e,s)=>(e>s?'+':e<s?'−':'')+auec(Math.abs(e-s))},
-    {k:'uec_max_rise', ic:'credits', label:'Biggest rise', f:auec},
-    {k:'uec_max_drop', ic:'spend', label:'Biggest drop', f:auec},
-  ], v, {id:'tlm-wallet', keys:['uec_end'], body:`<div id="tlmWalletChart"></div>`});
-}
-function tlmWalletMount(v){ stepLine($('#tlmWalletChart'), (v.tlm||{}).wallet_series||[]); }
 // the settings a player toggles, in card order. The rest stay recorded, not shown.
 const IFCS_SHOWN=[['ifcs_coupled','Coupled'], ['ifcs_esp','ESP'], ['ifcs_g_safe','G-safe'],
   ['ifcs_cruise_mode','Cruise'], ['ifcs_speed_limiter','Speed limiter'], ['ifcs_proximity_assist','Proximity assist'],
   ['ifcs_gravity_compensation','Gravity compensation'], ['flight_light_amplification','Light amplification']];
-function tlmFlightCards(v){
-  const km=m=>(m>=100000 ? fmt(Math.round(m/1000)) : (m/1000).toFixed(1))+' km';
-  const rec=tlmCard('Flight records', '', [
-    {k:'top_speed', ic:'flight', label:'Top speed', f:x=>fmt(Math.round(x))+' m/s'},
-    {k:'max_g', ic:'pulse', label:'Max G', f:x=>x.toFixed(1)+' G'},
-    {k:'dist_m', ic:'space', label:'Distance flown', f:km},
-    {k:'takeoffs', ic:'flight', label:'Take-offs', f:fmt},
-    {k:'landings', ic:'planet', label:'Landings', f:fmt},
-    {k:'gear_cycles', ic:'tools', label:'Gear cycles', f:fmt},
-    {k:'t_boost', ic:'time', label:'Boost time', f:loadSecs},
-    {k:'n_boost_critical', ic:'warning', label:'Boost ran out', f:fmt},
-    {k:'h2_used', ic:'cargo', label:'Hydrogen used', f:tlmTanks},
-    {k:'qt_used', ic:'satellite', label:'Quantum fuel used', f:tlmTanks},
-  ], v, {id:'tlm-flight', keys:['t_nav','t_scm'], body:`<div id="tlmModes"></div>`});
-  const fly=tlmCard('How you fly', 'share of flight time', [], v,
-    {id:'tlm-ifcs', keys:['t_ifcs'], body:`<div class="bars" id="tlmIfcs"></div>`});
-  const wpn=tlmCard('Weapons', 'presets by time used', [], v,
-    {id:'tlm-presets', keys:['presets'], body:`<div class="bars" id="tlmPresets"></div>`});
-  return rec+tlmPair(fly, wpn);
-}
-function tlmFlightMount(v){
-  const st=tlmStats(v);
-  if(st.t_nav||st.t_scm) tlmSplit($('#tlmModes'), [
-    {label:'NAV', value:(st.t_nav||{}).v, color:'#b98bff'},
-    {label:'SCM', value:(st.t_scm||{}).v, color:'#42d0e6'}], 'flying');
-  const fi=$('#tlmIfcs');
-  if(fi && st.t_ifcs){
-    const den=(st.t_flying_ifcs||{}).v||0;
-    const t=st.t_ifcs.v;
-    hbars(fi, IFCS_SHOWN.filter(([k])=>t[k]>0).map(([k,name])=>{
-      const pct=den ? Math.min(100, Math.round(100*t[k]/den)) : 0;
-      return {label:name, value:pct, disp:pct+'%', title:loadSecs(t[k])};
-    }));
-  }
-  const pr=$('#tlmPresets');
-  if(pr && st.presets) hbars(pr, Object.entries(st.presets.v).sort((a,b)=>b[1]-a[1])
-    .map(([k,s])=>({label:k, value:s, disp:loadSecs(s), color:'#f4a92a'})));
-}
 const LIGHT_NAMES={misl:'Missile', hit:'Hit', prox:'Proximity', shld:'Shields', pwr:'Power', wpn:'Weapons',
   thr:'Thrusters', cool:'Cooling', qdrv:'Quantum drive', radr:'Radar'};
 const LIGHT_FIRST=['misl','hit','prox'];
-function tlmCombatCards(v){
-  return tlmCard('Warnings &amp; countermeasures', 'warnings by light', [
-    {k:'cm_used', ic:'target', label:'Decoys used', f:x=>fmt(x.DECOY||0)},
-    {k:'cm_used', ic:'satellite', label:'Noise used', f:x=>fmt(x.NOISE||0)},
-  ], v, {id:'tlm-warn', keys:['warn'], body:`<div class="bars" id="tlmWarn"></div>`});
-}
-function tlmCombatMount(v){
-  const el=$('#tlmWarn'), w=(tlmStats(v).warn||{}).v;
-  if(!el || !w) return;
-  const rank=k=>{ const i=LIGHT_FIRST.indexOf(k); return i<0?99:i; };
-  hbars(el, Object.entries(w).sort((a,b)=>rank(a[0])-rank(b[0]) || b[1]-a[1])
-    .map(([k,n])=>({label:LIGHT_NAMES[k]||k, value:n, disp:fmt(n), color:'#ff9147'})));
-}
-function tlmActivityCards(v){
-  const body=tlmCard('On foot &amp; in seat', 'time split', [], v,
-    {id:'tlm-body', keys:['t_on_foot','t_eva','t_seated','t_pilot','t_gunner','t_crew'],
-     body:`<div class="grid2"><div id="tlmLoco"></div><div id="tlmCrew"></div></div>`});
-  const temp=x=>Math.round(x)+' °C';
-  const surv=tlmCard('Survival', '', [
-    {k:'n_downed', ic:'medical', label:'Times downed', f:fmt},
-    {k:'n_dead', ic:'deaths', label:'Deaths', f:fmt},
-    {k:'t_no_air', ic:'warning', label:'Out of air', f:loadSecs},
-    {k:'min_health', ic:'medical', label:'Lowest health', f:x=>fmt(Math.round(x))},
-    {k:'t_starving', ic:'time', label:'Starving', f:loadSecs},
-    {k:'t_dehydrated', ic:'time', label:'Dehydrated', f:loadSecs},
-    {k:'max_radiation', ic:'warning', label:'Peak radiation', f:tlmNum},
-    {k:'max_intox', ic:'pulse', label:'Peak intoxication', f:tlmNum},
-    {k:'max_ext_temp', ic:'day', label:'Hottest surroundings', f:temp},
-    {k:'min_ext_temp', ic:'night', label:'Coldest surroundings', f:temp},
-  ], v, {id:'tlm-survival'});
-  return tlmPair(body, surv);
-}
-function tlmActivityMount(v){
-  const st=tlmStats(v), s=k=>(st[k]||{}).v;
-  if(st.t_on_foot||st.t_eva||st.t_seated) tlmSplit($('#tlmLoco'), [
-    {label:'On foot', value:s('t_on_foot'), color:'#4ade80'},
-    {label:'EVA', value:s('t_eva'), color:'#b98bff'},
-    {label:'Seated', value:s('t_seated'), color:'#42d0e6'}], 'on foot, EVA, seated');
-  if(st.t_pilot||st.t_gunner||st.t_crew) tlmSplit($('#tlmCrew'), [
-    {label:'Pilot', value:s('t_pilot'), color:'#42d0e6'},
-    {label:'Gunner', value:s('t_gunner'), color:'#ff9147'},
-    {label:'Crew', value:s('t_crew'), color:'#f4a92a'}], 'pilot, gunner, crew');
-}
-
-function secFlight(v){
-  // per-session/per-hour rates only mean something where jumps were actually logged
-  const jps = (v.qt_known!==false && v.sessions) ? (v.qt/v.sessions).toFixed(1) : null;
-  const jph = (v.qt_known!==false && v.hours>0) ? (v.qt/v.hours).toFixed(1) : null;
-  $('#content').innerHTML=metaLine(v)+
-    group(1,'ship','Ships &amp; Hulls','What you flew — hulls, sizes and roles',
-      kpiRow([
-        [icon('ship'), v.ships_unique, 'Distinct ships', `types piloted`],
-        [icon('flight'), fmt(v.ships_flown_total), 'Ship boardings', `sessions × ship`],
-        takeoffTile(),
-        aboardTile(v),
-        fleetTile(v.fleet_max),
-      ])+
-      cardHTML('Ship Size Mix','sessions by hull size','sizeChart')+
-      `<div class="grid2" style="margin-top:16px">`+
-      barsCard('Most-Flown Ships', v.ships_rank==='time' ? `hours aboard${v.ships_since?' since '+v.ships_since:''} · sessions · seat · first / last` : 'sessions flown · aboard · seat · first / last','shipBars')+
-      barsCard('Roles Flown','sessions by ship role','roleBars')+`</div>`
-    )+
-    group(2,'satellite','Travel &amp; Navigation','Where you went — quantum travel and the systems you visited',
-      kpiRow([
-        qtTile(v),
-        [icon('planet'), v.systems.length, 'Systems visited', `of 3 in the 'verse`],
-        (jps!==null ? [icon('flight'), jps, 'Jumps / session', `average per play session`]
-                    : [icon('flight'), 'N/A', 'Jumps / session', `no jump data`, 'na']),
-        (jph!==null ? [icon('time'), jph, 'Jumps / hour', `travel intensity`]
-                    : [icon('time'), 'N/A', 'Jumps / hour', `no jump data`, 'na']),
-      ])+
-      barsCard('Systems Visited','sessions with location activity there','sysBars')+
-      noteFold(
-        `Systems come from location names in the log. `+(tlmOn(v) ? `Fuel and distance aren't in the game log. Flight records come from telemetry.`
-          : `Fuel and distance aren't logged. Turn on telemetry in <a class="clink" onclick="event.preventDefault();setOpen('telemetry')">Settings &gt; Telemetry</a> to record them.`),
-        `Stanton, Pyro and Nyx are the only live systems. A session counts for one if any location there shows up. Refuelling is a server-side transaction. The client only logs an error with no amount.`+(tlmOn(v) ? ` Fuel used comes from telemetry. Refuel spend isn't recorded.` : ` Fuel used and refuel spend can't be shown.`)+` Fuel pods bought at a shop count under Economy as purchases.`)
-    )+
-    group(3,'planet','Where You\u2019ve Been','Jurisdictions, armistice zones and hangar requests from the HUD, plus the places you landed',
-      (v.hud_known ? kpiRow([
-        [icon('hall'), fmt(v.hangars||0), 'Hangars requested', 'ASOP hangar calls completed'],
-        [icon('planet'), fmt(v.lz_visits||0), 'Landing-zone visits', 'armistice-zone stays, 10 min apart or more'],
-        [icon('space'), fmt((v.juris||[]).length), 'Jurisdictions', 'whose space you entered'],
-        (()=>{ const p=(v.juris||[]).filter(([k])=>/Ungoverned|Rough & Ready|People/.test(k)).reduce((a,[,s])=>a+s,0);
-               return p ? [icon('warning'), fmt(p), 'Pyro sessions', 'entered Ungoverned / Rough & Ready / People\u2019s Alliance space'] : [icon('warning'), '0', 'Pyro sessions', 'no lawless space entered', 'na']; })(),
-      ])+kpiRow([
-        [icon('members'), fmt(v.crew_jumps_total||0), 'Jumps as crew', `quantum jumps under someone else’s hands`],
-        (v.party&&v.party.hours ? [icon('orgs'), v.party.hours+'h', 'In a party', `${fmt(v.party.accepts)} invites accepted · ${fmt(v.party.sessions)} sessions`]
-                                : [icon('orgs'), '0', 'In a party', `no invites accepted (time as host isn’t logged)`, 'na']),
-        [icon('warning'), fmt(v.crimestat||0), 'CrimeStat rises', `times your rating went up`],
-      ])+`<div class="grid2">`+barsCard('Jurisdictions Entered','sessions · total entries','jurisBars')+
-      barsCard('Pilots You Flew With','sessions · jumps under their hands','crewBars')+`</div>`
-      : `<div class="card"><div class="empty">The HUD notices these come from are only in the log from patch 4.5 onward.</div></div>`)+
-      placesHTML(v)+
-      noteFold(
-        `From the HUD notices the game writes to the log, 4.5 onward.`,
-        `A jurisdiction is who owns the space: UEE for open Stanton space, the four corporations for their planets, Ungoverned, Rough &amp; Ready and People\u2019s Alliance for Pyro, Klescher for prison. Armistice-zone notices fire at every hangar door, so entries within ten minutes count as one visit. The calibration notice names the pilot, so a jump someone else started is a crew jump. Party time runs from accepting an invite to leaving the group; a party you host leaves no trace.`))+
-    tlmGroup(4,'pulse',tlmFlightCards(v))
-  ;
-  tlmFlightMount(v);
-  const byTime = v.ships_rank==='time';
-  const shipItems=(v.ships_top||[]).map(([n,c,first,last,to,aboard,seat])=>({label:n, full:n,
-    value: byTime ? aboard : c, href:wikiURL(n),
-    disp: byTime ? `${aboard} <span class="vv-u">h</span>` : `${fmt(c)} <span class="vv-u">sess</span>`,
-    subHtml: byTime ? shipMetaHTML(first,last,0,seat,c) : shipMetaHTML(first,last,aboard,seat)}));
-  hbars($('#shipBars'), shipItems, {art:'ship'});
-  if(shipItems.length) mountHero('ship', shipItems[0].label, byTime?'Most time aboard':'Most-flown ship',
-    shipItems[0].disp, shipItems[0].href);
-  // the headline counts ships; the bar measures sessions by hull size (the caption says so)
-  const sz=v.ship_size.map(([n,c])=>({label:n,value:c,color:SIZE_COLOR[n]||'#8aa0b8'}));
-  splitbar($('#sizeChart'), sz, {big:fmt(v.ships_unique), small:'distinct ships · bar = sessions by hull size'});
-  hbars($('#roleBars'), toItems(v.ship_role,'#5bd1e6'));
-  hbars($('#sysBars'), toItems(v.systems,'#b98bff').map(d=>({...d, full:d.label+' System'})), {art:'place'});
-  const jb=$('#jurisBars'); if(jb) hbars(jb, (v.juris||[]).map(([k,s,n])=>({label:k, value:s, disp:`${fmt(s)} <span class="vv-u">sess</span> · ${fmt(n)} entries`})));
-  const pb=$('#placeBars'); if(pb) hbars(pb, ((v.places||{}).rows||[]).slice(0,15).map(([nm,sy,kd,n,first])=>({label:nm, value:n,
-    disp:`${fmt(n)} <span class="vv-u">sess</span>`, title:`${sy} · ${kd.toLowerCase()}${first?' · first visit '+ddmm(first):''}`})), {art:'place'});
-  const cw=$('#crewBars'); if(cw){ const rows=(v.crew_pilots||[]).map(([k,s,n])=>({label:k, value:s, disp:`${fmt(s)} <span class="vv-u">sess</span> · ${fmt(n)} jumps`, color:'#b98bff'}));
-    if(rows.length) hbars(cw, rows); else cw.innerHTML='<div class="empty">Every jump here was your own.</div>'; }
-}
-
-// Out of air: suffocation and depressurization notices, merged into one episode per stretch.
-function airHTML(v){
-  const a=v.air;
-  if(!a) return '';
-  return `<div style="margin-top:16px">`+kpiRow([
-      [icon('warning'), fmt(a.n), 'Out of air episodes', `in ${fmt(a.sessions)} ${a.sessions===1?'session':'sessions'}`],
-      [icon('time'), loadSecs(a.secs), 'Time without air', `median ${loadSecs(a.median)}`],
-      [icon('pulse'), loadSecs(a.longest[0]), 'Longest', a.longest[1]?ddmm(a.longest[1]):'—'],
-      [icon('deaths'), fmt(a.nohelm), 'Helmet off', 'no helmet'],
-    ])+noteFold(`Episodes under 2 s are left out.`)+`</div>`;
-}
-// Ship kills from <Vehicle Destroyed> lines (4.10.3 onward): your kills, crippled ships and losses.
-function shipKillsHTML(v){
-  const k=v.ship_kills;
-  if(!k) return '';
-  if(k.empty) return `<div class="card" style="margin-top:16px"><div class="empty">No ship kills in this scope.</div></div>`;
-  const rw=x=>x.replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();
-  const lost=(k.lost||[]).map(r=>`<div class="row"><span>${esc(r.ship)}</span> <span class="sub" style="margin:0">${esc(rw(r.reason))}${r.killer?' · '+esc(r.killer):''}${r.date?' · '+ddmm(r.date):''}</span></div>`).join('');
-  const why=(k.by_reason||[]).map(([r,n])=>`${fmt(n)} ${esc(rw(r))}`).join(', ')||'none';
-  return `<div style="margin-top:16px">`+kpiRow([
-      [icon('kills'), fmt(k.kills), 'Ships destroyed', why],
-      [icon('damage'), fmt(k.crippled), 'Crippled', `not destroyed`],
-      [icon('target'), fmt(k.player_ships), 'Player ships', `owned by other players`],
-      (k.per10h!=null ? [icon('time'), fmt(k.per10h), 'Per 10 h', `over ${fmt(k.hours)} h logged`]
-                      : [icon('time'), 'N/A', 'Per 10 h', `under 1 h logged`, 'na']),
-    ])+
-    barsCard('Ships You Destroyed','top 10 by name','shipKillBars')+
-    (lost ? `<div class="card" style="margin-top:16px"><h3>Ships You Lost <span class="u">— latest ${fmt((k.lost||[]).length)}${k.lost_n>k.lost.length?' of '+fmt(k.lost_n):''}, newest first</span></h3>${lost}</div>` : '')+
-    `</div>`;
-}
-function secCombat(v){
-  const dc=v.death_causes;
-  const guns=v.weapons_top.filter(w=>!w[2]), tools=v.weapons_top.filter(w=>w[2]);
-  const lb=v.loot_boxes||{};
-  const lootSub=['Small','Medium','Large','Other'].filter(k=>lb[k]).map(k=>fmt(lb[k])+' '+k[0]).join(' · ')||'crates & lockers';
-  const info = callout(icon('satellite'),
-    `Current-patch combat (${scopeLabel()}). The 2026 builds log your ship deaths. Ship kills are logged from 4.10.3. No K/D or damage. `+
-    `On-foot deaths only show up as the gear you lost. `+
-    `Loadout is ranked by how often you drew each weapon. Your old kills are under `+
-    `<a class="clink" onclick="gotoSec('legacy')">Legacy Combat</a> →.`);
-  $('#content').innerHTML=metaLine(v)+info+
-    group(1,'ship','Ship Combat','Ship kills and losses from the client log',
-      kpiRow([
-        [icon('deaths'), v.deaths, 'Ship deaths', `ships you lost`],
-        [icon('kills'), dc.collision, 'By collision', `flew into something`],
-        [icon('damage'), dc.other, 'Destroyed / other', `shot down, hazards…`],
-      ])+
-      cardHTML('How Your Ship Was Lost','ship-destruction deaths only','causeChart')+
-      `<div style="margin-top:16px">`+barsCard('Ships You Died in Most','deaths per ship','deathShips')+`</div>`+
-      shipKillsHTML(v)
-    )+
-    group(2,'deaths','Gear Lost on Death','What was on your body when you died, on foot or in a ship',
-      gearLostHTML(v))+
-    group(3,'gun','FPS Combat','Your on-foot loadout — ranked by how often you drew each weapon',
-      kpiRow([
-        [icon('gun'), v.guns_distinct||guns.length, 'Guns carried', `distinct weapons`],
-        (v.reloads_total
-          ? [icon('reload'), fmt(v.reloads_total), 'Reloads', v.repools_total ? `magazine swaps · ${fmt(v.repools_total)} repools from ammo boxes` : `magazine swaps`]
-          : [icon('reload'), 'N/A', 'Reloads', `not logged in this patch`, 'na']),
-        [icon('tools'), v.tools_distinct||tools.length, 'Tools carried', `distinct utility`],
-      ])+
-      `<div class="grid2">`+
-      barsCard('Favorite Guns','times drawn','gunBars')+
-      barsCard('Tools & Utility','times drawn','toolBars')+`</div>`
-    )+
-    group(4,'medical','Injuries &amp; Treatment','What hurt you, and where you had it fixed',
-      ((v.injuries_total||(v.medbed&&v.medbed.n)) ? kpiRow([
-        [icon('warning'), fmt(v.injuries_total||0), 'Injuries', `HUD warnings, 4.4 onward`],
-        [icon('damage'), fmt(v.injuries_severe||0), 'Severe or worse', `needed a proper bed`],
-        [icon('medical'), fmt(v.medbed.n||0), 'Med-bed treatments', `surgeries that went through`],
-        [icon('ship'), fmt(v.medbed.ship||0), 'In a ship’s medbay', `the rest in a hospital`],
-      ])+`<div class="grid2">`+
-      barsCard('Where It Hurt','injury warnings by body part','injBars')+
-      barsCard('What the Bed Fixed','body parts treated','medBars')+`</div>`
-      : `<div class="card"><div class="empty">No injuries or treatments in this scope. Injury warnings are in the log from 4.4; med-bed surgeries from every patch.</div></div>`)+
-      airHTML(v)
-    )+
-    group(5,'cargo','Looting &amp; Inventory','What you hauled — client-side events, so this spans every patch',
-      kpiRow([
-        [icon('cargo'), fmt(v.containers_looted||0), 'Containers looted', lootSub],
-        [icon('transfer'), fmt(v.transfers||0), 'Items transferred', `moved between inventories`],
-        [icon('deaths'), fmt(v.corpse_loots||0), 'Corpse loots (approx.)', `gear stripped off NPC bodies`],
-      ])
-    )+
-    tlmGroup(6,'warning',tlmCombatCards(v))+
-    `${NOTE}`;
-  tlmCombatMount(v);
-  hbars($('#gunBars'), toItems(guns.map(w=>[w[0],w[1]]), null, true), {art:'gun'});
-  hbars($('#toolBars'), toItems(tools.map(w=>[w[0],w[1]]), null, true).map(x=>({...x,tool:true})), {art:'item'});
-  splitbar($('#causeChart'), [{label:'Collision',value:dc.collision,color:'#ff9147'},{label:'Destroyed / other',value:dc.other,color:'#ff5468'}], {big:v.deaths, small:'ship deaths'});
-  hbars($('#deathShips'), toItems(v.death_ships,'#ff5468', true), {art:'ship'});
-  const skb=$('#shipKillBars'); if(skb) hbars(skb, toItems((v.ship_kills||{}).top,'#4ade80', true), {art:'ship'});
-  const ib=$('#injBars'); if(ib) hbars(ib, (v.injury_parts||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n), color:'#ff9147'})));
-  const mb=$('#medBars'); if(mb) hbars(mb, ((v.medbed||{}).parts||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n), color:'#4ade80'})));
-  const gl=v.gear_lost;
-  const gc=$('#glCats'); if(gc&&gl) splitbar(gc, gl.cats.map(([k,n])=>({label:k, value:n, color:GEAR_COLOR[k]||'#8b9bb4'})),
-    {big:fmt(gl.items), small:'items lost'});
-  const gt=$('#glTop'); if(gt&&gl) hbars(gt, toItems(gl.top,'#ff5468', true), {art:'item'});
-  // the first numbers on this page are ship deaths: they stay under Ship combat, not on a gun
-  if(guns.length) mountHero('gun', guns[0][0], 'Most-drawn gun', `drawn ${fmt(guns[0][1])}×`, wikiURL(guns[0][0]), false);
-}
-const GEAR_COLOR={'Magazines & ammo':'#f4a92a','Grenades':'#ff9147','Medical':'#4ade80','Tools':'#b98bff',
-  'Armor':'#42d0e6','Weapon attachments':'#6fbf7f','Weapons':'#ff5468'};
-function gearLostHTML(v){
-  const g=v.gear_lost;
-  if(!g) return `<div class="card"><div class="empty">No gear lost to a death in this scope. `+
-    `The game lists what was on your body about 30 seconds after you die.</div></div>`;
-  return kpiRow([
-      [icon('deaths'), fmt(g.n), 'Deaths with gear lost', 'on foot and in ships'],
-      [icon('cargo'), fmt(g.items), 'Items lost', `${fmt(g.median)} per death, typically`],
-      [icon('gun'), fmt(g.weapons), 'Guns lost', 'not counting magazines'],
-      [icon('warning'), fmt(g.max), 'Most in one death', 'items on the body'],
-    ])+
-    callout(icon('satellite'),
-      `About 30 seconds after you die, the game writes down everything on your body. That list is the only `+
-      `trace an on-foot death leaves, so this counts deaths the ship-death figure above can't see. `+
-      `Your body itself (head, hair, mobiGlas) is left out.`)+
-    `<div class="grid2">`+
-    cardHTML('What You Lose','items by kind','glCats')+
-    barsCard('Lost Most Often','items, across every death','glTop')+`</div>`;
-}
-
-function renderCombat(v, L, o){
-  const head=(o.prefix||'');
-  if(!L || !L.has_data){
-    $('#content').innerHTML=head+
-      `<div class="card"><div class="empty" style="padding:24px 4px;font-size:14px;line-height:1.7">${o.empty}</div></div>`;
-    if(o.after) o.after();
-    return;
-  }
-  const sh=L.ship, fp=L.fps;
-  $('#content').innerHTML=head+metaLine(v)+
-    group(1,'ship','Ship Combat','Kills and losses while flying — from the era the log recorded them',
-      kpiRow([
-        [icon('target'), fmt(sh.kill_pvp), 'PvP ship kills', `players downed`],
-        [icon('deaths'), fmt(sh.death_pvp), 'PvP ship deaths', `killed by players`],
-        [icon('scales'), sh.pvp_kd, 'Ship PvP K/D', `ratio`],
-        [icon('npc'), fmt(sh.kill_pve), 'PvE ship kills', `NPC ships`],
-        [icon('ship'), fmt(L.veh_kills), 'Ships destroyed', `vehicles blown up`],
-        [icon('kills'), fmt(L.ram_kills), 'Ram kills', `by collision`],
-      ])+
-      `<div class="grid2">`+
-      barsCard('Deadliest Ship Weapons','kills dealt','lcWpnS')+
-      barsCard('Ships You Rammed With','ram / collision kills','lcRam')+`</div>`
-    )+
-    group(2,'gun','FPS Combat','Kills and losses on foot',
-      kpiRow([
-        [icon('target'), fmt(fp.kill_pvp), 'PvP FPS kills', `players downed`],
-        [icon('deaths'), fmt(fp.death_pvp), 'PvP FPS deaths', `killed by players`],
-        [icon('scales'), fp.pvp_kd, 'FPS PvP K/D', `ratio`],
-        [icon('npc'), fmt(fp.kill_pve), 'PvE FPS kills', `NPCs on foot`],
-        [icon('warning'), fmt(L.suicide), 'Suicides', `self-inflicted`],
-      ])+
-      barsCard('Deadliest FPS Weapons','kills dealt','lcWpnF')
-    )+
-    group(3,'members','Rivals',o.rivalsTag,
-      `<div class="grid2">`+
-      barsCard('Players You Killed Most','PvP kills','lcKilled')+
-      barsCard('Players Who Killed You Most','PvP deaths','lcBy')+`</div>`
-    )+
-    `<div class="note">${o.note}</div>`;
-  hbars($('#lcWpnS'), toItems(L.top_weapons_ship, '#ff9147', true));
-  hbars($('#lcRam'), toItems(L.top_ram_ships, '#ff5468', true));
-  hbars($('#lcWpnF'), toItems(L.top_weapons_fps, '#42d0e6', true));
-  hbars($('#lcKilled'), toItems(L.top_killed, '#4ade80', 'citizen'));
-  hbars($('#lcBy'), toItems(L.top_killedby, '#ff5468', 'citizen'));
-  if(o.after) o.after();
-}
-
-let legacyVenue='pu';
-function _lgKills(L){ return L ? (L.ship.kills+L.fps.kills) : 0; }
-function secLegacy(v){
-  const lg=v.legacy||{}, pu=lg.pu, ac=lg.ac;
-  const puHas=pu&&pu.has_data, acHas=ac&&ac.has_data;
-  if(legacyVenue==='pu'&&!puHas&&acHas) legacyVenue='ac';
-  if(legacyVenue==='ac'&&!acHas&&puHas) legacyVenue='pu';
-  const pill=(k,label,L,has)=>`<button class="vpill ${legacyVenue===k?'on':''}" data-v="${k}" ${has?'':'disabled'}>`+
-    `${label}<span class="vc">${has?fmt(_lgKills(L))+' kills':'no data'}</span></button>`;
-  const anyData = puHas || acHas;
-  const info = callout(icon('legacy'),
-    `Real kills, deaths and K/D — but only from 4.3 and earlier; CIG stopped logging combat client-side in 4.4, which is why `+
-    `<a class="clink" onclick="gotoSec('combat')">Combat</a> can only show ship deaths. The toggle keeps the `+
-    `<b class="ct">Persistent Universe</b> apart from <b class="ct">Arena Commander</b>, where scores get lopsided by design.`);
-  const prefix=`<div class="row-title">Legacy Combat <span class="tag">real PvP / PvE — pre-4.4 patches (4.3 &amp; below)</span></div>`+
-    (anyData ? info : '')+
-    `<div class="vtoggle">${pill('pu',icon('space')+' Persistent Universe',pu,puHas)}${pill('ac',icon('combat')+' Arena Commander',ac,acHas)}</div>`;
-  const wire=()=>document.querySelectorAll('#content .vpill').forEach(b=>b.onclick=()=>{
-    if(!b.disabled&&b.dataset.v!==legacyVenue){ legacyVenue=b.dataset.v; secLegacy(view()); tabify(); }});
-  const opts = legacyVenue==='pu' ? {
-      prefix, after:wire, rivalsTag:'open-world PvP · ship + on-foot',
-      empty:`No <b>persistent-universe</b> combat for <b>${scopeLabel()}</b> — pick a pre-4.4 patch (4.3 or below) or Career.`,
-      note:`Open-world combat only; Arena Commander is on the other toggle. Ship vs FPS is split by the killing blow. Nothing after 4.3 — CIG stopped logging combat client-side.`
-    } : {
-      prefix, after:wire, rivalsTag:'lobby PvP · ship + on-foot',
-      empty:`No <b>Arena Commander</b> matches for <b>${scopeLabel()}</b> — pick a pre-4.4 patch (4.3 or below) or Career.`,
-      note:`Arena Commander matches, kept out of your PU record. Scores here get lopsided by design — private matches, reward farming, feeding a friend.`
-    };
-  renderCombat(v, lg[legacyVenue], opts);
-}
-
-function secEconomy(v){
-  const fleet = A().career.fleet_max;   // account-level (ASOP list), not per-patch
-  const comm = v.commodity_spend||0;
-  const K=kpiRow([
-    [icon('spend'), auec(v.spend||0), 'aUEC spent', `on items${comm?' & cargo':''} this scope`],
-    [icon('shop'), fmt(v.purchases), 'Purchases', `buy transactions`],
-    [icon('hall'), (v.shops||[]).length, 'Stores used', `distinct shops`],
-    fleetTile(fleet),
-  ]);
-  // Always rendered, even at zero. Hiding it when you bought no bulk cargo made the
-  // page change shape between patches, which reads as missing data rather than "none".
-  const commRow = group(2,'cargo','Cargo &amp; Commodities','Bulk trade goods, split from ordinary item purchases',
-    kpiRow([
-      (comm ? [icon('cargo'), auec(comm), 'Spent on cargo', `${fmt(v.commodity_buys||0)} commodity buys`]
-            : [icon('cargo'), '0', 'Spent on cargo', `no bulk cargo bought in this scope`, 'na']),
-      [icon('shop'), auec(v.item_spend||0), 'Spent on items', `ships, gear, gun mags…`],
-    ]));
-  $('#content').innerHTML=metaLine(v)+
-    group(1,'spend','Spending','Where your aUEC went — every shop purchase your client sent',
-      K+`<div class="grid2">`+barsCard('Top Items Bought','ranked by aUEC spent · qty shown','itemBars')+
-      barsCard('What You Buy','purchases by item category','catBars')+`</div>`)+commRow+
-    tlmGroup(3,'credits',tlmWallet(v))+
-    noteFold(
-      `Spend is real — the log carries the price of every purchase. `+(tlmOn(v) ? `Balance, earnings and sales aren't in the game log. Wallet is from telemetry.`
-        : `Balance, earnings and sales aren't logged. Turn on telemetry in <a class="clink" onclick="event.preventDefault();setOpen('telemetry')">Settings &gt; Telemetry</a> to record them.`),
-      `Purchases are grouped by item category rather than store; the shop codes in the log aren't reliable brand names. Fleet size is your ASOP list read at a terminal, so it includes ships bought with aUEC as well as pledges.`);
-  const bought=(v.top_items||[]).map(([n,amt,q])=>({label:n, value:amt, disp:auec(amt)+' · ×'+fmt(q), href:wikiURL(n),
-    ak: lart('ship', n) ? 'ship' : 'item'}));
-  hbars($('#itemBars'), bought, {art:'item'});
-  // the page opens on the biggest ship you bought; with none, on the top purchase
-  const topShip=bought.find(d=>d.ak==='ship'), lead=topShip||bought[0];
-  if(lead) mountHero(lead.ak, lead.label, topShip?'Biggest ship purchase':'Top purchase', lead.disp, lead.href);
-  hbars($('#catBars'), (v.buy_cats||[]).map(([n,c])=>({label:n, value:c, disp:fmt(c)+' buys'})));
-  tlmWalletMount(v);
-}
-
-// ---- Blueprints (4.7+) ----
-// The game announces each blueprint you receive as a HUD notification, and that is the
-// ONLY trace it leaves in the client log — there is no ownership list to reconcile
-// against. Owned rows are the ones CSR has seen you receive. The Missing side comes from
-// the SC-Wiki's extraction of the game data (DATA.bp_catalog, ~1,600 blueprints), so
-// "missing" means "never seen received in your logs on this PC", not "confirmed absent".
-// 20 to a page for the same reason the crash list pages: 1,600 rows in a scroll box is
-// a haystack.
-function secMissions(v){
-  const m=v.missions;
-  const K=kpiRow([
-    [icon('missions'), fmt(m.total), 'Missions ended', `all outcomes`],
-    [icon('yes'), fmt(m.complete), 'Completed', `${m.rate}% rate`],
-    [icon('no'), fmt(m.fail), 'Failed', ``],
-    [icon('quit'), fmt(m.abandon), 'Abandoned', ``],
-  ]);
-  const h=v.haul||{};
-  const H = h.scu ? group(3,'cargo','Cargo Hauling','SCU delivered on hauling contracts you completed, from the delivery objectives, 4.5 onward',
-      kpiRow([
-        [icon('cargo'), fmt(h.scu), 'SCU delivered', `${fmt(h.runs)} contracts · ${fmt(h.sessions)} sessions`],
-        [icon('yes'), fmt(h.max), 'Biggest contract', `SCU on one run`],
-        [icon('no'), fmt(h.lost), 'SCU not delivered', `contracts that failed or were abandoned`],
-        [icon('scales'), fmt(h.runs ? Math.round(h.scu/h.runs) : 0), 'SCU per contract', `average`],
-      ])+`<div class="grid2">`+barsCard('By Commodity','SCU delivered','haulComBars')+barsCard('By Destination','SCU delivered','haulDestBars')+`</div>`+
-      noteFold(`A contract counts when it completes. The SCU is its delivery target. Partial drops on a run that failed or was abandoned aren’t counted.`)) : '';
-  $('#content').innerHTML=metaLine(v)+K+
-    group(1,'missions','Outcomes','Completed, failed and abandoned, and the kinds of mission',
-      cardHTML('Outcomes','completed / failed / abandoned','missionChart')+
-      `<div style="margin-top:16px">`+barsCard('Mission Types','by contract category','typeBars')+`</div>`)+
-    ((v.contracts_named||[]).length ? group(2,'yes','Contracts','Every contract by the name the game gave it, 4.5 onward',
-      barsCard('Contracts by Name','accepted · completed — as the game titled them (4.5+)','contractBars')+
-      noteFold(`Contract names come from the HUD notices (4.5 onward), language-pack tags stripped. Accepted but not completed covers failed, abandoned, lost on log-off, or still open.`)) : '')+H;
-  splitbar($('#missionChart'), [{label:'Completed',value:m.complete,color:'#4ade80'},{label:'Failed',value:m.fail,color:'#ff5468'},{label:'Abandoned',value:m.abandon,color:'#f4a92a'}], {big:(m.rate||0)+'%', small:m.total+' total'});
-  hbars($('#typeBars'), toItems(v.mission_types,'#4ade80'));
-  const cb=$('#contractBars'); if(cb) hbars(cb, (v.contracts_named||[]).map(([n,a,d,f])=>({label:n, full:n, value:a, disp:`${fmt(a)} <span class="vv-u">acc</span> · ${fmt(d)} done${f?` · ${fmt(f)} failed`:''}`})));
-  const hc=$('#haulComBars'); if(hc) hbars(hc, (h.com||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n)+' SCU', color:'#f4a92a'})), {art:'item'});
-  const hd=$('#haulDestBars'); if(hd) hbars(hd, (h.dest||[]).map(([k,n])=>({label:k, value:n, disp:fmt(n)+' SCU', color:'#5bd1e6'})), {art:'place'});
-  // the page opens on your top hauling destination: a station or city, not a whole system
-  const dest=(h.dest||[]).find(([k])=>!/\bSystem$/.test(k));
-  if(dest) mountHero('place', dest[0], 'Top hauling destination', `${fmt(dest[1])} SCU delivered`, wikiURL(dest[0]));
-}
-
-
-// Where the logged hours went. Buckets come from finalize() as seconds; zero ones drop out.
-const HOURS_PARTS=[['startup','Starting up','#8b9bb4'],['loading','Loading screens','#ff9147'],
-  ['menu','Main menu','#b98bff'],['aboard','Aboard a ship','#42d0e6'],['foot','On foot','#6fbf7f'],
-  ['unsplit','In game (before Dec 2025)','#f4a92a'],['old','Not split (log deleted)','#5f6b7d']];
-function hoursCard(v){
-  const h=v.hours_split;
-  if(!h || !h.total) return '';
-  return `<div class="card" style="margin-top:16px"><h3>Where Your Hours Go <span class="u">— hours by activity</span></h3>`+
-    `<div id="hoursChart"></div>`+
-    (h.unsplit>0 ? `<div class="bsub">Aboard time is logged from Dec 2025.</div>` : '')+`</div>`;
-}
-function hoursChart(v){
-  const el=$('#hoursChart'), h=v.hours_split;
-  if(!el || !h) return;
-  splitbar(el, HOURS_PARTS.map(([k,label,color])=>({label, value:Math.round(h[k]/360)/10, color})),
-    {big:fmt(Math.round(h.total/3600)), small:'hours logged'});
-}
 // time on a server next to playtime. Sessions read before this figure existed (logs since
 // deleted) aren't in it: the line says what share of playtime it covers.
 function srvPct(v){ return v.srv_of_hours>0 ? Math.round(100*v.srv_hours/v.srv_of_hours) : null; }
 function srvCover(v){ return v.hours>0 ? v.srv_of_hours/v.hours : 0; }
-function secActivity(v){
-  const sp=srvPct(v);
-  const K=kpiRow([
-    [icon('calendar'), v.active_days, 'Active days', `days you logged in`],
-    [icon('planet'), sp==null?'—':fmt(Math.round(v.srv_hours))+'h', 'On a server', sp==null?'no join data':`${sp}% of playtime`+(srvCover(v)<0.95?` · ${fmt(Math.round(v.srv_of_hours))} h with data`:'')],
-    [icon('damage'), v.streak, 'Longest streak', `consecutive days`],
-    [icon('time'), v.avg_min+'m', 'Avg session', `per play session`],
-    [icon('night'), v.longest_h+'h', 'Longest session', `single sitting`],
-  ]);
-  $('#content').innerHTML=metaLine(v)+K+
-    group(1,'calendar','Playtime','Hours per month, and what you spent them on',
-      cardHTML('Playtime by Month','hours per calendar month','monthChart')+hoursCard(v))+
-    group(2,'time','When You Play','Weekday, hour and how long you play',
-      cardHTML('When You Play','sessions started · weekday × hour','heatChart')+
-      `<div class="grid3" style="margin-top:16px">`+
-      cardHTML('By Hour','play start time','hourChart')+
-      cardHTML('By Weekday','','dowChart')+
-      barsCard('Session Length','how long you play','distBars')+`</div>`)+
-    tlmGroup(3,'activity',tlmActivityCards(v));
-  const ms=Object.keys(v.months).sort();
-  const mitems=ms.map(m=>{const [y,mm]=m.split('-');return {label:MON[+mm-1]+" '"+y.slice(2), value:+(v.months[m]/3600).toFixed(1), disp:(v.months[m]/3600).toFixed(0)+' h', full:m, color:'#3fd0e6'};});
-  if(mitems.length) vbars($('#monthChart'), mitems, {h:230, w:Math.max(560,mitems.length*54), rot:true, fmtY:x=>x+'h'});
-  else $('#monthChart').innerHTML='<div class="empty">No month data.</div>';
-  hoursChart(v);
-  heatmap($('#heatChart'), v.weekhour);
-  vbars($('#hourChart'), v.by_hour.map((c,i)=>({label:(i%3===0?String(i):''), value:c, full:i+':00', disp:c+' sessions', color:'#b98bff'})), {h:210, maxbw:16});
-  vbars($('#dowChart'), v.by_dow.map((c,i)=>({label:DOW[i], value:c, full:DOW[i], disp:c+' sessions', color:'#f4a92a'})), {h:210});
-  hbars($('#distBars'), (v.session_dist||[]).map(([n,c])=>({label:n, value:c, disp:fmt(c)})));
-  tlmActivityMount(v);
-}
-
 // ---- System & Stability ----
 // Windows reports memory MINUS what the hardware reserves, so a 64 GB machine logs
 // 63122 MB (61.6 GiB) and a 16 GB card logs 16045 MB. Rounding up to the nearest real
@@ -11046,11 +8894,6 @@ const gbz = (mb, step) => {
   const s=step||1;
   return Math.ceil(g/s)*s+' GB';
 };
-function specRow(k, val, sub){
-  return `<div class="spec${val?'':' na'}"><span class="sk">${k}</span>`+
-    `<span class="sv">${esc(val||'Not recorded')}</span>`+
-    (sub&&val?`<span class="ss">${esc(sub)}</span>`:'')+`</div>`;
-}
 // Per-patch series for a metric, in the account's own patch order. Used for both the
 // stability and benchmark trends so they line up with the Overview playtime chart.
 function patchSeries(pick){
@@ -11059,49 +8902,6 @@ function patchSeries(pick){
     const val=pick(x.p);
     return val===null||val===undefined ? null : {key:x.k, label:pShort(x.k), full:pLabel(x.k), ...val};
   }).filter(Boolean);
-}
-// ---- configuration health check ----
-// Strictly diagnosis: each entry is something objectively misconfigured or below a
-// published requirement. No entry predicts a frame-rate gain, because CSR has no
-// frame-rate data to verify one against — see the note rendered under the list.
-function healthChecks(r, st){
-  const out=[];
-  const gb = mb => Math.round((mb||0)/1024);
-  if(r.gpu_better){
-    out.push(['bad','no',`Star Citizen is not using your fastest graphics card`,
-      `It rendered on <b>${esc(r.gpu)}</b> while <b>${esc(r.gpu_better)}</b> `+
-      `(${gb(r.gpu_better_vram)} GB) sat idle. On laptops this is usually fixed in `+
-      `Windows Graphics settings or your GPU control panel by forcing Star Citizen onto the discrete card.`]);
-  }
-  if(r.ram_mb){
-    const g=Math.ceil(r.ram_mb/1024/4)*4;
-    if(g<16) out.push(['bad','warning',`${g} GB system memory is below Star Citizen's minimum`,
-      `The game asks for 16 GB and behaves best with 32 GB. Below 16 GB, stutter and long loads are expected rather than unusual.`]);
-    else if(g<32) out.push(['warn','memory',`${g} GB system memory meets the minimum, not the recommendation`,
-      `Star Citizen's stated minimum is 16 GB; 32 GB is what it recommends. This is the most common upgrade for the money.`]);
-  }
-  // Only meaningful when the game is on the right card — otherwise this reports the
-  // idle integrated chip's memory, which is both wrong and beside the point.
-  if(!r.gpu_better && r.vram_mb && r.vram_mb/1024 < 7.5)
-    out.push(['warn','display',
-      `${r.vram_mb<1024?r.vram_mb+' MB':gb(r.vram_mb)+' GB'} of video memory is on the low side`,
-      `Star Citizen's own guidance is 8 GB or more, and texture settings are what usually have to give below that.`]);
-  if(st){
-    if(st.Upscaling==='0' && /available/i.test(r.dlss||''))
-      out.push(['warn','pulse',`Upscaling is off, but your GPU reports DLSS as available`,
-        `Your driver advertises DLSS and Star Citizen currently has upscaling disabled. Whether to use it is your call — CSR can't measure the difference.`]);
-    if(st.AutoDetect==='1')
-      out.push(['ok','yes',`Graphics settings were chosen automatically`,
-        `<code>AutoDetect</code> is on, so Star Citizen picked these from its own launch benchmark rather than you setting them.`]);
-  }
-  if(!out.length) out.push(['ok','yes',`Nothing obviously misconfigured`,
-    `Your hardware clears Star Citizen's stated requirements and the game is using the right graphics card.`]);
-  return out;
-}
-function healthHTML(r, st){
-  return healthChecks(r,st).map(([lvl,ic,title,detail])=>
-    `<div class="chk ${lvl}"><span class="ci">${icon(ic)}</span>`+
-    `<div><div class="ct2">${title}</div><div class="cd">${detail}</div></div></div>`).join('');
 }
 // Human-readable labels for the settings we can name with confidence. The SysSpec_*
 // scale is shown as a bare number on purpose — see _SETTING_KEYS in the Python side.
@@ -11158,99 +8958,19 @@ const _ENUM={
 const _ONOFF=v=>v==='1'?'On':(v==='0'?'Off':v);
 const _YESNO=v=>v==='1'?'Yes':(v==='0'?'No':v);   // the menu words motion blur Yes/No
 const _setName=k=>_SETLBL[k]||k.replace(/^SysSpec_?/,'').replace(/([a-z])([A-Z])/g,'$1 $2');
-// The meter counts the options this setting actually has, not the global 1–5 — so a
-// setting sitting at its own ceiling reads as full instead of looking short of Ultra.
-function levelHTML(k,val){
-  const n=parseInt(val,10); if(isNaN(n)||n<1) return '';
-  const opts=_setOpts(k);
-  const rank=opts.indexOf(n)+1 || opts.filter(o=>o<=n).length;
-  if(rank<1) return '';
-  return `<div class="lvl${rank>=opts.length?' max':''}">`+
-    opts.map((_,i)=>`<i class="${i<rank?'on':''}"></i>`).join('')+`</div>`;
-}
-function settingsHTML(st){
-  if(!st) return '';
-  const item=(k,v,lvl)=>`<div class="sitem"><div class="sk2"><span>${esc(_setName(k))}</span>`+
-    `<b>${esc(String(v))}</b></div>${lvl||''}</div>`;
-  const toggles=['AutoDetect','MotionBlur'].filter(k=>st[k]!==undefined)
-    .map(k=>item(k, k==='MotionBlur'?_YESNO(st[k]):_ONOFF(st[k]))).join('');
-  const ups=['Upscaling','UpscalingTechnique','UpscalingModel'].filter(k=>st[k]!==undefined)
-    .map(k=>item(k,(_ENUM[k]||{})[st[k]]||st[k])).join('');
-  // No "Custom (…)" label on the master: sub-settings sitting below the preset number
-  // are usually just at their own ceiling (Ultra puts ground textures at 3, its max),
-  // and the menu still calls that a clean Ultra. Report the stored preset, nothing more.
-  const specs=Object.keys(st).filter(k=>k.indexOf('SysSpec')===0)
-    .sort((a,b)=>a==='SysSpec'?-1:b==='SysSpec'?1:_setName(a).localeCompare(_setName(b)))
-    .map(k=>item(k, setTier(k,st[k])||st[k], levelHTML(k,st[k]))).join('');
-  return `<div class="card"><h3>Current Graphics Settings <span class="u">— read from your profile</span></h3>`+
-    `<div class="setg2">`+toggles+ups+specs+`</div></div>`;
-}
-// ---- settings guidance ----
-// This is guidance, not measurement. Star Citizen DOES log per-session frame rate (see
-// the Performance group), but it is a whole-session average over whatever you happened
-// to be doing — so comparing before/after a settings change only means something across
-// many comparable sessions, which CSR does not yet have. Until then the advice below
-// stays delegated to CIG's own AutoDetect rather than inventing a rule.
-// Only two values are ever written: the master preset and the AutoDetect flag. The 20
-// per-feature SysSpec_* values are left alone — each has its own ceiling (this machine
-// sits at 3, 4 and 5 simultaneously with AutoDetect on), so setting one by hand means
-// deciding what all the others should become, which is exactly the advice CSR can't check.
-// NOTE — there is deliberately no "your hardware should be on preset N" function here.
-// An earlier draft had one (a VRAM/RAM/resolution rule of thumb) and it was tested
-// against the only ground truth available: Star Citizen's own AutoDetect had chosen
-// preset 5 for this machine, and the heuristic said 3. It also put a 4090 at 4K on 3.
-// A rule that contradicts CIG's own tuning on the one case we can check is not worth
-// shipping, and a whole-session FPS average is too coarse to settle it. So the advice
-// below delegates the hard question to AutoDetect — which is calibrated by CIG against
-// the same launch benchmark CSR reads — and otherwise offers only relative nudges the
-// player can evaluate with their own eyes.
-function settingsAdvice(v){
-  const st=(C()||{}).settings;
-  if(!st) return '';
-  const cur=st.SysSpec!==undefined?parseInt(st.SysSpec,10):null;
-  const auto=st.AutoDetect==='1';
-  const canWrite=!!(SERVED&&C().settings);
-  if(!canWrite) return `<div class="card"><div class="empty">Open CSR as an app to change settings.</div></div>`;
-  const act=(k,val,label)=>`<button class="foot-link setact" data-k="${k}" data-v="${val}">${esc(label)}</button>`;
-  const cards=[];
-  cards.push(`<div class="act"><div class="at2">Auto-detect ${auto?'is on':'is off'}</div>`+
-    `<div class="ad2">Star Citizen re-picks every setting from the benchmark it runs at launch.</div>`+
-    `<div class="row">${act('AutoDetect',1,auto?'Re-run auto-detect':'Turn auto-detect on')}</div></div>`);
-  if(cur!==null){
-    const btns=[cur>1?act('SysSpec',cur-1,'↓ '+specTier(cur-1)):'',
-                cur<5?act('SysSpec',cur+1,'↑ '+specTier(cur+1)):''].join('');
-    cards.push(`<div class="act"><div class="at2">Overall quality — ${esc(specTier(cur)||cur)}</div>`+
-      `<div class="ad2">CSR states no opinion on the right value. Move one step and judge by eye.</div>`+
-      `<div class="row">${btns}</div></div>`);
-  }
-  const rp=[];
-  if(st._csr_prev) rp.push(`<button class="foot-link setrevert" data-which="prev">Undo last change</button>`);
-  if(st._csr_original) rp.push(`<button class="foot-link setrevert" data-which="original">Restore original</button>`);
-  if(rp.length) cards.push(`<div class="act"><div class="at2">Restore</div>`+
-    `<div class="ad2">Undo point ${esc(st._csr_prev||'—')}`+
-    `${st._csr_original?` · original from ${esc(st._csr_original)}`:''}.</div>`+
-    `<div class="row">${rp.join('')}</div></div>`);
-  return `<div class="card"><h3>Change Settings <span class="beta">BETA</span> `+
-    `<span class="u">— use at your own risk</span></h3>`+
-    `<div class="bsub" style="margin-bottom:10px">Only the overall preset and the auto-detect flag are `+
-    `ever written. <b>Close Star Citizen first.</b> A copy is saved before every change.</div>`+
-    `<div class="acts">${cards.join('')}</div>`+
-    `<div id="setMsg" class="bsub" style="margin-top:9px"></div></div>`;
-}
 // ---- crash analysis ----
 // Mirrors CRASH_KIND on the Python side: the game's own exception names, translated,
 // with a flag for whether the player can act on it.
 const CRASH_KIND={
-  STATUS_CRYENGINE_GPU_CRASH:['Graphics driver crash',true],
-  STATUS_CRYENGINE_OUT_OF_SYSMEM:['Ran out of system memory',true],
-  STATUS_CRYENGINE_WATCH_DOG:['Hang / watchdog timeout',true],
-  EXCEPTION_ACCESS_VIOLATION:['Game bug',false],
-  EXCEPTION_BREAKPOINT:['Game assertion failed',false],
-  STATUS_CRYENGINE_FATAL_ERROR:['Fatal engine error',false],
+  STATUS_CRYENGINE_GPU_CRASH:['Graphics Driver Crash',true],
+  STATUS_CRYENGINE_OUT_OF_SYSMEM:['Out of Memory',true],
+  STATUS_CRYENGINE_WATCH_DOG:['Game Froze',true],
+  EXCEPTION_ACCESS_VIOLATION:['Memory Error',false],
+  EXCEPTION_BREAKPOINT:['Game Stopped Itself',false],
+  STATUS_CRYENGINE_FATAL_ERROR:['Engine Error',false],
 };
-// An exception the table doesn't know shows as its own name; a missing one, or the
-// parser's UNKNOWN stand-in, shows as "Unknown crash". Neither is something to act on.
-const crashKind=e=>CRASH_KIND[e]||[(!e || e==='UNKNOWN') ? 'Unknown crash' : e, false];
+// a report the table doesn't know is an unknown crash. The raw name stays in the copied report
+const crashKind=e=>CRASH_KIND[e]||['Unknown Crash', false];
 const crashLabel=e=>crashKind(e)[0];
 // "19-Jul-2026 22:16" — the wall clock the session was played on, already converted
 // on the Python side. Older archived crashes carry only a date; they fall back to it.
@@ -11263,7 +8983,7 @@ function whenStamp(at, date){
 // attaches (phase / where / ship / into_s). "leaving" = the game had already started
 // unloading to the main menu; "arena" / "starmarine" = an Arena Commander or Star Marine
 // match. A word for the phase is only shown when there is no ship.
-const PHASE_WORD={loading:'Loading',menu:'Main menu',game:'In game',leaving:'Leaving to menu',
+const PHASE_WORD={loading:'Loading',menu:'Main Menu',game:'In Game',leaving:'Leaving to Menu',
   arena:'Arena Commander',starmarine:'Star Marine'};
 const fmtInto=s=>{ const h=Math.floor(s/3600), m=Math.floor(s%3600/60);
   return h ? h+' h '+m+' m' : m ? m+' m' : s+' s'; };
@@ -11275,158 +8995,11 @@ function loopSpanMin(c){
   const a=Date.parse(L[0]), b=Date.parse(L[L.length-1]);
   return isNaN(a)||isNaN(b) ? null : Math.max(1, Math.round((b-a)/60000));
 }
-// line 1, left: "Polaris · UEE · 1 h 12 m in", loops add "3 crashes in 12 min, same bug".
-// A part the data doesn't have is left out; a row with none of them returns ''.
-function crashWhere(c){
-  const p=[];
-  if(c.ship) p.push(c.ship); else if(PHASE_WORD[c.phase]) p.push(PHASE_WORD[c.phase]);
-  if(c.where) p.push(c.where);
-  if(typeof c.into_s==='number') p.push(fmtInto(c.into_s)+' in');
-  if(c.loop && c.loop.length>1){
-    const m=loopSpanMin(c);
-    p.push(c.loop.length+' crashes'+(m!=null?' in '+m+' min':'')+', same bug');
-  }
-  return p.join(' · ');
-}
 // Failed-attachment lines say a ship's parts were being spawned. Only name the ship when
 // the index resolved one (err.ship); a Vehicle_* class alone only says it was a vehicle part.
 const VEHICLE_PART_RE=/^Vehicle_/;
-const ERR_PHRASE={
-  'Failed attachment':err=>(err.ship || VEHICLE_PART_RE.test(err.cls||''))
-    ? `Crashed while ${err.ship ? err.ship+' ' : 'ship '}parts were streaming in.`
-    : 'Crashed while items were being attached.',
-};
 // The game's message, unless it is only the "GPU CRASH (async):" header with nothing after it.
 const gpuMsgOf=c=>{ const m=(c.gpu_msg||'').trim(); return m && !/:$/.test(m) ? m : null; };
-function crashVerdictText(c){
-  const act=(CRASH_KIND[c.exception]||[0,false])[1];
-  return gpuMsgOf(c) || (act
-    ? 'Star Citizen reported a fault you may be able to do something about.'
-    : 'This was a fault inside Star Citizen. Nothing on your machine caused it, and no setting would have prevented it.');
-}
-// [sentence, where it came from]; the source lets "Your last crash" show only the
-// last_err sentence above its own explanation instead of repeating it.
-function crashSentenceSrc(c){
-  if(c.loop && c.loop.length>1)
-    return ['Crash loop. It went down the same way each time'+
-      (c.phase==='loading' && typeof c.into_s!=='number' ? ' on launch' : '')+'.', 'loop'];
-  if(c.exception==='STATUS_CRYENGINE_OUT_OF_SYSMEM' && c.ws_mb)
-    return [gbOf(c.ws_mb)+' in use'+(c.free_mb!=null?', '+gbOf(c.free_mb)+' free':'')+'.', 'mem'];
-  if(c.exception==='STATUS_CRYENGINE_GPU_CRASH' && gpuMsgOf(c)) return [gpuMsgOf(c), 'gpu'];
-  const e=(c.last_err||[])[0];
-  if(e && Object.prototype.hasOwnProperty.call(ERR_PHRASE, e.tag)) return [ERR_PHRASE[e.tag](e), 'err'];
-  return [crashVerdictText(c), 'verdict'];
-}
-const crashSentence=c=>crashSentenceSrc(c)[0];
-function lastCrashHTML(v){
-  const c=v.last_crash;
-  if(!c) return `<div class="card"><div class="empty">No crash has been recorded in this scope. `+
-    `Star Citizen writes a report whenever it crashes, so this stays empty until it does.</div></div>`;
-  const [label,actionable]=crashKind(c.exception);
-  const where=crashWhere(c);
-  const [sent,sentSrc]=crashSentenceSrc(c);
-  const gb=mb=>mb?(mb/1024).toFixed(1)+' GB':null;
-  const chips=[];
-  if(c.ws_mb) chips.push(['MEMORY IN USE', gb(c.ws_mb)]);
-  if(c.peak_commit_mb) chips.push(['PEAK COMMIT', gb(c.peak_commit_mb)]);
-  if(c.free_mb!=null) chips.push(['FREE AT CRASH', gb(c.free_mb)]);
-  if(c.seen>1) chips.push(['TIMES HIT', String(c.seen)]);
-  return `<div class="card"><h3>Your Last Crash <span class="u">— ${esc(whenStamp(c.at, c.date))}</span></h3>`+
-    (where?`<div class="cwhere">${esc(where)}</div>`:'')+
-    `<div class="chk ${actionable?'warn':'bad'}" style="margin-top:2px">`+
-    `<span class="ci">${icon(actionable?'warning':'bug')}</span><div style="flex:1">`+
-    `<div class="ct2">${esc(label)}</div>`+
-    (sentSrc==='err'?`<div class="cd" style="margin-bottom:4px">${esc(sent)}</div>`:'')+
-    `<div class="cd">${esc(crashVerdictText(c))}`+
-    (c.seen>1?` <b>You have hit this exact crash ${c.seen} times.</b>`:'')+`</div>`+
-    `<div class="mchips">`+chips.map(([k,val])=>
-      `<span class="mchip"><span class="mk">${k}</span><span class="mv">${esc(val)}</span></span>`).join('')+
-    `</div>`+
-    `<div class="amore" style="margin-top:8px;font-family:var(--font-mono);font-size:10.5px;color:var(--dim)">`+
-    `${esc(c.exception||'')}${c.code?' '+esc(c.code):''}${c.digest?' · digest '+esc(c.digest.slice(0,12)):''}</div>`+
-    `<div class="row" style="margin-top:11px">`+
-    `<button class="foot-link" id="bugCopy">${icon('export')} Copy a bug report</button>`+
-    `<a class="foot-link" href="${IC_URL}" target="_blank" rel="noopener">`+
-    `${icon('satellite')} Open the Issue Council</a></div>`+
-    `<div class="bsub" id="bugMsg" style="margin-top:7px">`+
-    (CRASH_SEARCH[c.exception]
-      ? `Nothing is sent anywhere. Search the Issue Council for <b>${esc(CRASH_SEARCH[c.exception])}</b> `+
-        `before filing. Someone may have reported it already.`
-      : `Nothing is sent anywhere. <b>${esc(c.exception||'This exception')}</b> is too generic to `+
-        `search for. It only means the game touched memory it shouldn't have. File the copied report as it is.`)+
-    `</div></div></div></div>`;
-}
-// ---- crash history: every crash, paged ----
-// The aggregate above says WHAT keeps breaking; this says WHEN. 20 to a page rather
-// than a scroll box, because a career's worth of crashes in a 300px scroller is a
-// haystack — with pages you can at least see how many there are.
-const CRASH_PAGE=20;
-let crashPage=0;
-// {kind:'exc'|'digest', val, label[, prefix]} narrows the list to one exception or one digest
-// (prefix: val is the start of the digest, as the breakdown card only has 8 characters);
-// null shows everything. Rows are filtered before paging.
-let crashFilter=null;
-function setCrashFilter(f){
-  crashFilter=f||null; crashPage=0; if(f && section==='stability'){ SV.page='crashes'; svSave(); } render();
-  const el=$('#crashList'); if(el) scrollToY(el.getBoundingClientRect().top+window.pageYOffset-160);
-}
-// Details under a row: everything the row's two lines leave out. Fields the data
-// doesn't carry are not listed.
-function crashDetailsHTML(c){
-  const R=[];
-  const add=(k,val)=>{ if(val!=null && val!=='') R.push(`<span class="dk">${k}</span><span class="dv">${esc(String(val))}</span>`); };
-  add('Exception', (c.exception||'')+(c.code?' '+c.code:''));
-  add('Digest', c.digest);
-  add('Phase', PHASE_WORD[c.phase]);
-  add('Memory', [c.ws_mb?gbOf(c.ws_mb)+' in use':'', c.free_mb!=null?gbOf(c.free_mb)+' free':''].filter(Boolean).join(', '));
-  add('Game said', gpuMsgOf(c));
-  (c.last_err||[]).forEach(e=>add('Last error', e.tag+' ×'+e.n+(e.cls?' · '+e.cls:'')+(e.to?' → '+e.to:'')));
-  if(c.seen>1) add('Seen', c.seen+' times'+(c.first?', first '+ddmm(c.first):''));
-  if(c.loop && c.loop.length>1) add('Crashes', c.loop.map(a=>whenStamp(a, c.date)).join(' · '));
-  return `<div class="cdt" hidden>${R.join('')}</div>`;
-}
-function crashListHTML(v){
-  const all=v.crash_list||[];
-  if(!all.length) return '';
-  const fkey=crashFilter ? (crashFilter.kind==='digest' ? 'digest' : 'exception') : null;
-  const rows=crashFilter ? all.filter(r=>crashFilter.prefix
-    ? String(r[fkey]||'').startsWith(crashFilter.val) : r[fkey]===crashFilter.val) : all;
-  const pages=Math.max(1, Math.ceil(rows.length/CRASH_PAGE));
-  crashPage=Math.min(crashPage, pages-1);
-  const start=crashPage*CRASH_PAGE;
-  const slice=rows.slice(start, start+CRASH_PAGE);
-  // The last page is nearly always short. Padding it out with empty rows of the same
-  // height keeps the card exactly the same size on every page, so paging doesn't make
-  // the whole layout jump up under the cursor. A ghost row carries the same elements
-  // as a real one (including a hidden toggle button) so the two lines match in height.
-  const pad=rows.length ? Array.from({length:Math.max(0, CRASH_PAGE-slice.length)},
-    ()=>`<div class="tev crow ghost"><div class="cl1"><span class="td">&nbsp;</span><span class="tw">&nbsp;</span>`+
-      `<button class="foot-link cdet" tabindex="-1" aria-hidden="true" style="visibility:hidden">▸</button></div></div>`).join('') : '';
-  const body=slice.map((c,i)=>{
-    const [label,act]=crashKind(c.exception);
-    const where=crashWhere(c), [sent,src]=crashSentenceSrc(c);
-    // one line per crash. The stock "fault inside Star Citizen" sentence is left to the label;
-    // a sentence that says something about this crash rides after the place
-    const extra=src==='verdict'?'':sent, tip=[where,sent].filter(Boolean).join(' \u00b7 ');
-    return `<div class="tev crow"><div class="cl1"><span class="td" style="color:${act?'var(--amber)':'#8b9bb4'}">`+
-      `${esc(whenStamp(c.at, c.date))}</span>`+
-      `<span class="tw" title="${attrEsc(tip)}">${where?esc(where):'&nbsp;'}${extra?`<span class="cs"> \u00b7 ${esc(extra)}</span>`:''}</span>`+
-      `<span class="tv" style="color:${act?'var(--amber)':'#8b9bb4'}">${esc(label)}</span>`+
-      `<button class="foot-link cdet" data-cdet="${start+i}" aria-expanded="false" aria-label="Details" title="Details">▸</button></div>`+
-      crashDetailsHTML(c)+`</div>`;
-  }).join('') || `<div class="empty">No crash in this scope matches.</div>`;
-  const nav=pages>1 ? `<div class="pager">`+
-    `<button class="foot-link" data-cpg="${crashPage-1}" ${crashPage?'':'disabled'}>← Newer</button>`+
-    `<span class="pgi">${start+1}–${start+slice.length} of ${fmt(rows.length)}</span>`+
-    `<button class="foot-link" data-cpg="${crashPage+1}" ${crashPage<pages-1?'':'disabled'}>Older →</button>`+
-    `</div>` : '';
-  const sub=crashFilter
-    ? `showing ${esc(crashFilter.label||'')} — <button class="foot-link cclr" data-cflt-clear>clear</button>`
-    : 'newest first';
-  return `<div class="card" style="margin-top:16px"><h3>Every Crash `+
-    `<span class="u">— ${sub}</span></h3>`+
-    `<div class="tline" id="crashList">${body}${pad}</div>${nav}</div>`;
-}
 // ---- taking a crash further ----
 // There is no public database keyed on Star Citizen's crash codes: the wiki has one
 // error-code page (30000) and none for the rest, and the Issue Council is searched by
@@ -11496,70 +9069,10 @@ function bugReportText(v, c){
 // One line of advice for each fault the player can act on. The longer text is CRASH_KIND on
 // the Python side, which the bug report uses.
 const CRASH_FIX={
-  STATUS_CRYENGINE_GPU_CRASH:'Update the driver, or turn off overlays and recorders — Discord, OBS, RTSS, GeForce Experience.',
-  STATUS_CRYENGINE_OUT_OF_SYSMEM:'Close background apps; more RAM is the only real fix.',
-  STATUS_CRYENGINE_WATCH_DOG:"Often a slow drive or a stalled server; move the game to an SSD if it isn't on one.",
+  STATUS_CRYENGINE_GPU_CRASH:'Update the graphics driver. Turn off overlays and recorders like Discord, OBS and RTSS.',
+  STATUS_CRYENGINE_OUT_OF_SYSMEM:'Close other programs. More memory is the real fix.',
+  STATUS_CRYENGINE_WATCH_DOG:'Often a slow drive or a stalled server. Keep the game on an SSD.',
 };
-// A memory-access violation is the one game bug worth saying more about; the rest use CRASH_KIND.
-const gameBugLabel=e=>e==='EXCEPTION_ACCESS_VIOLATION' ? 'Game bug (memory access)' : crashLabel(e);
-const shortDay=d=>ddmm(d).slice(0,6);   // 2026-07-11 -> 11-Jul
-function crashCausesHTML(v){
-  const b=v.crash_breakdown;
-  if(!b) return '';
-  const tot=b.yours_n+b.game_n;
-  const yours=b.yours.map(y=>{
-    const when=!y.last ? '' : y.quiet
-      ? `<span class="tv cbq" title="${attrEsc(ddmm(y.last))}">none since ${esc(shortDay(y.last))} ✓</span>`
-      : `<span class="tv" title="${attrEsc(ddmm(y.last))}">last ${esc(shortDay(y.last))}</span>`;
-    const fix=CRASH_FIX[y.exc];
-    return `<div class="tev cbrow"><button class="cbtn" data-cbexc="${attrEsc(y.exc)}" data-cblabel="${attrEsc(crashLabel(y.exc))}">`+
-      `<span class="td" style="color:var(--amber)">${fmt(y.n)}×</span>`+
-      `<span class="tw">${esc(crashLabel(y.exc))}</span>${when}</button>`+
-      (fix?`<div class="cbsub">${esc(fix)}</div>`:'')+`</div>`;
-  }).join('');
-  const game=b.game.map(g=>{
-    const lab=gameBugLabel(g.exc);
-    const bugs=g.distinct ? (g.distinct===1 ? '1 bug' : fmt(g.distinct)+' distinct bugs') : '';
-    const worst=g.worst
-      ? `worst: <button class="foot-link cbw" data-cbdg="${attrEsc(g.worst[0])}" data-cblabel="${attrEsc(lab+' '+g.worst[0])}" `+
-        `title="Show this one in Every crash">${esc(g.worst[0])} ×${fmt(g.worst[1])}</button>` : '';
-    const meta=[bugs,worst].filter(Boolean).join(' · ');
-    return `<div class="tev cbrow"><button class="cbtn" data-cbexc="${attrEsc(g.exc)}" data-cblabel="${attrEsc(lab)}">`+
-      `<span class="td" style="color:#8b9bb4">${fmt(g.n)}×</span><span class="tw">${esc(lab)}</span></button>`+
-      (meta?`<div class="cbsub">${meta}</div>`:'')+`</div>`;
-  }).join('');
-  const none=t=>`<div class="empty">${t}</div>`;
-  const last=b.yours_last ? shortDay(b.yours_last) : '';
-  const sum=b.yours_n
-    ? `<b>${fmt(b.yours_n)} of ${fmt(tot)}</b> were yours to fix`+
-      (last ? (b.yours_quiet ? ` — none of those since ${esc(last)}.` : ` — the last on ${esc(last)}.`) : '.')
-    : `All of these are bugs in Star Citizen itself. Nothing on your machine caused them.`;
-  return `<div class="card" style="margin-top:16px"><h3>What Has Crashed You `+
-    `<span class="u">— ${fmt(tot)} report${tot===1?'':'s'} from the game itself</span></h3>`+
-    `<div class="cbcols">`+
-    `<div class="cbcol"><div class="cbh">Yours to fix — ${fmt(b.yours_n)}</div>`+
-      `<div class="tline">${yours||none('Nothing on your machine caused a crash.')}</div></div>`+
-    `<div class="cbcol"><div class="cbh">Star Citizen bugs — ${fmt(b.game_n)}</div>`+
-      `<div class="tline">${game||none('None.')}</div></div>`+
-    `</div><div class="bsub" style="margin-top:10px">${sum}</div></div>`;
-}
-function fpsHTML(v){
-  const f=v.fps;
-  if(!f) return '';
-  return kpiRow([
-    [icon('pulse'), f.avg, 'Average FPS', `median ${f.median} · across ${fmt(f.n)} sessions`],
-    [icon('time'), f.ms+' ms', 'Average frame time', `lower is smoother`],
-    [icon('warning'), f.hitch+'%', 'Frames over 50 ms', `the stutters you actually feel`],
-  ])+callout(icon('satellite'),
-    `A <b>whole-session average</b> written when a level unloads, not a live counter. `+
-    `Sessions here range ${f.min}–${f.max} FPS.`);
-}
-// ---- live watcher status + test controls ----
-// Only meaningful in the local app: a standalone CSR.html has no server behind it.
-function watchHTML(){
-  if(!SERVED) return `<div class="card"><div class="empty">Live monitoring runs in the CSR app.</div></div>`;
-  return `<div class="card"><div id="watchBody"><div class="bsub">connecting…</div></div></div>`;
-}
 // The nav dot is the watcher's only presence outside its own tab: green while CSR is
 // tailing, amber and faster while Star Citizen is actively writing a log.
 function navLive(w){
@@ -11581,60 +9094,6 @@ function tlmLine(t){
   return '';
 }
 var LAST_WATCH=null;
-function renderWatch(w){
-  if(w) LAST_WATCH=w;
-  navLive(w);
-  const el=$('#watchBody'); if(!el||!w) return;
-  if(!w.on){ el.innerHTML=`<div class="wscan dead"><div class="wscan-top">`+
-    `<span class="wdot"></span><span class="wst">Not watching</span>`+
-    `<span class="wsub">nothing is being read</span></div><div class="wtrack"></div></div>`; return; }
-  const ago=s=>s<1?'now':(s<60?Math.round(s)+'s':(s<3600?Math.round(s/60)+'m':Math.round(s/3600)+'h'));
-  // "seen now ago" — ago() returns the word "now", which doesn't take the suffix.
-  const seen=s=>s==null?'':(s<1?'checked just now':'checked '+ago(s)+' ago');
-  // When THIS log was last written — the one fact that actually differs per channel.
-  // Today's logs get a bare clock time; older ones carry the date, so a channel you
-  // last touched in May doesn't read as though it were this morning.
-  const MONS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  const written=mt=>{
-    if(!mt) return '';
-    const d=new Date(mt*1000), n=new Date(), p=x=>String(x).padStart(2,'0');
-    const clock=p(d.getHours())+':'+p(d.getMinutes());
-    return d.toDateString()===n.toDateString() ? clock
-      : p(d.getDate())+' '+MONS[d.getMonth()]+' '+clock;
-  };
-  const lights=(w.channels||[]).map(c=>{
-    // w.game===false is authoritative: the game is gone, so nothing is live no matter
-    // how fresh the log looks. undefined/null means we couldn't ask — fall back to age.
-    const live=c.idle!=null&&c.idle<30&&w.game!==false;
-    const cls=!c.exists?'off':(live?'live':'idle');
-    const state=!c.exists?'no log':(live?'SESSION LIVE':'idle '+ago(c.idle));
-    return `<div class="slight ${cls}"><span class="dot"></span>`+
-      `<span class="sn">${esc(c.channel)}</span>`+
-      `<span class="sm"><b>${state}</b><br>`+
-      (c.exists ? `${fmt(c.kb)} KB${c.mtime?' · written '+esc(written(c.mtime)):''}`
-                : 'never written on this PC')+`</span></div>`;
-  }).join('');
-  // Three states, because "the game is running" and "the log is being written" are
-  // different questions and only the pair of them tells you where you are.
-  const headline = w.live ? 'Session live — reading as you play'
-    : w.game===true ? 'Star Citizen is open — waiting for it to write'
-    : w.game===false ? 'Star Citizen is closed — watching for the next session'
-    : 'Watching your logs';
-  const scan=`<div class="wscan ${w.live?'hot':''}">`+
-    `<div class="wscan-top"><span class="wdot"></span>`+
-    `<span class="wst">${headline}</span>`+
-    `<span class="wsub">every ${w.poll}s</span></div>`+
-    `<div class="wtrack"></div></div>`;
-  el.innerHTML=scan+
-    `<div class="slights">${lights||'<div class="bsub">No channels watched.</div>'}</div>`+
-    // "checked N ago" lives here, once: every channel is stat'ed in the same pass, so
-    // printing it on each card just repeated one number three times.
-    `<div class="wbar"><span>Poll <b>${w.poll}s</b></span>`+
-    (w.ago!=null?`<span>All channels <b>${esc(seen(w.ago))}</b></span>`:'')+
-    `<span>Events raised <b>${fmt(w.raised)}</b></span>`+
-    `<span>Watching for <b>${ago(w.uptime)}</b></span>`+
-    (TLM_LINE?`<span>Telemetry: <b>${esc(TLM_LINE)}</b></span>`:'')+`</div>`;
-}
 // ---- inline confirmation ----
 // The button arms into its own confirm rather than opening a modal, so destructive
 // actions stay two-step without leaving the terminal look.
@@ -11658,603 +9117,35 @@ function confirmBtn(btn, label, run){
 function shareText(v){
   const r=v.rig||{}, pi=v.perf_index, oc=v.outcomes||{}, rated=v.outcomes_rated||0;
   const L=[];
-  L.push(`— CSR rig & stability card —`);
+  L.push('CSR Setup');
   if(r.cpu) L.push(`CPU      ${r.cpu}${r.cores?` (${r.cores} threads)`:''}`);
   if(r.gpu) L.push(`GPU      ${r.gpu}${r.vram_mb?` · ${Math.round(r.vram_mb/1024)} GB`:''}`);
   if(r.ram_mb) L.push(`RAM      ${Math.ceil(r.ram_mb/1024/4)*4} GB`);
   if(r.res) L.push(`Display  ${r.res}${r.api?` · ${r.api}`:''}`);
   if(r.driver) L.push(`Driver   ${r.driver}`);
-  if(pi) L.push(`SC index CPU ${pi.cpu} / GPU ${pi.gpu}  (game's own launch benchmark, ${fmt(pi.n)} launches)`);
+  if(pi) L.push(`Score    CPU ${pi.cpu}, GPU ${pi.gpu} (launch benchmark, ${fmt(pi.n)} launches)`);
   if(rated>=10) L.push(`Sessions ${fmt(rated)} rated · ${(100-v.rough_pct).toFixed(1)}% ended normally `+
-    `(${fmt(oc.crash||0)} crash, ${fmt(oc.backend||0)} back-end)`);
-  else if(rated) L.push(`Sessions ${fmt(rated)} rated — too few for a rate`);
+    `(${fmt(oc.crash||0)} crashes, ${fmt(oc.backend||0)} server failures)`);
+  else if(rated) L.push(`Sessions ${fmt(rated)} rated, too few for a rate`);
   L.push(`Scope    ${scopeLabel()}${v.first?` · ${ddmm(v.first)} → ${ddmm(v.last)}`:''}`);
   if(v.fps) L.push(`FPS      ${v.fps.avg} avg · ${v.fps.ms} ms · ${v.fps.hitch}% frames over 50ms (${fmt(v.fps.n)} sessions)`);
   if(v.last_crash) L.push(`Crashes  ${(v.crash_causes||[]).map(([e,n])=>n+'× '+crashLabel(e)).join(', ')}`);
   return L.join('\n');
 }
-// A new player has no career to chart, and suppressed percentages tell them nothing.
-// For thin scopes CSR answers in words instead — which is what they actually came for.
-function newcomerVerdict(v, oc, rated, thin){
-  if(!thin) return '';
-  const bad=(oc.crash||0)+(oc.backend||0), srv=oc.backend||0;
-  let s=`<b>You have ${fmt(rated)} completed session${rated===1?'':'s'} so far</b> — `+
-    `not enough for a meaningful percentage, so here it is in plain terms. `;
-  if(!bad) s+=`<b>Every one of them ended normally.</b> Nothing so far suggests a problem at your end.`;
-  else{
-    s+=`<b>${fmt(bad)}</b> ended badly`;
-    s+= srv===bad ? `, and <b>all of them were Star Citizen's servers going unresponsive</b> — nothing about your PC caused those, and no upgrade would have prevented them.`
-       : (srv ? `; <b>${fmt(srv)}</b> of those was the server side, not your machine.` : `.`);
-    s+=` A handful of bad sessions is normal in this game — come back once you have a few dozen and the number will start to mean something.`;
-  }
-  return callout(icon('profile'), s);
-}
-// ---- back to the main menu ----
-// The thing players describe as "it just booted me to the menu for no reason". Star
-// Citizen records it as the PLAYER asking to disconnect, which is why it has never
-// shown up in any stat. Since the 2026 builds a deliberate exit to menu leaves the SAME
-// trace, so this counts both and is labelled that way — see BOOT_DISCO_RE.
-// A dated list with the gap to the entry before it — these arrive in clusters (five in
-// one evening, 8 minutes apart), and the gap is what you actually want to see.
-function recentHTML(recent){
-  if(!(recent||[]).length) return '';
-  return `<div class="card" style="margin-top:16px">`+
-    `<h3>Most Recent <span class="u">— newest first</span></h3><div class="tline">`+
-    recent.map((t,i)=>{
-      const p=String(t).split('T');
-      const prev=recent[i+1];
-      let gap='';
-      if(prev){
-        const d=(new Date(t)-new Date(prev))/60000;
-        gap = d<90 ? `${Math.round(d)} min after the previous one`
-            : d<2880 ? `${Math.round(d/60)} h after the previous one` : '';
-      }
-      return `<div class="tev"><span class="td">${esc(ddmm(p[0]))} ${esc((p[1]||'').slice(0,5))}</span>`+
-        `<span class="tw"></span><span class="tv">${esc(gap)}</span></div>`;
-    }).join('')+`</div></div>`;
-}
-function bootsHTML(v){
-  const b=v.boots;
-  if(!b) return `<div class="card"><div class="empty">No mid-session returns to the main menu in this scope. `+
-    `CSR looks for a disconnect that puts you back in the front end while you are still `+
-    `playing, followed by more play.</div></div>`;
-  const rate=b.per10h!=null ? b.per10h.toFixed(2) : '—';
-  const kpis=kpiRow([
-    [icon('warning'), fmt(b.n), 'Returns to the menu', 'server drops and exits to menu, together'],
-    [icon('time'), rate, 'Per 10 hours played', 'the rate is what to compare'],
-    [icon('profile'), b.session_pct+'%', 'Sessions affected', `${fmt(b.sessions)} of your sessions`],
-  ]);
-  const recent=recentHTML(b.recent);
-  // Full width, not half: vbars renders into a viewBox that scales to the container, so
-  // a 900px-wide chart squeezed into a half-width column loses its height too and the
-  // bars end up as slivers.
-  const trend=(b.trend||[]).length>1
-    ? `<div style="margin-top:16px">`+
-      barsCard('Returns to the Menu per 10 Hours Played','by month — quiet months shown at zero','bootTrend')+
-      `</div>`
-    : '';
-  return kpis+
-    callout(icon('satellite'),
-      `The game logs every one of these as “Player requested disconnect”, whether the server dropped you or you chose Exit to menu. `+
-      `Since the 2026 builds the log can't tell the two apart, so both are counted. If you never use Exit to menu, these are all drops.`)+
-    noteFold(`Why drops and exits can't be separated any more`,
-      `Up to the 2025 builds the client wrote its own quit request before a deliberate exit, which is how CSR told them apart. In every 2026 build that line comes about 7 s after the disconnect, for drops and exits alike — checked across 274 events and one session where I knew which was which. 4.10 lets you switch shards from the menu, so some of these will be you.`)+
-    trend+recent;
-}
-function softHTML(v){
-  const s=v.soft;
-  if(!s) return `<div class="card"><div class="empty">No lost-player episodes in this scope. `+
-    `CSR looks for the starmap refusing to plot a route because the client has no player entity `+
-    `— the line Star Citizen writes when you are stuck in space with no body.</div></div>`;
-  const rate=s.per10h!=null ? s.per10h.toFixed(2) : '—';
-  const kpis=kpiRow([
-    [icon('bug'), fmt(s.n), 'Lost your player', 'episodes — hits 10 min apart or more'],
-    [icon('time'), rate, 'Per 10 hours played', 'the rate is what to compare'],
-    [icon('profile'), s.session_pct+'%', 'Sessions affected', `${fmt(s.sessions)} of your sessions`],
-  ]);
-  const recent=recentHTML(s.recent);
-  const trend=(s.trend||[]).length>1
-    ? `<div style="margin-top:16px">`+
-      barsCard('Lost Your Player per 10 Hours Played','by month — quiet months shown at zero','softTrend')+
-      `</div>`
-    : '';
-  return kpis+
-    callout(icon('satellite'),
-      `Star Citizen doesn't log losing your player as anything. The only line that gives it away is the starmap `+
-      `cancelling a route because there is no player to route for, so CSR only sees an episode once you open the `+
-      `map or pick a QT target. Close the game without touching the map and it isn't counted. `+
-      `This is the server's replication layer breaking, not your PC — relogging is the only fix.`)+
-    noteFold(`How this line was picked`,
-      `Checked against about 3,700 logs: it appears in none of the clean ones. The other things that session logged — `+
-      `LOST ENTITY PTR bursts, quantum drives whose ship “does not exist”, the Replicant unbinding the player — `+
-      `all turn up in sessions that played on fine, so none of them can be the trigger.`)+
-    trend+recent;
-}
-const REGION_COLOR={'US East':'#42d0e6','US West':'#5bd1e6','Europe':'#b98bff','Asia':'#f4a92a','Australia':'#4ade80'};
-function serversHTML(v){
-  const s=v.servers;
-  if(!s) return `<div class="card"><div class="empty">No server joins in this scope. `+
-    `The log names the server you join from June 2025 onward.</div></div>`;
-  const top=s.regions[0]||['—',0,0];
-  return kpiRow([
-      [icon('satellite'), esc(top[0]), 'Main region', `${Math.round(100*top[1]/s.joins)}% of server joins`],
-      [icon('pulse'), fmt(s.shards), 'Servers joined', `${fmt(s.joins)} joins in ${fmt(s.sessions)} sessions`],
-      [icon('transfer'), fmt(s.hops), 'Server hops', 'moved to a different server mid-session'],
-      [icon('profile'), s.hop_pct+'%', 'Sessions with a hop', `${fmt(s.hop_sessions)} of ${fmt(s.sessions)}`],
-    ])+
-    callout(icon('satellite'),
-      `The region comes from the server ID the game joins: <b>pub_euw1b_…</b> is Europe. A hop is joining a `+
-      `different server in the same session — after a 30k, a crash recovery or a shard switch from the menu. `+
-      `Rejoining the server you were on isn't counted.`)+
-    `<div class="grid2">`+
-    cardHTML('Joins by Region','share of '+fmt(s.joins)+' joins','regionChart')+
-    ((A().order||[]).length>1 ? barsCard('Sessions with a Hop, by Patch','% of sessions that joined a server','hopsByPatch')
-      : '<div class="card"><div class="empty">Only one patch in this scope.</div></div>')+
-    `</div>`;
-}
-const invCls=p=>p>=100?'bad':(p>=80?'warn':'');
-const invColor=p=>p>=100?'#ff5468':(p>=80?'#ff9147':'var(--cyan)');
-function inventoryHTML(v){
-  const i=v.inventory;
-  if(!i) return `<div class="card"><div class="empty">No inventory readings in this scope.</div></div>`;
-  const h=i.home, rq=i.req, hd=i.hard;
-  const hp = h ? Math.round(h.pct) : 0;
-  // the headline is the last full load. A newer session that loaded only part of it is
-  // named under it
-  const pctTile = h ? [icon('cargo'), hp+'%', 'Home inventory full',
-      `${fmt(h.used)} of ${fmt(h.cap)} SCU · ${esc(h.name)}${h.date?' · '+ddmm(h.date):''}`+
-      (h.latest?`<br><span class="invpart">${h.latest.date?ddmm(h.latest.date)+' ':''}loaded only ${fmt(h.latest.used)} SCU</span>`:''), invCls(hp)]
-    : [icon('cargo'), 'N/A', 'Home inventory full', 'no capacity reading here', 'na'];
-  const sorts = h ? h.sorts : [0,0];
-  const sortTile = [icon('transfer'), fmt(sorts[1]), 'Failed sorts', `${fmt(sorts[0])} worked`,
-    sorts[1] ? 'bad' : ''];
-  const reqTile = rq ? [icon('system'), fmt(rq.kb)+' KB', 'Largest inventory request',
-      `${rq.pct}% of the 1 MB cap${rq.date?' · '+ddmm(rq.date):''}`, invCls(rq.pct)]
-    : [icon('system'), 'N/A', 'Largest inventory request', 'none over budget here', 'na'];
-  const hardTile = [icon('warning'), fmt(hd[0]), 'Operations dropped over 1 MB',
-    hd[0] ? `last ${ddmm(hd[1])}` : 'none dropped', hd[0] ? 'bad' : ''];
-  const pt = h && h.partial;
-  const partTile = pt ? [icon('pulse'), fmt(pt[0]), 'Partial loads',
-      pt[0] ? `${fmt(pt[0])} of ${fmt(pt[1])} sessions · last ${ddmm(pt[2])}` : `none in ${fmt(pt[1])} sessions`, pt[0] ? 'warn' : '']
-    : [icon('pulse'), 'N/A', 'Partial loads', 'no capacity reading here', 'na'];
-  return kpiRow([pctTile, partTile, sortTile, reqTile, hardTile])+
-    callout(icon('cargo'),
-      `Over <b>100%</b> the game counts the inventory as overloaded. Sort sends the whole inventory in one request `+
-      `and fails once that request is too big. Anything over 1 MB is dropped.`+
-      (i.rewards ? ` Reward items announced in this scope: <b>${fmt(i.rewards)}</b>.` : ''))+
-    (h && h.series.length ? cardHTML('Home Inventory per Session',
-        `% full, last ${fmt(h.series.length)} sessions that read it · grey: partial load`,'invBySession')+
-        noteFold(`The game logs your home inventory only when you move an item, and only what it has loaded by then. Sometimes that's part of it. Partial loads are grey and skipped.`,
-          `A reading counts as partial when the highest reading in the week before it and the highest in the week after are both at least twice as big. The newest reading has no week after yet and is judged on the one before it. A real clear-out stays low afterwards and isn't flagged.`)
-      : '<div class="card"><div class="empty">No capacity readings in this scope.</div></div>')+
-    (i.others.length ? barsCard('Other Locations','highest % full in the last week each was read','invOthers')
-      : '<div class="card"><div class="empty">No other inventories read.</div></div>');
-}
 // Loading screens: the game logs how long each one stayed up. PU = Stanton, Pyro, Nyx.
 const loadSecs=x=>x===null||x===undefined ? '—'
   : x>=3600 ? Math.floor(x/3600)+'h '+String(Math.floor(x%3600/60)).padStart(2,'0')+'m'
   : (x>=60 ? Math.floor(x/60)+'m '+String(Math.round(x%60)).padStart(2,'0')+'s' : Math.round(x)+'s');
-function loadingHTML(v){
-  const l=v.loading;
-  if(!l) return `<div class="card"><div class="empty">No loading screens in this scope.</div></div>`;
-  const sl=l.slowest;
-  return kpiRow([
-      [icon('time'), loadSecs(l.median), 'Median PU load', l.n ? `p90 ${loadSecs(l.p90)} · ${fmt(l.n)} loads` : 'no PU loads here'],
-      [icon('warning'), sl?loadSecs(sl[0]):'—', 'Slowest PU load', sl?`${sl[1]?ddmm(sl[1])+' · ':''}${esc(sl[2])}`:'no PU loads here'],
-      [icon('pulse'), (l.total_s/3600).toFixed(1)+'h', 'On loading screens', 'every destination, menu included'],
-      [icon('system'), loadSecs(l.login_med), 'Launch to login', l.login_n ? `median of ${fmt(l.login_n)} launches` : 'no login logged'],
-    ])+
-    callout(icon('time'),
-      `The game logs how long each loading screen stayed up. Hung screens over 15 min are left out`+
-      (l.hung ? `, ${fmt(l.hung)} here` : '')+`.`)+
-    `<div class="grid2">`+
-    barsCard('Median Load by Destination','seconds','loadByDest')+
-    ((A().order||[]).length>1 ? barsCard('Median PU Load by Patch','seconds','loadByPatch')
-      : '<div class="card"><div class="empty">Only one patch in this scope.</div></div>')+
-    `</div>`;
-}
-// One renderer, two tabs: `STAB` picks which half of System & Stability to draw.
-// which Stability page is open, kept in this browser
-var SV=(()=>{ let o={}; try{ o=JSON.parse(localStorage.getItem('csr_stab_view')||'{}')||{}; }catch(e){} return {page:o.page||'overview'}; })();
-function svSave(){ try{ localStorage.setItem('csr_stab_view', JSON.stringify(SV)); }catch(e){} }
-function secStability(v){ return secSystem(v, true); }
-function secSystem(v, STAB){
-  const r=v.rig||{}, pi=v.perf_index, oc=v.outcomes||{}, rated=v.outcomes_rated||0;
-  const rend=v.renderer||{}, rendTotal=Object.values(rend).reduce((a,b)=>a+b,0);
-  const rendSub=rendTotal ? Object.entries(rend).sort((a,b)=>b[1]-a[1])
-    .map(([k,n])=>`${k} ${Math.round(100*n/rendTotal)}%`).join(' · ') : '';
-
-  // ---- 01 machine ----
-  const specs = `<div class="specs">`+
-    specRow('Processor', r.cpu, r.cores?`${r.cores} logical cores`:'')+
-    specRow('Graphics', r.gpu, gbz(r.vram_mb)?`${gbz(r.vram_mb)} video memory`:'')+
-    specRow('System memory', gbz(r.ram_mb,4))+
-    specRow('Display mode', r.res)+
-    specRow('Renderer', r.api, rendSub)+
-    specRow('GPU driver', r.driver, r.api?`as reported by ${r.api}`:'')+
-    specRow('Windows build', r.os_build)+
-    specRow('DLSS', r.dlss)+
-    `</div>`;
-  // History lives behind a fold: it's reference material you consult occasionally,
-  // not something worth pushing the specs off the screen every visit.
-  const fold=(title,count,body)=>`<details class="fold"><summary><b>${title}</b>`+
-    `<span class="cnt">${count}</span></summary><div class="foldbody">${body}</div></details>`;
-  const changes=(v.rig_changes||[]);
-  const changeCard = changes.length
-    ? fold('Changes over time', changes.length+(changes.length===1?' change':' changes'),
-        `<div class="tline">`+changes.slice().reverse().map(([d,what,snap])=>
-          `<div class="tev"><span class="td">${ddmm(d)}</span><span class="tw">${esc(what.join(', '))}</span>`+
-          `<span class="tv">${esc([snap.res, gbz(snap.ram_mb,4), snap.os_build].filter(Boolean).join(' · '))}</span></div>`).join('')+
-        `</div>`)
-    : '';
-  const drivers=(v.drivers||[]);
-  const driverCard = drivers.length>1
-    ? fold('GPU driver history', drivers.length+' versions',
-        `<div class="tline">`+drivers.slice().reverse().map(([api,dv,f,l,n])=>
-          `<div class="tev"><span class="td">${ddmm(f)}</span>`+
-          `<span class="tw">${esc(dv)} <span class="u">${esc(api)}</span></span>`+
-          `<span class="tv">${fmt(n)} session${n===1?'':'s'}</span></div>`).join('')+
-        `</div>`)
-    : '';
-
-  // ---- 02 stability ----
-  // A percentage off a handful of sessions is noise dressed up as a finding — one
-  // crash in three logs is not "33% unstable". Below the threshold we show the raw
-  // count instead of a rate.
-  const MIN_RATE=10, thin=rated<MIN_RATE;
-  const okPct=(100-v.rough_pct).toFixed(1)+'%';
-  const stabKpis = rated ? kpiRow([
-    [icon('yes'), thin?`${fmt(oc.clean||0)}/${fmt(rated)}`:okPct, 'Sessions ended normally',
-      thin?`too few rated sessions for a rate`:`${fmt(oc.clean||0)} of ${fmt(rated)}`],
-    [icon('bug'), fmt(oc.crash||0), 'Crashes', `the game reported these itself`],
-    [icon('warning'), fmt(oc.died||0), 'Died without a report', `kill, power loss, or driver reset`],
-    [icon('satellite'), fmt(oc.backend||0), 'Back-end unresponsive', `CIG services, not your PC`],
-  ]) : '';
-  // Sessions archived before CSR read exit codes, whose logs Star Citizen has since
-  // deleted, can never be classified. Saying so is better than quietly shrinking the base.
-  const unk=oc.unknown||0;
-  const unkNote = unk ? ` <b>${fmt(unk)} older session${unk===1?'':'s'}</b> in this scope `+
-    `predate this feature and their logs are gone, so they can’t be rated — they’re excluded, not assumed good.` : '';
-  const stabNote = callout(icon('warning'),
-    `<b>Crashes</b> are ones the game reported itself. <b>Died without a report</b> means the log just stops `+
-    `— kill, power loss, or a driver reset. <b>Back-end</b> is CIG's servers, not your PC.`+unkNote);
-
-  // ---- 03 benchmark ----
-  const benchKpis = pi ? kpiRow([
-    [icon('system'), pi.cpu, 'CPU index', `range ${pi.cpu_min}–${pi.cpu_max}`],
-    [icon('display'), pi.gpu, 'GPU index', `range ${pi.gpu_min}–${pi.gpu_max}`],
-    [icon('pulse'), fmt(pi.n), 'Launches benchmarked', `higher is faster`],
-  ]) : `<div class="card"><div class="empty">No launch benchmark recorded in this scope.</div></div>`;
-  // Framed as a COMPARABLE SCORE, not a trend. Measured across this archive, the
-  // index cannot resolve driver changes (±1–2%) or renderer changes (sign flips
-  // between patches) against a per-launch spread of ~250 points. Presenting the
-  // per-patch line as a trend would invite a conclusion the measurement can't carry.
-  const benchNote = callout(icon('scales'),
-    `Not a frame-rate — a hardware score, comparable <b>between machines</b> but too noisy to `+
-    `compare against itself`+
-    (pi&&pi.n>=5&&pi.gpu_max>pi.gpu_min?`: the same hardware here scores <b>${pi.gpu_min}–${pi.gpu_max}</b>`:'')+
-    `. Read the average, ignore small moves.`);
-
-  // ---- "is it me, or was it the game?" ----
-  // The most useful thing this data can tell a newcomer: patches differ enormously,
-  // and the patch you happened to start on colours your whole impression of SC.
-  const pv=(A().patches)||{}, ranked=(A().order||[])
-    .map(k=>({k, p:pv[k]})).filter(x=>x.p && (x.p.outcomes_rated||0)>=MIN_RATE)
-    .map(x=>({k:x.k, pct:x.p.rough_pct||0, n:x.p.outcomes_rated}));
-  let ctx='';
-  if(ranked.length>=2){
-    const best=ranked.reduce((a,b)=>b.pct<a.pct?b:a), worst=ranked.reduce((a,b)=>b.pct>a.pct?b:a);
-    const here=ranked.find(x=>x.k===current);
-    ctx = callout(icon('scales'),
-      `<b>How rough a patch feels is mostly the patch, not your PC.</b> On this same machine `+
-      `<b>${pLabel(worst.k)}</b> ended badly <b>${worst.pct}%</b> of the time, while `+
-      `<b>${pLabel(best.k)}</b> managed <b>${best.pct}%</b> — a ${(worst.pct/Math.max(best.pct,0.1)).toFixed(0)}× `+
-      `difference with nothing changed at your end.`+
-      (here?` You're looking at <b>${pLabel(here.k)}</b> at <b>${here.pct}%</b>.`:'')+
-      ` If you started playing during a bad one, that was the build — not something you did wrong.`);
-  }
-
-  const hasPatchTrend=(A().order||[]).length>1;
-  const st=(C()||{}).settings;
-  const shareCard = `<div class="card" style="margin-top:16px"><h3>Share Your Setup `+
-    `<span class="u">— paste into Discord so others have something to compare against</span></h3>`+
-    `<div class="bsub">Nothing is uploaded. CSR has no server — this is just text for you to copy.</div>`+
-    `<div class="sharebox"><textarea id="shareTxt" readonly></textarea>`+
-    `<button class="foot-link" id="shareCopy" style="margin-top:9px">${icon('export')} Copy to clipboard</button>`+
-    `</div></div>`;
-
-  // Order tells a story: the rig you play on → what CSR is watching right now → what
-  // broke → how often it breaks. Live monitoring used to sit above Your machine and
-  // three groups away from Crashes, which read as two unrelated features.
-  // Split in two tabs at 8 groups: the machine you play on barely changes, while the
-  // stability side is live and is what you open CSR to check. Mixing them meant
-  // scrolling past your CPU model to find out what crashed you an hour ago.
-  // Stability is one page at a time, picked from a menu down the left. The live watcher
-  // sits on every page as one line.
-  let stabHTML='';
-  if(STAB){
-    const b=v.boots, sf=v.soft, sv=v.servers, inv=v.inventory, lc=v.last_crash;
-    const PAGES=['overview','crashes','menu','lost','outcomes','servers','inventory'];
-    if(!PAGES.includes(SV.page)) SV.page='overview';
-    const hp=inv&&inv.home?Math.round(inv.home.pct):null, top=sv&&sv.regions&&sv.regions[0];
-    const it=(page,ic,label,n,cls)=>[`data-sv="${page}"`, icon(ic), label, n, cls, SV.page===page];
-    const CAP={overview:'Headline numbers, your last crash and what has crashed you', crashes:'What Star Citizen said went wrong',
-      menu:'Returned to the front end mid-session and carried on. A server drop or an exit to menu.',
-      lost:'The game kept running but your client had no player entity. No body, nothing responds.',
-      outcomes:'How your sessions ended', servers:'Which region you played on, and how often you changed server mid-session',
-      inventory:'How full your home inventory is, and whether Sort still works'};
-    const nav=snavHTML([it('overview','overview','Overview',''), it('crashes','bug','Crashes',fmt(oc.crash||0)), '|',
-      it('menu','quit','Back to Menu',b?fmt(b.n):'0',b&&b.n?'warn':'ok'),
-      it('lost','space','Lost Player',sf?fmt(sf.n):'0',sf&&sf.n?'warn':'ok'), '|',
-      it('outcomes','pulse','Outcomes',rated?(thin?`${fmt(oc.clean||0)}/${fmt(rated)}`:okPct):''),
-      it('servers','satellite','Servers',top?top[0]:''), it('inventory','cargo','Inventory',hp!=null?hp+'%':'',hp!=null?invCls(hp):'')],
-      'Stability', CAP[SV.page]);
-    const rough=hasPatchTrend?barsCard('Rough Sessions by Patch','% ending badly','roughByPatch')
-      :'<div class="card"><div class="empty">Only one patch in this scope.</div></div>';
-    let body='';
-    if(SV.page==='overview') body=(rated?kpiRow([
-        [icon('yes'), thin?`${fmt(oc.clean||0)}/${fmt(rated)}`:okPct, 'Sessions ended normally', thin?'too few rated sessions for a rate':`${fmt(oc.clean||0)} of ${fmt(rated)}`],
-        [icon('bug'), fmt(oc.crash||0), 'Crashes', lc&&lc.date?`last ${ddmm(lc.date)}`:'the game reported these itself'],
-        [icon('no'), b&&b.per10h!=null?b.per10h.toFixed(2):'0', 'Back to menu per 10 h', b?`${fmt(b.n)} in all`:'none in this scope'],
-        [icon('satellite'), sv?sv.hop_pct+'%':'N/A', 'Sessions with a server hop', sv?`${fmt(sv.hop_sessions)} of ${fmt(sv.sessions)}`:'no server joins here', sv?'':'na'],
-      ]):'')+`<div class="grid2 stov">${lastCrashHTML(v)}${rated?rough:''}</div>`+crashCausesHTML(v)+NOTE;
-    else if(SV.page==='crashes') body=lastCrashHTML(v)+crashCausesHTML(v)+crashListHTML(v);
-    else if(SV.page==='menu') body=bootsHTML(v);
-    else if(SV.page==='lost') body=softHTML(v);
-    else if(SV.page==='servers') body=serversHTML(v);
-    else if(SV.page==='inventory') body=inventoryHTML(v);
-    else body=(rated ? stabKpis+ctx+newcomerVerdict(v,oc,rated,thin)+stabNote+
-        `<div class="grid2">`+cardHTML('How Sessions Ended','share of '+fmt(rated)+' sessions','outcomeChart')+rough+`</div>`
-        : `<div class="card"><div class="empty">No completed sessions rated yet.</div></div>`);
-    stabHTML=metaLine(v)+`<div class="lstrip">${watchHTML()}</div>`+nav+`<div class="spage" id="stMain">${body}</div>`;
-  }
-  $('#content').innerHTML = STAB ? stabHTML : (metaLine(v)+
-    group(1,'system','Your Machine','What the game reports your rig as',
-      specs+changeCard+driverCard)+
-    group(2,'yes','Configuration Check','What you are running, and anything measurably wrong',
-      settingsHTML(st)+
-      `<div style="margin-top:16px">`+healthHTML(r,st)+`</div>`+
-      `<div style="margin-top:16px">`+settingsAdvice(v)+`</div>`)+
-    group(3,'pulse','Performance','Frame rate the game recorded for itself',
-      fpsHTML(v) || `<div class="card"><div class="empty">No frame-rate statistics in this scope.</div></div>`)+
-    group(4,'time','Loading Screens','How long each screen stayed up, and the launch before it',
-      loadingHTML(v))+
-    group(5,'system','Hardware Score','Star Citizen’s own benchmark — comparable between machines',
-      benchKpis+benchNote+
-      (pi&&hasPatchTrend?`<div style="margin-top:16px">`+
-        barsCard('Score per Patch','differences this small are noise','gpuByPatch')+`</div>`:'')+
-      shareCard)+
-    `${NOTE}`);
-
-  // ---- apply / revert settings (app mode only) ----
-  const msg=(t,bad)=>{ const e=$('#setMsg'); if(e){ e.innerHTML=t; e.style.color=bad?'#ff5468':'var(--dim)'; } };
-  // Every write is two-step: the button arms itself into a confirm, and the file is
-  // copied to an undo point before the change lands.
-  document.querySelectorAll('.setact').forEach(b=>{
-    b.onclick=()=>confirmBtn(b, 'Confirm', async ()=>{
-      const k=b.dataset.k, val=b.dataset.v;
-      b.disabled=true; msg('Applying…');
-      try{
-        const r=await fetch('/api/settings-apply',{method:'POST',
-          body:JSON.stringify({channel:currentChannel, changes:{[k]:+val}})});
-        const j=await r.json();
-        if(!j.ok){ msg(esc(j.error||j.msg||'could not apply'), true); b.disabled=false; return; }
-        const ch=Object.entries(j.applied||{}).map(([kk,[a,bb]])=>`${esc(kk)}: ${a} → ${bb}`).join(', ');
-        msg(`${esc(j.msg)}${ch?` (${ch})`:''} · restart Star Citizen to see it`);
-        setTimeout(()=>location.reload(), 1500);
-      }catch(e){ msg('Could not reach CSR.', true); b.disabled=false; }
-    });
-  });
-  document.querySelectorAll('.setrevert').forEach(b=>{
-    b.onclick=()=>confirmBtn(b, 'Confirm restore', async ()=>{
-      b.disabled=true; msg('Restoring…');
-      try{
-        const r=await fetch('/api/settings-revert',{method:'POST',
-          body:JSON.stringify({channel:currentChannel, which:b.dataset.which})});
-        const j=await r.json();
-        msg(esc(j.msg||''), !j.ok);
-        if(j.ok) setTimeout(()=>location.reload(), 1500); else b.disabled=false;
-      }catch(e){ msg('Could not reach CSR.', true); b.disabled=false; }
-    });
-  });
-
-  if(STAB) document.querySelectorAll('#content [data-sv]').forEach(b=>b.onclick=()=>{ SV.page=b.dataset.sv; svSave(); render(); snavSettle(); });
-  if(STAB && LAST_WATCH) renderWatch(LAST_WATCH);
-  if(SERVED) pollStatus();          // fills the Live monitoring card immediately
-  document.querySelectorAll('[data-cpg]').forEach(b=>{
-    b.onclick=()=>{ crashPage=+b.dataset.cpg; render();
-      const el=$('#crashList'); if(el) scrollToY(el.getBoundingClientRect().top+window.pageYOffset-160); };
-  });
-  document.querySelectorAll('[data-cdet]').forEach(b=>{
-    b.onclick=()=>{
-      const d=b.closest('.tev').querySelector('.cdt'); if(!d) return;
-      const open=d.hidden; d.hidden=!open;
-      b.setAttribute('aria-expanded', String(open)); b.textContent=open?'▾':'▸';
-    };
-  });
-  document.querySelectorAll('[data-cflt-clear]').forEach(b=>{ b.onclick=()=>setCrashFilter(null); });
-  document.querySelectorAll('[data-cbexc]').forEach(b=>{
-    b.onclick=()=>setCrashFilter({kind:'exc', val:b.dataset.cbexc, label:b.dataset.cblabel});
-  });
-  document.querySelectorAll('[data-cbdg]').forEach(b=>{
-    b.onclick=()=>setCrashFilter({kind:'digest', val:b.dataset.cbdg, prefix:true, label:b.dataset.cblabel});
-  });
-  const bug=$('#bugCopy');
-  if(bug && v.last_crash) bug.onclick=()=>{
-    copyText(bugReportText(v, v.last_crash), ok=>{
-      const m=$('#bugMsg');
-      if(m) m.innerHTML = ok
-        ? `Copied. Paste it into an <b>Issue Council</b> report and add what you were doing.`
-        : `Could not reach the clipboard — select the text manually.`;
-      bug.innerHTML=icon(ok?'yes':'no')+(ok?' Copied':' Copy failed');
-      setTimeout(()=>{ bug.innerHTML=icon('export')+' Copy a bug report'; },2200);
-    });
-  };
-  // Monthly rate bars for an episode block (menu drops, lost players): same shape,
-  // same thresholds, only the noun in the hover differs.
-  const episodeTrend=(el, blk, noun)=>{
-    if(!el || !blk || (blk.trend||[]).length<2) return;
-    const MONS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const lbl=k=>{ const p=k.split('-'); return (MONS[+p[1]-1]||p[1])+' '+p[0].slice(2); };
-    vbars(el, blk.trend.map(([k,rate,n,h])=>({
-      label:lbl(k), value:rate, disp:rate.toFixed(2),
-      full:`${lbl(k)} — ${n} ${noun}${n===1?'':'s'} in ${h} h played`,
-      color:rate>=3?'#ff5468':(rate>=1?'#ff9147':'var(--cyan)')})),
-      {h:250, w:Math.max(560, blk.trend.length*74), maxbw:54, fmtY:x=>x.toFixed(1)});
-  };
-  episodeTrend($('#bootTrend'), v.boots, 'drop');
-  episodeTrend($('#softTrend'), v.soft, 'episode');
-  if(STAB && v.servers){
-    const rc=$('#regionChart');
-    if(rc) splitbar(rc, v.servers.regions.map(([k,n])=>({label:k, value:n, color:REGION_COLOR[k]||'#8b9bb4'})),
-      {big:esc(v.servers.regions[0][0]), small:'main region'});
-    const hb=$('#hopsByPatch');
-    if(hb){
-      // same floor as the rough-sessions chart: a patch with a handful of sessions can't carry a %
-      const series=patchSeries(p=>{
-        const q=p.servers; if(!q || q.sessions<MIN_RATE) return null;
-        return {value:q.hop_pct, disp:q.hop_pct+'%', n:q.sessions};
-      });
-      if(!series.length) hb.innerHTML='<div class="empty">Not enough sessions per patch yet.</div>';
-      else vbars(hb, series.map(s=>({...s, full:`${s.full} — ${s.disp} of ${fmt(s.n)} sessions`,
-          color:s.value>=40?'#ff9147':'var(--cyan)'})),
-        {h:230, w:Math.max(460, series.length*70), maxbw:48, fmtY:x=>Math.round(x)+'%'});
-    }
-  }
-  if(STAB && v.inventory){
-    const i=v.inventory, im=$('#invBySession');
-    if(im && i.home){
-      // one bar per session, a date under every few. Partial loads grey
-      const se=i.home.series, every=Math.max(1, Math.ceil(se.length/14));
-      const lbl=d=>d?ddmm(d).slice(0,6):'';
-      vbars(im, se.map(([d,p,u,part],k)=>({label:k%every===0?lbl(d):'', value:p, disp:Math.round(p)+'%',
-          full:`${d?ddmm(d):''} — ${fmt(u)} SCU${part?', partial load':''}`, color:part?'#5f6b7d':invColor(p)})),
-        {h:240, w:Math.max(640, se.length*13), maxbw:10, fmtY:x=>Math.round(x)+'%'});
-    }
-    const io=$('#invOthers');
-    if(io) hbars(io, i.others.map(([n,p,d])=>({label:n, value:p, disp:Math.round(p)+'%', color:invColor(p),
-      title:d?ddmm(d):''})));
-  }
-  if(!STAB && v.loading){
-    const bd=$('#loadByDest');
-    if(bd) hbars(bd, v.loading.by_dest.map(([k,n,med])=>({label:k, value:med, disp:loadSecs(med),
-      title:`${fmt(n)} load${n===1?'':'s'}`})));
-    const lp=$('#loadByPatch');
-    if(lp){
-      const series=patchSeries(p=>{
-        const q=p.loading; if(!q || q.n<MIN_RATE) return null;
-        return {value:q.median, disp:loadSecs(q.median), n:q.n};
-      });
-      if(!series.length) lp.innerHTML='<div class="empty">Not enough loads per patch yet.</div>';
-      else vbars(lp, series.map(s=>({...s, full:`${s.full} — ${fmt(s.n)} loads`, color:'var(--cyan)'})),
-        {h:230, w:Math.max(460, series.length*70), maxbw:48, fmtY:x=>Math.round(x)+'s'});
-    }
-  }
-  const sx=$('#shareTxt');
-  if(sx){
-    sx.value=shareText(v);
-    const btn=$('#shareCopy');
-    if(btn) btn.onclick=()=>{
-      sx.select();
-      const done=()=>{ btn.innerHTML=icon('yes')+' Copied'; setTimeout(()=>{ btn.innerHTML=icon('export')+' Copy to clipboard'; },1800); };
-      // execCommand fallback matters here: navigator.clipboard is unavailable on
-      // file:// pages, which is exactly how the standalone CSR.html gets opened.
-      if(navigator.clipboard&&navigator.clipboard.writeText)
-        navigator.clipboard.writeText(sx.value).then(done,()=>{ try{document.execCommand('copy');done();}catch(e){} });
-      else { try{ document.execCommand('copy'); done(); }catch(e){} }
-    };
-  }
-  if(rated && STAB && $('#outcomeChart')){
-    splitbar($('#outcomeChart'), [
-      {label:'Normal exit', value:oc.clean||0, color:'#4ade80'},
-      {label:'Crash (reported)', value:oc.crash||0, color:'#ff5468'},
-      {label:'Died, no report', value:oc.died||0, color:'#c2557a'},
-      {label:'Back-end down', value:oc.backend||0, color:'#ff9147'},
-      {label:'Other', value:oc.other||0, color:'#8b9bb4'},
-    ].filter(p=>p.value>0), {big:thin?`${oc.clean||0}/${rated}`:(100-v.rough_pct).toFixed(0)+'%',
-                             small:'ended normally'});
-  }
-  if(rated && STAB && $('#roughByPatch')){
-    if(hasPatchTrend){
-      // Same rule per bar: a patch you launched three times can't carry a percentage.
-      const all=patchSeries(p=>{
-        const n=p.outcomes_rated||0; if(!n) return null;
-        return {value:p.rough_pct||0, disp:(p.rough_pct||0)+'%', n};
-      });
-      const series=all.filter(s=>s.n>=MIN_RATE), dropped=all.length-series.length;
-      const el=$('#roughByPatch');
-      if(!series.length){ el.innerHTML='<div class="empty">Not enough rated sessions per patch yet.</div>'; }
-      else{
-        vbars(el, series.map(s=>({...s,
-          full:`${s.full} — ${s.disp} of ${fmt(s.n)} sessions ended badly`,
-          color:s.value>=20?'#ff5468':(s.value>=10?'#ff9147':'var(--cyan)')})),
-          {h:230, w:Math.max(460, series.length*70), maxbw:48, fmtY:x=>Math.round(x)+'%'});
-        // Never drop bars silently — a shorter chart would otherwise read as "no such patch".
-        if(dropped) el.insertAdjacentHTML('beforeend',
-          `<div class="bsub" style="margin-top:8px">${dropped} patch${dropped===1?'':'es'} hidden `+
-          `— fewer than ${MIN_RATE} rated sessions.</div>`);
-      }
-    }
-  }
-  if(pi&&hasPatchTrend&&!STAB){
-    const series=patchSeries(p=>{
-      const q=p.perf_index; if(!q) return null;
-      return {value:q.gpu, disp:String(q.gpu), lo:q.gpu_min, hi:q.gpu_max, n:q.n};
-    });
-    vbars($('#gpuByPatch'), series.map(s=>({...s,
-      full:`${s.full} — avg ${s.disp} across ${fmt(s.n)} launches (spread ${s.lo}–${s.hi})`})),
-      {h:230, w:Math.max(460, series.length*70), maxbw:48});
-  }
-}
-
-function secOrgs(v){
-  const orgs=(A().orgs||[]).map(o=>{
-    const logo = o.logo?`<img src="${o.logo}">`:`<div class="ologo">${o.kind==='main'?icon('hall'):icon('members')}</div>`;
-    const kind = o.kind==='main'?'<span class="kind-main">Main org</span>':'<span class="kind-aff">Affiliate</span>';
-    const mem = o.members?`<div class="obadge"><div class="k">Members</div><div class="m">${fmt(+o.members)}</div></div>`:'';
-    const rank = o.rank?` · ${esc(o.rank)}`:'';
-    const nm = o.sid && o.sid!=='REDACTED' ? link(orgURL(o.sid), esc(o.name||o.sid)+' ↗','lk') : esc(o.name||'Redacted');
-    return `<div class="org-card">${logo}<div><div class="oname">${nm}</div><div class="osub">${kind} · [${esc(o.sid)}]${rank}</div></div>${mem}</div>`;
-  }).join('') || '<div class="empty">No public orgs found.</div>';
-  $('#content').innerHTML =
-    group(1,'profile','Citizen Record','Your public RSI profile',profileHTML())+
-    group(2,'orgs','Organizations','Public affiliations, as anyone can see them on RSI',
-      `<div class="orgs">${orgs}</div>`)+
-    `<div class="note">This is the same public information any player can see on your RSI profile — including affiliate orgs, which is how someone can spot an affiliation you didn't announce.</div>`;
-}
-
 /*__STEEL_JS__*/
 // ==== NAV + PATCH ORCHESTRATION ====
 let section='overview';
 function view(){ return current==='all' ? A().career : ((A().eras||{})[current] || A().patches[current] || A().career); }
 function render(){
-  const S=SECTIONS[section], steel=!!S.steel, c=$('#content');
+  const S=SECTIONS[section];
   updateScopePill(); renderNav();
-  $('#head').hidden=steel; c.classList.toggle('old', !steel);
   document.title=S.title+' \u00b7 CSR';
-  if(steel){ $('#limitedNote').style.display='none'; S.fn(view()); return; }
-  $('#secTitle').textContent=S.title; $('#headScope').innerHTML=scopeSeg();
-  renderLimitedNote();
   S.fn(view());
-  tabify();
 }
-// banner shown when the current view includes sessions from a game build that
-// logged far less than usual (playtime counts; weapons/kills/missions may be missing)
-function renderLimitedNote(){
-  const el=$('#limitedNote'); if(!el) return;
-  const v=view(); const n=(v&&v.limited_sessions)||0;
-  if(n>0){
-    const h=(v.limited_hours||0), s=n>1?'s':'', those=n>1?'those sessions':'that session';
-    el.style.display='';
-    el.innerHTML=`${icon('warning')} <b>Limited data</b> — ${fmt(n)} session${s} (${h} h) ran on a game `+
-      `build that logged less than usual (seen on some 4.10 PTU builds). The playtime is `+
-      `counted, but weapons, kills, ships and missions from ${those} weren't recorded in the log.`;
-  } else { el.style.display='none'; }
-}
-
-// eras first (since the wipe, the career, before the wipe), then every patch
-const scopeList = () => { const e=Object.keys(A().eras||{});
-  return e.filter(k=>k.startsWith('since-')).concat(['all'], e.filter(k=>k.startsWith('pre-')), A().order||[]); };
 function stepPatch(d){
   const L=scopeList(), i=L.indexOf(current);
   if(i<0) return;
@@ -12463,7 +9354,7 @@ function kestrelRender(st){
     $('#kOn').onclick=()=>{ $('#kOn').disabled=true;
       tlmPost('/api/telemetry/settings',{phone:true}).then(res=>{
         if(!res.ok) $('#kErr').textContent=res.error||'Could not turn it on.';
-        kestrelLoad(); }).catch(()=>{ $('#kErr').textContent='Lost contact with CSR.'; }); };
+        kestrelLoad(); }).catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); };
     return;
   }
   if(!ph.url){
@@ -12484,7 +9375,7 @@ function kestrelRender(st){
     setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
   $('#kNew').onclick=()=>confirmBtn($('#kNew'),'Confirm. Old links stop working.',()=>{
     tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) $('#kErr').textContent=res.error||'Could not save.'; kestrelLoad(); })
-      .catch(()=>{ $('#kErr').textContent='Lost contact with CSR.'; }); });
+      .catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); });
 }
 $('#kClose').onclick=()=>{ modal('kModal', false); if(location.hash==='#kestrel') history.replaceState(null,'',location.pathname+location.search); };
 document.addEventListener('mousedown', e=>{ const pop=$('#kModal');
@@ -12523,8 +9414,8 @@ function runRefresh(full){
     CSRTerm.start();
     fetch('/api/refresh'+(full?'?full=1':''),{method:'POST'}).then(r=>r.json()).then(res=>{
       if(res.ok){ CSRTerm.finish(()=>location.reload()); }
-      else{ CSRTerm.fail('refresh failed — check the CSR window'); }
-    }).catch(()=>{ CSRTerm.fail('Lost contact with CSR.'); });
+      else{ CSRTerm.fail('The refresh failed. Try again.'); }
+    }).catch(()=>{ CSRTerm.fail('CSR is not running. Start it again.'); });
   }).catch(()=>modal('offlineModal',true));
 }
 $('#rfGo').onclick=()=>runRefresh(false);
@@ -12589,9 +9480,8 @@ function setStatus(st, note){
 // already on that tab, which is where most of the links into this live.
 function gotoCrashes(){
   bellMenu(false);
-  SV.page='crashes'; svSave();
+  p2CrashOf=null; p2SetTab('stability','crashes');
   if(section!=='stability') gotoSec('stability'); else render();
-  setTimeout(snavSettle, 60);
 }
 function alertHost(){
   let el=$('#alerts');
@@ -12639,10 +9529,9 @@ function bellMenu(on){
 }
 function crashExtra(e){
   const c=e.crash||{}; const bits=[];
-  if(c.ws_mb) bits.push(`${(c.ws_mb/1024).toFixed(1)} GB in use`);
-  if(c.sys_mb&&c.free_mb!=null) bits.push(`${(c.free_mb/1024).toFixed(1)} GB free of ${Math.ceil(c.sys_mb/1024/4)*4} GB`);
-  if(e.exception) bits.push(e.exception);
-  return bits.join(' · ');
+  if(c.ws_mb) bits.push(`${(c.ws_mb/1024).toFixed(1)} GB in Use`);
+  if(c.sys_mb&&c.free_mb!=null) bits.push(`${(c.free_mb/1024).toFixed(1)} GB Free of ${Math.ceil(c.sys_mb/1024/4)*4} GB`);
+  return bits.join(', ');
 }
 function showAlert(e){
   if(!notifAdd(e)) return;      // already toasted this page-load — bell keeps the record
@@ -12749,9 +9638,9 @@ $('#olBtn').onclick=()=>{
   modal('dataModal',false); CSRTerm.start();
   fetch('/api/refresh-online',{method:'POST'}).then(r=>r.json()).then(res=>{
     if(res.ok){ CSRTerm.finish(()=>location.reload()); }
-    else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'update failed'); }
+    else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'The update failed.'); }
   }).catch(()=>{ b.disabled=false; b.textContent=was;
-    CSRTerm.fail('Lost contact with CSR.'); });
+    CSRTerm.fail('CSR is not running. Start it again.'); });
 };
 
 // ---- 3D models and pictures from GitHub ----
@@ -12839,7 +9728,7 @@ function tlmSave(change){
   return tlmPost('/api/telemetry/settings',change).then(res=>{
     if(!res.ok){ tlmErr(res.error||'Could not save.'); }
     tlmLoad();
-  }).catch(()=>{ tlmErr('Lost contact with CSR.'); tlmLoad(); });
+  }).catch(()=>{ tlmErr('CSR is not running. Start it again.'); tlmLoad(); });
 }
 function tlmRenderChannels(chs){
   const box=$('#tlmChannels'); if(!box) return;
@@ -12862,7 +9751,7 @@ function tlmRenderChannels(chs){
         tlmPost('/api/telemetry/enable',{channel:lab}).then(res=>{
           if(!res.ok) tlmErr(res.msg||'Could not change user.cfg.');
           tlmLoad();
-        }).catch(()=>tlmErr('Lost contact with CSR.'));
+        }).catch(()=>tlmErr('CSR is not running. Start it again.'));
       });
       row.append(b);
     }
@@ -12927,12 +9816,12 @@ $('#tlmPowerKeys').onchange=e=>tlmSave({power_keys:e.target.checked});
 $('#tlmNewLink').onclick=()=>{
   tlmErr('');
   tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not save.'); tlmLoad(); })
-    .catch(()=>tlmErr('Lost contact with CSR.'));
+    .catch(()=>tlmErr('CSR is not running. Start it again.'));
 };
 $('#tlmDeleteAll').onclick=()=>confirmBtn($('#tlmDeleteAll'),'Confirm. Deletes every recording. Career stats stay.',()=>{
   tlmErr('');
   tlmPost('/api/telemetry/delete-all').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not delete.'); tlmLoad(); })
-    .catch(()=>tlmErr('Lost contact with CSR.'));
+    .catch(()=>tlmErr('CSR is not running. Start it again.'));
 });
 let tlmTimer=null;
 function tlmOpen(on){
@@ -12973,16 +9862,16 @@ $('#dmFile').onchange=e=>{
     texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); } else bad++;
       const q=d&&d.prefs; if(q){ Object.entries(q.pins||{}).forEach(([a,ks])=>{ prefs.pins[a]=[...new Set((prefs.pins[a]||[]).concat(ks||[]))]; });
         Object.entries(q.main||{}).forEach(([c,a])=>{ if(!prefs.main[c]) prefs.main[c]=a; }); } }catch(_){ bad++; } });
-    if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'those files aren’t CSR backups':'nothing to import'); return; }
+    if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }
       return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs})})
         .then(r=>r.json()).then(res=>{
           if(res.ok){ CSRTerm.finish(()=>location.reload()); }
-          else{ CSRTerm.fail('import failed: '+(res.error||'bad file')); }
+          else{ CSRTerm.fail('Not imported. '+(res.error||'The file is damaged.')); }
         });
     });
-  }).catch(e=>{ CSRTerm.fail(e&&e.message?'import failed: '+e.message:'is the CSR app still running?'); });
+  }).catch(e=>{ CSRTerm.fail(e&&e.message?'Not imported. '+e.message:'CSR is not running. Start it again.'); });
 };
 // Escape hatch for the native dialog. It shares runImportFolder() with the picker, so
 // both routes go through exactly the same import — only the way the path is obtained
@@ -13003,9 +9892,9 @@ function runImportFolder(path){
                                    body:JSON.stringify({path})})
     .then(r=>r.json()).then(r2=>{
       if(r2.ok){ CSRTerm.finish(()=>location.reload()); }
-      else{ CSRTerm.fail(r2.error||'could not read that folder'); }
+      else{ CSRTerm.fail(r2.error||'Could not read that folder.'); }
     })
-    .catch(()=>CSRTerm.fail('Lost contact with CSR.'));
+    .catch(()=>CSRTerm.fail('CSR is not running. Start it again.'));
 }
 // Import a copied Game.log FOLDER. The folder is picked natively and read by the
 // app off disk — a log folder is hundreds of MB, far too much to upload through
@@ -13033,7 +9922,7 @@ $('#dmLogsBtn').onclick=()=>{
   }).catch(()=>{
     btn.disabled=false; btn.textContent=was; $('#dmHint').classList.remove('on');
     modal('dataModal',false);
-    CSRTerm.fail('Lost contact with CSR.');
+    CSRTerm.fail('CSR is not running. Start it again.');
   });
 };
 
@@ -13075,128 +9964,16 @@ else window.addEventListener('load',()=>setTimeout(maybeShowHint,1200));
 #  Entry point
 # --------------------------------------------------------------------------- #
 
-ONBOARD_TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CSR · Setup</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">
-<style>
-/*__FONTS__*/
-  :root{--bg:#070b11;--panel:#111a26;--panel2:#0d1622;--line:#1d2c3d;--txt:#cddcec;--muted:#7089a1;--dim:#43566b;
-    --cyan:#5bd1e6;--red:#ff5468;
-    --font-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
-    --font-mono:'Share Tech Mono',ui-monospace,Consolas,monospace;}
-/*__SCROLL_CSS__*/
-  *{box-sizing:border-box}html,body{margin:0}
-  body{font-family:var(--font-display);color:var(--txt);min-height:100vh;display:flex;
-    align-items:center;justify-content:center;padding:24px;background:
-      radial-gradient(1000px 500px at 85% -5%,#14283a 0,rgba(0,0,0,0) 55%),
-      radial-gradient(900px 500px at 0% 0%,#1a1330 0,rgba(0,0,0,0) 50%),var(--bg);}
-  .box{max-width:560px;width:100%;background:linear-gradient(180deg,var(--panel),var(--panel2));
-    border:1px solid var(--line);border-radius:16px;padding:44px 40px 32px;text-align:center}
-  .mark{width:60px;height:73px;margin:0 auto 18px;display:block;filter:drop-shadow(0 0 10px rgba(91,209,230,.4))}
-  .mark .c1{fill:var(--cyan)}.mark .c2{fill:var(--txt);opacity:.85}
-  .mark .c3{stroke:var(--cyan);stroke-width:3;stroke-linecap:round}
-  h1{font-size:26px;letter-spacing:7px;margin:0 0 5px;font-weight:700}
-  .sub{font-family:var(--font-mono);font-size:11px;letter-spacing:3px;color:var(--muted);
-    text-transform:uppercase;margin-bottom:24px}
-  p{color:var(--muted);font-size:14px;line-height:1.65;margin:0 auto 26px;max-width:450px}
-  p b{color:var(--txt);font-weight:600}
-  .btn{font-family:var(--font-display);font-weight:700;letter-spacing:1px;font-size:15px;cursor:pointer;
-    color:#06121f;background:linear-gradient(90deg,var(--cyan),#8fe6f2);border:0;border-radius:11px;
-    padding:13px 26px;transition:.14s}
-  .btn:hover{filter:brightness(1.08)}.btn:disabled{opacity:.5;cursor:default;filter:none}
-  .orline{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--dim);margin:18px 0 10px;position:relative}
-  .pathrow{display:flex;gap:8px;max-width:440px;margin:0 auto}
-  .pathrow input{flex:1;min-width:0;font-family:var(--font-mono);font-size:12px;color:var(--txt);
-    background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
-  .pathrow input:focus{outline:none;border-color:var(--cyan)}
-  .btn2{font-family:var(--font-display);font-weight:700;font-size:13px;cursor:pointer;color:var(--txt);
-    background:transparent;border:1px solid var(--line);border-radius:9px;padding:0 16px;transition:.13s}
-  .btn2:hover{border-color:var(--cyan);color:var(--cyan)}
-  .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--cyan);
-    animation:sp .8s linear infinite;margin:16px auto 0;display:none}
-  @keyframes sp{to{transform:rotate(360deg)}}
-  .msg{font-family:var(--font-mono);font-size:12px;margin-top:16px;min-height:16px;letter-spacing:.03em}
-  .msg.err{color:var(--red)}.msg.ok{color:var(--cyan)}
-  .hint{font-family:var(--font-mono);font-size:10.5px;color:var(--dim);margin-top:24px;line-height:1.7;
-    border-top:1px solid var(--line);padding-top:16px}
-</style></head><body>
-<div class="box">
-  <svg class="mark" viewBox="0 0 90 110" fill="none">
-    <polygon class="c1" points="45,4 86,58 68,58 45,30 22,58 4,58"/>
-    <polygon class="c2" points="45,44 70,78 52,78 45,68 38,78 20,78"/>
-    <line class="c3" x1="45" y1="90" x2="45" y2="104"/>
-  </svg>
-  <h1>CSR</h1>
-  <div class="sub">Citizen Service Record</div>
-  <p>Welcome, Citizen. To build your career dashboard, point CSR at your
-     <b>StarCitizen</b> folder — the one that holds <b>LIVE</b> (and <b>PTU</b> /
-     <b>TECH-PREVIEW</b> if you run them). CSR finds each channel automatically.</p>
-  <button class="btn" id="pick">Select StarCitizen folder…</button>
-  <div class="orline">or paste the path</div>
-  <div class="pathrow">
-    <input id="pathIn" type="text" spellcheck="false"
-           placeholder="C:\Program Files\Roberts Space Industries\StarCitizen">
-    <button class="btn2" id="usePath">Use</button>
-  </div>
-  <div class="spin" id="spin"></div>
-  <div class="msg" id="msg"></div>
-  <div class="hint">Usually C:\Program Files\Roberts Space Industries\StarCitizen &nbsp;(a LIVE folder works too)<br>
-     Your logs never leave your PC · CSR v__CSR_VERSION__<br>
-     Fan-made — not affiliated with CIG / RSI · <a style="color:var(--muted)" href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></div>
-</div>
-<script>
-const $=s=>document.querySelector(s);
-const msg=$('#msg'), spin=$('#spin');
-function busy(on){ $('#pick').disabled=on; $('#usePath').disabled=on; spin.style.display=on?'block':'none'; }
-async function scanAndGo(){                       // folder is set on the server; run the scan
-  CSRTerm.start();
-  try{
-    const j=await (await fetch('/api/refresh',{method:'POST'})).json();
-    if(j.ok){ CSRTerm.finish(()=>location.reload()); }
-    else{ CSRTerm.fail('scan failed — check the CSR window'); }
-  }catch(e){ CSRTerm.fail('is the CSR window still open?'); }
-}
-$('#pick').onclick=async()=>{
-  msg.className='msg'; msg.textContent='Opening folder picker…';
-  try{
-    const j=await (await fetch('/api/pick-folder',{method:'POST'})).json();
-    if(j.cancelled){ msg.textContent=''; return; }
-    if(!j.ok){ msg.className='msg err'; msg.textContent=(j.error||'Could not read that folder.')+' You can paste the path below instead.'; return; }
-    scanAndGo();
-  }catch(e){ msg.className='msg err'; msg.textContent='Picker unavailable — paste your LIVE folder path below instead.'; }
-};
-$('#usePath').onclick=async()=>{
-  const path=$('#pathIn').value.trim();
-  if(!path){ $('#pathIn').focus(); return; }
-  msg.className='msg'; msg.textContent='Checking folder…';
-  try{
-    const j=await (await fetch('/api/set-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})})).json();
-    if(!j.ok){ msg.className='msg err'; msg.textContent=j.error||'That folder doesn’t look right.'; return; }
-    scanAndGo();
-  }catch(e){ msg.className='msg err'; msg.textContent='Setup failed — is the CSR window still open?'; }
-};
-$('#pathIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#usePath').click(); });
-</script>
-<!--__TERMINAL__-->
-</body></html>"""
-
-
 def ONBOARD_HTML():
-    return (ONBOARD_TEMPLATE
-            .replace("/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
+    return (sc_csr_load.ONBOARD_HTML
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
-            .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT))
 
 
 def LIVE_HTML():
-    """The Kestrel K-7 slate (sc_slate) with the fonts filled in."""
-    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION).replace(
-        "/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
+    """The Kestrel K-7 slate (sc_slate)."""
+    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION)
 
 
 _RESOLVERS_LOADED = False
@@ -13224,17 +10001,8 @@ def reload_catalogues():
         sc_names.ITEMS = ITEMS
     cstep("pulling the contract registry")
     MIS.load(force=True)
-    cstep("pulling the xparrow-lite icon lists")
-    XP.load(force=True)
     cstep("pulling the crafting catalogue — one call per blueprint, about two minutes")
     BPS.load(force=True)
-    # armour and clothing CSR has no picture of: ask xparrow-lite for each thumbnail
-    cat = _bp_catalog_payload()
-    if cat:
-        todo = [r[2] for r in cat["rows"] if r[0] not in cat["img"] and r[3] in ("Armor", "Flight suits", "Clothing")]
-        if todo:
-            cstep(f"looking for {len(todo)} armour pictures on xparrow-lite")
-            XP.probe_thumbs(todo)
     cok(f"catalogues refreshed — {len(SHIPS.by_name):,} hulls · {len(ITEMS.idx):,} items · {len(MIS.rows):,} missions · {len(BPS.rows):,} blueprints")
     _bp_rev, _bp_cat_idx, _mis_by_dbg = None, None, None
     _bp_cache.clear(); _fam_cache.clear()
@@ -13262,9 +10030,6 @@ def load_resolvers():
         cstep(f"contract registry synced — {len(MIS.rows):,} missions · {len(MIS.factions)} factions")
     else:
         cwarn("contract registry offline — blueprint planner unavailable")
-    XP.cache_path = cache_file("sc_xparrow.json")
-    if XP.load():
-        cstep(f"fan icons on file — {len(XP.ids):,} classes from xparrow-lite")
     BPS.cache_path = cache_file("sc_blueprints.json")
     if BPS.load():
         cstep(f"crafting catalogue synced — {len(BPS.rows):,} blueprints ({BPS.version or 'unknown build'})")
@@ -13286,7 +10051,6 @@ def generate(out_path, explicit_logs=None, live_path=None, quick=False):
     re-parses everything and is what you want after a CSR update."""
     set_progress(0.02, "linking to fleet registry")
     load_resolvers()
-    load_img_cache()
     channels = resolve_channels(live_path, explicit_logs)
     archived = load_archive()
     scanned, dropped = ([], 0)
@@ -13313,14 +10077,7 @@ def generate(out_path, explicit_logs=None, live_path=None, quick=False):
     data = build_from_sessions(sessions, fresh_profile=not quick)
     if not data:
         return None
-    set_progress(0.93, "fetching list pictures")
-    try:
-        data["list_art"] = build_list_art(data)
-    except Exception as e:                 # pictures are decoration: never fail the page
-        cwarn(f"list pictures skipped: {e}")
-        data["list_art"] = {}
     set_progress(0.96, "embedding hull & armament imagery")
-    save_img_cache()
     html_out = render_html(data)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(html_out)
@@ -13859,8 +10616,18 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except Exception as e:
                     cwarn(f"accepted missions: {e}")
                     self._send(500, "{}")
+            elif p == "/api/plan":
+                try:
+                    self._send(200, json.dumps(csr_plan()))
+                except Exception as e:
+                    cwarn(f"mission plan: {e!r}")
+                    self._send(500, "{}")
+            elif p == "/api/places":
+                self._send(*sc_csr_placedata.places_answer(self.headers.get("If-None-Match")))
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
+            elif p in sc_live_files.SOURCES:
+                self._send(*sc_live_files.serve(self.path))
             elif p == "/api/telemetry/sound":
                 blob = sc_sound.cue_bytes(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [None])[0], app_dir())
                 self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
@@ -14008,6 +10775,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/plan":                 # a place, a stop or the order set by hand
+                try:
+                    res = sc_csr_placedata.act(sys.modules[__name__], json.loads(self._body() or "{}"), csr_plan)
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/prefs":                # pins / main account from the page
                 try:
                     inc = json.loads(self._body() or "{}")
@@ -14117,13 +10890,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # re-pull everything that comes from the network, then rebuild the
                 # page. quick=True: logs haven't changed, only the online data has.
                 try:
-                    retried = refresh_online_data()
+                    refresh_online_data()
                 except Exception as e:
                     self._send(200, json.dumps({"ok": False, "error": str(e)}))
                     return
                 ok = do_generate(quick=True)
-                self._send(200 if ok else 500,
-                           json.dumps({"ok": ok, "retried": retried}))
+                self._send(200 if ok else 500, json.dumps({"ok": ok}))
             elif p == "/api/pick-import-folder":
                 # Picking is its own request so the browser can wait for the native
                 # dialog BEFORE opening the loading terminal — otherwise the terminal

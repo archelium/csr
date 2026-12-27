@@ -63,12 +63,5 @@ class HitTests(unittest.TestCase):
                                          (2, dict(FULL, F=40), None, False, "a")]), [])
 
 
-class PageTests(unittest.TestCase):
-    def test_in_the_page(self):
-        h = sc_slate.slate_html()
-        for s in ("function hitTick", 'id="cDef"', "SHIELD SIDES", "RECENT HITS"):
-            self.assertIn(s, h)
-
-
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,6 @@
 """Sound for Kestrel's critical warnings: which cue plays when, the sound button, playing on the tablet or the PC."""
 
 SND_CSS = r"""
-#app .threat #sndBtn{margin-left:6px}
-#sndBtn.lock{color:#ffb347;border-color:#ffb347}
-#sndBtn.off{color:var(--mute)}
-#sndBtn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
 #k2sndpop{position:fixed;z-index:60;width:290px;padding:10px 12px;background:rgba(5,20,28,.97);border:1px solid #2b6b80;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #k2sndpop .sh{font-size:10px;letter-spacing:.14em;color:var(--dim);margin:10px 0 5px}
 #k2sndpop .sr{display:flex;gap:6px}

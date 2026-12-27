@@ -65,7 +65,6 @@ STEEL_CSS = r"""
   --tile0:radial-gradient(60% 55% at 50% 38%,#fff 0,#e1e6ea 62%,#c6ced6 100%);
   --btn:linear-gradient(180deg,#fff,#dbe1e7);--btnh:linear-gradient(180deg,#fff,#eaeef2);
   --btns:inset 0 1px 0 #fff,0 0 0 1px #a6b0ba,0 .15rem .25rem rgba(30,42,54,.2);
-  
   --gos:inset 0 1px 0 rgba(255,255,255,.5),0 0 0 1px #5e2c14,0 .2rem .35rem rgba(30,42,54,.35);
   --raise:linear-gradient(180deg,#fff,#dfe5ea);
   --bar0:linear-gradient(#a3aeb9,#8391a0);--bark:rgba(30,42,54,.3);
@@ -140,15 +139,12 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .sm-acts{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.8rem}.sm-acts #smAuto,.sm-acts .dmnote{grid-column:1/-1}
 /* ==== pages ==== */
 main{display:block;margin-left:12.5rem;min-height:100vh;min-width:0;position:relative;background:var(--top)}
-.content{padding:0;max-width:none}.content.old{padding:0 1.9rem 2rem}
+.content{padding:0;max-width:none}
 .s-page{padding:1.2rem 1.9rem 1.3rem;min-height:100vh;display:flex;flex-direction:column;gap:.9rem}
 .s-page h1,.s-page h2,.s-page p,.s-head h1{margin:0;font-weight:var(--w-strong);letter-spacing:0}.s-page h1,.s-head h1{font-weight:var(--w-title)}
 b,strong,h1,h2,h3,th{font-weight:var(--w-strong)}
 .s-head{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;min-height:2.4rem}.s-head h1{font-size:1.9rem;line-height:1.1;white-space:nowrap}
 .s-head .rt{display:flex;gap:1rem;align-items:center;color:var(--lb);font-size:.88rem;min-width:0;text-align:right}
-#head{padding:1.2rem 1.9rem .9rem}#head[hidden]{display:none}
-.limited-note{margin:0 1.9rem .9rem;padding:.6rem 1rem;border:0;border-radius:.42rem;background:var(--plate);box-shadow:var(--edge),var(--drop);color:var(--lb);font-size:.9rem;line-height:1.4}
-.limited-note b{color:var(--tx)}
 .s-hd h2,.s-page h2{font-size:1.05rem;line-height:1.2;font-weight:var(--w-strong);margin:0}
 .s-key{color:var(--accent-text)}.s-m{color:var(--lb)}.s-r{text-align:right}.s-n{font-variant-numeric:tabular-nums}.s-ok{color:var(--ok)}.s-bad{color:var(--bad)}.s-page b,.s-ov b{font-weight:var(--w-strong)}.s-cutoff{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .s-page a,.s-ov a{color:inherit;text-decoration:none}.s-page a.s-m,.s-ov a.s-m{color:var(--lb)}.s-page a.s-m:hover,.s-ov a.s-m:hover{color:var(--tx)}
@@ -227,20 +223,14 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .uset-top{background:none}.uopt{border:0;box-shadow:var(--btns);background:var(--btn);border-radius:.32rem}.uopt.on{background:var(--raise);box-shadow:0 0 0 2px var(--accent)}.usw.on::after{background:var(--on)}
 .alert{background:var(--plate);border:0;box-shadow:inset .26rem 0 0 var(--warn),var(--edge),var(--menu-shadow);border-radius:.42rem;padding-left:1.1rem}.alert.bad{box-shadow:inset .26rem 0 0 var(--bad),var(--edge),var(--menu-shadow)}
 .alert .ai{color:var(--warn)}.alert.bad .ai{color:var(--bad)}
-.card,.kpi,.mini,.callout,.profile,.org-card,details.fold,details.fold.nf{background:var(--plate);border:0;box-shadow:var(--edge),var(--drop);border-radius:.42rem;corner-shape:round;-webkit-backdrop-filter:none;backdrop-filter:none}
+.card,.profile{background:var(--plate);border:0;box-shadow:var(--edge),var(--drop);border-radius:.42rem;corner-shape:round;-webkit-backdrop-filter:none;backdrop-filter:none}
 .card h3{font-weight:var(--w-strong);letter-spacing:0;text-transform:none;margin:-22px -24px 14px;padding:0 1rem;min-height:2.1rem;align-items:center;background:var(--hd);box-shadow:var(--hds);border-radius:.42rem .42rem 0 0;font-size:1.05rem}
-.kpi .v{color:var(--tx);text-shadow:none;font-weight:var(--w-strong);font-size:1.85rem}.kpi .l{letter-spacing:0;text-transform:none;font-size:.92rem;color:var(--tx)}.kpi .l::before,.kpi .v .csr-ic{display:none}.kpi.bad .v{color:var(--bad)}
-.bar-track{background:var(--wellbg);box-shadow:var(--well);border-radius:2px;height:.72rem}.bar-fill{border-radius:0;background:var(--fill);box-shadow:none}.bar-row:first-child .rk,.bar-row:first-child .vv,.bgt:first-child .bgv{color:var(--tx)}
-.ghead::after{box-shadow:none;background:var(--ac)}.gnum{color:var(--lb);background:var(--soft)}.gt,.row-title,.card h3 .u,.gs{letter-spacing:0;text-transform:none}
-.snav{background:var(--wellbg);border:0;box-shadow:var(--well);border-radius:.45rem;padding:3px}.snav-b{border-radius:.3rem;min-height:2.2rem}.snav-b.on{background:var(--go);color:var(--on);box-shadow:var(--gos)}.snav-b.on b:not(.warn):not(.bad):not(.ok){color:var(--on);background:rgba(0,0,0,.12)}
-.phero{border:0;background:var(--stage);box-shadow:var(--slots);border-radius:.42rem}.phero .ph-eb{color:#c9d3de;letter-spacing:0;text-transform:none}.phero .ph-s,.phero .ph-k .kpi .l,.phero .ph-k .kpi .s{color:#c9d3de}.phero .ph-k .kpi{background:rgba(18,22,26,.82);box-shadow:none}.phero .ph-t a:hover{color:#fff}
-.phero .phi.ph,.bgi.ph,.bthumb.ph,.bxth.ph{color:var(--sil);background:var(--slot)}.bgt,.bar-row.art>.bthumb{border:0;box-shadow:var(--slots)}.bgt .bgr{color:#f6f8fa!important;border:0}
-.vpill,.foot-link,.act{border-radius:.32rem;background:var(--btn);border:0;box-shadow:var(--btns);color:var(--tx)}.vpill.on{background:var(--go);color:var(--on);box-shadow:var(--gos)}
-.content.old,.content.old *{letter-spacing:0}.content.old .patch-meta{margin:0 0 .9rem}.content.old .sb-small,.content.old .cbh,.content.old .spec .sk{text-transform:none}
+.gt,.card h3 .u{letter-spacing:0;text-transform:none}
+.foot-link,.act{border-radius:.32rem;background:var(--btn);border:0;box-shadow:var(--btns);color:var(--tx)}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,#updBox,#scopeWrap{display:none}
   .s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
-  .scopemenu,.bellmenu,.statusmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page,#head{padding-left:.9rem;padding-right:.9rem}.content.old{padding:0 .9rem 1.4rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
+  .scopemenu,.bellmenu,.statusmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
 }
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
 """
@@ -305,8 +295,6 @@ FRAME_HTML = DEFS + r"""
     </div>
   </aside>
   <main>
-    <div class="s-head" id="head"><h1 id="secTitle">Overview</h1><div id="headScope"></div></div>
-    <div class="limited-note" id="limitedNote" style="display:none"></div>
     <div class="content" id="content"></div>
   </main>
 </div>
@@ -391,7 +379,9 @@ const hrs=h=>h>=10||h===0?fmt(Math.round(h)):h>=.05?h.toFixed(1):'<0.1';
 // ---- a faction's coin. p: counted part of the way to the next standing, null not counted, undefined no ring.
 // o.own: the player's own entry, the unknown part has no marks then
 const FAC_SHORT={'Interstellar Transport Guild':'Transport Guild','United Resource Workers':'Resource Workers','Cornerstone Developments':'Cornerstone','Academy of Science':'Science Academy','Shubin Interstellar':'Shubin','Hockrow Agency':'Hockrow','Eckhart Security':'Eckhart','Clovus Darneely':'C. Darneely','Recco Battaglia':'R. Battaglia','Wildstar Racing':'Wildstar','Citizens For Prosperity':'CFP','InterSec Defense Solutions':'InterSec','Bounty Hunters Guild':'Bounty Guild','Northrock Service Group':'Northrock','Red Wind Linehaul':'Red Wind','Ling Family Hauling':'Ling Family','Rayari Incorporated':'Rayari','Highpoint Wilderness Specialists':'Highpoint','Klescher Rehabilitation Facilities':'Klescher','United Wayfarers Club':'UWC','Unified Distribution Management':'UDM','Civilian Defense Force':'CDF','Tecia "Twitch" Pacheco':'Twitch Pacheco','Foxwell Enforcement':'Foxwell','Hurston Dynamics':'Hurston','Crusader Industries':'Crusader','Adagio Holdings':'Adagio','Wikelo Emporium':'Wikelo'};
-const facShort=f=>FAC_SHORT[f]||f;
+// a faction with several rep tracks: "Eckhart Security (Security)" is the track Security of Eckhart Security
+const facBase=f=>f.replace(/ \([^()]*\)$/,''), facTrack=f=>(/ \(([^()]*)\)$/.exec(f)||[])[1]||'';
+const facName=f=>FAC_SHORT[facBase(f)]||facBase(f), facShort=f=>facName(f)+(facTrack(f)?` (${facTrack(f)})`:'');
 const FAC_WIDE={'Foxwell Enforcement':1.36,'InterSec Defense Solutions':1.34,'Adagio Holdings':1.2,'Wikelo Emporium':1.12,'Red Wind Linehaul':1.24,'Bit Zeros':1.2,'Ling Family Hauling':1.2,'United Wayfarers Club':1.14,'Civilian Defense Force':1.08,'Hockrow Agency':1.05,'Northrock Service Group':1.05,'Hurston Dynamics':1.08,'FTL Courier':1.1};
 const FAC_LUM={'Headhunters':1.75,'Foxwell Enforcement':1.25,'InterSec Defense Solutions':1.35,'Northrock Service Group':2.6,'ArcCorp':1.5,'Red Wind Linehaul':1.2,'Hockrow Agency':1.2,'United Wayfarers Club':1.15,'Unified Distribution Management':1.4,'Civilian Defense Force':1.5};
 const FAC_FACE=['Recco Battaglia','Miles Eckhart','Vaughn','Ruto','Tecia "Twitch" Pacheco','Wallace Klim','Clovus Darneely'];
@@ -402,11 +392,11 @@ function coinHtml(f,p,o={}){
   if(p!==undefined&&!o.own) for(let i=0;i<40;i++){ const q=i/40,M=i%10===0; if(p!=null&&q<p+.012&&i) continue; s+=`<path d="M${P(q,M?46.5:48.5)}L${P(q,54)}" stroke="${p==null?'#3f4852':M?'#c9d3de':'#7d8792'}" stroke-width="${M?1.9:1.3}"/>`; }
   if(o.own) s+='<circle cx="60" cy="60" r="50.5" fill="none" stroke="#2a3037" stroke-width="6"/>';
   if(p>0){ const e=Math.min(p,.999), d=`M${P(0,50.5)}A50.5 50.5 0 ${e>.5?1:0} 1 ${P(e,50.5)}`; s+=`<path d="${d}" fill="none" stroke="#000" stroke-width="8.5"/><path d="${d}" fill="none" stroke="url(#arc)" stroke-width="6"/>`; }
-  const R=p===undefined?53:44, dimmed=p===null?.5:1, ini=f.replace(/"[^"]*" /,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const R=p===undefined?53:44, dimmed=p===null?.5:1, who=facBase(f), ini=who.replace(/"[^"]*" /,'').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
   s+=`<circle cx="60" cy="60" r="${R}" fill="url(#bz2)"/><circle cx="60" cy="60" r="${R-1.6}" fill="url(#ds)"/><text x="60" y="70" text-anchor="middle" font-size="28" style="font-weight:var(--w-strong)" fill="#98a2ad">${esc(ini)}</text>`;
-  if(!PIC_OFF){ const u=picSrc('faction',f), miss=`onerror="this.closest('.s-coin').classList.add('ini');this.remove()"`;
-    if(FAC_FACE.includes(f)) s+=`<clipPath id="${id}"><circle cx="60" cy="60" r="${R-2}"/></clipPath><image href="${u}" x="${60-R}" y="${60-R*.92}" width="${2*R}" height="${2*R}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})" opacity="${dimmed}" ${miss}/>`;
-    else { const k=R*1.34*(FAC_WIDE[f]||1); s+=`<g class="lg"><image href="${u}" x="${60-k/2}" y="${60-k/2}" width="${k}" height="${k}" style="filter:brightness(${FAC_LUM[f]||1.05})" opacity="${dimmed}" ${miss}/></g>`; } }
+  if(!PIC_OFF){ const u=picSrc('faction',who), miss=`onerror="this.closest('.s-coin').classList.add('ini');this.remove()"`;
+    if(FAC_FACE.includes(who)) s+=`<clipPath id="${id}"><circle cx="60" cy="60" r="${R-2}"/></clipPath><image href="${u}" x="${60-R}" y="${60-R*.92}" width="${2*R}" height="${2*R}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})" opacity="${dimmed}" ${miss}/>`;
+    else { const k=R*1.34*(FAC_WIDE[who]||1); s+=`<g class="lg"><image href="${u}" x="${60-k/2}" y="${60-k/2}" width="${k}" height="${k}" style="filter:brightness(${FAC_LUM[who]||1.05})" opacity="${dimmed}" ${miss}/></g>`; } }
   return `<svg class="s-coin ${PIC_OFF?'ini':''}" viewBox="0 0 120 120" style="${o.st||''}" aria-hidden="true">${s}<circle cx="60" cy="60" r="${R-1.6}" fill="url(#dsh)"/></svg>`;
 }
 """

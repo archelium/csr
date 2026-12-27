@@ -53,6 +53,8 @@ class Store:
         """A piece's number. A ship variant without its own (..._Phoenix_Emerald) gets its base ship's."""
         have, key = self.m.get("items", {}).get(name) or {}, str(key or "").lower()
         if name in ("mesh", "motion") or name.startswith("ship-"):
+            if key not in have and key + "_gs" in have:     # older logs: the Mk IV Aquila without its _GS
+                key += "_gs"
             while key not in have and key.split("_")[0] in MAKERS and SHIP.match(key):
                 key = key.rsplit("_", 1)[0]
         return have.get(key)

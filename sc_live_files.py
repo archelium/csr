@@ -1,0 +1,83 @@
+"""What Kestrel's MAIN page loads on its own: /live/scene.js, /live/main.js and the places of one planet or moon (/live/places?b=Daymar).
+The page asks for them with a version made from their content. A browser keeps that copy for a year, an update changes the address."""
+import gzip
+import hashlib
+import json
+import threading
+import urllib.parse
+
+import sc_poi_data
+import sc_slate_k2
+import sc_slate_main
+import sc_slate_scene
+
+CTYPE = "text/javascript; charset=utf-8"
+CACHE = "private, max-age=31536000, immutable"
+_LOCK = threading.Lock()
+_BUILT = {}
+
+
+def bodies():
+    """{name: [system, parent, radius km, [x, y] in Gm, number of places]}, what the maps need before a body is opened."""
+    return {n: [b["sys"], b["parent"], b["r"], [round(c, 4) for c in b["c"][:2]], len(sc_poi_data.PLACES.get(n) or [])]
+            for n, b in sc_poi_data.BODIES.items()}
+
+
+def places(body):
+    """[[name, kind, type, x, y, z in km from the middle, 1 named or 0], ...], named ones first. None for an unknown body."""
+    rows = sc_poi_data.PLACES.get(body)
+    if rows is None:
+        return None
+    return [[r[0], r[1], r[2], round(r[3] / 1000, 1), round(r[4] / 1000, 1), round(r[5] / 1000, 1), r[8]]
+            for r in sorted(rows, key=lambda r: not r[8])]
+
+
+def _places_version():
+    return hashlib.sha256(json.dumps([places(b) for b in sc_poi_data.PLACES], ensure_ascii=False).encode("utf-8")).hexdigest()[:12]
+
+
+def _scene():
+    s = sc_slate_scene.SCENE_JS.replace("__SPIN__", sc_slate_scene.SPIN_JS)
+    js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+    return s.replace("(()=>{\n", "(()=>{\nconst BOD=" + js(bodies()) + ",PLC={},PLV=" + js(_places_version()) + ";\n", 1)
+
+
+def _main():
+    m = sc_slate_main
+    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS)
+            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + m.MAIN_JS + "})();\n")
+
+
+SCRIPTS = {"/live/scene.js": _scene, "/live/main.js": _main}
+PLACES = "/live/places"
+SOURCES = (*SCRIPTS, PLACES)
+
+
+def built():
+    """{path: (version, plain text, gzip)}, made once per run."""
+    with _LOCK:
+        if not _BUILT:
+            for path, make in SCRIPTS.items():
+                txt = sc_slate_k2.packed(make())
+                raw = txt.encode("utf-8")
+                _BUILT[path] = (hashlib.sha256(raw).hexdigest()[:12], txt, gzip.compress(raw, 9, mtime=0))
+        return _BUILT
+
+
+def urls():
+    """The addresses the page loads. main.js first: it draws without the scene until that is there."""
+    b = built()
+    return [p + "?v=" + b[p][0] for p in ("/live/main.js", "/live/scene.js")]
+
+
+def serve(url):
+    """(code, gzip body, content type, extra headers) for an address under SOURCES."""
+    u = urllib.parse.urlsplit(url)
+    if u.path == PLACES:
+        rows = places(urllib.parse.parse_qs(u.query).get("b", [""])[0])
+        if rows is None:
+            return 404, "{}", "application/json; charset=utf-8", None
+        body, ctype = gzip.compress(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 6, mtime=0), "application/json; charset=utf-8"
+    else:
+        body, ctype = built()[u.path][2], CTYPE
+    return 200, body, ctype, {"Content-Encoding": "gzip", "Cache-Control": CACHE}

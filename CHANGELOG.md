@@ -35,6 +35,9 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
+  - **Your ship in 3D** on MAIN, with the map around it, shields, hull and failed parts. Gear and doors move with the game.
+    Drag to turn it, also from below. A double tap brings the view back.
+  - **SURFACE and SYSTEM maps** of Stanton, Pyro and Nyx on MAIN. Tap a place on Nyx I for a route to it.
   - **SURFACE map of Nyx I** with your position, 640 named markers and the time to sunrise or sunset.
   - **Contract share and party invite alerts** with the seconds left to accept.
   - **Read off the screen (trial),** off by default: server name, player count, video memory and exact position.
@@ -136,9 +139,17 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 ## [Unreleased]
 
 ### Added
-- **New look.** Steel and copper, softer text, a light theme to match. The menu, Settings, alerts and updates are in
-  it already. Missions, Flight & Travel, Combat, Economy, Activity and the pages under More follow.
+- **New look.** Steel and copper, softer text, a light theme to match. Every page, Settings, alerts, updates, the
+  progress window and the setup are in it.
+- **Pictures everywhere.** Ships, items, places and factions show one next to their name.
+- **Injuries on a figure.** Combat, Injuries marks each body part by how often it was hurt. Treatments stand next to it.
+- **Orgs show more.** Type, commitment, activities and history from the org's RSI page, after the next profile update.
+- **Crashes have plain names.** Memory Error, Graphics Driver Crash, Out of Memory. The raw code is in the copied report.
 - **What's Next.** Your next blueprint and its contract, the missions you accepted with their stops, the rep you need.
+- **Mission Plan.** The stops of your accepted missions in the shortest order, with course, distance and what waits for a pickup.
+  Set a place where the game gives none, add your own, change the order. After the game the last known plan stays.
+- **Places.** 4,449 places in Stanton, Pyro and Nyx. Search, filter by body and type, a globe to turn and zoom, distances
+  from any place, how often you were there.
 - **Reputation.** Every faction with your standing, what each standing opens, the contracts that pay most. Enter your
   real rep and CSR counts from there.
 - **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
