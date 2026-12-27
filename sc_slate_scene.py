@@ -393,7 +393,7 @@ function overlay(){const G=A.geo,c=P.css,big=(1-A.cv)*A.fl,bx=[],hitB=b=>bx.some
  /* the outline stands on the pad until the model is there */if(!MESHES[A.k]&&S.shape&&A.ft<.5){const Z=S.shape,k=1.27/(Math.max(Z[0],Z[1]*1.15)/2),yw=G.yaw;g2.beginPath();Z[2].forEach((p,i)=>{const a=p[0]*k,b=p[1]*k,q=pj([a*Math.cos(yw)+b*Math.sin(yw),.30,-a*Math.sin(yw)+b*Math.cos(yw)]);i?g2.lineTo(q[0],q[1]):g2.moveTo(q[0],q[1])});g2.closePath();g2.fillStyle='rgba(120,132,145,.30)';g2.fill();g2.strokeStyle='#dfe5ea';g2.lineWidth=1.5;g2.lineJoin='round';g2.stroke()}
  /* what must stay readable: the numbers, the ship or the figure */
  const NX=178,NY=S.port?236:258,nb=[0,0,NX-6,NY],ft=A.ft>.5;bx.push(nb);const cb=[0,H-34,170,H];
- const cx=pj([0,.5,0])[0],hw=ft?.5:1.3,tw=spinAmt(SP0),s0=pj([-hw,0,0]),s1=pj([hw,ft?2.1:1.1,0]);bx.push([s0[0],s1[1],s1[0],s0[1]+20]);
+ const cx=pj([0,.5,0])[0],hw=ft?.5:1.3,tw=spinAmt(SP0),s0=pj([-hw,0,0]),s1=pj([hw,ft?2.1:1.1,0]);bx.push([s0[0],s1[1],s1[0],s0[1]+20]);bx.push(cb);
  /* shield sides: named when weak, all of them in COMBAT VIEW. FRONT stands over the dome, it covered the ship before */
  if(!none()&&A.up>.5&&A.boot>.9&&!ft)for(let i=0;i<(quad()?4:1);i++){const v=Math.round(S.sh[i]),al=Math.max(A.cv,v<60?1:0);if(al<.03)continue;const cc=v<=15?css(RED):v<=50?css(AMB):c.tx,nm=quad()?SD[i]:'SHIELD';g2.globalAlpha=al*Math.abs(1-2*tw);let b;
   /* turned: every side is named at its own spot around the ship */if(tw>.5){const an=i*90*RAD+G.yaw,q=pj([Math.sin(an)*1.9,.03,Math.cos(an)*1.9]);if(q[2]>.3){const x=cl(q[0],L0+30,R0-30),y=cl(q[1],24,H-14),s=x>cx+24?'left':x<cx-24?'right':'center';if(!(x-60<NX&&y-20<NY)){tx(nm,x,y-9,11,c.lb,s,600,1);tx(v+'%',x,y+12,21,cc,s,700);bx.push([x-54,y-22,x+54,y+16])}}g2.globalAlpha=1;continue}
