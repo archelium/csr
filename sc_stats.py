@@ -9772,7 +9772,7 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
 #olWhen,#mdlWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
-#mdlWhen{color:var(--dim);font-variant-numeric:tabular-nums}#mdlBar .tlmchk{display:flex;gap:8px;align-items:center;margin-top:8px}
+#mdlWhen{color:var(--dim);font-variant-numeric:tabular-nums}#mdlBar{margin-top:12px}#mdlBar .tlmchk{display:flex;gap:8px;align-items:center;margin-top:8px}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:600;margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}

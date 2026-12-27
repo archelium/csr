@@ -45,6 +45,9 @@ While it is **building the dashboard**, CSR contacts:
 - **github.com** / **release-assets.githubusercontent.com** — the new `CSR.exe`, when you click
   **Update** or have updates on **Automatic**. GitHub counts downloads. **Settings >
   Updates > Off** stops the check and the downloads.
+- **github.com** / **release-assets.githubusercontent.com** — 3D models and pictures, the first time Kestrel or a page needs
+  one. GitHub sees your IP address and which part of a file is loaded, for example a ship model. **Settings > Online Data >
+  Download when needed** turns it off. What's already on your PC keeps working.
 - **fonts.googleapis.com / fonts.gstatic.com** — the display fonts (fetched once,
   then cached locally; the generated page embeds them and needs no further access).
 
@@ -68,6 +71,8 @@ did on its last two runs) and `update.log` (the last update). Delete that folder
 **Start with Windows**, CSR adds a `CSR` entry under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
 removes it.
+
+Downloaded 3D models and pictures are kept in a `models` folder there, up to about 100 MB.
 
 Updates are kept in an `update` folder there while they run, and a copy of your archive, settings and pins
 from before the last update in `before-update`. The version before stays beside `CSR.exe` as `CSR-previous.exe`.
