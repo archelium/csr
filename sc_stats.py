@@ -54,6 +54,7 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_load
 import sc_csr_pages
 import sc_csr_pages2
 import sc_csr_steel
@@ -626,7 +627,7 @@ def self_test(out):
     what CSR needs, writes the version to `out`, touches no data."""
     global _APP_DIR
     _APP_DIR = os.path.dirname(os.path.abspath(out))      # or the downloaded exe makes a CSR-data beside itself
-    for f in ("sc_ship_matrix.json", "sc_item_names.json", "sc_fonts_embed.css"):
+    for f in ("sc_ship_matrix.json", "sc_item_names.json"):
         if not os.path.isfile(os.path.join(resource_dir(), f)):
             return 3
     if len(HTML_TEMPLATE) < 1000 or not sc_slate.slate_html():
@@ -1620,7 +1621,6 @@ def cache_file(name):
 SHIPS = sc_names.ShipIndex()
 ITEMS = sc_names.ItemIndex()
 BPS = sc_names.BlueprintIndex()
-XP = sc_names.XparrowIcons()
 MIS = sc_names.MissionIndex()
 
 # --------------------------------------------------------------------------- #
@@ -6429,7 +6429,6 @@ def finalize(agg):
 
     # ---- weapons: resolve names, drop noise, merge variants, split gun/tool ----
     gun_named, tool_named = Counter(), Counter()
-    gun_meta = {}
     for cls, c in agg["weapons"].items():
         if sc_names.is_noise(cls):
             continue
@@ -6440,10 +6439,6 @@ def finalize(agg):
             tool_named[name] += c
         else:
             gun_named[name] += c
-            if name not in gun_meta:
-                man = sc_names.weapon_maker_code(cls).upper()
-                g = sc_names.ITEMS.gun(cls) if sc_names.ITEMS is not None else None
-                gun_meta[name] = list(sc_names.gun_class_labels(cls, name)) + [man, (g or ["", "", ""])[2] or ""]
     # reloads (from AmmoRepool) & carry (stowed/holstered) resolved to gun names,
     # reusing the same display resolver so they line up with the drawn-weapon names.
     def _resolve_guns(src):
@@ -6605,7 +6600,6 @@ def finalize(agg):
         "air": _air_summary(agg),
         "ship_kills": _ship_kills_summary(agg),
         "gear_lost": _gear_lost_summary(agg),
-        "gun_meta": gun_meta,
         "legacy": legacy,
         "shops": shops_named.most_common(10),
         "buy_cats": buy_cats,
@@ -7113,7 +7107,6 @@ def build_from_sessions(sessions, fresh_profile=False):
         "bp_catalog": _bp_catalog_payload(),
         "missions": _missions_payload(),
         "csr": sc_csr_data.shared(sys.modules[__name__]),
-        "xp": XP.payload(),
     }
 
 
@@ -7740,27 +7733,16 @@ def stamp_online(key):
 
 
 def refresh_online_data():
-    """Force a re-fetch of everything CSR pulls from the network.
-
-    Clears the profile/org cache, drops wiki-image lookups that previously
-    FAILED (a cached null means "tried once, got nothing" — usually the source was down,
-    and without this they would never be retried) and picks every gun's picture again.
-    Pictures themselves are loaded by the page, so a new render shows up on its own."""
+    """Fetch everything CSR pulls from the network again: the catalogues now, profiles and orgs at the
+    next build."""
     global _PROFILE_CACHE
     _PROFILE_CACHE = {}
     try:
         os.remove(_profile_cache_path())
     except OSError:
         pass
-    dropped = 0
-    for k in [k for k, v in _WIKI_LEAD.items() if not v]:
-        del _WIKI_LEAD[k]
-        dropped += 1
-    _GUN_PICK.clear()                  # gun pictures are chosen again from the wiki
-    save_img_cache()
     reload_catalogues()
     stamp_online("forced")
-    return dropped
 
 
 def _profile_cache_path():
@@ -7814,284 +7796,6 @@ def fetch_profile_cached(handle, force=False):
     return prof, orgs
 
 
-# Persisted to disk (app_dir/sc_images.json): the picture chosen for each gun and each wiki
-# page's lead image (urls the page loads).
-_GUN_PICK = {}      # gun name -> chosen picture URL, re-chosen by Update now
-
-
-def _img_cache_path():
-    return os.path.join(app_dir(), "sc_images.json")
-
-
-def load_img_cache():
-    try:
-        d = json.load(open(_img_cache_path(), encoding="utf-8"))
-        _GUN_PICK.update(d.get("pick", {}))
-        _WIKI_LEAD.update(d.get("lead", {}))
-        csub(f"art cache mounted — {len(_GUN_PICK)} arms")
-    except Exception:
-        pass
-
-
-def save_img_cache():
-    try:
-        json.dump({"pick": _GUN_PICK, "lead": _WIKI_LEAD},
-                  open(_img_cache_path(), "w", encoding="utf-8"))
-    except Exception as e:
-        cerr(f"could not save image cache: {e}")
-
-
-def _gun_pick(name, api_url=None):
-    """URL of the picture for a gun card, chosen once and saved until Update now.
-    A hand-pinned wiki file, else a product shot from the gun's wiki page by file
-    name, else the item catalogue's image unless it's an action shot, else any page
-    file named after the gun. Nothing is saved when nothing is found, so a later run
-    tries again."""
-    if _GUN_PICK.get(name):
-        return _GUN_PICK[name]
-    pin = sc_names.GUN_IMG_FILE.get(name)
-    u = (pin and sc_names.wiki_file_logo(pin, size=640)) or sc_names.wiki_gun_image(name)
-    if not u and api_url:
-        import urllib.parse
-        fname = urllib.parse.unquote(api_url.split("?")[0].rsplit("/", 1)[-1])
-        u = api_url if sc_names.gun_image_score(fname) >= 0 else None
-    u = u or sc_names.wiki_gun_image(name, min_score=0) or _gun_page_img(name)
-    if u:
-        _GUN_PICK[name] = u
-    return u
-
-
-def _gun_page_img(name):
-    titles = [name]
-    short = re.sub(r"\s+(Rifle|SMG|LMG|Pistol|Shotgun|Sniper( Rifle)?|"
-                   r"Assault Rifle|Energy Assault Rifle|Laser Sniper Rifle)$", "", name).strip()
-    if short and short != name:
-        titles.append(short)
-    if short == name and " " not in name:       # a bare model name: try the wiki's typed titles
-        titles += [f"{name} Rifle", f"{name} Pistol", f"{name} SMG", f"{name} Shotgun"]
-    for t in titles:
-        u = sc_names.wiki_weapon_image(t)
-        if u:
-            return u
-    # the wiki may give the gun another type word: Model-K2 Rifle is its Model-K2 DMR
-    hit = sc_names.wiki_search_title(short or name)
-    if hit and hit not in titles:
-        return sc_names.wiki_gun_image(hit, min_score=0) or sc_names.wiki_weapon_image(hit)
-    return None
-
-
-# ---- list art: pictures for the ranked lists on Flight, Combat, Missions and Economy.
-# The page holds where each picture lives and the
-# browser loads it when it's on screen: the scan downloads nothing, the page stays small,
-# and a new render at the source shows up on its own. Sizes are picked in the page.
-_WIKI_LEAD = {}         # starcitizen.tools page title -> lead image url, "" when none
-
-
-_XP_NAMES = {}
-
-
-def _xp_by_name(name):
-    """A fan icon for an item CSR knows by name only: its class from the item catalogue,
-    then xparrow-lite's list."""
-    if not (XP.ok and ITEMS.ok and name):
-        return None
-    if not _XP_NAMES:
-        for cls, n in sorted(ITEMS.idx.items(), key=lambda kv: len(kv[0])):   # base class first
-            if cls in XP.ids:
-                _XP_NAMES.setdefault(n, cls)
-    cls = _XP_NAMES.get(name)
-    return XP.art(cls) if cls else None
-
-
-def art_src(src):
-    """Where a picture lives, compact for the page: ["r", small, large] for an RSI ship
-    matrix record, ["w", "a/ab/File.png"] for a starcitizen.tools file (the page asks the
-    wiki for the width it needs), ["u", url] for anything else, None for nothing."""
-    if not src:
-        return None
-    if isinstance(src, dict):
-        big = src.get("img_large")
-        return ["r", src.get("img_small") or big, big] if big else None
-    m = re.match(r"https://media\.starcitizen\.tools/(?:thumb/)?(\w/\w\w/[^/?]+)", src)
-    return ["w", m.group(1)] if m else ["u", src]
-
-
-def _wiki_leads(titles):
-    """Lead image urls for starcitizen.tools pages, 40 titles a call, cached."""
-    import urllib.parse
-    todo = [t for t in dict.fromkeys(titles) if t and t not in _WIKI_LEAD]
-    for i in range(0, len(todo), 40):
-        chunk = todo[i:i + 40]
-        try:
-            q = urllib.parse.urlencode({"action": "query", "format": "json", "redirects": 1,
-                                        "prop": "pageimages", "piprop": "thumbnail",
-                                        "pithumbsize": 600, "titles": "|".join(chunk)})
-            req = urllib.request.Request("https://starcitizen.tools/api.php?" + q, headers=sc_names._UA)
-            d = json.loads(urllib.request.urlopen(req, timeout=20, context=sc_names._SSL).read())
-        except Exception:
-            return
-        back = {}
-        for r in d["query"].get("normalized", []) + d["query"].get("redirects", []):
-            back[r["to"]] = back.get(r["from"], r["from"])
-        for p in d["query"].get("pages", {}).values():
-            _WIKI_LEAD[back.get(p.get("title"), p.get("title"))] = (p.get("thumbnail") or {}).get("source") or ""
-        for t in chunk:
-            _WIKI_LEAD.setdefault(t, "")
-
-
-def _view_lists(v):
-    """The picture-carrying lists of one view as (kind, [names in display order]). A row
-    of top_items is a ship when the matrix knows it, else an item."""
-    haul = v.get("haul") or {}
-    bought = [r[0] for r in v.get("top_items") or []]
-    return [
-        ("ship", [r[0] for r in v.get("ships_top") or []]),
-        ("ship", [r[0] for r in v.get("death_ships") or []]),
-        ("ship", [r[0] for r in ((v.get("ship_kills") or {}).get("top") or [])]),
-        ("mixed", bought),
-        ("gun", [w[0] for w in v.get("weapons_top") or [] if not w[2]]),
-        ("item", [w[0] for w in v.get("weapons_top") or [] if w[2]]),
-        ("item", [r[0] for r in ((v.get("gear_lost") or {}).get("top") or [])]),
-        ("place", [r[0] for r in ((v.get("places") or {}).get("rows") or [])[:15]]),
-        ("commodity", [r[0] for r in haul.get("com") or []]),
-        ("place", [r[0] + " System" for r in v.get("systems") or []]),
-        ("place", [r[0] for r in haul.get("dest") or []]),
-    ]
-
-
-def _views(data):
-    for ch in (data.get("ch") or {}).values():
-        for acct in (ch.get("acct") or {}).values():
-            yield acct.get("career") or {}
-            yield from (acct.get("patches") or {}).values()
-
-
-def _is_system(name):
-    return bool(re.search(r"\bSystem$", name or ""))
-
-
-def _wiki_file(name):
-    """art_src for a starcitizen.tools file by name. MediaWiki keeps an upload under the
-    md5 of its name, so the path needs no lookup."""
-    import hashlib
-    import urllib.parse
-    n = name.replace(" ", "_")
-    h = hashlib.md5(n.encode("utf-8")).hexdigest()
-    return ["w", f"{h[0]}/{h[:2]}/{urllib.parse.quote(n)}"]
-
-
-# A place whose own wiki page has no picture. Systems: their page image is a star map.
-# Stations of one design share a picture: every gateway, service station, Onyx facility
-# and QV station looks like its siblings.
-_SYSTEM_ART = {"Stanton": "Stanton Star Starmap.png", "Pyro": "Pyro star.webp", "Nyx": "Glaciem Ring.png"}
-_PLACE_FAMILY = (
-    (r"^People's Service Station", ("file", "People'sServiceStation1.png")),
-    (r"^Klescher", ("file", "Klescher-facility-02.png")),
-    (r"^Onyx Facility", ("page", "Onyx Facility (ASD)")),
-    (r"^QV (Extraction|Logistics|Breaker)", ("page", "QV Breaker stations")),
-)
-_PLACE_ALIAS = {"NB Int. Spaceport": "New Babbage Interstellar Spaceport"}
-# The SCU crates goods travel in, by commodity type: the catalogue pictures commodities
-# this way too (Titanium is "Cargo - Metal")
-_CARGO_CRATE = (
-    (r"hydrogen|quantum fuel|\bfuel\b", "Cargo - Gas - Hydrogen.png"),
-    (r"astatine|chlorine|fluorine|iodine|nitrogen|\bgas\b", "Cargo - Gas - Astatine.png"),
-    (r"medical", "Cargo - Medical Supplies.png"),
-    (r"agricultur|fertili", "Cargo - Agricultural Supplies.png"),
-    (r"food|spirits|produce|beverage", "Cargo - Non-Perishable Foodstuff.png"),
-    (r"scrap|salvage|recycled|construction", "Cargo - Scrap.png"),
-    (r"waste", "Cargo - Waste.png"),
-    (r"alumin|titanium|iron|copper|gold|tungsten|\btin\b|steel|agricium|laranite|taranite|bexalite|"
-     r"borase|hephaestanite|stileron|riccite|lindinium|ouratite|savrilium|cobalt|aslarite|metal",
-     "Cargo - Metal.png"),
-    (r"potassium|silicon|quartz|diamond|corundum|beryl|\bice\b|sadaryx|carinite|jaclium|mineral|"
-     r"hadanite|aphorite|dolivine|janalite",
-     "Cargo - Minerals.png"),
-)
-
-
-def _place_titles(n):
-    """Wiki page titles to try for a place, most specific first. Mission text names a
-    destination in full ("Gaslight at the L2 Lagrange of Pyro V"), the wiki doesn't."""
-    n = _PLACE_ALIAS.get(n, n)
-    short = re.sub(r"\s+(at the|above|on|near|in orbit of)\s.*$", "", n)
-    out = [n, short, re.sub(r"\s*\(.*?\)$", "", short)]
-    m = re.match(r"^(\w+) Gateway \((\w+)\)$", short)
-    if m:                     # its twins: the same gateway name in the other systems
-        out += [f"{m.group(1)} Gateway ({z})" for z in ("Pyro", "Stanton", "Nyx") if z not in m.groups()]
-    return list(dict.fromkeys(t for t in out if t))
-
-
-def _place_art(n):
-    """art_src for a place: its wiki page's picture, a system's picture, or its family's."""
-    sysname = re.sub(r"\s+System$", "", n)
-    if sysname in _SYSTEM_ART:
-        return _wiki_file(_SYSTEM_ART[sysname])
-    for t in _place_titles(n):
-        if _WIKI_LEAD.get(t):
-            return art_src(_WIKI_LEAD[t])
-    for rx, (how, what) in _PLACE_FAMILY:
-        if re.search(rx, n):
-            return _wiki_file(what) if how == "file" else art_src(_WIKI_LEAD.get(what))
-    return None
-
-
-def _item_titles(n):
-    """Wiki titles for an item the catalogue has no picture of: as named, then without a
-    capacity or size tag ("Killshot Rifle Magazine (45 Cap)", "Ship Ammunition - Size 4")."""
-    return list(dict.fromkeys([n, re.sub(r"\s*\(.*?\)$", "", n), re.sub(r"\s+-\s+Size \d+$", "", n)]))
-
-
-def build_list_art(data):
-    """{kind: {name: source}} for every picture-carrying list in every view and the
-    Overview cards (see art_src). A name with no picture is left out: the page draws the
-    list's icon in its place."""
-    rows, commodities = set(), set()
-    for v in _views(data):
-        for kind, ns in _view_lists(v):
-            if kind == "commodity":
-                commodities.update(ns)
-                kind = "item"
-            rows.update((("ship" if SHIPS.record_by_name(n) else "item") if kind == "mixed" else kind, n)
-                        for n in ns)
-    # where each subject's picture lives
-    picks = {}                                       # (kind, name) -> wiki url or rsi record
-    no_pic = [n for k, n in rows if k == "item" and not (ITEMS.ok and ITEMS.image_for(n))]
-    _wiki_leads([t for k, n in rows if k == "place" for t in _place_titles(n)]
-                + [t for n in no_pic for t in _item_titles(n)]
-                + [SHIPS.wiki_title(n) for k, n in rows if k == "ship" and not (SHIPS.record_by_name(n) or {}).get("img_large")]
-                + [what for _rx, (how, what) in _PLACE_FAMILY if how == "page"])
-    gun_meta = {}
-    for v in _views(data):
-        for n, m in (v.get("gun_meta") or {}).items():
-            if len(m) > 3 and m[3]:
-                gun_meta.setdefault(n, m[3])
-    for kind, n in rows:
-        rec = SHIPS.record_by_name(n) if kind == "ship" else None
-        if rec and rec.get("img_large"):
-            picks[(kind, n)] = rec
-        elif kind == "ship":
-            picks[(kind, n)] = _WIKI_LEAD.get(SHIPS.wiki_title(n))
-        elif kind == "gun":
-            picks[(kind, n)] = _gun_pick(n, gun_meta.get(n))
-        elif kind == "item":
-            u = (ITEMS.image_for(n) if ITEMS.ok else None) or next(
-                (_WIKI_LEAD[t] for t in _item_titles(n) if _WIKI_LEAD.get(t)), None)
-            crate = None
-            if not u and n in commodities:
-                crate = next((f for rx, f in _CARGO_CRATE if re.search(rx, n, re.I)), None)
-            picks[(kind, n)] = _wiki_file(crate) if crate else (u or _xp_by_name(n))
-        elif kind == "place":
-            picks[(kind, n)] = _place_art(n)
-
-    out = defaultdict(dict)
-    for (kind, n), p in picks.items():
-        d = p if isinstance(p, list) else art_src(p)
-        if d:
-            out[kind][n] = d
-    return dict(out)
-
-
 _ART_TAG = "\u0001art:"
 
 
@@ -8130,9 +7834,7 @@ def render_html(data):
     if wiki:
         data = dict(data, WIKI=wiki)
     payload = json.dumps(_pack_images(data), separators=(",", ":")).replace("</", "<\\/")
-    fonts = sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css"))
     return (HTML_TEMPLATE
-            .replace("/*__FONTS__*/", fonts)
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
@@ -8140,7 +7842,7 @@ def render_html(data):
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
             .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS)
             .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS)
-            .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
+            .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
             .replace("/*__DATA__*/", payload))
@@ -8152,450 +7854,11 @@ def render_html(data):
 #  Injected into both the dashboard and the onboarding page via <!--__TERMINAL__-->.
 #  Exposes window.CSRTerm.start() / .finish(cb).
 # --------------------------------------------------------------------------- #
-TERMINAL_HTML = r"""
-<style>
-/* ===== CSR loading terminal — dense SC-MFD HUD (cyan/amber) ===== */
-#csrTerm{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;
-  padding:16px;background:radial-gradient(130% 120% at 50% -10%,#0a1119,#02040a 72%);
-  font-family:'Share Tech Mono',ui-monospace,'Cascadia Mono',Consolas,monospace}
-#csrTerm.on{display:flex;animation:ctIn .35s ease}
-@keyframes ctIn{from{opacity:0}to{opacity:1}}
-#csrTerm *{box-sizing:border-box}
-#csrTerm .ct-mfd{position:relative;width:min(1120px,97vw);max-height:95vh;border:1px solid rgba(91,209,230,.32);
-  border-radius:14px;overflow:hidden;color:#a9bccd;background:linear-gradient(180deg,#070d15,#04070c);
-  box-shadow:0 26px 90px rgba(0,0,0,.75),inset 0 0 100px rgba(91,209,230,.04)}
-#csrTerm .ct-mfd::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.4;
-  background-image:linear-gradient(rgba(91,209,230,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(91,209,230,.12) 1px,transparent 1px);
-  background-size:32px 32px;mask:radial-gradient(130% 100% at 50% 20%,#000 45%,transparent 82%)}
-#csrTerm .ct-mfd::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:8;
-  background:repeating-linear-gradient(180deg,rgba(0,0,0,0) 0 2px,rgba(0,0,0,.13) 2px 3px);animation:ctFlick 4.5s infinite steps(60)}
-@keyframes ctFlick{0%,97%{opacity:.5}98%{opacity:.24}100%{opacity:.5}}
-#csrTerm .ct-sweep{position:absolute;left:0;right:0;height:130px;z-index:2;pointer-events:none;
-  background:linear-gradient(180deg,transparent,rgba(91,209,230,.08),transparent);animation:ctSweep 6s linear infinite}
-@keyframes ctSweep{0%{transform:translateY(-150px)}100%{transform:translateY(820px)}}
-#csrTerm .ct-tick{position:absolute;width:14px;height:14px;border-color:#5bd1e6;z-index:6;opacity:.85}
-#csrTerm .ct-tl{top:8px;left:8px;border-left:2px solid;border-top:2px solid}
-#csrTerm .ct-tr{top:8px;right:8px;border-right:2px solid;border-top:2px solid}
-#csrTerm .ct-bl{bottom:8px;left:8px;border-left:2px solid;border-bottom:2px solid}
-#csrTerm .ct-br{bottom:8px;right:8px;border-right:2px solid;border-bottom:2px solid}
-#csrTerm .ct-head{position:relative;z-index:5;display:flex;align-items:center;gap:13px;padding:12px 18px 10px;border-bottom:1px solid rgba(91,209,230,.18)}
-#csrTerm .ct-chev{width:26px;height:31px;flex:none;filter:drop-shadow(0 0 8px rgba(91,209,230,.55))}
-#csrTerm .ct-title b{color:#eaf2f8;font-size:14.5px;letter-spacing:.16em;font-family:'Chakra Petch',system-ui,sans-serif;font-weight:700}
-#csrTerm .ct-title small{display:block;color:#5bd1e6;font-size:9px;letter-spacing:.3em;margin-top:2px}
-#csrTerm .ct-hd-r{margin-left:auto;text-align:right;color:#6c8093;font-size:9.5px;letter-spacing:.16em;line-height:1.55}
-#csrTerm .ct-hd-r b{color:#f0b43c}#csrTerm .ct-hd-r .cx{color:#5bd1e6}
-/* Escape hatch — hidden during a healthy scan, revealed when the run FAULTs so a
-   dead/closed CSR app can never leave the overlay covering the dashboard. */
-#csrTerm .ct-exit{display:none;margin-left:14px;font-family:inherit;font-size:10px;
-  letter-spacing:.18em;color:#eb6e6e;background:rgba(235,110,110,.08);cursor:pointer;
-  border:1px solid rgba(235,110,110,.45);border-radius:7px;padding:7px 12px;transition:.13s}
-#csrTerm .ct-exit:hover{background:rgba(235,110,110,.18);color:#ffd9d9}
-#csrTerm.failed .ct-exit{display:block;animation:ctIn .3s ease}
-#csrTerm.failed .ct-mfd{border-color:rgba(235,110,110,.4)}
-#csrTerm .ct-main{position:relative;z-index:5;display:grid;grid-template-columns:1fr 258px}
-/* The feed lives in its own bordered sub-window (StarLogs-style) so the CSR header,
-   telemetry and progress stay put while only the log text moves inside the frame. */
-#csrTerm .ct-console{padding:13px 14px;border-right:1px solid rgba(91,209,230,.14);height:262px}
-/* No overflow clip here: the title and footer deliberately straddle the border, and
-   clipping the pane sliced both of them in half. The inner scroller does the clipping
-   instead — it needs min-height:0, or a flex child refuses to shrink below its content
-   and the feed spills out of the frame. */
-#csrTerm .ct-pane{position:relative;height:100%;border:1px solid rgba(91,209,230,.30);
-  border-radius:8px;background:rgba(2,6,11,.55);padding:13px 14px 12px;
-  display:flex;flex-direction:column;justify-content:flex-end}
-/* title + footer sit ON the border, like a labelled frame */
-#csrTerm .ct-pane-t,#csrTerm .ct-pane-f{position:absolute;background:#060c14;
-  padding:1px 8px;line-height:1.25;font-size:9px;letter-spacing:.22em;
-  text-transform:uppercase;white-space:nowrap;z-index:2}
-#csrTerm .ct-pane-t{top:-7px;left:13px;color:#5bd1e6}
-#csrTerm .ct-pane-t b{color:#eaf2f8;font-weight:600}
-#csrTerm .ct-pane-f{bottom:-7px;right:13px;color:#6c8093;letter-spacing:.16em}
-#csrTerm .ct-pane-f b{color:#8ba0b2;font-weight:600;font-variant-numeric:tabular-nums}
-#csrTerm .ct-scroll{flex:1 1 auto;min-height:0;overflow:hidden;
-  display:flex;flex-direction:column;justify-content:flex-end}
-#csrTerm #ct-feed{font-size:11px;line-height:1.5;color:#8ba0b2}
-#csrTerm #ct-feed .ct-ln{opacity:0;animation:ctLn .1s forwards;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@keyframes ctLn{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
-#csrTerm #ct-feed .ct-hl{color:#eaf2f8;font-size:11.5px}
-#csrTerm .cx{color:#5bd1e6}#csrTerm .cd{color:#5a6e81}#csrTerm .ca{color:#f0b43c}#csrTerm .cw{color:#dfe9f2}#csrTerm .cg{color:#78de96}#csrTerm .cr{color:#eb6e6e}
-#csrTerm .ct-side{padding:11px 13px;display:flex;flex-direction:column;gap:11px}
-#csrTerm .ct-sh{font-size:8px;letter-spacing:.22em;color:#5a6e81;margin-bottom:6px}
-#csrTerm .ct-sh b{color:#5bd1e6}
-#csrTerm .ct-chart{display:flex;align-items:flex-end;gap:3px;height:46px}
-#csrTerm .ct-chart i{flex:1;background:linear-gradient(180deg,#5bd1e6,rgba(91,209,230,.2));border-radius:1px;transition:height .22s ease;min-height:2px;height:20%}
-#csrTerm .ct-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#csrTerm .ct-stat{border:1px solid rgba(91,209,230,.16);border-radius:7px;padding:6px 9px;background:rgba(91,209,230,.03)}
-#csrTerm .ct-stat .k{font-size:7.5px;letter-spacing:.14em;color:#5a6e81}
-#csrTerm .ct-stat .v{font-size:15px;color:#eaf2f8;font-variant-numeric:tabular-nums;margin-top:2px}
-#csrTerm .ct-stat .v small{font-size:9px;color:#6c8093}
-#csrTerm .ct-wave{height:30px;display:flex;align-items:center;gap:2px}
-#csrTerm .ct-wave i{width:2px;background:#f0b43c;opacity:.85;border-radius:1px;transition:height .18s}
-#csrTerm .ct-tasks{position:relative;z-index:5;display:grid;grid-template-columns:repeat(3,1fr);gap:9px 16px;padding:12px 16px;border-top:1px solid rgba(91,209,230,.16)}
-#csrTerm .ct-task .tl{display:flex;justify-content:space-between;align-items:baseline;font-size:8.5px;letter-spacing:.14em;color:#6c8093;margin-bottom:4px}
-#csrTerm .ct-task .tl b{color:#8ba0b2;transition:color .2s}
-#csrTerm .ct-task.act .tl b,#csrTerm .ct-task.done .tl b{color:#eaf2f8}
-#csrTerm .ct-task .tl .tp{color:#5a6e81}
-#csrTerm .ct-task.act .tl .tp{color:#f0b43c}#csrTerm .ct-task.done .tl .tp{color:#78de96}
-#csrTerm .ct-trail{height:7px;border:1px solid rgba(91,209,230,.22);border-radius:2px;background:rgba(0,0,0,.4);overflow:hidden}
-#csrTerm .ct-tfill{height:100%;width:0;background:linear-gradient(90deg,rgba(91,209,230,.4),#5bd1e6);transition:width .3s;box-shadow:0 0 7px rgba(91,209,230,.35)}
-#csrTerm .ct-task.act .ct-tfill{background:linear-gradient(90deg,rgba(240,180,60,.45),#f0b43c);box-shadow:0 0 7px rgba(240,180,60,.4)}
-#csrTerm .ct-task.done .ct-tfill{background:linear-gradient(90deg,rgba(120,222,150,.45),#78de96);box-shadow:0 0 7px rgba(120,222,150,.4)}
-#csrTerm .ct-master{position:relative;z-index:5;display:flex;align-items:center;gap:13px;padding:10px 16px 4px}
-#csrTerm .ct-mlabel{font-size:9px;letter-spacing:.2em;color:#6c8093;min-width:58px}
-#csrTerm .ct-mrail{flex:1;height:16px;border:1px solid rgba(91,209,230,.3);border-radius:3px;background:rgba(0,0,0,.45);position:relative;overflow:hidden}
-#csrTerm #ct-mfill{position:absolute;inset:0 100% 0 0;background:linear-gradient(90deg,rgba(91,209,230,.55),#5bd1e6);box-shadow:0 0 16px rgba(91,209,230,.6);transition:right .3s ease}
-#csrTerm #ct-mfill::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 11px,rgba(0,0,0,.28) 11px 13px)}
-#csrTerm #ct-mpct{color:#f0b43c;font-size:15px;min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
-#csrTerm .ct-metrics{position:relative;z-index:5;display:flex;border-top:1px solid rgba(91,209,230,.16);background:rgba(3,6,11,.5)}
-#csrTerm .ct-mc{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:9px 14px;border-right:1px solid rgba(91,209,230,.09)}
-#csrTerm .ct-mc:last-child{border-right:0}
-#csrTerm .ct-mc .k{font-size:8px;letter-spacing:.16em;color:#5a6e81}
-#csrTerm .ct-mc .v{font-size:12.5px;color:#dfe9f2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#csrTerm .ct-mc .v.cx{color:#5bd1e6}#csrTerm .ct-mc .v.ca{color:#f0b43c}
-@media(max-width:760px){#csrTerm .ct-main{grid-template-columns:1fr}#csrTerm .ct-side{display:none}#csrTerm .ct-tasks{grid-template-columns:repeat(2,1fr)}#csrTerm .ct-metrics{flex-wrap:wrap}}
-</style>
-<div id="csrTerm"><div class="ct-mfd">
-  <span class="ct-tick ct-tl"></span><span class="ct-tick ct-tr"></span><span class="ct-tick ct-bl"></span><span class="ct-tick ct-br"></span>
-  <div class="ct-sweep"></div>
-  <div class="ct-head">
-    <svg class="ct-chev" viewBox="0 0 90 110"><polygon points="45,4 86,58 68,58 45,30 22,58 4,58" fill="#5bd1e6"/>
-      <polygon points="45,44 70,78 52,78 45,68 38,78 20,78" fill="#e7edf2" opacity=".85"/>
-      <line x1="45" y1="90" x2="45" y2="104" stroke="#5bd1e6" stroke-width="4" stroke-linecap="round"/></svg>
-    <div class="ct-title"><b>CITIZEN&nbsp;SERVICE&nbsp;RECORD</b><small>FLIGHT-RECORDER TERMINAL</small></div>
-    <div class="ct-hd-r">NODE&nbsp;<b>CSR-01</b>&nbsp;&middot;&nbsp;STANTON<br><span class="cx" id="ct-clock">--:--:--</span>&nbsp;&middot;&nbsp;v__CSR_VERSION__</div>
-    <button class="ct-exit" id="ct-exit" type="button" title="Return to your dashboard (ESC)">&#10006;&nbsp;CLOSE</button>
-  </div>
-  <div class="ct-main">
-    <div class="ct-console">
-      <div class="ct-pane">
-        <span class="ct-pane-t">&#9670;&nbsp; Telemetry Feed &#183; <b>Live</b></span>
-        <div class="ct-scroll"><div id="ct-feed"></div></div>
-        <span class="ct-pane-f" id="ct-feedcount">standing by</span>
-      </div>
-    </div>
-    <div class="ct-side">
-      <div><div class="ct-sh"><b>&#9670;</b> SIGNAL FLUX</div><div class="ct-chart" id="ct-chart"></div></div>
-      <div><div class="ct-sh"><b>&#9670;</b> DATA STREAM</div><div class="ct-wave" id="ct-wave"></div></div>
-      <div class="ct-stats">
-        <div class="ct-stat"><div class="k">FILES</div><div class="v" id="ct-s-files">0<small id="ct-s-total"></small></div></div>
-        <div class="ct-stat"><div class="k">RECORDS</div><div class="v" id="ct-s-sess">0</div></div>
-        <div class="ct-stat"><div class="k">RATE&nbsp;/s</div><div class="v" id="ct-s-rate">0</div></div>
-        <div class="ct-stat"><div class="k">ELAPSED</div><div class="v" id="ct-s-time">0.0s</div></div>
-      </div>
-    </div>
-  </div>
-  <div class="ct-tasks" id="ct-tasks"></div>
-  <div class="ct-master">
-    <div class="ct-mlabel">MASTER</div><div class="ct-mrail"><div id="ct-mfill"></div></div><div id="ct-mpct">0%</div>
-  </div>
-  <div class="ct-metrics">
-    <div class="ct-mc"><div class="k">PHASE</div><div class="v cx" id="ct-m-phase">STANDBY</div></div>
-    <div class="ct-mc"><div class="k">CHANNELS</div><div class="v" id="ct-m-chan">LIVE&nbsp;&middot;&nbsp;PTU&nbsp;&middot;&nbsp;TP</div></div>
-    <div class="ct-mc"><div class="k">INTEGRITY</div><div class="v ca" id="ct-m-int">NOMINAL</div></div>
-    <div class="ct-mc"><div class="k">LINK</div><div class="v cx">127.0.0.1&nbsp;&middot;&nbsp;SECURE</div></div>
-  </div>
-</div></div>
-<script>
-window.CSRTerm=(function(){
-  var F,mfill,mpct,chart,wave,tasks={},clock,done=false,cb=null,boot=false;
-  var prog=0,target=6,raf=0,pollT=0,streamT=0,fxT=0,clockT=0,t0=0,lastDone=0,lastMs=0,lastPhase='';
-  var TASKS=[['uplink','UPLINK',0,.05],['registry','REGISTRY',.02,.08],['decrypt','DECRYPT',.05,.10],
-             ['parse','PARSE',.10,.85],['compile','COMPILE',.85,.92],['render','RENDER',.92,1]];
-  var PH={'linking to fleet registry':['LINKING',1],'parsing flight telemetry':['PARSING',3],
-    'locating log files':['SCANNING',1],'merging into archive':['MERGING',3],
-    'compiling service record':['COMPILING',4],'embedding hull &amp; armament imagery':['RENDERING',4],
-    'embedding hull & armament imagery':['RENDERING',4],'complete':['COMPLETE',5]};
-  function $(id){return document.getElementById(id);}
-  function clamp(x){return x<0?0:x>1?1:x;}
-  function rnd(n){return Math.floor(Math.random()*n);}
-  function hex(n){var s='';for(var i=0;i<n;i++)s+='0123456789ABCDEF'[rnd(16)];return s;}
-  function build(){
-    F=$('ct-feed');mfill=$('ct-mfill');mpct=$('ct-mpct');chart=$('ct-chart');wave=$('ct-wave');clock=$('ct-clock');
-    var box=$('ct-tasks');box.innerHTML='';tasks={};
-    TASKS.forEach(function(t){var d=document.createElement('div');d.className='ct-task';
-      d.innerHTML='<div class="tl"><b>'+t[1]+'</b><span class="tp">0%</span></div><div class="ct-trail"><div class="ct-tfill"></div></div>';
-      box.appendChild(d);tasks[t[0]]={el:d,fill:d.querySelector('.ct-tfill'),pct:d.querySelector('.tp')};});
-    if(!chart.children.length){for(var i=0;i<11;i++)chart.appendChild(document.createElement('i'));}
-    if(!wave.children.length){for(var j=0;j<28;j++){var w=document.createElement('i');w.style.height='6px';wave.appendChild(w);}}
-  }
-  var HULL=['Drake Cutlass','Anvil Carrack','RSI Polaris','MISC Freelancer','Crusader Intrepid','Aegis Gladius',
-    'Origin 400i','Argo MOLE','Banu Merchantman','RSI Zeus','Aegis Reclaimer','Drake Corsair','Anvil Carrack',
-    'RSI Constellation','Origin 890 Jump','Drake Cutlass Black','MISC Prospector','Aegis Retaliator','Crusader A2 Hercules',
-    'RSI Perseus','Drake Vulture','Origin 300i','Anvil C8X Pisces','Aegis Sabre','Consolidated Nomad'];
-  var SYS=['Stanton','Pyro','Nyx','Terra','Magnus','Odin','Castra','Sol','Ellis','Kellog'];
-  var LOC=['Port Olisar','Everus Harbor','Lorville','Area18','New Babbage','GrimHEX','Orison','Seraphim Station',
-    'microTech','Baijini Point','Klescher Rehabilitation','Ruin Station','Checkmate','the tram platform','a freight elevator'];
-  var ITEM=['railgun','warbond ship','armor set','tractor beam','medgun','multi-tool','mining laser','pledged Idris',
-    'FPS backpack','entire inventory','favorite helmet','ship weapon','quantum drive','box of laglory','crate of Cruz'];
-  function pick(a){return a[rnd(a.length)];}
-  // Don't repeat a joke while it's still on screen or fresh in memory. Each template
-  // remembers when it was last used; picking prefers anything unseen in the last 30s,
-  // and if the pool is exhausted it falls back to whichever line is oldest — so the
-  // spacing is always the best the pool allows rather than collapsing to random.
-  var NO_REPEAT_MS=30000, lastUsed={};
-  function pickFresh(pool, spare){
-    var now=Date.now();
-    function scan(p){
-      // a line never shown yet counts as infinitely old, so it is always eligible —
-      // otherwise nothing qualifies as "fresh" during the first 30 s of a scan and
-      // the picker degenerates to walking the pool in order
-      var fresh=[], oldest=null, at=Infinity;
-      for(var i=0;i<p.length;i++){
-        var t=(p[i] in lastUsed) ? lastUsed[p[i]] : -Infinity;
-        if(now-t>=NO_REPEAT_MS) fresh.push(p[i]);
-        if(t<at){ at=t; oldest=p[i]; }
-      }
-      return {fresh:fresh, oldest:oldest, at:at};
-    }
-    var a=scan(pool), chosen=null;
-    if(a.fresh.length) chosen=a.fresh[rnd(a.fresh.length)];
-    else if(spare){                       // this pool is used up — borrow from the other
-      var b=scan(spare);
-      if(b.fresh.length) chosen=b.fresh[rnd(b.fresh.length)];
-    }
-    // Nothing eligible: return null rather than repeat. The caller waits a moment and
-    // asks again, which makes the 30 s rule absolute instead of best-effort — the only
-    // visible effect is an occasional slightly longer gap between lines.
-    if(chosen) lastUsed[chosen]=now;
-    return chosen;
-  }
-  // proper thousands grouping — digits only, no hex letters ever
-  function grp(n){return String(Math.floor(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',');}
-  function auec(){var mags=[999,9999,99999,999999,9999999,49999999];return grp(1+Math.floor(Math.random()*pick(mags)));}
-  // The jokes exaggerate, but the NUMBERS have to stay believable or they stop being
-  // funny and just read as broken. So each quantity is bounded to a plausible range:
-  //   {usd}  real money — a big spender, not a fantasy: $2k–$60k, never millions
-  //   {crit} hull left after hitting something at quantum speed: 1–4%
-  //   {gm}   distance to the nearest station when stranded: 18–34 Gm
-  function usd(){return '$'+grp(2000+rnd(58000));}
-  function tok(s){return s.replace(/\{h8\}/g,function(){return hex(8);}).replace(/\{h4\}/g,function(){return hex(4);})
-    .replace(/\{auec\}/g,function(){return auec();})
-    .replace(/\{usd\}/g,function(){return usd();})
-    .replace(/\{crit\}/g,function(){return rnd(4)+1;})
-    .replace(/\{gm\}/g,function(){return rnd(17)+18;})
-    .replace(/\{p3\}/g,function(){return rnd(23)+1;})
-    .replace(/\{n2\}/g,function(){return rnd(99)+1;}).replace(/\{n\}/g,function(){return rnd(9999);})
-    .replace(/\{sys\}/g,function(){return pick(SYS);}).replace(/\{loc\}/g,function(){return pick(LOC);})
-    .replace(/\{item\}/g,function(){return pick(ITEM);})
-    .replace(/\{hull\}/g,function(){return pick(HULL);});}
-  var TECH=[
-    '<span class="cx">OK</span> <span class="cd">0x{h8}</span> entity resolved &#183; verified across <span class="cw">{n2}</span> shards in <span class="cd">{n}ms</span>',
-    '<span class="cd">indexing hull registry</span> <span class="cw">{hull}</span> &#183; loadout port_{h4} <span class="cg">valid</span> &#183; checksum <span class="cd">{h8}</span>',
-    '<span class="cd">session</span> <span class="cd">{h8}</span> decoded &#183; <span class="cx">{n2}</span> events tallied &#183; fingerprint <span class="cd">{h8}&#8228;{h4}</span> <span class="cx">match</span>',
-    '<span class="cd">telemetry stream</span> chunk {n} &#183; <span class="cx">decoded</span> &#183; buffer {n2}% &#183; region <span class="cw">{sys}</span> <span class="cg">nominal</span>',
-    '<span class="cd">cross-referencing patch tags</span> &#183; {n2} manifests &#183; <span class="cx">{n} entries</span> reconciled &#183; clock drift <span class="cd">0.0{n2}s</span>',
-    '<span class="cd">de-duplicating flight records</span> &#183; {n} scanned &#183; <span class="cg">{n2} collapsed</span> &#183; archive integrity <span class="cx">100%</span>',
-    '<span class="cd">resolving weapon manifest</span> &#183; port hardpoint_{h4} &#183; <span class="cx">{n2}</span> mounts mapped &#183; <span class="cg">ok</span>',
-    '<span class="cd">walking quantum log</span> &#183; {n} jumps parsed &#183; drift <span class="cd">{n2}km</span> &#183; frame <span class="cx">{h4}</span> locked',
-    '<span class="cd">hashing kill ledger</span> &#183; <span class="cw">{n2}</span> engagements &#183; PvP/PvE split reconciled &#183; <span class="cg">sealed</span>',
-    '<span class="cd">reconciling ledger</span> &#183; opening balance <span class="cw">{auec}</span> aUEC &#183; <span class="cx">books balanced</span>',
-    '<span class="cd">rebuilding career index</span> &#183; {n2} channels &#183; LIVE / PTU / TP &#183; merge <span class="cg">clean</span>',
-    '<span class="cd">verifying signatures</span> &#183; <span class="cx">{h8}</span> &#183; no tampering &#183; chain of custody <span class="cg">intact</span>',
-    '<span class="cd">normalising timestamps</span> &#183; {n} records &#183; UTC offset <span class="cd">+0{n2}:00</span> &#183; <span class="cg">aligned</span>',
-    '<span class="cd">rebuilding loadout index</span> &#183; {n2} ports &#183; {n} attachments &#183; orphans <span class="cg">0</span>',
-    '<span class="cd">scanning container manifests</span> &#183; {n} crates &#183; seal <span class="cx">{h4}</span> &#183; <span class="cg">unbroken</span>',
-    '<span class="cd">collating death records</span> &#183; {n2} incidents &#183; cause-of-loss resolved &#183; <span class="cx">filed</span>',
-    '<span class="cd">indexing mission contracts</span> &#183; {n} filed &#183; {n2}% closed &#183; ledger <span class="cg">consistent</span>',
-    '<span class="cd">verifying archive integrity</span> &#183; {n} blocks &#183; parity <span class="cx">{h4}</span> &#183; <span class="cg">no corruption</span>',
-    '<span class="cd">mapping hardpoints</span> &#183; <span class="cw">{hull}</span> &#183; {n2} mounts &#183; size class <span class="cx">S{n2}</span> <span class="cg">ok</span>'
-  ];
-  var FUN=[
-    '<span class="cd">spooling quantum drive for jump to</span> <span class="cw">{sys}</span> &#183; calibration {n2}% &#183; <span class="cx">aligned</span>',
-    '<span class="cd">pinging</span> <span class="cw">{loc}</span> &#183; deprecated in patch 3.{p3}, rerouting to <span class="cw">{loc}</span>',
-    '<span class="cd">estimating time to</span> <span class="cw">1.0 release</span> &#183; recomputing &#183; <span class="ca">Soon&#8482;</span>',
-    '<span class="cd">buffing planet tech to</span> v{n2} &#183; polishing the rocks &#183; <span class="cd">please stand by (again)</span>',
-    '<span class="cd">applying server meshing</span> &#183; stitching {n2} shards &#183; status <span class="ca">tentative</span> &#183; do not hold breath',
-    '<span class="cd">reticulating splines &#183; herding NPCs at</span> <span class="cw">{loc}</span> &#183; {n2} wandered into the sea',
-    '<span class="cd">counting your aUEC</span> &#183; balance <span class="cw">{auec}</span> &#183; still not enough for an <span class="cw">Idris</span>',
-    '<span class="cd">bed-logging Citizen</span> &#183; dreams backed up &#183; <span class="cg">consciousness cached</span> to shard',
-    '<span class="cd">rendering</span> <span class="cw">890 Jump</span> interior &#183; loading {n2}% &#183; frames located <span class="cx">eventually</span>',
-    '<span class="cd">verifying pledge</span> &#183; melting nothing today &#183; wallet <span class="cg">safe</span> &#183; concept ship <span class="ca">on sale</span>',
-    '<span class="cd">checking Squadron 42 status</span> &#183; still <span class="ca">When It&#8217;s Done&#8482;</span> &#183; roadmap to the roadmap updated',
-    '<span class="cd">calculating server FPS</span> &#183; result: <span class="cw">{n2}</span> &#183; rounding down to 4 &#183; <span class="cd">good enough</span>',
-    '<span class="cd">ordering ship at ASOP terminal</span> &#183; retrieval timer <span class="cw">{n2} min</span> &#183; go make a coffee',
-    '<span class="cd">tuning quantum boil</span> &#183; fuel at {n2}% &#183; <span class="cd">may explode, may not, thrilling</span>',
-    '<span class="cd">syncing wishlist</span> &#183; {n2} concept jpegs &#183; total <span class="cw">{usd}</span> of real money &#183; <span class="ca">please seek help</span>',
-    '<span class="cd">boarding tram to</span> <span class="cw">{loc}</span> &#183; tram arriving in {n2}s &#183; tram is <span class="cd">imaginary</span>',
-    '<span class="cd">plotting Daymar rally route</span> &#183; {n2} racers &#183; expected survivors <span class="cw">{crit}</span> &#183; <span class="ca">good luck</span>',
-    '<span class="cd">reviewing patch notes</span> &#183; <span class="cw">{n2}</span> fixes &#183; {n2} new bugs &#183; net <span class="ca">character building</span>',
-    '<span class="cd">deploying to</span> <span class="cw">Pyro</span> &#183; lawlessness {n2}% &#183; loot {n2}% &#183; regret <span class="cw">100%</span>',
-    '<span class="cd">wishing you a happy</span> <span class="cw">IAE</span> &#183; warbond total <span class="cw">{usd}</span> &#183; your bank account <span class="cr">disagrees</span>',
-    '<span class="cd">buffing NPC aim</span> &#183; now {n2}% &#183; they can see through walls &#183; <span class="cd">as intended</span>',
-    '<span class="cd">loading character customizer</span> &#183; still no beards &#183; <span class="ca">on the roadmap since 2016</span>',
-    '<span class="cd">queueing for</span> <span class="cw">{loc}</span> elevator &#183; {n2} in line &#183; estimated wait <span class="ca">a patch or two</span>',
-    '<span class="cd">consulting the roadmap</span> &#183; item moved to <span class="ca">next quarter</span> &#183; again &#183; <span class="cd">shocking absolutely no one</span>',
-    '<span class="cd">counting hours in the</span> <span class="cw">{hull}</span> &#183; mostly spent walking to the elevator &#183; <span class="cd">worth it</span>',
-    '<span class="cd">simulating cargo physics</span> &#183; {n2} boxes &#183; {n2} achieved orbit unprompted &#183; <span class="ca">feature</span>',
-    '<span class="cd">polling shard population</span> &#183; <span class="cw">{n2}</span> citizens in <span class="cw">{sys}</span> &#183; {n2}% currently stuck in a door',
-    '<span class="cd">calculating distance to</span> <span class="cw">{loc}</span> &#183; {gm} Gm &#183; brew something, this will take a while',
-    '<span class="cd">indexing your hangar</span> &#183; {n2} ships &#183; {n2} you forgot you owned &#183; <span class="cd">one is still in the wrong system</span>',
-    '<span class="cd">restoring insurance claim</span> &#183; expedite fee <span class="cw">{auec}</span> aUEC &#183; or wait <span class="ca">{n2} minutes</span>',
-    '<span class="cd">checking gravity at</span> <span class="cw">{loc}</span> &#183; {n2}% nominal &#183; do not jump, you will not come back down'
-  ];
-  var WARN=[
-    'freight elevator unresponsive &#183; attempting manual override &#183; override also stuck',
-    'unable to assign power pips &#183; opening engineering menu &#183; menu has despawned',
-    'fire detected in engine bay &#183; locating extinguisher &#183; someone left it on the floor &#183; needs recharge',
-    'setting jump point &#183; NAV refuses to route &#183; have you tried flying there manually?',
-    'hydration critical &#183; Citizen dying of thirst &#183; dispensing <span class="cw">Cruz</span> &#183; vending machine ate your aUEC',
-    'error <span class="cw">30000</span> &#183; connection to shard lost &#183; blaming the elevator',
-    'ship impounded at <span class="cw">{loc}</span> &#183; reason: existing &#183; fine <span class="cw">{auec}</span> aUEC',
-    'tractor beam flung cargo into orbit &#183; recovery odds {n2}% &#183; wishing it well',
-    'quantum fuel at <span class="cw">{crit}%</span> &#183; nearest station <span class="cw">{gm} Gm</span> away &#183; this is fine',
-    'seat ejected Citizen on spawn &#183; medical bed occupied &#183; respawning at <span class="cw">{loc}</span>',
-    'cannot find workaround for bug #{n} &#183; escalating to engineering &#183; <span class="ca">need to wait until next patch</span>',
-    'welp, just lost my <span class="cw">{item}</span> to a bug &#183; filing claim #{n} &#183; recovery in next patch <span class="cd">(maybe)</span>',
-    'CIG has been notified &#183; issue reproduced &#183; marked <span class="ca">fixed in a future release&#8482;</span>',
-    'attempting to exit ship &#183; character stuck in geometry &#183; only fix is <span class="cw">/killself</span>',
-    'inventory desync detected &#183; your <span class="cw">{item}</span> is on another shard &#183; please <span class="cw">re-log</span> and pray',
-    'elevator arrived without a floor &#183; Citizen introduced to the void &#183; <span class="cd">claim ship at</span> <span class="cw">{loc}</span>',
-    'armistice zone disabled &#183; friendly fire enabled &#183; hangar is now <span class="cr">a warzone</span>',
-    'long-term persistence wiped &#183; <span class="cw">{item}</span> gone &#183; account reset &#183; <span class="cd">it builds character</span>',
-    'cargo clipped through the floor &#183; {n2} SCU lost to the planet &#183; <span class="cd">gravity remains undefeated</span>',
-    'ship exploded on hangar spawn &#183; cause: <span class="cd">looked at it wrong</span> &#183; claim timer {n2} min',
-    'quantum travel interrupted by <span class="cd">an asteroid that wasn&#8217;t there</span> &#183; hull integrity <span class="cw">{crit}%</span>',
-    'medical gown equipped &#183; cannot remove &#183; all armor lost &#183; <span class="cr">this is now your look</span>',
-    'sent to <span class="cw">Klescher</span> for a crime you didn&#8217;t commit &#183; sentence: {n2} min of mining',
-    'tried to refuel &#183; refueling arm bugged &#183; now stranded <span class="cw">{gm} Gm</span> from anywhere &#183; <span class="cd">soft death imminent</span>',
-    'party member fell through the map &#183; VOIP replaced with <span class="cd">radio static</span> &#183; reforming group',
-    'pressed <span class="cw">Backspace</span> to respawn &#183; nothing happened &#183; pressed it {n2} more times &#183; still nothing',
-    'delivery box refuses to be picked up &#183; mission failed &#183; reputation -{n2} &#183; <span class="cd">the box wins</span>',
-    'server meshing replication lag &#183; you are now {n2}s in the past &#183; <span class="cd">enjoy the flashback</span>'
-  ];
-  function fakeLine(){
-    var r=Math.random(), t;
-    if(r<.15){
-      t=pickFresh(WARN);
-      return t ? {html:'<span class="cr">&#9888; '+tok(t)+'</span>',warn:true} : null;
-    }
-    // if the chosen category has nothing fresh left, borrow from the other
-    t = r<.52 ? pickFresh(FUN,TECH) : pickFresh(TECH,FUN);
-    return t ? {html:tok(t),warn:false} : null;
-  }
-  var FEED_MAX=15, feedSeen=0;
-  function push(html,hl){var d=document.createElement('div');d.className='ct-ln'+(hl?' ct-hl':'');d.innerHTML=html;
-    F.appendChild(d);while(F.children.length>FEED_MAX)F.removeChild(F.firstChild);
-    feedSeen++;
-    var fc=$('ct-feedcount');
-    // Deliberately NOT "showing N/15": the pane only fits ~11 rows, so the buffer
-    // count would overstate what you can actually see. Buffer depth + total logged
-    // are both true regardless of how tall the frame ends up.
-    if(fc) fc.innerHTML='buffer <b>'+F.children.length+'</b> &#183; <b>'+
-      feedSeen+'</b> logged';}
-  function streamTick(){
-    if(done&&prog>=100){streamT=0;return;}
-    var L=fakeLine();
-    if(!L){                       // every line is still inside its no-repeat window
-      streamT=setTimeout(streamTick,400);
-      return;
-    }
-    push(L.html,!!L.warn);
-    // Regular lines: 399-631ms — tuned by eye over several passes; slow enough to read
-    // a full line without pausing. Warnings hold 2340-3640ms so the joke has time to land.
-    var delay=L.warn?(2340+rnd(1300)):(399+rnd(233));
-    streamT=setTimeout(streamTick,delay);
-  }
-  var TAG='<span class="cx">[CSR]</span> <span class="cx">&#9656;</span> ';
-  function tick(){prog+=Math.max(.3,(target-prog)*0.06);if(prog>target)prog=target;if(prog>100)prog=100;
-    mfill.style.right=(100-prog)+'%';mpct.textContent=Math.round(prog)+'%';
-    TASKS.forEach(function(t){var f=clamp((prog/100-t[2])/(t[3]-t[2]));var o=tasks[t[0]];if(!o)return;
-      o.fill.style.width=(f*100)+'%';o.pct.textContent=Math.round(f*100)+'%';
-      o.el.className='ct-task'+(f>=1?' done':(f>0?' act':''));});
-    raf=requestAnimationFrame(tick);}
-  function fx(){for(var i=0;i<chart.children.length;i++)chart.children[i].style.height=(12+rnd(80)+ (i===rnd(11)?18:0))+'%';
-    var ph=prog/100;for(var j=0;j<wave.children.length;j++){var amp=6+Math.round((2+rnd(22))*(0.4+ph));wave.children[j].style.height=amp+'px';}}
-  function fmtClock(){var d=new Date();function p(n){return(n<10?'0':'')+n;}return p(d.getHours())+':'+p(d.getMinutes())+':'+p(d.getSeconds());}
-  function poll(){
-    fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
-      if(!s)return;var pr=s.progress||{},f=(pr.frac!=null?pr.frac:0);
-      var t=Math.min(done?100:99,f*100);if(t>target)target=t;
-      var now=Date.now();
-      if(pr.total){$('ct-s-files').firstChild.nodeValue=pr.done;$('ct-s-total').textContent=' / '+pr.total;
-        var dm=(now-lastMs)/1000;if(dm>0&&lastMs){var rt=Math.max(0,Math.round((pr.done-lastDone)/dm));$('ct-s-rate').textContent=rt;}
-        lastDone=pr.done;lastMs=now;}
-      if(s.sessions!=null)$('ct-s-sess').textContent=(s.sessions).toLocaleString();
-      if(pr.phase&&pr.phase!==lastPhase){lastPhase=pr.phase;var m=PH[pr.phase];
-        if(m){$('ct-m-phase').textContent=m[0];
-          if(pr.phase!=='complete')push(TAG+pr.phase+(pr.total?(' <span class="cd">'+pr.done+' / '+pr.total+'</span>'):''),true);}}
-      if(boot&&s.configured)finish(function(){location.reload();});
-    }).catch(function(){});
-  }
-  function start(opts){build();if(!F)return;boot=!!(opts&&opts.boot);done=false;prog=0;target=6;cb=null;lastPhase='';
-    lastDone=0;lastMs=0;t0=Date.now();F.innerHTML='';$('csrTerm').classList.add('on');
-    push(TAG+'powering on flight-recorder terminal',true);
-    setTimeout(function(){push(TAG+'uplink to fleet registry established',true);},420);
-    setTimeout(function(){push(TAG+'ship &amp; munitions registries synced',true);},820);
-    cancelAnimationFrame(raf);raf=requestAnimationFrame(tick);
-    clearTimeout(streamT);streamT=0;setTimeout(streamTick,900);
-    clearInterval(fxT);fx();fxT=setInterval(fx,220);
-    clearInterval(clockT);clock.textContent=fmtClock();clockT=setInterval(function(){clock.textContent=fmtClock();
-      var e=(Date.now()-t0)/1000;$('ct-s-time').textContent=e.toFixed(1)+'s';},1000);
-    clearInterval(pollT);setTimeout(poll,260);pollT=setInterval(poll,450);}
-  // The backend got ~20x faster, so a quick refresh finished in about a second and the
-  // terminal flashed past showing two lines. For anything the user deliberately asked
-  // for, hold it on screen long enough to actually be read; a boot pass gets out of the
-  // way immediately, since nobody asked to look at it.
-  var MIN_SHOW_MS=3000;
-  function finish(done_cb){if(done)return;
-    var waited=Date.now()-t0, hold=boot?0:Math.max(0,MIN_SHOW_MS-waited);
-    if(hold){ setTimeout(function(){finish(done_cb);},hold); return; }
-    cb=done_cb;done=true;target=100;clearInterval(pollT);
-    $('ct-m-phase').textContent='COMPLETE';$('ct-m-int').textContent='SEALED';
-    setTimeout(function(){clearTimeout(streamT);
-      push('<span class="cg">[CSR] &#10004; service record compiled &#8212; sealed</span>',true);
-      push('<span class="cd">      opening dashboard&#8230;</span>');
-      setTimeout(function(){clearInterval(fxT);clearInterval(clockT);cancelAnimationFrame(raf);if(cb)cb();},820);},340);}
-  // Tear the overlay down and hand the page back. Without this a failed scan (most
-  // often: the CSR app was closed, so /api/refresh never answers) left the terminal
-  // covering the dashboard with no way out.
-  function close(){
-    clearInterval(pollT);clearTimeout(streamT);clearInterval(fxT);clearInterval(clockT);
-    cancelAnimationFrame(raf);
-    var el=$('csrTerm'); if(el){el.classList.remove('on');el.classList.remove('failed');}
-    done=true;
-  }
-  function fail(msg){done=true;clearInterval(pollT);clearTimeout(streamT);
-    $('ct-m-phase').textContent='FAULT';$('ct-m-int').textContent='DEGRADED';
-    push('<span class="cr">[CSR] &#10006; '+(msg||'scan failed')+'</span>',true);
-    push('<span class="cd">      press ESC or use the button above to return to your dashboard</span>');
-    var el=$('csrTerm'); if(el) el.classList.add('failed');   // reveals the exit button
-    if(boot) { var b=$('ct-exit'); if(b) b.textContent='RELOAD'; }
-  }
-  // ESC always dismisses a FAILED run (never a healthy one — that would strand the scan)
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'){var el=$('csrTerm'); if(el&&el.classList.contains('failed')) exit();}
-  });
-  function exit(){ if(boot) location.reload(); else close(); }
-  var xb=$('ct-exit'); if(xb) xb.onclick=exit;
-  return {start:start,finish:finish,fail:fail,close:close};
-})();
-</script>
-"""
-
-
 def BOOT_HTML():
-    """Minimal page that opens straight onto the loading terminal while the
-    first scan runs in the background, then reloads into the dashboard."""
-    return (BOOT_TEMPLATE
-            .replace("/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
-            .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
+    """The page of the first start: the progress window while the scan runs, then the dashboard."""
+    return (sc_csr_load.BOOT_HTML
+            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("__CSR_VERSION__", CSR_VERSION))
-
-
-BOOT_TEMPLATE = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>CSR · booting…</title>
-<style>/*__FONTS__*/ html,body{margin:0;height:100%;background:#02040a}</style></head><body>
-<!--__TERMINAL__-->
-<script>window.addEventListener('load',function(){
-  // A startup pass that reused every log finishes in well under a second, so by the
-  // time this page loads the dashboard is often already built. Check first and go
-  // straight there rather than flashing the terminal for half a second.
-  fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
-    if(s&&s.configured&&!s.busy){ location.reload(); return; }
-    CSRTerm.start({boot:true});
-  }).catch(function(){ CSRTerm.start({boot:true}); });
-});</script>
-</body></html>"""
 
 
 # One scrollbar for every box that scrolls, on the dashboard and the setup page. Don't set
@@ -8625,10 +7888,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <title>CSR · Citizen Service Record</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">
 <style>
-/*__FONTS__*/
   :root{
-    --font-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
-    --font-mono:'Share Tech Mono',ui-monospace,Consolas,monospace;
     --bg:#070b11; --bg2:#0b1119; --panel:#111a26; --panel2:#0d1622;
     --line:#1d2c3d; --txt:#dbe7f4; --muted:#8fa7bd; --dim:#647a90;
     --amber:#f4a92a; --cyan:#5bd1e6; --green:#4ade80; --red:#ff5468;
@@ -8677,15 +7937,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   a{color:var(--cyan)}
   a.lk{color:inherit;text-decoration:none;border-bottom:1px dotted transparent;transition:.12s}
   a.lk:hover{color:var(--cyan);border-bottom-color:var(--cyan)}
-  /* HUD telemetry readout type — Share Tech Mono */
   .wrap{max-width:1180px;margin:0 auto;padding:0 20px 80px}
   .who{color:var(--cyan);font-weight:var(--w-strong)}
   .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:8px 0 26px}
   /* Overview snapshot: four headline tiles, then a strip of supporting numbers.
      Eight equal tiles used to wrap into a lopsided 6 + 2. */
-  /* a stat this patch's game build never recorded — muted so it reads "absent", not "zero" */
-  .showcase{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-  @media(max-width:720px){.showcase{grid-template-columns:1fr}}
+  /* a stat this patch's game build never recorded — muted so it reads "absent"{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
   /* periodic cyan light sweep across the art (flight-recorder scanner) */
   /* data the game build never recorded — muted so it reads as "absent", not "zero" */
   /* machine spec sheet — a read-out panel, one row per component */
@@ -9069,13 +8326,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 :root[data-theme="light"] .modal-back{background:rgba(23,35,47,.25)}
 .modal{border-radius:var(--r-lg);background:var(--menu-bg);border-color:var(--glass-line);box-shadow:var(--menu-shadow)}
 /* ---- signature cards (ships + guns share .sig) ---- */
-.showcase{gap:20px}
 .sig{display:flex;flex-direction:column;overflow:hidden;border-radius:var(--r-lg);
   background:var(--glass);border:1px solid var(--glass-line);box-shadow:var(--glass-shadow)}   /* Constellation Mk IV Phoenix */
 .profile img{border-radius:16px}
-@media(max-width:1000px){ .showcase{grid-template-columns:repeat(2,minmax(0,1fr))} }
-@media(max-width:760px){ .showcase{grid-template-columns:1fr}
-}
 /* ==== CSR Hybrid — split bar (spec 4) — after the spec-3 block ==== */
 .sb{display:flex;flex-direction:column;gap:14px}
 /* type baseline: one scale, nothing under 12px, mono for numbers and labels only */
@@ -9131,10 +8384,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .kurl code{font-family:var(--font-mono);font-size:12px;color:var(--cyan);word-break:break-all;flex:1 1 100%}
 .kstat{margin-top:12px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
 .kerr{color:var(--red);font-size:13px;min-height:4px;margin-top:6px}
-/* xparrow-lite icons are 128 px on transparent: shown whole, never blown up */
-img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
-/* their pictures are see-through: hide the placeholder icon behind them */
-*:has(> img[src*="xparrow-lite.pages.dev"]) > svg{visibility:hidden}
 /* the top menu: a page's sections as tabs, icon, name and headline number. Sticks under
    the top bar on wide screens, scrolls sideways when it doesn't fit */
 /* Stability: the live watcher as one line on every page */
@@ -9258,7 +8507,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
     <h3>Online Data</h3>
     <div class="onlinebar">
       <div>
-        <div class="ol-s">Weapon and place art, your RSI profile and orgs, plus the ship,
+        <div class="ol-s">Your RSI profile and orgs, plus the ship,
           item, mission and blueprint catalogues. Update after a patch or when art is missing.
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
@@ -9371,9 +8620,8 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
          versions are downloaded.</p>
 
       <div class="ab-sec">Data Sources</div>
-      <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files, the RSI Ship Matrix, the
-         Star Citizen Wiki and <a class="lk" href="https://xparrow-lite.pages.dev" target="_blank" rel="noopener">xparrow-lite</a>.
-         Profile and orgs: your public RSI pages.</p>
+      <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files and the Star
+         Citizen Wiki. Profile and orgs: your public RSI pages.</p>
 
       <div class="ab-sec">Bugs and Feedback</div>
       <p>The button below opens your email app with a short template. Nothing is sent by itself.</p>
@@ -9461,7 +8709,7 @@ function hintSeen(){ try{ return localStorage.getItem(HINT_KEY)==='1'; }catch(e)
 function markHintSeen(){ try{ localStorage.setItem(HINT_KEY,'1'); }catch(e){} }
 function defaultAccount(){ return savedMain(currentChannel) || C().primary; }
 let currentAccount = defaultAccount();
-const A = () => C().acct[currentAccount] || {career:{},patches:{},order:[],showcase:{},patch_playtime:[]};
+const A = () => C().acct[currentAccount] || {career:{},patches:{},order:[],patch_playtime:[]};
 current = defaultScope();
 
 function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
@@ -10102,7 +9350,7 @@ function kestrelRender(st){
     $('#kOn').onclick=()=>{ $('#kOn').disabled=true;
       tlmPost('/api/telemetry/settings',{phone:true}).then(res=>{
         if(!res.ok) $('#kErr').textContent=res.error||'Could not turn it on.';
-        kestrelLoad(); }).catch(()=>{ $('#kErr').textContent='Lost contact with CSR.'; }); };
+        kestrelLoad(); }).catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); };
     return;
   }
   if(!ph.url){
@@ -10123,7 +9371,7 @@ function kestrelRender(st){
     setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
   $('#kNew').onclick=()=>confirmBtn($('#kNew'),'Confirm. Old links stop working.',()=>{
     tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) $('#kErr').textContent=res.error||'Could not save.'; kestrelLoad(); })
-      .catch(()=>{ $('#kErr').textContent='Lost contact with CSR.'; }); });
+      .catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); });
 }
 $('#kClose').onclick=()=>{ modal('kModal', false); if(location.hash==='#kestrel') history.replaceState(null,'',location.pathname+location.search); };
 document.addEventListener('mousedown', e=>{ const pop=$('#kModal');
@@ -10162,8 +9410,8 @@ function runRefresh(full){
     CSRTerm.start();
     fetch('/api/refresh'+(full?'?full=1':''),{method:'POST'}).then(r=>r.json()).then(res=>{
       if(res.ok){ CSRTerm.finish(()=>location.reload()); }
-      else{ CSRTerm.fail('refresh failed — check the CSR window'); }
-    }).catch(()=>{ CSRTerm.fail('Lost contact with CSR.'); });
+      else{ CSRTerm.fail('The refresh failed. Try again.'); }
+    }).catch(()=>{ CSRTerm.fail('CSR is not running. Start it again.'); });
   }).catch(()=>modal('offlineModal',true));
 }
 $('#rfGo').onclick=()=>runRefresh(false);
@@ -10387,9 +9635,9 @@ $('#olBtn').onclick=()=>{
   modal('dataModal',false); CSRTerm.start();
   fetch('/api/refresh-online',{method:'POST'}).then(r=>r.json()).then(res=>{
     if(res.ok){ CSRTerm.finish(()=>location.reload()); }
-    else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'update failed'); }
+    else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'The update failed.'); }
   }).catch(()=>{ b.disabled=false; b.textContent=was;
-    CSRTerm.fail('Lost contact with CSR.'); });
+    CSRTerm.fail('CSR is not running. Start it again.'); });
 };
 
 // ---- 3D models and pictures from GitHub ----
@@ -10477,7 +9725,7 @@ function tlmSave(change){
   return tlmPost('/api/telemetry/settings',change).then(res=>{
     if(!res.ok){ tlmErr(res.error||'Could not save.'); }
     tlmLoad();
-  }).catch(()=>{ tlmErr('Lost contact with CSR.'); tlmLoad(); });
+  }).catch(()=>{ tlmErr('CSR is not running. Start it again.'); tlmLoad(); });
 }
 function tlmRenderChannels(chs){
   const box=$('#tlmChannels'); if(!box) return;
@@ -10500,7 +9748,7 @@ function tlmRenderChannels(chs){
         tlmPost('/api/telemetry/enable',{channel:lab}).then(res=>{
           if(!res.ok) tlmErr(res.msg||'Could not change user.cfg.');
           tlmLoad();
-        }).catch(()=>tlmErr('Lost contact with CSR.'));
+        }).catch(()=>tlmErr('CSR is not running. Start it again.'));
       });
       row.append(b);
     }
@@ -10565,12 +9813,12 @@ $('#tlmPowerKeys').onchange=e=>tlmSave({power_keys:e.target.checked});
 $('#tlmNewLink').onclick=()=>{
   tlmErr('');
   tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not save.'); tlmLoad(); })
-    .catch(()=>tlmErr('Lost contact with CSR.'));
+    .catch(()=>tlmErr('CSR is not running. Start it again.'));
 };
 $('#tlmDeleteAll').onclick=()=>confirmBtn($('#tlmDeleteAll'),'Confirm. Deletes every recording. Career stats stay.',()=>{
   tlmErr('');
   tlmPost('/api/telemetry/delete-all').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not delete.'); tlmLoad(); })
-    .catch(()=>tlmErr('Lost contact with CSR.'));
+    .catch(()=>tlmErr('CSR is not running. Start it again.'));
 });
 let tlmTimer=null;
 function tlmOpen(on){
@@ -10611,16 +9859,16 @@ $('#dmFile').onchange=e=>{
     texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); } else bad++;
       const q=d&&d.prefs; if(q){ Object.entries(q.pins||{}).forEach(([a,ks])=>{ prefs.pins[a]=[...new Set((prefs.pins[a]||[]).concat(ks||[]))]; });
         Object.entries(q.main||{}).forEach(([c,a])=>{ if(!prefs.main[c]) prefs.main[c]=a; }); } }catch(_){ bad++; } });
-    if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'those files aren’t CSR backups':'nothing to import'); return; }
+    if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }
       return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs})})
         .then(r=>r.json()).then(res=>{
           if(res.ok){ CSRTerm.finish(()=>location.reload()); }
-          else{ CSRTerm.fail('import failed: '+(res.error||'bad file')); }
+          else{ CSRTerm.fail('Not imported. '+(res.error||'The file is damaged.')); }
         });
     });
-  }).catch(e=>{ CSRTerm.fail(e&&e.message?'import failed: '+e.message:'is the CSR app still running?'); });
+  }).catch(e=>{ CSRTerm.fail(e&&e.message?'Not imported. '+e.message:'CSR is not running. Start it again.'); });
 };
 // Escape hatch for the native dialog. It shares runImportFolder() with the picker, so
 // both routes go through exactly the same import — only the way the path is obtained
@@ -10641,9 +9889,9 @@ function runImportFolder(path){
                                    body:JSON.stringify({path})})
     .then(r=>r.json()).then(r2=>{
       if(r2.ok){ CSRTerm.finish(()=>location.reload()); }
-      else{ CSRTerm.fail(r2.error||'could not read that folder'); }
+      else{ CSRTerm.fail(r2.error||'Could not read that folder.'); }
     })
-    .catch(()=>CSRTerm.fail('Lost contact with CSR.'));
+    .catch(()=>CSRTerm.fail('CSR is not running. Start it again.'));
 }
 // Import a copied Game.log FOLDER. The folder is picked natively and read by the
 // app off disk — a log folder is hundreds of MB, far too much to upload through
@@ -10671,7 +9919,7 @@ $('#dmLogsBtn').onclick=()=>{
   }).catch(()=>{
     btn.disabled=false; btn.textContent=was; $('#dmHint').classList.remove('on');
     modal('dataModal',false);
-    CSRTerm.fail('Lost contact with CSR.');
+    CSRTerm.fail('CSR is not running. Start it again.');
   });
 };
 
@@ -10713,128 +9961,16 @@ else window.addEventListener('load',()=>setTimeout(maybeShowHint,1200));
 #  Entry point
 # --------------------------------------------------------------------------- #
 
-ONBOARD_TEMPLATE = r"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CSR · Setup</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">
-<style>
-/*__FONTS__*/
-  :root{--bg:#070b11;--panel:#111a26;--panel2:#0d1622;--line:#1d2c3d;--txt:#cddcec;--muted:#7089a1;--dim:#43566b;
-    --cyan:#5bd1e6;--red:#ff5468;
-    --font-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
-    --font-mono:'Share Tech Mono',ui-monospace,Consolas,monospace;}
-/*__SCROLL_CSS__*/
-  *{box-sizing:border-box}html,body{margin:0}
-  body{font-family:var(--font-display);color:var(--txt);min-height:100vh;display:flex;
-    align-items:center;justify-content:center;padding:24px;background:
-      radial-gradient(1000px 500px at 85% -5%,#14283a 0,rgba(0,0,0,0) 55%),
-      radial-gradient(900px 500px at 0% 0%,#1a1330 0,rgba(0,0,0,0) 50%),var(--bg);}
-  .box{max-width:560px;width:100%;background:linear-gradient(180deg,var(--panel),var(--panel2));
-    border:1px solid var(--line);border-radius:16px;padding:44px 40px 32px;text-align:center}
-  .mark{width:60px;height:73px;margin:0 auto 18px;display:block;filter:drop-shadow(0 0 10px rgba(91,209,230,.4))}
-  .mark .c1{fill:var(--cyan)}.mark .c2{fill:var(--txt);opacity:.85}
-  .mark .c3{stroke:var(--cyan);stroke-width:3;stroke-linecap:round}
-  h1{font-size:26px;letter-spacing:7px;margin:0 0 5px;font-weight:700}
-  .sub{font-family:var(--font-mono);font-size:11px;letter-spacing:3px;color:var(--muted);
-    text-transform:uppercase;margin-bottom:24px}
-  p{color:var(--muted);font-size:14px;line-height:1.65;margin:0 auto 26px;max-width:450px}
-  p b{color:var(--txt);font-weight:600}
-  .btn{font-family:var(--font-display);font-weight:700;letter-spacing:1px;font-size:15px;cursor:pointer;
-    color:#06121f;background:linear-gradient(90deg,var(--cyan),#8fe6f2);border:0;border-radius:11px;
-    padding:13px 26px;transition:.14s}
-  .btn:hover{filter:brightness(1.08)}.btn:disabled{opacity:.5;cursor:default;filter:none}
-  .orline{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;
-    color:var(--dim);margin:18px 0 10px;position:relative}
-  .pathrow{display:flex;gap:8px;max-width:440px;margin:0 auto}
-  .pathrow input{flex:1;min-width:0;font-family:var(--font-mono);font-size:12px;color:var(--txt);
-    background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
-  .pathrow input:focus{outline:none;border-color:var(--cyan)}
-  .btn2{font-family:var(--font-display);font-weight:700;font-size:13px;cursor:pointer;color:var(--txt);
-    background:transparent;border:1px solid var(--line);border-radius:9px;padding:0 16px;transition:.13s}
-  .btn2:hover{border-color:var(--cyan);color:var(--cyan)}
-  .spin{width:26px;height:26px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--cyan);
-    animation:sp .8s linear infinite;margin:16px auto 0;display:none}
-  @keyframes sp{to{transform:rotate(360deg)}}
-  .msg{font-family:var(--font-mono);font-size:12px;margin-top:16px;min-height:16px;letter-spacing:.03em}
-  .msg.err{color:var(--red)}.msg.ok{color:var(--cyan)}
-  .hint{font-family:var(--font-mono);font-size:10.5px;color:var(--dim);margin-top:24px;line-height:1.7;
-    border-top:1px solid var(--line);padding-top:16px}
-</style></head><body>
-<div class="box">
-  <svg class="mark" viewBox="0 0 90 110" fill="none">
-    <polygon class="c1" points="45,4 86,58 68,58 45,30 22,58 4,58"/>
-    <polygon class="c2" points="45,44 70,78 52,78 45,68 38,78 20,78"/>
-    <line class="c3" x1="45" y1="90" x2="45" y2="104"/>
-  </svg>
-  <h1>CSR</h1>
-  <div class="sub">Citizen Service Record</div>
-  <p>Welcome, Citizen. To build your career dashboard, point CSR at your
-     <b>StarCitizen</b> folder — the one that holds <b>LIVE</b> (and <b>PTU</b> /
-     <b>TECH-PREVIEW</b> if you run them). CSR finds each channel automatically.</p>
-  <button class="btn" id="pick">Select StarCitizen folder…</button>
-  <div class="orline">or paste the path</div>
-  <div class="pathrow">
-    <input id="pathIn" type="text" spellcheck="false"
-           placeholder="C:\Program Files\Roberts Space Industries\StarCitizen">
-    <button class="btn2" id="usePath">Use</button>
-  </div>
-  <div class="spin" id="spin"></div>
-  <div class="msg" id="msg"></div>
-  <div class="hint">Usually C:\Program Files\Roberts Space Industries\StarCitizen &nbsp;(a LIVE folder works too)<br>
-     Your logs never leave your PC · CSR v__CSR_VERSION__<br>
-     Fan-made — not affiliated with CIG / RSI · <a style="color:var(--muted)" href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></div>
-</div>
-<script>
-const $=s=>document.querySelector(s);
-const msg=$('#msg'), spin=$('#spin');
-function busy(on){ $('#pick').disabled=on; $('#usePath').disabled=on; spin.style.display=on?'block':'none'; }
-async function scanAndGo(){                       // folder is set on the server; run the scan
-  CSRTerm.start();
-  try{
-    const j=await (await fetch('/api/refresh',{method:'POST'})).json();
-    if(j.ok){ CSRTerm.finish(()=>location.reload()); }
-    else{ CSRTerm.fail('scan failed — check the CSR window'); }
-  }catch(e){ CSRTerm.fail('is the CSR window still open?'); }
-}
-$('#pick').onclick=async()=>{
-  msg.className='msg'; msg.textContent='Opening folder picker…';
-  try{
-    const j=await (await fetch('/api/pick-folder',{method:'POST'})).json();
-    if(j.cancelled){ msg.textContent=''; return; }
-    if(!j.ok){ msg.className='msg err'; msg.textContent=(j.error||'Could not read that folder.')+' You can paste the path below instead.'; return; }
-    scanAndGo();
-  }catch(e){ msg.className='msg err'; msg.textContent='Picker unavailable — paste your LIVE folder path below instead.'; }
-};
-$('#usePath').onclick=async()=>{
-  const path=$('#pathIn').value.trim();
-  if(!path){ $('#pathIn').focus(); return; }
-  msg.className='msg'; msg.textContent='Checking folder…';
-  try{
-    const j=await (await fetch('/api/set-folder',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})})).json();
-    if(!j.ok){ msg.className='msg err'; msg.textContent=j.error||'That folder doesn’t look right.'; return; }
-    scanAndGo();
-  }catch(e){ msg.className='msg err'; msg.textContent='Setup failed — is the CSR window still open?'; }
-};
-$('#pathIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#usePath').click(); });
-</script>
-<!--__TERMINAL__-->
-</body></html>"""
-
-
 def ONBOARD_HTML():
-    return (ONBOARD_TEMPLATE
-            .replace("/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
+    return (sc_csr_load.ONBOARD_HTML
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
-            .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT))
 
 
 def LIVE_HTML():
-    """The Kestrel K-7 slate (sc_slate) with the fonts filled in."""
-    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION).replace(
-        "/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
+    """The Kestrel K-7 slate (sc_slate)."""
+    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION)
 
 
 _RESOLVERS_LOADED = False
@@ -10862,17 +9998,8 @@ def reload_catalogues():
         sc_names.ITEMS = ITEMS
     cstep("pulling the contract registry")
     MIS.load(force=True)
-    cstep("pulling the xparrow-lite icon lists")
-    XP.load(force=True)
     cstep("pulling the crafting catalogue — one call per blueprint, about two minutes")
     BPS.load(force=True)
-    # armour and clothing CSR has no picture of: ask xparrow-lite for each thumbnail
-    cat = _bp_catalog_payload()
-    if cat:
-        todo = [r[2] for r in cat["rows"] if r[0] not in cat["img"] and r[3] in ("Armor", "Flight suits", "Clothing")]
-        if todo:
-            cstep(f"looking for {len(todo)} armour pictures on xparrow-lite")
-            XP.probe_thumbs(todo)
     cok(f"catalogues refreshed — {len(SHIPS.by_name):,} hulls · {len(ITEMS.idx):,} items · {len(MIS.rows):,} missions · {len(BPS.rows):,} blueprints")
     _bp_rev, _bp_cat_idx, _mis_by_dbg = None, None, None
     _bp_cache.clear(); _fam_cache.clear()
@@ -10900,9 +10027,6 @@ def load_resolvers():
         cstep(f"contract registry synced — {len(MIS.rows):,} missions · {len(MIS.factions)} factions")
     else:
         cwarn("contract registry offline — blueprint planner unavailable")
-    XP.cache_path = cache_file("sc_xparrow.json")
-    if XP.load():
-        cstep(f"fan icons on file — {len(XP.ids):,} classes from xparrow-lite")
     BPS.cache_path = cache_file("sc_blueprints.json")
     if BPS.load():
         cstep(f"crafting catalogue synced — {len(BPS.rows):,} blueprints ({BPS.version or 'unknown build'})")
@@ -10924,7 +10048,6 @@ def generate(out_path, explicit_logs=None, live_path=None, quick=False):
     re-parses everything and is what you want after a CSR update."""
     set_progress(0.02, "linking to fleet registry")
     load_resolvers()
-    load_img_cache()
     channels = resolve_channels(live_path, explicit_logs)
     archived = load_archive()
     scanned, dropped = ([], 0)
@@ -10951,14 +10074,7 @@ def generate(out_path, explicit_logs=None, live_path=None, quick=False):
     data = build_from_sessions(sessions, fresh_profile=not quick)
     if not data:
         return None
-    set_progress(0.93, "fetching list pictures")
-    try:
-        data["list_art"] = build_list_art(data)
-    except Exception as e:                 # pictures are decoration: never fail the page
-        cwarn(f"list pictures skipped: {e}")
-        data["list_art"] = {}
     set_progress(0.96, "embedding hull & armament imagery")
-    save_img_cache()
     html_out = render_html(data)
     with open(out_path, "w", encoding="utf-8") as f:
         f.write(html_out)
@@ -11755,13 +10871,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # re-pull everything that comes from the network, then rebuild the
                 # page. quick=True: logs haven't changed, only the online data has.
                 try:
-                    retried = refresh_online_data()
+                    refresh_online_data()
                 except Exception as e:
                     self._send(200, json.dumps({"ok": False, "error": str(e)}))
                     return
                 ok = do_generate(quick=True)
-                self._send(200 if ok else 500,
-                           json.dumps({"ok": ok, "retried": retried}))
+                self._send(200 if ok else 500, json.dumps({"ok": ok}))
             elif p == "/api/pick-import-folder":
                 # Picking is its own request so the browser can wait for the native
                 # dialog BEFORE opening the loading terminal — otherwise the terminal
