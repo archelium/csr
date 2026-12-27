@@ -79,7 +79,7 @@ void main(){float r=length(vP),a=atan(vP.x,vP.y),rp=r/uPs;/* rp: the pad, smalle
  float px=fwidth(r),edge=1.-smoothstep(uMR-px,uMR+px,r),dist=length(uEye.xz-vP),haze=exp(-max(0.,dist-8.)*.055);
  vec3 c=uBg*(1.15-.75*smoothstep(0.,uMR,r));float al=.96*edge;
  /* the surface under the map: from kilometres around the fixed middle to a direction */
- vec2 km=q*uKm+uOff;float kd=max(length(km),1e-4),an=kd/uRk;vec3 sp=uCen*cos(an)+(uE*km.x+uN*km.y)/kd*sin(an),sf=bodyCalm(bodyAt(uTx,sp))*.72*(uSun.w>.5?mix(.42,1.,smoothstep(-.14,.4,dot(sp,uSun.xyz))):1.);sf=-log(1.-min(sf,.92))*.8;c=mix(c,sf*(1.-.55*smoothstep(uMR*.35,uMR,r)),uTa)*edge;
+ vec2 km=q*uKm+uOff;float kd=max(length(km),1e-4),an=kd/uRk;vec3 sp=uCen*cos(an)+(uE*km.x+uN*km.y)/kd*sin(an),sf=bodyCalm(bodyAt(uTx,sp))*.72*(uSun.w>.5?mix(.62,1.,smoothstep(-.14,.4,dot(sp,uSun.xyz))):1.)*1.6;sf=-log(1.-min(sf,.92))*.8;c=mix(c,sf*(1.-.55*smoothstep(uMR*.35,uMR,r)),uTa)*edge;
  /* grid in kilometres, it runs under the ship */
  vec2 g=(q*uKm+uOff)/uStep*2.;vec2 gf=abs(fract(g-.5)-.5)/fwidth(g);float gl=(1.-min(min(gf.x,gf.y),1.))*.16;c+=uLn*gl*edge*uMap*smoothstep(1.6,2.9,rp)*haze;
  float k=r*uKm/uStep,kr=abs(fract(k-.5)-.5)/fwidth(k),rr=1.-smoothstep(.6,1.7,kr);c+=uLn*rr*.42*step(2.72,rp)*edge*uMap*(.55+.45*haze);
@@ -409,10 +409,10 @@ function render(){const m=MESHES[A.k];K.size(Math.max(2,Math.round(W*D)),Math.ma
  K.end({uBg:P.bg,uBl:.085,uRed:A.red*.8});A.gunP=S.gun&&m&&A.ft<.5?[MS[0]*S.gun[0]+MS[8]*S.gun[1]+SP[0],sy+topAt(m,S.gun[0],S.gun[1])*sc,MS[2]*S.gun[0]+MS[10]*S.gun[1]+SP[2]]:null;A.dh=dh;overlay()}
 /* many small places: one call per color */
 function dots(L,vp,al,sz,edge){const gl=K.gl,M={};for(const[p,k]of L)(M[k]=M[k]||[]).push(p[0],p[1],p[2],al);if(!K.dv){K.dv=gl.createVertexArray();K.db=gl.createBuffer()}gl.bindVertexArray(K.dv);gl.bindBuffer(gl.ARRAY_BUFFER,K.db);gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);for(const k in M){const a=new Float32Array(M[k]);gl.bufferData(gl.ARRAY_BUFFER,a,gl.DYNAMIC_DRAW);gl.vertexAttribPointer(0,3,gl.FLOAT,false,16,0);gl.vertexAttribPointer(1,1,gl.FLOAT,false,16,12);K.use('pts',{uVP:vp,uS:(sz||5)*D,uDot:1,uDot2:1,uEdge:edge?1:0,uC:edge?V.mix(KC[k]||[.6,.68,.72],[1,1,1],.35):KC[k]||[.6,.68,.72]});gl.drawArrays(gl.POINTS,0,a.length/4)}K.set({uDot:0,uDot2:0})}
-/* the surface: on the whole planet, and under the map around you where a view is wide enough for it (18 km and up, all of it from 80).
+/* the surface: on the whole planet, and under the map around you where a view is wide enough for it (3 km and up, all of it from 14).
    Returns what the shaders need. It fades in, a body that was here before is there at once */
 const sunAt=n=>{const B=typeof SURF_SUN!=='undefined'&&SURF_SUN[n];return B&&typeof surfSunDir==='function'?[...surfSunDir(B,typeof surfNow==='function'?surfNow():Date.now()/1000),1]:[0,0,1,0]};
-const groundAmt=km=>ss(18,80,km);
+const groundAmt=km=>ss(3,14,km);
 function skin(C,MR){const gl=K.gl,gb=A.gl>.02,gk=MR*A.ku,ga=gb?0:groundAmt(gk)*(A.bw>.5?1:.8)*A.gd*(1-A.np),n=gb?S.body:ga>.01&&S.org?S.orgN:null,B=n&&BOD[n];let e=null;
  if(B&&B[5].length){let px=9999;if(gb){const O=[0,2.35,0],a=pj(O),b=pj(V.add(O,V.mul(C.R,GR*A.gz)));px=Math.hypot(a[0]-b[0],a[1]-b[1])*D}else px=B[2]/gk*Math.min(W,H)*D*.5;e=K.pics.get(n,B[5],px)}
  K.bt=e;const now=performance.now();if(!e)A.tx0=null;else if(A.txN!==n||A.tx0==null)A.tx0=A.txN===n&&A.txW?now:now-600;A.txN=n;A.txW=!!n&&!e;const f=e?ss(0,600,now-A.tx0):0;if(e&&f<1)wake=Math.max(wake,3);
