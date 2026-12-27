@@ -62,7 +62,7 @@ SCENE_JS = r"""
 /* small WebGL2 kit and the shaders of the scene. World: x right, y up, z ahead. 1 = half the ship's length, ground at y 0 */
 'use strict';
 const V={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]},mix:(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t)};
-const M4={mul:(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
+const M4={/* a turn and a place */quat:([x,y,z,w],p)=>new Float32Array([1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),0,2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w),0,2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y),0,p[0],p[1],p[2],1]),mul:(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
  cam:(e,t,fov,asp,n,f,ox,oy)=>{const F=V.norm(V.sub(t,e)),R=V.norm(V.cross([0,1,0],F)),U=V.cross(F,R),k=1/Math.tan(fov/2),v=new Float32Array([R[0],U[0],F[0],0,R[1],U[1],F[1],0,R[2],U[2],F[2],0,-V.dot(R,e),-V.dot(U,e),-V.dot(F,e),1]),p=new Float32Array([k/asp,0,0,0,0,k,0,0,ox,oy,(f+n)/(f-n),1,0,0,-2*f*n/(f-n),0]);return{vp:M4.mul(p,v),R,U,F,e}},
  rigid:(yaw,s,p)=>{const c=Math.cos(yaw)*s,d=Math.sin(yaw)*s;return new Float32Array([c,0,-d,0,0,s,0,0,d,0,c,0,p[0],p[1],p[2],1])},
  pt:(m,p)=>{const w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];return[(m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12])/w,(m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13])/w,w]}};
@@ -280,6 +280,31 @@ function fine(k){const m=MESHES[k],M=MO[k];if(!m||!M||m.mo)return;m.mo=M;const p
 const clipOf=(M,j)=>{while(j>=0){if(M.joints[j].clip!=null)return M.clips[M.joints[j].clip];j=M.joints[j].parent}return null};
 /* every joint of the ship for the state on screen. Canopy, ladder and docking collar are not sent, they stay shut */
 function joints(m){return m.jm=shipPose(m.mo,m.mo.clips.map((c,i)=>m.drv[i]?A.mv[m.drv[i]]||0:0),m.jm)}
+/* ---- the guns on their mounts. The hull has none, MOTION.mounts says where one hangs: {port,size,stock,turret,p,q,joint}.
+   The game sends the mounted guns by class and number, never the mount. So the size decides, it is in the name. Of mounts with
+   one size, a pair left and right gets two of a kind and a gun the ship is sold with goes back to its own mount, the rest in
+   the order of the numbers. Mounts nobody sent keep the stock gun. guns: [[class, number, from a turret seat]] */
+function gunPlan(mounts,guns){const n=mounts.length,out=mounts.map(m=>m.stock),free=mounts.map(()=>true),low=c=>String(c).toLowerCase(),seen={},G=[];
+ for(const g of guns||[]){const id=String(g[1]||g[0]+G.length),z=/_S(\d+)/i.exec(g[0]);if(seen[id]||!z)continue;seen[id]=1;G.push({c:g[0],id,z:+z[1],t:g[2]?1:0})}
+ G.sort((a,b)=>b.z-a.z||a.t-b.t||a.id.length-b.id.length||(a.id<b.id?-1:a.id>b.id?1:0));
+ const pair=i=>{const a=mounts[i];return mounts.findIndex((b,j)=>j!==i&&b.size===a.size&&(b.turret||0)===(a.turret||0)&&Math.abs(a.p[0])>.2&&Math.abs(a.p[0]+b.p[0])<.4&&Math.hypot(a.p[1]-b.p[1],a.p[2]-b.p[2])<.6)};
+ const place=(L,at)=>{const left=L.slice(),put=(g,i)=>{out[i]=g.c;free[i]=false;left.splice(left.indexOf(g),1)};
+  /* only as many mounts as guns: first those of the own seat */const use=at.filter(i=>free[i]).sort((a,b)=>Math.abs((mounts[a].turret||0)-L[0].t)-Math.abs((mounts[b].turret||0)-L[0].t)||a-b).slice(0,L.length).sort((a,b)=>a-b);
+  const units=[];for(const i of use){if(units.some(u=>u.includes(i)))continue;const j=pair(i);units.push(j>=0&&use.includes(j)?[i,j]:[i])}
+  const take=(u,test)=>{const k={};for(const g of left)if(test(g))(k[low(g.c)]=k[low(g.c)]||[]).push(g);const c=Object.keys(k).find(x=>k[x].length>=u.length);if(!c)return false;const two=k[c].slice(0,u.length);u.forEach((i,q)=>put(two[q],i));return true};
+  for(const u of units)take(u,g=>u.every(i=>low(mounts[i].stock)===low(g.c)));
+  for(const u of units)if(free[u[0]])take(u,()=>true);
+  for(const i of use)if(free[i]&&left.length)put(left[0],i);
+  return left};
+ const over=[];for(const z of[...new Set(G.map(g=>g.z))])for(const t of[0,1]){const L=G.filter(g=>g.z===z&&g.t===t);if(L.length)over.push(...place(L,mounts.map((m,i)=>i).filter(i=>mounts[i].size===z)))}
+ /* a smaller gun on a bigger mount */for(const g of over){let b=-1;for(let i=0;i<n;i++)if(free[i]&&mounts[i].size>g.z&&(b<0||mounts[i].size<mounts[b].size))b=i;if(b>=0){out[b]=g.c;free[b]=false}}
+ return out}
+const ARM={},gkey=c=>'gun_'+String(c).toLowerCase();let GQ={};
+/* what is mounted, per ship: pilot and gunner seat send their own guns. An empty list says nothing, the last one stays */
+function arm(k,list,turret){if(!k||!list.length)return;const a=ARM[k]=ARM[k]||{},s=turret?'t':'p',v=JSON.stringify(list);if(a[s+'k']===v)return;a[s+'k']=v;a[s]=list.map(g=>[g[0],g[1],turret]);const m=MESHES[k];if(m)m.gp=null;wake=3}
+/* [mount, mesh] for each gun. A gun without a model: the stock one */
+function gunsOn(k,m){const M=m.mo&&m.mo.mounts;if(!M)return[];const a=ARM[k]||{};if(!m.gp){m.gp=gunPlan(M,[...(a.p||[]),...(a.t||[])]);m.gm=M.map(x=>M4.quat(x.q,x.p))}
+ return M.map((x,i)=>{for(const c of[m.gp[i],x.stock]){const g=gkey(c);if(BAD[g])continue;if(!MESHES[g]&&!GQ[g]){GQ[g]=1;load(g)}return MESHES[g]?[x,MESHES[g],m.gm[i]]:null}return null}).filter(Boolean)}
 /* a model may take seconds the first time or answer 503 while the PC is offline: asked again after 3, 6, 12, 24, then every 60 s. The outline stands until then */
 const wait1=(k,ms,f)=>{clearTimeout(WAIT[k]);WAIT[k]=setTimeout(f,ms)};
 async function ask(p){try{const r=await fetch(api(p),{credentials:'same-origin'});if(r.ok)return{r};if(r.status===404||r.status===400)return{none:true};return{again:+r.headers.get('Retry-After')||0}}catch(e){return{again:0}}}
@@ -366,7 +391,8 @@ function render(){const m=MESHES[A.k];K.size(Math.max(2,Math.round(W*D)),Math.ma
     const cc=f>.02?RED:GRN,pu=f>.02?.9+1.9*Math.pow(.5+.5*Math.sin(T*6.5),2):1.6*fi;
     if(pm){const z=Math.max(pm.L,pm.W,pm.H),ks=Math.max(sc,.20/z),r=a.length>3?a.slice(3):[1,0,0,0,1,0,0,0,1],B=new Float32Array([r[0]*ks,r[3]*ks,r[6]*ks,0,r[1]*ks,r[4]*ks,r[7]*ks,0,r[2]*ks,r[5]*ks,r[8]*ks,0,0,0,0,1]),O=M4.mul(M4.rigid(yaw,1,W3),B);K.use('part',{uVP:vp,uM:O,uS:pm.S,uO:pm.O,uEye:C.e,uC:cc,uP:pu*lv});K.draw(pm)}});A.geo.lab.push([k,pts,f])}
   K.use('ship',{uVP:vp,uM:MS,uS:m.S,uO:m.O,uEye:C.e,uC:A.hull>.70?P.body:V.mix(P.body,hc,.82),uRim:V.mix(A.hull>.70?P.rim:V.mix(P.rim,hc,.55),VIO,A.jp*.45),uHullC:hc,uT:T,uBoot:A.boot,uHull:A.hull,uA:.96,uFlash:A.flash,uGl:sc,uX:X,uXs:Xs,uHitP:A.flashAt,uPw:A.pb,uSw:A.sw,uUn:1-A.fl,uGn:S.gun&&ds1>.5?[MS[0]*S.gun[0]+MS[8]*S.gun[1]+SP[0],sy+topAt(m,S.gun[0],S.gun[1])*sc,MS[2]*S.gun[0]+MS[10]*S.gun[1]+SP[2],1]:[0,0,0,0]});
-  if(m.mo){const J=joints(m);for(const P of m.mo.parts){if(P.joint>=0)K.set({uM:M4.mul(MS,J.subarray(P.joint*16,P.joint*16+16))});K.drawR(m,[P.i]);if(P.joint>=0)K.set({uM:MS})}}else K.draw(m);
+  if(m.mo){const J=joints(m);for(const P of m.mo.parts){if(P.joint>=0)K.set({uM:M4.mul(MS,J.subarray(P.joint*16,P.joint*16+16))});K.drawR(m,[P.i]);if(P.joint>=0)K.set({uM:MS})}
+   for(const[x,g,Q]of gunsOn(A.k,m)){K.set({uM:M4.mul(MS,x.joint<0?Q:M4.mul(J.subarray(x.joint*16,x.joint*16+16),Q)),uS:g.S,uO:g.O});K.draw(g)}}else K.draw(m);
   gl.depthMask(false);if(sh.c.engines&&A.boot>.5&&A.ld<.6)sh.c.engines.at.forEach((a,i)=>{const W3=[MS[0]*a[0]+MS[8]*a[2]+SP[0],sy+sc*a[1],MS[2]*a[0]+MS[10]*a[2]+SP[2]],bk=[-Math.sin(yaw),-Math.cos(yaw)],f=A.fx.engines||0,fl=f>.5?(Math.sin(T*31+i*9)>.72?.8:.06):1,c=V.mix(V.mix(P.rim,RED,f),VIO,A.jp*.6),q=V.add(W3,[bk[0]*.10,0,bk[1]*.10]);const n5=sh.c.engines.at.length>4?.7:1,z=.20*n5*(1-A.ld)*(.62+.45*A.th+.45*A.bo+A.jp*.6)*A.pb,wm=V.mix(c,[1,.90,.78],.5*(1-A.jp)),ln=(.10+.40*A.th+.55*A.bo+.9*A.jp)*(1-A.ld)*A.pb*(1-ft);fx(7,1,[z,z,0,0],[q[0],q[1]-z/2,q[2],0],c,(.75+.45*A.th+.5*A.bo)*fl);if(ln>.03)fx(10,2,[W3[0],W3[2],W3[0]+bk[0]*ln,W3[2]+bk[1]*ln],[0,W3[1],0,.13*n5*(1+.35*A.bo)],wm,(.55+.5*A.th+.6*A.bo)*fl)});
   /* landing lights */
   if(A.lt*A.pb>.02&&ds1>.02&&A.boot>.9){const y=sy-m.H*sc*.12;for(const s of[-1,1]){const lx=s*m.L*.055,lz=m.L*.40;fx(9,0,[yaw-.17+s*.05,yaw+.17+s*.05,0,1.7],[MS[0]*lx+MS[8]*lz+SP[0],y,MS[2]*lx+MS[10]*lz+SP[2],Math.max(.03,y-.34)],[.92,.96,1],.75*A.lt*A.pb*ds1*(1-.4*A.cv))}}}
@@ -462,8 +488,8 @@ function startScene(o){api=o.api;STARS=o.stars;cv=o.gl;ov=o.ov;g2=ov.getContext(
   else{const x=-d[0]*k,z=d[1]*k/.8;if(S.br==='surf'){const c=Math.cos(S.byaw*RAD),q=Math.sin(S.byaw*RAD),u=A.ku;S.pan=[S.pan[0]+(x*c+z*q)*u,S.pan[1]+(z*c-x*q)*u]}else S.sc=[cl(S.sc[0]+x/A.sz,-6,6),cl(S.sc[1]+z/A.sz,-6,6)]}SC.wake()});
  const end=e=>{if(!pt.has(e.pointerId))return;const p=xy(e);pt.delete(e.pointerId);pz=null;if(gb&&!pt.size)spinDrop(SP0,(performance.now()-mt)/1000,T0c);SC.touch=pt.size>0;if(e.type==='pointerup'&&mv<8&&!pt.size){if(!S.br){/* a double tap brings the view back, a single one is COMBAT VIEW. The wait is only there while the view is turned */const n1=performance.now(),two=n1-tp<320;tp=two?0:n1;clearTimeout(tt);if(two&&(spinAway(SP0)||SP0.home!=null)){spinHome(SP0,T0c);wake=3}else if(spinAway(SP0))tt=setTimeout(o.tap,330);else o.tap()}else{let b=null,bd=28;for(const q of A.pick||[]){const d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d<bd){bd=d;b=q[2]}}o.pick(b)}SC.wake()}};
  ov.addEventListener('pointerup',end);ov.addEventListener('pointercancel',end);ov.addEventListener('wheel',e=>{if(S.br){e.preventDefault();zoomBy(Math.exp(-e.deltaY*.0015))}else if(inS(xy(e))){e.preventDefault();spinZoom(SP0,Math.exp(e.deltaY*.0012),T0c);SC.wake()}},{passive:false});
- cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(K)K.pics.end();K=null});cv.addEventListener('webglcontextrestored',()=>{try{K=new GLKit(cv)}catch(x){K=null;return}for(const M of[MESHES,FIGS,BAD])for(const k in M)delete M[k];const k=A.k;A.k='';fit();if(k)setShip(k);SC.onLost&&SC.onLost()});new ResizeObserver(fit).observe(cv.parentNode);fit()}
-const SC={now:()=>T,spin:SP0,/* back to the view from above, right away */home:()=>{if(spinHome(SP0,T0c))wake=3},/* seconds a drive takes on this ship */dur:k=>((MESHES[A.k]||{}).dur||{})[k]||DRV[k],/* the model stands on the pad */get ready(){return !!MESHES[A.k]},bad:k=>!!BAD[k],info:(k,i)=>{INFO[k]=i},mesh:k=>MESHES[k],hasFig:k=>!!FIGS[k],setFail,parse,ask,get mr(){return(A.geo&&A.geo.mr)||0},S,A,P,KC,sysO,hit,fit,frame,setShip,tgt,start:startScene,figAdd,css,kmT,turnT,FN,wake:n=>{wake=Math.max(wake,n||3)},scale:v=>{if(SCALE!==v){SCALE=v;if(K)fit()}},get on(){return !!K},get drawn(){return drawn},get fps(){return fps},get res(){return D}};window.K7SC=SC;
+ cv.addEventListener('webglcontextlost',e=>{e.preventDefault();if(K)K.pics.end();K=null});cv.addEventListener('webglcontextrestored',()=>{try{K=new GLKit(cv)}catch(x){K=null;return}for(const M of[MESHES,FIGS,BAD])for(const k in M)delete M[k];GQ={};const k=A.k;A.k='';fit();if(k)setShip(k);SC.onLost&&SC.onLost()});new ResizeObserver(fit).observe(cv.parentNode);fit()}
+const SC={now:()=>T,spin:SP0,/* back to the view from above, right away */home:()=>{if(spinHome(SP0,T0c))wake=3},/* seconds a drive takes on this ship */dur:k=>((MESHES[A.k]||{}).dur||{})[k]||DRV[k],/* the model stands on the pad */get ready(){return !!MESHES[A.k]},bad:k=>!!BAD[k],info:(k,i)=>{INFO[k]=i},mesh:k=>MESHES[k],hasFig:k=>!!FIGS[k],setFail,parse,ask,get mr(){return(A.geo&&A.geo.mr)||0},S,A,P,KC,sysO,hit,fit,frame,setShip,arm,tgt,start:startScene,figAdd,css,kmT,turnT,FN,wake:n=>{wake=Math.max(wake,n||3)},scale:v=>{if(SCALE!==v){SCALE=v;if(K)fit()}},get on(){return !!K},get drawn(){return drawn},get fps(){return fps},get res(){return D}};window.K7SC=SC;
 })();
 
 window.K7ATLAS={BOD,PLC,v:PLV};})();

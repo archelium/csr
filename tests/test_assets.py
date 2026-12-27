@@ -139,5 +139,38 @@ class AssetTests(unittest.TestCase):
         self.assertIsNone(sc_update.version_key("models-1"))
 
 
+class BuildTests(unittest.TestCase):
+    def test_guns_and_ships_that_only_have_mounts(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+        import build_assets as B
+        import gzip
+        import json
+        import sc_slate_meshes
+        blob = gzip.compress(sc_slate_meshes.pack_mesh([0, 0, 0, 4095, 0, 0, 0, 4095, 0], [0, 1, 2], [1, 1, 1, 0, 0, 0]))
+        with tempfile.TemporaryDirectory() as tmp:
+            def write(name, body):
+                p = os.path.join(tmp, name)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as fh:
+                    fh.write(body if isinstance(body, bytes) else json.dumps(body).encode())
+                return p
+            write("guns/A_Cannon_S4.khm1.gz", blob)
+            write("guns/groups.json", {"A_Cannon_S4": "A_Cannon_S4", "A_Cannon_S4_Gold": "A_Cannon_S4"})
+            got = B.guns(os.path.join(tmp, "guns"))
+            self.assertEqual((sorted(got), set(got.values())), (["gun_a_cannon_s4", "gun_a_cannon_s4_gold"], {blob}))
+            mot = {"v": 1, "clips": [], "joints": [], "parts": [], "mounts": [{"port": "p"}]}
+            for name, m in (("one", mot), ("two", {**mot, "mounts": []})):
+                write(f"new/{name}.khm1.gz", blob)
+                write(f"new/{name}.motion.json", m)
+            write("new/aliases.json", {"same_ship": {}, "by_name": {}})
+            _, move = B.ships(write("new/index.json", {"TEST_One": "new/one", "TEST_Two": "new/two"}))
+            self.assertEqual(json.loads(gzip.decompress(move["test_one"]))["mounts"], [{"port": "p"}])
+            self.assertNotIn("test_two", move)
+
+    def test_a_gun_keeps_its_ending(self):
+        s = sc_assets.Store({"items": {"mesh": {"gun_espr_ballisticcannon": 0}}}, "x")
+        self.assertIsNone(s.find("mesh", "gun_espr_ballisticcannon_s5"))
+
+
 if __name__ == "__main__":
     unittest.main()
