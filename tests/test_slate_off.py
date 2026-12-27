@@ -35,19 +35,43 @@ class ModelTests(unittest.TestCase):
     def test_title_and_lamps_of_every_state(self):
         rows = self.js("['closed','csr','nodata','menu','join','in','lost'].map(st=>{const o={st,shard:st==='join'||st==='in'?'%s':null,cause:st==='lost'?'Timed Out':null,reason:st==='nodata'?'pass':null};"
                        "return [offTitle(o)[0],offSeq(o).map(x=>x[1]||'-').join('')]})" % A)
-        self.assertEqual(rows, [["GAME CLOSED", "-----"], ["NO CSR LINK", "-r---"], ["NO TELEMETRY", "ga---"], ["MAIN MENU", "gg---"],
-                                ["JOINING", "gggw-"], ["ON SERVER", "ggggg"], ["CONNECTION LOST", "ggr--"]])
+        self.assertEqual(rows, [["GAME CLOSED", "-----"], ["NO CSR LINK", "-a---"], ["NO TELEMETRY", "ga---"], ["MAIN MENU", "gg---"],
+                                ["JOINING", "gggw-"], ["ON SERVER", "ggggg"], ["CONNECTION LOST", "gga--"]])
         self.assertEqual(self.js("[offTitle({st:'lost',failed:true,cause:'Timed Out'}),offTitle({st:'nodata',reason:'pass'})[2]]"),
-                         [["JOIN FAILED", "r", ["CAUSE", "TIMED OUT"]], ["CAUSE", "TELEMETRY OFF"]])
+                         [["JOIN FAILED", "a", ["CAUSE", "TIMED OUT"]], ["CAUSE", "TELEMETRY OFF"]])
         self.assertEqual(self.js("[offSeq({st:'join',shard:null})[2],offSeq({st:'join',shard:'%s'},true).slice(2)]" % A),
                          [["JOINING", "w"], [["EUW1B 140", "g"], ["LOADED", "g"], ["SPAWNING", "w"]]])
 
-    def test_load_bar(self):
-        got = self.js("[offLoad([26,67],null),offLoad([26,67],35),offLoad([26,67],90),offLoad(null,30)]")
-        self.assertEqual((got[0][0], got[0][3]), (0, False))
-        self.assertTrue(got[1][1] < got[1][0] < got[1][2] <= 100)
-        self.assertEqual((got[2][0], got[2][3]), (100, True))
-        self.assertEqual(got[3], [50, 0, 0, False])
+    def ring(self, o, s="0"):
+        return self.js("offRing(%s,%s)" % (o, s))
+
+    def test_ring_of_every_state(self):
+        for st, lit, fill, brk in (("closed", .12, 0, 0), ("nodata", .12, 0, 0), ("menu", 1, 1, 0), ("lost", .55, 1, 1), ("csr", .55, 1, 1), ("in", 1, 1, 0)):
+            r = self.ring("{st:'%s',load:[26,62]}" % st)
+            self.assertEqual((r["lit"], r["fill"], r["brk"], r["typ"], r["late"], r["key"]), (lit, fill, brk, None, False, st), st)
+        self.assertLess(self.ring("{st:'closed'}")["ring"], self.ring("{st:'menu'}")["ring"])
+        self.assertLess(self.ring("{st:'menu'}")["ring"], self.ring("{st:'join'}")["ring"])
+
+    def test_ring_fills_with_the_load(self):
+        f = self.js("[0,15,31,61,62].map(s=>offRing({st:'join',load:[26,62]},s).fill*72)")
+        self.assertEqual([round(x, 3) for x in f], [0, 16, 34, 68, 69])          # whole segments
+        r = self.ring("{st:'join',load:[26,62]}", "31")
+        self.assertEqual(r["typ"][1], .96)
+        self.assertAlmostEqual(r["typ"][0], 26 / 62 * .96)
+
+    def test_ring_never_closes_before_you_are_in(self):
+        for load in ("[26,62]", "[26,26]", "null"):
+            for s in (62, 63, 900, 1e6):
+                self.assertLess(self.ring("{st:'join',load:%s}" % load, str(s))["fill"], .97, (load, s))
+        white, late = self.ring("{st:'join',load:[26,62]}", "62"), self.ring("{st:'join',load:[26,62]}", "62.5")
+        self.assertEqual((white["late"], late["late"]), (False, True))
+        self.assertEqual(late["col"], self.ring("{st:'lost'}")["col"])
+        self.assertNotEqual(white["col"], late["col"])
+
+    def test_ring_without_known_times(self):
+        f = self.js("[1,10,30,90,600].map(s=>offRing({st:'join',load:null},s))")
+        self.assertEqual([x["fill"] for x in f], sorted(x["fill"] for x in f))
+        self.assertEqual({(x["late"], x["typ"]) for x in f}, {(False, None)})
 
     def test_tape_marks(self):
         for h in (.1, 1, 8, 40):
@@ -84,7 +108,14 @@ class PageTests(unittest.TestCase):
     def test_served_with_main(self):
         txt = F.built()["/live/main.js"][1]
         self.assertNotIn("__OFF__", txt)
+        self.assertIn("const OFF_PIC=\"data:image/webp;base64,", txt)
         for part in ("offStep(", "#ost", "offShard"):
+            self.assertIn(part, txt)
+
+    def test_emblem_is_in_the_scene(self):
+        txt = F.built()["/live/scene.js"][1]
+        self.assertNotIn("__EMBLEM", txt)
+        for part in ("SH.emb=", "function emBuild(", "emStep(dt)", "emDraw(vp,C)"):
             self.assertIn(part, txt)
 
     def test_the_keys_are_gone_off_a_server(self):
