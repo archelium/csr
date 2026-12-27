@@ -65,6 +65,17 @@ class PlanTests(unittest.TestCase):
         self.assertIsNone(sc_csr_placedata.here(mock.Mock(ground=g, pos=None), {"shard": "b"}, cat, 105))
 
 
+class SpotTests(unittest.TestCase):
+    def spots(self, *names):
+        return sc_stats._spots_near(lambda: {"snapshot": {"actor": {"state": {"location": {"hierarchy": [{"display_name": n} for n in names]}}}}})
+
+    def test_a_gateway_has_its_place_in_each_system(self):
+        self.assertAlmostEqual(self.spots("Nyx System", "Nyx", "Stanton Gateway")[0][1], -23.3827, 3)
+        self.assertAlmostEqual(self.spots("Pyro System", "Pyro", "Stanton Gateway")[0][1], 37.4357, 3)
+        self.assertEqual(self.spots("Nyx System", "Nyx I"), [tuple(sc_stats.sc_where.BODIES["Nyx I"]["c"])])
+        self.assertEqual((self.spots("Stanton Gateway"), self.spots()), ([], []))
+
+
 class PaceTests(unittest.TestCase):
     def pace(self, actor, speed=None, state="live"):
         v = {"state": {"instruments": {"speed": speed}}} if speed is not None else None

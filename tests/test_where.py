@@ -306,6 +306,53 @@ class ReaderTests(unittest.TestCase):
         self.r.take(1003.0, "a", "screen", None, (101.0, 200.0, 200.0), "Daymar", s.FINE_KM)
         self.assertEqual(self.r.ground["x"], 101.0)
 
+    GATE = (-13.49993161, -23.382701964, -3.6662e-05)       # Stanton Gateway in Nyx
+
+    def screen(self, t, pos):
+        self.r.take(t, "a", "screen", pos, None, W.body_at(pos), s.FINE_KM)
+        return self.r.pos and tuple(self.r.pos[c] for c in "xyz")
+
+    def test_a_lost_minus_comes_back_from_the_place(self):
+        """2026-12-27 at Stanton Gateway: y without its minus, the other side of the system."""
+        self.r.spots = lambda: [self.GATE]
+        x, y, z = -13.4999315899, -23.3827024785, -3.69826e-05
+        self.assertEqual(self.screen(1000.0, (x, -y, z)), (x, y, z))
+        self.assertEqual(self.screen(1002.0, (x, y, z)), (x, y, z))
+
+    def test_a_lost_minus_next_to_the_last_position(self):
+        x, y, z = -13.49, -23.38, 0.0
+        self.assertIsNone(self.screen(1000.0, (x, y, z)))           # nothing to compare with
+        self.assertEqual(self.screen(1002.0, (x, y, z)), (x, y, z))
+        self.assertEqual(self.screen(1004.0, (x, -y, z)), (x, y, z))
+        self.assertEqual(self.r.pos["t"], 1002.0)
+
+    def test_the_reading_with_the_minus_wins(self):
+        x, y, z = -13.49, -23.38, 0.0
+        self.screen(1000.0, (x, -y, z))
+        self.screen(1002.0, (x, -y, z))
+        self.assertEqual(self.screen(1004.0, (x, y, z)), (x, y, z))
+
+    def test_the_menu_is_no_place(self):
+        for t in (1000.0, 1002.0):
+            self.assertIsNone(self.screen(t, (-0.0, 5e-11, 1.74e-09)))
+
+    def test_quantum_travel_goes_on(self):
+        for k in range(8):
+            got = self.screen(1000.0 + 2 * k, (-3.0 + .12 * k, .3 - .12 * k, 0.0))
+        self.assertAlmostEqual(got[0], -2.16)
+        self.assertAlmostEqual(got[1], -.54)
+
+    def test_on_foot_a_jump_in_space_needs_three_readings(self):
+        self.r.pace = lambda: s.FOOT_KMS
+        self.r.spots = lambda: [self.GATE]
+        self.r.fast = s.FOOT_KMS
+        x, y, z = self.GATE
+        self.screen(1000.0, self.GATE)
+        off = (x, y + .005, z)
+        self.assertEqual(self.screen(1002.0, off), self.GATE)
+        self.assertEqual(self.screen(1004.0, self.GATE), self.GATE)
+        self.assertEqual([self.screen(1006.0 + 2 * k, off) for k in range(3)], [self.GATE, self.GATE, off])
+
     def test_an_older_picture_does_not_replace_showlocation(self):
         self.r.heard(NYX[0], T0)
         self.r.take(T0 - .6, "a", "screen", None, (-44.8, 698.0, -715.0), "Nyx I", s.FINE_KM)

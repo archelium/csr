@@ -254,6 +254,7 @@ def pos_in(lines):
 FINE_KM = .001                  # both lines are printed to 0.1 m
 DEEP_KM = 2.0               # no place in the game files lies this far below a planet's nominal radius
 SURE_S, FAST_KMS = 60, 1.5  # how long a sure position vouches for the next one, and how fast you can get away from it
+QUANTUM_GMS = .1            # Gm per second, faster than any quantum drive
 FOOT_S, FOOT_KMS = 300, .015        # the same on foot. A run is 7 m/s, a fall is faster
 _CODES = {b["code"]: n for n, b in sc_where.BODIES.items()}
 _CODE_RE = re.compile(r"(stanton|pyro|nyx)[_ ]?([\dlI])\s?([a-f]?)(?![a-z0-9])", re.I)
@@ -572,6 +573,11 @@ def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
     return "text" if any_text else "none", exact if exact and (exact["pos"] or exact["ground"]) else None, good or first
 
 
+def lost_minus(pos, ref, gm=.02):
+    """Do these star-system positions in Gm only differ by the sign of a large number? The screen loses a minus, it never makes one up."""
+    return near(map(abs, pos), map(abs, ref), gm) and any(p * r < 0 and min(abs(p), abs(r)) > gm for p, r in zip(pos, ref))
+
+
 def game_window_gone(fn):
     """True while the game isn't in front, asked before a text reader is started for the corner."""
     return fn is look_pop and game_window() is None
@@ -582,13 +588,15 @@ class Reader:
 
     def __init__(self, on, state, names, say=lambda s: None, ocr=Ocr, look=look, sleep=time.sleep, now=time.time,
                  look_pop=look_pop, turns=None, near=lambda: ("Nyx I",), look_where=look_where,
-                 pace=lambda: None):
+                 pace=lambda: None, spots=lambda: ()):
         self.on, self.state, self.names, self.say = on, state, names, say
         self.ocr, self.look, self.sleep, self.now = ocr, look, sleep, now
         self.done = None            # the lobby exit already handled
         self.look_pop, self.eye, self.next = look_pop, None, 0
         # position: often and small. The rest hardly changes, a full look at `full`
         self.look_where, self.full, self.cut = look_where, 0, None
+        # spots: star-system positions of the station, planet or moon the game says you're at
+        self.spots, self.first, self.odd = spots, None, 0
         self.pace, self.fast = pace, None       # km/s you can be moving at, None: unknown. The fastest since the last sure spot
         self.turns, self.near = turns or sc_where.Turns(), near     # near: () -> the bodies the game says you're at
         self.lock = threading.Lock()        # /showlocation comes from another thread
@@ -736,9 +744,41 @@ class Reader:
         v = self.pace()
         self.fast = FAST_KMS if v is None or self.fast is None else max(v, self.fast)
 
+    def signs(self, t, shard, pos, twice=False):
+        """A star-system position off the display with its minus back, None when it isn't to be trusted yet. twice: read twice already."""
+        for q in self.spots():
+            if lost_minus(pos, q):
+                return tuple(math.copysign(p, r) if min(abs(p), abs(r)) > .02 else p for p, r in zip(pos, q))
+        old = self.pos if self.pos and self.pos["id"] == shard and 0 <= t - self.pos["t"] < SURE_S else None
+        if old:
+            was = tuple(old[c] for c in "xyz")
+            if lost_minus(pos, was, .02 + QUANTUM_GMS * (t - old["t"])):
+                return pos if sum(p < 0 for p in pos) > sum(p < 0 for p in was) else None
+            # on foot nobody gets far. A lift, a respawn or a ship around you: the third reading in a row counts
+            foot = self.fast is not None and self.fast <= FOOT_KMS
+            if foot and math.dist(pos, was) * 1e6 > 1 + FOOT_KMS * (t - old["t"]):
+                self.odd += 1
+                if self.odd < 3:
+                    return None
+        elif not twice and not any(near(pos, q) for q in self.spots()):
+            # nothing to compare with: a second reading has to say the same
+            first, self.first = self.first, (t, shard, pos)
+            if not (first and first[1] == shard and t - first[0] < 30 and not lost_minus(pos, first[2], .02 + QUANTUM_GMS * (t - first[0]))):
+                return None
+        self.odd = 0
+        return pos
+
     def take(self, t, shard, src, pos, ground, body, err):
         """Keep a reading. Without the planet's own line the spot on it comes from its turn, where that is known."""
         with self.lock:
+            if pos and math.hypot(*pos) < 1e-4:
+                return                              # the main menu and the loading screen stand at zero
+            if src == "screen" and pos and not ground:
+                right = self.signs(t, shard, pos, err >= 1)
+                if right is None:
+                    return
+                if right != tuple(pos):
+                    pos, body = right, sc_where.body_at(right)
             if any(q and q["id"] == shard and q["t"] > t for q in (self.pos if pos else None, self.ground)):
                 return                              # a /showlocation came in while this picture was read
             both = src != "screen" or pos and ground        # /showlocation, or two lines of the display that agree
