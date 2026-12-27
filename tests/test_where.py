@@ -286,6 +286,26 @@ class ReaderTests(unittest.TestCase):
         self.r.take(1010.0, "a", "screen", None, off, "Daymar", s.FINE_KM)      # flown there by now
         self.assertEqual(self.r.ground["x"], 105.0)
 
+    def test_on_foot_only_a_run_away_counts(self):
+        """2026-12-27: the ship 800 to 900 m away for a moment while walking around it."""
+        self.r.pace = lambda: s.FOOT_KMS
+        self.looks = [self.exact((100.0, 200.0, 200.0), 40)]
+        self.r.step_pop()
+        self.r.take(1002.0, "a", "screen", None, (100.85, 200.0, 200.0), "Daymar", s.FINE_KM)
+        self.assertEqual(self.r.ground["x"], 100.0)
+        self.r.take(1004.0, "a", "screen", None, (100.02, 200.0, 200.0), "Daymar", s.FINE_KM)
+        self.assertEqual(self.r.ground["x"], 100.02)
+
+    def test_the_fastest_since_the_last_sure_spot_counts(self):
+        self.r.pace = lambda: .4
+        self.looks = [self.exact((100.0, 200.0, 200.0), 40)]
+        self.r.step_pop()
+        self.r.hurry()
+        self.r.pace = lambda: s.FOOT_KMS                    # landed and got out
+        self.r.hurry()
+        self.r.take(1003.0, "a", "screen", None, (101.0, 200.0, 200.0), "Daymar", s.FINE_KM)
+        self.assertEqual(self.r.ground["x"], 101.0)
+
     def test_an_older_picture_does_not_replace_showlocation(self):
         self.r.heard(NYX[0], T0)
         self.r.take(T0 - .6, "a", "screen", None, (-44.8, 698.0, -715.0), "Nyx I", s.FINE_KM)

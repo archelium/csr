@@ -1182,6 +1182,19 @@ def _bodies_near(live):
     return [n for n in reversed(names) if n in sc_where.BODIES]
 
 
+def _pace(live):
+    """How fast you can be moving in km/s: on foot a run, in a ship its speed with room to speed up. None when it isn't sent."""
+    d = live() or {}
+    snap = d.get("snapshot") or {}
+    state = (snap.get("actor") or {}).get("state") or {}
+    if d.get("state") != "live" or not state:
+        return None
+    if state.get("locomotion") == "ON_FOOT" and not state.get("seat_name"):
+        return sc_screen.FOOT_KMS
+    v = (((snap.get("vehicle") or {}).get("state") or {}).get("instruments") or {}).get("speed")
+    return v * 1.5 / 1000 + .2 if isinstance(v, (int, float)) and 0 <= v < 1e6 else None
+
+
 def start_name_reader(live):
     """The trial that reads the screen, and the one that waits for /showlocation. Each idle while its setting is off."""
     global _SHARD_NAMES, _SHARD_READER
@@ -1191,7 +1204,7 @@ def start_name_reader(live):
     r = sc_screen.Reader(lambda: bool(tlm_settings().get("read_name")),
                          lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
                          _SHARD_NAMES, cok, turns=sc_where.Turns(os.path.join(app_dir(), "csr_planet_turns.json")),
-                         near=lambda: _bodies_near(live))
+                         near=lambda: _bodies_near(live), pace=lambda: _pace(live))
     _SHARD_READER = r
     clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip")), r.heard,
                          front=lambda: sc_screen.game_window() is not None, say=cok)

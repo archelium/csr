@@ -65,5 +65,18 @@ class PlanTests(unittest.TestCase):
         self.assertIsNone(sc_csr_placedata.here(mock.Mock(ground=g, pos=None), {"shard": "b"}, cat, 105))
 
 
+class PaceTests(unittest.TestCase):
+    def pace(self, actor, speed=None, state="live"):
+        v = {"state": {"instruments": {"speed": speed}}} if speed is not None else None
+        return sc_stats._pace(lambda: {"state": state, "snapshot": {"actor": {"state": actor}, "vehicle": v}})
+
+    def test_pace(self):
+        self.assertEqual(self.pace({"locomotion": "ON_FOOT"}), sc_stats.sc_screen.FOOT_KMS)
+        self.assertAlmostEqual(self.pace({"locomotion": "SEATED", "seat_name": "x"}, 200.0), .5)
+        self.assertIsNone(self.pace({"locomotion": "SEATED", "seat_name": "x"}))       # a Cyclone sends no speed
+        self.assertIsNone(self.pace({"locomotion": "ON_FOOT"}, state="idle"))
+        self.assertIsNone(sc_stats._pace(lambda: None))
+
+
 if __name__ == "__main__":
     unittest.main()

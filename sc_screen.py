@@ -254,6 +254,7 @@ def pos_in(lines):
 FINE_KM = .001                  # both lines are printed to 0.1 m
 DEEP_KM = 2.0               # no place in the game files lies this far below a planet's nominal radius
 SURE_S, FAST_KMS = 60, 1.5  # how long a sure position vouches for the next one, and how fast you can get away from it
+FOOT_S, FOOT_KMS = 300, .015        # the same on foot. A run is 7 m/s, a fall is faster
 _CODES = {b["code"]: n for n, b in sc_where.BODIES.items()}
 _CODE_RE = re.compile(r"(stanton|pyro|nyx)[_ ]?([\dlI])\s?([a-f]?)(?![a-z0-9])", re.I)
 _D = "[0-9oOeQSslI|]"           # Windows reads some digits as letters
@@ -580,13 +581,15 @@ class Reader:
     """Watches the log state and reads the popup of every join. on: () -> bool, state: () -> the live log state."""
 
     def __init__(self, on, state, names, say=lambda s: None, ocr=Ocr, look=look, sleep=time.sleep, now=time.time,
-                 look_pop=look_pop, turns=None, near=lambda: ("Nyx I",), look_where=look_where):
+                 look_pop=look_pop, turns=None, near=lambda: ("Nyx I",), look_where=look_where,
+                 pace=lambda: None):
         self.on, self.state, self.names, self.say = on, state, names, say
         self.ocr, self.look, self.sleep, self.now = ocr, look, sleep, now
         self.done = None            # the lobby exit already handled
         self.look_pop, self.eye, self.next = look_pop, None, 0
         # position: often and small. The rest hardly changes, a full look at `full`
         self.look_where, self.full, self.cut = look_where, 0, None
+        self.pace, self.fast = pace, None       # km/s you can be moving at, None: unknown. The fastest since the last sure spot
         self.turns, self.near = turns or sc_where.Turns(), near     # near: () -> the bodies the game says you're at
         self.lock = threading.Lock()        # /showlocation comes from another thread
         self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t", "err" in km, "src"}, the last reads
@@ -664,6 +667,7 @@ class Reader:
                     self.next = self.now() + 3600
                     return self.rest()
             t, near_by = self.now(), tuple(self.near())
+            self.hurry()
             if self.up and t < self.full:
                 what, exact, self.cut = self.look_where(self.eye, near_by, self.cut)
                 self.next = self.now() + WHERE_S
@@ -722,10 +726,15 @@ class Reader:
         """Can one line of the display on its own be right? An 8 read as a 3 is off by km and looks the same in every enlargement."""
         if math.hypot(*ground) < sc_where.BODIES[body]["r"] - DEEP_KM:
             return False
-        old = self.sure
-        if not turned or not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < SURE_S:
+        old, foot = self.sure, self.fast is not None and self.fast <= FOOT_KMS
+        if not turned or not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < (FOOT_S if foot else SURE_S):
             return True
-        return math.dist(ground, old["at"]) < .3 + FAST_KMS * (t - old["t"])
+        return math.dist(ground, old["at"]) < (.03 if foot else .3) + (FAST_KMS if self.fast is None else self.fast) * (t - old["t"])
+
+    def hurry(self):
+        """Keep the fastest you've been since the last sure spot."""
+        v = self.pace()
+        self.fast = FAST_KMS if v is None or self.fast is None else max(v, self.fast)
 
     def take(self, t, shard, src, pos, ground, body, err):
         """Keep a reading. Without the planet's own line the spot on it comes from its turn, where that is known."""
@@ -750,6 +759,7 @@ class Reader:
                 self.ground = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
                 if both:
                     self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body}
+                    self.fast = self.pace()
 
     def heard(self, pos, t):
         """A position from /showlocation. False without a server."""
