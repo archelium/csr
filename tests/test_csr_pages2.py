@@ -134,5 +134,18 @@ class Texts(unittest.TestCase):
         self.assertEqual(sc_names.org_details("<html></html>"), {})
 
 
+
+@unittest.skipUnless(shutil.which("node"), "node not installed")
+class LegacyScopeTests(unittest.TestCase):
+    def test_opens_on_all_time_and_gives_the_scope_back(self):
+        src = re.search(r"let scopeBack=null;\nfunction gotoSec\(sec\)\{.*?\n\}", sc_stats.HTML_TEMPLATE, re.S).group(0)
+        code = """let current='since-4.8',section='';const SECTIONS={legacy:{},combat:{}},render=()=>{},scrollToY=()=>{};
+let D={eras:{'since-4.8':{legacy:{pu:{has_data:false}}}},career:{legacy:{pu:{has_data:true}}},patches:{'4.3':{legacy:{pu:{has_data:true}}}}};const A=()=>D;
+""" + src + """;const o=[];const go=s=>{gotoSec(s);o.push(current)};
+go('legacy');go('combat');current='4.3';go('legacy');go('combat');current='since-4.8';go('legacy');current='4.3';go('combat');console.log(o.join())"""
+        out = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True)
+        self.assertEqual(out.stdout.strip(), "all,since-4.8,4.3,4.3,all,4.3", out.stderr[-300:])
+
+
 if __name__ == "__main__":
     unittest.main()

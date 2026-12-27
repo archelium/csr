@@ -9175,7 +9175,11 @@ function scrollToY(y){
   try{ window.scrollTo({top:y, behavior:'auto'}); }catch(e){ window.scrollTo(0,y); }
   if(Math.abs(window.scrollY-y)>2) document.documentElement.scrollTop=y;   // last resort
 }
+let scopeBack=null;
 function gotoSec(sec){
+  // the old kills are all from before 4.4: open that page on All Time when the scope has none
+  if(sec==='legacy'){ const L=(((A().eras||{})[current]||(A().patches||{})[current]||A().career||{}).legacy)||{}; if(![L.pu,L.ac].some(x=>x&&x.has_data)){ scopeBack=current; current='all'; } }
+  else if(scopeBack){ if(current==='all') current=scopeBack; scopeBack=null; }      // and put it back on the way out
   const s=SECTIONS[sec]; if(!s) return;
   section=s.alias||sec; render(); scrollToY(0);      // a page starts at its top
 }
