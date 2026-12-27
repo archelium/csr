@@ -1,11 +1,11 @@
 """Packs the models and pictures that are loaded from GitHub, and writes sc_assets.json (see sc_assets.py).
 
-    python tools/build_assets.py OUT [--motion DIR] [--pics DIR] [--tag models-1]
+    python tools/build_assets.py OUT [--motion INDEX] [--pics DIR] [--tag models-1]
 
 OUT gets one file per pack, its name carries its hash. Upload them to the release before a CSR
 version that lists them. Files of an earlier list are never changed, older versions still use them.
-Models: sc_ship_meshes.bin and the other mesh files, ships in --motion (KHM1 plus motion.json, from
-ship-motion/work/all) replace theirs. Pictures: --pics holds index.json {kind: {key: {size: file}}}."""
+Models: sc_ship_meshes.bin and the other mesh files, ships in --motion (KHM1 plus motion.json, listed in
+ship-motion/work/more/index.json) replace theirs. Pictures: --pics holds index.json {kind: {key: {size: file}}}."""
 import argparse
 import glob
 import gzip
@@ -18,8 +18,6 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import sc_slate_meshes as M  # noqa: E402
 
-KEEP_OLD = {"aegs_vanguard_hoplite"}     # the game's record names the plain Vanguard hull
-
 
 def from_bin(name):
     p = os.path.join(HERE, name)
@@ -29,28 +27,34 @@ def from_bin(name):
     return {k: raw[base + o:base + o + n] for k, (o, n) in idx.items()}
 
 
-def ships(motion):
+def ships(index):
+    """index: ship-motion/work/more/index.json {class: "more/FILE" or "all/FILE"}, with aliases.json beside it. Mesh
+    and moving parts always come from the same file. Classes it lacks keep the mesh of sc_ship_meshes.bin."""
     mesh, move = from_bin(M.FILE), {}
-    if motion:
-        groups = json.load(open(os.path.join(os.path.dirname(motion.rstrip("/\\")), "groups.json"), encoding="utf-8"))
-        for g in groups:
-            blob = mot = None
-            for c in g:
-                p = os.path.join(motion, c)
-                if os.path.isfile(p + ".khm1.gz"):
-                    blob = open(p + ".khm1.gz", "rb").read()
-                    mot = json.load(open(p + ".motion.json", encoding="utf-8"))
-                    break
-            if not blob:
-                print("no model:", g[0])
-                continue
+    if not index:
+        return mesh, move
+    top, files = os.path.dirname(os.path.dirname(index)), {}
+    where = {k.lower(): v for k, v in json.load(open(index, encoding="utf-8")).items()}
+    names = json.load(open(os.path.join(os.path.dirname(index), "aliases.json"), encoding="utf-8"))
+    for box in ("same_ship", "by_name"):
+        for k, v in names[box].items():
+            if v.lower() in where:
+                where.setdefault(k.lower(), where[v.lower()])
+    for cls, f in where.items():
+        if f not in files:
+            p = os.path.join(top, f)
+            with open(p + ".khm1.gz", "rb") as fh:
+                blob = fh.read()
             if not M.roundtrip_ok(blob):
-                raise SystemExit("damaged: " + g[0])
-            packed = gzip.compress(json.dumps(mot, separators=(",", ":")).encode(), 9, mtime=0)
-            for c in g:
-                if c.lower() in KEEP_OLD:
-                    continue
-                mesh[c.lower()], move[c.lower()] = blob, packed
+                raise SystemExit("damaged: " + f)
+            with open(p + ".motion.json", encoding="utf-8") as fh:
+                mot = json.load(fh)
+            files[f] = blob, gzip.compress(json.dumps(mot, separators=(",", ":")).encode(), 9, mtime=0) if mot.get("clips") else None
+        mesh[cls], mot = files[f]
+        if mot:
+            move[cls] = mot
+        else:
+            move.pop(cls, None)
     return mesh, move
 
 
