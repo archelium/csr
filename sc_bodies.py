@@ -51,12 +51,21 @@ class BodyPics {
       const r = await fetch(this.src(name, size), {credentials: 'same-origin'}); if (!r.ok) throw 0;
       const im = await createImageBitmap(await r.blob(), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
       if (e.off) { im.close(); return; }
-      const gl = this.gl, was = gl.getParameter(gl.TEXTURE_BINDING_2D), x = gl.getExtension('EXT_texture_filter_anisotropic'), t = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+      const gl = this.gl, x = gl.getExtension('EXT_texture_filter_anisotropic'), t = gl.createTexture(), w = im.width, h = im.height, step = 256;
+      const on = f => { const was = gl.getParameter(gl.TEXTURE_BINDING_2D); gl.bindTexture(gl.TEXTURE_2D, t); f(); gl.bindTexture(gl.TEXTURE_2D, was); };
+      on(() => gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h));
+      /* a strip at a time, the large one would hold up a tablet's picture */
+      for (let y = 0; y < h; y += step) {
+        const s = h > 512 ? await createImageBitmap(im, 0, y, w, Math.min(step, h - y)) : im;
+        if (e.off) { gl.deleteTexture(t); im.close(); return; }
+        on(() => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, gl.RGBA, gl.UNSIGNED_BYTE, s)); if (s === im) break;
+        s.close(); await new Promise(f => setTimeout(f, 16));
+      }
+      on(() => { gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4);
-      gl.bindTexture(gl.TEXTURE_2D, was); im.close(); e.tex = t; this.wake();
+      if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
+      im.close(); e.tex = t; this.wake();
     } catch (_) { e.no = performance.now(); }
   }
   /* not drawn for 20 seconds, the large one for two: gone. Coming back takes it from the browser's own copy. still(e): it is

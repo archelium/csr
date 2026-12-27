@@ -313,7 +313,7 @@ function placeOrg(B,pn,u){const L=surfList(SURF_SUN[pn].sys,u).filter(p=>p.ok&&p
 function place(now){const pn=surfBody(HERE.sys),B=SURF_SUN[pn],Y=MODEL.live&&S.view==='ground'&&pn?surfYou(HERE.sys):null;
  if(!Y||!Y.u||Y.age>1800){S.nopos=true;S.me=null;PL.u=null;PL.age=null;if(S.route&&!S.route.ship)S.route=null;return}
  if(PL.body!==pn||!PL.org||surfTo(B,PL.org,Y.u).km>120)placeOrg(B,pn,Y.u);
- const d=surfTo(B,PL.org,Y.u),g=[d.km*Math.sin(d.b*R2),d.km*Math.cos(d.b*R2)],was=S.nopos;S.nopos=false;PL.u=Y.u;PL.age=Y.age;PL.B=B;S.me={body:pn,u:Y.u};S.body=S.body||pn;
+ const d=surfTo(B,PL.org,Y.u),g=[d.km*Math.sin(d.b*R2),d.km*Math.cos(d.b*R2)],was=S.nopos;S.nopos=false;PL.u=Y.u;PL.age=Y.age;PL.B=B;S.me={body:pn,u:Y.u};S.org=PL.org;S.orgN=pn;S.body=S.body||pn;
  if(was||Math.hypot(g[0]-A.U[0],g[1]-A.U[1])>25||!SC)A.U=g;else A.goal=g;
  if(now-PL.at>900){PL.at=now;PL.near=S.all.map(q=>{const e=q[2]-A.U[0],n=q[3]-A.U[1];return[q[0],Math.hypot(e,n),Math.atan2(e,n)/R2,q]}).sort((a,b)=>a[1]-b[1]);S.places=PL.near.slice(0,24).map(q=>q[3])}}
 const spotOf=n=>S.all.find(q=>q[0]===n);

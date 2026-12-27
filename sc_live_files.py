@@ -6,6 +6,7 @@ import json
 import threading
 import urllib.parse
 
+import sc_bodies
 import sc_poi_data
 import sc_slate_k2
 import sc_slate_main
@@ -18,8 +19,9 @@ _BUILT = {}
 
 
 def bodies():
-    """{name: [system, parent, radius km, [x, y] in Gm, number of places]}, what the maps need before a body is opened."""
-    return {n: [b["sys"], b["parent"], b["r"], [round(c, 4) for c in b["c"][:2]], len(sc_poi_data.PLACES.get(n) or [])]
+    """{name: [system, parent, radius km, [x, y] in Gm, number of places, sizes of its surface
+    picture]}, what the maps need before a body is opened."""
+    return {n: [b["sys"], b["parent"], b["r"], [round(c, 4) for c in b["c"][:2]], len(sc_poi_data.PLACES.get(n) or []), sc_bodies.sizes(n)]
             for n, b in sc_poi_data.BODIES.items()}
 
 
@@ -39,7 +41,7 @@ def _places_version():
 def _scene():
     s = sc_slate_scene.SCENE_JS.replace("__SPIN__", sc_slate_scene.SPIN_JS)
     js = lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
-    return s.replace("(()=>{\n", "(()=>{\nconst BOD=" + js(bodies()) + ",PLC={},PLV=" + js(_places_version()) + ";\n", 1)
+    return s.replace("(()=>{\n", "(()=>{\nconst BOD=" + js(bodies()) + ",PLC={},PLV=" + js(_places_version()) + ";\n" + sc_bodies.BODY_JS, 1)
 
 
 def _main():
