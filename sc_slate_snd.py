@@ -15,53 +15,70 @@ SND_CSS = r"""
 """
 
 SND_MODEL_JS = r"""
-/* which warning sound to start now. S: {cue, at, crit}, i: {mode, pull, sink, misl, crit: [names]}, t in seconds.
-   Returns a cue, 'stop' (PULL UP is over) or null. PULL UP repeats and cuts in, the lock beeps repeat, SINK RATE every
-   3.5 s, a new critical alert sounds once. crit keeps what already sounded until it is gone. The jump pulse repeats
-   while the drive is ready and the button isn't pressed. */
-const SND_LEN = {pull: 1.5, misl: 3.3, sink: 3.5, alarm: 1.6, ready: 2.4, share: 4.5, party: 2.2, launch: 1.2, warn: 3.5};
+/* which warning sound to start now. S: {cue, at, crit}, i: {mode, pull, sink, gear, misl, warn, share, kind, arr, ready, crit: [names]},
+   t in seconds. Returns a cue, 'stop' or null. PULL UP repeats and cuts in, SINK RATE every 3.5 s. A missile lock has the words once,
+   then quieter beats. A new critical alert says what it is, once, one after the other. crit keeps what was said until it is gone.
+   The jump pulse repeats while the drive is ready and the button isn't pressed. */
+const SND_LEN = {pull: 1.5, misl: 3.3, misl2: 3.3, sink: 3.5, gear: 1.2, crit: 2.1, ready: 2.4, arrive: 2.4, share: 4.5, party: 2.2, launch: 2.1, warn: 3.5};
+const SND_AGAIN_S = 10;     // a lock or the gear warning back within this is still the same one
 function sndStep(S, i, t) {
   const seen = S.crit = S.crit || {}, all = i.mode === 'all', since = t - (S.at == null ? -99 : S.at), go = c => { S.cue = c; S.at = t; return c; };
-  let fresh = false;
   for (const k in seen) if (!i.crit.includes(k)) delete seen[k];
-  for (const k of i.crit) if (!seen[k]) { fresh = true; if (all && !i.pull && !i.misl && S.cue !== 'pull') seen[k] = 1; }
+  if (i.misl) { if (t - (S.lock == null ? -99 : S.lock) > SND_AGAIN_S) S.said = false; S.lock = t; }
   if (i.mode === 'off') { S.cue = null; return null; }
   if (i.pull) return S.cue !== 'pull' || since >= SND_LEN.pull ? go('pull') : null;
   if (S.cue === 'pull') { S.cue = null; S.at = null; return since < SND_LEN.pull ? 'stop' : null; }
   /* Master Warning: horn and words repeat until the page is tapped. warn: w_power, w_thrust or w_hull */
-  if (all && i.warn) return S.cue !== i.warn || since >= SND_LEN.warn ? go(i.warn) : null;
+  if (all && i.warn) { if (i.warn === 'w_hull' && i.crit.includes('hull')) seen.hull = 1; return S.cue !== i.warn || since >= SND_LEN.warn ? go(i.warn) : null; }
   if (/^w_/.test(S.cue || '')) { S.cue = null; return 'stop'; }
-  if (all && i.misl) return S.cue !== 'misl' || since >= SND_LEN.misl ? go('misl') : null;
-  if (all && fresh) return go('alarm');
-  if (S.cue === 'alarm' && since < SND_LEN.alarm) return null;
+  const next = all ? i.crit.find(k => !seen[k]) : null, say = () => { seen[next] = 1; return go('c_' + next); }, saying = /^c_/.test(S.cue || '') && since < SND_LEN.crit;
+  if (all && i.misl) {
+    if (!S.said) { S.said = true; return go('misl'); }
+    if (saying || /^misl/.test(S.cue || '') && since < SND_LEN.misl) return null;
+    return next ? say() : go('misl2');
+  }
+  if (saying) return null;
+  if (next) return say();
   if (i.sink) return S.cue !== 'sink' || since >= SND_LEN.sink ? go('sink') : null;
   if (S.cue === 'sink' && since < 1.2) return null;
+  if (i.gear) { const again = t - (S.gear == null ? -99 : S.gear) > SND_AGAIN_S; S.gear = t; if (again) return go('gear'); }
+  if (S.cue === 'gear' && since < SND_LEN.gear) return null;
   /* a contract share or party prompt: once each with its own sound, not in a fight. Ends when it's answered */
   if (all && i.share && S.share !== i.share) { S.share = i.share; return go(i.kind || 'share'); }
   if (/^(share|party|launch)$/.test(S.cue || '') && since < SND_LEN[S.cue]) { if (i.share) return null; S.cue = null; return 'stop'; }
+  if (all && i.arr && S.arr !== i.arr) { S.arr = i.arr; return go('arrive'); }
+  if (S.cue === 'arrive' && since < SND_LEN.arrive) return null;
   if (all && i.ready) return S.cue !== 'ready' || since >= SND_LEN.ready ? go('ready') : null;
   if (S.cue === 'ready') { S.cue = null; return since < 1.6 ? 'stop' : null; }
   if (S.cue) S.cue = null;
   return null;
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {sndStep, SND_LEN});
+/* when a quantum jump ended at its target, for 5 s. Ending more than 1 % short is a drop out and stays silent. A: kept state, q: MODEL.flight.quantum */
+function sndArr(A, q, t) {
+  q = q || {};
+  if (q.state === 'traveling') { if (!A.on) { A.on = true; A.d0 = A.left = null; } if (q.dist != null) { A.d0 = Math.max(A.d0 || 0, q.dist); A.left = q.dist; } A.at = null; }
+  else if (A.on) { A.on = false; A.at = A.d0 && A.left <= A.d0 * .01 ? t : null; }
+  return A.at != null && t - A.at < 5 ? A.at : null;
+}
+if (typeof module !== 'undefined') Object.assign(module.exports, {sndStep, sndArr, SND_LEN});
 """
 
 SND_JS = r"""
 /* ---------- warning sounds ---------- */
-const SND={S:{},mode:'all',out:'dev',vol:100,ctx:null,buf:{},src:null,open:false,err:''};
+const SND_CUES=['pull','sink','gear','misl','misl2','c_hull','c_o2','c_helm','ready','arrive','share','party','launch','w_power','w_thrust','w_hull'];
+const SND={S:{},A:{},mode:'all',out:'dev',vol:100,ctx:null,buf:{},src:null,open:false,err:''};
 try{const v=JSON.parse(localStorage.getItem('k7snd')||'{}');if(['all','ground','off'].includes(v.mode))SND.mode=v.mode;if(['dev','pc'].includes(v.out))SND.out=v.out;if(v.vol>=10&&v.vol<=100)SND.vol=Math.round(v.vol/10)*10}catch(e){}
 const sndSave=()=>{try{localStorage.setItem('k7snd',JSON.stringify({mode:SND.mode,out:SND.out,vol:SND.vol}))}catch(e){}};
 /* Safari only allows sound after a tap: every tap tries until the context runs */
 function sndWake(){if(SND.mode==='off'||SND.out!=='dev')return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
- if(!SND.ctx){SND.ctx=new C();['pull','sink','misl','alarm','ready','share','party','launch','w_power','w_thrust','w_hull'].forEach(sndLoad)}if(SND.ctx.state!=='running')SND.ctx.resume().then(sndBtn).catch(()=>{})}
+ if(!SND.ctx){SND.ctx=new C();SND_CUES.forEach(sndLoad)}if(SND.ctx.state!=='running')SND.ctx.resume().then(sndBtn).catch(()=>{})}
 function sndLoad(c){return fetch(api('/api/telemetry/sound?c='+c),{credentials:'same-origin'}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).then(b=>new Promise((y,n)=>SND.ctx.decodeAudioData(b,y,n))).then(b=>{SND.buf[c]=b}).catch(()=>{setTimeout(()=>{if(!SND.buf[c])sndLoad(c)},5000)})}
 const sndLocked=()=>SND.out==='dev'&&SND.mode!=='off'&&(!SND.ctx||SND.ctx.state!=='running');
 function sndCut(){if(SND.src){try{SND.src.stop()}catch(e){}SND.src=null}}
 function sndPlay(c){if(SND.out==='pc'){fetch(api('/api/telemetry/sound'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({cue:c,vol:SND.vol})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{const e=r.ok||r.status==='RATE_LIMITED'?'':'NO SOUND FROM THE PC';if(e!==SND.err){SND.err=e;sndPop()}});return}
  sndCut();if(c==='stop'||!SND.ctx||SND.ctx.state!=='running'||!SND.buf[c])return;const s=SND.ctx.createBufferSource();s.buffer=SND.buf[c];const g=SND.g=SND.ctx.createGain();g.gain.value=(SND.vol/100)**2;s.connect(g);g.connect(SND.ctx.destination);s.start();SND.src=s}
-function sndTick(){if(phone||document.hidden)return;const live=MODEL.live,L=live&&K2.lv||{},air=seat==='pilot'||seat==='gunner',dn=typeof k2Down==='function'&&k2Down(),
-  c=sndStep(SND.S,{mode:SND.mode,pull:live&&K2.lw==='pull',sink:live&&K2.lw==='sink',misl:live&&air&&!!MODEL.ann&&MODEL.ann.misl==='maj',ready:live&&seat==='pilot'&&!PEND.jump&&(MODEL.flight.quantum||{}).state!=='traveling'&&(qtReady(MODEL.flight.quantum,MODEL.flight.master)||{}).k==='ready',share:live?shareCue():null,kind:SHR.v&&SHR.v.kind!=='contract'?SHR.v.kind:'share',warn:waLoud()?'w_'+WA.S.on:null,crit:live&&!dn?['helm','o2','hull'].filter(k=>L[k]===2):[]},performance.now()/1000);if(c)sndPlay(c)}
+function sndTick(){if(phone||document.hidden)return;const live=MODEL.live,L=live&&K2.lv||{},air=seat==='pilot'||seat==='gunner',dn=typeof k2Down==='function'&&k2Down(),now=performance.now()/1000,arr=live?sndArr(SND.A,MODEL.flight.quantum,now):null,
+  c=sndStep(SND.S,{mode:SND.mode,pull:live&&K2.lw==='pull',sink:live&&K2.lw==='sink',gear:live&&K2.lw==='gear',arr:seat==='pilot'?arr:null,misl:live&&air&&!!MODEL.ann&&MODEL.ann.misl==='maj',ready:live&&seat==='pilot'&&!PEND.jump&&(MODEL.flight.quantum||{}).state!=='traveling'&&(qtReady(MODEL.flight.quantum,MODEL.flight.master)||{}).k==='ready',share:live?shareCue():null,kind:SHR.v&&SHR.v.kind!=='contract'?SHR.v.kind:'share',warn:waLoud()?'w_'+WA.S.on:null,crit:live&&!dn?['hull','helm','o2'].filter(k=>L[k]===2):[]},now);if(c)sndPlay(c)}
 setInterval(sndTick,100);
 ['pointerup','touchend','keydown'].forEach(n=>document.addEventListener(n,sndWake,true));
 function sndBtn(){const th=$('#threat');if(!th||phone)return;let b=$('#sndBtn');if(!b||b.parentNode!==th){if(b)b.remove();b=document.createElement('button');b.type='button';b.id='sndBtn';b.title='Sound';th.insertBefore(b,$('#bellBtn'));

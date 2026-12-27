@@ -139,7 +139,10 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
   **Settings > Online Data > Download All** gets everything at once, about 100 MB. The switch beside it turns downloads off.
 - **A shared contract is hard to miss now.** A soft chord, a voice saying "Contract shared", then the chord again. It ends when you accept.
-  Party invites have a sound and voice of their own.
+  Party invites and party launches have a sound and voice of their own.
+- **Warning sounds redone.** One voice for all of them. A critical alert says "Hull critical", "Oxygen low" or "Helmet required"
+  after three soft notes. A missile lock is called out once, then only quieter beats. PULL UP, SINK RATE and jump ready are softer.
+- **New sounds:** "Landing gear" when you settle low without it, and "Arrival" at the end of a quantum jump.
 - **Missions and blueprints for 5.0.** 2,491 contracts and 1,709 blueprints, straight from the game files. Ranks use the new 5.0 steps,
   Contractor needs 750 rep now instead of 2,200. The ranks you earned from 4.8 to 4.10 carry over to them.
 

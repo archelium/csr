@@ -3,7 +3,7 @@
     py -3 tools/build_sounds.py [--src D:\\SC-Extract\\kestrel-sounds]
 
 Sources (Envato, not in the repo): Sci-Fi Spaceship Interface SFX Pack and Sci-Fi Alarm SFX Pack 1 by StormwaveAudio, voice.mp3,
-voice2.mp3 and voice3.mp3 with the spoken words. 'ready' is the pulse sc_sound makes itself, PULL UP and SINK RATE are made on the PC. Needs ffmpeg. Developer tool, not part of the app."""
+voice2.mp3, voice3.mp3 and voice4.mp3 with the spoken words. The whoops and 'ready' are made by sc_sound. Needs ffmpeg. Developer tool, not part of the app."""
 import argparse
 import array
 import json
@@ -19,10 +19,14 @@ sys.path.insert(0, HERE)
 import sc_sound  # noqa: E402
 
 R = sc_sound.RATE
-UI = 'Sci-Fi Spaceship Interface '
 # file and seconds of each spoken line
 VOICE = {'power': ('voice.mp3', 2.44, 3.65), 'thrust': ('voice2.mp3', 0, 1.10), 'hull': ('voice.mp3', 5.63, 6.72), 'misl': ('voice2.mp3', 1.53, 2.41),
-         'share': ('voice3.mp3', 0, 1.34), 'party': ('voice3.mp3', 1.89, 3.11)}
+         'share': ('voice3.mp3', 0, 1.34), 'party': ('voice3.mp3', 1.89, 3.11), 'pull': ('voice.mp3', 0, .70), 'sink': ('voice.mp3', 1.12, 1.98),
+         'o2': ('voice4.mp3', 0, 1.06), 'helm': ('voice4.mp3', 1.50, 2.61), 'gear': ('voice4.mp3', 2.97, 3.83), 'launch': ('voice4.mp3', 5.71, 6.71),
+         'arrive': ('voice4.mp3', 9.85, 10.52)}
+# loudness of a line in LUFS, -18 for the others. The calm ones are only a question or news
+LINE = {'pull': -13, 'sink': -16, 'share': -19.5, 'party': -19.5, 'launch': -19.5, 'arrive': -19.5}
+CALM = ('share', 'party', 'launch', 'arrive')
 
 
 def load(path, a=0.0, b=None, af='anull'):
@@ -36,8 +40,8 @@ def edges(s, ms=6):
     return [v * min(1, i / n, (len(s) - 1 - i) / n) for i, v in enumerate(s)]
 
 
-# loudness of the finished cues in LUFS: act now, look, gentle. 'ready' stays as sc_sound makes it (-21)
-LUFS = {'misl': -18, 'w_power': -18, 'w_thrust': -18, 'w_hull': -18, 'alarm': -18}
+# loudness of a finished cue in LUFS where the parts don't set it
+LUFS = {'w_power': -18, 'w_thrust': -18, 'w_hull': -18, 'ready': -21}
 
 
 def pcm(s):
@@ -95,23 +99,30 @@ def gap(sec):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--src', default=r'D:\SC-Extract\kestrel-sounds'); a = ap.parse_args()
-    f = lambda n, x=0.0, y=None: edges(load(os.path.join(a.src, n + '.wav'), x, y))
-    calm = ('share', 'party')           # softer voice for what is only a question
-    say = {k: normal(edges(load(os.path.join(a.src, v[0]), v[1], v[2], 'highshelf=f=4500:g=-4'), 12), -19.5) if k in calm else
-           normal(edges(load(os.path.join(a.src, v[0]), v[1], v[2])), -18) for k, v in VOICE.items()}
-    chord = normal(room([sum(v) for v in zip(*(note(h, 1.0, .16, .5, (1, .1, .02)) for h in (294, 440, 587)))]), -20)
-    fall = normal(room(mix([(0, note(659, .28, .035, .21, (1, .12, .03))), (.2, note(523, .5, .035, .375, (1, .12, .03)))], .8)), -20)
+    say = {k: normal(edges(load(os.path.join(a.src, v[0]), v[1], v[2], 'highshelf=f=4500:g=-4' if k in CALM else 'highshelf=f=5000:g=-2'), 12), LINE.get(k, -18))
+           for k, v in VOICE.items()}
+    soft, tone = (1, .12, .03), (1, .22, .07)
+    chord = normal(room([sum(v) for v in zip(*(note(h, 1.0, .16, .5, soft) for h in (294, 392, 494)))]), -20)
+    pair = lambda x, y: normal(room(mix([(0, note(x, .28, .035, .21, soft)), (.2, note(y, .5, .035, .375, soft))], .8)), -20)
     # two low pulses: the soft alarm an octave down and without its highs, as it came it was too sharp to repeat
     horn = normal(edges(load(os.path.join(a.src, 'Soft Sci-Fi Alarm Loop 1.wav'), 0, 1.68,
                              'aresample=44100,asetrate=44100*0.5,aresample=44100,lowpass=f=1300,lowpass=f=1300'), 25), -20)
-    # pips closing in, as on a radar warning receiver
-    pips = normal([v for d in (.26, .22, .18, .14, .10, .07, .05, .04, .03, .03) for v in note(988, .09, .008, .05, (1, .2)) + gap(d)], -19)
+    beat = note(784, .1, .01, .06, (1, .2))
+    pairs = (beat + gap(.06) + beat + gap(.44)) * 4         # missile lock: an even double beat
+    knock = normal(room(mix([(i * .13, note(784, .18, .012, .126, tone)) for i in range(3)], .44), .15), -19.5)
+    crit = lambda k: mix([(0, knock), (.66, say[k])], .81 + len(say[k]) / R)
+    rise = normal(room(mix([(0, note(392, .9, .12, .5, (1, .1))), (.3, note(587, 1.0, .12, .6, (1, .1))), (.6, note(784, 1.2, .12, .8, (1, .08)))], 1.9)), -21)
     cues = {
-        'misl': pips + gap(.08) + say['misl'] + gap(.2),
-        'alarm': f(UI + 'Critical Warning Loop 1', 0, 1.5),
+        'pull': normal([v / 32768 for v in sc_sound.tones('pull')], -10) + say['pull'],
+        'sink': edges(normal(room(note(587, .2, .012, .14, tone), .15), -18)[:int(.24 * R)]) + say['sink'],
+        'gear': say['gear'] + gap(.2),
+        'misl': normal(pairs, -19)[:int(1.67 * R)] + gap(.08) + say['misl'] + gap(.2),
+        'misl2': normal(pairs, -22),
+        'c_hull': crit('hull'), 'c_o2': crit('o2'), 'c_helm': crit('helm'),
         'share': mix([(0, chord), (.95, say['share']), (3.0, chord)], 4.4),
-        'party': mix([(0, fall), (.8, say['party'])], 2.1),
-        'launch': fall,
+        'party': mix([(0, pair(659, 523)), (.8, say['party'])], 2.1),
+        'launch': mix([(0, pair(523, 659)), (.8, say['launch'])], 1.95),
+        'arrive': mix([(0, rise), (1.45, say['arrive'])], 2.27),
         'ready': [v / 32768 for v in sc_sound.tones('ready')],
     }
     for k in ('power', 'thrust', 'hull'):
