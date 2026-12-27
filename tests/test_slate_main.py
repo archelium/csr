@@ -106,14 +106,14 @@ class TabletServerTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class KeyOrderTests(unittest.TestCase):
-    def test_folding_guns_follow_the_ship_power(self):
+    def test_folding_guns_follow_their_power(self):
         src = re.search(r"function gunsOut\(.*?\n", M.MAIN_JS).group(0) + re.search(r"KD=\{.*?\};", S.SCENE_JS).group(0).replace("KD=", "const KD=") \
             + re.search(r"function driveOf\(.*?\n", S.SCENE_JS).group(0)
         code = src + """const d=(k,label,kind)=>driveOf({kind:kind||'weapon',label},k);
 console.log(JSON.stringify([[gunsOut(true,{powerplants:true,weapons:true}),gunsOut(true,{powerplants:true,weapons:false}),gunsOut(true,{powerplants:false,weapons:true}),gunsOut(true,{}),gunsOut(true,null),gunsOut(false,null)],
 [d('ORIG_m80','weapon_mains'),d('ORIG_m80','missile_mains'),d('KRIG_S65_Stingray','cannon'),d('KRIG_S65_Stingray','missile_bay'),d('CRUS_Spirit_A1','bomb_bay'),d('ARGO_MPUV_1T','weapon_arms'),d('ANVL_Hornet_F7C','hardpoint_left_bay'),d('ORIG_m80','gear','gear'),d('x','docking_collar','door')]]))"""
         out = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True)
-        self.assertEqual(json.loads(out.stdout or "0"), [[True, True, False, False, False, True],
+        self.assertEqual(json.loads(out.stdout or "0"), [[True, False, False, False, False, True],
                          ["guns", "msl", "guns", None, None, None, "msl", "gear", None]], out.stderr[-300:])
 
     def test_ping_sits_under_nav_and_scm(self):

@@ -489,7 +489,7 @@ function deck(){if(foot||S.life!=='ok'&&!MODEL.ship)return footDeck();const D=bu
  for(const b of D.list)L.push(b.id==='ping'?{sg:[['press:ping','ping','PING',(PEND.ping?pendSub('ping')||'':'radar').toLowerCase(),HITK.ping>performance.now()],['auto','x-clock','AUTO',AP.on?AP.every/1000+' s':'off',AP.on]]}:keyOf3(b));
  const rows=phone?0:+getComputedStyle(Q('#deck')).getPropertyValue('--rows')||2,cols=phone?3:Math.max(3,Math.ceil(L.length/rows));keys(pingUnder(L,cols),cols)}
 /* folding guns are out in SCM, stowed in NAV and with the ship off. A seat without a master mode goes by its own mode */
-/* only powering the ship down folds them. In NAV or with the guns' own power off they stay out */function gunsOut(sent,power){return !sent||(power||{}).powerplants===true}
+/* they fold when their power or the ship's is switched off. NAV alone doesn't fold them */function gunsOut(sent,power){const p=power||{};return !sent||p.powerplants===true&&p.weapons===true}
 /* PING always starts the second row, right under NAV and SCM */
 function pingUnder(L,cols){const i=L.findIndex(k=>k.sg&&k.sg[0][0]==='press:ping');if(i<0||!L[0].sg||L.length<=cols)return L;const k=L.splice(i,1)[0];L.splice(cols,0,k);return L}
 function footDeck(){cls(Q('#deck'),'gk',false);const p=S.port||phone,e=RTC.contains('edge');if(EMOPEN){/* as many as fit, MORE turns the page */const n=phone?22:p?16:e?10:16,N=Math.ceil(EMOTES.length/n),L=EMOTES.slice(EMP%N*n,EMP%N*n+n);while(L.length<n)L.push('');return keys(L.map((x,i)=>x?['em-'+x,'press:em-'+x,'i-party',x.toUpperCase(),'','em'+(PEND['em-'+x]?' p-'+PEND['em-'+x].ph:'')]:{html:'',c:'nil'}).concat([['mo','more','x-more','MORE','','em'],['ex','press:emotes','i-party','CLOSE','','em on']]),phone?3:p?6:e?3:6)}EMP=0;
