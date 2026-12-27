@@ -69,7 +69,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.28"
+CSR_VERSION = "2.0.0-beta.29"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -3879,7 +3879,7 @@ def _rep_payload(contracts_cls):
     """{"rep_floor": [[faction, rep, completions, rank now, next rank, rep to next]],
         "contracts_matched": {mission row index: completions}}
     The floor is the reputation the matched completions alone would have earned —
-    missions CIG has retired, event bonuses and any resets are invisible, so it is a
+    missions CIG has retired and event bonuses are invisible, so it is a
     minimum, never the standing itself."""
     if not MIS.ok or not contracts_cls:
         return {"rep_floor": [], "contracts_matched": {}}
@@ -3896,9 +3896,12 @@ def _rep_payload(contracts_cls):
         gains = row[7] or ([[row[2], row[6]]] if row[2] and row[6] else [])
         if row[2]:                     # event missions have no faction and give no rep
             done[row[2]] += n
+        low = {}                       # a contract can list a faction once per level, it pays one of them
         for fac, amt in gains:
             if fac:
-                rep[fac] += amt * n
+                low[fac] = min(amt, low.get(fac, amt))
+        for fac, amt in low.items():
+            rep[fac] += amt * n
     out = []
     for fac in sorted(set(rep) | set(done), key=lambda f: -rep[f]):
         lad = (MIS.factions.get(fac) or {}).get("l") or []
@@ -6700,6 +6703,15 @@ def split_by_wipe(sessions, wipe):
     return after, before
 
 
+def _rep_since_wipe(sessions):
+    """rep_floor from the contracts completed since the latest wipe: 4.8 took all reputation.
+    Blueprints stayed, so everything else in the career keeps counting from the start."""
+    done = Counter()
+    for s in split_by_wipe(sessions, WIPES[-1])[0] if WIPES else sessions:
+        done.update(s.get("contracts_cls") or {})
+    return _rep_payload(done)["rep_floor"]
+
+
 def build_eras(sessions):
     """{'since-4.8': stats, 'pre-4.8': stats} for the latest wipe. Empty when there was
     no play before it (then the career is the same thing) or none after it."""
@@ -6736,6 +6748,7 @@ def build_account(sessions, handle, fresh_profile=False):
     order = sorted(patches.keys(),
                    key=lambda k: (patches[k].get("first") or "9999", patch_key(k)))
     career_f = finalize(career)
+    career_f["rep_floor"] = _rep_since_wipe(sessions)
     eras = build_eras(sessions)
     prof, orgs = fetch_profile_cached(handle, force=fresh_profile)
     months = sorted({m for k in patches for m in patches[k]["months"]})
@@ -8097,6 +8110,7 @@ def render_html(data):
     fonts = sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css"))
     return (HTML_TEMPLATE
             .replace("/*__FONTS__*/", fonts)
+            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
@@ -8557,6 +8571,24 @@ BOOT_TEMPLATE = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 </body></html>"""
 
 
+# One scrollbar for every box that scrolls, on the dashboard and the setup page. Don't set
+# scrollbar-width or scrollbar-color on an element: Chrome and Edge then ignore the
+# ::-webkit-scrollbar rules for it and draw the system bar. scrollbar-width:none is fine.
+# Touch-only devices keep their own overlay bars.
+SCROLL_CSS = r"""
+  :root{color-scheme:dark;--sb-thumb:var(--hover-line,#2b4056);--sb-hover:var(--dim)}
+  :root[data-theme="light"]{color-scheme:light;--sb-hover:color-mix(in srgb,var(--muted) 50%,var(--hover-line))}
+  @media (any-pointer:fine){
+    ::-webkit-scrollbar{width:12px;height:12px;background:transparent}
+    ::-webkit-scrollbar-track{background:transparent;margin:var(--sb-inset,0px)}
+    ::-webkit-scrollbar-corner{background:transparent}
+    ::-webkit-scrollbar-button{display:none}
+    ::-webkit-scrollbar-thumb{background:var(--sb-thumb) padding-box;border:3px solid transparent;border-radius:6px}
+    ::-webkit-scrollbar-thumb:hover,::-webkit-scrollbar-thumb:active{background-color:var(--sb-hover)}
+    @supports not selector(::-webkit-scrollbar){ *{scrollbar-width:thin;scrollbar-color:var(--sb-thumb) transparent} }
+  }
+"""
+
 HTML_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8592,6 +8624,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --sidebar-bg:rgba(255,255,255,.72); --topbar-bg:rgba(247,250,253,.86);
     --card-shadow:0 1px 2px rgba(23,35,47,.05); --heat-rgb:13,130,150; --hud-grid:rgba(14,147,168,.06);
   }
+/*__SCROLL_CSS__*/
   *{box-sizing:border-box}
   html,body{margin:0}
   body{font-family:var(--font-display);color:var(--txt);letter-spacing:.2px;
@@ -9311,12 +9344,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .mspin{width:34px;height:34px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--cyan);
     animation:csrspin .8s linear infinite;margin:2px auto 16px}
   @keyframes csrspin{to{transform:rotate(360deg)}}
-  /* data / backup modal */
-  .modal.data{max-width:540px}
-  /* three transfer routes (export / import logs / import backup) need more room */
-  .modal.data:has(.datarow.three){max-width:760px}
+  /* settings window: cards, telemetry rows */
   .dmnote{font-size:11.5px;color:var(--dim);margin:2px 0 0}
-  .modal.data{max-height:92vh;overflow-y:auto}
   .tlmcard{text-align:left;margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
   .tlmcard .ol-t{margin-bottom:8px}
   .tlmrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0;font-size:13px;color:var(--muted)}
@@ -9685,14 +9714,17 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 
 /* ---- top-right menus: layout pass ---- */
 .modal{position:relative}
+/* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
+.modal,.sidebar,.kpop,.bellmenu,.statusmenu,.upanel{--sb-inset:12px}
+@media(any-pointer:fine){
+  .modal.about{scrollbar-gutter:stable;padding-right:16px}
+}
 .mx{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:24px;line-height:1;
   cursor:pointer;padding:4px 8px;border-radius:8px}
 .mx:hover{color:var(--txt);background:var(--hover-tint)}
 .modal .mb{font-size:14px;margin-bottom:18px}
 .modal.rfm{max-width:560px}
 .modal.rfm .mactions{margin-top:16px}
-.dsec{font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);
-  text-align:left;margin:22px 0 8px}
 .datarow{gap:12px;margin-bottom:0}
 .dcard{padding:16px;border-radius:12px}
 .dct{display:flex;align-items:center;gap:8px;font-size:14.5px;margin-bottom:8px}
@@ -9728,6 +9760,39 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
   .onlinebar{flex-direction:column;align-items:stretch}
   .modal{padding:22px 18px 18px}
 }
+/* ==== settings window: sections on the left, one on the right, always the same size ==== */
+.modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1000px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
+.set-l{display:flex;flex-direction:column;min-height:0;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
+  background:linear-gradient(180deg,rgba(91,209,230,.05),transparent 55%)}
+.set-l .mh{margin:0 0 18px;padding:0 12px}
+.set-tabs{display:flex;flex-direction:column;gap:4px}
+.set-tabs button{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;
+  color:var(--muted);font:500 14.5px var(--font-display);text-align:left;cursor:pointer;transition:.13s}
+.set-tabs button:hover{background:var(--hover-tint);color:var(--txt)}
+.set-tabs button[aria-selected="true"]{background:var(--tint-cyan);color:var(--cyan)}
+.set-tabs .csr-ic{width:19px;height:19px;margin:0;flex:none}
+.setw :is(button,input,select,a):focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.set-n{margin:auto 0 0;padding:16px 12px 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.set-r{min-height:0;overflow-y:auto;padding:26px 28px 24px}
+.set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:600;line-height:1.3}
+.set-p .mb{margin:14px 0 0;min-height:18px}
+.setw .tlmrow.tlmhint{display:block}
+.setw .tlmrow:has(+ .tlmerr){border-bottom:0}
+@media(any-pointer:fine){ .set-r{scrollbar-gutter:stable;padding-right:16px} }
+@media(max-width:760px){
+  #dataModal{padding:12px}
+  .modal.setw{height:min(720px,calc(100vh - 24px));grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .set-l{padding:16px 10px 8px;border-right:0;border-bottom:1px solid var(--glass-line)}
+  .set-l .mh{margin:0 0 10px;padding:0 8px}
+  .set-n{display:none}
+  .set-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+  .set-tabs button{flex-direction:column;justify-content:center;gap:5px;height:54px;padding:0;font-size:11.5px;white-space:nowrap}
+  .set-r{padding:16px 18px 18px}
+  .set-p>h3{display:none}
+  .setw .tlmrow:has(>input,>select)>label{flex:1 1 0}
+  .setw .datarow{flex-direction:column}.setw .datarow.three .dcard{flex:none}
+}
+@media(max-width:760px) and (any-pointer:fine){ .set-r{padding-right:6px} }
 /* alerts + status menus */
 .bellmenu{width:360px}
 .bm-head{padding:12px 14px}
@@ -10023,9 +10088,9 @@ nav a::after{background:var(--menu-bg);border-color:var(--glass-line);box-shadow
 
 /* sidebar: scrolls inside itself when the window is short, and lists the open tab's
    groups ("On this page") in the space under the nav on long pages */
-.sidebar{overflow-y:auto;scrollbar-width:thin}
+.sidebar{overflow-x:hidden;overflow-y:auto}
 .side-toc{display:flex;flex-direction:column;gap:1px;flex:1 1 auto;min-height:0;overflow-y:auto;
-  margin:16px 0 12px;padding:14px 4px 0;border-top:1px solid var(--line);scrollbar-width:thin}
+  margin:16px 0 12px;padding:14px 4px 0;border-top:1px solid var(--line)}
 .side-toc[hidden]{display:none}
 .toc-h{font-family:var(--font-mono);font-size:var(--fs-xs);letter-spacing:.12em;text-transform:uppercase;
   color:var(--dim);padding:0 10px 8px}
@@ -10499,7 +10564,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
             <div class="bm-list" id="pinList"></div>
           </div>
         </div>
-        <button class="iconbtn" id="dataBtn" title="Backup &amp; transfer — export/import your career" aria-label="Backup and transfer" style="display:none">💾</button>
+        <button class="iconbtn" id="dataBtn" title="Settings" aria-label="Settings" style="display:none">💾</button>
         <button class="iconbtn" id="refreshBtn" title="Refresh data — re-scan your logs" aria-label="Refresh data" style="display:none">⟳</button>
         <button class="iconbtn" id="themeBtn" title="Toggle light / dark" aria-label="Toggle theme">🌙</button>
         <i class="tb-sep" aria-hidden="true"></i>
@@ -10559,11 +10624,24 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
     <div class="mb">The page reloads when the scan finishes.</div></div>
 </div>
 <div class="modal-back" id="dataModal">
-  <div class="modal data">
-    <button class="mx" id="dmX" type="button" title="Close" aria-label="Close">×</button>
-    <div class="mh">Backup &amp; Transfer</div>
-    <div class="mb"><span id="dmCount">—</span> in the archive. Sessions stay here after Star Citizen deletes old logs.</div>
-    <div class="dsec">Transfer</div>
+  <div class="modal setw" role="dialog" aria-modal="true" aria-labelledby="setTitle">
+  <div class="set-l">
+    <div class="mh" id="setTitle">Settings</div>
+    <div class="set-tabs" id="setTabs" role="tablist" aria-orientation="vertical" aria-labelledby="setTitle">
+      <button type="button" role="tab" id="setTab-updates" data-set="updates" data-ic="refresh" aria-controls="set-updates">Updates</button>
+      <button type="button" role="tab" id="setTab-transfer" data-set="transfer" data-ic="transfer" aria-controls="set-transfer">Transfer</button>
+      <button type="button" role="tab" id="setTab-online" data-set="online" data-ic="satellite" aria-controls="set-online">Online Data</button>
+      <button type="button" role="tab" id="setTab-telemetry" data-set="telemetry" data-ic="pulse" aria-controls="set-telemetry">Telemetry</button>
+      <button type="button" role="tab" id="setTab-kestrel" data-set="kestrel" data-ic="tablet" aria-controls="set-kestrel">Kestrel</button>
+    </div>
+    <p class="set-n"><span id="dmCount">—</span> in the archive. Sessions stay here after Star Citizen deletes old logs.</p>
+  </div>
+  <div class="set-r">
+  <section class="set-p" id="set-updates" role="tabpanel" aria-labelledby="setTab-updates" hidden>
+    <h3>Updates</h3>
+  </section>
+  <section class="set-p" id="set-transfer" role="tabpanel" aria-labelledby="setTab-transfer" hidden>
+    <h3>Transfer</h3>
     <div class="datarow three">
       <div class="dcard">
         <div class="dct" data-ic="export">Export backup</div>
@@ -10593,7 +10671,10 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
         <input type="file" id="dmFile" accept=".json,.zip,.csr,application/json,application/zip" multiple style="display:none">
       </div>
     </div>
-    <div class="dsec">Online Data</div>
+    <div class="mb" id="dmMsg" role="status"></div>
+  </section>
+  <section class="set-p" id="set-online" role="tabpanel" aria-labelledby="setTab-online" hidden>
+    <h3>Online Data</h3>
     <div class="onlinebar">
       <div>
         <div class="ol-s">Ship and weapon art, manufacturer logos, your RSI profile and orgs, plus the ship,
@@ -10603,7 +10684,9 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
       </div>
       <button class="mbtn ghost" id="olBtn">Update now</button>
     </div>
-    <div class="dsec">Telemetry</div>
+  </section>
+  <section class="set-p" id="set-telemetry" role="tabpanel" aria-labelledby="setTab-telemetry" hidden>
+    <h3>Telemetry</h3>
     <div class="tlmcard" id="tlmCard">
       <div id="tlmChannels"></div>
       <div class="tlmrow"><span class="tlml">Recorder</span><span id="tlmRec">—</span></div>
@@ -10636,6 +10719,13 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
       <div class="tlmrow"><span id="tlmDisk">—</span>
         <button class="mbtn ghost tlmbtn danger" id="tlmDeleteAll">Delete all recordings</button></div>
       <div class="tlmrow" id="tlmUnmatched" style="display:none"></div>
+      <div class="tlmerr" id="tlmErr"></div>
+      <div class="dmnote">Detail and group changes apply to the next recording.</div>
+    </div>
+  </section>
+  <section class="set-p" id="set-kestrel" role="tabpanel" aria-labelledby="setTab-kestrel" hidden>
+    <h3>Kestrel</h3>
+    <div class="tlmcard" id="kesCard">
       <div class="tlmrow"><label for="tlmPhone">Tablet &amp; phone access</label>
         <input type="checkbox" id="tlmPhone"></div>
       <div class="tlmrow" id="tlmPhoneBox" style="display:none">
@@ -10650,11 +10740,11 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
       <div class="tlmrow"><label for="tlmPowerKeys">Power pips from Kestrel</label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
-      <div class="tlmerr" id="tlmErr"></div>
-      <div class="dmnote">Detail and group changes apply to the next recording.</div>
+      <div class="tlmerr" id="kesErr"></div>
     </div>
-    <div class="mb" id="dmMsg" style="min-height:18px;margin:8px 0 4px"></div>
-    <div class="mactions"><button class="mbtn ghost" id="dmClose">Close</button></div>
+  </section>
+  </div>
+  <button class="mx" id="dmX" type="button" title="Close" aria-label="Close">×</button>
   </div>
 </div>
 
@@ -10666,7 +10756,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
   <div id="kBody"><div class="dmnote">Loading…</div></div>
   <div class="kerr" id="kErr"></div>
   <div class="kacts">
-    <button class="mbtn ghost kbtn" id="kSettings" type="button"><i data-ic="tools"></i>Telemetry settings</button>
+    <button class="mbtn ghost kbtn" id="kSettings" type="button"><i data-ic="tools"></i>Kestrel Settings</button>
     <a class="mbtn ghost kbtn" id="kPc" href="/live" target="_blank" rel="noopener"><i data-ic="display"></i>Open on this PC</a></div>
 </div>
 
@@ -10715,7 +10805,7 @@ img[src*="xparrow-lite.pages.dev"]{object-fit:scale-down!important}
 <script>
 const DATA = /*__DATA__*/;
 // Pins and your main account, saved in CSR's data folder by the app. They survive a new
-// browser, a port change and Backup & Transfer. The standalone file has no app to save
+// browser, a port change and a restored backup. The standalone file has no app to save
 // through and keeps them in this browser.
 const PREFS = null/*__PREFS__*/;
 function prefGet(k, lsKey){
@@ -11599,7 +11689,7 @@ function secFlight(v){
       barsCard('Systems Visited','sessions with location activity there','sysBars')+
       noteFold(
         `Systems come from location names in the log. `+(tlmOn(v) ? `Fuel and distance aren't in the game log. Flight records come from telemetry.`
-          : `Fuel and distance aren't logged. Turn on telemetry in Backup &amp; transfer to record them.`),
+          : `Fuel and distance aren't logged. Turn on telemetry in <a class="clink" onclick="event.preventDefault();setOpen('telemetry')">Settings &gt; Telemetry</a> to record them.`),
         `Stanton, Pyro and Nyx are the only live systems. A session counts for one if any location there shows up. Refuelling is a server-side transaction. The client only logs an error with no amount.`+(tlmOn(v) ? ` Fuel used comes from telemetry. Refuel spend isn't recorded.` : ` Fuel used and refuel spend can't be shown.`)+` Fuel pods bought at a shop count under Economy as purchases.`)
     )+
     group(3,'planet','Where You\u2019ve Been','Jurisdictions, armistice zones and hangar requests from the HUD, plus the places you landed',
@@ -11868,7 +11958,7 @@ function secEconomy(v){
     tlmGroup(3,'credits',tlmWallet(v))+
     noteFold(
       `Spend is real — the log carries the price of every purchase. `+(tlmOn(v) ? `Balance, earnings and sales aren't in the game log. Wallet is from telemetry.`
-        : `Balance, earnings and sales aren't logged. Turn on telemetry in Backup &amp; transfer to record them.`),
+        : `Balance, earnings and sales aren't logged. Turn on telemetry in <a class="clink" onclick="event.preventDefault();setOpen('telemetry')">Settings &gt; Telemetry</a> to record them.`),
       `Purchases are grouped by item category rather than store; the shop codes in the log aren't reliable brand names. Fleet size is your ASOP list read at a terminal, so it includes ships bought with aUEC as well as pledges.`);
   const bought=(v.top_items||[]).map(([n,amt,q])=>({label:n, value:amt, disp:auec(amt)+' · ×'+fmt(q), href:wikiURL(n),
     ak: lart('ship', n) ? 'ship' : 'item'}));
@@ -12029,7 +12119,7 @@ function bpPathHTML(row){
   const body=groups.map(g=>{
     const floor=g.fac?bpFloorOf(g.fac):0, rank=g.fac?bpRankAt(g.fac,floor):'';
     const fh=`<div class="dr-fh"><b>${esc(g.fac||'No faction')}</b>`+
-      (g.fac?`<span title="Rep your matched completions alone would have earned">you: ${rank?esc(rank)+' \u00b7 ':''}${fmt(floor)} rep</span>`:'')+`</div>`;
+      (g.fac?`<span title="Rep from your matched completions since 4.8">you: ${rank?esc(rank)+' \u00b7 ':''}${fmt(floor)} rep</span>`:'')+`</div>`;
     return `<div class="dr-fac">`+fh+g.ps.map(p=>{
       const m=p.m, done=matched[String(p.mi)]||0, stand=m[MIS_F.STAND], ch=bpChance(p.ch);
       const nm=m[MIS_F.URL]?link(m[MIS_F.URL],esc(m[MIS_F.TITLE]),''):`<span>${esc(m[MIS_F.TITLE])}</span>`;
@@ -12150,7 +12240,7 @@ function bpPinnedHTML(){
 }
 function bpFloorsHTML(){
   const rows=(A().career||{}).rep_floor||[];
-  if(!rows.length) return `<div class="empty">No completed contract matched a mission the SC-Wiki lists.</div>`;
+  if(!rows.length) return `<div class="empty">No contract completed since 4.8 matched a mission the SC-Wiki lists.</div>`;
   return `<div class="tline">`+rows.slice(0,14).map(([fac,rep,done,now,nxt,togo])=>
     `<div class="tev"><span class="td">${fmt(rep)} <span class="bph">rep</span></span>`+
     `<span class="tw">${esc(fac)}<span class="bpk">${now?esc(now):'no rank yet'}${nxt?` · ${fmt(togo)} to ${esc(nxt)}`:''}</span></span>`+
@@ -12403,8 +12493,8 @@ function secBlueprints(v){
       `<div id="bpBoard">${BPV.view==='cards'?`<div class="card bxalb" id="bpAlbum">${bpAlbumHTML(catalog, grpCats(G))}</div>`
         :{armour:P.sets+P.arm, comp:P.comp, sw:P.lad, fps:P.fps, gear:P.gear}[G[0]]}</div>`; }
   else if(BPV.page==='standing') body=
-      `<div class="card"><h3>Standing Floors <span class="u">\u2014 rep your matched completions alone would have earned</span></h3>${bpFloorsHTML()}</div>`+
-      noteFold(`A floor, not your standing. The game never writes reputation to the log. Missions CIG has retired, event bonuses and resets are invisible here.`,
+      `<div class="card"><h3>Standing Floors <span class="u">\u2014 rep from your matched completions since 4.8</span></h3>${bpFloorsHTML()}</div>`+
+      noteFold(`A floor, not your standing. The game never writes reputation to the log. Missions CIG has retired and event bonuses are missing. 4.8 wiped all reputation, older contracts don't count.`,
         `Each completed contract in your log is matched to the SC-Wiki\u2019s mission list by its class name and credited with that mission\u2019s reputation. Generated hauling contracts are matched by family. Gates and ladders come from the same data (${esc(String(DATA.missions.version||'').split('-')[0])}). If you know your real rank is higher, the plan is at least that good.`);
   else if(BPV.page==='library') body=listCard+aboutFold;
   else body=`<div class="grid2">`+cardHTML('Received per Month','notifications, not distinct blueprints','bpMonths')+
@@ -13872,7 +13962,7 @@ document.querySelectorAll('#nav a').forEach(a=>{
 (function(){
   const set=(sel,name,after)=>{const el=document.querySelector(sel);
     if(el) el.innerHTML=icon(name)+(after||'');};
-  set('#dataBtn','backup'); set('#refreshBtn','refresh');
+  set('#dataBtn','tools'); set('#refreshBtn','refresh');
   set('#bugBtn','bug',' Report a bug');
 })();
 // jump to a section from an in-content link (e.g. Combat → Legacy Combat)
@@ -14102,8 +14192,7 @@ document.addEventListener('mousedown', e=>{ const pop=$('#kModal');
   if(pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#navKestrel')) $('#kClose').click(); });
 addEventListener('resize', kestrelPlace);
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && $('#kModal').classList.contains('on')) $('#kClose').click(); });
-$('#kSettings').onclick=e=>{ e.preventDefault(); $('#kClose').click(); $('#dataBtn').click();
-  setTimeout(()=>{ const c=$('#tlmCard'); if(c) c.scrollIntoView({block:'center'}); }, 150); };
+$('#kSettings').onclick=()=>{ $('#kClose').click(); setOpen('kestrel'); };
 let SERVED=false;
 // probe the local server; if absent (opened as a plain file), the buttons stay hidden
 fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
@@ -14378,11 +14467,47 @@ $('#olBtn').onclick=()=>{
     CSRTerm.fail('Lost contact with CSR.'); });
 };
 
-// ---- data / backup modal: export + import the session archive ----
-$('#dmX').onclick=()=>modal('dataModal',false);
-$('#dataBtn').onclick=()=>{ $('#dmMsg').textContent=''; olWhen(); modal('dataModal',true); tlmOpen(true); };
-$('#dmClose').onclick=()=>{ modal('dataModal',false); tlmOpen(false); };
-// ---- telemetry card (in the Backup & transfer modal) ----
+// ---- settings window ----
+// setOpen('telemetry') opens one section. Without a name it's Updates while one is waiting,
+// otherwise the section that was open last.
+let setLast='updates', setFrom=null;
+const setTabs=[...document.querySelectorAll('#setTabs button')];
+setTabs.forEach(b=>{ b.insertAdjacentHTML('afterbegin', icon(b.dataset.ic)); b.onclick=()=>setShow(b.dataset.set); });
+function setShow(name){
+  setLast=name;
+  setTabs.forEach(b=>{ const on=b.dataset.set===name; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1;
+    $('#set-'+b.dataset.set).hidden=!on; });
+  $('.set-r').scrollTop=0;
+}
+function setOpen(name){
+  if(!SERVED){ modal('offlineModal',true); return; }
+  const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
+  setFrom=document.activeElement;
+  $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
+  modal('dataModal',true); tlmOpen(true); $('#setTab-'+setLast).focus({preventScroll:true});
+}
+function setClose(){
+  modal('dataModal',false); tlmOpen(false);
+  (setFrom&&setFrom.getClientRects().length?setFrom:$('#dataBtn')).focus({preventScroll:true});
+}
+$('#dataBtn').onclick=()=>setOpen();
+$('#dmX').onclick=setClose;
+$('#setTabs').onkeydown=e=>{
+  const n=setTabs.length, i=setTabs.indexOf(document.activeElement),
+    to={ArrowDown:i+1,ArrowRight:i+1,ArrowUp:i-1,ArrowLeft:i-1,Home:0,End:n-1}[e.key];
+  if(i<0||to==null) return;
+  e.preventDefault(); const b=setTabs[(to+n)%n]; setShow(b.dataset.set); b.focus();
+};
+// Escape closes the top window only, Tab stays inside. Capture: runs before the update dialog closes itself
+document.addEventListener('keydown',e=>{
+  if(!$('#dataModal').classList.contains('on')||document.querySelector('.uback.on,#csrTerm.on')) return;
+  if(e.key==='Escape'){ e.stopPropagation(); setClose(); return; }
+  if(e.key!=='Tab') return;
+  const f=[...document.querySelectorAll('#dataModal :is(button,input,select,a[href])')].filter(x=>x.tabIndex>=0&&!x.disabled&&x.getClientRects().length),
+    i=f.indexOf(document.activeElement);
+  if(i<0||(e.shiftKey?i===0:i===f.length-1)){ e.preventDefault(); f[e.shiftKey&&i>=0?f.length-1:0].focus(); }
+},true);
+// ---- telemetry and Kestrel sections ----
 const TLM_GROUP_LABELS=[['wallet','Wallet'],['vitals','Vitals'],['surroundings','Surroundings'],
   ['you','You'],['events','Events'],['flight','Flight'],['ship','Ship systems'],
   ['weapons','Weapons'],['settings','Settings'],['turret','Turret'],
@@ -14403,7 +14528,7 @@ function tlmRecText(r,chs){
     : 'Telemetry off in the game';
   return 'Game not running';
 }
-function tlmErr(t){ const e=$('#tlmErr'); if(e) e.textContent=t||''; }
+function tlmErr(t){ $('#tlmErr').textContent=$('#kesErr').textContent=t||''; }
 function tlmPost(path,body){
   return fetch(path,{method:'POST',body:JSON.stringify(body||{})}).then(r=>r.json());
 }
@@ -14449,7 +14574,7 @@ function tlmRender(st){
   $('#tlmDetail').value=s.detail||'normal';
   $('#tlmKeep').value=s.keep_days==null?'':String(s.keep_days);
   $('#tlmMax').value=s.max_mb==null?'':String(s.max_mb);
-  const on=new Set(s.groups||[]);
+  const on=new Set(s.groups||[]), had=(document.activeElement.dataset||{}).g;
   $('#tlmGroups').innerHTML=TLM_GROUP_LABELS.map(([k,l])=>
     `<label><input type="checkbox" data-g="${k}"${on.has(k)?' checked':''}>${esc(l)}</label>`).join('');
   $('#tlmGroups').querySelectorAll('input').forEach(i=>{
@@ -14457,6 +14582,7 @@ function tlmRender(st){
       const g=[...$('#tlmGroups').querySelectorAll('input:checked')].map(x=>x.dataset.g);
       tlmSave({groups:g});
     };
+    if(had&&i.dataset.g===had) i.focus({preventScroll:true});      // the list was built anew
   });
   $('#tlmPhone').checked=!!s.phone;
   $('#tlmReadName').checked=!!s.read_name;
@@ -14465,7 +14591,7 @@ function tlmRender(st){
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';
   $('#tlmUrl').textContent=ph.url||'';
-  if(s.phone&&!ph.url) tlmErr(ph.why==='ports'?"Tablet & phone access did not start. Ports 7890-7899 are in use."
+  if(s.phone&&!ph.url) $('#kesErr').textContent=(ph.why==='ports'?"Tablet & phone access did not start. Ports 7890-7899 are in use."
     :ph.why==='config'?"Tablet & phone access did not start. Cannot save the link key to csr_config.json."
     :"Tablet & phone access did not start.");
   tlmLive(st);
@@ -14513,7 +14639,7 @@ function tlmOpen(on){
   tlmLoad();
   tlmTimer=setInterval(()=>{
     if(!$('#dataModal').classList.contains('on')){ clearInterval(tlmTimer); return; }
-    if($('#tlmCard .danger')) return;
+    if($('#dataModal [data-armed]')) return;
     fetch('/api/telemetry/status',{cache:'no-store'}).then(r=>r.json()).then(st=>{
       if(st&&st.settings) tlmLive(st);
     }).catch(()=>{});
@@ -14620,7 +14746,7 @@ $('#bugBtn').onclick=()=>{
     '&body='+encodeURIComponent(body);
 };
 // click backdrop to dismiss any modal
-document.querySelectorAll('.modal-back').forEach(b=>b.onclick=e=>{ if(e.target===b) b.classList.remove('on'); });
+document.querySelectorAll('.modal-back').forEach(b=>b.onclick=e=>{ if(e.target===b){ if(b.id==='dataModal') setClose(); else b.classList.remove('on'); } });
 
 // footer: total logs across channels, or this channel's count when multiple exist
 function updateGen(){
@@ -14659,6 +14785,7 @@ ONBOARD_TEMPLATE = r"""<!DOCTYPE html>
     --cyan:#5bd1e6;--red:#ff5468;
     --font-display:'Chakra Petch','Segoe UI',system-ui,sans-serif;
     --font-mono:'Share Tech Mono',ui-monospace,Consolas,monospace;}
+/*__SCROLL_CSS__*/
   *{box-sizing:border-box}html,body{margin:0}
   body{font-family:var(--font-display);color:var(--txt);min-height:100vh;display:flex;
     align-items:center;justify-content:center;padding:24px;background:
@@ -14759,6 +14886,7 @@ $('#pathIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#usePath').c
 def ONBOARD_HTML():
     return (ONBOARD_TEMPLATE
             .replace("/*__FONTS__*/", sc_names.fetch_google_fonts_embed(cache_file("sc_fonts_embed.css")))
+            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
             .replace("<!--__TERMINAL__-->", TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT))
@@ -14785,7 +14913,7 @@ def catalogue_ages():
 
 def reload_catalogues():
     """Re-pull the ship matrix, the mission index and the crafting catalogue — on the
-    player's say-so (Backup & transfer → Online data → Update now), never at boot: the
+    player's say-so (Settings > Online Data > Update now), never at boot: the
     catalogue needs one API call per blueprint and takes about two minutes."""
     global _bp_rev, _bp_cat_idx, _mis_by_dbg
     cstep("pulling the ship matrix")
@@ -14843,7 +14971,7 @@ def load_resolvers():
         cwarn("crafting catalogue offline — blueprints shown without the missing list")
     ages = catalogue_ages()
     if ages["stale"]:
-        cwarn(f"a catalogue is more than {ages['max_days']} days old — Backup & transfer → Online data → Update now re-pulls them (about two minutes)")
+        cwarn(f"a catalogue is more than {ages['max_days']} days old — Settings > Online Data > Update now re-pulls them (about two minutes)")
     _RESOLVERS_LOADED = True
 
 

@@ -49,7 +49,7 @@ UPDATE_CSS = r"""
 .un-item .uv{font-family:var(--font-mono);font-size:11px;color:var(--dim);white-space:nowrap;margin-left:7px}
 .kAdded{--kc:var(--green)}.kChanged{--kc:var(--cyan)}.kFixed{--kc:var(--amber)}
 .un-h{display:flex;align-items:baseline;gap:9px;font-size:16px;font-weight:600;margin:0;color:var(--txt)}.un-h i{font-style:normal;font-family:var(--font-mono);font-size:12px;color:var(--kc)}
-.uscroll{overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.uscroll{overflow-y:auto}
 .ureport{display:none}.bad .ureport{display:block}.bad .unotes{display:none!important}
 .urow{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}.urow:last-child{border:0}.urow svg{width:22px;height:22px;flex:none;color:var(--c,var(--muted));margin-top:1px}
 .urow small{display:block;font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}.urow b{display:block;font-size:16px;font-weight:600}.urow p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5}
@@ -254,12 +254,12 @@ function row(v){
   en.querySelector('.ue-p i').style.width=pc+'%'; rail.className=m[3]==='gone'?'gone':''; rail.title=m[0]; rail.setAttribute('aria-label',m[0]);
 }
 
-// ---- settings, first in Backup & Transfer
-const dm=document.querySelector('#dataModal .modal'), sec=document.createElement('div'); sec.id='uSet'; let chk='';
-sec.innerHTML=`<div class="dsec">Updates</div><div class="uset"><div class="uset-top"><div><div class="uver"></div><small id="uChk"></small></div><div class="r"><button class="mbtn ghost" id="uNow" type="button">Check Now</button><button class="mbtn go" id="uSee" type="button">See Update</button></div></div>
+// ---- Settings > Updates
+const sec=document.createElement('div'); sec.id='uSet'; let chk='';
+sec.innerHTML=`<div class="uset"><div class="uset-top"><div><div class="uver"></div><small id="uChk"></small></div><div class="r"><button class="mbtn ghost" id="uNow" type="button">Check Now</button><button class="mbtn go" id="uSee" type="button">See Update</button></div></div>
 <div class="uopts" role="radiogroup" aria-label="New versions">${[['ask','Ask First',ICON.bell,'CSR shows new versions. You click Update.'],['auto','Automatic',ICON.refresh,'Installs after you play, with no CSR page open.'],['off','Off',ICON.no,'No checks, no downloads.']].map(o=>`<button class="uopt" type="button" role="radio" data-m="${o[0]}"><b>${o[2]}${o[1]}</b><p>${o[3]}</p></button>`).join('')}</div>
 <div class="ubeta"><div><b>Include Betas</b><p id="uBt"></p></div><button class="usw" type="button" role="switch" aria-label="Include Betas"></button></div></div>`;
-dm.querySelector('.dsec').before(sec);
+document.querySelector('#set-updates').append(sec);
 sec.querySelectorAll('.uopt').forEach(o=>o.onclick=()=>set({mode:o.dataset.m}));
 sec.querySelector('.usw').onclick=()=>set({betas:!up.betas});
 const set=b=>{ chk=''; post('settings',b).then(r=>{ if(!r.ok){ chk='Could not save'; paint(); } }).catch(()=>{}); };

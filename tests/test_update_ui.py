@@ -39,6 +39,46 @@ class PageTests(unittest.TestCase):
         self.assertFalse(sc_stats.local_request_ok("POST", h, 7878))
 
 
+class SettingsTests(unittest.TestCase):
+    """The Settings window: every section has its tab, every control is still there."""
+    PAGE = sc_stats.HTML_TEMPLATE
+    WINDOW = PAGE[PAGE.index('<div class="modal-back" id="dataModal">'):PAGE.index('<div class="kpop" id="kModal"')]
+
+    def section(self, name):
+        return re.search(r'<section class="set-p" id="set-%s".*?</section>' % name, self.WINDOW, re.S)[0]
+
+    def test_a_section_for_every_tab(self):
+        tabs = re.findall(r'data-set="(\w+)"', self.WINDOW)
+        self.assertEqual(tabs, ["updates", "transfer", "online", "telemetry", "kestrel"])
+        self.assertEqual(re.findall(r'<section class="set-p" id="set-(\w+)"', self.WINDOW), tabs)
+
+    def test_controls_are_in_their_section(self):
+        for name, ids in {"transfer": "dmExport dmExportTlm dmLogsBtn dmHint dmPasteToggle dmPastePath dmPasteGo dmImportBtn dmFile dmMsg",
+                          "online": "olWhen olBtn",
+                          "telemetry": "tlmChannels tlmRec tlmRecord tlmDetail tlmKeep tlmMax tlmGroups tlmDisk tlmDeleteAll tlmUnmatched tlmErr",
+                          "kestrel": "tlmPhone tlmPhoneBox tlmQr tlmUrl tlmNewLink tlmReadName tlmPowerKeys kesErr"}.items():
+            part = self.section(name)
+            for i in ids.split():
+                self.assertIn('id="%s"' % i, part)
+                self.assertEqual(self.PAGE.count('id="%s"' % i), 1, i)
+        self.assertIn("querySelector('#set-updates').append", UI.UPDATE_JS)
+
+    def test_links_name_a_section_that_exists(self):
+        links = re.findall(r"setOpen\('(\w+)'\)", self.PAGE)
+        self.assertIn("telemetry", links)
+        self.assertIn("kestrel", links)
+        for name in links:
+            self.assertIn('id="set-%s"' % name, self.WINDOW)
+
+    def test_the_old_name_is_gone(self):
+        self.assertNotRegex(self.PAGE + UI.UPDATE_JS, r"(?i)backup (&amp;|&|and) transfer")
+
+    def test_no_element_switches_the_scrollbar_rule_off(self):
+        css = self.PAGE + UI.UPDATE_CSS
+        self.assertNotRegex(css, r"scrollbar-width:(?!none)")
+        self.assertNotIn("scrollbar-color", css)
+
+
 class LogTests(unittest.TestCase):
     def test_the_old_csr_lets_go_of_the_log(self):
         with tempfile.TemporaryDirectory() as d:

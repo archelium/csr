@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-eight 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-nine 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -87,7 +87,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
   stays on. Added to the Home Screen it runs without Safari's bars.
 - **Telemetry recording.** CSR records the game's telemetry stream while you play: wallet,
   flight, weapons, warnings, on-foot and seat state, survival. Turn on Game Telemetry in
-  the game's options or click **Enable** in Backup & Transfer → Telemetry. CSR reads the
+  the game's options or click **Enable** in **Settings > Telemetry**. CSR reads the
   game's passphrase from your profile. "Game refused the connection" shows when telemetry
   is off in game.
   - Full, Normal or Light detail (about 1.7, 0.4 and 0.1 MB per hour). Keep recordings
@@ -98,7 +98,7 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - **Time on a server, next to playtime.** Hours from joining a server to the next return
   to the menu or quitting.
 - **CSR updates itself.** A notice in the sidebar opens what's new and one Update button. Automatic updates are off by default,
-  a version that doesn't start is undone. Never while you play. **Backup & Transfer > Updates** turns it off.
+  a version that doesn't start is undone. Never while you play. **Settings > Updates** turns it off.
 - **CSR lives in the tray.** No console window. Click the icon for the dashboard,
   right-click for Refresh logs, Start with Windows, Open log, Open data folder and Quit.
   Starting CSR again opens the running one.
@@ -132,6 +132,18 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.29] — 2026-12-27
+
+### Changed
+- **Backup & Transfer is now Settings.** Updates, Transfer, Online Data, Telemetry and Kestrel are listed on the left, no more scrolling.
+  Tablet access, screen reading and power pips moved from Telemetry to Kestrel.
+
+### Fixed
+- **Standing Floors count from 4.8 on.** That patch wiped all reputation, older contracts no longer add to it. Blueprints stay.
+- **Standing Floors were too high** for contracts that list several rep amounts for one faction. CSR added all of them, it counts the lowest now.
+- **Scrollbars in CSR's own look.** Slim and rounded, in dark and light. The gray Windows bar cut through the edge of the settings window.
+- The recorder status and disk use in the telemetry settings didn't update while the window was open.
 
 ## [2.0.0-beta.28] — 2026-12-27
 

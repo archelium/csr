@@ -43,7 +43,7 @@ While it is **building the dashboard**, CSR contacts:
   when a new version or beta is out. GitHub sees your IP address and the name "CSR-update-check".
   Nothing about you is sent.
 - **github.com** / **release-assets.githubusercontent.com** — the new `CSR.exe`, when you click
-  **Update** or have updates on **Automatic**. GitHub counts downloads. **Backup & Transfer >
+  **Update** or have updates on **Automatic**. GitHub counts downloads. **Settings >
   Updates > Off** stops the check and the downloads.
 - **fonts.googleapis.com / fonts.gstatic.com** — the display fonts (fetched once,
   then cached locally; the generated page embeds them and needs no further access).
@@ -91,4 +91,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-27 · CSR v2.0.0-beta.28_
+_Last updated: 2026-12-27 · CSR v2.0.0-beta.29_
