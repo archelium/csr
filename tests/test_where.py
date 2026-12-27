@@ -209,6 +209,34 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(self.r.ground, {"x": 100.0, "y": 200.0, "z": 200.0, "t": 1000.0, "id": "a", "body": "Daymar", "err": s.FINE_KM, "src": "screen"})
         self.assertEqual(self.r.pos["t"], 1000.0)
 
+    def test_position_is_read_between_the_full_looks(self):
+        spots, quick, full = [(100.0 + k / 100, 200.0, 200.0) for k in range(60)], [], []
+
+        def where(eye, near, first):
+            quick.append(self.clock[0])
+            return "text", self.exact(spots[len(quick)], 40), (190, 3)
+
+        def look(eye, strip, near=()):
+            full.append(self.clock[0])
+            return "text", [(45, 3), (45, 3)], None, (1000, 2000), [], self.exact(spots[0], 40)
+        self.r.look_where, self.r.look_pop = where, look
+        end = self.clock[0] + 90
+        while self.clock[0] < end:
+            self.r.step_pop()
+            self.clock[0] += .5
+        late = [t for t in quick if t > 1030]
+        self.assertLessEqual(max(b - a for a, b in zip(late, late[1:])), 4)
+        self.assertLessEqual(len([t for t in full if t > 1030]), 7)     # the rest stays rare: 15 s, then 5 to confirm the count
+        self.assertEqual(self.r.cut, (190, 3))
+
+    def test_a_quick_look_at_a_closed_display_asks_for_a_full_one(self):
+        self.looks = [self.exact((100.0, 200.0, 200.0), 40)]
+        self.r.step_pop()
+        self.r.full, self.r.next = self.clock[0] + 15, 0
+        self.r.look_where = lambda eye, near, first: ("none", None, first)
+        self.r.step_pop()
+        self.assertEqual(self.r.full, 0)
+
     def test_showlocation_after_one_look_at_the_planet(self):
         spot, there = (100.0, 200.0, 200.0), (-250.0, 90.0, -120.0)
         self.r.heard(root_of("Daymar", there, 40), 990.0)
@@ -267,6 +295,28 @@ class ReaderTests(unittest.TestCase):
         self.st["server"] = None
         self.assertFalse(self.r.heard(NYX[0], T0))
         self.assertIsNone(self.r.pos)
+
+
+class QuickLookTests(unittest.TestCase):
+    def test_stops_once_both_lines_agree(self):
+        spot, cuts = (100.0, 200.0, 200.0), []
+        root = tuple(c * 1e6 for c in root_of("Daymar", spot, 40))
+        both = [("Daymar", spot), ("root", root), ("root", root)]
+        replies = [[], both, both, both]
+        keep = s.zones_in, s.text_only
+        s.zones_in, s.text_only = lambda lines: replies.pop(0), lambda raw, w, h, cut: cuts.append(cut) or (1, 1, b"")
+        try:
+            class Eye:
+                def read(self, *a):
+                    return [("Zone: Root Pos: 1km", [0, 0, 1, 1])]
+            what, exact, cut = s.look_where(Eye(), ("Daymar",), None, lambda: (0, 0, 2560, 1440), lambda *a: b"")
+        finally:
+            s.zones_in, s.text_only = keep
+        self.assertEqual((what, exact["body"], cut), ("text", "Daymar", s.WHERE_CUTS[1]))
+        self.assertEqual(len(cuts), 2)                  # both lines of one picture say the same place
+
+    def test_another_window_in_front(self):
+        self.assertEqual(s.look_where(None, (), (190, 3), lambda: None), ("away", None, (190, 3)))
 
 
 class ClipTests(unittest.TestCase):

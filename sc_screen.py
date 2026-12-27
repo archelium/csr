@@ -22,6 +22,8 @@ TITLE_RE = re.compile(r"SERVER\s*QUEUE", re.I)
 NAME_RE = re.compile(r"onnecting\s+to\s+([a-z]{3,20})[ _]{1,2}([a-z]{3,20})(?![a-z_])", re.I)
 GAME_EXE = "starcitizen.exe"
 POP_S = 2.0             # between looks at the corner while you play
+WHERE_S = 2.0           # between looks at the zone lines alone, once the display was read
+WHERE_CUTS = [(190, 3), (180, 2), (200, 3), (180, 3), (190, 2), (210, 3)]   # (brightness, enlargement) of the cleaned pictures
 POP_W, POP_H = .42, .36 # the corner, as parts of the picture
 _N = r"([\dOolI|]{1,4})"
 POP_RE = re.compile(r"shard\W{0,3}" + _N + r"\W{1,4}[a-z]{2,6}\W{0,3}" + _N + r"(?![\w])", re.I)
@@ -545,6 +547,30 @@ class Names:
             pass
 
 
+def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
+    """A quick look at the zone lines alone: ("away" | "none" | "text", exact place (place_in) or None, the picture that
+    read well). Cleaned pictures one after the other, `first` in front, until the planet's and the star system's line agree."""
+    win = window()
+    if win is None:
+        return "away", None, first
+    x, y, w, h = win
+    cw, ch = int(w * POP_W), max(172, int(h * .08)) + 2
+    raw = shot(x + w - cw, y, cw, ch, cw, ch)
+    reads, any_text, good, exact = [], False, None, None
+    for cut in ([first] if first else []) + [c for c in WHERE_CUTS if c != first]:
+        lines = ocr.read(*text_only(raw, cw, ch, cut[0]), cut[1])
+        any_text = any_text or any(re.search(r"zone|pos\W|root", t, re.I) for t, _ in lines)
+        z = zones_in(lines)
+        if not z:
+            continue
+        good = good or cut
+        reads.append(z)
+        exact = place_in(reads, near)
+        if exact["pos"] and (exact["ground"] or not exact["body"]):
+            break
+    return "text" if any_text else "none", exact if exact and (exact["pos"] or exact["ground"]) else None, good or first
+
+
 def game_window_gone(fn):
     """True while the game isn't in front, asked before a text reader is started for the corner."""
     return fn is look_pop and game_window() is None
@@ -554,11 +580,13 @@ class Reader:
     """Watches the log state and reads the popup of every join. on: () -> bool, state: () -> the live log state."""
 
     def __init__(self, on, state, names, say=lambda s: None, ocr=Ocr, look=look, sleep=time.sleep, now=time.time,
-                 look_pop=look_pop, turns=None, near=lambda: ("Nyx I",)):
+                 look_pop=look_pop, turns=None, near=lambda: ("Nyx I",), look_where=look_where):
         self.on, self.state, self.names, self.say = on, state, names, say
         self.ocr, self.look, self.sleep, self.now = ocr, look, sleep, now
         self.done = None            # the lobby exit already handled
         self.look_pop, self.eye, self.next = look_pop, None, 0
+        # position: often and small. The rest hardly changes, a full look at `full`
+        self.look_where, self.full, self.cut = look_where, 0, None
         self.turns, self.near = turns or sc_where.Turns(), near     # near: () -> the bodies the game says you're at
         self.lock = threading.Lock()        # /showlocation comes from another thread
         self.pos, self.poss = None, []      # {"x", "y", "z" in Gm, "t", "err" in km, "src"}, the last reads
@@ -636,12 +664,18 @@ class Reader:
                     self.next = self.now() + 3600
                     return self.rest()
             t, near_by = self.now(), tuple(self.near())
+            if self.up and t < self.full:
+                what, exact, self.cut = self.look_where(self.eye, near_by, self.cut)
+                self.next = self.now() + WHERE_S
+                if exact:
+                    self.exact(t, srv["shard"], exact)
+                elif what != "text":
+                    self.full = 0           # gone, or another window: the full look says so
+                return what
             what, got, pos, mem, *rest = self.look_pop(self.eye, self.strip, near_by)
             exact = rest[1] if len(rest) > 1 else None
             if exact:
-                if exact["pos"] and exact["ground"]:
-                    self.turns.measure(exact["body"], exact["pos"], exact["ground"], t)
-                self.take(t, srv["shard"], "screen", exact["pos"], exact["ground"], exact["body"], exact["err"])
+                self.exact(t, srv["shard"], exact)
                 pos = None
             elif rest and rest[0]:
                 self.grounds = [q for q in self.grounds if self.now() - q[0] < 13] + [
@@ -672,10 +706,17 @@ class Reader:
             self.up = self.up or self.now()
             young = self.now() - self.up < 20
             all_in = pop and got and (not young or self.mem and self.now() - self.mem["t"] < 40)
-            self.next = self.now() + (15 if all_in else .7 if young else 5)
+            self.full = self.now() + (15 if all_in else .7 if young else 5)
+            self.next = min(self.full, self.now() + WHERE_S)
         else:
             self.up = None
         return what
+
+    def exact(self, t, shard, e):
+        """An exact place off the display. Both lines at once also tell how far the planet has turned."""
+        if e["pos"] and e["ground"]:
+            self.turns.measure(e["body"], e["pos"], e["ground"], t)
+        self.take(t, shard, "screen", e["pos"], e["ground"], e["body"], e["err"])
 
     def fits(self, t, shard, ground, body, turned=True):
         """Can one line of the display on its own be right? An 8 read as a 3 is off by km and looks the same in every enlargement."""
