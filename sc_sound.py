@@ -13,9 +13,9 @@ import zlib
 
 RATE = 22050
 PACK = "sc_sounds.bin"
-CUES = ("pull", "sink", "gear", "misl", "misl2", "c_hull", "c_o2", "c_helm", "ready", "arrive", "share", "party", "launch", "w_power",
+CUES = ("pull", "sink", "gear", "misl", "misl2", "c_hull", "c_o2", "c_helm", "shields", "ready", "arrive", "share", "party", "launch", "w_power",
         "w_thrust", "w_hull")
-VERSION = "9"               # new sounds need a new number, the files are kept
+VERSION = "10"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()

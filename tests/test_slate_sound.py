@@ -105,7 +105,8 @@ console.log(JSON.stringify([
  run(rep({mode:'ground',misl:true,ready:true,crit:['o2']},9)), run(rep({mode:'ground',pull:true},2)), run(rep({mode:'off',pull:true},9)),
  run(rep({misl:true,crit:['hull','o2']},80)), run([...rep({misl:true},40),...rep({},30),...rep({misl:true},3),...rep({},120),...rep({misl:true},3)]),
  run([...rep({gear:true},30),...rep({},20),...rep({gear:true},5),...rep({},110),...rep({gear:true,mode:'ground'},3)]),
- run(rep({warn:'w_hull',crit:['hull']},5).concat(rep({crit:['hull']},30))), run(rep({arr:7,ready:true},26)), run(rep({arr:7,mode:'ground'},5))]))"""
+ run(rep({warn:'w_hull',crit:['hull']},5).concat(rep({crit:['hull']},30))), run(rep({arr:7,ready:true},26)), run(rep({arr:7,mode:'ground'},5)),
+ run(rep({misl:true,shields:3,crit:['hull']},90)), run(rep({shields:3,mode:'ground'},5))]))"""
         r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [
@@ -120,7 +121,18 @@ console.log(JSON.stringify([
             [[0, "misl"], [33, "c_hull"], [54, "c_o2"], [76, "misl2"]],
             [[0, "misl"], [33, "misl2"], [70, "misl2"], [193, "misl"]],
             [[0, "gear"], [165, "gear"]],
-            [[0, "w_hull"], [5, "stop"]], [[0, "arrive"], [24, "ready"]], []])
+            [[0, "w_hull"], [5, "stop"]], [[0, "arrive"], [24, "ready"]], [],
+            [[0, "misl"], [33, "c_hull"], [54, "shields"], [79, "misl2"]], []])
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_shields_down_once_and_only_in_a_fight(self):
+        js = "const module={exports:{}};" + sc_slate_snd.SND_MODEL_JS + """
+const run=q=>{const A={};return q.map(([v,f],k)=>sndShields(A,v,f,k*6))};
+console.log(JSON.stringify([run([[100,1],[40,1],[0,1],[0,1],[10,1],[0,1],[25,1],[0,1]]),run([[100,0],[0,0]]),run([[0,1],[0,1]]),run([[100,1],[null,1],[0,1]])]))"""
+        r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        n = None
+        self.assertEqual(json.loads(r.stdout), [[n, n, 12, n, n, n, n, 42], [n, n], [n, n], [n, n, n]])
 
     @unittest.skipUnless(NODE, "node not installed")
     def test_arrival_but_not_a_drop_out(self):
