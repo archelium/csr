@@ -4,10 +4,13 @@
   py -3 tools/slate_dev.py --frame eva --log path/to/Game.log --scan "path/to/logbackups/*.log"
   py -3 tools/slate_dev.py --recording %LOCALAPPDATA%/CSR/telemetry/LIVE/<file>.jsonl.gz [--start 1500] [--speed 4]
 
+With --recording and --log of the same evening the log comes line by line in step with the recording. /seek?t=390 jumps,
+&speed=0 holds, &state=idle closes the game.
 Serves /live, /api/telemetry/live and /api/telemetry/ship like CSR does, with no key,
 plus /slate_audit.js (load it in the page, then auditLive({touch: true})).
 For layout work and the browser audit only. Nothing here ships in the exe."""
 import argparse
+import datetime
 import glob
 import re
 import zlib
@@ -26,6 +29,7 @@ import sc_assets  # noqa: E402
 import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
 import sc_livelog  # noqa: E402
+import sc_off  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_stats  # noqa: E402
 import sc_telemetry as tlm  # noqa: E402
@@ -84,12 +88,39 @@ def recording(path):
     return rows
 
 
+class StepLog:
+    """A Game.log fed up to a moment (unix seconds). Going back starts over."""
+
+    def __init__(self, path, place):
+        self.path, self.place, self.at = path, place, None
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            t, self.lines = 0, []
+            for ln in fh:
+                t = sc_livelog.line_time(ln) or t
+                self.lines.append((t, ln.rstrip("\n")))
+
+    def state(self, now):
+        if self.at is None or now < self.at:
+            self.st, self.i = sc_livelog.LogState(self.place), 0
+        while self.i < len(self.lines) and self.lines[self.i][0] <= now:
+            self.st.feed(self.lines[self.i][1], self.lines[self.i][0])
+            self.i += 1
+        self.at = now
+        return self.st.state()
+
+
+def started(path):
+    """When a recording began, unix seconds."""
+    head = json.loads(zlib.decompressobj(31).decompress(open(path, "rb").read(), 4096).decode("utf-8", "replace").splitlines()[0])
+    return datetime.datetime.fromisoformat(head["started_utc"]).replace(tzinfo=datetime.timezone.utc).timestamp()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fixture", default="takeoff", choices=("takeoff", "landing"))
     ap.add_argument("--port", type=int, default=7895)
     ap.add_argument("--log", default=None, help="a Game.log to tail for the log state")
-    ap.add_argument("--state", default="live", choices=("live", "waiting"))
+    ap.add_argument("--state", default="live", choices=("live", "waiting", "idle"))
     ap.add_argument("--range", default=":", help="frames to loop, python slice a:b (landing -170: is on foot)")
     ap.add_argument("--recording", default=None, help="a CSR recording (.jsonl.gz) to replay instead of a fixture")
     ap.add_argument("--start", type=float, default=0.0, help="recording: start at this many seconds in")
@@ -122,11 +153,12 @@ def main():
     play = {"i": 0, "flat": {}, "ev": []}
     lock = threading.Lock()
     t0 = time.time()
+    seek = {"start": a.start, "t0": t0}
 
     def rec_frame():
         """Apply recording rows up to the play clock; loops at the end."""
         end = rec[-1]["t"] if rec else 0
-        clock = a.start + (time.time() - t0) * a.speed
+        clock = seek["start"] + (time.time() - seek["t0"]) * a.speed
         if end:
             clock = a.start + (clock - a.start) % max(1.0, end - a.start)
         if play["i"] and rec[play["i"] - 1]["t"] > clock:
@@ -137,13 +169,18 @@ def main():
                 play["flat"].pop(k, None)
             play["flat"].update({k: v for k, v in r.items() if k not in ("t", "-", "ev")})
             for e in r.get("ev") or []:
-                play["ev"].append({"t": time.time() - (clock - r["t"]) / a.speed, "type": e})
+                play["ev"].append({"t": time.time() - (clock - r["t"]) / max(a.speed, .01), "type": e})
             play["i"] += 1
         play["ev"] = play["ev"][-50:]
         return unflatten(play["flat"]), list(play["ev"])
     scanned = [sc_stats.scan_log(f) for g in a.scan for f in sorted(glob.glob(g))]
     sc_stats._SURFACE = sc_stats.surface_by_channel(scanned)
-    tail = sc_livelog.LiveTail(lambda: a.log, lambda c: sc_stats.place_name(c)[0]) if a.log else None
+    place = lambda c: sc_stats.place_name(c)[0]
+    step = StepLog(a.log, place) if a.log and rec else None
+    tail = sc_livelog.LiveTail(lambda: a.log, place) if a.log and not rec else None
+    began = started(a.recording) if rec else 0
+    moment = lambda: began + seek["start"] + (time.time() - seek["t0"]) * a.speed if rec else time.time()
+    keeper = sc_off.Keeper(clock=moment)
 
     held = {"name": a.frame}
     afk = {"on": False, "away": 0, "after": 300, "n": 0, "err": "", "ago": None}
@@ -188,7 +225,8 @@ def main():
                 data = live()
                 if tail:
                     tail.poll()
-                data["log"] = sc_livelog.share_ages(tail.state()) if tail else sc_livelog.LogState().state()
+                with lock:
+                    data["log"] = step.state(moment()) if step else sc_livelog.share_ages(tail.state()) if tail else sc_livelog.LogState().state()
                 data["names"] = sc_stats._slate_gun_names(data.get("snapshot"), data["log"]["loadout"].values())
                 data["gear"] = sc_stats._slate_gear(data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))
@@ -201,6 +239,8 @@ def main():
                     with open(a.state_file, encoding="utf-8") as fh:
                         for k, v in json.load(fh).items():
                             data[k] = {**data[k], **v} if isinstance(v, dict) and isinstance(data.get(k), dict) else v
+                if "off" not in data:
+                    data["off"] = keeper.step(data, data["log"])
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
             elif p.path == "/api/telemetry/fast":
                 sc_stats.serve_fast(self, live)
@@ -215,6 +255,13 @@ def main():
             elif p.path in sc_stats.ASSET_PATHS:
                 code, body, ctype, extra = sc_stats.asset_answer(self.path)
                 self._send(code, body, ctype, extra)
+            elif p.path == "/seek":
+                q = urllib.parse.parse_qs(p.query)
+                with lock:
+                    seek.update(start=float(q.get("t", [0])[0]), t0=time.time())
+                    play.update(i=0, flat={}, ev=[])
+                a.state, a.speed = q.get("state", [a.state])[0], float(q.get("speed", [a.speed])[0])
+                self._send(200, json.dumps(seek))
             elif p.path == "/frame":
                 held["name"] = urllib.parse.parse_qs(p.query).get("name", [held["name"]])[0]
                 self._send(200, json.dumps({"frame": held["name"]}))

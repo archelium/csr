@@ -9,6 +9,7 @@ import urllib.parse
 import sc_poi_data
 import sc_slate_k2
 import sc_slate_main
+import sc_slate_off
 import sc_slate_scene
 
 CTYPE = "text/javascript; charset=utf-8"
@@ -43,9 +44,9 @@ def _scene():
 
 
 def _main():
-    m = sc_slate_main
-    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS)
-            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + m.MAIN_JS + "})();\n")
+    m, o = sc_slate_main, sc_slate_off
+    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + o.OFF_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS)
+            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + o.OFF_MODEL_JS + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS) + "})();\n")
 
 
 SCRIPTS = {"/live/scene.js": _scene, "/live/main.js": _main}

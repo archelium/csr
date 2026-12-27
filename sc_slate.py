@@ -1151,14 +1151,14 @@ function threat(){
  app.classList.toggle('incombat',combat);
  app.classList.toggle('gunner',seat==='gunner');
  app.classList.toggle('eva',seat==='eva');
- const place=placeNow()||'', zone=G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
+ const O=window.KOFF||null,place=O?'':placeNow()||'', zone=O?'':G.armistice===true?'ARMISTICE':G.jurisdiction?String(G.jurisdiction).toUpperCase():G.armistice===false?'NO ARMISTICE':'';
  const zt=$('#zoneTxt'); if(zt){zt.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'';zt.className=G.armistice?'zoneA':'zoneU'}
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span id="airMk"></span>${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span id="airMk"></span>${scrHtml()}${bellHtml()}`}
  else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
- else{el.className='threat cut';el.innerHTML=`${vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
+ else{el.className='threat cut';el.innerHTML=`${O?'':vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
  tick();
 }
@@ -2110,16 +2110,19 @@ function fastClose(){if(ES){ES.close();ES=null}FASTM=null}
 document.addEventListener('visibilitychange',()=>document.hidden?fastClose():fastOpen());
 function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.speed);GNOW=f.g;if(f.heading!=null)HDG=f.heading;countHits();
  hud();mainView()}
+/* CSR's word for being off a server. CSR itself gone for ten seconds counts too, with what it said last */
+const CSRL={at:0,off:null,cur:null};
+function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
   const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
-  const wp=$('#waitPanel');if(wp){wp.hidden=MODEL.live;wp.querySelector('b').textContent=MODEL.wait}
+  const wp=$('#waitPanel');if(wp){wp.hidden=MODEL.live||!!MODEL.off;wp.querySelector('b').textContent=MODEL.wait}
   const k=[MODEL.live,seat,shipK,combat,!!SHIPS[shipK],n,(G.contracts||[]).length,(G.kills||[]).length,placeNow(),(SURF||{}).rev,mapView,mapMode].join('|');
   if(k!==LASTK||Date.now()-LASTR>=1000){LASTK=k;LASTR=Date.now();render()}else if(MODEL.live)liveTick()}catch(e){console.error(e);(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push(String(e&&e.stack||e).slice(0,300))}
  setTimeout(poll,wait)}

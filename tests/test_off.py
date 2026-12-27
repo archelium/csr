@@ -200,8 +200,11 @@ class KeeperTests(unittest.TestCase):
         self.assertEqual((off["st"], off["age"], off["last"]["t1"]), ("closed", 600, T0 + 400))
 
     def test_load_range(self):
-        self.assertIsNone(sc_off.typical([[1, 30], [2, 40]]))
-        self.assertEqual(sc_off.typical([[i, 30 + i] for i in range(20)]), [32, 47])
+        self.assertIsNone(sc_off.typical([30, 40]))
+        self.assertEqual(sc_off.typical([30 + i for i in range(20)]), [32, 47])
+        self.k.seed([{"loads": [["menu", 3.0], ["Nyx", 40.0]]}, {}, {"loads": [["Stanton", 50.0], ["Pyro", 60.0], ["Arena Commander", 9.0]]}],
+                    ("Stanton", "Pyro", "Nyx"))
+        self.assertEqual(self.k.step(live("FRONT_END"), log(menu(5)).state())["load"], [40, 60])
 
     def test_a_broken_file_is_no_problem(self):
         for txt in ("", "[]", '{"last": 5, "loads": {}}', '{"last": {"t0": 1}, "loads": [3, [1, 2]]}'):

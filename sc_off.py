@@ -9,7 +9,7 @@ FILE = "slate_last_session.json"
 GAP_S = 15              # no data for that long before the page says so
 LOST_S = 300            # how long a lost connection stays the headline
 SAVE_S = 30
-MIN_LOADS = 3
+MIN_LOADS, MAX_LOADS = 3, 40
 CAUSES = {"30000": "Timed Out", "30028": "Inactivity", "30024": "Server Not Responding", "30013": "Server Error",
           "30015": "Signed In Elsewhere", "41045": "Timed Out", "41058": "Player Query", "41070": "Timed Out",
           "64004": "Location Not Found", "64008": "Location Not Found", "64010": "Location Not Found",
@@ -61,9 +61,9 @@ def place_of(snap):
     return {"n": path[-1]["display_name"], "sys": top.lower() or None}
 
 
-def typical(loads):
+def typical(secs):
     """[low, high] seconds of a join: the middle 80 % of the known ones."""
-    v = sorted(s for _, s in loads)
+    v = sorted(secs)
     if len(v) < MIN_LOADS:
         return None
     cut = len(v) // 10
@@ -76,7 +76,12 @@ class Keeper:
     def __init__(self, path=lambda: None, clock=time.time):
         self.path, self.clock = path, clock
         self.st, self.since, self.gap = None, None, None        # what is shown, since when, first poll without data
+        self.older = []         # joins from the logs CSR scanned, seconds
         self.d, self.loaded, self.saved, self.kept = {"last": None, "loads": []}, False, 0, None
+
+    def seed(self, sessions, dests):
+        """The joins of earlier sessions, oldest first."""
+        self.older = [s for x in sessions for d, s in x.get("loads") or [] if d in dests][-MAX_LOADS:]
 
     def _load(self):
         self.loaded = True
@@ -108,7 +113,7 @@ class Keeper:
         v, old = play.get("visit"), self.d["last"] or {}
         for x in play.get("loads") or []:
             if x not in self.d["loads"]:
-                self.d["loads"] = (self.d["loads"] + [x])[-40:]
+                self.d["loads"] = (self.d["loads"] + [x])[-MAX_LOADS:]
         if not v or not v.get("t0"):
             return
         same = old.get("t0") == v["t0"]
@@ -160,7 +165,7 @@ class Keeper:
                         cause=self.cause(last.get("code")))
         return {"st": st, "age": round(max(0, now - (at or self.since)), 1), "cause": self.cause(end.get("code")) if st == "lost" else None,
                 "failed": bool(st == "lost" and end.get("join")), "reason": (tlm or {}).get("reason") or None,
-                "shard": shard, "name": (names or {}).get(shard), "last": last, "load": typical(self.d["loads"])}
+                "shard": shard, "name": (names or {}).get(shard), "last": last, "load": typical((self.older + [s for _, s in self.d["loads"]])[-MAX_LOADS:])}
 
     @staticmethod
     def cause(code):
