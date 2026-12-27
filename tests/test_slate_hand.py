@@ -66,9 +66,18 @@ class PackTests(unittest.TestCase):
             bones = {y >> 12 for y in m["v"][1::3]}
             self.assertTrue({2, 3} <= bones, (c, bones))
 
-    def test_spec_ships_the_file(self):
+    def test_every_model_can_be_downloaded(self):
+        """The mesh files aren't in the exe. Its list must know every piece they hold."""
+        import json
         with open(os.path.join(ROOT, "csr.spec"), encoding="utf-8") as fh:
-            self.assertIn(M.HAND_FILE, fh.read())
+            spec = fh.read()
+        with open(os.path.join(ROOT, "sc_assets.json"), encoding="utf-8") as fh:
+            known = json.load(fh)["items"]["mesh"]
+        self.assertIn("sc_assets.json", spec)
+        self.assertIn(M.FIGURE_FILE, spec)
+        for name in (M.FILE, M.ARMOR_FILE, M.HAND_FILE, M.COMPONENT_FILE):
+            self.assertNotIn(name, spec)
+            self.assertEqual(set(M.read_index(os.path.join(ROOT, name))[0]) - set(known), set(), name)
 
 
 @unittest.skipUnless(NODE, "node not installed")
