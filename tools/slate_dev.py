@@ -25,6 +25,7 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+import body_dev  # noqa: E402
 import sc_assets  # noqa: E402
 import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
@@ -137,6 +138,7 @@ def main():
     ap.add_argument("--send-to-game", action="store_true",
                     help="deck keys go to the running game through CSR's allowlist; default answers OK and sends nothing")
     ap.add_argument("--packs", default=None, help="folder with the model packs of sc_assets.json. Without it they come from the release")
+    ap.add_argument("--bodies", default=None, help="folder with the surface pictures of build_planet_maps.py, see body_dev.py")
     ap.add_argument("--offline", action="store_true", help="models can't be downloaded: 503, the outline stays")
     ap.add_argument("--state-file", default=None, help="JSON merged over every live answer, e.g. {\"log\": {...}}")
     a = ap.parse_args()
@@ -147,6 +149,8 @@ def main():
                 fh.seek(first)
                 return fh.read(size)
         store._range = local
+    if a.bodies:
+        body_dev.add(store, a.bodies)
     lo, hi = (int(x) if x else None for x in a.range.split(":"))
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
     rec = recording(a.recording) if a.recording else None

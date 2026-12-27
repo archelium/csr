@@ -153,6 +153,8 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   Set a place where the game gives none, add your own, change the order. After the game the last known plan stays.
 - **Places.** 4,449 places in Stanton, Pyro and Nyx. Search, filter by body and type, a globe to turn and zoom, distances
   from any place, how often you were there.
+- **Planet Surfaces.** The globes in CSR and Kestrel show the real surface of 26 planets and moons, from the game's height and climate
+  maps. ArcCorp, Crusader and Pyro V stay plain. Downloaded when needed.
 - **Reputation.** Every faction with your standing, what each standing opens, the contracts that pay most. Enter your
   real rep and CSR counts from there.
 - **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
