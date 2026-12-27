@@ -54,7 +54,8 @@ STEEL_CSS = r"""
 html,body{font-family:var(--ff);background:#050607!important}
 /* logo and top bar above, pages left (below when upright), the page in the rest */
 #app,#app.phone,#app.portrait,#app.portrait.feedpage,#app.feedpage{display:grid;gap:5px!important;padding:4px!important;background:#050607!important;border-radius:0!important;box-shadow:none!important;border:0!important;box-sizing:border-box}
-#app:not(.phone){margin:var(--sat,env(safe-area-inset-top,0px)) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);grid-template-columns:62px minmax(0,1fr)!important;grid-template-rows:42px minmax(0,1fr)!important}
+/* down to the edge on tablets: the home bar lies over the page, its strip stays black otherwise */
+#app:not(.phone){margin:var(--sat,env(safe-area-inset-top,0px)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);grid-template-columns:62px minmax(0,1fr)!important;grid-template-rows:42px minmax(0,1fr)!important}
 #app.portrait:not(.phone){grid-template-columns:minmax(0,1fr)!important;grid-template-rows:42px minmax(0,1fr) 51px!important}#app.wide:not(.phone){grid-template-rows:38px minmax(0,1fr)!important}
 #app.phone{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:38px minmax(0,1fr) 52px!important}
 #app .threat,#app .threat.hot{display:flex;align-items:center;grid-column:1/-1!important;grid-row:1!important;height:auto!important;margin:0!important;padding:0 7px 0 186px!important;gap:12px;font-size:13px!important;letter-spacing:0!important;color:var(--dim)!important;background:var(--steel)!important;border:0!important;border-radius:7px!important;box-shadow:var(--edge)!important;overflow:hidden}

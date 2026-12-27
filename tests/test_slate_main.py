@@ -160,6 +160,14 @@ console.log(JSON.stringify([[gunsOut(true,{powerplants:true,weapons:true}),gunsO
         self.assertEqual(small.count("Z_S3"), 1)
         self.assertEqual(self.plan(ship, [["TOOL", "9", False], ["BIG_S6", "8", False]]), ["T_S4", "T_S4", "P_S4", "P_S4"])
 
+    def test_tablets_fill_the_screen_to_the_bottom(self):
+        """2026-12-27: an empty strip as high as the iPad's home bar, back after beta.20."""
+        import sc_slate_steel
+        css = open(sc_slate_steel.__file__, encoding="utf-8").read()
+        rules = re.findall(r"#app:not\(\.phone\)\{margin:([^;]*);", css)
+        self.assertEqual(len(rules), 1)
+        self.assertNotIn("inset-bottom", rules[0])
+
     def test_the_display_reminder(self):
         src = re.search(r"function dispHint\(.*?\n", M.MAIN_JS).group(0)
         code = "const ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('r_displayinfo 4');" \
