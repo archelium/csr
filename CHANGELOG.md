@@ -32,6 +32,9 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   - **Power pips (beta).** Bars and presets for weapons, thrusters and shields, sent with your own
     power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
+  - **Off a server** MAIN shows where the game is: Game Closed, No Telemetry, Main Menu, Joining or Connection Lost with
+    its cause. With the system map, your last session, last ship and last contract. While joining it shows the new
+    server's name, region, server FPS, ping and load time. Three seconds after you spawn the normal page is back.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.
   - **Anti-AFK,** off by default. Opens mobiGlas after 5 minutes away.
   - **Tablets, phones and the Xeneon Edge** each get a layout of their own.
