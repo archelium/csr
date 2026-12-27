@@ -677,12 +677,12 @@ class Reader:
             self.up = None
         return what
 
-    def fits(self, t, shard, ground, body):
-        """Can the planet's line on its own be right? An 8 read as a 3 is off by km and looks the same in every enlargement."""
+    def fits(self, t, shard, ground, body, turned=True):
+        """Can one line of the display on its own be right? An 8 read as a 3 is off by km and looks the same in every enlargement."""
         if math.hypot(*ground) < sc_where.BODIES[body]["r"] - DEEP_KM:
             return False
         old = self.sure
-        if not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < SURE_S:
+        if not turned or not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < SURE_S:
             return True
         return math.dist(ground, old["at"]) < .3 + FAST_KMS * (t - old["t"])
 
@@ -691,9 +691,13 @@ class Reader:
         with self.lock:
             if any(q and q["id"] == shard and q["t"] > t for q in (self.pos if pos else None, self.ground)):
                 return                              # a /showlocation came in while this picture was read
-            if ground and not pos and not self.fits(t, shard, ground, body):
-                self.say("position: %s on %s can't be right, left out" % ([round(v, 1) for v in ground], body))
-                return
+            both = src != "screen" or pos and ground        # /showlocation, or two lines of the display that agree
+            if not both and body:
+                spot = ground or self.turns.ground(body, pos, t)
+                far = spot or sc_where.from_centre(body, pos)       # its turn isn't known yet: the height still tells
+                if not self.fits(t, shard, far, body, bool(spot)):
+                    self.say("position: %s on %s can't be right, left out" % ([round(v, 1) for v in far], body))
+                    return
             if pos:
                 self.pos = dict(zip("xyz", pos), t=t, id=shard, err=err, src=src)
                 if not ground and body:
@@ -703,7 +707,7 @@ class Reader:
                     self.ground = None              # you left
             if ground:
                 self.ground = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
-                if pos:
+                if both:
                     self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body}
 
     def heard(self, pos, t):

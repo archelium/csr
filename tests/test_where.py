@@ -235,6 +235,20 @@ class ReaderTests(unittest.TestCase):
         self.r.take(1001.0, "a", "screen", None, good, "Nyx I", s.FINE_KM)
         self.assertEqual(self.r.ground["y"], good[1])
 
+    def test_a_misread_star_line_is_left_out(self):
+        """2026-12-27 on foot at Pheobe: 22 km under the ground, the ship 45 km away on Kestrel."""
+        bad, t = (6.4688085988, -3.7948312347, -0.0007149267), 1798358638.097
+        self.r.heard((6.468736170383144, -3.794779914383615, -0.000715008442411), t - 54)
+        good = dict(self.r.ground)
+        self.assertLess(math.hypot(*self.turns.ground("Nyx I", bad, t)), 980)
+        self.r.take(t, "a", "screen", bad, None, "Nyx I", s.FINE_KM)
+        self.assertEqual((self.r.ground, self.r.pos["src"]), (good, "showlocation"))
+
+    def test_a_lone_star_line_does_not_vouch_for_the_next(self):
+        self.r.heard(NYX[0], T0)
+        self.r.take(T0 + 100, "a", "screen", NYX[0], None, "Nyx I", s.FINE_KM)
+        self.assertEqual(self.r.sure["t"], T0)
+
     def test_a_jump_away_from_a_sure_spot_is_left_out(self):
         spot, off = (100.0, 200.0, 200.0), (105.0, 200.0, 200.0)
         self.looks = [self.exact(spot, 40)]
