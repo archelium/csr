@@ -277,6 +277,25 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(self.js("return [m3Sides({F:1,B:2,L:3,R:4}),m3Sides({S:7}),m3Sides({F:null,B:null,L:null,R:null})]"),
                          [[1, 4, 2, 3], [7, 7, 7, 7], [None] * 4])
 
+    # local tops of the line above .6, one per beat
+    BEATS = "const tops=O=>O.filter((q,i)=>i&&i<O.length-1&&q[1]>.6&&q[1]>=O[i-1][1]&&q[1]>O[i+1][1]);"
+
+    def test_a_new_heart_rate_leaves_the_drawn_beats_alone(self):
+        """2026-12-27: the game sends 58.9, 60.1, 59.5 ... about once a second and the whole line jumped with each."""
+        got = self.js(self.BEATS + """const E={t:0,s:[]},R=[58.9,60.1,59.5,60.2,59.6,61,59.8,120,60];let was=null,worst=0,n=0;
+            for(let k=0;k<30*18;k++){ecgStep(E,1/30,R[Math.floor(k/30)%9]);if(k<150)continue;const T=tops(ecgLine(E,300)).map(q=>q[0]);
+              if(was)for(const x of T){if(x>290||x<5)continue;const d=Math.min(...was.map(y=>Math.abs(y-2.5-x)));worst=Math.max(worst,d);n++}was=T}
+            return [worst,n]""")
+        self.assertLess(got[0], .7)                 # it only scrolls, 2.5 px a picture
+        self.assertGreater(got[1], 1000)
+
+    def test_every_spike_keeps_its_height(self):
+        for bpm in (60, 110, 180):
+            low, n = self.js(self.BEATS + "const E={t:0,s:[]};let low=9,n=0;for(let k=0;k<300;k++){ecgStep(E,.0337,%d);if(k<150)continue;"
+                             "for(const q of tops(ecgLine(E,260))){low=Math.min(low,q[1]);n++}}return [low,n]" % bpm)
+            self.assertGreater(low, .9, bpm)
+            self.assertGreater(n, 400)
+
     def test_gear_states_of_the_recordings(self):
         self.assertEqual(self.js("return ['DEPLOYED','DEPLOYING','RETRACTING','RETRACTED',null].map(m3Out)"), [1, 1, 0, 0, None])
 
