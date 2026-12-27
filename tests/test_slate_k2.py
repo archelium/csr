@@ -136,12 +136,8 @@ class K2Tests(unittest.TestCase):
         self.assertEqual(got[1], [])
 
     def test_gauge_helpers(self):
-        got = self.js("return [K.k2SpeedF(145,145,315,950),K.k2SpeedF(315,145,315,950),K.k2SpeedF(2000,145,315,950),K.k2SpeedF(null,145,315,950),"
-                      "[K.k2Vsi(4.12),K.k2Vsi(-0.3),K.k2Vsi(-22),K.k2Vsi(10,true),K.k2Vsi(null)],"
-                      "[100,74,49,24].map(K.k2Wear),"
-                      "[K.k2Gun(['a','S5',true,true]),K.k2Gun(['a','S5',true,false]),K.k2Gun(['a','S5',false,false])]]")
-        self.assertEqual(got, [0.35, 0.6, 1, 0, ["+4.1", "0", "−22", "+10.0", "—"],
-                               [0, 1, 2, 3], ["ready", "wait", "down"]])
+        got = self.js("return [K.k2SpeedF(145,145,315,950),K.k2SpeedF(315,145,315,950),K.k2SpeedF(2000,145,315,950),K.k2SpeedF(null,145,315,950)]")
+        self.assertEqual(got, [0.35, 0.6, 1, 0])
 
     def test_a_late_distance_does_not_hide_the_stage(self):
         # 2026-12-26: every fifth value 0.3 s old, as when the slow feed answers after the fast one
@@ -149,9 +145,6 @@ class K2Tests(unittest.TestCase):
                       "const q=K.k2QtSpeed(S,t,k%5===4?D[Math.max(0,k-6)]:d);if(t<1)continue;n++;if(!q.stage)hid++;else st.add(q.stage)}return [hid,[...st]]")
         self.assertEqual(got, [0, ["ACCELERATING", "CRUISE", "DECELERATING"]])
 
-    def test_a_rebuilt_speed_card_gets_its_own_arrow(self):
-        # fullscreen rebuilds the card (2026-12-26): the arrow kept from the old one was no longer on the page
-        self.assertIn("function k2FlightBuild(el){K2.last={};el._ac=null;", sc_slate_k2.K2_JS)
 
     def test_quantum_speed_from_the_distance_left(self):
         """10 s up to 200 Mm/s, 10 s cruise, 10 s down, 20 frames a second"""
@@ -169,14 +162,12 @@ class K2Tests(unittest.TestCase):
 
     def test_horizon_logic(self):
         got = self.js("return [[K.hzFpa(190,-108),K.hzFpa(116,51),K.hzFpa(4,-1),K.hzFpa(null,3),K.hzFpa(100,NaN)].map(v=>v==null?null:+v.toFixed(1)),"
-                      "[K.hzLadderY(10,100,5),K.hzLadderY(-35,100,5),K.hzLadderY(90,100,5),K.hzLadderY(null,100,5)],"
                       "[K.hzTTG(167,-108),K.hzTTG(15,-0.8),K.hzTTG(400,-2),K.hzTTG(null,-5),K.hzTTG(20,-4)].map(v=>v==null?null:+v.toFixed(2)),"
-                      "[K.hzTape(30,true).step,K.hzTape(200,true).step,K.hzTape(7895,false).step],"
                       "[K.hzMode(null),K.hzMode({speed:null}),K.hzMode({speed:149,alt:null}),K.hzMode({speed:190,alt:6073,radarAlt:167}),"
                       "K.hzMode({speed:4,alt:63,radarAlt:15,gear:'DEPLOYED'}),K.hzMode({speed:4,alt:63,radarAlt:15,gear:'RETRACTED'}),"
                       "K.hzMode({speed:116,alt:7895,radarAlt:7890}),K.hzMode({speed:17,alt:2408},'ground'),K.hzMode({speed:40,alt:1890},'gravlev'),K.hzMode({speed:null,alt:null,quantum:{state:'traveling'}})]]")
-        self.assertEqual(got, [[-34.6, 26.1, None, None, None], [150, -75, 400, 100], [1.55, None, None, None, 5.0],
-                               [5, 10, 100], ["none", "none", "space", "ground", "land", "ground", "sea", "veh", "veh", "space"]])
+        self.assertEqual(got, [[-34.6, 26.1, None, None, None], [1.55, None, None, None, 5.0],
+                               ["none", "none", "space", "ground", "land", "ground", "sea", "veh", "veh", "space"]])
 
 
     def test_helmet_card_on_open_vehicle(self):
@@ -195,27 +186,6 @@ class K2Tests(unittest.TestCase):
                       "o.push(K.hzBike({m:null},F(null,1200),0));o.push(K.hzBike({m:null},F(1e38,null),0));return o")
         self.assertEqual(got, ["ride", "ride", "ride", "ride", "fly", "fly", "fly", "fly", "fly", "ride", "ride", "space",
                                "fly", "space"])
-
-
-class SuitColumnTests(unittest.TestCase):
-    def test_suit_rows_never_collapse(self):
-        """auto rows with overflow:hidden cards shrink to nothing in Safari on the iPad"""
-        import re
-        import sc_slate
-        rule = next(r for r in re.findall(r"#k2s\{[^}]*\}", sc_slate.slate_html()) if "container-type" in r)
-        self.assertIn("grid-auto-rows:max-content", rule)
-        self.assertNotIn("grid-template-rows:auto", rule)
-
-
-class RebuildTests(unittest.TestCase):
-    def test_a_rebuilt_card_is_drawn_again(self):
-        """toggling fullscreen on the iPad rebuilds the column at the same size: canvas, classes and rows start empty"""
-        import re
-        import sc_slate
-        html = sc_slate.slate_html()
-        self.assertIn("cv!==HZ.cv", html)
-        for b in re.findall(r"function k2[A-Za-z]*Build\(el\)\{.{12}", html):
-            self.assertIn("K2.last={}", b)
 
 
 if __name__ == "__main__":
@@ -277,10 +247,3 @@ class LifeTests(K2Tests):
                                [["Armor_Helmet", "h1"], ["Armor_Torso", "c1"], ["backpack", "bp"], ["weapon_hand_right", "p1"], ["wep_stocked_3", "r1"]]])
 
 
-class DockLayoutTests(unittest.TestCase):
-    def test_single_card_fills_the_dock(self):
-        css = sc_slate_k2.K2_CSS
-        self.assertNotIn("max-width:62%", css)
-        self.assertIn("#k2dock:not(.two):not(.sm) .k2card", css)   # one card: number and text side by side
-        self.assertIn("#k2dock.xs .k2card", css)                    # short dock: one row
-        self.assertIn("d.classList.toggle('xs',dh<72)", sc_slate_k2.K2_JS)

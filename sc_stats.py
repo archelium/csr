@@ -60,6 +60,7 @@ import sc_plan
 import sc_qr
 import sc_keys
 import sc_livelog
+import sc_live_files
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -831,7 +832,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             self._send(200, sc_slate_icon.ICON, "image/png")
             return
         if path not in ("/live", "/api/telemetry/live", "/api/telemetry/fast", "/api/telemetry/ship",
-                        "/api/telemetry/sound", *ASSET_PATHS):
+                        "/api/telemetry/sound", *ASSET_PATHS, *sc_live_files.SOURCES):
             self._send(404, "Not found.", "text/plain; charset=utf-8")
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -843,6 +844,9 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                       f"HttpOnly; SameSite=Strict")
             self._send(200, LIVE_HTML(), "text/html; charset=utf-8",
                        extra={"Set-Cookie": cookie})
+            return
+        if path in sc_live_files.SOURCES:
+            self._send(*sc_live_files.serve(self.path))
             return
         if path == "/api/telemetry/sound":
             blob = sc_sound.cue_bytes(urllib.parse.parse_qs(parts.query).get("c", [None])[0], app_dir())
@@ -13861,6 +13865,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
+            elif p in sc_live_files.SOURCES:
+                self._send(*sc_live_files.serve(self.path))
             elif p == "/api/telemetry/sound":
                 blob = sc_sound.cue_bytes(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).get("c", [None])[0], app_dir())
                 self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")

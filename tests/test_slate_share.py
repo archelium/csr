@@ -147,7 +147,7 @@ class ViewTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_in_the_page(self):
         html = sc_slate.slate_html()
-        for s in ("function shareTick", "#k2share{", "function shareView"):
+        for s in ("function shareTick", "#k2shc", "function shareView"):
             self.assertIn(s, html)
 
 

@@ -107,7 +107,7 @@ class VitalsTests(unittest.TestCase):
     def test_air_text(self):
         got = self.js("[V.airText('ok',true),V.airText('none',false),V.airText('vent',false,'0.42 atm'),"
                       "V.airText('none',false,'',true),V.airText('none',true,'',false)]")
-        self.assertEqual(got, [["CABIN AIR", "breathable"], ["NO AIR", ""], ["VENTING", "0.42 atm ↓"],
+        self.assertEqual(got, [["CABIN AIR", "OK"], ["NO AIR", ""], ["VENTING", "0.42 atm ↓"],
                                ["NO AIR", "HELMET ON"], ["NO CABIN AIR", "HELMET REQUIRED"]])
 
 
@@ -126,7 +126,7 @@ class VitalsTests(unittest.TestCase):
 class VitalsPageTests(unittest.TestCase):
     def test_slots_in_page(self):
         html = sc_slate.slate_html()
-        for k in ("mkAir", "mkCab", "mkHr", "hrPill", "airband", "prefers-reduced-motion"):
+        for k in ("airMk", "hrPill", "airband", "prefers-reduced-motion"):
             self.assertIn(k, html, k)
 
 

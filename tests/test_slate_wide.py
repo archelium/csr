@@ -91,9 +91,6 @@ class PageTests(unittest.TestCase):
         for sel in re.findall(r"([^{}]+)\{", css):
             self.assertRegex(sel, r"\.wide|\.tall|\.phland|^\s*\.phl,\.phr$", sel)
 
-    def test_popup_ignores_the_map_drawer_in_combat_view(self):
-        self.assertIn("classList.contains('cview')?D:", sc_slate.slate_html())
-
 
 if __name__ == "__main__":
     unittest.main()

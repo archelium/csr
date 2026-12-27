@@ -133,7 +133,7 @@ class SurfTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_in_the_page(self):
         h = sc_slate.slate_html()
-        self.assertEqual(h.count('data-z="surf" hidden'), 2)
+        self.assertEqual(h.count('data-z="surf" hidden'), 1)     # NAV. MAIN has its own keys (sc_slate_main)
         self.assertEqual(h.count("function drawSurface("), 1)
         self.assertEqual(h.count("function surfOK("), 1)
         self.assertIn("surfBody(mapView)===localAnchor?'surf':'loc'", h)

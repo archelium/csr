@@ -178,7 +178,8 @@ class PageTests(unittest.TestCase):
         self.assertIn("'sv'", self.html)
 
     def test_phone_clones_surface(self):
-        self.assertIn("surf:'#mapSurf'", self.html)
+        import sc_slate_main      # without WebGL MAIN shows NAV's own maps
+        self.assertIn("surf:'#mapSurf'", sc_slate_main.MAIN_JS)
 
 
 @unittest.skipUnless(shutil.which("node"), "node not installed")

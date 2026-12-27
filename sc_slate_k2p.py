@@ -38,15 +38,7 @@ function netRegion(shard) {
   const m = /^[a-z]+_([a-z]+\d+)[a-z]?_/.exec(shard || '');
   return m ? NET_REGION[m[1]] || m[1].toUpperCase() : null;
 }
-/* PING always starts the second row, under NAV / SCM. lead: cells before the list (NAV / SCM 1, SET MODE 2). The columns as deckRender lays them out */
-function pingFirst(list, lead, up) {
-  const i = list.findIndex(b => b.id === 'ping'), n = lead + list.length, cols = n < 12 ? Math.ceil(n / 2) : up ? 4 : 6, at = cols - lead;
-  if (i < 0 || at < 0 || at >= list.length) return list;
-  const l = list.filter((_, k) => k !== i);
-  l.splice(at, 0, list[i]);
-  return l;
-}
-if (typeof module !== 'undefined') module.exports = {pingFirst, netRegion, pgCold, pgHold, pgSend, pgPath};
+if (typeof module !== 'undefined') module.exports = {netRegion, pgCold, pgHold, pgSend, pgPath};
 """
 
 K2P_CSS = r"""
@@ -77,8 +69,6 @@ K2P_CSS = r"""
 #k2pg .k[disabled]{opacity:.35}
 #k2pg .k.cov{background:repeating-linear-gradient(-45deg,#3a2e0a 0 7px,#1c1606 7px 14px);border-color:#b8902a;color:#ffd27a}
 #k2pg .k.open{background:#ff2d43;border-color:#ff2d43;color:#fff}
-#k2pg .k.p-sent{border-color:#ffb347;color:#ffb347}
-#k2pg .k.p-err,#k2pg .k.p-none{border-color:#ff5468;color:#ff8a94}
 #k2pg .k.fr{height:60px;font-size:15px;letter-spacing:.16em}
 #k2pg .k.fr small{font-size:10px}
 #k2pg .k.fr.g{border-color:#5be69a;color:#5be69a;background:rgba(91,230,154,.08)}
@@ -94,37 +84,11 @@ K2P_CSS = r"""
 #k2pg.m .tg{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 #k2pg.m .t.r{grid-template-columns:minmax(0,1fr) 150px}
 #k2pg.m .pc{overflow:visible}
-#phmain .phlights.pga{cursor:pointer;position:relative;padding-right:14px}
-#phmain .phlights.pga::after{content:'›';position:absolute;right:2px;top:50%;transform:translateY(-50%);color:var(--c)}
 #k2pg .nd{font-size:12px;letter-spacing:.12em;color:var(--dim)}
-#deck [data-op="GUNS"]{position:relative}
-#deck .pgh{position:absolute;right:8px;top:5px;font-style:normal;color:var(--c)}
-#deck .seg.hold::after{content:'';position:absolute;left:0;bottom:0;height:3px;background:var(--c);animation:k2ph .4s linear forwards}
 @keyframes k2ph{from{width:0}to{width:100%}}
-#app #deck .btn.fr{color:#5be69a!important;box-shadow:inset 0 0 0 1px #2fa77a,inset 0 -2px 0 rgba(0,0,0,.35)!important}
 .btn[data-id="fr"]>*{transform:translateY(-5px)}
-#k2f .k2s.pga{cursor:pointer}
-#k2f .k2s.pga>.lb::after{content:'›';position:absolute;right:7px;top:6px;color:var(--c)}
-#k2f .hzjump{position:absolute;z-index:3;border-radius:50%;border:2px solid #b9a8ff;background:radial-gradient(circle at 50% 42%,#2f8f62,#0d3a30 48%,#1c1440 100%);color:#fff;font:inherit;font-weight:700;align-items:center;justify-content:center;box-shadow:0 0 22px rgba(157,140,255,.55),inset 0 0 18px rgba(157,140,255,.45);cursor:pointer;padding:0}
-/* the label is centred on its own. SENT and NO EFFECT sit below it and don't move it */
-#k2f .hzjump .jt{display:block;text-align:center;font-size:25px;line-height:25px;letter-spacing:.14em;margin-right:-.14em;text-shadow:0 0 10px rgba(91,230,154,.8)}
-#k2f .hzjump .jt small{display:block;font-size:12px;line-height:15px;letter-spacing:.14em;color:#d6ccff;text-shadow:none}
-#k2f .hzjump .js{position:absolute;left:0;right:0;bottom:17%;text-align:center;font-size:10px;line-height:12px;letter-spacing:.1em}
-#k2f .hzjump.p-sent .js{color:#ffd9a0}
-#k2f .hzjump.p-none,#k2f .hzjump.p-err{border-color:#ff5468;color:#ffc2ca}
 /* ready: light circles on both rings in opposite directions, the core glows, a ring runs outwards */
-#k2f .hzjump i{position:absolute;border-radius:50%;pointer-events:none;z-index:-1}
-#k2f .hzjump .o1,#k2f .hzjump .o2{-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - var(--w)),#000 calc(100% - var(--w) + 1px));mask:radial-gradient(farthest-side,transparent calc(100% - var(--w)),#000 calc(100% - var(--w) + 1px))}
-#k2f .hzjump .o1{--w:7px;inset:-17%;background:conic-gradient(transparent 0 8%,rgba(157,140,255,.15) 14%,#9d8cff 44%,#f3efff 50%,transparent 50.5% 58%,rgba(157,140,255,.15) 64%,#9d8cff 94%,#f3efff 100%);animation:k2jo 1.8s linear infinite}
-#k2f .hzjump .o2{--w:9px;inset:-36%;background:conic-gradient(#f3efff 0,#c05cff 5%,rgba(192,92,255,.12) 30%,transparent 34%);animation:k2jo 2.6s linear infinite reverse}
-#k2f .hzjump .gl{inset:0;background:radial-gradient(circle,rgba(125,255,190,.6),rgba(157,140,255,.25) 72%);animation:k2jl 1.2s ease-in-out infinite}
-#k2f .hzjump .rg{inset:-2px;border:3px solid #b9a8ff;animation:k2jr 1.2s ease-out infinite}
-#k2f .hzjump.p-sent .o1{animation-duration:.6s}#k2f .hzjump.p-sent .o2{animation-duration:.8s}
-#k2f .hzjump.p-none i,#k2f .hzjump.p-err i{display:none}
 @keyframes k2jo{to{transform:rotate(360deg)}}@keyframes k2jl{0%,100%{opacity:0}50%{opacity:1}}@keyframes k2jr{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.5);opacity:0}}
-@media (prefers-reduced-motion:reduce){#k2f .hzjump i{animation:none}#k2f .hzjump .gl{opacity:.35}#k2f .hzjump .rg{display:none}}
-#k2f .hzjump.p-sent{border-color:#ffb347;color:#ffd9a0}
-#k2f .hzjump.p-none,#k2f .hzjump.p-err{border-color:#ff5468;color:#ffc2ca}
 #k2netpop.ch{width:380px}
 #k2netpop .ph1{display:flex;justify-content:space-between;align-items:center}
 #k2netpop .st{font-size:11px;letter-spacing:.1em;color:#5be69a}#k2netpop .st.warn{color:#ffb347}#k2netpop .st.bad{color:#ff5468}
@@ -134,7 +98,6 @@ K2P_CSS = r"""
 #k2netpop .sv .pp{color:var(--hi)}
 #k2netpop .sv small{display:block;margin-top:3px;font-size:10px;line-height:14px;letter-spacing:.04em;color:var(--mute);overflow-wrap:anywhere}
 #k2new{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 8px);transform:translateX(-50%);z-index:58;height:44px;padding:0 20px;font:inherit;font-size:14px;font-weight:700;letter-spacing:.1em;background:#5bd1e6;color:#04121a;border:0;box-shadow:0 4px 18px rgba(0,0,0,.6);cursor:pointer;white-space:nowrap}
-#app .threat #k2afk{margin-left:auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;box-sizing:border-box;border:1px solid #5bd1e6;background:#5bd1e6;color:#04121a;font-size:11px;font-weight:700;letter-spacing:.08em;flex:none;cursor:pointer}#app .threat #k2afk.bad{background:#ffb347;border-color:#ffb347}#app .threat #k2afk+#k2net{margin-left:6px}
 #k2netpop .af{display:flex;align-items:center;gap:10px;margin-top:8px}
 #k2netpop .af button{flex:none;width:112px;min-height:40px;font:inherit;font-size:12px;letter-spacing:.08em;background:#0a222c;border:1px solid #2b6b80;color:var(--c);cursor:pointer}
 #k2netpop .af button.on{background:#5bd1e6;border-color:#5bd1e6;color:#04121a;font-weight:700}
@@ -217,39 +180,17 @@ function pgDraw(){let el=$('#k2pg');const k=K2.pg;
  if(!el){document.body.insertAdjacentHTML('beforeend','<div id="k2pg" class="k2"></div>');el=$('#k2pg');
   el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(b.dataset.x)return pgClose();if(b.dataset.fr)return PGC.s&&press('fr');if(b.dataset.k)pgTap(b.dataset.k,+b.dataset.i)})}
  el.classList.toggle('on',!!k);if(!k){K2.pgh='';return}
- /* tablet: over the map and DEFENSE. Phone: the whole page between the top bar and the tabs */
- const a=phone?$('#threat'):document.querySelector('#page-ship .hero>.panel'),d=phone?$('#bezel'):document.querySelector('#page-ship .defense');if(a&&d){const D=d.getBoundingClientRect(),A=!phone&&app.classList.contains('cview')?D:a.getBoundingClientRect(),/* combat view: the map is a drawer off screen */
-  l=Math.min(A.left,D.left),t=Math.min(A.top,D.top);if(phone)overBox(el,8,A.bottom+6,innerWidth-16,D.top-A.bottom-12);else overBox(el,l,t,Math.max(A.right,D.right)-l,Math.max(A.bottom,D.bottom)-t)}
+ /* tablet: over MAIN's scene. Phone: the whole page between the top bar and the tabs */
+ if(phone){const A=$('#threat').getBoundingClientRect(),D=$('#bezel').getBoundingClientRect();overBox(el,8,A.bottom+6,innerWidth-16,D.top-A.bottom-12)}else if(window.KMAIN){const b=KMAIN.box();overBox(el,b.left,b.top,b.width,b.height)}
  el.classList.toggle('w',k==='w');el.classList.toggle('p',k==='p');el.classList.toggle('m',!!phone);
  const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':'POWER MANAGEMENT'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
  if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
-/* ---------- deck: FLIGHT READY on QUANTUM while cold ---------- */
-btnHtml=(o=>b=>{/* JUMP sits in the quantum display, the slot opens the starmap to pick a target. The phone has no JUMP and keeps QUANTUM */if(b.id==='qt'&&!phone&&seat==='pilot'&&!PGC.s)return o({id:'star',...BTN.star});
- if(b.id==='qt'&&seat==='pilot'&&PGC.s){const P=PEND.fr,ps=pendSub('fr');
-  return `<button class="btn cut fr${P?' p-'+P.ph:''}" data-id="fr">${ic('i-power')}<span class="bl">FLIGHT READY</span><small>${esc(ps||'SHIP COLD')}</small></button>`}
- return o(b)})(btnHtml);
-deckHtml=(o=>c=>seat!=='pilot'?o(c):o(c).replace('GUNS</button>','GUNS<i class="pgh">›</i></button>'))(deckHtml);
-/* hold GUNS 0.4 s for the WEAPONS page. The hold sends nothing, the click after it is eaten */
+/* K2.dk: a finger is on the keys, K2.dkAt: when it was last (MAIN sets both). FLIGHT READY takes the QUANTUM key while the ship is cold.
+   A hold on GUNS for 0.4 s opens the WEAPONS page */
 K2.dkAt=0;K2.dk=false;
-document.addEventListener('pointerdown',e=>{const t=e.target.closest?e.target:null,g=t&&t.closest('[data-op="GUNS"]');K2.gx=0;K2.dk=!!(t&&t.closest('#deck'));if(K2.dk)K2.dkAt=Date.now();
- if(!g||seat!=='pilot')return;g.classList.add('hold');K2.gh=setTimeout(()=>{K2.gh=0;K2.gx=1;g.classList.remove('hold');pgOpen('w')},400)},true);
-const pgUp=()=>{if(K2.gh){clearTimeout(K2.gh);K2.gh=0}document.querySelectorAll('#deck .seg.hold').forEach(e=>e.classList.remove('hold'));if(K2.dk)K2.dkAt=Date.now();K2.dk=false};
-document.addEventListener('pointerup',pgUp,true);document.addEventListener('pointercancel',pgUp,true);
-document.addEventListener('click',e=>{const t=e.target.closest&&e.target;if(K2.gx&&t&&t.closest('[data-op="GUNS"]')){K2.gx=0;e.stopPropagation();e.preventDefault()}
- if(t&&t.closest('[data-id="wpn"]')){e.stopPropagation();pgOpen('w')}
- if(t&&t.closest('#k2f .k2s.pga,#phmain .phlights.pga'))pgOpen('p')},true);
 setInterval(()=>{if(document.hidden)return;
  const was=PGC.s,s=pgHold(PGC,seat==='pilot'&&MODEL.live&&pgColdNow(),Date.now(),K2.dk||Date.now()-K2.dkAt<2000);if(s!==was)deckRedraw();
- pgJump();
- const pr=$('#k2f .k2s[data-f=pwr]');if(pr)pr.classList.toggle('pga',pgOk('p'));
  if(K2.pg&&(!MODEL.live||!pgOk(K2.pg)||!$('#page-ship.on')))pgClose();else if(K2.pg)pgDraw()},250);
-/* JUMP button in the middle of the rings once spool and calibration are full. Not while traveling: a stray tap can't drop the jump */
-function pgJump(){const a=$('#k2f .k2alt');if(!a)return;let b=a.querySelector('.hzjump');
- const q=MODEL.flight.quantum||{},st=MODEL.live&&seat==='pilot'&&HZ.grp==='space'?qtReady(q,MODEL.flight.master):null,show=!!st&&st.k==='ready'&&q.state!=='traveling';
- if(!b){if(!show)return;b=document.createElement('button');b.type='button';b.innerHTML='<i class="o2"></i><i class="o1"></i><i class="gl"></i><i class="rg"></i><span class="jt"><small>QUANTUM</small>JUMP</span><span class="js"></span>';b.addEventListener('click',e=>{e.stopPropagation();press('jump')});a.appendChild(b)}
- const W=a.clientWidth,H=a.clientHeight,R=Math.min(W*.4,H*.34),d=Math.max(88,Math.round(R*1.2)),s=`display:${show?'flex':'none'};left:${Math.round(W/2-d/2)}px;top:${Math.round(H*.47-d/2)}px;width:${d}px;height:${d}px`;
- if(b.dataset.s!==s){b.dataset.s=s;b.style.cssText=s}if(!show)return;
- const P=PEND.jump,ps=pendSub('jump'),c='hzjump'+(P?' p-'+P.ph:' rdy'),h=ps?ps.toUpperCase():'';if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.querySelector('.js').textContent=h}}
 /* ---------- connection popup: 2 min of performance, 2 samples a second ---------- */
 const PGN=[];
 setInterval(()=>{const N=MODEL.live?MODEL.net:null;PGN.push(N?{p:N.ping,f:N.fps,t:N.fps?1000/N.fps:null,s:N.sfps,v:N.vram,m:N.vramMax,g:N.gpu}:null);if(PGN.length>240)PGN.shift()},500);

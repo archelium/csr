@@ -22,7 +22,9 @@ import urllib.parse
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
+import sc_assets  # noqa: E402
 import sc_keys  # noqa: E402
+import sc_live_files  # noqa: E402
 import sc_livelog  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_stats  # noqa: E402
@@ -103,7 +105,17 @@ def main():
                     help="Kestrel's pip keys: work, turned off, game not in front, no key set. Nothing is ever pressed")
     ap.add_argument("--send-to-game", action="store_true",
                     help="deck keys go to the running game through CSR's allowlist; default answers OK and sends nothing")
+    ap.add_argument("--packs", default=None, help="folder with the model packs of sc_assets.json. Without it they come from the release")
+    ap.add_argument("--offline", action="store_true", help="models can't be downloaded: 503, the outline stays")
+    ap.add_argument("--state-file", default=None, help="JSON merged over every live answer, e.g. {\"log\": {...}}")
     a = ap.parse_args()
+    store = sc_assets.setup(tempfile.mkdtemp(prefix="k7models"), lambda: not a.offline)
+    if a.packs:
+        def local(pack, first, size):
+            with open(os.path.join(a.packs, store.m["packs"][pack]["file"]), "rb") as fh:
+                fh.seek(first)
+                return fh.read(size)
+        store._range = local
     lo, hi = (int(x) if x else None for x in a.range.split(":"))
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
     rec = recording(a.recording) if a.recording else None
@@ -162,10 +174,9 @@ def main():
             b = body.encode("utf-8") if isinstance(body, str) else body
             self.send_response(code)
             self.send_header("Content-Type", ctype)
-            for k, v in (extra or {}).items():
-                self.send_header(k, v)
             self.send_header("Content-Length", str(len(b)))
-            self.send_header("Cache-Control", "no-store")
+            for k, v in {"Cache-Control": "no-store", **(extra or {})}.items():
+                self.send_header(k, v)
             self.end_headers()
             self.wfile.write(b)
 
@@ -186,6 +197,10 @@ def main():
                 data["pips"] = pips.state(data.get("snapshot"))
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
+                if a.state_file:
+                    with open(a.state_file, encoding="utf-8") as fh:
+                        for k, v in json.load(fh).items():
+                            data[k] = {**data[k], **v} if isinstance(v, dict) and isinstance(data.get(k), dict) else v
                 self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
             elif p.path == "/api/telemetry/fast":
                 sc_stats.serve_fast(self, live)
@@ -195,10 +210,11 @@ def main():
             elif p.path == "/api/telemetry/sound":
                 blob = sc_stats.sc_sound.cue_bytes(urllib.parse.parse_qs(p.query).get("c", [None])[0], tempfile.gettempdir())
                 self._send(404, "{}") if blob is None else self._send(200, blob, "audio/wav")
-            elif p.path == "/api/telemetry/mesh":
-                blob = sc_stats.tlm_mesh(self.path)
-                self._send(404, "{}") if blob is None else self._send(200, blob, "application/octet-stream",
-                                                                       {"Content-Encoding": "gzip"})
+            elif p.path in sc_live_files.SOURCES:
+                self._send(*sc_live_files.serve(self.path))
+            elif p.path in sc_stats.ASSET_PATHS:
+                code, body, ctype, extra = sc_stats.asset_answer(self.path)
+                self._send(code, body, ctype, extra)
             elif p.path == "/frame":
                 held["name"] = urllib.parse.parse_qs(p.query).get("name", [held["name"]])[0]
                 self._send(200, json.dumps({"frame": held["name"]}))
