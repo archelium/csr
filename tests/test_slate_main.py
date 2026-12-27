@@ -116,6 +116,50 @@ console.log(JSON.stringify([[gunsOut(true,{powerplants:true,weapons:true}),gunsO
         self.assertEqual(json.loads(out.stdout or "0"), [[True, False, False, False, False, True],
                          ["guns", "msl", "guns", None, None, None, "msl", "gear", None]], out.stderr[-300:])
 
+    def plan(self, mounts, *lists):
+        src = re.search(r"function gunPlan\(.*?\n return out\}\n", S.SCENE_JS, re.S).group(0)
+        out = node(src + f"const M={json.dumps(mounts)};console.log(JSON.stringify({json.dumps(lists)}.map(g=>gunPlan(M,g))))")
+        return out if len(lists) > 1 else out[0]
+
+    @staticmethod
+    def mount(size, stock, x, z=0.0, y=0.0, turret=0):
+        return {"port": "p", "size": size, "stock": stock, "p": [x, y, z], "q": [0, 0, 0, 1], "joint": -1, "turret": turret}
+
+    M80 = [mount(5, "KLWE_LaserRepeater_S5", -2.44, -1.5), mount(5, "KLWE_LaserRepeater_S5", 2.44, -1.5),
+           mount(4, "KLWE_LaserRepeater_S4", -7.74, -12.25), mount(4, "KLWE_LaserRepeater_S4", 7.76, -12.25)]
+
+    def test_guns_go_to_the_mounts_of_their_size(self):
+        b4, b5, k4, k5 = "ESPR_BallisticCannon_S4", "ESPR_BallisticCannon_S5", "KLWE_LaserRepeater_S4", "KLWE_LaserRepeater_S5"
+        live = [[b4, "1035302678791", False], [b5, "1035302678798", False], [b5, "1035302678751", False], [b4, "1035302678784", False]]
+        full, turned, none, one, twice = self.plan(self.M80, live, live[::-1], [], live[1:2], live + live)
+        self.assertEqual(full, [b5, b5, b4, b4])
+        self.assertEqual(turned, full)              # the game's order changes from second to second
+        self.assertEqual(none, [k5, k5, k4, k4])    # nothing sent: as sold
+        self.assertEqual(one, [b5, k5, k4, k4])
+        self.assertEqual(twice, full)               # one number, one gun
+
+    def test_two_of_a_kind_go_left_and_right(self):
+        m = self.mount
+        six = [m(3, "K_S3", -2, 5), m(3, "K_S3", 2, 5), m(3, "K_S3", -4), m(3, "K_S3", 4), m(3, "K_S3", 0, 9), m(2, "K_S2", 0, 1)]
+        live = [["A_S3", "11"], ["B_S3", "12"], ["A_S3", "13"], ["B_S3", "14"], ["C_S3", "15"]]
+        self.assertEqual(self.plan(six, live), ["A_S3", "A_S3", "B_S3", "B_S3", "C_S3", "K_S2"])
+        # what the ship is sold with goes back to where it was
+        clipper = [m(3, "GATS_S3", -2, 5), m(3, "GATS_S3", 2, 5), m(3, "AMRS_S3", -9), m(3, "AMRS_S3", 9)]
+        live = [["AMRS_S3", "404"], ["GATS_S3", "447"], ["AMRS_S3", "458"], ["GATS_S3", "487"]]
+        self.assertEqual(self.plan(clipper, live), ["GATS_S3", "GATS_S3", "AMRS_S3", "AMRS_S3"])
+
+    def test_turrets_and_smaller_guns(self):
+        m = self.mount
+        ship = [m(4, "T_S4", -1, 0, 3, 1), m(4, "T_S4", 1, 0, 3, 1), m(4, "P_S4", -3), m(4, "P_S4", 3)]
+        pilot, gunner, both, small = self.plan(ship, [["X_S4", "1", False], ["X_S4", "2", False]], [["Y_S4", "3", True], ["Y_S4", "4", True]],
+                                               [["X_S4", "1", False], ["Y_S4", "3", True], ["X_S4", "2", False], ["Y_S4", "4", True]],
+                                               [["Z_S3", "5", False]])
+        self.assertEqual(pilot, ["T_S4", "T_S4", "X_S4", "X_S4"])
+        self.assertEqual(gunner, ["Y_S4", "Y_S4", "P_S4", "P_S4"])
+        self.assertEqual(both, ["Y_S4", "Y_S4", "X_S4", "X_S4"])
+        self.assertEqual(small.count("Z_S3"), 1)
+        self.assertEqual(self.plan(ship, [["TOOL", "9", False], ["BIG_S6", "8", False]]), ["T_S4", "T_S4", "P_S4", "P_S4"])
+
     def test_the_display_reminder(self):
         src = re.search(r"function dispHint\(.*?\n", M.MAIN_JS).group(0)
         code = "const ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('r_displayinfo 4');" \

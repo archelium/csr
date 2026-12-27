@@ -1,11 +1,12 @@
 """Packs the models and pictures that are loaded from GitHub, and writes sc_assets.json (see sc_assets.py).
 
-    python tools/build_assets.py OUT [--motion INDEX] [--pics DIR] [--tag models-1]
+    python tools/build_assets.py OUT [--motion INDEX] [--guns DIR] [--pics DIR] [--tag models-1]
 
 OUT gets one file per pack, its name carries its hash. Upload them to the release before a CSR
 version that lists them. Files of an earlier list are never changed, older versions still use them.
 Models: sc_ship_meshes.bin and the other mesh files, ships in --motion (KHM1 plus motion.json, listed in
-ship-motion/work/more/index.json) replace theirs. Pictures: --pics holds index.json {kind: {key: {size: file}}}."""
+ship-motion/work/more/index.json) replace theirs. Guns: --guns holds CLASS.khm1.gz, one mesh per ship gun, and
+groups.json {CLASS: file} for guns that look the same. Pictures: --pics holds index.json {kind: {key: {size: file}}}."""
 import argparse
 import glob
 import gzip
@@ -49,7 +50,7 @@ def ships(index):
                 raise SystemExit("damaged: " + f)
             with open(p + ".motion.json", encoding="utf-8") as fh:
                 mot = json.load(fh)
-            files[f] = blob, gzip.compress(json.dumps(mot, separators=(",", ":")).encode(), 9, mtime=0) if mot.get("clips") else None
+            files[f] = blob, gzip.compress(json.dumps(mot, separators=(",", ":")).encode(), 9, mtime=0) if mot.get("clips") or mot.get("mounts") else None
         mesh[cls], mot = files[f]
         if mot:
             move[cls] = mot
@@ -58,10 +59,23 @@ def ships(index):
     return mesh, move
 
 
+def guns(folder):
+    """{"gun_class": mesh}, zero point where the gun hangs on its mount."""
+    out = {}
+    for cls, f in json.load(open(os.path.join(folder, "groups.json"), encoding="utf-8")).items():
+        with open(os.path.join(folder, f + ".khm1.gz"), "rb") as fh:
+            blob = fh.read()
+        if not M.roundtrip_ok(blob):
+            raise SystemExit("damaged: " + f)
+        out["gun_" + cls.lower()] = blob
+    return out
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("out")
     a.add_argument("--motion")
+    a.add_argument("--guns")
     a.add_argument("--pics")
     a.add_argument("--tag", default="models-1")
     a = a.parse_args()
@@ -70,6 +84,8 @@ def main():
     # pack -> {item name: {key: bytes}}
     packs = {"ships": {"mesh": mesh, "motion": move}, "armor": {"mesh": from_bin(M.ARMOR_FILE)},
              "hand": {"mesh": from_bin(M.HAND_FILE)}, "parts": {"mesh": from_bin(M.COMPONENT_FILE)}}
+    if a.guns:
+        packs["guns"] = {"mesh": guns(a.guns)}
     if a.pics:
         for kind, rows in json.load(open(os.path.join(a.pics, "index.json"), encoding="utf-8")).items():
             for key, sizes in rows.items():
