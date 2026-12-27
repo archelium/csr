@@ -33,7 +33,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
     power keys.
   - **Downed, dead and back** screens, with your figure in the armor you wear, holding your gun or tool.
   - **Off a server** MAIN shows where the game is: Game Closed, No Telemetry, Main Menu, Joining or Connection Lost with
-    its cause. The Kestrel emblem stands on the pad, with your last session, last ship and last contract around it. While
+    its cause. The Kestrel emblem turns on the pad, with your last session, last ship and last contract around it. While
     joining the ring fills up to your usual load time, next to the new server's name, region, server FPS and ping. It
     turns amber when a join takes longer. Three seconds after you spawn the normal page is back.
   - **PERFORMANCE popup:** ping, lost packets, server FPS, your own FPS, frame and GPU time.

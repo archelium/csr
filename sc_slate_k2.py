@@ -445,7 +445,7 @@ function k2SuitAl(now){const f=MODEL.flight,su=K2.su=K2.su||{t0:null,off:0};
  su.off=0;if(su.t0==null)su.t0=now;
  return {lv:A.always?2:1,card:now-su.t0<15000,head:A.head,val:(A.k==='cold'?'TO ':'UP TO ')+k2tn(A.k==='cold'?b.min:b.max)+' °C',chip:A.k==='cold'?'LIMIT · COLD':'LIMIT · HEAT',text:A.text}}
 function k2Alerts(){const now=Date.now();if(K2.at&&now-K2.at<230)return;K2.at=now;if(typeof k2LifeStep==='function')k2LifeStep();
- if(!MODEL.live){K2.r=null;K2.lv={};return}
+ if(!MODEL.live||offQuiet()){K2.r=null;K2.lv={};return}
  K2.sysRes=k2Sys(K2.sys,{power:MODEL.power,ann:MODEL.ann,hit:!!(MODEL.ann&&MODEL.ann.hit==='maj'),master:MODEL.flight.master,landed:MODEL.flight.landed,keyAt:K2.keyAt,hull:MODEL.hull},now);K2.sys=K2.sysRes.state;
  window.K2SYS=K2.sysRes.down.length>0&&(seat==='pilot'||seat==='gunner');
  {const f=MODEL.flight,q=K2.sysRes;K2.broke=k2Broke(q.groups,{sec:q.sec,hit:q.hit,fall:q.groups.includes('engines')&&f.vsi!=null&&f.vsi<-5});const v=shieldVals();K2.side='S' in v?null:k2Side(v)}

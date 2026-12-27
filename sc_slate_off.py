@@ -76,7 +76,7 @@ function offSeq(o, actor) {
 const OFF_FULL = .96;
 function offRing(o, s) {
   const st = o.st, q = f => Math.floor(f * 72 + 1e-6) / 72, W = [.80, .88, .98], A = [1, .60, .17], G = [.18, .92, .47], hi = o.load ? o.load[1] : null;
-  const R = (lit, ring, fill, col, brk, typ, late) => ({key: st, lit: lit, ring: ring, fill: fill, col: col, brk: brk || 0, typ: typ || null, late: !!late});
+  const R = (lit, ring, fill, col, brk, typ, late) => ({key: st, lit: lit, ring: ring, fill: fill, col: col, brk: brk || 0, typ: typ || null, late: !!late, move: st === 'menu' || st === 'join'});
   if (st === 'closed' || st === 'nodata') return R(.12, .28, 0, W);
   if (st === 'lost' || st === 'csr') return R(.55, .95, 1, A, 1);
   if (st === 'in') return R(1, 1, 1, G);
@@ -108,7 +108,7 @@ if (typeof module !== 'undefined') module.exports = {offShard, offName, offSpan,
 
 OFF_JS = r"""
 /* ---------- off a server ---------- */
-const OFF={o:null,on:false,at:0,hold:0,J:null,end:null,k:'',pg:''},OFF_HOLD=3000,OSI=['i-power','i-ping','x-net','x-sys','x-body'],OSN=['GAME','LINK','SERVER','WORLD','PLAYER'];
+const STILL=matchMedia('(prefers-reduced-motion:reduce)'),OFF={o:null,fit:false,on:false,at:0,hold:0,J:null,end:null,k:'',pg:''},OFF_HOLD=3000,OSI=['i-power','i-ping','x-net','x-sys','x-body'],OSN=['GAME','LINK','SERVER','WORLD','PLAYER'];
 {const mk=(p,t,i,c)=>{const e=document.createElement(t);e.id=i;if(c)e.className=c;Q(p).append(e)};mk('#sc','div','oph');mk('#sc','div','ost');mk('#sc','div','onm');mk('#mn','section','ofl');mk('#mn','section','oyou','cd');mk('#mn','section','opin','cd');mk('#mn','section','odk');
  Q('#ost').innerHTML=`<i>${ic('x-net')}STATUS</i><b></b><div><span><i>ELAPSED</i><em id="oel"></em></span><span id="owh"></span></div>`;
  Q('#odk').innerHTML=`<div class="osq">${OSN.map((n,i)=>`<div class="osg"><span class="wl">${ic(OSI[i])}</span><b>${n}</b><small></small></div>`).join('')}</div>`;
@@ -120,12 +120,12 @@ const oTime=t=>{if(!t)return'—';const d=new Date(t*1000),h=String(d.getHours()
 /* true while this page is up. After a join the server stays for three seconds, a tap ends it */
 function offStep(now){const o=MODEL.off,was=OFF.o;if(o){const at=(o.got||now)-o.age*1000;if(!was||was.st!==o.st||Math.abs(at-OFF.at)>2500)OFF.at=at;OFF.o=o;OFF.hold=0;OFF.end=null;if(o.st==='join')OFF.J=offSample(OFF.J,{shard:o.shard,age:(now-OFF.at)/1000},MODEL.net,now/1000)}
  else if(was){if(!OFF.hold){if(was.st==='join'&&MODEL.live){OFF.hold=now+OFF_HOLD;OFF.end=now;OFF.o=Object.assign({},was,{st:'in'})}else OFF.o=null}else if(now>=OFF.hold){OFF.o=null;OFF.hold=0}else OFF.J=offSample(OFF.J,{shard:was.shard,age:(now-OFF.at)/1000},MODEL.net,now/1000)}
- const on=!!OFF.o;if(on!==OFF.on){OFF.on=on;RTC.toggle('off',on);app.classList.toggle('offs',on);for(const c of['foot','life','out','br','cv','hd','insp'])RTC.remove(c);OFF.k=OFF.pg='';if(on){S.zoom=1;CV.on=false;app.classList.remove('pip');hide(PIPS,true);hide(MAP,true)}else{S.em=null;S.br=null;S.sel=null;S.ship0=null;S.route=null;LEFT=0;WAS=null;LAYK=''}lay();offTop();try{threat()}catch(e){}}
+ const on=!!OFF.o;if(on!==OFF.on){OFF.on=on;RTC.toggle('off',on);app.classList.toggle('offs',on);for(const c of['foot','life','out','br','cv','hd','insp'])RTC.remove(c);OFF.k=OFF.pg='';if(on){S.zoom=1;CV.on=false;app.classList.remove('pip');hide(PIPS,true);hide(MAP,true)}else{S.em=null;S.br=null;S.sel=null;S.ship0=null;S.route=null;LEFT=0;WAS=null;LAYK=''}lay();OFF.fit=!visible();offTop();try{threat()}catch(e){}}
  RTC.toggle('jn',on&&(OFF.o.st==='join'||OFF.o.st==='in'));return on}
 /* the top bar says it too, in place of where you are */
 function offTop(){window.KOFF=OFF.o?{t:offTitle(OFF.o)[0],c:offTitle(OFF.o)[1]}:null}
 /* what the scene is asked for: the emblem where you stand on the normal page. Once you are in, the view of the seat already comes behind it */
-function offFeed(o,s){const ft=o.st==='in'?foot||LIFE.st!=='ok':true,h=MODEL.hull;Object.assign(S,{em:offRing(o,s),br:null,sel:null,at:null,to:null,pin:{},foot:ft,eva:false,life:'ok',cv:0,mis:false,q:false,view:'ground',nopos:true,route:null,ship0:null});
+function offFeed(o,s){const R=offRing(o,s);if(STILL.matches)R.move=false;const ft=o.st==='in'?foot||LIFE.st!=='ok':true,h=MODEL.hull;Object.assign(S,{em:R,br:null,sel:null,at:null,to:null,pin:{},foot:ft,eva:false,life:'ok',cv:0,mis:false,q:false,view:'ground',nopos:true,route:null,ship0:null});
  if(!ft){S.view=viewOf(Date.now());S.hull=h==null?100:h;S.unk=h==null;S.landed=!!MODEL.flight.landed;if(D3()&&shipK&&S.ship!==shipK)SC.setShip(shipK)}/* in space the list beside the ship is wider */RTC.toggle('insp',!ft&&S.view==='space');return S.em}
 function offView(now){const o=OFF.o,T=offTitle(o),J=o.st==='join'||o.st==='in',s=((OFF.end||now)-OFF.at)/1000,L=o.last,b=Q('#ost>b'),R=offFeed(o,s);offTop();
  put(b,T[0]);b.className=T[1];put(Q('#oel'),offSpan(o.st==='closed'&&!o.age&&!L?null:s));cls(Q('#oel'),'a',R.late);put(Q('#owh'),J?`<i>TYPICAL</i>${o.load?o.load[0]+'–'+o.load[1]+' s':'—'}`:T[2]?`<i>${T[2][0]}</i>${esc(T[2][1])}`:'');

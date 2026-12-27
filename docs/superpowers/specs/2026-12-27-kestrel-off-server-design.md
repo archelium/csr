@@ -33,7 +33,9 @@ While joining it leads with the new server's stats. Back in the game it becomes 
 - After the spawn the stats stay for 3 s, then the emblem gives way to the ship or the avatar. Ring and camera are in place before that.
 - Last session, last position and load times are kept in `slate_last_session.json`, a crash or restart loses nothing.
 - The ring shows the load in 72 segments up to 96 % at the longest usual time. It closes only once you are in, after the usual time it is amber.
-- The picture rests when nothing changes.
+- The emblem turns once in 13 s, its glass breathes. Joining: quicker glass, a light on the edge and on the ring. Spawned: on to the next front.
+  Lost: coasts to a stop. Closed: still. 30 pictures a second while it moves, none at rest or with prefers-reduced-motion.
+- No alarms about air, health or radiation until three seconds after the spawn: the player comes in piece by piece.
 - Phones and tablets without WebGL: the emblem as a picture, the ring drawn round it.
 
 ## Parts

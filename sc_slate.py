@@ -1196,7 +1196,7 @@ function radText(X){if(X.lv==null||X.lv==='none')return '';const r=fu(X.rate,X.r
  if(X.lv==='bad')return X.rate>X.scrub?(X.S.left===0?`Radiation ${r} · suit limit reached`:`Radiation ${r} · suit limit in ${X.S.left==null?'—':'~'+fmtEta(X.S.left)}`):`Radiation ${r}`+(helmState()===false?' · helmet required':helmState()?' · helmet on':'');
  return `Radiation ${r} · suit clears ${Math.round(X.scrub)}`}
 function radTick(){RADS=MODEL.live?radStep(RADS,MODEL.env.rad,suitRating().rad,Date.now()/1000):null;const X=radNow(),lv=X.lv||'none';
- if(lv!==RADWAS){if(MODEL.live&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
+ if(lv!==RADWAS){if(MODEL.live&&!offQuiet()&&(lv==='bad'||lv==='warn'&&RADWAS!=='bad'))toast('v-rad','RADIATION',radText(X).replace(/^Radiation /,''));RADWAS=lv}}
 /* crime stat changes, and a tracked contract running out */
 let CRIME=null;const ENDS={},LEFTWAS={};
 function crimeTick(){if(!MODEL.live){CRIME=null;return}const c=MODEL.crime,d=crimeStep(CRIME,c);if(c!=null)CRIME=c;
@@ -1206,7 +1206,7 @@ function endsTick(){const T=MODEL.track,k=T&&titleKey(T.title);if(!k)return;if(T
 /* seconds left on a mission from the log. The stream's contract id is the contract type, so titles are matched */
 const missionLeft=name=>contractLeft(ENDS[titleKey(name)],Date.now());
 /* one sample a second, 5 minutes kept */
-function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live){if(!MODEL.live)NETH.length=0;return}
+function netTick(){const N=MODEL.net,now=Date.now();if(!N||!MODEL.live||offQuiet()){if(!MODEL.live||offQuiet())NETH.length=0;return}
  if(now-NETAT<950)return;NETAT=now;NETH.push(N);if(NETH.length>300)NETH.shift();
  const V=netVerdict(N,netUsual());NETBAD=V&&V.cls==='bad'?NETBAD+1:0;
  if(NETBAD===5&&now-NETSAID>300000){NETSAID=now;toast('i-ping','CONNECTION',V.txt)}}
@@ -1948,6 +1948,8 @@ let render=function(){applyShip();ann();cviewSync();document.body.classList.togg
 
 /* ---- live: poll CSR, build the model, draw ---- */
 let MODEL=slateModel({}), LASTSHIP={t:0}, SHIPREQ='', SHIPFAIL={};
+/* the player comes in piece by piece, without air first. No alarms off a server and in the first three seconds on one */
+let OFFEND=0;const offQuiet=()=>!!MODEL.off||Date.now()<OFFEND;
 const KEY=new URLSearchParams(location.search).get('k');
 function api(p){const u=new URL(p,location.href);if(KEY)u.searchParams.set('k',KEY);return u}
 function shipNameOf(c){const x=ALLSHIPS.find(a=>a.class===c)||(SHIPS[c]&&SHIPS[c].caps);return x&&x.name?x.name:String(c||'').replace(/_\d+$/,'').replace(/^[A-Z]{3,4}_/,'').replace(/_/g,' ')}
@@ -2114,7 +2116,7 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
  hud();mainView()}
 /* CSR's word for being off a server. CSR itself gone for ten seconds counts too, with what it said last */
 const CSRL={at:0,off:null,cur:null};
-function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
+function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;if(CSRL.cur&&!p.off)OFFEND=n+3000;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
@@ -2318,7 +2320,7 @@ function band(id,mk,breath,press,extra,cabin){if(!mk||!mk.getClientRects().lengt
  const hm=helmState(),txt=airText(k,cabin,P,hm);
  const html=`${AIR_I}<b>${txt[0]}</b>${txt[1]?`<span>${txt[1]}</span>`:''}`;if(el.dataset.h!==html){el.innerHTML=html;el.dataset.h=html}
  const cls='airband '+k+(k==='none'&&hm===true?' hel':'');
- const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok';  /* downed, dead or just back: the actor block comes and goes, no air toasts */
+ const mute=typeof LIFE!=='undefined'&&LIFE.st!=='ok'||offQuiet();  /* downed, dead or just back: the actor block comes and goes, no air toasts */
  if(s.last&&s.last!==k){if(k==='none'){el.className=cls+' flash';if(!mute){toast('i-bell','alert',(cabin?'CABIN AIR FAILURE':'NO BREATHABLE AIR')+(hm===false?' · HELMET REQUIRED':hm?' · HELMET ON':''))}}
   else if(k==='ok'&&(s.last==='none'||s.last==='rep')){el.className=cls+' sweep';if(!mute)toast('i-bell','tip',cabin?'CABIN AIR RESTORED':'AIR BREATHABLE')}else el.className=cls;
   s.flashT=now}else if(!s.flashT||now-s.flashT>2000)el.className=cls;
