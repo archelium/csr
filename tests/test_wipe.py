@@ -26,10 +26,9 @@ class WipeSplitTests(unittest.TestCase):
     def test_no_play_after_the_wipe(self):
         self.assertEqual(sc_stats.split_by_wipe([ses("4.7", 1), ses("4.5", 2)], "4.8"), ([], []))
 
-    def test_version_compare(self):
-        self.assertTrue(sc_stats._ver_at_least("4.10", "4.8"))
-        self.assertFalse(sc_stats._ver_at_least("4.7", "4.8"))
-        self.assertIsNone(sc_stats._ver_at_least("scp-inventory", "4.8"))
+    def test_versions_compare_as_numbers(self):
+        a, b = sc_stats.split_by_wipe([ses("4.7", 1), ses("4.10", 2)], "4.8")
+        self.assertEqual([s["patch"] for s in a], ["4.10"])
 
     def test_no_eras_without_play_before(self):
         self.assertEqual(sc_stats.build_eras([]), {})

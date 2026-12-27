@@ -84,13 +84,13 @@ Pick whichever fits you. To record the game's live telemetry, see
   `LIVE`, and `PTU` / `TECH-PREVIEW` if you have them), so CSR can build a
   separate career for each channel. Picking a single `LIVE` folder also works —
   CSR finds its siblings automatically.
-- **Refresh:** the **⟳** button (top-right of the page) re-scans your logs. It only
-  re-reads files that changed, so it takes about a second; **Full re-scan** is there
+- **Refresh:** the **⟳** button (bottom left of the page) re-scans your logs. It only
+  re-reads files that changed, so it takes about a second; **Full Re-Scan** is there
   for after a CSR update.
 - **CSR lives in the tray.** No console window. Click the icon to open the dashboard.
   Right-click it for Refresh logs, **Start with Windows**, Open log, Open data folder and
   Quit. Crashes and disconnects pop up as Windows notifications while you play. The
-  **status light** at the top-right of the page restarts or shuts CSR down too. Starting
+  **status light** at the bottom left of the page restarts or shuts CSR down too. Starting
   `CSR.exe` again while it runs just opens the dashboard. Its output goes to
   `CSR-data\csr.log`. Start it with `--console` to see it in a window instead.
 - **Self-contained / portable:** CSR keeps its config, generated page and cached
