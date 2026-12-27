@@ -68,7 +68,7 @@ did on its last two runs) and `update.log` (the last update). Delete that folder
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
 removes it.
 
-Downloaded 3D models and pictures are kept in a `models` folder there, up to about 100 MB.
+Downloaded 3D models and pictures are kept in a `models` folder there, up to about 250 MB.
 
 Updates are kept in an `update` folder there while they run, and a copy of your archive, settings and pins
 from before the last update in `before-update`. The version before stays beside `CSR.exe` as `CSR-previous.exe`.
