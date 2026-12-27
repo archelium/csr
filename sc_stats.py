@@ -1117,8 +1117,8 @@ def local_request_ok(method, headers, port):
 
 
 def _slate_log_path():
-    """The Game.log of the channel being played, or None."""
-    ch = tlm_channel_now()
+    """The Game.log of the channel being played, or None. CSR started after the game: the last one, for Kestrel's last session."""
+    ch = tlm_channel_now() or (None if sc_livelog.following() else tlm_channel_now(None))
     return os.path.join(ch[1], "Game.log") if ch else None
 
 
@@ -2004,11 +2004,11 @@ _TLM_SERVICE_LINES = 1500
 TLM_CHANNEL_FRESH_S = 600
 
 
-def tlm_channel_now():
+def tlm_channel_now(fresh=TLM_CHANNEL_FRESH_S):
     """(label, folder) of the channel whose Game.log was written last, or None. A log
-    not written in the last 10 minutes doesn't count."""
+    not written in the last 10 minutes doesn't count. fresh=None: however old it is."""
     best = None
-    cutoff = time.time() - TLM_CHANNEL_FRESH_S
+    cutoff = time.time() - fresh if fresh is not None else 0
     for label, cdir in list(_CHANNEL_DIRS.items()):
         try:
             mt = os.path.getmtime(os.path.join(cdir, "Game.log"))

@@ -847,6 +847,12 @@ def get_missions():
     return tail.missions() if tail else {"contracts": []}
 
 
+def following():
+    """Has a Game.log been read already?"""
+    tail = _TAIL["tail"]
+    return bool(tail and tail._path)
+
+
 def last_written():
     tail = _TAIL["tail"]
     return tail.written() if tail else None
