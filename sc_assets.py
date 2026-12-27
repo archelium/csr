@@ -10,7 +10,7 @@ import hashlib
 import http.client
 import json
 import os
-import ssl
+import re
 import sys
 import threading
 import time
@@ -24,6 +24,11 @@ RUN_MAX = 4 * 1000 * 1000        # Download All fetches neighbours together, up 
 WAIT_S = 25                      # how long a page's request waits for a download
 REST_S = 20                      # no new try this long after a failed one
 LINK_S = 240                     # GitHub's signed address of a pack is good for a few minutes
+
+
+#: a ship class with something after maker and model, armor and parts never lose their ending
+SHIP = re.compile(r"(?!comp_|hand_|figure_)[a-z]{3,4}_[a-z0-9]+_[a-z0-9_]+$")
+MAKERS = frozenset("aegs aopo anvl argo banu cnou crus drak espr gama grin krig misc mrai orig rsi tmbl vncl xian xnaa".split())
 
 
 class Offline(Exception):
@@ -45,7 +50,12 @@ class Store:
 
     # --- looking up
     def find(self, name, key):
-        return (self.m.get("items", {}).get(name) or {}).get(str(key or "").lower())
+        """A piece's number. A ship variant without its own (..._Phoenix_Emerald) gets its base ship's."""
+        have, key = self.m.get("items", {}).get(name) or {}, str(key or "").lower()
+        if name in ("mesh", "motion") or name.startswith("ship-"):
+            while key not in have and key.split("_")[0] in MAKERS and SHIP.match(key):
+                key = key.rsplit("_", 1)[0]
+        return have.get(key)
 
     def keys(self, name):
         return list(self.m.get("items", {}).get(name) or {})

@@ -6249,11 +6249,13 @@ def ship_namer():
 
     def named(key):
         if key not in seen:
-            if not _ship_is_cls(key):
+            if is_ship_junk(key):          # "Default": a vehicle the game had no class for
+                seen[key] = None
+            elif not _ship_is_cls(key):
                 rec = SHIPS.match_display(key)
                 seen[key] = rec["name"] if rec else key
             else:
-                seen[key] = None if is_ship_junk(key) else SHIPS.display(key)[0]
+                seen[key] = SHIPS.display(key)[0]
         return seen[key]
     return named
 

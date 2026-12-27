@@ -58,6 +58,14 @@ class AssetTests(unittest.TestCase):
         self.assertIsNone(self.s.get("mesh", None))
         self.assertEqual(self.calls, [])
 
+    def test_a_variant_gets_its_base_ship(self):
+        self.m["items"] = {"mesh": {"rsi_constellation_phoenix": 0, "clda_env_armor_heavy_arms_01": 1}, "item-480": {"rsi_x": 2}}
+        s = self.new()
+        got = [s.find("mesh", k) for k in ("RSI_Constellation_Phoenix_Emerald", "RSI_Constellation_Phoenix", "RSI_Constellation_Aquila",
+                                           "RSI_Constellation", "clda_env_armor_heavy_arms_01_01_02", "comp_powr_x_y_z", None)]
+        self.assertEqual(got, [0, 0, None, None, None, None, None])
+        self.assertIsNone(s.find("item-480", "rsi_x_y"))
+
     def test_the_signed_address_is_kept_for_a_while(self):
         self.s.get("mesh", "x")
         self.s.get("mesh", "y")

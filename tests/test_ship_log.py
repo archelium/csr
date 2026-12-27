@@ -231,5 +231,12 @@ class OneShip(unittest.TestCase):
         self.assertEqual(Counter(sc_stats.ship_history("Other", [s], None)["losses"])["lost"], 0)
 
 
+
+class NoShipTests(unittest.TestCase):
+    def test_a_vehicle_without_a_class_is_no_ship(self):
+        import sc_stats
+        self.assertIsNone(sc_stats.ship_namer()("Default"))
+
+
 if __name__ == "__main__":
     unittest.main()
