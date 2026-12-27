@@ -1808,7 +1808,7 @@ function drawLocal(s){
    Places from every scanned log plus the live one (payload surface). z is up: lat = asin(z/r), lon = atan2(y, x). ---- */
 let SURF=null;
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
-const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE']};
+const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE'],city:['#eafcff','CITY'],outpost:['#5bd1e6','OUTPOST'],facility:['#8cc9d6','FACILITY'],outlaw:['#ff8a94','OUTLAW'],derelict:['#a9bcc4','DERELICT'],wreck:['#d9a066','WRECK'],other:['#7a8a96','OTHER']};
 function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
 function surfPts(pn){const G=(SURF&&SURF.grids)||{},out=[];for(const g in G)if(GRIDP[g]===pn)for(const k in G[g])out.push([k,...G[g][k]]);return out}
 function surfPlanet(s){const a=anchorFor(s);if(localAnchor&&ent(s,localAnchor)||surfPts(a).length)return a;
@@ -2113,7 +2113,7 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */

@@ -24,14 +24,15 @@ import sc_livelog
 import sc_plan
 import sc_poi_pics
 import sc_ship_log
+import sc_where
 
 FILE = "csr_plan.json"
 KEEP_SET = 100          # missions with a place set by hand, the oldest go first
 MAX_OWN = 30            # places added by hand
 HERE_S = 600            # a position read off the screen counts as the start for this long
 SPEED = 1025            # m/s, for the flight time next to the distance
-#: planets whose turn is known: centre from the star in Gm, angle in degrees at a moment, unix seconds. See sc_slate_surf
-TURN = {"Nyx I": {"c": [6.4693392197629, -3.7944254691675, 0], "h": 2.48, "a0": 346.0730602709338, "t0": 1798167655}}
+#: planets whose turn is known: centre from the star in Gm, angle in degrees at a moment, unix seconds. See sc_where
+TURN = {n: {"c": sc_where.BODIES[n]["c"], "h": sc_where.BODIES[n]["h"], "a0": a, "t0": t} for n, (a, t) in sc_where.TURN.items()}
 
 
 # ---- every place -------------------------------------------------------------------------
@@ -159,35 +160,13 @@ def seen(core, sessions, cat=None):
 
 
 # ---- where you are -----------------------------------------------------------------------
-def ground_fix(body, pos, t):
-    """A star-system position in Gm at the moment t as metres from the planet's centre in its own turning
-    frame. None when the body's turn isn't known or the position is not near it."""
-    b = TURN.get(body)
-    if not b:
-        return None
-    x, y, z = ((pos[k] - b["c"][i]) * 1e9 for i, k in enumerate("xyz"))
-    a = math.atan2(y, x) - math.radians(b["a0"] + (t - b["t0"]) / (b["h"] * 3600) * 360)
-    h = math.hypot(x, y)
-    return [h * math.cos(a), h * math.sin(a), z]
-
-
 def here(reader, server, cat, now=None):
-    """Your position as a place, read off the screen, None without a fresh one. Only for bodies whose turn is known."""
-    now = time.time() if now is None else now
-    for body in TURN:
-        if not reader or body not in cat.bodies:
-            continue
-        r = cat.bodies[body]["r"] * 1000
-        ground, pos = getattr(reader, "ground", None), getattr(reader, "pos", None)
-        best = max((p for p in (ground, pos) if p and now - p["t"] < HERE_S and (not server or p.get("id") == server.get("shard"))),
-                   key=lambda p: p["t"], default=None)
-        if not best:
-            continue
-        xyz = [best[k] * 1000 for k in "xyz"] if best is ground else ground_fix(body, best, best["t"])
-        if xyz and .9 * r < math.hypot(*xyz) < 1.25 * r:
-            return {"name": "Your Position", "group": "you", "type": "", "xyz": xyz, "area": "", "region": "", "body": body,
-                    "sys": cat.bodies[body]["sys"]}
-    return None
+    """Your position as a place, read off the screen or from /showlocation, None without a fresh one."""
+    p, now = getattr(reader, "ground", None), time.time() if now is None else now
+    if not p or p["body"] not in cat.bodies or now - p["t"] >= HERE_S or server and p.get("id") != server.get("shard"):
+        return None
+    return {"name": "Your Position", "group": "you", "type": "", "xyz": [p[k] * 1000 for k in "xyz"], "area": "", "region": "",
+            "body": p["body"], "sys": cat.bodies[p["body"]]["sys"]}
 
 
 # ---- the stored part ---------------------------------------------------------------------

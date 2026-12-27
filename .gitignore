@@ -24,6 +24,7 @@ csr_icon.png
 CSR-data/
 # server names read off the join popup
 csr_shard_names.json
+csr_planet_turns.json
 # warning sounds made on the PC
 sounds/
 csr_config.json

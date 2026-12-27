@@ -1,0 +1,69 @@
+"""The position on its way from the reader to Kestrel and the Mission Plan."""
+import os
+import sys
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_csr_placedata  # noqa: E402
+import sc_livelog  # noqa: E402
+import sc_plan  # noqa: E402
+import sc_stats  # noqa: E402
+import sc_where  # noqa: E402
+
+LOG = {"server": {"shard": "a", "t": 1}, "contracts": [], "loadout": {}}
+
+
+class PayloadTests(unittest.TestCase):
+    def payload(self, **reader):
+        r = mock.Mock(pop=None, mem=None, pos=None, ground=None, turns=sc_where.Turns())
+        r.configure_mock(**reader)
+        with mock.patch.object(sc_stats, "_SHARD_READER", r), mock.patch.object(sc_stats, "_SHARD_NAMES", mock.Mock(map={})), \
+                mock.patch.object(sc_livelog, "get_state", lambda *a: {**LOG, "server": dict(LOG["server"])}):
+            return sc_stats.live_payload(lambda: {"snapshot": {}})
+
+    def test_nothing_gets_rounded_away(self):
+        t = time.time() - 3.25
+        d = self.payload(pos={"x": 6.4689793201, "y": -3.7938044115, "z": -.0007014838, "t": t, "id": "a", "err": .001, "src": "screen"},
+                         ground={"x": 153.4123, "y": -201.7741, "z": 149.0312, "t": t, "id": "a", "body": "Daymar", "err": .001, "src": "screen"})
+        srv = d["log"]["server"]
+        self.assertEqual((srv["pos"]["x"], srv["pos"]["y"]), (6.4689793201, -3.7938044115))
+        self.assertAlmostEqual(srv["pos"]["t"], t, places=3)
+        self.assertAlmostEqual(srv["pos"]["age"], 3.25, delta=.2)
+        self.assertEqual({k: srv["ground"][k] for k in ("x", "body", "err", "src")}, {"x": 153.4123, "body": "Daymar", "err": .001, "src": "screen"})
+
+    def test_measured_turns_go_along(self):
+        turns = sc_where.Turns()
+        turns.map["Daymar"] = (40.0, 1000.0)
+        self.assertEqual(self.payload(turns=turns)["turns"], {"Nyx I": list(sc_where.TURN["Nyx I"]), "Daymar": [40.0, 1000.0]})
+
+    def test_another_server(self):
+        self.assertNotIn("pos", self.payload(pos={"x": 1, "y": 1, "z": 1, "t": 9, "id": "b", "err": 1, "src": "screen"})["log"]["server"])
+
+
+class NearTests(unittest.TestCase):
+    def test_bodies_the_game_names(self):
+        live = lambda: {"snapshot": {"actor": {"state": {"location": {"hierarchy": [      # noqa: E731
+            {"display_name": "Stanton System"}, {"display_name": "Crusader"}, {"display_name": "Daymar"}, {"display_name": "Eager Flats"}]}}}}}
+        self.assertEqual(sc_stats._bodies_near(live), ["Daymar", "Crusader"])       # the innermost first
+        self.assertEqual(sc_stats._bodies_near(lambda: None), [])
+
+
+class SettingTests(unittest.TestCase):
+    def test_off_by_default(self):
+        self.assertIs(sc_stats.TLM_DEFAULTS["read_clip"], False)
+        self.assertEqual(sc_stats.validate_tlm_settings({"read_clip": True}), (True, {"read_clip": True}))
+        self.assertFalse(sc_stats.validate_tlm_settings({"read_clip": "yes"})[0])
+
+
+class PlanTests(unittest.TestCase):
+    def test_start_on_any_planet(self):
+        cat, g = sc_plan.load_catalog(), {"x": 153.4123, "y": -201.7741, "z": 149.0312, "t": 100, "id": "a", "body": "Daymar", "err": .001}
+        got = sc_csr_placedata.here(mock.Mock(ground=g, pos=None), {"shard": "a"}, cat, 105)
+        self.assertEqual((got["body"], got["sys"], [round(v, 1) for v in got["xyz"]]), ("Daymar", "stanton", [153412.3, -201774.1, 149031.2]))
+        self.assertIsNone(sc_csr_placedata.here(mock.Mock(ground=g, pos=None), {"shard": "b"}, cat, 105))
+
+
+if __name__ == "__main__":
+    unittest.main()

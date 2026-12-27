@@ -154,6 +154,12 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
   real rep and CSR counts from there.
 - **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
 - **Blueprints redone.** Track a blueprint and see its path. A contract gives 1 to 3 new blueprints per run.
+- **Your exact position on every planet and moon (trial).** Kestrel's SURFACE map shows you and the named places around you
+  in Stanton, Pyro and Nyx. Read to the metre off `r_displayinfo 4`, it was a kilometre and Nyx I only.
+- **Position from /showlocation,** off by default. Type it in the game's chat, CSR picks it up from the clipboard. On a
+  planet CSR needs one look at `r_displayinfo 4` there first. Nyx I works right away.
+- **The map moves on with your ship** after an exact reading and shows how far off it may be.
+- **Sunrise and sunset** on every planet and moon CSR has read once.
 
 ### Changed
 - **CSR.exe is 11 MB instead of 74.** 3D models are downloaded from GitHub the first time they're needed and kept on your PC.
