@@ -1861,7 +1861,7 @@ function drawMap(){
  const uv=$('#mapSurf'); uv.innerHTML=drawSurface(mapView); uv.style.display=mapMode==='surf'?'':'none';
  $$('.mapmodes button[data-z="surf"]').forEach(b=>b.hidden=!surfOK(mapView)&&mapMode!=='surf');
  $$('.mapmodes button[data-z="loc"]').forEach(b=>b.hidden=!localHas(mapView,anchorFor(mapView))&&mapMode!=='loc');
- const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display}
+ const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
  $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',b.dataset.z===mapMode));

@@ -197,7 +197,7 @@ function surfList(s,u){const pn=surfBody(s),B=SURF_SUN[pn];const M=surfMarks(pn)
  return surfPts(pn).filter(p=>!A||p[5]).map(p=>[p[0],p[1],p[2],p[3],p[4],p[5],A&&p[4]!=='sector']).concat(M.map(m=>[...m,1,false])).map((p,i)=>{const v=surfUnit([p[1],p[2],p[3]]);return Object.assign({n:p[0],k:p[4],ok:p[5],area:p[6],i,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
 function surfMsn(pn,n){return MISSIONS.find(m=>m.surf&&m.surf.pn===pn&&m.surf.name===n)}
 function sfCol(k){return (SKIND[k]||['#7a8a96'])[0]}
-function drawSurface(s){const pn=surfBody(s);if(!pn||!surfOK(s))return '';
+function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))return '';
  const B=SURF_SUN[pn],Y=surfYou(s),near=!!Y&&SFV==='near',cx=300,cy=212,R=178,t=surfNow(),z=SFZ[near?'near':'globe'],SFR=250/z,RZ=near?R:R*z,inR=(x,y)=>Math.hypot(x-cx,y-cy)<R-5;
  let u=Y?Y.u:surfUnit((surfMarks(pn)[0]||surfPts(pn).find(p=>p[5]&&p[4]!=='sector')).slice(1,4));const u0=u;if(!near&&SFU)u=SFU;
  const A=surfAxes(u),L=surfList(s,u),S=B.a0==null?null:surfSunDir(B,t),mid=!!Y&&(near||!SFU),you=!!Y&&(mid||surfDot(Y.u,u)>.06&&inR(cx+surfDot(Y.u,A.e)*RZ,cy-surfDot(Y.u,A.n)*RZ)),fast=!!SFD;
@@ -238,7 +238,7 @@ function drawSurface(s){const pn=surfBody(s);if(!pn||!surfOK(s))return '';
  /* close up: the area's name, where there is room */
  if(near&&SFR<=80)o+=vis.filter(p=>p.area&&!pm.get(p)).map(p=>{const[x,y]=at(p),w=p.n.length*7+4,b=[x-w/2,y-9,x+w/2,y+3];if(b[0]<130||b[2]>470||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))return '';bx.push(b);return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="10" letter-spacing=".12em" fill="#5f97a6" text-anchor="middle">${esc(p.n.toUpperCase())}</text>`}).join('');
  if(you){const old=surfOld(Y);o+=`<g transform="translate(${yx.toFixed(1)} ${yy.toFixed(1)})">${old||fast?'':'<circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".4"><animate attributeName="r" values="8;22;8" dur="2.4s" repeatCount="indefinite"/></circle>'}<path d="M0 -11L7.5 8L0 4L-7.5 8Z" transform="rotate(${(HDG||0).toFixed(0)})" fill="${old?'#ffb347':'#eafcff'}" stroke="${old?'#7a5320':'#5bd1e6'}" stroke-width="1.5"/></g><text x="${yx.toFixed(1)}" y="${(yy+26).toFixed(1)}" font-size="12" fill="${old?'#ffb347':'#eafcff'}" text-anchor="middle" paint-order="stroke" stroke="#0c2029" stroke-width="3">YOU</text>`}
- SFV0=near?null:{u,u0};return o}
+ SFPIC={n:pn,r:B.r,u,e:A.e,n0:A.n,near,km:SFR,z,cx,cy,R};SFV0=near?null:{u,u0};return o}
 var SFV0=null;
 /* an old reading that moved on with you is not old until it gets vague */
 const surfOld=Y=>Y.est?Y.err>1:Y.age>120,surfSays=Y=>Y.est&&Y.err>=.03?'\u00b1 '+surfErr(Y.err):surfAge(Y.est?0:Y.age);
@@ -259,7 +259,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sfv]');if(
 /* turning the globe: drag, it runs on a little when let go. Only the map is redrawn, once a frame */
 var SFG=null,SFQ=false,SFEND=0,SFT=0,SFP=new Map();
 document.addEventListener('click',e=>{if(performance.now()-SFEND<60){e.stopPropagation();e.preventDefault()}},true);
-function surfDraw(){SFQ=false;const u=$('#mapSurf');if(!u)return;u.innerHTML=drawSurface(mapView);const n=$('#navSurf');if(n&&n.getClientRects().length)n.innerHTML=mapCopy(u.innerHTML,'n');mainView()}
+/* the real surface behind the map on the NAV page, drawn by scene.js */
+var SFPIC=null;
+function surfPic(){const n=$('#navSurf'),on=mapMode==='surf'&&SFPIC&&n&&n.getClientRects().length;if(window.K7NAV)K7NAV.draw(on?n:null,on?SFPIC:null)}
+function surfDraw(){SFQ=false;const u=$('#mapSurf');if(!u)return;u.innerHTML=drawSurface(mapView);const n=$('#navSurf');if(n&&n.getClientRects().length)n.innerHTML=mapCopy(u.innerHTML,'n');surfPic();mainView()}
 function surfAsk(){if(!SFQ){SFQ=true;requestAnimationFrame(surfDraw)}}
 function surfTurn(dx,dy){if(!SFV0)return;SFT=performance.now();SFU=surfSpin(SFU||SFV0.u,dx,dy);surfAsk()}
 function surfZoom(f){const k=SFV0?'globe':'near',r=SFZR[k];SFZ[k]=Math.max(r[0],Math.min(r[1],SFZ[k]*f));SFT=performance.now();MAPF.manual=true;surfAsk()}
