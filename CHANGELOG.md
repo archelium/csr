@@ -142,6 +142,10 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - **New look.** Steel and copper, softer text, a light theme to match. The menu, Settings, alerts and updates are in
   it already. Missions, Flight & Travel, Combat, Economy, Activity and the pages under More follow.
 - **What's Next.** Your next blueprint and its contract, the missions you accepted with their stops, the rep you need.
+- **Mission Plan.** The stops of your accepted missions in the shortest order, with course, distance and what waits for a pickup.
+  Set a place where the game gives none, add your own, change the order. After the game the last known plan stays.
+- **Places.** 4,449 places in Stanton, Pyro and Nyx. Search, filter by body and type, a globe to turn and zoom, distances
+  from any place, how often you were there.
 - **Reputation.** Every faction with your standing, what each standing opens, the contracts that pay most. Enter your
   real rep and CSR counts from there.
 - **Ships and a page per ship.** Hours by patch, size, take-offs, the last flights and where you lost it.
