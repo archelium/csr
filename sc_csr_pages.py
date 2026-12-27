@@ -80,8 +80,15 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 PAGES_JS = r"""
 // ==== the redesigned pages ====
 const csrOf=()=>A().csr||{}, planOf=()=>csrOf().plan||{rep:{},path:{},counted:[0,0]}, shipsOf=()=>csrOf().ships||{list:[]};
-const MR={TITLE:1,FAC:2,STAND:4,THR:5,REP:6,GAINS:7,SYS:9};
+const MR={TITLE:1,FAC:2,STAND:4,THR:5,REP:6,GAINS:7,SYS:9,MORE:11};
 const mrow=i=>DATA.missions.rows[i];
+// every standing a contract asks for: [faction, standing, its rep, rep still missing]. In 5.0 often the guild's too
+function gatesOf(i){
+  const m=mrow(i), also=(m[MR.MORE]||{}).also||[], g=m[MR.THR]>0?[[m[MR.FAC]||gainOf(i,'')[2]||'',m[MR.STAND],m[MR.THR]]]:[];
+  return g.concat(also.filter(x=>x[2]>0)).map(([f,s,q])=>[f,s,q,Math.max(0,q-repOf(f).have)]);
+}
+const gateOf=p=>gatesOf(p[0]).find(g=>g[0]===p[2]&&g[3])||[p[2],'',0,p[1]];       // the one a path waits for
+const gateText=i=>gatesOf(i).map((g,k)=>k?`${g[1]}, ${facShort(g[0])}`:g[1]).join(' and ');
 const upTo=(a,b)=>a===b?fmt(a):`${fmt(a)} to ${fmt(b)}`;
 const dayShort=s=>{ const p=(s||'').slice(0,10).split('-'); return p.length===3?`${MON[p[1]-1]} ${+p[2]}`:''; };
 const dayLong=s=>s?`${dayShort(s)}, ${s.slice(0,4)}`:'';
@@ -90,11 +97,10 @@ const plural=(n,w)=>`${fmt(n)} ${w}${n===1?'':'s'}`;
 const capWords=s=>String(s||'').replace(/(^|[ (])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 const redraw=()=>{ const y=scrollY; SECTIONS[section].fn(view()); scrollTo(0,y); };
 const NO_DATA='<div class="s-empty">Mission data is missing. Open Settings, Online Data and update.</div>';
-// the wiki behind contracts and blueprints is often older than the game
-function wikiNote(){
-  const w=String((DATA.missions||DATA.bp_catalog||{}).version||'').split('-')[0]; if(!w) return '';
-  const num=s=>{ const m=/^(\d+)\.(\d+)/.exec(s||''); return m?m[1]*1000+ +m[2]:0; }, last=(A().order||[]).reduce((a,k)=>num(k)>num(a)?k:a,'');
-  return `Wiki ${esc(w)}`+(num(last)>num(w)?`, Most ${esc(last)} Contracts Are Not in the Wiki Yet`:'');
+// says so when the contract list is older than the patch you play, else nothing
+function listNote(){
+  const w=String((DATA.missions||DATA.bp_catalog||{}).version||'').split('.').slice(0,2).join('.'), num=s=>{ const m=/^(\d+)\.(\d+)/.exec(s||''); return m?m[1]*1000+ +m[2]:0; }, last=(A().order||[]).reduce((a,k)=>num(k)>num(a)?k:a,'');
+  return num(w)&&num(last)>num(w)?`Contracts From ${esc(w)}, New Ones From ${esc(last)} Are Missing`:'';
 }
 
 // ---- blueprints: groups, names, silhouettes, what you own and track
@@ -141,7 +147,7 @@ const bpTodo=()=>bpPins().map(bpRow).filter(r=>r&&!bpHas(r)).map((r,i)=>[r,planO
 const bpGives=n=>n===1?'1 New Blueprint':`1 to ${Math.min(3,n)} New Blueprints`;
 function bpState(r,p){
   if(r[5]) return ['s-ok','Yours From the Start']; if(!p) return ['','No Known Source'];
-  return p[1]?['',`Opens at ${esc(mrow(p[0])[MR.STAND])}`]:['s-ok','Open Now'];
+  return p[1]?['',`Opens at ${esc(gateOf(p)[1])}`]:['s-ok','Open Now'];
 }
 const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s" data-track="${esc(k)}" aria-pressed="${on}">${on?'Tracked':'Track'}</button>`; };
 // blueprints that contracts open to you give, one of each group first
@@ -234,19 +240,19 @@ function secNext(){
   if(!DATA.missions||!DATA.bp_catalog){ $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next')}${NO_DATA}</div>`; return; }
   const all=bpTodo(), todo=all.filter(x=>x[1]), lead=todo[0], open=all.length>1?[]:bpOpenNow(3);
   let hero;
-  if(lead){ const [r,p]=lead, m=mrow(p[0]), g=gainOf(p[0],m[MR.FAC]), who=m[MR.FAC]||g[2]||'', f4=[['Standing',m[MR.THR]>0?esc(m[MR.STAND]):'None Needed'],['Rep',g[0]?`+${upTo(g[0],g[1])}${g[2]!==who?', '+esc(g[2]):''}`:'None'],['Gives',`${bpGives(p[4])} per Run`]];
+  if(lead){ const [r,p]=lead, m=mrow(p[0]), g=gainOf(p[0],m[MR.FAC]), who=m[MR.FAC]||g[2]||'', f4=[['Standing',esc(gateText(p[0]))||'None Needed'],['Rep',g[0]?`+${upTo(g[0],g[1])}${g[2]!==who?', '+esc(g[2]):''}`:'None'],['Gives',`${bpGives(p[4])} per Run`]];
     hero=`<div class="s-plate s-hero">${bpPicOf(r,{now:1})}<div style="display:flex;flex-direction:column;padding:.35rem .4rem .3rem 0;min-width:0"><div style="display:flex;justify-content:space-between"><span class="s-m">Next Blueprint</span><button type="button" class="s-btn p" data-bp="${attrEsc(r[0])}">Show Path</button></div><div class="nm s-cutoff" style="${r[1].length>30?'font-size:2.1rem':''}">${esc(r[1])}</div>`+
       `<div class="s-cutoff" style="font-size:1.1rem;margin-top:.45rem"><b class="${p[1]?'':'s-ok'}">${p[1]?`${fmt(p[1])} Rep to Go`:'Open Now'}</b> &nbsp;${esc(m[MR.TITLE])}</div><div class="s-f4">`+
       (who?`<div style="display:flex;gap:.7rem;align-items:center">${coinHtml(who,undefined,{st:'width:2.7rem'})}<div><span>Giver</span>${esc(who)}${(m[MR.SYS]||[]).length?', '+m[MR.SYS].map(esc).join(' and '):''}</div></div>`:'')+f4.map(([a,b])=>`<div style="align-self:center"><span>${a}</span>${b}</div>`).join('')+'</div></div></div>'; }
   else hero=`<div class="s-plate" style="padding:1rem 1.2rem 1.1rem"><div style="display:flex;justify-content:space-between"><div><div style="font-size:2rem;line-height:1.15;font-weight:var(--w-strong)">${bpGot()?'Pick Your Next Blueprint':'Pick Your First Blueprint'}</div><span class="s-m">Track one and CSR shows the contracts for it.</span></div>${goLink('blueprints',`All ${fmt(bpTotal())} Blueprints`,'s-btn p')}</div>`+
       `<div class="s-kinds">${BP_GROUPS.map(g=>{ const L=bpAll().filter(r=>bpGroup(r[3])===g), r=L.find(r=>g[0]!=='armour'||/Core/.test(r[4])); return r?`<button type="button" class="s-tile" data-bpgrp="${g[0]}">${bpPicOf(r)}<b>${esc(g[1])}</b><small>${fmt(L.length)} Blueprints</small></button>`:''; }).join('')}</div></div>`;
   const cards=open.length?open.map(([r,p])=>`<div class="s-plate s-trk">${bpPicOf(r)}<div><b class="s-cutoff">${esc(r[1])}</b><span class="s-m">${esc(bpKind(r))}</span><div class="s-cutoff" style="margin-top:.35rem">${esc(mrow(p[0])[MR.TITLE])}</div></div><span style="align-self:start">${trackBtn(r[0])}</span></div>`)
-    :all.filter(x=>x!==lead).slice(0,3).map(([r,p])=>{ const f=p&&(mrow(p[0])[MR.FAC]||p[2]), st=bpState(r,p); return `<button type="button" class="s-plate s-trk" data-bp="${attrEsc(r[0])}">${bpPicOf(r)}<div><b class="s-cutoff">${esc(r[1])}</b><span class="s-m">${esc(bpKind(r))}</span><div class="s-cutoff ${st[0]}" style="margin-top:.35rem">${st[1]}</div></div>${f?coinHtml(f,undefined):'<span></span>'}</button>`; });
+    :all.filter(x=>x!==lead).slice(0,3).map(([r,p])=>{ const f=p&&((p[1]&&p[2])||mrow(p[0])[MR.FAC]||p[2]), st=bpState(r,p); return `<button type="button" class="s-plate s-trk" data-bp="${attrEsc(r[0])}">${bpPicOf(r)}<div><b class="s-cutoff">${esc(r[1])}</b><span class="s-m">${esc(bpKind(r))}</span><div class="s-cutoff ${st[0]}" style="margin-top:.35rem">${st[1]}</div></div>${f?coinHtml(f,undefined):'<span></span>'}</button>`; });
   // the factions your tracked blueprints wait for, else the ones closest to a standing
-  const seen={}, waits=todo.filter(([,p])=>p[1]&&p[2]&&!seen[p[2]]&&(seen[p[2]]=1)).slice(0,3).map(([,p])=>[p[2],mrow(p[0])[MR.THR],mrow(p[0])[MR.STAND]]);
+  const seen={}, waits=todo.filter(([,p])=>p[1]&&p[2]&&!seen[p[2]]&&(seen[p[2]]=1)).slice(0,3).map(([,p])=>[p[2],gateOf(p)[2],gateOf(p)[1]]);
   const near=waits.length?waits:Object.keys(planOf().rep).filter(f=>repOn(repOf(f))&&repOf(f).need&&repOf(f).runs.length).sort((a,b)=>repPart(b)-repPart(a)).slice(0,3).map(f=>[f,repOf(f).need,repOf(f).next]);
   const need=near.map(([f,q,st])=>{ const r=repOf(f), gap=Math.max(0,q-r.have), c=r.runs[0]; return `<button type="button" class="s-row s-need" data-fac="${attrEsc(f)}">${coinHtml(f,undefined)}<b class="s-cutoff">${esc(f)}</b>${scaleBar(r.have,q,r.source==='entry'?'':'est','height:.85rem')}<span class="s-m s-cutoff">${esc(st)}</span><b class="s-r" style="font-size:1.15rem">${fmt(gap)}</b><span class="s-cutoff">${c?esc(mrow(c[0])[MR.TITLE]):'<span class="s-m">No Open Contract</span>'}</span><span class="s-r">${c?`+${upTo(c[1],c[2])}, ${plural(Math.ceil(gap/c[1]),'Run')}`:''}</span></button>`; }).join('');
-  $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next',wikiNote())}${hero}`+
+  $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next',listNote())}${hero}`+
     (cards.length?`<div><div style="display:flex;justify-content:space-between;margin:-.1rem 0 .4rem"><h2>${open.length?'Open to You Now':'Tracked'}</h2><span class="s-m" style="font-size:.84rem">${open.length?'':`${fmt(bpPins().length)} of ${fmt(bpTotal())}`}</span></div><div class="s-cards">${cards.join('')}</div></div>`:'')+
     `<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>`+
     secBox(waits.length?'Rep Still Needed':'Closest to the Next Standing',need?'At Most, Counted From Your Contracts':'',need||'<div class="s-empty" style="min-height:6rem">Each faction appears with its first contract</div>')+'</div>';
@@ -293,13 +299,13 @@ function secBlueprints(){
   const path=planOf().path, order=bpTodo().map(x=>x[0]).concat(bpPins().map(bpRow).filter(r=>r&&bpHas(r)));
   if(!bpRow(BP.key)) BP.key=(order[0]||(bpOpenNow(1)[0]||[])[0]||bpAll()[0]||[])[0]||null;
   const sel=bpRow(BP.key), p=path[BP.key], mi=p?p[0]:(((sel||[])[7]||[]).find(x=>typeof x[0]==='number')||[])[0], detail=!BP.grp&&!BP.q;
-  const row=r=>{ const q=path[r[0]], done=bpHas(r)||(q&&!q[1]); return `<button type="button" class="s-row s-tr ${detail&&r[0]===BP.key?'s-sel':''}" data-pick="${attrEsc(r[0])}">${bpPicOf(r)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(r[1])}</b>${done?scaleBar(1,1,'ok','margin-top:.4rem'):q?scaleBar(repOf(q[2]).have,mrow(q[0])[MR.THR],'est','margin-top:.4rem'):scaleBar(0,1,'','margin-top:.4rem')}</span><b class="v ${done?'s-ok':''}">${bpHas(r)?'Owned':q?(q[1]?fmt(q[1]):'Open Now'):'\u2013'}</b></button>`; };
+  const row=r=>{ const q=path[r[0]], done=bpHas(r)||(q&&!q[1]); return `<button type="button" class="s-row s-tr ${detail&&r[0]===BP.key?'s-sel':''}" data-pick="${attrEsc(r[0])}">${bpPicOf(r)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(r[1])}</b>${done?scaleBar(1,1,'ok','margin-top:.4rem'):q?scaleBar(repOf(q[2]).have,gateOf(q)[2],'est','margin-top:.4rem'):scaleBar(0,1,'','margin-top:.4rem')}</span><b class="v ${done?'s-ok':''}">${bpHas(r)?'Owned':q?(q[1]?fmt(q[1]):'Open Now'):'\u2013'}</b></button>`; };
   const cats=BP_GROUPS.map(g=>{ const L=bpAll().filter(r=>bpGroup(r[3])===g), n=L.filter(bpHas).length, r=L.find(r=>bpHas(r)&&(g[0]!=='armour'||/Core/.test(r[4])))||L[0]; return r?`<button type="button" class="s-row s-cat ${BP.grp===g[0]?'s-sel':''}" data-grp="${g[0]}">${bpPicOf(r)}<span>${esc(g[1])}</span>${scaleBar(n,L.length)}<span class="s-r s-n"><b>${fmt(n)}</b> <span class="s-m">of ${fmt(L.length)}</span></span></button>`:''; }).join('');
   const pool=mi==null?[]:poolOf(mi).slice().sort((a,b)=>(b[0]===BP.key)-(a[0]===BP.key)||a[1].localeCompare(b[1])), n=pool.filter(bpHas).length;
-  $('#content').innerHTML=`<div class="s-page"><div class="s-head"><h1>Blueprints</h1><input class="s-inp" id="bpQ" type="search" placeholder="Name or Contract" aria-label="Name or Contract" value="${attrEsc(BP.q)}" autocomplete="off" spellcheck="false" style="width:19rem;margin-right:auto;margin-left:1rem"><div class="rt">${wikiNote()}</div></div><div class="s-bpl s-dn"><div class="s-col">`+
+  $('#content').innerHTML=`<div class="s-page"><div class="s-head"><h1>Blueprints</h1><input class="s-inp" id="bpQ" type="search" placeholder="Name or Contract" aria-label="Name or Contract" value="${attrEsc(BP.q)}" autocomplete="off" spellcheck="false" style="width:19rem;margin-right:auto;margin-left:1rem"><div class="rt">${listNote()}</div></div><div class="s-bpl s-dn"><div class="s-col">`+
     secBox('Tracked',order.length?'Rep to Go, at Most':'',order.length?`<div class="s-scroll" style="max-height:13.6rem;margin:0 -.5rem;padding:0 .5rem">${order.map(row).join('')}</div>`:'<div class="s-empty" style="min-height:5rem">Nothing Tracked Yet</div>','flex:none')+
     secBox('Collection',`${fmt(bpGot())} of ${fmt(bpTotal())}`,cats,'flex:none')+
-    secBox('Pool of This Contract',pool.length?(n===pool.length?'Pool Complete':`${fmt(n)} of ${fmt(pool.length)} Owned`):'',pool.length?`<div class="s-pool">${pool.map(bpTile).join('')}</div>`:'<div class="s-empty">No Contract in the Wiki Gives This</div>','flex:1')+
+    secBox('Pool of This Contract',pool.length?(n===pool.length?'Pool Complete':`${fmt(n)} of ${fmt(pool.length)} Owned`):'',pool.length?`<div class="s-pool">${pool.map(bpTile).join('')}</div>`:'<div class="s-empty">No Contract Gives This</div>','flex:1')+
     `</div><div class="s-col" id="bpRight">${bpRight()}</div></div></div>`;
   $('#bpQ').oninput=e=>{ BP.q=e.target.value; BP.mode='all'; $('#bpRight').innerHTML=bpRight(); };
 }
@@ -340,24 +346,25 @@ function bpDetail(){
   const f4=[['Type',esc(capWords(type))],...(z!=null?[['Size',z]]:[]),...(sys.length?[['System',sys.length>2?'All Three':sys.map(esc).join(', ')]]:[]),['Contracts',fmt(rows.length)],['Status',own?`Owned${d?', '+dayShort(d):''}`:r[5]?'From the Start':'Missing']];
   let h=`<div class="s-plate s-id"><div style="display:flex;flex-direction:column;min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:1rem"><div class="nm" title="${attrEsc(r[1])}" style="${r[1].length>26?'font-size:1.7rem':''}">${esc(r[1])}</div>${own&&!bpPins().includes(r[0])?'':trackBtn(r[0])}</div><div class="s-m">${esc(maker||'\u00a0')}</div>`+
     `<div class="s-f4" style="margin-bottom:.3rem">${f4.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>${bpPicOf(r,{now:1})}</div>`;
-  if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract in the Wiki Gives This'}</div></div>`);
+  if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract Gives This'}</div></div>`);
   const m=mrow(p[0]), f=p[2]&&ladder(p[2]).length?p[2]:null;
   if(f){ const R=repOf(f), pv=R.source==='proven'&&R.proven, L=R.from.slice(0,pv?2:3), line=(a,b,c,d2)=>`<tr><td class="s-cutoff" title="${attrEsc(a)}">${esc(a)}</td><td class="s-r s-n">${b}</td><td class="s-r s-n">${c}</td><td class="s-r s-n">${d2}</td></tr>`;
-    h+=`<section class="s-sec" style="flex:none"><div class="s-hd"><h2 style="display:flex;align-items:center;gap:.7rem"><span style="width:1.9rem">${coinHtml(f,undefined)}</span>Standing, ${esc(f)}</h2><span>Rep</span></div><div class="s-bd">${rulerSvg(f,p[1]?m[MR.THR]:null)}`+
-      `<div class="s-two" style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1.4rem;margin-top:.1rem;min-height:6.6rem"><div style="min-width:0">${L.length||pv?`<table class="s-tb" style="table-layout:fixed"><colgroup><col><col style="width:4rem"><col style="width:7rem"><col style="width:6rem"></colgroup><tr><th>Counted From</th><th class="s-r">Runs</th><th class="s-r">Rep</th><th class="s-r">At Least</th></tr>${pv?line(pv.reason,'','',fmt(pv.rep)):''}${L.map(x=>line(x[0],fmt(x[1]),upTo(x[2],x[3]),fmt(x[4]))).join('')}</table>`:'<div class="s-empty" style="height:100%;box-sizing:border-box">No Contract Counted Yet</div>'}</div>`+
+    h+=`<section class="s-sec" style="flex:none"><div class="s-hd"><h2 style="display:flex;align-items:center;gap:.7rem"><span style="width:1.9rem">${coinHtml(f,undefined)}</span>Standing, ${esc(f)}</h2><span>Rep</span></div><div class="s-bd">${rulerSvg(f,p[1]?gateOf(p)[2]:null)}`+
+      `<div class="s-two" style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1.4rem;margin-top:.1rem;min-height:6.6rem"><div style="min-width:0">${L.length||pv?`<table class="s-tb" style="table-layout:fixed"><colgroup><col><col style="width:4rem"><col style="width:7rem"><col style="width:6rem"></colgroup><tr><th>Counted From</th><th class="s-r">Runs</th><th class="s-r">Rep</th><th class="s-r">At Least</th></tr>${pv?line(pv.reason,'','',fmt(pv.rep)):''}${L.map(x=>line(x[0],fmt(x[1]),x[2]==null?'':upTo(x[2],x[3]),fmt(x[4]))).join('')}</table>`:'<div class="s-empty" style="height:100%;box-sizing:border-box">No Contract Counted Yet</div>'}</div>`+
       `<div><span class="s-m" style="font-size:.86rem">Your Real Standing</span>${repForm(f,true)}<span class="s-m" style="font-size:.86rem" id="repErr">Last Entered: ${R.entry?dayLong(R.entry.at):'Never'}</span></div></div></div></section>`; }
   const step=(i,c,t,a,b,s)=>`<div class="s-row" style="grid-template-columns:2.2rem minmax(0,1fr) auto;gap:.6rem;padding:.25rem 0">${discHtml(i,c)}<div style="min-width:0"><b class="s-cutoff" style="display:block">${esc(t)}</b><div class="s-m s-cutoff" style="font-size:.88rem">${a}</div></div><div class="s-r"><b>${b}</b><div class="s-m" style="font-size:.88rem">${s}</div></div></div>`;
-  const info=(i,S,lo,hi,fac)=>[S.length>2?'All Three Systems':S.join(' and '),mrow(i)[MR.THR]>0?`From ${esc(mrow(i)[MR.STAND])}`:'No Standing Needed',lo?`+${upTo(lo,hi)} Rep${fac&&fac!==(f||mrow(i)[MR.FAC])?', '+esc(fac):''}`:'No Rep'].filter(Boolean).join(', ');
-  const up=p[1]&&f?repOf(f).runs[0]:null, g=gainOf(p[0],f);
-  h+=secBox('Path','',(up?step(1,'a',mrow(up[0])[MR.TITLE],info(up[0],up[4],up[1],up[2]),`${plural(p[3],'Run')} at Most`,`Until ${esc(m[MR.STAND])}`):'')+step(up?2:1,up?'':'a',m[MR.TITLE],info(p[0],m[MR.SYS]||[],...g),own?'Yours Already':bpGives(p[4]),`${own?'':'per Run, '}Pool of ${fmt(p[5])}`),'flex:none');
+  const info=(i,S,lo,hi,fac)=>[S.length>2?'All Three Systems':S.join(' and '),gatesOf(i).length?`From ${esc(gateText(i))}`:'No Standing Needed',lo?`+${upTo(lo,hi)} Rep${fac&&fac!==(f||mrow(i)[MR.FAC])?', '+esc(fac):''}`:'No Rep'].filter(Boolean).join(', ');
+  // one step for each standing still missing, then the contract itself
+  const ups=p[1]?gatesOf(p[0]).filter(x=>x[3]&&repOf(x[0]).runs.length).map(x=>[repOf(x[0]).runs[0],x]):[], g=gainOf(p[0],f);
+  h+=secBox('Path','',ups.map(([u,x],i)=>step(i+1,i?'':'a',mrow(u[0])[MR.TITLE],info(u[0],u[4],u[1],u[2]),`${plural(Math.ceil(x[3]/u[1]),'Run')} at Most`,`Until ${esc(x[1])}${ups.length>1?', '+esc(facShort(x[0])):''}`)).join('')+step(ups.length+1,ups.length?'':'a',m[MR.TITLE],info(p[0],m[MR.SYS]||[],...g),own?'Yours Already':bpGives(p[4]),`${own?'':'per Run, '}Pool of ${fmt(p[5])}`),'flex:none');
   return h+bpContracts(rows);
 }
 function bpContracts(rows){
   const seen={}, L=[], sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))];
-  rows.forEach(i=>{ const m=mrow(i), pool=poolOf(i), miss=pool.filter(x=>!bpHas(x)).length, g=gainOf(i,m[MR.FAC]), k=[m[1],m[4],g[0],miss,pool.length].join('|'); if(seen[k]) return; seen[k]=1; L.push([m,g,miss,pool.length,Math.max(0,(m[MR.THR]||0)-repOf(m[MR.FAC]||g[2]||'').have)]); });
+  rows.forEach(i=>{ const m=mrow(i), pool=poolOf(i), miss=pool.filter(x=>!bpHas(x)).length, g=gainOf(i,m[MR.FAC]), G=gatesOf(i), k=[m[1],gateText(i),g[0],miss,pool.length].join('|'); if(seen[k]||!m[1]) return; seen[k]=1; L.push([m,g,miss,pool.length,Math.max(0,...G.map(x=>x[3])),G]); });
   L.sort((a,b)=>a[4]-b[4]||a[0][1].localeCompare(b[0][1]));
-  return secBox('All Contracts With It in the Pool',sys.length>2?'All Three Systems':sys.join(', '),`<div class="s-scroll" style="flex:1"><table class="s-tb" style="table-layout:fixed;min-width:44rem"><colgroup><col><col style="width:9.5rem"><col style="width:4.5rem"><col style="width:7rem"><col style="width:6.5rem"><col style="width:9.8rem"></colgroup><tr><th>Contract</th><th>Standing</th><th class="s-r">Needed</th><th class="s-r">At Most to Go</th><th class="s-r">Rep</th><th class="s-r">Missing</th></tr>`+
-    L.map(([m,g,a,b,gap])=>`<tr><td class="s-cutoff" title="${attrEsc(m[1])}">${esc(m[1])}</td><td class="s-cutoff">${m[MR.THR]>0?esc(m[MR.STAND]):'<span class="s-m">None Needed</span>'}</td><td class="s-r s-n">${m[MR.THR]>0?fmt(m[MR.THR]):''}</td><td class="s-r s-n"><b class="${gap?'':'s-ok'}">${gap?fmt(gap):'Open Now'}</b></td><td class="s-r s-n">${g[0]?upTo(g[0],g[1]):'0'}</td><td class="s-r s-n"><span style="display:inline-flex;align-items:center;gap:.6rem">${a?`${scaleBar(a,b,'','width:4.5rem;height:.5rem')}${a} of ${b}`:'Pool Complete'}</span></td></tr>`).join('')+'</table></div>','flex:1');
+  return secBox('All Contracts With It in the Pool',sys.length>2?'All Three Systems':sys.join(', '),`<div class="s-scroll" style="flex:1"><table class="s-tb" style="table-layout:fixed;min-width:44rem"><colgroup><col><col style="width:11.5rem"><col style="width:4.5rem"><col style="width:7rem"><col style="width:6.5rem"><col style="width:9.8rem"></colgroup><tr><th>Contract</th><th>Standing</th><th class="s-r">Needed</th><th class="s-r">At Most to Go</th><th class="s-r">Rep</th><th class="s-r">Missing</th></tr>`+
+    L.map(([m,g,a,b,gap,G])=>`<tr><td class="s-cutoff" title="${attrEsc(m[1])}">${esc(m[1])}</td><td class="s-cutoff">${G.map((x,i)=>i?`<div class="s-cutoff s-m" title="${attrEsc(x[0])}">${esc(x[1])}, ${esc(facShort(x[0]))}</div>`:`<div class="s-cutoff">${esc(x[1])}</div>`).join('')||'<span class="s-m">None Needed</span>'}</td><td class="s-r s-n">${G.map(x=>`<div>${fmt(x[2])}</div>`).join('')}</td><td class="s-r s-n">${gap?G.map(x=>`<div>${x[3]?`<b>${fmt(x[3])}</b>`:'<span class="s-ok">Reached</span>'}</div>`).join(''):'<b class="s-ok">Open Now</b>'}</td><td class="s-r s-n">${g[0]?upTo(g[0],g[1]):'0'}</td><td class="s-r s-n"><span style="display:inline-flex;align-items:center;gap:.6rem">${a?`${scaleBar(a,b,'','width:4.5rem;height:.5rem')}${a} of ${b}`:'Pool Complete'}</span></td></tr>`).join('')+'</table></div>','flex:1');
 }
 // the faction's standings on one scale: what is counted, what is missing to the target
 function rulerSvg(f,target){
@@ -395,8 +402,8 @@ function secReputation(){
   let opens='';
   if(nx){ const kinds={}, miss=nx[3].map(bpRow).filter(x=>x&&!bpHas(x)), first=miss.filter(x=>{ const k=bpGroup(x[3])[0]+bpType(x); return kinds[k]?false:(kinds[k]=true); }), three=first.concat(miss.filter(x=>!first.includes(x))).slice(0,3);
     opens=secBox('Opens at '+esc(nx[0]),`${plural(nx[2],'Contract')}, ${plural(nx[3].length,'Blueprint')}`,three.length?`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;flex:1">${three.map(x=>`<button type="button" class="s-tile" data-bp="${attrEsc(x[0])}" title="${attrEsc(x[1])}">${bpPicOf(x,{st:'height:auto;flex:1;min-height:3.8rem'})}<span style="font-size:.92rem">${esc(x[1])}</span></button>`).join('')}</div>`:`<div class="s-empty" style="min-height:5rem">${nx[3].length?'You Own All of Them':'No New Blueprints at This Standing'}</div>`,'flex:1'); }
-  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',P.counted[1]?`Counted From ${fmt(P.counted[0])} of ${fmt(P.counted[1])} Contracts${P.counted[0]<P.counted[1]?', the Rest Are Not in the Wiki':''}`:'No Contract Counted Yet')}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs">${facs}</div>`)}<div class="s-col" style="gap:.7rem">${head}`+
-    (S.length?secBox('What Each Standing Opens','Contracts, New Blueprints',steps):'')+secBox('Most Rep per Run, Open Now',runs?'Rep per Run, Runs':'',runs||'<div class="s-empty" style="min-height:3.4rem">None in the Wiki Yet</div>',opens?'':'flex:1')+opens+'</div></div></div>';
+  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',P.counted[1]?`Counted From ${fmt(P.counted[0])} of ${fmt(P.counted[1])} Contracts${P.counted[0]<P.counted[1]?', the Rest Pay No Known Rep':''}`:'No Contract Counted Yet')}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs">${facs}</div>`)}<div class="s-col" style="gap:.7rem">${head}`+
+    (S.length?secBox('What Each Standing Opens','Contracts, New Blueprints',steps):'')+secBox('Most Rep per Run, Open Now',runs?'Rep per Run, Runs':'',runs||'<div class="s-empty" style="min-height:3.4rem">No Open Contract</div>',opens?'':'flex:1')+opens+'</div></div></div>';
   $('#content').querySelectorAll('[data-facsel]').forEach(b=>b.onclick=()=>{ REP.f=b.dataset.facsel; redraw(); });
 }
 

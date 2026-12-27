@@ -405,9 +405,9 @@ class Proven(unittest.TestCase):
     def test_start_is_a_choice(self):
         s = [self.sess(1, (300, "accept", 1, *self.HARD), patch="8.9", done={"Acme_Easy": 9}), self.sess(5, patch="9.1", done={"Acme_Easy": 2}),
              self.sess(6, patch="preview", done={"Acme_Easy": 1}), self.sess(2, patch="preview", done={"Acme_Easy": 1})]
-        every, late = (P.known_rep(s, ROWS, HAUL, MATCH, start=x) for x in (None, "9.0"))
-        self.assertEqual((every["Acme"], every.proven["Acme"]["rep"]), (1300, 1000))
-        self.assertEqual((late["Acme"], late.proven), (300, {}))
+        self.assertEqual(P.proven_rep(s, ROWS, HAUL)["Acme"]["rep"], 1000)
+        self.assertEqual(P.proven_rep(s, ROWS, HAUL, "9.0"), {})
+        self.assertEqual([x["patch"] for x in P.since_start(s, "9.0")], ["9.1", "preview"])
         self.assertEqual(P.since_start(s, "10.0"), [])
 
     def test_the_highest_of_the_three(self):

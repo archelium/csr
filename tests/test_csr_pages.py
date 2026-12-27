@@ -13,6 +13,7 @@ import sc_csr_data  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_steel  # noqa: E402
 import sc_plan  # noqa: E402
+import sc_rep  # noqa: E402
 import sc_stats  # noqa: E402
 
 ROWS = [["acme_easy", "Bounty: [TargetName]", "Acme", 0, "Neutral", 0, 60, [["Acme", 60], ["Acme", 100]], True, ["Nyx"], ""],
@@ -36,14 +37,40 @@ class PlanBlock(unittest.TestCase):
     def test_rep_counts_since_the_wipe_and_paths_follow_it(self):
         with catalogs():
             p = sc_csr_data.plan(sc_stats, [ses("4.7", 1, contracts_cls={"acme_easy": 90}),
-                                            ses("4.8", 5, contracts_cls={"acme_easy": 5, "gone": 2})])
+                                            ses("5.0", 5, contracts_cls={"acme_easy": 5, "gone": 2})])
         r = p["rep"]["Acme"]
         self.assertEqual((r["have"], r["now"], r["next"], r["gap"], r["done"]), (300, "Neutral", "Junior", 200, 5))
         self.assertEqual(p["counted"], [5, 7])
-        self.assertEqual(r["from"], [["Bounty: Target", 5, 60, 100, 300]])
+        self.assertEqual(r["from"], [["Bounty", 5, 60, 100, 300]])
         self.assertEqual(r["runs"], [[0, 60, 100, 4, ["Nyx"]]])
         self.assertEqual(p["path"]["A"][:4], [0, 0, "Acme", 0])
         self.assertEqual(p["path"]["B"][:4], [1, 200, "Acme", 4])
+
+    def test_a_rank_from_before_50_is_one_line(self):
+        old = {"ladders": {"Acme": [["Neutral", 0], ["Junior", 800]]}, "rows": {"acme_easy": [["Acme", 100]]}}
+        with catalogs(), mock.patch.dict(sc_rep._OLD, old, clear=True):
+            p = sc_csr_data.plan(sc_stats, [ses("4.8", 5, contracts_cls={"acme_easy": 9}), ses("5.0", 6, contracts_cls={"acme_easy": 1})])
+        r = p["rep"]["Acme"]
+        self.assertEqual((r["have"], r["now"], r["done"], p["counted"]), (560, "Junior", 10, [10, 10]))
+        self.assertEqual(r["from"], [["Before 5.0", 9, None, None, 500], ["Bounty", 1, 60, 100, 60]])
+
+    def test_every_standing_must_be_met(self):
+        row = ["g", "Guild Job", "Acme", 1, "Junior", 500, 50, [["Acme", 50], ["Guild", 20]], True, [], "", {"also": [["Guild", "Member", 900]]}]
+        facs = dict(FACTIONS, Guild={"l": [["Applicant", 0], ["Member", 900]]})
+        self.assertEqual(sc_plan.gates(row, facs), [["Acme", "Junior", 500], ["Guild", "Member", 900]])
+        self.assertEqual(sc_plan.contract_gap(row, facs, {"Acme": 600}), (900, "Guild"))
+        self.assertEqual(sc_plan.contract_gap(row, facs, {"Acme": 600, "Guild": 900})[0], 0)
+        easy = ["e", "Easy", "Guild", 0, "Applicant", 0, 100, [["Guild", 100], ["Acme", 50]], False, [], "", {}]
+        path = sc_plan.blueprint_path("B", [{"k": "B", "n": "Beta", "u": [["g", 1.0, ""]]}], [row, easy], facs, {})
+        self.assertEqual((path["gap"], path["faction"], path["rep_runs"]), (500, "Acme", 19))      # 10 runs for one, 9 for the other
+
+    def test_titles_without_placeholders(self):
+        t = lambda title, dbg="x_KillThem_Nyx", standing="": sc_plan.title_of([dbg, title, "", None, standing])
+        self.assertEqual(t("Hunt Bounty: [TargetName] | [Danger]"), "Hunt Bounty")
+        self.assertEqual(t("[ReputationRank] Rank - [CargoGradeToken] Cargo Haul", "Haul_BulkGrade", "Master"), "Master Rank - Bulk Cargo Haul")
+        self.assertEqual(t("Stop Rival Attack at [Location]"), "Stop Rival Attack")
+        self.assertEqual(t("[TargetName] Can't Escape"), "Target Can't Escape")
+        self.assertEqual((t("[Contractor]"), t("[Title]", "NB_R_Local"), t("<= UNINITIALIZED =>")), ("Kill Them", "", ""))
 
     def test_own_entry_opens_the_contract(self):
         with catalogs():
@@ -70,7 +97,7 @@ class OwnRep(unittest.TestCase):
 
     def save(self, rep, **kw):
         return sc_stats.save_own_rep(dict({"channel": "LIVE", "account": "Pilot", "faction": "Acme", "rep": rep}, **kw),
-                                     [ses("4.8", 5, contracts_cls={"acme_easy": 5}), ses("4.8", 6, channel="PTU")])
+                                     [ses("5.0", 5, contracts_cls={"acme_easy": 5}), ses("5.0", 6, channel="PTU")])
 
     def test_saved_with_what_was_counted_then(self):
         got = self.save("1,650")

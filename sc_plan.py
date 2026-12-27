@@ -423,17 +423,30 @@ def plan_route(stops, start=None, radius=None, cat=None):
 
 # ---- contracts and rep ---------------------------------------------------------------------
 # columns of a row in sc_missions.json
-DBG, TITLE, GIVER, _RANK, STANDING, THRESHOLD, REP, GAINS, HAS_BP, SYS = range(10)
+DBG, TITLE, GIVER, _RANK, STANDING, THRESHOLD, REP, GAINS, HAS_BP, SYS, _URL, MORE = range(12)
 _ONCE = re.compile(r"(?:^|_)(?:intro|story|tutorial)(?:_|\d|$)|intro$", re.I)
 
 
-def clean_title(title):
-    """A contract title without the wiki's placeholders: "Bounty: [TargetName]" -> "Bounty: Target"."""
-    def word(m):
-        w = re.sub(r"(Title|Name|Type)(?=$|[A-Z])", "", m.group(1).split("|")[-1])
-        w = "Location" if "Wrapper" in w else w
-        return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", w).strip() or "Contract"
-    return re.sub(r"\[([A-Za-z|]+)\]", word, str(title or "")).strip()
+_SLOT_END = re.compile(r"(?:\s*(?:[:|\-]|\b(?:at|to|from|for|in|on|near)))?\s*[\[(]+(?:Location|Destination|Danger|Ship|TargetName)\b[^\])]*[\])]+\s*$", re.I)
+_WORDS = re.compile(r"(?<=[a-z])(?=[A-Z])")
+
+
+def title_of(row):
+    """A contract's title without the placeholders the game fills in later: "Hunt Bounty: [TargetName]"
+    -> "Hunt Bounty". The rank and the cargo size come from the row. "" when it has none."""
+    t = str(row[TITLE] or "").replace("\\n", " ").strip()
+    if t.startswith("<="):
+        return ""
+    if re.fullmatch(r"\[[^\]]*\]", t):                 # nothing but a placeholder: what kind of job it is
+        kinds = (_WORDS.sub(" ", w) for w in str(row[DBG]).split("_")[1:])
+        return next((k for k in kinds if " " in k and re.fullmatch(r"[A-Za-z ]+", k) and not re.search(r"Stanton|Pyro|Nyx|Region", k)), "")
+    size = re.search(r"([A-Z][a-z]+)Grade", row[DBG] or "")
+    t = t.replace("[ReputationRank]", row[STANDING] or "").replace("[CargoGradeToken]", size.group(1) if size else "")
+    was = None
+    while was != t:
+        was, t = t, _SLOT_END.sub("", t)
+    t = re.sub(r"\[(?:[A-Za-z]+\|)?([A-Za-z]+)\]", lambda m: _WORDS.sub(" ", re.sub(r"(Title|Name)$", "", m.group(1))) or "Job", t)
+    return re.sub(r"\s+", " ", t).strip(" -|:")
 
 
 def rep_gains(row):
@@ -460,9 +473,17 @@ def counted_rep(done, rows, match):
     return dict(rep)
 
 
+def more(row):
+    """What the lists from the game files add to a row: {"also", "once", "min"}."""
+    return (row[MORE] if len(row) > MORE else None) or {}
+
+
 def listed(row):
-    """False for contracts to leave out: no system or no real title in the wiki, story and intro contracts."""
-    return bool(row[SYS]) and not str(row[TITLE]).startswith("<=") and not _ONCE.search(row[DBG] or "")
+    """False for contracts to leave out: without a title, story and intro contracts and what can be done only
+    once. A row from the wiki also needs a system there, the game files don't name one for every contract."""
+    if not title_of(row) or more(row).get("once") or _ONCE.search(row[DBG] or ""):
+        return False
+    return bool(row[SYS]) or len(row) > MORE
 
 
 def times_done(done, rows, match):
@@ -616,14 +637,6 @@ class KnownRep(dict):
         self.proven = proven or {}
 
 
-def known_rep(sessions, rows, factions, match, start=None):
-    """Counted and proven rep of these sessions as KnownRep, all time or since a patch."""
-    done = Counter()
-    for s in since_start(sessions, start):
-        done.update(s.get("contracts_cls") or {})
-    return KnownRep(counted_rep(done, rows, match), proven_rep(sessions, rows, factions, start))
-
-
 def rep_have(faction, counted, own=None):
     """(rep, source) to reckon with: the highest of the counted rep, the proven standing (KnownRep)
     and the player's own entry plus what was counted since. source: counted, proven or entry."""
@@ -651,17 +664,29 @@ def standing_at(ladder, rep):
     return now, nxt
 
 
-def contract_gap(row, factions, counted, own=None):
-    """(rep still missing for this contract, faction). 0 when it is open, None when the standing
-    can't be tied to a faction. The standing is one with the giver, else with the faction paid."""
+def gates(row, factions):
+    """Every standing a contract asks for, [[faction, standing, rep]]. The first is the giver's, or the one of
+    the only faction paid. In 5.0 many ask for a standing with a guild as well. None when a standing can't be
+    tied to a faction."""
+    out = [list(g) for g in more(row).get("also") or [] if g[2] > 0]
     need = row[THRESHOLD] or 0
-    if need <= 0 or "PLACEHOLDER" in (row[STANDING] or ""):
-        return 0, row[GIVER] or None
-    paid = [f for f in rep_gains(row) if f in factions]
-    fac = row[GIVER] if row[GIVER] in factions else paid[0] if len(paid) == 1 else None
-    if not fac:
+    if need > 0 and "PLACEHOLDER" not in (row[STANDING] or ""):
+        paid = [f for f in rep_gains(row) if f in factions]
+        fac = row[GIVER] if row[GIVER] in factions else paid[0] if len(paid) == 1 else None
+        if not fac:
+            return None
+        out.insert(0, [fac, row[STANDING], need])
+    return out
+
+
+def contract_gap(row, factions, counted, own=None):
+    """(rep still missing for this contract, faction). With more than one standing the biggest gap.
+    0 when it is open, None when the standing can't be tied to a faction."""
+    asked = gates(row, factions)
+    if asked is None:
         return None, None
-    return max(0, need - rep_have(fac, counted, own)[0]), fac
+    left = [(max(0, need - rep_have(fac, counted, own)[0]), fac) for fac, _, need in asked]
+    return max(left, key=lambda g: g[0]) if left else (0, row[GIVER] or None)
 
 
 def rep_runs(faction, rows, factions, counted, own=None, done=None, limit=None):
@@ -774,13 +799,23 @@ def blueprint_paths(keys, bp_rows, rows, factions, counted, own=None, owned=(), 
     want, out = None if keys is None else set(keys), {}
 
     def rep_need(i):
-        """(gap, faction, runs for the standing), None when it can't be told or earned."""
-        gap, fac = contract_gap(rows[i], factions, counted, own)
-        if gap is None or not gap:
-            return None if gap is None else (0, fac, 0)
-        if fac not in per_run:
-            per_run[fac] = _best_rep_run(fac, rows, factions, counted, own)
-        return (gap, fac, math.ceil(gap / per_run[fac])) if per_run[fac] else None
+        """(gap, faction, runs for all standings), None when it can't be told or earned. The gap is the
+        one that takes the most runs."""
+        asked = gates(rows[i], factions)
+        if asked is None:
+            return None
+        left = [(max(0, q - rep_have(f, counted, own)[0]), f) for f, _, q in asked]
+        left = [g for g in left if g[0]]
+        if not left:
+            return 0, contract_gap(rows[i], factions, counted, own)[1], 0
+        for _, f in left:
+            if f not in per_run:
+                per_run[f] = _best_rep_run(f, rows, factions, counted, own)
+            if not per_run[f]:
+                return None
+        runs = [math.ceil(g / per_run[f]) for g, f in left]
+        gap, fac = left[runs.index(max(runs))]
+        return gap, fac, sum(runs)
 
     for b in bp_rows:
         if want is not None and b["k"] not in want:
@@ -819,20 +854,20 @@ def blueprint_path(key, bp_rows, rows, factions, counted, own=None, owned=(), po
 
 def standings(bp_rows, rows, factions):
     """What each standing of a faction opens: {faction: [[standing, its rep, contracts, [blueprint key]]]}.
-    A blueprint counts once per faction, at the lowest standing that gives it. Standings below 0 are
-    left out."""
-    where, out = {}, {}
+    A contract stands with its giver and with every other faction it asks a standing of. A blueprint
+    counts once per faction, at the lowest standing that gives it. Standings below 0 are left out."""
+    where, out = defaultdict(dict), {}
     for r in rows:
-        fac = contract_gap(r, factions, {})[1]
-        if fac in factions and listed(r):
-            need = 0 if "PLACEHOLDER" in (r[STANDING] or "") else max(0, r[THRESHOLD] or 0)
-            where[(r[DBG] or "").lower()] = (fac, need)
-    n, low = Counter(where.values()), {}
+        if listed(r):
+            at = where[(r[DBG] or "").lower()]
+            if r[GIVER] in factions:
+                at[r[GIVER]] = 0
+            at.update((f, q) for f, _, q in gates(r, factions) or () if f in factions)
+    n, low = Counter(x for at in where.values() for x in at.items()), {}
     for b in bp_rows:
         for dbg, chance, *_ in b.get("u") or []:
-            at = where.get((dbg or "").lower())
-            if at and chance:
-                low[at[0], b["k"]] = min(at[1], low.get((at[0], b["k"]), at[1]))
+            for fac, q in (where.get((dbg or "").lower()) or {}).items() if chance else ():
+                low[fac, b["k"]] = min(q, low.get((fac, b["k"]), q))
     keys = defaultdict(list)
     for (fac, k), need in low.items():
         keys[fac, need].append(k)

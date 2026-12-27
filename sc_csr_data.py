@@ -12,6 +12,7 @@ import re
 from collections import Counter, defaultdict
 
 import sc_plan
+import sc_rep
 import sc_ship_log
 import sc_tlm_stats
 
@@ -110,17 +111,21 @@ def plan(core, sessions, own=None):
     {"rep": {faction: {have, source, counted, proven, entry, now, next, need, gap, done, runs, from}},
      "path": {blueprint key: [mission row, rep gap, faction, runs for it, still missing,
      pool size, runs in all, about]},
-     "counted": [contracts with rep in the wiki, contracts finished]}
+     "counted": [finished contracts CSR knows the rep of, all finished]}
     runs: the best three open contracts, [mission row, rep, highest rep, runs at most, systems].
-    from: what the counted rep comes from, [title, runs, rep, highest rep, sum]."""
+    from: what the counted rep comes from, [title, runs, rep, highest rep, sum]. One line, without a rep
+    per run, stands for everything before 5.0."""
     if not core.MIS.ok:
         return None
     rows, facs, counted = core.MIS.rows, core.MIS.factions, core.known_rep(sessions)
-    done, into = Counter(), defaultdict(dict)
-    for s in sc_plan.since_start(sessions, core.WIPES[-1] if core.WIPES else None):
-        done.update(s.get("contracts_cls") or {})
-    matched, giver = 0, Counter()
-    for cls, n in done.items():
+    now, before = core.rep_done(sessions)
+    old, giver = sc_rep.carried(before, facs)
+    into, giver = defaultdict(dict), Counter(giver)
+    matched = sum(n for cls, n in before.items() if sc_rep.match(sc_rep.old_list()["rows"], cls))
+    for fac, n in old.items():
+        if n:
+            into[fac][None] = [f"Before {sc_rep.SCALE}", giver[fac], None, None, n]
+    for cls, n in now.items():
         i = core._rep_match(cls)
         if i is None:
             continue
@@ -129,7 +134,7 @@ def plan(core, sessions, own=None):
         for fac, (lo, hi) in sc_plan.rep_gains(rows[i]).items():
             if lo <= 0:
                 continue
-            title = sc_plan.clean_title(rows[i][sc_plan.TITLE])
+            title = sc_plan.title_of(rows[i]) or "Other Contracts"
             e = into[fac].setdefault((title, lo, hi), [title, 0, lo, hi, 0])
             e[1] += n
             e[4] += n * lo
@@ -137,7 +142,7 @@ def plan(core, sessions, own=None):
     for fac in list(facs) + [f for f in counted if f not in facs]:
         r, best = sc_plan.rep_runs(fac, rows, facs, counted, own), {}
         for c in r["contracts"]:                # one line per name, its variants differ in the place only
-            e = best.setdefault((sc_plan.clean_title(c["title"]), c["rep"], c["rep_max"]), [c["row"], c["rep"], c["rep_max"], c["runs"], []])
+            e = best.setdefault((sc_plan.title_of(rows[c["row"]]), c["rep"], c["rep_max"]), [c["row"], c["rep"], c["rep_max"], c["runs"], []])
             e[4] += [x for x in c["systems"] if x not in e[4]]
         rep[fac] = {"have": r["have"], "source": r["source"], "counted": r["counted"], "proven": r["proven"],
                     "entry": r["entry"], "now": r["standing"], "next": r["next"], "need": r["next_rep"], "gap": r["gap"],
@@ -150,7 +155,7 @@ def plan(core, sessions, own=None):
         have = owned_keys(core, sessions)
         for k, p in sc_plan.blueprint_paths(None, core.BPS.rows, rows, facs, counted, own, have).items():
             path[k] = [p["row"], p["gap"], p["faction"], p["rep_runs"], p["missing"], p["pool"], p["runs"]]
-    return {"rep": rep, "path": path, "counted": [matched, sum(done.values())]}
+    return {"rep": rep, "path": path, "counted": [matched, sum(now.values()) + sum(before.values())]}
 
 
 def shared(core):

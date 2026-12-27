@@ -64,6 +64,7 @@ import sc_slate
 import sc_slate_icon
 import sc_slate_ships
 import sc_assets
+import sc_rep
 import sc_slate_meshes
 import sc_screen
 import sc_ship_log
@@ -3992,7 +3993,7 @@ def _missions_payload():
     rows = []
     for r in MIS.rows:
         r = list(r)
-        r[1] = sc_plan.clean_title(r[1])
+        r[1] = sc_plan.title_of(r)
         if "PLACEHOLDER" in (r[4] or ""):
             r[4], r[5] = "", 0
         rows.append(r)
@@ -6798,17 +6799,32 @@ def split_by_wipe(sessions, wipe):
 
 
 def _rep_match(cls):
-    """Row index of the mission a contract class earns its rep from, None when the wiki has none."""
+    """Row index of the mission a contract class earns its rep from, None when the list has none."""
     i = _mis_match(cls)
     return _mis_family(cls) if i is None else i
 
 
+def rep_done(sessions):
+    """({contract class: times} since 5.0, the same from the last wipe until then). 4.8 took all reputation,
+    5.0 kept the ranks and gave them new steps."""
+    since = split_by_wipe(sessions, WIPES[-1])[0] if WIPES else sessions
+    new = {id(s) for s in split_by_wipe(since, sc_rep.SCALE)[0]}
+    now, before = Counter(), Counter()
+    for s in since:
+        (now if id(s) in new else before).update(s.get("contracts_cls") or {})
+    return now, before
+
+
 def known_rep(sessions):
-    """Counted and proven rep since the last wipe as sc_plan.KnownRep. 4.8 took all reputation.
-    Blueprints stayed, so everything else in the career keeps counting from the start."""
+    """Counted and proven rep since the last wipe as sc_plan.KnownRep. Contracts from before 5.0 count with
+    their old amounts, the rank they made carries over (sc_rep). Blueprints stayed through the wipe, so
+    everything else in the career keeps counting from the start."""
     if not MIS.ok:
         return sc_plan.KnownRep()
-    return sc_plan.known_rep(sessions, MIS.rows, MIS.factions, _rep_match, WIPES[-1] if WIPES else None)
+    now, before = rep_done(sessions)
+    counted = Counter(sc_plan.counted_rep(now, MIS.rows, _rep_match))
+    counted.update(sc_rep.carried(before, MIS.factions)[0])
+    return sc_plan.KnownRep(counted, sc_plan.proven_rep(sessions, MIS.rows, MIS.factions, WIPES[-1] if WIPES else None))
 
 
 def build_eras(sessions):
