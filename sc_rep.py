@@ -47,6 +47,32 @@ def match(rows, cls):
     return None
 
 
+def base(cls):
+    """A contract class without its variant ending, lower case."""
+    return _TAIL.sub("", str(cls or "").lower())
+
+
+def least(rows, cls, giver=None):
+    """[[faction, rep]] for a contract the old list lacks: the lowest its giver paid for the same kind
+    ("Refueling_Pyro_Hard": refueling). giver: the faction the log names. Without one, only when one
+    faction alone gives that kind."""
+    kind = cls.lower().split("_")[0] + "_"
+    paid = {}
+    for k, v in rows.items():
+        if k.startswith(kind):
+            for fac, amount in v or ():
+                if amount > 0:
+                    paid[fac] = min(amount, paid.get(fac, amount))
+    fac = giver or (next(iter(paid)) if len(paid) == 1 else None)
+    return [[fac, paid[fac]]] if fac in paid else None
+
+
+def gave(cls, givers=None):
+    """What a contract from before 5.0 gave at least, None when nobody knows."""
+    rows = old_list()["rows"]
+    return match(rows, cls) or least(rows, cls, (givers or {}).get(base(cls)))
+
+
 def convert(rep, old, new):
     """The new step of the rank that `rep` makes on the old ladder. By name, else by its place."""
     old, new = [s for s in old if s[1] >= 0], [s for s in new if s[1] >= 0]
@@ -57,12 +83,13 @@ def convert(rep, old, new):
     return by_name.get(old[at][0], new[min(at, len(new) - 1)][1])
 
 
-def carried(done, factions):
+def carried(done, factions, givers=None):
     """({faction: rep on the new steps}, {faction: contracts}) from {contract class: times} before 5.0.
-    factions: today's, {name: {"l": [[rank, rep]...]}}. One that is gone in 5.0 is left out."""
+    factions: today's, {name: {"l": [[rank, rep]...]}}. One that is gone in 5.0 is left out.
+    givers: {base(class): faction}, who gave a contract by the log."""
     d, rep, n = old_list(), Counter(), Counter()
     for cls, times in (done or {}).items():
-        for fac, amount in match(d["rows"], cls) or ():
+        for fac, amount in gave(cls, givers) or ():
             rep[fac] += amount * times
             n[fac] += times
     out = {f: convert(v, d["ladders"].get(f) or [], (factions.get(f) or {}).get("l") or []) for f, v in rep.items() if f in factions}

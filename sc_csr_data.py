@@ -119,9 +119,10 @@ def plan(core, sessions, own=None):
         return None
     rows, facs, counted = core.MIS.rows, core.MIS.factions, core.known_rep(sessions)
     now, before = core.rep_done(sessions)
-    old, giver = sc_rep.carried(before, facs)
+    givers = core.rep_givers(sessions)
+    old, giver = sc_rep.carried(before, facs, givers)
     into, giver = defaultdict(dict), Counter(giver)
-    matched = sum(n for cls, n in before.items() if sc_rep.match(sc_rep.old_list()["rows"], cls))
+    matched = sum(n for cls, n in before.items() if sc_rep.gave(cls, givers))
     for fac, n in old.items():
         if n:
             into[fac][None] = [f"Before {sc_rep.SCALE}", giver[fac], None, None, n]

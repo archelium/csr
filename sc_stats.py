@@ -6874,6 +6874,17 @@ def rep_done(sessions):
     return now, before
 
 
+def rep_givers(sessions):
+    """{contract class: faction} by the generator the log names with each accepted contract."""
+    out = {}
+    for s in sessions:
+        for _, cls, gen, _ in ((s.get("accepts") or {}).get("own") or {}).values():
+            k = sc_rep.base(cls)
+            if k and k not in out:
+                out[k] = sc_plan.generator_faction(gen, MIS.factions)
+    return {k: f for k, f in out.items() if f}
+
+
 def known_rep(sessions):
     """Counted and proven rep since the last wipe as sc_plan.KnownRep. Contracts from before 5.0 count with
     their old amounts, the rank they made carries over (sc_rep). Blueprints stayed through the wipe, so
@@ -6882,7 +6893,7 @@ def known_rep(sessions):
         return sc_plan.KnownRep()
     now, before = rep_done(sessions)
     counted = Counter(sc_plan.counted_rep(now, MIS.rows, _rep_match))
-    counted.update(sc_rep.carried(before, MIS.factions)[0])
+    counted.update(sc_rep.carried(before, MIS.factions, rep_givers(sessions))[0])
     return sc_plan.KnownRep(counted, sc_plan.proven_rep(sessions, MIS.rows, MIS.factions, WIPES[-1] if WIPES else None))
 
 
