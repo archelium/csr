@@ -60,6 +60,7 @@ import sc_slate
 import sc_slate_icon
 import sc_slate_ships
 import sc_assets
+import sc_rep
 import sc_slate_meshes
 import sc_screen
 import sc_sound
@@ -3922,15 +3923,17 @@ def _mis_family(cls):
     return out
 
 
-def _rep_payload(contracts_cls):
+def _rep_payload(contracts_cls, before=None):
     """{"rep_floor": [[faction, rep, completions, rank now, next rank, rep to next]],
         "contracts_matched": {mission row index: completions}}
     The floor is the reputation the matched completions alone would have earned —
     missions CIG has retired and event bonuses are invisible, so it is a
-    minimum, never the standing itself."""
-    if not MIS.ok or not contracts_cls:
+    minimum, never the standing itself. before: completions from before 5.0, see sc_rep."""
+    if not MIS.ok or not (contracts_cls or before):
         return {"rep_floor": [], "contracts_matched": {}}
     rep, done, matched = Counter(), Counter(), Counter()
+    for box, got in zip((rep, done), sc_rep.carried(before, MIS.factions)):
+        box.update(got)
     for cls, n in contracts_cls.items():
         i = _mis_match(cls)
         if i is not None:
@@ -6753,10 +6756,13 @@ def split_by_wipe(sessions, wipe):
 def _rep_since_wipe(sessions):
     """rep_floor from the contracts completed since the latest wipe: 4.8 took all reputation.
     Blueprints stayed, so everything else in the career keeps counting from the start."""
-    done = Counter()
-    for s in split_by_wipe(sessions, WIPES[-1])[0] if WIPES else sessions:
-        done.update(s.get("contracts_cls") or {})
-    return _rep_payload(done)["rep_floor"]
+    since = split_by_wipe(sessions, WIPES[-1])[0] if WIPES else sessions
+    now = split_by_wipe(since, sc_rep.SCALE)[0]
+    new = {id(s) for s in now}
+    done, before = Counter(), Counter()
+    for s in since:
+        (done if id(s) in new else before).update(s.get("contracts_cls") or {})
+    return _rep_payload(done, before)["rep_floor"]
 
 
 def build_eras(sessions):

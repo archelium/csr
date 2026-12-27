@@ -141,7 +141,7 @@ re-reads every log once (a minute or so). The exe is about 11 MB. Ship, armor an
 - **A shared contract is hard to miss now.** A soft chord, a voice saying "Contract shared", then the chord again. It ends when you accept.
   Party invites have a sound and voice of their own.
 - **Missions and blueprints for 5.0.** 2,491 contracts and 1,709 blueprints, straight from the game files. Ranks use the new 5.0 steps,
-  Contractor needs 750 rep now instead of 2,200.
+  Contractor needs 750 rep now instead of 2,200. The ranks you earned from 4.8 to 4.10 carry over to them.
 
 ### Fixed
 - **Hermes and 135c had the wrong 3D model.** The Hermes was only an engine, the 135c a 300i.
