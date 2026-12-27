@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the twenty-eight 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the twenty-nine 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 74 MB with the ship, armor and gun models.
@@ -133,13 +133,14 @@ re-reads every log once (a minute or so). The exe is about 74 MB with the ship, 
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.29] — 2026-12-27
 
 ### Changed
 - **Backup & Transfer is now Settings.** Updates, Transfer, Online Data, Telemetry and Kestrel are listed on the left, no more scrolling.
   Tablet access, screen reading and power pips moved from Telemetry to Kestrel.
 
 ### Fixed
+- **Standing Floors count from 4.8 on.** That patch wiped all reputation, older contracts no longer add to it. Blueprints stay.
 - **Standing Floors were too high** for contracts that list several rep amounts for one faction. CSR added all of them, it counts the lowest now.
 - **Scrollbars in CSR's own look.** Slim and rounded, in dark and light. The gray Windows bar cut through the edge of the settings window.
 - The recorder status and disk use in the telemetry settings didn't update while the window was open.

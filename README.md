@@ -135,12 +135,12 @@ Nothing is downloaded or installed while Star Citizen runs. In *Program Files* W
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
 belt-and-braces backup first, open CSR and use **Settings > Transfer > Download archive**.
 
-What happens on your first run of v2.0.0-beta.28, depending on where you're coming from:
+What happens on your first run of v2.0.0-beta.29, depending on where you're coming from:
 
 | Coming from | What to expect |
 |---|---|
 | **v1.0.0** | v1.0.0 kept no archive, so your history is rebuilt from whatever logs you still have. If your saved folder was `…\StarCitizen\LIVE`, CSR now finds `PTU` and `TECH-PREVIEW` beside it on its own — **no need to re-pick a folder** — and a **Channel** dropdown appears if it finds any. |
-| **v2.0.0-beta.12 – v2.0.0-beta.27** | Your archive carries over untouched. No re-read. |
+| **v2.0.0-beta.12 – v2.0.0-beta.28** | Your archive carries over untouched. No re-read. |
 | **v1.1.0 – v2.0.0-beta.11** | Your archive carries over untouched. Logs are re-read once (a minute or so). |
 | **Any earlier version** | The first scan re-reads **every** log (a minute or so). This is deliberate: each release fixes parsing bugs or extracts new data, so nothing older is trusted. It happens once — after that CSR starts, and refreshes, in about a second. |
 
