@@ -53,7 +53,7 @@ class PicsTests(unittest.TestCase):
         with mock.patch.object(sc_csr_pages2, "_pic_keys", lambda k: {"klwe_rifle_black"}):
             got = sc_csr_pages2.pics(core, data)
         self.assertEqual(got["item"], {"Gallant Rifle": "klwe_rifle_black", "Waste": "crate_waste"})
-        self.assertEqual(got["ship"], {"Asgard": "anvl_asgard", "M80": "ORIG_m80"})
+        self.assertEqual(got["ship"], {"Asgard": "anvl_asgard", "M80": "ORIG_m80", "Blade": "vncl_blade", "Reclaimer": "aegs_reclaimer"})     # the last two by their words
 
     def test_no_packs_still_gives_the_plain_class(self):
         self.assertEqual(sc_csr_pages2._best(["a_long_one", "a"], set()), "a")

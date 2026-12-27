@@ -46,8 +46,14 @@ def _best(classes, have):
     return next((c for c in ordered if c.lower() in have), ordered[0])
 
 
-def _ship_classes(core, flown):
-    """{ship name: [classes]}: every hull the size table knows, and what the account flew."""
+def _ship_words(name):
+    """The words a class has to have for a name: "Aurora Mk I LN" goes by aurora and ln."""
+    return {w for w in name.lower().replace("-", " ").split() if w not in ("mk", "i", "ii", "hercules")}
+
+
+def _ship_classes(core, flown, wanted=()):
+    """{ship name: [classes]}: every hull the size table knows, and what the account flew. A wanted name
+    without one takes the classes with all of its words."""
     out = {}
     try:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sc_ship_sizes.json"), encoding="utf-8") as fh:
@@ -61,6 +67,11 @@ def _ship_classes(core, flown):
     for name, cls in flown:
         if cls:
             out.setdefault(name, []).append(cls)
+    for name in wanted:
+        words, second = _ship_words(name), "II" in name.split()
+        near = [c for c in sizes if words and words <= set(c.split("_")) and ("mk2" in c) == second]
+        if name not in out and near:
+            out[name] = near
     return out
 
 
@@ -73,7 +84,7 @@ def pics(core, data):
         items.update(i)
     flown = [(s["n"], s["c"]) for ch in (data.get("ch") or {}).values() for a in (ch.get("acct") or {}).values()
              for s in (((a.get("csr") or {}).get("ships") or {}).get("list") or [])]
-    by_ship, by_item = _ship_classes(core, flown), {}
+    by_ship, by_item = _ship_classes(core, flown, ships), {}
     if core.ITEMS.ok:
         for cls, name in core.ITEMS.idx.items():
             if name in items:
@@ -109,7 +120,7 @@ PAGES2_CSS = r"""
 .p2-leg{display:flex;flex-wrap:wrap;gap:.55rem 1.7rem;margin-top:.55rem}.p2-leg>div{display:grid;grid-template-columns:.7rem auto;gap:.05rem .5rem;align-items:center;font-size:.9rem;color:var(--lb)}.p2-leg i{width:.7rem;height:.7rem;border-radius:2px}
 .p2-leg b{grid-column:2;font-size:1.15rem;color:var(--tx);white-space:nowrap}.p2-leg small{font-size:.84rem;color:var(--lb);font-weight:var(--w-text)}
 .p2-facts{display:grid;grid-template-columns:repeat(var(--c,1),minmax(0,1fr));gap:0 1.8rem}.p2-facts>div{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2);padding:.36rem 0;min-width:0}
-.p2-facts>div:nth-child(-n+4):nth-child(-n + var(--c,1)){border:0}.p2-facts.c1>div:first-child,.p2-facts.c2>div:nth-child(-n+2),.p2-facts.c3>div:nth-child(-n+3),.p2-facts.c4>div:nth-child(-n+4){border:0;box-shadow:none}.p2-facts span{color:var(--lb)}.p2-facts b{text-align:right;white-space:nowrap}.p2-facts.fill{flex:1;grid-auto-rows:minmax(1.8rem,4rem)}
+.p2-facts.c1>div:first-child,.p2-facts.c2>div:nth-child(-n+2),.p2-facts.c3>div:nth-child(-n+3),.p2-facts.c4>div:nth-child(-n+4){border:0;box-shadow:none}.p2-facts span{color:var(--lb)}.p2-facts b{text-align:right;white-space:nowrap}.p2-facts.fill{flex:1;grid-auto-rows:minmax(0,1fr);max-height:calc(var(--k,8)*4rem)}
 .p2-tb{font-size:.94rem;table-layout:fixed}.p2-tb td{height:var(--h,2.1rem);padding-top:0;padding-bottom:0;overflow:hidden;text-overflow:ellipsis}.p2-tb td .s-slot{width:3.3rem;height:calc(var(--h,2.1rem) - .3rem)}.p2-tb td .s-coin{width:1.75rem}.p2-tb a:hover{text-decoration:underline;text-underline-offset:.2rem}
 .p2-two i.b{background:var(--g4)}
 .p2-photo{position:relative;border-radius:.35rem;overflow:hidden;box-shadow:var(--slots);background:var(--slot);min-width:0}.p2-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,rgba(8,10,12,.65) 62%,rgba(8,10,12,.92))}
@@ -160,7 +171,7 @@ const p2TlmOff=t=>`<div class="s-empty" style="gap:1.2rem">${t}<button type="but
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-p2set]'); if(b) setOpen(b.dataset.p2set); });
 // big or small numbers side by side: [value, label, small line, tooltip]. A value of null reads N/A
 const p2Kp=(a,c,st)=>`<div class="p2-kp ${c||''}" style="${st||''}">${a.filter(Boolean).map(([v,l,s,t])=>`<div class="${v==null?'p2-na':''}" ${t?`title="${attrEsc(t)}"`:''}><b>${v==null?'N/A':p2Num(v)}</b><span>${l}</span>${s?`<i>${s}</i>`:''}</div>`).join('')}</div>`;
-const p2Facts=(a,c=1,cls)=>`<div class="p2-facts c${c} ${cls||''}" style="--c:${c}">${a.filter(Boolean).map(([k,v])=>`<div><span>${k}</span><b>${p2Num(v)}</b></div>`).join('')}</div>`;
+const p2Facts=(a,c=1,cls)=>`<div class="p2-facts c${c} ${cls||''}" style="--c:${c};--k:${Math.ceil(a.filter(Boolean).length/c)}">${a.filter(Boolean).map(([k,v])=>`<div><span>${k}</span><b>${p2Num(v)}</b></div>`).join('')}</div>`;
 // parts: [name, value, text, color class]
 function p2Split(a){
   a=a.filter(x=>x[1]>0); const s=a.reduce((x,y)=>x+y[1],0); if(!s) return p2Empty('Nothing Here in This Period');
@@ -181,6 +192,7 @@ const p2Table=(h,rows,st)=>`<table class="s-tb p2-tb" style="${st||''}"><colgrou
 
 // ---- pictures by name
 const p2Pics=()=>DATA.pics||{ship:{},item:{}};
+const p2IsShip=n=>!!((DATA.WIKI||{})[n]||p2Pics().ship[n]&&!p2Pics().item[n]);
 const p2Flown=n=>shipsOf().list.some(s=>s.n===n);
 const p2Ship=n=>slotHtml('ship',p2Pics().ship[n]||'',{sil:'ship'});
 // the silhouette for an item known by its name only
@@ -281,12 +293,12 @@ function p2Steps(pts){
 }
 function secEconomy(v){
   const st=tlmStats(v), x=k=>(st[k]||{}).v, has=st.uec_end, net=(x('uec_earned')||0)-(x('uec_spent')||0), comm=v.commodity_spend||0, fleet=A().career.fleet_max, B=v.top_items||[], sh=(v.shops||[]).length;
-  const bal=has?`<div class="s-plate p2-lead" style="display:flex;flex-direction:column;gap:.7rem"><div style="display:flex;justify-content:space-between;align-items:flex-end"><div><span class="s-m">${current==='all'?'Balance':'Latest Balance'}</span><div class="s-key" style="font-size:2.7rem;line-height:1.1;font-weight:var(--w-strong)">${fmt(x('uec_end'))} <span class="s-m" style="font-size:1.1rem;font-weight:var(--w-text)">aUEC</span></div></div><span class="s-m">${p2Tlm}</span></div>${p2Steps((v.tlm||{}).wallet_series||[])}</div>`
+  const bal=has?`<div class="s-plate p2-lead" style="display:flex;flex-direction:column;gap:.7rem;min-height:0"><div style="display:flex;justify-content:space-between;align-items:flex-end"><div><span class="s-m">${current==='all'?'Balance':'Latest Balance'}</span><div class="s-key" style="font-size:2.7rem;line-height:1.1;font-weight:var(--w-strong)">${fmt(x('uec_end'))} <span class="s-m" style="font-size:1.1rem;font-weight:var(--w-text)">aUEC</span></div></div><span class="s-m">${p2Tlm}</span></div>${p2Steps((v.tlm||{}).wallet_series||[])}</div>`
     :`<div class="s-plate p2-lead" style="display:flex;flex-direction:column;gap:1rem">${p2Kp([[fmt(v.spend||0),'aUEC Spent in Shops']],'big')}${p2TlmOff('Record Telemetry to See Your Balance')}</div>`;
   const facts=[...(has?[['Earned',x('uec_earned')||0],['Spent',x('uec_spent')||0],['Net',(net>0?'+':'')+fmt(net)],['Biggest Rise',x('uec_max_rise')||0],['Biggest Drop',x('uec_max_drop')||0]]:[]),['Purchases',v.purchases||0],['Stores Used',sh],['Fleet Size',fleet?plural(fleet,'Ship'):'N/A']];
-  const isShip=n=>p2Pics().ship[n]&&!p2Pics().item[n], amt=(n,q)=>q>1?`${n}, ${fmt(q)}x`:n;
-  const items=B.map(([n,a,q])=>Object.assign(isShip(n)?p2ShipRow(n,a,fmt(a)):p2ItemRow(n,a,fmt(a)),{n:amt(n,q),t:`${n}, ${plural(q,'Unit')}`}));
-  p2Page('economy','Economy',`<div class="s-grid" style="grid-template-columns:minmax(0,1fr) 18rem;height:19rem;flex:none">${bal}<div class="s-plate" style="padding:.4rem 1.1rem;display:flex">${p2Facts(facts,1,'fill')}</div></div>`+
+  const amt=(n,q)=>q>1?`${n}, ${fmt(q)}x`:n;
+  const items=B.map(([n,a,q])=>Object.assign(p2IsShip(n)?p2ShipRow(n,a,fmt(a)):p2ItemRow(n,a,fmt(a)),{n:amt(n,q),t:`${n}, ${plural(q,'Unit')}`}));
+  p2Page('economy','Economy',`<div class="s-grid" style="grid-template-columns:minmax(0,1fr) 18rem;grid-template-rows:minmax(0,1fr);height:19rem;flex:none">${bal}<div class="s-plate" style="padding:.4rem 1.1rem;display:flex;min-height:0">${p2Facts(facts,1,'fill')}</div></div>`+
     `<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">${secBox('Top Items Bought','aUEC Spent',p2Bars(items,{w:'15rem',none:'Nothing Bought in This Period'}))}<div class="s-col">${secBox('Money Spent in Shops','aUEC',v.spend?p2Split([['Items and Ships',v.item_spend||0,fmt(v.item_spend||0)],[`Cargo, ${plural(v.commodity_buys||0,'Buy')}`,comm,fmt(comm),'p2-c2']]):p2Empty('Nothing Bought in This Period','min-height:4rem'),'flex:none')}${secBox('What You Buy','Purchases',p2Bars((v.buy_cats||[]).map(([n,c])=>p2KindRow(n,c)),{w:'13rem'}),'flex:1')}</div></div>`);
 }
 

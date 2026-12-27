@@ -100,7 +100,7 @@ class Logic(unittest.TestCase):
         tabs = {"missions": [None], "combat": ["ships", "gear", "injuries"], "economy": [None], "flight": ["ships", "travel", "records"],
                 "activity": ["play", "foot"], "stability": ["overview", "crashes", "connection", "inventory"],
                 "system": ["machine", "speed", "settings"], "orgs": [None], "legacy": ["pu", "ac"]}
-        got = page("(()=>{const out={};for(const [s,L] of Object.entries(%s)) for(const t of L) for(const v of [view(),{}]){ section=s; if(t) p2TabOf[s]=t; "
+        got = page("(()=>{const out={};for(const [s,L] of Object.entries(%s)) for(const t of L) for(const v of [view(),{hours:0,sessions:0,avg_min:0,longest_h:0,active_days:0,streak:0}]){ section=s; if(t) p2TabOf[s]=t; "
                    "try{ SECTIONS[s].fn(v); out[s+t+(v===view())]=boxes.c.innerHTML; }catch(e){ out[s+t+(v===view())]='ERR '+e.stack; } } return out;})()" % json.dumps(tabs))
         for k, h in got.items():
             self.assertTrue(h.startswith('<div class="s-page'), k + h[:300])
