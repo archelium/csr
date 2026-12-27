@@ -88,11 +88,8 @@ class PlaceList(unittest.TestCase):
         self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
 
     def test_turn_is_the_one_kestrel_uses(self):
-        src = re.search(r"SURF_SUN = \{'Nyx I': \{(.*?)\}\}", sc_slate_surf.SURF_MODEL_JS).group(1)
-        t = D.TURN["Nyx I"]
-        self.assertIn(f"a0: {t['a0']}, t0: {t['t0']}", src)
-        self.assertIn(f"c: [{t['c'][0]}, {t['c'][1]}, 0]", src)
-        self.assertEqual(sc_slate_surf.SURF_MODEL_JS.count("h: 2.48"), 1)
+        src = json.loads(re.search(r"const SURF_SUN = (\{.*?\});", sc_slate_surf.SURF_MODEL_JS).group(1))
+        self.assertEqual({k: src["Nyx I"][k] for k in ("c", "h", "a0", "t0")}, D.TURN["Nyx I"])
 
 
 class Seen(unittest.TestCase):
@@ -173,16 +170,14 @@ class Plan(unittest.TestCase):
         with mock.patch.object(sc_csr_data, "catalog", return_value=None):
             self.assertEqual(D.plan([mission(1)])["open"][0]["title"], "Job 1")
 
-    def test_your_position_only_where_the_turn_is_known(self):
-        t0 = D.TURN["Nyx I"]["t0"]
-        c, a = D.TURN["Nyx I"]["c"], math.radians(D.TURN["Nyx I"]["a0"])
-        pos = {"x": c[0] + math.cos(a) * 1e-3, "y": c[1] + math.sin(a) * 1e-3, "z": 0, "t": t0, "id": "s"}
-        got = D.here(mock.Mock(ground=None, pos=pos), {"shard": "s"}, self.cat, t0 + 5)
-        self.assertLess(math.dist(got["xyz"], [R, 0, 0]), 1)
-        self.assertIsNone(D.here(mock.Mock(ground=None, pos=pos), {"shard": "s"}, self.cat, t0 + 9999))
-        self.assertIsNone(D.here(mock.Mock(ground=None, pos=pos), {"shard": "other"}, self.cat, t0 + 5))
-        self.assertIsNone(D.here(mock.Mock(ground=None, pos=dict(pos, x=0)), None, self.cat, t0 + 5))
-        self.assertIsNone(D.ground_fix("Bloom", pos, t0))
+    def test_your_position_has_to_be_fresh(self):
+        g = {"x": R / 1000, "y": 0, "z": 0, "t": 1000, "id": "s", "body": "Nyx I"}
+        at = lambda server, now, **k: D.here(mock.Mock(ground=dict(g, **k)), server, self.cat, now)       # noqa: E731
+        self.assertLess(math.dist(at({"shard": "s"}, 1005)["xyz"], [R, 0, 0]), 1)
+        self.assertIsNone(at({"shard": "s"}, 1000 + D.HERE_S))
+        self.assertIsNone(at({"shard": "other"}, 1005))
+        self.assertIsNone(at(None, 1005, body="Nowhere"))
+        self.assertIsNone(D.here(mock.Mock(ground=None), None, self.cat, 1005))
 
 
 class Store(unittest.TestCase):

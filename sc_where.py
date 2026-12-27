@@ -1,0 +1,162 @@
+"""Where you are: a star-system position as a spot on a planet or moon, and /showlocation off the clipboard.
+
+A planet turns, a star-system position only becomes a spot on the ground with its angle at that moment. The game's files
+have the hours per turn, not the angle. It is measured: r_displayinfo prints your position from the star and from the
+planet's centre at once (sc_screen), the difference is the angle. One look is enough, it is kept in a small file."""
+import ctypes
+import json
+import math
+import os
+import re
+import time
+
+import sc_poi_data
+
+BODIES = sc_poi_data.BODIES
+#: angle in degrees at a moment in unix seconds. Two readings on 2026-12-25, seven hours apart, agree within 0.02 degrees
+TURN = {"Nyx I": (346.0730602709338, 1798167655)}
+NEAR = (.9, 1.35)           # how far from the middle still counts as there, in radii
+CLIP_S = .05                # between looks at the clipboard's change number. The planet moves 35 m in that time
+SHOW_RE = re.compile(r"\s*Coordinates:\s*x:\s*(-?\d+(?:\.\d+)?)\s+y:\s*(-?\d+(?:\.\d+)?)\s+z:\s*(-?\d+(?:\.\d+)?)\s*")
+
+
+def parse_showlocation(text):
+    """(x, y, z) in Gm from the star out of what /showlocation copies, None for any other text."""
+    m = SHOW_RE.fullmatch(text or "")
+    return tuple(float(v) / 1e9 for v in m.groups()) if m else None
+
+
+def from_centre(body, pos):
+    """A star-system position in Gm as km from the body's middle, not turned."""
+    return tuple((p - c) * 1e6 for p, c in zip(pos, BODIES[body]["c"]))
+
+
+def at_radius(body, km):
+    return NEAR[0] * BODIES[body]["r"] < km < NEAR[1] * BODIES[body]["r"]
+
+
+def body_at(pos, system=None):
+    """The planet or moon at a star-system position in Gm, None in space. system: only look in that one."""
+    near = [(d / b["r"], n) for n, b in BODIES.items() if system in (None, b["sys"])
+            for d in (math.hypot(*from_centre(n, pos)),) if at_radius(n, d)]
+    return min(near)[1] if near else None
+
+
+class Turns:
+    """How far each planet and moon has turned. Known for Nyx I, measured for the others."""
+
+    def __init__(self, path=None):
+        self.path, self.map = path, dict(TURN)
+        try:
+            with open(path or "", encoding="utf-8") as fh:
+                for n, v in json.load(fh).items():
+                    if n in BODIES and isinstance(v, list) and len(v) == 2:
+                        self.map[n] = (float(v[0]), float(v[1]))
+        except (OSError, ValueError, TypeError, AttributeError):
+            pass
+
+    def angle(self, body, t):
+        """Degrees at t in unix seconds, None while unknown."""
+        if body not in self.map:
+            return None
+        a, t0 = self.map[body]
+        h = BODIES[body]["h"]
+        return (a + ((t - t0) / (h * 3600) * 360 if h else 0)) % 360
+
+    def ground(self, body, pos, t):
+        """A star-system position in Gm at t as km from the body's middle in its own turning frame, None while its turn is unknown."""
+        a = self.angle(body, t)
+        if a is None:
+            return None
+        x, y, z = from_centre(body, pos)
+        a = math.atan2(y, x) - math.radians(a)
+        h = math.hypot(x, y)
+        return (h * math.cos(a), h * math.sin(a), z)
+
+    def drift(self, body, secs):
+        """km the ground moves in so many seconds, at the equator."""
+        h = BODIES[body]["h"]
+        return 2 * math.pi * BODIES[body]["r"] / (h * 3600) * secs if h else 0.0
+
+    def measure(self, body, pos, ground, t):
+        """Learn the angle from both positions of one moment. True when it is news."""
+        x, y, z = from_centre(body, pos)
+        if abs(math.hypot(x, y, z) - math.hypot(*ground)) > .05 or abs(z - ground[2]) > .05:
+            return False                    # not the same spot
+        if math.hypot(x, y) < .1 * BODIES[body]["r"]:
+            return False                    # over a pole the angle says nothing
+        a = math.degrees(math.atan2(y, x) - math.atan2(ground[1], ground[0])) % 360
+        old = self.angle(body, t)
+        if old is not None and abs((a - old + 180) % 360 - 180) < .005:
+            return False
+        self.map[body] = (a, t)
+        self.save()
+        return True
+
+    def save(self):
+        if not self.path:
+            return
+        try:
+            with open(self.path + ".part", "w", encoding="utf-8") as fh:
+                json.dump({n: list(v) for n, v in self.map.items() if v != TURN.get(n)}, fh, indent=1)
+            os.replace(self.path + ".part", self.path)
+        except OSError:
+            pass
+
+
+def clip_number():
+    """Windows counts every change of the clipboard."""
+    return ctypes.WinDLL("user32").GetClipboardSequenceNumber()
+
+
+def clip_text(most=200):
+    """The first characters of the text on the clipboard, "" without any."""
+    u, k, vp = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p
+    u.GetClipboardData.restype = k.GlobalLock.restype = vp
+    k.GlobalSize.restype = ctypes.c_size_t
+    for _ in range(5):
+        if u.OpenClipboard(None):
+            break
+        time.sleep(.02)                     # another program has it open
+    else:
+        return ""
+    try:
+        h = vp(u.GetClipboardData(13))      # CF_UNICODETEXT
+        p = k.GlobalLock(h) if h else None
+        if not p:
+            return ""
+        try:
+            return ctypes.wstring_at(p, min(most, k.GlobalSize(h) // 2)).split("\0")[0]
+        finally:
+            k.GlobalUnlock(h)
+    finally:
+        u.CloseClipboard()
+
+
+class Clip:
+    """Waits for /showlocation. The text is only looked at when it was copied while the game is in front."""
+
+    def __init__(self, on, heard, number=clip_number, text=clip_text, front=lambda: False, now=time.time):
+        self.on, self.heard, self.number, self.text, self.front, self.now = on, heard, number, text, front, now
+        self.last = None
+
+    def step(self):
+        """One look. Seconds until the next one."""
+        if not self.on():
+            self.last = None
+            return 1.0
+        n, t = self.number(), self.now()
+        was, self.last = self.last, n
+        if was is not None and n != was and self.front():
+            pos = parse_showlocation(self.text())
+            if pos:
+                self.heard(pos, t)
+        return CLIP_S
+
+    def run(self):
+        while True:
+            try:
+                wait = self.step()
+            except Exception:               # never takes CSR down
+                wait = 5.0
+            time.sleep(wait)

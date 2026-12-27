@@ -56,7 +56,7 @@ class SettingsTests(unittest.TestCase):
         for name, ids in {"transfer": "dmExport dmExportTlm dmLogsBtn dmHint dmPasteToggle dmPastePath dmPasteGo dmImportBtn dmFile dmMsg",
                           "online": "olWhen olBtn",
                           "telemetry": "tlmChannels tlmRec tlmRecord tlmDetail tlmKeep tlmMax tlmGroups tlmDisk tlmDeleteAll tlmUnmatched tlmErr",
-                          "kestrel": "tlmPhone tlmPhoneBox tlmQr tlmUrl tlmNewLink tlmReadName tlmPowerKeys kesErr"}.items():
+                          "kestrel": "tlmPhone tlmPhoneBox tlmQr tlmUrl tlmNewLink tlmReadName tlmReadClip tlmPowerKeys kesErr"}.items():
             part = self.section(name)
             for i in ids.split():
                 self.assertIn('id="%s"' % i, part)

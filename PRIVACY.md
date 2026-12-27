@@ -24,7 +24,10 @@ has no account, login, server, database, analytics, or telemetry.
 - **The game's window on your screen,** only with "Read server name, player count, position and video memory" on and only
   while the game is in front. The whole window from the menu until you join, then its top right
   corner every 2 seconds. Pictures stay in memory and are never saved or sent. Only the server
-  name is kept, in `csr_shard_names.json`.
+  name is kept, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
+  in `csr_planet_turns.json`, not the position itself.
+- **Your clipboard,** only with "Position From /showlocation" on. CSR reads it when something is copied while the game is
+  in front, and only uses the line `/showlocation` puts there. Other text is dropped at once.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
   what you typed. It isn't kept.
 - **Warning sounds** come with CSR. PULL UP and SINK RATE are made on your PC with Windows'

@@ -130,7 +130,7 @@ class PopTests(unittest.TestCase):
     def reader(self, looks, st, on=True):
         clock = [1000.0]
         r = s.Reader(lambda: on, lambda: st, None, self.said.append, Eye, None, lambda x: None, lambda: clock[0],
-                     lambda eye, strip: (looks.pop(0) + (None,))[:4])
+                     lambda eye, strip, near=(): (looks.pop(0) + (None,))[:4])
         return r, clock
 
     def setUp(self):

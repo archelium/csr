@@ -74,3 +74,22 @@ Not tested in the game yet:
 - Is 0.6 s long enough for a hold.
 - Does F8 give the same starting point on every ship.
 - Do taps 0.07 s apart all count.
+
+## Position
+
+`sc_screen.py` reads r_displayinfo, `sc_where.py` turns it into a spot on a planet and waits for `/showlocation`.
+
+- The zone lines have your position from the star (Root and SolarSystem) and from the middle of the planet, to 0.1 m.
+- Windows reads 0 as e or o and 5 as S. A number counts as a whole or not at all. Two passes over the same picture have to
+  agree, or the planet's line has to match the star's: same z, same distance from the middle.
+- Both lines at once give the planet's turn. Kept in `csr_planet_turns.json`, a changed one replaces it. Only Nyx I ships with CSR.
+- `/showlocation` copies `Coordinates: x: y: z:` in metres from the star. Without the planet's turn it is only a position in space.
+- Tried with drawn pictures at 1080p, 1440p and 4K: 18 of 18 on calm backgrounds exact, 0 of 27 wrong. On a very busy
+  background only 4K was read. 0.12 to 0.3 s per look.
+
+Not tested in the game yet:
+
+- The real font and motion blur, on foot and in flight.
+- Does `r_displayinfo 1` show the zone lines too. It would be less text.
+- Do the planets keep their turn over a patch.
+- Position inside stations and aboard a moving ship.

@@ -312,8 +312,8 @@ function placeOrg(B,pn,u){const L=surfList(SURF_SUN[pn].sys,u).filter(p=>p.ok&&p
  const old=PL.org;if(old&&PL.body===pn){const d=surfTo(B,u,old),s=xy(d),mv=o=>{if(o){o.e+=s[0];o.n+=s[1]}};mv(S.route);mv(S.ship0);A.U=[A.U[0]+s[0],A.U[1]+s[1]];A.Ud=A.U.slice();if(A.goal)A.goal=null}else{S.route=null;S.ship0=null;A.U=[0,0]}PL.org=u;PL.body=pn;PL.at=0}
 function place(now){const pn=surfBody(HERE.sys),B=SURF_SUN[pn],Y=MODEL.live&&S.view==='ground'&&pn?surfYou(HERE.sys):null;
  if(!Y||!Y.u||Y.age>1800){S.nopos=true;S.me=null;PL.u=null;PL.age=null;if(S.route&&!S.route.ship)S.route=null;return}
- if(PL.body!==pn||!PL.org||surfTo(B,PL.org,Y.u).km>120)placeOrg(B,pn,Y.u);
- const d=surfTo(B,PL.org,Y.u),g=[d.km*Math.sin(d.b*R2),d.km*Math.cos(d.b*R2)],was=S.nopos;S.nopos=false;PL.u=Y.u;PL.age=Y.age;PL.B=B;S.me={body:pn,u:Y.u};S.body=S.body||pn;
+ const nm=surfMarks(pn).length;if(PL.body!==pn||!PL.org||PL.nm!==nm||surfTo(B,PL.org,Y.u).km>120){PL.nm=nm;placeOrg(B,pn,Y.u)}
+ const d=surfTo(B,PL.org,Y.u),g=[d.km*Math.sin(d.b*R2),d.km*Math.cos(d.b*R2)],was=S.nopos;S.nopos=false;PL.u=Y.u;PL.age=Y.age;PL.Y=Y;PL.B=B;S.me={body:pn,u:Y.u};S.body=S.body||pn;
  if(was||Math.hypot(g[0]-A.U[0],g[1]-A.U[1])>25||!SC)A.U=g;else A.goal=g;
  if(now-PL.at>900){PL.at=now;PL.near=S.all.map(q=>{const e=q[2]-A.U[0],n=q[3]-A.U[1];return[q[0],Math.hypot(e,n),Math.atan2(e,n)/R2,q]}).sort((a,b)=>a[1]-b[1]);S.places=PL.near.slice(0,24).map(q=>q[3])}}
 const spotOf=n=>S.all.find(q=>q[0]===n);
@@ -394,7 +394,7 @@ function share(){const v=SHR.v;if(!v||combat)return'';const W=SHARE_KIND[v.kind]
  return`<div class="sh ${m?'m':''}" role="alert" data-a="share">${ic(W.icon)}<div><i>${m?v.n>1?W.misses:W.miss:v.n>1?W.many:W.one}</i><span>${esc(v.name)}</span><em>${info}</em></div><b>${m?v.ago<60?Math.floor(v.ago):Math.floor(v.ago/60):Math.ceil(v.left)}<u>${m&&v.ago>=60?'min':'s'}</u>${m?'<small>AGO</small>':''}</b><s style="width:${m?0:(v.left/v.total*100).toFixed(1)}%"></s></div>`}
 /* ---------- lists beside the scene ---------- */
 const H4=(i,t,r)=>`<h4><em>${i?ic(i):''}${t}</em>${r?`<span>${r}</span>`:''}</h4>`,arrow=b=>`<s style="transform:rotate(${Math.round(b/4)*4}deg)"></s>`;
-function sunRow(){if(!PL.u||!PL.B)return'';const s=surfSun(PL.B,PL.u,surfNow()),at=new Date(Date.now()+s.s*1000),m=Math.round(s.s/60);return`<p class="sun">${ic(s.day?'x-sun':'x-moon')}<span>${s.day?'Sunset':'Sunrise'}</span><b>${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')}<u>${m<1?'now':m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'}</u></b></p>${PL.age>120?`<p class="age"><span>Position</span><b>${surfAge(PL.age).toLowerCase()}</b></p>`:''}`}
+function sunRow(){if(!PL.u||!PL.B)return'';const s=surfSun(PL.B,PL.u,surfNow()),at=new Date(Date.now()+(s?s.s:0)*1000),m=s?Math.round(s.s/60):0;return(!s?'':`<p class="sun">${ic(s.day?'x-sun':'x-moon')}<span>${s.day?'Sunset':'Sunrise'}</span><b>${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')}<u>${m<1?'now':m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'}</u></b></p>`)+(surfOld(PL.Y)||PL.Y.est&&PL.Y.err>=.1?`<p class="age"><span>Position</span><b>${surfSays(PL.Y).toLowerCase()}</b></p>`:'')}
 function near(n,mr){if(!MODEL.live)return'';if(S.nopos)return H4('x-pin','POSITION UNKNOWN')+(placeNow()?`<p><span>${esc(placeNow())}</span></p>`:'')+contracts();
  const rt=S.route&&S.route.n0,ms=PL.near.filter(q=>S.pin[q[0]]).slice(0,2),rest=PL.near.filter(q=>q[0]!==rt&&!ms.includes(q)).slice(0,n-ms.length-(rt?1:0)),r=q=>`<p class="t" data-a="to:${encodeURIComponent(q[0])}">${arrow(q[2]-mr)}${S.pin[q[0]]?`<i class="mn">${S.pin[q[0]]}</i>`:''}<span>${esc(q[0])}</span><b>${kmT(q[1])}</b></p>`;
  return H4('x-pin','NEAREST')+ms.concat(rest).map(r).join('')+(rt?'<button class="key" data-a="clear">CLEAR ROUTE</button>':'')+sunRow()}

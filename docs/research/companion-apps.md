@@ -62,6 +62,8 @@ is busy, the game ignored letters sent as text (Spooner pastes instead), the but
 The planet's own line on the screen turns with the planet. It needs no clock and no turn value, which makes the screen
 the more exact source on the ground once the decimals are kept.
 
+Built on 2026-12-27: points 1 to 3 below. See Position in `docs/telemetry/NOTES.md`.
+
 ### Recommendation: keep ours, sharpen it, add /showlocation as a second source
 
 1. **Sharpen the screen reader.** Keep the decimals. Compare several readings of one picture instead of pictures seconds

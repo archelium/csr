@@ -72,6 +72,7 @@ import sc_assets
 import sc_rep
 import sc_slate_meshes
 import sc_screen
+import sc_where
 import sc_ship_log
 import sc_sound
 import sc_telemetry
@@ -641,7 +642,7 @@ def self_test(out):
 
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
-                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False, "anti_afk": False,
+                "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": False, "read_clip": False, "anti_afk": False,
                 "power_keys": False, "pip_presets": None}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
@@ -673,11 +674,12 @@ def save_tlm_settings(changes):
 
 def validate_tlm_settings(body):
     """(True, cleaned) for a settings POST body, (False, error message) otherwise.
-    Only record, detail, keep_days, max_mb, groups, phone, read_name, anti_afk and power_keys are taken. Other keys are dropped."""
+    Only record, detail, keep_days, max_mb, groups, phone, read_name, read_clip, anti_afk and power_keys
+    are taken. Other keys are dropped."""
     if not isinstance(body, dict):
         return False, "Bad request."
     out = {}
-    for key in ("record", "phone", "read_name", "anti_afk", "power_keys"):
+    for key in ("record", "phone", "read_name", "read_clip", "anti_afk", "power_keys"):
         if key in body:
             if not isinstance(body[key], bool):
                 return False, f"{key} must be true or false."
@@ -1173,16 +1175,26 @@ _SHARD_NAMES = None         # sc_screen.Names once the trial reader runs
 _SHARD_READER = None
 
 
-def start_name_reader():
-    """The trial that reads the server's name off the join popup. Idle while the setting is off."""
+def _bodies_near(live):
+    """The planets and moons the game says you're at, the innermost first."""
+    state = (((live() or {}).get("snapshot") or {}).get("actor") or {}).get("state") or {}
+    names = [h.get("display_name") for h in ((state.get("location") or {}).get("hierarchy") or []) if isinstance(h, dict)]
+    return [n for n in reversed(names) if n in sc_where.BODIES]
+
+
+def start_name_reader(live):
+    """The trial that reads the screen, and the one that waits for /showlocation. Each idle while its setting is off."""
     global _SHARD_NAMES, _SHARD_READER
     if os.name != "nt" or _SHARD_NAMES is not None:
         return
     _SHARD_NAMES = sc_screen.Names(os.path.join(app_dir(), "csr_shard_names.json"))
     r = sc_screen.Reader(lambda: bool(tlm_settings().get("read_name")),
                          lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
-                         _SHARD_NAMES, cok)
+                         _SHARD_NAMES, cok, turns=sc_where.Turns(os.path.join(app_dir(), "csr_planet_turns.json")),
+                         near=lambda: _bodies_near(live))
     _SHARD_READER = r
+    clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip")), r.heard, front=lambda: sc_screen.game_window() is not None)
+    threading.Thread(target=clip.run, name="showlocation", daemon=True).start()
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
 
 
@@ -1215,6 +1227,10 @@ def set_anti_afk(body):
 _PIPS = sc_keys.Pips(lambda: tlm_settings(), lambda ch: save_tlm_settings(ch), lambda: tlm_channel_now())
 
 
+def _reading(p):
+    return {"t": round(p["t"], 3), "age": round(time.time() - p["t"], 2), "err": p["err"], "src": p["src"]}
+
+
 def live_payload(live, sv=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1233,12 +1249,14 @@ def live_payload(live, sv=None):
                 srv["mem"] = {"used": mem["used"], "total": mem["total"], "age": round(time.time() - mem["t"])}
             pos = _SHARD_READER and _SHARD_READER.pos
             if pos and pos["id"] == srv.get("shard") and pos["t"] >= (srv.get("t") or 0):
-                srv["pos"] = {**{k: round(pos[k], 6) for k in "xyz"}, "t": round(pos["t"], 1), "age": round(time.time() - pos["t"])}
+                # 1e-10 Gm is 0.1 m. A planet moves 35 m in 0.05 s, the times keep their decimals too
+                srv["pos"] = {**{k: round(pos[k], 10) for k in "xyz"}, **_reading(pos)}
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
-                srv["ground"] = {**{k: gnd[k] for k in "xyz"}, "t": round(gnd["t"], 1), "age": round(time.time() - gnd["t"])}
+                srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
     except Exception:
         data["log"] = None
+    data["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()} if _SHARD_READER else {}
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["afk"] = _AFK.status() if _AFK else None
@@ -8577,6 +8595,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen (trial)</label>
         <input type="checkbox" id="tlmReadName"></div>
       <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
+      <div class="tlmrow"><label for="tlmReadClip">Position From /showlocation</label>
+        <input type="checkbox" id="tlmReadClip"></div>
+      <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. Other text is ignored.</div>
       <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel</label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
@@ -9777,6 +9798,7 @@ function tlmRender(st){
   });
   $('#tlmPhone').checked=!!s.phone;
   $('#tlmReadName').checked=!!s.read_name;
+  $('#tlmReadClip').checked=!!s.read_clip;
   $('#tlmPowerKeys').checked=!!s.power_keys;
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
@@ -9812,6 +9834,7 @@ $('#tlmKeep').onchange=e=>tlmSave({keep_days:e.target.value===''?null:+e.target.
 $('#tlmMax').onchange=e=>tlmSave({max_mb:e.target.value===''?null:+e.target.value});
 $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});
 $('#tlmReadName').onchange=e=>tlmSave({read_name:e.target.checked});
+$('#tlmReadClip').onchange=e=>tlmSave({read_clip:e.target.checked});
 $('#tlmPowerKeys').onchange=e=>tlmSave({power_keys:e.target.checked});
 $('#tlmNewLink').onclick=()=>{
   tlmErr('');
@@ -10543,7 +10566,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         if err:
             cerr(err)
 
-    start_name_reader()
+    start_name_reader(recorder.live)
     start_anti_afk(recorder.live)
     csr_banner()
     # scanning runs in the BACKGROUND so the browser can open onto the animated
