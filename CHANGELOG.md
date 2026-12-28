@@ -144,6 +144,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in CSR
 - **Catalog:** Technical specs of every ship, gun, part, weapon and piece of armor.
+- **Loadouts:** Build a ship or your gear from parts that fit, compare it with stock, and save it.
 - **Temperature on Nyx I:** Now, the next hours, and the day's low and high for every place.
 
 ### Improved
