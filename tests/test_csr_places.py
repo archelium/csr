@@ -371,5 +371,18 @@ class Markup(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr[:800])
 
 
+class SentRoute(unittest.TestCase):
+    @unittest.skipUnless(__import__("shutil").which("node"), "needs node")
+    def test_a_sent_mission_plan_leaves_the_place_card_alone(self):
+        """after "Show on Kestrel" the plan says {"at", "plan": true}, without ids. The card stayed empty for every place, 2026-12-28"""
+        import subprocess
+        import sc_csr_places as page
+        src = next(v for v in vars(page).values() if isinstance(v, str) and "const plSent=" in v)
+        line = next(x for x in src.split("\n") if x.startswith("const plSent="))
+        code = "const pKey=i=>'k'+i;%s;console.log(JSON.stringify([{sent:{at:1,plan:true}},{sent:null},{},{sent:{ids:['k3']}},{sent:{ids:['k3','k4']}},{sent:{ids:['k4']}}].map(p=>plSent(p,3))))" % line
+        got = subprocess.run(["node", "-e", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(got.stdout), [False, False, False, True, False, False], got.stderr[-300:])
+
+
 if __name__ == "__main__":
     unittest.main()

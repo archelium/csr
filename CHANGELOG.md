@@ -148,6 +148,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Improved
 - **Log:** Kestrel's keys with time and the game's answer in csr.log.
 
+### Fixed
+- **Places:** Empty place card after Show on Kestrel in Mission Plan.
+
 ## [2.0.0-beta.36] — 2026-12-28
 
 ### New in Kestrel
