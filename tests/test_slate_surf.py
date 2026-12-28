@@ -122,10 +122,16 @@ class SurfTests(unittest.TestCase):
         self.assertEqual(self.js("[SURF_SUN.Daymar.sys,SURF_SUN.Daymar.r,SURF_SUN.Daymar.h]"), ["stanton", 295, 2.48])
 
     def test_no_sun_while_the_turn_is_unknown(self):
-        self.assertIsNone(self.js("surfSun(SURF_SUN.Daymar,[1,0,0],1798198422)"))
-        got = self.js("(()=>{surfTurns({Daymar:[40,1798198422],Nowhere:[1,2]});return surfSun(SURF_SUN.Daymar,[1,0,0],1798198422)})()")
+        self.assertIsNone(self.js("surfSun(SURF_SUN.Monox,[1,0,0],1798198422)"))
+        got = self.js("(()=>{surfTurns({Monox:[40,1798198422],Nowhere:[1,2]});return surfSun(SURF_SUN.Monox,[1,0,0],1798198422)})()")
         self.assertIn(got["next"], ("sunrise", "sunset"))
         self.assertIsNone(self.js("(()=>{surfTurns({Fuego:[40,1]});return surfSun(SURF_SUN.Fuego,[1,0,0],9)})()"))     # it stands still
+
+    def test_sun_on_every_stanton_body_without_a_reading(self):
+        self.assertEqual(self.js("Object.keys(SURF_SUN).filter(n=>SURF_SUN[n].sys==='stanton'&&!surfSun(SURF_SUN[n],[1,0,0],1798198422))"), [])
+        self.assertIsNone(self.js("SURF_SUN.Daymar.a0"))                # the angle is too rough for a position
+        a, b = self.js("(()=>{const f=()=>surfSun(SURF_SUN.Daymar,[1,0,0],1798198422).s,a=f();surfTurns({Daymar:[40,1798198422]});return [a,f()]})()")
+        self.assertNotAlmostEqual(a, b, delta=60)                        # a measured one wins
 
     def test_which_planet(self):
         body = lambda *a: self.js("surfWhich(%s)" % ",".join(json.dumps(v) for v in a))       # noqa: E731

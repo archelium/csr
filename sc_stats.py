@@ -56,15 +56,22 @@ import sc_names
 import sc_csr_data
 import sc_csr_lean
 import sc_csr_load
+import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
+import sc_csr_hold
+import sc_csr_bp
 import sc_csr_spots
 import sc_csr_pages2
+import sc_csr_pay
 import sc_csr_steel
 import sc_font
+import sc_csr_trades
+import sc_pay
 import sc_deaths
 import sc_myspots
+import sc_mining
 import sc_plan
 import sc_qr
 import sc_keys
@@ -85,6 +92,7 @@ import sc_ship_log
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
+import sc_trades
 import sc_update
 import sc_update_ui
 
@@ -95,7 +103,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 33
+PARSER_VERSION = 36
 
 
 # --------------------------------------------------------------------------- #
@@ -815,9 +823,8 @@ def check_owned_list(body):
 
 
 def accepted_missions():
-    """The open missions of the log being written, for What's Next. See sc_csr_data.missions()."""
-    st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
-    return sc_csr_data.missions(sys.modules[__name__], sc_livelog.get_missions(), st.get("place"))
+    """What's Next's box: Mission Plan's stops in Mission Plan's order. See sc_csr_placedata.brief()."""
+    return sc_csr_placedata.brief(csr_plan())
 
 
 def csr_plan():
@@ -826,7 +833,10 @@ def csr_plan():
     if live is None:
         live = tlm_channel_now() is not None
     st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]) if live else None
-    return sc_csr_placedata.current(sys.modules[__name__], live, st, sc_livelog.get_missions() if live else None)
+    out = sc_csr_placedata.current(sys.modules[__name__], live, st, sc_livelog.get_missions() if live else None)
+    if _SHARD_READER:
+        out["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()}     # measured since the start too
+    return out
 
 
 # --- phone listener --------------------------------------------------------------------
@@ -960,7 +970,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -970,7 +980,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
                                    else _PIPS.do(body) if parts.path.endswith("/pips")
                                    else spots_press(body) if parts.path.endswith("/spots")
-                                   else gather_press(body) if parts.path.endswith("/gather") else slate_action(body)))
+                                   else gather_press(body) if parts.path.endswith("/gather")
+                                   else refinery_press(body) if parts.path.endswith("/refinery") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1107,6 +1118,14 @@ SLATE_ACTIONS = frozenset({
     "v_ifcs_proximity_assist_toggle",
     "v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off",
     "v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off",
+    # job keys (sc_slate_jobs): remote turrets, docking, loading area, mining, salvage
+    "v_enter_remote_turret_1", "v_enter_remote_turret_2", "v_enter_remote_turret_3",
+    "v_toggle_docking_request", "v_atc_loading_area_request",
+    "v_toggle_mining_laser_type", "v_mining_use_permanent_modifier", "v_mining_use_consumable1",
+    "v_mining_use_consumable2", "v_mining_use_consumable3", "v_jettison_volatile_cargo",
+    "v_salvage_focus_all_heads", "v_salvage_focus_left", "v_salvage_focus_right", "v_salvage_focus_fracture",
+    "v_salvage_focus_disintegrate", "v_salvage_increase_beam_spacing", "v_salvage_decrease_beam_spacing",
+    "v_salvage_cycle_modifiers_focused",
     # danger keys (2 s hold on the page)
     "v_eject", "v_self_destruct", "v_emergency_exit", "v_open_all_doors",
     # on foot
@@ -1293,6 +1312,20 @@ def start_name_reader(live):
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
 
 
+# refinery orders and what is mined where you are, see sc_mining
+_REFINERY = sc_mining.Refinery(lambda: os.path.join(app_dir(), sc_mining.FILE))
+
+
+def _refinery_key(log):
+    now, me = tlm_channel_now(None), (log or {}).get("me")
+    return sc_csr_data.rep_key(CHANNEL_ALIAS.get(now[0], now[0]) if now else "LIVE", me) if me else None
+
+
+def refinery_press(body=None):
+    """An order typed in on Kestrel, or a finished one cleared."""
+    return _REFINERY.act(_refinery_key(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])), body)
+
+
 # your deaths and spots, see sc_myspots. The keeper starts with the readers above
 _SPOT_STORE = sc_myspots.Store(lambda: os.path.join(app_dir(), sc_myspots.FILE))
 _BOOK = sc_myspots.Book(_SPOT_STORE)
@@ -1335,6 +1368,14 @@ def gather_press(body):
     return save_gathered(log.get("me"), body)
 
 
+def plan_change(body):
+    """/api/plan with a body, see sc_csr_placedata.act(). A route for Kestrel takes the place of one to a spot."""
+    res = sc_csr_placedata.act(sys.modules[__name__], body, csr_plan)
+    if res["ok"] and isinstance(body, dict) and body.get("do") == "kestrel":
+        _BOOK.route = None
+    return res
+
+
 def spots_page(channel, account, body=None):
     """/api/spots: an account's deaths and spots, after a change when there is a body."""
     if not isinstance(account, str) or not account or not isinstance(channel, str):
@@ -1344,6 +1385,8 @@ def spots_page(channel, account, body=None):
     mine = str(log.get("me") or "").lower() == account.lower() and _spot_key(account) == key
     live = sc_livelog.get_died(CORPSE_BODY_RE) if mine else []
     res = _BOOK.act(key, body, live) if isinstance(body, dict) else {"ok": True}
+    if res["ok"] and isinstance(body, dict) and body.get("do") == "route":
+        sc_csr_placedata.take_off(sys.modules[__name__])        # Kestrel has one route, the last one handed over
     return dict(res, **_BOOK.page(key, live)) if res["ok"] else res
 
 
@@ -1428,6 +1471,7 @@ def live_payload(live, sv=None, sp=None):
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
+    data["paid"] = _PAID.step(time.time(), (((data.get("snapshot") or {}).get("actor") or {}).get("state") or {}).get("uec_balance"), (data["log"] or {}).get("contracts"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
     try:
         data["spots"] = spots_live(data["log"], sp)
@@ -1437,8 +1481,23 @@ def live_payload(live, sv=None, sp=None):
         data["gather"] = gather_live(data["log"])
     except Exception:
         data["gather"] = None
+    try:
+        data["mining"] = sc_mining.live(_REFINERY, _refinery_key(data["log"]), data.get("snapshot"), data["log"], data["gather"])
+    except Exception:
+        data["mining"] = None
+    (data["log"] or {}).pop("refined", None)
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
+
+
+_PAID = sc_pay.Live()
+
+
+def _pay_name(title, cls):
+    """(name, giver, row of the mission list) of a paid contract."""
+    i = _mis_match(cls) if cls and MIS.ok else None
+    row = MIS.rows[i] if i is not None else None
+    return (row and sc_plan.title_of(row)) or title or "Unknown Contract", (row and row[2]) or "", i
 
 
 def _slate_mission_info(title):
@@ -1727,7 +1786,7 @@ def _json_safe(o):
 # account), your main account (per channel) and the blueprints you marked as owned (sc_owned). Kept apart from csr_config.json, which
 # a folder change rewrites whole.
 PREFS_NAME = "csr_prefs.json"
-PREF_KEYS = ("pins", "main", "owned", "gathered")
+PREF_KEYS = ("pins", "main", "owned", "gathered", "trades")
 _RECIPES = sc_recipes.Recipes(lambda: sc_recipes.default_path(resource_dir()))
 _PREFS_LOCK = threading.RLock()
 
@@ -1746,7 +1805,20 @@ def load_prefs():
     out = {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
     out["owned"] = sc_owned.clean(out["owned"])
     out["gathered"] = sc_recipes.clean(out["gathered"])
+    out["trades"] = sc_trades.clean_marks(out["trades"])
     return out
+
+
+def save_trade_marks(body):
+    """Mark loads in the trade log or take marks off. body: {"key": account, "ids": [lot ids], "mark": "use", "lost" or ""}."""
+    b = body if isinstance(body, dict) else {}
+    with _PREFS_LOCK:
+        prefs = load_prefs()
+        got = sc_trades.change_marks(prefs["trades"], b.get("key"), b.get("ids"), b.get("mark"))
+        if got is None:
+            return {"ok": False, "error": "Bad request."}
+        prefs["trades"] = got
+        return {"ok": True, "marks": got.get(b["key"]) or {}} if save_prefs(prefs) else {"ok": False, "error": "Not saved."}
 
 
 def gather_list(account, prefs=None):
@@ -1824,6 +1896,7 @@ def merge_prefs(base, incoming):
             out["main"][ch] = acct
     out["owned"] = sc_owned.merge(out["owned"], (incoming or {}).get("owned"))
     out["gathered"] = sc_recipes.merge(out["gathered"], (incoming or {}).get("gathered"))
+    out["trades"] = sc_trades.merge_marks(out["trades"], (incoming or {}).get("trades"))
     return out
 
 
@@ -4996,6 +5069,8 @@ def scan_log(path):
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
     accepts = sc_plan.AcceptLog()      # contracts you accepted yourself, and the shared ones
+    trade_log = sc_trades.TradeLog()   # buys and sales at the commodity terminals
+    pay_log = sc_pay.EndLog()           # when contracts were open and ended, for what they paid
     death_log = sc_deaths.DeathLog()
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
@@ -5032,6 +5107,10 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_trades.MARKS):
+                    trade_log.feed(line, p)
+                if any(k in line for k in sc_pay.MARKS):
+                    pay_log.feed(line, p)
                 if any(k in line for k in sc_deaths.MARKS):
                     death_log.feed(line, p, stamp_secs)
                 if any(k in line for k in sc_plan.ACCEPT_MARKS):
@@ -5698,7 +5777,8 @@ def scan_log(path):
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
         "places": places_seen, "surface": surface, "shiplog": shiplog,
         "died": death_log.result(first, handle, own_ids, CORPSE_BODY_RE, _sec),
-        "accepts": accepts.result(first, _sec), "air": air, "ship_kills": ship_kills, "inv": inv,
+        "trades": trade_log.result(first, _sec),
+        "accepts": accepts.result(first, _sec), "pay": pay_log.result(first, _sec) if patch_key(patch) >= sc_pay.SINCE else {}, "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
         "haul_com": dict(haul_com), "haul_dest": dict(haul_dest),
@@ -5815,6 +5895,7 @@ def blank_patch():
         "inv": [],
         # telemetry recordings matched to these sessions (sc_tlm_stats career accumulator)
         "tlm": sc_tlm_stats.new_acc(),
+        "pay": [],                      # what contracts paid, see sc_pay
     }
 
 
@@ -5837,6 +5918,7 @@ def fold(agg, s):
         _KNOWN_HANDLES.add(s["handle"].lower().strip())
     agg["sessions"] += 1
     sc_tlm_stats.fold_tlm(agg["tlm"], s.get("_tlm"), s.get("start"))
+    agg["pay"].extend(s.get("_pay") or ())
     agg["seconds"] += s["dur"]
     agg["longest"] = max(agg["longest"], s["dur"])
     if s.get("srv") is not None:
@@ -6850,6 +6932,7 @@ def finalize(agg):
     soft_sum = _episode_summary(agg["softs"], agg["soft_sessions"], agg)
     return {
         "tlm": sc_tlm_stats.finalize_tlm(agg["tlm"], agg["sessions"]),
+        "pay": sc_pay.view(agg["pay"], _pay_name),
         "boots": boot_sum,
         "soft": soft_sum,
         "servers": _server_summary(agg),
@@ -7120,6 +7203,7 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
     """Aggregate one account's sessions into {career, patches, eras, profile, csr...}."""
     per_patch = defaultdict(blank_patch)
     career = blank_patch()
+    sessions = sc_pay.join(sessions)
     for s in sessions:
         fold(per_patch[s["patch"] or UNKNOWN_PATCH], s)
         fold(career, s)
@@ -7141,7 +7225,7 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
         "career": career_f, "patches": patches, "order": order, "months": months,
         "patch_playtime": [[k, patches[k]["hours"]] for k in order],
         "eras": eras,
-        "csr": {**_account_csr(sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
+        "csr": {**_account_csr(sessions, channel, handle), "pay": {k["n"].lower(): [k["pay"], k["ph"] if k["ok"] else None, k["c"]] for k in reversed(career_f["pay"]["kinds"])} if career_f["pay"] else {}, "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
         "profile": prof,
         "orgs": orgs,
     }
@@ -7731,7 +7815,7 @@ class ImportTooLarge(ValueError):
 
 _TOO_LARGE = "Import stopped. A recording in the zip is too large."
 _WIN_RESERVED = re.compile(r"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", re.I)
-_TLM_ENTRY_KEYS = ("file", "channel", "started", "ended", "build", "groups", "v", "sum", "empty", "flights")
+_TLM_ENTRY_KEYS = ("file", "channel", "started", "ended", "build", "groups", "v", "sum", "empty", "flights", "rises")
 _TLM_GROUP_NAMES = frozenset([g for g, _ in sc_telemetry.GROUPS] + ["other", "force_feedback"])
 TLM_MEMBER_MAX = 256 * 1024 ** 2
 TLM_TOTAL_MAX = 8 * 1024 ** 3
@@ -7806,6 +7890,9 @@ def _clean_entry(e):
                 return None
         elif k == "flights":
             if not _flights_ok(v):
+                continue
+        elif k == "rises":
+            if not (isinstance(v, list) and len(v) <= 2000 and all(isinstance(r, list) and len(r) == 2 and all(_finite(x) for x in r) for r in v)):
                 continue
         out[k] = v
     return out
@@ -8123,8 +8210,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_lean.LEAN_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9127,6 +9214,7 @@ const scopeLabel = () => current==='all' ? 'entire career' : pLabel(current).toL
 const SECTIONS = {
   overview:{title:'Overview', fn:secOverview},
   next:{title:'What\u2019s Next', fn:secNext},
+  mine:{title:'Where to Mine', fn:secMine},
   blueprints:{title:'Blueprints', fn:secBlueprints},
   reputation:{title:'Reputation', fn:secReputation},
   // a saved copy of the page has no CSR behind it to ask for the places
@@ -11099,7 +11187,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(res))
             elif p == "/api/plan":                 # a place, a stop or the order set by hand
                 try:
-                    res = sc_csr_placedata.act(sys.modules[__name__], json.loads(self._body() or "{}"), csr_plan)
+                    res = plan_change(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
+            elif p == "/api/trades":               # a load marked as lost or for your own use
+                try:
+                    res = save_trade_marks(json.loads(self._body() or "{}"))
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
@@ -11337,6 +11431,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/refinery":
+                self._send(200, json.dumps(refinery_press(_read_action_body(self))))
             elif p == "/api/telemetry/gather":
                 self._send(200, json.dumps(gather_press(_read_action_body(self))))
             elif p == "/api/telemetry/spots":

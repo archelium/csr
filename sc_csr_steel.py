@@ -169,6 +169,8 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .s-sel{background:var(--raise)!important;box-shadow:inset 0 1px 0 var(--hi),inset .26rem 0 0 var(--accent),0 0 0 1px var(--cut)!important;border-radius:.3rem;border-color:transparent}
 .s-inp{display:block;box-sizing:border-box;width:100%;height:2.35rem;padding:0 .8rem;border:0;border-radius:.3rem;background:var(--wellbg);box-shadow:var(--well);color:var(--tx);font:inherit}
 .s-inp::placeholder{color:var(--lb);opacity:1}.s-inp:focus-visible{outline:2px solid var(--ac);outline-offset:1px}.s-inp::-webkit-search-cancel-button{display:none}
+.s-find{position:relative;min-width:0}.s-find .s-inp{padding-right:2.4rem}.s-clr{all:unset;position:absolute;right:.25rem;top:.25rem;width:1.85rem;height:1.85rem;display:grid;place-items:center;border-radius:.25rem;color:var(--lb);cursor:pointer}
+.s-clr svg{width:.8rem;height:.8rem}.s-clr:hover{color:var(--tx);background:var(--hover-tint)}.s-clr:focus-visible{outline:2px solid var(--tx)}.s-inp:placeholder-shown+.s-clr{visibility:hidden}
 .s-empty{border-radius:.3rem;color:var(--lb);display:flex;align-items:center;justify-content:center;text-align:center;font-size:1rem;background:var(--wellbg);box-shadow:var(--well);padding:.6rem 1rem;flex:1}
 /* a picture in its slot, a plain silhouette until it is there or when there is none */
 .s-slot{background:var(--slot);box-shadow:var(--slots);border-radius:.3rem;position:relative;overflow:hidden;min-width:0;min-height:0;display:block}
@@ -318,7 +320,7 @@ const NAV_IC={overview:'M2 13V7l6-4 6 4v6zM6 13V9h4v4',next:'M2 8h10M8 4l4 4-4 4
   ships:'M8 1.5l1.5 6 5 3v1.5l-5-1v2l1.5 1.5H5l1.5-1.5v-2l-5 1V10.5l5-3z',flight:'M2 12c4 0 6-1.5 8-6M7.5 6.5L10.5 5l1.3 3M2 14.5h12',combat:'M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M12.5 8a4.5 4.5 0 1 0 0 .01',economy:'M2 13.5h12M3.5 13v-4M6.5 13V6M9.5 13V8M12.5 13V3',
   activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
 let navOpen=false;
-function navSec(){ return section==='ship' ? 'ships' : section; }
+function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next' : section; }
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
   const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;
@@ -371,6 +373,11 @@ function slotHtml(kind,key,o={}){ return `<span class="s-slot ${o.c||''}" style=
 
 // ---- parts
 const secBox=(t,r,body,st,cls)=>`<section class="s-sec ${cls||''}" style="${st||''}"><div class="s-hd"><h2>${t}</h2>${r&&r[0]==='<'?r:`<span>${r||''}</span>`}</div><div class="s-bd">${body}</div></section>`;
+// a search field with its clear button. Escape clears it too
+const findBox=(id,hint,q,style)=>`<div class="s-find" style="${style||''}"><input class="s-inp" id="${id}" type="search" placeholder="${hint}" aria-label="${hint}" value="${attrEsc(q)}" autocomplete="off" spellcheck="false"><button type="button" class="s-clr" aria-label="Clear Search"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>`;
+const findClear=i=>{ i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); };
+document.addEventListener('click',e=>{ const b=e.target.closest('.s-clr'); if(b) findClear(b.previousElementSibling); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.matches('.s-find input')&&e.target.value){ e.preventDefault(); findClear(e.target); } });
 const headBox=(t,rt)=>`<div class="s-head"><h1>${t}</h1><div class="rt">${rt||''}</div></div>`;
 const scaleBar=(a,b,c,st)=>`<span class="s-scale" style="${st||''}"><i class="${c||''}" style="width:${Math.max(0,Math.min(100,b?a/b*100:0)).toFixed(1)}%"></i>${c==='est'?`<s style="left:calc(${Math.min(100,b?a/b*100:0).toFixed(1)}% + 2px)"></s>`:''}</span>`;
 const discHtml=(s,c)=>`<em class="s-disc ${c||''}">${s}</em>`;

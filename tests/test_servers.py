@@ -101,7 +101,10 @@ class IndexTests(unittest.TestCase):
         self.assertAlmostEqual(e["servers"][0][3], 20.5, delta=.2)
         old = {k: v for k, v in e.items() if k != "servers"}
         self.assertEqual(st._summarize_safe(os.path.join(root, "r.jsonl.gz"), dict(old, v=4, kept=1)), dict(e, kept=1))     # the quick way gives the same
-        self.assertEqual(st._summarize_safe(os.path.join(root, "r.jsonl.gz"), {"empty": True, "v": 4}), {"empty": True, "v": 5})
+        self.assertEqual(st._summarize_safe(os.path.join(root, "r.jsonl.gz"), {"empty": True, "v": 4}), {"empty": True, "v": st.SUMMARY_VERSION})
+        self.assertEqual(st._summarize_safe(os.path.join(root, "r.jsonl.gz"), dict(old, v=6, kept=1)), dict(e, kept=1))     # 6 had the balance only
+        kept = dict(e, v=5, servers=[["kept"]])
+        self.assertEqual(st._summarize_safe(os.path.join(root, "r.jsonl.gz"), kept)["servers"], [["kept"]])                 # 5 had them already
 
     def test_rows_of_the_page(self):
         row = [EU, 60, 900, 21.0, 2.0, 30, 181, 240, 55, 10, 80, [21.0]]

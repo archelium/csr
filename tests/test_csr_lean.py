@@ -86,6 +86,13 @@ class Typeface(unittest.TestCase):
             spec = fh.read()
         for name in ("sc_font", "sc_csr_lean"):
             self.assertIn('"%s"' % name, spec)
+        self.assertIn('"HankenGrotesk-OFL.txt"', spec)
+        with open(os.path.join(ROOT, "HankenGrotesk-OFL.txt"), encoding="utf-8") as fh:
+            self.assertIn("Hanken Grotesk Project Authors", fh.read())
+
+    def test_new_pages_get_the_look(self):
+        for part in (".s-bstage", ".s-mtop", ".hd-bar", ".tr-r", ".pay-r", ".s-spot"):
+            self.assertIn(part, CSS)
 
 
 if __name__ == "__main__":

@@ -117,7 +117,7 @@ class Page(unittest.TestCase):
     def js(self, body):
         src = sc_csr_pages.PAGES_JS
         a = src.index("const RCP=")
-        code = """const fmt=n=>n.toLocaleString('en-US'),esc=s=>s,attrEsc=s=>s;let currentAccount='me',PINS=[],PREFS={gathered:{}};const bpPins=()=>PINS,bpRow=k=>ROWS.find(r=>r[0]===k);
+        code = """const fmt=n=>n.toLocaleString('en-US'),esc=s=>s,attrEsc=s=>s;let currentAccount='me',PINS=[],PREFS={gathered:{}};const mineBtn=()=>'',bpPins=()=>PINS,bpRow=k=>ROWS.find(r=>r[0]===k);
 const D=""" + json.dumps(D) + """;const DATA={bp_catalog:{recipes:{m:D.materials,r:D.recipes}}},ROWS=['A','B','C'].map(k=>[k,'Name '+k,'','','',0,0,[],D.of[k]]);
 """ + src[a:src.index("function gatherDraw()", a)] + "\nconsole.log(JSON.stringify((()=>{" + body + "})()))"
         r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)

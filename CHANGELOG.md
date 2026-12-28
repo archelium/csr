@@ -143,6 +143,23 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### Added
+- **Economy > Trades.** Every trade with goods, ship, stations, cost, sale, profit and profit per hour, from your logs since April 2025.
+  Your logs are read once more for it.
+- **Not Sold Yet** lists goods you paid for and still have. Mark them as **For Own Use** or **Cargo Lost**.
+- **Bought for Own Use** and **Sold Without Buying** keep materials, supplies, mined and salvaged goods out of the profit.
+- Requests the terminal refused don't count. Marks come along with the archive download. The auto-load fee isn't in the log, profits are without it.
+- **What your contracts paid.** **Missions > Paid** shows aUEC per run, time and aUEC per hour for each contract, the last ones paid and
+  several done at once. From your balance in the telemetry, since November 2026. Under three runs a contract isn't ranked.
+- **aUEC next to rep** on Reputation and What's Next.
+- **CONTRACT PAID** on Kestrel. A card with the aUEC, the rep and the time, for 30 seconds.
+- **One order for all mission stops.** Mission Plan sorts every stop by time, across planets and systems, pickups before deliveries.
+  Each stop shows what to unload and load, what is on board after it, the way there and the quantum fuel.
+- **NEXT STOP and ROUTE on Kestrel.** Press **Show on Kestrel** in Mission Plan once. The card shows where to go and what to move there, the
+  list the stops still ahead with time and fuel. It follows your missions by itself. A single place from Places works too.
+- **The Hold** on Mission Plan. Pick a stop: what comes off, what goes in first, how full the ship is afterwards. Too much cargo and boxes
+  too large for the hold turn amber. Same goods of two contracts are marked **Keep Apart**.
+- **How much your ship holds** comes from the game files. When CSR can't tell, like the Galaxy with or without its cargo module, it asks once per ship.
+- **Hold after the next stop** on Kestrel, under the route.
 - **Mark blueprints as owned.** For the ones from before your logs. **I Have It** on a blueprint, **Mark Owned** for many at once in a
   collection. Your next step, paths, pools and counts use them. Click again to undo. What the logs show can't be changed.
 - **Import a list of blueprints.** **Blueprints > Import List** takes names, one per line, pasted or as a text file. You see what is new
@@ -157,7 +174,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **New deaths get the exact spot** when CSR knows your position. So does the ship you leave on the ground.
 - **SAVE SPOT** in Kestrel. Saves where you are. Without a position it waits for `/showlocation`. Rename and remove them in **Places > Yours**.
 - **Your Spots** on Kestrel's surface map and beside your ship, nearest first. Tap one for the way to it. **≈** and a dashed circle mean a region.
-- **Set as Route on Kestrel** for deaths, saved spots and your ship.
+- **Set as Route on Kestrel** for deaths, saved spots and your ship. It takes the place of the Mission Plan's route, and the other way round.
 - **Places > Service.** Where to repair, refuel, get treated, refine, trade, buy and rent, from the game files. Pick one and the nearest
   places come first. A place's own services are on its card.
 - **FUEL, MEDICAL, REFINERY and TRADE** keys on Kestrel while you fly: the nearest places with jump time and fuel. When a tank runs low,
@@ -165,15 +182,49 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Recipe** on every blueprint: materials, amounts, parts and craft time, from the game files.
 - **To Gather** on What's Next and on Kestrel's MSN page: everything your tracked blueprints need, added up. Tick off what you have on either
   one. A tick opens again when you track something that needs more of it.
+- **Mining keys on Kestrel (beta).** In mining mode the deck shows LASER, BEAM, MOD 1 to 3 and JETTISON under a cover. The usual keys
+  are back when you leave the mode.
+- **Salvage keys on Kestrel (beta).** Left, right and all heads, MODULE, NARROW, WIDE, FRACTURE and DISINTEGRATE.
+- **TURRETS (beta).** Enter a remote turret from the pilot seat. With more than one it asks which.
+- **DOCKING and LOADING AREA (beta),** behind MORE next to ATC.
+- **Height on landing (beta).** Kestrel says 100, 50, 30, 20 and 10 while you sink with the gear out. Quiet in a fight. Off by default,
+  the switch is in Kestrel's sound menu.
+- A tap that lands while the keys change is ignored.
+- **ORES on Kestrel,** in a ship that mines. Opens when you switch to mining. Lists the ores where you are with the number
+  the ship's scanner shows for one rock. Nyx I has its own numbers. 76 places, from the game files.
+- **NUMBER** names the rock. Type what the scanner says: 4,196 on Nyx I is 2 rocks of Tin.
+  What To Gather still needs is green on top.
+- **ORDERS on Kestrel,** your refinery orders. Type in station and time left, and it counts down to **READY**. Shows in a mining ship,
+  at a station with a refinery and while an order runs. READY also stands in the top bar. The game's own message counts too.
+- ORES and ORDERS have their own card on the phone, right under the ship.
+- **Where to Mine.** The fewest stops for everything To Gather still needs, or every place of one material: share of the rocks,
+  scanner number, nearest refinery. Opens from **To Gather** and from a blueprint's recipe.
+- **To Gather** names the places under each material.
 
 ### Changed
-- **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
-- **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
+- **Blueprints opens on your collection.** Tracked ones on top, then all groups with the sets closest to complete. Narrow it down by
+  group, type, size, owned, missing or open now. **Reset** clears it all.
+- **Every blueprint has its own page.** The contract to run now, the rep it needs, what else is in the pool, all contracts and the recipe.
+  **Back to Collection** keeps your search and filters. Owned ones show the recipe, the set and what is still missing in the pool.
+- What a contract paid you is next to it, once telemetry has seen it.
+- **Gray pictures have no source right now.** The ones you can still get are in color, a green tick means owned.
+- **Your rep list and Enter Your Rep** are on Reputation only. Click the giver's logo to get there.
+- **Mission Plan counts minutes** instead of kilometres, take-off, jump and landing included. Coordinates and course are on the place's page.
+- **What's Next** shows the stops in Mission Plan's order, in minutes, across planets and systems.
+- All logs are read once more after the update.
 - **Blueprints you own can be tracked too,** for their materials.
+- **Daylight on every planet and moon of Stanton,** in Places and on Kestrel. Pyro still needs a first reading.
+- **Searching Places for "fort"** finds the strongholds too.
+- **Clear and Reset.** Every search has a clear button, Places has **Reset** for its search and filters.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
+- MINING and SALVAGE are keys of their own. DOORS and LOCKS share one.
 
 ### Fixed
+- **Places showed daylight for Nyx I only.** Planets CSR had measured itself were missing.
+- **37 ship pictures and 113 item pictures** had gun parts in the wrong place.
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
+- MINING and SALVAGE were cut off on their key.
+- The last line under FLIGHT was cut off on the Xeneon Edge and missing on an upright iPad.
 
 ## [2.0.0-beta.31] — 2026-12-28
 
