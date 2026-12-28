@@ -632,6 +632,7 @@ class Reader:
         self.sure = None            # the last spot both lines or /showlocation agreed on
         self.grounds = []
         self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
+        self.rough = None           # the same, a reading too coarse or too odd for the marker. It still tells roughly where you are
         self.facing = None          # {"head": degrees from north, "down", "t", "id", "body"}, only while the camera is level
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
@@ -825,6 +826,12 @@ class Reader:
             if not both and body:
                 spot = ground or self.turns.ground(body, pos, t)
                 far = spot or sc_where.from_centre(body, pos)       # its turn isn't known yet: the height still tells
+                coarse = src == "screen" and not pos and err >= 1 and self.fast is not None and self.fast <= FOOT_KMS
+                if coarse and math.hypot(*far) >= sc_where.BODIES[body]["r"] - DEEP_KM:
+                    # whole kilometres on foot: half a km off is nothing for a marker to stand on
+                    self.rough = dict(zip("xyz", far), t=t, id=shard, body=body, err=err, src=src)
+                    if self.sure and self.sure["id"] == shard and self.sure["body"] == body:
+                        return
                 if not self.fits(t, shard, far, body, bool(spot)):
                     self.say("position: %s on %s can't be right, left out" % ([round(v, 1) for v in far], body))
                     return

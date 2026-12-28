@@ -144,25 +144,30 @@ const API={far,keys,busy,gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=slic
 })();
 window.K7PLAN=K7PLAN;
 /* LP.at: the site the PC named. view: null follows (the plan shows when it can), else what you chose until you leave the site */
-const LP={at:null,d:null,req:0,view:null,on:false,ground:0,off:0,sig:'',nh:'',head:''};
+const LP={at:null,pick:null,d:null,req:0,view:null,on:false,ground:0,off:0,sig:'',nh:'',head:''};
 const PL_FL={Ground:['GROUND FLOOR','G'],Second:['SECOND FLOOR','2'],Third:['THIRD FLOOR','3'],Fourth:['FOURTH FLOOR','4'],Fifth:['FIFTH FLOOR','5'],Main:['MAIN FLOOR','1']},PL_B={command:'Command Building',logistics:'Logistics',generic:'Side Building',habitation:'Housing',storage:'Storage',maintenance:'Maintenance',guildhall:'Guild Hall',bridge:'Bridge'};
 const PL_DIR=['North','Northeast','East','Southeast','South','Southwest','West','Northwest'],PL_C={k:'#ffb347',m:'#6fa8ff',g:'#b99cff',a:'#7fc0ff',e:'#f6f8fa',t:'#ff4d5c'},plB=b=>PL_B[b.t.split('_')[0]]||'Building',plNow=()=>Date.now()/1000+LP.off;
 function planSay(){const v=$('#plV');if(v)v.dispatchEvent(new CustomEvent('plan',{bubbles:true,detail:LP.on?{name:LP.d.name,floor:K7PLAN.planFloor(),grid:!!LP.d.grid}:null}))}
-/* every poll: which site, its data once, a new reading */
-function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.live&&g&&g.age<K7PLAN.LOST,sq=!!(MODEL.squad&&MODEL.squad.on),sh=fresh&&!V.site&&!sq?K7SHIP.near(g):null,a=!fresh?null:V.site||(sq||sh!=null?{i:'grid '+g.body,n:g.body,grid:1}:null);
+/* every poll: which site, its data once, a new reading. V.site stays through a fight without a reading (sc_sites.Hold), V.close are
+   the sites round you to pick with SITE. A picked one goes when you are at a site, or with the map chosen instead */
+function planPick(V){if(V.site){LP.pick=null;return V.site}if(LP.pick&&(V.shard!==LP.pick.sh||LP.view===false))LP.pick=null;return LP.pick}
+function planNext(){const V=((MODEL.log||{}).server)||{},L=V.close||[];if(V.site||!L.length)return false;const k=L.findIndex(q=>LP.pick&&q.i===LP.pick.i),q=L[LP.on&&k>=0?(k+1)%L.length:0];LP.pick={i:q.i,n:q.n,sh:V.shard};LP.view=true;planPoll();return true}
+function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.live&&g&&g.age<K7PLAN.LOST,sq=!!(MODEL.squad&&MODEL.squad.on),sh=fresh&&!V.site&&!sq?K7SHIP.near(g):null,a=MODEL.live&&planPick(V)||(!fresh?null:sq||sh!=null?{i:'grid '+g.body,n:g.body,grid:1}:null);
  if(!a){LP.at=null;LP.view=null;return planShow()}
- if(!LP.at||LP.at.i!==a.i){LP.at=a;/* on NAV's page the grid for your ship alone is offered, on MAIN it is the map of open ground */LP.view=a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null;LP.d=null;LP.ground=0;const n=++LP.req;if(a.grid)LP.d=K7PLAN.gridAt(g.x,g.y,g.z,g.body);else fetch(api('/live/site?i='+a.i+'&v='+(document.querySelector('meta[name=csr]')||{}).content),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(n!==LP.req)return;LP.d=Object.assign(d,{body:g.body});planShow()}).catch(()=>{if(n===LP.req)setTimeout(()=>{if(n===LP.req)LP.at=null},5000)})}
+ if(!LP.at||LP.at.i!==a.i){LP.at=a;/* on NAV's page the grid for your ship alone is offered, on MAIN it is the map of open ground */LP.view=a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null;LP.d=null;LP.ground=0;const n=++LP.req;if(a.grid)LP.d=K7PLAN.gridAt(g.x,g.y,g.z,g.body);else fetch(api('/live/site?i='+a.i+'&v='+(document.querySelector('meta[name=csr]')||{}).content),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(n!==LP.req)return;LP.d=Object.assign(d,{body:g?g.body:'Nyx I'});planShow()}).catch(()=>{if(n===LP.req)setTimeout(()=>{if(n===LP.req)LP.at=null},5000)})}
  if(sq!==LP.sq){if(sq&&LP.view===false&&!LP.sq)LP.view=null;LP.sq=sq}
  if(sh!=null){const w=Math.max(90,Math.min(4000,sh*2.7)),f=K7PLAN.S.fit;if(!f||w>f||w<f*.55)K7PLAN.S.fit=w*1.1}
  /* far from the middle: a new one round you, the view stays as it is */
  if(LP.d&&LP.d.grid&&LP.ground){const p=K7PLAN.planAt(g.x,g.y,g.z);if(!p||Math.hypot(p.px,p.py)>K7PLAN.GRID_MOVE){const w=K7PLAN.S.cam.w;LP.d=K7PLAN.gridAt(g.x,g.y,g.z,g.body);LP.ground=0;K7PLAN.load(LP.d,LP.d);K7PLAN.cam({x:0,y:0,w},true);planSay()}}
+ /* its plan without you: nothing read yet */
+ if(LP.d&&!g){if(!LP.ground&&LP.bare!==LP.d){LP.bare=LP.d;K7PLAN.load(LP.d,{tiles:LP.d.tiles,floors:LP.d.floors})}return planShow()}
  if(LP.d&&g.t!==LP.ground){if(!LP.ground||!$('#plR'))K7PLAN.load(LP.d,{tiles:LP.d.tiles,floors:LP.d.floors});LP.ground=g.t;LP.off=g.t+g.age-Date.now()/1000;const l=V.look;K7PLAN.feed({x:g.x,y:g.y,z:g.z,t:g.t,now:plNow(),head:l&&l.age<5?l.head:null})}
  /* in a ship that moves the way its nose points the place between two readings is known (surfTrack) */
  {const o=K7SHIP.own(),Y=o&&LP.ground&&LP.d&&surfYou(HERE.sys);if(Y&&Y.est&&Y.u&&g.body===LP.d.body){const R=Math.hypot(g.x,g.y,g.z);K7PLAN.feed({x:Y.u[0]*R,y:Y.u[1]*R,z:Y.u[2]*R,t:plNow(),pred:1})}}
  planShow()}
 /* NAV's panels stand on their page or in MAIN (sc_slate_mini.py) */
 const navCls=(c,on)=>window.K7MAP?K7MAP.cls(c,on):$('#page-nav').classList.toggle(c,on);
-function planShow(){const can=!!(LP.at&&LP.d&&LP.ground),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on;if(!b)return;b.hidden=!can;if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;navCls('plgrid',!!LP.d.grid);$('#plS').hidden=!LP.d.grid}else navCls('plgrid',false);LP.on=window.PLON=on;b.classList.toggle('on',on);
+function planShow(){const can=!!(LP.at&&LP.d&&(LP.ground||LP.bare===LP.d)),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on,more=((((MODEL.log||{}).server)||{}).close||[]).length;if(!b)return;b.hidden=!can&&!more;if(!can&&more&&b.textContent!=='SITE')b.textContent='SITE';if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;navCls('plgrid',!!LP.d.grid);$('#plS').hidden=!LP.d.grid}else navCls('plgrid',false);LP.on=window.PLON=on;b.classList.toggle('on',on);
  if(on)$$('.navmapp .mapmodes button').forEach(q=>{if(q!==b)q.classList.remove('on')});
  if(was===on)return;navCls('plon',on);$('#navPlan').hidden=!on;$('#plH').hidden=!on;$('.plnear').hidden=!on;
  if(on){K7PLAN.S.nk=0;K7PLAN.view();requestAnimationFrame(planFrame)}else drawMap();planSay()}
@@ -172,14 +177,14 @@ function planKeys(){const S=K7PLAN.S,f=S.floor,b=f?f.b:S.you&&S.you.b,s=[LP.at.i
 /* back to you, on your floor at once */
 function planAuto(){const S=K7PLAN.S,y=S.you;S.auto=S.follow=true;S.site=false;if(y&&(!y.inside||y.floor!=null))K7PLAN.setFloor(y.inside?{b:y.b,i:y.floor}:null)}
 function planFrame(){if(!LP.on)return;requestAnimationFrame(planFrame);/* small on MAIN: 25 pictures a second, else no more than 60 */{const n=performance.now();if(n-(planFrame.t||0)<(window.K7MAP&&K7MAP.small()?38:15))return;planFrame.t=n}const v=$('#plV');if(!v||!v.clientWidth)return;const S=K7PLAN.S,r=K7PLAN.tick(plNow());if(!r)return;if(window.K7STOPS)K7STOPS.plan(K7PLAN,r.you);planKeys();const y=r.you,f=S.floor,a=r.age,by=S.auto?'':', picked by hand';
- const up=K7SHIP.title(),h=(up&&S.auto?`<b>${up}</b><span>${esc(LP.d.grid?LP.d.body:LP.d.name)}</span>`:LP.d.grid?`<b>GRID</b><span>${esc(LP.d.body)}</span>`:S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
+ const up=K7SHIP.title(),h=(up&&S.auto?`<b>${up}</b><span>${esc(LP.d.grid?LP.d.body:LP.d.name)}</span>`:LP.d.grid?`<b>GRID</b><span>${esc(LP.d.body)}</span>`:S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a==null||a>K7PLAN.LOST?'<i class="old">NO POSITION</i>':a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
  $('#plF0').classList.toggle('on',S.follow);
  const n=r.near.map(q=>`<div class="nr"><svg viewBox="-15 -15 30 30"><g transform="rotate(${Math.round(q.a/5)*5+90})"><path d="M0-13L9 9L0 4L-9 9z" fill="${PL_C[q.k]}"/></g></svg><div><b>${q.n}</b><small>${q.up?`${Math.abs(q.up)} floor${Math.abs(q.up)>1?'s':''} ${q.up>0?'up':'down'}`:y.inside&&y.floor!=null&&q.k!=='t'?'This floor':PL_DIR[Math.round((((q.a+(LP.d.north||90))%360+360)%360)/45)%8]}</small></div><em>${Math.round(q.d)}<u>m</u></em></div>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n}}
 document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-plf]');if(!t.closest('.navmapp'))return;const S=K7PLAN.S;
  if(b){const v=b.dataset.plf;if(v==='a')planAuto();else if(v==='s'){S.auto=S.follow=false;S.site=true;K7PLAN.setFloor(null);const p=LP.d.p;K7PLAN.cam({x:0,y:0,w:Math.max(p[0],p[1]*K7PLAN.asp())*1.02})}else{S.auto=S.site=false;K7PLAN.setFloor({b:LP.b,i:+v})}return}
  if(t.closest('#plIn'))K7PLAN.zoom(1.6);else if(t.closest('#plOut'))K7PLAN.zoom(1/1.6);else if(t.closest('#plF0'))planAuto()});
 /* SITE is a map of its own beside the three. Before their handler, which would take its name for one of them */
-document.addEventListener('click',e=>{const b=e.target.closest('.navmapp .mapmodes button,.navmapp .sysbtn');if(!b)return;if(b.id==='plTab'){e.stopPropagation();LP.view=true}else if(LP.on)LP.view=false;planShow()},true);
+document.addEventListener('click',e=>{const b=e.target.closest('.navmapp .mapmodes button,.navmapp .sysbtn');if(!b)return;if(b.id==='plTab'){e.stopPropagation();if(!LP.at||LP.at.grid||LP.pick){if(planNext())return}LP.view=true}else if(LP.on)LP.view=false;planShow()},true);
 /* one finger moves, two zoom. A finger that was taken away (a hold opened something) does nothing until it is put down again */
 {const P=new Map();let d0=0,SH=null;const m=$('#navPlan');if(m){m.addEventListener('pointerdown',e=>{if(e.target.closest('.pkey'))return;SH=P.size?null:e.target.closest('[data-ship]')?[e.clientX,e.clientY]:null;P.set(e.pointerId,[e.clientX,e.clientY]);try{m.setPointerCapture(e.pointerId)}catch(_){}});
  m.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const n=[e.clientX,e.clientY];if(P.size===1)K7PLAN.pan(n[0]-p[0],n[1]-p[1]);P.set(e.pointerId,n);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d0)K7PLAN.zoom(d/d0);d0=d}});

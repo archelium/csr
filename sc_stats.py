@@ -1311,6 +1311,13 @@ def _spots_near(live):
     return [_SPOTS[system, n] for n in reversed(names) if (system, n) in _SPOTS]
 
 
+def _ship_speed(snap):
+    """m/s off the ship's instruments, None when it isn't sent."""
+    f = ((snap.get("vehicle") or {}).get("state") or {}).get("flight") or {}
+    v = (f.get("instruments") or {}).get("speed")
+    return v if isinstance(v, (int, float)) and 0 <= v < 1e10 else None
+
+
 def _pace(live):
     """How fast you can be moving in km/s: on foot a run, in a ship its speed with room to speed up. None when it isn't sent."""
     d = live() or {}
@@ -1320,8 +1327,8 @@ def _pace(live):
         return None
     if state.get("locomotion") == "ON_FOOT" and not state.get("seat_name"):
         return sc_screen.FOOT_KMS
-    v = (((snap.get("vehicle") or {}).get("state") or {}).get("instruments") or {}).get("speed")
-    return v * 1.5 / 1000 + .2 if isinstance(v, (int, float)) and 0 <= v < 1e6 else None
+    v = _ship_speed(snap)
+    return v * 1.5 / 1000 + .2 if v is not None else None
 
 
 def start_name_reader(live):
@@ -1517,6 +1524,22 @@ def _revs(query):
 
 
 _FEED_AT = sc_feed.Places()
+_SITE_HOLD, _SITE_LOCK = sc_sites.Hold(), threading.Lock()
+
+
+def _site_now(data, srv):
+    """{"site": the one you are at, "close": others to pick by hand}, each only when there is one."""
+    R, own = _SHARD_READER, lambda q: q if q and q["id"] == srv.get("shard") and q["t"] >= (srv.get("t") or 0) else None
+    if not R or not srv.get("shard"):
+        return {}
+    snap = data.get("snapshot") or {}
+    state = (snap.get("actor") or {}).get("state") or {}
+    foot = state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True      # nothing sent: you can't have left
+    v = _ship_speed(snap)
+    with _SITE_LOCK:
+        at, more = _SITE_HOLD.step(time.time(), srv["shard"], foot, v, own(R.ground), own(getattr(R, "rough", None)),
+                                   data["log"].get("dead_at"))
+    return {k: q for k, q in (("site", at), ("close", more)) if q}
 
 
 def live_payload(live, sv=None, sp=None):
@@ -1543,12 +1566,10 @@ def live_payload(live, sv=None, sp=None):
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
                 srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
-                at = sc_sites.near(gnd["body"], gnd["x"], gnd["y"], gnd["z"])
-                if at:
-                    srv["site"] = at
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
+            srv.update(_site_now(data, srv))
     except Exception:
         data["log"] = None
     data["people"] = data["bps"] = None

@@ -140,6 +140,15 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in Kestrel
+- **Site Map by Hand:** SITE opens the plan of a nearby site and steps through the next ones.
+
+### Improved
+- **Site Map:** Stays open at a site while your position can't be read.
+- **Position:** Rough readings no longer move your marker on foot.
+
 ## [2.0.0-beta.40] — 2026-12-29
 
 ### Fixed

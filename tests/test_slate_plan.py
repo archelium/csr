@@ -1,12 +1,15 @@
 """Kestrel's SITE map: which site you are at, its data, your place and floor on the plan."""
 import gzip
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
 import sys
+import time
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_live_files  # noqa: E402
@@ -14,6 +17,7 @@ import sc_sites  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_slate_plan  # noqa: E402
 import sc_slate_walk  # noqa: E402
+import sc_stats  # noqa: E402
 
 NODE = shutil.which("node")
 ILLYANA = (-765.087, 124.076, 636.478)
@@ -62,10 +66,77 @@ class Site(unittest.TestCase):
             self.assertEqual(self.ask("/live/site?i=" + bad)[0], 404, bad)
 
     def test_the_poll_carries_the_site(self):
-        """only from a reading of this server, next to it"""
-        with open(sc_slate.__file__.replace("sc_slate.py", "sc_stats.py"), encoding="utf-8") as fh:
-            src = fh.read()
-        self.assertRegex(src, r'srv\["ground"\] = .*\n\s+at = sc_sites\.near\(gnd\["body"\], gnd\["x"\], gnd\["y"\], gnd\["z"\]\)')
+        """only from a reading of this server"""
+        i, n, _, p, _ = sc_sites.spots()[0]
+        now = time.time()
+        g = dict(zip("xyz", (c / 1000 for c in p)), t=now - 3, id="s1", body="Nyx I", err=.001, src="screen")
+
+        class R:
+            ground, rough = g, None
+        snap = {"actor": {"state": {"locomotion": "ON_FOOT"}}}
+        with mock.patch.object(sc_stats, "_SHARD_READER", R), mock.patch.object(sc_stats, "_SITE_HOLD", sc_sites.Hold()):
+            ask = lambda shard: sc_stats._site_now({"snapshot": snap, "log": {}}, {"shard": shard, "t": now - 60})
+            self.assertEqual(ask("s1")["site"], {"i": i, "n": n})
+            self.assertEqual(ask("s2"), {})
+
+
+class Hold(unittest.TestCase):
+    """The map stays at a site until you surely left it."""
+
+    def setUp(self):
+        self.h = sc_sites.Hold()
+        self.i, self.n, _, self.p, self.far = sc_sites.spots()[0]
+
+    def at(self, t, out=0, err=.001):
+        """a reading `out` metres past the site's edge, straight up"""
+        r = math.hypot(*self.p)
+        k = (r + (self.far + out if out else 0)) / r / 1000
+        return dict(zip("xyz", (c * k for c in self.p)), t=t, body="Nyx I", err=err)
+
+    def go(self, now, exact=None, rough=None, foot=True, speed=None, shard="a", dead=None):
+        at, _ = self.h.step(now, shard, foot, speed, exact, rough, dead)
+        return at and at["i"]
+
+    def test_a_fight_without_a_reading(self):
+        g = self.at(100)
+        self.assertEqual(self.go(101, g), self.i)
+        for t in range(110, 1000, 30):
+            self.assertEqual(self.go(t, g), self.i, t)
+        self.assertIsNone(self.go(1400, g))
+
+    def test_whole_kilometres_neither_end_nor_start_it(self):
+        self.assertIsNone(self.go(10, rough=self.at(9, 900, 1)))
+        self.go(101, self.at(100))
+        for t in range(110, 400, 10):
+            self.assertEqual(self.go(t, rough=self.at(t, 900, 1)), self.i)
+        self.go(410, rough=self.at(410, 4000, 1))
+        self.assertIsNone(self.go(420, rough=self.at(420, 4000, 1)))
+
+    def test_one_odd_reading_is_not_the_way_out(self):
+        self.go(101, self.at(100))
+        self.assertEqual(self.go(103, self.at(103, 700)), self.i)
+        self.assertEqual(self.go(105, self.at(105)), self.i)
+        self.assertEqual(self.go(107, self.at(107, 60)), self.i)       # just past the edge
+        self.go(109, self.at(109, 700))
+        self.assertIsNone(self.go(111, self.at(111, 710)))
+
+    def test_flying_away(self):
+        self.go(101, self.at(100), foot=False, speed=0)
+        self.assertEqual(self.go(130, self.at(100), foot=False, speed=0), self.i)
+        got = [self.go(130 + t, self.at(100), foot=False, speed=300.0) for t in range(1, 20)]
+        self.assertEqual((got[0], got[-1]), (self.i, None))
+
+    def test_another_server_and_a_respawn(self):
+        self.go(101, self.at(100))
+        self.assertEqual(self.go(110, dead=105), self.i)
+        self.assertIsNone(self.go(140, dead=105))
+        self.go(201, self.at(200))
+        self.assertIsNone(self.go(210, shard="b"))
+
+    def test_sites_to_pick(self):
+        _, more = self.h.step(101, "a", True, None, self.at(100, 800))
+        self.assertEqual((more[0]["i"], len(more) <= 3), (self.i, True))
+        self.assertTrue(750 <= more[0]["m"] <= 850)
 
     def test_the_page_has_it(self):
         h = sc_slate.slate_html()

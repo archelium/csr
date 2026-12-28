@@ -17,7 +17,7 @@ LOG = {"server": {"shard": "a", "t": 1}, "contracts": [], "loadout": {}}
 
 class PayloadTests(unittest.TestCase):
     def payload(self, **reader):
-        r = mock.Mock(pop=None, mem=None, pos=None, ground=None, facing=None, turns=sc_where.Turns())
+        r = mock.Mock(pop=None, mem=None, pos=None, ground=None, rough=None, facing=None, turns=sc_where.Turns())
         r.configure_mock(**reader)
         with mock.patch.object(sc_stats, "_SHARD_READER", r), mock.patch.object(sc_stats, "_SHARD_NAMES", mock.Mock(map={})), \
                 mock.patch.object(sc_livelog, "get_state", lambda *a: {**LOG, "server": dict(LOG["server"])}):
@@ -85,7 +85,7 @@ class SpotTests(unittest.TestCase):
 
 class PaceTests(unittest.TestCase):
     def pace(self, actor, speed=None, state="live"):
-        v = {"state": {"instruments": {"speed": speed}}} if speed is not None else None
+        v = {"state": {"flight": {"instruments": {"speed": speed}}}} if speed is not None else None
         return sc_stats._pace(lambda: {"state": state, "snapshot": {"actor": {"state": actor}, "vehicle": v}})
 
     def test_pace(self):

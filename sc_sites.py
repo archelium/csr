@@ -120,6 +120,63 @@ def near(body, x, y, z):
     return {"i": got[1], "n": got[2]} if got[0] <= 0 else None
 
 
+CLOSE_M = 5000              # sites offered by hand
+
+
+def close(body, x, y, z, room=0):
+    """[{"i", "n", "m": metres to its edge}] of the sites round a place, nearest first, three at most. room: metres the place can be off."""
+    if body != BODY:
+        return []
+    got = sorted((max(0, math.dist(p, (x * 1000, y * 1000, z * 1000)) - far), i, n) for i, n, _, p, far in spots())
+    return [{"i": i, "n": n, "m": round(m)} for m, i, n in got[:3] if m <= CLOSE_M + room]
+
+
+class Hold:
+    """The site you are at, kept while the screen can't be read. In a fight a minute without a reading is normal, and the map must
+    not go for it. It ends with a position outside, twice in a row, or when you can't be there any longer: another server, a
+    respawn, a ship that has flown far enough."""
+
+    FOOT_S, SEAT_S = 1200, 60       # without any reading
+    ROOM = 100                      # metres past the edge before you count as gone
+    ROUGH = 1500                    # a reading in whole kilometres is off by less than this
+
+    def __init__(self):
+        self.at = self.key = self.seen = self.last = None
+        self.out = self.flown = 0
+        self.spot = None            # (body, (x, y, z) in km, metres it can be off) of the last reading
+
+    def drop(self):
+        self.at, self.out, self.flown = None, 0, 0
+
+    def step(self, now, shard, foot, speed, exact=None, rough=None, dead=None):
+        """foot: on foot, speed: m/s in a seat, None when it isn't sent. exact, rough: {"x", "y", "z" in km, "body", "t", "err"} of this
+        server or None. dead: when you last died. Returns ({"i", "n"} or None, close())."""
+        if shard != self.key:
+            self.drop()
+            self.key, self.seen, self.spot = shard, None, None
+        dt, self.last = min(5, max(0, now - (self.last or now))), now
+        if not foot and speed:
+            self.flown += speed * dt
+        for r, room in ((exact, 0), (rough, self.ROUGH)):
+            if not r or self.seen is not None and r["t"] <= self.seen or now - r["t"] > self.SEAT_S:
+                continue
+            self.seen, at = r["t"], (r["x"], r["y"], r["z"])
+            self.spot, self.flown = (r["body"], at, room), 0
+            here = near(r["body"], *at) if not room else None
+            if here:
+                self.at, self.out = here, 0
+            elif self.at:
+                still = any(c["i"] == self.at["i"] and c["m"] <= self.ROOM + room for c in close(r["body"], *at))
+                self.out = 0 if still else self.out + 1
+                if self.out >= 2:
+                    self.drop()
+        if self.at and self.seen is not None:
+            quiet = now - self.seen
+            if quiet > (self.FOOT_S if foot else self.SEAT_S) or not foot and self.flown > 2500 or dead and self.seen < dead < now - 20:
+                self.drop()
+        return self.at, close(self.spot[0], *self.spot[1], self.spot[2]) if self.spot and now - self.seen < self.FOOT_S and self.flown < 20000 else []
+
+
 def live(i):
     """What Kestrel draws of a site, with each floor's outline to tell the floors apart. None for an unknown number."""
     s = next((q for q in spots() if q[0] == i), None)

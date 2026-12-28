@@ -321,6 +321,21 @@ class ReaderTests(unittest.TestCase):
         self.r.take(1004.0, "a", "screen", None, (100.02, 200.0, 200.0), "Daymar", s.FINE_KM)
         self.assertEqual(self.r.ground["x"], 100.02)
 
+    def test_whole_kilometres_on_foot_are_only_rough(self):
+        """2026-12-29: 150 readings in whole km during a fight. None of them moves the marker, not even after five minutes."""
+        self.r.pace = lambda: s.FOOT_KMS
+        self.looks = [self.exact((100.0, 200.0, 200.0), 40)]
+        self.r.step_pop()
+        for t in (1010.0, 1100.0, 1400.0, 2000.0):
+            self.r.take(t, "a", "screen", None, (100, 200, 201), "Daymar", 1)
+            self.assertEqual((self.r.ground["x"], self.r.ground["t"]), (100.0, 1000.0))
+            self.assertEqual((self.r.rough["z"], self.r.rough["t"]), (201, t))
+
+    def test_whole_kilometres_do_without_anything_better(self):
+        self.r.fast = s.FOOT_KMS
+        self.r.take(1000.0, "a", "screen", None, (100, 200, 201), "Daymar", 1)
+        self.assertEqual(self.r.ground["z"], 201)
+
     def test_the_fastest_since_the_last_sure_spot_counts(self):
         self.r.pace = lambda: .4
         self.looks = [self.exact((100.0, 200.0, 200.0), 40)]
