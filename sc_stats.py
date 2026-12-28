@@ -641,7 +641,7 @@ def remember_folder(path):
 
 
 # --- new versions ----------------------------------------------------------------------
-# sc_update.py does the work. One GitHub API call every 6 hours while CSR runs, cached in
+# sc_update.py does the work. One GitHub API call at the start and every hour while CSR runs, cached in
 # sc_updates.json. "updates" in csr_config.json holds the choice, "check_updates": false turns
 # it off as before.
 version_key, update_info = sc_update.version_key, sc_update.update_info
@@ -11628,7 +11628,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 updater.tick()
             except Exception as e:
                 cwarn(f"updater: {e!r}")
-            time.sleep(30)                # cheap: a real call only every 6 hours
+            time.sleep(30)                # cheap: a real call only every hour
     threading.Thread(target=update_loop, name="updates", daemon=True).start()
     # Hide the console straight away rather than after the scan: the browser's
     # flight-recorder terminal is already showing that progress, so leaving this
