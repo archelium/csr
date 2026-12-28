@@ -113,7 +113,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.35"
+CSR_VERSION = "2.0.0-beta.37"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1004,7 +1004,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
-                                   else _PIPS.do(body) if parts.path.endswith("/pips")
+                                   else _PIPS.do(body, _same_pc(self)) if parts.path.endswith("/pips")
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
                                    else refinery_press(body) if parts.path.endswith("/refinery")
@@ -1187,6 +1187,8 @@ def slate_action(body):
     # with Game Telemetry Actions off the game answers FAILED with no text; the profile says why
     if r.get("status") == "FAILED" and sc_telemetry.read_profile(ch[1])["actions"] is False:
         r = {**r, "status": "ACTIONS_OFF"}
+    if r.get("status") != "OK" or "ping" not in name.lower():        # AUTO sends a ping again and again
+        print(f"[CSR] > {time.strftime('%H:%M:%S')} Kestrel key {name}: {str(r.get('status'))[:40]}")
     return {"ok": r.get("status") == "OK", **r}
 
 
@@ -1474,6 +1476,14 @@ def set_anti_afk(body):
 
 
 # Kestrel's power pips. Off by default, keys only go out while the game is in front (sc_keys)
+def _same_pc(handler):
+    """True when a request comes from this PC itself, also over its own network address."""
+    try:
+        return handler.client_address[0] in ("127.0.0.1", "::1", handler.connection.getsockname()[0])
+    except (OSError, AttributeError, IndexError):
+        return False
+
+
 _PIPS = sc_keys.Pips(lambda: tlm_settings(), lambda ch: save_tlm_settings(ch), lambda: tlm_channel_now())
 
 
@@ -11628,7 +11638,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/telemetry/squad":
                 self._send(200, json.dumps(squad_press(_read_action_body(self))))
             elif p == "/api/telemetry/pips":
-                self._send(200, json.dumps(_PIPS.do(_read_action_body(self))))
+                self._send(200, json.dumps(_PIPS.do(_read_action_body(self), _same_pc(self))))
             elif p == "/api/telemetry/action":
                 self._send(200, json.dumps(slate_action(_read_action_body(self))))
             elif p == "/api/telemetry/enable":

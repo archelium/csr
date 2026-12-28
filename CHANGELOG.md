@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-five 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty-seven 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -140,20 +140,36 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.37] — 2026-12-28
 
-### New in Kestrel
-- **Your Ship on the Map:** An icon turned the way it stands on site plans, grid and surface map, with distance, SET ROUTE and REMOVE. UNDO for 5 seconds. Gone after the next login.
-- **Flying over a Site:** A solid ship icon with heading and height above ground in place of the dot.
-- **Grid:** Offered on NAV when your ship stands within 5 km.
-- **Temperature:** Current temperature, short-term forecast, daily range and next sunrise or sunset for places on Nyx I.
+### New in CSR
+- **Possible Weather:** Rain or snow for places on seven planets.
+
+### Improved
+- **Log:** Kestrel's keys with time and the game's answer in csr.log.
 
 ### Fixed
-- **Site Plans:** Switches under the plan cut off in narrow, tall windows.
+- **Places:** Empty place card after Show on Kestrel in Mission Plan.
+
+## [2.0.0-beta.36] — 2026-12-28
+
+### New in Kestrel
+- **Your Ship on the Map:** Icon with direction and distance for the parked ship, with SET ROUTE and REMOVE. UNDO for 5 seconds. Reset at the next login.
+- **Flight Over a Site:** Ship icon with heading and height above ground.
+- **Grid:** Metre grid on open ground within 5 km of the parked ship.
+- **Temperature:** Current temperature, short-term forecast, daily range and next sunrise or sunset for places on Nyx I.
+
+### Improved
+- **Temperature on Nyx I:** Measured course of the day, with exact times for the lowest and highest temperature.
+- **Known Issues:** List of limits and workarounds, linked in the status menu.
+
+### Fixed
+- **Kestrel Missions:** Wrong place and distance for missions at places with a common name, such as campsites.
 - **Kestrel Feed:** Finished contracts listed under System instead of Missions.
 - **Kestrel Power Pips:** Incorrect pip count. Steps from the reset instead.
-- **Kestrel Missions:** Wrong place and distance for missions at places with a common name, such as campsites.
-- **Kestrel Site Plan:** Room names under the floor keys, long names on one line.
+- **Kestrel Power Pips:** No response in a browser or on a touchscreen connected to the gaming PC.
+- **Kestrel Site Plan:** Room names hidden under the floor keys.
+- **Site Plans:** Switches cut off in narrow, tall windows.
 
 ## [2.0.0-beta.35] — 2026-12-28
 
