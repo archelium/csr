@@ -26,10 +26,10 @@ const size=c=>outline(c)?Math.max(SHAPE[c][0],SHAPE[c][1]):0;
 /* pixels a metre the ship is drawn with */
 const scale=(c,k,min)=>{const L=size(c);return L?Math.max(k||0,(min||MIN)/L):0};
 /* SVG in pixels, zero is where the reading was taken. o: {head: degrees clockwise from the top of the map or null, k: the map's pixels a
-   metre, min: pixels, in: [right, forward] of the reading in the hull, own: you sit in it} */
-function mark(c,o={}){const d=o.head==null?null:outline(c),own=o.own;if(!d)return `<g class="shp"><circle r="13" fill="${own?'#eef3f7':'#3a454f'}" stroke="${own?'#0b0e11':'#dfe7ee'}" stroke-width="1.5"/><g transform="translate(-9.6 -9.6) scale(.8)"><path d="${SIGN}" fill="${own?'#0b0e11':'#eef3f7'}"/></g></g>`;
+   metre, min: pixels, in: [right, forward] of the reading in the hull, own: you sit in it, old: the position is, dashed in amber} */
+function mark(c,o={}){const d=o.head==null?null:outline(c),own=o.own;if(!d)return `<g class="shp"><circle r="13" fill="${own?'#eef3f7':'#3a454f'}" stroke="${o.old?'#ffb347':own?'#0b0e11':'#dfe7ee'}" stroke-width="${o.old?2.5:1.5}"${o.old?' stroke-dasharray="7 5"':''}/><g transform="translate(-9.6 -9.6) scale(.8)"><path d="${SIGN}" fill="${own?'#0b0e11':'#eef3f7'}"/></g></g>`;
  const z=scale(c,o.k,o.min),i=o.in&&z===o.k?o.in:[0,0],big=size(c)*z>90;
- return `<g class="shp" transform="rotate(${(+o.head).toFixed(1)}) translate(${(-i[0]*z).toFixed(1)} ${(i[1]*z).toFixed(1)}) scale(${z.toFixed(4)})"><path d="${d}" fill="${own?'#eef3f7':'#3a454f'}" fill-opacity="${own?big?.3:1:big?.6:.85}" stroke="#0b0e11" stroke-width="4" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="${own&&!big?'#0b0e11':own?'#fff':'#dfe7ee'}" stroke-width="${own?2:1.5}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`}
+ return `<g class="shp" transform="rotate(${(+o.head).toFixed(1)}) translate(${(-i[0]*z).toFixed(1)} ${(i[1]*z).toFixed(1)}) scale(${z.toFixed(4)})"><path d="${d}" fill="${own?'#eef3f7':'#3a454f'}" fill-opacity="${own?big?.3:1:big?.6:.85}" stroke="#0b0e11" stroke-width="4" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="${o.old?'#ffb347':own&&!big?'#0b0e11':own?'#fff':'#dfe7ee'}"${o.old?' stroke-dasharray="7 5"':''} stroke-width="${o.old?2.5:own?2:1.5}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></g>`}
 /* where the way to something off the map meets its edge. dx, dy: from the middle, right and down. p: room kept free [left, top, right,
    bottom]. null: it is on the map */
 function edge(dx,dy,w,h,p){const X0=p[0]-w/2,X1=w/2-p[2],Y0=p[1]-h/2,Y1=h/2-p[3];if(dx>=X0&&dx<=X1&&dy>=Y0&&dy<=Y1)return null;let f=1;if(dx>X1)f=Math.min(f,X1/dx);if(dx<X0)f=Math.min(f,X0/dx);if(dy>Y1)f=Math.min(f,Y1/dy);if(dy<Y0)f=Math.min(f,Y0/dy);return{x:w/2+dx*f,y:h/2+dy*f,a:Math.atan2(dy,dx)*180/Math.PI+90}}
@@ -55,7 +55,7 @@ API.plan=(P,y)=>{const g=document.getElementById('plShip'),E=document.getElement
  const e=free(edge(X,Y,w,H,[34,34,34,46]),w,H,B);API.low=!e&&Y>-20;
  put1(E,e?`<g data-ship="1" transform="translate(${e.x.toFixed(0)} ${e.y.toFixed(0)})"><circle r="26" fill="transparent"/><circle r="17" fill="#0b0e11" fill-opacity=".9" stroke="#dfe7ee" stroke-width="1.5"/><g transform="rotate(${Math.round(e.a/3)*3})"><path d="M0-29L7-20H-7z" fill="#dfe7ee"/></g><g transform="translate(-8.4 -8.4) scale(.7)"><path d="${SIGN}" fill="#eef3f7"/></g><text y="34">${d}</text></g>`:'')};
 /* you in your ship: its outline in place of the dot. true when it was drawn */
-API.you=(P,g)=>{const o=own(),h=o&&turn(P,o.head),e=g.querySelector('.ow'),k=P.S.k||1,show=!!o&&h!=null&&!!outline(o.cls);if(o)loadShip(o.cls);g.classList.toggle('inship',show);if(!e)return false;put1(e,show?`<g transform="scale(${(1/k).toFixed(5)})">${mark(o.cls,{head:h,k,min:34,in:o.in,own:true})}</g>`:'');return show};
+API.you=(P,g)=>{const o=own(),h=o&&turn(P,o.head),e=g.querySelector('.ow'),k=P.S.k||1,show=!!o&&h!=null&&!!outline(o.cls);if(o)loadShip(o.cls);g.classList.toggle('inship',show);if(!e)return false;put1(e,show?`<g transform="scale(${(1/k).toFixed(5)})">${mark(o.cls,{head:h,k,min:34,in:o.in,own:true,old:g.classList.contains('old')})}</g>`:'');return show};
 /* the words over the plan while you sit in it */
 API.title=()=>{const o=own();return!o?null:o.landed?'LANDED':o.up==null?null:`${o.up<1000?Math.round(o.up)+' m':(o.up/1000).toFixed(1)+' km'} ABOVE GROUND`};
 /* ---------- its card ---------- */

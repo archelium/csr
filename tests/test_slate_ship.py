@@ -50,6 +50,13 @@ class Drawing(unittest.TestCase):
         self.assertIn('fill="#eef3f7"', own)
         self.assertIn('fill="#3a454f"', parked)
 
+    def test_an_old_position_is_dashed_in_amber(self):
+        for head in ("0", "null"):
+            old, new = self.js("[true,false].map(old=>K7SHIP.mark('RSI_Zeus_ES',{head:%s,k:1,own:true,old}))" % head)
+            self.assertIn('stroke="#ffb347"', old)
+            self.assertIn("stroke-dasharray", old)
+            self.assertNotIn("ffb347", new)
+
     def test_the_arrow_at_the_edge(self):
         pad = "[34,34,34,46]"
         self.assertIsNone(self.js(f"K7SHIP.edge(100,-50,700,700,{pad})"))
