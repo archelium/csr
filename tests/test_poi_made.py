@@ -58,6 +58,15 @@ class PoiMade(unittest.TestCase):
         self.assertTrue(self.keys[i])
         self.assertEqual(made.by_name("liberated stronghold illyana"), self.keys[i])
 
+    def test_a_made_picture_is_not_called_a_photo(self):
+        """both cards take the words from one list, the place's own and the one of a spot"""
+        import sc_csr_places
+        import sc_csr_spots
+        self.assertIn("PIC_CAP={2:'Similar Place',3:'Made From the Game Files'}", sc_csr_places.PLACES_JS)
+        for js in (sc_csr_places.PLACES_JS, sc_csr_spots.SPOTS_JS):
+            self.assertEqual(js.count("'Photo of This Place'"), 1)
+            self.assertRegex(js, r"PIC_CAP\[[^;{}]*\]\]\|\|'Photo of This Place'")
+
 
 if __name__ == "__main__":
     unittest.main()
