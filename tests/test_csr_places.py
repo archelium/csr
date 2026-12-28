@@ -13,6 +13,7 @@ from datetime import datetime
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_biomes  # noqa: E402
 import sc_csr_data  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_placedata as D  # noqa: E402
@@ -86,6 +87,17 @@ class PlaceList(unittest.TestCase):
         self.assertEqual(D.pic_key("nyx", "Meteorite", "Meteorite"), ("", ""))
         known = {*sc_poi_pics.WIKI, *sc_poi_pics.EXACT, *sc_poi_pics.TYPES, *(s for s, _ in sc_poi_pics.SERIES)}
         self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
+
+    def test_biomes(self):
+        d = D.places(self.cat, poi)
+        at = lambda name: next(((d["e"][m[0]], m[1]) for i, p in enumerate(self.cat.rows) if p["name"] == name for m in [d["m"].get(i)] if m), None)      # noqa: E731
+        self.assertEqual([at(n)[0] for n in ("Liberated Fort Nash", "New Babbage", "Lorville")], ["Desert", "Snowy Forest", "Desert"])
+        self.assertTrue(all(self.cat.rows[i]["body"] for i in d["m"]))
+        self.assertGreater(sum(self.cat.rows[i]["body"] == "Nyx I" for i in d["m"]), 1000)
+        self.assertNotIn("Barren Rock", d["e"])
+        moved = [list(r) for r in poi.PLACES["Nyx I"]]
+        moved[0][3] += 1
+        self.assertEqual(set(sc_biomes.biomes("Nyx I", moved)), {None})        # a list for other rows says nothing
 
     def test_turn_is_the_one_kestrel_uses(self):
         src = json.loads(re.search(r"const SURF_SUN = (\{.*?\}), SURF_S0", sc_slate_surf.SURF_MODEL_JS).group(1))

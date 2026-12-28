@@ -19,6 +19,7 @@ import time
 import zlib
 from collections import Counter
 
+import sc_biomes
 import sc_bodies
 import sc_csr_data
 import sc_hold
@@ -64,6 +65,9 @@ def places(cat, raw=None):
     types, areas, regions, pics = {}, {"": 0}, {"": 0}, {}
     extra = [r[8:11] for rows in list(raw.PLACES.values()) + list(raw.SPACE.values()) for r in rows] if raw else []
     rows, full, offers = [], {}, {}
+    ground = [g for b, L in raw.PLACES.items() for g in sc_biomes.biomes(b, L)] if raw else []
+    kinds = {}
+    biome = {i: [_index(kinds, g[0]), int(g[1])] for i, g in enumerate(ground) if g}
     for i, p in enumerate(cat.rows):
         got = sc_services.SERVICES.get(p["sys"], {}).get(p["body"] or "", {}).get(p["name"])
         if got:
@@ -78,7 +82,8 @@ def places(cat, raw=None):
                      {"own": 1, "similar": 2}.get(whose, 0), _index(pics, key) if whose == "similar" or key != p["name"] else -1])
     return {"s": [[k, v] for k, v in sc_plan.SYSTEMS.items()],
             "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
-            "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN}
+            "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN,
+            "e": list(kinds), "m": biome}
 
 
 _FILE = {}

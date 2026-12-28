@@ -78,7 +78,7 @@ function posKm(a,A,b,B){
 const kmText=(d,unit)=>d==null?'\u2013':d>=1e5?`${(d/1e6).toFixed(d<1e7?2:1)} Gm`:(d<1000?d.toFixed(1):fmt(Math.round(d)))+(unit?' km':'');
 function plcLoad(then){
   if(PLC){ then(); return; }
-  (plcWait=plcWait||fetch('/api/places').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ d.hay=d.p.map((p,i)=>[d.f[i]||p[0],p[0],d.t[p[2]][0],d.t[p[2]][0]==='Stronghold'?'fort':'',d.a[p[6]],d.g[p[7]],p[1]>=0?d.b[p[1]][0]:'space',d.s[p[1]>=0?d.b[p[1]][1]:-1-p[1]][1]].join(' ').toLowerCase().replace(/[\u2018\u2019]/g,"'")); PLC=d; }))
+  (plcWait=plcWait||fetch('/api/places').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ d.hay=d.p.map((p,i)=>[d.f[i]||p[0],p[0],d.t[p[2]][0],d.t[p[2]][0]==='Stronghold'?'fort':'',d.m[i]?d.e[d.m[i][0]]:'',d.a[p[6]],d.g[p[7]],p[1]>=0?d.b[p[1]][0]:'space',d.s[p[1]>=0?d.b[p[1]][1]:-1-p[1]][1]].join(' ').toLowerCase().replace(/[\u2018\u2019]/g,"'")); PLC=d; }))
     .then(then).catch(()=>{ plcWait=null; const e=$('#plWait'); if(e) e.textContent='The Place List Did Not Load'; });
 }
 const waitBox=t=>`<div class="s-empty" id="plWait">${t}</div>`;
@@ -311,7 +311,7 @@ function sunAt(i){ const b=pBody(i), k=b&&PLC.turn[b[0]], m=b&&((PLN||{}).turns|
 const inTime=s=>{ const m=Math.max(1,Math.round(s/60)); return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`; };
 function placesDetail(){
   const i=PL.i, p=plcP(i), b=pBody(i), x=pXyz(i), ll=b&&llOf(x), n=v=>v||'<span class="s-m">\u2013</span>', un='<span class="s-m">Unknown</span>', s=seenOf(i), sun=sunAt(i), same=PL.from===i, plan=PLN||{}, stops=(plan.stops||[]).filter(q=>q.i===i), mis=stops.reduce((a,q)=>a+q.mis,0), own=stops.find(q=>q.own), sent=plan.sent&&plan.sent.ids.length===1&&plan.sent.ids[0]===pKey(i), up=b&&Math.round(Math.hypot(...x)-b[3]*1000);
-  const F=[['Body',b?`${esc(b[0])}, ${PLC.s[b[1]][1]}`:`In Space, ${PLC.s[pSys(i)][1]}`],['Region',n(esc(PLC.g[p[7]]))],[b?'Area':'Near',n(esc(pArea(i)))],['Latitude',b?deg(ll[0],'N','S'):n()],['Longitude',b?deg(ll[1],'E','W'):n()],
+  const F=[['Body',b?`${esc(b[0])}, ${PLC.s[b[1]][1]}`:`In Space, ${PLC.s[pSys(i)][1]}`],['Region',n(esc(PLC.g[p[7]]))],[b?'Area':'Near',n(esc(pArea(i)))],...(b?[['Biome',PLC.m[i]?`${esc(PLC.e[PLC.m[i][0]])}${PLC.m[i][1]?'<span class="s-m">, Near Border</span>':''}`:un]]:[]),['Latitude',b?deg(ll[0],'N','S'):n()],['Longitude',b?deg(ll[1],'E','W'):n()],
     b?['Height',Math.abs(up)>=1e5?`${fmt(Math.round(up/1000))} km`:`${fmt(up).replace('-','\u2212')} m`]:['From the Star',kmText(Math.hypot(...x)/1000,1)],['Marker Name',p[8]?`<span title="${attrEsc(pFull(i))}" style="color:inherit">${esc(pFull(i))}</span>`:'<span class="s-m">None</span>'],['Quantum Travel',{1:'Yes',0:'No'}[p[9]]||un],
     [sun?sun[0]:'Daylight',sun?`In ${inTime(sun[1])}`:b?un:n()],['Seen',s?`In ${plural(s[0],'Session')}${s[1]?`, First ${dayLong(s[1])}`:''}`:'<span class="s-m">Not Yet</span>'],['Accepted Missions',mis?fmt(mis):'<span class="s-m">None</span>'],
     ['Distance',`<span style="display:flex;gap:.7rem;align-items:center;min-width:0"><span class="s-cutoff" style="color:var(--tx)">${PL.from==null||same?'':pKm(PL.from,i)==null?'Other System':`${kmText(pKm(PL.from,i),1)} From ${esc(plcP(PL.from)[0])}`}</span><button type="button" class="s-btn mf" data-plf>${PL.from==null?'Measure From Here':'Clear'}</button></span>`]];
