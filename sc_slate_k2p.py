@@ -90,6 +90,10 @@ K2P_CSS = r"""
 /* ready: light circles on both rings in opposite directions, the core glows, a ring runs outwards */
 @keyframes k2jo{to{transform:rotate(360deg)}}@keyframes k2jl{0%,100%{opacity:0}50%{opacity:1}}@keyframes k2jr{0%{transform:scale(1);opacity:.9}100%{transform:scale(1.5);opacity:0}}
 #k2netpop.ch{width:380px}
+#k2netpop.ch{overflow:auto;scrollbar-width:none}
+#k2netpop .sy{margin-top:8px;padding-top:7px;border-top:1px solid rgba(255,255,255,.08)}#k2netpop .sh1{display:flex;justify-content:space-between;gap:8px;font-size:11px;line-height:14px;height:14px;letter-spacing:.08em;font-weight:600;color:var(--dim);white-space:nowrap}#k2netpop .sh1 b{color:#ffb347}
+#k2netpop .g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:6px}#k2netpop .g4 div{min-width:0;padding:5px 7px;border-radius:4px;background:#07090b}#k2netpop .g4 i{display:block;font-style:normal;font-size:9.5px;line-height:12px;letter-spacing:.05em;color:var(--dim)}#k2netpop .g4 b{display:block;font-size:17px;line-height:20px;color:var(--hi);white-space:nowrap;font-variant-numeric:tabular-nums}#k2netpop .g4 b.warn{color:#ffb347}#k2netpop .g4 b.bad{color:#ff5468}
+@media(max-height:760px){#k2netpop .sy{margin-top:4px;padding-top:5px}#k2netpop .g4{margin-top:4px;gap:4px}#k2netpop .g4 div{display:flex;justify-content:space-between;align-items:baseline;gap:3px;padding:1px 5px}#k2netpop .g4 i{font-size:8.5px;letter-spacing:0}#k2netpop .g4 b{font-size:12px;line-height:16px}}
 #k2netpop .ph1{display:flex;justify-content:space-between;align-items:center}
 #k2netpop .st{font-size:11px;letter-spacing:.1em;color:#5be69a}#k2netpop .st.warn{color:#ffb347}#k2netpop .st.bad{color:#ff5468}
 #k2netpop .sv{margin-top:8px;padding:8px 10px;border:1px solid #1d4351;background:#07171e}
@@ -230,5 +234,10 @@ k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p)return;p.classLis
   ${ch('SERVER FPS',f0(N.sfps),'',S,0,Math.max(30,...ns),'#ffb347',ns.length?`LOW ${lo(ns)}`:'',0,cl(V1.srv))}${ch('YOUR FPS',f0(N.fps),'',F,0,Math.max(60,...nf),'#5be69a',nf.length?`LOW ${lo(nf)}`:'')}
   ${ch('FRAME TIME',N.fps?f0(1000/N.fps):'—','ms',T,0,Math.max(40,...nt),'#5bd1e6',nt.length?`HIGH ${hi(nt)} MS`:'')}${/* GPU time says what slows a frame. Not every PC gets video memory from the game (5.0.205) */ch('GPU TIME',N.gpu==null?'—':N.gpu.toFixed(1),'ms',G,0,Math.max(20,...ng),'#9d8cff',ng.length?`HIGH ${hi(ng)} MS`:'')}${N.vram!=null?ch('VIDEO MEMORY',(N.vram/1024).toFixed(1),vm?'/ '+(vm/1024).toFixed(1)+' GB':'GB',V,0,vm||Math.max(1,...num(V)),'#9d8cff',vm?`${Math.round(N.vram/vm*100)} % USED`:'',1):''}${N.vram==null&&L.mem?`<div class="cc w"><div class="ct">VIDEO MEMORY<b class="${L.mem.used>=.95*L.mem.total?'warn':''}">${(L.mem.used/1024).toFixed(1)}<small> / ${(L.mem.total/1024).toFixed(1)} GB</small></b></div><div class="mb"><i style="width:${Math.min(100,L.mem.used/L.mem.total*100).toFixed(1)}%"></i></div><div class="cs">${Math.round(L.mem.used/L.mem.total*100)} % USED · ${ageTxt(L.mem.age)}</div></div>`:''}</div>`})(k2NetPop);
 /* the server name stays on one line: a long one gets smaller */
+/* the server you are on since you joined it, counted in CSR (sc_servers): every device shows the same */
+function stayText(s){const m=Math.floor(s/60);return m<60?m+' MIN':Math.floor(m/60)+' H '+m%60+' MIN'}
+function stayRow(Y,shard){if(!Y||!shard||Y.shard!==shard)return'';const c=(l,v,k)=>`<div><i>${l}</i><b class="${k||''}">${v}</b></div>`,q=v=>v<10?'bad':v<15?'warn':'';
+ return `<div class="sy"><div class="sh1"><span>THIS SERVER, ${stayText(Y.secs)}</span><b>${Y.hold==='gpu'?'HELD BACK BY GRAPHICS CARD':Y.hold==='cpu'?'HELD BACK BY PROCESSOR':''}</b></div><div class="g4">${c('AVERAGE',Math.round(Y.avg)+' fps',q(Y.avg))}${c('LOWEST',Math.round(Y.low)+' fps')}${c('SLOW',Y.slow+' %')}${c('SERVERS',Y.servers)}</div></div>`}
+k2NetPop=(o=>()=>{o();const p=$('#k2netpop'),N=MODEL.net;if(!p||!N)return;p.insertAdjacentHTML('beforeend',stayRow(MODEL.stay,N.shard));p.style.maxHeight=Math.max(120,(innerHeight-(parseFloat(p.style.top)||0)-8)/pageZ)+'px'})(k2NetPop);
 k2NetPop=(o=>()=>{o();const b=$('#k2netpop .sv b');if(b&&b.scrollWidth>b.clientWidth)b.style.fontSize=Math.floor(190*b.clientWidth/b.scrollWidth)/10+'px'})(k2NetPop);
 """

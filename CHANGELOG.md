@@ -148,6 +148,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Import a list of blueprints.** **Blueprints > Import List** takes names, one per line, pasted or as a text file. You see what is new
   and what wasn't found before anything is added.
 - Marks are kept per account and come along with the archive download and **Transfer**.
+- **Stability > Servers.** Every server you were on for five minutes or more: FPS over time, average and lowest, how long it was slow, ping and
+  your own FPS. Averages per region on top. Counted from recordings with **Game Telemetry Debug Info** on, older ones included.
+- **This Server** in Kestrel's PERFORMANCE popup: average and lowest server FPS since you joined, how long it was slow, and
+  whether the graphics card or the processor holds you back.
 
 ### Fixed
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.

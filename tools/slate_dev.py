@@ -31,6 +31,7 @@ import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
 import sc_livelog  # noqa: E402
 import sc_off  # noqa: E402
+import sc_servers  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_stats  # noqa: E402
 import sc_telemetry as tlm  # noqa: E402
@@ -154,7 +155,7 @@ def main():
     lo, hi = (int(x) if x else None for x in a.range.split(":"))
     fr = frames(a.fixture)[lo:hi] if not a.recording else None
     rec = recording(a.recording) if a.recording else None
-    play = {"i": 0, "flat": {}, "ev": []}
+    play = {"i": 0, "flat": {}, "ev": [], "stays": sc_servers.Stays()}
     lock = threading.Lock()
     t0 = time.time()
     seek = {"start": a.start, "t0": t0}
@@ -166,7 +167,7 @@ def main():
         if end:
             clock = a.start + (clock - a.start) % max(1.0, end - a.start)
         if play["i"] and rec[play["i"] - 1]["t"] > clock:
-            play.update(i=0, flat={})
+            play.update(i=0, flat={}, stays=sc_servers.Stays())
         while play["i"] < len(rec) and rec[play["i"]]["t"] <= clock:
             r = rec[play["i"]]
             for k in r.get("-") or []:
@@ -174,6 +175,7 @@ def main():
             play["flat"].update({k: v for k, v in r.items() if k not in ("t", "-", "ev")})
             for e in r.get("ev") or []:
                 play["ev"].append({"t": time.time() - (clock - r["t"]) / max(a.speed, .01), "type": e})
+            play["stays"].step(r["t"], play["flat"].get)
             play["i"] += 1
         play["ev"] = play["ev"][-50:]
         return unflatten(play["flat"]), list(play["ev"])
@@ -204,8 +206,8 @@ def main():
         if rec is not None:
             with lock:
                 snap, evs = rec_frame()
-                n = play["i"]
-            return {"t": n, "state": "live", "reason": "", "snapshot": snap, "events": evs}
+                n, stay = play["i"], play["stays"].live()
+            return {"t": n, "state": "live", "reason": "", "snapshot": snap, "events": evs, "stay": stay}
         i = int((time.time() - t0) * 14) % len(fr)
         snap, evs = fr[i]
         return {"state": "live", "reason": "", "snapshot": snap, "events": [{"t": time.time(), "type": e} for e in evs]}

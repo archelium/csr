@@ -188,6 +188,7 @@ function slateModel(payload, ship){
     env: {cabin: inSeat && !openTop(ship), temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
           breathable: hasEnv ? !!env.breathable_atmosphere : null, body: payload.bodyTemp || null},
     net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
+    stay: live ? payload.stay || null : null,
     // left out at 0, like every zero
     crime: live && Object.keys(ast).length ? num(ast.crime_stat) || 0 : null,
     track: (d => d ? {id: d.contract_id || null, title: d.title || null, ends: num(Number(d.ends_at_unix_ms)) || null,

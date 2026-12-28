@@ -73,7 +73,8 @@ Downloaded 3D models and pictures are kept in a `models` folder there, up to abo
 Updates are kept in an `update` folder there while they run, and a copy of your archive, settings and pins
 from before the last update in `before-update`. The version before stays beside `CSR.exe` as `CSR-previous.exe`.
 
-Telemetry recordings go to a `telemetry` folder there, one compressed file per session. The
+Telemetry recordings go to a `telemetry` folder there, one compressed file per session. Its `index.json` keeps a summary of
+each, with the servers you were on and how they ran, also after a recording is deleted. The
 **Space limit** and **Keep recordings** settings delete old ones. **Delete all
 recordings** removes them.
 

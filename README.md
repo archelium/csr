@@ -228,7 +228,9 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
     reported as a rate per 10 hours played with a by-month trend
   - How your sessions **ended**, per patch
   - **Servers** — your main region, joins by region, distinct servers joined, and server
-    hops (a different server in the same session) per patch
+    hops (a different server in the same session) per patch. A page of its own shows how
+    each server ran while you were on it: FPS over time, slow share and ping, with
+    averages per region
   - **Home inventory** — how full your home inventory is (used SCU against its cap, by
     month), failed sorts, the largest inventory request against the 1 MB the game will
     send, operations dropped over that limit, and reward items announced
