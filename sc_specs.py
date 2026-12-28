@@ -1,19 +1,21 @@
 """Technical specs of ships, ship guns, parts, personal weapons, attachments and armor, and what a loadout adds up to.
 The data is sc_specs.json, made by tools/build_specs.py from the game's files.
 
-  specs: [{...}], each one once. of: {class lowercased: number}. ships: {class lowercased: {...}}
-  k kind (KINDS), s size, hp, kg, use power segments, em, ir
-  gun, weapon: dmg and boom by type, drop [metres without loss, loss a metre, least], v m/s, range m, modes, mag rounds, cap shots, regen shots/s
+  specs: [{...}], each one once. of: {class lowercased: [number, name, maker, class, grade]}, short when the end is empty. makers: [name]. ships: {class lowercased: {...}}
+  k kind (KINDS), s size, hp, kg, use power segments, em, ir, own 1 for a gun or mount made for one ship
+  gun, utility, weapon: dmg and boom by type, drop [metres without loss, loss a metre, least], v m/s, range m, modes, mag rounds, cap shots, regen shots/s
   modes: m name, rpm, x hits a shot, n shots a burst, wait s, charge s, full damage factor when charged, dps for beams
   armor: slot, w weight, cut % taken off by type, temp [low, high], rad REM, scrub REM/s, cores that a backpack fits
   ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load
-  load: [[slot, stock class or "", smallest size, largest size]]
+  load: [[slot, stock class or "", smallest size, largest size, 1 when locked or kept for this ship's own part]]
 Damage types: p physical, e energy, d distortion, t thermal, b biochemical, s stun."""
 import json
 import os
+import re
 
 NAME = "sc_specs.json"
-KINDS = ("gun", "missile", "rack", "mount", "shield", "power", "cooler", "quantum", "radar", "life", "weapon", "attachment", "magazine", "armor")
+HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_turret$|_default_")
+KINDS = ("gun", "utility", "missile", "rack", "mount", "shield", "power", "cooler", "quantum", "radar", "life", "weapon", "attachment", "magazine", "armor")
 
 
 class Specs:
@@ -28,7 +30,7 @@ class Specs:
             try:
                 with open(self._path(), encoding="utf-8") as fh:
                     d = json.load(fh)
-                ok = isinstance(d["ships"], dict) and all(0 <= i < len(d["specs"]) for i in d["of"].values())
+                ok = isinstance(d["ships"], dict) and all(0 <= i[0] < len(d["specs"]) for i in d["of"].values())
             except (OSError, ValueError, KeyError, TypeError):
                 ok = False
             self._d = d if ok else {"specs": [], "of": {}, "ships": {}}
@@ -36,7 +38,7 @@ class Specs:
 
     def of(self, cls):
         n = self.d["of"].get(str(cls or "").lower())
-        return None if n is None else self.d["specs"][n]
+        return None if n is None else self.d["specs"][n[0]]
 
     def ship(self, cls):
         return self.d["ships"].get(str(cls or "").lower())
@@ -49,11 +51,11 @@ class Specs:
 
     @classmethod
     def dps(cls, x):
-        """Peak damage a second in the first mode. None for bursts and charged shots: their pauses are not checked in the game."""
+        """Peak damage a second in the first mode. None for bursts, charged shots and several pellets: how the game counts those is not checked."""
         m = (x.get("modes") or [{}])[0]
         if m.get("m") == "beam":
             return sum(m.get("dps", {}).values()) or None
-        if m.get("m") not in ("single", "auto") or not x.get("dmg"):
+        if m.get("m") not in ("single", "auto") or m.get("x", 1) != 1 or not x.get("dmg"):
             return None
         return cls.shot(x) * m["rpm"] / 60
 
@@ -79,6 +81,33 @@ class Specs:
                 if dps is None:
                     t["open"].append(slot)
         return t
+
+
+def _stem(cls, kind):
+    """What the skins of one thing have in common: "behr_rifle_ballistic_01" of "behr_rifle_ballistic_01_black02"."""
+    m = re.match(r"(.+?_\d\d)(?:_.+)?$", cls) if kind in ("armor", "weapon", "magazine") else None
+    return m[1] if m else ""
+
+
+def catalog(specs):
+    """The things worth a row, skins with the same numbers together: [[class, name, maker, class word, grade, spec number, [[class, name] of its skins]]].
+    The plainest class stands for the rest. Mounts and things without a name are left out."""
+    d, groups, base = specs.d, {}, {}
+    for cls in sorted(d["of"], key=lambda c: (len(c), c)):
+        row = d["of"][cls]
+        kind = d["specs"][row[0]]["k"]
+        if kind == "mount" or kind == "rack" and d["specs"][row[0]].get("own") or len(row) < 2 or not row[1] or HIDDEN.search(cls):
+            continue
+        key = (_stem(cls, kind) or next((a for a in base.get(row[0], ()) if cls.startswith(a + "_")), cls), row[0])
+        same = (row[1], row[0])
+        g = groups.get(key) or groups.get(same)
+        if g is None:
+            g = [cls, row[1], row[2] if len(row) > 2 else -1, row[3] if len(row) > 3 else "", row[4] if len(row) > 4 else "", row[0], []]
+            base.setdefault(row[0], []).append(cls)
+        else:
+            g[6].append([cls, row[1]])
+        groups[key] = groups[same] = g
+    return list({id(g): g for g in groups.values()}.values())
 
 
 def default_path(folder):

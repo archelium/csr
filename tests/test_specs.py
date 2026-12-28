@@ -72,6 +72,31 @@ class Ammo(unittest.TestCase):
         self.assertEqual(a, {"dmg": {"p": 12}, "boom": {"e": 7}, "drop": [40, .05, 10], "v": 550, "range": 1100})
 
 
+class Agreed(unittest.TestCase):
+    TEXT = r"Item Type: Heavy Armor\nDamage Reduction: 40%\nTemp. Rating: -75 / 105 \nRadiation Protection: 52,800 REM\nRadiation Scrub Rate: 145.8 REM/s"
+
+    def test_only_what_the_text_puts_differently_goes(self):
+        o = {"k": "armor", "cut": {"p": 40}, "temp": [-75, 105], "rad": 26800, "scrub": 145.8, "kg": 28.5}
+        self.assertEqual(B.agreed(o, self.TEXT), {"k": "armor", "cut": {"p": 40}, "temp": [-75, 105], "scrub": 145.8, "kg": 28.5})
+
+    def test_no_text_no_doubt(self):
+        self.assertEqual(B.agreed({"rad": 5, "temp": [0, 1]}, "nothing"), {"rad": 5, "temp": [0, 1]})
+
+
+class Words(unittest.TestCase):
+    LOC = {"n": " P4-AR  Rifle", "d": r"Item Type: Shield\nManufacturer: Gorgon Defender\nClass: Military\nGrade: C\n\nText", "p": "<= PLACEHOLDER =>"}
+
+    def at(self, name, desc="d"):
+        return B.words(ET.fromstring(f'<C><SAttachableComponentParams><AttachDef><Localization Name="@{name}" Description="@{desc}"/></AttachDef></SAttachableComponentParams></C>'), self.LOC)
+
+    def test_name(self):
+        self.assertEqual([self.at(n)[0] for n in ("n", "p", "gone")], ["P4-AR Rifle", "", ""])
+
+    def test_labels(self):
+        t = self.at("n")[1]
+        self.assertEqual([B.label(t, k) for k in ("Manufacturer", "Class", "Grade", "Size")], ["Gorgon Defender", "Military", "C", ""])
+
+
 class Variant(unittest.TestCase):
     BASE = """<Vehicle><Parts id="p"><Part name="main" mass="100" id="m"><Parts><Part name="Body" damageMax="50"/><Part name="gun"><ItemPort minSize="1" maxSize="2" id="g"/></Part></Parts></Part></Parts>
       <Modifications><Modification name="Big"><Elems><Elem idRef="m" name="mass" value="130"/><Elem idRef="g" name="maxSize" value="3"/></Elems></Modification>
@@ -81,10 +106,10 @@ class Variant(unittest.TestCase):
         return B.vehicle(B.variant(ET.fromstring(self.BASE), name, patch))
 
     def test_plain(self):
-        self.assertEqual(self.read(""), ({"kg": 100, "hull": ["Body", 50]}, {"gun": (1, 2)}))
+        self.assertEqual(self.read(""), ({"kg": 100, "hull": ["Body", 50]}, {"gun": (1, 2, 0)}))
 
     def test_single_values(self):
-        self.assertEqual(self.read("big"), ({"kg": 130, "hull": ["Body", 50]}, {"gun": (1, 3)}))
+        self.assertEqual(self.read("big"), ({"kg": 130, "hull": ["Body", 50]}, {"gun": (1, 3, 0)}))
 
     def test_whole_block(self):
         new = ET.fromstring('<Modifications><Parts id="p"><Part name="main" mass="7"/></Parts></Modifications>')
@@ -92,6 +117,9 @@ class Variant(unittest.TestCase):
 
 
 class Loadout(unittest.TestCase):
+    def test_closed_slots(self):
+        self.assertEqual([B.closed(*x) for x in (("editable", ""), ("$uneditable left", ""), ("invisible uneditable", ""), ("", "Wolf_Gun"), (None, None))], [0, 0, 1, 1, 0])
+
     def test_the_id_wins_over_a_left_over_name(self):
         r = B.Records.__new__(B.Records)
         r.by_name, r.by_ref = {"old": "old.xml"}, {"id": "new.xml"}
@@ -107,7 +135,7 @@ class Sums(unittest.TestCase):
             {"k": "gun", "s": 3, "dmg": {"p": 10}, "modes": [{"m": "burst", "rpm": 900, "x": 1, "n": 3, "wait": .25}]},
             {"k": "shield", "s": 1, "hp": 90, "shield": 3000, "regen": 700, "use": 2, "em": 100},
             {"k": "power", "s": 1, "make": 16, "em": 900}, {"k": "cooler", "s": 1, "cool": 34, "use": 3, "ir": 50}],
-            "of": {"g": 0, "b": 1, "s": 2, "p": 3, "c": 4},
+            "of": {"g": [0, "Gun"], "b": [1], "s": [2], "p": [3], "c": [4]},
             "ships": {"x": {"load": [["a", "g", 3, 3], ["b", "g", 3, 3], ["s1", "s", 1, 1], ["p", "p", 1, 1], ["c", "c", 1, 1], ["empty", "", 2, 2]]}}}
 
     def test_dps(self):
@@ -127,6 +155,10 @@ class Sums(unittest.TestCase):
         t = self.s.total("x", {"a": "b"})
         self.assertEqual((t["dps"], t["open"]), (1000, ["a"]))
 
+    def test_pellets_have_no_total(self):
+        self.s._d["specs"][0]["modes"][0]["x"] = 8
+        self.assertIsNone(self.s.dps(self.s.of("g")))
+
     def test_unknown_things(self):
         self.assertIsNone(self.s.of("nope"))
         self.assertIsNone(self.s.total("nope"))
@@ -140,10 +172,13 @@ class Real(unittest.TestCase):
         g = REAL.of("KLWE_LaserRepeater_S3")
         self.assertEqual((g["dmg"], g["v"], g["range"], g["cap"], g["regen"], REAL.dps(g)), ({"e": 117.64}, 1480, 1924, 75, 15, 1470.5))
         self.assertEqual(REAL.of("HRST_LaserScatterGun_S3")["modes"][0]["x"], 8)
+        d = REAL.of("jokr_distortioncannon_s3")             # a dummy hit, the damage is in the explosion
+        self.assertEqual((d.get("dmg"), d["boom"], REAL.dps(d)), (None, {"d": 182.52}, None))
         self.assertEqual(REAL.of("behr_rifle_ballistic_01")["dmg"], {"p": 12})
         self.assertEqual(REAL.of("behr_rifle_ballistic_01")["mag"], 40)
 
     def test_gladius(self):
+        self.assertEqual([p[2:] for p in REAL.ship("AEGS_Gladius")["load"] if p[0].startswith("hardpoint_gun") and "/" not in p[0]], [[3, 3]] * 3)
         s, t = REAL.ship("AEGS_Gladius"), REAL.total("AEGS_Gladius")
         self.assertEqual((s["scm"], s["boost"], s["max"], s["turn"], s["kg"]), (226, 520, 1193, [77, 55, 200], 48552))
         self.assertEqual((round(t["dps"]), t["shield"], t["make"], t["use"], t["cool"]), (4035, 7414, 16, 18, 68))     # 18 segments, the quantum drive counts in another unit
@@ -158,7 +193,7 @@ class Real(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_stock_parts_fit_their_slots(self):
-        bad = [(c, p[0], p[1]) for c, s in REAL.d["ships"].items() for p in s["load"] if p[1] and p[3] and not p[2] <= REAL.of(p[1])["s"] <= p[3]]
+        bad = [(c, p[0], p[1]) for c, s in REAL.d["ships"].items() for p in s["load"] if p[1] and p[3] and len(p) < 5 and not p[2] <= REAL.of(p[1])["s"] <= p[3]]
         self.assertLess(len(bad), 25, bad[:30])             # a few bespoke guns sit in slots of another size
 
     def test_nothing_made_up(self):

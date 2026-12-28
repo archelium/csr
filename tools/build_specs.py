@@ -17,7 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DAMAGE = {"DamagePhysical": "p", "DamageEnergy": "e", "DamageDistortion": "d", "DamageThermal": "t", "DamageBiochemical": "b", "DamageStun": "s"}
 RESIST = {"PhysicalResistance": "p", "EnergyResistance": "e", "DistortionResistance": "d", "ThermalResistance": "t", "BiochemicalResistance": "b", "StunResistance": "s"}
-KIND = {"WeaponGun": "gun", "WeaponMining": "gun", "TractorBeam": "gun", "SalvageHead": "gun", "Missile": "missile", "Bomb": "missile", "Torpedo": "missile",
+KIND = {"WeaponGun": "gun", "WeaponMining": "utility", "TractorBeam": "utility", "SalvageHead": "utility", "Missile": "missile", "Bomb": "missile", "Torpedo": "missile",
         "MissileLauncher": "rack", "GroundVehicleMissileLauncher": "rack", "BombLauncher": "rack", "Turret": "mount", "TurretBase": "mount", "UtilityTurret": "mount",
         "Shield": "shield", "PowerPlant": "power", "Cooler": "cooler", "QuantumDrive": "quantum", "Radar": "radar", "LifeSupportGenerator": "life",
         "WeaponPersonal": "weapon", "WeaponAttachment": "attachment"}
@@ -44,7 +44,7 @@ def keep(d):
 
 
 def damage(e):
-    return keep({s: num(e.get(k)) for k, s in DAMAGE.items()}) if e is not None else {}
+    return keep({s: num(e.get(k)) for k, s in DAMAGE.items() if float(e.get(k) or 0) >= .01}) if e is not None else {}      # 0.0001 stands for "none, but count the hit"
 
 
 def hits(action):
@@ -155,6 +155,18 @@ def entries(c):
     return list(e) if e is not None else []
 
 
+def agreed(o, text):
+    """An armor piece without the values its own text in the game puts differently: whole families, and which of the two counts is not checked."""
+    def said(pattern):
+        m = re.search(pattern, text)
+        return [float(x.replace(",", "")) for x in m.groups()] if m else None
+    cut, temp = said(r"Damage Reduction: ([\d.]+)"), said(r"Temp\. Rating: (-?[\d.]+) / (-?[\d.]+)")
+    rad, scrub = said(r"Radiation Protection: ([\d,.]+)"), said(r"Radiation Scrub Rate: ([\d,.]+)")
+    near = {"cut": cut and o.get("cut") and abs(o["cut"].get("p", 0) - cut[0]) < .6, "temp": temp and o.get("temp") and temp == o["temp"],
+            "rad": rad and abs((o.get("rad") or 0) - rad[0]) < 1, "scrub": scrub and abs((o.get("scrub") or 0) - scrub[0]) < .6}
+    return {k: v for k, v in o.items() if k not in near or near[k] is not False}
+
+
 def item(rec, f, text):
     """The specs of one item, None when it is of no kind we list. text: its description in the game."""
     c = rec.parse(f)
@@ -166,7 +178,7 @@ def item(rec, f, text):
         kind = "magazine"
     if not kind and not slot:
         return None
-    o = {"k": kind or "armor", "s": num(a.get("Size")), "hp": val(c, "SHealthComponentParams", "Health"), "kg": val(c, ".//SEntityRigidPhysicsControllerParams", "Mass")}
+    o = {"k": kind or "armor", "s": num(a.get("Size")), "hp": val(c, "SHealthComponentParams", "Health"), "kg": val(c, ".//SEntityRigidPhysicsControllerParams", "Mass"), "own": 1 if a.get("RequiredTags") and kind in ("gun", "mount", "rack", "utility") else 0}
     res = c.find("ItemResourceComponentParams")
     if res is not None:
         for d in res.iter("consumption"):
@@ -177,7 +189,7 @@ def item(rec, f, text):
                 u = d.find("resourceAmountPerSecond/*")
                 o.setdefault("make" if d.get("resource") == "Power" else "cool", num(u.get("units") or u.get("standardResourceUnits")))
         o["em"], o["ir"] = val(res, ".//EMSignature", "nominalSignature"), val(res, ".//IRSignature", "nominalSignature")
-    if kind in ("gun", "weapon"):
+    if kind in ("gun", "weapon", "utility"):
         w, box = c.find("SCItemWeaponComponentParams"), c.find("SAmmoContainerComponentParams")
         o["modes"] = modes(w.find("fireActions") if w is not None else None)
         mag = next((rec.of(e) for e in entries(c) if e.get("itemPortName") == "magazine_attach"), None)
@@ -224,6 +236,7 @@ def item(rec, f, text):
         o.update(slot=slot, w=w[0] if w in ("Light", "Medium", "Heavy") else None, cut=rec.resist.get(suit.get("damageResistance")) if suit is not None else None,
                  temp=[num(t.get("MinResistance")), num(t.get("MaxResistance"))] if t is not None else None, rad=val(c, ".//RadiationResistance", "MaximumRadiationCapacity"),
                  scrub=num(r.get("RadiationDissipationRate")) if r is not None else None)
+        o = agreed(o, text)
         m = re.search(r"Core Compatibility: ([^\\]+)", text)
         if m:
             o["cores"] = "LMH" if m[1].strip() == "All" else "".join(w[0] for w in re.findall("Light|Medium|Heavy", m[1]))
@@ -268,6 +281,11 @@ def variant(r, name, patch=None):
     return r
 
 
+def closed(flags, tags):
+    """Is a slot out of the player's hands: locked, or kept for one ship's own part? "$uneditable" also sits on slots you can change, it says nothing."""
+    return 1 if tags or "uneditable" in (flags or "").split() else 0
+
+
 def vehicle(r):
     """Mass, the strongest hull part and slot sizes out of a vehicle file."""
     parts = [(p.get("name"), num(p.get("damageMax"))) for p in r.iter("Part") if num(p.get("damageMax"))]
@@ -275,7 +293,7 @@ def vehicle(r):
     for p in r.iter("Part"):
         q = p.find("ItemPort")
         if q is not None:
-            slots[p.get("name").lower()] = (num(q.get("minSize")) or 0, num(q.get("maxSize")) or 0)
+            slots[p.get("name").lower()] = (num(q.get("minSize")) or 0, num(q.get("maxSize")) or 0, closed(q.get("flags"), q.get("requiredTags")))
     kg = sum(float(p.get("mass") or 0) for p in r.iter("Part"))
     return {"kg": round(kg), "hull": list(max(parts, key=lambda x: x[1])) if parts else None}, slots
 
@@ -302,8 +320,8 @@ def ship(rec, f, vxml):
             a = attach(rec.parse(g)) if g else None
             t = a.get("Type") if a is not None else None
             if g and t in KIND:
-                lo, hi = sizes.get(port.lower(), (0, 0))
-                load.append([here, cls(g), lo, hi])
+                lo, hi, shut = sizes.get(port.lower(), (0, 0, 0))
+                load.append([here, cls(g), lo, hi] + [1] * shut)
             elif g and t in fuel:
                 fuel[t] += val(rec.parse(g), ".//SStandardCargoUnit", "standardCargoUnits") or 0
             elif g and t == "FlightController":
@@ -316,10 +334,10 @@ def ship(rec, f, vxml):
                 o["armor"] = val(rec.parse(g), "SHealthComponentParams", "Health")
                 if p is not None:
                     o.update(sig=[num(p.get(k)) for k in ("signalInfrared", "signalElectromagnetic", "signalCrossSection")], take=damage(p.find("damageMultiplier/DamageInfo")), stop=damage(p.find(".//deflectionValue")))
-            if deep < 5 and KIND.get(t) != "gun":            # what sits in a gun belongs to it, nobody picks it
+            if deep < 5 and KIND.get(t) not in ("gun", "utility"):            # what sits in a gun belongs to it, nobody picks it
                 own = e.find("loadout/SItemPortLoadoutManualParams/entries")
                 inner = list(own) if own is not None and len(own) else entries(rec.parse(g)) if g else []
-                ports = {p.get("Name", "").lower(): (num(p.get("MinSize")) or 0, num(p.get("MaxSize")) or 0) for p in rec.parse(g).iter("SItemPortDef")} if g and inner else {}
+                ports = {p.get("Name", "").lower(): (num(p.get("MinSize")) or 0, num(p.get("MaxSize")) or 0, closed(p.get("Flags"), p.get("RequiredPortTags"))) for p in rec.parse(g).iter("SItemPortDef")} if g and inner else {}
                 walk(inner, here, ports, deep + 1)
 
     walk(entries(c), "", slots, 0)
@@ -327,11 +345,18 @@ def ship(rec, f, vxml):
     return dict(keep(o), load=load)
 
 
-def named(c, loc):
-    """Has the item a real name in the game?"""
+def words(c, loc):
+    """(name, description) of an item in the game, the name empty when it has no real one."""
     d = c.find("SAttachableComponentParams/AttachDef/Localization") if c is not None else None
-    n = loc.get((d.get("Name") or "").lstrip("@").lower(), "") if d is not None else ""
-    return bool(n) and "PLACEHOLDER" not in n.upper() and not n.startswith("@")
+    n, t = (loc.get((d.get(k) or "").lstrip("@").lower(), "") for k in ("Name", "Description")) if d is not None else ("", "")
+    n = re.sub(r"\s+", " ", n).strip()
+    return "" if "PLACEHOLDER" in n.upper() or n.startswith("@") or "_" in n else n, t
+
+
+def label(text, key):
+    """A line of the game's own item text: Manufacturer, Class, Grade."""
+    m = re.search(rf"(?:^|\\n|\n){key}:\s*([^\\\n]+)", text)
+    return m[1].strip() if m else ""
 
 
 def texts(path):
@@ -344,22 +369,27 @@ def texts(path):
 
 
 def build(rec, loc, ships, vxml):
-    specs, seen, of = [], {}, {}
+    specs, seen, of, makers = [], {}, {}, []
 
     def put(f):
-        c = rec.parse(f)
-        d = c.find("SAttachableComponentParams/AttachDef/Localization") if c is not None else None
-        o = item(rec, f, loc.get((d.get("Description") or "").lstrip("@").lower(), "") if d is not None else "")
+        name, text = words(rec.parse(f), loc)
+        o = item(rec, f, text)
         if o:
             k = json.dumps(o, sort_keys=True)
             if k not in seen:
                 seen[k] = len(specs)
                 specs.append(o)
-            of[cls(f)] = seen[k]
+            m = label(text, "Manufacturer")
+            if m and m not in makers:
+                makers.append(m)
+            row = [seen[k], name, makers.index(m) if m else -1, label(text, "Class"), label(text, "Grade")]
+            while row[-1] in ("", -1):
+                row.pop()
+            of[cls(f)] = row
 
     for folder in FOLDERS:
         for f in sorted(glob.glob(os.path.join(rec.root, "entities/scitem", folder, "**/*.xml"), recursive=True)):
-            if "template" not in f.lower() and named(rec.parse(f), loc):
+            if "template" not in f.lower() and words(rec.parse(f), loc)[0]:
                 put(f)
     out = {}
     for k in sorted(ships):
@@ -368,7 +398,7 @@ def build(rec, loc, ships, vxml):
             for p in out[k]["load"]:                # parts without a name of their own that a ship still carries
                 if p[1] not in of:
                     put(rec.by_name[p[1]])
-    return specs, dict(sorted(of.items())), out
+    return specs, dict(sorted(of.items())), makers, out
 
 
 def main():
@@ -380,11 +410,11 @@ def main():
     def read(name, key):
         with open(os.path.join(HERE, name), encoding="utf-8") as fh:
             return json.load(fh)[key]
-    specs, of, ships = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
+    specs, of, makers, ships = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
     with open(os.path.join(HERE, "sc_specs.json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "of": of, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
     kinds = {}
-    for n in of.values():
+    for n, *_ in of.values():
         kinds[specs[n]["k"]] = kinds.get(specs[n]["k"], 0) + 1
     print(f"{len(of)} items, {len(specs)} different, {len(ships)} ships:", ", ".join(f"{v} {k}" for k, v in sorted(kinds.items())))
 
