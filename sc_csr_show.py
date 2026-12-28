@@ -17,32 +17,36 @@ SHOW_MODEL_JS = r"""
 // the buttons for a ship's moving parts: [[label, [clip numbers], on at the start]]. Parts of one kind go together
 const SH_PARTS=[['Gear',['gear']],['Wings',['wings']],['Engines',['vtol','thruster']],['Canopy',['canopy']],['Doors',['door','ladder']],['Weapons',['weapon']]];
 function shParts(clips,rest){ const R=[]; for(const [n,K] of SH_PARTS){ const L=(clips||[]).map((c,i)=>[c,i]).filter(([c])=>K.includes(c.kind)).map(([,i])=>i); if(L.length) R.push([n,L,L.some(i=>+(rest||{})[i])]); } return R; }
+// what stands open at the start. arms: guns that fold into the hull are out, to be seen
+const shRest=(clips,rest,arms)=>{ const R={...rest}; if(arms) (clips||[]).forEach((c,i)=>{ if(c.kind==='weapon') R[i]=1; }); return R; };
 // the paints to choose from: [[tag, name]], the ship's name in front is left out
 function shPaints(paints,ship){ const w=String(ship||'').toLowerCase().split(/\s+/); return (paints||[]).map(([t,n])=>{ if(!n) return [t,'Factory Paint']; let q=n.split(' '); while(q.length>2&&w.includes(q[0].toLowerCase())) q.shift(); if(q.length>1&&/^(livery|paint|skin)$/i.test(q[q.length-1])) q.pop(); return [t,q.join(' ')]; }).sort((a,b)=>(b[1]==='Factory Paint')-(a[1]==='Factory Paint')||a[1].localeCompare(b[1])); }
 // frame times in ms: too slow to be of use? The first frame prepares the materials and doesn't count
 const shLag=T=>{ const d=T.slice(1).map((t,i)=>t-T[i]).slice(1).sort((a,b)=>a-b); return d.length>=4&&d[d.length>>1]>150; };
 // the guns of a ship by mount: what the page's slots hold, else the stock ones
 const shGuns=(load,items)=>{ const G={}; for(const [id,stock] of load||[]) G[id]=items&&items[id]?items[id].c:stock; return G; };
-if(typeof module!=='undefined') module.exports=Object.assign(module.exports||{},{shParts,shPaints,shGuns,shLag});
+if(typeof module!=='undefined') module.exports=Object.assign(module.exports||{},{shParts,shRest,shPaints,shGuns,shLag});
 """
 
 SHOW_JS = r"""
 // ==== 3D view ====
 const SH={v:null,cv:null,c:'',box:null,info:{},guns:null,tag:'',on:{},run:0,pct:-1,err:'',ok:true,timer:0};
+// this PC gave up on 3D by itself, and nobody asked for it since
+const shSlow=()=>localStorage.getItem('csr3d')==='0'&&localStorage.getItem('csr3dSlow')==='1';
 const shWants=()=>localStorage.getItem('csr3d')!=='0', shGet=(k,c)=>fetch(`/api/3d?k=${k}&c=${encodeURIComponent(c)}`).then(r=>{ if(!r.ok) throw Error(r.status===404?'none':'offline'); return k==='tex'?r.blob():r.arrayBuffer(); });
 const shCode=()=>SH.code=SH.code||fetch('/api/3d?k=js').then(r=>r.ok?r.text():Promise.reject(Error('offline'))).then(t=>new Function(t+';return Show3D')()).catch(e=>{ SH.code=null; throw e; });
 const shInfo=async c=>SH.info[c]=SH.info[c]||await fetch(`/api/3d?k=info&c=${encodeURIComponent(c)}`).then(r=>r.json());
 function shEnd(){ SH.run++; clearInterval(SH.timer); if(SH.v) SH.v.close(); if(SH.cv) SH.cv.remove(); Object.assign(SH,{v:null,cv:null,c:'',box:null,on:{},pct:-1,err:'',tag:''}); }
 // puts the view into a page's picture. guns: {slot: class}, tag: the paint to start with, change(tag): a paint was picked, own: the page chooses
-// the paint itself, move(v): the view moved
+// the paint itself, only: the view is the page's preview, no switch to the picture, also while the game runs, move(v): the view moved
 async function shPlace(box,c,name,guns,o={}){
-  if(!box||!SH.ok){ return; } SH.guns=guns; SH.change=o.change||null; SH.name=name; SH.wait=!!o.wait; SH.own=!!o.own; SH.move=o.move||null;
-  if(SH.c===c&&SH.cv){ SH.box=box; box.append(SH.cv); if(SH.v&&SH.v.obj.length){ box.classList.add('sh-on'); SH.v.guns(guns).catch(()=>{}); if(o.tag&&o.tag!==SH.tag) shTag(o.tag); SH.v.wake(); } shBar(); return; }
+  if(!box||!SH.ok){ return; } SH.guns=guns; SH.change=o.change||null; SH.name=name; SH.wait=!!o.wait; SH.own=!!o.own; SH.only=!!o.only; SH.move=o.move||null;
+  if(SH.c===c&&SH.cv){ SH.box=box; box.append(SH.cv); if(SH.v&&SH.v.obj.length){ box.classList.add('sh-on'); if(SH.only&&SH.on.Weapons===false&&!SH.arms){ SH.on.Weapons=true; SH.parts.find(p=>p[0]==='Weapons')[1].forEach(i=>SH.v.move(i,1)); } SH.arms=SH.only; SH.v.guns(guns).catch(()=>{}); if(o.tag&&o.tag!==SH.tag) shTag(o.tag); SH.v.wake(); } shBar(); return; }
   shEnd(); const run=SH.run; SH.box=box; SH.c=c; let i; try{ i=await shInfo(c); }catch(e){ return; } if(run!==SH.run||!i.ship) return;
-  SH.tag=o.tag||i.look; shBar(); if(shWants()&&!i.game&&!SH.wait) shStart(true);
+  SH.tag=o.tag||i.look; shBar(); if(SH.only?!shSlow():shWants()&&!i.game&&!SH.wait) shStart(true);
 }
 // back to the picture, the page can start it again
-function shPicture(err){ const {box,c,guns,name,change,tag,wait,own,move}=SH; box.classList.remove('sh-on'); shEnd(); Object.assign(SH,{box,c,guns,name,change,tag,wait,own,err:err||''}); shBar(); if(move){ SH.move=move; move(null); } }
+function shPicture(err){ const {box,c,guns,name,change,tag,wait,own,only,move}=SH; box.classList.remove('sh-on'); shEnd(); Object.assign(SH,{box,c,guns,name,change,tag,wait,own,only,err:err||''}); shBar(); if(move){ SH.move=move; move(null); } }
 // started by itself on a PC that can't keep up: the picture, once. Not while another window is in front, frames are rare then
 function shWatch(run,T=[]){ if(run!==SH.run||document.hidden||!document.hasFocus()) return; T.push(performance.now()); if(shLag(T)){ localStorage.setItem('csr3d','0'); localStorage.setItem('csr3dSlow','1'); shPicture('3D is slow on this PC.'); }else if(T.length<12) requestAnimationFrame(()=>shWatch(run,T)); }
 // the switch in the settings changed: the open page draws itself anew
@@ -52,8 +56,8 @@ function shMine(s){ const box=$('.s-one .pic'); if(!s.c||!box||location.protocol
 async function shStart(auto){
   const run=SH.run, c=SH.c, i=SH.info[c], cv=document.createElement('canvas'); cv.className='sh-cv'; cv.setAttribute('aria-label','3D View'); SH.cv=cv; SH.box.append(cv); SH.pct=0; SH.err=''; shBar();
   try{ const V=await shCode(); if(run!==SH.run) return; const v=SH.v=new V(cv,shGet,i.game); v.onmove=()=>{ if(SH.move) SH.move(v); }; v.onlost=()=>{ if(SH.v===v){ const b=SH.box; shEnd(); if(b) b.classList.remove("sh-on"); } };
-    const O=await v.load(i.ship,SH.tag,p=>{ if(run===SH.run){ SH.pct=p; shPct(); } }); if(run!==SH.run||!O) return; for(const k in i.rest) O.pose[k]=1; v.pose(O); SH.parts=shParts(O.J.clips,i.rest); SH.on={}; SH.parts.forEach(p=>{ SH.on[p[0]]=p[2]; });
-    await v.guns(SH.guns||{}); if(run!==SH.run) return; v.fit(); SH.pct=-1; v.frame(0); v.wake(); SH.box.classList.add('sh-on'); cv.classList.add('in'); shHand(cv,v); shBar(); if(auto&&!localStorage.getItem('csr3dSlow')) shWatch(run); SH.timer=setInterval(()=>{ if(!cv.isConnected){ if(SH.gone) shEnd(); SH.gone=true; }else SH.gone=false; },1000);
+    const O=await v.load(i.ship,SH.tag,p=>{ if(run===SH.run){ SH.pct=p; shPct(); } }); if(run!==SH.run||!O) return; const rest=shRest(O.J.clips,i.rest,SH.only); for(const k in rest) O.pose[k]=1; v.pose(O); SH.parts=shParts(O.J.clips,rest); SH.on={}; SH.parts.forEach(p=>{ SH.on[p[0]]=p[2]; });
+    await v.guns(SH.guns||{}); if(run!==SH.run) return; v.fit(); SH.pct=-1; v.frame(0); v.wake(); SH.box.classList.add('sh-on'); cv.classList.add('in'); shHand(cv,v); SH.arms=SH.only; shBar(); if(auto&&!localStorage.getItem('csr3dSlow')) shWatch(run); SH.timer=setInterval(()=>{ if(!cv.isConnected){ if(SH.gone) shEnd(); SH.gone=true; }else SH.gone=false; },1000);
   }catch(e){ if(run!==SH.run) return; if(e.message==='no WebGL2') SH.ok=false; const box=SH.box; if(SH.v) SH.v.close(); cv.remove(); Object.assign(SH,{v:null,cv:null,pct:-1,err:e.message==='no WebGL2'?'':'3D model could not be loaded.'}); if(box) box.classList.remove('sh-on'); shBar(); }
 }
 function shHand(cv,v){ let p=null; cv.onpointerdown=e=>{ if(e.button) return; p=[e.clientX,e.clientY,0,0]; v.spin=null; cv.setPointerCapture(e.pointerId); }; cv.onpointermove=e=>{ if(!p) return; const x=(e.clientX-p[0])*.006, y=(e.clientY-p[1])*.005; p=[e.clientX,e.clientY,x,y]; v.turn(x,y); v.wake(); }; cv.onpointerup=cv.onpointercancel=()=>{ if(p&&Math.abs(p[2])+Math.abs(p[3])>.012){ v.spin={x:p[2],y:p[3]}; v.wake(); } p=null; };
@@ -62,7 +66,7 @@ function shHand(cv,v){ let p=null; cv.onpointerdown=e=>{ if(e.button) return; p=
 const shPct=()=>{ const e=SH.box&&SH.box.querySelector('.sh-p'); if(e) e.textContent=SH.pct>0?`Loading ${Math.round(SH.pct*100)} %`:'Loading'; };
 async function shTag(t){ SH.tag=t; if(SH.v&&SH.v.obj.length) try{ await SH.v.paint(t); }catch(e){ SH.err='Paint could not be loaded.'; shBar(); } }
 function shBar(){ const box=SH.box; if(!box) return; box.querySelectorAll('.sh-t,.sh-b').forEach(e=>e.remove()); const i=SH.info[SH.c]; if(!i||!i.ship||!SH.ok) return; const live=SH.v&&SH.pct<0;
-  box.insertAdjacentHTML('beforeend',`<div class="sh-t">${SH.err?`<small role="alert">${SH.err}</small>`:''}${SH.pct>=0?'<small class="sh-p" role="status">Loading</small>':''}<div class="s-seg s" role="group" aria-label="View"><button type="button" data-shv="pic" class="${SH.cv?'':'on'}">Picture</button><button type="button" data-shv="3d" class="${SH.cv?'on':''}">3D</button></div></div>`+
+  box.insertAdjacentHTML('beforeend',`<div class="sh-t">${SH.err?`<small role="alert">${SH.err}</small>`:''}${SH.pct>=0?'<small class="sh-p" role="status">Loading</small>':''}${SH.only?"":`<div class="s-seg s" role="group" aria-label="View"><button type="button" data-shv="pic" class="${SH.cv?'':'on'}">Picture</button><button type="button" data-shv="3d" class="${SH.cv?'on':''}">3D</button></div>`}</div>`+
     (live?`<div class="sh-b">${i.paints.length>1&&!SH.own?`<span class="selwrap"><select aria-label="Paint" id="shPaint">${shPaints(i.paints,SH.name).map(([t,n])=>`<option value="${attrEsc(t)}" ${t===SH.tag?'selected':''}>${esc(n)}</option>`).join('')}</select></span>`:''}<span class="sp"></span>${SH.parts.map(([n])=>`<button type="button" class="s-btn s" data-shp="${n}" aria-pressed="${!!SH.on[n]}">${n}</button>`).join('')}</div>`:''));
   const s=box.querySelector('#shPaint'); if(s) s.onchange=()=>{ shTag(s.value); if(SH.change) SH.change(s.value); }; shPct(); }
 document.addEventListener('click',e=>{ let b; if(b=e.target.closest('[data-shv]')){ const on=b.dataset.shv==='3d'; if(!SH.wait) localStorage.setItem('csr3d',on?'1':'0'); if(on&&!SH.cv) shStart(); else if(!on&&SH.cv) shPicture();  }

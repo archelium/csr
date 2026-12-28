@@ -206,6 +206,14 @@ class Hangar(unittest.TestCase):
           const R=loStats(D,ship('orig_m80')), C=loCards(R,'quantum'); return [bad,C[0][0],loCards(R)[0][0],C.reduce((a,c)=>a+c[1].length,0)===R.length,C.some(c=>c[0]==='Mass')];""")
         self.assertEqual(got, [[], "Quantum Travel", "Firepower", True, False])
 
+    def test_what_the_model_cannot_show(self):
+        got = node("""const F='hardpoint_weapon_frontleft/hardpoint_class_2', L=ship('orig_m80',{[F]:{c:'behr_lasercannon_s5'},hardpoint_missile_rack_left:{c:'mrck_s04_behr_single_s04'}}), S=loSlots(D,L), at=S.filter(s=>s.kind==='gun').map(s=>s.id.toUpperCase()), n=c=>c;
+          return [loUnseen(loSlots(D,ship('orig_m80')),at,[],n),loUnseen(S,at,[],n),loUnseen(S,at,[F],n)[0],loUnseen(loSlots(D,ship('orig_m80')),at.slice(1),[],n)];""")
+        self.assertEqual(got[0], [])
+        self.assertIn("mrck_s04_behr_single_s04", got[1])
+        self.assertNotIn("behr_lasercannon_s5", got[1])
+        self.assertEqual(got[2:], ["behr_lasercannon_s5", ["klwe_laserrepeater_s5"]])
+
     def test_news_of_another_version(self):
         got = node("""const g=D.of['behr_lasercannon_s5'][0], E={...D,specs:[...D.specs,{...D.specs[g],dmg:{e:700}}]}; E.spec=c=>c==='behr_lasercannon_s5'?E.specs[E.specs.length-1]:D.spec(c);
           const L=ship('orig_m80',{'hardpoint_weapon_frontleft/hardpoint_class_2':{c:'behr_lasercannon_s5'}}); return [loNews(loVersion(D,D,L),c=>c),loNews(loVersion(D,E,L),c=>c).map(r=>[r[0],r[1],r[3]])];""")

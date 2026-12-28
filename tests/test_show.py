@@ -46,7 +46,7 @@ class Answers(unittest.TestCase):
         self.assertIsNone(sc_show.paint_picture("aegs_gladius~Paint_D", "480"))      # none made yet
         self.s.m = dict(M, items=dict(M["items"], **{"paint-480": {"aegs_gladius~paint_d": 2}}))
         self.assertEqual(sc_show.paint_picture("aegs_gladius_dunlevy~Paint_D", "480"), b"TX")      # an edition shares its base ship's
-        for key, size in (("aegs_gladius~Paint_D", "999"), ("aegs_gladius", "480"), ("~", "480"), (None, "480"), ("aegs_gladius~../x", "480")):
+        for key, size in (("aegs_gladius~Paint_D", "1600"), ("aegs_gladius", "480"), ("~", "480"), (None, "480"), ("aegs_gladius~../x", "480")):
             self.assertIsNone(sc_show.paint_picture(key, size))
         self.s._range = lambda *a: (_ for _ in ()).throw(sc_assets.Offline())
         self.s.enabled = lambda: False
@@ -181,6 +181,11 @@ class Page(unittest.TestCase):
         clips = [{"kind": k} for k in ("gear", "door", "wings", "gear", "ladder", "other")]
         self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1, 4], False]])
         self.assertEqual(node("return shParts(undefined,{})"), [])
+
+    def test_the_loadout_page_shows_the_guns(self):
+        """guns that fold into the hull are out there, elsewhere they stay in"""
+        clips = json.dumps([{"kind": k} for k in ("gear", "weapon", "wings", "weapon")])
+        self.assertEqual(node(f"return [shRest({clips},{{2:1}},true),shRest({clips},{{2:1}},false),shRest(undefined,undefined,true)]"), [{"1": 1, "2": 1, "3": 1}, {"2": 1}, {}])
 
     def test_too_slow(self):
         """the first frame prepares the materials and doesn't count, neither does a single stall"""

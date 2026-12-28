@@ -6,7 +6,7 @@ settings leaves them alone: they are fetched ship by ship, checked and kept in C
 sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, and for the ships with a model of their own
   paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.
   base {class: ship whose model it uses}, look {class: tag of its own paint among that ship's}.
-  items also has paint-480 and paint-1600 {"ship~tag": n}: pictures of a ship in its paints, fetched when a page shows one."""
+  items also has paint-480 and paint-960 {"ship~tag": n}: pictures of a ship in its paints, fetched when a page shows one."""
 import json
 import os
 import sys
@@ -36,7 +36,7 @@ class Store(sc_assets.Store):
     def picture(self, key, size):
         """The picture of "ship~tag", None when there is none."""
         ship, _, tag = str(key or "").lower().partition("~")
-        s = tag and size in ("480", "1600") and self.ship(ship)
+        s = tag and size in ("480", "960") and self.ship(ship)
         try:
             return self.get(f"paint-{size}", f"{s['ship']}~{tag}") if s else None
         except sc_assets.Offline:
