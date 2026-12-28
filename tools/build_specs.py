@@ -96,6 +96,15 @@ def modes(actions):
     return out
 
 
+def heat(c):
+    """How long a gun fires until it overheats: [heat of one shot, how much it holds, seconds until it fires again]. None when shots don't heat it."""
+    h = c.find(".//SWeaponSimplifiedHeatParams")
+    shots = [num(a.get("heatPerShot")) for a in c.iter() if a.get("heatPerShot")]
+    if h is None or not shots or not shots[0] or not num(h.get("overheatTemperature")) or float(h.get("temperatureAfterOverheatFix") or 0):
+        return None
+    return [shots[0], num(float(h.get("overheatTemperature")) - float(h.get("minTemperature") or 0)), num(h.get("overheatFixTime"))]
+
+
 def ammo(r):
     b = r.find(".//BulletProjectileParams")
     v, life = num(r.get("speed")), float(r.get("lifetime") or 0)
@@ -231,6 +240,8 @@ def item(rec, f, text):
             o.update(cap=num(reg.get("maxAmmoLoad")), regen=num(reg.get("maxRegenPerSec")), wait=num(reg.get("regenerationCooldown")))
         elif box is not None:
             o["mag"] = num(box.get("maxAmmoCount"))
+        if kind == "gun":
+            o["heat"] = heat(c)
         if box is not None and any(m["m"] in ("single", "auto", "burst", "charge") for m in o["modes"]):
             o.update(rec.ammo.get(box.get("ammoParamsRecord")) or {})
     elif kind == "magazine":
@@ -258,6 +269,7 @@ def item(rec, f, text):
     elif kind == "quantum":
         q = c.find("SCItemQuantumDriveParams")
         o.update(speed=val(q, "params", "driveSpeed"), fuel=num(q.get("quantumFuelRequirement")) if q is not None else None, wait=val(q, "params", "cooldownTime"))
+        o.update(acc=[val(q, "params", k) for k in ("stageOneAccelRate", "stageTwoAccelRate")] if val(q, "params", "stageTwoAccelRate") else None, spool=val(q, "params", "spoolUpTime"))
     elif kind == "radar":
         o["aim"] = val(c, ".//aimAssist", "distanceMaxAssignment")
     elif slot:
@@ -477,13 +489,14 @@ def main():
     ap = argparse.ArgumentParser()
     for x in ("--dcb", "--loc", "--vxml", "--version"):
         ap.add_argument(x, required=True)
+    ap.add_argument("--out", default=os.path.join(HERE, "sc_specs.json"))
     a = ap.parse_args()
 
     def read(name, key):
         with open(os.path.join(HERE, name), encoding="utf-8") as fh:
             return json.load(fh)[key]
     specs, of, makers, ships, worn, racks, also = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
-    with open(os.path.join(HERE, "sc_specs.json"), "w", encoding="utf-8", newline="\n") as fh:
+    with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "also": also, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
     kinds = {}
     for n, *_ in of.values():

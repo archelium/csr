@@ -1,9 +1,12 @@
 """The Loadouts page: its own rules, run in Node on the real specs."""
+import html.parser
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -106,6 +109,193 @@ class Person(unittest.TestCase):
         self.assertEqual(got[0], {})
         self.assertEqual((got[1]["Armor"], got[1]["Weapons"]), (got[2], got[3]))
         self.assertGreater(got[1]["Core"], 10)
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Numbers(unittest.TestCase):
+    """What a swap changes, worked out by hand from the records."""
+    def test_energy_gun(self):
+        g = node("return loGun(D.spec('klwe_laserrepeater_s3'))")           # 117.64 x 750 / min, 75 shots, 15 / s back after 0.74 s
+        self.assertAlmostEqual(g["burst"], 1470.5, 1)
+        self.assertAlmostEqual(g["on"], 6, 3)
+        self.assertAlmostEqual(g["off"], .74 + 5, 3)
+        self.assertAlmostEqual(g["steady"], 75 * 117.64 / 11.74, 1)
+
+    def test_ballistic_gun(self):
+        g = node("return loGun(D.spec('gats_ballisticgatling_s3'))")        # 0.512 heat a shot of 100, 1600 / min, 2.61 s off, 4314 rounds
+        self.assertAlmostEqual(g["on"], 196 * 60 / 1600, 3)
+        self.assertEqual(g["off"], 2.61)
+        self.assertAlmostEqual(g["steady"] / g["burst"], 7.35 / (7.35 + 2.61), 3)
+        self.assertAlmostEqual(g["ammo"], 4314 * 60 / 1600, 2)
+
+    def test_a_slow_energy_gun_reloads_between_shots(self):
+        x = {"k": "gun", "dmg": {"e": 100}, "modes": [{"m": "single", "rpm": 60, "x": 1}], "cap": 10, "regen": 1, "wait": .5}
+        g = node(f"return [loGun({json.dumps(x)}),loGun({json.dumps(dict(x, regen=5))})]")
+        self.assertAlmostEqual(g[0]["on"], 20)                             # half a shot comes back between two
+        self.assertEqual((g[1]["steady"], g[1]["on"]), (100, None))          # never empty
+
+    def test_no_sum_for_pellets_and_bursts(self):
+        self.assertEqual(node("return ['HRST_LaserScatterGun_S3'.toLowerCase()].map(c=>loGun(D.spec(c)))"), [None])
+
+    def test_never_more_than_the_peak(self):
+        self.assertEqual(node("return D.list.filter(r=>r.x.k==='gun').map(r=>[r.c,loGun(r.x)]).filter(g=>g[1]&&!(g[1].steady>0&&g[1].steady<=g[1].burst*1.0001))"), [])
+
+    def test_every_ship_has_whole_numbers_and_agrees_with_its_page(self):
+        self.assertEqual(node("""const bad=[], K={burst:'Peak Damage per Second',shield:'Shield',make:'Power Made',use:'Parts at Full Use',cool:'Coolant Made'};
+          for(const c in D.ships){ const R=loStats(D,ship(c)), f=flat(ship(c)), ids=new Set(); for(const r of R){ if(!Number.isFinite(r.v)||ids.has(r.k)) bad.push([c,r.k,r.v]); ids.add(r.k); } for(const k in K){ const r=R.find(q=>q.k===k); if(r&&Math.abs(r.v-(f[K[k]]||0))>1e-6) bad.push([c,k]); } } return bad.slice(0,9);"""), [])
+
+    def test_gladius_by_hand(self):
+        r = {x["k"]: x for x in node("return loStats(D,ship('aegs_gladius'))")}
+        self.assertEqual((r["shield"]["v"], round(r["regen"]["v"], 1), r["down"]["v"]), (7414, 1565.2, 16.1))
+        self.assertEqual((r["make"]["v"], r["use"]["v"], r["left"]["v"], r["cool"]["v"]), (16, 18, -2, 68))
+        self.assertEqual((r["speed"]["v"], r["spool"]["v"], r["wait"]["v"]), (161.4109, 4.4, 11.9))
+        self.assertAlmostEqual(r["jump"]["v"], 50000 / 161.4109 + 161.4109 / 22.0455, 2)
+        self.assertAlmostEqual(r["range"]["v"], .6 / .00498, 1)
+        self.assertTrue(all(r[k].get("calc") for k in ("steady", "em", "ir", "jump", "range", "left", "kg")))
+
+    def test_try_before_you_buy(self):
+        got = node(f"""const L=ship('aegs_gladius'), s=slot(L,'{NOSE}'), t=loTry(D,L,[s],'klwe_laserrepeater_s3'), M=loPut(D,L,[s],'klwe_laserrepeater_s3'); return [t.now,loMoved(loStats(D,L),loStats(D,M)),loTry(D,M,[slot(M,s.id)],s.stock).stock,L.items];""")
+        self.assertEqual(got[0], got[1])
+        self.assertAlmostEqual(got[0]["burst"]["d"], 1470.5 - 1094.4, 1)
+        self.assertEqual(got[2:], [{}, {}])                                  # back to stock moves nothing, trying changed nothing
+
+    def test_good_and_bad(self):
+        self.assertEqual(node("return [{d:1},{d:-1},{d:1,low:1},{d:-1,low:1},{d:5,low:0}].map(loGood)"), [1, -1, -1, 1, 0])
+
+    def test_an_empty_ship_part(self):
+        r = {x["k"]: x["v"] for x in node("const L=ship('aegs_gladius'); return loStats(D,loPut(D,L,loSlots(D,L).filter(s=>['shield','gun','quantum'].includes(s.kind)&&!s.shut),''))")}
+        self.assertEqual((r["burst"], r["shield"], "speed" in r, "down" in r), (0, 0, False, False))
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Versions(unittest.TestCase):
+    OLD = "const O={...D,specs:D.specs.slice(),of:{...D.of},ships:{...D.ships}}; O.spec=c=>O.of[c]?O.specs[O.of[c][0]]:undefined; "
+
+    def test_the_same_version(self):
+        self.assertEqual(node("return loVersion(D,D,ship('aegs_gladius'))"), {"gone": [], "moved": [], "stock": [], "slots": []})
+
+    def test_a_part_with_other_numbers(self):
+        m = node(self.OLD + "const n=O.of['klwe_laserrepeater_s3'][0]; O.specs[n]={...O.specs[n],regen:20}; const v=loVersion(O,D,ship('aegs_gladius')); return v.moved.map(m=>[m.c,m.n,m.fields,m.was.regen,m.now.regen])")
+        self.assertEqual(m, [["klwe_laserrepeater_s3", 2, ["regen"], 20, 15]])
+
+    def test_a_part_that_is_gone(self):
+        g = node(self.OLD + f"delete O.of['behr_lasercannon_s3']; const L=ship('aegs_gladius',{{'{NOSE}':{{c:'behr_lasercannon_s3'}}}}); return loVersion(D,O,L).gone.map(g=>[g.s.id,g.c])")
+        self.assertEqual(g, [[NOSE, "behr_lasercannon_s3"]])
+
+    def test_other_stock_parts(self):
+        s = node(self.OLD + f"const g=O.ships['aegs_gladius'], x={{...g[2],load:g[2].load.map(p=>p[0]==='{NOSE}'?[p[0],'klwe_laserrepeater_s3',3,3]:p)}}; O.ships['aegs_gladius']=[g[0],g[1],x]; return [loVersion(D,O,ship('aegs_gladius')).stock.map(q=>[q.s.id,q.was,q.c]),loVersion(D,O,ship('aegs_gladius',{{'{NOSE}':{{c:'behr_lasercannon_s3'}}}})).stock]")
+        self.assertEqual(s, [[[NOSE, "gats_ballisticgatling_s3", "klwe_laserrepeater_s3"]], []])       # what you picked yourself doesn't move
+
+    def test_a_ship_that_is_not_there(self):
+        self.assertTrue(node(self.OLD + "delete O.ships['aegs_gladius']; return loVersion(D,O,ship('aegs_gladius')).ship"))
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Hangar(unittest.TestCase):
+    """What stands around the ship, the table to choose from, the value cards."""
+
+    def test_every_slot_has_one_tag(self):
+        self.assertEqual(node("""const bad=[]; let most=0; for(const c in D.ships){ const S=loSlots(D,ship(c)), T=loTags(S), A=T.flatMap(t=>[...t.S,...t.m]).map(s=>s.id); if(A.length!==S.length||new Set(A).size!==new Set(S.map(s=>s.id)).size) bad.push(c); const [l,r]=loSides(T); if(l.length+r.length!==T.length) bad.push(c); most=Math.max(most,T.length); } return [bad,most<60];"""), [[], True])
+
+    def test_missiles_stand_with_their_rack(self):
+        self.assertEqual(node(f"""const t=loTags(loSlots(D,ship('aegs_gladius'))).find(q=>q.s.id==='{RACK}'); return [t.S.length,t.m.map(s=>s.kind)];"""), [1, ["missile"]])
+
+    def test_a_changed_gun_leaves_its_group(self):
+        a, b = node("""const L=ship('aegs_idris_p'), T=loTags(loSlots(D,L)).filter(t=>t.s.kind==='gun'), g=T.find(t=>t.S.length>1&&!t.s.shut), M=loPut(D,L,[g.S[0]],''), U=loTags(loSlots(D,M)).filter(t=>t.s.kind==='gun'); return [T.length,U.length];""")
+        self.assertEqual(b, a + 1)
+
+    def test_the_table_and_the_cards(self):
+        got = node("""const bad=[]; for(const s of loSlots(D,ship('orig_m80'))) for(const c of loCols(s.kind)) if(typeof c[0]!=='string'||typeof c[1]!=='function') bad.push(s.kind);
+          const R=loStats(D,ship('orig_m80')), C=loCards(R,'quantum'); return [bad,C[0][0],loCards(R)[0][0],C.reduce((a,c)=>a+c[1].length,0)===R.length,C.some(c=>c[0]==='Mass')];""")
+        self.assertEqual(got, [[], "Quantum Travel", "Firepower", True, False])
+
+    def test_what_the_model_cannot_show(self):
+        got = node("""const F='hardpoint_weapon_frontleft/hardpoint_class_2', L=ship('orig_m80',{[F]:{c:'behr_lasercannon_s5'},hardpoint_missile_rack_left:{c:'mrck_s04_behr_single_s04'}}), S=loSlots(D,L), at=S.filter(s=>s.kind==='gun').map(s=>s.id.toUpperCase()), n=c=>c;
+          return [loUnseen(loSlots(D,ship('orig_m80')),at,[],n),loUnseen(S,at,[],n),loUnseen(S,at,[F],n)[0],loUnseen(loSlots(D,ship('orig_m80')),at.slice(1),[],n)];""")
+        self.assertEqual(got[0], [])
+        self.assertIn("mrck_s04_behr_single_s04", got[1])
+        self.assertNotIn("behr_lasercannon_s5", got[1])
+        self.assertEqual(got[2:], ["behr_lasercannon_s5", ["klwe_laserrepeater_s5"]])
+
+    def test_news_of_another_version(self):
+        got = node("""const g=D.of['behr_lasercannon_s5'][0], E={...D,specs:[...D.specs,{...D.specs[g],dmg:{e:700}}]}; E.spec=c=>c==='behr_lasercannon_s5'?E.specs[E.specs.length-1]:D.spec(c);
+          const L=ship('orig_m80',{'hardpoint_weapon_frontleft/hardpoint_class_2':{c:'behr_lasercannon_s5'}}); return [loNews(loVersion(D,D,L),c=>c),loNews(loVersion(D,E,L),c=>c).map(r=>[r[0],r[1],r[3]])];""")
+        self.assertEqual(got, [[], [["behr_lasercannon_s5", "Damage", "700"]]])
+
+
+EVIL = '<img src=x onerror=alert(1)>" onfocus=evil() x="\'><b>'
+PAGE = r"""
+const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
+globalThis.document={addEventListener(){},querySelectorAll:()=>[],querySelector:El,createElement:()=>El('new'+Math.random()),activeElement:null,hidden:false}; globalThis.addEventListener=()=>{}; globalThis.location={protocol:'http:'}; globalThis.localStorage={getItem:()=>null,setItem(){}}; globalThis.CSS={escape:s=>s};
+const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, fetch=()=>new Promise(()=>{});
+"""
+
+
+class Handlers(html.parser.HTMLParser):
+    """Every on... attribute in a piece of HTML."""
+
+    def __init__(self):
+        super().__init__()
+        self.on = set()
+
+    def handle_starttag(self, tag, attrs):
+        self.on |= {v for k, v in attrs if k.startswith("on")}
+
+
+def page(js):
+    """The page's own functions on a stand-in for the browser: what they write into it."""
+    import sc_csr_show
+    import sc_csr_steel
+    with open(os.path.join(ROOT, "sc_stats.py"), encoding="utf-8") as fh:
+        src = fh.read()
+    pick = [re.search(r"^function esc\(s\).*$", src, re.M)[0], re.search(r"^const attrEsc=.*$", src, re.M)[0]]
+    st = sc_csr_steel.STEEL_JS
+    pick += [re.search(p, st, re.M | re.S)[0] for p in (r"^const SIL=\{.*?\};$", r"^const PIC_V=.*?^function slotHtml", r"^const secBox=.*?$", r"^const findBox=.*?$", r"^const headBox=.*?$")]
+    pick[3] = pick[3].rsplit("function slotHtml", 1)[0]
+    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_items.script() + sc_csr_show.script() + sc_csr_loadouts.script()
+    run = code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "p.js")
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(run)
+        r = subprocess.run([NODE, p], input=P, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr[-1500:])
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Markup(unittest.TestCase):
+    """A name, a part, a paint, a version from somebody else's code stay text everywhere."""
+    BAD = "{id:'evil0001',name:EVIL,kind:'ship',of:'orig_m80',game:'5.0-'+EVIL,changed:1,look:{paint:EVIL},items:{'hardpoint_weapon_frontleft/hardpoint_class_2':{c:EVIL},hardpoint_missile_rack_left:{c:EVIL}}}"
+
+    def clean(self, js):
+        for i, h in enumerate(page("const B=" + self.BAD + ", P={base:'orig_m80',look:'Default',paints:[['Default',''],[EVIL,EVIL]],pics:[]}; HG.paints.orig_m80=P; LO.list=[B,{...B,id:'evil0002',name:'Other '+EVIL,items:{},look:{}}]; LO.cur=B;" + js)):
+            self.assertGreater(len(h), 200, i)
+            self.assertIn("&lt;img src=x", h, i)
+            self.assertNotIn("<img src=x", h, i)
+            seen = Handlers()
+            seen.feed(h)
+            self.assertLessEqual(seen.on, {"picOk(this)", "this.remove()", "hgMore()"}, i)
+
+    def test_head_and_tags(self):
+        self.clean("LO.view='one'; loPage(); return [html()];")
+
+    def test_every_open_slot_and_the_paints(self):
+        self.clean("LO.view='one'; const R=[]; for(const p of ['hardpoint_weapon_frontleft/hardpoint_class_2','hardpoint_missile_rack_left','paint']){ HG.pick=p; loPage(); R.push(html()); } return R;")
+
+    def test_list_and_compare(self):
+        self.clean("loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")
+
+    def test_code_window(self):
+        self.clean("return [hgFacts(B,[[EVIL,EVIL]])];")
+        self.clean("return [hgFacts({...B,kind:'person',of:''},[])+' '.repeat(200)];")
+
+    def test_other_version(self):
+        self.clean("HG.alt=itRead(JSON.parse(JSON.stringify(RAW))); HG.v='ptu'; IT.d.other='5-'+EVIL; HG.alt.version='5-'+EVIL; LO.view='one'; loPage(); return [html()];")
+
+    def test_gear(self):
+        self.clean("LO.cur={...B,kind:'person',of:'',items:{core:{c:EVIL}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const a=html(); loList(); return [a,html()];")
 
 
 if __name__ == "__main__":

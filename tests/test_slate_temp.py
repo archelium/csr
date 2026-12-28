@@ -61,26 +61,43 @@ console.log(JSON.stringify(tempCard({json.dumps(dict(sel, body=body))},dd)));"""
             block, facts = self.ask(sel, rows)
             now = int(re.search(r"<b>(\u2212?\d+)</b><u>°C ±5</u><i>CALCULATED</i>", block)[1].replace("\u2212", "-"))
             self.assertTrue(q[7] - q[8] - 1 <= now <= q[7] + q[8] + 1)
-            self.assertIn("Low, high=%d to %d °C;" % (round(q[7] - q[8]), round(q[7] + q[8])), facts)
+            self.assertIn("Low, High=%d to %d °C;" % (round(q[7] - q[8]), round(q[7] + q[8])), facts)
+            self.assertIn("Possible Weather=Rain or Snow;", facts)
             self.assertRegex(facts, r"Sun(set|rise)=\d\d:\d\d, (now|\d+ min|\d h \d+ min);$")
             self.assertIn("<svg", block)
             self.assertNotIn("NaN", block + facts)
-            self.assertNotRegex(block + facts, r"(?i)suit|rain|cloud")
+            self.assertNotRegex(block + facts, r"(?i)suit|cloud")
 
     def test_without_numbers_there_is_nothing(self):
         orbit = next(r for r in F.places("Nyx I") if len(r) == 7)
         hur = F.places("Hurston")
         self.assertEqual(self.ask({"n": orbit[0], "q": orbit}, F.places("Nyx I")), ["", ""])
         self.assertEqual(self.ask({"n": hur[0][0], "q": hur[0]}, hur, "Hurston"), ["", ""])
+        moon = F.places("Daymar")
+        self.assertEqual(self.ask({"n": moon[0][0], "q": moon[0]}, moon, "Daymar"), ["", ""])
         self.assertEqual(self.ask({"n": "@1", "q": ["Death", "mk", 0, 0, "Death", {"id": "1"}]}, F.places("Nyx I")), ["", ""])
         self.assertEqual(self.ask({"n": ILLYANA, "q": [ILLYANA, "security", 0, 0, "Stronghold"]}, None), ["", ""])       # not loaded yet
         self.assertEqual(self.ask({"n": "x", "q": ["x", "other", 0, 0, ""]}, [], "Nowhere"), ["", ""])
+
+    def test_weather_alone_where_there_is_no_temperature(self):
+        """the same list as CSR's, on the ground only"""
+        for body in poi.PLACES:
+            rows = F.places(body)
+            if not rows:
+                continue
+            low = min(rows, key=lambda r: sum(v * v for v in r[3:6]))
+            block, facts = self.ask({"n": low[0], "q": low}, rows, body)
+            if body in W.KINDS:
+                self.assertIn(f"Possible Weather={W.KINDS[body]};", facts, body)
+            else:
+                self.assertEqual(facts, "", body)
+            self.assertEqual(bool(block), body == "Nyx I", body)
 
     def test_two_of_a_name_the_one_picked_counts(self):
         a, b = ["Campsite", "other", "", 1000, 0, 0, 1, 10, 4], ["Campsite", "other", "", 999.8, 20, 0, 1, 30, 4]
         for east, mid in ((0, 10), (20, 30)):
             _, facts = self.ask({"n": "Campsite", "q": ["Campsite", "other", east, 0, ""]}, [a, b], org=[1, 0, 0])
-            self.assertIn("Low, high=%d to %d °C;" % (mid - 4, mid + 4), facts)
+            self.assertIn("Low, High=%d to %d °C;" % (mid - 4, mid + 4), facts)
 
 
 class Wiring(unittest.TestCase):
@@ -93,7 +110,7 @@ class Wiring(unittest.TestCase):
     def test_the_card_never_covers_the_middle_of_the_map(self):
         """upright and on the Edge it stands where the list was, not beside it"""
         self.assertIn(".tp:not(.ph) #list{display:none}.tps .ls.sel{right:14px;", T.TEMP_CSS)
-        self.assertRegex(M.MAIN_JS, r"toggle\('tps',tp&&!phone&&!RTC\.contains\('tall'\)&&")
+        self.assertRegex(M.MAIN_JS, r"toggle\('tps',tp&&!phone&&Q\('#sc'\)\.clientHeight<520")
 
     def test_the_key_stays_after_the_facts(self):
         self.assertIn("${T[0]}<dl>${d}</dl>${key}`", M.MAIN_JS)

@@ -13,6 +13,7 @@ import sc_live_files  # noqa: E402
 import sc_sites  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_slate_plan  # noqa: E402
+import sc_slate_walk  # noqa: E402
 
 NODE = shutil.which("node")
 ILLYANA = (-765.087, 124.076, 636.478)
@@ -24,7 +25,7 @@ const inside=(p,x,y)=>{let n=false;for(const q of p.R)for(let i=0,j=q.length-1;i
 globalThis.document={createElement:()=>({getContext:()=>({isPointInPath:inside})}),querySelector:()=>EL(),querySelectorAll:()=>[]};
 globalThis.api=p=>p;
 globalThis.K7SHIP={own:()=>null,you(){},plan(){}};
-"""
+""" + sc_slate_walk.WALK_JS
 
 
 class Site(unittest.TestCase):
