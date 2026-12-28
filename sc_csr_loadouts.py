@@ -140,6 +140,7 @@ function loPage(){
     if(cur&&cur.sk.length&&!s.shut) right+=secBox('Other Look, Same Specs',fmt(cur.sk.length+1),[[cur.c,cur.n],...cur.sk].map(([c,m])=>loRow(`data-loput="${attrEsc(c)}"`,c,m,'','',{on:c===s.cur})).join(''),'','fill lo-l');
   }
   $('#content').innerHTML=`<div class="s-page lo-one">${head(`${ship&&changed?'<button type="button" class="s-btn" data-lo="stock">Back to Stock</button>':''}<button type="button" class="s-btn" data-lo="copy">Duplicate</button>`)}<div class="it-3"><div data-keep="l">${left}</div><div class="lo-m"><div class="it-pic">${pic}</div><div class="lo-p" data-keep="m"><div class="lo-s">${groups.map(([t,Q,u])=>secBox(t,u||'',Q.map(row).join(''))).join('')}</div></div></div><div>${right}</div></div></div>`;
+  if(ship) shPlace($('.it-pic'),L.of,D.by[L.of].n,shGuns(D.ships[L.of][2].load,L.items),{tag:(L.look||{}).paint,change:t=>{ LO.cur={...LO.cur,look:{...(LO.cur.look||{}),paint:t}}; loSave(); }});
   $('#loName').onchange=e=>{ LO.cur={...LO.cur,name:e.target.value.trim()||'Loadout'}; loSave(); }; $('#loName').onkeydown=e=>{ if(e.key==='Enter') e.target.blur(); };
   if($('#loQ')){ $('#loQ').oninput=e=>{ LO.q=e.target.value; loRows(s); }; loRows(s); }
 }
