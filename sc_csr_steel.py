@@ -288,7 +288,7 @@ FRAME_HTML = DEFS + r"""
           <div class="statusmenu" id="statusMenu">
             <div class="sm-head"><span class="dot"></span><span id="smState">Checking</span></div>
             <div class="sm-body" id="smBody"></div><div class="sm-acts" id="smActs"></div>
-            <div class="sm-body" id="gen" style="margin-top:.9rem"></div><button class="bm-clear" id="aboutBtn" type="button" style="margin-top:.5rem">About &amp; Legal</button>
+            <div class="sm-body" id="gen" style="margin-top:.9rem"></div><button class="bm-clear" id="aboutBtn" type="button" style="margin-top:.5rem">About &amp; Legal</button><a class="bm-clear" id="issuesLnk" href="https://github.com/archelium/csr/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener" style="margin:.5rem 0 0 1.2rem">Known Issues</a>
           </div>
         </div>
       </div>

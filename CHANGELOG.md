@@ -148,6 +148,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Grid:** Offered on NAV when your ship stands within 5 km.
 - **Temperature:** Current temperature, short-term forecast, daily range and next sunrise or sunset for places on Nyx I.
 
+### Improved
+- **Temperature on Nyx I:** Measured course of the day, with exact times for the lowest and highest temperature.
+- **Known Issues:** List of limits and workarounds, linked in the status menu.
+
 ### Fixed
 - **Site Plans:** Switches under the plan cut off in narrow, tall windows.
 - **Kestrel Feed:** Finished contracts listed under System instead of Missions.
