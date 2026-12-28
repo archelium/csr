@@ -17,8 +17,8 @@ SITE = sc_sites.near("Nyx I", -765.087, 124.076, 636.478)["i"]
 PLAN = sc_sites.live(SITE)
 T0 = time.time()
 UP = 39.7                                   # metres of the fourth floor
-FOOT = ("in", "out", "open", "many", "down", "dead")
-NAMES = ("in", "out", "open", "many", "down", "dead", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
+FOOT = ("in", "alone", "old", "lost", "out", "open", "many", "down", "dead")
+NAMES = ("in", "alone", "old", "lost", "out", "open", "many", "down", "dead", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
          "card", "cardfly", "cardrain", "cardnone")
 #: moments with the map open and a place picked: (the moment under it, planet, place). slate_fit picks it with CARD_JS
 CARD = {"card": ("open", "Nyx I", "Liberated Stronghold Illyana"), "cardfly": ("landed", "Nyx I", "Liberated Stronghold Illyana"),
@@ -63,7 +63,7 @@ def _snapshot(k):
         f = _frame("eva", *ill)
         a = f["actor"]
         a["state"]["locomotion"] = "ON_FOOT"
-        a["environment"] = {"external_temperature": 21 if k in ("in", "many") else -4, "breathable_atmosphere": False}
+        a["environment"] = {"external_temperature": 21 if k in ("in", "alone", "old", "lost", "many") else -4, "breathable_atmosphere": False}
         a["vitals"].update(heart_rate=112, pressure=.7, gravity=1.0, oxygen={"current": .83, "max": 1.0})
         a["vitals"]["health"]["current"] = 92.0
         if k in ("down", "dead"):
@@ -129,13 +129,16 @@ def state(k):
     server = {"shard": "pub_euw1b_5000000_001", "t": T0 - 3000, "region": "euw1b"}
     ground = k not in ("space", "jump", "fight", "fight1")
     if ground:
-        me = {"in": (45, 45, UP), "many": (45, 45, UP), "down": (45, 45, UP), "dead": (45, 45, UP), "landed": (-150, -70, 3), "high": (-30, 70, 14200), "orbit": (-30, 70, 150000), "open": (2600, 900, 2)}.get(k, (-88, -34, 1.7) if k == "out" else (-30, 70, 184))
+        me = {"in": (45, 45, UP), "many": (45, 45, UP), "alone": (45, 45, UP), "old": (45, 45, UP), "lost": (45, 45, UP), "down": (45, 45, UP), "dead": (45, 45, UP), "landed": (-150, -70, 3), "high": (-30, 70, 14200), "orbit": (-30, 70, 150000), "open": (2600, 900, 2)}.get(k, (-88, -34, 1.7) if k == "out" else (-30, 70, 184))
         server["ground"] = dict(_at(world(*me)), t=t, age=.4, err=.0001)
         server["look"] = {"head": 212, "down": 4, "t": t, "age": .4}
         if k not in ("open", "high", "orbit"):
             server["site"] = {"i": SITE, "n": PLAN["name"]}
+    if k in ("old", "lost"):                      # the site map stays without a reading
+        server["ground"].update(t=t - (30 if k == "old" else 305), age=30 if k == "old" else 305)
+        server.pop("look")
     log["server"] = server
-    crew = [_member(1, "Morrow", (38, 49, UP), 100), _member(2, "Halden", (53, 50, UP), 34, {"t": "mod"}), _member(3, "Quill", (47, 38, 35.7), 88)] if ground and k not in ("high", "orbit", "open") else []
+    crew = [_member(1, "Morrow", (38, 49, UP), 100), _member(2, "Halden", (53, 50, UP), 34, {"t": "mod"}), _member(3, "Quill", (47, 38, 35.7), 88)] if ground and k not in ("high", "orbit", "open", "alone", "old", "lost") else []
     if k == "many":
         crew += [_member(4, "Captain_Wilhelmina_IV", (30, 60, UP), 12, {"ra": "sev"}), _member(5, "TheLongestHandleAllowed", (60, 30, UP), 61), _member(6, "Osei", (20, 44, 1.7), 99), _member(7, "Marlowe-Vance", (44, 52, UP), 77)]
     mark = {"ref": "a1", "kind": "enemy" if k in ("in", "many") else "go", "by": 1, "age": 9, "to": None, "forYou": k == "out", "you": None, "note": "", "rough": False, "yes": [], "no": []}

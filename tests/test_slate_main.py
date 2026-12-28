@@ -48,7 +48,7 @@ class FileTests(unittest.TestCase):
     def test_page_and_files_stay_under_the_limit(self):
         self.assertLess(len(sc_slate.slate_html()), 700_000)
         for path, (_, txt, _) in F.built().items():
-            self.assertLess(len(txt), 320_000, path)
+            self.assertLess(len(txt), 340_000, path)
 
     def test_places_of_one_body(self):
         code, body, _, extra = F.serve("/live/places?b=Nyx%20I&v=1")
