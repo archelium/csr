@@ -88,6 +88,11 @@ class Page(unittest.TestCase):
         self.assertEqual(node("[...new Set(D.rows.map(r=>itKind(D.specs[r[5]])))].filter(k=>!IT_KINDS.some(q=>q[0]===k))"), [])
         self.assertEqual(node("['rpod_s1_hrst_6x_s1','rpod_s3_fski_9x_s3','rsi_constellation_taurus_tractor_beam'].map(c=>itKind(of(c)))"), ["gun", "gun", "util"])
 
+    def test_every_list_can_be_filled(self):
+        """every column of every row, also a rocket pod without firing modes"""
+        bad = node("(()=>{const B=[];for(const r of D.rows){const x=D.specs[r[5]],k=itKind(x);try{for(const c of itCols(k)) c[1](x)}catch(e){B.push(r[0]+' '+k)}}return B})()")
+        self.assertEqual(bad, [])
+
     def test_slots(self):
         self.assertEqual(node("itFits(D.ships,of('behr_lasercannon_s3'),of)").pop(0), ["aegs_gladius", 3])
 
