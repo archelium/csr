@@ -27,6 +27,7 @@ PAGES_CSS = r"""
 .s-hero .nm{font-size:3rem;font-weight:var(--w-strong);line-height:1.05;margin-top:-.6rem}
 .s-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem}
 .s-trk{display:grid;grid-template-columns:6.9rem minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.6rem .8rem .6rem .6rem;white-space:nowrap;border:0;text-align:left;font:inherit;color:inherit}
+.s-page .s-btn.s-tgl,.s-ov .s-btn.s-tgl{width:6.4rem;gap:.45rem;padding:0}.s-tgl svg{width:.7rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;flex:none}.s-page .s-btn.s-tgl.on,.s-ov .s-btn.s-tgl.on{color:var(--accent-hi);border-color:var(--accent-hi)}.s-tgl.on svg{fill:currentColor}
 button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-slot{height:4.5rem}.s-trk b{font-size:1.1rem;display:block}.s-trk>div{min-width:0}.s-trk .s-coin{width:3rem}
 .s-mis{flex:1 1 auto;min-height:14.6rem}
 .s-route.t{grid-template-columns:minmax(0,1fr)}.s-route.t .s-stops{grid-template-columns:repeat(4,minmax(0,1fr))}.s-misg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;flex:1 1 14.6rem;min-height:14.6rem}.s-misg>*{min-height:0;min-width:0}.s-gat .s-bd{min-height:0;display:flex;flex-direction:column}.s-gatl{overflow:hidden auto;flex:1;min-height:0;margin:-.3rem -.6rem;padding:0 .6rem}
@@ -182,7 +183,8 @@ function bpState(r,p){
   if(r[5]) return ['s-ok','Yours From the Start']; if(!p) return ['','No Known Source'];
   return isOff(p[0])?['',OFF_NOW]:p[1]?['',`Opens at ${esc(gateOf(p)[1])}`]:['s-ok','Open Now'];
 }
-const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s" data-track="${esc(k)}" aria-pressed="${on}">${on?'Tracked':'Track'}</button>`; };
+const PIN_SVG='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1h8v12L6 9.6 2 13z"/></svg>';       // a bookmark, filled while tracked
+const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s s-tgl ${on?'on':''}" data-track="${esc(k)}">${PIN_SVG}${on?'Untrack':'Track'}</button>`; };
 // blueprints that contracts open to you give, one of each group first
 function bpOpenNow(n){
   const by={}, path=planOf().path, out=[]; bpAll().forEach(r=>{ const p=path[r[0]]; if(p&&!p[1]&&!isOff(p[0])&&!bpHas(r)&&!bpPins().includes(r[0])){ const g=bpGroup(r[3])[0]; (by[g]=by[g]||[]).push([r,p]); } });
