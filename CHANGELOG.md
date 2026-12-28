@@ -144,7 +144,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in CSR
 - **New Look:** Slimmer pages and a new typeface. Larger windows show more.
-- **Mission Plan:** One route for all accepted missions, across planets and systems, with travel time and quantum fuel.
+- **Mission Plan Across Systems:** One route for all accepted missions, across planets and systems, with travel time and quantum fuel.
 - **Cargo Hold:** Capacity and loading order for every stop of the plan.
 - **Contract Earnings:** aUEC per contract and per hour in Missions, Reputation and What's Next.
 - **Trade Log:** Purchases, sales and profit of every trade in Economy.
