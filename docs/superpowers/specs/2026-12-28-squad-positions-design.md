@@ -37,6 +37,23 @@ The code is only in memory. A squad does not come back by itself after a restart
 **Stands out:** down (red row and bar with ROUTE), health at 35 % or less, a severe injury, oxygen at 20 % or less, no magazines for the gun in hand.
 ROUTE draws a straight line to the member and keeps distance, direction and floor up to date. It knows no doors or stairs.
 
+## On MAIN
+
+The user: "we cant be looking at nav to see quick info [...] we need those quick info on the main page." MAIN gets the quick info, NAV keeps the map.
+
+**On foot** the squad takes the place of the OUTSIDE and RADIATION gauges, which have the most room and matter least in a fight. Both become one line each and
+still turn red or amber. The heart curve, PRIMARY, SECOND, SIDEARM and GRAVITY go, YOU still has the guns. Heart rate, MAGS, THROW, PENS, HAND and AIR stay.
+**In a seat** it takes the place of your vitals: five fields with number, arrow, distance and health. Your health and oxygen move into the headline. Food, water
+and heart rate go, their warnings still come. Injury and magazines are only in the details there. The flight instruments stay as they are.
+**Without a squad** nothing changes, compared in the page's HTML on foot and in a seat.
+
+- Room for five rows from the start, nothing on the page moves when members come and go. With one member the rest stays empty.
+- With six or more: four rows, then "6 MORE" with their numbers, amber for low health or no magazines. A tap opens NAV.
+- Order by number. Down goes to the top, badly hurt after it, both in red. Down has ROUTE in the row.
+- The arrow points relative to where you look (`log.server.look.head`). When that is missing or older than 6 s, the direction stands there as letters.
+- A tap opens the details: on foot over the suit column, in a seat over the list beside the ship. They close when somebody else goes down.
+- Alarms, party invites and contract shares have their own place (`#pin`) and are never covered. When you are down or dead yourself, the squad makes room.
+
 ## What the Values Are Worth
 
 Checked with 14 game logs from December 24 to 27, 2026. Everything takes the 1 s of the relay on top.
