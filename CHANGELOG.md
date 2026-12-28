@@ -184,7 +184,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
 - MINING and SALVAGE were cut off on their key.
-- The last line under FLIGHT was cut off on the Xeneon Edge.
+- The last line under FLIGHT was cut off on the Xeneon Edge and missing on an upright iPad.
 
 ## [2.0.0-beta.31] — 2026-12-28
 
