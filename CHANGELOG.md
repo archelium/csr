@@ -142,6 +142,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Catalog:** Technical specs of every ship, gun, part, weapon and piece of armor.
+- **Temperature on Nyx I:** Now, the next hours, and the day's low and high for every place.
+
 ### Improved
 - Reading the logs uses fewer processor cores and runs at low priority.
 
