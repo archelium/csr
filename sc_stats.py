@@ -54,6 +54,7 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_lean
 import sc_csr_load
 import sc_csr_pages
 import sc_csr_placedata
@@ -61,6 +62,7 @@ import sc_csr_places
 import sc_csr_spots
 import sc_csr_pages2
 import sc_csr_steel
+import sc_font
 import sc_deaths
 import sc_myspots
 import sc_plan
@@ -6677,8 +6679,8 @@ def finalize(agg):
     # Ranked by time aboard whenever the scope has any. It only exists from 4.5.167
     # (Dec 2025): a scope with older sessions says so, one with none ranks by sessions.
     by_time = sum(ship_aboard.values()) > 0
-    order = (sorted(ship_named, key=lambda n: (-ship_aboard.get(n, 0), -ship_named[n]))[:12]
-             if by_time else [n for n, _ in ship_named.most_common(12)])
+    order = (sorted(ship_named, key=lambda n: (-ship_aboard.get(n, 0), -ship_named[n]))[:24]
+             if by_time else [n for n, _ in ship_named.most_common(24)])
     # most-flown ships: [name, sessions, first_date, last_date, takeoffs, aboard_h, seat_h]
     top_ships = [[n, ship_named[n], ship_first_named.get(n), ship_last_named.get(n),
                   ship_takeoffs.get(n, 0),
@@ -6890,7 +6892,7 @@ def finalize(agg):
         "juris": [[k, agg["juris_sessions"][k], agg["juris"][k]]
                   for k, _ in agg["juris_sessions"].most_common()],
         "contracts_named": [[n, c, agg["contracts_done"].get(n, 0), agg["contracts_failed"].get(n, 0)]
-                            for n, c in agg["contracts_acc"].most_common(14)],
+                            for n, c in agg["contracts_acc"].most_common(34)],
         "contracts_named_total": sum(agg["contracts_acc"].values()),
         # injuries (HUD, 4.4+) and med-bed surgeries (client event, every patch)
         "injuries": [[*k.split("|"), n] for k, n in agg["injuries"].most_common()],
@@ -6909,7 +6911,7 @@ def finalize(agg):
         # cargo hauling: SCU on delivery objectives of contracts that completed (4.5+)
         "haul": {"scu": agg["haul_scu"], "runs": agg["haul_runs"], "lost": agg["haul_lost"],
                  "max": agg["haul_max"], "sessions": agg["haul_sessions"],
-                 "com": agg["haul_com"].most_common(10), "dest": agg["haul_dest"].most_common(10)},
+                 "com": agg["haul_com"].most_common(16), "dest": agg["haul_dest"].most_common(16)},
         "fleet_max": agg["fleet_max"],
         "purchases": agg["purchases"],
         "spend": round(agg["spend"]),
@@ -8121,7 +8123,7 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_lean.LEAN_CSS)
             .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
@@ -8906,7 +8908,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       <div class="ab-sec">Data Sources</div>
       <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files and the Star
-         Citizen Wiki. Profile and orgs: your public RSI pages.</p>
+         Citizen Wiki. Profile and orgs: your public RSI pages.<br>
+         Typeface: Hanken Grotesk, &copy; 2021 The Hanken Grotesk Project Authors,
+         <a class="lk" href="https://openfontlicense.org" target="_blank" rel="noopener">SIL Open Font License 1.1</a>.</p>
 
       <div class="ab-sec">Bugs and Feedback</div>
       <p>The button below opens your email app with a short template. Nothing is sent by itself.</p>

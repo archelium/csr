@@ -47,6 +47,7 @@ const mk=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:k==
 const boxes={}; globalThis.document=new Proxy({},{get:(t,k)=>k==='querySelector'?q=>q==='#content'?boxes.c=boxes.c||{classList:{},querySelectorAll:()=>[],innerHTML:''}:mk():k==='querySelectorAll'?()=>[]:k==='hidden'?true:mk(),set:()=>true});
 globalThis.location={protocol:'file:',hash:'',reload(){}}; globalThis.localStorage={getItem:()=>null,setItem(){}}; Object.defineProperty(globalThis,'navigator',{value:{},configurable:true});
 globalThis.addEventListener=()=>{}; globalThis.window=globalThis; globalThis.scrollTo=()=>{}; globalThis.scrollY=0; globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+globalThis.innerWidth=1440; globalThis.innerHeight=900; globalThis.CSS={supports:()=>true}; globalThis.getComputedStyle=()=>({fontSize:'16px',getPropertyValue:()=>''});
 globalThis.setInterval=()=>0; globalThis.setTimeout=()=>0; globalThis.fetch=()=>new Promise(()=>{}); globalThis.requestAnimationFrame=()=>0;
 """
     return node(stub + body + "\n;process.stdout.write(JSON.stringify(" + expr + "));process.exit(0);")
