@@ -14,8 +14,8 @@ import zlib
 RATE = 22050
 PACK = "sc_sounds.bin"
 CUES = ("pull", "sink", "gear", "misl", "misl2", "c_hull", "c_o2", "c_helm", "shields", "ready", "arrive", "share", "party", "launch", "w_power",
-        "w_thrust", "w_hull")
-VERSION = "11"               # new sounds need a new number, the files are kept
+        "w_thrust", "w_hull", "h100", "h50", "h30", "h20", "h10")
+VERSION = "12"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()
@@ -60,6 +60,8 @@ def tones(cue):
         return swell((523,), 0.3, 0.45) + swell((659,), 0.5, 0.45)
     if cue == "party":
         return swell((659,), 0.3, 0.45) + swell((523,), 0.5, 0.45)
+    if cue[1:].isdigit():   # the height on landing: a soft note, lower with every mark
+        return swell(({"h100": 587, "h50": 523, "h30": 440, "h20": 392, "h10": 330}[cue],), 0.5, 0.45)
     if cue == "ready":      # a slow chord, repeats every 3.2 s
         return swell((392, 587), 1.5)
     return (tone(980, 980, 0.18, 0.7) + tone(660, 660, 0.24, 0.7) + quiet(0.06)) * 2

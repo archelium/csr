@@ -37,7 +37,7 @@ class SoundFileTests(unittest.TestCase):
         for cue in sc_sound.CUES:
             p = sc_sound.cue_file(cue, self.dir)
             self.assertTrue(p.endswith("%s-%s.wav" % (cue, sc_sound.VERSION)), p)
-            self.assertLess(self.secs(p), float(lens["warn" if cue.startswith("w_") else "crit" if cue.startswith("c_") else cue]))
+            self.assertLess(self.secs(p), float(lens["hgt" if cue[1:].isdigit() else "warn" if cue.startswith("w_") else "crit" if cue.startswith("c_") else cue]))
             self.assertEqual(sc_sound.cue_file(cue, self.dir), p)
 
     def test_without_the_pack_plain_tones(self):
@@ -152,6 +152,50 @@ console.log(JSON.stringify([fly([1000,500,5],{state:'off'}),fly([1000,500,5],nul
         r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [[3, 3, None], [3, 3, None], [None] * 3, [None] * 3, [None]])
+
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class HeightTests(unittest.TestCase):
+    """the height on landing: each mark once, while sinking with the gear out"""
+
+    def said(self, hs, **k):
+        """hs: height every 0.1 s. Returns the cues in order"""
+        i = {"on": True, "vsi": -3, "gear": True, "landed": False, "fight": False, **k}
+        js = ("const module={exports:{}};" + sc_slate_snd.SND_MODEL_JS + "const H={},S={},o=[];%s.forEach((h,k)=>{const i=Object.assign(%s,{h}),t=k/10,"
+              "g=sndHeight(H,i,t),c=sndStep(S,{mode:%s,crit:[],sink:i.sink,hgt:g},t);if(c)o.push(c)});process.stdout.write(JSON.stringify(o))"
+              % (json.dumps(hs), json.dumps(i), json.dumps(k.get("mode", "all"))))
+        r = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    DOWN = [120 - k * .5 for k in range(238)]       # 5 m/s
+
+    def test_a_landing(self):
+        for mode in ("all", "ground", "off"):       # a switch of its own
+            self.assertEqual(self.said(self.DOWN, mode=mode), ["h100", "h50", "h30", "h20", "h10"])
+
+    def test_quiet(self):
+        for k in ({"on": False}, {"gear": False}, {"landed": True}, {"fight": True}, {"vsi": 0}, {"vsi": 2}, {"vsi": None}):
+            self.assertEqual(self.said(self.DOWN, **k), [], k)
+        self.assertEqual(self.said([None] * 20), [])
+
+    def test_hovering_at_a_mark_says_it_once(self):
+        self.assertEqual(self.said([52, 51, 50, 51, 49, 51, 49.5, 50.5, 49] * 5), ["h50"])
+
+    def test_again_after_climbing(self):
+        self.assertEqual(self.said([55, 49] + [48] * 15 + [90] + [60] * 5 + [49]), ["h50", "h50"])
+
+    def test_a_missed_mark_is_not_said_late(self):
+        self.assertEqual(self.said([80, 12, 11.5]), [])             # over an edge: 50, 30 and 20 are all wrong at 12 m
+        self.assertEqual(self.said([80, 29, 28]), ["h30"])
+
+    def test_sink_rate_goes_first(self):
+        self.assertEqual(self.said([60, 55, 50, 49, 48], sink=True), ["sink"])
+
+    def test_off_by_default(self):
+        self.assertIn("hgt:false", sc_slate_snd.SND_JS)
+        self.assertIn("SND.hgt=v.hgt===true", sc_slate_snd.SND_JS)
 
 
 if __name__ == "__main__":

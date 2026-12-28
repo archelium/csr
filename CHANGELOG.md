@@ -154,6 +154,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Salvage keys on Kestrel (beta).** Left, right and all heads, MODULE, NARROW, WIDE, FRACTURE and DISINTEGRATE.
 - **TURRETS (beta).** Enter a remote turret from the pilot seat. With more than one it asks which.
 - **DOCKING and LOADING AREA (beta),** behind MORE next to ATC.
+- **Height on landing (beta).** Kestrel says 100, 50, 30, 20 and 10 while you sink with the gear out. Quiet in a fight. Off by default,
+  the switch is in Kestrel's sound menu.
 - A tap that lands while the keys change is ignored.
 
 ### Changed
