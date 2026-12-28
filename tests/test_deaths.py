@@ -316,22 +316,15 @@ class Keeping(unittest.TestCase):
     def ship(self):
         return self.g.store.acct("me").get("ship")
 
-    def test_the_ship_keeps_its_direction_and_your_seat(self):
-        g = self.g
-        g.reader.aboard = {"name": "rsizeuses", "at": (0.0, 13.6, 2.9), "t": 1008.0, "id": SHARD}
+    def test_the_ship_keeps_its_direction(self):
         s = self.park() and self.ship()
-        mid = sc_myspots._MIDDLE["RSI_Zeus_ES"]
-        self.assertEqual((s["head"], s["in"], s["shard"]), (123.4, [round(0 - mid[0], 1), round(13.6 - mid[1], 1)], SHARD))
-        got = [q for q in sc_myspots.Book(g.store).spots("me") if q["k"] == "h"][0]
-        self.assertEqual((got["cls"], got["head"], got["in"]), ("RSI_Zeus_ES", s["head"], s["in"]))
+        self.assertEqual((s["head"], s["shard"]), (123.4, SHARD))
+        got = [q for q in sc_myspots.Book(self.g.store).spots("me") if q["k"] == "h"][0]
+        self.assertEqual((got["cls"], got["head"]), ("RSI_Zeus_ES", s["head"]))
 
-    def test_without_a_direction_or_seat_none_is_made_up(self):
+    def test_without_a_direction_none_is_made_up(self):
         self.park(head=None)
-        self.assertEqual((self.ship()["head"], self.ship()["in"]), (None, None))
-        f = sc_myspots.in_ship
-        self.assertIsNone(f("RSI_Zeus_ES", "draktitan", (0, 0, 0)))             # another ship's line
-        self.assertIsNone(f("RSI_Zeus_ES", "rsizeuses", (0, 60, 0)))            # outside, a misread number
-        self.assertIsNone(f("No_Such_Ship", "nosuchship", (0, 0, 0)))
+        self.assertIsNone(self.ship()["head"])
 
     def test_a_crash_and_back_keeps_the_ship(self):
         g = self.park()
@@ -362,7 +355,7 @@ class Keeping(unittest.TestCase):
     def test_one_from_an_older_csr(self):
         """no server and no time with it: the time you left it counts"""
         g = self.park()
-        g.store.change("me", lambda a: [a["ship"].pop(k) for k in ("shard", "seen", "head", "in")])
+        g.store.change("me", lambda a: [a["ship"].pop(k) for k in ("shard", "seen", "head")])
         g.run(1)
         self.assertEqual(self.ship()["shard"], SHARD)
         g.store.change("me", lambda a: [a["ship"].pop(k) for k in ("shard", "seen")])
@@ -380,6 +373,63 @@ class Keeping(unittest.TestCase):
         self.assertTrue(book.forget_ship("me", sid)["ok"])
         self.assertIsNone(self.ship())
         self.assertIsNone(book.route)
+
+    def removed(self):
+        """a ship taken away by REMOVE, what it was, and the UNDO of the reply"""
+        g = self.park()
+        g.store.change("me", lambda a: a["ship"].update(xyz=[1.5, -2.5, 3.5]))
+        book, was = sc_myspots.Book(g.store), json.loads(json.dumps(self.ship()))
+        return book, was, book.forget_ship("me", was["id"])["undo"]
+
+    def test_undo_brings_the_same_ship_back(self):
+        book, was, undo = self.removed()
+        self.assertTrue(4 < undo["s"] <= 5)
+        rev = book.for_kestrel("me", [])["rev"]
+        self.assertEqual(book.ship_back("me", undo["n"])["ok"], True)
+        self.assertEqual(self.ship(), was)
+        out = book.for_kestrel("me", [], rev)
+        self.assertNotIn("undo", out)
+        self.assertEqual([q["id"] for q in out["list"] if q["k"] == "h"], [was["id"]])
+        self.assertEqual(sc_myspots.Store(self.g.store.path).acct("me")["ship"], was)       # in the file too
+
+    def test_undo_from_another_tablet(self):
+        """it gets the removal with its next look, also with an unchanged list. Only one of the two can press"""
+        book, was, undo = self.removed()
+        rev = book.for_kestrel("me", [])["rev"]
+        other = book.for_kestrel("me", [], rev)["undo"]
+        self.assertEqual((other["n"], other["name"]), (undo["n"], undo["name"]))
+        self.assertNotIn("undo", book.for_kestrel("someone", []))
+        self.assertEqual(book.ship_back("someone", undo["n"])["status"], "GONE")
+        self.assertTrue(book.ship_back("me", other["n"])["ok"])
+        self.assertEqual(book.ship_back("me", undo["n"]), {"ok": False, "status": "GONE"})
+        self.assertEqual(self.ship(), was)
+
+    def test_undo_leaves_a_newer_ship_alone(self):
+        book, was, undo = self.removed()
+        g = self.g
+        g.ship = "DRAK_Cutlass_Black"
+        g.run(10).event("ACTOR_LEAVE_SEAT").ship = None
+        g.run(2)
+        new = self.ship()
+        self.assertEqual(new["cls"], "DRAK_Cutlass_Black")
+        self.assertNotIn("undo", book.for_kestrel("me", []))
+        self.assertEqual(book.ship_back("me", undo["n"]), {"ok": False, "status": "NEWER"})
+        self.assertEqual(self.ship(), new)
+        # and that one removed: its own UNDO, the old one is over
+        last = book.forget_ship("me", new["id"])["undo"]
+        self.assertEqual(book.ship_back("me", undo["n"])["status"], "GONE")
+        self.assertTrue(book.ship_back("me", last["n"])["ok"])
+        self.assertEqual(self.ship(), new)
+
+    def test_undo_ends_after_five_seconds(self):
+        book, was, undo = self.removed()
+        book.removed["until"] -= 5.5
+        self.assertNotIn("undo", book.for_kestrel("me", []))
+        self.assertTrue(book.ship_back("me", undo["n"])["ok"])          # pressed at the last moment, slow to arrive
+        undo = book.forget_ship("me", was["id"])["undo"]
+        book.removed["until"] -= 20
+        self.assertEqual(book.ship_back("me", undo["n"])["status"], "GONE")
+        self.assertIsNone(self.ship())
 
     def test_a_ship_in_flight_or_destroyed_is_not_left(self):
         g = self.g

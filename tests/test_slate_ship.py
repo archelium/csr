@@ -9,15 +9,14 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_live_files  # noqa: E402
-import sc_myspots  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_slate_ship  # noqa: E402
 import sc_slate_ships  # noqa: E402
 
 NODE = shutil.which("node")
 STUB = r"""
-globalThis.window=globalThis;globalThis.setInterval=()=>0;globalThis.document={addEventListener(){},querySelector:()=>null,getElementById:()=>null};
-let SHAPE=%s,MODEL={live:true,ship:{},flight:{heading:300,radarAlt:55.4,landed:false},log:{server:{seat:[0,12]}}},SPOTS={list:[]},shipK='RSI_Zeus_ES',seat='pilot',COVER_MS=4000;
+globalThis.window=globalThis;globalThis.setInterval=()=>0;globalThis.document={addEventListener(n,f){globalThis.CLICK=f},querySelector:()=>null,getElementById:()=>null};
+let SHAPE=%s,MODEL={live:true,ship:{},flight:{heading:300,radarAlt:55.4,landed:false}},SPOTS={list:[]},shipK='RSI_Zeus_ES',seat='pilot';
 """
 
 
@@ -30,32 +29,43 @@ class Drawing(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         return json.loads(r.stdout)
 
-    def test_true_size_then_a_small_one(self):
-        far, near = self.js("[K7SHIP.mark('RSI_Zeus_ES',{head:30,k:.1}),K7SHIP.mark('RSI_Zeus_ES',{head:30,k:4,in:[0,12]})]")
-        length = sc_slate_ships.ship_payload("RSI_Zeus_ES")["shape"][0]
-        self.assertAlmostEqual(float(re.search(r"scale\(([\d.]+)\)", far)[1]) * length, 28, 1)     # never under 28 pixels
-        self.assertIn("rotate(30.0) translate(0.0 48.0) scale(4.0000)", near)                       # 12 m from the seat back to the middle, 4 px a metre
-        self.assertIn("translate(0.0 0.0)", self.js("K7SHIP.mark('RSI_Zeus_ES',{head:30,k:.1,in:[0,12]})").replace("-0.0", "0.0"))
+    def test_one_icon_turned_and_of_fixed_size(self):
+        a, b = self.js("[K7SHIP.mark({head:30}),K7SHIP.mark({head:0,size:17})]")
+        self.assertIn("scale(1.000) rotate(30.0)", a)
+        self.assertIn("scale(0.500) rotate(0.0)", b)                    # north is a direction
+        self.assertNotIn("<circle", a)
 
     def test_an_unknown_direction_is_not_shown(self):
-        for q in ("{head:null,k:4}", "{k:4}"):
-            got = self.js("K7SHIP.mark('RSI_Zeus_ES',%s)" % q)
+        for q in ("{head:null}", "{}", ""):
+            got = self.js("K7SHIP.mark(%s)" % q)
             self.assertIn("<circle", got)
             self.assertNotIn("rotate", got)
-        self.assertIn("<circle", self.js("K7SHIP.mark('RSI_Hermes',{head:10,k:4})"))        # one without an outline
-        self.assertIn("rotate(0.0)", self.js("K7SHIP.mark('RSI_Zeus_ES',{head:0,k:4})"))    # north is a direction
 
-    def test_yours_and_the_parked_one_look_different(self):
-        own, parked = self.js("[true,false].map(own=>K7SHIP.mark('RSI_Zeus_ES',{head:0,k:1,own}))")
-        self.assertIn('fill="#eef3f7"', own)
-        self.assertIn('fill="#3a454f"', parked)
-
-    def test_an_old_position_is_dashed_in_amber(self):
+    def test_yours_is_solid_the_parked_one_hollow(self):
         for head in ("0", "null"):
-            old, new = self.js("[true,false].map(old=>K7SHIP.mark('RSI_Zeus_ES',{head:%s,k:1,own:true,old}))" % head)
-            self.assertIn('stroke="#ffb347"', old)
-            self.assertIn("stroke-dasharray", old)
+            own, parked = self.js("[true,false].map(own=>K7SHIP.mark({head:%s,own}))" % head)
+            first = lambda t: re.search('fill="(#[0-9a-f]+)" stroke="(#[0-9a-f]+)"', t if head == "null" else t[t.rindex("<path"):]).groups()
+            self.assertEqual(first(own)[0], "#f6f8fa")
+            self.assertEqual(first(parked), ("#0b0e11", "#f6f8fa"))
+
+    def test_an_old_position_is_amber(self):
+        for head in ("0", "null"):
+            old, new = self.js("[true,false].map(old=>K7SHIP.mark({head:%s,own:true,old}))" % head)
+            self.assertIn("#ffb347", old)
             self.assertNotIn("ffb347", new)
+
+    def test_undo_shows_until_it_is_pressed_or_over(self):
+        """a second tablet: the poll brings the bar, a press sends which removal, a late poll doesn't bring it back"""
+        got = self.js("""(()=>{const E={},box={querySelector:()=>({offsetTop:40}),append(e){E[e.id]=e}},out=[],on=[];let now=1e6;Date.now=()=>now;
+          document.querySelector=()=>box;document.getElementById=i=>E[i]||null;document.createElement=()=>({style:{}});globalThis.esc=s=>s;globalThis.api=u=>u;
+          globalThis.fetch=(u,o)=>{out.push(JSON.parse(o.body));return new Promise(()=>{})};
+          const u={n:'a1',name:'Zeus',s:4.2},see=()=>!!E.shUndo&&!E.shUndo.hidden;const r=[];
+          K7SHIP.undo(u);r.push(see(),E.shUndo.innerHTML.includes('animation-delay:-0.80s'));
+          now+=4300;K7SHIP.undo(u);r.push(see());
+          K7SHIP.undo({n:'a2',name:'Zeus',s:5});r.push(see());
+          CLICK({target:{closest:q=>q==='[data-shu]'?{dataset:{shu:'a2'}}:null},stopPropagation(){}});r.push(see());
+          K7SHIP.undo({n:'a2',name:'Zeus',s:4});r.push(see(),out);return r})()""")
+        self.assertEqual(got, [True, True, False, True, False, False, [{"do": "ship_back", "n": "a2"}]])
 
     def test_the_arrow_at_the_edge(self):
         pad = "[34,34,34,46]"
@@ -69,7 +79,7 @@ class Drawing(unittest.TestCase):
         self.assertTrue(got["y"] < 610 or got["x"] < 440, got)
 
     def test_you_in_your_ship(self):
-        self.assertEqual(self.js("K7SHIP.own()"), {"cls": "RSI_Zeus_ES", "head": 300, "in": [0, 12], "up": 55.4, "landed": False})
+        self.assertEqual(self.js("K7SHIP.own()"), {"cls": "RSI_Zeus_ES", "head": 300, "up": 55.4, "landed": False})
         self.assertEqual(self.js("K7SHIP.title()"), "55 m ABOVE GROUND")
         self.assertEqual(self.js("(MODEL.flight.landed=true,K7SHIP.title())"), "LANDED")
         self.assertEqual(self.js("(MODEL.flight.radarAlt=null,K7SHIP.title())"), None)
@@ -86,7 +96,7 @@ class Drawing(unittest.TestCase):
 class Wired(unittest.TestCase):
     def test_the_page(self):
         h = sc_slate.slate_html()
-        for t in ('data-shc="route"', 'data-shc="off"', "'CONFIRM':'REMOVE'", "do:'ship_off'"):
+        for t in ('data-shc="route"', 'data-shc="off"', ">REMOVE</button>", "do:'ship_off'", "do:'ship_back'"):
             self.assertIn(t, h)
         self.assertIn("window.K7ROUTE=", sc_live_files.built()["/live/main.js"][1])
         self.assertLess(len(h), 700_000)
@@ -94,17 +104,7 @@ class Wired(unittest.TestCase):
     def test_the_post(self):
         with open(sc_slate.__file__.replace("sc_slate.py", "sc_stats.py"), encoding="utf-8") as fh:
             src = fh.read()
-        self.assertRegex(src, r'body\.get\("do"\) == "ship_off":\n.*\n\s+return _BOOK\.forget_ship\(')
-
-    def test_the_middles(self):
-        """in the build, for most ships, and never outside of the hull"""
-        self.assertIsNone(sc_myspots.in_ship("", "", (0, 0, 0)))
-        ships = json.loads(sc_slate_ships.SHIPS_JSON)
-        self.assertGreater(len(sc_myspots._MIDDLE), 280)
-        for c, (x, y) in sc_myspots._MIDDLE.items():
-            self.assertTrue(abs(x) < ships[c]["shape"][1] / 2 and abs(y) < ships[c]["shape"][0] / 2 + 1, c)
-        with open(os.path.join(os.path.dirname(sc_slate.__file__), "csr.spec"), encoding="utf-8") as fh:
-            self.assertIn(sc_myspots.MIDDLE_FILE, fh.read())
+        self.assertRegex(src, r'body\.get\("do"\) in \("ship_off", "ship_back"\):\n(.*\n){3}\s+return _BOOK\.forget_ship\(.*_BOOK\.ship_back\(')
 
 
 if __name__ == "__main__":

@@ -3,16 +3,14 @@
 csr_spots.json: {"v": 1, "acct": {account key: {"saved": [spot], "ship": spot, "exact": [spot]}}}
   spot: {id, t (unix), sys, body (None in space), xyz (metres from the body's middle in its turning frame, in space from
   the star), err (km), name (saved)}
-  the ship: cls, xyz is your seat when you left it, head (degrees from north, None in space or unknown), in ([right, forward] of the
-  seat from the middle of the hull in m, None when the display didn't say), shard and seen (the server it stands on, when CSR last
-  saw you there)
+  the ship: cls, xyz is your seat when you left it, head (degrees from north, None in space or unknown), shard and seen (the
+  server it stands on, when CSR last saw you there)
 The deaths themselves are in the career archive (sc_deaths). "exact" only adds the position CSR had at that moment.
 
 Keeper looks once a second while the game sends telemetry. A death takes the last position read before it, when that one is
 fresh and two readings agree. From the moment you go down nothing counts until you are back, so the bed you wake up in is
 never the place. The game often leaves its ACTOR_DEAD event out. What it does show: your health goes when you are down, and
 comes back bit by bit when someone picks you up. When you die, your vitals go for a moment and come back full at the bed."""
-import functools
 import json
 import math
 import os
@@ -33,8 +31,8 @@ RUN_MS = 8.0
 MATCH_S = (-45, 95)         # the log's line of a death against the moment CSR saw it: the body list comes 30 s after it, your vitals go 20 s after it
 NEAR_KM = 15
 BACK_S = 600                # back on the same server within this: a crash, your ship still stands there. Later it is a new login
+UNDO_S, UNDO_LATE_S = 5, 3   # UNDO on Kestrel after REMOVE, and what a slow tablet gets on top
 SEEN_S = 60                 # how often "seen" is written
-MIDDLE_FILE = "sc_ship_middle.json"     # {class: [right, forward] of the hull's middle from the ship's own zero, m}
 NAME_MAX = 40
 SAME_S = 90
 _LOCK = threading.RLock()
@@ -44,35 +42,6 @@ def _spot_ok(s):
     return isinstance(s, dict) and isinstance(s.get("t"), (int, float)) and math.isfinite(s["t"]) and s.get("sys") in ("stanton", "pyro", "nyx") and isinstance(s.get("xyz"), list) \
         and len(s["xyz"]) == 3 and all(isinstance(v, (int, float)) and math.isfinite(v) for v in s["xyz"]) and (s.get("body") is None or isinstance(s["body"], str)) \
         and isinstance(s.get("id"), str) and isinstance(s.get("err", 0), (int, float))
-
-
-_MIDDLE = {}
-
-
-@functools.lru_cache(maxsize=64)
-def _half(cls):
-    """Half the length and width of a ship's outline in m, None without one."""
-    import sc_slate_ships
-    shape = (sc_slate_ships.ship_payload(cls) or {}).get("shape")
-    return (shape[0] / 2, shape[1] / 2) if shape else None
-
-
-def in_ship(cls, name, at):
-    """[right, forward] in m from the middle of the hull, for a place the display gives in the ship called name. None when that is
-    another ship, its middle isn't known, or the place is outside."""
-    if not _MIDDLE:
-        try:
-            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), MIDDLE_FILE), encoding="utf-8") as fh:
-                _MIDDLE.update(json.load(fh))
-        except (OSError, ValueError):
-            _MIDDLE[""] = None
-    mid, short = _MIDDLE.get(cls), "".join(c for c in str(cls or "").lower() if c.isalnum())
-    if not mid or not name or not short or not (name.startswith(short) or len(name) > 6 and short.startswith(name)):
-        return None
-    half, x, y = _half(cls), at[0] - mid[0], at[1] - mid[1]
-    if not half or abs(x) > half[1] + 2 or abs(y) > half[0] + 2:
-        return None
-    return [round(x, 1), round(y, 1)]
 
 
 def clean(d):
@@ -320,18 +289,12 @@ class Keeper:
             else:
                 self.fell = None            # picked up
 
-    def _seat(self, cls, t):
-        """Where your seat is in the ship, from the display. A seat stays put, so half a minute old is fine."""
-        a = getattr(self.reader(), "aboard", None)
-        return in_ship(cls, a["name"], a["at"]) if a and -2 <= t - a["t"] <= 30 else None
-
     def _left(self, t, key, shard):
         if self.veh:
             (cls, v, head), self.veh = self.veh, None
             q = self._at(t)
             if q and q["err"] <= SAVE_KM and (v or 0) <= STILL_MS:
                 spot = self._spot(q, t, "h", cls=cls, head=head if q["body"] else None, shard=shard, seen=round(self.now(), 1))
-                spot["in"] = self._seat(cls, t)
                 self.store.change(key, lambda a: a.update(ship=spot))
 
     # -- SAVE SPOT
@@ -409,6 +372,7 @@ class Book:
     def __init__(self, store):
         self.store, self.accts, self.lock = store, {}, threading.RLock()
         self.route = None           # {"rev", "id"}: a spot CSR's page handed to Kestrel
+        self.removed = None         # {"key", "ship", "n", "until"}: the ship REMOVE took, for as long as UNDO shows
         self._memo, self._near = {}, {}
 
     def build(self, core, key, sessions, cat=None):
@@ -482,28 +446,53 @@ class Book:
         s = a.get("ship")
         if s:
             out.append(dict({k: s[k] for k in ("id", "sys", "body", "xyz", "err")}, name=self._ship(key, s["cls"]) or s["cls"], k="h", r=0, t=round(s["t"]), n=1,
-                            **{"cls": s["cls"], "head": s.get("head"), "in": s.get("in")}))
+                            **{"cls": s["cls"], "head": s.get("head")}))
         return out
 
     def for_kestrel(self, key, live, have=None):
-        """{"rev", "list" unless the page has that rev, "route"}."""
+        """{"rev", "list" unless the page has that rev, "route", "undo" while the ship you removed can come back}."""
         memo = (key, self.store.rev, id(self.accts.get(key)), tuple(d["sec"] for d in live))
         if self._memo.get("for") != memo:
             rows = self.spots(key, live)
             self._memo = {"for": memo, "rows": rows, "rev": "%08x" % zlib.crc32(json.dumps(rows, sort_keys=True).encode("utf-8"))}
         m = self._memo
         out = {"rev": m["rev"], "route": self.route}
+        undo = self.undo(key)
+        if undo:
+            out["undo"] = undo
         return out if have == m["rev"] else dict(out, list=m["rows"])
 
     def forget_ship(self, key, sid):
         """REMOVE on Kestrel. Only the ship that was on the screen, you may have left another one since."""
-        ship = self.store.acct(key).get("ship")
-        if not ship or ship["id"] != sid:
-            return {"ok": False, "status": "GONE"}
-        if not self.store.change(key, lambda a: a.pop("ship", None)):
-            return {"ok": False, "status": "NOT_SAVED"}
+        with _LOCK:
+            ship = self.store.acct(key).get("ship")
+            if not ship or ship["id"] != sid:
+                return {"ok": False, "status": "GONE"}
+            if not self.store.change(key, lambda a: a.pop("ship", None)):
+                return {"ok": False, "status": "NOT_SAVED"}
+            t = time.time()
+            self.removed = {"key": key, "ship": ship, "n": "%x" % round(t * 1000), "until": t + UNDO_S}
         if self.route and self.route["id"] == sid:
             self.route = None
+        return {"ok": True, "status": "OK", "undo": self.undo(key)}
+
+    def undo(self, key):
+        """{"n", "name", "s": seconds left} for every tablet, None when there is nothing to bring back. A ship you left since ends it."""
+        r = self.removed
+        left = r["until"] - time.time() if r and r["key"] == key else 0
+        return {"n": r["n"], "name": self._ship(key, r["ship"]["cls"]) or r["ship"]["cls"], "s": round(left, 2)} if left > 0 and not self.store.acct(key).get("ship") else None
+
+    def ship_back(self, key, n):
+        """UNDO on Kestrel: the same ship again, never in place of a newer one."""
+        with _LOCK:
+            r = self.removed
+            if not r or r["key"] != key or r["n"] != n or time.time() > r["until"] + UNDO_LATE_S:
+                return {"ok": False, "status": "GONE"}
+            if self.store.acct(key).get("ship"):
+                return {"ok": False, "status": "NEWER"}
+            if not self.store.change(key, lambda a: a.update(ship=r["ship"])):
+                return {"ok": False, "status": "NOT_SAVED"}
+            self.removed = None
         return {"ok": True, "status": "OK"}
 
     def act(self, key, body, live=()):

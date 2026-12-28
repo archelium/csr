@@ -29,29 +29,6 @@ class ShowLocationTests(unittest.TestCase):
             self.assertIsNone(W.parse_showlocation(bad), bad)
 
 
-class AboardTests(unittest.TestCase):
-    def test_your_place_in_the_ship(self):
-        L = lambda *q: [(t, [0, y, 900, 14]) for t, y in q]
-        zeus = ("Zone: RSI_Zeus_ES_1023098495191 Pos: 0.02m 13.62m 2.91m", 38)
-        self.assertEqual(s.aboard_in(L(("CamDir: -59 28 -149 FOV: 26", 20), zeus, ("Zone: nyx1 Pos: -683.2575km -724.7924km -111.8666km", 56))), ("rsizeuses", (.02, 13.62, 2.91)))
-        # the way Windows reads it
-        self.assertEqual(s.aboard_in(L(("Zone: ORIG m80 1022061095162 Pos: -1.24m -9. 95m 4.97m", 20))), ("origm80", (-1.24, -9.95, 4.97)))
-        # a place, a planet and a line that wasn't read well are no ship
-        for t in ("Zone: ht_a_guildhall_occu_001_default_int_comp_001 Pos: 10.59m 23.99m 3.50m", "Zone: nyx1 Pos: -683.2575km -724.7924km -111.8666km",
-                  "Zone: RSI_Zeus_ES_1023098495191 Pos: 0.02m 2.91m"):
-            self.assertIsNone(s.aboard_in(L((t, 20), zeus)), t)
-
-    def test_two_looks_have_to_agree(self):
-        r = s.Reader(lambda: True, dict, None)
-        e = lambda y: {"pos": None, "ground": (-683.2, -724.7, -111.8), "body": "Nyx I", "err": .001, "aboard": ("rsizeuses", (0.0, y, 2.9))}
-        r.exact(100, "a", e(18.6))
-        self.assertIsNone(r.aboard)
-        r.exact(102, "a", e(13.6))
-        self.assertIsNone(r.aboard)
-        r.exact(104, "a", e(13.6))
-        self.assertEqual((r.aboard["name"], r.aboard["at"], r.aboard["t"]), ("rsizeuses", (0.0, 13.6, 2.9), 104))
-
-
 class BodyTests(unittest.TestCase):
     def test_nearest_body(self):
         self.assertEqual(W.body_at(NYX[0]), "Nyx I")
