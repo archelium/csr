@@ -59,7 +59,7 @@ function load(d,lib){
     return{t:q[0],x:q[1],y:-q[2],h:q[3],a:-q[4]*Math.PI/180,F,box:n.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[1e9,1e9,-1e9,-1e9])}});
   const v=$('#plV');v.innerHTML='<g id="plR"><g id="plT"></g><g id="plShip"></g><g id="plF"></g><g id="plN"></g><g id="plM"></g><g id="planSquad"></g><g id="plY"></g></g><g id="plE"></g>';
   paintSite();
-  $('#plY').innerHTML='<circle class="hal" r="0"/><g class="ow"></g><g class="k"><path class="ya" d="M0 0L-40-74A84 84 0 0 1 40-74z"/><circle class="yo" r="16"/><circle class="yi" r="9"/></g>';
+  S.drawn=null;$('#plY')._t=null;$('#plY').innerHTML='<circle class="hal" r="0"/><g class="ow"></g><g class="k"><path class="ya" d="M0 0L-40-74A84 84 0 0 1 40-74z"/><circle class="yo" r="16"/><circle class="yi" r="9"/></g>';
   floors();marks();cam({x:0,y:0,w:Math.max(d.p[0],d.p[1]*asp())*1.02},true);
 }
 const asp=()=>{const v=$('#plV');return v.clientWidth/Math.max(1,v.clientHeight)};
@@ -85,7 +85,7 @@ function cam(to,now){S.want=to;if(now){S.cam={...to};view()}}
 /* only the lines on screen and a little more, squares of 40 to 200 pixels */
 function gridDraw(k){const c=S.cam,v=$('#plV'),W=v.clientWidth/k,H=v.clientHeight/k,q=GRID_STEPS.find(s=>s*k>=38)||5000,G=S.grid||{};if(G.q===q&&Math.abs(c.x-G.x)<W/2&&Math.abs(c.y-G.y)<H/2&&G.w>=W*.8&&G.w<=W*2)return;S.grid={q,x:c.x,y:c.y,w:W};
   const x0=Math.floor((c.x-W)/q),x1=Math.ceil((c.x+W)/q),y0=Math.floor((c.y-H)/q),y1=Math.ceil((c.y+H)/q),p={gl:'',gm:''};for(let i=x0;i<=x1;i++)p[i%5?'gl':'gm']+=`M${i*q} ${y0*q}V${y1*q}`;for(let i=y0;i<=y1;i++)p[i%5?'gl':'gm']+=`M${x0*q} ${i*q}H${x1*q}`;$('#plT').innerHTML=`<path class="gl" d="${p.gl}"/><path class="gm" d="${p.gm}"/>`}
-function view(){const v=$('#plV'),w=v.clientWidth,k=w/S.cam.w;$('#plR').setAttribute('transform',`translate(${w/2} ${v.clientHeight/2}) scale(${k}) translate(${-S.cam.x} ${-S.cam.y})`);v.style.setProperty('--k',1/k*(S.scale||1));S.k=k;if(S.d&&S.d.grid)gridDraw(k);const e=$('#plS');if(e&&S.grid&&S.d.grid){const t=`${S.grid.q} m<i style="width:${(S.grid.q*k).toFixed(1)}px"></i>`;if(e._h!==t){e._h=t;e.innerHTML=t}}if(!S.nk||Math.abs(k/S.nk-1)>.04)names();else clear()}
+function view(){const v=$('#plV'),w=v.clientWidth,k=w/S.cam.w;/* a standing picture costs nothing: only what moved by a tenth of a pixel is written */const h=v.clientHeight,t=[w,h,k.toFixed(4),(S.cam.x*k).toFixed(1),(S.cam.y*k).toFixed(1),S.scale||1].join();S.k=k;if(S.drawn===t&&S.nk)return;S.drawn=t;$('#plR').setAttribute('transform',`translate(${w/2} ${h/2}) scale(${k}) translate(${-S.cam.x} ${-S.cam.y})`);const kk=(1/k*(S.scale||1)).toPrecision(4);if(S.kk!==kk){S.kk=kk;v.style.setProperty('--k',kk)}if(S.d&&S.d.grid)gridDraw(k);const e=$('#plS');if(e&&S.grid&&S.d.grid){const t=`${S.grid.q} m<i style="width:${(S.grid.q*k).toFixed(1)}px"></i>`;if(e._h!==t){e._h=t;e.innerHTML=t}}if(!S.nk||Math.abs(k/S.nk-1)>.04)names();else clear()}
 /* a long name goes on two lines, broken where the longer half is shortest */
 function lines(t){const w=t.split(' ');if(t.length<20||w.length<2)return[t];return w.slice(1).map((_,i)=>[w.slice(0,i+1).join(' '),w.slice(i+1).join(' ')]).sort((a,b)=>Math.max(a[0].length,a[1].length)-Math.max(b[0].length,b[1].length))[0]}
 const label=(t,c='')=>{const l=lines(t);return `<text class="${c}">`+(l.length<2?t:`<tspan x="0" dy="-.55em">${l[0]}</tspan><tspan x="0" dy="1.1em">${l[1]}</tspan>`)+'</text>'};
@@ -100,7 +100,7 @@ function names(){
 /* and none slides under the keys, the compass or the scale. Where those are is looked up twice a second at most */
 function clear(now){
   const v=$('#plV'),t=performance.now();if(now||t-KT>500){KT=t;const[b,m]=drawn();KEYS=['#plK','#plZ','#plC','#plS'].map(q=>$(q)).filter(e=>e&&e.getClientRects().length).map(e=>{const q=e.getBoundingClientRect(),more=e.querySelector('[data-sq]')?30:0;return[(q.left-b.left)/m-3,(q.top-b.top)/m-3,(q.right-b.left)/m+3+more,(q.bottom-b.top)/m+3]})}
-  const cx=v.clientWidth/2,cy=v.clientHeight/2;for(const n of NM){const x=(n.X-S.cam.x)*S.k+cx,y=(n.Y-S.cam.y)*S.k+cy,d=n.off||KEYS.some(q=>x+n.w>q[0]&&x-n.w<q[2]&&y+n.h>q[1]&&y-n.h<q[3])?'none':'';if(n.d!==d){n.d=d;n.g.style.display=d}}
+  const cx=v.clientWidth/2,cy=v.clientHeight/2;for(const n of NM){const x=(n.X-S.cam.x)*S.k+cx,y=(n.Y-S.cam.y)*S.k+cy,bx=n.X*S.k,by=n.Y*S.k,d=n.off||x-n.w<3||x+n.w>v.clientWidth-3||y-n.h<3||y+n.h>v.clientHeight-3||S.busy&&S.busy.some(q=>bx+n.w>q[0]&&bx-n.w<q[2]&&by+n.h>q[1]&&by-n.h<q[3])||KEYS.some(q=>x+n.w>q[0]&&x-n.w<q[2]&&y+n.h>q[1]&&y-n.h<q[3])?'none':'';if(n.d!==d){n.d=d;n.g.style.display=d}}
 }
 function setFloor(f){const a=S.floor;if(a&&f&&a.b===f.b&&a.i===f.i||!a&&!f)return;S.floor=f;floors();marks();if(S.k)names()}
 /* a reading. Between two the marker glides, a jump of more than 60 m is a new spot */
@@ -113,10 +113,10 @@ function feed(r){
 function tick(now){
   const y=S.you,age=S.seen==null?null:now-S.seen,g=$('#plY');if(!g||!S.d)return null;
   if(y){const q=Math.min(1,(now-y.t0)/y.dt);y.x=y.fx+(y.tx-y.fx)*q;y.y=y.fy+(y.ty-y.fy)*q}
-  const lost=!y||age>LOST;g.style.display=lost?'none':'';if(!lost){g.setAttribute('transform',`translate(${y.x} ${y.y})`);g.classList.toggle('old',age>STALE);g.classList.toggle('off',!!S.floor&&!(y.inside&&y.b===S.floor.b&&(y.floor==null||y.floor===S.floor.i)));const L=S.look&&now-S.look.t<LOST&&S.d.north!=null?S.look.h-S.d.north+90:null,A=$('#plY .ya');A.style.display=L==null?'none':'';if(L!=null){S.la=S.la==null?L:S.la+(((L-S.la)%360+540)%360-180)*.15;A.setAttribute('transform',`rotate(${S.la})`)}$('#plY .hal').setAttribute('r',age>STALE?Math.min(20,(age-2)*2):0)}
-  if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),me=K7SHIP.own(),w=S.site?null:me?near?150:300:y.inside?46:near?130:300;/* on the grid S.fit says how wide, and you stand a little over the middle: the keys are below */if(S.d.grid){const f=S.fit||90;cam({x:y.x,y:y.y+GRID_UP*f/Math.max(1,$('#plV').clientWidth),w:f})}else if(w){const a=asp();cam({x:y.x,y:y.y,w:Math.max(w,w*a*.75)})}}
+  const lost=!y||age>LOST;g.style.display=lost?'none':'';if(!lost){const yt=`translate(${y.x.toFixed(2)} ${y.y.toFixed(2)})`;if(g._t!==yt){g._t=yt;g.setAttribute('transform',yt)}g.classList.toggle('old',age>STALE);g.classList.toggle('off',!!S.floor&&!(y.inside&&y.b===S.floor.b&&(y.floor==null||y.floor===S.floor.i)));const L=S.look&&now-S.look.t<LOST&&S.d.north!=null?S.look.h-S.d.north+90:null,A=$('#plY .ya');A.style.display=L==null?'none':'';if(L!=null){S.la=S.la==null?L:S.la+(((L-S.la)%360+540)%360-180)*.15;const la=`rotate(${S.la.toFixed(1)})`;if(A._t!==la){A._t=la;A.setAttribute('transform',la)}}const hr=age>STALE?Math.min(20,(age-2)*2).toFixed(1):0,he=$('#plY .hal');if(he._r!==hr){he._r=hr;he.setAttribute('r',hr)}}
+  if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),me=K7SHIP.own(),w=S.site?null:me?near?150:300:y.inside?46:near?130:300;/* on the grid S.fit says how wide, and you stand a little over the middle: the keys are below */if(S.d.grid){const f=S.fit||90;cam({x:y.x,y:y.y+GRID_UP*f/Math.max(1,$('#plV').clientWidth),w:f})}else if(w){const a=asp();/* large on MAIN: the height counts, the room beside you shows more */cam({x:y.x,y:y.y,w:S.big?w*a*1.2:Math.max(w,w*a*.75)})}}
   if(!lost)K7SHIP.you(API,g);
-  const W=S.want,c=S.cam;if(W){const q=.09;c.x+=(W.x-c.x)*q;c.y+=(W.y-c.y)*q;c.w*=Math.pow(W.w/c.w,q);view()}
+  const W=S.want,c=S.cam;if(W){const n=performance.now(),q=1-Math.exp(-Math.min(120,n-(S.ct||n-16))*.0057);S.ct=n;c.x+=(W.x-c.x)*q;c.y+=(W.y-c.y)*q;c.w*=Math.pow(W.w/c.w,q);view()}
   K7SHIP.plan(API,lost?null:y);
   return{age,lost,you:lost?null:y,near:lost?[]:nearest(y)};
 }
@@ -160,16 +160,18 @@ function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.
  /* in a ship that moves the way its nose points the place between two readings is known (surfTrack) */
  {const o=K7SHIP.own(),Y=o&&LP.ground&&LP.d&&surfYou(HERE.sys);if(Y&&Y.est&&Y.u&&g.body===LP.d.body){const R=Math.hypot(g.x,g.y,g.z);K7PLAN.feed({x:Y.u[0]*R,y:Y.u[1]*R,z:Y.u[2]*R,t:plNow(),pred:1})}}
  planShow()}
-function planShow(){const can=!!(LP.at&&LP.d&&LP.ground),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on;if(!b)return;b.hidden=!can;if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;$('#page-nav').classList.toggle('plgrid',!!LP.d.grid);$('#plS').hidden=!LP.d.grid}else $('#page-nav').classList.remove('plgrid');LP.on=window.PLON=on;b.classList.toggle('on',on);
+/* NAV's panels stand on their page or in MAIN (sc_slate_mini.py) */
+const navCls=(c,on)=>window.K7MAP?K7MAP.cls(c,on):$('#page-nav').classList.toggle(c,on);
+function planShow(){const can=!!(LP.at&&LP.d&&LP.ground),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on;if(!b)return;b.hidden=!can;if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;navCls('plgrid',!!LP.d.grid);$('#plS').hidden=!LP.d.grid}else navCls('plgrid',false);LP.on=window.PLON=on;b.classList.toggle('on',on);
  if(on)$$('.navmapp .mapmodes button').forEach(q=>{if(q!==b)q.classList.remove('on')});
- if(was===on)return;$('#page-nav').classList.toggle('plon',on);$('#navPlan').hidden=!on;$('#plH').hidden=!on;$('.plnear').hidden=!on;
+ if(was===on)return;navCls('plon',on);$('#navPlan').hidden=!on;$('#plH').hidden=!on;$('.plnear').hidden=!on;
  if(on){K7PLAN.S.nk=0;K7PLAN.view();requestAnimationFrame(planFrame)}else drawMap();planSay()}
 function planKeys(){const S=K7PLAN.S,f=S.floor,b=f?f.b:S.you&&S.you.b,s=[LP.at.i,b&&b.t+b.x,f&&f.i,S.auto,S.site].join();if(s===LP.sig)return;LP.sig=s;LP.b=b;
  $('#plK').innerHTML=(b?b.F.map((q,i)=>`<button class="pkey ${f&&f.i===i?'on':''}" data-plf="${i}" aria-label="${PL_FL[q.n][0]}">${PL_FL[q.n][1]}</button>`).reverse().join(''):'')+`<button class="pkey ${f?'':'on'}" data-plf="s" aria-label="Whole site">OUT</button>`+(S.auto?'':'<button class="pkey" data-plf="a">AUTO</button>');
  $('#plC').innerHTML=`<circle r="20" fill="#0a0d0f" stroke="#39434c"/><g transform="rotate(${90-(LP.d.north||0)})"><path d="M0-15L6 5L0 1L-6 5z" fill="#f6f8fa"/></g>`;planSay()}
 /* back to you, on your floor at once */
 function planAuto(){const S=K7PLAN.S,y=S.you;S.auto=S.follow=true;S.site=false;if(y&&(!y.inside||y.floor!=null))K7PLAN.setFloor(y.inside?{b:y.b,i:y.floor}:null)}
-function planFrame(){if(!LP.on)return;requestAnimationFrame(planFrame);const v=$('#plV');if(!v||!v.clientWidth)return;const S=K7PLAN.S,r=K7PLAN.tick(plNow());if(!r)return;planKeys();const y=r.you,f=S.floor,a=r.age,by=S.auto?'':', picked by hand';
+function planFrame(){if(!LP.on)return;requestAnimationFrame(planFrame);/* small on MAIN: 25 pictures a second, else no more than 60 */{const n=performance.now();if(n-(planFrame.t||0)<(window.K7MAP&&K7MAP.small()?38:15))return;planFrame.t=n}const v=$('#plV');if(!v||!v.clientWidth)return;const S=K7PLAN.S,r=K7PLAN.tick(plNow());if(!r)return;planKeys();const y=r.you,f=S.floor,a=r.age,by=S.auto?'':', picked by hand';
  const up=K7SHIP.title(),h=(up&&S.auto?`<b>${up}</b><span>${esc(LP.d.grid?LP.d.body:LP.d.name)}</span>`:LP.d.grid?`<b>GRID</b><span>${esc(LP.d.body)}</span>`:S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
  $('#plF0').classList.toggle('on',S.follow);
  const n=r.near.map(q=>`<div class="nr"><svg viewBox="-15 -15 30 30"><g transform="rotate(${Math.round(q.a/5)*5+90})"><path d="M0-13L9 9L0 4L-9 9z" fill="${PL_C[q.k]}"/></g></svg><div><b>${q.n}</b><small>${q.up?`${Math.abs(q.up)} floor${Math.abs(q.up)>1?'s':''} ${q.up>0?'up':'down'}`:y.inside&&y.floor!=null&&q.k!=='t'?'This floor':PL_DIR[Math.round((((q.a+(LP.d.north||90))%360+360)%360)/45)%8]}</small></div><em>${Math.round(q.d)}<u>m</u></em></div>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n}}

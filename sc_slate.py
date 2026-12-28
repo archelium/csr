@@ -22,6 +22,7 @@ import sc_slate_hand
 import sc_slate_nav
 import sc_slate_plan
 import sc_slate_ship
+import sc_slate_mini
 import sc_slate_pips
 import sc_slate_paid
 import sc_slate_route
@@ -1874,7 +1875,7 @@ function drawMap(){
  const uv=$('#mapSurf'); uv.innerHTML=drawSurface(mapView); uv.style.display=mapMode==='surf'?'':'none';
  $$('.mapmodes button[data-z="surf"]').forEach(b=>b.hidden=!surfOK(mapView)&&mapMode!=='surf');
  $$('.mapmodes button[data-z="loc"]').forEach(b=>b.hidden=!localHas(mapView,anchorFor(mapView))&&mapMode!=='loc');
- const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
+ const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){/* on screen beside the ship: the same drawing isn't laid out again */const w=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}};w(ns,mapCopy(sv.innerHTML,'n'));w(nl,lv.innerHTML);w(nu,mapCopy(uv.innerHTML,'n'));ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
  $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',window.PLON&&b.closest('.navmapp')?b.id==='plTab':b.dataset.z===mapMode));
@@ -2564,7 +2565,7 @@ def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
     css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS)
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS)
     model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
              + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'

@@ -299,7 +299,7 @@ document.addEventListener('click',e=>{if(performance.now()-SFEND<60){e.stopPropa
 /* the real surface behind the map on the NAV page, drawn by scene.js */
 var SFPIC=null;
 function surfPic(){const n=$('#navSurf'),on=mapMode==='surf'&&SFPIC&&n&&n.getClientRects().length;if(window.K7NAV)K7NAV.draw(on?n:null,on?SFPIC:null)}
-function surfDraw(){SFQ=false;const u=$('#mapSurf');if(!u)return;u.innerHTML=drawSurface(mapView);const n=$('#navSurf');if(n&&n.getClientRects().length)n.innerHTML=mapCopy(u.innerHTML,'n');surfPic();mainView()}
+function surfDraw(){SFQ=false;const u=$('#mapSurf');if(!u)return;u.innerHTML=drawSurface(mapView);const n=$('#navSurf');if(n&&n.getClientRects().length){const h=mapCopy(u.innerHTML,'n');if(n._h!==h){n._h=h;n.innerHTML=h}}surfPic();mainView()}
 function surfAsk(){if(!SFQ){SFQ=true;requestAnimationFrame(surfDraw)}}
 function surfTurn(dx,dy){if(!SFV0)return;SFT=performance.now();SFU=surfSpin(SFU||SFV0.u,dx,dy);surfAsk()}
 function surfZoom(f){const k=SFV0?'globe':'near',r=SFZR[k];SFZ[k]=Math.max(r[0],Math.min(r[1],SFZ[k]*f));SFT=performance.now();MAPF.manual=true;surfAsk()}
