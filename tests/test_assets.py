@@ -94,10 +94,26 @@ class AssetTests(unittest.TestCase):
         for _ in range(3):
             with self.assertRaises(sc_assets.Offline):
                 self.s.get("mesh", "x")
-        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(len(self.calls), 2)        # two tries, then rest
         self.fail = None
         self.t += sc_assets.REST_S + 1
         self.assertEqual(self.s.get("mesh", "x"), PIECES[1])
+
+    def test_one_hiccup_is_not_offline(self):
+        """tried again at once with a fresh address, and nothing else has to wait"""
+        self.s.get("mesh", "x")
+        real, bad = self.s.open, [urllib.error.URLError("reset")]
+
+        def once(*a, **k):
+            if bad:
+                self.calls.append((a[0], 0, 0))
+                raise bad.pop()
+            return real(*a, **k)
+        self.s.open = once
+        self.assertEqual(self.s.get("mesh", "y"), PIECES[2])
+        self.assertIn("signed", self.calls[1][0])
+        self.assertIn("models-1", self.calls[2][0])
+        self.assertEqual(self.s.get("mesh", "z"), PIECES[3])
 
     def test_switched_off_uses_only_what_is_here(self):
         self.s.get("mesh", "x")

@@ -124,18 +124,23 @@ class Store:
         size = blobs[run[-1]][1] + blobs[run[-1]][2] - first
         if not 0 < size <= MAX_BLOB:
             raise Offline()
-        try:
-            data = self._range(pack, first, size)
-            out = {n: data[blobs[n][1] - first:blobs[n][1] - first + blobs[n][2]] for n in run}
-            if not all(self._ok(n, b) for n, b in out.items()):
-                raise ValueError("wrong content")
-            for n, b in out.items():
-                self._save(n, b)
-            return out
-        except (OSError, ValueError, http.client.HTTPException, sc_update.UpdateError) as e:
-            self.links.pop(pack, None)
-            self.rest = self.now() + REST_S
-            raise Offline(str(e))
+        for last in (False, True):           # one hiccup is not offline: a second try with a fresh address
+            try:
+                data = self._range(pack, first, size)
+                out = {n: data[blobs[n][1] - first:blobs[n][1] - first + blobs[n][2]] for n in run}
+                if not all(self._ok(n, b) for n, b in out.items()):
+                    raise ValueError("wrong content")
+                break
+            except (OSError, ValueError, http.client.HTTPException, sc_update.UpdateError) as e:
+                self.links.pop(pack, None)
+                why = f"{type(e).__name__} {getattr(e, 'code', None) or getattr(e, 'reason', None) or e}"[:160]
+                print(f"[CSR] ! download from pack {pack} failed{' again' if last else ', trying again'}: {why}")
+                if last:
+                    self.rest = self.now() + REST_S
+                    raise Offline(str(e))
+        for n, b in out.items():
+            self._save(n, b)
+        return out
 
     def _range(self, pack, first, size):
         link, until = self.links.get(pack, (None, 0))
