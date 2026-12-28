@@ -145,6 +145,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Improved
 - Missions from the last session are labeled with their date and can be cleared.
 - **Places:** Clearer space maps, with named belts and stations separated from cities.
+- **Catalog:** Improved table layout in smaller windows.
 
 ## [2.0.0-beta.33] — 2026-12-28
 
