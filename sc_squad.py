@@ -1,0 +1,342 @@
+"""Squad: party members' live positions through a relay of your own (relay/csr_relay.py).
+
+A squad is a code of ten characters. The squad's id on the relay and the key both come out of it, the relay only ever gets
+the id. A position is sealed here with AES-256-GCM, Windows' own (bcrypt.dll), and opened on the other members' PCs.
+Off until you start or join one, the code is only in memory. Sends every SEND_S, also when you stand still."""
+import base64
+import ctypes
+import hashlib
+import hmac
+import http.client
+import json
+import os
+import random
+import re
+import ssl
+import threading
+import time
+import urllib.parse
+
+import sc_poi_data
+
+ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"       # no I, L, O, U
+CODE_LEN = 10                                       # 50 bits, every guess costs a scrypt run
+SEND_S = 1.0
+RETRY_MAX_S = 15.0
+STALE_S = 8.0               # older than this is a last known position
+LOST_S = 60.0               # and older than this no signal
+DROP_S = 600.0              # then the member leaves the list
+LONGEST_S = 12 * 3600       # a squad ends after this
+PAD = 256                   # every message has this size, it says nothing about what's in it
+ANSWER_MAX = 64 * 1024
+MEMBERS_MAX = 15            # without you
+STATES = ("up", "down", "dead")
+VERSION = 1
+
+
+# ---- the code ----------------------------------------------------------------
+
+def new_code():
+    raw = "".join(ALPHABET[b & 31] for b in os.urandom(CODE_LEN))
+    return raw[:5] + "-" + raw[5:]
+
+
+def clean_code(text):
+    """The code as typed: small letters, spaces, O for 0, I or L for 1. None when it isn't one."""
+    if not isinstance(text, str):
+        return None
+    raw = re.sub(r"[\s-]", "", text).upper().translate(str.maketrans("OIL", "011"))
+    return raw[:5] + "-" + raw[5:] if len(raw) == CODE_LEN and all(c in ALPHABET for c in raw) else None
+
+
+def keys_of(code):
+    """(squad id for the relay, 32 byte key). Slow on purpose, about 0.1 s."""
+    root = hashlib.scrypt(code.encode(), salt=b"csr-squad-1", n=2 ** 15, r=8, p=1, maxmem=64 * 1024 * 1024, dklen=32)
+    return (hmac.new(root, b"room", hashlib.sha256).hexdigest()[:32], hmac.new(root, b"seal", hashlib.sha256).digest())
+
+
+# ---- AES-256-GCM out of bcrypt.dll ---------------------------------------------
+
+class _AuthInfo(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_ulong), ("dwInfoVersion", ctypes.c_ulong), ("pbNonce", ctypes.c_void_p),
+                ("cbNonce", ctypes.c_ulong), ("pbAuthData", ctypes.c_void_p), ("cbAuthData", ctypes.c_ulong),
+                ("pbTag", ctypes.c_void_p), ("cbTag", ctypes.c_ulong), ("pbMacContext", ctypes.c_void_p),
+                ("cbMacContext", ctypes.c_ulong), ("cbAAD", ctypes.c_ulong), ("cbData", ctypes.c_ulonglong),
+                ("dwFlags", ctypes.c_ulong)]
+
+
+def _dll():
+    d = ctypes.WinDLL("bcrypt")
+    p, u = ctypes.c_void_p, ctypes.c_ulong
+    d.BCryptOpenAlgorithmProvider.argtypes = [ctypes.POINTER(p), ctypes.c_wchar_p, ctypes.c_wchar_p, u]
+    d.BCryptSetProperty.argtypes = [p, ctypes.c_wchar_p, p, u, u]
+    d.BCryptGenerateSymmetricKey.argtypes = [p, ctypes.POINTER(p), p, u, p, u, u]
+    for f in (d.BCryptEncrypt, d.BCryptDecrypt):
+        f.argtypes = [p, p, u, p, p, u, p, u, ctypes.POINTER(u), u]
+    d.BCryptDestroyKey.argtypes = [p]
+    d.BCryptCloseAlgorithmProvider.argtypes = [p, u]
+    for f in (d.BCryptOpenAlgorithmProvider, d.BCryptSetProperty, d.BCryptGenerateSymmetricKey, d.BCryptEncrypt,
+              d.BCryptDecrypt, d.BCryptDestroyKey, d.BCryptCloseAlgorithmProvider):
+        f.restype = ctypes.c_long
+    return d
+
+
+class Aes:
+    """AES-GCM with a 12 byte nonce and a 16 byte tag."""
+
+    def __init__(self, key):
+        self.d, self.alg, self.key = _dll(), ctypes.c_void_p(), ctypes.c_void_p()
+        self.lock = threading.Lock()
+        self._ok(self.d.BCryptOpenAlgorithmProvider(ctypes.byref(self.alg), "AES", None, 0))
+        mode = ctypes.create_unicode_buffer("ChainingModeGCM")
+        self._ok(self.d.BCryptSetProperty(self.alg, "ChainingMode", mode, ctypes.sizeof(mode), 0))
+        self._ok(self.d.BCryptGenerateSymmetricKey(self.alg, ctypes.byref(self.key), None, 0, key, len(key), 0))
+
+    @staticmethod
+    def _ok(status):
+        if status:
+            raise OSError(f"bcrypt 0x{status & 0xffffffff:08x}")
+
+    def _run(self, fn, nonce, data, aad, tag):
+        n, a = ctypes.create_string_buffer(nonce, 12), ctypes.create_string_buffer(aad, max(1, len(aad)))
+        i = _AuthInfo(cbSize=ctypes.sizeof(_AuthInfo), dwInfoVersion=1, cbNonce=12, cbAuthData=len(aad), cbTag=16,
+                      pbNonce=ctypes.addressof(n), pbAuthData=ctypes.addressof(a), pbTag=ctypes.addressof(tag))
+        out, done = ctypes.create_string_buffer(max(1, len(data))), ctypes.c_ulong()
+        with self.lock:
+            st = fn(self.key, data, len(data), ctypes.byref(i), None, 0, out, len(data), ctypes.byref(done), 0)
+        return st, out.raw[:done.value]
+
+    def seal(self, nonce, data, aad):
+        tag = ctypes.create_string_buffer(16)
+        st, out = self._run(self.d.BCryptEncrypt, nonce, data, aad, tag)
+        self._ok(st)
+        return out + tag.raw
+
+    def open(self, nonce, sealed, aad):
+        """The text, None when a single bit of it was changed or the key is another one."""
+        if len(sealed) < 16:
+            return None
+        st, out = self._run(self.d.BCryptDecrypt, nonce, sealed[:-16], aad, ctypes.create_string_buffer(sealed[-16:], 16))
+        return None if st else out
+
+    def close(self):
+        with self.lock:
+            if self.key:
+                self.d.BCryptDestroyKey(self.key)
+                self.d.BCryptCloseAlgorithmProvider(self.alg, 0)
+                self.key = self.alg = None
+
+
+# ---- one message ---------------------------------------------------------------
+
+def shard_mark(shard):
+    """Says whether two members are on the same server, not on which."""
+    return hashlib.sha256(b"csr-shard " + shard.encode()).hexdigest()[:8] if shard else None
+
+
+def pack(seq, me, bye=False):
+    """`me`: {"name", "body", "x", "y", "z" (km, the planet's turning frame), "age", "st", "shard"}. Nothing else goes out."""
+    at = me.get("body") and [round(me[k], 4) for k in "xyz"]
+    msg = {"v": VERSION, "q": seq, "n": (me.get("name") or "").encode()[:60].decode(errors="ignore"), "s": shard_mark(me.get("shard")), "h": me.get("st")}
+    if bye:
+        msg = {"v": VERSION, "q": seq, "x": 1}
+    elif at:
+        msg.update(b=me["body"], p=at, a=round(me.get("age") or 0, 1))
+    raw = json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()
+    if len(raw) > PAD:
+        raise ValueError("message too long")
+    return raw.ljust(PAD)
+
+
+def _num(v, most):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and -most <= v <= most      # NaN and infinity fail too
+
+
+def unpack(raw):
+    """A member's message, checked field by field. None for anything odd."""
+    try:
+        q = json.loads(raw)
+    except (ValueError, RecursionError):
+        return None
+    if not isinstance(q, dict) or q.get("v") != VERSION or not isinstance(q.get("q"), int) or not 0 < q["q"] < 2 ** 53:
+        return None
+    name = q.get("n") if isinstance(q.get("n"), str) else ""
+    out = {"seq": q["q"], "name": re.sub(r"[^\w .-]", "", name)[:40] or "UNKNOWN",
+           "st": q.get("h") if q.get("h") in STATES else None,
+           "shard": q["s"] if isinstance(q.get("s"), str) and re.fullmatch(r"[0-9a-f]{8}", q["s"]) else None,
+           "body": None, "at": None, "age": 0.0, "bye": q.get("x") == 1}
+    b, p, a = q.get("b"), q.get("p"), q.get("a")
+    if isinstance(b, str) and b in sc_poi_data.BODIES and isinstance(p, list) and len(p) == 3 and _num(a, 1e6) and a >= 0 \
+            and all(_num(v, 3 * sc_poi_data.BODIES[b]["r"]) for v in p):
+        out.update(body=b, at=tuple(float(v) for v in p), age=float(a))
+    return out
+
+
+# ---- the relay's address -------------------------------------------------------
+
+def parse_link(link):
+    """(https?, host, port, relay key) out of https://host#key. None when it isn't one. Without https only on this PC."""
+    try:
+        u = urllib.parse.urlsplit((link or "").strip())
+        port = u.port
+    except (ValueError, AttributeError):
+        return None
+    local = u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost")
+    if not (u.scheme == "https" or local) or not u.hostname or u.path not in ("", "/") or u.query or u.username:
+        return None
+    if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", u.fragment):
+        return None
+    return u.scheme == "https", u.hostname, port, u.fragment
+
+
+ERRORS = {403: "Relay key is wrong.", 409: "Squad is full.", 429: "Relay is busy.", 503: "Relay is full."}
+
+
+class Squad:
+    """One squad you are in. `me_fn` gives what pack() takes, it is asked every SEND_S."""
+
+    def __init__(self, link, code, me_fn, now=time.monotonic, ctx=None):
+        self.link, self.code = parse_link(link), clean_code(code)
+        if not self.link:
+            raise ValueError("Relay link is wrong.")
+        if not self.code:
+            raise ValueError("Squad code is wrong.")
+        self.me_fn, self.now, self.ctx = me_fn, now, ctx or ssl.create_default_context()
+        self.room, key = keys_of(self.code)
+        self.aes = Aes(key)
+        self.id = os.urandom(8).hex()
+        self.seq, self.t0 = 0, now()
+        self.members = {}           # id: {"n", "m": message, "t": when the reading was made, "seen"}
+        self.error, self.trip = None, None
+        self.lock = threading.Lock()
+        self.conn = None
+        self.stop = threading.Event()
+        self.thread = None
+        self.shard = None
+
+    # -- wire --
+
+    def _aad(self, member):
+        return f"{VERSION}|{self.room}|{member}".encode()
+
+    def seal(self, me, bye=False):
+        self.seq += 1
+        nonce = os.urandom(12)
+        return base64.b64encode(nonce + self.aes.seal(nonce, pack(self.seq, me, bye), self._aad(self.id))).decode()
+
+    def _post(self, sealed):
+        tls, host, port, key = self.link
+        body = json.dumps({"r": self.room, "m": self.id, "d": sealed})
+        for again in (True, False):
+            fresh = self.conn is None
+            if fresh:
+                self.conn = (http.client.HTTPSConnection(host, port, timeout=5, context=self.ctx)
+                             if tls else http.client.HTTPConnection(host, port, timeout=5))
+            try:
+                self.conn.request("POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+                r = self.conn.getresponse()
+                raw = r.read(ANSWER_MAX + 1)
+                if r.status != 200 or len(raw) > ANSWER_MAX or r.will_close:
+                    self._drop()
+                return r.status, raw
+            except (OSError, http.client.HTTPException):
+                self._drop()
+                if fresh or not again:      # a kept connection may have been closed meanwhile, once more on a new one
+                    raise
+
+    def _drop(self):
+        if self.conn:
+            self.conn.close()
+            self.conn = None
+
+    def step(self):
+        """One exchange. True when it worked."""
+        t = self.now()
+        try:
+            me = self.me_fn() or {}
+            self.shard = shard_mark(me.get("shard"))
+            status, raw = self._post(self.seal(me))
+            if status == 200:
+                self.take(json.loads(raw)["m"], self.now())
+                self.error = None
+            else:
+                self.error = ERRORS.get(status, "Relay doesn't work.")
+        except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):
+            self.error = "No connection to the relay."
+        self.trip = self.now() - t
+        return self.error is None
+
+    def take(self, got, t):
+        """Everyone else's sealed positions. An old one sent again is dropped by its number."""
+        with self.lock:
+            for mid, v in list(got.items())[:64]:
+                try:
+                    if not re.fullmatch(r"[0-9a-f]{16}", mid) or mid == self.id:
+                        continue
+                    late, raw = v[0], base64.b64decode(v[1], validate=True)
+                    text = self.aes.open(raw[:12], raw[12:], self._aad(mid)) if len(raw) == 12 + PAD + 16 else None
+                    m = unpack(text) if text else None
+                    if not m or not _num(late, 1e6) or late < 0:
+                        continue
+                except (ValueError, TypeError, IndexError, KeyError):
+                    continue
+                old = self.members.get(mid)
+                if old and m["seq"] <= old["m"]["seq"] or m["bye"] and not old:
+                    continue
+                if m["bye"]:                # off the list, the number is kept so an old position can't bring the member back
+                    old.update(m=dict(old["m"], seq=m["seq"], name=""), n=None, seen=t)
+                    continue
+                if not old:
+                    # back after a restart of CSR: a new id, the same name and number
+                    twin = next((k for k, o in self.members.items() if o["n"] and o["m"]["name"] == m["name"] and t - o["seen"] > 3), None)
+                    n = self.members.pop(twin)["n"] if twin else next(
+                        (i for i in range(1, MEMBERS_MAX + 1) if i not in {o["n"] for o in self.members.values()}), None)
+                    if n is None:
+                        continue
+                else:
+                    n = old["n"]
+                seen = t - late / 1000
+                self.members[mid] = {"n": n, "m": m, "seen": seen, "t": seen - m["age"]}
+            for mid in [k for k, o in self.members.items() if t - o["seen"] > DROP_S]:
+                del self.members[mid]
+
+    def state(self):
+        """For the page: the squad without you, by number."""
+        t, out = self.now(), []
+        with self.lock:
+            for mid, o in self.members.items():
+                m, quiet = o["m"], t - o["seen"]
+                if o["n"] is None:
+                    continue
+                age = t - o["t"] if m["at"] else quiet
+                x, y, z = m["at"] or (None, None, None)
+                out.append({"id": mid, "n": o["n"], "name": m["name"], "st": m["st"], "body": m["body"], "x": x, "y": y, "z": z,
+                            "age": round(age, 1), "link": "live" if age <= STALE_S else "stale" if quiet <= LOST_S else "lost",
+                            "shard": None if not (m["shard"] and self.shard) else "same" if m["shard"] == self.shard else "other"})
+        return {"on": not self.stop.is_set(), "code": self.code, "error": self.error, "members": sorted(out, key=lambda o: o["n"])}
+
+    # -- life --
+
+    def start(self):
+        self.thread = threading.Thread(target=self._run, daemon=True, name="squad")
+        self.thread.start()
+        return self
+
+    def _run(self):
+        wait = SEND_S
+        while not self.stop.is_set() and self.now() - self.t0 < LONGEST_S:
+            t = self.now()
+            wait = SEND_S if self.step() else min(RETRY_MAX_S, wait * 2) * random.uniform(.8, 1.2)
+            self.stop.wait(max(.05, wait - (self.now() - t)))
+        self.stop.set()
+        try:
+            self._post(self.seal({}, True))         # off the others' lists at once
+        except (OSError, http.client.HTTPException):
+            pass
+        self._drop()
+        self.aes.close()
+
+    def leave(self, wait=0):
+        self.stop.set()
+        if self.thread and wait:
+            self.thread.join(wait)
