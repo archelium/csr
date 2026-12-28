@@ -350,6 +350,32 @@ class Page(unittest.TestCase):
         body = list(piece(V, [[0, 1, 0]], {"nv": 2, "ni": 3, "skin": 1, "draws": [[0, 0, 3, 0, 2, []]]})) + [7, 8, 0, 0, 0, 0, 0, 0, 255, 200, 0, 55, 0, 0, 0, 0]
         self.assertEqual(node("return [...Show3D.unpack(Uint8Array.from(DATA).buffer).sb]", body), [7, 0, 0, 0, 255, 0, 0, 0, 8, 0, 0, 0, 200, 55, 0, 0])
 
+    def test_where_missiles_hang(self):
+        """every place is a slot of the Catalog's ship with the same part, every part has a model and a middle"""
+        d, m = json.loads(sc_show.answer("/api/3d?k=missiles")[1]), json.loads(sc_show._text("sc_show.json"))
+        model = {c: k for k, v in m["hand"].items() for c, _ in v}
+        with open(os.path.join(ROOT, "sc_specs.json"), encoding="utf-8") as fh:
+            ships = json.load(fh)["ships"]
+        self.assertGreater(len(d["ships"]), 130)
+        self.assertEqual([c for c in d["classes"] if model.get(c) not in d["c"]], [])
+        for ship, rows in d["ships"].items():
+            load = {p[0]: p[1] for p in ships.get(ship, {}).get("load", [])}
+            for path, r in rows.items():
+                self.assertEqual(len(r), 10)
+                self.assertIn(load.get(path, d["classes"][r[0]]), d["classes"][r[0]], ship)
+
+    def test_missiles_follow_the_loadout(self):
+        D = {"classes": ["m1", "rack"], "ships": {"s": {"a": [1] + self.ID + [-1, 1], "a/1": [0] + self.ID + [-1, 0], "b/1": [0] + self.ID + [-1, 0]}}}
+        run = lambda g: node(f"return shHang({json.dumps(D)},'s',{json.dumps(g)}).map(r=>r.slice(0,2))")
+        self.assertEqual(run(None), [["a", "rack"], ["a/1", "m1"], ["b/1", "m1"]])
+        self.assertEqual(run({"a": "rack", "a/1": "m2", "b/1": ""}), [["a", "rack"], ["a/1", "m2"]])
+        self.assertEqual(run({"a": "other", "a/1": "m1", "b/1": "m1"}), [["b/1", "m1"]])      # another rack has places of its own
+
+    def test_a_missile_flies_to_its_target_and_the_racks_fill_again(self):
+        got = node(self.FIRE.replace("const V=", "let T=100;performance.now=()=>T*1000;const V=") + '''V.c=[0,0,0];V.obj.push({key:'M',pose:{},J:{joints:[],lo:[0,0,-1],hi:[0,0,1]},many:[1,2].map(i=>({path:'p'+i,at:I,at0:[i,0,0],joint:-1,rack:0,how:[800,.3,90],len:2}))});
+            const n=()=>V.obj[2].many.filter(m=>!m.gone).length,A=[V.loaded(),V.launch(),V.launch(),V.launch()];let boom=0;for(let i=0;i<400&&n();i++){T+=.02;V.fly(T,.02);boom=Math.max(boom,V.booms.length)}A.push(n(),boom>0,V.flying().length);for(let i=0;i<300;i++){T+=.02;V.fly(T,.02)}return [...A,n(),V.fly(T,.02)]''')
+        self.assertEqual(got, [2, True, True, False, 0, True, 0, 2, False])
+
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""
         gl = sc_csr_show_gl.SHOW_GL
