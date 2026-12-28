@@ -189,6 +189,7 @@ function slateModel(payload, ship){
     env: {cabin: inSeat && !openTop(ship), temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
           breathable: hasEnv ? !!env.breathable_atmosphere : null, body: payload.bodyTemp || null},
     net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
+    stay: live ? payload.stay || null : null,
     // left out at 0, like every zero
     crime: live && Object.keys(ast).length ? num(ast.crime_stat) || 0 : null,
     track: (d => d ? {id: d.contract_id || null, title: d.title || null, ends: num(Number(d.ends_at_unix_ms)) || null,
@@ -517,6 +518,8 @@ main{overflow-x:hidden}
 #app:not(.portrait):not(.phone) #page-msn>#msnList{grid-column:1;grid-row:1}
 #app:not(.portrait):not(.phone) #page-msn>#msnHist{grid-column:1;grid-row:2;align-self:start}
 #app:not(.portrait):not(.phone) #page-msn>#msnPinned{grid-column:2;grid-row:1/3;align-self:start}
+#app:not(.portrait):not(.phone) #page-msn.gat>#msnPinned{grid-row:1}#app:not(.portrait):not(.phone) #page-msn>#msnGather{grid-column:2;grid-row:2;min-height:0;display:flex;flex-direction:column}#msnGather[hidden]{display:none!important}
+.gatl{overflow-y:auto;scrollbar-width:none;min-height:0;flex:1}.gatr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:46px;padding:3px 0;text-align:left;border-top:1px solid #ffffff0f;color:var(--hi);font-size:15px;touch-action:manipulation}.gatr:first-child{border-top:0}.gatr i{width:22px;height:22px;border-radius:4px;background:#07090b;box-shadow:inset 0 0 0 1.5px #5a646f;display:flex;align-items:center;justify-content:center}.gatr svg{width:14px;fill:none;stroke:var(--g);stroke-width:2}.gatr span{min-width:0}.gatr b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.gatr span b{display:block}.gatr small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gatr.on b{color:var(--mute)}
 /* FEED landscape: answer in game | full notification list */
 #app:not(.portrait):not(.phone) #page-feed.on{display:grid;grid-template-columns:minmax(300px,.8fr) minmax(0,1.6fr);gap:10px}
 #app:not(.portrait):not(.phone) #page-feed>.panel:first-child{grid-column:1;align-self:start;max-height:100%;overflow:auto}
@@ -882,6 +885,7 @@ SLATE_BODY = r"""
 
   <section class="page" id="page-msn">
    <div class="panel cut" id="msnPinned"></div>
+   <div class="panel cut list" id="msnGather" hidden></div>
    <div class="panel cut list" id="msnList"></div>
    <div class="panel cut list" id="msnHist"></div>
   </section>
@@ -1810,6 +1814,10 @@ function drawLocal(s){
 /* ---- surface map: 5.0 Game.log starts tracking a place as you near it, with its position in metres from the planet centre.
    Places from every scanned log plus the live one (payload surface). z is up: lat = asin(z/r), lon = atan2(y, x). ---- */
 let SURF=null;
+/* your deaths, saved spots and the ship you left. list: {id, k: d s h, name, sys, body, xyz in m, r in km, err, t, n, last}, wait: seconds SAVE SPOT still waits,
+   saved: the spot saved just now, route: {rev, id} from CSR's page */
+var SPOTS={rev:null,list:null,wait:0,saved:null,route:null};
+function spotsTake(s){if(!s){SPOTS={rev:null,list:null,wait:0,saved:null,route:null};return}SPOTS={rev:s.rev,list:s.list||(s.rev===SPOTS.rev?SPOTS.list:null),wait:s.wait||0,saved:s.saved||null,route:s.route||null}}
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
 const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE'],city:['#eafcff','CITY'],outpost:['#5bd1e6','OUTPOST'],facility:['#8cc9d6','FACILITY'],outlaw:['#ff8a94','OUTLAW'],derelict:['#a9bcc4','DERELICT'],wreck:['#d9a066','WRECK'],other:['#7a8a96','OTHER']};
 function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
@@ -1921,7 +1929,14 @@ function progHtml(m){if(m.live&&!m.drops&&m.type!=='bounty'&&m.type!=='combat')r
  if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>GROUND KILLS SINCE ACCEPTED</span></div></div>`;
  return ''}
 function chips(m){const T=MTYPE[m.type];return `<span class="mtype">${ic(T[1],'ic sm')}${T[0]}</span>${m.diff?`<span class="mchip">${m.diff}</span>`:''}${m.rank?`<span class="mchip">${esc(m.rank)}</span>`:''}${m.rep?`<span class="mchip rep">+${m.rep} rep</span>`:''}${m.bp?'<span class="mchip bp">BLUEPRINT</span>':''}`}
-function msnRender(){
+/* what the tracked blueprints need, ticked off here or in CSR. A tick shows at once, the PC's answer comes with the next poll */
+const GAT={k:'',own:{}};
+function gatherRender(){const p=$('#msnGather'),L=MODEL.gather||[],now=Date.now();if(!p)return;for(const n in GAT.own)if(now-GAT.own[n][1]>3000)delete GAT.own[n];
+ const M=L.map(g=>[g[0],g[1],GAT.own[g[0]]?GAT.own[g[0]][0]:g[2],g[3]]),k=JSON.stringify(M);p.hidden=!M.length;$('#page-msn').classList.toggle('gat',!!M.length);if(k===GAT.k)return;GAT.k=k;const y=p.querySelector('.gatl'),t=y?y.scrollTop:0;
+ p.innerHTML=`<div class="ph">TO GATHER<span class="r">${M.filter(g=>g[2]).length} of ${M.length}</span></div><div class="gatl">${M.map(g=>`<button class="gatr ${g[2]?'on':''}" data-gat="${esc(g[0])}" aria-pressed="${!!g[2]}"><i>${g[2]?'<svg viewBox="0 0 12 12"><path d="M1.5 6.5l3 3 6-7"/></svg>':''}</i><span><b>${esc(g[0])}</b><small>${esc(g[3])}</small></span><b>${g[1]}</b></button>`).join('')}</div>`;const z=p.querySelector('.gatl');if(z)z.scrollTop=t}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gat]');if(!b)return;const n=b.dataset.gat,on=!b.classList.contains('on');GAT.own[n]=[on,Date.now()];gatherRender();
+ fetch(api('/api/telemetry/gather'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({n,on})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){delete GAT.own[n];gatherRender();toast('i-bell','tip','NOT SAVED',true)}})});
+function msnRender(){gatherRender();
  const m=PM();
  if(!m){  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
   const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">NO ACTIVE CONTRACTS</div>';
@@ -2119,9 +2134,9 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
 const CSRL={at:0,off:null,cur:null};
 function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;if(CSRL.cur&&!p.off)OFFEND=n+3000;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
 async function poll(){let wait=2000,p=null;
- try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
+ try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);if(SPOTS.list)u.searchParams.set('sp',SPOTS.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};if(p)MODEL.gather=p.gather||null;MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */

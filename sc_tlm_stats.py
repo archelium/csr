@@ -23,9 +23,10 @@ import time
 import zlib
 from datetime import datetime, timedelta
 
+import sc_servers
 import sc_telemetry as tlm
 
-SUMMARY_VERSION = 4
+SUMMARY_VERSION = 5
 SERIES_MAX = 200
 SERIES_MAX_COMBINED = 400
 
@@ -479,6 +480,7 @@ def summarize(path):
     groups = [g for g in header.get("groups") or () if isinstance(g, str)]
     acc = _Acc(groups, started)
     fly = _Flights() if {"flight", "ship"} <= set(groups) else None
+    srv = sc_servers.Stays()
     last_t = 0.0
     for t, state, events, peaks in tlm.iter_states(rows):
         if not _num(t):
@@ -486,6 +488,7 @@ def summarize(path):
         acc.step(t, state, events, peaks)
         if fly:
             fly.step(t, state, "veh" in acc.prev[2][0])
+        srv.step(t, state.get)
         last_t = t
     ended = None
     if started is not None:
@@ -493,7 +496,7 @@ def summarize(path):
     return {"file": os.path.basename(path), "channel": header.get("channel"),
             "started": header.get("started"), "ended": ended, "build": header.get("build"),
             "groups": groups, "v": SUMMARY_VERSION, "sum": acc.result(),
-            **({"flights": fly.result()} if fly else {})}
+            **({"flights": fly.result()} if fly else {}), **({"servers": srv.rows} if srv.result() else {})}
 
 
 def combine(entries):
@@ -582,10 +585,27 @@ def _skipped(path, skip):
         return True
 
 
-def _summarize_safe(path):
+def _add_servers(entry, path):
+    """A version 4 entry brought to 5. Only the servers are new, the rest of the recording isn't gone through again."""
+    _header, rows = tlm.read_recording(path)
+    srv, state = sc_servers.Stays(), {}
+    for row in rows:
+        for k in row.get("-") or ():
+            state.pop(k, None)
+        for k, v in row.items():
+            if k.startswith(sc_servers.D):
+                state[k] = v
+        if _num(row.get("t")):
+            srv.step(row["t"], state.get)
+    return dict(entry, v=5, **({"servers": srv.rows} if srv.result() else {}))
+
+
+def _summarize_safe(path, old=None):
     """Index entry for a recording, an `empty` marker when it has no rows, None when it
-    can't be read this run."""
+    can't be read this run. old: its entry from an earlier version."""
     try:
+        if old and old.get("v") == 4 and SUMMARY_VERSION == 5:
+            return dict(old, v=5) if old.get("empty") else _add_servers(old, path)
         entry = summarize(path)
         if entry is not None:
             return entry
@@ -615,7 +635,7 @@ def refresh_index(root, skip=frozenset()):
             name = os.path.basename(path)
             if _current(idx, name):
                 continue
-            entry = _summarize_safe(path)
+            entry = _summarize_safe(path, idx.get(name))
             if entry is not None:
                 idx[name] = entry
                 changed = True
@@ -638,7 +658,7 @@ def _delete_indexed(idx, path):
     name = os.path.basename(path)
     changed = False
     if not _current(idx, name):
-        entry = _summarize_safe(path)
+        entry = _summarize_safe(path, idx.get(name))
         if entry is None:
             return False, False
         idx[name] = entry

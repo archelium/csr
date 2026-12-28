@@ -142,13 +142,29 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
-### Changed
-- **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
-- **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
-
-## [Unreleased]
-
 ### Added
+- **Mark blueprints as owned.** For the ones from before your logs. **I Have It** on a blueprint, **Mark Owned** for many at once in a
+  collection. Your next step, paths, pools and counts use them. Click again to undo. What the logs show can't be changed.
+- **Import a list of blueprints.** **Blueprints > Import List** takes names, one per line, pasted or as a text file. You see what is new
+  and what wasn't found before anything is added.
+- Marks are kept per account and come along with the archive download and **Transfer**.
+- **Stability > Servers.** Every server you were on for five minutes or more: FPS over time, average and lowest, how long it was slow, ping and
+  your own FPS. Averages per region on top. Counted from recordings with **Game Telemetry Debug Info** on, older ones included.
+- **This Server** in Kestrel's PERFORMANCE popup: average and lowest server FPS since you joined, how long it was slow, and
+  whether the graphics card or the processor holds you back.
+- **Places > Yours.** Every death your logs know about since April 2025, kept for good. Logs that are still there are read once more for it.
+  Each says how exact it is: Exact, Place, Region, Body, Space, Last Known or Unknown.
+- **New deaths get the exact spot** when CSR knows your position. So does the ship you leave on the ground.
+- **SAVE SPOT** in Kestrel. Saves where you are. Without a position it waits for `/showlocation`. Rename and remove them in **Places > Yours**.
+- **Your Spots** on Kestrel's surface map and beside your ship, nearest first. Tap one for the way to it. **≈** and a dashed circle mean a region.
+- **Set as Route on Kestrel** for deaths, saved spots and your ship.
+- **Places > Service.** Where to repair, refuel, get treated, refine, trade, buy and rent, from the game files. Pick one and the nearest
+  places come first. A place's own services are on its card.
+- **FUEL, MEDICAL, REFINERY and TRADE** keys on Kestrel while you fly: the nearest places with jump time and fuel. When a tank runs low,
+  FUEL turns amber and its list opens by itself.
+- **Recipe** on every blueprint: materials, amounts, parts and craft time, from the game files.
+- **To Gather** on What's Next and on Kestrel's MSN page: everything your tracked blueprints need, added up. Tick off what you have on either
+  one. A tick opens again when you track something that needs more of it.
 - **Mining keys on Kestrel (beta).** In mining mode the deck shows LASER, BEAM, MOD 1 to 3 and JETTISON under a cover. The usual keys
   are back when you leave the mode.
 - **Salvage keys on Kestrel (beta).** Left, right and all heads, MODULE, NARROW, WIDE, FRACTURE and DISINTEGRATE.
@@ -159,9 +175,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - A tap that lands while the keys change is ignored.
 
 ### Changed
+- **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
+- **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
+- **Blueprints you own can be tracked too,** for their materials.
+- **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
 - MINING and SALVAGE are keys of their own. DOORS and LOCKS share one.
 
 ### Fixed
+- **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
 - MINING and SALVAGE were cut off on their key.
 - The last line under FLIGHT was cut off on the Xeneon Edge.
 
