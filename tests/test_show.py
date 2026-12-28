@@ -188,6 +188,13 @@ class Page(unittest.TestCase):
         clips = json.dumps([{"kind": k} for k in ("gear", "weapon", "wings", "weapon")])
         self.assertEqual(node(f"return [shRest({clips},{{2:1}},true),shRest({clips},{{2:1}},false),shRest(undefined,undefined,true)]"), [{"1": 1, "2": 1, "3": 1}, {"2": 1}, {}])
 
+    def test_hovers_until_the_gear_is_out(self):
+        import re
+        import sc_csr_show_gl
+        air = re.search(r"^(air\(\)\{.*\})\s*$", sc_csr_show_gl.SHOW_GL, re.M)[1]
+        js = "const V={" + air + "},at=(clips,pose)=>{V.obj=[{J:{clips},pose}];return V.air()},G={kind:'gear'},D={kind:'door'};"
+        self.assertEqual(node(js + "return [at([D,G],{}),at([D,G],{1:1}),at([D,G],{1:.5}),at([D,G],{0:1}),at([D],{}),at(null,{})]"), [1, 0, .5, 1, 0, 0])
+
     def test_too_slow(self):
         """the first frame prepares the materials and doesn't count, neither does a single stall"""
         run = "[[0,900,916,932,948,964],[0,900,1300,1700,2100,2500],[0,16,32,832,848,864,880],[0,900,1300,1700]].map(t=>shLag(t))"

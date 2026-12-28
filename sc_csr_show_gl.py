@@ -13,7 +13,7 @@ It draws only when something moves. Then it averages STILL more frames with a mo
 
 SHOW_GL = r"""
 const Show3D=(()=>{
-const STILL=24,VIEW=[-.80,.44,-.72],KEY=[-.62,.72,-.12],KEYC=[4.05,3.92,3.74],RIM=[-.31,.31,.90],RIMC=[1.8,2.07,2.7];
+const STILL=24,HOVER=.1,VIEW=[-.80,.44,-.72],KEY=[-.62,.72,-.12],KEYC=[4.05,3.92,3.74],RIM=[-.31,.31,.90],RIMC=[1.8,2.07,2.7];
 const M4={id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
 persp(f,a,n,z){const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0])},ortho(w,h,n,f){return new Float32Array([1/w,0,0,0,0,1/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1])},
 look(e,t,u=[0,1,0]){const z=nrm(sub(e,t)),x=nrm(crs(u,z)),y=crs(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])},
@@ -140,6 +140,8 @@ tick(){this.raf=0;if(this.gone||this.dead||!this.obj.length)return;const O=this.
   if(this.goal)for(const i in this.goal){const a=O.pose[i]||0,b=this.goal[i];if(a===b)delete this.goal[i];else{O.pose[i]=Math.abs(b-a)<dt?b:a+Math.sign(b-a)*dt;go=true}}if(go){this.pose(O);this.still=0}
   if(this.spin){const s=this.spin;s.x*=.9;s.y*=.9;if(Math.abs(s.x)+Math.abs(s.y)<.0004)this.spin=null;else{this.turn(s.x,s.y);go=true}}
   this.frame(this.still);if(!this.still&&this.onmove)this.onmove();this.still++;if(go||this.still<STILL)this.raf=requestAnimationFrame(()=>this.tick());else this.last=0}
+/* how much it flies: 1 with the gear in, 0 on its gear. Without a gear it stands */
+air(){const O=this.obj[0],g=(O.J.clips||[]).map((c,i)=>[c,i]).filter(([c])=>c.kind==='gear');return g.length?1-Math.min(1,Math.max(0,...g.map(([,i])=>O.pose[i]||0))):0}
 turn(x,y){this.v.yaw-=x;this.v.pitch=Math.max(-1.45,Math.min(1.45,this.v.pitch+y));this.still=0}
 cube(n,mips){const g=this.g,t=g.createTexture();g.bindTexture(g.TEXTURE_CUBE_MAP,t);g.texStorage2D(g.TEXTURE_CUBE_MAP,mips,g.RGBA16F,n,n);g.texParameteri(g.TEXTURE_CUBE_MAP,g.TEXTURE_MIN_FILTER,mips>1?g.LINEAR_MIPMAP_LINEAR:g.LINEAR);return t}
 envmap(){if(this.sp)return;const g=this.g,fb=this.fbE=g.createFramebuffer();g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.disable(g.CULL_FACE);this.raw=this.cube(256,9);this.sp=this.cube(256,7);this.ir=this.cube(16,1);g.bindVertexArray(this.vao0);g.bindFramebuffer(g.FRAMEBUFFER,fb);
@@ -178,7 +180,7 @@ frame(i){const g=this.g,cv=this.cv,k=Math.min(devicePixelRatio||1,2),w=Math.max(
   const kd=nrm(KEY),tu=nrm(crs([1,0,0],kd)),tv=crs(kd,tu),r=Math.sqrt((i+.5)/STILL)*.05,a=i*2.4;this.Ln=i?nrm(kd.map((x,q)=>x+tu[q]*r*Math.cos(a)+tv[q]*r*Math.sin(a))):kd;
   const N=2048;if(!this.shT){this.shT=g.createTexture();g.bindTexture(g.TEXTURE_2D,this.shT);g.texImage2D(g.TEXTURE_2D,0,g.DEPTH_COMPONENT24,N,N,0,g.DEPTH_COMPONENT,g.UNSIGNED_INT,null);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_COMPARE_MODE,g.COMPARE_REF_TO_TEXTURE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR);this.shF=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,this.shF);g.framebufferTexture2D(g.FRAMEBUFFER,g.DEPTH_ATTACHMENT,g.TEXTURE_2D,this.shT,0)}
   const Q=this.dg*.56;this.lvp=M4.mul(M4.ortho(Q,Q,.1,Q*6),M4.look(this.c.map((x,q)=>x+this.Ln[q]*Q*3),this.c));g.bindFramebuffer(g.FRAMEBUFFER,this.shF);g.viewport(0,0,N,N);g.enable(g.DEPTH_TEST);g.depthMask(true);g.disable(g.BLEND);g.clear(g.DEPTH_BUFFER_BIT);g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1.5,2);this.draw(this.lvp,s.eye,true);g.disable(g.POLYGON_OFFSET_FILL);
-  const y0=s.low-this.dg*.004,up=Math.min(1,Math.max(0,(s.eye[1]-y0)/R*6-.4)),mir=up>0&&!this.plain;
+  const y0=s.low-this.dg*(.004+HOVER*this.air()),up=Math.min(1,Math.max(0,(s.eye[1]-y0)/R*6-.4)),mir=up>0&&!this.plain;
   if(mir){const f2=f+this.dg,pm=pj.slice(),Rf=new Float32Array([1,0,0,0,0,-1,0,0,0,0,1,0,0,2*y0,0,1]);pm[10]=(f2+n)/(n-f2);pm[14]=2*f2*n/(n-f2);g.bindFramebuffer(g.FRAMEBUFFER,this.mf);g.viewport(0,0,Math.max(1,w>>1),Math.max(1,h>>1));g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);this.draw(M4.mul(M4.mul(pm,s.M),Rf),[s.eye[0],2*y0-s.eye[1],s.eye[2]],false,true)}
   g.bindFramebuffer(g.FRAMEBUFFER,this.ms);g.viewport(0,0,w,h);g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);
   // the ground: only what the ship does to it, its shadow and its reflection, gone before the picture ends
