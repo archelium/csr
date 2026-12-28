@@ -63,6 +63,10 @@ class Ship(unittest.TestCase):
     def test_rack_types_stay_apart(self):
         self.assertEqual(node("""const bad=[]; for(const c in D.ships) for(const s of loSlots(D,ship(c))) if(s.kind==='missile'&&!s.shut) for(const r of loChoices(D,s)) if(r.c!==s.stock&&!s.t.split('|').includes(r.x.t||'')) bad.push([c,s.id,r.c]); return bad.slice(0,5);"""), [])
 
+    def test_slot_names(self):
+        self.assertEqual(node("return ['hardpoint_shieldgenerator_frontleft','hardpoint_turret_backtopright/hardpoint_class_2','hardpoint_gun_left_wing','hardpoint_remoteturret_rear/turret_left','hardpoint_shield_generator_l','hardpoint_Generator02','hardpoint_quantumdrive'].map(loLabel);"),
+                         ["Front Left", "Turret Back Top Right", "Left Wing", "Remote Turret Rear, Turret Left", "Left", "02", ""])
+
     def test_all_alike(self):
         self.assertEqual(node(f"const S=loSlots(D,ship('aegs_gladius')); return loAlike(S,S.find(s=>s.id==='{NOSE}')).length;"), 3)
 
