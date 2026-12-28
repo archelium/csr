@@ -344,6 +344,28 @@ class Keeping(unittest.TestCase):
         g.run(sc_myspots.WAIT_S + 2)
         self.assertFalse(g.keeper.waiting())
 
+    def test_the_clipboard_is_read_only_while_it_waits(self):
+        g, n, heard, text = self.g, [1], [], ["my secret"]
+        g.read = False
+        g.run(3)
+        look = mock.Mock(side_effect=lambda: text[0])
+        clip = sc_where.Clip(g.keeper.waiting, lambda pos, t: heard.append(pos), number=lambda: n[0], text=look, front=lambda: True, now=lambda: g.t)
+
+        def copy(what):
+            clip.step()
+            n[0], text[0] = n[0] + 1, what
+            clip.step()
+        copy("my secret")
+        self.assertEqual((look.call_count, heard), (0, []))
+        g.keeper.press()
+        copy("my secret")
+        self.assertEqual((look.call_count, heard), (1, []))
+        copy("Coordinates: x:12850457093.0 y:0.0 z:0.0")
+        self.assertEqual(len(heard), 1)
+        g.run(sc_myspots.WAIT_S + 2)
+        copy("Coordinates: x:12850457093.0 y:0.0 z:0.0")
+        self.assertEqual((look.call_count, len(heard)), (2, 1))
+
     def test_save_spot_refuses(self):
         self.g.log["server"] = {}
         self.assertEqual(self.g.keeper.press()["status"], "NO_SERVER")

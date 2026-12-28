@@ -28,7 +28,7 @@ has no account, login, server, database, analytics, or telemetry.
   in `csr_planet_turns.json`, not the position itself.
 - **Where you died, the spots you save and where you left your ship.** From your logs, and from your position when CSR has it. Kept in
   `csr_archive.json` and `csr_spots.json`, also after the game deletes a log.
-- **Your clipboard,** only with "Position From /showlocation" on, or for up to 90 seconds after you press SAVE SPOT in Kestrel. CSR reads it when something is copied while the game is
+- **Your clipboard,** only with "Position From /showlocation" on, or after you press SAVE SPOT in Kestrel, until the spot is saved or 90 seconds are over. CSR reads it when something is copied while the game is
   in front, and only uses the line `/showlocation` puts there. Other text is dropped at once.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
   what you typed. It isn't kept.

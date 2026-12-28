@@ -160,6 +160,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Set as Route on Kestrel** for deaths, saved spots and your ship.
 
 ### Changed
+- **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
+- **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
 
 ### Fixed
