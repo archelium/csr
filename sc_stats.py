@@ -60,6 +60,7 @@ import sc_csr_placedata
 import sc_csr_places
 import sc_csr_pages2
 import sc_csr_steel
+import sc_mining
 import sc_plan
 import sc_qr
 import sc_keys
@@ -899,7 +900,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/refinery"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -907,7 +908,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
-                                   else _PIPS.do(body) if parts.path.endswith("/pips") else slate_action(body)))
+                                   else _PIPS.do(body) if parts.path.endswith("/pips")
+                                   else refinery_press(body) if parts.path.endswith("/refinery") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1230,6 +1232,20 @@ def start_name_reader(live):
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
 
 
+# refinery orders and what is mined where you are, see sc_mining
+_REFINERY = sc_mining.Refinery(lambda: os.path.join(app_dir(), sc_mining.FILE))
+
+
+def _refinery_key(log):
+    now, me = tlm_channel_now(None), (log or {}).get("me")
+    return sc_csr_data.rep_key(CHANNEL_ALIAS.get(now[0], now[0]) if now else "LIVE", me) if me else None
+
+
+def refinery_press(body=None):
+    """An order typed in on Kestrel, or a finished one cleared."""
+    return _REFINERY.act(_refinery_key(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])), body)
+
+
 _AFK = None                 # sc_afk.Keeper once CSR serves
 
 
@@ -1307,6 +1323,11 @@ def live_payload(live, sv=None):
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
+    try:
+        data["mining"] = sc_mining.live(_REFINERY, _refinery_key(data["log"]), data.get("snapshot"), data["log"])
+    except Exception:
+        data["mining"] = None
+    (data["log"] or {}).pop("refined", None)
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -11090,6 +11111,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/refinery":
+                self._send(200, json.dumps(refinery_press(_read_action_body(self))))
             elif p == "/api/telemetry/pips":
                 self._send(200, json.dumps(_PIPS.do(_read_action_body(self))))
             elif p == "/api/telemetry/action":

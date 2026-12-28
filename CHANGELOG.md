@@ -142,6 +142,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Added
+- **ORES on Kestrel,** in a ship that mines. Opens when you switch to mining. Lists the ores where you are with the number
+  the ship's scanner shows for one rock. Nyx I has its own numbers. 76 places, from the game files.
+- **NUMBER** names the rock. Type what the scanner says: 4,196 on Nyx I is 2 rocks of Tin.
+- **REFINERY on Kestrel.** Type in a refinery order, station and time left, and it counts down to **READY**. Shows in a mining ship,
+  at a station with a refinery and while an order runs. READY also stands in the top bar. The game's own message counts too.
+- Both have their own card on the phone, right under the ship.
+
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.

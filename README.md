@@ -266,6 +266,8 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   Seated: speed, fuel, G, IFCS and power, guns, countermeasures, warnings, shields and
   hull (SC 5.0). On foot and EVA: vitals, injuries, suit, loadout, last ship. Contracts,
   HUD notices, where you are and ships destroyed nearby come from Game.log.
+  In a mining ship **ORES** lists what is mined where you are and what the scanner shows for it. **REFINERY** counts down the
+  orders you type in.
   **Keys send to the game** once **Game Telemetry Actions** is on in Options > Comms,
   FOIP, VR & Head Tracking: gear, doors, locks, lights, wings, NAV/SCM, quantum, ping,
   hail, ATC, power, IFCS, set mode. On foot: mobiGlas, starmap, helmet, flashlight,

@@ -38,7 +38,7 @@ HEALTH_S = 90                     # how long the new version gets to answer
 SELFTEST_S = 90
 PROMPT_S = 600
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-BACKUP_FILES = ("csr_archive.json", "csr_config.json", "csr_prefs.json")
+BACKUP_FILES = ("csr_archive.json", "csr_config.json", "csr_prefs.json", "csr_refinery.json")
 MODES = ("ask", "auto", "off")
 RUNNING = ("download", "verify", "prompt", "install", "restart")
 

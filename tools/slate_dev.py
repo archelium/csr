@@ -30,6 +30,7 @@ import sc_assets  # noqa: E402
 import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
 import sc_livelog  # noqa: E402
+import sc_mining  # noqa: E402
 import sc_off  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_stats  # noqa: E402
@@ -187,6 +188,7 @@ def main():
     keeper = sc_off.Keeper(clock=moment)
 
     held = {"name": a.frame}
+    refinery = sc_mining.Refinery(lambda: None)
     afk = {"on": False, "away": 0, "after": 300, "n": 0, "err": "", "ago": None}
 
     pcfg = {"power_keys": a.pips != "off"}
@@ -237,6 +239,7 @@ def main():
                 data["seatShip"] = sc_stats._slate_seat_ship(data.get("snapshot"), data["log"].get("channels"))
                 data["afk"] = afk
                 data["pips"] = pips.state(data.get("snapshot"))
+                data["mining"] = sc_mining.live(refinery, "dev", data.get("snapshot"), data["log"])
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
                 if a.state_file:
@@ -291,6 +294,12 @@ def main():
                 n = int(self.headers.get("Content-Length") or 0)
                 afk["on"] = bool(json.loads(self.rfile.read(min(n, 1024)) or b"{}").get("on"))
                 self._send(200, json.dumps({"ok": True, "afk": afk}))
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/refinery":    # kept in memory
+                n = int(self.headers.get("Content-Length") or 0)
+                r = dict(refinery.act("dev", json.loads(self.rfile.read(min(n, 1024)) or b"{}")), ok=True)
+                print("refinery", r["status"], flush=True)
+                self._send(200, json.dumps(r))
                 return
             if urllib.parse.urlsplit(self.path).path == "/api/telemetry/pips":    # a sender that presses nothing
                 n = int(self.headers.get("Content-Length") or 0)
