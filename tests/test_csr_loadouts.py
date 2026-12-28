@@ -187,5 +187,30 @@ class Versions(unittest.TestCase):
         self.assertTrue(node(self.OLD + "delete O.ships['aegs_gladius']; return loVersion(D,O,ship('aegs_gladius')).ship"))
 
 
+@unittest.skipUnless(NODE, "needs node")
+class Hangar(unittest.TestCase):
+    """What stands around the ship, the table to choose from, the value cards."""
+
+    def test_every_slot_has_one_tag(self):
+        self.assertEqual(node("""const bad=[]; let most=0; for(const c in D.ships){ const S=loSlots(D,ship(c)), T=loTags(S), A=T.flatMap(t=>[...t.S,...t.m]).map(s=>s.id); if(A.length!==S.length||new Set(A).size!==new Set(S.map(s=>s.id)).size) bad.push(c); const [l,r]=loSides(T); if(l.length+r.length!==T.length) bad.push(c); most=Math.max(most,T.length); } return [bad,most<60];"""), [[], True])
+
+    def test_missiles_stand_with_their_rack(self):
+        self.assertEqual(node(f"""const t=loTags(loSlots(D,ship('aegs_gladius'))).find(q=>q.s.id==='{RACK}'); return [t.S.length,t.m.map(s=>s.kind)];"""), [1, ["missile"]])
+
+    def test_a_changed_gun_leaves_its_group(self):
+        a, b = node("""const L=ship('aegs_idris_p'), T=loTags(loSlots(D,L)).filter(t=>t.s.kind==='gun'), g=T.find(t=>t.S.length>1&&!t.s.shut), M=loPut(D,L,[g.S[0]],''), U=loTags(loSlots(D,M)).filter(t=>t.s.kind==='gun'); return [T.length,U.length];""")
+        self.assertEqual(b, a + 1)
+
+    def test_the_table_and_the_cards(self):
+        got = node("""const bad=[]; for(const s of loSlots(D,ship('orig_m80'))) for(const c of loCols(s.kind)) if(typeof c[0]!=='string'||typeof c[1]!=='function') bad.push(s.kind);
+          const R=loStats(D,ship('orig_m80')), C=loCards(R,'quantum'); return [bad,C[0][0],loCards(R)[0][0],C.reduce((a,c)=>a+c[1].length,0)===R.length,C.some(c=>c[0]==='Mass')];""")
+        self.assertEqual(got, [[], "Quantum Travel", "Firepower", True, False])
+
+    def test_news_of_another_version(self):
+        got = node("""const g=D.of['behr_lasercannon_s5'][0], E={...D,specs:[...D.specs,{...D.specs[g],dmg:{e:700}}]}; E.spec=c=>c==='behr_lasercannon_s5'?E.specs[E.specs.length-1]:D.spec(c);
+          const L=ship('orig_m80',{'hardpoint_weapon_frontleft/hardpoint_class_2':{c:'behr_lasercannon_s5'}}); return [loNews(loVersion(D,D,L),c=>c),loNews(loVersion(D,E,L),c=>c).map(r=>[r[0],r[1],r[3]])];""")
+        self.assertEqual(got, [[], [["behr_lasercannon_s5", "Damage", "700"]]])
+
+
 if __name__ == "__main__":
     unittest.main()

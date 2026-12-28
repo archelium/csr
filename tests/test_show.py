@@ -35,6 +35,24 @@ class Answers(unittest.TestCase):
         sc_show._STORE = None
         self.dir.cleanup()
 
+    def test_paints_are_known_without_3d(self):
+        got = json.loads(sc_show.answer("/api/3d?k=paints&c=aegs_gladius_dunlevy", on=lambda: False)[1])
+        self.assertEqual(got, {"base": "aegs_gladius", "look": "Paint_D", "paints": [["Paint_D", "Gladius Dunlevy"]]})
+        self.assertEqual(json.loads(sc_show.answer("/api/3d?k=paints&c=nothing")[1]), {})
+        self.assertEqual(sc_show.paint_tags("aegs_gladius"), ["Default", "Paint_D"])
+        self.assertIsNone(sc_show.paint_tags("nothing"))
+
+    def test_a_picture_of_a_paint(self):
+        self.assertIsNone(sc_show.paint_picture("aegs_gladius~Paint_D", "480"))      # none made yet
+        self.s.m = dict(M, items=dict(M["items"], **{"paint-480": {"aegs_gladius~paint_d": 2}}))
+        self.assertEqual(sc_show.paint_picture("aegs_gladius_dunlevy~Paint_D", "480"), b"TX")      # an edition shares its base ship's
+        for key, size in (("aegs_gladius~Paint_D", "999"), ("aegs_gladius", "480"), ("~", "480"), (None, "480"), ("aegs_gladius~../x", "480")):
+            self.assertIsNone(sc_show.paint_picture(key, size))
+        self.s._range = lambda *a: (_ for _ in ()).throw(sc_assets.Offline())
+        self.s.enabled = lambda: False
+        os.remove(self.s.path(2))
+        self.assertIsNone(sc_show.paint_picture("aegs_gladius~Paint_D", "480"))      # the page shows the ship's own then
+
     def info(self, c, **k):
         return json.loads(sc_show.answer("/api/3d?k=info&c=" + c, **k)[1])
 

@@ -132,5 +132,24 @@ class Stranger(unittest.TestCase):
 CRC_OF_WORDS = 2758828954
 OLD = "CSR1-CuCMRKsGZxFwVkjPSUzJLC2GJnI_UDAoeJTmAY3AluANjU0szCyMjFASvjvEiHinHFA6cC9KrYQSqfm5qSVFmcmwnIHpGmPUzAKKXUQ6IjslACMN1Vys6TQ-Mw-Y45Ria2sB"
 
+
+class Api(unittest.TestCase):
+    def test_a_code_there_and_back(self):
+        import sc_stats
+        L = {"id": "abcdef12", "name": "Mine", "kind": "ship", "of": "orig_m80", "game": "5.0.205-LIVE.1", "changed": 1, "items": {"hardpoint_weapon_frontleft/hardpoint_class_2": {"c": "behr_lasercannon_s5"}}, "look": {"paint": "Paint_M80_teal_black_green"}}
+        r = sc_stats.loadouts_act({"do": "code", "loadout": L})
+        got = sc_stats.loadouts_act({"do": "read", "text": r["code"]})
+        self.assertTrue(got["ok"])
+        self.assertEqual([got["loadout"][k] for k in ("of", "items", "look", "game")], [L[k] for k in ("of", "items", "look", "game")])
+        self.assertEqual(got["out"], [])
+
+    def test_bad_questions(self):
+        import sc_stats
+        for b in ({"do": "read"}, {"do": "read", "text": 5}, {"do": "read", "text": "CSR1-AAAA"}, {"do": "code"}, {"do": "code", "loadout": {"id": 1}}, [], None, "x"):
+            r = sc_stats.loadouts_act(b)
+            self.assertFalse(r["ok"])
+            self.assertTrue(r["error"])
+
+
 if __name__ == "__main__":
     unittest.main()

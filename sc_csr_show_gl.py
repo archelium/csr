@@ -137,7 +137,7 @@ wake(){this.still=0;if(!this.raf&&!this.gone)this.raf=requestAnimationFrame(()=>
 tick(){this.raf=0;if(this.gone||this.dead||!this.obj.length)return;const O=this.obj[0],now=performance.now(),dt=Math.min(.05,(now-(this.last||now))/1000);this.last=now;let go=false;
   if(this.goal)for(const i in this.goal){const a=O.pose[i]||0,b=this.goal[i];if(a===b)delete this.goal[i];else{O.pose[i]=Math.abs(b-a)<dt?b:a+Math.sign(b-a)*dt;go=true}}if(go){this.pose(O);this.still=0}
   if(this.spin){const s=this.spin;s.x*=.9;s.y*=.9;if(Math.abs(s.x)+Math.abs(s.y)<.0004)this.spin=null;else{this.turn(s.x,s.y);go=true}}
-  this.frame(this.still);this.still++;if(go||this.still<STILL)this.raf=requestAnimationFrame(()=>this.tick());else this.last=0}
+  this.frame(this.still);if(!this.still&&this.onmove)this.onmove();this.still++;if(go||this.still<STILL)this.raf=requestAnimationFrame(()=>this.tick());else this.last=0}
 turn(x,y){this.v.yaw-=x;this.v.pitch=Math.max(-1.45,Math.min(1.45,this.v.pitch+y));this.still=0}
 cube(n,mips){const g=this.g,t=g.createTexture();g.bindTexture(g.TEXTURE_CUBE_MAP,t);g.texStorage2D(g.TEXTURE_CUBE_MAP,mips,g.RGBA16F,n,n);g.texParameteri(g.TEXTURE_CUBE_MAP,g.TEXTURE_MIN_FILTER,mips>1?g.LINEAR_MIPMAP_LINEAR:g.LINEAR);return t}
 envmap(){if(this.sp)return;const g=this.g,fb=this.fbE=g.createFramebuffer();g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.disable(g.CULL_FACE);this.raw=this.cube(256,9);this.sp=this.cube(256,7);this.ir=this.cube(16,1);g.bindVertexArray(this.vao0);g.bindFramebuffer(g.FRAMEBUFFER,fb);
