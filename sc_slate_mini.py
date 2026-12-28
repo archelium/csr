@@ -88,8 +88,8 @@ const SIDE = 'A', SIDE_ROW = 29, SIDE_HEAD = 26;
    A block without rows is left out */
 function sidePlan(v, s) {
   const N = s.n, H = SIDE_HEAD, now = [], places = [], sys = [];
-  const squad = !s.foot && !s.sq ? [['squad', 5, 5, 4, 0]] : [];
-  if (s.combat) now.push(...squad, ['guns', 1, 3, H, 1], ['cm', 1, 1, H + 1, 2]);
+  /* the squad isn't in it: on foot its rows stand over the list, in a seat its tiles under the map */
+  if (s.combat) now.push(['guns', 1, 5, H, 1], ['cm', 1, 1, H + 1, 2]);
   else if (s.foot) {
     if (v === 'A' && !s.sq && !s.small) now.push(['suit', 2, 2, 0, 4]);
     now.push(['ship', 1, 1, 0, 0]);
@@ -97,11 +97,11 @@ function sidePlan(v, s) {
     if (s.map === 'site') now.push(['doors', 2, 6, H, 2]);
     else now.push(['near', 1, 5, H, 2]);
     if (s.map !== 'site' && !s.small && v === 'A') now.push(['save', 1, 1, 18, 3]);
-  } else now.push(...squad, ...(N.route ? [['route', 1, 5, H, 1]] : [['near', 1, 5, H, 1]]));
+  } else now.push(...(N.route ? [['route', 1, 5, H, 1]] : [['near', 1, 5, H, 1]]));
   places.push(['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['spots', 1, 4, H, 3], ['near', 2, 9, H, 2]]), ['save', 1, 1, 18, 4]);
   sys.push(['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['jump', 2, 9, H, 2], ['planets', 2, 8, H, 2], ['spots', 1, 3, H, 3]]), ['where', 2, 2, H, 9], ['stops', 3, 3, H, 9]);
   const far = s.map === 'surf' ? places : s.map === 'sys' || s.map === 'loc' ? sys : null;
-  let L = v === 'B' ? [['tabs', 1, 1, 9, 0], ...(s.tab === 'places' && !s.combat ? (s.map === 'sys' || s.map === 'loc' ? sys : places) : now)] : s.combat || s.small || !far ? now : [...squad, ...far];
+  let L = v === 'B' ? [['tabs', 1, 1, 9, 0], ...(s.tab === 'places' && !s.combat ? (s.map === 'sys' || s.map === 'loc' ? sys : places) : now)] : s.combat || s.small || !far ? now : far;
   if (s.small) L = L.filter(b => b[0] !== 'tabs');
   if (!s.combat) L = [['clear', 1, 1, 9, 1], ...L];
   return L.filter(b => N[b[0]] > 0);
@@ -144,7 +144,7 @@ MINI_CSS = r"""
 #nmo{display:none;position:absolute;right:14px;bottom:7px;width:var(--rc);height:26px;z-index:8;border-radius:5px;background:var(--cap);box-shadow:var(--caps);color:var(--t2);place-items:center}.kb.nmo #nmo{display:grid}.kb.nmo #nls{bottom:38px;-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}.k2.kb #nmo{left:14px;right:14px;width:auto}
 #nls #ml{flex:none}
 /* the list: rows of 29, headings of 26 */
-.sd h4{margin:5px 0 3px!important}.sd p,.sd p.t{height:29px}.sd p .ic{width:16px;height:16px;color:var(--lb);flex:none}.sd p b{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}.sd .mt{width:20px;height:20px;flex:none}.sd .mt .ic{width:13px!important;height:13px!important;color:inherit!important}.sd p b.x{color:var(--lb);font-weight:600}.sd .sqln{display:flex;align-items:center;gap:9px;height:29px;cursor:pointer}.sd .sqln .bar::before{display:none}.sd .sqln span{flex:1;font-weight:700}.sd .sqln .nr{width:22px;height:22px;font-size:13px;flex:none}.sd .sqln .bar{flex:1;height:10px}.sd .sqln b{display:flex;align-items:center;gap:6px;min-width:62px;justify-content:flex-end}.sd .sqln .arw{width:12px;height:12px;fill:var(--t2)}.sd p.foc{background:#1b2128;box-shadow:-6px 0 0 #1b2128,6px 0 0 #1b2128}
+.sd h4{margin:5px 0 3px!important}.sd p,.sd p.t{height:29px}.sd p .ic{width:16px;height:16px;color:var(--lb);flex:none}.sd p b{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}.sd .mt{width:20px;height:20px;flex:none}.sd .mt .ic{width:13px!important;height:13px!important;color:inherit!important}.sd p b.x{color:var(--lb);font-weight:600}.sd p.foc{background:#1b2128;box-shadow:-6px 0 0 #1b2128,6px 0 0 #1b2128}
 .sd .mb{display:flex;gap:5px;height:29px}.sd .mb button{flex:1;height:26px;border-radius:4px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--t2);background:var(--cap);box-shadow:var(--caps)}.sd .svr{height:44px;margin:0 0 6px}.sd .svr button{height:44px}.sd .cm2{height:30px}.sd>.key{display:flex;width:100%;height:32px;margin-bottom:6px}.sd #msv{height:36px!important;margin-top:9px}.sd .r3 b{width:44px;text-align:right}.sd .r3.hd{height:21px;font-size:11.5px;color:var(--lb)}.sd .r3.hd b{color:var(--lb);font-weight:600}.sd .r3.hd span{letter-spacing:.1em;font-weight:600}
 .sd .tb{display:grid;grid-template-columns:1fr 1fr;gap:5px;height:38px}.sd .tb button{height:32px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps)}.sd .tb .on{background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb);color:#0b0d10}
 .kb.nohz #ovr>#hz{display:none}#nls .ls{position:static;width:auto;max-height:none!important;overflow:visible!important}#nls .sel{padding:9px 12px 11px;margin-bottom:8px}#nls .svr button{font-size:9px;letter-spacing:0}#nls #msv{height:38px;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);margin-top:9px}#msv .ic{width:17px;height:17px}#msv.w{background:linear-gradient(180deg,#ffd08a,#ffb347 45%,#d98a1e)!important;color:#0b0d10!important;letter-spacing:0!important;line-height:13px}#msv.g{background:linear-gradient(180deg,#a6f5c8,#4fe08f 45%,#2fae69)!important;color:#0b0d10!important}
@@ -273,7 +273,6 @@ function mbBlocks(small){const q=SQ(),W=SQW(),mr=small?S.foot?mr3():A.hd||0:0,P=
  near:[places.length,n=>{const k=routeKey(),ms=places.filter(x=>S.pin[x[0]]),L=ms.slice(0,2).concat(places.filter(x=>!ms.includes(x))).slice(0,n);return H4('x-pin','NEAREST')+L.map(x=>mbRow(mbArr(x[2]-mr)+(S.pin[x[0]]?`<i class="mn">${S.pin[x[0]]}</i>`:''),x[0],kmT(x[1]),{a:'to:'+encodeURIComponent(x[0]),c:(small?k===x[0]:S.sel&&S.sel.n===x[0])?'on':''})).join('')}],
  spots:[here?spots.length:(SPOTS.list||[]).filter(x=>x.sys===mapView&&x.k!=='h').length,n=>here?H4('','YOUR SPOTS',spots.length)+spots.slice(0,n).map(x=>mbRow(spotIc(x[3][5].k),x[3][0],(x[3][5].r?'\u2248 ':'')+kmT(x[1]),{a:'to:'+encodeURIComponent(x[0])})).join(''):spotAway(mapView,n)],
  save:[MODEL.live&&SPOTS.list&&S.life==='ok'?1:0,()=>`<button id="msv" class="${ss==='wait'?'w':ss==='ok'?'g':''}" data-a="save">${ss==='wait'?'<span>TYPE<br>/showlocation</span>':spotIc('s')+(ss==='ok'?'SAVED':'SAVE SPOT')}</button>`],
- squad:[q&&!S.foot?q.members.length:0,n=>{const L=sqSort(sqM(q)),m=L.length>n?n-1:n;return L.slice(0,m).map(x=>{const a=sqAt(x.way);return`<div class="t sqln" data-a="${x.down&&x.way?'sq:go:m':'sq:see:'}${x.n}"><i class="nr ${sqC(x)}">${x.n}</i>${x.dn?`<span class="r">${x.down?'DOWN':'DEAD'}</span>`:sqBar(x)||'<span></span>'}<b>${a.a}${a.t}</b></div>`}).join('')+(L.length>m?`<p class="t" data-a="sq:open"><span class="d">${L.length-m} more</span></p>`:'')}],
  guns:[guns.length||1,n=>H4('i-weapon','WEAPONS')+(guns.slice(0,n).map(([k,v])=>mbRow('',k,!v[2]?'NO POWER':k2M()==='NAV'?'NAV MODE':v[1]+'/'+v[0],{b:v[2]?'':'r'})).join('')||'<p><span class="d">None at this seat</span></p>')],
  cm:[1,()=>{const c=MODEL.cm;return H4('x-decoy','COUNTERMEASURES')+`<div class="cm2"><span>Decoy<b>${c.decoy==null?'\u2014':c.decoy}</b></span><span>Noise<b class="${c.noise!=null&&c.noise<8?'a':''}">${c.noise==null?'\u2014':c.noise}</b></span></div>`}],
  route:[r&&r.plan?r.stops.length:0,n=>H4('x-pin','ROUTE',r.stops.length>n?r.stops.length+' stops':'')+r.stops.slice(0,n).map((x,i)=>{const p=roadX().spot(x);return mbRow(`<i class="mn"${i?' style="background:#2a323b;color:#f6f8fa"':''}>${i+1}</i>`,shortN(routeName(x,r.stops,1)),x.s==null?p?kmT(p[0]):'\u2014':mmss(x.s),{a:p&&p[2]?'to:'+encodeURIComponent(p[2]):'jsel:'+encodeURIComponent(x.marker)})}).join('')],

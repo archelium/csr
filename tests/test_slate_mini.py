@@ -247,14 +247,12 @@ class SideTests(unittest.TestCase):
     def test_the_system_list_always_ends_with_where_you_are(self):
         self.assertEqual(self.side(150, map="sys", foot=False)[1][-2:], ["where", "stops"])
 
-    def test_a_squad_stays_in_flight_and_combat(self):
-        rows, order = self.side(177, foot=False, combat=True, n={"squad": 3})
-        self.assertEqual((order[0], rows["squad"]), ("squad", 3))
-        self.assertEqual(self.side(150, foot=False, combat=True, n={"squad": 5})[0], {"squad": 5})      # weapons give way
+    def test_flight_and_combat_leave_the_squad_to_its_tiles(self):
         self.assertEqual(self.side(177, foot=False, combat=True)[1], ["guns", "cm"])
-        self.assertEqual(self.side(177, foot=False, n={"squad": 2, "route": 4})[1], ["squad", "route"])
-        for m in ("surf", "sys"):
-            self.assertEqual(self.side(300, foot=False, map=m, n={"squad": 3})[1][0], "squad")
+        self.assertEqual(self.side(177, foot=False, n={"route": 4}), ({"route": 4}, ["route"]))
+        for m in ("site", "grid", "surf", "sys"):
+            for combat in (True, False):
+                self.assertNotIn("squad", self.side(300, foot=False, map=m, combat=combat, n={"squad": 3})[1])
 
     def test_the_two_suit_lines_come_together_or_not(self):
         for room in range(90, 320, 5):
