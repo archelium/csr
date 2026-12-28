@@ -202,8 +202,13 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **To Gather** names the places under each material.
 
 ### Changed
-- **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
-- **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
+- **Blueprints opens on your collection.** Tracked ones on top, then all groups with the sets closest to complete. Narrow it down by
+  group, type, size, owned, missing or open now. **Reset** clears it all.
+- **Every blueprint has its own page.** The contract to run now, the rep it needs, what else is in the pool, all contracts and the recipe.
+  **Back to Collection** keeps your search and filters. Owned ones show the recipe, the set and what is still missing in the pool.
+- What a contract paid you is next to it, once telemetry has seen it.
+- **Gray pictures have no source right now.** The ones you can still get are in color, a green tick means owned.
+- **Your rep list and Enter Your Rep** are on Reputation only. Click the giver's logo to get there.
 - **Mission Plan counts minutes** instead of kilometres, take-off, jump and landing included. Coordinates and course are on the place's page.
 - **What's Next** shows the stops in Mission Plan's order, in minutes, across planets and systems.
 - All logs are read once more after the update.
