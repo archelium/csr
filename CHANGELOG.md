@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-eight 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty-nine 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -139,6 +139,19 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.39] — 2026-12-29
+
+### New in CSR
+- **FPS Weapons:** 3D view with a skin menu for weapons, tools and attachments in the Catalog.
+
+### Improved
+- **Weapon Pictures:** New pictures for all weapons, tools and their skins.
+
+### Fixed
+- **3D Ships:** Fixed ship lettering that was too thick.
+- **Greycat PTV:** Fixed missing colors on its liveries.
+- **Catalog:** Fixed rocket pods listed under Mining & Utility.
 
 ## [2.0.0-beta.38] — 2026-12-28
 

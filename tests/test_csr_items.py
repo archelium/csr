@@ -86,6 +86,7 @@ class Page(unittest.TestCase):
 
     def test_every_kind_has_a_place(self):
         self.assertEqual(node("[...new Set(D.rows.map(r=>itKind(D.specs[r[5]])))].filter(k=>!IT_KINDS.some(q=>q[0]===k))"), [])
+        self.assertEqual(node("['rpod_s1_hrst_6x_s1','rpod_s3_fski_9x_s3','rsi_constellation_taurus_tractor_beam'].map(c=>itKind(of(c)))"), ["gun", "gun", "util"])
 
     def test_slots(self):
         self.assertEqual(node("itFits(D.ships,of('behr_lasercannon_s3'),of)").pop(0), ["aegs_gladius", 3])

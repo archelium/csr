@@ -114,7 +114,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.38"
+CSR_VERSION = "2.0.0-beta.39"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1859,7 +1859,8 @@ def asset_answer(path):
                     return 200, b, "image/webp", keep
                 b = sc_assets.get("ship-480" if q.get("s") == "480" else "ship-1600", str(q.get("c") or "").partition("~")[0])
                 return (200, b, "image/webp", {"Cache-Control": "no-cache"}) if b else (404, "{}", "application/json", None)
-            b = sc_assets.get(f"{kind}-{q.get('s')}", q.get("c"))
+            b = sc_show.hand_picture(q.get("c"), q.get("s")) if kind == "item" else None
+            b = b or sc_assets.get(f"{kind}-{480 if kind == 'item' else q.get('s')}", q.get("c"))
             if not b and kind == "place":       # no photo: the picture made from the game files
                 b = sc_assets.get(f"made-{q.get('s')}", sc_poi_made.by_name(q.get("c")))
             if b:
