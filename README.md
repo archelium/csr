@@ -304,7 +304,7 @@ so they land in the right career even if you dropped them in the wrong folder.
 Everything is real, from your logs. Backend class IDs become in-fiction names
 (`RSI_Zeus_ES` → **Zeus Mk II ES**, `klwe_rifle_energy_01` → **Klaus & Werner
 Gallant**); ship names/art come from the official **RSI Ship Matrix**, item names
-from the **SC-Wiki** item data. Ship, item, place and faction pictures are downloaded once
+from the **SC-Wiki** item data. Sunrise and sunset in Stanton use angles from **VerseTime**. Ship, item, place and faction pictures are downloaded once
 and kept on your PC. Offline, a missing picture shows as a silhouette and everything else works.
 
 **What CSR can't show** — on-foot kills, K/D, accuracy, damage, and your aUEC *balance /

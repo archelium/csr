@@ -24,12 +24,14 @@ SURF_CSS = r"""
 .navmapp .sfsun{margin-top:6px;break-inside:avoid}
 """
 
-_BODIES = {n: {"sys": b["sys"], "c": b["c"], "r": b["r"], "h": b["h"], "a0": a[0], "t0": a[1]}
+_BODIES = {n: {"sys": b["sys"], "c": b["c"], "r": b["r"], "h": b["h"], "a0": a[0], "t0": a[1],
+               **({"s0": sc_where.SUN[n]} if n in sc_where.SUN else {})}
            for n, b in sc_where.BODIES.items() for a in (sc_where.TURN.get(n, (None, 0)),)}
 
 SURF_MODEL_JS = r"""
-/* c: the body from the star, Gm. r: km. h: hours per turn. a0: its angle in degrees at t0, unix seconds, null while unknown */
-const SURF_SUN = __BODIES__;
+/* c: the body from the star, Gm. r: km. h: hours per turn. a0: its angle in degrees at t0, unix seconds, null while unknown. s0: its angle on
+   2020-01-01, close enough for the sun, not for a position */
+const SURF_SUN = __BODIES__, SURF_S0 = __SUN_T__;
 const SRAD = Math.PI / 180;
 const surfAngle = (B, t) => (((B.a0 + (B.h ? (t - B.t0) / (B.h * 3600) * 360 : 0)) % 360) + 360) % 360;
 /* the turns the PC knows: {name: [angle, moment]} */
@@ -60,14 +62,17 @@ function surfTo(B, u, v) {
   const A = surfAxes(u);
   return {km: B.r * Math.acos(Math.max(-1, Math.min(1, surfDot(u, v)))), b: ((Math.atan2(surfDot(v, A.e), surfDot(v, A.n)) / SRAD) % 360 + 360) % 360};
 }
+/* the body with the angle to use for the sun: the measured one, else s0. null while both are unknown */
+const surfLit = B => B.a0 != null ? B : B.s0 != null ? {c: B.c, r: B.r, h: B.h, a0: B.s0, t0: SURF_S0} : null;
 /* where the sun stands in the planet's frame at t */
 function surfSunDir(B, t) {
+  B = surfLit(B) || B;
   const a = Math.atan2(-B.c[1], -B.c[0]) - surfAngle(B, t) * SRAD;
   return [Math.cos(a), Math.sin(a), 0];
 }
 /* null while the turn is unknown, and on a body that stands still. The sun at a spot: elev in degrees, az its bearing, next: 'sunrise' | 'sunset', s: seconds until then. The axis is upright, day is half a turn */
 function surfSun(B, u, t) {
-  if (B.a0 == null || !B.h) return null;
+  if (!B.h || !surfLit(B)) return null;
   const S = surfSunDir(B, t), d = surfDot(u, S), f = ((Math.atan2(u[1], u[0]) - Math.atan2(S[1], S[0])) / SRAD % 360 + 540) % 360 - 180;
   const day = d > 0, left = day ? 90 - f : ((270 - f) % 360 + 360) % 360;
   return {elev: Math.asin(Math.max(-1, Math.min(1, d))) / SRAD, az: surfTo(B, u, S).b, day: day, next: day ? 'sunset' : 'sunrise', s: left / 360 * B.h * 3600};
@@ -166,7 +171,7 @@ function surfNight(u, S, x, y, R) {
   return 'M' + P.join('L') + 'Z';
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin, surfNear, surfGround, surfRings, surfGlide, surfTrack, surfJoin, surfTurns, surfWhich, surfErr});
-""".replace("__BODIES__", json.dumps(_BODIES, ensure_ascii=False, separators=(",", ":")))
+""".replace("__SUN_T__", str(sc_where.SUN_T)).replace("__BODIES__", json.dumps(_BODIES, ensure_ascii=False, separators=(",", ":")))
 
 SURF_JS = "\nvar SURF_MARKS=" + json.dumps(_PACKED, ensure_ascii=False, separators=(",", ":")) + ";" + r"""
 /* ---------- SURFACE map ---------- */
@@ -203,7 +208,7 @@ function sfCol(k){return (SKIND[k]||['#7a8a96'])[0]}
 function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))return '';
  const B=SURF_SUN[pn],Y=surfYou(s),near=!!Y&&SFV==='near',cx=300,cy=212,R=178,t=surfNow(),z=SFZ[near?'near':'globe'],SFR=250/z,RZ=near?R:R*z,inR=(x,y)=>Math.hypot(x-cx,y-cy)<R-5;
  let u=Y?Y.u:surfUnit((surfMarks(pn)[0]||surfPts(pn).find(p=>p[5]&&p[4]!=='sector')).slice(1,4));const u0=u;if(!near&&SFU)u=SFU;
- const A=surfAxes(u),L=surfList(s,u),S=B.a0==null?null:surfSunDir(B,t),mid=!!Y&&(near||!SFU),you=!!Y&&(mid||surfDot(Y.u,u)>.06&&inR(cx+surfDot(Y.u,A.e)*RZ,cy-surfDot(Y.u,A.n)*RZ)),fast=!!SFD;
+ const A=surfAxes(u),L=surfList(s,u),S=surfLit(B)?surfSunDir(B,t):null,mid=!!Y&&(near||!SFU),you=!!Y&&(mid||surfDot(Y.u,u)>.06&&inR(cx+surfDot(Y.u,A.e)*RZ,cy-surfDot(Y.u,A.n)*RZ)),fast=!!SFD;
  const P=(v,km,b)=>near?[cx+Math.sin(b*SRAD)*km/SFR*R,cy-Math.cos(b*SRAD)*km/SFR*R]:[cx+surfDot(v,A.e)*RZ,cy-surfDot(v,A.n)*RZ];
  let o=`<defs><radialGradient id="sfg" cx=".42" cy=".36"><stop offset="0" stop-color="#1d4050"/><stop offset=".7" stop-color="#0d232d"/><stop offset="1" stop-color="#06121a"/></radialGradient><radialGradient id="sfc" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="120"><stop offset="0" stop-color="#5bd1e6" stop-opacity=".34"/><stop offset="1" stop-color="#5bd1e6" stop-opacity="0"/></radialGradient><clipPath id="sfd"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath></defs>`;
  const tab=(m,x,l,on)=>`<text data-sfv="${m}" x="${x}" y="15" font-size="11" letter-spacing=".1em" text-anchor="middle" fill="${on?'#eafcff':'#5f8a96'}" style="cursor:pointer${on?';text-decoration:underline':''}">${l}</text>`;

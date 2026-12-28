@@ -170,9 +170,13 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
 - **Blueprints you own can be tracked too,** for their materials.
+- **Daylight on every planet and moon of Stanton,** in Places and on Kestrel. Pyro still needs a first reading.
+- **Clear and Reset.** Every search has a clear button, Places has **Reset** for its search and filters.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
 
 ### Fixed
+- **Places showed daylight for Nyx I only.** Planets CSR had measured itself were missing.
+- **37 ship pictures and 113 item pictures** had gun parts in the wrong place.
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
 
 ## [2.0.0-beta.31] — 2026-12-28

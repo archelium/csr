@@ -242,14 +242,14 @@ function secPlaces(){
   if(!PLC||!PLN){ $('#content').innerHTML=`<div class="s-page s-places">${headBox('Places')}${waitBox('Loading')}</div>`; Promise.resolve(PLN||plnLoad(true)).then(()=>plcLoad(()=>{ if(!PLN) PLN={stops:[],other:[],open:[],start:null}; if(section==='places') secPlaces(); })); return; }
   if(PL.pick) PL.mine=false; if(PL.i==null||!plcP(PL.i)) PL.i=placesFirst(); if(PL.map){ PL.map.end(); PL.map=null; }
   $('#content').innerHTML=`<div class="s-page s-places"><div class="s-head"><h1>Places</h1><div class="rt" id="plHead"></div></div><div class="s-plg"><div class="s-col">
-    <div class="s-plate s-plq"><input class="s-inp" id="plQ" type="search" placeholder="Name, Type or Region" aria-label="Name, Type or Region" autocomplete="off" spellcheck="false" value="${attrEsc(PL.q)}"><div class="s-seg" id="plSys" role="group" aria-label="System"></div><div class="s-seg" id="plBody" role="group" aria-label="Body"></div></div>
+    <div class="s-plate s-plq">${findBox('plQ','Name, Type or Region',PL.q)}<div class="s-seg" id="plSys" role="group" aria-label="System"></div><div class="s-seg" id="plBody" role="group" aria-label="Body"></div></div>
     <section class="s-sec"><div class="s-hd s-plshow"><h2>Show</h2><div class="s-seg s" role="group" aria-label="Show">${[['Type','type'],['Service','svc'],['Yours','mine']].slice(0,PL.pick?2:3).map(([t,v])=>{ const on=(PL.mine?'mine':PL.by)===v; return `<button type="button" data-plm="${v}" class="${on?'on':''}" aria-pressed="${on}">${t}</button>`; }).join('')}</div></div><div class="s-bd" id="plTyp"></div></section>
     <section class="s-sec s-fill"><div class="s-hd"><h2 id="plLt" class="s-cutoff"></h2><span id="plLu">km</span></div><div class="s-bd"><div id="plSel"></div><div class="s-plist" id="plList"></div></div></section></div>
     <div class="s-col"><section class="s-sec" style="flex:1.9"><div class="s-hd"><h2 id="plGt"></h2><span id="plGr"></span></div><div class="s-bd"><div class="s-mapbox" id="plMap"><div class="s-mapbtn"><button type="button" class="s-btn s" data-plz="0.625" aria-label="Zoom Out">\u2212</button><button type="button" class="s-btn s" data-plz="1.6" aria-label="Zoom In">+</button></div></div><div class="s-leg" id="plLeg"></div></div></section>
     <section class="s-sec" style="flex:1"><div class="s-hd"><h2>Around It</h2><span id="plAu">km</span></div><div class="s-bd"><div class="s-mapbox"><canvas class="s-map s-flat" id="plAround" role="img" aria-label="Places Around It"></canvas></div></div></section></div>
     <div class="s-plate s-pld" id="plDet"></div></div></div>`;
   $('#plQ').oninput=e=>{ if(PL.mine){ PL.q=e.target.value; PY.max=200; yoursList(); return; } const was=!!PL.q.trim(); PL.q=e.target.value; if(!was&&PL.q.trim()) PL.sys=PL.body=null; if(!PL.q.trim()) placesAt(PL.i); placesShown(); placesList(); if(PL.map) PL.map.reset(); };
-  $('#plQ').onkeydown=e=>{ if(e.key==='Escape'&&PL.q){ e.preventDefault(); e.target.value=''; e.target.oninput(e); } else if(e.key==='Enter'){ const b=$('#plList [data-pl]'); if(b&&PL.q.trim()) placesPick(+b.dataset.pl); const s=PL.mine&&$('#plList [data-spot]'); if(s) yoursPick(s.dataset.spot); } };
+  $('#plQ').onkeydown=e=>{ if(e.key==='Enter'){ const b=$('#plList [data-pl]'); if(b&&PL.q.trim()) placesPick(+b.dataset.pl); const s=PL.mine&&$('#plList [data-spot]'); if(s) yoursPick(s.dataset.spot); } };
   new ResizeObserver((q,ro)=>{ if(!$('#plAround')) ro.disconnect(); else placesAround(); }).observe($('#plAround').parentNode); $('#plAround').onclick=e=>{ const r=e.target.getBoundingClientRect(), h=(PL.dots||[]).map(d=>[Math.hypot(d[0]-e.clientX+r.left,d[1]-e.clientY+r.top),d[2]]).sort((a,b)=>a[0]-b[0])[0]; if(h&&h[0]<12*remPx()&&!PL.mine) placesPick(h[1]); };
   if(PL.mine){ PL.at=null; yoursDraw(); spotLoad(); return; }
   placesAt(PL.i,true); placesList(); placesDetail();
@@ -292,17 +292,21 @@ function placesList(){
   else { const c=Q?one[0]:ref; L=[]; PLC.p.forEach((p,i)=>{ if(i!==c&&p[1]===plcP(c)[1]&&inGrp(i)) L.push([i,pKm(c,i)]); }); L.sort((a,b)=>a[1]-b[1]); t=Q?'1 Found, Nearest to It':`Nearest to ${plcP(c)[0]}`; }
   const max=Q?250:80, extra=L.length-max; PL.list=L.slice(0,max); $('#plLt').textContent=t; $('#plLt').title=t; $('#plLu').textContent=Q&&one.length!==1&&one.length?`km From ${plcP(ref)[0]}`.slice(0,34):'km';
   const top=Q&&one.length===1?one[0]:!Q?ref:null; $('#plSel').innerHTML=top==null?'':`<button type="button" class="s-row s-plon ${top===PL.i?'s-sel':''}" style="width:100%;box-sizing:border-box" data-pl="${top}">${pSlot(top)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(plcP(top)[0])}</b><small class="s-cutoff">${esc([pType(top)[0],pArea(top)||pWhere(top)].join(', '))}</small></span><span style="font-size:.86rem;align-self:start">${seenOf(top)?`Seen in ${fmt(seenOf(top)[0])}`:''}</span></button>`;
-  $('#plList').innerHTML=PL.list.map(([i,d])=>`<button type="button" class="s-row s-pl ${i===PL.i?'s-sel':''}" data-pl="${i}">${signSvg(pType(i)[1])}<span class="s-cutoff">${esc(plcP(i)[0])}<i>${esc(Q&&one.length!==1?(pArea(i)&&pBody(i)?`${pArea(i)}, `:'')+pWhere(i):pArea(i))}</i></span><span class="s-n">${kmText(d)}</span></button>`).join('')+(Q&&extra>0?`<div class="s-m" style="padding:.4rem 0">${fmt(extra)} More</div>`:'')||'<div class="s-empty">No Place Found</div>';
+  $('#plList').innerHTML=PL.list.map(([i,d])=>`<button type="button" class="s-row s-pl ${i===PL.i?'s-sel':''}" data-pl="${i}">${signSvg(pType(i)[1])}<span class="s-cutoff">${esc(plcP(i)[0])}<i>${esc(Q&&one.length!==1?(pArea(i)&&pBody(i)?`${pArea(i)}, `:'')+pWhere(i):pArea(i))}</i></span><span class="s-n">${kmText(d)}</span></button>`).join('')+(Q&&extra>0?`<div class="s-m" style="padding:.4rem 0">${fmt(extra)} More</div>`:'')||`<div class="s-empty" style="flex-direction:column;gap:.7rem">No Place Found${plSet()?'<button type="button" class="s-btn s" data-plr>Reset</button>':''}</div>`;
   $('#plList').scrollTop=0; placesHead();
 }
 const pSysOf=b=>b>=0?PLC.b[b][1]:-1-b;
-const placesHead=()=>{ $('#plHead').innerHTML=PL.pick?`<span class="s-cutoff">Place for <b>${esc(PL.pick.title)}</b></span><button type="button" class="s-btn s" data-plx>Cancel</button>`:`${fmt(PLC.p.length)} From the Game Files`; };
+const placesHead=()=>{ $('#plHead').innerHTML=PL.pick?`<span class="s-cutoff">Place for <b>${esc(PL.pick.title)}</b></span><button type="button" class="s-btn s" data-plx>Cancel</button>`:`${fmt(PLC.p.length)} From the Game Files`; plResetBtn(); };
+const plResetBtn=()=>$('#plHead').insertAdjacentHTML('afterbegin',plSet()?'<button type="button" class="s-btn s" data-plr>Reset</button>':'');
+// anything narrowed down or measured from: the way back to the plain page, the chosen place stays
+const plSet=()=>!!PL.q||PL.grp.size>0||!!PL.sv||PL.from!=null||PL.mine&&(!!PY.lv||PY.k!=='d');
+function placesReset(){ Object.assign(PL,{q:'',sys:null,body:null,sv:null,from:null}); PL.grp.clear(); Object.assign(PY,{lv:null,k:'d',all:true,id:null,max:200,form:null}); PL.at=null; secPlaces(); }
 function placesPick(i){
   if(i==null) return; const nearest=!PL.q.trim()&&PL.from==null, moved=plcP(i)[1]!==PL.at; PL.i=i; PL.err=''; placesAt(i);
   if(nearest||(moved&&!PL.q.trim())) placesList(); else { $$1('#plList [data-pl],#plSel [data-pl]').forEach(b=>b.classList.toggle('s-sel',+b.dataset.pl===i)); } placesDetail();
 }
 // sunrise or sunset at a place, where the planet's turn is known: [word, seconds]
-function sunAt(i){ const b=pBody(i), t=b&&PLC.turn[b[0]]; if(!t) return null; const x=pXyz(i), a=t.a0+(Date.now()/1000-t.t0)/(t.h*3600)*360, sun=Math.atan2(-t.c[1],-t.c[0])*180/Math.PI-a, f=(((Math.atan2(x[1],x[0])*180/Math.PI-sun)%360)+540)%360-180, day=Math.abs(f)<90; return [day?'Sunset':'Sunrise',(day?90-f:((270-f)%360+360)%360)/360*t.h*3600]; }
+function sunAt(i){ const b=pBody(i), k=b&&PLC.turn[b[0]], m=b&&((PLN||{}).turns||{})[b[0]], t=k&&(m?{...k,a0:m[0],t0:m[1]}:k); if(!t||t.a0==null||!t.h) return null; const x=pXyz(i), a=t.a0+(Date.now()/1000-t.t0)/(t.h*3600)*360, sun=Math.atan2(-t.c[1],-t.c[0])*180/Math.PI-a, f=(((Math.atan2(x[1],x[0])*180/Math.PI-sun)%360)+540)%360-180, day=Math.abs(f)<90; return [day?'Sunset':'Sunrise',(day?90-f:((270-f)%360+360)%360)/360*t.h*3600]; }
 const inTime=s=>{ const m=Math.max(1,Math.round(s/60)); return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`; };
 function placesDetail(){
   const i=PL.i, p=plcP(i), b=pBody(i), x=pXyz(i), ll=b&&llOf(x), n=v=>v||'<span class="s-m">\u2013</span>', un='<span class="s-m">Unknown</span>', s=seenOf(i), sun=sunAt(i), same=PL.from===i, plan=PLN||{}, stops=(plan.stops||[]).concat(plan.other||[]).filter(q=>q.i===i), mis=stops.reduce((a,q)=>a+q.mis,0), own=stops.find(q=>q.own), sent=plan.sent&&plan.sent.ids.length===1&&plan.sent.ids[0]===pKey(i), up=b&&Math.round(Math.hypot(...x)-b[3]*1000);
@@ -332,7 +336,8 @@ function placesAround(){
 }
 document.addEventListener('click',e=>{
   if(section!=='places'||!PLC) return; const z=PL.mine&&e.target.closest('[data-pls]'); if(z){ const s=+z.dataset.pls, L=spotOf().filter(q=>q.at!=null&&pSysOf(q.at)===s); yoursBody(L.length?(L.find(q=>q.x)||L[0]).at:PLC.b.findIndex(b=>b[1]===s)); return; } const t=k=>e.target.closest(`[data-${k}]`), fail=r=>{ PL.err=r; const q=$('#plEr'); if(q) q.textContent=r; }; let b;
-  if(b=t('pl')) placesPick(+b.dataset.pl);
+  if(t('plr')) placesReset();
+  else if(b=t('pl')) placesPick(+b.dataset.pl);
   else if(b=t('plz')) PL.map.zoom(+b.dataset.plz,+b.dataset.plz>1&&PL.view.z<1.05&&plcP(PL.i)[1]===PL.at?(PL.at>=0?pXyz(PL.i):PL.map.see(PL.i).t):null);
   else if(b=t('plg')){ const g=b.dataset.plg; PL.grp.has(g)?PL.grp.delete(g):PL.grp.add(g); placesShown(); placesList(); PL.map.reset(); placesAround(); }
   else if(b=t('plv')){ PL.sv=PL.sv===b.dataset.plv?null:b.dataset.plv; placesShown(); placesList(); PL.map.reset(); placesAround(); }

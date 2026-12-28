@@ -824,7 +824,10 @@ def csr_plan():
     if live is None:
         live = tlm_channel_now() is not None
     st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]) if live else None
-    return sc_csr_placedata.current(sys.modules[__name__], live, st, sc_livelog.get_missions() if live else None)
+    out = sc_csr_placedata.current(sys.modules[__name__], live, st, sc_livelog.get_missions() if live else None)
+    if _SHARD_READER:
+        out["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()}     # measured since the start too
+    return out
 
 
 # --- phone listener --------------------------------------------------------------------
