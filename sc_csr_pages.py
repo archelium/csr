@@ -27,6 +27,7 @@ PAGES_CSS = r"""
 .s-hero .nm{font-size:3rem;font-weight:var(--w-strong);line-height:1.05;margin-top:-.6rem}
 .s-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem}
 .s-trk{display:grid;grid-template-columns:6.9rem minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.6rem .8rem .6rem .6rem;white-space:nowrap;border:0;text-align:left;font:inherit;color:inherit}
+.s-page .s-btn.s-tgl,.s-ov .s-btn.s-tgl{width:6.4rem;gap:.45rem;padding:0}.s-tgl svg{width:.7rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;flex:none}.s-page .s-btn.s-tgl.on,.s-ov .s-btn.s-tgl.on{color:var(--accent-hi);border-color:var(--accent-hi)}.s-tgl.on svg{fill:currentColor}
 button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-slot{height:4.5rem}.s-trk b{font-size:1.1rem;display:block}.s-trk>div{min-width:0}.s-trk .s-coin{width:3rem}
 .s-mis{flex:1 1 auto;min-height:14.6rem}
 .s-route.t{grid-template-columns:minmax(0,1fr)}.s-route.t .s-stops{grid-template-columns:repeat(4,minmax(0,1fr))}.s-misg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;flex:1 1 14.6rem;min-height:14.6rem}.s-misg>*{min-height:0;min-width:0}.s-gat .s-bd{min-height:0;display:flex;flex-direction:column}.s-gatl{overflow:hidden auto;flex:1;min-height:0;margin:-.3rem -.6rem;padding:0 .6rem}
@@ -169,10 +170,11 @@ function ownDraw(){
 const bpDay=r=>bpOwned().get(r[0])||bpOwned().get('n:'+r[1].toLowerCase());
 const bpTotal=()=>bpAll().length, bpGot=()=>bpAll().filter(bpHas).length;
 const bpPins=()=>prefGet('pins','csr_bp_pins')[currentAccount]||[];
+function bpPinsSet(l){ const m=prefGet('pins','csr_bp_pins'); m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); navCount(); }
 function bpToggle(k){
   const m=prefGet('pins','csr_bp_pins'), had=m[currentAccount]||[], l=had.filter(x=>x!==k);
   if(l.length===had.length) l.unshift(k);
-  m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); redraw();
+  m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); if(l.length>had.length) nxFront(k); navCount(); redraw();
 }
 // tracked and still missing, the fewest runs first, the ones without a way last
 const runsOf=x=>x[1]?x[1][6]+(isOff(x[1][0])?1e6:0):1e9;
@@ -182,7 +184,8 @@ function bpState(r,p){
   if(r[5]) return ['s-ok','Yours From the Start']; if(!p) return ['','No Known Source'];
   return isOff(p[0])?['',OFF_NOW]:p[1]?['',`Opens at ${esc(gateOf(p)[1])}`]:['s-ok','Open Now'];
 }
-const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s" data-track="${esc(k)}" aria-pressed="${on}">${on?'Tracked':'Track'}</button>`; };
+const PIN_SVG='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1h8v12L6 9.6 2 13z"/></svg>';       // a bookmark, filled while tracked
+const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s s-tgl ${on?'on':''}" data-track="${esc(k)}">${PIN_SVG}${on?'Untrack':'Track'}</button>`; };
 // blueprints that contracts open to you give, one of each group first
 function bpOpenNow(n){
   const by={}, path=planOf().path, out=[]; bpAll().forEach(r=>{ const p=path[r[0]]; if(p&&!p[1]&&!isOff(p[0])&&!bpHas(r)&&!bpPins().includes(r[0])){ const g=bpGroup(r[3])[0]; (by[g]=by[g]||[]).push([r,p]); } });
@@ -215,6 +218,7 @@ const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
   if(v=at('track')) bpToggle(v);
+  else if(v=at('next')){ nxFront(v); gotoSec('next'); }
   else if(v=at('bp')){ Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
   else if(v=at('bpgrp')){ bpReset(); Object.assign(BP,{key:null,grp:v}); gotoSec('blueprints'); }
   else if(v=at('fac')){ REP.f=v; gotoSec('reputation'); }
@@ -236,19 +240,19 @@ function secOverview(v){
     :colsHtml(ord.map(([k,h])=>[esc(pShort(k)),h,inScope(k),hrs(h),`data-col="${attrEsc(k)}" title="${attrEsc(pLabel(k))}"`]),{k:2,h:1.3,mk:w>0?`<span class="mk" style="left:${(100*w/ord.length).toFixed(2)}%"><em>Rep Wiped With ${esc(era.slice(6))}</em></span>`:''});
   const m=v.missions||{total:0,rate:0}, uee=p&&/(\d{4})$/.exec(p.enlisted||''), sub=p?[uee?`Enlisted ${+uee[1]+930}`:'',p.org_name?esc(p.org_name):''].filter(Boolean).join(', '):'';
   const fs=Object.keys(planOf().rep).filter(f=>ladder(f).length).sort((a,b)=>repOf(b).done-repOf(a).done||repOf(b).have-repOf(a).have).slice(0,5);
-  const got=((A().career||{}).blueprints||[]).slice(0,4), todo=bpTodo().filter(x=>x[1]&&!isOff(x[1][0]))[0];
+  const got=((A().career||{}).blueprints||[]).slice(0,4), todo=(r=>r&&[r,planOf().path[r[0]]])(nxLead());
   const rings=fs.map(f=>`<button type="button" class="s-ring" data-fac="${attrEsc(f)}">${coinOf(f)}${esc(facShort(f))}<small>${repOn(repOf(f))?esc(repOf(f).now||'Neutral'):'Not Counted'}</small></button>`).join('');
   const tiles=got.map(r=>`<button type="button" class="s-tile" ${r[6]?`data-bp="${attrEsc(r[6])}"`:'data-goto="blueprints"'} title="${attrEsc(r[0])}">${slotHtml('item',r[8],{sil:bpSil(r[1],r[2])})}<span>${esc(r[0])}</span></button>`).join('');
   $('#content').innerHTML=`<div class="s-ov"><div class="scene"><div class="top"><div class="s-who"><div class="s-av">${p&&p.avatar?`<img src="${p.avatar}" alt="">`:icon('profile')}</div><div><b>${esc(handle)}</b>${goLink('orgs',sub||'Add Your RSI Profile','s-m')}</div></div>`+
     `<div class="rtop">${none||(A().order||[]).length<2?'':scopeSeg('s')}<div class="played">${none?'':`<b>${txt} ${txt==='1'?'Hour':'Hours'} Played</b>${m.total?goLink('missions',`${m.rate} % of ${fmt(m.total)} Missions Done`,'s-m'):''}`}</div></div></div>${sceneSvg(txt,top,lead)}</div><div class="hours">${cols}</div>`+
     `<div class="s-band">${secBox('Standing',repWord(fs),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')}`+
     secBox(got.length>3?'Latest Blueprints':'Your Blueprints',goLink('blueprints',bpTotal()?`${fmt(bpGot())} of ${fmt(bpTotal())}`:fmt((A().career||{}).bp_unique||0)),(tiles?`<div class="s-tiles">${tiles}</div>`:'<div class="s-empty">Contracts Give 1 to 3 per Run</div>')+
-      `<div class="s-next">${todo?bpPicOf(todo[0]):''}<div class="s-cutoff"><span class="s-m">Next:</span> <b>${todo?esc(todo[0][1]):'Pick a Blueprint'}</b>${todo?`<br><span style="font-size:.88rem" class="${todo[1][1]?'s-m':'s-ok'}">${todo[1][1]?`${fmt(todo[1][1])} Rep to Go`:'Contract Open Now'}</span>`:''}</div>${goLink('next','What\u2019s Next','s-btn p')}</div>`)+'</div></div>';
+      `<div class="s-next">${todo?bpPicOf(todo[0]):''}<div class="s-cutoff"><span class="s-m">Next:</span> <b>${todo?esc(todo[0][1]):'Pick a Blueprint'}</b>${todo?`<br><span style="font-size:.88rem" class="${bpStatus(todo[0])[0]||'s-m'}">${bpStatus(todo[0])[1]}</span>`:''}</div>${goLink('next','What\u2019s Next','s-btn p')}</div>`)+'</div></div>';
   $('#content').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setScope(current===b.dataset.col?defaultScope():b.dataset.col));
 }
 // the hours as a slab with sides and an edge, the most flown ship in front of it and its shadow on the number
 function sceneSvg(txt,top,lead){
-  const c=document.createElement('canvas').getContext('2d'), me=z=>{ c.font=`700 ${z}px Bahnschrift, Arial`; if('letterSpacing' in c) c.letterSpacing=-z*.02+'px'; const q=c.measureText(txt); return [q.actualBoundingBoxLeft+q.actualBoundingBoxRight,q.actualBoundingBoxAscent,q.actualBoundingBoxLeft]; };
+  const c=document.createElement('canvas').getContext('2d'), me=z=>{ c.font=`700 ${z}px "Hanken Grotesk", Arial`; if('letterSpacing' in c) c.letterSpacing=-z*.02+'px'; const q=c.measureText(txt); return [q.actualBoundingBoxLeft+q.actualBoundingBoxRight,q.actualBoundingBoxAscent,q.actualBoundingBoxLeft]; };
   const has=lead&&lead.c&&!PIC_OFF, im=x=>`<image href="${picSrc('ship',lead.c,1600)}" x="270" y="86" width="700" height="470" preserveAspectRatio="xMidYMax meet" ${x}/>`, ell=(x,y,rx,ry)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#nfl)"/>`;
   let num='';
   if(txt){ const a=me(100), z=100*Math.min(900/a[0],326/a[1]), b=me(z), n=txt.length, cx=n===1?460:n===2?440:620,
@@ -263,7 +267,7 @@ function sceneSvg(txt,top,lead){
       (lead.size?`<path d="M330 566v12M910 566v12M330 572H572M668 572H910" style="stroke:var(--dm)" fill="none"/><text x="620" y="577" text-anchor="middle" font-size="14">${lead.size[0].toFixed(1)} m</text>`:'')+
       `<text class="t" x="620" y="607" text-anchor="middle" font-size="24">${esc(lead.n)} <tspan font-size="17" style="fill:var(--lb);font-weight:var(--w-text)">${hrs(top[0][1])} h, ${shipsOf().list.length>1?'Most Flown':'Your First Ship'}</tspan></text></g>`;
   const stops=a=>a.map(([o,q])=>`<stop offset="${o}" ${q}/>`).join('');
-  return `<svg viewBox="0 0 1240 616" preserveAspectRatio="xMidYMax meet" font-family="Bahnschrift, Arial"><defs><linearGradient id="nbg" gradientUnits="userSpaceOnUse" x1="0" y1="106" x2="60" y2="440">${stops([[0,'style="stop-color:var(--num1)"'],[.45,'style="stop-color:var(--num2)"'],[1,'style="stop-color:var(--num3)"']])}</linearGradient>`+
+  return `<svg viewBox="0 0 1240 616" preserveAspectRatio="xMidYMax meet" font-family="Hanken Grotesk, Arial"><defs><linearGradient id="nbg" gradientUnits="userSpaceOnUse" x1="0" y1="106" x2="60" y2="440">${stops([[0,'style="stop-color:var(--num1)"'],[.45,'style="stop-color:var(--num2)"'],[1,'style="stop-color:var(--num3)"']])}</linearGradient>`+
     `<linearGradient id="ned" gradientUnits="userSpaceOnUse" x1="0" y1="106" x2="0" y2="432">${stops([[0,'stop-color="#fff"'],[.6,'stop-color="#c3ced9"'],[1,'stop-color="#7d8893"']])}</linearGradient><filter id="nb" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="14"/></filter>`+
     `<radialGradient id="nfl">${stops([[0,'stop-opacity=".8"'],[.6,'stop-opacity=".3"'],[1,'stop-opacity="0"']])}</radialGradient><radialGradient id="ndk">${stops([[0,'stop-color="#6b7681" stop-opacity=".42"'],[1,'stop-color="#6b7681" stop-opacity="0"']])}</radialGradient></defs>`+
     `${num}<ellipse cx="620" cy="548" rx="560" ry="44" fill="url(#ndk)"/>${ell(620,552,300,22)}${mid}${top[1]?small(top[1],30):''}${top[2]?small(top[2],1024):''}</svg>`;
@@ -289,7 +293,7 @@ function recipeBox(r){
 }
 function gatherDraw(){
   const y=$('.s-gatl'), top=y?y.scrollTop:0, a=document.activeElement, was=a&&a.dataset?a.dataset.gat:null; let e=$('#gatSec'); if(e){ e.outerHTML=gatherBox(); if($('.s-gatl')) $('.s-gatl').scrollTop=top; }
-  e=$('#rcpSec'); const r=e&&bpRow(BP.key); if(r) e.outerHTML=recipeBox(r); if(was){ const b=$(`[data-gat="${CSS.escape(was)}"]`); if(b) b.focus({preventScroll:true}); }
+  nxSteps(); e=$('#rcpSec'); const r=e&&bpRow(BP.key); if(r) e.outerHTML=recipeBox(r); if(was){ const b=$(`[data-gat="${CSS.escape(was)}"]`); if(b) b.focus({preventScroll:true}); }
 }
 const gatTake=d=>{ if(JSON.stringify(d)===JSON.stringify(ticksOf())) return; (PREFS.gathered=PREFS.gathered||{})[currentAccount]=d; gatherDraw(); };
 let gatBusy=0;
@@ -301,34 +305,11 @@ function gatherTick(n){
 function gatherLoad(){ if(!PREFS||document.hidden||gatBusy||!$('#gatSec')) return; fetch('/api/gathered',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(d&&!gatBusy&&$('#gatSec')) gatTake(d[currentAccount]||{}); }).catch(()=>{}); }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-gat]'); if(b) gatherTick(b.dataset.gat); });
 
-// ==== what's next ====
+// ==== the accepted missions on What's Next, the page itself is in sc_csr_next.py ====
 let MISN=null, misAt=0;                   // the accepted missions, asked for while the page is open
-function secNext(){
-  if(!DATA.missions||!DATA.bp_catalog){ $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next')}${NO_DATA}</div>`; return; }
-  const all=bpTodo(), todo=all.filter(x=>x[1]&&!isOff(x[1][0])), lead=todo[0], open=all.length>1?[]:bpOpenNow(3);
-  const gat=gatherOf().length>0; let hero;
-  if(lead){ const [r,p]=lead, m=mrow(p[0]), g=gainOf(p[0],m[MR.FAC]), who=m[MR.FAC]||g[2]||'', f4=[['Standing',esc(gateText(p[0]))||'None Needed'],['Rep',g[0]?`+${upTo(g[0],g[1])}${g[2]!==who?', '+esc(g[2]):''}`:'None'],['Gives',`${bpGives(p[4])} per Run`]];
-    hero=`<div class="s-plate s-hero">${bpPicOf(r,{now:1})}<div style="display:flex;flex-direction:column;padding:.35rem .4rem .3rem 0;min-width:0"><div style="display:flex;justify-content:space-between"><span class="s-m">Next Blueprint</span><button type="button" class="s-btn p" data-bp="${attrEsc(r[0])}">Show Path</button></div><div class="nm s-cutoff" style="${r[1].length>30?'font-size:2.1rem':''}">${esc(r[1])}</div>`+
-      `<div class="s-cutoff" style="font-size:1.1rem;margin-top:.45rem"><b class="${p[1]?'':'s-ok'}">${p[1]?`${fmt(p[1])} Rep to Go`:'Open Now'}</b> &nbsp;${esc(m[MR.TITLE])}</div><div class="s-f4">`+
-      (who?`<div style="display:flex;gap:.7rem;align-items:center;flex:none">${coinHtml(who,undefined,{st:'width:2.7rem'})}<div><span>Giver</span>${esc(who)}${(m[MR.SYS]||[]).length?', '+m[MR.SYS].map(esc).join(' and '):''}</div></div>`:'')+f4.map(([a,b])=>`<div style="align-self:center;flex:${a==='Standing'?'0 1 auto':'none'}"><span>${a}</span><div class="s-cutoff" title="${attrEsc(b)}">${b}</div></div>`).join('')+'</div></div></div>'; }
-  else hero=`<div class="s-plate" style="padding:1rem 1.2rem 1.1rem"><div style="display:flex;justify-content:space-between"><div><div style="font-size:2rem;line-height:1.15;font-weight:var(--w-strong)">${bpGot()?'Pick Your Next Blueprint':'Pick Your First Blueprint'}</div><span class="s-m">Track one and CSR shows the contracts for it.</span></div>${goLink('blueprints',`All ${fmt(bpTotal())} Blueprints`,'s-btn p')}</div>`+
-      `<div class="s-kinds">${BP_GROUPS.map(g=>{ const L=bpAll().filter(r=>bpGroup(r[3])===g), r=L.find(r=>g[0]==='armour'?/Core/.test(r[4]):g[0]!=='gear'||r[3]==='Magazines & batteries')||L[0]; return r?`<button type="button" class="s-tile" data-bpgrp="${g[0]}">${bpPicOf(r)}<b>${esc(g[1])}</b><small>${fmt(L.length)} Blueprints</small></button>`:''; }).join('')}</div></div>`;
-  const cards=open.length?open.map(([r,p])=>`<div class="s-plate s-trk">${bpPicOf(r)}<div><b class="s-cutoff">${esc(r[1])}</b><span class="s-m">${esc(bpKind(r))}</span><div class="s-cutoff" style="margin-top:.35rem">${esc(mrow(p[0])[MR.TITLE])}</div></div><span style="align-self:start">${trackBtn(r[0])}</span></div>`)
-    :all.filter(x=>x!==lead).slice(0,3).map(([r,p])=>{ const f=p&&((p[1]&&p[2])||mrow(p[0])[MR.FAC]||p[2]), st=bpState(r,p); return `<button type="button" class="s-plate s-trk" data-bp="${attrEsc(r[0])}">${bpPicOf(r)}<div><b class="s-cutoff">${esc(r[1])}</b><span class="s-m">${esc(bpKind(r))}</span><div class="s-cutoff ${st[0]}" style="margin-top:.35rem">${st[1]}</div></div>${f?coinHtml(f,undefined):'<span></span>'}</button>`; });
-  // the factions your tracked blueprints wait for, else the ones closest to a standing
-  const seen={}, waits=todo.filter(([,p])=>p[1]&&p[2]&&!seen[p[2]]&&(seen[p[2]]=1)).slice(0,3).map(([,p])=>[p[2],gateOf(p)[2],gateOf(p)[1]]);
-  const near=waits.length?waits:Object.keys(planOf().rep).filter(f=>repOn(repOf(f))&&repOf(f).need&&repOf(f).runs.length).sort((a,b)=>repPart(b)-repPart(a)).slice(0,3).map(f=>[f,repOf(f).need,repOf(f).next]);
-  const pays=near.some(([f])=>repOf(f).runs[0]&&payOf(repOf(f).runs[0][0]));
-  const need=near.map(([f,q,st])=>{ const r=repOf(f), gap=Math.max(0,q-r.have), c=r.runs[0]; return `<button type="button" class="s-row s-need ${pays?'paid':''}" data-fac="${attrEsc(f)}">${coinHtml(f,undefined)}<b class="s-cutoff">${esc(f)}</b>${scaleBar(r.have,q,r.source==='entry'?'':'est','height:.85rem')}<span class="s-m s-cutoff">${esc(st)}</span><b class="s-r" style="font-size:1.15rem">${fmt(gap)}</b><span class="s-cutoff">${c?esc(mrow(c[0])[MR.TITLE]):'<span class="s-m">No Open Contract</span>'}</span>${pays?`<span class="s-r s-n">${c&&payOf(c[0])?fmt(payOf(c[0])[0]):c?'\u2013':''}</span>`:''}<span class="s-r">${c?`+${upTo(c[1],c[2])}, ${plural(Math.ceil(gap/c[1]),'Run')}`:''}</span></button>`; }).join('');
-  $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next',listNote())}${hero}`+
-    (cards.length?`<div><div style="display:flex;justify-content:space-between;margin:-.1rem 0 .4rem"><h2>${open.length?'Open to You Now':'Tracked'}</h2><span class="s-m" style="font-size:.84rem">${open.length?'':`${fmt(bpPins().length)} of ${fmt(bpTotal())}`}</span></div><div class="s-cards">${cards.join('')}</div></div>`:'')+
-    (gat?`<div class="s-misg">`:'')+`<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>`+(gat?gatherBox()+'</div>':'')+
-    secBox(waits.length?'Rep Still Needed':'Closest to the Next Standing',need?(pays?'Rep to Go, aUEC per Run, Runs':'Rep to Go, Runs'):'',need||'<div class="s-empty" style="min-height:6rem">Each faction appears with its first contract</div>')+'</div>';
-  misDraw(); misLoad();
-}
 function misLoad(){
   if(PIC_OFF||document.hidden||Date.now()-misAt<4000) return; misAt=Date.now();
-  fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next') misDraw(); }).catch(()=>{});
+  fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next'){ misDraw(); nxSteps(); } }).catch(()=>{});
 }
 setInterval(()=>{ if(section==='next'){ misLoad(); gatherLoad(); } },5000);
 function misDraw(){
@@ -337,7 +318,7 @@ function misDraw(){
   if(!d||!d.n){ box.innerHTML='<div class="s-empty">Accept a mission in the game and its stops show here</div>'; return; }
   if(!d.stops.length){ box.innerHTML=`<div class="s-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2rem">${d.open.map(t=>`<div style="padding:.5rem 0;border-bottom:1px solid var(--rule)" class="s-cutoff">${esc(t)}</div>`).join('')}</div>`; return; }
   // the order, the times and the numbers are Mission Plan's. Beside To Gather: no globe, fewer stops
-  const S=(d.start?[{name:d.start,task:'Start',go:1}]:[]).concat(d.stops), off=d.start?0:1, less=Math.round((d.less||0)/60), tight=!!box.closest('.s-misg'), most=tight?4:6;
+  const S=(d.start?[{name:d.start,task:'Start',go:1}]:[]).concat(d.stops), off=d.start?0:1, less=Math.round((d.less||0)/60), tight=!!box.closest('.s-misg'), most=6;
   const stop=(s,i)=>{ const n=i+off, nx=S[i+1]; return `<div>${nx&&i<most-1?`<div class="ln ${n===0?'a':''}"></div><span class="km">${nx.s==null?'':planMin(nx.s)}</span>`:''}${discHtml(s.go?'S':n,s.go?'g':n===1?'a':'')}<b title="${attrEsc(s.name)}">${esc(planName(s.name))}</b><small title="${attrEsc(s.task)}">${esc(s.task)}${s.more?` +${s.more}`:''}</small></div>`; };
   box.innerHTML=`<div class="s-route ${tight?'t':''}">${tight?'':'<div id="misGlobe" style="height:10.2rem"></div>'}<div style="min-width:0"><div style="display:flex;align-items:center;gap:1.5rem"><b class="s-key" style="font-size:2.1rem;line-height:1;white-space:nowrap">${planLong(d.s)}</b><div class="s-cutoff">${plural(d.stops.length,'Stop')}${d.systems>1?`, ${d.systems} Systems`:d.body?`, ${esc(d.body)} First`:''}<br><span class="s-m" style="font-size:.9rem">${[less>=1?`${fmt(less)} min Shorter Than as Accepted`:'',S.length>most?`First ${most} Shown`:''].filter(Boolean).slice(0,tight?1:2).join(', ')||'&nbsp;'}</span></div>${SECTIONS.plan?`<span style="margin-left:auto">${goLink('plan','Open Plan','s-btn')}</span>`:''}</div>`+
     `<div class="s-stops">${S.slice(0,most).map(stop).join('')}</div>`+
@@ -394,6 +375,7 @@ async function impClick(e){
 // lowest and highest rep a contract pays, to this faction or to the first one it names
 function gainOf(i,f){ const m=mrow(i), g=(m[MR.GAINS]||[]).length?m[MR.GAINS]:m[MR.FAC]&&m[MR.REP]?[[m[MR.FAC],m[MR.REP]]]:[], who=g.some(x=>x[0]===f)?f:(g[0]||[])[0], v=g.filter(x=>x[0]===who).map(x=>x[1]); return v.length?[Math.min(...v),Math.max(...v),who]:[0,0,null]; }
 // the faction's standings on one scale: what is counted, what is missing to the target
+// W: its width in units, as wide as its box in 1/16 rem the texts are as large as on the page
 function rulerSvg(f,target,W=880,y0=-14){
   const R=repOf(f), L=ladder(f), have=R.have, after=v=>(L.find(x=>x[1]>v)||[])[1], goal=target||R.need||null, end=Math.max(have,after(goal||have)||0,goal||0)||1000;
   const mx=niceScale(end*1.03,6), x=v=>1+Math.min(1,v/mx.max)*(W-2), short=v=>v>=1e6?+(v/1e6).toFixed(2)+'M':v>=1e5?+(v/1e3).toFixed(1)+'k':fmt(v), hx=x(have), gx=goal?x(goal):-99, wide=t=>t.length*6.8, n1=v=>v.toFixed(1);
@@ -409,11 +391,13 @@ function rulerSvg(f,target,W=880,y0=-14){
   if(have>0) s+=span(1,hx)+(inside?`<rect x="${n1((hx+1)/2-wide(lab)/2-6)}" y="26" width="${n1(wide(lab)+12)}" height="16" style="fill:var(--panel)"/><text class="t" x="${n1((hx+1)/2)}" y="39" font-size="14" text-anchor="middle">${lab}</text>`:`<text class="t" x="1" y="22" font-size="14">${lab}</text>`);
   if(goal){ const mid=(hx+gx)/2, t=`${esc((L.find(q=>q[1]===goal)||[''])[0])} ${short(goal)}`, right=gx+14+wide(t)*1.15<W, gap=fmt(goal-have), clash=!inside&&have>0&&mid-wide(gap)/2<wide(lab)+12;
     s+=span(hx,gx)+(clash?'':`<text class="t" x="${n1(mid)}" y="22" font-size="14.5" text-anchor="middle">${gap}</text>`)+`<path d="M${n1(gx)} 14V83" style="stroke:var(--accent-text)" stroke-width="2"/><text class="t" x="${n1(gx+(right?9:-9))}" y="${right?26:mid+wide(gap)/2>gx-14-wide(t)*1.15?0:22}" font-size="15" text-anchor="${right?'start':'end'}">${t}</text>`; }
-  return `<svg class="s-rul" viewBox="0 ${y0} ${W} ${116-y0}" style="width:100%;display:block" font-family="Bahnschrift, Arial" role="img" aria-label="${lab}">${s}</svg>`;
+  return `<svg class="s-rul" viewBox="0 ${y0} ${W} ${116-y0}" style="width:100%;display:block" font-family="Hanken Grotesk, Arial" role="img" aria-label="${lab}">${s}</svg>`;
 }
 
 // ==== reputation ====
 const REP={f:null};
+const repRuler=()=>{ const b=$('#repRul'); if(b) b.innerHTML=rulerSvg(REP.f,0,Math.max(520,Math.round(b.clientWidth/parseFloat(getComputedStyle(document.documentElement).fontSize)*16))); };
+addEventListener('resize',()=>{ if(section==='reputation') repRuler(); });
 function secReputation(){
   if(!DATA.missions||!DATA.csr){ $('#content').innerHTML=`<div class="s-page">${headBox('Reputation')}${NO_DATA}</div>`; return; }
   const P=planOf(), stand=DATA.csr.stand, nb=f=>(stand[f]||[]).reduce((a,x)=>a+x[3].length,0), on1=k=>repOn(repOf(k)), part=k=>repOf(k).need?repPart(k):-1;
@@ -423,16 +407,16 @@ function secReputation(){
   const facs=L.map(k=>{ const q=repOf(k), o=repOn(q); return `<button type="button" class="s-ring s-hov ${k===f?'s-sel':''} ${o?'':'off'}" data-facsel="${attrEsc(k)}" title="${attrEsc(k)}">${coinOf(k)}<span class="s-cutoff" style="display:block">${esc(facName(k))}</span><small class="s-cutoff" style="display:block">${facTrack(k)&&!o?esc(facTrack(k)):(facTrack(k)?esc(facTrack(k))+', ':'')+(!ladder(k).length?`${fmt(q.have)} Rep`:o?esc((q.now||'Neutral').replace(' Guild Member','').replace('Security Contractor','Security')):'Not Counted')}</small></button>`; }).join('');
   const head=`<div class="s-plate s-rh">${coinOf(f)}<div style="min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem"><b class="s-cutoff" style="font-size:1.25rem">${esc(f)}</b><span class="s-m" style="font-size:.86rem;flex:none">${S.length?`${plural(S.reduce((a,x)=>a+x[2],0),'Contract')}, ${plural(nb(f),'Blueprint')}`:'No Standings'}</span></div>`+
     `<div style="display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr) auto;gap:1.5rem;margin-top:.4rem;white-space:nowrap"><div><span class="s-m" style="font-size:.88rem">${own?'Your':'Minimum'} Rep</span><div class="big s-key">${on?fmt(r.have):'\u2013'}</div>${on?esc(r.now||(S.length?'Neutral':'')):'<span class="s-m">Not Counted Yet</span>'}</div><div style="min-width:0"><span class="s-m" style="font-size:.88rem">Enter Your Rep</span>${repForm(f)}<span class="s-m s-cutoff" style="font-size:.84rem;display:block" id="repErr">${r.source==='proven'?esc(r.proven.reason):r.entry?`Entered ${dayLong(r.entry.at)}`:'None Yet'}</span></div>`+
-    `<div class="s-r">${r.next?`<span class="s-m" style="font-size:.88rem">Rep to ${esc(r.next)}</span><div class="big">${fmt(r.gap)}</div>`:''}</div></div></div></div>`;
+    `<div class="s-r">${r.next?`<span class="s-m" style="font-size:.88rem">Rep to ${esc(r.next)}</span><div class="big">${fmt(r.gap)}</div>`:''}</div></div></div>${ladder(f).length?'<div id="repRul"></div>':''}</div>`;
   const steps=S.map(([n,th,c,b],i)=>{ const got=on&&i<=at, to=i===at+1, dim=got||to?'':'s-m'; return `<div class="s-row s-st ${to?'s-sel':''}"><svg viewBox="0 0 16 16" style="width:1rem"><circle cx="8" cy="8" r="7" style="fill:${got?'var(--accent)':'var(--track)'};stroke:${dim?'var(--g4)':'var(--accent-text)'}" stroke-width="1.5"/></svg><span class="s-cutoff ${dim}">${esc(n)}</span><span class="s-r s-m s-n">${fmt(th)}</span><span class="s-r s-n ${dim}">${fmt(c)}</span><span style="${dim?'opacity:.45':''}">${scaleBar(b.length,mb)}</span><b class="s-r s-n ${dim}">${fmt(b.length)}</b></div>`; }).join('');
   const paid=payAny()&&r.runs.some(c=>payOf(c[0]));
   const runs=r.runs.map(c=>{ const pool=poolOf(c[0]), miss=pool.filter(x=>!bpHas(x)).length; return `<div class="s-row" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem;padding:.2rem 0"><div style="min-width:0"><div class="s-cutoff">${esc(mrow(c[0])[MR.TITLE])}</div><span class="s-m s-cutoff" style="font-size:.84rem;display:block">${[c[4].length>2?'All Three Systems':c[4].map(esc).join(' and '),!pool.length?'No Blueprints':miss?bpGives(miss):'Pool Complete'].filter(Boolean).join(', ')}</span></div><span class="s-r s-n">${upTo(c[1],c[2])}</span>${paid?[0,1].map(k=>`<span class="s-r s-n">${(payOf(c[0])||[])[k]?fmt(payOf(c[0])[k]):'\u2013'}</span>`).join(''):''}<b class="s-r s-n">${c[3]?fmt(c[3]):''}</b></div>`; }).join('');
   let opens='';
-  if(nx){ const kinds={}, miss=nx[3].map(bpRow).filter(x=>x&&!bpHas(x)), first=miss.filter(x=>{ const k=bpGroup(x[3])[0]+bpType(x); return kinds[k]?false:(kinds[k]=true); }), three=first.concat(miss.filter(x=>!first.includes(x))).slice(0,3);
-    opens=secBox('Opens at '+esc(nx[0]),`${plural(nx[2],'Contract')}, ${plural(nx[3].length,'Blueprint')}`,three.length?`<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;flex:1">${three.map(x=>`<button type="button" class="s-tile" data-bp="${attrEsc(x[0])}" title="${attrEsc(x[1])}">${bpPicOf(x,{st:'height:auto;flex:1;min-height:3.8rem'})}<span style="font-size:.92rem">${esc(x[1])}</span></button>`).join('')}</div>`:`<div class="s-empty" style="min-height:5rem">${nx[3].length?'You Own All of Them':'No New Blueprints at This Standing'}</div>`,'flex:1'); }
+  if(nx){ const kinds={}, miss=nx[3].map(bpRow).filter(x=>x&&!bpHas(x)), first=miss.filter(x=>{ const k=bpGroup(x[3])[0]+bpType(x); return kinds[k]?false:(kinds[k]=true); }), three=first.concat(miss.filter(x=>!first.includes(x))).slice(0,8);
+    opens=secBox('Opens at '+esc(nx[0]),`${plural(nx[2],'Contract')}, ${plural(nx[3].length,'Blueprint')}`,three.length?`<div class="s-opn">${three.map(x=>`<button type="button" class="s-tile" data-bp="${attrEsc(x[0])}" title="${attrEsc(x[1])}">${bpPicOf(x,{st:'height:auto;flex:1;min-height:3.8rem'})}<span>${esc(x[1])}</span></button>`).join('')}</div>`:`<div class="s-empty" style="min-height:5rem">${nx[3].length?'You Own All of Them':'No New Blueprints at This Standing'}</div>`,'flex:1'); }
   $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',P.counted[1]?`Counted From ${fmt(P.counted[0])} of ${fmt(P.counted[1])} Contracts${P.counted[0]<P.counted[1]?', the Rest Have No Known Rep':''}`:'No Contract Counted Yet')}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs">${facs}</div>`)}<div class="s-col" style="gap:.7rem">${head}`+
-    (S.length?secBox('What Each Standing Opens','Contracts, New Blueprints',steps):'')+secBox('Most Rep per Run, Open Now',runs?(paid?'Rep, aUEC, aUEC per Hour, Runs':'Rep per Run, Runs'):'',runs||'<div class="s-empty" style="min-height:3.4rem">No Open Contract</div>',opens?'':'flex:1')+opens+'</div></div></div>';
-  $('#content').querySelectorAll('[data-facsel]').forEach(b=>b.onclick=()=>{ REP.f=b.dataset.facsel; redraw(); });
+    (S.length?secBox('What Each Standing Opens','',`<div class="s-row s-st s-ch"><span></span><span>Standing</span><span class="s-r">Rep</span><span class="s-r">Contracts</span><span>New Blueprints</span><span></span></div>${steps}`):'')+secBox('Most Rep per Run, Open Now','',runs?`<div class="s-row s-ch" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem"><span>Contract</span><span class="s-r">${paid?'Rep':'Rep per Run'}</span>${paid?'<span class="s-r">aUEC</span><span class="s-r">per Hour</span>':''}<span class="s-r">Runs</span></div>${runs}`:'<div class="s-empty" style="min-height:3.4rem">No Open Contract</div>',opens?'':'flex:1')+opens+'</div></div></div>';
+  repRuler(); $('#content').querySelectorAll('[data-facsel]').forEach(b=>b.onclick=()=>{ REP.f=b.dataset.facsel; redraw(); });
 }
 
 // ==== ships ====
@@ -440,7 +424,7 @@ let SHIP=null, SHIP_SORT='most';
 function secShips(){
   const L=shipsOf().list.slice(), top=L.length?L[0].h:1, year=L.reduce((a,s)=>s.last>a?s.last:a,'').slice(0,4);
   if(SHIP_SORT==='last') L.sort((a,b)=>b.last.localeCompare(a.last)||b.h-a.h); if(SHIP_SORT==='name') L.sort((a,b)=>a.n.localeCompare(b.n));
-  const card=(s,i)=>`<button type="button" class="s-ship ${i?'':'big'}" data-ship="${attrEsc(s.n)}"><span class="im">${picHtml('ship',s.c,{s:i?480:1600,now:i<9})}</span><span class="cp"><span class="l1"><span class="s-cutoff">${esc(s.n)}</span><b>${hrs(s.h)} <small>h</small></b></span><small class="l2"><span>${i?(s.last.slice(0,4)===year?dayShort:dayLong)(s.last):'Last Flown '+dayLong(s.last)}</span><span>${s.size?s.size[0].toFixed(1)+' m':''}</span></small>${scaleBar(s.h,top)}</span></button>`;
+  const card=(s,i)=>`<button type="button" class="s-ship ${i?'':'big'}" data-ship="${attrEsc(s.n)}"><span class="im">${picHtml('ship',s.c,{s:i?480:1600,now:i<9})}</span><span class="cp"><span class="l1"><span class="s-cutoff ${s.n.length>21?'s-lg':''}">${esc(s.n)}</span><b>${hrs(s.h)} <small>h</small></b></span><small class="l2"><span>${i?(s.last.slice(0,4)===year?dayShort:dayLong)(s.last):'Last Flown '+dayLong(s.last)}</span><span>${s.size?s.size[0].toFixed(1)+' m':''}</span></small>${scaleBar(s.h,top)}</span></button>`;
   $('#content').innerHTML=`<div class="s-page"><div class="s-head"><h1>Ships <span class="s-m" style="font-size:1rem;margin-left:.8rem;font-weight:var(--w-text)">${L.length?`${fmt(L.length)} Flown`:''}</span></h1><div class="s-seg">${[['most','Most Flown'],['last','Last Flown'],['name','Name']].map(([k,t])=>`<button type="button" data-ssort="${k}" class="${SHIP_SORT===k?'on':''}">${t}</button>`).join('')}</div></div>`+
     (L.length?`<div class="s-ships">${L.map(card).join('')}</div>`:'<div class="s-empty">Each ship shows here after its first flight</div>')+'</div>';
   $('#content').querySelectorAll('[data-ssort]').forEach(b=>b.onclick=()=>{ SHIP_SORT=b.dataset.ssort; redraw(); });
@@ -456,7 +440,7 @@ function secShip(){
   const facts=[...(s.size?[['Length',s.size[0].toFixed(1)+' m'],['Width',s.size[1].toFixed(1)+' m'],['Height',s.size[2].toFixed(1)+' m']]:[]),['First Flown',s.p0?esc(pLabel(s.p0)):dayLong(s.first)],['Last Flown',dayLong(s.last)]];
   const fl=s.flights.map(([at,sec,a,b])=>{ const x=spot(a), y=spot(b); return `<div class="s-row s-fl"><span class="s-m">${dayShort(at)}</span>${x[1]}<span class="s-cutoff">${x[0]}</span><span class="s-m">\u2192</span>${y[1]}<span class="s-cutoff">${y[0]}</span><span>${sec==null?'':sec<60?'<1 min':fmt(Math.round(sec/60))+' min'}</span></div>`; }).join('');
   const ls=lost.map((x,i)=>`<div class="s-row s-ls">${red(i+1)}<span class="s-m">${dayLong(x[0])}</span><span class="${x[4]?'s-cutoff':'s-m'}">${x[4]?esc(x[4][0])+(x[4][1]&&x[4][1]!==x[4][0]?', '+esc(x[4][1]):''):'Unknown'}</span><span>${p2Cause(x[2])}</span></div>`).reverse().join('');
-  $('#content').innerHTML=`<div class="s-page"><div class="s-plate s-one"><div style="display:flex;flex-direction:column">${goLink('ships','\u2039 Ships','s-m')}<div class="nm ${s.n.length>14?'long':''}">${esc(s.n)}</div><span class="s-m">${esc(s.man)}</span><div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
+  $('#content').innerHTML=`<div class="s-page"><div class="s-plate s-one"><div style="display:flex;flex-direction:column">${goLink('ships','\u2039 Ships','s-m')}<div class="nm ${s.n.length>14?'long':''}">${esc(s.n)}</div><span class="s-m">${esc(s.man)}</span>${SECTIONS.items&&s.c?`<button type="button" class="s-btn s" style="align-self:start;margin-top:.5rem" data-item="${attrEsc(s.c)}">Specs</button>`:''}<div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
     `<div class="s-k3">${kp.map(([v,t,k])=>`<div><b>${v}</b>${t}<i>${k}</i></div>`).join('')}</div></div><div class="pic">${picHtml('ship',s.c,{s:1600,now:1})}${s.size?`<div class="s-dim">${s.size[0].toFixed(1)} m</div>`:''}</div>`+
     `<div style="display:flex;flex-direction:column;gap:.8rem"><div class="s-facts">${facts.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`+
     (L.length>1?`<div style="margin-top:auto"><span class="s-m" style="font-size:.88rem">Other Ships</span><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.4rem">${L.filter(x=>x!==s).slice(0,2).map(x=>`<button type="button" class="s-tile" data-ship="${attrEsc(x.n)}" title="${attrEsc(x.n)}">${slotHtml('ship',x.c,{st:'height:4.4rem'})}<span style="text-align:left">${esc(x.n)} <span class="s-m">${hrs(x.h)} h</span></span></button>`).join('')}</div></div>`:'')+'</div></div>'+

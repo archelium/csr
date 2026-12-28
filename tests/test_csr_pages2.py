@@ -9,8 +9,10 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_assets  # noqa: E402
 import sc_csr_load  # noqa: E402
 import sc_csr_bp  # noqa: E402
+import sc_csr_next  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_mine  # noqa: E402
 import sc_csr_pages2  # noqa: E402
@@ -20,7 +22,7 @@ import sc_names  # noqa: E402
 import sc_stats  # noqa: E402
 
 NODE = shutil.which("node")
-SCRIPT = sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_trades.TRADES_JS + sc_csr_mine.script()
+SCRIPT = sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_trades.TRADES_JS + sc_csr_mine.script()
 VIEW = {"missions": {"total": 4, "complete": 2, "fail": 1, "abandon": 1, "rate": 50}, "hours": 5, "sessions": 2, "months": {"2026-05": 7200},
         "outcomes": {"clean": 2, "crash": 1}, "outcomes_rated": 3, "rough_pct": 33.3, "avg_min": 95, "longest_h": 3, "active_days": 2, "streak": 1}
 
@@ -50,6 +52,7 @@ const mk=()=>new Proxy(function(){},{get:(t,k)=>k===Symbol.toPrimitive?()=>0:k==
 const boxes={}; globalThis.document=new Proxy({},{get:(t,k)=>k==='querySelector'?q=>q==='#content'?boxes.c=boxes.c||{classList:{},querySelectorAll:()=>[],innerHTML:''}:mk():k==='querySelectorAll'?()=>[]:k==='hidden'?true:mk(),set:()=>true});
 globalThis.location={protocol:'file:',hash:'',reload(){}}; globalThis.localStorage={getItem:()=>null,setItem(){}}; Object.defineProperty(globalThis,'navigator',{value:{},configurable:true});
 globalThis.addEventListener=()=>{}; globalThis.window=globalThis; globalThis.scrollTo=()=>{}; globalThis.scrollY=0; globalThis.matchMedia=()=>({matches:false,addEventListener(){}});
+globalThis.innerWidth=1440; globalThis.innerHeight=900; globalThis.CSS={supports:()=>true}; globalThis.getComputedStyle=()=>({fontSize:'16px',getPropertyValue:()=>''});
 globalThis.setInterval=()=>0; globalThis.setTimeout=()=>0; globalThis.fetch=()=>new Promise(()=>{}); globalThis.requestAnimationFrame=()=>0;
 """
     return node(stub + body + "\n;process.stdout.write(JSON.stringify(" + expr + "));process.exit(0);")
@@ -61,7 +64,7 @@ class Logic(unittest.TestCase):
         got = page("[facBase('Eckhart Security (Security)'),facTrack('Eckhart Security (Security)'),facShort('Eckhart Security (Security)'),facShort('Covalex'),facName('Northrock Service Group (Bounty Hunting)')]")
         self.assertEqual(got, ["Eckhart Security", "Security", "Eckhart (Security)", "Covalex", "Northrock"])
         self.assertEqual(page("[coinHtml('Dead Saints (Hauling)').includes('>DS<'),picSrc('faction',facBase('Dead Saints (Hauling)'))]"),
-                         [True, "/api/pic?k=faction&c=Dead%20Saints&s=480"])
+                         [True, "/api/pic?k=faction&c=Dead%20Saints&s=480&v=" + sc_assets.mark()])
 
     def test_no_code_name_is_shown(self):
         names = page("['EXCEPTION_ACCESS_VIOLATION','EXCEPTION_BREAKPOINT','STATUS_CRYENGINE_GPU_CRASH','STATUS_CRYENGINE_NEW_ONE',null].map(e=>p2Fault(e).n)")

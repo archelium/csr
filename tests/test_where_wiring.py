@@ -17,7 +17,7 @@ LOG = {"server": {"shard": "a", "t": 1}, "contracts": [], "loadout": {}}
 
 class PayloadTests(unittest.TestCase):
     def payload(self, **reader):
-        r = mock.Mock(pop=None, mem=None, pos=None, ground=None, turns=sc_where.Turns())
+        r = mock.Mock(pop=None, mem=None, pos=None, ground=None, facing=None, turns=sc_where.Turns())
         r.configure_mock(**reader)
         with mock.patch.object(sc_stats, "_SHARD_READER", r), mock.patch.object(sc_stats, "_SHARD_NAMES", mock.Mock(map={})), \
                 mock.patch.object(sc_livelog, "get_state", lambda *a: {**LOG, "server": dict(LOG["server"])}):
@@ -32,6 +32,13 @@ class PayloadTests(unittest.TestCase):
         self.assertAlmostEqual(srv["pos"]["t"], t, places=3)
         self.assertAlmostEqual(srv["pos"]["age"], 3.25, delta=.2)
         self.assertEqual({k: srv["ground"][k] for k in ("x", "body", "err", "src")}, {"x": 153.4123, "body": "Daymar", "err": .001, "src": "screen"})
+
+    def test_the_look_direction_goes_along(self):
+        t = time.time() - 1
+        ground = {"x": 1, "y": 2, "z": 3, "t": t, "id": "a", "body": "Nyx I", "err": .001, "src": "screen"}
+        look = {"head": 221.6, "down": 22.4, "t": t, "id": "a", "body": "Nyx I"}
+        self.assertEqual(self.payload(ground=ground, facing=look)["log"]["server"]["look"]["head"], 221.6)
+        self.assertNotIn("look", self.payload(ground=ground, facing=dict(look, id="b"))["log"]["server"])     # another server
 
     def test_measured_turns_go_along(self):
         turns = sc_where.Turns()

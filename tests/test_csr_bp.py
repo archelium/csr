@@ -48,6 +48,7 @@ const isEra=()=>false,inEra=()=>false,view=()=>({}),modal=()=>{},gotoSec=s=>{sec
 const payOf=i=>i===0?[28000]:null;
 const PL=(have,need)=>({have,done:1,now:'',next:'Junior',need,runs:[[0,100,100,4,['Nyx']]],from:[]});
 const ACC={career:{blueprints:OWNED},csr:{plan:{rep:{Acme:PL(100,500),Guild:PL(0,900)},path:PATH,counted:[1,1]}},order:[]};
+const innerWidth=1440, getComputedStyle=()=>({fontSize:'16px'});
 const A=()=>ACC, DATA={ch:{LIVE:{acct:{me:ACC}}},missions:{rows:MIS,factions:{Acme:{l:[['Neutral',0],['Junior',500],['Senior',2000]]},Guild:{l:[['Applicant',0],['Member',900]]}},version:'5.0'},bp_catalog:{rows:ROWS,sets:SETS,fams:FAMS,meta:{K1:['','A','Icebox Inc.']},version:'5.0'}};
 const SECTIONS={blueprints:{fn:()=>secBlueprints(),title:'Blueprints'}};
 """

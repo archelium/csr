@@ -38,7 +38,7 @@ HEALTH_S = 90                     # how long the new version gets to answer
 SELFTEST_S = 90
 PROMPT_S = 600
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-BACKUP_FILES = ("csr_archive.json", "csr_config.json", "csr_prefs.json", "csr_spots.json", "csr_refinery.json")
+BACKUP_FILES = ("csr_archive.json", "csr_config.json", "csr_prefs.json", "csr_spots.json", "csr_loadouts.json", "csr_refinery.json")
 MODES = ("ask", "auto", "off")
 RUNNING = ("download", "verify", "prompt", "install", "restart")
 
@@ -150,13 +150,18 @@ def _inline(text):
     return out
 
 
+NOTE_HEADS = {"New in CSR": "New in CSR", "New in Kestrel": "New in Kestrel", "New": "New", "Added": "New", "Improved": "Improved",
+              "Changed": "Improved", "Fixed": "Fixed"}
+
+
 def parse_notes(body):
-    """{"Added": [item], "Changed": [...], "Fixed": [...]} from the release notes. An item is _inline()'s list."""
+    """{"New in CSR": [item], "New in Kestrel": [...], "New": [...], "Improved": [...], "Fixed": [...]} from the release
+    notes, the headings before beta.32 (Added, Changed) too. An item is _inline()'s list."""
     out, head, cur = {}, None, None
     for ln in str(body or "").replace("\r", "").split("\n"):
         h = re.match(r"^#{2,4}\s+(.+?)\s*$", ln)
         if h:
-            head, cur = (h[1] if h[1] in ("Added", "Changed", "Fixed") else None), None
+            head, cur = (NOTE_HEADS.get(h[1])), None
         elif head and re.match(r"^\s*[-*] ", ln):
             cur = [re.sub(r"^\s*[-*] ", "", ln).strip()]
             out.setdefault(head, []).append(cur)

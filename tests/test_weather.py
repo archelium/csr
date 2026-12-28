@@ -1,0 +1,79 @@
+"""Temperature on the Places card: the numbers per place, the curve, and where there is none."""
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_climate  # noqa: E402
+import sc_csr_places as P  # noqa: E402
+import sc_csr_weather as W  # noqa: E402
+import sc_poi_data as poi  # noqa: E402
+
+ROWS = poi.PLACES["Nyx I"]
+
+# measured outdoors, December 2026: place, degrees the sun was past noon, C
+MEASURED = [("Liberated Stronghold Illyana", 143, 11.8), ("Liberated Stronghold Illyana", -98, 5.9),
+            ("Liberated Stronghold Livesey", -83, 23.3), ("Liberated Stronghold Livesey", 56, 37.9),
+            ("Liberated Stronghold Olivia", -157, -3.1), ("Liberated Stronghold Victoria", -96, 20.6),
+            ("Dagger's Edge Lab", -72, -7.6), ("Diablo's Quarters", 74, 34.4)]
+
+
+def day(name):
+    return W.days("Nyx I", ROWS, 1000)[next(i for i, r in enumerate(ROWS) if r[0] == name)]
+
+
+class Numbers(unittest.TestCase):
+    def test_what_was_measured_is_within_the_spread(self):
+        for name, sun, was in MEASURED:
+            mid, swing = day(name)
+            self.assertLess(abs(mid + swing * math.cos(math.radians(sun - W.PEAK)) - was), W.SPREAD, (name, sun))
+
+    def test_every_place_on_the_ground_has_one_none_in_orbit(self):
+        for r, d in zip(ROWS, W.days("Nyx I", ROWS, 1000)):
+            self.assertEqual(d is None, math.hypot(*r[3:6]) / 1000 - 1000 > 6, r[0])
+            if d:
+                self.assertTrue(-12 < d[0] - d[1] <= d[0] + d[1] < 54, r[0])
+
+    def test_only_where_the_formula_is_proven(self):
+        self.assertEqual(list(sc_climate.AT), ["Nyx I"])
+        self.assertEqual(set(W.days("Hurston", poi.PLACES["Hurston"], 1000)), {None})
+
+    def test_a_list_for_other_rows_says_nothing(self):
+        self.assertEqual(set(W.days("Nyx I", ROWS[1:] + ROWS[:1], 1000)), {None})
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class Curve(unittest.TestCase):
+    def test_curve_and_sun(self):
+        sun = "\n".join(re.findall(r"^function sun(?:Hour|At)\(.*$", P.PLACES_JS, re.M))
+        js = W.WEATHER_JS.replace("setInterval(wxAgain,30000); addEventListener('resize',wxAgain);", "")
+        code = f"""const T0=1798167655; Date.now=()=>T0*1000; const remPx=()=>1, PLN=null, inTime=s=>s+' s';
+const PLC={{turn:{{N:{{c:[1,0,0],h:2.4,a0:0,t0:T0}}}},w:{{0:[10,4]}}}}, B=['N'], X=[[-1,0,0],[1,0,0],[0,1,0]], pBody=i=>B, pXyz=i=>X[i];
+{sun}
+{js}
+console.log(JSON.stringify([sunHour(0)[0],Math.abs(sunHour(1)[0]),sunHour(0,T0+2160)[0],sunAt(0),sunAt(1),wxHas(0),wxHas(1),wxT([10,4],WX.peak),wxT([10,4],WX.peak-180),wxN(-3.4),wxCurve(0,400,120)]))"""
+        got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+        noon, night, later, down, up, has, no, top, low, minus, svg = got
+        self.assertAlmostEqual(noon, 0)
+        self.assertAlmostEqual(night, 180)
+        self.assertAlmostEqual(later, 90)                                   # a quarter turn on
+        self.assertEqual([down[0], round(down[1])], ["Sunset", 2160])
+        self.assertEqual([up[0], round(up[1])], ["Sunrise", 2160])
+        self.assertEqual((has, no), (True, False))
+        self.assertAlmostEqual(top, 14)
+        self.assertAlmostEqual(low, 6)
+        self.assertEqual(minus, "\u22123")
+        self.assertIn(">14\u00b0<", svg)
+        self.assertIn(">6\u00b0<", svg)
+        self.assertIn("Day", svg)
+        self.assertIn("Night", svg)
+        self.assertNotIn("NaN", svg)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -18,6 +18,7 @@ import sc_csr_data  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_placedata as D  # noqa: E402
 import sc_csr_places as P  # noqa: E402
+import sc_csr_space  # noqa: E402
 import sc_csr_steel  # noqa: E402
 import sc_plan  # noqa: E402
 import sc_poi_data as poi  # noqa: E402
@@ -228,19 +229,26 @@ class Store(unittest.TestCase):
     def act(self, **b):
         return D.act(sc_stats, b, self.now)
 
-    def test_last_known_plan_after_the_game(self):
+    def test_no_missions_after_the_game(self):
         self.assertTrue(self.now()["live"])
         got = self.now(False)
-        self.assertEqual((got["live"], got["n"], [s["name"] for s in got["stops"]], got["start"]["name"]), (False, 2, ["Two"], "Start Lab"))
+        self.assertEqual((got["live"], got["n"], [s["name"] for s in got["stops"]], got["start"]["name"]), (False, 0, [], "Start Lab"))
+        self.assertEqual(self.now()["n"], 2)
         self.assertGreater(got["at"], 0)
 
-    def test_last_known_plan_from_the_log_when_no_page_was_open(self):
+    def test_stations_are_no_cities_on_the_map(self):
+        js = P.PLACES_JS
+        self.assertIn("['station','Stations','Station']", js)
+        self.assertIn("t[1]='station'", js)
+        for n in ("Glaciem Ring", "Keeger Belt"):
+            self.assertIn(n, sc_csr_space.SPACE_JS)
+
+    def test_no_missions_from_the_log_of_the_last_game(self):
         with open(os.path.join(self.dir.name, "Game.log"), "w", encoding="utf-8") as fh:
             fh.write(self.TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted:  Haul: " [1] to queue. New queue size: 1, MissionId: [{MID % 1}], ObjectiveId: [] [T]\n')
             fh.write(self.TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "New Objective: Go to Two: " [1] to queue. New queue size: 1, MissionId: [{MID % 1}], ObjectiveId: [x] [T]\n')
         got = self.now(False)
-        self.assertEqual((got["n"], [s["name"] for s in got["stops"]]), (1, ["Two"]))
-        self.assertEqual(self.now(False)["n"], 1)
+        self.assertEqual((got["n"], got["stops"]), (0, []))
 
     def test_nothing_known(self):
         got = self.now(False)
@@ -346,7 +354,7 @@ class Markup(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = os.path.join(d, "p.js")
             with open(f, "w", encoding="utf-8") as fh:
-                fh.write(sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + P.PLACES_JS)
+                fh.write(sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_space.SPACE_JS + P.PLACES_JS)
             r = subprocess.run(["node", "--check", f], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr[:800])
 

@@ -249,6 +249,11 @@ def _manifest():
         return {}
 
 
+def mark():
+    """Short mark of the files this version downloads, another one when any of them changed."""
+    return hashlib.sha256(json.dumps(_manifest().get("packs", {}), sort_keys=True).encode()).hexdigest()[:8]
+
+
 def setup(folder, enabled=lambda: True):
     global _STORE
     _STORE = Store(_manifest(), folder, enabled=enabled)

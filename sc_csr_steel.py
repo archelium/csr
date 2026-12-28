@@ -2,15 +2,16 @@
 dashboard page. sc_csr_pages.py has the pages made for it, sc_stats.py the ones still to be redrawn.
 
 Three levels, light from above: page, plate (raised), well (sunk). Every class starts with "s-". All sizes
-are in rem, one rem is 16 px at 1440x900 and follows the window. Color has a meaning: green open or passed,
+are in rem. One rem is 15 px at 1440x900 and grows slower than the window, a large one shows more. Color has a meaning: green open or passed,
 amber next, red lost. The logo's cyan is used nowhere else."""
 
+import sc_assets
+
 STEEL_CSS = r"""
-/* ==== Steel: tokens ==== */
-:root{
-  /* Arial has no weight below 400, so a PC without Bahnschrift shows labels at 400. The Macs' DIN is bold only */
-  --font-display:Bahnschrift,Arial,sans-serif;--font-mono:var(--font-display);
-  --w-title:420;--w-strong:400;--w-text:340;
+/* ==== Steel: tokens. The Overview keeps them, sc_csr_lean.py changes them for all other pages ==== */
+:root,.s-ov{
+  --font-display:"Hanken Grotesk",Bahnschrift,Arial,sans-serif;--font-mono:var(--font-display);
+  --w-title:500;--w-strong:500;--w-text:400;
   --bg:#0b0d10;--side:#0e1013;--tx:#e6ebf0;--lb:#98a2ad;--dm:#7d8792;--ac:#c9d3de;--on:#1d0a02;--ln:#333a42;--tick:#6b7681;
   /* the one accent: menu mark, selected rows and tabs, filled bars, patches in view, main button, key numbers.
      hi and lo are the ends of its gradients, dim its tint, text what small text and thin lines use (the
@@ -47,7 +48,7 @@ STEEL_CSS = r"""
   --menu-bg:#1a1f24;--arc1:var(--accent-hi);--arc2:var(--accent-lo);--menu-shadow:0 0 0 1px var(--cut),0 1.4rem 3rem rgba(0,0,0,.75);--hover-tint:rgba(214,228,242,.07);--soft:rgba(214,228,242,.05);
   --topbar-bg:#171b20;--scan:transparent;--r-lg:.42rem;--r-md:.42rem;--r-sm:.32rem;--sel-chev:96a0ab;
 }
-:root[data-theme="light"]{
+:root[data-theme="light"],:root[data-theme="light"] .s-ov{
   --bg:#d3d9df;--side:#dfe4e9;--tx:#12171c;--lb:#4b5661;--dm:#5b6671;--ac:#2f3842;--ln:#aab4be;--tick:#8b97a3;
   --accent-dim:rgba(185,98,47,.18);--accent-text:var(--accent-lo);
   --ok:#0f7a41;--warn:#925800;--bad:#b3202f;
@@ -78,7 +79,7 @@ STEEL_CSS = r"""
   --menu-bg:#f7f9fa;--menu-shadow:0 0 0 1px #a6b0ba,0 1.2rem 2.4rem rgba(30,42,54,.35);--hover-tint:rgba(30,42,54,.07);--soft:rgba(30,42,54,.05);
   --topbar-bg:#eff2f4;--sel-chev:4b5661;
 }
-html{font-size:clamp(13.6px,min(calc(100vw/90),calc(100vh/57.4)),25.6px)}
+html{font-size:clamp(13.8px,calc(4.5px + .68*min(100vw/90,100vh/57.4)),22.8px)}
 body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color:var(--tx);background:var(--bg)}
 .app{display:block}.app::after,body::before{display:none}
 :focus-visible{outline:2px solid var(--tx);outline-offset:2px}
@@ -100,7 +101,7 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .s-i.sub{height:1.9rem;font-size:.9rem;margin-left:1.5rem}.s-i .chev{width:.6rem;margin-left:.2rem;transition:transform .15s}.s-i[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .s-nav hr{border:0;height:1px;margin:.55rem 1.4rem;flex:none;background:var(--cut);box-shadow:0 1px 0 var(--hi2)}
 #nav{display:flex;flex-direction:column;flex:none}#subs{display:flex;flex-direction:column}#subs[hidden]{display:none}
-.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
+.navn{margin-left:auto;margin-right:.9rem;font-style:normal;font-size:.84rem;color:var(--accent-text)}.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
 .s-foot{margin-top:auto;padding:.8rem 1.2rem 0;display:flex;flex-direction:column;gap:.6rem;flex:none}
 .s-tools{display:flex;justify-content:space-between;gap:2px;padding:3px;border-radius:.45rem;background:var(--wellbg);box-shadow:var(--well)}
 .iconbtn,.statusbtn{all:unset;box-sizing:border-box;flex:1;height:2rem;display:grid;place-items:center;border-radius:.3rem;color:var(--lb);cursor:pointer;position:relative}
@@ -231,7 +232,7 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .foot-link,.act{border-radius:.32rem;background:var(--btn);border:0;box-shadow:var(--btns);color:var(--tx)}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,#updBox,#scopeWrap{display:none}
-  .s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
+  .navn{position:absolute;right:.15rem;top:.1rem;margin:0;font-size:.72rem}.s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
   .scopemenu,.bellmenu,.statusmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
 }
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
@@ -304,23 +305,34 @@ FRAME_HTML = DEFS + r"""
 
 # Menu, scope switch, pictures and drawn parts. Uses $, esc, fmt and the scope functions of the page.
 STEEL_JS = r"""
+// ---- sizes: the Overview grows with the window, --z is its size over the rem of the other pages
+function lookSize(){
+  const u=Math.min(innerWidth/90,innerHeight/57.4), rem=parseFloat(getComputedStyle(document.documentElement).fontSize);
+  document.documentElement.style.setProperty('--z',innerWidth<=900||!CSS.supports('zoom','1.2')?1:(Math.min(25.6,Math.max(13.6,u))/rem).toFixed(4));
+}
+lookSize(); addEventListener('resize',lookSize);
+// the hours are measured, so they are drawn again once the typeface is there
+document.fonts.load('700 20px "Hanken Grotesk"','0').then(f=>{ if(f.length&&section==='overview') redraw(); }).catch(()=>{});
+
 // ---- the menu: a page shows up here once SECTIONS has it, 0 is a line
-const NAV=['overview','next','blueprints','reputation','plan','places',0,'missions','ships','flight','combat','economy','activity',0];
+const NAV=['overview','next','blueprints','reputation','plan','places',0,'missions','ships','items','loadouts','flight','combat','economy','activity',0];
 const NAV_MORE=['stability','system','orgs','legacy'];
 const NAV_IC={overview:'M2 13V7l6-4 6 4v6zM6 13V9h4v4',next:'M2 8h10M8 4l4 4-4 4M14.5 3v10',blueprints:'M2 2h12v12H2zM5 5h6v6H5zM8 2v3M8 11v3M2 8h3M11 8h3',reputation:'M8 1.5l5.5 2.2v4C13.5 11 11 13.5 8 14.5 5 13.5 2.5 11 2.5 7.7v-4zM5.5 7.5l2 2 3-3.5',
   plan:'M3.5 12.5a1.5 1.5 0 1 0 0-.01M12.5 3.5a1.5 1.5 0 1 0 0-.01M5 12.5h5a2.25 2.25 0 0 0 0-4.5H6a2.25 2.25 0 0 1 0-4.5h5',places:'M8 14.5S3 10 3 6.3a5 5 0 0 1 10 0C13 10 8 14.5 8 14.5zM8 8a1.7 1.7 0 1 0 0-.01',missions:'M4 2h8v12H4zM6 5.5h4M6 8h4M6 10.5h2.5',
   ships:'M8 1.5l1.5 6 5 3v1.5l-5-1v2l1.5 1.5H5l1.5-1.5v-2l-5 1V10.5l5-3z',flight:'M2 12c4 0 6-1.5 8-6M7.5 6.5L10.5 5l1.3 3M2 14.5h12',combat:'M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M12.5 8a4.5 4.5 0 1 0 0 .01',economy:'M2 13.5h12M3.5 13v-4M6.5 13V6M9.5 13V8M12.5 13V3',
-  activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
+  loadouts:'M2 4.5h7M13 4.5h1M9 2.5h4v4H9zM2 11.5h1M7 11.5h7M3 9.5h4v4H3z',items:'M2.5 3h11M2.5 6.5h11M2.5 10h11M2.5 13.5h11M6 3v10.5',activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
 let navOpen=false;
 function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next' : section; }
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
   const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;
-  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':''}</button>`:'';
+  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':k==='next'?'<i class="navn" id="navNext"></i>':''}</button>`:'';
   $('#nav').innerHTML=NAV.map(k=>k?li(k):'<hr>').join('')+
     `<button type="button" class="s-i" id="navMore" aria-expanded="${navOpen}" title="More">${navIcon('more')}<span>More</span><svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><div id="subs" ${navOpen?'':'hidden'}>${NAV_MORE.map(k=>li(k,'sub')).join('')}</div>`;
-  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH);
+  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH); navCount();
 }
+// how many blueprints you track, beside What's Next
+function navCount(){ const e=$('#navNext'); if(e) e.textContent=bpPins().length||''; }
 $('#nav').onclick=e=>{
   const s=e.target.closest('[data-sec]'); if(s){ gotoSec(s.dataset.sec); return; }
   if(e.target.closest('#navMore')){ navOpen=!navOpen; renderNav(); if(navOpen) $('#subs').scrollIntoView({block:'nearest'}); $('#navMore').focus({preventScroll:true}); } };
@@ -352,8 +364,10 @@ const SIL={
   drive:'M14 38h10l8-14h36l8 14h10v24H76l-8 14H32l-8-14H14zM50 36a14 14 0 1 0 0 28 14 14 0 0 0 0-28z',mining:'M8 42h34l10-10h22l18 12v12L74 68H52L42 58H8v-5h22v-6H8z',shirt:'M34 14l16 8 16-8 24 16-9 18-11-5v45H30V43l-11 5-9-18z',
   optic:'M12 40h12v-6h50l14 10v14L74 68H24v-6H12zM36 72h24v10H36z',item:'M50 10l36 18v44L50 90 14 72V28zM50 20L26 32l24 12 24-12z',outpost:'M50 28a22 22 0 1 0 0 44 22 22 0 0 0 0-44z',place:'M14 84V44l24-14v14l24-14v14h24v40zM28 60v12h12V60zM56 60v12h12V60z',
   body:'M50 12a38 38 0 1 0 0 76 38 38 0 0 0 0-76zM50 22a28 28 0 0 1 26 18c-14 6-38 6-52 0a28 28 0 0 1 26-18z',unknown:'M50 14a36 36 0 0 1 25 10l-7 7a26 26 0 0 0-18-7zM80 30a36 36 0 0 1 6 24l-10-1a26 26 0 0 0-4-17zM84 64a36 36 0 0 1-17 18l-4-9a26 26 0 0 0 12-13zM56 86a36 36 0 0 1-25-6l6-8a26 26 0 0 0 18 4zM22 72a36 36 0 0 1-8-24l10 1a26 26 0 0 0 6 17zM18 38a36 36 0 0 1 18-20l4 9a26 26 0 0 0-13 14z'};
+// changes with the pictures, else the browser shows the ones from before an update for a day
+const PIC_V='__PIC_V__';
 const PIC_OFF=location.protocol==='file:';
-function picSrc(kind,key,s){ return `/api/pic?k=${kind}&c=${encodeURIComponent(key)}&s=${s||480}`; }
+function picSrc(kind,key,s){ return `/api/pic?k=${kind}&c=${encodeURIComponent(key)}&s=${s||480}&v=${PIC_V}`; }
 function picOk(img){ img.parentNode.classList.add('ok'); }
 // what to draw: kind ship, item or place, key the class or the place's name, o.sil the silhouette, o.s 480 or 1600, o.now: load at once
 function picHtml(kind,key,o={}){
@@ -406,4 +420,4 @@ function coinHtml(f,p,o={}){
     else { const k=R*1.34*(FAC_WIDE[who]||1); s+=`<g class="lg"><image href="${u}" x="${60-k/2}" y="${60-k/2}" width="${k}" height="${k}" style="filter:brightness(${FAC_LUM[who]||1.05})" opacity="${dimmed}" ${miss}/></g>`; } }
   return `<svg class="s-coin ${PIC_OFF?'ini':''}" viewBox="0 0 120 120" style="${o.st||''}" aria-hidden="true">${s}<circle cx="60" cy="60" r="${R-1.6}" fill="url(#dsh)"/></svg>`;
 }
-"""
+""".replace("__PIC_V__", sc_assets.mark())

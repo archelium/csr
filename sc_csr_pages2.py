@@ -8,6 +8,7 @@ import os
 import json
 
 import sc_assets
+import sc_csr_items
 
 
 def _pic_keys(kind):
@@ -90,8 +91,11 @@ def pics(core, data):
             if name in items:
                 by_item.setdefault(name, []).append(cls)
     have_s, have_i = _pic_keys("ship"), _pic_keys("item")
+    spec = sc_csr_items.SPECS
     return {"ship": {n: _best(by_ship[n], have_s) for n in sorted(ships) if n in by_ship},
-            "item": {n: _best(by_item[n], have_i) for n in sorted(items) if n in by_item}}
+            "item": {n: _best(by_item[n], have_i) for n in sorted(items) if n in by_item},
+            # the names with a page in the Catalog
+            "spec": {n: c for of, know in ((by_ship, spec.ship), (by_item, spec.of)) for n in sorted(of) if n in ships or n in items for c in sorted(of[n], key=len)[:9] if know(c)}}
 
 
 PAGES2_CSS = r"""
@@ -182,12 +186,12 @@ function p2Split(a){
   return `<div class="p2-split" role="img" aria-label="${attrEsc(a.map(x=>x[0]+' '+pc(x[1])+' %').join(', '))}">${a.map((x,i)=>`<i class="${col[i]}" style="flex:${x[1]} 1 0" title="${attrEsc(x[0])}"></i>`).join('')}</div><div class="p2-pct"><span>0</span><span>50</span><span>100 %</span></div><div class="p2-leg">${a.map((x,i)=>`<div><i class="${col[i]}"></i>${x[0]}<b>${x[2]??fmt(x[1])} <small>${pc(x[1])} %</small></b></div>`).join('')}</div>`;
 }
 const p2Short=v=>v>=1e9?+(v/1e9).toFixed(1)+'B':v>=1e6?+(v/1e6).toFixed(1)+'M':v>=1e4?+(v/1e3).toFixed(1)+'k':fmt(v);
-// rows: {n name, v value, d text, p picture, t tooltip, ship: opens its page, href}
+// rows: {n name, v value, d text, p picture, t tooltip, ship: opens its page, item: class of a page in the Catalog, href}
 function p2Bars(rows,o={}){
   if(!rows.length) return p2Empty(o.none||'Nothing Here in This Period');
   const q=niceScale(o.max||Math.max(...rows.map(r=>r.v))||1,o.k||4), pic=rows.some(r=>r.p);
   const row=r=>{ const t=r.t?`title="${attrEsc(r.t)}"`:'', in_=`${pic?r.p||'<span></span>':''}<span class="s-cutoff">${esc(r.n)}</span><u><i style="width:${Math.min(100,r.v/q.max*100).toFixed(1)}%"></i></u><span class="v">${r.d??fmt(r.v)}</span>`;
-    return r.ship?`<button type="button" data-ship="${attrEsc(r.ship)}" ${t}>${in_}</button>`:r.href?`<a href="${r.href}" target="_blank" rel="noopener" ${t}>${in_}</a>`:`<div ${t}>${in_}</div>`; };
+    return r.ship?`<button type="button" data-ship="${attrEsc(r.ship)}" ${t}>${in_}</button>`:r.item?`<button type="button" data-item="${attrEsc(r.item)}" ${t}>${in_}</button>`:r.href?`<a href="${r.href}" target="_blank" rel="noopener" ${t}>${in_}</a>`:`<div ${t}>${in_}</div>`; };
   return `<div class="p2-bars ${pic?'p':''}" style="--w:${o.w||'12rem'};--n:${q.n};--rows:${rows.length}">${rows.map(row).join('')}<div class="ax"><div class="p2-ax">${[...Array(q.n+1)].map((_,i)=>`<s class="${i&&i<q.n?'mid':''}" style="left:${i/q.n*100}%">${i===0||i===q.n||i*2===q.n?p2Short(+(i*q.s).toFixed(4)):''}</s>`).join('')}</div></div></div>`;
 }
 // table: heads [text, width, right?], rows of cells
@@ -208,8 +212,10 @@ const p2Item=(n,c)=>slotHtml('item',c||p2Pics().item[n]||'',{sil:p2Sil(n)});
 // "Ruin Station above Pyro VI" and "Stanton Gateway (Nyx)" go by the bare name
 const p2PlaceKey=n=>/\bSystem$/.test(n)?'':n.replace(/\s+(at the|above|on|near|in orbit of)\s.*$/,'').replace(/\s*\(.*?\)$/,'');
 const p2Place=n=>slotHtml('place',p2PlaceKey(n),{sil:/\bSystem$/.test(n)?'body':'place'});
-const p2ShipRow=(n,v,d,o)=>Object.assign({n,v,d,p:p2Ship(n)},p2Flown(n)?{ship:n}:{href:wikiURL(n)},o);
-const p2ItemRow=(n,v,d,o)=>Object.assign({n,v,d,p:p2Item(n),href:wikiURL(n)},o);
+// a page in the Catalog, the wiki without one
+const p2Spec=n=>SECTIONS.items&&(p2Pics().spec||{})[n]?{item:p2Pics().spec[n]}:{href:wikiURL(n)};
+const p2ShipRow=(n,v,d,o)=>Object.assign({n,v,d,p:p2Ship(n)},p2Flown(n)?{ship:n}:p2Spec(n),o);
+const p2ItemRow=(n,v,d,o)=>Object.assign({n,v,d,p:p2Item(n)},p2Spec(n),o);
 // one typical piece for a group of items
 const P2_KIND={'Magazines & ammo':['behr_rifle_ballistic_01_mag','mag'],'Magazines':['behr_rifle_ballistic_01_mag','mag'],'Medical':['crlf_medgun_01','item'],'Tools':['grin_multitool_01','mining'],'Tools & gadgets':['grin_multitool_01','mining'],'Armor':['cds_combat_medium_core_01_02_01','core'],'Grenades':['behr_gren_frag_01','item'],'Weapons':['behr_rifle_ballistic_01','rifle'],'Guns':['behr_rifle_ballistic_01','rifle'],
   'Weapon attachments':['behr_optics_holo_x1_s1','optic'],'FPS weapons & armor':['behr_rifle_ballistic_01','rifle'],'Ship weapons & components':['behr_lasercannon_s3','shipgun'],'Cargo':['carryable_tbo_fl_1scu_commodity_processedgoods_ventfilters','item'],'Food & drink':['food_burrito_01_a','item'],'Clothing':['987_jacket_01_01_01','shirt'],'Fuel':['carryable_2h_fl_05x05x05_commodity_gas_flammable_hydrogen','item']};
@@ -314,7 +320,7 @@ function p2FlightShips(v){
   const lead=`<div class="s-plate p2-ship"><div style="min-width:0"><span class="s-m">${time?'Most Time Aboard':'Most Flown'}</span><div class="nm s-cutoff">${esc(s[0])}</div><span class="s-m">${[time&&s[5]?p2Hours(s[5]):'',p2Sess(s[1])].filter(Boolean).join(', ')}</span>`+
     p2Kp([[v.aboard_hours?p2Hours(v.aboard_hours):null,'Aboard Ships',v.aboard_hours?(v.crew_hours?`${p2Hours(v.crew_hours)} in Other Players\u2019 Ships`:'Since Dec 2025'):'Logged From Dec 2025'],[v.ships_unique,'Different Ships'],[v.ships_flown_total,'Ship Boardings','Sessions x Ship'],[to,'Take-offs',p2Tlm],[fleet||null,'Fleet Size',fleet?'Ships at ASOP, All Time':'Logged From 4.8']],'','margin-top:1.5rem')+
     `</div><button type="button" class="im" ${p2Flown(s[0])?`data-ship="${attrEsc(s[0])}"`:''} aria-label="${attrEsc(s[0])}">${picHtml('ship',p2Pics().ship[s[0]]||'',{s:1600,now:1})}</button></div>`;
-  const rows=L.slice(0,9).map(r=>[p2Ship(r[0]),p2Flown(r[0])?`<a href="#" data-ship="${attrEsc(r[0])}" onclick="event.preventDefault()">${esc(r[0])}</a>`:link(wikiURL(r[0]),esc(r[0])),r[5]?p2Hours(r[5]):'<span class="s-m">\u2013</span>',fmt(r[1]),r[6]?p2Hours(r[6]):'<span class="s-m">\u2013</span>',`<span class="s-m">${p2Span(r[2],r[3])}</span>`]);
+  const rows=L.slice(0,24).map(r=>[p2Ship(r[0]),p2Flown(r[0])?`<a href="#" data-ship="${attrEsc(r[0])}" onclick="event.preventDefault()">${esc(r[0])}</a>`:p2Spec(r[0]).item?`<a href="#" data-item="${attrEsc(p2Spec(r[0]).item)}">${esc(r[0])}</a>`:link(wikiURL(r[0]),esc(r[0])),r[5]?p2Hours(r[5]):'<span class="s-m">\u2013</span>',fmt(r[1]),r[6]?p2Hours(r[6]):'<span class="s-m">\u2013</span>',`<span class="s-m">${p2Span(r[2],r[3])}</span>`]);
   return lead+`<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)"><div class="s-col">${secBox('Ship Size','Sessions',p2Split((v.ship_size||[]).map(([n,c])=>[esc(n),c])),'flex:none')}`+
     secBox('Most Flown Ships',v.ships_since?`Hours Since ${esc(v.ships_since)}`:'',p2Table([['','4rem'],['Ship',''],['Aboard','4.6rem',1],['Sessions','5.2rem',1],['Seat','4.4rem',1],['First to Last','11rem',1]],rows,'--h:2.05rem')+(n?`<div style="margin-top:auto;padding-top:.5rem">${goLink('ships',n>1?`All ${fmt(n)} Ships`:'Ships','s-btn s')}</div>`:''),'flex:1')+
     `</div>${secBox('Roles Flown','Sessions',p2Bars((v.ship_role||[]).map(([n,c])=>({n,v:c})),{w:'14rem'}).replace('p2-bars','p2-bars p2-tall'))}</div>`;

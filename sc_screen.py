@@ -291,6 +291,26 @@ def zones_in(lines):
     return out
 
 
+_CAM_RE = re.compile(r"Cam\s?D[i1l][rt]\W{0,3}\s*([-\u2013\u2014~]?)\s?(" + _D + r"{1,3})\s+([-\u2013\u2014~]?)\s?(" + _D + r"{1,3})\s+([-\u2013\u2014~]?)\s?(" + _D + r"{1,3})(?=\s*(?:F[O0]|$))", re.I)
+
+
+def cam_in(lines):
+    """The three numbers of the CamDir line in degrees, None when it wasn't read."""
+    rows = []
+    for t, (x, y, _, h) in sorted(lines, key=lambda q: q[1][1] + q[1][3] / 2):
+        mid = y + h / 2
+        if rows and mid - rows[-1][0] < max(4, .5 * h):
+            rows[-1][1].append((x, t))
+        else:
+            rows.append((mid, [(x, t)]))
+    for _, parts in rows:
+        m = _CAM_RE.search(" ".join(t for _, t in sorted(parts)))
+        if m:
+            v = tuple((-1 if m[i] else 1) * int(m[i + 1].translate(_DIGIT)) for i in (1, 3, 5))
+            return v if all(abs(a) <= 180 for a in v) else None
+    return None
+
+
 def settle(reads):
     """One (x, y, z) out of several readings of the same picture, None unless two agree on every number to half a metre. A
     minus gets lost, it is never made up."""
@@ -507,15 +527,18 @@ def look_pop(ocr, strip, near=(), window=game_window, shot=grab, now=time.time):
             mem = top[0][0]
     pos, seen = pos_in(lines), []
     # the zone lines larger, until two readings of this picture agree
-    zones, top = [zones_in(lines)], min(ch, max(172, int(.24 * ch)))
+    zones, top, cam = [zones_in(lines)], min(ch, max(172, int(.24 * ch))), cam_in(lines)
     for grow in (3, 4):
-        zones.append(zones_in(ocr.read(cw, top, raw[:cw * top * 4], grow)))
+        big = ocr.read(cw, top, raw[:cw * top * 4], grow)
+        zones.append(zones_in(big))
+        cam = cam_in(big) or cam
         exact = place_in(zones, near)
         if exact["ground"] or exact["pos"] and not exact["body"]:
             break
     if not exact["ground"] and (not (pos or exact["pos"]) and near or exact["body"]):
         seen, more = look_ground(ocr, raw, cw, ch, near or (exact["body"],))
         exact = place_in(zones + more, near)
+    exact["cam"] = cam
     return "text", [g for g in got if g], pos, mem, seen, exact if exact["pos"] or exact["ground"] else None
 
 
@@ -559,11 +582,11 @@ def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
     x, y, w, h = win
     cw, ch = int(w * POP_W), max(172, int(h * .08)) + 2
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
-    reads, any_text, good, exact = [], False, None, None
+    reads, any_text, good, exact, cam = [], False, None, None, None
     for cut in ([first] if first else []) + [c for c in WHERE_CUTS if c != first]:
         lines = ocr.read(*text_only(raw, cw, ch, cut[0]), cut[1])
         any_text = any_text or any(re.search(r"zone|pos\W|root", t, re.I) for t, _ in lines)
-        z = zones_in(lines)
+        z, cam = zones_in(lines), cam_in(lines) or cam
         if not z:
             continue
         good = good or cut
@@ -571,6 +594,8 @@ def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
         exact = place_in(reads, near)
         if exact["pos"] and (exact["ground"] or not exact["body"]):
             break
+    if exact:
+        exact["cam"] = cam
     return "text" if any_text else "none", exact if exact and (exact["pos"] or exact["ground"]) else None, good or first
 
 
@@ -607,6 +632,7 @@ class Reader:
         self.sure = None            # the last spot both lines or /showlocation agreed on
         self.grounds = []
         self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
+        self.facing = None          # {"head": degrees from north, "down", "t", "id", "body"}, only while the camera is level
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
         self.mem, self.mems = None, []      # {"used", "total" in MB, "t"}, the last reads
@@ -735,6 +761,11 @@ class Reader:
         if e["pos"] and e["ground"]:
             self.turns.measure(e["body"], e["pos"], e["ground"], t)
         self.take(t, shard, "screen", e["pos"], e["ground"], e["body"], e["err"])
+        g, turn = self.ground, self.turns.angle(e["body"], t) if e["body"] else None
+        if e.get("cam") and turn is not None and g and g["t"] == t:
+            got = sc_where.look(e["body"], (g["x"], g["y"], g["z"]), e["cam"], turn)
+            if got:
+                self.facing = {"head": got[0], "down": got[1], "t": t, "id": shard, "body": e["body"]}
 
     def fits(self, t, shard, ground, body, turned=True):
         """Can one line of the display on its own be right? An 8 read as a 3 is off by km and looks the same in every enlargement."""
