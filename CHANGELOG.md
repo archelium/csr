@@ -142,13 +142,22 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Armor:** 3D view on a male or female figure, as a full set or alone, with a skin menu.
+- **Scenes:** Hangar and Space for 3D ships.
+
 ### New in Kestrel
 - **Site Map by Hand:** SITE opens the plan of a nearby site and steps through the next ones.
 
 ### Improved
+- **Pictures:** New pictures for all ship guns and armor.
 - **Site Map:** Stays open at a site while your position can't be read.
 - **Position:** More reliable reading on bright backgrounds and with ReShade.
 - **Position:** Steadier marker on foot.
+
+### Fixed
+- **3D Models:** Fixed wrong material layers on some FPS weapons and ships.
+- **Hornet F7CM:** Fixed a white plate on the wing with Fleet Week paints.
 
 ## [2.0.0-beta.40] — 2026-12-29
 
