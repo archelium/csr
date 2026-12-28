@@ -154,6 +154,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Site Plan:** Live position and floor on the site plan, with the nearest door, terminal, safe and elevator.
 - **Feed:** Seven filters, with session statistics, destroyed ships, players seen and earned blueprints.
 
+### Improved
+- **Updates:** Update check at every start and every hour instead of every 6 hours.
+
 ### Fixed
 - **Places:** Asteroid belts missing on one side at medium zoom.
 - **Ships:** Incorrect image for the Apollo Medivac.
