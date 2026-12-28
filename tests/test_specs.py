@@ -1,0 +1,175 @@
+"""Technical specs of ships, guns, parts, weapons and armor: the builder on small records, the reader's sums, the shipped list."""
+import os
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [HERE, os.path.join(HERE, "tools")]
+import build_specs as B  # noqa: E402
+import sc_specs  # noqa: E402
+
+REAL = sc_specs.Specs(lambda: sc_specs.default_path(HERE))
+SHOT = '<SWeaponActionFireSingleParams fireRate="{r}"><launchParams><SProjectileLauncher pelletCount="{p}" damageMultiplier="{m}"/></launchParams></SWeaponActionFireSingleParams>'
+
+
+def shot(rate=100, pellets=1, mult=1):
+    return SHOT.format(r=rate, p=pellets, m=mult)
+
+
+def modes(xml):
+    return B.modes(ET.fromstring(f"<fireActions>{xml}</fireActions>"))
+
+
+def step(delay, unit, inner, times=1):
+    return f'<SWeaponSequenceEntryParams delay="{delay}" unit="{unit}" repetitions="{times}"><weaponAction>{inner}</weaponAction></SWeaponSequenceEntryParams>'
+
+
+def seq(*steps):
+    return f'<SWeaponActionSequenceParams><sequenceEntries>{"".join(steps)}</sequenceEntries></SWeaponActionSequenceParams>'
+
+
+class Modes(unittest.TestCase):
+    def test_single_and_pellets(self):
+        self.assertEqual(modes(shot(50, 8)), [{"m": "single", "rpm": 50, "x": 8}])
+
+    def test_damage_multiplier_counts(self):
+        self.assertEqual(modes(shot(100, 2, .5)), [{"m": "single", "rpm": 100, "x": 1}])
+
+    def test_barrels_in_turn_are_one_rate(self):
+        self.assertEqual(modes(seq(*[step(750, "RPM", shot(750))] * 3)), [{"m": "auto", "rpm": 750, "x": 1}])
+
+    def test_uneven_sequence(self):
+        # two quick shots and a second of rest: 2 shots in 1.2 s
+        got = modes(seq(step(300, "RPM", shot()), step(1, "Seconds", shot())))
+        self.assertEqual(got, [{"m": "auto", "rpm": 100, "x": 1}])
+
+    def test_burst_keeps_its_pause(self):
+        x = '<SWeaponActionFireBurstParams fireRate="900" shotCount="3" cooldownTime="0.25"><launchParams><SProjectileLauncher pelletCount="1"/></launchParams></SWeaponActionFireBurstParams>'
+        self.assertEqual(modes(x), [{"m": "burst", "rpm": 900, "x": 1, "n": 3, "wait": .25}])
+
+    def test_charge(self):
+        x = f'<SWeaponActionFireChargedParams chargeTime="2" cooldownTime="1"><weaponAction>{shot(350)}</weaponAction><maxChargeModifier damageMultiplier="6"/></SWeaponActionFireChargedParams>'
+        self.assertEqual(modes(x), [{"m": "charge", "x": 1, "charge": 2, "wait": 1, "full": 6}])
+
+    def test_beam(self):
+        x = '<SWeaponActionFireBeamParams fullDamageRange="65" zeroDamageRange="80"><damagePerSecond><DamageInfo DamageEnergy="120" DamagePhysical="0"/></damagePerSecond></SWeaponActionFireBeamParams>'
+        self.assertEqual(modes(x), [{"m": "beam", "dps": {"e": 120}, "range": [65, 80]}])
+
+    def test_unknown_mode_has_no_number(self):
+        self.assertEqual(modes("<SWeaponActionParallelParams/>"), [])
+
+
+class Ammo(unittest.TestCase):
+    def test_hit_and_explosion_stay_apart(self):
+        a = B.ammo(ET.fromstring("""<A speed="550" lifetime="2"><projectileParams><BulletProjectileParams>
+          <detonationParams><P><explosionParams maxRadius="5"><damage><DamageInfo DamagePhysical="0" DamageEnergy="7"/></damage></explosionParams></P></detonationParams>
+          <damage><DamageInfo DamagePhysical="12" DamageEnergy="0"/></damage>
+          <damageDropParams><B><damageDropMinDistance><DamageInfo DamagePhysical="40" DamageEnergy="0"/></damageDropMinDistance>
+          <damageDropPerMeter><DamageInfo DamagePhysical="0.05" DamageEnergy="0"/></damageDropPerMeter>
+          <damageDropMinDamage><DamageInfo DamagePhysical="10" DamageEnergy="0"/></damageDropMinDamage></B></damageDropParams>
+        </BulletProjectileParams></projectileParams></A>"""))
+        self.assertEqual(a, {"dmg": {"p": 12}, "boom": {"e": 7}, "drop": [40, .05, 10], "v": 550, "range": 1100})
+
+
+class Variant(unittest.TestCase):
+    BASE = """<Vehicle><Parts id="p"><Part name="main" mass="100" id="m"><Parts><Part name="Body" damageMax="50"/><Part name="gun"><ItemPort minSize="1" maxSize="2" id="g"/></Part></Parts></Part></Parts>
+      <Modifications><Modification name="Big"><Elems><Elem idRef="m" name="mass" value="130"/><Elem idRef="g" name="maxSize" value="3"/></Elems></Modification>
+      <Modification name="Other" patchFile="Modifications/Other"/></Modifications></Vehicle>"""
+
+    def read(self, name, patch=None):
+        return B.vehicle(B.variant(ET.fromstring(self.BASE), name, patch))
+
+    def test_plain(self):
+        self.assertEqual(self.read(""), ({"kg": 100, "hull": ["Body", 50]}, {"gun": (1, 2)}))
+
+    def test_single_values(self):
+        self.assertEqual(self.read("big"), ({"kg": 130, "hull": ["Body", 50]}, {"gun": (1, 3)}))
+
+    def test_whole_block(self):
+        new = ET.fromstring('<Modifications><Parts id="p"><Part name="main" mass="7"/></Parts></Modifications>')
+        self.assertEqual(self.read("Other", lambda n: new if n == "Modifications/Other" else None), ({"kg": 7, "hull": None}, {}))
+
+
+class Loadout(unittest.TestCase):
+    def test_the_id_wins_over_a_left_over_name(self):
+        r = B.Records.__new__(B.Records)
+        r.by_name, r.by_ref = {"old": "old.xml"}, {"id": "new.xml"}
+        self.assertEqual(r.of({"entityClassName": "Old", "entityClassReference": "id"}), "new.xml")
+        self.assertEqual(r.of({"entityClassName": "Old", "entityClassReference": "gone"}), "old.xml")
+
+
+class Sums(unittest.TestCase):
+    def setUp(self):
+        self.s = sc_specs.Specs(lambda: None)
+        self.s._d = {"specs": [
+            {"k": "gun", "s": 3, "dmg": {"e": 100}, "v": 1000, "range": 2000, "modes": [{"m": "auto", "rpm": 600, "x": 1}], "em": 5},
+            {"k": "gun", "s": 3, "dmg": {"p": 10}, "modes": [{"m": "burst", "rpm": 900, "x": 1, "n": 3, "wait": .25}]},
+            {"k": "shield", "s": 1, "hp": 90, "shield": 3000, "regen": 700, "use": 2, "em": 100},
+            {"k": "power", "s": 1, "make": 16, "em": 900}, {"k": "cooler", "s": 1, "cool": 34, "use": 3, "ir": 50}],
+            "of": {"g": 0, "b": 1, "s": 2, "p": 3, "c": 4},
+            "ships": {"x": {"load": [["a", "g", 3, 3], ["b", "g", 3, 3], ["s1", "s", 1, 1], ["p", "p", 1, 1], ["c", "c", 1, 1], ["empty", "", 2, 2]]}}}
+
+    def test_dps(self):
+        self.assertEqual(self.s.dps(self.s.of("G")), 1000)
+        self.assertIsNone(self.s.dps(self.s.of("b")))       # a burst with a pause: what the pause adds is not checked in the game
+
+    def test_stock_total(self):
+        t = self.s.total("X")
+        self.assertEqual((t["dps"], t["volley"], t["shield"], t["regen"], t["make"], t["use"], t["cool"], t["em"], t["ir"]), (2000, 200, 3000, 700, 16, 5, 34, 1010, 50))
+        self.assertFalse(t["open"])
+
+    def test_change_and_empty_slot(self):
+        self.assertEqual(self.s.total("x", {"a": ""})["dps"], 1000)
+        self.assertEqual(self.s.total("x", {"s1": ""})["shield"], 0)
+
+    def test_a_gun_without_a_rate_is_said_so(self):
+        t = self.s.total("x", {"a": "b"})
+        self.assertEqual((t["dps"], t["open"]), (1000, ["a"]))
+
+    def test_unknown_things(self):
+        self.assertIsNone(self.s.of("nope"))
+        self.assertIsNone(self.s.total("nope"))
+        self.assertIsNone(sc_specs.Specs(lambda: "nope.json").of("g"))
+
+
+class Real(unittest.TestCase):
+    """the shipped list, read off the records of 5.0.205 by hand"""
+
+    def test_guns(self):
+        g = REAL.of("KLWE_LaserRepeater_S3")
+        self.assertEqual((g["dmg"], g["v"], g["range"], g["cap"], g["regen"], REAL.dps(g)), ({"e": 117.64}, 1480, 1924, 75, 15, 1470.5))
+        self.assertEqual(REAL.of("HRST_LaserScatterGun_S3")["modes"][0]["x"], 8)
+        self.assertEqual(REAL.of("behr_rifle_ballistic_01")["dmg"], {"p": 12})
+        self.assertEqual(REAL.of("behr_rifle_ballistic_01")["mag"], 40)
+
+    def test_gladius(self):
+        s, t = REAL.ship("AEGS_Gladius"), REAL.total("AEGS_Gladius")
+        self.assertEqual((s["scm"], s["boost"], s["max"], s["turn"], s["kg"]), (226, 520, 1193, [77, 55, 200], 48552))
+        self.assertEqual((round(t["dps"]), t["shield"], t["make"], t["use"], t["cool"]), (4035, 7414, 16, 18, 68))     # 18 segments, the quantum drive counts in another unit
+
+    def test_armor_and_its_backpacks(self):
+        a = REAL.of("cds_legacy_armor_heavy_core_01_01_01")
+        self.assertEqual((a["k"], a["slot"], a["cut"]["p"], a["temp"]), ("armor", "core", 40, [-75, 105]))
+        self.assertTrue(REAL.of("clda_utility_heavy_backpack_01_01_01")["cores"])
+
+    def test_every_loadout_part_is_known(self):
+        bad = [(c, p[1]) for c, s in REAL.d["ships"].items() for p in s["load"] if p[1] and not REAL.of(p[1])]
+        self.assertEqual(bad, [])
+
+    def test_stock_parts_fit_their_slots(self):
+        bad = [(c, p[0], p[1]) for c, s in REAL.d["ships"].items() for p in s["load"] if p[1] and p[3] and not p[2] <= REAL.of(p[1])["s"] <= p[3]]
+        self.assertLess(len(bad), 25, bad[:30])             # a few bespoke guns sit in slots of another size
+
+    def test_nothing_made_up(self):
+        for n, x in enumerate(REAL.d["specs"]):
+            self.assertIn(x["k"], sc_specs.KINDS)
+            for k, v in x.items():
+                self.assertFalse(v is None or v == {} or v == [], (n, k))
+
+    def test_size(self):
+        self.assertLess(os.path.getsize(sc_specs.default_path(HERE)), 1_500_000)
+
+
+if __name__ == "__main__":
+    unittest.main()
