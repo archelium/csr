@@ -91,7 +91,7 @@ function siteMarks(d){
     (SITE.fl?L('d',([x,y])=>at(x,y,'<circle class="do" r="4.5"/>'))+L('m',([x,y])=>at(x,y,'<path class="te" d="M0-7L7 5H-7z"/>'))+L('g',([x,y])=>at(x,y,'<path class="sa" d="M0-7L7 0 0 7-7 0z"/>'))+L('e',([x,y])=>at(x,y,'<path class="el" d="M-8-8H8V8H-8zM-4-1L0-5 4-1M-4 1.5L0 5.5 4 1.5"/>')):'')+
     (SITE.fl?L('r',([x,y])=>at(x,y,`<rect class="fd" ${sq} rx="2"/>`))+L('u',([x,y])=>at(x,y,'<circle class="fu" r="3.5"/>')):'')+
     L('s',([x,y],i)=>at(x,y,`<circle r="14" fill="transparent"/><circle class="sp" r="7"/>`,`data-sp="${i}" class="${SITE.sp===i?'on':''}"`))+L('t',([s,x,y])=>at(x,y,`<rect class="tu" x="-14" y="-11" width="28" height="22" rx="3"/><text class="tt" y="4.5">S${s}</text>`))+
-    (SITE.fl?L('v',([t,x,y])=>at(x,y,`<path class="kc" d="M-6-4H6V4H-6z"/><text class="kt" y="17">${esc(t)}</text>`))+L('n',([t,x,y])=>at(x,y,`<text class="rn"${/Elevator$|Exit$|^Card Door|^Vault Door/.test(t)?' y="22"':''}>${esc(t)}</text>`,`class="nm" data-x="${x}" data-y="${-y}"`)):L('b',([t,x,y])=>at(x,y,`<text>${esc(t)}</text>`,`class="nm" data-x="${x}" data-y="${-y}"`)))+'</svg>';
+    (SITE.fl?L('v',([t,x,y])=>at(x,y,`<path class="kc" d="M-6-4H6V4H-6z"/><text class="kt" y="17">${esc(t)}</text>`,`data-kx="${x}" data-ky="${-y}"`))+L('n',([t,x,y])=>at(x,y,`<text class="rn"${/Elevator$|Exit$|^Card Door|^Vault Door/.test(t)?' y="22"':''}>${esc(t)}</text>`,`class="nm" data-x="${x}" data-y="${-y}"`)):L('b',([t,x,y])=>at(x,y,`<text>${esc(t)}</text>`,`class="nm" data-x="${x}" data-y="${-y}"`)))+'</svg>';
 }
 // turrets and watchtowers around the site, north up, with the plan small in the middle
 function siteRound(d){
@@ -107,7 +107,7 @@ function siteFit(){
 }
 // a name that would lie on another one is left out until there is room, short names stay first. k: pixels a metre
 function siteNames(k,again){
-  const M=$('#siM'); if(!M||!again&&M._k&&Math.abs(k/M._k-1)<.02) return; M._k=k; const on=[];
+  const M=$('#siM'); if(!M||!again&&M._k&&Math.abs(k/M._k-1)<.02) return; M._k=k; const on=[...M.querySelectorAll('[data-kx]')].map(g=>({x:+g.dataset.kx*k,y:+g.dataset.ky*k+12,w:g.textContent.length*3.7+3}));
   [...M.querySelectorAll('.nm')].map(g=>({g,x:+g.dataset.x*k,y:+g.dataset.y*k,w:g.textContent.length*3.7+3})).sort((a,b)=>a.w-b.w).forEach(n=>{ const hit=on.some(o=>Math.abs(o.x-n.x)<o.w+n.w&&Math.abs(o.y-n.y)<17); n.g.style.display=hit?'none':''; if(!hit) on.push(n); });
 }
 function siteZoom(f,x=0,y=0){ const V=SITE.v, z=Math.max(1,Math.min(12,V.z*f)), q=z/V.z; V.x=x-(x-V.x)*q; V.y=y-(y-V.y)*q; V.z=z; siteFit(); }
