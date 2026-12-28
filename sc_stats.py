@@ -55,6 +55,7 @@ import sc_afk
 import sc_names
 import sc_csr_data
 import sc_csr_load
+import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
@@ -8142,8 +8143,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_mine.MINE_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_mine.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9144,6 +9145,7 @@ const scopeLabel = () => current==='all' ? 'entire career' : pLabel(current).toL
 const SECTIONS = {
   overview:{title:'Overview', fn:secOverview},
   next:{title:'What\u2019s Next', fn:secNext},
+  mine:{title:'Where to Mine', fn:secMine},
   blueprints:{title:'Blueprints', fn:secBlueprints},
   reputation:{title:'Reputation', fn:secReputation},
   // a saved copy of the page has no CSR behind it to ask for the places

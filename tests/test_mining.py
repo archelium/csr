@@ -6,6 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
+import sc_csr_mine
 import sc_live_files
 import sc_livelog
 import sc_mining
@@ -25,8 +26,9 @@ NYX, STN, PYR = ("NyxSolarSystem", "Nyx System"), ("StantonSolarSystem", "Stanto
 
 class Data(unittest.TestCase):
     def test_every_ore_has_a_number(self):
-        for code, name, sysn, ship, veh, hand in D["places"]:
+        for code, name, sysn, ship, veh, hand, ref in D["places"]:
             self.assertIn(sysn, ("stanton", "pyro", "nyx"))
+            self.assertIn(ref, {r[0] for r in D["refineries"] if r[1] == sysn} | {None})
             for ore in ship:
                 self.assertGreater((D["nyx"] if code == "nyx1" else D["ores"])[ore], 1000, (name, ore))
             for g in veh + hand:
@@ -230,11 +232,52 @@ class Model(unittest.TestCase):
         self.assertEqual(self.js("[mineTime('930').min,mineTime('').min,mineLeft(4320),mineLeft(59),mineLeft(50700)]"), [570, 0, "1 h 12 min", "1 min", "14 h 05 min"])
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class Stops(unittest.TestCase):
+    def js(self, expr):
+        code = sc_csr_mine.MINE_MODEL_JS + "\nconst D=" + json.dumps(sc_mining.file()) + ",N=c=>D.places.find(p=>p[0]===c)[1];console.log(JSON.stringify(" + expr + "))"
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "m.js")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(code)
+            r = subprocess.run([NODE, p], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def test_fewest_stops(self):
+        got = self.js("mineStopsIn(D,['Corundum','Lindinium','Tin','Borase','Riccite','Glacosite']).map(N)")
+        self.assertEqual(got[:2], ["Adir", "Arial"])
+        self.assertIn(got[2], ("Glaciem Ring", "Keeger Belt"))
+        self.assertEqual(len(got), 3)
+
+    def test_what_has_no_place_is_left_out(self):
+        self.assertEqual(self.js("[mineStopsIn(D,['Degnous Root']),mineStopsIn(D,[]),mineStopsIn(D,['Degnous Root','Tin']).map(N)]"), [[], [], ["Hurston"]])
+
+    def test_everything_at_once_ends_and_covers(self):
+        got = self.js("(()=>{const m=Object.keys(D.ores).concat(Object.keys(D.gems)),t=Date.now(),s=mineStopsIn(D,m);return [m.every(x=>minePlacesIn(D,x).some(p=>s.includes(p.c))),s.length,Date.now()-t]})()")
+        self.assertTrue(got[0])
+        self.assertLess(got[1], 10)
+        self.assertLess(got[2], 3000)
+
+    def test_places(self):
+        L = self.js("minePlacesIn(D,'Pressurized Ice').concat(minePlacesIn(D,'Glacosite'),minePlacesIn(D,'Tin'))")
+        self.assertTrue(all(p["num"] > 1000 for p in L))
+        self.assertEqual([p["num"] for p in L if p["n"] == "Nyx I"], [4000, 2098])
+        self.assertEqual(self.js("['stanton1a','stanton2b','pyro5c','pyro3','pyro3_l1','nyx1','nyx_keegerbelt','aaronhalo'].map(c=>mineKind(D,c))"),
+                         ["Moon of Hurston", "Moon of Crusader", "Moon of Pyro V", "Planet", "Asteroids", "Planet", "Asteroid Belt", "Asteroid Belt"])
+
+    def test_every_recipe_material_is_known_or_really_not_mined(self):
+        with open(os.path.join(os.path.dirname(sc_mining.__file__), "sc_recipes.json"), encoding="utf-8") as fh:
+            mats = [m[0] for m in json.load(fh)["materials"]]
+        lost = self.js("%s.filter(m=>!minePlacesIn(D,m).length)" % json.dumps(mats))
+        self.assertEqual(sorted(lost), ["Carinite", "Degnous Root", "Recycled Material Composite", "Saldynium (Ore)"])
+
+
 class Page(unittest.TestCase):
     def test_the_page_carries_it(self):
         main = sc_live_files.built()["/live/main.js"][1]
         self.assertNotIn("__MINE__", main)
-        for part in ("mineView()", '"nyx_keegerbelt"', "case'mine':"):
+        for part in ("mineView(pilot)", '"nyx_keegerbelt"', "case'mine':"):
             self.assertIn(part, main)
         self.assertNotIn('"_by"', main)
 

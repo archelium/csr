@@ -168,9 +168,13 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **ORES on Kestrel,** in a ship that mines. Opens when you switch to mining. Lists the ores where you are with the number
   the ship's scanner shows for one rock. Nyx I has its own numbers. 76 places, from the game files.
 - **NUMBER** names the rock. Type what the scanner says: 4,196 on Nyx I is 2 rocks of Tin.
-- **REFINERY on Kestrel.** Type in a refinery order, station and time left, and it counts down to **READY**. Shows in a mining ship,
+  What To Gather still needs is green on top.
+- **ORDERS on Kestrel,** your refinery orders. Type in station and time left, and it counts down to **READY**. Shows in a mining ship,
   at a station with a refinery and while an order runs. READY also stands in the top bar. The game's own message counts too.
-- Both have their own card on the phone, right under the ship.
+- ORES and ORDERS have their own card on the phone, right under the ship.
+- **Where to Mine.** The fewest stops for everything To Gather still needs, or every place of one material: share of the rocks,
+  scanner number, nearest refinery. Opens from **To Gather** and from a blueprint's recipe.
+- **To Gather** names the places under each material.
 
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.

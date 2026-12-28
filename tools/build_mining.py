@@ -11,7 +11,8 @@ The number is the rock's radar signature. The rocks of Nyx I have their own, abo
 
 ores    {name: number}, nyx {name: number on Nyx I}
 gems    {name: [number, "veh" or "hand"]}
-places  [code, name, system, {ship ore: percent of the ship rocks, null when not known}, [gems by vehicle], [gems by hand]]
+places  [code, name, system, {ship ore: percent of the ship rocks, null when not known}, [gems by vehicle], [gems by hand],
+         nearest refinery in the system or null]
 at      {station: code} of the stations at a Lagrange point or in a belt whose name doesn't say it
 refineries  [[name, system]]"""
 import argparse
@@ -199,6 +200,23 @@ def build(a):
             if not re.search(r"rest stop|orbit station", name):        # records of stations that were never built
                 refineries.append([name, sysn.lower()])
     refineries = sorted(refineries + MORE_REFINERIES, key=lambda q: (["stanton", "pyro", "nyx"].index(q[1]), q[0]))
+    spot = {}                   # where the refineries are, in Gm from the star
+    for name, sysn in refineries:
+        base = re.sub(r"\s*\(.*", "", name)
+        for n, s, k, xyz in space:
+            if s == sysn and (n == base or n == base + " Station" or n.startswith(base + " ") and re.match(r"[A-Z]{3}-L\d$", base)):
+                spot[name] = (sysn, [v / 1e9 for v in xyz])
+        for b, rows in sc_poi_data.PLACES.items():
+            if name not in spot and sc_poi_data.BODIES[b]["sys"] == sysn and any(r[0] in (base, base + " Station") for r in rows):
+                spot[name] = (sysn, sc_poi_data.BODIES[b]["c"])
+    lost = [r[0] for r in refineries if r[0] not in spot]
+    if lost:
+        print("no position:", lost)
+    for p in places:
+        c = next((v["c"] for v in sc_poi_data.BODIES.values() if v["code"] == p[0].split("_")[0]), None) if "_l" not in p[0] else next(
+            ([v / 1e9 for v in m] for b, m in marks if b == p[0]), None)
+        near = min(((math.dist(c, xyz), n) for n, (s, xyz) in spot.items() if s == p[2]), default=None) if c else None
+        p.append(near[1] if near else "Levski" if p[0] == "nyx_glaciemring" else None)
     return {"v": 1, "build": a.version, "ores": dict(sorted(ores.items())), "nyx": dict(sorted(nyx.items())),
             "gems": {n: list(v) for n, v in sorted(gems.items())}, "places": sorted(places, key=lambda p: p[0]), "at": at, "refineries": refineries}
 
