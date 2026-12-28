@@ -46,7 +46,7 @@ What each kind of attacker can do is in `relay/README.md`.
 
 ## Measured
 
-On one PC, December 28, 2026, `tools/squad_sim.py`, without an internet connection or certificate in between.
+The relay also runs on Ubuntu 26.04 in WSL. The numbers are from one Windows PC, December 28, 2026, `tools/squad_sim.py`, without an internet connection or certificate in between.
 
 | | 3 members | 20 squads of 8 |
 |---|---|---|
