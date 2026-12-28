@@ -143,7 +143,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [2.0.0-beta.39] — 2026-12-29
 
 ### New in CSR
-- **Hand Weapons:** 3D view with a skin menu for weapons, tools and attachments in the Catalog.
+- **FPS Weapons:** 3D view with a skin menu for weapons, tools and attachments in the Catalog.
 
 ### Improved
 - **Weapon Pictures:** New pictures for all weapons, tools and their skins.
