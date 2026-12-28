@@ -166,7 +166,7 @@ class Shipped(unittest.TestCase):
 
 
 def node(js, data=None):
-    code = sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + "const DATA=" + json.dumps(data) + ";process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
+    code = "const matchMedia=()=>({matches:false});" + sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + "const DATA=" + json.dumps(data) + ";process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
     r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)       # too long for a command line
     if r.returncode:
         raise AssertionError(r.stderr[-1500:])
@@ -267,6 +267,19 @@ class Page(unittest.TestCase):
         for key in node("return SH_SCENES.map(s=>s[0])"):
             self.assertIn(key + ":{n:", gl)
         self.assertEqual(node("return [shScene('space'),shScene(null),shScene('x')]"), ["space", "studio", "studio"])
+
+    def test_lamps(self):
+        """every ship's lamps are complete, and only the kinds it has get a button"""
+        lamps = sc_show._lamps()
+        self.assertGreater(len(lamps), 200)
+        for ship, rows in lamps.items():
+            for kind, joint, place, way, cone, color, power, reach, beat in rows:
+                self.assertIn(kind, "hnlebc", ship)
+                self.assertEqual((len(place), len(color)), (3, 3), ship)
+                self.assertTrue(way == 0 or len(way) == 3, ship)
+                self.assertTrue(beat == 0 or beat[1] + beat[2] > 0, ship)
+        self.assertEqual(node("return shLights([['e'],['h'],['h']],true)"), [["h", "Headlights"], ["e", "Emergency Lights"], ["g", "Engine Glow"]])
+        self.assertEqual(node("return shLights(null,false)"), [])
 
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""
