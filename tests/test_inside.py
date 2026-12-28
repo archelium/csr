@@ -14,7 +14,6 @@ import sc_csr_placedata as D  # noqa: E402
 import sc_csr_site  # noqa: E402
 import sc_poi_data as poi  # noqa: E402
 import sc_sites  # noqa: E402
-import sc_slate_mini  # noqa: E402
 import sc_slate_plan  # noqa: E402
 from test_slate_plan import STUB  # noqa: E402
 
@@ -69,7 +68,7 @@ class Data(unittest.TestCase):
     def test_where_it_is_offered(self):
         i, n, b, s, p = next(q for q in self.spots if q[2] is None)
         km = [v / 1000 for v in p]
-        self.assertEqual(sc_sites.near_inside(at=[km[0] + 3, *km[1:]])["nopos"], 1)
+        self.assertEqual(sc_sites.near_inside(at=[km[0] + 3, *km[1:]])["m"], 3000)
         self.assertIsNone(sc_sites.near_inside(at=[km[0] + 40, *km[1:]]))
         self.assertIsNone(sc_sites.near_inside(name="New Babbage"))
         self.assertIsNone(sc_sites.near_inside(name=None))
@@ -108,10 +107,35 @@ class OnKestrel(unittest.TestCase):
     def test_a_squad_member_has_no_place_on_it(self):
         self.assertIsNone(self.js("(K7PLAN.setFloor({b:K7PLAN.S.B[0],i:0}),K7PLAN.planAt(-41,696,-716,'Nyx I'))"))
 
-    def test_it_says_so_and_does_not_open_by_itself(self):
-        self.assertIn("NO LIVE POSITION", sc_slate_plan.PLAN_JS)
-        self.assertIn("LP.view=a.nopos||", sc_slate_plan.PLAN_JS)
-        self.assertIn("!LP.at.nopos", sc_slate_mini.__dict__.get("MINI_JS", "") or open(sc_slate_mini.__file__, encoding="utf-8").read())
+    def test_site_steps_through_it_and_the_sites_round_you(self):
+        """offered, never opened by itself. The same taps as for a site nearby"""
+        i = next(q for q in sc_sites.inner_spots() if len(sc_sites.inside_of(q[2] or q[3], q[4])) > 1)[0]
+        js = sc_slate_plan.PLAN_JS
+        pick = js[js.index("function planPick("):js.index("function planPoll(")]
+        src = ("let polls=0;const LP={at:null,pick:null,view:null,on:false},planPoll=()=>{const V=MODEL.log.server;LP.at=planPick(V);LP.on=!!LP.at&&LP.view!==false;polls++};"
+               "let MODEL={log:{server:{shard:'a',close:[{i:%d,n:'Station'},{i:5,n:'Outpost'}]}}};" % i + pick +
+               "const out=[];planPoll();out.push(LP.on);for(let k=0;k<3;k++){planNext();out.push(LP.at.i)}"
+               "MODEL.log.server.shard='b';planPoll();out.push(LP.at);planNext();MODEL.log.server.site={i:7};planPoll();out.push(LP.at.i,planNext());process.stdout.write(JSON.stringify(out))")
+        r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertEqual(json.loads(r.stdout), [False, i, 5, i, None, 7, False])
+
+    def test_the_poll_offers_it_and_never_names_it_as_your_site(self):
+        import types
+        from unittest import mock
+        import sc_stats
+        _, n, _, _, p = next(q for q in sc_sites.inner_spots() if q[1] == "Checkmate")
+        pos = {**{k: v / 1e9 for k, v in zip("xyz", p)}, "id": "s", "t": 1e12, "err": 0, "src": "screen"}
+        for reader, place, offered in ((types.SimpleNamespace(ground=None, pos=pos, pop=None, mem=None, facing=None, shown=None, rough=None, turns=types.SimpleNamespace(map={})), None, True), (None, "Checkmate Station", True), (None, "New Babbage", False)):
+            log = {"server": {"shard": "s", "t": 1}, "place": place}
+            with mock.patch.object(sc_stats, "_SHARD_READER", reader), mock.patch.object(sc_stats, "_SHARD_NAMES", types.SimpleNamespace(map={})), mock.patch.object(sc_stats, "_SITE_HOLD", sc_sites.Hold()), \
+                    mock.patch.object(sc_stats.sc_livelog, "get_state", lambda *a: log), mock.patch.object(sc_stats.sc_livelog, "share_ages", lambda s: s):
+                srv = sc_stats.live_payload(lambda: {"snapshot": {}})["log"]["server"]
+            self.assertNotIn("site", srv)
+            self.assertEqual([c["n"] for c in srv.get("close", [])], [n] if offered else [])
+
+    def test_the_header_says_there_is_no_position(self):
+        self.assertEqual(sc_slate_plan.PLAN_JS.count("NO POSITION</i>"), 2)
 
     def test_areas_side_by_side_are_no_distances(self):
         """the round picture of a site would show them as if they lay so"""

@@ -139,6 +139,9 @@ def main():
                     time.sleep(.7)
                     put(k)
                 time.sleep(1.6)
+                if k in slate_states.HAND:
+                    ev(slate_states.HAND_JS)
+                    fresh = True
                 if k in slate_states.CARD:                  # the map with a place picked, over the page
                     ev(slate_states.CARD_JS % tuple(map(json.dumps, slate_states.CARD[k][1:])))
                     look(k, size, "page")

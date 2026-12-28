@@ -2,7 +2,8 @@
 responsive_vacuum."), and the player count off r_displayinfo's "pop. [shard 29, srv 3]". The game writes neither
 anywhere. Looks only at the game's own window while it is in front: the whole picture between the lobby and the join,
 the top right corner every 2 s while you play.
-Pictures stay in memory. Text recognition is the one built into Windows, run in a hidden PowerShell."""
+Pictures stay in memory. The position lines are read by sc_zonetext.py, the rest by the text recognition built into Windows,
+run in a hidden PowerShell."""
 import collections
 import ctypes
 import json
@@ -15,6 +16,7 @@ import threading
 import time
 
 import sc_where
+import sc_zonetext
 
 LOOK_S = 0.35           # between looks, the popup can be gone in a second or two
 LONG_S = 900            # stop looking after this long without a popup
@@ -253,6 +255,7 @@ def pos_in(lines):
 
 
 FINE_KM = .001                  # both lines are printed to 0.1 m
+COARSE_KM = .05                 # a reading this far off doesn't move the marker on foot
 DEEP_KM = 2.0               # no place in the game files lies this far below a planet's nominal radius
 SURE_S, FAST_KMS = 60, 1.5  # how long a sure position vouches for the next one, and how fast you can get away from it
 QUANTUM_GMS = .3            # Gm per second, light speed. An M80 was read at .26
@@ -526,7 +529,10 @@ def look_pop(ocr, strip, near=(), window=game_window, shot=grab, now=time.time):
         if top and top[0][1] >= 2 and (len(top) < 2 or top[0][1] > top[1][1]):
             mem = top[0][0]
     pos, seen = pos_in(lines), []
-    # the zone lines larger, until two readings of this picture agree
+    exact = sc_zonetext.read(raw, cw, ch, (w, h), near)[0]
+    if exact:
+        return "text", [g for g in got if g], None, mem, [], exact
+    # Windows' recognition: the zone lines larger, until two readings of this picture agree
     zones, top, cam = [zones_in(lines)], min(ch, max(172, int(.24 * ch))), cam_in(lines)
     for grow in (3, 4):
         big = ocr.read(cw, top, raw[:cw * top * 4], grow)
@@ -574,14 +580,20 @@ class Names:
 
 
 def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
-    """A quick look at the zone lines alone: ("away" | "none" | "text", exact place (place_in) or None, the picture that
-    read well). Cleaned pictures one after the other, `first` in front, until the planet's and the star system's line agree."""
+    """A quick look at the zone lines alone: ("away" | "none" | "text", exact place (place_in) or None, what read well).
+    CSR's own reader first, `first` is then ("own", the text's size). Windows' only when that one finds no line at all: cleaned
+    pictures one after the other, `first` in front, until the planet's and the star system's line agree."""
     win = window()
     if win is None:
         return "away", None, first
     x, y, w, h = win
-    cw, ch = int(w * POP_W), max(172, int(h * .08)) + 2
+    cw, ch = int(w * POP_W), max(270, int(h * .125)) + 2        # inside a building there are more lines
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
+    own = first[1] if first and first[0] == "own" else None
+    exact, size = sc_zonetext.read(raw, cw, ch, (w, h), near, own)
+    if size:
+        return "text", exact, ("own", size)
+    first = None if own else first
     reads, any_text, good, exact, cam = [], False, None, None, None
     for cut in ([first] if first else []) + [c for c in WHERE_CUTS if c != first]:
         lines = ocr.read(*text_only(raw, cw, ch, cut[0]), cut[1])
@@ -632,6 +644,7 @@ class Reader:
         self.sure = None            # the last spot both lines or /showlocation agreed on
         self.grounds = []
         self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
+        self.rough = None           # the same, a reading too coarse or too odd for the marker. It still tells roughly where you are
         self.facing = None          # {"head": degrees from north, "down", "t", "id", "body"}, only while the camera is level
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
@@ -758,7 +771,8 @@ class Reader:
 
     def exact(self, t, shard, e):
         """An exact place off the display. Both lines at once also tell how far the planet has turned."""
-        if e["pos"] and e["ground"]:
+        # the turn needs metres, a number read to a kilometre would move every place on the planet
+        if e["pos"] and e["ground"] and max(e["err"], e.get("pos_err") or 0) <= 2 * FINE_KM:
             self.turns.measure(e["body"], e["pos"], e["ground"], t)
         self.take(t, shard, "screen", e["pos"], e["ground"], e["body"], e["err"])
         g, turn = self.ground, self.turns.angle(e["body"], t) if e["body"] else None
@@ -774,7 +788,7 @@ class Reader:
         old, foot = self.sure, self.fast is not None and self.fast <= FOOT_KMS
         if not turned or not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < (FOOT_S if foot else SURE_S):
             return True
-        return math.dist(ground, old["at"]) < (.03 if foot else .3) + (FAST_KMS if self.fast is None else self.fast) * (t - old["t"])
+        return math.dist(ground, old["at"]) < (.03 if foot else .3) + 2 * old.get("err", 0) + (FAST_KMS if self.fast is None else self.fast) * (t - old["t"])
 
     def hurry(self):
         """Keep the fastest you've been since the last sure spot."""
@@ -822,6 +836,11 @@ class Reader:
             if any(q and q["id"] == shard and q["t"] > t for q in (self.pos if pos else None, self.ground)):
                 return                              # a /showlocation came in while this picture was read
             both = src != "screen" or pos and ground        # /showlocation, or two lines of the display that agree
+            if src == "screen" and ground and err >= COARSE_KM and self.fast is not None and self.fast <= FOOT_KMS:
+                # on foot 50 m and more off is nothing for a marker to stand on
+                self.rough = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
+                if self.sure and self.sure["id"] == shard and self.sure["body"] == body:
+                    return
             if not both and body:
                 spot = ground or self.turns.ground(body, pos, t)
                 far = spot or sc_where.from_centre(body, pos)       # its turn isn't known yet: the height still tells
@@ -837,8 +856,8 @@ class Reader:
                     self.ground = None              # you left
             if ground:
                 self.ground = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
-                if both:
-                    self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body}
+                if both and err < COARSE_KM:
+                    self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body, "err": err}
                     self.fast = self.pace()
 
     def heard(self, pos, t):

@@ -447,6 +447,8 @@ def build(rec, loc, ships, vxml):
 
     def put(f):
         name, text = words(rec.parse(f), loc)
+        if name == "TEST STRING NAME":
+            return
         o = item(rec, f, text)
         if o:
             k = json.dumps(o, sort_keys=True)

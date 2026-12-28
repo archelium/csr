@@ -62,9 +62,33 @@ class Answers(unittest.TestCase):
         self.assertEqual(sc_show.answer("/api/3d?k=hand&c=rifle_01")[:2], (200, b"GUN"))
         self.assertEqual(self.info("aegs_gladius")["ship"], "aegs_gladius")
         self.assertEqual(self.info("rifle_01", on=lambda: False), {})
+        g = next(iter(M["items"]["gun"]))
+        self.assertEqual([self.info(g.upper())[k] for k in ("ship", "hand", "look", "paints")], [g, "gun", g, []])      # a ship gun by itself
         self.assertEqual(sc_show.hand_picture("rifle_01_RED", "480"), b"TX")
         for c, s in (("rifle_01", "480"), ("rifle_01_red", "960"), ("rifle_01_red", "7"), (None, "480")):
             self.assertIsNone(sc_show.hand_picture(c, s))
+
+    ARMOR = {"": {"m": [[0, 1, 0], [0, 0, 0, 1]]}, "core_1": {"slot": "core", "g": "mf", "skins": [["core_1", "Fox Core"], ["core_1_red", "Fox Core Red"]], "back": {"m": [[0, 2, 0], [0, 0, 0, 1]]}},
+             "pack_1": {"slot": "backpack", "g": "m", "skins": [["pack_1", "Fox Backpack"]]}}
+
+    def test_armor(self):
+        """a piece knows its model, its bodies and where a backpack hangs"""
+        self.s.m = dict(M, items=dict(M["items"], armor={"core_1~m": 1, "core_1~f": 1, "pack_1~m": 2}), armor=self.ARMOR)
+        got = self.info("CORE_1_red")
+        self.assertEqual((got["ship"], got["armor"], got["look"], got["size"]), ("core_1", "core", "core_1_red", 3))
+        self.assertEqual(sc_show.answer("/api/3d?k=armor&c=core_1~f")[:2], (200, b"GUN"))
+        got = json.loads(sc_show.answer("/api/3d?k=wear&c=core_1_red,pack_1,nothing")[1])
+        self.assertEqual(sorted(got), ["", "core_1_red", "pack_1"])
+        self.assertEqual((got["core_1_red"]["id"], got["pack_1"]["back"]), ("core_1", None))
+        self.assertEqual(self.info("nothing"), {})
+
+    def test_pieces_of_a_figure(self):
+        m = {"": {"m": ["usual m"], "f": ["usual f"]}, "c": {"id": "C", "slot": "core", "g": "mf", "back": {"m": ["on c"]}}, "b": {"id": "B", "slot": "backpack", "g": "m", "back": None}, "h": {"id": "H", "slot": "helmet", "g": "m", "back": None}}
+        call = lambda pieces, own, body: node(f"return shPieces({json.dumps(pieces)},{json.dumps(m)},'{own}','{body}')")
+        self.assertEqual(call(["c", "h", "b", "gone"], "c", "m"), [["C~m", "c", None], ["H~m", "h", None], ["B~m", "b", ["on c"]]])
+        self.assertEqual(call(["c", "h", "b"], "c", "f"), [["C~f", "c", None], ["B~m", "b", ["usual f"]]])      # no female helmet
+        self.assertEqual(call(["c", "h"], "h", "f"), [["C~m", "c", None], ["H~m", "h", None]])                  # the page's own piece decides the body
+        self.assertEqual(node(f"return [['c','h'],['c'],['gone']].map(L=>shPieces(L,{json.dumps(m)},'c','m',true).map(p=>p[0]))"), [["C~m", "H~m"], ["C~m", "head~m"], []])
 
     def test_every_listed_skin_has_a_model_and_both_pictures(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
@@ -73,7 +97,7 @@ class Answers(unittest.TestCase):
         skins = [c for v in m["hand"].values() for c, _ in v]
         self.assertEqual(len(skins), len(set(skins)))
         for size in ("480", "960"):
-            self.assertEqual(set(m["items"]["hand-" + size]), set(skins))
+            self.assertLessEqual(set(skins), set(m["items"]["hand-" + size]))      # ship guns have theirs there too
 
     def info(self, c, **k):
         return json.loads(sc_show.answer("/api/3d?k=info&c=" + c, **k)[1])
@@ -145,7 +169,7 @@ class Shipped(unittest.TestCase):
 
 
 def node(js, data=None):
-    code = sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + "const DATA=" + json.dumps(data) + ";process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
+    code = "const matchMedia=()=>({matches:false});" + sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + "const DATA=" + json.dumps(data) + ";process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
     r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)       # too long for a command line
     if r.returncode:
         raise AssertionError(r.stderr[-1500:])
@@ -201,7 +225,11 @@ class Page(unittest.TestCase):
 
     def test_moving_parts(self):
         clips = [{"kind": k} for k in ("gear", "door", "wings", "gear", "ladder", "other")]
-        self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1, 4], False]])
+        self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1], False], ["Ladders", [4], False]])
+        named = [{"kind": k, "label": n, "off": o} for k, n, o in (("door", "rear_ramp", 0), ("door", "door_left", 0), ("weapon", "missile_bay", 0), ("weapon", "bombdoorleft", 0), ("weapon", "gun_nose_left", 0),
+                                                                      ("door", "elevator_door", 1), ("ladder", "ladder_lift", 0), ("turret", "turret", 0), ("other", "computer", 0), ("other", "step_left", 0))]
+        self.assertEqual(node("return shParts(" + json.dumps(named) + ",{}).map(p=>p.slice(0,2))"),
+                         [["Ramps", [0]], ["Elevators", [6]], ["Doors", [1]], ["Bomb Bay", [3]], ["Missile Bays", [2]], ["Weapons", [4]], ["Turrets", [7]], ["Steps", [9]]])
         self.assertEqual(node("return shParts(undefined,{})"), [])
 
     def test_the_loadout_page_shows_the_guns(self):
@@ -237,6 +265,28 @@ class Page(unittest.TestCase):
     def test_lettering(self):
         """lettering is stored as a blurred field, the letters are its bright core"""
         self.assertEqual(sc_csr_show_gl.SHOW_GL.count("m=clamp(m*.8,.3,.6)"), 1)
+
+    def test_scenes(self):
+        """a scene has its own light and surroundings, the studio stays the default"""
+        gl = sc_csr_show_gl.SHOW_GL
+        self.assertIn("this.sc=SCENES.studio;", gl)
+        self.assertIn("SCENES[k]||SCENES.studio", gl)
+        for key in node("return SH_SCENES.map(s=>s[0])"):
+            self.assertIn(key + ":{n:", gl)
+        self.assertEqual(node("return [shScene('space'),shScene(null),shScene('x')]"), ["space", "studio", "studio"])
+
+    def test_lamps(self):
+        """every ship's lamps are complete, and only the kinds it has get a button"""
+        lamps = sc_show._lamps()
+        self.assertGreater(len(lamps), 200)
+        for ship, rows in lamps.items():
+            for kind, joint, place, way, cone, color, power, reach, beat in rows:
+                self.assertIn(kind, "hnlebc", ship)
+                self.assertEqual((len(place), len(color)), (3, 3), ship)
+                self.assertTrue(way == 0 or len(way) == 3, ship)
+                self.assertTrue(beat == 0 or beat[1] + beat[2] > 0, ship)
+        self.assertEqual(node("return shLights([['e'],['h'],['h']],true)"), [["h", "Headlights"], ["e", "Emergency Lights"], ["g", "Engine Glow"]])
+        self.assertEqual(node("return shLights(null,false)"), [])
 
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""

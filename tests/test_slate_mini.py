@@ -123,7 +123,7 @@ class MapTests(unittest.TestCase):
         self.assertEqual(got, [False, False, False, True, True, True, False, False])
 
     def test_the_grid_opens_by_itself_on_main_only(self):
-        self.assertIn("LP.view=a.nopos||a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null", sc_slate.sc_slate_plan.PLAN_JS)
+        self.assertIn("LP.view=a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null", sc_slate.sc_slate_plan.PLAN_JS)
 
 
 @unittest.skipUnless(NODE, "node not installed")
@@ -221,6 +221,19 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("/*__MINI__*/", main)
         self.assertEqual(len(re.findall(r'id=\\?"plV\\?"', sc_slate.slate_html() + main)), 1)
         self.assertIn(".navdock", sc_slate.slate_html())
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_nav_open_when_the_game_goes_live(self):
+        """its map moves into MAIN then: you follow it there, NAV's own page would be empty"""
+        step = M.MINI_JS[M.MINI_JS.index("function mbStep("):]
+        step = step[:step.index("if(k==='card')")] + "}"
+        self.assertIn("go('ship')", step)
+        src = ("const did=[],MB={kind:null,on:false,m:{big:false}},Q=()=>null,ovrE={},lay=()=>0,mbShow=()=>0,mbMeasure=()=>1,mbPlace=()=>0;let page='nav',kind=null;"
+               "const mbKind=()=>kind,mbDock=k=>{MB.kind=k;MB.on=!!k&&k!=='card'},go=p=>{page=p;did.push(p)},mbHand=b=>did.push(b),document={querySelector:q=>q==='#page-'+page+'.on'?{}:null};" + step +
+               "mbStep();kind='col';mbStep();mbStep();kind=null;mbStep();page='sys';kind='col';mbStep();kind=null;page='nav';mbStep();kind='card';mbStep();process.stdout.write(JSON.stringify(did))")
+        r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertEqual(json.loads(r.stdout), ["ship", True])
 
     def test_reduced_motion_jumps(self):
         self.assertIn("prefers-reduced-motion:reduce", M.MINI_JS)
