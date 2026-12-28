@@ -151,6 +151,7 @@ class Game:
 
     def __init__(self, path):
         self.t, self.hp, self.gone, self.ev, self.pos, self.ship, self.speed, self.read = 1000.0, 100, False, [], (0.0, 0.0), None, 0, True
+        self.head = None
         self.log = {"me": ME, "server": {"shard": SHARD}, "joining": None, "kills": [], "deaths": []}
         self.reader = types.SimpleNamespace(ground=None, pos=None)
         self.store = sc_myspots.Store(lambda: path)
@@ -160,7 +161,7 @@ class Game:
         vit = {} if self.gone else {"health": {"max": 100, **({"current": self.hp} if self.hp else {})}}
         snap = {"actor": {"vitals": vit, "state": {"crew_role": "PILOT" if self.ship else "CREW"}}}
         if self.ship:
-            snap["vehicle"] = {"state": {"class_name": self.ship, "flight": {"instruments": {"speed": self.speed}}}}
+            snap["vehicle"] = {"state": {"class_name": self.ship, "flight": {"instruments": {"speed": self.speed, "heading": self.head}}}}
         return {"state": "live", "snapshot": snap, "events": self.ev[-50:]}
 
     def run(self, secs=1, src="screen", err=.05):
@@ -303,6 +304,82 @@ class Keeping(unittest.TestCase):
         g.ship = "RSI_Zeus_ES"
         g.run(1)
         self.assertIsNone(g.store.acct("me").get("ship"))
+
+    def park(self, head=123.44):
+        g = self.g
+        g.ship, g.head = "RSI_Zeus_ES", head
+        g.log["server"]["t"] = 900.0
+        g.run(10).event("ACTOR_LEAVE_SEAT").ship = None
+        g.run(2)
+        return g
+
+    def ship(self):
+        return self.g.store.acct("me").get("ship")
+
+    def test_the_ship_keeps_its_direction_and_your_seat(self):
+        g = self.g
+        g.reader.aboard = {"name": "rsizeuses", "at": (0.0, 13.6, 2.9), "t": 1008.0, "id": SHARD}
+        s = self.park() and self.ship()
+        mid = sc_myspots._MIDDLE["RSI_Zeus_ES"]
+        self.assertEqual((s["head"], s["in"], s["shard"]), (123.4, [round(0 - mid[0], 1), round(13.6 - mid[1], 1)], SHARD))
+        got = [q for q in sc_myspots.Book(g.store).spots("me") if q["k"] == "h"][0]
+        self.assertEqual((got["cls"], got["head"], got["in"]), ("RSI_Zeus_ES", s["head"], s["in"]))
+
+    def test_without_a_direction_or_seat_none_is_made_up(self):
+        self.park(head=None)
+        self.assertEqual((self.ship()["head"], self.ship()["in"]), (None, None))
+        f = sc_myspots.in_ship
+        self.assertIsNone(f("RSI_Zeus_ES", "draktitan", (0, 0, 0)))             # another ship's line
+        self.assertIsNone(f("RSI_Zeus_ES", "rsizeuses", (0, 60, 0)))            # outside, a misread number
+        self.assertIsNone(f("No_Such_Ship", "nosuchship", (0, 0, 0)))
+
+    def test_a_crash_and_back_keeps_the_ship(self):
+        g = self.park()
+        g.run(5)
+        g.t += 240
+        g.log["server"] = {"shard": SHARD, "t": g.t}
+        g.run(3)
+        self.assertIsNotNone(self.ship())
+
+    def test_a_new_login_takes_it_away(self):
+        for shard, away in ((SHARD, 3600), ("pub_use1b_10000000_020", 60)):
+            g = self.park()
+            self.assertIsNotNone(self.ship())
+            g.t += away
+            g.log["server"] = {"shard": shard, "t": g.t}
+            g.run(1)
+            self.assertIsNone(self.ship(), (shard, away))
+            g.log["server"] = {"shard": SHARD, "t": 900.0}
+
+    def test_a_long_walk_or_csr_closed_is_no_login(self):
+        g = self.park()
+        g.run(200)
+        self.assertGreater(self.ship()["seen"], g.t - 70)
+        g.t += 7200                 # CSR was closed, the game went on
+        g.run(2)
+        self.assertIsNotNone(self.ship())
+
+    def test_one_from_an_older_csr(self):
+        """no server and no time with it: the time you left it counts"""
+        g = self.park()
+        g.store.change("me", lambda a: [a["ship"].pop(k) for k in ("shard", "seen", "head", "in")])
+        g.run(1)
+        self.assertEqual(self.ship()["shard"], SHARD)
+        g.store.change("me", lambda a: [a["ship"].pop(k) for k in ("shard", "seen")])
+        g.t += 9000
+        g.log["server"]["t"] = g.t
+        g.run(1)
+        self.assertIsNone(self.ship())
+
+    def test_remove_on_kestrel(self):
+        g = self.park()
+        book, sid = sc_myspots.Book(g.store), self.ship()["id"]
+        self.assertEqual(book.forget_ship("me", "h0"), {"ok": False, "status": "GONE"})
+        self.assertIsNotNone(self.ship())
+        book.route = {"rev": "1", "id": sid, "t": 1}
+        self.assertTrue(book.forget_ship("me", sid)["ok"])
+        self.assertIsNone(self.ship())
+        self.assertIsNone(book.route)
 
     def test_a_ship_in_flight_or_destroyed_is_not_left(self):
         g = self.g

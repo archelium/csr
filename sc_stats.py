@@ -1401,10 +1401,13 @@ def spots_live(log, have=None):
 
 
 def spots_press(body=None):
-    """The SAVE SPOT key, or {"do": "clear"} when the route from CSR's page was taken off on Kestrel."""
+    """The SAVE SPOT key, {"do": "clear"} when the route from CSR's page was taken off on Kestrel, or {"do": "ship_off", "id"}."""
     if isinstance(body, dict) and body.get("do") == "clear":
         _BOOK.route = None
         return {"ok": True, "status": "OK"}
+    if isinstance(body, dict) and body.get("do") == "ship_off":
+        me = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]).get("me")
+        return _BOOK.forget_ship(_spot_key(me), body.get("id")) if me else {"ok": False, "status": "NO_SERVER"}
     return _KEEPER.press() if _KEEPER else {"ok": False, "status": "NO_SERVER"}
 
 
@@ -1514,6 +1517,10 @@ def live_payload(live, sv=None, sp=None):
                 at = sc_sites.near(gnd["body"], gnd["x"], gnd["y"], gnd["z"])
                 if at:
                     srv["site"] = at
+                seat = _SHARD_READER.aboard
+                cls = (((data.get("snapshot") or {}).get("vehicle") or {}).get("state") or {}).get("class_name")
+                if seat and cls and seat["id"] == gnd["id"] and time.time() - seat["t"] < 30:
+                    srv["seat"] = sc_myspots.in_ship(cls, seat["name"], seat["at"])
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}

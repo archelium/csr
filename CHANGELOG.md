@@ -143,6 +143,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in Kestrel
+- **Your Ship on the Map:** The parked ship in true size and direction on site plans, grid and surface map, with distance, SET ROUTE and REMOVE. Gone after the next login.
+- **Flying over a Site:** Your ship's outline with heading and height above ground in place of the dot.
+- **Grid:** Offered on NAV when your ship stands within 5 km.
 - **Temperature:** Current temperature, short-term forecast, daily range and next sunrise or sunset for places on Nyx I.
 
 ### Fixed
