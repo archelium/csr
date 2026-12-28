@@ -268,9 +268,9 @@ Flight & Travel, Combat and Activity, and the **Kestrel K-7 Flight Slate**.
   HUD notices, where you are and ships destroyed nearby come from Game.log.
   **Keys send to the game** once **Game Telemetry Actions** is on in Options > Comms,
   FOIP, VR & Head Tracking: gear, doors, locks, lights, wings, NAV/SCM, quantum, ping,
-  hail, ATC, power, IFCS, set mode. On foot: mobiGlas, starmap, helmet, flashlight,
+  hail, ATC, power, IFCS, set mode, and in beta remote turrets, docking, loading area, mining and salvage. On foot: mobiGlas, starmap, helmet, flashlight,
   visor wipe and emotes. A key reads "sent" until the game shows the change.
-  Self-destruct, eject and emergency exit have a cover: tap to open, tap again to send.
+  Self-destruct, eject, emergency exit and jettison have a cover: tap to open, tap again to send.
   During a self-destruct the screen flashes red and the key becomes CANCEL. CSR only passes on these keys, nothing else.
   **Power pips from Kestrel** (beta) are on by default. The switch is in **Settings > Kestrel**. CSR then presses your
   own power keys (F5 to F8 unless you changed them), only while the game is in front.

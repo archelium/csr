@@ -146,6 +146,23 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
 
+## [Unreleased]
+
+### Added
+- **Mining keys on Kestrel (beta).** In mining mode the deck shows LASER, BEAM, MOD 1 to 3 and JETTISON under a cover. The usual keys
+  are back when you leave the mode.
+- **Salvage keys on Kestrel (beta).** Left, right and all heads, MODULE, NARROW, WIDE, FRACTURE and DISINTEGRATE.
+- **TURRETS (beta).** Enter a remote turret from the pilot seat. With more than one it asks which.
+- **DOCKING and LOADING AREA (beta),** behind MORE next to ATC.
+- A tap that lands while the keys change is ignored.
+
+### Changed
+- MINING and SALVAGE are keys of their own. DOORS and LOCKS share one.
+
+### Fixed
+- MINING and SALVAGE were cut off on their key.
+- The last line under FLIGHT was cut off on the Xeneon Edge.
+
 ## [2.0.0-beta.31] — 2026-12-28
 
 ### Changed

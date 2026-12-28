@@ -94,7 +94,7 @@ class SlateActionTests(unittest.TestCase):
         self.assertEqual(self.sent, ["v_toggle_landing_system"])
 
     def test_only_deck_actions(self):
-        for bad in ("v_jettison_volatile_cargo", "v_salvage_focus_all_heads", "", None, 5, "v_lights\n"):
+        for bad in ("v_salvage_toggle_gimbal_mode", "v_attack1_group1", "v_jettison_cargo", "", None, 5, "v_lights\n"):
             r = sc_stats.slate_action({"action": bad})
             self.assertFalse(r["ok"])
             self.assertEqual(r["status"], "NOT_ALLOWED")

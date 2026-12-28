@@ -1044,6 +1044,14 @@ SLATE_ACTIONS = frozenset({
     "v_ifcs_proximity_assist_toggle",
     "v_ifcs_gravity_compensation_on", "v_ifcs_gravity_compensation_off",
     "v_ifcs_speed_limiter_on", "v_ifcs_speed_limiter_off",
+    # job keys (sc_slate_jobs): remote turrets, docking, loading area, mining, salvage
+    "v_enter_remote_turret_1", "v_enter_remote_turret_2", "v_enter_remote_turret_3",
+    "v_toggle_docking_request", "v_atc_loading_area_request",
+    "v_toggle_mining_laser_type", "v_mining_use_permanent_modifier", "v_mining_use_consumable1",
+    "v_mining_use_consumable2", "v_mining_use_consumable3", "v_jettison_volatile_cargo",
+    "v_salvage_focus_all_heads", "v_salvage_focus_left", "v_salvage_focus_right", "v_salvage_focus_fracture",
+    "v_salvage_focus_disintegrate", "v_salvage_increase_beam_spacing", "v_salvage_decrease_beam_spacing",
+    "v_salvage_cycle_modifiers_focused",
     # danger keys (2 s hold on the page)
     "v_eject", "v_self_destruct", "v_emergency_exit", "v_open_all_doors",
     # on foot
