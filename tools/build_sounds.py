@@ -3,7 +3,7 @@
     py -3 tools/build_sounds.py [--src D:\\SC-Extract\\kestrel-sounds]
 
 Sources (Envato, not in the repo): Soft Sci-Fi Alarm Loop 1 by StormwaveAudio, Soft Alarm by Sound-Ideas, voice.mp3,
-voice2.mp3, voice3.mp3 and voice4.mp3 with the spoken words. The other tones are made here. Needs ffmpeg. Developer tool, not part of the app."""
+voice2.mp3, voice3.mp3, voice4.mp3 and voice5.mp3 with the spoken words. The other tones are made here. Needs ffmpeg. Developer tool, not part of the app."""
 import argparse
 import array
 import json
@@ -23,7 +23,8 @@ R = sc_sound.RATE
 VOICE = {'power': ('voice.mp3', 2.44, 3.65), 'thrust': ('voice2.mp3', 0, 1.10), 'hull': ('voice.mp3', 5.63, 6.72), 'misl': ('voice2.mp3', 1.53, 2.41),
          'share': ('voice3.mp3', 0, 1.34), 'party': ('voice3.mp3', 1.89, 3.11), 'pull': ('voice.mp3', 0, .70), 'sink': ('voice.mp3', 1.12, 1.98),
          'o2': ('voice4.mp3', 0, 1.06), 'helm': ('voice4.mp3', 1.50, 2.61), 'gear': ('voice4.mp3', 2.97, 3.83), 'shields': ('voice4.mp3', 4.23, 5.30), 'launch': ('voice4.mp3', 5.71, 6.71),
-         'arrive': ('voice4.mp3', 9.85, 10.52)}
+         'arrive': ('voice4.mp3', 9.85, 10.52), 'h100': ('voice5.mp3', 0, 1.02), 'h50': ('voice5.mp3', 1.50, 2.20), 'h30': ('voice5.mp3', 2.55, 3.30),
+         'h20': ('voice5.mp3', 3.68, 4.40), 'h10': ('voice5.mp3', 4.77, 5.33)}
 # the voice without its hiss, and evened out: as it came every S and K was sharp
 WARM = ('deesser=i=0.6:m=0.6:f=0.4,equalizer=f=2800:t=o:w=1.2:g=-4,highshelf=f=4000:g=-8,lowpass=f=7000,'
         'acompressor=threshold=-26dB:ratio=3:attack=4:release=90')
@@ -31,7 +32,8 @@ WARM = ('deesser=i=0.6:m=0.6:f=0.4,equalizer=f=2800:t=o:w=1.2:g=-4,highshelf=f=4
 SMALL = 'highpass=f=350:p=2,'
 NOW, LOOK, INFO = -16.5, -20, -22.5
 LEVEL = {'pull': NOW, 'w_power': NOW, 'w_thrust': NOW, 'w_hull': NOW, 'misl': LOOK, 'misl2': -25, 'c_hull': LOOK, 'c_o2': LOOK, 'c_helm': LOOK,
-         'shields': LOOK, 'sink': LOOK, 'gear': LOOK, 'ready': INFO, 'arrive': INFO, 'share': INFO, 'party': INFO, 'launch': INFO}
+         'shields': LOOK, 'sink': LOOK, 'gear': LOOK, 'ready': INFO, 'arrive': INFO, 'share': INFO, 'party': INFO, 'launch': INFO,
+         'h100': LOOK, 'h50': LOOK, 'h30': LOOK, 'h20': LOOK, 'h10': LOOK}
 
 
 def load(path, a=0.0, b=None, af='anull'):
@@ -136,6 +138,7 @@ def main():
         'arrive': mix([(0, rise), (1.45, say['arrive'])], 2.27),
         'ready': swell((392, 587), 1.5, .45),
     }
+    cues.update((k, say[k]) for k in ('h100', 'h50', 'h30', 'h20', 'h10'))
     for k in ('power', 'thrust', 'hull'):
         cues['w_' + k] = horn + gap(.1) + say[k] + gap(.25)
     idx, body = {}, b''

@@ -182,6 +182,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Recipe** on every blueprint: materials, amounts, parts and craft time, from the game files.
 - **To Gather** on What's Next and on Kestrel's MSN page: everything your tracked blueprints need, added up. Tick off what you have on either
   one. A tick opens again when you track something that needs more of it.
+- **Mining keys on Kestrel (beta).** In mining mode the deck shows LASER, BEAM, MOD 1 to 3 and JETTISON under a cover. The usual keys
+  are back when you leave the mode.
+- **Salvage keys on Kestrel (beta).** Left, right and all heads, MODULE, NARROW, WIDE, FRACTURE and DISINTEGRATE.
+- **TURRETS (beta).** Enter a remote turret from the pilot seat. With more than one it asks which.
+- **DOCKING and LOADING AREA (beta),** behind MORE next to ATC.
+- **Height on landing (beta).** Kestrel says 100, 50, 30, 20 and 10 while you sink with the gear out. Quiet in a fight. Off by default,
+  the switch is in Kestrel's sound menu.
+- A tap that lands while the keys change is ignored.
 
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
@@ -193,11 +201,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Searching Places for "fort"** finds the strongholds too.
 - **Clear and Reset.** Every search has a clear button, Places has **Reset** for its search and filters.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
+- MINING and SALVAGE are keys of their own. DOORS and LOCKS share one.
 
 ### Fixed
 - **Places showed daylight for Nyx I only.** Planets CSR had measured itself were missing.
 - **37 ship pictures and 113 item pictures** had gun parts in the wrong place.
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
+- MINING and SALVAGE were cut off on their key.
+- The last line under FLIGHT was cut off on the Xeneon Edge and missing on an upright iPad.
 
 ## [2.0.0-beta.31] — 2026-12-28
 
