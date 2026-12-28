@@ -7,8 +7,8 @@ import sc_csr_weather as weather
 TEMP_CSS = r"""
 .tpc{display:block;margin:0 0 7px}.tpc p.n{display:flex;height:auto;gap:5px;align-items:baseline;margin:0 0 5px}.tpc p.n b{font-size:30px;line-height:28px;font-weight:700;color:var(--tx)}.tpc p.n u{text-decoration:none;font-size:13px;font-weight:600;color:var(--lb)}.tpc p.n i{margin-left:auto;font-style:normal;font-size:11.5px;font-weight:600;letter-spacing:.06em;color:var(--lb)}
 .tpc svg{display:block;position:static;width:100%;height:auto;font-variant-numeric:tabular-nums}
-/* beside the scene the card takes the list's place. tps, a low screen: it goes down to the edge, the zoom keys move over for it */
-.tp:not(.port):not(.edge):not(.ph) #list{display:none}.tps .ls.sel{bottom:12px}.tps #zoom{right:254px}.tps .ls.sel small{display:none}.tps .tpc{margin-top:6px}
+/* the card takes the list's place, the middle of the map stays free. tps, a low screen: it goes down to the edge, the zoom keys move over for it */
+.tp:not(.ph) #list{display:none}.tps .ls.sel{right:14px;bottom:12px}.tps #zoom{right:254px}.tps .ls.sel small{display:none}.tps .tpc{margin-top:6px}
 """
 
 TEMP_MODEL_JS = r"""
