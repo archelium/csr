@@ -407,8 +407,8 @@ class RouteTests(unittest.TestCase):
         body = json.loads(body)
         self.assertEqual(body.pop("surface")["grids"], {})
         self.assertEqual(sorted(body.pop("pips")), ["last", "on", "preset", "presets"])
-        self.assertEqual(body.pop("mining"), {"at": None, "ref": None, "orders": []})
-        self.assertEqual(body, {"state": "live", "x": None, "names": {}, "turns": {}, "log": {"place": None}, "route": None,
+        self.assertEqual(body.pop("mining"), {"at": None, "ref": None, "orders": [], "need": {}})
+        self.assertEqual(body, {"state": "live", "x": None, "names": {}, "turns": {}, "log": {"place": None}, "route": None, "spots": None, "gather": None,
                                 "afk": None, "app": sc_stats.CSR_VERSION, "gear": {}, "lastShip": None, "bodyTemp": None, "seatShip": None, "off": None})
         self.assertGreater(state["seen"], time.time() - 5)
         state["seen"] = 0.0

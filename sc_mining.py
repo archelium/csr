@@ -253,10 +253,21 @@ class Refinery:
                      "days": (datetime.date.fromtimestamp(o["t1"]) - datetime.date.fromtimestamp(now)).days} for o in L]
 
 
-def live(store, key, snap, log):
+# the recipes' names for the ores that have another one there
+RECIPE_NAMES = {"Ice": "Pressurized Ice"}
+
+
+def need(gather):
+    """{ore or gem: amount} still open in To Gather, whose rows are [material, amount, ticked, for what]."""
+    want = {g[0]: g[1] for g in gather or [] if not g[2]}
+    d = data()
+    return {n: want[RECIPE_NAMES.get(n, n)] for n in (*d.get("ores", {}), *d.get("gems", {})) if RECIPE_NAMES.get(n, n) in want}
+
+
+def live(store, key, snap, log, gather=None):
     """The "mining" block of the live view."""
     path = _path(snap)
     sysn = next((s for s in ("stanton", "pyro", "nyx") if path and path[0][0].lower().startswith(s)), None)
     if key:
         store.listen(key, (log or {}).get("refined"), sysn)
-    return {"at": where(snap, log), "ref": refinery_here(snap, log), "orders": store.orders(key) if key else []}
+    return {"at": where(snap, log), "ref": refinery_here(snap, log), "orders": store.orders(key) if key else [], "need": need(gather)}

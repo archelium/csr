@@ -121,6 +121,9 @@ PAGES2_CSS = r"""
 .p2-leg b{grid-column:2;font-size:1.15rem;color:var(--tx);white-space:nowrap}.p2-leg small{font-size:.84rem;color:var(--lb);font-weight:var(--w-text)}
 .p2-facts{display:grid;grid-template-columns:repeat(var(--c,1),minmax(0,1fr));gap:0 1.8rem}.p2-facts>div{display:flex;justify-content:space-between;align-items:center;gap:1rem;border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2);padding:.36rem 0;min-width:0}
 .p2-facts.c1>div:first-child,.p2-facts.c2>div:nth-child(-n+2),.p2-facts.c3>div:nth-child(-n+3),.p2-facts.c4>div:nth-child(-n+4){border:0;box-shadow:none}.p2-facts span{color:var(--lb)}.p2-facts b{text-align:right;white-space:nowrap}.p2-facts.fill{flex:1;grid-auto-rows:minmax(0,1fr);max-height:calc(var(--k,8)*4rem)}
+.p2-regs{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:.9rem}.p2-reg{display:grid;grid-template-columns:minmax(0,1fr) repeat(3,auto);gap:0 1.3rem;padding:.7rem 1.1rem;align-items:end;white-space:nowrap}.p2-reg h2{font-size:1.25rem}.p2-reg b{display:block;font-size:1.4rem;line-height:1.15}.p2-reg span{font-size:.84rem}
+.p2-ln{display:block;width:calc(100% - 1.4rem);margin-left:1.4rem;height:1.5rem;background:var(--wellbg);box-shadow:var(--well);border-radius:.2rem}.p2-ln path{fill:none;stroke:var(--accent);stroke-width:1.6;vector-effect:non-scaling-stroke}.p2-ln .g{stroke:var(--g3);stroke-width:1;stroke-dasharray:3 3}.p2-tb .pl{padding-left:1.4rem}
+@media(max-width:900px){.p2-regs{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.p2-reg{gap:0 .7rem;padding:.6rem .8rem}.p2-reg h2{font-size:1.1rem}.p2-reg b{font-size:1.1rem}.p2-reg span{font-size:.76rem}}
 .p2-tb{font-size:.94rem;table-layout:fixed}.p2-tb td{height:var(--h,2.1rem);padding-top:0;padding-bottom:0;overflow:hidden;text-overflow:ellipsis}.p2-tb td .s-slot{width:3.3rem;height:calc(var(--h,2.1rem) - .3rem)}.p2-tb td .s-coin{width:1.75rem}.p2-tb a:hover{text-decoration:underline;text-underline-offset:.2rem}
 .p2-two i.b{background:var(--g4)}
 .p2-photo{position:relative;border-radius:.35rem;overflow:hidden;box-shadow:var(--slots);background:var(--slot);min-width:0}.p2-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,rgba(8,10,12,.65) 62%,rgba(8,10,12,.92))}
@@ -384,7 +387,7 @@ function renderWatch(w){
   el.innerHTML=`<i class="${w.on&&w.live?'':'off'}"></i><b>${head}</b>${w.on?`<span class="s-m">Every ${w.poll} s, ${plural(w.raised||0,'Alert')}${w.uptime?`, Watching for ${ago(w.uptime)}`:''}${TLM_LINE?`, Telemetry ${esc(capWords(TLM_LINE))}`:''}</span>`:''}<div class="ch">${ch}</div>`;
 }
 function secStability(v){
-  p2Page('stability','Stability',[['overview','Overview',()=>p2Live()+p2StabMain(v)],['crashes','Crashes',()=>p2Live()+p2Crashes(v)],['connection','Connection',()=>p2Live()+p2Conn(v)],['inventory','Inventory',()=>p2Live()+p2Inv(v)]],{done(){
+  p2Page('stability','Stability',[['overview','Overview',()=>p2Live()+p2StabMain(v)],['crashes','Crashes',()=>p2Live()+p2Crashes(v)],['connection','Connection',()=>p2Live()+p2Conn(v)],['servers','Servers',()=>p2Live()+p2Srv()],['inventory','Inventory',()=>p2Live()+p2Inv(v)]],{done(){
     if(LAST_WATCH) renderWatch(LAST_WATCH); if(SERVED) pollStatus();
     const b=$('#bugCopy'); if(b&&v.last_crash) b.onclick=()=>copyText(bugReportText(v,v.last_crash),ok=>{ b.textContent=ok?'Copied':'Not Copied'; setTimeout(()=>{ b.textContent='Copy a Bug Report'; },2200); });
     $('#content').querySelectorAll('[data-p2crash]').forEach(x=>x.onclick=()=>p2ShowCrashes(x.dataset.p2crash?JSON.parse(x.dataset.p2crash):null));
@@ -428,6 +431,19 @@ function p2Conn(v){
   const s=v.servers, top=s&&s.regions[0];
   const srv=s?p2Kp([[esc(top?top[0]:'Unknown'),'Main Region'],[s.shards,'Servers',`${fmt(s.joins)} Joins, ${p2Sess(s.sessions)}`],[s.hops,'Server Changes'],[s.hop_pct+' %','Sessions With One',`${fmt(s.hop_sessions)} of ${fmt(s.sessions)}`]],'sm','margin-bottom:.9rem')+p2Split(s.regions.map(([k,n])=>[esc(k),n])):p2Empty('Server Joins Are Logged From June 2025');
   return `<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.25fr) minmax(0,1fr)">${secBox('Back to the Menu','Server Drops and Exits, per 10 h',p2Episodes(v.boots,'Never Back to the Menu in This Period'))}${secBox('Lost Player','No Body, Nothing Responds, per 10 h',p2Episodes(v.soft,'Never Lost in This Period'))}${secBox('Servers','Joins by Region',srv)}${secBox('Sessions With a Server Change','% by Patch',p2ByPatch(p=>p.servers&&{value:p.servers.hop_pct,disp:p.servers.hop_pct+' %',n:p.servers.sessions},10))}</div>`;
+}
+// how each server ran, from the recordings. Slow: under 15 FPS, it runs at 30
+const P2_SLOW=15;
+function p2Srv(){
+  const L=(csrOf().servers||[]).filter(r=>inScope(r[1])), long=L.filter(r=>r[4]>=300);
+  if(!L.length) return p2TlmOff('Shows With Game Telemetry Debug Info On in the Game');
+  const by={}; L.forEach(r=>{ const g=by[r[2]]=by[r[2]]||{s:0,f:0,w:0,p:0,q:0}; g.s+=r[4]; g.f+=r[5]*r[4]; g.w+=r[7]*r[4]; if(r[8]!=null){ g.p+=r[8]*r[4]; g.q+=r[4]; } });
+  const R=Object.entries(by).sort((a,b)=>b[1].s-a[1].s).slice(0,4), hrsOf=s=>s<3570?plural(Math.max(1,Math.round(s/60)),'Minute'):plural(Math.round(s/3600),'Hour'), dur=s=>{ const m=Math.round(s/60); return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`; };
+  const head=R.map(([k,g])=>`<div class="s-plate p2-reg"><div style="min-width:0"><h2 class="s-cutoff">${esc(k)}</h2><span class="s-m">${hrsOf(g.s)}</span></div>${[[(g.f/g.s).toFixed(1),'Server FPS'],[Math.round(g.w/g.s)+' %','Slow'],[g.q?Math.round(g.p/g.q)+' ms':'\u2013','Ping']].map(([a,b])=>`<div><b>${a}</b><span class="s-m">${b}</span></div>`).join('')}</div>`).join('');
+  const line=a=>{ const w=300,h=26,n=Math.max(1,a.length-1),y=v=>(h-1-Math.min(30,v)/30*(h-2)).toFixed(1); return `<svg class="p2-ln" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path class="g" d="M0 ${y(P2_SLOW)}H${w}"/><path d="${a.length>1?a.map((v,i)=>`${i?'L':'M'}${(i/n*w).toFixed(1)} ${y(v)}`).join(''):`M0 ${y(a[0]||0)}H${w}`}"/></svg>`; };
+  const at=t=>`${dayShort(t.slice(0,10))}, ${t.slice(11,16)}`, col=v=>v>=25?'s-ok':v<P2_SLOW?'s-bad':'';
+  const rows=long.map(r=>[at(r[0]),esc(r[2]),r[3],dur(r[4]),line(r[13]),`<b class="${col(r[5])}">${r[5].toFixed(1)}</b>`,r[6].toFixed(1),`${r[7]} %`,r[8]==null?'\u2013':`${r[8]} ms`,r[10]==null?'\u2013':r[10]]);
+  return `<div class="p2-regs" style="--n:${R.length}">${head}</div>`+secBox('Your Servers',`Slow Is Under ${P2_SLOW} FPS`,rows.length?`<div class="s-scroll" style="flex:1">${p2Table([['Date','8.4rem'],['Region','6rem'],['Shard','3.6rem'],['Time On It','7rem',1],['<span class="pl">Server FPS Over Time</span>',''],['Average','5rem',1],['Lowest','4.6rem',1],['Slow','4.2rem',1],['Ping','4.8rem',1],['Your FPS','5rem',1]],rows,'min-width:60rem')}</div>`:p2Empty('Shows After Five Minutes on a Server'),'flex:1;min-height:0');
 }
 const p2Full=p=>p>=100?'s-bad':p>=80?'s-warn':'';
 function p2Inv(v){

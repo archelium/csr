@@ -90,6 +90,14 @@ class Where(unittest.TestCase):
         self.assertIsNone(sc_mining.refinery_here(snap(STN, ("StantonStar", "Stanton"), ("x", "ARC-L3 Modern Express Station"))))
 
 
+class Need(unittest.TestCase):
+    def test_open_ones_with_the_recipes_name(self):
+        L = [["Tin", "1.20 SCU", False, "HAVEN"], ["Iron", "2.08 SCU", True, "x"], ["Pressurized Ice", "1.80 SCU", False, "x"], ["Glacosite", "170", False, "x"],
+             ["Degnous Root", "1", False, "x"]]
+        self.assertEqual(sc_mining.need(L), {"Tin": "1.20 SCU", "Ice": "1.80 SCU", "Glacosite": "170"})
+        self.assertEqual(sc_mining.need(None), {})
+
+
 class Orders(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
