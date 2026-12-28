@@ -147,6 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Scenes:** Hangar and Space for 3D ships.
 - **Lights:** Headlights, landing, nav, hull and emergency lights to switch on 3D ships.
 - **Moving Parts:** Ramps, turrets, elevators, missile bays and more on 3D ships.
+- **Firing Guns:** Fire button for the guns of 3D ships, with turrets that follow the mouse.
 - **Ship Guns, Missiles and Components:** 3D view in the Catalog.
 
 ### New in Kestrel
