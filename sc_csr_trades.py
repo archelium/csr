@@ -41,7 +41,7 @@ function trBody(){
   const key=`<span><span class="tr-k"><i></i>Cost</span><span class="tr-k"><i class="p"></i>Profit</span>${rows.some(e=>e.win<0)?'<span class="tr-k"><i class="l"></i>Loss</span>':''}</span>`;
   return lead+`<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,2.12fr) minmax(0,1fr)">${secBox('Trades',key,n?`<div class="tr-list">${rows.map(row).join('')}</div>`:p2Empty('No Trades in This Period','max-height:none;flex:1'))}<div class="s-col">`+
     secBox('Not Sold Yet','aUEC Paid',wait.length?`<div class="tr-list" style="flex:0 1 auto">${wait.map(e=>line(e,`${trQ(e.q)}, ${trPlace(e.frm)}`,e.cost,`<div class="bt">${btn(e.id,'use','For Own Use')}${btn(e.id,'lost','Cargo Lost')}</div>`)).join('')}</div>`:'<div class="s-m" style="padding:.5rem 0">Nothing Open</div>','flex:0 0 auto;max-height:14rem')+
-    secBox('Bought for Own Use',own.length?`${fmt(sum(own,'v'))} aUEC`:'',group(own,'own','Buy',5),'flex:1 1 0')+secBox('Sold Without Buying',found.length?`${fmt(sum(found,'v'))} aUEC`:'',group(found,'found','Sale',2),TR.found?'flex:1 1 0':'flex:none')+'</div></div>';
+    secBox('Bought for Own Use',own.length?`${fmt(sum(own,'v'))} aUEC`:'',group(own,'own','Buy',5),'flex:0 1 auto')+secBox('Sold Without Buying',found.length?`${fmt(sum(found,'v'))} aUEC`:'',group(found,'found','Sale',2),'flex:0 1 auto')+'</div></div>';
 }
 document.addEventListener('click',e=>{
   if(section!=='economy') return; const m=e.target.closest('[data-trmark]'), a=e.target.closest('[data-trall]');
