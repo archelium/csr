@@ -150,13 +150,18 @@ def _inline(text):
     return out
 
 
+NOTE_HEADS = {"New in CSR": "New in CSR", "New in Kestrel": "New in Kestrel", "New": "New", "Added": "New", "Improved": "Improved",
+              "Changed": "Improved", "Fixed": "Fixed"}
+
+
 def parse_notes(body):
-    """{"Added": [item], "Changed": [...], "Fixed": [...]} from the release notes. An item is _inline()'s list."""
+    """{"New in CSR": [item], "New in Kestrel": [...], "New": [...], "Improved": [...], "Fixed": [...]} from the release
+    notes, the headings before beta.32 (Added, Changed) too. An item is _inline()'s list."""
     out, head, cur = {}, None, None
     for ln in str(body or "").replace("\r", "").split("\n"):
         h = re.match(r"^#{2,4}\s+(.+?)\s*$", ln)
         if h:
-            head, cur = (h[1] if h[1] in ("Added", "Changed", "Fixed") else None), None
+            head, cur = (NOTE_HEADS.get(h[1])), None
         elif head and re.match(r"^\s*[-*] ", ln):
             cur = [re.sub(r"^\s*[-*] ", "", ln).strip()]
             out.setdefault(head, []).append(cur)

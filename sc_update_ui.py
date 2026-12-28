@@ -47,7 +47,7 @@ UPDATE_CSS = r"""
 .un-item{position:relative;padding:0 0 0 16px;margin:0 0 11px;font-size:13.5px;line-height:1.5;color:var(--muted)}.un-item::before{content:"";position:absolute;left:1px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--kc,var(--cyan))}
 .un-item b{color:var(--txt);font-weight:var(--w-strong)}.un-item code{font-family:var(--font-mono);font-size:12.5px;color:var(--txt)}
 .un-item .uv{font-family:var(--font-mono);font-size:11px;color:var(--dim);white-space:nowrap;margin-left:7px}
-.kAdded{--kc:var(--green)}.kChanged{--kc:var(--cyan)}.kFixed{--kc:var(--amber)}
+.kNew{--kc:var(--green)}.kImproved{--kc:var(--cyan)}.kFixed{--kc:var(--amber)}
 .un-h{display:flex;align-items:baseline;gap:9px;font-size:16px;font-weight:var(--w-strong);margin:0;color:var(--txt)}.un-h i{font-style:normal;font-family:var(--font-mono);font-size:12px;color:var(--kc)}
 .uscroll{overflow-y:auto}
 .ureport{display:none}.bad .ureport{display:block}.bad .unotes{display:none!important}
@@ -112,7 +112,7 @@ const I={dl:ICON.export, box:sv('<rect x="4" y="4" width="16" height="16" rx="2.
   restart:sv('<path d="M19.5 12a7.5 7.5 0 11-2.3-5.4"/><path d="M19.8 3.6v4h-4"/>'), ok:sv('<path d="M5.5 12.6l4.2 4.2 8.8-9.6"/>'),
   x:sv('<path d="M7 7l10 10M17 7L7 17"/>'), pause:sv('<path d="M9 6.5v11M15 6.5v11"/>'), clock:sv('<circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/>'),
   win:'<svg viewBox="0 0 24 24" class="csr-ic"><path fill="#4f8ff7" d="M12 2.5V12H4.2C4 10.7 4 9 4 5.7 7 5.5 9.7 4.5 12 2.5z"/><path fill="#f5c84b" d="M12 2.5c2.3 2 5 3 8 3.2 0 3.3 0 5-.2 6.3H12z"/><path fill="#f5c84b" d="M4.2 12H12v9.5C7.8 19.5 5 16.4 4.2 12z"/><path fill="#4f8ff7" d="M19.8 12H12v9.5c4.2-2 7-5.1 7.8-9.5z"/></svg>'};
-const STEPS=[['Download','dl'],['Verify','shield'],['Install','box'],['Restart','restart']], KINDS=['Added','Changed','Fixed'];
+const STEPS=[['Download','dl'],['Verify','shield'],['Install','box'],['Restart','restart']], KINDS=['New in CSR','New in Kestrel','New','Improved','Fixed'], KTAB={'New in CSR':'CSR','New in Kestrel':'Kestrel'};
 const T='todo',D='done',W='now',H='wait',F='fail', AWAY_MAX=240000;
 let up=null, kind='All', notes=null, notesFor='', away=0, lost=false, fast=null, opened=false, el=null, was='';
 const post=(p,b)=>fetch('/api/update/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(r=>{ if(r.updates) render(r.updates); return r; });
@@ -179,9 +179,9 @@ function list(){
   const box=el.querySelector('.uscroll'), seg=el.querySelector('.useg'); notes=notes||[];
   const ks=KINDS.filter(total), all=ks.reduce((a,k)=>a+total(k),0); if(!ks.includes(kind)) kind='All';
   seg.style.visibility=ks.length>1?'':'hidden';
-  seg.innerHTML=['All'].concat(ks).map(k=>`<button type="button" data-k="${k}" class="${k===kind?'on':''}">${k}<i>${k==='All'?all:total(k)}</i></button>`).join('');
+  seg.innerHTML=['All'].concat(ks).map(k=>`<button type="button" data-k="${k}" class="${k===kind?'on':''}">${KTAB[k]||k}<i>${k==='All'?all:total(k)}</i></button>`).join('');
   const many=notes.length>1, sh=v=>beta(v)?v.slice(base(v).length+1):v;
-  box.innerHTML=all?ks.filter(k=>kind==='All'||k===kind).map(k=>`<section class="k${k}"><h4 class="un-h">${k}<i>${total(k)}</i></h4>`+notes.map(n=>(n.notes[k]||[]).map(i=>`<div class="un-item"><span class="ut">${text(i)}</span>${many?`<span class="uv">${esc(sh(n.version))}</span>`:''}</div>`).join('')).join('')+'</section>').join('')
+  box.innerHTML=all?ks.filter(k=>kind==='All'||k===kind).map(k=>`<section class="k${k.split(' ')[0]}"><h4 class="un-h">${k}<i>${total(k)}</i></h4>`+notes.map(n=>(n.notes[k]||[]).map(i=>`<div class="un-item"><span class="ut">${text(i)}</span>${many?`<span class="uv">${esc(sh(n.version))}</span>`:''}</div>`).join('')).join('')+'</section>').join('')
     :`<div class="uempty"><a href="https://github.com/archelium/csr/releases" target="_blank" rel="noopener">Release notes on GitHub</a></div>`;
   box.scrollTop=0;
 }
