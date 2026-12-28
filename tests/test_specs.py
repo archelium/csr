@@ -120,6 +120,14 @@ class Loadout(unittest.TestCase):
     def test_closed_slots(self):
         self.assertEqual([B.closed(*x) for x in (("editable", ""), ("$uneditable left", ""), ("invisible uneditable", ""), ("", "Wolf_Gun"), (None, None))], [0, 0, 1, 1, 0])
 
+    def test_what_a_rack_takes(self):
+        port = '<SItemPortDef Name="%s" MinSize="2" MaxSize="2"><Types><SItemPortDefTypes Type="%s"><SubTypes>%s</SubTypes></SItemPortDefTypes></Types></SItemPortDef>'
+        c = ET.fromstring("<c>" + port % ("a", "Missile", '<Enum value="Missile"/>') + port % ("b", "Missile", '<Enum value="Missile"/><Enum value="Torpedo"/>') + port % ("c", "Bomb", '<Enum value="Utility"/>') + "</c>")
+        self.assertEqual(B.takes(c), ["", "|Torpedo", "bomb"])
+
+    def test_barrel_ammo(self):
+        self.assertEqual([B.rounds(t) for t in ("FPS_Barrel ballistic_attach", "FPS_Barrel ballistic_attach energy_attach", "FPS_Barrel", "")], ["b", "be", "", ""])
+
     def test_the_id_wins_over_a_left_over_name(self):
         r = B.Records.__new__(B.Records)
         r.by_name, r.by_ref = {"old": "old.xml"}, {"id": "new.xml"}
@@ -187,6 +195,22 @@ class Real(unittest.TestCase):
         a = REAL.of("cds_legacy_armor_heavy_core_01_01_01")
         self.assertEqual((a["k"], a["slot"], a["cut"]["p"], a["temp"]), ("armor", "core", 40, [-75, 105]))
         self.assertTrue(REAL.of("clda_utility_heavy_backpack_01_01_01")["cores"])
+
+    def test_renamed_ships_are_there(self):
+        d = REAL.d
+        for c in ("aegs_hammerhead", "rsi_constellation_andromeda", "rsi_aurora_mr", "crus_c1_spirit", "anvl_carrack", "anvl_paladin", "misc_starlancer_max"):
+            self.assertGreater(len(d["ships"][c]["load"]), 5, c)
+        self.assertEqual(d["also"]["rsi_aurora_gs_mr"], "rsi_aurora_mr")
+        self.assertTrue(all(v in d["ships"] and k not in d["ships"] for k, v in d["also"].items()))
+
+    def test_nothing_from_a_carrier_among_the_guns(self):
+        """The Bengal's cannon says size 5. No gun of a size is far above the rest."""
+        by = {}
+        for r in sc_specs.catalog(REAL):
+            x = REAL.d["specs"][r[5]]
+            if x["k"] == "gun" and not x.get("own") and REAL.dps(x):
+                by.setdefault(x["s"], []).append(REAL.dps(x))
+        self.assertEqual([s for s, v in by.items() if len(v) > 2 and max(v) > 2.5 * sorted(v)[len(v) // 2]], [])
 
     def test_every_loadout_part_is_known(self):
         bad = [(c, p[1]) for c, s in REAL.d["ships"].items() for p in s["load"] if p[1] and not REAL.of(p[1])]

@@ -55,6 +55,7 @@ import sc_afk
 import sc_names
 import sc_csr_data
 import sc_csr_items
+import sc_csr_loadouts
 import sc_csr_lean
 import sc_csr_load
 import sc_csr_mine
@@ -72,6 +73,7 @@ import sc_font
 import sc_csr_trades
 import sc_pay
 import sc_deaths
+import sc_loadouts
 import sc_myspots
 import sc_mining
 import sc_plan
@@ -1331,6 +1333,7 @@ def refinery_press(body=None):
 # your deaths and spots, see sc_myspots. The keeper starts with the readers above
 _SPOT_STORE = sc_myspots.Store(lambda: os.path.join(app_dir(), sc_myspots.FILE))
 _BOOK = sc_myspots.Book(_SPOT_STORE)
+_LOADOUTS = sc_loadouts.Store(lambda: os.path.join(app_dir(), sc_loadouts.FILE))
 _KEEPER = None
 
 
@@ -1390,6 +1393,12 @@ def spots_page(channel, account, body=None):
     if res["ok"] and isinstance(body, dict) and body.get("do") == "route":
         sc_csr_placedata.take_off(sys.modules[__name__])        # Kestrel has one route, the last one handed over
     return dict(res, **_BOOK.page(key, live)) if res["ok"] else res
+
+
+def loadouts_page():
+    """/api/loadouts: the saved ones and what you wear now."""
+    log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+    return {"loadouts": _LOADOUTS.data()["loadouts"], "worn": sc_loadouts.worn(log.get("loadout"))}
 
 
 _AFK = None                 # sc_afk.Keeper once CSR serves
@@ -4334,14 +4343,23 @@ def _missions_payload():
 
 def spec_ships():
     """{class: (name, maker)} for the Catalog's ships."""
-    out = {}
+    out, makers = {}, {}
+    for cls, g in SHIPS.game.items():
+        makers.setdefault(cls.split("_")[0], []).append(g.get("man") or "")
     for cls in sc_csr_items.SPECS.d["ships"]:
         name, maker = (SHIPS.display(cls) or ("", ""))[:2] if SHIPS.ok else ("", "")
         game = SHIPS.game.get(cls) or {}
         if name == cls.replace("_", " "):        # no record: the class in plain words is no name
             name = ""
-        if name or game.get("name"):
-            out[cls] = (name or game["name"], maker or game.get("man") or "")
+        name = name or game.get("name")
+        if not name:                                # newer than CSR's own list, "Anvil Paladin" in the game's texts
+            name = sc_csr_items.SPECS.d["ships"][cls].get("name") or ""
+            first, _, rest = name.partition(" ")
+            maker = max(sorted(set(filter(None, makers.get(cls.split("_")[0], [])))), key=makers.get(cls.split("_")[0], []).count, default="")
+            if rest and (first == "RSI" or maker.startswith(first)):
+                name = rest
+        if name:
+            out[cls] = (name, maker or game.get("man") or "")
     return out
 
 
@@ -7802,6 +7820,7 @@ def _archive_object(archive_file=None):
                "saved": datetime.now().isoformat(), "sessions": []}
     obj["prefs"] = load_prefs()           # pins and main accounts ride along
     obj["spots"] = _SPOT_STORE.data()     # so do saved spots and exact deaths
+    obj["loadouts"] = _LOADOUTS.data()
     return obj
 
 
@@ -8046,6 +8065,8 @@ def import_zip_file(path, root=None, archive_file=None, merge=True):
                     pass
             if isinstance(obj.get("spots"), dict):
                 _SPOT_STORE.take(obj["spots"])
+            if isinstance(obj.get("loadouts"), dict):
+                _LOADOUTS.take(obj["loadouts"])
         files = {}
         for i in z.infolist():
             parts = i.filename.split("/")
@@ -8244,8 +8265,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_lean.LEAN_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9252,7 +9273,7 @@ const SECTIONS = {
   blueprints:{title:'Blueprints', fn:secBlueprints},
   reputation:{title:'Reputation', fn:secReputation},
   // a saved copy of the page has no CSR behind it to ask for the places
-  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}, items:{title:'Catalog', fn:secItems}}),
+  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}, items:{title:'Catalog', fn:secItems}, loadouts:{title:'Loadouts', fn:secLoadouts}}),
   ships:{title:'Ships', fn:secShips},
   ship:{title:'Ship', fn:secShip},
   flight:{title:'Flight & Travel', fn:secFlight},
@@ -10273,13 +10294,13 @@ $('#dmFile').onchange=e=>{
       headers:{'Content-Type':'application/zip'},body:f}).then(r=>r.json()).then(res=>{
         if(!res.ok) throw new Error(res.error||'bad file'); })), Promise.resolve());
   Promise.all(jsons.map(f=>f.text())).then(texts=>{
-    let sessions=[], telemetry=[], spots=[], bad=0, prefs=[];
-    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); if(d.spots) spots.push(d.spots); } else bad++;
+    let sessions=[], telemetry=[], spots=[], loadouts=[], bad=0, prefs=[];
+    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); if(d.spots) spots.push(d.spots); if(d.loadouts) loadouts.push(d.loadouts); } else bad++;
       if(d&&d.prefs) prefs.push(d.prefs); }catch(_){ bad++; } });
     if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }
-      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs,spots})})
+      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs,spots,loadouts})})
         .then(r=>r.json()).then(res=>{
           if(res.ok){ CSRTerm.finish(()=>location.reload()); }
           else{ CSRTerm.fail('Not imported. '+(res.error||'The file is damaged.')); }
@@ -11048,6 +11069,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/places":
                 self._send(*sc_csr_placedata.places_answer(self.headers.get("If-None-Match")))
+            elif p == "/api/loadouts":
+                try:
+                    self._send(200, json.dumps(loadouts_page()))
+                except Exception as e:
+                    cwarn(f"loadouts: {e!r}")
+                    self._send(500, "{}")
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match")))
             elif p == "/api/update/notes":
@@ -11214,6 +11241,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/loadouts":             # save, remove
+                try:
+                    res = _LOADOUTS.act(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/gathered":             # a material ticked off
                 try:
                     b = json.loads(self._body() or "{}")
@@ -11269,6 +11302,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     got = json.loads(body).get("spots") or []          # one of each file
                     for d in [got] if isinstance(got, dict) else got:
                         _SPOT_STORE.take(d)
+                    got = json.loads(body).get("loadouts") or []
+                    for d in [got] if isinstance(got, dict) else got:
+                        _LOADOUTS.take(d)
                 except Exception:
                     pass
                 note = None

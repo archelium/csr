@@ -60,7 +60,9 @@ class Answer(unittest.TestCase):
             def display(cls):
                 return {"drak_corsair": ("Corsair", "Drake", 1)}.get(cls, (cls.replace("_", " "), "", None))      # what the matrix says without a record
         with mock.patch.object(sc_stats, "SHIPS", Ships):
-            self.assertEqual(sc_stats.spec_ships(), {"aegs_redeemer": ("Redeemer", "Aegis Dynamics"), "drak_corsair": ("Corsair", "Drake")})
+            got = sc_stats.spec_ships()
+        self.assertEqual({k: got.get(k) for k in ("aegs_redeemer", "drak_corsair", "aegs_sabre")}, {"aegs_redeemer": ("Redeemer", "Aegis Dynamics"), "drak_corsair": ("Corsair", "Drake"), "aegs_sabre": None})
+        self.assertEqual(got["aegs_sabre_firebird_collector_milt"], ("Sabre Firebird Wikelo War Special", "Aegis Dynamics"))        # in the game's files only
 
 
 @unittest.skipUnless(NODE, "needs node")
