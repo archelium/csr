@@ -55,7 +55,7 @@ function where(x,y,h){
   return near?{inside:true,floor:near.i,b:near.b}:{inside:false,floor:null,b:null};
 }
 function load(d,lib){
-  S.d=d;S.lib=lib;Object.assign(S,{floor:null,auto:true,follow:true,site:false,you:null,seen:null,look:null,la:null,nk:0,grid:null});S.B=d.h.filter(q=>lib.floors[q[0]]).map(q=>{const F=lib.floors[q[0]],n=[];F.forEach(f=>{let x=0,y=0;for(const m of f.f.matchAll(/([Ml])([^MlZz]*)z?/g)){const v=(m[2].match(/-?\d+/g)||[]).map(Number);if(m[1]==='M'){[x,y]=v;n.push([x,y])}else for(let i=0;i+1<v.length;i+=2){x+=v[i];y+=v[i+1];n.push([x,y])}}});
+  S.d=d;S.lib=lib;S.walk=null;Object.assign(S,{floor:null,auto:true,follow:true,site:false,you:null,seen:null,look:null,la:null,nk:0,grid:null});S.B=d.h.filter(q=>lib.floors[q[0]]).map(q=>{const F=lib.floors[q[0]],n=[];F.forEach(f=>{let x=0,y=0;for(const m of f.f.matchAll(/([Ml])([^MlZz]*)z?/g)){const v=(m[2].match(/-?\d+/g)||[]).map(Number);if(m[1]==='M'){[x,y]=v;n.push([x,y])}else for(let i=0;i+1<v.length;i+=2){x+=v[i];y+=v[i+1];n.push([x,y])}}});
     return{t:q[0],x:q[1],y:-q[2],h:q[3],a:-q[4]*Math.PI/180,F,box:n.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[1e9,1e9,-1e9,-1e9])}});
   const v=$('#plV');v.innerHTML='<g id="plR"><g id="plT"></g><g id="plShip"></g><g id="plF"></g><g id="plN"></g><g id="plM"></g><g id="plStops"></g><g id="planSquad"></g><g id="plY"></g></g><g id="plE"></g><g id="plSE"></g>';
   paintSite();
@@ -107,13 +107,13 @@ function setFloor(f){const a=S.floor;if(a&&f&&a.b===f.b&&a.i===f.i||!a&&!f)retur
 /* r.head: where you look, degrees from north. Missing: the last arrow stays while the position is fresh */
 function feed(r){
   if(!r){return}const p=planAt(r.x,r.y,r.z);if(p&&r.noH)Object.assign(p,{inside:false,floor:null,b:null});if(!p){S.you=null;S.seen=null;return}
-  const y=S.you;if(!r.pred)S.seen=r.t;if(!y||Math.hypot(p.px-y.x,p.py-y.y)>60)S.you={x:p.px,y:p.py,h:p.h,fx:p.px,fy:p.py,tx:p.px,ty:p.py,t0:r.t,dt:.01,...p};else Object.assign(y,p,{fx:y.x,fy:y.y,tx:p.px,ty:p.py,t0:r.t,dt:Math.min(2.4,Math.max(.3,r.t-(y.last??r.t-2))),last:r.t,h:p.h});S.you.last=r.t;if(r.head!=null)S.look={h:r.head,t:r.t};
+  const now=r.now??r.t;if(!r.pred)S.seen=r.t;S.walk=K7WALK.feed(S.you?S.walk:null,{x:p.px,y:p.py,t:r.t,now,pred:r.pred,same:(x,y)=>{const w=where(x,y,p.h);return w.b===p.b&&w.floor===p.floor}});S.you=Object.assign(S.you||{},p,K7WALK.at(S.walk,now));if(r.head!=null)S.look={h:r.head,t:r.t};
   if(S.auto){if(p.inside&&p.floor!=null)setFloor({b:p.b,i:p.floor});else if(!p.inside||S.floor&&S.floor.b!==p.b)setFloor(null)}
 }
 function tick(now){
   const y=S.you,age=S.seen==null?null:now-S.seen,g=$('#plY');if(!g||!S.d)return null;
-  if(y){const q=Math.min(1,(now-y.t0)/y.dt);y.x=y.fx+(y.tx-y.fx)*q;y.y=y.fy+(y.ty-y.fy)*q}
-  const lost=!y||age>LOST;g.style.display=lost?'none':'';if(!lost){const yt=`translate(${y.x.toFixed(2)} ${y.y.toFixed(2)})`;if(g._t!==yt){g._t=yt;g.setAttribute('transform',yt)}g.classList.toggle('old',age>STALE);g.classList.toggle('off',!!S.floor&&!(y.inside&&y.b===S.floor.b&&(y.floor==null||y.floor===S.floor.i)));const L=S.look&&now-S.look.t<LOST&&S.d.north!=null?S.look.h-S.d.north+90:null,A=$('#plY .ya');A.style.display=L==null?'none':'';if(L!=null){S.la=S.la==null?L:S.la+(((L-S.la)%360+540)%360-180)*.15;const la=`rotate(${S.la.toFixed(1)})`;if(A._t!==la){A._t=la;A.setAttribute('transform',la)}}const hr=age>STALE?Math.min(20,(age-2)*2).toFixed(1):0,he=$('#plY .hal');if(he._r!==hr){he._r=hr;he.setAttribute('r',hr)}}
+  if(y)Object.assign(y,K7WALK.at(S.walk,now));
+  const lost=!y||age>LOST;g.style.display=lost?'none':'';if(!lost){const yt=`translate(${y.x.toFixed(2)} ${y.y.toFixed(2)})`;if(g._t!==yt){g._t=yt;g.setAttribute('transform',yt)}g.classList.toggle('old',age>STALE);g.classList.toggle('off',!!S.floor&&!(y.inside&&y.b===S.floor.b&&(y.floor==null||y.floor===S.floor.i)));const L=S.look&&now-S.look.t<LOST&&S.d.north!=null?S.look.h-S.d.north+90:null,A=$('#plY .ya');A.style.display=L==null?'none':'';if(L!=null){S.la=S.la==null?L:S.la+(((L-S.la)%360+540)%360-180)*.15;const la=`rotate(${S.la.toFixed(1)})`;if(A._t!==la){A._t=la;A.setAttribute('transform',la)}}const hr=(+K7WALK.ring(S.walk,now)||0).toFixed(1),he=$('#plY .hal');if(he._r!==hr){he._r=hr;he.setAttribute('r',hr)}}
   if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),me=K7SHIP.own(),w=S.site?null:me?near?150:300:y.inside?46:near?130:300;/* on the grid S.fit says how wide, and you stand a little over the middle: the keys are below */if(S.d.grid){const f=S.fit||90;cam({x:y.x,y:y.y+GRID_UP*f/Math.max(1,$('#plV').clientWidth),w:f})}else if(w){const a=asp();/* large on MAIN: the height counts, the room beside you shows more */cam({x:y.x,y:y.y,w:S.big?w*a*1.2:Math.max(w,w*a*.75)})}}
   if(!lost)K7SHIP.you(API,g);
   const W=S.want,c=S.cam;if(W){const n=performance.now(),q=1-Math.exp(-Math.min(120,n-(S.ct||n-16))*.0057);S.ct=n;c.x+=(W.x-c.x)*q;c.y+=(W.y-c.y)*q;c.w*=Math.pow(W.w/c.w,q);view()}
@@ -156,7 +156,7 @@ function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.
  if(sh!=null){const w=Math.max(90,Math.min(4000,sh*2.7)),f=K7PLAN.S.fit;if(!f||w>f||w<f*.55)K7PLAN.S.fit=w*1.1}
  /* far from the middle: a new one round you, the view stays as it is */
  if(LP.d&&LP.d.grid&&LP.ground){const p=K7PLAN.planAt(g.x,g.y,g.z);if(!p||Math.hypot(p.px,p.py)>K7PLAN.GRID_MOVE){const w=K7PLAN.S.cam.w;LP.d=K7PLAN.gridAt(g.x,g.y,g.z,g.body);LP.ground=0;K7PLAN.load(LP.d,LP.d);K7PLAN.cam({x:0,y:0,w},true);planSay()}}
- if(LP.d&&g.t!==LP.ground){if(!LP.ground||!$('#plR'))K7PLAN.load(LP.d,{tiles:LP.d.tiles,floors:LP.d.floors});LP.ground=g.t;LP.off=g.t+g.age-Date.now()/1000;const l=V.look;K7PLAN.feed({x:g.x,y:g.y,z:g.z,t:g.t,head:l&&l.age<5?l.head:null})}
+ if(LP.d&&g.t!==LP.ground){if(!LP.ground||!$('#plR'))K7PLAN.load(LP.d,{tiles:LP.d.tiles,floors:LP.d.floors});LP.ground=g.t;LP.off=g.t+g.age-Date.now()/1000;const l=V.look;K7PLAN.feed({x:g.x,y:g.y,z:g.z,t:g.t,now:plNow(),head:l&&l.age<5?l.head:null})}
  /* in a ship that moves the way its nose points the place between two readings is known (surfTrack) */
  {const o=K7SHIP.own(),Y=o&&LP.ground&&LP.d&&surfYou(HERE.sys);if(Y&&Y.est&&Y.u&&g.body===LP.d.body){const R=Math.hypot(g.x,g.y,g.z);K7PLAN.feed({x:Y.u[0]*R,y:Y.u[1]*R,z:Y.u[2]*R,t:plNow(),pred:1})}}
  planShow()}
