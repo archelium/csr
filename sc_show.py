@@ -5,7 +5,8 @@ settings leaves them alone: they are fetched ship by ship, checked and kept in C
 
 sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, and for the ships with a model of their own
   paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.
-  base {class: ship whose model it uses}, look {class: tag of its own paint among that ship's}."""
+  base {class: ship whose model it uses}, look {class: tag of its own paint among that ship's}.
+  items also has paint-480 and paint-960 {"ship~tag": n}: pictures of a ship in its paints, fetched when a page shows one."""
 import json
 import os
 import sys
@@ -26,6 +27,21 @@ class Store(sc_assets.Store):
             while key not in have and key.split("_")[0] in sc_assets.MAKERS and sc_assets.SHIP.match(key):
                 key = key.rsplit("_", 1)[0]
         return have.get(key)
+
+    def paints(self, cls):
+        """{base, look, paints, pics: the paints with a picture} of a ship, also with 3D switched off. None when nothing is known."""
+        s = self.ship(cls)
+        have = self.m.get("items", {}).get("paint-480") or {}
+        return s and {"base": s["ship"], "look": s["look"], "paints": s["paints"], "pics": [t for t, _ in s["paints"] if f"{s['ship']}~{t}".lower() in have]}
+
+    def picture(self, key, size):
+        """The picture of "ship~tag", None when there is none."""
+        ship, _, tag = str(key or "").lower().partition("~")
+        s = tag and size in ("480", "960") and self.ship(ship)
+        try:
+            return self.get(f"paint-{size}", f"{s['ship']}~{tag}") if s else None
+        except sc_assets.Offline:
+            return None
 
     def ship(self, cls):
         """What the page has to know before it loads one, None without a model."""
@@ -59,9 +75,22 @@ def setup(folder, enabled=lambda: True):
     return _STORE
 
 
+def paint_tags(cls):
+    """The paints a ship can wear, None when that isn't known."""
+    s = _STORE.paints(cls) if _STORE else None
+    return [t for t, _ in s["paints"]] if s else None
+
+
+def paint_picture(key, size):
+    return _STORE.picture(key, size) if _STORE else None
+
+
 def answer(path, running=lambda: False, on=lambda: True):
     """(code, body, content type, headers) for /api/3d?k=js, k=info&c=class, k=ship, gun or tex&c=key.
     Switched off, no ship has a model: the page keeps its picture and shows no 3D button."""
+    if "k=paints" in path:
+        c = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).get("c", [""])[0]
+        return 200, json.dumps((_STORE.paints(c) if _STORE else None) or {}, ensure_ascii=False), "application/json", None
     if not on():
         return 200 if "k=info" in path else 404, "{}", "application/json", None
     q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).items()}

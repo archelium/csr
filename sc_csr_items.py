@@ -13,10 +13,12 @@ import threading
 import sc_specs
 
 SPECS = sc_specs.Specs(lambda: sc_specs.default_path(os.path.dirname(os.path.abspath(__file__))))
+# another version of the game to test builds on, when CSR comes with one
+OTHER = sc_specs.Specs(lambda: os.path.join(os.path.dirname(os.path.abspath(__file__)), "sc_specs_ptu.json"))
 _LOCK, _GZ = threading.Lock(), {}
 
 
-def payload(ships):
+def payload(ships, SPECS=SPECS, other=""):
     """ships: {class: [name, maker]}. Editions of a ship with the same name and numbers share a row."""
     d, seen, out = SPECS.d, {}, {}
     for cls in sorted(d["ships"], key=lambda c: (len(c), c)):
@@ -26,21 +28,23 @@ def payload(ships):
             seen[k] = cls
             out[cls] = [name, maker, d["ships"][cls]]
     named = {p[1]: d["of"][p[1]] for s in out.values() for p in s[2]["load"] if p[1]}
-    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "also": d.get("also", {})}
+    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "also": d.get("also", {}), "other": other}
 
 
-def answer(ships, etag=None):
+def answer(ships, etag=None, which=""):
     """(code, body, content type, headers) for /api/specs. ships() gives payload()'s argument."""
-    if not SPECS.d["specs"]:
+    S = OTHER if which else SPECS
+    if not S.d["specs"]:
         return 404, "{}", "application/json", None
     with _LOCK:
-        if not _GZ:
-            b = json.dumps(payload(ships()), ensure_ascii=False, separators=(",", ":")).encode()
-            _GZ.update(rev=hashlib.sha256(b).hexdigest()[:16], gz=gzip.compress(b, 6))
-    head = {"ETag": f'"{_GZ["rev"]}"', "Cache-Control": "no-cache"}
-    if etag and _GZ["rev"] in etag:
+        if which not in _GZ:
+            b = json.dumps(payload(ships(), S, "" if which or not OTHER.d["specs"] else OTHER.d.get("version", "")), ensure_ascii=False, separators=(",", ":")).encode()
+            _GZ[which] = {"rev": hashlib.sha256(b).hexdigest()[:16], "gz": gzip.compress(b, 6)}
+        g = _GZ[which]
+    head = {"ETag": f'"{g["rev"]}"', "Cache-Control": "no-cache"}
+    if etag and g["rev"] in etag:
         return 304, b"", "application/json", head
-    return 200, _GZ["gz"], "application/json; charset=utf-8", dict(head, **{"Content-Encoding": "gzip"})
+    return 200, g["gz"], "application/json; charset=utf-8", dict(head, **{"Content-Encoding": "gzip"})
 
 
 ITEMS_CSS = r"""
@@ -132,11 +136,12 @@ if(typeof module!=='undefined') module.exports={itKind,itDps,itFacts,itShipFacts
 ITEMS_JS = r"""
 // ==== catalog ====
 const IT={d:null,err:'',wait:null,kind:'ship',q:'',size:'',sort:null,up:false,sel:null,back:null};
-const itLoad=()=>IT.wait=IT.wait||fetch('/api/specs').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ const by=d.by={}, of=d.of; d.list=[];
+const itRead=d=>{ const by=d.by={}, of=d.of; d.list=[];
     for(const [c,n,m,cl,g,i,sk] of d.rows){ const r={c,n,m:(d.makers[m]||'').replace(/^Unknown$/i,''),cl,g,x:d.specs[i],sk,k:itKind(d.specs[i])}; d.list.push(r); by[c]=r; sk.forEach(s=>{ by[s[0]]=r; }); if(r.x.own) d.list.pop(); }
     for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};
     for(const c in d.ships){ const [n,m,x]=d.ships[c], r={c,n,m,cl:'',g:'',x,sk:[],k:'ship'}; d.list.push(r); by[c]=r; }
-    d.spec=c=>of[c]?d.specs[of[c][0]]:by[c]&&by[c].x; IT.d=d; return d; }).catch(()=>{ IT.wait=null; IT.err='Specs could not be loaded.'; });
+    d.spec=c=>of[c]?d.specs[of[c][0]]:by[c]&&by[c].x; return d; };
+const itLoad=()=>IT.wait=IT.wait||fetch('/api/specs').then(r=>r.ok?r.json():Promise.reject()).then(d=>IT.d=itRead(d)).catch(()=>{ IT.wait=null; IT.err='Specs could not be loaded.'; });
 const itCls=c=>{ c=String(c||'').toLowerCase(); const d=IT.d; c=d.also[c]||c; if(d.by[c]) return c; for(let q=c;q.includes('_');){ q=q.slice(0,q.lastIndexOf('_')); if(d.ships[q]) return q; } return null; };
 const itOpen=(c,back)=>{ IT.sel=String(c||'').toLowerCase()||null; IT.back=back===undefined?(section==='items'?IT.back:section):back; gotoSec('items'); };
 const itPic=(r,o={})=>r.k==='ship'?picHtml('ship',r.c,{sil:'ship',...o}):picHtml('item',r.c,{sil:IT_SIL[r.k]||'item',...o});
