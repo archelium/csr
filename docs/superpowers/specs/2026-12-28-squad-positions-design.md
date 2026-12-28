@@ -38,6 +38,12 @@ The code is only in memory. A squad does not come back by itself after a restart
 **Stands out:** only down is red: a lit edge, the number, the word DOWN. The row pulses twice, then stays dark. Badly hurt and no magazines are amber.
 ROUTE draws a straight line to the member and keeps distance, direction and floor up to date. It knows no doors or stairs.
 
+## Look
+
+- The map and floor plans are flat: clean lines on a dark ground, members and markers crisp with a thin ring. The user prefers "the old flat blueprint".
+- Keys, plates and bars have a slight depth, less than MAIN's own: a fine light edge, a lamp, a shallow well.
+- Only down is red, a warm one. Badly hurt is amber.
+
 ## On MAIN
 
 The user: "we cant be looking at nav to see quick info [...] we need those quick info on the main page." MAIN gets the quick info, NAV keeps the map.
