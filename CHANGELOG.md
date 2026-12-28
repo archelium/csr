@@ -142,6 +142,13 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Added
+- **Economy > Trades.** Every trade with goods, ship, stations, cost, sale, profit and profit per hour, from your logs since April 2025.
+  Your logs are read once more for it.
+- **Not Sold Yet** lists goods you paid for and still have. Mark them as **For Own Use** or **Cargo Lost**.
+- **Bought for Own Use** and **Sold Without Buying** keep materials, supplies, mined and salvaged goods out of the profit.
+- Requests the terminal refused don't count. The auto-load fee isn't in the log, profits are without it.
+
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.

@@ -13,11 +13,12 @@ import sc_csr_load  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_pages2  # noqa: E402
 import sc_csr_steel  # noqa: E402
+import sc_csr_trades  # noqa: E402
 import sc_names  # noqa: E402
 import sc_stats  # noqa: E402
 
 NODE = shutil.which("node")
-SCRIPT = sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS
+SCRIPT = sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_trades.TRADES_JS
 VIEW = {"missions": {"total": 4, "complete": 2, "fail": 1, "abandon": 1, "rate": 50}, "hours": 5, "sessions": 2, "months": {"2026-05": 7200},
         "outcomes": {"clean": 2, "crash": 1}, "outcomes_rated": 3, "rough_pct": 33.3, "avg_min": 95, "longest_h": 3, "active_days": 2, "streak": 1}
 
@@ -97,7 +98,7 @@ class Logic(unittest.TestCase):
         self.assertEqual(got, [["Graphics Card", True], ["Memory", False], ["Video Memory", False], ["Upscaling", False]])
 
     def test_every_page_draws_with_and_without_data(self):
-        tabs = {"missions": [None], "combat": ["ships", "gear", "injuries"], "economy": [None], "flight": ["ships", "travel", "records"],
+        tabs = {"missions": [None], "combat": ["ships", "gear", "injuries"], "economy": ["money", "trades"], "flight": ["ships", "travel", "records"],
                 "activity": ["play", "foot"], "stability": ["overview", "crashes", "connection", "inventory"],
                 "system": ["machine", "speed", "settings"], "orgs": [None], "legacy": ["pu", "ac"]}
         got = page("(()=>{const out={};for(const [s,L] of Object.entries(%s)) for(const t of L) for(const v of [view(),{hours:0,sessions:0,avg_min:0,longest_h:0,active_days:0,streak:0}]){ section=s; if(t) p2TabOf[s]=t; "
@@ -106,6 +107,26 @@ class Logic(unittest.TestCase):
             self.assertTrue(h.startswith('<div class="s-page'), k + h[:300])
             text = re.sub(r"<style.*?</style>|<[^>]+>", " ", h)
             self.assertNotRegex(text, r"undefined|NaN|null|\[object|guaranteed|EXCEPTION_|, so | ; ", k)
+
+    def test_trades_and_the_marks_on_what_is_left(self):
+        """A lost load counts against the profit, one for your own use doesn't. Another period shows only its own."""
+        left = {"id": "L1", "n": "Methane", "c": "", "q": 10, "cost": 400, "at": "2026-05-02T10:00", "frm": "Port A Station", "ship": "Caterpillar", "patch": "5.0", "traded": True}
+        trades = {"trades": [{"n": "Methane", "c": "", "q": 100, "cost": 1000, "got": 1500, "at": "2026-05-01T10:00", "secs": 1800, "frm": "Port A Station", "to": "Port B", "ship": "Caterpillar", "patch": "5.0"}],
+                  "left": [left, dict(left, id="L2", n="Copper", cost=70, traded=False)], "found": [{"n": "Bexalite", "c": "", "q": 2, "got": 90, "at": "2026-05-01T10:00", "to": "", "patch": "4.2"}]}
+        run = lambda mark, scope: page("(()=>{A().csr={key:'Me',trades:%s}; section='economy'; current=%s; if(%s) prefGet=()=>({Me:%s}); return trBody()})()" % (json.dumps(trades), json.dumps(scope), json.dumps(bool(mark)), json.dumps(mark or {})))
+        text = lambda h: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h))
+        h = run(None, "all")
+        self.assertRegex(text(h), r"500 Trade Profit.* 50 % Profit on Cost.* 1,000 per Hour")
+        self.assertIn('data-trmark="lost" data-trid="L1"', h)
+        self.assertRegex(text(h), r"Bought for Own Use 70 aUEC .*Copper")
+        self.assertIn("Port A <", h)                                    # "Station" is left out
+        h = text(run({"L1": "lost"}, "all"))
+        self.assertRegex(h, r"100 Trade Profit.*Cargo Lost.*\u2212400")
+        self.assertIn("Nothing Open", h)
+        self.assertRegex(text(run({"L1": "use"}, "all")), r"500 Trade Profit.*Bought for Own Use 470 aUEC")
+        h = text(run(None, "4.2"))
+        self.assertIn("No Trades in This Period", h)
+        self.assertRegex(h, r"Sold Without Buying 90 aUEC")
 
 
 class Texts(unittest.TestCase):

@@ -60,6 +60,7 @@ import sc_csr_placedata
 import sc_csr_places
 import sc_csr_pages2
 import sc_csr_steel
+import sc_csr_trades
 import sc_plan
 import sc_qr
 import sc_keys
@@ -78,6 +79,7 @@ import sc_ship_log
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
+import sc_trades
 import sc_update
 import sc_update_ui
 
@@ -88,7 +90,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 32
+PARSER_VERSION = 33
 
 
 # --------------------------------------------------------------------------- #
@@ -1597,7 +1599,7 @@ def _json_safe(o):
 # account) and your main account (per channel). Kept apart from csr_config.json, which
 # a folder change rewrites whole.
 PREFS_NAME = "csr_prefs.json"
-PREF_KEYS = ("pins", "main")
+PREF_KEYS = ("pins", "main", "trades")
 
 
 def prefs_path():
@@ -1609,7 +1611,9 @@ def load_prefs():
         d = json.load(open(prefs_path(), encoding="utf-8"))
     except Exception:
         d = {}
-    return {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
+    out = {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
+    out["trades"] = sc_trades.clean_marks(out["trades"])
+    return out
 
 
 def save_prefs(prefs):
@@ -1633,6 +1637,7 @@ def merge_prefs(base, incoming):
     for ch, acct in ((incoming or {}).get("main") or {}).items():
         if isinstance(acct, str) and acct and not out["main"].get(ch):
             out["main"][ch] = acct
+    out["trades"] = sc_trades.merge_marks(out["trades"], (incoming or {}).get("trades"))
     return out
 
 
@@ -4799,6 +4804,7 @@ def scan_log(path):
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
     accepts = sc_plan.AcceptLog()      # contracts you accepted yourself, and the shared ones
+    trade_log = sc_trades.TradeLog()   # buys and sales at the commodity terminals
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
@@ -4834,6 +4840,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_trades.MARKS):
+                    trade_log.feed(line, p)
                 if any(k in line for k in sc_plan.ACCEPT_MARKS):
                     accepts.feed(line, p)
                 if "Loading screen for " in line or (load_t.login_at is None and "<LoginCompleted>" in line):
@@ -5499,6 +5507,7 @@ def scan_log(path):
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
         "places": places_seen, "surface": surface, "shiplog": shiplog,
+        "trades": trade_log.result(first, _sec),
         "accepts": accepts.result(first, _sec), "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
@@ -7913,8 +7922,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_trades.TRADES_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS + sc_csr_trades.TRADES_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9942,7 +9951,8 @@ $('#dmFile').onchange=e=>{
     let sessions=[], telemetry=[], bad=0, prefs={pins:{}, main:{}};
     texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); } else bad++;
       const q=d&&d.prefs; if(q){ Object.entries(q.pins||{}).forEach(([a,ks])=>{ prefs.pins[a]=[...new Set((prefs.pins[a]||[]).concat(ks||[]))]; });
-        Object.entries(q.main||{}).forEach(([c,a])=>{ if(!prefs.main[c]) prefs.main[c]=a; }); } }catch(_){ bad++; } });
+        Object.entries(q.main||{}).forEach(([c,a])=>{ if(!prefs.main[c]) prefs.main[c]=a; });
+        Object.entries(q.trades||{}).forEach(([a,m])=>{ (prefs.trades=prefs.trades||{})[a]={...m,...prefs.trades[a]}; }); } }catch(_){ bad++; } });
     if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }

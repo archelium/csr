@@ -15,6 +15,7 @@ import sc_plan
 import sc_rep
 import sc_ship_log
 import sc_tlm_stats
+import sc_trades
 
 FLOWN_S = 60            # a ship you held for less was only sat in
 FLIGHTS = 6             # the Ship page lists this many
@@ -175,7 +176,13 @@ def account(core, sessions, channel, handle):
     play = sc_plan.playtime(sessions)
     own = sc_plan.own_rep(core.load_config(), rep_key(channel, handle))
     return {"ships": ships(core, sessions, idx), "plan": plan(core, sessions, own),
-            "days": play["rows"] if play["by"] == "day" else None}
+            "days": play["rows"] if play["by"] == "day" else None,
+            "trades": trades(core, sessions), "key": rep_key(channel, handle)}
+
+
+def trades(core, sessions):
+    """The Trade Log of one account, None without a buy or a sale."""
+    return sc_trades.page(sessions, lambda code, patch: core.place_name(code, patch)[0], core.ship_namer())
 
 
 # ---- accepted missions -----------------------------------------------------------------------

@@ -18,13 +18,13 @@ class PrefsFileTests(unittest.TestCase):
         sc_stats._APP_DIR = self._old
 
     def test_round_trip(self):
-        self.assertEqual(sc_stats.load_prefs(), {"pins": {}, "main": {}})
-        sc_stats.save_prefs({"pins": {"archelium": ["BP_A"]}, "main": {"LIVE": "archelium"}})
-        self.assertEqual(sc_stats.load_prefs(), {"pins": {"archelium": ["BP_A"]}, "main": {"LIVE": "archelium"}})
+        self.assertEqual(sc_stats.load_prefs(), {"pins": {}, "main": {}, "trades": {}})
+        sc_stats.save_prefs({"pins": {"archelium": ["BP_A"]}, "main": {"LIVE": "archelium"}, "trades": {}})
+        self.assertEqual(sc_stats.load_prefs(), {"pins": {"archelium": ["BP_A"]}, "main": {"LIVE": "archelium"}, "trades": {}})
 
     def test_bad_file_reads_empty(self):
         open(sc_stats.prefs_path(), "w").write("not json")
-        self.assertEqual(sc_stats.load_prefs(), {"pins": {}, "main": {}})
+        self.assertEqual(sc_stats.load_prefs(), {"pins": {}, "main": {}, "trades": {}})
 
 
 class MergeTests(unittest.TestCase):
@@ -38,7 +38,7 @@ class MergeTests(unittest.TestCase):
 
     def test_junk_is_ignored(self):
         m = sc_stats.merge_prefs({}, {"pins": {"a": "nope", "b": [1, "K"]}, "main": {"LIVE": 3}})
-        self.assertEqual(m, {"pins": {"b": ["K"]}, "main": {}})
+        self.assertEqual(m, {"pins": {"b": ["K"]}, "main": {}, "trades": {}})
 
     def test_script_is_safe(self):
         self.assertNotIn("</", sc_stats.prefs_script({"pins": {"</script>": []}, "main": {}}))
