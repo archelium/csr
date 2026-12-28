@@ -170,10 +170,11 @@ function ownDraw(){
 const bpDay=r=>bpOwned().get(r[0])||bpOwned().get('n:'+r[1].toLowerCase());
 const bpTotal=()=>bpAll().length, bpGot=()=>bpAll().filter(bpHas).length;
 const bpPins=()=>prefGet('pins','csr_bp_pins')[currentAccount]||[];
+function bpPinsSet(l){ const m=prefGet('pins','csr_bp_pins'); m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); navCount(); }
 function bpToggle(k){
   const m=prefGet('pins','csr_bp_pins'), had=m[currentAccount]||[], l=had.filter(x=>x!==k);
   if(l.length===had.length) l.unshift(k);
-  m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); redraw();
+  m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); if(l.length>had.length) nxFront(k); navCount(); redraw();
 }
 // tracked and still missing, the fewest runs first, the ones without a way last
 const runsOf=x=>x[1]?x[1][6]+(isOff(x[1][0])?1e6:0):1e9;
@@ -217,6 +218,7 @@ const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
   if(v=at('track')) bpToggle(v);
+  else if(v=at('next')){ nxFront(v); gotoSec('next'); }
   else if(v=at('bp')){ Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
   else if(v=at('bpgrp')){ bpReset(); Object.assign(BP,{key:null,grp:v}); gotoSec('blueprints'); }
   else if(v=at('fac')){ REP.f=v; gotoSec('reputation'); }
@@ -238,14 +240,14 @@ function secOverview(v){
     :colsHtml(ord.map(([k,h])=>[esc(pShort(k)),h,inScope(k),hrs(h),`data-col="${attrEsc(k)}" title="${attrEsc(pLabel(k))}"`]),{k:2,h:1.3,mk:w>0?`<span class="mk" style="left:${(100*w/ord.length).toFixed(2)}%"><em>Rep Wiped With ${esc(era.slice(6))}</em></span>`:''});
   const m=v.missions||{total:0,rate:0}, uee=p&&/(\d{4})$/.exec(p.enlisted||''), sub=p?[uee?`Enlisted ${+uee[1]+930}`:'',p.org_name?esc(p.org_name):''].filter(Boolean).join(', '):'';
   const fs=Object.keys(planOf().rep).filter(f=>ladder(f).length).sort((a,b)=>repOf(b).done-repOf(a).done||repOf(b).have-repOf(a).have).slice(0,5);
-  const got=((A().career||{}).blueprints||[]).slice(0,4), todo=bpTodo().filter(x=>x[1]&&!isOff(x[1][0]))[0];
+  const got=((A().career||{}).blueprints||[]).slice(0,4), todo=(r=>r&&[r,planOf().path[r[0]]])(nxLead());
   const rings=fs.map(f=>`<button type="button" class="s-ring" data-fac="${attrEsc(f)}">${coinOf(f)}${esc(facShort(f))}<small>${repOn(repOf(f))?esc(repOf(f).now||'Neutral'):'Not Counted'}</small></button>`).join('');
   const tiles=got.map(r=>`<button type="button" class="s-tile" ${r[6]?`data-bp="${attrEsc(r[6])}"`:'data-goto="blueprints"'} title="${attrEsc(r[0])}">${slotHtml('item',r[8],{sil:bpSil(r[1],r[2])})}<span>${esc(r[0])}</span></button>`).join('');
   $('#content').innerHTML=`<div class="s-ov"><div class="scene"><div class="top"><div class="s-who"><div class="s-av">${p&&p.avatar?`<img src="${p.avatar}" alt="">`:icon('profile')}</div><div><b>${esc(handle)}</b>${goLink('orgs',sub||'Add Your RSI Profile','s-m')}</div></div>`+
     `<div class="rtop">${none||(A().order||[]).length<2?'':scopeSeg('s')}<div class="played">${none?'':`<b>${txt} ${txt==='1'?'Hour':'Hours'} Played</b>${m.total?goLink('missions',`${m.rate} % of ${fmt(m.total)} Missions Done`,'s-m'):''}`}</div></div></div>${sceneSvg(txt,top,lead)}</div><div class="hours">${cols}</div>`+
     `<div class="s-band">${secBox('Standing',repWord(fs),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')}`+
     secBox(got.length>3?'Latest Blueprints':'Your Blueprints',goLink('blueprints',bpTotal()?`${fmt(bpGot())} of ${fmt(bpTotal())}`:fmt((A().career||{}).bp_unique||0)),(tiles?`<div class="s-tiles">${tiles}</div>`:'<div class="s-empty">Contracts Give 1 to 3 per Run</div>')+
-      `<div class="s-next">${todo?bpPicOf(todo[0]):''}<div class="s-cutoff"><span class="s-m">Next:</span> <b>${todo?esc(todo[0][1]):'Pick a Blueprint'}</b>${todo?`<br><span style="font-size:.88rem" class="${todo[1][1]?'s-m':'s-ok'}">${todo[1][1]?`${fmt(todo[1][1])} Rep to Go`:'Contract Open Now'}</span>`:''}</div>${goLink('next','What\u2019s Next','s-btn p')}</div>`)+'</div></div>';
+      `<div class="s-next">${todo?bpPicOf(todo[0]):''}<div class="s-cutoff"><span class="s-m">Next:</span> <b>${todo?esc(todo[0][1]):'Pick a Blueprint'}</b>${todo?`<br><span style="font-size:.88rem" class="${bpStatus(todo[0])[0]||'s-m'}">${bpStatus(todo[0])[1]}</span>`:''}</div>${goLink('next','What\u2019s Next','s-btn p')}</div>`)+'</div></div>';
   $('#content').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setScope(current===b.dataset.col?defaultScope():b.dataset.col));
 }
 // the hours as a slab with sides and an edge, the most flown ship in front of it and its shadow on the number
@@ -291,7 +293,7 @@ function recipeBox(r){
 }
 function gatherDraw(){
   const y=$('.s-gatl'), top=y?y.scrollTop:0, a=document.activeElement, was=a&&a.dataset?a.dataset.gat:null; let e=$('#gatSec'); if(e){ e.outerHTML=gatherBox(); if($('.s-gatl')) $('.s-gatl').scrollTop=top; }
-  e=$('#rcpSec'); const r=e&&bpRow(BP.key); if(r) e.outerHTML=recipeBox(r); if(was){ const b=$(`[data-gat="${CSS.escape(was)}"]`); if(b) b.focus({preventScroll:true}); }
+  nxSteps(); e=$('#rcpSec'); const r=e&&bpRow(BP.key); if(r) e.outerHTML=recipeBox(r); if(was){ const b=$(`[data-gat="${CSS.escape(was)}"]`); if(b) b.focus({preventScroll:true}); }
 }
 const gatTake=d=>{ if(JSON.stringify(d)===JSON.stringify(ticksOf())) return; (PREFS.gathered=PREFS.gathered||{})[currentAccount]=d; gatherDraw(); };
 let gatBusy=0;
@@ -303,34 +305,11 @@ function gatherTick(n){
 function gatherLoad(){ if(!PREFS||document.hidden||gatBusy||!$('#gatSec')) return; fetch('/api/gathered',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(d&&!gatBusy&&$('#gatSec')) gatTake(d[currentAccount]||{}); }).catch(()=>{}); }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-gat]'); if(b) gatherTick(b.dataset.gat); });
 
-// ==== what's next ====
+// ==== the accepted missions on What's Next, the page itself is in sc_csr_next.py ====
 let MISN=null, misAt=0;                   // the accepted missions, asked for while the page is open
-function secNext(){
-  if(!DATA.missions||!DATA.bp_catalog){ $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next')}${NO_DATA}</div>`; return; }
-  const all=bpTodo(), todo=all.filter(x=>x[1]&&!isOff(x[1][0])), lead=todo[0], open=all.length>1?[]:bpOpenNow(3);
-  const gat=gatherOf().length>0; let hero;
-  if(lead){ const [r,p]=lead, m=mrow(p[0]), g=gainOf(p[0],m[MR.FAC]), who=m[MR.FAC]||g[2]||'', f4=[['Standing',esc(gateText(p[0]))||'None Needed'],['Rep',g[0]?`+${upTo(g[0],g[1])}${g[2]!==who?', '+esc(g[2]):''}`:'None'],['Gives',`${bpGives(p[4])} per Run`]];
-    hero=`<div class="s-plate s-hero">${bpPicOf(r,{now:1})}<div style="display:flex;flex-direction:column;padding:.35rem .4rem .3rem 0;min-width:0"><div style="display:flex;justify-content:space-between"><span class="s-m">Next Blueprint</span><button type="button" class="s-btn p" data-bp="${attrEsc(r[0])}">Show Path</button></div><div class="nm s-cutoff" style="${r[1].length>30?'font-size:2.1rem':''}">${esc(r[1])}</div>`+
-      `<div class="s-cutoff" style="font-size:1.1rem;margin-top:.45rem"><b class="${p[1]?'':'s-ok'}">${p[1]?`${fmt(p[1])} Rep to Go`:'Open Now'}</b> &nbsp;${esc(m[MR.TITLE])}</div><div class="s-f4">`+
-      (who?`<div style="display:flex;gap:.7rem;align-items:center;flex:none">${coinHtml(who,undefined,{st:'width:2.7rem'})}<div><span>Giver</span>${esc(who)}${(m[MR.SYS]||[]).length?', '+m[MR.SYS].map(esc).join(' and '):''}</div></div>`:'')+f4.map(([a,b])=>`<div style="align-self:center;flex:${a==='Standing'?'0 1 auto':'none'}"><span>${a}</span><div class="s-cutoff" title="${attrEsc(b)}">${b}</div></div>`).join('')+'</div></div></div>'; }
-  else hero=`<div class="s-plate" style="padding:1rem 1.2rem 1.1rem"><div style="display:flex;justify-content:space-between"><div><div style="font-size:2rem;line-height:1.15;font-weight:var(--w-strong)">${bpGot()?'Pick Your Next Blueprint':'Pick Your First Blueprint'}</div><span class="s-m">Track one and CSR shows the contracts for it.</span></div>${goLink('blueprints',`All ${fmt(bpTotal())} Blueprints`,'s-btn p')}</div>`+
-      `<div class="s-kinds">${BP_GROUPS.map(g=>{ const L=bpAll().filter(r=>bpGroup(r[3])===g), r=L.find(r=>g[0]==='armour'?/Core/.test(r[4]):g[0]!=='gear'||r[3]==='Magazines & batteries')||L[0]; return r?`<button type="button" class="s-tile" data-bpgrp="${g[0]}">${bpPicOf(r)}<b>${esc(g[1])}</b><small>${fmt(L.length)} Blueprints</small></button>`:''; }).join('')}</div></div>`;
-  const cards=open.length?open.map(([r,p])=>`<div class="s-plate s-trk">${bpPicOf(r)}<div><b class="s-cutoff">${esc(r[1])}</b><span class="s-m">${esc(bpKind(r))}</span><div class="s-cutoff" style="margin-top:.35rem">${esc(mrow(p[0])[MR.TITLE])}</div></div><span style="align-self:start">${trackBtn(r[0])}</span></div>`)
-    :all.filter(x=>x!==lead).slice(0,3).map(([r,p])=>{ const f=p&&((p[1]&&p[2])||mrow(p[0])[MR.FAC]||p[2]), st=bpState(r,p); return `<button type="button" class="s-plate s-trk" data-bp="${attrEsc(r[0])}">${bpPicOf(r)}<div><b class="s-cutoff">${esc(r[1])}</b><span class="s-m">${esc(bpKind(r))}</span><div class="s-cutoff ${st[0]}" style="margin-top:.35rem">${st[1]}</div></div>${f?coinHtml(f,undefined):'<span></span>'}</button>`; });
-  // the factions your tracked blueprints wait for, else the ones closest to a standing
-  const seen={}, waits=todo.filter(([,p])=>p[1]&&p[2]&&!seen[p[2]]&&(seen[p[2]]=1)).slice(0,3).map(([,p])=>[p[2],gateOf(p)[2],gateOf(p)[1]]);
-  const near=waits.length?waits:Object.keys(planOf().rep).filter(f=>repOn(repOf(f))&&repOf(f).need&&repOf(f).runs.length).sort((a,b)=>repPart(b)-repPart(a)).slice(0,3).map(f=>[f,repOf(f).need,repOf(f).next]);
-  const pays=near.some(([f])=>repOf(f).runs[0]&&payOf(repOf(f).runs[0][0]));
-  const need=near.map(([f,q,st])=>{ const r=repOf(f), gap=Math.max(0,q-r.have), c=r.runs[0]; return `<button type="button" class="s-row s-need ${pays?'paid':''}" data-fac="${attrEsc(f)}">${coinHtml(f,undefined)}<b class="s-cutoff">${esc(f)}</b>${scaleBar(r.have,q,r.source==='entry'?'':'est','height:.85rem')}<span class="s-m s-cutoff">${esc(st)}</span><b class="s-r" style="font-size:1.15rem">${fmt(gap)}</b><span class="s-cutoff">${c?esc(mrow(c[0])[MR.TITLE]):'<span class="s-m">No Open Contract</span>'}</span>${pays?`<span class="s-r s-n">${c&&payOf(c[0])?fmt(payOf(c[0])[0]):c?'\u2013':''}</span>`:''}<span class="s-r">${c?`+${upTo(c[1],c[2])}, ${plural(Math.ceil(gap/c[1]),'Run')}`:''}</span></button>`; }).join('');
-  $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next',listNote())}${hero}`+
-    (cards.length?`<div><div style="display:flex;justify-content:space-between;margin:-.1rem 0 .4rem"><h2>${open.length?'Open to You Now':'Tracked'}</h2><span class="s-m" style="font-size:.84rem">${open.length?'':`${fmt(bpPins().length)} of ${fmt(bpTotal())}`}</span></div><div class="s-cards">${cards.join('')}</div></div>`:'')+
-    (gat?`<div class="s-misg">`:'')+`<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>`+(gat?gatherBox()+'</div>':'')+
-    secBox(waits.length?'Rep Still Needed':'Closest to the Next Standing',need?(pays?'Rep to Go, aUEC per Run, Runs':'Rep to Go, Runs'):'',need||'<div class="s-empty" style="min-height:6rem">Each faction appears with its first contract</div>')+'</div>';
-  misDraw(); misLoad();
-}
 function misLoad(){
   if(PIC_OFF||document.hidden||Date.now()-misAt<4000) return; misAt=Date.now();
-  fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next') misDraw(); }).catch(()=>{});
+  fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next'){ misDraw(); nxSteps(); } }).catch(()=>{});
 }
 setInterval(()=>{ if(section==='next'){ misLoad(); gatherLoad(); } },5000);
 function misDraw(){

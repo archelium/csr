@@ -24,9 +24,10 @@ class Load(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows only")
     def test_a_worker_runs_at_idle_priority_and_the_app_does_not(self):
+        before = _priority()
         with cf.ProcessPoolExecutor(max_workers=1, initializer=sc_stats._scan_worker_start) as ex:
             self.assertEqual(ex.submit(_priority).result(60), 0x40)
-        self.assertNotEqual(_priority(), 0x40)
+        self.assertEqual(_priority(), before)
 
 
 if __name__ == "__main__":

@@ -143,11 +143,17 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **What's Next in Steps:** Standing, contract, blueprint, materials and crafting for the blueprint you track. Finished steps are ticked.
+- **Where to Find a Contract:** Category in mobiGlas, system and giver.
+- **Track From the Search:** Bookmark on every result, then What's Next for exactly that blueprint.
 - **Catalog:** Technical specs of every ship, gun, part, weapon and piece of armor.
 - **Loadouts:** Build a ship or your gear from parts that fit, compare it with stock, and save it.
 - **Temperature on Nyx I:** Now, the next hours, and the day's low and high for every place.
 
 ### Improved
+- What's Next shows the number of tracked blueprints in the menu. With nothing tracked it has a search and what is open to you.
+- Mission Plan marks the stops of the contract you came for, or says that it isn't accepted yet.
+- Click a contract on a blueprint's page to see its standing, pool and average runs.
 - Sections are cards with borders again, and columns line up.
 - The Track button switches to Untrack and shows its state.
 - Reading the logs uses fewer processor cores and runs at low priority.

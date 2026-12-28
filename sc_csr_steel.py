@@ -99,7 +99,7 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .s-i.sub{height:1.9rem;font-size:.9rem;margin-left:1.5rem}.s-i .chev{width:.6rem;margin-left:.2rem;transition:transform .15s}.s-i[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .s-nav hr{border:0;height:1px;margin:.55rem 1.4rem;flex:none;background:var(--cut);box-shadow:0 1px 0 var(--hi2)}
 #nav{display:flex;flex-direction:column;flex:none}#subs{display:flex;flex-direction:column}#subs[hidden]{display:none}
-.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
+.navn{margin-left:auto;margin-right:.9rem;font-style:normal;font-size:.84rem;color:var(--accent-text)}.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
 .s-foot{margin-top:auto;padding:.8rem 1.2rem 0;display:flex;flex-direction:column;gap:.6rem;flex:none}
 .s-tools{display:flex;justify-content:space-between;gap:2px;padding:3px;border-radius:.45rem;background:var(--wellbg);box-shadow:var(--well)}
 .iconbtn,.statusbtn{all:unset;box-sizing:border-box;flex:1;height:2rem;display:grid;place-items:center;border-radius:.3rem;color:var(--lb);cursor:pointer;position:relative}
@@ -230,7 +230,7 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .foot-link,.act{border-radius:.32rem;background:var(--btn);border:0;box-shadow:var(--btns);color:var(--tx)}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,#updBox,#scopeWrap{display:none}
-  .s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
+  .navn{position:absolute;right:.15rem;top:.1rem;margin:0;font-size:.72rem}.s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
   .scopemenu,.bellmenu,.statusmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
 }
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
@@ -324,11 +324,13 @@ function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next'
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
   const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;
-  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':''}</button>`:'';
+  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':k==='next'?'<i class="navn" id="navNext"></i>':''}</button>`:'';
   $('#nav').innerHTML=NAV.map(k=>k?li(k):'<hr>').join('')+
     `<button type="button" class="s-i" id="navMore" aria-expanded="${navOpen}" title="More">${navIcon('more')}<span>More</span><svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><div id="subs" ${navOpen?'':'hidden'}>${NAV_MORE.map(k=>li(k,'sub')).join('')}</div>`;
-  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH);
+  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH); navCount();
 }
+// how many blueprints you track, beside What's Next
+function navCount(){ const e=$('#navNext'); if(e) e.textContent=bpPins().length||''; }
 $('#nav').onclick=e=>{
   const s=e.target.closest('[data-sec]'); if(s){ gotoSec(s.dataset.sec); return; }
   if(e.target.closest('#navMore')){ navOpen=!navOpen; renderNav(); if(navOpen) $('#subs').scrollIntoView({block:'nearest'}); $('#navMore').focus({preventScroll:true}); } };
