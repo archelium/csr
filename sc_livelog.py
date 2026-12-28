@@ -252,6 +252,7 @@ class LogState:
         self._bp_seen = set()     # one blueprint receipt is 2-4 lines sharing its notification id
         self._item_port = {}      # item id -> port it was last received on
         self._port_item = {}      # port -> item id on it
+        self._fed = set()         # magazines that were in a gun, by id
         self._pend = None         # lines of a notice still waiting for its closing quote
         self._near = set()        # party markers streamed in
         self._qt_code = None      # raw quantum target, to pair the route line with it
@@ -364,7 +365,7 @@ class LogState:
                                                   for o in c["objectives"]],
                                    drops=[dict(d) for d in c["drops"]]) for c in s["contracts"]],
                 "kills": [dict(k) for k in s["kills"]], "injuries": dict(s["injuries"]),
-                "loadout": dict(s["loadout"]), "blueprints": s["blueprints"], "seq": s["seq"],
+                "loadout": dict(s["loadout"]), "mags": self._mags(), "blueprints": s["blueprints"], "seq": s["seq"],
                 "asks": [dict(a) for a in s["asks"]],
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
                           "near": len(self._near), "in": bool(p["in"] or p["members"] or self._near)},
@@ -597,6 +598,19 @@ class LogState:
             self._item_port[iid] = port
             self._port_item[port] = iid
         lo[port] = cls
+        if port == "magazine_attach" and iid is not None:
+            self._fed.add(iid)
+
+    def _mags(self):
+        """Magazines on you by class: {class: [all, how many were in a gun before]}. A half empty one goes back to its
+        slot and counts on, an empty one is dropped. How many rounds are left is in no log."""
+        out = {}
+        for port, cls in self._st["loadout"].items():
+            if re.fullmatch(r"magazine_attach_\d+", port) and cls != "Default":
+                n = out.setdefault(cls.lower(), [0, 0])
+                n[0] += 1
+                n[1] += self._port_item.get(port) in self._fed
+        return out
 
     def _gone(self, iid):
         """The item left you: its port is empty again."""

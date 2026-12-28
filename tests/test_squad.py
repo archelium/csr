@@ -16,7 +16,10 @@ import sc_squad as sq  # noqa: E402
 
 KEY = "test-relay-key-0123456789"
 CODE = "7K3QF-9XW2M"
-ME = {"name": "Pilot_A", "body": "Nyx I", "x": 512.3456, "y": -700.1, "z": 480.25, "age": 1.4, "st": "up", "shard": "pub_euw1b_1"}
+ME = {"name": "Pilot_A", "body": "Nyx I", "x": 512.3456, "y": -700.1, "z": 480.25, "age": 1.4, "shard": "pub_euw1b_1"}
+FULL = dict(ME, full=True, st="up", hp=62.4, o2=98, hr=141, injuries={"la": "sev", "t": "min"}, hand="behr_rifle_ballistic_02_civilian_lr01",
+            primary="behr_rifle_ballistic_02_civilian_lr01", secondary="behr_sniper_ballistic_01", sidearm="klwe_pistol_energy_01",
+            mags=[5, 2], med=2, oxy=0, throw=1, seat="foot")
 
 
 class CodeTests(unittest.TestCase):
@@ -73,14 +76,55 @@ class AesTests(unittest.TestCase):
 class MessageTests(unittest.TestCase):
     def test_only_these_fields_go_out(self):
         raw = sq.pack(7, dict(ME, wallet=123, ship="Corsair"))
-        self.assertEqual(set(json.loads(raw)), {"v", "q", "n", "s", "h", "b", "p", "a"})
+        self.assertEqual(set(json.loads(raw)), {"v", "q", "n", "s", "b", "p", "a"})
         self.assertNotIn(b"euw1b", raw)
         m = sq.unpack(raw)
-        self.assertEqual((m["name"], m["body"], m["at"], m["age"], m["st"]), ("Pilot_A", "Nyx I", (512.3456, -700.1, 480.25), 1.4, "up"))
+        self.assertEqual((m["name"], m["body"], m["at"], m["age"], m["status"]), ("Pilot_A", "Nyx I", (512.3456, -700.1, 480.25), 1.4, None))
 
     def test_same_size_whatever_is_in_it(self):
         self.assertEqual({len(sq.pack(1, ME)), len(sq.pack(2 ** 40, {})), len(sq.pack(3, {}, True)),
-                          len(sq.pack(9, dict(ME, name="Ü" * 40, st="down")))} , {sq.PAD})
+                          len(sq.pack(9, dict(FULL, name="Ü" * 40, ship="x" * 60, role="y" * 60)))}, {sq.PAD})
+
+    def test_position_only_never_carries_health(self):
+        raw = sq.pack(1, dict(FULL, full=False))
+        self.assertNotIn("f", json.loads(raw))
+        self.assertNotIn(b"behr", raw)
+
+    def test_full_status(self):
+        raw = sq.pack(1, dict(FULL, wallet=5))
+        self.assertEqual(set(json.loads(raw)["f"]), {"h", "hp", "o", "hr", "i", "g", "g1", "g2", "g3", "m", "md", "ox", "th", "w"})
+        s = sq.unpack(raw)["status"]
+        self.assertEqual({k: s[k] for k in FULL if k in s}, {**{k: FULL[k] for k in FULL if k in s}, "hp": 62})
+        self.assertEqual((s["ship"], s["role"]), (None, None))
+
+    def test_too_long_drops_guns_and_never_the_place(self):
+        long = dict(FULL, name="Ü" * 30, **{k: k[0] * 40 for k in ("hand", "primary", "secondary", "sidearm", "ship", "role")})
+        m = sq.unpack(sq.pack(2 ** 40, long))
+        self.assertEqual((m["at"], m["status"]["hp"], m["status"]["mags"]), ((512.3456, -700.1, 480.25), 62, [5, 2]))
+        self.assertIsNotNone(m["status"]["hand"])
+
+    def test_a_later_version_with_more_fields_is_still_read(self):
+        q = json.loads(sq.pack(1, FULL))
+        q.update(zz={"new": [1]})
+        q["f"].update(armor="heavy", hp=55)
+        m = sq.unpack(json.dumps(q).ljust(600))
+        self.assertEqual((m["name"], m["status"]["hp"]), ("Pilot_A", 55))
+
+    def test_odd_status_costs_only_that_value(self):
+        q = json.loads(sq.pack(1, FULL))
+        for k, bad, key, out in (("hp", 101, "hp", None), ("hp", "9", "hp", None), ("i", "9", "injuries", {}), ("m", [1, 2], "mags", None),
+                                 ("m", [True, 0], "mags", None), ("g", "<b>", "hand", None), ("h", "flying", "st", None), ("w", 3, "seat", None)):
+            s = sq.unpack(json.dumps(dict(q, f=dict(q["f"], **{k: bad}))))["status"]
+            self.assertEqual((s[key], s["o2"]), (out, 98), k)
+
+    def test_spare_magazines_fit_the_gun_in_hand(self):
+        mags = {"none_rifle_multi_01_mag": [4, 1], "asad_rifle_energy_01_mag": [3, 0], "crlf_medgun_vial_01": [1, 0]}
+        self.assertEqual(sq.spare_mags(mags, "none_rifle_multi_01_collector01"), [4, 1])
+        self.assertEqual(sq.spare_mags(mags, "asad_rifle_energy_01"), [3, 0])
+        self.assertEqual(sq.spare_mags(mags, "crlf_medgun_01_msn_rwd02"), [1, 0])
+        self.assertEqual(sq.spare_mags(mags, "klwe_pistol_energy_01"), [0, 0])
+        for no in ("grin_multitool_01_black01", "Drink_bottle_cruz_01_lux_a", "ksar_gren_frag_01", None):
+            self.assertIsNone(sq.spare_mags(mags, no))
 
     def test_odd_messages(self):
         good = json.loads(sq.pack(1, ME))
@@ -92,7 +136,6 @@ class MessageTests(unittest.TestCase):
                        {"p": [True, 1, 1]}, {"p": [10 ** 400, 1, 1]}):
             self.assertIsNone(sq.unpack(json.dumps(dict(good, **change)))["at"], change)
         self.assertEqual(sq.unpack(json.dumps(dict(good, n="<img src=x>\n&")))["name"], "img srcx")
-        self.assertIsNone(sq.unpack(json.dumps(dict(good, h="flying")))["st"])
 
 
 class LinkTests(unittest.TestCase):
@@ -160,9 +203,9 @@ class SquadTests(unittest.TestCase):
         self.assertEqual((m["x"], m["body"], m["link"]), (None, None, "live"))
 
     def test_downed(self):
-        a, b = self.join(), self.join("Pilot_B", st="down")
+        a, b = self.join(), self.join("Pilot_B", full=True, st="down")
         self.go(a, b, a)
-        self.assertEqual(a.state()["members"][0]["st"], "down")
+        self.assertEqual(a.state()["members"][0]["status"]["st"], "down")
 
     def test_leaving_is_seen_at_once_and_a_replay_does_not_bring_it_back(self):
         a, b = self.join(), self.join("Pilot_B")

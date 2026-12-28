@@ -24,7 +24,7 @@ import time
 
 KEEP_S = 15             # a position is forgotten after this
 BODY_MAX = 1024         # bytes of one request
-SEAL_MAX = 400          # bytes of one sealed position
+SEAL_MAX = 640          # bytes of one sealed position
 MEMBERS_MAX = 16        # in one squad
 ROOMS_MAX = 200
 IP_MEMBERS_MAX = 32     # members from one address

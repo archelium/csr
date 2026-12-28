@@ -1,7 +1,7 @@
 """Squad: party members' live positions through a relay of your own (relay/csr_relay.py).
 
 A squad is a code of ten characters. The squad's id on the relay and the key both come out of it, the relay only ever gets
-the id. A position is sealed here with AES-256-GCM, Windows' own (bcrypt.dll), and opened on the other members' PCs.
+the id. A message is sealed here with AES-256-GCM, Windows' own (bcrypt.dll), and opened on the other members' PCs.
 Off until you start or join one, the code is only in memory. Sends every SEND_S, also when you stand still."""
 import base64
 import ctypes
@@ -27,10 +27,15 @@ STALE_S = 8.0               # older than this is a last known position
 LOST_S = 60.0               # and older than this no signal
 DROP_S = 600.0              # then the member leaves the list
 LONGEST_S = 12 * 3600       # a squad ends after this
-PAD = 256                   # every message has this size, it says nothing about what's in it
+PAD = 448                   # every message has this size, it says nothing about what's in it
+PAD_MAX = 612               # what a later CSR may send, the relay takes no more
 ANSWER_MAX = 64 * 1024
 MEMBERS_MAX = 15            # without you
 STATES = ("up", "down", "dead")
+SEATS = ("foot", "eva", "seat")
+PARTS = ("h", "t", "la", "ra", "ll", "rl")          # as in sc_livelog's injuries
+LEVELS = ("", "min", "mod", "sev")
+# goes up only when an older CSR could not read a message any more. A new field gets a new letter, older ones skip it
 VERSION = 1
 
 
@@ -134,22 +139,79 @@ def shard_mark(shard):
     return hashlib.sha256(b"csr-shard " + shard.encode()).hexdigest()[:8] if shard else None
 
 
+def gun_base(cls):
+    """asad_rifle_energy_01_mag and asad_rifle_energy_01_tint02 belong together: what a magazine's class starts with."""
+    return re.sub(r"_(mag|vial).*", "", str(cls).lower())
+
+
+def spare_mags(mags, gun):
+    """[magazines on you for this gun, how many of them were in it before], None when the gun in hand takes none we know.
+    `mags`: {class: [all, used]} from sc_livelog. The medical gun's vials count for it alone."""
+    g = str(gun or "").lower()
+    if not re.search(r"_(rifle|smg|pistol|sniper|lmg|shotgun|glauncher|railgun|medgun)_", g + "_"):
+        return None
+    mine = [v for k, v in (mags or {}).items() if g.startswith(gun_base(k))]
+    return [sum(v[0] for v in mine), sum(v[1] for v in mine)]
+
+
+def _status(me):
+    """The second half of a message, only with Full Status. What isn't known stays out."""
+    inj = me.get("injuries") or {}
+    out = {"h": me.get("st"), "hp": me.get("hp"), "o": me.get("o2"), "hr": me.get("hr"),
+           "i": "".join(str(LEVELS.index(inj.get(p) or "")) for p in PARTS).rstrip("0") or None,
+           "g": me.get("hand"), "g1": me.get("primary"), "g2": me.get("secondary"), "g3": me.get("sidearm"),
+           "m": me.get("mags"), "md": me.get("med"), "ox": me.get("oxy"), "th": me.get("throw"),
+           "w": me.get("seat"), "sh": me.get("ship"), "r": me.get("role")}
+    out = {k: round(v) if isinstance(v, float) else v[:40] if isinstance(v, str) else v for k, v in out.items() if v not in (None, "")}
+    return out
+
+
 def pack(seq, me, bye=False):
-    """`me`: {"name", "body", "x", "y", "z" (km, the planet's turning frame), "age", "st", "shard"}. Nothing else goes out."""
+    """`me`: {"name", "body", "x", "y", "z" (km, the planet's turning frame), "age", "shard"} and, with "full", what
+    _status() takes. Nothing else goes out."""
     at = me.get("body") and [round(me[k], 4) for k in "xyz"]
-    msg = {"v": VERSION, "q": seq, "n": (me.get("name") or "").encode()[:60].decode(errors="ignore"), "s": shard_mark(me.get("shard")), "h": me.get("st")}
+    msg = {"v": VERSION, "q": seq, "n": (me.get("name") or "").encode()[:60].decode(errors="ignore"), "s": shard_mark(me.get("shard"))}
     if bye:
         msg = {"v": VERSION, "q": seq, "x": 1}
     elif at:
         msg.update(b=me["body"], p=at, a=round(me.get("age") or 0, 1))
-    raw = json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()
-    if len(raw) > PAD:
+    if me.get("full") and not bye:
+        msg["f"] = _status(me)
+    # too long names cost the least important part, never the position
+    for drop in (None, "g2", "g1", "g3", "sh", "r", "g"):
+        msg.get("f", {}).pop(drop, None)
+        raw = json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()
+        if len(raw) <= PAD:
+            break
+    else:
         raise ValueError("message too long")
     return raw.ljust(PAD)
 
 
 def _num(v, most):
     return isinstance(v, (int, float)) and not isinstance(v, bool) and -most <= v <= most      # NaN and infinity fail too
+
+
+def _whole(v, most):
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= most else None
+
+
+def _word(v):
+    return v if isinstance(v, str) and re.fullmatch(r"[\w .'-]{1,40}", v) else None
+
+
+def read_status(f):
+    """A member's status, every value checked on its own. None when they share only the position."""
+    if not isinstance(f, dict):
+        return None
+    m, i = f.get("m"), f.get("i")
+    m = m if isinstance(m, list) and len(m) == 2 and all(_whole(v, 99) is not None for v in m) and m[1] <= m[0] else None
+    i = i if isinstance(i, str) and re.fullmatch(r"[0-3]{0,6}", i) else ""
+    return {"st": f.get("h") if f.get("h") in STATES else None, "hp": _whole(f.get("hp"), 100), "o2": _whole(f.get("o"), 100),
+            "hr": _whole(f.get("hr"), 400), "injuries": {p: LEVELS[int(v)] for p, v in zip(PARTS, i) if v != "0"},
+            "hand": _word(f.get("g")), "primary": _word(f.get("g1")), "secondary": _word(f.get("g2")), "sidearm": _word(f.get("g3")),
+            "mags": m, "med": _whole(f.get("md"), 99), "oxy": _whole(f.get("ox"), 99), "throw": _whole(f.get("th"), 99),
+            "seat": f.get("w") if f.get("w") in SEATS else None, "ship": _word(f.get("sh")), "role": _word(f.get("r"))}
 
 
 def unpack(raw):
@@ -162,7 +224,7 @@ def unpack(raw):
         return None
     name = q.get("n") if isinstance(q.get("n"), str) else ""
     out = {"seq": q["q"], "name": re.sub(r"[^\w .-]", "", name)[:40] or "UNKNOWN",
-           "st": q.get("h") if q.get("h") in STATES else None,
+           "status": read_status(q.get("f")),
            "shard": q["s"] if isinstance(q.get("s"), str) and re.fullmatch(r"[0-9a-f]{8}", q["s"]) else None,
            "body": None, "at": None, "age": 0.0, "bye": q.get("x") == 1}
     b, p, a = q.get("b"), q.get("p"), q.get("a")
@@ -274,7 +336,7 @@ class Squad:
                     if not re.fullmatch(r"[0-9a-f]{16}", mid) or mid == self.id:
                         continue
                     late, raw = v[0], base64.b64decode(v[1], validate=True)
-                    text = self.aes.open(raw[:12], raw[12:], self._aad(mid)) if len(raw) == 12 + PAD + 16 else None
+                    text = self.aes.open(raw[:12], raw[12:], self._aad(mid)) if 12 + 16 < len(raw) <= 12 + PAD_MAX + 16 else None
                     m = unpack(text) if text else None
                     if not m or not _num(late, 1e6) or late < 0:
                         continue
@@ -310,7 +372,7 @@ class Squad:
                     continue
                 age = t - o["t"] if m["at"] else quiet
                 x, y, z = m["at"] or (None, None, None)
-                out.append({"id": mid, "n": o["n"], "name": m["name"], "st": m["st"], "body": m["body"], "x": x, "y": y, "z": z,
+                out.append({"id": mid, "n": o["n"], "name": m["name"], "status": m["status"], "body": m["body"], "x": x, "y": y, "z": z,
                             "age": round(age, 1), "link": "live" if age <= STALE_S else "stale" if quiet <= LOST_S else "lost",
                             "shard": None if not (m["shard"] and self.shard) else "same" if m["shard"] == self.shard else "other"})
         return {"on": not self.stop.is_set(), "code": self.code, "error": self.error, "members": sorted(out, key=lambda o: o["n"])}

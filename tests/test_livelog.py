@@ -41,7 +41,7 @@ class StateTests(unittest.TestCase):
     def test_empty_state_keys(self):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
-                                   "injuries", "loadout", "blueprints", "seq", "asks", "party", "qt", "places",
+                                   "injuries", "loadout", "mags", "blueprints", "seq", "asks", "party", "qt", "places",
                                    "me", "me_id", "deaths", "dead_at", "surface", "server", "joining", "channels", "refined", "play"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0, "in": False})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
@@ -260,6 +260,24 @@ class StateTests(unittest.TestCase):
         for i in range(40):
             self.s.feed(kill(), i)
         self.assertEqual(len(self.s.state()["kills"]), 30)
+
+    def test_magazines_and_which_were_used(self):
+        """As logged on 26 December: a half empty magazine changes places with the next one, an empty one is gone."""
+        def put(iid, port, cls="none_rifle_multi_01_mag"):
+            self.s.feed(TS + f"<AttachmentReceived> Player[pilot] Attachment[{cls}_{iid}, {cls}, {iid}] Status[persistent] Port[{port}] Elapsed[1.0]")
+        mags = lambda: self.s.state()["mags"]
+        put(1, "magazine_attach")
+        for i in (2, 3, 4):
+            put(i, f"magazine_attach_{i}")
+        put(9, "magazine_attach_8", "crlf_medgun_vial_01")
+        self.assertEqual(mags(), {"none_rifle_multi_01_mag": [3, 0], "crlf_medgun_vial_01": [1, 0]})
+        put(2, "magazine_attach")                                   # 1 was empty and dropped
+        self.assertEqual(mags()["none_rifle_multi_01_mag"], [2, 0])
+        put(3, "magazine_attach")
+        put(2, "magazine_attach_3")                                 # 2 was not, it goes back
+        self.assertEqual(mags()["none_rifle_multi_01_mag"], [2, 1])
+        self.s.feed(TS + "<x> drag and drop to ground item [2]")
+        self.assertEqual(mags()["none_rifle_multi_01_mag"], [1, 0])
 
     def test_attachment_loadout(self):
         self.s.feed(TS + "<AttachmentReceived> Player[pilot] Attachment[a, qrt_combat_medium_core_01, 123] "
