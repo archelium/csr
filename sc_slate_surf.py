@@ -57,6 +57,23 @@ function surfAxes(u) {
   const e = Math.hypot(u[0], u[1]) < 1e-9 ? [0, 1, 0] : surfUnit([-u[1], u[0], 0]);
   return {e: e, n: [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]]};
 }
+/* the places your missions and your route lead to, put into a planet's markers [[name, x, y, z in m, kind]]. Many share a name: such a
+   one goes in at its exact spot as "name, area", what the map knew there goes out. goals: [{name, area, xyz}].
+   Returns {rows, names: the row's name for each goal} */
+function surfGoals(base, goals) {
+  const far = (q, p) => Math.hypot(q[1] - p.xyz[0], q[2] - p.xyz[1], q[3] - p.xyz[2]), add = [], names = [];
+  let rows = base;
+  for (const p of goals) {
+    const old = add.find(q => far(q, p) < 1000 && q[5] === p.name), same = rows.filter(q => q[0] === p.name), here = same.find(q => far(q, p) < 1000);
+    if (old) { names.push(old[0]); continue; }
+    if (here && same.length === 1) { names.push(p.name); continue; }
+    let n = same.length || add.some(q => q[5] === p.name) || goals.some(q => q.name === p.name && far([0, ...q.xyz], p) >= 1000) ? p.name + (p.area ? ', ' + p.area : '') : p.name;
+    for (let k = 2, n0 = n; rows.some(q => q[0] === n) || add.some(q => q[0] === n); k++) n = n0 + ' ' + k;
+    if (here) rows = rows.filter(q => q !== here);
+    add.push([n, ...p.xyz, here ? here[4] : 'other', p.name]); names.push(n);
+  }
+  return {rows: add.length ? rows.concat(add.map(q => q.slice(0, 5))) : rows, names};
+}
 /* ground distance in km and bearing in degrees from u to v, both unit */
 function surfTo(B, u, v) {
   const A = surfAxes(u);
@@ -177,7 +194,13 @@ SURF_JS = "\nvar SURF_MARKS=" + json.dumps(_PACKED, ensure_ascii=False, separato
 /* ---------- SURFACE map ---------- */
 /* the planet's named markers in metres, on the channel whose names they are. Nyx I's come with the page, the others are loaded when you're there */
 var SFM={};
-function surfMarks(pn){if(!SURF||!SURF.marks||typeof SURF_MARKS==='undefined'||!SURF_MARKS)return [];if(!SFM[pn]&&SURF_MARKS.m[pn])SFM[pn]=SURF_MARKS.m[pn].map(m=>[m[0],m[1]*10,m[2]*10,m[3]*10,SURF_MARKS.k[m[4]]]);return Array.isArray(SFM[pn])?SFM[pn]:[]}
+function surfBase(pn){if(!SURF||!SURF.marks||typeof SURF_MARKS==='undefined'||!SURF_MARKS)return [];if(!SFM[pn]&&SURF_MARKS.m[pn])SFM[pn]=SURF_MARKS.m[pn].map(m=>[m[0],m[1]*10,m[2]*10,m[3]*10,SURF_MARKS.k[m[4]]]);return Array.isArray(SFM[pn])?SFM[pn]:[]}
+/* with the exact spots of your missions and your route in it. The same list again until one of them changes */
+var SFGOAL={};
+function surfWant(pn){const L=((MODEL.log||{}).contracts||[]).filter(c=>c.status==='active'&&c.at&&c.at.body===pn).map(c=>c.at);return L.concat(((MODEL.route||{}).stops||[]).filter(s=>s.body===pn&&s.xyz).map(s=>({name:s.marker||s.name,area:s.area,xyz:s.xyz})))}
+function surfMarks(pn){const b=surfBase(pn);if(!b.length)return b;const L=surfWant(pn),k=JSON.stringify(L),g=SFGOAL[pn];if(g&&g.b===b&&g.k===k)return g.rows;const r=surfGoals(b,L);SFGOAL[pn]={b,k,rows:r.rows,by:new Map(L.map((p,i)=>[p.xyz.join(),r.names[i]]))};return r.rows}
+/* the name a mission's or a stop's place has on the map, null when the map has no markers there */
+function surfName(pn,xyz){surfMarks(pn);const g=SFGOAL[pn];return g&&g.by.get(xyz.join())||null}
 function surfLoad(pn){if(!pn||SFM[pn]||SURF_MARKS.m[pn])return;SFM[pn]=1;fetch(api('/live/places?b='+encodeURIComponent(pn)+'&v='+((window.K7ATLAS||{}).v||'t'+Date.now())),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(L=>{SFM[pn]=L.filter(m=>m[6]).map(m=>[m[0],m[3]*1e3,m[4]*1e3,m[5]*1e3,m[1]])}).catch(()=>{SFM[pn]=1;setTimeout(()=>{delete SFM[pn]},20000)})}
 /* var and function: the page draws once before this block has run */
 /* SFU: the middle of a globe you turned, null = you. SFD: the drag */

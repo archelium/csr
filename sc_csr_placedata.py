@@ -614,6 +614,23 @@ THERE_KM = 2                    # this close you are at a place of your own
 _FOLLOW = {"t": 0, "route": None, "busy": False, "been": set()}
 
 
+def mission_places(state, cat, last={}):
+    """{mission id: {name, area, body, sys, xyz}}: where each open mission sends you now, from the game's marker where it drew one.
+    Many places share a name (237 campsites on Nyx I), so the name alone is not enough. Worked out again only when something changed."""
+    if not cat:
+        return {}
+    key = repr([(c.get("mid"), c.get("status"), [(o.get("text"), o.get("state"), o.get("pos")) for o in c.get("objectives") or []], c.get("marks"))
+                for c in (state or {}).get("contracts") or []])
+    if last.get("key") != key:
+        out = {}
+        for m in sc_plan.open_missions(state, cat=cat):
+            p = next((o["place"] for o in m["objectives"] if o["state"] == "active" and not o["optional"] and o["place"]), None)
+            if p and p["how"] == "marker":
+                out[m["id"]] = {k: p[k] for k in ("name", "area", "body", "sys", "xyz")}
+        last.update(key=key, out=out)
+    return last["out"]
+
+
 def follow(p, cat, been):
     """Kestrel's side of a plan(): the stops still ahead, None when there are none or the game is off. A mission's stop goes
     with its objective, one of your own once you were there. been: ids of those, kept by the caller."""

@@ -148,6 +148,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Site Plans:** Switches under the plan cut off in narrow, tall windows.
 - **Kestrel Feed:** Finished contracts listed under System instead of Missions.
+- **Kestrel Missions:** Wrong place and distance for missions at places with a common name, such as campsites.
 - **Kestrel Site Plan:** Room names under the floor keys, long names on one line.
 
 ## [2.0.0-beta.35] — 2026-12-28

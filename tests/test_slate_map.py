@@ -155,7 +155,7 @@ class MapPageTests(unittest.TestCase):
         self.assertNotIn("MAPSET", js)
         self.assertIn("mapWant(", sc_slate.slate_html())
         self.assertIn("qtRoute(G.qt", js)
-        self.assertIn("surf:surfOf(", js)
+        self.assertIn(":surfOf([cur", js)
 
 
 if __name__ == "__main__":

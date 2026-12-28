@@ -1543,8 +1543,13 @@ def live_payload(live, sv=None, sp=None):
     (data["log"] or {}).pop("play", None)
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
+    try:
+        goals = sc_csr_placedata.mission_places(sc_livelog.get_missions(), sc_csr_data.catalog())
+    except Exception:
+        goals = {}
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
+        c["at"] = goals.get(c.get("mid")) if c.get("status") == "active" else None
     data["paid"] = _PAID.step(time.time(), (((data.get("snapshot") or {}).get("actor") or {}).get("state") or {}).get("uec_balance"), (data["log"] or {}).get("contracts"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
     try:

@@ -1826,7 +1826,8 @@ function surfPlanet(s){const a=anchorFor(s);if(localAnchor&&ent(s,localAnchor)||
  const b=(STARMAP[s]||[]).filter(r=>r[1]==='planet').map(r=>[r[0],surfPts(r[0]).length]).sort((x,y)=>y[1]-x[1])[0];return b&&b[1]?b[0]:a}
 /* a mission's surface place: the first of its texts that names a logged surface place -> {pn, name} */
 function surfOf(texts){const G=(SURF&&SURF.grids)||{},by={};for(const g in G)for(const k in G[g]){const v=G[g][k];if(v[4]&&v[3]!=='sector'&&GRIDP[g])by[k]=GRIDP[g]}
- for(const pn in SURF_SUN)for(const m of surfMarks(pn))by[m[0]]=pn;
+ const seen=new Set(),twice=new Set();for(const pn in SURF_SUN)for(const m of surfMarks(pn)){if(seen.has(m[0]))twice.add(m[0]);seen.add(m[0]);by[m[0]]=pn}
+ twice.forEach(n=>delete by[n]);       /* a name several places share says nothing */
  const names=Object.keys(by);if(!names.length)return null;for(const t of texts){const n=surfIn(t,names);if(n)return {pn:by[n],name:n}}return null}
 let PARTY=[], PARTYNEAR=0;
 const partyNear=()=>PARTYNEAR;
@@ -2086,7 +2087,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   return {n:i+1,live:true,type:MTMAP[inf.type]||mtypeOf(c.name),title:c.name,obj:ob.length?ob:[[c.objective||'NO OBJECTIVE DATA',1,'',false]],
    place:placeIn(cur)||placeIn(c.name),placeName:'',giver:inf.giver||'',rank:inf.standing||'',rep:c.rep||inf.rep||0,bp:!!(c.bp||inf.bp),party:'—',time:agoMin(c.t),left:missionLeft(c.name),
    kills:(G.kills||[]).filter(k=>k.by_me&&k.t>=c.t).length,drops:(c.drops||[]).length?c.drops.map(d=>[d.cargo,d.a,d.b,d.to]):null,
-   surf:surfOf([cur,...ob.map(o=>o[0]),c.name])}});
+   surf:c.at&&c.at.body?{pn:c.at.body,name:surfName(c.at.body,c.at.xyz)||c.at.name}:surfOf([cur,...ob.map(o=>o[0]),c.name])}});
  {const pm=PM();if(pm&&pm.place){OBJ.sys=pm.place[0];OBJ.name=pm.place[1]}else{OBJ.sys=null;OBJ.name=''}}
  const sx=(id,v)=>{const e=$('#'+id);if(e)e.textContent=v};
  sx('navPlace',placeNow()||'—');
