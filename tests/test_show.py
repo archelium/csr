@@ -206,6 +206,12 @@ class Page(unittest.TestCase):
             self.assertEqual(gl.count(part), 1, part)
         self.assertNotIn("exp(-y*9.)", gl)
 
+    def test_metal_of_a_livery(self):
+        """a livery's own metal keeps its reflection, its diffuse color is black there"""
+        gl = sc_csr_show_gl.SHOW_GL
+        for part in ("b.mode===2?q?2:1:0", "w.mode===2?pe(w.pal)?2:1:0", "F=bp.z>1.5?bs:bt*bs", "s=wp.z>1.5?ws:ws*wt"):
+            self.assertEqual(gl.count(part), 1, part)
+
     def test_paint_names(self):
         L = [["Paint_B", "Gladius Solar Winds Livery"], ["Default", ""], ["Paint_A", "Gladius Dunlevy"], ["Paint_C", "Zeus Mk II Paint"]]
         self.assertEqual(node("return shPaints(" + json.dumps(L) + ",'Gladius')"), [["Default", "Factory Paint"], ["Paint_A", "Gladius Dunlevy"], ["Paint_B", "Solar Winds"], ["Paint_C", "Zeus Mk II"]])
