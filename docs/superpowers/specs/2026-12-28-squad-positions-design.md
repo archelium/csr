@@ -16,9 +16,9 @@ With Position Only the others don't see that you are down.
 **Never shared:** account, money, contracts, armor, logs, the server's name, anything about the PC. `sc_squad.pack()` is the only
 place that builds a message, a test holds the list of fields.
 
-**Forming a squad:** one member presses NEW SQUAD and reads out a code like `7K3QF-9XW2M`. The others enter it. New code every time.
+**Forming a squad:** one member presses CREATE SQUAD and sends the code, like `7K3QF-9XW2M`, or reads it out. The others paste or type it. New code every time.
 **Off by default.** While it is on, SQUAD with the number of members is in Kestrel's top bar.
-**It ends** with LEAVE, when you leave the party in game, when the game closes, when CSR closes, and after 12 hours at the latest.
+**It ends** with LEAVE, which asks once, when you leave the party in game, when the game closes, when CSR closes, and after 12 hours at the latest.
 The code is only in memory. A squad does not come back by itself after a restart.
 
 **On the map:** a number per member, the same in the list and on every map.
@@ -47,6 +47,35 @@ ROUTE draws a straight line to the member and keeps distance, direction and floo
 - Keys, plates and bars have a slight depth, less than MAIN's own: a fine light edge, a lamp, a shallow well.
 - Only down is red, a warm one. Badly hurt is amber.
 
+## Where It Lives
+
+The user: "we will probably need a new tab, or use PPL tab for creating squad or joining squad [...] currently shown to be in NAV, which is incorrect."
+Proposed, waits for the user: PPL becomes SQUAD, no eighth tab. The label fits on iPad, Edge and phone.
+
+- **SQUAD without a squad:** your party from the log, CREATE SQUAD, JOIN SQUAD, and what you share. Nothing is sent before one of the two is pressed.
+  People seen and ships stay below.
+- **SQUAD in a squad:** code, roster, what you share, LEAVE. Party members who aren't in the squad are listed too. The code is covered until SHOW,
+  a stream or a screenshot doesn't give it away. LEAVE asks once, the question goes away by itself after 6 s.
+- **NAV:** the map, member and marker lists, MARK MY SPOT, REGROUP ON ME, CENTER. No code, no roster, no LEAVE.
+- A tap on a member on MAIN or NAV centers the map on them and switches to their floor. A tap on the squad's head opens SQUAD.
+
+### How to Join
+
+| Way | For | Against |
+|---|---|---|
+| **Copy and paste over the PC** | two taps, nothing to type, works with Discord | needs a chat outside the game |
+| QR code | no typing | members sit in different homes, only works in one room or through a stream |
+| Shorter code | quicker to type | the code is the key: with 6 characters whoever runs the relay could try them all and read along |
+| Typing 10 characters | works by voice alone | slow, about half a minute with gloves |
+
+Pick: COPY TO PC puts `CSR Squad 7K3QF-9XW2M` on the PC's clipboard, the owner pastes it into their chat. PASTE FROM PC reads the clipboard once, at that tap,
+and takes only a code out of it. Typing stays for voice, SHOW has the spelling words (KILO, QUEBEC) for it. The privacy text needs a line for the clipboard.
+
+**Later idea, joining by itself:** the game log has only names and entity numbers of a party, people near you can know both. They can't be a key.
+What works: two CSRs that were in a squad once keep a secret made from that squad's key. When both are in the same party again, one leaves an invite for the
+other that only this secret opens, Kestrel offers the squad with one tap. A stranger with the right name has no secret. It means keeping secrets on
+the disk, so it needs its own switch and a way to forget people.
+
 ## On MAIN
 
 The user: "we cant be looking at nav to see quick info [...] we need those quick info on the main page." MAIN gets the quick info, NAV keeps the map.
@@ -63,7 +92,7 @@ and heart rate go, their warnings still come. Injury and magazines are only in t
 - An order for you, else the newest marker for 8 s, is one line at the bottom of the scene with arrow and distance. An order has ON IT and CAN'T.
 - Two more keys on foot: MARK SPOT and REGROUP.
 - The arrow points relative to where you look (`log.server.look.head`). When that is missing or older than 6 s, the direction stands there as letters.
-- A tap opens the details: on foot over the suit column, in a seat over the list beside the ship. They close when somebody else goes down.
+- A tap on a member opens NAV centered on them, a tap on the head opens SQUAD. The details are in the roster there.
 - Alarms, party invites and contract shares have their own place (`#pin`) and are never covered. When you are down or dead yourself, the squad makes room.
 
 ## Markers and Orders
