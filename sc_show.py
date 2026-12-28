@@ -7,7 +7,7 @@ sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, 
   paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.
   base {class: ship whose model it uses}, look {class: tag of its own paint among that ship's}.
   items also has paint-480 and paint-960 {"ship~tag": n}: pictures of a ship in its paints, fetched when a page shows one.
-Hand weapons, tools, attachments and magazines: items hand {model: n}, hand-480 and hand-960 {class: n}, and hand {model: [[class, name]]},
+Hand weapons, tools, attachments and magazines: items hand {model: n}, hand-480 and hand-960 {class: n, also of ship guns}, and hand {model: [[class, name]]},
   every skin is a class of its own."""
 import json
 import os

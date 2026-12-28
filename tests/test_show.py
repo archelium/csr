@@ -73,7 +73,7 @@ class Answers(unittest.TestCase):
         skins = [c for v in m["hand"].values() for c, _ in v]
         self.assertEqual(len(skins), len(set(skins)))
         for size in ("480", "960"):
-            self.assertEqual(set(m["items"]["hand-" + size]), set(skins))
+            self.assertLessEqual(set(skins), set(m["items"]["hand-" + size]))      # ship guns have theirs there too
 
     def info(self, c, **k):
         return json.loads(sc_show.answer("/api/3d?k=info&c=" + c, **k)[1])
