@@ -28,10 +28,10 @@ builds, so expect gaps or misparsed figures outside that range — and please
 
 ### Blueprints
 
-Every crafting blueprint the game has handed you, and every one it hasn't, against the
-full ~1,600-blueprint catalogue. Armour is shown as **sets** — a square per slot, sorted by
-pieces to go, so you can see which set is one drop from complete — ship weapons as
-**S1–S6 ladders**, and components as a **type × size grid**.
+Every crafting blueprint the game has handed you, and every one it hasn't, out of 1,709.
+Tracked ones are on top. Armour is shown as **sets**, closest to complete first, ship weapons
+by **size**, components by **type and size**. Click one for the contract to run now, the rep it
+needs, what else is in the pool and the recipe.
 
 ![Blueprints — armour sets, ship-weapon ladders and the component grid](docs/img/blueprints.png)
 
@@ -202,7 +202,7 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
   Commander toggle) — the only builds that still logged combat client-side
 - **Missions** — outcomes, completion rate, mission types, contracts by name (4.5+), and cargo hauling: SCU delivered by commodity and destination
 - **Economy** — **real aUEC spent**, top items bought, what you buy, cargo & commodities
-- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; its own menu of pages: armour as sets (which one is a piece from complete), ship weapons as S1–S6 ladders, components as a type × size grid, every blueprint as a card, search and pins. Click any blueprint for the missions that drop it, the faction standing they need, and the reputation floor your completed contracts put you at. Mark the ones you got before your logs with **I Have It** or **Mark Owned**, or paste a list with **Import List**. Each one shows its recipe, and **To Gather** on What's Next adds up the materials of the ones you track, to tick off here or on Kestrel
+- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; tracked ones on top, armour as sets (closest to complete first), ship weapons by size, components by type and size, with filters for owned, missing and open now. Click any blueprint for the contract to run now, the standing it needs, its pool, all contracts and the recipe. Mark the ones you got before your logs with **I Have It** or **Mark Owned**, or paste a list with **Import List**. Each one shows its recipe, and **To Gather** on What's Next adds up the materials of the ones you track, to tick off here or on Kestrel
 - **Activity** — playtime by month, where your hours go (starting up, loading screens,
   main menu, aboard a ship, on foot), weekday×hour heatmap, session-length mix, streaks
 - **Your Machine** — the rig you played on (CPU, GPU + VRAM, memory, driver, renderer,
@@ -304,7 +304,7 @@ so they land in the right career even if you dropped them in the wrong folder.
 Everything is real, from your logs. Backend class IDs become in-fiction names
 (`RSI_Zeus_ES` → **Zeus Mk II ES**, `klwe_rifle_energy_01` → **Klaus & Werner
 Gallant**); ship names/art come from the official **RSI Ship Matrix**, item names
-from the **SC-Wiki** item data. Ship, item, place and faction pictures are downloaded once
+from the **SC-Wiki** item data. Sunrise and sunset in Stanton use angles from **VerseTime**. Ship, item, place and faction pictures are downloaded once
 and kept on your PC. Offline, a missing picture shows as a silhouette and everything else works.
 
 **What CSR can't show** — on-foot kills, K/D, accuracy, damage, and your aUEC *balance /

@@ -88,7 +88,7 @@ class PlaceList(unittest.TestCase):
         self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
 
     def test_turn_is_the_one_kestrel_uses(self):
-        src = json.loads(re.search(r"const SURF_SUN = (\{.*?\});", sc_slate_surf.SURF_MODEL_JS).group(1))
+        src = json.loads(re.search(r"const SURF_SUN = (\{.*?\}), SURF_S0", sc_slate_surf.SURF_MODEL_JS).group(1))
         self.assertEqual({k: src["Nyx I"][k] for k in ("c", "h", "a0", "t0")}, D.TURN["Nyx I"])
 
 

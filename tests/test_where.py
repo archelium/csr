@@ -59,6 +59,16 @@ class TurnTests(unittest.TestCase):
         later, there = 40 + 360 / 2.48, (-250.0, 90.0, -120.0)
         self.assertLess(math.dist(self.turns.ground("Daymar", root_of("Daymar", there, later), 4600), there), .001)
 
+    def test_the_sun_angles_fit_the_measured_ones(self):
+        # Hurston and Daymar turn as fast as Nyx I and stand the same way
+        sun = lambda n, t: (W.SUN[n] + (t - W.SUN_T) / (W.BODIES[n]["h"] * 3600) * 360) % 360      # noqa: E731
+        for n in ("Hurston", "Daymar"):
+            self.assertLess(abs((sun(n, T0) - self.turns.angle("Nyx I", T0) + 180) % 360 - 180), .15)
+        got = W.sun_turns({"Daymar": (1.0, 2.0)})
+        self.assertEqual((got["Daymar"], got["Nyx I"]), ((1.0, 2.0), W.TURN["Nyx I"]))
+        self.assertEqual({b["sys"] for n, b in W.BODIES.items() if n in got}, {"stanton", "nyx"})
+        self.assertEqual(sum(b["sys"] == "stanton" for b in W.BODIES.values()), sum(W.BODIES[n]["sys"] == "stanton" for n in got))
+
     def test_a_measured_turn_is_kept(self):
         self.turns.measure("Daymar", root_of("Daymar", (100, 200, 200), 40), (100, 200, 200), 1000)
         self.assertAlmostEqual(W.Turns(self.path).angle("Daymar", 1000), 40, places=3)

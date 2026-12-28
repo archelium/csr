@@ -167,12 +167,21 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
   one. A tick opens again when you track something that needs more of it.
 
 ### Changed
-- **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
-- **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
+- **Blueprints opens on your collection.** Tracked ones on top, then all groups with the sets closest to complete. Narrow it down by
+  group, type, size, owned, missing or open now. **Reset** clears it all.
+- **Every blueprint has its own page.** The contract to run now, the rep it needs, what else is in the pool, all contracts and the recipe.
+  **Back to Collection** keeps your search and filters. Owned ones show the recipe, the set and what is still missing in the pool.
+- **Gray pictures have no source right now.** The ones you can still get are in color, a green tick means owned.
+- **Your rep list and Enter Your Rep** are on Reputation only. Click the giver's logo to get there.
 - **Blueprints you own can be tracked too,** for their materials.
+- **Daylight on every planet and moon of Stanton,** in Places and on Kestrel. Pyro still needs a first reading.
+- **Searching Places for "fort"** finds the strongholds too.
+- **Clear and Reset.** Every search has a clear button, Places has **Reset** for its search and filters.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
 
 ### Fixed
+- **Places showed daylight for Nyx I only.** Planets CSR had measured itself were missing.
+- **37 ship pictures and 113 item pictures** had gun parts in the wrong place.
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
 
 ## [2.0.0-beta.31] — 2026-12-28
