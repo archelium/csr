@@ -13,8 +13,8 @@ TEMP_CSS = r"""
 
 TEMP_MODEL_JS = r"""
 /* w: [the day's middle, up and down from it] in C. sun: surfSun() at the place. The hour angle follows from the time left to sunset or sunrise */
-const TP={peak:__PEAK__,spread:__SPREAD__,hours:3.2};
-const tpHour=(s,h)=>(s.day?90:270)-s.s/(h*3600)*360, tpAt=(w,s,h)=>w[0]+w[1]*Math.cos((tpHour(s,h)-TP.peak)*Math.PI/180);
+const TP={spread:__SPREAD__,hours:3.2,course:__COURSE__};
+const tpHour=(s,h)=>(s.day?90:270)-s.s/(h*3600)*360, tpAt=(w,s,h)=>w[0]+w[1]*TP.course(tpHour(s,h));
 const tpN=v=>String(Math.round(v)).replace('-','\u2212'), tpClock=t=>{const d=new Date(t*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 /* the row of /live/places a picked place belongs to. Names repeat: off(row) is how far a row is from the one picked, the nearest wins */
 const tpRow=(L,n,off)=>{let b=null,m=1/0;for(const q of L||[])if(q[0]===n){const d=off?off(q):0;if(d<m){m=d;b=q}}return b&&b.length>8?b:null};
@@ -27,7 +27,7 @@ function tpCurve(w,sun,h,now,W){
  o+=`<circle cx="${X(0)}" cy="${Y(P[0][1]).toFixed(1)}" r="4" fill="#fff"/>`;
  for(let at=Math.ceil(now/3600)*3600;at<now+S;at+=3600){const x=X((at-now)/S);if(x>16&&x<W-16)o+=`<path d="M${x.toFixed(1)} ${b}v3" stroke="var(--lb)"/>`+t(x,H-1,tpClock(at),'lb')}
  return`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">${o}</svg>`}
-""".replace("__PEAK__", str(weather.PEAK)).replace("__SPREAD__", str(weather.SPREAD))
+""".replace("__SPREAD__", str(weather.SPREAD)).replace("__COURSE__", weather.COURSE_JS)
 
 TEMP_JS = r"""
 /* ---------- temperature on the place card: [the block, its rows], empty without numbers for the place ---------- */

@@ -20,7 +20,7 @@ ROWS = poi.PLACES["Nyx I"]
 MEASURED = [("Liberated Stronghold Illyana", 143, 11.8), ("Liberated Stronghold Illyana", -98, 5.9),
             ("Liberated Stronghold Livesey", -83, 23.3), ("Liberated Stronghold Livesey", 56, 37.9),
             ("Liberated Stronghold Olivia", -157, -3.1), ("Liberated Stronghold Victoria", -96, 20.6),
-            ("Dagger's Edge Lab", -72, -7.6), ("Diablo's Quarters", 74, 34.4)]
+            ("Dagger's Edge Lab", -72, -7.6), ("Covalex Hub G7DD04", -90, 6.8), ("Covalex Hub G7DD04", 11, 12.4), ("Covalex Hub G7DD04", 60, 15.1), ("Diablo's Quarters", 74, 34.4)]
 
 
 def day(name):
@@ -31,7 +31,14 @@ class Numbers(unittest.TestCase):
     def test_what_was_measured_is_within_the_spread(self):
         for name, sun, was in MEASURED:
             mid, swing = day(name)
-            self.assertLess(abs(mid + swing * math.cos(math.radians(sun - W.PEAK)) - was), W.SPREAD, (name, sun))
+            self.assertLess(abs(mid + swing * W.course(sun) - was), W.SPREAD, (name, sun))
+
+    def test_two_straight_lines_that_turn_at_sunrise_and_past_noon(self):
+        self.assertEqual([round(W.course(h), 9) for h in (-90, W.PEAK, 270, -15)], [-1, 1, -1, 0])
+        for a, b, way in ((-90, W.PEAK, 1), (W.PEAK, 270, -1)):
+            steps = [W.course(h + 1) - W.course(h) for h in range(a, b)]
+            self.assertAlmostEqual(max(steps), min(steps))
+            self.assertGreater(steps[0] * way, 0)
 
     def test_every_place_on_the_ground_has_one_none_in_orbit(self):
         for r, d in zip(ROWS, W.days("Nyx I", ROWS, 1000)):
@@ -56,7 +63,7 @@ class Curve(unittest.TestCase):
 const PLC={{turn:{{N:{{c:[1,0,0],h:2.4,a0:0,t0:T0}}}},w:{{0:[10,4]}}}}, B=['N'], X=[[-1,0,0],[1,0,0],[0,1,0]], pBody=i=>B, pXyz=i=>X[i];
 {sun}
 {js}
-console.log(JSON.stringify([sunHour(0)[0],Math.abs(sunHour(1)[0]),sunHour(0,T0+2160)[0],sunAt(0),sunAt(1),wxHas(0),wxHas(1),wxT([10,4],WX.peak),wxT([10,4],WX.peak-180),wxN(-3.4),wxCurve(0,400,120)]))"""
+console.log(JSON.stringify([sunHour(0)[0],Math.abs(sunHour(1)[0]),sunHour(0,T0+2160)[0],sunAt(0),sunAt(1),wxHas(0),wxHas(1),wxT([10,4],60),wxT([10,4],-90),wxN(-3.4),wxCurve(0,400,120)]))"""
         got = json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
         noon, night, later, down, up, has, no, top, low, minus, svg = got
         self.assertAlmostEqual(noon, 0)
