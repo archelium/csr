@@ -38,7 +38,7 @@ const spotWhere=q=>q.at==null?'':q.at>=0?PLC.b[q.at][0]:'In Space';
 function spotPins(){
   const out=[], sel=spotNow(); spotAll().filter(q=>q.x&&q.at===PL.at&&(q.k!=='d'||PY.k==='d')&&(q.k!=='d'||!PY.lv||q.lv===PY.lv)).sort((a,b)=>(b===sel)-(a===sel)||(a.k==='d')-(b.k==='d')||b.t-a.t).forEach(q=>{ const h=out.find(o=>spotSame(o.q,q)); if(h) h.c++; else out.push({q,c:1,on:q===sel}); }); return out;
 }
-function yoursSet(on){ PL.mine=on; PY.form=null; PY.err=''; if(on&&!spotNow()) PY.id=null; secPlaces(); }
+function yoursSet(on){ PL.mine=on; if(!on&&PL.at!=null&&plcP(PL.i)[1]!==PL.at&&PLC.p.some(p=>p[1]===PL.at)) PL.i=placesBest(i=>plcP(i)[1]===PL.at); PY.form=null; PY.err=''; if(on&&!spotNow()) PY.id=null; secPlaces(); }
 function yoursDraw(){
   if(section!=='places'||!PL.mine||!$('#plDet')) return;
   if(!spotNow()){ const L=spotShown(), q=L.find(x=>x.x)||L[0]; PY.id=q?q.id:null; if(q&&q.at!=null&&q.at!==PL.at) PL.at=null; }
@@ -81,7 +81,7 @@ function yoursPick(id){ const was=PL.at; Object.assign(PY,{id,form:null,sure:fal
 function yoursBody(b){ PY.all=false; PL.at=b; const q=spotShown(); PY.id=(q.find(x=>x.x)||q[0]||{}).id??null; PL.at=null; placesShow(b,null,true); yoursMap(spotNow(),true); yoursList(); yoursDetail(); placesAround(); }
 document.addEventListener('click',e=>{
   if(section!=='places'||!PLC) return; const t=k=>e.target.closest(`[data-${k}]`), act=b=>spotLoad(b).then(r=>{ PY.err=r; yoursDetail(); }); let b;
-  if(b=t('plm')){ const on=b.dataset.plm==='1'; if(on!==!!PL.mine) yoursSet(on); return; }
+  if(b=t('plm')){ const v=b.dataset.plm; if(v===(PL.mine?'mine':PL.by)) return; if(v!=='mine') PL.by=v; PL.grp.clear(); yoursSet(v==='mine'); return; }
   if(!PL.mine) return;
   if(b=t('spot')) yoursPick(b.dataset.spot);
   else if(b=t('spk')){ Object.assign(PY,{k:b.dataset.spk,lv:null,all:true,id:null,max:200,form:null}); yoursDraw(); }

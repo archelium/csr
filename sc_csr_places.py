@@ -30,10 +30,11 @@ PLACES_CSS = r"""
 .s-pld{padding:.8rem;display:flex;flex-direction:column;min-height:0}.s-pld>.s-slot{height:11.5rem;flex:none}
 .s-pld .none{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:1.1rem;font-size:.92rem}.s-pld .none small{color:var(--lb);font-size:.86rem}.s-pld .s-pic>svg{height:40%;margin-top:2.2rem}.s-pld .s-slot:has(.ok) .none{display:none}
 .s-pld .cap{font-size:.84rem;color:var(--lb);margin:.4rem .2rem 0;height:1.1rem;visibility:hidden}.s-pld .s-slot:has(.ok)+.cap{visibility:visible}
-.s-pld .in{padding:.4rem .3rem 0;display:flex;flex-direction:column;flex:1;min-height:0}.s-pld .nm{font-size:1.7rem;line-height:1.15;height:1.2em}.s-pld .s-facts{overflow:hidden auto;min-height:0;margin-top:.4rem}.s-pld .s-facts>div{padding:.33rem 0;min-height:1.22rem;font-size:.93rem}.s-pld .s-facts b{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s-pld .s-facts>div>span{white-space:nowrap;flex:none}.s-pld .nm.s-long{font-size:1.28rem;line-height:1.6}
+.s-pld .in{padding:.4rem .3rem 0;display:flex;flex-direction:column;flex:1;min-height:0}.s-pld .nm{font-size:1.7rem;line-height:1.15;height:1.2em}.s-pld .s-facts{overflow:hidden auto;min-height:0;margin-top:.4rem}.s-pld .s-facts>div{padding:.33rem 0;min-height:1.22rem;font-size:.93rem}.s-pld .s-facts b{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s-pld .s-facts>div>span{white-space:nowrap;flex:none}.s-pld .nm.s-long{font-size:1.28rem;line-height:1.6;height:1.6em;flex:none}
 .s-pld .s-facts b:has(.mf){overflow:visible}.s-pld .s-facts .mf{margin:-.15rem 0;height:1.5rem;padding:0 .6rem;font-size:.82rem}
 .s-pld .go{margin-top:auto;display:grid;gap:.5rem;padding-top:.6rem;flex:none}.s-pld .go .p{height:2.7rem}.s-pld .er{height:1.1rem;font-size:.84rem;color:var(--bad);text-align:center;overflow:hidden}
 .s-lnk{all:unset;cursor:pointer;color:var(--lb);font-size:.82rem;text-decoration:underline;text-underline-offset:.15em;flex:none}.s-lnk:hover{color:var(--tx)}.s-lnk:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.s-pld .s-facts>.s-svc{display:block}.s-svc p{margin:.35rem 0 .1rem;display:flex;flex-wrap:wrap;gap:.3rem}.s-svc i{font-style:normal;padding:.12rem .5rem;border-radius:.25rem;background:var(--btn);box-shadow:var(--btns);font-size:.82rem;color:var(--tx)}
 /* ==== mission plan ==== */
 .s-plang{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:.9rem;flex:1;min-height:0}
 .s-pltop{display:flex;align-items:center;gap:1.6rem;padding:.7rem 1rem .5rem;flex:none}.s-pltop .km{font-size:2.3rem;line-height:1;white-space:nowrap}.s-pltop .bt{margin-left:auto;display:flex;gap:.6rem}
@@ -229,7 +230,7 @@ function mapNew(box,o){
 const vUnitMean=L=>L.reduce((a,p)=>a.map((v,i)=>v+p[i]/L.length),[0,0,0]);
 
 // ==== places ====
-const PL={i:null,q:'',sys:null,body:null,at:null,grp:new Set(),from:null,pick:null,view:{la:0,lo:0,z:1},map:null,err:''};
+const PL={i:null,q:'',sys:null,body:null,at:null,grp:new Set(),from:null,pick:null,view:{la:0,lo:0,z:1},map:null,err:'',by:'type',sv:null};
 const seenOf=i=>(csrOf().seen||{})[i];
 function placesFirst(){          // where you were last, else where you were most
   if(PLN&&PLN.start&&PLN.start.i!=null) return PLN.start.i;
@@ -242,7 +243,7 @@ function secPlaces(){
   if(PL.pick) PL.mine=false; if(PL.i==null||!plcP(PL.i)) PL.i=placesFirst(); if(PL.map){ PL.map.end(); PL.map=null; }
   $('#content').innerHTML=`<div class="s-page s-places"><div class="s-head"><h1>Places</h1><div class="rt" id="plHead"></div></div><div class="s-plg"><div class="s-col">
     <div class="s-plate s-plq"><input class="s-inp" id="plQ" type="search" placeholder="Name, Type or Region" aria-label="Name, Type or Region" autocomplete="off" spellcheck="false" value="${attrEsc(PL.q)}"><div class="s-seg" id="plSys" role="group" aria-label="System"></div><div class="s-seg" id="plBody" role="group" aria-label="Body"></div></div>
-    <section class="s-sec"><div class="s-hd s-plshow"><h2>Show</h2><div class="s-seg s" role="group" aria-label="Show">${PL.pick?'':[['Places',0],['Yours',1]].map(([t,v])=>`<button type="button" data-plm="${v}" class="${+!!PL.mine===v?'on':''}" aria-pressed="${+!!PL.mine===v}">${t}</button>`).join('')}</div></div><div class="s-bd" id="plTyp"></div></section>
+    <section class="s-sec"><div class="s-hd s-plshow"><h2>Show</h2><div class="s-seg s" role="group" aria-label="Show">${[['Type','type'],['Service','svc'],['Yours','mine']].slice(0,PL.pick?2:3).map(([t,v])=>{ const on=(PL.mine?'mine':PL.by)===v; return `<button type="button" data-plm="${v}" class="${on?'on':''}" aria-pressed="${on}">${t}</button>`; }).join('')}</div></div><div class="s-bd" id="plTyp"></div></section>
     <section class="s-sec s-fill"><div class="s-hd"><h2 id="plLt" class="s-cutoff"></h2><span id="plLu">km</span></div><div class="s-bd"><div id="plSel"></div><div class="s-plist" id="plList"></div></div></section></div>
     <div class="s-col"><section class="s-sec" style="flex:1.9"><div class="s-hd"><h2 id="plGt"></h2><span id="plGr"></span></div><div class="s-bd"><div class="s-mapbox" id="plMap"><div class="s-mapbtn"><button type="button" class="s-btn s" data-plz="0.625" aria-label="Zoom Out">\u2212</button><button type="button" class="s-btn s" data-plz="1.6" aria-label="Zoom In">+</button></div></div><div class="s-leg" id="plLeg"></div></div></section>
     <section class="s-sec" style="flex:1"><div class="s-hd"><h2>Around It</h2><span id="plAu">km</span></div><div class="s-bd"><div class="s-mapbox"><canvas class="s-map s-flat" id="plAround" role="img" aria-label="Places Around It"></canvas></div></div></section></div>
@@ -262,7 +263,17 @@ function placesShow(b,i,first){
   $('#plGt').textContent=b>=0?PLC.b[b][0]:`${PLC.s[-1-b][1]}, Space`; $('#plGr').textContent=b>=0?`Radius ${fmt(PLC.b[b][3])} km`:'';
 }
 const $$1=s=>[...document.querySelectorAll(s)];
-const inGrp=i=>!PL.grp.size||PL.grp.has(pType(i)[1]);
+const inGrp=i=>PL.by==='svc'?!PL.sv||svcHas(i,PL.sv):!PL.grp.size||PL.grp.has(pType(i)[1]);
+// what a place offers, the codes of sc_services.py. The words are the ones of the mobiGlas map, shorter
+const SVC=[['f','Repair, Fuel','M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z'],['m','Medical','M9 4h6v5h5v6h-5v5H9v-5H4V9h5z'],['r','Refinery','M4 20V10l5 3v-3l5 3V4h5v16z'],['t','Trading','M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10'],['g','Garage','M3 20V9l9-5 9 5v11M7 20v-7h10v7'],['p','Ship Parts','M8 8h8v8H8zM10 4v4M14 4v4M10 16v4M14 16v4M4 10h4M4 14h4M16 10h4M16 14h4'],['w','Weapons','M3 8h15v4h-8l-2 5H4l1-5H3zM18 9h3'],['a','Armor','M12 3l7 3v6c0 5-3 7-7 9-4-2-7-4-7-9V6z'],['v','Ship Rental','M12 3l3 5v7l5 4v2H4v-2l5-4V8z'],['e','Food','M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16 3c-2 2-2 6 0 8v10']];
+const svcSvg=k=>`<svg class="s-spic" viewBox="0 0 24 24" aria-hidden="true"><path d="${(SVC.find(s=>s[0]===k)||SVC[0])[2]}"/></svg>`, svcOf=i=>PLC.v[i]||'', svcHas=(i,k)=>{ const v=svcOf(i); return v.includes(k)||k==='m'&&v.includes('H'); };
+// the services of a system by kind, and the list of one of them from the place chosen
+function svcRows(S){ const n=k=>Object.keys(PLC.v).reduce((a,i)=>a+(pSys(i)===S&&svcHas(i,k)?1:0),0), L=SVC.map(s=>[s,n(s[0])]), mx=Math.max(1,...L.map(x=>x[1])); return L.map(([[k,t],c])=>`<button type="button" class="s-row s-typ ${c?'':'s-no'}" data-plv="${k}" aria-pressed="${PL.sv===k}">${svcSvg(k)}<span class="s-cutoff">${t}</span>${scaleBar(c,mx)}<span class="s-r s-n">${fmt(c)}</span></button>`).join(''); }
+function svcList(S){
+  const from=PL.from!=null&&pSys(PL.from)===S?PL.from:PL.i, k=PL.sv, L=Object.keys(PLC.v).map(Number).filter(i=>pSys(i)===S&&svcHas(i,k)).map(i=>[i,pKm(from,i)]).sort((a,b)=>a[1]-b[1]), t=`${SVC.find(s=>s[0]===k)[1]}, Nearest to ${plcP(from)[0]}`;
+  PL.list=L; $('#plLt').textContent=t; $('#plLt').title=t; $('#plLu').textContent=fmt(L.length); $('#plSel').innerHTML='';
+  $('#plList').innerHTML=L.map(([i,d])=>`<button type="button" class="s-row s-spot ${i===PL.i?'s-sel':''}" data-pl="${i}">${svcSvg(k)}<span style="min-width:0"><b class="s-cutoff">${esc(plcP(i)[0])}</b><small class="s-cutoff">${esc([k==='m'?svcOf(i).includes('H')?'Hospital':'Clinic':'',pWhere(i),pArea(i)&&pBody(i)?pArea(i):''].filter(Boolean).join(', '))}</small></span><span class="s-n">${i===from?'Here':kmText(d,1)}</span></button>`).join('')||`<div class="s-empty">None in ${esc(PLC.s[S][1])}</div>`;
+}
 function placesShown(){ const b=PL.at, hit=PL.q.trim()?new Set(placesFound()):null; PL.shown=PLC.p.reduce((a,p,i)=>{ if(p[1]===b&&inGrp(i)&&(!hit||hit.has(i)||i===PL.i)) a.push(i); return a; },[]); }
 const placesWords=()=>PL.q.trim().toLowerCase().replace(/[\u2018\u2019]/g,"'").split(/\s+/).filter(Boolean);
 function placesFound(all){ const W=placesWords(), L=[]; PLC.hay.forEach((h,i)=>{ if(W.every(w=>h.includes(w))&&(all||((PL.sys==null||pSys(i)===PL.sys)&&(PL.body==null||plcP(i)[1]===PL.body)&&inGrp(i)))) L.push(i); }); return L; }
@@ -272,8 +283,9 @@ function placesList(){
   const S=curS??pSysOf(PL.at), B=PLC.b.map((b,k)=>[b[1]===S?k:null,b[0]]).filter(x=>x[0]!=null&&(PLC.p.some(p=>p[1]===x[0]))).concat([[-1-S,'In Space']]), cur=B.find(x=>x[0]===curB)||null, bt=x=>`<button type="button" data-plb="${x[0]}" class="${x===cur?'on':''}" aria-pressed="${x===cur}">${esc(x[1])} ${fmt(nB[x[0]]||0)}</button>`, rest=B.filter(x=>x!==cur);
   $('#plBody').innerHTML=B.length<3?B.map(bt).join(''):(cur?bt(cur):'')+`<select data-plbs aria-label="Body"><option value="">${cur?`${rest.length} More`:`${rest.length} Bodies`}</option>${rest.map(x=>`<option value="${x[0]}">${esc(x[1])} ${fmt(nB[x[0]]||0)}</option>`).join('')}</select>`;
   const nG={}; base.forEach(i=>{ if((curS==null||pSys(i)===curS)&&(curB==null||plcP(i)[1]===curB)){ const g=pType(i)[1]; nG[g]=(nG[g]||0)+1; } }); const mx=Math.max(1,...Object.values(nG));
-  $('#plTyp').innerHTML=PG.map(([k,n])=>`<button type="button" class="s-row s-typ ${nG[k]?'':'s-no'}" data-plg="${k}" aria-pressed="${PL.grp.has(k)}">${signSvg(k)}<span class="s-cutoff">${esc(n)}</span>${scaleBar(nG[k]||0,mx)}<span class="s-r s-n">${fmt(nG[k]||0)}</span></button>`).join('');
+  if(PL.by==='svc') $('#plTyp').innerHTML=svcRows(curS??pSysOf(PL.at)); else $('#plTyp').innerHTML=PG.map(([k,n])=>`<button type="button" class="s-row s-typ ${nG[k]?'':'s-no'}" data-plg="${k}" aria-pressed="${PL.grp.has(k)}">${signSvg(k)}<span class="s-cutoff">${esc(n)}</span>${scaleBar(nG[k]||0,mx)}<span class="s-r s-n">${fmt(nG[k]||0)}</span></button>`).join('');
   const used=PG.filter(g=>nG[g[0]]&&g[0]!=='other').slice(0,9), by={}; used.forEach(g=>(by[PSIGN[g[0]]]=by[PSIGN[g[0]]]||[g[0],[]])[1].push(g[2])); $('#plLeg').classList.toggle('s-many',Object.keys(by).length>5); $('#plLeg').innerHTML=Object.values(by).map(([k,L])=>`<span>${signSvg(k)}${esc(L.join(', '))}</span>`).join('');
+  if(PL.by==='svc'&&PL.sv&&!Q){ svcList(pSysOf(PL.at)); $('#plList').scrollTop=0; placesHead(); return; }
   // the list: what the search finds, else the nearest to the chosen place or to the one you measure from
   let L,t; const ref=PL.from!=null&&(Q||plcP(PL.from)[1]===PL.at)?PL.from:PL.i, one=Q?placesFound():null;
   if(Q&&one.length!==1){ const W=placesWords(), rank=i=>{ const n=pFull(i).toLowerCase(); return n.startsWith(W[0])?0:W.every(w=>n.includes(w))?1:2; }; L=one.map(i=>[rank(i),pFull(i),i,pKm(ref,i)]).sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])||(a[3]??1e12)-(b[3]??1e12)||a[2]-b[2]).map(x=>[x[2],x[3]]); t=`${fmt(L.length)} Found`; }
@@ -298,7 +310,7 @@ function placesDetail(){
     b?['Height',Math.abs(up)>=1e5?`${fmt(Math.round(up/1000))} km`:`${fmt(up).replace('-','\u2212')} m`]:['From the Star',kmText(Math.hypot(...x)/1000,1)],['Marker Name',p[8]?`<span title="${attrEsc(pFull(i))}" style="color:inherit">${esc(pFull(i))}</span>`:'<span class="s-m">None</span>'],['Quantum Travel',{1:'Yes',0:'No'}[p[9]]||un],
     [sun?sun[0]:'Daylight',sun?`In ${inTime(sun[1])}`:b?un:n()],['Seen',s?`In ${plural(s[0],'Session')}${s[1]?`, First ${dayLong(s[1])}`:''}`:'<span class="s-m">Not Yet</span>'],['Accepted Missions',mis?fmt(mis):'<span class="s-m">None</span>'],
     ['Distance',`<span style="display:flex;gap:.7rem;align-items:center;min-width:0"><span class="s-cutoff" style="color:var(--tx)">${PL.from==null||same?'':pKm(PL.from,i)==null?'Other System':`${kmText(pKm(PL.from,i),1)} From ${esc(plcP(PL.from)[0])}`}</span><button type="button" class="s-btn mf" data-plf>${PL.from==null?'Measure From Here':'Clear'}</button></span>`]];
-  $('#plDet').innerHTML=`<div class="s-slot">${pPic(i,{now:1})}<div class="none"><b>${esc(pType(i)[0])}</b><small>No Photo Yet</small></div></div><div class="cap">${p[PR.PIC]===2?'Similar Place':'Photo of This Place'}</div><div class="in"><b class="nm s-cutoff ${p[0].length>22?'s-long':''}" title="${attrEsc(p[0])}">${esc(p[0])}</b><span class="s-m">${esc(pType(i)[0])}</span><div class="s-facts">${F.map(([a,c])=>`<div><span>${a}</span><b style="min-width:0">${c}</b></div>`).join('')}</div>`+
+  $('#plDet').innerHTML=`<div class="s-slot">${pPic(i,{now:1})}<div class="none"><b>${esc(pType(i)[0])}</b><small>No Photo Yet</small></div></div><div class="cap">${p[PR.PIC]===2?'Similar Place':'Photo of This Place'}</div><div class="in"><b class="nm s-cutoff ${p[0].length>22?'s-long':''}" title="${attrEsc(p[0])}">${esc(p[0])}</b><span class="s-m">${esc(pType(i)[0])}</span><div class="s-facts">${svcOf(i)?`<div class="s-svc"><span>Services</span><p>${SVC.filter(s=>svcHas(i,s[0])).map(s=>`<i>${s[0]==='m'&&svcOf(i).includes('H')?'Hospital':s[1]}</i>`).join('')}</p></div>`:''}${F.filter(f=>!svcOf(i)||f[1]!==n()).map(([a,c])=>`<div><span>${a}</span><b style="min-width:0">${c}</b></div>`).join('')}</div>`+
     `<div class="go">${PL.pick?'<button type="button" class="s-btn p" data-plset>Set Place</button>':(plan.kestrel?`<button type="button" class="s-btn p" data-plk="${sent?0:1}">${sent?'Take Off Kestrel':'Set as Route on Kestrel'}</button>`:'')+`<button type="button" class="s-btn ${plan.kestrel?'':'p'}" data-pla="${own?0:1}">${own?'Remove From Plan':'Add to Plan'}</button>`}<div class="er" id="plEr">${esc(PL.err)}</div></div></div>`;
   placesAround();
 }
@@ -323,6 +335,7 @@ document.addEventListener('click',e=>{
   if(b=t('pl')) placesPick(+b.dataset.pl);
   else if(b=t('plz')) PL.map.zoom(+b.dataset.plz,+b.dataset.plz>1&&PL.view.z<1.05&&plcP(PL.i)[1]===PL.at?(PL.at>=0?pXyz(PL.i):PL.map.see(PL.i).t):null);
   else if(b=t('plg')){ const g=b.dataset.plg; PL.grp.has(g)?PL.grp.delete(g):PL.grp.add(g); placesShown(); placesList(); PL.map.reset(); placesAround(); }
+  else if(b=t('plv')){ PL.sv=PL.sv===b.dataset.plv?null:b.dataset.plv; placesShown(); placesList(); PL.map.reset(); placesAround(); }
   else if(b=t('pls')){ const s=+b.dataset.pls, Q=PL.q.trim(); if(Q){ PL.sys=PL.sys===s?null:s; PL.body=null; const f=PL.sys!=null&&placesFound()[0]; if(f!=null&&f!==false) placesShow(plcP(f)[1],f); placesShown(); placesList(); PL.map.reset(); } else if(pSysOf(PL.at)!==s) placesPick(placesBest(i=>pSys(i)===s)); }
   else if(b=t('plb')) placesBody(+b.dataset.plb);
   else if(t('plf')){ PL.from=PL.from==null?PL.i:null; placesList(); placesDetail(); }

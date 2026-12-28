@@ -158,6 +158,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **SAVE SPOT** in Kestrel. Saves where you are. Without a position it waits for `/showlocation`. Rename and remove them in **Places > Yours**.
 - **Your Spots** on Kestrel's surface map and beside your ship, nearest first. Tap one for the way to it. **≈** and a dashed circle mean a region.
 - **Set as Route on Kestrel** for deaths, saved spots and your ship.
+- **Places > Service.** Where to repair, refuel, get treated, refine, trade, buy and rent, from the game files. Pick one and the nearest
+  places come first. A place's own services are on its card.
+- **FUEL, MEDICAL, REFINERY and TRADE** keys on Kestrel while you fly: the nearest places with jump time and fuel. When a tank runs low,
+  FUEL turns amber and its list opens by itself.
 
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
