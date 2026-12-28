@@ -144,8 +144,8 @@ async add(kind,key){const buf=await this.get(kind,key);if(this.gone)throw Error(
   const O={J,vao,buf:[a,b],jt:g.createTexture(),pts,m:M4.id(),pose:{},at:null,pal:null,var:null,two:new Set(J.two||[]),key};this.pose(O);return O}
 drop(O){const g=this.g;O.buf.forEach(b=>g.deleteBuffer(b));g.deleteVertexArray(O.vao);g.deleteTexture(O.jt)}
 /* the ship. progress(0..1) while its textures come */
-/* hand: a hand weapon, seen from the side, its polished parts mirror more */
-async load(key,tag,progress,hand){this.hand=!!hand;const hd=nrm(hand?HAND:VIEW);this.home={yaw:Math.atan2(hd[0],hd[2]),pitch:Math.asin(hd[1]),zoom:1};const O=await this.add(hand?'hand':'ship',key),P=O.J.paints||[],p=P.find(q=>q.tag===tag)||P[0],L=this.need(O,p);let n=0;progress&&progress(0);const old=this.ontex;this.ontex=()=>{n++;progress&&progress(Math.min(1,n/Math.max(1,L.length)))};try{await Promise.all(L.map(h=>this.tex(h)))}finally{this.ontex=old}if(this.gone)return null;this.obj=[O];this.paintOf(O,p);this.fit();this.wake();return O}
+/* hand: an item by itself, seen from the side, its polished parts mirror more. 'gun' is a ship gun, as it hangs on ships */
+async load(key,tag,progress,hand){this.hand=!!hand;const hd=nrm(hand?HAND:VIEW);this.home={yaw:Math.atan2(hd[0],hd[2]),pitch:Math.asin(hd[1]),zoom:1};const O=await this.add(hand?(hand==='gun'?'gun':'hand'):'ship',key),P=O.J.paints||[],p=P.find(q=>q.tag===tag)||P[0],L=this.need(O,p);let n=0;progress&&progress(0);const old=this.ontex;this.ontex=()=>{n++;progress&&progress(Math.min(1,n/Math.max(1,L.length)))};try{await Promise.all(L.map(h=>this.tex(h)))}finally{this.ontex=old}if(this.gone)return null;this.obj=[O];this.paintOf(O,p);this.fit();this.wake();return O}
 paintOf(O,p){O.pal=p&&p.pal||null;O.var=p&&p.var||null;O.paint=p}
 async paint(tag){const O=this.obj[0];if(!O)return;const p=(O.J.paints||[]).find(q=>q.tag===tag);if(!p)return;await Promise.all(this.need(O,p).map(h=>this.tex(h)));if(this.gone||this.obj[0]!==O)return;this.paintOf(O,p);this.wake()}
 /* armor: L is [[model, skin, place or null]], every piece is made in the place where a figure wears it. solo: one piece without a figure,

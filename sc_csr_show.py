@@ -14,9 +14,12 @@ SHOW_CSS = r"""
 """
 
 SHOW_MODEL_JS = r"""
-// the buttons for a ship's moving parts: [[label, [clip numbers], on at the start]]. Parts of one kind go together
-const SH_PARTS=[['Gear',['gear']],['Wings',['wings']],['Engines',['vtol','thruster']],['Canopy',['canopy']],['Doors',['door','ladder']],['Weapons',['weapon']]];
-function shParts(clips,rest){ const R=[]; for(const [n,K] of SH_PARTS){ const L=(clips||[]).map((c,i)=>[c,i]).filter(([c])=>K.includes(c.kind)).map(([,i])=>i); if(L.length) R.push([n,L,L.some(i=>+(rest||{})[i])]); } return R; }
+// the buttons for a ship's moving parts: [[label, [clip numbers], on at the start]]. Parts of one kind go together: [label, kind, words in the
+// clip's name]. A clip takes the first that fits, one without a fit or with off (nothing to see from outside) has no button
+const SH_PARTS=[['Gear','gear'],['Wings','wings'],['Engines','vtol'],['Engines','thruster'],['Canopy','canopy'],['Ramps','door ladder',/ramp/],['Docking Port','door',/docking/],['Elevators','door ladder',/lift|elevator/],['Cargo Doors','door',/cargo|hangar|garage|bay|landing_pad|salvage|drone|crafter/],['Doors','door'],['Ladders','ladder'],
+  ['Bomb Bay','weapon',/bomb/],['Missile Bays','weapon',/missile|torpedo/],['Weapons','weapon'],['Turrets','turret'],['Arms','arm'],['Outriggers','other',/outrigger/],['Antenna','other',/sat_array/],['Blades','other',/blade/],['Bonnet','other',/bonnet/],['Trunk','other',/boot/],['Grille','other',/grille/],['Steps','other',/step/],['Light Covers','other',/headlight/]];
+const shPart=c=>c.off?null:(SH_PARTS.find(([,k,w])=>k.split(' ').includes(c.kind)&&(!w||w.test(String(c.label||'').toLowerCase())))||[])[0];
+function shParts(clips,rest){ const R=[], N=(clips||[]).map(shPart); for(const n of new Set(SH_PARTS.map(p=>p[0]))){ const L=N.map((m,i)=>m===n?i:-1).filter(i=>i>=0); if(L.length) R.push([n,L,L.some(i=>+(rest||{})[i])]); } return R; }
 // what stands open at the start. arms: guns that fold into the hull are out, to be seen
 const shRest=(clips,rest,arms)=>{ const R={...rest}; if(arms) (clips||[]).forEach((c,i)=>{ if(c.kind==='weapon') R[i]=1; }); return R; };
 // the paints to choose from: [[tag, name]], the ship's name in front is left out
@@ -49,7 +52,7 @@ SHOW_JS = r"""
 const SH={v:null,cv:null,c:'',box:null,info:{},guns:null,tag:'',on:{},run:0,pct:-1,err:'',ok:true,timer:0};
 // this PC gave up on 3D by itself, and nobody asked for it since
 const shSlow=()=>localStorage.getItem('csr3d')==='0'&&localStorage.getItem('csr3dSlow')==='1';
-const shWants=()=>localStorage.getItem('csr3d')!=='0', shGet=(k,c)=>fetch(`/api/3d?k=${k}&c=${encodeURIComponent(c)}`).then(r=>{ if(!r.ok) throw Error(r.status===404?'none':'offline'); return k==='tex'?r.blob():r.arrayBuffer(); });
+const shWants=()=>localStorage.getItem('csr3d')!=='0', shAsk=(u,n=3)=>fetch(u).catch(e=>{ if(n<2) throw e; return new Promise(r=>setTimeout(r,250)).then(()=>shAsk(u,n-1)); }), shGet=(k,c)=>shAsk(`/api/3d?k=${k}&c=${encodeURIComponent(c)}`).then(r=>{ if(!r.ok) throw Error(r.status===404?'none':'offline'); return k==='tex'?r.blob():r.arrayBuffer(); });
 const shCode=()=>SH.code=SH.code||fetch('/api/3d?k=js').then(r=>r.ok?r.text():Promise.reject(Error('offline'))).then(t=>new Function(t+';return Show3D')()).catch(e=>{ SH.code=null; throw e; });
 const shInfo=async c=>SH.info[c]=SH.info[c]||await fetch(`/api/3d?k=info&c=${encodeURIComponent(c)}`).then(r=>r.json());
 function shEnd(){ SH.run++; clearInterval(SH.timer); if(SH.v) SH.v.close(); if(SH.cv) SH.cv.remove(); Object.assign(SH,{v:null,cv:null,c:'',box:null,on:{},pct:-1,err:'',tag:''}); }
@@ -57,7 +60,7 @@ function shEnd(){ SH.run++; clearInterval(SH.timer); if(SH.v) SH.v.close(); if(S
 // the paint itself, skins: the choices for a weapon, only: the view is the page's preview, no switch to the picture, also while the game runs, move(v): the view moved
 async function shPlace(box,c,name,guns,o={}){
   if(!box||!SH.ok){ return; } SH.guns=guns; SH.change=o.change||null; SH.name=name; SH.wait=!!o.wait; SH.own=!!o.own; SH.only=!!o.only; SH.move=o.move||null; SH.skins=o.skins||null; SH.wear=o.wear||null; SH.whole=!!o.whole; const had=SH.info[c]; if(had&&had.hand&&SH.cv&&had===SH.info[SH.c]) SH.c=c;
-  if(SH.c===c&&SH.cv){ SH.box=box; box.append(SH.cv); if(SH.v&&SH.v.obj.length){ box.classList.add('sh-on'); if(SH.only&&SH.on.Weapons===false&&!SH.arms){ SH.on.Weapons=true; SH.parts.find(p=>p[0]==='Weapons')[1].forEach(i=>SH.v.move(i,1)); } SH.arms=SH.only; if(SH.wear){ SH.tag=o.tag; shDress(SH.v).catch(()=>{}); }else{ SH.v.guns(guns||{}).catch(()=>{}); if(o.tag&&o.tag!==SH.tag) shTag(o.tag); } SH.v.wake(); }else if(o.tag) SH.tag=o.tag; shBar(); return; }
+  if(SH.c===c&&SH.cv){ SH.box=box; box.append(SH.cv); if(SH.v&&SH.v.obj.length){ box.classList.add('sh-on'); if(SH.only&&!SH.arms) for(const [n,L] of SH.parts) if(['Weapons','Missile Bays','Bomb Bay'].includes(n)&&!SH.on[n]){ SH.on[n]=true; L.forEach(i=>SH.v.move(i,1)); } SH.arms=SH.only; if(SH.wear){ SH.tag=o.tag; shDress(SH.v).catch(()=>{}); }else{ SH.v.guns(guns||{}).catch(()=>{}); if(o.tag&&o.tag!==SH.tag) shTag(o.tag); } SH.v.wake(); }else if(o.tag) SH.tag=o.tag; shBar(); return; }
   shEnd(); const run=SH.run; SH.box=box; SH.c=c; let i; try{ i=await shInfo(c); }catch(e){ return; } if(run!==SH.run||!i.ship) return;
   if(i.hand) i.paints.forEach(p=>{ SH.info[p[0]]=i; }); SH.tag=o.tag||i.look; shBar(); if(SH.only?!shSlow():shWants()&&!i.game&&!SH.wait) shStart(true);
 }

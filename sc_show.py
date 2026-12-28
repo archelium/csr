@@ -62,6 +62,9 @@ class Store(sc_assets.Store):
         cls = str(cls or "").lower()
         key = self._hand.get(cls)
         n = self.find("hand", key)
+        if n is None and (g := self.find("gun", cls)) is not None:      # a ship gun has a model of its own for every look
+            return {"ship": cls, "hand": "gun", "look": cls, "paints": [], "rest": {},
+                    "size": self.m["blobs"][g][2], "here": os.path.isfile(self.path(g))}
         return None if n is None else {"ship": key, "hand": 1, "look": cls, "paints": self.m["hand"][key], "rest": {},
                                        "size": self.m["blobs"][n][2], "here": os.path.isfile(self.path(n))}
 

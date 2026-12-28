@@ -222,7 +222,11 @@ class Page(unittest.TestCase):
 
     def test_moving_parts(self):
         clips = [{"kind": k} for k in ("gear", "door", "wings", "gear", "ladder", "other")]
-        self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1, 4], False]])
+        self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1], False], ["Ladders", [4], False]])
+        named = [{"kind": k, "label": n, "off": o} for k, n, o in (("door", "rear_ramp", 0), ("door", "door_left", 0), ("weapon", "missile_bay", 0), ("weapon", "bombdoorleft", 0), ("weapon", "gun_nose_left", 0),
+                                                                      ("door", "elevator_door", 1), ("ladder", "ladder_lift", 0), ("turret", "turret", 0), ("other", "computer", 0), ("other", "step_left", 0))]
+        self.assertEqual(node("return shParts(" + json.dumps(named) + ",{}).map(p=>p.slice(0,2))"),
+                         [["Ramps", [0]], ["Elevators", [6]], ["Doors", [1]], ["Bomb Bay", [3]], ["Missile Bays", [2]], ["Weapons", [4]], ["Turrets", [7]], ["Steps", [9]]])
         self.assertEqual(node("return shParts(undefined,{})"), [])
 
     def test_the_loadout_page_shows_the_guns(self):
