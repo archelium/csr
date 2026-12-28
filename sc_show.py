@@ -23,7 +23,10 @@ import sc_assets
 
 FILE = "sc_show.json"
 LAMPS = "sc_lamps.json"
-FIRE = "sc_fire.json"          # what guns and turrets need to shoot: {"guns": {class: ...}, "ships": {ship: {joint: ...}}}, see arm() in sc_csr_show_gl.py
+DATA = {"fire": "sc_fire.json", "gear": "sc_gear.json", "missiles": "sc_missiles.json"}
+# sc_gear.json: places for weapons on armor and for attachments on weapons, stances of the arms
+# sc_fire.json: what guns and turrets need to shoot: {"guns": {class: ...}, "ships": {ship: {joint: ...}}}, see arm() in sc_csr_show_gl.py
+# sc_missiles.json: where missiles and racks hang and how a missile flies, see hang()
 KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "armor": "application/octet-stream", "tex": "image/webp"}
 _STORE = None
 
@@ -176,8 +179,8 @@ def answer(path, running=lambda: False, on=lambda: True):
     if kind == "info":
         s = (_STORE.hand(key) or _STORE.armor(key) or _STORE.ship(key)) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
-    if kind == "fire":
-        return 200, _text(FIRE), "application/json", None
+    if kind in DATA:
+        return 200, _text(DATA[kind]), "application/json", None
     if kind == "wear":
         return 200, json.dumps(_STORE.wear(str(key or "").split(",")) if _STORE else {}), "application/json", None
     if kind in KINDS and _STORE:

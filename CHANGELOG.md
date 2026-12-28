@@ -150,6 +150,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Moving Parts:** Ramps, turrets, elevators, missile bays and more on 3D ships.
 - **Firing Guns:** Fire button for the guns of 3D ships, with turrets that follow the mouse.
 - **Ship Guns, Missiles and Components:** 3D view in the Catalog.
+- **Firing Guns:** A Fire button for 3D ships and ship guns, with turrets that follow the mouse.
+- **Launching Missiles:** Missiles and bombs on their racks, and a Launch button on 3D ships.
+- **Gear Loadouts:** A 3D figure with your armor, weapons and attachments, and share codes.
+- **Weapon Attachments:** Optics, barrels and underbarrels to choose in the 3D view.
 
 ### New in Kestrel
 - **Plans of Stations and Facilities:** The same plans under SITE, by area and level. Without your live position for now.

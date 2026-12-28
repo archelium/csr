@@ -177,6 +177,8 @@ function itTable(){
     R.slice(0,400).map(r=>`<tr data-item="${attrEsc(r.c)}" tabindex="0"><td class="p">${itSlot(r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${mixed?`<td><small>${word[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}<td><small>${esc(r.m)}</small></td>${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`).join('')+'</tbody></table>'; box.scrollTop=0;
 }
 const itBox=(t,L)=>secBox(t,'',`<div class="it-f">${L.map(([k,v,u])=>`<span>${k}</span><b>${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`);
+// what can be put on a weapon: {own, list: [[slot, name, [[class, name]]]]}, null when nothing can
+function itFit(D,x,cls){ const L=[['o','Optic'],['b','Barrel'],['u','Underbarrel']].filter(([k])=>(x.fit||{})[k]).map(([k,n])=>{ const [lo,hi,ammo]=x.fit[k], own=((D.with||{})[cls]||{})[k]; return [k,n,D.list.filter(r=>r.x.k==='attachment'&&(r.c===own||r.x.at===k&&!r.x.own&&lo<=r.x.s&&r.x.s<=hi&&(!ammo||(r.x.ammo||'').includes(ammo)))).flatMap(r=>[[r.c,r.n],...r.sk]).sort((a,b)=>a[1].localeCompare(b[1]))]; }).filter(q=>q[2].length); return L.length?{own:(D.with||{})[cls]||{},list:L}:null; }
 const itRow=(r,sub,v,bar,on)=>`<button type="button" class="it-r ${on?'s-sel':''}" data-item="${attrEsc(r.c)}" ${on?'aria-current="true"':''}>${itSlot(r)}<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(r.n)}</span>${sub?`<small>${sub}</small>`:''}${bar||''}</span><span class="v">${v||''}</span></button>`;
 function itPage(r,cls){
   const D=IT.d, x=r.x, ship=r.k==='ship', back=IT.back&&IT.back!=='items'&&SECTIONS[IT.back]?[IT.back,SECTIONS[IT.back].title]:['items','Catalog'], F=ship?itShipFacts(x,D.spec):itFacts(x), one=r.sk.find(s=>s[0]===cls), name=one?one[1]:r.n;
@@ -194,7 +196,7 @@ function itPage(r,cls){
   }
   $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(itSub(r))}</small></h1></div><div class="rt">${ship&&x.load.length?`<button type="button" class="s-btn p" data-lonew="${attrEsc(r.c)}">Build Loadout</button>`:''}<a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:960})}</div></div><div>${right}</div></div></div>`;
   if(ship) shPlace($('.it-pic'),r.c,r.n,shGuns(x.load));
-  else if(x.k!=='armor') shPlace($('.it-pic'),cls,r.n,{},{tag:cls,skins:[[r.c,r.n],...r.sk],change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }});
+  else if(x.k!=='armor') shPlace($('.it-pic'),cls,r.n,{},{tag:cls,fit:itFit(D,x,cls),skins:[[r.c,r.n],...r.sk],change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }});
   else{ D.sets=D.sets||itSets(D.list); shPlace($('.it-pic'),r.c,r.n,{},{tag:cls,skins:[[r.c,r.n],...r.sk],whole:x.slot==='undersuit',wear:solo=>solo?[cls]:itWear(D.sets,x.slot,cls,name),change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }}); }
   const on=$('.it-r.s-sel'); if(on) on.closest('.s-bd').scrollTop=on.offsetTop-on.closest('.s-bd').offsetTop-90;
 }
