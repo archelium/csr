@@ -1,9 +1,12 @@
 """The Loadouts page: its own rules, run in Node on the real specs."""
+import html.parser
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -218,6 +221,81 @@ class Hangar(unittest.TestCase):
         got = node("""const g=D.of['behr_lasercannon_s5'][0], E={...D,specs:[...D.specs,{...D.specs[g],dmg:{e:700}}]}; E.spec=c=>c==='behr_lasercannon_s5'?E.specs[E.specs.length-1]:D.spec(c);
           const L=ship('orig_m80',{'hardpoint_weapon_frontleft/hardpoint_class_2':{c:'behr_lasercannon_s5'}}); return [loNews(loVersion(D,D,L),c=>c),loNews(loVersion(D,E,L),c=>c).map(r=>[r[0],r[1],r[3]])];""")
         self.assertEqual(got, [[], [["behr_lasercannon_s5", "Damage", "700"]]])
+
+
+EVIL = '<img src=x onerror=alert(1)>" onfocus=evil() x="\'><b>'
+PAGE = r"""
+const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
+globalThis.document={addEventListener(){},querySelectorAll:()=>[],querySelector:El,createElement:()=>El('new'+Math.random()),activeElement:null,hidden:false}; globalThis.addEventListener=()=>{}; globalThis.location={protocol:'http:'}; globalThis.localStorage={getItem:()=>null,setItem(){}}; globalThis.CSS={escape:s=>s};
+const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, fetch=()=>new Promise(()=>{});
+"""
+
+
+class Handlers(html.parser.HTMLParser):
+    """Every on... attribute in a piece of HTML."""
+
+    def __init__(self):
+        super().__init__()
+        self.on = set()
+
+    def handle_starttag(self, tag, attrs):
+        self.on |= {v for k, v in attrs if k.startswith("on")}
+
+
+def page(js):
+    """The page's own functions on a stand-in for the browser: what they write into it."""
+    import sc_csr_show
+    import sc_csr_steel
+    with open(os.path.join(ROOT, "sc_stats.py"), encoding="utf-8") as fh:
+        src = fh.read()
+    pick = [re.search(r"^function esc\(s\).*$", src, re.M)[0], re.search(r"^const attrEsc=.*$", src, re.M)[0]]
+    st = sc_csr_steel.STEEL_JS
+    pick += [re.search(p, st, re.M | re.S)[0] for p in (r"^const SIL=\{.*?\};$", r"^const PIC_V=.*?^function slotHtml", r"^const secBox=.*?$", r"^const findBox=.*?$", r"^const headBox=.*?$")]
+    pick[3] = pick[3].rsplit("function slotHtml", 1)[0]
+    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_items.script() + sc_csr_show.script() + sc_csr_loadouts.script()
+    run = code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
+    with tempfile.TemporaryDirectory() as d:
+        p = os.path.join(d, "p.js")
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(run)
+        r = subprocess.run([NODE, p], input=P, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode:
+        raise AssertionError(r.stderr[-1500:])
+    return json.loads(r.stdout)
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Markup(unittest.TestCase):
+    """A name, a part, a paint, a version from somebody else's code stay text everywhere."""
+    BAD = "{id:'evil0001',name:EVIL,kind:'ship',of:'orig_m80',game:'5.0-'+EVIL,changed:1,look:{paint:EVIL},items:{'hardpoint_weapon_frontleft/hardpoint_class_2':{c:EVIL},hardpoint_missile_rack_left:{c:EVIL}}}"
+
+    def clean(self, js):
+        for i, h in enumerate(page("const B=" + self.BAD + ", P={base:'orig_m80',look:'Default',paints:[['Default',''],[EVIL,EVIL]],pics:[]}; HG.paints.orig_m80=P; LO.list=[B,{...B,id:'evil0002',name:'Other '+EVIL,items:{},look:{}}]; LO.cur=B;" + js)):
+            self.assertGreater(len(h), 200, i)
+            self.assertIn("&lt;img src=x", h, i)
+            self.assertNotIn("<img src=x", h, i)
+            seen = Handlers()
+            seen.feed(h)
+            self.assertLessEqual(seen.on, {"picOk(this)", "this.remove()", "hgMore()"}, i)
+
+    def test_head_and_tags(self):
+        self.clean("LO.view='one'; loPage(); return [html()];")
+
+    def test_every_open_slot_and_the_paints(self):
+        self.clean("LO.view='one'; const R=[]; for(const p of ['hardpoint_weapon_frontleft/hardpoint_class_2','hardpoint_missile_rack_left','paint']){ HG.pick=p; loPage(); R.push(html()); } return R;")
+
+    def test_list_and_compare(self):
+        self.clean("loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")
+
+    def test_code_window(self):
+        self.clean("return [hgFacts(B,[[EVIL,EVIL]])];")
+        self.clean("return [hgFacts({...B,kind:'person',of:''},[])+' '.repeat(200)];")
+
+    def test_other_version(self):
+        self.clean("HG.alt=itRead(JSON.parse(JSON.stringify(RAW))); HG.v='ptu'; IT.d.other='5-'+EVIL; HG.alt.version='5-'+EVIL; LO.view='one'; loPage(); return [html()];")
+
+    def test_gear(self):
+        self.clean("LO.cur={...B,kind:'person',of:'',items:{core:{c:EVIL}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const a=html(); loList(); return [a,html()];")
 
 
 if __name__ == "__main__":

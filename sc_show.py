@@ -29,9 +29,10 @@ class Store(sc_assets.Store):
         return have.get(key)
 
     def paints(self, cls):
-        """{base, look, paints} of a ship, also with 3D switched off. None when nothing is known."""
+        """{base, look, paints, pics: the paints with a picture} of a ship, also with 3D switched off. None when nothing is known."""
         s = self.ship(cls)
-        return s and {"base": s["ship"], "look": s["look"], "paints": s["paints"]}
+        have = self.m.get("items", {}).get("paint-480") or {}
+        return s and {"base": s["ship"], "look": s["look"], "paints": s["paints"], "pics": [t for t, _ in s["paints"] if f"{s['ship']}~{t}".lower() in have]}
 
     def picture(self, key, size):
         """The picture of "ship~tag", None when there is none."""
