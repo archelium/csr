@@ -32,7 +32,7 @@ const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg', el=(n,a,h
 const S={d:null,lib:null,B:[],floor:null,auto:true,follow:true,site:false,you:null,seen:null,cam:{x:0,y:0,w:300},want:null,hold:0};
 const cv=document.createElement('canvas').getContext('2d'), P2=new Map(), inPath=(p,x,y)=>{if(!p)return false;let q=P2.get(p);if(!q)P2.set(p,q=new Path2D(p));return cv.isPointInPath(q,x,y,'evenodd')};
 /* a reading comes every two seconds. Old: the ring grows. Lost: the marker is gone and the plan with it */
-const GRID_FAR=20000,GRID_MOVE=2000,GRID_STEPS=[1,5,10,50,100,500,1000,5000];
+const GRID_UP=32,GRID_FAR=20000,GRID_MOVE=2000,GRID_STEPS=[1,5,10,50,100,500,1000,5000];
 const STALE=8,LOST=60,FLOOR_UP=.5,FLOOR_KEEP=.7;
 /* planet km -> plan */
 function planAt(x,y,z){
@@ -113,7 +113,7 @@ function tick(now){
   const y=S.you,age=S.seen==null?null:now-S.seen,g=$('#plY');if(!g||!S.d)return null;
   if(y){const q=Math.min(1,(now-y.t0)/y.dt);y.x=y.fx+(y.tx-y.fx)*q;y.y=y.fy+(y.ty-y.fy)*q}
   const lost=!y||age>LOST;g.style.display=lost?'none':'';if(!lost){g.setAttribute('transform',`translate(${y.x} ${y.y})`);g.classList.toggle('old',age>STALE);g.classList.toggle('off',!!S.floor&&!(y.inside&&y.b===S.floor.b&&(y.floor==null||y.floor===S.floor.i)));const L=S.look&&now-S.look.t<LOST&&S.d.north!=null?S.look.h-S.d.north+90:null,A=$('#plY .ya');A.style.display=L==null?'none':'';if(L!=null){S.la=S.la==null?L:S.la+(((L-S.la)%360+540)%360-180)*.15;A.setAttribute('transform',`rotate(${S.la})`)}$('#plY .hal').setAttribute('r',age>STALE?Math.min(20,(age-2)*2):0)}
-  if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),w=S.site?null:y.inside?46:S.d.grid?90:near?130:300;if(w){const a=asp();cam({x:y.x,y:y.y,w:Math.max(w,w*a*.75)})}}
+  if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),w=S.site?null:y.inside?46:near?130:300;/* on the grid S.fit says how wide, and you stand a little over the middle: the keys are below */if(S.d.grid){const f=S.fit||90;cam({x:y.x,y:y.y+GRID_UP*f/Math.max(1,$('#plV').clientWidth),w:f})}else if(w){const a=asp();cam({x:y.x,y:y.y,w:Math.max(w,w*a*.75)})}}
   const W=S.want,c=S.cam;if(W){const q=.09;c.x+=(W.x-c.x)*q;c.y+=(W.y-c.y)*q;c.w*=Math.pow(W.w/c.w,q);view()}
   return{age,lost,you:lost?null:y,near:lost?[]:nearest(y)};
 }
@@ -135,7 +135,7 @@ function worldAt(px,py,h){const d=S.d,[ox,oy,oz,w,a,b,c]=d.at,r=-d.p[2]*Math.PI/
 const toScreen=(px,py)=>{const[v,m]=drawn();return{cx:(px-S.cam.x)*S.k*m+v.left+v.width/2,cy:(py-S.cam.y)*S.k*m+v.top+v.height/2}};
 const zoom=f=>{S.follow=false;const c=S.want||S.cam;cam({...c,w:Math.max(14,Math.min(S.d&&S.d.grid?20000:2200,c.w/f))})};
 const pan=(dx,dy)=>{const m=drawn()[1];S.follow=false;S.cam.x-=dx/m/S.k;S.cam.y-=dy/m/S.k;S.want={...S.cam};view()};
-const API={gridAt,GRID_MOVE,src:n=>api(`/api/pic?kind=slice&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
+const API={gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=slice&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
 })();
 window.K7PLAN=K7PLAN;
 /* LP.at: the site the PC named. view: null follows (the plan shows when it can), else what you chose until you leave the site */
@@ -161,7 +161,7 @@ function planKeys(){const S=K7PLAN.S,f=S.floor,b=f?f.b:S.you&&S.you.b,s=[LP.at.i
 /* back to you, on your floor at once */
 function planAuto(){const S=K7PLAN.S,y=S.you;S.auto=S.follow=true;S.site=false;if(y&&(!y.inside||y.floor!=null))K7PLAN.setFloor(y.inside?{b:y.b,i:y.floor}:null)}
 function planFrame(){if(!LP.on)return;requestAnimationFrame(planFrame);const v=$('#plV');if(!v||!v.clientWidth)return;const S=K7PLAN.S,r=K7PLAN.tick(plNow());if(!r)return;planKeys();const y=r.you,f=S.floor,a=r.age,by=S.auto?'':', picked by hand';
- const h=(LP.d.grid?`<b>NO PLAN HERE</b><span>${esc(LP.d.body)}</span>`:S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
+ const h=(LP.d.grid?`<b>GRID</b><span>${esc(LP.d.body)}</span>`:S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
  $('#plF0').classList.toggle('on',S.follow);
  const n=r.near.map(q=>`<div class="nr"><svg viewBox="-15 -15 30 30"><g transform="rotate(${Math.round(q.a/5)*5+90})"><path d="M0-13L9 9L0 4L-9 9z" fill="${PL_C[q.k]}"/></g></svg><div><b>${q.n}</b><small>${q.up?`${Math.abs(q.up)} floor${Math.abs(q.up)>1?'s':''} ${q.up>0?'up':'down'}`:y.inside&&y.floor!=null&&q.k!=='t'?'This floor':PL_DIR[Math.round((((q.a+(LP.d.north||90))%360+360)%360)/45)%8]}</small></div><em>${Math.round(q.d)}<u>m</u></em></div>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n}}
 document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-plf]');if(!t.closest('.navmapp'))return;const S=K7PLAN.S;
