@@ -27,6 +27,7 @@ PAGES_CSS = r"""
 .s-hero .nm{font-size:3rem;font-weight:var(--w-strong);line-height:1.05;margin-top:-.6rem}
 .s-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem}
 .s-trk{display:grid;grid-template-columns:6.9rem minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.6rem .8rem .6rem .6rem;white-space:nowrap;border:0;text-align:left;font:inherit;color:inherit}
+.s-page .s-btn.s-tgl,.s-ov .s-btn.s-tgl{width:6.4rem;gap:.45rem;padding:0}.s-tgl svg{width:.7rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;flex:none}.s-page .s-btn.s-tgl.on,.s-ov .s-btn.s-tgl.on{color:var(--accent-hi);border-color:var(--accent-hi)}.s-tgl.on svg{fill:currentColor}
 button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-slot{height:4.5rem}.s-trk b{font-size:1.1rem;display:block}.s-trk>div{min-width:0}.s-trk .s-coin{width:3rem}
 .s-mis{flex:1 1 auto;min-height:14.6rem}
 .s-route.t{grid-template-columns:minmax(0,1fr)}.s-route.t .s-stops{grid-template-columns:repeat(4,minmax(0,1fr))}.s-misg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;flex:1 1 14.6rem;min-height:14.6rem}.s-misg>*{min-height:0;min-width:0}.s-gat .s-bd{min-height:0;display:flex;flex-direction:column}.s-gatl{overflow:hidden auto;flex:1;min-height:0;margin:-.3rem -.6rem;padding:0 .6rem}
@@ -182,7 +183,8 @@ function bpState(r,p){
   if(r[5]) return ['s-ok','Yours From the Start']; if(!p) return ['','No Known Source'];
   return isOff(p[0])?['',OFF_NOW]:p[1]?['',`Opens at ${esc(gateOf(p)[1])}`]:['s-ok','Open Now'];
 }
-const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s" data-track="${esc(k)}" aria-pressed="${on}">${on?'Tracked':'Track'}</button>`; };
+const PIN_SVG='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1h8v12L6 9.6 2 13z"/></svg>';       // a bookmark, filled while tracked
+const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s s-tgl ${on?'on':''}" data-track="${esc(k)}">${PIN_SVG}${on?'Untrack':'Track'}</button>`; };
 // blueprints that contracts open to you give, one of each group first
 function bpOpenNow(n){
   const by={}, path=planOf().path, out=[]; bpAll().forEach(r=>{ const p=path[r[0]]; if(p&&!p[1]&&!isOff(p[0])&&!bpHas(r)&&!bpPins().includes(r[0])){ const g=bpGroup(r[3])[0]; (by[g]=by[g]||[]).push([r,p]); } });
@@ -459,7 +461,7 @@ function secShip(){
   const facts=[...(s.size?[['Length',s.size[0].toFixed(1)+' m'],['Width',s.size[1].toFixed(1)+' m'],['Height',s.size[2].toFixed(1)+' m']]:[]),['First Flown',s.p0?esc(pLabel(s.p0)):dayLong(s.first)],['Last Flown',dayLong(s.last)]];
   const fl=s.flights.map(([at,sec,a,b])=>{ const x=spot(a), y=spot(b); return `<div class="s-row s-fl"><span class="s-m">${dayShort(at)}</span>${x[1]}<span class="s-cutoff">${x[0]}</span><span class="s-m">\u2192</span>${y[1]}<span class="s-cutoff">${y[0]}</span><span>${sec==null?'':sec<60?'<1 min':fmt(Math.round(sec/60))+' min'}</span></div>`; }).join('');
   const ls=lost.map((x,i)=>`<div class="s-row s-ls">${red(i+1)}<span class="s-m">${dayLong(x[0])}</span><span class="${x[4]?'s-cutoff':'s-m'}">${x[4]?esc(x[4][0])+(x[4][1]&&x[4][1]!==x[4][0]?', '+esc(x[4][1]):''):'Unknown'}</span><span>${p2Cause(x[2])}</span></div>`).reverse().join('');
-  $('#content').innerHTML=`<div class="s-page"><div class="s-plate s-one"><div style="display:flex;flex-direction:column">${goLink('ships','\u2039 Ships','s-m')}<div class="nm ${s.n.length>14?'long':''}">${esc(s.n)}</div><span class="s-m">${esc(s.man)}</span><div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
+  $('#content').innerHTML=`<div class="s-page"><div class="s-plate s-one"><div style="display:flex;flex-direction:column">${goLink('ships','\u2039 Ships','s-m')}<div class="nm ${s.n.length>14?'long':''}">${esc(s.n)}</div><span class="s-m">${esc(s.man)}</span>${SECTIONS.items&&s.c?`<button type="button" class="s-btn s" style="align-self:start;margin-top:.5rem" data-item="${attrEsc(s.c)}">Specs</button>`:''}<div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
     `<div class="s-k3">${kp.map(([v,t,k])=>`<div><b>${v}</b>${t}<i>${k}</i></div>`).join('')}</div></div><div class="pic">${picHtml('ship',s.c,{s:1600,now:1})}${s.size?`<div class="s-dim">${s.size[0].toFixed(1)} m</div>`:''}</div>`+
     `<div style="display:flex;flex-direction:column;gap:.8rem"><div class="s-facts">${facts.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`+
     (L.length>1?`<div style="margin-top:auto"><span class="s-m" style="font-size:.88rem">Other Ships</span><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.4rem">${L.filter(x=>x!==s).slice(0,2).map(x=>`<button type="button" class="s-tile" data-ship="${attrEsc(x.n)}" title="${attrEsc(x.n)}">${slotHtml('ship',x.c,{st:'height:4.4rem'})}<span style="text-align:left">${esc(x.n)} <span class="s-m">${hrs(x.h)} h</span></span></button>`).join('')}</div></div>`:'')+'</div></div>'+

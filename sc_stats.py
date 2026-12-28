@@ -54,6 +54,7 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_items
 import sc_csr_lean
 import sc_csr_load
 import sc_csr_mine
@@ -63,6 +64,7 @@ import sc_csr_places
 import sc_csr_hold
 import sc_csr_bp
 import sc_csr_spots
+import sc_csr_weather
 import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
@@ -1456,6 +1458,9 @@ def live_payload(live, sv=None, sp=None):
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
                 srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
+                see = _SHARD_READER.facing
+                if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
+                    srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
     except Exception:
         data["log"] = None
     data["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()} if _SHARD_READER else {}
@@ -4330,6 +4335,19 @@ def _missions_payload():
     return {"version": MIS.version, "n": len(rows), "rows": rows, "factions": MIS.factions}
 
 
+def spec_ships():
+    """{class: (name, maker)} for the Catalog's ships."""
+    out = {}
+    for cls in sc_csr_items.SPECS.d["ships"]:
+        name, maker = (SHIPS.display(cls) or ("", ""))[:2] if SHIPS.ok else ("", "")
+        game = SHIPS.game.get(cls) or {}
+        if name == cls.replace("_", " "):        # no record: the class in plain words is no name
+            name = ""
+        if name or game.get("name"):
+            out[cls] = (name or game["name"], maker or game.get("man") or "")
+    return out
+
+
 def _bp_catalog_payload():
     """The whole crafting catalogue for the page, classified the same way owned rows
     are: [key, name, class, category, kind, default?, unlocking missions] — plus the
@@ -4357,7 +4375,8 @@ def _bp_catalog_payload():
             elif ITEMS.maker(c):                 # 5.0 items the wiki lacks: the game names the maker
                 meta[r[0]] = ["", "", ITEMS.maker(c)]
     return {"version": BPS.version, "n": len(rows), "rows": rows,
-            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "recipes": _RECIPES.payload()}
+            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "recipes": _RECIPES.payload(),
+            "nospec": [r[0] for r in rows if not sc_csr_items.SPECS.of(r[2])]}
 
 
 def _pretty_shop(name, cats=None):
@@ -7302,8 +7321,20 @@ SCAN_POOL_MIN = 24     # fewer logs to read than this parse in-process: a pool t
 
 
 def _scan_workers():
-    """Half the logical CPUs, 2 to 8. Leaves room for the game if it's running."""
-    return max(2, min(8, (os.cpu_count() or 2) // 2))
+    """A quarter of the logical CPUs, 2 to 4, and 2 while the game runs. More saves little: 8 took 41 s, 3 took 45."""
+    return 2 if _sc_process_running() else max(2, min(4, (os.cpu_count() or 2) // 4))
+
+
+def _scan_worker_start():
+    """In a scan worker: everything else on the PC goes first."""
+    import ctypes
+    try:
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x40)        # IDLE_PRIORITY_CLASS
+    except (AttributeError, OSError):
+        pass
+    _end_with_parent()
 
 
 def _end_with_parent():
@@ -7341,7 +7372,7 @@ def _parse_logs(paths, on_done):
         import concurrent.futures as cf
         import pickle
         try:
-            with cf.ProcessPoolExecutor(max_workers=_scan_workers(), initializer=_end_with_parent) as ex:
+            with cf.ProcessPoolExecutor(max_workers=_scan_workers(), initializer=_scan_worker_start) as ex:
                 futs = {ex.submit(scan_log, p): p for p in paths}
                 for f in cf.as_completed(futs):
                     out[futs[f]] = f.result()
@@ -8216,8 +8247,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_lean.LEAN_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9224,7 +9255,7 @@ const SECTIONS = {
   blueprints:{title:'Blueprints', fn:secBlueprints},
   reputation:{title:'Reputation', fn:secReputation},
   // a saved copy of the page has no CSR behind it to ask for the places
-  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}}),
+  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}, items:{title:'Catalog', fn:secItems}}),
   ships:{title:'Ships', fn:secShips},
   ship:{title:'Ship', fn:secShip},
   flight:{title:'Flight & Travel', fn:secFlight},
@@ -11020,6 +11051,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/places":
                 self._send(*sc_csr_placedata.places_answer(self.headers.get("If-None-Match")))
+            elif p == "/api/specs":
+                self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match")))
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
             elif p in sc_live_files.SOURCES:

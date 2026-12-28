@@ -140,6 +140,16 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in CSR
+- **Catalog:** Technical specs of every ship, gun, part, weapon and piece of armor.
+- **Temperature on Nyx I:** Now, the next hours, and the day's low and high for every place.
+
+### Improved
+- The Track button switches to Untrack and shows its state.
+- Reading the logs uses fewer processor cores and runs at low priority.
+
 ## [2.0.0-beta.32] — 2026-12-28
 
 ### New in CSR
