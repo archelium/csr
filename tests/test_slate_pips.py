@@ -32,11 +32,11 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(max(v for v in vals if isinstance(v, int)), sc_keys.STEP_MAX)
         self.assertEqual(self.js("PIP_G"), list(sc_keys.GROUPS))
 
-    def test_weapons_column_from_the_ships_own_data(self):
-        """a Golem OX with its two repeaters had no WEAPONS column, a player's picture of 2026-12-28"""
+    def test_no_weapons_column_without_fitted_guns(self):
+        """a Golem OX names its two repeaters in the stream, with the guns taken off it names none (2026-12-28)"""
         line = next(x for x in P.PIPS_JS.split("\n") if x.startswith("const ppGroups="))
-        got = self.js("(()=>{let MODEL,C;const CAPS=()=>C;%s;return [[[],2],[[1],0],[[],0],[null,2]].map(([w,n])=>{MODEL={weapons:w};C={pilotGunList:Array(n).fill(1),sys:{shield:[1]}};return ppGroups().length})})()" % line)
-        self.assertEqual(got, [3, 3, 2, 3])
+        got = self.js("(()=>{let MODEL;const CAPS=()=>({pilotGunList:[1,1],sys:{shield:[1]}});%s;return [[1,1],[],null].map(w=>{MODEL={weapons:w};return ppGroups()})})()" % line)
+        self.assertEqual(got, [["weapons", "engine", "shields"], ["engine", "shields"], ["engine", "shields"]])
 
     def test_steps_from_the_reset(self):
         """no pip count: ships have other columns, a Centaurus 4, 6 and 8 blocks with the reset at 1, 2 and 1"""
