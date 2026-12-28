@@ -140,7 +140,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [2.0.0-beta.32] — 2026-12-29
+## [2.0.0-beta.32] — 2026-12-28
 
 ### New in CSR
 - **New Look:** Slimmer pages and a new typeface. Larger windows show more.
