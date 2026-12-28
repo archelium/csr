@@ -163,6 +163,57 @@ class SpreadTests(unittest.TestCase):
         self.assertEqual(self.spread(marks, None, {"m2": [0, 41]})["m2"], [0, 41])
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class FightTests(unittest.TestCase):
+    def js(self, expr):
+        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + f"process.stdout.write(JSON.stringify({expr}))", capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        return json.loads(r.stdout)
+
+    def draw(self, v, w=306, h=265, hits=(), state=""):
+        return self.js(f"fightSvg({{v:{json.dumps(v)},state:{json.dumps(state)},L:{json.dumps(list(hits))},now:100000,W:{w},H:{h},ship:z=>'<ship/>'}})")
+
+    HITS = [{"k": "L", "d": 34, "t": 98000}, {"k": "R", "d": 18.4, "t": 91000}, {"k": "H", "d": 4, "t": 86000}, {"k": "F", "d": 9, "t": 20000}, {"k": "B", "d": 7, "t": 10000}]
+
+    def test_only_in_space_combat(self):
+        on = {"space": True, "foot": False, "travel": False, "plan": False, "big": False, "combat": True}
+        self.assertTrue(self.js(f"fightOn({json.dumps(on)})"))
+        for k in on:                                    # near a planet, on foot, in a jump, at a site, large, and when it is over
+            self.assertFalse(self.js(f"fightOn({json.dumps(dict(on, **{k: not on[k]}))})"), k)
+
+    def test_four_sides_with_their_colors(self):
+        svg = self.draw({"F": 91, "R": 46, "B": 100, "L": 12}, hits=self.HITS)
+        self.assertEqual(re.findall(r'stroke="var\(--(\w+)\)"', svg), ["bl", "am", "bl", "rd"])
+        for t in ("91%", "46%", "100%", "12%", "Left", "\u221234%", "2 s", "Hull"):
+            self.assertIn(f">{t}<", svg)
+
+    def test_one_shield_is_one_ring(self):
+        svg = self.draw({"S": 46})
+        self.assertEqual(svg.count("<path"), 0)
+        self.assertEqual(svg.count("<circle"), 2)
+        self.assertIn(">46%<", svg)
+        self.assertIn(">None<", svg)
+
+    def test_off_and_none_show_no_number(self):
+        for state in ("OFF", "NONE"):
+            for v in ({"S": 0}, {"F": 0, "R": 0, "B": 0, "L": 0}):
+                svg = self.draw(v, state=state)
+                self.assertIn(f">{state}<", svg)
+                self.assertNotIn("%", svg)
+
+    def test_a_side_that_was_not_sent_is_a_dash(self):
+        self.assertIn(">\u2014<", self.draw({"F": 91, "R": None, "B": 100, "L": 12}))
+
+    def test_everything_stays_inside_at_every_size(self):
+        """numbers at their widest, 100% on both sides. A letter is at most .62 of its height wide in this font"""
+        for w, h in ((306, 265), (306, 210), (290, 180), (232, 420), (240, 300), (360, 208), (480, 330)):
+            svg = self.draw({"F": 100, "R": 100, "B": 100, "L": 100}, w, h, [dict(q, d=100) for q in self.HITS])
+            for x, y, z, a, t in re.findall(r'<text x="([-\d.]+)" y="([-\d.]+)" font-size="(\d+)"[^>]*text-anchor="(\w+)">([^<]*)<', svg):
+                x, y, z, n = float(x), float(y), int(z), len(t) * int(z) * .62
+                x0 = x - (n if a == "end" else n / 2 if a == "middle" else 0)
+                self.assertTrue(x0 >= -1 and x0 + n <= w + 1 and y - z * .75 >= 0 and y <= h, (w, h, t, x0, x0 + n, y))
+
+
 class PageTests(unittest.TestCase):
     def test_one_map_that_moves(self):
         main = sc_live_files.built()["/live/main.js"][1]

@@ -18,7 +18,9 @@ PLAN = sc_sites.live(SITE)
 T0 = time.time()
 UP = 39.7                                   # metres of the fourth floor
 FOOT = ("in", "out", "open", "many", "down", "dead")
-NAMES = ("in", "out", "open", "many", "down", "dead", "over", "landed", "high", "orbit", "space", "jump", "combat", "missile", "master")
+NAMES = ("in", "out", "open", "many", "down", "dead", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master")
+HITS = {"fight": 5, "fight1": 3}              # how often the answer has to change until its hits are there
+_N = {}
 
 
 def world(px, py, h):
@@ -59,6 +61,20 @@ def _snapshot(k):
         if k in ("down", "dead"):
             a["vitals"]["health"].pop("current")
         return f
+    if k in HITS:
+        """space combat, a ship with four shield sides and one with a single shield. Every answer is a little worse than the one before"""
+        n = _N[k] = min(_N.get(k, -1) + 1, HITS[k])
+        f = _frame("corsair_decoupled" if k == "fight" else "ghost_space", "People's Service Station Lambda")
+        v = f["vehicle"]["state"]
+        i = v["flight"]["instruments"]
+        i.update(atmospheric_density=0.0, speed=214.0, g_meter={"current": 4.8, "max": 7.1})
+        for x in ("radar_altitude", "altitude", "sea_level_altitude"):
+            i.pop(x, None)
+        faces = [[1, 1, 1, 1], [1, 1, 1, .66], [1, .82, 1, .66], [1, .46, 1, .33], [.91, .46, 1, .12], [.91, .46, 1, .12]][n] if k == "fight" else [[1.0], [.8], [.46], [.46]][n]
+        v["shields"] = {"faces": faces, "level": sum(faces) / len(faces)}
+        v["health"] = .96 if n == HITS[k] else 1.0
+        v["annunciators"].update(hit="MAJOR_ON", shld="MINOR_ON")
+        return f
     if k in ("space", "jump"):
         f = _frame("galaxy_qt", "People's Service Station Lambda")
         i = f["vehicle"]["state"]["flight"]["instruments"]
@@ -96,11 +112,14 @@ def _member(n, name, at, hp, note=None):
 
 def state(k):
     t = time.time()
+    if _N.get("last") != k:
+        _N.clear()
+        _N["last"] = k
     objectives = [{"text": "Eliminate the Commander", "state": "active", "optional": False}, {"text": "Recover the Data Drive From the Server Room", "state": "active", "optional": True}]
     log = {"contracts": [{"name": "Clear Out Liberated Stronghold Illyana", "status": "active", "objective": None, "t": T0 - 900, "mid": "11111111-1111-4111-8111-111111111111", "objectives": objectives}],
            "place": None, "jurisdiction": "Shattered Blade", "armistice": False}
     server = {"shard": "pub_euw1b_5000000_001", "t": T0 - 3000, "region": "euw1b"}
-    ground = k not in ("space", "jump")
+    ground = k not in ("space", "jump", "fight", "fight1")
     if ground:
         me = {"in": (45, 45, UP), "many": (45, 45, UP), "down": (45, 45, UP), "dead": (45, 45, UP), "landed": (-150, -70, 3), "high": (-30, 70, 14200), "orbit": (-30, 70, 150000), "open": (2600, 900, 2)}.get(k, (-88, -34, 1.7) if k == "out" else (-30, 70, 184))
         server["ground"] = dict(_at(world(*me)), t=t, age=.4, err=.0001)

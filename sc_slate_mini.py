@@ -48,7 +48,39 @@ function stopMarks(stops, keep) {
 }
 /* a planet from far above shows whole, low it shows what is around you. Between the two heights nothing changes */
 function wholeBody(was, alt) { return alt == null ? was : alt > 120000 ? true : alt < 80000 ? false : was; }
-if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, miniHand, miniRects, stopMarks, wholeBody};
+/* space combat: the small map shows shield sides and hits. Near a planet, at a site, in a jump and large the map stays.
+   s: {space, foot, travel, plan, big, combat: COMBAT VIEW is on or something just hit or locked you} */
+const fightOn = s => !!s.combat && !!s.space && !s.foot && !s.travel && !s.plan && !s.big;
+/* the panel as SVG. o: {v: {F, R, B, L} or {S} in %, state: '' or 'OFF' or 'NONE', L: [{k, d, t}] newest first, now, W, H, ship: size -> SVG}.
+   The hits stand beside the ring, on a narrow map under it. As many as there is room for */
+const FIGHT_N = {F: 'Front', R: 'Right', B: 'Rear', L: 'Left', S: 'Shield', H: 'Hull'};
+function fightSvg(o) {
+  const {v, W, H} = o, T = (x, y, t, z, c, a, w) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${z}" font-weight="${w || 700}" fill="var(--${c})" text-anchor="${a || 'middle'}">${t}</text>`;
+  const col = 78, under = W - col < 206 && H > 250, side = under ? W : W - col, room = 26, RW = under ? 118 : 0;
+  const r = Math.max(18, Math.min(62, (side - 118) / 2, (H - RW - 66) / 2)), cx = side / 2, cy = under ? r + 36 : H / 2;
+  const c = p => p == null ? 'lb' : p <= 15 ? 'rd' : p <= 50 ? 'am' : 'bl', at = d => [cx + Math.sin(d * Math.PI / 180) * r, cy - Math.cos(d * Math.PI / 180) * r].map(q => q.toFixed(1)).join(' ');
+  const pc = p => p == null ? '\u2014' : Math.round(p) + '%', tc = p => c(p) === 'bl' ? 'tx' : c(p);
+  const four = !('S' in v), val = o.state ? null : four ? null : v.S;
+  let h = '';
+  if (four && !o.state) {
+    for (const [k, a] of [['F', 0], ['R', 90], ['B', 180], ['L', 270]]) h += `<path d="M${at(a - 38)}A${r} ${r} 0 0 1 ${at(a + 38)}" fill="none" stroke="var(--${c(v[k])})" stroke-width="9" stroke-linecap="round"${v[k] != null && v[k] < 1 ? ' stroke-dasharray="1 13"' : ''}/>`;
+    h += T(cx, cy - r - 14, pc(v.F), 19, tc(v.F)) + T(cx, cy + r + 27, pc(v.B), 19, tc(v.B)) + T(cx + r + 9, cy + 7, pc(v.R), 19, tc(v.R), 'start') + T(cx - r - 9, cy + 7, pc(v.L), 19, tc(v.L), 'end');
+  } else {
+    const n = 2 * Math.PI * r;
+    h += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#262c33" stroke-width="9"/>` + (val > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--${c(val)})" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(n * Math.min(100, val) / 100).toFixed(1)} ${n.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>` : '') + T(cx, cy + r + 27, o.state || pc(val), 19, o.state ? 'lb' : tc(val));
+  }
+  h += `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)})">${o.ship(Math.round(r * 1.1))}</g>`;
+  const x = under ? 14 : W - col + 2, y0 = under ? cy + r + 58 : Math.max(24, H / 2 - 92), rows = Math.max(0, Math.floor((H - y0 - 8) / (under ? room : 44))), L = o.L.slice(0, Math.min(4, rows));
+  const ago = t => { const s = Math.max(0, Math.floor((o.now - t) / 1000)); return s < 60 ? s + ' s' : Math.floor(s / 60) + ' min'; };
+  h += T(x, y0, 'HITS', 12, 'lb', 'start', 600) + (L.length ? '' : T(x, y0 + 24, 'None', 14, 'lb', 'start', 600));
+  L.forEach((q, i) => {
+    const k = q.k === 'H' ? 'rd' : 'tx', d = '\u2212' + Math.round(q.d) + '%', y = y0 + (under ? 24 + i * room : 24 + i * 44);
+    h += under ? T(x, y, FIGHT_N[q.k], 14, k, 'start', 600) + T(W * .62, y, d, 14, k, 'end') + T(W - 12, y, ago(q.t), 12, 'lb', 'end', 600)
+      : T(x, y, FIGHT_N[q.k], 14, k, 'start', 600) + T(x, y + 18, d, 14, k, 'start') + T(W - 8, y + 18, ago(q.t), 12, 'lb', 'end', 600);
+  });
+  return h;
+}
+if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, miniHand, miniRects, stopMarks, wholeBody, fightOn, fightSvg};
 """
 
 # in MAIN's shadow root. kd: MAIN has the map, kb: it is large
@@ -60,6 +92,7 @@ MINI_CSS = r"""
 #mm .ag{display:none;height:36px;padding:0 11px;align-items:center;gap:8px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);flex:none}#mm .ag i{width:11px;height:4px;border-radius:2px;background:#050607;box-shadow:inset 0 1px 1px #000,0 1px 0 #ffffff22}#mm .ag.on i{background:#f4f8fc;box-shadow:0 0 6px 1px #dbe7f2a0}
 .kb #mm header{height:46px;cursor:default;padding-right:calc(var(--rc) + 24px)}.kb #mm header b{font-size:18px}.kb #mm .ag{display:flex}.kb #mm header .xp{display:none}
 #mm .bd{flex:1;min-height:0;position:relative;margin:0 5px 5px}.kb #mm .bd{margin-right:calc(var(--rc) + 19px)}
+#fgt{display:none;position:absolute;inset:0;width:100%;height:100%;border-radius:4px;background:#0d1013;font-family:var(--ff);font-variant-numeric:tabular-nums}.fgt #fgt{display:block}.fgt slot[name=nmap]{display:none}
 /* what stands at the right edge of the large picture, ship or map */
 .kd #ovr{display:block;z-index:6;pointer-events:none}#ovr>*{pointer-events:auto}.kd #ovr{--rc:228px}.kd.insp:not(.kb) #ovr{--rc:288px}
 #ovr #cvb{top:13px;width:var(--rc)}.kb #ovr #cvb{top:5px}.br #ovr #cvb{top:97px}
@@ -111,7 +144,7 @@ const MB={on:false,kind:null,m:miniNew((()=>{try{return localStorage.getItem('k7
 const mbDiv=(id,h)=>{const e=document.createElement('div');e.id=id;if(h)e.innerHTML=h;return e},mbBox=(e,r)=>{st(e,'left',r[0]+'px');st(e,'top',r[1]+'px');st(e,'width',Math.max(0,r[2])+'px');st(e,'height',Math.max(0,r[3])+'px')};
 const mbCalm=matchMedia('(prefers-reduced-motion:reduce)');
 const mmE=document.createElement('section'),ovrE=mbDiv('ovr','<div id="nls"><div id="mc"></div><div id="ml"></div><slot name="nside"></slot></div><button id="nmo" type="button" data-a="nmore" aria-label="More"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>'),phS=mbDiv('phS'),scP=mbDiv('scP'),DOCK=['nmap','nside'].map(n=>{const e=document.createElement('div');e.slot=n;e.className='navdock';return e});
-mmE.id='mm';mmE.innerHTML=`<header><b></b><span></span><button class="ag" data-a="mapauto"><i></i>AUTO GROW</button><svg class="ic xp" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></header><div class="bd"><slot name="nmap"></slot></div>`;
+mmE.id='mm';mmE.innerHTML=`<header><b></b><span></span><button class="ag" data-a="mapauto"><i></i>AUTO GROW</button><svg class="ic xp" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></header><div class="bd"><slot name="nmap"></slot><svg id="fgt" role="img" aria-label="Shields and hits"></svg></div>`;
 Q('#mn').append(scP,mmE,ovrE);
 const NAVM=document.querySelector('#page-nav .navmapp'),NAVL=document.querySelector('#page-nav .navside'),NAVG=NAVM&&NAVM.parentNode;
 /* the map is on screen: on its own page or in MAIN */
@@ -171,7 +204,10 @@ function mbStep(){{const o=Q('#sqo');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.appen
  /* high over a planet: all of it, unless you chose */if(mapMode==='surf'&&!MAPF.manual&&!S.foot&&!window.PLON){const w=wholeBody(SFV==='globe',(MODEL.flight||{}).alt);if(w!==(SFV==='globe')){SFV=w?'globe':'near';SFU=null;drawMap()}}
  RTC.toggle('flk',!!window.PLON&&document.querySelectorAll('#plK>*').length>3);{const e=Q('#nls'),more=mbBig()&&e.scrollHeight-e.clientHeight-e.scrollTop>6;if(MB.more!==more){MB.more=more;RTC.toggle('nmo',more)}}
  DOCK[0].classList.toggle('ord',RTC.contains('ord'));mbHead()}
-function mbHead(){const h=mmE.querySelector('header');let b,s,old='';if(window.PLON){const f=K7PLAN.S.floor,y=K7PLAN.S.you,up=K7SHIP.title();b=up||(LP.d.grid?'GRID':K7PLAN.S.auto&&y&&y.inside&&y.floor==null?'BETWEEN FLOORS':f?PL_FL[f.b.F[f.i].n][0]:K7PLAN.S.auto?'OUTSIDE':'WHOLE SITE');s=f&&!up?plB(f.b):LP.d.grid?LP.d.body:LP.d.name;const a=K7PLAN.S.seen==null?0:plNow()-K7PLAN.S.seen;if(a>8){s=Math.round(a)+' s old';old='a'}}
+/* the small map in space combat */
+function mbFight(){const q=MODEL.flight.quantum||{},on=!!MB.kind&&fightOn({space:S.view==='space',foot:onFoot(),travel:q.state==='traveling',plan:window.PLON,big:mbBig(),combat:MODEL.live&&!!MODEL.ship&&(CV.on||mbDanger())});if(MB.fight!==on){MB.fight=on;RTC.toggle('fgt',on);L4=0}if(!on)return;
+ const e=Q('#fgt'),W=e.clientWidth,H=e.clientHeight;if(W<120||H<120)return;put(e,fightSvg({v:shieldVals(),state:NOSH()?'NONE':S.off?'OFF':'',L:HITT?HITT.list:[],now:Date.now(),W,H,ship:z=>K7SHIP.mark({head:0,own:true,size:z})}))}
+function mbHead(){mbFight();const h=mmE.querySelector('header');let b,s,old='';if(MB.fight){b='SHIELDS AND HITS';s=''}else if(window.PLON){const f=K7PLAN.S.floor,y=K7PLAN.S.you,up=K7SHIP.title();b=up||(LP.d.grid?'GRID':K7PLAN.S.auto&&y&&y.inside&&y.floor==null?'BETWEEN FLOORS':f?PL_FL[f.b.F[f.i].n][0]:K7PLAN.S.auto?'OUTSIDE':'WHOLE SITE');s=f&&!up?plB(f.b):LP.d.grid?LP.d.body:LP.d.name;const a=K7PLAN.S.seen==null?0:plNow()-K7PLAN.S.seen;if(a>8){s=Math.round(a)+' s old';old='a'}}
  else if((MODEL.flight.quantum||{}).state==='traveling'&&!S.foot){b='QUANTUM JUMP';s=shortN(MODEL.flight.quantum.dest||QTD||'')}else if(mapMode==='surf'){b=String(surfBody(mapView)||'').toUpperCase();s=placeNow()||''}else if(mapMode==='loc'){b='LOCAL';s=anchorFor(mapView)||''}else{b=SYSN[mapView]+' SYSTEM';s=placeNow()||''}
  put(h.children[0],esc(b));put(h.children[1],esc(s));h.children[1].className=old;cls(h.querySelector('.ag'),'on',MB.m.auto)}
 /* ---- what NAV and the 3D maps have beside the map: services, places, your spots, the card with its way there ---- */

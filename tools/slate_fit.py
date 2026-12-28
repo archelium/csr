@@ -135,6 +135,9 @@ def main():
                     wait(lambda: ev(READY))
                     put(k)
                 fresh = k in ("down", "dead", "master")
+                for _ in range(slate_states.HITS.get(k, 0)):
+                    time.sleep(.7)
+                    put(k)
                 time.sleep(1.6)
                 if not ev("KMAIN.mini.on"):
                     look(k, size, "page")
