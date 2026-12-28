@@ -234,6 +234,7 @@ def main():
                 data["names"] = sc_stats._slate_gun_names(data.get("snapshot"), data["log"]["loadout"].values())
                 data["gear"] = sc_stats._slate_gear(data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))
+                data["paid"] = sc_stats._PAID.step(moment() if step else time.time(), (((data.get("snapshot") or {}).get("actor") or {}).get("state") or {}).get("uec_balance"), data["log"].get("contracts"))
                 data["seatShip"] = sc_stats._slate_seat_ship(data.get("snapshot"), data["log"].get("channels"))
                 data["afk"] = afk
                 data["pips"] = pips.state(data.get("snapshot"))

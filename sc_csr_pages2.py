@@ -231,7 +231,7 @@ function secMissions(v){
       p2Kp([[h.scu,'SCU Delivered'],[h.runs,'Contracts'],[h.runs?Math.round(h.scu/h.runs):0,'SCU per Contract'],[h.max,'Biggest, SCU'],[h.lost,'Not Delivered, SCU']],'sm g'),'flex:none')+
       secBox('By Commodity','SCU',p2Bars((h.com||[]).map(([n,x])=>p2ItemRow(n,x,null,{href:null})),{w:'11rem'}),'flex:1')+secBox('By Destination','SCU',p2Bars((h.dest||[]).map(([n,x])=>({n,v:x,p:p2Place(n),href:/\bSystem$/.test(n)?null:wikiURL(n)})),{w:'11rem'}),'flex:1')
     :secBox('Cargo Hauling','',p2Empty('Cargo Shows After the First Hauling Contract'),'flex:1');
-  p2Page('missions','Missions',`${lead}<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.68fr) minmax(0,1fr)"><div class="s-col">${contracts}${types}</div><div class="s-col">${cargo}</div></div>`);
+  p2Page('missions','Missions',[['all','Accepted',()=>`${lead}<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.68fr) minmax(0,1fr)"><div class="s-col">${contracts}${types}</div><div class="s-col">${cargo}</div></div>`],['paid','Paid',()=>payPage(v)]]);
 }
 
 // ==== combat ====

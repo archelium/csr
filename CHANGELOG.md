@@ -142,9 +142,16 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Added
+- **What your contracts paid.** **Missions > Paid** shows aUEC per run, time and aUEC per hour for each contract, the last ones paid and
+  several done at once. From your balance in the telemetry, since November 2026. Under three runs a contract isn't ranked.
+- **aUEC next to rep** on Reputation and What's Next.
+- **CONTRACT PAID** on Kestrel. A card with the aUEC, the rep and the time, for 30 seconds.
+
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
+- All logs are read once more after the update.
 
 ## [2.0.0-beta.31] — 2026-12-28
 

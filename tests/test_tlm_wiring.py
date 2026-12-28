@@ -408,7 +408,7 @@ class RouteTests(unittest.TestCase):
         self.assertEqual(body.pop("surface")["grids"], {})
         self.assertEqual(sorted(body.pop("pips")), ["last", "on", "preset", "presets"])
         self.assertEqual(body, {"state": "live", "x": None, "names": {}, "turns": {}, "log": {"place": None}, "route": None,
-                                "afk": None, "app": sc_stats.CSR_VERSION, "gear": {}, "lastShip": None, "bodyTemp": None, "seatShip": None, "off": None})
+                                "afk": None, "app": sc_stats.CSR_VERSION, "gear": {}, "lastShip": None, "bodyTemp": None, "seatShip": None, "paid": None, "off": None})
         self.assertGreater(state["seen"], time.time() - 5)
         state["seen"] = 0.0
         body = sc_stats.tlm_api_get("/api/telemetry/status", lambda: {}, lambda: {"status": 1}, seen)

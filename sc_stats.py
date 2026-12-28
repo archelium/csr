@@ -59,7 +59,9 @@ import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
 import sc_csr_pages2
+import sc_csr_pay
 import sc_csr_steel
+import sc_pay
 import sc_plan
 import sc_qr
 import sc_keys
@@ -88,7 +90,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 32
+PARSER_VERSION = 34
 
 
 # --------------------------------------------------------------------------- #
@@ -1306,9 +1308,20 @@ def live_payload(live, sv=None):
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
+    data["paid"] = _PAID.step(time.time(), (((data.get("snapshot") or {}).get("actor") or {}).get("state") or {}).get("uec_balance"), (data["log"] or {}).get("contracts"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
+
+
+_PAID = sc_pay.Live()
+
+
+def _pay_name(title, cls):
+    """(name, giver, row of the mission list) of a paid contract."""
+    i = _mis_match(cls) if cls and MIS.ok else None
+    row = MIS.rows[i] if i is not None else None
+    return (row and sc_plan.title_of(row)) or title or "Unknown Contract", (row and row[2]) or "", i
 
 
 def _slate_mission_info(title):
@@ -4799,6 +4812,7 @@ def scan_log(path):
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
     accepts = sc_plan.AcceptLog()      # contracts you accepted yourself, and the shared ones
+    pay_log = sc_pay.EndLog()           # when contracts were open and ended, for what they paid
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
@@ -4834,6 +4848,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_pay.MARKS):
+                    pay_log.feed(line, p)
                 if any(k in line for k in sc_plan.ACCEPT_MARKS):
                     accepts.feed(line, p)
                 if "Loading screen for " in line or (load_t.login_at is None and "<LoginCompleted>" in line):
@@ -5499,7 +5515,7 @@ def scan_log(path):
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
         "places": places_seen, "surface": surface, "shiplog": shiplog,
-        "accepts": accepts.result(first, _sec), "air": air, "ship_kills": ship_kills, "inv": inv,
+        "accepts": accepts.result(first, _sec), "pay": pay_log.result(first, _sec) if patch_key(patch) >= sc_pay.SINCE else {}, "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
         "haul_com": dict(haul_com), "haul_dest": dict(haul_dest),
@@ -5616,6 +5632,7 @@ def blank_patch():
         "inv": [],
         # telemetry recordings matched to these sessions (sc_tlm_stats career accumulator)
         "tlm": sc_tlm_stats.new_acc(),
+        "pay": [],                      # what contracts paid, see sc_pay
     }
 
 
@@ -5638,6 +5655,7 @@ def fold(agg, s):
         _KNOWN_HANDLES.add(s["handle"].lower().strip())
     agg["sessions"] += 1
     sc_tlm_stats.fold_tlm(agg["tlm"], s.get("_tlm"), s.get("start"))
+    agg["pay"].extend(s.get("_pay") or ())
     agg["seconds"] += s["dur"]
     agg["longest"] = max(agg["longest"], s["dur"])
     if s.get("srv") is not None:
@@ -6651,6 +6669,7 @@ def finalize(agg):
     soft_sum = _episode_summary(agg["softs"], agg["soft_sessions"], agg)
     return {
         "tlm": sc_tlm_stats.finalize_tlm(agg["tlm"], agg["sessions"]),
+        "pay": sc_pay.view(agg["pay"], _pay_name),
         "boots": boot_sum,
         "soft": soft_sum,
         "servers": _server_summary(agg),
@@ -6921,6 +6940,7 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
     """Aggregate one account's sessions into {career, patches, eras, profile, csr...}."""
     per_patch = defaultdict(blank_patch)
     career = blank_patch()
+    sessions = sc_pay.join(sessions)
     for s in sessions:
         fold(per_patch[s["patch"] or UNKNOWN_PATCH], s)
         fold(career, s)
@@ -6942,7 +6962,7 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
         "career": career_f, "patches": patches, "order": order, "months": months,
         "patch_playtime": [[k, patches[k]["hours"]] for k in order],
         "eras": eras,
-        "csr": {**sc_csr_data.account(sys.modules[__name__], sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
+        "csr": {**sc_csr_data.account(sys.modules[__name__], sessions, channel, handle), "pay": {k["n"].lower(): [k["pay"], k["ph"] if k["ok"] else None, k["c"]] for k in reversed(career_f["pay"]["kinds"])} if career_f["pay"] else {}, "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
         "profile": prof,
         "orgs": orgs,
     }
@@ -7523,7 +7543,7 @@ class ImportTooLarge(ValueError):
 
 _TOO_LARGE = "Import stopped. A recording in the zip is too large."
 _WIN_RESERVED = re.compile(r"^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$", re.I)
-_TLM_ENTRY_KEYS = ("file", "channel", "started", "ended", "build", "groups", "v", "sum", "empty", "flights")
+_TLM_ENTRY_KEYS = ("file", "channel", "started", "ended", "build", "groups", "v", "sum", "empty", "flights", "rises")
 _TLM_GROUP_NAMES = frozenset([g for g, _ in sc_telemetry.GROUPS] + ["other", "force_feedback"])
 TLM_MEMBER_MAX = 256 * 1024 ** 2
 TLM_TOTAL_MAX = 8 * 1024 ** 3
@@ -7598,6 +7618,9 @@ def _clean_entry(e):
                 return None
         elif k == "flights":
             if not _flights_ok(v):
+                continue
+        elif k == "rises":
+            if not (isinstance(v, list) and len(v) <= 2000 and all(isinstance(r, list) and len(r) == 2 and all(_finite(x) for x in r) for r in v)):
                 continue
         out[k] = v
     return out
@@ -7913,8 +7936,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)

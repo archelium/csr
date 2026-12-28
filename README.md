@@ -200,7 +200,7 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
   (containers looted, items transferred, corpse loots)
 - **Legacy Combat** — real PvP/PvE kills & K/D from patches 4.1–4.3 (PU vs Arena
   Commander toggle) — the only builds that still logged combat client-side
-- **Missions** — outcomes, completion rate, mission types, contracts by name (4.5+), and cargo hauling: SCU delivered by commodity and destination
+- **Missions** — outcomes, completion rate, mission types, contracts by name (4.5+), and cargo hauling: SCU delivered by commodity and destination. **Paid** shows what each contract paid, per run and per hour (needs telemetry)
 - **Economy** — **real aUEC spent**, top items bought, what you buy, cargo & commodities
 - **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; its own menu of pages: armour as sets (which one is a piece from complete), ship weapons as S1–S6 ladders, components as a type × size grid, every blueprint as a card, search and pins. Click any blueprint for the missions that drop it, the faction standing they need, and the reputation floor your completed contracts put you at
 - **Activity** — playtime by month, where your hours go (starting up, loading screens,

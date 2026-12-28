@@ -519,7 +519,7 @@ class LogState:
             if m:
                 hit = next((c for c in reversed(s["contracts"]) if c.get("mid") == m.group(1)), None)
                 if hit and hit["status"] == "active":
-                    hit["status"] = END_KIND.get(m.group(2).strip().lower(), "ended")
+                    hit["status"], hit["end"] = END_KIND.get(m.group(2).strip().lower(), "ended"), t
                     if hit["status"] in ("complete", "failed"):
                         self._event("done" if hit["status"] == "complete" else "failed", hit["name"], t)
                     if hit["status"] == "complete":       # 5.0 sends no Objective Complete for the last step
@@ -768,6 +768,7 @@ class LogState:
             if hit and status != "active":
                 if hit["status"] != status:
                     self._event("done" if status == "complete" else "failed", name, t)
+                    hit["end"] = t
                 hit["status"] = status
             elif status == "active" and by_mid and by_mid["status"] == "active":
                 pass        # 5.0 re-announces open contracts after a respawn: same mission, keep it
