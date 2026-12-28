@@ -143,6 +143,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **3D Ships:** Interactive 3D models of every ship in the Catalog and in Loadouts, with paints, installed guns, landing gear and doors.
 - **Place Images:** Images of 3,072 places, generated from the game files.
 - **Site Plans:** Top-down plans of 899 sites on Nyx I with turrets, landing pads, keycard doors and enemy spawns.
 - **Floor Plans:** Building interiors on Nyx I with rooms, doors, terminals, safes and elevators.
