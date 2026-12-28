@@ -62,6 +62,8 @@ class Answers(unittest.TestCase):
         self.assertEqual(sc_show.answer("/api/3d?k=hand&c=rifle_01")[:2], (200, b"GUN"))
         self.assertEqual(self.info("aegs_gladius")["ship"], "aegs_gladius")
         self.assertEqual(self.info("rifle_01", on=lambda: False), {})
+        g = next(iter(M["items"]["gun"]))
+        self.assertEqual([self.info(g.upper())[k] for k in ("ship", "hand", "look", "paints")], [g, "gun", g, []])      # a ship gun by itself
         self.assertEqual(sc_show.hand_picture("rifle_01_RED", "480"), b"TX")
         for c, s in (("rifle_01", "480"), ("rifle_01_red", "960"), ("rifle_01_red", "7"), (None, "480")):
             self.assertIsNone(sc_show.hand_picture(c, s))
@@ -86,6 +88,7 @@ class Answers(unittest.TestCase):
         self.assertEqual(call(["c", "h", "b", "gone"], "c", "m"), [["C~m", "c", None], ["H~m", "h", None], ["B~m", "b", ["on c"]]])
         self.assertEqual(call(["c", "h", "b"], "c", "f"), [["C~f", "c", None], ["B~m", "b", ["usual f"]]])      # no female helmet
         self.assertEqual(call(["c", "h"], "h", "f"), [["C~m", "c", None], ["H~m", "h", None]])                  # the page's own piece decides the body
+        self.assertEqual(node(f"return [['c','h'],['c'],['gone']].map(L=>shPieces(L,{json.dumps(m)},'c','m',true).map(p=>p[0]))"), [["C~m", "H~m"], ["C~m", "head~m"], []])
 
     def test_every_listed_skin_has_a_model_and_both_pictures(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
