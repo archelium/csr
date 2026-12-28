@@ -1,4 +1,4 @@
-"""The look away from the Overview (sc_csr_lean.py) and the typeface that is part of the page (sc_font.py)."""
+"""The look of the pages (sc_csr_lean.py) and the typeface that is part of the page (sc_font.py)."""
 import base64
 import os
 import re
@@ -43,18 +43,18 @@ class Look(unittest.TestCase):
             self.assertEqual(len(values), 2, name)
             self.assertNotIn("none", values, name)
 
-    def test_overview_keeps_its_look(self):
-        rules = top_rules(CSS)[0]
-        self.assertEqual([b for s, b in rules if s == ".s-ov"], ["zoom:var(--z,1);height:calc(100vh/var(--z,1))"])
-        # only what is selected there glows like on the other pages
-        self.assertEqual({s for s, _ in rules if s.startswith(".s-ov ")}, {".s-ov .s-seg>.on", ".s-ov .s-seg>select.on"})
-        self.assertIn('class="s-ov"', sc_csr_pages.PAGES_JS)
-        # a rule for a shared part outside .s-page would reach the Overview
-        for sel, _ in rules:
+    def test_overview_is_a_page_like_the_others(self):
+        self.assertIn('class="s-page s-over"', sc_csr_pages.PAGES_JS)
+        page = sc_stats.render_html({})
+        # its own size and its raised tokens are gone
+        for old in (".s-ov{", ".s-ov ", 'class="s-ov"', "lookSize", "--z:", "var(--z", ".s-band"):
+            self.assertNotIn(old, page, old)
+        # one gray for the hours behind the ships, in both themes
+        self.assertEqual(re.findall(r"--num:([^;]+);", CSS), ["#46505a", "#b9c3cc"])
+        # a rule for a shared part outside .s-page would reach the windows
+        for sel, _ in top_rules(CSS)[0]:
             for part in (".s-hd", ".s-sec", ".s-plate", ".s-seg", ".s-coin", ".s-cols", ".s-tile"):
                 self.assertFalse(sel.startswith(part), sel)
-        for sel in (":root,.s-ov{", ':root[data-theme="light"],:root[data-theme="light"] .s-ov{'):
-            self.assertIn(sel, sc_csr_steel.STEEL_CSS)
 
     def test_accent_comes_from_the_tokens(self):
         self.assertIsNone(re.search(r"#b9622f|#dd9468|#77371a", CSS))

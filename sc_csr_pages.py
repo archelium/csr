@@ -4,30 +4,20 @@ Styling and script, on top of sc_csr_steel.py. The data comes from sc_csr_data.p
 
 PAGES_CSS = r"""
 /* ==== overview ==== */
-.s-ov{display:grid;grid-template-rows:minmax(0,1fr) 8.1rem auto;height:100vh;min-height:52rem;background:var(--hall);position:relative}
-.s-ov .top{position:absolute;left:1.9rem;right:1.9rem;top:1.6rem;display:flex;justify-content:space-between;gap:1rem;z-index:2;pointer-events:none}.s-ov .top>*{pointer-events:auto}
-.s-ov .s-who{display:flex;gap:1rem;align-items:center}.s-ov .s-who b,.s-ov .played b{font-size:1.5rem;display:block;line-height:1.3}.s-ov .played{text-align:right;white-space:nowrap}.s-ov .rtop{display:flex;gap:1.4rem;align-items:flex-start}
 .s-av{width:3.7rem;height:3.7rem;border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;color:var(--lb);background:var(--slot);box-shadow:0 0 0 2px var(--cut),0 0 0 3px var(--dm),0 .4rem .7rem rgba(0,0,0,.5)}
 .s-av img{width:100%;height:100%;object-fit:cover}.s-av svg{width:1.6rem;height:1.6rem}
-.s-ov .scene{position:relative;min-height:0}.s-ov .scene>svg{position:absolute;inset:0;width:100%;height:100%}.s-ov .scene [data-ship]{cursor:pointer}.s-ov .scene text{fill:var(--lb)}.s-ov .scene .t{fill:var(--tx);font-weight:var(--w-strong)}
-.s-ov .scene [data-ship]:hover .t{fill:var(--g1)}.s-ov .scene .miss{fill:var(--sil);opacity:.75}.s-ov .scene .got .miss{display:none}
-.s-ov .hours{padding:.2rem 1.9rem .7rem;display:flex}
-.s-band{padding:.85rem 1.9rem 1rem;display:grid;grid-template-columns:minmax(0,1.17fr) minmax(0,1fr);gap:1.05rem;background:var(--band);box-shadow:0 -1px 0 var(--cut),inset 0 1px 0 var(--hi)}
-.s-band .s-hd{height:2rem}.s-band .s-bd{padding:.65rem .8rem .7rem;justify-content:space-between;min-height:12.4rem}
 .s-rings{display:flex;justify-content:space-around;margin:auto 0}
 .s-ring{text-align:center!important;flex:1;min-width:0;white-space:nowrap;font-size:.9rem;font-weight:var(--w-strong)!important;line-height:1.3;border:0;padding:0;border-radius:.3rem;color:var(--tx)}
 .s-ring small{display:block;font-weight:var(--w-text);color:var(--lb);font-size:.8rem;overflow:hidden;text-overflow:ellipsis}.s-ring .s-coin{width:6.6rem;margin:0 auto .3rem}.s-ring:hover .s-coin{filter:brightness(1.18)}
 .s-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
 .s-tile{display:flex;flex-direction:column;min-width:0;border:0;padding:0;color:inherit}.s-tile .s-slot{height:4.5rem;flex:none;align-self:stretch}
 .s-tile>span:last-child{font-size:.82rem;text-align:center;padding-top:.25rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;align-self:stretch}.s-tile:hover .s-slot{outline:1px solid var(--accent-text)}
-.s-next{margin-top:.6rem;display:flex;gap:.9rem;align-items:center;min-height:3.3rem;padding:.4rem .5rem;font-size:1.05rem;border-radius:.35rem;background:var(--raise);box-shadow:inset 0 1px 0 var(--hi),0 0 0 1px var(--cut),0 .3rem .5rem rgba(0,0,0,.35)}
-.s-next .s-slot{width:6.4rem;height:2.5rem;flex:none}.s-next .s-btn{margin-left:auto}.s-next>div{min-width:0}
 /* ==== what's next ==== */
 .s-hero{display:grid;grid-template-columns:21.5rem minmax(0,1fr);gap:1.6rem;padding:.8rem}.s-hero .s-slot{height:10.8rem;background:var(--stage)}
 .s-hero .nm{font-size:3rem;font-weight:var(--w-strong);line-height:1.05;margin-top:-.6rem}
 .s-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem}
 .s-trk{display:grid;grid-template-columns:6.9rem minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.6rem .8rem .6rem .6rem;white-space:nowrap;border:0;text-align:left;font:inherit;color:inherit}
-.s-page .s-btn.s-tgl,.s-ov .s-btn.s-tgl{width:6.4rem;gap:.45rem;padding:0}.s-tgl svg{width:.7rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;flex:none}.s-page .s-btn.s-tgl.on,.s-ov .s-btn.s-tgl.on{color:var(--accent-hi);border-color:var(--accent-hi)}.s-tgl.on svg{fill:currentColor}
+.s-page .s-btn.s-tgl{width:6.4rem;gap:.45rem;padding:0}.s-tgl svg{width:.7rem;height:.82rem;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;flex:none}.s-page .s-btn.s-tgl.on{color:var(--accent-hi);border-color:var(--accent-hi)}.s-tgl.on svg{fill:currentColor}
 button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-slot{height:4.5rem}.s-trk b{font-size:1.1rem;display:block}.s-trk>div{min-width:0}.s-trk .s-coin{width:3rem}
 .s-mis{flex:1 1 auto;min-height:14.6rem}
 .s-route.t{grid-template-columns:minmax(0,1fr)}.s-route.t .s-stops{grid-template-columns:repeat(4,minmax(0,1fr))}.s-misg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;flex:1 1 14.6rem;min-height:14.6rem}.s-misg>*{min-height:0;min-width:0}.s-gat .s-bd{min-height:0;display:flex;flex-direction:column}.s-gatl{overflow:hidden auto;flex:1;min-height:0;margin:-.3rem -.6rem;padding:0 .6rem}
@@ -75,8 +65,7 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 .s-gap{position:relative;height:1.2rem;margin-top:.4rem}.s-gap>div{position:absolute;top:0;bottom:0;border-radius:2px;background:repeating-linear-gradient(115deg,var(--g4) 0 1px,transparent 1px .5rem),var(--wellbg);box-shadow:var(--well);display:grid;place-items:center;overflow:hidden}.s-gap span{background:var(--panel2);padding:0 .8rem;font-size:.84rem;color:var(--lb);white-space:nowrap}
 .s-fl{grid-template-columns:4rem 2.9rem minmax(0,1fr) 1rem 2.9rem minmax(0,1.3fr) auto;gap:.6rem;padding:.22rem 0}.s-fl .s-slot{height:1.8rem}.s-ls{grid-template-columns:1.9rem 7rem minmax(0,1fr) auto;gap:.6rem;padding:.22rem 0;min-height:2.3rem}
 .s-four{height:9.4rem;overflow:auto;display:flex;flex-direction:column}
-@media(max-width:900px){.s-ov{height:auto;min-height:0;grid-template-rows:auto 9rem auto}.s-ov .scene{aspect-ratio:1240/640;margin-top:7rem}.s-ov .rtop{flex-direction:column-reverse;align-items:flex-end;gap:.4rem}.s-ov .hours,.s-band{padding-left:.9rem;padding-right:.9rem}.s-ov .top{left:.9rem;right:.9rem;top:.8rem}
-  .s-band,.s-hero,.s-rep,.s-one{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.s-cards,.s-kinds,.s-two{grid-template-columns:minmax(0,1fr)!important}.s-ships{grid-template-columns:repeat(2,minmax(0,1fr))}.s-one .pic{height:18rem}.s-f4{flex-wrap:wrap;gap:.6rem 0}
+@media(max-width:900px){.s-hero,.s-rep,.s-one{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.s-cards,.s-kinds,.s-two{grid-template-columns:minmax(0,1fr)!important}.s-ships{grid-template-columns:repeat(2,minmax(0,1fr))}.s-one .pic{height:18rem}.s-f4{flex-wrap:wrap;gap:.6rem 0}
   .s-route{grid-template-columns:minmax(0,1fr)}.s-stops,.s-route.t .s-stops{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:.8rem}.s-need{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-need>:nth-child(n+3):not(:nth-child(5)){display:none}.s-facs{grid-template-columns:repeat(3,minmax(0,1fr))}.s-sec{overflow-x:auto}}
 """
 
@@ -235,19 +224,21 @@ function secOverview(v){
   const none=!v.hours, txt=none?'':fmt(Math.max(1,Math.round(v.hours)));
   const top=shipsOf().list.map(s=>[s,shipHours(s)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).slice(0,3), lead=top[0]&&top[0][0];
   const days=csrOf().days, ord=A().patch_playtime||[], w=era?ord.findIndex(x=>inEra(era,x[0])):-1;
-  const cols=none?'<div class="s-empty" style="margin:.8rem 0">Playtime Shows After the First Session</div>'
-    :days&&days.length?colsHtml(days.slice(-14).map(([d,h])=>[dayShort(d),h,1,hrs(h)]),{k:2,h:1.35})
-    :colsHtml(ord.map(([k,h])=>[esc(pShort(k)),h,inScope(k),hrs(h),`data-col="${attrEsc(k)}" title="${attrEsc(pLabel(k))}"`]),{k:2,h:1.3,mk:w>0?`<span class="mk" style="left:${(100*w/ord.length).toFixed(2)}%"><em>Rep Wiped With ${esc(era.slice(6))}</em></span>`:''});
+  const byDay=!!(days&&days.length), cut=!none&&!byDay&&w>0;
+  const cols=none?'<div class="s-empty">Playtime Shows After the First Session</div>'
+    :byDay?colsHtml(days.slice(-14).map(([d,h])=>[dayShort(d),h,1,hrs(h)]),{k:2,h:1.35})
+    :colsHtml(ord.map(([k,h])=>[esc(pShort(k)),h,inScope(k),hrs(h),`data-col="${attrEsc(k)}" title="${attrEsc(pLabel(k))}"`]),{k:2,h:1.3,mk:cut?`<span class="mk" style="left:${(100*w/ord.length).toFixed(2)}%"></span>`:''});
   const m=v.missions||{total:0,rate:0}, uee=p&&/(\d{4})$/.exec(p.enlisted||''), sub=p?[uee?`Enlisted ${+uee[1]+930}`:'',p.org_name?esc(p.org_name):''].filter(Boolean).join(', '):'';
   const fs=Object.keys(planOf().rep).filter(f=>ladder(f).length).sort((a,b)=>repOf(b).done-repOf(a).done||repOf(b).have-repOf(a).have).slice(0,5);
-  const got=((A().career||{}).blueprints||[]).slice(0,4), todo=(r=>r&&[r,planOf().path[r[0]]])(nxLead());
+  const got=((A().career||{}).blueprints||[]).slice(0,4), todo=(r=>r&&[r,planOf().path[r[0]]])(nxLead()), st=todo?bpStatus(todo[0]):[];
   const rings=fs.map(f=>`<button type="button" class="s-ring" data-fac="${attrEsc(f)}">${coinOf(f)}${esc(facShort(f))}<small>${repOn(repOf(f))?esc(repOf(f).now||'Neutral'):'Not Counted'}</small></button>`).join('');
   const tiles=got.map(r=>`<button type="button" class="s-tile" ${r[6]?`data-bp="${attrEsc(r[6])}"`:'data-goto="blueprints"'} title="${attrEsc(r[0])}">${slotHtml('item',r[8],{sil:bpSil(r[1],r[2])})}<span>${esc(r[0])}</span></button>`).join('');
-  $('#content').innerHTML=`<div class="s-ov"><div class="scene"><div class="top"><div class="s-who"><div class="s-av">${p&&p.avatar?`<img src="${p.avatar}" alt="">`:icon('profile')}</div><div><b>${esc(handle)}</b>${goLink('orgs',sub||'Add Your RSI Profile','s-m')}</div></div>`+
-    `<div class="rtop">${none||(A().order||[]).length<2?'':scopeSeg('s')}<div class="played">${none?'':`<b>${txt} ${txt==='1'?'Hour':'Hours'} Played</b>${m.total?goLink('missions',`${m.rate} % of ${fmt(m.total)} Missions Done`,'s-m'):''}`}</div></div></div>${sceneSvg(txt,top,lead)}</div><div class="hours">${cols}</div>`+
-    `<div class="s-band">${secBox('Standing',repWord(fs),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')}`+
-    secBox(got.length>3?'Latest Blueprints':'Your Blueprints',goLink('blueprints',bpTotal()?`${fmt(bpGot())} of ${fmt(bpTotal())}`:fmt((A().career||{}).bp_unique||0)),(tiles?`<div class="s-tiles">${tiles}</div>`:'<div class="s-empty">Contracts Give 1 to 3 per Run</div>')+
-      `<div class="s-next">${todo?bpPicOf(todo[0]):''}<div class="s-cutoff"><span class="s-m">Next:</span> <b>${todo?esc(todo[0][1]):'Pick a Blueprint'}</b>${todo?`<br><span style="font-size:.88rem" class="${bpStatus(todo[0])[0]||'s-m'}">${bpStatus(todo[0])[1]}</span>`:''}</div>${goLink('next','What\u2019s Next','s-btn p')}</div>`)+'</div></div>';
+  $('#content').innerHTML=`<div class="s-page s-over"><div class="s-head"><h1>Overview</h1><div class="rt"><div class="s-who"><div class="s-av">${p&&p.avatar?`<img src="${p.avatar}" alt="">`:icon('profile')}</div><b>${esc(handle)}</b>${goLink('orgs',sub||'Add Your RSI Profile','s-m')}</div>${none||(A().order||[]).length<2?'':scopeSeg('s')}</div></div>`+
+    `<div class="s-overg"><section class="s-sec s-ovh"><div class="s-hd"><h2>${none?'Hours Played':`${txt} ${txt==='1'?'Hour':'Hours'} Played`}</h2>${m.total?goLink('missions',`${m.rate} % of ${fmt(m.total)} Missions Done`,'s-m'):''}</div><div class="s-bd"><div class="scene">${sceneSvg(txt,top,lead)}</div></div></section>`+
+    secBox(byDay?'Hours per Day':'Hours per Patch',cut?`Rep Wiped With ${esc(era.slice(6))}`:'',cols)+
+    secBox('Next Blueprint','',`<div class="nx">${todo?bpPicOf(todo[0]):slotHtml('item','')}<div><b class="s-cutoff">${todo?esc(todo[0][1]):'Pick a Blueprint'}</b><div class="${st[0]||'s-m'}">${st[1]||'&nbsp;'}</div>${goLink('next','What\u2019s Next','s-btn p')}</div></div>`)+
+    secBox('Standing',repWord(fs),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')+
+    secBox(got.length>3?'Latest Blueprints':'Your Blueprints',goLink('blueprints',bpTotal()?`${fmt(bpGot())} of ${fmt(bpTotal())}`:fmt((A().career||{}).bp_unique||0),'s-m'),tiles?`<div class="s-tiles">${tiles}</div>`:'<div class="s-empty">Contracts Give 1 to 3 per Run</div>')+'</div></div>';
   $('#content').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setScope(current===b.dataset.col?defaultScope():b.dataset.col));
 }
 // the hours as a slab with sides and an edge, the most flown ship in front of it and its shadow on the number
@@ -256,9 +247,8 @@ function sceneSvg(txt,top,lead){
   const has=lead&&lead.c&&!PIC_OFF, im=x=>`<image href="${picSrc('ship',lead.c,1600)}" x="270" y="86" width="700" height="470" preserveAspectRatio="xMidYMax meet" ${x}/>`, ell=(x,y,rx,ry)=>`<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="url(#nfl)"/>`;
   let num='';
   if(txt){ const a=me(100), z=100*Math.min(900/a[0],326/a[1]), b=me(z), n=txt.length, cx=n===1?460:n===2?440:620,
-      T=(dx,dy,o)=>`<text x="${(cx-b[0]/2+b[2]+dx).toFixed(1)}" y="${(106+b[1]+dy).toFixed(1)}" font-size="${z.toFixed(1)}" style="font-weight:700;${o}" letter-spacing="${(-z*.02).toFixed(2)}">${txt}</text>`;
-    num=`<clipPath id="nc">${T(0,0,'')}</clipPath><g filter="url(#nb)" opacity=".4">${T(9,14,'fill:#000')}</g>${[...Array(5)].map((_,i)=>T((5-i)*.75,(5-i)*.9,`fill:var(--side${i<1?3:i<4?1:2})`)).join('')}${T(-.6,-1.1,'fill:url(#ned)')}${T(0,0,'fill:url(#nbg)')}`+
-      (has?`<g clip-path="url(#nc)"><g style="filter:brightness(0) blur(11px)" opacity=".5" transform="translate(34 30)">${im('onerror="this.remove()"')}</g></g>`:''); }
+      x=(cx-b[0]/2+b[2]).toFixed(1), y=(106+b[1]).toFixed(1);
+    num=`<text x="${x}" y="${y}" font-size="${z.toFixed(1)}" letter-spacing="${(-z*.02).toFixed(2)}" style="font-weight:700;fill:var(--num)">${txt}</text>`; }
   const sil=(x,y,k)=>`<path class="miss" transform="translate(${x} ${y}) scale(${k})" d="${SIL.ship}"/>`, load='onload="this.parentNode.classList.add(\'got\')" onerror="this.remove()"';
   const small=([s,h],x)=>`<g data-ship="${attrEsc(s.n)}" tabindex="0" role="link" aria-label="${attrEsc(s.n)}"><rect x="${x-6}" y="440" width="196" height="150" fill="transparent"/>${ell(x+92,546,92,9)}<g>${sil(x+52,462,.8)}${s.c&&!PIC_OFF?`<image href="${picSrc('ship',s.c)}" x="${x}" y="456" width="184" height="88" preserveAspectRatio="xMidYMax meet" ${load}/>`:''}</g>`+
     `<text class="t" x="${x}" y="578" font-size="15">${esc(s.n.length>17?s.n.slice(0,16)+'\u2026':s.n)}</text><text x="${x+184}" y="578" text-anchor="end" font-size="15">${hrs(h)} h</text></g>`;
@@ -267,10 +257,9 @@ function sceneSvg(txt,top,lead){
       (lead.size?`<path d="M330 566v12M910 566v12M330 572H572M668 572H910" style="stroke:var(--dm)" fill="none"/><text x="620" y="577" text-anchor="middle" font-size="14">${lead.size[0].toFixed(1)} m</text>`:'')+
       `<text class="t" x="620" y="607" text-anchor="middle" font-size="24">${esc(lead.n)} <tspan font-size="17" style="fill:var(--lb);font-weight:var(--w-text)">${hrs(top[0][1])} h, ${shipsOf().list.length>1?'Most Flown':'Your First Ship'}</tspan></text></g>`;
   const stops=a=>a.map(([o,q])=>`<stop offset="${o}" ${q}/>`).join('');
-  return `<svg viewBox="0 0 1240 616" preserveAspectRatio="xMidYMax meet" font-family="Hanken Grotesk, Arial"><defs><linearGradient id="nbg" gradientUnits="userSpaceOnUse" x1="0" y1="106" x2="60" y2="440">${stops([[0,'style="stop-color:var(--num1)"'],[.45,'style="stop-color:var(--num2)"'],[1,'style="stop-color:var(--num3)"']])}</linearGradient>`+
-    `<linearGradient id="ned" gradientUnits="userSpaceOnUse" x1="0" y1="106" x2="0" y2="432">${stops([[0,'stop-color="#fff"'],[.6,'stop-color="#c3ced9"'],[1,'stop-color="#7d8893"']])}</linearGradient><filter id="nb" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="14"/></filter>`+
-    `<radialGradient id="nfl">${stops([[0,'stop-opacity=".8"'],[.6,'stop-opacity=".3"'],[1,'stop-opacity="0"']])}</radialGradient><radialGradient id="ndk">${stops([[0,'stop-color="#6b7681" stop-opacity=".42"'],[1,'stop-color="#6b7681" stop-opacity="0"']])}</radialGradient></defs>`+
-    `${num}<ellipse cx="620" cy="548" rx="560" ry="44" fill="url(#ndk)"/>${ell(620,552,300,22)}${mid}${top[1]?small(top[1],30):''}${top[2]?small(top[2],1024):''}</svg>`;
+  return `<svg viewBox="0 0 1240 616" preserveAspectRatio="xMidYMax meet" font-family="Hanken Grotesk, Arial"><defs>`+
+    `<radialGradient id="nfl">${stops([[0,'stop-opacity=".8"'],[.6,'stop-opacity=".3"'],[1,'stop-opacity="0"']])}</radialGradient></defs>`+
+    `${num}${ell(620,552,300,22)}${mid}${top[1]?small(top[1],30):''}${top[2]?small(top[2],1024):''}</svg>`;
 }
 
 // ==== materials: what a blueprint needs, what is left to gather for the tracked ones. The same rules as sc_recipes.py ====
