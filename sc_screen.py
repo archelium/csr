@@ -788,7 +788,7 @@ class Reader:
         old, foot = self.sure, self.fast is not None and self.fast <= FOOT_KMS
         if not turned or not old or old["id"] != shard or old["body"] != body or not 0 <= t - old["t"] < (FOOT_S if foot else SURE_S):
             return True
-        return math.dist(ground, old["at"]) < (.03 if foot else .3) + (FAST_KMS if self.fast is None else self.fast) * (t - old["t"])
+        return math.dist(ground, old["at"]) < (.03 if foot else .3) + 2 * old.get("err", 0) + (FAST_KMS if self.fast is None else self.fast) * (t - old["t"])
 
     def hurry(self):
         """Keep the fastest you've been since the last sure spot."""
@@ -857,7 +857,7 @@ class Reader:
             if ground:
                 self.ground = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
                 if both and err < COARSE_KM:
-                    self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body}
+                    self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body, "err": err}
                     self.fast = self.pace()
 
     def heard(self, pos, t):
