@@ -192,6 +192,61 @@ class KeeperTests(Case):
         self.assertFalse(k.state()["on"])
 
 
+class GoodbyeTests(Case):
+    """However a squad ends for one member, the others are told: nobody is left standing on their maps"""
+
+    def two(self):
+        a, b = self.csr("Pilot_A"), self.csr("Pilot_B")
+        code = a.do({"do": "create"})["squad"]["code"]
+        self.assertTrue(b.do({"do": "join", "code": code})["ok"])
+        self.assertTrue(self.wait(lambda: a.state()["members"] and b.state()["members"]))
+        return a, b
+
+    def gone(self, a, b):
+        self.assertTrue(self.wait(lambda: not a.state()["members"]), "the others weren't told")
+        self.assertTrue(a.state()["on"])
+        self.assertFalse(b.state()["on"])
+
+    def test_left_the_party(self):
+        a, b = self.two()
+        b.box.log["party"] = {"in": True}
+        self.assertTrue(self.wait(lambda: b.party))
+        b.box.log["party"] = {"in": False}
+        self.gone(a, b)
+
+    def test_the_game_stays_closed(self):
+        a, b = self.two()
+        b.box.runs = False
+        self.assertTrue(self.wait(lambda: b.closed))
+        b.box.now += sl.CLOSED_S + 1
+        self.gone(a, b)
+
+    def test_twelve_hours(self):
+        a, b = self.two()
+        b.squad.t0 -= sl.sc_squad.LONGEST_S
+        self.gone(a, b)
+
+    def test_csr_closes(self):
+        a, b = self.two()
+        b.close()
+        self.gone(a, b)
+
+    def test_a_lost_goodbye_is_said_again(self):
+        a, b = self.two()
+        q = b.squad
+        post, lost = q._post, []
+
+        def bad(sealed):
+            if q.stop.is_set() and not lost:
+                lost.append(1)
+                raise ConnectionResetError
+            return post(sealed)
+        q._post = bad
+        b.do({"do": "leave"})
+        self.assertTrue(self.wait(lambda: not a.state()["members"]))
+        self.assertEqual(lost, [1])
+
+
 class SettingsTests(unittest.TestCase):
     def test_the_relay_link(self):
         self.assertEqual(sc_stats.validate_tlm_settings({"relay": f" https://relay.example.com#{KEY} "}), (True, {"relay": f"https://relay.example.com#{KEY}"}))

@@ -74,6 +74,29 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(r, [[[5, "order"]], None, "pull"])
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class GridTests(unittest.TestCase):
+    """the grid is as wide as the squad needs, nobody within 400 m under the keys"""
+    FIT = re.search(r"function sqFit\(.*?\n", N.SQUAD_NAV_JS).group(0)
+
+    def test_everyone_fits_clear_of_the_keys(self):
+        squads = [[], [[15, 30], [-20, 17]], [[0, 150]], [[390, -20]], [[5, -210], [80, 90]], [[3000, 3000], [10, 10]]]
+        for w, h in ((690, 605), (437, 520), (745, 430), (650, 380)):
+            for squad in squads:
+                wide = node("return sqFit(%s,%d,%d,32,0)" % (json.dumps(squad), w, h), self.FIT)
+                k = w / wide
+                self.assertGreaterEqual(wide, 60)
+                for x, y in squad:
+                    if abs(x) <= 400 and abs(y) <= 400:
+                        self.assertLess(abs(x) * k, w / 2 - 40)
+                        self.assertLess(h / 2 - 32 + y * k, h - 74 - 30, (w, h, squad))       # the keys are 62 px high from below
+                        self.assertGreater(h / 2 - 32 + y * k, 30)
+
+    def test_it_does_not_breathe(self):
+        self.assertEqual(node("const a=sqFit([[40,40]],690,605,32,0);return [40,38,42,30].map(d=>sqFit([[d,d]],690,605,32,a)===a).concat([sqFit([[90,90]],690,605,32,a)>a,sqFit([[8,8]],690,605,32,a)<a])", self.FIT),
+                         [True] * 4 + [True, True])
+
+
 class PageTests(unittest.TestCase):
     def test_every_kind_of_marker_and_code_letter_is_known(self):
         kinds = re.search(r"SQ_KIND=\{(.*?)\};", Q.SQUAD_MODEL_JS).group(1)

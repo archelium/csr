@@ -420,12 +420,19 @@ class Squad:
                 self.wake.clear()
                 self.stop.wait(.15)         # two taps in a row make one message
         self.stop.set()
-        try:
-            self._post(self.seal({}, True))         # off the others' lists at once
-        except (OSError, http.client.HTTPException):
-            pass
+        self._bye()
         self._drop()
         self.aes.close()
+
+    def _bye(self):
+        """Off the others' lists at once, however it ended. Without it they keep the last position for minutes."""
+        for wait in (.5, 1.5, 0):
+            try:
+                if self._post(self.seal({}, True))[0] == 200:
+                    return
+            except (OSError, http.client.HTTPException):
+                pass
+            time.sleep(wait)
 
     def leave(self, wait=0):
         self.stop.set()

@@ -124,6 +124,21 @@ class Plan(unittest.TestCase):
         got = self.js("(()=>{const g=K7PLAN.gridAt(-600,600,-500,'X');K7PLAN.load(g,g);const w=K7PLAN.worldAt(0,0,7);K7PLAN.feed({...w,t:1});K7PLAN.tick(1);const p=K7PLAN.pick(410,310);return[p.inside,p.floor,Math.round(p.h),Math.round(K7PLAN.planAt(p.x,p.y,p.z).h)]})()")
         self.assertEqual(got, [False, None, 7, 7])
 
+    def test_a_long_name_goes_on_two_lines(self):
+        part = sc_slate_plan.PLAN_JS
+        fn = part[part.index("function lines(t)"):part.index("/* names keep their size")]
+        names = ["VIP Room", "Long Hallway", "Elevator Security Check", "Elevator Security Check Waiting Room", "Warehouseentrancehallway"]
+        r = subprocess.run([NODE, "-"], input=fn + "process.stdout.write(JSON.stringify(%s.map(lines)))" % json.dumps(names), capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-400:])
+        self.assertEqual(json.loads(r.stdout), [["VIP Room"], ["Long Hallway"], ["Elevator", "Security Check"], ["Elevator Security", "Check Waiting Room"], ["Warehouseentrancehallway"]])
+
+    def test_names_keep_clear_of_the_keys(self):
+        """moving the plan runs it too, not only zooming. A hidden name has no width, it is measured while it shows"""
+        js = sc_slate_plan.PLAN_JS
+        self.assertIn(">.04)names();else clear()}", js)
+        self.assertIn("['#plK','#plZ','#plC','#plS']", js)
+        self.assertIn("if(g._w)return g._w;g.style.display='';", js)
+
 
 if __name__ == "__main__":
     unittest.main()
