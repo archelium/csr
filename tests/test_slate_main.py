@@ -90,9 +90,10 @@ class TabletServerTests(unittest.TestCase):
         return r, b
 
     def test_files_need_the_key(self):
+        site = F.sc_sites.spots()[0][0]
         for p in F.SOURCES:
-            self.assertEqual(self.get(p + "?b=Daymar")[0].status, 403, p)
-            r, b = self.get(p + "?b=Daymar&k=k1")
+            self.assertEqual(self.get(f"{p}?b=Daymar&i={site}")[0].status, 403, p)
+            r, b = self.get(f"{p}?b=Daymar&i={site}&k=k1")
             self.assertEqual(r.status, 200, p)
             self.assertEqual(r.getheader("Content-Encoding"), "gzip")
             self.assertEqual(r.headers.get_all("Cache-Control"), [F.CACHE])

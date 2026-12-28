@@ -67,6 +67,7 @@ import sc_csr_hold
 import sc_csr_bp
 import sc_csr_next
 import sc_csr_site
+import sc_sites
 import sc_csr_spots
 import sc_csr_weather
 import sc_csr_pages2
@@ -1471,6 +1472,9 @@ def live_payload(live, sv=None, sp=None):
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
                 srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
+                at = sc_sites.near(gnd["body"], gnd["x"], gnd["y"], gnd["z"])
+                if at:
+                    srv["site"] = at
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}

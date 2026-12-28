@@ -32,6 +32,8 @@ KIND = {"command": "Command Building", "logistics": "Logistics", "generic": "Sid
         "maintenance": "Maintenance", "guildhall": "Guild Hall", "bridge": "Bridge"}
 _DATA = {}
 _LIB = {}
+#: the only body whose sites are in the file
+BODY = "Nyx I"
 _LOCK = threading.Lock()
 
 
@@ -86,6 +88,47 @@ def buildings(s, floors):
 def has(key):
     """key: the picture of a place, "m12"."""
     return bool(key) and key[1:] in load()["sites"]
+
+
+#: metres around the outermost turret, watchtower or corner of a plan where Kestrel shows it
+AROUND = 200
+_SPOTS = []
+
+
+def spots():
+    """[(number, name, picture, (x, y, z) in metres, reach in metres)] of every site, the number is its row on Nyx I."""
+    if not _SPOTS:
+        import sc_poi_data
+        import sc_poi_made
+        keys, at, d = sc_poi_made.rows(sc_poi_data), 0, load()
+        for body, rows in sc_poi_data.PLACES.items():
+            for i, r in enumerate(rows):
+                k = keys[at + i] if keys else ""
+                s = d["sites"].get(k[1:]) if k and body == BODY else None
+                if s and ",".join(str(round(v)) for v in r[3:6]) in d["north"]:
+                    far = max([math.hypot(*s["p"][:2]) / 2] + [math.hypot(t[1], t[2]) for t in s["t"]] + [math.hypot(w[0], w[1]) for w in s["w"]])
+                    _SPOTS.append((i, r[0], k, tuple(r[3:6]), min(1400, far + AROUND)))
+            at += len(rows)
+    return _SPOTS
+
+
+def near(body, x, y, z):
+    """The site you are at, {"i", "n"}, from a position in km from the planet's middle. None away from all of them."""
+    if body != BODY:
+        return None
+    got = min(((math.dist(p, (x * 1000, y * 1000, z * 1000)) - far, i, n) for i, n, _, p, far in spots()), default=(1, 0, ""))
+    return {"i": got[1], "n": got[2]} if got[0] <= 0 else None
+
+
+def live(i):
+    """What Kestrel draws of a site, with each floor's outline to tell the floors apart. None for an unknown number."""
+    s = next((q for q in spots() if q[0] == i), None)
+    if s is None:
+        return None
+    d = site(s[2], s[3])
+    floors = plans()["floors"]
+    d.update(name=s[1], floors={t: floors[t]["f"] for t in d["floors"]})
+    return {k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in")}
 
 
 def site(key, xyz):
