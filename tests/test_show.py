@@ -238,6 +238,15 @@ class Page(unittest.TestCase):
         """lettering is stored as a blurred field, the letters are its bright core"""
         self.assertEqual(sc_csr_show_gl.SHOW_GL.count("m=clamp(m*.8,.3,.6)"), 1)
 
+    def test_scenes(self):
+        """a scene has its own light and surroundings, the studio stays the default"""
+        gl = sc_csr_show_gl.SHOW_GL
+        self.assertIn("this.sc=SCENES.studio;", gl)
+        self.assertIn("SCENES[k]||SCENES.studio", gl)
+        for key in node("return SH_SCENES.map(s=>s[0])"):
+            self.assertIn(key + ":{n:", gl)
+        self.assertEqual(node("return [shScene('space'),shScene(null),shScene('x')]"), ["space", "studio", "studio"])
+
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""
         gl = sc_csr_show_gl.SHOW_GL
