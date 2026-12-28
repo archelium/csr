@@ -1,10 +1,12 @@
 """Temperature on the Places card: now, the curve over the next hours with day and night, low and high. Nyx I only.
+And what can fall from the sky at a place, from the game's files.
 
 The formula is fitted to CSR's own recordings, December 2026, game 5.0: the climate map at the place, less with height,
 up and down with the sun. At places it had not seen, half of the readings were within 1.2 C and 90 % within 5 C.
 The course of a day is two straight lines, measured to a thousandth of a degree: up from sunrise to 60 degrees past noon, then down.
 On Hurston and microTech it misses by 7 C and more, so no other body is in sc_climate.py.
 Rain and clouds are in no file and no telemetry as something that can be worked out ahead."""
+import json
 import math
 
 import sc_biomes
@@ -14,6 +16,11 @@ FLOOR, LOW = -11.02, -10        # C the formula goes down to, C at the bottom of
 THIN = .167                     # less of it per km up
 MEAN, SWING = 1.106, .222       # of the climate value: the day's middle, up and down from there
 PEAK = 60                       # degrees the sun is past noon when it is hottest. Coldest is at sunrise, -90
+#: what can fall on a planet: its atmosphere record has the rain or snow effect and its cloud settings have the weather map on, both
+#: agree on these seven. Not a forecast. Which of the two falls at a place on Nyx I is not proven. Nothing said about the others
+KINDS = {"Nyx I": "Rain or Snow", "microTech": "Rain or Snow", "Bloom": "Rain or Snow",
+         "Hurston": "Rain", "ArcCorp": "Rain", "Pyro I": "Rain", "Pyro IV": "Rain"}
+SKY_KM = 10                     # a place higher up is in orbit
 SPREAD = 5                      # C, 90 % of the readings are closer
 
 #: where the day stands with the sun h degrees past noon, -1 coldest to 1 hottest. The one copy both pages use
@@ -42,12 +49,16 @@ WEATHER_CSS = r"""
 .s-wx .hd{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;font-size:.93rem;white-space:nowrap}.s-wx .hd span{color:var(--lb);font-size:.86rem}.s-wx .hd span b{color:var(--tx)}
 .s-wx .now{font-size:1.75rem;line-height:1.2;color:var(--accent-hi);font-weight:var(--w-strong)}.s-wx .now small{display:inline;font-size:.86rem;color:var(--lb);font-weight:400;margin-left:.35rem}
 .s-wx svg{display:block;width:100%;height:6.2rem;margin-top:.2rem;font-variant-numeric:tabular-nums}
+/* a low screen: a flatter picture, every row stays in sight */
+@media(max-height:800px) and (min-width:1000px){.s-page .s-pld:has(.s-wx)>.s-slot{aspect-ratio:2.2}}
 """
 
 WEATHER_JS = r"""
 // ==== temperature on the place card ====
 // PLC.w: row -> [the day's middle, up and down from it] in C, only where the formula is proven
 const WX={spread:__SPREAD__,hours:3.2,course:__COURSE__}, wxT=(w,h)=>w[0]+w[1]*WX.course(h), wxN=v=>String(Math.round(v)).replace('-','\u2212'), wxAt=t=>{ const d=new Date(t*1000); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+// what can fall at a place, '' where the files say nothing
+const WXK=__KINDS__, wxKind=i=>{ const b=pBody(i); return b&&WXK[b[0]]&&Math.hypot(...pXyz(i))/1000-b[3]<__SKY__?WXK[b[0]]:''; };
 const wxHas=i=>!!(PLC.w&&PLC.w[i]&&sunHour(i));
 function wxCurve(i,W,H){
   const w=PLC.w[i], z=remPx(), now=Date.now()/1000, S=WX.hours*3600, N=160, P=[...Array(N+1)].map((_,q)=>{ const t=now+q/N*S, h=sunHour(i,t)[0]; return [q/N,wxT(w,h),Math.abs(h)<90,t]; }), f=12*z, t0=20*z, b=H-19*z, X=u=>5*z+u*(W-10*z), Y=v=>t0+18*z+(1-(v-w[0]+w[1])/(2*w[1]||1))*(b-t0-38*z), tx=(x,y,s,c)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" fill="var(--${c})" font-size="${f}">${s}</text>`; let s='', a=0;
@@ -67,4 +78,4 @@ function wxCard(i){
 }
 const wxAgain=()=>{ if(section==='places'&&PLC&&PL.i!=null&&$('#plWx')) wxCard(PL.i); };
 setInterval(wxAgain,30000); addEventListener('resize',wxAgain);
-""".replace("__SPREAD__", str(SPREAD)).replace("__COURSE__", COURSE_JS)
+""".replace("__SPREAD__", str(SPREAD)).replace("__COURSE__", COURSE_JS).replace("__KINDS__", json.dumps(KINDS)).replace("__SKY__", str(SKY_KM))

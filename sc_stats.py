@@ -113,7 +113,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.36"
+CSR_VERSION = "2.0.0-beta.37"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1187,6 +1187,8 @@ def slate_action(body):
     # with Game Telemetry Actions off the game answers FAILED with no text; the profile says why
     if r.get("status") == "FAILED" and sc_telemetry.read_profile(ch[1])["actions"] is False:
         r = {**r, "status": "ACTIONS_OFF"}
+    if r.get("status") != "OK" or "ping" not in name.lower():        # AUTO sends a ping again and again
+        print(f"[CSR] > {time.strftime('%H:%M:%S')} Kestrel key {name}: {str(r.get('status'))[:40]}")
     return {"ok": r.get("status") == "OK", **r}
 
 
