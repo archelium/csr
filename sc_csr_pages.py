@@ -42,19 +42,9 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 .s-need{grid-template-columns:2.4rem 11rem minmax(7rem,.8fr) 9rem 4rem minmax(0,1.7fr) 11rem;gap:.9rem;padding:.2rem 0;width:100%}.s-need .s-coin{width:2.4rem}
 .s-kinds{display:grid;grid-template-columns:repeat(5,1fr);gap:.8rem;margin-top:.9rem}.s-kinds .s-slot{height:5.6rem}.s-kinds .s-tile b{margin-top:.45rem}.s-kinds .s-tile small{font-size:.86rem;color:var(--lb)}
 /* ==== blueprints ==== */
-.s-bpl{display:grid;grid-template-columns:25rem minmax(0,1fr);height:calc(100vh - 5.8rem);min-height:49rem;gap:.7rem}.s-bpl>.s-col{gap:.7rem}
-.s-tr{grid-template-columns:5.4rem minmax(0,1fr) auto;gap:.8rem;padding:.3rem .7rem .3rem .5rem;margin:0 -.5rem;width:calc(100% + 1rem)}.s-tr .s-slot{height:2.5rem}.s-tr .v{font-size:1.05rem;min-width:3.6rem;text-align:right}
 .s-scroll{overflow:auto;min-height:0}
-.s-cat{grid-template-columns:3.2rem minmax(0,8.5rem) minmax(0,1fr) 5.4rem;gap:.7rem;padding:.12rem .5rem;margin:0 -.5rem;width:calc(100% + 1rem)}.s-cat .s-slot{height:1.65rem}
-.s-pool{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(4.3rem,5.5rem);gap:.5rem .55rem;flex:1;overflow:auto;min-height:0;margin:-3px;padding:3px}
-.s-pool .s-slot{height:auto;flex:1;min-height:2.3rem}.s-pool .s-tile>span:last-child{font-size:.8rem}.s-sz{position:absolute;right:.3rem;top:.2rem;font-size:.72rem}.s-chk{position:absolute;left:.3rem;top:.3rem;width:.75rem;height:.75rem}
-.s-me .s-slot{outline:2px solid var(--accent-hi);outline-offset:-1px}
-.s-id{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1.2rem;padding:.75rem .75rem .75rem 1.2rem;flex:none}.s-id .nm{font-size:2.4rem;font-weight:var(--w-strong);line-height:1.1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.s-id .s-slot{height:7.4rem}.s-rul text{fill:var(--lb)}.s-rul .t{fill:var(--tx);font-weight:var(--w-strong)}
-.s-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr));gap:.7rem .6rem;overflow:auto;flex:1;min-height:0;align-content:start;padding:3px;margin:0 -3px}.s-wall .s-slot{height:5.4rem}
-.s-wall h3{grid-column:1/-1;margin:.5rem 0 0;font-size:.94rem;display:flex;gap:.7rem}.s-wall h3:first-child{margin:0}.s-wall h3 span{color:var(--lb);font-weight:var(--w-text)}
-.s-own{position:relative;flex:none;height:1.9rem;width:5.6rem;display:flex}.s-own .s-btn{width:5.6rem;padding:0}.s-own [data-have]{position:absolute;right:0;top:2.2rem}.s-own [aria-pressed="true"]{color:var(--ok)}.s-own [data-track][aria-pressed="true"]{color:inherit}
-@media(max-width:900px){.s-id:has([data-have]) .s-f4{margin-top:1.1rem}}
+.s-sz{position:absolute;right:.3rem;top:.2rem;font-size:.72rem}
+.s-rul text{fill:var(--lb)}.s-rul .t{fill:var(--tx);font-weight:var(--w-strong)}
 .s-box{position:absolute;left:.3rem;top:.3rem;width:1.15rem;height:1.15rem;border-radius:.22rem;background:var(--wellbg);box-shadow:var(--well);display:grid;place-items:center}.s-box svg{width:.8rem;height:.8rem}.s-mk[disabled]{cursor:default}.s-mk[disabled] .s-box{opacity:.55}.s-mk[disabled]:hover .s-slot{outline:0}
 .s-imp{width:min(44rem,calc(100vw - 2rem));max-height:calc(100vh - 3rem);text-align:left}.s-imp .s-bd{padding:1rem 1.2rem 1.1rem;overflow:auto}.s-imp textarea{height:15rem;padding:.6rem .8rem;resize:none;line-height:1.5}.s-imp .n3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-bottom:.9rem}.s-imp .n3>div{padding:.55rem .9rem}.s-imp .n3 b{font-size:1.9rem;line-height:1.1}
 .s-imp .two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.4rem}.s-imp h2{font-size:1.05rem;margin:0 0 .3rem}.s-imp .ls{height:14.2rem;overflow:auto}.s-imp .ls>*{min-height:2.35rem;width:100%;text-align:left}.s-imp .nw{grid-template-columns:3rem minmax(0,1fr) auto;gap:.7rem}.s-imp .nw .s-slot{height:1.85rem}.s-imp .nw .s-box{position:static}.s-imp .un{grid-template-columns:minmax(0,1fr) auto;gap:.6rem}.s-imp .ft{display:flex;align-items:center;gap:.6rem;margin-top:1rem}.s-imp .ft .s-err{margin-right:auto}
@@ -85,8 +75,8 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 .s-fl{grid-template-columns:4rem 2.9rem minmax(0,1fr) 1rem 2.9rem minmax(0,1.3fr) auto;gap:.6rem;padding:.22rem 0}.s-fl .s-slot{height:1.8rem}.s-ls{grid-template-columns:1.9rem 7rem minmax(0,1fr) auto;gap:.6rem;padding:.22rem 0;min-height:2.3rem}
 .s-four{height:9.4rem;overflow:auto;display:flex;flex-direction:column}
 @media(max-width:900px){.s-ov{height:auto;min-height:0;grid-template-rows:auto 9rem auto}.s-ov .scene{aspect-ratio:1240/640;margin-top:7rem}.s-ov .rtop{flex-direction:column-reverse;align-items:flex-end;gap:.4rem}.s-ov .hours,.s-band{padding-left:.9rem;padding-right:.9rem}.s-ov .top{left:.9rem;right:.9rem;top:.8rem}
-  .s-band,.s-hero,.s-bpl,.s-rep,.s-one,.s-id{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.s-cards,.s-kinds,.s-two{grid-template-columns:minmax(0,1fr)!important}.s-ships{grid-template-columns:repeat(2,minmax(0,1fr))}.s-one .pic{height:18rem}.s-f4{flex-wrap:wrap;gap:.6rem 0}
-  .s-route{grid-template-columns:minmax(0,1fr)}.s-stops{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:.8rem}.s-need{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-need>:nth-child(n+3):not(:nth-child(5)){display:none}.s-wall,.s-pool{max-height:70vh}.s-facs{grid-template-columns:repeat(3,minmax(0,1fr))}.s-sec{overflow-x:auto}}
+  .s-band,.s-hero,.s-rep,.s-one{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}.s-cards,.s-kinds,.s-two{grid-template-columns:minmax(0,1fr)!important}.s-ships{grid-template-columns:repeat(2,minmax(0,1fr))}.s-one .pic{height:18rem}.s-f4{flex-wrap:wrap;gap:.6rem 0}
+  .s-route{grid-template-columns:minmax(0,1fr)}.s-stops{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:.8rem}.s-need{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-need>:nth-child(n+3):not(:nth-child(5)){display:none}.s-facs{grid-template-columns:repeat(3,minmax(0,1fr))}.s-sec{overflow-x:auto}}
 """
 
 PAGES_JS = r"""
@@ -225,8 +215,8 @@ const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
   if(v=at('track')) bpToggle(v);
-  else if(v=at('bp')){ Object.assign(BP,{key:v,grp:null,q:'',had:null}); gotoSec('blueprints'); }
-  else if(v=at('bpgrp')){ Object.assign(BP,{grp:v,q:'',mode:'all'}); gotoSec('blueprints'); }
+  else if(v=at('bp')){ Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
+  else if(v=at('bpgrp')){ bpReset(); Object.assign(BP,{key:null,grp:v}); gotoSec('blueprints'); }
   else if(v=at('fac')){ REP.f=v; gotoSec('reputation'); }
   else if(v=at('ship')) openShip(v);
   else if(v=at('goto')){ e.preventDefault(); gotoSec(v); }
@@ -369,40 +359,7 @@ function globeDraw(el,d,off){
   N.map((p,i)=>[pr(p),i+off]).reverse().forEach(([q,i])=>{ if(q[2]<0) return; const first=i===1,R=(first?8:5)*z; g.fillStyle='#0b0d10'; g.beginPath(); g.arc(q[0],q[1],R+2,0,7); g.fill(); g.fillStyle=first?'#ffb84d':i?'#e6ebf0':'#5be69a'; g.beginPath(); g.arc(q[0],q[1],R,0,7); g.fill(); });
 }
 
-// ==== blueprints ====
-const BP={key:null,grp:null,mode:'all',q:'',had:null};
-function secBlueprints(){
-  if(!DATA.bp_catalog||!DATA.missions){ $('#content').innerHTML=`<div class="s-page">${headBox('Blueprints')}${NO_DATA}</div>`; return; }
-  const path=planOf().path, order=bpTodo().map(x=>x[0]).concat(bpPins().map(bpRow).filter(r=>r&&bpHas(r)));
-  if(!bpRow(BP.key)) BP.key=(order[0]||(bpOpenNow(1)[0]||[])[0]||bpAll()[0]||[])[0]||null;
-  const sel=bpRow(BP.key), p=path[BP.key], mi=p?p[0]:(((sel||[])[7]||[]).find(x=>typeof x[0]==='number')||[])[0], detail=!BP.grp&&!BP.q;
-  const row=r=>{ const q=path[r[0]], off=q&&isOff(q[0]), done=bpHas(r)||(q&&!q[1]&&!off); return `<button type="button" class="s-row s-tr ${detail&&r[0]===BP.key?'s-sel':''}" data-pick="${attrEsc(r[0])}">${bpPicOf(r)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(r[1])}</b>${done?scaleBar(1,1,'ok','margin-top:.4rem'):q?scaleBar(repOf(q[2]).have,gateOf(q)[2],'est','margin-top:.4rem'):scaleBar(0,1,'','margin-top:.4rem')}</span><b class="v ${done?'s-ok':''}">${bpHas(r)?'Owned':q?(off?OFF_NOW:q[1]?fmt(q[1]):'Open Now'):'\u2013'}</b></button>`; };
-  const cats=BP_GROUPS.map(g=>{ const L=bpAll().filter(r=>bpGroup(r[3])===g), n=L.filter(bpHas).length, typical=r=>g[0]==='armour'?/Core/.test(r[4]):g[0]!=='gear'||r[3]==='Magazines & batteries', r=L.find(r=>bpHas(r)&&typical(r))||L.find(typical)||L[0]; return r?`<button type="button" class="s-row s-cat ${BP.grp===g[0]?'s-sel':''}" data-grp="${g[0]}">${bpPicOf(r)}<span>${esc(g[1])}</span>${scaleBar(n,L.length)}<span class="s-r s-n"><b>${fmt(n)}</b> <span class="s-m">of ${fmt(L.length)}</span></span></button>`:''; }).join('');
-  const pool=mi==null?[]:poolOf(mi).slice().sort((a,b)=>(b[0]===BP.key)-(a[0]===BP.key)||a[1].localeCompare(b[1])), n=pool.filter(bpHas).length;
-  $('#content').innerHTML=`<div class="s-page"><div class="s-head"><h1>Blueprints</h1><input class="s-inp" id="bpQ" type="search" placeholder="Name or Contract" aria-label="Name or Contract" value="${attrEsc(BP.q)}" autocomplete="off" spellcheck="false" style="width:19rem;margin-right:auto;margin-left:1rem"><div class="rt">${ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote()}${PREFS?'<button type="button" class="s-btn" data-ownlist style="margin-left:1rem">Import List</button>':''}</div></div><div class="s-bpl s-dn"><div class="s-col">`+
-    secBox('Tracked',order.length?'Rep to Go':'',order.length?`<div class="s-scroll" style="max-height:13.6rem;margin:0 -.5rem;padding:0 .5rem">${order.map(row).join('')}</div>`:'<div class="s-empty" style="min-height:5rem">Nothing Tracked Yet</div>','flex:none')+
-    secBox('Collection',`${fmt(bpGot())} of ${fmt(bpTotal())}`,cats,'flex:none')+
-    secBox('Pool of This Contract',pool.length?(n===pool.length?'Pool Complete':`${fmt(n)} of ${fmt(pool.length)} Owned`):'',pool.length?`<div class="s-pool">${pool.map(x=>bpTile(x)).join('')}</div>`:'<div class="s-empty">No Contract Gives This</div>','flex:1')+
-    `</div><div class="s-col" id="bpRight">${bpRight()}</div></div></div>`;
-  $('#bpQ').oninput=e=>{ BP.q=e.target.value; BP.mode='all'; $('#bpRight').innerHTML=bpRight(); };
-}
-document.addEventListener('click',e=>{
-  if(section!=='blueprints') return; const t=k=>{ const x=e.target.closest(k); return x&&x.dataset; }; let d;
-  if(d=t('[data-pick]')){ Object.assign(BP,{key:d.pick,grp:null,q:'',had:null}); redraw(); }
-  else if(d=t('[data-grp]')){ const g=BP.grp===d.grp?null:d.grp; Object.assign(BP,{grp:g,q:'',mode:'all',had:g&&BP.had}); redraw(); }
-  else if(d=t('[data-mode]')){ BP.mode=d.mode; $('#bpRight').innerHTML=bpRight(); }
-  else if(t('[data-bpback]')){ Object.assign(BP,{grp:null,q:'',had:null}); redraw(); }
-  else if(t('[data-marking]')){ BP.had=BP.had?null:new Set(bpAll().filter(bpHas).map(r=>r[0])); ownDraw(); const b=$('[data-marking]'); if(b) b.focus({preventScroll:true}); }
-  else if(d=t('[data-mark]')) bpMark([d.mark],!bpMarks()[d.mark]);
-  else if(d=t('[data-have]')) bpMark([d.have],!bpMarks()[d.have]);
-  else if(t('[data-ownlist]')) ownList();
-});
-const OWN_CHK='<svg viewBox="0 0 12 12"><path d="M1.5 6.5l3 3 6-7" fill="none" stroke="var(--ok)" stroke-width="2"/></svg>';
-function bpTile(r,w){
-  const o=bpHas(r), z=bpSize(r), me=r[0]===BP.key&&!w;
-  if(w){ const p=bpProven(r)||r[5]; return `<button type="button" class="s-tile s-mk" role="checkbox" aria-checked="${!!(o||r[5])}" ${p?'disabled':`data-mark="${attrEsc(r[0])}"`} title="${attrEsc(r[1])}">${bpPicOf(r,{c:o||r[5]?'':'s-off',in:(z!=null?`<span class="s-sz ${o?'':'s-m'}">S${z}</span>`:'')+`<span class="s-box">${o||r[5]?OWN_CHK:''}</span>`})}<span class="${o||r[5]?'':'s-m'}">${esc(r[1])}</span></button>`; }
-  return `<button type="button" class="s-tile ${me?'s-me':''}" data-pick="${attrEsc(r[0])}" title="${attrEsc(r[1])}">${bpPicOf(r,{c:o||me?'':'s-off',in:(z!=null?`<span class="s-sz ${o?'':'s-m'}">S${z}</span>`:'')+(o?OWN_CHK.replace('<svg','<svg class="s-chk" role="img" aria-label="Owned"'):'')})}<span class="${o||me?'':'s-m'}">${esc(r[1])}</span></button>`;
-}
+// ==== the import list of Blueprints, the page itself is in sc_csr_bp.py ====
 // a list of names: pasted or from a file, checked first, then added
 const IMP={text:'',file:'',got:null,off:new Set(),err:'',pick:null,q:''};
 function ownList(){ Object.assign(IMP,{text:'',file:'',got:null,off:new Set(),err:'',pick:null,q:''}); let m=$('#ownModal'); if(!m){ m=document.createElement('div'); m.id='ownModal'; m.className='modal-back'; m.onclick=e=>{ if(e.target===m) modal('ownModal',false); }; m.addEventListener('click',impClick); m.addEventListener('input',impInput); m.addEventListener('keydown',e=>{ if(e.key==='Escape') modal('ownModal',false); }); document.body.append(m); } impDraw(); modal('ownModal',true); $('#impText').focus(); }
@@ -432,57 +389,11 @@ async function impClick(e){
     else if(d.imp==='back'){ if(IMP.pick!=null) IMP.pick=null; else IMP.got=null; impDraw(); }
     else { bpMark(IMP.got.new.filter(k=>!IMP.off.has(k)),true); clearTimeout(ownWait); if(await ownSave()) modal('ownModal',false); else { IMP.err=ownErr; ownErr=''; impDraw(); ownDraw(); } } }
 }
-const bpRight=()=>BP.grp||BP.q.trim()?bpWall():bpDetail();
-// every blueprint of a group or a search: armour by set, ship weapons by family, the rest by type
-function bpWall(){
-  const words=BP.q.trim().toLowerCase().split(/\s+/).filter(Boolean), g=BP_GROUPS.find(x=>x[0]===BP.grp), meta=DATA.bp_catalog.meta||{}, inName=r=>words.every(w=>r[1].toLowerCase().includes(w));
-  let L=words.length?bpAll().filter(r=>{ const hay=[r[1],r[3],r[4],...(meta[r[0]]||[]),...(r[7]||[]).map(x=>typeof x[0]==='number'?mrow(x[0])[MR.TITLE]:x[0])].join(' ').toLowerCase(); return words.every(w=>hay.includes(w)); }).sort((a,b)=>inName(b)-inName(a)):bpAll().filter(r=>bpGroup(r[3])===g);
-  const was=BP.had?r=>BP.had.has(r[0]):bpHas, w=!!BP.had, tile=r=>bpTile(r,w);      // while marking nothing moves
-  const n={all:L.length,owned:L.filter(bpHas).length}; n.missing=n.all-n.owned;
-  if(BP.mode!=='all') L=L.filter(r=>was(r)===(BP.mode==='owned'));
-  let tiles;
-  if(words.length) tiles=L.slice(0,200).map(tile).join('');
-  else if(BP.mode==='owned') tiles=L.sort((a,b)=>String(bpDay(b)||'').localeCompare(String(bpDay(a)||''))).map(tile).join('');       // the newest first
-  else { const at={}, by={}; (DATA.bp_catalog.sets||[]).forEach(s=>s[3].forEach(x=>{ at[x[1]]=s[0]; })); (DATA.bp_catalog.fams||[]).forEach(f=>{ if(f[2].length>1) f[2].forEach(x=>{ at[x[1]]=f[0]; }); });
-    L.forEach(r=>{ const t=at[r[0]]||capWords(bpType(r)||r[3]); (by[t]=by[t]||[]).push(r); });
-    const got=k=>by[k].filter(bpHas).length, part=k=>by[k].filter(was).length/by[k].length;
-    tiles=Object.keys(by).sort((a,b)=>part(b)-part(a)||a.localeCompare(b)).map(k=>`<h3>${esc(k)}<span>${fmt(got(k))} of ${fmt(by[k].length)}</span></h3>${by[k].sort((a,b)=>(bpSize(a)??0)-(bpSize(b)??0)).map(tile).join('')}`).join(''); }
-  const seg=[['all','All'],['owned','Owned'],['missing','Missing']].map(([k,t])=>`<button type="button" data-mode="${k}" class="${BP.mode===k?'on':''}">${t} ${fmt(n[k])}</button>`).join('');
-  return `<section class="s-sec" style="flex:1"><div class="s-hd" style="height:2.6rem"><h2>${words.length?'Found':esc(g[1])}</h2><div style="display:flex;gap:.7rem;align-items:center"><div class="s-seg s">${seg}</div>${PREFS?`<button type="button" class="s-btn s ${w?'p':''}" data-marking aria-pressed="${w}" style="width:8.2rem">${w?'Marking Owned':'Mark Owned'}</button>`:''}<button type="button" class="s-btn s" data-bpback>Close</button></div></div><div class="s-bd">${tiles?`<div class="s-wall">${tiles}</div>`:'<div class="s-empty">Nothing Matches</div>'}</div></section>`;
-}
 // lowest and highest rep a contract pays, to this faction or to the first one it names
 function gainOf(i,f){ const m=mrow(i), g=(m[MR.GAINS]||[]).length?m[MR.GAINS]:m[MR.FAC]&&m[MR.REP]?[[m[MR.FAC],m[MR.REP]]]:[], who=g.some(x=>x[0]===f)?f:(g[0]||[])[0], v=g.filter(x=>x[0]===who).map(x=>x[1]); return v.length?[Math.min(...v),Math.max(...v),who]:[0,0,null]; }
-function bpDetail(){
-  const r=bpRow(BP.key); if(!r) return '';
-  const p=planOf().path[r[0]], maker=((DATA.bp_catalog.meta||{})[r[0]]||[])[2], own=bpHas(r), rows=(r[7]||[]).filter(x=>typeof x[0]==='number'&&x[1]>0).map(x=>x[0]), sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))], z=bpSize(r), d=bpDay(r);
-  const type=bpGroup(r[3])[0]==='armour'?(r[4]||r[3]).split(' \u00b7 ').reverse().join(', '):bpType(r)||r[3];
-  const f4=[['Type',esc(capWords(type))],...(z!=null?[['Size',z]]:[]),...(sys.length?[['System',sys.length>2?'All Three':sys.map(esc).join(', ')]]:[]),['Contracts',fmt(rows.length)],['Status',own?`Owned${d?', '+dayShort(d):bpProven(r)?'':', Marked'}`:r[5]?'From the Start':'Missing']];
-  let h=`<div class="s-plate s-id"><div style="display:flex;flex-direction:column;min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:1rem"><div class="nm" title="${attrEsc(r[1])}" style="${r[1].length>26?'font-size:1.7rem':''}">${esc(r[1])}</div><span class="s-own">${trackBtn(r[0])}${PREFS&&!r[5]&&!bpProven(r)?`<button type="button" class="s-btn s" data-have="${attrEsc(r[0])}" aria-pressed="${own}">${own?'Marked':'I Have It'}</button>`:''}</span></div><div class="s-m">${esc(maker||'\u00a0')}</div>`+
-    `<div class="s-f4" style="margin-bottom:.3rem">${f4.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>${bpPicOf(r,{now:1})}</div>`;
-  if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract Gives This'}</div></div>`)+recipeBox(r);
-  const m=mrow(p[0]), f=p[2]&&ladder(p[2]).length?p[2]:null;
-  let rep='';                             // under the contracts: what gives the blueprint comes first
-  if(f){ const R=repOf(f), pv=R.source==='proven'&&R.proven, L=R.from.slice(0,pv?2:3), line=(a,b,c,d2)=>`<tr><td class="s-cutoff" title="${attrEsc(a)}">${esc(a)}</td><td class="s-r s-n">${b}</td><td class="s-r s-n">${c}</td><td class="s-r s-n">${d2}</td></tr>`;
-    rep=`<section class="s-sec" style="flex:none"><div class="s-hd"><h2 style="display:flex;align-items:center;gap:.7rem"><span style="width:1.9rem">${coinHtml(f,undefined)}</span>Standing, ${esc(f)}</h2><span>Rep</span></div><div class="s-bd">${rulerSvg(f,p[1]?gateOf(p)[2]:null)}`+
-      `<div class="s-two" style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1.4rem;margin-top:.1rem;min-height:6.6rem"><div style="min-width:0">${L.length||pv?`<table class="s-tb" style="table-layout:fixed"><colgroup><col><col style="width:4rem"><col style="width:7rem"><col style="width:6rem"></colgroup><tr><th>Your Rep Came From</th><th class="s-r">Runs</th><th class="s-r">Rep</th><th class="s-r">Minimum</th></tr>${pv?line(pv.reason,'','',fmt(pv.rep)):''}${L.map(x=>line(x[0],fmt(x[1]),x[2]==null?'':upTo(x[2],x[3]),fmt(x[4]))).join('')}</table>`:'<div class="s-empty" style="height:100%;box-sizing:border-box">No Contract Counted Yet</div>'}</div>`+
-      `<div><span class="s-m" style="font-size:.86rem">Enter Your Rep</span>${repForm(f,true)}<span class="s-m" style="font-size:.86rem" id="repErr">Last Entered: ${R.entry?dayLong(R.entry.at):'Never'}</span></div></div></div></section>`; }
-  const step=(i,c,t,a,b,s)=>`<div class="s-row" style="grid-template-columns:2.2rem minmax(0,1fr) auto;gap:.6rem;padding:.25rem 0">${discHtml(i,c)}<div style="min-width:0"><b class="s-cutoff" style="display:block">${esc(t)}</b><div class="s-m s-cutoff" style="font-size:.88rem">${a}</div></div><div class="s-r"><b>${b}</b><div class="s-m" style="font-size:.88rem">${s}</div></div></div>`;
-  const info=(i,S,lo,hi,fac)=>[isOff(i)?OFF_NOW:'',S.length>2?'All Three Systems':S.join(' and '),gatesOf(i).length?`From ${esc(gateText(i))}`:'No Standing Needed',lo?`+${upTo(lo,hi)} Rep${fac&&fac!==(f||mrow(i)[MR.FAC])?', '+esc(fac):''}`:'No Rep'].filter(Boolean).join(', ');
-  // one step for each standing still missing, then the contract itself
-  const ups=p[1]?gatesOf(p[0]).filter(x=>x[3]&&repOf(x[0]).runs.length).map(x=>[repOf(x[0]).runs[0],x]):[], g=gainOf(p[0],f);
-  h+=secBox('Path','',ups.map(([u,x],i)=>step(i+1,i?'':'a',mrow(u[0])[MR.TITLE],info(u[0],u[4],u[1],u[2]),plural(Math.ceil(x[3]/u[1]),'Run'),`Until ${esc(x[1])}${ups.length>1?', '+esc(facShort(x[0])):''}`)).join('')+step(ups.length+1,ups.length?'':'a',m[MR.TITLE],info(p[0],m[MR.SYS]||[],...g),own?'Yours Already':bpGives(p[4]),`${own?'':'per Run, '}Pool of ${fmt(p[5])}`),'flex:none');
-  return h+bpContracts(rows)+recipeBox(r)+rep;
-}
-function bpContracts(rows){
-  const seen={}, L=[], sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))];
-  rows.forEach(i=>{ const m=mrow(i), pool=poolOf(i), miss=pool.filter(x=>!bpHas(x)).length, g=gainOf(i,m[MR.FAC]), G=gatesOf(i), k=[m[1],gateText(i),g[0],miss,pool.length,isOff(i)].join('|'); if(seen[k]||!m[1]) return; seen[k]=1; L.push([m,g,miss,pool.length,Math.max(0,...G.map(x=>x[3])),G,isOff(i)]); });
-  L.sort((a,b)=>a[6]-b[6]||a[4]-b[4]||a[0][1].localeCompare(b[0][1]));
-  return secBox('All Contracts With It in the Pool',sys.length>2?'All Three Systems':sys.join(', '),`<div class="s-scroll" style="flex:1"><table class="s-tb" style="table-layout:fixed;min-width:44rem"><colgroup><col><col style="width:11.5rem"><col style="width:4.5rem"><col style="width:7rem"><col style="width:6.5rem"><col style="width:9.8rem"></colgroup><tr><th>Contract</th><th>Standing</th><th class="s-r">Needed</th><th class="s-r">Rep to Go</th><th class="s-r">Rep</th><th class="s-r">Missing</th></tr>`+
-    L.map(([m,g,a,b,gap,G,off])=>`<tr><td class="s-cutoff" title="${attrEsc(m[1])}">${esc(m[1])}</td><td class="s-cutoff">${G.map((x,i)=>i?`<div class="s-cutoff s-m" title="${attrEsc(x[0])}">${esc(x[1])}, ${esc(facShort(x[0]))}</div>`:`<div class="s-cutoff">${esc(x[1])}</div>`).join('')||'<span class="s-m">None Needed</span>'}</td><td class="s-r s-n">${G.map(x=>`<div>${fmt(x[2])}</div>`).join('')}</td><td class="s-r s-n">${off?`<span class="s-m">${OFF_NOW}</span>`:gap?G.map(x=>`<div>${x[3]?`<b>${fmt(x[3])}</b>`:'<span class="s-ok">Reached</span>'}</div>`).join(''):'<b class="s-ok">Open Now</b>'}</td><td class="s-r s-n">${g[0]?upTo(g[0],g[1]):'0'}</td><td class="s-r s-n"><span style="display:inline-flex;align-items:center;gap:.6rem">${a?`${scaleBar(a,b,'','width:4.5rem;height:.5rem')}${a} of ${b}`:'Pool Complete'}</span></td></tr>`).join('')+'</table></div>','flex:1');
-}
 // the faction's standings on one scale: what is counted, what is missing to the target
-function rulerSvg(f,target){
-  const R=repOf(f), L=ladder(f), W=880, have=R.have, after=v=>(L.find(x=>x[1]>v)||[])[1], goal=target||R.need||null, end=Math.max(have,after(goal||have)||0,goal||0)||1000;
+function rulerSvg(f,target,W=880,y0=-14){
+  const R=repOf(f), L=ladder(f), have=R.have, after=v=>(L.find(x=>x[1]>v)||[])[1], goal=target||R.need||null, end=Math.max(have,after(goal||have)||0,goal||0)||1000;
   const mx=niceScale(end*1.03,6), x=v=>1+Math.min(1,v/mx.max)*(W-2), short=v=>v>=1e6?+(v/1e6).toFixed(2)+'M':v>=1e5?+(v/1e3).toFixed(1)+'k':fmt(v), hx=x(have), gx=goal?x(goal):-99, wide=t=>t.length*6.8, n1=v=>v.toFixed(1);
   let s=`<rect x="0" y="62" width="${W}" height="22" rx="2" style="fill:var(--track)"/><rect x="0" y="83" width="${W}" height="1" style="fill:var(--ln)"/><rect x="1" y="63" width="${n1(Math.max(0,hx-1))}" height="20" style="fill:var(--accent)"/>`;
   if(goal) for(let i=hx+4;i<gx-4;i+=6) s+=`<path d="M${n1(i)} 83l6-20" style="stroke:var(--g2)" stroke-width="1.3"/>`;
@@ -496,7 +407,7 @@ function rulerSvg(f,target){
   if(have>0) s+=span(1,hx)+(inside?`<rect x="${n1((hx+1)/2-wide(lab)/2-6)}" y="26" width="${n1(wide(lab)+12)}" height="16" style="fill:var(--panel)"/><text class="t" x="${n1((hx+1)/2)}" y="39" font-size="14" text-anchor="middle">${lab}</text>`:`<text class="t" x="1" y="22" font-size="14">${lab}</text>`);
   if(goal){ const mid=(hx+gx)/2, t=`${esc((L.find(q=>q[1]===goal)||[''])[0])} ${short(goal)}`, right=gx+14+wide(t)*1.15<W, gap=fmt(goal-have), clash=!inside&&have>0&&mid-wide(gap)/2<wide(lab)+12;
     s+=span(hx,gx)+(clash?'':`<text class="t" x="${n1(mid)}" y="22" font-size="14.5" text-anchor="middle">${gap}</text>`)+`<path d="M${n1(gx)} 14V83" style="stroke:var(--accent-text)" stroke-width="2"/><text class="t" x="${n1(gx+(right?9:-9))}" y="${right?26:mid+wide(gap)/2>gx-14-wide(t)*1.15?0:22}" font-size="15" text-anchor="${right?'start':'end'}">${t}</text>`; }
-  return `<svg class="s-rul" viewBox="0 -14 ${W} 130" style="width:100%;display:block" font-family="Bahnschrift, Arial" role="img" aria-label="${lab}">${s}</svg>`;
+  return `<svg class="s-rul" viewBox="0 ${y0} ${W} ${116-y0}" style="width:100%;display:block" font-family="Bahnschrift, Arial" role="img" aria-label="${lab}">${s}</svg>`;
 }
 
 // ==== reputation ====
