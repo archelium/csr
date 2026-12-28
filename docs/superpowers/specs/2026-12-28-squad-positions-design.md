@@ -63,6 +63,14 @@ A member sends about 0.7 KB and receives 1 to 3 KB a second.
 frame, like `log.server.ground`. `link` is live, stale or lost, `shard` is same, other or null. You are not in the list.
 The plan and the surface map are the existing ones, Squad only adds markers and the list.
 
+Agreed with Atlas for the site plan, not built yet:
+
+- `planAt(x, y, z)` gives `{px, py, h, floor, inside}`, or null over 1.5 km from the middle. `px`, `py` are metres in the plan's SVG, y down.
+- `floor` is an index into `plan.floors` (`{name, lo, hi, building}`), null outside. `planFloor()` is the one on screen, null for the whole site.
+- Floors up or down only count within one building. In another building the list says its name.
+- Markers go into `<g id="planSquad">`, each as `<g transform="translate(px py)"><g class="k">`. Class `k` keeps the size while zooming.
+- `plan.north` is degrees anticlockwise from right. Directions in the list come from it.
+
 ## Open
 
 - The look, waits for the user.
