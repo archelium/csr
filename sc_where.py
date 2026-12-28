@@ -13,8 +13,14 @@ import time
 import sc_poi_data
 
 BODIES = sc_poi_data.BODIES
-#: angle in degrees at a moment in unix seconds. Two readings on 2026-12-25, seven hours apart, agree within 0.02 degrees
-TURN = {"Nyx I": (346.0730602709338, 1798167655)}
+#: angle in degrees at a moment in unix seconds, both measured. Good enough for a position
+TURN = {"Nyx I": (346.0730602709338, 1798167655), "microTech": (118.74694122607491, 1798369569.1270046)}
+#: angles at SUN_T after VerseTime (github.com/dydrmr/VerseTime), only for sunrise and sunset. They fit both of
+#: TURN within 0.1 degrees, which is 1.7 km on the ground: too much for a position. Pyro's don't fit, so it waits for a reading
+SUN_T = 1577836800          # 2020-01-01 UTC
+SUN = {"ArcCorp": 178.718, "Crusader": 242.311, "Hurston": 117.481, "Aberdeen": 288.981, "Arial": 23.738,
+       "Calliope": 204.335, "Cellin": 30.531, "Clio": 15.42, "Daymar": 117.482, "Euterpe": 162.554,
+       "Ita": 233.818, "Lyria": 175.383, "Magda": 207.217, "Wala": 24.841, "Yela": 1.832}
 NEAR = (.9, 1.35)           # how far from the middle still counts as there, in radii
 CLIP_TRY_S = 3.0            # how long to keep trying when another program has the clipboard open
 CLIP_S = .05                # between looks at the clipboard's change number. The planet moves 35 m in that time
@@ -43,8 +49,13 @@ def body_at(pos, system=None):
     return min(near)[1] if near else None
 
 
+def sun_turns(measured=None):
+    """{body: (angle, moment)} for sunrise and sunset. A measured angle wins."""
+    return {**{n: (a, SUN_T) for n, a in SUN.items()}, **TURN, **(measured or {})}
+
+
 class Turns:
-    """How far each planet and moon has turned. Known for Nyx I, measured for the others."""
+    """How far each planet and moon has turned. Known for Nyx I and microTech, measured for the others."""
 
     def __init__(self, path=None):
         self.path, self.map = path, dict(TURN)

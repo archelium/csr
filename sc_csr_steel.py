@@ -170,6 +170,8 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .s-sel{background:var(--raise)!important;box-shadow:inset 0 1px 0 var(--hi),inset .26rem 0 0 var(--accent),0 0 0 1px var(--cut)!important;border-radius:.3rem;border-color:transparent}
 .s-inp{display:block;box-sizing:border-box;width:100%;height:2.35rem;padding:0 .8rem;border:0;border-radius:.3rem;background:var(--wellbg);box-shadow:var(--well);color:var(--tx);font:inherit}
 .s-inp::placeholder{color:var(--lb);opacity:1}.s-inp:focus-visible{outline:2px solid var(--ac);outline-offset:1px}.s-inp::-webkit-search-cancel-button{display:none}
+.s-find{position:relative;min-width:0}.s-find .s-inp{padding-right:2.4rem}.s-clr{all:unset;position:absolute;right:.25rem;top:.25rem;width:1.85rem;height:1.85rem;display:grid;place-items:center;border-radius:.25rem;color:var(--lb);cursor:pointer}
+.s-clr svg{width:.8rem;height:.8rem}.s-clr:hover{color:var(--tx);background:var(--hover-tint)}.s-clr:focus-visible{outline:2px solid var(--tx)}.s-inp:placeholder-shown+.s-clr{visibility:hidden}
 .s-empty{border-radius:.3rem;color:var(--lb);display:flex;align-items:center;justify-content:center;text-align:center;font-size:1rem;background:var(--wellbg);box-shadow:var(--well);padding:.6rem 1rem;flex:1}
 /* a picture in its slot, a plain silhouette until it is there or when there is none */
 .s-slot{background:var(--slot);box-shadow:var(--slots);border-radius:.3rem;position:relative;overflow:hidden;min-width:0;min-height:0;display:block}
@@ -363,6 +365,11 @@ function slotHtml(kind,key,o={}){ return `<span class="s-slot ${o.c||''}" style=
 
 // ---- parts
 const secBox=(t,r,body,st,cls)=>`<section class="s-sec ${cls||''}" style="${st||''}"><div class="s-hd"><h2>${t}</h2>${r&&r[0]==='<'?r:`<span>${r||''}</span>`}</div><div class="s-bd">${body}</div></section>`;
+// a search field with its clear button. Escape clears it too
+const findBox=(id,hint,q,style)=>`<div class="s-find" style="${style||''}"><input class="s-inp" id="${id}" type="search" placeholder="${hint}" aria-label="${hint}" value="${attrEsc(q)}" autocomplete="off" spellcheck="false"><button type="button" class="s-clr" aria-label="Clear Search"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>`;
+const findClear=i=>{ i.value=''; i.dispatchEvent(new Event('input')); i.focus(); };
+document.addEventListener('click',e=>{ const b=e.target.closest('.s-clr'); if(b) findClear(b.previousElementSibling); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.matches('.s-find input')&&e.target.value){ e.preventDefault(); findClear(e.target); } });
 const headBox=(t,rt)=>`<div class="s-head"><h1>${t}</h1><div class="rt">${rt||''}</div></div>`;
 const scaleBar=(a,b,c,st)=>`<span class="s-scale" style="${st||''}"><i class="${c||''}" style="width:${Math.max(0,Math.min(100,b?a/b*100:0)).toFixed(1)}%"></i>${c==='est'?`<s style="left:calc(${Math.min(100,b?a/b*100:0).toFixed(1)}% + 2px)"></s>`:''}</span>`;
 const discHtml=(s,c)=>`<em class="s-disc ${c||''}">${s}</em>`;

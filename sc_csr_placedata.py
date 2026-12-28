@@ -35,8 +35,8 @@ KEEP_SET = 100          # missions with a place set by hand, the oldest go first
 MAX_OWN = 30            # places added by hand
 HERE_S = 600            # a position read off the screen counts as the start for this long
 HOLD_S = 60             # a new order has to save this much, or the stops would change places while you fly
-#: planets whose turn is known: centre from the star in Gm, angle in degrees at a moment, unix seconds. See sc_where
-TURN = {n: {"c": sc_where.BODIES[n]["c"], "h": sc_where.BODIES[n]["h"], "a0": a, "t0": t} for n, (a, t) in sc_where.TURN.items()}
+#: every planet and moon: centre from the star in Gm, hours per turn, angle in degrees at a moment in unix seconds, None while unknown
+TURN = {n: {"c": b["c"], "h": b["h"], "a0": a, "t0": t} for n, b in sc_where.BODIES.items() for a, t in (sc_where.sun_turns().get(n, (None, 0)),)}
 
 
 # ---- every place -------------------------------------------------------------------------
