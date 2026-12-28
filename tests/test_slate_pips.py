@@ -29,8 +29,13 @@ class ModelTests(unittest.TestCase):
     def test_bars_match_the_server(self):
         vals = ["min", -3, -2, -1, 0, 1, 2, 3, "max"]
         self.assertEqual(self.js("PIP_V"), vals)
-        self.assertEqual(self.js("PIP_V.map(pipLv)"), [sc_keys.level(v) for v in vals])
-        self.assertEqual(self.js("[PIP_N,PIP_AT,PIP_G]"), [sc_keys.BARS, sc_keys.RESET_AT, list(sc_keys.GROUPS)])
+        self.assertEqual(max(v for v in vals if isinstance(v, int)), sc_keys.STEP_MAX)
+        self.assertEqual(self.js("PIP_G"), list(sc_keys.GROUPS))
+
+    def test_steps_from_the_reset(self):
+        """no pip count: ships have other columns, a Centaurus 4, 6 and 8 blocks with the reset at 1, 2 and 1"""
+        got = self.js("[null,'min',-2,0,1,5,'max'].map(v=>[pipSays(v),pipBars(v).map(Number).join('')])")
+        self.assertEqual(got, [["\u2014", "0000000"], ["MIN", "1111000"], ["\u22122", "0111000"], ["0", "0001000"], ["+1", "0001100"], ["+5", "0001111"], ["MAX", "0001111"]])
 
     def test_every_editor_value_can_be_saved(self):
         for v in self.js("PIP_V"):
