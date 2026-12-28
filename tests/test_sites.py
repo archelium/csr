@@ -58,10 +58,44 @@ class Sites(unittest.TestCase):
         self.assertTrue(all(abs(p[1]) < 700 and abs(p[2]) < 700 for p in s["t"]))
 
     def test_every_site_has_its_plan(self):
+        """every piece of every site has a drawing but for freight elevators and pieces with nothing to see"""
+        lib, none = sc_sites.plans(), {"freight_elevator_occu_001", "ht_a_game_logic_020m_001", "org_a_creature_quasi_020m_001", "org_a_creature_quasi_040m_001"}
+        sites = sc_sites.load()["sites"]
+        self.assertEqual({q[0] for s in sites.values() for q in s["x"]} - set(lib["tiles"]) - none, set())
+        self.assertEqual({q[0] for s in sites.values() for q in s["h"]} - set(lib["floors"]) - none, set())
+        self.assertTrue(all(any(q[0] in lib["tiles"] for q in s["x"]) for s in sites.values()))
+        with open(os.path.join(HERE, "csr.spec"), encoding="utf-8") as fh:
+            self.assertIn(sc_sites.PLANS, fh.read())
+
+    def test_every_slice_has_its_picture(self):
         with open(os.path.join(HERE, "sc_assets.json"), encoding="utf-8") as fh:
-            plans = set(json.load(fh)["items"]["plan-1600"])
-        keys = sc_poi_made.rows(poi)
-        self.assertEqual({keys[i] for i in self.d["d"]} - plans, set())
+            pics = set(json.load(fh)["items"]["slice-1"])
+        lib = sc_sites.plans()
+        names = set(lib["tiles"]) | {f"{b}-{i}" for b, v in lib["floors"].items() for i in range(len(v["f"]))}
+        self.assertEqual({n.lower() for n in names}, pics)
+        self.assertTrue(all(len(p) == 4 and p[2] > 0 and p[3] > 0 for p in list(lib["tiles"].values()) + [f["p"] for v in lib["floors"].values() for f in v["f"]]))
+        self.assertIn("picSrc('slice',name,1)", sc_csr_site.SITE_JS)
+
+    def test_floor_plans_of_illyana(self):
+        _, s = self.ask(self.ill)
+        self.assertEqual([b["name"] for b in s["in"]].count("Command Building"), 1)
+        b = next(b for b in s["in"] if b["name"] == "Command Building")
+        self.assertEqual([f["n"] for f in s["floors"][b["t"]]], ["Ground", "Second", "Third", "Fourth", "Fifth"])
+        # rooms the game names lie on their building, and the VIP Room on the fourth floor
+        x, y, h = next(n[1:] for n in s["n"] if n[0] == "VIP Room")
+        self.assertTrue(abs(x - b["mid"][0]) < b["size"][0] / 2 and abs(y - b["mid"][1]) < b["size"][1] / 2)
+        f = s["floors"][b["t"]][3]
+        self.assertTrue(f["z"] - .2 < h - b["h"] < f["hi"])
+
+    def test_every_building_has_its_own_name(self):
+        for k in sc_sites.load()["sites"]:
+            names = [b["name"] for b in sc_sites.site("m" + k, (0, 0, 0))["in"]]
+            self.assertEqual(len(names), len(set(names)), k)
+            self.assertTrue(all(names))
+
+    def test_the_page_knows_every_floor(self):
+        named = set(re.findall(r"(\w+):\['\w+ Floor'", sc_csr_site.SITE_JS))
+        self.assertEqual({f["n"] for b in sc_sites.plans()["floors"].values() for f in b["f"]} - named, set())
 
     def test_an_old_page_or_a_place_without_one_gets_nothing(self):
         self.assertEqual(self.ask(self.ill, "00000000")[0], 404)
