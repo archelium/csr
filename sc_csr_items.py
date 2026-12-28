@@ -1,0 +1,199 @@
+"""The Catalog: every ship, ship gun, part, weapon, attachment and piece of armor with its technical specs, a list and a page each.
+Desktop only. Opened from the menu and from every place in CSR that names one, with data-item="class" (ships too).
+
+The numbers are sc_specs.json's (see sc_specs.py). answer() is what /api/specs sends, fetched when the first page needs it.
+ITEMS_MODEL_JS is plain and tested with node. Peak damage stands only where it is a plain product: bursts, charged shots and
+several pellets show their parts instead. Sums over a ship leave out what depends on how its power is set."""
+import gzip
+import hashlib
+import json
+import os
+import threading
+
+import sc_specs
+
+SPECS = sc_specs.Specs(lambda: sc_specs.default_path(os.path.dirname(os.path.abspath(__file__))))
+_LOCK, _GZ = threading.Lock(), {}
+
+
+def payload(ships):
+    """ships: {class: [name, maker]}. Editions of a ship with the same name and numbers share a row."""
+    d, seen, out = SPECS.d, {}, {}
+    for cls in sorted(d["ships"], key=lambda c: (len(c), c)):
+        name, maker = ships.get(cls) or ("", "")
+        k = json.dumps([name, {a: b for a, b in d["ships"][cls].items() if a != "load"}], sort_keys=True)
+        if name and k not in seen:
+            seen[k] = cls
+            out[cls] = [name, maker, d["ships"][cls]]
+    named = {p[1]: d["of"][p[1]] for s in out.values() for p in s[2]["load"] if p[1]}
+    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "also": d.get("also", {})}
+
+
+def answer(ships, etag=None):
+    """(code, body, content type, headers) for /api/specs. ships() gives payload()'s argument."""
+    if not SPECS.d["specs"]:
+        return 404, "{}", "application/json", None
+    with _LOCK:
+        if not _GZ:
+            b = json.dumps(payload(ships()), ensure_ascii=False, separators=(",", ":")).encode()
+            _GZ.update(rev=hashlib.sha256(b).hexdigest()[:16], gz=gzip.compress(b, 6))
+    head = {"ETag": f'"{_GZ["rev"]}"', "Cache-Control": "no-cache"}
+    if etag and _GZ["rev"] in etag:
+        return 304, b"", "application/json", head
+    return 200, _GZ["gz"], "application/json; charset=utf-8", dict(head, **{"Content-Encoding": "gzip"})
+
+
+ITEMS_CSS = r"""
+.s-page.it-list,.s-page.it-one{height:100vh;min-height:44rem;box-sizing:border-box}
+.it-g{display:grid;grid-template-columns:13rem minmax(0,1fr);gap:2.2rem;flex:1;min-height:0}.it-k{overflow:auto;scrollbar-width:thin}.it-k h2{font-size:.84rem;font-weight:var(--w-text);color:var(--lb);margin:.9rem 0 .2rem}.it-k h2:first-child{margin-top:0}
+.it-k button{all:unset;box-sizing:border-box;cursor:pointer;display:flex;justify-content:space-between;width:100%;padding:.22rem .6rem;color:var(--lb)}.it-k button:hover{color:var(--tx)}.it-k button.s-sel{color:var(--tx)}.it-k button:focus-visible,.it-t tr:focus-visible{outline:1px solid var(--accent-hi);outline-offset:-1px}.it-k small{color:var(--dm);font-size:.84rem}
+.it-w{overflow:auto;min-height:0;scrollbar-width:thin}.it-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.it-t th{position:sticky;top:0;z-index:1;background:var(--bg);padding:0;font-weight:var(--w-text);text-align:left;border-bottom:1px solid var(--l3)}
+.it-t th button{all:unset;cursor:pointer;display:block;box-sizing:border-box;width:100%;padding:.3rem .5rem;color:var(--lb);font-size:.86rem;white-space:nowrap}.it-t th.r button{text-align:right}.it-t th button:hover,.it-t th.on button{color:var(--tx)}.it-t th.on{box-shadow:inset 0 -2px 0 var(--accent-hi)}.it-t th button:focus-visible{outline:1px solid var(--accent-hi);outline-offset:-1px}
+.it-t td{padding:.12rem .5rem;border-bottom:1px solid var(--l2);white-space:nowrap}.it-t td.r{text-align:right}.it-t td.p{width:4.4rem;padding-left:0}.it-t td.p .s-slot{width:4.2rem;height:2.1rem}.it-t td small{color:var(--lb);font-size:.86rem}.it-t tbody tr{cursor:pointer}.it-t tbody tr:hover{background:var(--hover-tint)}
+.it-n{max-width:19rem;overflow:hidden;text-overflow:ellipsis}
+.it-3{display:grid;grid-template-columns:21rem minmax(0,1fr) 23rem;gap:2.2rem;flex:1;min-height:0}.it-3>div{min-height:0;display:flex;flex-direction:column;gap:1.1rem;overflow:auto;scrollbar-width:thin}.it-3 .s-sec{flex:none}.it-3 .s-sec.fill{flex:1 1 12rem;min-height:12rem;display:flex;flex-direction:column}.it-3 .fill .s-bd{flex:1;min-height:0;overflow:auto;scrollbar-width:thin}
+.it-pic{position:relative;flex:1 1 20rem;min-height:14rem;background:var(--one)}.it-pic .s-pic{position:absolute;inset:1rem 2rem}.it-pic .s-pic>img{width:100%;height:100%;object-fit:contain;max-width:100%;max-height:100%}
+.it-f{display:grid;grid-template-columns:minmax(0,1fr) auto}.it-f>*{padding:.26rem 0;border-top:1px solid var(--l2)}.it-f>:nth-child(-n+2){border:0}.it-f span{color:var(--lb)}.it-f b{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.it-f small{color:var(--dm);font-weight:var(--w-text)}
+.it-r{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:3.6rem minmax(0,1fr) auto;gap:.7rem;align-items:center;width:100%;min-height:2.2rem;padding:.12rem .3rem .12rem 0;border-top:1px solid var(--l2)}.it-r:first-child{border:0}.it-r:hover{background:var(--hover-tint)}.it-r:focus-visible{outline:1px solid var(--accent-hi);outline-offset:-1px}.it-r .s-slot{width:3.6rem;height:1.9rem}
+.it-r small{color:var(--lb);font-size:.84rem;display:block}.it-r .v{color:var(--lb);font-variant-numeric:tabular-nums;white-space:nowrap}.it-r .s-scale{height:.3rem;margin-top:.15rem}.it-r.s-sel{padding-left:.5rem}.it-head h1 small{font-size:1rem;font-weight:var(--w-text);color:var(--lb);margin-left:.9rem}
+@media(max-width:1500px){.it-3{grid-template-columns:18rem minmax(0,1fr) 20rem;gap:1.6rem}}@media(max-width:1150px){.s-page.it-list,.s-page.it-one{height:auto}.it-g,.it-3{grid-template-columns:minmax(0,1fr)}.it-3>div,.it-k,.it-w{overflow:visible}.it-w{overflow-x:auto}}
+"""
+
+ITEMS_MODEL_JS = r"""
+const IT_DMG={p:'Physical',e:'Energy',d:'Distortion',t:'Thermal',b:'Biochemical',s:'Stun'}, itSum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
+// the kinds of the list: [key, title, group]
+const IT_KINDS=[['ship','Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['util','Mining & Utility','Vehicles'],['missile','Missiles & Bombs','Vehicles'],['rack','Missile Racks','Vehicles'],['shield','Shields','Components'],['power','Power Plants','Components'],['cooler','Coolers','Components'],['quantum','Quantum Drives','Components'],['radar','Radars','Components'],['life','Life Support','Components'],
+  ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
+const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
+const itKind=x=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!itFires(x)?'util':x.k==='weapon'?(itFires(x)?'weapon':'tool'):x.k;
+// peak damage a second, only where it is a plain product. The same rule as sc_specs.py
+function itDps(x){ const m=(x.modes||[])[0]||{}; return m.m==='beam'?itSum(m.dps)||null:!['single','auto'].includes(m.m)||(m.x||1)!==1||!itSum(x.dmg)?null:itSum(x.dmg)*m.rpm/60; }
+const itShot=x=>(itSum(x.dmg)||itSum(x.boom))*(((x.modes||[])[0]||{}).x||1);
+const itN=(v,d=0)=>v==null?'':(+v).toLocaleString('en-US',{maximumFractionDigits:d}), itNum=v=>itN(v,Math.abs(v)<10?2:Math.abs(v)<100?1:0);
+// the columns of a kind: [title, value of (specs, ship), text]. The first one is what a kind is compared by
+const IT_COLS={
+  ship:[['SCM, m/s',s=>s.scm],['Boost, m/s',s=>s.boost],['Top Speed, m/s',s=>s.max],['Pitch, \u00b0/s',s=>(s.turn||[])[0]],['Roll, \u00b0/s',s=>(s.turn||[])[2]],['Armor, HP',s=>s.armor],['Mass, t',s=>s.kg&&s.kg/1000]],
+  gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>(x.modes[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
+  missile:[['Damage',x=>itSum(x.boom)],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
+  shield:[['Shield, HP',x=>x.shield],['Recharge, HP/s',x=>x.regen],['Back After Break, s',x=>x.down],['Power, Segments',x=>x.use],['EM',x=>x.em]],
+  power:[['Power, Segments',x=>x.make],['EM',x=>x.em],['Health, HP',x=>x.hp]],cooler:[['Coolant, /s',x=>x.cool],['Power, Segments',x=>x.use],['IR',x=>x.ir],['EM',x=>x.em]],
+  quantum:[['Speed, Mm/s',x=>x.speed&&x.speed/1e6],['Cooldown, s',x=>x.wait],['EM',x=>x.em]],radar:[['Aim Assist, m',x=>x.aim],['Power, Segments',x=>x.use],['EM',x=>x.em]],life:[['Power, Segments',x=>x.use],['Health, HP',x=>x.hp]],
+  weapon:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>(x.modes[0]||{}).rpm],['Magazine',x=>x.mag],['Shot Speed, m/s',x=>x.v],['Weight, kg',x=>x.kg]],
+  magazine:[['Rounds',x=>x.mag]],attachment:[['Damage, x',x=>(x.mod||{}).damage],['Sound, x',x=>(x.mod||{}).soundRadius],['Recoil, x',x=>(x.mod||{}).recoil],['Zoom, x',x=>(x.mod||{}).zoomScale||(x.mod||{}).secondZoomScale]],
+  util:[['Health, HP',x=>x.hp],['Mass, kg',x=>x.kg]],rack:[['Health, HP',x=>x.hp]],tool:[['Weight, kg',x=>x.kg]],
+  suit:[['Damage Reduction, %',x=>(x.cut||{}).p],['Coldest, \u00b0C',x=>(x.temp||[])[0]],['Hottest, \u00b0C',x=>(x.temp||[])[1]],['Radiation, REM',x=>x.rad],['Weight, kg',x=>x.kg]]};
+const itCols=k=>IT_COLS[k]||IT_COLS.suit;
+const IT_LOW=new Set(['Back After Break, s','EM','IR','Lock Time, s','Cooldown, s','Mass, t','Mass, kg','Weight, kg','Coldest, \u00b0C','Sound, x','Recoil, x']), itLow=(k,t)=>IT_LOW.has(t)||t==='Power, Segments'&&k!=='power';     // here less is better, sorted that way first
+// the sections of an item's page: [[title, [[label, value, unit]]]]
+function itFacts(x){
+  const m=(x.modes||[])[0]||{}, A=[], add=(t,L)=>{ L=L.filter(r=>r[1]!==''&&r[1]!=null); if(L.length) A.push([t,L]); }, mix=o=>Object.entries(o||{}).map(([k,v])=>[IT_DMG[k],itNum(v)]), dps=itDps(x);
+  if(itFires(x)&&x.k!=='utility'){
+    const D=mix(x.dmg);
+    add('Damage',[['Peak Damage per Second',dps&&itN(dps)],[(m.x||1)>1?'Per Pellet':'Per Shot',itSum(x.dmg)?itNum(itSum(x.dmg)):''],['Pellets',(m.x||1)>1?m.x:''],['Type',D.length===1?D[0][0]:''],...(D.length>1?D:[]),['Explosion',itSum(x.boom)?itNum(itSum(x.boom)):''],['Explosion Type',Object.keys(x.boom||{}).length===1?mix(x.boom)[0][0]:''],['Fully Charged',m.full&&'x '+itNum(m.full)]]);
+    add('Firing',[...(x.modes||[]).filter(q=>q.m!=='heal').map((q,i,a)=>[{single:a.length>1?'Single':'Rate of Fire',auto:a.length>1?'Automatic':'Rate of Fire',burst:`Burst of ${q.n}`,charge:'Charge Time',beam:'Beam Reach'}[q.m]+(a.filter(z=>z.m===q.m).length>1&&q.m!=='burst'?` ${i+1}`:''),q.m==='charge'?itNum(q.charge):q.m==='beam'?(q.range||[]).map(itNum).join(' to '):itN(q.rpm),q.m==='charge'?'s':q.m==='beam'?'m':'shots/min']),['Pause Between Bursts',m.m==='burst'?itNum(m.wait):'','s']]);
+    add('Reach',[['Range',itN(x.range),'m'],['Shot Speed',itN(x.v),'m/s'],['Full Damage Up To',x.drop&&itN(x.drop[0]),'m'],['Loss After That',x.drop&&itN(x.drop[1],3),'per m'],['Lowest Damage',x.drop&&itNum(x.drop[2])]]);
+    add(x.cap?'Capacitor':'Ammo',x.cap?[['Shots Held',itN(x.cap)],['Recharge',itNum(x.regen),'shots/s'],['Recharge Delay',itNum(x.wait),'s']]:[['Rounds',x.mag&&itN(x.mag)]]);
+  }
+  if(x.k==='missile'){ add('Damage',[['Explosion',itN(itSum(x.boom))],...(mix(x.boom).length>1?mix(x.boom):[['Type',(mix(x.boom)[0]||[])[0]]])]); add('Guidance',[['Seeker',{CrossSection:'Cross Section',Infrared:'Infrared',Electromagnetic:'Electromagnetic'}[x.seek]||''],['Lock Range',x.lock&&x.lock[1]?`${itN(x.lock[0]||0)} to ${itN(x.lock[1])}`:'','m'],['Lock Time',itNum(x.locktime||null)||'','s']]); add('Flight',[['Speed',itN(x.v),'m/s'],['Arms After',x.arm&&itNum(x.arm),'s']]); }
+  if(x.k==='shield') add('Shield',[['Strength',itN(x.shield),'HP'],['Recharge',itN(x.regen),'HP/s'],['Pause After Damage',itNum(x.hurt),'s'],['Back After Break',itNum(x.down),'s']]);
+  if(x.k==='quantum') add('Quantum Travel',[['Speed',itN(x.speed/1e6),'Mm/s'],['Cooldown',itNum(x.wait),'s']]);
+  if(x.k==='radar') add('Radar',[['Aim Assist Up To',itN(x.aim),'m']]);
+  if(x.mod) add('Changes',Object.entries(x.mod).map(([k,v])=>[{damage:'Damage',soundRadius:'Sound',recoil:'Recoil',fireRate:'Fire Rate',projectileSpeed:'Shot Speed',min:'Smallest Spread',max:'Largest Spread',firstAttack:'First Shot Spread',attack:'Spread per Shot',decay:'Spread Recovery',zoomScale:'Zoom',secondZoomScale:'Second Zoom',zoomTimeScale:'Time to Aim',ammoCost:'Ammo per Shot',heatGeneration:'Heat'}[k]||'', 'x '+itNum(v)]).filter(r=>r[0]));
+  if(x.k==='magazine') add('Magazine',[['Rounds',itN(x.mag)]]);
+  if(x.k==='armor'){ const c=x.cut||{}, v=Object.values(c), one=v.length>4&&['p','e','d','t','b'].every(k=>c[k]===c.p);
+    add('Protection',one?[['Damage Reduction',itNum(c.p),'%'],['Stun',c.s!==c.p?itNum(c.s||0):'','%']]:Object.entries(c).map(([k,q])=>[IT_DMG[k],itNum(q),'%']));
+    add('Climate',[['Temperature',x.temp?`${itN(x.temp[0]||0)} to ${itN(x.temp[1]||0)}`:'','\u00b0C'],['Radiation',itN(x.rad),'REM'],['Scrub Rate',itNum(x.scrub),'REM/s']]);
+    add('Fit',[['Class',{L:'Light',M:'Medium',H:'Heavy'}[x.w]||''],['Fits Cores',x.cores?[...x.cores].map(q=>({L:'Light',M:'Medium',H:'Heavy'}[q])).join(', '):'']]); }
+  add('Power & Signature',[['Power Made',x.make&&itN(x.make),'segments'],['Coolant Made',x.cool&&itN(x.cool),'/s'],['Power Use',x.use&&itN(x.use),'segments'],['EM',x.em&&itN(x.em)],['IR',x.ir&&itN(x.ir)]]);
+  const own=!['armor','weapon','attachment','magazine'].includes(x.k); add('Body',[['Size',own&&x.s!=null?'S'+x.s:''],['Health',x.hp&&itN(x.hp),'HP'],[own?'Mass':'Weight',x.kg&&itNum(x.kg),'kg']]);
+  return A;
+}
+// a ship's page: its own numbers and the plain sums over its stock parts
+function itShipFacts(s,specOf){
+  const L=s.load.map(p=>specOf(p[1])).filter(Boolean), sum=k=>L.reduce((a,x)=>a+(x[k]||0),0), A=[], add=(t,R)=>{ R=R.filter(r=>r[1]!==''&&r[1]!=null); if(R.length) A.push([t,R]); }, G=L.filter(x=>x.k==='gun'&&itFires(x)), open=G.filter(x=>itDps(x)==null).length, dps=G.reduce((a,x)=>a+(itDps(x)||0),0);
+  const bub=L.filter(x=>x.k==='shield');
+  add('Flight',[['SCM Speed',s.scm&&itN(s.scm),'m/s'],['Boost',s.boost&&itN(s.boost),'m/s'],['Top Speed',s.max&&itN(s.max),'m/s'],['Pitch',s.turn&&itNum(s.turn[0]),'\u00b0/s'],['Yaw',s.turn&&itNum(s.turn[1]),'\u00b0/s'],['Roll',s.turn&&itNum(s.turn[2]),'\u00b0/s'],['Mass',s.kg&&itN(s.kg/1000,1),'t']]);
+  add('Defense',[['Shield',bub.length?itN(sum('shield')):'','HP'],['Armor',s.armor&&itN(s.armor),'HP'],['Hull, '+itPart((s.hull||[])[0]),s.hull&&itN(s.hull[1]),'HP']]);
+  add('Firepower, All Guns',[['Peak Damage per Second',dps?itN(dps):''],['Guns Not Counted',open||'']]);
+  add('Power',[['Power Made',itN(sum('make')||null),'segments'],['Parts at Full Use',itN(sum('use')||null),'segments'],['Coolant Made',itN(sum('cool')||null),'/s']]);
+  add('Fuel',[['Hydrogen',s.fuel&&s.fuel[0]?itNum(s.fuel[0]):'','SCU'],['Quantum',s.fuel&&s.fuel[1]?itNum(s.fuel[1]):'','SCU']]);
+  return A;
+}
+const itPart=n=>String(n||'').replace(/^hardpoint_/i,'').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\b[a-z]/g,c=>c.toUpperCase());
+// the stock parts of a ship, the same ones of a kind together: [[class, count, spec]]
+function itStock(s,specOf){ const M=new Map(), ord=['gun','missile','rack','shield','power','cooler','quantum','radar','life']; for(const p of s.load){ const x=specOf(p[1]); if(x&&ord.includes(x.k)){ const e=M.get(p[1])||[p[1],0,x]; e[1]++; M.set(p[1],e); } } return [...M.values()].sort((a,b)=>ord.indexOf(a[2].k)-ord.indexOf(b[2].k)||b[2].s-a[2].s); }
+// ships with an open slot for something of this kind and size: [[ship class, slots]]
+function itFits(ships,x,specOf){ const R=[]; if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
+function itSort(rows,col,up){ const v=r=>col?col[1](r.x):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
+if(typeof module!=='undefined') module.exports={itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,IT_KINDS};
+"""
+
+ITEMS_JS = r"""
+// ==== catalog ====
+const IT={d:null,err:'',wait:null,kind:'ship',q:'',size:'',sort:null,up:false,sel:null,back:null};
+const itLoad=()=>IT.wait=IT.wait||fetch('/api/specs').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ const by=d.by={}, of=d.of; d.list=[];
+    for(const [c,n,m,cl,g,i,sk] of d.rows){ const r={c,n,m:(d.makers[m]||'').replace(/^Unknown$/i,''),cl,g,x:d.specs[i],sk,k:itKind(d.specs[i])}; d.list.push(r); by[c]=r; sk.forEach(s=>{ by[s[0]]=r; }); if(r.x.own) d.list.pop(); }
+    for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};
+    for(const c in d.ships){ const [n,m,x]=d.ships[c], r={c,n,m,cl:'',g:'',x,sk:[],k:'ship'}; d.list.push(r); by[c]=r; }
+    d.spec=c=>of[c]?d.specs[of[c][0]]:by[c]&&by[c].x; IT.d=d; return d; }).catch(()=>{ IT.wait=null; IT.err='Specs could not be loaded.'; });
+const itCls=c=>{ c=String(c||'').toLowerCase(); const d=IT.d; c=d.also[c]||c; if(d.by[c]) return c; for(let q=c;q.includes('_');){ q=q.slice(0,q.lastIndexOf('_')); if(d.ships[q]) return q; } return null; };
+const itOpen=(c,back)=>{ IT.sel=String(c||'').toLowerCase()||null; IT.back=back===undefined?(section==='items'?IT.back:section):back; gotoSec('items'); };
+const itPic=(r,o={})=>r.k==='ship'?picHtml('ship',r.c,{sil:'ship',...o}):picHtml('item',r.c,{sil:IT_SIL[r.k]||'item',...o});
+const IT_SIL={gun:'shipgun',util:'mining',missile:'shipgun',rack:'shipgun',shield:'shield',power:'power',cooler:'cooler',quantum:'drive',weapon:'rifle',tool:'item',attachment:'optic',magazine:'mag',helmet:'helmet',core:'core',arms:'arms',legs:'legs',undersuit:'suit',backpack:'backpack'};
+const itSlot=r=>`<span class="s-slot">${itPic(r)}</span>`, itBp=r=>{ const C=new Set([r.c,...r.sk.map(s=>s[0])]); return bpAll().filter(b=>C.has((b[2]||'').toLowerCase())); };
+const itSub=r=>[r.m,r.x.s!=null&&!['ship','weapon','tool','attachment','magazine'].includes(r.k)&&r.x.k!=='armor'?'Size '+r.x.s:'',r.cl,r.g?'Grade '+r.g:'',r.x.own?'Made for One Ship':''].filter(Boolean).join(', ');
+const itFlown=c=>shipsOf().list.find(s=>{ const k=String(s.c||'').toLowerCase(); return k===c||k&&itCls(k)===c; });
+function secItems(){
+  if(!IT.d){ $('#content').innerHTML=`<div class="s-page">${headBox('Catalog')}<div class="s-empty">${IT.err||'Loading'}</div></div>`; if(!IT.err) itLoad().then(()=>{ if(section==='items') redraw(); }); IT.err=''; return; }
+  const c=IT.sel&&itCls(IT.sel); if(c) itPage(IT.d.by[c],c); else { IT.sel=null; itList(); }
+}
+function itRows(){ const q=IT.q.trim().toLowerCase().split(/\s+/).filter(Boolean); return IT.d.list.filter(r=>q.length?q.every(w=>(r.n+' '+r.m+' '+r.cl).toLowerCase().includes(w)||r.sk.some(s=>s[1].toLowerCase().includes(w))):r.k===IT.kind); }
+function itList(){
+  const D=IT.d, num={}; D.list.forEach(r=>{ num[r.k]=(num[r.k]||0)+1; }); let g='';
+  const side=IT_KINDS.filter(k=>num[k[0]]).map(([k,t,h])=>`${h!==g?(g=h,`<h2>${h}</h2>`):''}<button type="button" data-itk="${k}" class="${k===IT.kind&&!IT.q?'s-sel':''}" aria-pressed="${k===IT.kind&&!IT.q}"><span>${t}</span><small>${fmt(num[k])}</small></button>`).join('');
+  $('#content').innerHTML=`<div class="s-page it-list"><div class="s-head"><h1>Catalog</h1><div class="rt" style="gap:1.4rem"><span id="itSize"></span>${findBox('itFind','Search Everything',IT.q,'width:20rem')}</div></div><div class="it-g"><div class="it-k">${side}</div><div class="it-w" id="itT"></div></div></div>`;
+  $('#itFind').oninput=e=>{ IT.q=e.target.value; itTable(); document.querySelectorAll('[data-itk]').forEach(b=>{ const on=!IT.q&&b.dataset.itk===IT.kind; b.classList.toggle('s-sel',on); b.setAttribute('aria-pressed',on); }); }; itTable();
+}
+function itTable(){
+  const box=$('#itT'); if(!box) return; let R=itRows(); const mixed=!!IT.q&&new Set(R.map(r=>r.k)).size!==1, kind=mixed?null:IT.q?(R[0]||{}).k:IT.kind;
+  const S=[...new Set(R.map(r=>r.x.s))].filter(s=>s!=null).sort((a,b)=>a-b), sized=!mixed&&['gun','util','missile','rack','shield','power','cooler','quantum','radar'].includes(kind)&&S.length>1; if(!sized||!S.includes(IT.size)) IT.size='';
+  $('#itSize').innerHTML=sized?`<div class="s-seg s" role="group" aria-label="Size"><button type="button" data-its="" class="${IT.size===''?'on':''}">All Sizes</button>${S.map(s=>`<button type="button" data-its="${s}" class="${IT.size===s?'on':''}">S${s}</button>`).join('')}</div>`:'';
+  if(IT.size!=='') R=R.filter(r=>r.x.s===IT.size);
+  const C=mixed||!kind?[]:itCols(kind), w=IT.sort==null?(kind==='ship'||mixed||sized&&IT.size===''?-1:0):IT.sort      // guns of all sizes are not ranked against each other
+  , up=IT.sort==null?w<0||itLow(kind,(C[w]||[])[0]):IT.up; R=itSort(R,w<0?null:C[w],up);
+  const arrow=i=>i===w?` aria-sort="${up?'ascending':'descending'}"`:'', word=IT_KINDS.reduce((o,k)=>(o[k[0]]=k[1],o),{}), sizes=!mixed&&sized&&IT.size==='', cls=!mixed&&R.some(r=>r.g);
+  box.innerHTML=!R.length?'<div class="s-empty">Nothing Found</div>':`<table class="it-t"><thead><tr><th></th><th class="${w<0?'on':''}"${arrow(-1)}><button type="button" data-itc="-1">Name</button></th>${mixed?'<th><button type="button" disabled>Kind</button></th>':''}${sizes?'<th><button type="button" disabled>Size</button></th>':''}<th><button type="button" disabled>Maker</button></th>${cls?'<th><button type="button" disabled>Class</button></th>':''}${C.map((c,i)=>`<th class="r ${i===w?'on':''}"${arrow(i)}><button type="button" data-itc="${i}">${c[0]}</button></th>`).join('')}</tr></thead><tbody>`+
+    R.slice(0,400).map(r=>`<tr data-item="${attrEsc(r.c)}" tabindex="0"><td class="p">${itSlot(r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${mixed?`<td><small>${word[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}<td><small>${esc(r.m)}</small></td>${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`).join('')+'</tbody></table>'; box.scrollTop=0;
+}
+const itBox=(t,L)=>secBox(t,'',`<div class="it-f">${L.map(([k,v,u])=>`<span>${k}</span><b>${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`);
+const itRow=(r,sub,v,bar,on)=>`<button type="button" class="it-r ${on?'s-sel':''}" data-item="${attrEsc(r.c)}" ${on?'aria-current="true"':''}>${itSlot(r)}<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(r.n)}</span>${sub?`<small>${sub}</small>`:''}${bar||''}</span><span class="v">${v||''}</span></button>`;
+function itPage(r,cls){
+  const D=IT.d, x=r.x, ship=r.k==='ship', back=IT.back&&IT.back!=='items'&&SECTIONS[IT.back]?[IT.back,SECTIONS[IT.back].title]:['items','Catalog'], F=ship?itShipFacts(x,D.spec):itFacts(x), one=r.sk.find(s=>s[0]===cls), name=one?one[1]:r.n;
+  let right='';
+  if(ship){
+    const L=itStock(x,D.spec).filter(([c])=>D.by[c]&&D.by[c].n), f=itFlown(r.c);
+    right=(f?secBox('Your Record',`${hrs(f.h)} h`,`<button type="button" class="s-btn" data-ship="${attrEsc(f.n)}">Your Flights</button>`):'')+secBox('Stock Parts',plural(L.reduce((a,p)=>a+p[1],0),'Part'),L.map(([c,n,q])=>itRow(D.by[c],`${(IT_KINDS.find(k=>k[0]===itKind(q))||[])[1]||''}${q.s!=null?`, Size ${q.s}`:''}`,n>1?n+'x':'')).join('')||'<div class="s-empty">None</div>','','fill');
+  }else{
+    const C=itCols(r.k), col=C[0], val=q=>col[1](q.x), P=(r.x.own?[r]:[]).concat(D.list).filter(q=>q.k===r.k&&(q.x.s===x.s||['weapon','tool','attachment','magazine'].includes(r.k)||x.k==='armor')&&val(q)), max=Math.max(...P.map(val),0), low=itLow(r.k,col[0]), S=itSort(P,col,low), bps=itBp(r), bp=bps.filter(b=>(b[2]||'').toLowerCase()===cls).concat(bps).slice(0,1), fits=itFits(D.ships,x,D.spec).map(([c,n])=>[D.by[c],n,itFlown(c)]).sort((a,b)=>!!b[2]-!!a[2]||a[0].n.localeCompare(b[0].n));
+    const sized=x.k!=='armor'&&!['weapon','tool','attachment','magazine'].includes(r.k), title=(IT_KINDS.find(k=>k[0]===r.k)||[])[1];
+    right=(bp.length?secBox('Blueprint','',bp.map(b=>`<button type="button" class="it-r" data-bp="${attrEsc(b[0])}"><span class="s-slot">${picHtml('item',b[2],{sil:IT_SIL[r.k]||'item'})}</span><span class="s-cutoff">${esc(b[1])}</span><span class="v ${bpHas(b)?'s-ok':''}">${bpHas(b)?'Owned':'Missing'}</span></button>`).join('')):'')+
+      (S.length>1&&val(r)?secBox(sized?`Size ${x.s} ${title}`:title,col[0],S.map((q,i)=>itRow(q,'',itNum(val(q)),`<span class="s-scale"><i style="width:${(100*val(q)/max).toFixed(1)}%"></i></span>`,q===r)).join(''),'','fill'):'')+
+      (fits.length?secBox(`Ships With a Size ${x.s} Slot`,fmt(fits.length),fits.map(([q,n,f])=>itRow(q,'',[f?'Flown':'',n>1?n+' Slots':''].filter(Boolean).join(', '))).join(''),'','fill'):'')+
+      (r.sk.length?secBox('Same Specs, Other Look',fmt(r.sk.length),[[r.c,r.n],...r.sk].filter(s=>s[0]!==cls).slice(0,60).map(([c,n])=>`<button type="button" class="it-r" data-item="${attrEsc(c)}"><span class="s-slot">${picHtml('item',c,{sil:IT_SIL[r.k]||'item'})}</span><span class="s-cutoff">${esc(n)}</span><span class="v s-ok">${bps.some(b=>(b[2]||'').toLowerCase()===c&&bpHas(b))?'Blueprint Owned':''}</span></button>`).join(''),'','fill'):'');
+  }
+  $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(itSub(r))}</small></h1></div><div class="rt">${ship&&x.load.length?`<button type="button" class="s-btn p" data-lonew="${attrEsc(r.c)}">Build Loadout</button>`:''}<a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:480})}</div></div><div>${right}</div></div></div>`;
+  const on=$('.it-r.s-sel'); if(on) on.closest('.s-bd').scrollTop=on.offsetTop-on.closest('.s-bd').offsetTop-90;
+}
+document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;
+  if(b=t('itk')){ Object.assign(IT,{kind:b.dataset.itk,q:'',sort:null,size:''}); itList(); const n=$(`[data-itk="${IT.kind}"]`); if(n) n.focus({preventScroll:true}); }
+  else if(b=t('its')){ IT.size=b.dataset.its===''?'':+b.dataset.its; itTable(); }
+  else if(b=t('itc')){ const i=+b.dataset.itc, k=IT.q?null:IT.kind, first=i<0||itLow(k,(itCols(k||'ship')[i]||[])[0]), was=b.closest('th').getAttribute('aria-sort'); IT.up=was?was!=='ascending':first; IT.sort=i; itTable(); const n=$(`[data-itc="${i}"]`); if(n) n.focus({preventScroll:true}); }
+  else if(b=t('itback')){ e.preventDefault(); IT.sel=null; const s=b.dataset.itback; IT.back=null; gotoSec(s); }
+  else if(b=t('item')){ e.preventDefault(); e.stopPropagation(); itOpen(b.dataset.item); }
+});
+document.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('tr[data-item]')){ e.preventDefault(); itOpen(e.target.dataset.item); } });
+"""
+
+
+def script():
+    return ITEMS_MODEL_JS + ITEMS_JS

@@ -22,6 +22,7 @@ from collections import Counter
 import sc_biomes
 import sc_bodies
 import sc_csr_data
+import sc_csr_weather
 import sc_hold
 import sc_livelog
 import sc_plan
@@ -68,6 +69,7 @@ def places(cat, raw=None):
     ground = [g for b, L in raw.PLACES.items() for g in sc_biomes.biomes(b, L)] if raw else []
     kinds = {}
     biome = {i: [_index(kinds, g[0]), int(g[1])] for i, g in enumerate(ground) if g}
+    warm = [w for b, L in raw.PLACES.items() for w in sc_csr_weather.days(b, L, raw.BODIES[b]["r"])] if raw else []
     for i, p in enumerate(cat.rows):
         got = sc_services.SERVICES.get(p["sys"], {}).get(p["body"] or "", {}).get(p["name"])
         if got:
@@ -83,7 +85,7 @@ def places(cat, raw=None):
     return {"s": [[k, v] for k, v in sc_plan.SYSTEMS.items()],
             "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
             "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN,
-            "e": list(kinds), "m": biome}
+            "e": list(kinds), "m": biome, "w": {i: w for i, w in enumerate(warm) if w}}
 
 
 _FILE = {}
@@ -286,16 +288,16 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
     """One order for every stop of sc_plan.open_missions(), over ground, through space and into other systems: {"n" accepted,
     "placed" with a place, "route" missions on the route, "s" (seconds), "short" (the shortest order's), "manual", "asked":
     {"s", "seq": [[stop, seconds]]} or None when that order delivers before the pickup, "ship", "fuel" (% of its quantum
-    tank), "cls": {mission id: contract class}, "body" (the first stop's, for the map), "sys", "start", "stops": [...], "open": [...]}.
+    tank), "cls": {mission id: contract class}, "names": {mission id: title}, "body" (the first stop's, for the map), "sys", "start", "stops": [...], "open": [...]}.
     A stop: {id, i: row number, name, area, group, type, body, sys, zone, xyz, ll, up (m), course, km or gm of the way there,
     via: the gateway passed, fuel (%), s, at: seconds from the start, un, lo: [[SCU, goods, mission id]], on: SCU on board after it, tasks,
-    waits, before: [ids], own: added by hand, set: [missions placed by hand], mis: how many missions}.
+    waits, before: [ids], own: added by hand, mids: its missions, set: the ones placed by hand, mis: how many missions}.
     ship: its class. hold: the order shown so far, it stays while a new one saves less than HOLD_S.
     holds: the sizes of ships' holds the player gave. "hold" is sc_hold.for_plan()."""
     cat = sc_csr_data.catalog() if cat is None else cat
     store = store or {}
     out = {"n": len(missions), "placed": 0, "route": 0, "body": None, "sys": None, "s": 0, "short": 0, "manual": False, "asked": None,
-           "ship": None, "fuel": None, "hold": None, "cls": {m["id"]: m["cls"] for m in missions if m.get("cls")}, "start": None, "stops": [], "open": []}
+           "ship": None, "fuel": None, "hold": None, "cls": {m["id"]: m["cls"] for m in missions if m.get("cls")}, "names": {m["id"]: m["title"] for m in missions}, "start": None, "stops": [], "open": []}
     if cat is None:
         out["open"] = [{"mission": m["id"], "title": m["title"], "text": ""} for m in missions]
         return out
@@ -353,7 +355,7 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
             "s": None if leg["s"] is None else round(leg["s"]), "at": round(total), **(box or {"un": [], "lo": [], "on": None}),
             "tasks": _tasks(s), "waits": waits.get(i, []), "before": [ids[j] for j in sorted(before[i])],
             "own": any(t["role"] == "own" for t in s["tasks"]), "mis": len({t["mission"] for t in s["tasks"] if t["mission"]}),
-            "set": [t["mission"] for t in s["tasks"] if t["mission"] in by_hand], "titles": list(dict.fromkeys(t["title"] for t in s["tasks"] if t["title"]))})
+            "mids": list(dict.fromkeys(t["mission"] for t in s["tasks"] if t["mission"])), "set": [t["mission"] for t in s["tasks"] if t["mission"] in by_hand], "titles": list(dict.fromkeys(t["title"] for t in s["tasks"] if t["title"]))})
         was = p
     head = route[order[0]]["place"]
     out.update(body=head["body"], sys=head["sys"], s=round(total), ship=ways.drive["ship"], fuel=None if gas is None else round(gas, 1),
@@ -374,14 +376,20 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
 GLOBE_POINTS = 420
 
 
-def brief(p, cat=None):
+def accepted(p, match=None):
+    """[[row of the mission list or None, title]] of the accepted missions, for the blueprint they give"""
+    names, cls = p.get("names") or {}, p.get("cls") or {}
+    return [[match(cls[i]) if match and i in cls else None, t] for i, t in names.items()]
+
+
+def brief(p, cat=None, match=None):
     """plan() for the small box on What's Next: the same stops in the same order. {"n", "placed", "live", "at", "s", "less" (seconds
     shorter than as accepted, None when that can't be flown), "systems", "start", "stops": [{name, s, task, more}], "body": the first
-    stop's, "route": unit vectors of the stops there, "globe": [unit vectors], "open": [titles without a place]}"""
+    stop's, "acc": [[row of the mission list or None, title]] of every accepted one, "route": unit vectors of the stops there, "globe": [unit vectors], "open": [titles without a place]}"""
     cat = sc_csr_data.catalog() if cat is None else cat
     unit = lambda v: [round(x / (math.hypot(*v) or 1) * 1000) for x in v]
     out = {"n": p["n"], "placed": p["placed"], "live": p.get("live", True), "at": p.get("at"), "s": p["s"], "less": p["asked"]["s"] - p["s"] if p["asked"] else None,
-           "systems": len({s["sys"] for s in p["stops"]}), "start": p["start"] and p["start"]["name"], "body": p["body"], "route": [], "globe": [],
+           "systems": len({s["sys"] for s in p["stops"]}), "start": p["start"] and p["start"]["name"], "body": p["body"], "acc": accepted(p, match), "route": [], "globe": [],
            "stops": [], "open": [m["title"] for m in p["open"]]}
     for s in p["stops"]:
         what = s["tasks"] if s["un"] or s["lo"] or not s["titles"] else s["titles"]

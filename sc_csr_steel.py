@@ -99,7 +99,7 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .s-i.sub{height:1.9rem;font-size:.9rem;margin-left:1.5rem}.s-i .chev{width:.6rem;margin-left:.2rem;transition:transform .15s}.s-i[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .s-nav hr{border:0;height:1px;margin:.55rem 1.4rem;flex:none;background:var(--cut);box-shadow:0 1px 0 var(--hi2)}
 #nav{display:flex;flex-direction:column;flex:none}#subs{display:flex;flex-direction:column}#subs[hidden]{display:none}
-.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
+.navn{margin-left:auto;margin-right:.9rem;font-style:normal;font-size:.84rem;color:var(--accent-text)}.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
 .s-foot{margin-top:auto;padding:.8rem 1.2rem 0;display:flex;flex-direction:column;gap:.6rem;flex:none}
 .s-tools{display:flex;justify-content:space-between;gap:2px;padding:3px;border-radius:.45rem;background:var(--wellbg);box-shadow:var(--well)}
 .iconbtn,.statusbtn{all:unset;box-sizing:border-box;flex:1;height:2rem;display:grid;place-items:center;border-radius:.3rem;color:var(--lb);cursor:pointer;position:relative}
@@ -230,7 +230,7 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .foot-link,.act{border-radius:.32rem;background:var(--btn);border:0;box-shadow:var(--btns);color:var(--tx)}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,#updBox,#scopeWrap{display:none}
-  .s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
+  .navn{position:absolute;right:.15rem;top:.1rem;margin:0;font-size:.72rem}.s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
   .scopemenu,.bellmenu,.statusmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
 }
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
@@ -313,22 +313,24 @@ lookSize(); addEventListener('resize',lookSize);
 document.fonts.load('700 20px "Hanken Grotesk"','0').then(f=>{ if(f.length&&section==='overview') redraw(); }).catch(()=>{});
 
 // ---- the menu: a page shows up here once SECTIONS has it, 0 is a line
-const NAV=['overview','next','blueprints','reputation','plan','places',0,'missions','ships','flight','combat','economy','activity',0];
+const NAV=['overview','next','blueprints','reputation','plan','places',0,'missions','ships','items','loadouts','flight','combat','economy','activity',0];
 const NAV_MORE=['stability','system','orgs','legacy'];
 const NAV_IC={overview:'M2 13V7l6-4 6 4v6zM6 13V9h4v4',next:'M2 8h10M8 4l4 4-4 4M14.5 3v10',blueprints:'M2 2h12v12H2zM5 5h6v6H5zM8 2v3M8 11v3M2 8h3M11 8h3',reputation:'M8 1.5l5.5 2.2v4C13.5 11 11 13.5 8 14.5 5 13.5 2.5 11 2.5 7.7v-4zM5.5 7.5l2 2 3-3.5',
   plan:'M3.5 12.5a1.5 1.5 0 1 0 0-.01M12.5 3.5a1.5 1.5 0 1 0 0-.01M5 12.5h5a2.25 2.25 0 0 0 0-4.5H6a2.25 2.25 0 0 1 0-4.5h5',places:'M8 14.5S3 10 3 6.3a5 5 0 0 1 10 0C13 10 8 14.5 8 14.5zM8 8a1.7 1.7 0 1 0 0-.01',missions:'M4 2h8v12H4zM6 5.5h4M6 8h4M6 10.5h2.5',
   ships:'M8 1.5l1.5 6 5 3v1.5l-5-1v2l1.5 1.5H5l1.5-1.5v-2l-5 1V10.5l5-3z',flight:'M2 12c4 0 6-1.5 8-6M7.5 6.5L10.5 5l1.3 3M2 14.5h12',combat:'M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M12.5 8a4.5 4.5 0 1 0 0 .01',economy:'M2 13.5h12M3.5 13v-4M6.5 13V6M9.5 13V8M12.5 13V3',
-  activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
+  loadouts:'M2 4.5h7M13 4.5h1M9 2.5h4v4H9zM2 11.5h1M7 11.5h7M3 9.5h4v4H3z',items:'M2.5 3h11M2.5 6.5h11M2.5 10h11M2.5 13.5h11M6 3v10.5',activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
 let navOpen=false;
 function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next' : section; }
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
   const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;
-  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':''}</button>`:'';
+  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':k==='next'?'<i class="navn" id="navNext"></i>':''}</button>`:'';
   $('#nav').innerHTML=NAV.map(k=>k?li(k):'<hr>').join('')+
     `<button type="button" class="s-i" id="navMore" aria-expanded="${navOpen}" title="More">${navIcon('more')}<span>More</span><svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><div id="subs" ${navOpen?'':'hidden'}>${NAV_MORE.map(k=>li(k,'sub')).join('')}</div>`;
-  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH);
+  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH); navCount();
 }
+// how many blueprints you track, beside What's Next
+function navCount(){ const e=$('#navNext'); if(e) e.textContent=bpPins().length||''; }
 $('#nav').onclick=e=>{
   const s=e.target.closest('[data-sec]'); if(s){ gotoSec(s.dataset.sec); return; }
   if(e.target.closest('#navMore')){ navOpen=!navOpen; renderNav(); if(navOpen) $('#subs').scrollIntoView({block:'nearest'}); $('#navMore').focus({preventScroll:true}); } };

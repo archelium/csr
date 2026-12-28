@@ -1,0 +1,61 @@
+"""Temperature on the Places card: now, the curve over the next hours with day and night, low and high. Nyx I only.
+
+The formula is fitted to CSR's own recordings, December 2026, game 5.0: the climate map at the place, less with height,
+up and down with the sun. At places it had not seen, half of the readings were within 1.1 C and 90 % within 5 C.
+On Hurston and microTech it misses by 7 C and more, so no other body is in sc_climate.py.
+Rain and clouds are in no file and no telemetry as something that can be worked out ahead."""
+import math
+
+import sc_biomes
+import sc_climate
+
+FLOOR, LOW = -11.02, -10        # C the formula goes down to, C at the bottom of the climate map
+THIN = .167                     # less of it per km up
+MEAN, SWING = 1.106, .185       # of the climate value: the day's middle, up and down from there
+PEAK = 78.3                     # degrees the sun is past noon when it is hottest
+SPREAD = 5                      # C, 90 % of the readings are closer
+
+
+def days(body, rows, radius):
+    """[(middle, swing) in C or None] for the rows of a body. All None where the formula isn't proven."""
+    crc, temps = sc_climate.AT.get(body, (0, ()))
+    if len(temps) != len(rows) or crc != sc_biomes.check(rows):
+        return [None] * len(rows)
+    out = []
+    for r, t in zip(rows, temps):
+        k = None if t is None else (t / 10 - LOW) * math.exp(-THIN * (math.hypot(*r[3:6]) / 1000 - radius))
+        out.append(None if k is None else (round(FLOOR + k * MEAN, 1), round(k * SWING, 1)))
+    return out
+
+
+WEATHER_CSS = r"""
+.s-wx{flex:none;margin-top:.7rem;border-top:1px solid var(--l3);position:relative;padding-top:.4rem}.s-wx::before{content:"";position:absolute;left:0;top:-1px;width:1.6rem;height:3px;background:var(--accent-hi)}
+.s-wx .hd{display:flex;justify-content:space-between;align-items:baseline;gap:.6rem;font-size:.93rem;white-space:nowrap}.s-wx .hd span{color:var(--lb);font-size:.86rem}.s-wx .hd span b{color:var(--tx)}
+.s-wx .now{font-size:1.75rem;line-height:1.2;color:var(--accent-hi);font-weight:var(--w-strong)}.s-wx .now small{display:inline;font-size:.86rem;color:var(--lb);font-weight:400;margin-left:.35rem}
+.s-wx svg{display:block;width:100%;height:6.2rem;margin-top:.2rem;font-variant-numeric:tabular-nums}
+"""
+
+WEATHER_JS = r"""
+// ==== temperature on the place card ====
+// PLC.w: row -> [the day's middle, up and down from it] in C, only where the formula is proven
+const WX={peak:__PEAK__,spread:__SPREAD__,hours:3.2}, wxT=(w,h)=>w[0]+w[1]*Math.cos((h-WX.peak)*Math.PI/180), wxN=v=>String(Math.round(v)).replace('-','\u2212'), wxAt=t=>{ const d=new Date(t*1000); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+const wxHas=i=>!!(PLC.w&&PLC.w[i]&&sunHour(i));
+function wxCurve(i,W,H){
+  const w=PLC.w[i], z=remPx(), now=Date.now()/1000, S=WX.hours*3600, N=160, P=[...Array(N+1)].map((_,q)=>{ const t=now+q/N*S, h=sunHour(i,t)[0]; return [q/N,wxT(w,h),Math.abs(h)<90,t]; }), f=12*z, t0=20*z, b=H-19*z, X=u=>5*z+u*(W-10*z), Y=v=>t0+18*z+(1-(v-w[0]+w[1])/(2*w[1]||1))*(b-t0-38*z), tx=(x,y,s,c)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" fill="var(--${c})" font-size="${f}">${s}</text>`; let s='', a=0;
+  for(let q=1;q<=N;q++) if(q===N||P[q][2]!==P[a][2]){ const x=X(P[a][0]), l=X(P[q][0])-x; s+=`<rect x="${x.toFixed(1)}" y="${t0.toFixed(1)}" width="${l.toFixed(1)}" height="${(b-t0).toFixed(1)}" fill="${P[a][2]?'var(--tx)':'#000'}" opacity="${P[a][2]?.09:.22}"/>`; if(l>40*z) s+=tx(x+l/2,t0-6*z,P[a][2]?'Day':'Night','lb'); a=q; }
+  const L=P.map((p,q)=>`${q?'L':'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join(''); s+=`<path d="${L}" fill="none" stroke="var(--accent-hi)" stroke-width="${2*z}"/>`;
+  for(let q=1;q<N;q++){ const d=P[q][1]-P[q-1][1], e=P[q+1][1]-P[q][1]; if(d*e<=0&&d){ const x=X(P[q][0]), y=Y(P[q][1]); s+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${2.6*z}" fill="var(--accent-hi)"/>`+tx(Math.min(Math.max(x,16*z),W-16*z),y+(d>0?-7:15)*z,wxN(P[q][1])+'\u00b0','tx'); } }
+  s+=`<circle cx="${X(0)}" cy="${Y(P[0][1]).toFixed(1)}" r="${4*z}" fill="var(--warn)"/>`;
+  for(let t=Math.ceil(now/3600)*3600;t<now+S;t+=3600){ const x=X((t-now)/S); if(x>18*z&&x<W-18*z) s+=`<path d="M${x.toFixed(1)} ${b}v${4*z}" stroke="var(--lb)"/>`+tx(x,H-3*z,wxAt(t),'lb'); }
+  return s;
+}
+function wxCard(i){
+  const at=$('#plDet .s-facts'); if(!at) return; let e=$('#plWx'); if(!wxHas(i)||PL.mine){ if(e) e.remove(); return; }
+  if(!e){ at.insertAdjacentHTML('afterend','<div class="s-wx" id="plWx"></div>'); e=$('#plWx'); }
+  const w=PLC.w[i], sun=sunAt(i), low=wxN(w[0]-w[1]), high=wxN(w[0]+w[1]);
+  e.innerHTML=`<div class="hd"><b>Temperature</b><span>Calculated</span></div><div class="hd"><b class="now">${wxN(wxT(w,sunHour(i)[0]))} \u00b0C<small>\u00b1${WX.spread}</small></b><span><b>${low} to ${high} \u00b0C</b></span><span>${sun[0]} <b>In ${inTime(sun[1])}</b></span></div><svg role="img" aria-label="Temperature, Next Hours, ${low} to ${high} \u00b0C"></svg>`;
+  const g=e.lastElementChild, W=g.clientWidth, H=g.clientHeight; if(W>40&&H>40){ g.setAttribute('viewBox',`0 0 ${W} ${H}`); g.innerHTML=wxCurve(i,W,H); }
+}
+const wxAgain=()=>{ if(section==='places'&&PLC&&PL.i!=null&&$('#plWx')) wxCard(PL.i); };
+setInterval(wxAgain,30000); addEventListener('resize',wxAgain);
+""".replace("__PEAK__", str(PEAK)).replace("__SPREAD__", str(SPREAD))

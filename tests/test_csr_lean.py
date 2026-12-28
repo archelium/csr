@@ -46,6 +46,8 @@ class Look(unittest.TestCase):
     def test_overview_keeps_its_look(self):
         rules = top_rules(CSS)[0]
         self.assertEqual([b for s, b in rules if s == ".s-ov"], ["zoom:var(--z,1);height:calc(100vh/var(--z,1))"])
+        # only what is selected there glows like on the other pages
+        self.assertEqual({s for s, _ in rules if s.startswith(".s-ov ")}, {".s-ov .s-seg>.on", ".s-ov .s-seg>select.on"})
         self.assertIn('class="s-ov"', sc_csr_pages.PAGES_JS)
         # a rule for a shared part outside .s-page would reach the Overview
         for sel, _ in rules:
@@ -59,7 +61,7 @@ class Look(unittest.TestCase):
 
     def test_loaded_after_the_pages(self):
         page = sc_stats.render_html({})
-        self.assertGreater(page.index("Open Lines: tokens"), page.index("==== ships ===="))
+        self.assertGreater(page.index("flat cards: tokens"), page.index("==== ships ===="))
 
 
 class Typeface(unittest.TestCase):
@@ -90,8 +92,25 @@ class Typeface(unittest.TestCase):
         with open(os.path.join(ROOT, "HankenGrotesk-OFL.txt"), encoding="utf-8") as fh:
             self.assertIn("Hanken Grotesk Project Authors", fh.read())
 
+    def test_selected_glows(self):
+        accent = re.search(r"--accent:#(\w{6});", sc_csr_steel.STEEL_CSS)[1]
+        self.assertIn("--shine:rgba(%d,%d,%d," % tuple(int(accent[i:i + 2], 16) for i in (0, 2, 4)), CSS)
+        for sel in (".s-sel{", ".s-facs .s-sel{", ".s-i.on{", ".s-seg>.on{", '.s-railt [aria-pressed="true"]{', '.s-gtabs [aria-pressed="true"]{',
+                    '.s-typ[aria-pressed="true"]{', ".hd-st button.on{", '.set-tabs button[aria-selected="true"]{'):
+            body = CSS[CSS.index(sel) + len(sel):].split("}")[0]
+            self.assertRegex(body, r"--(sel|selt|shine)\b", sel)
+
+    def test_new_tokens_are_not_in_the_old_styles(self):
+        # the old light theme sets its own ones with more weight, one of the same name would win
+        old = sc_stats.HTML_TEMPLATE
+        for name in ("--shine", "--shine2", "--sel", "--selt", "--in", "--gp", "--card", "--l1", "--l2", "--l3", "--menu", "--one"):
+            self.assertNotIn(name + ":", old, name)
+
+    def test_every_section_is_a_card(self):
+        self.assertIn(".s-plate,.s-sec,.s-bstage{position:relative;border-radius:3px;background:var(--card);box-shadow:inset 0 0 0 1px var(--l1)}", CSS)
+
     def test_new_pages_get_the_look(self):
-        for part in (".s-bstage", ".s-mtop", ".hd-bar", ".tr-r", ".pay-r", ".s-spot"):
+        for part in (".s-bstage", ".s-mtop", ".hd-bar", ".tr-r", ".pay-r", ".s-spot", ".it-w", ".s-wx"):
             self.assertIn(part, CSS)
 
 

@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-two 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty-three 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -139,6 +139,25 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.33] — 2026-12-28
+
+### New in CSR
+- **What's Next:** Step-by-step progress for tracked blueprints, from standing and contract to materials and crafting.
+- **Contract Finder:** mobiGlas category, system and contract giver for blueprint contracts.
+- **Quick Tracking:** Track blueprints directly from the search results.
+- **Catalog:** Technical specifications for ships, weapons, components and armor.
+- **Loadouts:** Create, compare and save loadouts for ships and personal gear.
+- **Temperature:** Current temperature, short-term forecast and daily range for locations on Nyx I.
+
+### Improved
+- Added borders to all sections and aligned table columns.
+- Added a counter for tracked blueprints to the menu.
+- Added blueprint search and suggestions to What's Next when no blueprint is tracked.
+- Added standing, blueprint pool and average runs to the contract details on blueprint pages.
+- Mission Plan highlights the stops of the selected contract.
+- The Track button shows the current state and switches to Untrack.
+- Reduced CPU usage while reading log files.
 
 ## [2.0.0-beta.32] — 2026-12-28
 

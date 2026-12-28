@@ -13,7 +13,8 @@ contract uses adds the blueprints missing here.
 
 Blueprints: k record name, c output class, n name, g category, d default, u [[contract, chance, title]], m len(u).
 Missions: [debug, title, faction, rank index, standing, its rep, rep given, [[faction, rep]...], blueprints?,
-[systems], wiki url, {"also": [[faction, standing, rep]...], "once": 1, "min": minutes, "nr": 1 not released}].
+[systems], wiki url, {"also": [[faction, standing, rep]...], "once": 1, "min": minutes, "nr": 1 not released,
+"cat": the category it stands under in mobiGlas, Contracts, only when the game has a name for it}].
 A faction can keep several tracks (Covalex: Hauling and Standing), each with its own steps. The one most contracts
 use goes by the faction's name, the others are "Covalex (Standing)". Affinity is a hidden value, it is left out.
 "also" are further standings the contract asks for, in 5.0 mostly the guild's.
@@ -69,6 +70,7 @@ class Game:
         self.amounts = {k: int(float(r.get("reputationAmount") or 0)) for k, r in by("reputation/rewards/**/*.xml").items()}
         self.factions = by("factions/factionreputation/**/*.xml")
         self.templates = by("contracts/contracttemplates/**/*.xml")
+        self.types = {k: self.loc.get((r.get("LocalisedTypeName") or "").lstrip("@").lower()) for k, r in by("missiontype/**/*.xml").items()}
         self.pools = {}
         for ref, r in by("crafting/blueprintrewards/**/*.xml").items():
             self.pools[ref] = [x.get("blueprintRecord") for x in r.iter("BlueprintReward")]
@@ -77,6 +79,13 @@ class Game:
         self.brokers = by("missionbroker/**/*.xml")
         self.areas = {k: [x.get("value") for x in r.iter("Reference")] for k, r in by("missiondata/pu_missionlocality/**/*.xml").items()}
         self.star = {k: r.tag.split(".", 1)[-1] for k, r in star.items()}
+
+    def category(self, ref):
+        """The category of a contract by its template, None when the game has no name for it."""
+        t = self.templates.get(ref)
+        info = t.find(".//ContractDisplayInfo") if t is not None else None
+        name = self.types.get(info.get("type")) if info is not None else None
+        return name if name and name[0].isupper() else None       # "local" and "<= UNINITIALIZED =>" are no tabs
 
     def text(self, key):
         v = self.loc.get((key or "").lstrip("@").lower(), "") if (key or "").startswith("@") else ""
@@ -253,6 +262,8 @@ def missions(g, urls, keep=()):
             x["also"] = also
         if c.get("onceOnly") == "1" or any(a.get("onceOnly") == "1" for a in ([base] if base is not None else [])):
             x["once"] = 1
+        if g.category(c.get("template")):
+            x["cat"] = g.category(c.get("template"))
         if res is not None and float(res.get("timeToComplete") or 0) > 0:
             x["min"] = int(float(res.get("timeToComplete")))
         amount = next((n for w, n in gains if w == fac), gains[0][1] if gains else 0)

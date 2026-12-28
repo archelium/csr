@@ -54,6 +54,8 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_items
+import sc_csr_loadouts
 import sc_csr_lean
 import sc_csr_load
 import sc_csr_mine
@@ -62,7 +64,9 @@ import sc_csr_placedata
 import sc_csr_places
 import sc_csr_hold
 import sc_csr_bp
+import sc_csr_next
 import sc_csr_spots
+import sc_csr_weather
 import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
@@ -70,6 +74,7 @@ import sc_font
 import sc_csr_trades
 import sc_pay
 import sc_deaths
+import sc_loadouts
 import sc_myspots
 import sc_mining
 import sc_plan
@@ -98,7 +103,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.32"
+CSR_VERSION = "2.0.0-beta.33"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -824,7 +829,7 @@ def check_owned_list(body):
 
 def accepted_missions():
     """What's Next's box: Mission Plan's stops in Mission Plan's order. See sc_csr_placedata.brief()."""
-    return sc_csr_placedata.brief(csr_plan())
+    return sc_csr_placedata.brief(csr_plan(), match=_mis_match if MIS.ok else None)
 
 
 def csr_plan():
@@ -1329,6 +1334,7 @@ def refinery_press(body=None):
 # your deaths and spots, see sc_myspots. The keeper starts with the readers above
 _SPOT_STORE = sc_myspots.Store(lambda: os.path.join(app_dir(), sc_myspots.FILE))
 _BOOK = sc_myspots.Book(_SPOT_STORE)
+_LOADOUTS = sc_loadouts.Store(lambda: os.path.join(app_dir(), sc_loadouts.FILE))
 _KEEPER = None
 
 
@@ -1388,6 +1394,12 @@ def spots_page(channel, account, body=None):
     if res["ok"] and isinstance(body, dict) and body.get("do") == "route":
         sc_csr_placedata.take_off(sys.modules[__name__])        # Kestrel has one route, the last one handed over
     return dict(res, **_BOOK.page(key, live)) if res["ok"] else res
+
+
+def loadouts_page():
+    """/api/loadouts: the saved ones and what you wear now."""
+    log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+    return {"loadouts": _LOADOUTS.data()["loadouts"], "worn": sc_loadouts.worn(log.get("loadout"))}
 
 
 _AFK = None                 # sc_afk.Keeper once CSR serves
@@ -1456,6 +1468,9 @@ def live_payload(live, sv=None, sp=None):
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
                 srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
+                see = _SHARD_READER.facing
+                if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
+                    srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
     except Exception:
         data["log"] = None
     data["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()} if _SHARD_READER else {}
@@ -1907,12 +1922,13 @@ def prefs_script(prefs):
 
 def _cache_fetched(path):
     """The "fetched" date of a JSON catalogue, or "" for a legacy bare-list file —
-    cheap to read, and what decides whether a bundled copy should replace it."""
+    cheap to read, and what decides whether a bundled copy should replace it. A list that
+    changed again on the same day has a "rev" behind it: "2026-12-28.2"."""
     try:
         with open(path, encoding="utf-8") as fh:
             head = fh.read(200)
-        m = re.search(r'"fetched":\s*"(\d{4}-\d\d-\d\d)"', head)
-        return m.group(1) if m else ""
+        m = re.search(r'"fetched":\s*"(\d{4}-\d\d-\d\d)"(?:,\s*"rev":\s*(\d))?', head)
+        return ".".join(x for x in m.groups() if x) if m else ""
     except OSError:
         return ""
 
@@ -4330,6 +4346,28 @@ def _missions_payload():
     return {"version": MIS.version, "n": len(rows), "rows": rows, "factions": MIS.factions}
 
 
+def spec_ships():
+    """{class: (name, maker)} for the Catalog's ships."""
+    out, makers = {}, {}
+    for cls, g in SHIPS.game.items():
+        makers.setdefault(cls.split("_")[0], []).append(g.get("man") or "")
+    for cls in sc_csr_items.SPECS.d["ships"]:
+        name, maker = (SHIPS.display(cls) or ("", ""))[:2] if SHIPS.ok else ("", "")
+        game = SHIPS.game.get(cls) or {}
+        if name == cls.replace("_", " "):        # no record: the class in plain words is no name
+            name = ""
+        name = name or game.get("name")
+        if not name:                                # newer than CSR's own list, "Anvil Paladin" in the game's texts
+            name = sc_csr_items.SPECS.d["ships"][cls].get("name") or ""
+            first, _, rest = name.partition(" ")
+            maker = max(sorted(set(filter(None, makers.get(cls.split("_")[0], [])))), key=makers.get(cls.split("_")[0], []).count, default="")
+            if rest and (first == "RSI" or maker.startswith(first)):
+                name = rest
+        if name:
+            out[cls] = (name, maker or game.get("man") or "")
+    return out
+
+
 def _bp_catalog_payload():
     """The whole crafting catalogue for the page, classified the same way owned rows
     are: [key, name, class, category, kind, default?, unlocking missions] — plus the
@@ -4357,7 +4395,8 @@ def _bp_catalog_payload():
             elif ITEMS.maker(c):                 # 5.0 items the wiki lacks: the game names the maker
                 meta[r[0]] = ["", "", ITEMS.maker(c)]
     return {"version": BPS.version, "n": len(rows), "rows": rows,
-            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "recipes": _RECIPES.payload()}
+            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "recipes": _RECIPES.payload(),
+            "nospec": [r[0] for r in rows if not sc_csr_items.SPECS.of(r[2])]}
 
 
 def _pretty_shop(name, cats=None):
@@ -7302,8 +7341,20 @@ SCAN_POOL_MIN = 24     # fewer logs to read than this parse in-process: a pool t
 
 
 def _scan_workers():
-    """Half the logical CPUs, 2 to 8. Leaves room for the game if it's running."""
-    return max(2, min(8, (os.cpu_count() or 2) // 2))
+    """A quarter of the logical CPUs, 2 to 4, and 2 while the game runs. More saves little: 8 took 41 s, 3 took 45."""
+    return 2 if _sc_process_running() else max(2, min(4, (os.cpu_count() or 2) // 4))
+
+
+def _scan_worker_start():
+    """In a scan worker: everything else on the PC goes first."""
+    import ctypes
+    try:
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x40)        # IDLE_PRIORITY_CLASS
+    except (AttributeError, OSError):
+        pass
+    _end_with_parent()
 
 
 def _end_with_parent():
@@ -7341,7 +7392,7 @@ def _parse_logs(paths, on_done):
         import concurrent.futures as cf
         import pickle
         try:
-            with cf.ProcessPoolExecutor(max_workers=_scan_workers(), initializer=_end_with_parent) as ex:
+            with cf.ProcessPoolExecutor(max_workers=_scan_workers(), initializer=_scan_worker_start) as ex:
                 futs = {ex.submit(scan_log, p): p for p in paths}
                 for f in cf.as_completed(futs):
                     out[futs[f]] = f.result()
@@ -7774,6 +7825,7 @@ def _archive_object(archive_file=None):
                "saved": datetime.now().isoformat(), "sessions": []}
     obj["prefs"] = load_prefs()           # pins and main accounts ride along
     obj["spots"] = _SPOT_STORE.data()     # so do saved spots and exact deaths
+    obj["loadouts"] = _LOADOUTS.data()
     return obj
 
 
@@ -8018,6 +8070,8 @@ def import_zip_file(path, root=None, archive_file=None, merge=True):
                     pass
             if isinstance(obj.get("spots"), dict):
                 _SPOT_STORE.take(obj["spots"])
+            if isinstance(obj.get("loadouts"), dict):
+                _LOADOUTS.take(obj["loadouts"])
         files = {}
         for i in z.infolist():
             parts = i.filename.split("/")
@@ -8216,8 +8270,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_lean.LEAN_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9224,7 +9278,7 @@ const SECTIONS = {
   blueprints:{title:'Blueprints', fn:secBlueprints},
   reputation:{title:'Reputation', fn:secReputation},
   // a saved copy of the page has no CSR behind it to ask for the places
-  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}}),
+  ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}, items:{title:'Catalog', fn:secItems}, loadouts:{title:'Loadouts', fn:secLoadouts}}),
   ships:{title:'Ships', fn:secShips},
   ship:{title:'Ship', fn:secShip},
   flight:{title:'Flight & Travel', fn:secFlight},
@@ -10245,13 +10299,13 @@ $('#dmFile').onchange=e=>{
       headers:{'Content-Type':'application/zip'},body:f}).then(r=>r.json()).then(res=>{
         if(!res.ok) throw new Error(res.error||'bad file'); })), Promise.resolve());
   Promise.all(jsons.map(f=>f.text())).then(texts=>{
-    let sessions=[], telemetry=[], spots=[], bad=0, prefs=[];
-    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); if(d.spots) spots.push(d.spots); } else bad++;
+    let sessions=[], telemetry=[], spots=[], loadouts=[], bad=0, prefs=[];
+    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); if(d.spots) spots.push(d.spots); if(d.loadouts) loadouts.push(d.loadouts); } else bad++;
       if(d&&d.prefs) prefs.push(d.prefs); }catch(_){ bad++; } });
     if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }
-      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs,spots})})
+      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs,spots,loadouts})})
         .then(r=>r.json()).then(res=>{
           if(res.ok){ CSRTerm.finish(()=>location.reload()); }
           else{ CSRTerm.fail('Not imported. '+(res.error||'The file is damaged.')); }
@@ -11020,6 +11074,14 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/places":
                 self._send(*sc_csr_placedata.places_answer(self.headers.get("If-None-Match")))
+            elif p == "/api/loadouts":
+                try:
+                    self._send(200, json.dumps(loadouts_page()))
+                except Exception as e:
+                    cwarn(f"loadouts: {e!r}")
+                    self._send(500, "{}")
+            elif p == "/api/specs":
+                self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match")))
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
             elif p in sc_live_files.SOURCES:
@@ -11184,6 +11246,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/loadouts":             # save, remove
+                try:
+                    res = _LOADOUTS.act(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/gathered":             # a material ticked off
                 try:
                     b = json.loads(self._body() or "{}")
@@ -11239,6 +11307,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     got = json.loads(body).get("spots") or []          # one of each file
                     for d in [got] if isinstance(got, dict) else got:
                         _SPOT_STORE.take(d)
+                    got = json.loads(body).get("loadouts") or []
+                    for d in [got] if isinstance(got, dict) else got:
+                        _LOADOUTS.take(d)
                 except Exception:
                     pass
                 note = None
