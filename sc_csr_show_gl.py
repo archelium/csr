@@ -13,7 +13,7 @@ It draws only when something moves. Then it averages STILL more frames with a mo
 
 SHOW_GL = r"""
 const Show3D=(()=>{
-const STILL=24,HOVER=.1,VIEW=[-.80,.44,-.72],KEY=[-.62,.72,-.12],KEYC=[4.05,3.92,3.74],RIM=[-.31,.31,.90],RIMC=[1.8,2.07,2.7];
+const STILL=24,HOVER=.1,VIEW=[-.80,.44,-.72],HAND=[-.94,.24,-.30],METAL=[[.1,.2,.6],[1,.05,.2]],KEY=[-.62,.72,-.12],KEYC=[4.05,3.92,3.74],RIM=[-.31,.31,.90],RIMC=[1.8,2.07,2.7];
 const M4={id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
 persp(f,a,n,z){const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0])},ortho(w,h,n,f){return new Float32Array([1/w,0,0,0,0,1/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1])},
 look(e,t,u=[0,1,0]){const z=nrm(sub(e,t)),x=nrm(crs(u,z)),y=crs(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])},
@@ -30,7 +30,7 @@ vec3 env(vec3 d){vec3 c=mix(vec3(.012,.013,.015),vec3(.034,.037,.042),smoothstep
  c+=vec3(3.,2.95,2.85)*box(d,vec3(-.1,.30,-1.),vec3(0,1,0),vec2(.42,.13),.06)+vec3(2.6,2.9,3.4)*box(d,vec3(.95,.24,.25),vec3(0,1,0),vec2(.6,.07),.04)+vec3(4.2,4.6,5.4)*box(d,vec3(-.55,.26,.95),vec3(0,1,0),vec2(.6,.06),.04);return (d.y<0.?mix(c,vec3(.014),smoothstep(0.,-.12,d.y)):c)*.9;}`;
 // one shader, four kinds of material: 0 layered paint and metal, 1 plain, 2 decal, 3 glass
 const FS=H+`in vec3 P,N;in vec2 U,U2;in vec4 C;layout(location=0)out vec4 o;
-uniform vec3 cam;uniform samplerCube sp,ir;uniform sampler2DShadow sm;uniform mat4 lvp;uniform vec3 L,Lc,L2,Lc2;uniform float amb,far;
+uniform vec3 cam;uniform samplerCube sp,ir;uniform sampler2DShadow sm;uniform mat4 lvp;uniform vec3 L,Lc,L2,Lc2;uniform float amb,far;uniform vec3 mf;
 uniform sampler2D Bd,Bn,Wd,Wn,Bb,Mk,St,Nm,Dt,Ha,Wm,Dc;uniform vec4 has4;uniform vec4 has,has2,has3; // Bd Bn Wd Wn | Bb Mk St Nm | Dt spec-in-Wd
 uniform vec3 bt,bs,wt,ws,sA,sB,sC,em;uniform vec3 tA,tB,tC;uniform vec2 stk;uniform vec4 bp,wp,mp,mq; // gloss,tiling,mode,metal | same | wearbase,falloff,stiling,sopacity | alphatest,opacity,glow,wear
 uniform vec3 Lt[4],Ls[4];uniform vec4 Lp[4];uniform int nl;uniform vec3 gt;uniform vec4 ird,det;uniform float hw,vA,mul;
@@ -54,7 +54,7 @@ void main(){vec3 n=normalize(N),v=normalize(cam-P);if(!gl_FrontFacing&&TYPE!=3)n
 #elif TYPE==2
  vec4 d=vec4(1.);vec2 uv=U;
  if(det.x>0.){mat3 Q=tbn(n,P,U);vec3 e=normalize(v*Q);vec2 st=-e.xy/max(e.z,.35)*det.x;float h=0.;vec2 s=st/10.;for(int i=0;i<10;i++){float t=(1.-textureLod(Bb,uv,0.).r)*1.;if(h>=t)break;h+=.1;uv+=s;}}
- if(has.x>0.){d=texture(Bd,uv);}else if(has2.z>0.){vec4 s=texture(St,uv);float k=max(s.r,max(s.g,s.b));d=vec4(0.);if(k<.02)discard;al=(sA*s.r+sB*s.g+sC*s.b)/k;d.a=min(k,1.)*mp.w;}
+ if(has.x>0.){d=texture(Bd,uv);}else if(has2.z>0.){vec4 s=texture(St,uv);{vec3 w=clamp(fwidth(s.rgb),.02,.6);vec2 e=7./vec2(textureSize(St,0));vec3 m=s.rgb;for(int i=0;i<16;i++){vec2 r=vec2(cos(float(i)*.7854),sin(float(i)*.7854))*(i<8?1.:2.2);m=max(m,texture(St,uv+e*r).rgb);}m=clamp(m*.8,.3,.6);s.rgb=smoothstep(m-w*.5,m+w*.5,s.rgb);}float k=max(s.r,max(s.g,s.b));d=vec4(0.);if(k<.02)discard;al=(sA*s.r+sB*s.g+sC*s.b)/k;d.a=min(k,1.)*mp.w;}
  if(has.x>0.)al=lin(d.rgb)*bt;A=d.a*mq.y;if(vA>0.)A*=C.a;if(A<.01)discard;F=bs;vec3 q=has.y>0.?texture(Bn,uv).xyz:vec3(.5,.5,1.);nt=unp(q);gl=q.z*bp.x;if(mq.z>0.)E=al*em*mq.z*.0;
 #else
  al=vec3(0.);F=vec3(.05);gl=.96;if(has.y>0.){vec3 q=texture(Bn,U).xyz;nt=unp(q);nt.xy*=.5;}
@@ -71,7 +71,7 @@ void main(){vec3 n=normalize(N),v=normalize(cam-P);if(!gl_FrontFacing&&TYPE!=3)n
 #endif
 #endif
  vec3 c=(al*(1.-Fr)/3.1416+min(D*G,40.)*Fr)*nl_*s*Lc;
- {float mm=smoothstep(.2,.6,dot(F,vec3(.2126,.7152,.0722)));vec3 mr=reflect(-v,n);c+=F*mm*.1*mix(.12,1.,smoothstep(-.45,.75,mr.y))*(1.-ro*.6)*mix(ao,1.,.3);float n2=max(dot(n,L2),0.);vec3 h2=normalize(L2+v);float q2=max(dot(n,h2),0.),D2=a2/(3.1416*pow(q2*q2*(a2-1.)+1.,2.)),G2=.25/((n2*(1.-k)+k)*(nv*(1.-k)+k));vec3 F2=F+(1.-F)*pow(1.-max(dot(v,h2),0.),5.);c+=(al*(1.-F2)/3.1416+min(D2*G2,40.)*F2)*n2*Lc2;}
+ {float mm=smoothstep(mf.y,mf.z,dot(F,vec3(.2126,.7152,.0722)));vec3 mr=reflect(-v,n);c+=F*mm*mf.x*mix(.12,1.,smoothstep(-.45,.75,mr.y))*(1.-ro*.6)*mix(ao,1.,.3);float n2=max(dot(n,L2),0.);vec3 h2=normalize(L2+v);float q2=max(dot(n,h2),0.),D2=a2/(3.1416*pow(q2*q2*(a2-1.)+1.,2.)),G2=.25/((n2*(1.-k)+k)*(nv*(1.-k)+k));vec3 F2=F+(1.-F)*pow(1.-max(dot(v,h2),0.),5.);c+=(al*(1.-F2)/3.1416+min(D2*G2,40.)*F2)*n2*Lc2;}
  vec4 e1=vec4(-1.,-.0275,-.572,.022)*ro+vec4(1.,.0425,1.04,-.04);float a4=min(e1.x*e1.x,exp2(-9.28*nv))*e1.x+e1.y;vec2 AB=vec2(-1.04,1.04)*a4+e1.zw;vec3 Se=F*AB.x+AB.y*clamp(50.*F.g,0.,1.);
  vec3 R=reflect(-v,n);float occ=clamp(1.+dot(R,normalize(N)),0.,1.);c+=(al*texture(ir,n).rgb+textureLod(sp,R,ro*(1.7-.7*ro)*6.).rgb*Se*occ*occ*mix(ao,1.,.25))*amb*mix(ao,1.,.1)+E;c*=mix(1.,ao,.35);
 #if TYPE==2
@@ -118,7 +118,8 @@ async add(kind,key){const buf=await this.get(kind,key);if(this.gone)throw Error(
   const O={J,vao,buf:[a,b],jt:g.createTexture(),pts,m:M4.id(),pose:{},at:null,pal:null,var:null,two:new Set(J.two||[]),key};this.pose(O);return O}
 drop(O){const g=this.g;O.buf.forEach(b=>g.deleteBuffer(b));g.deleteVertexArray(O.vao);g.deleteTexture(O.jt)}
 /* the ship. progress(0..1) while its textures come */
-async load(key,tag,progress){const O=await this.add('ship',key),P=O.J.paints||[],p=P.find(q=>q.tag===tag)||P[0],L=this.need(O,p);let n=0;progress&&progress(0);const old=this.ontex;this.ontex=()=>{n++;progress&&progress(Math.min(1,n/Math.max(1,L.length)))};try{await Promise.all(L.map(h=>this.tex(h)))}finally{this.ontex=old}if(this.gone)return null;this.obj=[O];this.paintOf(O,p);this.fit();this.wake();return O}
+/* hand: a hand weapon, seen from the side, its polished parts mirror more */
+async load(key,tag,progress,hand){this.hand=!!hand;const hd=nrm(hand?HAND:VIEW);this.home={yaw:Math.atan2(hd[0],hd[2]),pitch:Math.asin(hd[1]),zoom:1};const O=await this.add(hand?'hand':'ship',key),P=O.J.paints||[],p=P.find(q=>q.tag===tag)||P[0],L=this.need(O,p);let n=0;progress&&progress(0);const old=this.ontex;this.ontex=()=>{n++;progress&&progress(Math.min(1,n/Math.max(1,L.length)))};try{await Promise.all(L.map(h=>this.tex(h)))}finally{this.ontex=old}if(this.gone)return null;this.obj=[O];this.paintOf(O,p);this.fit();this.wake();return O}
 paintOf(O,p){O.pal=p&&p.pal||null;O.var=p&&p.var||null;O.paint=p}
 async paint(tag){const O=this.obj[0];if(!O)return;const p=(O.J.paints||[]).find(q=>q.tag===tag);if(!p)return;await Promise.all(this.need(O,p).map(h=>this.tex(h)));if(this.gone||this.obj[0]!==O)return;this.paintOf(O,p);this.wake()}
 /* guns: {mount path: gun class or ""} for every mount. One that has no model stays empty and is in lost: [[mount path, class]] */
@@ -141,7 +142,7 @@ tick(){this.raf=0;if(this.gone||this.dead||!this.obj.length)return;const O=this.
   if(this.spin){const s=this.spin;s.x*=.9;s.y*=.9;if(Math.abs(s.x)+Math.abs(s.y)<.0004)this.spin=null;else{this.turn(s.x,s.y);go=true}}
   this.frame(this.still);if(!this.still&&this.onmove)this.onmove();this.still++;if(go||this.still<STILL)this.raf=requestAnimationFrame(()=>this.tick());else this.last=0}
 /* how much it flies: 1 with the gear in, 0 on its gear. Without a gear it stands */
-air(){const O=this.obj[0],g=(O.J.clips||[]).map((c,i)=>[c,i]).filter(([c])=>c.kind==='gear');return g.length?1-Math.min(1,Math.max(0,...g.map(([,i])=>O.pose[i]||0))):0}
+air(){if(this.hand)return 1;const O=this.obj[0],g=(O.J.clips||[]).map((c,i)=>[c,i]).filter(([c])=>c.kind==='gear');return g.length?1-Math.min(1,Math.max(0,...g.map(([,i])=>O.pose[i]||0))):0}
 turn(x,y){this.v.yaw-=x;this.v.pitch=Math.max(-1.45,Math.min(1.45,this.v.pitch+y));this.still=0}
 cube(n,mips){const g=this.g,t=g.createTexture();g.bindTexture(g.TEXTURE_CUBE_MAP,t);g.texStorage2D(g.TEXTURE_CUBE_MAP,mips,g.RGBA16F,n,n);g.texParameteri(g.TEXTURE_CUBE_MAP,g.TEXTURE_MIN_FILTER,mips>1?g.LINEAR_MIPMAP_LINEAR:g.LINEAR);return t}
 envmap(){if(this.sp)return;const g=this.g,fb=this.fbE=g.createFramebuffer();g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.disable(g.CULL_FACE);this.raw=this.cube(256,9);this.sp=this.cube(256,7);this.ir=this.cube(16,1);g.bindVertexArray(this.vao0);g.bindFramebuffer(g.FRAMEBUFFER,fb);
@@ -158,11 +159,11 @@ draw(vp,eye,shadow,mir){const g=this.g,bind=(p,n,i,t)=>{if(p.u[n]!=null){g.activ
   const part=(p,O,W,d)=>{g.bindVertexArray(O.vao);g.uniformMatrix4fv(p.u.mm,false,W);g.uniform3fv(p.u.lo,O.J.lo);g.uniform3fv(p.u.sc,O.J.sc);const s=d[5];g.uniform4f(p.u.us,s[0],s[1],s[2],s[3]);if(p.u.us2)g.uniform4f(p.u.us2,s[4]||0,s[5]||0,s[6]||0,s[7]||0);bind(p,'jt',0,O.jt)};
   if(shadow){const p=this.prog('sh',VS,H+'in vec2 U;uniform sampler2D Bd;uniform vec4 mq,has;void main(){if(mq.x>0.&&has.x>0.&&texture(Bd,U).a<mq.x)discard;}');g.useProgram(p.p);g.uniformMatrix4fv(p.u.vp,false,vp);g.uniform1f(p.u.push,0);for(const[t,O,W,m,d]of list){if(t>1)continue;part(p,O,W,d);bind(p,'Bd',1,T(m.d));g.uniform4f(p.u.mq,m.at||0,0,0,0);g.uniform4f(p.u.has,m.d?1:0,0,0,0);g.drawElements(g.TRIANGLES,d[2],g.UNSIGNED_INT,d[1]*4)}return}
   const S={amb:1,wear:.4,glass:.93,pom:1,dec2:1};let cur=-1,p;g.enable(g.CULL_FACE);g.frontFace(mir?g.CW:g.CCW);
-  for(const[t,O,W,m,d]of list){if(mir&&t>1)continue;if(t!==cur){cur=t;p=this.prog('f'+t,VS,FS.replaceAll('TYPE',t));g.useProgram(p.p);g.uniformMatrix4fv(p.u.vp,false,vp);g.uniform3fv(p.u.cam,eye);g.uniform1f(p.u.push,t===2?this.push:0);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_CUBE_MAP,this.sp);g.uniform1i(p.u.sp,1);g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_CUBE_MAP,this.ir);g.uniform1i(p.u.ir,2);g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.shT);g.uniform1i(p.u.sm,3);g.uniformMatrix4fv(p.u.lvp,false,this.lvp);g.uniform3fv(p.u.L,this.Ln);g.uniform3fv(p.u.Lc,KEYC);g.uniform3fv(p.u.L2,RIM);g.uniform3fv(p.u.Lc2,RIMC);g.uniform1f(p.u.amb,S.amb);g.uniform1f(p.u.far,this.dg*.0067);
+  for(const[t,O,W,m,d]of list){if(mir&&t>1)continue;if(t!==cur){cur=t;p=this.prog('f'+t,VS,FS.replaceAll('TYPE',t));g.useProgram(p.p);g.uniformMatrix4fv(p.u.vp,false,vp);g.uniform3fv(p.u.cam,eye);g.uniform1f(p.u.push,t===2?this.push:0);g.uniform3fv(p.u.mf,METAL[+!!this.hand]);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_CUBE_MAP,this.sp);g.uniform1i(p.u.sp,1);g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_CUBE_MAP,this.ir);g.uniform1i(p.u.ir,2);g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.shT);g.uniform1i(p.u.sm,3);g.uniformMatrix4fv(p.u.lvp,false,this.lvp);g.uniform3fv(p.u.L,this.Ln);g.uniform3fv(p.u.Lc,KEYC);g.uniform3fv(p.u.L2,RIM);g.uniform3fv(p.u.Lc2,RIMC);g.uniform1f(p.u.amb,S.amb);g.uniform1f(p.u.far,this.dg*.0067);
      if(t===2){g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ZERO,g.ONE);g.depthMask(false)}else if(t===3){g.enable(g.BLEND);g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false)}else{g.disable(g.BLEND);g.depthMask(true)}}
    part(p,O,W,d);const pal=m.pl||O.pal||ship.pal;if(O.two.has(d[0])||t===1&&m.at>0)g.disable(g.CULL_FACE);else g.enable(g.CULL_FACE);
    const pe=k=>pal&&k>0&&k<4?pal.e[k-1]:null,u=p.u,F=(n,...v)=>{if(u[n]!=null)g['uniform'+v.length+'f'](u[n],...v)};
-  if(t===0){const b=m.B[0],w=(m.W||[])[0],q=pe(b.pal);const lt=(l)=>{const q=pe(l.pal),d=l.mode===2?[1,1,1]:l.diff||[1,1,1];return(q?q.c:l.tint).map((x,i)=>x*d[i]*(q?l.tint[i]:1))},ls=l=>{const q=pe(l.pal),a=l.sa||[1,1,1];return q?q.s:(l.spec||[.04,.04,.04]).map((x,i)=>x*a[i])},gm=l=>{const q=pe(l.pal);return(l.gl??.6)*l.gm*(q?q.g:1)*(l===b||!l.ga?1:l.ga/(b.ga||1))};
+  if(t===0){const b=m.B[0],w=(m.W||[])[0],q=pe(b.pal);const lt=(l)=>{const q=pe(l.pal),d=l.mode===2?[1,1,1]:l.diff||[1,1,1];return(q?q.c:l.tint).map((x,i)=>x*d[i]*(q?l.tint[i]:1))},ls=l=>{const q=pe(l.pal),a=l.sa||[1,1,1];return q?q.s:(l.spec||[.04,.04,.04]).map((x,i)=>x*a[i])},gm=l=>{const q=pe(l.pal);return(l.gl??.6)*l.gm*(/^fabric/.test(l.name)?.3:1)*(q?q.g:1)*(l===b||!l.ga?1:l.ga/(b.ga||1))};
    bind(p,'Bd',4,T(b.d));bind(p,'Bn',5,T(b.n));bind(p,'Bb',8,T(b.b));bind(p,'Mk',9,T(m.blend));bind(p,'Ha',13,T(m.hal));bind(p,'Wm',14,T(m.wm));bind(p,'Dc',15,T(m.dec));F('has4',m.hal?1:0,m.wm?1:0,m.dec&&m.decA!==0?1:0,S.dec2??1);bind(p,'St',10,T(m.st));bind(p,'Nm',11,T(m.n));bind(p,'Dt',12,T(b.det));F('has',b.d?1:0,b.n?1:0,w&&w.d?1:0,w&&w.n?1:0);F('has2',b.b?1:0,m.blend?1:0,m.st?1:0,m.n?1:0);F('has3',m.u2?1:0,0,1,0);if(m.ir&&m.ir.d&&!m.dec){bind(p,'Dc',15,T(m.ir.d));F('ird',m.ir.k,Math.min(1,m.ir.u||1),Math.min(1,m.ir.v||1),0)}else F('ird',0,0,0,0);
    F('bt',...lt(b));F('bs',...ls(b));F('bp',gm(b),(b.uv||1)*(b.til||1),b.mode===2?q?2:1:0,0);g.uniform1i(u.nl,m.B.length);if(m.B.length>1)for(let i=0;i<4;i++){const l=m.B[Math.min(i,m.B.length-1)];g.uniform3fv(g.getUniformLocation(p.p,'Lt['+i+']'),lt(l).map((x,i)=>l.mode===2?0:x*((l.avg||[1,1,1])[i])/Math.max(.02,(b.avg||[1,1,1])[i])));g.uniform3fv(g.getUniformLocation(p.p,'Ls['+i+']'),l.mode===2?lt(l).map((x,i)=>x*(l.spec||[1,1,1])[i]):ls(l));g.uniform4f(g.getUniformLocation(p.p,'Lp['+i+']'),gm(l),0,0,0)}
    if(b.det)F('det',b.dt||1,b.dd||0,b.db||0,b.dg||0);else F('det',0,0,0,0);F('mq',0,1,0,w?S.wear:0);F('mp',m.wb||0,Math.max(.02,(m.wf||.5)*.3),m.stt||1,m.so??1);F('hw',m.vc?1:0);if(m.st){const pc=pal&&m.sto===1?pal.e.map(e=>e.c):pal&&m.sto===2?pal.dec:m.sc;F('sA',...pc[0]);F('sB',...pc[1]);F('sC',...pc[2]);F('stk',m.stk?1:0,m.sg||0);if(m.stk){F('tA',...m.ss[0]);F('tB',...m.ss[1]);F('tC',...m.ss[2])}}
