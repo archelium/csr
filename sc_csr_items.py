@@ -26,7 +26,7 @@ def payload(ships):
             seen[k] = cls
             out[cls] = [name, maker, d["ships"][cls]]
     named = {p[1]: d["of"][p[1]] for s in out.values() for p in s[2]["load"] if p[1]}
-    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named}
+    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "also": d.get("also", {})}
 
 
 def answer(ships, etag=None):
@@ -123,7 +123,7 @@ const itPart=n=>String(n||'').replace(/^hardpoint_/i,'').replace(/_/g,' ').repla
 // the stock parts of a ship, the same ones of a kind together: [[class, count, spec]]
 function itStock(s,specOf){ const M=new Map(), ord=['gun','missile','rack','shield','power','cooler','quantum','radar','life']; for(const p of s.load){ const x=specOf(p[1]); if(x&&ord.includes(x.k)){ const e=M.get(p[1])||[p[1],0,x]; e[1]++; M.set(p[1],e); } } return [...M.values()].sort((a,b)=>ord.indexOf(a[2].k)-ord.indexOf(b[2].k)||b[2].s-a[2].s); }
 // ships with an open slot for something of this kind and size: [[ship class, slots]]
-function itFits(ships,x,specOf){ const R=[]; if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>p[3]&&!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
+function itFits(ships,x,specOf){ const R=[]; if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
 function itSort(rows,col,up){ const v=r=>col?col[1](r.x):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
 if(typeof module!=='undefined') module.exports={itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,IT_KINDS};
 """
@@ -136,7 +136,7 @@ const itLoad=()=>IT.wait=IT.wait||fetch('/api/specs').then(r=>r.ok?r.json():Prom
     for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};
     for(const c in d.ships){ const [n,m,x]=d.ships[c], r={c,n,m,cl:'',g:'',x,sk:[],k:'ship'}; d.list.push(r); by[c]=r; }
     d.spec=c=>of[c]?d.specs[of[c][0]]:by[c]&&by[c].x; IT.d=d; return d; }).catch(()=>{ IT.wait=null; IT.err='Specs could not be loaded.'; });
-const itCls=c=>{ c=String(c||'').toLowerCase(); const d=IT.d; if(d.by[c]) return c; for(let q=c;q.includes('_');){ q=q.slice(0,q.lastIndexOf('_')); if(d.ships[q]) return q; } return null; };
+const itCls=c=>{ c=String(c||'').toLowerCase(); const d=IT.d; c=d.also[c]||c; if(d.by[c]) return c; for(let q=c;q.includes('_');){ q=q.slice(0,q.lastIndexOf('_')); if(d.ships[q]) return q; } return null; };
 const itOpen=(c,back)=>{ IT.sel=String(c||'').toLowerCase()||null; IT.back=back===undefined?(section==='items'?IT.back:section):back; gotoSec('items'); };
 const itPic=(r,o={})=>r.k==='ship'?picHtml('ship',r.c,{sil:'ship',...o}):picHtml('item',r.c,{sil:IT_SIL[r.k]||'item',...o});
 const IT_SIL={gun:'shipgun',util:'mining',missile:'shipgun',rack:'shipgun',shield:'shield',power:'power',cooler:'cooler',quantum:'drive',weapon:'rifle',tool:'item',attachment:'optic',magazine:'mag',helmet:'helmet',core:'core',arms:'arms',legs:'legs',undersuit:'suit',backpack:'backpack'};
@@ -181,7 +181,7 @@ function itPage(r,cls){
       (fits.length?secBox(`Ships With a Size ${x.s} Slot`,fmt(fits.length),fits.map(([q,n,f])=>itRow(q,'',[f?'Flown':'',n>1?n+' Slots':''].filter(Boolean).join(', '))).join(''),'','fill'):'')+
       (r.sk.length?secBox('Same Specs, Other Look',fmt(r.sk.length),[[r.c,r.n],...r.sk].filter(s=>s[0]!==cls).slice(0,60).map(([c,n])=>`<button type="button" class="it-r" data-item="${attrEsc(c)}"><span class="s-slot">${picHtml('item',c,{sil:IT_SIL[r.k]||'item'})}</span><span class="s-cutoff">${esc(n)}</span><span class="v s-ok">${bps.some(b=>(b[2]||'').toLowerCase()===c&&bpHas(b))?'Blueprint Owned':''}</span></button>`).join(''),'','fill'):'');
   }
-  $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(itSub(r))}</small></h1></div><div class="rt"><a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:480})}</div></div><div>${right}</div></div></div>`;
+  $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(itSub(r))}</small></h1></div><div class="rt">${ship&&x.load.length?`<button type="button" class="s-btn p" data-lonew="${attrEsc(r.c)}">Build Loadout</button>`:''}<a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:480})}</div></div><div>${right}</div></div></div>`;
   const on=$('.it-r.s-sel'); if(on) on.closest('.s-bd').scrollTop=on.offsetTop-on.closest('.s-bd').offsetTop-90;
 }
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;

@@ -23,6 +23,11 @@ KIND = {"WeaponGun": "gun", "WeaponMining": "utility", "TractorBeam": "utility",
         "WeaponPersonal": "weapon", "WeaponAttachment": "attachment"}
 SLOT = {"Char_Armor_Helmet": "helmet", "Char_Armor_Torso": "core", "Char_Armor_Arms": "arms", "Char_Armor_Legs": "legs", "Char_Armor_Undersuit": "undersuit",
         "Char_Armor_Backpack": "backpack"}
+TYPE = {"GroundVehicleMissileLauncher": "ground", "BombLauncher": "bomb", "Bomb": "bomb", "WeaponMining": "mining", "TractorBeam": "tractor", "SalvageHead": "salvage"}
+HOLD = {"wep_stocked_3": "p", "wep_stocked_2": "s", "wep_sidearm": "a", "backpack": "b"}
+FIT = {"optics_attach": "o", "barrel_attach": "b", "underbarrel_attach": "u"}
+ATTACH = {"IronSight": "o", "Barrel": "b", "BottomAttachment": "u"}
+NOT_YOURS = re.compile(r"_ai_|_ai$|unmanned|template|display|_test|derelict|eaobjective|orbital_sentry|hijacked|_swarm|_dead$|_temp$|_fw\d|_pu$|_pu_|_module$")
 FOLDERS = ("ships", "weapons", "characters/human/armor", "characters/human/starwear")
 
 
@@ -155,6 +160,25 @@ def entries(c):
     return list(e) if e is not None else []
 
 
+def ports(c, names=None):
+    """The slots of an item: [(name, smallest, largest, tags a part must have)], names: only these."""
+    return [(p.get("Name"), num(p.get("MinSize")) or 0, num(p.get("MaxSize")) or 0, p.get("RequiredPortTags") or "") for p in c.iter("SItemPortDef") if names is None or p.get("Name") in names]
+
+
+def takes(c):
+    """What each slot of a rack takes, in the words of a missile's own t: "" a plain missile, more than one with a bar between."""
+    out = []
+    for p in c.iter("SItemPortDef"):
+        w = [TYPE.get(t.get("Type")) or ("" if e.get("value") in (None, "Missile") else e.get("value")) for t in p.iter("SItemPortDefTypes") for e in list(t.iter("Enum")) or [t]]
+        out.append("|".join(dict.fromkeys(w)))
+    return out
+
+
+def rounds(tags):
+    """The ammo a barrel attachment or slot is for: b ballistic, e energy, both or nothing said."""
+    return "".join(w[0] for w in ("ballistic", "energy") if w + "_attach" in tags)
+
+
 def agreed(o, text):
     """An armor piece without the values its own text in the game puts differently: whole families, and which of the two counts is not checked."""
     def said(pattern):
@@ -179,6 +203,13 @@ def item(rec, f, text):
     if not kind and not slot:
         return None
     o = {"k": kind or "armor", "s": num(a.get("Size")), "hp": val(c, "SHealthComponentParams", "Health"), "kg": val(c, ".//SEntityRigidPhysicsControllerParams", "Mass"), "own": 1 if a.get("RequiredTags") and kind in ("gun", "mount", "rack", "utility") else 0}
+    o["t"] = TYPE.get(a.get("Type")) or (a.get("SubType") if a.get("SubType") in ("GroundVehicleMissile", "Torpedo", "Rocket") else None if kind != "weapon" else a.get("SubType"))
+    if kind == "weapon" and o["t"] in ("Small", "Medium", "Large"):
+        o["fit"] = {FIT[n]: [lo, hi] + [rounds(t)] * (n == "barrel_attach") for n, lo, hi, t in ports(c, FIT)}
+    elif kind == "attachment":
+        o.update(at=ATTACH.get(a.get("SubType")), ammo=rounds(a.get("Tags") or "") or None)
+    elif slot:
+        o["hold"] = {HOLD[n]: [lo, hi] for n, lo, hi, _ in ports(c, HOLD)}
     res = c.find("ItemResourceComponentParams")
     if res is not None:
         for d in res.iter("consumption"):
@@ -293,9 +324,15 @@ def vehicle(r):
     for p in r.iter("Part"):
         q = p.find("ItemPort")
         if q is not None:
-            slots[p.get("name").lower()] = (num(q.get("minSize")) or 0, num(q.get("maxSize")) or 0, closed(q.get("flags"), q.get("requiredTags")))
+            a = {k.lower(): v for k, v in q.attrib.items()}                # both minSize and minsize occur
+            slots[p.get("name").lower()] = (num(a.get("minsize")) or 0, num(a.get("maxsize")) or 0, closed(a.get("flags"), a.get("requiredtags")))
     kg = sum(float(p.get("mass") or 0) for p in r.iter("Part"))
     return {"kg": round(kg), "hull": list(max(parts, key=lambda x: x[1])) if parts else None}, slots
+
+
+def entity_ports(c):
+    """The slots in a record: [name, smallest, largest, closed]."""
+    return [((p.get("Name") or "").lower(), num(p.get("MinSize")) or 0, num(p.get("MaxSize")) or 0, closed(p.get("Flags"), p.get("RequiredPortTags"))) for p in c.iter("SItemPortDef")]
 
 
 def ship(rec, f, vxml):
@@ -311,6 +348,9 @@ def ship(rec, f, vxml):
             return cryxml(fh.read())
     r = load_file(m[1]) if m else None
     o, slots = vehicle(variant(r, v.get("modification"), lambda n: load_file(n + ".xml"))) if r is not None else ({}, {})
+    for n, *size in entity_ports(c):                 # newer slots stand in the ship's record
+        if n and not slots.get(n, (0, 0))[1]:
+            slots[n] = tuple(size)
     load, fuel = [], {"FuelTank": 0, "QuantumFuelTank": 0}
 
     def walk(es, path, sizes, deep):
@@ -320,7 +360,8 @@ def ship(rec, f, vxml):
             a = attach(rec.parse(g)) if g else None
             t = a.get("Type") if a is not None else None
             if g and t in KIND:
-                lo, hi, shut = sizes.get(port.lower(), (0, 0, 0))
+                lo, hi, shut = sizes.get(port.lower(), (0, 0, 1))
+                shut = shut or 1 * (not hi and bool(num(a.get("Size"))))        # 0 to 0 is a real slot on bikes and rovers, elsewhere it was never filled in
                 load.append([here, cls(g), lo, hi] + [1] * shut)
             elif g and t in fuel:
                 fuel[t] += val(rec.parse(g), ".//SStandardCargoUnit", "standardCargoUnits") or 0
@@ -337,12 +378,33 @@ def ship(rec, f, vxml):
             if deep < 5 and KIND.get(t) not in ("gun", "utility"):            # what sits in a gun belongs to it, nobody picks it
                 own = e.find("loadout/SItemPortLoadoutManualParams/entries")
                 inner = list(own) if own is not None and len(own) else entries(rec.parse(g)) if g else []
-                ports = {p.get("Name", "").lower(): (num(p.get("MinSize")) or 0, num(p.get("MaxSize")) or 0, closed(p.get("Flags"), p.get("RequiredPortTags"))) for p in rec.parse(g).iter("SItemPortDef")} if g and inner else {}
-                walk(inner, here, ports, deep + 1)
+                walk(inner, here, {n: size for n, *size in entity_ports(rec.parse(g))} if g and inner else {}, deep + 1)
 
     walk(entries(c), "", slots, 0)
     o.update(fuel=[num(fuel["FuelTank"]), num(fuel["QuantumFuelTank"])] if any(fuel.values()) else None)
     return dict(keep(o), load=load)
+
+
+def fleet(rec, loc, ships):
+    """({ship: record file}, {record's class: ship} where they differ, {ship: name} of the ones not in ships). The game renamed
+    records, "rsi_aurora_gs_mr" is the rsi_aurora_mr: the ship's name in the texts is what stayed."""
+    files, also, names, by = {k: rec.by_name[k] for k in ships if k in rec.by_name}, {}, {}, {}
+    for k in sorted(rec.by_name, key=lambda k: (len(k), k)):
+        f = rec.by_name[k].replace(os.sep, "/")
+        if ("/spaceships/" in f or "/groundvehicles/" in f) and not NOT_YOURS.search(k):
+            v = rec.parse(rec.by_name[k]).find("VehicleComponentParams")
+            word = (v.get("vehicleName") or "").lstrip("@").lower() if v is not None else ""
+            if loc.get(word):
+                by.setdefault(word, []).append(k)
+    for word, L in by.items():
+        k = word[len("vehicle_name"):] if word.startswith("vehicle_name") else ""
+        if k in ships and k not in files:
+            files[k] = rec.by_name[L[0]]
+            if L[0] not in ships:
+                also[L[0]] = k
+        elif k not in ships and not any(c in files for c in L):
+            files[L[0]], names[L[0]] = rec.by_name[L[0]], re.sub(r"\s+", " ", loc[word]).strip()
+    return files, also, names
 
 
 def words(c, loc):
@@ -369,7 +431,7 @@ def texts(path):
 
 
 def build(rec, loc, ships, vxml):
-    specs, seen, of, makers = [], {}, {}, []
+    specs, seen, of, makers, worn, racks = [], {}, {}, [], {}, {}
 
     def put(f):
         name, text = words(rec.parse(f), loc)
@@ -386,19 +448,29 @@ def build(rec, loc, ships, vxml):
             while row[-1] in ("", -1):
                 row.pop()
             of[cls(f)] = row
+            if o["k"] == "rack":
+                racks[cls(f)] = [[n, lo, hi, kind] for (n, lo, hi, _), kind in zip(ports(rec.parse(f)), takes(rec.parse(f))) if hi]
+            on = {FIT[e.get("itemPortName")]: cls(rec.of(e)) for e in entries(rec.parse(f)) if e.get("itemPortName") in FIT and rec.of(e)} if o["k"] == "weapon" else None
+            if on:
+                worn[cls(f)] = on
 
     for folder in FOLDERS:
         for f in sorted(glob.glob(os.path.join(rec.root, "entities/scitem", folder, "**/*.xml"), recursive=True)):
             if "template" not in f.lower() and words(rec.parse(f), loc)[0]:
                 put(f)
     out = {}
-    for k in sorted(ships):
-        if k in rec.by_name:
-            out[k] = ship(rec, rec.by_name[k], vxml)
-            for p in out[k]["load"]:                # parts without a name of their own that a ship still carries
-                if p[1] not in of:
-                    put(rec.by_name[p[1]])
-    return specs, dict(sorted(of.items())), makers, out
+    files, also, names = fleet(rec, loc, ships)
+    for k in sorted(files):
+        o = ship(rec, files[k], vxml)
+        if not o["load"]:                       # a module or a probe
+            continue
+        out[k] = o
+        if k in names:
+            out[k]["name"] = names[k]
+        for p in out[k]["load"]:                # parts without a name of their own that a ship still carries
+            if p[1] not in of:
+                put(rec.by_name[p[1]])
+    return specs, dict(sorted(of.items())), makers, out, dict(sorted(worn.items())), racks, also
 
 
 def main():
@@ -410,9 +482,9 @@ def main():
     def read(name, key):
         with open(os.path.join(HERE, name), encoding="utf-8") as fh:
             return json.load(fh)[key]
-    specs, of, makers, ships = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
+    specs, of, makers, ships, worn, racks, also = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
     with open(os.path.join(HERE, "sc_specs.json"), "w", encoding="utf-8", newline="\n") as fh:
-        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "also": also, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
     kinds = {}
     for n, *_ in of.values():
         kinds[specs[n]["k"]] = kinds.get(specs[n]["k"], 0) + 1

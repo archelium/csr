@@ -6,15 +6,19 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   gun, utility, weapon: dmg and boom by type, drop [metres without loss, loss a metre, least], v m/s, range m, modes, mag rounds, cap shots, regen shots/s
   modes: m name, rpm, x hits a shot, n shots a burst, wait s, charge s, full damage factor when charged, dps for beams
   armor: slot, w weight, cut % taken off by type, temp [low, high], rad REM, scrub REM/s, cores that a backpack fits
-  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load
-  load: [[slot, stock class or "", smallest size, largest size, 1 when locked or kept for this ship's own part]]
+  t what else decides where a part goes: torpedo, bomb, ground, mining, Small, Medium, Gadget
+  weapon: fit {o optic, b barrel, u underbarrel: [smallest, largest, ammo]}. attachment: at o b u, ammo b e
+  armor: hold {p primary, s secondary, a sidearm, b backpack: [smallest, largest]}
+  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none
+  load: [[slot, stock class or "", smallest size, largest size, 1 when locked, unknown or kept for this ship's own part]]
+with: {weapon class: {o, b, u: attachment it comes with}}. racks: {rack class: [[slot, smallest, largest, the t it takes, "" plain, a bar between two]]}. also: {the game's class: ship} where the two differ
 Damage types: p physical, e energy, d distortion, t thermal, b biochemical, s stun."""
 import json
 import os
 import re
 
 NAME = "sc_specs.json"
-HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_turret$|_default_")
+HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|_atls|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default_")
 KINDS = ("gun", "utility", "missile", "rack", "mount", "shield", "power", "cooler", "quantum", "radar", "life", "weapon", "attachment", "magazine", "armor")
 
 
