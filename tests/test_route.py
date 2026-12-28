@@ -1,0 +1,139 @@
+"""One order for all mission stops: ways over ground, in space and through gateways, the cargo after each stop, Kestrel's rows."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_csr_placedata as D  # noqa: E402
+import sc_plan  # noqa: E402
+import sc_route as R  # noqa: E402
+import sc_slate_route  # noqa: E402
+
+MID = "%08d-1111-4111-8111-111111111111"
+CAT = sc_plan.load_catalog()
+
+
+def find(name, system):
+    return next(p for p in CAT.rows if name in p["name"] and p["sys"] == system)
+
+
+HABS, STORE = find("Killjoy Habs", "nyx"), find("Mayday's Storage", "nyx")
+DELTA, LEVSKI = find("Service Station Delta", "nyx"), find("Levski", "nyx")
+BAIJINI, EVERUS = find("Baijini Point", "stanton"), find("Everus Harbor", "stanton")
+
+
+def mission(n, *objs):
+    return {"id": MID % n, "title": f"Job {n}", "objectives": [
+        {"id": f"{k}", "text": text, "state": "active", "optional": False, "role": sc_plan.objective_role(text), "place": place, "why": ""}
+        for k, (text, place) in enumerate(objs)]}
+
+
+def haul(n, scu, goods, a, b, done=0):
+    return mission(n, (f"Collect {goods} from {a['name']}", a), (f"Deliver {done}/{scu} SCU of {goods} to {b['name']}", b))
+
+
+class Ways(unittest.TestCase):
+    def setUp(self):
+        self.w = R.Ways(CAT, "RSI_Galaxy")
+
+    def test_ground(self):
+        leg = self.w.leg(HABS, STORE)
+        self.assertAlmostEqual(leg["s"], leg["km"] * 1000 / R.SPEED)
+        self.assertEqual((leg["gm"], leg["via"]), (None, None))
+
+    def test_space_counts_take_off_and_landing(self):
+        leg = self.w.leg(DELTA, LEVSKI)
+        self.assertAlmostEqual(leg["gm"], 17.8, delta=.2)
+        self.assertAlmostEqual(leg["s"], R.OFF_S + 123 + R.LAND_S, delta=3)
+
+    def test_other_system_goes_through_the_gateways(self):
+        leg = self.w.leg(LEVSKI, BAIJINI)
+        self.assertEqual(leg["via"], "Stanton Gateway")
+        self.assertAlmostEqual(leg["gm"], 107.5, delta=1)
+
+    def test_zones(self):
+        self.assertEqual([self.w.zone(p) for p in (HABS, DELTA, BAIJINI)], ["Nyx I", "Nyx, Space", "Stanton, Space"])
+
+    def test_unknown_ship_has_times_but_no_fuel(self):
+        w = R.Ways(CAT, "SOME_New_Ship")
+        self.assertIsNone(w.fuel(10))
+        self.assertGreater(w.leg(DELTA, LEVSKI)["s"], 0)
+        self.assertIsNone(w.drive["ship"])
+
+
+class Order(unittest.TestCase):
+    def test_a_planet_is_finished_before_it_is_left(self):
+        got = D.plan([mission(1, ("Go to Killjoy Habs", HABS)), haul(2, 8, "Pressurized Ice", DELTA, LEVSKI), mission(3, ("Go there", STORE)),
+                      haul(4, 90, "Distilled Spirits", LEVSKI, BAIJINI), haul(5, 85, "Aluminum", DELTA, EVERUS)], dict(HABS), {}, CAT, "RSI_Galaxy")
+        self.assertEqual([s["name"].split()[-1] for s in got["stops"]], ["Habs", "Storage", "Delta", "Levski", "Harbor", "Point"])
+        self.assertEqual([s["on"] for s in got["stops"]], [0, 0, 93, 175, 90, 0])
+        self.assertEqual((got["stops"][3]["un"], got["stops"][3]["lo"]), ([[8, "Pressurized Ice"]], [[90, "Distilled Spirits"]]))
+        self.assertEqual((got["ship"], got["manual"], got["stops"][4]["via"]), ("Galaxy", False, "Stanton Gateway"))
+        self.assertTrue(10 < got["fuel"] < 30)
+        self.assertEqual(got["s"], got["stops"][-1]["at"])
+        json.dumps(got)
+
+    def test_the_order_shown_stays_for_a_small_gain(self):
+        ms = [mission(1, ("Go", HABS)), mission(2, ("Go", STORE))]
+        first = D.plan(ms, dict(HABS), {}, CAT)
+        ids = [s["id"] for s in first["stops"]]
+        self.assertEqual([s["id"] for s in D.plan(ms, dict(STORE), {}, CAT, hold=ids)["stops"]], ids if first["s"] < D.HOLD_S else ids[::-1])
+        self.assertEqual([s["id"] for s in D.plan(ms, dict(HABS), {}, CAT, hold=["gone"])["stops"]], ids)
+
+
+class Cargo(unittest.TestCase):
+    def loads(self, *ms):
+        stops = sc_plan.mission_stops(list(ms))[0]
+        return R.cargo(list(ms), stops, range(len(stops)))
+
+    def test_two_pickups_of_one_delivery_have_no_amount(self):
+        got = self.loads(mission(1, ("Collect Potassium from A", HABS), ("Collect Potassium from B", STORE), ("Deliver 0/138 SCU of Potassium to C", LEVSKI)))
+        self.assertEqual([(x["lo"], x["on"]) for x in got[:2]], [([[None, "Potassium"]], None), ([[None, "Potassium"]], None)])
+        self.assertEqual(got[2]["un"], [[138, "Potassium"]])
+
+    def test_already_on_board_and_partly_delivered(self):
+        got = self.loads(mission(1, ("Deliver 40/90 SCU of Waste to A", HABS)), mission(2, ("Deliver 0/10 SCU of Tin to B", STORE)))
+        self.assertEqual([(x["un"], x["on"]) for x in got], [([[50, "Waste"]], 10), ([[10, "Tin"]], 0)])
+
+    def test_nothing_counted_in_scu(self):
+        self.assertEqual(self.loads(mission(1, ("Go to A", HABS))), [None])
+
+
+class Follow(unittest.TestCase):
+    def test_kestrels_stops_and_near(self):
+        p = dict(D.plan([haul(2, 8, "Ice", DELTA, LEVSKI)], dict(DELTA), {}, CAT, "RSI_Galaxy"), live=True)
+        got = D.follow(p, CAT, set())
+        self.assertEqual((got["plan"], got["stops"][0]["near"], got["stops"][1]["un"]), (True, True, [[8, "Ice"]]))
+        self.assertEqual(got["stops"][1]["marker"], LEVSKI["name"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class Page(unittest.TestCase):
+    def js(self, expr, live=None):
+        x = "{esc:s=>s,mmss:s=>s+'s',gmT:v=>v+' Gm',kmT:v=>v+' km',shortN:n=>n,fuel:20,spot:()=>null}"
+        code = sc_slate_route.ROUTE_MODEL_JS + sc_slate_route.ROUTE_JS + f";const MODEL={json.dumps(live or {})},X={x};console.log(JSON.stringify({expr}))"
+        return json.loads(subprocess.run(["node", "-e", code], capture_output=True, text=True, encoding="utf-8", timeout=30, check=True).stdout)
+
+    def test_rows(self):
+        s = [{"system": "nyx", "fuel": 5}, {"system": "stanton", "fuel": 14}, {"system": "stanton", "fuel": 3}, {"system": "stanton", "fuel": 1}]
+        got = self.js(f"routeRows({json.dumps(s)},9,20)")
+        self.assertEqual([r.get("h") or r["k"] for r in got], [1, "STANTON", 2, 3, 4])
+        self.assertEqual([bool(r.get("no")) for r in got], [False, False, False, True, True])
+        self.assertEqual(self.js(f"routeRows({json.dumps(s)},4,20)")[-1], {"more": 2})
+
+    def test_card(self):
+        stop = {"name": "Levski", "marker": "Levski", "system": "nyx", "gm": 17.8, "s": 355, "un": [[8, "Ice"]], "lo": [[None, "Tin"]], "title": "", "near": False}
+        live = {"live": True, "route": {"plan": True, "stops": [stop, dict(stop, name="B")]}}
+        got = self.js("route3(()=>'',X)", live)
+        for t in ("NEXT STOP", "2 LEFT", "355s, 17.8 Gm", "UNLOAD", ">8<", "LOAD", ">—<"):
+            self.assertIn(t, got)
+        self.assertIn("To the End", self.js("routeList(9,X)", live))
+        here = {"live": True, "route": {"plan": True, "stops": [dict(stop, un=[], lo=[], near=True)]}}
+        self.assertEqual((self.js("route3(()=>'',X)", here), self.js("routeList(9,X)", here), self.js("route3(()=>'',X)", {"live": True})), ("", "", ""))
+
+
+if __name__ == "__main__":
+    unittest.main()

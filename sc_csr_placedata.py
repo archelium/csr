@@ -24,6 +24,7 @@ import sc_csr_data
 import sc_livelog
 import sc_plan
 import sc_poi_pics
+import sc_route
 import sc_ship_log
 import sc_where
 
@@ -31,7 +32,7 @@ FILE = "csr_plan.json"
 KEEP_SET = 100          # missions with a place set by hand, the oldest go first
 MAX_OWN = 30            # places added by hand
 HERE_S = 600            # a position read off the screen counts as the start for this long
-SPEED = 1025            # m/s, for the flight time next to the distance
+HOLD_S = 60             # a new order has to save this much, or the stops would change places while you fly
 #: planets whose turn is known: centre from the star in Gm, angle in degrees at a moment, unix seconds. See sc_where
 TURN = {n: {"c": sc_where.BODIES[n]["c"], "h": sc_where.BODIES[n]["h"], "a0": a, "t0": t} for n, (a, t) in sc_where.TURN.items()}
 
@@ -268,16 +269,19 @@ def _tasks(s):
     return list(dict.fromkeys("Added by You" if t["role"] == "own" else sc_csr_data._task(t) for t in s["tasks"]))
 
 
-def plan(missions, start=None, store=None, cat=None):
-    """The plan of sc_plan.open_missions(): {"n" accepted, "placed" with a place, "route" missions on the route,
-    "body", "sys", "km", "short" (the shortest order's km), "manual", "asked": {"km", "ids"} or None when that order
-    delivers before the pickup, "start", "stops": [...], "other": [...], "open": [...]}.
-    A stop: {id, i: row number, name, area, group, type, xyz, ll, up (m), course, leg, sum, tasks, waits, before: [ids],
-    own: added by hand, set: [missions placed by hand], mis: how many missions}."""
+def plan(missions, start=None, store=None, cat=None, ship=None, hold=None):
+    """One order for every stop of sc_plan.open_missions(), over ground, through space and into other systems: {"n" accepted,
+    "placed" with a place, "route" missions on the route, "s" (seconds), "short" (the shortest order's), "manual", "asked":
+    {"s", "seq": [[stop, seconds]]} or None when that order delivers before the pickup, "ship", "fuel" (% of its quantum
+    tank), "body" (the first stop's, for the map), "sys", "start", "stops": [...], "open": [...]}.
+    A stop: {id, i: row number, name, area, group, type, body, sys, zone, xyz, ll, up (m), course, km or gm of the way there,
+    via: the gateway passed, fuel (%), s, at: seconds from the start, un, lo: [[SCU, goods]], on: SCU on board after it, tasks,
+    waits, before: [ids], own: added by hand, set: [missions placed by hand], mis: how many missions}.
+    ship: its class. hold: the order shown so far, it stays while a new one saves less than HOLD_S."""
     cat = sc_csr_data.catalog() if cat is None else cat
     store = store or {}
-    out = {"n": len(missions), "placed": 0, "route": 0, "body": None, "sys": None, "km": 0, "short": 0, "manual": False, "asked": None,
-           "start": None, "stops": [], "other": [], "open": [], "speed": SPEED}
+    out = {"n": len(missions), "placed": 0, "route": 0, "body": None, "sys": None, "s": 0, "short": 0, "manual": False, "asked": None,
+           "ship": None, "fuel": None, "start": None, "stops": [], "open": []}
     if cat is None:
         out["open"] = [{"mission": m["id"], "title": m["title"], "text": ""} for m in missions]
         return out
@@ -296,65 +300,59 @@ def plan(missions, start=None, store=None, cat=None):
             stops.append({"place": p, "tasks": [task]})
     if not stops:
         return out
-    where = lambda p: (p["sys"], p["body"])
-    if start and (not start["body"] or not any(where(s["place"]) == where(start) for s in stops)):
-        start = None
-    best = sc_plan.plan_route(stops, start, cat=cat)
-    home = (best["sys"], best["body"]) if best["body"] else None
-    route = sc_plan._split([s for s in stops if home and where(s["place"]) == home])
-    away = [s for s in stops if not home or where(s["place"]) != home]
+    route, ways = sc_plan._split(stops), sc_route.Ways(cat, ship)
     count, ids = Counter(), []
     for s in route:
         k = key_of(s["place"])
         count[k] += 1
         ids.append(k if count[k] == 1 else f"{k}|{count[k]}")
-    sig = lambda s: (key_of(s["place"]), tuple((t["mission"], t["objective"]) for t in s["tasks"]))
-    num = {sig(s): i for i, s in enumerate(route)}
-    order = [num[sig(s)] for s in best["stops"]]
-    before = sc_plan._pickups_before(route)
-    r = cat.bodies[home[1]]["r"] if home else 1
-    spots = [s["place"] for s in route]
-    dist = [[sc_plan.ground_km(a, b, r) for b in spots] for a in spots]
-    first = [sc_plan.ground_km(start, p, r) if start else 0.0 for p in spots]
-    own = _insert(store.get("order") or [], ids, before, dist, first) if store.get("order") else None
+    order, dist, first, before = sc_route.order(route, start, ways)
+    cost = lambda o: sc_plan._length(o, dist, first)
+    out["short"] = round(cost(order))
+    own = _insert(store["order"], ids, before, dist, first) if store.get("order") else None
     if own and own != order:
         order, out["manual"] = own, True
-    given = list(range(len(route)))
+    elif hold and set(hold) == set(ids):
+        old = [ids.index(i) for i in hold]
+        if sc_plan._fits(old, before) and cost(old) - cost(order) < HOLD_S:
+            order = old
     nth = {i: n for n, i in enumerate(order, 1)}
-    everything = route + away
-    waits = _waits(everything, lambda j: f"Stop {nth[j]}" if j < len(route) else sc_csr_data.plain(everything[j]["place"]["name"]))
+    waits = _waits(route, lambda j: f"Stop {nth[j]}")
+    load = sc_route.cargo(missions, route, order)
 
-    def row(s, i):
-        p = s["place"]
-        k = key_of(p)
-        return {"id": ids[i] if i < len(route) else k, "i": keys.get(k), "name": sc_csr_data.plain(p["name"]), "area": p["area"], "group": p["group"],
-                "type": p["type"], "body": p["body"], "sys": p["sys"], "tasks": _tasks(s), "waits": waits.get(i, []),
-                "own": any(t["role"] == "own" for t in s["tasks"]), "mis": len({t["mission"] for t in s["tasks"] if t["mission"]}),
-                "set": [t["mission"] for t in s["tasks"] if t["mission"] in by_hand], "titles": list(dict.fromkeys(t["title"] for t in s["tasks"] if t["title"]))}
-
-    def ground(p):
-        return {"xyz": [round(v) for v in p["xyz"]], "ll": lat_lon(p["xyz"]), "up": round(math.hypot(*p["xyz"]) - r * 1000)}
-    total, prev = 0.0, None
-    for i in order:
-        leg = first[i] if prev is None else dist[prev][i]
-        total += leg
-        was = start if prev is None else spots[prev]
-        out["stops"].append(dict(row(route[i], i), **ground(spots[i]), leg=round(leg, 1), sum=round(total, 1),
-                                 course=course(was["xyz"], spots[i]["xyz"]) if was else None, before=[ids[j] for j in sorted(before[i])]))
-        prev = i
-    out.update(body=best["body"], sys=best["sys"], km=round(total, 1), short=best["km"],
-               route=len({t["mission"] for s in route for t in s["tasks"] if t["mission"]}),
-               other=[row(s, len(route) + n) for n, s in enumerate(away)])
-    if len(route) > 1 or (route and start):
-        if sc_plan._fits(given, before):
-            at, sums = 0.0, []
-            for n, i in enumerate(given):
-                at += (dist[given[n - 1]][i] if n else first[i])
-                sums.append([nth[i], round(at, 1)])
-            out["asked"] = {"km": round(at, 1), "seq": sums}
+    def spot(p):
+        on = p["body"]
+        return {"xyz": [round(v) for v in p["xyz"]], "ll": lat_lon(p["xyz"]) if on else None, "up": round(ways.up_km(p) * 1000) if on else None}
+    total, was, gas = 0.0, start, 0.0
+    for i, box in zip(order, load):
+        s, p, k = route[i], route[i]["place"], key_of(route[i]["place"])
+        leg = ways.leg(was, p) if was else {"km": None, "gm": None, "s": None, "via": None}
+        total += leg["s"] or 0
+        fuel = ways.fuel(leg["gm"])
+        gas = None if gas is None or (leg["gm"] and fuel is None) else gas + (fuel or 0)
+        out["stops"].append({
+            "id": ids[i], "i": keys.get(k), "name": sc_csr_data.plain(p["name"]), "area": p["area"], "group": p["group"], "type": p["type"],
+            "body": p["body"], "sys": p["sys"], "zone": ways.zone(p), **spot(p), "course": course(was["xyz"], p["xyz"]) if leg["km"] is not None else None,
+            "km": None if leg["km"] is None else round(leg["km"], 1), "gm": None if leg["gm"] is None else round(leg["gm"], 6),
+            "via": leg["via"] and sc_csr_data.plain(leg["via"]), "fuel": None if fuel is None else round(fuel, 1),
+            "s": None if leg["s"] is None else round(leg["s"]), "at": round(total), **(box or {"un": [], "lo": [], "on": None}),
+            "tasks": _tasks(s), "waits": waits.get(i, []), "before": [ids[j] for j in sorted(before[i])],
+            "own": any(t["role"] == "own" for t in s["tasks"]), "mis": len({t["mission"] for t in s["tasks"] if t["mission"]}),
+            "set": [t["mission"] for t in s["tasks"] if t["mission"] in by_hand], "titles": list(dict.fromkeys(t["title"] for t in s["tasks"] if t["title"]))})
+        was = p
+    head = route[order[0]]["place"]
+    out.update(body=head["body"], sys=head["sys"], s=round(total), ship=ways.drive["ship"], fuel=None if gas is None else round(gas, 1),
+               route=len({t["mission"] for s in route for t in s["tasks"] if t["mission"]}))
+    if len(route) > 1 and sc_plan._fits(list(range(len(route))), before):
+        at, seq = 0.0, []
+        for n in range(len(route)):
+            at += dist[n - 1][n] if n else first[n]
+            seq.append([nth[n], round(at)])
+        if at < sc_route.FAR_S:
+            out["asked"] = {"s": round(at), "seq": seq}
     if start:
-        out["start"] = dict({"name": sc_csr_data.plain(start["name"]), "area": start["area"], "group": start["group"], "type": start["type"],
-                             "i": keys.get(key_of(start)), "you": start["group"] == "you"}, **ground(start))
+        out["start"] = dict({"name": sc_csr_data.plain(start["name"]), "area": start["area"], "group": start["group"], "type": start["type"], "body": start["body"],
+                             "sys": start["sys"], "zone": ways.zone(start), "i": keys.get(key_of(start)), "you": start["group"] == "you"}, **spot(start))
     return out
 
 
@@ -373,6 +371,15 @@ def _start(core, state, cat):
 
 
 _REPLAY = {"at": None}
+_HOLD = {"ids": None}           # the order shown last while the game runs
+
+
+def _ship(core):
+    """Class of the ship you fly or flew last, None when CSR never saw one."""
+    try:
+        return core._slate_last_ship(None)["vehicle"]["state"]["class_name"]
+    except (AttributeError, KeyError, TypeError):
+        return None
 
 
 def _from_log(core, store, cat):
@@ -389,7 +396,7 @@ def _from_log(core, store, cat):
     _REPLAY["at"] = best
     tail = sc_livelog.LiveTail(lambda: best[1], lambda code: core.place_name(code)[0])
     tail.poll()
-    return {"at": best[0], "missions": _open(core, tail.missions(), cat), "start": _start(core, dict(tail.state(), server=None), cat)}
+    return {"at": best[0], "missions": _open(core, tail.missions(), cat), "start": _start(core, dict(tail.state(), server=None), cat), "ship": _ship(core)}
 
 
 def current(core, live, state=None, log=None):
@@ -401,7 +408,7 @@ def current(core, live, state=None, log=None):
         if cat is None:
             return dict(plan([]), live=live, at=None, rev=None, kestrel=False, sent=None)
         if live:
-            now = {"at": time.time(), "missions": _open(core, log or {}, cat), "start": _start(core, state or {}, cat)}
+            now = {"at": time.time(), "missions": _open(core, log or {}, cat), "start": _start(core, state or {}, cat), "ship": _ship(core)}
             old = store["last"]
             if now["missions"] and (now["missions"] != old.get("missions") or (now["start"] != old.get("start") and now["at"] - (old.get("at") or 0) > 60)):
                 store["last"] = now
@@ -413,7 +420,9 @@ def current(core, live, state=None, log=None):
                 store["last"] = new
                 save(core, store)
             last = store["last"]
-        return dict(plan(last.get("missions") or [], last.get("start"), store, cat), live=live, at=None if live else last.get("at"),
+        p = plan(last.get("missions") or [], last.get("start"), store, cat, last.get("ship"), _HOLD["ids"] if live else None)
+        _HOLD["ids"] = [x["id"] for x in p["stops"]] if live and not p["manual"] else None
+        return dict(p, live=live, at=None if live else last.get("at"),
                     rev=places_gz()[0], kestrel=kestrel_shows(), sent=_sent(store["kestrel"]))
 
 
@@ -466,11 +475,9 @@ def act(core, body, now):
         elif do == "shortest":
             s["order"] = []
         elif do == "kestrel":
-            stops = [_kestrel_stop(dict(cat.rows[_keys(cat)[k]]), cat)] if "i" in body else [
-                _kestrel_stop(dict(cat.rows[_keys(cat)[_stop_key(x["id"])]]), cat, x) for x in here_now["stops"] + here_now["other"]]
-            if not stops:
+            if "i" not in body and not here_now["stops"]:
                 return {"ok": False, "error": "The plan is empty."}
-            s["kestrel"] = {"at": round(time.time()), "stops": stops}
+            s["kestrel"] = dict({"at": round(time.time())}, **({"stops": [_kestrel_stop(dict(cat.rows[_keys(cat)[k]]), cat)]} if "i" in body else {"plan": 1}))
         elif do == "kestrel_off":
             s["kestrel"] = {}
         else:
@@ -494,30 +501,69 @@ def kestrel_shows():
         return False
 
 
-def _stop_key(sid):
-    """A stop's place key without the number of the second visit."""
-    return "|".join(sid.split("|")[:6])
-
-
-def _kestrel_stop(p, cat, stop=None):
+def _kestrel_stop(p, cat):
     on = p["body"]
     out = {"name": sc_csr_data.plain(p["name"]), "marker": p["name"], "type": p["type"], "area": p["area"], "system": p["sys"], "body": on,
            "xyz": [round(v) for v in p["xyz"]], "ll": lat_lon(p["xyz"]) if on else None,
            "up": round(math.hypot(*p["xyz"]) - cat.bodies[on]["r"] * 1000) if on else None}
-    stop = stop or {}
-    return dict(out, task=", ".join(stop.get("tasks") or []), leg=stop.get("leg"), sum=stop.get("sum"), course=stop.get("course"))
+    return dict(out, task="", zone=on or sc_plan.SYSTEMS.get(p["sys"], ""))
 
 
 def _sent(route):
-    return {"at": route["at"], "ids": ["|".join([p["system"], p["body"] or "", p["marker"], *map(str, p["xyz"])]) for p in route["stops"]]} if route.get("stops") else None
+    return {"at": route["at"], "ids": ["|".join([p["system"], p["body"] or "", p["marker"], *map(str, p["xyz"])]) for p in route["stops"]]} if route.get("stops") else {"at": route["at"], "plan": True} if route.get("plan") else None
+
+
+FOLLOW_S = 2                    # how often Kestrel's plan is worked out again
+THERE_KM = 2                    # this close you are at a place of your own
+_FOLLOW = {"t": 0, "route": None, "busy": False, "been": set()}
+
+
+def follow(p, cat, been):
+    """Kestrel's side of a plan(): the stops still ahead, None when there are none or the game is off. A mission's stop goes
+    with its objective, one of your own once you were there. been: ids of those, kept by the caller."""
+    if not p.get("live") or not p["stops"]:
+        return None
+    at = p["start"]
+    for s in p["stops"]:
+        if s["own"] and not s["mis"] and at and s["body"] == at["body"] and s["sys"] == at["sys"] and (
+                s["i"] is not None and s["i"] == at["i"] or s["body"] and sc_plan.ground_km(s, at, cat.bodies[s["body"]]["r"]) < THERE_KM):
+            been.add(s["id"])
+    been &= {s["id"] for s in p["stops"]}
+    L = [s for s in p["stops"] if s["id"] not in been]
+    if not L:
+        return None
+    keep = ("name", "type", "area", "body", "zone", "xyz", "ll", "up", "course", "km", "gm", "via", "fuel", "s", "un", "lo", "on")
+    stops = [dict({k: s[k] for k in keep}, system=s["sys"], marker=cat.rows[s["i"]]["name"] if s["i"] is not None else s["name"], task=", ".join(s["tasks"]),
+                  title=", ".join(s["titles"])) for s in L]
+    stops[0]["near"] = bool(at and (at["i"] is not None and at["i"] == L[0]["i"] or L[0]["km"] is not None and L[0]["km"] < THERE_KM))
+    if len(L) < len(p["stops"]) and L[0] is not p["stops"][0]:
+        stops[0].update(km=None, gm=None, s=None, fuel=None, course=None)       # its way started somewhere else
+    return {"plan": True, "at": round(time.time()), "stops": stops, "rev": "%08x" % zlib.crc32(json.dumps(stops).encode("utf-8"))}
+
+
+def _follow_run(core):
+    try:
+        cat = sc_csr_data.catalog()
+        _FOLLOW["route"] = follow(core.csr_plan(), cat, _FOLLOW["been"]) if cat else None
+    except Exception as e:              # the live view goes on without the route
+        core.cerr(f"route for Kestrel: {e!r}")
+        _FOLLOW["route"] = None
+    finally:
+        _FOLLOW.update(t=time.time(), busy=False)
 
 
 def for_kestrel(core):
-    """The route for Kestrel or None: {"rev", "at" (unix seconds), "stops": [{name, marker (the game's name), type, area, system,
-    body (None in space), xyz (metres from the body's centre in its turning frame, in space from the star), ll ([lat, lon]),
-    up (m), task, leg and sum (km), course (degrees)}]}. In memory until it changes."""
+    """The route for Kestrel or None: {"rev", "at" (unix seconds), "plan": True for the Mission Plan, which it follows, else one
+    place, "stops": [{name, marker (the game's name), type, area, system, body (None in space), xyz (metres from the body's
+    centre in its turning frame, in space from the star), ll ([lat, lon]), up (m), task, zone, and with a plan what plan() says
+    of a stop}]}."""
     with _LOCK:
         if "route" not in _SENT:
             r = load(core)["kestrel"]
-            _SENT["route"] = dict(r, rev=str(r["at"])) if r.get("stops") else None
-        return _SENT["route"]
+            _SENT["route"], _SENT["plan"] = dict(r, rev=str(r["at"])) if r.get("stops") else None, bool(r.get("plan"))
+        if not _SENT["plan"]:
+            return _SENT["route"]
+        if not _FOLLOW["busy"] and not 0 <= time.time() - _FOLLOW["t"] < FOLLOW_S:
+            _FOLLOW["busy"] = True
+            threading.Thread(target=_follow_run, args=(core,), name="route", daemon=True).start()
+        return _FOLLOW["route"]

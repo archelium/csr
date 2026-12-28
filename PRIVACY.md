@@ -28,6 +28,8 @@ has no account, login, server, database, analytics, or telemetry.
   in `csr_planet_turns.json`, not the position itself.
 - **Your clipboard,** only with "Position From /showlocation" on. CSR reads it when something is copied while the game is
   in front, and only uses the line `/showlocation` puts there. Other text is dropped at once.
+- **What your contracts paid.** From your balance in the telemetry and the contract ends in your logs. The amounts are kept in
+  `telemetry\index.json`, the times in `csr_archive.json`. Nothing is sent.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
   what you typed. It isn't kept.
 - **Warning sounds** come with CSR. PULL UP and SINK RATE are made on your PC with Windows'
