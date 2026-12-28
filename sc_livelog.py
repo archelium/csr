@@ -152,6 +152,8 @@ def _ms(line):
     return int(m.group(1)) / 1000 if m else 0.0
 MAX_PLACES = 10
 MAX_DEATHS = 20
+MAX_BPS = 40
+BP_AFTER_S = 6          # a contract's blueprints come this soon after it, 28 of 28 did. The receipt itself names none
 MAX_OBJECTIVES = 20
 PARTS = {"head": "h", "torso": "t", "chest": "t", "body": "t", "left arm": "la", "right arm": "ra",
          "left leg": "ll", "right leg": "rl"}
@@ -182,6 +184,11 @@ def clean(text):
 
 def group_of(text):
     low = text.lower()
+    # by how it starts: "New Objective: Neutralize all hostiles" is no alert, an item's name says nothing
+    if low.startswith("received blueprint"):
+        return "bp"
+    if low.startswith(("new objective", "objective ", "contract ")):
+        return "msn"
     for name, words in GROUPS:
         if any(w in low for w in words):
             return name
@@ -264,7 +271,7 @@ class LogState:
 
     def reset(self):
         self._st = {"place": None, "jurisdiction": None, "armistice": None, "notices": [], "contracts": [],
-                    "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "seq": 0,
+                    "kills": [], "injuries": {}, "loadout": {}, "blueprints": 0, "bps": [], "seq": 0,
                     "asks": [], "party": {"members": [], "leader": None, "near": 0, "in": False},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
                     "surface": {}, "server": None, "joining": None,
@@ -344,6 +351,12 @@ class LogState:
         self._st["server"] = {"shard": shard, "addr": a.group(1) if a else None,
                               "port": a.group(2) if a else None, "t": t}
 
+    def _bp_from(self, t):
+        """The contract a blueprint came with: the last one finished right before that promised one. None when there is none."""
+        done = [c for c in self._st["contracts"] if c["status"] == "complete" and c["bp"]
+                and t is not None and 0 <= t - c.get("end", c["t"]) <= BP_AFTER_S]
+        return max(done, key=lambda c: c.get("end", c["t"]))["name"] if done else None
+
     def _qt_new(self, code, t):
         self._qt_code = code
         return dict(QT_NONE, target=self._place_name(code) or code, id=code, t=t)
@@ -390,7 +403,7 @@ class LogState:
                                                   for o in c["objectives"]],
                                    drops=[dict(d) for d in c["drops"]]) for c in s["contracts"]],
                 "kills": [dict(k) for k in s["kills"]], "injuries": dict(s["injuries"]),
-                "loadout": dict(s["loadout"]), "mags": mags, "spare": spare_mags(mags, self._gun()), "blueprints": s["blueprints"], "seq": s["seq"],
+                "loadout": dict(s["loadout"]), "mags": mags, "spare": spare_mags(mags, self._gun()), "blueprints": s["blueprints"], "bps": [dict(b) for b in s["bps"]], "seq": s["seq"],
                 "asks": [dict(a) for a in s["asks"]],
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
                           "near": len(self._near), "in": bool(p["in"] or p["members"] or self._near)},
@@ -435,6 +448,8 @@ class LogState:
             if m and (m.group(2), m.group(1)) not in self._bp_seen:
                 self._bp_seen.add((m.group(2), m.group(1)))
                 s["blueprints"] += 1
+                s["bps"].append({"t": t, "n": m.group(1), "from": self._bp_from(t)})
+                del s["bps"][:-MAX_BPS]
                 self._event("bp", m.group(1), t)
         if SPAWN_MARK in line:
             if t is not None and s["dead_at"] is not None and 0 <= t - s["dead_at"] <= RESCUE_S:
@@ -783,7 +798,10 @@ class LogState:
             self._ask("money", m.group(1).strip(), m.group(2).strip(), t)
         elif MONEY_SENT_RE.match(title):
             who = MONEY_SENT_RE.match(title).group(1).strip()
-            self._close("money", lambda a: a["who"] == who)
+            for a in reversed(self._st["asks"]):
+                if a["open"] and a["kind"] == "money" and a["who"] == who:
+                    a["open"], a["took"] = False, True
+                    break
         else:
             return False
         return True

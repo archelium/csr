@@ -60,8 +60,8 @@ Proposed, waits for the user: PPL becomes SQUAD, no eighth tab. The label fits o
 
 ### People Seen and Ships Go to FEED
 
-The user: "the ships destroyed and people seen should probably be in another tab then? since they have become irrelevant in a SQUAD tab?" Proposed, waits for the user.
-FEED has 13 filters today, most of them empty, and none is called COMBAT. They become seven, every old group has a place:
+The user: "the ships destroyed and people seen should probably be in another tab then? since they have become irrelevant in a SQUAD tab?" Approved 2026-12-28 and built
+(`sc_feed.py`, `sc_slate_feed.py`). FEED had 13 filters before, most of them empty, and none was called COMBAT. Now there are seven, every old group has a place:
 
 | New | Takes in |
 |---|---|
@@ -69,12 +69,16 @@ FEED has 13 filters today, most of them empty, and none is called COMBAT. They b
 | COMBAT | ALERTS, SHIP LOST, CRIME STAT, on top the session numbers and the ships destroyed nearby |
 | PEOPLE | PEOPLE, on top the people seen |
 | MISSIONS | MISSIONS, CONTRACT |
-| REWARDS, ZONES | the same |
+| REWARDS | REWARDS, on top this session's blueprints with picture and contract |
+| ZONES | the same |
 | SYSTEM | SHIP, CONNECTION, RADIATION, TIP |
 
 - ANSWER IN GAME stays beside every filter, on the phone above it.
 - A ship in the list isn't repeated under EVENTS, a person with a line of their own neither. ALL still has them in order.
 - People seen today are only those who destroyed a ship near you. New: who sent a party invite, a friend request or money, the log names them too.
+- A blueprint's receipt names no contract. It comes 1 to 3 s after one that promises a blueprint, 28 of 28 in the logs did. Within 6 s it counts as its
+  contract, else none is shown.
+- PPL keeps its lists until a relay is entered and the tab becomes SQUAD.
 - **Where** isn't in the log line. CSR has to keep the place you were at then, `sc_livelog.py` would add it to each entry. Older entries have none.
 
 ### How to Join

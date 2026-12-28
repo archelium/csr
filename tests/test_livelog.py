@@ -41,7 +41,7 @@ class StateTests(unittest.TestCase):
     def test_empty_state_keys(self):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
-                                   "injuries", "loadout", "mags", "spare", "blueprints", "seq", "asks", "party", "qt", "places",
+                                   "injuries", "loadout", "mags", "spare", "blueprints", "bps", "seq", "asks", "party", "qt", "places",
                                    "me", "me_id", "deaths", "dead_at", "surface", "server", "joining", "channels", "refined", "play"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0, "in": False})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)

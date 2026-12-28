@@ -75,6 +75,7 @@ import sc_font
 import sc_csr_trades
 import sc_pay
 import sc_deaths
+import sc_feed
 import sc_loadouts
 import sc_myspots
 import sc_mining
@@ -1445,6 +1446,9 @@ def _revs(query):
     return q.get("sv", [None])[0], q.get("sp", [None])[0]
 
 
+_FEED_AT = sc_feed.Places()
+
+
 def live_payload(live, sv=None, sp=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1474,6 +1478,14 @@ def live_payload(live, sv=None, sp=None):
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
     except Exception:
         data["log"] = None
+    data["people"] = data["bps"] = None
+    if data["log"]:
+        try:        # FEED's lists
+            _FEED_AT.step(data["log"], sc_feed.place_of(data.get("snapshot")) or data["log"].get("place"), time.time())
+            data["people"] = sc_feed.people(data["log"])
+            data["bps"] = sc_feed.blueprints(data["log"].pop("bps", None), lambda n: blueprint_info(_bp_clean(n)))
+        except Exception:
+            data["people"] = data["bps"] = None
     data["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()} if _SHARD_READER else {}
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
