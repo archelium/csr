@@ -156,6 +156,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
   Each stop shows what to unload and load, what is on board after it, the way there and the quantum fuel.
 - **NEXT STOP and ROUTE on Kestrel.** Press **Show on Kestrel** in Mission Plan once. The card shows where to go and what to move there, the
   list the stops still ahead with time and fuel. It follows your missions by itself. A single place from Places works too.
+- **The Hold** on Mission Plan. Pick a stop: what comes off, what goes in first, how full the ship is afterwards. Too much cargo and boxes
+  too large for the hold turn amber. Same goods of two contracts are marked **Keep Apart**.
+- **How much your ship holds** comes from the game files. When CSR can't tell, like the Galaxy with or without its cargo module, it asks once per ship.
+- **Hold after the next stop** on Kestrel, under the route.
 
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.

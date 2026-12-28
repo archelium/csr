@@ -21,6 +21,7 @@ from collections import Counter
 
 import sc_bodies
 import sc_csr_data
+import sc_hold
 import sc_livelog
 import sc_plan
 import sc_poi_pics
@@ -269,7 +270,7 @@ def _tasks(s):
     return list(dict.fromkeys("Added by You" if t["role"] == "own" else sc_csr_data._task(t) for t in s["tasks"]))
 
 
-def plan(missions, start=None, store=None, cat=None, ship=None, hold=None):
+def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds=None):
     """One order for every stop of sc_plan.open_missions(), over ground, through space and into other systems: {"n" accepted,
     "placed" with a place, "route" missions on the route, "s" (seconds), "short" (the shortest order's), "manual", "asked":
     {"s", "seq": [[stop, seconds]]} or None when that order delivers before the pickup, "ship", "fuel" (% of its quantum
@@ -277,11 +278,12 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None):
     A stop: {id, i: row number, name, area, group, type, body, sys, zone, xyz, ll, up (m), course, km or gm of the way there,
     via: the gateway passed, fuel (%), s, at: seconds from the start, un, lo: [[SCU, goods]], on: SCU on board after it, tasks,
     waits, before: [ids], own: added by hand, set: [missions placed by hand], mis: how many missions}.
-    ship: its class. hold: the order shown so far, it stays while a new one saves less than HOLD_S."""
+    ship: its class. hold: the order shown so far, it stays while a new one saves less than HOLD_S.
+    holds: the sizes of ships' holds the player gave. "hold" is sc_hold.for_plan()."""
     cat = sc_csr_data.catalog() if cat is None else cat
     store = store or {}
     out = {"n": len(missions), "placed": 0, "route": 0, "body": None, "sys": None, "s": 0, "short": 0, "manual": False, "asked": None,
-           "ship": None, "fuel": None, "start": None, "stops": [], "open": []}
+           "ship": None, "fuel": None, "hold": None, "start": None, "stops": [], "open": []}
     if cat is None:
         out["open"] = [{"mission": m["id"], "title": m["title"], "text": ""} for m in missions]
         return out
@@ -319,6 +321,7 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None):
     nth = {i: n for n, i in enumerate(order, 1)}
     waits = _waits(route, lambda j: f"Stop {nth[j]}")
     load = sc_route.cargo(missions, route, order)
+    out["hold"] = sc_hold.for_plan([route[i] for i in order], missions, ship, holds)
 
     def spot(p):
         on = p["body"]
@@ -420,7 +423,9 @@ def current(core, live, state=None, log=None):
                 store["last"] = new
                 save(core, store)
             last = store["last"]
-        p = plan(last.get("missions") or [], last.get("start"), store, cat, last.get("ship"), _HOLD["ids"] if live else None)
+        p = plan(last.get("missions") or [], last.get("start"), store, cat, last.get("ship"), _HOLD["ids"] if live else None, core.load_config().get("holds"))
+        if p["hold"] and p["hold"]["ship"]:
+            p["hold"]["ship"]["name"] = core.ship_namer()(last["ship"]) or p["ship"] or ""
         _HOLD["ids"] = [x["id"] for x in p["stops"]] if live and not p["manual"] else None
         return dict(p, live=live, at=None if live else last.get("at"),
                     rev=places_gz()[0], kestrel=kestrel_shows(), sent=_sent(store["kestrel"]))
@@ -439,7 +444,8 @@ def act(core, body, now):
       add {i, rev}            remove {id}         a place of your own
       order {ids}             shortest            the order by hand, back to the shortest
       kestrel {i, rev}        kestrel             one place, or the plan, handed to Kestrel
-      kestrel_off                                 take it back"""
+      kestrel_off                                 take it back
+      hold {cls, scu}                             how much a ship holds, null to forget it"""
     body = body if isinstance(body, dict) else {}
     do, cat = body.get("do"), sc_csr_data.catalog()
     if cat is None:
@@ -480,6 +486,12 @@ def act(core, body, now):
             s["kestrel"] = dict({"at": round(time.time())}, **({"stops": [_kestrel_stop(dict(cat.rows[_keys(cat)[k]]), cat)]} if "i" in body else {"plan": 1}))
         elif do == "kestrel_off":
             s["kestrel"] = {}
+        elif do == "hold":
+            own = sc_hold.set_own(core.load_config().get("holds"), body.get("cls") if isinstance(body.get("cls"), str) else None, body.get("scu"))
+            if own is None:
+                return {"ok": False, "error": "Not a size in SCU."}
+            if not core.update_config(holds=own):
+                return {"ok": False, "error": "Not saved."}
         else:
             return {"ok": False, "error": "Bad request."}
         if not save(core, s):
@@ -535,6 +547,8 @@ def follow(p, cat, been):
     keep = ("name", "type", "area", "body", "zone", "xyz", "ll", "up", "course", "km", "gm", "via", "fuel", "s", "un", "lo", "on")
     stops = [dict({k: s[k] for k in keep}, system=s["sys"], marker=cat.rows[s["i"]]["name"] if s["i"] is not None else s["name"], task=", ".join(s["tasks"]),
                   title=", ".join(s["titles"])) for s in L]
+    num = {s["id"]: n for n, s in enumerate(p["stops"])}
+    stops[0]["hold"] = sc_hold.for_kestrel(p.get("hold"), num[L[0]["id"]], {num[s["id"]]: n for n, s in enumerate(L, 1)})
     stops[0]["near"] = bool(at and (at["i"] is not None and at["i"] == L[0]["i"] or L[0]["km"] is not None and L[0]["km"] < THERE_KM))
     if len(L) < len(p["stops"]) and L[0] is not p["stops"][0]:
         stops[0].update(km=None, gm=None, s=None, fuel=None, course=None)       # its way started somewhere else

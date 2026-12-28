@@ -108,6 +108,8 @@ class Follow(unittest.TestCase):
         got = D.follow(p, CAT, set())
         self.assertEqual((got["plan"], got["stops"][0]["near"], got["stops"][1]["un"]), (True, True, [[8, "Ice"]]))
         self.assertEqual(got["stops"][1]["marker"], LEVSKI["name"])
+        h = got["stops"][0]["hold"]
+        self.assertEqual((h["scu"], h["load"]), (8, [["Ice", 8, 2, True]]))
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
@@ -133,6 +135,21 @@ class Page(unittest.TestCase):
         self.assertIn("To the End", self.js("routeList(9,X)", live))
         here = {"live": True, "route": {"plan": True, "stops": [dict(stop, un=[], lo=[], near=True)]}}
         self.assertEqual((self.js("route3(()=>'',X)", here), self.js("routeList(9,X)", here), self.js("route3(()=>'',X)", {"live": True})), ("", "", ""))
+
+    def test_hold(self):
+        h = {"scu": 227, "guess": False, "cap": 64, "sure": False, "caps": [64, 576], "load": [["Ammo", 32, 6, False], ["Tin", 20, 5, True], ["Aluminum", 85, 3, False], ["Spirits", 90, 2, True]]}
+        v = self.js(f"holdView({json.dumps(h)},3)")
+        self.assertEqual((v["over"], v["next"], v["more"], [r["g"] for r in v["rows"]]), (163, 2, 2, ["Aluminum", "Spirits"]))
+        self.assertEqual([b[0] for b in v["bar"]], [6, 5, 3])                               # what is too much is cut off at the door
+        self.assertAlmostEqual(sum(b[1] for b in v["bar"]) + v["overPc"], 100, places=3)
+        v = self.js(f"holdView({json.dumps(dict(h, cap=576, sure=True))},3)")
+        self.assertEqual((v["over"], [b[0] for b in v["bar"]]), (0, [6, 5, 3, 2]))
+        self.assertIsNone(self.js("holdView({scu:0,cap:64,load:[]},3)"))
+        stop = {"name": "Levski", "marker": "Levski", "system": "nyx", "gm": 17.8, "s": 355, "fuel": 1, "un": [], "lo": [], "near": False}
+        got = self.js("routeList(9,X)", {"live": True, "route": {"plan": True, "stops": [dict(stop, hold=h)] + [stop] * 7}})
+        for t in ("HOLD AFTER LEVSKI", "227", "64 or 576 SCU", "+2 more", "Aluminum", "To the End"):
+            self.assertIn(t, got)
+        self.assertEqual(got.count('data-a="jsel'), 3)                                      # the list gives way to the hold
 
 
 if __name__ == "__main__":

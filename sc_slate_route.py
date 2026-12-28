@@ -5,6 +5,9 @@ ROUTE_CSS = r"""
 #pin .ob.rs{height:23px;gap:0;font-size:14px}#pin .ob.rs::before{display:none}#pin .ob.rs i{font-style:normal;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--lb);width:64px;flex:none}#pin .ob.rs b{width:34px;flex:none;margin:0 9px 0 0;color:var(--tx);font-size:15px;text-align:right}#pin .ob.rs span{overflow:hidden;text-overflow:ellipsis}#pin .pn.rs{pointer-events:none}
 .ls p.rr{display:grid;grid-template-columns:22px minmax(0,1fr) 44px 38px;gap:6px;align-items:center}.ls p.rr b{text-align:right}.ls p.rr i{font-style:normal;width:20px;height:20px;border-radius:50%;background:#2a323b;color:var(--tx);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}.ls p.rr.nx i{background:var(--am);color:#0b0d10}.ls p.rr.nx{color:var(--tx);background:#1b2128;box-shadow:-6px 0 0 #1b2128,6px 0 0 #1b2128}
 .ls p.rr.hd{height:20px;font-size:11.5px;letter-spacing:.08em;color:var(--lb)}.ls p.rr.hd b{color:var(--lb);font-weight:600}.ls p.rz{height:22px;font-size:11.5px;letter-spacing:.08em;font-weight:600;color:var(--lb);margin-top:4px;box-shadow:var(--groove)}.ls p.rr.end{margin-top:4px;box-shadow:var(--groove)}
+.rh{margin-top:12px;padding-top:10px;box-shadow:var(--groove);color:var(--tx)}.rh .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11.5px;letter-spacing:.08em;font-weight:600;color:var(--lb);white-space:nowrap}.rh .h span:first-child{overflow:hidden;text-overflow:ellipsis}.rh .h b{font-size:19px;letter-spacing:0;color:var(--tx)}.rh .h em{font-style:normal;font-size:12.5px;letter-spacing:0}.rh .a,.rh .h b.a{color:var(--am)}
+.rh .rhb{display:flex;gap:2px;height:22px;margin:6px 0 7px;border-radius:3px;overflow:hidden;background:#07090b;box-shadow:inset 0 1px 3px #000}.rh .rhb u{text-decoration:none;flex:none;display:flex;align-items:center;justify-content:center;min-width:0;overflow:hidden;font-size:13px;font-weight:700;color:#0b0d10;background:linear-gradient(#f4f7fa,#b9c3cd)}.rh .rhb u.x{background:var(--am)}.rh .rhb u.o{background:repeating-linear-gradient(135deg,#ffb84d 0 6px,#7d4f0c 6px 12px)}
+.rh .o{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;height:27px;font-size:14px}.rh .o i{font-style:normal;width:20px;height:20px;border-radius:50%;background:#2a323b;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}.rh .o i.x{background:var(--am);color:#0b0d10}.rh .o span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rh .o span em{font-style:normal;color:var(--lb);margin-left:9px;font-size:13px}
 """
 
 ROUTE_MODEL_JS = r"""
@@ -27,7 +30,20 @@ function routeTasks(s) {
   const L = (s.un || []).map(x => ['UNLOAD', x[0], x[1]]).concat((s.lo || []).map(x => ['LOAD', x[0], x[1]]));
   return L.length > 2 ? [L[0], ['', null, '+' + (L.length - 1) + ' more']] : L;
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {routeRows, routeTasks});
+/* the hold when you leave the next stop: sections from the back to the door [[stop, share of the bar in %]], what is too much, and
+   `rows` pieces of cargo, first in first, the ones by the door last. More pieces than that end in a line of their own */
+function holdView(h, rows) {
+  if (!h || !h.load.length) return null;
+  const over = h.cap == null ? 0 : Math.max(0, h.scu - h.cap), full = Math.max(h.cap || 0, h.scu, 1), by = [], next = Math.min(...h.load.map(x => x[2]));
+  for (const x of h.load) { const l = by[by.length - 1]; if (l && l[0] === x[2]) l[1] += x[1]; else by.push([x[2], x[1]]); }
+  let cut = over;
+  for (let i = by.length - 1; i >= 0 && cut > 0; i--) { const c = Math.min(cut, by[i][1]); by[i][1] -= c; cut -= c; }
+  const L = h.load.map((x, i) => ({g: x[0], q: x[1], k: x[2], where: i === h.load.length - 1 ? 'Door' : i ? '' : 'Back', on: !x[3]}));
+  if (L.length < 2 && L[0]) L[0].where = '';
+  const cutTo = L.length > rows ? L.slice(L.length - rows + 1) : L;
+  return {over, next, bar: by.filter(b => b[1] > 0).map(b => [b[0], b[1] / full * 100]), overPc: over / full * 100, rows: cutTo, more: L.length - cutTo.length};
+}
+if (typeof module !== 'undefined') Object.assign(module.exports, {routeRows, routeTasks, holdView});
 """
 
 ROUTE_JS = r"""
@@ -40,8 +56,12 @@ function route3(ic,x){const r=routeOf();if(!r)return'';const s=r.stops[0],p=x.sp
  return`<h3><em>${ic('x-pin')}NEXT STOP${r.stops.length>1?`<button class="pn rs" tabindex="-1">${r.stops.length} LEFT</button>`:''}</em>${w?`<span>${s.s?ic('x-clock'):''}${w}</span>`:''}</h3><div class="ti">${x.esc(s.name)}</div>`+
   (L.length?L.map(([w,n,g])=>`<div class="ob rs"><i>${w}</i><b>${w?n==null?'—':n:''}</b><span>${w?'SCU ':''}${x.esc(g)}</span></div>`).join(''):`<div class="ob rs"><span>${x.esc(s.title||s.area||s.type||'')}</span></div>`)}
 /* the list beside the ship, for a plan with more than one stop */
-function routeList(n,x){const r=routeOf();if(!r||!r.plan||r.stops.length<2)return'';const sum=k=>r.stops.reduce((a,s)=>a+(s[k]||0),0),pc=v=>v==null?'—':v<1?'<1 %':Math.round(v)+' %';
- return`<p class="rr hd"><span></span><span>ROUTE</span><b>TIME</b><b>FUEL</b></p>`+routeRows(r.stops,n-2,x.fuel).map(q=>q.h?`<p class="rz"><span>${q.h}</span></p>`:q.more?`<p class="rr"><span></span><span>+${q.more} more</span></p>`:
+function routeList(n,x){const r=routeOf();if(!r||!r.plan||r.stops.length<2)return'';const sum=k=>r.stops.reduce((a,s)=>a+(s[k]||0),0),pc=v=>v==null?'—':v<1?'<1 %':Math.round(v)+' %',hv=holdView(r.stops[0].hold,3);
+ return`<p class="rr hd"><span></span><span>ROUTE</span><b>TIME</b><b>FUEL</b></p>`+routeRows(r.stops,hv?Math.max(3,n-2-hv.rows.length-(hv.more?1:0)):n-2,x.fuel).map(q=>q.h?`<p class="rz"><span>${q.h}</span></p>`:q.more?`<p class="rr"><span></span><span>+${q.more} more</span></p>`:
   `<p class="t rr ${q.nx?'nx':''}" data-a="${x.spot(q.s)?'to':'jsel'}:${encodeURIComponent(q.s.marker)}"><i>${q.k}</i><span>${x.esc(x.shortN(q.s.name).replace(/^([A-Z]{3}-L\d .+) Station$/,'$1'))}</span><b>${q.s.s==null?'—':x.mmss(q.s.s)}</b><b class="${q.no?'r':''}">${q.s.gm==null?'':q.no?'NO':pc(q.s.fuel)}</b></p>`).join('')+
-  `<p class="rr end"><span></span><span>To the End</span><b>${x.mmss(sum('s'))}</b><b>${r.stops.some(s=>s.fuel!=null)?pc(sum('fuel')):''}</b></p>`}
+  `<p class="rr end"><span></span><span>To the End</span><b>${x.mmss(sum('s'))}</b><b>${r.stops.some(s=>s.fuel!=null)?pc(sum('fuel')):''}</b></p>`+routeHold(r.stops[0],x)}
+function routeHold(s,x){const h=s.hold,v=holdView(h,3);if(!v)return'';const f=n=>n.toLocaleString('en-US');
+ return`<div class="rh"><div class="h"><span>HOLD AFTER ${x.esc(x.shortN(s.name).toUpperCase())}</span><span><b class="${v.over?'a':''}">${h.guess?'~':''}${f(h.scu)}</b> <em class="${h.sure||h.cap==null?'':'a'}">${h.cap==null?'SCU':`/ ${!h.sure&&h.caps.length>1?h.caps.map(f).join(' or '):f(h.cap)} SCU`}</em></span></div>`+
+  `<div class="rhb">${v.bar.map(([k,w])=>`<u class="${k===v.next?'x':''}" style="width:calc(${w.toFixed(1)}% - 2px)">${w>5?k:''}</u>`).join('')}${v.over?`<u class="o" style="width:${v.overPc.toFixed(1)}%"></u>`:''}</div>`+
+  (v.more?`<div class="o"><span></span><span class="d">+${v.more} more</span></div>`:'')+v.rows.map(r=>`<div class="o"><i class="${r.k===v.next?'x':''}">${r.k}</i><span>${x.esc(r.g)}<em>${[r.where,r.on?'On Board':''].filter(Boolean).join(', ')}</em></span><b>${f(r.q)}</b></div>`).join('')+`</div>`}
 """

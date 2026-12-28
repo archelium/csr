@@ -8,6 +8,8 @@ Holds and largest boxes come from sc_cargo.json (tools/build_cargo.py). A ship w
 the player picks once, the answer is kept per ship."""
 import re
 
+import sc_plan
+import sc_route
 import sc_trades
 
 EDITION_RE = re.compile(r"_\d{6,}$")
@@ -24,7 +26,8 @@ def base_class(cls, table):
 
 
 def hold_of(cls, own=None, table=None):
-    """{"cls", "scu", "box", "low", "sure", "opts": [[SCU, label], ...]} for a ship class, None without a class.
+    """{"cls", "scu", "box", "low", "sure", "opts": [[SCU, label], ...], "typed": True for a size
+    the player typed} for a ship class, None without a class.
     own: {class: SCU the player picked or typed}. Not sure counts with the smallest hold. box is the largest box the hold
     takes, None when not known, low the one it surely takes."""
     if not cls:
@@ -38,7 +41,8 @@ def hold_of(cls, own=None, table=None):
     if isinstance(said, (int, float)) and not isinstance(said, bool):
         r = next((r for r in rows if r[0] == said), None)
         near = r or max((r for r in rows if r[1]), key=lambda r: r[1], default=None)
-        return {"cls": key, "scu": said, "box": near[1] or None if near else None, "low": near[2] or None if near else None, "sure": True, "opts": opts if len(opts) > 1 or not opts else []}
+        out = {"cls": key, "scu": said, "box": near[1] or None if near else None, "low": near[2] or None if near else None, "sure": True, "opts": opts if len(opts) > 1 else []}
+        return out if out["opts"] else dict(out, typed=True)
     if not rows:
         return {"cls": key, "scu": None, "box": None, "low": None, "sure": False, "opts": []}
     r = min(rows, key=lambda r: r[0])
@@ -111,3 +115,51 @@ def along(stops, boxes=None):
         out.append({"scu": sum(x["q"] for x in load), "load": load, "next": min((x["to"] for x in load), default=None),
                     "box": max((x["box"] for x in load if x["box"]), default=0), "off": [x for x in all_ if x["to"] == n], "way": way})
     return out
+
+
+# ---- the plan's own stops ------------------------------------------------------------------
+def moves(route):
+    """The stops of a plan in the order they are flown as items() wants them. route: [{"tasks": [{role, text, cargo, mission}]}]"""
+    out = []
+    for s in route:
+        un, lo = [], []
+        for t in s["tasks"]:
+            hit = sc_route.SCU_RE.search(t["text"] or "") if t["role"] == "deliver" else None
+            if hit:
+                un.append([max(0, int(hit.group(2)) - int(hit.group(1))), sc_route._name(hit.group(3)), t["mission"]])
+            elif t["role"] == "pickup":
+                lo.append([None, t["cargo"], t["mission"]])
+        out.append({"un": un, "lo": lo})
+    return out
+
+
+_CRATES = {}
+
+
+def crate(goods):
+    """The picture class of a crate with these goods, "" when not known."""
+    if not _CRATES:
+        _CRATES.update({_norm(n): c for n, c in sc_trades.cargo()["goods"].values()})
+    return _CRATES.get(_norm(goods), "")
+
+
+def for_plan(route, missions, cls=None, own=None):
+    """{"ship": hold_of() or None, "stops": [{"scu", "guess", "box", "next", "load": [{g, c, q, to, new, box, twin}], "off": [{g, c, q}],
+    "way": [stops]}]} for a plan, None when nothing in it is counted in SCU. next, to and way count the stops from 0."""
+    got = along(moves(route), {m["id"]: contract_box(m.get("cls")) for m in missions})
+    if not any(s["load"] or s["off"] for s in got):
+        return None
+    return {"ship": hold_of(cls, own), "stops": [{
+        "scu": s["scu"], "guess": any(x["guess"] for x in s["load"]), "box": s["box"], "next": s["next"],
+        "load": [dict({k: x[k] for k in ("g", "q", "to", "new", "box", "twin")}, c=crate(x["g"])) for x in s["load"]],
+        "off": [{"g": x["g"], "q": x["q"], "c": crate(x["g"])} for x in s["off"]],
+        "way": sorted({n for v in s["way"].values() for n in v})} for s in got]}
+
+
+def for_kestrel(hold, n, seat):
+    """The hold when you leave stop n, with the stops numbered as Kestrel shows them. seat: {number in the plan: number there}."""
+    if not hold or not hold["stops"][n]["load"] and not hold["stops"][n]["off"]:
+        return None
+    s, h = hold["stops"][n], hold["ship"] or {}
+    return {"scu": s["scu"], "guess": s["guess"], "cap": h.get("scu"), "sure": bool(h.get("sure")), "caps": [o[0] for o in h.get("opts") or []],
+            "load": [[x["g"], x["q"], seat.get(x["to"]), x["new"]] for x in s["load"]]}

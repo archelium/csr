@@ -269,6 +269,22 @@ class Store(unittest.TestCase):
         with mock.patch.object(sc_slate, "SHOWS_ROUTE", False, create=True):
             self.assertFalse(self.now()["kestrel"])
 
+    def test_how_much_the_ship_holds_is_asked_once(self):
+        self.log["contracts"][0]["objectives"] = [{"id": "x", "text": "Deliver 0/70 SCU of Tin to Two", "state": "active"}]
+        with mock.patch.object(D, "_ship", return_value="RSI_Galaxy"):
+            h = self.now()["hold"]
+            self.assertEqual((h["ship"]["scu"], h["ship"]["sure"], h["stops"][0]["off"][0]["q"]), (64, False, 70))
+            self.assertTrue(h["ship"]["name"])
+            got = self.act(do="hold", cls=h["ship"]["cls"], scu=576)
+            self.assertEqual((got["plan"]["hold"]["ship"]["scu"], got["plan"]["hold"]["ship"]["sure"]), (576, True))
+            self.assertEqual(sc_stats.load_config()["holds"], {"rsi_galaxy": 576})
+            for bad in ("9", -1, True, [], 1e12):
+                self.assertFalse(self.act(do="hold", cls="rsi_galaxy", scu=bad)["ok"], bad)
+            self.assertFalse(self.act(do="hold", cls=5, scu=5)["ok"])
+            self.assertFalse(self.act(do="hold", cls="rsi_galaxy", scu=None)["plan"]["hold"]["ship"]["sure"])
+        self.log["contracts"][0]["objectives"] = [{"id": "x", "text": "Go to Two", "state": "active"}]
+        self.assertIsNone(self.now()["hold"])
+
 
 class Markup(unittest.TestCase):
     def test_colors_only_in_the_tokens(self):

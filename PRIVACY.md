@@ -62,7 +62,7 @@ Your logs, your handle, and your stats never leave your machine. The generated
 
 ## What CSR stores
 Locally only, in `%LOCALAPPDATA%\CSR` (or next to the program in the Portable
-edition): the generated `CSR.html`, cached game-data files, `csr_config.json`, and
+edition): the generated `CSR.html`, cached game-data files, `csr_config.json` (your settings and the ship holds you confirmed), and
 `csr_prefs.json` (your pinned blueprints, main accounts and marks in the trade log), `slate_last_session.json` (your last session on a server for Kestrel), `slate_last_ship.json` (the
 last ship Kestrel saw), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
 did on its last two runs) and `update.log` (the last update). Delete that folder to remove everything. If you turn on
