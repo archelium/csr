@@ -12,6 +12,7 @@ import ctypes
 import json
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -42,15 +43,23 @@ def wait(ask, s=20):
     raise SystemExit("no answer")
 
 
+def free_port():
+    """Windows keeps whole ranges of ports to itself, others after every start"""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--states", default=",".join(slate_states.NAMES))
     ap.add_argument("--sizes", default=",".join(SIZES))
     ap.add_argument("--packs", default=None)
     ap.add_argument("--shots", default=None)
-    ap.add_argument("--port", type=int, default=7974)
+    ap.add_argument("--port", type=int, default=0, help="for the page. Without it a free one")
     ap.add_argument("--all", action="store_true")
     a = ap.parse_args()
+    a.port, debug = a.port or free_port(), free_port()
     if os.name == "nt":
         ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), IDLE)
     tmp = tempfile.mkdtemp(prefix="slate-fit-")
@@ -83,12 +92,16 @@ def main():
     else:
         cmd += ["--offline"]
     srv = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=IDLE)
-    edge = subprocess.Popen([EDGE, "--headless=new", "--hide-scrollbars", "--use-angle=d3d11", "--mute-audio", f"--remote-debugging-port={a.port + 1000}",
+    edge = subprocess.Popen([EDGE, "--headless=new", "--hide-scrollbars", "--use-angle=d3d11", "--mute-audio", f"--remote-debugging-port={debug}",
                              f"--user-data-dir={os.path.join(tmp, 'edge')}", "about:blank"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=IDLE)
     found = collections.OrderedDict()
     try:
-        page = wait(lambda: next(t for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{a.port + 1000}/json")) if t["type"] == "page"))
-        wait(lambda: urllib.request.urlopen(url + "/live").status == 200, 40)
+        page = wait(lambda: next(t for t in json.load(urllib.request.urlopen(f"http://127.0.0.1:{debug}/json")) if t["type"] == "page"))
+        def up():
+            if srv.poll() is not None:
+                raise SystemExit(f"slate_dev.py ended with {srv.returncode}, start it by hand to see why: {' '.join(cmd[2:])}")
+            return urllib.request.urlopen(url + "/live").status == 200
+        wait(up, 40)
         ws = WS(page["webSocketDebuggerUrl"])
         ws.call("Page.enable")
         ws.call("Runtime.enable")
