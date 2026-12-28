@@ -318,6 +318,38 @@ class Page(unittest.TestCase):
             got = node(self.FIRE + "V.arm(" + json.dumps(arms) + ");V.fire(true);V.tgt=[50,0,0];const A=[];for(let i=0;i<40;i++){V.swing(.05);A.push(V.obj[0].aim[0])}V.fire(false);for(let i=0;i<40;i++)V.swing(.05);return [A[0],A[39],V.obj[0].aim]")
             self.assertEqual((abs(got[0]), round(got[1]), got[2]), (3, want, None))
 
+    def test_places_for_weapons(self):
+        """sc_gear.json fits the lists: every armor and weapon in it has a model, frames are complete, both bodies have every stance"""
+        d, m = json.loads(sc_show.answer("/api/3d?k=gear")[1]), json.loads(sc_show._text("sc_show.json"))["items"]
+        self.assertEqual([k for k in d["armor"] if k not in m["armor"]], [])
+        self.assertEqual([k for k in d["weapons"] if k not in m["hand"]], [])
+        self.assertTrue(all(len(f) == 7 for v in d["armor"].values() for f in v.values()))
+        self.assertTrue(all(len(v["c"]) == 3 and all(len(v[k]) == 7 for k in "lroub" if k in v) for v in d["weapons"].values()))
+        self.assertEqual({k: sorted(v) for k, v in d["poses"].items()}, {k: ["f", "m"] for k in "arp"})
+
+    ID = [0, 0, 0, 0, 0, 0, 1]
+
+    def test_weapons_on_a_figure(self):
+        """the primary hangs on the backpack when that has a place, a held one is in the hand, one without a place is left out"""
+        G = {"armor": {"C~m": {"p": [1, 0, 0] + self.ID[3:]}, "B~m": {"p": [5, 0, 0] + self.ID[3:]}}, "hand": {"r": {"m": [9, 0, 0] + self.ID[3:]}},
+             "weapons": {"W": {"c": [0, 0, 2], "r": [0, 1, 0] + self.ID[3:], "l": self.ID, "o": [0, 3, 0] + self.ID[3:], "j": "o"}, "S": {"c": [0, 0, 1]}}}
+        M = {"c": {"slot": "core"}, "b": {"slot": "backpack"}}
+        run = lambda pieces, hold: node(f"return shCarry({json.dumps(pieces)},{json.dumps(M)},{json.dumps(G)},[{{slot:'p',model:'W',skin:'w',att:[{{slot:'o',model:'S',skin:'s'}}],own:{{o:'x'}}}},{{slot:'s',model:'W',skin:'w'}}],'m','{hold}',Show3D.M4).map(e=>[e[0],e[3].slot,e[3].m?[...e[3].m].slice(12,15):e[3].on,e[3].hide||null])")
+        core, pack = ["C~m", "c", None], ["B~m", "b", [[0, 10, 0], [0, 0, 0, 1]]]
+        self.assertEqual(run([core], ""), [["W", "p", [1, -1, 2], ["o"]], ["S", "p/o", ["p", [0, 3, -1] + self.ID[3:]], None]])
+        self.assertEqual(run([core, pack], "")[0][2], [5, 9, 2])
+        self.assertEqual(run([core], "p")[0][2], [9, 0, 2])
+
+    def test_an_own_attachment_stays_until_another_is_picked(self):
+        W = json.dumps({"c": [0, 0, 0], "o": self.ID, "j": "o"})
+        run = lambda c: node(f"return shFit({W},{{own:{{o:'x'}},att:{json.dumps([{'slot': 'o', 'model': 'S', 'skin': c}] if c else [])}}},{{weapons:{{S:{{c:[0,0,0]}}}}}})")
+        self.assertEqual([[len(r["on"]), r["hide"]] for r in map(run, ("x", "y", ""))], [[0, []], [1, ["o"]], [0, ["o"]]])
+
+    def test_a_piece_with_bones(self):
+        V = [((1, 2, 3), (0,), (0, 0), (0, 0), (0, 0, 0, 0), (0, 0)), ((4, 5, 6), (0,), (0, 0), (0, 0), (0, 0, 0, 0), (0, 0))]
+        body = list(piece(V, [[0, 1, 0]], {"nv": 2, "ni": 3, "skin": 1, "draws": [[0, 0, 3, 0, 2, []]]})) + [7, 8, 0, 0, 0, 0, 0, 0, 255, 200, 0, 55, 0, 0, 0, 0]
+        self.assertEqual(node("return [...Show3D.unpack(Uint8Array.from(DATA).buffer).sb]", body), [7, 0, 0, 0, 255, 0, 0, 0, 8, 0, 0, 0, 200, 55, 0, 0])
+
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""
         gl = sc_csr_show_gl.SHOW_GL

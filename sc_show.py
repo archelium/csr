@@ -23,6 +23,7 @@ import sc_assets
 
 FILE = "sc_show.json"
 LAMPS = "sc_lamps.json"
+GEAR = "sc_gear.json"          # places for weapons on armor and for attachments on weapons, stances of the arms
 FIRE = "sc_fire.json"          # what guns and turrets need to shoot: {"guns": {class: ...}, "ships": {ship: {joint: ...}}}, see arm() in sc_csr_show_gl.py
 KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "armor": "application/octet-stream", "tex": "image/webp"}
 _STORE = None
@@ -176,8 +177,8 @@ def answer(path, running=lambda: False, on=lambda: True):
     if kind == "info":
         s = (_STORE.hand(key) or _STORE.armor(key) or _STORE.ship(key)) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
-    if kind == "fire":
-        return 200, _text(FIRE), "application/json", None
+    if kind in ("fire", "gear"):
+        return 200, _text(FIRE if kind == "fire" else GEAR), "application/json", None
     if kind == "wear":
         return 200, json.dumps(_STORE.wear(str(key or "").split(",")) if _STORE else {}), "application/json", None
     if kind in KINDS and _STORE:
