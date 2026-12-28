@@ -140,6 +140,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in Kestrel
+- **Temperature:** Current temperature, short-term forecast, daily range and next sunrise or sunset for places on Nyx I.
+
 ## [2.0.0-beta.35] — 2026-12-28
 
 ### New in CSR
