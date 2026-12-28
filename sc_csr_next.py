@@ -74,7 +74,7 @@ function secNext(){
   else top=`<div class="s-plate s-nxe"><b>${bpGot()?'Track Your Next Blueprint':'Track Your First Blueprint'}</b>${findBox('nxQ','Name or Contract','')}<div class="s-kinds">${BP_GROUPS.map(g=>{ const L=bpAll().filter(x=>bpGroup(x[3])===g), x=L.find(x=>g[0]==='armour'?/Core/.test(x[4]):g[0]!=='gear'||x[3]==='Magazines & batteries')||L[0]; return x?`<button type="button" class="s-tile" data-bpgrp="${g[0]}">${bpPicOf(x)}<b>${esc(g[1])}</b><small>${fmt(L.length)} Blueprints</small></button>`:''; }).join('')}</div></div>`+
     (L=>L.length?secBox('Open to You Now','',`<div class="s-nxo">${L.map(x=>bpMarkTile(x[0])).join('')}</div>`,'flex:none'):'')(bpOpenNow(7));
   const near=r?'':nxNear();
-  $('#content').innerHTML=`<div class="s-page s-bpt s-nx">${headBox('What\u2019s Next',listNote())}${top}${gat?'<div class="s-misg">':''}<section class="s-sec s-mis"><div class="s-hd"><h2 id="misT">Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>${gat?gatherBox().replace('>To Gather<','>To Gather, All Tracked<')+'</div>':near}</div>`;
+  $('#content').innerHTML=`<div class="s-page s-bpt s-nx">${headBox('What\u2019s Next',listNote())}${top}${gat?'<div class="s-misg">':''}<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>${gat?gatherBox().replace('>To Gather<','>To Gather, All Tracked<')+'</div>':near}</div>`;
   const q=$('#nxQ'); if(q) q.oninput=()=>nxFind(q.value);
   nxSteps(); misDraw(); misLoad();
 }

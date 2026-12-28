@@ -5,6 +5,8 @@ Three levels, light from above: page, plate (raised), well (sunk). Every class s
 are in rem. One rem is 15 px at 1440x900 and grows slower than the window, a large one shows more. Color has a meaning: green open or passed,
 amber next, red lost. The logo's cyan is used nowhere else."""
 
+import sc_assets
+
 STEEL_CSS = r"""
 /* ==== Steel: tokens. The Overview keeps them, sc_csr_lean.py changes them for all other pages ==== */
 :root,.s-ov{
@@ -362,8 +364,10 @@ const SIL={
   drive:'M14 38h10l8-14h36l8 14h10v24H76l-8 14H32l-8-14H14zM50 36a14 14 0 1 0 0 28 14 14 0 0 0 0-28z',mining:'M8 42h34l10-10h22l18 12v12L74 68H52L42 58H8v-5h22v-6H8z',shirt:'M34 14l16 8 16-8 24 16-9 18-11-5v45H30V43l-11 5-9-18z',
   optic:'M12 40h12v-6h50l14 10v14L74 68H24v-6H12zM36 72h24v10H36z',item:'M50 10l36 18v44L50 90 14 72V28zM50 20L26 32l24 12 24-12z',outpost:'M50 28a22 22 0 1 0 0 44 22 22 0 0 0 0-44z',place:'M14 84V44l24-14v14l24-14v14h24v40zM28 60v12h12V60zM56 60v12h12V60z',
   body:'M50 12a38 38 0 1 0 0 76 38 38 0 0 0 0-76zM50 22a28 28 0 0 1 26 18c-14 6-38 6-52 0a28 28 0 0 1 26-18z',unknown:'M50 14a36 36 0 0 1 25 10l-7 7a26 26 0 0 0-18-7zM80 30a36 36 0 0 1 6 24l-10-1a26 26 0 0 0-4-17zM84 64a36 36 0 0 1-17 18l-4-9a26 26 0 0 0 12-13zM56 86a36 36 0 0 1-25-6l6-8a26 26 0 0 0 18 4zM22 72a36 36 0 0 1-8-24l10 1a26 26 0 0 0 6 17zM18 38a36 36 0 0 1 18-20l4 9a26 26 0 0 0-13 14z'};
+// changes with the pictures, else the browser shows the ones from before an update for a day
+const PIC_V='__PIC_V__';
 const PIC_OFF=location.protocol==='file:';
-function picSrc(kind,key,s){ return `/api/pic?k=${kind}&c=${encodeURIComponent(key)}&s=${s||480}`; }
+function picSrc(kind,key,s){ return `/api/pic?k=${kind}&c=${encodeURIComponent(key)}&s=${s||480}&v=${PIC_V}`; }
 function picOk(img){ img.parentNode.classList.add('ok'); }
 // what to draw: kind ship, item or place, key the class or the place's name, o.sil the silhouette, o.s 480 or 1600, o.now: load at once
 function picHtml(kind,key,o={}){
@@ -416,4 +420,4 @@ function coinHtml(f,p,o={}){
     else { const k=R*1.34*(FAC_WIDE[who]||1); s+=`<g class="lg"><image href="${u}" x="${60-k/2}" y="${60-k/2}" width="${k}" height="${k}" style="filter:brightness(${FAC_LUM[who]||1.05})" opacity="${dimmed}" ${miss}/></g>`; } }
   return `<svg class="s-coin ${PIC_OFF?'ini':''}" viewBox="0 0 120 120" style="${o.st||''}" aria-hidden="true">${s}<circle cx="60" cy="60" r="${R-1.6}" fill="url(#dsh)"/></svg>`;
 }
-"""
+""".replace("__PIC_V__", sc_assets.mark())
