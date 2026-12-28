@@ -171,6 +171,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
 - **Blueprints you own can be tracked too,** for their materials.
 - **Daylight on every planet and moon of Stanton,** in Places and on Kestrel. Pyro still needs a first reading.
+- **Searching Places for "fort"** finds the strongholds too.
 - **Clear and Reset.** Every search has a clear button, Places has **Reset** for its search and filters.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
 

@@ -77,7 +77,7 @@ function posKm(a,A,b,B){
 const kmText=(d,unit)=>d==null?'\u2013':d>=1e5?`${(d/1e6).toFixed(d<1e7?2:1)} Gm`:(d<1000?d.toFixed(1):fmt(Math.round(d)))+(unit?' km':'');
 function plcLoad(then){
   if(PLC){ then(); return; }
-  (plcWait=plcWait||fetch('/api/places').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ d.hay=d.p.map((p,i)=>[d.f[i]||p[0],p[0],d.t[p[2]][0],d.a[p[6]],d.g[p[7]],p[1]>=0?d.b[p[1]][0]:'space',d.s[p[1]>=0?d.b[p[1]][1]:-1-p[1]][1]].join(' ').toLowerCase().replace(/[\u2018\u2019]/g,"'")); PLC=d; }))
+  (plcWait=plcWait||fetch('/api/places').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ d.hay=d.p.map((p,i)=>[d.f[i]||p[0],p[0],d.t[p[2]][0],d.t[p[2]][0]==='Stronghold'?'fort':'',d.a[p[6]],d.g[p[7]],p[1]>=0?d.b[p[1]][0]:'space',d.s[p[1]>=0?d.b[p[1]][1]:-1-p[1]][1]].join(' ').toLowerCase().replace(/[\u2018\u2019]/g,"'")); PLC=d; }))
     .then(then).catch(()=>{ plcWait=null; const e=$('#plWait'); if(e) e.textContent='The Place List Did Not Load'; });
 }
 const waitBox=t=>`<div class="s-empty" id="plWait">${t}</div>`;
