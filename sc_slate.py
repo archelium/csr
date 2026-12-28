@@ -2560,20 +2560,12 @@ def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
     css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
-<<<<<<< HEAD
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS) + steel.STEEL_CSS)
-=======
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS)
->>>>>>> bbb22a2
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS)
     model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
              + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
             + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
-<<<<<<< HEAD
-            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_plan.PLAN_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
-=======
-            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
->>>>>>> bbb22a2
+            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_plan.PLAN_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
