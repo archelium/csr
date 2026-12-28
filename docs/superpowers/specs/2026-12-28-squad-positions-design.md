@@ -67,7 +67,7 @@ Near an edge the ring moves in, a line shows the spot. MARK MY SPOT opens the sa
 
 | Kind | For | Goes away |
 |---|---|---|
-| GO HERE | one or all | reached (8 m, same floor), cancelled, 30 min |
+| GO HERE | one or all | reached (8 m, same floor, outside up to 30 m of height), cancelled, 30 min |
 | WATCH | one or all | cancelled, 10 min |
 | REGROUP | all, one at a time | reached, cancelled, 30 min |
 | ENEMY | all | 1 min |
@@ -155,6 +155,8 @@ Agreed with Atlas for the site plan, not built yet:
 - `floor` is an index into `plan.floors` (`{name, lo, hi, building}`), null outside. `planFloor()` is the one on screen, null for the whole site.
 - Floors up or down only count within one building. In another building the list says its name.
 - Markers go into `<g id="planSquad">`, each as `<g transform="translate(px py)"><g class="k">`. Class `k` keeps the size while zooming.
+- `SP.pick(clientX, clientY)` turns a tap into `{px, py, h, floor, inside, x, y, z}`, `SP.toScreen(px, py)` goes back. A marker keeps x, y, z only.
+  Outside (`inside` false) its height can be a few metres off, it goes out as `rough`.
 - `plan.north` is degrees anticlockwise from right. Directions in the list come from it.
 
 ## Open

@@ -110,6 +110,19 @@ class MarkTests(unittest.TestCase):
         self.m[B].tick(self.t, "Nyx I", (.005, 600.0, 800.0))
         self.assertEqual(self.m[B].state(self.t, NUM)[0]["you"], "there")
 
+    def test_there_on_a_slope(self):
+        """Outside, the plan's height is the nearest piece of the site, a few metres off."""
+        up = [v * 1.000009 for v in AT]                 # 9 m above it
+        for rough, there in ((False, None), (True, "there")):
+            self.setUp()
+            self.m[A].add("go", "Nyx I", AT, self.t, rough=rough)
+            self.send(A)
+            self.m[B].tick(self.t, "Nyx I", up)
+            self.assertEqual(self.m[B].state(self.t, NUM)[0]["you"], there)
+        self.m[B].mine.clear()
+        self.m[B].tick(self.t, "Nyx I", [v * 1.00005 for v in AT])          # 50 m above: flying over is not there
+        self.assertIsNone(self.m[B].state(self.t, NUM)[0]["you"])
+
     def test_finds_stay_when_their_finder_leaves(self):
         self.m[A].add("med", "Nyx I", AT, self.t)
         self.m[A].add("go", "Nyx I", AT, self.t)
@@ -124,7 +137,7 @@ class MarkTests(unittest.TestCase):
         q = good.out(self.t)
         self.assertEqual(mk.read_marks(q)["marks"][0]["note"], "bgo!b")
         row = q["k"][0]
-        for i, bad in ((0, 0), (0, "1"), (1, "z"), (1, ["g"]), (2, 10 ** 9), (2, 1.5), (3, True), (5, -1), (6, "bbbbb"), (6, None)):
+        for i, bad in ((0, 0), (0, "1"), (1, "z"), (1, ["g"]), (2, 10 ** 9), (2, 1.5), (3, True), (5, -1), (6, "bbbbb"), (6, None), (7, 2), (7, "1")):
             self.assertEqual(mk.read_marks(dict(q, k=[row[:i] + [bad] + row[i + 1:]]))["marks"], [], (i, bad))
         self.assertEqual(len(mk.read_marks(dict(q, k=[["x"], row]))["marks"]), 1)       # a kind of a later CSR is skipped alone
         self.assertEqual(len(mk.read_marks(dict(q, k=[row] * 50))["marks"]), mk.MARKS_MAX)

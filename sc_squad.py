@@ -171,7 +171,7 @@ def pack(seq, me, bye=False, marks=None):
     for drop in (None, "note", "g2", "g1", "g3", "sh", "r", "g"):
         msg.get("f", {}).pop(drop, None)
         if drop == "note" and "k" in msg:
-            msg["k"] = [r[:7] for r in msg["k"]]
+            msg["k"] = [r[:8] for r in msg["k"]]
         raw = json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()
         if len(raw) <= PAD:
             break
@@ -381,13 +381,13 @@ class Squad:
 
     # -- markers, they go out at once --
 
-    def mark(self, kind, body, at, to=None, note=""):
-        """A marker on the map. `to`: a member's number, None for everyone. Returns its ref."""
+    def mark(self, kind, body, at, to=None, note="", rough=False):
+        """A marker on the map. `to`: a member's number, None for everyone. `rough`: outside a building. Returns its ref."""
         with self.lock:
             who = next((k[:6] for k, o in self.members.items() if o["n"] == to), None) if to else None
             if to and not who:
                 raise ValueError("That member has left.")
-            ref = self.marks.add(kind, body, at, self.now(), who, note)
+            ref = self.marks.add(kind, body, at, self.now(), who, note, rough)
         self.wake.set()
         return ref
 

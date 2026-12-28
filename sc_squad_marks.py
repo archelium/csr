@@ -18,6 +18,7 @@ MARKS_MAX = 5           # open ones of a member, the oldest goes first
 ANSWERS_MAX = 8
 NOTE_MAX = 20
 THERE_KM, THERE_UP_KM = .008, .004      # this near to an order counts as there
+ROUGH_UP_KM = .03                       # outside a building the map only knows the height roughly
 KEEP_ANSWER_S = 30      # an answer goes out this long after its marker was last seen
 REF_RE = re.compile(r"[0-9a-f]{6}:\d{1,6}")
 
@@ -37,12 +38,12 @@ def read_marks(q):
     if isinstance(body, str) and body in sc_poi_data.BODIES and isinstance(rows, list):
         far = int(sc_poi_data.BODIES[body]["r"] * 3e4)
         for r in rows[:MARKS_MAX]:
-            if not (isinstance(r, list) and len(r) >= 7 and _int(r[0], 1, 999999) and isinstance(r[1], str) and r[1] in _KIND
+            if not (isinstance(r, list) and len(r) >= 8 and _int(r[0], 1, 999999) and isinstance(r[1], str) and r[1] in _KIND
                     and all(_int(v, -far, far) for v in r[2:5]) and _int(r[5], 0, 10 ** 6)
-                    and isinstance(r[6], str) and re.fullmatch(r"([0-9a-f]{6})?", r[6])):
+                    and isinstance(r[6], str) and re.fullmatch(r"([0-9a-f]{6})?", r[6]) and _int(r[7], 0, 1)):
                 continue
             out["marks"].append({"i": r[0], "kind": _KIND[r[1]], "body": body, "at": tuple(v / 1e4 for v in r[2:5]), "age": r[5],
-                                 "to": r[6] or None, "note": clean_note(r[7]) if len(r) > 7 else ""})
+                                 "to": r[6] or None, "rough": r[7] == 1, "note": clean_note(r[8]) if len(r) > 8 else ""})
     if isinstance(ans, list):
         for r in ans[:ANSWERS_MAX]:
             if isinstance(r, list) and len(r) == 2 and isinstance(r[0], str) and REF_RE.fullmatch(r[0]) and isinstance(r[1], str) and r[1] in _ANSWER:
@@ -55,7 +56,7 @@ class Marks:
 
     def __init__(self, me):
         self.me, self.n = me, 0
-        self.own = {}           # number: {"kind", "body", "at", "t", "to", "note"}
+        self.own = {}           # number: {"kind", "body", "at", "t", "to", "rough", "note"}
         self.theirs = {}        # ref: the same
         self.mine = {}          # ref: [answer, when the marker was last there]
         self.said = {}          # who: {ref: answer}
@@ -63,8 +64,8 @@ class Marks:
 
     # -- yours --
 
-    def add(self, kind, body, at, t, to=None, note=""):
-        """A new marker of yours. Returns its ref."""
+    def add(self, kind, body, at, t, to=None, note="", rough=False):
+        """A new marker of yours. `rough`: its height is a guess, for a spot outside a building. Returns its ref."""
         if kind not in KINDS or body not in sc_poi_data.BODIES:
             raise ValueError("Unknown marker.")
         if any(m["body"] != body for m in self.own.values()):
@@ -72,7 +73,7 @@ class Marks:
         if kind == "group":         # one place to meet
             self.own = {n: m for n, m in self.own.items() if m["kind"] != "group"}
         self.n += 1
-        self.own[self.n] = {"kind": kind, "body": body, "at": tuple(at), "t": t, "to": to, "note": clean_note(note)}
+        self.own[self.n] = {"kind": kind, "body": body, "at": tuple(at), "t": t, "to": to, "rough": bool(rough), "note": clean_note(note)}
         while len(self.own) > MARKS_MAX:
             del self.own[min(self.own)]
         return f"{self.me}:{self.n}"
@@ -109,7 +110,7 @@ class Marks:
         q = {}
         if self.own:
             q["kb"] = next(iter(self.own.values()))["body"]
-            q["k"] = [[n, KINDS[m["kind"]][0], *(round(v * 1e4) for v in m["at"]), int(t - m["t"]), m["to"] or ""]
+            q["k"] = [[n, KINDS[m["kind"]][0], *(round(v * 1e4) for v in m["at"]), int(t - m["t"]), m["to"] or "", int(m["rough"])]
                       + ([m["note"]] if m["note"] else []) for n, m in self.own.items()]
         if self.mine:
             q["r"] = [[ref, ANSWERS[a[0]]] for ref, a in self.mine.items()]
@@ -124,7 +125,7 @@ class Marks:
             if ref in self.gone or m["age"] > KINDS[m["kind"]][1]:
                 continue
             if ref not in self.theirs:
-                self.theirs[ref] = {k: m[k] for k in ("kind", "body", "at", "to", "note")} | {"t": seen - m["age"]}
+                self.theirs[ref] = {k: m[k] for k in ("kind", "body", "at", "to", "rough", "note")} | {"t": seen - m["age"]}
             if ref in self.mine:
                 self.mine[ref][1] = seen
         for ref in [r for r in self.theirs if r.startswith(who + ":") and r not in now]:
@@ -156,7 +157,7 @@ class Marks:
                     r = sum(v * v for v in m["at"]) ** .5 or 1
                     d = [a - b for a, b in zip(at, m["at"])]
                     up = sum(a * b for a, b in zip(d, m["at"])) / r
-                    if abs(up) <= THERE_UP_KM and max(0, sum(v * v for v in d) - up * up) <= THERE_KM ** 2:
+                    if abs(up) <= (ROUGH_UP_KM if m["rough"] else THERE_UP_KM) and max(0, sum(v * v for v in d) - up * up) <= THERE_KM ** 2:
                         self.mine[ref] = ["there", t]
 
     # -- page --
