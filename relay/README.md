@@ -91,7 +91,7 @@ relay.example.com {
 		}
 	}
 	request_body {
-		max_size 2KB
+		max_size 4KB
 	}
 	reverse_proxy 127.0.0.1:8787
 }
@@ -142,7 +142,7 @@ https://relay.example.com#THE-KEY
 | Members from one address | 32 |
 | Requests from one address | 40 a second |
 | Requests from one member | 3 a second |
-| Size of a request | 1 KB |
+| Size of a request | 2 KB |
 
 ## What Others Can Do
 

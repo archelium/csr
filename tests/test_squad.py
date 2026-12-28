@@ -90,6 +90,11 @@ class MessageTests(unittest.TestCase):
         self.assertNotIn("f", json.loads(raw))
         self.assertNotIn(b"behr", raw)
 
+    def test_where_you_look(self):
+        self.assertEqual([sq.unpack(sq.pack(1, dict(ME, look=v)))["look"] for v in (0, 359.7, 41.2, None)], [0, 0, 41, None])
+        self.assertIsNone(sq.unpack(sq.pack(1, {"look": 5}))["look"])               # no position, no direction
+        self.assertIsNone(sq.unpack(json.dumps(dict(json.loads(sq.pack(1, ME)), d=360)))["look"])
+
     def test_full_status(self):
         raw = sq.pack(1, dict(FULL, wallet=5))
         self.assertEqual(set(json.loads(raw)["f"]), {"h", "hp", "o", "hr", "i", "g", "g1", "g2", "g3", "m", "md", "ox", "th", "w"})
@@ -258,6 +263,53 @@ class SquadTests(unittest.TestCase):
         for secret in ("Pilot_A", "Nyx", "512.3", CODE, CODE.replace("-", "")):
             self.assertNotIn(secret, held)
             self.assertNotIn(secret.encode(), raw)
+
+    def test_an_order_and_its_answer(self):
+        a, b, c = self.join(), self.join("Pilot_B", x=512.4), self.join("Pilot_C")
+        self.go(a, b, c, a)
+        n = next(m["n"] for m in a.state()["members"] if m["name"] == "Pilot_B")
+        ref = a.mark("go", "Nyx I", (512.5, -700.1, 480.25), n, "check the roof")
+        self.go(a, b, c)
+        (m,) = b.state()["marks"]
+        self.assertEqual((m["ref"], m["kind"], m["note"], m["x"], m["forYou"], m["by"]), (ref, "go", "check the roof", 512.5, True, 1))
+        (m,) = c.state()["marks"]
+        self.assertEqual((m["forYou"], m["to"]), (False, next(q["n"] for q in c.state()["members"] if q["name"] == "Pilot_B")))
+        self.assertTrue(b.answer(ref, "yes"))
+        self.go(b, a)
+        self.assertEqual(a.state()["marks"][0]["answers"], [{"n": n, "says": "yes"}])
+        b.me["x"] = 512.499                                       # there
+        self.go(b, a)
+        self.assertEqual(a.state()["marks"][0]["answers"], [{"n": n, "says": "there"}])
+        self.assertFalse(b.state()["marks"][0]["forYou"])
+        self.assertTrue(a.unmark(ref))
+        self.go(a, b)
+        self.assertEqual(b.state()["marks"], [])
+
+    def test_who_comes_late_gets_the_markers_too(self):
+        a = self.join()
+        a.mark("loot", "Nyx I", (512.4, -700.1, 480.25))
+        self.go(a, s=30)
+        b = self.join("Pilot_B")
+        self.go(a, b)
+        self.assertEqual([(m["kind"], m["age"]) for m in b.state()["marks"]], [("loot", 31.0)])
+
+    def test_markers_of_another_server_stay_out(self):
+        a, b = self.join(), self.join("Pilot_B", shard="pub_use1b_2")
+        a.mark("enemy", "Nyx I", (512.4, -700.1, 480.25))
+        self.go(b, a, b)
+        self.assertEqual(b.state()["marks"], [])
+
+    def test_the_relay_takes_the_largest_message(self):
+        a, b = self.join(), self.join("Pilot_B")
+        a.me.update(FULL, name="W" * 40, **{k: k[0] * 40 for k in ("hand", "primary", "secondary", "sidearm", "ship", "role")})
+        self.go(b, a)
+        for i in range(5):
+            a.mark("weapon", "Nyx I", (512.4 + i, -700.1234, 480.25), 1, "n" * 20)
+        a.marks.mine = {f"abcdef:{i}": ["yes", self.t] for i in range(100000, 100008)}
+        self.go(a, b)
+        self.assertIsNone(a.error)
+        self.assertEqual(len(b.state()["marks"]), 5)
+        self.assertEqual(b.state()["members"][0]["status"]["mags"], [5, 2])
 
     def test_thread_starts_and_says_goodbye(self):
         a = sq.Squad(f"http://127.0.0.1:{self.srv.server_address[1]}#{KEY}", CODE, lambda: ME)

@@ -18,6 +18,7 @@ import time
 import urllib.parse
 
 import sc_poi_data
+import sc_squad_marks
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"       # no I, L, O, U
 CODE_LEN = 10                                       # 50 bits, every guess costs a scrypt run
@@ -27,8 +28,8 @@ STALE_S = 8.0               # older than this is a last known position
 LOST_S = 60.0               # and older than this no signal
 DROP_S = 600.0              # then the member leaves the list
 LONGEST_S = 12 * 3600       # a squad ends after this
-PAD = 448                   # every message has this size, it says nothing about what's in it
-PAD_MAX = 612               # what a later CSR may send, the relay takes no more
+PAD = 896                   # every message has this size, it says nothing about what's in it
+PAD_MAX = 1172              # what a later CSR may send, the relay takes no more
 ANSWER_MAX = 64 * 1024
 MEMBERS_MAX = 15            # without you
 STATES = ("up", "down", "dead")
@@ -151,20 +152,26 @@ def _status(me):
     return out
 
 
-def pack(seq, me, bye=False):
-    """`me`: {"name", "body", "x", "y", "z" (km, the planet's turning frame), "age", "shard"} and, with "full", what
-    _status() takes. Nothing else goes out."""
+def pack(seq, me, bye=False, marks=None):
+    """`me`: {"name", "body", "x", "y", "z" (km, the planet's turning frame), "age", "look" (degrees from north, optional), "shard"} and, with "full", what
+    _status() takes. `marks`: sc_squad_marks.Marks.out(). Nothing else goes out."""
     at = me.get("body") and [round(me[k], 4) for k in "xyz"]
     msg = {"v": VERSION, "q": seq, "n": (me.get("name") or "").encode()[:60].decode(errors="ignore"), "s": shard_mark(me.get("shard"))}
     if bye:
         msg = {"v": VERSION, "q": seq, "x": 1}
     elif at:
         msg.update(b=me["body"], p=at, a=round(me.get("age") or 0, 1))
+        if me.get("look") is not None:
+            msg["d"] = round(me["look"]) % 360
     if me.get("full") and not bye:
         msg["f"] = _status(me)
+    if marks and not bye:
+        msg.update({k: marks[k] for k in ("kb", "k", "r") if k in marks})
     # too long names cost the least important part, never the position
-    for drop in (None, "g2", "g1", "g3", "sh", "r", "g"):
+    for drop in (None, "note", "g2", "g1", "g3", "sh", "r", "g"):
         msg.get("f", {}).pop(drop, None)
+        if drop == "note" and "k" in msg:
+            msg["k"] = [r[:7] for r in msg["k"]]
         raw = json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()
         if len(raw) <= PAD:
             break
@@ -211,11 +218,11 @@ def unpack(raw):
     out = {"seq": q["q"], "name": re.sub(r"[^\w .-]", "", name)[:40] or "UNKNOWN",
            "status": read_status(q.get("f")),
            "shard": q["s"] if isinstance(q.get("s"), str) and re.fullmatch(r"[0-9a-f]{8}", q["s"]) else None,
-           "body": None, "at": None, "age": 0.0, "bye": q.get("x") == 1}
+           "body": None, "at": None, "look": None, "age": 0.0, "bye": q.get("x") == 1, **sc_squad_marks.read_marks(q)}
     b, p, a = q.get("b"), q.get("p"), q.get("a")
     if isinstance(b, str) and b in sc_poi_data.BODIES and isinstance(p, list) and len(p) == 3 and _num(a, 1e6) and a >= 0 \
             and all(_num(v, 3 * sc_poi_data.BODIES[b]["r"]) for v in p):
-        out.update(body=b, at=tuple(float(v) for v in p), age=float(a))
+        out.update(body=b, at=tuple(float(v) for v in p), age=float(a), look=_whole(q.get("d"), 359))
     return out
 
 
@@ -253,6 +260,8 @@ class Squad:
         self.aes = Aes(key)
         self.id = os.urandom(8).hex()
         self.seq, self.t0 = 0, now()
+        self.marks = sc_squad_marks.Marks(self.id[:6])
+        self.wake = threading.Event()
         self.members = {}           # id: {"n", "m": message, "t": when the reading was made, "seen"}
         self.error, self.trip = None, None
         self.lock = threading.Lock()
@@ -269,7 +278,9 @@ class Squad:
     def seal(self, me, bye=False):
         self.seq += 1
         nonce = os.urandom(12)
-        return base64.b64encode(nonce + self.aes.seal(nonce, pack(self.seq, me, bye), self._aad(self.id))).decode()
+        with self.lock:
+            marks = None if bye else self.marks.out(self.now())
+        return base64.b64encode(nonce + self.aes.seal(nonce, pack(self.seq, me, bye, marks), self._aad(self.id))).decode()
 
     def _post(self, sealed):
         tls, host, port, key = self.link
@@ -302,6 +313,8 @@ class Squad:
         try:
             me = self.me_fn() or {}
             self.shard = shard_mark(me.get("shard"))
+            with self.lock:
+                self.marks.tick(t, me.get("body"), me.get("body") and [me[k] for k in "xyz"])
             status, raw = self._post(self.seal(me))
             if status == 200:
                 self.take(json.loads(raw)["m"], self.now())
@@ -332,6 +345,7 @@ class Squad:
                     continue
                 if m["bye"]:                # off the list, the number is kept so an old position can't bring the member back
                     old.update(m=dict(old["m"], seq=m["seq"], name=""), n=None, seen=t)
+                    self.marks.left(mid[:6])
                     continue
                 if not old:
                     # back after a restart of CSR: a new id, the same name and number
@@ -343,6 +357,8 @@ class Squad:
                 else:
                     n = old["n"]
                 seen = t - late / 1000
+                if not (m["shard"] and self.shard) or m["shard"] == self.shard:     # another server is another world
+                    self.marks.take(mid[:6], m, seen)
                 self.members[mid] = {"n": n, "m": m, "seen": seen, "t": seen - m["age"]}
             for mid in [k for k, o in self.members.items() if t - o["seen"] > DROP_S]:
                 del self.members[mid]
@@ -357,10 +373,35 @@ class Squad:
                     continue
                 age = t - o["t"] if m["at"] else quiet
                 x, y, z = m["at"] or (None, None, None)
-                out.append({"id": mid, "n": o["n"], "name": m["name"], "status": m["status"], "body": m["body"], "x": x, "y": y, "z": z,
+                out.append({"id": mid, "n": o["n"], "name": m["name"], "status": m["status"], "body": m["body"], "x": x, "y": y, "z": z, "look": m["look"],
                             "age": round(age, 1), "link": "live" if age <= STALE_S else "stale" if quiet <= LOST_S else "lost",
                             "shard": None if not (m["shard"] and self.shard) else "same" if m["shard"] == self.shard else "other"})
-        return {"on": not self.stop.is_set(), "code": self.code, "error": self.error, "members": sorted(out, key=lambda o: o["n"])}
+            marks = self.marks.state(t, {k[:6]: o["n"] for k, o in self.members.items() if o["n"]})
+        return {"on": not self.stop.is_set(), "code": self.code, "marks": marks, "error": self.error, "members": sorted(out, key=lambda o: o["n"])}
+
+    # -- markers, they go out at once --
+
+    def mark(self, kind, body, at, to=None, note=""):
+        """A marker on the map. `to`: a member's number, None for everyone. Returns its ref."""
+        with self.lock:
+            who = next((k[:6] for k, o in self.members.items() if o["n"] == to), None) if to else None
+            if to and not who:
+                raise ValueError("That member has left.")
+            ref = self.marks.add(kind, body, at, self.now(), who, note)
+        self.wake.set()
+        return ref
+
+    def unmark(self, ref):
+        with self.lock:
+            ok = self.marks.drop(ref)
+        self.wake.set()
+        return ok
+
+    def answer(self, ref, what):
+        with self.lock:
+            ok = self.marks.answer(ref, what, self.now())
+        self.wake.set()
+        return ok
 
     # -- life --
 
@@ -374,7 +415,10 @@ class Squad:
         while not self.stop.is_set() and self.now() - self.t0 < LONGEST_S:
             t = self.now()
             wait = SEND_S if self.step() else min(RETRY_MAX_S, wait * 2) * random.uniform(.8, 1.2)
-            self.stop.wait(max(.05, wait - (self.now() - t)))
+            self.wake.wait(max(.05, wait - (self.now() - t)))
+            if self.wake.is_set():
+                self.wake.clear()
+                self.stop.wait(.15)         # two taps in a row make one message
         self.stop.set()
         try:
             self._post(self.seal({}, True))         # off the others' lists at once
@@ -385,5 +429,6 @@ class Squad:
 
     def leave(self, wait=0):
         self.stop.set()
+        self.wake.set()
         if self.thread and wait:
             self.thread.join(wait)

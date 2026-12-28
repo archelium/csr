@@ -95,11 +95,11 @@ class HttpTests(unittest.TestCase):
     def test_bad_requests(self):
         ok = {"r": R, "m": mid(1), "d": D}
         for change in ({"r": "A" * 32}, {"r": R + "a"}, {"m": "1"}, {"m": None}, {"d": None}, {"d": ""}, {"d": "%%%"}, {"d": 5},
-                       {"d": base64.b64encode(b"x" * 641).decode()}):
+                       {"d": base64.b64encode(b"x" * 1201).decode()}):
             self.assertEqual(self.ask(json.dumps(dict(ok, **change)))[0], 400, change)
         for body in ("", "[]", "nope", "[" * 1000, "null"):
             self.assertEqual(self.ask(body)[0], 400, body)
-        self.assertEqual(self.ask("x" * 1025)[0], 413)
+        self.assertEqual(self.ask("x" * 2049)[0], 413)
         self.assertEqual(self.srv.rooms.rooms, {})
 
     def test_rate_counts_the_real_address_behind_the_web_server(self):
