@@ -19,6 +19,7 @@ import time
 import zlib
 from collections import Counter
 
+import sc_biomes
 import sc_bodies
 import sc_csr_data
 import sc_hold
@@ -64,6 +65,9 @@ def places(cat, raw=None):
     types, areas, regions, pics = {}, {"": 0}, {"": 0}, {}
     extra = [r[8:11] for rows in list(raw.PLACES.values()) + list(raw.SPACE.values()) for r in rows] if raw else []
     rows, full, offers = [], {}, {}
+    ground = [g for b, L in raw.PLACES.items() for g in sc_biomes.biomes(b, L)] if raw else []
+    kinds = {}
+    biome = {i: [_index(kinds, g[0]), int(g[1])] for i, g in enumerate(ground) if g}
     for i, p in enumerate(cat.rows):
         got = sc_services.SERVICES.get(p["sys"], {}).get(p["body"] or "", {}).get(p["name"])
         if got:
@@ -78,7 +82,8 @@ def places(cat, raw=None):
                      {"own": 1, "similar": 2}.get(whose, 0), _index(pics, key) if whose == "similar" or key != p["name"] else -1])
     return {"s": [[k, v] for k, v in sc_plan.SYSTEMS.items()],
             "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
-            "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN}
+            "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN,
+            "e": list(kinds), "m": biome}
 
 
 _FILE = {}
@@ -136,7 +141,7 @@ def match(cat, name, system=None, body=None):
 
 def seen(core, sessions, cat=None):
     """{row number: [sessions, first day, last day]} of the places the sessions were at. From the inventory
-    requests and the place numbers of the log. A place the log can't tell from another is left out."""
+    requests, the place numbers of the log and the objectives that sent them there. A place the log can't tell from another is left out."""
     cat = sc_csr_data.catalog() if cat is None else cat
     if cat is None:
         return {}
@@ -147,7 +152,9 @@ def seen(core, sessions, cat=None):
     def once(kind, v, patch):
         k = (kind, v, patch)
         if k not in known:
-            if kind == "code":
+            if kind == "name":
+                known[k] = match(cat, v)
+            elif kind == "code":
                 name, system, _ = core.place_name(v, patch)
                 known[k] = match(cat, name, system)
             else:
@@ -157,6 +164,7 @@ def seen(core, sessions, cat=None):
     for s in sessions:
         got = {once("code", c, s.get("patch")) for c in s.get("places") or []}
         got |= {once("number", x[1], None) for x in (s.get("shiplog") or {}).get("at") or []}
+        got |= {once("name", n, None) for n in s.get("reached") or []}
         day = s["start"].date().isoformat() if s.get("start") else None
         for i in got - {None}:
             r = out.setdefault(i, [0, day, day])

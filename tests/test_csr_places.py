@@ -13,6 +13,7 @@ from datetime import datetime
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_biomes  # noqa: E402
 import sc_csr_data  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_placedata as D  # noqa: E402
@@ -87,6 +88,17 @@ class PlaceList(unittest.TestCase):
         known = {*sc_poi_pics.WIKI, *sc_poi_pics.EXACT, *sc_poi_pics.TYPES, *(s for s, _ in sc_poi_pics.SERIES)}
         self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
 
+    def test_biomes(self):
+        d = D.places(self.cat, poi)
+        at = lambda name: next(((d["e"][m[0]], m[1]) for i, p in enumerate(self.cat.rows) if p["name"] == name for m in [d["m"].get(i)] if m), None)      # noqa: E731
+        self.assertEqual([at(n)[0] for n in ("Liberated Fort Nash", "New Babbage", "Lorville")], ["Desert", "Snowy Forest", "Desert"])
+        self.assertTrue(all(self.cat.rows[i]["body"] for i in d["m"]))
+        self.assertGreater(sum(self.cat.rows[i]["body"] == "Nyx I" for i in d["m"]), 1000)
+        self.assertNotIn("Barren Rock", d["e"])
+        moved = [list(r) for r in poi.PLACES["Nyx I"]]
+        moved[0][3] += 1
+        self.assertEqual(set(sc_biomes.biomes("Nyx I", moved)), {None})        # a list for other rows says nothing
+
     def test_turn_is_the_one_kestrel_uses(self):
         src = json.loads(re.search(r"const SURF_SUN = (\{.*?\}), SURF_S0", sc_slate_surf.SURF_MODEL_JS).group(1))
         self.assertEqual({k: src["Nyx I"][k] for k in ("c", "h", "a0", "t0")}, D.TURN["Nyx I"])
@@ -98,6 +110,19 @@ class Seen(unittest.TestCase):
         at = lambda *a: (lambda i: cat.rows[i]["name"] if i is not None else None)(D.match(cat, *a))
         self.assertEqual((at("Checkmate Station", "Pyro"), at("GrimHEX", "Stanton"), at("Nyx Gateway (Stanton)")), ("Checkmate", "Grim HEX", "Nyx Gateway"))
         self.assertEqual((at("Cave"), at("Nowhere"), at(None), at("Nyx Gateway")), (None, None, None, None))
+
+    def test_a_reached_objective_counts(self):
+        cat, core = sc_plan.load_catalog(), mock.Mock()
+        core.place_name = lambda code, patch=None: ("Elsewhere", "Nyx", "Other")
+        line = "<2026-12-27T15:33:50.986Z> [Notice] <SHUDEvent_OnNotification> Added notification \"%s"
+        lines = [line % t for t in ("Objective Complete: Go to Liberated Stronghold Illyana", "Objective Complete: Return to Ratbag's Lab: \" [4] to queue.",
+                                    "New Objective: Go to Bladerun Habs: \" [5] to queue.", "Objective Complete: Protect Remaining Fuel Tanks\" [6] to queue.")]
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "Game.log"), "w", encoding="utf-8") as fh:
+                fh.write("<2026-12-27T15:00:00.000Z> Log started\n" + "\n".join(lines) + "\n")
+            self.assertEqual(sc_stats.scan_log(os.path.join(d, "Game.log"))["reached"], ["Liberated Stronghold Illyana", "Ratbag's Lab"])
+        got = D.seen(core, [{"start": datetime(2026, 12, 27), "reached": ["Liberated Stronghold Illyana", "Campsite"]}], cat)
+        self.assertEqual({cat.rows[i]["name"]: v for i, v in got.items()}, {"Liberated Stronghold Illyana": [1, "2026-12-27", "2026-12-27"]})
 
     def test_a_session_counts_once_per_place(self):
         cat, core = small(), mock.Mock()

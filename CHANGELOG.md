@@ -214,6 +214,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - All logs are read once more after the update.
 - **Blueprints you own can be tracked too,** for their materials.
 - **Daylight on every planet and moon of Stanton,** in Places and on Kestrel. Pyro still needs a first reading.
+- **Biome of a place,** on its card and in the search of Places. From the planet files, Unknown where they only have a color.
 - **Searching Places for "fort"** finds the strongholds too.
 - **Clear and Reset.** Every search has a clear button, Places has **Reset** for its search and filters.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
@@ -222,6 +223,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Places showed daylight for Nyx I only.** Planets CSR had measured itself were missing.
 - **37 ship pictures and 113 item pictures** had gun parts in the wrong place.
+- **Places reached for a mission** count as seen. Before, only an opened inventory counted.
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
 - MINING and SALVAGE were cut off on their key.
 - The last line under FLIGHT was cut off on the Xeneon Edge and missing on an upright iPad.
