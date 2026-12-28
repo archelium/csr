@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-one 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty-two 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -139,6 +139,51 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.32] — 2026-12-28
+
+### New in CSR
+- **New Look:** Slimmer pages and a new typeface. Larger windows show more.
+- **Mission Plan Across Systems:** One route for all accepted missions, across planets and systems, with travel time and quantum fuel.
+- **Cargo Hold:** Capacity and loading order for every stop of the plan.
+- **Contract Earnings:** aUEC per contract and per hour in Missions, Reputation and What's Next.
+- **Trade Log:** Purchases, sales and profit of every trade in Economy.
+- **Blueprints:** New start page with your tracked blueprints and your collection, and a page for every blueprint.
+- **Owned Blueprints:** Mark blueprints as owned, individually or in bulk, or import a list.
+- **Recipes:** Materials and crafting time for every blueprint.
+- **To Gather:** Combined material list for all tracked blueprints.
+- **Where to Mine:** Mining locations for the materials on your list.
+- **Services:** Find repair, fuel, medical, refinery and shops in Places.
+- **Biomes:** Biome of every known place, also in the search.
+- **Deaths and Saved Spots:** View them in Places and set a route on Kestrel.
+- **Server History:** Server FPS and ping for every session in Stability.
+
+### New in Kestrel
+- **Next Stop:** The next stop of your Mission Plan with the cargo to load and unload.
+- **Save Spot:** Save your current position and return to it later.
+- **Services:** Nearest fuel, medical, refinery and trade locations with jump time.
+- **Ores and Refinery Orders:** Ores at your location with their scanner values, and a countdown for refinery orders.
+- **Contract Paid:** aUEC and reputation after each completed contract.
+- **New Keys (Beta):** Remote turrets, docking, loading area, mining and salvage.
+- **Height Callouts (Beta):** Spoken height during landing. Off by default.
+
+### Improved
+- What's Next lists stops in the order of the Mission Plan.
+- Contracts are listed first on each blueprint page.
+- Sunrise and sunset times for all planets and moons in Stanton.
+- Clear button in every search, and Reset in Places.
+- Searching for "fort" in Places also finds strongholds.
+- Labels on the surface map do not overlap.
+- Pictures of ships and ship weapons show the correct assembly.
+
+### Fixed
+- Fixed an issue where Places showed sunrise and sunset times for Nyx I only.
+- Fixed an issue where places reached for a mission were not counted as seen.
+- Fixed cut-off labels on the Mining and Salvage keys.
+- Fixed a cut-off line in the Flight panel on the Xeneon Edge.
+- Fixed an issue where a damaged preferences file was overwritten.
+
+The first start after this update takes about one minute.
 
 ## [2.0.0-beta.31] — 2026-12-28
 

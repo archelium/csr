@@ -26,8 +26,12 @@ has no account, login, server, database, analytics, or telemetry.
   corner every 2 seconds. Pictures stay in memory and are never saved or sent. Turn it off in Settings > Kestrel. Only the server
   name is kept, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
   in `csr_planet_turns.json`, not the position itself.
-- **Your clipboard,** only with "Position From /showlocation" on. CSR reads it when something is copied while the game is
+- **Where you died, the spots you save and where you left your ship.** From your logs, and from your position when CSR has it. Kept in
+  `csr_archive.json` and `csr_spots.json`, also after the game deletes a log.
+- **Your clipboard,** only with "Position From /showlocation" on, or after you press SAVE SPOT in Kestrel, until the spot is saved or 90 seconds are over. CSR reads it when something is copied while the game is
   in front, and only uses the line `/showlocation` puts there. Other text is dropped at once.
+- **What your contracts paid.** From your balance in the telemetry and the contract ends in your logs. The amounts are kept in
+  `telemetry\index.json`, the times in `csr_archive.json`. Nothing is sent.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
   what you typed. It isn't kept.
 - **Warning sounds** come with CSR. PULL UP and SINK RATE are made on your PC with Windows'
@@ -60,9 +64,9 @@ Your logs, your handle, and your stats never leave your machine. The generated
 
 ## What CSR stores
 Locally only, in `%LOCALAPPDATA%\CSR` (or next to the program in the Portable
-edition): the generated `CSR.html`, cached game-data files, `csr_config.json`, and
-`csr_prefs.json` (your pinned blueprints and main accounts), `slate_last_session.json` (your last session on a server for Kestrel), `slate_last_ship.json` (the
-last ship Kestrel saw), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
+edition): the generated `CSR.html`, cached game-data files, `csr_config.json` (your settings and the ship holds you confirmed), and
+`csr_prefs.json` (your pinned blueprints, the ones you marked as owned, the materials you ticked off, your marks in the trade log and your main accounts), `csr_spots.json` (your saved spots, exact places of deaths and the ship you left), `slate_last_session.json` (your last session on a server for Kestrel), `slate_last_ship.json` (the
+last ship Kestrel saw), `csr_refinery.json` (your refinery orders: station and time, typed in on Kestrel or from the game's log), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
 did on its last two runs) and `update.log` (the last update). Delete that folder to remove everything. If you turn on
 **Start with Windows**, CSR adds a `CSR` entry under
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
@@ -73,7 +77,8 @@ Downloaded 3D models and pictures are kept in a `models` folder there, up to abo
 Updates are kept in an `update` folder there while they run, and a copy of your archive, settings and pins
 from before the last update in `before-update`. The version before stays beside `CSR.exe` as `CSR-previous.exe`.
 
-Telemetry recordings go to a `telemetry` folder there, one compressed file per session. The
+Telemetry recordings go to a `telemetry` folder there, one compressed file per session. Its `index.json` keeps a summary of
+each, with the servers you were on and how they ran, also after a recording is deleted. The
 **Space limit** and **Keep recordings** settings delete old ones. **Delete all
 recordings** removes them.
 
@@ -92,4 +97,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-28 · CSR v2.0.0-beta.31_
+_Last updated: 2026-12-28 · CSR v2.0.0-beta.32_

@@ -12,11 +12,14 @@ game. A value the game didn't send reads "—"."""
 import json
 
 import sc_slate_k2
+import sc_slate_jobs
 import sc_slate_k2p
 import sc_slate_hits
 import sc_slate_hand
 import sc_slate_nav
 import sc_slate_pips
+import sc_slate_paid
+import sc_slate_route
 import sc_slate_share
 import sc_slate_surf
 import sc_slate_wide
@@ -188,6 +191,7 @@ function slateModel(payload, ship){
     env: {cabin: inSeat && !openTop(ship), temp: num(env.external_temperature), rad: z(env.ambient_radiation_rate, hasEnv),
           breathable: hasEnv ? !!env.breathable_atmosphere : null, body: payload.bodyTemp || null},
     net: typeof netInfo === 'function' ? netInfo((snap.game || {}).debug) : null,
+    stay: live ? payload.stay || null : null,
     // left out at 0, like every zero
     crime: live && Object.keys(ast).length ? num(ast.crime_stat) || 0 : null,
     track: (d => d ? {id: d.contract_id || null, title: d.title || null, ends: num(Number(d.ends_at_unix_ms)) || null,
@@ -516,6 +520,8 @@ main{overflow-x:hidden}
 #app:not(.portrait):not(.phone) #page-msn>#msnList{grid-column:1;grid-row:1}
 #app:not(.portrait):not(.phone) #page-msn>#msnHist{grid-column:1;grid-row:2;align-self:start}
 #app:not(.portrait):not(.phone) #page-msn>#msnPinned{grid-column:2;grid-row:1/3;align-self:start}
+#app:not(.portrait):not(.phone) #page-msn.gat>#msnPinned{grid-row:1}#app:not(.portrait):not(.phone) #page-msn>#msnGather{grid-column:2;grid-row:2;min-height:0;display:flex;flex-direction:column}#msnGather[hidden]{display:none!important}
+.gatl{overflow-y:auto;scrollbar-width:none;min-height:0;flex:1}.gatr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:46px;padding:3px 0;text-align:left;border-top:1px solid #ffffff0f;color:var(--hi);font-size:15px;touch-action:manipulation}.gatr:first-child{border-top:0}.gatr i{width:22px;height:22px;border-radius:4px;background:#07090b;box-shadow:inset 0 0 0 1.5px #5a646f;display:flex;align-items:center;justify-content:center}.gatr svg{width:14px;fill:none;stroke:var(--g);stroke-width:2}.gatr span{min-width:0}.gatr b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.gatr span b{display:block}.gatr small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gatr.on b{color:var(--mute)}
 /* FEED landscape: answer in game | full notification list */
 #app:not(.portrait):not(.phone) #page-feed.on{display:grid;grid-template-columns:minmax(300px,.8fr) minmax(0,1.6fr);gap:10px}
 #app:not(.portrait):not(.phone) #page-feed>.panel:first-child{grid-column:1;align-self:start;max-height:100%;overflow:auto}
@@ -881,6 +887,7 @@ SLATE_BODY = r"""
 
   <section class="page" id="page-msn">
    <div class="panel cut" id="msnPinned"></div>
+   <div class="panel cut list" id="msnGather" hidden></div>
    <div class="panel cut list" id="msnList"></div>
    <div class="panel cut list" id="msnHist"></div>
   </section>
@@ -1158,9 +1165,9 @@ function threat(){
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span id="airMk"></span>${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${mineChip()}${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span id="airMk"></span>${scrHtml()}${bellHtml()}`}
  else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
- else{el.className='threat cut';el.innerHTML=`${O?'':vitalChips()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
+ else{el.className='threat cut';el.innerHTML=`${O?'':vitalChips()||mineChip()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
  tick();
 }
@@ -1401,6 +1408,7 @@ function bellHtml(){const n=needs.filter(x=>!x.done).length+unread;return `<butt
 const KA_MP4='data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAMybW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAB9AAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAl10cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAB9AAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAABAAAAAQAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAfQAAAAAAABAAAAAAHVbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAABAAAAAgABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABgG1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUBzdGJsAAAAuHN0c2QAAAAAAAAAAQAAAKhhdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAABAAEABIAAAASAAAAAAAAAABFUxhdmM2MS4zMy4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAALmF2Y0MBQsAe/+EAFmdCwB7ZHsBEAAADAAQAAAMAEDxYuSABAAVoy4PLIAAAABBwYXNwAAAAAQAAAAEAAAAUYnRydAAAAAAAAAqAAAAAAAAAABhzdHRzAAAAAAAAAAEAAAAEAAAgAAAAABRzdHNzAAAAAAAAAAEAAAABAAAAHHN0c2MAAAAAAAAAAQAAAAEAAAAEAAAAAQAAACRzdHN6AAAAAAAAAAAAAAAEAAACgwAAAAoAAAAKAAAACQAAABRzdGNvAAAAAAAAAAEAAANiAAAAYXVkdGEAAABZbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAsaWxzdAAAACSpdG9vAAAAHGRhdGEAAAABAAAAAExhdmY2MS45LjEwNwAAAAhmcmVlAAACqG1kYXQAAAJwBgX//2zcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTY0IHIzMjA0IDM3MzY5N2IgLSBILjI2NC9NUEVHLTQgQVZDIGNvZGVjIC0gQ29weWxlZnQgMjAwMy0yMDI1IC0gaHR0cDovL3d3dy52aWRlb2xhbi5vcmcveDI2NC5odG1sIC0gb3B0aW9uczogY2FiYWM9MCByZWY9MyBkZWJsb2NrPTE6MDowIGFuYWx5c2U9MHgxOjB4MTExIG1lPWhleCBzdWJtZT03IHBzeT0xIHBzeV9yZD0xLjAwOjAuMDAgbWl4ZWRfcmVmPTEgbWVfcmFuZ2U9MTYgY2hyb21hX21lPTEgdHJlbGxpcz0xIDh4OGRjdD0wIGNxbT0wIGRlYWR6b25lPTIxLDExIGZhc3RfcHNraXA9MSBjaHJvbWFfcXBfb2Zmc2V0PS0yIHRocmVhZHM9MSBsb29rYWhlYWRfdGhyZWFkcz0xIHNsaWNlZF90aHJlYWRzPTAgbnI9MCBkZWNpbWF0ZT0xIGludGVybGFjZWQ9MCBibHVyYXlfY29tcGF0PTAgY29uc3RyYWluZWRfaW50cmE9MCBiZnJhbWVzPTAgd2VpZ2h0cD0wIGtleWludD0yNTAga2V5aW50X21pbj0yIHNjZW5lY3V0PTQwIGludHJhX3JlZnJlc2g9MCByY19sb29rYWhlYWQ9NDAgcmM9Y3JmIG1idHJlZT0xIGNyZj0yMy4wIHFjb21wPTAuNjAgcXBtaW49MCBxcG1heD02OSBxcHN0ZXA9NCBpcF9yYXRpbz0xLjQwIGFxPTE6MS4wMACAAAAAC2WIhAU8mKAAP7+AAAAABkGaOAp6gAAAAAZBmlQCnqAAAAAFQZpgEvU=',KA_WEBM='data:video/webm;base64,GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIrEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHWTbuMU6uEElTDZ1OsggEjTbuMU6uEHFO7a1OsggIV7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsCrXsYMPQkBNgIxMYXZmNjEuOS4xMDdXQYxMYXZmNjEuOS4xMDdEiYhAn0AAAAAAABZUrmvIrgEAAAAAAAA/14EBc8WI0ljdNRy+CE6cgQAitZyDdW5kiIEAhoVWX1ZQOIOBASPjg4QdzWUA4JCwgRC6gRCagQJVsIRVuYEBElTDZ/tzc59jwIBnyJlFo4dFTkNPREVSRIeMTGF2ZjYxLjkuMTA3c3PWY8CLY8WI0ljdNRy+CE5nyKFFo4dFTkNPREVSRIeUTGF2YzYxLjMzLjEwMiBsaWJ2cHhnyKFFo4hEVVJBVElPTkSHkzAwOjAwOjAyLjAwMDAwMDAwMAAfQ7Z17eeBAKOjgQAAgBACAJ0BKhAAEAAARwiFhYiFhIgCAgAMDWAA/v+rUICjlYEB9ACxAQABEBAAGAAYWC/0AAgAAKOVgQPoALEBAAEQEAAYABhYL/QACAAAo5WBBdwAsQEAARAQABgAGFgv9AAIAAAcU7trkbuPs4EAt4r3gQHxggGj8IED';
 const SCR={on:false,lock:null,vid:null,how:''};
 const STANDALONE=navigator.standalone===true||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches;
+const mineChip=()=>window.KMINE&&!window.KOFF?KMINE.chip():'';
 function scrHtml(){const t=!SCR.on?'FULLSCREEN · DISPLAY LOCK ON':SCR.how==='blocked'?'TAP TO KEEP THE SCREEN ON'
   :fsCan()&&!fsEl()?`Screen stays on (${SCR.how||'starting'}). Tap for fullscreen.`:`Screen stays on (${SCR.how||'starting'}). Tap to release.`;
  return `<button class="bell scr ${SCR.on?'on':''}${SCR.on&&SCR.how==='blocked'?' wait':''}" id="scrBtn" type="button" title="${t}" aria-pressed="${SCR.on}"><i class="led"></i>${ic('i-screen')}</button>`}
@@ -1809,6 +1817,10 @@ function drawLocal(s){
 /* ---- surface map: 5.0 Game.log starts tracking a place as you near it, with its position in metres from the planet centre.
    Places from every scanned log plus the live one (payload surface). z is up: lat = asin(z/r), lon = atan2(y, x). ---- */
 let SURF=null;
+/* your deaths, saved spots and the ship you left. list: {id, k: d s h, name, sys, body, xyz in m, r in km, err, t, n, last}, wait: seconds SAVE SPOT still waits,
+   saved: the spot saved just now, route: {rev, id} from CSR's page */
+var SPOTS={rev:null,list:null,wait:0,saved:null,route:null};
+function spotsTake(s){if(!s){SPOTS={rev:null,list:null,wait:0,saved:null,route:null};return}SPOTS={rev:s.rev,list:s.list||(s.rev===SPOTS.rev?SPOTS.list:null),wait:s.wait||0,saved:s.saved||null,route:s.route||null}}
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
 const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE'],city:['#eafcff','CITY'],outpost:['#5bd1e6','OUTPOST'],facility:['#8cc9d6','FACILITY'],outlaw:['#ff8a94','OUTLAW'],derelict:['#a9bcc4','DERELICT'],wreck:['#d9a066','WRECK'],other:['#7a8a96','OTHER']};
 function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
@@ -1920,7 +1932,14 @@ function progHtml(m){if(m.live&&!m.drops&&m.type!=='bounty'&&m.type!=='combat')r
  if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>GROUND KILLS SINCE ACCEPTED</span></div></div>`;
  return ''}
 function chips(m){const T=MTYPE[m.type];return `<span class="mtype">${ic(T[1],'ic sm')}${T[0]}</span>${m.diff?`<span class="mchip">${m.diff}</span>`:''}${m.rank?`<span class="mchip">${esc(m.rank)}</span>`:''}${m.rep?`<span class="mchip rep">+${m.rep} rep</span>`:''}${m.bp?'<span class="mchip bp">BLUEPRINT</span>':''}`}
-function msnRender(){
+/* what the tracked blueprints need, ticked off here or in CSR. A tick shows at once, the PC's answer comes with the next poll */
+const GAT={k:'',own:{}};
+function gatherRender(){const p=$('#msnGather'),L=MODEL.gather||[],now=Date.now();if(!p)return;for(const n in GAT.own)if(now-GAT.own[n][1]>3000)delete GAT.own[n];
+ const M=L.map(g=>[g[0],g[1],GAT.own[g[0]]?GAT.own[g[0]][0]:g[2],g[3]]),k=JSON.stringify(M);p.hidden=!M.length;$('#page-msn').classList.toggle('gat',!!M.length);if(k===GAT.k)return;GAT.k=k;const y=p.querySelector('.gatl'),t=y?y.scrollTop:0;
+ p.innerHTML=`<div class="ph">TO GATHER<span class="r">${M.filter(g=>g[2]).length} of ${M.length}</span></div><div class="gatl">${M.map(g=>`<button class="gatr ${g[2]?'on':''}" data-gat="${esc(g[0])}" aria-pressed="${!!g[2]}"><i>${g[2]?'<svg viewBox="0 0 12 12"><path d="M1.5 6.5l3 3 6-7"/></svg>':''}</i><span><b>${esc(g[0])}</b><small>${esc(g[3])}</small></span><b>${g[1]}</b></button>`).join('')}</div>`;const z=p.querySelector('.gatl');if(z)z.scrollTop=t}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gat]');if(!b)return;const n=b.dataset.gat,on=!b.classList.contains('on');GAT.own[n]=[on,Date.now()];gatherRender();
+ fetch(api('/api/telemetry/gather'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({n,on})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){delete GAT.own[n];gatherRender();toast('i-bell','tip','NOT SAVED',true)}})});
+function msnRender(){gatherRender();
  const m=PM();
  if(!m){  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
   const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">NO ACTIVE CONTRACTS</div>';
@@ -2118,9 +2137,9 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
 const CSRL={at:0,off:null,cur:null};
 function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;if(CSRL.cur&&!p.off)OFFEND=n+3000;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
 async function poll(){let wait=2000,p=null;
- try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
+ try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);if(SPOTS.list)u.searchParams.set('sp',SPOTS.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.paid=(p&&p.paid)||null;MODEL.route=(p&&p.route)||null;MODEL.pips=(p&&p.pips)||null;MODEL.mining=(p&&p.mining)||null;MODEL.gear=(p&&p.gear)||{};if(p)MODEL.gather=p.gather||null;MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
@@ -2539,21 +2558,24 @@ if (typeof module !== 'undefined') module.exports = {mapWant, mapFollow, MAP_BOD
 """
 
 
+SHOWS_ROUTE = True              # the Mission Plan and Places show their Kestrel buttons
+
+
 def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
     css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
                                            + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + steel.STEEL_CSS)
     model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
-             + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + SLATE_MAP_MODEL_JS)
+             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
-            + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
-            + sc_slate_pips.PIPS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
+            + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
+            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
             '<meta name="apple-mobile-web-app-status-bar-style" content="black">'
             '<meta name="apple-mobile-web-app-title" content="Kestrel"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="theme-color" content="#050607">'
             '<meta name="csr" content="/*__APP__*/"><title>Kestrel K-7 · CSR Live</title><style>' + css + '</style></head><body>'
-            + '\n'.join(ln.strip() for ln in SLATE_BODY.replace('<!--LOGO-->', steel.LOGO).splitlines() if ln.strip()) + '<script>'
+            + '\n'.join(ln.strip() for ln in SLATE_BODY.replace('<!--LOGO-->', steel.LOGO).replace('<symbol id="i-atc"', sc_slate_jobs.symbols() + '<symbol id="i-atc"', 1).splitlines() if ln.strip()) + '<script>'
             + sc_slate_k2.packed(steel.recolor(model + page) + 'const M3_URLS=' + json.dumps(sc_live_files.urls()) + ';\n' + steel.STEEL_JS) + '</script></body></html>')

@@ -129,27 +129,6 @@ class OwnRep(unittest.TestCase):
             self.assertTrue(got["error"].endswith("."))
 
 
-class Missions(unittest.TestCase):
-    CAT = sc_plan.Catalog({"Nyx I": {"sys": "Nyx", "r": 1000}}, {"Nyx I": [
-        ["Covalex Center R1YW67", "facility", "Lab", 1e6, 0, 0, "Lone Ridge", ""], ["Tango Storage", "facility", "Store", 0, 1e6, 0, "New Hamlet", ""]]}, {})
-
-    def test_stops_without_site_codes(self):
-        state = {"contracts": [{"mid": "m", "name": "Haul", "status": "active", "objectives": [
-            {"id": "pickup_1", "text": "Collect Quartz from Tango Storage", "state": "active"},
-            {"id": "dropoff_1", "text": "Deliver Quartz to Covalex Center R1YW67", "state": "active"}]},
-            {"mid": "n", "name": "Lost One", "status": "active", "objectives": []}]}
-        got = sc_csr_data.missions(sc_stats, state, "Tango Storage", self.CAT)
-        self.assertEqual((got["n"], got["placed"], got["body"], got["open"]), (2, 1, "Nyx I", ["Lost One"]))
-        self.assertEqual([(s["name"], s["task"]) for s in got["stops"]], [("Tango Storage", "Pick Up Quartz"), ("Covalex Center", "Deliver Quartz")])
-        self.assertEqual(got["start"], "Tango Storage")
-        json.dumps(got)
-
-    def test_no_catalog_lists_the_titles(self):
-        with mock.patch.object(sc_csr_data, "catalog", return_value=None):
-            got = sc_csr_data.missions(sc_stats, {"contracts": [{"mid": "m", "name": "Haul", "status": "active", "objectives": []}]})
-        self.assertEqual((got["stops"], got["open"]), ([], ["Haul"]))
-
-
 class Hours(unittest.TestCase):
     def test_aboard_where_it_is_logged_else_the_seat(self):
         self.assertEqual(sc_csr_data.patch_hours({"seat": 2, "aboard": None}), 2)

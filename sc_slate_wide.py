@@ -24,6 +24,7 @@ WIDE_CSS = r"""
 #app.wide.wide:not(.portrait):not(.phone) #page-sys .sysgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 #app.wide.wide:not(.portrait):not(.phone) #page-msn.on{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr);grid-template-rows:minmax(0,1fr)}
 #app.wide.wide:not(.portrait):not(.phone) #page-msn>#msnList{grid-column:1;grid-row:1;overflow:auto}#app.wide.wide:not(.portrait):not(.phone) #page-msn>#msnPinned{grid-column:2;grid-row:1;overflow:auto}#app.wide.wide:not(.portrait):not(.phone) #page-msn>#msnHist{grid-column:3;grid-row:1}
+#app.wide.wide:not(.portrait):not(.phone) #page-msn.gat.on{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr)}#app.wide.wide:not(.portrait):not(.phone) #page-msn.gat>#msnGather{grid-column:3;grid-row:1}#app.wide.wide:not(.portrait):not(.phone) #page-msn.gat>#msnHist{grid-column:4}
 #app.wide.wide:not(.portrait):not(.phone) #page-feed.on{grid-template-columns:320px minmax(0,1fr)}
 #app.wide #feedFull{columns:2;column-gap:28px}#app.wide #feedFull>*{break-inside:avoid}#app.wide #filters{gap:5px}#app.wide #filters button{padding-left:8px;padding-right:8px}
 #app.wide .navgrid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}

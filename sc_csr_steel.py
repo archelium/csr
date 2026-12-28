@@ -2,15 +2,14 @@
 dashboard page. sc_csr_pages.py has the pages made for it, sc_stats.py the ones still to be redrawn.
 
 Three levels, light from above: page, plate (raised), well (sunk). Every class starts with "s-". All sizes
-are in rem, one rem is 16 px at 1440x900 and follows the window. Color has a meaning: green open or passed,
+are in rem. One rem is 15 px at 1440x900 and grows slower than the window, a large one shows more. Color has a meaning: green open or passed,
 amber next, red lost. The logo's cyan is used nowhere else."""
 
 STEEL_CSS = r"""
-/* ==== Steel: tokens ==== */
-:root{
-  /* Arial has no weight below 400, so a PC without Bahnschrift shows labels at 400. The Macs' DIN is bold only */
-  --font-display:Bahnschrift,Arial,sans-serif;--font-mono:var(--font-display);
-  --w-title:420;--w-strong:400;--w-text:340;
+/* ==== Steel: tokens. The Overview keeps them, sc_csr_lean.py changes them for all other pages ==== */
+:root,.s-ov{
+  --font-display:"Hanken Grotesk",Bahnschrift,Arial,sans-serif;--font-mono:var(--font-display);
+  --w-title:500;--w-strong:500;--w-text:400;
   --bg:#0b0d10;--side:#0e1013;--tx:#e6ebf0;--lb:#98a2ad;--dm:#7d8792;--ac:#c9d3de;--on:#1d0a02;--ln:#333a42;--tick:#6b7681;
   /* the one accent: menu mark, selected rows and tabs, filled bars, patches in view, main button, key numbers.
      hi and lo are the ends of its gradients, dim its tint, text what small text and thin lines use (the
@@ -47,7 +46,7 @@ STEEL_CSS = r"""
   --menu-bg:#1a1f24;--arc1:var(--accent-hi);--arc2:var(--accent-lo);--menu-shadow:0 0 0 1px var(--cut),0 1.4rem 3rem rgba(0,0,0,.75);--hover-tint:rgba(214,228,242,.07);--soft:rgba(214,228,242,.05);
   --topbar-bg:#171b20;--scan:transparent;--r-lg:.42rem;--r-md:.42rem;--r-sm:.32rem;--sel-chev:96a0ab;
 }
-:root[data-theme="light"]{
+:root[data-theme="light"],:root[data-theme="light"] .s-ov{
   --bg:#d3d9df;--side:#dfe4e9;--tx:#12171c;--lb:#4b5661;--dm:#5b6671;--ac:#2f3842;--ln:#aab4be;--tick:#8b97a3;
   --accent-dim:rgba(185,98,47,.18);--accent-text:var(--accent-lo);
   --ok:#0f7a41;--warn:#925800;--bad:#b3202f;
@@ -78,7 +77,7 @@ STEEL_CSS = r"""
   --menu-bg:#f7f9fa;--menu-shadow:0 0 0 1px #a6b0ba,0 1.2rem 2.4rem rgba(30,42,54,.35);--hover-tint:rgba(30,42,54,.07);--soft:rgba(30,42,54,.05);
   --topbar-bg:#eff2f4;--sel-chev:4b5661;
 }
-html{font-size:clamp(13.6px,min(calc(100vw/90),calc(100vh/57.4)),25.6px)}
+html{font-size:clamp(13.8px,calc(4.5px + .68*min(100vw/90,100vh/57.4)),22.8px)}
 body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color:var(--tx);background:var(--bg)}
 .app{display:block}.app::after,body::before{display:none}
 :focus-visible{outline:2px solid var(--tx);outline-offset:2px}
@@ -170,6 +169,8 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .s-sel{background:var(--raise)!important;box-shadow:inset 0 1px 0 var(--hi),inset .26rem 0 0 var(--accent),0 0 0 1px var(--cut)!important;border-radius:.3rem;border-color:transparent}
 .s-inp{display:block;box-sizing:border-box;width:100%;height:2.35rem;padding:0 .8rem;border:0;border-radius:.3rem;background:var(--wellbg);box-shadow:var(--well);color:var(--tx);font:inherit}
 .s-inp::placeholder{color:var(--lb);opacity:1}.s-inp:focus-visible{outline:2px solid var(--ac);outline-offset:1px}.s-inp::-webkit-search-cancel-button{display:none}
+.s-find{position:relative;min-width:0}.s-find .s-inp{padding-right:2.4rem}.s-clr{all:unset;position:absolute;right:.25rem;top:.25rem;width:1.85rem;height:1.85rem;display:grid;place-items:center;border-radius:.25rem;color:var(--lb);cursor:pointer}
+.s-clr svg{width:.8rem;height:.8rem}.s-clr:hover{color:var(--tx);background:var(--hover-tint)}.s-clr:focus-visible{outline:2px solid var(--tx)}.s-inp:placeholder-shown+.s-clr{visibility:hidden}
 .s-empty{border-radius:.3rem;color:var(--lb);display:flex;align-items:center;justify-content:center;text-align:center;font-size:1rem;background:var(--wellbg);box-shadow:var(--well);padding:.6rem 1rem;flex:1}
 /* a picture in its slot, a plain silhouette until it is there or when there is none */
 .s-slot{background:var(--slot);box-shadow:var(--slots);border-radius:.3rem;position:relative;overflow:hidden;min-width:0;min-height:0;display:block}
@@ -302,6 +303,15 @@ FRAME_HTML = DEFS + r"""
 
 # Menu, scope switch, pictures and drawn parts. Uses $, esc, fmt and the scope functions of the page.
 STEEL_JS = r"""
+// ---- sizes: the Overview grows with the window, --z is its size over the rem of the other pages
+function lookSize(){
+  const u=Math.min(innerWidth/90,innerHeight/57.4), rem=parseFloat(getComputedStyle(document.documentElement).fontSize);
+  document.documentElement.style.setProperty('--z',innerWidth<=900||!CSS.supports('zoom','1.2')?1:(Math.min(25.6,Math.max(13.6,u))/rem).toFixed(4));
+}
+lookSize(); addEventListener('resize',lookSize);
+// the hours are measured, so they are drawn again once the typeface is there
+document.fonts.load('700 20px "Hanken Grotesk"','0').then(f=>{ if(f.length&&section==='overview') redraw(); }).catch(()=>{});
+
 // ---- the menu: a page shows up here once SECTIONS has it, 0 is a line
 const NAV=['overview','next','blueprints','reputation','plan','places',0,'missions','ships','flight','combat','economy','activity',0];
 const NAV_MORE=['stability','system','orgs','legacy'];
@@ -310,7 +320,7 @@ const NAV_IC={overview:'M2 13V7l6-4 6 4v6zM6 13V9h4v4',next:'M2 8h10M8 4l4 4-4 4
   ships:'M8 1.5l1.5 6 5 3v1.5l-5-1v2l1.5 1.5H5l1.5-1.5v-2l-5 1V10.5l5-3z',flight:'M2 12c4 0 6-1.5 8-6M7.5 6.5L10.5 5l1.3 3M2 14.5h12',combat:'M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M12.5 8a4.5 4.5 0 1 0 0 .01',economy:'M2 13.5h12M3.5 13v-4M6.5 13V6M9.5 13V8M12.5 13V3',
   activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
 let navOpen=false;
-function navSec(){ return section==='ship' ? 'ships' : section; }
+function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next' : section; }
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
   const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;
@@ -363,6 +373,11 @@ function slotHtml(kind,key,o={}){ return `<span class="s-slot ${o.c||''}" style=
 
 // ---- parts
 const secBox=(t,r,body,st,cls)=>`<section class="s-sec ${cls||''}" style="${st||''}"><div class="s-hd"><h2>${t}</h2>${r&&r[0]==='<'?r:`<span>${r||''}</span>`}</div><div class="s-bd">${body}</div></section>`;
+// a search field with its clear button. Escape clears it too
+const findBox=(id,hint,q,style)=>`<div class="s-find" style="${style||''}"><input class="s-inp" id="${id}" type="search" placeholder="${hint}" aria-label="${hint}" value="${attrEsc(q)}" autocomplete="off" spellcheck="false"><button type="button" class="s-clr" aria-label="Clear Search"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>`;
+const findClear=i=>{ i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); };
+document.addEventListener('click',e=>{ const b=e.target.closest('.s-clr'); if(b) findClear(b.previousElementSibling); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.matches('.s-find input')&&e.target.value){ e.preventDefault(); findClear(e.target); } });
 const headBox=(t,rt)=>`<div class="s-head"><h1>${t}</h1><div class="rt">${rt||''}</div></div>`;
 const scaleBar=(a,b,c,st)=>`<span class="s-scale" style="${st||''}"><i class="${c||''}" style="width:${Math.max(0,Math.min(100,b?a/b*100:0)).toFixed(1)}%"></i>${c==='est'?`<s style="left:calc(${Math.min(100,b?a/b*100:0).toFixed(1)}% + 2px)"></s>`:''}</span>`;
 const discHtml=(s,c)=>`<em class="s-disc ${c||''}">${s}</em>`;

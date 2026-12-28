@@ -23,9 +23,11 @@ import time
 import zlib
 from datetime import datetime, timedelta
 
+import sc_pay
+import sc_servers
 import sc_telemetry as tlm
 
-SUMMARY_VERSION = 4
+SUMMARY_VERSION = 7
 SERIES_MAX = 200
 SERIES_MAX_COMBINED = 400
 
@@ -142,6 +144,7 @@ class _Acc:
         if "wallet" in g:
             self.series = []
             self.bal = None
+            self.rises = sc_pay.Rises()
             o.update(uec_earned=0, uec_spent=0, uec_max_rise=0, uec_max_drop=0)
         if "you" in g:
             o.update({k: 0.0 for k in (*LOCO_KEYS.values(), *CREW_KEYS.values())})
@@ -280,6 +283,7 @@ class _Acc:
     def _wallet(self, t, state, flags):
         o = self.out
         bal = state.get(WALLET)
+        self.rises.step(t, bal)
         if WALLET not in state and "astate" in flags and self.bal is not None:
             bal = 0     # proto3 drops a zero balance. Only after a real balance was seen.
         if not _num(bal):
@@ -479,6 +483,7 @@ def summarize(path):
     groups = [g for g in header.get("groups") or () if isinstance(g, str)]
     acc = _Acc(groups, started)
     fly = _Flights() if {"flight", "ship"} <= set(groups) else None
+    srv = sc_servers.Stays()
     last_t = 0.0
     for t, state, events, peaks in tlm.iter_states(rows):
         if not _num(t):
@@ -486,6 +491,7 @@ def summarize(path):
         acc.step(t, state, events, peaks)
         if fly:
             fly.step(t, state, "veh" in acc.prev[2][0])
+        srv.step(t, state.get)
         last_t = t
     ended = None
     if started is not None:
@@ -493,7 +499,8 @@ def summarize(path):
     return {"file": os.path.basename(path), "channel": header.get("channel"),
             "started": header.get("started"), "ended": ended, "build": header.get("build"),
             "groups": groups, "v": SUMMARY_VERSION, "sum": acc.result(),
-            **({"flights": fly.result()} if fly else {})}
+            **({"flights": fly.result()} if fly else {}), **({"rises": acc.rises.rows} if "wallet" in acc.g else {}),
+            **({"servers": srv.rows} if srv.result() else {})}
 
 
 def combine(entries):
@@ -582,10 +589,39 @@ def _skipped(path, skip):
         return True
 
 
-def _summarize_safe(path):
+def _catch_up(entry, path):
+    """An entry of version 4 to 6 brought to 7. Version 5 added the servers, 6 the balance going up, each on its own. Only what
+    is missing is read, the rest of the recording isn't gone through again."""
+    want_srv, want_ups = entry.get("v") in (4, 6), entry.get("v") in (4, 5) and "wallet" in (entry.get("groups") or ())
+    out = dict(entry, v=7)
+    if entry.get("empty") or not (want_srv or want_ups):
+        return out
+    srv, ups, state = sc_servers.Stays(), sc_pay.Rises(), {}
+    for row in tlm.read_recording(path)[1]:
+        ok = _num(row.get("t"))
+        if want_ups and ok and WALLET in row:
+            ups.step(row["t"], row[WALLET])
+        if want_srv:
+            for k in row.get("-") or ():
+                state.pop(k, None)
+            for k, v in row.items():
+                if k.startswith(sc_servers.D):
+                    state[k] = v
+            if ok:
+                srv.step(row["t"], state.get)
+    if want_ups:
+        out["rises"] = ups.rows
+    if want_srv and srv.result():
+        out["servers"] = srv.rows
+    return out
+
+
+def _summarize_safe(path, old=None):
     """Index entry for a recording, an `empty` marker when it has no rows, None when it
-    can't be read this run."""
+    can't be read this run. old: its entry from an earlier version."""
     try:
+        if old and old.get("v") in (4, 5, 6) and SUMMARY_VERSION == 7:
+            return _catch_up(old, path)
         entry = summarize(path)
         if entry is not None:
             return entry
@@ -615,7 +651,7 @@ def refresh_index(root, skip=frozenset()):
             name = os.path.basename(path)
             if _current(idx, name):
                 continue
-            entry = _summarize_safe(path)
+            entry = _summarize_safe(path, idx.get(name))
             if entry is not None:
                 idx[name] = entry
                 changed = True
@@ -638,7 +674,7 @@ def _delete_indexed(idx, path):
     name = os.path.basename(path)
     changed = False
     if not _current(idx, name):
-        entry = _summarize_safe(path)
+        entry = _summarize_safe(path, idx.get(name))
         if entry is None:
             return False, False
         idx[name] = entry
@@ -830,6 +866,7 @@ def attach(sessions, idx, now=None):
         if tlm_sum is not None:
             s = dict(s)
             s["_tlm"] = tlm_sum
+            s["_rises"] = [r for e in entries for r in sc_pay.rises(e)]
         out.append(s)
     return out, unmatched
 

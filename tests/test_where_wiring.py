@@ -36,7 +36,7 @@ class PayloadTests(unittest.TestCase):
     def test_measured_turns_go_along(self):
         turns = sc_where.Turns()
         turns.map["Daymar"] = (40.0, 1000.0)
-        self.assertEqual(self.payload(turns=turns)["turns"], {"Nyx I": list(sc_where.TURN["Nyx I"]), "Daymar": [40.0, 1000.0]})
+        self.assertEqual(self.payload(turns=turns)["turns"], {**{n: list(v) for n, v in sc_where.TURN.items()}, "Daymar": [40.0, 1000.0]})
 
     def test_another_server(self):
         self.assertNotIn("pos", self.payload(pos={"x": 1, "y": 1, "z": 1, "t": 9, "id": "b", "err": 1, "src": "screen"})["log"]["server"])

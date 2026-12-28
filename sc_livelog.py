@@ -14,6 +14,9 @@ import re
 import threading
 import time
 
+import sc_deaths
+import sc_mining
+
 NOTIF_RE = re.compile(r'Added notification "(.*?)" \[(\d+)\]')
 CONTRACT_NOTIF_RE = re.compile(r"^Contract (Accepted|Complete|Failed):\s*(.+?)\s*$")
 JURIS_RE = re.compile(r"^(?:Entered (.+?) Jurisdiction|Journal Entry Added: Jurisdiction: (.+?))\s*$")
@@ -139,6 +142,10 @@ SHARE_ACT_RE = re.compile(r'(?:Notification "Contract Shared: .*|> Party Invite 
 MS_RE = re.compile(r"^<[^>]*?\.(\d{3})Z?>")
 
 
+def _apart(a, b):
+    return b - a
+
+
 def _ms(line):
     """The milliseconds of a line's timestamp, line_time drops them."""
     m = MS_RE.match(line)
@@ -238,7 +245,7 @@ class LogState:
                     "asks": [], "party": {"members": [], "leader": None, "near": 0, "in": False},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
                     "surface": {}, "server": None, "joining": None,
-                    "channels": []}
+                    "channels": [], "refined": []}
         self._nid = None
         self._marked = {}         # mission id -> {"cls", "gen", "pos": {objective id: [x, y, z]}}
         self._share_mids = []     # missions of shares whose notice is still to come
@@ -255,6 +262,7 @@ class LogState:
         self._end = None              # {"code", "t", "join": it never got onto the server} once you are off a server
         self._visit = self._next = None     # your last time on a server, the one being joined
         self._loads = []              # [[t, seconds]] of the joins in this log
+        self._died, self._own = sc_deaths.DeathLog(), set()     # your deaths, the items you wore
         self._corpse = (None, False)  # (second of the current corpse burst, already counted as yours)
 
     def _event(self, kind, name, t):
@@ -330,6 +338,10 @@ class LogState:
         while len(self._marked) > MAX_MARKED:
             del self._marked[next(iter(self._marked))]
 
+    def died(self, body_re):
+        """Your deaths in this log as sc_deaths writes them, sec is unix time."""
+        return self._died.result(0, self._st["me"], self._own, body_re, _apart)
+
     def missions(self):
         """{"contracts": [...]} like state(), each contract also with cls and gen, each objective with
         its id and, where the game drew a marker, pos. marks has every marker of the contract, also
@@ -359,7 +371,7 @@ class LogState:
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
-                "channels": list(s["channels"]),
+                "channels": list(s["channels"]), "refined": [dict(x) for x in s["refined"]],
                 "play": {"phase": self._phase[0], "t": self._phase[1], "end": dict(self._end) if self._end else None,
                          "visit": dict(self._visit, ev=[dict(e) for e in self._visit["ev"]], n=dict(self._visit["n"]))
                          if self._visit else None, "loads": [list(x) for x in self._loads]},
@@ -369,6 +381,8 @@ class LogState:
         if t is None:
             t = line_time(line) or time.time()
         s = self._st
+        if any(k in line for k in sc_deaths.MARKS):
+            self._died.feed(line, t, _apart)
         if "EALobbyQuit>" in line:      # leaving the menu's lobby: the region list and the join popup are next
             s["joining"] = t
         if MENU_MARK in line or "<SystemQuit>" in line or "Loading screen for " in line:
@@ -466,6 +480,9 @@ class LogState:
             m, p = ATTACH_RE.search(line), ATTACH_PORT_RE.search(line)
             if m and p:
                 self._attach(p.group(1), m.group(1).strip(), ATTACH_ID_RE.search(line))
+            m = ATTACH_ID_RE.search(line)
+            if m:
+                self._own.add(m.group(1))
             return
         if any(k in line for k in GONE_MARKS):
             m = GONE_RE.search(line)
@@ -519,7 +536,7 @@ class LogState:
             if m:
                 hit = next((c for c in reversed(s["contracts"]) if c.get("mid") == m.group(1)), None)
                 if hit and hit["status"] == "active":
-                    hit["status"] = END_KIND.get(m.group(2).strip().lower(), "ended")
+                    hit["status"], hit["end"] = END_KIND.get(m.group(2).strip().lower(), "ended"), t
                     if hit["status"] in ("complete", "failed"):
                         self._event("done" if hit["status"] == "complete" else "failed", hit["name"], t)
                     if hit["status"] == "complete":       # 5.0 sends no Objective Complete for the last step
@@ -729,6 +746,10 @@ class LogState:
         s["seq"] += 1             # notices are capped, the count of notices seen is not
         del s["notices"][:-MAX_NOTICES]
         parts = parts or [txt]
+        m = sc_mining.DONE_RE.match(parts[0])
+        if m:                     # at login the game says it again for an order that still waits
+            s["refined"] = s["refined"][-19:] + [{"t": t, "n": int(m.group(1) or 1), "st": m.group(2),
+                                                  "login": self._phase[0] != "in" or t - self._phase[1] < 120}]
         m = CHANNEL_RE.match(parts[0])
         if m:
             s["channels"] = [c for c in s["channels"] if c != m.group(2)][-4:] + ([m.group(2)] if m.group(1) == "joined" else [])
@@ -768,6 +789,7 @@ class LogState:
             if hit and status != "active":
                 if hit["status"] != status:
                     self._event("done" if status == "complete" else "failed", name, t)
+                    hit["end"] = t
                 hit["status"] = status
             elif status == "active" and by_mid and by_mid["status"] == "active":
                 pass        # 5.0 re-announces open contracts after a respawn: same mission, keep it
@@ -833,6 +855,9 @@ class LiveTail:
         with self._lock:
             return self._state.missions()
 
+    def died(self, body_re):
+        with self._lock:
+            return self._state.died(body_re)
 
     def written(self):
         """When the followed log was last written, None without one."""
@@ -857,6 +882,12 @@ def get_missions():
     """LogState.missions() of the running tail, no contracts before get_state() started it."""
     tail = _TAIL["tail"]
     return tail.missions() if tail else {"contracts": []}
+
+
+def get_died(body_re):
+    """LogState.died() of the running tail."""
+    tail = _TAIL["tail"]
+    return tail.died(body_re) if tail else []
 
 
 def following():

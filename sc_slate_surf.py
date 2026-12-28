@@ -24,12 +24,14 @@ SURF_CSS = r"""
 .navmapp .sfsun{margin-top:6px;break-inside:avoid}
 """
 
-_BODIES = {n: {"sys": b["sys"], "c": b["c"], "r": b["r"], "h": b["h"], "a0": a[0], "t0": a[1]}
+_BODIES = {n: {"sys": b["sys"], "c": b["c"], "r": b["r"], "h": b["h"], "a0": a[0], "t0": a[1],
+               **({"s0": sc_where.SUN[n]} if n in sc_where.SUN else {})}
            for n, b in sc_where.BODIES.items() for a in (sc_where.TURN.get(n, (None, 0)),)}
 
 SURF_MODEL_JS = r"""
-/* c: the body from the star, Gm. r: km. h: hours per turn. a0: its angle in degrees at t0, unix seconds, null while unknown */
-const SURF_SUN = __BODIES__;
+/* c: the body from the star, Gm. r: km. h: hours per turn. a0: its angle in degrees at t0, unix seconds, null while unknown. s0: its angle on
+   2020-01-01, close enough for the sun, not for a position */
+const SURF_SUN = __BODIES__, SURF_S0 = __SUN_T__;
 const SRAD = Math.PI / 180;
 const surfAngle = (B, t) => (((B.a0 + (B.h ? (t - B.t0) / (B.h * 3600) * 360 : 0)) % 360) + 360) % 360;
 /* the turns the PC knows: {name: [angle, moment]} */
@@ -60,14 +62,17 @@ function surfTo(B, u, v) {
   const A = surfAxes(u);
   return {km: B.r * Math.acos(Math.max(-1, Math.min(1, surfDot(u, v)))), b: ((Math.atan2(surfDot(v, A.e), surfDot(v, A.n)) / SRAD) % 360 + 360) % 360};
 }
+/* the body with the angle to use for the sun: the measured one, else s0. null while both are unknown */
+const surfLit = B => B.a0 != null ? B : B.s0 != null ? {c: B.c, r: B.r, h: B.h, a0: B.s0, t0: SURF_S0} : null;
 /* where the sun stands in the planet's frame at t */
 function surfSunDir(B, t) {
+  B = surfLit(B) || B;
   const a = Math.atan2(-B.c[1], -B.c[0]) - surfAngle(B, t) * SRAD;
   return [Math.cos(a), Math.sin(a), 0];
 }
 /* null while the turn is unknown, and on a body that stands still. The sun at a spot: elev in degrees, az its bearing, next: 'sunrise' | 'sunset', s: seconds until then. The axis is upright, day is half a turn */
 function surfSun(B, u, t) {
-  if (B.a0 == null || !B.h) return null;
+  if (!B.h || !surfLit(B)) return null;
   const S = surfSunDir(B, t), d = surfDot(u, S), f = ((Math.atan2(u[1], u[0]) - Math.atan2(S[1], S[0])) / SRAD % 360 + 540) % 360 - 180;
   const day = d > 0, left = day ? 90 - f : ((270 - f) % 360 + 360) % 360;
   return {elev: Math.asin(Math.max(-1, Math.min(1, d))) / SRAD, az: surfTo(B, u, S).b, day: day, next: day ? 'sunset' : 'sunrise', s: left / 360 * B.h * 3600};
@@ -166,7 +171,7 @@ function surfNight(u, S, x, y, R) {
   return 'M' + P.join('L') + 'Z';
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin, surfNear, surfGround, surfRings, surfGlide, surfTrack, surfJoin, surfTurns, surfWhich, surfErr});
-""".replace("__BODIES__", json.dumps(_BODIES, ensure_ascii=False, separators=(",", ":")))
+""".replace("__SUN_T__", str(sc_where.SUN_T)).replace("__BODIES__", json.dumps(_BODIES, ensure_ascii=False, separators=(",", ":")))
 
 SURF_JS = "\nvar SURF_MARKS=" + json.dumps(_PACKED, ensure_ascii=False, separators=(",", ":")) + ";" + r"""
 /* ---------- SURFACE map ---------- */
@@ -176,6 +181,9 @@ function surfMarks(pn){if(!SURF||!SURF.marks||typeof SURF_MARKS==='undefined'||!
 function surfLoad(pn){if(!pn||SFM[pn]||SURF_MARKS.m[pn])return;SFM[pn]=1;fetch(api('/live/places?b='+encodeURIComponent(pn)+'&v='+((window.K7ATLAS||{}).v||'t'+Date.now())),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(L=>{SFM[pn]=L.filter(m=>m[6]).map(m=>[m[0],m[3]*1e3,m[4]*1e3,m[5]*1e3,m[1]])}).catch(()=>{SFM[pn]=1;setTimeout(()=>{delete SFM[pn]},20000)})}
 /* var and function: the page draws once before this block has run */
 /* SFU: the middle of a globe you turned, null = you. SFD: the drag */
+const spotName=q=>q.last?'Last Death':String(q.name||'').replace(/\s+(?=\w*\d)(?=\w*[A-Z])[A-Z0-9]{5,6}\b/,''),SPOT_D={d:'M5 11a7 7 0 0 1 14 0v4l-2 1v3H7v-3l-2-1z',s:'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',h:'M12 2l4 6v8l5 4v2h-6l-3-2-3 2H3v-2l5-4V8z'},SPOT_C={d:'#ff8a94',s:'#e6ebf0',h:'#e6ebf0'};
+/* the ones on a body around u, nearest first: {q, v, km, b} */
+function spotsOn(pn,u){const B=SURF_SUN[pn];return!B||!u?[]:(SPOTS.list||[]).filter(q=>q.body===pn).map(q=>{const v=surfUnit(q.xyz);return Object.assign({q,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
 var SFV='near',SFU=null,SFD=null,SFOFF=null,SFZ={near:1,globe:1},SFZR={near:[.25,25],globe:[1,8]};
 function surfBody(s){const g=((MODEL.log||{}).server||{}).ground,on=!!HERE&&HERE.sys===s;return surfWhich(s,on?MODEL.placePath:null,on&&g&&g.age<600?g.body:null)}
 /* the PC's clock, the reading's time is the PC's too */
@@ -200,7 +208,7 @@ function sfCol(k){return (SKIND[k]||['#7a8a96'])[0]}
 function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))return '';
  const B=SURF_SUN[pn],Y=surfYou(s),near=!!Y&&SFV==='near',cx=300,cy=212,R=178,t=surfNow(),z=SFZ[near?'near':'globe'],SFR=250/z,RZ=near?R:R*z,inR=(x,y)=>Math.hypot(x-cx,y-cy)<R-5;
  let u=Y?Y.u:surfUnit((surfMarks(pn)[0]||surfPts(pn).find(p=>p[5]&&p[4]!=='sector')).slice(1,4));const u0=u;if(!near&&SFU)u=SFU;
- const A=surfAxes(u),L=surfList(s,u),S=B.a0==null?null:surfSunDir(B,t),mid=!!Y&&(near||!SFU),you=!!Y&&(mid||surfDot(Y.u,u)>.06&&inR(cx+surfDot(Y.u,A.e)*RZ,cy-surfDot(Y.u,A.n)*RZ)),fast=!!SFD;
+ const A=surfAxes(u),L=surfList(s,u),S=surfLit(B)?surfSunDir(B,t):null,mid=!!Y&&(near||!SFU),you=!!Y&&(mid||surfDot(Y.u,u)>.06&&inR(cx+surfDot(Y.u,A.e)*RZ,cy-surfDot(Y.u,A.n)*RZ)),fast=!!SFD;
  const P=(v,km,b)=>near?[cx+Math.sin(b*SRAD)*km/SFR*R,cy-Math.cos(b*SRAD)*km/SFR*R]:[cx+surfDot(v,A.e)*RZ,cy-surfDot(v,A.n)*RZ];
  let o=`<defs><radialGradient id="sfg" cx=".42" cy=".36"><stop offset="0" stop-color="#1d4050"/><stop offset=".7" stop-color="#0d232d"/><stop offset="1" stop-color="#06121a"/></radialGradient><radialGradient id="sfc" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="120"><stop offset="0" stop-color="#5bd1e6" stop-opacity=".34"/><stop offset="1" stop-color="#5bd1e6" stop-opacity="0"/></radialGradient><clipPath id="sfd"><circle cx="${cx}" cy="${cy}" r="${R}"/></clipPath></defs>`;
  const tab=(m,x,l,on)=>`<text data-sfv="${m}" x="${x}" y="15" font-size="11" letter-spacing=".1em" text-anchor="middle" fill="${on?'#eafcff':'#5f8a96'}" style="cursor:pointer${on?';text-decoration:underline':''}">${l}</text>`;
@@ -218,8 +226,7 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
  o+=`<g clip-path="url(#sfd)"><path d="${g}" fill="none" stroke="#1d4a5a" stroke-width=".7" stroke-opacity=".75"/>`;
  const sun=surfSun(B,u,t);o+=!S?'':near?(!sun||sun.day?'':`<circle cx="${cx}" cy="${cy}" r="${R}" fill="#01060b" fill-opacity=".4"/>`):`<path d="${surfNight(u,S,cx,cy,RZ)}" fill="#01060b" fill-opacity=".55"/>`;
  const at=p=>P(p.v,p.km,p.b),vis=L.filter(p=>(near?p.km<SFR:surfDot(p.v,u)>.06)&&inR(...at(p))),sb=[];
- o+=vis.filter(p=>p.k==='sector').map(p=>{let[x,y]=at(p);const w=p.n.length*5.6;if(Math.hypot(x-cx,y-cy)<60)y=cy-118;x=Math.max(cx-R+w+8,Math.min(cx+R-w-8,x));if(sb.some(q=>Math.abs(q[0]-x)<w+q[2]&&Math.abs(q[1]-y)<16))return '';sb.push([x,y,w]);return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="13" letter-spacing=".2em" fill="${near?'#2f6a7c':'#1f4f5f'}" text-anchor="middle">${esc(p.n.toUpperCase())}</text>`}).join('');
- if(near)o+=surfRings(SFR).map((k,i)=>`<circle cx="${cx}" cy="${cy}" r="${k/SFR*R}" fill="none" stroke="#2f7f95" stroke-opacity=".55"${i%2?'':' stroke-dasharray="2 5"'}/><text x="${cx+3}" y="${cy+k/SFR*R-3}" font-size="8.5" fill="#5f97a6">${k} km</text>`).join('');
+ if(near)o+=surfRings(SFR).map((k,i)=>`<circle cx="${cx}" cy="${cy}" r="${k/SFR*R}" fill="none" stroke="#2f7f95" stroke-opacity=".55"${i%2?'':' stroke-dasharray="2 5"'}/>`).join('');
  o+=vis.filter(p=>!p.ok).map(p=>{const[x,y]=at(p);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.5" fill="#4f8796"/>`}).join('')+'</g>';
  const yx=mid?cx:you?P(Y.u)[0]:0,yy=mid?cy:you?P(Y.u)[1]:0;
  const rim=(d,r)=>[cx+Math.sin(d*SRAD)*r,cy-Math.cos(d*SRAD)*r];
@@ -227,17 +234,24 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
  for(let i=0;i<360;i+=10){const a=rim(i,R+3),b=rim(i,R+(i%30?7:11));o+=`<line x1="${a[0].toFixed(1)}" y1="${a[1].toFixed(1)}" x2="${b[0].toFixed(1)}" y2="${b[1].toFixed(1)}" stroke="#3f8296" stroke-width="${i%30?.7:1.3}"/>`}
  o+=[['N',0],['E',90],['S',180],['W',270]].map(([l,d])=>{const[x,y]=rim(d,R+19);return `<text x="${x.toFixed(1)}" y="${(y+4).toFixed(1)}" font-size="12" font-weight="700" fill="${d?'#8cc9d6':'#ffb347'}" text-anchor="middle">${l}</text>`}).join('');
  if((mid||!near)&&sun&&sun.day){const[x,y]=rim(sun.az,R+8);o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="4.5" fill="#ffd27a"/><circle r="7.5" fill="none" stroke="#ffd27a" stroke-dasharray="2 2.7" stroke-width="2"/></g>`}
+ const mk=(Y?spotsOn(pn,u):(SPOTS.list||[]).filter(q=>q.body===pn).map(q=>{const v=surfUnit(q.xyz);return Object.assign({q,v},surfTo(B,u,v))})).filter(m=>(near?m.km<SFR:surfDot(m.v,u)>.06)&&inR(...at(m))).slice(0,12),mb=[];
+ if(near)o+=mk.filter(m=>m.q.r).map(m=>{const[x,y]=at(m);return `<circle clip-path="url(#sfd)" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(m.q.r/SFR*R).toFixed(1)}" fill="none" stroke="${SPOT_C.d}" stroke-dasharray="5 5"/>`}).join('');
  const pm=new Map(vis.filter(p=>p.ok&&p.k!=='sector').map(p=>[p,surfMsn(pn,p.n)])),pj=surfJoin([...pm.keys()].filter(p=>!p.area||pm.get(p)).sort((a,b)=>!!pm.get(b)-!!pm.get(a)||a.i-b.i).map(p=>[p,...at(p),!!pm.get(p)]),near?9:7);
  const pl=pj.sort((a,b)=>!!pm.get(b[0])-!!pm.get(a[0])||a[0].km-b[0].km).map(([p,x,y,c])=>[p,x,y,pm.get(p),c]),bx=you?[[yx-26,yy-14,yx+26,yy+30]]:[],r0=near?5.5:3.6;
+ mk.forEach(m=>{const[x,y]=at(m);if(mb.some(q=>Math.hypot(q[0]-x,q[1]-y)<14))return;mb.push([x,y,m]);bx.push([x-9,y-9,x+9,y+9])});
  pl.forEach(([,x,y])=>bx.push([x-6,y-6,x+6,y+6]));
  o+=pl.map(([p,x,y,m])=>m?numMark(+x.toFixed(1),+y.toFixed(1),m.n):`<path d="M${x.toFixed(1)} ${(y-r0).toFixed(1)}l${r0} ${r0}l${-r0} ${r0}l${-r0} ${-r0}Z" fill="${sfCol(p.k)}" fill-opacity=".25" stroke="${sfCol(p.k)}" stroke-width="1.4"><title>${esc(p.n)}</title></path>`).join('');
- o+=pl.map(([p,x,y,m,c])=>{const k=near?(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
+ pl.unshift(...mb.map(([x,y,m])=>[{n:spotName(m.q),km:m.km,q:m.q},x,y,null,0]));
+ o+=mb.map(([x,y,m])=>`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9" fill="${SPOT_C[m.q.k]}" stroke="#0b0d10" stroke-width="2"/><g transform="translate(-6.6 -6.6) scale(.55)"><path d="${SPOT_D[m.q.k]}" fill="#0b0d10"/>${m.q.k==='d'?`<circle cx="9" cy="12" r="1.8" fill="${SPOT_C.d}"/><circle cx="15" cy="12" r="1.8" fill="${SPOT_C.d}"/>`:''}</g></g>`).join('');
+ o+=pl.map(([p,x,y,m,c])=>{const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
   for(const[dx,dy,an] of [[10,3,'start'],[-10,3,'end'],[0,-10-(k?10:0),'middle'],[0,18,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-9,x0+w,y+dy+h-8];
    if(b[0]<82||b[2]>518||b[1]<22||b[3]>398||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);
    return `<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" font-size="10.5" fill="${m?'#ffb347':'#d6eef4'}" text-anchor="${an}" paint-order="stroke" stroke="#0a1b23" stroke-width="3">${esc(p.n)}${c?`<tspan fill="#7aa3ae">${pl1}</tspan>`:''}${k?`<tspan x="${(x+dx).toFixed(1)}" dy="10" font-size="9" fill="#7aa3ae">${k}</tspan>`:''}</text>`}return ''}).join('');
  /* close up: the area's name, where there is room */
  if(near&&SFR<=80)o+=vis.filter(p=>p.area&&!pm.get(p)).map(p=>{const[x,y]=at(p),w=p.n.length*7+4,b=[x-w/2,y-9,x+w/2,y+3];if(b[0]<130||b[2]>470||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))return '';bx.push(b);return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="10" letter-spacing=".12em" fill="#5f97a6" text-anchor="middle">${esc(p.n.toUpperCase())}</text>`}).join('');
  if(you){const old=surfOld(Y);o+=`<g transform="translate(${yx.toFixed(1)} ${yy.toFixed(1)})">${old||fast?'':'<circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".4"><animate attributeName="r" values="8;22;8" dur="2.4s" repeatCount="indefinite"/></circle>'}<path d="M0 -11L7.5 8L0 4L-7.5 8Z" transform="rotate(${(HDG||0).toFixed(0)})" fill="${old?'#ffb347':'#eafcff'}" stroke="${old?'#7a5320':'#5bd1e6'}" stroke-width="1.5"/></g><text x="${yx.toFixed(1)}" y="${(yy+26).toFixed(1)}" font-size="12" fill="${old?'#ffb347':'#eafcff'}" text-anchor="middle" paint-order="stroke" stroke="#0c2029" stroke-width="3">YOU</text>`}
+ o+=vis.filter(p=>p.k==='sector').map(p=>{let[x,y]=at(p);const w=p.n.length*5.6;if(Math.hypot(x-cx,y-cy)<60)y=cy-118;x=Math.max(cx-R+w+8,Math.min(cx+R-w-8,x));if(sb.some(q=>Math.abs(q[0]-x)<w+q[2]&&Math.abs(q[1]-y)<16))return '';const qb=[x-w-2,y-11,x+w+2,y+3];if(bx.some(q=>qb[0]<q[2]&&qb[2]>q[0]&&qb[1]<q[3]&&qb[3]>q[1]))return '';bx.push(qb);sb.push([x,y,w]);return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="13" letter-spacing=".2em" fill="${near?'#2f6a7c':'#1f4f5f'}" text-anchor="middle">${esc(p.n.toUpperCase())}</text>`}).join('');
+ if(near)o+=surfRings(SFR).map(k=>{for(const a of[180,143,217]){const[x,y]=[cx+Math.sin(a*SRAD)*k/SFR*R,cy-Math.cos(a*SRAD)*k/SFR*R],b=[x-15,y-7,x+15,y+5];if(bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);return `<text x="${x.toFixed(1)}" y="${(y+2.5).toFixed(1)}" font-size="8.5" fill="#5f97a6" text-anchor="middle" paint-order="stroke" stroke="#0a1b23" stroke-width="3">${k} km</text>`}return ''}).join('');
  SFPIC={n:pn,r:B.r,u,e:A.e,n0:A.n,near,km:SFR,z,cx,cy,R};SFV0=near?null:{u,u0};return o}
 var SFV0=null;
 /* an old reading that moved on with you is not old until it gets vague */

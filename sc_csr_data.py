@@ -6,19 +6,19 @@ account()  ships and their history, the rep plan, playtime per day
 shared()   what each standing of a faction opens
 missions() the accepted missions, their stops and the globe under them, asked for while the page is open"""
 import json
-import math
 import os
 import re
 from collections import Counter, defaultdict
+from datetime import timedelta
 
 import sc_plan
 import sc_rep
 import sc_ship_log
 import sc_tlm_stats
+import sc_trades
 
 FLOWN_S = 60            # a ship you held for less was only sat in
 FLIGHTS = 6             # the Ship page lists this many
-GLOBE_POINTS = 420
 
 
 def _sizes():
@@ -106,8 +106,8 @@ def owned_keys(core, sessions):
     return {k for k in (core.blueprint_info(n)[3] for n in names) if k}
 
 
-def plan(core, sessions, own=None):
-    """Rep and the way to every missing blueprint for one account:
+def plan(core, sessions, own=None, marks=()):
+    """Rep and the way to every missing blueprint for one account, marks are the ones marked as owned by hand:
     {"rep": {faction: {have, source, counted, proven, entry, now, next, need, gap, done, runs, from}},
      "path": {blueprint key: [mission row, rep gap, faction, runs for it, still missing,
      pool size, runs in all, about]},
@@ -153,7 +153,7 @@ def plan(core, sessions, own=None):
             rep[fac]["proven"] = {k: rep[fac]["proven"][k] for k in ("rep", "standing", "reason")}
     path = {}
     if core.BPS.ok:
-        have = owned_keys(core, sessions)
+        have = owned_keys(core, sessions) | set(marks or ())
         for k, p in sc_plan.blueprint_paths(None, core.BPS.rows, rows, facs, counted, own, have).items():
             path[k] = [p["row"], p["gap"], p["faction"], p["rep_runs"], p["missing"], p["pool"], p["runs"]]
     return {"rep": rep, "path": path, "counted": [matched, sum(now.values()) + sum(before.values())]}
@@ -166,6 +166,29 @@ def shared(core):
     return {"stand": sc_plan.standings(core.BPS.rows if core.BPS.ok else [], core.MIS.rows, core.MIS.factions)}
 
 
+SHARD_RE = re.compile(r"^[a-z]+_([a-z]+\d+)[a-z]?_\d+_(\d+)$")
+
+
+def servers(core, sessions, idx):
+    """How the servers you were on ran, from the recordings, newest first:
+    [[start, patch, region, shard number, seconds, average FPS, lowest, slow %, ping, highest ping, your FPS,
+    graphics %, processor %, [FPS over time]]]. None without a recording that has it."""
+    if not idx:
+        return None
+    matched, _ = sc_tlm_stats.match(sessions, idx)
+    out = []
+    for s in sessions:
+        for e in matched.get(id(s)) or ():
+            start = sc_tlm_stats._parse_iso(e.get("started"))
+            for r in e.get("servers") or () if start else ():
+                m = SHARD_RE.match(r[0])
+                if m:
+                    out.append([(start + timedelta(seconds=r[1])).isoformat(timespec="seconds"), s.get("patch"),
+                                core.REGION_NAMES.get(m.group(1), m.group(1).upper()), m.group(2)] + r[2:])
+    out.sort(key=lambda r: r[0], reverse=True)
+    return out or None
+
+
 def account(core, sessions, channel, handle):
     """The "csr" block of one account."""
     try:
@@ -174,8 +197,15 @@ def account(core, sessions, channel, handle):
         idx = None
     play = sc_plan.playtime(sessions)
     own = sc_plan.own_rep(core.load_config(), rep_key(channel, handle))
-    return {"ships": ships(core, sessions, idx), "plan": plan(core, sessions, own),
-            "days": play["rows"] if play["by"] == "day" else None}
+    return {"ships": ships(core, sessions, idx), "plan": plan(core, sessions, own, core.load_prefs()["owned"].get(rep_key(channel, handle))),
+            "days": play["rows"] if play["by"] == "day" else None,
+            "trades": trades(core, sessions), "key": rep_key(channel, handle),
+            "servers": servers(core, sessions, idx)}
+
+
+def trades(core, sessions):
+    """The Trade Log of one account, None without a buy or a sale."""
+    return sc_trades.page(sessions, lambda code, patch: core.place_name(code, patch)[0], core.ship_namer())
 
 
 # ---- accepted missions -----------------------------------------------------------------------
@@ -194,41 +224,8 @@ def plain(name):
     return re.sub(r"\s+(?=\w*\d)(?=\w*[A-Z])[A-Z0-9]{5,6}\b", "", str(name or "")).strip()
 
 
-def _unit(p, n=1000):
-    r = math.hypot(*p) or 1
-    return [round(v / r * n) for v in p]
-
-
 def _task(t):
     word = {"pickup": "Pick Up", "deliver": "Deliver"}.get(t["role"])
     if not word:
         return t["text"].rstrip(".: ") or t["title"]
     return f"{word} {t['cargo'].title()}" if t["cargo"] else word
-
-
-def missions(core, state, here=None, cat=None):
-    """The accepted missions of a log state:
-    {"n", "placed", "body", "km", "asked_km", "elsewhere", "start", "stops": [{name, area, km, task}],
-     "route": unit vectors, "globe": [unit vectors], "open": [titles without a place]}.
-    here: name of the last known place, the start of the route when it is on the same body."""
-    cat = catalog() if cat is None else cat
-    rows, facs = (core.MIS.rows, core.MIS.factions) if core.MIS.ok else ([], {})
-    ms = sc_plan.open_missions(state, rows, core._mis_match, facs, cat)
-    stops, left = sc_plan.mission_stops(ms)
-    out = {"n": len(ms), "placed": len(ms) - len(left), "body": None, "km": 0, "asked_km": None, "elsewhere": 0,
-           "start": None, "stops": [], "route": [], "globe": [], "open": [m["title"] for m in left]}
-    if not stops or cat is None:
-        return out
-    start = cat.find(here) if here else None
-    if start and (not start["body"] or not any((s["place"]["sys"], s["place"]["body"]) == (start["sys"], start["body"]) for s in stops)):
-        start = None
-    r = sc_plan.plan_route(stops, start, cat=cat)
-    out.update(body=r["body"], km=r["km"], asked_km=r["as_accepted_km"], start=start and plain(start["name"]),
-               elsewhere=sum(len(e["stops"]) for e in r["elsewhere"]),
-               stops=[{"name": plain(s["place"]["name"]), "area": s["place"]["area"], "km": s["leg_km"], "task": _task(s["tasks"][0]),
-                       "more": len(s["tasks"]) - 1} for s in r["stops"]])
-    if r["body"]:
-        out["route"] = [_unit(p["xyz"]) for p in ([start] if start else []) + [s["place"] for s in r["stops"]]]
-        pts = [p["xyz"] for p in cat.rows if p["body"] == r["body"]]
-        out["globe"] = [_unit(p) for p in pts[::max(1, math.ceil(len(pts) / GLOBE_POINTS))]]
-    return out

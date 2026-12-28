@@ -25,6 +25,8 @@ import zlib
 from collections import deque
 from datetime import datetime, timedelta, timezone
 
+import sc_servers
+
 PKG = "sc.game.telemetry.v1"
 STREAM_PATH = f"/{PKG}.GameTelemetryService/TelemetryStream"
 RESP_TYPE = PKG + ".TelemetryStreamResponse"
@@ -929,6 +931,7 @@ class Recorder:
                     "since": time.time(), "frames": 0, "streamed": False}
         self._live = {"t": 0.0, "snapshot": {}}
         self._events = deque(maxlen=EVENT_KEEP)
+        self._stays = sc_servers.Stays()
 
     # -- public ---------------------------------------------------------------
 
@@ -977,6 +980,7 @@ class Recorder:
             out["reason"] = self._st["reason"]
             out["streamed"] = self._st["streamed"]
             out["events"] = list(self._events)
+            out["stay"] = self._stays.live()
             return out
 
     # -- internals ------------------------------------------------------------
@@ -1034,6 +1038,8 @@ class Recorder:
             return RETRY_S
         if self.game_running() is False:
             refused[0] = None
+            with self._lock:
+                self._stays = sc_servers.Stays()    # the next start of the game counts its own
             self._set("idle", "", file="", frames=0, streamed=False)
             return IDLE_S
         picked = self.pick_channel()
@@ -1171,6 +1177,7 @@ class Recorder:
             with self._lock:
                 self._live["t"] = now
                 self._live["snapshot"] = snap
+                self._stays.step(now, flat.get)
                 for e in evs:
                     self._events.append({"t": now, "type": e})
                 self._st["frames"] += 1
