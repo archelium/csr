@@ -291,6 +291,31 @@ def zones_in(lines):
     return out
 
 
+def aboard_in(lines):
+    """(name, (x, y, z) in metres) of the first zone line when it is an entity's, "Zone: RSI_Zeus_ES_1023098495191 Pos: 0.02m 13.62m
+    2.91m": where you are in your ship. The name in small letters and digits only, the number behind it left out. None for a place."""
+    rows = []
+    for t, (x, y, _, h) in sorted(lines, key=lambda q: q[1][1] + q[1][3] / 2):
+        mid = y + h / 2
+        if rows and mid - rows[-1][0] < max(4, .5 * h):
+            rows[-1][1].append((x, t))
+        else:
+            rows.append((mid, [(x, t)]))
+    for _, parts in rows:
+        text = " ".join(t for _, t in sorted(parts))
+        nums = _ZNUM.findall(text)
+        if not re.search("z[o0]ne|p[o0]s", text, re.I):
+            continue
+        if len(nums) != 3 or any(k or len(a) > 3 for _, a, k, _ in nums):
+            return None                 # not read well, or a place you are kilometres away from
+        name = re.sub(r"^.*?z[o0]ne\W*", "", text[:_ZNUM.search(text).start()], flags=re.I | re.S).lower()
+        m = re.fullmatch(r"(.*[a-z].*?)[\s_]+([0-9oils]{11,})\W*(?:p[o0]s\W*)?", name)       # the number is a word of its own
+        if not m:
+            return None
+        return re.sub("[^a-z0-9]", "", m[1]), tuple((-1 if s else 1) * float(a.translate(_DIGIT) + "." + d.translate(_DIGIT)) for s, a, _, d in nums)
+    return None
+
+
 _CAM_RE = re.compile(r"Cam\s?D[i1l][rt]\W{0,3}\s*([-\u2013\u2014~]?)\s?(" + _D + r"{1,3})\s+([-\u2013\u2014~]?)\s?(" + _D + r"{1,3})\s+([-\u2013\u2014~]?)\s?(" + _D + r"{1,3})(?=\s*(?:F[O0]|$))", re.I)
 
 
@@ -527,18 +552,18 @@ def look_pop(ocr, strip, near=(), window=game_window, shot=grab, now=time.time):
             mem = top[0][0]
     pos, seen = pos_in(lines), []
     # the zone lines larger, until two readings of this picture agree
-    zones, top, cam = [zones_in(lines)], min(ch, max(172, int(.24 * ch))), cam_in(lines)
+    zones, top, cam, aboard = [zones_in(lines)], min(ch, max(172, int(.24 * ch))), cam_in(lines), aboard_in(lines)
     for grow in (3, 4):
         big = ocr.read(cw, top, raw[:cw * top * 4], grow)
         zones.append(zones_in(big))
-        cam = cam_in(big) or cam
+        cam, aboard = cam_in(big) or cam, aboard_in(big) or aboard
         exact = place_in(zones, near)
         if exact["ground"] or exact["pos"] and not exact["body"]:
             break
     if not exact["ground"] and (not (pos or exact["pos"]) and near or exact["body"]):
         seen, more = look_ground(ocr, raw, cw, ch, near or (exact["body"],))
         exact = place_in(zones + more, near)
-    exact["cam"] = cam
+    exact["cam"], exact["aboard"] = cam, aboard
     return "text", [g for g in got if g], pos, mem, seen, exact if exact["pos"] or exact["ground"] else None
 
 
@@ -582,11 +607,11 @@ def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
     x, y, w, h = win
     cw, ch = int(w * POP_W), max(172, int(h * .08)) + 2
     raw = shot(x + w - cw, y, cw, ch, cw, ch)
-    reads, any_text, good, exact, cam = [], False, None, None, None
+    reads, any_text, good, exact, cam, aboard = [], False, None, None, None, None
     for cut in ([first] if first else []) + [c for c in WHERE_CUTS if c != first]:
         lines = ocr.read(*text_only(raw, cw, ch, cut[0]), cut[1])
         any_text = any_text or any(re.search(r"zone|pos\W|root", t, re.I) for t, _ in lines)
-        z, cam = zones_in(lines), cam_in(lines) or cam
+        z, cam, aboard = zones_in(lines), cam_in(lines) or cam, aboard_in(lines) or aboard
         if not z:
             continue
         good = good or cut
@@ -595,7 +620,7 @@ def look_where(ocr, near=(), first=None, window=game_window, shot=grab):
         if exact["pos"] and (exact["ground"] or not exact["body"]):
             break
     if exact:
-        exact["cam"] = cam
+        exact["cam"], exact["aboard"] = cam, aboard
     return "text" if any_text else "none", exact if exact and (exact["pos"] or exact["ground"]) else None, good or first
 
 
@@ -633,6 +658,8 @@ class Reader:
         self.grounds = []
         self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
         self.facing = None          # {"head": degrees from north, "down", "t", "id", "body"}, only while the camera is level
+        # {"name", "at": (right, forward, up) in m from the ship's own zero, "t", "id"}: a seat doesn't move in its ship, two looks have to agree
+        self.aboard = self._seat = None
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None
         self.mem, self.mems = None, []      # {"used", "total" in MB, "t"}, the last reads
@@ -761,6 +788,11 @@ class Reader:
         if e["pos"] and e["ground"]:
             self.turns.measure(e["body"], e["pos"], e["ground"], t)
         self.take(t, shard, "screen", e["pos"], e["ground"], e["body"], e["err"])
+        a, was = e.get("aboard"), self._seat
+        if a:
+            self._seat = (a[0], a[1], t)
+            if was and was[0] == a[0] and t - was[2] < 60 and math.dist(was[1], a[1]) < .3:
+                self.aboard = {"name": a[0], "at": a[1], "t": t, "id": shard}
         g, turn = self.ground, self.turns.angle(e["body"], t) if e["body"] else None
         if e.get("cam") and turn is not None and g and g["t"] == t:
             got = sc_where.look(e["body"], (g["x"], g["y"], g["z"]), e["cam"], turn)

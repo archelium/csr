@@ -15,7 +15,7 @@ PLAN_CSS = r"""
 #navPlan #plV{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block}#plV .k{transform:scale(var(--k,1))}#plT{transition:opacity .25s}#plT.dim{opacity:.3}
 #plV text{font:600 15px var(--ff,Bahnschrift),"DIN Alternate",Arial,sans-serif;fill:#cdd5dd;text-anchor:middle;paint-order:stroke;stroke:#07090a;stroke-width:5px;stroke-linejoin:round}#plN text{fill:#a9b4be}#plN .bn{fill:#f6f8fa;font-size:17px}
 #plV .mt{fill:#ff4d5c}#plV .tt{fill:#190305;stroke:none;font-size:14px;font-weight:700}#plV .mk{fill:#ffb347}#plV .mm{fill:#6fa8ff}#plV .mg{fill:#b99cff}#plV .ma{fill:none;stroke:#7fc0ff;stroke-width:3}#plV .me{fill:#07090a;stroke:#f6f8fa;stroke-width:2.5}#plV .ms{fill:#ff4d5c22;stroke:#ff4d5c;stroke-width:3}
-#plV .ya{fill:#ffffff38}#plV .yo{fill:#0b0e11;stroke:#fff;stroke-width:2}#plV .yi{fill:#fff}#plV .hal{fill:none;stroke:#ffb347;stroke-width:.12}#plY.old .yo{stroke:#ffb347;stroke-dasharray:7 5}#plY.old .yi{opacity:.7}#plY.old .ya{opacity:.35}#plY.off{opacity:.45}
+#plV .ya{fill:#ffffff38}#plV .yo{fill:#0b0e11;stroke:#fff;stroke-width:2}#plV .yi{fill:#fff}#plV .hal{fill:none;stroke:#ffb347;stroke-width:.12}#plY.old .yo{stroke:#ffb347;stroke-dasharray:7 5}#plY.old .yi{opacity:.7}#plY.old .ya{opacity:.35}#plY.off{opacity:.45}#plY.inship .k{display:none}
 #plK{position:absolute;left:10px;top:10px;display:grid;gap:7px}#plZ{position:absolute;right:10px;bottom:10px;display:flex;gap:7px}.pkey{border:0;border-radius:5px;min-width:56px;min-height:52px;padding:0 12px;font:600 17px var(--ff,Bahnschrift),"DIN Alternate",Arial,sans-serif;letter-spacing:.04em;color:var(--txt);background:var(--cap);box-shadow:var(--caps)}.pkey.on{background:var(--lit);color:#0b0d10}.pkey:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #navPlan #plC{position:absolute!important;right:12px!important;top:12px!important;left:auto!important;bottom:auto!important;width:44px!important;height:44px!important;flex:none!important}
 #plS{position:absolute;left:14px;bottom:14px;font:600 13px var(--ff,Bahnschrift),"DIN Alternate",Arial,sans-serif;color:var(--txt);pointer-events:none}#plS[hidden],.plgrid #plK,.plgrid .plnear{display:none!important}#plS i{display:block;height:7px;margin-top:3px;border:1.5px solid #aab5bf;border-top:0}#plT .gl{fill:none;stroke:#26303a;stroke-width:1px;vector-effect:non-scaling-stroke}#plT .gm{fill:none;stroke:#3b4854;stroke-width:1.3px;vector-effect:non-scaling-stroke}
@@ -35,10 +35,11 @@ const cv=document.createElement('canvas').getContext('2d'), P2=new Map(), inPath
 const GRID_UP=32,GRID_FAR=20000,GRID_MOVE=2000,GRID_STEPS=[1,5,10,50,100,500,1000,5000];
 const STALE=8,LOST=60,FLOOR_UP=.5,FLOOR_KEEP=.7;
 /* planet km -> plan */
-function planAt(x,y,z){
+function planAt(x,y,z,far){
   const d=S.d;if(!d||!d.at||d.at.length<7)return null;const[ox,oy,oz,w,a,b,c]=d.at,v=[x*1e3-ox,y*1e3-oy,z*1e3-oz];
   const t=[2*(-b*v[2]+c*v[1]),2*(-c*v[0]+a*v[2]),2*(-a*v[1]+b*v[0])],l=[v[0]+w*t[0]+(-b*t[2]+c*t[1]),v[1]+w*t[1]+(-c*t[0]+a*t[2]),v[2]+w*t[2]+(-a*t[1]+b*t[0])];
   const r=d.p[2]*Math.PI/180,C=Math.cos(r),Q=Math.sin(r),X=C*(l[0]-d.p[3])-Q*(l[1]-d.p[4]),Y=Q*(l[0]-d.p[3])+C*(l[1]-d.p[4]);
+  if(far)return{px:X,py:-Y,h:l[2]};
   if(d.grid){if(Math.hypot(X,Y)>GRID_FAR)return null;return{px:X,py:-Y,h:(Math.hypot(x,y,z)-d.r)*1e3,inside:false,floor:null,b:null}}
   if(Math.hypot(X,Y,l[2])>1500)return null;const w_=where(X,-Y,l[2]);return{px:X,py:-Y,h:l[2],...w_};
 }
@@ -56,9 +57,9 @@ function where(x,y,h){
 function load(d,lib){
   S.d=d;S.lib=lib;Object.assign(S,{floor:null,auto:true,follow:true,site:false,you:null,seen:null,look:null,la:null,nk:0,grid:null});S.B=d.h.filter(q=>lib.floors[q[0]]).map(q=>{const F=lib.floors[q[0]],n=[];F.forEach(f=>{let x=0,y=0;for(const m of f.f.matchAll(/([Ml])([^MlZz]*)z?/g)){const v=(m[2].match(/-?\d+/g)||[]).map(Number);if(m[1]==='M'){[x,y]=v;n.push([x,y])}else for(let i=0;i+1<v.length;i+=2){x+=v[i];y+=v[i+1];n.push([x,y])}}});
     return{t:q[0],x:q[1],y:-q[2],h:q[3],a:-q[4]*Math.PI/180,F,box:n.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[1e9,1e9,-1e9,-1e9])}});
-  const v=$('#plV');v.innerHTML='<g id="plR"><g id="plT"></g><g id="plF"></g><g id="plN"></g><g id="plM"></g><g id="planSquad"></g><g id="plY"></g></g>';
+  const v=$('#plV');v.innerHTML='<g id="plR"><g id="plT"></g><g id="plShip"></g><g id="plF"></g><g id="plN"></g><g id="plM"></g><g id="planSquad"></g><g id="plY"></g></g><g id="plE"></g>';
   paintSite();
-  $('#plY').innerHTML='<circle class="hal" r="0"/><g class="k"><path class="ya" d="M0 0L-40-74A84 84 0 0 1 40-74z"/><circle class="yo" r="16"/><circle class="yi" r="9"/></g>';
+  $('#plY').innerHTML='<circle class="hal" r="0"/><g class="ow"></g><g class="k"><path class="ya" d="M0 0L-40-74A84 84 0 0 1 40-74z"/><circle class="yo" r="16"/><circle class="yi" r="9"/></g>';
   floors();marks();cam({x:0,y:0,w:Math.max(d.p[0],d.p[1]*asp())*1.02},true);
 }
 const asp=()=>{const v=$('#plV');return v.clientWidth/Math.max(1,v.clientHeight)};
@@ -106,15 +107,17 @@ function setFloor(f){const a=S.floor;if(a&&f&&a.b===f.b&&a.i===f.i||!a&&!f)retur
 /* r.head: where you look, degrees from north. Missing: the last arrow stays while the position is fresh */
 function feed(r){
   if(!r){return}const p=planAt(r.x,r.y,r.z);if(p&&r.noH)Object.assign(p,{inside:false,floor:null,b:null});if(!p){S.you=null;S.seen=null;return}
-  const y=S.you;S.seen=r.t;if(!y||Math.hypot(p.px-y.x,p.py-y.y)>60)S.you={x:p.px,y:p.py,h:p.h,fx:p.px,fy:p.py,tx:p.px,ty:p.py,t0:r.t,dt:.01,...p};else Object.assign(y,p,{fx:y.x,fy:y.y,tx:p.px,ty:p.py,t0:r.t,dt:Math.min(2.4,Math.max(.3,r.t-(y.last??r.t-2))),last:r.t,h:p.h});S.you.last=r.t;if(r.head!=null)S.look={h:r.head,t:r.t};
+  const y=S.you;if(!r.pred)S.seen=r.t;if(!y||Math.hypot(p.px-y.x,p.py-y.y)>60)S.you={x:p.px,y:p.py,h:p.h,fx:p.px,fy:p.py,tx:p.px,ty:p.py,t0:r.t,dt:.01,...p};else Object.assign(y,p,{fx:y.x,fy:y.y,tx:p.px,ty:p.py,t0:r.t,dt:Math.min(2.4,Math.max(.3,r.t-(y.last??r.t-2))),last:r.t,h:p.h});S.you.last=r.t;if(r.head!=null)S.look={h:r.head,t:r.t};
   if(S.auto){if(p.inside&&p.floor!=null)setFloor({b:p.b,i:p.floor});else if(!p.inside||S.floor&&S.floor.b!==p.b)setFloor(null)}
 }
 function tick(now){
   const y=S.you,age=S.seen==null?null:now-S.seen,g=$('#plY');if(!g||!S.d)return null;
   if(y){const q=Math.min(1,(now-y.t0)/y.dt);y.x=y.fx+(y.tx-y.fx)*q;y.y=y.fy+(y.ty-y.fy)*q}
   const lost=!y||age>LOST;g.style.display=lost?'none':'';if(!lost){g.setAttribute('transform',`translate(${y.x} ${y.y})`);g.classList.toggle('old',age>STALE);g.classList.toggle('off',!!S.floor&&!(y.inside&&y.b===S.floor.b&&(y.floor==null||y.floor===S.floor.i)));const L=S.look&&now-S.look.t<LOST&&S.d.north!=null?S.look.h-S.d.north+90:null,A=$('#plY .ya');A.style.display=L==null?'none':'';if(L!=null){S.la=S.la==null?L:S.la+(((L-S.la)%360+540)%360-180)*.15;A.setAttribute('transform',`rotate(${S.la})`)}$('#plY .hal').setAttribute('r',age>STALE?Math.min(20,(age-2)*2):0)}
-  if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),w=S.site?null:y.inside?46:near?130:300;/* on the grid S.fit says how wide, and you stand a little over the middle: the keys are below */if(S.d.grid){const f=S.fit||90;cam({x:y.x,y:y.y+GRID_UP*f/Math.max(1,$('#plV').clientWidth),w:f})}else if(w){const a=asp();cam({x:y.x,y:y.y,w:Math.max(w,w*a*.75)})}}
+  if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),me=K7SHIP.own(),w=S.site?null:me?Math.max(near?150:300,K7SHIP.size(me.cls)*3.4):y.inside?46:near?130:300;/* on the grid S.fit says how wide, and you stand a little over the middle: the keys are below */if(S.d.grid){const f=S.fit||90;cam({x:y.x,y:y.y+GRID_UP*f/Math.max(1,$('#plV').clientWidth),w:f})}else if(w){const a=asp();cam({x:y.x,y:y.y,w:Math.max(w,w*a*.75)})}}
+  if(!lost)K7SHIP.you(API,g);
   const W=S.want,c=S.cam;if(W){const q=.09;c.x+=(W.x-c.x)*q;c.y+=(W.y-c.y)*q;c.w*=Math.pow(W.w/c.w,q);view()}
+  K7SHIP.plan(API,lost?null:y);
   return{age,lost,you:lost?null:y,near:lost?[]:nearest(y)};
 }
 /* one of each kind, the nearest on your floor, else on another one with how many floors up or down */
@@ -135,7 +138,9 @@ function worldAt(px,py,h){const d=S.d,[ox,oy,oz,w,a,b,c]=d.at,r=-d.p[2]*Math.PI/
 const toScreen=(px,py)=>{const[v,m]=drawn();return{cx:(px-S.cam.x)*S.k*m+v.left+v.width/2,cy:(py-S.cam.y)*S.k*m+v.top+v.height/2}};
 const zoom=f=>{S.follow=false;const c=S.want||S.cam;cam({...c,w:Math.max(14,Math.min(S.d&&S.d.grid?20000:2200,c.w/f))})};
 const pan=(dx,dy)=>{const m=drawn()[1];S.follow=false;S.cam.x-=dx/m/S.k;S.cam.y-=dy/m/S.k;S.want={...S.cam};view()};
-const API={gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=slice&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
+/* a place however far it is, and the boxes of the keys in the plan's own pixels */
+const far=(x,y,z)=>planAt(x,y,z,true),keys=()=>KEYS;
+const API={far,keys,gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=slice&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
 })();
 window.K7PLAN=K7PLAN;
 /* LP.at: the site the PC named. view: null follows (the plan shows when it can), else what you chose until you leave the site */
@@ -144,12 +149,16 @@ const PL_FL={Ground:['GROUND FLOOR','G'],Second:['SECOND FLOOR','2'],Third:['THI
 const PL_DIR=['North','Northeast','East','Southeast','South','Southwest','West','Northwest'],PL_C={k:'#ffb347',m:'#6fa8ff',g:'#b99cff',a:'#7fc0ff',e:'#f6f8fa',t:'#ff4d5c'},plB=b=>PL_B[b.t.split('_')[0]]||'Building',plNow=()=>Date.now()/1000+LP.off;
 function planSay(){const v=$('#plV');if(v)v.dispatchEvent(new CustomEvent('plan',{bubbles:true,detail:LP.on?{name:LP.d.name,floor:K7PLAN.planFloor(),grid:!!LP.d.grid}:null}))}
 /* every poll: which site, its data once, a new reading */
-function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.live&&g&&g.age<K7PLAN.LOST,a=!fresh?null:V.site||(MODEL.squad&&MODEL.squad.on?{i:'grid '+g.body,n:g.body,grid:1}:null);
+function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.live&&g&&g.age<K7PLAN.LOST,sq=!!(MODEL.squad&&MODEL.squad.on),sh=fresh&&!V.site&&!sq?K7SHIP.near(g):null,a=!fresh?null:V.site||(sq||sh!=null?{i:'grid '+g.body,n:g.body,grid:1}:null);
  if(!a){LP.at=null;LP.view=null;return planShow()}
- if(!LP.at||LP.at.i!==a.i){LP.at=a;LP.view=null;LP.d=null;LP.ground=0;const n=++LP.req;if(a.grid)LP.d=K7PLAN.gridAt(g.x,g.y,g.z,g.body);else fetch(api('/live/site?i='+a.i+'&v='+(document.querySelector('meta[name=csr]')||{}).content),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(n!==LP.req)return;LP.d=Object.assign(d,{body:g.body});planShow()}).catch(()=>{if(n===LP.req)setTimeout(()=>{if(n===LP.req)LP.at=null},5000)})}
+ if(!LP.at||LP.at.i!==a.i){LP.at=a;/* for your ship alone the grid is offered, it doesn't open by itself */LP.view=a.grid&&!sq?false:null;LP.d=null;LP.ground=0;const n=++LP.req;if(a.grid)LP.d=K7PLAN.gridAt(g.x,g.y,g.z,g.body);else fetch(api('/live/site?i='+a.i+'&v='+(document.querySelector('meta[name=csr]')||{}).content),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(n!==LP.req)return;LP.d=Object.assign(d,{body:g.body});planShow()}).catch(()=>{if(n===LP.req)setTimeout(()=>{if(n===LP.req)LP.at=null},5000)})}
+ if(sq!==LP.sq){if(sq&&LP.view===false&&!LP.sq)LP.view=null;LP.sq=sq}
+ if(sh!=null){const w=Math.max(90,Math.min(4000,sh*2.7)),f=K7PLAN.S.fit;if(!f||w>f||w<f*.55)K7PLAN.S.fit=w*1.1}
  /* far from the middle: a new one round you, the view stays as it is */
  if(LP.d&&LP.d.grid&&LP.ground){const p=K7PLAN.planAt(g.x,g.y,g.z);if(!p||Math.hypot(p.px,p.py)>K7PLAN.GRID_MOVE){const w=K7PLAN.S.cam.w;LP.d=K7PLAN.gridAt(g.x,g.y,g.z,g.body);LP.ground=0;K7PLAN.load(LP.d,LP.d);K7PLAN.cam({x:0,y:0,w},true);planSay()}}
  if(LP.d&&g.t!==LP.ground){if(!LP.ground||!$('#plR'))K7PLAN.load(LP.d,{tiles:LP.d.tiles,floors:LP.d.floors});LP.ground=g.t;LP.off=g.t+g.age-Date.now()/1000;const l=V.look;K7PLAN.feed({x:g.x,y:g.y,z:g.z,t:g.t,head:l&&l.age<5?l.head:null})}
+ /* in a ship that moves the way its nose points the place between two readings is known (surfTrack) */
+ {const o=K7SHIP.own(),Y=o&&LP.ground&&LP.d&&surfYou(HERE.sys);if(Y&&Y.est&&Y.u&&g.body===LP.d.body){const R=Math.hypot(g.x,g.y,g.z);K7PLAN.feed({x:Y.u[0]*R,y:Y.u[1]*R,z:Y.u[2]*R,t:plNow(),pred:1})}}
  planShow()}
 function planShow(){const can=!!(LP.at&&LP.d&&LP.ground),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on;if(!b)return;b.hidden=!can;if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;$('#page-nav').classList.toggle('plgrid',!!LP.d.grid);$('#plS').hidden=!LP.d.grid}else $('#page-nav').classList.remove('plgrid');LP.on=window.PLON=on;b.classList.toggle('on',on);
  if(on)$$('.navmapp .mapmodes button').forEach(q=>{if(q!==b)q.classList.remove('on')});
@@ -161,7 +170,7 @@ function planKeys(){const S=K7PLAN.S,f=S.floor,b=f?f.b:S.you&&S.you.b,s=[LP.at.i
 /* back to you, on your floor at once */
 function planAuto(){const S=K7PLAN.S,y=S.you;S.auto=S.follow=true;S.site=false;if(y&&(!y.inside||y.floor!=null))K7PLAN.setFloor(y.inside?{b:y.b,i:y.floor}:null)}
 function planFrame(){if(!LP.on)return;requestAnimationFrame(planFrame);const v=$('#plV');if(!v||!v.clientWidth)return;const S=K7PLAN.S,r=K7PLAN.tick(plNow());if(!r)return;planKeys();const y=r.you,f=S.floor,a=r.age,by=S.auto?'':', picked by hand';
- const h=(LP.d.grid?`<b>GRID</b><span>${esc(LP.d.body)}</span>`:S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
+ const up=K7SHIP.title(),h=(up&&S.auto?`<b>${up}</b><span>${esc(LP.d.grid?LP.d.body:LP.d.name)}</span>`:LP.d.grid?`<b>GRID</b><span>${esc(LP.d.body)}</span>`:S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
  $('#plF0').classList.toggle('on',S.follow);
  const n=r.near.map(q=>`<div class="nr"><svg viewBox="-15 -15 30 30"><g transform="rotate(${Math.round(q.a/5)*5+90})"><path d="M0-13L9 9L0 4L-9 9z" fill="${PL_C[q.k]}"/></g></svg><div><b>${q.n}</b><small>${q.up?`${Math.abs(q.up)} floor${Math.abs(q.up)>1?'s':''} ${q.up>0?'up':'down'}`:y.inside&&y.floor!=null&&q.k!=='t'?'This floor':PL_DIR[Math.round((((q.a+(LP.d.north||90))%360+360)%360)/45)%8]}</small></div><em>${Math.round(q.d)}<u>m</u></em></div>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n}}
 document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-plf]');if(!t.closest('.navmapp'))return;const S=K7PLAN.S;
@@ -170,8 +179,9 @@ document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-plf]')
 /* SITE is a map of its own beside the three. Before their handler, which would take its name for one of them */
 document.addEventListener('click',e=>{const b=e.target.closest('.navmapp .mapmodes button,.navmapp .sysbtn');if(!b)return;if(b.id==='plTab'){e.stopPropagation();LP.view=true}else if(LP.on)LP.view=false;planShow()},true);
 /* one finger moves, two zoom. A finger that was taken away (a hold opened something) does nothing until it is put down again */
-{const P=new Map();let d0=0;const m=$('#navPlan');if(m){m.addEventListener('pointerdown',e=>{if(e.target.closest('.pkey'))return;P.set(e.pointerId,[e.clientX,e.clientY]);try{m.setPointerCapture(e.pointerId)}catch(_){}});
+{const P=new Map();let d0=0,SH=null;const m=$('#navPlan');if(m){m.addEventListener('pointerdown',e=>{if(e.target.closest('.pkey'))return;SH=P.size?null:e.target.closest('[data-ship]')?[e.clientX,e.clientY]:null;P.set(e.pointerId,[e.clientX,e.clientY]);try{m.setPointerCapture(e.pointerId)}catch(_){}});
  m.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const n=[e.clientX,e.clientY];if(P.size===1)K7PLAN.pan(n[0]-p[0],n[1]-p[1]);P.set(e.pointerId,n);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d0)K7PLAN.zoom(d/d0);d0=d}});
+ m.addEventListener('pointerup',e=>{if(SH&&P.has(e.pointerId)&&Math.hypot(e.clientX-SH[0],e.clientY-SH[1])<9)K7SHIP.open();SH=null});
  ['pointerup','pointercancel','lostpointercapture'].forEach(n=>m.addEventListener(n,e=>{P.delete(e.pointerId);d0=0}));m.addEventListener('wheel',e=>{e.preventDefault();K7PLAN.zoom(e.deltaY<0?1.2:1/1.2)},{passive:false})}}
 setInterval(planPoll,250);
 """
