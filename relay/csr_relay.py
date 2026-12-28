@@ -163,7 +163,17 @@ def make_handler(rooms, key):
             else:
                 self._send(404, b"{}")
 
+        def _body(self):
+            """(body, None) or (None, why it's refused). Read before anything is refused: closing a connection with
+            unread bytes can throw away the answer too."""
+            size = self.headers.get("Content-Length") or ""
+            if self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,6}", size):
+                return None, 411
+            raw = self.rfile.read(min(int(size), 8 * BODY_MAX))
+            return (raw, None) if int(size) <= BODY_MAX else (None, 413)
+
         def do_POST(self):
+            raw, bad = self._body()
             try:
                 ip = self._ip()
                 rooms.knock(ip)
@@ -171,12 +181,9 @@ def make_handler(rooms, key):
                     raise Refused(403)
                 if self.path != "/v1/squad":
                     raise Refused(404)
-                size = self.headers.get("Content-Length") or ""
-                if self.headers.get("Transfer-Encoding") or not re.fullmatch(r"[0-9]{1,6}", size):
-                    raise Refused(411)
-                if int(size) > BODY_MAX:
-                    raise Refused(413)
-                r, m, d = read_request(self.rfile.read(int(size)))
+                if bad:
+                    raise Refused(bad)
+                r, m, d = read_request(raw)
                 out = rooms.swap(r, m, d, ip)
             except Refused as e:
                 return self._send(e.status, b"{}")
