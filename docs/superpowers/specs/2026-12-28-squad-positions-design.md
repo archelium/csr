@@ -195,6 +195,8 @@ Agreed with Atlas for the site plan, not built yet:
 - Markers go into `<g id="planSquad">`, each as `<g transform="translate(px py)"><g class="k">`. Class `k` keeps the size while zooming.
 - `SP.pick(clientX, clientY)` turns a tap into `{px, py, h, floor, inside, x, y, z}`, `SP.toScreen(px, py)` goes back. A marker keeps x, y, z only.
   Outside (`inside` false) its height can be a few metres off, it goes out as `rough`.
+- Every building on Nyx I has a picture per floor, 28 in all, 24 pixels a metre with a clear background, 1.3 MB with the site's tiles so far. Atlas's plan places them,
+  the squad only draws on top.
 - `plan.north` is degrees anticlockwise from right. Directions in the list come from it.
 
 ## Open
