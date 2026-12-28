@@ -39,7 +39,7 @@ version_info = VSVersionInfo(
 )
 
 datas = []
-for f in ("HankenGrotesk-OFL.txt", "sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_rep_410.json", "sc_place_names.json", "sc_spots.json", "sc_ship_sizes.json", "sc_show.json", "sc_lamps.json", "sc_fire.json", "sc_assets.json", "sc_sites.json.gz", "sc_site_plans.json.gz", "sc_figure_meshes.bin", "sc_components.json", "sc_sounds.bin", "sc_ships_game.json", "sc_cargo.json", "sc_gear_game.json", "sc_recipes.json", "sc_ores.json", "sc_specs.json"):
+for f in ("HankenGrotesk-OFL.txt", "sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_rep_410.json", "sc_place_names.json", "sc_spots.json", "sc_ship_sizes.json", "sc_show.json", "sc_lamps.json", "sc_fire.json", "sc_assets.json", "sc_sites.json.gz", "sc_site_plans.json.gz", "sc_inside.json.gz", "sc_figure_meshes.bin", "sc_components.json", "sc_sounds.bin", "sc_ships_game.json", "sc_cargo.json", "sc_gear_game.json", "sc_recipes.json", "sc_ores.json", "sc_specs.json"):
     if os.path.isfile(f):
         datas.append((f, "."))
 

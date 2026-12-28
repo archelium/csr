@@ -1542,6 +1542,17 @@ def _site_now(data, srv):
     return {k: q for k, q in (("site", at), ("close", more)) if q}
 
 
+def _inside_now(data, srv):
+    """The station or facility you are at, when it has a plan of its insides: one more to pick by hand. From your place on the ground or in
+    the system, without one from the log's last place."""
+    g, p = srv.get("ground"), srv.get("pos")
+    if g and g["age"] < 120:
+        return sc_sites.near_inside(g["body"], [g[k] for k in "xyz"])
+    if p and p["age"] < 120:
+        return sc_sites.near_inside(at=[p[k] * 1e6 for k in "xyz"])
+    return sc_sites.near_inside(name=data["log"].get("place")) if srv.get("shard") else None
+
+
 def live_payload(live, sv=None, sp=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1570,6 +1581,9 @@ def live_payload(live, sv=None, sp=None):
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
             srv.update(_site_now(data, srv))
+            inn = None if srv.get("site") else _inside_now(data, srv)
+            if inn:
+                srv["close"] = [inn] + srv.get("close", [])
     except Exception:
         data["log"] = None
     data["people"] = data["bps"] = None

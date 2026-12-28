@@ -143,6 +143,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Plans of Stations and Facilities:** Level plans with rooms, doors, elevators and spawns for contested zones, Onyx Facilities, QV Breaker and Logistics Stations, Distribution Centers and bunkers. Keycards, compboards and fuses included.
 - **Armor:** 3D view on a male or female figure, as a full set or alone, with a skin menu.
 - **Scenes:** Hangar and Space for 3D ships.
 - **Lights:** Headlights, landing, nav, hull and emergency lights to switch on 3D ships.
@@ -151,6 +152,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Ship Guns, Missiles and Components:** 3D view in the Catalog.
 
 ### New in Kestrel
+- **Plans of Stations and Facilities:** The same plans under SITE, by area and level. Without your live position for now.
 - **Site Map by Hand:** SITE opens the plan of a nearby site and steps through the next ones.
 
 ### Improved
@@ -162,6 +164,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **3D Models:** Fixed wrong material layers on some FPS weapons and ships.
 - **Hornet F7CM:** Fixed a white plate on the wing with Fleet Week paints.
+- **Kestrel:** Fixed an empty NAV page after the game started while it was open.
 
 ## [2.0.0-beta.40] — 2026-12-29
 
