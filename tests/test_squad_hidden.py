@@ -48,12 +48,13 @@ class PageTests(unittest.TestCase):
         self.assertEqual((r["label"], r["tab"], r["nav"], r["keys"], r["log"]["fetch"], r["errors"]), ("SQUAD", True, False, 0, 0, []))
         self.assertEqual(r["log"]["shadow"], 1)
 
-    def test_the_grid_only_comes_with_a_squad(self):
-        src = WORLD + sc_slate_plan.PLAN_JS.replace("function planShow(){", "function planShow(){return;") \
-            + "process.stdout.write(JSON.stringify([null,{on:false},{on:true}].map(q=>{MODEL.squad=q;LP.at=LP.d=null;planPoll();return LP.at&&!!LP.at.grid}).concat([log.fetch])))"
+    def test_the_grid_only_comes_with_a_squad_or_your_own_ship(self):
+        """[squad, distance of your parked ship]. Your ship's grid asks nobody anything"""
+        src = WORLD + "let away=null;const K7SHIP=new Proxy({near:()=>away},{get:(o,k)=>o[k]||(()=>null)});" + sc_slate_plan.PLAN_JS.replace("function planShow(){", "function planShow(){return;") \
+            + "process.stdout.write(JSON.stringify([[null,null],[{on:false},null],[{on:true},null],[null,.24]].map(([q,d])=>{away=d;MODEL.squad=q;LP.at=LP.d=null;planPoll();return LP.at&&!!LP.at.grid}).concat([log.fetch])))"
         r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-900:])
-        self.assertEqual(json.loads(r.stdout), [None, None, True, 0])
+        self.assertEqual(json.loads(r.stdout), [None, None, True, True, 0])
 
 
 class PcTests(unittest.TestCase):

@@ -23,6 +23,7 @@ globalThis.Path2D=class{constructor(p){this.R=[];for(const m of p.matchAll(/M(-?
 const inside=(p,x,y)=>{let n=false;for(const q of p.R)for(let i=0,j=q.length-1;i<q.length;j=i++){const[a,b]=q[i],[c,d]=q[j];if(b>y!==d>y&&x<(c-a)*(y-b)/(d-b)+a)n=!n}return n};
 globalThis.document={createElement:()=>({getContext:()=>({isPointInPath:inside})}),querySelector:()=>EL(),querySelectorAll:()=>[]};
 globalThis.api=p=>p;
+globalThis.K7SHIP={own:()=>null,you(){},plan(){}};
 """
 
 

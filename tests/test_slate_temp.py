@@ -35,10 +35,12 @@ class PlaceFile(unittest.TestCase):
                 self.assertEqual({len(r) for r in F.places(b)} - {7}, set(), b)
 
     def test_no_second_copy_of_the_formula(self):
-        self.assertIn("peak:%s,spread:%s," % (W.PEAK, W.SPREAD), T.TEMP_MODEL_JS)
+        self.assertIn("spread:%s," % W.SPREAD, T.TEMP_MODEL_JS)
+        self.assertIn(W.COURSE_JS, T.TEMP_MODEL_JS)
+        self.assertIn(W.COURSE_JS, W.WEATHER_JS)
         with open(T.__file__, encoding="utf-8") as fh:
             src = fh.read()
-        for n in (W.FLOOR, W.THIN, W.MEAN, W.SWING, W.PEAK):
+        for n in (W.THIN, W.MEAN, W.SWING):
             self.assertNotIn(str(n).lstrip("-0"), src)
 
 

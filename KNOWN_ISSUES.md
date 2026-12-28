@@ -1,0 +1,50 @@
+# Known Issues
+
+Last updated: 2026-12-28 · CSR v2.0.0-beta.37
+
+Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
+
+## Kestrel: Controls
+
+| Issue | Workaround |
+|---|---|
+| **Helmet.** A helmet taken off with the keyboard shortcut can't be put back on with HELMET on Kestrel, and the other way around. Cause unknown. | Put it back on the same way it was taken off. |
+| **Power Pips, Display.** *Game.* The game doesn't report its pips. Kestrel shows the steps it has sent since the last reset. | Press RESET or a preset on Kestrel after changing pips with the keyboard. |
+| **Power Pips, Full Column.** Presses on a full column are still counted. | Press RESET or a preset. |
+| **Power Pips, MAX.** *Game.* MAX can take pips from the other groups. Kestrel doesn't show that. | Check the ship's own display. |
+| **Power Pips, Other Windows.** Pips are sent as key presses and only reach the game while its window is in front. | Keep the game in front when using a tablet or phone. |
+
+## Kestrel: Position and Maps
+
+| Issue | Workaround |
+|---|---|
+| **Position.** *Game.* The exact position is only available from the game's display info. | Enter `r_displayinfo 4` in the game's console. |
+| **Position, Delay.** A new position arrives about every 3 seconds. At a run the marker is about 18 m behind. | None. |
+| **Position, Other Windows.** No new position while another window is in front of the game. | Return to the game. |
+| **Site and Floor Plans.** Nyx I only. | None. |
+| **Parked Ship.** Shown where you left the seat. Direction unknown in space. | REMOVE on the ship's card. |
+
+## Kestrel: Vehicles
+
+| Issue | Workaround |
+|---|---|
+| **Ground Vehicles.** *Game.* Wheeled vehicles send no speed, hull or power. Tested: Cyclone, Greycat MFC, UTV, Ursa Rover and HM6 Spartan. | None. |
+
+## Temperature
+
+| Issue | Workaround |
+|---|---|
+| **Forecast.** Nyx I only, accurate to about 5 °C. It can differ by several degrees within one site. | OUTSIDE on Kestrel shows the measured value. |
+| **Rain, Snow and Fog.** *Game.* Not reported by the game. | None. |
+
+## CSR
+
+| Issue | Workaround |
+|---|---|
+| **FPS Kills, K/D and Accuracy.** *Game.* No longer in the game's logs. | None. |
+| **Choose Log Folder.** The Windows dialog can open behind the browser. | Check the taskbar, or paste the folder path. |
+| **3D Ships.** Not tested on PCs without a dedicated graphics card. | Settings > Online Data > 3D ships. |
+
+## Report an Issue
+
+Open an issue on [GitHub](https://github.com/archelium/csr/issues) with your CSR version, the ship or place, and what you expected to see.

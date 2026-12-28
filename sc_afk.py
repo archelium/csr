@@ -27,21 +27,65 @@ def input_idle():
     return ((k.GetTickCount() - i.dwTime) & 0xffffffff) / 1000.0
 
 
+def _exe_of(hwnd):
+    """File name of the program a window belongs to, in small letters. "" when Windows doesn't say."""
+    u, k, vp = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p
+    k.OpenProcess.restype = vp
+    pid = ctypes.c_ulong()
+    u.GetWindowThreadProcessId(vp(hwnd), ctypes.byref(pid))
+    ph = k.OpenProcess(0x1000, False, pid.value) if pid.value else None         # name only
+    if not ph:
+        return ""
+    buf, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
+    ok = k.QueryFullProcessImageNameW(vp(ph), 0, buf, ctypes.byref(n))
+    k.CloseHandle(vp(ph))
+    return os.path.basename(buf.value).lower() if ok else ""
+
+
 def game_in_front():
     """True while the window in front belongs to the game."""
     if os.name != "nt":
         return False
-    u, k, vp = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p
-    u.GetForegroundWindow.restype = k.OpenProcess.restype = vp
-    pid = ctypes.c_ulong()
-    u.GetWindowThreadProcessId(vp(u.GetForegroundWindow()), ctypes.byref(pid))
-    ph = k.OpenProcess(0x1000, False, pid.value) if pid.value else None         # name only
-    if not ph:
+    u = ctypes.WinDLL("user32")
+    u.GetForegroundWindow.restype = ctypes.c_void_p
+    return _exe_of(u.GetForegroundWindow()) == GAME_EXE
+
+
+def bring_game():
+    """The game's window to the front, True when it got there. For a tap in a browser on the same PC: that tap put the browser in front.
+    Windows lets a program in the background do this only while it shares the input of the window that is in front."""
+    if os.name != "nt":
         return False
-    buf, n = ctypes.create_unicode_buffer(1024), ctypes.c_ulong(1024)
-    ok = k.QueryFullProcessImageNameW(vp(ph), 0, buf, ctypes.byref(n))
-    k.CloseHandle(vp(ph))
-    return bool(ok) and os.path.basename(buf.value).lower() == GAME_EXE
+    u, k, vp = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p
+    u.GetForegroundWindow.restype = vp
+    for f in (u.IsWindowVisible, u.IsIconic, u.SetForegroundWindow, u.BringWindowToTop, u.GetWindowTextLengthW):
+        f.argtypes = [vp]
+    u.ShowWindow.argtypes, u.GetWindowThreadProcessId.argtypes = [vp, ctypes.c_int], [vp, vp]
+    found = []
+
+    @ctypes.WINFUNCTYPE(ctypes.c_bool, vp, vp)
+    def look(h, _):
+        if u.IsWindowVisible(h) and u.GetWindowTextLengthW(h) and _exe_of(h) == GAME_EXE:
+            found.append(h)
+        return not found
+    u.EnumWindows(look, None)
+    if not found:
+        return False
+    me, other = k.GetCurrentThreadId(), u.GetWindowThreadProcessId(u.GetForegroundWindow(), None)
+    tied = bool(other) and other != me and bool(u.AttachThreadInput(me, other, True))
+    try:
+        if u.IsIconic(found[0]):
+            u.ShowWindow(found[0], 9)               # SW_RESTORE
+        u.BringWindowToTop(found[0])
+        u.SetForegroundWindow(found[0])
+    finally:
+        if tied:
+            u.AttachThreadInput(me, other, False)
+    for _ in range(20):
+        if game_in_front():
+            return True
+        time.sleep(.05)
+    return False
 
 
 class GameInput:
