@@ -209,7 +209,9 @@ Only, else `{st, hp, o2, hr, injuries, hand, primary, secondary, sidearm, mags: 
 frame, like `log.server.ground`. `link` is live, stale or lost, `shard` is same, other or null. You are not in the list.
 The plan and the surface map are the existing ones, Squad only adds markers and the list.
 
-Agreed with Atlas for the site plan, not built yet:
+The site plan is Atlas's `sc_slate_plan.py`, `sc_slate_squad_nav.py` draws into it. Places without a plan get a metre grid there, north up, heights
+instead of floors, only while a squad is on. NAV has FOLLOW already, the mockup's CENTER key was left out.
+
 
 - `planAt(x, y, z)` gives `{px, py, h, floor, inside}`, or null over 1.5 km from the middle. `px`, `py` are metres in the plan's SVG, y down.
 - `floor` is an index into `plan.floors` (`{name, lo, hi, building}`), null outside. `planFloor()` is the one on screen, null for the whole site.
@@ -223,13 +225,12 @@ Agreed with Atlas for the site plan, not built yet:
 
 ## Open
 
-- The look, waits for the user.
+- Stations and open space: positions in the star system, turned into the station's frame by K7PLAN. No height there before a capture inside a station.
 - Whether the position is readable inside buildings and while sprinting. Needs a test in the game.
 
-## Draft for PRIVACY.md
+## PRIVACY.md
 
-Goes in with the feature. The short version at the top and "Your logs, your handle, and your stats never leave your machine"
-need the same exception.
+The Squad section is in PRIVACY.md. The first draft:
 
 > ## Squad
 > Off by default. When you start or join a squad, CSR sends data to the other members once a second, through the relay server you entered.

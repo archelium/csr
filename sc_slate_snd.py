@@ -15,7 +15,7 @@ SND_MODEL_JS = r"""
    t in seconds. Returns a cue, 'stop' or null. PULL UP repeats and cuts in, SINK RATE every 3.5 s. A missile lock has the words once,
    then quieter beats. A new critical alert says what it is, once, one after the other. crit keeps what was said until it is gone.
    The jump pulse repeats while the drive is ready and the button isn't pressed. */
-const SND_LEN = {pull: 1.6, misl: 3.3, misl2: 3.3, sink: 3.5, gear: 1.2, crit: 2.1, shields: 2.5, ready: 3.2, arrive: 2.4, share: 4.5, party: 2.2, launch: 2.1, warn: 3.5, hgt: 1.1};
+const SND_LEN = {pull: 1.6, misl: 3.3, misl2: 3.3, sink: 3.5, gear: 1.2, crit: 2.1, shields: 2.5, ready: 3.2, arrive: 2.4, share: 4.5, party: 2.2, launch: 2.1, warn: 3.5, hgt: 1.1, order: 1.2, find: .9};
 const SND_AGAIN_S = 10;     // a lock or the gear warning back within this is still the same one
 function sndStep(S, i, t) {
   const seen = S.crit = S.crit || {}, all = i.mode === 'all', since = t - (S.at == null ? -99 : S.at), go = c => { S.cue = c; S.at = t; return c; };
@@ -44,6 +44,9 @@ function sndStep(S, i, t) {
   if (S.cue === 'gear' && since < SND_LEN.gear) return null;
   if (high) return hgt();
   if (/^h\d/.test(S.cue || '') && since < SND_LEN.hgt) return null;
+  /* the squad: an order for you, or what somebody found. Once each */
+  if (all && i.squad && S.squad !== i.squad.key) { S.squad = i.squad.key; return go(i.squad.cue); }
+  if (/^(order|find)$/.test(S.cue || '') && since < SND_LEN[S.cue]) return null;
   /* a contract share or party prompt: once each with its own sound, not in a fight. Ends when it's answered */
   if (all && i.share && S.share !== i.share) { S.share = i.share; return go(i.kind || 'share'); }
   if (/^(share|party|launch)$/.test(S.cue || '') && since < SND_LEN[S.cue]) { if (i.share) return null; S.cue = null; return 'stop'; }
@@ -86,7 +89,7 @@ if (typeof module !== 'undefined') Object.assign(module.exports, {sndStep, sndAr
 
 SND_JS = r"""
 /* ---------- warning sounds ---------- */
-const SND_CUES=['pull','sink','gear','misl','misl2','c_hull','c_o2','c_helm','shields','ready','arrive','share','party','launch','w_power','w_thrust','w_hull','h100','h50','h30','h20','h10'];
+const SND_CUES=['pull','sink','gear','misl','misl2','c_hull','c_o2','c_helm','shields','ready','arrive','share','party','launch','w_power','w_thrust','w_hull','h100','h50','h30','h20','h10','order','find'];
 const SND={S:{},A:{},D:{},H:{},hgt:false,mode:'all',out:'dev',vol:100,ctx:null,buf:{},src:null,open:false,err:''};
 try{const v=JSON.parse(localStorage.getItem('k7snd')||'{}');if(['all','ground','off'].includes(v.mode))SND.mode=v.mode;if(['dev','pc'].includes(v.out))SND.out=v.out;SND.hgt=v.hgt===true;if(v.vol>=10&&v.vol<=100)SND.vol=Math.round(v.vol/10)*10}catch(e){}
 const sndSave=()=>{try{localStorage.setItem('k7snd',JSON.stringify({mode:SND.mode,out:SND.out,vol:SND.vol,hgt:SND.hgt}))}catch(e){}};
@@ -101,7 +104,7 @@ function sndPlay(c){if(SND.out==='pc'){fetch(api('/api/telemetry/sound'),{method
  sndCut();if(c==='stop'||!SND.ctx||SND.ctx.state!=='running'||!SND.buf[c])return;const s=SND.ctx.createBufferSource();s.buffer=SND.buf[c];const g=SND.g=SND.ctx.createGain();g.gain.value=(SND.vol/100)**2;s.connect(g);g.connect(SND.ctx.destination);s.start();SND.src=s}
 function sndTick(){if(phone||document.hidden)return;const live=MODEL.live&&!offQuiet(),L=live&&K2.lv||{},air=seat==='pilot'||seat==='gunner',dn=typeof k2Down==='function'&&k2Down(),now=performance.now()/1000,arr=live?sndArr(SND.A,MODEL.flight.quantum,now):null,shd=live?sndShields(SND.D,air&&!NOSH()&&!holoNavOff()&&!k2GenOff()?k2Shield():null,!!combat,now):null,
   hgt=sndHeight(SND.H,{on:SND.hgt&&live&&seat==='pilot'&&VK()==='space',h:groundH(MODEL.flight.radarAlt),vsi:MODEL.flight.vsi,gear:STATE.gear===true,landed:MODEL.flight.landed===true,fight:!!combat},now),
-  c=sndStep(SND.S,{mode:SND.mode,hgt,pull:live&&K2.lw==='pull',sink:live&&K2.lw==='sink',gear:live&&K2.lw==='gear',arr:seat==='pilot'?arr:null,shields:air?shd:null,misl:live&&air&&!!MODEL.ann&&MODEL.ann.misl==='maj',ready:live&&seat==='pilot'&&!PEND.jump&&(MODEL.flight.quantum||{}).state!=='traveling'&&(qtReady(MODEL.flight.quantum,MODEL.flight.master)||{}).k==='ready',share:live?shareCue():null,kind:SHR.v&&SHR.v.kind!=='contract'?SHR.v.kind:'share',warn:waLoud()?'w_'+WA.S.on:null,crit:live&&!dn?['hull','helm','o2'].filter(k=>L[k]===2):[]},now);if(c)sndPlay(c)}
+  c=sndStep(SND.S,{mode:SND.mode,hgt,pull:live&&K2.lw==='pull',sink:live&&K2.lw==='sink',gear:live&&K2.lw==='gear',arr:seat==='pilot'?arr:null,squad:live?window.K7SQCUE:null,shields:air?shd:null,misl:live&&air&&!!MODEL.ann&&MODEL.ann.misl==='maj',ready:live&&seat==='pilot'&&!PEND.jump&&(MODEL.flight.quantum||{}).state!=='traveling'&&(qtReady(MODEL.flight.quantum,MODEL.flight.master)||{}).k==='ready',share:live?shareCue():null,kind:SHR.v&&SHR.v.kind!=='contract'?SHR.v.kind:'share',warn:waLoud()?'w_'+WA.S.on:null,crit:live&&!dn?['hull','helm','o2'].filter(k=>L[k]===2):[]},now);if(c)sndPlay(c)}
 setInterval(sndTick,100);
 ['pointerup','touchend','keydown'].forEach(n=>document.addEventListener(n,sndWake,true));
 function sndBtn(){const th=$('#threat');if(!th||phone)return;let b=$('#sndBtn');if(!b||b.parentNode!==th){if(b)b.remove();b=document.createElement('button');b.type='button';b.id='sndBtn';b.title='Sound';th.insertBefore(b,$('#bellBtn'));

@@ -1,0 +1,120 @@
+"""The squad on Kestrel: what the rows show, the line on MAIN, the sounds, and that nothing shows without a relay."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+import sc_live_files  # noqa: E402
+import sc_slate  # noqa: E402
+import sc_slate_snd  # noqa: E402
+import sc_slate_squad as Q  # noqa: E402
+import sc_slate_squad_nav as N  # noqa: E402
+import sc_sound  # noqa: E402
+import sc_squad  # noqa: E402
+import sc_squad_marks  # noqa: E402
+
+NODE = shutil.which("node")
+
+
+def node(expr, model=Q.SQUAD_MODEL_JS):
+    src = "const module={exports:{}};" + model + "process.stdout.write(JSON.stringify((()=>{%s})()))" % expr
+    r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    if r.returncode:
+        raise AssertionError(r.stderr)
+    return json.loads(r.stdout)
+
+
+ME = "const me={x:600,y:0,z:0,body:'Nyx I',age:1};"
+MAN = ("const man=(o,s)=>sqMember(Object.assign({n:1,name:'Morrow',body:'Nyx I',x:600,y:.03,z:.04,age:1,link:'live',shard:'same',"
+       "status:s===null?null:Object.assign({st:'up',hp:100,o2:100,injuries:{},mags:[4,1]},s)},o),me,a=>a+'s');")
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class ModelTests(unittest.TestCase):
+    def test_way_over_ground_bearing_and_height(self):
+        w = node("return ['0,.1,0','0,0,.1','0,-.1,0'].map(s=>{const d=s.split(',').map(Number);return sqWay([600,0,0],[600+d[0],d[1],d[2]])}).concat([sqWay([600,0,0],[600.012,0,0])])")
+        self.assertEqual([round(x["b"]) for x in w[:3]], [90, 0, 270])         # east, north, west
+        self.assertEqual([round(x["m"]) for x in w], [100, 100, 100, 0])
+        self.assertEqual(round(w[3]["up"]), 12)
+
+    def test_no_way_without_your_place_or_on_another_body(self):
+        self.assertEqual(node("const o={x:600,y:0,z:.1,body:'Nyx I'};return [sqTo(null,o),sqTo({x:600,y:0,z:0,body:'Nyx I',age:61},o),sqTo({x:600,y:0,z:0,body:'Daymar',age:1},o),"
+                              "sqTo({x:600,y:0,z:0,body:'Nyx I',age:1},{x:null,body:null})]"), [None] * 4)
+
+    def test_rows(self):
+        r = node(ME + MAN + "const L=[man({}),man({},{hp:28}),man({},{st:'down',hp:0}),man({},{injuries:{rl:'min',t:'sev'}}),man({},null),man({link:'stale',age:24}),man({shard:'other'}),"
+                 "man({body:'Daymar'}),man({x:600.005}),man({},{hp:null,o2:null,mags:null}),man({link:'lost',age:90},{hp:10})];return L.map(m=>[m.note,m.bad,m.dn,m.way&&Math.round(m.way.m)])")
+        self.assertEqual(r, [["", False, False, 50], ["", True, False, 50], ["", False, True, 50], ["TORSO SEVERE", True, False, 50], ["POSITION ONLY", False, False, 50],
+                             ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["DAYMAR", False, False, None], ["+5 m", False, False, 50],
+                             ["", False, False, 50], ["LAST 90s", False, False, 50]])
+
+    def test_who_needs_help_comes_first(self):
+        self.assertEqual(node("return sqSort([{n:1},{n:2,bad:true},{n:3,down:true,dn:true},{n:4,dead:true,dn:true},{n:5}]).map(m=>m.n)"), [3, 4, 2, 1, 5])
+
+    def test_the_line_on_main(self):
+        r = node("const k=(ref,kind,by,age,o)=>Object.assign({ref,kind,by,age,forYou:false,you:null},o),y={forYou:true},p=L=>{const x=sqLine(L);return x&&[x.k.ref,x.is]};return ["
+                 "p([]),p([k('a','loot',0,3),k('b','go',1,9,y)]),p([k('a','loot',0,7),k('b','go',1,9,y)]),p([k('b','go',1,2,{forYou:true,you:'yes'}),k('c','watch',2,40,y)]),"
+                 "p([k('d','enemy',2,12),k('e','weapon',3,20)]),p([k('d','loot',2,31)]),p([k('f','go',2,5)]),p([k('g','loot',null,5)])]")
+        self.assertEqual(r, [None, ["a", "own"], ["b", "order"], ["c", "order"], ["d", "find"], None, None, None])
+
+    def test_sounds_only_for_what_is_new_and_not_yours(self):
+        r = node("const S={},q=(...m)=>({on:true,marks:m}),o={ref:'1',kind:'go',by:1,forYou:true},f={ref:'2',kind:'loot',by:2},c=(...a)=>{const x=sqCue(S,...a);return x&&x.cue+x.key};return ["
+                 "c(q(o),0),c(q(o),1),c(q(o,f),2),c(q(o,f),7),c(q(o,f,{ref:'3',kind:'enemy',by:0}),8),c(q(o,f,{ref:'4',kind:'go',by:1,forYou:false}),9),"
+                 "c(q({ref:'5',kind:'watch',by:1,forYou:true},f),10),c(q({ref:'6',kind:'ammo',by:1},f),11),c(null,12),c(q(o),13)]")
+        self.assertEqual(r, [None, None, "find2", None, None, None, "order5", "order5", None, None])
+
+    def test_the_squad_cues_play_once(self):
+        r = node("const S={},o=[];for(let k=0;k<60;k++){const c=sndStep(S,{mode:'all',crit:[],squad:k>4&&k<45?{cue:'order',key:'a'}:null},k/10);if(c)o.push([k,c])}"
+                 "return [o,sndStep({},{mode:'off',crit:[],squad:{cue:'find',key:'b'}},1),sndStep({},{mode:'all',pull:true,crit:[],squad:{cue:'find',key:'b'}},1)]", sc_slate_snd.SND_MODEL_JS)
+        self.assertEqual(r, [[[5, "order"]], None, "pull"])
+
+
+class PageTests(unittest.TestCase):
+    def test_every_kind_of_marker_and_code_letter_is_known(self):
+        kinds = re.search(r"SQ_KIND=\{(.*?)\};", Q.SQUAD_MODEL_JS).group(1)
+        self.assertEqual(set(re.findall(r"(\w+):\[", kinds)), set(sc_squad_marks.KINDS))
+        nato = re.search(r"SQ_NATO=\{(.*?)\};", Q.SQUAD_MODEL_JS).group(1)
+        letters = set(re.findall(r"(\w):'", nato))
+        self.assertEqual(letters, set(re.search(r"SQCH=\[\.\.\.'(\w+)'", Q.SQUAD_JS).group(1)))
+        self.assertTrue(all(set(sc_squad.new_code().replace("-", "")) <= letters for _ in range(50)))
+
+    def test_the_icons_exist(self):
+        have = set(re.findall(r'<symbol id="([\w-]+)"', sc_slate.slate_html() + sc_live_files.built()["/live/main.js"][1].replace('\\"', '"')))
+        used = set(re.findall(r"ic\('([\w-]+)'", Q.SQUAD_JS + N.SQUAD_NAV_JS)) | set(re.findall(r"\['([\w]-[\w-]+)','[A-Z]", Q.SQUAD_MODEL_JS))
+        self.assertEqual(used - have, set())
+
+    def test_the_model_carries_the_squad_and_null_without_a_relay(self):
+        self.assertIn("squad: payload.squad || null", sc_slate.slate_html())
+
+    def test_the_ring_has_every_kind_once(self):
+        ring = re.search(r"SQ_RING=\[(.*?)\]", N.SQUAD_NAV_JS).group(1).replace("'", "").split(",")
+        self.assertEqual(sorted(ring), sorted(sc_squad_marks.KINDS))
+
+    def test_the_plan_has_what_nav_asks_for(self):
+        import sc_slate_plan
+        used = set(re.findall(r"\bP\.(\w+)", N.SQUAD_NAV_JS)) - {"S"}
+        api = re.search(r"const API=\{(.*?)\};", sc_slate_plan.PLAN_JS, re.S).group(1)
+        self.assertEqual({k for k in used if not re.search(rf"\b{k}\b", api)}, set())
+
+    def test_main_js_is_complete(self):
+        txt = sc_live_files.built()["/live/main.js"][1]
+        self.assertNotIn("/*__SQUAD__*/", txt)
+        if NODE:
+            r = subprocess.run([NODE, "--check", "-"], input=txt, capture_output=True, text=True, encoding="utf-8", timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr[:400])
+
+    def test_both_sounds_are_soft_and_short(self):
+        for cue in ("order", "find"):
+            s = sc_sound.tones(cue)
+            self.assertLess(len(s) / sc_sound.RATE, 1.2)
+            self.assertLess(max(map(abs, s)), 20000)
+            self.assertLess(abs(s[-1]), 400)
+
+
+if __name__ == "__main__":
+    unittest.main()
