@@ -234,6 +234,10 @@ class Page(unittest.TestCase):
             self.assertEqual(gl.count(part), 1, part)
         self.assertNotIn("exp(-y*9.)", gl)
 
+    def test_lettering(self):
+        """lettering is stored as a blurred field, the letters are its bright core"""
+        self.assertEqual(sc_csr_show_gl.SHOW_GL.count("m=clamp(m*.8,.3,.6)"), 1)
+
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""
         gl = sc_csr_show_gl.SHOW_GL
