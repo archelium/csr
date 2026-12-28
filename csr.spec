@@ -39,7 +39,7 @@ version_info = VSVersionInfo(
 )
 
 datas = []
-for f in ("HankenGrotesk-OFL.txt", "sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_rep_410.json", "sc_place_names.json", "sc_spots.json", "sc_ship_sizes.json", "sc_assets.json", "sc_sites.json.gz", "sc_site_plans.json.gz", "sc_figure_meshes.bin", "sc_components.json", "sc_sounds.bin", "sc_ships_game.json", "sc_cargo.json", "sc_gear_game.json", "sc_recipes.json", "sc_ores.json", "sc_specs.json"):
+for f in ("HankenGrotesk-OFL.txt", "sc_ship_matrix.json", "sc_item_names.json", "sc_item_names_game.json", "sc_blueprints.json", "sc_missions.json", "sc_rep_410.json", "sc_place_names.json", "sc_spots.json", "sc_ship_sizes.json", "sc_show.json", "sc_assets.json", "sc_sites.json.gz", "sc_site_plans.json.gz", "sc_figure_meshes.bin", "sc_components.json", "sc_sounds.bin", "sc_ships_game.json", "sc_cargo.json", "sc_gear_game.json", "sc_recipes.json", "sc_ores.json", "sc_specs.json"):
     if os.path.isfile(f):
         datas.append((f, "."))
 
@@ -48,7 +48,7 @@ a = Analysis(
     pathex=[],
     binaries=[],
     datas=datas,
-    hiddenimports=["sc_names", "sc_csr_next", "sc_specs", "sc_csr_items", "sc_csr_loadouts", "sc_loadouts", "csr_tray", "sc_update", "sc_update_ui", "sc_telemetry", "sc_tlm_stats", "sc_qr", "sc_slate", "sc_slate_k2", "sc_slate_ships", "sc_slate_meshes", "sc_assets", "sc_slate_eject", "sc_livelog", "sc_plan", "sc_rep", "sc_poi_data", "sc_poi_pics", "sc_poi_made", "sc_sites", "sc_csr_site", "sc_ship_log", "sc_trades", "sc_hold", "sc_csr_data", "sc_csr_steel", "sc_csr_lean", "sc_font", "sc_csr_pages", "sc_csr_bp", "sc_sound", "winsound", "sc_screen", "sc_afk", "sc_slate_scene", "sc_slate_main", "sc_slate_steel", "sc_live_files", "sc_off", "sc_bodies", "sc_slate_off", "sc_slate_emblem", "sc_csr_placedata", "sc_csr_places", "sc_csr_hold", "sc_csr_trades", "sc_pay", "sc_csr_pay", "sc_slate_paid", "sc_slate_route", "sc_route", "sc_services", "sc_biomes", "sc_climate", "sc_csr_weather", "sc_owned", "sc_recipes", "sc_servers", "sc_deaths", "sc_myspots", "sc_csr_spots", "sc_slate_jobs", "sc_mining", "sc_slate_mine", "sc_csr_mine"],
+    hiddenimports=["sc_names", "sc_csr_next", "sc_specs", "sc_csr_items", "sc_csr_loadouts", "sc_show", "sc_csr_show", "sc_csr_show_gl", "sc_loadouts", "csr_tray", "sc_update", "sc_update_ui", "sc_telemetry", "sc_tlm_stats", "sc_qr", "sc_slate", "sc_slate_k2", "sc_slate_ships", "sc_slate_meshes", "sc_assets", "sc_slate_eject", "sc_livelog", "sc_plan", "sc_rep", "sc_poi_data", "sc_poi_pics", "sc_poi_made", "sc_sites", "sc_csr_site", "sc_ship_log", "sc_trades", "sc_hold", "sc_csr_data", "sc_csr_steel", "sc_csr_lean", "sc_font", "sc_csr_pages", "sc_csr_bp", "sc_sound", "winsound", "sc_screen", "sc_afk", "sc_slate_scene", "sc_slate_main", "sc_slate_steel", "sc_live_files", "sc_off", "sc_bodies", "sc_slate_off", "sc_slate_emblem", "sc_csr_placedata", "sc_csr_places", "sc_csr_hold", "sc_csr_trades", "sc_pay", "sc_csr_pay", "sc_slate_paid", "sc_slate_route", "sc_route", "sc_services", "sc_biomes", "sc_climate", "sc_csr_weather", "sc_owned", "sc_recipes", "sc_servers", "sc_deaths", "sc_myspots", "sc_csr_spots", "sc_slate_jobs", "sc_mining", "sc_slate_mine", "sc_csr_mine"],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
