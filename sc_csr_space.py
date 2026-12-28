@@ -23,7 +23,7 @@ function rocksOf(c){
 // the cells of a belt in view. C: middle of the view, reach: how far it sees, flat: how flat the belt lies in it
 function beltCells(k,z,C,reach,flat){
   const lv=Math.max(0,Math.min(16,Math.floor(Math.log2(z)*.55))), n=720*2**lv, wide=k*.05, rows=6*2**lv, d=wide*2/rows, away=Math.hypot(C[0],C[1])-k, far=reach/flat;
-  const r0=Math.max(0,Math.floor((away-far+wide)/d)), r1=Math.min(rows-1,Math.ceil((away+far+wide)/d)), a=Math.atan2(C[1],C[0]), h=z<3?Math.PI:Math.min(Math.PI,far/k*1.1);
+  const r0=Math.max(0,Math.floor((away-far+wide)/d)), r1=Math.min(rows-1,Math.ceil((away+far+wide)/d)), a=Math.atan2(C[1],C[0]), h=Math.hypot(C[0],C[1])<far?Math.PI:Math.min(Math.PI,far/k*1.6);         // with the star in view the belt can be on any side of it
   return r1<r0||far<Math.abs(away)-wide&&z>=3?null:{lv,n,wide,d,r0,r1,i0:Math.floor((a-h)/6.283185307*n),i1:Math.min(Math.floor((a-h)/6.283185307*n)+n-1,Math.ceil((a+h)/6.283185307*n))};
 }
 function drawBelt(g,w,h,z,k,c,V,S,C,pr,tilt){

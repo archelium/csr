@@ -359,10 +359,14 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
             "km": None if leg["km"] is None else round(leg["km"], 1), "gm": None if leg["gm"] is None else round(leg["gm"], 6),
             "via": leg["via"] and sc_csr_data.plain(leg["via"]), "fuel": None if fuel is None else round(fuel, 1),
             "s": None if leg["s"] is None else round(leg["s"]), "at": round(total), **(box or {"un": [], "lo": [], "on": None}),
-            "tasks": _tasks(s), "waits": waits.get(i, []), "before": [ids[j] for j in sorted(before[i])],
+            "tasks": _tasks(s), "later": 0, "waits": waits.get(i, []), "before": [ids[j] for j in sorted(before[i])],
             "own": any(t["role"] == "own" for t in s["tasks"]), "mis": len({t["mission"] for t in s["tasks"] if t["mission"]}),
             "mids": list(dict.fromkeys(t["mission"] for t in s["tasks"] if t["mission"])), "set": [t["mission"] for t in s["tasks"] if t["mission"] in by_hand], "titles": list(dict.fromkeys(t["title"] for t in s["tasks"] if t["title"]))})
         was = p
+    for m in missions:                                  # said at the mission's last stop
+        last = next((s for s in reversed(out["stops"]) if m["id"] in s["mids"]), None)
+        if last:
+            last["later"] += m.get("later") or 0
     head = route[order[0]]["place"]
     out.update(body=head["body"], sys=head["sys"], s=round(total), ship=ways.drive["ship"], fuel=None if gas is None else round(gas, 1),
                route=len({t["mission"] for s in route for t in s["tasks"] if t["mission"]}))

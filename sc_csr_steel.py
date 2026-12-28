@@ -8,8 +8,8 @@ amber next, red lost. The logo's cyan is used nowhere else."""
 import sc_assets
 
 STEEL_CSS = r"""
-/* ==== Steel: tokens. The Overview keeps them, sc_csr_lean.py changes them for all other pages ==== */
-:root,.s-ov{
+/* ==== Steel: tokens. sc_csr_lean.py changes many of them, it is loaded last ==== */
+:root{
   --font-display:"Hanken Grotesk",Bahnschrift,Arial,sans-serif;--font-mono:var(--font-display);
   --w-title:500;--w-strong:500;--w-text:400;
   --bg:#0b0d10;--side:#0e1013;--tx:#e6ebf0;--lb:#98a2ad;--dm:#7d8792;--ac:#c9d3de;--on:#1d0a02;--ln:#333a42;--tick:#6b7681;
@@ -39,7 +39,6 @@ STEEL_CSS = r"""
   --sidebg:linear-gradient(90deg,#13171b,#0f1216 82%,#0b0e11);--band:linear-gradient(180deg,#171b20,#0d1013);
   --top:radial-gradient(70rem 34rem at 55% -8rem,#20272e 0,#12161a 55%,transparent 100%);
   --sil:#5a656f;--g1:#f6f8fa;--g2:#a9b4c0;--g3:#76818d;--g4:#4d5762;--g5:#343b43;
-  --num1:#d3dce5;--num2:#8d99a6;--num3:#48525d;--side1:#262d34;--side2:#39424b;--side3:#0c0f12;
   /* what the pages not redrawn yet call the same things */
   --panel:#171b20;--panel2:#13171b;--bg2:#13171b;--line:#2b323a;--txt:var(--tx);--muted:var(--lb);--dim:var(--dm);
   --cyan:var(--accent-text);--amber:var(--warn);--green:var(--ok);--red:var(--bad);--purple:#a9b4c0;--orange:#a9b4c0;
@@ -48,7 +47,7 @@ STEEL_CSS = r"""
   --menu-bg:#1a1f24;--arc1:var(--accent-hi);--arc2:var(--accent-lo);--menu-shadow:0 0 0 1px var(--cut),0 1.4rem 3rem rgba(0,0,0,.75);--hover-tint:rgba(214,228,242,.07);--soft:rgba(214,228,242,.05);
   --topbar-bg:#171b20;--scan:transparent;--r-lg:.42rem;--r-md:.42rem;--r-sm:.32rem;--sel-chev:96a0ab;
 }
-:root[data-theme="light"],:root[data-theme="light"] .s-ov{
+:root[data-theme="light"]{
   --bg:#d3d9df;--side:#dfe4e9;--tx:#12171c;--lb:#4b5661;--dm:#5b6671;--ac:#2f3842;--ln:#aab4be;--tick:#8b97a3;
   --accent-dim:rgba(185,98,47,.18);--accent-text:var(--accent-lo);
   --ok:#0f7a41;--warn:#925800;--bad:#b3202f;
@@ -72,7 +71,6 @@ STEEL_CSS = r"""
   --sidebg:linear-gradient(90deg,#e9edf0,#dfe4e9 82%,#d3dae0);--band:linear-gradient(180deg,#dde2e7,#c9d0d7);
   --top:radial-gradient(70rem 34rem at 55% -8rem,#f3f5f7 0,#dfe4e8 55%,transparent 100%);
   --sil:#8794a0;--g1:#262e36;--g2:#5b6773;--g3:#8391a0;--g4:#a7b2bd;--g5:#c0c9d1;
-  --num1:#b8c2cc;--num2:#93a0ad;--num3:#6d7a87;--side1:#8d99a5;--side2:#7b8793;--side3:#a9b3bd;
   --panel:#f4f6f8;--panel2:#e9edf0;--bg2:#e4e8ec;--line:#c0c9d1;--purple:#5b6773;--orange:#5b6773;
   --track:#c0c9d1;--track-line:#b4bdc6;--tile:#e9edf0;--grid:#cdd4db;--hover-line:#8391a0;--heat-rgb:47,56,66;
   --glass:#eff2f4;--glass-line:#c0c9d1;--tint-amber:rgba(146,88,0,.12);
@@ -147,13 +145,13 @@ b,strong,h1,h2,h3,th{font-weight:var(--w-strong)}
 .s-head{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;min-height:2.4rem}.s-head h1{font-size:1.9rem;line-height:1.1;white-space:nowrap}
 .s-head .rt{display:flex;gap:1rem;align-items:center;color:var(--lb);font-size:.88rem;min-width:0;text-align:right}
 .s-hd h2,.s-page h2{font-size:1.05rem;line-height:1.2;font-weight:var(--w-strong);margin:0}
-.s-key{color:var(--accent-text)}.s-m{color:var(--lb)}.s-r{text-align:right}.s-n{font-variant-numeric:tabular-nums}.s-ok{color:var(--ok)}.s-bad{color:var(--bad)}.s-page b,.s-ov b{font-weight:var(--w-strong)}.s-cutoff{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.s-page a,.s-ov a{color:inherit;text-decoration:none}.s-page a.s-m,.s-ov a.s-m{color:var(--lb)}.s-page a.s-m:hover,.s-ov a.s-m:hover{color:var(--tx)}
+.s-key{color:var(--accent-text)}.s-m{color:var(--lb)}.s-r{text-align:right}.s-n{font-variant-numeric:tabular-nums}.s-ok{color:var(--ok)}.s-bad{color:var(--bad)}.s-page b{font-weight:var(--w-strong)}.s-cutoff{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.s-page a{color:inherit;text-decoration:none}.s-page a.s-m{color:var(--lb)}.s-page a.s-m:hover{color:var(--tx)}
 .s-btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;height:2.35rem;padding:0 1.1rem;border-radius:.32rem;background:var(--btn);box-shadow:var(--btns);
   font-weight:var(--w-strong);font-size:.94rem;white-space:nowrap;cursor:pointer;color:var(--tx);flex:none}
 .s-btn:hover{background:var(--btnh)}.s-btn:focus-visible{outline:2px solid var(--tx);outline-offset:2px}.s-btn.p{background:var(--go);box-shadow:var(--gos);color:var(--on)}.s-btn.p:hover{background:var(--goh)}
 .s-btn.s{height:1.9rem;padding:0 .75rem;font-size:.86rem}.s-btn[disabled]{opacity:.45;cursor:default}
-.s-page a.s-btn.p,.s-ov a.s-btn.p{color:var(--on)}
+.s-page a.s-btn.p{color:var(--on)}
 .s-seg{display:flex;gap:2px;padding:3px;border-radius:.45rem;background:var(--wellbg);box-shadow:var(--well);flex:none}
 .s-seg>*{all:unset;box-sizing:border-box;height:2rem;padding:0 1.05rem;display:flex;align-items:center;border-radius:.3rem;color:var(--lb);cursor:pointer;white-space:nowrap;font-size:.94rem}
 .s-seg>select{padding-right:1.9rem;background:var(--chev) no-repeat right .7rem center;text-overflow:ellipsis;max-width:11rem}
@@ -305,12 +303,6 @@ FRAME_HTML = DEFS + r"""
 
 # Menu, scope switch, pictures and drawn parts. Uses $, esc, fmt and the scope functions of the page.
 STEEL_JS = r"""
-// ---- sizes: the Overview grows with the window, --z is its size over the rem of the other pages
-function lookSize(){
-  const u=Math.min(innerWidth/90,innerHeight/57.4), rem=parseFloat(getComputedStyle(document.documentElement).fontSize);
-  document.documentElement.style.setProperty('--z',innerWidth<=900||!CSS.supports('zoom','1.2')?1:(Math.min(25.6,Math.max(13.6,u))/rem).toFixed(4));
-}
-lookSize(); addEventListener('resize',lookSize);
 // the hours are measured, so they are drawn again once the typeface is there
 document.fonts.load('700 20px "Hanken Grotesk"','0').then(f=>{ if(f.length&&section==='overview') redraw(); }).catch(()=>{});
 
@@ -372,7 +364,7 @@ function picOk(img){ img.parentNode.classList.add('ok'); }
 // what to draw: kind ship, item or place, key the class or the place's name, o.sil the silhouette, o.s 480 or 1600, o.now: load at once
 function picHtml(kind,key,o={}){
   const sil=SIL[o.sil]||SIL[kind]||SIL.item;
-  return `<span class="s-pic ${kind==='place'?'photo':''} ${o.cls||''}" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="${sil}"/></svg>`+
+  return `<span class="s-pic ${kind==='place'?'photo':kind==='ship'?'paint':''} ${o.cls||''}" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="${sil}"/></svg>`+
     (key&&!PIC_OFF?`<img src="${picSrc(kind,key,o.s)}" alt="" ${o.now?'':'loading="lazy"'} decoding="async" onload="picOk(this)" onerror="this.remove()">`:'')+`</span>`;
 }
 function slotHtml(kind,key,o={}){ return `<span class="s-slot ${o.c||''}" style="${o.st||''}">${picHtml(kind,key,o)}${o.in||''}</span>`; }

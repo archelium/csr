@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-three 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty-four 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -142,10 +142,19 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Fixed
+- **Places:** Asteroid belts missing on one side at medium zoom.
+
+## [2.0.0-beta.34] — 2026-12-28
+
 ### Improved
+- **Overview:** Redesigned start page with the three most flown ships, hours per patch, standing and the next blueprint.
+- **Ships:** Factory paint for all ship images.
+- **Mission Plan:** Marks missions with an undisclosed next location.
 - **Mission Plan:** Accepted missions are removed when the game is closed.
 - **Places:** Redesigned space maps with star, planet surfaces and asteroid belts. Stations have their own filter.
 - **Catalog:** Improved table layout in smaller windows.
+- **Loadouts:** Clearer slot names and a unit for every value.
 
 ### Fixed
 - Outdated item pictures after an update.

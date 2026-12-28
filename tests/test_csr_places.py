@@ -243,6 +243,16 @@ class Store(unittest.TestCase):
         for n in ("Glaciem Ring", "Keeger Belt"):
             self.assertIn(n, sc_csr_space.SPACE_JS)
 
+    @unittest.skipUnless(shutil.which("node"), "node")
+    def test_a_belt_is_whole_while_the_star_is_in_view(self):
+        js = sc_csr_space.SPACE_JS + """
+const span=(z,C)=>{ const S=286*z, q=beltCells(.3125,z,C,Math.hypot(890,580)/2/S,.88); return q&&[(q.i1-q.i0+1)/q.n,(q.i1-q.i0+1)*(q.r1-q.r0+1)]; };
+console.log(JSON.stringify([1,2.8,3,3.2,5].map(z=>span(z,[0,0,0])).concat([span(8,[-.2,-.24,0]),span(60,[-.2,-.24,0])])));"""
+        out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual([o[0] for o in out[:5]], [1, 1, 1, 1, 1])
+        self.assertTrue(all(o[1] < 60000 for o in out), out)
+        self.assertLess(out[6][0], .2)
+
     def test_no_missions_from_the_log_of_the_last_game(self):
         with open(os.path.join(self.dir.name, "Game.log"), "w", encoding="utf-8") as fh:
             fh.write(self.TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted:  Haul: " [1] to queue. New queue size: 1, MissionId: [{MID % 1}], ObjectiveId: [] [T]\n')

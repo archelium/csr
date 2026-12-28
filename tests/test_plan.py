@@ -129,6 +129,22 @@ class Missions(unittest.TestCase):
         self.assertEqual(P.mission_stops(got)[1],
                          [{"mission": c, "title": "Third Job", "text": "Neutralize Target", "why": "none"}])
 
+    def test_places_still_to_come(self):
+        a, b, c = (MID % i for i in (1, 2, 3))
+        self.mark(a, "aa01", at(10, 0), cls="CB_MG_G_Eckhart_Locate_Locked-KillHVT_H")
+        self.note("Contract Accepted:  Ferret Out", a)
+        self.note("New Objective: Go to Campsite", a, "aa01")
+        self.mark(b, "bb01", at(20, 0), cls="CB_MG_R_Eckhart_LocateMultiChain-KillHVT_Multi_M")
+        self.note("Contract Accepted:  Clear the Board", b)
+        self.note("New Objective: Ping Located at Red Camp", b, "bb01")
+        self.note("Contract Accepted:  Plain", c)
+        got = self.open()
+        self.assertEqual([m["later"] for m in got], [1, 1, 0])
+        self.assertEqual(got[1]["objectives"][0]["place"]["xyz"], at(20, 0))        # the marker, not the name
+        self.mark(a, "aa02", at(0, 10), cls="CB_MG_G_Eckhart_Locate_Locked-KillHVT_H")
+        self.note("New Objective: Go to Blue Camp", a, "aa02")
+        self.assertEqual(self.open()[0]["later"], 0)
+
     def test_untracked_contract_uses_its_markers(self):
         a = MID % 1
         self.mark(a, "dropoff_77_0", at(0, 10))
