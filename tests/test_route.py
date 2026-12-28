@@ -149,10 +149,13 @@ class Page(unittest.TestCase):
         self.assertEqual((v["over"], [b[0] for b in v["bar"]]), (0, [6, 5, 3, 2]))
         self.assertIsNone(self.js("holdView({scu:0,cap:64,load:[]},3)"))
         stop = {"name": "Levski", "marker": "Levski", "system": "nyx", "gm": 17.8, "s": 355, "fuel": 1, "un": [], "lo": [], "near": False}
-        got = self.js("routeList(9,X)", {"live": True, "route": {"plan": True, "stops": [dict(stop, hold=h)] + [stop] * 7}})
+        got = self.js("routeList(9,{...X,room:310})", {"live": True, "route": {"plan": True, "stops": [dict(stop, hold=h)] + [stop] * 7}})
         for t in ("HOLD AFTER LEVSKI", "227", "64 or 576 SCU", "+2 more", "Aluminum", "To the End"):
             self.assertIn(t, got)
-        self.assertEqual(got.count('data-a="jsel'), 3)                                      # the list gives way to the hold
+        self.assertEqual(got.count('data-a="jsel'), 2)                                      # the list gives way to the hold
+        fit = lambda room, most=7: self.js(f"routeFit({json.dumps(h)},{room},{most})")
+        self.assertEqual((fit(2000), fit(400), fit(280), fit(240)), ([7, 3], [6, 3], [2, 3], [2, 2]))
+        self.assertEqual(self.js("routeFit(null,300,7)"), [7, 3])
 
 
 if __name__ == "__main__":

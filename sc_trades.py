@@ -185,6 +185,17 @@ def clean_marks(d):
             for a, v in (d if isinstance(d, dict) else {}).items() if isinstance(a, str) and isinstance(v, dict)}
 
 
+def change_marks(marks, account, ids, mark):
+    """The marks with `mark` on every id, or without them when it is empty. None for a bad request."""
+    if not isinstance(account, str) or not account or mark not in (*MARK_KINDS, "") or not isinstance(ids, list) or not ids \
+            or not all(isinstance(i, str) and 0 < len(i) < 80 for i in ids):
+        return None
+    out = clean_marks(marks)
+    mine = {k: v for k, v in out.get(account, {}).items() if k not in ids}
+    out[account] = {**mine, **({i: mark for i in ids} if mark else {})}
+    return out
+
+
 def merge_marks(base, incoming):
     """A backup's marks added to the ones here. What is set here stays."""
     out = clean_marks(base)

@@ -10,6 +10,7 @@ import math
 import os
 import re
 from collections import Counter, defaultdict
+from datetime import timedelta
 
 import sc_plan
 import sc_rep
@@ -107,8 +108,8 @@ def owned_keys(core, sessions):
     return {k for k in (core.blueprint_info(n)[3] for n in names) if k}
 
 
-def plan(core, sessions, own=None):
-    """Rep and the way to every missing blueprint for one account:
+def plan(core, sessions, own=None, marks=()):
+    """Rep and the way to every missing blueprint for one account, marks are the ones marked as owned by hand:
     {"rep": {faction: {have, source, counted, proven, entry, now, next, need, gap, done, runs, from}},
      "path": {blueprint key: [mission row, rep gap, faction, runs for it, still missing,
      pool size, runs in all, about]},
@@ -154,7 +155,7 @@ def plan(core, sessions, own=None):
             rep[fac]["proven"] = {k: rep[fac]["proven"][k] for k in ("rep", "standing", "reason")}
     path = {}
     if core.BPS.ok:
-        have = owned_keys(core, sessions)
+        have = owned_keys(core, sessions) | set(marks or ())
         for k, p in sc_plan.blueprint_paths(None, core.BPS.rows, rows, facs, counted, own, have).items():
             path[k] = [p["row"], p["gap"], p["faction"], p["rep_runs"], p["missing"], p["pool"], p["runs"]]
     return {"rep": rep, "path": path, "counted": [matched, sum(now.values()) + sum(before.values())]}
@@ -167,6 +168,29 @@ def shared(core):
     return {"stand": sc_plan.standings(core.BPS.rows if core.BPS.ok else [], core.MIS.rows, core.MIS.factions)}
 
 
+SHARD_RE = re.compile(r"^[a-z]+_([a-z]+\d+)[a-z]?_\d+_(\d+)$")
+
+
+def servers(core, sessions, idx):
+    """How the servers you were on ran, from the recordings, newest first:
+    [[start, patch, region, shard number, seconds, average FPS, lowest, slow %, ping, highest ping, your FPS,
+    graphics %, processor %, [FPS over time]]]. None without a recording that has it."""
+    if not idx:
+        return None
+    matched, _ = sc_tlm_stats.match(sessions, idx)
+    out = []
+    for s in sessions:
+        for e in matched.get(id(s)) or ():
+            start = sc_tlm_stats._parse_iso(e.get("started"))
+            for r in e.get("servers") or () if start else ():
+                m = SHARD_RE.match(r[0])
+                if m:
+                    out.append([(start + timedelta(seconds=r[1])).isoformat(timespec="seconds"), s.get("patch"),
+                                core.REGION_NAMES.get(m.group(1), m.group(1).upper()), m.group(2)] + r[2:])
+    out.sort(key=lambda r: r[0], reverse=True)
+    return out or None
+
+
 def account(core, sessions, channel, handle):
     """The "csr" block of one account."""
     try:
@@ -175,9 +199,10 @@ def account(core, sessions, channel, handle):
         idx = None
     play = sc_plan.playtime(sessions)
     own = sc_plan.own_rep(core.load_config(), rep_key(channel, handle))
-    return {"ships": ships(core, sessions, idx), "plan": plan(core, sessions, own),
+    return {"ships": ships(core, sessions, idx), "plan": plan(core, sessions, own, core.load_prefs()["owned"].get(rep_key(channel, handle))),
             "days": play["rows"] if play["by"] == "day" else None,
-            "trades": trades(core, sessions), "key": rep_key(channel, handle)}
+            "trades": trades(core, sessions), "key": rep_key(channel, handle),
+            "servers": servers(core, sessions, idx)}
 
 
 def trades(core, sessions):

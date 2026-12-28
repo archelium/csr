@@ -43,7 +43,15 @@ function holdView(h, rows) {
   const cutTo = L.length > rows ? L.slice(L.length - rows + 1) : L;
   return {over, next, bar: by.filter(b => b[1] > 0).map(b => [b[0], b[1] / full * 100]), overPc: over / full * 100, rows: cutTo, more: L.length - cutTo.length};
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {routeRows, routeTasks, holdView});
+/* rows for the list and for the hold under it, [list, hold], in `room` px: the hold keeps its place, the list gives way, then the
+   hold's own rows. The numbers are the heights of the parts in ROUTE_CSS. most: rows the list may have at all */
+function routeFit(h, room, most) {
+  for (let k = 3; ; k--) {
+    const v = holdView(h, k), n = Math.floor((room - 50 - (v ? 80 + 27 * (v.rows.length + (v.more ? 1 : 0)) : 0)) / 29);
+    if (n >= 2 || !v || k < 3) return [Math.max(2, Math.min(most, n)), k];
+  }
+}
+if (typeof module !== 'undefined') Object.assign(module.exports, {routeRows, routeTasks, holdView, routeFit});
 """
 
 ROUTE_JS = r"""
@@ -56,11 +64,11 @@ function route3(ic,x){const r=routeOf();if(!r)return'';const s=r.stops[0],p=x.sp
  return`<h3><em>${ic('x-pin')}NEXT STOP${r.stops.length>1?`<button class="pn rs" tabindex="-1">${r.stops.length} LEFT</button>`:''}</em>${w?`<span>${s.s?ic('x-clock'):''}${w}</span>`:''}</h3><div class="ti">${x.esc(s.name)}</div>`+
   (L.length?L.map(([w,n,g])=>`<div class="ob rs"><i>${w}</i><b>${w?n==null?'—':n:''}</b><span>${w?'SCU ':''}${x.esc(g)}</span></div>`).join(''):`<div class="ob rs"><span>${x.esc(s.title||s.area||s.type||'')}</span></div>`)}
 /* the list beside the ship, for a plan with more than one stop */
-function routeList(n,x){const r=routeOf();if(!r||!r.plan||r.stops.length<2)return'';const sum=k=>r.stops.reduce((a,s)=>a+(s[k]||0),0),pc=v=>v==null?'—':v<1?'<1 %':Math.round(v)+' %',hv=holdView(r.stops[0].hold,3);
- return`<p class="rr hd"><span></span><span>ROUTE</span><b>TIME</b><b>FUEL</b></p>`+routeRows(r.stops,hv?Math.max(3,n-2-hv.rows.length-(hv.more?1:0)):n-2,x.fuel).map(q=>q.h?`<p class="rz"><span>${q.h}</span></p>`:q.more?`<p class="rr"><span></span><span>+${q.more} more</span></p>`:
+function routeList(n,x){const r=routeOf();if(!r||!r.plan||r.stops.length<2)return'';const sum=k=>r.stops.reduce((a,s)=>a+(s[k]||0),0),pc=v=>v==null?'—':v<1?'<1 %':Math.round(v)+' %',[most,held]=routeFit(r.stops[0].hold,x.room==null?9999:x.room,n-2);
+ return`<p class="rr hd"><span></span><span>ROUTE</span><b>TIME</b><b>FUEL</b></p>`+routeRows(r.stops,most,x.fuel).map(q=>q.h?`<p class="rz"><span>${q.h}</span></p>`:q.more?`<p class="rr"><span></span><span>+${q.more} more</span></p>`:
   `<p class="t rr ${q.nx?'nx':''}" data-a="${x.spot(q.s)?'to':'jsel'}:${encodeURIComponent(q.s.marker)}"><i>${q.k}</i><span>${x.esc(x.shortN(q.s.name).replace(/^([A-Z]{3}-L\d .+) Station$/,'$1'))}</span><b>${q.s.s==null?'—':x.mmss(q.s.s)}</b><b class="${q.no?'r':''}">${q.s.gm==null?'':q.no?'NO':pc(q.s.fuel)}</b></p>`).join('')+
-  `<p class="rr end"><span></span><span>To the End</span><b>${x.mmss(sum('s'))}</b><b>${r.stops.some(s=>s.fuel!=null)?pc(sum('fuel')):''}</b></p>`+routeHold(r.stops[0],x)}
-function routeHold(s,x){const h=s.hold,v=holdView(h,3);if(!v)return'';const f=n=>n.toLocaleString('en-US');
+  `<p class="rr end"><span></span><span>To the End</span><b>${x.mmss(sum('s'))}</b><b>${r.stops.some(s=>s.fuel!=null)?pc(sum('fuel')):''}</b></p>`+routeHold(r.stops[0],x,held)}
+function routeHold(s,x,k){const h=s.hold,v=holdView(h,k);if(!v)return'';const f=n=>n.toLocaleString('en-US');
  return`<div class="rh"><div class="h"><span>HOLD AFTER ${x.esc(x.shortN(s.name).toUpperCase())}</span><span><b class="${v.over?'a':''}">${h.guess?'~':''}${f(h.scu)}</b> <em class="${h.sure||h.cap==null?'':'a'}">${h.cap==null?'SCU':`/ ${!h.sure&&h.caps.length>1?h.caps.map(f).join(' or '):f(h.cap)} SCU`}</em></span></div>`+
   `<div class="rhb">${v.bar.map(([k,w])=>`<u class="${k===v.next?'x':''}" style="width:calc(${w.toFixed(1)}% - 2px)">${w>5?k:''}</u>`).join('')}${v.over?`<u class="o" style="width:${v.overPc.toFixed(1)}%"></u>`:''}</div>`+
   (v.more?`<div class="o"><span></span><span class="d">+${v.more} more</span></div>`:'')+v.rows.map(r=>`<div class="o"><i class="${r.k===v.next?'x':''}">${r.k}</i><span>${x.esc(r.g)}<em>${[r.where,r.on?'On Board':''].filter(Boolean).join(', ')}</em></span><b>${f(r.q)}</b></div>`).join('')+`</div>`}

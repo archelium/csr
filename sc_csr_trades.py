@@ -17,7 +17,12 @@ TRADES_JS = r"""
 // ==== economy, trades ====
 const TR={own:false,found:false};
 const trKey=()=>csrOf().key||'', trMarks=()=>prefGet('trades','csr_trades')[trKey()]||{};
-function trMark(id,m){ const all={...prefGet('trades','csr_trades')}, mine={...(all[trKey()]||{})}; m?mine[id]=m:delete mine[id]; all[trKey()]=mine; prefSet('trades','csr_trades',all); }
+// shown at once, saved one change at a time so a page left open can't write over newer marks
+function trMark(ids,m){
+  const all={...prefGet('trades','csr_trades')}, mine={...(all[trKey()]||{})}; ids.forEach(id=>m?mine[id]=m:delete mine[id]); all[trKey()]=mine;
+  if(!PREFS) return void prefSet('trades','csr_trades',all); PREFS.trades=all;
+  fetch('/api/trades',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:trKey(),ids,mark:m})}).then(r=>r.json()).then(r=>{ if(r.ok){ PREFS.trades[trKey()]=r.marks; if(section==='economy') redraw(); } }).catch(()=>{});
+}
 const trPic=e=>p2Item(e.n,e.c), trQ=q=>`${fmt(q>=10?Math.round(q):q)} SCU`, trK=v=>Math.abs(v)>=1e6?`${(v/1e6).toFixed(1)}M`:Math.abs(v)>=1e4?`${fmt(Math.round(v/1000))}k`:fmt(Math.round(v)), trSign=v=>(v<0?'\u2212':'+')+fmt(Math.abs(v));
 const trMin=s=>s<5400?`${Math.max(1,Math.round(s/60))} min`:`${(s/3600).toFixed(1)} h`, trPlace=n=>esc((n||'Unknown Place').replace(/ Station$/,'')), trHour=(v,s)=>v*3600/Math.max(60,s);
 // the same goods in one line, most money first
@@ -40,7 +45,7 @@ function trBody(){
 }
 document.addEventListener('click',e=>{
   if(section!=='economy') return; const m=e.target.closest('[data-trmark]'), a=e.target.closest('[data-trall]');
-  if(m){ m.dataset.trid.split(' ').forEach(id=>trMark(id,m.dataset.trmark)); redraw(); }
+  if(m){ trMark(m.dataset.trid.split(' '),m.dataset.trmark); redraw(); }
   else if(a){ TR[a.dataset.trall]=!TR[a.dataset.trall]; redraw(); }
 });
 """

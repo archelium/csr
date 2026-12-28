@@ -202,7 +202,7 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
   Commander toggle) — the only builds that still logged combat client-side
 - **Missions** — outcomes, completion rate, mission types, contracts by name (4.5+), and cargo hauling: SCU delivered by commodity and destination. **Paid** shows what each contract paid, per run and per hour (needs telemetry)
 - **Economy** — **real aUEC spent**, top items bought, what you buy, and a trade log: profit per trade, goods not sold yet, goods bought for your own use
-- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; its own menu of pages: armour as sets (which one is a piece from complete), ship weapons as S1–S6 ladders, components as a type × size grid, every blueprint as a card, search and pins. Click any blueprint for the missions that drop it, the faction standing they need, and the reputation floor your completed contracts put you at
+- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; its own menu of pages: armour as sets (which one is a piece from complete), ship weapons as S1–S6 ladders, components as a type × size grid, every blueprint as a card, search and pins. Click any blueprint for the missions that drop it, the faction standing they need, and the reputation floor your completed contracts put you at. Mark the ones you got before your logs with **I Have It** or **Mark Owned**, or paste a list with **Import List**. Each one shows its recipe, and **To Gather** on What's Next adds up the materials of the ones you track, to tick off here or on Kestrel
 - **Activity** — playtime by month, where your hours go (starting up, loading screens,
   main menu, aboard a ship, on foot), weekday×hour heatmap, session-length mix, streaks
 - **Your Machine** — the rig you played on (CPU, GPU + VRAM, memory, driver, renderer,
@@ -228,7 +228,9 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
     reported as a rate per 10 hours played with a by-month trend
   - How your sessions **ended**, per patch
   - **Servers** — your main region, joins by region, distinct servers joined, and server
-    hops (a different server in the same session) per patch
+    hops (a different server in the same session) per patch. A page of its own shows how
+    each server ran while you were on it: FPS over time, slow share and ping, with
+    averages per region
   - **Home inventory** — how full your home inventory is (used SCU against its cap, by
     month), failed sorts, the largest inventory request against the 1 MB the game will
     send, operations dropped over that limit, and reward items announced

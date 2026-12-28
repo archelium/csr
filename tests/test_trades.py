@@ -156,6 +156,13 @@ class Marks(unittest.TestCase):
         self.assertEqual(T.merge_marks({"A": {"x": "use"}}, {"A": {"x": "lost", "y": "lost"}, "B": {"z": "use"}}),
                          {"A": {"x": "use", "y": "lost"}, "B": {"z": "use"}})
 
+    def test_one_change_at_a_time(self):
+        m = T.change_marks({"A": {"x": "use"}, "B": {"q": "use"}}, "A", ["y", "z"], "lost")
+        self.assertEqual(m, {"A": {"x": "use", "y": "lost", "z": "lost"}, "B": {"q": "use"}})
+        self.assertEqual(T.change_marks(m, "A", ["x", "y"], "")["A"], {"z": "lost"})
+        for bad in (("", ["x"], "use"), ("A", [], "use"), ("A", "x", "use"), ("A", ["x"], "gone"), ("A", [5], "use"), (None, ["x"], "use")):
+            self.assertIsNone(T.change_marks({}, *bad), bad)
+
     def test_they_ride_along_in_the_preferences(self):
         self.assertIn("trades", sc_stats.PREF_KEYS)
         self.assertEqual(sc_stats.merge_prefs({"trades": {"A": {"x": "use"}}}, {"trades": {"A": {"y": "lost"}}})["trades"], {"A": {"x": "use", "y": "lost"}})

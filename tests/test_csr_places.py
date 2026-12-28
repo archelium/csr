@@ -269,6 +269,21 @@ class Store(unittest.TestCase):
         with mock.patch.object(sc_slate, "SHOWS_ROUTE", False, create=True):
             self.assertFalse(self.now()["kestrel"])
 
+    def test_kestrel_has_one_route_the_last_one_handed_over(self):
+        with mock.patch.object(sc_stats, "csr_plan", self.now), mock.patch.object(sc_stats._BOOK, "route", {"rev": "1", "id": "a", "t": 1}), \
+                mock.patch.object(sc_stats._BOOK, "act", return_value={"ok": True}), mock.patch.object(sc_stats._BOOK, "page", return_value={}), \
+                mock.patch.object(sc_stats.sc_livelog, "get_state", return_value={"me": "Me"}):
+            self.assertTrue(sc_stats.plan_change({"do": "kestrel"})["ok"])
+            self.assertIsNone(sc_stats._BOOK.route)
+            self.assertTrue(D.load(sc_stats)["kestrel"])
+            self.assertTrue(sc_stats.spots_page("LIVE", "Me", {"do": "rename", "id": "a", "name": "b"})["ok"])
+            self.assertTrue(D.load(sc_stats)["kestrel"])
+            self.assertTrue(sc_stats.spots_page("LIVE", "Me", {"do": "route", "id": "a"})["ok"])
+            self.assertEqual(D.load(sc_stats)["kestrel"], {})
+            sc_stats._BOOK.route = {"rev": "2", "id": "a", "t": 1}
+            self.assertFalse(sc_stats.plan_change({"do": "nonsense"})["ok"])
+            self.assertTrue(sc_stats._BOOK.route)
+
     def test_how_much_the_ship_holds_is_asked_once(self):
         self.log["contracts"][0]["objectives"] = [{"id": "x", "text": "Deliver 0/70 SCU of Tin to Two", "state": "active"}]
         with mock.patch.object(D, "_ship", return_value="RSI_Galaxy"):

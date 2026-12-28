@@ -155,7 +155,7 @@ class IndexTests(unittest.TestCase):
         self.assertNotIn("rises", sc_stats._clean_entry(dict(e, rises=[["x", 2]])))
 
     def test_a_summary_has_the_new_key_only_with_the_wallet_on(self):
-        self.assertNotIn("rises", sc_tlm_stats._add_rises({"v": 4, "groups": ["flight"]}, "nowhere"))
+        self.assertNotIn("rises", sc_tlm_stats._catch_up({"v": 5, "groups": ["flight"]}, "nowhere"))
 
 
 class LiveTests(unittest.TestCase):

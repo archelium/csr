@@ -26,6 +26,7 @@ import sc_livelog
 import sc_plan
 import sc_poi_pics
 import sc_route
+import sc_services
 import sc_ship_log
 import sc_where
 
@@ -62,8 +63,11 @@ def places(cat, raw=None):
     at = {b: i for i, b in enumerate(bodies)}
     types, areas, regions, pics = {}, {"": 0}, {"": 0}, {}
     extra = [r[8:11] for rows in list(raw.PLACES.values()) + list(raw.SPACE.values()) for r in rows] if raw else []
-    rows, full = [], {}
+    rows, full, offers = [], {}, {}
     for i, p in enumerate(cat.rows):
+        got = sc_services.SERVICES.get(p["sys"], {}).get(p["body"] or "", {}).get(p["name"])
+        if got:
+            offers[i] = got
         name = sc_csr_data.plain(p["name"])
         if name != p["name"]:
             full[i] = p["name"]
@@ -74,7 +78,7 @@ def places(cat, raw=None):
                      {"own": 1, "similar": 2}.get(whose, 0), _index(pics, key) if whose == "similar" or key != p["name"] else -1])
     return {"s": [[k, v] for k, v in sc_plan.SYSTEMS.items()],
             "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
-            "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "turn": TURN}
+            "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN}
 
 
 _FILE = {}
@@ -502,6 +506,16 @@ def act(core, body, now):
 
 # ---- Kestrel -----------------------------------------------------------------------------
 _SENT = {}
+
+
+def take_off(core):
+    """Take the plan's or a place's route off Kestrel, another one was handed over."""
+    with _LOCK:
+        s = load(core)
+        if s["kestrel"]:
+            s["kestrel"] = {}
+            save(core, s)
+        _SENT.clear()
 
 
 def kestrel_shows():
