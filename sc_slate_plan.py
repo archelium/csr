@@ -1,0 +1,148 @@
+"""Kestrel's SITE map on NAV: the plan of the Nyx I site you are at, floor by floor, with you on it.
+
+The base are slices through the game's own models, pictures of kind "slice" (sc_sites.py says where each one lies). Only the marks
+on top are drawn. The PC says which site it is (log.server.site), /live/site has its data. It shows with a position and goes with it.
+
+K7PLAN for others (the squad): plan.floors and plan.north, planAt(x, y, z in km) -> {px, py, h, floor, inside} or null,
+planFloor() -> the floor on screen, null for the whole site, pick(client x, y), toScreen(px, py), and the empty layer <g id="planSquad">
+in plan metres, y down. A child with class k keeps its size. #plV fires "plan" when the site or the floor changes, detail null: no plan."""
+
+PLAN_CSS = r"""
+#navPlan{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:4px;background:#0d1013;touch-action:none}#navPlan[hidden],.plon .navmapp .mapwrap,.plon .navside>.lstop,.navside>.plnear[hidden],.plon .navmapp .ph .r{display:none!important}
+#navPlan #plV{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block}#plV .k{transform:scale(var(--k,1))}#plT{transition:opacity .25s}#plT.dim{opacity:.3}
+#plV text{font:600 15px var(--ff,Bahnschrift),"DIN Alternate",Arial,sans-serif;fill:#cdd5dd;text-anchor:middle;paint-order:stroke;stroke:#07090a;stroke-width:5px;stroke-linejoin:round}#plN text{fill:#a9b4be}#plN .bn{fill:#f6f8fa;font-size:17px}
+#plV .mt{fill:#ff4d5c}#plV .tt{fill:#190305;stroke:none;font-size:14px;font-weight:700}#plV .mk{fill:#ffb347}#plV .mm{fill:#6fa8ff}#plV .mg{fill:#b99cff}#plV .ma{fill:none;stroke:#7fc0ff;stroke-width:3}#plV .me{fill:#07090a;stroke:#f6f8fa;stroke-width:2.5}#plV .ms{fill:#ff4d5c22;stroke:#ff4d5c;stroke-width:3}
+#plV .ya{fill:#ffffff38}#plV .yo{fill:#0b0e11;stroke:#fff;stroke-width:2}#plV .yi{fill:#fff}#plV .hal{fill:none;stroke:#ffb347;stroke-width:.12}#plY.old .yo{stroke:#ffb347;stroke-dasharray:7 5}#plY.old .yi{opacity:.7}#plY.old .ya{opacity:.35}#plY.off{opacity:.45}
+#plK{position:absolute;left:10px;top:10px;display:grid;gap:7px}#plZ{position:absolute;right:10px;bottom:10px;display:flex;gap:7px}.pkey{border:0;border-radius:5px;min-width:56px;min-height:52px;padding:0 12px;font:600 17px var(--ff,Bahnschrift),"DIN Alternate",Arial,sans-serif;letter-spacing:.04em;color:var(--txt);background:var(--cap);box-shadow:var(--caps)}.pkey.on{background:var(--lit);color:#0b0d10}.pkey:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#navPlan #plC{position:absolute!important;right:12px!important;top:12px!important;left:auto!important;bottom:auto!important;width:44px!important;height:44px!important;flex:none!important}
+#plH{display:flex;align-items:baseline;gap:14px;padding:9px 4px;white-space:nowrap}#plH[hidden]{display:none}#plH b{font-size:27px;line-height:1;color:var(--hi)}#plH span{color:var(--dim);font-size:15px;overflow:hidden;text-overflow:ellipsis}#plH i{margin-left:auto;font-style:normal;font-size:15px;font-weight:600;color:var(--g)}#plH i.old{color:#ffb347}
+.plnear .nr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:52px;border-top:1px solid var(--line)}.plnear .nr svg{width:26px;height:26px;overflow:visible}.plnear .nr b{display:block;font-size:17px;font-weight:600;color:var(--hi);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plnear .nr small{font-size:14px;color:var(--dim)}.plnear .nr em{font-style:normal;font-size:26px;font-weight:700;color:var(--hi);white-space:nowrap}.plnear .nr em u{text-decoration:none;font-size:14px;font-weight:400;color:var(--dim);margin-left:3px}
+#app.phone #navPlan{flex:none;height:min(62vh,520px)}#app.portrait .navside>.plnear,#app.tall .navside>.plnear{grid-column:1/-1}#app.portrait .plnear .rows,#app.tall .plnear .rows,#app.wide .plnear .rows{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+#app.phone .pkey{min-width:48px;min-height:46px;padding:0 8px;font-size:15px}#app.phone .plnear .rows{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}#app.phone .plnear .nr{grid-template-columns:22px minmax(0,1fr) auto;gap:7px}#app.phone .plnear .nr svg{width:20px;height:20px}#app.phone .plnear .nr b{font-size:15px}#app.phone .plnear .nr em{font-size:20px}#app.phone .plnear .nr small{font-size:12px}
+"""
+
+PLAN_JS = "\n" + r"""
+/* ---------- SITE map ---------- */
+const K7PLAN=(()=>{
+const $=s=>document.querySelector(s), NS='http://www.w3.org/2000/svg', el=(n,a,h)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(h!=null)e.innerHTML=h;return e};
+const S={d:null,lib:null,B:[],floor:null,auto:true,follow:true,site:false,you:null,seen:null,cam:{x:0,y:0,w:300},want:null,hold:0};
+const cv=document.createElement('canvas').getContext('2d'), P2=new Map(), inPath=(p,x,y)=>{if(!p)return false;let q=P2.get(p);if(!q)P2.set(p,q=new Path2D(p));return cv.isPointInPath(q,x,y,'evenodd')};
+/* a reading comes every two seconds. Old: the ring grows. Lost: the marker is gone and the plan with it */
+const STALE=8,LOST=60,FLOOR_UP=.5,FLOOR_KEEP=.7;
+/* planet km -> plan */
+function planAt(x,y,z){
+  const d=S.d;if(!d||!d.at||d.at.length<7)return null;const[ox,oy,oz,w,a,b,c]=d.at,v=[x*1e3-ox,y*1e3-oy,z*1e3-oz];
+  const t=[2*(-b*v[2]+c*v[1]),2*(-c*v[0]+a*v[2]),2*(-a*v[1]+b*v[0])],l=[v[0]+w*t[0]+(-b*t[2]+c*t[1]),v[1]+w*t[1]+(-c*t[0]+a*t[2]),v[2]+w*t[2]+(-a*t[1]+b*t[0])];
+  const r=d.p[2]*Math.PI/180,C=Math.cos(r),Q=Math.sin(r),X=C*(l[0]-d.p[3])-Q*(l[1]-d.p[4]),Y=Q*(l[0]-d.p[3])+C*(l[1]-d.p[4]);
+  if(Math.hypot(X,Y,l[2])>1500)return null;const w_=where(X,-Y,l[2]);return{px:X,py:-Y,h:l[2],...w_};
+}
+/* which building and floor. A floor counts from half a metre under it, so a stair changes it near its top. The floor you were on */
+/* stays until you are clearly past it. In a shaft between two floors: inside, no floor */
+function where(x,y,h){
+  let near=null;for(const b of S.B){const c=Math.cos(b.a),s=Math.sin(b.a),dx=(x-b.x)*10,dy=(y-b.y)*10,u=c*dx+s*dy,v=-s*dx+c*dy;if(u<b.box[0]-20||u>b.box[2]+20||v<b.box[1]-20||v>b.box[3]+20)continue;
+    if(!b.F.some(f=>inPath(f.f,u,v)))continue;const H=h-b.h;if(H<b.F[0].z-1.2||H>b.F[b.F.length-1].hi)continue;let k=null;b.F.forEach((f,i)=>{if(H>=f.z-FLOOR_UP-(S.floor&&S.floor.b===b&&S.floor.i===i?FLOOR_KEEP:0)&&H<=f.hi+.3)k=i});near={b,i:k};break}
+  return near?{inside:true,floor:near.i,b:near.b}:{inside:false,floor:null,b:null};
+}
+function load(d,lib){
+  S.d=d;S.lib=lib;Object.assign(S,{floor:null,auto:true,follow:true,site:false,you:null,seen:null,look:null,la:null,nk:0});S.B=d.h.filter(q=>lib.floors[q[0]]).map(q=>{const F=lib.floors[q[0]],n=[];F.forEach(f=>{let x=0,y=0;for(const m of f.f.matchAll(/([Ml])([^MlZz]*)z?/g)){const v=(m[2].match(/-?\d+/g)||[]).map(Number);if(m[1]==='M'){[x,y]=v;n.push([x,y])}else for(let i=0;i+1<v.length;i+=2){x+=v[i];y+=v[i+1];n.push([x,y])}}});
+    return{t:q[0],x:q[1],y:-q[2],h:q[3],a:-q[4]*Math.PI/180,F,box:n.reduce((b,p)=>[Math.min(b[0],p[0]),Math.min(b[1],p[1]),Math.max(b[2],p[0]),Math.max(b[3],p[1])],[1e9,1e9,-1e9,-1e9])}});
+  const v=$('#plV');v.innerHTML='<g id="plR"><g id="plT"></g><g id="plF"></g><g id="plN"></g><g id="plM"></g><g id="planSquad"></g><g id="plY"></g></g>';
+  paintSite();
+  $('#plY').innerHTML='<circle class="hal" r="0"/><g class="k"><path class="ya" d="M0 0L-40-74A84 84 0 0 1 40-74z"/><circle class="yo" r="16"/><circle class="yi" r="9"/></g>';
+  floors();marks();cam({x:0,y:0,w:Math.max(d.p[0],d.p[1]*asp())*1.02},true);
+}
+const asp=()=>{const v=$('#plV');return v.clientWidth/Math.max(1,v.clientHeight)};
+/* the floor on screen: {b, i} of a building, null for the whole site from above */
+function floors(){
+  const f=S.floor,g=$('#plF');$('#plT').classList.toggle('dim',!!f);if(!f){g.innerHTML='';$('#plN').innerHTML=S.d.b.map(q=>at(q[1],-q[2],`<text class="bn">${q[0]}</text>`)).join('')+S.d.l.map(q=>at(q[0],-q[1],`<text>Landing Pad</text>`)).join('');return}
+  const h=f.b.h+f.b.F[f.i].z;let s='';for(const b of S.B){let k=b===f.b?f.i:b.F.findIndex(q=>Math.abs(b.h+q.z-h)<1.6);if(k<0)continue;s+=img(b.t+'-'+k,b.F[k].p,b.x,b.y,b.a*180/Math.PI)}
+  g.innerHTML=s;$('#plN').innerHTML=S.d.n.filter(n=>Math.abs(n[3]-h-1.7)<1.9).map(n=>at(n[1],-n[2],`<text>${n[0]}</text>`)).join('');
+}
+/* the slices of the game's own models, one picture a tile and a floor, each where it stands. Only the marks on top are drawn */
+const img=(name,p,x,y,a)=>`<image href="${API.src(name)}" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}" transform="translate(${x} ${y}) rotate(${a})"/>`;
+function paintSite(){const T=S.lib.tiles;$('#plT').innerHTML=S.d.x.filter(q=>T[q[0]]).sort((a,b)=>T[b[0]][2]*T[b[0]][3]-T[a[0]][2]*T[a[0]][3]).map(q=>img(q[0],T[q[0]],q[1],-q[2],-q[4])).join('')}
+const at=(x,y,s,a='')=>`<g transform="translate(${x} ${y})" ${a}><g class="k">${s}</g></g>`;
+const onFloor=h=>{const f=S.floor;if(!f)return null;const z=f.b.h+f.b.F[f.i].z;return h>z-1.3&&h<z+3.2};
+const KIND={t:['Turret','M-13-10h26v20h-26z'],k:['Keycard Door','M-8-8h16v16h-16z'],m:['Terminal','M0-9L9 7H-9z'],g:['Safe','M0-10L10 0 0 10-10 0z'],a:['Ladder','M-6-9v18M6-9v18M-6-4h12M-6 3h12'],e:['Elevator','M-10-10h20v20h-20zM-5 -1L0-6 5-1M-5 2L0 7 5 2']};
+function marks(){
+  const d=S.d,fl=S.floor,o=[];for(const k of ['k','m','g','a','e'])for(const q of d[k])if(fl?onFloor(q[2]):k==='a'&&q[2]<4)o.push(at(q[0],-q[1],`<path class="m${k}" d="${KIND[k][1]}"/>`));
+  for(const q of d.t)if(!fl||onFloor(q[3]))o.push(at(q[1],-q[2],`<path class="mt" d="${KIND.t[1]}"/><text class="tt" y="5">S${q[0]}</text>`));
+  if(d.hostile)for(const q of d.s)if(!fl||onFloor(q[2]))o.push(at(q[0],-q[1],'<circle class="ms" r="9"/>'));
+  $('#plM').innerHTML=o.join('');
+}
+function cam(to,now){S.want=to;if(now){S.cam={...to};view()}}
+function view(){const v=$('#plV'),w=v.clientWidth,k=w/S.cam.w;$('#plR').setAttribute('transform',`translate(${w/2} ${v.clientHeight/2}) scale(${k}) translate(${-S.cam.x} ${-S.cam.y})`);v.style.setProperty('--k',1/k*(S.scale||1));S.k=k;if(!S.nk||Math.abs(k/S.nk-1)>.04)names()}
+/* names keep their size on screen. One that would lie on another is left out until there is room, short names go first */
+function names(){
+  const k=S.nk=S.k,on=[];[...document.querySelectorAll('#plN>g')].map(g=>{const m=g.getAttribute('transform').match(/-?[\d.]+/g);return{g,x:m[0]*k,y:m[1]*k,w:g.textContent.length*4.2+4}}).sort((a,b)=>a.w-b.w).forEach(n=>{const hit=on.some(o=>Math.abs(o.x-n.x)<o.w+n.w&&Math.abs(o.y-n.y)<20);n.g.style.display=hit?'none':'';if(!hit)on.push(n)});
+}
+function setFloor(f){const a=S.floor;if(a&&f&&a.b===f.b&&a.i===f.i||!a&&!f)return;S.floor=f;floors();marks();if(S.k)names()}
+/* a reading. Between two the marker glides, a jump of more than 60 m is a new spot */
+/* r.head: where you look, degrees from north. Missing: the last arrow stays while the position is fresh */
+function feed(r){
+  if(!r){return}const p=planAt(r.x,r.y,r.z);if(p&&r.noH)Object.assign(p,{inside:false,floor:null,b:null});if(!p){S.you=null;S.seen=null;return}
+  const y=S.you;S.seen=r.t;if(!y||Math.hypot(p.px-y.x,p.py-y.y)>60)S.you={x:p.px,y:p.py,h:p.h,fx:p.px,fy:p.py,tx:p.px,ty:p.py,t0:r.t,dt:.01,...p};else Object.assign(y,p,{fx:y.x,fy:y.y,tx:p.px,ty:p.py,t0:r.t,dt:Math.min(2.4,Math.max(.3,r.t-(y.last??r.t-2))),last:r.t,h:p.h});S.you.last=r.t;if(r.head!=null)S.look={h:r.head,t:r.t};
+  if(S.auto){if(p.inside&&p.floor!=null)setFloor({b:p.b,i:p.floor});else if(!p.inside||S.floor&&S.floor.b!==p.b)setFloor(null)}
+}
+function tick(now){
+  const y=S.you,age=S.seen==null?null:now-S.seen,g=$('#plY');if(!g||!S.d)return null;
+  if(y){const q=Math.min(1,(now-y.t0)/y.dt);y.x=y.fx+(y.tx-y.fx)*q;y.y=y.fy+(y.ty-y.fy)*q}
+  const lost=!y||age>LOST;g.style.display=lost?'none':'';if(!lost){g.setAttribute('transform',`translate(${y.x} ${y.y})`);g.classList.toggle('old',age>STALE);g.classList.toggle('off',!!S.floor&&!(y.inside&&y.b===S.floor.b&&(y.floor==null||y.floor===S.floor.i)));const L=S.look&&now-S.look.t<LOST&&S.d.north!=null?S.look.h-S.d.north+90:null,A=$('#plY .ya');A.style.display=L==null?'none':'';if(L!=null){S.la=S.la==null?L:S.la+(((L-S.la)%360+540)%360-180)*.15;A.setAttribute('transform',`rotate(${S.la})`)}$('#plY .hal').setAttribute('r',age>STALE?Math.min(20,(age-2)*2):0)}
+  if(y&&S.follow&&!lost){const near=S.B.some(b=>Math.hypot(y.x-b.x,y.y-b.y)<70),w=S.site?null:y.inside?46:near?130:300;if(w){const a=asp();cam({x:y.x,y:y.y,w:Math.max(w,w*a*.75)})}}
+  const W=S.want,c=S.cam;if(W){const q=.09;c.x+=(W.x-c.x)*q;c.y+=(W.y-c.y)*q;c.w*=Math.pow(W.w/c.w,q);view()}
+  return{age,lost,you:lost?null:y,near:lost?[]:nearest(y)};
+}
+/* one of each kind, the nearest on your floor, else on another one with how many floors up or down */
+function nearest(y){
+  const o=[],b=y.b;for(const k of ['k','m','g','a','e','t']){let r=null;for(const q of S.d[k]){const[X,Y,H]=k==='t'?[q[1],-q[2],q[3]]:[q[0],-q[1],q[2]],d=Math.hypot(X-y.x,Y-y.y);let up=0;if(b&&y.floor!=null&&k!=='t'){const F=b.F,i=F.reduce((n,f,j)=>H-b.h>=f.z-1.3?j:n,0);up=i-y.floor}const s=d+Math.abs(up)*40;if(!r||s<r.s)r={k,s,d,up,x:X,y:Y,n:KIND[k][0]+(k==='t'?` S${q[0]}`:''),a:Math.atan2(Y-y.y,X-y.x)*180/Math.PI}}if(r)o.push(r)}return o;
+}
+/* for others: every floor of every building, a building's own ones together and lowest first. Numbers count through this list */
+const all=()=>S.B.flatMap((b,n)=>b.F.map((f,i)=>({name:f.n,lo:b.h+f.z,hi:b.h+f.hi,building:n+1+' '+b.t,b,i}))), num=(b,i)=>b&&i!=null?all().findIndex(q=>q.b===b&&q.i===i):null;
+const plan={get floors(){return all().map(({b,i,...q})=>q)},get north(){return S.d&&S.d.north}};
+const planAtOut=(x,y,z)=>{const p=planAt(x,y,z);return p&&{px:p.px,py:p.py,h:p.h,inside:p.inside,floor:num(p.b,p.floor)}};
+/* a point on the screen -> plan, planet and floor, and back. Outside a building the height is the one of the nearest piece of ground */
+function pick(cx,cy){const v=$('#plV').getBoundingClientRect(),px=(cx-v.left-v.width/2)/S.k+S.cam.x,py=(cy-v.top-v.height/2)/S.k+S.cam.y,f=S.floor,on=f&&where(px,py,f.b.h+f.b.F[f.i].z+.2);
+  const b=on&&on.inside?on.b:null,i=b?on.floor:null,g=S.d.x.reduce((n,q)=>{const d=Math.hypot(q[1]-px,-q[2]-py);return d<n[0]?[d,q[3]]:n},[1e9,0])[1],h=b&&i!=null?b.h+b.F[i].z:g;return{px,py,h,floor:num(b,i),inside:!!b,...worldAt(px,py,h)}}
+function worldAt(px,py,h){const d=S.d,[ox,oy,oz,w,a,b,c]=d.at,r=-d.p[2]*Math.PI/180,C=Math.cos(r),Q=Math.sin(r),v=[C*px+Q*py+d.p[3],Q*px-C*py+d.p[4],h],t=[2*(b*v[2]-c*v[1]),2*(c*v[0]-a*v[2]),2*(a*v[1]-b*v[0])];
+  return{x:(ox+v[0]+w*t[0]+b*t[2]-c*t[1])/1e3,y:(oy+v[1]+w*t[1]+c*t[0]-a*t[2])/1e3,z:(oz+v[2]+w*t[2]+a*t[1]-b*t[0])/1e3}}
+const toScreen=(px,py)=>{const v=$('#plV').getBoundingClientRect();return{cx:(px-S.cam.x)*S.k+v.left+v.width/2,cy:(py-S.cam.y)*S.k+v.top+v.height/2}};
+const zoom=f=>{S.follow=false;const c=S.want||S.cam;cam({...c,w:Math.max(14,Math.min(2200,c.w/f))})};
+const pan=(dx,dy)=>{S.follow=false;S.cam.x-=dx/S.k;S.cam.y-=dy/S.k;S.want={...S.cam};view()};
+const API={src:n=>api(`/api/pic?kind=slice&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
+})();
+window.K7PLAN=K7PLAN;
+/* LP.at: the site the PC named. view: null follows (the plan shows when it can), else what you chose until you leave the site */
+const LP={at:null,d:null,req:0,view:null,on:false,ground:0,off:0,sig:'',nh:'',head:''};
+const PL_FL={Ground:['GROUND FLOOR','G'],Second:['SECOND FLOOR','2'],Third:['THIRD FLOOR','3'],Fourth:['FOURTH FLOOR','4'],Fifth:['FIFTH FLOOR','5'],Main:['MAIN FLOOR','1']},PL_B={command:'Command Building',logistics:'Logistics',generic:'Side Building',habitation:'Housing',storage:'Storage',maintenance:'Maintenance',guildhall:'Guild Hall',bridge:'Bridge'};
+const PL_DIR=['North','Northeast','East','Southeast','South','Southwest','West','Northwest'],PL_C={k:'#ffb347',m:'#6fa8ff',g:'#b99cff',a:'#7fc0ff',e:'#f6f8fa',t:'#ff4d5c'},plB=b=>PL_B[b.t.split('_')[0]]||'Building',plNow=()=>Date.now()/1000+LP.off;
+function planSay(){const v=$('#plV');if(v)v.dispatchEvent(new CustomEvent('plan',{bubbles:true,detail:LP.on?{name:LP.d.name,floor:K7PLAN.planFloor()}:null}))}
+/* every poll: which site, its data once, a new reading */
+function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,a=MODEL.live&&g&&V.site&&g.age<K7PLAN.LOST?V.site:null;
+ if(!a){LP.at=null;LP.view=null;return planShow()}
+ if(!LP.at||LP.at.i!==a.i){LP.at=a;LP.view=null;LP.d=null;LP.ground=0;const n=++LP.req;fetch(api('/live/site?i='+a.i+'&v='+(document.querySelector('meta[name=csr]')||{}).content),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{if(n!==LP.req)return;LP.d=d;planShow()}).catch(()=>{if(n===LP.req)setTimeout(()=>{if(n===LP.req)LP.at=null},5000)})}
+ if(LP.d&&g.t!==LP.ground){if(!LP.ground||!$('#plR'))K7PLAN.load(LP.d,{tiles:LP.d.tiles,floors:LP.d.floors});LP.ground=g.t;LP.off=g.t+g.age-Date.now()/1000;const l=V.look;K7PLAN.feed({x:g.x,y:g.y,z:g.z,t:g.t,head:l&&l.age<5?l.head:null})}
+ planShow()}
+function planShow(){const can=!!(LP.at&&LP.d&&LP.ground),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on;if(!b)return;b.hidden=!can;LP.on=window.PLON=on;b.classList.toggle('on',on);
+ if(on)$$('.navmapp .mapmodes button').forEach(q=>{if(q!==b)q.classList.remove('on')});
+ if(was===on)return;$('#page-nav').classList.toggle('plon',on);$('#navPlan').hidden=!on;$('#plH').hidden=!on;$('.plnear').hidden=!on;
+ if(on){K7PLAN.S.nk=0;K7PLAN.view();requestAnimationFrame(planFrame)}else drawMap();planSay()}
+function planKeys(){const S=K7PLAN.S,f=S.floor,b=f?f.b:S.you&&S.you.b,s=[LP.at.i,b&&b.t+b.x,f&&f.i,S.auto,S.site].join();if(s===LP.sig)return;LP.sig=s;LP.b=b;
+ $('#plK').innerHTML=(b?b.F.map((q,i)=>`<button class="pkey ${f&&f.i===i?'on':''}" data-plf="${i}" aria-label="${PL_FL[q.n][0]}">${PL_FL[q.n][1]}</button>`).reverse().join(''):'')+`<button class="pkey ${f?'':'on'}" data-plf="s" aria-label="Whole site">OUT</button>`+(S.auto?'':'<button class="pkey" data-plf="a">AUTO</button>');
+ $('#plC').innerHTML=`<circle r="20" fill="#0a0d0f" stroke="#39434c"/><g transform="rotate(${90-(LP.d.north||0)})"><path d="M0-15L6 5L0 1L-6 5z" fill="#f6f8fa"/></g>`;planSay()}
+/* back to you, on your floor at once */
+function planAuto(){const S=K7PLAN.S,y=S.you;S.auto=S.follow=true;S.site=false;if(y&&(!y.inside||y.floor!=null))K7PLAN.setFloor(y.inside?{b:y.b,i:y.floor}:null)}
+function planFrame(){if(!LP.on)return;requestAnimationFrame(planFrame);const v=$('#plV');if(!v||!v.clientWidth)return;const S=K7PLAN.S,r=K7PLAN.tick(plNow());if(!r)return;planKeys();const y=r.you,f=S.floor,a=r.age,by=S.auto?'':', picked by hand';
+ const h=(S.auto&&y&&y.inside&&y.floor==null?`<b>BETWEEN FLOORS</b><span>${plB(y.b)}</span>`:f?`<b>${PL_FL[f.b.F[f.i].n][0]}</b><span>${plB(f.b)}${by}</span>`:`<b>${S.auto?'OUTSIDE':'WHOLE SITE'}</b><span>${esc(LP.d.name)}${by}</span>`)+(a>8?`<i class="old">${Math.round(a)} S OLD</i>`:'<i>LIVE</i>');if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
+ $('#plF0').classList.toggle('on',S.follow);
+ const n=r.near.map(q=>`<div class="nr"><svg viewBox="-15 -15 30 30"><g transform="rotate(${Math.round(q.a/5)*5+90})"><path d="M0-13L9 9L0 4L-9 9z" fill="${PL_C[q.k]}"/></g></svg><div><b>${q.n}</b><small>${q.up?`${Math.abs(q.up)} floor${Math.abs(q.up)>1?'s':''} ${q.up>0?'up':'down'}`:y.inside&&y.floor!=null&&q.k!=='t'?'This floor':PL_DIR[Math.round((((q.a+(LP.d.north||90))%360+360)%360)/45)%8]}</small></div><em>${Math.round(q.d)}<u>m</u></em></div>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n}}
+document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-plf]');if(!t.closest('.navmapp'))return;const S=K7PLAN.S;
+ if(b){const v=b.dataset.plf;if(v==='a')planAuto();else if(v==='s'){S.auto=S.follow=false;S.site=true;K7PLAN.setFloor(null);const p=LP.d.p;K7PLAN.cam({x:0,y:0,w:Math.max(p[0],p[1]*K7PLAN.asp())*1.02})}else{S.auto=S.site=false;K7PLAN.setFloor({b:LP.b,i:+v})}return}
+ if(t.closest('#plIn'))K7PLAN.zoom(1.6);else if(t.closest('#plOut'))K7PLAN.zoom(1/1.6);else if(t.closest('#plF0'))planAuto()});
+/* SITE is a map of its own beside the three. Before their handler, which would take its name for one of them */
+document.addEventListener('click',e=>{const b=e.target.closest('.navmapp .mapmodes button,.navmapp .sysbtn');if(!b)return;if(b.id==='plTab'){e.stopPropagation();LP.view=true}else if(LP.on)LP.view=false;planShow()},true);
+/* one finger moves, two zoom. A finger that was taken away (a hold opened something) does nothing until it is put down again */
+{const P=new Map();let d0=0;const m=$('#navPlan');if(m){m.addEventListener('pointerdown',e=>{if(e.target.closest('.pkey'))return;P.set(e.pointerId,[e.clientX,e.clientY]);try{m.setPointerCapture(e.pointerId)}catch(_){}});
+ m.addEventListener('pointermove',e=>{const p=P.get(e.pointerId);if(!p)return;const n=[e.clientX,e.clientY];if(P.size===1)K7PLAN.pan(n[0]-p[0],n[1]-p[1]);P.set(e.pointerId,n);if(P.size===2){const[a,b]=[...P.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(d0)K7PLAN.zoom(d/d0);d0=d}});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(n=>m.addEventListener(n,e=>{P.delete(e.pointerId);d0=0}));m.addEventListener('wheel',e=>{e.preventDefault();K7PLAN.zoom(e.deltaY<0?1.2:1/1.2)},{passive:false})}}
+setInterval(planPoll,250);
+"""

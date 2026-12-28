@@ -86,6 +86,8 @@ class PlaceList(unittest.TestCase):
         self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement"), ("similar", "Settlement|nyx"))
         self.assertEqual(D.pic_key("nyx", "Moraine Base", "Outlaw Depot"), ("similar", "Moraine Base"))
         self.assertEqual(D.pic_key("nyx", "Meteorite", "Meteorite"), ("", ""))
+        self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement", "m7"), ("made", "m7"))      # its own layout beats a similar place
+        self.assertEqual(D.pic_key("stanton", "Aberdeen", "", "m7"), ("own", "Aberdeen"))         # and a photo beats both
         known = {*sc_poi_pics.WIKI, *sc_poi_pics.EXACT, *sc_poi_pics.TYPES, *(s for s, _ in sc_poi_pics.SERIES)}
         self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
 

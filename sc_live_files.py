@@ -1,4 +1,5 @@
-"""What Kestrel's MAIN page loads on its own: /live/scene.js, /live/main.js and the places of one planet or moon (/live/places?b=Daymar).
+"""What Kestrel's MAIN page loads on its own: /live/scene.js, /live/main.js the places of one planet or moon (/live/places?b=Daymar)
+and the plan of a site of Nyx I (/live/site?i=12).
 The page asks for them with a version made from their content. A browser keeps that copy for a year, an update changes the address."""
 import gzip
 import hashlib
@@ -9,6 +10,7 @@ import urllib.parse
 import sc_bodies
 import sc_mining
 import sc_poi_data
+import sc_sites
 import sc_slate_emblem
 import sc_slate_jobs
 import sc_slate_k2
@@ -60,7 +62,8 @@ def _main():
 
 SCRIPTS = {"/live/scene.js": _scene, "/live/main.js": _main}
 PLACES = "/live/places"
-SOURCES = (*SCRIPTS, PLACES)
+SITE = "/live/site"
+SOURCES = (*SCRIPTS, PLACES, SITE)
 
 
 def built():
@@ -83,8 +86,13 @@ def urls():
 def serve(url):
     """(code, gzip body, content type, extra headers) for an address under SOURCES."""
     u = urllib.parse.urlsplit(url)
-    if u.path == PLACES:
-        rows = places(urllib.parse.parse_qs(u.query).get("b", [""])[0])
+    if u.path in (PLACES, SITE):
+        q = urllib.parse.parse_qs(u.query)
+        if u.path == PLACES:
+            rows = places(q.get("b", [""])[0])
+        else:
+            n = q.get("i", [""])[0]
+            rows = sc_sites.live(int(n)) if n.isascii() and n.isdigit() and len(n) < 7 else None
         if rows is None:
             return 404, "{}", "application/json; charset=utf-8", None
         body, ctype = gzip.compress(json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), 6, mtime=0), "application/json; charset=utf-8"

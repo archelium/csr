@@ -55,7 +55,7 @@ PLACES_CSS = r"""
 PLACES_JS = sc_bodies.BODY_JS + r"""
 // ==== mission plan and places ====
 // the place list, loaded once. p rows: 0 name, 1 body or -1 and down for space, 2 type, 3-5 xyz in m, 6 area, 7 region, 8 has a name,
-// 9 quantum travel, 10 arrival km, 11 picture 1 own 2 similar, 12 picture key or -1
+// 9 quantum travel, 10 arrival km, 11 picture 1 own 2 similar 3 made from the game files, 12 picture key or -1
 let PLC=null, plcWait=null, PLN=null, plnAt=0;
 const PR={N:0,B:1,T:2,X:3,A:6,G:7,NAMED:8,QT:9,ARR:10,PIC:11,KEY:12};
 const PG=[['city','Cities','City'],['station','Stations','Station'],['outpost','Outposts','Outpost'],['facility','Facilities','Facility'],['security','Security','Security'],['outlaw','Outlaw','Outlaw'],['derelict','Derelicts','Derelict'],['cave','Caves','Cave'],['wreck','Wrecks','Wreck'],['space','Space Points','Space Point'],['other','Other','Other']];
@@ -68,7 +68,8 @@ const vDot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], vUnit=v=>{ const l=Math.hypot(.
 const plcP=i=>PLC.p[i], pXyz=i=>PLC.p[i].slice(3,6), pType=i=>PLC.t[PLC.p[i][PR.T]], pBody=i=>PLC.p[i][PR.B]>=0?PLC.b[PLC.p[i][PR.B]]:null, pSys=i=>{ const b=PLC.p[i][PR.B]; return b>=0?PLC.b[b][1]:-1-b; };
 const pFull=i=>PLC.f[i]||PLC.p[i][0], pWhere=i=>pBody(i)?pBody(i)[0]:'In Space', pArea=i=>PLC.a[PLC.p[i][PR.A]];
 const deg=(v,a,b)=>`${Math.abs(v).toFixed(2)}\u00b0 ${v<0?b:a}`, llOf=x=>{ const r=Math.hypot(...x)||1; return [Math.asin(x[2]/r)*180/Math.PI,Math.atan2(x[1],x[0])*180/Math.PI]; };
-const pPic=(i,o)=>{ const p=plcP(i), g=pType(i)[1]; return picHtml('place',p[PR.PIC]?(p[PR.KEY]>=0?PLC.k[p[PR.KEY]]:pFull(i)):'',Object.assign({sil:g==='outpost'?'outpost':g==='space'?'body':g==='other'?'unknown':'place'},o)); };
+const PIC_CAP={2:'Similar Place',3:'Made From the Game Files'};
+const pPic=(i,o)=>{ const p=plcP(i), g=pType(i)[1]; return picHtml(p[PR.PIC]===3?'made':'place',p[PR.PIC]?(p[PR.KEY]>=0?PLC.k[p[PR.KEY]]:pFull(i)):'',Object.assign({sil:g==='outpost'?'outpost':g==='space'?'body':g==='other'?'unknown':'place'},o)); };
 const pSlot=(i,o)=>`<span class="s-slot">${pPic(i,o)}</span>`;
 // km between two places: over the ground on one body, straight through space else. A station in orbit adds its height. null: other system
 function pKm(i,j){
@@ -243,8 +244,9 @@ function placesFirst(){          // where you were last, else where you were mos
   const s=Object.entries(csrOf().seen||{}).sort((a,b)=>b[1][0]-a[1][0])[0]; if(s) return +s[0];
   return Math.max(0,PLC.p.findIndex(p=>p[0]==='New Babbage'));
 }
-function openPlace(i){ Object.assign(PL,{mine:false,i,q:'',grp:new Set(),err:''}); PL.at=null; gotoSec('places'); }
+function openPlace(i){ SITE.i=null; Object.assign(PL,{mine:false,i,q:'',grp:new Set(),err:''}); PL.at=null; gotoSec('places'); }
 function secPlaces(){
+  if(SITE.i!=null&&PLC){ siteDraw(); return; }
   if(!PLC||!PLN){ $('#content').innerHTML=`<div class="s-page s-places">${headBox('Places')}${waitBox('Loading')}</div>`; Promise.resolve(PLN||plnLoad(true)).then(()=>plcLoad(()=>{ if(!PLN) PLN={stops:[],other:[],open:[],start:null}; if(section==='places') secPlaces(); })); return; }
   if(PL.pick) PL.mine=false; if(PL.i==null||!plcP(PL.i)) PL.i=placesFirst(); if(PL.map){ PL.map.end(); PL.map=null; }
   $('#content').innerHTML=`<div class="s-page s-places"><div class="s-head"><h1>Places</h1><div class="rt" id="plHead"></div></div><div class="s-plg"><div class="s-col">
@@ -321,8 +323,8 @@ function placesDetail(){
     b?['Height',Math.abs(up)>=1e5?`${fmt(Math.round(up/1000))} km`:`${fmt(up).replace('-','\u2212')} m`]:['From the Star',kmText(Math.hypot(...x)/1000,1)],...(p[8]&&pFull(i)===p[0]?[]:[['Marker Name',p[8]?`<span title="${attrEsc(pFull(i))}" style="color:inherit">${esc(pFull(i))}</span>`:'<span class="s-m">None</span>']]),['Quantum Travel',{1:'Yes',0:'No'}[p[9]]||un],
     ...(wxHas(i)?[]:[[sun?sun[0]:'Daylight',sun?`In ${inTime(sun[1])}`:b?un:n()]]),['Seen',s?`In ${plural(s[0],'Session')}${s[1]?`, First ${dayLong(s[1])}`:''}`:'<span class="s-m">Not Yet</span>'],['Accepted Missions',mis?fmt(mis):'<span class="s-m">None</span>'],
     ['Distance',`<span style="display:flex;gap:.7rem;align-items:center;min-width:0"><span class="s-cutoff" style="color:var(--tx)">${PL.from==null||same?'':pKm(PL.from,i)==null?'Other System':`${kmText(pKm(PL.from,i),1)} From ${esc(plcP(PL.from)[0])}`}</span><button type="button" class="s-btn mf" data-plf>${PL.from==null?'Measure From Here':'Clear'}</button></span>`]];
-  $('#plDet').innerHTML=`<div class="s-slot">${pPic(i,{now:1})}<div class="none"><b>${esc(pType(i)[0])}</b><small>No Photo Yet</small></div></div><div class="cap">${p[PR.PIC]===2?'Similar Place':'Photo of This Place'}</div><div class="in"><b class="nm s-cutoff ${p[0].length>22?'s-long':''}" title="${attrEsc(p[0])}">${esc(p[0])}</b><span class="s-m">${esc(pType(i)[0])}</span><div class="s-facts">${svcOf(i)?`<div class="s-svc"><span>Services</span><p>${SVC.filter(s=>svcHas(i,s[0])).map(s=>`<i>${s[0]==='m'&&svcOf(i).includes('H')?'Hospital':s[1]}</i>`).join('')}</p></div>`:''}${F.filter(f=>!svcOf(i)||f[1]!==n()).map(([a,c])=>`<div><span>${a}</span><b style="min-width:0">${c}</b></div>`).join('')}</div>`+
-    `<div class="go">${PL.pick?'<button type="button" class="s-btn p" data-plset>Set Place</button>':(plan.kestrel?`<button type="button" class="s-btn p" data-plk="${sent?0:1}">${sent?'Take Off Kestrel':'Set as Route on Kestrel'}</button>`:'')+`<button type="button" class="s-btn ${plan.kestrel?'':'p'}" data-pla="${own?0:1}">${own?'Remove From Plan':'Add to Plan'}</button>`}<div class="er" id="plEr">${esc(PL.err)}</div></div></div>`;
+  $('#plDet').innerHTML=`<div class="s-slot">${pPic(i,{now:1,s:p[PR.PIC]===3?960:480})}<div class="none"><b>${esc(pType(i)[0])}</b><small>No Picture Yet</small></div></div><div class="cap">${PIC_CAP[p[PR.PIC]]||'Photo of This Place'}</div><div class="in"><b class="nm s-cutoff ${p[0].length>22?'s-long':''}" title="${attrEsc(p[0])}">${esc(p[0])}</b><span class="s-m">${esc(pType(i)[0])}</span><div class="s-facts">${svcOf(i)?`<div class="s-svc"><span>Services</span><p>${SVC.filter(s=>svcHas(i,s[0])).map(s=>`<i>${s[0]==='m'&&svcOf(i).includes('H')?'Hospital':s[1]}</i>`).join('')}</p></div>`:''}${F.filter(f=>!svcOf(i)||f[1]!==n()).map(([a,c])=>`<div><span>${a}</span><b style="min-width:0">${c}</b></div>`).join('')}</div>`+
+    `<div class="go">${siteHas(i)&&!PL.pick?'<button type="button" class="s-btn" data-site>Site Plan</button>':''}${PL.pick?'<button type="button" class="s-btn p" data-plset>Set Place</button>':(plan.kestrel?`<button type="button" class="s-btn p" data-plk="${sent?0:1}">${sent?'Take Off Kestrel':'Set as Route on Kestrel'}</button>`:'')+`<button type="button" class="s-btn ${plan.kestrel?'':'p'}" data-pla="${own?0:1}">${own?'Remove From Plan':'Add to Plan'}</button>`}<div class="er" id="plEr">${esc(PL.err)}</div></div></div>`;
   wxCard(i);
   placesAround();
 }
@@ -343,7 +345,7 @@ function placesAround(){
   g.restore();
 }
 document.addEventListener('click',e=>{
-  if(section!=='places'||!PLC) return; const z=PL.mine&&e.target.closest('[data-pls]'); if(z){ const s=+z.dataset.pls, L=spotOf().filter(q=>q.at!=null&&pSysOf(q.at)===s); yoursBody(L.length?(L.find(q=>q.x)||L[0]).at:PLC.b.findIndex(b=>b[1]===s)); return; } const t=k=>e.target.closest(`[data-${k}]`), fail=r=>{ PL.err=r; const q=$('#plEr'); if(q) q.textContent=r; }; let b;
+  if(section!=='places'||!PLC||SITE.i!=null) return; const z=PL.mine&&e.target.closest('[data-pls]'); if(z){ const s=+z.dataset.pls, L=spotOf().filter(q=>q.at!=null&&pSysOf(q.at)===s); yoursBody(L.length?(L.find(q=>q.x)||L[0]).at:PLC.b.findIndex(b=>b[1]===s)); return; } const t=k=>e.target.closest(`[data-${k}]`), fail=r=>{ PL.err=r; const q=$('#plEr'); if(q) q.textContent=r; }; let b;
   if(t('plr')) placesReset();
   else if(b=t('pl')) placesPick(+b.dataset.pl);
   else if(b=t('plz')) PL.map.zoom(+b.dataset.plz,+b.dataset.plz>1&&PL.view.z<1.05&&plcP(PL.i)[1]===PL.at?(PL.at>=0?pXyz(PL.i):PL.map.see(PL.i).t):null);

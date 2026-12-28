@@ -142,6 +142,16 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Place Images:** Images of 3,072 places, generated from the game files.
+- **Site Plans:** Top-down plans of 899 sites on Nyx I with turrets, landing pads, keycard doors and enemy spawns.
+- **Floor Plans:** Building interiors on Nyx I with rooms, doors, terminals, safes and elevators.
+- **Site Data:** Turret damage and range, watchtowers, enemy types and loot per site.
+
+### New in Kestrel
+- **Site Plan:** Live position and floor on the site plan, with the nearest door, terminal, safe and elevator.
+- **Feed:** Seven filters, with session statistics, destroyed ships, players seen and earned blueprints.
+
 ### Fixed
 - **Places:** Asteroid belts missing on one side at medium zoom.
 
