@@ -5,7 +5,7 @@ One view at a time (SH). A page that draws itself anew calls shPlace() again and
 It starts by itself unless you chose Picture or the game runs, then it waits for the 3D button. When its page is gone the
 graphics memory is freed within two seconds.
 Your own ship's page asks for it with wait: the picture stays until you press 3D there, and that choice is not kept.
-A PC that draws the first frames too slowly goes back to the picture once, by itself. Settings > Online Data turns it all off."""
+A PC that draws the first frames too slowly loses the reflection on the ground first and goes back to the picture once, by itself. Settings > Online Data turns it all off."""
 
 SHOW_CSS = r"""
 .sh-on .s-pic,.sh-on .s-dim,.s-one .pic.sh-on::before{opacity:0}.sh-cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;opacity:0;transition:opacity .25s}.sh-cv.in{opacity:1}.sh-cv:active{cursor:grabbing}
@@ -22,10 +22,12 @@ const shRest=(clips,rest,arms)=>{ const R={...rest}; if(arms) (clips||[]).forEac
 // the paints to choose from: [[tag, name]], the ship's name in front is left out
 function shPaints(paints,ship){ const w=String(ship||'').toLowerCase().split(/[\s-]+/); return (paints||[]).map(([t,n])=>{ if(!n) return [t,'Factory Paint']; let q=n.split(' '); while(q.length>2&&w.includes(q[0].toLowerCase())) q.shift(); if(q.length>1&&/^(livery|paint|skin)$/i.test(q[q.length-1])) q.pop(); return [t,q.join(' ')]; }).sort((a,b)=>(b[1]==='Factory Paint')-(a[1]==='Factory Paint')||a[1].localeCompare(b[1])); }
 // frame times in ms: too slow to be of use? The first frame prepares the materials and doesn't count
-const shLag=T=>{ const d=T.slice(1).map((t,i)=>t-T[i]).slice(1).sort((a,b)=>a-b); return d.length>=4&&d[d.length>>1]>150; };
+const shLag=(T,ms=150)=>{ const d=T.slice(1).map((t,i)=>t-T[i]).slice(1).sort((a,b)=>a-b); return d.length>=4&&d[d.length>>1]>ms; };
+// what to give up for it: '', 'plain' (the reflection on the ground) or 'picture' (3D, only when it started by itself)
+const shGive=(T,plain,auto)=>!plain&&shLag(T,50)?'plain':plain&&auto&&shLag(T)?'picture':'';
 // the guns of a ship by mount: what the page's slots hold, else the stock ones
 const shGuns=(load,items)=>{ const G={}; for(const [id,stock] of load||[]) G[id]=items&&items[id]?items[id].c:stock; return G; };
-if(typeof module!=='undefined') module.exports=Object.assign(module.exports||{},{shParts,shRest,shPaints,shGuns,shLag});
+if(typeof module!=='undefined') module.exports=Object.assign(module.exports||{},{shParts,shRest,shGive,shPaints,shGuns,shLag});
 """
 
 SHOW_JS = r"""
@@ -48,16 +50,16 @@ async function shPlace(box,c,name,guns,o={}){
 // back to the picture, the page can start it again
 function shPicture(err){ const {box,c,guns,name,change,tag,wait,own,only,move}=SH; box.classList.remove('sh-on'); shEnd(); Object.assign(SH,{box,c,guns,name,change,tag,wait,own,only,err:err||''}); shBar(); if(move){ SH.move=move; move(null); } }
 // started by itself on a PC that can't keep up: the picture, once. Not while another window is in front, frames are rare then
-function shWatch(run,T=[]){ if(run!==SH.run||document.hidden||!document.hasFocus()) return; T.push(performance.now()); if(shLag(T)){ localStorage.setItem('csr3d','0'); localStorage.setItem('csr3dSlow','1'); shPicture('3D is slow on this PC.'); }else if(T.length<12) requestAnimationFrame(()=>shWatch(run,T)); }
+function shWatch(run,auto,T=[]){ if(run!==SH.run||!SH.v||document.hidden||!document.hasFocus()) return; T.push(performance.now()); const g=shGive(T,!!SH.v.plain,auto); if(g==='plain'){ SH.v.plain=true; localStorage.setItem('csr3dPlain','1'); SH.v.wake(); requestAnimationFrame(()=>shWatch(run,auto)); }else if(g){ localStorage.setItem('csr3d','0'); localStorage.setItem('csr3dSlow','1'); shPicture('3D is slow on this PC.'); }else if(T.length<12) requestAnimationFrame(()=>shWatch(run,auto,T)); }
 // the switch in the settings changed: the open page draws itself anew
 function shSwitched(){ const b=SH.box; shEnd(); SH.info={}; if(b){ b.classList.remove('sh-on'); b.querySelectorAll('.sh-t,.sh-b').forEach(e=>e.remove()); } if(['ship','items','loadouts'].includes(section)) render(); }
 // your own ship's page: the picture, and a 3D button when there is a model. With the stock guns
 function shMine(s){ const box=$('.s-one .pic'); if(!s.c||!box||location.protocol==='file:') return; itLoad().then(()=>{ if(!IT.d||!box.isConnected) return; const r=IT.d.by[itCls(s.c)]; shPlace(box,s.c,s.n,shGuns(r&&r.x.load),{wait:true}); }); }
 async function shStart(auto){
   const run=SH.run, c=SH.c, i=SH.info[c], cv=document.createElement('canvas'); cv.className='sh-cv'; cv.setAttribute('aria-label','3D View'); SH.cv=cv; SH.box.append(cv); SH.pct=0; SH.err=''; shBar();
-  try{ const V=await shCode(); if(run!==SH.run) return; const v=SH.v=new V(cv,shGet,i.game); v.onmove=()=>{ if(SH.move) SH.move(v); }; v.onlost=()=>{ if(SH.v===v){ const b=SH.box; shEnd(); if(b) b.classList.remove("sh-on"); } };
+  try{ const V=await shCode(); if(run!==SH.run) return; const v=SH.v=new V(cv,shGet,i.game); v.plain=localStorage.getItem('csr3dPlain')==='1'; v.onmove=()=>{ if(SH.move) SH.move(v); }; v.onlost=()=>{ if(SH.v===v){ const b=SH.box; shEnd(); if(b) b.classList.remove("sh-on"); } };
     const O=await v.load(i.ship,SH.tag,p=>{ if(run===SH.run){ SH.pct=p; shPct(); } }); if(run!==SH.run||!O) return; const rest=shRest(O.J.clips,i.rest,SH.only); for(const k in rest) O.pose[k]=1; v.pose(O); SH.parts=shParts(O.J.clips,rest); SH.on={}; SH.parts.forEach(p=>{ SH.on[p[0]]=p[2]; });
-    await v.guns(SH.guns||{}); if(run!==SH.run) return; v.fit(); SH.pct=-1; v.frame(0); v.wake(); SH.box.classList.add('sh-on'); cv.classList.add('in'); shHand(cv,v); SH.arms=SH.only; shBar(); if(auto&&!localStorage.getItem('csr3dSlow')) shWatch(run); SH.timer=setInterval(()=>{ if(!cv.isConnected){ if(SH.gone) shEnd(); SH.gone=true; }else SH.gone=false; },1000);
+    await v.guns(SH.guns||{}); if(run!==SH.run) return; v.fit(); SH.pct=-1; v.frame(0); v.wake(); SH.box.classList.add('sh-on'); cv.classList.add('in'); shHand(cv,v); SH.arms=SH.only; shBar(); shWatch(run,auto&&!localStorage.getItem('csr3dSlow')); SH.timer=setInterval(()=>{ if(!cv.isConnected){ if(SH.gone) shEnd(); SH.gone=true; }else SH.gone=false; },1000);
   }catch(e){ if(run!==SH.run) return; if(e.message==='no WebGL2') SH.ok=false; const box=SH.box; if(SH.v) SH.v.close(); cv.remove(); Object.assign(SH,{v:null,cv:null,pct:-1,err:e.message==='no WebGL2'?'':'3D model could not be loaded.'}); if(box) box.classList.remove('sh-on'); shBar(); }
 }
 function shHand(cv,v){ let p=null; cv.onpointerdown=e=>{ if(e.button) return; p=[e.clientX,e.clientY,0,0]; v.spin=null; cv.setPointerCapture(e.pointerId); }; cv.onpointermove=e=>{ if(!p) return; const x=(e.clientX-p[0])*.006, y=(e.clientY-p[1])*.005; p=[e.clientX,e.clientY,x,y]; v.turn(x,y); v.wake(); }; cv.onpointerup=cv.onpointercancel=()=>{ if(p&&Math.abs(p[2])+Math.abs(p[3])>.012){ v.spin={x:p[2],y:p[3]}; v.wake(); } p=null; };

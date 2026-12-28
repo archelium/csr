@@ -190,8 +190,21 @@ class Page(unittest.TestCase):
 
     def test_too_slow(self):
         """the first frame prepares the materials and doesn't count, neither does a single stall"""
-        run = "[[0,900,916,932,948,964],[0,900,1300,1700,2100,2500],[0,16,32,832,848,864,880],[0,900,1300,1700]].map(shLag)"
+        run = "[[0,900,916,932,948,964],[0,900,1300,1700,2100,2500],[0,16,32,832,848,864,880],[0,900,1300,1700]].map(t=>shLag(t))"
         self.assertEqual(node("return " + run), [False, True, False, False])
+
+    def test_the_reflection_goes_first(self):
+        """over 50 ms a frame the ground loses its reflection, still over 150 ms without it the picture comes, when 3D started by itself"""
+        slow, mid, fine = "[0,900,1300,1700,2100,2500]", "[0,900,980,1060,1140,1220]", "[0,900,916,932,948,964]"
+        got = node(f"return [shGive({slow},false,true),shGive({slow},true,true),shGive({slow},true,false),shGive({mid},false,false),shGive({mid},true,true),shGive({fine},false,true)]")
+        self.assertEqual(got, ["plain", "picture", "", "plain", "", ""])
+
+    def test_the_light(self):
+        """one dark studio: light, edge and mirror world are set once, and the ground can be drawn without the reflection"""
+        gl = sc_csr_show_gl.SHOW_GL
+        for part in ("KEY=[", "RIM=[", "vec3 env(vec3 d)", "!this.plain", "'gr',QV"):
+            self.assertEqual(gl.count(part), 1, part)
+        self.assertNotIn("exp(-y*9.)", gl)
 
     def test_paint_names(self):
         L = [["Paint_B", "Gladius Solar Winds Livery"], ["Default", ""], ["Paint_A", "Gladius Dunlevy"], ["Paint_C", "Zeus Mk II Paint"]]
