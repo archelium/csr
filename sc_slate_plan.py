@@ -139,8 +139,8 @@ const toScreen=(px,py)=>{const[v,m]=drawn();return{cx:(px-S.cam.x)*S.k*m+v.left+
 const zoom=f=>{S.follow=false;const c=S.want||S.cam;cam({...c,w:Math.max(14,Math.min(S.d&&S.d.grid?20000:2200,c.w/f))})};
 const pan=(dx,dy)=>{const m=drawn()[1];S.follow=false;S.cam.x-=dx/m/S.k;S.cam.y-=dy/m/S.k;S.want={...S.cam};view()};
 /* a place however far it is, and the boxes of the keys in the plan's own pixels */
-const far=(x,y,z)=>planAt(x,y,z,true),keys=()=>KEYS;
-const API={far,keys,gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=slice&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
+const far=(x,y,z)=>planAt(x,y,z,true),keys=()=>KEYS,/* members and markers in the same pixels, once the squad has drawn them */busy=()=>{const v=$('#plV'),ox=v.clientWidth/2-S.cam.x*S.k,oy=v.clientHeight/2-S.cam.y*S.k;return(S.busy||[]).map(b=>[b[0]+ox,b[1]+oy,b[2]+ox,b[3]+oy])};
+const API={far,keys,busy,gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=slice&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
 })();
 window.K7PLAN=K7PLAN;
 /* LP.at: the site the PC named. view: null follows (the plan shows when it can), else what you chose until you leave the site */

@@ -55,6 +55,10 @@ class SizeTests(unittest.TestCase):
         self.assertTrue(r["big"])
         self.assertTrue(self.play([[1000, {"big": True}]])["big"])       # in the seat too
 
+    def test_a_tap_before_the_first_reading_counts(self):
+        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + "const m=miniNew(true);miniHand(m,false);miniStep(m,{now:1,foot:true,site:true});process.stdout.write(String(m.big))", capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.stdout, "false")
+
     def test_auto_grow_off(self):
         self.assertEqual(self.play([[0, {"foot": True, "site": True}], [9000, {"foot": False}]], auto=False)["out"], [])
 

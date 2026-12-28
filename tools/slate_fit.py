@@ -24,7 +24,7 @@ sys.dont_write_bytecode = True
 import slate_states  # noqa: E402
 from shoot import EDGE, WS  # noqa: E402
 
-SIZES = ("1210x834", "1210x745", "834x1210", "2560x720", "390x844")
+SIZES = ("1210x834", "1210x745", "834x1210", "2560x720", "720x2560", "390x844")
 IDLE = 0x40
 READY = "typeof MODEL!=='undefined'&&MODEL.live&&!!(window.KMAIN&&KMAIN.root)&&(document.getElementById('app').classList.contains('phone')||!!(KMAIN.SC&&KMAIN.SC.on))"
 
@@ -123,7 +123,7 @@ def main():
                     put(k)
                 fresh = k in ("down", "dead", "master")
                 time.sleep(1.6)
-                if not ev("!!KMAIN.mini.on"):
+                if not ev("KMAIN.mini.on"):
                     look(k, size, "page")
                     continue
                 for how in ("small", "large"):

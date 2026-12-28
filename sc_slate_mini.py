@@ -10,12 +10,12 @@ the map returns after ten calm seconds. Nothing changes while a finger is on the
 MINI_MODEL_JS = r"""
 /* CALM: quiet time before the map returns. IN, OUT, SEAT: how long a new situation has to hold, the edge of a site flickers */
 const MINI = {CALM: 10000, IN: 1200, OUT: 5000, SEAT: 600, LIFT: 500};
-function miniNew(auto) { return {big: false, auto: auto !== false, place: null, next: null, since: 0, danger: false, back: null, calm: 0}; }
+function miniNew(auto) { return {big: false, auto: auto !== false, place: null, hand: false, next: null, since: 0, danger: false, back: null, calm: 0}; }
 /* s: {now, foot, site, danger, held}. held: a finger is down or was a moment ago. Returns true when the size changed */
 function miniStep(m, s) {
   const was = m.big, place = s.foot ? (s.site ? 'site' : 'open') : 'seat';
   /* the first reading counts at once */
-  if (m.place === null) { m.place = place; if (m.auto && !s.danger) m.big = place === 'site'; if (m.auto && s.danger) m.back = place === 'site'; }
+  if (m.place === null) { m.place = place; if (m.auto && !m.hand) { if (s.danger) m.back = place === 'site'; else m.big = place === 'site'; } }
   if (place === m.place) m.next = null;
   else if (place !== m.next) { m.next = place; m.since = s.now; }
   if (s.held) { if (m.calm && !s.danger) m.calm = Math.max(m.calm, s.now - MINI.CALM + 1); return m.big !== was; }
@@ -32,7 +32,7 @@ function miniStep(m, s) {
   return m.big !== was;
 }
 /* a size chosen by hand holds until you are somewhere else. In a fight it ends the way back too */
-function miniHand(m, big) { m.big = !!big; m.back = null; m.calm = 0; }
+function miniHand(m, big) { m.big = !!big; m.hand = true; m.back = null; m.calm = 0; }
 /* the two panels between small (0) and large (1). up: true growing, false shrinking. The one that grows is there first */
 function miniRects(S, M, p, up) {
   const e = t => t * t * (3 - 2 * t), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -53,10 +53,10 @@ if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, mi
 
 # in MAIN's shadow root. kd: MAIN has the map, kb: it is large
 MINI_CSS = r"""
-#mm,#ovr{display:none}
-.kd #mn{display:block!important;position:relative}.kd #mn>*{position:absolute}.kd #mn>#more{display:none}.kd #sc{z-index:2}.kd #you,.kd #pin,.kd #deck{z-index:7}.sqh #you>:not(#sqs){visibility:hidden}#pin:has(.al,.sh) #pinc{visibility:hidden}.kd #tabs{display:none}.kd.br #tabs{display:grid}
-.kd #mm{display:flex;flex-direction:column;min-width:0;background:#14181c;border-radius:7px;box-shadow:var(--edge);overflow:hidden;contain:layout paint}
-#mm header{display:flex;align-items:center;gap:9px;height:34px;flex:none;padding:0 6px 0 13px;white-space:nowrap;cursor:pointer}#mm header b{font-size:15px;letter-spacing:.03em;flex:none;max-width:70%;overflow:hidden;text-overflow:ellipsis}#mm header span{font-size:13px;color:var(--lb);overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}#mm header span.a{color:var(--am)}#mm header .xp{width:17px;height:17px;color:var(--lb);margin-right:6px}
+#mm,#ovr{display:none}#mm{--rc:228px}
+#scP{display:none}.kd #scP{display:block;grid-area:sc;min-width:0;min-height:0}.kd #mn{position:relative}.kd :is(#sc,#mm,#ovr){position:absolute;grid-area:auto}.kd #sc{z-index:2}.kd :is(#you,#pin,#deck){position:relative}.kd #you,.kd #pin,.kd #deck{z-index:7}.sqh #you>:not(#sqs){visibility:hidden}#pin:has(.al,.sh) #pinc{visibility:hidden}.kd #tabs{display:none}.kd.br #tabs{display:grid}
+:is(.kd,.kc) #mm{display:flex;flex-direction:column;min-width:0;background:#14181c;border-radius:7px;box-shadow:var(--edge);overflow:hidden;contain:layout paint}
+#mm header{display:flex;align-items:center;gap:9px;height:34px;flex:none;padding:0 6px 0 13px;white-space:nowrap;cursor:pointer}#mm header b{font-size:15px;letter-spacing:.03em;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}#mm header span{font-size:13px;color:var(--lb);overflow:hidden;text-overflow:ellipsis;flex:1 9 0;min-width:0}#mm header span.a{color:var(--am)}#mm header .xp{width:17px;height:17px;color:var(--lb);margin-right:6px}
 #mm .ag{display:none;height:36px;padding:0 11px;align-items:center;gap:8px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);flex:none}#mm .ag i{width:11px;height:4px;border-radius:2px;background:#050607;box-shadow:inset 0 1px 1px #000,0 1px 0 #ffffff22}#mm .ag.on i{background:#f4f8fc;box-shadow:0 0 6px 1px #dbe7f2a0}
 .kb #mm header{height:46px;cursor:default;padding-right:calc(var(--rc) + 24px)}.kb #mm header b{font-size:18px}.kb #mm .ag{display:flex}.kb #mm header .xp{display:none}
 #mm .bd{flex:1;min-height:0;position:relative;margin:0 5px 5px}.kb #mm .bd{margin-right:calc(var(--rc) + 19px)}
@@ -77,6 +77,15 @@ MINI_CSS = r"""
 .kb #sc #num{display:grid;grid-template-columns:auto auto auto;column-gap:16px;width:auto;left:12px;right:8px;top:8px;justify-content:start}.kb #ng,.kb #flt,.kb #cap,.kb #ban{display:none!important}.kb #nf{grid-row:1/3;grid-column:3;align-self:end;display:none;grid-template-columns:repeat(2,31px);gap:2px;height:auto}.kb.sbx #nf{display:grid}.kb #nf span{padding:1px 0;display:flex;justify-content:space-between;align-items:center;padding:0 3px;height:17px}.kb #nf span b{font-size:11.5px}.kb.sbx #num{column-gap:9px}.kb #num>*{margin:0!important}.kb #num>i{grid-row:1;letter-spacing:.06em}.kb #num>b{grid-row:2;font-size:30px!important;line-height:34px!important}
 .kb #view::before,.kb #view::after{display:none}.kb slot[name=pips]{display:none}
 .kd #fl>:not(#phS){position:relative;z-index:7;background:#14181c}#fl>#phS{padding:0;background:none;min-height:0}
+/* upright: the 3D view is wide and low, the map stands beside the numbers */
+:is(.kd.port,.kd.edge) #fl>#phS{grid-column:2;grid-row:1/6}
+.kd.k2 #ovr #list{top:58px!important;left:auto;right:14px;bottom:auto;width:var(--rc);max-height:var(--lh);background:none}.kd.k2 #ovr #cvb{width:var(--rc)}.kd.tall.hd #list{display:block}.k2 .sq .lv{display:none}
+/* standing up: the lists go under the large map, the order line over the whole width */
+.k2.kb :is(#mm,#ovr){--rc:172px}.k2.kb #mm .bd{margin-right:5px;margin-bottom:calc(var(--lbh) + 12px)}.k2.kb #nls{left:9px;right:9px;width:auto;top:auto!important;height:var(--lbh)}.k2 #ovr #sqo{width:calc(100% - 24px)}.k2.kb #ovr #sqo{bottom:calc(var(--lbh) + 18px)}.k2.ord:not(.kb) #ovr #zoom{bottom:76px}
+/* phone: a card under the ship, a tap opens NAV */
+.kc #mm{order:1;height:252px;border-radius:7px}.kc.br #mm{display:none}.kc #mm .bd{margin:0 5px 5px}
+/* the warning says it, the row over it said the same */
+:is(.port,.edge) #env:has(>em.a,>em.r)>:is(i,span):nth-of-type(2){display:none}
 @media (prefers-reduced-motion:reduce){#mm *{transition:none!important}}
 """
 
@@ -87,48 +96,53 @@ MINI_PAGE_CSS = r"""
 .navdock .navmapp>.ph{margin:0 0 5px!important;padding:0!important;border:0!important;min-height:40px;height:40px;flex:none;display:flex;gap:10px;align-items:center;background:none!important;box-shadow:none!important}.navdock .navmapp>.ph>.r,.navdock .navmapp #plH{display:none!important}.navdock .navmapp>.ph .mapmodes{margin-left:auto;display:flex}
 .navdock .mapwrap .dist{display:none!important}.navdock .mapwrap{background:#0d1013;border-radius:4px;overflow:hidden}
 .navdock.small .navmapp>.ph,.navdock.small #plK,.navdock.small #plZ,.navdock.small #sqring,.navdock.small [data-sfv]{display:none!important}.navdock.small #plC{width:30px!important;height:30px!important;right:6px!important;top:6px!important}.navdock.small #plS{left:8px;bottom:7px}.navdock.small #shCard{display:none!important}
-/* small: only what can be read */.navdock.small .mapwrap svg [font-size="9"],.navdock.small .mapwrap svg [font-size="8.5"]{display:none}.navdock.small .mapwrap svg [font-size="10"]{font-size:13px}.navdock.small .mapwrap svg [font-size="10.5"],.navdock.small .mapwrap svg [font-size="11"]{font-size:14.5px}.navdock.small .mapwrap svg [font-size="12"]{font-size:16px}#plSE text{font-size:13.5px;font-weight:700;fill:#f6f8fa}
+/* small: only what can be read */.navdock.small .mapwrap svg [font-size="9"],.navdock.small .mapwrap svg [font-size="8.5"]{display:none}.navdock.small .mapwrap svg [font-size="10"]{font-size:13px}.navdock.small .mapwrap svg [font-size="10.5"],.navdock.small .mapwrap svg [font-size="11"]{font-size:14.5px}.navdock.small .mapwrap svg [font-size="12"]{font-size:16px}#app.wide .navdock.small .mapwrap svg [font-size="12"]{font-size:13px}#plSE text{font-size:13.5px;font-weight:700;fill:#f6f8fa}
 .navdock.small #navPlan,.navdock.small .mapwrap{pointer-events:none}.navdock.ord:not(.small) #plZ,.navdock.ord:not(.small) #plS{bottom:74px}
-.navdock.ord:not(.small) #plK{bottom:74px;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,52px);align-content:start;pointer-events:none}.navdock.ord:not(.small) #plK .pkey{pointer-events:auto}
+.navdock.ord:not(.small) #plK{bottom:74px;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,52px);grid-auto-columns:56px;width:max-content;align-content:start;pointer-events:none}.navdock.ord:not(.small) #plK .pkey{pointer-events:auto}
+#app.tall .navdock:not(.small):not(.ord) #plK{bottom:70px;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,52px);grid-auto-columns:56px;width:max-content;align-content:start;pointer-events:none}#app.tall .navdock #plK .pkey{pointer-events:auto}
 .navdock .navside{flex:none!important;display:flex!important;flex-direction:column;gap:8px;overflow:visible!important;min-width:0}.navdock .navside>*{min-width:0;flex:none!important}.navdock .navside .kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.navdock .navside .kv b{white-space:normal;text-align:right;margin-left:auto}.navdock .navside .row{flex-wrap:wrap}
-.navdock .plnear .nr{min-height:40px;grid-template-columns:22px minmax(0,1fr) auto;gap:8px}.navdock .plnear .nr svg{width:20px;height:20px}.navdock .plnear .nr b{font-size:15px}.navdock .plnear .nr small{font-size:12.5px}.navdock .plnear .nr em{font-size:20px}
+#app.phone .navdock #navPlan{flex:1;height:auto}#app.phone .navdock .navmapp .mapwrap{flex:1}#app.phone .navdock .navmapp .mapwrap svg{flex:1!important;height:100%!important;aspect-ratio:auto}
+.navdock .plnear .rows{display:block!important}.navdock .plnear .nr{min-height:40px;grid-template-columns:22px minmax(0,1fr) auto;gap:8px}.navdock .plnear .nr svg{width:20px;height:20px}.navdock .plnear .nr b{font-size:15px}.navdock .plnear .nr small{font-size:12.5px}.navdock .plnear .nr em{font-size:20px}
 """
 
 MINI_JS = r"""
 /* ---------- the map on MAIN ---------- */
-const MB={on:false,m:miniNew((()=>{try{return localStorage.getItem('k7.mapauto')!=='0'}catch(e){return true}})()),p:0,an:0,down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
+const MB={on:false,kind:null,m:miniNew((()=>{try{return localStorage.getItem('k7.mapauto')!=='0'}catch(e){return true}})()),p:0,an:0,down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
 const mbDiv=(id,h)=>{const e=document.createElement('div');e.id=id;if(h)e.innerHTML=h;return e},mbBox=(e,r)=>{st(e,'left',r[0]+'px');st(e,'top',r[1]+'px');st(e,'width',Math.max(0,r[2])+'px');st(e,'height',Math.max(0,r[3])+'px')};
 const mbCalm=matchMedia('(prefers-reduced-motion:reduce)');
-const mmE=document.createElement('section'),ovrE=mbDiv('ovr','<div id="nls"><div id="mc"></div><div id="ml"></div><slot name="nside"></slot></div>'),phS=mbDiv('phS'),DOCK=['nmap','nside'].map(n=>{const e=document.createElement('div');e.slot=n;e.className='navdock';return e});
+const mmE=document.createElement('section'),ovrE=mbDiv('ovr','<div id="nls"><div id="mc"></div><div id="ml"></div><slot name="nside"></slot></div>'),phS=mbDiv('phS'),scP=mbDiv('scP'),DOCK=['nmap','nside'].map(n=>{const e=document.createElement('div');e.slot=n;e.className='navdock';return e});
 mmE.id='mm';mmE.innerHTML=`<header><b></b><span></span><button class="ag" data-a="mapauto"><i></i>AUTO GROW</button><svg class="ic xp" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></header><div class="bd"><slot name="nmap"></slot></div>`;
-Q('#mn').append(mmE,ovrE);
+Q('#mn').append(scP,mmE,ovrE);
 const NAVM=document.querySelector('#page-nav .navmapp'),NAVL=document.querySelector('#page-nav .navside'),NAVG=NAVM&&NAVM.parentNode;
 /* the map is on screen: on its own page or in MAIN */
-window.K7MAP={on:()=>!!document.querySelector(MB.on?'#page-ship.on':'#page-nav.on'),cls:(c,on)=>{for(const e of[document.getElementById('page-nav'),...DOCK])e.classList.toggle(c,!!on)},small:()=>MB.on&&!MB.m.big,docked:()=>MB.on};
+window.K7MAP={on:()=>!!document.querySelector(MB.kind?'#page-ship.on':'#page-nav.on'),cls:(c,on)=>{for(const e of[document.getElementById('page-nav'),...DOCK])e.classList.toggle(c,!!on)},small:()=>!!MB.kind&&!mbBig(),docked:()=>MB.on};
 const mbBig=()=>MB.on&&MB.m.big;
-/* where MAIN has room for it. The other screens keep NAV as a page */
-const mbRoom=()=>!phone&&!OFF.on&&!['edge','tall','port'].some(c=>RTC.contains(c))&&!!NAVM;
-function mbDock(on){if(MB.on===on)return;MB.on=on;RTC.toggle('kd',on);if(on){const pn=document.getElementById('page-nav');for(const c of['plon','plgrid','navsq'])for(const d of DOCK)d.classList.toggle(c,pn.classList.contains(c));DOCK[0].append(NAVM);DOCK[1].append(NAVL);HOST.append(...DOCK);ovrE.append(...['#cvb','#list','#det','#zoom','#sqo'].map(Q).filter(Boolean))}
- else{NAVG.append(NAVM,NAVL);DOCK.forEach(d=>d.remove());Q('#sc').append(...['#cvb','#list','#det','#zoom','#sqo'].map(Q).filter(Boolean));RTC.remove('kb');mbThaw();for(const e of[Q('#sc'),mmE,ovrE,Q('#you'),Q('#pin'),Q('#deck'),Q('#fl')])for(const k of['left','top','width','height','zIndex'])st(e,k,'')}
- K7PLAN.S.big=null;K7PLAN.S.scale=1;Q('#fl')._h=null;LAYK='';mbColumn()}
+/* how MAIN shows it. col: the map in the flight column, its picture (horizon, suit) at the edge of the 3D view, the two trade places.
+   two: a bar standing up has room for both, one over the other. card: a phone has a small card, a tap opens NAV */
+const mbKind=()=>OFF.on||!NAVM?null:phone?document.querySelector('#page-ship.on')?'card':null:RTC.contains('tall')?'two':'col';
+function mbDock(k){if(MB.kind===k)return;const was=MB.kind,home=()=>{NAVG.append(NAVM,NAVL);DOCK.forEach(d=>d.remove())},parts=()=>['#cvb','#list','#det','#zoom','#sqo'].map(Q).filter(Boolean);
+ if(was){home();if(was!=='card'&&!phone)Q('#sc').append(...parts());RTC.remove('kb');mbThaw();for(const e of[Q('#sc'),mmE,ovrE])for(const p of['left','top','width','height','zIndex'])st(e,p,'')}
+ MB.kind=k;MB.on=!!k&&k!=='card';RTC.toggle('kd',MB.on);RTC.toggle('kc',k==='card');RTC.toggle('k2',k==='two');
+ if(k){const pn=document.getElementById('page-nav');for(const c of['plon','plgrid','navsq'])for(const d of DOCK)d.classList.toggle(c,pn.classList.contains(c));DOCK[0].append(NAVM);HOST.append(DOCK[0]);if(k!=='card'){DOCK[1].append(NAVL);HOST.append(DOCK[1]);ovrE.append(...parts())}}
+ K7PLAN.S.big=null;K7PLAN.S.scale=1;K7PLAN.S.drawn=null;Q('#fl')._h=null;LAYK='';mbColumn()}
 /* the picture of the flight column stands at the right edge, the map takes its place */
-function mbColumn(){ovrE.querySelectorAll(':scope>#hz,:scope>#sq').forEach(e=>e.remove());if(!MB.on)return;const e=Q('#fl>#sq')||Q('#fl>#hz');if(e){e.replaceWith(phS);ovrE.append(e)}}
-function mbMeasure(){const mn=Q('#mn'),W=mn.clientWidth,H=mn.clientHeight,g=5,L=W-316-g,h=H-244;if(!W||h<120)return false;MB.S=[0,0,L,h];mbBox(Q('#fl'),[L+g,0,316,H]);mbBox(Q('#you'),[0,h+g,404,112]);mbBox(Q('#pin'),[409,h+g,L-409,112]);mbBox(Q('#deck'),[0,h+122,L,H-h-122]);mbBox(ovrE,MB.S);
- const a=mn.getBoundingClientRect(),b=phS.getBoundingClientRect(),z=a.width/W||1;if(b.height>20)MB.M=[(b.left-a.left)/z,(b.top-a.top)/z,b.width/z,b.height/z];
- const cv=RTC.contains('cv')&&!foot,hz=Math.max(170,Math.min(cv?236:282,h-(cv?263:232))),n=RT.querySelectorAll('#ovr>#sq>button').length,big=MB.m.big,row=n>4||h<440?46:62,sqa=big?Math.max(120,h-58-170):h-120,/* whole rows only */sqm=26+Math.max(1,Math.floor((sqa-26)/(row+5)))*(row+5),sqh=Math.min(sqm,26+n*(row+5));
- const v={'--hz':hz+'px','--lh':h-hz-67-62+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};if(RTC.contains('sqf'))v['--lh']=h-sqh-61-62+'px';MB.lh=parseFloat(v['--lh']);for(const k in v)if(ovrE['_'+k]!==v[k]){ovrE['_'+k]=v[k];ovrE.style.setProperty(k,v[k])}mmE.style.setProperty('--rc','228px');
- st(Q('#nls'),'top',(RTC.contains('sqf')?52+sqh+9:58+hz+9)+'px');return true}
+function mbColumn(){ovrE.querySelectorAll(':scope>#hz,:scope>#sq').forEach(e=>e.remove());if(MB.kind!=='col')return;const e=Q('#fl>#sq')||Q('#fl>#hz');if(e){e.replaceWith(phS);ovrE.append(e)}}
+function mbMeasure(){const mn=Q('#mn'),a=mn.getBoundingClientRect(),z=a.width/mn.clientWidth||1,at=e=>{const b=e.getBoundingClientRect();return[(b.left-a.left)/z,(b.top-a.top)/z,b.width/z,b.height/z]},g=5;let S=at(scP);if(S[2]<200||S[3]<120)return false;const col=MB.kind==='col';
+ if(col){const m=at(phS);if(m[3]>20)MB.M=m}else if(S[2]>S[3]){const w=Math.round((S[2]-g)*.58);MB.M=[S[0]+w+g,S[1],S[2]-w-g,S[3]];S=[S[0],S[1],w,S[3]]}else{const h=Math.round((S[3]-g)*(MB.m.big?.66:.56)),lb=Math.round(h*.36)+'px';ovrE.style.setProperty('--lbh',lb);mmE.style.setProperty('--lbh',lb);MB.M=[S[0],S[1]+h+g,S[2],S[3]-h-g];S=[S[0],S[1],S[2],h]}
+ MB.S=S;mbBox(ovrE,S);const h=S[3],cv=RTC.contains('cv')&&!foot,hz=col?Math.max(150,Math.min(cv?236:282,h-(cv?263:232))):-9,n=RT.querySelectorAll('#ovr>#sq>button').length,big=MB.m.big,row=n>4||h<440?46:62,sqa=big?Math.max(120,h-58-170):h-120,/* whole rows only */sqm=26+Math.max(1,Math.floor((sqa-26)/(row+5)))*(row+5),sqh=Math.min(sqm,26+n*(row+5)),sq=col&&RTC.contains('sqf'),v={'--hz':hz+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};
+ MB.lh=Math.max(0,sq?h-sqh-61-62:h-hz-67-62);v['--lh']=MB.lh+'px';for(const k in v)if(ovrE['_'+k]!==v[k]){ovrE['_'+k]=v[k];ovrE.style.setProperty(k,v[k])}
+ st(Q('#nls'),'top',(sq?52+sqh+9:58+hz+9)+'px');return true}
 /* the 3D view keeps its size while it moves and is only scaled. Its canvas is made new once, at the end */
 function mbFreeze(r){if(MB.fz)return;MB.fz=[r[2],r[3]];Object.assign(Q('#view').style,{inset:'auto',left:0,top:0,width:r[2]+'px',height:r[3]+'px',transformOrigin:'0 0'})}
 function mbThaw(){if(!MB.fz)return;MB.fz=null;Object.assign(Q('#view').style,{inset:'',left:'',top:'',width:'',height:'',transform:''});if(SC)SC.wake(20)}
 function mbPlace(up){const[s,m]=miniRects(MB.S,MB.M,MB.p,up),sc=Q('#sc'),big=MB.m.big;mbBox(sc,s);mbBox(mmE,m);if(MB.fz){const k=Math.max(s[2]/MB.fz[0],s[3]/MB.fz[1]);Q('#view').style.transform=`translate(${(s[2]-MB.fz[0]*k)/2}px,${(s[3]-MB.fz[1]*k)/2}px) scale(${k})`}
  st(sc,'zIndex',up==null?(big?5:2):up?5:2);st(mmE,'zIndex',up==null?(big?2:4):up?2:5);if(window.PLON)K7PLAN.view()}
 /* SC_PADS asks: the small picture has its numbers over it and nothing beside it */
-const mbPads=()=>mbBig()?[8,8,foot?54:60,12]:null;
-function mbShow(){const big=MB.m.big;RTC.toggle('kb',big);DOCK[0].classList.toggle('small',!big);if(big){S.br=null;if(SC)SC.home&&SC.home()}
- /* the pulse round you would paint the whole small map again with every picture */for(const e of NAVM?NAVM.querySelectorAll('.mapwrap svg'):[])if(MB.on&&!big||mbCalm.matches){e.pauseAnimations();e.setCurrentTime(.6)}else e.unpauseAnimations();
+const mbPads=()=>mbBig()?[8,8,foot?54:60,12]:MB.on&&S.port?[44,246,foot?12:14,foot?10:6]:null;
+function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggle('small',!big);if(SC)SC.small=big;if(big){S.br=null;if(SC)SC.home&&SC.home()}
+ /* the pulse round you would paint the whole small map again with every picture */for(const e of NAVM?NAVM.querySelectorAll('.mapwrap svg'):[])if(MB.kind&&!big||mbCalm.matches){e.pauseAnimations();e.setCurrentTime(.6)}else e.unpauseAnimations();
  /* metres over the height of the large map, over the width of the small one */
- K7PLAN.S.big=big?1:null;K7PLAN.S.scale=big?1:.9;K7PLAN.S.nk=0;if(typeof drawMap==='function'&&MODEL.live)drawMap();L4=VT=0}
+ K7PLAN.S.big=big?1:null;K7PLAN.S.scale=!MB.kind||big?1:.9;K7PLAN.S.nk=0;if(typeof drawMap==='function'&&MODEL.live)drawMap();L4=VT=0}
 function mbGo(){if(!MB.on)return;const to=MB.m.big?1:0,from=MB.p,n=++MB.an;if(to===from){mbShow();mbMeasure();mbPlace();return}
  const old=miniRects(MB.S,MB.M,from)[0];mbMeasure();if(mbCalm.matches){MB.p=to;mbShow();mbMeasure();mbPlace();return}
  mbFreeze(old);mbShow();mbMeasure();const t0=performance.now(),up=to>from,f=t=>{if(n!==MB.an)return;const q=Math.max(0,Math.min(1,(t-t0)/300));MB.p=from+(to-from)*q*q*(3-2*q);if(q<1){mbPlace(Math.abs(to-from)>.9?up:null);requestAnimationFrame(f)}else{MB.p=to;mbThaw();mbPlace()}};requestAnimationFrame(f)}
@@ -145,15 +159,15 @@ window.K7STOPS=(()=>{const L=()=>{const r=routeOf();return r?r.stops:[]},
  plan:(P,y)=>{const g=document.getElementById('plStops'),E=document.getElementById('plSE'),v=document.getElementById('plV');if(!g||!v)return;const k=P.S.k||1,W=v.clientWidth,H=v.clientHeight,c=P.S.cam;let h='',e='';
   for(const m of stopMarks(L(),q=>q.xyz&&q.body===P.S.d.body)){const[a,b,z]=m.s.xyz,p=P.far(a/1e3,b/1e3,z/1e3);if(!p)continue;const x=(p.px-c.x)*k,Y=(p.py-c.y)*k,r=K7SHIP.edge(x,Y,W,H,[26,26,26,40]);
    if(!m.i&&y)h=`<path d="M${y.x.toFixed(1)} ${y.y.toFixed(1)}L${p.px.toFixed(1)} ${p.py.toFixed(1)}" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="7" vector-effect="non-scaling-stroke"/><path d="M${y.x.toFixed(1)} ${y.y.toFixed(1)}L${p.px.toFixed(1)} ${p.py.toFixed(1)}" fill="none" stroke="#ffb347" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`+h;
-   if(!r)h+=badge(p.px,p.py,m,+(1/k).toFixed(4));else if(!m.i){/* and clear of the arrow to your ship */const sh=/translate\(([\d.]+) ([\d.]+)\)/.exec((document.getElementById('plE')||{}).innerHTML||''),q=K7SHIP.free(r,W,H,P.keys().concat(sh?[[+sh[1]-20,+sh[2]-26,+sh[1]+20,+sh[2]+34]]:[]));e=`<g transform="translate(${q.x.toFixed(0)} ${q.y.toFixed(0)})"><g transform="rotate(${Math.round(q.a/3)*3})"><path d="M0-22L7-13H-7z" fill="#ffb347"/></g>${badge(0,0,m,1)}${y?`<text y="25">${kmT(Math.hypot(p.px-y.x,p.py-y.y)/1e3)}</text>`:''}</g>`}}
+   if(!r)h+=badge(p.px,p.py,m,+(1/k).toFixed(4));else if(!m.i){/* and clear of the arrow to your ship */const sh=/translate\(([\d.]+) ([\d.]+)\)/.exec((document.getElementById('plE')||{}).innerHTML||''),q=K7SHIP.free(r,W,H,P.keys().concat(P.busy(),sh?[[+sh[1]-20,+sh[2]-26,+sh[1]+20,+sh[2]+34]]:[]));e=`<g transform="translate(${q.x.toFixed(0)} ${q.y.toFixed(0)})"><g transform="rotate(${Math.round(q.a/3)*3})"><path d="M0-22L7-13H-7z" fill="#ffb347"/></g>${badge(0,0,m,1)}${y?`<text y="25">${kmT(Math.hypot(p.px-y.x,p.py-y.y)/1e3)}</text>`:''}</g>`}}
   put(g,h);put(E,e)}}})();
 /* ---- when ---- */
 for(const[n,d]of[['pointerdown',1],['pointerup',0],['pointercancel',0]])addEventListener(n,e=>{d?MB.down.add(e.pointerId):MB.down.delete(e.pointerId);MB.up=performance.now()},true);
 addEventListener('blur',()=>MB.down.clear());
 const mbHeld=()=>MB.down.size>0||performance.now()-MB.up<MINI.LIFT,mbDanger=()=>{const a=MODEL.ann||{};return S.life!=='ok'||!foot&&(a.hit==='maj'||a.misl==='maj')||waOn()};
-function mbStep(){{const o=Q('#sqo');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const on=mbRoom();if(on!==MB.on){mbDock(on);if(on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay()}if(!MB.on||!MODEL.live||!seat)return;
+function mbStep(){{const o=Q('#sqo');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const k=mbKind();if(k!==MB.kind){mbDock(k);MB.sig='';if(MB.on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay()}if(k==='card'){mbHead();return}if(!MB.on||!MODEL.live||!seat)return;
  if(miniStep(MB.m,{now:performance.now(),foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger:mbDanger(),held:mbHeld()}))mbGo();
- const sg=[Q('#mn').clientWidth,Q('#mn').clientHeight,LAYK,RTC.contains('cv'),RTC.contains('sqf'),RT.querySelectorAll('#ovr>#sq>button').length,phS.offsetHeight].join();if(sg!==MB.sig&&!MB.fz){MB.sig=sg;if(mbMeasure())mbPlace();if(SC)SC.fit()}
+ const sg=[Q('#mn').clientWidth,Q('#mn').clientHeight,LAYK,scP.offsetHeight,RTC.contains('cv'),RTC.contains('sqf'),RT.querySelectorAll('#ovr>#sq>button').length,phS.offsetHeight].join();if(sg!==MB.sig&&!MB.fz){MB.sig=sg;if(mbMeasure())mbPlace();if(SC)SC.fit()}
  /* high over a planet: all of it, unless you chose */if(mapMode==='surf'&&!MAPF.manual&&!S.foot&&!window.PLON){const w=wholeBody(SFV==='globe',(MODEL.flight||{}).alt);if(w!==(SFV==='globe')){SFV=w?'globe':'near';SFU=null;drawMap()}}
  DOCK[0].classList.toggle('ord',RTC.contains('ord'));mbHead()}
 function mbHead(){const h=mmE.querySelector('header');let b,s,old='';if(window.PLON){const f=K7PLAN.S.floor,y=K7PLAN.S.you,up=K7SHIP.title();b=up||(LP.d.grid?'GRID':K7PLAN.S.auto&&y&&y.inside&&y.floor==null?'BETWEEN FLOORS':f?PL_FL[f.b.F[f.i].n][0]:K7PLAN.S.auto?'OUTSIDE':'WHOLE SITE');s=f&&!up?plB(f.b):LP.d.grid?LP.d.body:LP.d.name;const a=K7PLAN.S.seen==null?0:plNow()-K7PLAN.S.seen;if(a>8){s=Math.round(a)+' s old';old='a'}}
@@ -172,7 +186,7 @@ function mbAct(k,v){if(k==='mapauto'){MB.m.auto=!MB.m.auto;try{localStorage.setI
  if(k==='cv'&&!foot){mbHand(false);return false}
  return false}
 /* a tap on the small one makes it large, both ways */
-mmE.addEventListener('click',e=>{if(!mbBig()&&!e.target.closest('button'))mbHand(true)});
+mmE.addEventListener('click',e=>{if(MB.kind==='card'){go('nav');return}if(!mbBig()&&!e.target.closest('button'))mbHand(true)});
 {let d=null;const sc=Q('#sc');sc.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY]},true);sc.addEventListener('pointerup',e=>{const q=d;d=null;if(!q||!mbBig()||Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)return;e.stopPropagation();mbHand(false)},true)}
-document.addEventListener('click',e=>{if(!MB.on||!e.target.closest('#bezel .osb[data-p="nav"]'))return;e.stopImmediatePropagation();e.preventDefault();if(!document.querySelector('#page-ship.on'))document.querySelector('#bezel .osb[data-p="ship"]').click(),mbHand(true);else mbHand(!MB.m.big)},true);
+document.addEventListener('click',e=>{if(!e.target.closest('#bezel .osb[data-p="nav"]'))return;/* a phone: the map goes back to its page before that opens */if(MB.kind==='card'){mbDock(null);mbShow();return}if(!MB.on)return;e.stopImmediatePropagation();e.preventDefault();if(!document.querySelector('#page-ship.on'))document.querySelector('#bezel .osb[data-p="ship"]').click(),mbHand(true);else mbHand(!MB.m.big)},true);
 """

@@ -447,7 +447,7 @@ function overlay(){const G=A.geo,c=P.css,big=(1-A.cv)*A.fl,bx=[],hitB=b=>bx.some
  if(A.sy>.5){sysText();return}if(A.gl>.5){globeText();return}if(A.bw>.5){surfText();return}if(A.sy+A.gl+A.bw>.1)return;/* the emblem has no labels */if(S.em||A.em>.1)return;
  /* the outline stands on the pad until the model is there */if(!MESHES[A.k]&&S.shape&&A.ft<.5){const Z=S.shape,k=1.27/(Math.max(Z[0],Z[1]*1.15)/2),yw=G.yaw;g2.beginPath();Z[2].forEach((p,i)=>{const a=p[0]*k,b=p[1]*k,q=pj([a*Math.cos(yw)+b*Math.sin(yw),.30,-a*Math.sin(yw)+b*Math.cos(yw)]);i?g2.lineTo(q[0],q[1]):g2.moveTo(q[0],q[1])});g2.closePath();g2.fillStyle='rgba(120,132,145,.30)';g2.fill();g2.strokeStyle='#dfe5ea';g2.lineWidth=1.5;g2.lineJoin='round';g2.stroke()}
  /* what must stay readable: the numbers, the ship or the figure */
- /* a small picture: the numbers stand in one row over it, only what fits is written */const tight=W<470,NX=tight?W:178,NY=tight?60:S.port?236:258,nb=[0,0,NX-6,NY],ft=A.ft>.5;bx.push(nb);const cb=tight?[0,H,0,H]:[0,H-34,170,H];
+ /* a small picture: the numbers stand in one row over it, only what fits is written */const tight=W<470||!!SC.small,NX=tight?W:178,NY=tight?60:S.port?236:258,nb=[0,0,NX-6,NY],ft=A.ft>.5;bx.push(nb);const cb=tight?[0,H,0,H]:[0,H-34,170,H];
  const cx=pj([0,.5,0])[0],hw=ft?.5:1.3,tw=spinAmt(SP0),s0=pj([-hw,0,0]),s1=pj([hw,ft?2.1:1.1,0]);bx.push([s0[0],s1[1],s1[0],s0[1]+20]);bx.push(cb);
  /* shield sides: named when weak, all of them in COMBAT VIEW. FRONT stands over the dome, it covered the ship before */
  const pz=tight?17:21;g2.font=`700 ${pz}px ${FF}`;const w100=g2.measureText('100%').width+2,wide_=(s)=>{g2.font=`600 11px ${FF}`;return g2.measureText(s).width+s.length};
