@@ -212,7 +212,7 @@ function mbMeasure(){const mn=Q('#mn'),a=mn.getBoundingClientRect(),z=a.width/mn
 function mbFreeze(r){if(MB.fz)return;MB.fz=[r[2],r[3]];Object.assign(Q('#view').style,{inset:'auto',left:0,top:0,width:r[2]+'px',height:r[3]+'px',transformOrigin:'0 0'})}
 function mbThaw(){if(!MB.fz)return;MB.fz=null;Object.assign(Q('#view').style,{inset:'',left:'',top:'',width:'',height:'',transform:''});if(SC)SC.wake(20)}
 function mbPlace(up){const[s,m]=miniRects(MB.S,MB.M,MB.p,up),sc=Q('#sc'),big=MB.m.big;mbBox(sc,s);mbBox(mmE,m);if(MB.fz){const k=Math.max(s[2]/MB.fz[0],s[3]/MB.fz[1]);Q('#view').style.transform=`translate(${(s[2]-MB.fz[0]*k)/2}px,${(s[3]-MB.fz[1]*k)/2}px) scale(${k})`}
- st(sc,'zIndex',up==null?(big?5:2):up?5:2);st(mmE,'zIndex',up==null?(big?2:4):up?2:5);if(window.PLON)K7PLAN.view()}
+ st(sc,'zIndex',up==null?(big?5:2):up?5:2);st(mmE,'zIndex',up==null?(big?2:4):up?2:5);if(window.PLON)K7PLAN.view();else if(mapMode==='surf'&&typeof surfPic==='function')/* the planet's picture lies where the map is, it goes along */surfPic()}
 /* SC_PADS asks: the small picture has its numbers over it and nothing beside it */
 const mbPads=()=>mbBig()?[8,8,foot?54:60,12]:MB.on&&S.port?[44,246,foot?12:14,foot?10:6]:null;
 function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggle('small',!big);if(SC)SC.small=big;if(big){S.br=null;if(SC)SC.home&&SC.home()}
