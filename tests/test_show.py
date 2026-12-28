@@ -35,6 +35,25 @@ class Answers(unittest.TestCase):
         sc_show._STORE = None
         self.dir.cleanup()
 
+    def test_paints_are_known_without_3d(self):
+        got = json.loads(sc_show.answer("/api/3d?k=paints&c=aegs_gladius_dunlevy", on=lambda: False)[1])
+        self.assertEqual(got, {"base": "aegs_gladius", "look": "Paint_D", "paints": [["Paint_D", "Gladius Dunlevy"]], "pics": []})
+        self.assertEqual(json.loads(sc_show.answer("/api/3d?k=paints&c=nothing")[1]), {})
+        self.assertEqual(sc_show.paint_tags("aegs_gladius"), ["Default", "Paint_D"])
+        self.assertIsNone(sc_show.paint_tags("nothing"))
+
+    def test_a_picture_of_a_paint(self):
+        self.assertIsNone(sc_show.paint_picture("aegs_gladius~Paint_D", "480"))      # none made yet
+        self.s.m = dict(M, items=dict(M["items"], **{"paint-480": {"aegs_gladius~paint_d": 2}}))
+        self.assertEqual(json.loads(sc_show.answer("/api/3d?k=paints&c=aegs_gladius")[1])["pics"], ["Paint_D"])
+        self.assertEqual(sc_show.paint_picture("aegs_gladius_dunlevy~Paint_D", "480"), b"TX")      # an edition shares its base ship's
+        for key, size in (("aegs_gladius~Paint_D", "1600"), ("aegs_gladius", "480"), ("~", "480"), (None, "480"), ("aegs_gladius~../x", "480")):
+            self.assertIsNone(sc_show.paint_picture(key, size))
+        self.s._range = lambda *a: (_ for _ in ()).throw(sc_assets.Offline())
+        self.s.enabled = lambda: False
+        os.remove(self.s.path(2))
+        self.assertIsNone(sc_show.paint_picture("aegs_gladius~Paint_D", "480"))      # the page shows the ship's own then
+
     def info(self, c, **k):
         return json.loads(sc_show.answer("/api/3d?k=info&c=" + c, **k)[1])
 
@@ -164,10 +183,34 @@ class Page(unittest.TestCase):
         self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1, 4], False]])
         self.assertEqual(node("return shParts(undefined,{})"), [])
 
+    def test_the_loadout_page_shows_the_guns(self):
+        """guns that fold into the hull are out there, elsewhere they stay in"""
+        clips = json.dumps([{"kind": k} for k in ("gear", "weapon", "wings", "weapon")])
+        self.assertEqual(node(f"return [shRest({clips},{{2:1}},true),shRest({clips},{{2:1}},false),shRest(undefined,undefined,true)]"), [{"1": 1, "2": 1, "3": 1}, {"2": 1}, {}])
+
     def test_too_slow(self):
         """the first frame prepares the materials and doesn't count, neither does a single stall"""
-        run = "[[0,900,916,932,948,964],[0,900,1300,1700,2100,2500],[0,16,32,832,848,864,880],[0,900,1300,1700]].map(shLag)"
+        run = "[[0,900,916,932,948,964],[0,900,1300,1700,2100,2500],[0,16,32,832,848,864,880],[0,900,1300,1700]].map(t=>shLag(t))"
         self.assertEqual(node("return " + run), [False, True, False, False])
+
+    def test_the_reflection_goes_first(self):
+        """over 50 ms a frame the ground loses its reflection, still over 150 ms without it the picture comes, when 3D started by itself"""
+        slow, mid, fine = "[0,900,1300,1700,2100,2500]", "[0,900,980,1060,1140,1220]", "[0,900,916,932,948,964]"
+        got = node(f"return [shGive({slow},false,true),shGive({slow},true,true),shGive({slow},true,false),shGive({mid},false,false),shGive({mid},true,true),shGive({fine},false,true)]")
+        self.assertEqual(got, ["plain", "picture", "", "plain", "", ""])
+
+    def test_the_light(self):
+        """one dark studio: light, edge and mirror world are set once, and the ground can be drawn without the reflection"""
+        gl = sc_csr_show_gl.SHOW_GL
+        for part in ("KEY=[", "RIM=[", "vec3 env(vec3 d)", "!this.plain", "'gr',QV"):
+            self.assertEqual(gl.count(part), 1, part)
+        self.assertNotIn("exp(-y*9.)", gl)
+
+    def test_metal_of_a_livery(self):
+        """a livery's own metal keeps its reflection, its diffuse color is black there"""
+        gl = sc_csr_show_gl.SHOW_GL
+        for part in ("b.mode===2?q?2:1:0", "w.mode===2?pe(w.pal)?2:1:0", "F=bp.z>1.5?bs:bt*bs", "s=wp.z>1.5?ws:ws*wt"):
+            self.assertEqual(gl.count(part), 1, part)
 
     def test_paint_names(self):
         L = [["Paint_B", "Gladius Solar Winds Livery"], ["Default", ""], ["Paint_A", "Gladius Dunlevy"], ["Paint_C", "Zeus Mk II Paint"]]

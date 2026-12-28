@@ -80,6 +80,7 @@ import sc_csr_trades
 import sc_pay
 import sc_deaths
 import sc_feed
+import sc_loadcode
 import sc_loadouts
 import sc_show
 import sc_myspots
@@ -1444,6 +1445,21 @@ def spots_page(channel, account, body=None):
     return dict(res, **_BOOK.page(key, live)) if res["ok"] else res
 
 
+def loadouts_act(b):
+    """Save and remove, or a code to share: {"do": "code", "loadout"} makes one, {"do": "read", "text"} reads one and saves nothing."""
+    do = b.get("do") if isinstance(b, dict) else None
+    if do == "code":
+        L = sc_loadouts.one(b.get("loadout"))
+        return {"ok": True, "code": sc_loadcode.write(L)} if L else {"ok": False, "error": "Not a loadout."}
+    if do == "read":
+        try:
+            L, out = sc_loadcode.read(b.get("text"), sc_csr_items.SPECS.d, sc_show.paint_tags)
+        except sc_loadcode.Bad as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, "loadout": L, "out": out}
+    return _LOADOUTS.act(b)
+
+
 def loadouts_page():
     """/api/loadouts: the saved ones and what you wear now."""
     log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
@@ -1837,6 +1853,12 @@ def asset_answer(path):
         if u.path == "/api/pic":
             # Kestrel says kind: k is the key of the tablet link there
             kind = q.get("kind") or q.get("k")
+            if kind == "paint":                 # "ship~paint". No picture of the paint yet: the ship's own, not kept
+                b = sc_show.paint_picture(q.get("c"), q.get("s"))
+                if b:
+                    return 200, b, "image/webp", keep
+                b = sc_assets.get("ship-480" if q.get("s") == "480" else "ship-1600", str(q.get("c") or "").partition("~")[0])
+                return (200, b, "image/webp", {"Cache-Control": "no-cache"}) if b else (404, "{}", "application/json", None)
             b = sc_assets.get(f"{kind}-{q.get('s')}", q.get("c"))
             if not b and kind == "place":       # no photo: the picture made from the game files
                 b = sc_assets.get(f"made-{q.get('s')}", sc_poi_made.by_name(q.get("c")))
@@ -11197,7 +11219,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/3d":
                 self._send(*sc_show.answer(self.path, sc_is_running, show_on))
             elif p == "/api/specs":
-                self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match")))
+                self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match"), "ptu" if "v=ptu" in self.path else ""))
             elif p == "/api/site":
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._send(*sc_csr_placedata.site_answer({k: v[0] for k, v in q.items()}))
@@ -11367,7 +11389,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(res))
             elif p == "/api/loadouts":             # save, remove
                 try:
-                    res = _LOADOUTS.act(json.loads(self._body() or "{}"))
+                    res = loadouts_act(json.loads(self._body() or "{}"))
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
