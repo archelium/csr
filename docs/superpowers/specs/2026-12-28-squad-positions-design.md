@@ -53,11 +53,29 @@ The user: "we will probably need a new tab, or use PPL tab for creating squad or
 Proposed, waits for the user: PPL becomes SQUAD, no eighth tab. The label fits on iPad, Edge and phone.
 
 - **SQUAD without a squad:** your party from the log, CREATE SQUAD, JOIN SQUAD, and what you share. Nothing is sent before one of the two is pressed.
-  People seen and ships stay below.
 - **SQUAD in a squad:** code, roster, what you share, LEAVE. Party members who aren't in the squad are listed too. The code is covered until SHOW,
   a stream or a screenshot doesn't give it away. LEAVE asks once, the question goes away by itself after 6 s.
 - **NAV:** the map, member and marker lists, MARK MY SPOT, REGROUP ON ME, CENTER. No code, no roster, no LEAVE.
 - A tap on a member on MAIN or NAV centers the map on them and switches to their floor. A tap on the squad's head opens SQUAD.
+
+### People Seen and Ships Go to FEED
+
+The user: "the ships destroyed and people seen should probably be in another tab then? since they have become irrelevant in a SQUAD tab?" Proposed, waits for the user.
+FEED has 13 filters today, most of them empty, and none is called COMBAT. They become seven, every old group has a place:
+
+| New | Takes in |
+|---|---|
+| ALL | everything, as today |
+| COMBAT | ALERTS, SHIP LOST, CRIME STAT, on top the session numbers and the ships destroyed nearby |
+| PEOPLE | PEOPLE, on top the people seen |
+| MISSIONS | MISSIONS, CONTRACT |
+| REWARDS, ZONES | the same |
+| SYSTEM | SHIP, CONNECTION, RADIATION, TIP |
+
+- ANSWER IN GAME stays beside every filter, on the phone above it.
+- A ship in the list isn't repeated under EVENTS, a person with a line of their own neither. ALL still has them in order.
+- People seen today are only those who destroyed a ship near you. New: who sent a party invite, a friend request or money, the log names them too.
+- **Where** isn't in the log line. CSR has to keep the place you were at then, `sc_livelog.py` would add it to each entry. Older entries have none.
 
 ### How to Join
 
