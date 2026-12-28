@@ -363,6 +363,28 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
     return out
 
 
+GLOBE_POINTS = 420
+
+
+def brief(p, cat=None):
+    """plan() for the small box on What's Next: the same stops in the same order. {"n", "placed", "live", "at", "s", "less" (seconds
+    shorter than as accepted, None when that can't be flown), "systems", "start", "stops": [{name, s, task, more}], "body": the first
+    stop's, "route": unit vectors of the stops there, "globe": [unit vectors], "open": [titles without a place]}"""
+    cat = sc_csr_data.catalog() if cat is None else cat
+    unit = lambda v: [round(x / (math.hypot(*v) or 1) * 1000) for x in v]
+    out = {"n": p["n"], "placed": p["placed"], "live": p.get("live", True), "at": p.get("at"), "s": p["s"], "less": p["asked"]["s"] - p["s"] if p["asked"] else None,
+           "systems": len({s["sys"] for s in p["stops"]}), "start": p["start"] and p["start"]["name"], "body": p["body"], "route": [], "globe": [],
+           "stops": [], "open": [m["title"] for m in p["open"]]}
+    for s in p["stops"]:
+        what = s["tasks"] if s["un"] or s["lo"] or not s["titles"] else s["titles"]
+        out["stops"].append({"name": s["name"], "s": s["s"], "task": what[0] if what else "", "more": max(0, len(what) - 1)})
+    if p["body"] and cat:
+        out["route"] = [unit(s["xyz"]) for s in ([p["start"]] if p["start"] else []) + p["stops"] if s["body"] == p["body"]]
+        pts = [r["xyz"] for r in cat.rows if r["body"] == p["body"]]
+        out["globe"] = [unit(v) for v in pts[::max(1, math.ceil(len(pts) / GLOBE_POINTS))]]
+    return out
+
+
 # ---- live, last known, changes -----------------------------------------------------------
 def _open(core, log, cat):
     rows, facs = (core.MIS.rows, core.MIS.factions) if core.MIS.ok else ([], {})

@@ -820,9 +820,8 @@ def check_owned_list(body):
 
 
 def accepted_missions():
-    """The open missions of the log being written, for What's Next. See sc_csr_data.missions()."""
-    st = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
-    return sc_csr_data.missions(sys.modules[__name__], sc_livelog.get_missions(), st.get("place"))
+    """What's Next's box: Mission Plan's stops in Mission Plan's order. See sc_csr_placedata.brief()."""
+    return sc_csr_placedata.brief(csr_plan())
 
 
 def csr_plan():

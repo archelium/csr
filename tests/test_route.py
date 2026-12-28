@@ -5,12 +5,14 @@ import shutil
 import subprocess
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_csr_placedata as D  # noqa: E402
 import sc_plan  # noqa: E402
 import sc_route as R  # noqa: E402
 import sc_slate_route  # noqa: E402
+import sc_stats  # noqa: E402
 
 MID = "%08d-1111-4111-8111-111111111111"
 CAT = sc_plan.load_catalog()
@@ -113,6 +115,37 @@ class Follow(unittest.TestCase):
         self.assertEqual(got["stops"][1]["marker"], LEVSKI["name"])
         h = got["stops"][0]["hold"]
         self.assertEqual((h["scu"], h["load"]), (8, [["Ice", 8, 2, True]]))
+
+
+class Brief(unittest.TestCase):
+    MISSIONS = [haul(1, 90, "Spirits", LEVSKI, BAIJINI), haul(2, 8, "Ice", DELTA, LEVSKI), mission(3, ("Go to nowhere", None))]
+
+    def test_whats_next_has_mission_plans_order(self):
+        """Across bodies and systems, with the player's own order and with one place visited twice."""
+        p = D.plan(self.MISSIONS, dict(DELTA), {}, CAT, "RSI_Galaxy")
+        for q in (p, D.plan(self.MISSIONS + [haul(4, 5, "Tin", LEVSKI, DELTA)], dict(DELTA), {}, CAT), D.plan(self.MISSIONS, None, {}, CAT)):
+            b = D.brief(q, CAT)
+            self.assertEqual([(s["name"], s["s"]) for s in b["stops"]], [(s["name"], s["s"]) for s in q["stops"]])
+            self.assertEqual((b["n"], b["placed"], b["s"], b["body"]), (q["n"], q["placed"], q["s"], q["body"]))
+        self.assertGreater(len({s["sys"] for s in p["stops"]}), 1)
+        self.assertEqual((D.brief(p, CAT)["systems"], D.brief(p, CAT)["open"]), (2, ["Job 3"]))
+        json.dumps(D.brief(p, CAT))
+
+    def test_the_page_gets_it_from_the_same_plan(self):
+        p = dict(D.plan(self.MISSIONS, dict(DELTA), {}, CAT), live=False, at=5)
+        with mock.patch.object(sc_stats, "csr_plan", return_value=p):
+            got = sc_stats.accepted_missions()
+        self.assertEqual([s["name"] for s in got["stops"]], [s["name"] for s in p["stops"]])
+        self.assertEqual((got["live"], got["at"]), (False, 5))
+
+    def test_a_task_is_the_cargo_or_the_contract(self):
+        b = D.brief(D.plan([haul(2, 8, "Ice", DELTA, LEVSKI), mission(5, ("Clear it", BAIJINI))], dict(DELTA), {}, CAT), CAT)
+        self.assertEqual({s["name"]: s["task"] for s in b["stops"]}[BAIJINI["name"]], "Job 5")
+        self.assertEqual(b["stops"][0]["task"], "Pick Up Ice")
+
+    def test_nothing_accepted(self):
+        b = D.brief(D.plan([], None, {}, CAT), CAT)
+        self.assertEqual((b["n"], b["stops"], b["open"], b["less"]), (0, [], [], None))
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

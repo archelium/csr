@@ -63,6 +63,14 @@ const ent=(s,n)=>(STARMAP[s]||[]).find(r=>r[0]===n);let HERE={sys:'nyx',name:'Ny
         self.assertEqual([r["n"] for r in got[:2]], ["Calhoun Pass Emergency Shelter", "Clear View Emergency Shelter"])
         self.assertNotIn("km", got[2])
 
+    def test_an_unknown_position_is_not_an_empty_system(self):
+        import sc_slate_main
+        fn = next(l for l in sc_slate_main.MAIN_JS.splitlines() if l.startswith("function svList("))
+        js = ("const S={svc:'f',nopos:1},PL={near:[]},MODEL={flight:{}},nvDrive=()=>null,esc=x=>x,shortN=x=>x;" + fn
+              + ";hereRow=()=>AT;return svList(4)")
+        self.assertIn("Position unknown", self.run_js(js.replace("AT", "null")))
+        self.assertIn("Stanton Gateway", self.run_js(js.replace("AT", "ent('nyx','Nyx I')")))
+
     def test_every_station_in_space_is_found_on_kestrels_map(self):
         miss = self.run_js("""const out=[];for(const s in SVCS){HERE={sys:s,name:STARMAP[s].find(r=>r[1]==='planet')[0]};const got=new Set(nvServices('f',[]).map(r=>r.n));
  for(const n of """ + json.dumps({s: [n for n, c in b.get("", {}).items() if "f" in c] for s, b in sc_services.SERVICES.items()}) + """[s])if(!got.has(n)&&!got.has(lName(n)))out.push(s+' '+n)}return out""")

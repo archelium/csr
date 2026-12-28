@@ -6,7 +6,6 @@ account()  ships and their history, the rep plan, playtime per day
 shared()   what each standing of a faction opens
 missions() the accepted missions, their stops and the globe under them, asked for while the page is open"""
 import json
-import math
 import os
 import re
 from collections import Counter, defaultdict
@@ -20,7 +19,6 @@ import sc_trades
 
 FLOWN_S = 60            # a ship you held for less was only sat in
 FLIGHTS = 6             # the Ship page lists this many
-GLOBE_POINTS = 420
 
 
 def _sizes():
@@ -226,41 +224,8 @@ def plain(name):
     return re.sub(r"\s+(?=\w*\d)(?=\w*[A-Z])[A-Z0-9]{5,6}\b", "", str(name or "")).strip()
 
 
-def _unit(p, n=1000):
-    r = math.hypot(*p) or 1
-    return [round(v / r * n) for v in p]
-
-
 def _task(t):
     word = {"pickup": "Pick Up", "deliver": "Deliver"}.get(t["role"])
     if not word:
         return t["text"].rstrip(".: ") or t["title"]
     return f"{word} {t['cargo'].title()}" if t["cargo"] else word
-
-
-def missions(core, state, here=None, cat=None):
-    """The accepted missions of a log state:
-    {"n", "placed", "body", "km", "asked_km", "elsewhere", "start", "stops": [{name, area, km, task}],
-     "route": unit vectors, "globe": [unit vectors], "open": [titles without a place]}.
-    here: name of the last known place, the start of the route when it is on the same body."""
-    cat = catalog() if cat is None else cat
-    rows, facs = (core.MIS.rows, core.MIS.factions) if core.MIS.ok else ([], {})
-    ms = sc_plan.open_missions(state, rows, core._mis_match, facs, cat)
-    stops, left = sc_plan.mission_stops(ms)
-    out = {"n": len(ms), "placed": len(ms) - len(left), "body": None, "km": 0, "asked_km": None, "elsewhere": 0,
-           "start": None, "stops": [], "route": [], "globe": [], "open": [m["title"] for m in left]}
-    if not stops or cat is None:
-        return out
-    start = cat.find(here) if here else None
-    if start and (not start["body"] or not any((s["place"]["sys"], s["place"]["body"]) == (start["sys"], start["body"]) for s in stops)):
-        start = None
-    r = sc_plan.plan_route(stops, start, cat=cat)
-    out.update(body=r["body"], km=r["km"], asked_km=r["as_accepted_km"], start=start and plain(start["name"]),
-               elsewhere=sum(len(e["stops"]) for e in r["elsewhere"]),
-               stops=[{"name": plain(s["place"]["name"]), "area": s["place"]["area"], "km": s["leg_km"], "task": _task(s["tasks"][0]),
-                       "more": len(s["tasks"]) - 1} for s in r["stops"]])
-    if r["body"]:
-        out["route"] = [_unit(p["xyz"]) for p in ([start] if start else []) + [s["place"] for s in r["stops"]]]
-        pts = [p["xyz"] for p in cat.rows if p["body"] == r["body"]]
-        out["globe"] = [_unit(p) for p in pts[::max(1, math.ceil(len(pts) / GLOBE_POINTS))]]
-    return out

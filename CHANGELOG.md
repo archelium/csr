@@ -205,6 +205,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
 - **Mission Plan counts minutes** instead of kilometres, take-off, jump and landing included. Coordinates and course are on the place's page.
+- **What's Next** shows the stops in Mission Plan's order, in minutes, across planets and systems.
 - All logs are read once more after the update.
 - **Blueprints you own can be tracked too,** for their materials.
 - **Daylight on every planet and moon of Stanton,** in Places and on Kestrel. Pyro still needs a first reading.
