@@ -13,6 +13,7 @@ import sc_live_files  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_slate_mini as M  # noqa: E402
 import sc_slate_scene  # noqa: E402
+import sc_slate_squad_nav  # noqa: E402
 
 NODE = shutil.which("node")
 RUN = r"""
@@ -123,6 +124,43 @@ class MapTests(unittest.TestCase):
 
     def test_the_grid_opens_by_itself_on_main_only(self):
         self.assertIn("LP.view=a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null", sc_slate.sc_slate_plan.PLAN_JS)
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class SpreadTests(unittest.TestCase):
+    def spread(self, marks, me=None, was=None):
+        src = re.search(r"function sqSpread\(.*?\n return out\}", sc_slate_squad_nav.SQUAD_NAV_JS, re.S).group(0)
+        r = subprocess.run([NODE, "-"], input=src + f";process.stdout.write(JSON.stringify(sqSpread({json.dumps(marks)},{json.dumps(me)},{json.dumps(was)})))", capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        return json.loads(r.stdout)
+
+    def at(self, marks, got):
+        return {m["id"]: (m["x"] + got[m["id"]][0], m["y"] + got[m["id"]][1]) for m in marks if isinstance(got[m["id"]], list)}
+
+    def test_the_most_urgent_keeps_its_place_and_nobody_overlaps(self):
+        marks = [{"id": "m1", "x": 0, "y": 0, "r": 4}, {"id": "m3", "x": 4, "y": 2, "r": 1}, {"id": "k1", "x": 2, "y": 5, "r": 5}]
+        got = self.spread(marks, [6, 60])
+        self.assertEqual(got["m3"], [0, 0])
+        p = list(self.at(marks, got).values())
+        self.assertEqual(len(p), 3)
+        for i, a in enumerate(p):
+            for b in p[i + 1:]:
+                self.assertGreaterEqual(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** .5, 37.9)
+
+    def test_far_apart_nothing_moves(self):
+        self.assertEqual(self.spread([{"id": "m1", "x": 0, "y": 0, "r": 4}, {"id": "m2", "x": 80, "y": 0, "r": 4}]), {"m1": [0, 0], "m2": [0, 0]})
+
+    def test_who_finds_no_room_is_counted(self):
+        marks = [{"id": f"m{i:02}", "x": 0, "y": 0, "r": 4} for i in range(14)]
+        got = self.spread(marks)
+        placed = self.at(marks, got)
+        self.assertGreaterEqual(len(placed), 7)
+        self.assertTrue(all(v["on"] in placed for v in got.values() if isinstance(v, dict)))
+        self.assertEqual(len(got), 14)
+
+    def test_a_place_once_taken_is_kept(self):
+        marks = [{"id": "m1", "x": 0, "y": 0, "r": 4}, {"id": "m2", "x": 1, "y": 0, "r": 4}]
+        self.assertEqual(self.spread(marks, None, {"m2": [0, 41]})["m2"], [0, 41])
 
 
 class PageTests(unittest.TestCase):
