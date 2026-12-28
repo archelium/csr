@@ -106,6 +106,24 @@ class Plan(unittest.TestCase):
         self.assertLess(near["g"][1], 15)
         self.assertLess(near["e"][0], 0)
 
+    def test_another_body_is_not_on_the_plan(self):
+        got = self.js("(()=>{const w=K7PLAN.worldAt(1,2,0);K7PLAN.S.d.body='Nyx I';return['Nyx I','Daymar',undefined].map(b=>!!K7PLAN.planAt(w.x,w.y,w.z,b))})()")
+        self.assertEqual(got, [True, False, True])
+
+    def test_the_grid_is_north_up_and_in_metres(self):
+        """at the poles, the equator and in between: 100 m north is up, 50 m east is right, 12 m over you is 12 m"""
+        got = self.js("""[[0,0,1000],[0,0,-1000],[1000,0,0],[0,-295,0],[-600,600,-500],[300,-200,900]].map(([x,y,z])=>{const g=K7PLAN.gridAt(x,y,z,'X');K7PLAN.load(g,g);
+          const R=Math.hypot(x,y,z),u=[x/R,y/R,z/R],q=Math.hypot(u[0],u[1])||1e-9,e=[-u[1]/q,u[0]/q,0],n=[u[1]*e[2]-u[2]*e[1],u[2]*e[0]-u[0]*e[2],u[0]*e[1]-u[1]*e[0]],at=(E,N,U)=>[0,1,2].map(i=>[x,y,z][i]+(E*e[i]+N*n[i]+U*u[i])/1e3);
+          const p=q>1e-6?K7PLAN.planAt(...at(50,100,12)):{px:50,py:-100,h:12},w=K7PLAN.worldAt(300,-400,5),b=K7PLAN.planAt(w.x,w.y,w.z);return[Math.hypot(p.px-50,p.py+100,p.h-12),Math.hypot(b.px-300,b.py+400,b.h-5),p.floor??null,K7PLAN.plan.floors.length,K7PLAN.plan.north]})""")
+        for off, back, floor, floors, north in got:
+            self.assertLess(off, .05)
+            self.assertLess(back, .05)
+            self.assertEqual((floor, floors, north), (None, 0, 90))
+
+    def test_a_spot_picked_on_the_grid_has_your_height(self):
+        got = self.js("(()=>{const g=K7PLAN.gridAt(-600,600,-500,'X');K7PLAN.load(g,g);const w=K7PLAN.worldAt(0,0,7);K7PLAN.feed({...w,t:1});K7PLAN.tick(1);const p=K7PLAN.pick(410,310);return[p.inside,p.floor,Math.round(p.h),Math.round(K7PLAN.planAt(p.x,p.y,p.z).h)]})()")
+        self.assertEqual(got, [False, None, 7, 7])
+
 
 if __name__ == "__main__":
     unittest.main()

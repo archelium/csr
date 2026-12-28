@@ -13,6 +13,7 @@ import sc_live_files  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_slate_snd  # noqa: E402
 import sc_slate_squad as Q  # noqa: E402
+import sc_slate_squad_nav as N  # noqa: E402
 import sc_sound  # noqa: E402
 import sc_squad  # noqa: E402
 import sc_squad_marks  # noqa: E402
@@ -49,7 +50,7 @@ class ModelTests(unittest.TestCase):
         r = node(ME + MAN + "const L=[man({}),man({},{hp:28}),man({},{st:'down',hp:0}),man({},{injuries:{rl:'min',t:'sev'}}),man({},null),man({link:'stale',age:24}),man({shard:'other'}),"
                  "man({body:'Daymar'}),man({x:600.005}),man({},{hp:null,o2:null,mags:null}),man({link:'lost',age:90},{hp:10})];return L.map(m=>[m.note,m.bad,m.dn,m.way&&Math.round(m.way.m)])")
         self.assertEqual(r, [["", False, False, 50], ["", True, False, 50], ["", False, True, 50], ["TORSO SEVERE", True, False, 50], ["POSITION ONLY", False, False, 50],
-                             ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["DAYMAR", False, False, None], ["5 m UP", False, False, 50],
+                             ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["DAYMAR", False, False, None], ["+5 m", False, False, 50],
                              ["", False, False, 50], ["LAST 90s", False, False, 50]])
 
     def test_who_needs_help_comes_first(self):
@@ -84,11 +85,21 @@ class PageTests(unittest.TestCase):
 
     def test_the_icons_exist(self):
         have = set(re.findall(r'<symbol id="([\w-]+)"', sc_slate.slate_html() + sc_live_files.built()["/live/main.js"][1].replace('\\"', '"')))
-        used = set(re.findall(r"ic\('([\w-]+)'", Q.SQUAD_JS)) | set(re.findall(r"\['([\w]-[\w-]+)','[A-Z]", Q.SQUAD_MODEL_JS))
+        used = set(re.findall(r"ic\('([\w-]+)'", Q.SQUAD_JS + N.SQUAD_NAV_JS)) | set(re.findall(r"\['([\w]-[\w-]+)','[A-Z]", Q.SQUAD_MODEL_JS))
         self.assertEqual(used - have, set())
 
     def test_the_model_carries_the_squad_and_null_without_a_relay(self):
         self.assertIn("squad: payload.squad || null", sc_slate.slate_html())
+
+    def test_the_ring_has_every_kind_once(self):
+        ring = re.search(r"SQ_RING=\[(.*?)\]", N.SQUAD_NAV_JS).group(1).replace("'", "").split(",")
+        self.assertEqual(sorted(ring), sorted(sc_squad_marks.KINDS))
+
+    def test_the_plan_has_what_nav_asks_for(self):
+        import sc_slate_plan
+        used = set(re.findall(r"\bP\.(\w+)", N.SQUAD_NAV_JS)) - {"S"}
+        api = re.search(r"const API=\{(.*?)\};", sc_slate_plan.PLAN_JS, re.S).group(1)
+        self.assertEqual({k for k in used if not re.search(rf"\b{k}\b", api)}, set())
 
     def test_main_js_is_complete(self):
         txt = sc_live_files.built()["/live/main.js"][1]

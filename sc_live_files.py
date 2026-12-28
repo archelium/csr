@@ -21,6 +21,7 @@ import sc_slate_off
 import sc_slate_route
 import sc_slate_scene
 import sc_slate_squad
+import sc_slate_squad_nav
 
 CTYPE = "text/javascript; charset=utf-8"
 CACHE = "private, max-age=31536000, immutable"
@@ -57,8 +58,8 @@ def _scene():
 
 def _main():
     m, o, q = sc_slate_main, sc_slate_off, sc_slate_squad
-    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + sc_slate_paid.PAID_CSS + sc_slate_route.ROUTE_CSS + sc_slate_mine.MINE_CSS + o.OFF_CSS + sc_slate_jobs.JOBS_CSS + q.SQUAD_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS + q.SQUAD_ICONS)
-            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + o.OFF_MODEL_JS + "const OFF_PIC=" + json.dumps(sc_slate_emblem.EMBLEM_PIC) + ";\n" + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS).replace("/*__MINE__*/", "const ORES=" + json.dumps(sc_mining.file(), ensure_ascii=False, separators=(",", ":")) + ";" + sc_slate_mine.MINE_MODEL_JS + sc_slate_mine.MINE_JS).replace("/*__SQUAD__*/", q.SQUAD_MODEL_JS + q.SQUAD_JS) + "})();\n")
+    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + sc_slate_paid.PAID_CSS + sc_slate_route.ROUTE_CSS + sc_slate_mine.MINE_CSS + o.OFF_CSS + sc_slate_jobs.JOBS_CSS + q.SQUAD_CSS + sc_slate_squad_nav.SQUAD_NAV_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS + q.SQUAD_ICONS)
+            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + o.OFF_MODEL_JS + "const OFF_PIC=" + json.dumps(sc_slate_emblem.EMBLEM_PIC) + ";\n" + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS).replace("/*__MINE__*/", "const ORES=" + json.dumps(sc_mining.file(), ensure_ascii=False, separators=(",", ":")) + ";" + sc_slate_mine.MINE_MODEL_JS + sc_slate_mine.MINE_JS).replace("/*__SQUAD__*/", q.SQUAD_MODEL_JS + q.SQUAD_JS + sc_slate_squad_nav.SQUAD_NAV_JS + "setInterval(squadTick,250);\n") + "})();\n")
 
 
 SCRIPTS = {"/live/scene.js": _scene, "/live/main.js": _main}
