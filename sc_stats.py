@@ -1810,6 +1810,24 @@ def models_switch(on):
         return save_config(cfg)
 
 
+def show_on():
+    """Settings > Online Data > 3D ships in the Catalog, in Loadouts and on your ships' pages."""
+    return load_config().get("show3d") is not False
+
+
+def show_switch(on):
+    with _CONFIG_LOCK:
+        cfg = load_config()
+        cfg.pop("show3d", None)
+        if not on:
+            cfg["show3d"] = False
+        return save_config(cfg)
+
+
+def models_state():
+    return dict(sc_assets.store().state(), show=show_on())
+
+
 def _json_safe(o):
     """NaN and infinity become None. JSON.parse in the page rejects them."""
     if isinstance(o, float):
@@ -8973,6 +8991,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div>
         <div class="ol-s"><b>3D Models and Pictures.</b> Downloaded from GitHub the first time they're needed, then kept on this PC.</div>
         <label class="tlmchk"><input type="checkbox" id="mdlOn"> <span>Download when needed</span></label>
+        <label class="tlmchk"><input type="checkbox" id="mdl3d"> <span>3D ships</span></label>
         <div id="mdlWhen"></div>
       </div>
       <button class="mbtn ghost" id="mdlBtn">Download All</button>
@@ -10111,7 +10130,7 @@ let MDL=null, mdlT=0;
 function mdlShow(m){
   if(m) MDL=m; if(!MDL||!$('#mdlBar')) return;
   const mb=n=>fmt(Math.round(n/1e6))+' MB', full=MDL.have>=MDL.total, b=$('#mdlBtn');
-  $('#mdlBar').hidden=!MDL.total; $('#mdlOn').checked=MDL.on;
+  $('#mdlBar').hidden=!MDL.total; $('#mdlOn').checked=MDL.on; $('#mdl3d').checked=MDL.show;
   $('#mdlWhen').textContent=full?`All on this PC, ${mb(MDL.of)}`:`${mb(MDL.bytes)} of ${mb(MDL.of)} on this PC`+(MDL.error&&!MDL.running?'. No connection to GitHub, try again later.':'');
   b.textContent=MDL.running?'Stop':'Download All'; b.disabled=full||(!MDL.on&&!MDL.running);
   clearTimeout(mdlT); if(MDL.running&&$('#set-online').offsetParent) mdlT=setTimeout(mdlLoad,1000);
@@ -10120,6 +10139,7 @@ function mdlLoad(){ fetch('/api/models').then(r=>r.json()).then(mdlShow).catch((
 function mdlPost(w){ fetch('/api/models/'+w,{method:'POST'}).then(r=>r.json()).then(r=>mdlShow(r.models)).catch(()=>{}); }
 $('#mdlBtn').onclick=()=>mdlPost(MDL&&MDL.running?'cancel':'all');
 $('#mdlOn').onchange=e=>mdlPost(e.target.checked?'on':'off');
+$('#mdl3d').onchange=e=>fetch('/api/models/3d-'+(e.target.checked?'on':'off'),{method:'POST'}).then(r=>r.json()).then(r=>{ mdlShow(r.models); shSwitched(); }).catch(()=>{});
 
 // ---- settings window ----
 // setOpen('telemetry') opens one section. Without a name it's Updates while one is waiting,
@@ -11106,7 +11126,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     cwarn(f"loadouts: {e!r}")
                     self._send(500, "{}")
             elif p == "/api/3d":
-                self._send(*sc_show.answer(self.path, sc_is_running))
+                self._send(*sc_show.answer(self.path, sc_is_running, show_on))
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match")))
             elif p == "/api/site":
@@ -11122,7 +11142,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p in ASSET_PATHS:
                 self._send(*asset_answer(self.path))
             elif p == "/api/models":
-                self._send(200, json.dumps(sc_assets.store().state()))
+                self._send(200, json.dumps(models_state()))
             elif p == "/api/telemetry/fast":
                 serve_fast(self, recorder.live)
             elif p in ("/api/telemetry/live", "/api/telemetry/status", "/api/telemetry/ship"):
@@ -11393,12 +11413,14 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # reply first, then bring the process down from a side thread so the
                 # browser actually receives the response
                 threading.Thread(target=_power_down, args=(False,), daemon=True).start()
-            elif p in ("/api/models/all", "/api/models/cancel", "/api/models/on", "/api/models/off"):
+            elif p in ("/api/models/all", "/api/models/cancel", "/api/models/on", "/api/models/off",
+                       "/api/models/3d-on", "/api/models/3d-off"):
                 self._body()
                 st = sc_assets.store()
                 ok = {"all": st.start_all, "cancel": st.cancel_all, "on": lambda: models_switch(True),
-                      "off": lambda: models_switch(False)}[p.rsplit("/", 1)[1]]()
-                self._send(200, json.dumps({"ok": bool(ok), "models": st.state()}))
+                      "off": lambda: models_switch(False), "3d-on": lambda: show_switch(True),
+                      "3d-off": lambda: show_switch(False)}[p.rsplit("/", 1)[1]]()
+                self._send(200, json.dumps({"ok": bool(ok), "models": models_state()}))
             elif p in ("/api/update/start", "/api/update/cancel", "/api/update/seen", "/api/update/check",
                        "/api/update/settings"):
                 u, what, ok = _UPDATER["u"], p.rsplit("/", 1)[1], False

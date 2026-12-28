@@ -495,5 +495,6 @@ function secShip(){
     secBox('Hours by Patch',lost.length?'Numbers Mark a Loss':'',colsHtml(ord.map(p=>[esc(pShort(p))+mark(p),s.per[p]||0,1,hrs(s.per[p]||0)]),{st:'min-height:8rem',below:gaps?`<div class="s-gap">${gaps}</div>`:''}),'flex:1')+
     `<div class="s-grid s-two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${secBox('Last Flights',since,`<div class="s-four">${fl||`<div class="s-empty">${D.since?'No Flight Recorded':'Record Telemetry to See Flights'}</div>`}</div>`)}`+
     secBox('Where It Was Lost',[lost.length?`${fmt(lost.length)} Known`:'',s.self?`${plural(s.self,'Self-Destruct')} Not Counted`:''].filter(Boolean).join(', '),`<div class="s-four">${ls||'<div class="s-empty">No Loss Known</div>'}</div>`)+'</div></div>';
+  shMine(s);
 }
 """

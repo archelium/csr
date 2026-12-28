@@ -54,6 +54,11 @@ class Answers(unittest.TestCase):
         self.assertEqual(sc_show.answer("/api/3d?k=tex&c=ab")[1:3], (b"TX", "image/webp"))
         self.assertEqual([sc_show.answer(p)[0] for p in ("/api/3d?k=gun&c=g_s1_x", "/api/3d?k=blobs&c=0", "/api/3d?k=tex&c=../x", "/api/3d")], [404] * 4)
 
+    def test_switched_off(self):
+        off = {"on": lambda: False}
+        self.assertEqual(self.info("aegs_gladius", **off), {})
+        self.assertEqual([sc_show.answer("/api/3d?k=%s" % q, **off)[0] for q in ("ship&c=aegs_gladius", "gun&c=g_s1", "tex&c=ab", "js")], [404] * 4)
+
     def test_offline(self):
         with mock.patch.object(self.s, "get", side_effect=sc_assets.Offline()):
             self.assertEqual(sc_show.answer("/api/3d?k=ship&c=aegs_gladius")[0], 503)
@@ -158,6 +163,11 @@ class Page(unittest.TestCase):
         clips = [{"kind": k} for k in ("gear", "door", "wings", "gear", "ladder", "other")]
         self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1, 4], False]])
         self.assertEqual(node("return shParts(undefined,{})"), [])
+
+    def test_too_slow(self):
+        """the first frame prepares the materials and doesn't count, neither does a single stall"""
+        run = "[[0,900,916,932,948,964],[0,900,1300,1700,2100,2500],[0,16,32,832,848,864,880],[0,900,1300,1700]].map(shLag)"
+        self.assertEqual(node("return " + run), [False, True, False, False])
 
     def test_paint_names(self):
         L = [["Paint_B", "Gladius Solar Winds Livery"], ["Default", ""], ["Paint_A", "Gladius Dunlevy"], ["Paint_C", "Zeus Mk II Paint"]]
