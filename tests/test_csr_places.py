@@ -234,6 +234,13 @@ class Store(unittest.TestCase):
         self.assertEqual((got["live"], got["n"], [s["name"] for s in got["stops"]], got["start"]["name"]), (False, 2, ["Two"], "Start Lab"))
         self.assertGreater(got["at"], 0)
 
+    def test_stations_are_no_cities_on_the_map(self):
+        js = P.PLACES_JS
+        self.assertIn("['station','Stations','Station']", js)
+        self.assertIn("t[1]='station'", js)
+        for n in ("Glaciem Ring", "Keeger Belt"):
+            self.assertIn(n, js)
+
     def test_the_last_session_can_be_cleared(self):
         self.now()
         self.assertEqual(self.now(False)["n"], 2)

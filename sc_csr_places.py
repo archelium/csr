@@ -58,9 +58,13 @@ PLACES_JS = sc_bodies.BODY_JS + r"""
 // 9 quantum travel, 10 arrival km, 11 picture 1 own 2 similar, 12 picture key or -1
 let PLC=null, plcWait=null, PLN=null, plnAt=0;
 const PR={N:0,B:1,T:2,X:3,A:6,G:7,NAMED:8,QT:9,ARR:10,PIC:11,KEY:12};
-const PG=[['city','Cities','City'],['outpost','Outposts','Outpost'],['facility','Facilities','Facility'],['security','Security','Security'],['outlaw','Outlaw','Outlaw'],['derelict','Derelicts','Derelict'],['cave','Caves','Cave'],['wreck','Wrecks','Wreck'],['space','Space Points','Space Point'],['other','Other','Other']];
-const PSIGN={outpost:0,facility:1,city:5,security:2,outlaw:3,derelict:3,cave:4,wreck:4,space:6,other:7}, PRANK={city:0,facility:1,outpost:2,security:3,outlaw:4,derelict:5,wreck:6,cave:7,space:8,other:9};
-const SIGN_SVG=['<circle cx="8" cy="8" r="3.2" fill="currentColor"/>','<path d="M3.5 3.5h9v9h-9z" fill="currentColor"/>','<path d="M8 2l6 11H2z" fill="none" stroke="currentColor" stroke-width="1.8"/>','<path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2"/>','<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/>','<path d="M8 2l6 6-6 6-6-6z" fill="currentColor"/>','<path d="M3.5 3.5h9v9h-9z" fill="none" stroke="currentColor" stroke-width="1.8"/>','<circle cx="8" cy="8" r="2.5" fill="currentColor" opacity=".45"/>'];
+const PG=[['city','Cities','City'],['station','Stations','Station'],['outpost','Outposts','Outpost'],['facility','Facilities','Facility'],['security','Security','Security'],['outlaw','Outlaw','Outlaw'],['derelict','Derelicts','Derelict'],['cave','Caves','Cave'],['wreck','Wrecks','Wreck'],['space','Space Points','Space Point'],['other','Other','Other']];
+const PSIGN={outpost:0,facility:1,city:5,station:8,security:2,outlaw:3,derelict:3,cave:4,wreck:4,space:6,other:7}, PRANK={city:0,station:.5,facility:1,outpost:2,security:3,outlaw:4,derelict:5,wreck:6,cave:7,space:8,other:9};
+const SIGN_SVG=['<circle cx="8" cy="8" r="3.2" fill="currentColor"/>','<path d="M3.5 3.5h9v9h-9z" fill="currentColor"/>','<path d="M8 2l6 11H2z" fill="none" stroke="currentColor" stroke-width="1.8"/>','<path d="M3 3l10 10M13 3L3 13" stroke="currentColor" stroke-width="2"/>','<circle cx="8" cy="8" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/>','<path d="M8 2l6 6-6 6-6-6z" fill="currentColor"/>','<path d="M3.5 3.5h9v9h-9z" fill="none" stroke="currentColor" stroke-width="1.8"/>','<circle cx="8" cy="8" r="2.5" fill="currentColor" opacity=".45"/>','<path d="M8 2l6 6-6 6-6-6z" fill="none" stroke="currentColor" stroke-width="1.8"/>'];
+// belts to name on the map of a system: system, radius in m, name
+const BELTS=[['nyx',1.5e10,'Glaciem Ring'],['nyx',4.8e10,'Keeger Belt']];
+// a place in space worth its name from afar: a city, a gateway, a station with a name of its own
+let landN=null; const landmark=i=>{ const p=plcP(i), g=pType(i); if(g[1]!=='city'&&g[1]!=='station'||g[0]==='Breaker Station') return false; if(!landN||landN.of!==PLC){ landN=new Map(); landN.of=PLC; PLC.p.forEach(q=>landN.set(q[0]+q[1],(landN.get(q[0]+q[1])||0)+1)); } return p[0]!=='Station'&&landN.get(p[0]+p[1])===1; };
 const signSvg=g=>`<svg class="s-sg" viewBox="0 0 16 16" aria-hidden="true">${SIGN_SVG[PSIGN[g]??7]}</svg>`;
 const vDot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2], vUnit=v=>{ const l=Math.hypot(...v)||1; return v.map(x=>x/l); }, vX=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const plcP=i=>PLC.p[i], pXyz=i=>PLC.p[i].slice(3,6), pType=i=>PLC.t[PLC.p[i][PR.T]], pBody=i=>PLC.p[i][PR.B]>=0?PLC.b[PLC.p[i][PR.B]]:null, pSys=i=>{ const b=PLC.p[i][PR.B]; return b>=0?PLC.b[b][1]:-1-b; };
@@ -79,7 +83,7 @@ function posKm(a,A,b,B){
 const kmText=(d,unit)=>d==null?'\u2013':d>=1e5?`${(d/1e6).toFixed(d<1e7?2:1)} Gm`:(d<1000?d.toFixed(1):fmt(Math.round(d)))+(unit?' km':'');
 function plcLoad(then){
   if(PLC){ then(); return; }
-  (plcWait=plcWait||fetch('/api/places').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ d.hay=d.p.map((p,i)=>[d.f[i]||p[0],p[0],d.t[p[2]][0],d.t[p[2]][0]==='Stronghold'?'fort':'',d.m[i]?d.e[d.m[i][0]]:'',d.a[p[6]],d.g[p[7]],p[1]>=0?d.b[p[1]][0]:'space',d.s[p[1]>=0?d.b[p[1]][1]:-1-p[1]][1]].join(' ').toLowerCase().replace(/[\u2018\u2019]/g,"'")); PLC=d; }))
+  (plcWait=plcWait||fetch('/api/places').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ d.t.forEach(t=>{ if(t[1]==='city'&&/Station|Gateway/.test(t[0])) t[1]='station'; }); d.hay=d.p.map((p,i)=>[d.f[i]||p[0],p[0],d.t[p[2]][0],d.t[p[2]][0]==='Stronghold'?'fort':'',d.m[i]?d.e[d.m[i][0]]:'',d.a[p[6]],d.g[p[7]],p[1]>=0?d.b[p[1]][0]:'space',d.s[p[1]>=0?d.b[p[1]][1]:-1-p[1]][1]].join(' ').toLowerCase().replace(/[\u2018\u2019]/g,"'")); PLC=d; }))
     .then(then).catch(()=>{ plcWait=null; const e=$('#plWait'); if(e) e.textContent='The Place List Did Not Load'; });
 }
 const waitBox=t=>`<div class="s-empty" id="plWait">${t}</div>`;
@@ -107,7 +111,7 @@ function mapPin(g,T,x,y,s,r,c){ g.fillStyle=T('--cut'); g.beginPath(); g.arc(x,y
 function mapSign(g,k,x,y,s){
   g.beginPath(); if(k===0||k===7){ g.arc(x,y,(k?1.5:2)*s,0,7); g.fill(); } else if(k===1) g.fillRect(x-2.5*s,y-2.5*s,5*s,5*s); else if(k===6) g.strokeRect(x-2.2*s,y-2.2*s,4.4*s,4.4*s);
   else if(k===2){ g.moveTo(x,y-3.8*s); g.lineTo(x+3.5*s,y+2.7*s); g.lineTo(x-3.5*s,y+2.7*s); g.closePath(); g.stroke(); } else if(k===3){ g.moveTo(x-2.7*s,y-2.7*s); g.lineTo(x+2.7*s,y+2.7*s); g.moveTo(x+2.7*s,y-2.7*s); g.lineTo(x-2.7*s,y+2.7*s); g.stroke(); }
-  else if(k===5){ g.moveTo(x,y-4.2*s); g.lineTo(x+4.2*s,y); g.lineTo(x,y+4.2*s); g.lineTo(x-4.2*s,y); g.closePath(); g.fill(); } else { g.arc(x,y,2.7*s,0,7); g.stroke(); }
+  else if(k===5||k===8){ g.moveTo(x,y-4.2*s); g.lineTo(x+4.2*s,y); g.lineTo(x,y+4.2*s); g.lineTo(x-4.2*s,y); g.closePath(); k===5?g.fill():g.stroke(); } else { g.arc(x,y,2.7*s,0,7); g.stroke(); }
 }
 // places nearer than th join the first of them, the ranks decide who stays. The same at every turn of the globe
 function mapJoin(ids,pos,th){
@@ -155,7 +159,7 @@ function mapNew(box,o){
     const pr=(p,k=1)=>{ const q=[p[0]*k-C[0],p[1]*k-C[1],p[2]*k-C[2]]; return [cx+vDot(q,A.r)*S,cy-vDot(q,A.u)*S,vDot(p,A.c)*k]; }, shown=q=>!B||q[2]>.015||Math.hypot(q[0]-cx,q[1]-cy)>S*1.01, inside=q=>q[0]>-20&&q[1]>-20&&q[0]<w+20&&q[1]<h+20;
     // the surface: there at once when it was already loaded, else it fades in over the plain globe
     let tex=null, fade=0; if(B){ const b=PLC.b[o.body], K=b[6]&&b[6].length?bodyKit():null, now=performance.now(); m.pic=tex=K&&K.pics.get(b[0],b[6],S*cv.width/w); if(!tex){ at0=0; had=1; } else { if(!at0) at0=had&&!calm()?now:now-600; fade=Math.min(1,(now-at0)/500); if(fade<1&&!fq){ fq=1; requestAnimationFrame(()=>{ fq=0; draw(); }); } } }
-    hits=[]; const names=[]; const path=(P,st,lw,lift)=>{ g.strokeStyle=st; g.lineWidth=lw; g.beginPath(); let on=0; P.forEach((p,j)=>{ const q=pr(p,lift?1+Math.sin(j/(P.length-1)*Math.PI)*lift:1); if(B&&q[2]<0){ on=0; return; } on?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]); on=1; }); g.stroke(); };
+    hits=[]; const names=[], belts=[], far=!B&&!o.dots&&V.z<4; const path=(P,st,lw,lift)=>{ g.strokeStyle=st; g.lineWidth=lw; g.beginPath(); let on=0; P.forEach((p,j)=>{ const q=pr(p,lift?1+Math.sin(j/(P.length-1)*Math.PI)*lift:1); if(B&&q[2]<0){ on=0; return; } on?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]); on=1; }); g.stroke(); };
     if(B){
       g.save(); g.shadowColor=T('--m-shade'); g.shadowBlur=S*.1; g.shadowOffsetY=S*.03; g.fillStyle=T('--m3'); g.beginPath(); g.arc(cx,cy,S,0,7); if(V.z<3) g.fill(); g.restore();
       g.save(); g.beginPath(); g.arc(cx,cy,S,0,7); g.clip(); const L=Math.min(S,Math.max(w,h)), gr=g.createRadialGradient(cx-L*.42,cy-L*.5,L*.04,cx-L*.12,cy-L*.12,L*1.12); [[0,'--m0'],[.32,'--m1'],[.66,'--m2'],[1,'--m3']].forEach(([a,c])=>gr.addColorStop(a,T(c))); g.fillStyle=gr; g.fillRect(0,0,w,h);
@@ -173,15 +177,16 @@ function mapNew(box,o){
     } else {
       // the ways of the planets, the star and the bodies
       const O=PLC.b.filter(b=>b[1]===o.sys); for(const b of O) if(!b[2]){ const r=Math.hypot(b[5][0],b[5][1])*1e9/U; path([...Array(181)].map((_,i)=>[r*Math.cos(i*2*D2),r*Math.sin(i*2*D2),0]),T('--m-grid'),1); }
+      for(const [s,r,n] of BELTS) if(s===PLC.s[o.sys][0]){ const k=r/U, P=[...Array(181)].map((_,i)=>[k*Math.cos(i*2*D2),k*Math.sin(i*2*D2),0]); g.globalAlpha=.3; path(P,T('--m-grid'),9*z); g.globalAlpha=1; const f=(V.lo+35)*D2, q=pr([k*Math.cos(f),k*Math.sin(f),0]); if(inside(q)) belts.push([q[0],q[1],n]); }
       const s0=pr([0,0,0]); if(inside(s0)){ const q=g.createRadialGradient(s0[0],s0[1],0,s0[0],s0[1],9*z); q.addColorStop(0,T('--m-r0')); q.addColorStop(1,'transparent'); g.fillStyle=q; g.beginPath(); g.arc(s0[0],s0[1],9*z,0,7); g.fill(); names.push([s0[0],s0[1],PLC.s[o.sys][1],10]); }
       for(const b of O){ const p=pr(b[5].map(v=>v*1e9/U)); if(!inside(p)||(b[2]&&V.z<24)) continue; const r=Math.max((b[2]?3:5)*z,b[3]*1000/U*S), q=g.createRadialGradient(p[0]-r*.4,p[1]-r*.5,0,p[0],p[1],r); q.addColorStop(0,T('--m0')); q.addColorStop(1,T('--m2')); g.fillStyle=q; g.beginPath(); g.arc(p[0],p[1],r,0,7); g.fill(); names.push([p[0],p[1],b[0],r/z+9]); }
     }
     // places: joined where they would touch, labels only where there is room
-    const sel=o.sel?o.sel():null, lv=Math.round(Math.log2(V.z)*2)/2, key=lv+'|'+Math.round(R0/8); let J=joined.get(key); if(!J){ const ids=o.ids().slice().sort((a,b)=>PRANK[pType(a)[1]]-PRANK[pType(b)[1]]||plcP(b)[8]-plcP(a)[8]||a-b); J=mapJoin(ids,pos,(o.dots?5:19)*z/(R0*2**lv)); joined.set(key,J); }
+    const sel=o.sel?o.sel():null, lv=Math.round(Math.log2(V.z)*2)/2, key=lv+'|'+Math.round(R0/8)+(far?'f':''); let J=joined.get(key); if(!J){ const ids=o.ids().slice().sort((a,b)=>PRANK[pType(a)[1]]-PRANK[pType(b)[1]]||plcP(b)[8]-plcP(a)[8]||a-b); const th=(o.dots||far?5:19)*z/(R0*2**lv), own=B||o.dots?[]:ids.filter(landmark); J=mapJoin(own.length?ids.filter(i=>!landmark(i)):ids,pos,th).concat(own.map(i=>({i,p:pos(i),ids:[i]}))); joined.set(key,J); }
     const taken=[], free=(x,y,a,b)=>!taken.some(t=>x<t[2]&&a>t[0]&&y<t[3]&&b>t[1]), pins=o.route?o.route().pts:[], P=pins.map(q=>pr(q.p)), label=(x,y,s,sub,px,must,gap=9)=>{ fontOf(g,px,1); const tw=g.measureText(s).width; fontOf(g,px*.92); const W=Math.max(tw,sub?g.measureText(sub).width:0), H=sub?px*2.1:px; for(const [left,v] of (x>w*.62?[[1,0],[0,0]]:[[0,0],[1,0]]).concat(gap>=16?[[0,-1],[1,-1],[0,1],[1,1]]:[])){ const dy=v*px*1.25, a=left?x-(v?-4*z:gap*z)-W:x+(v?-4*z:gap*z), t=y-px*.8+dy; if(!must&&(a<2||a+W>w-2||t<0||t+H>h)) continue; if(!must&&!free(a,t,a+W,t+H)) continue; taken.push([a-3,t-2,a+W+3,t+H+3]); mapText(g,T,left?a+W:a,y+px*.32+dy,left?'right':'left',s,sub,px); return true; } return false; };
     const onMap=sel!=null&&(B?plcP(sel)[1]===o.body:plcP(sel)[1]===-1-o.sys), S0=onMap&&pr(pos(sel)); if(S0) taken.push([S0[0]-14*z,S0[1]-14*z,S0[0]+14*z,S0[1]+14*z]);
     const dots=[]; for(const e of J){ const q=pr(e.p); if(!shown(q)||!inside(q)) continue; const has=sel!=null&&e.ids.includes(sel); if(has&&!o.dots&&e.ids.length===1) continue; if(S0&&!o.dots&&Math.hypot(q[0]-S0[0],q[1]-S0[1])<13*z){ hits.push([q[0],q[1],e]); continue; } g.globalAlpha=B?Math.max(.3,Math.min(1,.35+.65*Math.abs(q[2]))):.9; g.fillStyle=g.strokeStyle=T('--m-pt'); g.lineWidth=1.3*z;
-      if(o.dots){ if(tex){ g.fillStyle=T('--m-halo'); g.beginPath(); g.arc(q[0],q[1],2.4*z,0,7); g.fill(); g.fillStyle=T('--m-pt'); } g.beginPath(); g.arc(q[0],q[1],1.5*z,0,7); g.fill(); hits.push([q[0],q[1],e]); }
+      if(o.dots||far&&!landmark(e.i)){ if(tex){ g.fillStyle=T('--m-halo'); g.beginPath(); g.arc(q[0],q[1],2.4*z,0,7); g.fill(); g.fillStyle=T('--m-pt'); } g.beginPath(); g.arc(q[0],q[1],(far?Math.min(3,1.4+e.ids.length*.12):1.5)*z,0,7); g.fill(); hits.push([q[0],q[1],e]); }
       else if(e.ids.length>1){ const n=e.ids.length, r=(n>99?10.5:n>9?8.5:7)*z; if(B&&q[2]<.4&&hits.some(k=>k[2].ids.length>1&&Math.hypot(k[0]-q[0],k[1]-q[1])<14*z)){ g.beginPath(); g.arc(q[0],q[1],1.6*z,0,7); g.fill(); g.globalAlpha=1; continue; } g.fillStyle=T('--m-ring2'); g.beginPath(); g.arc(q[0],q[1],r,0,7); g.fill(); g.strokeStyle=T('--m-pt'); g.lineWidth=1; g.stroke(); g.fillStyle=T('--m-pt'); fontOf(g,10*z,1); g.textAlign='center'; g.textBaseline='middle'; g.fillText(n,q[0],q[1]+.5*z); hits.push([q[0],q[1],e]); taken.push([q[0]-r,q[1]-r,q[0]+r,q[1]+r]); }
       else { if(tex){ g.fillStyle=g.strokeStyle=T('--m-halo'); g.lineWidth=3.6*z; mapSign(g,PSIGN[pType(e.i)[1]]??7,q[0],q[1],z*1.55); g.fillStyle=g.strokeStyle=T('--m-pt'); g.lineWidth=1.3*z; } mapSign(g,PSIGN[pType(e.i)[1]]??7,q[0],q[1],z*1.1); hits.push([q[0],q[1],e]); taken.push([q[0]-4*z,q[1]-4*z,q[0]+4*z,q[1]+4*z]); if(plcP(e.i)[8]&&!has) dots.push([q,e]); }
       g.globalAlpha=1; }
@@ -189,12 +194,13 @@ function mapNew(box,o){
     const sq=onMap&&mark(pos(sel),'--warn',12); if(sq) label(sq[0],sq[1],plcP(sel)[0],B?llOf(pXyz(sel)).map((v,i)=>deg(v,...(i?['E','W']:['N','S']))).join(', '):'',15*z,1,18);
     if(o.spots) spotMarks(o.spots());
     if(yq) label(yq[0],yq[1],you.label,'',13*z,0,16);
+    for(const [x,y,s] of belts) label(x,y,s,'',12*z,0,16);
     for(const [x,y,s,gap] of names) label(x,y,s,'',12*z,0,Math.max(16,gap));
     // the way between the stops
     for(let i=0;i+1<pins.length;i++){ const a=vUnit(pins[i].p),b=vUnit(pins[i+1].p); if(!B){ path([pins[i].p,pins[i+1].p],T('--m-way'),2.2*z); continue; } const t=Math.acos(Math.max(-1,Math.min(1,vDot(a,b)))); if(t<1e-5) continue; const Q=[...Array(61)].map((_,j)=>vUnit(a.map((v,k)=>v*Math.sin((1-j/60)*t)+b[k]*Math.sin(j/60*t)))); g.lineCap='round'; path(Q,T('--m-shade'),5*z); const up=Math.min(.06,t*.1); path(Q,T('--m-way2'),4*z,up); path(Q,T('--m-way'),2.6*z,up); }
     P.map((q,i)=>i).reverse().forEach(i=>{ const q=P[i], s=pins[i]; if(!shown(q)) return; mapPin(g,T,q[0],q[1],s.s,(s.c==='--m-next'?11.5:10.5)*z,s.c); taken.push([q[0]-12*z,q[1]-12*z,q[0]+12*z,q[1]+12*z]); if(s.i!=null) hits.push([q[0],q[1],{i:s.i,ids:[s.i],p:s.p}]); });
     P.forEach((q,i)=>{ if(shown(q)&&inside(q)&&!P.some((p,j)=>j<i&&pins[j].s!=='S'&&shown(p)&&Math.hypot(p[0]-q[0],p[1]-q[1])<20*z)) label(q[0],q[1],pins[i].n,'',13.5*z,0,16); });
-    if(!o.dots){ const most=V.z<1.9?0:26; let k=0; dots.sort((a,b)=>PRANK[pType(a[1].i)[1]]-PRANK[pType(b[1].i)[1]]); for(const [q,e] of dots){ const city=pType(e.i)[1]==='city'; if(k>=most&&!city) break; if(B&&q[2]<.25) continue; if(label(q[0],q[1],plcP(e.i)[0],'',12*z,0)) k++; } }
+    if(!o.dots){ const most=V.z<1.9?0:26; let k=0; dots.sort((a,b)=>PRANK[pType(a[1].i)[1]]-PRANK[pType(b[1].i)[1]]); for(const [q,e] of dots){ const city=B?PRANK[pType(e.i)[1]]<1:landmark(e.i); if(k>=most&&!city) break; if(B&&q[2]<.25) continue; if(label(q[0],q[1],plcP(e.i)[0],'',12*z,0)) k++; } }
     function spotMarks(L){
       const M=[]; for(const s of L){ const q=pr(at3(s.q.x)); if(!shown(q)||!inside(q)) continue; const h=M.find(m=>Math.hypot(m.q[0]-q[0],m.q[1]-q[1])<19*z); if(h){ h.L.push(s); continue; } M.push({s,q,L:[s]}); }
       const ring=s=>{ if(!s.q.r||!B||s.q.r/PLC.b[o.body][3]*S<13*z) return; const c=vUnit(s.q.x), a=vUnit(Math.abs(c[2])<.9?vX(c,[0,0,1]):vX(c,[1,0,0])), b=vX(c,a), t=s.q.r/PLC.b[o.body][3]; g.setLineDash([5*z,5*z]); path([...Array(49)].map((_,i)=>{ const f=i*7.5*D2; return c.map((v,k)=>v*Math.cos(t)+(a[k]*Math.cos(f)+b[k]*Math.sin(f))*Math.sin(t)); }),T(s.on?'--warn':'--m-pin'),1.6*z); g.setLineDash([]); };
@@ -259,7 +265,7 @@ function secPlaces(){
 // the body or the space on the globe, and the place in its middle
 function placesAt(i,first){ placesShow(plcP(i)[1],i,first); }
 function placesShow(b,i,first){
-  const was=PL.at; PL.at=b; if(!PL.map||was!==b||first){ if(PL.map) PL.map.end(); PL.map=null; const box=$('#plMap'); $$1('#plMap canvas').forEach(c=>c.remove()); Object.assign(PL.view,{z:1,la:b>=0?12:38,lo:b>=0?0:-90,t:null});
+  const was=PL.at; PL.at=b; if(!PL.map||was!==b||first){ if(PL.map) PL.map.end(); PL.map=null; const box=$('#plMap'); $$1('#plMap canvas').forEach(c=>c.remove()); Object.assign(PL.view,{z:1,la:b>=0?12:62,lo:b>=0?0:-90,t:null});
     PL.map=mapNew(box,{body:b>=0?b:null,sys:b>=0?null:-1-b,view:PL.view,ids:()=>PL.mine?[]:PL.shown||[],sel:()=>PL.mine?null:PL.i,spots:()=>PL.mine?spotPins():[],pick:placesPick,you:()=>{ const s=PLN&&PLN.start; return s&&PLN.body===(b>=0?PLC.b[b][0]:'')&&s.i!==PL.i?{xyz:s.xyz,label:s.you?'You':'You, Last Known'}:null; }}); }
   placesShown(); if(i!=null){ const to=PL.map.see(i); if(b>=0) to.la=Math.max(-60,Math.min(60,to.la*.75)); if(was===b&&!first) PL.map.go(to); else { Object.assign(PL.view,b>=0?{la:to.la,lo:to.lo-18}:{}); PL.map.draw(); } } else PL.map.draw();
   $('#plGt').textContent=b>=0?PLC.b[b][0]:`${PLC.s[-1-b][1]}, Space`; $('#plGr').textContent=b>=0?`Radius ${fmt(PLC.b[b][3])} km`:'';
