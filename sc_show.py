@@ -1,4 +1,4 @@
-"""The 3D ships of the Catalog and the Loadouts: what /api/3d sends. Desktop only.
+"""The 3D ships and hand weapons of the Catalog and the Loadouts: what /api/3d sends. Desktop only.
 
 The pieces are in packs of their own on GitHub, listed in sc_show.json like sc_assets.json lists its own, so Download All in the
 settings leaves them alone: they are fetched ship by ship, checked and kept in CSR-data\\models like the pictures.
@@ -6,7 +6,9 @@ settings leaves them alone: they are fetched ship by ship, checked and kept in C
 sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, and for the ships with a model of their own
   paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.
   base {class: ship whose model it uses}, look {class: tag of its own paint among that ship's}.
-  items also has paint-480 and paint-960 {"ship~tag": n}: pictures of a ship in its paints, fetched when a page shows one."""
+  items also has paint-480 and paint-960 {"ship~tag": n}: pictures of a ship in its paints, fetched when a page shows one.
+Hand weapons, tools, attachments and magazines: items hand {model: n}, hand-480 and hand-960 {class: n}, and hand {model: [[class, name]]},
+  every skin is a class of its own."""
 import json
 import os
 import sys
@@ -15,11 +17,13 @@ import urllib.parse
 import sc_assets
 
 FILE = "sc_show.json"
-KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "tex": "image/webp"}
+KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "tex": "image/webp"}
 _STORE = None
 
 
 class Store(sc_assets.Store):
+    _hand = None
+
     def find(self, name, key):
         """A ship variant without a model of its own gets its base ship's. A gun has its own or none."""
         have, key = self.m.get("items", {}).get(name) or {}, str(key or "").lower()
@@ -42,6 +46,16 @@ class Store(sc_assets.Store):
             return self.get(f"paint-{size}", f"{s['ship']}~{tag}") if s else None
         except sc_assets.Offline:
             return None
+
+    def hand(self, cls):
+        """ship() for a hand weapon: the model it shares with its other skins. None without one."""
+        if self._hand is None:
+            self._hand = {c: k for k, v in (self.m.get("hand") or {}).items() for c, _ in v}
+        cls = str(cls or "").lower()
+        key = self._hand.get(cls)
+        n = self.find("hand", key)
+        return None if n is None else {"ship": key, "hand": 1, "look": cls, "paints": self.m["hand"][key], "rest": {},
+                                       "size": self.m["blobs"][n][2], "here": os.path.isfile(self.path(n))}
 
     def ship(self, cls):
         """What the page has to know before it loads one, None without a model."""
@@ -85,6 +99,14 @@ def paint_picture(key, size):
     return _STORE.picture(key, size) if _STORE else None
 
 
+def hand_picture(cls, size):
+    """The new picture of a hand weapon, None when there is none or it can't be downloaded now."""
+    try:
+        return _STORE.get(f"hand-{size}", str(cls or "").lower()) if _STORE and size in ("480", "960") else None
+    except sc_assets.Offline:
+        return None
+
+
 def answer(path, running=lambda: False, on=lambda: True):
     """(code, body, content type, headers) for /api/3d?k=js, k=info&c=class, k=ship, gun or tex&c=key.
     Switched off, no ship has a model: the page keeps its picture and shows no 3D button."""
@@ -99,7 +121,7 @@ def answer(path, running=lambda: False, on=lambda: True):
         import sc_csr_show_gl
         return 200, sc_csr_show_gl.SHOW_GL, "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"}
     if kind == "info":
-        s = _STORE.ship(key) if _STORE else None
+        s = (_STORE.hand(key) or _STORE.ship(key)) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
     if kind in KINDS and _STORE:
         try:

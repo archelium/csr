@@ -6,6 +6,7 @@ are in rem. One rem is 15 px at 1440x900 and grows slower than the window, a lar
 amber next, red lost. The logo's cyan is used nowhere else."""
 
 import sc_assets
+import sc_show
 
 STEEL_CSS = r"""
 /* ==== Steel: tokens. sc_csr_lean.py changes many of them, it is loaded last ==== */
@@ -412,4 +413,4 @@ function coinHtml(f,p,o={}){
     else { const k=R*1.34*(FAC_WIDE[who]||1); s+=`<g class="lg"><image href="${u}" x="${60-k/2}" y="${60-k/2}" width="${k}" height="${k}" style="filter:brightness(${FAC_LUM[who]||1.05})" opacity="${dimmed}" ${miss}/></g>`; } }
   return `<svg class="s-coin ${PIC_OFF?'ini':''}" viewBox="0 0 120 120" style="${o.st||''}" aria-hidden="true">${s}<circle cx="60" cy="60" r="${R-1.6}" fill="url(#dsh)"/></svg>`;
 }
-""".replace("__PIC_V__", sc_assets.mark())
+""".replace("__PIC_V__", sc_assets.mark(sc_show._manifest().get("packs")))

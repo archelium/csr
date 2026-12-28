@@ -54,6 +54,27 @@ class Answers(unittest.TestCase):
         os.remove(self.s.path(2))
         self.assertIsNone(sc_show.paint_picture("aegs_gladius~Paint_D", "480"))      # the page shows the ship's own then
 
+    def test_hand_weapons(self):
+        """every skin is a class of its own and shares the model, its picture falls back to the older one"""
+        self.s.m = dict(M, items=dict(M["items"], hand={"rifle_01": 1}, **{"hand-480": {"rifle_01_red": 2}}), hand={"rifle_01": [["rifle_01", "Rifle"], ["rifle_01_red", 'Red "Fox" Rifle']]})
+        got = self.info("Rifle_01_Red")
+        self.assertEqual((got["ship"], got["hand"], got["look"], len(got["paints"]), got["size"]), ("rifle_01", 1, "rifle_01_red", 2, 3))
+        self.assertEqual(sc_show.answer("/api/3d?k=hand&c=rifle_01")[:2], (200, b"GUN"))
+        self.assertEqual(self.info("aegs_gladius")["ship"], "aegs_gladius")
+        self.assertEqual(self.info("rifle_01", on=lambda: False), {})
+        self.assertEqual(sc_show.hand_picture("rifle_01_RED", "480"), b"TX")
+        for c, s in (("rifle_01", "480"), ("rifle_01_red", "960"), ("rifle_01_red", "7"), (None, "480")):
+            self.assertIsNone(sc_show.hand_picture(c, s))
+
+    def test_every_listed_skin_has_a_model_and_both_pictures(self):
+        with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
+            m = json.load(fh)
+        self.assertEqual(set(m["hand"]), set(m["items"]["hand"]))
+        skins = [c for v in m["hand"].values() for c, _ in v]
+        self.assertEqual(len(skins), len(set(skins)))
+        for size in ("480", "960"):
+            self.assertEqual(set(m["items"]["hand-" + size]), set(skins))
+
     def info(self, c, **k):
         return json.loads(sc_show.answer("/api/3d?k=info&c=" + c, **k)[1])
 
@@ -222,6 +243,13 @@ class Page(unittest.TestCase):
     def test_paint_names(self):
         L = [["Paint_B", "Gladius Solar Winds Livery"], ["Default", ""], ["Paint_A", "Gladius Dunlevy"], ["Paint_C", "Zeus Mk II Paint"]]
         self.assertEqual(node("return shPaints(" + json.dumps(L) + ",'Gladius')"), [["Default", "Factory Paint"], ["Paint_A", "Gladius Dunlevy"], ["Paint_B", "Solar Winds"], ["Paint_C", "Zeus Mk II"]])
+
+    def test_skin_names(self):
+        L = [["r", "P4-AR Rifle"], ["b", 'P4-AR "Tripwire" Rifle'], ["c", "P4AR Akuma Rifle"], ["d", "P4-AR Rifle"], ["e", "P4-AR 'Boneyard' Rifle"], ["f", 'P4-AR "Tripwire" Rifle']]
+        self.assertEqual(node("return shSkins(" + json.dumps(L) + ")"), [["r", "Standard"], ["c", "Akuma"], ["e", "Boneyard"], ["b", "Tripwire"]])
+        self.assertEqual(node("return shSkins(" + json.dumps(L) + ",'f')")[3], ["f", "Tripwire"])
+        self.assertEqual(node("return shSkins(" + json.dumps(L) + ",'d')")[0], ["d", "Standard"])
+        self.assertEqual(node("return shSkins([])"), [])
 
     def test_guns_of_a_loadout(self):
         self.assertEqual(node("return shGuns([['a','x'],['b','y'],['c','z']],{b:{c:'new'},c:{c:''}})"), {"a": "x", "b": "new", "c": ""})
