@@ -40,7 +40,10 @@ ROUTE draws a straight line to the member and keeps distance, direction and floo
 
 ## Look
 
-- The map and floor plans are flat: clean lines on a dark ground, members and markers crisp with a thin ring. The user prefers "the old flat blueprint".
+- The map is the blueprint cut from the game's own 3D files: one picture per floor, the site from above outdoors. Not redrawn, not recoloured, only
+  dimmed a little. The user: "use the blueprint from the 3d game files, those look a lot better. you can overlay on top of that with some flat stuff."
+- On it lie flat, crisp marks: members, view direction, markers, orders. Doors, turrets, safes and terminals are smaller and grayer than the squad's.
+- A floor shows with the site darker around it. Members and markers on other floors are outlined or faded. OUT shows the site alone.
 - Keys, plates and bars have a slight depth, less than MAIN's own: a fine light edge, a lamp, a shallow well.
 - Only down is red, a warm one. Badly hurt is amber.
 
