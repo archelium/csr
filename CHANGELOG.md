@@ -140,23 +140,34 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Improved
+- **Mission Plan:** Accepted missions are removed when the game is closed.
+- **Places:** Redesigned space maps with star, planet surfaces and asteroid belts. Stations have their own filter.
+- **Catalog:** Improved table layout in smaller windows.
+
+### Fixed
+- Outdated item pictures after an update.
+
 ## [2.0.0-beta.33] — 2026-12-28
 
 ### New in CSR
-- **What's Next in Steps:** Standing, contract, blueprint, materials and crafting for the blueprint you track. Finished steps are ticked.
-- **Where to Find a Contract:** Category in mobiGlas, system and giver.
-- **Track From the Search:** Bookmark on every result, then What's Next for exactly that blueprint.
-- **Catalog:** Technical specs of every ship, gun, part, weapon and piece of armor.
-- **Loadouts:** Build a ship or your gear from parts that fit, compare it with stock, and save it.
-- **Temperature on Nyx I:** Now, the next hours, and the day's low and high for every place.
+- **What's Next:** Step-by-step progress for tracked blueprints, from standing and contract to materials and crafting.
+- **Contract Finder:** mobiGlas category, system and contract giver for blueprint contracts.
+- **Quick Tracking:** Track blueprints directly from the search results.
+- **Catalog:** Technical specifications for ships, weapons, components and armor.
+- **Loadouts:** Create, compare and save loadouts for ships and personal gear.
+- **Temperature:** Current temperature, short-term forecast and daily range for locations on Nyx I.
 
 ### Improved
-- What's Next shows the number of tracked blueprints in the menu. With nothing tracked it has a search and what is open to you.
-- Mission Plan marks the stops of the contract you came for, or says that it isn't accepted yet.
-- Click a contract on a blueprint's page to see its standing, pool and average runs.
-- Sections are cards with borders again, and columns line up.
-- The Track button switches to Untrack and shows its state.
-- Reading the logs uses fewer processor cores and runs at low priority.
+- Added borders to all sections and aligned table columns.
+- Added a counter for tracked blueprints to the menu.
+- Added blueprint search and suggestions to What's Next when no blueprint is tracked.
+- Added standing, blueprint pool and average runs to the contract details on blueprint pages.
+- Mission Plan highlights the stops of the selected contract.
+- The Track button shows the current state and switches to Untrack.
+- Reduced CPU usage while reading log files.
 
 ## [2.0.0-beta.32] — 2026-12-28
 
