@@ -1543,12 +1543,18 @@ def live_payload(live, sv=None, sp=None):
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
                 srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
-                at = sc_sites.near(gnd["body"], gnd["x"], gnd["y"], gnd["z"])
+                at = sc_sites.near(gnd["body"], gnd["x"], gnd["y"], gnd["z"]) or sc_sites.near_inside(gnd["body"], [gnd[k] for k in "xyz"])
                 if at:
                     srv["site"] = at
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
+        if srv and not srv.get("site") and srv.get("shard"):
+            # in space the display gives the place in the system, without it the log's last place counts
+            at = [srv["pos"][k] * 1e6 for k in "xyz"] if srv.get("pos") and srv["pos"]["age"] < 120 else None
+            at = sc_sites.near_inside(at=at) if at else sc_sites.near_inside(name=data["log"].get("place"))
+            if at:
+                srv["site"] = at
     except Exception:
         data["log"] = None
     data["people"] = data["bps"] = None

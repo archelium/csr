@@ -14,15 +14,22 @@ middle, then the height over the site's zero:
 sc_site_plans.json.gz says where the slice pictures lie (kind "slice" of the packs): {"tiles": {name: [left, top, width, height]},
 "floors": {building: {"box": [left, top, right, bottom] in decimetres, "f": [{n name, z and hi its height, p like a tile's, f the
 floor's outline in decimetres}]}}}. Metres in the piece's own frame, y down. The picture of a floor is called building-number.
+
+sc_inside.json.gz, written by tools/build_inside.py: the same for stations, contested zones and facilities, whose interiors the files keep
+whole. {"places": {body or system: {"x,y,z": [area]}}, "areas": {area: {name, hostile, all: where the picture of all levels lies, f: its
+levels like the floors above, and the lists of a site}}}. More lists: r fuse doors, u fuses, v [[name, x, y, h]] keycards and
+compboards. Which way they lie is not proven, so there is no north and no position of yours on them.
 """
 import gzip
 import json
 import math
 import os
+import re
 import threading
 
 FILE = "sc_sites.json.gz"
 PLANS = "sc_site_plans.json.gz"
+INSIDE = "sc_inside.json.gz"
 #: factions whose sites the game fills with fighters. At all the others guards and workers appear
 HOSTILE = frozenset(("FirstLegion", "Criminal", "Moraine", "ShatteredBlade"))
 NAMES = {"FirstLegion": "First Legion", "ShatteredBlade": "Shattered Blade", "PeoplesAlliance": "People's Alliance", "Criminal": "Outlaws",
@@ -32,6 +39,7 @@ KIND = {"command": "Command Building", "logistics": "Logistics", "generic": "Sid
         "maintenance": "Maintenance", "guildhall": "Guild Hall", "bridge": "Bridge"}
 _DATA = {}
 _LIB = {}
+_IN = {}
 #: the only body whose sites are in the file
 BODY = "Nyx I"
 _LOCK = threading.Lock()
@@ -54,6 +62,49 @@ def load():
 
 def plans():
     return _read(_LIB, PLANS, {"tiles": {}, "floors": {}})
+
+
+def insides():
+    return _read(_IN, INSIDE, {"areas": {}, "places": {}})
+
+
+def inside_of(where, xyz):
+    """The areas of the place at xyz (metres) on a body or in a system, [] without a plan."""
+    return insides()["places"].get(where, {}).get(",".join(str(round(v)) for v in xyz), [])
+
+
+#: metres between two areas on the sheet
+GAP = 40
+_LISTS = {"t": 1, "n": 1, "v": 1}
+
+
+def inside(where, xyz):
+    """The plan of a place's interiors in the shape of site(): every area side by side on one sheet. None without one."""
+    lib, mine = insides()["areas"], inside_of(where, xyz)
+    if not mine:
+        return None
+    wide = sum(lib[a]["all"][2] for a in mine) + GAP * (len(mine) - 1)
+    high = max(lib[a]["all"][3] for a in mine)
+    out = {k: [] for k in "twldkamgensxhbruv"}
+    out.update(p=[round(wide + 4, 1), round(high + 4, 1), 0, 0, 0], c={}, tiles={}, floors={}, guns={}, key="", north=None, at=[], faction="",
+               hostile=any(lib[a]["hostile"] for a in mine), inn=1)
+    out["in"], left = [], -wide / 2
+    for a in mine:
+        d = lib[a]
+        x, y, w, h = d["all"]
+        ox, oy = round(left - x, 2), round(y + h / 2, 2)
+        left += w + GAP
+        name = "in-" + a
+        out["x"].append([name, ox, oy, 0, 0])
+        out["h"].append([name, ox, oy, 0, 0])
+        out["tiles"][name] = d["all"]
+        out["floors"][name] = d["f"]
+        out["in"].append({"t": name, "x": ox, "y": oy, "h": 0, "a": 0, "mid": [round(ox + x + w / 2, 1), round(oy - y - h / 2, 1)], "w": w, "l": h, "size": [w, h], "name": d["name"]})
+        for k in "tdkamgensruv":
+            i = _LISTS.get(k, 0)
+            out[k] += [[*q[:i], round(q[i] + ox, 1), round(q[i + 1] + oy, 1), *q[i + 2:]] for q in d.get(k, ())]
+    out["b"] = [[b["name"], *b["mid"]] for b in out["in"]]
+    return out
 
 
 def buildings(s, floors):
@@ -120,8 +171,42 @@ def near(body, x, y, z):
     return {"i": got[1], "n": got[2]} if got[0] <= 0 else None
 
 
+#: numbers of the places with a plan of their insides start here
+INNER = 100000
+#: metres around a place in space, and on a planet, that count as there
+REACH = (15000, 1200)
+_INNER = []
+
+
+def inner_spots():
+    """[(number, name, body or None, system, (x, y, z) in metres)] of every place with a plan of its insides."""
+    if not _INNER:
+        import sc_poi_data
+        rows = [(r, b, sc_poi_data.BODIES[b]["sys"]) for b, L in sc_poi_data.PLACES.items() for r in L] + [(r, None, s) for s, L in sc_poi_data.SPACE.items() for r in L]
+        _INNER.extend((INNER + i, r[0], b, s, tuple(r[3:6])) for i, (r, b, s) in enumerate(rows) if inside_of(b or s, r[3:6]))
+    return _INNER
+
+
+def near_inside(body=None, at=None, system=None, name=None):
+    """The place with a plan of its insides you are at: from a position in km from a body's middle, or in km in a system, or by the name the
+    log has for it when every place called that has the same plan. {"i", "n", "nopos": 1}, None away from all of them."""
+    got = None
+    if at:
+        far = min(((math.dist(p, [v * 1000 for v in at]), i, n) for i, n, b, s, p in inner_spots() if (b == body if body else b is None and system in (None, s))), default=None)
+        got = far[1:] if far and far[0] <= REACH[bool(body)] else None
+    elif name:
+        short = lambda n: re.sub(r"\s*station$", "", n.lower())
+        hits = [(i, n, tuple(inside_of(b or s, p))) for i, n, b, s, p in inner_spots() if short(n) == short(name) and system in (None, s)]
+        got = hits[0] if len({h[2] for h in hits}) == 1 else None       # many are called alike: fine when they are built alike
+    return {"i": got[0], "n": got[1], "nopos": 1} if got else None
+
+
 def live(i):
     """What Kestrel draws of a site, with each floor's outline to tell the floors apart. None for an unknown number."""
+    if i >= INNER:
+        s = next((q for q in inner_spots() if q[0] == i), None)
+        d = inside(s[2] or s[3], s[4]) if s else None
+        return d and {**{k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in")}, "name": s[1], "areas": [b["name"] for b in d["in"]]}
     s = next((q for q in spots() if q[0] == i), None)
     if s is None:
         return None

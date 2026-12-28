@@ -123,7 +123,7 @@ class MapTests(unittest.TestCase):
         self.assertEqual(got, [False, False, False, True, True, True, False, False])
 
     def test_the_grid_opens_by_itself_on_main_only(self):
-        self.assertIn("LP.view=a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null", sc_slate.sc_slate_plan.PLAN_JS)
+        self.assertIn("LP.view=a.nopos||a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null", sc_slate.sc_slate_plan.PLAN_JS)
 
 
 @unittest.skipUnless(NODE, "node not installed")
