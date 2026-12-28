@@ -18,7 +18,15 @@ PLAN = sc_sites.live(SITE)
 T0 = time.time()
 UP = 39.7                                   # metres of the fourth floor
 FOOT = ("in", "out", "open", "many", "down", "dead")
-NAMES = ("in", "out", "open", "many", "down", "dead", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master")
+NAMES = ("in", "out", "open", "many", "down", "dead", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
+         "card", "cardfly", "cardrain", "cardnone")
+#: moments with the map open and a place picked: (the moment under it, planet, place). slate_fit picks it with CARD_JS
+CARD = {"card": ("open", "Nyx I", "Liberated Stronghold Illyana"), "cardfly": ("landed", "Nyx I", "Liberated Stronghold Illyana"),
+        "cardrain": ("open", "Hurston", "HDMS-Thedus"), "cardnone": ("open", "Daymar", None)}
+CARD_JS = """(async()=>{const wait=n=>new Promise(r=>setTimeout(r,n)),body=%s,name=%s,K=KMAIN,phone=document.getElementById('app').classList.contains('phone');K.act('map:surf');await wait(500);
+if(phone){if(name&&body==='Nyx I')K.act('to:'+encodeURIComponent(name));await wait(400);K.root.querySelector('#det').scrollIntoView({block:'end'});await wait(500);return}
+if(body!=='Nyx I'){K.act('map:system');await wait(300);K.act('sys:stanton');K.act('sel:'+encodeURIComponent(body));await wait(300);K.act('open');await wait(1500)}
+const q=name||(window.K7ATLAS.PLC[body]||[['']])[0][0];K.act('poi:'+encodeURIComponent(q));await wait(1300)})()"""
 HITS = {"fight": 5, "fight1": 3}              # how often the answer has to change until its hits are there
 _N = {}
 
@@ -111,7 +119,7 @@ def _member(n, name, at, hp, note=None):
 
 
 def state(k):
-    t = time.time()
+    t, k = time.time(), CARD.get(k, (k,))[0]
     if _N.get("last") != k:
         _N.clear()
         _N["last"] = k
