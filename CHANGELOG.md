@@ -147,6 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Temperature on Nyx I:** Now, the next hours, and the day's low and high for every place.
 
 ### Improved
+- Sections are cards with borders again, and columns line up.
 - The Track button switches to Untrack and shows its state.
 - Reading the logs uses fewer processor cores and runs at low priority.
 
