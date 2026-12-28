@@ -142,20 +142,24 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
-### Added
-- Map on Kestrel's MAIN page: small in flight, large on foot at a site. Tap to swap it with the ship or the body.
-- AUTO GROW switch for the large map.
-- Shields and Hits in place of the small map during space combat.
-- Loadouts: 3D ship with its fitted guns and paint, value changes per part, share codes.
+### New in CSR
+- **Loadouts:** 3D ship with its fitted guns and paint, and the difference in stats for every part.
+- **Share Codes:** Loadouts as a code to share and load.
+- **Paints:** Pictures of ship paints in Loadouts.
 
-### Changed
-- Your marker moves on between two position readings.
-- 3D ships: darker studio light, shadow and reflection. Ships hover until the gear is out.
-- Ship pictures in the new light, pictures for 2,123 paints.
-- Hits, missiles and other dangers bring the ship back to full size, the map returns after ten seconds.
+### New in Kestrel
+- **Map on MAIN:** Small map in flight, large floor plan on foot at a site. Tap to swap it with the ship.
+- **Auto Grow:** Switch for the automatic large map.
+- **Shields and Hits:** Shield sides and the last hits in place of the small map during space combat.
+- **Possible Weather:** Rain or snow on the place card.
+
+### Improved
+- **3D Ships:** Studio lighting with shadows and reflections.
+- **Ship Pictures:** New lighting for all ships.
+- **Position:** Smoother and more accurate marker on foot.
 
 ### Fixed
-- Liveries: missing parts, blurred patterns and wrong metallic colors.
+- **Paints:** Fixed missing markings, blurred patterns and wrong metallic colors on 3D ships.
 
 ## [2.0.0-beta.37] — 2026-12-28
 
