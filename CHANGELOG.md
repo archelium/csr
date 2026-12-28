@@ -146,10 +146,16 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Map on Kestrel's MAIN page: small in flight, large on foot at a site. Tap to swap it with the ship or the body.
 - AUTO GROW switch for the large map.
 - Shields and Hits in place of the small map during space combat.
+- Loadouts: 3D ship with its fitted guns and paint, value changes per part, share codes.
 
 ### Changed
 - Your marker moves on between two position readings.
+- 3D ships: darker studio light, shadow and reflection. Ships hover until the gear is out.
+- Ship pictures in the new light, pictures for 2,123 paints.
 - Hits, missiles and other dangers bring the ship back to full size, the map returns after ten seconds.
+
+### Fixed
+- Liveries: missing parts, blurred patterns and wrong metallic colors.
 
 ## [2.0.0-beta.37] — 2026-12-28
 
