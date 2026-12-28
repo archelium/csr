@@ -15,8 +15,10 @@ import sc_slate_k2
 import sc_slate_jobs
 import sc_slate_k2p
 import sc_slate_hits
+import sc_slate_feed
 import sc_slate_hand
 import sc_slate_nav
+import sc_slate_plan
 import sc_slate_pips
 import sc_slate_paid
 import sc_slate_route
@@ -198,7 +200,7 @@ function slateModel(payload, ship){
                       done: num(d.objectives_completed) || 0, total: num(d.objectives_total)} : null)((ast.tracked_contract || {}).details),
     wallet: num(ast.uec_balance),
     events: ev,
-    log: payload.log || emptyLog,
+    log: payload.log || emptyLog, people: payload.people || [], bps: payload.bps || [],
     shipData: ship || null
   };
 }
@@ -900,7 +902,6 @@ SLATE_BODY = r"""
    </div>
    <div class="panel cut scrolls" style="flex:1;min-height:0;overflow:auto">
     <div class="filters" id="filters">
-     <button class="on" data-f="all">ALL</button><button data-f="msn">MISSIONS</button><button data-f="soc">SOCIAL</button><button data-f="zone">ZONES</button><button data-f="cbt">COMBAT</button><button data-f="pay">MONEY</button>
     </div>
     <div id="feedFull"></div>
    </div>
@@ -910,10 +911,12 @@ SLATE_BODY = r"""
   <section class="page" id="page-nav">
    <div class="navgrid">
     <div class="panel cut mapp navmapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button><button id="plTab" hidden>SITE</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
+     <div id="plH" hidden></div><div id="navPlan" hidden><svg id="plV" role="img" aria-label="Site plan with your position"></svg><div id="plK"></div><svg id="plC" viewBox="-22 -22 44 44"></svg><div id="plZ"><button class="pkey" id="plF0">FOLLOW</button><button class="pkey" id="plOut" aria-label="Zoom out">&minus;</button><button class="pkey" id="plIn" aria-label="Zoom in">+</button></div></div>
      <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
     </div>
     <div class="navside">
+     <div class="panel cut plnear" hidden><div class="ph">NEAREST TO YOU</div><div class="rows"></div></div>
      <div class="panel cut">
       <div class="ph">WHERE YOU ARE</div>
       <div style="font-size:18px;color:var(--hi)" id="navPlace">—</div>
@@ -922,7 +925,7 @@ SLATE_BODY = r"""
       <div class="kv">QUANTUM TARGET <b id="navQt">—</b></div>
      </div>
      <div class="panel cut list" id="navParty"></div>
-          <div class="panel cut list">
+          <div class="panel cut list lstop">
       <div class="ph">LAST STOPS</div>
       <div id="navStops"><div class="row unit">NO PLACES LOGGED</div></div>
      </div>
@@ -1134,7 +1137,7 @@ const NTYPE={party:['i-party','Party invite','"Party Invite Received"','You have
  money:['i-pay','Money offered','"wants to send you … UEC"','has sent you']};
 const needs=[];
 /* feed groups and the notification kinds that feed them */
-const FG={tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96'],
+const FG={bp:['BLUEPRINT','#b9a5ff'],tip:['TIP','#9fd2de'],alert:['ALERTS','#ff5468'],msn:['MISSIONS','#5bd1e6'],money:['REWARDS','#5be69a'],people:['PEOPLE','#8fb4ff'],ship:['SHIP','#7aa3ae'],zone:['ZONES','#5f8a96'],
  'SHIP LOST':['SHIP LOST','#ff5468'],CONNECTION:['CONNECTION','#ffb347'],RADIATION:['RADIATION','#ff5468'],'CRIME STAT':['CRIME STAT','#ff5468'],CONTRACT:['CONTRACT','#ffb347']};
 /* [time, icon, group, text, new, sub, flags] flags: aw = aUEC award (merges), chan = comms channel (SHIP only), bp = blueprint */
 let feed=[];
@@ -1523,14 +1526,6 @@ document.addEventListener('click',e=>{const b=e.target.closest('.dhandle');if(!b
 function trimDist(){mapFit();document.querySelectorAll('.mapwrap .dist').forEach(d=>{const rows=[...d.children];rows.forEach(r=>r.style.display='');if(getComputedStyle(d).position!=='absolute'||!d.clientHeight)return;
  const body=rows.filter(r=>!r.classList.contains('dzone'));
  for(let i=body.length-1;i>=0&&d.scrollHeight>d.clientHeight+1;i--){const r=body[i];r.style.display='none';const prev=body[i-1];if(prev&&prev.classList.contains('dh')){const next=body.slice(i+1).find(x=>x.style.display!=='none');if(!next||next.classList.contains('dh'))prev.style.display='none'}}})}
-function feed_(){
- const list=feed.filter(e=>filter==='all'||e[2]===filter);
- $('#feedFull').innerHTML=foldFeed(list,filter).map(feedRow).join('')||'<div class="unit">NO NOTICES</div>';
- const cnt=g=>feed.filter(e=>e[2]===g&&!(e[6]==='chan')).length;
- $('#filters').innerHTML=[['all','ALL',feed.filter(e=>e[6]!=='chan').length],...Object.entries(FG).map(([k,v])=>[k,v[0],cnt(k)])].map(([k,l,n])=>`<button class="${filter===k?'on':''}" data-f="${k}" style="${k!=='all'?'--fc:'+FG[k][1]:''}">${l}<i>${n}</i></button>`).join('');
- $$('#filters button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;feed_()});
- feed.forEach(e=>e[4]=false);
-}
 
 
 
@@ -1590,7 +1585,7 @@ function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];retu
  return {label:pcs.length?(br.every(b=>b===br[0])?br[0]+' set':'mixed armor'):'',helmet:g('Armor_Helmet'),core:g('Armor_Torso'),arms:g('Armor_Arms'),legs:g('Armor_Legs'),
   undersuit:g('Armor_Undersuit'),backpack:g('backpack'),w,
   hand:g('weapon_attach_hand_right')?[itemName(g('weapon_attach_hand_right')),'right hand']:g('weapon_attach_hand_left')?[itemName(g('weapon_attach_hand_left')),'left hand']:null,
-  mag:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),...pens(lo),util:slots(/^utility_attach_\d+$/)}}
+  /* only for the gun in hand, sc_livelog knows which */mag:(MODEL.log||{}).spare&&Object.keys(lo).length?MODEL.log.spare[0]:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),...pens(lo),util:slots(/^utility_attach_\d+$/)}}
 let outT=null;
 /* ratings come from the game files, sent by CSR for what you wear. The table adds the slots of a few sets */
 const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],r[6]||{},r[7]||[],null,r[8]==null?null:r[8]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
@@ -1878,7 +1873,7 @@ function drawMap(){
  const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
- $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',b.dataset.z===mapMode));
+ $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',window.PLON&&b.closest('.navmapp')?b.id==='plTab':b.dataset.z===mapMode));
  const hereE=hereRow(), est=qtHere(QT,HERE.sys), d=$('.dist'); if(!d)return;
  let rows='';
  if(mapView===HERE.sys&&hereE){
@@ -2013,7 +2008,7 @@ async function loadShip(cls){if(!cls||SHIPS[cls]||SHIPPEND.has(cls)||SHIPFAIL[cl
   if(r.ok){const p=await r.json();registerShip(p);
    if(p.class!==cls){SHIPS[cls]=SHIPS[p.class];if(p.comp)WA.comp[cls.toLowerCase()]=p.comp;if(p.shape)SHAPE[cls]=p.shape;if(p.dims)SDIM[cls]=p.dims;if(p.speeds)SPEEDS[cls]=p.speeds}
    render()}else SHIPFAIL[cls]=1}catch(e){}finally{SHIPPEND.delete(cls)}}
-const GICON={alert:'i-skull',msn:'i-obj',money:'i-pay',people:'i-party',ship:'i-land',zone:'i-zone',tip:'i-bell'};
+const GICON={alert:'i-skull',msn:'i-obj',money:'i-pay',people:'i-party',ship:'i-land',zone:'i-zone',tip:'i-bell',bp:'i-bp'};
 function applyModel(){const M=MODEL,f=M.flight;
  const s=seatFor(M.seat,hasGunnerSeat(shipK));
  if(s!==seat){if((seat==='pilot'||seat==='gunner')&&LASTSHIP.seen)LASTSHIP.t=Date.now();lastSeat=seat;seat=s}
@@ -2040,7 +2035,7 @@ function applyModel(){const M=MODEL,f=M.flight;
   const pb=k=>M.pwrBlk?P[k]===true:null;PGON={pw:pb('powerplants'),en:pb('engines'),sh:pb('shield_generators'),wp:pb('weapons')};
  hrNow=M.vitals.hr==null?null:Math.round(M.vitals.hr);if(!M.env.cabin&&M.env.temp!=null)outT=Math.round(M.env.temp);
  const G=M.log||{};
- feed=(G.notices||[]).slice().reverse().map(n=>[new Date(n.t*1000).toTimeString().slice(0,5),GICON[n.group]||'i-bell',n.group,n.text,false,'','']);
+ feed=(G.notices||[]).slice().reverse().map(n=>[new Date(n.t*1000).toTimeString().slice(0,5),GICON[n.group]||'i-bell',n.group,n.text,false,'',n.group==='bp'?'bp':'',n.t]);
  /* the map marks the deepest place of the stream's path the starmap knows (Nyx I, a station),
     else the log's place; the system alone still picks the right map */
  {const P=placeNow(),path=M.live&&M.placePath&&M.placePath.length?M.placePath:(P?[P]:[]);let sy=null,nm=null;
@@ -2565,12 +2560,12 @@ def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
     css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS) + steel.STEEL_CSS)
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS)
     model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
-             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
+             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
             + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
-            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
+            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_plan.PLAN_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'

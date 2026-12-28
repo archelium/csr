@@ -26,7 +26,7 @@ WIDE_CSS = r"""
 #app.wide.wide:not(.portrait):not(.phone) #page-msn>#msnList{grid-column:1;grid-row:1;overflow:auto}#app.wide.wide:not(.portrait):not(.phone) #page-msn>#msnPinned{grid-column:2;grid-row:1;overflow:auto}#app.wide.wide:not(.portrait):not(.phone) #page-msn>#msnHist{grid-column:3;grid-row:1}
 #app.wide.wide:not(.portrait):not(.phone) #page-msn.gat.on{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr)}#app.wide.wide:not(.portrait):not(.phone) #page-msn.gat>#msnGather{grid-column:3;grid-row:1}#app.wide.wide:not(.portrait):not(.phone) #page-msn.gat>#msnHist{grid-column:4}
 #app.wide.wide:not(.portrait):not(.phone) #page-feed.on{grid-template-columns:320px minmax(0,1fr)}
-#app.wide #feedFull{columns:2;column-gap:28px}#app.wide #feedFull>*{break-inside:avoid}#app.wide #filters{gap:5px}#app.wide #filters button{padding-left:8px;padding-right:8px}
+#app.wide #feedFull>*{break-inside:avoid}
 #app.wide .navgrid{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}
 #app.wide .navmapp .mapwrap{flex-direction:row}#app.wide .navmapp .mapwrap .dist{flex:0 0 300px;column-count:1!important;border-top:0!important;border-left:1px solid var(--line)!important;padding:2px 2px 2px 16px!important}
 #app.wide .navmapp .mapwrap svg{height:100%}

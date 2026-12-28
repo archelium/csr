@@ -1,0 +1,181 @@
+"""The 3D ships: what /api/3d answers, the page's own rules and the unpacking of a piece, the last two in Node."""
+import gzip
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT]
+import sc_assets  # noqa: E402
+import sc_csr_show  # noqa: E402
+import sc_csr_show_gl  # noqa: E402
+import sc_show  # noqa: E402
+
+NODE = shutil.which("node")
+M = {"tag": "showroom-1", "packs": {"p": {"file": "p.bin", "size": 9}}, "items": {"ship": {"aegs_gladius": 0, "aegs_gladius_dunlevy": 0}, "gun": {"g_s1": 1}, "tex": {"ab": 2}},
+     "base": {"aegs_gladius_dunlevy": "aegs_gladius"}, "look": {"aegs_gladius_dunlevy": "Paint_D"}, "rest": {"aegs_gladius": {"1": 1}}, "paints": {"aegs_gladius": [["Default", ""], ["Paint_D", "Gladius Dunlevy"]]},
+     "blobs": [["p", 0, 4, "x"], ["p", 4, 3, "y"], ["p", 7, 2, "z"]]}
+
+
+class Answers(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        with mock.patch.object(sc_show, "_manifest", lambda: M):
+            self.s = sc_show.setup(self.dir.name)
+        self.s._range = lambda pack, first, size: b"SHIPGUNTX"[first:first + size]
+        self.s._ok = lambda n, b: len(b) == M["blobs"][n][2]
+
+    def tearDown(self):
+        sc_show._STORE = None
+        self.dir.cleanup()
+
+    def info(self, c, **k):
+        return json.loads(sc_show.answer("/api/3d?k=info&c=" + c, **k)[1])
+
+    def test_info(self):
+        i = self.info("AEGS_Gladius", running=lambda: True)
+        self.assertEqual((i["ship"], i["look"], i["rest"], i["size"], i["here"], i["game"]), ("aegs_gladius", "Default", {"1": 1}, 4, False, True))
+        d = self.info("aegs_gladius_dunlevy")
+        self.assertEqual((d["look"], d["paints"]), ("Paint_D", [["Paint_D", "Gladius Dunlevy"]]))
+        self.assertEqual(self.info("aegs_gladius_new_thing")["ship"], "aegs_gladius")
+        self.assertEqual((self.info("aegs_sabre"), self.info("")), ({}, {}))
+
+    def test_pieces(self):
+        code, b, _, head = sc_show.answer("/api/3d?k=ship&c=AEGS_Gladius")
+        self.assertEqual((code, b, head["Content-Encoding"]), (200, b"SHIP", "gzip"))
+        self.assertTrue(self.info("aegs_gladius")["here"])
+        self.assertEqual(sc_show.answer("/api/3d?k=gun&c=G_S1")[1], b"GUN")
+        self.assertEqual(sc_show.answer("/api/3d?k=tex&c=ab")[1:3], (b"TX", "image/webp"))
+        self.assertEqual([sc_show.answer(p)[0] for p in ("/api/3d?k=gun&c=g_s1_x", "/api/3d?k=blobs&c=0", "/api/3d?k=tex&c=../x", "/api/3d")], [404] * 4)
+
+    def test_switched_off(self):
+        off = {"on": lambda: False}
+        self.assertEqual(self.info("aegs_gladius", **off), {})
+        self.assertEqual([sc_show.answer("/api/3d?k=%s" % q, **off)[0] for q in ("ship&c=aegs_gladius", "gun&c=g_s1", "tex&c=ab", "js")], [404] * 4)
+
+    def test_offline(self):
+        with mock.patch.object(self.s, "get", side_effect=sc_assets.Offline()):
+            self.assertEqual(sc_show.answer("/api/3d?k=ship&c=aegs_gladius")[0], 503)
+
+    def test_without_the_list(self):
+        for bad in ({}, {"items": []}):
+            with mock.patch.object(sc_show, "_manifest", lambda: bad if isinstance(bad.get("items"), dict) else {}):
+                sc_show.setup(self.dir.name)
+                self.assertEqual(self.info("aegs_gladius"), {})
+                self.assertEqual(sc_show.answer("/api/3d?k=ship&c=aegs_gladius")[0], 404)
+
+    def test_download_all_leaves_them_alone(self):
+        self.assertNotEqual(sc_show.FILE, sc_assets.FILE)
+
+
+class Shipped(unittest.TestCase):
+    """The list that comes with CSR."""
+    D = sc_show._manifest()
+
+    def test_whole(self):
+        n = len(self.D["blobs"])
+        self.assertTrue(all(0 <= i < n for rows in self.D["items"].values() for i in rows.values()))
+        self.assertTrue(all(b[0] in self.D["packs"] and b[1] + b[2] <= self.D["packs"][b[0]]["size"] and b[2] <= sc_assets.MAX_BLOB for b in self.D["blobs"]))
+        self.assertTrue(all(p["size"] < 1000 * 1000 * 1000 for p in self.D["packs"].values()))
+        self.assertGreater(len(self.D["items"]["ship"]), 250)
+
+    def test_every_ship_of_the_catalog_has_a_model(self):
+        """The game renames records, the Catalog keeps the old names: both have to lead to a model."""
+        with open(os.path.join(ROOT, "sc_specs.json"), encoding="utf-8") as fh:
+            ships = json.load(fh)["ships"]
+        with mock.patch.object(sc_show, "_manifest", lambda: self.D):
+            st = sc_show.setup("nowhere")
+        self.assertEqual([c for c in ships if not st.ship(c)], [])
+        sc_show._STORE = None
+
+    def test_every_ship_starts_in_a_paint_it_has(self):
+        with mock.patch.object(sc_show, "_manifest", lambda: self.D):
+            st = sc_show.setup("nowhere")
+        for c in self.D["items"]["ship"]:
+            i = st.ship(c)
+            self.assertIn(i["look"], [p[0] for p in i["paints"]] or ["Default"], c)
+        sc_show._STORE = None
+        self.assertEqual([c for c, L in self.D["paints"].items() if L and L[0][0] != "Default" and c not in self.D["look"]], [])      # no colours in its record: starts in a paint with a name
+
+
+def node(js, data=None):
+    code = sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + "const DATA=" + json.dumps(data) + ";process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
+    r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)       # too long for a command line
+    if r.returncode:
+        raise AssertionError(r.stderr[-1500:])
+    return json.loads(r.stdout)
+
+
+def piece(V, X, head):
+    """V: [(p3, j, n2, u2, c4, u2)], X: one list of indexes for each draw, packed the way the bake scripts do it."""
+    def zig(d, bits):
+        d = (d + (1 << bits - 1)) % (1 << bits) - (1 << bits - 1)
+        return ((d << 1) ^ (d >> 63)) & (1 << bits) - 1
+
+    def words(k):
+        out = b""
+        for c in range(len(V[0][k])):
+            col, last = [], 0
+            for v in V:
+                col.append(zig(v[k][c] - last, 16))
+                last = v[k][c]
+            out += bytes(x & 255 for x in col) + bytes(x >> 8 for x in col)
+        return out
+    st = words(0) + words(1)
+    for c in range(2):
+        last = 0
+        for v in V:
+            st += bytes([zig(v[2][c] - last, 8)])
+            last = v[2][c]
+    st += words(3) + b"".join(bytes(v[4][c] for v in V) for c in range(4))
+    st += b"".join(bytes(v[5][c] >> s & 255 for v in V) for c in range(2) for s in (0, 8))
+    code = []
+    for L in X:
+        top = 0
+        for i in L:
+            code.append(top - i)
+            top = max(top, i + 1)
+    st += b"".join(bytes(x >> s & 255 for x in code) for s in (0, 8, 16, 24))
+    h = json.dumps(head).encode()
+    h += b" " * (-len(h) % 4)
+    return b"SG1\0" + struct.pack("<I", len(h)) + h + st
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Page(unittest.TestCase):
+    def test_unpack(self):
+        V = [((0, 65535, 7), (0,), (-127, 127), (9, 65000), (1, 2, 3, 255), (0, 700)), ((65535, 0, 300), (3,), (127, -5), (0, 1), (9, 8, 7, 6), (65535, 1)), ((5, 5, 5), (2,), (0, 0), (40000, 2), (0, 0, 0, 0), (3, 4)), ((6, 5, 4), (4095,), (1, -1), (1, 1), (255, 255, 255, 255), (0, 0))]
+        head = {"nv": 4, "ni": 6, "draws": [[0, 0, 3, 0, 3, []], [1, 3, 3, 3, 1, []]]}
+        got = node("const b=Uint8Array.from(DATA), r=Show3D.unpack(b.buffer), s=new Uint16Array(r.vb), i=new Int8Array(r.vb), u=new Uint8Array(r.vb); return [[0,1,2,3].map(v=>[[...s.slice(v*12,v*12+3)],[s[v*12+3]],[i[v*24+8],i[v*24+9]],[...s.slice(v*12+6,v*12+8)],[...u.slice(v*24+16,v*24+20)],[...s.slice(v*12+10,v*12+12)]]),[...r.ix]]",
+                   list(piece(V, [[0, 1, 2], [0, 0, 0]], head)))
+        self.assertEqual(got, [json.loads(json.dumps(V)), [0, 1, 2, 3, 3, 3]])
+
+    def test_not_a_model(self):
+        self.assertEqual(node("try{ Show3D.unpack(new Uint8Array(40).buffer); }catch(e){ return 'refused'; }"), "refused")
+
+    def test_moving_parts(self):
+        clips = [{"kind": k} for k in ("gear", "door", "wings", "gear", "ladder", "other")]
+        self.assertEqual(node("return shParts(" + json.dumps(clips) + ",{2:1})"), [["Gear", [0, 3], False], ["Wings", [2], True], ["Doors", [1, 4], False]])
+        self.assertEqual(node("return shParts(undefined,{})"), [])
+
+    def test_too_slow(self):
+        """the first frame prepares the materials and doesn't count, neither does a single stall"""
+        run = "[[0,900,916,932,948,964],[0,900,1300,1700,2100,2500],[0,16,32,832,848,864,880],[0,900,1300,1700]].map(shLag)"
+        self.assertEqual(node("return " + run), [False, True, False, False])
+
+    def test_paint_names(self):
+        L = [["Paint_B", "Gladius Solar Winds Livery"], ["Default", ""], ["Paint_A", "Gladius Dunlevy"], ["Paint_C", "Zeus Mk II Paint"]]
+        self.assertEqual(node("return shPaints(" + json.dumps(L) + ",'Gladius')"), [["Default", "Factory Paint"], ["Paint_A", "Gladius Dunlevy"], ["Paint_B", "Solar Winds"], ["Paint_C", "Zeus Mk II"]])
+
+    def test_guns_of_a_loadout(self):
+        self.assertEqual(node("return shGuns([['a','x'],['b','y'],['c','z']],{b:{c:'new'},c:{c:''}})"), {"a": "x", "b": "new", "c": ""})
+
+
+if __name__ == "__main__":
+    unittest.main()

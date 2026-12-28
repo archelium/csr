@@ -86,6 +86,8 @@ class PlaceList(unittest.TestCase):
         self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement"), ("similar", "Settlement|nyx"))
         self.assertEqual(D.pic_key("nyx", "Moraine Base", "Outlaw Depot"), ("similar", "Moraine Base"))
         self.assertEqual(D.pic_key("nyx", "Meteorite", "Meteorite"), ("", ""))
+        self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement", "m7"), ("made", "m7"))      # its own layout beats a similar place
+        self.assertEqual(D.pic_key("stanton", "Aberdeen", "", "m7"), ("own", "Aberdeen"))         # and a photo beats both
         known = {*sc_poi_pics.WIKI, *sc_poi_pics.EXACT, *sc_poi_pics.TYPES, *(s for s, _ in sc_poi_pics.SERIES)}
         self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
 
@@ -242,6 +244,16 @@ class Store(unittest.TestCase):
         self.assertIn("t[1]='station'", js)
         for n in ("Glaciem Ring", "Keeger Belt"):
             self.assertIn(n, sc_csr_space.SPACE_JS)
+
+    @unittest.skipUnless(shutil.which("node"), "node")
+    def test_a_belt_is_whole_while_the_star_is_in_view(self):
+        js = sc_csr_space.SPACE_JS + """
+const span=(z,C)=>{ const S=286*z, q=beltCells(.3125,z,C,Math.hypot(890,580)/2/S,.88); return q&&[(q.i1-q.i0+1)/q.n,(q.i1-q.i0+1)*(q.r1-q.r0+1)]; };
+console.log(JSON.stringify([1,2.8,3,3.2,5].map(z=>span(z,[0,0,0])).concat([span(8,[-.2,-.24,0]),span(60,[-.2,-.24,0])])));"""
+        out = json.loads(subprocess.run(["node", "-e", js], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual([o[0] for o in out[:5]], [1, 1, 1, 1, 1])
+        self.assertTrue(all(o[1] < 60000 for o in out), out)
+        self.assertLess(out[6][0], .2)
 
     def test_no_missions_from_the_log_of_the_last_game(self):
         with open(os.path.join(self.dir.name, "Game.log"), "w", encoding="utf-8") as fh:

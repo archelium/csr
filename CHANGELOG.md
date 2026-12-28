@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-four 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty-five 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -139,6 +139,24 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.35] — 2026-12-28
+
+### New in CSR
+- **3D Ships:** Interactive 3D models of every ship in the Catalog, in Loadouts and on your ship pages, with paints, installed guns, landing gear and doors.
+- **3D Setting:** On/off switch for 3D ships in Settings > Online Data. Automatic switch to images on slow PCs.
+- **Place Images:** Images of 3,072 places, generated from the game files.
+- **Site Plans:** Top-down plans of 899 sites on Nyx I with turrets, landing pads, keycard doors and enemy spawns.
+- **Floor Plans:** Building interiors on Nyx I with rooms, doors, terminals, safes and elevators.
+- **Site Data:** Turret damage and range, watchtowers, enemy types and loot per site.
+
+### New in Kestrel
+- **Site Plan:** Live position and floor on the site plan, with the nearest door, terminal, safe and elevator.
+- **Feed:** Seven filters, with session statistics, destroyed ships, players seen and earned blueprints.
+
+### Fixed
+- **Places:** Asteroid belts missing on one side at medium zoom.
+- **Ships:** Incorrect image for the Apollo Medivac.
 
 ## [2.0.0-beta.34] — 2026-12-28
 

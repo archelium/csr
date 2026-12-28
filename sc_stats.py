@@ -56,6 +56,7 @@ import sc_names
 import sc_csr_data
 import sc_csr_items
 import sc_csr_loadouts
+import sc_csr_show
 import sc_csr_lean
 import sc_csr_load
 import sc_csr_mine
@@ -66,6 +67,8 @@ import sc_csr_space
 import sc_csr_hold
 import sc_csr_bp
 import sc_csr_next
+import sc_csr_site
+import sc_sites
 import sc_csr_spots
 import sc_csr_weather
 import sc_csr_pages2
@@ -75,10 +78,13 @@ import sc_font
 import sc_csr_trades
 import sc_pay
 import sc_deaths
+import sc_feed
 import sc_loadouts
+import sc_show
 import sc_myspots
 import sc_mining
 import sc_plan
+import sc_poi_made
 import sc_qr
 import sc_keys
 import sc_livelog
@@ -104,7 +110,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.34"
+CSR_VERSION = "2.0.0-beta.35"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1445,6 +1451,9 @@ def _revs(query):
     return q.get("sv", [None])[0], q.get("sp", [None])[0]
 
 
+_FEED_AT = sc_feed.Places()
+
+
 def live_payload(live, sv=None, sp=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
@@ -1469,11 +1478,22 @@ def live_payload(live, sv=None, sp=None):
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
                 srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
+                at = sc_sites.near(gnd["body"], gnd["x"], gnd["y"], gnd["z"])
+                if at:
+                    srv["site"] = at
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
     except Exception:
         data["log"] = None
+    data["people"] = data["bps"] = None
+    if data["log"]:
+        try:        # FEED's lists
+            _FEED_AT.step(data["log"], sc_feed.place_of(data.get("snapshot")) or data["log"].get("place"), time.time())
+            data["people"] = sc_feed.people(data["log"])
+            data["bps"] = sc_feed.blueprints(data["log"].pop("bps", None), lambda n: blueprint_info(_bp_clean(n)))
+        except Exception:
+            data["people"] = data["bps"] = None
     data["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()} if _SHARD_READER else {}
     data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
@@ -1757,7 +1777,10 @@ def asset_answer(path):
     try:
         if u.path == "/api/pic":
             # Kestrel says kind: k is the key of the tablet link there
-            b = sc_assets.get(f"{q.get('kind') or q.get('k')}-{q.get('s')}", q.get("c"))
+            kind = q.get("kind") or q.get("k")
+            b = sc_assets.get(f"{kind}-{q.get('s')}", q.get("c"))
+            if not b and kind == "place":       # no photo: the picture made from the game files
+                b = sc_assets.get(f"made-{q.get('s')}", sc_poi_made.by_name(q.get("c")))
             if b:
                 return 200, b, "image/webp", keep
         elif u.path == "/api/telemetry/motion":
@@ -1785,6 +1808,24 @@ def models_switch(on):
             cfg["models"] = False
             sc_assets.store().cancel_all()
         return save_config(cfg)
+
+
+def show_on():
+    """Settings > Online Data > 3D ships in the Catalog, in Loadouts and on your ships' pages."""
+    return load_config().get("show3d") is not False
+
+
+def show_switch(on):
+    with _CONFIG_LOCK:
+        cfg = load_config()
+        cfg.pop("show3d", None)
+        if not on:
+            cfg["show3d"] = False
+        return save_config(cfg)
+
+
+def models_state():
+    return dict(sc_assets.store().state(), show=show_on())
 
 
 def _json_safe(o):
@@ -8271,8 +8312,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -8950,6 +8991,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div>
         <div class="ol-s"><b>3D Models and Pictures.</b> Downloaded from GitHub the first time they're needed, then kept on this PC.</div>
         <label class="tlmchk"><input type="checkbox" id="mdlOn"> <span>Download when needed</span></label>
+        <label class="tlmchk"><input type="checkbox" id="mdl3d"> <span>3D ships</span></label>
         <div id="mdlWhen"></div>
       </div>
       <button class="mbtn ghost" id="mdlBtn">Download All</button>
@@ -10088,7 +10130,7 @@ let MDL=null, mdlT=0;
 function mdlShow(m){
   if(m) MDL=m; if(!MDL||!$('#mdlBar')) return;
   const mb=n=>fmt(Math.round(n/1e6))+' MB', full=MDL.have>=MDL.total, b=$('#mdlBtn');
-  $('#mdlBar').hidden=!MDL.total; $('#mdlOn').checked=MDL.on;
+  $('#mdlBar').hidden=!MDL.total; $('#mdlOn').checked=MDL.on; $('#mdl3d').checked=MDL.show;
   $('#mdlWhen').textContent=full?`All on this PC, ${mb(MDL.of)}`:`${mb(MDL.bytes)} of ${mb(MDL.of)} on this PC`+(MDL.error&&!MDL.running?'. No connection to GitHub, try again later.':'');
   b.textContent=MDL.running?'Stop':'Download All'; b.disabled=full||(!MDL.on&&!MDL.running);
   clearTimeout(mdlT); if(MDL.running&&$('#set-online').offsetParent) mdlT=setTimeout(mdlLoad,1000);
@@ -10097,6 +10139,7 @@ function mdlLoad(){ fetch('/api/models').then(r=>r.json()).then(mdlShow).catch((
 function mdlPost(w){ fetch('/api/models/'+w,{method:'POST'}).then(r=>r.json()).then(r=>mdlShow(r.models)).catch(()=>{}); }
 $('#mdlBtn').onclick=()=>mdlPost(MDL&&MDL.running?'cancel':'all');
 $('#mdlOn').onchange=e=>mdlPost(e.target.checked?'on':'off');
+$('#mdl3d').onchange=e=>fetch('/api/models/3d-'+(e.target.checked?'on':'off'),{method:'POST'}).then(r=>r.json()).then(r=>{ mdlShow(r.models); shSwitched(); }).catch(()=>{});
 
 // ---- settings window ----
 // setOpen('telemetry') opens one section. Without a name it's Updates while one is waiting,
@@ -10926,6 +10969,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     # recorder thread or a request thread.
     tlm_root = sc_tlm_stats.tlm_dir(app_dir())
     sc_assets.setup(os.path.join(app_dir(), "models"), models_on)
+    sc_show.setup(os.path.join(app_dir(), "models"), models_on)
     tlm_wake = threading.Event()
 
     def tlm_skip():
@@ -11081,8 +11125,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except Exception as e:
                     cwarn(f"loadouts: {e!r}")
                     self._send(500, "{}")
+            elif p == "/api/3d":
+                self._send(*sc_show.answer(self.path, sc_is_running, show_on))
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match")))
+            elif p == "/api/site":
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                self._send(*sc_csr_placedata.site_answer({k: v[0] for k, v in q.items()}))
             elif p == "/api/update/notes":
                 self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
             elif p in sc_live_files.SOURCES:
@@ -11093,7 +11142,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p in ASSET_PATHS:
                 self._send(*asset_answer(self.path))
             elif p == "/api/models":
-                self._send(200, json.dumps(sc_assets.store().state()))
+                self._send(200, json.dumps(models_state()))
             elif p == "/api/telemetry/fast":
                 serve_fast(self, recorder.live)
             elif p in ("/api/telemetry/live", "/api/telemetry/status", "/api/telemetry/ship"):
@@ -11364,12 +11413,14 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # reply first, then bring the process down from a side thread so the
                 # browser actually receives the response
                 threading.Thread(target=_power_down, args=(False,), daemon=True).start()
-            elif p in ("/api/models/all", "/api/models/cancel", "/api/models/on", "/api/models/off"):
+            elif p in ("/api/models/all", "/api/models/cancel", "/api/models/on", "/api/models/off",
+                       "/api/models/3d-on", "/api/models/3d-off"):
                 self._body()
                 st = sc_assets.store()
                 ok = {"all": st.start_all, "cancel": st.cancel_all, "on": lambda: models_switch(True),
-                      "off": lambda: models_switch(False)}[p.rsplit("/", 1)[1]]()
-                self._send(200, json.dumps({"ok": bool(ok), "models": st.state()}))
+                      "off": lambda: models_switch(False), "3d-on": lambda: show_switch(True),
+                      "3d-off": lambda: show_switch(False)}[p.rsplit("/", 1)[1]]()
+                self._send(200, json.dumps({"ok": bool(ok), "models": models_state()}))
             elif p in ("/api/update/start", "/api/update/cancel", "/api/update/seen", "/api/update/check",
                        "/api/update/settings"):
                 u, what, ok = _UPDATER["u"], p.rsplit("/", 1)[1], False

@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import body_dev  # noqa: E402
 import sc_assets  # noqa: E402
+import sc_feed  # noqa: E402
 import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
 import sc_livelog  # noqa: E402
@@ -216,6 +217,8 @@ def main():
 
     held = {"name": a.frame}
     refinery = sc_mining.Refinery(lambda: None)
+    feed_at = sc_feed.Places()
+    sc_stats.BPS.load()
     afk = {"on": False, "away": 0, "after": 300, "n": 0, "err": "", "ago": None}
 
     pcfg = {"power_keys": a.pips != "off"}
@@ -260,6 +263,9 @@ def main():
                     tail.poll()
                 with lock:
                     data["log"] = step.state(moment()) if step else sc_livelog.share_ages(tail.state()) if tail else sc_livelog.LogState().state()
+                feed_at.step(data["log"], sc_feed.place_of(data.get("snapshot")), moment() if step else time.time())
+                data["people"] = sc_feed.people(data["log"])
+                data["bps"] = sc_feed.blueprints(data["log"].pop("bps", None), lambda n: sc_stats.blueprint_info(sc_stats._bp_clean(n)))
                 data["names"] = sc_stats._slate_gun_names(data.get("snapshot"), data["log"]["loadout"].values())
                 data["gear"] = sc_stats._slate_gear(data["log"]["loadout"].values())
                 data["lastShip"] = sc_stats._slate_last_ship(data.get("snapshot"))

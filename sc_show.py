@@ -1,0 +1,83 @@
+"""The 3D ships of the Catalog and the Loadouts: what /api/3d sends. Desktop only.
+
+The pieces are in packs of their own on GitHub, listed in sc_show.json like sc_assets.json lists its own, so Download All in the
+settings leaves them alone: they are fetched ship by ship, checked and kept in CSR-data\\models like the pictures.
+
+sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, and for the ships with a model of their own
+  paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.
+  base {class: ship whose model it uses}, look {class: tag of its own paint among that ship's}."""
+import json
+import os
+import sys
+import urllib.parse
+
+import sc_assets
+
+FILE = "sc_show.json"
+KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "tex": "image/webp"}
+_STORE = None
+
+
+class Store(sc_assets.Store):
+    def find(self, name, key):
+        """A ship variant without a model of its own gets its base ship's. A gun has its own or none."""
+        have, key = self.m.get("items", {}).get(name) or {}, str(key or "").lower()
+        if name == "ship":
+            while key not in have and key.split("_")[0] in sc_assets.MAKERS and sc_assets.SHIP.match(key):
+                key = key.rsplit("_", 1)[0]
+        return have.get(key)
+
+    def ship(self, cls):
+        """What the page has to know before it loads one, None without a model."""
+        n = self.find("ship", cls)
+        if n is None:
+            return None
+        have, key = self.m["items"]["ship"], str(cls).lower()
+        while key not in have:
+            key = key.rsplit("_", 1)[0]
+        base = self.m.get("base", {}).get(key, key)
+        look, paints = self.m.get("look", {}).get(key) or "Default", self.m.get("paints", {}).get(base) or []
+        if look != "Default":               # a variant with a paint of its own: that one is its factory paint
+            paints = [[look, next((n for t, n in paints if t == look), "")]] + [p for p in paints if p[0] not in ("Default", look)]
+        return {"ship": base, "paints": paints, "rest": self.m.get("rest", {}).get(base) or {},
+                "look": look, "size": self.m["blobs"][n][2], "here": os.path.isfile(self.path(n))}
+
+
+def _manifest():
+    base = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
+    try:
+        with open(os.path.join(base, FILE), encoding="utf-8") as fh:
+            m = json.load(fh)
+        return m if isinstance(m.get("items"), dict) and isinstance(m.get("blobs"), list) else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def setup(folder, enabled=lambda: True):
+    global _STORE
+    _STORE = Store(_manifest(), folder, enabled=enabled)
+    return _STORE
+
+
+def answer(path, running=lambda: False, on=lambda: True):
+    """(code, body, content type, headers) for /api/3d?k=js, k=info&c=class, k=ship, gun or tex&c=key.
+    Switched off, no ship has a model: the page keeps its picture and shows no 3D button."""
+    if not on():
+        return 200 if "k=info" in path else 404, "{}", "application/json", None
+    q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).items()}
+    kind, key = q.get("k"), q.get("c")
+    if kind == "js":
+        import sc_csr_show_gl
+        return 200, sc_csr_show_gl.SHOW_GL, "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"}
+    if kind == "info":
+        s = _STORE.ship(key) if _STORE else None
+        return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
+    if kind in KINDS and _STORE:
+        try:
+            b = _STORE.get(kind, key)
+        except sc_assets.Offline:
+            return 503, "{}", "application/json", {"Retry-After": str(sc_assets.REST_S)}
+        if b:
+            head = {"Cache-Control": "private, max-age=86400"} if kind == "tex" else {"Content-Encoding": "gzip", "Cache-Control": "no-cache"}
+            return 200, b, KINDS[kind], head
+    return 404, "{}", "application/json", None
