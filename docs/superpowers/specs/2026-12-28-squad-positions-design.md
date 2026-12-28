@@ -8,7 +8,7 @@ Test version December 31, 2026, freeze January 2.
 
 Each member picks one of two when starting or joining, and can change it at any time:
 
-- **Position Only:** name, planet or moon, position to 0.1 m, how old it is, and a mark that says whether two members are on the same game server.
+- **Position Only:** name, planet or moon, position to 0.1 m, how old it is, where they look, and a mark that says whether two members are on the same game server.
 - **Full Status:** also up, down or dead, health, oxygen, heart rate, injuries, the gun in hand, primary, secondary and sidearm, spare magazines,
   medpens, oxypens, throwables, on foot, EVA or seated, and the ship and role in a seat.
 
@@ -27,14 +27,15 @@ The code is only in memory. A squad does not come back by itself after a restart
 |---|---|---|
 | Live | up to 8 s old | white |
 | Other floor | live, another floor | white outline, ▲1 or ▼1 |
-| Down | game says downed | red, larger, bar across the map |
+| Down | game says downed | red dome, red ring with a slow pulse |
+| Badly hurt | health 35 % or less, oxygen 20 % or less, a severe injury | amber ring |
 | Last known | over 8 s | amber, dashed, with its age |
 | No signal | nothing for 60 s | gray, dashed, with its age, off the list after 10 min |
 | No data | in the party, not in the squad | list only |
 | Other server | another game server | list only |
 
 **In the list** per member: number, name, distance and direction, health, the worst injury, gun in hand, spare magazines. A tap opens the rest.
-**Stands out:** down (red row and bar with ROUTE), health at 35 % or less, a severe injury, oxygen at 20 % or less, no magazines for the gun in hand.
+**Stands out:** only down is red: a lit edge, the number, the word DOWN. The row pulses twice, then stays dark. Badly hurt and no magazines are amber.
 ROUTE draws a straight line to the member and keeps distance, direction and floor up to date. It knows no doors or stairs.
 
 ## On MAIN
@@ -49,10 +50,39 @@ and heart rate go, their warnings still come. Injury and magazines are only in t
 
 - Room for five rows from the start, nothing on the page moves when members come and go. With one member the rest stays empty.
 - With six or more: four rows, then "6 MORE" with their numbers, amber for low health or no magazines. A tap opens NAV.
-- Order by number. Down goes to the top, badly hurt after it, both in red. Down has ROUTE in the row.
+- Order by number. Down goes to the top in red, badly hurt after it in amber. Down has ROUTE in the row.
+- An order for you, else the newest marker for 8 s, is one line at the bottom of the scene with arrow and distance. An order has ON IT and CAN'T.
+- Two more keys on foot: MARK SPOT and REGROUP.
 - The arrow points relative to where you look (`log.server.look.head`). When that is missing or older than 6 s, the direction stands there as letters.
 - A tap opens the details: on foot over the suit column, in a seat over the list beside the ship. They close when somebody else goes down.
 - Alarms, party invites and contract shares have their own place (`#pin`) and are never covered. When you are down or dead yourself, the squad makes room.
+
+## Markers and Orders
+
+The user: "say i want someone to check out this area. i need to be able to tap on a map and give isntructions. or if someone found a weapon or loot
+somewhere. everyone should be able to do as well."
+
+Tap and hold on the map opens a ring of eight keys around the finger. One tap sends, UNDO stays for 5 s. Under the ring: ALL or a member's number, for orders.
+Near an edge the ring moves in, a line shows the spot. MARK MY SPOT opens the same ring where you stand, REGROUP ON ME sends at once.
+
+| Kind | For | Goes away |
+|---|---|---|
+| GO HERE | one or all | reached (8 m, same floor), cancelled, 30 min |
+| WATCH | one or all | cancelled, 10 min |
+| REGROUP | all, one at a time | reached, cancelled, 30 min |
+| ENEMY | all | 1 min |
+| LOOT, WEAPON, AMMO, MEDICAL | all | anyone says TAKEN, 2 h |
+
+- Who gets an order answers ON IT or CAN'T, reaching the place answers by itself. The sender sees it at the marker.
+- Five open markers per member, the oldest goes first. Members on another game server neither get nor send any to yours.
+- A marker goes out within 0.2 s of the tap and is with the others about a second later.
+- When a member leaves, their orders end, what they found stays with the others until the squad ends.
+- The message can carry a note of 20 characters. No key for it yet.
+- Sounds: two soft tones for an order, one for a find. In the clickable mockup, the user picks them before they go in.
+
+`sc_squad_marks.py`: every message has all your own markers and answers, like the status. A marker missing from its sender's next message is gone.
+`MODEL.squad.marks = [{ref, kind, by, to, x, y, z, body, age, note, answers: [{n, says}], you, forYou}]`, `by` and `to` are members' numbers, 0 is you,
+`to` null is everyone.
 
 ## What the Values Are Worth
 
@@ -87,7 +117,7 @@ It takes 20 to 30 real screenshots of different guns and helmets before it is cl
   AES-256-GCM from Windows' `bcrypt.dll`. Changed, swapped and repeated messages are dropped.
 - One request a second sends your position and brings everyone else's.
 - Every message holds the whole status, not only what changed. The relay keeps just the last message, a member who joins or misses one
-  would otherwise have gaps. All messages have the same size, a smaller one would tell the relay that something happened. It costs 0.9 KB a second.
+  would otherwise have gaps. All messages have the same size, a smaller one would tell the relay that something happened. It costs 1.5 KB a second.
 - A new field gets a new letter, older CSRs skip it. A value that makes no sense is dropped alone. `v` only goes up when an older CSR could not read on.
 - The relay's address and key are one setting, `https://host#key`. Nothing about it is in the repository.
 
@@ -110,11 +140,11 @@ The relay also runs on Ubuntu 26.04 in WSL. The numbers are from one Windows PC,
 | Relay | 0.3 % of one core, 24 MB | 4.5 % of one core, 31 MB |
 
 CSR reads the position every 2 s on top. A marker is 1 to 4 s behind, up to about 25 m for someone sprinting.
-A member sends about 0.9 KB and receives 1.5 to 5 KB a second.
+A member sends about 1.5 KB and receives 2.7 to 9 KB a second, 19 KB in a full squad.
 
 ## Data for the Page
 
-`MODEL.squad = {on, code, error, members: [{id, n, name, body, x, y, z, age, link, shard, status}]}`. `status` is null with Position
+`MODEL.squad = {on, code, error, members: [{id, n, name, body, x, y, z, look, age, link, shard, status}]}`. `status` is null with Position
 Only, else `{st, hp, o2, hr, injuries, hand, primary, secondary, sidearm, mags: [all, used], med, oxy, throw, seat, ship, role}`, null for what isn't known. x, y, z are km in the planet's turning
 frame, like `log.server.ground`. `link` is live, stale or lost, `shard` is same, other or null. You are not in the list.
 The plan and the surface map are the existing ones, Squad only adds markers and the list.
@@ -131,7 +161,6 @@ Agreed with Atlas for the site plan, not built yet:
 
 - The look, waits for the user.
 - Whether the position is readable inside buildings and while sprinting. Needs a test in the game.
-- Which way a member looks (`CamDir`) comes later.
 
 ## Draft for PRIVACY.md
 
@@ -142,11 +171,11 @@ need the same exception.
 > Off by default. When you start or join a squad, CSR sends data to the other members once a second, through the relay server you entered.
 > You choose how much:
 >
-> - **Position Only:** your name in the game, planet or moon, position, and a mark for the game server you are on.
+> - **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
 > - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
 >   throwables, and whether you are on foot, in EVA or seated, with ship and role.
 >
-> Nothing else is sent.
+> Markers and orders you put on the map, and your answers to them, go to the squad with either choice. Nothing else is sent.
 >
 > - It is encrypted on your PC. Only members with the squad code can read it. The relay can't.
 > - The relay sees your IP address, when your squad is active and how many are in it. It writes no positions to disk
