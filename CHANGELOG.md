@@ -140,6 +140,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in CSR
+- **Possible Weather:** Rain or snow for places on seven planets.
+
+### Improved
+- **Log:** Kestrel's keys with time and the game's answer in csr.log.
+
 ## [2.0.0-beta.36] — 2026-12-28
 
 ### New in Kestrel

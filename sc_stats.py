@@ -1187,6 +1187,8 @@ def slate_action(body):
     # with Game Telemetry Actions off the game answers FAILED with no text; the profile says why
     if r.get("status") == "FAILED" and sc_telemetry.read_profile(ch[1])["actions"] is False:
         r = {**r, "status": "ACTIONS_OFF"}
+    if r.get("status") != "OK" or "ping" not in name.lower():        # AUTO sends a ping again and again
+        print(f"[CSR] > {time.strftime('%H:%M:%S')} Kestrel key {name}: {str(r.get('status'))[:40]}")
     return {"ok": r.get("status") == "OK", **r}
 
 
