@@ -13,6 +13,10 @@ TEMP_CSS = r"""
 .tpc svg{display:block;position:static;width:100%;height:auto;font-variant-numeric:tabular-nums}
 /* the card takes the list's place, the middle of the map stays free. tps, a low screen: it goes down to the edge, the zoom keys move over for it */
 .tp:not(.ph) #list{display:none}.tps .ls.sel{right:14px;bottom:12px}.tps #zoom{right:254px}.tps .ls.sel small{display:none}.tps .tpc{margin-top:6px}.tps .ls.sel dl{gap:1px 10px;margin-bottom:6px}
+/* a bar standing up with the map under the ship: the card at the right like everywhere else */
+.tps.tall #cap{display:none}.tps.tall .ls.sel{left:auto;width:228px;max-height:none}
+/* the list beside an open map scrolls, starts under the keys and ends over a picked place's card */
+.kd.br:not(.kb) #ovr #list{overflow-y:auto}.kd.tall.br:not(.kb) #ovr #list{top:147px!important;max-height:calc(100% - 215px)}.kd.tall.br.hd:not(.kb) #ovr #list{max-height:calc(100% - 300px)}.kd.tp:not(.ph):not(.kb) #ovr #list{display:none}
 """
 
 TEMP_MODEL_JS = r"""

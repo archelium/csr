@@ -110,7 +110,7 @@ class Wiring(unittest.TestCase):
     def test_the_card_never_covers_the_middle_of_the_map(self):
         """upright and on the Edge it stands where the list was, not beside it"""
         self.assertIn(".tp:not(.ph) #list{display:none}.tps .ls.sel{right:14px;", T.TEMP_CSS)
-        self.assertRegex(M.MAIN_JS, r"toggle\('tps',tp&&!phone&&!RTC\.contains\('tall'\)&&")
+        self.assertRegex(M.MAIN_JS, r"toggle\('tps',tp&&!phone&&Q\('#sc'\)\.clientHeight<520")
 
     def test_the_key_stays_after_the_facts(self):
         self.assertIn("${T[0]}<dl>${d}</dl>${key}`", M.MAIN_JS)
