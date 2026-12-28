@@ -140,6 +140,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **Places:** Asteroid belts missing on one side at medium zoom.
+
 ## [2.0.0-beta.34] — 2026-12-28
 
 ### Improved
