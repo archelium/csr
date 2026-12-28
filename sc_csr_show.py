@@ -20,7 +20,7 @@ function shParts(clips,rest){ const R=[]; for(const [n,K] of SH_PARTS){ const L=
 // what stands open at the start. arms: guns that fold into the hull are out, to be seen
 const shRest=(clips,rest,arms)=>{ const R={...rest}; if(arms) (clips||[]).forEach((c,i)=>{ if(c.kind==='weapon') R[i]=1; }); return R; };
 // the paints to choose from: [[tag, name]], the ship's name in front is left out
-function shPaints(paints,ship){ const w=String(ship||'').toLowerCase().split(/\s+/); return (paints||[]).map(([t,n])=>{ if(!n) return [t,'Factory Paint']; let q=n.split(' '); while(q.length>2&&w.includes(q[0].toLowerCase())) q.shift(); if(q.length>1&&/^(livery|paint|skin)$/i.test(q[q.length-1])) q.pop(); return [t,q.join(' ')]; }).sort((a,b)=>(b[1]==='Factory Paint')-(a[1]==='Factory Paint')||a[1].localeCompare(b[1])); }
+function shPaints(paints,ship){ const w=String(ship||'').toLowerCase().split(/[\s-]+/); return (paints||[]).map(([t,n])=>{ if(!n) return [t,'Factory Paint']; let q=n.split(' '); while(q.length>2&&w.includes(q[0].toLowerCase())) q.shift(); if(q.length>1&&/^(livery|paint|skin)$/i.test(q[q.length-1])) q.pop(); return [t,q.join(' ')]; }).sort((a,b)=>(b[1]==='Factory Paint')-(a[1]==='Factory Paint')||a[1].localeCompare(b[1])); }
 // frame times in ms: too slow to be of use? The first frame prepares the materials and doesn't count
 const shLag=T=>{ const d=T.slice(1).map((t,i)=>t-T[i]).slice(1).sort((a,b)=>a-b); return d.length>=4&&d[d.length>>1]>150; };
 // the guns of a ship by mount: what the page's slots hold, else the stock ones
