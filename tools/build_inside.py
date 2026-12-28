@@ -40,18 +40,22 @@ for L in read("work", "inner.json").values():
             continue
         places.setdefault(w, {})[",".join(map(str, q["row"][3:6]))] = mine
         used.update(mine)
-areas = {}
+areas, drawn = {}, {}
 for a in order:
     if a in used:
         d = have[a]
         areas[a] = {k: v for k, v in d.items() if v not in ([], {}) and k != "f"}
-        areas[a]["f"] = [{k: v for k, v in f.items() if k != "b"} for f in d["f"]]
+        # lowest first, o: the one to open with. A picture keeps the number it was drawn with
+        up = sorted(range(len(d["f"])), key=lambda i: d["f"][i]["z"])
+        areas[a]["f"] = [{k: v for k, v in d["f"][i].items() if k != "b"} for i in up]
+        areas[a]["o"] = up.index(0)
+        drawn.update({"in-%s-%d" % (a, n): "in-%s-%d" % (a, i) for n, i in enumerate(up)})
 out = os.path.join(HERE, "sc_inside.json.gz")
 with open(out, "wb") as fh:
     fh.write(gzip.compress(json.dumps({"areas": areas, "places": places}, ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode("utf-8"), 9, mtime=0))
 names = [n for a in areas for n in ["in-" + a] + ["in-%s-%d" % (a, i) for i in range(len(areas[a]["f"]))]]
 os.makedirs(os.path.join(B, "inside"), exist_ok=True)
 with open(os.path.join(B, "inside", "index.json"), "w", encoding="utf-8") as fh:
-    json.dump({"inside": {n: {"1": "../slices/" + n + ".webp"} for n in names}}, fh)
+    json.dump({"inside": {n: {"1": "../slices/" + drawn.get(n, n) + ".webp"} for n in names}}, fh)
 print(len(areas), "areas,", sum(map(len, places.values())), "places,", lost, "not in the list,", os.path.getsize(out), "bytes,", len(names), "pictures",
-      sum(os.path.getsize(os.path.join(B, "slices", n + ".webp")) for n in names) // 1024, "KB")
+      sum(os.path.getsize(os.path.join(B, "slices", drawn.get(n, n) + ".webp")) for n in names) // 1024, "KB")

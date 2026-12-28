@@ -166,7 +166,8 @@ function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.
 /* NAV's panels stand on their page or in MAIN (sc_slate_mini.py) */
 const navCls=(c,on)=>window.K7MAP?K7MAP.cls(c,on):$('#page-nav').classList.toggle(c,on);
 /* an area of a station on its first level, all of it on screen */
-function planArea(n){const S=K7PLAN.S,b=S.B[n];if(!b)return;S.auto=S.follow=S.site=false;K7PLAN.setFloor({b,i:0});const p=b.F[0].p;/* beside the floor keys */const W=$('#plV').clientWidth||600,k=78/W,w=Math.max(p[2]/(1-k),p[3]*(K7PLAN.asp()||1))*1.06;LP.area=n;K7PLAN.cam({x:b.x+p[0]+p[2]/2-w*k/2,y:b.y+p[1]+p[3]/2,w},!LP.on)}
+function planArea(n){const S=K7PLAN.S,b=S.B[n];if(!b)return;S.auto=S.follow=S.site=false;K7PLAN.setFloor({b,i:LP.d.first[n]});planFit(n)}
+function planFit(n){const b=K7PLAN.S.B[n];if(!b)return;const p=b.F[LP.d.first[n]].p;/* beside the floor keys */const W=$('#plV').clientWidth,k=W>200?78/W:0,w=Math.max(p[2]/(1-k),p[3]*(K7PLAN.asp()||1))*1.06;LP.area=n;K7PLAN.cam({x:b.x+p[0]+p[2]/2-w*k/2,y:b.y+p[1]+p[3]/2,w},!LP.on||LP.fw!==W);LP.fw=W;LP.want=K7PLAN.S.want}
 function planShow(){const can=!!(LP.at&&LP.d&&LP.ground),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on;if(!b)return;b.hidden=!can;if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;navCls('plgrid',!!LP.d.grid);navCls('plnopos',!!LP.d.inn);$('#plS').hidden=!LP.d.grid}else{navCls('plgrid',false);navCls('plnopos',false)}LP.on=window.PLON=on;b.classList.toggle('on',on);
  if(on)$$('.navmapp .mapmodes button').forEach(q=>{if(q!==b)q.classList.remove('on')});
  if(was===on)return;navCls('plon',on);$('#navPlan').hidden=!on;$('#plH').hidden=!on;$('.plnear').hidden=!on;
@@ -181,7 +182,7 @@ function planFrame(){if(!LP.on)return;requestAnimationFrame(planFrame);/* small 
  $('#plF0').classList.toggle('on',S.follow);
  const n=r.near.map(q=>`<div class="nr"><svg viewBox="-15 -15 30 30"><g transform="rotate(${Math.round(q.a/5)*5+90})"><path d="M0-13L9 9L0 4L-9 9z" fill="${PL_C[q.k]}"/></g></svg><div><b>${q.n}</b><small>${q.up?`${Math.abs(q.up)} floor${Math.abs(q.up)>1?'s':''} ${q.up>0?'up':'down'}`:y.inside&&y.floor!=null&&q.k!=='t'?'This floor':PL_DIR[Math.round((((q.a+(LP.d.north||90))%360+360)%360)/45)%8]}</small></div><em>${Math.round(q.d)}<u>m</u></em></div>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n;$('.plnear .ph').textContent='NEAREST TO YOU'}}
 /* no position of yours: the areas stand where the nearest things are listed */
-function planInn(f){const h=`<b>${f?plFl(f.b.F[f.i].n)[0]:'ALL AREAS'}</b><span>${f?plB(f.b)+', ':''}${esc(LP.d.name)}</span><i class="old">NO LIVE POSITION</i>`;if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
+function planInn(f){/* the panel got another size: fits again, unless you moved the plan */if($('#plV').clientWidth!==LP.fw&&K7PLAN.S.want===LP.want)planFit(LP.area||0);const h=`<b>${f?plFl(f.b.F[f.i].n)[0]:'ALL AREAS'}</b><span>${f?plB(f.b)+', ':''}${esc(LP.d.name)}</span><i class="old">NO LIVE POSITION</i>`;if(h!==LP.head){LP.head=h;$('#plH').innerHTML=h}
  const n=LP.d.areas.map((q,i)=>`<button class="nr ${f&&K7PLAN.S.B[i]===f.b?'on':''}" data-pla="${i}"><b>${esc(q)}</b><em>${K7PLAN.S.B[i]?K7PLAN.S.B[i].F.length:0}<u>${K7PLAN.S.B[i]&&K7PLAN.S.B[i].F.length>1?'levels':'level'}</u></em></button>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n;$('.plnear .ph').textContent='AREAS'}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-pla]');if(a&&LP.d&&LP.d.inn){e.stopPropagation();planArea(+a.dataset.pla)}},true);
 document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-plf]');if(!t.closest('.navmapp'))return;const S=K7PLAN.S;

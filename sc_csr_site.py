@@ -35,7 +35,7 @@ const siteHas=i=>!PIC_OFF&&((PLC.dset=PLC.dset||new Set(PLC.d||[])).has(i));
 const SITE_WHO={combatant_medium_rifle:['Rifle','Medium'],combatant_light_smg:['SMG','Light'],combatant_medium_shotgun:['Shotgun','Medium'],combatant_light_sniper:['Sniper Rifle','Light'],combatant_heavy_lmg:['LMG','Heavy'],combatant_clothing_pistol:['Pistol','None'],labworker:['Lab Worker',''],admin:['Office Staff',''],logistics:['Hauler',''],farming:['Farmer',''],mining:['Miner','']};
 const siteWho=k=>SITE_WHO[k]||[k.replace(/^combatant_/,'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),''];
 const SITE_IN=[['Getting In',[['chip','Keycard Doors'],['auto','Other Doors'],['vent','Vents to Cut Open'],['ladder','Ladders'],['elev','Elevators']]],['Inside',[['safe','Safes With a Keypad'],['lock','Lockers'],['loot','Loot Stacks'],['term','Data Terminals'],['serv','Server Racks'],['drop','Drop-Off Lockers'],['bed','Medical Beds'],['board','Contract Boards']]],['Explosive',[['deto','Detatrine Containers'],['muni','Munitions Caches'],['gen','Generators'],['fuel','Fuel Tanks']]]];
-function siteOpen(i){ Object.assign(SITE,{i,d:null,v:{z:1,x:0,y:0},fl:null,sp:null,err:''}); siteDraw(); fetch(`/api/site?i=${i}&rev=${PLC.rev}`).then(r=>r.ok?r.json():Promise.reject()).then(d=>{ if(SITE.i===i){ SITE.d=d; siteDraw(); if(d.inn) siteFloor([0,0]); } }).catch(()=>{ if(SITE.i===i){ SITE.err='The Site Did Not Load'; siteDraw(); } }); }
+function siteOpen(i){ Object.assign(SITE,{i,d:null,v:{z:1,x:0,y:0},fl:null,sp:null,err:''}); siteDraw(); fetch(`/api/site?i=${i}&rev=${PLC.rev}`).then(r=>r.ok?r.json():Promise.reject()).then(d=>{ if(SITE.i===i){ SITE.d=d; siteDraw(); if(d.inn) siteFloor([0,d.in[0].m]); } }).catch(()=>{ if(SITE.i===i){ SITE.err='The Site Did Not Load'; siteDraw(); } }); }
 function siteClose(){ SITE.i=SITE.d=null; secPlaces(); }
 const siteSpawn=d=>d.hostile?'Enemy Spawn':'Spawn';
 function siteDraw(){
@@ -43,7 +43,7 @@ function siteDraw(){
   if(PL.map){ PL.map.end(); PL.map=null; }
   const head=`<div class="s-head"><h1 class="s-cutoff">${esc(p[0])}</h1><div class="rt"><button type="button" class="s-btn" data-siteback>Back to Places</button></div></div>`;
   if(!d){ $('#content').innerHTML=`<div class="s-page s-site">${head}<div class="s-empty">${SITE.err||'Loading'}</div></div>`; return; }
-  const n=a=>d[a].length, K=[[n('t'),'Defence Turrets'],[n('w'),'Watchtowers'],[n('l'),'Landing Pads'],[n('b'),d.inn?'Areas':'Buildings'],[n('s'),d.hostile?'Enemy Spawns':'Spawns'],[n('k'),'Keycard Doors'],...(d.inn?[[d.in.reduce((a,b)=>a+d.floors[b.t].length,0),'Levels'],[n('e'),'Elevators']]:[])].filter(x=>x[0]);
+  const n=a=>d[a].length, K=[[n('t'),'Defence Turrets'],[n('w'),'Watchtowers'],[n('l'),'Landing Pads'],[d.inn&&n('b')<2?0:n('b'),d.inn?'Areas':'Buildings'],[n('s'),d.hostile?'Enemy Spawns':'Spawns'],[n('k'),'Keycard Doors'],...(d.inn?[[d.in.reduce((a,b)=>a+d.floors[b.t].length,0),'Levels'],[n('e'),'Elevators']]:[])].filter(x=>x[0]);
   const sum={}; let keys=0; d.s.forEach(s=>{ keys+=s[4]; for(const k in s[3]) sum[k]=(sum[k]||0)+s[3][k]; }); const W=Object.entries(sum).sort((a,b)=>b[1]-a[1]), all=W.reduce((a,x)=>a+x[1],0), sizes=[...new Set(d.t.map(t=>t[0]))].sort((a,b)=>b-a);
   const side=[secBox(d.inn?'Place':'Site','Made From the Game Files',`<span class="s-slot" style="height:12.4rem">${picHtml('made',d.key,{s:960,now:1,sil:'place'})}</span><p class="s-siten">${esc(sub)}</p>`),
     n('t')||n('w')?secBox('Approach',d.north==null?'':'North Up',siteRound(d)):'',
@@ -116,7 +116,7 @@ function siteWire(){
   v.onwheel=e=>{ e.preventDefault(); const r=v.getBoundingClientRect(); siteZoom(e.deltaY<0?1.25:.8,e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2); };
   v.onpointerdown=e=>{ if(e.button||e.target.closest('.s-siteo,.s-mapbtn')) return; dr=[e.clientX,e.clientY,0,e.target.closest('[data-sp]'),e.target.closest('[data-in]')]; v.setPointerCapture(e.pointerId); };
   v.onpointermove=e=>{ if(!dr) return; const x=e.clientX-dr[0], y=e.clientY-dr[1]; dr[2]+=Math.hypot(x,y); dr[0]=e.clientX; dr[1]=e.clientY; SITE.v.x+=x; SITE.v.y+=y; siteFit(); };
-  v.onpointerup=v.onpointercancel=e=>{ if(dr&&e.type==='pointerup'&&dr[2]<5){ if(dr[4]){ const i=+dr[4].dataset.in; dr=null; siteFloor([i,0]); return; } const n=dr[3]?+dr[3].dataset.sp:null; SITE.sp=n===SITE.sp?null:n; siteRe(); } dr=null; };
+  v.onpointerup=v.onpointercancel=e=>{ if(dr&&e.type==='pointerup'&&dr[2]<5){ if(dr[4]){ const i=+dr[4].dataset.in; dr=null; siteFloor([i,SITE.d.in[i].m||0]); return; } const n=dr[3]?+dr[3].dataset.sp:null; SITE.sp=n===SITE.sp?null:n; siteRe(); } dr=null; };
   v.onkeydown=e=>{ const k={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key]; if(k){ SITE.v.x+=k[0]; SITE.v.y+=k[1]; siteFit(); } else if(e.key==='+'||e.key==='=') siteZoom(1.6); else if(e.key==='-') siteZoom(1/1.6); else return; e.preventDefault(); };
 }
 function siteRe(){ const s=$('#siM'); if(s){ const k=s._k; s.outerHTML=siteMarks(SITE.d); if(k) siteNames(k,1); } siteTell(); }
@@ -127,6 +127,6 @@ document.addEventListener('click',e=>{
   else if(b=t('sif')) siteFloor(b.dataset.sif===''?null:[SITE.fl[0],+b.dataset.sif]);
   else if(b=t('sil')){ const k=b.dataset.sil, on=SITE.off.has(k); on?SITE.off.delete(k):SITE.off.add(k); if(k==='s') SITE.sp=null; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); siteRe(); }
 });
-document.addEventListener('change',e=>{ const b=e.target.closest('[data-sib]'); if(b&&SITE.d&&b.value!=='') siteFloor([+b.value,0]); });
+document.addEventListener('change',e=>{ const b=e.target.closest('[data-sib]'); if(b&&SITE.d&&b.value!=='') siteFloor([+b.value,SITE.d.in[+b.value].m||0]); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&section==='places'&&SITE.i!=null) SITE.fl?siteFloor(null):siteClose(); });
 """

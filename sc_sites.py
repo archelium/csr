@@ -17,7 +17,7 @@ floor's outline in decimetres}]}}}. Metres in the piece's own frame, y down. The
 
 sc_inside.json.gz, written by tools/build_inside.py: the same for stations, contested zones and facilities, whose interiors the files keep
 whole. {"places": {body or system: {"x,y,z": [area]}}, "areas": {area: {name, hostile, all: where the picture of all levels lies, f: its
-levels like the floors above, and the lists of a site}}}. More lists: r fuse doors, u fuses, v [[name, x, y, h]] keycards and
+levels like the floors above, lowest first, o: the one to open with, and the lists of a site}}}. More lists: r fuse doors, u fuses, v [[name, x, y, h]] keycards and
 compboards. Which way they lie is not proven, so there is no north and no position of yours on them.
 """
 import gzip
@@ -99,7 +99,7 @@ def inside(where, xyz):
         out["h"].append([name, ox, oy, 0, 0])
         out["tiles"][name] = d["all"]
         out["floors"][name] = d["f"]
-        out["in"].append({"t": name, "x": ox, "y": oy, "h": 0, "a": 0, "mid": [round(ox + x + w / 2, 1), round(oy - y - h / 2, 1)], "w": w, "l": h, "size": [w, h], "name": d["name"]})
+        out["in"].append({"t": name, "x": ox, "y": oy, "h": 0, "a": 0, "mid": [round(ox + x + w / 2, 1), round(oy - y - h / 2, 1)], "w": w, "l": h, "size": [w, h], "name": d["name"], "m": d["o"]})
         for k in "tdkamgensruv":
             i = _LISTS.get(k, 0)
             out[k] += [[*q[:i], round(q[i] + ox, 1), round(q[i + 1] + oy, 1), *q[i + 2:]] for q in d.get(k, ())]
@@ -206,7 +206,7 @@ def live(i):
     if i >= INNER:
         s = next((q for q in inner_spots() if q[0] == i), None)
         d = inside(s[2] or s[3], s[4]) if s else None
-        return d and {**{k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in")}, "name": s[1], "areas": [b["name"] for b in d["in"]]}
+        return d and {**{k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in")}, "name": s[1], "areas": [b["name"] for b in d["in"]], "first": [b["m"] for b in d["in"]]}
     s = next((q for q in spots() if q[0] == i), None)
     if s is None:
         return None
