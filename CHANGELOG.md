@@ -152,6 +152,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Site Plans:** Switches under the plan cut off in narrow, tall windows.
 - **Kestrel Feed:** Finished contracts listed under System instead of Missions.
 - **Kestrel Power Pips:** Incorrect pip count. Steps from the reset instead.
+- **Kestrel Power Pips:** No response in a browser or on a touchscreen connected to the gaming PC.
+- **Kestrel Power Pips:** Missing Weapons column on some ships, such as the Golem OX.
 - **Kestrel Missions:** Wrong place and distance for missions at places with a common name, such as campsites.
 - **Kestrel Site Plan:** Room names under the floor keys, long names on one line.
 

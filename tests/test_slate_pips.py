@@ -32,6 +32,12 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(max(v for v in vals if isinstance(v, int)), sc_keys.STEP_MAX)
         self.assertEqual(self.js("PIP_G"), list(sc_keys.GROUPS))
 
+    def test_weapons_column_from_the_ships_own_data(self):
+        """a Golem OX with its two repeaters had no WEAPONS column, a player's picture of 2026-12-28"""
+        line = next(x for x in P.PIPS_JS.split("\n") if x.startswith("const ppGroups="))
+        got = self.js("(()=>{let MODEL,C;const CAPS=()=>C;%s;return [[[],2],[[1],0],[[],0],[null,2]].map(([w,n])=>{MODEL={weapons:w};C={pilotGunList:Array(n).fill(1),sys:{shield:[1]}};return ppGroups().length})})()" % line)
+        self.assertEqual(got, [3, 3, 2, 3])
+
     def test_steps_from_the_reset(self):
         """no pip count: ships have other columns, a Centaurus 4, 6 and 8 blocks with the reset at 1, 2 and 1"""
         got = self.js("[null,'min',-2,0,1,5,'max'].map(v=>[pipSays(v),pipBars(v).map(Number).join('')])")
@@ -85,7 +91,7 @@ class RouteTests(unittest.TestCase):
             out = r.status, r.read()
             c.close()
             return out
-        with mock.patch.object(sc_stats, "_PIPS", mock.Mock(do=lambda b: got.append(b) or {"ok": True, "status": "OK"})):
+        with mock.patch.object(sc_stats, "_PIPS", mock.Mock(do=lambda b, here=False: got.append(b) or {"ok": True, "status": "OK"})):
             self.assertEqual(post("/api/telemetry/pips")[0], 403)
             self.assertEqual(post("/api/telemetry/pips?k=bad")[0], 403)
             self.assertEqual(got, [])

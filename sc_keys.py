@@ -1,6 +1,7 @@
 """Presses the player's own power keys in Star Citizen: the game has no telemetry command for power pips.
 
-Only the pip actions below, only while the game's window is in front, only when the player taps a key in Kestrel.
+Only the pip actions below, only while the game's window is in front, only when the player taps a key in Kestrel. A tap in a browser
+on the gaming PC itself puts that browser in front, then the game gets the front back first.
 Keys come from the game's defaults (5.0) and the player's actionmaps.xml. On by default, a switch in Settings ("power_keys")."""
 import ctypes
 import os
@@ -106,8 +107,8 @@ def steps(body):
 class Keys:
     """Runs the steps one after the other. It stops when the game leaves the front, and always lets go of what it holds."""
 
-    def __init__(self, front=sc_afk.game_in_front, send=_send, sleep=time.sleep):
-        self.front, self.send, self.sleep, self.busy = front, send, sleep, threading.Lock()
+    def __init__(self, front=sc_afk.game_in_front, send=_send, sleep=time.sleep, bring=sc_afk.bring_game):
+        self.front, self.send, self.sleep, self.bring, self.busy = front, send, sleep, bring, threading.Lock()
 
     def press(self, codes, held):
         down = []
@@ -123,8 +124,9 @@ class Keys:
             for c in reversed(down):
                 self.send(c, True)
 
-    def run(self, body, channel_dir):
-        """{"ok", "status"}: OK, NOT_ALLOWED, NOT_IN_FRONT, NO_KEY, BUSY or ERROR. "part": it stopped after the first key."""
+    def run(self, body, channel_dir, here=False):
+        """{"ok", "status"}: OK, NOT_ALLOWED, NOT_IN_FRONT, NO_KEY, BUSY or ERROR. "part": it stopped after the first key.
+        here: the tap came from this PC."""
         todo = steps(body)
         if todo is None:
             return {"ok": False, "status": "NOT_ALLOWED"}
@@ -134,6 +136,8 @@ class Keys:
         if not self.busy.acquire(blocking=False):
             return {"ok": False, "status": "BUSY"}
         try:
+            if here and not self.front() and self.bring():
+                self.sleep(.15)                 # the game takes a moment to listen again
             for n, (a, held) in enumerate(todo):
                 if not self.front():
                     return {"ok": False, "status": "NOT_IN_FRONT", "part": n > 0}
@@ -209,7 +213,7 @@ class Pips:
     def reply(self, ok, status):
         return {"ok": ok, "status": status, "pips": self.state()}
 
-    def do(self, body):
+    def do(self, body, here=False):
         """A tap in Kestrel: {"group", "op"}, {"reset": 1}, {"preset": 0-3} or {"save": 0-3, "to": preset}."""
         body = body if isinstance(body, dict) else {}
         rows = clean_presets(self.settings().get("pip_presets"))
@@ -237,7 +241,7 @@ class Pips:
         ch = self.channel()
         if not ch:
             return self.reply(False, "NO_GAME")
-        r = self.keys.run(todo, ch[1])
+        r = self.keys.run(todo, ch[1], here)
         if r["ok"]:
             self.note(todo, slot)
         elif r.get("part"):

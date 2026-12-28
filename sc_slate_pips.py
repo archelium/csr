@@ -81,8 +81,8 @@ const PPI={weapons:'<svg viewBox="0 0 24 20" fill="currentColor"><path d="M4 18V
  shields:'<svg viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l7 2.5V9c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V4.5z"/><path d="M12 6v8" stroke-width="3"/></svg>'};
 const PPT={weapons:['WEAPONS','wp'],engine:['THRUSTERS','en'],shields:['SHIELDS','sh']};
 const ppOn=()=>!!(MODEL.pips&&MODEL.pips.on);
-/* no column for what the ship doesn't have */
-const ppGroups=()=>PIP_G.filter(g=>g==='weapons'?(MODEL.weapons||[]).length>0:g==='shields'?(((CAPS().sys)||{}).shield||[]).length>0:true);
+/* no column for what the ship doesn't have. The stream names no guns now and then, a Golem OX in the pilot seat: then its own data counts */
+const ppGroups=()=>PIP_G.filter(g=>g==='weapons'?(MODEL.weapons||[]).length>0||(CAPS().pilotGunList||[]).length>0:g==='shields'?(((CAPS().sys)||{}).shield||[]).length>0:true);
 const ppCls=k=>PP.k===k&&PP.ph&&PP.ph!=='ok'?' p-'+PP.ph:'';
 const ppBars=(n,ed)=>`<div class="pvb${ed?' ed':''}">${pipBars(n).map((f,j)=>`<u class="${f?'f':''}${j===3?' m':''}"></u>`).join('')}<b class="${n==null?'n':''}">${pipSays(n)}</b></div>`;
 const ppMini=p=>`<span class="m">${PIP_G.map(g=>`<i>${[0,1,2,3].map(j=>`<u class="${j<pipLv(p[g])?'f':''}"></u>`).join('')}</i>`).join('')}</span>`;
