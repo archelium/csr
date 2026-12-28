@@ -38,6 +38,7 @@ import sc_myspots  # noqa: E402
 import sc_off  # noqa: E402
 import sc_servers  # noqa: E402
 import sc_slate  # noqa: E402
+import sc_squad_live  # noqa: E402
 import sc_stats  # noqa: E402
 import sc_telemetry as tlm  # noqa: E402
 from tests.tlm_helpers import read_desc, read_raw  # noqa: E402
@@ -148,6 +149,9 @@ def main():
     ap.add_argument("--offline", action="store_true", help="models can't be downloaded: 503, the outline stays")
     ap.add_argument("--state-file", default=None, help="JSON merged over every live answer, e.g. {\"log\": {...}}")
     ap.add_argument("--spots", default=None, help="folder with a csr_archive.json and csr_spots.json: your deaths and spots. A copy, SAVE SPOT writes to it")
+    ap.add_argument("--relay", default=None, help="a relay link, http://127.0.0.1:8787#key: a real squad over it. The clipboard is one in memory")
+    ap.add_argument("--me", default="Sable", help="your name in the squad")
+    ap.add_argument("--clip", default="", help="what is on that clipboard")
     a = ap.parse_args()
     store = sc_assets.setup(tempfile.mkdtemp(prefix="k7models"), lambda: not a.offline)
     if a.packs:
@@ -242,6 +246,16 @@ def main():
         snap, evs = fr[i]
         return {"state": "live", "reason": "", "snapshot": snap, "events": [{"t": time.time(), "type": e} for e in evs]}
 
+    clip, share, last = {"text": a.clip}, {"full": True}, {}
+
+    def spot():
+        g = ((last.get("log") or {}).get("server") or {}).get("ground")
+        g = g and dict(g, id=last["log"]["server"].get("shard"), t=time.time())
+        look = ((last.get("log") or {}).get("server") or {}).get("look")
+        return types.SimpleNamespace(ground=g, facing=g and look and dict(look, id=g["id"], body=g["body"], t=time.time()))
+    squad = sc_squad_live.Keeper(lambda: a.relay, live, lambda: dict(last.get("log") or {}, me=a.me), spot, lambda: True, lambda: share["full"],
+                                 lambda on: share.update(full=on), lambda: clip["text"], lambda t: clip.update(text=t) or True)
+
     class H(http.server.BaseHTTPRequestHandler):
         def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):
             b = body.encode("utf-8") if isinstance(body, str) else body
@@ -276,6 +290,8 @@ def main():
                 data["mining"] = sc_mining.live(refinery, "dev", data.get("snapshot"), data["log"], gather["list"])
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
+                data["squad"] = squad.state()
+                data["names"].update(sc_stats._slate_gun_names(None, squad.classes()))
                 if a.state_file:
                     with open(a.state_file, encoding="utf-8") as fh:
                         for k, v in json.load(fh).items():
@@ -283,6 +299,7 @@ def main():
                 if "off" not in data:
                     data["off"] = keeper.step(data, data["log"])
                 data["gather"] = gather["list"]
+                last["log"] = data["log"]
                 if spots:
                     data["spots"] = dict(book.for_kestrel(me, [], urllib.parse.parse_qs(p.query).get("sp", [None])[0]), **spots.status())
                 data = sc_stats._json_safe(data)
@@ -347,6 +364,13 @@ def main():
                     book.route = None
                 r = {"ok": True, "status": "OK"} if body.get("do") else spots.press()
                 print("spots", body, "->", r["status"], flush=True)
+                self._send(200, json.dumps(r))
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/squad":
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 1024)) or b"{}")
+                r = squad.do(body)
+                print("squad", body.get("do"), "->", r["status"], flush=True)
                 self._send(200, json.dumps(r))
                 return
             if urllib.parse.urlsplit(self.path).path == "/api/telemetry/afk":     # the switch only, nothing is pressed

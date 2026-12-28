@@ -223,13 +223,12 @@ Agreed with Atlas for the site plan, not built yet:
 
 ## Open
 
-- The look, waits for the user.
+- The markers, members and lists on NAV's plan (step 3). FEED, the SQUAD tab and MAIN's quick info are built.
 - Whether the position is readable inside buildings and while sprinting. Needs a test in the game.
 
-## Draft for PRIVACY.md
+## PRIVACY.md
 
-Goes in with the feature. The short version at the top and "Your logs, your handle, and your stats never leave your machine"
-need the same exception.
+The Squad section is in PRIVACY.md. The first draft:
 
 > ## Squad
 > Off by default. When you start or join a squad, CSR sends data to the other members once a second, through the relay server you entered.

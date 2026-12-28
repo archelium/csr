@@ -33,7 +33,7 @@ SMALL = 'highpass=f=350:p=2,'
 NOW, LOOK, INFO = -16.5, -20, -22.5
 LEVEL = {'pull': NOW, 'w_power': NOW, 'w_thrust': NOW, 'w_hull': NOW, 'misl': LOOK, 'misl2': -25, 'c_hull': LOOK, 'c_o2': LOOK, 'c_helm': LOOK,
          'shields': LOOK, 'sink': LOOK, 'gear': LOOK, 'ready': INFO, 'arrive': INFO, 'share': INFO, 'party': INFO, 'launch': INFO,
-         'h100': LOOK, 'h50': LOOK, 'h30': LOOK, 'h20': LOOK, 'h10': LOOK}
+         'h100': LOOK, 'h50': LOOK, 'h30': LOOK, 'h20': LOOK, 'h10': LOOK, 'order': INFO, 'find': INFO}
 
 
 def load(path, a=0.0, b=None, af='anull'):
@@ -139,6 +139,7 @@ def main():
         'ready': swell((392, 587), 1.5, .45),
     }
     cues.update((k, say[k]) for k in ('h100', 'h50', 'h30', 'h20', 'h10'))
+    cues.update((k, [v / 32768 for v in sc_sound.tones(k)]) for k in ('order', 'find'))
     for k in ('power', 'thrust', 'hull'):
         cues['w_' + k] = horn + gap(.1) + say[k] + gap(.25)
     idx, body = {}, b''
