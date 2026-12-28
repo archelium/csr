@@ -40,7 +40,15 @@ function miniRects(S, M, p, up) {
   if (up === true) b = e(Math.min(1, p * 2.1)); else if (up === false) a = 1 - e(Math.min(1, (1 - p) * 2.1));
   return [mix(S, M, a), mix(M, S, b)];
 }
-if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, miniHand, miniRects};
+/* the Mission Plan's stops still ahead, numbered. The ones at one place share a mark: [{t: '1' or '1,3', i: the first's index, s}] */
+function stopMarks(stops, keep) {
+  const out = [];
+  (stops || []).forEach((s, i) => { if (!keep(s)) return; const k = [s.body, s.marker || s.name].join('|'), m = out.find(q => q.k === k); if (m) m.n.push(i + 1); else out.push({k, n: [i + 1], i, s}); });
+  return out.map(m => ({t: m.n.length > 3 ? m.n[0] + '+' + (m.n.length - 1) : m.n.join(','), i: m.i, s: m.s}));
+}
+/* a planet from far above shows whole, low it shows what is around you. Between the two heights nothing changes */
+function wholeBody(was, alt) { return alt == null ? was : alt > 120000 ? true : alt < 80000 ? false : was; }
+if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, miniHand, miniRects, stopMarks, wholeBody};
 """
 
 # in MAIN's shadow root. kd: MAIN has the map, kb: it is large
@@ -79,6 +87,7 @@ MINI_PAGE_CSS = r"""
 .navdock .navmapp>.ph{margin:0 0 5px!important;padding:0!important;border:0!important;min-height:40px;height:40px;flex:none;display:flex;gap:10px;align-items:center;background:none!important;box-shadow:none!important}.navdock .navmapp>.ph>.r,.navdock .navmapp #plH{display:none!important}.navdock .navmapp>.ph .mapmodes{margin-left:auto;display:flex}
 .navdock .mapwrap .dist{display:none!important}.navdock .mapwrap{background:#0d1013;border-radius:4px;overflow:hidden}
 .navdock.small .navmapp>.ph,.navdock.small #plK,.navdock.small #plZ,.navdock.small #sqring,.navdock.small [data-sfv]{display:none!important}.navdock.small #plC{width:30px!important;height:30px!important;right:6px!important;top:6px!important}.navdock.small #plS{left:8px;bottom:7px}.navdock.small #shCard{display:none!important}
+/* small: only what can be read */.navdock.small .mapwrap svg [font-size="9"],.navdock.small .mapwrap svg [font-size="8.5"]{display:none}.navdock.small .mapwrap svg [font-size="10"]{font-size:13px}.navdock.small .mapwrap svg [font-size="10.5"],.navdock.small .mapwrap svg [font-size="11"]{font-size:14.5px}.navdock.small .mapwrap svg [font-size="12"]{font-size:16px}#plSE text{font-size:13.5px;font-weight:700;fill:#f6f8fa}
 .navdock.small #navPlan,.navdock.small .mapwrap{pointer-events:none}.navdock.ord:not(.small) #plZ,.navdock.ord:not(.small) #plS{bottom:74px}
 .navdock.ord:not(.small) #plK{bottom:74px;grid-auto-flow:column;grid-template-rows:repeat(auto-fill,52px);align-content:start;pointer-events:none}.navdock.ord:not(.small) #plK .pkey{pointer-events:auto}
 .navdock .navside{flex:none!important;display:flex!important;flex-direction:column;gap:8px;overflow:visible!important;min-width:0}.navdock .navside>*{min-width:0;flex:none!important}.navdock .navside .kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.navdock .navside .kv b{white-space:normal;text-align:right;margin-left:auto}.navdock .navside .row{flex-wrap:wrap}
@@ -107,7 +116,7 @@ function mbColumn(){ovrE.querySelectorAll(':scope>#hz,:scope>#sq').forEach(e=>e.
 function mbMeasure(){const mn=Q('#mn'),W=mn.clientWidth,H=mn.clientHeight,g=5,L=W-316-g,h=H-244;if(!W||h<120)return false;MB.S=[0,0,L,h];mbBox(Q('#fl'),[L+g,0,316,H]);mbBox(Q('#you'),[0,h+g,404,112]);mbBox(Q('#pin'),[409,h+g,L-409,112]);mbBox(Q('#deck'),[0,h+122,L,H-h-122]);mbBox(ovrE,MB.S);
  const a=mn.getBoundingClientRect(),b=phS.getBoundingClientRect(),z=a.width/W||1;if(b.height>20)MB.M=[(b.left-a.left)/z,(b.top-a.top)/z,b.width/z,b.height/z];
  const cv=RTC.contains('cv')&&!foot,hz=Math.max(170,Math.min(cv?236:282,h-(cv?263:232))),n=RT.querySelectorAll('#ovr>#sq>button').length,big=MB.m.big,row=n>4||h<440?46:62,sqa=big?Math.max(120,h-58-170):h-120,/* whole rows only */sqm=26+Math.max(1,Math.floor((sqa-26)/(row+5)))*(row+5),sqh=Math.min(sqm,26+n*(row+5));
- const v={'--hz':hz+'px','--lh':h-hz-67-62+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};if(RTC.contains('sqf'))v['--lh']=h-sqh-61-62+'px';for(const k in v)if(ovrE['_'+k]!==v[k]){ovrE['_'+k]=v[k];ovrE.style.setProperty(k,v[k])}mmE.style.setProperty('--rc','228px');
+ const v={'--hz':hz+'px','--lh':h-hz-67-62+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};if(RTC.contains('sqf'))v['--lh']=h-sqh-61-62+'px';MB.lh=parseFloat(v['--lh']);for(const k in v)if(ovrE['_'+k]!==v[k]){ovrE['_'+k]=v[k];ovrE.style.setProperty(k,v[k])}mmE.style.setProperty('--rc','228px');
  st(Q('#nls'),'top',(RTC.contains('sqf')?52+sqh+9:58+hz+9)+'px');return true}
 /* the 3D view keeps its size while it moves and is only scaled. Its canvas is made new once, at the end */
 function mbFreeze(r){if(MB.fz)return;MB.fz=[r[2],r[3]];Object.assign(Q('#view').style,{inset:'auto',left:0,top:0,width:r[2]+'px',height:r[3]+'px',transformOrigin:'0 0'})}
@@ -119,11 +128,25 @@ const mbPads=()=>mbBig()?[8,8,foot?54:60,12]:null;
 function mbShow(){const big=MB.m.big;RTC.toggle('kb',big);DOCK[0].classList.toggle('small',!big);if(big){S.br=null;if(SC)SC.home&&SC.home()}
  /* the pulse round you would paint the whole small map again with every picture */for(const e of NAVM?NAVM.querySelectorAll('.mapwrap svg'):[])if(MB.on&&!big||mbCalm.matches){e.pauseAnimations();e.setCurrentTime(.6)}else e.unpauseAnimations();
  /* metres over the height of the large map, over the width of the small one */
- K7PLAN.S.big=big?1:null;K7PLAN.S.scale=big?1:.9;K7PLAN.S.nk=0;L4=VT=0}
+ K7PLAN.S.big=big?1:null;K7PLAN.S.scale=big?1:.9;K7PLAN.S.nk=0;if(typeof drawMap==='function'&&MODEL.live)drawMap();L4=VT=0}
 function mbGo(){if(!MB.on)return;const to=MB.m.big?1:0,from=MB.p,n=++MB.an;if(to===from){mbShow();mbMeasure();mbPlace();return}
  const old=miniRects(MB.S,MB.M,from)[0];mbMeasure();if(mbCalm.matches){MB.p=to;mbShow();mbMeasure();mbPlace();return}
  mbFreeze(old);mbShow();mbMeasure();const t0=performance.now(),up=to>from,f=t=>{if(n!==MB.an)return;const q=Math.max(0,Math.min(1,(t-t0)/300));MB.p=from+(to-from)*q*q*(3-2*q);if(q<1){mbPlace(Math.abs(to-from)>.9?up:null);requestAnimationFrame(f)}else{MB.p=to;mbThaw();mbPlace()}};requestAnimationFrame(f)}
 function mbHand(big){miniHand(MB.m,big);mbGo()}
+/* ---- the Mission Plan's stops on every map. A dashed way leads to the next one ---- */
+window.K7STOPS=(()=>{const L=()=>{const r=routeOf();return r?r.stops:[]},
+ small=()=>K7MAP.small()?1.35:1,badge=(x,y,m,z=small())=>{const w=Math.max(20,8+m.t.length*8);return`<g class="stp" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${z})"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="10" fill="${m.i?'#2a323b':'#ffb347'}" stroke="${m.i?'#cfd9e2':'#0b0d10'}" stroke-width="1.6"/><text y="4.600" text-anchor="middle" style="font-size:13px;font-weight:700;stroke:none;fill:${m.i?'#f6f8fa':'#0b0d10'}">${m.t}</text></g>`},
+ way=(a,b)=>`<path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="5"/><path d="M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="5 5"/>`,
+ draw=(M,at,me)=>{const P=M.map(m=>[m,at(m)]).filter(q=>q[1]),n=P.find(q=>!q[0].i);return(n&&me?way(me,n[1]):'')+P.reverse().map(([m,p])=>badge(p[0],p[1],m)).join('')};
+ const sysAt=(s,at)=>{const sys=x=>String(x||'').toLowerCase()===s,M=[];stopMarks(L(),q=>sys(q.system)).forEach(m=>{const n=at(m.s.marker)?m.s.marker:m.s.body&&(at(m.s.body)?m.s.body:(BODN[m.s.body]||[])[1]),o=M.find(q=>q.at===n);if(!n)return;if(o)o.t+=','+m.t;else M.push({...m,at:n})});return M},off=p=>p&&[p[0]+13*small(),p[1]-13*small()];
+ return{/* at: name -> its point. A stop on the ground counts for its planet or moon */
+ points:(s,at)=>sysAt(s,at).map(m=>off(at(m.at))).filter(Boolean),system:(s,at,me)=>draw(sysAt(s,at),m=>off(at(m.at)),me),
+ surface:(pn,at,me)=>draw(stopMarks(L(),q=>q.body===pn&&q.xyz),m=>at(m.s.xyz),me),
+ plan:(P,y)=>{const g=document.getElementById('plStops'),E=document.getElementById('plSE'),v=document.getElementById('plV');if(!g||!v)return;const k=P.S.k||1,W=v.clientWidth,H=v.clientHeight,c=P.S.cam;let h='',e='';
+  for(const m of stopMarks(L(),q=>q.xyz&&q.body===P.S.d.body)){const[a,b,z]=m.s.xyz,p=P.far(a/1e3,b/1e3,z/1e3);if(!p)continue;const x=(p.px-c.x)*k,Y=(p.py-c.y)*k,r=K7SHIP.edge(x,Y,W,H,[26,26,26,40]);
+   if(!m.i&&y)h=`<path d="M${y.x.toFixed(1)} ${y.y.toFixed(1)}L${p.px.toFixed(1)} ${p.py.toFixed(1)}" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="7" vector-effect="non-scaling-stroke"/><path d="M${y.x.toFixed(1)} ${y.y.toFixed(1)}L${p.px.toFixed(1)} ${p.py.toFixed(1)}" fill="none" stroke="#ffb347" stroke-width="3" stroke-dasharray="8 7" vector-effect="non-scaling-stroke"/>`+h;
+   if(!r)h+=badge(p.px,p.py,m,+(1/k).toFixed(4));else if(!m.i){/* and clear of the arrow to your ship */const sh=/translate\(([\d.]+) ([\d.]+)\)/.exec((document.getElementById('plE')||{}).innerHTML||''),q=K7SHIP.free(r,W,H,P.keys().concat(sh?[[+sh[1]-20,+sh[2]-26,+sh[1]+20,+sh[2]+34]]:[]));e=`<g transform="translate(${q.x.toFixed(0)} ${q.y.toFixed(0)})"><g transform="rotate(${Math.round(q.a/3)*3})"><path d="M0-22L7-13H-7z" fill="#ffb347"/></g>${badge(0,0,m,1)}${y?`<text y="25">${kmT(Math.hypot(p.px-y.x,p.py-y.y)/1e3)}</text>`:''}</g>`}}
+  put(g,h);put(E,e)}}})();
 /* ---- when ---- */
 for(const[n,d]of[['pointerdown',1],['pointerup',0],['pointercancel',0]])addEventListener(n,e=>{d?MB.down.add(e.pointerId):MB.down.delete(e.pointerId);MB.up=performance.now()},true);
 addEventListener('blur',()=>MB.down.clear());
@@ -131,9 +154,10 @@ const mbHeld=()=>MB.down.size>0||performance.now()-MB.up<MINI.LIFT,mbDanger=()=>
 function mbStep(){{const o=Q('#sqo');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const on=mbRoom();if(on!==MB.on){mbDock(on);if(on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay()}if(!MB.on||!MODEL.live||!seat)return;
  if(miniStep(MB.m,{now:performance.now(),foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger:mbDanger(),held:mbHeld()}))mbGo();
  const sg=[Q('#mn').clientWidth,Q('#mn').clientHeight,LAYK,RTC.contains('cv'),RTC.contains('sqf'),RT.querySelectorAll('#ovr>#sq>button').length,phS.offsetHeight].join();if(sg!==MB.sig&&!MB.fz){MB.sig=sg;if(mbMeasure())mbPlace();if(SC)SC.fit()}
+ /* high over a planet: all of it, unless you chose */if(mapMode==='surf'&&!MAPF.manual&&!S.foot&&!window.PLON){const w=wholeBody(SFV==='globe',(MODEL.flight||{}).alt);if(w!==(SFV==='globe')){SFV=w?'globe':'near';SFU=null;drawMap()}}
  DOCK[0].classList.toggle('ord',RTC.contains('ord'));mbHead()}
 function mbHead(){const h=mmE.querySelector('header');let b,s,old='';if(window.PLON){const f=K7PLAN.S.floor,y=K7PLAN.S.you,up=K7SHIP.title();b=up||(LP.d.grid?'GRID':K7PLAN.S.auto&&y&&y.inside&&y.floor==null?'BETWEEN FLOORS':f?PL_FL[f.b.F[f.i].n][0]:K7PLAN.S.auto?'OUTSIDE':'WHOLE SITE');s=f&&!up?plB(f.b):LP.d.grid?LP.d.body:LP.d.name;const a=K7PLAN.S.seen==null?0:plNow()-K7PLAN.S.seen;if(a>8){s=Math.round(a)+' s old';old='a'}}
- else if(mapMode==='surf'){b=String(surfBody(mapView)||'').toUpperCase();s=placeNow()||''}else if(mapMode==='loc'){b='LOCAL';s=anchorFor(mapView)||''}else{b=SYSN[mapView]+' SYSTEM';s=placeNow()||''}
+ else if((MODEL.flight.quantum||{}).state==='traveling'&&!S.foot){b='QUANTUM JUMP';s=shortN(MODEL.flight.quantum.dest||QTD||'')}else if(mapMode==='surf'){b=String(surfBody(mapView)||'').toUpperCase();s=placeNow()||''}else if(mapMode==='loc'){b='LOCAL';s=anchorFor(mapView)||''}else{b=SYSN[mapView]+' SYSTEM';s=placeNow()||''}
  put(h.children[0],esc(b));put(h.children[1],esc(s));h.children[1].className=old;cls(h.querySelector('.ag'),'on',MB.m.auto)}
 /* ---- what NAV and the 3D maps have beside the map: services, places, your spots, the card with its way there ---- */
 function mbList(){const e=Q('#ml');if(!mbBig()){put(e,'');put(Q('#mc'),'');return}const b=S.br;let h='',d='';MB.flat=true;S.br={sys:'system',loc:'local',surf:'surf'}[mapMode];try{d=S.sel?detail():'';const ss=spotState();h=(MODEL.live?`<div class="ls">${svKeys()}${S.svc?svList(6):mapList()}${S.svc&&S.route?'<button class="key" data-a="clear">CLEAR ROUTE</button>':''}</div>`:'')+(MODEL.live&&SPOTS.list&&S.life==='ok'?`<button id="msv" class="${ss==='wait'?'w':ss==='ok'?'g':''}" data-a="save">${ss==='wait'?'<span>TYPE<br>/showlocation</span>':spotIc('s')+(ss==='ok'?'SAVED':'SAVE SPOT')}</button>`:'')}finally{MB.flat=false;S.br=b}put(e,h);put(Q('#mc'),d?`<div class="ls sel">${d}</div>`:'');/* at a site its doors, terminals and stairs come first */cls(Q('#nls'),'pl',!!window.PLON&&!LP.d.grid);for(const p of e.querySelectorAll('[data-a^="to:"]'))cls(p,'on',S.sel&&'to:'+encodeURIComponent(S.sel.n)===p.dataset.a)}

@@ -100,6 +100,27 @@ class SizeTests(unittest.TestCase):
                 self.assertGreaterEqual(min(r[2:]), 316)
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class MapTests(unittest.TestCase):
+    def js(self, expr):
+        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + f"process.stdout.write(JSON.stringify({expr}))", capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        return json.loads(r.stdout)
+
+    def test_stops_keep_the_plans_numbers_and_share_a_place(self):
+        stops = [{"name": a, "marker": a, "body": b} for a, b in (("Levski", None), ("Farm", "Nyx I"), ("Levski", None), ("Mine", "Nyx I"))]
+        self.assertEqual([(m["t"], m["i"]) for m in self.js(f"stopMarks({json.dumps(stops)},()=>true)")], [("1,3", 0), ("2", 1), ("4", 3)])
+        self.assertEqual([m["t"] for m in self.js(f"stopMarks({json.dumps(stops)},s=>s.body==='Nyx I')")], ["2", "4"])
+        self.assertEqual(self.js("stopMarks(null,()=>true)"), [])
+
+    def test_whole_planet_from_high_up_without_flicker(self):
+        got = self.js("[5000,100000,119000,121000,100000,81000,79000,null].reduce((o,a)=>{o.push(wholeBody(o.length?o[o.length-1]:false,a));return o},[])")
+        self.assertEqual(got, [False, False, False, True, True, True, False, False])
+
+    def test_the_grid_opens_by_itself_on_main_only(self):
+        self.assertIn("LP.view=a.grid&&!sq&&!(window.K7MAP&&K7MAP.docked())?false:null", sc_slate.sc_slate_plan.PLAN_JS)
+
+
 class PageTests(unittest.TestCase):
     def test_one_map_that_moves(self):
         main = sc_live_files.built()["/live/main.js"][1]

@@ -18,7 +18,7 @@ PLAN = sc_sites.live(SITE)
 T0 = time.time()
 UP = 39.7                                   # metres of the fourth floor
 FOOT = ("in", "out", "open", "many", "down", "dead")
-NAMES = ("in", "out", "open", "many", "down", "dead", "over", "landed", "high", "space", "jump", "combat", "missile", "master")
+NAMES = ("in", "out", "open", "many", "down", "dead", "over", "landed", "high", "orbit", "space", "jump", "combat", "missile", "master")
 
 
 def world(px, py, h):
@@ -63,8 +63,8 @@ def _snapshot(k):
         f = _frame("galaxy_qt", "People's Service Station Lambda")
         i = f["vehicle"]["state"]["flight"]["instruments"]
         i.update(atmospheric_density=0.0, speed=214.0, g_meter={"current": 1.2, "max": 5.8})
-        if k == "jump":
-            f["vehicle"]["state"].setdefault("quantum_drive", {}).update(state="TRAVELING")
+        if k == "space":
+            f["vehicle"]["state"].pop("quantum_travel", None)
         return f
     f = _frame("corsair_decoupled", *ill)
     v = f["vehicle"]["state"]
@@ -76,6 +76,9 @@ def _snapshot(k):
         v["flight"].setdefault("status", {})["landed"] = True
     if k == "high":
         i.update(radar_altitude=14200.0, altitude=14200.0, sea_level_altitude=14200.0, speed=1025.0, atmospheric_density=.2)
+    if k == "orbit":
+        i.update(altitude=150000.0, sea_level_altitude=150000.0, speed=1025.0, atmospheric_density=0.0)
+        i.pop("radar_altitude")
     if k in ("combat", "missile"):
         v["shields"] = {"faces": [1.0, 1.0, .58, 1.0], "level": .9}
         v["annunciators"].update({"hit": "MAJOR_ON"} if k == "combat" else {"misl": "MAJOR_ON"})
@@ -99,18 +102,21 @@ def state(k):
     server = {"shard": "pub_euw1b_5000000_001", "t": T0 - 3000, "region": "euw1b"}
     ground = k not in ("space", "jump")
     if ground:
-        me = {"in": (45, 45, UP), "many": (45, 45, UP), "down": (45, 45, UP), "dead": (45, 45, UP), "landed": (-150, -70, 3), "high": (-30, 70, 14200), "open": (2600, 900, 2)}.get(k, (-88, -34, 1.7) if k == "out" else (-30, 70, 184))
+        me = {"in": (45, 45, UP), "many": (45, 45, UP), "down": (45, 45, UP), "dead": (45, 45, UP), "landed": (-150, -70, 3), "high": (-30, 70, 14200), "orbit": (-30, 70, 150000), "open": (2600, 900, 2)}.get(k, (-88, -34, 1.7) if k == "out" else (-30, 70, 184))
         server["ground"] = dict(_at(world(*me)), t=t, age=.4, err=.0001)
         server["look"] = {"head": 212, "down": 4, "t": t, "age": .4}
-        if k not in ("open", "high"):
+        if k not in ("open", "high", "orbit"):
             server["site"] = {"i": SITE, "n": PLAN["name"]}
     log["server"] = server
-    crew = [_member(1, "Morrow", (38, 49, UP), 100), _member(2, "Halden", (53, 50, UP), 34, {"t": "mod"}), _member(3, "Quill", (47, 38, 35.7), 88)] if ground and k not in ("high", "open") else []
+    crew = [_member(1, "Morrow", (38, 49, UP), 100), _member(2, "Halden", (53, 50, UP), 34, {"t": "mod"}), _member(3, "Quill", (47, 38, 35.7), 88)] if ground and k not in ("high", "orbit", "open") else []
     if k == "many":
         crew += [_member(4, "Captain_Wilhelmina_IV", (30, 60, UP), 12, {"ra": "sev"}), _member(5, "TheLongestHandleAllowed", (60, 30, UP), 61), _member(6, "Osei", (20, 44, 1.7), 99), _member(7, "Marlowe-Vance", (44, 52, UP), 77)]
     mark = {"ref": "a1", "kind": "enemy" if k in ("in", "many") else "go", "by": 1, "age": 9, "to": None, "forYou": k == "out", "you": None, "note": "", "rough": False, "yes": [], "no": []}
     squad = {"on": bool(crew), "full": True, "code": "", "error": "", "members": crew, "marks": [dict(mark, **_at(world(24, 48, UP)))] if crew else []}
     out = {"snapshot": _snapshot(k), "events": [], "log": log, "squad": squad, "people": None}
+    if k in ("space", "jump", "over", "high", "orbit", "out", "open"):
+        stop = lambda n, body, xyz, **q: dict({"name": n, "marker": n, "type": "", "area": None, "system": "nyx", "body": body, "xyz": xyz, "gm": None, "s": 95, "fuel": 4, "un": [], "lo": [[24, "Medical Supplies"]]}, **q)
+        out["route"] = {"rev": "r1", "at": T0, "plan": True, "stops": [stop("Illyana Freight Elevator", "Nyx I", [c * 1e3 for c in world(60, -150, 2)]), stop("Stinson's Commune", "Nyx I", [c * 1e3 for c in world(90000, -120000, 2)]), stop("Levski", None, None), stop("People's Service Station Theta", None, None)]}
     if k in FOOT:
         spot = [c * 1e3 for c in world(-128, -52, 3)]
         out["spots"] = {"rev": "ship", "route": None, "list": [{"id": "s1", "k": "h", "name": "Corsair", "cls": "DRAK_Corsair", "sys": "nyx", "body": "Nyx I", "xyz": spot, "t": T0 - 1500, "head": 118}]}

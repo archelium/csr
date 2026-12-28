@@ -1722,7 +1722,7 @@ function drawSystem(s){
  const OFF=r=>{const[x,y]=P(r);return PLS.some(([px,py])=>Math.hypot(px-x,py-y)<16)?[x-16,y-16,x,y]:[x,y,x,y]};
  const BQ=b?OFF(b):null, placed=[...(BQ?[[BQ[0],BQ[1]]]:[]),...(a?[P(a)]:[])];
  const PINS=MISSIONS.filter(m=>m.place&&m.place[0]===s&&m.n!==pinned).map(m=>{const r=ent(s,m.place[1]);if(!r)return null;const q=OFF(r);let x=q[0];while(placed.some(([px,py])=>Math.hypot(px-x,py-q[1])<18))x-=18;placed.push([x,q[1]]);return {m,q:[x,q[1],q[2],q[3]]}}).filter(Boolean);
- const under=(x,y,t)=>{const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,x1=x0+w,y0=y-15,y1=y-4;return PINS.some(p=>p.q[0]+9>x0&&p.q[0]-9<x1&&p.q[1]+9>y0&&p.q[1]-9<y1)||(BQ&&BQ[0]+10>x0&&BQ[0]-10<x1&&BQ[1]+10>y0&&BQ[1]-10<y1)};
+ const STP=window.K7STOPS?K7STOPS.points(s,n=>{const r=ent(s,n);return r&&P(r)}):[],under=(x,y,t)=>{const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,x1=x0+w,y0=y-15,y1=y-4;return STP.some(p=>p[0]+13>x0&&p[0]-13<x1&&p[1]+11>y0&&p[1]-11<y1)||PINS.some(p=>p.q[0]+9>x0&&p.q[0]-9<x1&&p.q[1]+9>y0&&p.q[1]-9<y1)||(BQ&&BQ[0]+10>x0&&BQ[0]-10<x1&&BQ[1]+10>y0&&BQ[1]-10<y1)};
  const stLab=n=>n.replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1').replace("People's Service Station","PSS").replace(/^Transit Point /,'').replace(/^QV Breaker Station /,'').replace(" Service Station","").replace(" Refueling","").replace(" 'N Supplies","");
  /* station labels: two breaker stations that overlap share one label, a label on a gateway is dropped (the dot keeps its name) */
  o+=`<g fill="#4f8796" font-size="9" text-anchor="middle">${(()=>{const hit=(b,c)=>b[0]<c[2]&&b[2]>c[0]&&b[1]<c[3]&&b[3]>c[1];
@@ -1739,6 +1739,7 @@ function drawSystem(s){
  if(a&&b){const[x1,y1]=P(a),[x2,y2]=OFF(b);o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffb347" stroke-width="2" stroke-dasharray="6 5"/>`}
  o+=PINS.map(({m,q})=>lead(q)+numMark(q[0],q[1],m.n)).join('');
  if(b){const q=OFF(b),[x,y]=q;o+=lead(q);o+=objMark(x,y,pinned+' · '+shortPlace(OBJ.name)+(a?' · '+objDist()+' Gm':''))}
+ if(window.K7STOPS)o+=K7STOPS.system(s,n=>{const r=ent(s,n);return r&&P(r)},a?P(a):null);
  if(QD){const[x1,y1]=P(QA),[x2,y2]=P(QD),rt=x2>=cx,lx=x2+(rt?16:-16);
   o+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
    +`<text x="${lx.toFixed(1)}" y="${(y2+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QD[0]))}</text>`}
