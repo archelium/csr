@@ -48,7 +48,7 @@ API.plan=(P,y)=>{const g=document.getElementById('plShip'),E=document.getElement
  /* its name slides out from under the keys */
  let tx=0;for(const b of B)if(Y+ty+H/2+4>b[1]&&Y+ty+H/2-14<b[3]){if(b[0]<w/2&&X+w/2-tw<b[2])tx=Math.max(tx,b[2]+tw-X-w/2);if(b[0]>w/2&&X+w/2+tw>b[0])tx=Math.min(tx,b[0]-tw-X-w/2)}if(Math.abs(tx)>tw+17)tx=0;
  /* the icon or the arrow at the edge, never both */
- const e=free(edge(X,Y,w,H,[34,34,34,46]),w,H,B);API.low=!e&&Y>-20;
+ const e=free(edge(X,Y,w,H,[34,34,34,46]),w,H,P.busy?B.concat(P.busy()):B);API.low=!e&&Y>-20;
  g.classList.toggle('dim',!!P.S.floor);
  put1(g,(on&&y?`<path class="rb" d="M${y.x.toFixed(1)} ${y.y.toFixed(1)}L${p.px.toFixed(1)} ${p.py.toFixed(1)}"/><path class="rl" d="M${y.x.toFixed(1)} ${y.y.toFixed(1)}L${p.px.toFixed(1)} ${p.py.toFixed(1)}"/>`:'')+(e?'':`<g data-ship="1" transform="translate(${p.px.toFixed(2)} ${p.py.toFixed(2)}) scale(${(1/k).toFixed(5)})"><circle r="26" fill="transparent"/>${mark({head:h})}<text x="${tx.toFixed(1)}" y="${ty}">${esc(q.name)}<tspan dx="6">${d}</tspan></text></g>`));
  put1(E,e?`<g data-ship="1" transform="translate(${e.x.toFixed(0)} ${e.y.toFixed(0)})"><circle r="26" fill="transparent"/><circle r="17" fill="#0b0e11" fill-opacity=".9" stroke="#dfe7ee" stroke-width="1.5"/><g transform="rotate(${Math.round(e.a/3)*3})"><path d="M0-29L7-20H-7z" fill="#dfe7ee"/></g><path d="${ICON}" transform="translate(0 -.5) scale(.62)" fill="#f6f8fa"/><text y="34">${d}</text></g>`:'')};

@@ -140,6 +140,17 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Added
+- Map on Kestrel's MAIN page: small in flight, large on foot at a site. Tap to swap it with the ship or the body.
+- AUTO GROW switch for the large map.
+- Shields and Hits in place of the small map during space combat.
+
+### Changed
+- Your marker moves on between two position readings.
+- Hits, missiles and other dangers bring the ship back to full size, the map returns after ten seconds.
+
 ## [2.0.0-beta.37] — 2026-12-28
 
 ### New in CSR

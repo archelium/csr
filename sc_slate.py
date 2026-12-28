@@ -21,7 +21,9 @@ import sc_slate_squad_nav
 import sc_slate_hand
 import sc_slate_nav
 import sc_slate_plan
+import sc_slate_walk
 import sc_slate_ship
+import sc_slate_mini
 import sc_slate_pips
 import sc_slate_paid
 import sc_slate_route
@@ -1721,7 +1723,7 @@ function drawSystem(s){
  const OFF=r=>{const[x,y]=P(r);return PLS.some(([px,py])=>Math.hypot(px-x,py-y)<16)?[x-16,y-16,x,y]:[x,y,x,y]};
  const BQ=b?OFF(b):null, placed=[...(BQ?[[BQ[0],BQ[1]]]:[]),...(a?[P(a)]:[])];
  const PINS=MISSIONS.filter(m=>m.place&&m.place[0]===s&&m.n!==pinned).map(m=>{const r=ent(s,m.place[1]);if(!r)return null;const q=OFF(r);let x=q[0];while(placed.some(([px,py])=>Math.hypot(px-x,py-q[1])<18))x-=18;placed.push([x,q[1]]);return {m,q:[x,q[1],q[2],q[3]]}}).filter(Boolean);
- const under=(x,y,t)=>{const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,x1=x0+w,y0=y-15,y1=y-4;return PINS.some(p=>p.q[0]+9>x0&&p.q[0]-9<x1&&p.q[1]+9>y0&&p.q[1]-9<y1)||(BQ&&BQ[0]+10>x0&&BQ[0]-10<x1&&BQ[1]+10>y0&&BQ[1]-10<y1)};
+ const STP=window.K7STOPS?K7STOPS.points(s,n=>{const r=ent(s,n);return r&&P(r)}):[],under=(x,y,t)=>{const w=t.length*5.2,an=anc(x),x0=an==='start'?x:an==='end'?x-w:x-w/2,x1=x0+w,y0=y-15,y1=y-4;return STP.some(p=>p[0]+13>x0&&p[0]-13<x1&&p[1]+11>y0&&p[1]-11<y1)||PINS.some(p=>p.q[0]+9>x0&&p.q[0]-9<x1&&p.q[1]+9>y0&&p.q[1]-9<y1)||(BQ&&BQ[0]+10>x0&&BQ[0]-10<x1&&BQ[1]+10>y0&&BQ[1]-10<y1)};
  const stLab=n=>n.replace(/^Wikelo Emporium (\w+) Station$/,'Wikelo $1').replace("People's Service Station","PSS").replace(/^Transit Point /,'').replace(/^QV Breaker Station /,'').replace(" Service Station","").replace(" Refueling","").replace(" 'N Supplies","");
  /* station labels: two breaker stations that overlap share one label, a label on a gateway is dropped (the dot keeps its name) */
  o+=`<g fill="#4f8796" font-size="9" text-anchor="middle">${(()=>{const hit=(b,c)=>b[0]<c[2]&&b[2]>c[0]&&b[1]<c[3]&&b[3]>c[1];
@@ -1738,6 +1740,7 @@ function drawSystem(s){
  if(a&&b){const[x1,y1]=P(a),[x2,y2]=OFF(b);o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffb347" stroke-width="2" stroke-dasharray="6 5"/>`}
  o+=PINS.map(({m,q})=>lead(q)+numMark(q[0],q[1],m.n)).join('');
  if(b){const q=OFF(b),[x,y]=q;o+=lead(q);o+=objMark(x,y,pinned+' · '+shortPlace(OBJ.name)+(a?' · '+objDist()+' Gm':''))}
+ if(window.K7STOPS)o+=K7STOPS.system(s,n=>{const r=ent(s,n);return r&&P(r)},a?P(a):null);
  if(QD){const[x1,y1]=P(QA),[x2,y2]=P(QD),rt=x2>=cx,lx=x2+(rt?16:-16);
   o+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#b58cff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="${x2.toFixed(1)}" cy="${y2.toFixed(1)}" r="11" fill="none" stroke="#b58cff" stroke-width="1.5"/>`
    +`<text x="${lx.toFixed(1)}" y="${(y2+4).toFixed(1)}" font-size="11" fill="#b58cff" text-anchor="${rt?'start':'end'}" paint-order="stroke" stroke="#06121a" stroke-width="3">QT → ${esc(stLab(QD[0]))}</text>`}
@@ -1874,7 +1877,7 @@ function drawMap(){
  const uv=$('#mapSurf'); uv.innerHTML=drawSurface(mapView); uv.style.display=mapMode==='surf'?'':'none';
  $$('.mapmodes button[data-z="surf"]').forEach(b=>b.hidden=!surfOK(mapView)&&mapMode!=='surf');
  $$('.mapmodes button[data-z="loc"]').forEach(b=>b.hidden=!localHas(mapView,anchorFor(mapView))&&mapMode!=='loc');
- const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){ns.innerHTML=mapCopy(sv.innerHTML,'n');nl.innerHTML=lv.innerHTML;nu.innerHTML=mapCopy(uv.innerHTML,'n');ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
+ const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){/* on screen beside the ship: the same drawing isn't laid out again */const w=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}};w(ns,mapCopy(sv.innerHTML,'n'));w(nl,lv.innerHTML);w(nu,mapCopy(uv.innerHTML,'n'));ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
  $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',window.PLON&&b.closest('.navmapp')?b.id==='plTab':b.dataset.z===mapMode));
@@ -2564,12 +2567,12 @@ def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
     css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS)
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS)
     model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
              + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
             + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
-            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_ship.SHIP_JS + sc_slate_plan.PLAN_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
+            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_ship.SHIP_JS + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
