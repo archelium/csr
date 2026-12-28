@@ -312,9 +312,12 @@ function misLoad(){
   fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next'){ misDraw(); nxSteps(); } }).catch(()=>{});
 }
 setInterval(()=>{ if(section==='next'){ misLoad(); gatherLoad(); } },5000);
+document.addEventListener('click',e=>{ if(e.target.closest('[data-planforget]')) plnDo({do:'forget'}).then(()=>{ misAt=0; if(section==='next') misLoad(); else if(section==='plan'){ PLV.shape=''; planDraw(); } }); });
 function misDraw(){
   const box=$('#misBox'), d=MISN; if(!box) return;
-  $('#misN').textContent=d&&d.n?[`${fmt(d.n)} Accepted`,d.placed?`${fmt(d.placed)} With a Place`:'',d.live?'':'Last Known'].filter(Boolean).join(', '):'';
+  // the game is closed: what was open when the last session ended. Whether it is still there, only the game knows
+  const past=!!(d&&d.n&&!d.live); $('#misT').textContent=past?'Missions From Last Session':'Accepted Missions';
+  $('#misN').innerHTML=!d||!d.n?'':past?`${plural(d.n,'Mission')}${d.at?`, ${planWhen(d.at)}`:''}<button type="button" class="s-btn s" data-planforget style="margin-left:.8rem">Clear</button>`:[`${fmt(d.n)} Accepted`,d.placed?`${fmt(d.placed)} With a Place`:''].filter(Boolean).join(', ');
   if(!d||!d.n){ box.innerHTML='<div class="s-empty">Accept a mission in the game and its stops show here</div>'; return; }
   if(!d.stops.length){ box.innerHTML=`<div class="s-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2rem">${d.open.map(t=>`<div style="padding:.5rem 0;border-bottom:1px solid var(--rule)" class="s-cutoff">${esc(t)}</div>`).join('')}</div>`; return; }
   // the order, the times and the numbers are Mission Plan's. Beside To Gather: no globe, fewer stops

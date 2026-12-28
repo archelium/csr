@@ -234,6 +234,13 @@ class Store(unittest.TestCase):
         self.assertEqual((got["live"], got["n"], [s["name"] for s in got["stops"]], got["start"]["name"]), (False, 2, ["Two"], "Start Lab"))
         self.assertGreater(got["at"], 0)
 
+    def test_the_last_session_can_be_cleared(self):
+        self.now()
+        self.assertEqual(self.now(False)["n"], 2)
+        self.assertTrue(D.act(sc_stats, {"do": "forget"}, lambda: self.now(False))["ok"])
+        self.assertEqual((self.now(False)["n"], self.now(False)["stops"]), (0, []))
+        self.assertEqual(self.now()["n"], 2)                 # back in the game they come from the log
+
     def test_last_known_plan_from_the_log_when_no_page_was_open(self):
         with open(os.path.join(self.dir.name, "Game.log"), "w", encoding="utf-8") as fh:
             fh.write(self.TS + f'[Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted:  Haul: " [1] to queue. New queue size: 1, MissionId: [{MID % 1}], ObjectiveId: [] [T]\n')

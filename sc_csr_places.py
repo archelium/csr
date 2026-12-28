@@ -377,7 +377,7 @@ function secPlan(){
 const planWhen=t=>{ const d=new Date(t*1000), p=n=>String(n).padStart(2,'0'); return `${MON[d.getMonth()]} ${d.getDate()}, ${p(d.getHours())}:${p(d.getMinutes())}`; };
 const planMin=v=>`${Math.floor(v/60)}:${String(Math.round(v)%60).padStart(2,'0')}`, planLong=v=>v<5400?`${Math.max(1,Math.round(v/60))} min`:`${Math.floor(v/3600)} h ${Math.round(v%3600/60)} min`;
 function planDraw(){
-  const d=PLN; if(!d||!PLC) return; const last=!d.live&&d.n>0, head=[d.n?`${fmt(d.n)} Accepted, ${fmt(d.placed)} With a Place`:'',last?`Last Known Plan, ${planWhen(d.at)}`:d.live?'Game Running':'Game Not Running'].filter(Boolean).join(', ');
+  const d=PLN; if(!d||!PLC) return; const last=!d.live&&d.n>0, head=last?`${plural(d.n,'Mission')} From Last Session, ${planWhen(d.at)}<button type="button" class="s-btn s" data-planforget>Clear</button>`:[d.n?`${fmt(d.n)} Accepted, ${fmt(d.placed)} With a Place`:'',d.live?'Game Running':'Game Not Running'].filter(Boolean).join(', ');
   if(!d.n&&!d.stops.length){ PLV.shape=''; $('#content').innerHTML=`<div class="s-page s-plan">${headBox('Mission Plan',head)}${planLine(d)}<div class="s-plate s-none"><b>No Accepted Missions</b><span class="s-m">${d.live?'Accept one in the game and its stops show here.':'Start the game and accept a mission.'}</span><div class="bt">${goLink('places','Add a Place','s-btn p')}${goLink('next','What\u2019s Next','s-btn')}</div></div></div>`; return; }
   const shape=[d.body,d.sys,!!d.stops.length].join('|'), fresh=PLV.shape!==shape||!$('#pnRows'); PLV.shape=shape;
   if(fresh){ if(PLV.map){ PLV.map.end(); PLV.map=null; }

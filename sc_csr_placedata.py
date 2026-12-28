@@ -485,6 +485,7 @@ def act(core, body, now):
       set {mission, i, rev}   unset {mission}     the place of a mission without one
       add {i, rev}            remove {id}         a place of your own
       order {ids}             shortest            the order by hand, back to the shortest
+      forget                                      the missions left over from the last session
       kestrel {i, rev}        kestrel             one place, or the plan, handed to Kestrel
       kestrel_off                                 take it back
       hold {cls, scu}                             how much a ship holds, null to forget it"""
@@ -520,6 +521,8 @@ def act(core, body, now):
             if not isinstance(ids, list) or not all(isinstance(i, str) and len(i) < 300 for i in ids) or len(ids) > 200:
                 return {"ok": False, "error": "Bad request."}
             s["order"] = ids
+        elif do == "forget":                    # the missions of the last session, until the next one
+            s["last"] = {"at": time.time()}
         elif do == "shortest":
             s["order"] = []
         elif do == "kestrel":
