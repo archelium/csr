@@ -288,6 +288,36 @@ class Page(unittest.TestCase):
         self.assertEqual(node("return shLights([['e'],['h'],['h']],true)"), [["h", "Headlights"], ["e", "Emergency Lights"], ["g", "Engine Glow"]])
         self.assertEqual(node("return shLights(null,false)"), [])
 
+    def test_fire(self):
+        """every gun knows its muzzles, rhythm, speed and color, every turret its axis and limits"""
+        d = json.loads(sc_show.answer("/api/3d?k=fire")[1])
+        models = json.loads(sc_show._text("sc_show.json"))["items"]
+        self.assertGreater(len(d["guns"]), 150)
+        self.assertEqual([c for c in d["guns"] if c not in models["gun"]], [])
+        for c, g in d["guns"].items():
+            self.assertTrue(g["m"] and all(len(m) == 3 for m in g["m"]), c)
+            self.assertTrue(len(g["c"]) == 3 and max(g["c"]) == 1, c)
+            if not g.get("b"):
+                self.assertTrue(g["s"] > 0 and g["q"] and all(t > 0 and m and max(m) < len(g["m"]) for t, m, _ in g["q"]), c)
+        for ship, joints in d["ships"].items():
+            self.assertIn(ship, models["ship"])
+            for axis, way, low, high, speed in joints.values():
+                self.assertTrue(len(axis) == len(way) == 3 and low <= high and speed > 0, ship)
+
+    FIRE = "const V=Object.create(Show3D.prototype), I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]; Object.assign(V,{dg:20,v:{},wake(){},pose(O){ O.W=O.J.joints.map(()=>I); },obj:[{key:'S',J:{joints:[{parent:-1,pivot:[0,0,0],clip:0,q:[[0,0,0,1],[0,0,0,1]]}],clips:[{kind:'turret'}]},W:[I],pose:{},m:I},{key:'G',J:{joints:[]},W:[],pose:{},m:I}]});"
+
+    def test_a_tap_is_one_shot_and_holding_keeps_the_rhythm(self):
+        arms = {"guns": {"g": {"m": [[0, 0, -1], [1, 0, -1]], "q": [[.1, [0], 1], [.1, [1], 1]], "s": 1000, "c": [1, 0, 0], "w": .1}}, "ships": {}}
+        run = self.FIRE + "V.arm(" + json.dumps(arms) + ");const t=performance.now()/1000+.01;"
+        self.assertEqual(node(run + "V.fire(true);V.fire(false);V.shoot(t,.01);V.shoot(t+.3,.01);const G=[...V.gun.values()][0];return [V.armed(),G.n,V.bolts.map(b=>b.p[0])]"), [True, 1, [0]])
+        self.assertEqual(node(run + "V.fire(true);let n=0;for(let i=0;i<=20;i++){V.shoot(t+i*.05,.05)}const G=[...V.gun.values()][0];return [G.n>=10&&G.n<=11,G.i]")[0], True)
+
+    def test_a_turret_turns_to_the_mouse_within_its_limits(self):
+        for low, high, want in ((-180, 180, -90), (-30, 30, -30)):
+            arms = {"guns": {"g": {"m": [[0, 0, -1]], "q": [[9, [0], 1]], "s": 1, "c": [1, 0, 0]}}, "ships": {"s": {"0": [[0, 1, 0], [0, 0, -1], low, high, 60]}}}
+            got = node(self.FIRE + "V.arm(" + json.dumps(arms) + ");V.fire(true);V.tgt=[50,0,0];const A=[];for(let i=0;i<40;i++){V.swing(.05);A.push(V.obj[0].aim[0])}V.fire(false);for(let i=0;i<40;i++)V.swing(.05);return [A[0],A[39],V.obj[0].aim]")
+            self.assertEqual((abs(got[0]), round(got[1]), got[2]), (3, want, None))
+
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""
         gl = sc_csr_show_gl.SHOW_GL

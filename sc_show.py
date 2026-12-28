@@ -23,6 +23,7 @@ import sc_assets
 
 FILE = "sc_show.json"
 LAMPS = "sc_lamps.json"
+FIRE = "sc_fire.json"          # what guns and turrets need to shoot: {"guns": {class: ...}, "ships": {ship: {joint: ...}}}, see arm() in sc_csr_show_gl.py
 KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "armor": "application/octet-stream", "tex": "image/webp"}
 _STORE = None
 
@@ -108,6 +109,14 @@ class Store(sc_assets.Store):
                 "look": look, "lamps": self.lamps.get(base) or [], "size": self.m["blobs"][n][2], "here": os.path.isfile(self.path(n))}
 
 
+def _text(name):
+    try:
+        with open(os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), name), encoding="utf-8") as fh:
+            return fh.read()
+    except OSError:
+        return "{}"
+
+
 def _lamps():
     try:
         with open(os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), LAMPS), encoding="utf-8") as fh:
@@ -167,6 +176,8 @@ def answer(path, running=lambda: False, on=lambda: True):
     if kind == "info":
         s = (_STORE.hand(key) or _STORE.armor(key) or _STORE.ship(key)) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
+    if kind == "fire":
+        return 200, _text(FIRE), "application/json", None
     if kind == "wear":
         return 200, json.dumps(_STORE.wear(str(key or "").split(",")) if _STORE else {}), "application/json", None
     if kind in KINDS and _STORE:
