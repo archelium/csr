@@ -353,8 +353,9 @@ function bpDetail(){
     `<div class="s-f4" style="margin-bottom:.3rem">${f4.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>${bpPicOf(r,{now:1})}</div>`;
   if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract Gives This'}</div></div>`);
   const m=mrow(p[0]), f=p[2]&&ladder(p[2]).length?p[2]:null;
+  let rep='';                             // under the contracts: what gives the blueprint comes first
   if(f){ const R=repOf(f), pv=R.source==='proven'&&R.proven, L=R.from.slice(0,pv?2:3), line=(a,b,c,d2)=>`<tr><td class="s-cutoff" title="${attrEsc(a)}">${esc(a)}</td><td class="s-r s-n">${b}</td><td class="s-r s-n">${c}</td><td class="s-r s-n">${d2}</td></tr>`;
-    h+=`<section class="s-sec" style="flex:none"><div class="s-hd"><h2 style="display:flex;align-items:center;gap:.7rem"><span style="width:1.9rem">${coinHtml(f,undefined)}</span>Standing, ${esc(f)}</h2><span>Rep</span></div><div class="s-bd">${rulerSvg(f,p[1]?gateOf(p)[2]:null)}`+
+    rep=`<section class="s-sec" style="flex:none"><div class="s-hd"><h2 style="display:flex;align-items:center;gap:.7rem"><span style="width:1.9rem">${coinHtml(f,undefined)}</span>Standing, ${esc(f)}</h2><span>Rep</span></div><div class="s-bd">${rulerSvg(f,p[1]?gateOf(p)[2]:null)}`+
       `<div class="s-two" style="display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:1.4rem;margin-top:.1rem;min-height:6.6rem"><div style="min-width:0">${L.length||pv?`<table class="s-tb" style="table-layout:fixed"><colgroup><col><col style="width:4rem"><col style="width:7rem"><col style="width:6rem"></colgroup><tr><th>Your Rep Came From</th><th class="s-r">Runs</th><th class="s-r">Rep</th><th class="s-r">Minimum</th></tr>${pv?line(pv.reason,'','',fmt(pv.rep)):''}${L.map(x=>line(x[0],fmt(x[1]),x[2]==null?'':upTo(x[2],x[3]),fmt(x[4]))).join('')}</table>`:'<div class="s-empty" style="height:100%;box-sizing:border-box">No Contract Counted Yet</div>'}</div>`+
       `<div><span class="s-m" style="font-size:.86rem">Enter Your Rep</span>${repForm(f,true)}<span class="s-m" style="font-size:.86rem" id="repErr">Last Entered: ${R.entry?dayLong(R.entry.at):'Never'}</span></div></div></div></section>`; }
   const step=(i,c,t,a,b,s)=>`<div class="s-row" style="grid-template-columns:2.2rem minmax(0,1fr) auto;gap:.6rem;padding:.25rem 0">${discHtml(i,c)}<div style="min-width:0"><b class="s-cutoff" style="display:block">${esc(t)}</b><div class="s-m s-cutoff" style="font-size:.88rem">${a}</div></div><div class="s-r"><b>${b}</b><div class="s-m" style="font-size:.88rem">${s}</div></div></div>`;
@@ -362,7 +363,7 @@ function bpDetail(){
   // one step for each standing still missing, then the contract itself
   const ups=p[1]?gatesOf(p[0]).filter(x=>x[3]&&repOf(x[0]).runs.length).map(x=>[repOf(x[0]).runs[0],x]):[], g=gainOf(p[0],f);
   h+=secBox('Path','',ups.map(([u,x],i)=>step(i+1,i?'':'a',mrow(u[0])[MR.TITLE],info(u[0],u[4],u[1],u[2]),plural(Math.ceil(x[3]/u[1]),'Run'),`Until ${esc(x[1])}${ups.length>1?', '+esc(facShort(x[0])):''}`)).join('')+step(ups.length+1,ups.length?'':'a',m[MR.TITLE],info(p[0],m[MR.SYS]||[],...g),own?'Yours Already':bpGives(p[4]),`${own?'':'per Run, '}Pool of ${fmt(p[5])}`),'flex:none');
-  return h+bpContracts(rows);
+  return h+bpContracts(rows)+rep;
 }
 function bpContracts(rows){
   const seen={}, L=[], sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))];
