@@ -56,6 +56,7 @@ import sc_names
 import sc_csr_data
 import sc_csr_items
 import sc_csr_loadouts
+import sc_csr_show
 import sc_csr_lean
 import sc_csr_load
 import sc_csr_mine
@@ -76,6 +77,7 @@ import sc_csr_trades
 import sc_pay
 import sc_deaths
 import sc_loadouts
+import sc_show
 import sc_myspots
 import sc_mining
 import sc_plan
@@ -8271,8 +8273,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_show.SHOW_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_lean.LEAN_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_show.script() + sc_csr_items.script() + sc_csr_loadouts.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -10926,6 +10928,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     # recorder thread or a request thread.
     tlm_root = sc_tlm_stats.tlm_dir(app_dir())
     sc_assets.setup(os.path.join(app_dir(), "models"), models_on)
+    sc_show.setup(os.path.join(app_dir(), "models"), models_on)
     tlm_wake = threading.Event()
 
     def tlm_skip():
@@ -11081,6 +11084,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except Exception as e:
                     cwarn(f"loadouts: {e!r}")
                     self._send(500, "{}")
+            elif p == "/api/3d":
+                self._send(*sc_show.answer(self.path, sc_is_running))
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match")))
             elif p == "/api/update/notes":
