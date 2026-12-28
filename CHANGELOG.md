@@ -140,6 +140,18 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Added
+- **Mark blueprints as owned.** For the ones from before your logs. **I Have It** on a blueprint, **Mark Owned** for many at once in a
+  collection. Your next step, paths, pools and counts use them. Click again to undo. What the logs show can't be changed.
+- **Import a list of blueprints.** **Blueprints > Import List** takes names, one per line, pasted or as a text file. You see what is new
+  and what wasn't found before anything is added.
+- Marks are kept per account and come along with the archive download and **Transfer**.
+
+### Fixed
+- **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
+
 ## [2.0.0-beta.31] — 2026-12-28
 
 ### Changed

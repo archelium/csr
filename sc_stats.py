@@ -66,6 +66,7 @@ import sc_keys
 import sc_livelog
 import sc_live_files
 import sc_off
+import sc_owned
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -748,9 +749,63 @@ def save_own_rep(body, sessions=None):
         cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, key, *got, counted=counted)})
     if not cfg:
         return {"ok": False, "error": "Not saved."}
-    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key))
+    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
     _PLAN_NOW[f"{channel}|{account}"] = plan
     return {"ok": True, "plan": plan}
+
+
+def _owned_account(body):
+    """(channel, account, key of its marks, its sessions) of a request, None for an account CSR doesn't have."""
+    body = body if isinstance(body, dict) else {}
+    channel, account = body.get("channel") or "LIVE", body.get("account")
+    if not isinstance(account, str) or not account or not isinstance(channel, str):
+        return None
+    sessions = account_sessions(load_archive(), channel, account)
+    return (channel, account, sc_csr_data.rep_key(channel, account), sessions) if sessions else None
+
+
+def save_owned(body):
+    """Mark blueprints as owned or take marks away. body: {"channel", "account", "on": [keys], "off": [keys]}.
+    {"ok": True, "owned": the account's marks, "plan": its plan with them} or {"ok": False, "error"}."""
+    who = _owned_account(body)
+    if not who:
+        return {"ok": False, "error": "No account."}
+    on, off = ([k for k in body.get(x) or [] if isinstance(k, str)] if isinstance(body.get(x) or [], list) else [] for x in ("on", "off"))
+    if not BPS.ok:
+        return {"ok": False, "error": "Blueprint data is missing."}
+    channel, account, key, sessions = who
+    me = sys.modules[__name__]
+    with _PREFS_LOCK:
+        prefs = load_prefs()
+        prefs["owned"] = sc_owned.change(prefs["owned"], key, on, off, {r["k"] for r in BPS.rows}, sc_csr_data.owned_keys(me, sessions),
+                                         datetime.now().date().isoformat())
+        if not save_prefs(prefs):
+            return {"ok": False, "error": "Not saved."}
+    marks = prefs["owned"].get(key) or {}
+    plan = sc_csr_data.plan(me, sessions, sc_plan.own_rep(load_config(), key), marks)
+    _PLAN_NOW[f"{channel}|{account}"] = plan
+    return {"ok": True, "owned": marks, "plan": plan}
+
+
+def check_owned_list(body):
+    """What a pasted list of names holds, nothing is saved: {"ok": True, "new", "have", "unknown"}."""
+    who = _owned_account(body)
+    if not who:
+        return {"ok": False, "error": "No account."}
+    if not BPS.ok:
+        return {"ok": False, "error": "Blueprint data is missing."}
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return {"ok": False, "error": "The list is empty."}
+    if text.lstrip()[:1] in "{[" and text.rstrip()[-1:] in "}]" and '"' in text:
+        return {"ok": False, "error": "This file format isn't supported yet. Use a list with one name per line."}
+    twice = {n for n, c in Counter(_bp_norm(r["n"]) for r in BPS.rows).items() if c > 1}
+    have = sc_csr_data.owned_keys(sys.modules[__name__], who[3]) | set(load_prefs()["owned"].get(who[2]) or {})
+    # a name two blueprints share is for the player to pick
+    got = sc_owned.match(text, lambda n: None if _bp_norm(n) in twice else blueprint_info(n)[3] or None, have)
+    if not (got["new"] or got["have"] or got["unknown"]):
+        return {"ok": False, "error": "The list is empty."}
+    return {"ok": True, **got}
 
 
 def accepted_missions():
@@ -1594,10 +1649,11 @@ def _json_safe(o):
 
 
 # What you choose in the page that should outlive the browser: pinned blueprints (per
-# account) and your main account (per channel). Kept apart from csr_config.json, which
+# account), your main account (per channel) and the blueprints you marked as owned (sc_owned). Kept apart from csr_config.json, which
 # a folder change rewrites whole.
 PREFS_NAME = "csr_prefs.json"
-PREF_KEYS = ("pins", "main")
+PREF_KEYS = ("pins", "main", "owned")
+_PREFS_LOCK = threading.RLock()
 
 
 def prefs_path():
@@ -1606,15 +1662,29 @@ def prefs_path():
 
 def load_prefs():
     try:
-        d = json.load(open(prefs_path(), encoding="utf-8"))
+        with open(prefs_path(), encoding="utf-8") as fh:
+            d = json.load(fh)
     except Exception:
         d = {}
-    return {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
+    d = d if isinstance(d, dict) else {}
+    out = {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
+    out["owned"] = sc_owned.clean(out["owned"])
+    return out
 
 
 def save_prefs(prefs):
     try:
-        json.dump({k: prefs.get(k) or {} for k in PREF_KEYS}, open(prefs_path(), "w", encoding="utf-8"), indent=2)
+        with _PREFS_LOCK:
+            try:                              # a file that can't be read is kept beside the new one
+                with open(prefs_path(), encoding="utf-8") as fh:
+                    json.load(fh)
+            except ValueError:
+                shutil.copyfile(prefs_path(), prefs_path() + ".bad")
+            except OSError:
+                pass
+            with open(prefs_path() + ".part", "w", encoding="utf-8") as fh:
+                json.dump({k: prefs.get(k) or {} for k in PREF_KEYS}, fh, indent=2)
+            os.replace(prefs_path() + ".part", prefs_path())
         return True
     except Exception as e:
         cerr(f"could not save preferences: {e}")
@@ -1623,7 +1693,7 @@ def save_prefs(prefs):
 
 def merge_prefs(base, incoming):
     """Fold another set of prefs into base: pins are added per account, existing order
-    first. A channel's main account is only taken when base has none."""
+    first. A channel's main account is only taken when base has none. Marked blueprints are added."""
     out = {k: dict(base.get(k) or {}) for k in PREF_KEYS}
     for acct, keys in ((incoming or {}).get("pins") or {}).items():
         if not isinstance(keys, list):
@@ -1633,6 +1703,7 @@ def merge_prefs(base, incoming):
     for ch, acct in ((incoming or {}).get("main") or {}).items():
         if isinstance(acct, str) and acct and not out["main"].get(ch):
             out["main"][ch] = acct
+    out["owned"] = sc_owned.merge(out["owned"], (incoming or {}).get("owned"))
     return out
 
 
@@ -9272,7 +9343,7 @@ function renderChannels(){
   sel.value=currentChannel;
 }
 $('#chanSel').onchange=e=>{
-  currentChannel=e.target.value; currentAccount=defaultAccount(); current=defaultScope();
+  ownFlush(); currentChannel=e.target.value; currentAccount=defaultAccount(); current=defaultScope();
   renderAccts(); render(); updateGen();
 };
 
@@ -9312,7 +9383,7 @@ function renderAccts(){
       : `Set ${currentAccount} as your main account for ${CHAN_LABEL[currentChannel]||currentChannel} — CSR will open here by default`;
   }
 }
-$('#acctSel').onchange=e=>{ currentAccount=e.target.value; current=defaultScope();
+$('#acctSel').onchange=e=>{ ownFlush(); currentAccount=e.target.value; current=defaultScope();
   renderAccts(); render(); };
 $('#mainBtn').onclick=()=>{
   setMain(currentChannel, savedMain(currentChannel)===currentAccount ? null : currentAccount);
@@ -10856,6 +10927,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p in ("/api/owned", "/api/owned-list"):   # blueprints marked as owned, a list to check first
+                try:
+                    res = (save_owned if p == "/api/owned" else check_owned_list)(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/plan":                 # a place, a stop or the order set by hand
                 try:
                     res = sc_csr_placedata.act(sys.modules[__name__], json.loads(self._body() or "{}"), csr_plan)
@@ -10867,11 +10944,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     inc = json.loads(self._body() or "{}")
                 except Exception:
                     inc = {}
-                cur = load_prefs()
-                for k in PREF_KEYS:
-                    if isinstance(inc.get(k), dict):
-                        cur[k] = inc[k]
-                ok = save_prefs(cur)
+                with _PREFS_LOCK:
+                    cur = load_prefs()
+                    for k in ("pins", "main"):     # marks have /api/owned, a page left open can't write over them
+                        if isinstance(inc, dict) and isinstance(inc.get(k), dict):
+                            cur[k] = inc[k]
+                    ok = save_prefs(cur)
                 self._send(200, json.dumps({"ok": ok}))
             elif p == "/api/import":               # merge another PC's archive
                 body = self._body()

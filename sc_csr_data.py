@@ -106,8 +106,8 @@ def owned_keys(core, sessions):
     return {k for k in (core.blueprint_info(n)[3] for n in names) if k}
 
 
-def plan(core, sessions, own=None):
-    """Rep and the way to every missing blueprint for one account:
+def plan(core, sessions, own=None, marks=()):
+    """Rep and the way to every missing blueprint for one account, marks are the ones marked as owned by hand:
     {"rep": {faction: {have, source, counted, proven, entry, now, next, need, gap, done, runs, from}},
      "path": {blueprint key: [mission row, rep gap, faction, runs for it, still missing,
      pool size, runs in all, about]},
@@ -153,7 +153,7 @@ def plan(core, sessions, own=None):
             rep[fac]["proven"] = {k: rep[fac]["proven"][k] for k in ("rep", "standing", "reason")}
     path = {}
     if core.BPS.ok:
-        have = owned_keys(core, sessions)
+        have = owned_keys(core, sessions) | set(marks or ())
         for k, p in sc_plan.blueprint_paths(None, core.BPS.rows, rows, facs, counted, own, have).items():
             path[k] = [p["row"], p["gap"], p["faction"], p["rep_runs"], p["missing"], p["pool"], p["runs"]]
     return {"rep": rep, "path": path, "counted": [matched, sum(now.values()) + sum(before.values())]}
@@ -174,7 +174,7 @@ def account(core, sessions, channel, handle):
         idx = None
     play = sc_plan.playtime(sessions)
     own = sc_plan.own_rep(core.load_config(), rep_key(channel, handle))
-    return {"ships": ships(core, sessions, idx), "plan": plan(core, sessions, own),
+    return {"ships": ships(core, sessions, idx), "plan": plan(core, sessions, own, core.load_prefs()["owned"].get(rep_key(channel, handle))),
             "days": play["rows"] if play["by"] == "day" else None}
 
 
