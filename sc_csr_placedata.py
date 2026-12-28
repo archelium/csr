@@ -314,9 +314,18 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
             s["tasks"].append(task)
         else:
             stops.append({"place": p, "tasks": [task]})
+    ways = sc_route.Ways(cat, ship)
+
+    def spot(p):
+        on = p["body"]
+        return {"xyz": [round(v) for v in p["xyz"]], "ll": lat_lon(p["xyz"]) if on else None, "up": round(ways.up_km(p) * 1000) if on else None}
+
+    if start:
+        out["start"] = dict({"name": sc_csr_data.plain(start["name"]), "area": start["area"], "group": start["group"], "type": start["type"], "body": start["body"],
+                             "sys": start["sys"], "zone": ways.zone(start), "i": keys.get(key_of(start)), "you": start["group"] == "you"}, **spot(start))
     if not stops:
         return out
-    route, ways = sc_plan._split(stops), sc_route.Ways(cat, ship)
+    route = sc_plan._split(stops)
     count, ids = Counter(), []
     for s in route:
         k = key_of(s["place"])
@@ -337,9 +346,6 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
     load = sc_route.cargo(missions, route, order)
     out["hold"] = sc_hold.for_plan([route[i] for i in order], missions, ship, holds)
 
-    def spot(p):
-        on = p["body"]
-        return {"xyz": [round(v) for v in p["xyz"]], "ll": lat_lon(p["xyz"]) if on else None, "up": round(ways.up_km(p) * 1000) if on else None}
     total, was, gas = 0.0, start, 0.0
     for i, box in zip(order, load):
         s, p, k = route[i], route[i]["place"], key_of(route[i]["place"])
@@ -353,10 +359,14 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
             "km": None if leg["km"] is None else round(leg["km"], 1), "gm": None if leg["gm"] is None else round(leg["gm"], 6),
             "via": leg["via"] and sc_csr_data.plain(leg["via"]), "fuel": None if fuel is None else round(fuel, 1),
             "s": None if leg["s"] is None else round(leg["s"]), "at": round(total), **(box or {"un": [], "lo": [], "on": None}),
-            "tasks": _tasks(s), "waits": waits.get(i, []), "before": [ids[j] for j in sorted(before[i])],
+            "tasks": _tasks(s), "later": 0, "waits": waits.get(i, []), "before": [ids[j] for j in sorted(before[i])],
             "own": any(t["role"] == "own" for t in s["tasks"]), "mis": len({t["mission"] for t in s["tasks"] if t["mission"]}),
             "mids": list(dict.fromkeys(t["mission"] for t in s["tasks"] if t["mission"])), "set": [t["mission"] for t in s["tasks"] if t["mission"] in by_hand], "titles": list(dict.fromkeys(t["title"] for t in s["tasks"] if t["title"]))})
         was = p
+    for m in missions:                                  # said at the mission's last stop
+        last = next((s for s in reversed(out["stops"]) if m["id"] in s["mids"]), None)
+        if last:
+            last["later"] += m.get("later") or 0
     head = route[order[0]]["place"]
     out.update(body=head["body"], sys=head["sys"], s=round(total), ship=ways.drive["ship"], fuel=None if gas is None else round(gas, 1),
                route=len({t["mission"] for s in route for t in s["tasks"] if t["mission"]}))
@@ -367,9 +377,6 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
             seq.append([nth[n], round(at)])
         if at < sc_route.FAR_S:
             out["asked"] = {"s": round(at), "seq": seq}
-    if start:
-        out["start"] = dict({"name": sc_csr_data.plain(start["name"]), "area": start["area"], "group": start["group"], "type": start["type"], "body": start["body"],
-                             "sys": start["sys"], "zone": ways.zone(start), "i": keys.get(key_of(start)), "you": start["group"] == "you"}, **spot(start))
     return out
 
 
@@ -428,7 +435,7 @@ def _ship(core):
 
 
 def _from_log(core, store, cat):
-    """The missions still open when the last game ended, from its log. Read once per log."""
+    """Where the last game ended, from its log. Read once per log."""
     best = None
     for d in list(core._CHANNEL_DIRS.values()):
         p = os.path.join(d, "Game.log")
@@ -441,7 +448,7 @@ def _from_log(core, store, cat):
     _REPLAY["at"] = best
     tail = sc_livelog.LiveTail(lambda: best[1], lambda code: core.place_name(code)[0])
     tail.poll()
-    return {"at": best[0], "missions": _open(core, tail.missions(), cat), "start": _start(core, dict(tail.state(), server=None), cat), "ship": _ship(core)}
+    return {"at": best[0], "start": _start(core, dict(tail.state(), server=None), cat), "ship": _ship(core)}
 
 
 def current(core, live, state=None, log=None):
@@ -455,16 +462,16 @@ def current(core, live, state=None, log=None):
         if live:
             now = {"at": time.time(), "missions": _open(core, log or {}, cat), "start": _start(core, state or {}, cat), "ship": _ship(core)}
             old = store["last"]
-            if now["missions"] and (now["missions"] != old.get("missions") or (now["start"] != old.get("start") and now["at"] - (old.get("at") or 0) > 60)):
-                store["last"] = now
+            if now["missions"] != (old.get("missions") or []) or (now["start"] and (now["start"] != old.get("start") and now["at"] - (old.get("at") or 0) > 60)):
+                store["last"] = dict(now, start=now["start"] or old.get("start"))
                 save(core, store)
             last = now
         else:
             new = _from_log(core, store, cat)
-            if new and new["missions"]:
+            if new and new["start"]:
                 store["last"] = new
                 save(core, store)
-            last = store["last"]
+            last = dict(store["last"], missions=[])         # logging off ends every mission
         p = plan(last.get("missions") or [], last.get("start"), store, cat, last.get("ship"), _HOLD["ids"] if live else None, core.load_config().get("holds"))
         if p["hold"] and p["hold"]["ship"]:
             p["hold"]["ship"]["name"] = core.ship_namer()(last["ship"]) or p["ship"] or ""

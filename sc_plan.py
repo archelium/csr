@@ -192,11 +192,28 @@ def mission_giver(contract, rows=(), match=None, factions=()):
     return givers.pop() or None if len(givers) == 1 else None
 
 
+# contracts that name a further place only once you found the intel, or picked up the data. It can be anywhere on the
+# planet, 105 to 1,996 km away in the logs. "Clear the Board" has two targets, each "Located at" a place or still to find
+_CHAIN = re.compile(r"_Locate(?:_Locked)?-Kill|Espionage_Download_Single_E", re.I)
+_BOARD = re.compile(r"LocateMultiChain", re.I)
+_LOCATED = re.compile(r"\blocated at\b", re.I)
+
+
+def places_to_come(cls, objectives):
+    """How many places the game hasn't named yet. objectives: open_missions()', finished ones too."""
+    if _BOARD.search(cls or ""):
+        return max(0, 2 - sum(1 for o in objectives if _LOCATED.search(o["text"])))
+    if _CHAIN.search(cls or ""):
+        return int(len({_key(o["place"]) for o in objectives if o["place"]}) < 2)
+    return 0
+
+
 def open_missions(state, rows=(), match=None, factions=(), cat=None):
     """Accepted and still open missions of LogState.missions(), in the order accepted:
     [{id, title, giver, cls, rep, bp, t, objectives: [{id, text, state, optional, role, place, why}]}]
     state is active, complete, withdrawn or failed. A contract without any announced
-    objective gets them from its markers, with an empty text, where a marker stands at a known place."""
+    objective gets them from its markers, with an empty text, where a marker stands at a known place.
+    later: how many places are still to come, see places_to_come()."""
     out = []
     for n, c in enumerate((state or {}).get("contracts") or []):
         if c.get("status") != "active":
@@ -204,6 +221,8 @@ def open_missions(state, rows=(), match=None, factions=(), cat=None):
         objs = []
         for k, o in enumerate(c.get("objectives") or []):
             place, why = resolve_place(o["text"], o.get("pos"), cat)
+            if not place and o.get("pos") and _LOCATED.search(o["text"]):
+                place, why = resolve_place("", o["pos"], cat)       # the name is off now and then, the marker isn't
             objs.append({"id": o.get("id") or f"{n}-{k}", "text": o["text"], "state": o.get("state"),
                          "optional": bool(o.get("optional")), "role": objective_role(o["text"], o.get("id")),
                          "place": place, "why": why})
@@ -215,7 +234,8 @@ def open_missions(state, rows=(), match=None, factions=(), cat=None):
                                  "role": objective_role("", oid), "place": place, "why": why})
         out.append({"id": c.get("mid") or f"n{n}", "title": c.get("name"),
                     "giver": mission_giver(c, rows, match, factions), "cls": c.get("cls"),
-                    "rep": c.get("rep"), "bp": bool(c.get("bp")), "t": c.get("t"), "objectives": objs})
+                    "rep": c.get("rep"), "bp": bool(c.get("bp")), "t": c.get("t"), "objectives": objs,
+                    "later": places_to_come(c.get("cls"), objs)})
     return out
 
 

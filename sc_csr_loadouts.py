@@ -7,18 +7,21 @@ game can answer has no number: damage over time with heat and ammo, the signatur
 
 LOADOUTS_CSS = r"""
 .s-page.lo-one,.s-page.lo-pick{height:100vh;min-height:44rem;box-sizing:border-box}.lo-name{font-size:1.55rem!important;height:2.2rem!important;width:26rem;max-width:40vw}
-.lo-m{gap:.9rem!important}.lo-m .it-pic{flex:0 0 clamp(9rem,26vh,20rem);min-height:0}.lo-s{columns:2;column-gap:2.2rem}.lo-s .s-sec{break-inside:avoid;margin-bottom:.9rem}.lo-t .s-m{margin-left:.4rem}
+.lo-m{gap:var(--gp,.9rem)!important}.lo-m .it-pic{flex:0 0 clamp(9rem,26vh,20rem);min-height:0}.lo-s{columns:2;column-gap:var(--gp,1.1rem)}.lo-s .s-sec{break-inside:avoid;margin-bottom:var(--gp,1.1rem)}.lo-t .s-m{margin-left:.4rem}
 .it-3 .s-bd:has(>.lo-q){display:flex;flex-direction:column;overflow:hidden}.lo-q{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1rem;align-items:center;padding-bottom:.2rem}.it-3 .s-sec.lo-l{flex:0 1 auto;min-height:7rem;max-height:32%}.lo-k{flex:1;overflow:auto;min-height:0;scrollbar-width:thin}.it-r .v.s-bad,.it-r small.s-bad{color:var(--bad)}.it-f .s-ok{color:var(--ok)}.it-f .s-bad{color:var(--bad)}
 .lo-p{overflow:auto;min-height:0;flex:1;scrollbar-width:thin}.lo-p .s-sec{margin-bottom:1.1rem}.lo-p .s-bd{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:0 2.2rem}.lo-p .it-r:first-child{border-top:1px solid var(--l2)}
 .lo-g{margin-bottom:1.4rem}.lo-x{table-layout:fixed}.lo-x th:first-child{width:36%}.lo-x td{overflow:hidden;text-overflow:ellipsis}.lo-w{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;height:100%;align-content:center}.lo-w .s-slot{height:2.9rem}.s-ship.s-sel{outline:1px solid var(--accent-hi)}
-@media(max-width:1500px){.lo-s{column-gap:1.4rem}}@media(max-width:1150px){.s-page.lo-one,.s-page.lo-pick{height:auto}.lo-s{columns:1}}
+@media(max-width:1150px){.s-page.lo-one,.s-page.lo-pick{height:auto}.lo-s{columns:1}}
 """
 
 LOADOUTS_MODEL_JS = r"""
 const LO_SHIP=[['gun','Guns'],['utility','Utility'],['rack','Missile Racks'],['missile','Missiles & Bombs'],['shield','Shields'],['power','Power Plants'],['cooler','Coolers'],['quantum','Quantum Drives'],['radar','Radars'],['life','Life Support']];
+// what the number at the right of a row is
+const LO_UNIT={gun:'Peak Damage, /s',rack:'Carries',missile:'Damage Each',shield:'HP',power:'Segments',cooler:'Coolant, /s',quantum:'Speed, Mm/s',radar:'Aim Assist, m',body:'Damage Reduction',arms:'Peak Damage, /s'};
 const LO_BODY=[['helmet','Helmet'],['core','Core'],['arms','Arms'],['legs','Legs'],['undersuit','Undersuit'],['backpack','Backpack']], LO_ARMS=[['p','Primary'],['s','Secondary'],['a','Sidearm']], LO_ATT=[['o','Optic'],['b','Barrel'],['u','Underbarrel']];
 // where the slot is, the mount's name for the gun in it. What kind it is stands above it
-const loLabel=id=>{ const S=id.split('/').map(p=>itPart(p).replace(/\bAttach$/,'').trim()).filter(p=>!/^(Class|Item ?port)/i.test(p)).map(p=>p.replace(/\b(Weapons?|Guns?|Missile ?racks?|Missile Launcher|Shield( Generator)?|Power ?plant|Power Plant|Coolers?|Radar|Quantum Drive|Life ?support|Life Support|Pylon)\b/gi,'').replace(/ +/g,' ').trim()).filter(Boolean); return S.join(', '); };
+const LO_WAY='front|rear|back|top|bottom|upper|lower|left|right|side|center', LO_SPLIT=new RegExp(`(${LO_WAY}|remote|manned|missile|shield|bomb|mounted|torpedo|tractor|quantum|generator)(?=${LO_WAY}|turret|cannon|mount|rack|launcher|generator|gun|bay|beam|drive|\\d)`,'gi');
+const loLabel=id=>{ const S=id.split('/').map(p=>itPart(p.replace(LO_SPLIT,'$1 ')).replace(/\bAttach$/,'').trim()).filter(p=>!/^(Class|Item ?port)/i.test(p)).map(p=>p.replace(/\b(Weapons?|Guns?|Missile ?racks?|Missile Launcher|Shield( Generator)?|Power ?plant|Power Plant|Coolers?|Radar|Quantum Drive|Life ?support|Life Support|Pylon|Torpedo rack|Tractor Beam|Generator)\b/gi,'').replace(/\bL\b/,'Left').replace(/\bR\b/,'Right').replace(/ +/g,' ').trim()).filter(Boolean); return S.join(', '); };
 // every slot of a loadout: {id, ids (missiles of a rack go together), kind, group, n, stock, cur, lo, hi, t, shut, bad}
 function loSlots(D,L){
   const I=L.items||{}, cur=(id,stock)=>I[id]?I[id].c:stock, out=[], add=s=>{ const x=s.cur&&D.spec(s.cur); s.bad=!!s.cur&&s.cur!==s.stock&&(!x||!loFits(s,x)); out.push(s); return s; };
@@ -128,7 +131,7 @@ function loPage(){
   const S=loSlots(D,L), sums=loSums(D,L), base=ship?new Map(loSums(D,{...L,items:{}}).flatMap(([t,R])=>R.map(r=>[t+r[0],r[1]]))):new Map(), changed=S.filter(s=>s.cur!==s.stock).length; let s=S.find(q=>q.id===LO.slot); if(!s){ s=S.find(q=>!q.shut)||null; LO.slot=s&&s.id; }
   const left=sums.map(([t,R])=>secBox(t,'',`<div class="it-f">${R.map(([k,v,u,low])=>`<span>${k}</span><b>${ship?loDelta(v,base.has(t+k)?base.get(t+k):0,low):''}${itNum(v)}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`)).join('')||'<div class="s-empty">Pick Your Gear</div>';
   const row=q=>{ const r=q.cur?loItem(q.cur):null, z=loSize(q), n=q.ids.length>1?`${q.ids.length}x `:''; return loRow(`data-los="${attrEsc(q.id)}"`,q.cur,r?n+loTitle(q.cur):q.shut?q.need||'Fixed':'Empty',[q.bad?(D.spec(q.cur)?'Does Not Fit':'Not in the Catalog'):'',esc(q.n),z,q.shut&&q.cur?'Fixed':''].filter(Boolean).join(', '),(r?loMain(r,q):''),{on:s===q,off:q.shut&&!q.cur,bad:q.bad}); };
-  const groups=(ship?LO_SHIP:[['body','Armor'],['arms','Weapons']]).map(([k,t])=>[t,S.filter(q=>q.group===k)]).filter(g=>g[1].length), show=ship?null:[s,...S].find(q=>q&&q.cur&&!q.bad), pic=ship?itPic(D.by[L.of],{now:1,s:1600}):show?itPic({...loItem(show.cur),c:show.cur},{now:1,s:480}):'';
+  const groups=(ship?LO_SHIP:[['body','Armor'],['arms','Weapons']]).map(([k,t])=>[t,S.filter(q=>q.group===k),LO_UNIT[k]]).filter(g=>g[1].length), show=ship?null:[s,...S].find(q=>q&&q.cur&&!q.bad), pic=ship?itPic(D.by[L.of],{now:1,s:1600}):show?itPic({...loItem(show.cur),c:show.cur},{now:1,s:480}):'';
   let right='';
   if(s){
     const alike=ship?loAlike(S,s):[], n=alike.reduce((a,q)=>a+1,0), cur=s.cur&&D.by[s.cur], title={armor:s.n,weapon:s.n,attachment:s.n.split(', ')[1]}[s.kind]||((LO_SHIP.find(k=>k[0]===s.kind)||[])[1]);
@@ -136,7 +139,7 @@ function loPage(){
     if(cur&&cur.n) right+=`<div style="flex:none"><button type="button" class="s-btn" data-lospec="${attrEsc(s.cur)}">Specs of ${esc(loTitle(s.cur))}</button></div>`;
     if(cur&&cur.sk.length&&!s.shut) right+=secBox('Other Look, Same Specs',fmt(cur.sk.length+1),[[cur.c,cur.n],...cur.sk].map(([c,m])=>loRow(`data-loput="${attrEsc(c)}"`,c,m,'','',{on:c===s.cur})).join(''),'','fill lo-l');
   }
-  $('#content').innerHTML=`<div class="s-page lo-one">${head(`${ship&&changed?'<button type="button" class="s-btn" data-lo="stock">Back to Stock</button>':''}<button type="button" class="s-btn" data-lo="copy">Duplicate</button>`)}<div class="it-3"><div data-keep="l">${left}</div><div class="lo-m"><div class="it-pic">${pic}</div><div class="lo-p" data-keep="m"><div class="lo-s">${groups.map(([t,Q])=>`<section class="s-sec"><div class="s-hd"><h2>${t}</h2><span></span></div><div>${Q.map(row).join('')}</div></section>`).join('')}</div></div></div><div>${right}</div></div></div>`;
+  $('#content').innerHTML=`<div class="s-page lo-one">${head(`${ship&&changed?'<button type="button" class="s-btn" data-lo="stock">Back to Stock</button>':''}<button type="button" class="s-btn" data-lo="copy">Duplicate</button>`)}<div class="it-3"><div data-keep="l">${left}</div><div class="lo-m"><div class="it-pic">${pic}</div><div class="lo-p" data-keep="m"><div class="lo-s">${groups.map(([t,Q,u])=>secBox(t,u||'',Q.map(row).join(''))).join('')}</div></div></div><div>${right}</div></div></div>`;
   $('#loName').onchange=e=>{ LO.cur={...LO.cur,name:e.target.value.trim()||'Loadout'}; loSave(); }; $('#loName').onkeydown=e=>{ if(e.key==='Enter') e.target.blur(); };
   if($('#loQ')){ $('#loQ').oninput=e=>{ LO.q=e.target.value; loRows(s); }; loRows(s); }
 }
