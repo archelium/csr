@@ -53,7 +53,7 @@ Checked with 14 game logs from December 24 to 27, 2026. Everything takes the 1 s
 | Rounds in the magazine | nowhere | | not shown |
 
 **Magazines:** a reload takes one off the belt in the same second. An empty one is dropped and gone, a half empty one goes back to its slot and still
-counts. In a fight with 7 magazines the count stayed at 7 for hours that way. So CSR also counts how many were in a gun before: "6 MAGS, 2 USED".
+counts. In one long session the count stayed near 7 for hours, from swapping and from picked up ones. So CSR also counts how many were in a gun before: "6 MAGS, 2 USED".
 Used ones may hold any number of rounds, also after repacking. After a restart of the game CSR no longer knows which were used.
 Only magazines for the gun in hand count. That worked for all 6 guns in the logs. Magazines in the backpack don't count.
 
