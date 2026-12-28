@@ -29,6 +29,12 @@ PAGES_CSS = r"""
 .s-trk{display:grid;grid-template-columns:6.9rem minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.6rem .8rem .6rem .6rem;white-space:nowrap;border:0;text-align:left;font:inherit;color:inherit}
 button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-slot{height:4.5rem}.s-trk b{font-size:1.1rem;display:block}.s-trk>div{min-width:0}.s-trk .s-coin{width:3rem}
 .s-mis{flex:1 1 auto;min-height:14.6rem}
+.s-misg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;flex:1 1 14.6rem;min-height:14.6rem}.s-misg>*{min-height:0;min-width:0}.s-gat .s-bd{min-height:0;display:flex;flex-direction:column}.s-gatl{overflow:hidden auto;flex:1;min-height:0;margin:-.3rem -.6rem;padding:0 .6rem}
+.s-gr{grid-template-columns:1.25rem minmax(0,1fr) auto;gap:.75rem;min-height:2.6rem;width:100%;box-sizing:border-box;padding:.15rem .2rem}.s-gn{min-width:0;text-align:left}.s-gn b{display:block}.s-gn small{display:block;color:var(--lb);font-size:.82rem}.s-got b{color:var(--lb)}
+.s-gbox{width:1.2rem;height:1.2rem;border-radius:.22rem;background:var(--wellbg);box-shadow:var(--well);display:inline-flex;align-items:center;justify-content:center;flex:none}.s-gbox svg{width:.8rem;height:.8rem;fill:none;stroke:var(--ok);stroke-width:2}
+.s-rcp{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.5rem,1fr));gap:.6rem}.s-rcp>*{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.65rem;align-items:center;padding:.4rem .75rem;border-radius:.35rem;background:var(--wellbg);box-shadow:var(--well);min-width:0}.s-rcp>button{grid-template-columns:1.2rem minmax(0,1fr) auto;cursor:pointer}.s-rcp>button:hover b{color:var(--tx)}.s-rcp>button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.s-rcp .s-gbox{background:var(--panel)}
+@media(max-width:900px){.s-misg{grid-template-columns:minmax(0,1fr);flex:none}.s-gatl{max-height:26rem}}
 .s-route{display:grid;grid-template-columns:10.2rem minmax(0,1fr);gap:1.5rem;flex:1;align-items:center}
 .s-stops{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:.8rem}.s-stops>div{position:relative;padding:2.4rem .5rem 0 0;min-width:0}.s-stops em{position:absolute;left:0;top:.55rem}
 .s-stops .ln{position:absolute;left:1.9rem;right:.3rem;top:1.28rem;height:.26rem;background:linear-gradient(var(--g1),var(--g3));box-shadow:0 0 0 1px var(--cut)}.s-stops .ln.a{background:linear-gradient(#ffd595,#e09a2c)}
@@ -273,12 +279,44 @@ function sceneSvg(txt,top,lead){
     `${num}<ellipse cx="620" cy="548" rx="560" ry="44" fill="url(#ndk)"/>${ell(620,552,300,22)}${mid}${top[1]?small(top[1],30):''}${top[2]?small(top[2],1024):''}</svg>`;
 }
 
+// ==== materials: what a blueprint needs, what is left to gather for the tracked ones. The same rules as sc_recipes.py ====
+const RCP=()=>(DATA.bp_catalog||{}).recipes||null, recipeOf=r=>RCP()&&r[8]>=0?RCP().r[r[8]]:null, ticksOf=()=>((PREFS&&PREFS.gathered)||{})[currentAccount]||{};
+const amtText=(v,piece)=>piece?fmt(v):`${v>=.1||Math.abs(v*100-Math.round(v*100))<1e-6?v.toFixed(2):String(+v.toFixed(4))} SCU`;
+const craftText=s=>s<60?`${s} s`:s<3600?`${Math.round(s/60)} min`:`${Math.floor(s/3600)} h ${Math.round(s%3600/60)} min`;
+function gatherOf(){
+  const T={}, R=RCP(); if(!R) return []; [...new Set(bpPins())].map(bpRow).filter(Boolean).forEach(r=>{ const c=recipeOf(r); if(c) c[1].forEach(([m,v,,q])=>{ const [n,piece]=R.m[m], t=T[n]=T[n]||{n,piece,v:0,q:0,f:[]}; t.v=+(t.v+v).toFixed(4); t.q=Math.max(t.q,q); if(!t.f.includes(r)) t.f.push(r); }); });
+  const on=ticksOf(); return Object.values(T).map(t=>({...t,on:(on[t.n]||0)>=t.v-1e-6})).sort((a,b)=>a.piece-b.piece||b.v-a.v||(a.n<b.n?-1:1));
+}
+let gatErr='';
+const gatBox=on=>`<span class="s-gbox">${on?'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6.5l3 3 6-7"/></svg>':''}</span>`;
+// the small line under the name says what it is for
+function gatherBox(){
+  const L=gatherOf(); return `<section class="s-sec s-gat" id="gatSec"><div class="s-hd"><h2>To Gather</h2><span>${gatErr?`<b class="s-err" role="alert">${esc(gatErr)}</b>`:`${L.filter(t=>t.on).length} of ${L.length}`}</span></div><div class="s-bd"><div class="s-gatl">${L.map(t=>`<button type="button" class="s-row s-gr ${t.on?'s-got':''}" data-gat="${attrEsc(t.n)}" aria-pressed="${t.on}">${gatBox(t.on)}<span class="s-gn"><b class="s-cutoff">${esc(t.n)}</b><small class="s-cutoff">${esc((t.f.length>1?`${t.f.length} Blueprints`:t.f[0][1])+(t.q?`, Quality ${t.q} or Higher`:''))}</small></span><b class="s-n">${amtText(t.v,t.piece)}</b></button>`).join('')}</div></div></section>`;
+}
+function recipeBox(r){
+  const c=recipeOf(r); if(!c) return ''; const R=RCP(), pin=bpPins().includes(r[0]), on=pin?Object.fromEntries(gatherOf().map(t=>[t.n,t.on])):{};
+  return `<section class="s-sec" id="rcpSec" style="flex:none"><div class="s-hd"><h2>Recipe</h2><span>Craft Time ${craftText(c[0])}</span></div><div class="s-bd"><div class="s-rcp">${c[1].map(([m,v,part,q])=>{ const [n,piece]=R.m[m], t=[part,q?`Quality ${q}+`:''].filter(Boolean).join(', '), body=`<span class="s-gn"><b class="s-cutoff" title="${attrEsc(n)}">${esc(n)}</b><small class="s-cutoff">${esc(t)||'&nbsp;'}</small></span><b class="s-n">${amtText(v,piece)}</b>`; return pin?`<button type="button" class="${on[n]?'s-got':''}" data-gat="${attrEsc(n)}" aria-pressed="${!!on[n]}">${gatBox(on[n])}${body}</button>`:`<div>${body}</div>`; }).join('')}</div></div></section>`;
+}
+function gatherDraw(){
+  const y=$('.s-gatl'), top=y?y.scrollTop:0, a=document.activeElement, was=a&&a.dataset?a.dataset.gat:null; let e=$('#gatSec'); if(e){ e.outerHTML=gatherBox(); if($('.s-gatl')) $('.s-gatl').scrollTop=top; }
+  e=$('#rcpSec'); const r=e&&bpRow(BP.key); if(r) e.outerHTML=recipeBox(r); if(was){ const b=$(`[data-gat="${CSS.escape(was)}"]`); if(b) b.focus({preventScroll:true}); }
+}
+const gatTake=d=>{ if(JSON.stringify(d)===JSON.stringify(ticksOf())) return; (PREFS.gathered=PREFS.gathered||{})[currentAccount]=d; gatherDraw(); };
+let gatBusy=0;
+function gatherTick(n){
+  const t=gatherOf().find(x=>x.n===n), acc=currentAccount; if(!t||!PREFS) return; const was={...ticksOf()}, next={...was}; if(t.on) delete next[n]; else next[n]=t.v; gatErr=''; gatTake(next); gatBusy++;
+  fetch('/api/gathered',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:acc,n,on:!t.on})}).then(r=>r.json()).catch(()=>({ok:false,error:'CSR is not running.'})).then(d=>{ gatBusy--; if(acc!==currentAccount) return; if(!d.ok){ gatErr=d.error||'Not saved.'; gatTake(was); gatherDraw(); } else if(!gatBusy) gatTake(d.gathered); });
+}
+// ticks from Kestrel
+function gatherLoad(){ if(!PREFS||document.hidden||gatBusy||!$('#gatSec')) return; fetch('/api/gathered',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(d&&!gatBusy&&$('#gatSec')) gatTake(d[currentAccount]||{}); }).catch(()=>{}); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-gat]'); if(b) gatherTick(b.dataset.gat); });
+
 // ==== what's next ====
 let MISN=null, misAt=0;                   // the accepted missions, asked for while the page is open
 function secNext(){
   if(!DATA.missions||!DATA.bp_catalog){ $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next')}${NO_DATA}</div>`; return; }
   const all=bpTodo(), todo=all.filter(x=>x[1]&&!isOff(x[1][0])), lead=todo[0], open=all.length>1?[]:bpOpenNow(3);
-  let hero;
+  const gat=gatherOf().length>0; let hero;
   if(lead){ const [r,p]=lead, m=mrow(p[0]), g=gainOf(p[0],m[MR.FAC]), who=m[MR.FAC]||g[2]||'', f4=[['Standing',esc(gateText(p[0]))||'None Needed'],['Rep',g[0]?`+${upTo(g[0],g[1])}${g[2]!==who?', '+esc(g[2]):''}`:'None'],['Gives',`${bpGives(p[4])} per Run`]];
     hero=`<div class="s-plate s-hero">${bpPicOf(r,{now:1})}<div style="display:flex;flex-direction:column;padding:.35rem .4rem .3rem 0;min-width:0"><div style="display:flex;justify-content:space-between"><span class="s-m">Next Blueprint</span><button type="button" class="s-btn p" data-bp="${attrEsc(r[0])}">Show Path</button></div><div class="nm s-cutoff" style="${r[1].length>30?'font-size:2.1rem':''}">${esc(r[1])}</div>`+
       `<div class="s-cutoff" style="font-size:1.1rem;margin-top:.45rem"><b class="${p[1]?'':'s-ok'}">${p[1]?`${fmt(p[1])} Rep to Go`:'Open Now'}</b> &nbsp;${esc(m[MR.TITLE])}</div><div class="s-f4">`+
@@ -293,7 +331,7 @@ function secNext(){
   const need=near.map(([f,q,st])=>{ const r=repOf(f), gap=Math.max(0,q-r.have), c=r.runs[0]; return `<button type="button" class="s-row s-need" data-fac="${attrEsc(f)}">${coinHtml(f,undefined)}<b class="s-cutoff">${esc(f)}</b>${scaleBar(r.have,q,r.source==='entry'?'':'est','height:.85rem')}<span class="s-m s-cutoff">${esc(st)}</span><b class="s-r" style="font-size:1.15rem">${fmt(gap)}</b><span class="s-cutoff">${c?esc(mrow(c[0])[MR.TITLE]):'<span class="s-m">No Open Contract</span>'}</span><span class="s-r">${c?`+${upTo(c[1],c[2])}, ${plural(Math.ceil(gap/c[1]),'Run')}`:''}</span></button>`; }).join('');
   $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next',listNote())}${hero}`+
     (cards.length?`<div><div style="display:flex;justify-content:space-between;margin:-.1rem 0 .4rem"><h2>${open.length?'Open to You Now':'Tracked'}</h2><span class="s-m" style="font-size:.84rem">${open.length?'':`${fmt(bpPins().length)} of ${fmt(bpTotal())}`}</span></div><div class="s-cards">${cards.join('')}</div></div>`:'')+
-    `<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>`+
+    (gat?`<div class="s-misg">`:'')+`<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>`+(gat?gatherBox()+'</div>':'')+
     secBox(waits.length?'Rep Still Needed':'Closest to the Next Standing',need?'Rep to Go, Runs':'',need||'<div class="s-empty" style="min-height:6rem">Each faction appears with its first contract</div>')+'</div>';
   misDraw(); misLoad();
 }
@@ -301,7 +339,7 @@ function misLoad(){
   if(PIC_OFF||document.hidden||Date.now()-misAt<4000) return; misAt=Date.now();
   fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next') misDraw(); }).catch(()=>{});
 }
-setInterval(()=>{ if(section==='next') misLoad(); },5000);
+setInterval(()=>{ if(section==='next'){ misLoad(); gatherLoad(); } },5000);
 function misDraw(){
   const box=$('#misBox'), d=MISN; if(!box) return;
   $('#misN').textContent=d&&d.n?`${fmt(d.n)} Accepted${d.placed?`, ${fmt(d.placed)} With a Place`:''}`:'';
@@ -419,9 +457,9 @@ function bpDetail(){
   const p=planOf().path[r[0]], maker=((DATA.bp_catalog.meta||{})[r[0]]||[])[2], own=bpHas(r), rows=(r[7]||[]).filter(x=>typeof x[0]==='number'&&x[1]>0).map(x=>x[0]), sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))], z=bpSize(r), d=bpDay(r);
   const type=bpGroup(r[3])[0]==='armour'?(r[4]||r[3]).split(' \u00b7 ').reverse().join(', '):bpType(r)||r[3];
   const f4=[['Type',esc(capWords(type))],...(z!=null?[['Size',z]]:[]),...(sys.length?[['System',sys.length>2?'All Three':sys.map(esc).join(', ')]]:[]),['Contracts',fmt(rows.length)],['Status',own?`Owned${d?', '+dayShort(d):bpProven(r)?'':', Marked'}`:r[5]?'From the Start':'Missing']];
-  let h=`<div class="s-plate s-id"><div style="display:flex;flex-direction:column;min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:1rem"><div class="nm" title="${attrEsc(r[1])}" style="${r[1].length>26?'font-size:1.7rem':''}">${esc(r[1])}</div><span class="s-own">${own&&!bpPins().includes(r[0])?'':trackBtn(r[0])}${PREFS&&!r[5]&&!bpProven(r)?`<button type="button" class="s-btn s" data-have="${attrEsc(r[0])}" aria-pressed="${own}">${own?'Marked':'I Have It'}</button>`:''}</span></div><div class="s-m">${esc(maker||'\u00a0')}</div>`+
+  let h=`<div class="s-plate s-id"><div style="display:flex;flex-direction:column;min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:1rem"><div class="nm" title="${attrEsc(r[1])}" style="${r[1].length>26?'font-size:1.7rem':''}">${esc(r[1])}</div><span class="s-own">${trackBtn(r[0])}${PREFS&&!r[5]&&!bpProven(r)?`<button type="button" class="s-btn s" data-have="${attrEsc(r[0])}" aria-pressed="${own}">${own?'Marked':'I Have It'}</button>`:''}</span></div><div class="s-m">${esc(maker||'\u00a0')}</div>`+
     `<div class="s-f4" style="margin-bottom:.3rem">${f4.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>${bpPicOf(r,{now:1})}</div>`;
-  if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract Gives This'}</div></div>`);
+  if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract Gives This'}</div></div>`)+recipeBox(r);
   const m=mrow(p[0]), f=p[2]&&ladder(p[2]).length?p[2]:null;
   let rep='';                             // under the contracts: what gives the blueprint comes first
   if(f){ const R=repOf(f), pv=R.source==='proven'&&R.proven, L=R.from.slice(0,pv?2:3), line=(a,b,c,d2)=>`<tr><td class="s-cutoff" title="${attrEsc(a)}">${esc(a)}</td><td class="s-r s-n">${b}</td><td class="s-r s-n">${c}</td><td class="s-r s-n">${d2}</td></tr>`;
@@ -433,7 +471,7 @@ function bpDetail(){
   // one step for each standing still missing, then the contract itself
   const ups=p[1]?gatesOf(p[0]).filter(x=>x[3]&&repOf(x[0]).runs.length).map(x=>[repOf(x[0]).runs[0],x]):[], g=gainOf(p[0],f);
   h+=secBox('Path','',ups.map(([u,x],i)=>step(i+1,i?'':'a',mrow(u[0])[MR.TITLE],info(u[0],u[4],u[1],u[2]),plural(Math.ceil(x[3]/u[1]),'Run'),`Until ${esc(x[1])}${ups.length>1?', '+esc(facShort(x[0])):''}`)).join('')+step(ups.length+1,ups.length?'':'a',m[MR.TITLE],info(p[0],m[MR.SYS]||[],...g),own?'Yours Already':bpGives(p[4]),`${own?'':'per Run, '}Pool of ${fmt(p[5])}`),'flex:none');
-  return h+bpContracts(rows)+rep;
+  return h+bpContracts(rows)+recipeBox(r)+rep;
 }
 function bpContracts(rows){
   const seen={}, L=[], sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))];

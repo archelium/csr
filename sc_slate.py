@@ -517,6 +517,8 @@ main{overflow-x:hidden}
 #app:not(.portrait):not(.phone) #page-msn>#msnList{grid-column:1;grid-row:1}
 #app:not(.portrait):not(.phone) #page-msn>#msnHist{grid-column:1;grid-row:2;align-self:start}
 #app:not(.portrait):not(.phone) #page-msn>#msnPinned{grid-column:2;grid-row:1/3;align-self:start}
+#app:not(.portrait):not(.phone) #page-msn.gat>#msnPinned{grid-row:1}#app:not(.portrait):not(.phone) #page-msn>#msnGather{grid-column:2;grid-row:2;min-height:0;display:flex;flex-direction:column}#msnGather[hidden]{display:none!important}
+.gatl{overflow-y:auto;scrollbar-width:none;min-height:0;flex:1}.gatr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;min-height:46px;padding:3px 0;text-align:left;border-top:1px solid #ffffff0f;color:var(--hi);font-size:15px;touch-action:manipulation}.gatr:first-child{border-top:0}.gatr i{width:22px;height:22px;border-radius:4px;background:#07090b;box-shadow:inset 0 0 0 1.5px #5a646f;display:flex;align-items:center;justify-content:center}.gatr svg{width:14px;fill:none;stroke:var(--g);stroke-width:2}.gatr span{min-width:0}.gatr b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}.gatr span b{display:block}.gatr small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gatr.on b{color:var(--mute)}
 /* FEED landscape: answer in game | full notification list */
 #app:not(.portrait):not(.phone) #page-feed.on{display:grid;grid-template-columns:minmax(300px,.8fr) minmax(0,1.6fr);gap:10px}
 #app:not(.portrait):not(.phone) #page-feed>.panel:first-child{grid-column:1;align-self:start;max-height:100%;overflow:auto}
@@ -882,6 +884,7 @@ SLATE_BODY = r"""
 
   <section class="page" id="page-msn">
    <div class="panel cut" id="msnPinned"></div>
+   <div class="panel cut list" id="msnGather" hidden></div>
    <div class="panel cut list" id="msnList"></div>
    <div class="panel cut list" id="msnHist"></div>
   </section>
@@ -1925,7 +1928,14 @@ function progHtml(m){if(m.live&&!m.drops&&m.type!=='bounty'&&m.type!=='combat')r
  if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>GROUND KILLS SINCE ACCEPTED</span></div></div>`;
  return ''}
 function chips(m){const T=MTYPE[m.type];return `<span class="mtype">${ic(T[1],'ic sm')}${T[0]}</span>${m.diff?`<span class="mchip">${m.diff}</span>`:''}${m.rank?`<span class="mchip">${esc(m.rank)}</span>`:''}${m.rep?`<span class="mchip rep">+${m.rep} rep</span>`:''}${m.bp?'<span class="mchip bp">BLUEPRINT</span>':''}`}
-function msnRender(){
+/* what the tracked blueprints need, ticked off here or in CSR. A tick shows at once, the PC's answer comes with the next poll */
+const GAT={k:'',own:{}};
+function gatherRender(){const p=$('#msnGather'),L=MODEL.gather||[],now=Date.now();if(!p)return;for(const n in GAT.own)if(now-GAT.own[n][1]>3000)delete GAT.own[n];
+ const M=L.map(g=>[g[0],g[1],GAT.own[g[0]]?GAT.own[g[0]][0]:g[2],g[3]]),k=JSON.stringify(M);p.hidden=!M.length;$('#page-msn').classList.toggle('gat',!!M.length);if(k===GAT.k)return;GAT.k=k;const y=p.querySelector('.gatl'),t=y?y.scrollTop:0;
+ p.innerHTML=`<div class="ph">TO GATHER<span class="r">${M.filter(g=>g[2]).length} of ${M.length}</span></div><div class="gatl">${M.map(g=>`<button class="gatr ${g[2]?'on':''}" data-gat="${esc(g[0])}" aria-pressed="${!!g[2]}"><i>${g[2]?'<svg viewBox="0 0 12 12"><path d="M1.5 6.5l3 3 6-7"/></svg>':''}</i><span><b>${esc(g[0])}</b><small>${esc(g[3])}</small></span><b>${g[1]}</b></button>`).join('')}</div>`;const z=p.querySelector('.gatl');if(z)z.scrollTop=t}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gat]');if(!b)return;const n=b.dataset.gat,on=!b.classList.contains('on');GAT.own[n]=[on,Date.now()];gatherRender();
+ fetch(api('/api/telemetry/gather'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({n,on})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok){delete GAT.own[n];gatherRender();toast('i-bell','tip','NOT SAVED',true)}})});
+function msnRender(){gatherRender();
  const m=PM();
  if(!m){  const pp=$('#msnPinned');if(pp)pp.innerHTML='<div class="ph">PINNED</div><div class="unit">NO ACTIVE CONTRACTS</div>';
   const ml=$('#msnList');if(ml)ml.innerHTML='<div class="ph">ACTIVE CONTRACTS · 0</div><div class="row unit">NO ACTIVE CONTRACTS</div>';
@@ -2125,7 +2135,7 @@ function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;i
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);if(SPOTS.list)u.searchParams.set('sp',SPOTS.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};if(p)MODEL.gather=p.gather||null;MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */

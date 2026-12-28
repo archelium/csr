@@ -70,6 +70,7 @@ import sc_livelog
 import sc_live_files
 import sc_off
 import sc_owned
+import sc_recipes
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -957,7 +958,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -966,7 +967,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
                                    else _PIPS.do(body) if parts.path.endswith("/pips")
-                                   else spots_press(body) if parts.path.endswith("/spots") else slate_action(body)))
+                                   else spots_press(body) if parts.path.endswith("/spots")
+                                   else gather_press(body) if parts.path.endswith("/gather") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1325,6 +1327,12 @@ def spots_press(body=None):
     return _KEEPER.press() if _KEEPER else {"ok": False, "status": "NO_SERVER"}
 
 
+def gather_press(body):
+    """A tick from Kestrel, for the account the game's log names."""
+    log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+    return save_gathered(log.get("me"), body)
+
+
 def spots_page(channel, account, body=None):
     """/api/spots: an account's deaths and spots, after a change when there is a body."""
     if not isinstance(account, str) or not account or not isinstance(channel, str):
@@ -1423,6 +1431,10 @@ def live_payload(live, sv=None, sp=None):
         data["spots"] = spots_live(data["log"], sp)
     except Exception:
         data["spots"] = None
+    try:
+        data["gather"] = gather_live(data["log"])
+    except Exception:
+        data["gather"] = None
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -1713,7 +1725,8 @@ def _json_safe(o):
 # account), your main account (per channel) and the blueprints you marked as owned (sc_owned). Kept apart from csr_config.json, which
 # a folder change rewrites whole.
 PREFS_NAME = "csr_prefs.json"
-PREF_KEYS = ("pins", "main", "owned")
+PREF_KEYS = ("pins", "main", "owned", "gathered")
+_RECIPES = sc_recipes.Recipes(lambda: sc_recipes.default_path(resource_dir()))
 _PREFS_LOCK = threading.RLock()
 
 
@@ -1730,7 +1743,50 @@ def load_prefs():
     d = d if isinstance(d, dict) else {}
     out = {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
     out["owned"] = sc_owned.clean(out["owned"])
+    out["gathered"] = sc_recipes.clean(out["gathered"])
     return out
+
+
+def gather_list(account, prefs=None):
+    """What an account's tracked blueprints still need, see sc_recipes."""
+    prefs = load_prefs() if prefs is None else prefs
+    pins = prefs["pins"].get(account)
+    return _RECIPES.gather([k for k in pins if isinstance(k, str)] if isinstance(pins, list) else [], prefs["gathered"].get(account))
+
+
+def save_gathered(account, body):
+    """Tick a material off or on again. body: {"n": material, "on"}. {"ok", "gathered": the account's ticks} or {"ok": False, "error"}."""
+    name, on = (body.get("n"), body.get("on")) if isinstance(body, dict) else (None, None)
+    if not isinstance(account, str) or not account or not isinstance(name, str) or not isinstance(on, bool):
+        return {"ok": False, "error": "Bad request."}
+    with _PREFS_LOCK:
+        prefs = load_prefs()
+        got = sc_recipes.tick(prefs["gathered"], account, gather_list(account, prefs), name, on)
+        if got is None:
+            return {"ok": False, "error": "The list changed. Reload the page."}
+        prefs["gathered"] = got
+        if not save_prefs(prefs):
+            return {"ok": False, "error": "Not saved."}
+    return {"ok": True, "gathered": got.get(account) or {}}
+
+
+_GATHER = {"at": None, "list": None}
+
+
+def gather_live(log):
+    """The list for Kestrel: [[material, amount, ticked, for what]]. Read again when the preferences change."""
+    me = (log or {}).get("me")
+    if not me:
+        return None
+    try:
+        at = (me, os.stat(prefs_path()).st_mtime_ns)
+    except OSError:
+        return []
+    if _GATHER["at"] != at:
+        names = {r["k"]: r["n"] for r in BPS.rows} if BPS.ok else {}
+        _GATHER.update(at=at, list=[[g["n"], sc_recipes.amount(g["v"], g["piece"]), g["on"],
+                                     names.get(g["f"][0], "") if len(g["f"]) == 1 else f"{len(g['f'])} blueprints"] for g in gather_list(me)])
+    return _GATHER["list"]
 
 
 def save_prefs(prefs):
@@ -1765,6 +1821,7 @@ def merge_prefs(base, incoming):
         if isinstance(acct, str) and acct and not out["main"].get(ch):
             out["main"][ch] = acct
     out["owned"] = sc_owned.merge(out["owned"], (incoming or {}).get("owned"))
+    out["gathered"] = sc_recipes.merge(out["gathered"], (incoming or {}).get("gathered"))
     return out
 
 
@@ -4212,7 +4269,7 @@ def _bp_catalog_payload():
         for dbg, chance, title in (r.get("u") or []):
             i = idx.get((dbg or "").lower())
             un.append([i if i is not None else title, chance])
-        rows.append([r["k"], _bp_shown(r["n"]), r["c"], cat, kind, 1 if r["d"] else 0, r["m"], un])
+        rows.append([r["k"], _bp_shown(r["n"]), r["c"], cat, kind, 1 if r["d"] else 0, r["m"], un, _RECIPES.number(r["k"])])
     # per blueprint, from the item catalogue: [class, grade, maker]
     meta = {}
     if ITEMS.ok:
@@ -4223,7 +4280,7 @@ def _bp_catalog_payload():
             elif ITEMS.maker(c):                 # 5.0 items the wiki lacks: the game names the maker
                 meta[r[0]] = ["", "", ITEMS.maker(c)]
     return {"version": BPS.version, "n": len(rows), "rows": rows,
-            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta}
+            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "recipes": _RECIPES.payload()}
 
 
 def _pretty_shop(name, cats=None):
@@ -10090,10 +10147,9 @@ $('#dmFile').onchange=e=>{
       headers:{'Content-Type':'application/zip'},body:f}).then(r=>r.json()).then(res=>{
         if(!res.ok) throw new Error(res.error||'bad file'); })), Promise.resolve());
   Promise.all(jsons.map(f=>f.text())).then(texts=>{
-    let sessions=[], telemetry=[], spots=[], bad=0, prefs={pins:{}, main:{}};
+    let sessions=[], telemetry=[], spots=[], bad=0, prefs=[];
     texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); if(d.spots) spots.push(d.spots); } else bad++;
-      const q=d&&d.prefs; if(q){ Object.entries(q.pins||{}).forEach(([a,ks])=>{ prefs.pins[a]=[...new Set((prefs.pins[a]||[]).concat(ks||[]))]; });
-        Object.entries(q.main||{}).forEach(([c,a])=>{ if(!prefs.main[c]) prefs.main[c]=a; }); } }catch(_){ bad++; } });
+      if(d&&d.prefs) prefs.push(d.prefs); }catch(_){ bad++; } });
     if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }
@@ -10855,6 +10911,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except Exception as e:
                     cwarn(f"mission plan: {e!r}")
                     self._send(500, "{}")
+            elif p == "/api/gathered":
+                self._send(200, json.dumps(load_prefs()["gathered"]))
             elif p == "/api/spots":
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 try:
@@ -11028,6 +11086,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/gathered":             # a material ticked off
+                try:
+                    b = json.loads(self._body() or "{}")
+                    res = save_gathered(b.get("account"), b) if isinstance(b, dict) else {"ok": False, "error": "Bad request."}
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/plan":                 # a place, a stop or the order set by hand
                 try:
                     res = sc_csr_placedata.act(sys.modules[__name__], json.loads(self._body() or "{}"), csr_plan)
@@ -11062,9 +11127,11 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(200, json.dumps({"ok": False, "error": str(e)}))
                     return
                 try:                               # the backup's pins and main accounts
-                    inc = json.loads(body).get("prefs")
-                    if isinstance(inc, dict):
-                        save_prefs(merge_prefs(load_prefs(), inc))
+                    inc = json.loads(body).get("prefs") or []          # one of each file
+                    for d in [inc] if isinstance(inc, dict) else inc:
+                        if isinstance(d, dict):
+                            with _PREFS_LOCK:
+                                save_prefs(merge_prefs(load_prefs(), d))
                     got = json.loads(body).get("spots") or []          # one of each file
                     for d in [got] if isinstance(got, dict) else got:
                         _SPOT_STORE.take(d)
@@ -11266,6 +11333,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/gather":
+                self._send(200, json.dumps(gather_press(_read_action_body(self))))
             elif p == "/api/telemetry/spots":
                 self._send(200, json.dumps(spots_press(_read_action_body(self))))
             elif p == "/api/telemetry/pips":

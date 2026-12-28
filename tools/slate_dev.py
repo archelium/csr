@@ -204,6 +204,15 @@ def main():
         spots = sc_myspots.Keeper(store2, lambda: live(), lambda: dict(step.state(moment()), me=me), lambda: read, lambda h: me,
                                   name=lambda body, xyz: sc_myspots.near_name(sc_stats.sc_csr_data.catalog(), body, xyz), now=moment)
 
+    gather = {"list": None}
+    if a.spots:         # your tracked blueprints out of the same folder's csr_prefs.json
+        with open(os.path.join(a.spots, "csr_prefs.json"), encoding="utf-8") as fh:
+            pins = (json.load(fh).get("pins") or {}).get(me) or []
+        with open(os.path.join(HERE, "sc_blueprints.json"), encoding="utf-8") as fh:
+            names = {r["k"]: r["n"] for r in json.load(fh)["rows"]}
+        gather["list"] = [[g["n"], sc_stats.sc_recipes.amount(g["v"], g["piece"]), False, names.get(g["f"][0], "") if len(g["f"]) == 1 else f"{len(g['f'])} blueprints"]
+                          for g in sc_stats._RECIPES.gather(pins)]
+
     held = {"name": a.frame}
     afk = {"on": False, "away": 0, "after": 300, "n": 0, "err": "", "ago": None}
 
@@ -263,6 +272,7 @@ def main():
                             data[k] = {**data[k], **v} if isinstance(v, dict) and isinstance(data.get(k), dict) else v
                 if "off" not in data:
                     data["off"] = keeper.step(data, data["log"])
+                data["gather"] = gather["list"]
                 if spots:
                     data["spots"] = dict(book.for_kestrel(me, [], urllib.parse.parse_qs(p.query).get("sp", [None])[0]), **spots.status())
                 data = sc_stats._json_safe(data)
@@ -311,6 +321,14 @@ def main():
                 n = int(self.headers.get("Content-Length") or 0)
                 print("sound", self.rfile.read(min(n, 1024)), flush=True)
                 self._send(200, '{"ok": true, "status": "OK"}')
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/gather":
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 1024)) or b"{}")
+                for g in gather["list"] or []:
+                    if g[0] == body.get("n"):
+                        g[2] = bool(body.get("on"))
+                self._send(200, '{"ok": true}')
                 return
             if urllib.parse.urlsplit(self.path).path == "/api/telemetry/spots" and spots:
                 n = int(self.headers.get("Content-Length") or 0)

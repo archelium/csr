@@ -162,10 +162,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
   places come first. A place's own services are on its card.
 - **FUEL, MEDICAL, REFINERY and TRADE** keys on Kestrel while you fly: the nearest places with jump time and fuel. When a tank runs low,
   FUEL turns amber and its list opens by itself.
+- **Recipe** on every blueprint: materials, amounts, parts and craft time, from the game files.
+- **To Gather** on What's Next and on Kestrel's MSN page: everything your tracked blueprints need, added up. Tick off what you have on either
+  one. A tick opens again when you track something that needs more of it.
 
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
+- **Blueprints you own can be tracked too,** for their materials.
 - **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
 
 ### Fixed
