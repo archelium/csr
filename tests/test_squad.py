@@ -117,15 +117,6 @@ class MessageTests(unittest.TestCase):
             s = sq.unpack(json.dumps(dict(q, f=dict(q["f"], **{k: bad}))))["status"]
             self.assertEqual((s[key], s["o2"]), (out, 98), k)
 
-    def test_spare_magazines_fit_the_gun_in_hand(self):
-        mags = {"none_rifle_multi_01_mag": [4, 1], "asad_rifle_energy_01_mag": [3, 0], "crlf_medgun_vial_01": [1, 0]}
-        self.assertEqual(sq.spare_mags(mags, "none_rifle_multi_01_collector01"), [4, 1])
-        self.assertEqual(sq.spare_mags(mags, "asad_rifle_energy_01"), [3, 0])
-        self.assertEqual(sq.spare_mags(mags, "crlf_medgun_01_msn_rwd02"), [1, 0])
-        self.assertEqual(sq.spare_mags(mags, "klwe_pistol_energy_01"), [0, 0])
-        for no in ("grin_multitool_01_black01", "Drink_bottle_cruz_01_lux_a", "ksar_gren_frag_01", None):
-            self.assertIsNone(sq.spare_mags(mags, no))
-
     def test_odd_messages(self):
         good = json.loads(sq.pack(1, ME))
         for change in ({"v": 2}, {"q": 0}, {"q": "1"}, {"q": 2 ** 60}):

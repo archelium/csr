@@ -232,6 +232,29 @@ def attacker(name):
     return next((n for p, n in _ATTACKERS if p.search(name or "")), name)
 
 
+GUN_RE = re.compile(r"_(rifle|smg|pistol|sniper|lmg|shotgun|glauncher|railgun)(_|$)")
+GUN_PORTS = ("wep_stocked_3", "wep_stocked_2", "wep_sidearm")      # primary, secondary, sidearm
+
+
+def gun_base(cls):
+    """What a gun's class starts with, out of its magazine's: asad_rifle_energy_01_mag belongs to asad_rifle_energy_01_tint02."""
+    return re.sub(r"_(mag|vial).*", "", str(cls).lower())
+
+
+def is_gun(cls):
+    c = str(cls or "").lower()
+    return bool(GUN_RE.search(c)) and "_mag" not in c
+
+
+def spare_mags(mags, gun):
+    """[magazines on you for this gun, how many of them were in one before]. `mags`: {class: [all, used]}. Without a gun
+    those of all guns. None for a tool. The medical gun's vials are no magazines."""
+    if gun and not is_gun(gun):
+        return None
+    mine = [v for k, v in (mags or {}).items() if (str(gun).lower().startswith(gun_base(k)) if gun else GUN_RE.search(k))]
+    return [sum(v[0] for v in mine), sum(v[1] for v in mine)]
+
+
 class LogState:
     """State built from Game.log lines fed in order."""
 
@@ -253,6 +276,7 @@ class LogState:
         self._item_port = {}      # item id -> port it was last received on
         self._port_item = {}      # port -> item id on it
         self._fed = set()         # magazines that were in a gun, by id
+        self._held = None         # class of the last gun in hand
         self._pend = None         # lines of a notice still waiting for its closing quote
         self._near = set()        # party markers streamed in
         self._qt_code = None      # raw quantum target, to pair the route line with it
@@ -359,13 +383,14 @@ class LogState:
         s = self._st
         me = (s["me"] or "").lower()
         p = s["party"]
+        mags = self._mags()
         return {"place": s["place"], "jurisdiction": s["jurisdiction"], "armistice": s["armistice"],
                 "notices": [dict(n) for n in s["notices"]],
                 "contracts": [dict(c, objectives=[{k: o[k] for k in ("text", "state", "optional")}
                                                   for o in c["objectives"]],
                                    drops=[dict(d) for d in c["drops"]]) for c in s["contracts"]],
                 "kills": [dict(k) for k in s["kills"]], "injuries": dict(s["injuries"]),
-                "loadout": dict(s["loadout"]), "mags": self._mags(), "blueprints": s["blueprints"], "seq": s["seq"],
+                "loadout": dict(s["loadout"]), "mags": mags, "spare": spare_mags(mags, self._gun()), "blueprints": s["blueprints"], "seq": s["seq"],
                 "asks": [dict(a) for a in s["asks"]],
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
                           "near": len(self._near), "in": bool(p["in"] or p["members"] or self._near)},
@@ -582,6 +607,15 @@ class LogState:
             self._event("death", None, t)
             del s["deaths"][:-MAX_DEATHS]
 
+    def _gun(self):
+        """The gun the magazine count is for: in hand, else the last one you held and still wear, else the first you wear."""
+        lo = self._st["loadout"]
+        hand = lo.get("weapon_attach_hand_right")
+        if is_gun(hand):
+            return hand
+        worn = [lo[p] for p in GUN_PORTS if is_gun(lo.get(p))]
+        return self._held if self._held in worn else worn[0] if worn else None
+
     def _attach(self, port, cls, idm):
         """An item lands on a port. It leaves the port it was on before (a drawn rifle leaves wep_stocked_3,
         a helmet hung on the hook leaves the hand), and whatever held this port before is gone from it."""
@@ -600,6 +634,8 @@ class LogState:
         lo[port] = cls
         if port == "magazine_attach" and iid is not None:
             self._fed.add(iid)
+        if port == "weapon_attach_hand_right" and is_gun(cls):
+            self._held = cls
 
     def _mags(self):
         """Magazines on you by class: {class: [all, how many were in a gun before]}. A half empty one goes back to its

@@ -139,21 +139,6 @@ def shard_mark(shard):
     return hashlib.sha256(b"csr-shard " + shard.encode()).hexdigest()[:8] if shard else None
 
 
-def gun_base(cls):
-    """asad_rifle_energy_01_mag and asad_rifle_energy_01_tint02 belong together: what a magazine's class starts with."""
-    return re.sub(r"_(mag|vial).*", "", str(cls).lower())
-
-
-def spare_mags(mags, gun):
-    """[magazines on you for this gun, how many of them were in it before], None when the gun in hand takes none we know.
-    `mags`: {class: [all, used]} from sc_livelog. The medical gun's vials count for it alone."""
-    g = str(gun or "").lower()
-    if not re.search(r"_(rifle|smg|pistol|sniper|lmg|shotgun|glauncher|railgun|medgun)_", g + "_"):
-        return None
-    mine = [v for k, v in (mags or {}).items() if g.startswith(gun_base(k))]
-    return [sum(v[0] for v in mine), sum(v[1] for v in mine)]
-
-
 def _status(me):
     """The second half of a message, only with Full Status. What isn't known stays out."""
     inj = me.get("injuries") or {}

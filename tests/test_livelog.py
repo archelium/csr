@@ -41,7 +41,7 @@ class StateTests(unittest.TestCase):
     def test_empty_state_keys(self):
         st = self.s.state()
         self.assertEqual(set(st), {"place", "jurisdiction", "armistice", "notices", "contracts", "kills",
-                                   "injuries", "loadout", "mags", "blueprints", "seq", "asks", "party", "qt", "places",
+                                   "injuries", "loadout", "mags", "spare", "blueprints", "seq", "asks", "party", "qt", "places",
                                    "me", "me_id", "deaths", "dead_at", "surface", "server", "joining", "channels", "refined", "play"})
         self.assertEqual(st["party"], {"members": [], "leader": None, "near": 0, "in": False})
         self.assertEqual(st["qt"], sc_livelog.QT_NONE)
@@ -278,6 +278,33 @@ class StateTests(unittest.TestCase):
         self.assertEqual(mags()["none_rifle_multi_01_mag"], [2, 1])
         self.s.feed(TS + "<x> drag and drop to ground item [2]")
         self.assertEqual(mags()["none_rifle_multi_01_mag"], [1, 0])
+
+    def test_spare_magazines_are_for_the_gun_in_hand(self):
+        """The user's belt on 26 December: rifle magazines of two guns and a vial for the medical gun, Kestrel said 8."""
+        n = iter(range(100, 200))
+
+        def put(port, cls, iid=None):
+            iid = iid or next(n)
+            self.s.feed(TS + f"<AttachmentReceived> Player[pilot] Attachment[{cls}_{iid}, {cls}, {iid}] Status[persistent] Port[{port}] Elapsed[1.0]")
+        spare = lambda: self.s.state()["spare"]
+        self.assertEqual(spare(), [0, 0])
+        for i in range(1, 5):
+            put(f"magazine_attach_{i}", "none_rifle_multi_01_mag")
+        for i in range(5, 8):
+            put(f"magazine_attach_{i}", "asad_rifle_energy_01_mag")
+        put("magazine_attach_8", "crlf_medgun_vial_01")
+        self.assertEqual(spare(), [7, 0])                                       # no gun yet
+        put("wep_stocked_3", "none_rifle_multi_01_collector01", 1)
+        put("wep_stocked_2", "asad_rifle_energy_01_tint02", 2)
+        put("wep_sidearm", "klwe_pistol_energy_01", 3)
+        self.assertEqual(spare(), [4, 0])                                       # holstered: the primary's
+        put("weapon_attach_hand_right", "asad_rifle_energy_01_tint02", 2)
+        self.assertEqual(spare(), [3, 0])
+        put("wep_stocked_2", "asad_rifle_energy_01_tint02", 2)
+        put("weapon_attach_hand_right", "crlf_medgun_01_msn_rwd02", 4)
+        self.assertEqual(spare(), [3, 0])                                       # healing: still the gun you had in hand
+        put("weapon_attach_hand_right", "klwe_pistol_energy_01", 3)
+        self.assertEqual(spare(), [0, 0])
 
     def test_attachment_loadout(self):
         self.s.feed(TS + "<AttachmentReceived> Player[pilot] Attachment[a, qrt_combat_medium_core_01, 123] "

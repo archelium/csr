@@ -1590,7 +1590,7 @@ function LIVESET(){const lo=(MODEL.log||{}).loadout||{},g=p=>{const c=lo[p];retu
  return {label:pcs.length?(br.every(b=>b===br[0])?br[0]+' set':'mixed armor'):'',helmet:g('Armor_Helmet'),core:g('Armor_Torso'),arms:g('Armor_Arms'),legs:g('Armor_Legs'),
   undersuit:g('Armor_Undersuit'),backpack:g('backpack'),w,
   hand:g('weapon_attach_hand_right')?[itemName(g('weapon_attach_hand_right')),'right hand']:g('weapon_attach_hand_left')?[itemName(g('weapon_attach_hand_left')),'left hand']:null,
-  mag:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),...pens(lo),util:slots(/^utility_attach_\d+$/)}}
+  /* only for the gun in hand, sc_livelog knows which */mag:(MODEL.log||{}).spare&&Object.keys(lo).length?MODEL.log.spare[0]:slots(/^magazine_attach_\d+$/),gren:slots(/^grenade_attach_\d+$/),...pens(lo),util:slots(/^utility_attach_\d+$/)}}
 let outT=null;
 /* ratings come from the game files, sent by CSR for what you wear. The table adds the slots of a few sets */
 const G=k=>{if(!k)return null;const c=String(k).toLowerCase(),r=(MODEL.gear||{})[c];const t=GEARCAT[c];return t?(r?[...t.slice(0,4),r[2],r[3],r[4],r[5]||0,...t.slice(8)]:t):(r?[itemName(k),r[0],r[1],null,r[2],r[3],r[4],r[5],r[6]||{},r[7]||[],null,r[8]==null?null:r[8]]:[itemName(k),null,null,null,null,null,null,null,{},[]])}, CLS={L:'LIGHT',M:'MEDIUM',H:'HEAVY'};
