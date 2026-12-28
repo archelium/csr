@@ -101,7 +101,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 36
+PARSER_VERSION = 37
 
 
 # --------------------------------------------------------------------------- #
@@ -2986,6 +2986,8 @@ INJURY_RE = re.compile(r"^(Minor|Moderate|Severe|Critical) Injury Detected - ([A
 # from 4.8; crew jumps are there from 4.4.
 QT_CAL_RE = re.compile(r"^Quantum Travel Calibration Started By (\S+)")
 # "New Objective: Deliver 0/183 SCU of Potassium to Ruin Station above Pyro VI"
+#: the game says you are there. "Go to Asteroid Mining Base" fits many places, sc_csr_placedata.seen() leaves those out
+REACHED_RE = re.compile(r'Added notification "Objective Complete: (?:go|return|travel) to ([^"\r\n]+)', re.I)    # the closing quote is often on the next line
 HAUL_RE = re.compile(r"^New Objective: Deliver (\d+)/(\d+) SCU of (.+?) to (.+?):?\s*$")
 NOTIF_MISSION_RE = re.compile(r"MissionId: \[([0-9a-f-]+)\], ObjectiveId: \[([^\]]*)\]")
 # med-bed surgery: who, which bed, in which ship (none = a hospital), which parts
@@ -4993,6 +4995,7 @@ def scan_log(path):
     party_acc = 0                      # invites accepted
     party_secs = 0.0                   # seconds spent in someone's party
     crimestat = 0                      # CrimeStat Rating Increased notices
+    reached = set()
     haul_obj = {}                      # (mission, objective) -> (SCU, commodity, destination)
     contract_cls = {}                  # mission id -> contract class (from its marker line)
     mag_method = False                 # True once the patch is known to be 4.10+
@@ -5342,6 +5345,9 @@ def scan_log(path):
                         m = REWARDS_RE.search(line)
                         if m:
                             inv_rewards += int(m.group(1))
+                    rm = REACHED_RE.search(line)
+                    if rm:
+                        reached.add(rm.group(1).strip().rstrip(":").strip())
                     nm = NOTIF_RE.search(line)
                     if nm:
                         hud_n += 1
@@ -5773,7 +5779,7 @@ def scan_log(path):
         "contracts_failed": dict(contracts_failed),
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
-        "places": places_seen, "surface": surface, "shiplog": shiplog,
+        "places": places_seen, "reached": sorted(reached), "surface": surface, "shiplog": shiplog,
         "died": death_log.result(first, handle, own_ids, CORPSE_BODY_RE, _sec),
         "trades": trade_log.result(first, _sec),
         "accepts": accepts.result(first, _sec), "pay": pay_log.result(first, _sec) if patch_key(patch) >= sc_pay.SINCE else {}, "air": air, "ship_kills": ship_kills, "inv": inv,

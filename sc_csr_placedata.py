@@ -141,7 +141,7 @@ def match(cat, name, system=None, body=None):
 
 def seen(core, sessions, cat=None):
     """{row number: [sessions, first day, last day]} of the places the sessions were at. From the inventory
-    requests and the place numbers of the log. A place the log can't tell from another is left out."""
+    requests, the place numbers of the log and the objectives that sent them there. A place the log can't tell from another is left out."""
     cat = sc_csr_data.catalog() if cat is None else cat
     if cat is None:
         return {}
@@ -152,7 +152,9 @@ def seen(core, sessions, cat=None):
     def once(kind, v, patch):
         k = (kind, v, patch)
         if k not in known:
-            if kind == "code":
+            if kind == "name":
+                known[k] = match(cat, v)
+            elif kind == "code":
                 name, system, _ = core.place_name(v, patch)
                 known[k] = match(cat, name, system)
             else:
@@ -162,6 +164,7 @@ def seen(core, sessions, cat=None):
     for s in sessions:
         got = {once("code", c, s.get("patch")) for c in s.get("places") or []}
         got |= {once("number", x[1], None) for x in (s.get("shiplog") or {}).get("at") or []}
+        got |= {once("name", n, None) for n in s.get("reached") or []}
         day = s["start"].date().isoformat() if s.get("start") else None
         for i in got - {None}:
             r = out.setdefault(i, [0, day, day])

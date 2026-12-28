@@ -111,6 +111,19 @@ class Seen(unittest.TestCase):
         self.assertEqual((at("Checkmate Station", "Pyro"), at("GrimHEX", "Stanton"), at("Nyx Gateway (Stanton)")), ("Checkmate", "Grim HEX", "Nyx Gateway"))
         self.assertEqual((at("Cave"), at("Nowhere"), at(None), at("Nyx Gateway")), (None, None, None, None))
 
+    def test_a_reached_objective_counts(self):
+        cat, core = sc_plan.load_catalog(), mock.Mock()
+        core.place_name = lambda code, patch=None: ("Elsewhere", "Nyx", "Other")
+        line = "<2026-12-27T15:33:50.986Z> [Notice] <SHUDEvent_OnNotification> Added notification \"%s"
+        lines = [line % t for t in ("Objective Complete: Go to Liberated Stronghold Illyana", "Objective Complete: Return to Ratbag's Lab: \" [4] to queue.",
+                                    "New Objective: Go to Bladerun Habs: \" [5] to queue.", "Objective Complete: Protect Remaining Fuel Tanks\" [6] to queue.")]
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "Game.log"), "w", encoding="utf-8") as fh:
+                fh.write("<2026-12-27T15:00:00.000Z> Log started\n" + "\n".join(lines) + "\n")
+            self.assertEqual(sc_stats.scan_log(os.path.join(d, "Game.log"))["reached"], ["Liberated Stronghold Illyana", "Ratbag's Lab"])
+        got = D.seen(core, [{"start": datetime(2026, 12, 27), "reached": ["Liberated Stronghold Illyana", "Campsite"]}], cat)
+        self.assertEqual({cat.rows[i]["name"]: v for i, v in got.items()}, {"Liberated Stronghold Illyana": [1, "2026-12-27", "2026-12-27"]})
+
     def test_a_session_counts_once_per_place(self):
         cat, core = small(), mock.Mock()
         core.place_name = lambda code, patch=None: {"L": ("Levski", "Nyx", "City"), "T": ("Two", "Unknown", "Other")}.get(code, ("Elsewhere", "Nyx", "Other"))

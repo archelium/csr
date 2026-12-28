@@ -223,6 +223,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Places showed daylight for Nyx I only.** Planets CSR had measured itself were missing.
 - **37 ship pictures and 113 item pictures** had gun parts in the wrong place.
+- **Places reached for a mission** count as seen. Before, only an opened inventory counted.
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.
 - MINING and SALVAGE were cut off on their key.
 - The last line under FLIGHT was cut off on the Xeneon Edge and missing on an upright iPad.
