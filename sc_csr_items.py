@@ -78,12 +78,12 @@ const itN=(v,d=0)=>v==null?'':(+v).toLocaleString('en-US',{maximumFractionDigits
 // the columns of a kind: [title, value of (specs, ship), text]. The first one is what a kind is compared by
 const IT_COLS={
   ship:[['SCM, m/s',s=>s.scm],['Boost, m/s',s=>s.boost],['Top Speed, m/s',s=>s.max],['Pitch, \u00b0/s',s=>(s.turn||[])[0]],['Roll, \u00b0/s',s=>(s.turn||[])[2]],['Armor, HP',s=>s.armor],['Mass, t',s=>s.kg&&s.kg/1000]],
-  gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>(x.modes[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
+  gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>((x.modes||[])[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
   missile:[['Damage',x=>itSum(x.boom)],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
   shield:[['Shield, HP',x=>x.shield],['Recharge, HP/s',x=>x.regen],['Back After Break, s',x=>x.down],['Power, Segments',x=>x.use],['EM',x=>x.em]],
   power:[['Power, Segments',x=>x.make],['EM',x=>x.em],['Health, HP',x=>x.hp]],cooler:[['Coolant, /s',x=>x.cool],['Power, Segments',x=>x.use],['IR',x=>x.ir],['EM',x=>x.em]],
   quantum:[['Speed, Mm/s',x=>x.speed&&x.speed/1e6],['Cooldown, s',x=>x.wait],['EM',x=>x.em]],radar:[['Aim Assist, m',x=>x.aim],['Power, Segments',x=>x.use],['EM',x=>x.em]],life:[['Power, Segments',x=>x.use],['Health, HP',x=>x.hp]],
-  weapon:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>(x.modes[0]||{}).rpm],['Magazine',x=>x.mag],['Shot Speed, m/s',x=>x.v],['Weight, kg',x=>x.kg]],
+  weapon:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>((x.modes||[])[0]||{}).rpm],['Magazine',x=>x.mag],['Shot Speed, m/s',x=>x.v],['Weight, kg',x=>x.kg]],
   magazine:[['Rounds',x=>x.mag]],attachment:[['Damage, x',x=>(x.mod||{}).damage],['Sound, x',x=>(x.mod||{}).soundRadius],['Recoil, x',x=>(x.mod||{}).recoil],['Zoom, x',x=>(x.mod||{}).zoomScale||(x.mod||{}).secondZoomScale]],
   util:[['Health, HP',x=>x.hp],['Mass, kg',x=>x.kg]],rack:[['Health, HP',x=>x.hp]],tool:[['Weight, kg',x=>x.kg]],
   suit:[['Damage Reduction, %',x=>(x.cut||{}).p],['Coldest, \u00b0C',x=>(x.temp||[])[0]],['Hottest, \u00b0C',x=>(x.temp||[])[1]],['Radiation, REM',x=>x.rad],['Weight, kg',x=>x.kg]]};
