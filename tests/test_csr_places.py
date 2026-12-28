@@ -119,7 +119,7 @@ class Plan(unittest.TestCase):
         a = self.at
         got = self.plan([mission(1, ("other", "Go", a["Three"])), mission(2, ("pickup", "Collect Tin from Two", a["Two"]), ("deliver", "Deliver Tin to One", a["One Q1QQ11"]))])
         self.assertEqual([(s["name"], s["course"]) for s in got["stops"]], [("Two", 90), ("Three", 90), ("One", 270)])
-        self.assertEqual([round(s["leg"]) for s in got["stops"]], [349, 174, 349])
+        self.assertEqual([round(s["km"]) for s in got["stops"]], [349, 174, 349])
         self.assertEqual(got["stops"][2]["waits"], ["Stop 1"])
         self.assertEqual(got["stops"][2]["before"], [got["stops"][0]["id"]])
         self.assertEqual((got["stops"][0]["ll"], got["stops"][0]["up"]), ([0, 20], 0))
@@ -138,7 +138,7 @@ class Plan(unittest.TestCase):
         ms = [mission(1, ("other", "", a["One Q1QQ11"])), mission(2, ("other", "", a["Three"]))]
         got = self.plan(ms, {"order": [k["Three"], k["One Q1QQ11"]]})
         self.assertEqual(([s["name"] for s in got["stops"]], got["manual"]), (["Three", "One"], True))
-        self.assertGreater(got["km"], got["short"])
+        self.assertGreater(got["s"], got["short"])
         got = self.plan(ms + [mission(3, ("other", "", a["Two"]))], {"order": [k["Three"], k["One Q1QQ11"]]})
         self.assertEqual([s["name"] for s in got["stops"]], ["Two", "Three", "One"])       # on the way there
         self.assertFalse(self.plan(ms, {"order": [k["One Q1QQ11"], k["Three"]]})["manual"])       # that is the shortest
@@ -154,7 +154,7 @@ class Plan(unittest.TestCase):
         got = self.plan(ms, {"set": {MID % 1: self.key["Two"], MID % 2: self.key["Levski"]}})
         self.assertEqual((got["placed"], [m["title"] for m in got["open"]]), (2, ["Job 3"]))
         self.assertEqual((got["stops"][0]["tasks"], got["stops"][0]["set"]), (["Reach Beacon"], [MID % 1]))
-        self.assertEqual((got["other"][0]["name"], got["other"][0]["tasks"]), ("Levski", ["Job 2"]))
+        self.assertEqual((got["stops"][1]["name"], got["stops"][1]["tasks"], got["stops"][1]["zone"]), ("Levski", ["Job 2"], "Nyx, Space"))
         self.assertIsNone(ms[0]["objectives"][0]["place"])
         found = [mission(1, ("other", "Reach Beacon", self.at["Three"]))]          # the game's own marker wins
         self.assertEqual(self.plan(found, {"set": {MID % 1: self.key["Two"]}})["stops"][0]["name"], "Three")
@@ -162,8 +162,10 @@ class Plan(unittest.TestCase):
     def test_own_places_and_other_bodies(self):
         got = self.plan([mission(1, ("pickup", "Collect Tin from Levski", self.at["Levski"]), ("deliver", "Deliver Tin to Two", self.at["Two"]))],
                         {"own": [self.key["Two"], self.key["Moon Base"], "nyx|Nyx I|Gone|1|2|3"]})
-        self.assertEqual((got["stops"][0]["own"], got["stops"][0]["tasks"], got["stops"][0]["waits"]), (True, ["Deliver Tin", "Added by You"], ["Levski"]))
-        self.assertEqual([(s["name"], s["body"]) for s in got["other"]], [("Levski", None), ("Moon Base", "Bloom")])
+        two = next(s for s in got["stops"] if s["name"] == "Two")
+        self.assertEqual((two["own"], two["tasks"], two["waits"]), (True, ["Deliver Tin", "Added by You"], ["Stop 1"]))
+        self.assertEqual([(s["name"], s["zone"]) for s in got["stops"]], [("Levski", "Nyx, Space"), ("Two", "Nyx I"), ("Moon Base", "Bloom")])
+        self.assertIsNone(got["stops"][2]["s"])        # this small catalog has no gateway to Pyro
 
     def test_empty_and_without_catalog(self):
         self.assertEqual((self.plan([])["stops"], self.plan([])["n"]), ([], 0))
@@ -238,18 +240,27 @@ class Store(unittest.TestCase):
             self.assertTrue(got["error"].endswith("."))
         self.assertFalse(D.act(sc_stats, [], self.now)["ok"])
 
-    def test_route_for_kestrel(self):
+    def test_one_place_for_kestrel(self):
         self.assertIsNone(D.for_kestrel(sc_stats))
-        self.act(do="add", i=5, rev="rev")
-        self.act(do="kestrel")
-        got = D.for_kestrel(sc_stats)
-        self.assertEqual([(s["name"], s["body"], s["task"]) for s in got["stops"]], [("Two", "Nyx I", "Go to Two"), ("Levski", None, "Added by You")])
-        self.assertEqual((got["stops"][0]["ll"], got["stops"][1]["ll"]), ([0, 20], None))
-        self.assertEqual(self.now()["sent"]["ids"], [D.key_of(self.cat.rows[2]), D.key_of(self.cat.rows[5])])
         self.act(do="kestrel", i=1, rev="rev")
-        self.assertEqual([(s["name"], s["marker"]) for s in D.for_kestrel(sc_stats)["stops"]], [("One", "One Q1QQ11")])
+        self.assertEqual([(s["name"], s["marker"], s["body"]) for s in D.for_kestrel(sc_stats)["stops"]], [("One", "One Q1QQ11", "Nyx I")])
+        self.assertEqual(self.now()["sent"]["ids"], [D.key_of(self.cat.rows[1])])
         self.act(do="kestrel_off")
         self.assertIsNone(D.for_kestrel(sc_stats))
+
+    def test_kestrel_follows_the_plan(self):
+        self.act(do="add", i=5, rev="rev")
+        self.assertEqual(self.act(do="kestrel")["plan"]["sent"]["plan"], True)
+        been = set()
+        got = D.follow(self.now(), self.cat, been)
+        self.assertEqual([(s["name"], s["zone"], s["task"]) for s in got["stops"]], [("Two", "Nyx I", "Go to Two"), ("Levski", "Nyx, Space", "Added by You")])
+        self.log["contracts"][0]["objectives"][0]["state"] = "complete"
+        got = D.follow(self.now(), self.cat, been)
+        self.assertEqual([s["name"] for s in got["stops"]], ["Levski"])
+        there = D.current(sc_stats, True, {"place": "Levski"}, self.log)
+        self.assertIsNone(D.follow(there, self.cat, been))
+        self.assertIsNone(D.follow(self.now(), self.cat, been))                    # it doesn't come back once you leave
+        self.assertIsNone(D.follow(self.now(False), self.cat, set()))
 
     def test_button_waits_for_kestrel(self):
         import sc_slate

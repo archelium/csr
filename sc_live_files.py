@@ -13,6 +13,7 @@ import sc_slate_k2
 import sc_slate_paid
 import sc_slate_main
 import sc_slate_off
+import sc_slate_route
 import sc_slate_scene
 
 CTYPE = "text/javascript; charset=utf-8"
@@ -50,7 +51,7 @@ def _scene():
 
 def _main():
     m, o = sc_slate_main, sc_slate_off
-    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + sc_slate_paid.PAID_CSS + o.OFF_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS)
+    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + sc_slate_paid.PAID_CSS + sc_slate_route.ROUTE_CSS + o.OFF_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS)
             + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + o.OFF_MODEL_JS + "const OFF_PIC=" + json.dumps(sc_slate_emblem.EMBLEM_PIC) + ";\n" + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS) + "})();\n")
 
 

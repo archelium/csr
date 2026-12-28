@@ -147,10 +147,15 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
   several done at once. From your balance in the telemetry, since November 2026. Under three runs a contract isn't ranked.
 - **aUEC next to rep** on Reputation and What's Next.
 - **CONTRACT PAID** on Kestrel. A card with the aUEC, the rep and the time, for 30 seconds.
+- **One order for all mission stops.** Mission Plan sorts every stop by time, across planets and systems, pickups before deliveries.
+  Each stop shows what to unload and load, what is on board after it, the way there and the quantum fuel.
+- **NEXT STOP and ROUTE on Kestrel.** Press **Show on Kestrel** in Mission Plan once. The card shows where to go and what to move there, the
+  list the stops still ahead with time and fuel. It follows your missions by itself. A single place from Places works too.
 
 ### Changed
 - **A blueprint's page starts with the contracts that give it.** Path first, then all contracts, your rep below.
 - **"Counted From" is now "Your Rep Came From"** on a blueprint's page. It read like a list of contracts that give the blueprint.
+- **Mission Plan counts minutes** instead of kilometres, take-off, jump and landing included. Coordinates and course are on the place's page.
 - All logs are read once more after the update.
 
 ## [2.0.0-beta.31] — 2026-12-28
