@@ -1,4 +1,4 @@
-"""The 3D ships and hand weapons of the Catalog and the Loadouts: what /api/3d sends. Desktop only.
+"""The 3D ships, FPS weapons and armor of the Catalog and the Loadouts: what /api/3d sends. Desktop only.
 
 The pieces are in packs of their own on GitHub, listed in sc_show.json like sc_assets.json lists its own, so Download All in the
 settings leaves them alone: they are fetched ship by ship, checked and kept in CSR-data\\models like the pictures.
@@ -7,8 +7,10 @@ sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, 
   paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.
   base {class: ship whose model it uses}, look {class: tag of its own paint among that ship's}.
   items also has paint-480 and paint-960 {"ship~tag": n}: pictures of a ship in its paints, fetched when a page shows one.
-Hand weapons, tools, attachments and magazines: items hand {model: n}, hand-480 and hand-960 {class: n}, and hand {model: [[class, name]]},
-  every skin is a class of its own."""
+Hand weapons, tools, attachments and magazines: items hand {model: n}, hand-480 and hand-960 {class: n, also of ship guns}, and hand {model: [[class, name]]},
+  every skin is a class of its own.
+Armor: items armor {"model~m" or "~f": n}, and armor {model: {slot, g: bodies it has, skins: [[class, name]], back: {body: [place,
+  rotation] where a core carries a backpack}}}. armor also has "" with the usual places. Pictures are with the FPS weapons."""
 import json
 import os
 import sys
@@ -17,12 +19,13 @@ import urllib.parse
 import sc_assets
 
 FILE = "sc_show.json"
-KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "tex": "image/webp"}
+KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "armor": "application/octet-stream", "tex": "image/webp"}
 _STORE = None
 
 
 class Store(sc_assets.Store):
     _hand = None
+    _worn = None
 
     def find(self, name, key):
         """A ship variant without a model of its own gets its base ship's. A gun has its own or none."""
@@ -56,6 +59,30 @@ class Store(sc_assets.Store):
         n = self.find("hand", key)
         return None if n is None else {"ship": key, "hand": 1, "look": cls, "paints": self.m["hand"][key], "rest": {},
                                        "size": self.m["blobs"][n][2], "here": os.path.isfile(self.path(n))}
+
+    def worn(self, cls):
+        """(model, its entry) of a piece of armor, (None, None) without one."""
+        a = self.m.get("armor") or {}
+        if self._worn is None:
+            self._worn = {c: k for k, v in a.items() for c, _ in v.get("skins", [])}
+        key = self._worn.get(str(cls or "").lower())
+        return (key, a[key]) if key else (None, None)
+
+    def armor(self, cls):
+        """ship() for a piece of armor."""
+        key, a = self.worn(cls)
+        n = a and self.find("armor", f"{key}~{a['g'][0]}")
+        return None if n is None else {"ship": key, "armor": a["slot"], "look": str(cls).lower(), "paints": [], "rest": {},
+                                       "size": self.m["blobs"][n][2], "here": os.path.isfile(self.path(n))}
+
+    def wear(self, classes):
+        """What the page needs to dress a figure: {class: {id, slot, g, back}}, "" has the usual places for a backpack."""
+        out = {"": (self.m.get("armor") or {}).get("", {})}
+        for c in classes[:12]:
+            key, a = self.worn(c)
+            if key:
+                out[c.lower()] = {"id": key, "slot": a["slot"], "g": a["g"], "back": a.get("back")}
+        return out
 
     def ship(self, cls):
         """What the page has to know before it loads one, None without a model."""
@@ -121,8 +148,10 @@ def answer(path, running=lambda: False, on=lambda: True):
         import sc_csr_show_gl
         return 200, sc_csr_show_gl.SHOW_GL, "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"}
     if kind == "info":
-        s = (_STORE.hand(key) or _STORE.ship(key)) if _STORE else None
+        s = (_STORE.hand(key) or _STORE.armor(key) or _STORE.ship(key)) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
+    if kind == "wear":
+        return 200, json.dumps(_STORE.wear(str(key or "").split(",")) if _STORE else {}), "application/json", None
     if kind in KINDS and _STORE:
         try:
             b = _STORE.get(kind, key)
