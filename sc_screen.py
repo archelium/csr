@@ -255,6 +255,7 @@ def pos_in(lines):
 
 
 FINE_KM = .001                  # both lines are printed to 0.1 m
+COARSE_KM = .05                 # a reading this far off doesn't move the marker on foot
 DEEP_KM = 2.0               # no place in the game files lies this far below a planet's nominal radius
 SURE_S, FAST_KMS = 60, 1.5  # how long a sure position vouches for the next one, and how fast you can get away from it
 QUANTUM_GMS = .3            # Gm per second, light speed. An M80 was read at .26
@@ -835,15 +836,14 @@ class Reader:
             if any(q and q["id"] == shard and q["t"] > t for q in (self.pos if pos else None, self.ground)):
                 return                              # a /showlocation came in while this picture was read
             both = src != "screen" or pos and ground        # /showlocation, or two lines of the display that agree
+            if src == "screen" and ground and err >= COARSE_KM and self.fast is not None and self.fast <= FOOT_KMS:
+                # on foot 50 m and more off is nothing for a marker to stand on
+                self.rough = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
+                if self.sure and self.sure["id"] == shard and self.sure["body"] == body:
+                    return
             if not both and body:
                 spot = ground or self.turns.ground(body, pos, t)
                 far = spot or sc_where.from_centre(body, pos)       # its turn isn't known yet: the height still tells
-                coarse = src == "screen" and not pos and err >= 1 and self.fast is not None and self.fast <= FOOT_KMS
-                if coarse and math.hypot(*far) >= sc_where.BODIES[body]["r"] - DEEP_KM:
-                    # whole kilometres on foot: half a km off is nothing for a marker to stand on
-                    self.rough = dict(zip("xyz", far), t=t, id=shard, body=body, err=err, src=src)
-                    if self.sure and self.sure["id"] == shard and self.sure["body"] == body:
-                        return
                 if not self.fits(t, shard, far, body, bool(spot)):
                     self.say("position: %s on %s can't be right, left out" % ([round(v, 1) for v in far], body))
                     return
@@ -856,7 +856,7 @@ class Reader:
                     self.ground = None              # you left
             if ground:
                 self.ground = dict(zip("xyz", ground), t=t, id=shard, body=body, err=err, src=src)
-                if both:
+                if both and err < COARSE_KM:
                     self.sure = {"at": tuple(ground), "t": t, "id": shard, "body": body}
                     self.fast = self.pace()
 

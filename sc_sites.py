@@ -157,7 +157,7 @@ class Hold:
         dt, self.last = min(5, max(0, now - (self.last or now))), now
         if not foot and speed:
             self.flown += speed * dt
-        for r, room in ((exact, 0), (rough, self.ROUGH)):
+        for r, room in ((exact, 0), (rough, rough and min(self.ROUGH, 1500 * (rough.get("err") or 1)))):
             if not r or self.seen is not None and r["t"] <= self.seen or now - r["t"] > self.SEAT_S:
                 continue
             self.seen, at = r["t"], (r["x"], r["y"], r["z"])

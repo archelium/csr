@@ -331,6 +331,16 @@ class ReaderTests(unittest.TestCase):
             self.assertEqual((self.r.ground["x"], self.r.ground["t"]), (100.0, 1000.0))
             self.assertEqual((self.r.rough["z"], self.r.rough["t"]), (201, t))
 
+    def test_a_hundred_metres_on_foot_are_rough_too(self):
+        """the own reader stops before a blurred digit: both lines agree, but only to 0.1 km"""
+        self.r.pace = lambda: s.FOOT_KMS
+        self.looks = [self.exact((100.0, 200.0, 200.0), 40)]
+        self.r.step_pop()
+        self.r.take(1003.0, "a", "screen", None, (100.05, 200.05, 200.05), "Daymar", .1)
+        self.assertEqual((self.r.ground["x"], self.r.rough["x"], self.r.sure["t"]), (100.0, 100.05, 1000.0))
+        self.r.take(1005.0, "a", "screen", None, (100.015, 200.005, 200.005), "Daymar", .01)
+        self.assertEqual(self.r.ground["x"], 100.015)
+
     def test_whole_kilometres_do_without_anything_better(self):
         self.r.fast = s.FOOT_KMS
         self.r.take(1000.0, "a", "screen", None, (100, 200, 201), "Daymar", 1)
