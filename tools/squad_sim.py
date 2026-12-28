@@ -111,8 +111,8 @@ def run(a, relay):
     print(f"relay                    {(cpu - cpu0) / dt * 100:.1f} % of one core, {mb:.0f} MB")
     print(f"one member               {(time.process_time() - me0) / dt / len(everyone) * 100:.2f} % of one core with this measuring, "
           f"{threading.active_count()} threads in all")
-    size = len('{"r":"","m":"","d":""}') + 48 + 380
-    print(f"bytes a second           about {size + 200} out, {(a.members - 1) * 410 + 200} in, per member")
+    size = len('{"r":"","m":"","d":""}') + 48 + 636
+    print(f"bytes a second           about {size + 200} out, {(a.members - 1) * 666 + 200} in, per member")
     for q in everyone:
         q.leave()
     everyone[-1].leave(wait=2)
