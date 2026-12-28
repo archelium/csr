@@ -143,7 +143,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
-- **Plans of Stations and Facilities:** Level plans with rooms, doors, elevators and spawns for QV Logistics Stations, contested zones and more, on the page of the place.
+- **Plans of Stations and Facilities:** Level plans with rooms, doors, elevators and spawns for contested zones, Onyx Facilities, QV Breaker and Logistics Stations, Distribution Centers and bunkers. Keycards, compboards and fuses included.
 
 ### New in Kestrel
 - **Plans of Stations and Facilities:** The same plans under SITE, by area and level. Without your live position for now.

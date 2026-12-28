@@ -113,6 +113,20 @@ class OnKestrel(unittest.TestCase):
         self.assertIn("LP.view=a.nopos||", sc_slate_plan.PLAN_JS)
         self.assertIn("!LP.at.nopos", sc_slate_mini.__dict__.get("MINI_JS", "") or open(sc_slate_mini.__file__, encoding="utf-8").read())
 
+    def test_areas_side_by_side_are_no_distances(self):
+        """the round picture of a site would show them as if they lay so"""
+        self.assertIn("!d.inn&&(n('t')||n('w'))?secBox('Approach'", sc_csr_site.SITE_JS)
+
+    def test_every_level_has_a_short_key(self):
+        """two levels of an area never share the word on their key"""
+        import re
+        for a, d in sc_sites.insides()["areas"].items():
+            keys = [(re.findall(r"\d+$", f["n"]) or [f["n"].split(" ")[0]])[0] for f in d["f"]]
+            self.assertEqual(len(keys), len(set(keys)), a)
+            self.assertTrue(all(len(k) <= 11 for k in keys), a)
+            self.assertEqual([f["z"] for f in d["f"]], sorted(f["z"] for f in d["f"]), a)
+            self.assertLess(d["o"], len(d["f"]), a)
+
     def test_both_pages_ask_for_the_right_pictures(self):
         for js in (sc_csr_site.SITE_JS, sc_slate_plan.PLAN_JS):
             self.assertIn("startsWith('in-')?'inside':'slice'", js)

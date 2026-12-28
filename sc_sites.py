@@ -195,7 +195,7 @@ def near_inside(body=None, at=None, system=None, name=None):
         far = min(((math.dist(p, [v * 1000 for v in at]), i, n) for i, n, b, s, p in inner_spots() if (b == body if body else b is None and system in (None, s))), default=None)
         got = far[1:] if far and far[0] <= REACH[bool(body)] else None
     elif name:
-        short = lambda n: re.sub(r"\s*station$", "", n.lower())
+        short = lambda n: n.lower() == "station" or re.sub(r"\s*station$", "", n.lower())
         hits = [(i, n, tuple(inside_of(b or s, p))) for i, n, b, s, p in inner_spots() if short(n) == short(name) and system in (None, s)]
         got = hits[0] if len({h[2] for h in hits}) == 1 else None       # many are called alike: fine when they are built alike
     return {"i": got[0], "n": got[1], "nopos": 1} if got else None

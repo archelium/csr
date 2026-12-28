@@ -67,7 +67,7 @@ const asp=()=>{const v=$('#plV');return v.clientWidth/Math.max(1,v.clientHeight)
 function floors(){
   const f=S.floor,g=$('#plF');$('#plT').classList.toggle('dim',!!f);if(!f){g.innerHTML='';$('#plN').innerHTML=S.d.b.map(q=>at(q[1],-q[2],label(q[0],'bn'))).join('')+S.d.l.map(q=>at(q[0],-q[1],`<text>Landing Pad</text>`)).join('');return}
   const h=f.b.h+f.b.F[f.i].z;let s='';for(const b of S.B){let k=b===f.b?f.i:b.F.findIndex(q=>Math.abs(b.h+q.z-h)<1.6);if(k<0)continue;s+=img(b.t+'-'+k,b.F[k].p,b.x,b.y,b.a*180/Math.PI)}
-  g.innerHTML=s;$('#plN').innerHTML=S.d.n.filter(n=>S.d.inn?onFloor(n[3],n[1],n[2]):Math.abs(n[3]-h-1.7)<1.9).map(n=>at(n[1],-n[2],/* under the elevator or door it names */S.d.inn&&/Elevator$|Exit$|Door \d$/.test(n[0])?`<g transform="translate(0 25)">${label(n[0])}</g>`:label(n[0]))).join('');
+  g.innerHTML=s;$('#plN').innerHTML=S.d.n.filter(n=>S.d.inn?onFloor(n[3],n[1],n[2]):Math.abs(n[3]-h-1.7)<1.9).map(n=>at(n[1],-n[2],/* under the elevator or door it names */S.d.inn&&/Elevator$|Exit$|Entrance$|Door \d$/.test(n[0])?`<g transform="translate(0 25)">${label(n[0])}</g>`:label(n[0]))).join('');
 }
 /* the slices of the game's own models, one picture a tile and a floor, each where it stands. Only the marks on top are drawn */
 const img=(name,p,x,y,a)=>`<image href="${API.src(name)}" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}" transform="translate(${x} ${y}) rotate(${a})"/>`;
@@ -78,7 +78,7 @@ const onFloor=(h,x,y)=>{const f=S.floor;if(!f)return null;const q=f.b.F[f.i],z=f
 const KIND={t:['Turret','M-13-10h26v20h-26z'],k:['Keycard Door','M-8-8h16v16h-16z'],m:['Terminal','M0-9L9 7H-9z'],g:['Safe','M0-10L10 0 0 10-10 0z'],a:['Ladder','M-6-9v18M6-9v18M-6-4h12M-6 3h12'],e:['Elevator','M-10-10h20v20h-20zM-5 -1L0-6 5-1M-5 2L0 7 5 2'],r:['Fuse Door','M-9-9h18v18h-18zM1-6L-4 1H0L-1 6 4-1H0z'],u:['Fuse','M-4-7h8v14h-8z'],v:['Keycard','M-10-7h20v14h-20zM-6 3h6']};
 function marks(){
   const d=S.d,fl=S.floor,o=[];for(const k of d.inn?['k','m','g','a','e','r','u']:['k','m','g','a','e'])for(const q of d[k])if(fl?onFloor(q[2],q[0],q[1]):k==='a'&&q[2]<4)o.push(at(q[0],-q[1],`<path class="m${k}" d="${KIND[k][1]}"/>`));
-  for(const q of d.t)if(!fl||onFloor(q[3],q[1],q[2]))o.push(at(q[1],-q[2],`<path class="mt" d="${KIND.t[1]}"/><text class="tt" y="5">S${q[0]}</text>`));
+  for(const q of d.t)if(!fl||onFloor(q[3],q[1],q[2]))o.push(at(q[1],-q[2],`<path class="mt" d="${KIND.t[1]}"/><text class="tt" y="5">${q[0]?'S'+q[0]:'T'}</text>`));
   if(d.hostile)for(const q of d.s)if(!fl||onFloor(q[2],q[0],q[1]))o.push(at(q[0],-q[1],'<circle class="ms" r="9"/>'));
   if(d.inn&&fl)for(const q of d.v)if(onFloor(q[3],q[1],q[2]))o.push(at(q[1],-q[2],`<path class="mv" d="${KIND.v[1]}"/><text class="vt" y="24">${q[0]}</text>`));
   $('#plM').innerHTML=o.join('');
@@ -167,12 +167,12 @@ function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.
 const navCls=(c,on)=>window.K7MAP?K7MAP.cls(c,on):$('#page-nav').classList.toggle(c,on);
 /* an area of a station on its first level, all of it on screen */
 function planArea(n){const S=K7PLAN.S,b=S.B[n];if(!b)return;S.auto=S.follow=S.site=false;K7PLAN.setFloor({b,i:LP.d.first[n]});planFit(n)}
-function planFit(n){const b=K7PLAN.S.B[n];if(!b)return;const p=b.F[LP.d.first[n]].p;/* beside the floor keys */const W=$('#plV').clientWidth,k=W>200?78/W:0,w=Math.max(p[2]/(1-k),p[3]*(K7PLAN.asp()||1))*1.06;LP.area=n;K7PLAN.cam({x:b.x+p[0]+p[2]/2-w*k/2,y:b.y+p[1]+p[3]/2,w},!LP.on||LP.fw!==W);LP.fw=W;LP.want=K7PLAN.S.want}
+function planFit(n){const b=K7PLAN.S.B[n];if(!b)return;const f=K7PLAN.S.floor,p=b.F[f&&f.b===b?f.i:LP.d.first[n]].p;/* beside the floor keys */const W=$('#plV').clientWidth,k=W>200?78/W:0,w=Math.max(p[2]/(1-k),p[3]*(K7PLAN.asp()||1))*1.06;LP.area=n;K7PLAN.cam({x:b.x+p[0]+p[2]/2-w*k/2,y:b.y+p[1]+p[3]/2,w},!LP.on||LP.fw!==W);LP.fw=W;LP.want=K7PLAN.S.want}
 function planShow(){const can=!!(LP.at&&LP.d&&LP.ground),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on;if(!b)return;b.hidden=!can;if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;navCls('plgrid',!!LP.d.grid);navCls('plnopos',!!LP.d.inn);$('#plS').hidden=!LP.d.grid}else{navCls('plgrid',false);navCls('plnopos',false)}LP.on=window.PLON=on;b.classList.toggle('on',on);
  if(on)$$('.navmapp .mapmodes button').forEach(q=>{if(q!==b)q.classList.remove('on')});
  if(was===on)return;navCls('plon',on);$('#navPlan').hidden=!on;$('#plH').hidden=!on;$('.plnear').hidden=!on;
  if(on){K7PLAN.S.nk=0;if(LP.d.inn)planArea(LP.area||0);K7PLAN.view();requestAnimationFrame(planFrame)}else drawMap();planSay()}
-function planKeys(){const S=K7PLAN.S,f=S.floor,b=f?f.b:S.you&&S.you.b,s=[LP.at.i,b&&b.t+b.x,f&&f.i,S.auto,S.site].join();if(s===LP.sig)return;LP.sig=s;LP.b=b;
+function planKeys(){const S=K7PLAN.S,f=S.floor,b=f?f.b:LP.d.inn?S.B[LP.area||0]:S.you&&S.you.b,s=[LP.at.i,b&&b.t+b.x,f&&f.i,S.auto,S.site].join();if(s===LP.sig)return;LP.sig=s;LP.b=b;
  $('#plK').innerHTML=(b?b.F.map((q,i)=>`<button class="pkey ${f&&f.i===i?'on':''} ${plFl(q.n)[1].length>3?'tx':''}" data-plf="${i}" aria-label="${plFl(q.n)[0]}">${plFl(q.n)[1]}</button>`).reverse().join(''):'')+`<button class="pkey ${f?'':'on'}" data-plf="s" aria-label="Whole site">${LP.d.inn?'ALL':'OUT'}</button>`+(S.auto||LP.d.inn?'':'<button class="pkey" data-plf="a">AUTO</button>');
  $('#plC').innerHTML=`<circle r="20" fill="#0a0d0f" stroke="#39434c"/><g transform="rotate(${90-(LP.d.north||0)})"><path d="M0-15L6 5L0 1L-6 5z" fill="#f6f8fa"/></g>`;planSay()}
 /* back to you, on your floor at once */
@@ -186,7 +186,7 @@ function planInn(f){/* the panel got another size: fits again, unless you moved 
  const n=LP.d.areas.map((q,i)=>`<button class="nr ${f&&K7PLAN.S.B[i]===f.b?'on':''}" data-pla="${i}"><b>${esc(q)}</b><em>${K7PLAN.S.B[i]?K7PLAN.S.B[i].F.length:0}<u>${K7PLAN.S.B[i]&&K7PLAN.S.B[i].F.length>1?'levels':'level'}</u></em></button>`).join('');if(n!==LP.nh){LP.nh=n;$('.plnear .rows').innerHTML=n;$('.plnear .ph').textContent='AREAS'}}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-pla]');if(a&&LP.d&&LP.d.inn){e.stopPropagation();planArea(+a.dataset.pla)}},true);
 document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-plf]');if(!t.closest('.navmapp'))return;const S=K7PLAN.S;
- if(b){const v=b.dataset.plf;if(v==='a')planAuto();else if(v==='s'){S.auto=S.follow=false;S.site=true;K7PLAN.setFloor(null);const p=LP.d.p;K7PLAN.cam({x:0,y:0,w:Math.max(p[0],p[1]*K7PLAN.asp())*1.02})}else{S.auto=S.site=false;K7PLAN.setFloor({b:LP.b,i:+v})}return}
+ if(b){const v=b.dataset.plf;if(v==='a')planAuto();else if(v==='s'){S.auto=S.follow=false;S.site=true;K7PLAN.setFloor(null);const p=LP.d.p;K7PLAN.cam({x:0,y:0,w:Math.max(p[0],p[1]*K7PLAN.asp())*1.02})}else{const still=LP.d.inn&&(S.site||S.want===LP.want),n=LP.area||0;S.auto=S.site=false;K7PLAN.setFloor({b:LP.d.inn?S.B[n]:LP.b,i:+v});if(still)planFit(n)}return}
  if(t.closest('#plIn'))K7PLAN.zoom(1.6);else if(t.closest('#plOut'))K7PLAN.zoom(1/1.6);else if(t.closest('#plF0'))planAuto()});
 /* SITE is a map of its own beside the three. Before their handler, which would take its name for one of them */
 document.addEventListener('click',e=>{const b=e.target.closest('.navmapp .mapmodes button,.navmapp .sysbtn');if(!b)return;if(b.id==='plTab'){e.stopPropagation();LP.view=true}else if(LP.on)LP.view=false;planShow()},true);
