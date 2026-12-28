@@ -31,6 +31,7 @@ places, used, lost = {}, set(), 0
 for L in read("work", "inner.json").values():
     for q in L:
         names = {n.split("/")[-1][:-7] for n, *_ in q["in_"]}
+        names |= {scope["SAME"][n] for n in names if n in scope["SAME"]}
         mine = [a for a in order if have[a]["i"] in names]
         w = body[q["body"]] if q["body"] else q["sys"]
         if not mine:
@@ -48,7 +49,10 @@ for a in order:
         # lowest first, o: the one to open with. A picture keeps the number it was drawn with
         up = sorted(range(len(d["f"])), key=lambda i: d["f"][i]["z"])
         areas[a]["f"] = [{k: v for k, v in d["f"][i].items() if k != "b"} for i in up]
-        areas[a]["o"] = up.index(0)
+        first = scope["FIRST"].get(a)
+        areas[a]["o"] = up.index(next((i for i, f in enumerate(d["f"]) if f["n"] == first), 0))
+        for f in areas[a]["f"]:
+            f["n"] = scope["LABEL"].get((a, f["n"]), f["n"])
         drawn.update({"in-%s-%d" % (a, n): "in-%s-%d" % (a, i) for n, i in enumerate(up)})
 out = os.path.join(HERE, "sc_inside.json.gz")
 with open(out, "wb") as fh:
