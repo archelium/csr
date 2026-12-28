@@ -28,6 +28,7 @@ Usage:
 """
 
 import argparse
+import atexit
 import glob
 import hmac
 import html
@@ -95,6 +96,8 @@ import sc_recipes
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
+import sc_squad
+import sc_squad_live
 import sc_assets
 import sc_rep
 import sc_slate_meshes
@@ -671,7 +674,7 @@ def self_test(out):
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
                 "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": True, "read_clip": False, "anti_afk": False,
-                "power_keys": True, "pip_presets": None}
+                "power_keys": True, "pip_presets": None, "relay": None, "squad_full": True}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
 TLM_GROUP_NAMES = [g for g, _ in sc_telemetry.GROUPS] + ["other"]
@@ -685,6 +688,12 @@ def tlm_settings():
     if isinstance(saved, dict):
         out.update(saved)
     return out
+
+
+def tlm_public(s):
+    """Settings for a page: no keys. Of the relay link only the host, its key opens the relay."""
+    link = sc_squad.parse_link(s.get("relay"))
+    return {**{k: v for k, v in s.items() if k not in ("phone_key", "relay")}, "relay_host": link[1] if link else None}
 
 
 def save_tlm_settings(changes):
@@ -702,7 +711,7 @@ def save_tlm_settings(changes):
 
 def validate_tlm_settings(body):
     """(True, cleaned) for a settings POST body, (False, error message) otherwise.
-    Only record, detail, keep_days, max_mb, groups, phone, read_name, read_clip, anti_afk and power_keys
+    Only record, detail, keep_days, max_mb, groups, phone, read_name, read_clip, anti_afk, power_keys and relay
     are taken. Other keys are dropped."""
     if not isinstance(body, dict):
         return False, "Bad request."
@@ -712,6 +721,11 @@ def validate_tlm_settings(body):
             if not isinstance(body[key], bool):
                 return False, f"{key} must be true or false."
             out[key] = body[key]
+    if "relay" in body:
+        v = body["relay"]
+        if v is not None and not (isinstance(v, str) and (not v.strip() or sc_squad.parse_link(v))):
+            return False, "That's not a relay link. It looks like https://host#key."
+        out["relay"] = (v or "").strip() or None
     if "detail" in body:
         if body["detail"] not in sc_telemetry.DETAIL_SECONDS:
             return False, "Unknown detail level."
@@ -747,7 +761,7 @@ def tlm_settings_reply(status, saved):
     except Exception:
         tlm = (saved or {}).get("tlm")
         s = {**TLM_DEFAULTS, **(tlm if isinstance(tlm, dict) else {})}
-        return {"ok": True, "settings": {k: v for k, v in s.items() if k != "phone_key"}}
+        return {"ok": True, "settings": tlm_public(s)}
 
 
 _PLAN_NOW = {}              # "channel|account" -> rep plan worked out since the page was built
@@ -982,7 +996,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -993,7 +1007,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else _PIPS.do(body) if parts.path.endswith("/pips")
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
-                                   else refinery_press(body) if parts.path.endswith("/refinery") else slate_action(body)))
+                                   else refinery_press(body) if parts.path.endswith("/refinery")
+                                   else squad_press(body) if parts.path.endswith("/squad") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1338,6 +1353,24 @@ def refinery_press(body=None):
     return _REFINERY.act(_refinery_key(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])), body)
 
 
+# the squad, see sc_squad_live. Nothing of it runs without a relay link in the settings
+_SQUAD = None
+
+
+def start_squad(live):
+    global _SQUAD
+    if _SQUAD is None:
+        _SQUAD = sc_squad_live.Keeper(lambda: tlm_settings().get("relay"), live, lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
+                                      lambda: _SHARD_READER, _sc_process_running, lambda: tlm_settings().get("squad_full") is not False,
+                                      lambda on: save_tlm_settings({"squad_full": on}), sc_where.clip_text, sc_where.clip_set)
+        atexit.register(_SQUAD.close)
+
+
+def squad_press(body=None):
+    """The SQUAD page's keys on Kestrel."""
+    return _SQUAD.do(body) if _SQUAD else {"ok": False, "status": "NO_RELAY", "message": ""}
+
+
 # your deaths and spots, see sc_myspots. The keeper starts with the readers above
 _SPOT_STORE = sc_myspots.Store(lambda: os.path.join(app_dir(), sc_myspots.FILE))
 _BOOK = sc_myspots.Book(_SPOT_STORE)
@@ -1495,7 +1528,12 @@ def live_payload(live, sv=None, sp=None):
         except Exception:
             data["people"] = data["bps"] = None
     data["turns"] = {n: list(v) for n, v in _SHARD_READER.turns.map.items()} if _SHARD_READER else {}
-    data["names"] = _slate_gun_names(data.get("snapshot"), ((data["log"] or {}).get("loadout") or {}).values())
+    try:
+        data["squad"] = _SQUAD.state() if _SQUAD else None
+        more = _SQUAD.classes() if _SQUAD else ()
+    except Exception:
+        data["squad"], more = None, ()
+    data["names"] = _slate_gun_names(data.get("snapshot"), [*((data["log"] or {}).get("loadout") or {}).values(), *more])
     data["gear"] = _slate_gear(((data["log"] or {}).get("loadout") or {}).values())
     data["afk"] = _AFK.status() if _AFK else None
     data["app"] = CSR_VERSION            # an open page is older after an update: it offers to reload
@@ -1505,8 +1543,13 @@ def live_payload(live, sv=None, sp=None):
     (data["log"] or {}).pop("play", None)
     data["bodyTemp"] = _slate_body_temp(data.get("snapshot"))
     data["seatShip"] = _slate_seat_ship(data.get("snapshot"), (data["log"] or {}).get("channels"))
+    try:
+        goals = sc_csr_placedata.mission_places(sc_livelog.get_missions(), sc_csr_data.catalog())
+    except Exception:
+        goals = {}
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
+        c["at"] = goals.get(c.get("mid")) if c.get("status") == "active" else None
     data["paid"] = _PAID.step(time.time(), (((data.get("snapshot") or {}).get("actor") or {}).get("state") or {}).get("uec_balance"), (data["log"] or {}).get("contracts"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
     try:
@@ -9055,6 +9098,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
+      <div class="tlmrow"><label for="tlmRelay">Squad Relay <b class="tlmbeta">BETA</b></label>
+        <span id="tlmRelayOn" style="display:none"><b id="tlmRelayHost"></b> <button class="mbtn ghost tlmbtn" id="tlmRelayOff" type="button">Remove</button></span>
+        <span id="tlmRelayIn"><input type="password" id="tlmRelay" placeholder="https://host#key" autocomplete="off" spellcheck="false"> <button class="mbtn ghost tlmbtn" id="tlmRelaySave" type="button">Save</button></span></div>
+      <div class="tlmrow tlmhint">Paste the link of your group's relay. Kestrel then has a SQUAD tab. Nothing is sent before you create or join a squad.</div>
       <div class="tlmerr" id="kesErr"></div>
     </div>
   </section>
@@ -10262,6 +10309,8 @@ function tlmRender(st){
   $('#tlmReadName').checked=!!s.read_name;
   $('#tlmReadClip').checked=!!s.read_clip;
   $('#tlmPowerKeys').checked=!!s.power_keys;
+  $('#tlmRelayOn').style.display=s.relay_host?'':'none'; $('#tlmRelayIn').style.display=s.relay_host?'none':'';
+  $('#tlmRelayHost').textContent=s.relay_host||'';
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';
@@ -10298,6 +10347,9 @@ $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});
 $('#tlmReadName').onchange=e=>tlmSave({read_name:e.target.checked});
 $('#tlmReadClip').onchange=e=>tlmSave({read_clip:e.target.checked});
 $('#tlmPowerKeys').onchange=e=>tlmSave({power_keys:e.target.checked});
+$('#tlmRelaySave').onclick=()=>{ const i=$('#tlmRelay'),v=i.value.trim(); if(v){ i.value=''; tlmSave({relay:v}); } };
+$('#tlmRelay').onkeydown=e=>{ if(e.key==='Enter') $('#tlmRelaySave').click(); };
+$('#tlmRelayOff').onclick=()=>tlmSave({relay:null});
 $('#tlmNewLink').onclick=()=>{
   tlmErr('');
   tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not save.'); tlmLoad(); })
@@ -11012,7 +11064,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
 
     def tlm_status():
         s = tlm_settings()
-        return {"settings": {k: v for k, v in s.items() if k != "phone_key"},
+        return {"settings": tlm_public(s),
                 "recorder": recorder.status(),
                 "channels": {lab: user_cfg_state(cdir)
                              for lab, cdir in list(_CHANNEL_DIRS.items())},
@@ -11031,6 +11083,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     start_name_reader(recorder.live)
     start_anti_afk(recorder.live)
     start_spots(recorder.live)
+    start_squad(recorder.live)
     csr_banner()
     # scanning runs in the BACKGROUND so the browser can open onto the animated
     # loading terminal immediately, instead of waiting for the scan to finish.
@@ -11566,6 +11619,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(gather_press(_read_action_body(self))))
             elif p == "/api/telemetry/spots":
                 self._send(200, json.dumps(spots_press(_read_action_body(self))))
+            elif p == "/api/telemetry/squad":
+                self._send(200, json.dumps(squad_press(_read_action_body(self))))
             elif p == "/api/telemetry/pips":
                 self._send(200, json.dumps(_PIPS.do(_read_action_body(self))))
             elif p == "/api/telemetry/action":

@@ -178,6 +178,48 @@ def clip_text(most=200):
         u.CloseClipboard()
 
 
+def clip_set(text):
+    """Put a text on the clipboard. False while another program has it open. It needs a window of ours as its owner: after
+    EmptyClipboard() without one SetClipboardData() may fail."""
+    u, k, vp = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32"), ctypes.c_void_p
+    k.GlobalAlloc.restype = k.GlobalLock.restype = u.SetClipboardData.restype = vp
+    k.GlobalAlloc.argtypes, k.GlobalLock.argtypes, k.GlobalUnlock.argtypes, k.GlobalFree.argtypes = [ctypes.c_uint, ctypes.c_size_t], [vp], [vp], [vp]
+    u.SetClipboardData.argtypes = [ctypes.c_uint, vp]
+    u.CreateWindowExW.restype = vp
+    u.CreateWindowExW.argtypes = [ctypes.c_uint32, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint32, *[ctypes.c_int] * 4, vp, vp, vp, vp]
+    u.OpenClipboard.argtypes = u.DestroyWindow.argtypes = [vp]
+    raw = text.encode("utf-16-le") + b"\0\0"
+    win = u.CreateWindowExW(0, "STATIC", None, 0, 0, 0, 0, 0, vp(-3), None, None, None)     # HWND_MESSAGE: never on screen
+    if not win:
+        return False
+    try:
+        for _ in range(5):
+            if u.OpenClipboard(win):
+                return _clip_fill(u, k, raw)
+            time.sleep(.02)
+        return False
+    finally:
+        u.DestroyWindow(win)
+
+
+def _clip_fill(u, k, raw):
+    """The clipboard is open and ours: the text in, then closed."""
+    try:
+        h = k.GlobalAlloc(2, len(raw))          # GMEM_MOVEABLE. Windows owns it once it is set
+        p = h and k.GlobalLock(h)
+        if not p:
+            return False
+        ctypes.memmove(p, raw, len(raw))
+        k.GlobalUnlock(h)
+        u.EmptyClipboard()
+        if u.SetClipboardData(13, h):
+            return True
+        k.GlobalFree(h)
+        return False
+    finally:
+        u.CloseClipboard()
+
+
 class Clip:
     """Waits for /showlocation. The text is only looked at when it was copied while the game is in front."""
 

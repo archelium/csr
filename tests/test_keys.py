@@ -101,14 +101,18 @@ class PipsTests(unittest.TestCase):
 
     def test_bars_only_after_a_known_start(self):
         self.assertIsNone(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"])
-        self.assertEqual(self.p.do({"reset": 1})["pips"]["last"], {"weapons": 4, "engine": 4, "shields": 4})
-        self.assertEqual(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"]["weapons"], 5)
-        self.assertEqual(self.p.do({"group": "engine", "op": "min"})["pips"]["last"]["engine"], 0)
-        self.assertEqual(self.p.do({"group": "engine", "op": "down"})["pips"]["last"]["engine"], 0)
+        self.assertEqual(self.p.do({"reset": 1})["pips"]["last"], {"weapons": 0, "engine": 0, "shields": 0})
+        self.assertEqual(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"]["weapons"], 1)
+        self.assertEqual(self.p.do({"group": "engine", "op": "min"})["pips"]["last"]["engine"], "min")
+        self.assertEqual(self.p.do({"group": "engine", "op": "down"})["pips"]["last"]["engine"], "min")
+        self.assertIsNone(self.p.do({"group": "engine", "op": "up"})["pips"]["last"]["engine"])      # one over the lowest: how far from the reset?
+        self.assertIsNone(self.p.do({"group": "engine", "op": "up"})["pips"]["last"]["engine"])
+        self.assertEqual(self.p.do({"group": "engine", "op": "max"})["pips"]["last"]["engine"], "max")
+        self.assertEqual(self.p.do({"reset": 1})["pips"]["last"]["engine"], 0)
 
     def test_preset_is_lit_until_something_else_is_sent(self):
         r = self.p.do({"preset": 0})["pips"]
-        self.assertEqual((r["preset"], r["last"]), (0, {"weapons": 8, "engine": 4, "shields": 5}))
+        self.assertEqual((r["preset"], r["last"]), (0, {"weapons": "max", "engine": 0, "shields": 1}))
         self.assertEqual(self.ran, [({"preset": {"weapons": "max", "engine": 0, "shields": 1}}, "C:/x")])
         self.assertIsNone(self.p.do({"group": "shields", "op": "up"})["pips"]["preset"])
 

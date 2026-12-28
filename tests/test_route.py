@@ -117,6 +117,22 @@ class Follow(unittest.TestCase):
         self.assertEqual((h["scu"], h["load"]), (8, [["Ice", 8, 2, True]]))
 
 
+class MissionPlaces(unittest.TestCase):
+    def test_the_marker_says_which_of_many(self):
+        """two missions with "Campsite", 2026-12-28. One has no objective on the HUD yet, only its marker"""
+        st = {"contracts": [
+            {"mid": "a", "name": "Missing: Huan Chu", "status": "active", "drops": [], "objectives": [{"text": "Go To Campsite", "state": "active", "id": "1", "pos": [-686520, -236693, -691806]}]},
+            {"mid": "b", "name": "Missing: Tyler Escobar", "status": "active", "drops": [], "objectives": [], "marks": {"2": [-639095, -395203, -666079]}},
+            {"mid": "c", "name": "No Marker", "status": "active", "drops": [], "objectives": [{"text": "Go To Campsite", "state": "active", "id": "3"}]},
+            {"mid": "d", "name": "Over", "status": "complete", "drops": [], "objectives": [{"text": "Go To Campsite", "state": "active", "id": "4", "pos": [-686520, -236693, -691806]}]}]}
+        got = D.mission_places(st, CAT)
+        self.assertEqual({k: (v["name"], v["area"], v["body"]) for k, v in got.items()}, {"a": ("Campsite", "Last County", "Nyx I"), "b": ("Campsite", "Vera Rest", "Nyx I")})
+        self.assertIs(D.mission_places(st, CAT), got)
+        st["contracts"][0]["status"] = "complete"
+        self.assertEqual(list(D.mission_places(st, CAT)), ["b"])
+        self.assertEqual(D.mission_places(st, None), {})
+
+
 class Brief(unittest.TestCase):
     MISSIONS = [haul(1, 90, "Spirits", LEVSKI, BAIJINI), haul(2, 8, "Ice", DELTA, LEVSKI), mission(3, ("Go to nowhere", None))]
 
@@ -171,6 +187,17 @@ class Page(unittest.TestCase):
         self.assertIn("To the End", self.js("routeList(9,X)", live))
         here = {"live": True, "route": {"plan": True, "stops": [dict(stop, un=[], lo=[], near=True)]}}
         self.assertEqual((self.js("route3(()=>'',X)", here), self.js("routeList(9,X)", here), self.js("route3(()=>'',X)", {"live": True})), ("", "", ""))
+
+    def test_stops_with_the_same_name(self):
+        L = [{"name": "Fort", "area": "A"}, {"name": "Campsite", "area": "Last County"}, {"name": "Campsite", "area": "Vera Rest"}]
+        self.assertEqual(self.js(f"(L=>L.map(s=>[routeName(s,L),routeName(s,L,1)]))({json.dumps(L)})"),
+                         [["Fort", "Fort"], ["Campsite, Last County", "Last County"], ["Campsite, Vera Rest", "Vera Rest"]])
+
+    def test_a_tap_goes_to_the_places_own_name(self):
+        s = {"name": "Campsite", "marker": "Campsite", "area": "Last County", "system": "nyx", "s": 5}
+        live = {"live": True, "route": {"plan": True, "stops": [s, dict(s, area="Vera Rest")]}}
+        self.assertIn('data-a="to:Campsite%2C%20Last%20County"', self.js("routeList(9,{...X,spot:s=>[11,0,'Campsite, '+s.area]})", live))
+        self.assertIn('data-a="jsel:Campsite"', self.js("routeList(9,X)", live))
 
     def test_hold(self):
         h = {"scu": 227, "guess": False, "cap": 64, "sure": False, "caps": [64, 576], "load": [["Ammo", 32, 6, False], ["Tin", 20, 5, True], ["Aluminum", 85, 3, False], ["Spirits", 90, 2, True]]}

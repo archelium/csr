@@ -285,6 +285,7 @@ class LogState:
         self._fed = set()         # magazines that were in a gun, by id
         self._held = None         # class of the last gun in hand
         self._pend = None         # lines of a notice still waiting for its closing quote
+        self._bare = None         # the last notice and its mission, a contract's end may come after it
         self._near = set()        # party markers streamed in
         self._qt_code = None      # raw quantum target, to pair the route line with it
         self._shard = None        # server shard you last joined
@@ -584,6 +585,8 @@ class LogState:
                         for o in hit["objectives"]:
                             if o.get("state") == "active":
                                 o["state"] = "complete"
+                    if self._bare and self._bare[1] == m.group(1):       # its notice came first
+                        self._titled(*self._bare)
             return
         if 'Added notification "' in line:
             if NOTIF_RE.search(line):
@@ -806,11 +809,21 @@ class LogState:
             return False
         return True
 
+    def _titled(self, notice, mid):
+        """5.0 ends a contract with its bare title as the notice. In the feed it reads as 4.x wrote it: Contract Complete: title."""
+        c = next((c for c in reversed(self._st["contracts"]) if real_mid(mid) and c.get("mid") == mid and c["name"] == notice["text"]), None)
+        if c:
+            notice["group"] = "msn"
+            if c["status"] in ("complete", "failed"):
+                notice["text"] = f"Contract {c['status'].capitalize()}: {c['name']}"
+
     def _notice(self, txt, t, mid=None, oid=None, parts=None, raw=None):
-        if not txt:
+        if not txt or "UNINITIALIZED" in txt:       # the game's own placeholder, a text it had not filled in yet
             return
         s = self._st
         s["notices"].append({"t": t, "text": txt, "group": group_of(txt)})
+        self._titled(s["notices"][-1], mid)
+        self._bare = (s["notices"][-1], mid)
         s["seq"] += 1             # notices are capped, the count of notices seen is not
         del s["notices"][:-MAX_NOTICES]
         parts = parts or [txt]

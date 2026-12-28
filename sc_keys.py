@@ -146,9 +146,9 @@ class Keys:
 
 
 # --- presets and what was sent last -----------------------------------------------------
-# The game doesn't send its pips. Kestrel draws a column of BARS bars with the game's reset at RESET_AT.
-BARS, RESET_AT = 8, 4
-STEP_MAX = BARS - RESET_AT - 1          # a preset goes this far from the reset, then comes max or min
+# The game doesn't send its pips, and how many a column has and where the reset stands differs from ship to ship (4, 6 and 8 blocks
+# with the reset at 1, 2 and 1 in a Centaurus). Known are only the steps sent since the reset, so that is what Kestrel shows.
+STEP_MAX = 3                            # a preset goes this far from the reset, then comes max or min
 NAME_MAX = 8
 PRESETS = [{"name": "FIGHT", "weapons": "max", "engine": 0, "shields": 1},
            {"name": "TANK", "weapons": 0, "engine": 0, "shields": "max"},
@@ -156,9 +156,13 @@ PRESETS = [{"name": "FIGHT", "weapons": "max", "engine": 0, "shields": 1},
            {"name": "EVEN", "weapons": 0, "engine": 0, "shields": 0}]
 
 
-def level(v):
-    """Bars for a preset's value."""
-    return BARS if v == "max" else 0 if v == "min" else RESET_AT + v
+def moved(v, op):
+    """A column's value after a key: steps from the reset, "max", "min", or None when nobody knows. One less than a max is such a case."""
+    if op in ("max", "min"):
+        return op
+    if v in ("max", "min"):
+        return v if (v == "max") == (op == "up") else None
+    return None if v is None else v + (1 if op == "up" else -1)
 
 
 def clean_preset(p):
@@ -182,7 +186,7 @@ def clean_presets(rows):
 
 
 class Pips:
-    """Kestrel's pips: the switch, the presets on this PC and the bars every device shows.
+    """Kestrel's pips: the switch, the presets on this PC and the steps every device shows.
     `last` is None until a preset or RESET gave a known start, and again in another ship."""
 
     def __init__(self, settings, save, channel, keys=None):
@@ -241,13 +245,12 @@ class Pips:
         return self.reply(r["ok"], r["status"])
 
     def note(self, todo, slot):
-        """Keep the bars in step with the keys that went out."""
+        """Keep the steps in line with the keys that went out."""
         if "preset" in todo:
-            self.last, self.preset = {g: level(v) for g, v in todo["preset"].items()}, slot
+            self.last, self.preset = dict(todo["preset"]), slot
         elif todo.get("reset"):
-            self.last, self.preset = {g: RESET_AT for g in GROUPS}, None
+            self.last, self.preset = {g: 0 for g in GROUPS}, None
         else:
             self.preset = None
             if self.last:
-                n, op = self.last[todo["group"]], todo["op"]
-                self.last[todo["group"]] = {"max": BARS, "min": 0, "up": min(BARS, n + 1), "down": max(0, n - 1)}[op]
+                self.last[todo["group"]] = moved(self.last[todo["group"]], todo["op"])

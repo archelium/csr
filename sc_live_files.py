@@ -8,6 +8,7 @@ import threading
 import urllib.parse
 
 import sc_bodies
+import sc_csr_weather
 import sc_mining
 import sc_poi_data
 import sc_sites
@@ -20,6 +21,9 @@ import sc_slate_mine
 import sc_slate_off
 import sc_slate_route
 import sc_slate_scene
+import sc_slate_squad
+import sc_slate_squad_nav
+import sc_slate_temp
 
 CTYPE = "text/javascript; charset=utf-8"
 CACHE = "private, max-age=31536000, immutable"
@@ -35,12 +39,14 @@ def bodies():
 
 
 def places(body):
-    """[[name, kind, type, x, y, z in km from the middle, 1 named or 0], ...], named ones first. None for an unknown body."""
+    """[[name, kind, type, x, y, z in km from the middle, 1 named or 0], ...], named ones first. None for an unknown body.
+    Two more where the temperature can be worked out: the day's middle and how far it goes up and down, in C."""
     rows = sc_poi_data.PLACES.get(body)
     if rows is None:
         return None
-    return [[r[0], r[1], r[2], round(r[3] / 1000, 1), round(r[4] / 1000, 1), round(r[5] / 1000, 1), r[8]]
-            for r in sorted(rows, key=lambda r: not r[8])]
+    warm = sc_csr_weather.days(body, rows, sc_poi_data.BODIES[body]["r"])
+    return [[r[0], r[1], r[2], round(r[3] / 1000, 1), round(r[4] / 1000, 1), round(r[5] / 1000, 1), r[8], *(w or ())]
+            for r, w in sorted(zip(rows, warm), key=lambda q: not q[0][8])]
 
 
 def _places_version():
@@ -55,9 +61,9 @@ def _scene():
 
 
 def _main():
-    m, o = sc_slate_main, sc_slate_off
-    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + sc_slate_paid.PAID_CSS + sc_slate_route.ROUTE_CSS + sc_slate_mine.MINE_CSS + o.OFF_CSS + sc_slate_jobs.JOBS_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS)
-            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + o.OFF_MODEL_JS + "const OFF_PIC=" + json.dumps(sc_slate_emblem.EMBLEM_PIC) + ";\n" + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS).replace("/*__MINE__*/", "const ORES=" + json.dumps(sc_mining.file(), ensure_ascii=False, separators=(",", ":")) + ";" + sc_slate_mine.MINE_MODEL_JS + sc_slate_mine.MINE_JS) + "})();\n")
+    m, o, q = sc_slate_main, sc_slate_off, sc_slate_squad
+    return ("(()=>{\nconst M3_CSS=" + json.dumps(sc_slate_k2.packed(m.MAIN_CSS + sc_slate_paid.PAID_CSS + sc_slate_route.ROUTE_CSS + sc_slate_mine.MINE_CSS + o.OFF_CSS + sc_slate_jobs.JOBS_CSS + sc_slate_temp.TEMP_CSS + q.SQUAD_CSS + sc_slate_squad_nav.SQUAD_NAV_CSS)) + ",M3_ICONS=" + json.dumps(m.MAIN_ICONS + q.SQUAD_ICONS)
+            + ";\n" + m.KIT_JS + m.HORIZON_JS + m.MAIN_MODEL_JS + sc_slate_temp.TEMP_MODEL_JS + o.OFF_MODEL_JS + "const OFF_PIC=" + json.dumps(sc_slate_emblem.EMBLEM_PIC) + ";\n" + m.MAIN_JS.replace("/*__OFF__*/", o.OFF_JS).replace("/*__TEMP__*/", sc_slate_temp.TEMP_JS).replace("/*__MINE__*/", "const ORES=" + json.dumps(sc_mining.file(), ensure_ascii=False, separators=(",", ":")) + ";" + sc_slate_mine.MINE_MODEL_JS + sc_slate_mine.MINE_JS).replace("/*__SQUAD__*/", q.SQUAD_MODEL_JS + q.SQUAD_JS + sc_slate_squad_nav.SQUAD_NAV_JS + "setInterval(squadTick,250);\n") + "})();\n")
 
 
 SCRIPTS = {"/live/scene.js": _scene, "/live/main.js": _main}

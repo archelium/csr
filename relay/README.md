@@ -106,6 +106,53 @@ requests with their IP address to the system log.
 
 **6. The firewall.** Open 443 TCP in your provider's firewall and close the rest.
 
+## Behind a Load Balancer
+
+Skip this when the VM has a public address of its own. The relay counts members and requests per address. Behind a load balancer it sees one
+address for everyone, and stops at 32 members and 40 requests a second in total. One of these passes the real address on.
+
+Both need a newer Caddy than Debian and Ubuntu ship (2.6). Install it from [Caddy's own repository](https://caddyserver.com/docs/install#debian-ubuntu-raspbian),
+2.8 or later, and check with `caddy version`. In the examples, `10.0.0.5/32` is the load balancer.
+
+**TLS ends on the VM.** The load balancer passes TCP on and sends the PROXY protocol. Add this inside `servers { }`:
+
+```
+listener_wrappers {
+	proxy_protocol {
+		allow 10.0.0.5/32
+		fallback_policy reject
+	}
+	tls
+}
+```
+
+**TLS ends on the load balancer.** It has to add the player's address to `X-Forwarded-For`. Add this inside `servers { }`:
+
+```
+trusted_proxies static 10.0.0.5/32
+trusted_proxies_strict
+```
+
+and replace the block of the subdomain. Caddy then listens on port 80, open it for the load balancer only:
+
+```
+http://relay.example.com {
+	request_body {
+		max_size 4KB
+	}
+	reverse_proxy 127.0.0.1:8787 {
+		header_up X-Forwarded-For {client_ip}
+	}
+}
+```
+
+Leave out neither `trusted_proxies_strict` nor `header_up`. Without the first one a player can make up an address, without the second one the relay
+reads the load balancer's. The way from the load balancer to the VM is not encrypted here, it has to be a private network: the relay key is in
+every request.
+
+Keep Caddy on the VM in both cases: the relay believes `X-Forwarded-For` only from its own machine. Never put two running relays behind one load
+balancer. Squads are in memory, the members of one squad have to meet on the same relay.
+
 ## Check It
 
 From any PC, the answer is `ok`:

@@ -66,7 +66,9 @@ The stream has no pip values and the game has no telemetry action for pips. `sc_
 - Timing: tap 0.05 s, hold 0.6 s, 0.07 s between keys. A preset is F8, then min and minus, then plus, then max.
 - Keys go out only while `StarCitizen.exe` owns the front window, checked before every key.
 - The bars are Kestrel's count from the last preset or RESET. They clear in another ship, and when a preset stops halfway.
-- Eight bars for every ship, the reset at four. The game's number of bars depends on the ship.
+- Shown are steps from the reset (+1, -2, MAX, MIN), no pip count. A Centaurus has 4 weapon, 6 thruster and 8 shield blocks with
+  the reset at 1, 2 and 1, its two lowest shield blocks seem to cost 2 each (user's pictures, 2026-12-28). Presses beyond a column's
+  end still count as steps. One less than MAX is unknown and shows as a dash.
 - A max can take pips from the other groups in the game. The bars don't show that.
 
 Not tested in the game yet:

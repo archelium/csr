@@ -1,6 +1,7 @@
 """POWER MANAGEMENT: power pips and presets, on the POWER page and in combat view.
 
-The game doesn't send its pips. The bars are what Kestrel sent last (sc_keys.Pips), empty until a preset or RESET."""
+The game doesn't send its pips, and every ship has other columns. Shown are the steps from the game's reset that Kestrel sent last
+(sc_keys.Pips): bars up or down from the reset's mark and +1, -2, MAX or MIN. Empty until a preset or RESET."""
 
 PIPS_CSS = r"""
 /* the page in the cockpit's metal: frame and screws like the panels, keys like the deck */
@@ -16,12 +17,13 @@ PIPS_CSS = r"""
 #k2pg.p .t.r{grid-template-columns:minmax(0,1fr) 128px}#k2pg.p .as .tg{grid-template-columns:minmax(0,1fr)}
 #k2pg .sl.pph,.cv .sub.pph{display:flex;justify-content:space-between;gap:8px}.pph em{font-style:normal;color:#8fa3ab;letter-spacing:.1em;white-space:nowrap}
 #k2pg .sl.edt,#k2pg .sl.edt em,.pph em.w{color:var(--a)}.pph em.ok{color:var(--g)}.pph em.bad{color:#ff8a94}
-/* a column: bars from the bottom up, the mark is the game's reset */
+/* a column: bars up or down from the mark, the game's reset */
 .pv{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;min-width:0}
 .pvc{display:grid;gap:8px;min-width:0;align-content:end}#k2pg .pvc{padding:8px;border:1px solid var(--line);background:rgba(0,0,0,.25)}
 .pvb{display:flex;flex-direction:column-reverse;gap:3px;position:relative;padding:4px 4px 4px 15px;background:#02080b;border:1px solid #16262d}
 .pvb::before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:4px;background:repeating-linear-gradient(#35505a 0 1px,transparent 1px 17px)}
 .pvb u{height:14px;background:#12303b}.pvb u.f{background:linear-gradient(#6fd6e8,#4bb4c8)}.pvb.ed u.f{background:linear-gradient(#ffc06a,#dc9333)}
+.pvb b{order:9;height:20px;line-height:18px;text-align:center;margin-left:-11px;font-size:16px;font-weight:700;letter-spacing:.04em;color:#dfe9ec}.pvb b.n{color:#5d7078}.pvb.ed b{color:var(--a)}
 .pvb u.m::before{content:"";position:absolute;left:3px;margin-top:2px;border:5px solid transparent;border-left:7px solid #e6eef0;border-right:0}
 .pvk{display:grid;grid-template-columns:1fr 1fr;gap:6px}#k2pg .pvk .k{height:38px}#k2pg .pvk .k:not(.mx){font-size:20px;letter-spacing:0;color:#dfe9ec}
 .pvi{font:inherit;position:relative;height:50px;display:grid;place-items:center;align-content:center;gap:2px;padding:7px 0 0;font-size:10px;letter-spacing:.14em;color:#cfdade;min-width:0;overflow:hidden;white-space:nowrap;cursor:pointer}
@@ -40,9 +42,9 @@ PIPS_CSS = r"""
 /* combat view: a column is one key. Tap for one more, hold for max, like F5 to F7 in the game */
 .cpv{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;flex:none}
 .cpv .pv{gap:6px}.cpv .pvc{font:inherit;padding:4px;gap:5px;color:#cfdade;cursor:pointer}
-.cpv .pvb{padding:3px 3px 3px 8px;gap:2px}.cpv .pvb::before{display:none}.cpv .pvb u{height:9px}.cpv .pvb u.m::before{left:1px;margin-top:0;border-width:4px;border-left-width:5px}.cpv .pvc svg{height:16px;margin:0 auto}
+.cpv .pvb{padding:3px 3px 3px 8px;gap:2px}.cpv .pvb::before{display:none}.cpv .pvb u{height:9px}.cpv .pvb b{margin-left:-5px;height:14px;line-height:13px;font-size:12px}.cpv .pvb u.m::before{left:1px;margin-top:0;border-width:4px;border-left-width:5px}.cpv .pvc svg{height:16px;margin:0 auto}
 .cpv .ppk{height:auto;padding:9px 2px 5px;gap:3px;font-size:11px;letter-spacing:.02em}.cpv .ppk::before{top:3px;height:2px}.cpv .ppk .m{padding:0 6px}.cpv .ppk .m u{height:3px}
-@media (max-height:890px){.cpv .pvb{padding:1px 2px 1px 8px}.cpv .pvb u{height:4.4px}.cpv .pvc svg{height:13px}.cpv .pps{gap:5px}.cpv .ppk{padding:6px 2px 3px;gap:2px}.cpv .ppk::before{top:2px}.cpv .ppk .m u{height:2px}}
+@media (max-height:890px){.cpv .pvb{padding:1px 2px 1px 8px}.cpv .pvb u{height:3.4px}.cpv .pvb b{height:12px;line-height:11px;font-size:11px}.cpv .pvc svg{height:13px}.cpv .pps{gap:5px}.cpv .ppk{padding:6px 2px 3px;gap:2px}.cpv .ppk::before{top:2px}.cpv .ppk .m u{height:2px}}
 /* tablet upright: assists below */
 #k2pg.p.up .pb{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-content:start}#k2pg.p.up .as{grid-column:1/3}#k2pg.p.up .as .tg{grid-template-columns:repeat(2,minmax(0,1fr))}#k2pg.p.up .pc:not(.as) .t.r{grid-template-columns:minmax(0,1fr) 116px}#k2pg.p.up .as .t.r{grid-template-columns:minmax(0,1fr) 104px}#k2pg.p.up .as .tn{letter-spacing:.08em}#k2pg.p.up .pv{gap:6px}#k2pg.p.up .pvc{padding:6px}#k2pg.p.up .pvk{gap:4px}#k2pg.p.up .pvk .k.mx{font-size:11px;letter-spacing:.02em}#k2pg.p.up .pvi{letter-spacing:.06em}#k2pg.p.up .ppb .k{letter-spacing:.04em}
 /* a narrow page: two-line names, the lit button says ON or OFF */
@@ -51,10 +53,13 @@ PIPS_CSS = r"""
 """
 
 PIPS_MODEL_JS = r"""
-const PIP_N = 8, PIP_AT = 4, PIP_G = ['weapons', 'engine', 'shields'];
+const PIP_G = ['weapons', 'engine', 'shields'];
 const PIP_V = ['min', -3, -2, -1, 0, 1, 2, 3, 'max'];
-/* bars for a preset's value */
-const pipLv = v => v === 'max' ? PIP_N : v === 'min' ? 0 : PIP_AT + v;
+/* a preset's small picture: low, middle or high, 0 to 4 */
+const pipLv = v => v === 'max' ? 4 : v === 'min' ? 0 : v > 0 ? 3 : v < 0 ? 1 : 2;
+/* the seven bars from the lowest up: lit from the reset, the middle one, to where the steps lead */
+const pipBars = v => [-3, -2, -1, 0, 1, 2, 3].map(j => v == null ? false : !j || (j > 0 ? v === 'max' || v >= j : v === 'min' || v <= j));
+const pipSays = v => v == null ? '\u2014' : v === 'max' ? 'MAX' : v === 'min' ? 'MIN' : v > 0 ? '+' + v : v < 0 ? '\u2212' + -v : '0';
 /* a preset's value after a key in the editor */
 function pipStep(v, op) {
   if (op === 'max' || op === 'min') return op;
@@ -64,7 +69,7 @@ function pipStep(v, op) {
 const PIP_MSG = {OFF: 'TURNED OFF IN CSR', NOT_IN_FRONT: 'GAME NOT IN FRONT', NO_KEY: 'NO KEY SET', NO_GAME: 'NO GAME', BUSY: 'BUSY', NOT_SAVED: 'NOT SAVED', OFFLINE: 'NO CONNECTION'};
 const pipMsg = s => PIP_MSG[s] || 'NOT SENT';
 const pipName = s => String(s || '').toUpperCase().replace(/[^A-Z0-9 +-]/g, '').slice(0, 8);
-if (typeof module !== 'undefined') Object.assign(module.exports, {pipLv, pipStep, pipMsg, pipName});
+if (typeof module !== 'undefined') Object.assign(module.exports, {pipLv, pipBars, pipSays, pipStep, pipMsg, pipName});
 """
 
 PIPS_JS = r"""
@@ -79,8 +84,8 @@ const ppOn=()=>!!(MODEL.pips&&MODEL.pips.on);
 /* no column for what the ship doesn't have */
 const ppGroups=()=>PIP_G.filter(g=>g==='weapons'?(MODEL.weapons||[]).length>0:g==='shields'?(((CAPS().sys)||{}).shield||[]).length>0:true);
 const ppCls=k=>PP.k===k&&PP.ph&&PP.ph!=='ok'?' p-'+PP.ph:'';
-const ppBars=(n,ed)=>`<div class="pvb${ed?' ed':''}">${Array.from({length:PIP_N},(_,j)=>`<u class="${n!=null&&j<n?'f':''}${j===PIP_AT-1?' m':''}"></u>`).join('')}</div>`;
-const ppMini=p=>`<span class="m">${PIP_G.map(g=>`<i>${[0,1,2,3].map(j=>`<u class="${j<Math.round(pipLv(p[g])/2)?'f':''}"></u>`).join('')}</i>`).join('')}</span>`;
+const ppBars=(n,ed)=>`<div class="pvb${ed?' ed':''}">${pipBars(n).map((f,j)=>`<u class="${f?'f':''}${j===3?' m':''}"></u>`).join('')}<b class="${n==null?'n':''}">${pipSays(n)}</b></div>`;
+const ppMini=p=>`<span class="m">${PIP_G.map(g=>`<i>${[0,1,2,3].map(j=>`<u class="${j<pipLv(p[g])?'f':''}"></u>`).join('')}</i>`).join('')}</span>`;
 function ppKeys(){const M=MODEL.pips||{},E=PP.ed,rows=E?E.rows:M.presets||[];
  return `<div class="pps">${rows.map((p,i)=>`<button type="button" class="ppk${E?E.i===i?' ed':'':(M.preset===i?' on':'')+ppCls('p:'+i)}" data-pp="p:${i}"><b>${esc(p.name)}</b>${ppMini(p)}</button>`).join('')}</div>`}
 /* what the last key did, in the heading: nothing moves */
@@ -91,7 +96,7 @@ function ppCombat(){const on=ppOn()&&seat==='pilot',L=on&&MODEL.pips.last||{};ap
 function ppIcon(g){const [l,id]=PPT[g],v=PGK[id].r(),i=v?1:0,kid='pg-'+id+'-'+i,ps=pendSub(kid)||pendSub('pg-'+id+'-'+(1-i)),P=PEND[kid]||PEND['pg-'+id+'-'+(1-i)],open=COVER.id===kid&&Date.now()<COVER.until;
  return `<button type="button" class="pvi${v?' lit':''}${open?' open':''}${P?' p-'+P.ph:''}"${v==null||PP.ed?' disabled':` data-k="${id}" data-i="${i}"`}>${PPI[g]}<span>${ps?esc(ps.toUpperCase()):open?'CONFIRM OFF':l}</span></button>`}
 function ppCol(g){const E=PP.ed,L=(MODEL.pips||{}).last||{},k=(op,t,c)=>`<button type="button" class="k${c||''}${ppCls('g:'+g+':'+op)}" data-pp="g:${g}:${op}">${t}</button>`;
- return `<div class="pvc"><div class="pvk">${k('up','+')}${k('max','MAX',' mx')}</div>${ppBars(E?pipLv(E.rows[E.i][g]):L[g],!!E)}<div class="pvk">${k('down','−')}${k('min','MIN',' mx')}</div>${ppIcon(g)}</div>`}
+ return `<div class="pvc"><div class="pvk">${k('up','+')}${k('max','MAX',' mx')}</div>${ppBars(E?E.rows[E.i][g]:L[g],!!E)}<div class="pvk">${k('down','−')}${k('min','MIN',' mx')}</div>${ppIcon(g)}</div>`}
 function pgPower(){const c=PGC.s,P=PEND.fr,ps=pendSub('fr'),E=PP.ed,has=!!MODEL.pips;
  return `<div class="pc"><button class="k fr${c?' g':''}${P?' p-'+P.ph:''}" data-fr="1"${c?'':' disabled'}>FLIGHT READY<small>${esc(ps?ps.toUpperCase():c?'SHIP COLD · TAP TO POWER UP':MODEL.pwrBlk?'POWERED':'NO DATA')}</small></button>${pgSet('mp',1)}`
  +(has?`<div class="sl${E?' edt':''}">${E?'EDIT PRESET':'PRESETS'}</div>${ppKeys()}<div class="ppb">${E?(PP.ren?`<input id="ppName" maxlength="8" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Preset name" value="${esc(E.rows[E.i].name)}">`:'<button type="button" class="k" data-pp="ren">RENAME</button>')+'<button type="button" class="k sv" data-pp="save">SAVE</button>'
