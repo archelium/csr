@@ -108,5 +108,84 @@ class Person(unittest.TestCase):
         self.assertGreater(got[1]["Core"], 10)
 
 
+@unittest.skipUnless(NODE, "needs node")
+class Numbers(unittest.TestCase):
+    """What a swap changes, worked out by hand from the records."""
+    def test_energy_gun(self):
+        g = node("return loGun(D.spec('klwe_laserrepeater_s3'))")           # 117.64 x 750 / min, 75 shots, 15 / s back after 0.74 s
+        self.assertAlmostEqual(g["burst"], 1470.5, 1)
+        self.assertAlmostEqual(g["on"], 6, 3)
+        self.assertAlmostEqual(g["off"], .74 + 5, 3)
+        self.assertAlmostEqual(g["steady"], 75 * 117.64 / 11.74, 1)
+
+    def test_ballistic_gun(self):
+        g = node("return loGun(D.spec('gats_ballisticgatling_s3'))")        # 0.512 heat a shot of 100, 1600 / min, 2.61 s off, 4314 rounds
+        self.assertAlmostEqual(g["on"], 196 * 60 / 1600, 3)
+        self.assertEqual(g["off"], 2.61)
+        self.assertAlmostEqual(g["steady"] / g["burst"], 7.35 / (7.35 + 2.61), 3)
+        self.assertAlmostEqual(g["ammo"], 4314 * 60 / 1600, 2)
+
+    def test_a_slow_energy_gun_reloads_between_shots(self):
+        x = {"k": "gun", "dmg": {"e": 100}, "modes": [{"m": "single", "rpm": 60, "x": 1}], "cap": 10, "regen": 1, "wait": .5}
+        g = node(f"return [loGun({json.dumps(x)}),loGun({json.dumps(dict(x, regen=5))})]")
+        self.assertAlmostEqual(g[0]["on"], 20)                             # half a shot comes back between two
+        self.assertEqual((g[1]["steady"], g[1]["on"]), (100, None))          # never empty
+
+    def test_no_sum_for_pellets_and_bursts(self):
+        self.assertEqual(node("return ['HRST_LaserScatterGun_S3'.toLowerCase()].map(c=>loGun(D.spec(c)))"), [None])
+
+    def test_never_more_than_the_peak(self):
+        self.assertEqual(node("return D.list.filter(r=>r.x.k==='gun').map(r=>[r.c,loGun(r.x)]).filter(g=>g[1]&&!(g[1].steady>0&&g[1].steady<=g[1].burst*1.0001))"), [])
+
+    def test_every_ship_has_whole_numbers_and_agrees_with_its_page(self):
+        self.assertEqual(node("""const bad=[], K={burst:'Peak Damage per Second',shield:'Shield',make:'Power Made',use:'Parts at Full Use',cool:'Coolant Made'};
+          for(const c in D.ships){ const R=loStats(D,ship(c)), f=flat(ship(c)), ids=new Set(); for(const r of R){ if(!Number.isFinite(r.v)||ids.has(r.k)) bad.push([c,r.k,r.v]); ids.add(r.k); } for(const k in K){ const r=R.find(q=>q.k===k); if(r&&Math.abs(r.v-(f[K[k]]||0))>1e-6) bad.push([c,k]); } } return bad.slice(0,9);"""), [])
+
+    def test_gladius_by_hand(self):
+        r = {x["k"]: x for x in node("return loStats(D,ship('aegs_gladius'))")}
+        self.assertEqual((r["shield"]["v"], round(r["regen"]["v"], 1), r["down"]["v"]), (7414, 1565.2, 16.1))
+        self.assertEqual((r["make"]["v"], r["use"]["v"], r["left"]["v"], r["cool"]["v"]), (16, 18, -2, 68))
+        self.assertEqual((r["speed"]["v"], r["spool"]["v"], r["wait"]["v"]), (161.4109, 4.4, 11.9))
+        self.assertAlmostEqual(r["jump"]["v"], 50000 / 161.4109 + 161.4109 / 22.0455, 2)
+        self.assertAlmostEqual(r["range"]["v"], .6 / .00498, 1)
+        self.assertTrue(all(r[k].get("calc") for k in ("steady", "em", "ir", "jump", "range", "left", "kg")))
+
+    def test_try_before_you_buy(self):
+        got = node(f"""const L=ship('aegs_gladius'), s=slot(L,'{NOSE}'), t=loTry(D,L,[s],'klwe_laserrepeater_s3'), M=loPut(D,L,[s],'klwe_laserrepeater_s3'); return [t.now,loMoved(loStats(D,L),loStats(D,M)),loTry(D,M,[slot(M,s.id)],s.stock).stock,L.items];""")
+        self.assertEqual(got[0], got[1])
+        self.assertAlmostEqual(got[0]["burst"]["d"], 1470.5 - 1094.4, 1)
+        self.assertEqual(got[2:], [{}, {}])                                  # back to stock moves nothing, trying changed nothing
+
+    def test_good_and_bad(self):
+        self.assertEqual(node("return [{d:1},{d:-1},{d:1,low:1},{d:-1,low:1},{d:5,low:0}].map(loGood)"), [1, -1, -1, 1, 0])
+
+    def test_an_empty_ship_part(self):
+        r = {x["k"]: x["v"] for x in node("const L=ship('aegs_gladius'); return loStats(D,loPut(D,L,loSlots(D,L).filter(s=>['shield','gun','quantum'].includes(s.kind)&&!s.shut),''))")}
+        self.assertEqual((r["burst"], r["shield"], "speed" in r, "down" in r), (0, 0, False, False))
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Versions(unittest.TestCase):
+    OLD = "const O={...D,specs:D.specs.slice(),of:{...D.of},ships:{...D.ships}}; O.spec=c=>O.of[c]?O.specs[O.of[c][0]]:undefined; "
+
+    def test_the_same_version(self):
+        self.assertEqual(node("return loVersion(D,D,ship('aegs_gladius'))"), {"gone": [], "moved": [], "stock": [], "slots": []})
+
+    def test_a_part_with_other_numbers(self):
+        m = node(self.OLD + "const n=O.of['klwe_laserrepeater_s3'][0]; O.specs[n]={...O.specs[n],regen:20}; const v=loVersion(O,D,ship('aegs_gladius')); return v.moved.map(m=>[m.c,m.n,m.fields,m.was.regen,m.now.regen])")
+        self.assertEqual(m, [["klwe_laserrepeater_s3", 2, ["regen"], 20, 15]])
+
+    def test_a_part_that_is_gone(self):
+        g = node(self.OLD + f"delete O.of['behr_lasercannon_s3']; const L=ship('aegs_gladius',{{'{NOSE}':{{c:'behr_lasercannon_s3'}}}}); return loVersion(D,O,L).gone.map(g=>[g.s.id,g.c])")
+        self.assertEqual(g, [[NOSE, "behr_lasercannon_s3"]])
+
+    def test_other_stock_parts(self):
+        s = node(self.OLD + f"const g=O.ships['aegs_gladius'], x={{...g[2],load:g[2].load.map(p=>p[0]==='{NOSE}'?[p[0],'klwe_laserrepeater_s3',3,3]:p)}}; O.ships['aegs_gladius']=[g[0],g[1],x]; return [loVersion(D,O,ship('aegs_gladius')).stock.map(q=>[q.s.id,q.was,q.c]),loVersion(D,O,ship('aegs_gladius',{{'{NOSE}':{{c:'behr_lasercannon_s3'}}}})).stock]")
+        self.assertEqual(s, [[[NOSE, "gats_ballisticgatling_s3", "klwe_laserrepeater_s3"]], []])       # what you picked yourself doesn't move
+
+    def test_a_ship_that_is_not_there(self):
+        self.assertTrue(node(self.OLD + "delete O.ships['aegs_gladius']; return loVersion(D,O,ship('aegs_gladius')).ship"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -73,13 +73,48 @@ function loSums(D,L){
   add('Weight',X.length?[['Armor',sum(of('armor'),x=>x.kg),'kg',1],['Weapons',sum(X.filter(x=>x.k!=='armor'),x=>x.kg),'kg',1]]:[]);
   return A;
 }
+// one gun fired without a pause: {burst, steady, on: seconds until it stops, off: seconds until it fires again, ammo: seconds of it}.
+// Ballistic guns stop at their heat limit and start cold again. Energy guns empty what they hold, wait and reload it. Both with all the power they take
+function loGun(x){ const m=(x.modes||[])[0]||{}, burst=itDps(x); if(burst==null) return null; if(m.m==='beam') return {burst,steady:burst,on:null,off:0,ammo:null};
+  const gap=60/m.rpm, hit=itSum(x.dmg); let n=0, off=0;
+  if(x.heat){ n=Math.ceil(x.heat[1]/x.heat[0]); off=x.heat[2]||0; }
+  else if(x.cap&&x.regen){ const back=gap>(x.wait||0)?(gap-(x.wait||0))*x.regen:0; if(back<1){ n=x.cap/(1-back); off=(x.wait||0)+x.cap/x.regen; } }
+  const on=n*gap; return {burst,steady:n?n*hit/(on+off):burst,on:n?on:null,off,ammo:x.mag?x.mag*gap:null}; }
+const LO_FUEL={1:.00498,2:.02038,3:.02832}, LO_JUMP=50;      // SCU per Gm by drive size, measured in the game (sc_slate_nav)
+// what a ship adds up to: [{g: title, k: id, n: label, v, u, low: 1 less is better, 0 neither, calc: 1 not a value of the files but worked out of them}]
+function loStats(D,L){
+  const S=loSlots(D,L), ship=D.ships[L.of][2], X=[], R=[], sum=(A,f)=>A.reduce((a,x)=>a+(f(x)||0),0), has=(...K)=>S.some(s=>K.includes(s.kind)), add=(g,k,n,v,u,o={})=>{ if(v!=null&&!Number.isNaN(v)) R.push({g,k,n,v,u:u||'',...o}); };
+  S.forEach(s=>{ const x=s.cur&&!s.bad&&D.spec(s.cur); if(x) for(let i=0;i<s.ids.length;i++) X.push(x); });
+  for(const p of ship.load){ const x=D.spec(p[1]); if(x&&!LO_SHIP.some(k=>k[0]===x.k)) X.push(x); }
+  const of=k=>X.filter(x=>x.k===k), F=of('gun').filter(itFires), G=F.map(loGun), M=of('missile'), sh=of('shield'), q=of('quantum')[0], sig=ship.sig||[];
+  if(has('gun')){ add('Firepower','burst','Burst Damage',sum(G,g=>g&&g.burst),'/s'); add('Firepower','steady','Sustained Damage',sum(G,g=>g&&g.steady),'/s',{calc:1}); add('Firepower','open','Guns Not Counted',G.filter(g=>!g).length||null,'',{low:0}); }
+  if(has('missile','rack')){ add('Missiles & Bombs','carried','Carried',M.length); add('Missiles & Bombs','boom','Damage, All Together',sum(M,x=>itSum(x.boom))); }
+  if(has('shield')){ add('Shields','shield','Shield',sum(sh,x=>x.shield),'HP'); add('Shields','regen','Recharge',sum(sh,x=>x.regen),'HP/s'); add('Shields','down','Delay After Going Down',sh.length?Math.max(...sh.map(x=>x.down||0)):null,'s',{low:1}); }
+  const make=sum(X,x=>x.make), use=sum(X,x=>x.use); add('Power & Cooling','make','Power Made',make,'segments'); add('Power & Cooling','use','Parts at Full Use',use,'segments',{low:1}); add('Power & Cooling','left','Left Over',make-use,'segments',{calc:1}); add('Power & Cooling','cool','Coolant Made',sum(X,x=>x.cool),'/s');
+  if(sig[1]) add('Signature','em','EM, All Parts On',sum(X,x=>x.em)*sig[1],'',{low:1,calc:1}); if(sig[0]) add('Signature','ir','IR, All Parts On',sum(X,x=>x.ir)*sig[0],'',{low:1,calc:1});
+  if(q){ const v=q.speed/1e6, a=q.acc&&q.acc[1]/1e6; add('Quantum Travel','speed','Speed',v,'Mm/s'); add('Quantum Travel','spool','Spool Up',q.spool,'s',{low:1}); add('Quantum Travel','wait','Cooldown',q.wait,'s',{low:1});
+    if(a) add('Quantum Travel','jump',`Jump of ${LO_JUMP} Gm`,LO_JUMP*1000>v*v/a?LO_JUMP*1000/v+v/a:2*Math.sqrt(LO_JUMP*1000/a),'s',{low:1,calc:1}); if(LO_FUEL[q.s]&&(ship.fuel||[])[1]) add('Quantum Travel','range','Range',ship.fuel[1]/LO_FUEL[q.s],'Gm',{calc:1}); }
+  add('Mass','kg','Ship and Parts',(ship.kg+sum(X,x=>x.kg))/1000,'t',{low:1,calc:1});
+  return R; }
+// two results side by side: {id: {v, was, d}} of what moved
+function loMoved(A,B){ const W=new Map(A.map(r=>[r.k,r])), M={}; for(const r of B){ const w=W.get(r.k), was=w?w.v:0; if(Math.abs(r.v-was)>1e-6*Math.max(1,Math.abs(was))) M[r.k]={...r,was,d:r.v-was}; W.delete(r.k); } W.forEach(w=>{ if(w.v) M[w.k]={...w,v:0,was:w.v,d:-w.v}; }); return M; }
+const loGood=m=>m.low===0?0:(m.low?m.d<0:m.d>0)?1:-1;
+// what a part would do before it is in: against now and against stock
+function loTry(D,L,slots,c){ const now=loStats(D,L), then=loStats(D,loPut(D,L,slots,c)); return {then,now:loMoved(now,then),stock:loMoved(loStats(D,{...L,items:{}}),then)}; }
+// a loadout in another version of the game. was, D: the two lists. {gone: parts it no longer has, moved: parts with other numbers, stock: slots the ship now fills differently, slots: no longer there}
+function loVersion(was,D,L){
+  const out={gone:[],moved:[],stock:[],slots:[]}, A=was.ships[L.of], B=D.ships[L.of]; if(!B) return {...out,ship:true}; const seen=new Map(), T=new Map(B[2].load.map(p=>[p[0],p[1]]));
+  for(const s of loSlots(was,L)){ const n=s.ids.length; if(!s.id.includes('/')&&!T.has(s.id)||L.items[s.id]&&!T.has(s.id)&&!L.items[s.id.slice(0,s.id.lastIndexOf('/'))]) out.slots.push(s);
+    const fresh=L.items[s.id]?s.cur:T.get(s.id); if(!L.items[s.id]&&fresh!=null&&fresh!==s.cur) out.stock.push({s,was:s.cur,c:fresh}); const c=s.cur; if(!c||!L.items[s.id]&&fresh!==s.cur) continue;
+    const a=was.spec(c), b=D.spec(c); if(!b){ out.gone.push({s,c}); continue; } const F=[...new Set([...Object.keys(a||{}),...Object.keys(b)])].filter(k=>JSON.stringify((a||{})[k])!==JSON.stringify(b[k])); if(F.length){ const h=seen.get(c); if(h) h.n+=n; else { const m={s,c,n,fields:F,was:a,now:b}; seen.set(c,m); out.moved.push(m); } } }
+  return out; }
 const loRack=(D,c)=>{ const M=new Map(); for(const p of D.racks[c]||[]) M.set(p[2],(M.get(p[2])||0)+1); return [...M].map(([s,n])=>`${n}x S${s}`).join(', '); };
 // the kind its choices are compared as: tools have no damage
 const loCol=s=>s.kind==='armor'?s.t:s.kind;
 // what fits a slot, best first by the kind's first column: [catalog rows]
 function loChoices(D,s){ const R=D.list.filter(r=>loFits(s,r.x)); for(const c of [s.stock,s.cur]){ const r=c&&D.by[c]; if(r&&r.n&&!R.includes(r)&&!s.bad) R.push(r); } if(['rack','utility','attachment'].includes(s.kind)) return itSort(R,null,true); const k=loCol(s), C=itCols(k)[0]; return itSort(R,C,itLow(k,C[0])); }
 const loChanged=(D,L)=>loSlots(D,L).filter(s=>s.cur!==s.stock).length;
-if(typeof module!=='undefined') Object.assign(module.exports,{loSlots,loFits,loPut,loSums,loChoices,loAlike,loRack,loLabel,loChanged});
+if(typeof module!=='undefined') Object.assign(module.exports,{loSlots,loFits,loPut,loSums,loChoices,loAlike,loRack,loLabel,loChanged,loGun,loStats,loMoved,loGood,loTry,loVersion});
 """
 
 LOADOUTS_JS = r"""
