@@ -7,7 +7,8 @@ version that lists them. Files of an earlier list are never changed, older versi
 Models: sc_ship_meshes.bin and the other mesh files, ships in --motion (KHM1 plus motion.json, listed in
 ship-motion/work/more/index.json) replace theirs. Guns: --guns holds CLASS.khm1.gz, one mesh per ship gun, and
 groups.json {CLASS: file} for guns that look the same. Pictures: --pics holds index.json {kind: {key: {size: file}}},
-give it once per folder (csr-pics, csr-pics-body)."""
+give it once per folder (csr-pics, csr-pics-body, site-pics). --add keeps every pack of the current list and only writes the
+packs of the --pics folders."""
 import argparse
 import glob
 import gzip
@@ -72,6 +73,15 @@ def guns(folder):
     return out
 
 
+def without(old, packs):
+    """the list without the packs of these names, its pieces numbered again"""
+    keep = [n for n, b in enumerate(old["blobs"]) if b[0] not in packs]
+    new = {n: i for i, n in enumerate(keep)}
+    items = {k: {key: new[n] for key, n in v.items() if n in new} for k, v in old["items"].items()}
+    return {"tag": old["tag"], "packs": {k: v for k, v in old["packs"].items() if k not in packs},
+            "items": {k: v for k, v in items.items() if v}, "blobs": [old["blobs"][n] for n in keep]}
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("out")
@@ -79,12 +89,15 @@ def main():
     a.add_argument("--guns")
     a.add_argument("--pics", action="append", default=[])
     a.add_argument("--tag", default="models-1")
+    a.add_argument("--add", action="store_true")
     a = a.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    mesh, move = ships(a.motion)
     # pack -> {item name: {key: bytes}}
-    packs = {"ships": {"mesh": mesh, "motion": move}, "armor": {"mesh": from_bin(M.ARMOR_FILE)},
-             "hand": {"mesh": from_bin(M.HAND_FILE)}, "parts": {"mesh": from_bin(M.COMPONENT_FILE)}}
+    packs = {}
+    if not a.add:
+        mesh, move = ships(a.motion)
+        packs = {"ships": {"mesh": mesh, "motion": move}, "armor": {"mesh": from_bin(M.ARMOR_FILE)},
+                 "hand": {"mesh": from_bin(M.HAND_FILE)}, "parts": {"mesh": from_bin(M.COMPONENT_FILE)}}
     if a.guns:
         packs["guns"] = {"mesh": guns(a.guns)}
     for pics in a.pics:
@@ -94,6 +107,9 @@ def main():
                     with open(os.path.join(pics, f), "rb") as fh:
                         packs.setdefault(f"pics-{kind}-{size}", {}).setdefault(f"{kind}-{size}", {})[key.lower()] = fh.read()
     out = {"tag": a.tag, "packs": {}, "items": {}, "blobs": []}
+    if a.add:
+        with open(os.path.join(HERE, "sc_assets.json"), encoding="utf-8") as fh:
+            out = without(json.load(fh), packs)
     for pack, items in packs.items():
         body, where = bytearray(), {}
         for name, rows in items.items():

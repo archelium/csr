@@ -26,10 +26,12 @@ import sc_csr_weather
 import sc_hold
 import sc_livelog
 import sc_plan
+import sc_poi_made
 import sc_poi_pics
 import sc_route
 import sc_services
 import sc_ship_log
+import sc_sites
 import sc_where
 
 FILE = "csr_plan.json"
@@ -42,13 +44,15 @@ TURN = {n: {"c": b["c"], "h": b["h"], "a0": a, "t0": t} for n, b in sc_where.BOD
 
 
 # ---- every place -------------------------------------------------------------------------
-def pic_key(system, name, kind=""):
-    """(whose, key) of a place's picture at /api/pic?k=place. whose is "own", "similar" or "", the key is the
-    one sc_poi_pics.py lists the picture under."""
+def pic_key(system, name, kind="", made=""):
+    """(whose, key) of a place's picture at /api/pic. whose is "own", "made", "similar" or "". The key is the one
+    sc_poi_pics.py lists the photo under (k=place), for "made" the picture's number (k=made, sc_poi_made.py)."""
     src, _ = sc_poi_pics.pic(system, name, kind)
     if src == "wiki":
         both = f"{system}|{name}"
         return "own", both if both in sc_poi_pics.EXACT else name
+    if made:
+        return "made", made
     if src == "type":
         return "similar", next((s for s, _ in sc_poi_pics.SERIES if name.startswith(s)), f"{kind}|{system}")
     return "", ""
@@ -65,6 +69,7 @@ def places(cat, raw=None):
     at = {b: i for i, b in enumerate(bodies)}
     types, areas, regions, pics = {}, {"": 0}, {"": 0}, {}
     extra = [r[8:11] for rows in list(raw.PLACES.values()) + list(raw.SPACE.values()) for r in rows] if raw else []
+    made = sc_poi_made.rows(raw) if raw else []
     rows, full, offers = [], {}, {}
     ground = [g for b, L in raw.PLACES.items() for g in sc_biomes.biomes(b, L)] if raw else []
     kinds = {}
@@ -77,15 +82,16 @@ def places(cat, raw=None):
         name = sc_csr_data.plain(p["name"])
         if name != p["name"]:
             full[i] = p["name"]
-        whose, key = pic_key(p["sys"], p["name"], p["type"])
+        whose, key = pic_key(p["sys"], p["name"], p["type"], made[i] if made else "")
         named, qt, arr = extra[i] if extra else (1, -1, 0)
         rows.append([name, at[p["body"]] if p["body"] else -1 - systems.index(p["sys"]), _index(types, (p["type"], p["group"])),
                      *(round(v) for v in p["xyz"]), _index(areas, p["area"]), _index(regions, p["region"]), named, qt, arr,
-                     {"own": 1, "similar": 2}.get(whose, 0), _index(pics, key) if whose == "similar" or key != p["name"] else -1])
+                     {"own": 1, "similar": 2, "made": 3}.get(whose, 0), _index(pics, key) if whose in ("similar", "made") or key != p["name"] else -1])
     return {"s": [[k, v] for k, v in sc_plan.SYSTEMS.items()],
             "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
             "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN,
-            "e": list(kinds), "m": biome, "w": {i: w for i, w in enumerate(warm) if w}}
+            "e": list(kinds), "m": biome, "w": {i: w for i, w in enumerate(warm) if w},
+            "d": [i for i, k in enumerate(made) if sc_sites.has(k)]}
 
 
 _FILE = {}
@@ -116,6 +122,25 @@ def places_answer(etag=None):
     if etag and rev in etag:
         return 304, b"", "application/json", head
     return 200, gz, "application/json; charset=utf-8", dict(head, **{"Content-Encoding": "gzip"})
+
+
+def site_answer(q):
+    """(code, body) for /api/site?i=ROW&rev=REV, what the game files say about one site. The rev of the place list
+    keeps an old page from asking for another place."""
+    cat = sc_csr_data.catalog()
+    rev, _ = places_gz()
+    try:
+        i = int(q.get("i", ""))
+        p = cat.rows[i] if cat and q.get("rev") == rev and i >= 0 else None
+    except (ValueError, IndexError):
+        p = None
+    if p:
+        import sc_poi_data
+        made = sc_poi_made.rows(sc_poi_data)
+        s = sc_sites.site(made[i] if made else "", p["xyz"])
+        if s:
+            return 200, json.dumps(s, ensure_ascii=False, separators=(",", ":"))
+    return 404, "{}"
 
 
 # ---- where you were ----------------------------------------------------------------------
