@@ -4,6 +4,7 @@ A planet turns, a star-system position only becomes a spot on the ground with it
 have the hours per turn, not the angle. It is measured: r_displayinfo prints your position from the star and from the
 planet's centre at once (sc_screen), the difference is the angle. One look is enough, it is kept in a small file."""
 import ctypes
+import itertools
 import json
 import math
 import os
@@ -114,6 +115,38 @@ class Turns:
             os.replace(self.path + ".part", self.path)
         except OSError:
             pass
+
+
+def look(body, ground, cam, turn, level=4.0, steep=75.0):
+    """(heading from north, degrees down) of the camera from the display's CamDir, None when it can't be told. ground: where it
+    stands, km from the body's middle in its turning frame. turn: the body's angle at that moment. The three numbers are turns about
+    x, y and z in the star system's frame, whole degrees. On foot the camera is level: that also brings back a minus the screen
+    lost, it never makes one up."""
+    r = math.hypot(*ground)
+    if math.hypot(ground[0], ground[1]) < .02 * r:
+        return None
+    u = [c / r for c in ground]
+    h = math.hypot(u[0], u[1])
+    e = (-u[1] / h, u[0] / h, 0)
+    n = (u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0])
+
+    def dot(a, b):
+        return sum(p * q for p, q in zip(a, b))
+
+    def read(x, y, z):
+        x, y, z = math.radians(x), math.radians(y), math.radians(z - turn)
+        cx, sx, cy, sy, cz, sz = math.cos(x), math.sin(x), math.cos(y), math.sin(y), math.cos(z), math.sin(z)
+        right = (cz * cy, sz * cy, -sy)
+        front = (cz * sy * sx - sz * cx, sz * sy * sx + cz * cx, cy * sx)
+        top = (cz * sy * cx + sz * sx, sz * sy * cx - cz * sx, cy * cx)
+        deg = lambda v: math.degrees(math.asin(max(-1.0, min(1.0, v))))      # noqa: E731
+        ok = abs(deg(dot(right, u))) <= level and dot(top, u) > 0 and abs(deg(dot(front, u))) <= steep
+        return (round(math.degrees(math.atan2(dot(front, e), dot(front, n))) % 360, 1), round(-deg(dot(front, u)), 1)) if ok else None
+    got = read(*cam)
+    if got:
+        return got
+    more = {read(*c) for c in itertools.product(*((v, -v) if v > 0 else (v,) for v in cam))} - {None}
+    return more.pop() if len(more) == 1 else None
 
 
 def clip_number():

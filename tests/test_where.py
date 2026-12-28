@@ -98,6 +98,21 @@ L = lambda *q: [(t, [0, y, 90, 14]) for t, y in q]        # noqa: E731
 class ZoneTests(unittest.TestCase):
     """The zone lines of r_displayinfo as Windows reads them."""
 
+    def test_the_camera_line(self):
+        for text, cam in (("CamDir: 110 -54 172 FOY: 15 Focal: 3.00", (110, -54, 172)), ("camD1r:   6 -42  134 FOV: 72", (6, -42, 134)),
+                          ("CamDir: IIO -54 172 FOV: 15", (110, -54, 172)), ("CamDir: 110 -54 FOV: 15", None), ("Zone: Root Pos: 1.0000km 2.0000km 3.0000km", None)):
+            self.assertEqual(s.cam_in(L((text, 5))), cam, text)
+
+    def test_the_look_direction(self):
+        # a saved picture over New Hamlet, 2026-12-25 10:03:25 UTC, horizon level
+        g, a = (-702.5616, -147.0847, -701.4838), W.Turns().angle("Nyx I", 1798193005)
+        self.assertEqual(W.look("Nyx I", g, (-165, -28, 62), a), (221.6, 22.4))
+        self.assertEqual(W.look("Nyx I", g, (-165, 28, 62), a), (221.6, 22.4))              # the screen lost a minus
+        self.assertIsNone(W.look("Nyx I", g, (165, 28, 62), a))                             # two lost: no guess
+        self.assertIsNone(W.look("Nyx I", (0.0, 1.0, 1000.0), (-165, -28, 62), a))          # at a pole there is no north
+        # from a banking ship, looking down at Fort Goring: not level
+        self.assertIsNone(W.look("Nyx I", (-704.2521, -146.1493, -703.6112), (110, -54, 172), W.Turns().angle("Nyx I", 1798203220)))
+
     def test_decimals_and_names(self):
         got = s.zones_in(L(("Zone: AEGS_Gladius_1014662727155 Pos: -0.00m 8.26m 0.30m", 20),
                            ("Zone: OOC_Stanton_2b_Daymar Pos: 153.4123km -201.7741km 149.0312km", 38),
