@@ -140,6 +140,18 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in CSR
+- **Hand Weapons:** 3D view with a skin menu for weapons, tools and attachments in the Catalog.
+
+### Improved
+- **Weapon Pictures:** New pictures for all weapons, tools and their skins.
+
+### Fixed
+- **3D Ships:** Fixed ship lettering that was too thick.
+- **Greycat PTV:** Fixed missing colors on its liveries.
+
 ## [2.0.0-beta.38] — 2026-12-28
 
 ### New in CSR
