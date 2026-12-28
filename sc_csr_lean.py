@@ -1,19 +1,18 @@
-"""CSR's look away from the Overview: flat cards with a thin outline, a tinted title bar with a copper mark, slim
-controls, tick scales. What is selected glows softly in copper, nothing gets a hard frame. Loaded after the styles of
-all pages, so a page made of the shared s- and p2- parts gets it by itself: a section is .s-sec or .s-plate, --in is
-the inner edge of every card, --gp the gap between them, --sel and --selt the glow of a row and of a tab.
+"""CSR's look: flat cards with a thin outline, a tinted title bar with a copper mark, slim controls, tick scales.
+What is selected glows softly in copper, nothing gets a hard frame. Loaded after the styles of all pages, so a page
+made of the shared s- and p2- parts gets it by itself: a section is .s-sec or .s-plate, --in is the inner edge of
+every card, --gp the gap between them, --sel and --selt the glow of a row and of a tab, --num the hours behind the first ship, --numb behind the others.
 
-The tokens at the top are for everything, the menu and the windows too. The rules inside .s-page are for the pages.
-The Overview is no .s-page: it keeps the raised look of sc_csr_steel.py and its own size (--z, set by lookSize())."""
+The tokens at the top are for everything, the menu and the windows too. The rules inside .s-page are for the pages."""
 
 LEAN_CSS = r"""
 /* ==== flat cards: tokens. --l1 outlines, --l2 lines between rows, --l3 the strong line ==== */
-:root,.s-ov{
+:root{
   --shine:rgba(185,98,47,.52);--shine2:rgba(185,98,47,.2);
   --sel:radial-gradient(ellipse 46% 105% at 38% 50%,var(--shine),var(--shine2) 56%,transparent);--selt:radial-gradient(ellipse 62% 95% at 50% 112%,var(--shine),var(--shine2) 52%,transparent 78%);
 }
 :root{
-  --l1:rgba(208,222,236,.17);--l2:rgba(208,222,236,.085);--l3:rgba(208,222,236,.32);--card:#13171b;--menu:#0c0e11;
+  --num:#46505a;--numb:#3b444d;--pod1:#39424b;--pod2:#1a1f24;--podsh:1;--l1:rgba(208,222,236,.17);--l2:rgba(208,222,236,.085);--l3:rgba(208,222,236,.32);--card:#13171b;--menu:#0c0e11;
   /* a shadow in a list of shadows can't be "none" */
   --hi:transparent;--hi2:transparent;--tsh:transparent;--rule:var(--l2);--drop:0 0 transparent;--edge:0 0 transparent;--hds:0 0 transparent;--hd:none;
   --well:inset 0 0 0 1px var(--l1);--wellbg:rgba(5,7,9,.45);--btn:transparent;--btnh:rgba(208,222,236,.07);--btns:inset 0 0 0 1px var(--l1);
@@ -21,7 +20,7 @@ LEAN_CSS = r"""
   --slot:radial-gradient(70% 80% at 50% 50%,#262c33 0,#14181c 90%);--slots:inset 0 0 0 1px var(--l2);--top:none;--one:radial-gradient(46% 62% at 50% 50%,#39424b 0,#1a1f24 60%,transparent 100%);
 }
 :root[data-theme="light"]{
-  --l1:rgba(30,42,54,.24);--l2:rgba(30,42,54,.12);--l3:rgba(30,42,54,.45);--card:#f1f4f6;--menu:#dde3e8;--bg:#e4e8ec;--panel:#e4e8ec;--panel2:#e4e8ec;
+  --num:#b9c3cc;--numb:#c6ced5;--pod1:#fff;--pod2:#eef1f4;--podsh:.42;--l1:rgba(30,42,54,.24);--l2:rgba(30,42,54,.12);--l3:rgba(30,42,54,.45);--card:#f1f4f6;--menu:#dde3e8;--bg:#e4e8ec;--panel:#e4e8ec;--panel2:#e4e8ec;
   --hi:transparent;--hi2:transparent;--tsh:transparent;--rule:var(--l2);--drop:0 0 transparent;--edge:0 0 transparent;--hds:0 0 transparent;--hd:none;
   --well:inset 0 0 0 1px var(--l1);--wellbg:rgba(255,255,255,.5);--btn:transparent;--btnh:rgba(30,42,54,.07);--btns:inset 0 0 0 1px var(--l1);
   --gos:0 0 transparent;--on:#fff;--raise:rgba(30,42,54,.05);--fill:var(--accent);--accent-hi:var(--accent);--accent-dim:rgba(185,98,47,.16);
@@ -35,9 +34,6 @@ LEAN_CSS = r"""
 .s-nav hr{margin:.5rem 1.35rem;background:var(--l2);box-shadow:none}.s-foot{gap:.4rem;padding:.6rem 1rem 0}.scopepill{height:1.6rem;padding:0 .2rem}
 .s-tools{padding:.3rem 0 0;border-radius:0;border-top:1px solid var(--l2);background:none;box-shadow:none}.s-tools .iconbtn,.s-tools .statusbtn{height:1.6rem}.s-tools .dot{width:.5rem;height:.5rem;box-shadow:none}
 .s-foot .s-btn{height:1.8rem;border-radius:2px;font-size:.88rem}.scopemenu,.bellmenu,.statusmenu,.kpop{left:12rem}.kpop{left:12rem!important}
-/* ==== the Overview at its own size ==== */
-.s-ov{zoom:var(--z,1);height:calc(100vh/var(--z,1))}
-.s-ov .s-seg>.on{background:var(--selt);color:var(--tx);box-shadow:none}.s-ov .s-seg>select.on{background:var(--chev) no-repeat right .7rem center,var(--selt)}
 /* the windows */
 .set-tabs button[aria-selected="true"]{background:var(--sel);color:var(--tx);box-shadow:none}.useg button.on{background:var(--selt);color:var(--tx);box-shadow:none}.uopt.on{background:var(--sel);box-shadow:var(--btns)}
 /* ==== the pages ==== */
@@ -145,7 +141,25 @@ LEAN_CSS = r"""
 @media(min-height:1250px){.s-page .s-st{padding-top:.42rem;padding-bottom:.42rem}}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}.s-foot{padding:.6rem .5rem 0}.s-tools .iconbtn,.s-tools .statusbtn{height:2rem}
-  .scopemenu,.bellmenu,.statusmenu{left:4rem}.kpop:not(.sheet){left:4rem!important}.s-ov{height:auto}
+  .scopemenu,.bellmenu,.statusmenu{left:4rem}.kpop:not(.sheet){left:4rem!important}
   .s-page{--in:.75rem;padding:.8rem;.s-need,.s-need.paid{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-st{grid-template-columns:1.2rem minmax(0,1fr) 3.4rem 4.4rem minmax(3rem,.6fr) 1.8rem;gap:.5rem}.pay-r{grid-template-columns:minmax(0,1fr) 5.9rem 4.4rem}.s-rh,.s-hero{grid-template-columns:minmax(0,1fr)}.s-rh>.s-coin{width:5rem}.s-facs{grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr))}.s-facs .s-ring .s-coin{width:4rem}}
 }
+/* ==== the Overview: the ships over the full width, four cards below ==== */
+.s-page.s-over{
+  height:100vh;min-height:46rem;
+  .s-head .rt{gap:1.6rem}.s-head .s-seg.s>*{height:1.7rem;padding:0 .8rem;font-size:.88rem}.s-head .s-seg.s>select{padding-right:1.7rem}
+  .s-who{display:flex;gap:.7rem;align-items:center;min-width:0}.s-who b{color:var(--tx)}.s-who a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s-av{width:2rem;height:2rem;box-shadow:0 0 0 1px var(--l3)}.s-av svg{width:1.1rem;height:1.1rem}
+  .s-overg{flex:1;min-height:0;display:grid;gap:var(--gp);grid-template-columns:minmax(0,1fr) 25rem;grid-template-rows:minmax(0,1fr) 8.4rem 10.4rem}.s-overg>.s-sec{min-height:0}
+  .s-ovh{grid-column:1/-1;background:radial-gradient(var(--podr,30%) 64% at var(--podx,50%) 50%,var(--pod1) 0,var(--pod2) 60%,transparent 100%),var(--card)}
+  .scene{position:relative;flex:1;min-height:0;margin:0 calc(-1*var(--in)) -.45rem}.scene>svg{position:absolute;inset:0;width:100%;height:100%;display:block}.scene [data-ship]{cursor:pointer}
+  .scene image{pointer-events:none}.scene text{fill:var(--lb)}.scene .t{fill:var(--tx);font-weight:var(--w-strong)}.scene [data-ship]:hover .t{fill:var(--g1)}.scene .n{fill:var(--num);font-weight:700}.scene .n.b{fill:var(--numb)}.scene .u{fill:var(--lb);font-weight:var(--w-text)}.scene .sh{opacity:var(--podsh)}.scene .ln{fill:none;stroke:var(--dm)}.scene .miss{fill:var(--sil)}
+  .s-cols .bs i,.s-cols .bs .on i{width:.85rem}.s-empty{margin:auto 0}
+  .nx{flex:1;min-height:0;display:grid;grid-template-columns:8rem minmax(0,1fr);gap:.9rem;align-items:center}.nx .s-slot{width:auto;height:100%}.nx>div{min-width:0}.nx b{display:block;font-size:1.2rem}.nx .s-btn{margin-top:.45rem}
+  .s-rings{width:100%}.s-ring .s-coin{width:4.6rem}.s-ring{font-size:.92rem}
+  .s-tiles{gap:.5rem;margin:auto 0}.s-tile .s-slot{height:4rem}
+  .s-tile>span:last-child{box-sizing:content-box;height:2.4em;padding:.25rem 0 .1rem;line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+}
+@media(min-width:901px) and (max-height:960px){.s-page.s-over{.s-overg{grid-template-rows:minmax(0,1fr) 7.6rem 9.8rem}.s-tile .s-slot{height:3.5rem}}}
+@media(max-width:900px){.s-page.s-over{height:auto;min-height:0;.s-head,.s-head .rt{flex-wrap:wrap;gap:.6rem 1.2rem}
+  .s-overg{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.scene{flex:none;aspect-ratio:1240/700}.s-cols{min-height:7rem}.nx .s-slot{height:6rem}}}
 """
