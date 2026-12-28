@@ -71,7 +71,7 @@ const IT_KINDS=[['ship','Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['uti
   ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
 const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
 // the armor of one set: pieces with the same name apart from the word for the piece. {name: {slot: class}}
-const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms|Legs|Helmet|Backpack|Undersuit)\b/g,' ').replace(/\s+/g,' ').trim(), IT_WORN=['undersuit','legs','arms','core','helmet','backpack'];
+const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms|Legs|Pants|Helmet|Backpack|Undersuit|Suit|Flight|Racing|Exploration|Base)\b/g,' ').replace(/\s+/g,' ').trim(), IT_WORN=['undersuit','legs','arms','core','helmet','backpack'];
 function itSets(list){ const S={}; for(const r of list) if(r.x.k==='armor') for(const [c,n] of [[r.c,r.n],...r.sk]){ const q=S[itSetName(n)]=S[itSetName(n)]||{}; if(!q[r.x.slot]) q[r.x.slot]=c; } return S; }
 // what a figure wears to show one piece: the piece, the rest of its set and always an undersuit
 function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const q={undersuit:'cds_undersuit_01_01_01',...sets[itSetName(name)],[slot]:cls}; return IT_WORN.map(s=>q[s]).filter(Boolean); }

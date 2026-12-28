@@ -137,7 +137,7 @@ async paint(tag){const O=this.obj[0];if(!O)return;const p=(O.J.paints||[]).find(
    back: seen from behind. What is on already stays, so a change loads only what is new */
 async wear(L,{solo,back}={},progress){const run=this.gunRun=(this.gunRun||0)+1,was=this.obj,look=(solo?1:0)+(back?2:0);let n=0;progress&&progress(0);
   const got=(await Promise.all(L.map(async([k,t,at])=>{try{const O=was.find(o=>o.key===k)||await this.add('armor',k),P=O.J.paints||[],p=P.find(q=>q.tag===t)||P[0];return[O,p,at]}catch(e){if(e.message!=='none')throw e;return null}}))).filter(Boolean),need=[...new Set(got.flatMap(([O,p])=>this.need(O,p)))];
-  await Promise.all(need.map(h=>this.tex(h).then(()=>{n++;progress&&progress(n/need.length)})));
+  await Promise.all(need.map(h=>Promise.resolve(this.tex(h)).then(()=>{n++;progress&&progress(n/need.length)})));
   if(this.gone||run!==this.gunRun){if(!this.gone)got.forEach(([O])=>{if(!this.obj.includes(O))this.drop(O)});return null}if(!got.length)throw Error('none');
   const now=got.map(g=>g[0]);was.forEach(o=>{if(!now.includes(o))this.drop(o)});this.obj=now;this.lost=[];this.hand=this.fig=true;this.solo=!!solo;got.forEach(([O,p,at])=>{this.paintOf(O,p);O.m=at?M4.trs(at[0],at[1]):M4.id()});
   const v=this.v;if(look!==this.look){const d=nrm(FIG[back?1:0]);this.home={yaw:Math.atan2(d[0],d[2]),pitch:Math.asin(d[1]),zoom:1}}this.fit();if(look===this.look)this.v=v;this.look=look;this.wake();return now[0]}

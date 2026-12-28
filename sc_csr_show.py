@@ -69,7 +69,7 @@ function shMine(s){ const box=$('.s-one .pic'); if(!s.c||!box||location.protocol
 // dresses the figure, or shows the piece alone. Body and set are kept on this PC
 const shBody=()=>localStorage.getItem('csr3dBody')==='f'?'f':'m', shSet=()=>localStorage.getItem('csr3dSet')!=='0', shWorn={};
 async function shDress(v,progress){ const solo=!SH.whole&&!shSet(), cls=SH.tag, L=SH.wear(solo), ask=['',...L].filter(c=>!(c in shWorn)); if(ask.length) Object.assign(shWorn,await fetch('/api/3d?k=wear&c='+encodeURIComponent(L.join(','))).then(r=>r.json()));
-  const P=shPieces(L,shWorn,cls,shBody()); if(!P.length) throw Error('none'); const one=solo&&shWorn[cls].slot==='backpack'; return v.wear(solo?P.map(p=>[p[0],p[1],one?p[2]:null]):P,{solo,back:one},progress); }
+  const P=shPieces(L,shWorn,cls,shBody()); if(!P.length) throw Error('none'); return v.wear(P,{solo,back:shWorn[cls].slot==='backpack'},progress); }
 async function shStart(auto){
   const run=SH.run, c=SH.c, i=SH.info[c], tag=SH.tag, cv=document.createElement('canvas'); cv.className='sh-cv'; cv.setAttribute('aria-label','3D View'); SH.cv=cv; SH.box.append(cv); SH.pct=0; SH.err=''; shBar();
   try{ const V=await shCode(); if(run!==SH.run) return; const v=SH.v=new V(cv,shGet,i.game); v.plain=localStorage.getItem('csr3dPlain')==='1'; if(shHas(i)) v.scene(shScene(localStorage.getItem('csr3dScene'))); v.onmove=()=>{ if(SH.move) SH.move(v); }; v.onlost=()=>{ if(SH.v===v){ const b=SH.box; shEnd(); if(b) b.classList.remove("sh-on"); } };
