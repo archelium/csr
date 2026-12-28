@@ -65,7 +65,7 @@ LEAN_CSS = r"""
   /* rows, scales, pictures */
   .s-row,.s-facts>div,.s-tb td,.p2-kp>div,.p2-bars>*,.p2-bars button,.p2-facts>div,.p2-inj .sd>div,.p2-chk,.s-f4>div,.s-k3>div{box-shadow:none}.p2-kp>div,.s-f4>div,.s-k3>div{border-color:var(--l1)}
   .s-scale{height:.42rem;border-radius:0;background:repeating-linear-gradient(90deg,var(--l1) 0 1px,transparent 1px 10%);box-shadow:none}.s-scale>i{top:auto;height:3px;background:var(--accent-hi);box-shadow:none}.s-scale>i.ok{background:var(--ok)}.s-scale>i.b{background:var(--g4)}
-  .s-slot{border-radius:2px}.s-pic>img{filter:brightness(1.12)}.s-pic.photo>img{filter:none}.s-off .s-pic>img{filter:grayscale(1) brightness(.62) contrast(.9)}
+  .s-slot{border-radius:2px}.s-pic>img{filter:brightness(1.12)}.s-pic.photo>img,.s-pic.paint>img{filter:none}.s-off .s-pic>img{filter:grayscale(1) brightness(.62) contrast(.9)}
   .s-empty{flex:none!important;align-self:start;margin:0;width:auto;min-height:0!important;justify-content:flex-start;padding:.45rem 0;border-radius:0;background:none;box-shadow:none;text-align:left;font-size:.92rem}
   .s-gbox,.s-box{border-radius:2px}.s-gbox{width:1rem;height:1rem}
   .s-disc{width:1.35rem;height:1.35rem;font-size:.8rem;background:none;color:var(--tx);box-shadow:inset 0 0 0 1.5px var(--g2)}.s-disc.a{color:var(--warn);box-shadow:inset 0 0 0 1.5px var(--warn)}.s-disc.g{color:var(--ok);box-shadow:inset 0 0 0 1.5px var(--ok)}

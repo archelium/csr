@@ -143,7 +143,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
-- **Pictures of Places:** 3,053 more places have a picture of their own, made from the game files. A photo of the place still comes first.
+- **Pictures of Places:** 3,072 more places have a picture of their own, made from the game files, on the ground color of the spot. A photo of the place still comes first.
 - **Site Plan:** Every site of Nyx I from above, with turrets, landing pads, ladders, keycard doors and enemy spawns. Click an Enemy Spawn to see who can come out.
 - **Floor Plans:** Every floor of the buildings on Nyx I, with room names, doors, terminals, safes and elevators. Click a building on the Site Plan to go inside.
 - **Site Facts:** Turret damage and reach, watchtowers, who can be there, safes, terminals, loot and what explodes.
@@ -152,6 +152,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Site Plan:** Your live position on the plan of every Nyx I site, floor by floor, with the way to the nearest keycard door, terminal, safe and elevator. Opens on NAV when you are at a site.
 
 ### Improved
+- **Ships:** Factory paint for 193 ship images.
 - **Mission Plan:** Marks missions with an undisclosed next location.
 - **Mission Plan:** Accepted missions are removed when the game is closed.
 - **Places:** Redesigned space maps with star, planet surfaces and asteroid belts. Stations have their own filter.

@@ -8,7 +8,12 @@ Models: sc_ship_meshes.bin and the other mesh files, ships in --motion (KHM1 plu
 ship-motion/work/more/index.json) replace theirs. Guns: --guns holds CLASS.khm1.gz, one mesh per ship gun, and
 groups.json {CLASS: file} for guns that look the same. Pictures: --pics holds index.json {kind: {key: {size: file}}},
 give it once per folder (csr-pics, csr-pics-body, site-pics). --add keeps every pack of the current list and only writes the
-packs of the --pics folders."""
+packs of the --pics folders.
+
+    python tools/build_assets.py OUT --renew KIND --pics DIR [--over DIR]
+
+only the packs of one kind of picture, everything else stays as sc_assets.json has it. --over: a folder with newer
+pictures of the same file names, the ones it lacks come from --pics."""
 import argparse
 import glob
 import gzip
@@ -82,6 +87,47 @@ def without(old, packs):
             "items": {k: v for k, v in items.items() if v}, "blobs": [old["blobs"][n] for n in keep]}
 
 
+def renew(out, kind, pics, over):
+    """sc_assets.json with new packs for one kind of picture. The other packs, their pieces and offsets stay."""
+    path = os.path.join(HERE, "sc_assets.json")
+    man = json.load(open(path, encoding="utf-8"))
+    rows = json.load(open(os.path.join(pics, "index.json"), encoding="utf-8"))[kind]
+    mine = [n for n in man["packs"] if n.startswith(f"pics-{kind}-")]
+    keep = [i for i, b in enumerate(man["blobs"]) if b[0] not in mine]
+    to = {i: n for n, i in enumerate(keep)}
+    blobs = [man["blobs"][i] for i in keep]
+    items = {k: {c: to[i] for c, i in v.items()} for k, v in man["items"].items() if f"pics-{k}" not in mine}
+    fresh = 0
+    for pack in mine:
+        size, body, where, here = pack.rsplit("-", 1)[1], bytearray(), {}, {}
+        for key in sorted(rows):
+            f = rows[key].get(size)
+            if not f:
+                continue
+            new = over and os.path.join(over, os.path.basename(f))
+            fresh += bool(new and os.path.isfile(new))
+            with open(new if new and os.path.isfile(new) else os.path.join(pics, f), "rb") as fh:
+                b = fh.read()
+            sha = hashlib.sha256(b).hexdigest()
+            if sha not in where:
+                where[sha] = len(blobs)
+                blobs.append([pack, len(body), len(b), sha])
+                body += b
+            here[key.lower()] = where[sha]
+        if set(here) != set(man["items"][f"{kind}-{size}"]):
+            raise SystemExit(f"{pack}: other keys than before")
+        items[f"{kind}-{size}"] = here
+        f = f"{pack}-{hashlib.sha256(body).hexdigest()[:10]}.bin"
+        man["packs"][pack] = {"file": f, "size": len(body)}
+        with open(os.path.join(out, f), "wb") as fh:
+            fh.write(body)
+        print(f"{f}  {len(body) / 1e6:.1f} MB  {len(where)} pieces")
+    man["items"], man["blobs"] = {k: items[k] for k in man["items"]}, blobs
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(man, fh, separators=(",", ":"))
+    print("from --over:", fresh, "keys")
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("out")
@@ -90,8 +136,12 @@ def main():
     a.add_argument("--pics", action="append", default=[])
     a.add_argument("--tag", default="models-1")
     a.add_argument("--add", action="store_true")
+    a.add_argument("--renew")
+    a.add_argument("--over")
     a = a.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    if a.renew:
+        return renew(a.out, a.renew, a.pics[0], a.over)
     # pack -> {item name: {key: bytes}}
     packs = {}
     if not a.add:

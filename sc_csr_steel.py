@@ -372,7 +372,7 @@ function picOk(img){ img.parentNode.classList.add('ok'); }
 // what to draw: kind ship, item, place or made (a place from the game files), key the class or the place's name, o.sil the silhouette, o.s 480 or 1600 (made 960), o.now: load at once
 function picHtml(kind,key,o={}){
   const sil=SIL[o.sil]||SIL[kind]||SIL.item;
-  return `<span class="s-pic ${kind==='place'||kind==='made'?'photo':''} ${o.cls||''}" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="${sil}"/></svg>`+
+  return `<span class="s-pic ${kind==='place'||kind==='made'?'photo':kind==='ship'?'paint':''} ${o.cls||''}" aria-hidden="true"><svg viewBox="0 0 100 100"><path fill-rule="evenodd" d="${sil}"/></svg>`+
     (key&&!PIC_OFF?`<img src="${picSrc(kind,key,o.s)}" alt="" ${o.now?'':'loading="lazy"'} decoding="async" onload="picOk(this)" onerror="this.remove()">`:'')+`</span>`;
 }
 function slotHtml(kind,key,o={}){ return `<span class="s-slot ${o.c||''}" style="${o.st||''}">${picHtml(kind,key,o)}${o.in||''}</span>`; }
