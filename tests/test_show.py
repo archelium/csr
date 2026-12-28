@@ -80,6 +80,15 @@ class Shipped(unittest.TestCase):
         self.assertTrue(all(p["size"] < 1000 * 1000 * 1000 for p in self.D["packs"].values()))
         self.assertGreater(len(self.D["items"]["ship"]), 250)
 
+    def test_every_ship_of_the_catalog_has_a_model(self):
+        """The game renames records, the Catalog keeps the old names: both have to lead to a model."""
+        with open(os.path.join(ROOT, "sc_specs.json"), encoding="utf-8") as fh:
+            ships = json.load(fh)["ships"]
+        with mock.patch.object(sc_show, "_manifest", lambda: self.D):
+            st = sc_show.setup("nowhere")
+        self.assertEqual([c for c in ships if not st.ship(c)], [])
+        sc_show._STORE = None
+
     def test_every_ship_starts_in_a_paint_it_has(self):
         with mock.patch.object(sc_show, "_manifest", lambda: self.D):
             st = sc_show.setup("nowhere")
