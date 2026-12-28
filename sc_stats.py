@@ -7302,8 +7302,20 @@ SCAN_POOL_MIN = 24     # fewer logs to read than this parse in-process: a pool t
 
 
 def _scan_workers():
-    """Half the logical CPUs, 2 to 8. Leaves room for the game if it's running."""
-    return max(2, min(8, (os.cpu_count() or 2) // 2))
+    """A quarter of the logical CPUs, 2 to 4, and 2 while the game runs. More saves little: 8 took 41 s, 3 took 45."""
+    return 2 if _sc_process_running() else max(2, min(4, (os.cpu_count() or 2) // 4))
+
+
+def _scan_worker_start():
+    """In a scan worker: everything else on the PC goes first."""
+    import ctypes
+    try:
+        k = ctypes.WinDLL("kernel32")
+        k.GetCurrentProcess.restype = ctypes.c_void_p
+        k.SetPriorityClass(ctypes.c_void_p(k.GetCurrentProcess()), 0x40)        # IDLE_PRIORITY_CLASS
+    except (AttributeError, OSError):
+        pass
+    _end_with_parent()
 
 
 def _end_with_parent():
@@ -7341,7 +7353,7 @@ def _parse_logs(paths, on_done):
         import concurrent.futures as cf
         import pickle
         try:
-            with cf.ProcessPoolExecutor(max_workers=_scan_workers(), initializer=_end_with_parent) as ex:
+            with cf.ProcessPoolExecutor(max_workers=_scan_workers(), initializer=_scan_worker_start) as ex:
                 futs = {ex.submit(scan_log, p): p for p in paths}
                 for f in cf.as_completed(futs):
                     out[futs[f]] = f.result()
