@@ -26,7 +26,9 @@ has no account, login, server, database, analytics, or telemetry.
   corner every 2 seconds. Pictures stay in memory and are never saved or sent. Turn it off in Settings > Kestrel. Only the server
   name is kept, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
   in `csr_planet_turns.json`, not the position itself.
-- **Your clipboard,** only with "Position From /showlocation" on. CSR reads it when something is copied while the game is
+- **Where you died, the spots you save and where you left your ship.** From your logs, and from your position when CSR has it. Kept in
+  `csr_archive.json` and `csr_spots.json`, also after the game deletes a log.
+- **Your clipboard,** only with "Position From /showlocation" on, or for up to 90 seconds after you press SAVE SPOT in Kestrel. CSR reads it when something is copied while the game is
   in front, and only uses the line `/showlocation` puts there. Other text is dropped at once.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
   what you typed. It isn't kept.
@@ -61,7 +63,7 @@ Your logs, your handle, and your stats never leave your machine. The generated
 ## What CSR stores
 Locally only, in `%LOCALAPPDATA%\CSR` (or next to the program in the Portable
 edition): the generated `CSR.html`, cached game-data files, `csr_config.json`, and
-`csr_prefs.json` (your pinned blueprints, the ones you marked as owned and your main accounts), `slate_last_session.json` (your last session on a server for Kestrel), `slate_last_ship.json` (the
+`csr_prefs.json` (your pinned blueprints, the ones you marked as owned and your main accounts), `csr_spots.json` (your saved spots, exact places of deaths and the ship you left), `slate_last_session.json` (your last session on a server for Kestrel), `slate_last_ship.json` (the
 last ship Kestrel saw), `slate_body_temps.json` (how cold and hot it got on each planet), and `csr.log` (what CSR
 did on its last two runs) and `update.log` (the last update). Delete that folder to remove everything. If you turn on
 **Start with Windows**, CSR adds a `CSR` entry under

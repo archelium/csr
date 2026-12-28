@@ -10,6 +10,7 @@ Serves /live, /api/telemetry/live and /api/telemetry/ship like CSR does, with no
 plus /slate_audit.js (load it in the page, then auditLive({touch: true})).
 For layout work and the browser audit only. Nothing here ships in the exe."""
 import argparse
+import collections
 import datetime
 import glob
 import re
@@ -21,6 +22,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import urllib.parse
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,6 +32,7 @@ import sc_assets  # noqa: E402
 import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
 import sc_livelog  # noqa: E402
+import sc_myspots  # noqa: E402
 import sc_off  # noqa: E402
 import sc_servers  # noqa: E402
 import sc_slate  # noqa: E402
@@ -142,6 +145,7 @@ def main():
     ap.add_argument("--bodies", default=None, help="folder with the surface pictures of build_planet_maps.py, see body_dev.py")
     ap.add_argument("--offline", action="store_true", help="models can't be downloaded: 503, the outline stays")
     ap.add_argument("--state-file", default=None, help="JSON merged over every live answer, e.g. {\"log\": {...}}")
+    ap.add_argument("--spots", default=None, help="folder with a csr_archive.json and csr_spots.json: your deaths and spots. A copy, SAVE SPOT writes to it")
     a = ap.parse_args()
     store = sc_assets.setup(tempfile.mkdtemp(prefix="k7models"), lambda: not a.offline)
     if a.packs:
@@ -187,6 +191,18 @@ def main():
     began = started(a.recording) if rec else 0
     moment = lambda: began + seek["start"] + (time.time() - seek["t0"]) * a.speed if rec else time.time()
     keeper = sc_off.Keeper(clock=moment)
+
+    book = spots = None
+    if a.spots:
+        with open(os.path.join(a.spots, "csr_archive.json"), encoding="utf-8") as fh:
+            sessions = [sc_stats._deser_session(s) for s in json.load(fh)["sessions"]]
+        me = collections.Counter(s.get("handle") for s in sessions if s.get("handle") and (s.get("channel") or "LIVE") == "LIVE").most_common(1)[0][0]
+        store2 = sc_myspots.Store(lambda: os.path.join(a.spots, sc_myspots.FILE))
+        book = sc_myspots.Book(store2)
+        book.build(sc_stats, me, sc_stats.account_sessions(sessions, "LIVE", me))
+        read = types.SimpleNamespace(ground=None, pos=None)
+        spots = sc_myspots.Keeper(store2, lambda: live(), lambda: dict(step.state(moment()), me=me), lambda: read, lambda h: me,
+                                  name=lambda body, xyz: sc_myspots.near_name(sc_stats.sc_csr_data.catalog(), body, xyz), now=moment)
 
     held = {"name": a.frame}
     afk = {"on": False, "away": 0, "after": 300, "n": 0, "err": "", "ago": None}
@@ -247,7 +263,14 @@ def main():
                             data[k] = {**data[k], **v} if isinstance(v, dict) and isinstance(data.get(k), dict) else v
                 if "off" not in data:
                     data["off"] = keeper.step(data, data["log"])
-                self._send(200, json.dumps(sc_stats._json_safe(data), default=str))
+                if spots:
+                    data["spots"] = dict(book.for_kestrel(me, [], urllib.parse.parse_qs(p.query).get("sp", [None])[0]), **spots.status())
+                data = sc_stats._json_safe(data)
+                g = ((data.get("log") or {}).get("server") or {}).get("ground")
+                if spots and g:
+                    read.ground = dict(g, id=((step.state(moment()).get("server") or {}).get("shard")))
+                    spots.tick()
+                self._send(200, json.dumps(data, default=str))
             elif p.path == "/api/telemetry/fast":
                 sc_stats.serve_fast(self, live)
             elif p.path == "/api/telemetry/ship":
@@ -288,6 +311,15 @@ def main():
                 n = int(self.headers.get("Content-Length") or 0)
                 print("sound", self.rfile.read(min(n, 1024)), flush=True)
                 self._send(200, '{"ok": true, "status": "OK"}')
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/spots" and spots:
+                n = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(n, 1024)) or b"{}")
+                if body.get("do"):
+                    book.route = None
+                r = {"ok": True, "status": "OK"} if body.get("do") else spots.press()
+                print("spots", body, "->", r["status"], flush=True)
+                self._send(200, json.dumps(r))
                 return
             if urllib.parse.urlsplit(self.path).path == "/api/telemetry/afk":     # the switch only, nothing is pressed
                 n = int(self.headers.get("Content-Length") or 0)

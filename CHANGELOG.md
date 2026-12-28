@@ -152,6 +152,15 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
   your own FPS. Averages per region on top. Counted from recordings with **Game Telemetry Debug Info** on, older ones included.
 - **This Server** in Kestrel's PERFORMANCE popup: average and lowest server FPS since you joined, how long it was slow, and
   whether the graphics card or the processor holds you back.
+- **Places > Yours.** Every death your logs know about since April 2025, kept for good. Logs that are still there are read once more for it.
+  Each says how exact it is: Exact, Place, Region, Body, Space, Last Known or Unknown.
+- **New deaths get the exact spot** when CSR knows your position. So does the ship you leave on the ground.
+- **SAVE SPOT** in Kestrel. Saves where you are. Without a position it waits for `/showlocation`. Rename and remove them in **Places > Yours**.
+- **Your Spots** on Kestrel's surface map and beside your ship, nearest first. Tap one for the way to it. **≈** and a dashed circle mean a region.
+- **Set as Route on Kestrel** for deaths, saved spots and your ship.
+
+### Changed
+- **Names on Kestrel's surface map** no longer cover each other. The farthest ones are left out first.
 
 ### Fixed
 - **A preferences file that can't be read** is kept as `csr_prefs.json.bad`. CSR wrote over it before.

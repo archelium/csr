@@ -58,8 +58,11 @@ import sc_csr_load
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
+import sc_csr_spots
 import sc_csr_pages2
 import sc_csr_steel
+import sc_deaths
+import sc_myspots
 import sc_plan
 import sc_qr
 import sc_keys
@@ -89,7 +92,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 32
+PARSER_VERSION = 33
 
 
 # --------------------------------------------------------------------------- #
@@ -941,7 +944,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         if on_seen:
             on_seen()
         try:
-            body = json.dumps(_json_safe(live_payload(_PHONE["live"], urllib.parse.parse_qs(parts.query).get("sv", [None])[0])), default=str)
+            body = json.dumps(_json_safe(live_payload(_PHONE["live"], *_revs(parts.query))), default=str)
         except Exception as e:
             self._send(200, json.dumps({"ok": False, "error": str(e)}))
             return
@@ -954,7 +957,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -962,7 +965,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
-                                   else _PIPS.do(body) if parts.path.endswith("/pips") else slate_action(body)))
+                                   else _PIPS.do(body) if parts.path.endswith("/pips")
+                                   else spots_press(body) if parts.path.endswith("/spots") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1279,10 +1283,58 @@ def start_name_reader(live):
                          near=lambda: _bodies_near(live), pace=lambda: _pace(live),
                          spots=lambda: _spots_near(live))
     _SHARD_READER = r
-    clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip")), r.heard,
+    clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip") or _KEEPER and _KEEPER.waiting()), r.heard,
                          front=lambda: sc_screen.game_window() is not None, say=cok)
     threading.Thread(target=clip.run, name="showlocation", daemon=True).start()
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
+
+
+# your deaths and spots, see sc_myspots. The keeper starts with the readers above
+_SPOT_STORE = sc_myspots.Store(lambda: os.path.join(app_dir(), sc_myspots.FILE))
+_BOOK = sc_myspots.Book(_SPOT_STORE)
+_KEEPER = None
+
+
+def _spot_key(handle):
+    now = tlm_channel_now(None)
+    return sc_csr_data.rep_key(CHANNEL_ALIAS.get(now[0], now[0]) if now else "LIVE", handle)
+
+
+def start_spots(live):
+    global _KEEPER
+    if _KEEPER is None:
+        _KEEPER = sc_myspots.Keeper(_SPOT_STORE, live, lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
+                                    lambda: _SHARD_READER, _spot_key, name=lambda body, xyz: sc_myspots.near_name(sc_csr_data.catalog(), body, xyz), say=cok)
+        threading.Thread(target=_KEEPER.run, name="spots", daemon=True).start()
+
+
+def spots_live(log, have=None):
+    """The "spots" block of the live view: Kestrel's list and what the SAVE SPOT key says."""
+    me = (log or {}).get("me")
+    if not me:
+        return None
+    out = _BOOK.for_kestrel(_spot_key(me), sc_livelog.get_died(CORPSE_BODY_RE), have)
+    return dict(out, **(_KEEPER.status() if _KEEPER else {"wait": 0, "saved": None}))
+
+
+def spots_press(body=None):
+    """The SAVE SPOT key, or {"do": "clear"} when the route from CSR's page was taken off on Kestrel."""
+    if isinstance(body, dict) and body.get("do") == "clear":
+        _BOOK.route = None
+        return {"ok": True, "status": "OK"}
+    return _KEEPER.press() if _KEEPER else {"ok": False, "status": "NO_SERVER"}
+
+
+def spots_page(channel, account, body=None):
+    """/api/spots: an account's deaths and spots, after a change when there is a body."""
+    if not isinstance(account, str) or not account or not isinstance(channel, str):
+        return {"ok": False, "error": "No account."}
+    key = sc_csr_data.rep_key(channel, account)
+    log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+    mine = str(log.get("me") or "").lower() == account.lower() and _spot_key(account) == key
+    live = sc_livelog.get_died(CORPSE_BODY_RE) if mine else []
+    res = _BOOK.act(key, body, live) if isinstance(body, dict) else {"ok": True}
+    return dict(res, **_BOOK.page(key, live)) if res["ok"] else res
 
 
 _AFK = None                 # sc_afk.Keeper once CSR serves
@@ -1322,10 +1374,15 @@ def _reading(p):
 _OFF = sc_off.Keeper(lambda: os.path.join(_APP_DIR, sc_off.FILE) if _APP_DIR else None)
 
 
-def live_payload(live, sv=None):
+def _revs(query):
+    q = urllib.parse.parse_qs(query)
+    return q.get("sv", [None])[0], q.get("sp", [None])[0]
+
+
+def live_payload(live, sv=None, sp=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
-    (`sv`: the surface revision the page has, see surface_payload)."""
+    (`sv`: the surface revision the page has, see surface_payload, `sp`: the one of your spots)."""
     data = dict(live())
     try:
         data["log"] = sc_livelog.share_ages(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]))
@@ -1362,6 +1419,10 @@ def live_payload(live, sv=None):
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
+    try:
+        data["spots"] = spots_live(data["log"], sp)
+    except Exception:
+        data["spots"] = None
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -1528,7 +1589,7 @@ def tlm_api_get(path, live, status, on_seen):
         return None if ship is None else json.dumps(ship)
     if parts.path.endswith("/live"):
         on_seen()
-        data = live_payload(live, urllib.parse.parse_qs(parts.query).get("sv", [None])[0])
+        data = live_payload(live, *_revs(parts.query))
     else:
         data = status()
     return json.dumps(_json_safe(data), default=str)
@@ -4755,6 +4816,12 @@ def ship_kill_events(events, me, me_id):
             "player_ships": players, "lost": lost}
 
 
+def stamp_secs(a, b):
+    """Seconds from one log stamp to another, None for a bad one."""
+    a, b = parse_dt(a), parse_dt(b)
+    return round((b - a).total_seconds()) if a and b else None
+
+
 def scan_log(path):
     """Extract one session's stats from a single Game.log file."""
     try:
@@ -4870,6 +4937,7 @@ def scan_log(path):
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
     accepts = sc_plan.AcceptLog()      # contracts you accepted yourself, and the shared ones
+    death_log = sc_deaths.DeathLog()
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
@@ -4905,6 +4973,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_deaths.MARKS):
+                    death_log.feed(line, p, stamp_secs)
                 if any(k in line for k in sc_plan.ACCEPT_MARKS):
                     accepts.feed(line, p)
                 if "Loading screen for " in line or (load_t.login_at is None and "<LoginCompleted>" in line):
@@ -5517,9 +5587,7 @@ def scan_log(path):
     places_seen = sorted({c for a, c in places if not _me or a.lower() == _me})
     air = air_episodes(air_spans, _me)
 
-    def _sec(a, b):
-        a, b = parse_dt(a), parse_dt(b)
-        return round((b - a).total_seconds()) if a and b else None
+    _sec = stamp_secs
     shiplog = ship_log.result(first, _me, me_id, _sec)
     ship_kills = ship_kill_events(vkills, _me, me_id)
     inv = inventory_check(inv_reads, inv_votes, inv_sorts, inv_budget, inv_rewards, _me, me_id)
@@ -5570,6 +5638,7 @@ def scan_log(path):
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
         "places": places_seen, "surface": surface, "shiplog": shiplog,
+        "died": death_log.result(first, handle, own_ids, CORPSE_BODY_RE, _sec),
         "accepts": accepts.result(first, _sec), "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
@@ -7013,10 +7082,18 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
         "career": career_f, "patches": patches, "order": order, "months": months,
         "patch_playtime": [[k, patches[k]["hours"]] for k in order],
         "eras": eras,
-        "csr": {**sc_csr_data.account(sys.modules[__name__], sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
+        "csr": {**_account_csr(sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
         "profile": prof,
         "orgs": orgs,
     }
+
+
+def _account_csr(sessions, channel, handle):
+    try:
+        _BOOK.build(sys.modules[__name__], sc_csr_data.rep_key(channel, handle), sessions)
+    except Exception as e:              # the page works without the deaths
+        cwarn(f"deaths skipped: {e!r}")
+    return sc_csr_data.account(sys.modules[__name__], sessions, channel, handle)
 
 
 def split_accounts(sessions):
@@ -7547,6 +7624,7 @@ def _archive_object(archive_file=None):
         obj = {"v": ARCHIVE_VERSION, "app": "CSR", "version": CSR_VERSION,
                "saved": datetime.now().isoformat(), "sessions": []}
     obj["prefs"] = load_prefs()           # pins and main accounts ride along
+    obj["spots"] = _SPOT_STORE.data()     # so do saved spots and exact deaths
     return obj
 
 
@@ -7786,6 +7864,8 @@ def import_zip_file(path, root=None, archive_file=None, merge=True):
                     save_prefs(merge_prefs(load_prefs(), obj["prefs"]))
                 except Exception:
                     pass
+            if isinstance(obj.get("spots"), dict):
+                _SPOT_STORE.take(obj["spots"])
         files = {}
         for i in z.infolist():
             parts = i.filename.split("/")
@@ -7984,8 +8064,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -10010,14 +10090,14 @@ $('#dmFile').onchange=e=>{
       headers:{'Content-Type':'application/zip'},body:f}).then(r=>r.json()).then(res=>{
         if(!res.ok) throw new Error(res.error||'bad file'); })), Promise.resolve());
   Promise.all(jsons.map(f=>f.text())).then(texts=>{
-    let sessions=[], telemetry=[], bad=0, prefs={pins:{}, main:{}};
-    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); } else bad++;
+    let sessions=[], telemetry=[], spots=[], bad=0, prefs={pins:{}, main:{}};
+    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); if(d.spots) spots.push(d.spots); } else bad++;
       const q=d&&d.prefs; if(q){ Object.entries(q.pins||{}).forEach(([a,ks])=>{ prefs.pins[a]=[...new Set((prefs.pins[a]||[]).concat(ks||[]))]; });
         Object.entries(q.main||{}).forEach(([c,a])=>{ if(!prefs.main[c]) prefs.main[c]=a; }); } }catch(_){ bad++; } });
     if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }
-      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs})})
+      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs,spots})})
         .then(r=>r.json()).then(res=>{
           if(res.ok){ CSRTerm.finish(()=>location.reload()); }
           else{ CSRTerm.fail('Not imported. '+(res.error||'The file is damaged.')); }
@@ -10697,6 +10777,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
 
     start_name_reader(recorder.live)
     start_anti_afk(recorder.live)
+    start_spots(recorder.live)
     csr_banner()
     # scanning runs in the BACKGROUND so the browser can open onto the animated
     # loading terminal immediately, instead of waiting for the scan to finish.
@@ -10773,6 +10854,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(200, json.dumps(csr_plan()))
                 except Exception as e:
                     cwarn(f"mission plan: {e!r}")
+                    self._send(500, "{}")
+            elif p == "/api/spots":
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                try:
+                    self._send(200, json.dumps(spots_page(q.get("channel", ["LIVE"])[0], q.get("account", [""])[0])))
+                except Exception as e:
+                    cwarn(f"spots: {e!r}")
                     self._send(500, "{}")
             elif p == "/api/places":
                 self._send(*sc_csr_placedata.places_answer(self.headers.get("If-None-Match")))
@@ -10933,6 +11021,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/spots":                # rename, remove, route
+                try:
+                    b = json.loads(self._body() or "{}")
+                    res = spots_page(b.get("channel") or "LIVE", b.get("account"), b) if isinstance(b, dict) else {"ok": False, "error": "Bad request."}
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/plan":                 # a place, a stop or the order set by hand
                 try:
                     res = sc_csr_placedata.act(sys.modules[__name__], json.loads(self._body() or "{}"), csr_plan)
@@ -10970,6 +11065,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     inc = json.loads(body).get("prefs")
                     if isinstance(inc, dict):
                         save_prefs(merge_prefs(load_prefs(), inc))
+                    got = json.loads(body).get("spots") or []          # one of each file
+                    for d in [got] if isinstance(got, dict) else got:
+                        _SPOT_STORE.take(d)
                 except Exception:
                     pass
                 note = None
@@ -11168,6 +11266,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/spots":
+                self._send(200, json.dumps(spots_press(_read_action_body(self))))
             elif p == "/api/telemetry/pips":
                 self._send(200, json.dumps(_PIPS.do(_read_action_body(self))))
             elif p == "/api/telemetry/action":

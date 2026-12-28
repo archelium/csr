@@ -1810,6 +1810,10 @@ function drawLocal(s){
 /* ---- surface map: 5.0 Game.log starts tracking a place as you near it, with its position in metres from the planet centre.
    Places from every scanned log plus the live one (payload surface). z is up: lat = asin(z/r), lon = atan2(y, x). ---- */
 let SURF=null;
+/* your deaths, saved spots and the ship you left. list: {id, k: d s h, name, sys, body, xyz in m, r in km, err, t, n, last}, wait: seconds SAVE SPOT still waits,
+   saved: the spot saved just now, route: {rev, id} from CSR's page */
+var SPOTS={rev:null,list:null,wait:0,saved:null,route:null};
+function spotsTake(s){if(!s){SPOTS={rev:null,list:null,wait:0,saved:null,route:null};return}SPOTS={rev:s.rev,list:s.list||(s.rev===SPOTS.rev?SPOTS.list:null),wait:s.wait||0,saved:s.saved||null,route:s.route||null}}
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
 const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE'],city:['#eafcff','CITY'],outpost:['#5bd1e6','OUTPOST'],facility:['#8cc9d6','FACILITY'],outlaw:['#ff8a94','OUTLAW'],derelict:['#a9bcc4','DERELICT'],wreck:['#d9a066','WRECK'],other:['#7a8a96','OTHER']};
 function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
@@ -2119,9 +2123,9 @@ function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.sp
 const CSRL={at:0,off:null,cur:null};
 function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;if(CSRL.cur&&!p.off)OFFEND=n+3000;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
 async function poll(){let wait=2000,p=null;
- try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
+ try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);if(SPOTS.list)u.searchParams.set('sp',SPOTS.rev);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)countEvents(p.events);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.pips=(p&&p.pips)||null;MODEL.gear=(p&&p.gear)||{};MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)countEvents(p.events);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
