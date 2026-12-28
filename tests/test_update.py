@@ -476,6 +476,23 @@ class UpdaterTests(Base):
             self.clock += 9 * U.CHECK_S
             self.u.tick()
 
+    def test_checks_at_the_start_and_every_hour(self):
+        new = lambda: U.Updater(self.host, "2.0.0-beta.26", self.data, self.exe, now=lambda: self.clock)      # noqa: E731, make() forces a check
+        with mock.patch.object(U, "fetch_releases", return_value=[]) as get:
+            self.u.check(force=True)
+            for wait, calls in ((U.CHECK_S - 1, 1), (1, 2), (60, 2)):
+                self.clock += wait
+                self.u.check()
+                self.assertEqual(get.call_count, calls)
+            u = new()                             # started again a minute after the last check: not again
+            u.check()
+            self.assertEqual(get.call_count, 2)
+            self.clock += U.START_S
+            u.check()                             # same run: once an hour
+            self.assertEqual(get.call_count, 2)
+            new().check()                         # the next start asks
+            self.assertEqual(get.call_count, 3)
+
     def test_failed_check_keeps_the_last_list(self):
         with mock.patch.object(U, "fetch_releases", side_effect=OSError("down")):
             self.assertFalse(self.u.check(force=True))

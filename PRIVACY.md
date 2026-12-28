@@ -46,7 +46,7 @@ While it is **building the dashboard**, CSR contacts:
   **public** RSI Citizen profile & organizations page (the same info anyone can
   see by visiting your public profile).
 - **api.star-citizen.wiki** / **starcitizen.tools** — item, mission and blueprint data.
-- **api.github.com** — the list of CSR releases, once every 6 hours while CSR runs, to show
+- **api.github.com** — the list of CSR releases, when CSR starts and once an hour while it runs, to show
   when a new version or beta is out. GitHub sees your IP address and the name "CSR-update-check".
   Nothing about you is sent.
 - **github.com** / **release-assets.githubusercontent.com** — the new `CSR.exe`, when you click

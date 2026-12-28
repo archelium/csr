@@ -32,7 +32,8 @@ SCHEME = "https"
 ASSET = "CSR.exe"
 MAX_SIZE = 300 * 1000 * 1000
 NOTES_MAX = 40000                 # characters of release notes kept per version
-CHECK_S = 6 * 3600
+CHECK_S = 3600
+START_S = 300                     # CSR just started: checks again when the last one is older than this
 QUIET_S = 600                     # after the game closed, and without an open page
 HEALTH_S = 90                     # how long the new version gets to answer
 SELFTEST_S = 90
@@ -532,6 +533,7 @@ class Updater:
         self.cache = os.path.join(data_dir, "sc_updates.json")
         self.result_file = os.path.join(self.dir, "result.json")
         self.releases, self.checked, self.check_error = None, 0.0, False
+        self.started = False                 # this run has checked once
         self.lock = threading.RLock()
         self.cancel_flag = threading.Event()
         self.thread = None
@@ -592,10 +594,11 @@ class Updater:
             pass
 
     def check(self, force=False):
-        """Refresh the list when it's older than CHECK_S. The last good one stays on any failure."""
+        """Refresh the list when it's older than CHECK_S, at the start than START_S. The last good one stays on any failure."""
         if self.mode() == "off" and not force:
             return False
-        if not force and 0 <= self.now() - self.checked < CHECK_S:
+        if not force and 0 <= self.now() - self.checked < (CHECK_S if self.started else START_S):
+            self.started = True
             return True
         try:
             rel = fetch_releases()
@@ -604,6 +607,7 @@ class Updater:
             self.host.log(f"update check failed: {e}")
             return False
         self.releases, self.checked, self.check_error = rel, self.now(), False
+        self.started = True
         try:
             with open(self.cache + ".tmp", "w", encoding="utf-8") as fh:
                 json.dump({"t": self.checked, "releases": rel}, fh)

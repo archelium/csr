@@ -59,8 +59,11 @@ def setup(folder, enabled=lambda: True):
     return _STORE
 
 
-def answer(path, running=lambda: False):
-    """(code, body, content type, headers) for /api/3d?k=js, k=info&c=class, k=ship, gun or tex&c=key."""
+def answer(path, running=lambda: False, on=lambda: True):
+    """(code, body, content type, headers) for /api/3d?k=js, k=info&c=class, k=ship, gun or tex&c=key.
+    Switched off, no ship has a model: the page keeps its picture and shows no 3D button."""
+    if not on():
+        return 200 if "k=info" in path else 404, "{}", "application/json", None
     q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(path).query).items()}
     kind, key = q.get("k"), q.get("c")
     if kind == "js":

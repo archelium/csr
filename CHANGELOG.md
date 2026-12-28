@@ -140,10 +140,19 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in Kestrel
+- **Temperature:** Current temperature, short-term forecast, daily range and next sunrise or sunset for places on Nyx I.
+
+### Fixed
+- **Site Plans:** Switches under the plan cut off in narrow, tall windows.
+
 ## [2.0.0-beta.35] — 2026-12-28
 
 ### New in CSR
-- **3D Ships:** Interactive 3D models of every ship in the Catalog and in Loadouts, with paints, installed guns, landing gear and doors.
+- **3D Ships:** Interactive 3D models of every ship in the Catalog, in Loadouts and on your ship pages, with paints, installed guns, landing gear and doors.
+- **3D Setting:** On/off switch for 3D ships in Settings > Online Data. Automatic switch to images on slow PCs.
 - **Place Images:** Images of 3,072 places, generated from the game files.
 - **Site Plans:** Top-down plans of 899 sites on Nyx I with turrets, landing pads, keycard doors and enemy spawns.
 - **Floor Plans:** Building interiors on Nyx I with rooms, doors, terminals, safes and elevators.
@@ -152,6 +161,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### New in Kestrel
 - **Site Plan:** Live position and floor on the site plan, with the nearest door, terminal, safe and elevator.
 - **Feed:** Seven filters, with session statistics, destroyed ships, players seen and earned blueprints.
+
+### Improved
+- **Updates:** Update check at every start and every hour instead of every 6 hours.
 
 ### Fixed
 - **Places:** Asteroid belts missing on one side at medium zoom.
