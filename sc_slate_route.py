@@ -25,6 +25,11 @@ function routeRows(stops, n, fuel) {
   }
   return out;
 }
+/* two stops can share a name, their area tells them apart. short: the area alone, for the list */
+function routeName(s, stops, short) {
+  const same = s.area && stops.some(q => q !== s && q.name === s.name);
+  return !same ? s.name : short ? s.area : s.name + ', ' + s.area;
+}
 /* what the card says to do: [word, SCU or null, goods], three lines at most */
 function routeTasks(s) {
   const L = (s.un || []).map(x => ['UNLOAD', x[0], x[1]]).concat((s.lo || []).map(x => ['LOAD', x[0], x[1]]));
@@ -51,22 +56,22 @@ function routeFit(h, room, most) {
     if (n >= 2 || !v || k < 3) return [Math.max(2, Math.min(most, n)), k];
   }
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {routeRows, routeTasks, holdView, routeFit});
+if (typeof module !== 'undefined') Object.assign(module.exports, {routeRows, routeName, routeTasks, holdView, routeFit});
 """
 
 ROUTE_JS = r"""
 /* ---------- the Mission Plan's stops ---------- */
 const routeOf=()=>{const r=MODEL.live&&MODEL.route;return r&&r.stops&&r.stops.length?r:null};
-/* time and length of the way to a stop. x: {esc, mmss, gmT, kmT, spot(name) -> [km, bearing] on this body} */
+/* time and length of the way to a stop. x: {esc, mmss, gmT, kmT, spot(stop) -> [km, bearing, its name on the map] on this body} */
 function routeWay(s,x){const p=x.spot(s);return[s.s?x.mmss(s.s):'',p?x.kmT(p[0]):s.gm!=null?x.gmT(s.gm):s.km!=null?x.kmT(s.km):'']}
 /* the card. Where you stand already, without cargo to move, the contract's objective says more: no card */
 function route3(ic,x){const r=routeOf();if(!r)return'';const s=r.stops[0],p=x.spot(s),L=routeTasks(s);if(!L.length&&(s.near||p&&p[0]<2))return'';const w=routeWay(s,x).filter(Boolean).join(', ');
- return`<h3><em>${ic('x-pin')}NEXT STOP${r.stops.length>1?`<button class="pn rs" tabindex="-1">${r.stops.length} LEFT</button>`:''}</em>${w?`<span>${s.s?ic('x-clock'):''}${w}</span>`:''}</h3><div class="ti">${x.esc(s.name)}</div>`+
+ return`<h3><em>${ic('x-pin')}NEXT STOP${r.stops.length>1?`<button class="pn rs" tabindex="-1">${r.stops.length} LEFT</button>`:''}</em>${w?`<span>${s.s?ic('x-clock'):''}${w}</span>`:''}</h3><div class="ti">${x.esc(routeName(s,r.stops))}</div>`+
   (L.length?L.map(([w,n,g])=>`<div class="ob rs"><i>${w}</i><b>${w?n==null?'—':n:''}</b><span>${w?'SCU ':''}${x.esc(g)}</span></div>`).join(''):`<div class="ob rs"><span>${x.esc(s.title||s.area||s.type||'')}</span></div>`)}
 /* the list beside the ship, for a plan with more than one stop */
 function routeList(n,x){const r=routeOf();if(!r||!r.plan||r.stops.length<2)return'';const sum=k=>r.stops.reduce((a,s)=>a+(s[k]||0),0),pc=v=>v==null?'—':v<1?'<1 %':Math.round(v)+' %',[most,held]=routeFit(r.stops[0].hold,x.room==null?9999:x.room,n-2);
  return`<p class="rr hd"><span></span><span>ROUTE</span><b>TIME</b><b>FUEL</b></p>`+routeRows(r.stops,most,x.fuel).map(q=>q.h?`<p class="rz"><span>${q.h}</span></p>`:q.more?`<p class="rr"><span></span><span>+${q.more} more</span></p>`:
-  `<p class="t rr ${q.nx?'nx':''}" data-a="${x.spot(q.s)?'to':'jsel'}:${encodeURIComponent(q.s.marker)}"><i>${q.k}</i><span>${x.esc(x.shortN(q.s.name).replace(/^([A-Z]{3}-L\d .+) Station$/,'$1'))}</span><b>${q.s.s==null?'—':x.mmss(q.s.s)}</b><b class="${q.no?'r':''}">${q.s.gm==null?'':q.no?'NO':pc(q.s.fuel)}</b></p>`).join('')+
+  `<p class="t rr ${q.nx?'nx':''}" data-a="${(p=>p&&p[2]?'to:'+encodeURIComponent(p[2]):'jsel:'+encodeURIComponent(q.s.marker))(x.spot(q.s))}"><i>${q.k}</i><span>${x.esc(x.shortN(routeName(q.s,r.stops,1)).replace(/^([A-Z]{3}-L\d .+) Station$/,'$1'))}</span><b>${q.s.s==null?'—':x.mmss(q.s.s)}</b><b class="${q.no?'r':''}">${q.s.gm==null?'':q.no?'NO':pc(q.s.fuel)}</b></p>`).join('')+
   `<p class="rr end"><span></span><span>To the End</span><b>${x.mmss(sum('s'))}</b><b>${r.stops.some(s=>s.fuel!=null)?pc(sum('fuel')):''}</b></p>`+routeHold(r.stops[0],x,held)}
 function routeHold(s,x,k){const h=s.hold,v=holdView(h,k);if(!v)return'';const f=n=>n.toLocaleString('en-US');
  return`<div class="rh"><div class="h"><span>HOLD AFTER ${x.esc(x.shortN(s.name).toUpperCase())}</span><span><b class="${v.over?'a':''}">${h.guess?'~':''}${f(h.scu)}</b> <em class="${h.sure||h.cap==null?'':'a'}">${h.cap==null?'SCU':`/ ${!h.sure&&h.caps.length>1?h.caps.map(f).join(' or '):f(h.cap)} SCU`}</em></span></div>`+

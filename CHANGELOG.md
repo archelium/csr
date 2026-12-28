@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-five 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the thirty-six 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -139,6 +139,26 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.36] — 2026-12-28
+
+### New in Kestrel
+- **Your Ship on the Map:** Icon with direction and distance for the parked ship, with SET ROUTE and REMOVE. UNDO for 5 seconds. Reset at the next login.
+- **Flight Over a Site:** Ship icon with heading and height above ground.
+- **Grid:** Metre grid on open ground within 5 km of the parked ship.
+- **Temperature:** Current temperature, short-term forecast, daily range and next sunrise or sunset for places on Nyx I.
+
+### Improved
+- **Temperature on Nyx I:** Measured course of the day, with exact times for the lowest and highest temperature.
+- **Known Issues:** List of limits and workarounds, linked in the status menu.
+
+### Fixed
+- **Kestrel Missions:** Wrong place and distance for missions at places with a common name, such as campsites.
+- **Kestrel Feed:** Finished contracts listed under System instead of Missions.
+- **Kestrel Power Pips:** Incorrect pip count. Steps from the reset instead.
+- **Kestrel Power Pips:** No response in a browser or on a touchscreen connected to the gaming PC.
+- **Kestrel Site Plan:** Room names hidden under the floor keys.
+- **Site Plans:** Switches cut off in narrow, tall windows.
 
 ## [2.0.0-beta.35] — 2026-12-28
 

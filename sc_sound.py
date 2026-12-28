@@ -14,7 +14,7 @@ import zlib
 RATE = 22050
 PACK = "sc_sounds.bin"
 CUES = ("pull", "sink", "gear", "misl", "misl2", "c_hull", "c_o2", "c_helm", "shields", "ready", "arrive", "share", "party", "launch", "w_power",
-        "w_thrust", "w_hull", "h100", "h50", "h30", "h20", "h10")
+        "w_thrust", "w_hull", "h100", "h50", "h30", "h20", "h10", "order", "find")
 VERSION = "12"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
@@ -41,6 +41,17 @@ def swell(freqs, secs, vol=0.3):
                              for i in range(n)))
 
 
+def bell(notes, vol=0.4):
+    """Soft notes that fade out: [(Hz, starts at, seconds)]."""
+    out = [0.0] * int(RATE * max(at + secs for _, at, secs in notes))
+    for f, at, secs in notes:
+        for i in range(int(RATE * secs)):
+            t = i / RATE
+            env = t / 0.09 if t < 0.09 else 200 ** (-(t - 0.09) / (secs - 0.09))
+            out[int(RATE * at) + i] += vol * env * math.sin(2 * math.pi * f * t)
+    return array.array("h", (int(32767 * max(-1.0, min(1.0, v))) for v in out))
+
+
 def quiet(secs):
     return array.array("h", bytes(2 * int(RATE * secs)))
 
@@ -56,6 +67,10 @@ def tones(cue):
         return (tone(1900, 1900, 0.07, 0.6) + quiet(0.05)) * 5
     if cue == "share":      # without the pack: the soft chord, again after 3 s
         return swell((294, 440, 587), 1.0, 0.45) + quiet(2.0) + swell((294, 440, 587), 1.0, 0.45)
+    if cue == "order":      # the squad: two notes up for an order, one low pair for a find
+        return bell(((392, 0, 0.55), (523, 0.26, 0.8)))
+    if cue == "find":
+        return bell(((440, 0, 0.7), (330, 0.02, 0.7)), 0.3)
     if cue in ("launch", "arrive"):
         return swell((523,), 0.3, 0.45) + swell((659,), 0.5, 0.45)
     if cue == "party":

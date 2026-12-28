@@ -40,6 +40,20 @@ class SurfTests(unittest.TestCase):
         got = self.js("surfJoin([['a',10,10,false],['b',13,12,false],['c',40,10,false],['m',11,11,true]],7)")
         self.assertEqual(got, [["a", 10, 10, 1], ["c", 40, 10, 0], ["m", 11, 11, 0]])      # a mission's pin always shows
 
+    def test_mission_places_that_share_a_name(self):
+        """SC 5.0, 2026-12-28: "Go To Campsite" went to a campsite 2,710 km away, the marker stood 11 km off"""
+        base = "[['Campsite',416650,566670,718570,'xs'],['Necro',1000,0,0,'cache'],['Post',5000,0,0,'outpost'],['Post',90000,0,0,'outpost']]"
+        goals = ("[{name:'Campsite',area:'Last County',xyz:[-686520,-236693,-691806]},{name:'Campsite',area:'Vera Rest',xyz:[-639095,-395203,-666079]},"
+                 "{name:'Necro',area:'X',xyz:[1200,0,0]},{name:'Post',area:'Hill',xyz:[5100,0,0]},{name:'Fort',area:'Y',xyz:[1,2,300000]},{name:'Campsite',area:'Last County',xyz:[-686500,-236693,-691806]}]")
+        got = self.js("surfGoals(%s,%s)" % (base, goals))
+        self.assertEqual(got["names"], ["Campsite, Last County", "Campsite, Vera Rest", "Necro", "Post, Hill", "Fort", "Campsite, Last County"])
+        rows = {r[0]: r[1:4] for r in got["rows"]}
+        self.assertEqual(rows["Campsite, Last County"], [-686520, -236693, -691806])
+        self.assertEqual(rows["Campsite"], [416650, 566670, 718570])      # still on the map, without a mission
+        self.assertEqual((rows["Post, Hill"], rows["Post"]), ([5100, 0, 0], [90000, 0, 0]))
+        self.assertEqual(len(got["rows"]), 7)
+        self.assertEqual(self.js("(b=>surfGoals(b,[]).rows===b)(%s)" % base), True)
+
     def test_new_hamlet(self):
         got = self.js("surfTo(B,surfUnit(%s),surfUnit([-705537,-135641,-700525]))" % json.dumps(AT_1833[2]))
         self.assertAlmostEqual(got["km"], 6.4, delta=1)

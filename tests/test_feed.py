@@ -50,6 +50,28 @@ class LogTests(unittest.TestCase):
         self.assertTrue(got[0][1].startswith("Guard the Client") and got[1][1] == got[0][1])
         self.assertEqual([f for _, f in got[2:]], [None, None])         # a contract without [BP], and none near
 
+    def end(self, sec, mid, how="Complete"):
+        return at(sec) + f"[Notice] <EndMission> Ending mission for player. MissionId[{mid}] Player[Me] PlayerId[1] CompletionType[{how}] Reason[Mission Ended] [Team_MissionFeatures][Missions]"
+
+    def test_a_contract_that_ends_with_its_bare_title(self):
+        """SC 5.0: no "Contract Complete:" in front, the end is in the line before, seen 2026-12-28"""
+        a, b, c = (f"{x}1111111-0000-0000-0000-000000000001" for x in "abc")
+        T = "Destroyed Hopes <EM4>[50 Rep]</EM4>"
+        for order in (0, 1):
+            self.setUp()
+            for n, (mid, how) in enumerate(((a, "Complete"), (b, "Fail"))):
+                two = [self.end(50 + n, mid, how), note(50 + n, T, 20 + n, mid)]
+                self.feed(note(1 + n, "Contract Accepted:  " + T, 1 + n, mid), *(two[::-1] if order else two))
+            got = [(n["text"], n["group"]) for n in self.s.state()["notices"]]
+            self.assertEqual(got[1::2], [("Contract Complete: Destroyed Hopes", "msn"), ("Contract Failed: Destroyed Hopes", "msn")])
+            self.assertEqual([x["status"] for x in self.s.state()["contracts"]], ["complete", "failed"])
+        self.feed(note(60, "Destroyed Hopes", 30), note(61, "Destroyed Hopes", 31, c))       # not that contract's: as it came
+        self.assertEqual([n["group"] for n in self.s.state()["notices"]][-2:], ["alert", "alert"])
+
+    def test_the_games_placeholder_is_no_notice(self):
+        self.feed(note(1, "Downloading: <= UNINITIALIZED =>", 1))
+        self.assertEqual(self.s.state()["notices"], [])
+
     def test_one_receipt_counts_once(self):
         ln = note(5, "Received Blueprint: Veil", 9)
         self.feed(ln, ln)

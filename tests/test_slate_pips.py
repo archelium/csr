@@ -29,8 +29,19 @@ class ModelTests(unittest.TestCase):
     def test_bars_match_the_server(self):
         vals = ["min", -3, -2, -1, 0, 1, 2, 3, "max"]
         self.assertEqual(self.js("PIP_V"), vals)
-        self.assertEqual(self.js("PIP_V.map(pipLv)"), [sc_keys.level(v) for v in vals])
-        self.assertEqual(self.js("[PIP_N,PIP_AT,PIP_G]"), [sc_keys.BARS, sc_keys.RESET_AT, list(sc_keys.GROUPS)])
+        self.assertEqual(max(v for v in vals if isinstance(v, int)), sc_keys.STEP_MAX)
+        self.assertEqual(self.js("PIP_G"), list(sc_keys.GROUPS))
+
+    def test_no_weapons_column_without_fitted_guns(self):
+        """a Golem OX names its two repeaters in the stream, with the guns taken off it names none (2026-12-28)"""
+        line = next(x for x in P.PIPS_JS.split("\n") if x.startswith("const ppGroups="))
+        got = self.js("(()=>{let MODEL;const CAPS=()=>({pilotGunList:[1,1],sys:{shield:[1]}});%s;return [[1,1],[],null].map(w=>{MODEL={weapons:w};return ppGroups()})})()" % line)
+        self.assertEqual(got, [["weapons", "engine", "shields"], ["engine", "shields"], ["engine", "shields"]])
+
+    def test_steps_from_the_reset(self):
+        """no pip count: ships have other columns, a Centaurus 4, 6 and 8 blocks with the reset at 1, 2 and 1"""
+        got = self.js("[null,'min',-2,0,1,5,'max'].map(v=>[pipSays(v),pipBars(v).map(Number).join('')])")
+        self.assertEqual(got, [["\u2014", "0000000"], ["MIN", "1111000"], ["\u22122", "0111000"], ["0", "0001000"], ["+1", "0001100"], ["+5", "0001111"], ["MAX", "0001111"]])
 
     def test_every_editor_value_can_be_saved(self):
         for v in self.js("PIP_V"):
@@ -80,7 +91,7 @@ class RouteTests(unittest.TestCase):
             out = r.status, r.read()
             c.close()
             return out
-        with mock.patch.object(sc_stats, "_PIPS", mock.Mock(do=lambda b: got.append(b) or {"ok": True, "status": "OK"})):
+        with mock.patch.object(sc_stats, "_PIPS", mock.Mock(do=lambda b, here=False: got.append(b) or {"ok": True, "status": "OK"})):
             self.assertEqual(post("/api/telemetry/pips")[0], 403)
             self.assertEqual(post("/api/telemetry/pips?k=bad")[0], 403)
             self.assertEqual(got, [])

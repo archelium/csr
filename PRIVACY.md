@@ -1,6 +1,7 @@
 # CSR — Privacy
 
-**Short version: CSR runs entirely on your computer and collects nothing.**
+**Short version: CSR runs entirely on your computer and collects nothing.** The optional Squad shares your position with
+the people you play with, only after you start or join one.
 
 CSR (Citizen Service Record) is a local desktop tool. It reads your own Star
 Citizen log files and shows you statistics from them. It is not a web service and
@@ -30,6 +31,7 @@ has no account, login, server, database, analytics, or telemetry.
   `csr_archive.json` and `csr_spots.json`, also after the game deletes a log.
 - **Your clipboard,** only with "Position From /showlocation" on, or after you press SAVE SPOT in Kestrel, until the spot is saved or 90 seconds are over. CSR reads it when something is copied while the game is
   in front, and only uses the line `/showlocation` puts there. Other text is dropped at once.
+  PASTE FROM PC on Kestrel's SQUAD tab reads it once, see Squad.
 - **What your contracts paid.** From your balance in the telemetry and the contract ends in your logs. The amounts are kept in
   `telemetry\index.json`, the times in `csr_archive.json`. Nothing is sent.
 - **Time since your last keyboard or mouse input,** only for anti-AFK. Windows gives CSR the seconds, not
@@ -57,9 +59,9 @@ While it is **building the dashboard**, CSR contacts:
 While you **view the dashboard**, its pictures come from CSR on your PC. Offline, the page
 shows silhouettes for the ones not downloaded yet.
 
-CSR sends **no personal data, no telemetry, and no usage information** to anyone.
+Apart from Squad below, CSR sends **no personal data, no telemetry, and no usage information** to anyone.
 Game telemetry recordings stay on your PC.
-Your logs, your handle, and your stats never leave your machine. The generated
+Your logs, your handle, and your stats never leave your machine without it. The generated
 `CSR.html` is a normal file on your disk — share it only if you choose to.
 
 ## What CSR stores
@@ -82,6 +84,24 @@ each, with the servers you were on and how they ran, also after a recording is d
 **Space limit** and **Keep recordings** settings delete old ones. **Delete all
 recordings** removes them.
 
+## Squad
+Off by default. When you start or join a squad, CSR sends data to the other members once a second, through the relay server you entered.
+You choose how much:
+
+- **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
+- **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
+  throwables, and whether you are on foot, in EVA or seated, with ship and role.
+
+Markers and orders you put on the map, and your answers to them, go to the squad with either choice. Nothing else is sent.
+
+- It is encrypted on your PC. Only members with the squad code can read it. The relay can't.
+- The relay sees your IP address, when your squad is active and how many are in it. It writes no positions to disk
+  and forgets them after 15 seconds. It belongs to whoever gave you the link.
+- **PASTE FROM PC** on Kestrel reads your clipboard once, at that tap, and uses only a squad code in it. **COPY TO PC** puts the code there.
+- Other members see your last position and status for up to 10 minutes after you lose the connection.
+- It ends when you press LEAVE, leave the party, close CSR, or when the game was closed for 5 minutes, and after 12 hours at the latest.
+- The relay's link is kept in `csr_config.json`. The squad code and what other members send are never saved.
+
 ## Tablet & phone access
 Off by default. When you turn it on, CSR listens on your local network on one port
 between 7890 and 7899 and serves the Kestrel K-7 slate only. Every request needs the
@@ -97,4 +117,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-28 · CSR v2.0.0-beta.35_
+_Last updated: 2026-12-28 · CSR v2.0.0-beta.36_

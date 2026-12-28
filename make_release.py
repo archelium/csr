@@ -15,11 +15,11 @@ import shutil
 import tempfile
 import zipfile
 
-VERSION = "2.0.0-beta.35"
+VERSION = "2.0.0-beta.36"
 EXES = ["dist/CSR.exe"]
 DOCS = {"README.md": "README.txt", "PRIVACY.md": "PRIVACY.txt",
         "DISCLAIMER.md": "DISCLAIMER.txt", "LICENSE": "LICENSE.txt",
-        "CHANGELOG.md": "CHANGELOG.txt"}
+        "CHANGELOG.md": "CHANGELOG.txt", "KNOWN_ISSUES.md": "KNOWN_ISSUES.txt"}
 
 
 def md2txt(md):

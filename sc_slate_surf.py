@@ -57,6 +57,23 @@ function surfAxes(u) {
   const e = Math.hypot(u[0], u[1]) < 1e-9 ? [0, 1, 0] : surfUnit([-u[1], u[0], 0]);
   return {e: e, n: [u[1] * e[2] - u[2] * e[1], u[2] * e[0] - u[0] * e[2], u[0] * e[1] - u[1] * e[0]]};
 }
+/* the places your missions and your route lead to, put into a planet's markers [[name, x, y, z in m, kind]]. Many share a name: such a
+   one goes in at its exact spot as "name, area", what the map knew there goes out. goals: [{name, area, xyz}].
+   Returns {rows, names: the row's name for each goal} */
+function surfGoals(base, goals) {
+  const far = (q, p) => Math.hypot(q[1] - p.xyz[0], q[2] - p.xyz[1], q[3] - p.xyz[2]), add = [], names = [];
+  let rows = base;
+  for (const p of goals) {
+    const old = add.find(q => far(q, p) < 1000 && q[5] === p.name), same = rows.filter(q => q[0] === p.name), here = same.find(q => far(q, p) < 1000);
+    if (old) { names.push(old[0]); continue; }
+    if (here && same.length === 1) { names.push(p.name); continue; }
+    let n = same.length || add.some(q => q[5] === p.name) || goals.some(q => q.name === p.name && far([0, ...q.xyz], p) >= 1000) ? p.name + (p.area ? ', ' + p.area : '') : p.name;
+    for (let k = 2, n0 = n; rows.some(q => q[0] === n) || add.some(q => q[0] === n); k++) n = n0 + ' ' + k;
+    if (here) rows = rows.filter(q => q !== here);
+    add.push([n, ...p.xyz, here ? here[4] : 'other', p.name]); names.push(n);
+  }
+  return {rows: add.length ? rows.concat(add.map(q => q.slice(0, 5))) : rows, names};
+}
 /* ground distance in km and bearing in degrees from u to v, both unit */
 function surfTo(B, u, v) {
   const A = surfAxes(u);
@@ -177,7 +194,13 @@ SURF_JS = "\nvar SURF_MARKS=" + json.dumps(_PACKED, ensure_ascii=False, separato
 /* ---------- SURFACE map ---------- */
 /* the planet's named markers in metres, on the channel whose names they are. Nyx I's come with the page, the others are loaded when you're there */
 var SFM={};
-function surfMarks(pn){if(!SURF||!SURF.marks||typeof SURF_MARKS==='undefined'||!SURF_MARKS)return [];if(!SFM[pn]&&SURF_MARKS.m[pn])SFM[pn]=SURF_MARKS.m[pn].map(m=>[m[0],m[1]*10,m[2]*10,m[3]*10,SURF_MARKS.k[m[4]]]);return Array.isArray(SFM[pn])?SFM[pn]:[]}
+function surfBase(pn){if(!SURF||!SURF.marks||typeof SURF_MARKS==='undefined'||!SURF_MARKS)return [];if(!SFM[pn]&&SURF_MARKS.m[pn])SFM[pn]=SURF_MARKS.m[pn].map(m=>[m[0],m[1]*10,m[2]*10,m[3]*10,SURF_MARKS.k[m[4]]]);return Array.isArray(SFM[pn])?SFM[pn]:[]}
+/* with the exact spots of your missions and your route in it. The same list again until one of them changes */
+var SFGOAL={};
+function surfWant(pn){const L=((MODEL.log||{}).contracts||[]).filter(c=>c.status==='active'&&c.at&&c.at.body===pn).map(c=>c.at);return L.concat(((MODEL.route||{}).stops||[]).filter(s=>s.body===pn&&s.xyz).map(s=>({name:s.marker||s.name,area:s.area,xyz:s.xyz})))}
+function surfMarks(pn){const b=surfBase(pn);if(!b.length)return b;const L=surfWant(pn),k=JSON.stringify(L),g=SFGOAL[pn];if(g&&g.b===b&&g.k===k)return g.rows;const r=surfGoals(b,L);SFGOAL[pn]={b,k,rows:r.rows,by:new Map(L.map((p,i)=>[p.xyz.join(),r.names[i]]))};return r.rows}
+/* the name a mission's or a stop's place has on the map, null when the map has no markers there */
+function surfName(pn,xyz){surfMarks(pn);const g=SFGOAL[pn];return g&&g.by.get(xyz.join())||null}
 function surfLoad(pn){if(!pn||SFM[pn]||SURF_MARKS.m[pn])return;SFM[pn]=1;fetch(api('/live/places?b='+encodeURIComponent(pn)+'&v='+((window.K7ATLAS||{}).v||'t'+Date.now())),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(L=>{SFM[pn]=L.filter(m=>m[6]).map(m=>[m[0],m[3]*1e3,m[4]*1e3,m[5]*1e3,m[1]])}).catch(()=>{SFM[pn]=1;setTimeout(()=>{delete SFM[pn]},20000)})}
 /* var and function: the page draws once before this block has run */
 /* SFU: the middle of a globe you turned, null = you. SFD: the drag */
@@ -242,14 +265,14 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
  pl.forEach(([,x,y])=>bx.push([x-6,y-6,x+6,y+6]));
  o+=pl.map(([p,x,y,m])=>m?numMark(+x.toFixed(1),+y.toFixed(1),m.n):`<path d="M${x.toFixed(1)} ${(y-r0).toFixed(1)}l${r0} ${r0}l${-r0} ${r0}l${-r0} ${-r0}Z" fill="${sfCol(p.k)}" fill-opacity=".25" stroke="${sfCol(p.k)}" stroke-width="1.4"><title>${esc(p.n)}</title></path>`).join('');
  pl.unshift(...mb.map(([x,y,m])=>[{n:spotName(m.q),km:m.km,q:m.q},x,y,null,0]));
- o+=mb.map(([x,y,m])=>`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9" fill="${SPOT_C[m.q.k]}" stroke="#0b0d10" stroke-width="2"/><g transform="translate(-6.6 -6.6) scale(.55)"><path d="${SPOT_D[m.q.k]}" fill="#0b0d10"/>${m.q.k==='d'?`<circle cx="9" cy="12" r="1.8" fill="${SPOT_C.d}"/><circle cx="15" cy="12" r="1.8" fill="${SPOT_C.d}"/>`:''}</g></g>`).join('');
+ o+=mb.map(([x,y,m])=>m.q.k==='h'&&m.q.cls&&window.K7SHIP?`<g data-ship="1" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="18" fill="transparent"/>${K7SHIP.mark({head:m.q.head,size:28})}</g>`:`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9" fill="${SPOT_C[m.q.k]}" stroke="#0b0d10" stroke-width="2"/><g transform="translate(-6.6 -6.6) scale(.55)"><path d="${SPOT_D[m.q.k]}" fill="#0b0d10"/>${m.q.k==='d'?`<circle cx="9" cy="12" r="1.8" fill="${SPOT_C.d}"/><circle cx="15" cy="12" r="1.8" fill="${SPOT_C.d}"/>`:''}</g></g>`).join('');
  o+=pl.map(([p,x,y,m,c])=>{const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
   for(const[dx,dy,an] of [[10,3,'start'],[-10,3,'end'],[0,-10-(k?10:0),'middle'],[0,18,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-9,x0+w,y+dy+h-8];
    if(b[0]<82||b[2]>518||b[1]<22||b[3]>398||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);
    return `<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" font-size="10.5" fill="${m?'#ffb347':'#d6eef4'}" text-anchor="${an}" paint-order="stroke" stroke="#0a1b23" stroke-width="3">${esc(p.n)}${c?`<tspan fill="#7aa3ae">${pl1}</tspan>`:''}${k?`<tspan x="${(x+dx).toFixed(1)}" dy="10" font-size="9" fill="#7aa3ae">${k}</tspan>`:''}</text>`}return ''}).join('');
  /* close up: the area's name, where there is room */
  if(near&&SFR<=80)o+=vis.filter(p=>p.area&&!pm.get(p)).map(p=>{const[x,y]=at(p),w=p.n.length*7+4,b=[x-w/2,y-9,x+w/2,y+3];if(b[0]<130||b[2]>470||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))return '';bx.push(b);return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="10" letter-spacing=".12em" fill="#5f97a6" text-anchor="middle">${esc(p.n.toUpperCase())}</text>`}).join('');
- if(you){const old=surfOld(Y);o+=`<g transform="translate(${yx.toFixed(1)} ${yy.toFixed(1)})">${old||fast?'':'<circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".4"><animate attributeName="r" values="8;22;8" dur="2.4s" repeatCount="indefinite"/></circle>'}<path d="M0 -11L7.5 8L0 4L-7.5 8Z" transform="rotate(${(HDG||0).toFixed(0)})" fill="${old?'#ffb347':'#eafcff'}" stroke="${old?'#7a5320':'#5bd1e6'}" stroke-width="1.5"/></g><text x="${yx.toFixed(1)}" y="${(yy+26).toFixed(1)}" font-size="12" fill="${old?'#ffb347':'#eafcff'}" text-anchor="middle" paint-order="stroke" stroke="#0c2029" stroke-width="3">YOU</text>`}
+ if(you){const old=surfOld(Y),me=window.K7SHIP&&K7SHIP.own();o+=`<g transform="translate(${yx.toFixed(1)} ${yy.toFixed(1)})">${old||fast?'':'<circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".4"><animate attributeName="r" values="8;22;8" dur="2.4s" repeatCount="indefinite"/></circle>'}${me?K7SHIP.mark({head:me.head,own:true,old,size:28}):`<path d="M0 -11L7.5 8L0 4L-7.5 8Z" transform="rotate(${(HDG||0).toFixed(0)})" fill="${old?'#ffb347':'#eafcff'}" stroke="${old?'#7a5320':'#5bd1e6'}" stroke-width="1.5"/>`}</g><text x="${yx.toFixed(1)}" y="${(yy+26).toFixed(1)}" font-size="12" fill="${old?'#ffb347':'#eafcff'}" text-anchor="middle" paint-order="stroke" stroke="#0c2029" stroke-width="3">YOU</text>`}
  o+=vis.filter(p=>p.k==='sector').map(p=>{let[x,y]=at(p);const w=p.n.length*5.6;if(Math.hypot(x-cx,y-cy)<60)y=cy-118;x=Math.max(cx-R+w+8,Math.min(cx+R-w-8,x));if(sb.some(q=>Math.abs(q[0]-x)<w+q[2]&&Math.abs(q[1]-y)<16))return '';const qb=[x-w-2,y-11,x+w+2,y+3];if(bx.some(q=>qb[0]<q[2]&&qb[2]>q[0]&&qb[1]<q[3]&&qb[3]>q[1]))return '';bx.push(qb);sb.push([x,y,w]);return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="13" letter-spacing=".2em" fill="${near?'#2f6a7c':'#1f4f5f'}" text-anchor="middle">${esc(p.n.toUpperCase())}</text>`}).join('');
  if(near)o+=surfRings(SFR).map(k=>{for(const a of[180,143,217]){const[x,y]=[cx+Math.sin(a*SRAD)*k/SFR*R,cy-Math.cos(a*SRAD)*k/SFR*R],b=[x-15,y-7,x+15,y+5];if(bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);return `<text x="${x.toFixed(1)}" y="${(y+2.5).toFixed(1)}" font-size="8.5" fill="#5f97a6" text-anchor="middle" paint-order="stroke" stroke="#0a1b23" stroke-width="3">${k} km</text>`}return ''}).join('');
  SFPIC={n:pn,r:B.r,u,e:A.e,n0:A.n,near,km:SFR,z,cx,cy,R};SFV0=near?null:{u,u0};return o}

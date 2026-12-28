@@ -14,8 +14,9 @@ F5, F6, F7, F8, ALT = 63, 64, 65, 66, 56
 
 class KeyTests(unittest.TestCase):
     def setUp(self):
-        self.sent, self.slept, self.in_front = [], [], [True] * 99
-        self.k = K.Keys(front=lambda: self.in_front.pop(0), send=lambda c, up: self.sent.append((c, up)) or True, sleep=self.slept.append)
+        self.sent, self.slept, self.in_front, self.brought = [], [], [True] * 99, []
+        self.k = K.Keys(front=lambda: self.in_front.pop(0), send=lambda c, up: self.sent.append((c, up)) or True, sleep=self.slept.append,
+                        bring=lambda: self.brought.append(1) or True)
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.dir = td.name
@@ -46,6 +47,25 @@ class KeyTests(unittest.TestCase):
         self.k.run({"preset": {"weapons": "max", "shields": 2, "engine": -1}}, self.dir)
         self.assertEqual(self.downs(), [F8, ALT, F6, F7, F7, F5])
         self.assertEqual(sorted(c for c, up in self.sent if up), sorted(self.downs()))
+
+    def test_a_tap_on_the_same_pc_gives_the_game_the_front_back(self):
+        """a browser on the gaming PC, or a touch screen on it: the tap itself put the browser in front"""
+        self.in_front[:0] = [False]
+        self.assertTrue(self.k.run({"reset": 1}, self.dir, here=True)["ok"])
+        self.assertEqual((len(self.brought), self.downs()), (1, [F8]))
+        self.assertTrue(self.k.run({"reset": 1}, self.dir, here=True)["ok"])             # in front already
+        self.in_front[:0] = [False]
+        self.assertEqual(self.k.run({"reset": 1}, self.dir)["status"], "NOT_IN_FRONT")   # a tablet never moves windows
+        self.k.bring = lambda: False
+        self.in_front[:0] = [False, False]
+        self.assertEqual(self.k.run({"reset": 1}, self.dir, here=True), {"ok": False, "status": "NOT_IN_FRONT", "part": False})
+        self.assertEqual((len(self.brought), self.downs()), (1, [F8, F8]))
+
+    def test_same_pc(self):
+        import types
+        h = lambda c, me: types.SimpleNamespace(client_address=(c, 5), connection=types.SimpleNamespace(getsockname=lambda: (me, 7890)))      # noqa: E731
+        self.assertEqual([sc_stats._same_pc(h(*q)) for q in (("127.0.0.1", "127.0.0.1"), ("192.0.2.5", "192.0.2.5"), ("192.0.2.9", "192.0.2.5"))], [True, True, False])
+        self.assertFalse(sc_stats._same_pc(types.SimpleNamespace()))
 
     def test_only_into_the_game(self):
         self.in_front = [False]
@@ -81,7 +101,7 @@ class PipsTests(unittest.TestCase):
 
     def setUp(self):
         self.cfg, self.ran, self.answer = {"power_keys": True}, [], {"ok": True, "status": "OK"}
-        keys = mock.Mock(run=lambda body, d: self.ran.append((body, d)) or self.answer)
+        keys = mock.Mock(run=lambda body, d, here=False: self.ran.append((body, d)) or self.answer)
         self.p = K.Pips(lambda: self.cfg, lambda ch: self.cfg.update(ch) or self.cfg, lambda: ("LIVE", "C:/x"), keys)
 
     def test_off_by_default_and_sends_nothing(self):
@@ -101,14 +121,18 @@ class PipsTests(unittest.TestCase):
 
     def test_bars_only_after_a_known_start(self):
         self.assertIsNone(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"])
-        self.assertEqual(self.p.do({"reset": 1})["pips"]["last"], {"weapons": 4, "engine": 4, "shields": 4})
-        self.assertEqual(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"]["weapons"], 5)
-        self.assertEqual(self.p.do({"group": "engine", "op": "min"})["pips"]["last"]["engine"], 0)
-        self.assertEqual(self.p.do({"group": "engine", "op": "down"})["pips"]["last"]["engine"], 0)
+        self.assertEqual(self.p.do({"reset": 1})["pips"]["last"], {"weapons": 0, "engine": 0, "shields": 0})
+        self.assertEqual(self.p.do({"group": "weapons", "op": "up"})["pips"]["last"]["weapons"], 1)
+        self.assertEqual(self.p.do({"group": "engine", "op": "min"})["pips"]["last"]["engine"], "min")
+        self.assertEqual(self.p.do({"group": "engine", "op": "down"})["pips"]["last"]["engine"], "min")
+        self.assertIsNone(self.p.do({"group": "engine", "op": "up"})["pips"]["last"]["engine"])      # one over the lowest: how far from the reset?
+        self.assertIsNone(self.p.do({"group": "engine", "op": "up"})["pips"]["last"]["engine"])
+        self.assertEqual(self.p.do({"group": "engine", "op": "max"})["pips"]["last"]["engine"], "max")
+        self.assertEqual(self.p.do({"reset": 1})["pips"]["last"]["engine"], 0)
 
     def test_preset_is_lit_until_something_else_is_sent(self):
         r = self.p.do({"preset": 0})["pips"]
-        self.assertEqual((r["preset"], r["last"]), (0, {"weapons": 8, "engine": 4, "shields": 5}))
+        self.assertEqual((r["preset"], r["last"]), (0, {"weapons": "max", "engine": 0, "shields": 1}))
         self.assertEqual(self.ran, [({"preset": {"weapons": "max", "engine": 0, "shields": 1}}, "C:/x")])
         self.assertIsNone(self.p.do({"group": "shields", "op": "up"})["pips"]["preset"])
 

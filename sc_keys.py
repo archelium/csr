@@ -1,6 +1,7 @@
 """Presses the player's own power keys in Star Citizen: the game has no telemetry command for power pips.
 
-Only the pip actions below, only while the game's window is in front, only when the player taps a key in Kestrel.
+Only the pip actions below, only while the game's window is in front, only when the player taps a key in Kestrel. A tap in a browser
+on the gaming PC itself puts that browser in front, then the game gets the front back first.
 Keys come from the game's defaults (5.0) and the player's actionmaps.xml. On by default, a switch in Settings ("power_keys")."""
 import ctypes
 import os
@@ -106,8 +107,8 @@ def steps(body):
 class Keys:
     """Runs the steps one after the other. It stops when the game leaves the front, and always lets go of what it holds."""
 
-    def __init__(self, front=sc_afk.game_in_front, send=_send, sleep=time.sleep):
-        self.front, self.send, self.sleep, self.busy = front, send, sleep, threading.Lock()
+    def __init__(self, front=sc_afk.game_in_front, send=_send, sleep=time.sleep, bring=sc_afk.bring_game):
+        self.front, self.send, self.sleep, self.bring, self.busy = front, send, sleep, bring, threading.Lock()
 
     def press(self, codes, held):
         down = []
@@ -123,8 +124,9 @@ class Keys:
             for c in reversed(down):
                 self.send(c, True)
 
-    def run(self, body, channel_dir):
-        """{"ok", "status"}: OK, NOT_ALLOWED, NOT_IN_FRONT, NO_KEY, BUSY or ERROR. "part": it stopped after the first key."""
+    def run(self, body, channel_dir, here=False):
+        """{"ok", "status"}: OK, NOT_ALLOWED, NOT_IN_FRONT, NO_KEY, BUSY or ERROR. "part": it stopped after the first key.
+        here: the tap came from this PC."""
         todo = steps(body)
         if todo is None:
             return {"ok": False, "status": "NOT_ALLOWED"}
@@ -134,6 +136,8 @@ class Keys:
         if not self.busy.acquire(blocking=False):
             return {"ok": False, "status": "BUSY"}
         try:
+            if here and not self.front() and self.bring():
+                self.sleep(.15)                 # the game takes a moment to listen again
             for n, (a, held) in enumerate(todo):
                 if not self.front():
                     return {"ok": False, "status": "NOT_IN_FRONT", "part": n > 0}
@@ -146,9 +150,9 @@ class Keys:
 
 
 # --- presets and what was sent last -----------------------------------------------------
-# The game doesn't send its pips. Kestrel draws a column of BARS bars with the game's reset at RESET_AT.
-BARS, RESET_AT = 8, 4
-STEP_MAX = BARS - RESET_AT - 1          # a preset goes this far from the reset, then comes max or min
+# The game doesn't send its pips, and how many a column has and where the reset stands differs from ship to ship (4, 6 and 8 blocks
+# with the reset at 1, 2 and 1 in a Centaurus). Known are only the steps sent since the reset, so that is what Kestrel shows.
+STEP_MAX = 3                            # a preset goes this far from the reset, then comes max or min
 NAME_MAX = 8
 PRESETS = [{"name": "FIGHT", "weapons": "max", "engine": 0, "shields": 1},
            {"name": "TANK", "weapons": 0, "engine": 0, "shields": "max"},
@@ -156,9 +160,13 @@ PRESETS = [{"name": "FIGHT", "weapons": "max", "engine": 0, "shields": 1},
            {"name": "EVEN", "weapons": 0, "engine": 0, "shields": 0}]
 
 
-def level(v):
-    """Bars for a preset's value."""
-    return BARS if v == "max" else 0 if v == "min" else RESET_AT + v
+def moved(v, op):
+    """A column's value after a key: steps from the reset, "max", "min", or None when nobody knows. One less than a max is such a case."""
+    if op in ("max", "min"):
+        return op
+    if v in ("max", "min"):
+        return v if (v == "max") == (op == "up") else None
+    return None if v is None else v + (1 if op == "up" else -1)
 
 
 def clean_preset(p):
@@ -182,7 +190,7 @@ def clean_presets(rows):
 
 
 class Pips:
-    """Kestrel's pips: the switch, the presets on this PC and the bars every device shows.
+    """Kestrel's pips: the switch, the presets on this PC and the steps every device shows.
     `last` is None until a preset or RESET gave a known start, and again in another ship."""
 
     def __init__(self, settings, save, channel, keys=None):
@@ -205,7 +213,7 @@ class Pips:
     def reply(self, ok, status):
         return {"ok": ok, "status": status, "pips": self.state()}
 
-    def do(self, body):
+    def do(self, body, here=False):
         """A tap in Kestrel: {"group", "op"}, {"reset": 1}, {"preset": 0-3} or {"save": 0-3, "to": preset}."""
         body = body if isinstance(body, dict) else {}
         rows = clean_presets(self.settings().get("pip_presets"))
@@ -233,7 +241,7 @@ class Pips:
         ch = self.channel()
         if not ch:
             return self.reply(False, "NO_GAME")
-        r = self.keys.run(todo, ch[1])
+        r = self.keys.run(todo, ch[1], here)
         if r["ok"]:
             self.note(todo, slot)
         elif r.get("part"):
@@ -241,13 +249,12 @@ class Pips:
         return self.reply(r["ok"], r["status"])
 
     def note(self, todo, slot):
-        """Keep the bars in step with the keys that went out."""
+        """Keep the steps in line with the keys that went out."""
         if "preset" in todo:
-            self.last, self.preset = {g: level(v) for g, v in todo["preset"].items()}, slot
+            self.last, self.preset = dict(todo["preset"]), slot
         elif todo.get("reset"):
-            self.last, self.preset = {g: RESET_AT for g in GROUPS}, None
+            self.last, self.preset = {g: 0 for g in GROUPS}, None
         else:
             self.preset = None
             if self.last:
-                n, op = self.last[todo["group"]], todo["op"]
-                self.last[todo["group"]] = {"max": BARS, "min": 0, "up": min(BARS, n + 1), "down": max(0, n - 1)}[op]
+                self.last[todo["group"]] = moved(self.last[todo["group"]], todo["op"])
