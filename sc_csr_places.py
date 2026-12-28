@@ -44,6 +44,7 @@ PLACES_CSS = r"""
 .s-zone{display:flex;justify-content:space-between;align-items:center;height:1.62rem;margin:0 -1rem;padding:0 1rem;font-size:.9rem;background:var(--band);box-shadow:0 -1px 0 var(--cut),inset 0 1px 0 var(--hi)}.s-zone{gap:1rem;white-space:nowrap}.s-zone b{font-weight:var(--w-strong)}.s-zone span{color:var(--lb);overflow:hidden;text-overflow:ellipsis}
 .s-stops2{overflow:hidden auto;padding:0 1rem .3rem;min-height:0;flex:1}.s-nop{flex:none;max-height:7.4rem;overflow:hidden auto;padding:.2rem 1rem;border-top:1px solid var(--rule)}
 .s-wait{display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;white-space:nowrap;min-width:0}.s-wait svg{width:.75rem;height:.8rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.5}
+.s-look{display:flex;align-items:center;gap:1.2rem;padding:.5rem 1rem;flex:none}.s-lookat{background:var(--sel,var(--raise))}.s-look .bt{margin-left:auto;display:flex;gap:.5rem}
 .s-op{grid-template-columns:8.6rem minmax(0,1fr) auto;gap:.8rem;padding:.3rem 0}
 .s-way{--way-pin:#e6ebf0;--way-ink:#0b0d10;--way-go:#5be69a;width:100%;display:block}.s-way text{fill:var(--lb)}.s-way .t{fill:var(--tx)}
 .s-none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.7rem;flex:1;text-align:center}.s-none b{font-size:2rem;line-height:1.15}.s-none .bt{display:flex;gap:.6rem;margin-top:.5rem}
@@ -358,7 +359,15 @@ const placesBest=ok=>{ let b=null,s=-1; PLC.p.forEach((p,i)=>{ if(!ok(i)||!p[8])
 function placesBody(b){ if(PL.mine){ yoursBody(b); return; } if(PL.q.trim()){ PL.body=PL.body===b?null:b; PL.sys=pSysOf(b); placesShow(b,placesFound()[0]); placesShown(); placesList(); PL.map.reset(); } else placesPick(placesBest(i=>plcP(i)[1]===b)); }
 
 // ==== mission plan ====
-const PLV={order:false,view:{la:0,lo:0,z:1},on:null,map:null,rows:'',err:''};
+const PLV={order:false,look:null,view:{la:0,lo:0,z:1},on:null,map:null,rows:'',err:''};
+// What's Next sends you here for one contract: its stops stand out, and a line says so when there is nothing yet
+document.addEventListener('click',e=>{ if(e.target.closest('[data-sec="plan"],[data-goto="plan"]')) PLV.look=null; },true);
+function planFor(i){ PLV.look=i; gotoSec('plan'); }
+function planLook(d){
+  if(PLV.look==null||!DATA.missions) return null; const m=mrow(PLV.look), t=m[MR.TITLE], M=Object.keys(d.names||{}).filter(k=>String((d.cls||{})[k]||'').toLowerCase()===String(m[0]).toLowerCase()), L=M.length?M:Object.keys(d.names||{}).filter(k=>d.names[k]===t), at=d.stops.map((s,k)=>s.mids&&s.mids.some(x=>L.includes(x))?k:-1).filter(k=>k>=0);
+  return {t,at,ids:L,s:!L.length?'Not Accepted Yet':at.length?(at.length>1?'Stops ':'Stop ')+at.map(k=>k+1).join(', '):'No Known Place'};
+}
+const planLine=d=>{ const q=planLook(d); return q?`<div class="s-plate s-look"><b>${esc(q.t)}</b><span class="${q.at.length?'s-ok':'s-m'}">${q.s}</span><span class="bt">${goLink('next','What\u2019s Next','s-btn')}<button type="button" class="s-btn" data-pnlook>Close</button></span></div>`:''; };
 const lockSvg='<svg viewBox="0 0 12 13" aria-hidden="true"><path d="M2 6V4.5a4 4 0 0 1 8 0V6M1 6h10v6H1z"/></svg>';
 const waitHtml=w=>w.length?`<span class="s-wait" title="Waits for ${attrEsc(w.join(', '))}">${lockSvg}<span class="s-cutoff">Waits for ${esc(w[0])}${w.length>1?` +${w.length-1}`:''}</span></span>`:'';
 function secPlan(){
@@ -369,17 +378,17 @@ const planWhen=t=>{ const d=new Date(t*1000), p=n=>String(n).padStart(2,'0'); re
 const planMin=v=>`${Math.floor(v/60)}:${String(Math.round(v)%60).padStart(2,'0')}`, planLong=v=>v<5400?`${Math.max(1,Math.round(v/60))} min`:`${Math.floor(v/3600)} h ${Math.round(v%3600/60)} min`;
 function planDraw(){
   const d=PLN; if(!d||!PLC) return; const last=!d.live&&d.n>0, head=[d.n?`${fmt(d.n)} Accepted, ${fmt(d.placed)} With a Place`:'',last?`Last Known Plan, ${planWhen(d.at)}`:d.live?'Game Running':'Game Not Running'].filter(Boolean).join(', ');
-  if(!d.n&&!d.stops.length){ PLV.shape=''; $('#content').innerHTML=`<div class="s-page s-plan">${headBox('Mission Plan',head)}<div class="s-plate s-none"><b>No Accepted Missions</b><span class="s-m">${d.live?'Accept one in the game and its stops show here.':'Start the game and accept a mission.'}</span><div class="bt">${goLink('places','Add a Place','s-btn p')}${goLink('next','What\u2019s Next','s-btn')}</div></div></div>`; return; }
+  if(!d.n&&!d.stops.length){ PLV.shape=''; $('#content').innerHTML=`<div class="s-page s-plan">${headBox('Mission Plan',head)}${planLine(d)}<div class="s-plate s-none"><b>No Accepted Missions</b><span class="s-m">${d.live?'Accept one in the game and its stops show here.':'Start the game and accept a mission.'}</span><div class="bt">${goLink('places','Add a Place','s-btn p')}${goLink('next','What\u2019s Next','s-btn')}</div></div></div>`; return; }
   const shape=[d.body,d.sys,!!d.stops.length].join('|'), fresh=PLV.shape!==shape||!$('#pnRows'); PLV.shape=shape;
   if(fresh){ if(PLV.map){ PLV.map.end(); PLV.map=null; }
-    $('#content').innerHTML=`<div class="s-page s-plan"><div class="s-head"><h1>Mission Plan</h1><div class="rt" id="pnHead"></div></div><div class="s-plang"><section class="s-sec"><div class="s-pltop" id="pnTop"></div><div class="s-stops2"><div class="s-stop s-row h" id="pnCols"><span></span><span class="s-hs"></span><span>Stop</span><span class="do">Task, SCU</span><span class="s-r s-hs" id="pnOnb">On Board</span><span class="s-r s-hs">Leg</span><span class="s-r s-hs">Time</span><span class="s-r">Sum</span></div><div id="pnRows"></div></div><div class="s-nop" id="pnOpen"></div></section>
+    $('#content').innerHTML=`<div class="s-page s-plan"><div class="s-head"><h1>Mission Plan</h1><div class="rt" id="pnHead"></div></div><div id="pnLook"></div><div class="s-plang"><section class="s-sec"><div class="s-pltop" id="pnTop"></div><div class="s-stops2"><div class="s-stop s-row h" id="pnCols"><span></span><span class="s-hs"></span><span>Stop</span><span class="do">Task, SCU</span><span class="s-r s-hs" id="pnOnb">On Board</span><span class="s-r s-hs">Leg</span><span class="s-r s-hs">Time</span><span class="s-r">Sum</span></div><div id="pnRows"></div></div><div class="s-nop" id="pnOpen"></div></section>
       <section class="s-sec"><div class="s-hd" id="pnMapHd"><h2 id="pnBt"></h2><span id="pnBr"></span><div class="s-seg s hd-seg" id="hdside"></div></div><div class="s-bd hd-two"><div class="hd-load hd-off" id="hdLoad"></div><div class="s-mapbox" id="pnMap"><div class="s-mapbtn"><button type="button" class="s-btn s" data-pnz="0.625" aria-label="Zoom Out">\u2212</button><button type="button" class="s-btn s" data-pnz="1.6" aria-label="Zoom In">+</button></div></div></div></section></div>
       <section class="s-sec" style="flex:none"><div class="s-hd" id="pnWayHd"><h2 id="hdT"></h2><span id="pnTick"></span><div class="s-seg s hd-seg" id="hdtab"></div></div><div class="s-bd hd-two" style="flex:none"><div id="pnWay"></div><div class="hd-off" id="hdHold" style="display:grid"></div></div></section></div>`; PLV.rows=''; }
-  $('#pnHead').innerHTML=head; const more=d.manual?d.s-d.short:0, sent=!!(d.sent&&d.sent.plan), systems=new Set(d.stops.map(s=>s.sys)).size;
+  $('#pnHead').innerHTML=head; const look=planLook(d); $('#pnLook').innerHTML=planLine(d); $('#pnLook').style.display=look?'':'none'; const more=d.manual?d.s-d.short:0, sent=!!(d.sent&&d.sent.plan), systems=new Set(d.stops.map(s=>s.sys)).size;
   $('#pnTop').innerHTML=d.stops.length?`<b class="km s-key">${planLong(d.s)}</b><div style="min-width:0"><div class="s-cutoff">${[plural(d.stops.length,'Stop'),d.route?plural(d.route,'Mission'):'',systems>1?`${systems} Systems`:''].filter(Boolean).join(', ')}</div><div class="s-m s-cutoff" style="font-size:.9rem">${PLV.err?`<span class="s-bad">${esc(PLV.err)}</span>`:[d.manual?`Your Order${more>=60?`, ${planLong(more)} Longer`:''}`:'',d.fuel?`Quantum Fuel ${d.fuel<1?'<1':fmt(Math.round(d.fuel))} %`:'',d.ship?esc(d.ship):''].filter(Boolean).join(', ')||'&nbsp;'}</div></div>`+
     `<div class="bt">${d.manual?'<button type="button" class="s-btn" data-pnshort>Shortest</button>':''}${d.stops.length>1?`<button type="button" class="s-btn ${PLV.order&&!d.kestrel?'p':''}" data-pnorder aria-pressed="${PLV.order}">${PLV.order?'Done':'Reorder'}</button>`:''}${d.kestrel?`<button type="button" class="s-btn p" data-pnk="${sent?0:1}">${sent?'Take Off Kestrel':'Show on Kestrel'}</button>`:''}</div>`:'<b style="font-size:1.4rem">No Stop With a Known Place Yet</b>';
-  $('#pnCols').style.visibility=d.stops.length?'':'hidden'; planRows(d);
-  $('#pnOpen').style.display=d.open.length?'':'none'; $('#pnOpen').innerHTML=d.open.map(m=>`<div class="s-row s-op"><span class="s-m">No Known Place</span><div class="s-cutoff" title="${attrEsc([m.title,m.text].filter(Boolean).join('\n'))}">${esc(m.title)}</div><button type="button" class="s-btn s" data-pnset="${attrEsc(m.mission)}">Set Place</button></div>`).join('');
+  $('#pnCols').style.visibility=d.stops.length?'':'hidden'; planRows(d); const rows=[...document.querySelectorAll('#pnRows .s-stop')]; rows.forEach((e,k)=>e.classList.toggle('s-lookat',!!look&&look.at.includes(k))); if(look&&PLV.seen!==PLV.look&&(look.at.length||look.ids.length)){ PLV.seen=PLV.look; const e=rows[look.at[0]]; if(e) e.scrollIntoView({block:'nearest'}); }
+  $('#pnOpen').style.display=d.open.length?'':'none'; $('#pnOpen').innerHTML=d.open.map(m=>`<div class="s-row s-op ${look&&look.ids.includes(m.mission)?'s-sel':''}"><span class="s-m">No Known Place</span><div class="s-cutoff" title="${attrEsc([m.title,m.text].filter(Boolean).join('\n'))}">${esc(m.title)}</div><button type="button" class="s-btn s" data-pnset="${attrEsc(m.mission)}">Set Place</button></div>`).join('');
   planWay(d); planMap(d); hdDraw(d);
 }
 // "HUR-L4 Melodic Fields Station" fits without its last word
@@ -426,6 +435,7 @@ document.addEventListener('click',e=>{
   else if(b=t('pnset')){ const m=PLN.open.find(x=>x.mission===b.dataset.pnset); PL.pick={mission:m.mission,title:m.title}; gotoSec('places'); const q=$('#plQ'); if(q) q.focus(); }
   else if(b=t('pnrm')) plnDo({do:'remove',id:b.dataset.pnrm}).then(done);
   else if(b=t('pnun')) plnDo({do:'unset',mission:b.dataset.pnun}).then(done);
+  else if(t('pnlook')){ PLV.look=null; PLV.shape=''; planDraw(); }
   else if(t('pnorder')){ PLV.order=!PLV.order; planDraw(); const q=$('[data-pnorder]'); if(q) q.focus(); }
   else if(t('pnshort')) plnDo({do:'shortest'}).then(done);
   else if(b=t('pnmv')){ const k=+b.dataset.pnmv, n=k+ +b.dataset.d, ids=PLN.stops.map(s=>s.id); [ids[k],ids[n]]=[ids[n],ids[k]]; plnDo({do:'order',ids}).then(r=>{ done(r); const q=$(`[data-pnmv="${n}"][data-d="${b.dataset.d}"]`); if(q) (q.disabled?q.parentNode.querySelector('button:not([disabled])')||q:q).focus(); }); }

@@ -63,6 +63,7 @@ import sc_csr_placedata
 import sc_csr_places
 import sc_csr_hold
 import sc_csr_bp
+import sc_csr_next
 import sc_csr_spots
 import sc_csr_weather
 import sc_csr_pages2
@@ -826,7 +827,7 @@ def check_owned_list(body):
 
 def accepted_missions():
     """What's Next's box: Mission Plan's stops in Mission Plan's order. See sc_csr_placedata.brief()."""
-    return sc_csr_placedata.brief(csr_plan())
+    return sc_csr_placedata.brief(csr_plan(), match=_mis_match if MIS.ok else None)
 
 
 def csr_plan():
@@ -1912,12 +1913,13 @@ def prefs_script(prefs):
 
 def _cache_fetched(path):
     """The "fetched" date of a JSON catalogue, or "" for a legacy bare-list file —
-    cheap to read, and what decides whether a bundled copy should replace it."""
+    cheap to read, and what decides whether a bundled copy should replace it. A list that
+    changed again on the same day has a "rev" behind it: "2026-12-28.2"."""
     try:
         with open(path, encoding="utf-8") as fh:
             head = fh.read(200)
-        m = re.search(r'"fetched":\s*"(\d{4}-\d\d-\d\d)"', head)
-        return m.group(1) if m else ""
+        m = re.search(r'"fetched":\s*"(\d{4}-\d\d-\d\d)"(?:,\s*"rev":\s*(\d))?', head)
+        return ".".join(x for x in m.groups() if x) if m else ""
     except OSError:
         return ""
 
@@ -8247,8 +8249,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_lean.LEAN_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
