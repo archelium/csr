@@ -112,7 +112,7 @@ def _name(c):
 
 
 def cargo(missions, stops, seq):
-    """[{"un": [[SCU, goods]], "lo": [[SCU or None, goods]], "on": SCU on board afterwards, None when it can't be known}]
+    """[{"un": [[SCU, goods, mission id]], "lo": [[SCU or None, goods, mission id]], "on": SCU on board afterwards, None when it can't be known}]
     in the order seq, None instead of a stop's entry when nothing in the plan is counted in SCU.
     The game names an amount with the delivery only. A pickup gets it from there when it is the only one of its goods."""
     due, picks = {}, {}
@@ -142,12 +142,12 @@ def cargo(missions, stops, seq):
             hit = SCU_RE.search(t["text"] or "") if t["role"] == "deliver" else None
             if hit:
                 n = max(0, int(hit.group(2)) - int(hit.group(1)))
-                un.append([n, _name(hit.group(3))])
+                un.append([n, _name(hit.group(3)), t["mission"]])
                 on = None if on is None else on - n
             elif t["role"] == "pickup":
                 keys = want(t)
                 n = sum(due[k] for k in keys) if keys and picks.get((t["mission"], t["cargo"])) == 1 else None
-                lo.append([n, _name(t["cargo"] or (keys[0][1] if len(keys) == 1 else "") or "Cargo")])
+                lo.append([n, _name(t["cargo"] or (keys[0][1] if len(keys) == 1 else "") or "Cargo"), t["mission"]])
                 on = None if on is None or n is None else on + n
         out.append({"un": un, "lo": lo, "on": on if on is None or on >= 0 else None})
     return out

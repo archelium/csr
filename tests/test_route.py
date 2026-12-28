@@ -70,11 +70,14 @@ class Order(unittest.TestCase):
                       haul(4, 90, "Distilled Spirits", LEVSKI, BAIJINI), haul(5, 85, "Aluminum", DELTA, EVERUS)], dict(HABS), {}, CAT, "RSI_Galaxy")
         self.assertEqual([s["name"].split()[-1] for s in got["stops"]], ["Habs", "Storage", "Delta", "Levski", "Harbor", "Point"])
         self.assertEqual([s["on"] for s in got["stops"]], [0, 0, 93, 175, 90, 0])
-        self.assertEqual((got["stops"][3]["un"], got["stops"][3]["lo"]), ([[8, "Pressurized Ice"]], [[90, "Distilled Spirits"]]))
+        self.assertEqual((got["stops"][3]["un"], got["stops"][3]["lo"]), ([[8, "Pressurized Ice", MID % 2]], [[90, "Distilled Spirits", MID % 4]]))
         self.assertEqual((got["ship"], got["manual"], got["stops"][4]["via"]), ("Galaxy", False, "Stanton Gateway"))
         self.assertTrue(10 < got["fuel"] < 30)
         self.assertEqual(got["s"], got["stops"][-1]["at"])
         json.dumps(got)
+
+    def test_contract_classes_come_along(self):
+        self.assertEqual(D.plan([dict(mission(1, ("Go", HABS)), cls="HaulCargo_X"), mission(2)], None, {}, CAT)["cls"], {MID % 1: "HaulCargo_X"})
 
     def test_the_order_shown_stays_for_a_small_gain(self):
         ms = [mission(1, ("Go", HABS)), mission(2, ("Go", STORE))]
@@ -91,12 +94,12 @@ class Cargo(unittest.TestCase):
 
     def test_two_pickups_of_one_delivery_have_no_amount(self):
         got = self.loads(mission(1, ("Collect Potassium from A", HABS), ("Collect Potassium from B", STORE), ("Deliver 0/138 SCU of Potassium to C", LEVSKI)))
-        self.assertEqual([(x["lo"], x["on"]) for x in got[:2]], [([[None, "Potassium"]], None), ([[None, "Potassium"]], None)])
-        self.assertEqual(got[2]["un"], [[138, "Potassium"]])
+        self.assertEqual([(x["lo"], x["on"]) for x in got[:2]], [([[None, "Potassium", MID % 1]], None), ([[None, "Potassium", MID % 1]], None)])
+        self.assertEqual(got[2]["un"], [[138, "Potassium", MID % 1]])
 
     def test_already_on_board_and_partly_delivered(self):
         got = self.loads(mission(1, ("Deliver 40/90 SCU of Waste to A", HABS)), mission(2, ("Deliver 0/10 SCU of Tin to B", STORE)))
-        self.assertEqual([(x["un"], x["on"]) for x in got], [([[50, "Waste"]], 10), ([[10, "Tin"]], 0)])
+        self.assertEqual([(x["un"], x["on"]) for x in got], [([[50, "Waste", MID % 1]], 10), ([[10, "Tin", MID % 2]], 0)])
 
     def test_nothing_counted_in_scu(self):
         self.assertEqual(self.loads(mission(1, ("Go to A", HABS))), [None])
@@ -106,7 +109,7 @@ class Follow(unittest.TestCase):
     def test_kestrels_stops_and_near(self):
         p = dict(D.plan([haul(2, 8, "Ice", DELTA, LEVSKI)], dict(DELTA), {}, CAT, "RSI_Galaxy"), live=True)
         got = D.follow(p, CAT, set())
-        self.assertEqual((got["plan"], got["stops"][0]["near"], got["stops"][1]["un"]), (True, True, [[8, "Ice"]]))
+        self.assertEqual((got["plan"], got["stops"][0]["near"], got["stops"][1]["un"]), (True, True, [[8, "Ice", MID % 2]]))
         self.assertEqual(got["stops"][1]["marker"], LEVSKI["name"])
 
 
