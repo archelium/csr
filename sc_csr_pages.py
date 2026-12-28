@@ -243,7 +243,8 @@ function secOverview(v){
   $('#content').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setScope(current===b.dataset.col?defaultScope():b.dataset.col));
 }
 // the hours as a slab with sides and an edge, the most flown ship in front of it and its shadow on the number
-// ---- the podium: most flown ship in the center, second left, third right, each with its hours behind it
+// ---- the podium: most flown ship in the center, second left, third right.
+// Behind the first all hours of the period, behind the others their own
 // The outline of a picture is measured in the page, a new picture needs no numbers here. null: there is no picture
 const POD_INK=new Map(), POD_SIL={x:.13,y:.06,w:.74,h:.88,r:1};
 let POD=null, podMiss=0, podRO=null;
@@ -259,30 +260,31 @@ function podMeasure(src,n=0){
     i.src=src; });
 }
 // Where everything stands. S: [{ar: width over height, t: the number}], size(t,z): [width, height, left] of a number.
-// Gap first, then size: the two at the sides give up to 15 %, then the first up to 8 %, then the sides the rest
+// The outermost ship or number keeps 5 % of the width from the edge, the ships 5.5 % from each other. The room comes
+// from the two at the sides first (down to 72 %), then from the first (down to 90 %), then from the sides again
 function podPlan(w,h,rem,S,size){
-  const gap=w*.055, edge=.9*rem, top=Math.max(20,h*.04), floor=h-2.7*rem, ground=h-7.4*rem, m=S.length-1, A=S[0], u=size(A.t,100);
+  const gap=w*.055, edge=w*.05, top=Math.max(20,h*.04), floor=h-3.45*rem, ground=h-4.45*rem, m=S.length-1, A=S[0], u=size(A.t,100);
   const z=100*Math.min(w*(m?.53:.7)/u[0],h*.76/u[1]), num=size(A.t,z), full=Math.min(floor-top-Math.max(num[1]*.24,h*.12),w*(m?.595:.66)/A.ar);
   let area=full*full*A.ar/3.4, f=1, q=1, cx=w/2;
   const side=S.slice(1).map((s,j)=>{ const u=size(s.t,100), z=100*Math.min(w*[.165,.125][j]/u[0],h*[.36,.27][j]/u[1]), sh=Math.min(h*[.38,.29][j],w*[.202,.142][j]/s.ar,Math.sqrt(area/s.ar)); area=sh*sh*s.ar*.56; return {...s,z,sh,nw:size(s.t,z)[0]}; });
   const slot=g=>g?Math.max(g.sh*g.ar,g.nw)*f:0, half=()=>Math.max(full*q*A.ar/2,num[0]/2-gap*.5);
-  // the group is centered: the first ship moves up to 2 % so both gaps are the same
-  const fits=()=>{ const a=slot(side[0]), b=slot(side[1]), c=half(); cx=w/2+(side[1]?Math.max(-.02*w,Math.min(.02*w,(a-b)/2)):0); return (!a||a<=cx-c-gap-edge)&&(!b||b<=w-cx-c-gap-edge); };
-  while(!fits()&&f>.85) f-=.01; while(!fits()&&q>.92) q-=.005; while(!fits()&&f>.2) f-=.01;
-  const sh=full*q, sw=sh*A.ar, c=half(), L=cx-c-edge-slot(side[0]), R=side[1]?w-cx-c-edge-slot(side[1]):L, g0=Math.max(gap,Math.min(L,R,w*.13));
-  return {gap,edge,floor,ground,cx,first:{x:cx,y:floor-sh,w:sw,h:sh,z,nx:A.t.length<2?cx-w*.13:cx,ny:top},
-    side:side.map((g,j)=>{ const s=slot(g), sh=g.sh*f, z=g.z*f; return {x:cx+(j?1:-1)*(c+g0+s/2),y:ground-sh,w:sh*g.ar,h:sh,z,slot:s,ny:Math.max(top,ground-sh-size(g.t,z)[1]*(g.ar<1.5?.5:.62))}; })};
+  // the group is centered: the first ship moves up to 2.5 % so both gaps are the same
+  const fits=()=>{ const a=slot(side[0]), b=slot(side[1]), c=half(); cx=w/2+(side[1]?Math.max(-.025*w,Math.min(.025*w,(a-b)/2)):0); return (!a||a<=cx-c-gap-edge)&&(!b||b<=w-cx-c-gap-edge); };
+  while(!fits()&&f>.72) f-=.01; while(!fits()&&q>.9) q-=.005; while(!fits()&&f>.2) f-=.01;
+  const sh=full*q, sw=sh*A.ar, c=half(), L=cx-c-edge-slot(side[0]), R=side[1]?w-cx-c-edge-slot(side[1]):L, inset=edge+Math.max(0,Math.min(L,R)-w*.16);   // the same padding left and right
+  return {gap,edge,floor,ground,cx,first:{x:cx,y:floor-sh,w:sw,h:sh,z,nx:A.t.length<2?cx-w*.13:cx,ny:Math.max(top,floor-sh-num[1]*.8)},
+    side:side.map((g,j)=>{ const s=slot(g), sh=g.sh*f, z=g.z*f; return {x:j?w-inset-s/2:inset+s/2,y:ground-sh,w:sh*g.ar,h:sh,z,slot:s,ny:Math.max(top,ground-sh-size(g.t,z)[1]*(g.ar<1.5?.5:.62))}; })};
 }
-function podSvg(w,h,rem,top,first){
+function podSvg(w,h,rem,top,all){
   const c=document.createElement('canvas').getContext('2d'), font=(b,z)=>{ c.font=`${b} ${z}px "Hanken Grotesk", Arial`; };
   const size=(t,z)=>{ font(700,z); if('letterSpacing' in c) c.letterSpacing=-z*.02+'px'; const q=c.measureText(t); if('letterSpacing' in c) c.letterSpacing='0px'; return [q.actualBoundingBoxLeft+q.actualBoundingBoxRight,q.actualBoundingBoxAscent,q.actualBoundingBoxLeft]; };
   const wide=(t,z,b)=>{ font(b,z); return c.measureText(t).width; };
-  const num=(t,z,x,y)=>{ const b=size(t,z); return `<text class="n" x="${(x-b[0]/2+b[2]).toFixed(1)}" y="${(y+b[1]).toFixed(1)}" font-size="${z.toFixed(1)}" letter-spacing="${(-z*.02).toFixed(2)}">${t}</text>`; };
-  if(!top.length) { const t=podHours(first), u=size(t,100), z=100*Math.min(w*.7/u[0],h*.62/u[1]); return [num(t,z,w/2,(h-size(t,z)[1])/2),w/2,w*.4]; }
-  const T=top.map(([s,hr],i)=>{ const k=POD.src[i]&&POD_INK.get(POD.src[i])||null, q=k||POD_SIL; return {s,hr,k,q,src:POD.src[i],ar:q.r*q.w/q.h,t:podHours(hr)}; });
+  const num=(t,z,x,y,k)=>{ const b=size(t,z); return `<text class="n${k||''}" x="${(x-b[0]/2+b[2]).toFixed(1)}" y="${(y+b[1]).toFixed(1)}" font-size="${z.toFixed(1)}" letter-spacing="${(-z*.02).toFixed(2)}">${t}</text>`; };
+  if(!top.length) { const t=podHours(all), u=size(t,100), z=100*Math.min(w*.7/u[0],h*.62/u[1]); return [num(t,z,w/2,(h-size(t,z)[1])/2),w/2,w*.4]; }
+  const T=top.map(([s,hr],i)=>{ const k=POD.src[i]&&POD_INK.get(POD.src[i])||null, q=k||POD_SIL; return {s,hr,k,q,src:POD.src[i],ar:q.r*q.w/q.h,t:podHours(i?hr:all)}; });
   const P=podPlan(w,h,rem,T,size), by=P.ground+1.95*rem, base=h-.85*rem;
   // two: a name too long for its place, the hours get a line of their own. Still too long: the name breaks at a space
-  const label=(g,i,room,x,y,two)=>{ let z=(i?[0,1.2,1.1][i]:1.5)*rem, n=g.s.n, up=''; const sub=`${hrs(g.hr)} h`+(i?'':', '+(shipsOf().list.length>1?'Most Flown':'Your First Ship')), sz=(i?.92:1)*rem, sw=wide(sub,sz,400), r=two?room:room-sw-.4*rem, lo=.88*rem;
+  const label=(g,i,room,x,y,two)=>{ let z=(i?[0,1.2,1.1][i]:1.4)*rem, n=g.s.n, up=''; const sub=`${hrs(g.hr)} h`+(i?'':', '+(shipsOf().list.length>1?'Most Flown':'Your First Ship')), sz=(i?.92:1)*rem, sw=wide(sub,sz,400), r=two?room:room-sw-.4*rem, lo=.88*rem;
     while(z>lo&&wide(n,z,500)>r) z-=.02*rem;
     if(two&&wide(n,z,500)>r){ const c=[...n.matchAll(/ /g)].map(m=>m.index).sort((a,b)=>Math.max(a,n.length-a)-Math.max(b,n.length-b))[0]; if(c&&wide(n.slice(0,c),z,500)<=r){ up=n.slice(0,c); n=n.slice(c+1); } }
     const last=n; while(n.length>4&&wide(n,z,500)>r) n=n.replace(/.\u2026?$/,'').trimEnd()+'\u2026';
@@ -292,10 +294,12 @@ function podSvg(w,h,rem,top,first){
   const ship=(g,b)=>{ const q=g.q, W=b.w/q.w, H=b.h/q.h, x=b.x-b.w/2-q.x*W, y=b.y-q.y*H;
     return `<rect x="${(b.x-b.w/2).toFixed(1)}" y="${b.y.toFixed(1)}" width="${b.w.toFixed(1)}" height="${b.h.toFixed(1)}" fill="transparent"/>`+
       (g.k?`<image href="${g.src}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${W.toFixed(1)}" height="${H.toFixed(1)}" preserveAspectRatio="none"/>`:`<path class="miss" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${(W/100).toFixed(4)})" d="${SIL.ship}"/>`); };
-  const group=(g,b,y,ry,l,n)=>`<g data-ship="${attrEsc(g.s.n)}" tabindex="0" role="link" aria-label="${attrEsc(g.s.n)}">${n}<ellipse class="sh" cx="${b.x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${Math.max(b.w*.46,2.5*rem).toFixed(1)}" ry="${(ry*rem).toFixed(1)}" fill="url(#pdsh)"/>${ship(g,b)}${l.svg}</g>`;
-  const F=P.first, lim=[F.x-F.w/2-.8*rem,F.x+F.w/2+.8*rem], sides=two=>P.side.map((b,j)=>label(T[j+1],j+1,b.slot+P.gap*(two?.5:1.1),b.x,by,two));
+  const group=(g,b,y,ry,l,n,more='')=>`<g data-ship="${attrEsc(g.s.n)}" tabindex="0" role="link" aria-label="${attrEsc(g.s.n)}">${n}<ellipse class="sh" cx="${b.x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${Math.max(b.w*.46,2.5*rem).toFixed(1)}" ry="${(ry*rem).toFixed(1)}" fill="url(#pdsh)"/>${ship(g,b)}${more}${l.svg}</g>`;
+  // how long the first one is, over its name
+  const F=P.first, m=T[0].s.size, a=Math.max(F.w*.42,3.6*rem), y=h-2.65*rem, line=!m?'':`<path class="ln" d="M${(F.x-a).toFixed(1)} ${(y-.3*rem).toFixed(1)}v${(.6*rem).toFixed(1)}M${(F.x+a).toFixed(1)} ${(y-.3*rem).toFixed(1)}v${(.6*rem).toFixed(1)}M${(F.x-a).toFixed(1)} ${y.toFixed(1)}H${(F.x-2.4*rem).toFixed(1)}M${(F.x+2.4*rem).toFixed(1)} ${y.toFixed(1)}H${(F.x+a).toFixed(1)}"/><text x="${F.x.toFixed(1)}" y="${(y+.29*rem).toFixed(1)}" text-anchor="middle" font-size="${(.84*rem).toFixed(1)}">${m[0].toFixed(1)} m</text>`;
+  const lim=[F.x-F.w/2-.8*rem,F.x+F.w/2+.8*rem], sides=two=>P.side.map((b,j)=>label(T[j+1],j+1,b.slot+P.gap*(two?.5:1.1),b.x,by,two));
   let L=sides(0); if(L.some((l,j)=>l.cut||(j?l.l<lim[1]:l.r>lim[0])||l.r-l.l>P.side[j].slot+P.gap*.7)) L=sides(1);
-  return [num(T[0].t,F.z,F.nx,F.ny)+P.side.map((b,j)=>group(T[j+1],b,P.ground+.1*rem,[.75,.62][j],L[j],num(T[j+1].t,b.z,b.x,b.ny))).join('')+group(T[0],F,P.floor-.1*rem,1.25,label(T[0],0,w*.7,F.x,base),''),F.x,F.w*.6];
+  return [num(T[0].t,F.z,F.nx,F.ny)+P.side.map((b,j)=>group(T[j+1],b,P.ground+.1*rem,[.75,.62][j],L[j],num(T[j+1].t,b.z,b.x,b.ny,' b'))).join('')+group(T[0],F,P.floor-.1*rem,1.25,label(T[0],0,w*.7,F.x,base),'',line),F.x,F.w*.6];
 }
 function podDraw(){
   const el=document.querySelector('.s-ovh .scene'); if(!el||!POD) return;

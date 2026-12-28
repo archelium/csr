@@ -48,6 +48,17 @@ class Plan(unittest.TestCase):
                 gap = (s["x"] - s["w"] / 2) - (f["x"] + f["w"] / 2) if j else (f["x"] - f["w"] / 2) - (s["x"] + s["w"] / 2)
                 self.assertGreaterEqual(gap, q["w"] * .055 - .01, q)
 
+    def test_the_first_stands_in_front_of_its_number(self):
+        for q, f, _ in self.each():
+            self.assertLessEqual(f["y"], f["ny"] + f["z"] * .7 * .81, q)
+
+    def test_the_same_padding_left_and_right(self):
+        for q, f, side in self.each():
+            out = [s["x"] - s["slot"] / 2 if not j else q["w"] - s["x"] - s["slot"] / 2 for j, s in enumerate(side)]
+            for o in out:
+                self.assertGreaterEqual(o, q["w"] * .05 - .01, q)
+                self.assertAlmostEqual(o, out[0], places=3)
+
     def test_nothing_leaves_the_card(self):
         for q, f, side in self.each():
             for s in [f, *side]:
@@ -61,23 +72,23 @@ class Plan(unittest.TestCase):
         for q, f, side in self.each():
             area = [s["w"] * s["h"] for s in [f, *side]]
             for a, b, k in zip(area, area[1:], (3, 1.6)):
-                self.assertGreaterEqual(a, b * k * .84, q)      # the first may give up to 8 % of its width
+                self.assertGreaterEqual(a, b * k * .8, q)       # the first may give up to 10 % of its width
 
-    def test_the_first_gives_at_most_8_percent(self):
+    def test_the_first_gives_way_last(self):
         for q, f, _ in self.each():
             if q["m"] > 1:
                 alone = [p for p in self.plans if p["m"] == 1 and (p["w"], p["t"], p["ar"][0]) == (q["w"], q["t"], q["ar"][0])][0]["p"]["first"]
-                self.assertGreater(f["w"] / alone["w"], .8, q)
-            self.assertLessEqual(abs(f["x"] - q["w"] / 2), q["w"] * .02 + .01, q)
+                self.assertGreater(f["w"] / alone["w"], .79, q)
+            self.assertLessEqual(abs(f["x"] - q["w"] / 2), q["w"] * .025 + .01, q)
 
     def test_with_two_the_first_stays_in_the_center(self):
         for q, f, _ in self.each():
             if q["m"] < 3:
                 self.assertAlmostEqual(f["x"], q["w"] / 2)
 
-    def test_both_gaps_are_the_same(self):
+    def test_both_gaps_are_the_same_where_the_first_can_move(self):
         for q, f, side in self.each():
-            if len(side) == 2:
+            if len(side) == 2 and abs(f["x"] - q["w"] / 2) < q["w"] * .0249:
                 l, r = side
                 self.assertAlmostEqual(f["x"] - l["x"] - l["slot"] / 2, r["x"] - f["x"] - r["slot"] / 2, places=3)
 
@@ -88,13 +99,19 @@ class Drawing(unittest.TestCase):
         return node("(()=>{ const top=%s.map(([n,h])=>[{n,c:n},h]); POD={top,src:top.map(t=>'/pic/'+t[0].c)}; POD.src.forEach(s=>POD_INK.set(s,%s)); return podSvg(%s,%s,%s,top,%s)[0]; })()"
                     % (json.dumps(ships), ink, w, h, rem, hours))
 
-    def test_every_ship_has_its_own_hours_and_opens(self):
+    def test_all_hours_in_the_center_and_every_ship_opens(self):
         s = self.draw([["Centaurus", 81.2], ["M80", 80], ["Idris-P", 47]])
-        for t in (">81</text>", ">80</text>", ">47</text>", "81 h, Most Flown", 'data-ship="Centaurus"', 'data-ship="M80"', 'data-ship="Idris-P"'):
+        for t in (">703</text>", ">80</text>", ">47</text>", "81 h, Most Flown", 'data-ship="Centaurus"', 'data-ship="M80"', 'data-ship="Idris-P"'):
             self.assertIn(t, s)
-        self.assertNotIn("703", s)
+        self.assertNotIn(">81</text>", s)
+        self.assertEqual(s.count('class="n b"'), 2)
         self.assertEqual(s.count("<image "), 3)
         self.assertLess(s.index('data-ship="M80"'), s.index('data-ship="Centaurus"'))      # the first stands in front
+
+    def test_the_length_stands_under_the_first(self):
+        s = node("(()=>{ const top=[[{n:'A',c:'A',size:[82.14,1,1]},9],[{n:'B',c:'B',size:[31.9,1,1]},8]]; POD={top,src:['a','b']}; return podSvg(1673,612,17.2,top,17)[0]; })()")
+        self.assertIn(">82.1 m</text>", s)
+        self.assertNotIn("31.9 m", s)
 
     def test_less_than_an_hour_is_one(self):
         s = self.draw([["Pisces", .3]], hours=.3)

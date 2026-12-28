@@ -1,7 +1,7 @@
 """CSR's look: flat cards with a thin outline, a tinted title bar with a copper mark, slim controls, tick scales.
 What is selected glows softly in copper, nothing gets a hard frame. Loaded after the styles of all pages, so a page
 made of the shared s- and p2- parts gets it by itself: a section is .s-sec or .s-plate, --in is the inner edge of
-every card, --gp the gap between them, --sel and --selt the glow of a row and of a tab, --num the hours behind a ship.
+every card, --gp the gap between them, --sel and --selt the glow of a row and of a tab, --num the hours behind the first ship, --numb behind the others.
 
 The tokens at the top are for everything, the menu and the windows too. The rules inside .s-page are for the pages."""
 
@@ -12,7 +12,7 @@ LEAN_CSS = r"""
   --sel:radial-gradient(ellipse 46% 105% at 38% 50%,var(--shine),var(--shine2) 56%,transparent);--selt:radial-gradient(ellipse 62% 95% at 50% 112%,var(--shine),var(--shine2) 52%,transparent 78%);
 }
 :root{
-  --num:#46505a;--pod1:#39424b;--pod2:#1a1f24;--podsh:1;--l1:rgba(208,222,236,.17);--l2:rgba(208,222,236,.085);--l3:rgba(208,222,236,.32);--card:#13171b;--menu:#0c0e11;
+  --num:#46505a;--numb:#3b444d;--pod1:#39424b;--pod2:#1a1f24;--podsh:1;--l1:rgba(208,222,236,.17);--l2:rgba(208,222,236,.085);--l3:rgba(208,222,236,.32);--card:#13171b;--menu:#0c0e11;
   /* a shadow in a list of shadows can't be "none" */
   --hi:transparent;--hi2:transparent;--tsh:transparent;--rule:var(--l2);--drop:0 0 transparent;--edge:0 0 transparent;--hds:0 0 transparent;--hd:none;
   --well:inset 0 0 0 1px var(--l1);--wellbg:rgba(5,7,9,.45);--btn:transparent;--btnh:rgba(208,222,236,.07);--btns:inset 0 0 0 1px var(--l1);
@@ -20,7 +20,7 @@ LEAN_CSS = r"""
   --slot:radial-gradient(70% 80% at 50% 50%,#262c33 0,#14181c 90%);--slots:inset 0 0 0 1px var(--l2);--top:none;--one:radial-gradient(46% 62% at 50% 50%,#39424b 0,#1a1f24 60%,transparent 100%);
 }
 :root[data-theme="light"]{
-  --num:#b9c3cc;--pod1:#fff;--pod2:#eef1f4;--podsh:.42;--l1:rgba(30,42,54,.24);--l2:rgba(30,42,54,.12);--l3:rgba(30,42,54,.45);--card:#f1f4f6;--menu:#dde3e8;--bg:#e4e8ec;--panel:#e4e8ec;--panel2:#e4e8ec;
+  --num:#b9c3cc;--numb:#c6ced5;--pod1:#fff;--pod2:#eef1f4;--podsh:.42;--l1:rgba(30,42,54,.24);--l2:rgba(30,42,54,.12);--l3:rgba(30,42,54,.45);--card:#f1f4f6;--menu:#dde3e8;--bg:#e4e8ec;--panel:#e4e8ec;--panel2:#e4e8ec;
   --hi:transparent;--hi2:transparent;--tsh:transparent;--rule:var(--l2);--drop:0 0 transparent;--edge:0 0 transparent;--hds:0 0 transparent;--hd:none;
   --well:inset 0 0 0 1px var(--l1);--wellbg:rgba(255,255,255,.5);--btn:transparent;--btnh:rgba(30,42,54,.07);--btns:inset 0 0 0 1px var(--l1);
   --gos:0 0 transparent;--on:#fff;--raise:rgba(30,42,54,.05);--fill:var(--accent);--accent-hi:var(--accent);--accent-dim:rgba(185,98,47,.16);
@@ -152,7 +152,7 @@ LEAN_CSS = r"""
   .s-overg{flex:1;min-height:0;display:grid;gap:var(--gp);grid-template-columns:minmax(0,1fr) 25rem;grid-template-rows:minmax(0,1fr) 8.4rem 10.4rem}.s-overg>.s-sec{min-height:0}
   .s-ovh{grid-column:1/-1;background:radial-gradient(var(--podr,30%) 64% at var(--podx,50%) 50%,var(--pod1) 0,var(--pod2) 60%,transparent 100%),var(--card)}
   .scene{position:relative;flex:1;min-height:0;margin:0 calc(-1*var(--in)) -.45rem}.scene>svg{position:absolute;inset:0;width:100%;height:100%;display:block}.scene [data-ship]{cursor:pointer}
-  .scene image{pointer-events:none}.scene text{fill:var(--lb)}.scene .t{fill:var(--tx);font-weight:var(--w-strong)}.scene [data-ship]:hover .t{fill:var(--g1)}.scene .n{fill:var(--num);font-weight:700}.scene .u{fill:var(--lb);font-weight:var(--w-text)}.scene .sh{opacity:var(--podsh)}.scene .miss{fill:var(--sil)}
+  .scene image{pointer-events:none}.scene text{fill:var(--lb)}.scene .t{fill:var(--tx);font-weight:var(--w-strong)}.scene [data-ship]:hover .t{fill:var(--g1)}.scene .n{fill:var(--num);font-weight:700}.scene .n.b{fill:var(--numb)}.scene .u{fill:var(--lb);font-weight:var(--w-text)}.scene .sh{opacity:var(--podsh)}.scene .ln{fill:none;stroke:var(--dm)}.scene .miss{fill:var(--sil)}
   .s-cols .bs i,.s-cols .bs .on i{width:.85rem}.s-empty{margin:auto 0}
   .nx{flex:1;min-height:0;display:grid;grid-template-columns:8rem minmax(0,1fr);gap:.9rem;align-items:center}.nx .s-slot{width:auto;height:100%}.nx>div{min-width:0}.nx b{display:block;font-size:1.2rem}.nx .s-btn{margin-top:.45rem}
   .s-rings{width:100%}.s-ring .s-coin{width:4.6rem}.s-ring{font-size:.92rem}
