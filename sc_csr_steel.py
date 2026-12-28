@@ -312,7 +312,7 @@ const NAV_IC={overview:'M2 13V7l6-4 6 4v6zM6 13V9h4v4',next:'M2 8h10M8 4l4 4-4 4
   ships:'M8 1.5l1.5 6 5 3v1.5l-5-1v2l1.5 1.5H5l1.5-1.5v-2l-5 1V10.5l5-3z',flight:'M2 12c4 0 6-1.5 8-6M7.5 6.5L10.5 5l1.3 3M2 14.5h12',combat:'M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M12.5 8a4.5 4.5 0 1 0 0 .01',economy:'M2 13.5h12M3.5 13v-4M6.5 13V6M9.5 13V8M12.5 13V3',
   activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
 let navOpen=false;
-function navSec(){ return section==='ship' ? 'ships' : section; }
+function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next' : section; }
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
   const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;

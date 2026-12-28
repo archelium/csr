@@ -11,6 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_csr_load  # noqa: E402
 import sc_csr_pages  # noqa: E402
+import sc_csr_mine  # noqa: E402
 import sc_csr_pages2  # noqa: E402
 import sc_csr_steel  # noqa: E402
 import sc_csr_trades  # noqa: E402
@@ -18,7 +19,7 @@ import sc_names  # noqa: E402
 import sc_stats  # noqa: E402
 
 NODE = shutil.which("node")
-SCRIPT = sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_trades.TRADES_JS
+SCRIPT = sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_trades.TRADES_JS + sc_csr_mine.script()
 VIEW = {"missions": {"total": 4, "complete": 2, "fail": 1, "abandon": 1, "rate": 50}, "hours": 5, "sessions": 2, "months": {"2026-05": 7200},
         "outcomes": {"clean": 2, "crash": 1}, "outcomes_rated": 3, "rough_pct": 33.3, "avg_min": 95, "longest_h": 3, "active_days": 2, "streak": 1}
 

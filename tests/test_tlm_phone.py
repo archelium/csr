@@ -172,6 +172,14 @@ class PhoneScopeTests(_PhoneBase):
             self.assertEqual(st, 200)
         self.assertEqual(sent, [{"action": "v_lights"}, None])
 
+    def test_refinery_needs_the_key(self):
+        self.start("k1")
+        got = []
+        with mock.patch.object(sc_stats, "refinery_press", lambda b: got.append(b) or {"ok": True, "status": "OK", "orders": []}):
+            self.assertEqual(self.post("/api/telemetry/refinery", '{"do":"clear","id":"a"}')[0], 403)
+            self.assertEqual(self.post("/api/telemetry/refinery", '{"do":"clear","id":"a"}', "csrk=k1")[0], 200)
+        self.assertEqual(got, [{"do": "clear", "id": "a"}])
+
     def test_action_route_only(self):
         self.start("k1")
         self.assertEqual(self.post("/api/telemetry/settings?k=k1", "{}")[0], 404)

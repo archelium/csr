@@ -55,6 +55,7 @@ import sc_afk
 import sc_names
 import sc_csr_data
 import sc_csr_load
+import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
@@ -67,6 +68,7 @@ import sc_csr_trades
 import sc_pay
 import sc_deaths
 import sc_myspots
+import sc_mining
 import sc_plan
 import sc_qr
 import sc_keys
@@ -966,7 +968,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -976,7 +978,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
                                    else _PIPS.do(body) if parts.path.endswith("/pips")
                                    else spots_press(body) if parts.path.endswith("/spots")
-                                   else gather_press(body) if parts.path.endswith("/gather") else slate_action(body)))
+                                   else gather_press(body) if parts.path.endswith("/gather")
+                                   else refinery_press(body) if parts.path.endswith("/refinery") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1307,6 +1310,20 @@ def start_name_reader(live):
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
 
 
+# refinery orders and what is mined where you are, see sc_mining
+_REFINERY = sc_mining.Refinery(lambda: os.path.join(app_dir(), sc_mining.FILE))
+
+
+def _refinery_key(log):
+    now, me = tlm_channel_now(None), (log or {}).get("me")
+    return sc_csr_data.rep_key(CHANNEL_ALIAS.get(now[0], now[0]) if now else "LIVE", me) if me else None
+
+
+def refinery_press(body=None):
+    """An order typed in on Kestrel, or a finished one cleared."""
+    return _REFINERY.act(_refinery_key(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])), body)
+
+
 # your deaths and spots, see sc_myspots. The keeper starts with the readers above
 _SPOT_STORE = sc_myspots.Store(lambda: os.path.join(app_dir(), sc_myspots.FILE))
 _BOOK = sc_myspots.Book(_SPOT_STORE)
@@ -1462,6 +1479,11 @@ def live_payload(live, sv=None, sp=None):
         data["gather"] = gather_live(data["log"])
     except Exception:
         data["gather"] = None
+    try:
+        data["mining"] = sc_mining.live(_REFINERY, _refinery_key(data["log"]), data.get("snapshot"), data["log"], data["gather"])
+    except Exception:
+        data["mining"] = None
+    (data["log"] or {}).pop("refined", None)
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -8186,8 +8208,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9188,6 +9210,7 @@ const scopeLabel = () => current==='all' ? 'entire career' : pLabel(current).toL
 const SECTIONS = {
   overview:{title:'Overview', fn:secOverview},
   next:{title:'What\u2019s Next', fn:secNext},
+  mine:{title:'Where to Mine', fn:secMine},
   blueprints:{title:'Blueprints', fn:secBlueprints},
   reputation:{title:'Reputation', fn:secReputation},
   // a saved copy of the page has no CSR behind it to ask for the places
@@ -11404,6 +11427,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/refinery":
+                self._send(200, json.dumps(refinery_press(_read_action_body(self))))
             elif p == "/api/telemetry/gather":
                 self._send(200, json.dumps(gather_press(_read_action_body(self))))
             elif p == "/api/telemetry/spots":

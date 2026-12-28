@@ -15,6 +15,7 @@ import threading
 import time
 
 import sc_deaths
+import sc_mining
 
 NOTIF_RE = re.compile(r'Added notification "(.*?)" \[(\d+)\]')
 CONTRACT_NOTIF_RE = re.compile(r"^Contract (Accepted|Complete|Failed):\s*(.+?)\s*$")
@@ -244,7 +245,7 @@ class LogState:
                     "asks": [], "party": {"members": [], "leader": None, "near": 0, "in": False},
                     "qt": dict(QT_NONE), "places": [], "me": None, "me_id": None, "deaths": [], "dead_at": None,
                     "surface": {}, "server": None, "joining": None,
-                    "channels": []}
+                    "channels": [], "refined": []}
         self._nid = None
         self._marked = {}         # mission id -> {"cls", "gen", "pos": {objective id: [x, y, z]}}
         self._share_mids = []     # missions of shares whose notice is still to come
@@ -370,7 +371,7 @@ class LogState:
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
-                "channels": list(s["channels"]),
+                "channels": list(s["channels"]), "refined": [dict(x) for x in s["refined"]],
                 "play": {"phase": self._phase[0], "t": self._phase[1], "end": dict(self._end) if self._end else None,
                          "visit": dict(self._visit, ev=[dict(e) for e in self._visit["ev"]], n=dict(self._visit["n"]))
                          if self._visit else None, "loads": [list(x) for x in self._loads]},
@@ -745,6 +746,10 @@ class LogState:
         s["seq"] += 1             # notices are capped, the count of notices seen is not
         del s["notices"][:-MAX_NOTICES]
         parts = parts or [txt]
+        m = sc_mining.DONE_RE.match(parts[0])
+        if m:                     # at login the game says it again for an order that still waits
+            s["refined"] = s["refined"][-19:] + [{"t": t, "n": int(m.group(1) or 1), "st": m.group(2),
+                                                  "login": self._phase[0] != "in" or t - self._phase[1] < 120}]
         m = CHANNEL_RE.match(parts[0])
         if m:
             s["channels"] = [c for c in s["channels"] if c != m.group(2)][-4:] + ([m.group(2)] if m.group(1) == "joined" else [])
