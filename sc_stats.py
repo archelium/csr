@@ -58,14 +58,19 @@ import sc_csr_load
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
+import sc_csr_spots
 import sc_csr_pages2
 import sc_csr_steel
+import sc_deaths
+import sc_myspots
 import sc_plan
 import sc_qr
 import sc_keys
 import sc_livelog
 import sc_live_files
 import sc_off
+import sc_owned
+import sc_recipes
 import sc_slate
 import sc_slate_icon
 import sc_slate_ships
@@ -88,7 +93,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 32
+PARSER_VERSION = 33
 
 
 # --------------------------------------------------------------------------- #
@@ -748,9 +753,63 @@ def save_own_rep(body, sessions=None):
         cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, key, *got, counted=counted)})
     if not cfg:
         return {"ok": False, "error": "Not saved."}
-    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key))
+    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
     _PLAN_NOW[f"{channel}|{account}"] = plan
     return {"ok": True, "plan": plan}
+
+
+def _owned_account(body):
+    """(channel, account, key of its marks, its sessions) of a request, None for an account CSR doesn't have."""
+    body = body if isinstance(body, dict) else {}
+    channel, account = body.get("channel") or "LIVE", body.get("account")
+    if not isinstance(account, str) or not account or not isinstance(channel, str):
+        return None
+    sessions = account_sessions(load_archive(), channel, account)
+    return (channel, account, sc_csr_data.rep_key(channel, account), sessions) if sessions else None
+
+
+def save_owned(body):
+    """Mark blueprints as owned or take marks away. body: {"channel", "account", "on": [keys], "off": [keys]}.
+    {"ok": True, "owned": the account's marks, "plan": its plan with them} or {"ok": False, "error"}."""
+    who = _owned_account(body)
+    if not who:
+        return {"ok": False, "error": "No account."}
+    on, off = ([k for k in body.get(x) or [] if isinstance(k, str)] if isinstance(body.get(x) or [], list) else [] for x in ("on", "off"))
+    if not BPS.ok:
+        return {"ok": False, "error": "Blueprint data is missing."}
+    channel, account, key, sessions = who
+    me = sys.modules[__name__]
+    with _PREFS_LOCK:
+        prefs = load_prefs()
+        prefs["owned"] = sc_owned.change(prefs["owned"], key, on, off, {r["k"] for r in BPS.rows}, sc_csr_data.owned_keys(me, sessions),
+                                         datetime.now().date().isoformat())
+        if not save_prefs(prefs):
+            return {"ok": False, "error": "Not saved."}
+    marks = prefs["owned"].get(key) or {}
+    plan = sc_csr_data.plan(me, sessions, sc_plan.own_rep(load_config(), key), marks)
+    _PLAN_NOW[f"{channel}|{account}"] = plan
+    return {"ok": True, "owned": marks, "plan": plan}
+
+
+def check_owned_list(body):
+    """What a pasted list of names holds, nothing is saved: {"ok": True, "new", "have", "unknown"}."""
+    who = _owned_account(body)
+    if not who:
+        return {"ok": False, "error": "No account."}
+    if not BPS.ok:
+        return {"ok": False, "error": "Blueprint data is missing."}
+    text = body.get("text")
+    if not isinstance(text, str) or not text.strip():
+        return {"ok": False, "error": "The list is empty."}
+    if text.lstrip()[:1] in "{[" and text.rstrip()[-1:] in "}]" and '"' in text:
+        return {"ok": False, "error": "This file format isn't supported yet. Use a list with one name per line."}
+    twice = {n for n, c in Counter(_bp_norm(r["n"]) for r in BPS.rows).items() if c > 1}
+    have = sc_csr_data.owned_keys(sys.modules[__name__], who[3]) | set(load_prefs()["owned"].get(who[2]) or {})
+    # a name two blueprints share is for the player to pick
+    got = sc_owned.match(text, lambda n: None if _bp_norm(n) in twice else blueprint_info(n)[3] or None, have)
+    if not (got["new"] or got["have"] or got["unknown"]):
+        return {"ok": False, "error": "The list is empty."}
+    return {"ok": True, **got}
 
 
 def accepted_missions():
@@ -886,7 +945,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         if on_seen:
             on_seen()
         try:
-            body = json.dumps(_json_safe(live_payload(_PHONE["live"], urllib.parse.parse_qs(parts.query).get("sv", [None])[0])), default=str)
+            body = json.dumps(_json_safe(live_payload(_PHONE["live"], *_revs(parts.query))), default=str)
         except Exception as e:
             self._send(200, json.dumps({"ok": False, "error": str(e)}))
             return
@@ -899,7 +958,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -907,7 +966,9 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
-                                   else _PIPS.do(body) if parts.path.endswith("/pips") else slate_action(body)))
+                                   else _PIPS.do(body) if parts.path.endswith("/pips")
+                                   else spots_press(body) if parts.path.endswith("/spots")
+                                   else gather_press(body) if parts.path.endswith("/gather") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1224,10 +1285,64 @@ def start_name_reader(live):
                          near=lambda: _bodies_near(live), pace=lambda: _pace(live),
                          spots=lambda: _spots_near(live))
     _SHARD_READER = r
-    clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip")), r.heard,
+    clip = sc_where.Clip(lambda: bool(tlm_settings().get("read_clip") or _KEEPER and _KEEPER.waiting()), r.heard,
                          front=lambda: sc_screen.game_window() is not None, say=cok)
     threading.Thread(target=clip.run, name="showlocation", daemon=True).start()
     threading.Thread(target=r.run, name="shard-name", daemon=True).start()
+
+
+# your deaths and spots, see sc_myspots. The keeper starts with the readers above
+_SPOT_STORE = sc_myspots.Store(lambda: os.path.join(app_dir(), sc_myspots.FILE))
+_BOOK = sc_myspots.Book(_SPOT_STORE)
+_KEEPER = None
+
+
+def _spot_key(handle):
+    now = tlm_channel_now(None)
+    return sc_csr_data.rep_key(CHANNEL_ALIAS.get(now[0], now[0]) if now else "LIVE", handle)
+
+
+def start_spots(live):
+    global _KEEPER
+    if _KEEPER is None:
+        _KEEPER = sc_myspots.Keeper(_SPOT_STORE, live, lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
+                                    lambda: _SHARD_READER, _spot_key, name=lambda body, xyz: sc_myspots.near_name(sc_csr_data.catalog(), body, xyz), say=cok)
+        threading.Thread(target=_KEEPER.run, name="spots", daemon=True).start()
+
+
+def spots_live(log, have=None):
+    """The "spots" block of the live view: Kestrel's list and what the SAVE SPOT key says."""
+    me = (log or {}).get("me")
+    if not me:
+        return None
+    out = _BOOK.for_kestrel(_spot_key(me), sc_livelog.get_died(CORPSE_BODY_RE), have)
+    return dict(out, **(_KEEPER.status() if _KEEPER else {"wait": 0, "saved": None}))
+
+
+def spots_press(body=None):
+    """The SAVE SPOT key, or {"do": "clear"} when the route from CSR's page was taken off on Kestrel."""
+    if isinstance(body, dict) and body.get("do") == "clear":
+        _BOOK.route = None
+        return {"ok": True, "status": "OK"}
+    return _KEEPER.press() if _KEEPER else {"ok": False, "status": "NO_SERVER"}
+
+
+def gather_press(body):
+    """A tick from Kestrel, for the account the game's log names."""
+    log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+    return save_gathered(log.get("me"), body)
+
+
+def spots_page(channel, account, body=None):
+    """/api/spots: an account's deaths and spots, after a change when there is a body."""
+    if not isinstance(account, str) or not account or not isinstance(channel, str):
+        return {"ok": False, "error": "No account."}
+    key = sc_csr_data.rep_key(channel, account)
+    log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
+    mine = str(log.get("me") or "").lower() == account.lower() and _spot_key(account) == key
+    live = sc_livelog.get_died(CORPSE_BODY_RE) if mine else []
+    res = _BOOK.act(key, body, live) if isinstance(body, dict) else {"ok": True}
+    return dict(res, **_BOOK.page(key, live)) if res["ok"] else res
 
 
 _AFK = None                 # sc_afk.Keeper once CSR serves
@@ -1267,10 +1382,15 @@ def _reading(p):
 _OFF = sc_off.Keeper(lambda: os.path.join(_APP_DIR, sc_off.FILE) if _APP_DIR else None)
 
 
-def live_payload(live, sv=None):
+def _revs(query):
+    q = urllib.parse.parse_qs(query)
+    return q.get("sv", [None])[0], q.get("sp", [None])[0]
+
+
+def live_payload(live, sv=None, sp=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
-    (`sv`: the surface revision the page has, see surface_payload)."""
+    (`sv`: the surface revision the page has, see surface_payload, `sp`: the one of your spots)."""
     data = dict(live())
     try:
         data["log"] = sc_livelog.share_ages(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]))
@@ -1307,6 +1427,14 @@ def live_payload(live, sv=None):
     for c in ((data["log"] or {}).get("contracts") or []):
         c["info"] = _slate_mission_info(c.get("name"))
     data["surface"] = surface_payload((data["log"] or {}).pop("surface", None), sv)
+    try:
+        data["spots"] = spots_live(data["log"], sp)
+    except Exception:
+        data["spots"] = None
+    try:
+        data["gather"] = gather_live(data["log"])
+    except Exception:
+        data["gather"] = None
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -1473,7 +1601,7 @@ def tlm_api_get(path, live, status, on_seen):
         return None if ship is None else json.dumps(ship)
     if parts.path.endswith("/live"):
         on_seen()
-        data = live_payload(live, urllib.parse.parse_qs(parts.query).get("sv", [None])[0])
+        data = live_payload(live, *_revs(parts.query))
     else:
         data = status()
     return json.dumps(_json_safe(data), default=str)
@@ -1594,10 +1722,12 @@ def _json_safe(o):
 
 
 # What you choose in the page that should outlive the browser: pinned blueprints (per
-# account) and your main account (per channel). Kept apart from csr_config.json, which
+# account), your main account (per channel) and the blueprints you marked as owned (sc_owned). Kept apart from csr_config.json, which
 # a folder change rewrites whole.
 PREFS_NAME = "csr_prefs.json"
-PREF_KEYS = ("pins", "main")
+PREF_KEYS = ("pins", "main", "owned", "gathered")
+_RECIPES = sc_recipes.Recipes(lambda: sc_recipes.default_path(resource_dir()))
+_PREFS_LOCK = threading.RLock()
 
 
 def prefs_path():
@@ -1606,15 +1736,72 @@ def prefs_path():
 
 def load_prefs():
     try:
-        d = json.load(open(prefs_path(), encoding="utf-8"))
+        with open(prefs_path(), encoding="utf-8") as fh:
+            d = json.load(fh)
     except Exception:
         d = {}
-    return {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
+    d = d if isinstance(d, dict) else {}
+    out = {k: d.get(k) if isinstance(d.get(k), dict) else {} for k in PREF_KEYS}
+    out["owned"] = sc_owned.clean(out["owned"])
+    out["gathered"] = sc_recipes.clean(out["gathered"])
+    return out
+
+
+def gather_list(account, prefs=None):
+    """What an account's tracked blueprints still need, see sc_recipes."""
+    prefs = load_prefs() if prefs is None else prefs
+    pins = prefs["pins"].get(account)
+    return _RECIPES.gather([k for k in pins if isinstance(k, str)] if isinstance(pins, list) else [], prefs["gathered"].get(account))
+
+
+def save_gathered(account, body):
+    """Tick a material off or on again. body: {"n": material, "on"}. {"ok", "gathered": the account's ticks} or {"ok": False, "error"}."""
+    name, on = (body.get("n"), body.get("on")) if isinstance(body, dict) else (None, None)
+    if not isinstance(account, str) or not account or not isinstance(name, str) or not isinstance(on, bool):
+        return {"ok": False, "error": "Bad request."}
+    with _PREFS_LOCK:
+        prefs = load_prefs()
+        got = sc_recipes.tick(prefs["gathered"], account, gather_list(account, prefs), name, on)
+        if got is None:
+            return {"ok": False, "error": "The list changed. Reload the page."}
+        prefs["gathered"] = got
+        if not save_prefs(prefs):
+            return {"ok": False, "error": "Not saved."}
+    return {"ok": True, "gathered": got.get(account) or {}}
+
+
+_GATHER = {"at": None, "list": None}
+
+
+def gather_live(log):
+    """The list for Kestrel: [[material, amount, ticked, for what]]. Read again when the preferences change."""
+    me = (log or {}).get("me")
+    if not me:
+        return None
+    try:
+        at = (me, os.stat(prefs_path()).st_mtime_ns)
+    except OSError:
+        return []
+    if _GATHER["at"] != at:
+        names = {r["k"]: r["n"] for r in BPS.rows} if BPS.ok else {}
+        _GATHER.update(at=at, list=[[g["n"], sc_recipes.amount(g["v"], g["piece"]), g["on"],
+                                     names.get(g["f"][0], "") if len(g["f"]) == 1 else f"{len(g['f'])} blueprints"] for g in gather_list(me)])
+    return _GATHER["list"]
 
 
 def save_prefs(prefs):
     try:
-        json.dump({k: prefs.get(k) or {} for k in PREF_KEYS}, open(prefs_path(), "w", encoding="utf-8"), indent=2)
+        with _PREFS_LOCK:
+            try:                              # a file that can't be read is kept beside the new one
+                with open(prefs_path(), encoding="utf-8") as fh:
+                    json.load(fh)
+            except ValueError:
+                shutil.copyfile(prefs_path(), prefs_path() + ".bad")
+            except OSError:
+                pass
+            with open(prefs_path() + ".part", "w", encoding="utf-8") as fh:
+                json.dump({k: prefs.get(k) or {} for k in PREF_KEYS}, fh, indent=2)
+            os.replace(prefs_path() + ".part", prefs_path())
         return True
     except Exception as e:
         cerr(f"could not save preferences: {e}")
@@ -1623,7 +1810,7 @@ def save_prefs(prefs):
 
 def merge_prefs(base, incoming):
     """Fold another set of prefs into base: pins are added per account, existing order
-    first. A channel's main account is only taken when base has none."""
+    first. A channel's main account is only taken when base has none. Marked blueprints are added."""
     out = {k: dict(base.get(k) or {}) for k in PREF_KEYS}
     for acct, keys in ((incoming or {}).get("pins") or {}).items():
         if not isinstance(keys, list):
@@ -1633,6 +1820,8 @@ def merge_prefs(base, incoming):
     for ch, acct in ((incoming or {}).get("main") or {}).items():
         if isinstance(acct, str) and acct and not out["main"].get(ch):
             out["main"][ch] = acct
+    out["owned"] = sc_owned.merge(out["owned"], (incoming or {}).get("owned"))
+    out["gathered"] = sc_recipes.merge(out["gathered"], (incoming or {}).get("gathered"))
     return out
 
 
@@ -4080,7 +4269,7 @@ def _bp_catalog_payload():
         for dbg, chance, title in (r.get("u") or []):
             i = idx.get((dbg or "").lower())
             un.append([i if i is not None else title, chance])
-        rows.append([r["k"], _bp_shown(r["n"]), r["c"], cat, kind, 1 if r["d"] else 0, r["m"], un])
+        rows.append([r["k"], _bp_shown(r["n"]), r["c"], cat, kind, 1 if r["d"] else 0, r["m"], un, _RECIPES.number(r["k"])])
     # per blueprint, from the item catalogue: [class, grade, maker]
     meta = {}
     if ITEMS.ok:
@@ -4091,7 +4280,7 @@ def _bp_catalog_payload():
             elif ITEMS.maker(c):                 # 5.0 items the wiki lacks: the game names the maker
                 meta[r[0]] = ["", "", ITEMS.maker(c)]
     return {"version": BPS.version, "n": len(rows), "rows": rows,
-            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta}
+            "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "recipes": _RECIPES.payload()}
 
 
 def _pretty_shop(name, cats=None):
@@ -4684,6 +4873,12 @@ def ship_kill_events(events, me, me_id):
             "player_ships": players, "lost": lost}
 
 
+def stamp_secs(a, b):
+    """Seconds from one log stamp to another, None for a bad one."""
+    a, b = parse_dt(a), parse_dt(b)
+    return round((b - a).total_seconds()) if a and b else None
+
+
 def scan_log(path):
     """Extract one session's stats from a single Game.log file."""
     try:
@@ -4799,6 +4994,7 @@ def scan_log(path):
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
     accepts = sc_plan.AcceptLog()      # contracts you accepted yourself, and the shared ones
+    death_log = sc_deaths.DeathLog()
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
@@ -4834,6 +5030,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_deaths.MARKS):
+                    death_log.feed(line, p, stamp_secs)
                 if any(k in line for k in sc_plan.ACCEPT_MARKS):
                     accepts.feed(line, p)
                 if "Loading screen for " in line or (load_t.login_at is None and "<LoginCompleted>" in line):
@@ -5446,9 +5644,7 @@ def scan_log(path):
     places_seen = sorted({c for a, c in places if not _me or a.lower() == _me})
     air = air_episodes(air_spans, _me)
 
-    def _sec(a, b):
-        a, b = parse_dt(a), parse_dt(b)
-        return round((b - a).total_seconds()) if a and b else None
+    _sec = stamp_secs
     shiplog = ship_log.result(first, _me, me_id, _sec)
     ship_kills = ship_kill_events(vkills, _me, me_id)
     inv = inventory_check(inv_reads, inv_votes, inv_sorts, inv_budget, inv_rewards, _me, me_id)
@@ -5499,6 +5695,7 @@ def scan_log(path):
         "injuries": dict(injuries), "medbed_n": medbed_n, "medbed_ship": medbed_ship,
         "medbed_parts": dict(medbed_parts), "crew_jumps": dict(crew_jumps),
         "places": places_seen, "surface": surface, "shiplog": shiplog,
+        "died": death_log.result(first, handle, own_ids, CORPSE_BODY_RE, _sec),
         "accepts": accepts.result(first, _sec), "air": air, "ship_kills": ship_kills, "inv": inv,
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
@@ -6942,10 +7139,18 @@ def build_account(sessions, handle, fresh_profile=False, channel=None):
         "career": career_f, "patches": patches, "order": order, "months": months,
         "patch_playtime": [[k, patches[k]["hours"]] for k in order],
         "eras": eras,
-        "csr": {**sc_csr_data.account(sys.modules[__name__], sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
+        "csr": {**_account_csr(sessions, channel, handle), "seen": sc_csr_placedata.seen(sys.modules[__name__], sessions)},
         "profile": prof,
         "orgs": orgs,
     }
+
+
+def _account_csr(sessions, channel, handle):
+    try:
+        _BOOK.build(sys.modules[__name__], sc_csr_data.rep_key(channel, handle), sessions)
+    except Exception as e:              # the page works without the deaths
+        cwarn(f"deaths skipped: {e!r}")
+    return sc_csr_data.account(sys.modules[__name__], sessions, channel, handle)
 
 
 def split_accounts(sessions):
@@ -7476,6 +7681,7 @@ def _archive_object(archive_file=None):
         obj = {"v": ARCHIVE_VERSION, "app": "CSR", "version": CSR_VERSION,
                "saved": datetime.now().isoformat(), "sessions": []}
     obj["prefs"] = load_prefs()           # pins and main accounts ride along
+    obj["spots"] = _SPOT_STORE.data()     # so do saved spots and exact deaths
     return obj
 
 
@@ -7715,6 +7921,8 @@ def import_zip_file(path, root=None, archive_file=None, merge=True):
                     save_prefs(merge_prefs(load_prefs(), obj["prefs"]))
                 except Exception:
                     pass
+            if isinstance(obj.get("spots"), dict):
+                _SPOT_STORE.take(obj["spots"])
         files = {}
         for i in z.infolist():
             parts = i.filename.split("/")
@@ -7913,8 +8121,8 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS)
+            .replace("/*__STEEL_CSS__*/", sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_pages2.PAGES2_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9272,7 +9480,7 @@ function renderChannels(){
   sel.value=currentChannel;
 }
 $('#chanSel').onchange=e=>{
-  currentChannel=e.target.value; currentAccount=defaultAccount(); current=defaultScope();
+  ownFlush(); currentChannel=e.target.value; currentAccount=defaultAccount(); current=defaultScope();
   renderAccts(); render(); updateGen();
 };
 
@@ -9312,7 +9520,7 @@ function renderAccts(){
       : `Set ${currentAccount} as your main account for ${CHAN_LABEL[currentChannel]||currentChannel} — CSR will open here by default`;
   }
 }
-$('#acctSel').onchange=e=>{ currentAccount=e.target.value; current=defaultScope();
+$('#acctSel').onchange=e=>{ ownFlush(); currentAccount=e.target.value; current=defaultScope();
   renderAccts(); render(); };
 $('#mainBtn').onclick=()=>{
   setMain(currentChannel, savedMain(currentChannel)===currentAccount ? null : currentAccount);
@@ -9939,14 +10147,13 @@ $('#dmFile').onchange=e=>{
       headers:{'Content-Type':'application/zip'},body:f}).then(r=>r.json()).then(res=>{
         if(!res.ok) throw new Error(res.error||'bad file'); })), Promise.resolve());
   Promise.all(jsons.map(f=>f.text())).then(texts=>{
-    let sessions=[], telemetry=[], bad=0, prefs={pins:{}, main:{}};
-    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); } else bad++;
-      const q=d&&d.prefs; if(q){ Object.entries(q.pins||{}).forEach(([a,ks])=>{ prefs.pins[a]=[...new Set((prefs.pins[a]||[]).concat(ks||[]))]; });
-        Object.entries(q.main||{}).forEach(([c,a])=>{ if(!prefs.main[c]) prefs.main[c]=a; }); } }catch(_){ bad++; } });
+    let sessions=[], telemetry=[], spots=[], bad=0, prefs=[];
+    texts.forEach(t=>{ try{ const d=JSON.parse(t); if(d&&Array.isArray(d.sessions)){ sessions=sessions.concat(d.sessions); if(Array.isArray(d.telemetry)) telemetry=telemetry.concat(d.telemetry); if(d.spots) spots.push(d.spots); } else bad++;
+      if(d&&d.prefs) prefs.push(d.prefs); }catch(_){ bad++; } });
     if(!sessions.length&&!zips.length){ CSRTerm.fail(bad?'Those files are not CSR backups.':'Nothing to import.'); return; }
     return sendZips().then(()=>{
       if(!sessions.length){ CSRTerm.finish(()=>location.reload()); return; }
-      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs})})
+      return fetch('/api/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessions,telemetry,prefs,spots})})
         .then(r=>r.json()).then(res=>{
           if(res.ok){ CSRTerm.finish(()=>location.reload()); }
           else{ CSRTerm.fail('Not imported. '+(res.error||'The file is damaged.')); }
@@ -10626,6 +10833,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
 
     start_name_reader(recorder.live)
     start_anti_afk(recorder.live)
+    start_spots(recorder.live)
     csr_banner()
     # scanning runs in the BACKGROUND so the browser can open onto the animated
     # loading terminal immediately, instead of waiting for the scan to finish.
@@ -10702,6 +10910,15 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(200, json.dumps(csr_plan()))
                 except Exception as e:
                     cwarn(f"mission plan: {e!r}")
+                    self._send(500, "{}")
+            elif p == "/api/gathered":
+                self._send(200, json.dumps(load_prefs()["gathered"]))
+            elif p == "/api/spots":
+                q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+                try:
+                    self._send(200, json.dumps(spots_page(q.get("channel", ["LIVE"])[0], q.get("account", [""])[0])))
+                except Exception as e:
+                    cwarn(f"spots: {e!r}")
                     self._send(500, "{}")
             elif p == "/api/places":
                 self._send(*sc_csr_placedata.places_answer(self.headers.get("If-None-Match")))
@@ -10856,6 +11073,26 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p in ("/api/owned", "/api/owned-list"):   # blueprints marked as owned, a list to check first
+                try:
+                    res = (save_owned if p == "/api/owned" else check_owned_list)(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
+            elif p == "/api/spots":                # rename, remove, route
+                try:
+                    b = json.loads(self._body() or "{}")
+                    res = spots_page(b.get("channel") or "LIVE", b.get("account"), b) if isinstance(b, dict) else {"ok": False, "error": "Bad request."}
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
+            elif p == "/api/gathered":             # a material ticked off
+                try:
+                    b = json.loads(self._body() or "{}")
+                    res = save_gathered(b.get("account"), b) if isinstance(b, dict) else {"ok": False, "error": "Bad request."}
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/plan":                 # a place, a stop or the order set by hand
                 try:
                     res = sc_csr_placedata.act(sys.modules[__name__], json.loads(self._body() or "{}"), csr_plan)
@@ -10867,11 +11104,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     inc = json.loads(self._body() or "{}")
                 except Exception:
                     inc = {}
-                cur = load_prefs()
-                for k in PREF_KEYS:
-                    if isinstance(inc.get(k), dict):
-                        cur[k] = inc[k]
-                ok = save_prefs(cur)
+                with _PREFS_LOCK:
+                    cur = load_prefs()
+                    for k in ("pins", "main"):     # marks have /api/owned, a page left open can't write over them
+                        if isinstance(inc, dict) and isinstance(inc.get(k), dict):
+                            cur[k] = inc[k]
+                    ok = save_prefs(cur)
                 self._send(200, json.dumps({"ok": ok}))
             elif p == "/api/import":               # merge another PC's archive
                 body = self._body()
@@ -10889,9 +11127,14 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(200, json.dumps({"ok": False, "error": str(e)}))
                     return
                 try:                               # the backup's pins and main accounts
-                    inc = json.loads(body).get("prefs")
-                    if isinstance(inc, dict):
-                        save_prefs(merge_prefs(load_prefs(), inc))
+                    inc = json.loads(body).get("prefs") or []          # one of each file
+                    for d in [inc] if isinstance(inc, dict) else inc:
+                        if isinstance(d, dict):
+                            with _PREFS_LOCK:
+                                save_prefs(merge_prefs(load_prefs(), d))
+                    got = json.loads(body).get("spots") or []          # one of each file
+                    for d in [got] if isinstance(got, dict) else got:
+                        _SPOT_STORE.take(d)
                 except Exception:
                     pass
                 note = None
@@ -11090,6 +11333,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/gather":
+                self._send(200, json.dumps(gather_press(_read_action_body(self))))
+            elif p == "/api/telemetry/spots":
+                self._send(200, json.dumps(spots_press(_read_action_body(self))))
             elif p == "/api/telemetry/pips":
                 self._send(200, json.dumps(_PIPS.do(_read_action_body(self))))
             elif p == "/api/telemetry/action":

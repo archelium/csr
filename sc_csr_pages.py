@@ -29,6 +29,12 @@ PAGES_CSS = r"""
 .s-trk{display:grid;grid-template-columns:6.9rem minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.6rem .8rem .6rem .6rem;white-space:nowrap;border:0;text-align:left;font:inherit;color:inherit}
 button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-slot{height:4.5rem}.s-trk b{font-size:1.1rem;display:block}.s-trk>div{min-width:0}.s-trk .s-coin{width:3rem}
 .s-mis{flex:1 1 auto;min-height:14.6rem}
+.s-misg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;flex:1 1 14.6rem;min-height:14.6rem}.s-misg>*{min-height:0;min-width:0}.s-gat .s-bd{min-height:0;display:flex;flex-direction:column}.s-gatl{overflow:hidden auto;flex:1;min-height:0;margin:-.3rem -.6rem;padding:0 .6rem}
+.s-gr{grid-template-columns:1.25rem minmax(0,1fr) auto;gap:.75rem;min-height:2.6rem;width:100%;box-sizing:border-box;padding:.15rem .2rem}.s-gn{min-width:0;text-align:left}.s-gn b{display:block}.s-gn small{display:block;color:var(--lb);font-size:.82rem}.s-got b{color:var(--lb)}
+.s-gbox{width:1.2rem;height:1.2rem;border-radius:.22rem;background:var(--wellbg);box-shadow:var(--well);display:inline-flex;align-items:center;justify-content:center;flex:none}.s-gbox svg{width:.8rem;height:.8rem;fill:none;stroke:var(--ok);stroke-width:2}
+.s-rcp{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.5rem,1fr));gap:.6rem}.s-rcp>*{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.65rem;align-items:center;padding:.4rem .75rem;border-radius:.35rem;background:var(--wellbg);box-shadow:var(--well);min-width:0}.s-rcp>button{grid-template-columns:1.2rem minmax(0,1fr) auto;cursor:pointer}.s-rcp>button:hover b{color:var(--tx)}.s-rcp>button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.s-rcp .s-gbox{background:var(--panel)}
+@media(max-width:900px){.s-misg{grid-template-columns:minmax(0,1fr);flex:none}.s-gatl{max-height:26rem}}
 .s-route{display:grid;grid-template-columns:10.2rem minmax(0,1fr);gap:1.5rem;flex:1;align-items:center}
 .s-stops{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin-top:.8rem}.s-stops>div{position:relative;padding:2.4rem .5rem 0 0;min-width:0}.s-stops em{position:absolute;left:0;top:.55rem}
 .s-stops .ln{position:absolute;left:1.9rem;right:.3rem;top:1.28rem;height:.26rem;background:linear-gradient(var(--g1),var(--g3));box-shadow:0 0 0 1px var(--cut)}.s-stops .ln.a{background:linear-gradient(#ffd595,#e09a2c)}
@@ -47,6 +53,12 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 .s-id .s-slot{height:7.4rem}.s-rul text{fill:var(--lb)}.s-rul .t{fill:var(--tx);font-weight:var(--w-strong)}
 .s-wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.4rem,1fr));gap:.7rem .6rem;overflow:auto;flex:1;min-height:0;align-content:start;padding:3px;margin:0 -3px}.s-wall .s-slot{height:5.4rem}
 .s-wall h3{grid-column:1/-1;margin:.5rem 0 0;font-size:.94rem;display:flex;gap:.7rem}.s-wall h3:first-child{margin:0}.s-wall h3 span{color:var(--lb);font-weight:var(--w-text)}
+.s-own{position:relative;flex:none;height:1.9rem;width:5.6rem;display:flex}.s-own .s-btn{width:5.6rem;padding:0}.s-own [data-have]{position:absolute;right:0;top:2.2rem}.s-own [aria-pressed="true"]{color:var(--ok)}.s-own [data-track][aria-pressed="true"]{color:inherit}
+@media(max-width:900px){.s-id:has([data-have]) .s-f4{margin-top:1.1rem}}
+.s-box{position:absolute;left:.3rem;top:.3rem;width:1.15rem;height:1.15rem;border-radius:.22rem;background:var(--wellbg);box-shadow:var(--well);display:grid;place-items:center}.s-box svg{width:.8rem;height:.8rem}.s-mk[disabled]{cursor:default}.s-mk[disabled] .s-box{opacity:.55}.s-mk[disabled]:hover .s-slot{outline:0}
+.s-imp{width:min(44rem,calc(100vw - 2rem));max-height:calc(100vh - 3rem);text-align:left}.s-imp .s-bd{padding:1rem 1.2rem 1.1rem;overflow:auto}.s-imp textarea{height:15rem;padding:.6rem .8rem;resize:none;line-height:1.5}.s-imp .n3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin-bottom:.9rem}.s-imp .n3>div{padding:.55rem .9rem}.s-imp .n3 b{font-size:1.9rem;line-height:1.1}
+.s-imp .two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:1.4rem}.s-imp h2{font-size:1.05rem;margin:0 0 .3rem}.s-imp .ls{height:14.2rem;overflow:auto}.s-imp .ls>*{min-height:2.35rem;width:100%;text-align:left}.s-imp .nw{grid-template-columns:3rem minmax(0,1fr) auto;gap:.7rem}.s-imp .nw .s-slot{height:1.85rem}.s-imp .nw .s-box{position:static}.s-imp .un{grid-template-columns:minmax(0,1fr) auto;gap:.6rem}.s-imp .ft{display:flex;align-items:center;gap:.6rem;margin-top:1rem}.s-imp .ft .s-err{margin-right:auto}
+@media(max-width:700px){.s-imp .two{grid-template-columns:minmax(0,1fr)}.s-imp .ls{height:auto;max-height:12rem}}
 /* ==== reputation ==== */
 .s-rep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:.7rem;flex:1}
 .s-facs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr;gap:.2rem;flex:1}.s-facs .s-ring{padding:.2rem 0 .1rem}.s-facs .s-ring .s-coin{width:3.5rem;margin:0 auto}.s-facs .s-ring{line-height:1.2}.s-facs .off{font-weight:var(--w-text)!important;color:var(--lb)}
@@ -135,7 +147,35 @@ function bpOwned(){
   const l=(A().career||{}).blueprints||[]; if(bpOwnFor===l) return bpOwnMap;
   bpOwnFor=l; bpOwnMap=new Map(); l.forEach(r=>{ if(r[6]) bpOwnMap.set(r[6],r[3]); bpOwnMap.set('n:'+r[0].toLowerCase(),r[3]); }); return bpOwnMap;
 }
-const bpHas=r=>bpOwned().has(r[0])||bpOwned().has('n:'+r[1].toLowerCase());
+const bpProven=r=>bpOwned().has(r[0])||bpOwned().has('n:'+r[1].toLowerCase());
+// the ones you marked yourself, blueprint key -> day. PTU has its own
+const ownKey=()=>currentChannel==='LIVE'?currentAccount:`${currentChannel}/${currentAccount}`;
+const bpMarks=()=>(PREFS&&PREFS.owned||{})[ownKey()]||{};
+const bpHas=r=>bpProven(r)||!!bpMarks()[r[0]];
+let ownWait=null, ownTodo={}, ownWas=null, ownErr='';
+function setMarks(k,m){ const o=PREFS.owned||(PREFS.owned={}); if(m&&Object.keys(m).length) o[k]=m; else delete o[k]; }
+// several clicks in a row are saved together. CSR answers with the paths they change
+function bpMark(keys,on){
+  if(!PREFS) return; const k=ownKey(), m={...bpMarks()}, t=new Date(), day=`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
+  if(!Object.keys(ownTodo).length) ownWas=bpMarks();
+  keys.forEach(x=>{ if(on) m[x]=m[x]||day; else delete m[x]; ownTodo[x]=on; }); setMarks(k,m); ownErr=''; clearTimeout(ownWait); ownWait=setTimeout(ownSave,350); ownDraw();
+}
+async function ownSave(){
+  const todo=ownTodo, was=ownWas, ch=currentChannel, acc=currentAccount, k=ownKey(), w=on=>Object.keys(todo).filter(x=>todo[x]===on); ownTodo={}; ownWait=null; if(!Object.keys(todo).length) return true;
+  const d=await fetch('/api/owned',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:ch,account:acc,on:w(true),off:w(false)})}).then(x=>x.json()).catch(()=>({ok:false,error:'CSR is not running.'}));
+  if(d.ok){ const a=((DATA.ch[ch]||{}).acct||{})[acc]; if(a&&a.csr) a.csr.plan=d.plan; if(!Object.keys(ownTodo).length) setMarks(k,d.owned); }
+  else { setMarks(k,was); ownErr=d.error||'Not saved.'; }
+  ownDraw(); return !!d.ok;
+}
+// another account or a closed page doesn't lose the last clicks
+const ownFlush=()=>{ if(ownWait){ clearTimeout(ownWait); ownSave(); } };
+addEventListener('pagehide',()=>{ if(ownWait&&navigator.sendBeacon){ const w=on=>Object.keys(ownTodo).filter(x=>ownTodo[x]===on); navigator.sendBeacon('/api/owned',new Blob([JSON.stringify({channel:currentChannel,account:currentAccount,on:w(true),off:w(false)})],{type:'application/json'})); } });
+// what you scrolled to and the button you are on stay
+function ownDraw(){
+  if(section!=='blueprints'){ if(['next','overview','reputation'].includes(section)) redraw(); return; }
+  const at=['.s-wall','.s-pool','.s-scroll'].map(q=>{ const e=$(q); return e?e.scrollTop:0; }), f=document.activeElement, id=f&&f.dataset&&(f.dataset.mark?`[data-mark="${CSS.escape(f.dataset.mark)}"]`:f.dataset.have?'[data-have]':''); redraw();
+  ['.s-wall','.s-pool','.s-scroll'].forEach((q,i)=>{ const e=$(q); if(e) e.scrollTop=at[i]; }); const b=id&&$(id); if(b) b.focus({preventScroll:true});
+}
 const bpDay=r=>bpOwned().get(r[0])||bpOwned().get('n:'+r[1].toLowerCase());
 const bpTotal=()=>bpAll().length, bpGot=()=>bpAll().filter(bpHas).length;
 const bpPins=()=>prefGet('pins','csr_bp_pins')[currentAccount]||[];
@@ -185,7 +225,7 @@ const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
   if(v=at('track')) bpToggle(v);
-  else if(v=at('bp')){ Object.assign(BP,{key:v,grp:null,q:''}); gotoSec('blueprints'); }
+  else if(v=at('bp')){ Object.assign(BP,{key:v,grp:null,q:'',had:null}); gotoSec('blueprints'); }
   else if(v=at('bpgrp')){ Object.assign(BP,{grp:v,q:'',mode:'all'}); gotoSec('blueprints'); }
   else if(v=at('fac')){ REP.f=v; gotoSec('reputation'); }
   else if(v=at('ship')) openShip(v);
@@ -239,12 +279,44 @@ function sceneSvg(txt,top,lead){
     `${num}<ellipse cx="620" cy="548" rx="560" ry="44" fill="url(#ndk)"/>${ell(620,552,300,22)}${mid}${top[1]?small(top[1],30):''}${top[2]?small(top[2],1024):''}</svg>`;
 }
 
+// ==== materials: what a blueprint needs, what is left to gather for the tracked ones. The same rules as sc_recipes.py ====
+const RCP=()=>(DATA.bp_catalog||{}).recipes||null, recipeOf=r=>RCP()&&r[8]>=0?RCP().r[r[8]]:null, ticksOf=()=>((PREFS&&PREFS.gathered)||{})[currentAccount]||{};
+const amtText=(v,piece)=>piece?fmt(v):`${v>=.1||Math.abs(v*100-Math.round(v*100))<1e-6?v.toFixed(2):String(+v.toFixed(4))} SCU`;
+const craftText=s=>s<60?`${s} s`:s<3600?`${Math.round(s/60)} min`:`${Math.floor(s/3600)} h ${Math.round(s%3600/60)} min`;
+function gatherOf(){
+  const T={}, R=RCP(); if(!R) return []; [...new Set(bpPins())].map(bpRow).filter(Boolean).forEach(r=>{ const c=recipeOf(r); if(c) c[1].forEach(([m,v,,q])=>{ const [n,piece]=R.m[m], t=T[n]=T[n]||{n,piece,v:0,q:0,f:[]}; t.v=+(t.v+v).toFixed(4); t.q=Math.max(t.q,q); if(!t.f.includes(r)) t.f.push(r); }); });
+  const on=ticksOf(); return Object.values(T).map(t=>({...t,on:(on[t.n]||0)>=t.v-1e-6})).sort((a,b)=>a.piece-b.piece||b.v-a.v||(a.n<b.n?-1:1));
+}
+let gatErr='';
+const gatBox=on=>`<span class="s-gbox">${on?'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6.5l3 3 6-7"/></svg>':''}</span>`;
+// the small line under the name says what it is for
+function gatherBox(){
+  const L=gatherOf(); return `<section class="s-sec s-gat" id="gatSec"><div class="s-hd"><h2>To Gather</h2><span>${gatErr?`<b class="s-err" role="alert">${esc(gatErr)}</b>`:`${L.filter(t=>t.on).length} of ${L.length}`}</span></div><div class="s-bd"><div class="s-gatl">${L.map(t=>`<button type="button" class="s-row s-gr ${t.on?'s-got':''}" data-gat="${attrEsc(t.n)}" aria-pressed="${t.on}">${gatBox(t.on)}<span class="s-gn"><b class="s-cutoff">${esc(t.n)}</b><small class="s-cutoff">${esc((t.f.length>1?`${t.f.length} Blueprints`:t.f[0][1])+(t.q?`, Quality ${t.q} or Higher`:''))}</small></span><b class="s-n">${amtText(t.v,t.piece)}</b></button>`).join('')}</div></div></section>`;
+}
+function recipeBox(r){
+  const c=recipeOf(r); if(!c) return ''; const R=RCP(), pin=bpPins().includes(r[0]), on=pin?Object.fromEntries(gatherOf().map(t=>[t.n,t.on])):{};
+  return `<section class="s-sec" id="rcpSec" style="flex:none"><div class="s-hd"><h2>Recipe</h2><span>Craft Time ${craftText(c[0])}</span></div><div class="s-bd"><div class="s-rcp">${c[1].map(([m,v,part,q])=>{ const [n,piece]=R.m[m], t=[part,q?`Quality ${q}+`:''].filter(Boolean).join(', '), body=`<span class="s-gn"><b class="s-cutoff" title="${attrEsc(n)}">${esc(n)}</b><small class="s-cutoff">${esc(t)||'&nbsp;'}</small></span><b class="s-n">${amtText(v,piece)}</b>`; return pin?`<button type="button" class="${on[n]?'s-got':''}" data-gat="${attrEsc(n)}" aria-pressed="${!!on[n]}">${gatBox(on[n])}${body}</button>`:`<div>${body}</div>`; }).join('')}</div></div></section>`;
+}
+function gatherDraw(){
+  const y=$('.s-gatl'), top=y?y.scrollTop:0, a=document.activeElement, was=a&&a.dataset?a.dataset.gat:null; let e=$('#gatSec'); if(e){ e.outerHTML=gatherBox(); if($('.s-gatl')) $('.s-gatl').scrollTop=top; }
+  e=$('#rcpSec'); const r=e&&bpRow(BP.key); if(r) e.outerHTML=recipeBox(r); if(was){ const b=$(`[data-gat="${CSS.escape(was)}"]`); if(b) b.focus({preventScroll:true}); }
+}
+const gatTake=d=>{ if(JSON.stringify(d)===JSON.stringify(ticksOf())) return; (PREFS.gathered=PREFS.gathered||{})[currentAccount]=d; gatherDraw(); };
+let gatBusy=0;
+function gatherTick(n){
+  const t=gatherOf().find(x=>x.n===n), acc=currentAccount; if(!t||!PREFS) return; const was={...ticksOf()}, next={...was}; if(t.on) delete next[n]; else next[n]=t.v; gatErr=''; gatTake(next); gatBusy++;
+  fetch('/api/gathered',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({account:acc,n,on:!t.on})}).then(r=>r.json()).catch(()=>({ok:false,error:'CSR is not running.'})).then(d=>{ gatBusy--; if(acc!==currentAccount) return; if(!d.ok){ gatErr=d.error||'Not saved.'; gatTake(was); gatherDraw(); } else if(!gatBusy) gatTake(d.gathered); });
+}
+// ticks from Kestrel
+function gatherLoad(){ if(!PREFS||document.hidden||gatBusy||!$('#gatSec')) return; fetch('/api/gathered',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(d&&!gatBusy&&$('#gatSec')) gatTake(d[currentAccount]||{}); }).catch(()=>{}); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-gat]'); if(b) gatherTick(b.dataset.gat); });
+
 // ==== what's next ====
 let MISN=null, misAt=0;                   // the accepted missions, asked for while the page is open
 function secNext(){
   if(!DATA.missions||!DATA.bp_catalog){ $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next')}${NO_DATA}</div>`; return; }
   const all=bpTodo(), todo=all.filter(x=>x[1]&&!isOff(x[1][0])), lead=todo[0], open=all.length>1?[]:bpOpenNow(3);
-  let hero;
+  const gat=gatherOf().length>0; let hero;
   if(lead){ const [r,p]=lead, m=mrow(p[0]), g=gainOf(p[0],m[MR.FAC]), who=m[MR.FAC]||g[2]||'', f4=[['Standing',esc(gateText(p[0]))||'None Needed'],['Rep',g[0]?`+${upTo(g[0],g[1])}${g[2]!==who?', '+esc(g[2]):''}`:'None'],['Gives',`${bpGives(p[4])} per Run`]];
     hero=`<div class="s-plate s-hero">${bpPicOf(r,{now:1})}<div style="display:flex;flex-direction:column;padding:.35rem .4rem .3rem 0;min-width:0"><div style="display:flex;justify-content:space-between"><span class="s-m">Next Blueprint</span><button type="button" class="s-btn p" data-bp="${attrEsc(r[0])}">Show Path</button></div><div class="nm s-cutoff" style="${r[1].length>30?'font-size:2.1rem':''}">${esc(r[1])}</div>`+
       `<div class="s-cutoff" style="font-size:1.1rem;margin-top:.45rem"><b class="${p[1]?'':'s-ok'}">${p[1]?`${fmt(p[1])} Rep to Go`:'Open Now'}</b> &nbsp;${esc(m[MR.TITLE])}</div><div class="s-f4">`+
@@ -259,7 +331,7 @@ function secNext(){
   const need=near.map(([f,q,st])=>{ const r=repOf(f), gap=Math.max(0,q-r.have), c=r.runs[0]; return `<button type="button" class="s-row s-need" data-fac="${attrEsc(f)}">${coinHtml(f,undefined)}<b class="s-cutoff">${esc(f)}</b>${scaleBar(r.have,q,r.source==='entry'?'':'est','height:.85rem')}<span class="s-m s-cutoff">${esc(st)}</span><b class="s-r" style="font-size:1.15rem">${fmt(gap)}</b><span class="s-cutoff">${c?esc(mrow(c[0])[MR.TITLE]):'<span class="s-m">No Open Contract</span>'}</span><span class="s-r">${c?`+${upTo(c[1],c[2])}, ${plural(Math.ceil(gap/c[1]),'Run')}`:''}</span></button>`; }).join('');
   $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next',listNote())}${hero}`+
     (cards.length?`<div><div style="display:flex;justify-content:space-between;margin:-.1rem 0 .4rem"><h2>${open.length?'Open to You Now':'Tracked'}</h2><span class="s-m" style="font-size:.84rem">${open.length?'':`${fmt(bpPins().length)} of ${fmt(bpTotal())}`}</span></div><div class="s-cards">${cards.join('')}</div></div>`:'')+
-    `<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>`+
+    (gat?`<div class="s-misg">`:'')+`<section class="s-sec s-mis"><div class="s-hd"><h2>Accepted Missions</h2><span id="misN"></span></div><div class="s-bd" id="misBox"></div></section>`+(gat?gatherBox()+'</div>':'')+
     secBox(waits.length?'Rep Still Needed':'Closest to the Next Standing',need?'Rep to Go, Runs':'',need||'<div class="s-empty" style="min-height:6rem">Each faction appears with its first contract</div>')+'</div>';
   misDraw(); misLoad();
 }
@@ -267,7 +339,7 @@ function misLoad(){
   if(PIC_OFF||document.hidden||Date.now()-misAt<4000) return; misAt=Date.now();
   fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next') misDraw(); }).catch(()=>{});
 }
-setInterval(()=>{ if(section==='next') misLoad(); },5000);
+setInterval(()=>{ if(section==='next'){ misLoad(); gatherLoad(); } },5000);
 function misDraw(){
   const box=$('#misBox'), d=MISN; if(!box) return;
   $('#misN').textContent=d&&d.n?`${fmt(d.n)} Accepted${d.placed?`, ${fmt(d.placed)} With a Place`:''}`:'';
@@ -298,7 +370,7 @@ function globeDraw(el,d,off){
 }
 
 // ==== blueprints ====
-const BP={key:null,grp:null,mode:'all',q:''};
+const BP={key:null,grp:null,mode:'all',q:'',had:null};
 function secBlueprints(){
   if(!DATA.bp_catalog||!DATA.missions){ $('#content').innerHTML=`<div class="s-page">${headBox('Blueprints')}${NO_DATA}</div>`; return; }
   const path=planOf().path, order=bpTodo().map(x=>x[0]).concat(bpPins().map(bpRow).filter(r=>r&&bpHas(r)));
@@ -307,40 +379,76 @@ function secBlueprints(){
   const row=r=>{ const q=path[r[0]], off=q&&isOff(q[0]), done=bpHas(r)||(q&&!q[1]&&!off); return `<button type="button" class="s-row s-tr ${detail&&r[0]===BP.key?'s-sel':''}" data-pick="${attrEsc(r[0])}">${bpPicOf(r)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(r[1])}</b>${done?scaleBar(1,1,'ok','margin-top:.4rem'):q?scaleBar(repOf(q[2]).have,gateOf(q)[2],'est','margin-top:.4rem'):scaleBar(0,1,'','margin-top:.4rem')}</span><b class="v ${done?'s-ok':''}">${bpHas(r)?'Owned':q?(off?OFF_NOW:q[1]?fmt(q[1]):'Open Now'):'\u2013'}</b></button>`; };
   const cats=BP_GROUPS.map(g=>{ const L=bpAll().filter(r=>bpGroup(r[3])===g), n=L.filter(bpHas).length, typical=r=>g[0]==='armour'?/Core/.test(r[4]):g[0]!=='gear'||r[3]==='Magazines & batteries', r=L.find(r=>bpHas(r)&&typical(r))||L.find(typical)||L[0]; return r?`<button type="button" class="s-row s-cat ${BP.grp===g[0]?'s-sel':''}" data-grp="${g[0]}">${bpPicOf(r)}<span>${esc(g[1])}</span>${scaleBar(n,L.length)}<span class="s-r s-n"><b>${fmt(n)}</b> <span class="s-m">of ${fmt(L.length)}</span></span></button>`:''; }).join('');
   const pool=mi==null?[]:poolOf(mi).slice().sort((a,b)=>(b[0]===BP.key)-(a[0]===BP.key)||a[1].localeCompare(b[1])), n=pool.filter(bpHas).length;
-  $('#content').innerHTML=`<div class="s-page"><div class="s-head"><h1>Blueprints</h1><input class="s-inp" id="bpQ" type="search" placeholder="Name or Contract" aria-label="Name or Contract" value="${attrEsc(BP.q)}" autocomplete="off" spellcheck="false" style="width:19rem;margin-right:auto;margin-left:1rem"><div class="rt">${listNote()}</div></div><div class="s-bpl s-dn"><div class="s-col">`+
+  $('#content').innerHTML=`<div class="s-page"><div class="s-head"><h1>Blueprints</h1><input class="s-inp" id="bpQ" type="search" placeholder="Name or Contract" aria-label="Name or Contract" value="${attrEsc(BP.q)}" autocomplete="off" spellcheck="false" style="width:19rem;margin-right:auto;margin-left:1rem"><div class="rt">${ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote()}${PREFS?'<button type="button" class="s-btn" data-ownlist style="margin-left:1rem">Import List</button>':''}</div></div><div class="s-bpl s-dn"><div class="s-col">`+
     secBox('Tracked',order.length?'Rep to Go':'',order.length?`<div class="s-scroll" style="max-height:13.6rem;margin:0 -.5rem;padding:0 .5rem">${order.map(row).join('')}</div>`:'<div class="s-empty" style="min-height:5rem">Nothing Tracked Yet</div>','flex:none')+
     secBox('Collection',`${fmt(bpGot())} of ${fmt(bpTotal())}`,cats,'flex:none')+
-    secBox('Pool of This Contract',pool.length?(n===pool.length?'Pool Complete':`${fmt(n)} of ${fmt(pool.length)} Owned`):'',pool.length?`<div class="s-pool">${pool.map(bpTile).join('')}</div>`:'<div class="s-empty">No Contract Gives This</div>','flex:1')+
+    secBox('Pool of This Contract',pool.length?(n===pool.length?'Pool Complete':`${fmt(n)} of ${fmt(pool.length)} Owned`):'',pool.length?`<div class="s-pool">${pool.map(x=>bpTile(x)).join('')}</div>`:'<div class="s-empty">No Contract Gives This</div>','flex:1')+
     `</div><div class="s-col" id="bpRight">${bpRight()}</div></div></div>`;
   $('#bpQ').oninput=e=>{ BP.q=e.target.value; BP.mode='all'; $('#bpRight').innerHTML=bpRight(); };
 }
 document.addEventListener('click',e=>{
   if(section!=='blueprints') return; const t=k=>{ const x=e.target.closest(k); return x&&x.dataset; }; let d;
-  if(d=t('[data-pick]')){ Object.assign(BP,{key:d.pick,grp:null,q:''}); redraw(); }
-  else if(d=t('[data-grp]')){ Object.assign(BP,{grp:BP.grp===d.grp?null:d.grp,q:'',mode:'all'}); redraw(); }
+  if(d=t('[data-pick]')){ Object.assign(BP,{key:d.pick,grp:null,q:'',had:null}); redraw(); }
+  else if(d=t('[data-grp]')){ const g=BP.grp===d.grp?null:d.grp; Object.assign(BP,{grp:g,q:'',mode:'all',had:g&&BP.had}); redraw(); }
   else if(d=t('[data-mode]')){ BP.mode=d.mode; $('#bpRight').innerHTML=bpRight(); }
-  else if(t('[data-bpback]')){ Object.assign(BP,{grp:null,q:''}); redraw(); }
+  else if(t('[data-bpback]')){ Object.assign(BP,{grp:null,q:'',had:null}); redraw(); }
+  else if(t('[data-marking]')){ BP.had=BP.had?null:new Set(bpAll().filter(bpHas).map(r=>r[0])); ownDraw(); const b=$('[data-marking]'); if(b) b.focus({preventScroll:true}); }
+  else if(d=t('[data-mark]')) bpMark([d.mark],!bpMarks()[d.mark]);
+  else if(d=t('[data-have]')) bpMark([d.have],!bpMarks()[d.have]);
+  else if(t('[data-ownlist]')) ownList();
 });
-function bpTile(r){
-  const o=bpHas(r), z=bpSize(r), me=r[0]===BP.key;
-  return `<button type="button" class="s-tile ${me?'s-me':''}" data-pick="${attrEsc(r[0])}" title="${attrEsc(r[1])}">${bpPicOf(r,{c:o||me?'':'s-off',in:(z!=null?`<span class="s-sz ${o?'':'s-m'}">S${z}</span>`:'')+(o?'<svg class="s-chk" viewBox="0 0 12 12" role="img" aria-label="Owned"><path d="M1.5 6.5l3 3 6-7" fill="none" stroke="var(--ok)" stroke-width="2"/></svg>':'')})}<span class="${o||me?'':'s-m'}">${esc(r[1])}</span></button>`;
+const OWN_CHK='<svg viewBox="0 0 12 12"><path d="M1.5 6.5l3 3 6-7" fill="none" stroke="var(--ok)" stroke-width="2"/></svg>';
+function bpTile(r,w){
+  const o=bpHas(r), z=bpSize(r), me=r[0]===BP.key&&!w;
+  if(w){ const p=bpProven(r)||r[5]; return `<button type="button" class="s-tile s-mk" role="checkbox" aria-checked="${!!(o||r[5])}" ${p?'disabled':`data-mark="${attrEsc(r[0])}"`} title="${attrEsc(r[1])}">${bpPicOf(r,{c:o||r[5]?'':'s-off',in:(z!=null?`<span class="s-sz ${o?'':'s-m'}">S${z}</span>`:'')+`<span class="s-box">${o||r[5]?OWN_CHK:''}</span>`})}<span class="${o||r[5]?'':'s-m'}">${esc(r[1])}</span></button>`; }
+  return `<button type="button" class="s-tile ${me?'s-me':''}" data-pick="${attrEsc(r[0])}" title="${attrEsc(r[1])}">${bpPicOf(r,{c:o||me?'':'s-off',in:(z!=null?`<span class="s-sz ${o?'':'s-m'}">S${z}</span>`:'')+(o?OWN_CHK.replace('<svg','<svg class="s-chk" role="img" aria-label="Owned"'):'')})}<span class="${o||me?'':'s-m'}">${esc(r[1])}</span></button>`;
+}
+// a list of names: pasted or from a file, checked first, then added
+const IMP={text:'',file:'',got:null,off:new Set(),err:'',pick:null,q:''};
+function ownList(){ Object.assign(IMP,{text:'',file:'',got:null,off:new Set(),err:'',pick:null,q:''}); let m=$('#ownModal'); if(!m){ m=document.createElement('div'); m.id='ownModal'; m.className='modal-back'; m.onclick=e=>{ if(e.target===m) modal('ownModal',false); }; m.addEventListener('click',impClick); m.addEventListener('input',impInput); m.addEventListener('keydown',e=>{ if(e.key==='Escape') modal('ownModal',false); }); document.body.append(m); } impDraw(); modal('ownModal',true); $('#impText').focus(); }
+function impDraw(){
+  const m=$('#ownModal'), g=IMP.got, n=g?g.new.filter(k=>!IMP.off.has(k)).length:0, sc=m.querySelector('.ls'), y=sc?sc.scrollTop:0; let b;
+  if(!g) b=`<textarea class="s-inp" id="impText" placeholder="One Name per Line" aria-label="Names" spellcheck="false">${esc(IMP.text)}</textarea><div class="ft"><span class="s-err" role="alert">${esc(IMP.err)}</span><label class="s-btn">Open File<input type="file" id="impFile" accept=".txt,.csv,.md,text/plain" hidden></label><button type="button" class="s-btn" data-imp="close">Cancel</button><button type="button" class="s-btn p" data-imp="check">Check</button></div>`;
+  else b=`<div class="n3">${[[g.new.length,'New'],[g.have,'Already Owned'],[g.unknown.length,'Not Found']].map(([a,t])=>`<div class="s-plate"><b>${fmt(a)}</b><div class="s-m">${t}</div></div>`).join('')}</div><div class="two"><div><h2>New</h2><div class="ls">${g.new.map(k=>{ const r=bpRow(k), on=!IMP.off.has(k); return r?`<button type="button" class="s-row nw" role="checkbox" aria-checked="${on}" data-impk="${attrEsc(k)}">${bpPicOf(r)}<span class="s-cutoff" title="${attrEsc(r[1])}">${esc(r[1])}</span><span class="s-box">${on?OWN_CHK:''}</span></button>`:''; }).join('')||'<div class="s-empty">Nothing New</div>'}</div></div><div><h2>${IMP.pick==null?'Not Found':`Pick for ${esc(g.unknown[IMP.pick])}`}</h2><div class="ls">${IMP.pick==null?g.unknown.map((x,i)=>`<div class="s-row un"><span class="s-cutoff" title="${attrEsc(x)}">${esc(x)}</span><button type="button" class="s-btn s" data-impp="${i}">Pick</button></div>`).join('')||'<div class="s-empty">Every Name Found</div>':`<input class="s-inp" id="impQ" type="search" placeholder="Name" aria-label="Name" autocomplete="off" value="${attrEsc(IMP.q)}"><div id="impHits">${impHits()}</div>`}</div></div></div><div class="ft"><span class="s-err" role="alert">${esc(IMP.err)}</span><button type="button" class="s-btn" data-imp="back">Back</button><button type="button" class="s-btn p" data-imp="add" ${n?'':'disabled'}>Add ${fmt(n)}</button></div>`;
+  m.innerHTML=`<section class="s-sec s-imp" role="dialog" aria-modal="true" aria-label="Import List"><div class="s-hd" style="height:2.7rem"><h2 style="font-size:1.2rem;margin:0">Import List</h2><span class="s-cutoff">${esc(IMP.file)}</span></div><div class="s-bd">${b}</div></section>`; const s2=m.querySelector('.ls'); if(s2) s2.scrollTop=y;
+}
+const impHits=()=>{ const w=IMP.q.trim().toLowerCase().split(/\s+/).filter(Boolean); return !w.length?'':bpAll().filter(r=>w.every(x=>r[1].toLowerCase().includes(x))&&!r[5]).slice(0,30).map(r=>`<button type="button" class="s-row nw" style="grid-template-columns:3rem minmax(0,1fr);width:100%;text-align:left" data-imph="${attrEsc(r[0])}">${bpPicOf(r)}<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(r[1])}</span><small class="s-m">${esc(bpKind(r))}${bpHas(r)?', Owned':''}</small></span></button>`).join('')||'<div class="s-m" style="padding:.6rem 0">Nothing Matches</div>'; };
+function impInput(e){
+  if(e.target.id==='impText'){ IMP.text=e.target.value; IMP.file=''; } else if(e.target.id==='impQ'){ IMP.q=e.target.value; $('#impHits').innerHTML=impHits(); }
+  else if(e.target.id==='impFile'&&e.target.files[0]){ const f=e.target.files[0]; if(f.size>2e6){ IMP.err='The file is over 2 MB.'; impDraw(); return; } f.text().then(t=>{ IMP.text=t; IMP.file=f.name; impCheck(); }); }
+}
+async function impCheck(){
+  IMP.err=''; await (ownWait?(clearTimeout(ownWait),ownSave()):0);
+  const d=await fetch('/api/owned-list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:currentChannel,account:currentAccount,text:IMP.text})}).then(r=>r.json()).catch(()=>({ok:false,error:'CSR is not running.'}));
+  if(d.ok) Object.assign(IMP,{got:d,off:new Set(),pick:null,q:''}); else IMP.err=d.error; impDraw();
+}
+async function impClick(e){
+  const t=k=>{ const x=e.target.closest(k); return x&&x.dataset; }; let d;
+  if(d=t('[data-impk]')){ IMP.off.has(d.impk)?IMP.off.delete(d.impk):IMP.off.add(d.impk); impDraw(); const b=$(`[data-impk="${CSS.escape(d.impk)}"]`); if(b) b.focus({preventScroll:true}); }
+  else if(d=t('[data-impp]')){ IMP.pick=+d.impp; IMP.q=''; impDraw(); $('#impQ').focus(); }
+  else if(d=t('[data-imph]')){ const g=IMP.got; g.unknown.splice(IMP.pick,1); if(bpHas(bpRow(d.imph))) g.have++; else if(!g.new.includes(d.imph)) g.new.push(d.imph); IMP.off.delete(d.imph); IMP.pick=null; impDraw(); }
+  else if(d=t('[data-imp]')){
+    if(d.imp==='close') modal('ownModal',false); else if(d.imp==='check') impCheck();
+    else if(d.imp==='back'){ if(IMP.pick!=null) IMP.pick=null; else IMP.got=null; impDraw(); }
+    else { bpMark(IMP.got.new.filter(k=>!IMP.off.has(k)),true); clearTimeout(ownWait); if(await ownSave()) modal('ownModal',false); else { IMP.err=ownErr; ownErr=''; impDraw(); ownDraw(); } } }
 }
 const bpRight=()=>BP.grp||BP.q.trim()?bpWall():bpDetail();
 // every blueprint of a group or a search: armour by set, ship weapons by family, the rest by type
 function bpWall(){
   const words=BP.q.trim().toLowerCase().split(/\s+/).filter(Boolean), g=BP_GROUPS.find(x=>x[0]===BP.grp), meta=DATA.bp_catalog.meta||{}, inName=r=>words.every(w=>r[1].toLowerCase().includes(w));
   let L=words.length?bpAll().filter(r=>{ const hay=[r[1],r[3],r[4],...(meta[r[0]]||[]),...(r[7]||[]).map(x=>typeof x[0]==='number'?mrow(x[0])[MR.TITLE]:x[0])].join(' ').toLowerCase(); return words.every(w=>hay.includes(w)); }).sort((a,b)=>inName(b)-inName(a)):bpAll().filter(r=>bpGroup(r[3])===g);
+  const was=BP.had?r=>BP.had.has(r[0]):bpHas, w=!!BP.had, tile=r=>bpTile(r,w);      // while marking nothing moves
   const n={all:L.length,owned:L.filter(bpHas).length}; n.missing=n.all-n.owned;
-  if(BP.mode!=='all') L=L.filter(r=>bpHas(r)===(BP.mode==='owned'));
+  if(BP.mode!=='all') L=L.filter(r=>was(r)===(BP.mode==='owned'));
   let tiles;
-  if(words.length) tiles=L.slice(0,200).map(bpTile).join('');
-  else if(BP.mode==='owned') tiles=L.sort((a,b)=>String(bpDay(b)||'').localeCompare(String(bpDay(a)||''))).map(bpTile).join('');       // the newest first
+  if(words.length) tiles=L.slice(0,200).map(tile).join('');
+  else if(BP.mode==='owned') tiles=L.sort((a,b)=>String(bpDay(b)||'').localeCompare(String(bpDay(a)||''))).map(tile).join('');       // the newest first
   else { const at={}, by={}; (DATA.bp_catalog.sets||[]).forEach(s=>s[3].forEach(x=>{ at[x[1]]=s[0]; })); (DATA.bp_catalog.fams||[]).forEach(f=>{ if(f[2].length>1) f[2].forEach(x=>{ at[x[1]]=f[0]; }); });
     L.forEach(r=>{ const t=at[r[0]]||capWords(bpType(r)||r[3]); (by[t]=by[t]||[]).push(r); });
-    const got=k=>by[k].filter(bpHas).length;
-    tiles=Object.keys(by).sort((a,b)=>got(b)/by[b].length-got(a)/by[a].length||a.localeCompare(b)).map(k=>`<h3>${esc(k)}<span>${fmt(got(k))} of ${fmt(by[k].length)}</span></h3>${by[k].sort((a,b)=>(bpSize(a)??0)-(bpSize(b)??0)).map(bpTile).join('')}`).join(''); }
+    const got=k=>by[k].filter(bpHas).length, part=k=>by[k].filter(was).length/by[k].length;
+    tiles=Object.keys(by).sort((a,b)=>part(b)-part(a)||a.localeCompare(b)).map(k=>`<h3>${esc(k)}<span>${fmt(got(k))} of ${fmt(by[k].length)}</span></h3>${by[k].sort((a,b)=>(bpSize(a)??0)-(bpSize(b)??0)).map(tile).join('')}`).join(''); }
   const seg=[['all','All'],['owned','Owned'],['missing','Missing']].map(([k,t])=>`<button type="button" data-mode="${k}" class="${BP.mode===k?'on':''}">${t} ${fmt(n[k])}</button>`).join('');
-  return `<section class="s-sec" style="flex:1"><div class="s-hd" style="height:2.6rem"><h2>${words.length?'Found':esc(g[1])}</h2><div style="display:flex;gap:.7rem;align-items:center"><div class="s-seg s">${seg}</div><button type="button" class="s-btn s" data-bpback>Close</button></div></div><div class="s-bd">${tiles?`<div class="s-wall">${tiles}</div>`:'<div class="s-empty">Nothing Matches</div>'}</div></section>`;
+  return `<section class="s-sec" style="flex:1"><div class="s-hd" style="height:2.6rem"><h2>${words.length?'Found':esc(g[1])}</h2><div style="display:flex;gap:.7rem;align-items:center"><div class="s-seg s">${seg}</div>${PREFS?`<button type="button" class="s-btn s ${w?'p':''}" data-marking aria-pressed="${w}" style="width:8.2rem">${w?'Marking Owned':'Mark Owned'}</button>`:''}<button type="button" class="s-btn s" data-bpback>Close</button></div></div><div class="s-bd">${tiles?`<div class="s-wall">${tiles}</div>`:'<div class="s-empty">Nothing Matches</div>'}</div></section>`;
 }
 // lowest and highest rep a contract pays, to this faction or to the first one it names
 function gainOf(i,f){ const m=mrow(i), g=(m[MR.GAINS]||[]).length?m[MR.GAINS]:m[MR.FAC]&&m[MR.REP]?[[m[MR.FAC],m[MR.REP]]]:[], who=g.some(x=>x[0]===f)?f:(g[0]||[])[0], v=g.filter(x=>x[0]===who).map(x=>x[1]); return v.length?[Math.min(...v),Math.max(...v),who]:[0,0,null]; }
@@ -348,10 +456,10 @@ function bpDetail(){
   const r=bpRow(BP.key); if(!r) return '';
   const p=planOf().path[r[0]], maker=((DATA.bp_catalog.meta||{})[r[0]]||[])[2], own=bpHas(r), rows=(r[7]||[]).filter(x=>typeof x[0]==='number'&&x[1]>0).map(x=>x[0]), sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))], z=bpSize(r), d=bpDay(r);
   const type=bpGroup(r[3])[0]==='armour'?(r[4]||r[3]).split(' \u00b7 ').reverse().join(', '):bpType(r)||r[3];
-  const f4=[['Type',esc(capWords(type))],...(z!=null?[['Size',z]]:[]),...(sys.length?[['System',sys.length>2?'All Three':sys.map(esc).join(', ')]]:[]),['Contracts',fmt(rows.length)],['Status',own?`Owned${d?', '+dayShort(d):''}`:r[5]?'From the Start':'Missing']];
-  let h=`<div class="s-plate s-id"><div style="display:flex;flex-direction:column;min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:1rem"><div class="nm" title="${attrEsc(r[1])}" style="${r[1].length>26?'font-size:1.7rem':''}">${esc(r[1])}</div>${own&&!bpPins().includes(r[0])?'':trackBtn(r[0])}</div><div class="s-m">${esc(maker||'\u00a0')}</div>`+
+  const f4=[['Type',esc(capWords(type))],...(z!=null?[['Size',z]]:[]),...(sys.length?[['System',sys.length>2?'All Three':sys.map(esc).join(', ')]]:[]),['Contracts',fmt(rows.length)],['Status',own?`Owned${d?', '+dayShort(d):bpProven(r)?'':', Marked'}`:r[5]?'From the Start':'Missing']];
+  let h=`<div class="s-plate s-id"><div style="display:flex;flex-direction:column;min-width:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:1rem"><div class="nm" title="${attrEsc(r[1])}" style="${r[1].length>26?'font-size:1.7rem':''}">${esc(r[1])}</div><span class="s-own">${trackBtn(r[0])}${PREFS&&!r[5]&&!bpProven(r)?`<button type="button" class="s-btn s" data-have="${attrEsc(r[0])}" aria-pressed="${own}">${own?'Marked':'I Have It'}</button>`:''}</span></div><div class="s-m">${esc(maker||'\u00a0')}</div>`+
     `<div class="s-f4" style="margin-bottom:.3rem">${f4.map(([a,b])=>`<div><span>${a}</span><b>${b}</b></div>`).join('')}</div></div>${bpPicOf(r,{now:1})}</div>`;
-  if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract Gives This'}</div></div>`);
+  if(!p) return h+(rows.length?bpContracts(rows):`<div class="s-plate" style="flex:1;display:flex;padding:.8rem"><div class="s-empty">${r[5]?'Yours From the Start':'No Contract Gives This'}</div></div>`)+recipeBox(r);
   const m=mrow(p[0]), f=p[2]&&ladder(p[2]).length?p[2]:null;
   let rep='';                             // under the contracts: what gives the blueprint comes first
   if(f){ const R=repOf(f), pv=R.source==='proven'&&R.proven, L=R.from.slice(0,pv?2:3), line=(a,b,c,d2)=>`<tr><td class="s-cutoff" title="${attrEsc(a)}">${esc(a)}</td><td class="s-r s-n">${b}</td><td class="s-r s-n">${c}</td><td class="s-r s-n">${d2}</td></tr>`;
@@ -363,7 +471,7 @@ function bpDetail(){
   // one step for each standing still missing, then the contract itself
   const ups=p[1]?gatesOf(p[0]).filter(x=>x[3]&&repOf(x[0]).runs.length).map(x=>[repOf(x[0]).runs[0],x]):[], g=gainOf(p[0],f);
   h+=secBox('Path','',ups.map(([u,x],i)=>step(i+1,i?'':'a',mrow(u[0])[MR.TITLE],info(u[0],u[4],u[1],u[2]),plural(Math.ceil(x[3]/u[1]),'Run'),`Until ${esc(x[1])}${ups.length>1?', '+esc(facShort(x[0])):''}`)).join('')+step(ups.length+1,ups.length?'':'a',m[MR.TITLE],info(p[0],m[MR.SYS]||[],...g),own?'Yours Already':bpGives(p[4]),`${own?'':'per Run, '}Pool of ${fmt(p[5])}`),'flex:none');
-  return h+bpContracts(rows)+rep;
+  return h+bpContracts(rows)+recipeBox(r)+rep;
 }
 function bpContracts(rows){
   const seen={}, L=[], sys=[...new Set(rows.flatMap(i=>mrow(i)[MR.SYS]||[]))];
