@@ -149,9 +149,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Site Facts:** Turret damage and reach, watchtowers, who can be there, safes, terminals, loot and what explodes.
 
 ### Improved
+- **Mission Plan:** Marks missions with an undisclosed next location.
 - **Mission Plan:** Accepted missions are removed when the game is closed.
 - **Places:** Redesigned space maps with star, planet surfaces and asteroid belts. Stations have their own filter.
 - **Catalog:** Improved table layout in smaller windows.
+- **Loadouts:** Clearer slot names and a unit for every value.
 
 ### Fixed
 - Outdated item pictures after an update.
