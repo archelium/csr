@@ -70,6 +70,11 @@ const IT_DMG={p:'Physical',e:'Energy',d:'Distortion',t:'Thermal',b:'Biochemical'
 const IT_KINDS=[['ship','Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['util','Mining & Utility','Vehicles'],['missile','Missiles & Bombs','Vehicles'],['rack','Missile Racks','Vehicles'],['shield','Shields','Components'],['power','Power Plants','Components'],['cooler','Coolers','Components'],['quantum','Quantum Drives','Components'],['radar','Radars','Components'],['life','Life Support','Components'],
   ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
 const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
+// the armor of one set: pieces with the same name apart from the word for the piece. {name: {slot: class}}
+const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms|Legs|Helmet|Backpack|Undersuit)\b/g,' ').replace(/\s+/g,' ').trim(), IT_WORN=['undersuit','legs','arms','core','helmet','backpack'];
+function itSets(list){ const S={}; for(const r of list) if(r.x.k==='armor') for(const [c,n] of [[r.c,r.n],...r.sk]){ const q=S[itSetName(n)]=S[itSetName(n)]||{}; if(!q[r.x.slot]) q[r.x.slot]=c; } return S; }
+// what a figure wears to show one piece: the piece, the rest of its set and always an undersuit
+function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const q={undersuit:'cds_undersuit_01_01_01',...sets[itSetName(name)],[slot]:cls}; return IT_WORN.map(s=>q[s]).filter(Boolean); }
 const itKind=x=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!itFires(x)&&x.t!=='Rocket'?'util':x.k==='weapon'?(itFires(x)?'weapon':'tool'):x.k;
 // peak damage a second, only where it is a plain product. The same rule as sc_specs.py
 function itDps(x){ const m=(x.modes||[])[0]||{}; return m.m==='beam'?itSum(m.dps)||null:!['single','auto'].includes(m.m)||(m.x||1)!==1||!itSum(x.dmg)?null:itSum(x.dmg)*m.rpm/60; }
@@ -190,6 +195,7 @@ function itPage(r,cls){
   $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(itSub(r))}</small></h1></div><div class="rt">${ship&&x.load.length?`<button type="button" class="s-btn p" data-lonew="${attrEsc(r.c)}">Build Loadout</button>`:''}<a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:960})}</div></div><div>${right}</div></div></div>`;
   if(ship) shPlace($('.it-pic'),r.c,r.n,shGuns(x.load));
   else if(['weapon','tool','attachment','magazine','util'].includes(r.k)) shPlace($('.it-pic'),cls,r.n,{},{tag:cls,skins:[[r.c,r.n],...r.sk],change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }});
+  else if(x.k==='armor'){ D.sets=D.sets||itSets(D.list); shPlace($('.it-pic'),r.c,r.n,{},{tag:cls,skins:[[r.c,r.n],...r.sk],whole:x.slot==='undersuit',wear:solo=>solo?[cls]:itWear(D.sets,x.slot,cls,name),change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }}); }
   const on=$('.it-r.s-sel'); if(on) on.closest('.s-bd').scrollTop=on.offsetTop-on.closest('.s-bd').offsetTop-90;
 }
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;

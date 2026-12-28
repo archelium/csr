@@ -66,6 +66,27 @@ class Answers(unittest.TestCase):
         for c, s in (("rifle_01", "480"), ("rifle_01_red", "960"), ("rifle_01_red", "7"), (None, "480")):
             self.assertIsNone(sc_show.hand_picture(c, s))
 
+    ARMOR = {"": {"m": [[0, 1, 0], [0, 0, 0, 1]]}, "core_1": {"slot": "core", "g": "mf", "skins": [["core_1", "Fox Core"], ["core_1_red", "Fox Core Red"]], "back": {"m": [[0, 2, 0], [0, 0, 0, 1]]}},
+             "pack_1": {"slot": "backpack", "g": "m", "skins": [["pack_1", "Fox Backpack"]]}}
+
+    def test_armor(self):
+        """a piece knows its model, its bodies and where a backpack hangs"""
+        self.s.m = dict(M, items=dict(M["items"], armor={"core_1~m": 1, "core_1~f": 1, "pack_1~m": 2}), armor=self.ARMOR)
+        got = self.info("CORE_1_red")
+        self.assertEqual((got["ship"], got["armor"], got["look"], got["size"]), ("core_1", "core", "core_1_red", 3))
+        self.assertEqual(sc_show.answer("/api/3d?k=armor&c=core_1~f")[:2], (200, b"GUN"))
+        got = json.loads(sc_show.answer("/api/3d?k=wear&c=core_1_red,pack_1,nothing")[1])
+        self.assertEqual(sorted(got), ["", "core_1_red", "pack_1"])
+        self.assertEqual((got["core_1_red"]["id"], got["pack_1"]["back"]), ("core_1", None))
+        self.assertEqual(self.info("nothing"), {})
+
+    def test_pieces_of_a_figure(self):
+        m = {"": {"m": ["usual m"], "f": ["usual f"]}, "c": {"id": "C", "slot": "core", "g": "mf", "back": {"m": ["on c"]}}, "b": {"id": "B", "slot": "backpack", "g": "m", "back": None}, "h": {"id": "H", "slot": "helmet", "g": "m", "back": None}}
+        call = lambda pieces, own, body: node(f"return shPieces({json.dumps(pieces)},{json.dumps(m)},'{own}','{body}')")
+        self.assertEqual(call(["c", "h", "b", "gone"], "c", "m"), [["C~m", "c", None], ["H~m", "h", None], ["B~m", "b", ["on c"]]])
+        self.assertEqual(call(["c", "h", "b"], "c", "f"), [["C~f", "c", None], ["B~m", "b", ["usual f"]]])      # no female helmet
+        self.assertEqual(call(["c", "h"], "h", "f"), [["C~m", "c", None], ["H~m", "h", None]])                  # the page's own piece decides the body
+
     def test_every_listed_skin_has_a_model_and_both_pictures(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
             m = json.load(fh)

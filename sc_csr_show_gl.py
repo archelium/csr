@@ -14,7 +14,7 @@ It draws only when something moves. Then it averages STILL more frames with a mo
 
 SHOW_GL = r"""
 const Show3D=(()=>{
-const STILL=24,HOVER=.1,VIEW=[-.80,.44,-.72],HAND=[-.94,.24,-.30],METAL=[[.1,.2,.6],[1,.05,.2]],KEY=[-.62,.72,-.12],KEYC=[4.05,3.92,3.74],RIM=[-.31,.31,.90],RIMC=[1.8,2.07,2.7];
+const STILL=24,HOVER=.1,VIEW=[-.80,.44,-.72],HAND=[-.94,.24,-.30],FIG=[[-.42,.10,-.9],[.5,.14,.86]],METAL=[[.1,.2,.6],[1,.05,.2]],KEY=[-.62,.72,-.12],KEYC=[4.05,3.92,3.74],RIM=[-.31,.31,.90],RIMC=[1.8,2.07,2.7];
 const M4={id:()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),mul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o},
 persp(f,a,n,z){const t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(z+n)/(n-z),-1,0,0,2*z*n/(n-z),0])},ortho(w,h,n,f){return new Float32Array([1/w,0,0,0,0,1/h,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1])},
 look(e,t,u=[0,1,0]){const z=nrm(sub(e,t)),x=nrm(crs(u,z)),y=crs(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1])},
@@ -133,6 +133,14 @@ drop(O){const g=this.g;O.buf.forEach(b=>g.deleteBuffer(b));g.deleteVertexArray(O
 async load(key,tag,progress,hand){this.hand=!!hand;const hd=nrm(hand?HAND:VIEW);this.home={yaw:Math.atan2(hd[0],hd[2]),pitch:Math.asin(hd[1]),zoom:1};const O=await this.add(hand?'hand':'ship',key),P=O.J.paints||[],p=P.find(q=>q.tag===tag)||P[0],L=this.need(O,p);let n=0;progress&&progress(0);const old=this.ontex;this.ontex=()=>{n++;progress&&progress(Math.min(1,n/Math.max(1,L.length)))};try{await Promise.all(L.map(h=>this.tex(h)))}finally{this.ontex=old}if(this.gone)return null;this.obj=[O];this.paintOf(O,p);this.fit();this.wake();return O}
 paintOf(O,p){O.pal=p&&p.pal||null;O.var=p&&p.var||null;O.paint=p}
 async paint(tag){const O=this.obj[0];if(!O)return;const p=(O.J.paints||[]).find(q=>q.tag===tag);if(!p)return;await Promise.all(this.need(O,p).map(h=>this.tex(h)));if(this.gone||this.obj[0]!==O)return;this.paintOf(O,p);this.wake()}
+/* armor: L is [[model, skin, place or null]], every piece is made in the place where a figure wears it. solo: one piece without a figure,
+   back: seen from behind. What is on already stays, so a change loads only what is new */
+async wear(L,{solo,back}={},progress){const run=this.gunRun=(this.gunRun||0)+1,was=this.obj,look=(solo?1:0)+(back?2:0);let n=0;progress&&progress(0);
+  const got=(await Promise.all(L.map(async([k,t,at])=>{try{const O=was.find(o=>o.key===k)||await this.add('armor',k),P=O.J.paints||[],p=P.find(q=>q.tag===t)||P[0];return[O,p,at]}catch(e){if(e.message!=='none')throw e;return null}}))).filter(Boolean),need=[...new Set(got.flatMap(([O,p])=>this.need(O,p)))];
+  await Promise.all(need.map(h=>this.tex(h).then(()=>{n++;progress&&progress(n/need.length)})));
+  if(this.gone||run!==this.gunRun){if(!this.gone)got.forEach(([O])=>{if(!this.obj.includes(O))this.drop(O)});return null}if(!got.length)throw Error('none');
+  const now=got.map(g=>g[0]);was.forEach(o=>{if(!now.includes(o))this.drop(o)});this.obj=now;this.lost=[];this.hand=this.fig=true;this.solo=!!solo;got.forEach(([O,p,at])=>{this.paintOf(O,p);O.m=at?M4.trs(at[0],at[1]):M4.id()});
+  const v=this.v;if(look!==this.look){const d=nrm(FIG[back?1:0]);this.home={yaw:Math.atan2(d[0],d[2]),pitch:Math.asin(d[1]),zoom:1}}this.fit();if(look===this.look)this.v=v;this.look=look;this.wake();return now[0]}
 /* guns: {mount path: gun class or ""} for every mount. One that has no model stays empty and is in lost: [[mount path, class]] */
 async guns(want){const O=this.obj[0];if(!O)return;const run=this.gunRun=(this.gunRun||0)+1,M=O.J.mounts||[],keep=[],make=[],lost=[];for(const m of M){const c=String(want[m.path]||'').toLowerCase(),have=this.obj.find(o=>o.at&&o.at.path===m.path);if(have&&have.key===c){keep.push(have);continue}if(c)make.push([m,c])}
   const got=await Promise.all(make.map(async([m,c])=>{try{const G=await this.add('gun',c),p=(G.J.paints||[])[0];await Promise.all(this.need(G,p).map(h=>this.tex(h)));this.paintOf(G,p);G.at={o:O,path:m.path,joint:m.joint,p:m.p,q:m.q};return G}catch(e){lost.push([m.path,c]);return null}}));
@@ -153,7 +161,7 @@ tick(){this.raf=0;if(this.gone||this.dead||!this.obj.length)return;const O=this.
   if(this.spin){const s=this.spin;s.x*=.9;s.y*=.9;if(Math.abs(s.x)+Math.abs(s.y)<.0004)this.spin=null;else{this.turn(s.x,s.y);go=true}}
   this.frame(this.still);if(!this.still&&this.onmove)this.onmove();this.still++;if(go||this.still<STILL)this.raf=requestAnimationFrame(()=>this.tick());else this.last=0}
 /* how much it flies: 1 with the gear in, 0 on its gear. Without a gear it stands */
-air(){if(this.hand)return 1;const O=this.obj[0],g=(O.J.clips||[]).map((c,i)=>[c,i]).filter(([c])=>c.kind==='gear');return g.length?1-Math.min(1,Math.max(0,...g.map(([,i])=>O.pose[i]||0))):0}
+air(){if(this.fig)return this.solo?1:0;if(this.hand)return 1;const O=this.obj[0],g=(O.J.clips||[]).map((c,i)=>[c,i]).filter(([c])=>c.kind==='gear');return g.length?1-Math.min(1,Math.max(0,...g.map(([,i])=>O.pose[i]||0))):0}
 /* studio, hangar or space */
 scene(k){const s=SCENES[k]||SCENES.studio;if(s===this.sc)return;this.sc=s;if(this.sp){for(const t of[this.raw,this.sp,this.ir])this.g.deleteTexture(t);this.g.deleteFramebuffer(this.fbE);this.sp=null}this.wake()}
 turn(x,y){this.v.yaw-=x;this.v.pitch=Math.max(-1.45,Math.min(1.45,this.v.pitch+y));this.still=0}
@@ -174,7 +182,7 @@ draw(vp,eye,shadow,mir){const g=this.g,bind=(p,n,i,t)=>{if(p.u[n]!=null){g.activ
   const S={amb:1,wear:.4,glass:.93,pom:1,dec2:1};let cur=-1,p;g.enable(g.CULL_FACE);g.frontFace(mir?g.CW:g.CCW);
   for(const[t,O,W,m,d]of list){if(mir&&t>1)continue;if(t!==cur){cur=t;p=this.prog('f'+t,VS,FS.replaceAll('TYPE',t));g.useProgram(p.p);g.uniformMatrix4fv(p.u.vp,false,vp);g.uniform3fv(p.u.cam,eye);g.uniform1f(p.u.push,t===2?this.push:0);g.uniform3fv(p.u.mf,METAL[+!!this.hand]);g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_CUBE_MAP,this.sp);g.uniform1i(p.u.sp,1);g.activeTexture(g.TEXTURE2);g.bindTexture(g.TEXTURE_CUBE_MAP,this.ir);g.uniform1i(p.u.ir,2);g.activeTexture(g.TEXTURE3);g.bindTexture(g.TEXTURE_2D,this.shT);g.uniform1i(p.u.sm,3);g.uniformMatrix4fv(p.u.lvp,false,this.lvp);g.uniform3fv(p.u.L,this.Ln);g.uniform3fv(p.u.Lc,this.sc.kc);g.uniform3fv(p.u.L2,nrm(this.sc.rim));g.uniform3fv(p.u.Lc2,this.sc.rc);g.uniform1f(p.u.amb,S.amb);g.uniform1f(p.u.far,this.dg*.0067);
      if(t===2){g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ZERO,g.ONE);g.depthMask(false)}else if(t===3){g.enable(g.BLEND);g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false)}else{g.disable(g.BLEND);g.depthMask(true)}}
-   part(p,O,W,d);const pal=m.pl||O.pal||ship.pal;if(O.two.has(d[0])||t===1&&m.at>0)g.disable(g.CULL_FACE);else g.enable(g.CULL_FACE);
+   part(p,O,W,d);const pal=m.pl||O.pal||(this.fig?null:ship.pal);if(O.two.has(d[0])||t===1&&m.at>0)g.disable(g.CULL_FACE);else g.enable(g.CULL_FACE);
    const pe=k=>pal&&k>0&&k<4?pal.e[k-1]:null,u=p.u,F=(n,...v)=>{if(u[n]!=null)g['uniform'+v.length+'f'](u[n],...v)};
   if(t===0){const b=m.B[0],w=(m.W||[])[0],q=pe(b.pal);const lt=(l)=>{const q=pe(l.pal),d=l.mode===2?[1,1,1]:l.diff||[1,1,1];return(q?q.c:l.tint).map((x,i)=>x*d[i]*(q?l.tint[i]:1))},ls=l=>{const q=pe(l.pal),a=l.sa||[1,1,1];return q?q.s:(l.spec||[.04,.04,.04]).map((x,i)=>x*a[i])},gm=l=>{const q=pe(l.pal);return(l.gl??.6)*l.gm*(/^fabric/.test(l.name)?.3:1)*(q?q.g:1)*(l===b||!l.ga?1:l.ga/(b.ga||1))};
    bind(p,'Bd',4,T(b.d));bind(p,'Bn',5,T(b.n));bind(p,'Bb',8,T(b.b));bind(p,'Mk',9,T(m.blend));bind(p,'Ha',13,T(m.hal));bind(p,'Wm',14,T(m.wm));bind(p,'Dc',15,T(m.dec));F('has4',m.hal?1:0,m.wm?1:0,m.dec&&m.decA!==0?1:0,S.dec2??1);bind(p,'St',10,T(m.st));bind(p,'Nm',11,T(m.n));bind(p,'Dt',12,T(b.det));F('has',b.d?1:0,b.n?1:0,w&&w.d?1:0,w&&w.n?1:0);F('has2',b.b?1:0,m.blend?1:0,m.st?1:0,m.n?1:0);F('has3',m.u2?1:0,0,1,0);if(m.ir&&m.ir.d&&!m.dec){bind(p,'Dc',15,T(m.ir.d));F('ird',m.ir.k,Math.min(1,m.ir.u||1),Math.min(1,m.ir.v||1),0)}else F('ird',0,0,0,0);
