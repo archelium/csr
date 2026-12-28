@@ -274,16 +274,16 @@ def plan(missions, start=None, store=None, cat=None, ship=None, hold=None, holds
     """One order for every stop of sc_plan.open_missions(), over ground, through space and into other systems: {"n" accepted,
     "placed" with a place, "route" missions on the route, "s" (seconds), "short" (the shortest order's), "manual", "asked":
     {"s", "seq": [[stop, seconds]]} or None when that order delivers before the pickup, "ship", "fuel" (% of its quantum
-    tank), "body" (the first stop's, for the map), "sys", "start", "stops": [...], "open": [...]}.
+    tank), "cls": {mission id: contract class}, "body" (the first stop's, for the map), "sys", "start", "stops": [...], "open": [...]}.
     A stop: {id, i: row number, name, area, group, type, body, sys, zone, xyz, ll, up (m), course, km or gm of the way there,
-    via: the gateway passed, fuel (%), s, at: seconds from the start, un, lo: [[SCU, goods]], on: SCU on board after it, tasks,
+    via: the gateway passed, fuel (%), s, at: seconds from the start, un, lo: [[SCU, goods, mission id]], on: SCU on board after it, tasks,
     waits, before: [ids], own: added by hand, set: [missions placed by hand], mis: how many missions}.
     ship: its class. hold: the order shown so far, it stays while a new one saves less than HOLD_S.
     holds: the sizes of ships' holds the player gave. "hold" is sc_hold.for_plan()."""
     cat = sc_csr_data.catalog() if cat is None else cat
     store = store or {}
     out = {"n": len(missions), "placed": 0, "route": 0, "body": None, "sys": None, "s": 0, "short": 0, "manual": False, "asked": None,
-           "ship": None, "fuel": None, "hold": None, "start": None, "stops": [], "open": []}
+           "ship": None, "fuel": None, "hold": None, "cls": {m["id"]: m["cls"] for m in missions if m.get("cls")}, "start": None, "stops": [], "open": []}
     if cat is None:
         out["open"] = [{"mission": m["id"], "title": m["title"], "text": ""} for m in missions]
         return out
