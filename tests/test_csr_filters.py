@@ -29,7 +29,7 @@ class Model(unittest.TestCase):
         self.assertEqual(list(t["zoom"]), ["1x", "2x", "3x", "4x", "8x", "16x"])
         self.assertTrue({"Cannon", "Repeater", "Gatling", "Scattergun"} <= set(g["type"]))
         self.assertEqual(list(m["size"])[:3] + list(m["size"])[-1:], ["S1", "S2", "S3", "S12"])      # by number
-        self.assertEqual(list(g["size"]), [f"S{n}" for n in range(1, 11)])          # one gun of S8 and of S9, still a choice
+        self.assertEqual(list(g["size"]), [f"S{n}" for n in range(1, 10)])          # one gun of S8 and of S9, still a choice
         self.assertEqual(list(s["size"]), ["Small", "Medium", "Large", "Capital"])
         self.assertEqual(list(s["kind"]), ["Ship", "Snub", "Ground Vehicle"])
         self.assertTrue({"Pistol", "SMG", "LMG", "Shotgun", "Sniper Rifle"} <= set(w["type"]))

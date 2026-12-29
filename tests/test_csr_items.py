@@ -193,10 +193,11 @@ class Concepts(unittest.TestCase):
     @unittest.skipUnless(NODE, "needs node")
     def test_the_nose_guns_of_an_idris(self):
         import test_csr_loadouts as L
-        got = L.page("section='items'; IT.sel=null; IT.kind='gun'; secItems(); itTable(); const a=El('#itT').innerHTML; const other=IT.d.list.filter(r=>r.x.own).map(r=>r.c).sort(), s={kind:'gun',lo:10,hi:10}; return [a,other,loFits(s,IT.d.by.klwe_massdriver_s10.x),itUnit('1','segments'),itUnit('2','segments'),itUnit(1,'m')];")
+        got = L.page("section='items'; IT.sel=null; IT.kind='gun'; secItems(); itTable(); const a=El('#itT').innerHTML; const other=IT.d.list.filter(r=>r.x.own).map(r=>r.c).sort(), s={kind:'gun',lo:10,hi:10}; return [a,other,loFits(s,IT.d.by.klwe_massdriver_s10.x),itUnit('1','segments'),itUnit('2','segments'),itUnit(1,'m'),flOptions('gun',itRows().map(r=>flRead(IT.d,'gun',r,0)))[0][1].map(w=>w[0])];")
         self.assertIn('data-item="klwe_massdriver_s10"', got[0])
         self.assertEqual(got[1], ["hrst_laserbeam_bespoke", "klwe_massdriver_s10", "mrck_s10_aegs_idris_nose_s12_torpedo"])
-        self.assertEqual(got[2:], [False, "segment", "segments", "m"])          # no other slot of that size offers them
+        self.assertEqual(got[6], [f"S{n}" for n in range(1, 11)])
+        self.assertEqual(got[2:6], [False, "segment", "segments", "m"])          # no other slot of that size offers them
 
     @unittest.skipUnless(NODE, "needs node")
     def test_a_suit_with_fixed_tools(self):
