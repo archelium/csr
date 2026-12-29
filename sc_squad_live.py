@@ -7,6 +7,7 @@ import threading
 import time
 
 import sc_squad
+import sc_squad_where
 
 CODE_RES = [re.compile(rf"(?<![0-9A-Za-z-])([0-9A-Za-z]{{5}}){dash}([0-9A-Za-z]{{5}})(?![0-9A-Za-z-])") for dash in ("-", "")]
 CLOSED_S = 300          # the game may crash and come back, then the squad goes on
@@ -96,7 +97,7 @@ def about_me(snapshot, log, ground, facing, life, full, now):
     actor = (snapshot or {}).get("actor") or {}
     st, vit = actor.get("state") or {}, actor.get("vitals") or {}
     shard = (log.get("server") or {}).get("shard")
-    me = {"name": log.get("me"), "shard": shard, "full": full}
+    me = {"name": log.get("me"), "shard": shard, "full": full, "place": sc_squad_where.place_of(snapshot)}
     if ground and ground.get("id") == shard and now - ground["t"] <= GROUND_S:
         me.update(body=ground["body"], x=ground["x"], y=ground["y"], z=ground["z"], age=max(0, now - ground["t"]))
         if facing and facing.get("id") == shard and facing.get("body") == ground["body"] and now - facing["t"] <= LOOK_S:

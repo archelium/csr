@@ -50,7 +50,7 @@ class ModelTests(unittest.TestCase):
         r = node(ME + MAN + "const L=[man({}),man({},{hp:28}),man({},{st:'down',hp:0}),man({},{injuries:{rl:'min',t:'sev'}}),man({},null),man({link:'stale',age:24}),man({shard:'other'}),"
                  "man({body:'Daymar'}),man({x:600.005}),man({},{hp:null,o2:null,mags:null}),man({link:'lost',age:90},{hp:10})];return L.map(m=>[m.note,m.bad,m.dn,m.way&&Math.round(m.way.m)])")
         self.assertEqual(r, [["", False, False, 50], ["", True, False, 50], ["", False, True, 50], ["TORSO SEVERE", True, False, 50], ["POSITION ONLY", False, False, 50],
-                             ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["DAYMAR", False, False, None], ["+5 m", False, False, 50],
+                             ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["Daymar", False, False, None], ["+5 m", False, False, 50],
                              ["", False, False, 50], ["LAST 90s", False, False, 50]])
 
     def test_a_ship_glides_and_never_runs_ahead(self):
@@ -80,6 +80,12 @@ class ModelTests(unittest.TestCase):
         r = node(ME + MAN + "const n=c=>c.replace('X_',''),f=s=>{const m={n:1,name:'M',body:'Nyx I',x:600,y:0,z:.1,link:'live',shard:'same',age:1,status:s};const q=sqMember(m,me,String,n);return[q.ship,q.note]};return ["
                  "f({st:'up',seat:'seat',ship:'X_Cutlass',role:'pilot',injuries:{}}),f({st:'up',seat:'seat',ship:'X_Cutlass',role:null,injuries:{la:'min'}}),f({st:'up',seat:'foot',ship:null,injuries:{}}),f(null)]")
         self.assertEqual(r, [["X_Cutlass", "Cutlass, Pilot"], ["X_Cutlass", "L ARM MINOR"], [None, ""], [None, "POSITION ONLY"]])
+
+    def test_somebody_far_away_is_at_a_place(self):
+        r = node(ME + MAN + "const P=(place,o,s)=>{const m=man(Object.assign({x:null,y:null,z:null,body:null,place},o),s);return[m.note,m.where]};return ["
+                 "P(['stanton','microTech','New Babbage']),P(['nyx','Levski'],{shard:'other'}),P(['pyro']),P(['stanton','microTech'],{link:'stale',age:24}),P(null,{shard:'other'}),"
+                 "P(['nyx','Nyx I'],{body:'Nyx I',x:600,y:.03,z:.04}),P(['stanton','microTech'],{},{injuries:{t:'sev'}}),P(null)]")
+        self.assertEqual(r, [["microTech, New Babbage"] * 2, ["Levski"] * 2, ["Pyro System"] * 2, ["LAST 24s", "microTech"], ["OTHER SERVER", ""], ["", ""], ["microTech"] * 2, ["", ""]])
 
     def test_who_needs_help_comes_first(self):
         self.assertEqual(node("return sqSort([{n:1},{n:2,bad:true},{n:3,down:true,dn:true},{n:4,dead:true,dn:true},{n:5}]).map(m=>m.n)"), [3, 4, 2, 1, 5])
