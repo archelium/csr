@@ -340,6 +340,13 @@ class PageTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         self.assertEqual(json.loads(r.stdout), ["ship", True])
 
+    def test_a_phone_has_the_fresh_death_on_its_map_card(self):
+        """its lists stand two screens further down"""
+        self.assertIn("function mbHead(){mbDied();", M.MINI_JS)
+        self.assertIn("if(!e.target.closest('#mdd'))go('nav')", M.MINI_JS)          # a tap on it doesn't open NAV
+        self.assertIn('<button id="mdd" type="button">', M.MINI_JS)
+        self.assertIn('#mdd s{width:0;height:0;border:', M.MINI_CSS)               # its arrow has a shape only in the lists otherwise
+
     def test_reduced_motion_jumps(self):
         self.assertIn("prefers-reduced-motion:reduce", M.MINI_JS)
         self.assertRegex(M.MINI_JS, r"mbCalm\.matches\)\{MB\.p=to")
