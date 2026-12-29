@@ -158,6 +158,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Fixed
 - **Squad:** Cut names and overlapping text in the row of a member who is down.
+- **Kestrel:** Fixed the bell cut off on an upright Xeneon Edge while you're not on a server.
 
 ## [2.0.0-beta.44] — 2026-12-29
 
