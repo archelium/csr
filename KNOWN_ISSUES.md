@@ -24,6 +24,14 @@ Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 | **Site and Floor Plans.** Your live position on Nyx I only. Stations and facilities have plans without it. | None. |
 | **Parked Ship.** Shown where you left the seat. Direction unknown in space. | REMOVE on the ship's card. |
 
+## Kestrel: Squad (Beta)
+
+| Issue | Workaround |
+|---|---|
+| **Uplink.** SQUAD only shows with a Squad Uplink link in Settings > Kestrel. | Get the link from your group. |
+| **Positions.** Every member needs the display info for their own position. | Enter `r_displayinfo 4` in the game's console. |
+| **Tested With.** One player and a simulated member. Several players on different connections are untested. | Report what you see. |
+
 ## Kestrel: Vehicles
 
 | Issue | Workaround |

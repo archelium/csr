@@ -243,7 +243,7 @@ def parse_link(link):
     return u.scheme == "https", u.hostname, port, u.fragment
 
 
-ERRORS = {403: "Relay key is wrong.", 409: "Squad is full.", 429: "Relay is busy.", 503: "Relay is full."}
+ERRORS = {403: "Uplink key is wrong.", 409: "Squad is full.", 429: "Uplink is busy.", 503: "Uplink is full."}
 
 
 class Squad:
@@ -252,7 +252,7 @@ class Squad:
     def __init__(self, link, code, me_fn, now=time.monotonic, ctx=None):
         self.link, self.code = parse_link(link), clean_code(code)
         if not self.link:
-            raise ValueError("Relay link is wrong.")
+            raise ValueError("Uplink link is wrong.")
         if not self.code:
             raise ValueError("Squad code is wrong.")
         self.me_fn, self.now, self.ctx = me_fn, now, ctx or ssl.create_default_context()
@@ -321,9 +321,9 @@ class Squad:
                 self.error = None
             else:
                 # a proxy in front answers for itself too. The relay's own refusal is an empty object
-                self.error = "Blocked on the way to the relay." if status == 403 and raw != b"{}" else ERRORS.get(status, "Relay doesn't work.")
+                self.error = "Blocked on the way to the uplink." if status == 403 and raw != b"{}" else ERRORS.get(status, "Uplink doesn't work.")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):
-            self.error = "No connection to the relay."
+            self.error = "No connection to the uplink."
         self.trip = self.now() - t
         return self.error is None
 

@@ -86,8 +86,8 @@ each, with the servers you were on and how they ran, also after a recording is d
 recordings** removes them.
 
 ## Squad
-Off by default. Without a relay link in **Settings > Kestrel > Squad Relay** no part of it runs and no relay is contacted. With a link, nothing is
-sent until you start or join a squad. Then CSR sends data to the other members once a second, through that relay. You choose how much:
+Off by default. Without a link in **Settings > Kestrel > Squad Uplink** no part of it runs and no server is contacted. With a link, nothing is
+sent until you start or join a squad. Then CSR sends data to the other members once a second, through that uplink, a relay server. You choose how much:
 
 - **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and

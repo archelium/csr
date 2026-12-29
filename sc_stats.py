@@ -61,6 +61,7 @@ import sc_csr_show
 import sc_csr_lean
 import sc_csr_first
 import sc_csr_load
+import sc_loadscene
 import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
@@ -732,7 +733,7 @@ def validate_tlm_settings(body):
     if "relay" in body:
         v = body["relay"]
         if v is not None and not (isinstance(v, str) and (not v.strip() or sc_squad.parse_link(v))):
-            return False, "That's not a relay link. It looks like https://host#key."
+            return False, "That's not a Squad Uplink link. It looks like https://host#key."
         out["relay"] = (v or "").strip() or None
     if "detail" in body:
         if body["detail"] not in sc_telemetry.DETAIL_SECONDS:
@@ -8531,9 +8532,16 @@ def FIRST_HTML():
 
 def BOOT_HTML():
     """The page of the first start: the progress window while the scan runs, then the dashboard."""
-    return (sc_csr_load.BOOT_HTML
+    return _load_page(sc_csr_load.BOOT_HTML)
+
+
+def _load_page(html):
+    return (html
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
-            .replace("__CSR_VERSION__", CSR_VERSION))
+            .replace("/*FONT*/", sc_font.FACE)
+            .replace("/*LEAN*/", sc_csr_lean.LEAN_CSS)
+            .replace("__CSR_VERSION__", CSR_VERSION)
+            .replace("__CSR_CONTACT__", CSR_CONTACT))
 
 
 # One scrollbar for every box that scrolls, on the dashboard and the setup page. Don't set
@@ -9263,10 +9271,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
-      <div class="tlmrow"><label for="tlmRelay">Squad Relay <b class="tlmbeta">BETA</b></label>
+      <div class="tlmrow"><label for="tlmRelay">Squad Uplink <b class="tlmbeta">BETA</b></label>
         <span id="tlmRelayOn" style="display:none"><b id="tlmRelayHost"></b> <button class="mbtn ghost tlmbtn" id="tlmRelayOff" type="button">Remove</button></span>
         <span id="tlmRelayIn"><input type="password" id="tlmRelay" placeholder="https://host#key" autocomplete="off" spellcheck="false"> <button class="mbtn ghost tlmbtn" id="tlmRelaySave" type="button">Save</button></span></div>
-      <div class="tlmrow tlmhint">Paste the link of your group's relay. Kestrel then has a SQUAD tab. Nothing is sent before you create or join a squad.</div>
+      <div class="tlmrow tlmhint" id="tlmRelayHint">Paste the link of your group's uplink. Kestrel then has a SQUAD tab. Nothing is sent before you create or join a squad.</div>
       <div class="tlmerr" id="kesErr"></div>
     </div>
   </section>
@@ -10419,6 +10427,7 @@ function tlmRender(st){
   $('#tlmPowerKeys').checked=!!s.power_keys;
   $('#tlmRelayOn').style.display=s.relay_host?'':'none'; $('#tlmRelayIn').style.display=s.relay_host?'none':'';
   $('#tlmRelayHost').textContent=s.relay_host||'';
+  $('#tlmRelayHint').textContent=(s.relay_host?'':"Paste the link of your group's uplink. Kestrel then has a SQUAD tab. ")+'Nothing is sent before you create or join a squad.';
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';
@@ -10608,10 +10617,7 @@ else window.addEventListener('load',()=>setTimeout(maybeShowHint,1200));
 # --------------------------------------------------------------------------- #
 
 def ONBOARD_HTML():
-    return (sc_csr_load.ONBOARD_HTML
-            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
-            .replace("__CSR_VERSION__", CSR_VERSION)
-            .replace("__CSR_CONTACT__", CSR_CONTACT))
+    return _load_page(sc_csr_load.ONBOARD_HTML)
 
 
 def LIVE_HTML():
@@ -11097,6 +11103,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 return False
             state["who"] = sc_csr_first.accounts(data)
             _MY_SHIPS[:] = my_ships(data)
+            sc_loadscene.save(app_dir(), sc_loadscene.record(data, spec_ships()))
             state["html"] = open(out_path, encoding="utf-8").read()
             _PLAN_NOW.clear()                     # the new page has them built in
             state["configured"] = True
@@ -11104,6 +11111,18 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             state["log_count"] = data["log_count"]
             state["sessions"] = data["log_count"]
             return True
+
+    scene_seen = {"c": None, "more": False}
+
+    def load_scene():
+        """What the loading page shows beside the progress."""
+        rec, st = sc_loadscene.load(app_dir()), sc_assets.store()
+        out = sc_loadscene.scene(rec, load_prefs()["main"], st, scene_seen["c"])
+        scene_seen["c"] = (out["ship"] or {}).get("c")
+        if st and rec and not scene_seen["more"]:
+            scene_seen["more"] = True
+            sc_loadscene.more(rec, st, ok=lambda: models_on() and not _sc_process_running())
+        return out
 
     def first_status():
         """What the first page asks for twice a second while the logs are read."""
@@ -11306,6 +11325,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/scene":
+                self._send(200, json.dumps(load_scene()))
             elif p == "/api/first":
                 state["seen"] = time.time()
                 self._send(200, json.dumps(first_status()))
