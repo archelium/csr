@@ -25,6 +25,7 @@ import sc_slate_walk
 import sc_slate_ship
 import sc_slate_hold
 import sc_slate_mini
+import sc_slate_pc
 import sc_slate_pips
 import sc_slate_paid
 import sc_slate_route
@@ -424,7 +425,7 @@ main{overflow-x:hidden}
 .navmapp .mapwrap{display:flex;flex-direction:column}
 .navmapp .mapwrap svg{position:relative!important;inset:auto!important;width:100%!important;flex:1;min-height:0}
 .navmapp .mapwrap .dist{position:static!important;width:auto!important;border-left:0!important;border-top:1px solid var(--line)!important;padding:8px 2px 2px!important;display:block!important;column-count:2;column-gap:22px}
-.navmapp .mapwrap .dist .dr,.navmapp .mapwrap .dist .dh{break-inside:avoid}.navmapp .mapwrap .dist .dzone{margin-top:6px}
+.navmapp .mapwrap .dist .dr,.navmapp .mapwrap .dist .dh{break-inside:avoid}.navmapp .mapwrap .dist .dzone{margin-top:6px;display:block}
 #app.portrait .navgrid{grid-template-columns:1fr;grid-template-rows:minmax(0,1.3fr) auto}
 #app.portrait .navside{display:grid;grid-template-columns:1fr 1fr}
 #app.phone .navgrid{display:flex!important;flex-direction:column;height:auto;flex:none!important}
@@ -1561,14 +1562,17 @@ function layout(){
  app.classList.toggle('phone',phone);
  app.classList.remove('tablet');
  document.body.classList.toggle('tabletmode',phone);
- const port=innerHeight>innerWidth;
+ /* a window on a PC keeps its size and scrolls (sc_slate_pc) */
+ const mouse=!bar&&matchMedia('(pointer:fine)').matches,win=mouse&&!phone?pcWindow(document.documentElement.clientWidth,innerHeight,TMIN,[TMIN[1],TMIN[0]]):null,port=win?win.port:innerHeight>innerWidth;
+ app.classList.toggle('win',mouse);document.documentElement.classList.toggle('pcw',!!win);
  app.classList.toggle('portrait',port&&!phone);app.classList.toggle('phland',phone&&!port);app.classList.toggle('wide',bar&&!port);app.classList.toggle('tall',bar&&port);
  ['inset','width','height','transform','transformOrigin'].forEach(k=>app.style[k]='');
  if(phone){pageZ=1;delete app.dataset.ds;app.style.setProperty('--s','1');app.style.setProperty('--pw',innerWidth+'px');app.style.setProperty('--ph',innerHeight+'px');app.style.marginTop='0';
   app.classList.toggle('phshort',innerHeight/innerWidth<1.9);app.classList.toggle('phnarrow',innerWidth<=360);app.classList.toggle('phtall',innerHeight/innerWidth>=2.15)}
  else{delete app.dataset.ds;app.style.removeProperty('--s');app.style.marginTop='';
+  app.style.setProperty('--tf',win?win.tf+'px':'');if(!win)app.style.removeProperty('--tf');if(win){pageZ=win.ds;Object.assign(app.style,{inset:'0 auto auto 0',width:win.w+'px',height:win.h+'px',transformOrigin:'0 0',transform:win.ds===1?'':`scale(${win.ds})`});if(win.ds!==1)app.dataset.ds=win.ds.toFixed(3)}else{
   const W=app.offsetWidth,H=app.offsetHeight,B=port?BARH:BARW,ds=bar?Math.min(W/B[0],H/B[1]):Math.min(1,W/(port?TMIN[1]:TMIN[0]),H/(port?TMIN[0]:TMIN[1]));pageZ=ds;     // inside the frame
-  if(ds!==1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
+  if(ds!==1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}}
  if(typeof trimDist==='function')trimDist();
  if(typeof fitThreat==='function')fitThreat();
  const tt=document.querySelector('#toasts');if(tt)tt.innerHTML='';
@@ -2578,9 +2582,9 @@ SHOWS_ROUTE = True              # the Mission Plan and Places show their Kestrel
 def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
-    css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS + sc_slate_hold.HOLD_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS)
-    model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
+    css = sc_slate_pc.readable(sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS + sc_slate_hold.HOLD_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS + sc_slate_pc.PC_CSS))
+    model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + sc_slate_pc.PC_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
              + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_hold.HOLD_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + sc_slate_hold.HOLD_FIRST_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
             + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
