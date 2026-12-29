@@ -145,6 +145,10 @@ def setup(folder, enabled=lambda: True):
     return _STORE
 
 
+def store():
+    return _STORE
+
+
 def paint_tags(cls):
     """The paints a ship can wear, None when that isn't known."""
     s = _STORE.paints(cls) if _STORE else None

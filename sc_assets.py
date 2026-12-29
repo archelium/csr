@@ -11,6 +11,7 @@ import http.client
 import json
 import os
 import re
+import stat
 import sys
 import threading
 import time
@@ -238,6 +239,36 @@ class Store:
                         self.stop.wait(3)
         finally:
             self.all = {"running": False, "error": err}
+
+
+def tidy(folder, manifests, now=None, age=24 * 3600):
+    """Removes pieces of earlier versions: (files, bytes). Only files with a name this store gives (sha[:2]/sha.bin, and what a broken
+    download left behind), only when no list names them and nobody touched them for a day. Nothing at all when a list is missing."""
+    if not manifests or not all(m.get("blobs") for m in manifests):
+        return 0, 0
+    keep = {b[3] for m in manifests for b in m["blobs"]}
+    old = (time.time() if now is None else now) - age
+    count = size = 0
+    for d in range(256):
+        sub = os.path.join(folder, f"{d:02x}")
+        try:
+            names = os.listdir(sub)
+        except OSError:
+            continue
+        for name in names:
+            m = re.fullmatch(r"([0-9a-f]{64})\.bin(\.\d+\.\d+\.tmp)?", name)
+            if not m or name[:2] != f"{d:02x}" or not m[2] and m[1] in keep:
+                continue
+            p = os.path.join(sub, name)
+            try:
+                st = os.lstat(p)
+                if not stat.S_ISREG(st.st_mode) or st.st_mtime > old:
+                    continue
+                os.remove(p)
+            except OSError:
+                continue
+            count, size = count + 1, size + st.st_size
+    return count, size
 
 
 # --- the one CSR uses --------------------------------------------------------------------
