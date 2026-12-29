@@ -146,7 +146,12 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New on Kestrel
+- **Squad (Beta):** Live position, health, injuries, weapon and ammo of your squad on MAIN, NAV and the SQUAD tab.
+- **Squad Markers:** Orders, loot and warnings placed on the map for the whole squad.
+
 ### New in CSR
+- **Squad Uplink:** Link of your group's server in Settings > Kestrel. Off without a link.
 - **First Start:** One page from the game folder to the main account, with the logo in 3D.
 - **Tour:** Six steps through CSR. Also in the menu behind your name.
 - **Ship Modules:** Swap modules in Loadouts, with their cargo, missiles, guns and medical beds. Listed in the Catalog too.
