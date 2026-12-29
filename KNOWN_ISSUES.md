@@ -63,6 +63,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | **Choose Log Folder.** The Windows dialog can open behind the browser. | Check the taskbar, or paste the folder path. |
 | **3D Ships, Other Parts.** Racks of another kind and tractor beams don't change on the 3D ship. The Ballista can't launch. | The list of parts shows them. |
 | **Model-K2, Pictures.** The Catalog's pictures still show a light front. | Open the rifle in 3D. |
+| **Model-K2 "Metallic Gray".** The front is too light in 3D and in the pictures. | None. |
 | **3D Ships, VTOL.** No VTOL button on the Cutlass Black and Steel, Prowler, Fury and a few others. | None. |
 | **3D Ships, Javelin.** *Game.* Engines and side turrets missing, the game files have no models for them. | None. |
 | **3D Ships.** Not tested on PCs without a dedicated graphics card. | Settings > Downloads > 3D Models. |
