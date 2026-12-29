@@ -42,7 +42,7 @@ install -D -m 644 csr_relay.py /opt/csr-relay/csr_relay.py
 **3. The relay key**
 
 ```bash
-install -d -m 700 /etc/csr-relay && (umask 077; python3 -c "import secrets; print(secrets.token_urlsafe(24))" > /etc/csr-relay/relay.key)
+install -d -m 700 /etc/csr-relay && (umask 077; python3 -c "import secrets; print(secrets.token_hex(20))" > /etc/csr-relay/relay.key)
 ```
 
 **4. The service.** Create `/etc/systemd/system/csr-relay.service`:
@@ -206,16 +206,32 @@ The link is the address and the key together:
 https://relay.example.com#THE-KEY
 ```
 
-`sudo csr-relay-link` shows it on the VM (installed by hand: `cat /etc/csr-relay/relay.key` shows the key). Send the link to your group only, never to a public channel. Each member enters it once in CSR.
+`sudo csr-relay-link` shows it on the VM (installed by hand: `cat /etc/csr-relay/relay.key` shows the key). Enter it once in your own CSR under Settings > Kestrel > Squad Uplink.
+
+Your friends don't need the link: **COPY TO PC** on Kestrel's SQUAD tab makes an invite with the uplink in it. They tap PASTE FROM PC, their CSR
+asks once and keeps it. Send invites to your group only, never to a public channel.
 
 ## Upkeep
 
 | Task | How |
 |---|---|
 | New version | Copy the new files, run `install.sh` again |
-| New key | Repeat step 3, then `systemctl restart csr-relay`. Everyone needs the new link |
+| New key, when an invite got around | `sudo csr-relay-newkey`, see below |
 | Turn it off | `systemctl disable --now csr-relay caddy` |
 | Look for errors | `journalctl -u csr-relay -u caddy` |
+
+## Lock People Out
+
+```bash
+sudo csr-relay-newkey
+```
+
+Everyone with the old key is out at once, running squads end. Then:
+
+1. Enter the new link in your own CSR. `sudo csr-relay-link` shows it.
+2. Create a squad and send the invite. Your friends' CSR asks whether to replace the uplink, one tap, nothing in Settings.
+
+An old invite can use the server until then. It shows nobody's position: every squad has a new code.
 
 ## Limits
 

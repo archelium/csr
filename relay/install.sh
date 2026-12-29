@@ -28,7 +28,7 @@ say "Relay"
 install -D -m 644 "$here/csr_relay.py" "$to/opt/csr-relay/csr_relay.py"
 install -d -m 700 "$to/etc/csr-relay"
 if [[ ! -s "$to/etc/csr-relay/relay.key" ]]; then
-	(umask 077; python3 -c 'import secrets; print(secrets.token_urlsafe(24))' > "$to/etc/csr-relay/relay.key")
+	(umask 077; python3 -c 'import secrets; print(secrets.token_hex(20))' > "$to/etc/csr-relay/relay.key")
 fi
 
 install -d "$to/etc/systemd/system" "$to/etc/caddy" "$to/usr/local/sbin"
@@ -159,6 +159,20 @@ cat > "$to/usr/local/sbin/csr-relay-link" <<LINK
 printf 'https://%s#%s\n' "$host" "\$(cat /etc/csr-relay/relay.key)"
 LINK
 chmod 700 "$to/usr/local/sbin/csr-relay-link"
+
+cat > "$to/usr/local/sbin/csr-relay-newkey" <<'NEWKEY'
+#!/bin/sh
+# a new relay key: everyone who only has the old one is out
+set -eu
+umask 077
+python3 -c 'import secrets; print(secrets.token_hex(20))' > /etc/csr-relay/relay.key.new
+mv /etc/csr-relay/relay.key.new /etc/csr-relay/relay.key
+systemctl restart csr-relay
+echo "New key. Running squads have ended for everyone."
+echo "Enter the new link in your own CSR: csr-relay-link"
+echo "Your friends get it with your next invite."
+NEWKEY
+chmod 700 "$to/usr/local/sbin/csr-relay-newkey"
 [[ -z "$to" ]] || { say "Files written to $to"; exit 0; }
 
 say "Start"

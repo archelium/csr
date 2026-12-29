@@ -151,7 +151,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Squad Markers:** Orders, loot and warnings placed on the map for the whole squad.
 
 ### New in CSR
-- **Squad Uplink:** Link of your group's server in Settings > Kestrel. Off without a link.
+- **Squad Invites:** One line to paste, with the squad code and your group's server.
+- **Squad Uplink:** Your group's own server, from an invite or Settings > Kestrel.
 - **First Start:** One page from the game folder to the main account, with the logo in 3D.
 - **Tour:** Six steps through CSR. Also in the menu behind your name.
 - **Ship Modules:** Swap modules in Loadouts, with their cargo, missiles, guns and medical beds. Listed in the Catalog too.

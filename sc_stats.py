@@ -701,8 +701,7 @@ def tlm_settings():
 
 def tlm_public(s):
     """Settings for a page: no keys. Of the relay link only the host, its key opens the relay."""
-    link = sc_squad.parse_link(s.get("relay"))
-    return {**{k: v for k, v in s.items() if k not in ("phone_key", "relay")}, "relay_host": link[1] if link else None}
+    return {**{k: v for k, v in s.items() if k not in ("phone_key", "relay")}, "relay_host": sc_squad.link_host(s.get("relay"))}
 
 
 def save_tlm_settings(changes):
@@ -1380,7 +1379,8 @@ def start_squad(live):
     if _SQUAD is None:
         _SQUAD = sc_squad_live.Keeper(lambda: tlm_settings().get("relay"), live, lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
                                       lambda: _SHARD_READER, _sc_process_running, lambda: tlm_settings().get("squad_full") is not False,
-                                      lambda on: save_tlm_settings({"squad_full": on}), sc_where.clip_text, sc_where.clip_set)
+                                      lambda on: save_tlm_settings({"squad_full": on}), lambda: sc_where.clip_text(1000), sc_where.clip_set,
+                                      set_link=lambda link: save_tlm_settings({"relay": link}))
         atexit.register(_SQUAD.close)
 
 
@@ -9274,7 +9274,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmrow"><label for="tlmRelay">Squad Uplink <b class="tlmbeta">BETA</b></label>
         <span id="tlmRelayOn" style="display:none"><b id="tlmRelayHost"></b> <button class="mbtn ghost tlmbtn" id="tlmRelayOff" type="button">Remove</button></span>
         <span id="tlmRelayIn"><input type="password" id="tlmRelay" placeholder="https://host#key" autocomplete="off" spellcheck="false"> <button class="mbtn ghost tlmbtn" id="tlmRelaySave" type="button">Save</button></span></div>
-      <div class="tlmrow tlmhint" id="tlmRelayHint">Paste the link of your group's uplink. Kestrel then has a SQUAD tab. Nothing is sent before you create or join a squad.</div>
+      <div class="tlmrow tlmhint" id="tlmRelayHint">Only for the owner of a group's server. Everyone else pastes an invite on Kestrel's SQUAD tab. Nothing is sent before you create or join a squad.</div>
       <div class="tlmerr" id="kesErr"></div>
     </div>
   </section>
@@ -10421,7 +10421,7 @@ function tlmRender(st){
   $('#tlmPowerKeys').checked=!!s.power_keys;
   $('#tlmRelayOn').style.display=s.relay_host?'':'none'; $('#tlmRelayIn').style.display=s.relay_host?'none':'';
   $('#tlmRelayHost').textContent=s.relay_host||'';
-  $('#tlmRelayHint').textContent=(s.relay_host?'':"Paste the link of your group's uplink. Kestrel then has a SQUAD tab. ")+'Nothing is sent before you create or join a squad.';
+  $('#tlmRelayHint').textContent=(s.relay_host?'':"Only for the owner of a group's server. Everyone else pastes an invite on Kestrel's SQUAD tab. ")+'Nothing is sent before you create or join a squad.';
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';

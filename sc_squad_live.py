@@ -1,7 +1,8 @@
 """The squad you are in, for Kestrel: starts and joins one, says about you what you agreed to share, and ends it.
 
-Off without a relay link in CSR's settings. The code and the others' data are only in memory. sc_squad.py talks to the relay."""
+Off without an uplink, the link of a relay: from CSR's settings or out of an invite, after a yes on Kestrel. The code and the others' data are only in memory. sc_squad.py talks to the relay."""
 import re
+import secrets
 import threading
 import time
 
@@ -13,8 +14,11 @@ GROUND_S = 600          # an older position isn't sent any more
 LOOK_S = 6
 GONE_S = 5              # no vitals this long while downed: dead
 SAID = {"NO_RELAY": "No Squad Uplink in CSR's settings.", "NO_NAME": "Join a server first.", "NO_CODE": "No squad code on the PC's clipboard.",
-        "BUSY": "The clipboard is in use. Try again.", "BAD_CODE": "That's not a squad code.", "ON": "You're in a squad already.", "OFF": "You're in no squad.",
-        "NO_PLACE": "Your position isn't known.", "GONE": "That's gone already.", "BAD": "Bad request."}
+        "BUSY": "The clipboard is in use. Try again.", "BROKEN": "That invite isn't complete. Copy it again.", "LATE": "Paste the invite again.", "NOT_SAVED": "CSR couldn't save the uplink.", "BAD_CODE": "That's not a squad code.", "ON": "You're in a squad already.", "OFF": "You're in no squad.",
+        "NO_PLACE": "Your position isn't known.", "NO_UPLINK": "This code needs an uplink. Ask for the whole invite.", "GONE": "That's gone already.", "BAD": "Bad request."}
+
+
+ASK_S = 120             # a question about an uplink is open this long
 
 
 def find_code(text):
@@ -25,6 +29,16 @@ def find_code(text):
             if code:
                 return code
     return None
+
+
+def find_invite(text):
+    """(code, link, whole) out of a chat line. link is None without an uplink in it, whole False when the one in it is broken."""
+    code = find_code(text)
+    if not code:
+        return None, None, True
+    m = re.search(re.escape(code[:5]) + "-?" + re.escape(code[-5:]), text, re.I)       # find_code() may have read an O as a zero
+    link, whole = sc_squad.invite_link(text[m.end():]) if m else (None, True)
+    return code, link, whole
 
 
 class Life:
@@ -99,10 +113,12 @@ class Keeper:
     """One squad at a time. link() is the relay link, live() the telemetry, log() the log state, reader() sc_screen's Reader or None,
     running() whether the game runs (None: unknown), full() what you share."""
 
-    def __init__(self, link, live, log, reader, running, full, set_full, read_clip, write_clip, now=time.time, make=sc_squad.Squad):
+    def __init__(self, link, live, log, reader, running, full, set_full, read_clip, write_clip, now=time.time, make=sc_squad.Squad, set_link=lambda link: None):
         self.link, self.live, self.log, self.reader, self.running = link, live, log, reader, running
         self.full, self.set_full, self.read_clip, self.write_clip = full, set_full, read_clip, write_clip
-        self.now, self.make = now, make
+        self.now, self.make, self.set_link = now, make, set_link
+        self.asked = None           # an uplink out of an invite, until the person on Kestrel says yes or no
+        self.used = None
         self.squad, self.life, self.lock = None, Life(), threading.Lock()
         self.party = self.seq = self.closed = None
 
@@ -147,7 +163,8 @@ class Keeper:
             return self._no("NO_NAME")
         self.life, self.party, self.seq, self.closed = Life(), None, None, None
         try:
-            self.squad = self.make(self.link(), code, self.me)
+            self.used = self.link()
+            self.squad = self.make(self.used, code, self.me)
         except ValueError as e:
             return self._no("BAD", str(e))
         self.squad.start()
@@ -162,10 +179,10 @@ class Keeper:
             if what == "join":
                 code = sc_squad.clean_code(body.get("code"))
                 return self._start(code) if code else self._no("BAD_CODE")
-            if what == "paste":             # looked at once, at this tap, and only a code leaves the PC
-                text = self.read_clip()
-                code = find_code(text)
-                return {"ok": True, "status": "OK", "code": code} if code else self._no("BUSY" if text is None else "NO_CODE")
+            if what == "paste":             # looked at once, at this tap. Only a code and a host leave the PC, never the key
+                return self._paste()
+            if what in ("accept", "decline"):
+                return self._answer_uplink(what == "accept", body.get("ask"))
             if what == "share" and isinstance(body.get("full"), bool):
                 self.set_full(body["full"])
                 return {"ok": True, "status": "OK", "squad": self.state()}
@@ -177,13 +194,43 @@ class Keeper:
                 self.squad = None
                 return {"ok": True, "status": "OK", "squad": self.state()}
             if what == "copy":
-                return {"ok": True, "status": "OK"} if self.write_clip(f"CSR Squad {q.code}") else self._no("BUSY")
+                return {"ok": True, "status": "OK"} if self.write_clip(sc_squad.invite(q.code, self.link() or self.used)) else self._no("BUSY")
             if what == "mark":
                 return self._mark(q, body)
             if what in ("unmark", "answer"):
                 ok = q.unmark(body.get("ref")) if what == "unmark" else q.answer(body.get("ref"), body.get("says"))
                 return {"ok": True, "status": "OK", "squad": self.state()} if ok else self._no("GONE")
         return self._no("BAD")
+
+    def _paste(self):
+        self.asked = None
+        text = self.read_clip()
+        code, link, whole = find_invite(text or "")
+        if not code:
+            return self._no("BUSY" if text is None else "NO_CODE")
+        if not whole:
+            return self._no("BROKEN")
+        if link and sc_squad.parse_link(link) != sc_squad.parse_link(self.link()):
+            if self._on():
+                return self._no("ON")
+            self.asked = {"id": secrets.token_hex(8), "link": link, "code": code, "t": self.now()}
+            return {"ok": True, "status": "ASK", "ask": self.asked["id"], "host": sc_squad.link_host(link), "replaces": sc_squad.link_host(self.link() or "")}
+        return {"ok": True, "status": "OK", "code": code} if self.link() else self._no("NO_UPLINK")
+
+    def _answer_uplink(self, yes, which):
+        """The only way an uplink out of an invite gets saved. Nothing has asked its server anything before."""
+        a, self.asked = self.asked, None
+        if not a or which != a["id"] or self.now() - a["t"] > ASK_S:
+            return self._no("LATE")
+        if not yes:
+            return {"ok": True, "status": "OK", "squad": self.state()}
+        if self._on():
+            return self._no("ON")
+        self.set_link(a["link"])
+        if self.link() != a["link"]:
+            return self._no("NOT_SAVED")
+        r = self._start(a["code"])
+        return r if r["ok"] else {**r, "code": a["code"], "squad": self.state()}       # saved, but not on a server yet: the code waits on the page
 
     def _mark(self, q, body):
         """A marker at x, y, z (km) on "body", without them where you are."""
@@ -203,12 +250,10 @@ class Keeper:
         return {"ok": True, "status": "OK", "ref": ref, "squad": self.state()}
 
     def state(self):
-        """For the page. None without a relay: Kestrel shows no squad anywhere then."""
-        if not self.link() and not self._on():
-            return None
+        """For the page. uplink: there is one. Without it Kestrel only offers to paste an invite."""
         q = self._on()
-        out = {"on": False, "full": bool(self.full())}
-        return dict(q.state(), **{"on": True, "full": out["full"]}) if q else out
+        out = {"on": False, "full": bool(self.full()), "uplink": bool(self.link())}
+        return dict(q.state(), **{"on": True, "full": out["full"], "uplink": True}) if q else out
 
     def classes(self):
         """The item classes in it, for their names."""
