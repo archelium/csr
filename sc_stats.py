@@ -9095,6 +9095,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 </head>
 <body>
 <!--__FRAME__-->
+<div class="modal-back" id="quitModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="quitT">
+    <div class="mh" id="quitT">Quit CSR?</div>
+    <div class="mb">Kestrel disconnects and alerts stop until you start CSR again.</div>
+    <div class="mactions"><button class="mbtn ghost" id="quitNo" type="button">Cancel</button><button class="mbtn go" id="quitGo" type="button">Quit CSR</button></div>
+  </div>
+</div>
 <div class="modal-back" id="refreshModal">
   <div class="modal rfm">
     <div class="mh">Refresh Data</div>
@@ -10136,7 +10143,7 @@ function setStatus(st, note){
       }).catch(()=>{});
   };
   if(rb) rb.onclick=csrRestart;
-  if(sb) sb.onclick=csrShutdown;
+  if(sb) sb.onclick=quitAsk;
   if(cb) cb.onclick=()=>{
     fetch('/api/console',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({show:CSR_CONSOLE.hidden})}).then(r=>r.json()).then(r=>{
@@ -10264,6 +10271,16 @@ pollStatus();
   document.addEventListener('click',e=>{ if(!e.target.closest('.bellwrap')) bellMenu(false); });
 }
 renderBell();
+function quitAsk(){ openScope(false); modal('quitModal',true); $('#quitNo').focus(); }
+function quitShut(){ modal('quitModal',false); $('#scopeBtn').focus(); }
+$('#quitNo').onclick=quitShut;
+$('#quitGo').onclick=()=>{ quitShut(); csrShutdown(); };
+$('#quitModal').onclick=e=>{ if(e.target.id==='quitModal') quitShut(); };
+document.addEventListener('keydown',e=>{
+  if(!$('#quitModal').classList.contains('on')) return;
+  if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); quitShut(); }
+  else if(e.key==='Tab'){ e.preventDefault(); $(document.activeElement.id==='quitNo'?'#quitGo':'#quitNo').focus(); }
+},true);
 function csrShutdown(){
   setStatus(CSR_STATE,'Shutting down…');
   fetch('/api/shutdown',{method:'POST'}).catch(()=>{});
@@ -10937,6 +10954,10 @@ def start_tray(url, refresh, quit_):
         else:
             os.startfile(app_dir())
 
+    def quit_asked():
+        if m.ask("CSR", "Quit CSR?\n\nKestrel disconnects and alerts stop until you start CSR again."):
+            quit_()
+
     def toggle_autostart():
         m.set_autostart(not m.autostart_enabled())
 
@@ -10948,7 +10969,7 @@ def start_tray(url, refresh, quit_):
              ("Open log", open_log),
              ("Open data folder", lambda: os.startfile(app_dir())),
              None,
-             ("Quit CSR", quit_)]
+             ("Quit CSR", quit_asked)]
     ico = os.path.join(SCRIPT_DIR, "csr.ico")
     t = m.Tray("CSR \u00b7 watching your logs", items, ico_path=ico)
     if not t.start():

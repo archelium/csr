@@ -36,6 +36,8 @@ TPM_RIGHTBUTTON, TPM_RETURNCMD, TPM_NONOTIFY = 0x2, 0x100, 0x80
 IMAGE_ICON, LR_LOADFROMFILE, LR_DEFAULTSIZE = 1, 0x10, 0x40
 SM_CXSMICON, SM_CYSMICON = 49, 50
 IDI_APPLICATION = 32512
+MB_YESNO, MB_ICONQUESTION, MB_DEFBUTTON2, MB_SETFOREGROUND, MB_TOPMOST = 0x4, 0x20, 0x100, 0x10000, 0x40000
+IDNO = 7
 
 
 class NOTIFYICONDATAW(ctypes.Structure):
@@ -87,11 +89,27 @@ _sig(user32.GetCursorPos, wt.BOOL, ctypes.POINTER(POINT))
 _sig(user32.SetForegroundWindow, wt.BOOL, wt.HWND)
 _sig(user32.LoadImageW, wt.HANDLE, wt.HINSTANCE, wt.LPCWSTR, wt.UINT, ctypes.c_int, ctypes.c_int, wt.UINT)
 _sig(user32.LoadIconW, wt.HICON, wt.HINSTANCE, wt.LPVOID)
+_sig(user32.MessageBoxW, ctypes.c_int, wt.HWND, wt.LPCWSTR, wt.LPCWSTR, wt.UINT)
 _sig(user32.GetSystemMetrics, ctypes.c_int, ctypes.c_int)
 _sig(shell32.Shell_NotifyIconW, wt.BOOL, wt.DWORD, ctypes.POINTER(NOTIFYICONDATAW))
 _sig(shell32.ExtractIconExW, wt.UINT, wt.LPCWSTR, ctypes.c_int, ctypes.POINTER(wt.HICON),
      ctypes.POINTER(wt.HICON), wt.UINT)
 _sig(kernel32.GetModuleHandleW, wt.HMODULE, wt.LPCWSTR)
+
+
+_asking = threading.Lock()
+
+
+def ask(title, text):
+    """A Yes/No window on top, No preselected. One at a time: a second call answers no.
+    True as well when Windows can't show it, or CSR could never be quit from the tray."""
+    if not _asking.acquire(blocking=False):
+        return False
+    try:
+        return user32.MessageBoxW(None, text, title, MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2
+                                  | MB_SETFOREGROUND | MB_TOPMOST) != IDNO
+    finally:
+        _asking.release()
 
 
 # ---- Start with Windows ------------------------------------------------------ #
