@@ -124,6 +124,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - CSR keeps running with no dashboard open. It used to quit after 15 minutes.
 - `CSR.exe` carries its name, version and publisher in Windows file details.
 
+### New in Kestrel
+- **Squad in Ships:** Members in a ship as a ship with their number on all maps, with ship and role in the list.
+
 ### Improved
 - **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
 - **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
