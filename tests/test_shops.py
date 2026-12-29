@@ -84,12 +84,19 @@ class Shipped(unittest.TestCase):
         self.assertEqual(self.answer("sc_shops.json", "sc_sources.json")["loot"], [])
 
 
+class Paid(unittest.TestCase):
+    def test_last_purchase_apiece(self):
+        ses = lambda day, qty, spend, *shops: {"start": datetime.datetime(2030, 1, day, 9), "item_qty": qty, "item_spend": spend, "shops": {s: 1 for s in shops}}
+        got = S.paid([ses(9, {"Gun_A": 2}, {"Gun_A": 90.0}, "s1", "s2"), ses(3, {"Gun_A": 1, "Old_Ship": 1}, {"Gun_A": 60.0, "Old_Ship": 5000.0}, "s1"), ses(4, {"gun_b": 1}, {"gun_b": 0}), {"start": None}], str.upper, {"old_ship": "ship"})
+        self.assertEqual(got, {"gun_a": ["2030-01-09", 45, ""], "ship": ["2030-01-03", 5000, "S1"]})     # two shops that day: none is named
+
+
 @unittest.skipUnless(L.NODE, "needs node")
 class Card(unittest.TestCase):
     DATA = {"loot": ["b"], "gives": {"c": ["Wikelo"], "d": ["Contract"]}, "shops": [["Guns", "Rest", "Pyro"], ["<b>", "City", "Nyx"]], "items": {"a": [[0, 40, 10], [1, 50, 0]], "a2": [[1, 30, 0]]}, "from": "UEX", "date": "2030-01-20"}
 
     def run_js(self, body, data=None):
-        return L.page("globalThis.dayShort=s=>['Jan'][s.slice(5,7)-1]+' '+(+s.slice(8,10)); globalThis.bpHas=b=>b[0]==='K'; globalThis.dayLong=s=>dayShort(s)+', '+s.slice(0,4); WG.d=%s; WG.loot=new Set(WG.d.loot); %s" % (json.dumps(data or self.DATA), body))
+        return L.page("globalThis.currentChannel='LIVE'; globalThis.currentAccount='Pilot'; globalThis.dayShort=s=>['Jan'][s.slice(5,7)-1]+' '+(+s.slice(8,10)); globalThis.bpHas=b=>b[0]==='K'; globalThis.dayLong=s=>dayShort(s)+', '+s.slice(0,4); WG.who=currentChannel+'|'+currentAccount; WG.d=%s; WG.loot=new Set(WG.d.loot); %s" % (json.dumps(data or self.DATA), body))
 
     def test_four_cases(self):
         a, b, c, d, n, own = self.run_js("const bp=[['K','Gun Print','E']]; return [wgHtml('a',[],''),wgHtml('b',[],''),wgHtml('c',[],''),wgHtml('e',bp,''),wgHtml('x',[],''),wgHtml('x',[],'',1)];")
@@ -102,6 +109,12 @@ class Card(unittest.TestCase):
         self.assertIn("Not Known", n)
         self.assertEqual(own, "")                       # a part of one ship nothing is found for
         self.assertNotIn("Only", a + b + c + d + n)
+
+    def test_you_paid(self):
+        a, b = self.run_js("WG.paid={x:['2030-01-05',77,''],a:['2030-01-06',41,'Guns']}; return [wgHtml('x',[],''),wgHtml('a',[],'')];")
+        self.assertRegex(a, r"You Paid.*<b>77</b> aUEC.*Jan 5, 2030")
+        self.assertNotIn("Not Known", a)
+        self.assertRegex(b, r"<b>40</b>.*You Paid.*Guns.*<b>41</b>")
 
     def test_lowest_price_of_a_row(self):
         self.assertEqual(self.run_js("return [shopLow({c:'a',sk:[['a2','x']]}),shopLow({c:'b',sk:[]}),shopHas({c:'a'}),shopHas({c:'b'}),(WG.d=null,shopLow({c:'a'}))];"), [30, None, True, False, None])

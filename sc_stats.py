@@ -4791,6 +4791,12 @@ def _bp_catalog_payload():
             "nospec": [r[0] for r in rows if not sc_csr_items.SPECS.of(r[2])]}
 
 
+def _paid_shop(name):
+    """Brand and place of a shop where both are certain, "" for the many whose code says little."""
+    low = (name or "").lower()
+    return _pretty_shop(name).replace(" \u00b7 ", ", ") if any(k in low for k, _ in _SHOP_BRANDS) else ""
+
+
 def _pretty_shop(name, cats=None):
     low = (name or "").lower()
     brand = next((v for k, v in _SHOP_BRANDS if k in low), None)
@@ -11562,6 +11568,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(*sc_show.answer(self.path, sc_is_running, show_on))
             elif p == "/api/shops":
                 self._send(*sc_csr_shops.answer(self.headers.get("If-None-Match")))
+            elif p == "/api/paid":
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                who = _owned_account(q)
+                self._send(200, json.dumps(sc_csr_shops.paid(who[3], _paid_shop, sc_csr_items.SPECS.d.get("also", {})) if who else {}))
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match"), "ptu" if "v=ptu" in self.path else ""))
             elif p == "/api/site":

@@ -40,6 +40,19 @@ def answer(etag=None):
     return 200, _GZ["gz"], "application/json; charset=utf-8", dict(head, **{"Content-Encoding": "gzip"})
 
 
+def paid(sessions, name=str, also=()):
+    """{class: [day, aUEC apiece, shop or ""]} of the last purchase, out of what CSR keeps of every session. The shop only where the session
+    bought in a single one, a session doesn't say which item came from where. also: {the game's class: CSR's}."""
+    out, also = {}, dict(also)
+    for s in sorted((s for s in sessions if s.get("start") and s.get("item_qty")), key=lambda s: s["start"]):
+        shop = name(next(iter(s["shops"]))) if len(s.get("shops") or ()) == 1 else ""
+        for item, n in s["item_qty"].items():
+            spent, c = (s.get("item_spend") or {}).get(item) or 0, item.lower()
+            if n > 0 and spent > 0:
+                out[also.get(c, c)] = [s["start"].date().isoformat(), round(spent / n), shop]
+    return out
+
+
 SHOPS_CSS = r"""
 .wg .s-bd{max-height:19rem;overflow:auto;scrollbar-width:thin}.it-r.wg-r{grid-template-columns:minmax(0,1fr) auto;cursor:default;min-height:2.1rem}.it-r.wg-r:hover{background:none}button.it-r.wg-r{cursor:pointer}button.it-r.wg-r:hover{background:var(--hover-tint)}
 .wg-r .v b{color:var(--tx);font-weight:var(--w-text)}.wg-f{display:block;padding-top:.4rem;border-top:1px solid var(--l2);color:var(--dm);font-size:.84rem}
@@ -47,7 +60,9 @@ SHOPS_CSS = r"""
 
 SHOPS_JS = r"""
 // ==== where to get it ====
-const WG={d:null,p:null,loot:null};
+const WG={d:null,p:null,loot:null,paid:{},who:''};
+// your own last purchases, for the account on the page
+async function wgPaid(){ const k=currentChannel+'|'+currentAccount; if(WG.who===k) return; const d=await fetch('/api/paid?channel='+encodeURIComponent(currentChannel)+'&account='+encodeURIComponent(currentAccount)).then(r=>r.ok?r.json():{}).catch(()=>({})); WG.who=k; WG.paid=d; }
 const wgLoad=()=>WG.p=WG.p||fetch('/api/shops').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ WG.d=d; WG.loot=new Set(d.loot); return d; }).catch(()=>{ WG.p=null; return null; });
 const wgOf=c=>((WG.d||{}).items||{})[c]||[];
 // the lowest price of a row with all its looks, null when none is for sale
@@ -60,14 +75,14 @@ const wgDay=(date,old)=>{ const t=new Date(date+'T12:00:00'); t.setDate(t.getDat
 // [kind, name, small text, value] of one look: shops, blueprint, contracts, the edition's source, loot
 function wgRows(c,bps=[],from=''){
   const d=WG.d; if(!d) return null; const G=(d.gives[c]||[]).concat(from&&!(d.gives[c]||[]).includes(from)?[from]:[]);
-  return wgOf(c).map(([n,p,old])=>['shop',d.shops[n][0],`${d.shops[n][1]}, ${d.shops[n][2]}`,p,old]).concat(bps.filter(b=>(b[2]||'').toLowerCase()===c).map(b=>['bp','Blueprint',b[1],bpHas(b)?'Owned':'Missing',b[0]]),
+  return wgOf(c).map(([n,p,old])=>['shop',d.shops[n][0],`${d.shops[n][1]}, ${d.shops[n][2]}`,p,old]).concat(WG.paid[c]?[['paid','You Paid',WG.paid[c][2],WG.paid[c][1],WG.paid[c][0]]]:[]).concat(bps.filter(b=>(b[2]||'').toLowerCase()===c).map(b=>['bp','Blueprint',b[1],bpHas(b)?'Owned':'Missing',b[0]]),
     G.map(w=>['give',w==='Contract'?'Contract':w,w==='Contract'||w==='Wikelo'?'Reward':'','']),WG.loot.has(c)?[['loot','Loot','','Possible']]:[]);
 }
 function wgHtml(c,bps,from,own){
   const R=wgRows(c,bps,from), d=WG.d; if(!R) return ''; if(!R.length&&own) return '';
-  const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
+  const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
   return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',R.map(row).join('')+(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}</small>`:'')||'<div class="s-empty">Not Known</div>','','wg');
 }
 // the card's place on the page. It fills when the data is there
-const wgCard=(c,bps,from,own)=>{ if(!WG.d) wgLoad().then(d=>{ const e=d&&document.querySelector(`[data-wg="${CSS.escape(c)}"]`); if(e) e.outerHTML=wgHtml(c,bps,from,own); }); return WG.d?wgHtml(c,bps,from,own):`<div data-wg="${attrEsc(c)}" hidden></div>`; };
+const wgCard=(c,bps,from,own)=>{ const ok=WG.d&&WG.who===currentChannel+'|'+currentAccount; if(!ok) Promise.all([wgLoad(),wgPaid()]).then(([d])=>{ const e=d&&document.querySelector(`[data-wg="${CSS.escape(c)}"]`); if(e) e.outerHTML=wgHtml(c,bps,from,own); }); return ok?wgHtml(c,bps,from,own):`<div data-wg="${attrEsc(c)}" hidden></div>`; };
 """
