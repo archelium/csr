@@ -18,6 +18,16 @@ OTHER = sc_specs.Specs(lambda: os.path.join(os.path.dirname(os.path.abspath(__fi
 _LOCK, _GZ = threading.Lock(), {}
 
 
+def concepts(path=None, ships=()):
+    """{"fetched", "ships"} of sc_concepts.json: announced, not in the game (tools/build_concepts.py). Without the ones in ships."""
+    try:
+        with open(path or os.path.join(os.path.dirname(os.path.abspath(__file__)), "sc_concepts.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        return {"fetched": str(d["fetched"]), "ships": {k: v for k, v in d["ships"].items() if k not in ships and v["name"]}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {"fetched": "", "ships": {}}
+
+
 def payload(ships, SPECS=SPECS, other=""):
     """ships: {class: [name, maker]}. Editions of a ship with the same name and numbers share a row."""
     d, seen, out = SPECS.d, {}, {}
@@ -30,7 +40,7 @@ def payload(ships, SPECS=SPECS, other=""):
     brings = d.get("brings", {})
     mods = {c for s in out.values() for m in s[2].get("mods", ()) for c in [m[1], *m[2]]}
     named = {c: d["of"][c] for c in dict.fromkeys([p[1] for s in out.values() for p in s[2]["load"]] + sorted(mods | {b[1] for c in mods for b in brings.get(c, ())})) if c in d["of"]}
-    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "other": other}
+    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "soon": concepts(ships=d["ships"]), "other": other}
 
 
 def answer(ships, etag=None, which=""):
@@ -69,7 +79,7 @@ ITEMS_CSS = r"""
 ITEMS_MODEL_JS = r"""
 const IT_DMG={p:'Physical',e:'Energy',d:'Distortion',t:'Thermal',b:'Biochemical',s:'Stun'}, itSum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
 // the kinds of the list: [key, title, group]
-const IT_KINDS=[['ship','Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['util','Mining & Utility','Vehicles'],['missile','Missiles & Bombs','Vehicles'],['rack','Missile Racks','Vehicles'],['shield','Shields','Components'],['power','Power Plants','Components'],['cooler','Coolers','Components'],['quantum','Quantum Drives','Components'],['radar','Radars','Components'],['life','Life Support','Components'],['module','Ship Modules','Components'],
+const IT_KINDS=[['ship','Ships','Vehicles'],['soon','Unreleased Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['util','Mining & Utility','Vehicles'],['missile','Missiles & Bombs','Vehicles'],['rack','Missile Racks','Vehicles'],['shield','Shields','Components'],['power','Power Plants','Components'],['cooler','Coolers','Components'],['quantum','Quantum Drives','Components'],['radar','Radars','Components'],['life','Life Support','Components'],['module','Ship Modules','Components'],
   ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
 const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
 // the armor of one set: pieces with the same name apart from the word for the piece. {name: {slot: class}}
@@ -85,6 +95,7 @@ const itN=(v,d=0)=>v==null?'':(+v).toLocaleString('en-US',{maximumFractionDigits
 // the columns of a kind: [title, value of (specs, ship), text]. The first one is what a kind is compared by
 const IT_COLS={
   ship:[['SCM, m/s',s=>s.scm],['Boost, m/s',s=>s.boost],['Top Speed, m/s',s=>s.max],['Pitch, \u00b0/s',s=>(s.turn||[])[0]],['Roll, \u00b0/s',s=>(s.turn||[])[2]],['Armor, HP',s=>s.armor],['Mass, t',s=>s.kg&&s.kg/1000]],
+  soon:[['Length, m',x=>(x.dim||[])[0]],['Crew',x=>(x.crew||[]).slice(-1)[0]],['Cargo, SCU',x=>x.scu]],
   gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>((x.modes||[])[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
   missile:[['Damage',x=>itSum(x.boom)],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
   shield:[['Shield, HP',x=>x.shield],['Recharge, HP/s',x=>x.regen],['Back After Break, s',x=>x.down],['Power, Segments',x=>x.use],['EM',x=>x.em]],
@@ -121,6 +132,8 @@ function itFacts(x){
   const own=!['module','armor','weapon','attachment','magazine'].includes(x.k); add('Body',[['Size',own&&x.s!=null?'S'+x.s:''],['Health',x.hp&&itN(x.hp),'HP'],[own?'Mass':'Weight',x.kg&&itNum(x.kg),'kg']]);
   return A;
 }
+// what is announced about a ship that isn't in the game
+function itSoonFacts(x){ const d=x.dim||[], c=x.crew||[]; return [['Status',x.state],['Role',x.role],['Size',x.size],['Length',itN(d[0]),'m'],['Width',itN(d[1]),'m'],['Height',itN(d[2]),'m'],['Crew',c.length?c.map(n=>itN(n)).join(' to '):''],['Cargo',itN(x.scu),'SCU']].filter(r=>r[1]); }
 // a ship's page: its own numbers and the plain sums over its stock parts
 function itShipFacts(s,specOf){
   const L=s.load.map(p=>specOf(p[1])).filter(Boolean), sum=k=>L.reduce((a,x)=>a+(x[k]||0),0), A=[], add=(t,R)=>{ R=R.filter(r=>r[1]!==''&&r[1]!=null); if(R.length) A.push([t,R]); }, G=L.filter(x=>x.k==='gun'&&itFires(x)), open=G.filter(x=>itDps(x)==null).length, dps=G.reduce((a,x)=>a+(itDps(x)||0),0);
@@ -138,7 +151,7 @@ function itStock(s,specOf){ const M=new Map(), ord=['gun','missile','rack','shie
 // ships with an open slot for something of this kind and size: [[ship class, slots]]
 function itFits(ships,x,specOf,cls){ const R=[]; if(x.k==='module'){ for(const c in ships){ const n=(ships[c][2].mods||[]).filter(m=>m[2].includes(cls)).length; if(n) R.push([c,n]); } return R; } if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
 function itSort(rows,col,up){ const v=r=>col?col[1](r.x):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
-if(typeof module!=='undefined') module.exports={itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,IT_KINDS};
+if(typeof module!=='undefined') module.exports={itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,IT_KINDS};
 """
 
 ITEMS_JS = r"""
@@ -148,11 +161,12 @@ const itRead=d=>{ const by=d.by={}, of=d.of; d.list=[];
     for(const [c,n,m,cl,g,i,sk] of d.rows){ const r={c,n,m:(d.makers[m]||'').replace(/^Unknown$/i,''),cl,g,x:d.specs[i],sk,k:itKind(d.specs[i])}; d.list.push(r); by[c]=r; sk.forEach(s=>{ by[s[0]]=r; }); if(r.x.own) d.list.pop(); }
     for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};
     for(const c in d.ships){ const [n,m,x]=d.ships[c], r={c,n,m,cl:'',g:'',x,sk:[],k:'ship'}; d.list.push(r); by[c]=r; }
+    for(const c in (d.soon||{}).ships||{}) if(!by[c]){ const x=d.soon.ships[c], r={c,n:x.name,m:x.maker||'',cl:'',g:'',x,sk:[],k:'soon'}; d.list.push(r); by[c]=r; }
     d.spec=c=>of[c]?d.specs[of[c][0]]:by[c]&&by[c].x; return d; };
 const itLoad=()=>IT.wait=IT.wait||fetch('/api/specs').then(r=>r.ok?r.json():Promise.reject()).then(d=>IT.d=itRead(d)).catch(()=>{ IT.wait=null; IT.err='Specs could not be loaded.'; });
 const itCls=c=>{ c=String(c||'').toLowerCase(); const d=IT.d; c=d.also[c]||c; if(d.by[c]) return c; for(let q=c;q.includes('_');){ q=q.slice(0,q.lastIndexOf('_')); if(d.ships[q]) return q; } return null; };
 const itOpen=(c,back)=>{ IT.sel=String(c||'').toLowerCase()||null; IT.back=back===undefined?(section==='items'?IT.back:section):back; gotoSec('items'); };
-const itPic=(r,o={})=>r.k==='ship'?picHtml('ship',r.c,{sil:'ship',...o}):picHtml('item',r.c,{sil:IT_SIL[r.k]||'item',...o});
+const itPic=(r,o={})=>r.k==='soon'?picHtml('concept',r.c,{sil:'ship',...o}):r.k==='ship'?picHtml('ship',r.c,{sil:'ship',...o}):picHtml('item',r.c,{sil:IT_SIL[r.k]||'item',...o});
 const IT_SIL={gun:'shipgun',util:'mining',missile:'shipgun',rack:'shipgun',shield:'shield',power:'power',cooler:'cooler',quantum:'drive',weapon:'rifle',tool:'item',attachment:'optic',magazine:'mag',helmet:'helmet',core:'core',arms:'arms',legs:'legs',undersuit:'suit',backpack:'backpack'};
 const itSlot=r=>`<span class="s-slot">${itPic(r)}</span>`, itBp=r=>{ const C=new Set([r.c,...r.sk.map(s=>s[0])]); return bpAll().filter(b=>C.has((b[2]||'').toLowerCase())); };
 const itSub=r=>[r.m,r.x.s!=null&&!['ship','module','weapon','tool','attachment','magazine'].includes(r.k)&&r.x.k!=='armor'?'Size '+r.x.s:'',r.cl,r.g?'Grade '+r.g:'',r.x.own?'Made for One Ship':''].filter(Boolean).join(', ');
@@ -173,17 +187,21 @@ function itTable(){
   const S=[...new Set(R.map(r=>r.x.s))].filter(s=>s!=null).sort((a,b)=>a-b), sized=!mixed&&['gun','util','missile','rack','shield','power','cooler','quantum','radar'].includes(kind)&&S.length>1; if(!sized||!S.includes(IT.size)) IT.size='';
   $('#itSize').innerHTML=sized?`<div class="s-seg s" role="group" aria-label="Size"><button type="button" data-its="" class="${IT.size===''?'on':''}">All Sizes</button>${S.map(s=>`<button type="button" data-its="${s}" class="${IT.size===s?'on':''}">S${s}</button>`).join('')}</div>`:'';
   if(IT.size!=='') R=R.filter(r=>r.x.s===IT.size);
-  const C=mixed||!kind?[]:itCols(kind), w=IT.sort==null?(kind==='ship'||mixed||sized&&IT.size===''?-1:0):IT.sort      // guns of all sizes are not ranked against each other
+  const C=mixed||!kind?[]:itCols(kind), w=IT.sort==null?(kind==='ship'||kind==='soon'||mixed||sized&&IT.size===''?-1:0):IT.sort      // guns of all sizes are not ranked against each other
   , up=IT.sort==null?w<0||itLow(kind,(C[w]||[])[0]):IT.up; R=itSort(R,w<0?null:C[w],up);
-  const arrow=i=>i===w?` aria-sort="${up?'ascending':'descending'}"`:'', word=IT_KINDS.reduce((o,k)=>(o[k[0]]=k[1],o),{}), sizes=!mixed&&sized&&IT.size==='', cls=!mixed&&R.some(r=>r.g);
-  box.innerHTML=!R.length?'<div class="s-empty">Nothing Found</div>':`<table class="it-t"><thead><tr><th></th><th class="${w<0?'on':''}"${arrow(-1)}><button type="button" data-itc="-1">Name</button></th>${mixed?'<th><button type="button" disabled>Kind</button></th>':''}${sizes?'<th><button type="button" disabled>Size</button></th>':''}<th><button type="button" disabled>Maker</button></th>${cls?'<th><button type="button" disabled>Class</button></th>':''}${C.map((c,i)=>`<th class="r ${i===w?'on':''}"${arrow(i)}><button type="button" data-itc="${i}">${c[0]}</button></th>`).join('')}</tr></thead><tbody>`+
-    R.slice(0,400).map(r=>`<tr data-item="${attrEsc(r.c)}" tabindex="0"><td class="p">${itSlot(r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${mixed?`<td><small>${word[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}<td><small>${esc(r.m)}</small></td>${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`).join('')+'</tbody></table>'; box.scrollTop=0;
+  const arrow=i=>i===w?` aria-sort="${up?'ascending':'descending'}"`:'', word=IT_KINDS.reduce((o,k)=>(o[k[0]]=k[1],o),{}), sizes=!mixed&&sized&&IT.size==='', cls=!mixed&&R.some(r=>r.g), soon=!mixed&&kind==='soon';
+  box.innerHTML=!R.length?'<div class="s-empty">Nothing Found</div>':`<table class="it-t"><thead><tr><th></th><th class="${w<0?'on':''}"${arrow(-1)}><button type="button" data-itc="-1">Name</button></th>${mixed?'<th><button type="button" disabled>Kind</button></th>':''}${sizes?'<th><button type="button" disabled>Size</button></th>':''}<th><button type="button" disabled>Maker</button></th>${cls?'<th><button type="button" disabled>Class</button></th>':''}${soon?'<th><button type="button" disabled>Role</button></th><th><button type="button" disabled>Status</button></th>':''}${C.map((c,i)=>`<th class="r ${i===w?'on':''}"${arrow(i)}><button type="button" data-itc="${i}">${c[0]}</button></th>`).join('')}</tr></thead><tbody>`+
+    R.slice(0,400).map(r=>`<tr data-item="${attrEsc(r.c)}" tabindex="0"><td class="p">${itSlot(r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${mixed?`<td><small>${word[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}<td><small>${esc(r.m)}</small></td>${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${soon?`<td><small>${esc(r.x.role||'')}</small></td><td><small>${esc(r.x.state)}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`).join('')+'</tbody></table>'; box.scrollTop=0;
 }
 const itBox=(t,L)=>secBox(t,'',`<div class="it-f">${L.map(([k,v,u])=>`<span>${k}</span><b>${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`);
 // what can be put on a weapon: {own, list: [[slot, name, [[class, name]]]]}, null when nothing can
 function itFit(D,x,cls){ const L=[['o','Optic'],['b','Barrel'],['u','Underbarrel']].filter(([k])=>(x.fit||{})[k]).map(([k,n])=>{ const [lo,hi,ammo]=x.fit[k], own=((D.with||{})[cls]||{})[k]; return [k,n,D.list.filter(r=>r.x.k==='attachment'&&(r.c===own||r.x.at===k&&!r.x.own&&lo<=r.x.s&&r.x.s<=hi&&(!ammo||(r.x.ammo||'').includes(ammo)))).flatMap(r=>[[r.c,r.n],...r.sk]).sort((a,b)=>a[1].localeCompare(b[1]))]; }).filter(q=>q[2].length); return L.length?{own:(D.with||{})[cls]||{},list:L}:null; }
 const itRow=(r,sub,v,bar,on)=>`<button type="button" class="it-r ${on?'s-sel':''}" data-item="${attrEsc(r.c)}" ${on?'aria-current="true"':''}>${itSlot(r)}<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(r.n)}</span>${sub?`<small>${sub}</small>`:''}${bar||''}</span><span class="v">${v||''}</span></button>`;
+// a ship that is only announced: what RSI says, no combat numbers and no loadout
+function itSoon(r){ const D=IT.d, x=r.x, L=(x.loaner||[]).map(c=>D.by[c]).filter(Boolean), url=/^https:\/\/robertsspaceindustries\.com\//.test(x.url||'')?x.url:'', back=IT.back&&IT.back!=='items'&&SECTIONS[IT.back]?[IT.back,SECTIONS[IT.back].title]:['items','Catalog'];
+  $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0"><a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a><h1 class="s-cutoff">${esc(r.n)}<small>${esc([r.m,x.state].filter(Boolean).join(', '))}</small></h1></div><div class="rt">${url?`<a class="s-btn" href="${attrEsc(url)}" target="_blank" rel="noopener">RSI Page</a>`:''}<a class="s-btn" href="${wikiURL(r.n)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${secBox('Announced',`RSI, ${esc(D.soon.fetched)}`,`<div class="it-f">${itSoonFacts(x).map(([k,v,u])=>`<span>${k}</span><b>${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`)}</div><div><div class="it-pic">${itPic(r,{now:1,s:1600})}</div></div><div>${L.length?secBox('Loaner',fmt(L.length),L.map(q=>itRow(q,esc(q.m),itFlown(q.c)?'Flown':'')).join('')):''}</div></div></div>`; }
 function itPage(r,cls){
+  if(r.k==='soon'){ itSoon(r); return; }
   const D=IT.d, x=r.x, ship=r.k==='ship', back=IT.back&&IT.back!=='items'&&SECTIONS[IT.back]?[IT.back,SECTIONS[IT.back].title]:['items','Catalog'], F=ship?itShipFacts(x,D.spec):itFacts(x), one=r.sk.find(s=>s[0]===cls), name=one?one[1]:r.n;
   let right='';
   if(ship){
