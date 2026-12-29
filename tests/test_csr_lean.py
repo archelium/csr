@@ -11,6 +11,7 @@ import sc_csr_lean  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_steel  # noqa: E402
 import sc_font  # noqa: E402
+import sc_csr_about
 import sc_stats  # noqa: E402
 
 CSS = re.sub(r"/\*.*?\*/", "", sc_csr_lean.LEAN_CSS, flags=re.S)
@@ -81,7 +82,7 @@ class Typeface(unittest.TestCase):
         for name in ("DISCLAIMER.md",):
             with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
                 self.assertIn("Hanken Grotesk", fh.read())
-        self.assertIn("Hanken Grotesk", sc_stats.HTML_TEMPLATE)
+        self.assertIn("Hanken Grotesk", sc_csr_about.ABOUT_HTML)
 
     def test_packed_into_the_exe(self):
         with open(os.path.join(ROOT, "csr.spec"), encoding="utf-8") as fh:

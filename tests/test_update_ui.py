@@ -10,6 +10,7 @@ from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+import sc_csr_about
 import sc_stats  # noqa: E402
 import sc_update  # noqa: E402
 import sc_update_ui as UI  # noqa: E402
@@ -41,7 +42,7 @@ class PageTests(unittest.TestCase):
 
 class SettingsTests(unittest.TestCase):
     """The Settings window: every section has its tab, every control is still there."""
-    PAGE = sc_stats.HTML_TEMPLATE
+    PAGE = sc_stats.HTML_TEMPLATE.replace("<!--__ABOUT__-->", sc_csr_about.html("2.0.0"))
     WINDOW = PAGE[PAGE.index('<div class="modal-back" id="dataModal">'):PAGE.index('<div class="kpop" id="kModal"')]
 
     def section(self, name):
@@ -49,7 +50,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_a_section_for_every_tab(self):
         tabs = re.findall(r'data-set="(\w+)"', self.WINDOW)
-        self.assertEqual(tabs, ["updates", "transfer", "online", "downloads", "telemetry", "kestrel"])
+        self.assertEqual(tabs, ["updates", "transfer", "online", "downloads", "telemetry", "kestrel", "about"])
         self.assertEqual(re.findall(r'<section class="set-p" id="set-(\w+)"', self.WINDOW), tabs)
 
     def test_controls_are_in_their_section(self):

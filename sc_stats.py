@@ -76,6 +76,7 @@ import sc_csr_weather
 import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
+import sc_csr_about
 import sc_csr_tour
 import sc_csr_downloads
 import sc_font
@@ -8507,10 +8508,10 @@ def render_html(data):
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
-            .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
+            .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -8804,16 +8805,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .dcard .mbtn{width:100%;padding:10px 12px;font-size:12.5px;box-sizing:border-box;margin-top:auto}
   @media(max-width:520px){.datarow{flex-direction:column}}
   @media(max-width:820px){.datarow.three{flex-wrap:wrap}.datarow.three .dcard{flex:1 1 45%}}
-  /* about / legal modal */
-  .modal.about{max-width:560px;text-align:left;max-height:86vh;overflow:auto;padding:26px 28px 22px}
-  .about-head{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:6px}
-  .about-name{font-family:var(--font-display);font-weight:var(--w-strong);font-size:17px;letter-spacing:.5px}
-  .about-ver{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.04em;margin-top:3px}
-  .about-body p{color:var(--muted);font-size:12.8px;line-height:1.65;margin:9px 0}
-  .about-body b{color:var(--txt);font-weight:var(--w-strong)}
-  .ab-sec{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;
-    color:var(--cyan);margin:18px 0 2px}
-  .ab-warranty{font-size:11.5px;color:var(--dim);border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
   .foot-link{font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;cursor:pointer;color:var(--muted);
     background:transparent;border:1px solid var(--line);border-radius:7px;padding:6px 10px;transition:.13s;width:100%}
   .foot-link:hover{color:var(--cyan);border-color:var(--hover-line)}
@@ -8907,7 +8898,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 /* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
 .modal,.kpop,.upanel{--sb-inset:12px}
 @media(any-pointer:fine){
-  .modal.about{scrollbar-gutter:stable;padding-right:16px}
 }
 .mx{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:24px;line-height:1;
   cursor:pointer;padding:4px 8px;border-radius:8px}
@@ -8976,7 +8966,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .set-l{padding:16px 10px 8px;border-right:0;border-bottom:1px solid var(--glass-line)}
   .set-l .mh{margin:0 0 10px;padding:0 8px}
   .set-n{display:none}
-  .set-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+  .set-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
   .set-tabs button{flex-direction:column;justify-content:center;gap:5px;height:54px;padding:0;font-size:11.5px;white-space:nowrap}
   .set-r{padding:16px 18px 18px}
   .set-p>h3{display:none}
@@ -9137,6 +9127,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <button type="button" role="tab" id="setTab-downloads" data-set="downloads" data-ic="export" aria-controls="set-downloads">Downloads</button>
       <button type="button" role="tab" id="setTab-telemetry" data-set="telemetry" data-ic="pulse" aria-controls="set-telemetry">Telemetry</button>
       <button type="button" role="tab" id="setTab-kestrel" data-set="kestrel" data-ic="tablet" aria-controls="set-kestrel">Kestrel</button>
+      <button type="button" role="tab" id="setTab-about" data-set="about" data-ic="info" aria-controls="set-about">About</button>
     </div>
     <p class="set-n"><span id="dmCount">—</span> in the archive. Sessions stay here after Star Citizen deletes old logs.</p>
   </div>
@@ -9272,6 +9263,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmerr" id="kesErr"></div>
     </div>
   </section>
+  <!--__ABOUT__-->
   </div>
   <button class="mx" id="dmX" type="button" title="Close" aria-label="Close">×</button>
   </div>
@@ -9287,45 +9279,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="kacts">
     <button class="mbtn ghost kbtn" id="kSettings" type="button"><i data-ic="tools"></i>Kestrel Settings</button>
     <a class="mbtn ghost kbtn" id="kPc" href="/live" target="_blank" rel="noopener"><i data-ic="display"></i>Open on this PC</a></div>
-</div>
-
-<div class="modal-back" id="aboutModal">
-  <div class="modal about">
-    <div class="about-head"><!--__LOGO__-->
-      <div><div class="about-name">CSR, Citizen Service Record</div>
-        <div class="about-ver">Version __CSR_VERSION__</div></div>
-    </div>
-    <div class="about-body">
-      <p>Made by <b>archelium</b>, <a class="lk" href="https://archelium.com" target="_blank" rel="noopener">archelium.com</a><br>
-         Contact <a class="lk" href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></p>
-
-      <div class="ab-sec">Disclaimer</div>
-      <p>CSR is an <b>unofficial, fan-made tool</b>. It is <b>not affiliated with, endorsed, sponsored, or approved by
-         Cloud Imperium Games (CIG) or Roberts Space Industries (RSI)</b>. “Star Citizen”, “Squadron 42”, and related
-         names, logos and imagery are trademarks of Cloud Imperium Rights LLC. All ship names, artwork and game data
-         belong to their respective owners and are shown here for informational, non-commercial use.</p>
-
-      <div class="ab-sec">Privacy</div>
-      <p>CSR runs <b>on your computer</b>. It reads your Star Citizen logs and your public RSI profile.
-         <b>No analytics, no tracking</b>. Your profile, pictures, 3D models and new versions are downloaded.
-         None of your data is sent anywhere, with one exception you turn on yourself: a squad shares your position and
-         status with its members, encrypted.</p>
-
-      <div class="ab-sec">Data Sources</div>
-      <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files and the Star
-         Citizen Wiki. Profile and orgs: your public RSI pages.<br>
-         Typeface: Hanken Grotesk, &copy; 2021 The Hanken Grotesk Project Authors,
-         <a class="lk" href="https://openfontlicense.org" target="_blank" rel="noopener">SIL Open Font License 1.1</a>.</p>
-
-      <div class="ab-sec">Bugs and Feedback</div>
-      <p>The button below opens your email app with a short template. Nothing is sent by itself.</p>
-
-      <p class="ab-warranty">Provided “as is”, without warranty of any kind. Some figures are read from log text and
-         may be approximate.</p>
-    </div>
-    <div class="mactions"><button class="mbtn ghost" id="bugBtn">Report a Bug</button>
-      <button class="mbtn go" id="aboutClose">Close</button></div>
-  </div>
 </div>
 
 <script>
@@ -10329,14 +10282,15 @@ function setShow(name){
   setLast=name;
   setTabs.forEach(b=>{ const on=b.dataset.set===name; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1;
     $('#set-'+b.dataset.set).hidden=!on; });
-  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad();
+  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true);
 }
 function setOpen(name){
-  if(!SERVED){ modal('offlineModal',true); return; }
+  if(!SERVED&&name!=='about'){ modal('offlineModal',true); return; }
+  setTabs.forEach(b=>{ b.style.display=SERVED||b.dataset.set==='about'?'':'none'; });      // a page opened as a file has only About
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
   $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
-  modal('dataModal',true); tlmOpen(true); $('#setTab-'+setLast).focus({preventScroll:true});
+  modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true); $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
   modal('dataModal',false); tlmOpen(false);
@@ -10595,8 +10549,7 @@ $('#dmLogsBtn').onclick=()=>{
 
 // about / legal modal
 const CSR_VER='__CSR_VERSION__', CSR_MAIL='__CSR_CONTACT__';
-$('#aboutBtn').onclick=()=>{ openScope(false); modal('aboutModal',true); };
-$('#aboutClose').onclick=()=>modal('aboutModal',false);
+$('#aboutBtn').onclick=()=>{ openScope(false); setOpen('about'); };
 $('#bugBtn').onclick=()=>{
   const body='What happened:\n\n\nWhat I expected:\n\n\nSteps to reproduce:\n\n\n'+
     '— — —\nCSR v'+CSR_VER+'\nData generated: '+DATA.generated+'\nBrowser: '+navigator.userAgent;

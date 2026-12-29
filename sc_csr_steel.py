@@ -200,7 +200,6 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .dcard,.tlmcard,.onlinebar,.uset{background:var(--raise);border:0;box-shadow:inset 0 1px 0 var(--hi),0 0 0 1px var(--cut);border-radius:.42rem}
 .dct .csr-ic,.foot-link .csr-ic{color:var(--lb)}
 .set-l{background:var(--hd);border-right:1px solid var(--cut)}.set-tabs button{border-radius:.3rem;font-family:inherit}.set-tabs button[aria-selected="true"]{background:var(--go);color:var(--on);box-shadow:var(--gos)}
-.about-head>svg{width:2.4rem;height:2.9rem;flex:none}.ab-sec{text-transform:none;letter-spacing:0;font-size:.98rem;color:var(--tx);font-weight:var(--w-strong)}.about-name{font-weight:var(--w-title)}
 .mbtn .csr-ic{display:inline-block;width:1.1rem;height:1.1rem;vertical-align:-.2rem;margin-right:.4rem}
 .modal input[type=text],.modal select{background:var(--wellbg);border:0;box-shadow:var(--well);color:var(--tx);border-radius:.3rem}.modal select option{background:var(--panel);color:var(--tx)}
 .modal input[type=checkbox]{accent-color:var(--accent)}
