@@ -169,7 +169,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Horizon:** Fixed the scale stopping at 60° in steep climbs and dives. It now goes to 90°.
 - **Missile Warning:** Fixed the warning going on during a quantum jump.
-- **Last Death:** Fixed your last death missing in Kestrel's lists at a site or with other spots nearby. It stands on top for two hours.
+- **Last Death:** Fixed your last death missing in Kestrel's lists at a site or with other spots nearby. It stands on top for two hours, on a phone on the map card.
 - **Kestrel's Map:** Fixed the map changing to SITE while you fly over places. It opens on foot, or when you fly slowly near a site.
 - **Squad Uplink:** A squad invite pasted into Settings now says where it belongs.
 - **Squad:** Cut names and overlapping text in the row of a member who is down.
