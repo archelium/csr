@@ -10,49 +10,64 @@ running this. Re-run it only to change the mark:
     pip install pillow
     python tools/make_icon.py           # writes csr.ico + csr_icon.png at the repo root
 
-Mirrors the SVG mark (viewBox 0 0 90 110): a cyan upper chevron, a light lower
-chevron, and a cyan drop stroke. At 16 px the lower chevron + stroke are dropped
-for legibility.
+Mirrors the SVG mark in sc_csr_steel.py (viewBox 0 0 90 110): a copper chevron over a
+steel one, each lit on the left and shaded on the right, and a copper drop. Below
+32 px the drop is left out and the chevrons fill the square.
 """
 import os
 
 from PIL import Image, ImageDraw
 
-CYAN = (91, 209, 230, 255)      # #5bd1e6
-LIGHT = (231, 237, 242, 217)    # #e7edf2 @ ~0.85
+COPPER_L = ("#f6b78d", "#d57a42")
+COPPER_R = ("#cf7038", "#8c421d")
+STEEL_L = ("#d3dbe2", "#97a3ae")
+STEEL_R = ("#8f9ba6", "#586370")
 
-TOP = [(45, 4), (86, 58), (68, 58), (45, 30), (22, 58), (4, 58)]
-LOW = [(45, 44), (70, 78), (52, 78), (45, 68), (38, 78), (20, 78)]
-DROP = ((45, 90), (45, 104))
+# outline, then its colors from top to bottom
+PARTS = [
+    ([(45, 4), (45, 30), (22, 58), (4, 58)], COPPER_L),
+    ([(45, 4), (86, 58), (68, 58), (45, 30)], COPPER_R),
+    ([(45, 44), (45, 68), (38, 78), (20, 78)], STEEL_L),
+    ([(45, 44), (70, 78), (52, 78), (45, 68)], STEEL_R),
+]
+DROP = (42.6, 88.5, 47.4, 105.5)
 
-VB_W, VB_H = 90, 110
+
+def _rgb(c):
+    return tuple(int(c[i:i + 2], 16) for i in (1, 3, 5))
 
 
-def render(size, supersample=4):
-    """Render the mark centred on a transparent square canvas of `size`px."""
+def draw_mark(img, scale, ox, oy, drop=True):
+    """Draw the mark on `img`, its 90x110 box scaled by `scale` with the corner at ox, oy."""
+    def fill(shape, colors, y0, y1):
+        mask = Image.new("L", img.size)
+        shape(ImageDraw.Draw(mask))
+        a, b = _rgb(colors[0]), _rgb(colors[1])
+        strip = Image.new("RGB", (1, img.size[1]))
+        for y in range(img.size[1]):
+            t = min(1.0, max(0.0, ((y - oy) / scale - y0) / (y1 - y0)))
+            strip.putpixel((0, y), tuple(round(a[i] + (b[i] - a[i]) * t) for i in range(3)))
+        img.paste(strip.resize(img.size), (0, 0), mask)
+
+    for pts, colors in PARTS:
+        px = [(ox + x * scale, oy + y * scale) for x, y in pts]
+        ys = [y for _, y in pts]
+        fill(lambda d: d.polygon(px, fill=255), colors, min(ys), max(ys))
+    if drop:
+        x0, y0, x1, y1 = DROP
+        box = [ox + x0 * scale, oy + y0 * scale, ox + x1 * scale, oy + y1 * scale]
+        fill(lambda d: d.rounded_rectangle(box, (x1 - x0) / 2 * scale, fill=255), COPPER_R, y0, y1)
+
+
+def render(size, supersample=8):
+    """Render the mark centered on a transparent square canvas of `size` px."""
     S = size * supersample
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-
-    pad = 0.10                                  # 10% margin
-    scale = (S * (1 - 2 * pad)) / VB_H
-    off_x = (S - VB_W * scale) / 2
-    off_y = (S - VB_H * scale) / 2
-
-    def T(p):
-        return (off_x + p[0] * scale, off_y + p[1] * scale)
-
-    tiny = size <= 20
-    d.polygon([T(p) for p in TOP], fill=CYAN)
-    if not tiny:
-        d.polygon([T(p) for p in LOW], fill=LIGHT)
-        (x1, y1), (x2, y2) = T(DROP[0]), T(DROP[1])
-        w = max(1, int(3 * scale))
-        d.line([(x1, y1), (x2, y2)], fill=CYAN, width=w)
-        rr = w / 2                              # round the stroke ends
-        for (cx, cy) in ((x1, y1), (x2, y2)):
-            d.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=CYAN)
-
+    small = size < 32
+    x0, y0, x1, y1 = 4, 4, 86, (78 if small else DROP[3])
+    pad = 0 if small else 0.055
+    scale = S * (1 - 2 * pad) / max(x1 - x0, y1 - y0)
+    draw_mark(img, scale, (S - (x0 + x1) * scale) / 2, (S - (y0 + y1) * scale) / 2, drop=not small)
     return img.resize((size, size), Image.LANCZOS)
 
 

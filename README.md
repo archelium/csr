@@ -20,7 +20,7 @@ builds, so expect gaps or misparsed figures outside that range — and please
 [report them](https://github.com/archelium/csr/issues) if you hit any. Known limits and
 workarounds are in [Known Issues](KNOWN_ISSUES.md).
 
-![CSR](https://img.shields.io/badge/Star%20Citizen-Career%20Stats-5bd1e6)
+![CSR](https://img.shields.io/badge/Star%20Citizen-Career%20Stats-d57a42)
 
 ![Overview — profile, career snapshot and playtime by patch](docs/img/overview.png)
 

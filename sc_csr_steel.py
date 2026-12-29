@@ -224,14 +224,17 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
 """
 
-LOGO = ('<svg viewBox="0 0 90 110" aria-label="CSR"><g transform="translate(0 2.6)" fill="#06262d"><polygon points="45,4 86,58 68,58 45,30 22,58 4,58"/>'
-        '<polygon points="45,44 70,78 52,78 45,68 38,78 20,78" fill="#30373e"/><rect x="43.5" y="88.5" width="3" height="17" rx="1.5"/></g>'
-        '<polygon points="45,4 86,58 68,58 45,30 22,58 4,58" fill="url(#lg1)"/><polygon points="45,44 70,78 52,78 45,68 38,78 20,78" fill="url(#lg2)"/>'
-        '<rect x="43.5" y="88.5" width="3" height="17" rx="1.5" fill="url(#lg1)"/><path d="M4.8 57.4L45 4.6L85.2 57.4" fill="none" stroke="#dcf8fd" stroke-width="1.1" opacity=".8"/>'
-        '<path d="M20.8 77.4L45 44.6L69.2 77.4" fill="none" stroke="#fff"/></svg>')
+# the mark: a copper chevron over a steel one, each lit on the left and shaded on the right.
+# The same drawing as csr.ico and the preview card, which tools/make_icon.py draws. Kestrel has its own colors.
+LOGO = ('<svg viewBox="0 0 90 110" aria-label="CSR">'
+        '<polygon points="45,4 45,30 22,58 4,58" fill="url(#lgcl)"/><polygon points="45,4 86,58 68,58 45,30" fill="url(#lgcr)"/>'
+        '<polygon points="45,44 45,68 38,78 20,78" fill="url(#lgsl)"/><polygon points="45,44 70,78 52,78 45,68" fill="url(#lgsr)"/>'
+        '<rect x="42.6" y="88.5" width="4.8" height="17" rx="2.4" fill="url(#lgcr)"/></svg>')
 
-# the browser tab's icon, the same mark
-ICON = r'''<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">'''
+# the browser tab's icon: the same mark without the drop, as wide as the square
+ICON = ("""<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='2 -2 86 86'>"""
+        """<polygon points='45,4 45,30 22,58 4,58' fill='%23e5985f'/><polygon points='45,4 86,58 68,58 45,30' fill='%23ae5a2b'/>"""
+        """<polygon points='45,44 45,68 38,78 20,78' fill='%23b5bfc8'/><polygon points='45,44 70,78 52,78 45,68' fill='%23748089'/></svg>">""")
 
 DEFS = r"""<svg class="s-defs" aria-hidden="true"><defs>
 <linearGradient id="bz" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#aab5c0"/><stop offset=".3" stop-color="#4b545e"/><stop offset=".62" stop-color="#1c2126"/><stop offset="1" stop-color="#5a646f"/></linearGradient>
@@ -239,8 +242,10 @@ DEFS = r"""<svg class="s-defs" aria-hidden="true"><defs>
 <radialGradient id="ds" cx=".5" cy=".26" r=".85"><stop offset="0" stop-color="#3f4851"/><stop offset=".55" stop-color="#1e2429"/><stop offset="1" stop-color="#0c0f12"/></radialGradient>
 <radialGradient id="dsh" cx=".5" cy=".56" r=".5"><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient>
 <linearGradient id="arc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--arc1)"/><stop offset="1" style="stop-color:var(--arc2)"/></linearGradient>
-<linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a8ebf7"/><stop offset=".3" stop-color="#5bd1e6"/><stop offset="1" stop-color="#43bcd3"/></linearGradient>
-<linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9aa6b2"/></linearGradient>
+<linearGradient id="lgcl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6b78d"/><stop offset="1" stop-color="#d57a42"/></linearGradient>
+<linearGradient id="lgcr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cf7038"/><stop offset="1" stop-color="#8c421d"/></linearGradient>
+<linearGradient id="lgsl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3dbe2"/><stop offset="1" stop-color="#97a3ae"/></linearGradient>
+<linearGradient id="lgsr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8f9ba6"/><stop offset="1" stop-color="#586370"/></linearGradient>
 </defs></svg>"""
 
 FRAME_HTML = DEFS + r"""
