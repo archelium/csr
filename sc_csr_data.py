@@ -30,6 +30,20 @@ def _sizes():
         return {}
 
 
+_FITS = {}
+
+
+def fits(width, length):
+    """The name of the biggest ship that stands on a flat place of this size, by the size of its model. "" without one."""
+    if not _FITS:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sc_ships_game.json"), encoding="utf-8") as fh:
+            named = json.load(fh)["ships"]
+        for cls, (a, b, _) in _sizes().items():
+            if cls in named:
+                _FITS[named[cls]["name"]] = (max(a, b), min(a, b))
+    return max(((round(a * b), -len(n), n) for n, (a, b) in _FITS.items() if a <= max(width, length) and b <= min(width, length)), default=(0, 0, ""))[2]
+
+
 # ---- ships -------------------------------------------------------------------------------
 def patch_hours(row):
     """Hours of one ship on one patch: time aboard where the build logs it, else time in the seat."""

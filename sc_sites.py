@@ -9,11 +9,12 @@ middle, then the height over the site's zero:
   p [width, height, turned by, middle x, middle y]   t [[size, x, y, h]]   w watchtowers   l landing pads [[x, y, size]]
   k keycard doors   d other doors   a ladders   m terminals   g safes   e elevator stops   n rooms [[name, x, y, h]]
   s [[x, y, h, {who: how many}, with a keycard]]   b [[name, x, y]]   c {what: how many}   f faction
+  q {difficulty: {who: how many}} what the spawn lists hold at once, "Social" where no fighters are   d2 [seconds until the next one comes]
   x tiles and h buildings the plan is put together from [[name, x, y, h, turned by]]
 
 sc_site_plans.json.gz says where the slice pictures lie (kind "slice" of the packs): {"tiles": {name: [left, top, width, height]},
 "floors": {building: {"box": [left, top, right, bottom] in decimetres, "f": [{n name, z and hi its height, p like a tile's, f the
-floor's outline in decimetres}]}}}. Metres in the piece's own frame, y down. The picture of a floor is called building-number.
+floor's outline in decimetres}]}}, "pads": {landing pad: [width, length of its free flat part]}}. Metres in the piece's own frame, y down. The picture of a floor is called building-number.
 
 sc_inside.json.gz, written by tools/build_inside.py: the same for stations, contested zones and facilities, whose interiors the files keep
 whole. {"places": {body or system: {"x,y,z": [area]}}, "areas": {area: {name, hostile, all: where the picture of all levels lies, f: its
@@ -61,7 +62,7 @@ def load():
 
 
 def plans():
-    return _read(_LIB, PLANS, {"tiles": {}, "floors": {}})
+    return _read(_LIB, PLANS, {"tiles": {}, "floors": {}, "pads": {}})
 
 
 def insides():
@@ -263,14 +264,14 @@ def live(i):
     if i >= INNER:
         s = next((q for q in inner_spots() if q[0] == i), None)
         d = inside(s[2] or s[3], s[4]) if s else None
-        return d and {**{k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in")}, "name": s[1], "areas": [b["name"] for b in d["in"]], "first": [b["m"] for b in d["in"]]}
+        return d and {**{k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in", "q", "d2", "pads")}, "name": s[1], "areas": [b["name"] for b in d["in"]], "first": [b["m"] for b in d["in"]]}
     s = next((q for q in spots() if q[0] == i), None)
     if s is None:
         return None
     d = site(s[2], s[3])
     floors = plans()["floors"]
     d.update(name=s[1], floors={t: floors[t]["f"] for t in d["floors"]})
-    return {k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in")}
+    return {k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in", "q", "d2", "pads")}
 
 
 def site(key, xyz):
@@ -281,6 +282,7 @@ def site(key, xyz):
         return None
     f = s.get("f") or ""
     at = d["north"].get(",".join(str(round(v)) for v in xyz)) or [None]
+    s = dict(s, c={**s["c"], **{k: n for k, n in (("cover", sum("_cover_" in q[0] for q in s["x"])),) if n}})
     return dict(s, key=key, north=at[0], at=at[1:], faction=NAMES.get(f, f), hostile=f in HOSTILE,
                 guns={str(t[0]): d["guns"].get(str(t[0])) for t in s["t"]}, **_drawn(s))
 
@@ -288,5 +290,9 @@ def site(key, xyz):
 def _drawn(s):
     lib = plans()
     inside = buildings(s, lib["floors"])
-    return {"in": inside, "tiles": {q[0]: lib["tiles"][q[0]] for q in s["x"] if q[0] in lib["tiles"]},
+    pads = {}
+    for q in s["x"]:
+        if q[0] in lib["pads"]:
+            pads[tuple(lib["pads"][q[0]])] = pads.get(tuple(lib["pads"][q[0]]), 0) + 1
+    return {"in": inside, "pads": [[*map(round, p), n] for p, n in sorted(pads.items(), reverse=True)], "tiles": {q[0]: lib["tiles"][q[0]] for q in s["x"] if q[0] in lib["tiles"]},
             "floors": {b["t"]: [{k: v for k, v in f.items() if k != "f"} for f in lib["floors"][b["t"]]["f"]] for b in inside}}
