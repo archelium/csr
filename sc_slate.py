@@ -73,6 +73,8 @@ function slateModel(payload, ship){
   ['pwr','wpn','thr','shld','cool','qdrv','radr','prox','hit','misl'].forEach(k => {
     ann[k] = annunciatorLevel(veh && veh.annunciators ? veh.annunciators[k] : null);
   });
+  // nothing reaches a ship in a jump, the game can leave its missile light on there. Before and after it counts as it is sent
+  if (ann.misl === 'maj' && veh.quantum_travel && String(veh.quantum_travel.state || '').toUpperCase() === 'TRAVELING') ann.misl = 'off';
   const big = v => { v = num(v); return v == null || v >= 1e38 ? null : v; };
   const dep = v => v == null ? null : String(v).toUpperCase();
   const mm = veh && veh.master_mode ? String(veh.master_mode.mode || '').toUpperCase() : '';
