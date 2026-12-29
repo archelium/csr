@@ -149,6 +149,15 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### New in CSR
 - **Support File:** Versions, settings, CSR's log, Kestrel keys and page errors in one file for a bug report, under Settings > About.
 - **Port 2942:** CSR and Kestrel show when Windows has reserved the game's port for live data, with the command to free it.
+- **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
+- **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
+- **Weapons and Armor:** Looks with another model in a list of their own.
+
+### Improved
+- **Loadouts:** 3D view over the full width, every gun changeable on its own, with its place on the ship. Built-in guns with their name.
+
+### Fixed
+- **Squad:** Cut names and overlapping text in the row of a member who is down.
 
 ## [2.0.0-beta.44] — 2026-12-29
 
