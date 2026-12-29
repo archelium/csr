@@ -11096,6 +11096,14 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     tlm_root = sc_tlm_stats.tlm_dir(app_dir())
     sc_assets.setup(os.path.join(app_dir(), "models"), models_on)
     sc_show.setup(os.path.join(app_dir(), "models"), models_on)
+
+    def models_tidy():
+        n, size = sc_assets.tidy(os.path.join(app_dir(), "models"), [sc_assets.store().m, sc_show.store().m])
+        if n:
+            clog(f"{n} old model files removed, {size / 1e6:.0f} MB", _CY)
+    late = threading.Timer(120, models_tidy)       # not while the page opens
+    late.daemon = True
+    late.start()
     tlm_wake = threading.Event()
 
     def tlm_skip():
