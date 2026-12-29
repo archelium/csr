@@ -22,7 +22,7 @@ import os
 import re
 
 NAME = "sc_specs.json"
-HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|_atls|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default_")
+HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|^vlk_|_atls|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default_")
 KINDS = ("gun", "utility", "missile", "rack", "mount", "shield", "power", "cooler", "quantum", "radar", "life", "module", "weapon", "attachment", "magazine", "armor")
 
 

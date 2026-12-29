@@ -283,6 +283,10 @@ class Real(unittest.TestCase):
         self.assertEqual([(r[0], r[1]) for r in warden], [("vgl_backpack_heavy_01_01_01", "Warden Backpack")])
         self.assertIn(["vgl_combat_heavy_backpack_01_03_01", "Warden Backpack Keystone"], warden[0][6])
 
+    def test_no_weapon_of_a_creature(self):
+        self.assertEqual([r[0] for r in sc_specs.catalog(REAL) if r[0].startswith("vlk_") or any(s[0].startswith("vlk_") for s in r[6])], [])
+        self.assertEqual([r[0] for r in sc_specs.catalog(REAL) if r[1] == "BR-2 Shotgun"], ["behr_shotgun_ballistic_01"])
+
     def test_no_piece_of_armor_is_lost_or_there_twice(self):
         got = [c for r in sc_specs.catalog(REAL) for c in [r[0]] + [s[0] for s in r[6]] if REAL.of(c)["k"] == "armor"]
         self.assertEqual(len(got), len(set(got)))
