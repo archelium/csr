@@ -74,7 +74,7 @@ class MeTests(unittest.TestCase):
 
     def test_position_only(self):
         me = sl.about_me(SNAP, LOG, GROUND, None, "down", False, 1000)
-        self.assertEqual(set(me), {"name", "shard", "full", "body", "x", "y", "z", "age"})
+        self.assertEqual(set(me), {"name", "shard", "full", "body", "x", "y", "z", "age", "place"})
         self.assertIsNone(sc_squad.unpack(sc_squad.pack(1, me))["status"])
 
     def test_a_position_of_another_server_or_an_old_one_stays_here(self):

@@ -50,7 +50,7 @@ class ModelTests(unittest.TestCase):
         r = node(ME + MAN + "const L=[man({}),man({},{hp:28}),man({},{st:'down',hp:0}),man({},{injuries:{rl:'min',t:'sev'}}),man({},null),man({link:'stale',age:24}),man({shard:'other'}),"
                  "man({body:'Daymar'}),man({x:600.005}),man({},{hp:null,o2:null,mags:null}),man({link:'lost',age:90},{hp:10})];return L.map(m=>[m.note,m.bad,m.dn,m.way&&Math.round(m.way.m)])")
         self.assertEqual(r, [["", False, False, 50], ["", True, False, 50], ["", False, True, 50], ["TORSO SEVERE", True, False, 50], ["POSITION ONLY", False, False, 50],
-                             ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["DAYMAR", False, False, None], ["+5 m", False, False, 50],
+                             ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["Daymar", False, False, None], ["+5 m", False, False, 50],
                              ["", False, False, 50], ["LAST 90s", False, False, 50]])
 
     def test_a_ship_glides_and_never_runs_ahead(self):
@@ -80,6 +80,12 @@ class ModelTests(unittest.TestCase):
         r = node(ME + MAN + "const n=c=>c.replace('X_',''),f=s=>{const m={n:1,name:'M',body:'Nyx I',x:600,y:0,z:.1,link:'live',shard:'same',age:1,status:s};const q=sqMember(m,me,String,n);return[q.ship,q.note]};return ["
                  "f({st:'up',seat:'seat',ship:'X_Cutlass',role:'pilot',injuries:{}}),f({st:'up',seat:'seat',ship:'X_Cutlass',role:null,injuries:{la:'min'}}),f({st:'up',seat:'foot',ship:null,injuries:{}}),f(null)]")
         self.assertEqual(r, [["X_Cutlass", "Cutlass, Pilot"], ["X_Cutlass", "L ARM MINOR"], [None, ""], [None, "POSITION ONLY"]])
+
+    def test_somebody_far_away_is_at_a_place(self):
+        r = node(ME + MAN + "const P=(place,o,s)=>{const m=man(Object.assign({x:null,y:null,z:null,body:null,place},o),s);return[m.note,m.where]};return ["
+                 "P(['stanton','microTech','New Babbage']),P(['nyx','Levski'],{shard:'other'}),P(['pyro']),P(['stanton','microTech'],{link:'stale',age:24}),P(null,{shard:'other'}),"
+                 "P(['nyx','Nyx I'],{body:'Nyx I',x:600,y:.03,z:.04}),P(['stanton','microTech'],{},{injuries:{t:'sev'}}),P(null)]")
+        self.assertEqual(r, [["microTech, New Babbage"] * 2, ["Levski"] * 2, ["Pyro System"] * 2, ["LAST 24s", "microTech"], ["OTHER SERVER", ""], ["", ""], ["microTech"] * 2, ["", ""]])
 
     def test_who_needs_help_comes_first(self):
         self.assertEqual(node("return sqSort([{n:1},{n:2,bad:true},{n:3,down:true,dn:true},{n:4,dead:true,dn:true},{n:5}]).map(m=>m.n)"), [3, 4, 2, 1, 5])
@@ -165,6 +171,76 @@ class PageTests(unittest.TestCase):
             self.assertLess(len(s) / sc_sound.RATE, 1.2)
             self.assertLess(max(map(abs, s)), 20000)
             self.assertLess(abs(s[-1]), 400)
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class SurfaceMapTests(unittest.TestCase):
+    """The planet map shows everybody on that body, not only ships."""
+    CODE = N.SQUAD_NAV_JS[N.SQUAD_NAV_JS.index("/* the ships somebody of the squad"):N.SQUAD_NAV_JS.index("/* the arrow of a member's view: degrees from north")]
+    WORLD = ("const window={},esc=x=>x,mmss=a=>a+'s',kmT=k=>Math.round(k)+' km',SQA={fly:new Map()},SQW=()=>G,sqAir=m=>m,sqLen=()=>30,seat='';window.K7SHIP={own:()=>null,mark:()=>'<ship/>'};const K7SHIP=window.K7SHIP;"
+             "let G={x:600,y:0,z:0,body:'Nyx I',age:1};const SQ=()=>({members:L}),sqM=q=>q.members.map(m=>sqMember(m,G,mmss));")
+
+    def draw(self, members, body="Nyx I", you="[100,100]"):
+        base = {"body": "Nyx I", "x": 1, "y": 1, "z": 0, "age": 1, "link": "live", "shard": "same", "look": None, "place": None}
+        rows = [{**base, "n": i, "id": str(i), "name": "M%d" % i, "status": {"st": "up", "hp": 100, "injuries": {}}, **m} for i, m in enumerate(members, 1)]
+        # x and y are pixels here, z 1 is outside the drawing
+        return node(f"return K7SQAIR({json.dumps(body)},p=>p[2]?null:[p[0],p[1]],{you},[],p=>[p[0],p[1],321])",
+                    Q.SQUAD_MODEL_JS + f"const L={json.dumps(rows)};" + self.WORLD + self.CODE.replace("window.K7SQAIR=", "const K7SQAIR=window.K7SQAIR="))
+
+    def test_on_foot_with_number_name_and_view(self):
+        h = self.draw([{"x": 200, "y": 50, "look": 90}])
+        for part in ("translate(200.0 50.0)", ">1</text>", "M1", "rotate(90)"):
+            self.assertIn(part, h)
+        self.assertNotIn(' opacity=".5"', h)
+
+    def test_an_old_position_is_dim_with_its_age(self):
+        h = self.draw([{"x": 200, "y": 50, "link": "stale", "age": 90}])
+        self.assertIn('opacity=".5"', h)
+        self.assertIn("90s", h)
+
+    def test_outside_the_drawing_they_are_on_the_rim_with_the_distance(self):
+        h = self.draw([{"x": 200, "y": 50, "z": 1}])
+        self.assertIn("321 km", h)
+        self.assertNotIn("M1", h)
+
+    def test_beside_you_only_the_number(self):
+        h = self.draw([{"x": 105, "y": 100}])
+        self.assertIn(">1</text>", h)
+        self.assertNotIn("M1", h)
+
+    def test_two_at_one_place_are_one_mark(self):
+        self.assertIn("M1, M2", self.draw([{"x": 200, "y": 50}, {"x": 205, "y": 52}]))
+
+    def test_who_is_not_on_this_body_or_server_is_not_there(self):
+        self.assertEqual(self.draw([{"body": "Nyx II"}, {"shard": "other"}, {"x": None, "y": None, "z": None, "body": None}, {"link": "lost", "age": 700}]), "")
+
+    def test_another_body_you_look_at(self):
+        self.assertIn("M1", self.draw([{"body": "microTech", "x": 200, "y": 50}], "microTech", "null"))
+        ship = {"st": "up", "hp": 100, "injuries": {}, "seat": "seat", "ship": "AEGS_Gladius", "role": "pilot"}
+        self.assertIn("<ship/>", self.draw([{"body": "microTech", "x": 200, "y": 50, "status": ship}], "microTech", "null"))
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class StarMapTests(unittest.TestCase):
+    MODEL = Q.SQUAD_MODEL_JS + "const " + Q.SQUAD_JS[Q.SQUAD_JS.index("sqRow0=("):Q.SQUAD_JS.index("sqC=m=>")].rstrip().rstrip(",") + ";"
+    WORLD = (sc_slate.SLATE_JS[sc_slate.SLATE_JS.index("const STARMAP="):sc_slate.SLATE_JS.index("const SYSN=")]
+             + "const lName=n=>n,ent=(s,n)=>(STARMAP[s]||[]).find(r=>r[0]===n);let HERE={sys:'stanton',name:'microTech'},MODEL={log:{}};const hereRow=()=>ent(HERE.sys,HERE.name);")
+
+    def ask(self, expr):
+        return node(expr, self.WORLD + self.MODEL)
+
+    def test_where_somebody_is_in_the_system(self):
+        r = self.ask("return [{space:{sys:'nyx',x:1,y:2,z:3}},{body:'Daymar'},{place:['stanton','microTech','New Babbage']},{place:['stanton']},{}].map(m=>{const p=sqPoint(m);return p&&[p.sys,p.row,p.fine]})")
+        self.assertEqual(r, [["nyx", None, True], ["stanton", "Daymar", False], ["stanton", "New Babbage", False], None, None])
+
+    def test_the_distance_needs_one_system_and_two_places(self):
+        r = self.ask("return [sqSpan(sqMe(),sqPoint({body:'Hurston'})),sqSpan(sqMe(),sqPoint({body:'Nyx I'})),sqSpan(sqMe(),sqPoint({body:'microTech'})),sqSpan(sqMe(),null)]")
+        self.assertGreater(r[0], 10)
+        self.assertEqual(r[1:], [None, None, None])
+
+    def test_your_own_reading_counts_while_it_is_new(self):
+        r = self.ask("MODEL.log.server={pos:{x:1,y:2,z:0,age:5}};const a=sqMe();MODEL.log.server.pos.age=90;return [a.p,sqMe().row]")
+        self.assertEqual(r, [[1, 2, 0], "microTech"])
 
 
 if __name__ == "__main__":
