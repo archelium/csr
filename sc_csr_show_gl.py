@@ -109,7 +109,7 @@ void main(){vec3 n=normalize(N),v=normalize(cam-P);if(!gl_FrontFacing&&TYPE!=3)n
 #endif
 #endif
  vec3 c=(al*(1.-Fr)/3.1416+min(D*G,40.)*Fr)*nl_*s*Lc;
- {float mm=smoothstep(mf.y,mf.z,dot(F,vec3(.2126,.7152,.0722)));vec3 mr=reflect(-v,n);c+=F*mm*mf.x*mix(.12,1.,smoothstep(-.45,.75,mr.y))*(1.-ro*.6)*mix(ao,1.,.3);float n2=max(dot(n,L2),0.);vec3 h2=normalize(L2+v);float q2=max(dot(n,h2),0.),D2=a2/(3.1416*pow(q2*q2*(a2-1.)+1.,2.)),G2=.25/((n2*(1.-k)+k)*(nv*(1.-k)+k));vec3 F2=F+(1.-F)*pow(1.-max(dot(v,h2),0.),5.);c+=(al*(1.-F2)/3.1416+min(D2*G2,40.)*F2)*n2*Lc2;}
+ {float mm=smoothstep(mf.y,mf.z,dot(F,vec3(.2126,.7152,.0722)));vec3 mr=reflect(-v,n);float mw=.06+ro*.42,my=mr.y+.10*mr.x;c+=F*mm*mf.x*mix(mix(.12,1.,smoothstep(-.45,.75,mr.y))*(1.-ro*.6),.05+1.5*smoothstep(.22-mw,.22+mw,my)*(1.-.85*smoothstep(.60-mw,.60+mw,my))+.32*smoothstep(-.12-mw,-.12+mw,-abs(my+.5)),smoothstep(.3,1.,mf.x))*mix(ao,1.,.3);float n2=max(dot(n,L2),0.);vec3 h2=normalize(L2+v);float q2=max(dot(n,h2),0.),D2=a2/(3.1416*pow(q2*q2*(a2-1.)+1.,2.)),G2=.25/((n2*(1.-k)+k)*(nv*(1.-k)+k));vec3 F2=F+(1.-F)*pow(1.-max(dot(v,h2),0.),5.);c+=(al*(1.-F2)/3.1416+min(D2*G2,40.)*F2)*n2*Lc2;}
  vec4 e1=vec4(-1.,-.0275,-.572,.022)*ro+vec4(1.,.0425,1.04,-.04);float a4=min(e1.x*e1.x,exp2(-9.28*nv))*e1.x+e1.y;vec2 AB=vec2(-1.04,1.04)*a4+e1.zw;vec3 Se=F*AB.x+AB.y*clamp(50.*F.g,0.,1.);
  vec3 R=reflect(-v,n);float occ=clamp(1.+dot(R,normalize(N)),0.,1.);c+=(al*texture(ir,n).rgb+textureLod(sp,R,ro*(1.7-.7*ro)*6.).rgb*Se*occ*occ*mix(ao,1.,.25))*amb*mix(ao,1.,.1)+E;c*=mix(1.,ao,.35);
 #if TYPE<3
