@@ -209,6 +209,15 @@ def node(js, data=None):
     return json.loads(r.stdout)
 
 
+def node_later(js):
+    """node() for an answer that takes a moment"""
+    code = "const matchMedia=()=>({matches:false});" + sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + ";(async()=>{" + js + "})().then(r=>process.stdout.write(JSON.stringify(r)))"
+    r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode or not r.stdout:
+        raise AssertionError(r.stderr[-1500:])
+    return json.loads(r.stdout)
+
+
 @unittest.skipUnless(NODE, "needs node")
 class HullKeepsItsLight(unittest.TestCase):
     """A light on a ship adds its own light where it reaches. It never changes the light of the scene, that made the whole hull darker once."""
@@ -390,6 +399,26 @@ class Page(unittest.TestCase):
         """The page of the Hornet's ball turret showed the whole Hornet."""
         for c, part in (("anvl_hornet_f7cm_mk2_ball_turret", True), ("AEGS_Retaliator_Module_Front_Cargo", True), ("ANVL_Hornet_F7CM_Mk2", False), ("AEGS_Gladius", False), ("RSI_Constellation_Phoenix_Emerald", False)):
             self.assertIs(sc_show._part(c), part, c)
+
+    def test_torpedoes_in_the_nose_of_the_idris(self):
+        """The launcher is no stock part: its torpedoes hang there only when a loadout has them"""
+        with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        nose = "hardpoint_nose_railgun"
+        for ship in ("aegs_idris_p", "aegs_idris_m"):
+            self.assertEqual(len([p for p in d["ships"][ship] if p.startswith(nose + "/")]), 20)
+        got = node(f"return [null,{{}},{{'{nose}':'klwe_massdriver_s10'}},{{'{nose}':'mrck','{nose}/missile_01_attach':'misl_s12_cs_behr_executor','{nose}/missile_02_attach':''}}].map(G=>shHang(DATA,'aegs_idris_p',G).map(r=>[r[0],r[1]]))", d)
+        self.assertEqual(got, [[], [], [], [[nose + "/missile_01_attach", "misl_s12_cs_behr_executor"]]])
+
+    def test_a_module_takes_the_place_of_the_stock_one(self):
+        """The stock turret is part of the hull. Another one hides it with its guns and brings places for its own."""
+        js = """const O={J:{joints:[{},{}],mounts:[{path:'wing',size:3,joint:-1,p:[0,0,0],q:[0,0,0,1]},{path:'top/l',size:3,joint:1,p:[0,0,0],q:[0,0,0,1]},{path:'top',size:0,stock:'Ball',off:[1],joint:-1,p:[0,1,0],q:[0,0,0,1]},{path:'bay',size:0,stock:'cap',joint:-1,p:[0,0,0],q:[0,0,0,1]}]},v:0};
+          const v={obj:[O],v:0,add:async(k,c)=>{if(c==='none')throw Error('none');return{key:c,J:{mounts:c==='pod'?[{path:'x/gun',size:2,joint:-1,p:[1,0,0],q:[0,0,0,1]}]:[]}}},dockPaint:()=>null,need:()=>[],paintOf(){},pose(){},fit(){},wake(){},drop(){}};
+          const say=()=>[v.obj.slice(1).map(o=>o.at.path+'='+o.key+(o.at.o===O?'':'^')).sort(),[...O.off||[]],v.lost],go=w=>Show3D.prototype.guns.call(v,w);
+          return (async()=>{const R=[];for(const w of [{wing:'a','top/l':'b'},{wing:'a','top/l':'b',top:'ball'},{wing:'a','top/l':'',top:'pod','top/x/gun':'b'},{wing:'a','top/l':'',top:'pod','top/x/gun':'c'},{wing:'a','top/l':'',top:'',bay:''},{wing:'a','top/l':'b',top:'none',bay:'none'},{wing:'a','top/l':'b'}]){await go(w);R.push(say());}return R;})()"""
+        stock = [["bay=cap", "top/l=b", "wing=a"], [], []]
+        self.assertEqual(node_later(js), [stock, stock, [["bay=cap", "top/x/gun=b^", "top=pod", "wing=a"], [1], []], [["bay=cap", "top/x/gun=c^", "top=pod", "wing=a"], [1], []],
+                                          [["wing=a"], [1], []], [["wing=a"], [1], [["top", "none"], ["bay", "none"]]], stock])
 
     def test_modules_have_models_of_their_own(self):
         """They hang on the ship like guns. The page of a module shows the module, not its ship."""

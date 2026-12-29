@@ -154,6 +154,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **FPS Weapons in 3D:** Fire modes, shots, recoil, empty cases, overheating and reload with the game's own animations. Flashlight and laser switch on.
 - **Figure in 3D:** Male and female with face and hair, in a relaxed stance. Without gear in underwear.
 - **Armor in 3D:** A piece on the figure, with its full set, or alone.
+- **Modules in 3D:** Turrets, cargo boxes and caps of the Hornets, bays of the Retaliator and modules of the Galaxy change with the loadout. Guns sit on the turret you picked.
 - **Weapons and Armor:** Looks with another model in a list of their own.
 
 ### Improved
