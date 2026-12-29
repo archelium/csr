@@ -220,5 +220,28 @@ class SurfaceMapTests(unittest.TestCase):
         self.assertIn("<ship/>", self.draw([{"body": "microTech", "x": 200, "y": 50, "status": ship}], "microTech", "null"))
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class StarMapTests(unittest.TestCase):
+    MODEL = Q.SQUAD_MODEL_JS + "const " + Q.SQUAD_JS[Q.SQUAD_JS.index("sqRow0=("):Q.SQUAD_JS.index("sqC=m=>")].rstrip().rstrip(",") + ";"
+    WORLD = (sc_slate.SLATE_JS[sc_slate.SLATE_JS.index("const STARMAP="):sc_slate.SLATE_JS.index("const SYSN=")]
+             + "const lName=n=>n,ent=(s,n)=>(STARMAP[s]||[]).find(r=>r[0]===n);let HERE={sys:'stanton',name:'microTech'},MODEL={log:{}};const hereRow=()=>ent(HERE.sys,HERE.name);")
+
+    def ask(self, expr):
+        return node(expr, self.WORLD + self.MODEL)
+
+    def test_where_somebody_is_in_the_system(self):
+        r = self.ask("return [{space:{sys:'nyx',x:1,y:2,z:3}},{body:'Daymar'},{place:['stanton','microTech','New Babbage']},{place:['stanton']},{}].map(m=>{const p=sqPoint(m);return p&&[p.sys,p.row,p.fine]})")
+        self.assertEqual(r, [["nyx", None, True], ["stanton", "Daymar", False], ["stanton", "New Babbage", False], None, None])
+
+    def test_the_distance_needs_one_system_and_two_places(self):
+        r = self.ask("return [sqSpan(sqMe(),sqPoint({body:'Hurston'})),sqSpan(sqMe(),sqPoint({body:'Nyx I'})),sqSpan(sqMe(),sqPoint({body:'microTech'})),sqSpan(sqMe(),null)]")
+        self.assertGreater(r[0], 10)
+        self.assertEqual(r[1:], [None, None, None])
+
+    def test_your_own_reading_counts_while_it_is_new(self):
+        r = self.ask("MODEL.log.server={pos:{x:1,y:2,z:0,age:5}};const a=sqMe();MODEL.log.server.pos.age=90;return [a.p,sqMe().row]")
+        self.assertEqual(r, [[1, 2, 0], "microTech"])
+
+
 if __name__ == "__main__":
     unittest.main()

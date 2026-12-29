@@ -92,13 +92,15 @@ def carried(log):
             "throw": sum(bool(re.fullmatch(r"grenade_attach_\d+", k)) for k in lo)}
 
 
-def about_me(snapshot, log, ground, facing, life, full, now):
-    """What sc_squad.pack() may send. ground and facing as sc_screen.Reader has them."""
+def about_me(snapshot, log, ground, facing, life, full, now, space=None):
+    """What sc_squad.pack() may send. ground and facing as sc_screen.Reader has them, space from sc_squad_where.Space."""
     actor = (snapshot or {}).get("actor") or {}
     st, vit = actor.get("state") or {}, actor.get("vitals") or {}
     shard = (log.get("server") or {}).get("shard")
     me = {"name": log.get("me"), "shard": shard, "full": full, "place": sc_squad_where.place_of(snapshot)}
-    if ground and ground.get("id") == shard and now - ground["t"] <= GROUND_S:
+    if space and not (ground and ground.get("id") == shard and ground["t"] >= space["t"] - 5):       # on a body its ground says more
+        me["space"] = {**space, "age": now - space["t"]}
+    if ground and ground.get("id") == shard and now - ground["t"] <= GROUND_S and not sc_squad_where.left(ground, me["place"], now):
         me.update(body=ground["body"], x=ground["x"], y=ground["y"], z=ground["z"], age=max(0, now - ground["t"]))
         if facing and facing.get("id") == shard and facing.get("body") == ground["body"] and now - facing["t"] <= LOOK_S:
             me["look"] = facing["head"]
@@ -123,7 +125,7 @@ class Keeper:
         self.now, self.make, self.set_link = now, make, set_link
         self.asked = None           # an uplink out of an invite, until the person on Kestrel says yes or no
         self.used = None
-        self.squad, self.life, self.lock = None, Life(), threading.Lock()
+        self.squad, self.life, self.lock, self.space = None, Life(), threading.Lock(), sc_squad_where.Space()
         self.party = self.seq = self.closed = None
 
     # -- you --
@@ -135,7 +137,8 @@ class Keeper:
         self.life.step(live.get("events"), (snap.get("actor") or {}).get("vitals"), now)
         if self._over(log, now) and self.squad:
             self.squad.stop.set()
-        return about_me(snap, log, r and r.ground, r and r.facing, self.life.st, bool(self.full()), now)
+        far = self.space.step(snap, getattr(r, "pos", None), (log.get("server") or {}).get("shard"), now)
+        return about_me(snap, log, r and r.ground, r and r.facing, self.life.st, bool(self.full()), now, far)
 
     def _over(self, log, now):
         if self.running() is False:

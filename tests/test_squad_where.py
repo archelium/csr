@@ -60,6 +60,9 @@ class SizeTests(unittest.TestCase):
         self.assertEqual((len(raw), len(sq.pack(1, {"name": "A"}))), (sq.PAD, sq.PAD))
         m = sq.unpack(raw)
         self.assertEqual((m["at"], len(m["marks"]), len(m["answers"])), ((-1234.5678,) * 3, 5, 1))      # the position and the markers are never what goes
+        far = sq.unpack(sq.pack(2 ** 40, {**{k: v for k, v in self.LONG.items() if k not in ("body", "x", "y", "z", "age")},
+                                          "space": {"sys": "stanton", "x": -123.12345678, "y": -123.12345678, "z": -123.12345678, "age": 599.9}}, marks=self.MARKS))
+        self.assertEqual((far["space"]["at"], len(far["marks"])), ((-123.12345678,) * 3, 5))
 
 
 # the code of beta.44, as it is in the repository's history
@@ -84,7 +87,7 @@ class Beta44Tests(unittest.TestCase):
             if not old_code(tmp):
                 self.skipTest(OLD + " isn't in this copy of the repository")
             me = {k: v for k, v in SizeTests.LONG.items()}
-            for new in (sq.pack(7, me), sq.pack(8, {"name": "A", "shard": "x", "place": ["stanton"], "space": ["stanton", 12.5, 1.25, 0.5], "age": 3}),
+            for new in (sq.pack(7, me), sq.pack(8, {"name": "A", "shard": "x", "place": ["stanton"], "space": {"sys": "stanton", "x": 12.5, "y": 1.25, "z": 0.5, "age": 3}}),
                         sq.pack(9, {"name": "A", "shard": "x", "place": ["stanton", "microTech", "New Babbage"]})):
                 code = "import sys,json;sys.path.insert(0,sys.argv[1]);import sc_squad as s;m=s.unpack(sys.stdin.buffer.read());print(json.dumps([m['name'],m['body'],m['at'],bool(m['status']),m['shard']]))"
                 r = subprocess.run([sys.executable, "-c", code, tmp], input=new, capture_output=True, timeout=30)
@@ -95,6 +98,42 @@ class Beta44Tests(unittest.TestCase):
             r = subprocess.run([sys.executable, "-c", code, tmp, json.dumps({k: v for k, v in me.items() if k != "place"})], capture_output=True, timeout=30)
             m = sq.unpack(r.stdout)
             self.assertEqual((m["name"], m["body"], m["place"], m["status"]["hp"]), ("W" * 40, "microTech", None, 100))
+
+
+class SpaceTests(unittest.TestCase):
+    def snap(self, *names):
+        return {"actor": {"state": {"location": {"hierarchy": [{"id": n, "display_name": n} for n in names]}}}}
+
+    def test_a_position_of_the_system_you_came_from_stays_here(self):
+        s, pos = w.Space(), {"x": 1.0, "y": 2.0, "z": 0.0, "t": 100, "id": "a"}
+        self.assertEqual(s.step(self.snap("StantonSolarSystem"), pos, "a", 110)["sys"], "stanton")
+        self.assertIsNone(s.step(self.snap("NyxSolarSystem"), pos, "a", 120))
+        self.assertEqual(s.step(self.snap("NyxSolarSystem"), dict(pos, t=125), "a", 130)["sys"], "nyx")
+        self.assertIsNone(s.step(self.snap("NyxSolarSystem"), dict(pos, t=125), "b", 130))
+        self.assertIsNone(s.step(self.snap("NyxSolarSystem"), dict(pos, t=125), "a", 900))
+        self.assertIsNone(s.step({}, dict(pos, t=125), "a", 130))
+
+    def test_there_and_back(self):
+        space = {"sys": "nyx", "x": -13.123456789, "y": 23.5, "z": 0.01, "age": 4}
+        m = sq.unpack(sq.pack(3, {"name": "Vess", "shard": "a", "space": space}))
+        self.assertEqual((m["space"]["sys"], m["space"]["at"], m["age"], m["body"]), ("nyx", (-13.12345679, 23.5, 0.01), 4, None))
+
+    def test_the_newer_of_ground_and_space_counts(self):
+        me = {"name": "Vess", "shard": "a", "body": "Nyx I", "x": 600.0, "y": 1.0, "z": 1.0, "age": 30, "space": {"sys": "nyx", "x": 1.0, "y": 2.0, "z": 0.0, "age": 2}}
+        self.assertEqual((lambda m: (m["body"], m["at"], m["age"]))(sq.unpack(sq.pack(1, me))), (None, None, 2))
+        me["age"] = 1
+        self.assertEqual((lambda m: (m["body"], m["space"], m["age"]))(sq.unpack(sq.pack(1, me))), ("Nyx I", None, 1))
+
+    def test_nothing_odd_gets_in(self):
+        for v in (None, [], ["sol", 1, 2, 3, 1], ["nyx", 1, 2, 3], ["nyx", 1, 2, 300, 1], ["nyx", True, 2, 3, 1], ["nyx", 1, 2, 3, -1], ["nyx", float("nan"), 2, 3, 1], ["nyx", 1, 2, 3, float("inf")], [["nyx"], 1, 2, 3, 1]):
+            self.assertIsNone(w.read_space(v), v)
+
+    def test_an_older_ground_goes_when_the_place_says_elsewhere(self):
+        g = {"body": "microTech", "t": 100}
+        self.assertTrue(w.left(g, ["stanton", "Crusader"], 200))
+        self.assertFalse(w.left(g, ["stanton", "Crusader"], 110))
+        self.assertFalse(w.left(g, ["stanton", "microTech", "New Babbage"], 200))
+        self.assertFalse(w.left(g, ["stanton"], 200))
 
 
 if __name__ == "__main__":
