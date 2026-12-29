@@ -19,7 +19,8 @@ const box=id=>({id,contains:x=>[A,B,C].includes(x),querySelectorAll:()=>[A,B,C],
 const M={rkModal:box('rkModal'),ownModal:box('ownModal')};
 const document={activeElement:null,body:{},addEventListener(){}};
 const getComputedStyle=()=>({visibility:'visible'});
-const $=s=>{ const m=/^#(\\w+)(\\.on)?$/.exec(s); if(!m||!M[m[1]]) return null; return m[2]&&!cl[m[1]].has('on')?null:M[m[1]]; };
+const hgShut=()=>{ shut.push('hg'); };
+const $=s=>{ if(s==='.hg-o') return M.hg||null; const m=/^#(\\w+)(\\.on)?$/.exec(s); if(!m||!M[m[1]]) return null; return m[2]&&!cl[m[1]].has('on')?null:M[m[1]]; };
 const rkClose=()=>{ shut.push('rk'); modal('rkModal',false); };
 const key=(k,s)=>{ let p=0; popKey({key:k,shiftKey:!!s,preventDefault(){ p=1; },stopPropagation(){}}); return [p,document.activeElement.n]; };
 """
@@ -44,6 +45,10 @@ class PopupKeys(unittest.TestCase):
                          [[1, "out"], ["rk"], 0])
         self.assertEqual(self.run_js("OUT.focus(); modal('ownModal',true); A.focus(); return [key('Escape'),cl.ownModal.size];"),
                          [[1, "out"], 0])
+
+    def test_escape_closes_a_box_of_loadouts_from_outside(self):
+        self.assertEqual(self.run_js("M.hg={...box('rkModal'),id:'',className:'hg-o'}; document.activeElement=OUT; return [key('Escape'),shut];"),
+                         [[1, "out"], ["hg"]])
 
     def test_nothing_happens_without_a_popup(self):
         self.assertEqual(self.run_js("OUT.focus(); return [key('Tab'),key('Escape')];"), [[0, "out"], [0, "out"]])

@@ -10157,7 +10157,7 @@ $('#themeBtn').onclick=()=>{
 
 // ---- local-app mode: in-page Refresh (only when served by the CSR app) ----
 function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
-// The import list, Read Ranks and the update window: Tab stays inside, Escape closes from anywhere,
+// The import list, Read Ranks, the update window and the boxes of Loadouts: Tab stays inside, Escape closes from anywhere,
 // the focus goes back to the button that opened it.
 const POPS={ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
 function popFocus(id,on){
@@ -10166,8 +10166,8 @@ function popFocus(id,on){
 }
 function popKey(e){
   if((e.key!=='Tab'&&e.key!=='Escape')||$('#sup.on,#csrTerm.on')) return;
-  const m=$('.uback.on')||$('#ownModal.on')||$('#rkModal.on'); if(!m) return;
-  if(e.key==='Escape'){ const shut=POPS[m.id]; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
+  const m=$('.uback.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
+  if(e.key==='Escape'){ const shut=m.id?POPS[m.id]:m.className==='hg-o'&&hgShut; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
   const f=[...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
   if(!f.length){ e.preventDefault(); return; }
   const i=f.indexOf(document.activeElement), out=!m.contains(document.activeElement);
