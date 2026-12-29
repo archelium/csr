@@ -21,6 +21,8 @@ HOLD_CSS = r"""
 TABS_CSS = r"""
 #mtb{display:flex;gap:4px;flex:none;height:52px;padding:4px;margin:0 1px;border-radius:7px 7px 6px 6px;background:#07090b}#mtb button{flex:1 1 0;min-width:0;height:44px;padding:0 2px;border-radius:5px;font-size:13.5px;font-weight:700;letter-spacing:.04em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);white-space:nowrap;overflow:hidden}#mtb button.on{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}#mtb button.am{color:#0b0d10;background:linear-gradient(180deg,#ffd08a,#ffb347 45%,#dc9328)}#mtb button.see{box-shadow:inset 0 0 0 2px #f4f8fc,0 0 0 1px #000}#mtb button.no{color:#6c7782;background:none;box-shadow:none}
 #mtb .sw{display:none}:is(.kc,.k2) #mtb .sw{display:block}#mtb .xp{flex:0 0 40px;background:none;box-shadow:none;display:grid;place-items:center}#mtb .xp .ic{width:18px;height:18px;color:var(--lb)}.kb #mtb .xp,.kc #mtb .xp{display:none}.kb:not(.k2) #mtb{margin-right:calc(var(--rc) + 15px)}.kb #mtb button{font-size:15px}
+/* how the planet is shown, over the large map. The cards push it up */
+#sfk{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;gap:5px;pointer-events:none}#sfk[hidden]{display:none}#sfk button{pointer-events:auto;height:44px;padding:0 11px;border-radius:5px;font-size:12.5px;font-weight:700;letter-spacing:.03em;white-space:nowrap;color:var(--t2);background:var(--cap);box-shadow:var(--caps)}#sfk button.on{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}#sfk .z{width:48px;padding:0;font-size:22px}#sfk .z:nth-last-child(2){margin-left:auto}.ord #sfk{bottom:72px}.ord2 #sfk{bottom:134px}.k2 #sfk{bottom:8px}
 """
 
 HOLD_MODEL_JS = r"""
@@ -38,7 +40,7 @@ const holdSite = (H, can, auto) => can && (H.on ? H.map === 'site' : auto);
 const holdBig = (H, ok) => H.on ? !!H.big && !!ok : null;
 /* a key over the map: 'on' and 'see' (it is shown), 'am' (held), 'no' (not here). k: its map, now: the one shown, can: it can be opened */
 const holdKey = (H, k, now, can) => H.on && H.map === k ? 'am' : k === now ? H.on ? 'see' : 'on' : can ? '' : 'no';
-function holdLoad(t) { let q = null; try { q = JSON.parse(t); } catch (e) {} return q && q.on && ['site', 'surf', 'sys'].includes(q.map) ? {on: true, map: q.map, sys: ['stanton', 'pyro', 'nyx'].includes(q.sys) ? q.sys : null, far: !!q.far, big: !!q.big} : {on: false, map: 'sys', sys: null, far: false, big: false}; }
+function holdLoad(t) { let q = null; try { q = JSON.parse(t); } catch (e) {} return q && q.on && ['site', 'surf', 'sys'].includes(q.map) ? {on: true, map: q.map, sys: ['stanton', 'pyro', 'nyx'].includes(q.sys) ? q.sys : null, far: !!q.far, big: !!q.big, glob: !!q.glob} : {on: false, map: 'sys', sys: null, far: false, big: false, glob: false}; }
 if (typeof module !== 'undefined') Object.assign(module.exports, {holdMap, holdSite, holdBig, holdKey, holdLoad});
 """
 
@@ -52,7 +54,7 @@ HOLD_JS = r"""
 window.K7HOLD={
  H:HOLD,now:()=>window.PLON?'site':mapMode==='surf'?'surf':'sys',
  can:k=>k==='sys'||(k==='surf'?surfOK(mapView):!$('#plTab').hidden),
- save(){try{localStorage.setItem('k7.hold',JSON.stringify({on:HOLD.on,map:HOLD.map,sys:HOLD.sys,far:HOLD.far,big:HOLD.big}))}catch(e){}this.say()},
+ save(){HOLD.glob=SFV==='globe';try{localStorage.setItem('k7.hold',JSON.stringify({on:HOLD.on,map:HOLD.map,sys:HOLD.sys,far:HOLD.far,big:HOLD.big,glob:HOLD.glob}))}catch(e){}this.say()},
  /* what is on screen stays */
  on(){if(HOLD.on)return;const h=typeof HERE!=='undefined'&&HERE;Object.assign(HOLD,{on:true,map:this.now(),sys:h&&mapView!==h.sys?mapView:null,far:!HOLD.near,big:!!(window.K7MAP&&K7MAP.big())});this.save()},
  off(){if(!HOLD.on)return;HOLD.on=false;MAPF.manual=false;MAPF.key='';LP.view=null;LP.no=false;SFU=null;this.save();planShow();if(window.K7MAP)K7MAP.auto()},
@@ -65,5 +67,6 @@ window.K7HOLD={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hd]');if(!b)return;e.stopPropagation();const v=b.dataset.hd;if(v==='x'?!HOLD.on:v==='1')K7HOLD.on();else K7HOLD.off()},true);
 /* the old keys of the map's own page: the same three */
 document.addEventListener('click',e=>{const b=e.target.closest('.navmapp .mapmodes button:not(.hdk),.navmapp .sysbtn');if(!b)return;e.stopPropagation();if(b.dataset.sysn)K7HOLD.pick('sys',b.dataset.sysn);else if(b.id==='plTab')K7HOLD.pick('site');else if(b.dataset.z==='loc'){K7HOLD.pick('sys');mapMode='loc';drawMap()}else K7HOLD.pick(b.dataset.z)},true);
+if(HOLD.on&&HOLD.glob)SFV='globe';
 K7HOLD.say();
 """

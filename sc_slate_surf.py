@@ -318,7 +318,9 @@ function surfSide(s){const pn=surfBody(s),B=SURF_SUN[pn],Y=surfYou(s);if(!Y){/* 
   +'<div class="dh"'+(ms.length?' style="margin-top:8px"':'')+'>NEAREST '+(surfMarks(pn).length?'MARKERS':'PLACES')+'</div>'+(surfMarks(pn).length?pn1.slice(0,Math.max(2,5-ms.length)).map(p=>row(p).replace('dr sfr','dr sfm')):pn1.slice(0,8-ms.length*2).map(row)).join('')
   +(reg?`<div class="dh" style="margin-top:8px">REGION</div><div class="dr">${esc(reg.n)}</div>`:'')
   +(!sun?'':`<div class="sfsun"><svg viewBox="-10 -10 20 20">${sun.day?'<circle r="4.5" fill="#ffd27a"/><circle r="8" fill="none" stroke="#ffd27a" stroke-width="2" stroke-dasharray="2 4.28"/>':'<path d="M3 -8A8 8 0 1 0 8 3A6.5 6.5 0 0 1 3 -8Z" fill="#9fb8d6"/>'}</svg><span class="t">${sun.next.toUpperCase()}</span><b>${surfIn2(sun.s)}<small>${hh}</small></b></div>`)+`<div class="sfage${surfOld(Y)?' old':''}"${sun?'':' style="margin-top:auto"'}>POSITION ${surfSays(Y)}</div>`}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-sfv]');if(!b)return;const v=b.dataset.sfv;if(v==='in'||v==='out'){surfZoom(v==='in'?1.6:1/1.6);return}SFT=performance.now();if(v==='far')SFU=SFV0?SFV0.u.map(x=>-x):null;else{if(v!=='mid')SFV=v;SFU=null}SFG=null;MAPF.manual=true;drawMap();mainView()});
+/* near, globe, far, mid, in and out: how the planet is shown */
+function surfView(v){if(v==='in'||v==='out'){surfZoom(v==='in'?1.6:1/1.6);return}SFT=performance.now();if(v==='far')SFU=SFV0?SFV0.u.map(x=>-x):null;else{if(v!=='mid')SFV=v;SFU=null}SFG=null;MAPF.manual=true;if(HOLD.on)K7HOLD.save();drawMap();mainView()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sfv]');if(b)surfView(b.dataset.sfv)});
 /* turning the globe: drag, it runs on a little when let go. Only the map is redrawn, once a frame */
 var SFG=null,SFQ=false,SFEND=0,SFT=0,SFP=new Map();
 document.addEventListener('click',e=>{if(performance.now()-SFEND<60){e.stopPropagation();e.preventDefault()}},true);

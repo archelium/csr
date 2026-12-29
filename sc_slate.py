@@ -968,7 +968,7 @@ SLATE_BODY = r"""
     </div>
     <div class="youside">
      <div class="panel cut">
-      <div class="ph">VITALS</div>
+      <div class="ph">VITALS<span class="r" id="yclk"></span></div>
       <div class="rings big" data-rings="full"></div>
       <span id="hr" style="display:none"></span><span id="hrb" style="display:none"></span>
      </div>
@@ -1679,7 +1679,7 @@ addEventListener('resize',layout);
 /* ---- live tick ---- */
 /* SC time: UTC date and time, year +930, Standard Earth Time */
 function scTime(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getUTCFullYear()+930}-${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} · ${z(d.getUTCHours())}:${z(d.getUTCMinutes())} SET`}
-function tick(){const pc=$('#pclk');if(pc)pc.textContent=new Date().toTimeString().slice(0,5);const c=$('#clk');if(!c)return;c.textContent=c.classList.contains('sct')?scTime():new Date().toTimeString().slice(0,8)}
+function tick(){const pc=$('#pclk');if(pc)pc.textContent=new Date().toTimeString().slice(0,5);const y=$('#yclk');if(y)y.textContent=scTime();const c=$('#clk');if(!c)return;c.textContent=c.classList.contains('sct')?scTime():new Date().toTimeString().slice(0,8)}
 function liveTick(){
  tick();
  hud();rings();

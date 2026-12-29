@@ -48,7 +48,7 @@ class Model(unittest.TestCase):
         self.assertEqual(run("['site','surf','sys'].map(k=>holdKey(H({on:false}),k,'surf',k!=='site'))"), ["no", "on", ""])
 
     def test_what_a_restart_brings_back(self):
-        self.assertEqual(run("holdLoad(JSON.stringify({on:true,map:'site',sys:'x',far:0,big:1}))"), {"on": True, "map": "site", "sys": None, "far": False, "big": True})
+        self.assertEqual(run("holdLoad(JSON.stringify({on:true,map:'site',sys:'x',far:0,big:1}))"), {"on": True, "map": "site", "sys": None, "far": False, "big": True, "glob": False})
         for bad in ("null", "''", "'{'", "'[]'", "'{\"on\":true,\"map\":\"x\"}'"):
             self.assertFalse(run(f"holdLoad({bad})")["on"], bad)
 
