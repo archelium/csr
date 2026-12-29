@@ -98,8 +98,8 @@ Pick whichever fits you. To record the game's live telemetry, see
   art in a **`CSR-data` folder right next to the exe** — delete that folder to wipe
   everything, or run the whole thing from a USB stick with no trace left on your
   PC. (If you put the exe somewhere read-only like *Program Files*, it falls back
-  to `%LOCALAPPDATA%\CSR`.) **Nothing leaves your PC** except fetching ship/weapon
-  artwork and your public RSI profile.
+  to `%LOCALAPPDATA%\CSR`.) **None of your data leaves your PC**, unless you
+  join a squad on Kestrel. CSR downloads artwork and your public RSI profile.
 
 > Run it from a normal folder you extracted it to (Desktop, Downloads, a folder
 > you made) — not from *inside* the zip, or its data won't stick.

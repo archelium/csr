@@ -9307,8 +9307,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 
       <div class="ab-sec">Privacy</div>
       <p>CSR runs <b>on your computer</b>. It reads your Star Citizen logs and your public RSI profile.
-         <b>No analytics, no tracking, none of your data is sent anywhere</b>. Your profile, pictures, 3D models and new
-         versions are downloaded.</p>
+         <b>No analytics, no tracking</b>. Your profile, pictures, 3D models and new versions are downloaded.
+         None of your data is sent anywhere, with one exception you turn on yourself: a squad shares your position and
+         status with its members, encrypted.</p>
 
       <div class="ab-sec">Data Sources</div>
       <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files and the Star
