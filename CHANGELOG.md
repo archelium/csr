@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-three 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-four 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -146,34 +146,42 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Improved
+- **Last Death on Phones:** Added a key on Kestrel's map card, with distance and direction. A tap sets the route.
+
+## [2.0.0-beta.45] — 2026-12-30
+
 ### New in CSR
-- **Read Ranks From mobiGlas:** Reads your rank and progress with every faction off the game's Rep page. You check the list before it's saved.
-- **Loadouts From Your Game Log:** Fills in the parts your ship really has, as far as the logs and telemetry know them, with the date. The rest is shown as Not Known.
-- **Several of the Same Ship:** A name for each, and a Loaner mark.
-- **Support File:** Versions, settings, CSR's log, Kestrel keys and page errors in one file for a bug report, under Settings > About.
-- **Port 2942:** CSR and Kestrel show when Windows has reserved the game's port for live data, with the command to free it.
-- **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
-- **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
-- **Weapons and Armor:** Looks with another model in a list of their own.
+- **Read Ranks From mobiGlas:** Rank and progress with every faction, read from the game's Rep page. A list to check before saving.
+- **Loadouts From Your Game Log:** The parts of your own ships, with date and parts not known.
+- **Several of the Same Ship:** Own names and a Loaner mark.
+- **Unreleased Ships:** 26 announced ships in the Catalog, with picture, size, crew, cargo and loaner.
+- **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions on the ship's page, with the differences from the standard ship.
+- **Weapons and Armor:** Separate list for looks with another model.
+- **Support File:** Versions, settings and logs in one file for bug reports, under Settings > About.
 
 ### New in Kestrel
-- **Squad in Ships:** Members in a ship as a ship with their number on all maps, with ship and role in the list.
-- **Squad Far Away:** Place name of every member in the list, such as "microTech, New Babbage", with the distance in Gm.
-- **Squad on the Planet Map:** All members on the same planet or moon, on foot too. Outside the picture on its edge with the distance.
-- **Squad on the Star Map:** Members in space, in stations and on other planets.
+- **Squad in Ships:** Members in a ship shown as a ship on all maps, with ship and role in the list.
+- **Squad Locations:** Place name of every member in the list, also on other planets, in stations and in space.
+- **Squad on the Maps:** All members on the planet map and the star map, at any distance.
 
 ### Improved
-- **Armor Looks:** One entry per piece in the Catalog and Loadouts, such as Warden Backpack, with all its looks. Search shows the look by name, for example First Legion.
-- **Loadouts:** 3D view over the full width, every gun changeable on its own, with its place on the ship. Built-in guns with their name.
+- **Search:** Armor looks listed by their own name and picture, such as First Legion.
+- **Catalog:** One entry per item with all its looks.
+- **Lists:** Search, sorting and position kept when you return to a list.
+- **Loadouts:** 3D view over the full width. Every gun changeable on its own.
+- **Kestrel's Map:** Opens a site when you are on foot or fly slowly near it. A map chosen in flight stays until you get out or tap SITE.
+- **Last Death:** First in every list on Kestrel for two hours.
+- **Live Data:** Notice in CSR and Kestrel when Windows has reserved port 2942, with the command to free it.
+- **Squad Uplink:** Added a message for a squad invite pasted into Settings.
 
 ### Fixed
-- **Horizon:** Fixed the scale stopping at 60° in steep climbs and dives. It now goes to 90°.
-- **Missile Warning:** Fixed the warning going on during a quantum jump.
-- **Last Death:** Fixed your last death missing in Kestrel's lists at a site or with other spots nearby. It stands on top for two hours, on a phone on the map card.
-- **Kestrel's Map:** Fixed the map changing to SITE while you fly over places. It opens on foot, or when you fly slowly near a site.
-- **Squad Uplink:** A squad invite pasted into Settings now says where it belongs.
-- **Squad:** Cut names and overlapping text in the row of a member who is down.
-- **Kestrel:** Fixed the bell cut off on an upright Xeneon Edge while you're not on a server.
+- **Horizon:** Fixed the scale stopping at 60° in steep climbs and dives.
+- **Missile Warning:** Fixed the warning staying on during a quantum jump.
+- **Last Death:** Fixed an issue where your last death was missing in Kestrel's lists.
+- **Squad:** Fixed cut names and overlapping text in the row of a member who is down.
+- **3D View:** Fixed weapons on the back and the leg facing the wrong way.
+- **Kestrel:** Fixed the bell being cut off on an upright Xeneon Edge.
 
 ## [2.0.0-beta.44] — 2026-12-29
 
