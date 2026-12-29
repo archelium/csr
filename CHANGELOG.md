@@ -147,6 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### Fixed
+- **Squad:** Members who are down or dead were missing in the list on MAIN beside the map.
 - **Parked Ship:** Missing on the maps when the game didn't report leaving the seat.
 
 ## [2.0.0-beta.43] — 2026-12-29

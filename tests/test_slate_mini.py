@@ -215,6 +215,21 @@ class FightTests(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node not installed")
+class SquadListTests(unittest.TestCase):
+    def test_a_member_who_is_down_stays_in_the_list(self):
+        """beta.43: with the map beside it the list on MAIN showed buttons only, and a member who is down is a <div class="sq dn">."""
+        import re
+        import sc_slate_mini
+        import sc_slate_squad
+        with open(sc_slate_squad.__file__, encoding="utf-8") as fh:
+            self.assertIn('<div class="sq dn ', fh.read())
+        with open(sc_slate_mini.__file__, encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("#ovr>#sq>:not(h3):not(button):not(.dn){display:none!important}", src)
+        self.assertEqual(re.findall(r"#ovr>#sq>button", src), [])           # both places that count rows
+        self.assertEqual(src.count("#ovr>#sq>:is(button,.dn)'"), 2)
+
+
 class SideTests(unittest.TestCase):
     """The list beside the map: what stands in it, and that it fits"""
     N = {"tabs": 1, "clear": 0, "suit": 2, "ship": 1, "marks": 0, "doors": 6, "near": 20, "spots": 3, "save": 1, "squad": 0, "guns": 2, "cm": 1, "route": 0, "svc": 1, "svl": 0,
