@@ -151,6 +151,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
 - **Weapons and Armor:** Looks with another model in a list of their own.
 
+### Improved
+- **Loadouts:** 3D view over the full width, every gun changeable on its own, with its place on the ship. Built-in guns with their name.
+
 ### Fixed
 - **Squad:** Cut names and overlapping text in the row of a member who is down.
 
