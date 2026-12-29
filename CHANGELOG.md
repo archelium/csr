@@ -148,6 +148,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in CSR
 - **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
+- **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
+- **Weapons and Armor:** Looks with another model in a list of their own.
 
 ### Fixed
 - **Squad:** Cut names and overlapping text in the row of a member who is down.

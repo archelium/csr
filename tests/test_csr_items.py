@@ -28,8 +28,26 @@ def node(js):
 
 
 class Answer(unittest.TestCase):
-    def test_editions_with_the_same_numbers_share_a_row(self):
-        self.assertEqual(list(P["ships"]), ["aegs_gladius", "drak_corsair"])
+    def test_classes_with_the_same_numbers_share_a_row(self):
+        got = sc_csr_items.payload({"orig_890jump": ("890", ""), "orig_890jump_hijacked": ("890", ""), "aegs_gladius": ("Gladius", ""), "aegs_gladius_pir": ("Gladius", "")})
+        self.assertEqual(sorted(got["ships"]), ["aegs_gladius", "aegs_gladius_pir", "orig_890jump"])       # an edition stays, for the choice
+        self.assertEqual((got["edOf"]["aegs_gladius_pir"], [e[1] for e in got["eds"]["aegs_gladius"]]), ("aegs_gladius", ["Standard", "Pirate"]))
+        self.assertNotIn("drak_corsair", got["eds"])
+
+    def test_editions(self):
+        d = sc_csr_items.SPECS.d
+        E = {e[0]: (b, e) for b, L in d["editions"].items() for e in L[1:]}
+        self.assertEqual(len(E), sum(len(L) - 1 for L in d["editions"].values()))                          # each belongs to one ship
+        for c, (b, e) in E.items():
+            self.assertIn(c, d["ships"])
+            self.assertNotIn(b, E)
+            self.assertTrue(e[1] and e[1] != "Standard", c)
+            A, B = ({p[0] for p in d["ships"][x]["load"]} for x in (b, c))
+            self.assertGreater(len(A & B) / len(A | B), .3, c)                                              # really the same ship
+        for L in d["editions"].values():
+            self.assertEqual((L[0][1:], len({e[1] for e in L})), (["Standard", ""], len(L)))
+        self.assertEqual(sorted(e[1] for e in d["editions"]["drak_corsair"]), ["Executive Hangar, Military", "Executive Hangar, Stealth", "Standard"])
+        self.assertFalse([c for c in E if any(w in c for w in ("_ai", "hijacked", "test", "unmanned", "dead"))])
 
     def test_rows(self):
         by = {r[0]: r for r in P["rows"]}
@@ -100,6 +118,29 @@ class Concepts(unittest.TestCase):
         self.assertTrue(build_concepts.in_game("Javelin", "AEGS", {"aegs_javelin": 1}, {}))
 
     @unittest.skipUnless(NODE, "needs node")
+    def test_edition_page(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; const a=go('drak_corsair'), b=go('drak_corsair_pyam_exec'), t=go('rsi_constellation_taurus_collector_military'), g=go('drak_golem_ox'); IT.sel=null; IT.kind='ship'; secItems(); const all=itRows(), l=El('#itT').innerHTML; IT.q='wikelo corsair'; const none=itRows().length; IT.q='corsair exec'; itTable(); const h=El('#itT').innerHTML; IT.q='corsair'; itTable(); return [a,b,t,g,all.filter(r=>/corsair/.test(r.c)).map(r=>r.c),none,h,El('#itT').innerHTML,IT.d.by.drak_corsair_pyam_exec.k];")
+        self.assertIn('value="drak_corsair" selected', got[0])
+        self.assertNotIn("Other Than Standard", got[0])
+        self.assertIn('value="drak_corsair_pyam_exec" selected', got[1])
+        self.assertIn("Other Than Standard", got[1])
+        self.assertIn("k=ship&c=drak_corsair_pyam_exec", got[1])
+        self.assertRegex(got[2], r'<span>Hydrogen</span><b class="it-mv"><small>19 \u2192</small> 33')
+        self.assertNotIn("itEd", got[3])
+        self.assertEqual(got[4:6], [["drak_corsair"], 0])
+        self.assertRegex(got[6], r'data-item="drak_corsair_(pyam_exec|exec_stealthindustrial)"')
+        self.assertIn('data-item="drak_corsair"', got[7])
+        self.assertEqual(got[8], "ship")
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_looks_with_another_model(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; return [go('behr_rifle_ballistic_02_civilian'),go('ksar_smg_energy_01_cc17'),IT.d.by.ksar_smg_energy_01_cc17.c,itSameModel(IT.d,'ksar_smg_energy_01','ksar_smg_energy_01_cc17'),itSameModel(IT.d,'gmni_rifle_ballistic_01','gmni_rifle_ballistic_01_collector01')];")
+        self.assertIn("Same Specs, Other Model", got[1])
+        self.assertEqual(got[2:], ["ksar_smg_energy_01", False, True])
+
+    @unittest.skipUnless(NODE, "needs node")
     def test_page_and_list(self):
         import test_csr_loadouts as L
         got = L.page("section='items'; IT.sel='anvl_odin'; secItems(); const a=html(); IT.d.by.anvl_odin.m=EVIL; IT.d.by.anvl_odin.x={...IT.d.by.anvl_odin.x,url:'javascript:alert(1)',role:EVIL}; secItems(); const b=html(); IT.sel=null; IT.kind='soon'; secItems(); const c=El('#itT').innerHTML; return [a,b,c,itRows().length,IT.d.list.filter(r=>r.k==='ship').some(r=>r.c==='anvl_odin')];")
@@ -147,6 +188,12 @@ class Page(unittest.TestCase):
         self.assertEqual(got, ["cds_undersuit_01_01_01", "kap_combat_heavy_legs_01_01_01", "kap_combat_heavy_arms_01_01_01", "kap_combat_heavy_core_01_01_01", "kap_combat_heavy_helmet_01_01_01", "kap_combat_heavy_backpack_01_01_01"])
         self.assertEqual(node("itWear({},'undersuit','u','x')"), ["u"])
         self.assertEqual(node("itWear({},'helmet','h','Odd Helmet')"), ["cds_undersuit_01_01_01", "h"])
+
+    def test_parts_of_an_edition(self):
+        a = "{load:[['g1','a'],['g2','a'],['old','b'],['e','']]}"
+        b = "{load:[['g1','c'],['g2','c'],['new','b'],['e','d']]}"
+        self.assertEqual(node(f"itEdParts({a},{b},c=>({{k:c==='b'?'shield':'gun'}}))"), [["a", "c", 2], ["", "d", 1]])        # a renamed slot is no difference
+        self.assertEqual(node("itEdMoved([['Fuel',[['H','19'],['Q','7']]]],[['Fuel',[['H','33'],['Q','7'],['X','1']]]])"), {"Fuel|H": "19", "Fuel|X": ""})
 
     def test_slots(self):
         self.assertEqual(node("itFits(D.ships,of('behr_lasercannon_s3'),of)").pop(0), ["aegs_gladius", 3])
