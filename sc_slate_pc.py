@@ -10,7 +10,7 @@ FLOOR = 12
 LIFT = 14                   # sizes under this get the limit: at 86 % it is 13.1 px
 
 PC_CSS = r"""
-#app.win{--tf:%dpx}html.pcw{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#39424b #0b0d10}html.pcw body{position:static;overflow:visible;height:auto}#app.win:not(.phone){position:absolute}
+#app.win{--tf:%dpx}html.pcw{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#39424b #0b0d10}html.pcw body{position:static;overflow:visible;height:auto}#app.win:not(.phone){position:absolute}#app.win:not(.phone) .osb{letter-spacing:0!important}
 """ % FLOOR
 
 PC_MODEL_JS = r"""
