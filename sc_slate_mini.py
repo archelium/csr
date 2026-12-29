@@ -80,7 +80,45 @@ function fightSvg(o) {
   });
   return h;
 }
-if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, miniHand, miniRects, stopMarks, wholeBody, fightOn, fightSvg};
+/* ---- the list beside the map: only what helps right now ----
+   A: the map decides, SITE shows the site, SURFACE places and services, SYSTEM jump goals. B: two tabs over it, NOW and PLACES */
+const SIDE = 'A', SIDE_ROW = 29, SIDE_HEAD = 26;
+/* s: {map: site, grid, surf, loc or sys, foot, combat, small, sq: the squad's rows stand over the list already, tab, svc: a service is chosen,
+   n: {block: rows there are}}. Gives the blocks in the order they stand: [id, first rows, most rows, height without rows, who goes last].
+   A block without rows is left out */
+function sidePlan(v, s) {
+  const N = s.n, H = SIDE_HEAD, now = [], places = [], sys = [];
+  /* the squad isn't in it: on foot its rows stand over the list, in a seat its tiles under the map */
+  if (s.combat) now.push(['guns', 1, 5, H, 1], ['cm', 1, 1, H + 1, 2]);
+  else if (s.foot) {
+    if (v === 'A' && !s.sq && !s.small) now.push(['suit', 2, 2, 0, 4]);
+    now.push(['ship', 1, 1, 0, 0]);
+    if (!s.small) now.push(['marks', 1, 3, H, 1]);
+    if (s.map === 'site') now.push(['doors', 2, 6, H, 2]);
+    else now.push(['near', 1, 5, H, 2]);
+    if (s.map !== 'site' && !s.small && v === 'A') now.push(['save', 1, 1, 18, 3]);
+  } else now.push(...(N.route ? [['route', 1, 5, H, 1]] : [['near', 1, 5, H, 1]]));
+  places.push(['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['spots', 1, 4, H, 3], ['near', 2, 9, H, 2]]), ['save', 1, 1, 18, 4]);
+  sys.push(['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['jump', 2, 9, H, 2], ['planets', 2, 8, H, 2], ['spots', 1, 3, H, 3]]), ['where', 2, 2, H, 9], ['stops', 3, 3, H, 9]);
+  const far = s.map === 'surf' ? places : s.map === 'sys' || s.map === 'loc' ? sys : null;
+  let L = v === 'B' ? [['tabs', 1, 1, 9, 0], ...(s.tab === 'places' && !s.combat ? (s.map === 'sys' || s.map === 'loc' ? sys : places) : now)] : s.combat || s.small || !far ? now : far;
+  if (s.small) L = L.filter(b => b[0] !== 'tabs');
+  if (!s.combat) L = [['clear', 1, 1, 9, 1], ...L];
+  return L.filter(b => N[b[0]] > 0);
+}
+/* how many rows each gets in `room` pixels: first the least of each, the most important first, then more from the top. The last ones of the
+   system list (9) always come, they are what the arrow leads to. {id: rows} */
+function sideFit(L, N, room) {
+  const out = {}, tail = L.filter(b => b[4] === 9), top = L.filter(b => b[4] !== 9);
+  let left = room - (tail.length ? 31 : 0);
+  for (const b of [...top].sort((p, q) => p[4] - q[4])) { const n = Math.min(b[1], N[b[0]]); let k = n; while (k > 0 && b[3] + k * SIDE_ROW > left) k--; if (k > 0 && (k === n || b[0] !== 'suit')) { out[b[0]] = k; left -= b[3] + k * SIDE_ROW; } }
+  for (const b of top) if (out[b[0]]) { const more = Math.min(Math.min(b[2], N[b[0]]) - out[b[0]], Math.floor(left / SIDE_ROW)); if (more > 0) { out[b[0]] += more; left -= more * SIDE_ROW; } }
+  for (const b of tail) out[b[0]] = Math.min(b[2], N[b[0]]);
+  return out;
+}
+/* time to the next sunrise or sunset */
+function sunText(sec) { const m = Math.max(0, Math.round(sec / 60)); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
+if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, miniHand, miniRects, stopMarks, wholeBody, fightOn, fightSvg, sidePlan, sideFit, sunText};
 """
 
 # in MAIN's shadow root. kd: MAIN has the map, kb: it is large
@@ -88,7 +126,7 @@ MINI_CSS = r"""
 #mm,#ovr{display:none}#mm{--rc:228px}
 #scP{display:none}.kd #scP{display:block;grid-area:sc;min-width:0;min-height:0}.kd #mn{position:relative}.kd :is(#sc,#mm,#ovr){position:absolute;grid-area:auto}.kd #sc{z-index:2}.kd :is(#you,#pin,#deck){position:relative}.kd #you,.kd #pin,.kd #deck{z-index:7}.sqh #you>:not(#sqs){visibility:hidden}#pin:has(.al,.sh) #pinc{visibility:hidden}.kd #tabs{display:none}.kd.br #tabs{display:grid}
 :is(.kd,.kc) #mm{display:flex;flex-direction:column;min-width:0;background:#14181c;border-radius:7px;box-shadow:var(--edge);overflow:hidden;contain:layout paint}
-#mm header{display:flex;align-items:center;gap:9px;height:34px;flex:none;padding:0 6px 0 13px;white-space:nowrap;cursor:pointer}#mm header b{font-size:15px;letter-spacing:.03em;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}#mm header span{font-size:13px;color:var(--lb);overflow:hidden;text-overflow:ellipsis;flex:1 9 0;min-width:0}#mm header span.a{color:var(--am)}#mm header .xp{width:17px;height:17px;color:var(--lb);margin-right:6px}
+#mm header{display:flex;align-items:center;gap:9px;height:34px;flex:none;padding:0 6px 0 13px;white-space:nowrap;cursor:pointer}#mm header b{font-size:15px;letter-spacing:.03em;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}#mm header span{font-size:13px;color:var(--lb);overflow:hidden;text-overflow:ellipsis;flex:1 9 0;min-width:0}#mm header span.a{color:var(--am);flex:none}#mm .sun{display:flex;align-items:center;gap:6px;height:26px;margin-left:auto;font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--tx);flex:none}#mm .sun .ic{width:18px;height:18px;color:#ffd27a}.kb #mm .sun{height:36px;padding:0 11px;border-radius:5px;background:#07090b;box-shadow:var(--well);font-size:15px}.k2.kb #mm .sun{padding:0 4px;background:none;box-shadow:none}.k2 #mm .ag u{display:none}#mm .ag span{flex:none;color:inherit;font-size:inherit}#mm .ag u{text-decoration:none}#mm .np{position:absolute;left:7px;top:7px;z-index:3;padding:3px 8px;border-radius:4px;background:#0b0e11e0;color:var(--am);font-size:12px;font-weight:700;letter-spacing:.04em;pointer-events:none}.kb #mm .np{display:none}#mm header .xp{width:17px;height:17px;color:var(--lb);margin-right:6px}
 #mm .ag{display:none;height:36px;padding:0 11px;align-items:center;gap:8px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);flex:none}#mm .ag i{width:11px;height:4px;border-radius:2px;background:#050607;box-shadow:inset 0 1px 1px #000,0 1px 0 #ffffff22}#mm .ag.on i{background:#f4f8fc;box-shadow:0 0 6px 1px #dbe7f2a0}
 .kb #mm header{height:46px;cursor:default;padding-right:calc(var(--rc) + 24px)}.kb #mm header b{font-size:18px}.kb #mm .ag{display:flex}.kb #mm header .xp{display:none}
 #mm .bd{flex:1;min-height:0;position:relative;margin:0 5px 5px}.kb #mm .bd{margin-right:calc(var(--rc) + 19px)}
@@ -104,7 +142,12 @@ MINI_CSS = r"""
 .kd:not(.br) #ovr #list .svr{display:none}.kb #ovr>#list,.kb #ovr>#zoom,.kb #ovr>#det{display:none!important}
 #nls{position:absolute;display:none;right:9px;width:calc(var(--rc) + 10px);bottom:7px;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;touch-action:pan-y;padding:0 5px}.kb #nls{display:flex;flex-direction:column;gap:8px}#mc{flex:none}#mc:empty{display:none}#nls.pl #ml{order:2}
 #nmo{display:none;position:absolute;right:14px;bottom:7px;width:var(--rc);height:26px;z-index:8;border-radius:5px;background:var(--cap);box-shadow:var(--caps);color:var(--t2);place-items:center}.kb.nmo #nmo{display:grid}.kb.nmo #nls{bottom:38px;-webkit-mask:linear-gradient(#000 calc(100% - 26px),transparent);mask:linear-gradient(#000 calc(100% - 26px),transparent)}.k2.kb #nmo{left:14px;right:14px;width:auto}
-#nls #ml{flex:none}#nls .ls{position:static;width:auto}#nls .sel{padding:9px 12px 11px;margin-bottom:8px}#nls .svr button{font-size:9px;letter-spacing:0}#nls #msv{height:38px;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);margin-top:9px}#msv .ic{width:17px;height:17px}#msv.w{background:linear-gradient(180deg,#ffd08a,#ffb347 45%,#d98a1e)!important;color:#0b0d10!important;letter-spacing:0!important;line-height:13px}#msv.g{background:linear-gradient(180deg,#a6f5c8,#4fe08f 45%,#2fae69)!important;color:#0b0d10!important}
+#nls #ml{flex:none}
+/* the list: rows of 29, headings of 26 */
+.sd h4{margin:5px 0 3px!important}.sd p,.sd p.t{height:29px}.sd p .ic{width:16px;height:16px;color:var(--lb);flex:none}.sd p b{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex:none}.sd .mt{width:20px;height:20px;flex:none}.sd .mt .ic{width:13px!important;height:13px!important;color:inherit!important}.sd p b.x{color:var(--lb);font-weight:600}.sd p.foc{background:#1b2128;box-shadow:-6px 0 0 #1b2128,6px 0 0 #1b2128}
+.sd .mb{display:flex;gap:5px;height:29px}.sd .mb button{flex:1;height:26px;border-radius:4px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--t2);background:var(--cap);box-shadow:var(--caps)}.sd .svr{height:44px;margin:0 0 6px}.sd .svr button{height:44px}.sd .cm2{height:30px}.sd>.key{display:flex;width:100%;height:32px;margin-bottom:6px}.sd #msv{height:36px!important;margin-top:9px}.sd .r3 b{width:44px;text-align:right}.sd .r3.hd{height:21px;font-size:11.5px;color:var(--lb)}.sd .r3.hd b{color:var(--lb);font-weight:600}.sd .r3.hd span{letter-spacing:.1em;font-weight:600}
+.sd .tb{display:grid;grid-template-columns:1fr 1fr;gap:5px;height:38px}.sd .tb button{height:32px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps)}.sd .tb .on{background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb);color:#0b0d10}
+.kb.nohz #ovr>#hz{display:none}#nls .ls{position:static;width:auto;max-height:none!important;overflow:visible!important}#nls .sel{padding:9px 12px 11px;margin-bottom:8px}#nls .svr button{font-size:9px;letter-spacing:0}#nls #msv{height:38px;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);margin-top:9px}#msv .ic{width:17px;height:17px}#msv.w{background:linear-gradient(180deg,#ffd08a,#ffb347 45%,#d98a1e)!important;color:#0b0d10!important;letter-spacing:0!important;line-height:13px}#msv.g{background:linear-gradient(180deg,#a6f5c8,#4fe08f 45%,#2fae69)!important;color:#0b0d10!important}
 /* the order line lies on the map or the ship, never under the lists */
 #ovr #sqo{width:min(560px,calc(100% - var(--rc) - 38px))}
 /* the small ship or body */
@@ -133,7 +176,7 @@ MINI_PAGE_CSS = r"""
 /* small: only what can be read */.navdock.small .mapwrap svg [font-size="9"],.navdock.small .mapwrap svg [font-size="8.5"]{display:none}.navdock.small .mapwrap svg [font-size="10"]{font-size:13px}.navdock.small .mapwrap svg [font-size="10.5"],.navdock.small .mapwrap svg [font-size="11"]{font-size:14.5px}.navdock.small .mapwrap svg [font-size="12"]{font-size:16px}#app.wide .navdock.small .mapwrap svg [font-size="12"]{font-size:13px}#plSE text{font-size:13.5px;font-weight:700;fill:#f6f8fa}
 .navdock.small #navPlan,.navdock.small .mapwrap{pointer-events:none}.navdock.ord:not(.small) #plZ,.navdock.ord:not(.small) #plS{bottom:74px}
 .navdock:not(.small) #plK{width:58px;max-height:calc(100% - 20px);grid-auto-rows:minmax(0,52px);gap:5px}.navdock:not(.small) #plK:has(>:nth-child(4)){height:calc(100% - 20px)}.navdock #plK .pkey{min-width:0;min-height:0;width:58px;padding:0}.navdock #plK .pkey[data-plf="a"]{font-size:14px}
-.navdock .navside{flex:none!important;display:flex!important;flex-direction:column;gap:8px;overflow:visible!important;min-width:0}.navdock .navside>*{min-width:0;flex:none!important}.navdock .navside .kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.navdock .navside .kv b{white-space:normal;text-align:right;margin-left:auto}.navdock .navside .row{flex-wrap:wrap}
+.navdock .navside{display:none!important}.plnear:not(:has(.nr)){display:none!important}.navdock.old .navside{flex:none!important;display:flex!important;flex-direction:column;gap:8px;overflow:visible!important;min-width:0}.navdock .navside>*{min-width:0;flex:none!important}.navdock .navside .kv{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}.navdock .navside .kv b{white-space:normal;text-align:right;margin-left:auto}.navdock .navside .row{flex-wrap:wrap}
 #app.phone .navdock #navPlan{flex:1;height:auto}#app.phone .navdock .navmapp .mapwrap{flex:1}#app.phone .navdock .navmapp .mapwrap svg{flex:1!important;height:100%!important;aspect-ratio:auto}
 .navdock .plnear .rows{display:block!important}.navdock .plnear .nr{min-height:40px;grid-template-columns:22px minmax(0,1fr) auto;gap:8px}.navdock .plnear .nr svg{width:20px;height:20px}.navdock .plnear .nr b{font-size:15px}.navdock .plnear .nr small{font-size:12.5px}.navdock .plnear .nr em{font-size:20px}
 """
@@ -144,7 +187,7 @@ const MB={on:false,kind:null,m:miniNew((()=>{try{return localStorage.getItem('k7
 const mbDiv=(id,h)=>{const e=document.createElement('div');e.id=id;if(h)e.innerHTML=h;return e},mbBox=(e,r)=>{st(e,'left',r[0]+'px');st(e,'top',r[1]+'px');st(e,'width',Math.max(0,r[2])+'px');st(e,'height',Math.max(0,r[3])+'px')};
 const mbCalm=matchMedia('(prefers-reduced-motion:reduce)');
 const mmE=document.createElement('section'),ovrE=mbDiv('ovr','<div id="nls"><div id="mc"></div><div id="ml"></div><slot name="nside"></slot></div><button id="nmo" type="button" data-a="nmore" aria-label="More"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>'),phS=mbDiv('phS'),scP=mbDiv('scP'),DOCK=['nmap','nside'].map(n=>{const e=document.createElement('div');e.slot=n;e.className='navdock';return e});
-mmE.id='mm';mmE.innerHTML=`<header><b></b><span></span><button class="ag" data-a="mapauto"><i></i>AUTO GROW</button><svg class="ic xp" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></header><div class="bd"><slot name="nmap"></slot><svg id="fgt" role="img" aria-label="Shields and hits"></svg></div>`;
+mmE.id='mm';mmE.innerHTML=`<header><b></b><span></span><div class="sun" hidden></div><button class="ag" data-a="mapauto"><i></i><span>AUTO<u> GROW</u></span></button><svg class="ic xp" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></header><div class="bd"><slot name="nmap"></slot><svg id="fgt" role="img" aria-label="Shields and hits"></svg><i class="np" hidden></i></div>`;
 Q('#mn').append(scP,mmE,ovrE);
 const NAVM=document.querySelector('#page-nav .navmapp'),NAVL=document.querySelector('#page-nav .navside'),NAVG=NAVM&&NAVM.parentNode;
 /* the map is on screen: on its own page or in MAIN */
@@ -162,14 +205,14 @@ function mbDock(k){if(MB.kind===k)return;const was=MB.kind,home=()=>{NAVG.append
 function mbColumn(){ovrE.querySelectorAll(':scope>#hz,:scope>#sq').forEach(e=>e.remove());if(MB.kind!=='col')return;const e=Q('#fl>#sq')||Q('#fl>#hz');if(e){e.replaceWith(phS);ovrE.append(e)}}
 function mbMeasure(){const mn=Q('#mn'),a=mn.getBoundingClientRect(),z=a.width/mn.clientWidth||1,at=e=>{const b=e.getBoundingClientRect();return[(b.left-a.left)/z,(b.top-a.top)/z,b.width/z,b.height/z]},g=5;let S=at(scP);if(S[2]<200||S[3]<120)return false;const col=MB.kind==='col';
  if(col){const m=at(phS);if(m[3]>20)MB.M=m}else if(S[2]>S[3]){const w=Math.round((S[2]-g)*.58);MB.M=[S[0]+w+g,S[1],S[2]-w-g,S[3]];S=[S[0],S[1],w,S[3]]}else{const h=Math.round((S[3]-g)*(MB.m.big?.66:.56)),lb=Math.round(h*.36)+'px';ovrE.style.setProperty('--lbh',lb);mmE.style.setProperty('--lbh',lb);MB.M=[S[0],S[1]+h+g,S[2],S[3]-h-g];S=[S[0],S[1],S[2],h]}
- MB.S=S;mbBox(ovrE,S);const h=S[3],cv=RTC.contains('cv')&&!foot,hz=col?Math.max(150,Math.min(cv?236:282,h-(cv?263:232))):-9,n=RT.querySelectorAll('#ovr>#sq>button').length,big=MB.m.big,row=n>4||h<440?46:62,sqa=big?Math.max(120,h-58-170):h-120,/* whole rows only */sqm=26+Math.max(1,Math.floor((sqa-26)/(row+5)))*(row+5),sqh=Math.min(sqm,26+n*(row+5)),sq=col&&RTC.contains('sqf'),v={'--hz':hz+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};
+ MB.S=S;mbBox(ovrE,S);const h=S[3],cv=RTC.contains('cv')&&!foot,nohz=SIDE==='A'&&col&&MB.m.big&&foot&&!RTC.contains('sqf')&&LIFE.st==='ok',hz=nohz?-9:col?Math.max(150,Math.min(cv?236:282,h-(cv?263:232))):-9,n=RT.querySelectorAll('#ovr>#sq>button').length,big=MB.m.big,row=n>4||h<440?46:62,sqa=big?Math.max(120,h-58-170):h-120,/* whole rows only */sqm=26+Math.max(1,Math.floor((sqa-26)/(row+5)))*(row+5),sqh=Math.min(sqm,26+n*(row+5)),sq=col&&RTC.contains('sqf'),v={'--hz':hz+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};
  MB.lh=Math.max(0,sq?h-sqh-61-62:h-hz-67-62);v['--lh']=MB.lh+'px';for(const k in v)if(ovrE['_'+k]!==v[k]){ovrE['_'+k]=v[k];ovrE.style.setProperty(k,v[k])}
- st(Q('#nls'),'top',(sq?52+sqh+9:58+hz+9)+'px');return true}
+ RTC.toggle('nohz',nohz);{const t=sq?52+sqh+9:58+hz+9;st(Q('#nls'),'top',t+'px');MB.room=(MB.kind==='two'&&big?Math.round(h*.36):h-t-7)}return true}
 /* the 3D view keeps its size while it moves and is only scaled. Its canvas is made new once, at the end */
 function mbFreeze(r){if(MB.fz)return;MB.fz=[r[2],r[3]];Object.assign(Q('#view').style,{inset:'auto',left:0,top:0,width:r[2]+'px',height:r[3]+'px',transformOrigin:'0 0'})}
 function mbThaw(){if(!MB.fz)return;MB.fz=null;Object.assign(Q('#view').style,{inset:'',left:'',top:'',width:'',height:'',transform:''});if(SC)SC.wake(20)}
 function mbPlace(up){const[s,m]=miniRects(MB.S,MB.M,MB.p,up),sc=Q('#sc'),big=MB.m.big;mbBox(sc,s);mbBox(mmE,m);if(MB.fz){const k=Math.max(s[2]/MB.fz[0],s[3]/MB.fz[1]);Q('#view').style.transform=`translate(${(s[2]-MB.fz[0]*k)/2}px,${(s[3]-MB.fz[1]*k)/2}px) scale(${k})`}
- st(sc,'zIndex',up==null?(big?5:2):up?5:2);st(mmE,'zIndex',up==null?(big?2:4):up?2:5);if(window.PLON)K7PLAN.view()}
+ st(sc,'zIndex',up==null?(big?5:2):up?5:2);st(mmE,'zIndex',up==null?(big?2:4):up?2:5);if(window.PLON)K7PLAN.view();else if(mapMode==='surf'&&typeof surfPic==='function')/* the planet's picture lies where the map is, it goes along */surfPic()}
 /* SC_PADS asks: the small picture has its numbers over it and nothing beside it */
 const mbPads=()=>mbBig()?[8,8,foot?54:60,12]:MB.on&&S.port?[44,246,foot?12:14,foot?10:6]:null;
 function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggle('small',!big);if(SC)SC.small=big;if(big){S.br=null;if(SC)SC.home&&SC.home()}
@@ -200,22 +243,53 @@ addEventListener('blur',()=>MB.down.clear());
 const mbHeld=()=>MB.down.size>0||performance.now()-MB.up<MINI.LIFT,mbDanger=()=>{const a=MODEL.ann||{};return S.life!=='ok'||!foot&&(a.hit==='maj'||a.misl==='maj')||waOn()};
 function mbStep(){{const o=Q('#sqo');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const k=mbKind();if(k!==MB.kind){/* NAV was open while the game was closed: its map is in MAIN now, large */const nav=!!k&&k!=='card'&&!!document.querySelector('#page-nav.on');mbDock(k);MB.sig='';if(nav)go('ship');if(MB.on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay();if(nav)mbHand(true)}if(k==='card'){mbHead();return}if(!MB.on||!MODEL.live||!seat)return;
  if(miniStep(MB.m,{now:performance.now(),foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger:mbDanger(),held:mbHeld()}))mbGo();
- const sg=[Q('#mn').clientWidth,Q('#mn').clientHeight,LAYK,scP.offsetHeight,RTC.contains('cv'),RTC.contains('sqf'),RT.querySelectorAll('#ovr>#sq>button').length,phS.offsetHeight].join();if(sg!==MB.sig&&!MB.fz){MB.sig=sg;if(mbMeasure())mbPlace();if(SC)SC.fit()}
+ const sg=[Q('#mn').clientWidth,Q('#mn').clientHeight,LAYK,scP.offsetHeight,RTC.contains('cv'),RTC.contains('sqf'),foot,S.life,RT.querySelectorAll('#ovr>#sq>button').length,phS.offsetHeight].join();if(sg!==MB.sig&&!MB.fz){MB.sig=sg;if(mbMeasure())mbPlace();if(SC)SC.fit()}
  /* high over a planet: all of it, unless you chose */if(mapMode==='surf'&&!MAPF.manual&&!S.foot&&!window.PLON){const w=wholeBody(SFV==='globe',(MODEL.flight||{}).alt);if(w!==(SFV==='globe')){SFV=w?'globe':'near';SFU=null;drawMap()}}
  RTC.toggle('flk',!!window.PLON&&document.querySelectorAll('#plK>*').length>3);{const e=Q('#nls'),more=mbBig()&&e.scrollHeight-e.clientHeight-e.scrollTop>6;if(MB.more!==more){MB.more=more;RTC.toggle('nmo',more)}}
  DOCK[0].classList.toggle('ord',RTC.contains('ord'));mbHead()}
 /* the small map in space combat */
 function mbFight(){const q=MODEL.flight.quantum||{},on=!!MB.kind&&fightOn({space:S.view==='space',foot:onFoot(),travel:q.state==='traveling',plan:window.PLON,big:mbBig(),combat:MODEL.live&&!!MODEL.ship&&(CV.on||mbDanger())});if(MB.fight!==on){MB.fight=on;RTC.toggle('fgt',on);L4=0}if(!on)return;
  const e=Q('#fgt'),W=e.clientWidth,H=e.clientHeight;if(W<120||H<120)return;put(e,fightSvg({v:shieldVals(),state:NOSH()?'NONE':S.off?'OFF':'',L:HITT?HITT.list:[],now:Date.now(),W,H,ship:z=>K7SHIP.mark({head:0,own:true,size:z})}))}
-function mbHead(){mbFight();const h=mmE.querySelector('header');let b,s,old='';if(MB.fight){b='SHIELDS AND HITS';s=''}else if(window.PLON){const f=K7PLAN.S.floor,y=K7PLAN.S.you,up=K7SHIP.title();b=up||(LP.d.grid?'GRID':K7PLAN.S.auto&&y&&y.inside&&y.floor==null?'BETWEEN FLOORS':f?plFl(f.b.F[f.i].n)[0]:K7PLAN.S.auto&&y?'OUTSIDE':'WHOLE SITE');s=!LP.ground?'No Position':f&&!up?plB(f.b):LP.d.grid?LP.d.body:LP.d.name;const a=K7PLAN.S.seen==null?0:plNow()-K7PLAN.S.seen;if(a>8){s=Math.round(a)+' s old';old='a'}}
+function mbHead(){mbFight();const h=mmE.querySelector('header');let b,s,old='';if(MB.fight){b='SHIELDS AND HITS';s=''}else if(window.PLON){const f=K7PLAN.S.floor,y=K7PLAN.S.you,up=K7SHIP.title();b=up||(LP.d.grid?'GRID':K7PLAN.S.auto&&y&&y.inside&&y.floor==null?'BETWEEN FLOORS':f?plFl(f.b.F[f.i].n)[0]:K7PLAN.S.auto&&y?'OUTSIDE':'WHOLE SITE');s=f&&!up?plB(f.b):LP.d.grid?LP.d.body:LP.d.name;const a=K7PLAN.S.seen==null?1e9:plNow()-K7PLAN.S.seen;if(a>8){s=a>K7PLAN.LOST?'NO POSITION':Math.round(a)+' s old';old='a'}}
  else if((MODEL.flight.quantum||{}).state==='traveling'&&!S.foot){b='QUANTUM JUMP';s=shortN(MODEL.flight.quantum.dest||QTD||'')}else if(mapMode==='surf'){b=String(surfBody(mapView)||'').toUpperCase();s=placeNow()||''}else if(mapMode==='loc'){b='LOCAL';s=anchorFor(mapView)||''}else{b=SYSN[mapView]+' SYSTEM';s=placeNow()||''}
- put(h.children[0],esc(b));put(h.children[1],esc(s));h.children[1].className=old;cls(h.querySelector('.ag'),'on',MB.m.auto)}
+ const np=mmE.querySelector('.np'),small=!mbBig();hide(np,!old);if(old)put(np,esc(s));put(h.children[0],esc(b));put(h.children[1],old&&small?'':esc(s));h.children[1].className=old&&small?'':old;
+ {const e=h.querySelector('.sun'),n=S.foot&&!S.eva&&!S.nopos&&PL.u&&PL.B&&S.life==='ok'?surfSun(PL.B,PL.u,surfNow()):null;hide(e,!n);if(n)put(e,ic(n.day?'x-sundn':'x-sunup')+'<i>'+sunText(n.s)+'</i>')}
+ cls(h.querySelector('.ag'),'on',MB.m.auto)}
 /* ---- what NAV and the 3D maps have beside the map: services, places, your spots, the card with its way there ---- */
-function mbList(){const e=Q('#ml');if(!mbBig()){put(e,'');put(Q('#mc'),'');return}const b=S.br;let h='',d='';MB.flat=true;S.br={sys:'system',loc:'local',surf:'surf'}[mapMode];try{d=S.sel?detail():'';const ss=spotState();h=(MODEL.live?`<div class="ls">${svKeys()}${S.svc?svList(6):mapList()}${S.svc&&S.route?'<button class="key" data-a="clear">CLEAR ROUTE</button>':''}</div>`:'')+(MODEL.live&&SPOTS.list&&S.life==='ok'?`<button id="msv" class="${ss==='wait'?'w':ss==='ok'?'g':''}" data-a="save">${ss==='wait'?'<span>TYPE<br>/showlocation</span>':spotIc('s')+(ss==='ok'?'SAVED':'SAVE SPOT')}</button>`:'')}finally{MB.flat=false;S.br=b}put(e,h);put(Q('#mc'),d?`<div class="ls sel">${d}</div>`:'');/* at a site its doors, terminals and stairs come first */cls(Q('#nls'),'pl',!!window.PLON&&!LP.d.grid);for(const p of e.querySelectorAll('[data-a^="to:"]'))cls(p,'on',S.sel&&'to:'+encodeURIComponent(S.sel.n)===p.dataset.a)}
+const mbRow=(i,t,b,o={})=>`<p class="${o.a?'t':''} ${o.c||''}"${o.a?` data-a="${o.a}"`:''}>${i}<span>${esc(t)}</span><b class="${o.b||''}">${b}</b></p>`,mbArr=d=>arrow(d);
+/* where every block takes its rows from: [how many there are, rows -> HTML] */
+function mbBlocks(small){const q=SQ(),W=SQW(),mr=small?S.foot?mr3():A.hd||0:0,P=K7PLAN,at=window.PLON&&!LP.d.grid&&P.S.you&&P.S.seen!=null&&plNow()-P.S.seen<=P.LOST?P.S.you:null,doors=at?P.near(at):[],pos=!S.nopos,
+  sh=S.foot&&pos&&(S.mkn||[]).find(x=>x[3][5].k==='h'),s0=!sh&&S.foot&&pos&&S.ship0&&!S.ship0.sign?S.ship0:null,places=pos?(PL.near||[]).filter(x=>x[1]>.03):[],spots=pos?(S.mkn||[]).filter(x=>x[3][5].k!=='h'):[],marks=q&&W?[...q.marks].sort((a,b)=>b.forYou-a.forYou||a.age-b.age):[],here=mapView===HERE.sys,r=routeOf(),D=nvDrive(),fq=MODEL.flight.qt,rows=here?nvRows():[],
+  pl=here?[]:(STARMAP[mapView]||[]).filter(x=>x[1]==='planet'),st=[...document.querySelectorAll('#navStops .row:not(.unit)')],zone=k=>(document.getElementById(k)||{}).textContent||'\u2014',G={};
+ weapons.forEach(w=>{const k=w[0]+' '+w[1];(G[k]=G[k]||[0,0,true])[0]++;if(w[2]&&w[3])G[k][1]++;if(!w[2])G[k][2]=false});const guns=Object.entries(G),ss=spotState(),X=S.foot?suitState():null,
+  fuel=d=>{const u=D?nvFuel(D,d):null,no=u!=null&&fq!=null&&u>fq;return`<b class="${no?'r':''}">${u==null?'\u2014':no?'NO':u<1?'<1 %':Math.round(u)+' %'}</b>`};
+ return{tabs:[1,()=>`<div class="tb"><button data-a="side:now" class="${MB.tab==='places'?'':'on'}">NOW</button><button data-a="side:places" class="${MB.tab==='places'?'on':''}">PLACES</button></div>`],
+ clear:[S.route&&!(S.sel&&routeKey()===S.sel.n)?1:0,()=>'<button class="key" data-a="clear">CLEAR ROUTE</button>'],
+ suit:[X?2:0,()=>{const t=outT==null||MODEL.env.temp==null?null:outT,R=X.X;return mbRow(ic('x-alt'),'Outside',t==null?'\u2014':k2tn(t)+' \u00b0C',{b:X.T.ok||MODEL.env.cabin?'':'r'})+mbRow(ic('x-warn'),'Radiation',R.rate>0?R.rate.toFixed(1)+' REM/s':'none',{b:R.lv==='bad'?'r':R.lv==='warn'?'a':''})}],
+ ship:[sh||s0?1:0,()=>sh?mbRow(ic('x-ship'),sh[3][0]||SH().short||'Your Ship',mbArr(sh[2]-mr)+kmT(sh[1]),{a:'to:'+encodeURIComponent(sh[0]),c:(small?routeKey()===sh[0]:S.sel&&S.sel.n===sh[0])?'on':''}):(()=>{const e=s0.e-A.U[0],n=s0.n-A.U[1];return mbRow(ic('x-ship'),SH().short||'Your Ship',mbArr(Math.atan2(e,n)/R2-mr)+kmT(Math.hypot(e,n)),{a:'toship',c:S.route&&S.route.ship?'on':''})})()],
+ /* a tap shows the marker on the map and what you can do with it */
+ marks:[marks.length+(marks.some(k=>NQ.foc==='k'+k.ref)?1:0),n=>H4('x-pin','MARKERS',marks.length>1?marks.length:'')+(()=>{let o='',left=n;for(const k of marks){if(left<1)break;const f=NQ.foc==='k'+k.ref,a=sqAt(sqTo(W,k)),K=SQ_KIND[k.kind],B=k.forYou?[['yes','ON IT'],['no',"CAN'T"]]:k.by===0?[['del','CANCEL']]:!SQ_ORDERS.includes(k.kind)&&k.kind!=='enemy'?[['taken','TAKEN']]:[];o+=mbRow(`<i class="mt ${k.kind}">${ic(K[0])}</i>`,K[1].charAt(0)+K[1].slice(1).toLowerCase(),a.t,{a:'mk:k:'+k.ref,c:f?'foc':'',b:k.kind==='enemy'?'a':''});left--;if(f&&B.length&&left>0){o+='<div class="mb">'+B.map(([b,t])=>`<button data-a="mk:${b}:${k.ref}">${t}</button>`).join('')+'</div>';left--}}return o})()],
+ doors:[doors.length,n=>H4('x-pin','NEAREST TO YOU')+doors.slice(0,n).map(d=>mbRow(mbArr(d.a+90),d.n+(d.up?`, ${Math.abs(d.up)} ${d.up>0?'Up':'Down'}`:''),Math.round(d.d)+' m')).join('')],
+ near:[places.length,n=>{const k=routeKey(),ms=places.filter(x=>S.pin[x[0]]),L=ms.slice(0,2).concat(places.filter(x=>!ms.includes(x))).slice(0,n);return H4('x-pin','NEAREST')+L.map(x=>mbRow(mbArr(x[2]-mr)+(S.pin[x[0]]?`<i class="mn">${S.pin[x[0]]}</i>`:''),x[0],kmT(x[1]),{a:'to:'+encodeURIComponent(x[0]),c:(small?k===x[0]:S.sel&&S.sel.n===x[0])?'on':''})).join('')}],
+ spots:[here?spots.length:(SPOTS.list||[]).filter(x=>x.sys===mapView&&x.k!=='h').length,n=>here?H4('','YOUR SPOTS',spots.length)+spots.slice(0,n).map(x=>mbRow(spotIc(x[3][5].k),x[3][0],(x[3][5].r?'\u2248 ':'')+kmT(x[1]),{a:'to:'+encodeURIComponent(x[0])})).join(''):spotAway(mapView,n)],
+ save:[MODEL.live&&SPOTS.list&&S.life==='ok'?1:0,()=>`<button id="msv" class="${ss==='wait'?'w':ss==='ok'?'g':''}" data-a="save">${ss==='wait'?'<span>TYPE<br>/showlocation</span>':spotIc('s')+(ss==='ok'?'SAVED':'SAVE SPOT')}</button>`],
+ guns:[guns.length||1,n=>H4('i-weapon','WEAPONS')+(guns.slice(0,n).map(([k,v])=>mbRow('',k,!v[2]?'NO POWER':k2M()==='NAV'?'NAV MODE':v[1]+'/'+v[0],{b:v[2]?'':'r'})).join('')||'<p><span class="d">None at this seat</span></p>')],
+ cm:[1,()=>{const c=MODEL.cm;return H4('x-decoy','COUNTERMEASURES')+`<div class="cm2"><span>Decoy<b>${c.decoy==null?'\u2014':c.decoy}</b></span><span>Noise<b class="${c.noise!=null&&c.noise<8?'a':''}">${c.noise==null?'\u2014':c.noise}</b></span></div>`}],
+ route:[r&&r.plan?r.stops.length:0,n=>H4('x-pin','ROUTE',r.stops.length>n?r.stops.length+' stops':'')+r.stops.slice(0,n).map((x,i)=>{const p=roadX().spot(x);return mbRow(`<i class="mn"${i?' style="background:#2a323b;color:#f6f8fa"':''}>${i+1}</i>`,shortN(routeName(x,r.stops,1)),x.s==null?p?kmT(p[0]):'\u2014':mmss(x.s),{a:p&&p[2]?'to:'+encodeURIComponent(p[2]):'jsel:'+encodeURIComponent(x.marker)})}).join('')],
+ svc:[1,()=>svKeys()],svl:[S.svc?9:0,n=>svList(n)],
+ jump:[rows.length,n=>'<p class="r3 hd"><span>JUMP TO</span><b>TIME</b><b>FUEL</b></p>'.replace('<p class="r3 hd">','<p class="r3 hd" style="height:26px">')+rows.slice(0,n).map(x=>`<p class="t r3" data-a="jsel:${encodeURIComponent(x.n)}">${x.m?`<i class="mn">${x.m}</i>`:''}<span>${esc(shortN(x.n))}</span><b>${D?mmss(nvTime(D,x.d)):'\u2014'}</b>${fuel(x.d)}</p>`).join('')],
+ planets:[pl.length,n=>H4('x-sys','PLANETS')+pl.slice(0,n).map(x=>mbRow('',x[0],'')).join('')],
+ where:[2,()=>H4('x-pin','WHERE YOU ARE')+mbRow('','Zone',esc(zone('navZone')))+mbRow('','Jurisdiction',esc(zone('navJur')))],
+ stops:[st.length,n=>H4('x-clock','LAST STOPS')+st.slice(0,n).map(e=>mbRow('',(e.firstChild||{}).textContent||'',esc((e.querySelector('.r')||{}).textContent||''),{b:'x'})).join('')]}}
+function mbSide(small,room){const B=mbBlocks(small),n={};for(const k in B)n[k]=B[k][0];const map=window.PLON?LP.d.grid?'grid':'site':mapMode,s={map,foot:S.foot,combat:!S.foot&&CV.on,small,sq:RTC.contains('sqf'),tab:MB.tab,svc:!!S.svc,n},L=sidePlan(SIDE,s),F=sideFit(L,n,room);return L.filter(b=>F[b[0]]).map(b=>B[b[0]][1](F[b[0]])).join('')}
+/* the small map on foot has the same list, shorter */
+const mbSmall=()=>MB.on&&!mbBig()&&!S.br&&S.life==='ok'&&seat!=='eva';
+function mbList(){const e=Q('#ml');if(!mbBig()){put(e,'');put(Q('#mc'),'');return}const b=S.br,c=Q('#mc');let h='',d='';MB.flat=true;S.br={sys:'system',loc:'local',surf:'surf'}[mapMode];try{d=S.sel?detail():'';put(c,d?`<div class="ls sel">${d}</div>`:'');if(MODEL.live)h=`<div class="ls sd">${mbSide(false,Math.max(60,(MB.room||150)-(d?c.offsetHeight+8:0)))}</div>`}finally{MB.flat=false;S.br=b}put(e,h)}
 /* no half rows in the list under the horizon */
-function mbTrim(){const e=Q('#list');if(!MB.on||S.br||!e.clientHeight)return;const h=e.clientHeight,L=[...e.children];let off=true;/* a heading goes with its rows */for(const c of L.reverse()){const x=c.offsetTop+c.offsetHeight>h+1||off&&c.tagName==='H4';if(!x)off=false;st(c,'visibility',x?'hidden':'')}}
+function mbTrim(){const e=Q('#list');if(!MB.on||S.br||!e.clientHeight||e.querySelector('.sd'))return;const h=e.clientHeight,L=[...e.children];let off=true;/* a heading goes with its rows */for(const c of L.reverse()){const x=c.offsetTop+c.offsetHeight>h+1||off&&c.tagName==='H4';if(!x)off=false;st(c,'visibility',x?'hidden':'')}}
 /* taps: a place opens its card, a jump goal shows on the system map */
 function mbAct(k,v){if(k==='mapauto'){MB.m.auto=!MB.m.auto;try{localStorage.setItem('k7.mapauto',MB.m.auto?'1':'0')}catch(e){}return true}
+ if(k==='side'){MB.tab=v;return true}if(k==='mk'){navDo(v);return true}
  if(k==='nmore'){const e=Q('#nls');e.scrollBy({top:e.clientHeight*.8,behavior:mbCalm.matches?'auto':'smooth'});return true}
  if(!mbBig())return false;const n=()=>decodeURIComponent(v);
  if(k==='to'){const x=n(),q=spotOf(x);S.sel=S.sel&&S.sel.n===x||!q?null:{n:x,t:'poi',q,body:PL.body};return true}

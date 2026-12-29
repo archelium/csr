@@ -49,6 +49,7 @@ function fitCheck(moving) {
     if (h && cs(e).pointerEvents !== 'none' && !(e.closest('svg'))) { let own = false; for (let p = h; p; p = up(p)) if (p === e) own = true; for (let p = e; p && !own; p = up(p)) if (p === h) own = true; if (!own && !h.contains(e) && !h.closest('#ticker,#toasts')) { const o = cs(h); if (!/, 0\)$|transparent/.test(o.backgroundColor) || o.backgroundImage !== 'none') add('covered', t, name(e), name(h)) } }
   }
   if (moving) return out;
+  { const r = window.KMAIN && KMAIN.root.querySelector('#rt'), l = r && r.classList.contains('kb') && KMAIN.root.querySelector('#nls'); if (l && !full && !KMAIN.S.sel && l.scrollHeight > l.clientHeight + 8 && !(window.PLON === false && mapMode !== 'surf') && l.clientHeight) add('list has to scroll', l.scrollHeight + ' in ' + l.clientHeight, '#nls') }
   /* texts on texts */
   const C = []; for (const [c, L] of full ? [] : window.FITC || []) { if (!c.isConnected || !shown(c)) continue; const r = c.getBoundingClientRect(), k = r.width / (c.clientWidth || 1); if (!r.width) continue;
     for (const q of L) { const b = q.b, m = q.c || [0, 0, c.clientWidth, c.clientHeight]; if (b[2] < m[0] || b[0] > m[2] || b[3] < m[1] || b[1] > m[3]) continue; if (b[0] < m[0] - 1.5 || b[2] > m[2] + 1.5 || b[1] < m[1] - 1.5 || b[3] > m[3] + 1.5) add('drawing cut', q.t, name(c)); C.push({ t: q.t, B: [r.left + b[0] * k, r.top + b[1] * k, r.left + b[2] * k, r.top + b[3] * k], e: c }) } }
