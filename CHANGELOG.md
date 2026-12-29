@@ -148,6 +148,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Loadouts:** Adjustable height of the 3D view.
 - **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
 - **Docked Ships:** Merlin, Archimedes, Skylark and Command Module on the 3D ships that carry them.
+- **Turret Bays:** Turrets come out of the hull on the Constellations and 36 other ships.
+- **Refueling Arm:** Folds in and out on the Starfarer and Gemini.
+- **Paints:** Shock Wave and Stormfire for the F8C Lightning.
 
 ### Improved
 - **Ship Lights:** Headlight beams, small nav lights and engines with the glow of the game.
@@ -158,6 +161,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **3D Ships:** Lights and firing no longer darken the ship.
 - **3D Ships:** Gray plates over the engines of the Apollo and other ships.
 - **3D Ships:** Panels floating above the Origin 100 series, landing gear of the Scythe in flight.
+- **3D Ships:** Missing turret rings on the Railen and Tyilui.
+- **Shot Colors:** Bolts and beams in the colors of the game. Laser repeaters are red.
+- **Ship Guns:** One look on every ship. The S10 guns of the Idris follow its paint.
+- **Special Editions:** Best in Show, Pirate and Valiant editions open in their own paint.
 - **3D Armor:** Missing patterns, visors and the mohawk of the Deadhead helmets.
 - **FPS Weapons:** Missing camo patterns, shimmering skins and scopes.
 - **Components and Ship Guns:** Missing colors and markings, black Sion compensators.

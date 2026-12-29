@@ -335,6 +335,26 @@ class Page(unittest.TestCase):
             for axis, way, low, high, speed in joints.values():
                 self.assertTrue(len(axis) == len(way) == 3 and low <= high and speed > 0, ship)
 
+    def test_shot_colors(self):
+        """a bolt has the core and the shell of its material, linear. The light around it in the game is another color"""
+        g = json.loads(sc_show.answer("/api/3d?k=fire")[1])["guns"]
+        self.assertEqual([c for c, v in g.items() if not v.get("rk") and "f" not in v], [])
+        hue = lambda c: ["red", "green", "blue"][max(range(3), key=lambda i: g[c]["f"][i])]
+        self.assertEqual({c: hue(c) for c in ("glsn_laserrepeater_s2", "klwe_laserrepeater_s3", "asad_distortionrepeater_s1", "mxox_neutroncannon_s1")},
+                         {"glsn_laserrepeater_s2": "red", "klwe_laserrepeater_s3": "red", "asad_distortionrepeater_s1": "blue", "mxox_neutroncannon_s1": "blue"})
+        self.assertNotIn("green", {hue(c) for c, v in g.items() if "f" in v})
+        self.assertNotIn("col*col", sc_csr_show_gl.SHOW_GL)
+
+    def test_guns_that_wear_the_ships_paint(self):
+        """a gun that has the paint of the ship puts it on, any other keeps its one look"""
+        got = node("const f=Show3D.prototype.dockPaint, A={J:{paints:[{tag:'Default'},{tag:'Red'}]}}, B={J:{paints:[{tag:'Default'}]}}; return [f(A,{tag:'Red'}).tag,f(A,{tag:'Blue'}).tag,f(B,{tag:'Red'}).tag,f(A,null).tag]")
+        self.assertEqual(got, ["Red", "Default", "Default", "Default"])
+
+    def test_turrets_come_out(self):
+        """both turrets of the Constellation have a button of their own, folded in on the ship's page and out in Loadouts"""
+        got = node("const C=[{kind:'weapon',label:'gunbaydoortop'},{kind:'weapon',label:'gunbay_base_upper'},{kind:'weapon',label:'missiletop'},{kind:'other',label:'refuel_arm'}]; return [shParts(C,{}),shRest(C,{},false),shRest(C,{},true)]")
+        self.assertEqual(got, [[["Turret Bays", [0, 1], False], ["Missile Bays", [2], False], ["Refueling Arm", [3], False]], {}, {"0": 1, "1": 1, "2": 1}])
+
     def test_camera(self):
         """Right button, middle button, Shift or Move shift the model, the left one turns it. It can't leave the view, and its home has no shift."""
         got = node("return [[{button:0},0],[{button:2},0],[{button:1},0],[{button:0,shiftKey:true},0],[{button:0},true]].map(([e,p])=>shDrag(e,p))")
