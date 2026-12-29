@@ -148,6 +148,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in CSR
 - **FPS Weapons in 3D:** Fire modes, shots, recoil, overheating and reload with the game's animations. Flashlight and laser.
+- **ATLS:** The power suit and its versions in the Catalog: ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad.
+- **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P in Loadouts.
 
 ### Improved
 - **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
@@ -156,6 +158,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Position:** Fixed the display info not being read on 1080p screens and in windows.
 - **Last Death:** Fixed the missing direction arrow on the button on phones.
+- **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer and Khartu-al.
+- **Catalog:** Added mining lasers and tractor beams to Stock Parts. Removed unfinished parts and parts of capital ships.
 
 ## [2.0.0-beta.45] — 2026-12-30
 
