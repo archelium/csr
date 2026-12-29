@@ -114,7 +114,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.41"
+CSR_VERSION = "2.0.0-beta.42"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1132,7 +1132,7 @@ SLATE_ACTIONS = frozenset({
     "v_invoke_ping", "v_toggle_all_doors", "v_toggle_all_doorlocks", "v_lights", "v_atc_request",
     "v_target_hail", "v_ifcs_vector_decoupling_toggle", "v_power_toggle", "v_light_amplification_toggle",
     "v_master_mode_set_nav", "v_master_mode_set_scm",
-    "v_set_guns_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
+    "v_set_guns_mode", "v_set_quantum_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
     # WEAPONS page and the GIMBALS key: explicit on and off, a tap on the state that is on sends nothing
     "v_weapon_gimbals_state_set_locked", "v_weapon_gimbals_state_set_unlocked",
     "v_weapon_staggered_fire_on", "v_weapon_staggered_fire_off",
@@ -8657,7 +8657,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
      accounts, and only until they answer it (choice remembered in this browser) */
   /* One square for every top-bar button. They were 44px while the bell came out at 40
      and the status light at 34, which read as three sizes of the same thing. */
-  #refreshBtn{font-size:17px}
   /* Just the light. The words "CSR ON" cost 50px of top bar to say what a green
      pulsing dot already says; the full state moves to a hover tooltip, and the click
      still opens the menu that can actually do something about it. */
@@ -9098,7 +9097,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="onlinebar">
       <div>
         <div class="ol-s">Your RSI profile and orgs, plus the ship,
-          item, mission and blueprint catalogues. Update after a patch or when art is missing.
+          item, mission and blueprint catalogs. Update after a patch or when art is missing.
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
       </div>
@@ -9318,6 +9317,8 @@ function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':
 const _SVG = inner => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '+
   'stroke-linecap="round" stroke-linejoin="round" class="csr-ic" aria-hidden="true">'+inner+'</svg>';
 const ICON = {
+  restart:_SVG('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/>'),
+  info:_SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>'),
   overview:_SVG('<rect x="3.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.3"/>'),
   flight:_SVG('<path d="M4 14.5l8-7.5 8 7.5"/><path d="M7 20l5-4.5 5 4.5"/>'),
   combat:_SVG('<circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>'),
@@ -9762,7 +9763,7 @@ document.addEventListener('keydown',e=>{
 (function(){
   const set=(sel,name,after)=>{const el=document.querySelector(sel);
     if(el) el.innerHTML=icon(name)+(after||'');};
-  set('#dataBtn','tools'); set('#refreshBtn','refresh');
+  document.querySelectorAll('.s-foot i[data-ic]').forEach(i=>{ i.innerHTML=icon(i.dataset.ic); });
   set('#bugBtn','bug',' Report a Bug');
 })();
 // jump to a section from an in-content link (e.g. Combat → Legacy Combat)
@@ -9785,20 +9786,7 @@ function gotoSec(sec){
 
 // channel selector (LIVE / PTU / TP — hidden when only one channel was found)
 const CHAN_LABEL={LIVE:'LIVE',PTU:'PTU',EPTU:'EPTU',TP:'Tech Preview',HOTFIX:'Hotfix'};
-function renderChannels(){
-  const wrap=$('#chanWrap'), sel=$('#chanSel'); if(!wrap||!sel) return;
-  const chans=DATA.channels||[];
-  if(chans.length<2){ wrap.style.display='none'; return; }
-  wrap.style.display='flex';
-  sel.innerHTML=chans.map(c=>{
-    const n=(DATA.ch[c]||{}).log_count||0;
-    return `<option value="${esc(c)}">${esc(CHAN_LABEL[c]||c)} · ${fmt(n)}</option>`;}).join('');
-  sel.value=currentChannel;
-}
-$('#chanSel').onchange=e=>{
-  ownFlush(); currentChannel=e.target.value; currentAccount=defaultAccount(); current=defaultScope();
-  renderAccts(); render(); updateGen();
-};
+function renderChannels(){}      // channels and accounts are one list, see renderAccts
 
 // CSR logo = home: back to Overview with channel, account and patch reset to defaults
 // (the pinned main account counts as the default, not the most-played guess).
@@ -9811,38 +9799,23 @@ $('#homeBtn').onclick=()=>{
   scrollToY(0);
 };
 
-// account selector (dropdown — hidden when this channel has only one account)
+// the account in the menu behind the name: the current one, folded. Opened: the channels as tabs, and the accounts of the one picked
+let acctOpen=false, acctChan='';
+function acctRows(ch){ const A=((DATA.ch||{})[ch]||{}).accounts||[]; return A.length?A:ch===currentChannel?[{handle:currentAccount||'Citizen',sessions:0}]:[]; }
+function acctFold(on){ acctOpen=on; acctChan=currentChannel; renderAccts(); }
 function renderAccts(){
-  const wrap=$('#acctWrap'), sel=$('#acctSel'); if(!wrap||!sel) return;
-  // always visible for consistency across channels — even a single account is
-  // shown (as a one-entry list) rather than hiding the control entirely.
-  const accts=(C().accounts||[]);
-  const list=accts.length?accts:[{handle:currentAccount||'Citizen',sessions:0}];
-  wrap.style.display='flex';
-  sel.disabled=list.length<2;
-  const pinned=savedMain(currentChannel);
-  sel.innerHTML=list.map(a=>
-    `<option value="${esc(a.handle)}">${a.handle===pinned?'★ ':''}${esc(a.handle)} · ${fmt(a.sessions)}</option>`).join('');
-  sel.value=currentAccount;
-  const b=$('#mainBtn');
-  if(b){
-    const isMain = pinned===currentAccount;
-    // only worth offering when there's more than one account to choose between
-    b.style.display = list.length<2 ? 'none' : 'grid';
-    b.classList.toggle('on', isMain);
-    b.innerHTML = isMain ? icon('starOn') : icon('star');
-    b.title = isMain
-      ? `${currentAccount} is your main account — click to unset (CSR will fall back to the most-played account)`
-      : `Set ${currentAccount} as your main account for ${CHAN_LABEL[currentChannel]||currentChannel} — CSR will open here by default`;
-  }
+  const el=$('#acctList'); if(!el) return;
+  const chans=((DATA.channels||[]).length?DATA.channels:[currentChannel]).filter(c=>acctRows(c).length), all=chans.reduce((n,c)=>n+acctRows(c).length,0), many=all>1, me=currentAccount||'Citizen', nm=c=>esc(CHAN_LABEL[c]||c);
+  if(!many) acctOpen=false; if(!chans.includes(acctChan)) acctChan=currentChannel;
+  const A=acctRows(acctChan), star=(h)=>{ const main=savedMain(acctChan)===h; return A.length>1?`<button class="am-star ${main?'on':''}" type="button" data-am="${esc(h)}" aria-pressed="${main}" title="Main Account" aria-label="Main Account">${icon(main?'starOn':'star')}</button>`:''; };
+  el.innerHTML=`<button class="am on" type="button" id="acctNow" ${many?`aria-expanded="${acctOpen}"`:'disabled'}>${icon('profile')}<span>${esc(me)}</span><small>${nm(currentChannel)}${many?'<svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>':''}</small></button>`+(acctOpen?`<div class="am-x">${chans.length>1?`<div class="s-seg s" role="group" aria-label="Channel">${chans.map(c=>`<button type="button" data-ach="${esc(c)}" class="${c===acctChan?'on':''}" aria-pressed="${c===acctChan}">${nm(c)}</button>`).join('')}</div>`:''}<div class="am-l">${A.map(a=>{ const on=acctChan===currentChannel&&a.handle===me; return `<div class="am-r"><button class="am" type="button" data-ac="${esc(a.handle)}" aria-pressed="${on}"><i>${on?icon('yes'):''}</i><span>${esc(a.handle)}</span><small title="Sessions">${fmt(a.sessions)}</small></button>${star(a.handle)}</div>`; }).join('')}</div></div>`:'');
+  el.onclick=e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b; e.stopPropagation();
+    if(e.target.closest('#acctNow')){ acctFold(!acctOpen); $('#acctNow').focus(); }
+    else if(b=t('ach')){ acctChan=b.dataset.ach; renderAccts(); $('#acctList [data-ach].on').focus(); }
+    else if(b=t('am')){ const h=b.dataset.am; setMain(acctChan, savedMain(acctChan)===h?null:h); answerHint(); renderAccts(); }          // pressing the star IS an answer
+    else if(b=t('ac')){ const h=b.dataset.ac, ch=acctChan; acctOpen=false; if(ch!==currentChannel||h!==currentAccount){ ownFlush(); currentChannel=ch; currentAccount=h; current=defaultScope(); renderAccts(); render(); updateGen(); }else renderAccts(); } };
+  updateScopePill();
 }
-$('#acctSel').onchange=e=>{ ownFlush(); currentAccount=e.target.value; current=defaultScope();
-  renderAccts(); render(); };
-$('#mainBtn').onclick=()=>{
-  setMain(currentChannel, savedMain(currentChannel)===currentAccount ? null : currentAccount);
-  answerHint();           // pressing the star IS an answer
-  renderAccts();
-};
 
 // ---- first-run "pick your main account" coach mark ----------------------- //
 // Two kinds of dismissal, and conflating them is why this never got seen: a stray
@@ -9866,7 +9839,7 @@ function maybeShowHint(tries){
   }
   const who=$('#hintWho'); if(who) who.textContent=currentAccount;
   el.classList.add('on');
-  openScope(true); updateScopePill();
+  openScope(true); acctFold(true);
 }
 $('#hintSet').onclick=()=>{ setMain(currentChannel,currentAccount); answerHint(); renderAccts(); };
 $('#hintNo').onclick=answerHint;
@@ -9875,7 +9848,6 @@ $('#hintNo').onclick=answerHint;
 function updateScopePill(){
   const ac=$('#spAcct'); if(!ac) return;
   const many=(C().accounts||[]).length>1;
-  $('#scopeWrap').style.display=many||(DATA.channels||[]).length>1?'':'none';
   $('#spChan').textContent = CHAN_LABEL[currentChannel]||currentChannel;
   ac.textContent = currentAccount||'Citizen';
   // the first-run question about the main account is still open
@@ -9885,8 +9857,8 @@ function updateScopePill(){
 // stray outside click doesn't close it (same rule as before: only an answer is final).
 function openScope(on){
   const m=$('#scopeMenu'), b=$('#scopeBtn'); if(!m||!b) return;
-  m.classList.toggle('on', !!on); b.setAttribute('aria-expanded', on?'true':'false');
-  if(on){ statusMenu(false); if(typeof bellMenu==='function') bellMenu(false); }
+  m.classList.toggle('on', !!on); b.setAttribute('aria-expanded', on?'true':'false'); if(!on&&acctOpen) acctFold(false);
+  if(on){ menuMoved(false); if(typeof bellMenu==='function') bellMenu(false); }
 }
 $('#scopeBtn').onclick=e=>{ e.stopPropagation(); openScope(!$('#scopeMenu').classList.contains('on')); };
 document.addEventListener('click',e=>{
@@ -9894,9 +9866,9 @@ document.addEventListener('click',e=>{
   const hint=$('#mainHint'); if(hint && hint.classList.contains('on')) return;
   openScope(false);
 });
-// the bell and status buttons stopPropagation(), so the document listener above never
+// the bell stops propagation, so the document listener above never
 // sees those clicks — close the scope menu from their capture phase instead
-['#statusBtn','#bellBtn'].forEach(s=>{ const b=$(s); if(b) b.addEventListener('click',()=>{
+['#bellBtn'].forEach(s=>{ const b=$(s); if(b) b.addEventListener('click',()=>{
   const hint=$('#mainHint'); if(!(hint && hint.classList.contains('on'))) openScope(false); }, true); });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape' || !$('#scopeMenu').classList.contains('on')) return;
@@ -9910,11 +9882,12 @@ document.addEventListener('keydown',e=>{
 // light / dark theme toggle (persisted)
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme', t);
-  const b=$('#themeBtn'); if(b) b.innerHTML = t==='light' ? icon('day') : icon('night');
+  const b=$('#themeIc'); if(b){ b.innerHTML = icon(t==='light'?'day':'night'); $('#themeTx').textContent = t==='light'?'Light':'Dark'; }
   try{ localStorage.setItem('sc_theme', t); }catch(e){}
 }
 let theme='dark';
-try{ theme = localStorage.getItem('sc_theme') || 'dark'; }catch(e){}
+let USED_BEFORE=false;            // this browser has shown CSR before
+try{ USED_BEFORE = localStorage.getItem('sc_theme')!==null; theme = localStorage.getItem('sc_theme') || 'dark'; }catch(e){}
 applyTheme(theme);
 $('#themeBtn').onclick=()=>{
   applyTheme(document.documentElement.getAttribute('data-theme')==='light' ? 'dark' : 'light');
@@ -10006,7 +9979,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
 // The polling interval is started further down, immediately after POLL_MS and
 // pollStatus are declared — calling setPollRate() from here would hit the temporal
 // dead zone on POLL_MS and abort the rest of this script.
-$('#refreshBtn').onclick=()=>modal('refreshModal',true);
+$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); };
 /*__UPDATE_JS__*/
 $('#rfCancel').onclick=()=>modal('refreshModal',false);
 function runRefresh(full){
@@ -10035,30 +10008,28 @@ let CSR_STATE='checking';
 let CSR_CONSOLE={hidden:false,supported:false,log:false,autostart:null};
 function setStatus(st, note){
   CSR_STATE=st;
-  const w=$('#statusBtn').parentElement;
+  const w=$('#scopeWrap');
   w.classList.remove('online','offline','busy');
   w.classList.add(st==='busy'?'busy':st==='online'?'online':'offline');
-  $('#statusTx').textContent = st==='online'?'CSR ON':st==='busy'?'WORKING':'OFFLINE';
-  // the label is hidden now, so the same words go to the hover tooltip and to the
-  // accessible name — a bare coloured dot has neither on its own
+  // a bare dot says nothing on its own
   const tip={online:'CSR running',
              busy:'CSR scanning logs',
              offline:'CSR not running. Saved copy.'}[st] || 'CSR status';
-  const stBtn=$('#statusBtn');
-  stBtn.dataset.tip=tip; stBtn.setAttribute('aria-label', tip); stBtn.title='';
+  $('#scopeBtn').title=tip;
   const m={online:['CSR is running','Refresh, import and backup are available.'],
            busy:['Scanning…','Reading your logs. The page updates when done.'],
            offline:['CSR is not running','Saved copy. Start CSR to refresh or import.']}[st];
   $('#smState').textContent=m[0];
   $('#smBody').innerHTML=(note||m[1]);
+  $('#smBody').parentElement.hidden = st==='online'&&!note;      // nothing to say while all is well
+  const row=(id,ic,t,x='',at='')=>`<button class="am" type="button" id="${id}"${at}>${icon(ic)}<span>${t}</span>${x?`<small>${x}</small>`:''}</button>`;
   const conBtn = (CSR_CONSOLE.supported
-    ? `<button class="mbtn" id="smConsole">${CSR_CONSOLE.hidden?'Show':'Hide'} Console</button>` : '')+
-    (CSR_CONSOLE.log ? `<button class="mbtn" id="smLog">Open Log</button>` : '')+
-    (CSR_CONSOLE.autostart!=null ? `<button class="mbtn${CSR_CONSOLE.autostart?' on':''}" id="smAuto" aria-pressed="${!!CSR_CONSOLE.autostart}">Start With Windows: ${CSR_CONSOLE.autostart?'On':'Off'}</button>` : '');
+    ? row('smConsole','display',(CSR_CONSOLE.hidden?'Show':'Hide')+' Console') : '')+
+    (CSR_CONSOLE.log ? row('smLog','missions','Open Log') : '')+
+    (CSR_CONSOLE.autostart!=null ? row('smAuto','system','Start With Windows',CSR_CONSOLE.autostart?'On':'Off',` aria-pressed="${!!CSR_CONSOLE.autostart}"`) : '');
   $('#smActs').innerHTML = st==='offline'
-    ? `<span class="dmnote">Start <b>CSR.exe</b>, then reload this page.</span>`
-    : conBtn+`<button class="mbtn" id="smRestart">Restart</button>`+
-      `<button class="mbtn danger" id="smStop">Shut Down</button>`;
+    ? `<div class="am-s">Start <b>CSR.exe</b>, then reload this page.</div>`
+    : conBtn+'<hr>'+row('smRestart','restart','Restart CSR')+row('smStop','quit','Quit CSR');
   const rb=$('#smRestart'), sb=$('#smStop'), cb=$('#smConsole'), lb=$('#smLog'), ab=$('#smAuto');
   if(lb) lb.onclick=()=>{ fetch('/api/open-log',{method:'POST'}).catch(()=>{}); };
   if(ab) ab.onclick=()=>{
@@ -10106,7 +10077,7 @@ function renderBell(){
   const wrap=$('#bellWrap'); if(!wrap) return;
   wrap.style.display=SERVED?'':'none';
   const b=$('#bellBadge');
-  if(b){ b.textContent=notifUnread>9?'9+':String(notifUnread); b.classList.toggle('on',notifUnread>0); }
+  if(b) b.textContent=notifUnread>9?'9+':notifUnread?String(notifUnread):'';
   wrap.classList.toggle('has',notifUnread>0);
   const list=$('#bellList'); if(!list) return;
   list.innerHTML = NOTIF.length ? NOTIF.map((e,i)=>
@@ -10128,6 +10099,7 @@ function notifAdd(e){
 function bellMenu(on){
   const m=$('#bellMenu'); if(!m) return;
   m.classList.toggle('on',on);
+  if(on) menuMoved(false);
   if(on&&notifUnread){ notifUnread=0; renderBell(); }   // opening it IS the read receipt
 }
 function crashExtra(e){
@@ -10186,9 +10158,6 @@ function pollStatus(){
 setPollRate(6000);
 pollStatus();
 { const bb=$('#bellBtn'), bc=$('#bellClear');
-  // swap the emoji placeholder for the HUD glyph, same as the sidebar does. This
-  // rewrites the badge span, so it has to happen before the first renderBell().
-  if(bb) bb.innerHTML=icon('bell')+'<span class="bbadge" id="bellBadge"></span>';
   if(bb) bb.onclick=e=>{ e.stopPropagation();
     bellMenu(!$('#bellMenu').classList.contains('on')); };
   if(bc) bc.onclick=e=>{ e.stopPropagation();
@@ -10199,10 +10168,10 @@ pollStatus();
 }
 renderBell();
 function csrShutdown(){
-  $('#smBody').textContent='Shutting down…';
+  setStatus(CSR_STATE,'Shutting down…');
   fetch('/api/shutdown',{method:'POST'}).catch(()=>{});
   // the process is going away, so the reply may never land — just watch it disappear
-  setTimeout(()=>{ statusMenu(false); setStatus('offline'); }, 700);
+  setTimeout(()=>{ openScope(false); setStatus('offline'); }, 700);
 }
 function csrRestart(){
   $('#smBody').textContent='Restarting — this page will reconnect on its own.';
@@ -10218,10 +10187,17 @@ function csrRestart(){
     }).catch(()=>{ if(tries>40){ clearInterval(wait); setStatus('offline'); } });
   }, 500);
 }
-function statusMenu(on){ const m=$('#statusMenu'); if(m) m.classList.toggle('on', on); }
-$('#statusBtn').onclick=e=>{ e.stopPropagation();
-  const m=$('#statusMenu'); statusMenu(!m.classList.contains('on')); };
-document.addEventListener('click',e=>{ if(!e.target.closest('.statuswrap')) statusMenu(false); });
+// ---- the bottom of the menu moved in beta.42: one hint, once, for people who knew the old one
+function menuMoved(on){
+  const K='csr.menu.42'; let el=$('#menuMoved');
+  if(!on){ if(el) el.remove(); try{ localStorage.setItem(K,'1'); }catch(e){} return; }
+  let seen=true; try{ seen=!!localStorage.getItem(K); }catch(e){}
+  if(seen||el) return; if(!USED_BEFORE){ menuMoved(false); return; }
+  el=document.createElement('div'); el.id='menuMoved'; el.className='s-moved'; el.setAttribute('role','note');
+  el.innerHTML='<b>The Menu Has Changed</b><p>Alerts and Settings have their own rows. Refresh Data, Appearance and Quit are behind your name.</p><button class="mbtn go" type="button">Got It</button>';
+  el.querySelector('button').onclick=()=>menuMoved(false); document.body.append(el);
+}
+(function wait(n){ const busy=document.querySelector('#csrTerm.on,.modal-back.on,#mainHint.on,#scopeMenu.on')||document.hidden; if(!busy&&SERVED) menuMoved(true); else if(n<900) setTimeout(()=>wait(n+1),1000); })(0);
 
 // ---- online data: fetched once and kept, with an explicit way to update ----
 let ONLINE={};
@@ -10231,8 +10207,8 @@ function olWhen(){
   const ago=d=>{ const n=Math.floor((Date.now()-new Date(d))/86400000); return n<1?'today':n===1?'yesterday':n+' days ago'; };
   let s = ts ? 'Updated '+ago(ts) : 'Never updated';
   const cat=['ships','items','missions','blueprints'].filter(k=>c[k]).map(k=>`${k} ${ago(c[k])}`).join(', ');
-  if(cat) s += ` · Catalogues: ${cat}`;
-  if(c.stale) s += `<b class="olstale">A catalogue is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
+  if(cat) s += ` · Catalogs: ${cat}`;
+  if(c.stale) s += `<b class="olstale">A catalog is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
   el.innerHTML=s;
 }
 $('#olBtn').onclick=()=>{
@@ -10538,7 +10514,7 @@ $('#dmLogsBtn').onclick=()=>{
 
 // about / legal modal
 const CSR_VER='__CSR_VERSION__', CSR_MAIL='__CSR_CONTACT__';
-$('#aboutBtn').onclick=()=>modal('aboutModal',true);
+$('#aboutBtn').onclick=()=>{ openScope(false); modal('aboutModal',true); };
 $('#aboutClose').onclick=()=>modal('aboutModal',false);
 $('#bugBtn').onclick=()=>{
   const body='What happened:\n\n\nWhat I expected:\n\n\nSteps to reproduce:\n\n\n'+
@@ -10554,7 +10530,7 @@ function updateGen(){
   const multi=(DATA.channels||[]).length>1;
   const n = multi ? ((DATA.ch[currentChannel]||{}).log_count||0) : DATA.log_count;
   const tag = multi ? `${fmt(n)} ${CHAN_LABEL[currentChannel]||currentChannel} logs` : `${fmt(n)} logs`;
-  $('#gen').innerHTML = `Built ${DATA.generated}<br>${tag} · v__CSR_VERSION__`;
+  $('#gen').innerHTML = `${tag}<br>Built ${DATA.generated}`; $('#aboutVer').textContent='__CSR_VERSION__'.replace(/^.*-/,'');
 }
 renderChannels(); renderAccts(); render(); updateGen();
 // Show the coach mark once the page has actually settled — on a first run the
@@ -10606,14 +10582,14 @@ def reload_catalogues():
     global _bp_rev, _bp_cat_idx, _mis_by_dbg
     cstep("pulling the ship matrix")
     SHIPS.load(force=True)
-    cstep("pulling the item catalogue — names, gun types and images")
+    cstep("pulling the item catalog — names, gun types and images")
     if ITEMS.load(force=True):
         sc_names.ITEMS = ITEMS
     cstep("pulling the contract registry")
     MIS.load(force=True)
-    cstep("pulling the crafting catalogue — one call per blueprint, about two minutes")
+    cstep("pulling the crafting catalog — one call per blueprint, about two minutes")
     BPS.load(force=True)
-    cok(f"catalogues refreshed — {len(SHIPS.by_name):,} hulls · {len(ITEMS.idx):,} items · {len(MIS.rows):,} missions · {len(BPS.rows):,} blueprints")
+    cok(f"catalogs refreshed — {len(SHIPS.by_name):,} hulls · {len(ITEMS.idx):,} items · {len(MIS.rows):,} missions · {len(BPS.rows):,} blueprints")
     _bp_rev, _bp_cat_idx, _mis_by_dbg = None, None, None
     _bp_cache.clear(); _fam_cache.clear()
 
@@ -10642,12 +10618,12 @@ def load_resolvers():
         cwarn("contract registry offline — blueprint planner unavailable")
     BPS.cache_path = cache_file("sc_blueprints.json")
     if BPS.load():
-        cstep(f"crafting catalogue synced — {len(BPS.rows):,} blueprints ({BPS.version or 'unknown build'})")
+        cstep(f"crafting catalog synced — {len(BPS.rows):,} blueprints ({BPS.version or 'unknown build'})")
     else:
-        cwarn("crafting catalogue offline — blueprints shown without the missing list")
+        cwarn("crafting catalog offline — blueprints shown without the missing list")
     ages = catalogue_ages()
     if ages["stale"]:
-        cwarn(f"a catalogue is more than {ages['max_days']} days old — Settings > Online Data > Update Now re-pulls them (about two minutes)")
+        cwarn(f"a catalog is more than {ages['max_days']} days old — Settings > Online Data > Update Now re-pulls them (about two minutes)")
     _RESOLVERS_LOADED = True
 
 
@@ -11268,7 +11244,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._send(*sc_csr_placedata.site_answer({k: v[0] for k, v in q.items()}))
             elif p == "/api/update/notes":
-                self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
+                u = _UPDATER["u"]           # installed=1: what came with the running version, also after the window was closed
+                self._send(200, json.dumps({"notes": (u.news() if "installed=1" in self.path else u.notes()) if u else []}))
             elif p in sc_live_files.SOURCES:
                 self._send(*sc_live_files.serve(self.path))
             elif p == "/api/telemetry/sound":

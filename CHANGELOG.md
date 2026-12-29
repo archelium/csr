@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-one 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -124,6 +124,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - CSR keeps running with no dashboard open. It used to quit after 15 minutes.
 - `CSR.exe` carries its name, version and publisher in Windows file details.
 
+### Improved
+- **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
+- **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
+
 ### Fixed
 - **5.0 Game.log changes.**
   - Your handle comes from the connection line. 5.0 dropped the login line.
@@ -139,6 +143,41 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.42] — 2026-12-29
+
+### New in CSR
+- **3D Camera:** Buttons for zoom, view, reset and full window. The right mouse button moves the model.
+- **Blueprints:** 3D view of the selected blueprint.
+- **Loadouts:** Adjustable height of the 3D view.
+- **Empty Slots:** Guns and torpedoes for slots a ship is sold without, such as the nose gun of the Idris-P.
+- **Docked Ships:** Merlin, Archimedes, Skylark and Command Module on the 3D ships that carry them.
+- **Turret Bays:** Turrets that come out of the hull on 41 ships.
+- **Refueling Arm:** Folds in and out on the Starfarer and Gemini.
+- **Paints:** Shock Wave and Stormfire for the F8C Lightning, Yellowjacket for the Dragonfly, Fortuna for the Ursa.
+- **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
+
+### Improved
+- **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
+- **Accounts:** Folded list with LIVE, PTU and Tech Preview as tabs.
+- **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
+- **Ship Lights:** Headlight beams, smaller nav lights and an engine glow with depth.
+- **Spelling:** American English throughout.
+
+### Fixed
+- **3D Ships:** Missing engines on the Corsair, the Hornets and 14 other ships.
+- **3D Ships:** Missing parts, paint layers and markings on most ships.
+- **Ship Lights:** Hull darker with lights on or while firing.
+- **Shot Colors:** Wrong colors of lasers, tracers and distortion guns. Laser repeaters are red.
+- **Constellation:** Turrets that stayed inside the hull.
+- **Special Paints:** Missing lightning on Shocking Blue, missing color shift on Electric Blue and others.
+- **Special Editions:** Best in Show, Pirate and Valiant editions without their own paint.
+- **Ursa:** Medivac lettering and doors on the standard rover.
+- **Armor:** Missing patterns, visors and the mohawk of the Deadhead helmets.
+- **FPS Weapons:** Missing camo patterns, scopes and magazines.
+- **Components and Attachments:** Wrong colors, such as white Sion compensators.
+- **Blueprints:** Blurry picture of the selected blueprint.
+- **Kestrel:** SCAN could not be left in NAV mode. The GUNS key is QT there.
 
 ## [2.0.0-beta.41] — 2026-12-29
 

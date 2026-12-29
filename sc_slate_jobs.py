@@ -57,6 +57,8 @@ function jbDeck(D, i) {
   } else swap(['atc'], pair('atc', 'more'));
   return {...D, ops, list: L};
 }
+/* NAV has no guns mode: the game goes between quantum and scan mode there */
+const jbOp = (o, master) => o === 'GUNS' && master === 'nav' ? 'QT' : o;
 /* the deck changed under the finger: no taps for 300 ms */
 const jbFresh = (at, now) => now - at < 300;
 /* does an open choice stay? a: when it opened, b: now, both {t (ms), seat, ship, sd, ma, crit: [names]}. A new critical alert, MASTER WARNING,
@@ -64,7 +66,7 @@ const jbFresh = (at, now) => now - at < 300;
 function jbStay(a, b) {
   return b.t - a.t < 8000 && b.seat === 'pilot' && b.ship === a.ship && !b.sd && !b.ma && b.crit.every(k => a.crit.includes(k));
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {jbDeck, jbStay, jbFresh});
+if (typeof module !== 'undefined') Object.assign(module.exports, {jbDeck, jbStay, jbFresh, jbOp});
 """
 
 JOBS_JS = r"""

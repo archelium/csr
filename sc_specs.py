@@ -10,7 +10,7 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   weapon: fit {o optic, b barrel, u underbarrel: [smallest, largest, ammo]}. attachment: at o b u, ammo b e
   armor: hold {p primary, s secondary, a sidearm, b backpack: [smallest, largest]}
   ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none
-  load: [[slot, stock class or "", smallest size, largest size, 1 when locked, unknown or kept for this ship's own part]]
+  load: [[slot, stock class or "", smallest size, largest size, 1 when locked, unknown or kept for this ship's own part, kind of part when the stock class can't say it, [the only classes that fit]]]
 with: {weapon class: {o, b, u: attachment it comes with}}. racks: {rack class: [[slot, smallest, largest, the t it takes, "" plain, a bar between two]]}. also: {the game's class: ship} where the two differ
 Damage types: p physical, e energy, d distortion, t thermal, b biochemical, s stun."""
 import json
@@ -108,7 +108,7 @@ def catalog(specs):
         if g is None:
             g = [cls, row[1], row[2] if len(row) > 2 else -1, row[3] if len(row) > 3 else "", row[4] if len(row) > 4 else "", row[0], []]
             base.setdefault(row[0], []).append(cls)
-        else:
+        elif kind == "armor" or row[1] not in [g[1]] + [s[1] for s in g[6]]:      # event and reward copies of a weapon carry the same name
             g[6].append([cls, row[1]])
         groups[key] = groups[same] = g
     return list({id(g): g for g in groups.values()}.values())
