@@ -85,6 +85,18 @@ def unpack(text):
             "paint": paint if _PAINT.match(paint) else "", "items": items}
 
 
+def _modules(ship, items, have, brings):
+    """The slots of a ship with the modules a code puts in: theirs instead of those of the ones they replace."""
+    have = dict(have)
+    for slot, stock, fit, *_ in ship.get("mods", ()):
+        c = items.get(slot, stock).lower()
+        if c != stock:
+            have = {k: v for k, v in have.items() if not k.startswith(slot + "/")}
+            have.update({f"{slot}/{b[0]}": b[1] for b in brings.get(c, ()) if c in fit})
+        have[slot] = stock
+    return have
+
+
 GEAR = {"helmet", "core", "arms", "legs", "undersuit", "backpack", "p", "s", "a"} | {f"{k}/{a}" for k in "psa" for a in "obu"}
 
 
@@ -97,20 +109,24 @@ def read(text, specs, paints=lambda ship: None):
     if d["kind"] == "ship" and of not in ships:
         raise Bad("This ship is not in your Catalog.")
     have = {p[0]: p[1] for p in ships[of]["load"]} if d["kind"] == "ship" else dict.fromkeys(GEAR)
+    if d["kind"] == "ship":
+        have = _modules(ships[of], d["items"], have, specs.get("brings") or {})
     lower = {k.lower(): k for k in have}
     items, out = {}, []
+    mods = {m[0]: m for m in ships[of].get("mods", ())} if d["kind"] == "ship" else {}
 
-    def known(c):
-        return not c or c in specs["of"]
+    def known(s, c):
+        """A module slot takes only its own modules."""
+        return c in mods[s][2] or c == mods[s][1] or not c and len(mods[s]) > 3 if s in mods else not c or c in specs["of"]
 
     def rack(slot):
         """A missile slot of a rack: the ship's own, or one of a rack this code puts there."""
         up, _, last = slot.rpartition("/")
-        host = d["items"].get(up)
+        host = d["items"].get(up, have.get(lower.get(up.lower())) if up.split("/")[0] in mods else None)
         return bool(host) and any(p[0].lower() == last.lower() for p in specs["racks"].get(host, ()))
     for slot, c in d["items"].items():
         c, s = c.lower(), lower.get(slot.lower()) or (slot if rack(slot) else None)
-        if s and known(c):
+        if s and known(s, c):
             items[s] = {"c": c}
         else:
             out.append([slot, c])
