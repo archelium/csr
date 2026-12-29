@@ -52,7 +52,7 @@ def payload(ships, SPECS=SPECS, other=""):
     eds = {b: L for b, L in eds.items() if len(L) > 1}
     brings = d.get("brings", {})
     mods = {c for s in out.values() for m in s[2].get("mods", ()) for c in [m[1], *m[2]]}
-    named = {c: d["of"][c] for c in dict.fromkeys([p[1] for s in out.values() for p in s[2]["load"]] + sorted(mods | {b[1] for c in mods for b in brings.get(c, ())})) if c in d["of"]}
+    named = {c: d["of"][c] for c in dict.fromkeys([p[1] for s in out.values() for p in s[2]["load"]] + [c for s in out.values() for p in s[2]["load"] if len(p) > 6 for c in p[6]] + sorted(mods | {b[1] for c in mods for b in brings.get(c, ())})) if c in d["of"]}
     return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "eds": eds, "edOf": {e[0]: b for b, L in eds.items() for e in L}, "model": d.get("model", {}), **facets(d, out), "soon": concepts(ships=d["ships"]), "other": other}
 
 

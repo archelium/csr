@@ -77,14 +77,21 @@ class Ship(unittest.TestCase):
                          ["Front Left", "Turret Back Top Right", "Left Wing", "Remote Turret Rear, Turret Left", "Left", "02", ""])
 
     def test_slots_that_come_empty(self):
-        """A slot the ship is sold without can be filled. The nose of the Idris takes its two S10 guns and nothing else of that size."""
+        """A slot the ship is sold without can be filled. The nose of the Idris takes its two S10 guns, the torpedo launcher and nothing else of that size."""
         got = node("""const id='hardpoint_nose_railgun', L=ship('aegs_idris_p'), s=slot(L,id), M=slot(ship('aegs_idris_m'),id), names=q=>loChoices(D,q).map(r=>r.c).sort(), put=loPut(D,L,[s],'hrst_laserbeam_bespoke');
           return [s.cur,s.shut,names(s),names(M),loFits(s,D.spec('behr_laserrepeater_s10')),slot(put,id).bad,loPut(D,put,[slot(put,id)],'').items];""")
-        two = ["hrst_laserbeam_bespoke", "klwe_massdriver_s10"]
+        two = ["hrst_laserbeam_bespoke", "klwe_massdriver_s10", "mrck_s10_aegs_idris_nose_s12_torpedo"]
         self.assertEqual(got, ["", False, two, two, False, False, {}])
         got = node("""return ['rsi_aurora_mr','argo_raft','cnou_mustang_alpha','xian_nox_kue','aegs_eclipse','anvl_gladiator'].map(c=>loSlots(D,ship(c)).filter(s=>!s.stock&&!s.shut).map(s=>[s.kind,s.ids.length,s.hi,loChoices(D,s).length>2]));""")
         gun = [["gun", 1, 1, True]] * 2
         self.assertEqual(got, [gun, gun, gun, gun, [["missile", 3, 9, True]], [["missile", 4, 5, True]]])
+
+    def test_the_torpedo_launcher_in_the_nose_of_the_idris(self):
+        got = node("""const id='hardpoint_nose_railgun', T='mrck_s10_aegs_idris_nose_s12_torpedo', st=L=>Object.fromEntries(loStats(D,L).map(r=>[r.k,r.v])), R=[]; for(const c of ['aegs_idris_p','aegs_idris_m']){ const A=ship(c), L=loPut(D,A,[slot(A,id)],T), m=loSlots(D,L).filter(s=>s.id.startsWith(id+'/')), F=loPut(D,L,m,'misl_s12_ir_behr_executor'), B=loMounts(loSlots(D,F)).find(g=>g.L.some(l=>l.s.id===id)).L[0];
+            R.push([slot(L,id).bad,m.map(s=>[s.kind,s.ids.length,s.lo,s.cur]),loChoices(D,m[0]).length,st(F).carried-st(L).carried,st(L).burst<=st(A).burst,B.m.length,loSlots(D,F).some(s=>s.bad),Object.keys(loPut(D,F,[slot(F,id)],'klwe_massdriver_s10').items).length]); }
+          const L=ship('aegs_idris_p',{[id]:{c:'mrck_s10_rsi_polaris_torpedo'}}); return [R,slot(L,id).bad,D.by[T].n];""")
+        one = [False, [["missile", 20, 12, ""]], 6, 20, True, 1, False]
+        self.assertEqual(got, [[one + [1], one + [0]], True, 'HMF-T12 "Hammerfall" Torpedo Launcher'])        # another launcher of that size stays out
 
     def test_all_alike(self):
         self.assertEqual(node(f"const S=loSlots(D,ship('aegs_gladius')); return loAlike(S,S.find(s=>s.id==='{NOSE}')).length;"), 3)

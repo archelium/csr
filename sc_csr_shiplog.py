@@ -27,7 +27,7 @@ function slKnown(L){ const slots={}, T=[...L].sort((a,b)=>a.at<b.at?-1:1); let p
 function slFill(D,L,K,tags){ const items={}, s={}, u=K.open.map(o=>[...o]), N={...L,items}, deep=id=>id.split('/').length, ids=Object.keys(K.slots);
   for(const n of [...new Set(ids.map(deep))].sort((a,b)=>a-b)){ const S=new Map(loSlots(D,N).flatMap(q=>q.ids.map(id=>[id,q])));
     for(const id of ids.filter(i=>deep(i)===n)){ const [c,day]=K.slots[id], q=S.get(id); if(!q||q.kind==='missile') continue; const x=c&&D.spec(c);
-      if(c===q.stock){ s[id]=[c,day]; continue; } if(!q.shut&&(c?q.opts?q.opts.includes(c):!!x&&loFits(q,x):q.opts?q.empty:true)){ items[id]={c}; s[id]=[c,day]; } else if(c){ const o=u.find(v=>v[0]===c); if(o) o[1]++; else u.push([c,1,day]); } } }
+      if(c===q.stock){ s[id]=[c,day]; continue; } if(!q.shut&&(c?q.opts?q.opts.includes(c):q.only?q.only.includes(c):!!x&&loFits(q,x):q.opts?q.empty:true)){ items[id]={c}; s[id]=[c,day]; } else if(c){ const o=u.find(v=>v[0]===c); if(o) o[1]++; else u.push([c,1,day]); } } }
   // seen without a slot, and the ship has just as many places that take it: then it is in those
   for(const o of [...u]){ const x=D.spec(o[0]), R=x?loSlots(D,N).filter(q=>q.kind!=='missile'&&!q.shut&&!q.opts&&loFits(q,x)).flatMap(q=>q.ids.map(id=>[id,q])):[]; if(R.length&&R.length===o[1]&&!R.some(([id])=>s[id])){ R.forEach(([id,q])=>{ s[id]=[o[0],o[2]]; if(o[0]!==q.stock) items[id]={c:o[0]}; }); u.splice(u.indexOf(o),1); } }
   const look={...(L.look||{})}; delete look.paint; const p=K.paint&&K.paint[0]; if(p){ const t=tags?tags.find(t=>t.toLowerCase()===p.toLowerCase()):p; if(t) look.paint=t; }
