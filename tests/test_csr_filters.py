@@ -90,6 +90,13 @@ class Page(unittest.TestCase):
         self.assertIn("&lt;img src=x", got)
         self.assertNotIn("<img src=x", got)
 
+    def test_ships_of_loadouts(self):
+        got = L.page("section='loadouts'; globalThis.shipsOf=()=>({list:[]}); LO.at=Date.now(); LO.cmp=null; LO.list=[{id:'a1',name:'Mine',kind:'ship',of:'aegs_gladius',items:{}}]; FL.s['lo ship']={size:['Capital']}; const n=()=>{ loBody(); const h=El('#loBody').innerHTML; return [(h.match(/data-loship/g)||[]).length,h.indexOf('data-loc')>h.indexOf('data-loship'),!!El('#loF').innerHTML]; }; LO.every=true; const a=n(); LO.every=false; return [a,n()]")
+        self.assertTrue(0 < got[0][0] < 12)
+        self.assertEqual(got[0][1:], [True, True])               # the ships first, right below their filters
+        self.assertGreater(got[1][0], 100)                       # without All Ships there are no filters
+        self.assertEqual(got[1][1:], [False, False])
+
     def test_places_are_kept_apart(self):
         got = L.page("FL.s={'items gun':{size:['S3']},'lo ship':{size:['Small']},'items ship':{size:[]}}; const a=flKept('items'); flPut('items',{'items armor':{weight:['Light']}}); return [a,FL.s]")
         self.assertEqual(got, [{"items gun": {"size": ["S3"]}}, {"lo ship": {"size": ["Small"]}, "items armor": {"weight": ["Light"]}}])
