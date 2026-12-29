@@ -164,6 +164,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Logo:** CSR in copper and steel, Kestrel stays blue-green.
 - **Quit:** Confirmation before CSR closes, in the menu and the tray icon.
 
+### Fixed in CSR
+- **Blueprints:** What's Next no longer covers the Picture and 3D switch in narrow windows.
+
 ## [2.0.0-beta.42] — 2026-12-29
 
 ### New in CSR
