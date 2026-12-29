@@ -183,15 +183,19 @@ def answer(path, running=lambda: False, on=lambda: True):
     if kind == "info":
         s = (_STORE.hand(key) or _STORE.armor(key) or _STORE.ship(key)) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
+    if kind == "far":
+        return 200, json.dumps({"far": _STORE.far() if _STORE else None}), "application/json", {"Cache-Control": "no-store"}
     if kind in DATA:
         return 200, _text(DATA[kind]), "application/json", None
     if kind == "wear":
         return 200, json.dumps(_STORE.wear(str(key or "").split(",")) if _STORE else {}), "application/json", None
     if kind in KINDS and _STORE:
+        if q.get("again"):                    # Retry was pressed: don't wait out the pause after a failed download
+            _STORE.rest = 0
         try:
             b = _STORE.get(kind, key)
         except sc_assets.Offline:
-            return 503, "{}", "application/json", {"Retry-After": str(sc_assets.REST_S)}
+            return 503, json.dumps({"why": "" if _STORE.enabled() else "off"}), "application/json", {"Retry-After": str(sc_assets.REST_S)}
         if b:
             head = {"Cache-Control": "private, max-age=86400"} if kind == "tex" else {"Content-Encoding": "gzip", "Cache-Control": "no-cache"}
             return 200, b, KINDS[kind], head
