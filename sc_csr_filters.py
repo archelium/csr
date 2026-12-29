@@ -5,7 +5,8 @@ FILTERS_MODEL_JS is plain and tested with node: what a kind can be filtered by (
 about has no word there and goes when that filter is set.
 
 A list calls flShow(box, place, kind, rows, draw): it draws the filters into box and gives back the rows that are left. What is chosen is
-kept per place in FL.s. How it looks is in flHtml and FILTERS_CSS alone, FL_MENUS=true makes every group a menu."""
+kept per place in FL.s. How it looks is in flHtml and FILTERS_CSS alone: every choice a button as long as that takes FL_ROWS rows at
+most, else every group a menu. That is measured in the box itself (flFit), again when its width changes."""
 
 FILTERS_CSS = r"""
 .fl{display:flex;flex-wrap:wrap;gap:.45rem 1.1rem;align-items:center;padding:0 0 .7rem;flex:none}.fl-g{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap;position:relative}.fl-g>span{color:var(--lb);font-size:.84rem;margin-right:.2rem}
@@ -46,29 +47,39 @@ const flSet=chosen=>Object.values(chosen||{}).some(L=>L.length);
 function flOptions(k,O,chosen={}){ return flGroups(k).map(g=>{ const [id,,,o]=g, on=chosen[id]||[], all={}, now={}; for(const r of O) for(const w of r[id]){ all[w]=(all[w]||0)+1; if(flPass(r,chosen,id)) now[w]=(now[w]||0)+1; } on.forEach(w=>{ all[w]=all[w]||0; });
     const at=w=>{ const i=o.ord.indexOf(w); return i<0?99:i; }, L=Object.keys(all).filter(w=>on.includes(w)||(all[w]>1||(o.keep||[]).includes(w))&&(!o.of||now[w])).sort((a,b)=>(o.ord?at(a)-at(b):o.num?all[b]-all[a]:0)||a.localeCompare(b,'en',{numeric:true}));
     return [g,L.map(w=>[w,now[w]||0,on.includes(w)])]; }).filter(([[id],L])=>L.length>1||(chosen[id]||[]).length); }
-if(typeof module!=='undefined') Object.assign(module.exports,{flGroups,flRead,flPass,flSet,flOptions});
+// menus or buttons. was: what stands there {key, w, menus}, rows(): how many rows the buttons take at their longest. Menus stay at the same width, also
+// when a search leaves fewer buttons, and a scroll bar more or less is no other width
+const FL_ROWS=2, flMenus=(was,key,w,rows)=>!!w&&(was&&was.key===key&&was.menus&&Math.abs(was.w-w)<24||rows()>FL_ROWS);
+if(typeof module!=='undefined') Object.assign(module.exports,{flMenus,flGroups,flRead,flPass,flSet,flOptions});
 """
 
 FILTERS_JS = r"""
 // ==== filters above a list ====
-const FL_MENUS=false, FL={s:{},open:'',on:{}};
+const FL={s:{},open:'',on:{},seen:new WeakSet()};
 const flAny=place=>flSet(FL.s[place]);
 // what a page remembers of it: the places that begin with this word
 const flKept=p=>Object.fromEntries(Object.entries(FL.s).filter(([k,v])=>k.startsWith(p)&&flSet(v))), flPut=(p,s)=>{ for(const k in FL.s) if(k.startsWith(p)) delete FL.s[k]; Object.assign(FL.s,s||{}); FL.open=''; };
-function flHtml(L,n,all,set){
+function flHtml(L,n,all,set,menus){
   const b=(id,[w,c,on],t)=>`<button type="button" class="fl-b ${on?'on':''}" data-fl="${id}" data-flw="${attrEsc(w)}" aria-pressed="${on}" ${c||on?'':'disabled'}>${esc(w)}<small>${fmt(c)}</small></button>`;
   const menu=([id,t],O)=>{ const P=O.filter(q=>q[2]).map(q=>q[0]), open=FL.open===id; return `<div class="fl-g"><button type="button" class="fl-b fl-m ${P.length?'on':''}" data-flo="${id}" aria-expanded="${open}"><span class="${P.length?'t':''}">${t}</span>${P.length?`<b>${esc(P.length>2?P.length+' Chosen':P.join(', '))}</b>`:''}<i></i></button>${open?`<div class="fl-p ${O.length>9?'w':''}" role="group" aria-label="${t}">${O.map(([w,c,on])=>`<button type="button" class="${on?'on':''}" data-fl="${id}" data-flw="${attrEsc(w)}" aria-pressed="${on}" ${c||on?'':'disabled'}><u></u><span class="s-cutoff">${esc(w)}</span><small>${fmt(c)}</small></button>`).join('')}</div>`:''}</div>`; };
-  return `<div class="fl">${L.map(([g,O])=>FL_MENUS||g[3].menu?menu(g,O):`<div class="fl-g" role="group" aria-label="${g[1]}">${g[3].bare?'':`<span>${g[1]}</span>`}${O.map(q=>b(g[0],q)).join('')}</div>`).join('')}<div class="fl-e"><span role="status">${set?`${fmt(n)} of ${fmt(all)}`:fmt(all)}</span>${set?'<button type="button" class="fl-r" data-flr="1">Reset</button>':''}</div></div>`; }
+  return `<div class="fl">${L.map(([g,O])=>menus||g[3].menu?menu(g,O):`<div class="fl-g" role="group" aria-label="${g[1]}">${g[3].bare?'':`<span>${g[1]}</span>`}${O.map(q=>b(g[0],q)).join('')}</div>`).join('')}<div class="fl-e"><span role="status">${set?`${fmt(n)} of ${fmt(all)}`:fmt(all)}</span>${set?'<button type="button" class="fl-r" data-flr="1">Reset</button>':''}</div></div>`; }
+// the rows the buttons take with nothing chosen, when their numbers are the largest, and with Reset beside them
+const flRows=(box,on)=>{ box.innerHTML=flHtml(on.most,on.all,on.all,true,false); const T=[...box.querySelectorAll('.fl-b,.fl-e')].map(e=>{ const r=e.getBoundingClientRect(); return r.top+r.height/2; }).sort((a,b)=>a-b); return T.filter((t,i)=>!i||t-T[i-1]>8).length; };
+function flFit(box,on){ const open=FL.open; FL.open=''; const w=Math.round(box.clientWidth||0), menus=flMenus(on.fit,on.place+' '+on.kind,w,()=>flRows(box,on)); FL.open=open; on.fit={key:on.place+' '+on.kind,w,menus}; box.innerHTML=flHtml(on.L,on.n,on.all,on.set,menus); }
+const flAt=box=>{ const p=box.querySelector('.fl-p'); if(p){ p.style.left=''; const x=p.getBoundingClientRect().right-innerWidth+12; if(x>0) p.style.left=-x+'px'; } return p; };
+const flFocus=(box,d)=>{ const n=d.fl?box.querySelector(`[data-fl="${d.fl}"][data-flw="${CSS.escape(d.flw)}"]`)||box.querySelector(`[data-flo="${d.fl}"]`):d.flo?box.querySelector(`[data-flo="${d.flo}"]`):box.querySelector('.fl-b'); if(n) n.focus({preventScroll:true}); };
+// another width: drawn anew from what is there, the list below stays as it is
+const FL_SIZE=typeof ResizeObserver==='undefined'?null:new ResizeObserver(E=>requestAnimationFrame(()=>E.forEach(({target:box})=>{ const on=FL.on[box.id]; if(!on||!box.isConnected||!box.innerHTML||on.fit.w===Math.round(box.clientWidth)) return; const f=box.contains(document.activeElement)?{...document.activeElement.dataset}:null, was=on.fit.menus; flFit(box,on); if(was&&!on.fit.menus&&FL.open&&!(on.L.find(q=>q[0][0]===FL.open)||[[0,0,0,{}]])[0][3].menu){ FL.open=''; } flAt(box); if(f) flFocus(box,f); })));
 // draws the filters into the box and gives back the rows that are left. draw: draws the list anew after a choice
 function flShow(box,place,kind,rows,draw){
   if(!box) return rows; if(!flGroups(kind).length){ box.innerHTML=''; return rows; }
   const F=kind==='ship'?new Set(shipsOf().list.map(s=>itCls(s.c)).filter(Boolean)):null, own=r=>!!F&&(r.ed||[[r.c]]).some(e=>F.has(e[0])), O=new Map(rows.map(r=>[r,flRead(IT.d,kind,r,own(r))])), c=FL.s[place]||{}, R=rows.filter(r=>flPass(O.get(r),c)), L=flOptions(kind,[...O.values()],c), set=flSet(c);
-  FL.on[box.id]={place,kind,draw}; box.innerHTML=L.length?flHtml(L,R.length,rows.length,set):'';
+  const on=FL.on[box.id]={place,kind,draw,L,n:R.length,all:rows.length,set,most:set?flOptions(kind,[...O.values()]):L,fit:(FL.on[box.id]||{}).fit}; if(L.length) flFit(box,on); else box.innerHTML=''; if(FL_SIZE&&!FL.seen.has(box)){ FL.seen.add(box); FL_SIZE.observe(box); }
   return R; }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-fl],[data-flo],[data-flr]'), box=b&&b.closest('.fl').parentNode, on=box&&FL.on[box.id];
   if(!on){ if(FL.open&&!e.target.closest('.fl-p')) flClose(); return; }
   const d=b.dataset, was=box.querySelector('.fl-p'), y=was?was.scrollTop:0; if(d.flo) FL.open=FL.open===d.flo?'':d.flo; else{ if(d.flr) FL.s[on.place]={}; else{ const c=FL.s[on.place]=FL.s[on.place]||{}, L=c[d.fl]||[]; c[d.fl]=L.includes(d.flw)?L.filter(w=>w!==d.flw):[...L,d.flw]; } if(!b.closest('.fl-p')) FL.open=''; }
-  on.draw(!d.flo,on); const p=box.querySelector('.fl-p'); if(p){ p.scrollTop=y; const x=p.getBoundingClientRect().right-innerWidth+12; if(x>0) p.style.left=-x+'px'; } const n=d.fl?box.querySelector(`[data-fl="${d.fl}"][data-flw="${CSS.escape(d.flw)}"]`):d.flo?box.querySelector(`[data-flo="${d.flo}"]`):box.querySelector('.fl-b'); if(n) n.focus({preventScroll:true}); });
+  on.draw(!d.flo,on); const p=flAt(box); if(p) p.scrollTop=y; flFocus(box,d); });
 function flClose(){ const id=FL.open; FL.open=''; for(const k in FL.on){ const box=document.getElementById(k), b=box&&box.querySelector('.fl-p'); if(b){ FL.on[k].draw(false,FL.on[k]); const n=box.querySelector(`[data-flo="${id}"]`); if(n&&(!document.activeElement||document.activeElement===document.body)) n.focus({preventScroll:true}); } } }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&FL.open){ e.stopPropagation(); flClose(); } },true);
 """

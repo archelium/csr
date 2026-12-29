@@ -61,6 +61,10 @@ class Model(unittest.TestCase):
     def test_vehicles_have_no_size(self):
         self.assertEqual(node("return left('ship',{kind:['Ground Vehicle'],size:['Small','Medium','Large','Capital']}).length"), 0)
 
+    def test_buttons_or_menus(self):
+        got = node("const f=(was,w,r,key='a')=>flMenus(was,key,w,()=>r), m={key:'a',w:900,menus:true}, b={key:'a',w:900,menus:false}; return [f(null,900,2),f(null,900,3),f(m,900,1),f(m,912,1),f(m,1100,1),f(m,900,1,'b'),f(b,900,3),f(null,0,9),f(m,0,9)]")
+        self.assertEqual(got, [False, True, True, True, False, False, True, False, False])
+
     def test_nothing_known_nothing_shown(self):
         self.assertEqual(node("return [flOptions('gun',[]),flOptions('nothing',[]),flPass({},{size:['S1']}),flSet({size:[]})]"), [[], [], True, False])
 
@@ -78,6 +82,12 @@ class Page(unittest.TestCase):
         self.assertEqual((n2, hint), (1, "Search in Ship Guns"))
         self.assertGreaterEqual(n3, n2)
         self.assertEqual(mixed, "")              # several kinds, nothing to filter by
+
+    def test_menus_have_the_same_choices(self):
+        got = L.page(self.SETUP + "IT.kind='gun'; FL.s['items gun']={size:['S3'],type:['Cannon']}; El('#itF').id='itF'; secItems(); const on=FL.on.itF, words=h=>[...h.matchAll(/data-fl=\"(\\w+)\" data-flw=\"([^\"]+)\" aria-pressed=\"(\\w+)\"[^>]*>(?:<u><.u><span class=.s-cutoff.>)?[^<]*(?:<.span>)?<small>(\\d+)/g)].map(m=>m.slice(1).join()); FL.open='maker'; const a=words(flHtml(on.L,on.n,on.all,true,false)), b=on.L.flatMap(([g])=>{ FL.open=g[0]; return words(flHtml(on.L,on.n,on.all,true,true)); }); FL.open=''; return [a,b,flHtml(on.L,on.n,on.all,true,true)]")
+        self.assertGreater(len(got[0]), 15)
+        self.assertEqual(sorted(got[0]), sorted(got[1]))
+        self.assertIn("<b>Cannon</b>", got[2])            # chosen, and said in the closed menu
 
     def test_all_armor(self):
         got = L.page(self.SETUP + "IT.kind='armor'; FL.s['items armor']={weight:['Super Heavy']}; secItems(); return [n(),El('#itT').innerHTML]")
