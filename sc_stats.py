@@ -9098,7 +9098,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <div class="modal-back" id="quitModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="quitT">
     <div class="mh" id="quitT">Quit CSR?</div>
-    <div class="mb">Kestrel disconnects and alerts stop until you start CSR again.</div>
+    <div class="mb">Kestrel disconnects and alerts stop.</div>
     <div class="mactions"><button class="mbtn ghost" id="quitNo" type="button">Cancel</button><button class="mbtn go" id="quitGo" type="button">Quit CSR</button></div>
   </div>
 </div>
@@ -10955,7 +10955,7 @@ def start_tray(url, refresh, quit_):
             os.startfile(app_dir())
 
     def quit_asked():
-        if m.ask("CSR", "Quit CSR?\n\nKestrel disconnects and alerts stop until you start CSR again."):
+        if m.ask("CSR", "Quit CSR?\n\nKestrel disconnects and alerts stop."):
             quit_()
 
     def toggle_autostart():
