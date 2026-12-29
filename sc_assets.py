@@ -51,6 +51,7 @@ class Store:
         self.slots = threading.BoundedSemaphore(4)
         self.rest = 0.0
         self.links = {}
+        self.coming = {}                     # (pack, first byte) -> (bytes here, bytes in all) while it comes
         self.saved = self.used = lambda n: None      # sc_downloads.py listens here
 
     # --- looking up
@@ -166,15 +167,24 @@ class Store:
             if url is not link:
                 self.links[pack] = (r.geturl(), self.now() + LINK_S)
             parts, got = [], 0
-            while got < size:
-                if stop and stop():
-                    raise Stopped()
-                b = r.read(min(256 * 1024, size - got))
-                if not b:
-                    raise ValueError("connection ended early")
-                parts.append(b)
-                got += len(b)
+            try:
+                while got < size:
+                    self.coming[pack, first] = (got, size)
+                    if stop and stop():
+                        raise Stopped()
+                    b = r.read(min(256 * 1024, size - got))
+                    if not b:
+                        raise ValueError("connection ended early")
+                    parts.append(b)
+                    got += len(b)
+            finally:
+                self.coming.pop((pack, first), None)
         return b"".join(parts)
+
+    def far(self):
+        """How much of what is being fetched right now is here, 0 to 1. None while nothing is."""
+        c = list(self.coming.values())
+        return round(sum(g for g, _s in c) / sum(s for _g, s in c), 3) if c else None
 
     def _save(self, n, b):
         p = self.path(n)
