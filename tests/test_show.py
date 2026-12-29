@@ -93,7 +93,7 @@ class Answers(unittest.TestCase):
     def test_every_listed_skin_has_a_model_and_both_pictures(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
             m = json.load(fh)
-        self.assertEqual(set(m["hand"]), set(m["items"]["hand"]))
+        self.assertEqual(set(m["hand"]), {k for k in m["items"]["hand"] if not k.startswith("case_")})
         skins = [c for v in m["hand"].values() for c, _ in v]
         self.assertEqual(len(skins), len(set(skins)))
         for size in ("480", "960"):
@@ -395,6 +395,36 @@ class Page(unittest.TestCase):
         L += ["argo_mpuv_module_" + k for k in ("1c_cargopod", "1p_passengerpod", "1t_cargogrid")] + ["rsi_aurora_mk2_module_cargo", "rsi_aurora_mk2_module_missile"]
         self.assertEqual([c for c in L if (s.hand(c) or {}).get("hand") != "gun"], [])
         self.assertEqual(m["items"]["ship"]["argo_mpuv_base"], m["items"]["ship"]["argo_mpuv_1t"])
+
+    ACT = """const N=()=>{},g=new Proxy({},{get:()=>N}),V=Object.create(Show3D.prototype);let T=5000;performance.now=()=>T;
+      const J=[{name:'root',parent:-1},{name:'bolt',parent:0},{name:'muzzle_flash',parent:0},{name:'muzzle_flash_L',parent:0}];
+      const O={J:{joints:J,mats:[],draws:[]},pts:[],m:Show3D.M4.id(),pose:{},key:'w',jt:0};Object.assign(V,{g,obj:[O],dg:1,wake:N,fit:N});
+      const I=[0,0,0,1],C={bolt:{f:10,e:10,t:{1:[[0],[I],[0,5,10],[[0,1,0],[0,1,.5],[0,1,0]]]}},open:{f:10,e:5,t:{1:[[],[],[0,5],[[0,1,0],[0,3,0]]]}}};
+      const arm=m=>{V.acts({o:[0,1,0],j:[[-1,[0,0,0,...I]],[0,[0,1,0,...I]],[0,[0,1,-1,...I]],[0,[.5,1,-1,...I]]],c:C});V.arm2({m,st:{}})},base={n:'Semi',k:'single',rpm:60,pel:1,fx:{},fire:{l:[[['bolt',0,0]]]}};
+      const run=s=>{for(let i=0;i<s*20;i++){T+=50;const t=T/1000;V.hands(t,.05);V.acting(t);V.shoot(t,.05)}},bolt=()=>[...O.W[1]].slice(12,15).map(x=>+x.toFixed(2));"""
+
+    def test_a_clip_moves_its_part_and_gives_it_back(self):
+        got = node(self.ACT + "arm([base]);const A=[bolt()];V.play('bolt');run(.5);A.push(bolt());run(1);A.push(bolt());V.play('open',{slot:'mode'});run(3);A.push(bolt());return A")
+        self.assertEqual(got, [[0, 0, 0], [0, 0, .5], [0, 0, 0], [0, 2, 0]])
+
+    def test_one_pull_one_shot_and_every_barrel_in_turn(self):
+        self.assertEqual(node(self.ACT + "arm([base]);V.fire(true);run(3);const n=V.gun?[...V.gun.values()][0].n:0;V.fire(false);return n"), 1)
+        two = "const m={...base,sm:'%s',seq:[[.2,'muzzle_flash',8],[.2,'muzzle_flash_L',8]]};arm([m]);const A=[];for(let i=0;i<2;i++){V.bolts=[];V.fire(true);run(.05);A.push([V.bolts.length,+V.bolts[0].p[0].toFixed(1)]);run(.5);A.push([...V.gun.values()][0].n);V.fire(false);run(.5)}return A"
+        self.assertEqual(node(self.ACT + two % "I"), [[8, 0], 1, [8, .5], 1])          # Individually: one barrel a pull
+        self.assertEqual(node(self.ACT + two % "A")[1], 2)                              # Automatically: all of them
+        self.assertGreater(node(self.ACT + two % "L")[1], 2)                            # Looping: as long as it is held
+
+    def test_hot_gun_changes_over_and_opens(self):
+        hot = "const m={...base,k:'rapid',rpm:600,ht:10,heat:.4,hot:{...base,k:'beam',hs:50}};arm([m]);V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:25};V.obj[0].act.g.over={l:[[['open',0,0]]]};const A=[];V.fire(true);run(.7);A.push(O.act.hot);run(1.5);A.push(V.trig,O.act.shut>T/1000);return A"
+        self.assertEqual(node(self.ACT + hot), [True, False, True])
+
+    def test_what_every_weapon_does_is_complete(self):
+        with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
+            m = json.load(fh)
+        s = sc_show.Store(m, tempfile.gettempdir())
+        self.assertGreater(len(m["items"]["act"]), 80)
+        self.assertEqual([k for k in m["items"]["act"] if k not in m["items"]["hand"] or not s.hand(m["hand"][k][0][0])["act"]], [])
+        self.assertEqual(s.hand("klwe_ubarrel_flsh_s1")["act"], 0)
 
     def test_matte_metal_only_where_a_skin_asks(self):
         """The front of the K2 Metallic Gray is matte and darker than its body in the game. As a rule for every skin like it gold turned brown."""

@@ -151,6 +151,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Port 2942:** CSR and Kestrel show when Windows has reserved the game's port for live data, with the command to free it.
 - **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
 - **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
+- **FPS Weapons in 3D:** Fire modes, shots, recoil, empty cases, overheating and reload with the game's own animations. Flashlight and laser switch on.
 - **Weapons and Armor:** Looks with another model in a list of their own.
 
 ### Improved
