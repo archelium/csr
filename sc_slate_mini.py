@@ -91,15 +91,16 @@ function sidePlan(v, s) {
   /* the squad isn't in it: on foot its rows stand over the list, in a seat its tiles under the map */
   if (s.combat) now.push(['guns', 1, 5, H, 1], ['cm', 1, 1, H + 1, 2]);
   else if (s.foot) {
+    now.push(['died', 1, 1, 0, 0]);
     if (v === 'A' && !s.sq && !s.small) now.push(['suit', 2, 2, 0, 4]);
-    now.push(['died', 1, 1, 0, 0], ['ship', 1, 1, 0, 0]);
+    now.push(['ship', 1, 1, 0, 0]);
     if (!s.small) now.push(['marks', 1, 3, H, 1]);
     if (s.map === 'site') now.push(['doors', 2, 6, H, 2]);
     else now.push(['near', 1, 5, H, 2]);
     if (s.map !== 'site' && !s.small && v === 'A') now.push(['save', 1, 1, 18, 3]);
   } else now.push(['died', 1, 1, 0, 0], ...(N.route ? [['route', 1, 5, H, 1]] : [['near', 1, 5, H, 1]]));
-  places.push(['svc', 1, 1, 21, 1], ['died', 1, 1, 0, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['spots', 1, 4, H, 3], ['near', 2, 9, H, 2]]), ['save', 1, 1, 18, 4]);
-  sys.push(['svc', 1, 1, 21, 1], ['died', 1, 1, 0, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['jump', 2, 9, H, 2], ['planets', 2, 8, H, 2], ['spots', 1, 3, H, 3]]), ['where', 2, 2, H, 9], ['stops', 3, 3, H, 9]);
+  places.push(['died', 1, 1, 0, 0], ['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['spots', 1, 4, H, 3], ['near', 2, 9, H, 2]]), ['save', 1, 1, 18, 4]);
+  sys.push(['died', 1, 1, 0, 0], ['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['jump', 2, 9, H, 2], ['planets', 2, 8, H, 2], ['spots', 1, 3, H, 3]]), ['where', 2, 2, H, 9], ['stops', 3, 3, H, 9]);
   const far = s.map === 'surf' ? places : s.map === 'sys' || s.map === 'loc' ? sys : null;
   let L = v === 'B' ? [['tabs', 1, 1, 9, 0], ...(s.tab === 'places' && !s.combat ? (s.map === 'sys' || s.map === 'loc' ? sys : places) : now)] : s.combat || s.small || !far ? now : far;
   if (s.small) L = L.filter(b => b[0] !== 'tabs');

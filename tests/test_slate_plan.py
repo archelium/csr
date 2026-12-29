@@ -38,7 +38,7 @@ class SiteInFlight(unittest.TestCase):
     def js(self, body):
         src = sc_slate_plan.PLAN_JS
         fn = src[src.index("function planPick("):src.index("function planPoll(")]
-        r = subprocess.run([NODE, "-"], input="const LP={pick:null,view:null,slow:{on:null,at:null}},MODEL={log:{}},planPoll=()=>0;" + fn + body, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        r = subprocess.run([NODE, "-"], input="let foot=false;const LP={at:null,pick:null,view:null,slow:{on:null,at:null}},MODEL={log:{}},planPoll=()=>0;" + fn + body, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-500:])
         return json.loads(r.stdout)
 
@@ -51,19 +51,24 @@ class SiteInFlight(unittest.TestCase):
         self.assertEqual(self.fly([(0, False, 180), (1, False, 30), (2, False, 180), (3, False, 180)]), [False] * 4)      # slow for a moment only
 
     def test_landing_opens_it_and_leaving_closes_it(self):
-        self.assertEqual(self.fly([(0, False, 180), (1, False, 30), (3, False, 20), (4, False, 55), (9, False, 60), (10, False, 90), (12, False, 120)]),
+        self.assertEqual(self.fly([(0, False, 180), (1, False, 70), (3, False, 60), (4, False, 95), (9, False, 110), (10, False, 130), (12, False, 180)]),
                          [False, False, True, True, True, True, False])
 
     def test_on_foot_and_without_a_speed_at_once(self):
         self.assertEqual(self.fly([(0, False, 180), (1, True, None)]), [False, True])
         self.assertEqual(self.fly([(0, False, None)]), [True])          # a rover sends no speed
 
+    def test_slow_near_a_site_it_opens_before_you_are_there(self):
+        self.assertEqual(self.js("""const out=[],V={shard:'a',ground:{age:1},close:[{i:100007,m:50},{i:7,m:900}]},step=()=>{LP.at=planPick(V);out.push(LP.at?LP.at.i:0)};
+LP.slow.on=false;step();LP.slow.on=true;step();V.close[1].m=1400;step();V.close[1].m=1600;step();V.close[1].m=1400;step();V.close[1].m=900;foot=true;step();foot=false;V.ground.age=60;step();process.stdout.write(JSON.stringify(out))"""),
+                         [0, 7, 7, 0, 0, 0, 0])      # fast, slow, still, too far, not near enough again, on foot, no reading
+
     def test_a_picked_site_goes_when_you_are_far_from_it(self):
         self.assertEqual(self.js("""const out=[],V={shard:'a',close:[{i:7}],ground:{age:1}};LP.pick={i:7,sh:'a'};const step=()=>out.push((planPick(V)||{}).i||0);step();V.close=[{i:9}];V.ground.age=60;step();
 V.ground.age=1;step();process.stdout.write(JSON.stringify(out))"""), [7, 7, 0])
 
     def test_the_page_uses_it(self):
-        self.assertIn("LP.view==null?slow||!!LP.d.grid||!!LP.d.inn:LP.view", sc_slate_plan.PLAN_JS)
+        self.assertIn("LP.view==null?slow||!own:LP.view", sc_slate_plan.PLAN_JS)
 
 
 class Site(unittest.TestCase):

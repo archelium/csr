@@ -259,6 +259,9 @@ class SideTests(unittest.TestCase):
                         self.assertIn("died", self.side(room, map=m, small=small, foot=foot, n={"died": 1, "spots": 9, "marks": 3, "route": 5})[1], (m, small, foot, room))
         self.assertEqual(self.side(124, small=True, n={"died": 1})[1], ["died", "ship", "doors"])
         self.assertNotIn("died", self.side(177, foot=False, combat=True, n={"died": 1})[1])
+        for m in ("site", "grid", "surf", "sys"):
+            for foot in (True, False):
+                self.assertEqual(self.side(460, map=m, foot=foot, n={"died": 1})[1][0], "died", (m, foot))       # before the suit and the services
 
     def test_only_the_latest_death_for_two_hours(self):
         import sc_slate_surf
