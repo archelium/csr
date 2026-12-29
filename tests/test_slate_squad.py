@@ -53,6 +53,34 @@ class ModelTests(unittest.TestCase):
                              ["LAST 24s", False, False, 50], ["OTHER SERVER", False, False, None], ["DAYMAR", False, False, None], ["+5 m", False, False, 50],
                              ["", False, False, 50], ["LAST 90s", False, False, 50]])
 
+    def test_a_ship_glides_and_never_runs_ahead(self):
+        r = node("const M=new Map(),o=[],R=[[0,0],[2.5,.1],[5,.2],[7.5,.2]];let i=0;for(let t=0;t<=12;t+=.5){while(i<3&&R[i+1][0]<=t)i++;const p=sqFly(M,'a',{x:600,y:R[i][1],z:0,t:R[i][0]},t);o.push([t,+p.y.toFixed(4),+p.v[1].toFixed(4)])}return o")
+        at = {t: y for t, y, _ in r}
+        self.assertEqual((at[2.0], at[2.5], at[5.0], at[7.5], at[12.0]), (0, 0, .1, .2, .2))
+        self.assertAlmostEqual(at[4.0], .06, places=3)
+        self.assertTrue(all(b >= a and b - a <= .021 for a, b in zip([y for _, y, _ in r], [y for _, y, _ in r][1:])))
+        self.assertAlmostEqual({t: v for t, _, v in r}[3.0], .04, places=3)
+
+    def test_who_sits_in_one_ship(self):
+        def crews(*rows):
+            L = [dict({"cls": "A", "role": "crew", "shard": "same", "t": 10, "r": [600, 0, 0], "v": [0, 0, 0]}, n=i, **r) for i, r in enumerate(rows, 1)]
+            L = [dict(x, **r) for x, r in zip(L, rows)]
+            return [[m["n"] for m in g] for g in node("return sqCrews(%s,c=>({A:30,B:200})[c]||null)" % json.dumps(L))]
+        near, far = {"r": [600, .02, 0]}, {"r": [600, .05, 0]}
+        self.assertEqual(crews({}, near), [[1, 2]])
+        self.assertEqual(crews({}, far), [[1], [2]])
+        self.assertEqual(crews({"role": "pilot"}, dict(near, role="pilot")), [[1], [2]])        # two pilots, side by side on the pads
+        self.assertEqual(crews({}, dict(near, cls="B")), [[1], [2]])
+        self.assertEqual(crews({}, dict(near, shard="other")), [[1], [2]])
+        self.assertEqual(crews({"cls": "X"}, dict(near, cls="X")), [[1], [2]])                  # nobody knows how long it is
+        # read 2 s apart at 100 m/s: 200 m between the readings, still one ship
+        self.assertEqual(crews({"t": 10, "v": [0, .1, 0]}, {"t": 12, "r": [600, .2, 0], "v": [0, .1, 0]}), [[1, 2]])
+
+    def test_ship_and_role_in_the_list(self):
+        r = node(ME + MAN + "const n=c=>c.replace('X_',''),f=s=>{const m={n:1,name:'M',body:'Nyx I',x:600,y:0,z:.1,link:'live',shard:'same',age:1,status:s};const q=sqMember(m,me,String,n);return[q.ship,q.note]};return ["
+                 "f({st:'up',seat:'seat',ship:'X_Cutlass',role:'pilot',injuries:{}}),f({st:'up',seat:'seat',ship:'X_Cutlass',role:null,injuries:{la:'min'}}),f({st:'up',seat:'foot',ship:null,injuries:{}}),f(null)]")
+        self.assertEqual(r, [["X_Cutlass", "Cutlass, Pilot"], ["X_Cutlass", "L ARM MINOR"], [None, ""], [None, "POSITION ONLY"]])
+
     def test_who_needs_help_comes_first(self):
         self.assertEqual(node("return sqSort([{n:1},{n:2,bad:true},{n:3,down:true,dn:true},{n:4,dead:true,dn:true},{n:5}]).map(m=>m.n)"), [3, 4, 2, 1, 5])
 

@@ -104,6 +104,9 @@ def about_me(snapshot, log, ground, facing, life, full, now):
     if full:
         seat = {"ON_FOOT": "foot", "EVA": "eva", "SEATED": "seat"}.get(str(st.get("locomotion") or "").upper())
         ship = (((snapshot or {}).get("vehicle") or {}).get("state") or {}).get("class_name") if seat == "seat" else None
+        head = _num(((((((snapshot or {}).get("vehicle") or {}).get("state") or {}).get("flight") or {}).get("instruments") or {}).get("heading")))
+        if ship and me.get("body") and head is not None:       # where the ship points says more than where you look
+            me["look"] = head % 360
         me.update(carried(log), st=life, hp=_part(vit.get("health")), o2=_part(vit.get("oxygen")), hr=_num(vit.get("heart_rate")), injuries=log.get("injuries"),
                   seat=seat, ship=ship, role=str(st.get("crew_role") or "").lower() or None if seat == "seat" else None)
     return me

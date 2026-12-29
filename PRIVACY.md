@@ -92,7 +92,7 @@ invite, and CSR asks you before it uses or replaces one from an invite. You choo
 
 - **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
-  throwables, and whether you are on foot, in EVA or seated, with ship and role.
+  throwables, and whether you are on foot, in EVA or seated, with ship, its direction and role.
 
 Markers and orders you put on the map, and your answers to them, go to the squad with either choice. Nothing else is sent.
 
