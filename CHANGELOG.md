@@ -146,9 +146,6 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
-### Improved
-- **Last Death on Phones:** Added a key on Kestrel's map card, with distance and direction. A tap sets the route.
-
 ## [2.0.0-beta.45] — 2026-12-30
 
 ### New in CSR
@@ -171,7 +168,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Lists:** Search, sorting and position kept when you return to a list.
 - **Loadouts:** 3D view over the full width. Every gun changeable on its own.
 - **Kestrel's Map:** Opens a site when you are on foot or fly slowly near it. A map chosen in flight stays until you get out or tap SITE.
-- **Last Death:** First in every list on Kestrel for two hours.
+- **Last Death:** First in every list on Kestrel for two hours. On phones a button on the map card.
 - **Live Data:** Notice in CSR and Kestrel when Windows has reserved port 2942, with the command to free it.
 - **Squad Uplink:** Added a message for a squad invite pasted into Settings.
 
