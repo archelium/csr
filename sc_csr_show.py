@@ -86,7 +86,7 @@ function shPicture(err){ const {box,c,guns,name,change,tag,wait,own,only,move,sk
 // started by itself on a PC that can't keep up: the picture, once. Not while another window is in front, frames are rare then
 function shWatch(run,auto,T=[]){ if(run!==SH.run||!SH.v||document.hidden||!document.hasFocus()) return; T.push(performance.now()); const g=shGive(T,!!SH.v.plain,auto); if(g==='plain'){ SH.v.plain=true; localStorage.setItem('csr3dPlain','1'); SH.v.wake(); requestAnimationFrame(()=>shWatch(run,auto)); }else if(g){ localStorage.setItem('csr3d','0'); localStorage.setItem('csr3dSlow','1'); shPicture('3D is slow on this PC.'); }else if(T.length<12) requestAnimationFrame(()=>shWatch(run,auto,T)); }
 // the switch in the settings changed: the open page draws itself anew
-function shSwitched(){ const b=SH.box; shEnd(); SH.info={}; if(b){ b.classList.remove('sh-on'); b.querySelectorAll('.sh-t,.sh-b,.sh-l').forEach(e=>e.remove()); } if(['ship','items','loadouts'].includes(section)) render(); }
+function shSwitched(){ const b=SH.box; shEnd(); SH.info={}; if(b){ b.classList.remove('sh-on'); b.querySelectorAll('.sh-t,.sh-b,.sh-l').forEach(e=>e.remove()); } if(['ship','items','loadouts','blueprints'].includes(section)) render(); }
 // your own ship's page: the picture, and a 3D button when there is a model. With the stock guns
 function shMine(s){ const box=$('.s-one .pic'); if(!s.c||!box||location.protocol==='file:') return; itLoad().then(()=>{ if(!IT.d||!box.isConnected) return; const r=IT.d.by[itCls(s.c)]; shPlace(box,s.c,s.n,shGuns(r&&r.x.load),{wait:true}); }); }
 // dresses the figure, or shows the piece alone. Body and set are kept on this PC
