@@ -133,12 +133,13 @@ class Records:
     def __init__(self, dcb):
         self.root = os.path.join(dcb, "libs/foundry/records")
         self.by_name, self.by_ref, self.tree, self.holds = {}, {}, {}, build_cargo.Holds(self.root)
-        files = glob.glob(os.path.join(self.root, "entities/**/*.xml"), recursive=True)
+        files = glob.glob(os.path.join(self.root, "entities/**/*.xml"), recursive=True) + glob.glob(os.path.join(self.root, "actor/actors/argo_atls*.xml"))
         with ThreadPoolExecutor(8) as pool:
             for f, ref in zip(files, pool.map(self.head, files)):
                 self.by_name[os.path.basename(f)[:-4].lower()] = f
                 self.by_ref[ref] = f
         self.ammo = self.small("ammoparams", ammo)
+        self.pace = self.small("actor/stanceinfo/transporters", lambda r: [num(r.find("speeds").get(k)) for k in ("defaultSpeed", "sprintSpeed")] if r.find("speeds") is not None else None)
         self.resist = self.small("damage", lambda r: keep({s: num(100 - 100 * float(e.get("Multiplier"))) for k, s in RESIST.items() for e in r.iter(k)}))
 
     @staticmethod
@@ -232,7 +233,7 @@ def item(rec, f, text, module=False):
         kind = "magazine"
     if not kind and not slot:
         return None
-    o = {"k": kind or "armor", "s": num(a.get("Size")), "hp": val(c, "SHealthComponentParams", "Health"), "kg": val(c, ".//SEntityRigidPhysicsControllerParams", "Mass"), "own": 1 if a.get("RequiredTags") and kind in ("gun", "mount", "rack", "utility") else 0}
+    o = {"k": kind or "armor", "s": num(a.get("Size")), "hp": val(c, "SHealthComponentParams", "Health"), "kg": val(c, ".//SEntityRigidPhysicsControllerParams", "Mass"), "own": 1 if (a.get("RequiredTags") or "_atls" in cls(f)) and kind in ("gun", "mount", "rack", "utility") else 0}
     o["t"] = TYPE.get(a.get("Type")) or (a.get("SubType") if a.get("SubType") in ("GroundVehicleMissile", "Torpedo", "Rocket") else None if kind != "weapon" else a.get("SubType"))
     if kind == "weapon" and o["t"] in ("Small", "Medium", "Large"):
         o["fit"] = {FIT[n]: [lo, hi] + [rounds(t)] * (n == "barrel_attach") for n, lo, hi, t in ports(c, FIT)}
@@ -538,8 +539,28 @@ def ship(rec, f, vxml, by_tag=lambda tags: []):
 
     walk(entries(c), "", slots, 0, can)
     load += empty
+    o["walk"] = pace(rec, c)
     o.update(fuel=[num(fuel["FuelTank"]), num(fuel["QuantumFuelTank"])] if any(fuel.values()) else None)
     return dict(keep(o), load=load)
+
+
+def called(c):
+    """The key of a ship's name in the texts. The ATLS is a suit that walks, its name stands where an item has it."""
+    v = c.find("VehicleComponentParams")
+    a = attach(c)
+    suit = a.find("Localization") if v is None and a is not None and a.get("SubType") == "Vehicle_PowerSuit" else None
+    return ((v.get("vehicleName") if v is not None else suit.get("Name") if suit is not None else "") or "").lstrip("@").lower()
+
+
+def pace(rec, c):
+    """[walking, running] m/s of a suit, None for a ship."""
+    p = c.find("SActorComponentParams")
+    f = os.path.join(rec.root, "actor/actorstanceconfig_transport_powersuit_argo_atls.xml")
+    if p is None or not os.path.isfile(f):
+        return None
+    with open(f, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    return next((v for k, v in sorted(rec.pace.items()) if v and k in text), None) if p.get("stancesDataRecord") in text else None
 
 
 def fleet(rec, loc, ships):
@@ -548,9 +569,8 @@ def fleet(rec, loc, ships):
     files, also, names, by = {k: rec.by_name[k] for k in ships if k in rec.by_name}, {}, {}, {}
     for k in sorted(rec.by_name, key=lambda k: (len(k), k)):
         f = rec.by_name[k].replace(os.sep, "/")
-        if ("/spaceships/" in f or "/groundvehicles/" in f) and not NOT_YOURS.search(k):
-            v = rec.parse(rec.by_name[k]).find("VehicleComponentParams")
-            word = (v.get("vehicleName") or "").lstrip("@").lower() if v is not None else ""
+        if ("/spaceships/" in f or "/groundvehicles/" in f or "/actor/actors/argo_atls" in f) and not NOT_YOURS.search(k):
+            word = called(rec.parse(rec.by_name[k]))
             if loc.get(word):
                 by.setdefault(word, []).append(k)
     for word, L in by.items():
@@ -578,7 +598,8 @@ SINGLE = {"aegs_avenger_titan_renegade": ("aegs_avenger_titan", "Renegade"), "ae
           "anvl_hornet_f7cm_heartseeker_mk2": ("anvl_hornet_f7cm_mk2", "Heartseeker"), "anvl_lightning_f8c_exec": ("anvl_lightning_f8c", "Executive Edition"),
           "anvl_valkyrie_citizencon": ("anvl_valkyrie", "Liberator"), "cnou_mustang_alpha_citizencon2018": ("cnou_mustang_alpha", "CitizenCon 2948"),
           "drak_caterpillar_pirate": ("drak_caterpillar", "Pirate"), "drak_dragonfly_pink": ("drak_dragonfly", "Star Kitten"), "drak_dragonfly_yellow": ("drak_dragonfly", "Yellowjacket"),
-          "krig_p72_archimedes_emerald": ("krig_p72_archimedes", "Emerald"), "orig_600i_executive": ("orig_600i_touring", "Executive Edition"), "rsi_ursa_rover_emerald": ("rsi_ursa_rover", "Fortuna")}
+          "krig_p72_archimedes_emerald": ("krig_p72_archimedes", "Emerald"), "orig_600i_executive": ("orig_600i_touring", "Executive Edition"), "rsi_ursa_rover_emerald": ("rsi_ursa_rover", "Fortuna"),
+          **{f"argo_atls_geo_collector_grad0{n}": ("argo_atls_geo", w) for n, w in ((1, "Wikelo, Snowland"), (2, "Wikelo, Orange Line"), (3, "Wikelo, Cool Metal"))}}
 BASE = {"crus_spirit_c1": "crus_c1_spirit", "anvl_hornet_f7_mk2": "anvl_hornet_f7cm_mk2"}        # standard ships with another class than their edition's
 
 
@@ -586,7 +607,7 @@ def editions(ships, title):
     """{standard class: [[class, label, where from]]}, Standard first. ships: the classes, title: {class: name in the game}."""
     out = {}
     for c in sorted(ships):
-        base, label, source = (*SINGLE[c], "") if c in SINGLE else (None, None, "")
+        base, label, source = (*SINGLE[c], "Wikelo" if SINGLE[c][1].startswith("Wikelo") else "") if c in SINGLE else (None, None, "")
         for end, word, who in FAMILY if not base else ():
             m = re.search(end, c)
             if m:
@@ -747,8 +768,7 @@ def build(rec, loc, ships, vxml):
                 put(rec.by_name[p[1]])
     title = {}
     for k in out:
-        v = rec.parse(files[k]).find("VehicleComponentParams")
-        title[k], title[k + " record"] = loc.get((v.get("vehicleName") or "").lstrip("@").lower(), "") if v is not None else "", cls(files[k])
+        title[k], title[k + " record"] = loc.get(called(rec.parse(files[k])), ""), cls(files[k])
     eds = editions(out, title)
     rows = sc_specs.catalog(argparse.Namespace(d={"of": of, "specs": specs}))
     other = {}
