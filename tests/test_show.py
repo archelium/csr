@@ -386,6 +386,16 @@ class Page(unittest.TestCase):
         for c, part in (("anvl_hornet_f7cm_mk2_ball_turret", True), ("AEGS_Retaliator_Module_Front_Cargo", True), ("ANVL_Hornet_F7CM_Mk2", False), ("AEGS_Gladius", False), ("RSI_Constellation_Phoenix_Emerald", False)):
             self.assertIs(sc_show._part(c), part, c)
 
+    def test_modules_have_models_of_their_own(self):
+        """They hang on the ship like guns. The page of a module shows the module, not its ship."""
+        with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
+            m = json.load(fh)
+        s = sc_show.Store(m, tempfile.gettempdir())
+        L = [f"grey_shiv_cosmetic_{p}_{k}" for p in ("front", "back", "rearleft", "rearright") for k in "abc"]
+        L += ["argo_mpuv_module_" + k for k in ("1c_cargopod", "1p_passengerpod", "1t_cargogrid")] + ["rsi_aurora_mk2_module_cargo", "rsi_aurora_mk2_module_missile"]
+        self.assertEqual([c for c in L if (s.hand(c) or {}).get("hand") != "gun"], [])
+        self.assertEqual(m["items"]["ship"]["argo_mpuv_base"], m["items"]["ship"]["argo_mpuv_1t"])
+
     def test_a_palette_leaves_the_shine_of_paint_alone(self):
         """Seen in the game: a palette tints the shine of bare metal only, painted layers keep their own. Delta Camo was pink without this"""
         self.assertIn("q&&l.mode!==1?q.s", sc_csr_show_gl.SHOW_GL)
