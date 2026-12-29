@@ -468,6 +468,13 @@ class Markup(unittest.TestCase):
     def test_list_and_compare(self):
         self.clean("loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")
 
+    def test_gear_list_shows_the_look_and_keeps_a_saved_one(self):
+        got = page("LO.cur={id:'a',name:'A',kind:'person',of:'',items:{core:{c:'basl_combat_heavy_core_01_01_01'},backpack:{c:'vgl_combat_heavy_backpack_01_03_01'}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const s=loSlots(IT.d,LO.cur).find(q=>q.id==='backpack'), find=q=>{ LO.q=q; loRows(s); return El('#loK').innerHTML; }; return [loTitle(s.cur),find('warden backpack'),find('first legion tyrant'),s.bad||null];")
+        self.assertEqual((got[0], got[3]), ("Warden Backpack Keystone", None))
+        self.assertEqual(got[1].count("data-loput"), 1)
+        self.assertIn('data-loput="vgl_combat_heavy_backpack_01_03_01"', got[1])        # the one that is worn
+        self.assertRegex(got[2], r'data-loput="vgl_combat_heavy_backpack_01_17_01".*Warden Backpack First Legion Tyrant')
+
     def test_code_window(self):
         self.clean("return [hgFacts(B,[[EVIL,EVIL]])];")
         self.clean("return [hgFacts({...B,kind:'person',of:''},[])+' '.repeat(200)];")

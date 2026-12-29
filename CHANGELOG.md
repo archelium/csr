@@ -157,6 +157,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Weapons and Armor:** Looks with another model in a list of their own.
 
 ### Improved
+- **Armor Looks:** One entry per piece in the Catalog and Loadouts, such as Warden Backpack, with all its looks. Search shows the look by name, for example First Legion.
 - **Loadouts:** 3D view over the full width, every gun changeable on its own, with its place on the ship. Built-in guns with their name.
 
 ### Fixed
