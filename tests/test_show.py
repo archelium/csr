@@ -410,6 +410,13 @@ class Page(unittest.TestCase):
         got = node(f"return [null,{{}},{{'{nose}':'klwe_massdriver_s10'}},{{'{nose}':'mrck','{nose}/missile_01_attach':'misl_s12_cs_behr_executor','{nose}/missile_02_attach':''}}].map(G=>shHang(DATA,'aegs_idris_p',G).map(r=>[r[0],r[1]]))", d)
         self.assertEqual(got, [[], [], [], [[nose + "/missile_01_attach", "misl_s12_cs_behr_executor"]]])
 
+    def test_fire_and_launch_come_with_what_is_hung(self):
+        src = sc_csr_show.SHOW_JS
+        line = next(l for l in src.splitlines() if l.startswith("const shFresh="))
+        r = subprocess.run([NODE, "-"], input=line + ";const v=(a,n)=>({armed:()=>a,loaded:()=>n}),h=(...k)=>x=>k.includes(x);process.stdout.write(JSON.stringify([shFresh(v(true,20),h('#shFire')),shFresh(v(true,20),h('#shFire','#shLaunch')),shFresh(v(false,0),h('#shFire')),shFresh(v(false,0),h())]))", capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(json.loads(r.stdout), [True, False, True, False])
+        self.assertRegex(src, r"async function shRacks.*shFresh")
+
     def test_a_module_takes_the_place_of_the_stock_one(self):
         """The stock turret is part of the hull. Another one hides it with its guns and brings places for its own."""
         js = """const O={J:{joints:[{},{}],mounts:[{path:'wing',size:3,joint:-1,p:[0,0,0],q:[0,0,0,1]},{path:'top/l',size:3,joint:1,p:[0,0,0],q:[0,0,0,1]},{path:'top',size:0,stock:'Ball',off:[1],joint:-1,p:[0,1,0],q:[0,0,0,1]},{path:'bay',size:0,stock:'cap',joint:-1,p:[0,0,0],q:[0,0,0,1]}]},v:0};

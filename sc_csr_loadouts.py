@@ -70,8 +70,8 @@ function loMods(D,L){ const I=L.items||{}, ship=D.ships[L.of][2], M=(ship.mods||
   return {M,rest:ship.load.filter(p=>!own.has(p[0])&&!off.some(o=>p[0].startsWith(o))),add:M.filter(m=>m.cur&&m.cur!==m.stock&&m.opts.includes(m.cur)).flatMap(m=>((D.brings||{})[m.cur]||[]).map(([p,c,lo,hi,shut,k,t])=>({id:m.id+'/'+p,stock:c,lo,hi,shut:!!shut,k,t})))}; }
 // what hangs in or on a ship and is no slot of its own: mounts. They use power and have a mass too
 const loRest=(D,L)=>{ const q=loMods(D,L); return [...q.rest.map(p=>p[1]),...q.add.map(a=>a.stock)].map(c=>c&&D.spec(c)).filter(x=>x&&!LO_SHIP.some(k=>k[0]===x.k)); };
-// {place: class} for the 3D view, modules and what they bring included
-const loHung=(D,L)=>{ const I=L.items||{}, q=loMods(D,L), G={}; for(const p of D.ships[L.of][2].load) G[p[0]]=''; for(const p of q.rest) G[p[0]]=I[p[0]]?I[p[0]].c:p[1]; for(const a of q.add) G[a.id]=I[a.id]?I[a.id].c:a.stock; for(const m of q.M) G[m.id]=m.cur; return G; };
+// {place: class} for the 3D view, modules and what they bring included, and missiles in a launcher the ship isn't sold with
+const loHung=(D,L)=>{ const I=L.items||{}, q=loMods(D,L), G={}; for(const p of D.ships[L.of][2].load) G[p[0]]=''; for(const p of q.rest) G[p[0]]=I[p[0]]?I[p[0]].c:p[1]; for(const a of q.add) G[a.id]=I[a.id]?I[a.id].c:a.stock; for(const m of q.M) G[m.id]=m.cur; for(const k in I) if(!(k in G)&&G[k.slice(0,k.lastIndexOf('/'))]) G[k]=I[k].c; return G; };
 // does a slot hold missiles now? Of the slots that take guns only the nose of the Idris also takes a launcher
 const loRk=s=>s.kind==='rack'||!!s.rack;
 // every slot of a loadout: {id, ids (missiles of a rack go together), kind, group, n, stock, cur, lo, hi, t, shut, bad}
