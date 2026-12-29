@@ -229,11 +229,11 @@ function hzGround(g,w,h,M,X){const C=HC.C,f=M.flight,gnd=f.radarAlt!=null&&f.rad
  const fpa=hzFpa(f.speed,f.vsi);
  const y1=68;{let x=14+T('CLIMB ',14,y1,13,C.lb,'left',600);T(fpa==null?'—':sgn(+fpa.toFixed(1))+'°',x,y1,13,C.t2,'left',600)}T('m/s',w-14,y1,13,C.lb,'right',600);T(f.vsi==null?'—':sgn(f.vsi),w-42,y1,19,wc||C.tx,'right');
  /* right: height tape and climb bar */
- const tw=64,y0=80,L=w-tw,hh=h-y0,sm=hh<150,cy=y0+Math.round(hh*(sm?.80:X.route?hh<240?.70:.62:.55)),pd=hh/52,hy=cy+Math.max(-60,Math.min(60,fpa||0))*pd;
+ const tw=64,y0=80,L=w-tw,hh=h-y0,sm=hh<150,cy=y0+Math.round(hh*(sm?.80:X.route?hh<240?.70:.62:.55)),pd=hh/52,hy=cy+(fpa||0)*pd;
  g.save();g.beginPath();g.rect(0,y0,L,hh);g.clip();
  let gr=g.createLinearGradient(0,hy-hh*.7,0,hy);gr.addColorStop(0,'#0b0d10');gr.addColorStop(1,'#1c2229');g.fillStyle=gr;g.fillRect(0,y0,L,Math.max(0,hy-y0));gr=g.createLinearGradient(0,hy,0,h);gr.addColorStop(0,'#15181c');gr.addColorStop(1,'#0d0f12');g.fillStyle=gr;g.fillRect(0,hy,L,h-hy);
  const cx=L/2,sh=((X.hd||0)%5)/5;for(let i=-9;i<=9;i++)hL(g,cx+(i-sh)*8,hy,cx+(i-sh)*86,Math.max(h,hy+80),'#2b323a');for(let i=1;i<8;i++){const y=hy+(h-hy)*i*i/52;if(y<h)hL(g,0,y,L,y,'#2b323a')}
- const top=y0+(X.route?86:34);for(let p=-60;p<=60;p+=5){if(!p)continue;const y=hy-p*pd;if(y<top||y>h-12)continue;const m=p%10===0,a=m?46:28,b=20;g.setLineDash(p<0?[5,4]:[]);hL(g,cx-a,y,cx-b,y,'#8d98a3',1.4);hL(g,cx+b,y,cx+a,y,'#8d98a3',1.4);g.setLineDash([]);if(m){T(Math.abs(p),cx+a+7,y+4,12,C.lb,'left',600);T(Math.abs(p),cx-a-7,y+4,12,C.lb,'right',600)}}
+ const top=y0+(X.route?86:34);for(let p=-90;p<=90;p+=5){if(!p)continue;const y=hy-p*pd;if(y<top||y>h-12)continue;const m=p%10===0,a=m?46:28,b=20;g.setLineDash(p<0?[5,4]:[]);hL(g,cx-a,y,cx-b,y,'#8d98a3',1.4);hL(g,cx+b,y,cx+a,y,'#8d98a3',1.4);g.setLineDash([]);if(m){T(Math.abs(p),cx+a+7,y+4,12,C.lb,'left',600);T(Math.abs(p),cx-a-7,y+4,12,C.lb,'right',600)}}
  hL(g,0,hy,L,hy,'#dfe5ea',2);
  /* where the ship goes */
  g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();g.arc(cx,cy,7,0,7);g.moveTo(cx-24,cy);g.lineTo(cx-7,cy);g.moveTo(cx+7,cy);g.lineTo(cx+24,cy);g.moveTo(cx,cy-7);g.lineTo(cx,cy-14);g.stroke();

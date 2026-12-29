@@ -170,6 +170,18 @@ class K2Tests(unittest.TestCase):
                                ["none", "none", "space", "ground", "land", "ground", "sea", "veh", "veh", "space"]])
 
 
+    def test_horizon_scale_in_a_steep_climb(self):
+        """the marks run to 90 degrees, and the one you climb at stands at the ship"""
+        import sc_slate_main
+        got = self.js("const RT={getElementById:()=>null};" + sc_slate_main.HORIZON_JS + ";const hzFpa=K.hzFpa,at=a=>{const t=[],y=[],"
+                      "g=new Proxy({},{get:(o,k)=>k in o?o[k]:k==='fillText'?(s,x,Y)=>t.push([s,Y]):k==='arc'?(x,Y,r)=>{if(r===7)y.push(Y)}:"
+                      "k==='measureText'?()=>({width:9}):()=>({addColorStop(){}}),set:(o,k,v)=>(o[k]=v,true)});"
+                      "hzGround(g,300,500,{flight:{speed:100,vsi:100*Math.sin(a*Math.PI/180),alt:9000}},{hd:0});"
+                      "return [t.filter(q=>q[1]>90&&/^[0-9]+$/.test(q[0])).map(q=>[+q[0],Math.round(q[1]-4-y[0])])]};return [at(80)[0],at(-80)[0],at(20)[0]]")
+        for angle, marks in zip((80, 80, 20), got):
+            self.assertIn([angle, 0], marks)
+        self.assertIn(90, [m[0] for m in got[0]])
+
     def test_helmet_card_on_open_vehicle(self):
         """bad air on an open vehicle without a helmet: a red HELMET card first, none with a helmet"""
         got = self.js("const a=K.k2Step(null,{seat:'pilot',hp:100,helmNeed:true},0),b=K.k2Step(null,{seat:'pilot',hp:100,helmNeed:false},0);"
