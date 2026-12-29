@@ -1082,7 +1082,7 @@ let PGON={pw:true,en:true,sh:true,wp:true};
 const partTxt=g=>(g||[]).map(([n,sz,c])=>`${c>1?c+' × ':''}${n}${sz?' · S'+sz:''}`).join(', ');
 function settings(){const el=$('#setgrid');if(!el)return;const r=(n,v,t)=>`<div class="sr">${n}<b class="${v?'y':''}">${t||(v==null?'—':v?'on':'off')}</b></div>`;
  const I=MODEL.ifcs||{},S=MODEL.weaponSettings||{},a=k=>!Object.keys(I).length?'—':I[k]&&I[k].active?'active':'off',b=k=>MODEL.gimbalsLocked==null?null:!!S[k],G=MODEL.gimbalsLocked;
- el.innerHTML=`<div class="sh">FLIGHT</div>`+r('IFCS core',I.ifcs_core&&I.ifcs_core.active,a('ifcs_core'))+r('Wind compensation',I.ifcs_wind_compensation&&I.ifcs_wind_compensation.active,a('ifcs_wind_compensation'))+r('Command behaviour',I.ifcs_command_behaviour&&I.ifcs_command_behaviour.enabled,a('ifcs_command_behaviour'))
+ el.innerHTML=`<div class="sh">FLIGHT</div>`+r('IFCS core',I.ifcs_core&&I.ifcs_core.active,a('ifcs_core'))+r('Wind compensation',I.ifcs_wind_compensation&&I.ifcs_wind_compensation.active,a('ifcs_wind_compensation'))+r('Command behavior',I.ifcs_command_behaviour&&I.ifcs_command_behaviour.enabled,a('ifcs_command_behaviour'))
   +`<div class="sh">WEAPONS</div>`+r('Preset',!!MODEL.preset,MODEL.preset||'—')+r('Gimbals',G,G==null?'—':G?'locked':'free')+r('Staggered fire',b('staggered_fire'))+r('Fallback convergence',b('fallback_convergence_distance'))+r('Precision lines',b('precision_lines'))+r('Magnified UI',b('magnified_ui'))+r('Lag pips',b('use_lag_pips'))+r('Single pips',b('use_single_pips'))+r('Fading pips',b('use_fading_pips'))}
 function sys(){settings();
  const S=SH(), C=S.caps, Y=C.sys||{}, pilotSeat=seat==='pilot';
@@ -1310,7 +1310,7 @@ const BTN={
  emotes:{icon:'i-party',l:'EMOTES',kind:'menu',s:'pick one'},
 };
 /* SET MODE keys: action and the operator mode that confirms it */
-const OPACT={GUNS:['v_set_guns_mode','combat'],SCAN:['v_set_scan_mode','scanning'],MINING:['v_set_mining_mode','mining'],SALVAGE:['v_set_salvage_mode','salvage']};
+const OPACT={GUNS:['v_set_guns_mode','combat'],QT:['v_set_quantum_mode','quantum_navigation'],SCAN:['v_set_scan_mode','scanning'],MINING:['v_set_mining_mode','mining'],SALVAGE:['v_set_salvage_mode','salvage']};
 const EMOTES=['wave','salute','point','agree','disagree','greet','cheer','clap','laugh','bow','come','wait','sit','dance','flex','taunt','threaten','rude','angry','cry','gasp','gloat','flirt','bored','sleep','whistle','atease','attention','launch','failure','chicken','blah','burp','smell'];
 const ACTS_OFF='Turn on Game Telemetry Actions in Options > Comms, FOIP, VR & Head Tracking.';
 const CAPS=()=>SH().caps||{};

@@ -31,9 +31,8 @@ LEAN_CSS = r"""
 .s-brand{padding:0 .8rem 1rem 1.2rem;gap:.65rem}.s-brand svg{height:2.6rem;width:2.1rem;filter:none}.s-brand b{font-size:1.3rem}.s-brand span{font-size:.68rem}
 .s-i{height:1.8rem;margin:0;padding-left:1.35rem;border-radius:0;font-size:.93rem}.s-i.sub{height:1.65rem;margin:0;padding-left:2.2rem}.s-i>svg:first-child{width:.95rem;height:.95rem;stroke-width:1.25}
 .s-i.on{background:var(--sel);box-shadow:none}.s-i.on::before{display:none}
-.s-nav hr{margin:.5rem 1.35rem;background:var(--l2);box-shadow:none}.s-foot{gap:.4rem;padding:.6rem 1rem 0}.scopepill{height:1.6rem;padding:0 .2rem}
-.s-tools{padding:.3rem 0 0;border-radius:0;border-top:1px solid var(--l2);background:none;box-shadow:none}.s-tools .iconbtn,.s-tools .statusbtn{height:1.6rem}.s-tools .dot{width:.5rem;height:.5rem;box-shadow:none}
-.s-foot .s-btn{height:1.8rem;border-radius:2px;font-size:.88rem}.scopemenu,.bellmenu,.statusmenu,.kpop{left:12rem}.kpop{left:12rem!important}
+.s-nav hr{margin:.5rem 1.35rem;background:var(--l2);box-shadow:none}.s-foot .dot{width:.5rem;height:.5rem;box-shadow:none}
+.scopemenu,.bellmenu,.kpop{left:12rem}.kpop{left:12rem!important}
 /* the windows */
 .set-tabs button[aria-selected="true"]{background:var(--sel);color:var(--tx);box-shadow:none}.useg button.on{background:var(--selt);color:var(--tx);box-shadow:none}.uopt.on{background:var(--sel);box-shadow:var(--btns)}
 /* ==== the pages ==== */
@@ -140,8 +139,8 @@ LEAN_CSS = r"""
 @media(min-width:901px) and (max-height:860px){.s-page{.s-rep{--gp:.5rem}.s-st{padding-top:.08rem;padding-bottom:.08rem}.s-opn{grid-template-rows:minmax(4.6rem,15rem)}.s-opn .s-tile .s-slot{min-height:2.6rem!important}}}
 @media(min-height:1250px){.s-page .s-st{padding-top:.42rem;padding-bottom:.42rem}}
 @media(max-width:900px){
-  html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}.s-foot{padding:.6rem .5rem 0}.s-tools .iconbtn,.s-tools .statusbtn{height:2rem}
-  .scopemenu,.bellmenu,.statusmenu{left:4rem}.kpop:not(.sheet){left:4rem!important}
+  html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}
+  .scopemenu,.bellmenu{left:4rem}.kpop:not(.sheet){left:4rem!important}
   .s-page{--in:.75rem;padding:.8rem;.s-need,.s-need.paid{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-st{grid-template-columns:1.2rem minmax(0,1fr) 3.4rem 4.4rem minmax(3rem,.6fr) 1.8rem;gap:.5rem}.pay-r{grid-template-columns:minmax(0,1fr) 5.9rem 4.4rem}.s-rh,.s-hero{grid-template-columns:minmax(0,1fr)}.s-rh>.s-coin{width:5rem}.s-facs{grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr))}.s-facs .s-ring .s-coin{width:4rem}}
 }
 /* ==== the Overview: the ships over the full width, four cards below ==== */

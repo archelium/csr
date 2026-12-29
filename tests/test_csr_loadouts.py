@@ -28,7 +28,12 @@ NOSE = "hardpoint_gun_nose/hardpoint_class_2"
 
 
 def node(js):
-    r = subprocess.run([NODE, "-e", sc_csr_items.ITEMS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"], input=P, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    code = sc_csr_items.ITEMS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
+    with tempfile.TemporaryDirectory() as d:            # too long for a command line
+        p = os.path.join(d, "m.js")
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(code)
+        r = subprocess.run([NODE, p], input=P, capture_output=True, text=True, encoding="utf-8", timeout=60)
     if r.returncode:
         raise AssertionError(r.stderr[-1500:])
     return json.loads(r.stdout)
@@ -70,6 +75,16 @@ class Ship(unittest.TestCase):
         self.assertEqual(node("return ['hardpoint_shieldgenerator_frontleft','hardpoint_turret_backtopright/hardpoint_class_2','hardpoint_gun_left_wing','hardpoint_remoteturret_rear/turret_left','hardpoint_shield_generator_l','hardpoint_Generator02','hardpoint_quantumdrive'].map(loLabel);"),
                          ["Front Left", "Turret Back Top Right", "Left Wing", "Remote Turret Rear, Turret Left", "Left", "02", ""])
 
+    def test_slots_that_come_empty(self):
+        """A slot the ship is sold without can be filled. The nose of the Idris takes its two S10 guns and nothing else of that size."""
+        got = node("""const id='hardpoint_nose_railgun', L=ship('aegs_idris_p'), s=slot(L,id), M=slot(ship('aegs_idris_m'),id), names=q=>loChoices(D,q).map(r=>r.c).sort(), put=loPut(D,L,[s],'hrst_laserbeam_bespoke');
+          return [s.cur,s.shut,names(s),names(M),loFits(s,D.spec('behr_laserrepeater_s10')),slot(put,id).bad,loPut(D,put,[slot(put,id)],'').items];""")
+        two = ["hrst_laserbeam_bespoke", "klwe_massdriver_s10"]
+        self.assertEqual(got, ["", False, two, two, False, False, {}])
+        got = node("""return ['rsi_aurora_mr','argo_raft','cnou_mustang_alpha','xian_nox_kue','aegs_eclipse','anvl_gladiator'].map(c=>loSlots(D,ship(c)).filter(s=>!s.stock&&!s.shut).map(s=>[s.kind,s.ids.length,s.hi,loChoices(D,s).length>2]));""")
+        gun = [["gun", 1, 1, True]] * 2
+        self.assertEqual(got, [gun, gun, gun, gun, [["missile", 3, 9, True]], [["missile", 4, 5, True]]])
+
     def test_all_alike(self):
         self.assertEqual(node(f"const S=loSlots(D,ship('aegs_gladius')); return loAlike(S,S.find(s=>s.id==='{NOSE}')).length;"), 3)
 
@@ -78,6 +93,52 @@ class Ship(unittest.TestCase):
 
     def test_a_crafted_part_keeps_its_fields(self):
         self.assertEqual(node(f"""const c='klwe_laserrepeater_s3', L=ship('aegs_gladius',{{'{NOSE}':{{c,craft:{{q:900}}}}}}); return loPut(D,L,[slot(L,'{NOSE}')],c).items['{NOSE}'].craft;"""), {"q": 900})
+
+
+@unittest.skipUnless(NODE, "needs node")
+class Modules(unittest.TestCase):
+    PUT = "const put=(L,id,c)=>loPut(D,L,[slot(L,id)],c), st=L=>Object.fromEntries(loStats(D,L).map(r=>[r.k,r.v])), kinds=L=>loSlots(D,L).filter(s=>s.id.includes('/')).map(s=>[s.id,s.kind,s.cur]); "
+
+    def test_the_slots(self):
+        got = node("return Object.fromEntries(['glsn_shiv','argo_mpuv_base','rsi_aurora_mk2','aegs_retaliator','rsi_galaxy','rsi_apollo_triage'].map(c=>[c,loSlots(D,ship(c)).filter(s=>s.kind==='module').map(s=>[s.n,loChoices(D,s).length,s.empty])]))")
+        self.assertEqual(got, {"glsn_shiv": [["Back", 3, True], ["Front", 3, True], ["Rear Left", 3, True], ["Rear Right", 3, True]], "argo_mpuv_base": [["", 3, True]], "rsi_aurora_mk2": [["", 2, True]],
+                               "aegs_retaliator": [["Front", 3, False], ["Rear", 3, False]], "rsi_galaxy": [["", 3, False]], "rsi_apollo_triage": [["Left", 3, False], ["Right", 3, False]]})
+
+    def test_every_choice_goes_in_and_out(self):
+        self.assertEqual(node(self.PUT + """const bad=[]; let n=0; for(const c in D.ships) for(const s of loSlots(D,ship(c)).filter(s=>s.opts)) for(const r of loChoices(D,s)){ n++; const L=put(ship(c),s.id,r.c), S=loSlots(D,L), q=S.find(x=>x.id===s.id);
+          if(q.cur!==r.c||S.some(x=>x.bad)||new Set(S.map(x=>x.id)).size!==S.length||!r.n) bad.push([c,s.id,r.c]); if(loStats(D,L).some(x=>!Number.isFinite(x.v))) bad.push([c,r.c,'number']); if(Object.keys(put(L,s.id,s.stock).items).length) bad.push([c,'back']); }
+          return [n>90,bad.slice(0,5)];"""), [True, []])
+
+    def test_a_missile_module_brings_its_slots(self):
+        got = node(self.PUT + """const A=ship('rsi_aurora_mk2'), L=put(A,'hardpoint_module','rsi_aurora_mk2_module_missile'), a=st(A), b=st(L), K=kinds(L).filter(k=>k[0].startsWith('hardpoint_module/')); const M=put(L,'hardpoint_module/missile_01_rack/missile_01_attach',''), c=st(M);
+          return [K.filter(k=>k[1]==='rack').length,K.filter(k=>k[1]==='missile').length,K.filter(k=>k[1]==='shield').length,b.carried-(a.carried||0),b.shield>a.shield,b.kg-a.kg>9,c.carried-b.carried,Object.keys(put(M,'hardpoint_module','').items),loBrings(D,'rsi_aurora_mk2_module_missile')];""")
+        self.assertEqual(got, [8, 8, 1, 8, True, True, -1, [], "8x S2 Missile, 1x S1 Shield"])
+
+    def test_cargo(self):
+        self.assertEqual(node(self.PUT + """return [['rsi_aurora_mk2','hardpoint_module','rsi_aurora_mk2_module_cargo'],['argo_mpuv_base','hardpoint_module','argo_mpuv_module_1t_cargogrid'],['rsi_galaxy','hardpoint_module','rsi_galaxy_module_cargo'],['aegs_retaliator','hardpoint_front_module','aegs_retaliator_module_front_cargo']].map(([c,p,m])=>[st(ship(c)).scu,st(put(ship(c),p,m)).scu]).concat([[st(ship('anvl_hornet_f7c')).scu===undefined,st(ship('aegs_gladius')).scu===undefined]]);"""),
+                         [[2, 8], [0, 16], [64, 576], [0, 36], [True, True]])        # the box of the Hornets has no size in the files
+
+    def test_medical_beds(self):
+        self.assertEqual(node(self.PUT + "const A=ship('rsi_apollo_triage'), L=put(A,'hardpoint_modular_room_left','rsi_apollo_module_left_tier_1'), f=x=>[x.bed1,x.bed2,x.bed3]; return [f(st(A)),f(st(L))];"), [[0, 0, 6], [1, 0, 3]])
+
+    def test_a_removed_turret_takes_its_guns_along(self):
+        got = node(self.PUT + """const A=ship('anvl_hornet_f7cm_mk2'), T='hardpoint_weapon_center', C=put(A,T,'umnt_anvl_s5_cap_mk2'), G=loHung(D,C), B=put(A,T,'anvl_hornet_f7a_ball_turret'), g=T+'/hardpoint_weapon_S3_left', H=put(B,g,'klwe_laserrepeater_s3');
+          return [kinds(C).filter(k=>k[0].startsWith(T+'/')).length,st(C).burst<st(A).burst,st(C).kg<st(A).kg-2,G[T],Object.entries(G).filter(([k,v])=>k.startsWith(T+'/')&&v).length,slot(B,g).cur,st(H).burst>st(B).burst,loHung(D,H)[g],loTags(loSlots(D,B)).length>0,slot(B,g).n];""")
+        self.assertEqual(got, [0, True, True, "umnt_anvl_s5_cap_mk2", 0, "", True, "klwe_laserrepeater_s3", True, "S3 Left"])
+
+    def test_the_nose_of_the_hornets(self):
+        got = node(self.PUT + """const T=(c,n)=>loSlots(D,ship(c)).filter(s=>s.opts&&s.n===n).map(s=>[s.word,s.cur,s.opts.length,s.empty])[0], A=ship('anvl_hornet_f7c_mk2'), N='hardpoint_weapon_nose', L=put(A,N,'anvl_hornet_f7c_mk2_nose_turret'), g=N+'/hardpoint_weapon_S1_left', M=put(L,g,'klwe_laserrepeater_s2');
+          return [T('anvl_hornet_f7c','Nose'),T('anvl_hornet_f7c_mk2','Nose'),T('anvl_hornet_f7a_mk2','Nose'),T('anvl_hornet_f7a_mk2','Center')[0],T('anvl_hornet_f7cm','Center'),kinds(L).filter(k=>k[0].startsWith(N)).length,st(M).burst>st(A).burst,loHung(D,M)[g]];""")
+        self.assertEqual(got, [["Turret", "", 1, True], ["Turret", "", 1, True], ["Turret", "anvl_hornet_f7a_nose_turret", 2, True], "Module", ["Turret", "anvl_hornet_f7c_ball_turret", 2, True], 2, True, "klwe_laserrepeater_s2"])
+
+    def test_torpedoes_go_into_an_ordnance_module(self):
+        self.assertEqual(node(self.PUT + """const L=put(ship('aegs_retaliator'),'hardpoint_front_module','aegs_retaliator_module_front_bomber'), s=loSlots(D,L).find(q=>q.kind==='missile'&&q.id.startsWith('hardpoint_front_module/')), R=loChoices(D,s), M=put(L,s.id,R[0].c); return [s.ids.length,s.cur,R.every(r=>r.x.s===9),st(M).carried-st(L).carried,loSlots(D,M).some(q=>q.bad)];"""), [4, "", True, 4, False])
+
+    def test_a_part_that_is_no_module_and_a_slot_that_only_swaps(self):
+        self.assertEqual(node("return [slot(ship('rsi_galaxy',{hardpoint_module:{c:'klwe_laserrepeater_s3'}}),'hardpoint_module').bad,slot(ship('rsi_galaxy',{hardpoint_module:{c:''}}),'hardpoint_module').bad,slot(ship('argo_mpuv_base'),'hardpoint_module').bad]"), [True, True, False])
+
+    def test_the_same_in_another_version(self):
+        self.assertEqual(node(self.PUT + "const L=put(put(ship('rsi_aurora_mk2'),'hardpoint_module','rsi_aurora_mk2_module_missile'),'hardpoint_module/hardpoint_shield_generator_back',''); return [loVersion(D,D,L),loVersion(D,D,ship('glsn_shiv'))]"), [{"gone": [], "moved": [], "stock": [], "slots": []}] * 2)
 
 
 @unittest.skipUnless(NODE, "needs node")
@@ -283,6 +344,14 @@ class Markup(unittest.TestCase):
 
     def test_every_open_slot_and_the_paints(self):
         self.clean("LO.view='one'; const R=[]; for(const p of ['hardpoint_weapon_frontleft/hardpoint_class_2','hardpoint_missile_rack_left','paint']){ HG.pick=p; loPage(); R.push(html()); } return R;")
+
+    def test_modules(self):
+        got = page("LO.cur={id:'mod00001',name:'M',kind:'ship',of:'rsi_aurora_mk2',game:'5.0',changed:1,look:{},items:{hardpoint_module:{c:'rsi_aurora_mk2_module_missile'}}}; LO.view='one'; HG.paints.rsi_aurora_mk2={}; HG.pick='hardpoint_module'; loPage(); const a=html(); HG.pick='hardpoint_module/missile_01_rack'; loPage(); const b=html(); LO.cur={...LO.cur,of:'rsi_galaxy',items:{}}; HG.paints.rsi_galaxy={}; HG.pick='hardpoint_module'; loPage(); return [a,b,html()];")
+        self.assertIn("Aurora Mk II TS Module", got[0])
+        self.assertIn("8x S2 Missile, 1x S1 Shield", got[0])
+        self.assertIn('data-hgc=""', got[0])
+        self.assertIn("S2 Missile Racks", got[1])
+        self.assertNotIn('data-hgc=""', got[2])             # the Galaxy only swaps
 
     def test_list_and_compare(self):
         self.clean("loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")

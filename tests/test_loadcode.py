@@ -46,7 +46,7 @@ class There(unittest.TestCase):
 
     def test_every_ship_with_everything_changed_fits(self):
         for k, s in SPECS["ships"].items():
-            d = {"kind": "ship", "of": k, "name": "x", "game": SPECS["version"], "items": {p[0]: {"c": random.Random(p[0]).choice(list(SPECS["of"]))} for p in s["load"]}}
+            d = {"kind": "ship", "of": k, "name": "x", "game": SPECS["version"], "items": {p[0]: {"c": random.Random(p[0]).choice(list(SPECS["of"]))} for p in s["load"] if p[0] not in [m[0] for m in s.get("mods", ())]}}
             c = C.write(d)
             self.assertLessEqual(len(c), C.LONG, k)
             self.assertEqual(C.read(c, SPECS)[0]["items"], d["items"], k)
@@ -74,6 +74,31 @@ class Left(unittest.TestCase):
         m = next(k for k in SPECS["of"] if k.startswith("misl_s01"))
         self.assertIn(slot, C.read(pack({"o": "aegs_gladius", "i": {rack: [r], m: [slot]}}), SPECS)[0]["items"])
         self.assertEqual(C.read(pack({"o": "aegs_gladius", "i": {rack: [r], m: [r + "/no_such_place"]}}), SPECS)[1], [[r + "/no_such_place", m]])
+
+    def test_modules_and_what_they_bring(self):
+        m, r = "hardpoint_module", "hardpoint_module/missile_01_rack"
+        items = {m: {"c": "rsi_aurora_mk2_module_missile"}, r + "/missile_01_attach": {"c": ""}, "hardpoint_module/hardpoint_shield_generator_back": {"c": "shld_godi_s01_allstop_scitem"}}
+        d, out = C.read(C.write({"of": "rsi_aurora_mk2", "name": "DM", "items": items}), SPECS)
+        self.assertEqual((d["items"], out), (items, []))
+        d, out = C.read(C.write({"of": "rsi_aurora_mk2", "items": {k: v for k, v in items.items() if k != m}}), SPECS)
+        self.assertEqual((d["items"], len(out)), ({}, 2))                         # without the module there is no such slot
+
+    def test_a_module_slot_takes_only_its_modules(self):
+        def left(of, slot, c):
+            return C.read(C.write({"of": of, "items": {slot: {"c": c}}}), SPECS)[1]
+        self.assertEqual(left("glsn_shiv", "hardpoint_front", "grey_shiv_cosmetic_front_b"), [])
+        self.assertTrue(left("glsn_shiv", "hardpoint_front", "grey_shiv_cosmetic_back_b"))
+        self.assertTrue(left("glsn_shiv", "hardpoint_front", "klwe_laserrepeater_s3"))
+        self.assertEqual((left("argo_mpuv_base", "hardpoint_module", ""), left("rsi_galaxy", "hardpoint_module", "")), ([], [["hardpoint_module", ""]]))
+
+    def test_torpedoes_of_a_module(self):
+        items = {"hardpoint_front_module": {"c": "aegs_retaliator_module_front_bomber"}, "hardpoint_front_module/hardpoint_torpedo_launcher_fore/missile_01_attach": {"c": next(k for k in SPECS["of"] if k.startswith("misl_s09"))}}
+        self.assertEqual(C.read(C.write({"of": "aegs_retaliator", "items": items}), SPECS)[1], [])
+
+    def test_a_replaced_turret_has_no_slots_left(self):
+        gun = {"hardpoint_weapon_center/hardpoint_weapon_left/hardpoint_class_2": {"c": "behr_lasercannon_s3"}}
+        self.assertEqual(C.read(C.write({"of": "anvl_hornet_f7cm_mk2", "items": gun}), SPECS)[1], [])
+        self.assertEqual(len(C.read(C.write({"of": "anvl_hornet_f7cm_mk2", "items": dict(gun, hardpoint_weapon_center={"c": "umnt_anvl_s5_cap_mk2"})}), SPECS)[1]), 1)
 
     def test_paint_the_ship_has_not(self):
         d, out = C.read(C.write(ONE), SPECS, lambda s: ["Default"])

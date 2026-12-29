@@ -14,25 +14,22 @@ the account avatar. Upload it at Settings -> General -> Social preview.
 
 1280x640 is GitHub's recommended size (2:1; 640x320 minimum). Unfurls get cropped and
 scaled hard, so everything important stays inside a ~90 px margin and nothing relies
-on small text. Mark geometry and colours mirror the in-app SVG (viewBox 0 0 90 110)
-so the card, the favicon and csr.ico stay the same drawing.
+on small text. The mark itself comes from make_icon.py, so the
+card and csr.ico stay the same drawing.
 """
 import os
 
+from make_icon import draw_mark
 from PIL import Image, ImageDraw, ImageFont
 
 W, H = 1280, 640
-BG = (7, 11, 17)                # --bg    #070b11
-CYAN = (91, 209, 230)           # --cyan  #5bd1e6
-TXT = (219, 231, 244)           # --txt   #dbe7f4
-MUTED = (143, 167, 189)         # --muted #8fa7bd
-DIM = (100, 122, 144)           # --dim   #647a90
-GLOW = (20, 40, 58)             # --glow1 #14283a
-
-# the mark, in its 90x110 viewBox — identical to the favicon and csr.ico
-TOP = [(45, 4), (86, 58), (68, 58), (45, 30), (22, 58), (4, 58)]
-LOW = [(45, 44), (70, 78), (52, 78), (45, 68), (38, 78), (20, 78)]
-DROP = ((45, 90), (45, 104))
+BG = (18, 21, 25)
+COPPER = (224, 145, 92)
+TXT = (236, 240, 244)
+MUTED = (166, 176, 186)
+DIM = (122, 132, 142)
+GLOW = (92, 56, 34)
+LINE = (52, 59, 67)
 VB_W, VB_H = 90, 110
 
 FONTS = r"C:\Windows\Fonts"
@@ -77,20 +74,13 @@ def main():
 
     d = ImageDraw.Draw(img)
 
-    # faint HUD grid, matching --hud-grid in the dashboard
-    grid = tuple(int(BG[c] + (CYAN[c] - BG[c]) * 0.05) for c in range(3))
-    for x in range(0, W, 48):
-        d.line([(x, 0), (x, H)], fill=grid)
-    for y in range(0, H, 48):
-        d.line([(0, y), (W, y)], fill=grid)
-
     # --- the mark -----------------------------------------------------------
     s = 3.1                                    # 90x110 -> ~279x341
     ox, oy = cx - VB_W * s / 2, cy - VB_H * s / 2
-    pt = lambda p: (ox + p[0] * s, oy + p[1] * s)
-    d.polygon([pt(p) for p in TOP], fill=CYAN)
-    d.polygon([pt(p) for p in LOW], fill=(198, 210, 222))
-    d.line([pt(DROP[0]), pt(DROP[1])], fill=CYAN, width=int(3 * s))
+    big = img.resize((W * 3, H * 3), Image.LANCZOS)
+    draw_mark(big, s * 3, ox * 3, oy * 3)
+    img = big.resize((W, H), Image.LANCZOS)
+    d = ImageDraw.Draw(img)
 
     # --- wordmark -----------------------------------------------------------
     x = 610
@@ -100,9 +90,9 @@ def main():
     f_foot = _font("consola.ttf", 23)
 
     d.text((x, 150), "CSR", font=f_csr, fill=TXT)
-    tracked(d, (x + 6, 330), "CITIZEN SERVICE RECORD", f_sub, CYAN, track=2.4)
+    tracked(d, (x + 6, 330), "CITIZEN SERVICE RECORD", f_sub, COPPER, track=2.4)
 
-    d.line([(x + 6, 386), (x + 6 + 470, 386)], fill=(29, 44, 61), width=2)
+    d.line([(x + 6, 386), (x + 6 + 470, 386)], fill=LINE, width=2)
 
     d.text((x + 6, 410), "Your Star Citizen career,", font=f_tag, fill=MUTED)
     d.text((x + 6, 452), "read from the game's own logs.", font=f_tag, fill=MUTED)

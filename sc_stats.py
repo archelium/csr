@@ -59,6 +59,7 @@ import sc_csr_items
 import sc_csr_loadouts
 import sc_csr_show
 import sc_csr_lean
+import sc_csr_first
 import sc_csr_load
 import sc_csr_mine
 import sc_csr_pages
@@ -75,6 +76,7 @@ import sc_csr_weather
 import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
+import sc_csr_tour
 import sc_font
 import sc_csr_trades
 import sc_pay
@@ -114,7 +116,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.41"
+CSR_VERSION = "2.0.0-beta.42"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -518,6 +520,8 @@ def show_console(visible):
 
 def set_progress(frac, phase, done=0, total=0):
     _PROGRESS.update(frac=max(0.0, min(1.0, frac)), phase=phase, done=done, total=total)
+    if total and phase.startswith("parsing"):
+        _PROGRESS["logs"] = total            # stays, for the first page
 
 
 # --------------------------------------------------------------------------- #
@@ -1132,7 +1136,7 @@ SLATE_ACTIONS = frozenset({
     "v_invoke_ping", "v_toggle_all_doors", "v_toggle_all_doorlocks", "v_lights", "v_atc_request",
     "v_target_hail", "v_ifcs_vector_decoupling_toggle", "v_power_toggle", "v_light_amplification_toggle",
     "v_master_mode_set_nav", "v_master_mode_set_scm",
-    "v_set_guns_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
+    "v_set_guns_mode", "v_set_quantum_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
     # WEAPONS page and the GIMBALS key: explicit on and off, a tap on the state that is on sends nothing
     "v_weapon_gimbals_state_set_locked", "v_weapon_gimbals_state_set_unlocked",
     "v_weapon_staggered_fire_on", "v_weapon_staggered_fire_off",
@@ -7670,11 +7674,12 @@ def build_from_sessions(sessions, fresh_profile=False):
         return None
     pr = {label: idx for idx, (_, label) in enumerate(SC_CHANNELS)}
     order = sorted(buckets, key=lambda c: (pr.get(c, 99), c))   # LIVE first
+    profiles_ahead((h for c in order for h in split_accounts(buckets[c])[1]), force=fresh_profile)
     ch, total = {}, 0
     for c in order:
         n = len(buckets[c])
         cstep(f"{_paint(c, _WHT)} channel — {n:,} flight records on file")
-        ch[c] = build_channel(buckets[c], fresh_profile, c)
+        ch[c] = build_channel(buckets[c], False, c)
         ch[c]["settings"] = _SETTINGS_CACHE.get(c)
         total += n
     return {
@@ -8355,6 +8360,36 @@ def save_profile_cache(cache):
 _PROFILE_CACHE = None
 
 
+_PROFILE_LOCK = threading.Lock()
+PROFILES_AT_ONCE = 4
+
+
+def profile_fresh(handle):
+    """True when this handle's profile was looked up within the last day."""
+    global _PROFILE_CACHE
+    if _PROFILE_CACHE is None:
+        _PROFILE_CACHE = load_profile_cache()
+    try:
+        at = datetime.fromisoformat(_PROFILE_CACHE[(handle or "").lower()]["at"])
+        return (datetime.now() - at).total_seconds() < PROFILE_TTL_D * 86400
+    except Exception:
+        return False
+
+
+def profiles_ahead(handles, force=False):
+    """Look up the profiles a page needs before it is built, a few at once. One takes seconds, and a first start with ten accounts
+    needs ten. fetch_profile_cached() finds them afterwards."""
+    todo = [h for h in dict.fromkeys(handles) if h and (force or not profile_fresh(h))]
+    if not todo:
+        return
+    import concurrent.futures as cf
+    set_progress(0.88, "loading profiles", 0, len(todo))
+    with cf.ThreadPoolExecutor(max_workers=PROFILES_AT_ONCE) as ex:
+        for n, _ in enumerate(ex.map(lambda h: fetch_profile_cached(h, force=force), todo), 1):
+            set_progress(0.88 + 0.06 * n / len(todo), "loading profiles", n, len(todo))
+    set_progress(0.94, "compiling service record")
+
+
 def fetch_profile_cached(handle, force=False):
     """(profile, orgs) for a handle, re-scraped at most once a day.
 
@@ -8379,9 +8414,10 @@ def fetch_profile_cached(handle, force=False):
         if ent:                       # offline: stale data beats no data
             return ent.get("profile"), ent.get("orgs")
         return None, []
-    _PROFILE_CACHE[key] = {"at": datetime.now().isoformat(), "profile": prof, "orgs": orgs}
-    save_profile_cache(_PROFILE_CACHE)
-    stamp_online("profile")
+    with _PROFILE_LOCK:
+        _PROFILE_CACHE[key] = {"at": datetime.now().isoformat(), "profile": prof, "orgs": orgs}
+        save_profile_cache(_PROFILE_CACHE)
+        stamp_online("profile")
     return prof, orgs
 
 
@@ -8429,8 +8465,9 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script())
+            .replace("<!--__ICON__-->", sc_csr_steel.ICON)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -8443,6 +8480,11 @@ def render_html(data):
 #  Injected into both the dashboard and the onboarding page via <!--__TERMINAL__-->.
 #  Exposes window.CSRTerm.start() / .finish(cb).
 # --------------------------------------------------------------------------- #
+def FIRST_HTML():
+    """The page of a first start, from the folder to the tour: sc_csr_first.py."""
+    return sc_csr_first.page(SCROLL_CSS, sc_csr_lean.LEAN_CSS, sc_csr_steel.ICON)
+
+
 def BOOT_HTML():
     """The page of the first start: the progress window while the scan runs, then the dashboard."""
     return (sc_csr_load.BOOT_HTML
@@ -8475,7 +8517,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>CSR · Citizen Service Record</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">
+<!--__ICON__-->
 <style>
   :root{
     --bg:#070b11; --bg2:#0b1119; --panel:#111a26; --panel2:#0d1622;
@@ -8657,7 +8699,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
      accounts, and only until they answer it (choice remembered in this browser) */
   /* One square for every top-bar button. They were 44px while the bell came out at 40
      and the status light at 34, which read as three sizes of the same thing. */
-  #refreshBtn{font-size:17px}
   /* Just the light. The words "CSR ON" cost 50px of top bar to say what a green
      pulsing dot already says; the full state moves to a hover tooltip, and the click
      still opens the menu that can actually do something about it. */
@@ -9098,7 +9139,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="onlinebar">
       <div>
         <div class="ol-s">Your RSI profile and orgs, plus the ship,
-          item, mission and blueprint catalogues. Update after a patch or when art is missing.
+          item, mission and blueprint catalogs. Update after a patch or when art is missing.
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
       </div>
@@ -9318,6 +9359,8 @@ function esc(s){return (s||'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':
 const _SVG = inner => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '+
   'stroke-linecap="round" stroke-linejoin="round" class="csr-ic" aria-hidden="true">'+inner+'</svg>';
 const ICON = {
+  restart:_SVG('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 3.5v4h-4"/>'),
+  info:_SVG('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/>'),
   overview:_SVG('<rect x="3.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.3"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.3"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.3"/>'),
   flight:_SVG('<path d="M4 14.5l8-7.5 8 7.5"/><path d="M7 20l5-4.5 5 4.5"/>'),
   combat:_SVG('<circle cx="12" cy="12" r="7.5"/><path d="M12 1.8v3.4M12 18.8v3.4M1.8 12h3.4M18.8 12h3.4"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/>'),
@@ -9352,6 +9395,7 @@ const ICON = {
   hall:_SVG('<path d="M3.5 20.5h17"/><path d="M5 20.5V9.5l7-4 7 4v11"/><path d="M8.5 20.5v-6h7v6"/><path d="M5 9.5h14"/>'),
   members:_SVG('<circle cx="8.4" cy="9" r="2.6"/><circle cx="15.6" cy="9" r="2.6"/><path d="M4 18.6c.5-2.7 2.2-4.1 4.4-4.1 1.3 0 2.4.5 3.1 1.4"/><path d="M12.5 15.9c.7-.9 1.8-1.4 3.1-1.4 2.2 0 3.9 1.4 4.4 4.1"/>'),
   npc:_SVG('<rect x="5" y="8" width="14" height="11" rx="2.6"/><path d="M12 4.6v3.4"/><circle cx="12" cy="4" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.6" cy="13" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13" r="1.15" fill="currentColor" stroke="none"/><path d="M9.8 16h4.4"/><path d="M5 11.6H3.4M20.6 11.6H19"/>'),
+  compass:_SVG('<circle cx="12" cy="12" r="8.6"/><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8z"/>'),
   warning:_SVG('<path d="M12 4l8.5 15.2H3.5z"/><path d="M12 9.8v4.2"/><circle cx="12" cy="16.7" r="1" fill="currentColor" stroke="none"/>'),
   yes:_SVG('<circle cx="12" cy="12" r="8.4"/><path d="M8.3 12.2l2.6 2.6 4.8-5.6"/>'),
   medical:_SVG('<rect x="4" y="6" width="16" height="13" rx="2"/><path d="M12 9.5v6M9 12.5h6"/><path d="M9 6V4.5h6V6"/>'),
@@ -9762,7 +9806,7 @@ document.addEventListener('keydown',e=>{
 (function(){
   const set=(sel,name,after)=>{const el=document.querySelector(sel);
     if(el) el.innerHTML=icon(name)+(after||'');};
-  set('#dataBtn','tools'); set('#refreshBtn','refresh');
+  document.querySelectorAll('.s-foot i[data-ic]').forEach(i=>{ i.innerHTML=icon(i.dataset.ic); });
   set('#bugBtn','bug',' Report a Bug');
 })();
 // jump to a section from an in-content link (e.g. Combat → Legacy Combat)
@@ -9785,20 +9829,7 @@ function gotoSec(sec){
 
 // channel selector (LIVE / PTU / TP — hidden when only one channel was found)
 const CHAN_LABEL={LIVE:'LIVE',PTU:'PTU',EPTU:'EPTU',TP:'Tech Preview',HOTFIX:'Hotfix'};
-function renderChannels(){
-  const wrap=$('#chanWrap'), sel=$('#chanSel'); if(!wrap||!sel) return;
-  const chans=DATA.channels||[];
-  if(chans.length<2){ wrap.style.display='none'; return; }
-  wrap.style.display='flex';
-  sel.innerHTML=chans.map(c=>{
-    const n=(DATA.ch[c]||{}).log_count||0;
-    return `<option value="${esc(c)}">${esc(CHAN_LABEL[c]||c)} · ${fmt(n)}</option>`;}).join('');
-  sel.value=currentChannel;
-}
-$('#chanSel').onchange=e=>{
-  ownFlush(); currentChannel=e.target.value; currentAccount=defaultAccount(); current=defaultScope();
-  renderAccts(); render(); updateGen();
-};
+function renderChannels(){}      // channels and accounts are one list, see renderAccts
 
 // CSR logo = home: back to Overview with channel, account and patch reset to defaults
 // (the pinned main account counts as the default, not the most-played guess).
@@ -9811,38 +9842,23 @@ $('#homeBtn').onclick=()=>{
   scrollToY(0);
 };
 
-// account selector (dropdown — hidden when this channel has only one account)
+// the account in the menu behind the name: the current one, folded. Opened: the channels as tabs, and the accounts of the one picked
+let acctOpen=false, acctChan='';
+function acctRows(ch){ const A=((DATA.ch||{})[ch]||{}).accounts||[]; return A.length?A:ch===currentChannel?[{handle:currentAccount||'Citizen',sessions:0}]:[]; }
+function acctFold(on){ acctOpen=on; acctChan=currentChannel; renderAccts(); }
 function renderAccts(){
-  const wrap=$('#acctWrap'), sel=$('#acctSel'); if(!wrap||!sel) return;
-  // always visible for consistency across channels — even a single account is
-  // shown (as a one-entry list) rather than hiding the control entirely.
-  const accts=(C().accounts||[]);
-  const list=accts.length?accts:[{handle:currentAccount||'Citizen',sessions:0}];
-  wrap.style.display='flex';
-  sel.disabled=list.length<2;
-  const pinned=savedMain(currentChannel);
-  sel.innerHTML=list.map(a=>
-    `<option value="${esc(a.handle)}">${a.handle===pinned?'★ ':''}${esc(a.handle)} · ${fmt(a.sessions)}</option>`).join('');
-  sel.value=currentAccount;
-  const b=$('#mainBtn');
-  if(b){
-    const isMain = pinned===currentAccount;
-    // only worth offering when there's more than one account to choose between
-    b.style.display = list.length<2 ? 'none' : 'grid';
-    b.classList.toggle('on', isMain);
-    b.innerHTML = isMain ? icon('starOn') : icon('star');
-    b.title = isMain
-      ? `${currentAccount} is your main account — click to unset (CSR will fall back to the most-played account)`
-      : `Set ${currentAccount} as your main account for ${CHAN_LABEL[currentChannel]||currentChannel} — CSR will open here by default`;
-  }
+  const el=$('#acctList'); if(!el) return;
+  const chans=((DATA.channels||[]).length?DATA.channels:[currentChannel]).filter(c=>acctRows(c).length), all=chans.reduce((n,c)=>n+acctRows(c).length,0), many=all>1, me=currentAccount||'Citizen', nm=c=>esc(CHAN_LABEL[c]||c);
+  if(!many) acctOpen=false; if(!chans.includes(acctChan)) acctChan=currentChannel;
+  const A=acctRows(acctChan), star=(h)=>{ const main=savedMain(acctChan)===h; return A.length>1?`<button class="am-star ${main?'on':''}" type="button" data-am="${esc(h)}" aria-pressed="${main}" title="Main Account" aria-label="Main Account">${icon(main?'starOn':'star')}</button>`:''; };
+  el.innerHTML=`<button class="am on" type="button" id="acctNow" ${many?`aria-expanded="${acctOpen}"`:'disabled'}>${icon('profile')}<span>${esc(me)}</span><small>${nm(currentChannel)}${many?'<svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>':''}</small></button>`+(acctOpen?`<div class="am-x">${chans.length>1?`<div class="s-seg s" role="group" aria-label="Channel">${chans.map(c=>`<button type="button" data-ach="${esc(c)}" class="${c===acctChan?'on':''}" aria-pressed="${c===acctChan}">${nm(c)}</button>`).join('')}</div>`:''}<div class="am-l">${A.map(a=>{ const on=acctChan===currentChannel&&a.handle===me; return `<div class="am-r"><button class="am" type="button" data-ac="${esc(a.handle)}" aria-pressed="${on}"><i>${on?icon('yes'):''}</i><span>${esc(a.handle)}</span><small title="Sessions">${fmt(a.sessions)}</small></button>${star(a.handle)}</div>`; }).join('')}</div></div>`:'');
+  el.onclick=e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b; e.stopPropagation();
+    if(e.target.closest('#acctNow')){ acctFold(!acctOpen); $('#acctNow').focus(); }
+    else if(b=t('ach')){ acctChan=b.dataset.ach; renderAccts(); $('#acctList [data-ach].on').focus(); }
+    else if(b=t('am')){ const h=b.dataset.am; setMain(acctChan, savedMain(acctChan)===h?null:h); answerHint(); renderAccts(); }          // pressing the star IS an answer
+    else if(b=t('ac')){ const h=b.dataset.ac, ch=acctChan; acctOpen=false; if(ch!==currentChannel||h!==currentAccount){ ownFlush(); currentChannel=ch; currentAccount=h; current=defaultScope(); renderAccts(); render(); updateGen(); }else renderAccts(); } };
+  updateScopePill();
 }
-$('#acctSel').onchange=e=>{ ownFlush(); currentAccount=e.target.value; current=defaultScope();
-  renderAccts(); render(); };
-$('#mainBtn').onclick=()=>{
-  setMain(currentChannel, savedMain(currentChannel)===currentAccount ? null : currentAccount);
-  answerHint();           // pressing the star IS an answer
-  renderAccts();
-};
 
 // ---- first-run "pick your main account" coach mark ----------------------- //
 // Two kinds of dismissal, and conflating them is why this never got seen: a stray
@@ -9855,7 +9871,8 @@ function maybeShowHint(tries){
   const el=$('#mainHint'); if(!el) return;
   // only when it's genuinely useful: several accounts, none pinned yet, not yet answered
   const many=(C().accounts||[]).length>1;
-  if(!many || savedMain(currentChannel) || hintSeen()){ hideHint(); return; }
+  // the first page has asked already
+  if(!many || savedMain(currentChannel) || hintSeen() || (FIRST_RUN&&FIRST_RUN.first)){ hideHint(); return; }
   // The scan terminal sits at z-index 9000 and covers the whole page. On a first run
   // it is up for the entire scan, so showing the hint underneath it means the user
   // never sees it — and it only ever fires once per load. Wait for the terminal to go.
@@ -9866,7 +9883,7 @@ function maybeShowHint(tries){
   }
   const who=$('#hintWho'); if(who) who.textContent=currentAccount;
   el.classList.add('on');
-  openScope(true); updateScopePill();
+  openScope(true); acctFold(true);
 }
 $('#hintSet').onclick=()=>{ setMain(currentChannel,currentAccount); answerHint(); renderAccts(); };
 $('#hintNo').onclick=answerHint;
@@ -9875,18 +9892,17 @@ $('#hintNo').onclick=answerHint;
 function updateScopePill(){
   const ac=$('#spAcct'); if(!ac) return;
   const many=(C().accounts||[]).length>1;
-  $('#scopeWrap').style.display=many||(DATA.channels||[]).length>1?'':'none';
   $('#spChan').textContent = CHAN_LABEL[currentChannel]||currentChannel;
   ac.textContent = currentAccount||'Citizen';
   // the first-run question about the main account is still open
-  $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen());
+  $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen() && !(FIRST_RUN&&FIRST_RUN.first));
 }
 // scope popover. While the coach mark is up it is the question being asked, so a
 // stray outside click doesn't close it (same rule as before: only an answer is final).
 function openScope(on){
   const m=$('#scopeMenu'), b=$('#scopeBtn'); if(!m||!b) return;
-  m.classList.toggle('on', !!on); b.setAttribute('aria-expanded', on?'true':'false');
-  if(on){ statusMenu(false); if(typeof bellMenu==='function') bellMenu(false); }
+  m.classList.toggle('on', !!on); b.setAttribute('aria-expanded', on?'true':'false'); if(!on&&acctOpen) acctFold(false);
+  if(on){ menuMoved(false); if(typeof bellMenu==='function') bellMenu(false); }
 }
 $('#scopeBtn').onclick=e=>{ e.stopPropagation(); openScope(!$('#scopeMenu').classList.contains('on')); };
 document.addEventListener('click',e=>{
@@ -9894,9 +9910,9 @@ document.addEventListener('click',e=>{
   const hint=$('#mainHint'); if(hint && hint.classList.contains('on')) return;
   openScope(false);
 });
-// the bell and status buttons stopPropagation(), so the document listener above never
+// the bell stops propagation, so the document listener above never
 // sees those clicks — close the scope menu from their capture phase instead
-['#statusBtn','#bellBtn'].forEach(s=>{ const b=$(s); if(b) b.addEventListener('click',()=>{
+['#bellBtn'].forEach(s=>{ const b=$(s); if(b) b.addEventListener('click',()=>{
   const hint=$('#mainHint'); if(!(hint && hint.classList.contains('on'))) openScope(false); }, true); });
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape' || !$('#scopeMenu').classList.contains('on')) return;
@@ -9910,11 +9926,12 @@ document.addEventListener('keydown',e=>{
 // light / dark theme toggle (persisted)
 function applyTheme(t){
   document.documentElement.setAttribute('data-theme', t);
-  const b=$('#themeBtn'); if(b) b.innerHTML = t==='light' ? icon('day') : icon('night');
+  const b=$('#themeIc'); if(b){ b.innerHTML = icon(t==='light'?'day':'night'); $('#themeTx').textContent = t==='light'?'Light':'Dark'; }
   try{ localStorage.setItem('sc_theme', t); }catch(e){}
 }
 let theme='dark';
-try{ theme = localStorage.getItem('sc_theme') || 'dark'; }catch(e){}
+let USED_BEFORE=false;            // this browser has shown CSR before
+try{ USED_BEFORE = localStorage.getItem('sc_theme')!==null; theme = localStorage.getItem('sc_theme') || 'dark'; }catch(e){}
 applyTheme(theme);
 $('#themeBtn').onclick=()=>{
   applyTheme(document.documentElement.getAttribute('data-theme')==='light' ? 'dark' : 'light');
@@ -10006,7 +10023,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
 // The polling interval is started further down, immediately after POLL_MS and
 // pollStatus are declared — calling setPollRate() from here would hit the temporal
 // dead zone on POLL_MS and abort the rest of this script.
-$('#refreshBtn').onclick=()=>modal('refreshModal',true);
+$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); };
 /*__UPDATE_JS__*/
 $('#rfCancel').onclick=()=>modal('refreshModal',false);
 function runRefresh(full){
@@ -10035,30 +10052,28 @@ let CSR_STATE='checking';
 let CSR_CONSOLE={hidden:false,supported:false,log:false,autostart:null};
 function setStatus(st, note){
   CSR_STATE=st;
-  const w=$('#statusBtn').parentElement;
+  const w=$('#scopeWrap');
   w.classList.remove('online','offline','busy');
   w.classList.add(st==='busy'?'busy':st==='online'?'online':'offline');
-  $('#statusTx').textContent = st==='online'?'CSR ON':st==='busy'?'WORKING':'OFFLINE';
-  // the label is hidden now, so the same words go to the hover tooltip and to the
-  // accessible name — a bare coloured dot has neither on its own
+  // a bare dot says nothing on its own
   const tip={online:'CSR running',
              busy:'CSR scanning logs',
              offline:'CSR not running. Saved copy.'}[st] || 'CSR status';
-  const stBtn=$('#statusBtn');
-  stBtn.dataset.tip=tip; stBtn.setAttribute('aria-label', tip); stBtn.title='';
+  $('#scopeBtn').title=tip;
   const m={online:['CSR is running','Refresh, import and backup are available.'],
            busy:['Scanning…','Reading your logs. The page updates when done.'],
            offline:['CSR is not running','Saved copy. Start CSR to refresh or import.']}[st];
   $('#smState').textContent=m[0];
   $('#smBody').innerHTML=(note||m[1]);
+  $('#smBody').parentElement.hidden = st==='online'&&!note;      // nothing to say while all is well
+  const row=(id,ic,t,x='',at='')=>`<button class="am" type="button" id="${id}"${at}>${icon(ic)}<span>${t}</span>${x?`<small>${x}</small>`:''}</button>`;
   const conBtn = (CSR_CONSOLE.supported
-    ? `<button class="mbtn" id="smConsole">${CSR_CONSOLE.hidden?'Show':'Hide'} Console</button>` : '')+
-    (CSR_CONSOLE.log ? `<button class="mbtn" id="smLog">Open Log</button>` : '')+
-    (CSR_CONSOLE.autostart!=null ? `<button class="mbtn${CSR_CONSOLE.autostart?' on':''}" id="smAuto" aria-pressed="${!!CSR_CONSOLE.autostart}">Start With Windows: ${CSR_CONSOLE.autostart?'On':'Off'}</button>` : '');
+    ? row('smConsole','display',(CSR_CONSOLE.hidden?'Show':'Hide')+' Console') : '')+
+    (CSR_CONSOLE.log ? row('smLog','missions','Open Log') : '')+
+    (CSR_CONSOLE.autostart!=null ? row('smAuto','system','Start With Windows',CSR_CONSOLE.autostart?'On':'Off',` aria-pressed="${!!CSR_CONSOLE.autostart}"`) : '');
   $('#smActs').innerHTML = st==='offline'
-    ? `<span class="dmnote">Start <b>CSR.exe</b>, then reload this page.</span>`
-    : conBtn+`<button class="mbtn" id="smRestart">Restart</button>`+
-      `<button class="mbtn danger" id="smStop">Shut Down</button>`;
+    ? `<div class="am-s">Start <b>CSR.exe</b>, then reload this page.</div>`
+    : conBtn+'<hr>'+row('smRestart','restart','Restart CSR')+row('smStop','quit','Quit CSR');
   const rb=$('#smRestart'), sb=$('#smStop'), cb=$('#smConsole'), lb=$('#smLog'), ab=$('#smAuto');
   if(lb) lb.onclick=()=>{ fetch('/api/open-log',{method:'POST'}).catch(()=>{}); };
   if(ab) ab.onclick=()=>{
@@ -10106,7 +10121,7 @@ function renderBell(){
   const wrap=$('#bellWrap'); if(!wrap) return;
   wrap.style.display=SERVED?'':'none';
   const b=$('#bellBadge');
-  if(b){ b.textContent=notifUnread>9?'9+':String(notifUnread); b.classList.toggle('on',notifUnread>0); }
+  if(b) b.textContent=notifUnread>9?'9+':notifUnread?String(notifUnread):'';
   wrap.classList.toggle('has',notifUnread>0);
   const list=$('#bellList'); if(!list) return;
   list.innerHTML = NOTIF.length ? NOTIF.map((e,i)=>
@@ -10128,6 +10143,7 @@ function notifAdd(e){
 function bellMenu(on){
   const m=$('#bellMenu'); if(!m) return;
   m.classList.toggle('on',on);
+  if(on) menuMoved(false);
   if(on&&notifUnread){ notifUnread=0; renderBell(); }   // opening it IS the read receipt
 }
 function crashExtra(e){
@@ -10186,9 +10202,6 @@ function pollStatus(){
 setPollRate(6000);
 pollStatus();
 { const bb=$('#bellBtn'), bc=$('#bellClear');
-  // swap the emoji placeholder for the HUD glyph, same as the sidebar does. This
-  // rewrites the badge span, so it has to happen before the first renderBell().
-  if(bb) bb.innerHTML=icon('bell')+'<span class="bbadge" id="bellBadge"></span>';
   if(bb) bb.onclick=e=>{ e.stopPropagation();
     bellMenu(!$('#bellMenu').classList.contains('on')); };
   if(bc) bc.onclick=e=>{ e.stopPropagation();
@@ -10199,10 +10212,10 @@ pollStatus();
 }
 renderBell();
 function csrShutdown(){
-  $('#smBody').textContent='Shutting down…';
+  setStatus(CSR_STATE,'Shutting down…');
   fetch('/api/shutdown',{method:'POST'}).catch(()=>{});
   // the process is going away, so the reply may never land — just watch it disappear
-  setTimeout(()=>{ statusMenu(false); setStatus('offline'); }, 700);
+  setTimeout(()=>{ openScope(false); setStatus('offline'); }, 700);
 }
 function csrRestart(){
   $('#smBody').textContent='Restarting — this page will reconnect on its own.';
@@ -10218,10 +10231,17 @@ function csrRestart(){
     }).catch(()=>{ if(tries>40){ clearInterval(wait); setStatus('offline'); } });
   }, 500);
 }
-function statusMenu(on){ const m=$('#statusMenu'); if(m) m.classList.toggle('on', on); }
-$('#statusBtn').onclick=e=>{ e.stopPropagation();
-  const m=$('#statusMenu'); statusMenu(!m.classList.contains('on')); };
-document.addEventListener('click',e=>{ if(!e.target.closest('.statuswrap')) statusMenu(false); });
+// ---- the bottom of the menu moved in beta.42: one hint, once, for people who knew the old one
+function menuMoved(on){
+  const K='csr.menu.42'; let el=$('#menuMoved');
+  if(!on){ if(el) el.remove(); try{ localStorage.setItem(K,'1'); }catch(e){} return; }
+  let seen=true; try{ seen=!!localStorage.getItem(K); }catch(e){}
+  if(seen||el) return; if(!USED_BEFORE){ menuMoved(false); return; }
+  el=document.createElement('div'); el.id='menuMoved'; el.className='s-moved'; el.setAttribute('role','note');
+  el.innerHTML='<b>The Menu Has Changed</b><p>Alerts and Settings have their own rows. Refresh Data, Appearance and Quit are behind your name.</p><button class="mbtn go" type="button">Got It</button>';
+  el.querySelector('button').onclick=()=>menuMoved(false); document.body.append(el);
+}
+(function wait(n){ const busy=document.querySelector('#csrTerm.on,.modal-back.on,#mainHint.on,#scopeMenu.on,.tour')||document.hidden; if(!busy&&SERVED) menuMoved(true); else if(n<900) setTimeout(()=>wait(n+1),1000); })(0);
 
 // ---- online data: fetched once and kept, with an explicit way to update ----
 let ONLINE={};
@@ -10231,8 +10251,8 @@ function olWhen(){
   const ago=d=>{ const n=Math.floor((Date.now()-new Date(d))/86400000); return n<1?'today':n===1?'yesterday':n+' days ago'; };
   let s = ts ? 'Updated '+ago(ts) : 'Never updated';
   const cat=['ships','items','missions','blueprints'].filter(k=>c[k]).map(k=>`${k} ${ago(c[k])}`).join(', ');
-  if(cat) s += ` · Catalogues: ${cat}`;
-  if(c.stale) s += `<b class="olstale">A catalogue is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
+  if(cat) s += ` · Catalogs: ${cat}`;
+  if(c.stale) s += `<b class="olstale">A catalog is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
   el.innerHTML=s;
 }
 $('#olBtn').onclick=()=>{
@@ -10538,7 +10558,7 @@ $('#dmLogsBtn').onclick=()=>{
 
 // about / legal modal
 const CSR_VER='__CSR_VERSION__', CSR_MAIL='__CSR_CONTACT__';
-$('#aboutBtn').onclick=()=>modal('aboutModal',true);
+$('#aboutBtn').onclick=()=>{ openScope(false); modal('aboutModal',true); };
 $('#aboutClose').onclick=()=>modal('aboutModal',false);
 $('#bugBtn').onclick=()=>{
   const body='What happened:\n\n\nWhat I expected:\n\n\nSteps to reproduce:\n\n\n'+
@@ -10554,7 +10574,7 @@ function updateGen(){
   const multi=(DATA.channels||[]).length>1;
   const n = multi ? ((DATA.ch[currentChannel]||{}).log_count||0) : DATA.log_count;
   const tag = multi ? `${fmt(n)} ${CHAN_LABEL[currentChannel]||currentChannel} logs` : `${fmt(n)} logs`;
-  $('#gen').innerHTML = `Built ${DATA.generated}<br>${tag} · v__CSR_VERSION__`;
+  $('#gen').innerHTML = `${tag}<br>Built ${DATA.generated}`; $('#aboutVer').textContent='__CSR_VERSION__'.replace(/^.*-/,'');
 }
 renderChannels(); renderAccts(); render(); updateGen();
 // Show the coach mark once the page has actually settled — on a first run the
@@ -10606,14 +10626,14 @@ def reload_catalogues():
     global _bp_rev, _bp_cat_idx, _mis_by_dbg
     cstep("pulling the ship matrix")
     SHIPS.load(force=True)
-    cstep("pulling the item catalogue — names, gun types and images")
+    cstep("pulling the item catalog — names, gun types and images")
     if ITEMS.load(force=True):
         sc_names.ITEMS = ITEMS
     cstep("pulling the contract registry")
     MIS.load(force=True)
-    cstep("pulling the crafting catalogue — one call per blueprint, about two minutes")
+    cstep("pulling the crafting catalog — one call per blueprint, about two minutes")
     BPS.load(force=True)
-    cok(f"catalogues refreshed — {len(SHIPS.by_name):,} hulls · {len(ITEMS.idx):,} items · {len(MIS.rows):,} missions · {len(BPS.rows):,} blueprints")
+    cok(f"catalogs refreshed — {len(SHIPS.by_name):,} hulls · {len(ITEMS.idx):,} items · {len(MIS.rows):,} missions · {len(BPS.rows):,} blueprints")
     _bp_rev, _bp_cat_idx, _mis_by_dbg = None, None, None
     _bp_cache.clear(); _fam_cache.clear()
 
@@ -10642,12 +10662,12 @@ def load_resolvers():
         cwarn("contract registry offline — blueprint planner unavailable")
     BPS.cache_path = cache_file("sc_blueprints.json")
     if BPS.load():
-        cstep(f"crafting catalogue synced — {len(BPS.rows):,} blueprints ({BPS.version or 'unknown build'})")
+        cstep(f"crafting catalog synced — {len(BPS.rows):,} blueprints ({BPS.version or 'unknown build'})")
     else:
-        cwarn("crafting catalogue offline — blueprints shown without the missing list")
+        cwarn("crafting catalog offline — blueprints shown without the missing list")
     ages = catalogue_ages()
     if ages["stale"]:
-        cwarn(f"a catalogue is more than {ages['max_days']} days old — Settings > Online Data > Update Now re-pulls them (about two minutes)")
+        cwarn(f"a catalog is more than {ages['max_days']} days old — Settings > Online Data > Update Now re-pulls them (about two minutes)")
     _RESOLVERS_LOADED = True
 
 
@@ -10962,7 +10982,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     state = {"html": None, "configured": False, "generated": None,
              "log_count": 0, "live_path": cfg.get("live_path"),
              "explicit": explicit_logs, "busy": False, "sessions": len(load_archive()),
-             "has_work": False, "seen": time.time()}
+             "has_work": False, "seen": time.time(), "error": None, "who": None}
+    state["first"] = sc_csr_first.wanted(load_config(), state["sessions"])
+    if state["first"]:
+        update_config(first="open")          # closed half way it goes on next time
     gen_lock = threading.Lock()
     pick_req, pick_res = queue.Queue(), queue.Queue()
 
@@ -11040,20 +11063,22 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
 
     def do_generate(quick=False):
         with gen_lock:
-            state["busy"] = True
+            state["busy"], state["error"] = True, None
             tray_tip("CSR \u00b7 scanning your logs")
             try:
                 data = generate(out_path, state["explicit"], state["live_path"],
                                 quick=quick)
             except Exception as e:
                 cerr(f"refresh error: {e}")
-                data = None
+                data, state["error"] = None, f"The logs could not be read. {e}"
             finally:
                 state["busy"] = False
                 tray_tip()
             if not data:
                 state["configured"] = False
+                state["error"] = state["error"] or "No logs in this folder. Start the game once, or pick another folder."
                 return False
+            state["who"] = sc_csr_first.accounts(data)
             state["html"] = open(out_path, encoding="utf-8").read()
             _PLAN_NOW.clear()                     # the new page has them built in
             state["configured"] = True
@@ -11061,6 +11086,35 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             state["log_count"] = data["log_count"]
             state["sessions"] = data["log_count"]
             return True
+
+    def first_status():
+        """What the first page asks for twice a second while the logs are read."""
+        who = state["who"] or {}
+        main = load_prefs()["main"].get(who.get("channel")) if state["configured"] else None
+        return {"finished": not state["first"], "work": state["has_work"], "busy": state["busy"], "error": state["error"],
+                "ready": bool(state["configured"] and state["html"]) and not state["busy"], "progress": _PROGRESS, "logs": _PROGRESS.get("logs"),
+                "sessions": state["sessions"], "who": who, "label": sc_csr_first.LABEL.get(who.get("channel"), who.get("channel")),
+                "main": main if any(h == main for h, _n in who.get("accounts") or []) else None}
+
+    def first_answer(req):
+        """{"main": {channel: handle}} saves the main account, {"done": true, "tour": bool} ends the first page."""
+        if not isinstance(req, dict):
+            return False
+        if isinstance(req.get("main"), dict):
+            who = state["who"] or {}
+            ch, h = who.get("channel"), req["main"].get(who.get("channel"))
+            if not any(h == a for a, _n in who.get("accounts") or []):
+                return False
+            with _PREFS_LOCK:
+                cur = load_prefs()
+                cur["main"][ch] = h
+                return bool(save_prefs(cur))
+        if req.get("done") is True:
+            if update_config(first="done", tour="open" if req.get("tour") else "done") is None:
+                cwarn("the first page comes again next time, csr_config.json could not be saved")
+            state["first"] = False
+            return True
+        return False
 
     class UpdateHost:
         """What the updater may use of CSR."""
@@ -11202,8 +11256,11 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 return
             p = self.path.split("?")[0]
             if p in ("/", "/index.html", "/CSR.html", "/sc_stats.html"):
-                if state["configured"] and state["html"]:
+                if state["first"]:
+                    self._send(200, FIRST_HTML(), "text/html; charset=utf-8")
+                elif state["configured"] and state["html"]:
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
+                    html = html.replace("null/*__TOUR__*/", json.dumps({k: load_config().get(k) for k in ("tour", "first")}), 1)
                     html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
                     self._send(200, html, "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:
@@ -11231,6 +11288,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/first":
+                state["seen"] = time.time()
+                self._send(200, json.dumps(first_status()))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
@@ -11322,7 +11382,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps({"ok": False, "error":
                     f"Could not save {config_path()}. Folder not saved."}))
                 return
-            state["live_path"] = path
+            state["live_path"], state["error"] = path, None
             self._send(200, json.dumps({"ok": True, "path": path}))
 
         def _send_zip(self):
@@ -11457,6 +11517,19 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/first":                # the first page: your main account, then done
+                try:
+                    req = json.loads(self._body() or "{}")
+                except ValueError:
+                    req = None
+                self._send(200, json.dumps({"ok": first_answer(req)}))
+            elif p == "/api/tour":                 # shown, skipped or finished: every browser knows
+                try:
+                    st = json.loads(self._body() or "{}").get("state")
+                except (ValueError, AttributeError):
+                    st = None
+                ok = st in ("open", "done") and update_config(tour=st) is not None
+                self._send(200, json.dumps({"ok": ok}))
             elif p == "/api/prefs":                # pins / main account from the page
                 try:
                     inc = json.loads(self._body() or "{}")

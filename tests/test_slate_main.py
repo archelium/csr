@@ -344,8 +344,7 @@ class KeyTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_nav_holds_the_guns_back(self):
         # 2026-12-27: GUNS and SCM looked live in NAV
-        self.assertIn("on&&!nav,on&&nav", M.MAIN_JS)
-        self.assertIn("'off in NAV'", M.MAIN_JS)
+        self.assertIn("o=jbOp(q,STATE.master)", M.MAIN_JS)     # no GUNS key in NAV at all
 
     def test_a_tap_never_drops_a_jump(self):
         self.assertIn("if(v==='qt'&&(MODEL.flight.quantum||{}).state==='traveling')break;", M.MAIN_JS)
