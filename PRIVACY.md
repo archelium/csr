@@ -107,7 +107,8 @@ Off until you start or join a squad. Before that nothing is sent and no server i
 once a second, through an uplink, the relay server of your group. CSR has none of its own. The uplink comes from **Settings > Kestrel** or out of an
 invite, and CSR asks you before it uses or replaces one from an invite. You choose how much is sent:
 
-- **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
+- **Position Only:** your name in the game, position on a planet, on a moon or in space, the name of the place you are at, where you look,
+  and a mark for the game server you are on. Place names come from CSR's own star map, such as "microTech, New Babbage".
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
   throwables, and whether you are on foot, in EVA or seated, with ship, its direction and role.
 
