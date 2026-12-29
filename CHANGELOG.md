@@ -146,7 +146,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Blueprints:** 3D view of the selected blueprint.
 - **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
 
+### Improved
+- **Ship Lights:** Headlight beams, small nav lights and engines with the glow of the game.
+
 ### Fixed
+- **3D Ships:** Missing engines on the Corsair, Hornets and 14 other ships.
+- **3D Ships:** Missing flare housings, fuel ports, noses and winglets on 76 ships.
+- **3D Ships:** Lights and firing no longer darken the ship.
+- **3D Ships:** Gray plates over the engines of the Apollo and other ships.
 - **Blueprints:** Fixed a blurry picture of the selected blueprint.
 
 ## [2.0.0-beta.41] — 2026-12-29
