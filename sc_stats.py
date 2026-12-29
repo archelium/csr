@@ -57,6 +57,7 @@ import sc_names
 import sc_csr_data
 import sc_csr_items
 import sc_csr_loadouts
+import sc_csr_shiplog
 import sc_csr_show
 import sc_csr_lean
 import sc_csr_first
@@ -111,6 +112,7 @@ import sc_slate_meshes
 import sc_screen
 import sc_where
 import sc_ship_log
+import sc_ship_parts
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
@@ -125,7 +127,7 @@ CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 37
+PARSER_VERSION = 38
 
 
 # --------------------------------------------------------------------------- #
@@ -1475,10 +1477,53 @@ def loadouts_act(b):
     return _LOADOUTS.act(b)
 
 
+class _ShipParts:
+    """What the logs know about the parts of your ships, worked out when the Loadouts page asks for it first."""
+
+    def __init__(self):
+        self.lock, self.src, self.got, self.at = threading.Lock(), {}, None, None
+
+    def take(self, sessions):
+        src = {}
+        for s in sessions:
+            if s.get("parts") and s.get("handle"):
+                src.setdefault(sc_csr_data.rep_key(s.get("channel") or "LIVE", s["handle"]), []).append(s["parts"])
+        with self.lock:
+            self.src, self.got = src, None
+
+    def known(self):
+        """{account key: [ship, ...]}, see sc_ship_parts.Ships.read()."""
+        try:
+            at = os.stat(os.path.join(sc_tlm_stats.tlm_dir(app_dir()), sc_tlm_stats.INDEX_NAME)).st_mtime_ns
+        except OSError:
+            at = None
+        with self.lock:
+            if self.got is None or self.at != at:           # a recording was read since
+                self.at = at
+                idx = sc_tlm_stats.load_index(sc_tlm_stats.tlm_dir(app_dir())).values()
+                ships = sc_ship_parts.Ships(sc_csr_items.SPECS.d)
+                self.got = {}
+                for key, parts in self.src.items():
+                    chan = key.split("/")[0] if "/" in key else "LIVE"
+                    L = ships.read([{"parts": p} for p in parts], [e for e in idx if CHANNEL_ALIAS.get(e.get("channel"), e.get("channel") or "LIVE") == chan])
+                    if L:
+                        self.got[key] = L
+            return self.got
+
+
+_PARTS = _ShipParts()
+
+
 def loadouts_page():
-    """/api/loadouts: the saved ones and what you wear now."""
+    """/api/loadouts: the saved ones, what you wear now, what the logs know about your ships and the names you gave them."""
     log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
-    return {"loadouts": _LOADOUTS.data()["loadouts"], "worn": sc_loadouts.worn(log.get("loadout"))}
+    try:
+        known = _PARTS.known()
+    except Exception as e:
+        cwarn(f"ship parts: {e!r}")
+        known = {}
+    d = _LOADOUTS.data()
+    return {"loadouts": d["loadouts"], "ships": d.get("ships", []), "known": known, "worn": sc_loadouts.worn(log.get("loadout"))}
 
 
 _AFK = None                 # sc_afk.Keeper once CSR serves
@@ -5323,6 +5368,7 @@ def scan_log(path):
     pay_log = sc_pay.EndLog()           # when contracts were open and ended, for what they paid
     death_log = sc_deaths.DeathLog()
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
+    parts_log = sc_ship_parts.PartsLog()   # what is fitted on your own ships
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
     boot_pending = None                # a drop awaiting its front-end confirmation
@@ -5357,6 +5403,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_ship_parts.MARKS):
+                    parts_log.feed(line, p)
                 if any(k in line for k in sc_trades.MARKS):
                     trade_log.feed(line, p)
                 if any(k in line for k in sc_pay.MARKS):
@@ -6012,6 +6060,7 @@ def scan_log(path):
     # contracts COMPLETED by class — `contracts` above counts markers, i.e. contracts
     # taken; this one is what a reputation estimate can be built on
     contracts_cls = Counter(c for mid, c in contract_cls.items() if missions.get(mid) == "Complete")
+    ship_parts = parts_log.result()
     return {
         "patch": patch, "build": build, "start": dt0, "dur": dur, "srv": srv,
         "ships": ships, "ship_events": ship_events, "missions": missions, "weapons": weapons,
@@ -6060,6 +6109,7 @@ def scan_log(path):
         # the channel this session ACTUALLY ran on (from its Executable: path),
         # so attribution survives logs being copied between channel folders.
         "channel": channel,
+        **({"parts": ship_parts} if ship_parts else {}),     # see sc_ship_parts
         # session fingerprint for cross-folder dedup: two byte-identical copies of
         # the same session (e.g. a LIVE log copied into the PTU folder) share the
         # same start/end timestamp and line count, so they collapse to one.
@@ -7703,6 +7753,7 @@ def build_from_sessions(sessions, fresh_profile=False):
     datasets. Sessions come from the archive (accumulated) + this run's scan."""
     global _TLM_UNMATCHED, _SURFACE
     _SURFACE = surface_by_channel(sessions)
+    _PARTS.take(sessions)
     _OFF.seed(sessions, PU_DESTS)
     # copies carry `_tlm`, the archive's own dicts stay as they are. Telemetry never
     # fails the page: a bad index leaves the cards out.
@@ -8511,7 +8562,7 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
             .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)

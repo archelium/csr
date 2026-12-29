@@ -147,6 +147,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Loadouts From Your Game Log:** Fills in the parts your ship really has, as far as the logs and telemetry know them, with the date. The rest is shown as Not Known.
+- **Several of the Same Ship:** A name for each, and a Loaner mark.
 - **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
 - **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
 - **Weapons and Armor:** Looks with another model in a list of their own.

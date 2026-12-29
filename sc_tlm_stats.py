@@ -25,9 +25,10 @@ from datetime import datetime, timedelta
 
 import sc_pay
 import sc_servers
+import sc_ship_parts
 import sc_telemetry as tlm
 
-SUMMARY_VERSION = 7
+SUMMARY_VERSION = 8
 SERIES_MAX = 200
 SERIES_MAX_COMBINED = 400
 
@@ -475,6 +476,11 @@ class _Flights:
         return self.rows
 
 
+def _dated(rows, started):
+    """The gun rows with the time instead of the seconds."""
+    return [[(started + timedelta(seconds=r[0])).isoformat(timespec="seconds") if started else "", *r[1:]] for r in rows]
+
+
 def summarize(path):
     header, rows = tlm.read_recording(path)
     if not rows:
@@ -483,7 +489,7 @@ def summarize(path):
     groups = [g for g in header.get("groups") or () if isinstance(g, str)]
     acc = _Acc(groups, started)
     fly = _Flights() if {"flight", "ship"} <= set(groups) else None
-    srv = sc_servers.Stays()
+    srv, guns = sc_servers.Stays(), sc_ship_parts.Guns()
     last_t = 0.0
     for t, state, events, peaks in tlm.iter_states(rows):
         if not _num(t):
@@ -492,6 +498,7 @@ def summarize(path):
         if fly:
             fly.step(t, state, "veh" in acc.prev[2][0])
         srv.step(t, state.get)
+        guns.step(t, state)
         last_t = t
     ended = None
     if started is not None:
@@ -500,7 +507,7 @@ def summarize(path):
             "started": header.get("started"), "ended": ended, "build": header.get("build"),
             "groups": groups, "v": SUMMARY_VERSION, "sum": acc.result(),
             **({"flights": fly.result()} if fly else {}), **({"rises": acc.rises.rows} if "wallet" in acc.g else {}),
-            **({"servers": srv.rows} if srv.result() else {})}
+            **({"servers": srv.rows} if srv.result() else {}), **({"guns": _dated(guns.rows, started)} if guns.rows else {})}
 
 
 def combine(entries):
@@ -590,13 +597,13 @@ def _skipped(path, skip):
 
 
 def _catch_up(entry, path):
-    """An entry of version 4 to 6 brought to 7. Version 5 added the servers, 6 the balance going up, each on its own. Only what
+    """An entry of version 4 to 7 brought to 8. Version 5 added the servers, 6 the balance going up, 8 the guns. Only what
     is missing is read, the rest of the recording isn't gone through again."""
     want_srv, want_ups = entry.get("v") in (4, 6), entry.get("v") in (4, 5) and "wallet" in (entry.get("groups") or ())
-    out = dict(entry, v=7)
-    if entry.get("empty") or not (want_srv or want_ups):
+    out = dict(entry, v=8)
+    if entry.get("empty"):
         return out
-    srv, ups, state = sc_servers.Stays(), sc_pay.Rises(), {}
+    srv, ups, state, guns, armed = sc_servers.Stays(), sc_pay.Rises(), {}, sc_ship_parts.Guns(), {}
     for row in tlm.read_recording(path)[1]:
         ok = _num(row.get("t"))
         if want_ups and ok and WALLET in row:
@@ -609,10 +616,19 @@ def _catch_up(entry, path):
                     state[k] = v
             if ok:
                 srv.step(row["t"], state.get)
+        for k in row.get("-") or ():
+            armed.pop(k, None)
+        for k, v in row.items():
+            if k.startswith(guns.KEYS):
+                armed[k] = v
+        if ok:
+            guns.step(row["t"], armed)
     if want_ups:
         out["rises"] = ups.rows
     if want_srv and srv.result():
         out["servers"] = srv.rows
+    if guns.rows:
+        out["guns"] = _dated(guns.rows, _parse_iso(entry.get("started")))
     return out
 
 
@@ -620,7 +636,7 @@ def _summarize_safe(path, old=None):
     """Index entry for a recording, an `empty` marker when it has no rows, None when it
     can't be read this run. old: its entry from an earlier version."""
     try:
-        if old and old.get("v") in (4, 5, 6) and SUMMARY_VERSION == 7:
+        if old and old.get("v") in (4, 5, 6, 7) and SUMMARY_VERSION == 8:
             return _catch_up(old, path)
         entry = summarize(path)
         if entry is not None:
