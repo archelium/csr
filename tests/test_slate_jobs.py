@@ -102,6 +102,14 @@ class ChoiceTests(unittest.TestCase):
         self.assertTrue(self.stay(was=["qt"], crit=[]))
         self.assertFalse(self.stay(was=["qt"], crit=["qt", "hull"]))
 
+    def test_nav_has_no_guns_mode(self):
+        # 2026-12-29: in NAV the game goes between quantum and scan mode, GUNS did nothing and left the player in SCAN
+        self.assertEqual(node("['GUNS','SCAN','MINING'].map(o=>[jbOp(o,'nav'),jbOp(o,'scm'),jbOp(o,null)])"),
+                         [["QT", "GUNS", "GUNS"], ["SCAN"] * 3, ["MINING"] * 3])
+        self.assertIn("QT:['v_set_quantum_mode','quantum_navigation']", sc_slate.SLATE_JS)
+        self.assertIn("D.ops.map(q=>{const o=jbOp(q,STATE.master)", sc_slate_main.MAIN_JS)
+        self.assertIn("v_set_quantum_mode", sc_stats.SLATE_ACTIONS)
+
     def test_no_taps_while_the_deck_changes(self):
         self.assertEqual(node("[jbFresh(1000,1000),jbFresh(1000,1299),jbFresh(1000,1300)]"), [True, True, False])
         self.assertIn("jbFresh(DKT,performance.now())&&e.target.closest('#deck')", sc_slate_main.MAIN_JS)
@@ -117,7 +125,7 @@ class ActionTests(unittest.TestCase):
     def test_nothing_else_gets_through(self):
         got = {a for a in sc_stats.SLATE_ACTIONS if re.search(r"mining|salvage|turret|jettison|dock|loading", a)}
         self.assertEqual(got - {"v_set_mining_mode", "v_set_salvage_mode"}, NEW)
-        self.assertEqual(len(sc_stats.SLATE_ACTIONS), 92 + 19)
+        self.assertEqual(len(sc_stats.SLATE_ACTIONS), 93 + 19)
         sent = []
         with mock.patch.object(sc_stats, "_ACTION_LAST", {}):
             for bad in ("v_salvage_toggle_gimbal_mode", "v_salvage_reset_gimbal", "v_salvage_cycle_modifiers_left", "v_enter_remote_turret_4",
