@@ -90,8 +90,7 @@ class AirTests(unittest.TestCase):
                "const o=[plAir(0)];B=['B',0,'',1000];o.push(plAir(0));B=['C',0,'',1000];o.push(plAir(0));X=[1200000,0,0];o.push(plAir(0));B=null;o.push(plAir(0));process.stdout.write(JSON.stringify(o))")
         r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-600:])
-        self.assertEqual(json.loads(r.stdout), [[["Gravity", "1 g"], ["Air", "1.1 atm, 21% Oxygen"]], [["Gravity", "0.36 g"], ["Air", "0.6 atm, No Oxygen"]],
-                                                [["Gravity", "1 g"], ["Air", "0.9 atm"]], [], []])
+        self.assertEqual(json.loads(r.stdout), [[["Gravity and Air", t]] for t in ("1 g, 1.1 atm, 21% Oxygen", "0.36 g, 0.6 atm, No Oxygen", "1 g, 0.9 atm")] + [[], []])
 
 
 class PageTests(unittest.TestCase):

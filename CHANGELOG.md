@@ -151,6 +151,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **ATLS:** The power suit and its versions in the Catalog: ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad.
 - **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P in Loadouts.
 - **Places:** People by difficulty, floors, landing room, cover, biome, gravity and air on the page of a site.
+- **Filters:** Size, type, role, maker and more above the lists in Catalog and Loadouts, with counts. Menus instead of buttons in small windows.
+- **Where to Get It:** Blueprint, contract rewards, possible loot and your own last purchase on the page of every item and ship.
 
 ### Improved
 - **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
