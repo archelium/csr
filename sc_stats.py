@@ -9799,17 +9799,21 @@ $('#homeBtn').onclick=()=>{
   scrollToY(0);
 };
 
-// account list: every channel with its accounts, in the menu behind the name
+// the account in the menu behind the name: the current one, folded. Opened: the channels as tabs, and the accounts of the one picked
+let acctOpen=false, acctChan='';
+function acctRows(ch){ const A=((DATA.ch||{})[ch]||{}).accounts||[]; return A.length?A:ch===currentChannel?[{handle:currentAccount||'Citizen',sessions:0}]:[]; }
+function acctFold(on){ acctOpen=on; acctChan=currentChannel; renderAccts(); }
 function renderAccts(){
   const el=$('#acctList'); if(!el) return;
-  const R=[], chans=(DATA.channels||[]).length?DATA.channels:[currentChannel];
-  chans.forEach(ch=>{ const A=((DATA.ch||{})[ch]||{}).accounts||[]; (A.length?A:ch===currentChannel?[{handle:currentAccount||'Citizen',sessions:0}]:[]).forEach(a=>R.push([ch,a.handle,a.sessions,A.length])); });
-  el.innerHTML=R.map(([ch,h,n,many],i)=>{ const on=ch===currentChannel&&h===(currentAccount||'Citizen'), main=savedMain(ch)===h;
-    return `<div class="am-r"><button class="am ${on?'on':''}" type="button" data-ac="${i}" aria-pressed="${on}" title="${fmt(n)} sessions">${icon('profile')}<span>${esc(h)}</span><small>${esc(CHAN_LABEL[ch]||ch)}</small></button>${many>1?`<button class="am-star ${main?'on':''}" type="button" data-am="${i}" aria-pressed="${main}" title="Main Account" aria-label="Main Account">${icon(main?'starOn':'star')}</button>`:''}</div>`; }).join('');
-  el.onclick=e=>{ const a=e.target.closest('[data-ac]'), m=e.target.closest('[data-am]'), r=R[a?a.dataset.ac:m?m.dataset.am:-1]; if(!r) return; e.stopPropagation();
-    if(m){ setMain(r[0], savedMain(r[0])===r[1]?null:r[1]); answerHint(); renderAccts(); return; }          // pressing the star IS an answer
-    if(r[0]!==currentChannel||r[1]!==currentAccount){ ownFlush(); currentChannel=r[0]; currentAccount=r[1]; current=defaultScope(); renderAccts(); render(); updateGen(); }
-    updateScopePill(); };
+  const chans=((DATA.channels||[]).length?DATA.channels:[currentChannel]).filter(c=>acctRows(c).length), all=chans.reduce((n,c)=>n+acctRows(c).length,0), many=all>1, me=currentAccount||'Citizen', nm=c=>esc(CHAN_LABEL[c]||c);
+  if(!many) acctOpen=false; if(!chans.includes(acctChan)) acctChan=currentChannel;
+  const A=acctRows(acctChan), star=(h)=>{ const main=savedMain(acctChan)===h; return A.length>1?`<button class="am-star ${main?'on':''}" type="button" data-am="${esc(h)}" aria-pressed="${main}" title="Main Account" aria-label="Main Account">${icon(main?'starOn':'star')}</button>`:''; };
+  el.innerHTML=`<button class="am on" type="button" id="acctNow" ${many?`aria-expanded="${acctOpen}"`:'disabled'}>${icon('profile')}<span>${esc(me)}</span><small>${nm(currentChannel)}${many?'<svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>':''}</small></button>`+(acctOpen?`<div class="am-x">${chans.length>1?`<div class="s-seg s" role="group" aria-label="Channel">${chans.map(c=>`<button type="button" data-ach="${esc(c)}" class="${c===acctChan?'on':''}" aria-pressed="${c===acctChan}">${nm(c)}</button>`).join('')}</div>`:''}<div class="am-l">${A.map(a=>{ const on=acctChan===currentChannel&&a.handle===me; return `<div class="am-r"><button class="am" type="button" data-ac="${esc(a.handle)}" aria-pressed="${on}"><i>${on?icon('yes'):''}</i><span>${esc(a.handle)}</span><small title="Sessions">${fmt(a.sessions)}</small></button>${star(a.handle)}</div>`; }).join('')}</div></div>`:'');
+  el.onclick=e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b; e.stopPropagation();
+    if(e.target.closest('#acctNow')){ acctFold(!acctOpen); $('#acctNow').focus(); }
+    else if(b=t('ach')){ acctChan=b.dataset.ach; renderAccts(); $('#acctList [data-ach].on').focus(); }
+    else if(b=t('am')){ const h=b.dataset.am; setMain(acctChan, savedMain(acctChan)===h?null:h); answerHint(); renderAccts(); }          // pressing the star IS an answer
+    else if(b=t('ac')){ const h=b.dataset.ac, ch=acctChan; acctOpen=false; if(ch!==currentChannel||h!==currentAccount){ ownFlush(); currentChannel=ch; currentAccount=h; current=defaultScope(); renderAccts(); render(); updateGen(); }else renderAccts(); } };
   updateScopePill();
 }
 
@@ -9835,7 +9839,7 @@ function maybeShowHint(tries){
   }
   const who=$('#hintWho'); if(who) who.textContent=currentAccount;
   el.classList.add('on');
-  openScope(true); updateScopePill();
+  openScope(true); acctFold(true);
 }
 $('#hintSet').onclick=()=>{ setMain(currentChannel,currentAccount); answerHint(); renderAccts(); };
 $('#hintNo').onclick=answerHint;
@@ -9853,7 +9857,7 @@ function updateScopePill(){
 // stray outside click doesn't close it (same rule as before: only an answer is final).
 function openScope(on){
   const m=$('#scopeMenu'), b=$('#scopeBtn'); if(!m||!b) return;
-  m.classList.toggle('on', !!on); b.setAttribute('aria-expanded', on?'true':'false');
+  m.classList.toggle('on', !!on); b.setAttribute('aria-expanded', on?'true':'false'); if(!on&&acctOpen) acctFold(false);
   if(on){ menuMoved(false); if(typeof bellMenu==='function') bellMenu(false); }
 }
 $('#scopeBtn').onclick=e=>{ e.stopPropagation(); openScope(!$('#scopeMenu').classList.contains('on')); };
