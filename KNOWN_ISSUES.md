@@ -39,7 +39,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | Issue | Workaround |
 |---|---|
 | **Uplink.** A squad needs the server of your group. | Ask for an invite, or add your own under Settings > Kestrel. |
-| **Positions.** Every member needs the display info for their own position. | Enter `r_displayinfo 4` in the game's console. |
+| **Positions.** Distance, direction and the exact spot on the maps need the display info of every member. Without it: the place name, and the member at that place on the star map. | Enter `r_displayinfo 4` in the game's console. |
 | **Tested With.** One player and a simulated member, in the game on Nyx I. Several players and invites between them are untested. | Report what you see. |
 
 ## Kestrel: Vehicles

@@ -100,6 +100,31 @@ class Beta44Tests(unittest.TestCase):
             self.assertEqual((m["name"], m["body"], m["place"], m["status"]["hp"]), ("W" * 40, "microTech", None, 100))
 
 
+class PartnerTests(unittest.TestCase):
+    """tools/squad_partner.py goes far away too"""
+
+    def test_another_body_a_station_and_space(self):
+        sys.path.insert(0, os.path.join(ROOT, "tools"))
+        import squad_partner
+        t = [0.0]
+        p = squad_partner.Partner("http://127.0.0.1:9#" + "k" * 32, "7K3QF9XW2M", say=lambda text: None, now=lambda: t[0])
+        for here in ("microTech", "Nyx I", "Terminus"):
+            t[0], p.t0, p.near = 0.0, 0.0, {"n": 1, "body": here, "at": [600.0, 0.0, 0.0], "shard": "a"}
+            got = {}
+            for at in (256, 286, 316, 350, 356, 390):
+                t[0] = float(at)
+                p.tick()
+                got[at] = sq.unpack(sq.pack(1, {**p.me, **p.away(t[0]), "shard": "a"}))
+            self.assertNotIn(got[256]["body"], (here, None))
+            self.assertEqual(len(got[286]["place"]), 2)
+            self.assertIsNone(got[286]["space"])
+            self.assertNotEqual(got[316]["space"]["at"], got[350]["space"]["at"])
+            self.assertEqual((got[390]["space"]["at"], got[390]["age"]), (got[356]["space"]["at"], 34))
+            t[0] = 401.0
+            p.tick()
+            self.assertIsNone(p.trip)
+
+
 class SpaceTests(unittest.TestCase):
     def snap(self, *names):
         return {"actor": {"state": {"location": {"hierarchy": [{"id": n, "display_name": n} for n in names]}}}}

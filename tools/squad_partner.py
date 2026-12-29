@@ -1,4 +1,5 @@
-"""A made-up squad member to try Squad alone: joins your squad and walks around you, shoots, gets hurt, goes down, marks things, flies a round.
+"""A made-up squad member to try Squad alone: joins your squad and walks around you, shoots, gets hurt, goes down, marks things, flies a round, then
+is on another body, in a station and in space.
 
     python tools/squad_partner.py
 
@@ -16,6 +17,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import sc_squad  # noqa: E402
 import sc_squad_live  # noqa: E402
+import sc_poi_data  # noqa: E402
+import sc_squad_where  # noqa: E402
 
 NAME = "Test_Partner"
 RADIUS_M, WALK_MS = 12.0, 3.0
@@ -33,8 +36,13 @@ PLOT = [(0, "walks around you, full health, 6 magazines", {"st": "up", "hp": 100
         (115, "sends you an order, GO HERE: another sound. Tap ON IT or walk there", "go"),
         (150, "boards a Cutlass Black and takes off: a ship with its number on the map, up to 180 m away and 120 m high", {"seat": "seat", "ship": SHIP, "role": "pilot", "hr": 88}),
         (150 + FLY_S, "is back on the ground and gets out", {"seat": "foot", "ship": None, "role": None}),
-        (240, "stands still", "still")]
-LAP_S = 255
+        (240, "stands still", "still"),
+        (255, "is on another body: its name in the list, on that body on the star map", "body"),
+        (285, "is in a station: its name in the list, no position", "station"),
+        (315, "flies through space: a point on the star map that moves, with the distance in Gm", "space"),
+        (355, "is in space without a new position: dimmed after a while, with its age", "lost")]
+LAP_S = 400
+SPACE_GMS = .05        # how fast it flies through space
 
 
 class Partner:
@@ -42,6 +50,7 @@ class Partner:
         self.say, self.now, self.t0, self.step_n, self.at, self.angle, self.still = say, now, now(), 0, None, 0.0, False
         self.last, self.near, self.refs, self.heard, self.air = now(), None, {}, set(), None
         self.me = {"name": NAME, "full": True, "seat": "foot", "hand": GUN, "primary": GUN, "sidearm": PISTOL, "med": 2, "oxy": 1, "throw": 2, **PLOT[0][2]}
+        self.trip, self.trip_t = None, 0.0
         self.q = sc_squad.Squad(link, code, self.about)
 
     # -- the ground around a place: x east, y north, in metres --
@@ -91,9 +100,29 @@ class Partner:
         self.near = you
         seen = self.air if self.me["seat"] == "seat" and self.air else None
         me = dict(self.me)
-        if self.at and you:
+        if self.trip:
+            me.update(self.away(now))
+        elif self.at and you:
             me.update(body=self.body, x=self.at[0], y=self.at[1], z=self.at[2], age=now - seen["read"] if seen else 0, look=getattr(self, "look", 0))
         return me
+
+    def away(self, now):
+        """Far from you, in your system as far as it's known: on another body, in a station or in space."""
+        here = self.near["body"] if self.near else "microTech"
+        bodies, sys_ = sc_poi_data.BODIES, sc_poi_data.BODIES[here]["sys"]
+        others = [b for b in bodies if b != here and bodies[b]["sys"] == sys_] or [b for b in bodies if b != here]
+        body = next((b for b in others if not bodies[b].get("parent")), others[0])
+        if self.trip == "body":
+            return {"body": body, "x": bodies[body]["r"] * .8, "y": bodies[body]["r"] * .6, "z": 0.0, "age": 0, "look": 90, "place": [bodies[body]["sys"], body]}
+        rows = sc_squad_where.places()[sys_]
+        name = next(n for n, r in rows.items() if r[0] == "station" and r[1] != here)
+        if self.trip == "station":
+            return {"place": [sys_, name]}
+        a, b = bodies[here]["c"][:2], rows[name][2:4]
+        t = (now if self.trip == "space" else self.trip_t) - self.space_t
+        way = math.dist(a, b)
+        k = min(.9, .1 + t * SPACE_GMS / way)
+        return {"space": {"sys": sys_, "x": a[0] + (b[0] - a[0]) * k, "y": a[1] + (b[1] - a[1]) * k, "z": 0.0, "age": 0 if self.trip == "space" else now - self.trip_t}, "place": [sys_]}
 
     def fly(self, you, now):
         """A round over you, out and back in. Only a new place every READ_S, as from the screen."""
@@ -120,6 +149,9 @@ class Partner:
             self.refs["begun"], self.step_n = True, n
             _, what, do = PLOT[n]
             self.still = do == "still"
+            self.trip, self.trip_t = (do if do in ("body", "station", "space", "lost") else None), self.now()
+            if do == "space":
+                self.space_t = self.trip_t
             if isinstance(do, dict):
                 self.me.update(do)
             elif do in ("weapon", "go"):

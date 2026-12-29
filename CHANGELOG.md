@@ -156,6 +156,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in Kestrel
 - **Squad in Ships:** Members in a ship as a ship with their number on all maps, with ship and role in the list.
+- **Squad Far Away:** Place name of every member in the list, such as "microTech, New Babbage", with the distance in Gm.
+- **Squad on the Planet Map:** All members on the same planet or moon, on foot too. Outside the picture on its edge with the distance.
+- **Squad on the Star Map:** Members in space, in stations and on other planets.
 
 ### Improved
 - **Loadouts:** 3D view over the full width, every gun changeable on its own, with its place on the ship. Built-in guns with their name.
