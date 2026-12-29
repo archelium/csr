@@ -112,7 +112,7 @@ def squad(link, a):
             say(sorted(waits)[int(len(waits) * .95)] < 3, "position to the others", f"middle {statistics.median(waits):.2f} s, 95 % {sorted(waits)[int(len(waits) * .95)]:.2f} s, most {max(waits):.2f} s")
         trips = trips or [0]
         say(statistics.median(trips) < .5, "one exchange", f"middle {statistics.median(trips) * 1000:.0f} ms, most {max(trips) * 1000:.0f} ms")
-        got = [json_post(tls, host, port, key) for _ in range(10)]
+        got = quick(tls, host, port, key)
         say(429 in got and 200 in got, "a member that asks too often is slowed down", " ".join(map(str, got)))
         if a.restart:
             # a restart takes less than a second, often nobody is asking just then. So: how long was anyone without the others
@@ -139,9 +139,21 @@ def squad(link, a):
             q.leave(wait=2)
 
 
-def json_post(tls, host, port, key, room="0" * 32, me="0" * 16):
-    body = json.dumps({"r": room, "m": me, "d": "AAAA"})
-    return ask(tls, host, port, "POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "CSR-Squad"})[0]
+def quick(tls, host, port, key, n=20):
+    """One member asks n times as fast as it can, over one connection: with a new one each time it would be too slow to be too fast."""
+    body = json.dumps({"r": "0" * 32, "m": "0" * 16, "d": "AAAA"})
+    head = {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "CSR-Squad"}
+    c = http.client.HTTPSConnection(host, port, timeout=8, context=ssl.create_default_context()) if tls else http.client.HTTPConnection(host, port, timeout=8)
+    got = []
+    try:
+        for _ in range(n):
+            c.request("POST", "/v1/squad", body, head)
+            a = c.getresponse()
+            a.read()
+            got.append(a.status)
+    finally:
+        c.close()
+    return got
 
 
 def main():
