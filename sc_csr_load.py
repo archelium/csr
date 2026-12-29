@@ -1,18 +1,31 @@
-"""What CSR shows while it reads logs, and the first start: the progress window (window.CSRTerm.start,
+"""What CSR shows while it reads logs: the loading page with the turning mark, a random ship and your numbers (window.CSRTerm.start,
 finish, fail), the page that waits for the first scan, and the setup page. Same look as the dashboard, the
 styles come from sc_csr_steel.py."""
+import sc_csr_first
 import sc_csr_steel
 
 THEME_JS = "<script>try{if(localStorage.getItem('sc_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>"
 
+# the dashboard has it already, with the About page
+MARK = "<script>" + sc_csr_first.MARK_JS + "</script>"
+
 TERMINAL_HTML = r"""
 <style>
-#csrTerm{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;padding:1rem;background:var(--hall),var(--bg)}#csrTerm.on{display:flex}
-#csrTerm .ct{width:min(46rem,96vw);background:var(--plate);box-shadow:var(--edge),var(--menu-shadow);border-radius:.5rem;overflow:hidden}
-#csrTerm .ct-h{display:flex;align-items:center;gap:1rem;padding:1.1rem 1.5rem;background:var(--hd);box-shadow:var(--hds)}#csrTerm .ct-h svg{width:2.4rem;height:2.9rem;flex:none}
+#csrTerm{position:fixed;inset:0;z-index:9000;display:none;overflow:hidden;background:radial-gradient(90vw 80vh at 35% 30%,#1b2129 0,#0f1216 50%,#0a0c0f 85%)}#csrTerm.on{display:block}
+[data-theme=light] #csrTerm{background:radial-gradient(80vw 80vh at 35% 30%,#fbfcfd 0,#eef1f4 50%,#e0e5e9 90%)}
+#csrTerm .ct{position:absolute;right:5vw;width:min(36vw,46rem);top:41vh}
+#csrTerm .lp-m{position:absolute;right:5vw;width:min(36vw,46rem);top:3vh;height:38vh}#csrTerm .lp-m canvas{position:absolute;inset:0;width:100%;height:100%}#csrTerm .lp-m .gl{mix-blend-mode:screen;opacity:.5}[data-theme=light] #csrTerm .lp-m .gl{mix-blend-mode:normal;opacity:.35}
+#csrTerm .lp-m svg{display:none;position:absolute;left:0;top:14%;width:100%;height:72%}#csrTerm .lp-m.flat svg{display:block}#csrTerm .lp-m.flat canvas{display:none}
+#csrTerm .lp-p{position:absolute;left:3vw;top:5vh;width:52vw;height:66vh;opacity:0;transition:opacity .5s}#csrTerm .lp-p.in{opacity:1}#csrTerm .lp-p img{width:100%;height:100%;object-fit:contain;object-position:50% 60%;display:block;filter:drop-shadow(0 2vh 3vh rgba(0,0,0,.5))}[data-theme=light] #csrTerm .lp-p img{filter:drop-shadow(0 1.5vh 2vh rgba(30,42,54,.25))}
+#csrTerm .lp-n{position:absolute;left:5vw;bottom:6.2rem;max-width:50vw;display:flex;align-items:flex-end;gap:3rem;white-space:nowrap}#csrTerm .lp-n b{display:block;font-size:2rem;line-height:1.15;font-weight:var(--w-title);font-variant-numeric:tabular-nums}#csrTerm .lp-n span{color:var(--lb);font-size:.95rem}
+#csrTerm .lp-f{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:.3rem 1.8rem;padding:1.15rem 2.2rem;border-top:1px solid var(--rule);font-size:.92rem;color:var(--lb);white-space:nowrap}#csrTerm .lp-f b{color:var(--tx);font-weight:var(--w-strong)}#csrTerm .lp-f a{color:var(--tx);text-decoration:none}#csrTerm .lp-f a:hover{color:var(--accent-text)}#csrTerm .lp-f a:focus-visible{outline:2px solid var(--accent-text);outline-offset:3px}#csrTerm .lp-f a:nth-of-type(1){margin-left:auto}
+#csrTerm.solo .lp-m{left:3vw;right:auto;width:52vw;top:7vh;height:64vh}#csrTerm.solo .ct{top:50%;transform:translateY(-58%)}
+@media(max-width:900px){#csrTerm .lp-p,#csrTerm .lp-n{display:none}#csrTerm .lp-m,#csrTerm.solo .lp-m{left:1.5rem;right:1.5rem;width:auto;top:2vh;height:32vh}#csrTerm .ct,#csrTerm.solo .ct{left:1.5rem;right:1.5rem;width:auto;top:35vh;transform:none}#csrTerm .lp-f{flex-wrap:wrap;padding:.8rem 1.5rem}#csrTerm .lp-f a:nth-of-type(1){margin-left:0}#csrTerm .lp-f .o{display:none}}
+@media(max-height:620px) and (min-width:901px){#csrTerm .lp-m{display:none}#csrTerm.solo .lp-m{display:block}#csrTerm .ct{top:50%;transform:translateY(-58%)}}
+#csrTerm .ct-h{display:flex;align-items:center;gap:1rem;padding:0 0 1.1rem}
 #csrTerm .ct-h b{display:block;font-size:1.35rem;font-weight:var(--w-title);line-height:1.2}#csrTerm .ct-h span{color:var(--lb);font-size:.88rem}
 #csrTerm .ct-p{margin-left:auto;font-size:2.6rem;font-weight:var(--w-strong);line-height:1;color:var(--accent-text);font-variant-numeric:tabular-nums;white-space:nowrap}
-#csrTerm .ct-b{padding:1.3rem 1.5rem 1.2rem;display:grid;gap:1.1rem}#csrTerm .s-scale{height:1rem}#csrTerm .s-scale>i{width:0}
+#csrTerm .ct-b{display:grid;gap:1.1rem}#csrTerm .s-scale{height:1rem}#csrTerm .s-scale>i{width:0}
 #csrTerm .ct-s{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));font-size:.9rem;color:var(--dm)}#csrTerm .ct-s span{display:flex;align-items:center;gap:.5rem;white-space:nowrap}
 #csrTerm .ct-s i{width:.7rem;height:.7rem;border-radius:50%;background:var(--track);box-shadow:0 0 0 1.5px var(--g4)}#csrTerm .ct-s .on{color:var(--tx)}#csrTerm .ct-s .on i{box-shadow:0 0 0 1.5px var(--accent-text)}#csrTerm .ct-s .ok{color:var(--lb)}#csrTerm .ct-s .ok i{background:var(--accent);box-shadow:0 0 0 1.5px var(--accent-text)}
 #csrTerm .ct-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#csrTerm .ct-n div{padding-left:1rem;border-left:1px solid var(--rule);box-shadow:inset 1px 0 0 var(--hi2)}#csrTerm .ct-n div:first-child{padding:0;border:0;box-shadow:none}
@@ -21,16 +34,20 @@ TERMINAL_HTML = r"""
 #csrTerm .ct-f div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}#csrTerm .ct-f div:last-child{color:var(--tx)}#csrTerm .ct-f b{font-weight:var(--w-strong)}
 #csrTerm .ct-e{display:flex;visibility:hidden;align-items:center;gap:1rem;color:var(--bad)}#csrTerm .ct-e .s-btn{margin-left:auto}#csrTerm.failed .ct-e{visibility:visible}#csrTerm.failed .ct-p{color:var(--bad)}
 </style>
-<div id="csrTerm" role="dialog" aria-label="Progress"><div class="ct">
-  <div class="ct-h">""" + sc_csr_steel.LOGO + r"""<div><b id="ctPhase">Starting</b><span>Citizen Service Record __CSR_VERSION__</span></div><div class="ct-p" id="ctPct">0 %</div></div>
+<div id="csrTerm" role="dialog" aria-label="Progress"><div class="lp-p" id="ctShip" aria-hidden="true"></div>
+  <div class="lp-m" id="ctMark" aria-hidden="true"><canvas></canvas><canvas class="gl"></canvas>""" + sc_csr_steel.LOGO + r"""</div>
+  <div class="ct">
+  <div class="ct-h"><div><b id="ctPhase">Starting</b><span>Citizen Service Record</span></div><div class="ct-p" id="ctPct">0 %</div></div>
   <div class="ct-b">
     <span class="s-scale"><i id="ctBar"></i></span>
     <div class="ct-s" id="ctSteps"></div>
     <div class="ct-n"><div><b id="ctFiles">0</b><span>Logs</span></div><div><b id="ctSess">0</b><span>Sessions</span></div><div><b id="ctTime">0 s</b><span>Time</span></div></div>
     <div class="ct-f" id="ctFeed" aria-hidden="true"></div>
     <div class="ct-e"><span id="ctErr" role="alert"></span><button class="s-btn" id="ctExit" type="button">Close</button></div>
-  </div>
-</div></div>
+  </div></div>
+  <div class="lp-n" id="ctRec"></div>
+  <div class="lp-f"><b>Archelium Studios</b><span>CSR __CSR_VERSION__</span><span class="o">Your logs stay on this PC</span><a href="https://github.com/archelium/csr/releases" target="_blank" rel="noopener">What's New</a><a href="https://github.com/archelium/csr/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener">Known Issues</a><a href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></div>
+</div>
 <script>
 window.CSRTerm=(function(){
   var done=true,cb=null,boot=false,prog=0,target=6,raf=0,pollT=0,feedT=0,clockT=0,t0=0;
@@ -146,10 +163,33 @@ window.CSRTerm=(function(){
       if(!done&&PHASE[pr.phase])$('ctPhase').textContent=PHASE[pr.phase];
       if(boot&&s.configured)finish(function(){location.reload();});
     }).catch(function(){});}
+  // the mark turns and its layers close up with the progress. Thirty pictures a second at most, none while the page is out of sight
+  var MK={gl:null,g2:null,y:-1.05,p:0,last:0,on:false,frames:0},CALM=matchMedia('(prefers-reduced-motion:reduce)');
+  function seen(){return !document.hidden&&$('csrTerm').classList.contains('on');}
+  function flat(){MK.gl=null;$('ctMark').classList.add('flat');}
+  function mark(){var L=MK.gl,box=$('ctMark'),c=box.querySelectorAll('canvas'),cv=c[0],bl=c[1],W=box.clientWidth,H=box.clientHeight,d=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(1.3e6/Math.max(1,W*H))),w=Math.max(4,W*d|0),h=Math.max(4,H*d|0);if(!L||!W)return;
+    if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;bl.width=w>>2;bl.height=h>>2;}
+    var far=w/h<.86?.86*h/w:1,q=1-MK.p,o={y:MK.y,tilt:.10,fill:1,lit:.45+.55*MK.p,open:q*q*(3-2*q),eye:[0,.25,6.4*far],tg:[0,-.03,0],fov:.445,day:document.documentElement.dataset.theme==='light'?1:0,sw:9,pul:1};
+    try{L.draw(o,true);MK.g2.globalCompositeOperation='copy';MK.g2.filter='blur(5px)';MK.g2.drawImage(cv,0,h-bl.height,bl.width,bl.height,0,0,bl.width,bl.height);L.draw(o,false);MK.frames++;}catch(e){flat();}}
+  function turn(){if(!seen())return;var box=$('ctMark');
+    if(!MK.gl&&!box.classList.contains('flat'))try{var c=box.querySelectorAll('canvas');MK.gl=LG.make(c[0]);MK.g2=c[1].getContext('2d');if(!MK.gl)throw 0;c[0].addEventListener('webglcontextlost',flat);}catch(e){flat();}
+    if(!MK.gl)return;if(CALM.matches){MK.y=-.5;MK.p=1;mark();return;}if(MK.on)return;MK.on=true;MK.last=0;
+    requestAnimationFrame(function step(t){if(!seen()||!MK.gl){MK.on=false;return;}requestAnimationFrame(step);if(t-MK.last<32)return;var dt=MK.last?Math.min(.1,(t-MK.last)/1000):.033;MK.last=t;MK.p+=(prog/100-MK.p)*Math.min(1,dt*2.4);MK.y+=dt*6.2832/14;mark();});}
+  document.addEventListener('visibilitychange',turn);
+  addEventListener('resize',function(){if(!MK.on&&seen())mark();});
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+  // a ship and your numbers. Without a picture the mark has the place to itself
+  var shown=0;
+  function scene(){var my=++shown,T=$('csrTerm'),P=$('ctShip'),N=$('ctRec');P.className='lp-p';P.innerHTML='';N.innerHTML='';T.classList.add('solo');
+    fetch('/api/scene',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){if(my!==shown)return;
+      var cell=function(a,b){return '<div><b>'+a+'</b><span>'+b+'</span></div>';},hrs=function(h){return (h<10?Math.round(h*10)/10:Math.round(h)).toLocaleString('en-US')+' h';},
+        rec=(s.h?cell(hrs(s.h),'Played'):'')+(s.n?cell(s.n.toLocaleString('en-US'),s.n===1?'Ship Flown':'Ships Flown'):'');N.innerHTML=rec;if(!s.ship)return;
+      var im=new Image();im.alt='';im.onload=function(){if(my!==shown)return;P.appendChild(im);T.classList.remove('solo');N.innerHTML=cell(esc(s.ship.n),s.ship.h?hrs(s.ship.h)+' Flown':'Not Flown Yet')+rec;requestAnimationFrame(function(){P.classList.add('in');});if(!MK.on)mark();};
+      im.src='/api/pic?k=ship&s=1600&c='+encodeURIComponent(s.ship.c);}).catch(function(){});}
   function stop(){clearInterval(pollT);clearTimeout(feedT);clearInterval(clockT);}
   function start(o){stop();cancelAnimationFrame(raf);boot=!!(o&&o.boot);done=false;cb=null;prog=0;target=6;t0=Date.now();
     $('ctFeed').innerHTML='';$('ctPhase').textContent='Starting';$('ctFiles').textContent='0';$('ctTime').textContent='0 s';$('csrTerm').classList.remove('failed');$('csrTerm').classList.add('on');
-    draw();raf=requestAnimationFrame(tick);feed();
+    MK.p=0;MK.y=-1.05;scene();turn();draw();raf=requestAnimationFrame(tick);feed();
     clockT=setInterval(function(){$('ctTime').textContent=Math.round((Date.now()-t0)/1000)+' s';},1000);
     setTimeout(poll,260);pollT=setInterval(poll,450);}
   // a quick refresh stays long enough to be read. The first start never waits
@@ -166,8 +206,8 @@ window.CSRTerm=(function(){
 """
 
 BOOT_HTML = (r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>CSR</title>""" + THEME_JS + r"""
-<style>/*__SCROLL_CSS__*/*{box-sizing:border-box}""" + sc_csr_steel.STEEL_CSS + r"""html,body{margin:0;height:100%}</style></head><body>""" + sc_csr_steel.DEFS + TERMINAL_HTML + r"""
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>CSR</title>""" + sc_csr_steel.ICON + THEME_JS + r"""
+<style>/*__SCROLL_CSS__*//*FONT*/*{box-sizing:border-box}""" + sc_csr_steel.STEEL_CSS + r"""/*LEAN*/html,body{margin:0;height:100%}</style></head><body>""" + sc_csr_steel.DEFS + MARK + TERMINAL_HTML + r"""
 <script>window.addEventListener('load',function(){
   // a start that reuses every log is often done before this page is
   fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
@@ -181,7 +221,7 @@ ONBOARD_HTML = (r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>CSR Setup</title>
 """ + sc_csr_steel.ICON + THEME_JS + r"""
-<style>/*__SCROLL_CSS__*/*{box-sizing:border-box}""" + sc_csr_steel.STEEL_CSS + r"""
+<style>/*__SCROLL_CSS__*//*FONT*/*{box-sizing:border-box}""" + sc_csr_steel.STEEL_CSS + r"""/*LEAN*/
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;background:var(--hall),var(--bg)}
 .box{width:min(38rem,100%);background:var(--plate);box-shadow:var(--edge),var(--menu-shadow);border-radius:.5rem;overflow:hidden}
 .top{display:flex;align-items:center;gap:1.1rem;padding:1.4rem 1.8rem;background:var(--hd);box-shadow:var(--hds)}.top svg{width:3rem;height:3.7rem;flex:none}.top h1{margin:0;font-size:1.9rem;font-weight:var(--w-title);line-height:1.15}.top span{color:var(--lb)}
@@ -210,4 +250,4 @@ $('#pick').onclick=()=>{ busy(true); say('The folder window is open. It can be b
 $('#usePath').onclick=()=>{ const path=$('#pathIn').value.trim(); if(!path){ $('#pathIn').focus(); return; } busy(true); say('Checking the folder'); post('/api/set-folder',{path}).then(j=>{ if(!j.ok) say(j.error||'No Star Citizen logs in that folder.',true); else { say(''); scan(); } }).catch(()=>say('CSR is not running. Start it again.',true)).finally(()=>busy(false)); };
 $('#pathIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#usePath').click(); });
 })();
-</script>""" + TERMINAL_HTML + "\n</body></html>")
+</script>""" + MARK + TERMINAL_HTML + "\n</body></html>")
