@@ -46,9 +46,11 @@ def wait(ask, s=20):
 
 def free_port():
     """Windows keeps whole ranges of ports to itself, others after every start"""
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    while True:                                  # Edge refuses some low ones, 6668 among them (ERR_UNSAFE_PORT)
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            if s.getsockname()[1] > 11000:
+                return s.getsockname()[1]
 
 
 def main():
