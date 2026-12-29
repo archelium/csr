@@ -146,6 +146,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **FPS Weapons in 3D:** Fire modes, shots, recoil, overheating and reload with the game's animations. Flashlight and laser.
+
 ### Improved
 - **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
 - **Position From /showlocation:** Stays on Kestrel's maps with its age until the next one.
