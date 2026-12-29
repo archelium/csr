@@ -32,6 +32,40 @@ globalThis.K7SHIP={own:()=>null,you(){},plan(){}};
 """ + sc_slate_walk.WALK_JS
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class SiteInFlight(unittest.TestCase):
+    """2026-12-29: flying over places on Nyx I the map was on SITE most of the time"""
+    def js(self, body):
+        src = sc_slate_plan.PLAN_JS
+        fn = src[src.index("function planPick("):src.index("function planPoll(")]
+        r = subprocess.run([NODE, "-"], input="const LP={pick:null,view:null,slow:{on:null,at:null}},MODEL={log:{}},planPoll=()=>0;" + fn + body, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        return json.loads(r.stdout)
+
+    def fly(self, steps):
+        """[(seconds, on foot, m/s)] -> is the site map open after each"""
+        return self.js("const S={on:null,at:null};process.stdout.write(JSON.stringify(%s.map(([t,f,v])=>planSlow(S,f,v,t*1000))))" % json.dumps(steps))
+
+    def test_passing_over_doesnt_open_it(self):
+        self.assertEqual(self.fly([(t, False, 180) for t in range(5)]), [False] * 5)
+        self.assertEqual(self.fly([(0, False, 180), (1, False, 30), (2, False, 180), (3, False, 180)]), [False] * 4)      # slow for a moment only
+
+    def test_landing_opens_it_and_leaving_closes_it(self):
+        self.assertEqual(self.fly([(0, False, 180), (1, False, 30), (3, False, 20), (4, False, 55), (9, False, 60), (10, False, 90), (12, False, 120)]),
+                         [False, False, True, True, True, True, False])
+
+    def test_on_foot_and_without_a_speed_at_once(self):
+        self.assertEqual(self.fly([(0, False, 180), (1, True, None)]), [False, True])
+        self.assertEqual(self.fly([(0, False, None)]), [True])          # a rover sends no speed
+
+    def test_a_picked_site_goes_when_you_are_far_from_it(self):
+        self.assertEqual(self.js("""const out=[],V={shard:'a',close:[{i:7}],ground:{age:1}};LP.pick={i:7,sh:'a'};const step=()=>out.push((planPick(V)||{}).i||0);step();V.close=[{i:9}];V.ground.age=60;step();
+V.ground.age=1;step();process.stdout.write(JSON.stringify(out))"""), [7, 7, 0])
+
+    def test_the_page_uses_it(self):
+        self.assertIn("LP.view==null?slow||!!LP.d.grid||!!LP.d.inn:LP.view", sc_slate_plan.PLAN_JS)
+
+
 class Site(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

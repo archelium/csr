@@ -146,13 +146,18 @@ const API={far,keys,busy,gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=${n.
 })();
 window.K7PLAN=K7PLAN;
 /* LP.at: the site the PC named. view: null follows (the plan shows when it can), else what you chose until you leave the site */
-const LP={at:null,pick:null,d:null,req:0,view:null,on:false,ground:0,off:0,sig:'',nh:'',head:''};
+const LP={slow:{on:null,at:null},at:null,pick:null,d:null,req:0,view:null,on:false,ground:0,off:0,sig:'',nh:'',head:''};
 const PL_FL={Ground:['GROUND FLOOR','G'],Second:['SECOND FLOOR','2'],Third:['THIRD FLOOR','3'],Fourth:['FOURTH FLOOR','4'],Fifth:['FIFTH FLOOR','5'],Main:['MAIN FLOOR','1']},PL_B={command:'Command Building',logistics:'Logistics',generic:'Side Building',habitation:'Housing',storage:'Storage',maintenance:'Maintenance',guildhall:'Guild Hall',bridge:'Bridge'};
 const PL_DIR=['North','Northeast','East','Southeast','South','Southwest','West','Northwest'],PL_C={k:'#ffb347',m:'#6fa8ff',g:'#b99cff',a:'#7fc0ff',e:'#f6f8fa',t:'#ff4d5c'},/* a level of a station goes by its number or its first word */plFl=n=>PL_FL[n]||[n.toUpperCase(),(n.match(/\d+$/)||[n.split(' ')[0].toUpperCase()])[0]],plB=b=>LP.d&&LP.d.inn?LP.d.areas[LP.d.h.findIndex(q=>q[0]===b.t)]:PL_B[b.t.split('_')[0]]||'Building',plNow=()=>Date.now()/1000+LP.off;
 function planSay(){const v=$('#plV');if(v)v.dispatchEvent(new CustomEvent('plan',{bubbles:true,detail:LP.on?{name:LP.d.name,floor:K7PLAN.planFloor(),grid:!!LP.d.grid}:null}))}
 /* every poll: which site, its data once, a new reading. V.site stays through a fight without a reading (sc_sites.Hold), V.close are
    the sites round you to pick with SITE. A picked one goes when you are at a site, or with the map chosen instead */
-function planPick(V){if(V.site){LP.pick=null;return V.site}if(LP.pick&&(V.shard!==LP.pick.sh||LP.view===false))LP.pick=null;return LP.pick}
+function planPick(V){if(V.site){LP.pick=null;return V.site}if(LP.pick&&(V.shard!==LP.pick.sh||LP.view===false||planLeft(V,LP.pick)))LP.pick=null;return LP.pick}
+/* a site picked by hand goes once you are far from it */
+function planLeft(V,p){return !!(V.ground&&V.ground.age<20)&&!(V.close||[]).some(q=>q.i===p.i)}
+/* flying over a site isn't being at it: its map opens by itself on foot, or in a seat once you are slow (40 m/s) for a moment, and goes when you
+   are fast again (70 m/s). SITE is still there to tap. v: m/s, null when the vehicle sends none */
+function planSlow(S,foot,v,now){const want=foot||v==null?true:v<40?true:v>70?false:S.on;if(S.on==null||foot)S.on=want;if(want===S.on)S.at=null;else if(S.at==null)S.at=now;else if(now-S.at>=1500){S.on=want;S.at=null}return S.on}
 function planNext(){const V=((MODEL.log||{}).server)||{},L=V.close||[];if(V.site||!L.length)return false;const k=L.findIndex(q=>LP.pick&&q.i===LP.pick.i),q=L[LP.on&&k>=0?(k+1)%L.length:0];LP.pick={i:q.i,n:q.n,sh:V.shard};LP.view=true;planPoll();return true}
 function planPoll(){const V=((MODEL.log||{}).server)||{},g=V.ground,fresh=MODEL.live&&g&&g.age<K7PLAN.LOST,sq=!!(MODEL.squad&&MODEL.squad.on),sh=fresh&&!V.site&&!sq?K7SHIP.near(g):null,a=MODEL.live&&planPick(V)||(!fresh?null:sq||sh!=null?{i:'grid '+g.body,n:g.body,grid:1}:null);
  if(!a){LP.at=null;LP.view=null;return planShow()}
@@ -172,7 +177,7 @@ const navCls=(c,on)=>window.K7MAP?K7MAP.cls(c,on):$('#page-nav').classList.toggl
 /* an area of a station on its first level, all of it on screen */
 function planArea(n){const S=K7PLAN.S,b=S.B[n];if(!b)return;S.auto=S.follow=S.site=false;K7PLAN.setFloor({b,i:LP.d.first[n]});planFit(n)}
 function planFit(n){const b=K7PLAN.S.B[n];if(!b)return;const f=K7PLAN.S.floor,p=b.F[f&&f.b===b?f.i:LP.d.first[n]].p;/* beside the floor keys */const W=$('#plV').clientWidth,k=W>200?78/W:0,A=K7PLAN.asp()||1,/* a name under the lowest door */u=W>200?Math.min(.2,44*A/W):0,w=Math.max(p[2]/(1-k),p[3]*A/(1-u))*1.06;LP.area=n;K7PLAN.cam({x:b.x+p[0]+p[2]/2-w*k/2,y:b.y+p[1]+p[3]/2+w/A*u/2,w},!LP.on||LP.fw!==W);LP.fw=W;LP.want=K7PLAN.S.want}
-function planShow(){const can=!!(LP.at&&LP.d&&(LP.ground||LP.bare===LP.d)),on=can&&LP.view!==false,b=$('#plTab'),was=LP.on,more=((((MODEL.log||{}).server)||{}).close||[]).length;if(!b)return;b.hidden=!can&&!more;if(!can&&more&&b.textContent!=='SITE')b.textContent='SITE';if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;navCls('plgrid',!!LP.d.grid);navCls('plnopos',!!LP.d.inn);$('#plS').hidden=!LP.d.grid}else{navCls('plgrid',false);navCls('plnopos',false)}LP.on=window.PLON=on;b.classList.toggle('on',on);
+function planShow(){const can=!!(LP.at&&LP.d&&(LP.ground||LP.bare===LP.d)),slow=planSlow(LP.slow,!!foot,MODEL.flight&&MODEL.flight.speed,Date.now()),on=can&&(LP.view==null?slow||!!LP.d.grid||!!LP.d.inn:LP.view),b=$('#plTab'),was=LP.on,more=((((MODEL.log||{}).server)||{}).close||[]).length;if(!b)return;b.hidden=!can&&!more;if(!can&&more&&b.textContent!=='SITE')b.textContent='SITE';if(can){const t=LP.d.grid?'GRID':'SITE';if(b.textContent!==t)b.textContent=t;navCls('plgrid',!!LP.d.grid);navCls('plnopos',!!LP.d.inn);$('#plS').hidden=!LP.d.grid}else{navCls('plgrid',false);navCls('plnopos',false)}LP.on=window.PLON=on;b.classList.toggle('on',on);
  if(on)$$('.navmapp .mapmodes button').forEach(q=>{if(q!==b)q.classList.remove('on')});
  if(was===on)return;navCls('plon',on);$('#navPlan').hidden=!on;$('#plH').hidden=!on;$('.plnear').hidden=!on;
  if(on){K7PLAN.S.nk=0;if(LP.d.inn)planArea(LP.area||0);K7PLAN.view();requestAnimationFrame(planFrame)}else drawMap();planSay()}

@@ -92,14 +92,14 @@ function sidePlan(v, s) {
   if (s.combat) now.push(['guns', 1, 5, H, 1], ['cm', 1, 1, H + 1, 2]);
   else if (s.foot) {
     if (v === 'A' && !s.sq && !s.small) now.push(['suit', 2, 2, 0, 4]);
-    now.push(['ship', 1, 1, 0, 0]);
+    now.push(['died', 1, 1, 0, 0], ['ship', 1, 1, 0, 0]);
     if (!s.small) now.push(['marks', 1, 3, H, 1]);
     if (s.map === 'site') now.push(['doors', 2, 6, H, 2]);
     else now.push(['near', 1, 5, H, 2]);
     if (s.map !== 'site' && !s.small && v === 'A') now.push(['save', 1, 1, 18, 3]);
-  } else now.push(...(N.route ? [['route', 1, 5, H, 1]] : [['near', 1, 5, H, 1]]));
-  places.push(['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['spots', 1, 4, H, 3], ['near', 2, 9, H, 2]]), ['save', 1, 1, 18, 4]);
-  sys.push(['svc', 1, 1, 21, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['jump', 2, 9, H, 2], ['planets', 2, 8, H, 2], ['spots', 1, 3, H, 3]]), ['where', 2, 2, H, 9], ['stops', 3, 3, H, 9]);
+  } else now.push(['died', 1, 1, 0, 0], ...(N.route ? [['route', 1, 5, H, 1]] : [['near', 1, 5, H, 1]]));
+  places.push(['svc', 1, 1, 21, 1], ['died', 1, 1, 0, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['spots', 1, 4, H, 3], ['near', 2, 9, H, 2]]), ['save', 1, 1, 18, 4]);
+  sys.push(['svc', 1, 1, 21, 1], ['died', 1, 1, 0, 1], ...(s.svc ? [['svl', 2, 9, 21, 2]] : [['jump', 2, 9, H, 2], ['planets', 2, 8, H, 2], ['spots', 1, 3, H, 3]]), ['where', 2, 2, H, 9], ['stops', 3, 3, H, 9]);
   const far = s.map === 'surf' ? places : s.map === 'sys' || s.map === 'loc' ? sys : null;
   let L = v === 'B' ? [['tabs', 1, 1, 9, 0], ...(s.tab === 'places' && !s.combat ? (s.map === 'sys' || s.map === 'loc' ? sys : places) : now)] : s.combat || s.small || !far ? now : far;
   if (s.small) L = L.filter(b => b[0] !== 'tabs');
@@ -259,7 +259,7 @@ function mbHead(){mbFight();const h=mmE.querySelector('header');let b,s,old='';i
 const mbRow=(i,t,b,o={})=>`<p class="${o.a?'t':''} ${o.c||''}"${o.a?` data-a="${o.a}"`:''}>${i}<span>${esc(t)}</span><b class="${o.b||''}">${b}</b></p>`,mbArr=d=>arrow(d);
 /* where every block takes its rows from: [how many there are, rows -> HTML] */
 function mbBlocks(small){const q=SQ(),W=SQW(),mr=small?S.foot?mr3():A.hd||0:0,P=K7PLAN,at=window.PLON&&!LP.d.grid&&P.S.you&&P.S.seen!=null&&plNow()-P.S.seen<=P.LOST?P.S.you:null,doors=at?P.near(at):[],pos=!S.nopos,
-  sh=S.foot&&pos&&(S.mkn||[]).find(x=>x[3][5].k==='h'),s0=!sh&&S.foot&&pos&&S.ship0&&!S.ship0.sign?S.ship0:null,places=pos?(PL.near||[]).filter(x=>x[1]>.03):[],spots=pos?(S.mkn||[]).filter(x=>x[3][5].k!=='h'):[],marks=q&&W?[...q.marks].sort((a,b)=>b.forYou-a.forYou||a.age-b.age):[],here=mapView===HERE.sys,r=routeOf(),D=nvDrive(),fq=MODEL.flight.qt,rows=here?nvRows():[],
+  sh=S.foot&&pos&&(S.mkn||[]).find(x=>x[3][5].k==='h'),s0=!sh&&S.foot&&pos&&S.ship0&&!S.ship0.sign?S.ship0:null,places=pos?(PL.near||[]).filter(x=>x[1]>.03):[],dd=diedNow(SPOTS.list,surfNow()),dn=dd&&pos?(S.mkn||[]).find(x=>x[3][5].id===dd.id):null,spots=pos?(S.mkn||[]).filter(x=>x[3][5].k!=='h'&&x!==dn):[],marks=q&&W?[...q.marks].sort((a,b)=>b.forYou-a.forYou||a.age-b.age):[],here=mapView===HERE.sys,r=routeOf(),D=nvDrive(),fq=MODEL.flight.qt,rows=here?nvRows():[],
   pl=here?[]:(STARMAP[mapView]||[]).filter(x=>x[1]==='planet'),st=[...document.querySelectorAll('#navStops .row:not(.unit)')],zone=k=>(document.getElementById(k)||{}).textContent||'\u2014',G={};
  weapons.forEach(w=>{const k=w[0]+' '+w[1];(G[k]=G[k]||[0,0,true])[0]++;if(w[2]&&w[3])G[k][1]++;if(!w[2])G[k][2]=false});const guns=Object.entries(G),ss=spotState(),X=S.foot?suitState():null,
   fuel=d=>{const u=D?nvFuel(D,d):null,no=u!=null&&fq!=null&&u>fq;return`<b class="${no?'r':''}">${u==null?'\u2014':no?'NO':u<1?'<1 %':Math.round(u)+' %'}</b>`};
@@ -267,6 +267,8 @@ function mbBlocks(small){const q=SQ(),W=SQW(),mr=small?S.foot?mr3():A.hd||0:0,P=
  clear:[S.route&&!(S.sel&&routeKey()===S.sel.n)?1:0,()=>'<button class="key" data-a="clear">CLEAR ROUTE</button>'],
  suit:[X?2:0,()=>{const t=outT==null||MODEL.env.temp==null?null:outT,R=X.X;return mbRow(ic('x-alt'),'Outside',t==null?'\u2014':k2tn(t)+' \u00b0C',{b:X.T.ok||MODEL.env.cabin?'':'r'})+mbRow(ic('x-warn'),'Radiation',R.rate>0?R.rate.toFixed(1)+' REM/s':'none',{b:R.lv==='bad'?'r':R.lv==='warn'?'a':''})}],
  ship:[sh||s0?1:0,()=>sh?mbRow(ic('x-ship'),sh[3][0]||SH().short||'Your Ship',mbArr(sh[2]-mr)+kmT(sh[1]),{a:'to:'+encodeURIComponent(sh[0]),c:(small?routeKey()===sh[0]:S.sel&&S.sel.n===sh[0])?'on':''}):(()=>{const e=s0.e-A.U[0],n=s0.n-A.U[1];return mbRow(ic('x-ship'),SH().short||'Your Ship',mbArr(Math.atan2(e,n)/R2-mr)+kmT(Math.hypot(e,n)),{a:'toship',c:S.route&&S.route.ship?'on':''})})()],
+ /* where you died: with its distance on this body, from anywhere else a tap sets the way there */
+ died:[dd?1:0,()=>dn?mbRow(spotIc('d'),'Last Death',mbArr(dn[2]-mr)+(dd.r?'\u2248 ':'')+kmT(dn[1]),{a:'to:'+encodeURIComponent(dn[0]),c:(small?routeKey()===dn[0]:S.sel&&S.sel.n===dn[0])?'on':''}):mbRow(spotIc('d'),'Last Death',esc(shortN(dd.body||'Space')),{a:'spot:'+dd.id,c:S.goal===dd.id?'on':''})],
  /* a tap shows the marker on the map and what you can do with it */
  marks:[marks.length+(marks.some(k=>NQ.foc==='k'+k.ref)?1:0),n=>H4('x-pin','MARKERS',marks.length>1?marks.length:'')+(()=>{let o='',left=n;for(const k of marks){if(left<1)break;const f=NQ.foc==='k'+k.ref,a=sqAt(sqTo(W,k)),K=SQ_KIND[k.kind],B=k.forYou?[['yes','ON IT'],['no',"CAN'T"]]:k.by===0?[['del','CANCEL']]:!SQ_ORDERS.includes(k.kind)&&k.kind!=='enemy'?[['taken','TAKEN']]:[];o+=mbRow(`<i class="mt ${k.kind}">${ic(K[0])}</i>`,K[1].charAt(0)+K[1].slice(1).toLowerCase(),a.t,{a:'mk:k:'+k.ref,c:f?'foc':'',b:k.kind==='enemy'?'a':''});left--;if(f&&B.length&&left>0){o+='<div class="mb">'+B.map(([b,t])=>`<button data-a="mk:${b}:${k.ref}">${t}</button>`).join('')+'</div>';left--}}return o})()],
  doors:[doors.length,n=>H4('x-pin','NEAREST TO YOU')+doors.slice(0,n).map(d=>mbRow(mbArr(d.a+90),d.n+(d.up?`, ${Math.abs(d.up)} ${d.up>0?'Up':'Down'}`:''),Math.round(d.d)+' m')).join('')],
