@@ -11,6 +11,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT]
+import sc_csr_editions  # noqa: E402
 import sc_csr_items  # noqa: E402
 import sc_csr_loadouts  # noqa: E402
 
@@ -28,7 +29,7 @@ NOSE = "hardpoint_gun_nose/hardpoint_class_2"
 
 
 def node(js):
-    code = sc_csr_items.ITEMS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
+    code = sc_csr_items.ITEMS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + sc_csr_editions.EDITIONS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
     with tempfile.TemporaryDirectory() as d:            # too long for a command line
         p = os.path.join(d, "m.js")
         with open(p, "w", encoding="utf-8") as fh:
@@ -413,6 +414,36 @@ class Markup(unittest.TestCase):
         a = page(self.ASGARD + "const i=GUNS.findIndex(c=>c!==S().find(s=>s.id===P('left_1')).stock); put('left_1',i,'tag'); const all=Object.keys(LO.cur.items).length; loOut(P('left_2'),false); const one=Object.keys(LO.cur.items).length; loOut(P('left_1'),true); return [all,one,LO.cur.items[P('left_1')].c,Object.keys(LO.cur.items).length,LO.say.text];")
         self.assertEqual(a[:4], [4, 3, "", 3])
         self.assertTrue(a[4].endswith(" Removed") and not a[4].startswith(("2x", "4x")))
+
+    GOLEM = "for(const c of ['drak_golem','drak_golem_battaglia','anvl_lightning_f8c']) HG.paints[c]={}; LO.cur={id:'a',name:'G',kind:'ship',of:'drak_golem',game:'5.0',look:{},items:{}}; LO.list=[LO.cur]; LO.view='one'; "
+
+    def test_the_edition_stands_beside_the_name(self):
+        a = page(self.GOLEM + "loPage(); const g=html(); const one=Object.keys(IT.d.ships).find(c=>!IT.d.edOf[c]&&IT.d.ships[c][2].load.length); LO.cur={...LO.cur,of:one}; HG.paints[one]={}; loPage(); return [g,html()];")
+        self.assertIn('id="hgEd"', a[0])
+        self.assertRegex(a[0], r'<option value="drak_golem" selected>Standard</option>')
+        self.assertIn("Wikelo Work Special", a[0])
+        self.assertNotIn('id="hgEd"', a[1])                 # one edition, no choice
+
+    def test_another_edition_and_undo(self):
+        a = page(self.GOLEM + "await hgEdition('drak_golem_battaglia'); const of=LO.cur.of, h=html(), n=LO.hist.length; loUndo(); return [of,h,n,LO.cur.of,LO.cur.name];")
+        self.assertEqual([a[0], a[2], a[3], a[4]], ["drak_golem_battaglia", 1, "drak_golem", "G"])
+        self.assertRegex(a[1], r'<option value="drak_golem_battaglia" selected>')
+
+    def test_editions_are_one_ship(self):
+        a = page(self.GOLEM + "const go=()=>{ loBody(); return El('#loBody').innerHTML; }; LO.list=[]; LO.find='golem'; const g=go(); LO.find='golem alliance'; const w=go(); LO.list=[LO.cur]; return [g,w,!!hgMine({kind:'ship',of:'drak_golem_teach'}),loFamily('drak_golem_teach'),loFamily('orig_m80')];")
+        self.assertEqual(a[0].count("data-loship="), a[0].count('data-loship="drak_golem"') + a[0].count('data-loship="drak_golem_ox"'))
+        self.assertIn('data-loship="drak_golem_battaglia"', a[1])
+        self.assertEqual(a[2:], [True, "drak_golem", "orig_m80"])
+
+    def test_compare_two_editions(self):
+        h = page(self.GOLEM + "LO.list=[LO.cur,{...LO.cur,id:'b',name:'H',of:'drak_golem_battaglia'}]; LO.cmp=['a','b']; loCompare(); return html();")
+        self.assertRegex(h, r"<td>Edition</td><td class=\"r\">Standard</td>")
+        self.assertIn("<td>Quantum Drive", h)
+        self.assertNotIn("<td></td>", h)
+
+    def test_a_code_says_its_edition(self):
+        h = page("return hgFacts({name:'N',kind:'ship',of:'drak_golem_battaglia',items:{},look:{}},[])+' '.repeat(9);")
+        self.assertIn("<span>Edition</span><b>Alliance</b>", h)
 
     def test_many_places_are_one_line_a_mount(self):
         a = page("HG.paints.aegs_idris_p={}; LO.cur={id:'a',name:'I',kind:'ship',of:'aegs_idris_p',game:'5.0',look:{},items:{}}; LO.view='one'; loPage(); const shut=html(); HG.open=loMounts(loSlots(IT.d,LO.cur)).find(g=>g.n==='Front Turret').key; loPage(); return [shut,html()];")
