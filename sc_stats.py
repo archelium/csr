@@ -59,6 +59,7 @@ import sc_csr_items
 import sc_csr_loadouts
 import sc_csr_show
 import sc_csr_lean
+import sc_csr_first
 import sc_csr_load
 import sc_csr_mine
 import sc_csr_pages
@@ -518,6 +519,8 @@ def show_console(visible):
 
 def set_progress(frac, phase, done=0, total=0):
     _PROGRESS.update(frac=max(0.0, min(1.0, frac)), phase=phase, done=done, total=total)
+    if total and phase.startswith("parsing"):
+        _PROGRESS["logs"] = total            # stays, for the first page
 
 
 # --------------------------------------------------------------------------- #
@@ -7670,11 +7673,12 @@ def build_from_sessions(sessions, fresh_profile=False):
         return None
     pr = {label: idx for idx, (_, label) in enumerate(SC_CHANNELS)}
     order = sorted(buckets, key=lambda c: (pr.get(c, 99), c))   # LIVE first
+    profiles_ahead((h for c in order for h in split_accounts(buckets[c])[1]), force=fresh_profile)
     ch, total = {}, 0
     for c in order:
         n = len(buckets[c])
         cstep(f"{_paint(c, _WHT)} channel — {n:,} flight records on file")
-        ch[c] = build_channel(buckets[c], fresh_profile, c)
+        ch[c] = build_channel(buckets[c], False, c)
         ch[c]["settings"] = _SETTINGS_CACHE.get(c)
         total += n
     return {
@@ -8355,6 +8359,36 @@ def save_profile_cache(cache):
 _PROFILE_CACHE = None
 
 
+_PROFILE_LOCK = threading.Lock()
+PROFILES_AT_ONCE = 4
+
+
+def profile_fresh(handle):
+    """True when this handle's profile was looked up within the last day."""
+    global _PROFILE_CACHE
+    if _PROFILE_CACHE is None:
+        _PROFILE_CACHE = load_profile_cache()
+    try:
+        at = datetime.fromisoformat(_PROFILE_CACHE[(handle or "").lower()]["at"])
+        return (datetime.now() - at).total_seconds() < PROFILE_TTL_D * 86400
+    except Exception:
+        return False
+
+
+def profiles_ahead(handles, force=False):
+    """Look up the profiles a page needs before it is built, a few at once. One takes seconds, and a first start with ten accounts
+    needs ten. fetch_profile_cached() finds them afterwards."""
+    todo = [h for h in dict.fromkeys(handles) if h and (force or not profile_fresh(h))]
+    if not todo:
+        return
+    import concurrent.futures as cf
+    set_progress(0.88, "loading profiles", 0, len(todo))
+    with cf.ThreadPoolExecutor(max_workers=PROFILES_AT_ONCE) as ex:
+        for n, _ in enumerate(ex.map(lambda h: fetch_profile_cached(h, force=force), todo), 1):
+            set_progress(0.88 + 0.06 * n / len(todo), "loading profiles", n, len(todo))
+    set_progress(0.94, "compiling service record")
+
+
 def fetch_profile_cached(handle, force=False):
     """(profile, orgs) for a handle, re-scraped at most once a day.
 
@@ -8379,9 +8413,10 @@ def fetch_profile_cached(handle, force=False):
         if ent:                       # offline: stale data beats no data
             return ent.get("profile"), ent.get("orgs")
         return None, []
-    _PROFILE_CACHE[key] = {"at": datetime.now().isoformat(), "profile": prof, "orgs": orgs}
-    save_profile_cache(_PROFILE_CACHE)
-    stamp_online("profile")
+    with _PROFILE_LOCK:
+        _PROFILE_CACHE[key] = {"at": datetime.now().isoformat(), "profile": prof, "orgs": orgs}
+        save_profile_cache(_PROFILE_CACHE)
+        stamp_online("profile")
     return prof, orgs
 
 
@@ -8429,6 +8464,7 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
+            .replace("<!--__ICON__-->", sc_csr_steel.ICON)
             .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS)
             .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
@@ -8443,6 +8479,11 @@ def render_html(data):
 #  Injected into both the dashboard and the onboarding page via <!--__TERMINAL__-->.
 #  Exposes window.CSRTerm.start() / .finish(cb).
 # --------------------------------------------------------------------------- #
+def FIRST_HTML():
+    """The page of a first start, from the folder to the tour: sc_csr_first.py."""
+    return sc_csr_first.page(SCROLL_CSS, sc_csr_lean.LEAN_CSS, sc_csr_steel.ICON)
+
+
 def BOOT_HTML():
     """The page of the first start: the progress window while the scan runs, then the dashboard."""
     return (sc_csr_load.BOOT_HTML
@@ -8475,7 +8516,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>CSR · Citizen Service Record</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">
+<!--__ICON__-->
 <style>
   :root{
     --bg:#070b11; --bg2:#0b1119; --panel:#111a26; --panel2:#0d1622;
@@ -10938,7 +10979,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     state = {"html": None, "configured": False, "generated": None,
              "log_count": 0, "live_path": cfg.get("live_path"),
              "explicit": explicit_logs, "busy": False, "sessions": len(load_archive()),
-             "has_work": False, "seen": time.time()}
+             "has_work": False, "seen": time.time(), "error": None, "who": None}
+    state["first"] = sc_csr_first.wanted(load_config(), state["sessions"])
+    if state["first"]:
+        update_config(first="open")          # closed half way it goes on next time
     gen_lock = threading.Lock()
     pick_req, pick_res = queue.Queue(), queue.Queue()
 
@@ -11016,20 +11060,22 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
 
     def do_generate(quick=False):
         with gen_lock:
-            state["busy"] = True
+            state["busy"], state["error"] = True, None
             tray_tip("CSR \u00b7 scanning your logs")
             try:
                 data = generate(out_path, state["explicit"], state["live_path"],
                                 quick=quick)
             except Exception as e:
                 cerr(f"refresh error: {e}")
-                data = None
+                data, state["error"] = None, f"The logs could not be read. {e}"
             finally:
                 state["busy"] = False
                 tray_tip()
             if not data:
                 state["configured"] = False
+                state["error"] = state["error"] or "No logs in this folder. Start the game once, or pick another folder."
                 return False
+            state["who"] = sc_csr_first.accounts(data)
             state["html"] = open(out_path, encoding="utf-8").read()
             _PLAN_NOW.clear()                     # the new page has them built in
             state["configured"] = True
@@ -11037,6 +11083,35 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             state["log_count"] = data["log_count"]
             state["sessions"] = data["log_count"]
             return True
+
+    def first_status():
+        """What the first page asks for twice a second while the logs are read."""
+        who = state["who"] or {}
+        main = load_prefs()["main"].get(who.get("channel")) if state["configured"] else None
+        return {"finished": not state["first"], "work": state["has_work"], "busy": state["busy"], "error": state["error"],
+                "ready": bool(state["configured"] and state["html"]) and not state["busy"], "progress": _PROGRESS, "logs": _PROGRESS.get("logs"),
+                "sessions": state["sessions"], "who": who, "label": sc_csr_first.LABEL.get(who.get("channel"), who.get("channel")),
+                "main": main if any(h == main for h, _n in who.get("accounts") or []) else None}
+
+    def first_answer(req):
+        """{"main": {channel: handle}} saves the main account, {"done": true, "tour": bool} ends the first page."""
+        if not isinstance(req, dict):
+            return False
+        if isinstance(req.get("main"), dict):
+            who = state["who"] or {}
+            ch, h = who.get("channel"), req["main"].get(who.get("channel"))
+            if not any(h == a for a, _n in who.get("accounts") or []):
+                return False
+            with _PREFS_LOCK:
+                cur = load_prefs()
+                cur["main"][ch] = h
+                return bool(save_prefs(cur))
+        if req.get("done") is True:
+            if update_config(first="done", tour="open" if req.get("tour") else "done") is None:
+                cwarn("the first page comes again next time, csr_config.json could not be saved")
+            state["first"] = False
+            return True
+        return False
 
     class UpdateHost:
         """What the updater may use of CSR."""
@@ -11178,8 +11253,11 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 return
             p = self.path.split("?")[0]
             if p in ("/", "/index.html", "/CSR.html", "/sc_stats.html"):
-                if state["configured"] and state["html"]:
+                if state["first"]:
+                    self._send(200, FIRST_HTML(), "text/html; charset=utf-8")
+                elif state["configured"] and state["html"]:
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
+                    html = html.replace("null/*__TOUR__*/", json.dumps(load_config().get("tour")), 1)
                     html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
                     self._send(200, html, "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:
@@ -11207,6 +11285,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/first":
+                state["seen"] = time.time()
+                self._send(200, json.dumps(first_status()))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
@@ -11298,7 +11379,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps({"ok": False, "error":
                     f"Could not save {config_path()}. Folder not saved."}))
                 return
-            state["live_path"] = path
+            state["live_path"], state["error"] = path, None
             self._send(200, json.dumps({"ok": True, "path": path}))
 
         def _send_zip(self):
@@ -11433,6 +11514,19 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/first":                # the first page: your main account, then done
+                try:
+                    req = json.loads(self._body() or "{}")
+                except ValueError:
+                    req = None
+                self._send(200, json.dumps({"ok": first_answer(req)}))
+            elif p == "/api/tour":                 # shown, skipped or finished: every browser knows
+                try:
+                    st = json.loads(self._body() or "{}").get("state")
+                except (ValueError, AttributeError):
+                    st = None
+                ok = st in ("open", "done") and update_config(tour=st) is not None
+                self._send(200, json.dumps({"ok": ok}))
             elif p == "/api/prefs":                # pins / main account from the page
                 try:
                     inc = json.loads(self._body() or "{}")

@@ -230,6 +230,9 @@ LOGO = ('<svg viewBox="0 0 90 110" aria-label="CSR"><g transform="translate(0 2.
         '<rect x="43.5" y="88.5" width="3" height="17" rx="1.5" fill="url(#lg1)"/><path d="M4.8 57.4L45 4.6L85.2 57.4" fill="none" stroke="#dcf8fd" stroke-width="1.1" opacity=".8"/>'
         '<path d="M20.8 77.4L45 44.6L69.2 77.4" fill="none" stroke="#fff"/></svg>')
 
+# the browser tab's icon, the same mark
+ICON = r'''<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">'''
+
 DEFS = r"""<svg class="s-defs" aria-hidden="true"><defs>
 <linearGradient id="bz" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#aab5c0"/><stop offset=".3" stop-color="#4b545e"/><stop offset=".62" stop-color="#1c2126"/><stop offset="1" stop-color="#5a646f"/></linearGradient>
 <linearGradient id="bz2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050608"/><stop offset="1" stop-color="#6b7681"/></linearGradient>
