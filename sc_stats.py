@@ -11268,7 +11268,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._send(*sc_csr_placedata.site_answer({k: v[0] for k, v in q.items()}))
             elif p == "/api/update/notes":
-                self._send(200, json.dumps({"notes": _UPDATER["u"].notes() if _UPDATER["u"] else []}))
+                u = _UPDATER["u"]           # installed=1: what came with the running version, also after the window was closed
+                self._send(200, json.dumps({"notes": (u.news() if "installed=1" in self.path else u.notes()) if u else []}))
             elif p in sc_live_files.SOURCES:
                 self._send(*sc_live_files.serve(self.path))
             elif p == "/api/telemetry/sound":

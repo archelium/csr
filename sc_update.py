@@ -163,6 +163,8 @@ def parse_notes(body):
         h = re.match(r"^#{2,4}\s+(.+?)\s*$", ln)
         if h:
             head, cur = (NOTE_HEADS.get(h[1])), None
+        elif head in ("New", "New in CSR", "New in Kestrel") and re.match(r"^\*\*(CSR|Kestrel)\*\*\s*$", ln):
+            head, cur = "New in " + ln.strip().strip("*"), None         # GitHub's text has them as bold lines under Added
         elif head and re.match(r"^\s*[-*] ", ln):
             cur = [re.sub(r"^\s*[-*] ", "", ln).strip()]
             out.setdefault(head, []).append(cur)
@@ -532,6 +534,7 @@ class Updater:
         self.dir = os.path.join(data_dir, "update")
         self.cache = os.path.join(data_dir, "sc_updates.json")
         self.result_file = os.path.join(self.dir, "result.json")
+        self.last_file = os.path.join(self.dir, "last.json")         # which versions the last update went over, for What's New
         self.releases, self.checked, self.check_error = None, 0.0, False
         self.started = False                 # this run has checked once
         self.lock = threading.RLock()
@@ -651,6 +654,20 @@ class Updater:
             self._can_write = Swap(self.exe).writable()
         return self._can_write
 
+    def news(self):
+        """What came with the version that runs, also later: every version the last update went over, else this one alone."""
+        old = None
+        try:
+            with open(self.last_file, encoding="utf-8") as fh:
+                r = json.load(fh)
+            old = str(r["from"]) if r["to"] == self.version else None
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        got = notes_between(self.releases, old, self.version) if old else []
+        mine = version_key(self.version)
+        return got or [dict(_entry(r), notes=parse_notes(r.get("body"))) for r in self.releases or []
+                       if isinstance(r, dict) and mine and version_key(r.get("tag")) == mine and not r.get("draft")]
+
     def notes(self):
         r = self.result
         if r and r.get("ok"):
@@ -697,7 +714,14 @@ class Updater:
     def seen(self):
         """The page showed the result. It doesn't come up again."""
         with self.lock:
-            self.result = None
+            r, self.result = self.result, None
+            if r and r.get("ok"):
+                try:
+                    with open(self.last_file + ".tmp", "w", encoding="utf-8") as fh:
+                        json.dump({"from": r["from"], "to": r["to"]}, fh)
+                    os.replace(self.last_file + ".tmp", self.last_file)
+                except OSError:
+                    pass
             _remove(self.result_file)
 
     def _tidy(self):

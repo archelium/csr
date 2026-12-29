@@ -50,7 +50,7 @@ UPDATE_CSS = r"""
 .kNew{--kc:var(--green)}.kImproved{--kc:var(--cyan)}.kFixed{--kc:var(--amber)}
 .un-h{display:flex;align-items:baseline;gap:9px;font-size:16px;font-weight:var(--w-strong);margin:0;color:var(--txt)}.un-h i{font-style:normal;font-family:var(--font-mono);font-size:12px;color:var(--kc)}
 .uscroll{overflow-y:auto}
-.ureport{display:none}.bad .ureport{display:block}.bad .unotes{display:none!important}
+.upanel.news .usteps,.upanel.news .ustat{visibility:hidden}.ureport{display:none}.bad .ureport{display:block}.bad .unotes{display:none!important}
 .urow{display:flex;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}.urow:last-child{border:0}.urow svg{width:22px;height:22px;flex:none;color:var(--c,var(--muted));margin-top:1px}
 .urow small{display:block;font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}.urow b{display:block;font-size:16px;font-weight:var(--w-strong)}.urow p{margin:4px 0 0;font-size:13.5px;color:var(--muted);line-height:1.5}
 /* ==== A: dialog ==== */
@@ -114,7 +114,7 @@ const I={dl:ICON.export, box:sv('<rect x="4" y="4" width="16" height="16" rx="2.
   win:'<svg viewBox="0 0 24 24" class="csr-ic"><path fill="#4f8ff7" d="M12 2.5V12H4.2C4 10.7 4 9 4 5.7 7 5.5 9.7 4.5 12 2.5z"/><path fill="#f5c84b" d="M12 2.5c2.3 2 5 3 8 3.2 0 3.3 0 5-.2 6.3H12z"/><path fill="#f5c84b" d="M4.2 12H12v9.5C7.8 19.5 5 16.4 4.2 12z"/><path fill="#4f8ff7" d="M19.8 12H12v9.5c4.2-2 7-5.1 7.8-9.5z"/></svg>'};
 const STEPS=[['Download','dl'],['Verify','shield'],['Install','box'],['Restart','restart']], KINDS=['New in CSR','New in Kestrel','New','Improved','Fixed'], KTAB={'New in CSR':'CSR','New in Kestrel':'Kestrel'};
 const T='todo',D='done',W='now',H='wait',F='fail', AWAY_MAX=240000;
-let up=null, kind='All', notes=null, notesFor='', away=0, lost=false, fast=null, opened=false, el=null, was='';
+let up=null, news=false, kind='All', notes=null, notesFor='', away=0, lost=false, fast=null, opened=false, el=null, was='';
 const post=(p,b)=>fetch('/api/update/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(r=>{ if(r.updates) render(r.updates); return r; });
 const base=v=>v.split('-')[0], beta=v=>v.includes('-');
 const mb=n=>(n/1e6).toFixed(1);
@@ -140,6 +140,7 @@ function view(){
     files:()=>fail([D,D,F,T],{1:'SHA-256 matches',2:'CSR.exe is locked'},'CSR.exe could not be replaced.','Another program may be using it.') };
   if(lost){ X.nostart(); v.old_big=0; v.eb='No Answer'; v.l=[ICON.warning,'CSR is not running','warnc']; v.b=['Try To Reconnect',1,'reconnect']; v.sub[2]=old+' kept'; v.sub[3]='No answer'; v.name='lost';
     v.rep=[['x','What Happened','CSR did not come back.','Start CSR.exe. This page reconnects by itself.','--red'],['box','Old Version','CSR-previous.exe','In the same folder.','--amber'],['shield','Career Data','Safe','A copy is in the data folder, before-update.','--green']]; return v; }
+  if(news){ v.name='news'; v.eb='Installed'; v.big=beta(cur)?cur.slice(base(cur).length+1):cur; v.to=cur; v.from=''; v.l=['','','']; v.b=['Close',1,'close']; return v; }
   if(away||up.phase==='restart'){ v.name='restart'; v.eb='Updating'; v.s=[D,D,D,W]; v.sub[1]='SHA-256 matches'; v.sub[2]=old+' kept'; v.sub[3]='Waiting for '+big; v.l=['','CSR is restarting','']; v.bar='spin'; v.b=['This page reconnects',0,'',1];
     if(away) v.r=Math.floor((Date.now()-away)/60000)+':'+String(Math.floor((Date.now()-away)/1000)%60).padStart(2,'0'); return v; }
   if(res&&res.ok){ v.name='done'; v.tone='good'; v.eb='Updated'; v.s=[D,D,D,D]; v.sub=['Done','SHA-256 matches',old+' kept','Running']; v.l=[I.ok,'CSR is up to date','okc']; v.b=['Done',1,'done']; return v; }
@@ -186,15 +187,15 @@ function list(){
   box.scrollTop=0;
 }
 function loadNotes(v){ const key=v.from+'>'+v.to; if(key===notesFor||away) return; notesFor=key;
-  fetch('/api/update/notes').then(r=>r.json()).then(r=>{ notes=r.notes||[]; list(); }).catch(()=>{ notesFor=''; }); }
+  fetch('/api/update/notes'+(news?'?installed=1':'')).then(r=>r.json()).then(r=>{ notes=r.notes||[]; list(); }).catch(()=>{ notesFor=''; }); }
 
 function paint(){
-  if(!up) return; const v=view(); row(v); settings(v); if(!el) return;
-  const P=el.querySelector('.upanel'), q=s=>el.querySelector(s); P.classList.toggle('bad',v.tone==='bad'); P.classList.toggle('good',v.tone==='good');
+  if(!up) return; let v=view(); if(news){ news=false; const w=view(); news=true; row(w); settings(w); }else{ row(v); settings(v); } if(!el) return;
+  const P=el.querySelector('.upanel'), q=s=>el.querySelector(s); P.classList.toggle('bad',v.tone==='bad'); P.classList.toggle('good',v.tone==='good'); P.classList.toggle('news',v.name==='news');
   q('.ueb').textContent=v.eb;
   q('.uver').textContent=v.old_big?v.old:v.big; q('.uver').classList.toggle('long',(v.old_big?v.old:v.big).length>9);
-  q('.ufrom').innerHTML=v.old_big?`<b>${esc(v.big)}</b> not installed`:v.name==='none'?'':(beta(v.to)?'CSR '+esc(base(v.to))+' · from ':'From ')+`<b>${esc(v.old)}</b>`;
-  const t=up.target; q('.umeta').textContent=v.old_big?'Running now':v.name==='done'||!t?'':[day(t.date),t.size?mb(t.size)+' MB':'',t.beta&&t.count>1?t.count+' betas':''].filter(Boolean).join(' · ');
+  q('.ufrom').innerHTML=v.old_big?`<b>${esc(v.big)}</b> not installed`:v.name==='none'?'':v.name==='news'?(beta(v.to)?'CSR '+esc(base(v.to)):''):(beta(v.to)?'CSR '+esc(base(v.to))+' · from ':'From ')+`<b>${esc(v.old)}</b>`;
+  const t=up.target; q('.umeta').textContent=v.old_big?'Running now':v.name==='done'||v.name==='news'||!t?'':[day(t.date),t.size?mb(t.size)+' MB':'',t.beta&&t.count>1?t.count+' betas':''].filter(Boolean).join(' · ');
   el.querySelectorAll('.ustep').forEach((x,i)=>{ const s=v.s[i], c='ustep '+s; if(x.className!==c||!x.querySelector('.um').firstChild){ x.className=c; x.querySelector('.um').innerHTML=s===D?I.ok:s===F?I.x:s===H?I.pause:I[STEPS[i][1]]; }
     x.querySelector('small').textContent=v.sub[i]||''; });
   const L=el.querySelectorAll('.ustat .l span'), bar=q('.ubar'), sig=v.name+v.l[1];
@@ -214,7 +215,7 @@ function act(a){
   else if(a==='reconnect'){ lost=false; away=Date.now(); watch(); paint(); }
 }
 function open(){ if(!up) return; if(!el) build(); el.classList.add('on'); paint(); el.querySelector('.ubtn').focus({preventScroll:true}); }
-function close(){ if(el) el.classList.remove('on'); if(up&&up.result&&!away){ up.result=null; post('seen').catch(()=>{}); } }
+function close(){ if(el) el.classList.remove('on'); if(news){ news=false; notesFor=''; paint(); return; } if(up&&up.result&&!away){ up.result=null; post('seen').catch(()=>{}); } }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&el&&el.classList.contains('on')) close(); });
 
 // while something runs, ask often. No answer after "restart" means CSR is away.
@@ -256,13 +257,14 @@ function row(v){
 
 // ---- Settings > Updates
 const sec=document.createElement('div'); sec.id='uSet'; let chk='';
-sec.innerHTML=`<div class="uset"><div class="uset-top"><div><div class="uver"></div><small id="uChk"></small></div><div class="r"><button class="mbtn ghost" id="uNow" type="button">Check Now</button><button class="mbtn go" id="uSee" type="button">See Update</button></div></div>
+sec.innerHTML=`<div class="uset"><div class="uset-top"><div><div class="uver"></div><small id="uChk"></small></div><div class="r"><button class="mbtn ghost" id="uNews" type="button">What's New</button><button class="mbtn ghost" id="uNow" type="button">Check Now</button><button class="mbtn go" id="uSee" type="button">See Update</button></div></div>
 <div class="uopts" role="radiogroup" aria-label="New versions">${[['ask','Ask First',ICON.bell,'CSR shows new versions. You click Update.'],['auto','Automatic',ICON.refresh,'Installs after you play, with no CSR page open.'],['off','Off',ICON.no,'No checks, no downloads.']].map(o=>`<button class="uopt" type="button" role="radio" data-m="${o[0]}"><b>${o[2]}${o[1]}</b><p>${o[3]}</p></button>`).join('')}</div>
 <div class="ubeta"><div><b>Include Betas</b><p id="uBt"></p></div><button class="usw" type="button" role="switch" aria-label="Include Betas"></button></div></div>`;
 document.querySelector('#set-updates').append(sec);
 sec.querySelectorAll('.uopt').forEach(o=>o.onclick=()=>set({mode:o.dataset.m}));
 sec.querySelector('.usw').onclick=()=>set({betas:!up.betas});
 const set=b=>{ chk=''; post('settings',b).then(r=>{ if(!r.ok){ chk='Could not save'; paint(); } }).catch(()=>{}); };
+$('#uNews').onclick=()=>{ modal('dataModal',false); news=true; notesFor=''; open(); };
 $('#uSee').onclick=()=>{ modal('dataModal',false); open(); };
 $('#uNow').onclick=()=>{ chk='Checking…'; paint(); post('check').then(r=>{ chk=!r.ok?'GitHub did not answer':!up.target?(up.mode==='off'?'Checked':'Up to date'):up.target.version+' available'; paint(); }).catch(()=>{ chk='CSR did not answer'; paint(); }); };
 function settings(v){

@@ -509,6 +509,28 @@ class UpdaterTests(Base):
         self.u.seen()
         self.assertIsNone(self.make("2.0.0-beta.27").state()["result"])
 
+    def test_csr_and_kestrel_under_added(self):
+        n = U.parse_notes("### Added\n**CSR**\n- **A:** a\n\n**Kestrel**\n- **B:** b\n\n### Fixed\n- **C:** c")
+        self.assertEqual({k: len(v) for k, v in n.items()}, {"New in CSR": 1, "New in Kestrel": 1, "Fixed": 1})
+
+    def test_the_last_news_stay_reachable(self):
+        rel = [{"tag": "v" + v, "prerelease": True, "draft": False, "body": "### Fixed\n- **X:** " + v} for v in ("2.0.0-beta.38", "2.0.0-beta.39", "2.0.0-beta.41", "2.0.0-beta.42")]
+        self.make("2.0.0-beta.41")
+        self.u.releases = rel
+        self.assertEqual([n["version"] for n in self.u.news()], ["2.0.0-beta.41"])             # replaced by hand: its own notes
+        self.u._write_result(**{"from": "2.0.0-beta.38", "to": "2.0.0-beta.41", "auto": False})
+        self.make("2.0.0-beta.41")
+        self.u.releases = rel
+        self.u.seen()
+        self.assertIsNone(self.u.result)
+        for _ in range(2):
+            self.assertEqual([n["version"] for n in self.u.news()], ["2.0.0-beta.41", "2.0.0-beta.39"])
+            self.make("2.0.0-beta.41")
+            self.u.releases = rel
+        self.make("2.0.0-beta.42")              # the next one, put there by hand
+        self.u.releases = rel
+        self.assertEqual([n["version"] for n in self.u.news()], ["2.0.0-beta.42"])
+
     def test_undone_result(self):
         self.u._write_result(**{"from": "2.0.0-beta.26", "to": "2.0.0-beta.27", "error": "nostart"})
         r = self.make().state()["result"]
