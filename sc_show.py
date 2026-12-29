@@ -120,6 +120,13 @@ def _text(name):
         return "{}"
 
 
+def _part(cls):
+    """A turret or module carries its ship's name in front. It has no model of its own and is not the ship."""
+    import sc_csr_items
+    d, k = sc_csr_items.SPECS.d, str(cls or "").lower()
+    return k in d["of"] and k not in d["ships"]
+
+
 def _lamps():
     try:
         with open(os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), LAMPS), encoding="utf-8") as fh:
@@ -181,7 +188,7 @@ def answer(path, running=lambda: False, on=lambda: True):
         import sc_csr_show_gl
         return 200, sc_csr_show_gl.SHOW_GL, "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"}
     if kind == "info":
-        s = (_STORE.hand(key) or _STORE.armor(key) or _STORE.ship(key)) if _STORE else None
+        s = (_STORE.hand(key) or _STORE.armor(key) or (None if _part(key) else _STORE.ship(key))) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
     if kind == "far":
         return 200, json.dumps({"far": _STORE.far() if _STORE else None}), "application/json", {"Cache-Control": "no-store"}

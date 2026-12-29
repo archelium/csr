@@ -381,6 +381,11 @@ class Page(unittest.TestCase):
         self.assertNotIn("green", {hue(c) for c, v in g.items() if "f" in v})
         self.assertNotIn("col*col", sc_csr_show_gl.SHOW_GL)
 
+    def test_a_turret_or_module_is_not_its_ship(self):
+        """The page of the Hornet's ball turret showed the whole Hornet."""
+        for c, part in (("anvl_hornet_f7cm_mk2_ball_turret", True), ("AEGS_Retaliator_Module_Front_Cargo", True), ("ANVL_Hornet_F7CM_Mk2", False), ("AEGS_Gladius", False), ("RSI_Constellation_Phoenix_Emerald", False)):
+            self.assertIs(sc_show._part(c), part, c)
+
     def test_a_palette_leaves_the_shine_of_paint_alone(self):
         """Seen in the game: a palette tints the shine of bare metal only, painted layers keep their own. Delta Camo was pink without this"""
         self.assertIn("q&&l.mode!==1?q.s", sc_csr_show_gl.SHOW_GL)
