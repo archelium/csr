@@ -144,6 +144,16 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in CSR
+- **First Start:** One page from the game folder to the main account, with the logo in 3D.
+- **Tour:** Six steps through CSR. Also in the menu behind your name.
+
+### Improved
+- **Logo:** CSR in copper and steel, Kestrel stays blue-green.
+
+
 ## [2.0.0-beta.42] — 2026-12-29
 
 ### New in CSR
