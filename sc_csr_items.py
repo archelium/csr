@@ -18,6 +18,16 @@ OTHER = sc_specs.Specs(lambda: os.path.join(os.path.dirname(os.path.abspath(__fi
 _LOCK, _GZ = threading.Lock(), {}
 
 
+def facets(d, shown):
+    """{"facets", "facet", "about"} of sc_facets.json: the words to filter by (tools/build_facets.py). shown: the ships on the page."""
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sc_facets.json"), encoding="utf-8") as fh:
+            f = json.load(fh)
+        return {"facets": f["facets"], "facet": {c: n for c, n in f["of"].items() if c in d["of"]}, "about": {c: s for c, s in f["ships"].items() if c in shown}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {"facets": [], "facet": {}, "about": {}}
+
+
 def concepts(path=None, ships=()):
     """{"fetched", "ships"} of sc_concepts.json: announced, not in the game (tools/build_concepts.py). Without the ones in ships."""
     try:
@@ -43,7 +53,7 @@ def payload(ships, SPECS=SPECS, other=""):
     brings = d.get("brings", {})
     mods = {c for s in out.values() for m in s[2].get("mods", ()) for c in [m[1], *m[2]]}
     named = {c: d["of"][c] for c in dict.fromkeys([p[1] for s in out.values() for p in s[2]["load"]] + sorted(mods | {b[1] for c in mods for b in brings.get(c, ())})) if c in d["of"]}
-    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "eds": eds, "edOf": {e[0]: b for b, L in eds.items() for e in L}, "model": d.get("model", {}), "soon": concepts(ships=d["ships"]), "other": other}
+    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "eds": eds, "edOf": {e[0]: b for b, L in eds.items() for e in L}, "model": d.get("model", {}), **facets(d, out), "soon": concepts(ships=d["ships"]), "other": other}
 
 
 def answer(ships, etag=None, which=""):
@@ -90,6 +100,8 @@ const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms
 function itSets(list){ const S={}; for(const r of list) if(r.x.k==='armor') for(const [c,n] of [[r.c,r.n],...r.sk]){ const q=S[itSetName(n)]=S[itSetName(n)]||{}; if(!q[r.x.slot]) q[r.x.slot]=c; } return S; }
 // what a figure wears to show one piece: the piece, the rest of its set and always an undersuit
 function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const q={undersuit:'cds_undersuit_01_01_01',...sets[itSetName(name)],[slot]:cls}; return IT_WORN.map(s=>q[s]).filter(Boolean); }
+// the game's own words for a thing: {t type, d what it fires, m [smallest, largest] magnification}, of a ship {size, role, career, ground}. {} when it says nothing
+const itFacet=(D,c)=>(D.about||{})[c]||(D.facets||[])[(D.facet||{})[c]]||{};
 const itKind=x=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!itFires(x)&&x.t!=='Rocket'?'util':x.k==='weapon'?(itFires(x)?'weapon':'tool'):x.k;
 // peak damage a second, only where it is a plain product. The same rule as sc_specs.py
 function itDps(x){ const m=(x.modes||[])[0]||{}; return m.m==='beam'?itSum(m.dps)||null:!['single','auto'].includes(m.m)||(m.x||1)!==1||!itSum(x.dmg)?null:itSum(x.dmg)*m.rpm/60; }
@@ -165,7 +177,7 @@ function itStock(s,specOf){ const M=new Map(), ord=['gun','missile','rack','shie
 // ships with an open slot for something of this kind and size: [[ship class, slots]]
 function itFits(ships,x,specOf,cls){ const R=[]; if(x.k==='module'){ for(const c in ships){ const n=(ships[c][2].mods||[]).filter(m=>m[2].includes(cls)).length; if(n) R.push([c,n]); } return R; } if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
 function itSort(rows,col,up){ const v=r=>col?col[1](r.x):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
-if(typeof module!=='undefined') module.exports={itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,itEdParts,itEdMoved,itEdHit,IT_KINDS};
+if(typeof module!=='undefined') module.exports={itFacet,itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,itEdParts,itEdMoved,itEdHit,IT_KINDS};
 """
 
 ITEMS_JS = r"""

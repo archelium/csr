@@ -11,6 +11,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests"), os.path.join(ROOT, "tools")]
 import build_concepts  # noqa: E402
+import build_facets  # noqa: E402
 import sc_csr_items  # noqa: E402
 import sc_specs  # noqa: E402
 import sc_stats  # noqa: E402
@@ -82,6 +83,32 @@ class Answer(unittest.TestCase):
             got = sc_stats.spec_ships()
         self.assertEqual({k: got.get(k) for k in ("aegs_redeemer", "drak_corsair", "aegs_sabre")}, {"aegs_redeemer": ("Redeemer", "Aegis Dynamics"), "drak_corsair": ("Corsair", "Drake"), "aegs_sabre": None})
         self.assertEqual(got["aegs_sabre_firebird_collector_milt"], ("Sabre Firebird Wikelo War Special", "Aegis Dynamics"))        # in the game's files only
+
+
+class Facets(unittest.TestCase):
+    """The words to filter by."""
+    def test_words_of_the_texts(self):
+        f = build_facets.facet
+        self.assertEqual(f("gun", "", r"Item Type: Ballistic Gatling Turret\nSize: 2", ""), {"t": "Gatling", "d": "Ballistic"})
+        self.assertEqual(f("gun", "'WRATH' Cannon", "Item Type: Plasma Canon", ""), {"t": "Cannon", "d": "Plasma"})
+        self.assertEqual(f("gun", "Snapper S2 Repeater", "", ""), {"t": "Repeater"})
+        self.assertEqual([f("weapon", "", rf"Item Type: SMG\nClass: {c}", "").get("d") for c in ("Energy\xa0(Laser)", "Laser", "Ballistic", "Gadget")], ["Laser", "Laser", "Ballistic", None])
+        self.assertEqual(f("attachment", "", r"Type: Telescopic\nMagnification: 1.5x - 4x", "IronSight"), {"t": "Telescopic", "m": [1.5, 4]})
+        self.assertEqual([f("armor", "", t, "Heavy").get("t") for t in ("Item Type: Super Heavy Armor", "Item Type: Light Backpack", "Item Type: Racing Flight Suit", "")], ["Super Heavy", "Light", "Racing Flight Suit", "Heavy"])
+        self.assertEqual(f("armor", "", "", "UNDEFINED"), {})
+
+    def test_the_shipped_list(self):
+        d = sc_csr_items.SPECS.d
+        got = sc_csr_items.facets(d, d["ships"])
+        self.assertEqual(set(got["about"]), set(d["ships"]))
+        self.assertTrue(all(s["size"] and s["role"] for s in got["about"].values()))
+        w = [c for c, r in d["of"].items() if d["specs"][r[0]]["k"] == "weapon" and len(r) > 1]
+        self.assertGreater(sum("t" in got["facets"][got["facet"][c]] for c in w if c in got["facet"]), .97 * len(w))
+        self.assertLess(len({got["facets"][got["facet"][c]].get("t") for c in w if c in got["facet"]}), 25)
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_in_the_page(self):
+        self.assertEqual(node("[itFacet(D,'behr_rifle_ballistic_01'),itFacet(D,'aegs_gladius'),itFacet(D,'nothing'),itFacet({},'x')]"), [{"t": "Assault Rifle", "d": "Ballistic"}, {"size": 2, "role": "Light Fighter", "career": "Combat"}, {}, {}])
 
 
 class Concepts(unittest.TestCase):
