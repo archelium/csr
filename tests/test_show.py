@@ -308,8 +308,8 @@ class Page(unittest.TestCase):
         """Right button, middle button, Shift or Move shift the model, the left one turns it. It can't leave the view, and its home has no shift."""
         got = node("return [[{button:0},0],[{button:2},0],[{button:1},0],[{button:0,shiftKey:true},0],[{button:0},true]].map(([e,p])=>shDrag(e,p))")
         self.assertEqual(got, ["turn", "pan", "pan", "pan", "pan"])
-        got = node("const V=Object.create(Show3D.prototype); Object.assign(V,{dg:20,v:{zoom:1},wake(){},cv:{clientHeight:500},cam:{ty:10}}); V.pan(50,-25); const a={...V.v}; V.pan(1e5,1e5); return [a.px,a.py,V.v.px,V.v.py,shZoom(8,2),shZoom(1,.1)]")
-        self.assertEqual(got, [-2, -1, -12, 12, 9, .6])
+        got = node("const V=Object.create(Show3D.prototype); Object.assign(V,{dg:20,v:{zoom:1},wake(){},cv:{clientHeight:500},base:10,cam:{ty:10}}); V.pan(50,-25); const a={...V.v}; V.pan(1e5,1e5); return [a.px,a.py,V.v.px,V.v.py,shZoom(8,2),shZoom(1,.1)]")
+        self.assertEqual(got, [-2, -1, -14, 14, 9, .6])
         self.assertIn("cx=(s.a[0]+s.b[0])/2", sc_csr_show_gl.SHOW_GL)
         self.assertRegex(sc_csr_show_gl.SHOW_GL, r"\+\(v\.px\|\|0\).{0,40}\+\(v\.py\|\|0\)")
 

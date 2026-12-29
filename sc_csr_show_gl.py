@@ -280,7 +280,7 @@ void main(){int i=gl_VertexID;vec2 u=vec2(i==1||i==2||i==4?1.:-1.,i==2||i==4||i=
 /* studio, hangar or space */
 scene(k){const s=SCENES[k]||SCENES.studio;if(s===this.sc)return;this.sc=s;if(this.sp){for(const t of[this.raw,this.sp,this.ir])this.g.deleteTexture(t);this.g.deleteFramebuffer(this.fbE);this.sp=null}this.wake()}
 // moves the model across the view by pixels, it can't leave the picture
-pan(x,y){const c=this.cam,h=this.cv.clientHeight;if(!c||!h)return;const k=2*c.ty/h,m=this.dg*.6,q=n=>Math.max(-m,Math.min(m,n));this.v.px=q((this.v.px||0)-x*k);this.v.py=q((this.v.py||0)+y*k);this.still=0;this.wake()}
+pan(x,y){const c=this.cam,h=this.cv.clientHeight;if(!c||!h)return;const k=2*c.ty/h,m=(this.base||c.ty)*1.4,q=n=>Math.max(-m,Math.min(m,n));this.v.px=q((this.v.px||0)-x*k);this.v.py=q((this.v.py||0)+y*k);this.still=0;this.wake()}
 turn(x,y){this.v.yaw-=x;this.v.pitch=Math.max(-1.45,Math.min(1.45,this.v.pitch+y));this.still=0}
 cube(n,mips){const g=this.g,t=g.createTexture();g.bindTexture(g.TEXTURE_CUBE_MAP,t);g.texStorage2D(g.TEXTURE_CUBE_MAP,mips,g.RGBA16F,n,n);g.texParameteri(g.TEXTURE_CUBE_MAP,g.TEXTURE_MIN_FILTER,mips>1?g.LINEAR_MIPMAP_LINEAR:g.LINEAR);return t}
 envmap(){if(this.sp)return;const g=this.g,fb=this.fbE=g.createFramebuffer();g.disable(g.DEPTH_TEST);g.disable(g.BLEND);g.disable(g.CULL_FACE);this.raw=this.cube(256,9);this.sp=this.cube(256,7);this.ir=this.cube(16,1);g.bindVertexArray(this.vao0);g.bindFramebuffer(g.FRAMEBUFFER,fb);
