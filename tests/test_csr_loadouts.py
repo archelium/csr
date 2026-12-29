@@ -256,7 +256,38 @@ class Hangar(unittest.TestCase):
     """What stands around the ship, the table to choose from, the value cards."""
 
     def test_every_slot_has_one_tag(self):
-        self.assertEqual(node("""const bad=[]; let most=0; for(const c in D.ships){ const S=loSlots(D,ship(c)), T=loTags(S), A=T.flatMap(t=>[...t.S,...t.m]).map(s=>s.id); if(A.length!==S.length||new Set(A).size!==new Set(S.map(s=>s.id)).size) bad.push(c); const [l,r]=loSides(T); if(l.length+r.length!==T.length) bad.push(c); most=Math.max(most,T.length); } return [bad,most<60];"""), [[], True])
+        self.assertEqual(node("""const bad=[]; let most=0; for(const c in D.ships){ const S=loSlots(D,ship(c)), T=loBoxes(S), A=T.flatMap(t=>[...t.S,...t.m]).map(s=>s.id); if(A.length!==S.length||new Set(A).size!==new Set(S.map(s=>s.id)).size) bad.push(c); const G=loMounts(S); for(const f of [true,false]) if(loColumns(G,f).flat().length!==G.length) bad.push(c); most=Math.max(most,T.length); } return [bad,most<60];"""), [[], True])
+
+    def test_every_place_has_a_name(self):
+        """On every ship: a name for every mount, one of its own, and no two places alike on it. Nothing of the game's slot names shows through."""
+        got = node("""const O=[]; for(const c in D.ships){ const G=loMounts(loSlots(D,ship(c))); O.push([c,G.map(g=>[g.n,g.L.map(l=>l.at)])]); } return O;""")
+        self.assertGreater(len(got), 250)
+        for ship, mounts in got:
+            names = [n for n, _at in mounts]
+            self.assertEqual(len(set(names)), len(names), ship)
+            for n, at in mounts:
+                self.assertRegex(n, r"^[A-Z][a-z]+( ([A-Z][a-z]+|\d+))*$", ship)
+                self.assertNotRegex(n, r"(?i)hardpoint|class|weapon|pdc|attach|itemport|mount|\bgun\b", ship)
+                if len(at) > 1:
+                    self.assertEqual(len(set(at)), len(at), (ship, n, at))
+                    for a in at:
+                        self.assertRegex(a, r"^([A-Z][a-z]*|\d+)( ([A-Z][a-z]*|\d+))*$", (ship, n))
+                        self.assertNotRegex(a, r"(?i)hardpoint|class|weapon|turret|attach|itemport", (ship, n))
+
+    def test_the_mounts_of_the_asgard(self):
+        a = node("return loMounts(loSlots(D,ship('anvl_asgard'))).map(g=>[g.n,g.fix,g.L.map(l=>l.at)])")
+        self.assertEqual({n: at for n, _f, at in a}, {"Pilot Turret": ["Left", "Right"], "Top Missiles": [""], "Bottom Turret": ["Left", "Right"],
+                                                      "Door Guns": ["Left", "Right"], "Top Guns": ["Left 1", "Left 2", "Right 1", "Right 2"]})
+        self.assertEqual([n for n, f, _at in a if f], ["Door Guns"])
+
+    def test_left_and_a_second_left(self):
+        a = node("return loMounts(loSlots(D,ship('orig_890jump'))).find(g=>g.n==='Missiles').L.map(l=>l.at)")
+        self.assertEqual(a, ["Left", "Left 2", "Right", "Right 2"])
+
+    def test_remote_and_manned_are_told_apart(self):
+        names = node("return [...new Set(Object.keys(D.ships).flatMap(c=>loMounts(loSlots(D,ship(c))).map(g=>g.n)))]")
+        self.assertIn("Manned Rear Turret", names)
+        self.assertIn("Remote Rear Turret", names)
 
     def test_missiles_stand_with_their_rack(self):
         self.assertEqual(node(f"""const t=loTags(loSlots(D,ship('aegs_gladius'))).find(q=>q.s.id==='{RACK}'); return [t.S.length,t.m.map(s=>s.kind)];"""), [1, ["missile"]])
@@ -367,6 +398,26 @@ class Markup(unittest.TestCase):
         a = page(self.SHIP + "const c=loChoices(IT.d,loSlots(IT.d,LO.cur).find(s=>s.id===G)).find(r=>r.c!==loSlots(IT.d,LO.cur).find(s=>s.id===G).stock).c; HG.pick=G; HG.who=''; hgPut(c); const one=at(G); loOut(G,false); return [c,one,LO.cur.items,LO.hist.length];")
         self.assertEqual(a[0], a[1])
         self.assertEqual(a[2:], [{}, 2])
+
+    ASGARD = "HG.paints.anvl_asgard={}; LO.cur={id:'a',name:'A',kind:'ship',of:'anvl_asgard',game:'5.0',look:{},items:{}}; LO.list=[LO.cur]; LO.view='one'; const P=k=>`hardpoint_weapon_top_${k}/hardpoint_class_2`, S=()=>loSlots(IT.d,LO.cur), GUNS=loChoices(IT.d,S().find(s=>s.id===P('left_1'))).map(r=>r.c), put=(k,i,w)=>{ HG.pick=P(k); HG.who=w||''; hgPut(GUNS[i]); }; "
+
+    def test_three_guns_on_three_places(self):
+        a = page(self.ASGARD + "const other=GUNS.findIndex(c=>c!==S().find(s=>s.id===P('left_1')).stock); put('left_1',other); put('right_1',other+1<GUNS.length&&GUNS[other+1]!==S()[0].stock?other+1:other+2); const I=Object.keys(LO.cur.items); HG.who='tag'; loPage(); return [I,html()];")
+        self.assertEqual(sorted(a[0]), ["hardpoint_weapon_top_left_1/hardpoint_class_2", "hardpoint_weapon_top_right_1/hardpoint_class_2"])
+        self.assertIn("4 Slots, 3 Different Guns", a[1])
+        self.assertIn("Top Guns 4", a[1])
+        self.assertIn("All 6", a[1])
+        self.assertRegex(a[1], r"Door Guns</b> 2x [^<]*</span>Built In")
+
+    def test_all_of_a_mount_and_one_back(self):
+        a = page(self.ASGARD + "const i=GUNS.findIndex(c=>c!==S().find(s=>s.id===P('left_1')).stock); put('left_1',i,'tag'); const all=Object.keys(LO.cur.items).length; loOut(P('left_2'),false); const one=Object.keys(LO.cur.items).length; loOut(P('left_1'),true); return [all,one,LO.cur.items[P('left_1')].c,Object.keys(LO.cur.items).length,LO.say.text];")
+        self.assertEqual(a[:4], [4, 3, "", 3])
+        self.assertTrue(a[4].endswith(" Removed") and not a[4].startswith(("2x", "4x")))
+
+    def test_many_places_are_one_line_a_mount(self):
+        a = page("HG.paints.aegs_idris_p={}; LO.cur={id:'a',name:'I',kind:'ship',of:'aegs_idris_p',game:'5.0',look:{},items:{}}; LO.view='one'; loPage(); const shut=html(); HG.open=loMounts(loSlots(IT.d,LO.cur)).find(g=>g.n==='Front Turret').key; loPage(); return [shut,html()];")
+        self.assertEqual(a[0].count("data-at=") - a[0].count("data-loopen="), 2)        # the railgun and the point defense stand alone
+        self.assertEqual(a[1].count('class="gl '), a[0].count('class="gl ') + 2)
 
     def test_what_must_stay_has_no_x(self):
         h = page(self.SHIP + "loPage(); return [html()];")[0]
