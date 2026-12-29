@@ -901,7 +901,14 @@ def lan_ip():
     return ip if ip and ip != "0.0.0.0" else "127.0.0.1"
 
 
-class _PhoneServer(http.server.ThreadingHTTPServer):
+class _Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        """A page that was closed before its answer came is no error, everything else goes to csr.log."""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
+class _PhoneServer(_Server):
     # Windows lets SO_REUSEADDR bind a port another server already holds. Take it
     # exclusively so a busy port falls through to the next one.
     allow_reuse_address = False
@@ -1211,6 +1218,17 @@ def _slate_action(body):
     return {"ok": r.get("status") == "OK", **r}
 
 
+def support_people(log, squad):
+    """(names, codes) of the people around you now: party, invites, who shot whom, squad. They can stand in an error's text."""
+    log, squad = log or {}, squad or {}
+    party = log.get("party") or {}
+    names = [log.get("me"), party.get("leader"), *(party.get("members") or [])]
+    names += [a.get("who") for a in log.get("asks") or []] + [k.get("killer") for k in log.get("kills") or []]
+    names += [m.get("name") for m in squad.get("members") or []]
+    code = squad.get("code")
+    return [n for n in names if isinstance(n, str)], [code, code.replace("-", "")] if isinstance(code, str) else []
+
+
 def support_info(state, recorder):
     """What CSR knows for the support file. sc_support takes only the parts it names out of this and cleans them."""
     dirs = dict(_CHANNEL_DIRS)
@@ -1224,6 +1242,12 @@ def support_info(state, recorder):
         pass
     secrets = [tlm.get("phone_key"), tlm.get("relay"), str(tlm.get("relay") or "").partition("#")[2]]
     secrets += [sc_telemetry.read_passphrase(d) for d in dirs.values()]
+    try:
+        people, codes = support_people(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]), _SQUAD.state() if _SQUAD else None)
+        names.update(people)
+        secrets += codes
+    except Exception as e:
+        cwarn(f"support file, party: {e!r}")
     game = _sc_process_running()
     return {"version": CSR_VERSION, "folder": app_dir(), "channels": dirs, "scan": state.get("generated"), "error": state.get("error"),
             "config": {**cfg, "tlm": tlm, "updates": cfg.get("updates")},
@@ -11866,11 +11890,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/support/error":
                 self._send(200, json.dumps({"ok": sc_support.note_error(_read_action_body(self))}))
             elif p == "/api/support/preview":      # the parts of the support file, shown before anything is saved
+                page = _read_action_body(self)
                 try:
-                    self._send(200, json.dumps(sc_support.preview(support_info(state, recorder.status()), _read_action_body(self))))
+                    code, out = 200, json.dumps(sc_support.preview(support_info(state, recorder.status()), page))
                 except Exception as e:
                     cwarn(f"support file: {e!r}")
-                    self._send(500, "{}")
+                    code, out = 500, "{}"
+                self._send(code, out)
             elif p == "/api/support/save":
                 try:
                     data = sc_support.save(json.loads(self._body() or "{}"))
@@ -11890,7 +11916,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     srv = None
     for p in range(port, port + 12):
         try:
-            srv = http.server.ThreadingHTTPServer(("127.0.0.1", p), H)
+            srv = _Server(("127.0.0.1", p), H)
             port = p
             break
         except OSError:

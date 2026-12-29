@@ -178,6 +178,30 @@ process.stdout.write(JSON.stringify([got.length,got.slice(0,3),window.SLATE_ERRO
         self.assertEqual((first[1][1]["m"], first[2][1]["m"]), ("main x", "TypeError: late"))
         self.assertEqual(len(kept), 1)
 
+    def test_party_and_squad_are_taken_out(self):
+        import sc_stats
+        log = {"me": "StarPilot77", "party": {"members": ["WingMate_9"], "leader": "BossLady"}, "asks": [{"who": "Inviter-X"}, {"who": None}],
+               "kills": [{"killer": "PirateJoe"}, {}]}
+        names, codes = sc_stats.support_people(log, {"code": CODE, "members": [{"name": "SquadGuy"}, {"name": None}]})
+        S._ERRORS.clear()
+        S.note_error({"page": "kestrel", "m": "TypeError: SquadGuy, WingMate_9, BossLady, Inviter-X, PirateJoe, StarPilot77 in 7k3qf9zt2m", "f": "main.js", "l": 1})
+        with tempfile.TemporaryDirectory() as d:
+            x = "\n".join(p["x"] for p in S.report({"version": "1", "folder": d, "names": names, "secrets": codes})).lower()
+        for g in ("squadguy", "wingmate", "bosslady", "inviter", "piratejoe", "starpilot", "7k3qf"):
+            self.assertNotIn(g, x)
+        self.assertIn("typeerror", x)
+        self.assertEqual(sc_stats.support_people(None, None), ([], []))
+
+    def test_a_closed_page_is_no_error_in_the_log(self):
+        import sc_stats
+        for e, told in ((ConnectionResetError(), 0), (BrokenPipeError(), 0), (ValueError(), 1)):
+            with mock.patch.object(sc_stats.http.server.ThreadingHTTPServer, "handle_error") as up:
+                try:
+                    raise e
+                except Exception:
+                    sc_stats._Server.handle_error(object.__new__(sc_stats._Server), None, None)
+            self.assertEqual(up.call_count, told, e)
+
     def test_keys_are_noted_with_the_answer(self):
         import sc_stats
         S._KEYS.clear()
