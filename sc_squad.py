@@ -291,7 +291,7 @@ class Squad:
                 self.conn = (http.client.HTTPSConnection(host, port, timeout=5, context=self.ctx)
                              if tls else http.client.HTTPConnection(host, port, timeout=5))
             try:
-                self.conn.request("POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+                self.conn.request("POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "CSR-Squad"})
                 r = self.conn.getresponse()
                 raw = r.read(ANSWER_MAX + 1)
                 if r.status != 200 or len(raw) > ANSWER_MAX or r.will_close:
@@ -320,7 +320,8 @@ class Squad:
                 self.take(json.loads(raw)["m"], self.now())
                 self.error = None
             else:
-                self.error = ERRORS.get(status, "Relay doesn't work.")
+                # a proxy in front answers for itself too. The relay's own refusal is an empty object
+                self.error = "Blocked on the way to the relay." if status == 403 and raw != b"{}" else ERRORS.get(status, "Relay doesn't work.")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):
             self.error = "No connection to the relay."
         self.trip = self.now() - t

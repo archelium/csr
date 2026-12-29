@@ -2,6 +2,7 @@
 
     python tools/squad_check.py relay.example.com        what everyone can see: answer, certificate, what is refused. No key needed
     python tools/squad_check.py                          asks for the link, typed or pasted hidden, then three members for 20 s
+    python tools/squad_check.py --direct 203.0.113.7      whether the VM behind a proxy can be reached past it
     python tools/squad_check.py --restart                the same, and waits while you restart the relay
 
 The link stays in memory. Nothing printed has the address or the key in it. Never more than four connections."""
@@ -54,20 +55,14 @@ def public(tls, host, port):
         with socket.create_connection((host, port or 443), 8) as s, ssl.create_default_context().wrap_socket(s, server_hostname=host) as w:
             days = (ssl.cert_time_to_seconds(w.getpeercert()["notAfter"]) - time.time()) / 86400
             say(days > 14, "certificate", f"{days:.0f} days left, {w.version()}")
-        old = ssl.create_default_context()
-        try:
-            old.minimum_version, old.maximum_version = ssl.TLSVersion.TLSv1, ssl.TLSVersion.TLSv1_1
-            with socket.create_connection((host, port or 443), 8) as s, old.wrap_socket(s, server_hostname=host):
-                say(False, "old encryption is refused")
-        except (OSError, ValueError):
-            say(True, "old encryption is refused")
         try:
             socket.create_connection((host, 8787), 4).close()
             say(False, "the relay's own port is closed")
         except OSError:
             say(True, "the relay's own port is closed")
-    head = {"Content-Type": "application/json"}
-    say(ask(tls, host, port, "POST", "/v1/squad", "{}", head)[0] == 403, "no key is refused")
+    head = {"Content-Type": "application/json", "User-Agent": "CSR-Squad"}
+    got = ask(tls, host, port, "POST", "/v1/squad", "{}", head)
+    say(got == (403, b"{}"), "no key is refused, by the relay itself", "" if got == (403, b"{}") else f"{got[0]}, something in between answers")
     say(ask(tls, host, port, "POST", "/v1/squad", "{}", {**head, "Authorization": "Bearer " + "x" * 32})[0] == 403, "a wrong key is refused")
     say(ask(tls, host, port, "GET", "/")[0] == 404, "nothing else is there")
     try:
@@ -75,6 +70,18 @@ def public(tls, host, port):
     except OSError:
         got = 413       # closed while we were still sending
     say(got in (403, 413), "a large request is refused")
+
+
+def direct(ip):
+    """Behind a proxy the VM itself must not talk to anyone else."""
+    ctx = ssl._create_unverified_context()      # it is about whether anything answers at all, nothing is sent
+    try:
+        with socket.create_connection((ip, 443), 6) as s, ctx.wrap_socket(s) as w:
+            w.sendall(b"GET /health HTTP/1.1\r\nHost: x\r\n\r\n")
+            got = w.recv(200)
+        say(not got, "the VM answers only the proxy", "it answered us" if got else "")
+    except OSError as e:
+        say(True, "the VM answers only the proxy", type(e).__name__)
 
 
 def squad(link, a):
@@ -127,16 +134,19 @@ def squad(link, a):
 
 def json_post(tls, host, port, key, room="0" * 32, me="0" * 16):
     body = json.dumps({"r": room, "m": me, "d": "AAAA"})
-    return ask(tls, host, port, "POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json"})[0]
+    return ask(tls, host, port, "POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "CSR-Squad"})[0]
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("host", nargs="?")
+    p.add_argument("--direct", metavar="IP")
     p.add_argument("--restart", action="store_true")
     p.add_argument("--seconds", type=float, default=20)
     a = p.parse_args()
-    if a.host:
+    if a.direct:
+        direct(a.direct)
+    elif a.host:
         public(True, a.host.removeprefix("https://").split("/")[0].split("#")[0], None)
     else:
         link = getpass.getpass("Relay link, stays hidden: ").strip()

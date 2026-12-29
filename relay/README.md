@@ -114,6 +114,33 @@ requests with their IP address to the system log.
 
 **6. The firewall.** Open 443 TCP in your provider's firewall and close the rest.
 
+## Behind Cloudflare
+
+Cloudflare's proxy hides the VM's address and takes attacks. It decrypts the connection, so it sees the relay key and the players' addresses.
+Names and positions stay sealed.
+
+**On the VM:**
+
+```bash
+sudo bash install.sh --cloudflare relay.example.com
+```
+
+The script shows a certificate request. Cloudflare signs it under SSL/TLS > Origin Server > Create Certificate > Use my private key and CSR.
+Paste the certificate back. The web server then answers only Cloudflare and gives the relay the address in `CF-Connecting-IP`.
+
+**In Cloudflare:**
+
+| Where | Set |
+|---|---|
+| DNS | A record to the VM, **Proxied** |
+| Rules > Configuration Rules, for this hostname | SSL: **Full (strict)**. Browser Integrity Check: **Off** |
+| Bot Fight Mode | **Off**. It can't be turned off for one hostname, and it can block CSR |
+| Managed Transforms | "Remove visitor IP headers" stays off |
+
+**In the VM's firewall:** 443 TCP only from [Cloudflare's addresses](https://www.cloudflare.com/ips-v4).
+
+Check from another network that the VM answers nobody else: `python tools/squad_check.py --direct <the VM's address>`.
+
 ## Behind a Load Balancer
 
 Skip this when the VM has a public address of its own. The relay counts members and requests per address. Behind a load balancer it sees one
