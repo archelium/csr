@@ -179,6 +179,15 @@ class Concepts(unittest.TestCase):
         self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
 
     @unittest.skipUnless(NODE, "needs node")
+    def test_a_suit_with_fixed_tools(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; return [go('argo_atls_geo'),go('aegs_gladius')]")
+        self.assertIn("Lawson Mining Laser", got[0])
+        self.assertIn("Running", got[0])
+        self.assertNotIn("Build Loadout", got[0])               # nothing on it can be changed
+        self.assertIn("Build Loadout", got[1])
+
+    @unittest.skipUnless(NODE, "needs node")
     def test_every_piece_is_found_by_its_name(self):
         lost = node("(()=>{ const L=D.rows.map(([c,n,m,cl,g,i,sk])=>({c,n,m:D.makers[m]||'',cl,sk})); return L.flatMap(r=>[[r.c,r.n],...r.sk].filter(([c,n])=>{ const q=n.trim().toLowerCase().split(/\\s+/), F=itFound(r,q); return !F.some(f=>f===r?q.every(w=>(r.n+' '+r.m+' '+r.cl).toLowerCase().includes(w)):f.c===c); })); })()")
         self.assertEqual(lost, [])
