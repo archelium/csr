@@ -107,6 +107,8 @@ class Library:
                     tex.add(num(show, n))
                 elif name == "hand":
                     kind = "guns" if pack == "parts" else "fps"
+                elif name == "act":
+                    kind = "fps"
                 else:
                     kind = MODELS.get(name, "pictures")
                 home.setdefault(num(show, n), kind)

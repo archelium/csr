@@ -327,6 +327,60 @@ class SquadTests(unittest.TestCase):
         self.assertEqual(b.state()["members"], [])
 
 
+class RetryTests(unittest.TestCase):
+    """The tries after a lost connection, on a made-up clock: soon at first, each member at its own moment, never more than usual"""
+
+    def tries(self, lost, status=None):
+        """The times of all tries in `lost` seconds without an answer, or with this one"""
+        clock, at = [0.0], []
+        s = sq.Squad("http://127.0.0.1:9#" + KEY, "7K3QF9XW2M", lambda: {}, now=lambda: clock[0], ctx=object())
+
+        class Wake:
+            is_set = staticmethod(lambda: False)
+
+            @staticmethod
+            def wait(sec):
+                clock[0] += sec
+
+        def post(sealed):
+            at.append(clock[0])
+            if clock[0] >= lost:
+                s.stop.set()
+                return 200, b'{"m":{}}'
+            if status:
+                return status, b"{}"
+            raise OSError("lost")
+        s.wake, s._post, s._bye = Wake, post, lambda: None
+        s._run()
+        return at
+
+    def test_a_short_loss_is_over_soon(self):
+        for lost in (3, 10, 60):
+            for _ in range(5):
+                self.assertLess(self.tries(lost)[-1] - lost, sq.RETRY_SOON[1])
+
+    def test_never_more_often_than_a_connected_member(self):
+        at = self.tries(110)
+        self.assertGreaterEqual(min(b - a for a, b in zip(at, at[1:])), sq.SEND_S)
+        self.assertLess(len(at), 110 / 1.4)
+
+    def test_sixteen_do_not_come_back_together(self):
+        back = [self.tries(10)[-1] for _ in range(16)]
+        self.assertGreater(max(back) - min(back), .5)
+
+    def test_a_long_loss_costs_less_and_less(self):
+        at = [t for t in self.tries(900) if t > 200]
+        self.assertGreater(min(b - a for a, b in zip(at, at[1:])), 10)
+
+    def test_a_relay_that_refuses_is_left_alone(self):
+        for status in (403, 409, 429, 503):
+            at = self.tries(120, status)
+            self.assertLess(len(at), 15, status)
+
+    def test_a_proxy_whose_relay_is_away_is_tried_soon(self):
+        self.assertLess(self.tries(10, 502)[-1] - 10, sq.RETRY_SOON[1])
+
+
 class BlockedTests(unittest.TestCase):
     def test_a_refusal_of_the_relay_is_told_from_one_on_the_way(self):
         q = sq.Squad("http://127.0.0.1:9#" + "k" * 24, sq.new_code(), dict)

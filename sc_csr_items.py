@@ -52,7 +52,7 @@ def payload(ships, SPECS=SPECS, other=""):
     eds = {b: L for b, L in eds.items() if len(L) > 1}
     brings = d.get("brings", {})
     mods = {c for s in out.values() for m in s[2].get("mods", ()) for c in [m[1], *m[2]]}
-    named = {c: d["of"][c] for c in dict.fromkeys([p[1] for s in out.values() for p in s[2]["load"]] + sorted(mods | {b[1] for c in mods for b in brings.get(c, ())})) if c in d["of"]}
+    named = {c: d["of"][c] for c in dict.fromkeys([p[1] for s in out.values() for p in s[2]["load"]] + [c for s in out.values() for p in s[2]["load"] if len(p) > 6 for c in p[6]] + sorted(mods | {b[1] for c in mods for b in brings.get(c, ())})) if c in d["of"]}
     return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "eds": eds, "edOf": {e[0]: b for b, L in eds.items() for e in L}, "model": d.get("model", {}), **facets(d, out), "soon": concepts(ships=d["ships"]), "other": other}
 
 
@@ -93,7 +93,7 @@ ITEMS_MODEL_JS = r"""
 const IT_DMG={p:'Physical',e:'Energy',d:'Distortion',t:'Thermal',b:'Biochemical',s:'Stun'}, itSum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
 // the kinds of the list: [key, title, group]
 const IT_KINDS=[['ship','Ships','Vehicles'],['soon','Unreleased Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['util','Mining & Utility','Vehicles'],['missile','Missiles & Bombs','Vehicles'],['rack','Missile Racks','Vehicles'],['shield','Shields','Components'],['power','Power Plants','Components'],['cooler','Coolers','Components'],['quantum','Quantum Drives','Components'],['radar','Radars','Components'],['life','Life Support','Components'],['module','Ship Modules','Components'],
-  ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
+  ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['armor','All Armor','Armor'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
 const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
 // the armor of one set: pieces with the same name apart from the word for the piece. {name: {slot: class}}
 const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms|Legs|Pants|Helmet|Backpack|Undersuit|Suit|Flight|Racing|Exploration|Base)\b/g,' ').replace(/\s+/g,' ').trim(), IT_WORN=['undersuit','legs','arms','core','helmet','backpack'];
@@ -121,7 +121,7 @@ const IT_COLS={
   module:[['Cargo, SCU',x=>x.scu],['Medical Beds',x=>(x.beds||[])[0]],['Mass, kg',x=>x.kg],['Health, HP',x=>x.hp]],util:[['Health, HP',x=>x.hp],['Mass, kg',x=>x.kg]],rack:[['Health, HP',x=>x.hp]],tool:[['Weight, kg',x=>x.kg]],
   suit:[['Damage Reduction, %',x=>(x.cut||{}).p],['Coldest, \u00b0C',x=>(x.temp||[])[0]],['Hottest, \u00b0C',x=>(x.temp||[])[1]],['Radiation, REM',x=>x.rad],['Weight, kg',x=>x.kg]]};
 const itCols=k=>IT_COLS[k]||IT_COLS.suit;
-const IT_LOW=new Set(['Back After Break, s','EM','IR','Lock Time, s','Cooldown, s','Mass, t','Mass, kg','Weight, kg','Coldest, \u00b0C','Sound, x','Recoil, x']), itLow=(k,t)=>IT_LOW.has(t)||t==='Power, Segments'&&k!=='power';     // here less is better, sorted that way first
+const IT_LOW=new Set(['Back After Break, s','EM','IR','Lock Time, s','Cooldown, s','Mass, t','Mass, kg','Weight, kg','Price, aUEC','Coldest, \u00b0C','Sound, x','Recoil, x']), itLow=(k,t)=>IT_LOW.has(t)||t==='Power, Segments'&&k!=='power';     // here less is better, sorted that way first
 // the sections of an item's page: [[title, [[label, value, unit]]]]
 function itFacts(x){
   const m=(x.modes||[])[0]||{}, A=[], add=(t,L)=>{ L=L.filter(r=>r[1]!==''&&r[1]!=null); if(L.length) A.push([t,L]); }, mix=o=>Object.entries(o||{}).map(([k,v])=>[IT_DMG[k],itNum(v)]), dps=itDps(x);
@@ -164,7 +164,7 @@ function itSoonFacts(x){ const d=x.dim||[], c=x.crew||[]; return [['Status',x.st
 function itShipFacts(s,specOf){
   const L=s.load.map(p=>specOf(p[1])).filter(Boolean), sum=k=>L.reduce((a,x)=>a+(x[k]||0),0), A=[], add=(t,R)=>{ R=R.filter(r=>r[1]!==''&&r[1]!=null); if(R.length) A.push([t,R]); }, G=L.filter(x=>x.k==='gun'&&itFires(x)), open=G.filter(x=>itDps(x)==null).length, dps=G.reduce((a,x)=>a+(itDps(x)||0),0);
   const bub=L.filter(x=>x.k==='shield');
-  add('Flight',[['SCM Speed',s.scm&&itN(s.scm),'m/s'],['Boost',s.boost&&itN(s.boost),'m/s'],['Top Speed',s.max&&itN(s.max),'m/s'],['Pitch',s.turn&&itNum(s.turn[0]),'\u00b0/s'],['Yaw',s.turn&&itNum(s.turn[1]),'\u00b0/s'],['Roll',s.turn&&itNum(s.turn[2]),'\u00b0/s'],['Mass',s.kg&&itN(s.kg/1000,1),'t']]);
+  add('Flight',[['SCM Speed',s.scm&&itN(s.scm),'m/s'],['Boost',s.boost&&itN(s.boost),'m/s'],['Top Speed',s.max&&itN(s.max),'m/s'],['Pitch',s.turn&&itNum(s.turn[0]),'\u00b0/s'],['Yaw',s.turn&&itNum(s.turn[1]),'\u00b0/s'],['Roll',s.turn&&itNum(s.turn[2]),'\u00b0/s'],['Mass',s.kg&&itN(s.kg/1000,1),'t']]); if(s.walk) add('On Foot',[['Walking',itNum(s.walk[0]),'m/s'],['Running',itNum(s.walk[1]),'m/s']]);
   add('Defense',[['Shield',bub.length?itN(sum('shield')):'','HP'],['Armor',s.armor&&itN(s.armor),'HP'],['Hull, '+itPart((s.hull||[])[0]),s.hull&&itN(s.hull[1]),'HP']]);
   add('Firepower, All Guns',[['Peak Damage per Second',dps?itN(dps):''],['Guns Not Counted',open||'']]);
   add('Power',[['Power Made',itN(sum('make')||null),'segments'],['Parts at Full Use',itN(sum('use')||null),'segments'],['Coolant Made',itN(sum('cool')||null),'/s']]);
@@ -173,16 +173,16 @@ function itShipFacts(s,specOf){
 }
 const itPart=n=>String(n||'').replace(/^hardpoint_/i,'').replace(/_/g,' ').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/\b[a-z]/g,c=>c.toUpperCase());
 // the stock parts of a ship, the same ones of a kind together: [[class, count, spec]]
-function itStock(s,specOf){ const M=new Map(), ord=['gun','missile','rack','shield','power','cooler','quantum','radar','life']; for(const p of s.load){ const x=specOf(p[1]); if(x&&ord.includes(x.k)){ const e=M.get(p[1])||[p[1],0,x]; e[1]++; M.set(p[1],e); } } return [...M.values()].sort((a,b)=>ord.indexOf(a[2].k)-ord.indexOf(b[2].k)||b[2].s-a[2].s); }
+function itStock(s,specOf){ const M=new Map(), ord=['gun','utility','missile','rack','shield','power','cooler','quantum','radar','life']; for(const p of s.load){ const x=specOf(p[1]); if(x&&ord.includes(x.k)){ const e=M.get(p[1])||[p[1],0,x]; e[1]++; M.set(p[1],e); } } return [...M.values()].sort((a,b)=>ord.indexOf(a[2].k)-ord.indexOf(b[2].k)||b[2].s-a[2].s); }
 // ships with an open slot for something of this kind and size: [[ship class, slots]]
 function itFits(ships,x,specOf,cls){ const R=[]; if(x.k==='module'){ for(const c in ships){ const n=(ships[c][2].mods||[]).filter(m=>m[2].includes(cls)).length; if(n) R.push([c,n]); } return R; } if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
-function itSort(rows,col,up){ const v=r=>col?col[1](r.x):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
+function itSort(rows,col,up){ const v=r=>col?col[1](r.x,r):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
 if(typeof module!=='undefined') module.exports={itFacet,itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,itEdParts,itEdMoved,itEdHit,IT_KINDS};
 """
 
 ITEMS_JS = r"""
 // ==== catalog ====
-const IT={d:null,err:'',wait:null,kind:'ship',q:'',size:'',sort:null,up:false,sel:null,back:null};
+const IT={d:null,err:'',wait:null,kind:'ship',q:'',sort:null,up:false,sel:null,back:null};
 const itRead=d=>{ const by=d.by={}, of=d.of; d.list=[];
     for(const [c,n,m,cl,g,i,sk] of d.rows){ const r={c,n,m:(d.makers[m]||'').replace(/^Unknown$/i,''),cl,g,x:d.specs[i],sk,k:itKind(d.specs[i])}; d.list.push(r); by[c]=r; sk.forEach(s=>{ by[s[0]]=r; }); if(r.x.own) d.list.pop(); }
     for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};
@@ -199,28 +199,31 @@ const itSlot=r=>`<span class="s-slot">${itPic(r)}</span>`, itBp=r=>{ const C=new
 const itSub=r=>[r.m,r.x.s!=null&&!['ship','module','weapon','tool','attachment','magazine'].includes(r.k)&&r.x.k!=='armor'?'Size '+r.x.s:'',r.cl,r.g?'Grade '+r.g:'',r.x.own?'Made for One Ship':''].filter(Boolean).join(', ');
 const itFlown=c=>shipsOf().list.find(s=>{ const k=String(s.c||'').toLowerCase(); return k===c||k&&itCls(k)===c; });
 function secItems(){
+  wgNeed();
   if(!IT.d){ $('#content').innerHTML=`<div class="s-page">${headBox('Catalog')}<div class="s-empty">${IT.err||'Loading'}</div></div>`; if(!IT.err) itLoad().then(()=>{ if(section==='items') redraw(); }); IT.err=''; return; }
   const c=IT.sel&&itCls(IT.sel); if(c) itPage(IT.d.by[c],c); else { IT.sel=null; itList(); }
 }
 const itWords=()=>IT.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-function itRows(){ const q=itWords(); return q.length?IT.d.list.flatMap(r=>itEdHit(r,q)?[r]:itFound(r,q)):IT.d.list.filter(r=>r.k===IT.kind); }
+// a search goes through everything, with a filter set it stays in the kind
+const itOf=k=>k==='armor'?r=>!!FL_PIECE[r.k]:r=>r.k===k, itAll=()=>!!itWords().length&&!flAny('items '+IT.kind);
+function itRows(){ const q=itWords(), L=itAll()?IT.d.list:IT.d.list.filter(itOf(IT.kind)); return q.length?L.flatMap(r=>itEdHit(r,q)?[r]:itFound(r,q)):L; }
 function itList(){
-  const D=IT.d, num={}; D.list.forEach(r=>{ num[r.k]=(num[r.k]||0)+1; }); let g='';
-  const side=IT_KINDS.filter(k=>num[k[0]]).map(([k,t,h])=>`${h!==g?(g=h,`<h2>${h}</h2>`):''}<button type="button" data-itk="${k}" class="${k===IT.kind&&!IT.q?'s-sel':''}" aria-pressed="${k===IT.kind&&!IT.q}"><span>${t}</span><small>${fmt(num[k])}</small></button>`).join('');
-  $('#content').innerHTML=`<div class="s-page it-list"><div class="s-head"><h1>Catalog</h1><div class="rt" style="gap:1.4rem"><span id="itSize"></span>${findBox('itFind','Search Everything',IT.q,'width:20rem')}</div></div><div class="it-g"><div class="it-k">${side}</div><div class="it-w" id="itT"></div></div></div>`;
-  $('#itFind').oninput=e=>{ IT.q=e.target.value; itTable(); document.querySelectorAll('[data-itk]').forEach(b=>{ const on=!IT.q&&b.dataset.itk===IT.kind; b.classList.toggle('s-sel',on); b.setAttribute('aria-pressed',on); }); }; itTable();
+  const D=IT.d, num={}; D.list.forEach(r=>{ num[r.k]=(num[r.k]||0)+1; if(FL_PIECE[r.k]) num.armor=(num.armor||0)+1; }); let g='';
+  const side=IT_KINDS.filter(k=>num[k[0]]).map(([k,t,h])=>`${h!==g?(g=h,`<h2>${h}</h2>`):''}<button type="button" data-itk="${k}" class="${k===IT.kind&&!itAll()?'s-sel':''}" aria-pressed="${k===IT.kind&&!itAll()}"><span>${t}</span><small>${fmt(num[k])}</small></button>`).join('');
+  $('#content').innerHTML=`<div class="s-page it-list"><div class="s-head"><h1>Catalog</h1><div class="rt">${findBox('itFind','Search Everything',IT.q,'width:20rem')}</div></div><div class="it-g"><div class="it-k">${side}</div><div class="fl-c"><div id="itF"></div><div class="it-w" id="itT"></div></div></div></div>`;
+  $('#itFind').oninput=e=>{ IT.q=e.target.value; itTable(); }; itTable();
 }
 function itTable(){
-  const D=IT.d, box=$('#itT'); if(!box) return; let R=itRows(); const mixed=!!IT.q&&new Set(R.map(r=>r.k)).size!==1, kind=mixed?null:IT.q?(R[0]||{}).k:IT.kind;
-  const S=[...new Set(R.map(r=>r.x.s))].filter(s=>s!=null).sort((a,b)=>a-b), sized=!mixed&&['gun','util','missile','rack','shield','power','cooler','quantum','radar'].includes(kind)&&S.length>1; if(!sized||!S.includes(IT.size)) IT.size='';
-  $('#itSize').innerHTML=sized?`<div class="s-seg s" role="group" aria-label="Size"><button type="button" data-its="" class="${IT.size===''?'on':''}">All Sizes</button>${S.map(s=>`<button type="button" data-its="${s}" class="${IT.size===s?'on':''}">S${s}</button>`).join('')}</div>`:'';
-  if(IT.size!=='') R=R.filter(r=>r.x.s===IT.size);
-  const C=mixed||!kind?[]:itCols(kind), w=IT.sort==null?(kind==='ship'||kind==='soon'||mixed||sized&&IT.size===''?-1:0):IT.sort      // guns of all sizes are not ranked against each other
+  const D=IT.d, box=$('#itT'); if(!box) return; let R=itRows(); const all=itAll(), mixed=all&&new Set(R.map(r=>r.k)).size!==1, kind=mixed?null:all?R[0].k:IT.kind, pl='items '+kind;
+  const S=[...new Set(R.map(r=>r.x.s))].filter(s=>s!=null).sort((a,b)=>a-b), sized=!mixed&&['gun','util','missile','rack','shield','power','cooler','quantum','radar'].includes(kind)&&S.length>1;
+  if(kind) R=flShow($('#itF'),pl,kind,R,()=>{ if(IT.kind!==kind){ IT.kind=kind; IT.sort=null; } itTable(); }); else $('#itF').innerHTML='';
+  const one=((FL.s[pl]||{}).size||[]).length, f=$('#itFind'), here=!itAll(); if(f) f.placeholder=flAny('items '+IT.kind)?'Search in '+IT_KINDS.find(k=>k[0]===IT.kind)[1]:'Search Everything'; document.querySelectorAll('[data-itk]').forEach(b=>{ const on=here&&b.dataset.itk===IT.kind; b.classList.toggle('s-sel',on); b.setAttribute('aria-pressed',on); });
+  const C=IT.cols=(mixed||!kind?[]:itCols(kind)).concat(R.some(shopHas)?[IT_PRICE]:[]), w=IT.sort==null?(kind==='ship'||kind==='soon'||mixed||sized&&one!==1?-1:0):IT.sort      // guns of all sizes are not ranked against each other
   , up=IT.sort==null?w<0||itLow(kind,(C[w]||[])[0]):IT.up; R=itSort(R,w<0?null:C[w],up);
-  const arrow=i=>i===w?` aria-sort="${up?'ascending':'descending'}"`:'', word=IT_KINDS.reduce((o,k)=>(o[k[0]]=k[1],o),{}), sizes=!mixed&&sized&&IT.size==='', cls=!mixed&&R.some(r=>r.g), soon=!mixed&&kind==='soon';
+  const arrow=i=>i===w?` aria-sort="${up?'ascending':'descending'}"`:'', word=IT_KINDS.reduce((o,k)=>(o[k[0]]=k[1],o),{}), sizes=!mixed&&sized&&one!==1, kinds=mixed||kind==='armor', made=R.some(r=>r.m), cls=!mixed&&R.some(r=>r.g), soon=!mixed&&kind==='soon';
   const W=itWords(), hit=r=>{ const c=W.length&&itEdHit(r,W); return c?{c,n:r.ed.find(e=>e[0]===c)[1]}:null; };
-  box.innerHTML=!R.length?'<div class="s-empty">Nothing Found</div>':`<table class="it-t"><thead><tr><th></th><th class="${w<0?'on':''}"${arrow(-1)}><button type="button" data-itc="-1">Name</button></th>${mixed?'<th><button type="button" disabled>Kind</button></th>':''}${sizes?'<th><button type="button" disabled>Size</button></th>':''}<th><button type="button" disabled>Maker</button></th>${cls?'<th><button type="button" disabled>Class</button></th>':''}${soon?'<th><button type="button" disabled>Role</button></th><th><button type="button" disabled>Status</button></th>':''}${C.map((c,i)=>`<th class="r ${i===w?'on':''}"${arrow(i)}><button type="button" data-itc="${i}">${c[0]}</button></th>`).join('')}</tr></thead><tbody>`+
-    R.slice(0,400).map(r=>{ const e=hit(r); return `<tr data-item="${attrEsc(e?e.c:r.c)}" tabindex="0"><td class="p">${itSlot(e?D.by[e.c]:r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${e?` <small>${esc(e.n)}</small>`:r.ed?` <small>+${r.ed.length-1}</small>`:''}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${mixed?`<td><small>${word[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}<td><small>${esc(r.m)}</small></td>${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${soon?`<td><small>${esc(r.x.role||'')}</small></td><td><small>${esc(r.x.state)}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`; }).join('')+'</tbody></table>'; box.scrollTop=0;
+  box.innerHTML=!R.length?'<div class="s-empty">Nothing Found</div>':`<table class="it-t"><thead><tr><th></th><th class="${w<0?'on':''}"${arrow(-1)}><button type="button" data-itc="-1">Name</button></th>${kinds?`<th><button type="button" disabled>${mixed?'Kind':'Piece'}</button></th>`:''}${sizes?'<th><button type="button" disabled>Size</button></th>':''}${made?'<th><button type="button" disabled>Maker</button></th>':''}${cls?'<th><button type="button" disabled>Class</button></th>':''}${soon?'<th><button type="button" disabled>Role</button></th><th><button type="button" disabled>Status</button></th>':''}${C.map((c,i)=>`<th class="r ${i===w?'on':''}"${arrow(i)}><button type="button" data-itc="${i}">${c[0]}</button></th>`).join('')}</tr></thead><tbody>`+
+    R.slice(0,400).map(r=>{ const e=hit(r); return `<tr data-item="${attrEsc(e?e.c:r.c)}" tabindex="0"><td class="p">${itSlot(e?D.by[e.c]:r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${e?` <small>${esc(e.n)}</small>`:r.ed?` <small>+${r.ed.length-1}</small>`:''}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${kinds?`<td><small>${mixed?word[r.k]:FL_PIECE[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}${made?`<td><small>${esc(r.m)}</small></td>`:''}${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${soon?`<td><small>${esc(r.x.role||'')}</small></td><td><small>${esc(r.x.state)}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x,r); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`; }).join('')+'</tbody></table>'; box.scrollTop=0;
 }
 // was: values of the standard ship where this edition has others
 const itBox=(t,L,was={})=>secBox(t,'',`<div class="it-f">${L.map(([k,v,u])=>{ const w=was[t+'|'+k]; return `<span>${k}</span><b ${w!=null?'class="it-mv"':''}>${w?`<small>${esc(String(w))} \u2192</small> `:''}${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`; }).join('')}</div>`);
@@ -239,16 +242,16 @@ function itPage(r,cls){
   let right='';
   if(ship){
     const L=itStock(x,D.spec).filter(([c])=>D.by[c]&&D.by[c].n), f=itFlown(r.c);
-    right=(f?secBox('Your Record',`${hrs(f.h)} h`,`<button type="button" class="s-btn" data-ship="${attrEsc(f.n)}">Your Flights</button>`):'')+(other?itEdBox(itEdParts(other.x,x,D.spec)):'')+secBox('Stock Parts',plural(L.reduce((a,p)=>a+p[1],0),'Part'),L.map(([c,n,q])=>itRow(D.by[c],`${(IT_KINDS.find(k=>k[0]===itKind(q))||[])[1]||''}${q.s!=null?`, Size ${q.s}`:''}`,n>1?n+'x':'')).join('')||'<div class="s-empty">None</div>','','fill');
+    right=wgCard(r.c,[],ed&&['Executive Hangar',"Teach's Ship Shop",'Wikelo'].includes(ed[2])?ed[2]:'')+(f?secBox('Your Record',`${hrs(f.h)} h`,`<button type="button" class="s-btn" data-ship="${attrEsc(f.n)}">Your Flights</button>`):'')+(other?itEdBox(itEdParts(other.x,x,D.spec)):'')+secBox('Stock Parts',plural(L.reduce((a,p)=>a+p[1],0),'Part'),L.map(([c,n,q])=>itRow(D.by[c],`${(IT_KINDS.find(k=>k[0]===itKind(q))||[])[1]||''}${q.s!=null?`, Size ${q.s}`:''}`,n>1?n+'x':'')).join('')||'<div class="s-empty">None</div>','','fill');
   }else{
-    const C=itCols(r.k), col=C[0], val=q=>col[1](q.x), P=(r.x.own?[r]:[]).concat(D.list).filter(q=>q.k===r.k&&(q.x.s===x.s||['module','weapon','tool','attachment','magazine'].includes(r.k)||x.k==='armor')&&val(q)), max=Math.max(...P.map(val),0), low=itLow(r.k,col[0]), S=itSort(P,col,low), bps=itBp(r), bp=bps.filter(b=>(b[2]||'').toLowerCase()===cls).concat(bps).slice(0,1), fits=itFits(D.ships,x,D.spec,cls).filter(([c])=>!D.edOf[c]||D.edOf[c]===c).map(([c,n])=>[D.by[c],n,itFlown(c)]).sort((a,b)=>!!b[2]-!!a[2]||a[0].n.localeCompare(b[0].n));
+    const C=itCols(r.k), col=C[0], val=q=>col[1](q.x), P=(r.x.own?[r]:[]).concat(D.list).filter(q=>q.k===r.k&&(q.x.s===x.s||['module','weapon','tool','attachment','magazine'].includes(r.k)||x.k==='armor')&&val(q)), max=Math.max(...P.map(val),0), low=itLow(r.k,col[0]), S=itSort(P,col,low), bps=itBp(r), fits=itFits(D.ships,x,D.spec,cls).filter(([c])=>!D.edOf[c]||D.edOf[c]===c).map(([c,n])=>[D.by[c],n,itFlown(c)]).sort((a,b)=>!!b[2]-!!a[2]||a[0].n.localeCompare(b[0].n));
     const sized=x.k!=='armor'&&!['module','weapon','tool','attachment','magazine'].includes(r.k), title=(IT_KINDS.find(k=>k[0]===r.k)||[])[1];
-    right=(bp.length?secBox('Blueprint','',bp.map(b=>`<button type="button" class="it-r" data-bp="${attrEsc(b[0])}"><span class="s-slot">${picHtml('item',b[2],{sil:IT_SIL[r.k]||'item'})}</span><span class="s-cutoff">${esc(b[1])}</span><span class="v ${bpHas(b)?'s-ok':''}">${bpHas(b)?'Owned':'Missing'}</span></button>`).join('')):'')+
+    right=wgCard(cls,bps,'',r.x.own)+
       (S.length>1&&val(r)?secBox(sized?`Size ${x.s} ${title}`:title,col[0],S.map((q,i)=>itRow(q,'',itNum(val(q)),`<span class="s-scale"><i style="width:${(100*val(q)/max).toFixed(1)}%"></i></span>`,q===r)).join(''),'','fill'):'')+
       (fits.length?secBox(x.k==='module'?'Fits':`Ships With a Size ${x.s} Slot`,fmt(fits.length),fits.map(([q,n,f])=>itRow(q,'',[f?'Flown':'',n>1?n+' Slots':''].filter(Boolean).join(', '))).join(''),'','fill'):'')+
       [[false,'Same Specs, Other Model'],[true,'Same Specs, Other Look']].map(([m,t])=>[t,[[r.c,r.n],...r.sk].filter(s=>s[0]!==cls&&itSameModel(D,s[0],cls)===m)]).filter(q=>q[1].length).map(([t,L])=>secBox(t,fmt(L.length),L.slice(0,60).map(([c,n])=>`<button type="button" class="it-r" data-item="${attrEsc(c)}"><span class="s-slot">${picHtml('item',c,{sil:IT_SIL[r.k]||'item'})}</span><span class="s-cutoff">${esc(n)}</span><span class="v s-ok">${bps.some(b=>(b[2]||'').toLowerCase()===c&&bpHas(b))?'Blueprint Owned':''}</span></button>`).join(''),'','fill')).join('');
   }
-  $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(ed&&ed[2]?itSub(r)+', '+ed[2]:itSub(r))}</small></h1></div><div class="rt">${ed?`<span class="selwrap"><select id="itEd" aria-label="Edition">${top.ed.map(e=>`<option value="${attrEsc(e[0])}" ${e===ed?'selected':''}>${esc(e[1])}</option>`).join('')}</select></span>`:''}${ship&&x.load.length?`<button type="button" class="s-btn p" data-lonew="${attrEsc(r.c)}">Build Loadout</button>`:''}<a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L,was)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:960})}</div></div><div>${right}</div></div></div>`;
+  $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(ed&&ed[2]?itSub(r)+', '+ed[2]:itSub(r))}</small></h1></div><div class="rt">${ed?`<span class="selwrap"><select id="itEd" aria-label="Edition">${top.ed.map(e=>`<option value="${attrEsc(e[0])}" ${e===ed?'selected':''}>${esc(e[1])}</option>`).join('')}</select></span>`:''}${ship&&(x.mods||x.load.some(p=>!p[4]))?`<button type="button" class="s-btn p" data-lonew="${attrEsc(r.c)}">Build Loadout</button>`:''}<a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L,was)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:960})}</div></div><div>${right}</div></div></div>`;
   const pick=$('#itEd'); if(pick) pick.onchange=()=>{ itOpen(pick.value); const n=$('#itEd'); if(n) n.focus({preventScroll:true}); };
   if(ship) shPlace($('.it-pic'),r.c,r.n,shGuns(x.load));
   else if(x.k!=='armor') shPlace($('.it-pic'),cls,r.n,{},{tag:cls,fit:itFit(D,x,cls),skins:[[r.c,r.n],...r.sk],change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }});
@@ -256,9 +259,8 @@ function itPage(r,cls){
   const on=$('.it-r.s-sel'); if(on) on.closest('.s-bd').scrollTop=on.offsetTop-on.closest('.s-bd').offsetTop-90;
 }
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;
-  if(b=t('itk')){ Object.assign(IT,{kind:b.dataset.itk,q:'',sort:null,size:''}); itList(); const n=$(`[data-itk="${IT.kind}"]`); if(n) n.focus({preventScroll:true}); }
-  else if(b=t('its')){ IT.size=b.dataset.its===''?'':+b.dataset.its; itTable(); }
-  else if(b=t('itc')){ const i=+b.dataset.itc, k=IT.q?null:IT.kind, first=i<0||itLow(k,(itCols(k||'ship')[i]||[])[0]), was=b.closest('th').getAttribute('aria-sort'); IT.up=was?was!=='ascending':first; IT.sort=i; itTable(); const n=$(`[data-itc="${i}"]`); if(n) n.focus({preventScroll:true}); }
+  if(b=t('itk')){ Object.assign(IT,{kind:b.dataset.itk,q:'',sort:null}); FL.open=''; itList(); const n=$(`[data-itk="${IT.kind}"]`); if(n) n.focus({preventScroll:true}); }
+  else if(b=t('itc')){ const i=+b.dataset.itc, k=itAll()?null:IT.kind, first=i<0||itLow(k,(IT.cols[i]||[])[0]), was=b.closest('th').getAttribute('aria-sort'); IT.up=was?was!=='ascending':first; IT.sort=i; itTable(); const n=$(`[data-itc="${i}"]`); if(n) n.focus({preventScroll:true}); }
   else if(b=t('itback')){ e.preventDefault(); IT.sel=null; const s=b.dataset.itback; IT.back=null; gotoSec(s); }
   else if(b=t('item')){ e.preventDefault(); e.stopPropagation(); itOpen(b.dataset.item); }
 });

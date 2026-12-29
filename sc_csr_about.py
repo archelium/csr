@@ -16,7 +16,7 @@ ABOUT_CSS = r"""
 .ab-m svg{display:none;position:absolute;left:0;top:14%;width:100%;height:72%}.ab-m.flat svg{display:block}.ab-m.flat canvas{display:none}
 .ab-s h3{margin:0;font-size:1.75rem;line-height:1.12;font-weight:400;letter-spacing:-.01em}.ab-v{color:var(--lb);margin-top:.45rem;font-size:.92rem}
 .ab-l{display:flex;flex-direction:column;align-items:flex-start;gap:.3rem;margin:1.1rem 0;font-size:.92rem}#set-about a{color:var(--accent-text);text-decoration:none}#set-about a:hover{text-decoration:underline;text-underline-offset:.2rem}
-.ab-b{display:flex;flex-direction:column;gap:.6rem;width:11rem}
+.ab-b{display:flex;flex-direction:column;gap:.6rem;width:12.5rem}.ab-b .mbtn{white-space:nowrap}
 .ab-t{overflow-y:auto;scrollbar-width:thin;padding:26px 54px 14px 32px}.ab-t h4{margin:0 0 2px;font-size:14px;font-weight:var(--w-strong);color:var(--tx)}.ab-t p{margin:0 0 15px;color:var(--lb);font-size:13.2px;line-height:1.52}.ab-t b{color:var(--tx);font-weight:var(--w-strong)}
 @media(max-width:760px){
 .set-r:has(>#set-about:not([hidden])){overflow-y:auto}#set-about:not([hidden]){display:block;height:auto}

@@ -27,7 +27,8 @@ DATA = {"fire": "sc_fire.json", "gear": "sc_gear.json", "missiles": "sc_missiles
 # sc_gear.json: places for weapons on armor and for attachments on weapons, stances of the arms
 # sc_fire.json: what guns and turrets need to shoot: {"guns": {class: ...}, "ships": {ship: {joint: ...}}}, see arm() in sc_csr_show_gl.py
 # sc_missiles.json: where missiles and racks hang and how a missile flies, see hang()
-KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "armor": "application/octet-stream", "tex": "image/webp"}
+KINDS = {"ship": "application/octet-stream", "gun": "application/octet-stream", "hand": "application/octet-stream", "armor": "application/octet-stream", "act": "application/json", "tex": "image/webp"}
+# act: how a hand weapon moves, its fire modes, shots and reload, by model. See acts() and arm2() in sc_csr_show_gl.py
 _STORE = None
 
 
@@ -69,7 +70,7 @@ class Store(sc_assets.Store):
         if n is None and (g := self.find("gun", cls)) is not None:      # a ship gun has a model of its own for every look
             return {"ship": cls, "hand": "gun", "look": cls, "paints": [], "rest": {},
                     "size": self.m["blobs"][g][2], "here": os.path.isfile(self.path(g))}
-        return None if n is None else {"ship": key, "hand": 1, "look": cls, "paints": self.m["hand"][key], "rest": {},
+        return None if n is None else {"ship": key, "hand": 1, "act": int(self.find("act", key) is not None), "look": cls, "paints": self.m["hand"][key], "rest": {},
                                        "size": self.m["blobs"][n][2], "here": os.path.isfile(self.path(n))}
 
     def worn(self, cls):
