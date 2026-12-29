@@ -147,39 +147,37 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **3D Camera:** Buttons for zoom, view, reset and full window. The right mouse button moves the model.
 - **Blueprints:** 3D view of the selected blueprint.
-- **3D Camera:** Move with the right mouse button, buttons for zoom, view, reset and full window.
 - **Loadouts:** Adjustable height of the 3D view.
-- **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
+- **Empty Slots:** Guns and torpedoes for slots a ship is sold without, such as the nose gun of the Idris-P.
 - **Docked Ships:** Merlin, Archimedes, Skylark and Command Module on the 3D ships that carry them.
-- **Turret Bays:** Turrets come out of the hull on the Constellations and 35 other ships.
+- **Turret Bays:** Turrets that come out of the hull on 41 ships.
 - **Refueling Arm:** Folds in and out on the Starfarer and Gemini.
-- **Empty Slots:** Guns and torpedoes for slots a ship is sold without, on the Idris-P, Eclipse, Gladiator, RAFT, Mustang, Aurora and Nox Kue.
-- **Idris Nose Gun:** Railgun or laser on the Idris-M and Idris-P.
 - **Paints:** Shock Wave and Stormfire for the F8C Lightning, Yellowjacket for the Dragonfly, Fortuna for the Ursa.
+- **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
 
 ### Improved
 - **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
+- **Accounts:** Folded list with LIVE, PTU and Tech Preview as tabs.
 - **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
-- **Ship Lights:** Headlight beams, small nav lights and engines with the glow of the game.
+- **Ship Lights:** Headlight beams, smaller nav lights and an engine glow with depth.
+- **Spelling:** American English throughout.
 
 ### Fixed
-- **3D Ships:** Missing engines on the Corsair, Hornets and 14 other ships.
-- **3D Ships:** Missing flare housings, fuel ports, noses and winglets on 76 ships.
-- **3D Ships:** Lights and firing no longer darken the ship.
-- **3D Ships:** Gray plates over the engines of the Apollo and other ships.
-- **3D Ships:** Panels floating above the Origin 100 series, landing gear of the Scythe in flight.
-- **3D Ships:** Missing turret rings on the Railen and Tyilui.
-- **Ursa and Ursa Fortuna:** Medivac doors, lettering and cross on the hull.
-- **Shot Colors:** Bolts and beams in the colors of the game. Laser repeaters are red.
-- **Ship Guns:** One look on every ship. The S10 guns of the Idris follow its paint.
-- **Special Editions:** Best in Show, Pirate and Valiant editions open in their own paint.
-- **Shimmering Paints:** Lightning on Shocking Blue, colors that change with the view on Electric Blue and others.
-- **3D Armor:** Missing patterns, visors and the mohawk of the Deadhead helmets.
-- **FPS Weapons:** Missing camo patterns, shimmering skins and scopes.
-- **Components and Ship Guns:** Missing colors and markings, black Sion compensators.
-- **Blueprints:** Fixed a blurry picture of the selected blueprint.
-- **Kestrel:** Fixed an issue where SCAN couldn't be left in NAV mode. GUNS is QT there.
+- **3D Ships:** Missing engines on the Corsair, the Hornets and 14 other ships.
+- **3D Ships:** Missing parts, paint layers and markings on most ships.
+- **Ship Lights:** Hull darker with lights on or while firing.
+- **Shot Colors:** Wrong colors of lasers, tracers and distortion guns. Laser repeaters are red.
+- **Constellation:** Turrets that stayed inside the hull.
+- **Special Paints:** Missing lightning on Shocking Blue, missing color shift on Electric Blue and others.
+- **Special Editions:** Best in Show, Pirate and Valiant editions without their own paint.
+- **Ursa:** Medivac lettering and doors on the standard rover.
+- **Armor:** Missing patterns, visors and the mohawk of the Deadhead helmets.
+- **FPS Weapons:** Missing camo patterns, scopes and magazines.
+- **Components and Attachments:** Wrong colors, such as white Sion compensators.
+- **Blueprints:** Blurry picture of the selected blueprint.
+- **Kestrel:** SCAN could not be left in NAV mode. The GUNS key is QT there.
 
 ## [2.0.0-beta.41] — 2026-12-29
 
