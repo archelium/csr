@@ -65,9 +65,9 @@ const routeOf=()=>{const r=MODEL.live&&MODEL.route;return r&&r.stops&&r.stops.le
 /* time and length of the way to a stop. x: {esc, mmss, gmT, kmT, spot(stop) -> [km, bearing, its name on the map] on this body} */
 function routeWay(s,x){const p=x.spot(s);return[s.s?x.mmss(s.s):'',p?x.kmT(p[0]):s.gm!=null?x.gmT(s.gm):s.km!=null?x.kmT(s.km):'']}
 /* the card. Where you stand already, without cargo to move, the contract's objective says more: no card */
-function route3(ic,x){const r=routeOf();if(!r)return'';const s=r.stops[0],p=x.spot(s),L=routeTasks(s);if(!L.length&&(s.near||p&&p[0]<2))return'';const w=routeWay(s,x).filter(Boolean).join(', ');
- return`<h3><em>${ic('x-pin')}NEXT STOP${r.stops.length>1?`<button class="pn rs" tabindex="-1">${r.stops.length} LEFT</button>`:''}</em>${w?`<span>${s.s?ic('x-clock'):''}${w}</span>`:''}</h3><div class="ti">${x.esc(routeName(s,r.stops))}</div>`+
-  (L.length?L.map(([w,n,g])=>`<div class="ob rs"><i>${w}</i><b>${w?n==null?'—':n:''}</b><span>${w?'SCU ':''}${x.esc(g)}</span></div>`).join(''):`<div class="ob rs"><span>${x.esc(s.title||s.area||s.type||'')}</span></div>`)}
+function route3(ic,x){const r=routeOf();if(!r)return'';const s=r.stops[0],p=x.spot(s),L=routeTasks(s);if(!L.length&&(s.near||p&&p[0]<2))return'';const w=routeWay(s,x).filter(Boolean).join(', '),sun=x.sun?x.sun(L.length>1):'';
+ return`<h3><em>${ic('x-pin')}NEXT STOP${r.stops.length>1?`<button class="pn rs" tabindex="-1">${r.stops.length} LEFT</button>`:''}</em>${w?`<span>${s.s?ic('x-clock'):''}${w}</span>`:''}</h3><div class="ti">${sun&&L.length>1?sun:''}${x.esc(routeName(s,r.stops))}</div>`+
+  (L.length?L.map(([w,n,g])=>`<div class="ob rs"><i>${w}</i><b>${w?n==null?'—':n:''}</b><span>${w?'SCU ':''}${x.esc(g)}</span></div>`).join(''):`<div class="ob rs"><span>${x.esc(s.title||s.area||s.type||'')}</span></div>`)+(sun&&L.length<2?sun:'')}
 /* the list beside the ship, for a plan with more than one stop */
 function routeList(n,x){const r=routeOf();if(!r||!r.plan||r.stops.length<2)return'';const sum=k=>r.stops.reduce((a,s)=>a+(s[k]||0),0),pc=v=>v==null?'—':v<1?'<1 %':Math.round(v)+' %',[most,held]=routeFit(r.stops[0].hold,x.room==null?9999:x.room,n-2);
  return`<p class="rr hd"><span></span><span>ROUTE</span><b>TIME</b><b>FUEL</b></p>`+routeRows(r.stops,most,x.fuel).map(q=>q.h?`<p class="rz"><span>${q.h}</span></p>`:q.more?`<p class="rr"><span></span><span>+${q.more} more</span></p>`:
