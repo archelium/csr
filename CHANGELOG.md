@@ -148,9 +148,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Loadouts:** Adjustable height of the 3D view.
 - **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
 - **Docked Ships:** Merlin, Archimedes, Skylark and Command Module on the 3D ships that carry them.
-- **Turret Bays:** Turrets come out of the hull on the Constellations and 36 other ships.
+- **Turret Bays:** Turrets come out of the hull on the Constellations and 35 other ships.
 - **Refueling Arm:** Folds in and out on the Starfarer and Gemini.
-- **Paints:** Shock Wave and Stormfire for the F8C Lightning.
+- **Paints:** Shock Wave and Stormfire for the F8C Lightning, Yellowjacket for the Dragonfly, Fortuna for the Ursa.
 
 ### Improved
 - **Ship Lights:** Headlight beams, small nav lights and engines with the glow of the game.
