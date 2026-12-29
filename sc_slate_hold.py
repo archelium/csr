@@ -14,7 +14,7 @@ HOLD_CSS = r"""
 #app.phone .threat>.hds,#app.portrait .threat>.hds,#app.tall .threat>.hds,#app.offs .threat>.hds{display:none}#app:not(.wide) .threat .sct{display:none!important}
 /* a phone's NAV page has the same keys */
 .hdk{display:none}#app.phone #page-nav .hdk{display:inline-flex;align-items:center;justify-content:center}#app.phone #page-nav .navmapp>.ph{gap:6px}#app.phone #page-nav .navmapp>.ph .mapmodes{margin:0;gap:5px;flex:1 0 100%}#app.phone #page-nav .navmapp>.ph .mapmodes button{flex:1;min-width:0;height:44px;padding:0 4px!important;font-size:13px;letter-spacing:.03em}#app.phone #page-nav .navmapp>.ph .sysbtn{height:40px;padding:0 10px!important;font-size:12px}
-#app .mapmodes button.am,#app .mapmodes button.hdk.am{background:linear-gradient(180deg,#ffd08a,#ffb347 45%,#dc9328)!important;color:#0b0d10!important}
+#app.phone #page-nav .mapmodes button.am{background:linear-gradient(180deg,#ffd08a,#ffb347 45%,#dc9328)!important;color:#0b0d10!important}
 """
 
 # on MAIN: the keys over the map
