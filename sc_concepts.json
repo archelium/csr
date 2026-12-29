@@ -1,0 +1,537 @@
+{
+ "fetched": "2026-12-29",
+ "ships": {
+  "aegs_nautilus": {
+   "name": "Nautilus",
+   "maker": "Aegis Dynamics",
+   "role": "Minelayer",
+   "size": "Large",
+   "dim": [
+    125,
+    72,
+    21.6
+   ],
+   "crew": [
+    4,
+    8
+   ],
+   "scu": 64,
+   "state": "In Concept",
+   "loaner": [
+    "aegs_avenger_titan",
+    "rsi_polaris"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/aegis-nautilus/Nautilus"
+  },
+  "aegs_nautilus_solstice_edition": {
+   "name": "Nautilus Solstice Edition",
+   "maker": "Aegis Dynamics",
+   "role": "Minelayer",
+   "size": "Large",
+   "dim": [
+    125,
+    72,
+    21.6
+   ],
+   "crew": [
+    4,
+    8
+   ],
+   "scu": 64,
+   "state": "In Concept",
+   "url": "https://robertsspaceindustries.com/pledge/ships/aegis-nautilus/Nautilus-Solstice-Edition",
+   "loaner": [
+    "aegs_avenger_titan",
+    "rsi_polaris"
+   ]
+  },
+  "aegs_vulcan": {
+   "name": "Vulcan",
+   "maker": "Aegis Dynamics",
+   "role": "Medium Repair, Medium Refuel",
+   "size": "Medium",
+   "dim": [
+    38.5,
+    16.5,
+    10
+   ],
+   "crew": [
+    1,
+    3
+   ],
+   "scu": 12,
+   "state": "In Concept",
+   "loaner": [
+    "misc_starfarer"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/vulcan/Vulcan"
+  },
+  "anvl_crucible": {
+   "name": "Crucible",
+   "maker": "Anvil Aerospace",
+   "role": "Heavy Repair",
+   "size": "Large",
+   "dim": [
+    90,
+    50,
+    20
+   ],
+   "crew": [
+    3,
+    8
+   ],
+   "scu": 240,
+   "state": "In Concept",
+   "url": "https://robertsspaceindustries.com/pledge/ships/crucible/Crucible"
+  },
+  "anvl_legionnaire": {
+   "name": "Legionnaire",
+   "maker": "Anvil Aerospace",
+   "role": "Boarding",
+   "size": "Small",
+   "dim": [
+    32,
+    24,
+    13
+   ],
+   "crew": [
+    1,
+    2
+   ],
+   "state": "In Production",
+   "loaner": [
+    "aegs_vanguard_hoplite"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/legionnaire/Legionnaire"
+  },
+  "anvl_odin": {
+   "name": "Odin",
+   "maker": "Anvil Aerospace",
+   "role": "Battlecruiser",
+   "size": "Capital",
+   "dim": [
+    752,
+    222,
+    213
+   ],
+   "crew": [
+    33,
+    65
+   ],
+   "scu": 6000,
+   "state": "In Concept",
+   "loaner": [
+    "aegs_idris_p"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/odin/Odin"
+  },
+  "banu_merchantman": {
+   "name": "Merchantman",
+   "maker": "Banu",
+   "role": "Heavy Freight",
+   "size": "Large",
+   "dim": [
+    160,
+    160,
+    65
+   ],
+   "crew": [
+    4,
+    8
+   ],
+   "scu": 2880,
+   "state": "In Production",
+   "loaner": [
+    "misc_hull_c",
+    "banu_defender",
+    "crus_starlifter_c2"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/merchantman/Merchantman"
+  },
+  "cnou_pioneer": {
+   "name": "Pioneer",
+   "maker": "Consolidated Outland",
+   "role": "Heavy Construction",
+   "size": "Capital",
+   "dim": [
+    247,
+    133,
+    53
+   ],
+   "crew": [
+    4,
+    8
+   ],
+   "scu": 1000,
+   "state": "In Production",
+   "loaner": [
+    "drak_caterpillar",
+    "cnou_nomad"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/pioneer/Pioneer"
+  },
+  "crus_e1_spirit": {
+   "name": "E1 Spirit",
+   "maker": "Crusader Industries",
+   "role": "Passenger",
+   "size": "Medium",
+   "dim": [
+    44,
+    47.5,
+    10
+   ],
+   "crew": [
+    2
+   ],
+   "scu": 64,
+   "state": "In Production",
+   "loaner": [
+    "crus_a1_spirit"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/spirit/E1-Spirit"
+  },
+  "crus_genesis": {
+   "name": "Genesis",
+   "maker": "Crusader Industries",
+   "role": "Passenger",
+   "size": "Large",
+   "dim": [
+    85,
+    80,
+    25
+   ],
+   "crew": [
+    2,
+    8
+   ],
+   "state": "In Concept",
+   "loaner": [
+    "crus_starlifter_c2"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/starliner/Genesis"
+  },
+  "drak_kraken": {
+   "name": "Kraken",
+   "maker": "Drake Interplanetary",
+   "role": "Multi-Role, Light Carrier",
+   "size": "Capital",
+   "dim": [
+    270,
+    104,
+    64
+   ],
+   "crew": [
+    10
+   ],
+   "scu": 3792,
+   "state": "In Production",
+   "loaner": [
+    "rsi_polaris",
+    "drak_ironclad_assault",
+    "drak_buccaneer"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/drake-kraken/Kraken"
+  },
+  "drak_kraken_privateer": {
+   "name": "Kraken Privateer",
+   "maker": "Drake Interplanetary",
+   "role": "Multi-Role, Light Carrier",
+   "size": "Capital",
+   "dim": [
+    270,
+    104,
+    64
+   ],
+   "crew": [
+    10
+   ],
+   "scu": 768,
+   "state": "In Concept",
+   "loaner": [
+    "rsi_polaris",
+    "drak_ironclad",
+    "drak_buccaneer"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/drake-kraken/Kraken-Privateer"
+  },
+  "misc_endeavor": {
+   "name": "Endeavor",
+   "maker": "MISC",
+   "role": "Heavy Science",
+   "size": "Capital",
+   "dim": [
+    200,
+    48,
+    20
+   ],
+   "crew": [
+    3,
+    5
+   ],
+   "scu": 500,
+   "state": "In Concept",
+   "loaner": [
+    "misc_starfarer",
+    "drak_cutlass_red"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/misc-endeavor/Endeavor"
+  },
+  "misc_expanse": {
+   "name": "Expanse",
+   "maker": "MISC",
+   "role": "Refinery",
+   "size": "Small",
+   "dim": [
+    35.5,
+    21.2,
+    10.7
+   ],
+   "crew": [
+    1
+   ],
+   "scu": 64,
+   "state": "In Concept",
+   "loaner": [
+    "misc_prospector",
+    "misc_reliant"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/expanse/Expanse"
+  },
+  "misc_hull_d": {
+   "name": "Hull D",
+   "maker": "MISC",
+   "role": "Heavy Freight",
+   "size": "Capital",
+   "dim": [
+    209,
+    70,
+    70
+   ],
+   "crew": [
+    3,
+    5
+   ],
+   "scu": 6912,
+   "state": "In Concept",
+   "loaner": [
+    "misc_hull_c",
+    "crus_starlifter_c2"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/hull/Hull-D"
+  },
+  "misc_hull_e": {
+   "name": "Hull E",
+   "maker": "MISC",
+   "role": "Heavy Freight",
+   "size": "Capital",
+   "dim": [
+    372,
+    104,
+    104
+   ],
+   "crew": [
+    4,
+    5
+   ],
+   "scu": 12288,
+   "state": "In Concept",
+   "loaner": [
+    "misc_hull_c",
+    "crus_starlifter_c2"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/hull/Hull-E"
+  },
+  "misc_odyssey": {
+   "name": "Odyssey",
+   "maker": "MISC",
+   "role": "Expedition",
+   "size": "Large",
+   "dim": [
+    140,
+    90,
+    35
+   ],
+   "crew": [
+    1,
+    6
+   ],
+   "scu": 252,
+   "state": "In Concept",
+   "loaner": [
+    "anvl_carrack",
+    "misc_reliant"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/odyssey/Odyssey"
+  },
+  "orig_g12": {
+   "name": "G12",
+   "maker": "Origin Jumpworks",
+   "role": "Touring",
+   "size": "Vehicle",
+   "dim": [
+    7.2,
+    5.8,
+    2.7
+   ],
+   "scu": 2,
+   "state": "In Concept",
+   "loaner": [
+    "rsi_lynx"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/origin-g12/G12"
+  },
+  "orig_g12a": {
+   "name": "G12a",
+   "maker": "Origin Jumpworks",
+   "role": "Military",
+   "size": "Vehicle",
+   "dim": [
+    7.2,
+    5.8,
+    2.7
+   ],
+   "state": "In Concept",
+   "loaner": [
+    "rsi_lynx"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/origin-g12/G12a"
+  },
+  "orig_g12r": {
+   "name": "G12r",
+   "maker": "Origin Jumpworks",
+   "role": "Racing",
+   "size": "Vehicle",
+   "dim": [
+    7.2,
+    5.8,
+    2.7
+   ],
+   "state": "In Concept",
+   "loaner": [
+    "rsi_lynx"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/origin-g12/G12r"
+  },
+  "rsi_arrastra": {
+   "name": "Arrastra",
+   "maker": "Roberts Space Industries",
+   "role": "Mining, Refining",
+   "size": "Large",
+   "dim": [
+    124,
+    64,
+    21
+   ],
+   "crew": [
+    2,
+    5
+   ],
+   "scu": 576,
+   "state": "In Concept",
+   "loaner": [
+    "argo_mole",
+    "anvl_arrow"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/arrastra/Arrastra"
+  },
+  "rsi_orion": {
+   "name": "Orion",
+   "maker": "Roberts Space Industries",
+   "role": "Heavy Mining",
+   "size": "Capital",
+   "dim": [
+    170,
+    50,
+    50
+   ],
+   "crew": [
+    4,
+    7
+   ],
+   "scu": 384,
+   "state": "In Concept",
+   "loaner": [
+    "argo_mole"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/orion/Orion"
+  },
+  "rsi_zeus_mk_ii_mr": {
+   "name": "Zeus Mk II MR",
+   "maker": "Roberts Space Industries",
+   "role": "Interdiction",
+   "size": "Medium",
+   "dim": [
+    45.7,
+    34.3,
+    8
+   ],
+   "crew": [
+    1,
+    3
+   ],
+   "scu": 16,
+   "state": "In Concept",
+   "loaner": [
+    "rsi_zeus_es"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/zeus-mk-ii/Zeus-Mk-II-MR"
+  },
+  "tmbl_ranger_cv": {
+   "name": "Ranger CV",
+   "maker": "Tumbril",
+   "role": "Touring",
+   "size": "Vehicle",
+   "dim": [
+    3.7,
+    2,
+    2
+   ],
+   "crew": [
+    1
+   ],
+   "state": "In Concept",
+   "loaner": [
+    "tmbl_cyclone"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/tumbril-ranger/Ranger-CV"
+  },
+  "tmbl_ranger_rc": {
+   "name": "Ranger RC",
+   "maker": "Tumbril",
+   "role": "Racing",
+   "size": "Vehicle",
+   "dim": [
+    3.7,
+    2,
+    2
+   ],
+   "crew": [
+    1
+   ],
+   "state": "In Concept",
+   "loaner": [
+    "tmbl_cyclone_rc"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/tumbril-ranger/Ranger-RC"
+  },
+  "tmbl_ranger_tr": {
+   "name": "Ranger TR",
+   "maker": "Tumbril",
+   "role": "Combat",
+   "size": "Vehicle",
+   "dim": [
+    3.7,
+    2,
+    2
+   ],
+   "crew": [
+    1
+   ],
+   "state": "In Concept",
+   "loaner": [
+    "tmbl_cyclone_tr"
+   ],
+   "url": "https://robertsspaceindustries.com/pledge/ships/tumbril-ranger/Ranger-TR"
+  }
+ }
+}
