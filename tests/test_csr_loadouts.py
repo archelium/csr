@@ -225,7 +225,7 @@ class Hangar(unittest.TestCase):
 
 EVIL = '<img src=x onerror=alert(1)>" onfocus=evil() x="\'><b>'
 PAGE = r"""
-const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{},dataset:{},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
+const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{setProperty(){}},dataset:{},setAttribute(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
 globalThis.document={addEventListener(){},querySelectorAll:()=>[],querySelector:El,createElement:()=>El('new'+Math.random()),activeElement:null,hidden:false}; globalThis.addEventListener=()=>{}; globalThis.location={protocol:'http:'}; globalThis.localStorage={getItem:()=>null,setItem(){}}; globalThis.CSS={escape:s=>s};
 const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, fetch=()=>new Promise(()=>{});
 """

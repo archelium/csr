@@ -304,6 +304,15 @@ class Page(unittest.TestCase):
             for axis, way, low, high, speed in joints.values():
                 self.assertTrue(len(axis) == len(way) == 3 and low <= high and speed > 0, ship)
 
+    def test_camera(self):
+        """Right button, middle button, Shift or Move shift the model, the left one turns it. It can't leave the view, and its home has no shift."""
+        got = node("return [[{button:0},0],[{button:2},0],[{button:1},0],[{button:0,shiftKey:true},0],[{button:0},true]].map(([e,p])=>shDrag(e,p))")
+        self.assertEqual(got, ["turn", "pan", "pan", "pan", "pan"])
+        got = node("const V=Object.create(Show3D.prototype); Object.assign(V,{dg:20,v:{zoom:1},wake(){},cv:{clientHeight:500},cam:{ty:10}}); V.pan(50,-25); const a={...V.v}; V.pan(1e5,1e5); return [a.px,a.py,V.v.px,V.v.py,shZoom(8,2),shZoom(1,.1)]")
+        self.assertEqual(got, [-2, -1, -12, 12, 9, .6])
+        self.assertIn("cx=(s.a[0]+s.b[0])/2", sc_csr_show_gl.SHOW_GL)
+        self.assertRegex(sc_csr_show_gl.SHOW_GL, r"\+\(v\.px\|\|0\).{0,40}\+\(v\.py\|\|0\)")
+
     FIRE = "const V=Object.create(Show3D.prototype), I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]; Object.assign(V,{dg:20,v:{},wake(){},pose(O){ O.W=O.J.joints.map(()=>I); },obj:[{key:'S',J:{joints:[{parent:-1,pivot:[0,0,0],clip:0,q:[[0,0,0,1],[0,0,0,1]]}],clips:[{kind:'turret'}]},W:[I],pose:{},m:I},{key:'G',J:{joints:[]},W:[],pose:{},m:I}]});"
 
     def test_a_tap_is_one_shot_and_holding_keeps_the_rhythm(self):
