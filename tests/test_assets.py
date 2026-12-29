@@ -154,6 +154,24 @@ class AssetTests(unittest.TestCase):
         import sc_update
         self.assertIsNone(sc_update.version_key("models-1"))
 
+    def test_tidy_removes_only_pieces_no_list_names(self):
+        keep, gone, young = "aa" + "1" * 62, "aa" + "2" * 62, "bb" + "3" * 62
+        os.makedirs(os.path.join(self.tmp.name, "aa"))
+        os.makedirs(os.path.join(self.tmp.name, "bb"))
+        os.makedirs(os.path.join(self.tmp.name, "own"))
+        names = {f"aa/{keep}.bin": 9, f"aa/{gone}.bin": 9, f"aa/{keep}.bin.12.34.tmp": 9, "aa/notes.txt": 9, f"bb/{gone}.bin": 9, f"bb/{young}.bin": 0, f"own/{gone}.bin": 9}
+        for n, days in names.items():
+            p = os.path.join(self.tmp.name, n)
+            with open(p, "wb") as fh:
+                fh.write(b"x" * 10)
+            os.utime(p, (1e9 - days * 86400,) * 2)
+        lists = [{"blobs": [["p", 0, 10, keep]]}, {"blobs": [["p", 0, 10, "0" * 64]]}]
+        self.assertEqual(sc_assets.tidy(self.tmp.name, [lists[0], {}], now=1e9), (0, 0))      # a list could not be read
+        self.assertEqual(sc_assets.tidy(self.tmp.name, lists, now=1e9), (2, 20))
+        left = {n for n in names if os.path.exists(os.path.join(self.tmp.name, n))}
+        self.assertEqual(set(names) - left, {f"aa/{gone}.bin", f"aa/{keep}.bin.12.34.tmp"})
+        self.assertEqual(sc_assets.tidy(os.path.join(self.tmp.name, "missing"), lists), (0, 0))
+
 
 class BuildTests(unittest.TestCase):
     def test_guns_and_ships_that_only_have_mounts(self):

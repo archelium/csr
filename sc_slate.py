@@ -1866,7 +1866,7 @@ function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.l
 function namesSeen(){const e=$('#pplNames');if(!e)return;const seen=new Map();
  ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||k.npc||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
  e.innerHTML='<div class="ph">NAMES SEEN NEARBY<span class="r">from ships destroyed near you</span></div>'+
-  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed a ${esc(shipNameOf(baseCls(k.cls)))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
+  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed ${esc(anS(shipNameOf(baseCls(k.cls))))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
   '<div class="row unit">Other players only show up here when a ship near you is destroyed.</div>'}
 /* a copy of a map needs its own gradients: those of a hidden map don't draw */
 function mapCopy(h,k){return h.replace(/(id="|url\(#)(sun|sf[gcd])\b/g,'$1'+k+'$2')}

@@ -114,7 +114,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.39"
+CSR_VERSION = "2.0.0-beta.41"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1311,6 +1311,13 @@ def _spots_near(live):
     return [_SPOTS[system, n] for n in reversed(names) if (system, n) in _SPOTS]
 
 
+def _ship_speed(snap):
+    """m/s off the ship's instruments, None when it isn't sent."""
+    f = ((snap.get("vehicle") or {}).get("state") or {}).get("flight") or {}
+    v = (f.get("instruments") or {}).get("speed")
+    return v if isinstance(v, (int, float)) and 0 <= v < 1e10 else None
+
+
 def _pace(live):
     """How fast you can be moving in km/s: on foot a run, in a ship its speed with room to speed up. None when it isn't sent."""
     d = live() or {}
@@ -1320,8 +1327,8 @@ def _pace(live):
         return None
     if state.get("locomotion") == "ON_FOOT" and not state.get("seat_name"):
         return sc_screen.FOOT_KMS
-    v = (((snap.get("vehicle") or {}).get("state") or {}).get("instruments") or {}).get("speed")
-    return v * 1.5 / 1000 + .2 if isinstance(v, (int, float)) and 0 <= v < 1e6 else None
+    v = _ship_speed(snap)
+    return v * 1.5 / 1000 + .2 if v is not None else None
 
 
 def start_name_reader(live):
@@ -1517,6 +1524,33 @@ def _revs(query):
 
 
 _FEED_AT = sc_feed.Places()
+_SITE_HOLD, _SITE_LOCK = sc_sites.Hold(), threading.Lock()
+
+
+def _site_now(data, srv):
+    """{"site": the one you are at, "close": others to pick by hand}, each only when there is one."""
+    R, own = _SHARD_READER, lambda q: q if q and q["id"] == srv.get("shard") and q["t"] >= (srv.get("t") or 0) else None
+    if not R or not srv.get("shard"):
+        return {}
+    snap = data.get("snapshot") or {}
+    state = (snap.get("actor") or {}).get("state") or {}
+    foot = state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True      # nothing sent: you can't have left
+    v = _ship_speed(snap)
+    with _SITE_LOCK:
+        at, more = _SITE_HOLD.step(time.time(), srv["shard"], foot, v, own(R.ground), own(getattr(R, "rough", None)),
+                                   data["log"].get("dead_at"))
+    return {k: q for k, q in (("site", at), ("close", more)) if q}
+
+
+def _inside_now(data, srv):
+    """The station or facility you are at, when it has a plan of its insides: one more to pick by hand. From your place on the ground or in
+    the system, without one from the log's last place."""
+    g, p = srv.get("ground"), srv.get("pos")
+    if g and g["age"] < 120:
+        return sc_sites.near_inside(g["body"], [g[k] for k in "xyz"])
+    if p and p["age"] < 120:
+        return sc_sites.near_inside(at=[p[k] * 1e6 for k in "xyz"])
+    return sc_sites.near_inside(name=data["log"].get("place")) if srv.get("shard") else None
 
 
 def live_payload(live, sv=None, sp=None):
@@ -1543,12 +1577,13 @@ def live_payload(live, sv=None, sp=None):
             gnd = _SHARD_READER and _SHARD_READER.ground
             if gnd and gnd["id"] == srv.get("shard") and gnd["t"] >= (srv.get("t") or 0):
                 srv["ground"] = {**{k: round(gnd[k], 4) for k in "xyz"}, "body": gnd["body"], **_reading(gnd)}
-                at = sc_sites.near(gnd["body"], gnd["x"], gnd["y"], gnd["z"])
-                if at:
-                    srv["site"] = at
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
+            srv.update(_site_now(data, srv))
+            inn = None if srv.get("site") else _inside_now(data, srv)
+            if inn:
+                srv["close"] = [inn] + srv.get("close", [])
     except Exception:
         data["log"] = None
     data["people"] = data["bps"] = None
@@ -11061,6 +11096,14 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     tlm_root = sc_tlm_stats.tlm_dir(app_dir())
     sc_assets.setup(os.path.join(app_dir(), "models"), models_on)
     sc_show.setup(os.path.join(app_dir(), "models"), models_on)
+
+    def models_tidy():
+        n, size = sc_assets.tidy(os.path.join(app_dir(), "models"), [sc_assets.store().m, sc_show.store().m])
+        if n:
+            clog(f"{n} old model files removed, {size / 1e6:.0f} MB", _CY)
+    late = threading.Timer(120, models_tidy)       # not while the page opens
+    late.daemon = True
+    late.start()
     tlm_wake = threading.Event()
 
     def tlm_skip():

@@ -70,6 +70,11 @@ const IT_DMG={p:'Physical',e:'Energy',d:'Distortion',t:'Thermal',b:'Biochemical'
 const IT_KINDS=[['ship','Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['util','Mining & Utility','Vehicles'],['missile','Missiles & Bombs','Vehicles'],['rack','Missile Racks','Vehicles'],['shield','Shields','Components'],['power','Power Plants','Components'],['cooler','Coolers','Components'],['quantum','Quantum Drives','Components'],['radar','Radars','Components'],['life','Life Support','Components'],
   ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
 const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
+// the armor of one set: pieces with the same name apart from the word for the piece. {name: {slot: class}}
+const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms|Legs|Pants|Helmet|Backpack|Undersuit|Suit|Flight|Racing|Exploration|Base)\b/g,' ').replace(/\s+/g,' ').trim(), IT_WORN=['undersuit','legs','arms','core','helmet','backpack'];
+function itSets(list){ const S={}; for(const r of list) if(r.x.k==='armor') for(const [c,n] of [[r.c,r.n],...r.sk]){ const q=S[itSetName(n)]=S[itSetName(n)]||{}; if(!q[r.x.slot]) q[r.x.slot]=c; } return S; }
+// what a figure wears to show one piece: the piece, the rest of its set and always an undersuit
+function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const q={undersuit:'cds_undersuit_01_01_01',...sets[itSetName(name)],[slot]:cls}; return IT_WORN.map(s=>q[s]).filter(Boolean); }
 const itKind=x=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!itFires(x)&&x.t!=='Rocket'?'util':x.k==='weapon'?(itFires(x)?'weapon':'tool'):x.k;
 // peak damage a second, only where it is a plain product. The same rule as sc_specs.py
 function itDps(x){ const m=(x.modes||[])[0]||{}; return m.m==='beam'?itSum(m.dps)||null:!['single','auto'].includes(m.m)||(m.x||1)!==1||!itSum(x.dmg)?null:itSum(x.dmg)*m.rpm/60; }
@@ -78,12 +83,12 @@ const itN=(v,d=0)=>v==null?'':(+v).toLocaleString('en-US',{maximumFractionDigits
 // the columns of a kind: [title, value of (specs, ship), text]. The first one is what a kind is compared by
 const IT_COLS={
   ship:[['SCM, m/s',s=>s.scm],['Boost, m/s',s=>s.boost],['Top Speed, m/s',s=>s.max],['Pitch, \u00b0/s',s=>(s.turn||[])[0]],['Roll, \u00b0/s',s=>(s.turn||[])[2]],['Armor, HP',s=>s.armor],['Mass, t',s=>s.kg&&s.kg/1000]],
-  gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>(x.modes[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
+  gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>((x.modes||[])[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
   missile:[['Damage',x=>itSum(x.boom)],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
   shield:[['Shield, HP',x=>x.shield],['Recharge, HP/s',x=>x.regen],['Back After Break, s',x=>x.down],['Power, Segments',x=>x.use],['EM',x=>x.em]],
   power:[['Power, Segments',x=>x.make],['EM',x=>x.em],['Health, HP',x=>x.hp]],cooler:[['Coolant, /s',x=>x.cool],['Power, Segments',x=>x.use],['IR',x=>x.ir],['EM',x=>x.em]],
   quantum:[['Speed, Mm/s',x=>x.speed&&x.speed/1e6],['Cooldown, s',x=>x.wait],['EM',x=>x.em]],radar:[['Aim Assist, m',x=>x.aim],['Power, Segments',x=>x.use],['EM',x=>x.em]],life:[['Power, Segments',x=>x.use],['Health, HP',x=>x.hp]],
-  weapon:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>(x.modes[0]||{}).rpm],['Magazine',x=>x.mag],['Shot Speed, m/s',x=>x.v],['Weight, kg',x=>x.kg]],
+  weapon:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>((x.modes||[])[0]||{}).rpm],['Magazine',x=>x.mag],['Shot Speed, m/s',x=>x.v],['Weight, kg',x=>x.kg]],
   magazine:[['Rounds',x=>x.mag]],attachment:[['Damage, x',x=>(x.mod||{}).damage],['Sound, x',x=>(x.mod||{}).soundRadius],['Recoil, x',x=>(x.mod||{}).recoil],['Zoom, x',x=>(x.mod||{}).zoomScale||(x.mod||{}).secondZoomScale]],
   util:[['Health, HP',x=>x.hp],['Mass, kg',x=>x.kg]],rack:[['Health, HP',x=>x.hp]],tool:[['Weight, kg',x=>x.kg]],
   suit:[['Damage Reduction, %',x=>(x.cut||{}).p],['Coldest, \u00b0C',x=>(x.temp||[])[0]],['Hottest, \u00b0C',x=>(x.temp||[])[1]],['Radiation, REM',x=>x.rad],['Weight, kg',x=>x.kg]]};
@@ -172,6 +177,8 @@ function itTable(){
     R.slice(0,400).map(r=>`<tr data-item="${attrEsc(r.c)}" tabindex="0"><td class="p">${itSlot(r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${mixed?`<td><small>${word[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}<td><small>${esc(r.m)}</small></td>${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`).join('')+'</tbody></table>'; box.scrollTop=0;
 }
 const itBox=(t,L)=>secBox(t,'',`<div class="it-f">${L.map(([k,v,u])=>`<span>${k}</span><b>${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`);
+// what can be put on a weapon: {own, list: [[slot, name, [[class, name]]]]}, null when nothing can
+function itFit(D,x,cls){ const L=[['o','Optic'],['b','Barrel'],['u','Underbarrel']].filter(([k])=>(x.fit||{})[k]).map(([k,n])=>{ const [lo,hi,ammo]=x.fit[k], own=((D.with||{})[cls]||{})[k]; return [k,n,D.list.filter(r=>r.x.k==='attachment'&&(r.c===own||r.x.at===k&&!r.x.own&&lo<=r.x.s&&r.x.s<=hi&&(!ammo||(r.x.ammo||'').includes(ammo)))).flatMap(r=>[[r.c,r.n],...r.sk]).sort((a,b)=>a[1].localeCompare(b[1]))]; }).filter(q=>q[2].length); return L.length?{own:(D.with||{})[cls]||{},list:L}:null; }
 const itRow=(r,sub,v,bar,on)=>`<button type="button" class="it-r ${on?'s-sel':''}" data-item="${attrEsc(r.c)}" ${on?'aria-current="true"':''}>${itSlot(r)}<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(r.n)}</span>${sub?`<small>${sub}</small>`:''}${bar||''}</span><span class="v">${v||''}</span></button>`;
 function itPage(r,cls){
   const D=IT.d, x=r.x, ship=r.k==='ship', back=IT.back&&IT.back!=='items'&&SECTIONS[IT.back]?[IT.back,SECTIONS[IT.back].title]:['items','Catalog'], F=ship?itShipFacts(x,D.spec):itFacts(x), one=r.sk.find(s=>s[0]===cls), name=one?one[1]:r.n;
@@ -189,7 +196,8 @@ function itPage(r,cls){
   }
   $('#content').innerHTML=`<div class="s-page it-one"><div class="s-head it-head"><div style="min-width:0">${`<a href="#" class="s-m" data-itback="${back[0]}">\u2039 ${back[1]}</a>`}<h1 class="s-cutoff">${esc(name)}<small>${esc(itSub(r))}</small></h1></div><div class="rt">${ship&&x.load.length?`<button type="button" class="s-btn p" data-lonew="${attrEsc(r.c)}">Build Loadout</button>`:''}<a class="s-btn" href="${wikiURL(name)}" target="_blank" rel="noopener">Wiki</a></div></div><div class="it-3"><div>${F.map(([t,L])=>itBox(t,L)).join('')}</div><div><div class="it-pic">${itPic(one?{...r,c:cls}:r,{now:1,s:ship?1600:960})}</div></div><div>${right}</div></div></div>`;
   if(ship) shPlace($('.it-pic'),r.c,r.n,shGuns(x.load));
-  else if(['weapon','tool','attachment','magazine','util'].includes(r.k)) shPlace($('.it-pic'),cls,r.n,{},{tag:cls,skins:[[r.c,r.n],...r.sk],change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }});
+  else if(x.k!=='armor') shPlace($('.it-pic'),cls,r.n,{},{tag:cls,fit:itFit(D,x,cls),skins:[[r.c,r.n],...r.sk],change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }});
+  else{ D.sets=D.sets||itSets(D.list); shPlace($('.it-pic'),r.c,r.n,{},{tag:cls,skins:[[r.c,r.n],...r.sk],whole:x.slot==='undersuit',wear:solo=>solo?[cls]:itWear(D.sets,x.slot,cls,name),change:c=>{ itOpen(c); const s=$('#shPaint'); if(s) s.focus(); }}); }
   const on=$('.it-r.s-sel'); if(on) on.closest('.s-bd').scrollTop=on.offsetTop-on.closest('.s-bd').offsetTop-90;
 }
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;

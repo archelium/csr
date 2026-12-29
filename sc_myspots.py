@@ -11,6 +11,7 @@ Keeper looks once a second while the game sends telemetry. A death takes the las
 fresh and two readings agree. From the moment you go down nothing counts until you are back, so the bed you wake up in is
 never the place. The game often leaves its ACTOR_DEAD event out. What it does show: your health goes when you are down, and
 comes back bit by bit when someone picks you up. When you die, your vitals go for a moment and come back full at the bed."""
+import itertools
 import json
 import math
 import os
@@ -36,6 +37,7 @@ SEEN_S = 60                 # how often "seen" is written
 NAME_MAX = 40
 SAME_S = 90
 _LOCK = threading.RLock()
+_REMOVED = itertools.count(1)     # two removals in one millisecond are still two
 
 
 def _spot_ok(s):
@@ -471,7 +473,7 @@ class Book:
             if not self.store.change(key, lambda a: a.pop("ship", None)):
                 return {"ok": False, "status": "NOT_SAVED"}
             t = time.time()
-            self.removed = {"key": key, "ship": ship, "n": "%x" % round(t * 1000), "until": t + UNDO_S}
+            self.removed = {"key": key, "ship": ship, "n": "%x-%x" % (round(t * 1000), next(_REMOVED)), "until": t + UNDO_S}
         if self.route and self.route["id"] == sid:
             self.route = None
         return {"ok": True, "status": "OK", "undo": self.undo(key)}

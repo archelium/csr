@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the thirty-nine 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -139,6 +139,37 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.41] — 2026-12-29
+
+### New in CSR
+- **Gear Loadouts:** 3D figure, male or female, with armor, weapons, attachments and skins.
+- **Armor, Ship Guns, Missiles and Components:** 3D view in the Catalog.
+- **Ship Lights:** Headlights, landing, nav, hull and emergency lights on 3D ships.
+- **Moving Parts:** Ramps, turrets, elevators, missile bays and more on 3D ships.
+- **Fire and Launch:** Guns, missiles, bombs and rocket pods on 3D ships.
+- **Scenes:** Hangar and Space for 3D ships.
+- **Weapon Attachments:** Optics, barrels and underbarrels in the 3D view.
+- **Station Plans:** Contested zones, Onyx Facilities, QV Breaker and Logistics Stations, Distribution Centers and bunkers, with doors, elevators, keycards and fuses.
+
+### New in Kestrel
+- **Station Plans:** The same plans under SITE, by area and level.
+- **Site Map by Hand:** SITE opens the plan of a nearby site and steps through the next ones.
+- **Sunrise and Sunset:** Countdown in the map's header on foot.
+
+### Improved
+- **Position:** More reliable reading on bright backgrounds and with ReShade, steadier marker on foot.
+- **Site Map:** Stays open at a site while the position can't be read.
+- **List Beside the Map:** Only what is useful at the moment, without scrolling.
+- **Pictures:** New pictures for ship guns, missiles, components and armor.
+- **Storage:** Old 3D files are removed automatically.
+
+### Fixed
+- **Catalog:** Fixed an empty Ship Guns list.
+- **Loadouts:** Fixed columns cut off in the parts list on narrow windows.
+- **3D Models:** Fixed wrong material layers on some FPS weapons and ships, and a white plate on the Hornet F7CM.
+- **Kestrel:** Fixed large heights running into their label.
+- **Kestrel:** Fixed an empty NAV page after the game started.
 
 ## [2.0.0-beta.39] — 2026-12-29
 

@@ -214,6 +214,76 @@ class FightTests(unittest.TestCase):
                 self.assertTrue(x0 >= -1 and x0 + n <= w + 1 and y - z * .75 >= 0 and y <= h, (w, h, t, x0, x0 + n, y))
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class SideTests(unittest.TestCase):
+    """The list beside the map: what stands in it, and that it fits"""
+    N = {"tabs": 1, "clear": 0, "suit": 2, "ship": 1, "marks": 0, "doors": 6, "near": 20, "spots": 3, "save": 1, "squad": 0, "guns": 2, "cm": 1, "route": 0, "svc": 1, "svl": 0,
+         "jump": 12, "planets": 0, "where": 2, "stops": 5}
+
+    def side(self, room, v="A", n=None, **s):
+        s = dict({"map": "site", "foot": True, "combat": False, "small": False, "sq": False, "tab": None, "svc": False, "n": dict(self.N, **(n or {}))}, **s)
+        src = M.MINI_MODEL_JS + f"const s={json.dumps(s)},L=sidePlan('{v}',s),F=sideFit(L,s.n,{room});process.stdout.write(JSON.stringify([L.filter(b=>F[b[0]]).map(b=>[b[0],F[b[0]]]),L.filter(b=>F[b[0]]&&b[4]!==9).reduce((a,b)=>a+b[3]+F[b[0]]*SIDE_ROW,0)]))"
+        r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        rows, high = json.loads(r.stdout)
+        self.assertLessEqual(high, room)
+        return dict(rows), [k for k, _ in rows]
+
+    def test_at_a_site(self):
+        self.assertEqual(self.side(460)[1], ["suit", "ship", "doors"])
+        rows, order = self.side(238, n={"squad": 3, "marks": 1}, sq=True)
+        self.assertEqual(order, ["ship", "marks", "doors"])                # the squad's own rows stand over it
+        self.assertGreaterEqual(rows["doors"], 3)
+
+    def test_without_a_position_no_nearest(self):
+        self.assertEqual(self.side(460, n={"doors": 0})[1], ["suit", "ship"])
+
+    def test_elsewhere_and_the_other_maps(self):
+        self.assertEqual(self.side(460, map="grid")[1], ["suit", "ship", "near", "save"])
+        self.assertEqual(self.side(460, map="surf")[1], ["svc", "spots", "near", "save"])
+        self.assertEqual(self.side(460, map="surf", svc=True, n={"svl": 9})[1], ["svc", "svl", "save"])
+        self.assertEqual(self.side(460, map="sys")[1], ["svc", "jump", "spots", "where", "stops"])
+
+    def test_the_system_list_always_ends_with_where_you_are(self):
+        self.assertEqual(self.side(150, map="sys", foot=False)[1][-2:], ["where", "stops"])
+
+    def test_flight_and_combat_leave_the_squad_to_its_tiles(self):
+        self.assertEqual(self.side(177, foot=False, combat=True)[1], ["guns", "cm"])
+        self.assertEqual(self.side(177, foot=False, n={"route": 4}), ({"route": 4}, ["route"]))
+        for m in ("site", "grid", "surf", "sys"):
+            for combat in (True, False):
+                self.assertNotIn("squad", self.side(300, foot=False, map=m, combat=combat, n={"squad": 3})[1])
+
+    def test_the_two_suit_lines_come_together_or_not(self):
+        for room in range(90, 320, 5):
+            self.assertIn(self.side(room, n={"marks": 1})[0].get("suit"), (None, 2), room)
+
+    def test_small_map(self):
+        self.assertEqual(self.side(124, small=True)[1], ["ship", "doors"])
+        self.assertEqual(self.side(124, small=True, map="surf")[1], ["ship", "near"])
+
+    def test_the_way_can_always_be_cleared_but_not_in_a_fight(self):
+        self.assertEqual(self.side(460, n={"clear": 1})[1][0], "clear")
+        self.assertNotIn("clear", self.side(200, foot=False, combat=True, n={"clear": 1})[1])
+
+    def test_never_higher_than_its_room(self):
+        n = dict(self.N, squad=8, marks=3, route=6)
+        src = M.MINI_MODEL_JS + f"""const n={json.dumps(n)},bad=[];let k=0;for(let room=60;room<480;room+=7)for(const map of ['site','grid','surf','loc','sys'])for(const v of ['A','B'])for(const foot of [true,false])for(const tab of [null,'places'])for(const combat of [true,false]){{
+          const L=sidePlan(v,{{map,foot,combat:combat&&!foot,small:false,sq:false,tab,svc:false,n}}),F=sideFit(L,n,room),h=L.filter(b=>F[b[0]]&&b[4]!==9).reduce((a,b)=>a+b[3]+F[b[0]]*SIDE_ROW,0);k++;if(h>room)bad.push([room,map,v,foot,tab,h])}}
+          process.stdout.write(JSON.stringify([k,bad]))"""
+        k, bad = json.loads(subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30).stdout)
+        self.assertEqual((k, bad), (60 * 5 * 2 * 2 * 2 * 2, []))
+
+    def test_version_b_has_tabs(self):
+        self.assertEqual(self.side(177, "B")[1], ["tabs", "ship", "doors"])
+        self.assertEqual(self.side(177, "B", tab="places")[1][:2], ["tabs", "svc"])
+        self.assertNotIn("tabs", self.side(124, "B", small=True)[1])
+
+    def test_countdown(self):
+        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + "process.stdout.write(JSON.stringify([20,900,3570,4800,7200,-5].map(sunText)))", capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(r.stdout), ["now", "15 min", "1 h", "1 h 20 min", "2 h", "now"])
+
+
 class PageTests(unittest.TestCase):
     def test_one_map_that_moves(self):
         main = sc_live_files.built()["/live/main.js"][1]
@@ -221,6 +291,19 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("/*__MINI__*/", main)
         self.assertEqual(len(re.findall(r'id=\\?"plV\\?"', sc_slate.slate_html() + main)), 1)
         self.assertIn(".navdock", sc_slate.slate_html())
+
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_nav_open_when_the_game_goes_live(self):
+        """its map moves into MAIN then: you follow it there, NAV's own page would be empty"""
+        step = M.MINI_JS[M.MINI_JS.index("function mbStep("):]
+        step = step[:step.index("if(k==='card')")] + "}"
+        self.assertIn("go('ship')", step)
+        src = ("const did=[],MB={kind:null,on:false,m:{big:false}},Q=()=>null,ovrE={},lay=()=>0,mbShow=()=>0,mbMeasure=()=>1,mbPlace=()=>0;let page='nav',kind=null;"
+               "const mbKind=()=>kind,mbDock=k=>{MB.kind=k;MB.on=!!k&&k!=='card'},go=p=>{page=p;did.push(p)},mbHand=b=>did.push(b),document={querySelector:q=>q==='#page-'+page+'.on'?{}:null};" + step +
+               "mbStep();kind='col';mbStep();mbStep();kind=null;mbStep();page='sys';kind='col';mbStep();kind=null;page='nav';mbStep();kind='card';mbStep();process.stdout.write(JSON.stringify(did))")
+        r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertEqual(json.loads(r.stdout), ["ship", True])
 
     def test_reduced_motion_jumps(self):
         self.assertIn("prefers-reduced-motion:reduce", M.MINI_JS)
