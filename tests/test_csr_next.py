@@ -98,6 +98,13 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
             self.assertIn(s, html)
         self.assertEqual(self.js("nxFind('cooler'); return [section,BP.q,BP.key]"), ["blueprints", "cooler", None])
 
+    def test_open_now_tiles_open_their_blueprint(self):
+        """2026-12-30: their click was only known on the Blueprints page, on What's Next they did nothing"""
+        html = self.js("secNext(); return EL['#content'].innerHTML")
+        self.assertIn('data-bp="C"', html)
+        self.assertNotIn("data-pick=", html)
+        self.assertEqual(self.js("click({bp:'C'}); return [section,BP.key]"), ["blueprints", "C"])
+
     def test_buttons_land_on_the_contract(self):
         got = self.js("click({way:'1',waykey:'K1'}); const h=EL['#content'].innerHTML; return [section,BP.key,BP.way,/<b class=\"t\">Raid the Base/.test(h),/s-ctr s-sel\" data-way=\"1\"/.test(h)]", pins=["K1"])
         self.assertEqual(got, ["blueprints", "K1", 1, True, True])

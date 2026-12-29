@@ -164,6 +164,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Catalog:** Added mining lasers and tractor beams to Stock Parts. Removed unfinished parts and parts of capital ships.
 - **Kestrel on Phones:** Fixed the empty area under the map on NAV.
 - **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
+- **Kestrel's Star Map:** Fixed your place's name cut off at the edge of the small map.
+- **What's Next:** Fixed the blueprints under Open to You Now not opening.
 
 ## [2.0.0-beta.45] — 2026-12-30
 

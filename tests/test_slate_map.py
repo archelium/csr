@@ -36,6 +36,21 @@ class _Node(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node not installed")
+class LabelTests(unittest.TestCase):
+    def test_a_name_stays_inside_the_map(self):
+        """2026-12-30: YOU, PSS Lambda was cut at the edge of the small star map"""
+        import re
+        import sc_slate
+        fn = re.search(r"function labX\(.*", sc_slate.SLATE_JS).group(0)
+        js = fn + "\nprocess.stdout.write(JSON.stringify([labX(300,'YOU',true),labX(470,'YOU · PSS Lambda',true),labX(470,'YOU',true),labX(90,'YOU · Levski',false)]))"
+        r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        mid, right, near, left = json.loads(r.stdout or self.fail(r.stderr))
+        self.assertEqual((mid, near), (300, 470))
+        self.assertLessEqual(right + 16 * 4.6, 516.01)
+        self.assertGreaterEqual(left - 12 * 3.5, 83.99)
+
+
+@unittest.skipUnless(NODE, "node not installed")
 class MapFollowTests(_Node):
     def mode(self, **kw):
         return self.js("M.mapWant(%s)" % json.dumps(dict(BASE, **kw)))["mode"]
