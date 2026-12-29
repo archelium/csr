@@ -1,5 +1,7 @@
 # Squad Relay
 
+The server behind **Squad Uplink** in CSR's settings.
+
 Passes sealed positions between the members of a squad. It can't read them: the key stays on the members' PCs.
 Nothing is written to disk. A position is forgotten after 15 seconds.
 

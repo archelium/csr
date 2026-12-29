@@ -12,7 +12,7 @@ CLOSED_S = 300          # the game may crash and come back, then the squad goes 
 GROUND_S = 600          # an older position isn't sent any more
 LOOK_S = 6
 GONE_S = 5              # no vitals this long while downed: dead
-SAID = {"NO_RELAY": "No relay link in CSR's settings.", "NO_NAME": "Join a server first.", "NO_CODE": "No squad code on the PC's clipboard.",
+SAID = {"NO_RELAY": "No Squad Uplink in CSR's settings.", "NO_NAME": "Join a server first.", "NO_CODE": "No squad code on the PC's clipboard.",
         "BUSY": "The clipboard is in use. Try again.", "BAD_CODE": "That's not a squad code.", "ON": "You're in a squad already.", "OFF": "You're in no squad.",
         "NO_PLACE": "Your position isn't known.", "GONE": "That's gone already.", "BAD": "Bad request."}
 
