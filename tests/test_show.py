@@ -88,7 +88,12 @@ class Answers(unittest.TestCase):
         self.assertEqual(call(["c", "h", "b", "gone"], "c", "m"), [["C~m", "c", None], ["H~m", "h", None], ["B~m", "b", ["on c"]]])
         self.assertEqual(call(["c", "h", "b"], "c", "f"), [["C~f", "c", None], ["B~m", "b", ["usual f"]]])      # no female helmet
         self.assertEqual(call(["c", "h"], "h", "f"), [["C~m", "c", None], ["H~m", "h", None]])                  # the page's own piece decides the body
-        self.assertEqual(node(f"return [['c','h'],['c'],['gone']].map(L=>shPieces(L,{json.dumps(m)},'c','m',true).map(p=>p[0]))"), [["C~m", "H~m"], ["C~m", "head~m"], []])
+        self.assertEqual(node(f"return [['c','h'],['c'],['gone']].map(L=>shPieces(L,{json.dumps(m)},'c','m',true).map(p=>p[0]))"), [["C~m", "H~m", "body~m", "face~m"], ["C~m", "body~m", "face~m", "hair~m"], []])
+        m["u"] = {"id": "U_heavy_suit", "slot": "undersuit", "g": "f", "back": None}
+        self.assertEqual(node(f"return [[],['u']].map(L=>shPieces(L,{json.dumps(m)},'x','f',true).map(p=>p[0]))"), [["body~f", "face~f", "hair~f"], ["U_heavy_suit~f", "face~f", "hair~f"]])      # no gear: underwear. An undersuit covers the body
+        m["q"] = {"id": "qrt_combat_heavy_helmet_03_01_01", "slot": "helmet", "g": "mf", "back": None}
+        self.assertEqual(node(f"return shPieces(['q'],{json.dumps(m)},'q','m',true).map(p=>p[0])")[1:], ["body~m", "neck~m"])
+        self.assertEqual(node("const w=(h,...k)=>shStance(h,k.map(x=>[x]));return [w('','a_light_core~m','a_heavy_helmet~m'),w('','a_heavy_arms~m'),w('p','a_heavy_arms~m'),w('a')]"), ["a", "w", "r", "p"])
 
     def test_every_listed_skin_has_a_model_and_both_pictures(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
@@ -513,7 +518,7 @@ class Page(unittest.TestCase):
         self.assertEqual([k for k in d["weapons"] if k not in m["hand"]], [])
         self.assertTrue(all(len(f) == 7 for v in d["armor"].values() for f in v.values()))
         self.assertTrue(all(len(v["c"]) == 3 and all(len(v[k]) == 7 for k in "lroub" if k in v) for v in d["weapons"].values()))
-        self.assertEqual({k: sorted(v) for k, v in d["poses"].items()}, {k: ["f", "m"] for k in "arp"})
+        self.assertEqual({k: sorted(v) for k, v in d["poses"].items()}, {k: ["f", "m"] for k in "aprw"})
 
     ID = [0, 0, 0, 0, 0, 0, 1]
 
