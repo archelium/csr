@@ -282,6 +282,13 @@ class Real(unittest.TestCase):
         self.assertEqual(d["also"]["rsi_aurora_gs_mr"], "rsi_aurora_mr")
         self.assertTrue(all(v in d["ships"] and k not in d["ships"] for k, v in d["also"].items()))
 
+    def test_unfinished_and_carrier_parts_are_not_listed(self):
+        shown = {r[0] for r in sc_specs.catalog(REAL)}
+        for c in ("radr_default", "cool_iasi_s01_name", "powr_s01_iasi_namea_scitem", "powr_rsi_s04_bengal_scitem", "behr_javelinballisticcannon_s7", "mrck_s12_aegs_javelin"):
+            self.assertIsNotNone(REAL.of(c), c)
+            self.assertNotIn(c, shown)
+        self.assertLessEqual({"qdrv_wetk_s04_idris_temp", "misl_s02_cs_fski_tempest", "radr_wlop_s01_capston"} & set(REAL.d["of"]), shown)
+
     def test_the_atls(self):
         """A suit that walks: a record of its own kind, no flight data."""
         d = REAL.d

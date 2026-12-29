@@ -899,6 +899,13 @@ class ShipIndex:
             self._resolved[cls] = self.by_name[alias]
             return self.by_name[alias]
         base = SHIP_VARIANT.sub("", cls)
+        # the game's own name of this very class, when RSI lists a ship of that name: "drak_cutlass_blue" is no Cutlass Red
+        named = {_norm(n): r for n, r in self.by_name.items() if n not in {x["name"] for x in self.extra.values()}}
+        for c in (cls, base):
+            rec = named.get(_norm((self.game.get(c.lower()) or {}).get("name") or ""))
+            if rec:
+                self._resolved[cls] = rec
+                return rec
         parts = base.split("_")
         code, tokens = parts[0], [p for p in parts[1:] if p]
         rec = next((r for c, r in self.extra.items() if r.get("exact") and c.lower() == base.lower()), None)
