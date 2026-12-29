@@ -1,7 +1,7 @@
 """The 3D ships, FPS weapons and armor of the Catalog and the Loadouts: what /api/3d sends. Desktop only.
 
-The pieces are in packs of their own on GitHub, listed in sc_show.json like sc_assets.json lists its own, so Download All in the
-settings leaves them alone: they are fetched ship by ship, checked and kept in CSR-data\\models like the pictures.
+The pieces are in packs of their own on GitHub, listed in sc_show.json like sc_assets.json lists its own, fetched one by one,
+checked and kept in CSR-data\\models like the pictures. Settings > Downloads fetches many at once (sc_downloads.py).
 
 sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, and for the ships with a model of their own
   paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.

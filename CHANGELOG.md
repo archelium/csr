@@ -149,6 +149,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### New in CSR
 - **First Start:** One page from the game folder to the main account, with the logo in 3D.
 - **Tour:** Six steps through CSR. Also in the menu behind your name.
+- **Downloads:** Settings > Downloads shows 3D models and pictures by kind, with download, remove, size limit and automatic cleanup.
 
 ### Improved
 - **Logo:** CSR in copper and steel, Kestrel stays blue-green.

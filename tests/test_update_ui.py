@@ -49,12 +49,13 @@ class SettingsTests(unittest.TestCase):
 
     def test_a_section_for_every_tab(self):
         tabs = re.findall(r'data-set="(\w+)"', self.WINDOW)
-        self.assertEqual(tabs, ["updates", "transfer", "online", "telemetry", "kestrel"])
+        self.assertEqual(tabs, ["updates", "transfer", "online", "downloads", "telemetry", "kestrel"])
         self.assertEqual(re.findall(r'<section class="set-p" id="set-(\w+)"', self.WINDOW), tabs)
 
     def test_controls_are_in_their_section(self):
         for name, ids in {"transfer": "dmExport dmExportTlm dmLogsBtn dmHint dmPasteToggle dmPastePath dmPasteGo dmImportBtn dmFile dmMsg",
                           "online": "olWhen olBtn",
+                          "downloads": "dlUsed dlFree dlBar dlRows dlMsg mdlOn mdl3d dlLimit dlDays dlPause dlAll",
                           "telemetry": "tlmChannels tlmRec tlmRecord tlmDetail tlmKeep tlmMax tlmGroups tlmDisk tlmDeleteAll tlmUnmatched tlmErr",
                           "kestrel": "tlmPhone tlmPhoneBox tlmQr tlmUrl tlmNewLink tlmReadName tlmReadClip tlmPowerKeys kesErr"}.items():
             part = self.section(name)

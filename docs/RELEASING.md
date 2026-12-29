@@ -8,6 +8,8 @@ Set the version in `sc_stats.py` (`CSR_VERSION`) and `make_release.py` (`VERSION
 date the changelog section. `csr.spec` reads the version from `sc_stats.py` for the exe's
 Windows details.
 
+When `sc_show.json` changed: `py -3 tools/build_show_uses.py <folder with the packs>`.
+
 ## 2. Build
 
 ```

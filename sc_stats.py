@@ -77,6 +77,7 @@ import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
 import sc_csr_tour
+import sc_csr_downloads
 import sc_font
 import sc_csr_trades
 import sc_pay
@@ -102,6 +103,7 @@ import sc_slate_ships
 import sc_squad
 import sc_squad_live
 import sc_assets
+import sc_downloads
 import sc_rep
 import sc_slate_meshes
 import sc_screen
@@ -1927,12 +1929,11 @@ def models_switch(on):
         cfg.pop("models", None)
         if not on:
             cfg["models"] = False
-            sc_assets.store().cancel_all()
         return save_config(cfg)
 
 
 def show_on():
-    """Settings > Online Data > 3D ships in the Catalog, in Loadouts and on your ships' pages."""
+    """Settings > Downloads > 3D Models in the Catalog, in Loadouts and on your ships' pages."""
     return load_config().get("show3d") is not False
 
 
@@ -1945,8 +1946,50 @@ def show_switch(on):
         return save_config(cfg)
 
 
+_MY_SHIPS = []              # class of every ship the player flew, from the last scan
+
+
+def my_ships(data):
+    """The classes on the Ships page, of every account. LIVE's, or those of the test servers when there is nothing on LIVE."""
+    def flown(ch):
+        return [s.get("c") for a in (ch.get("acct") or {}).values() for s in ((a.get("csr") or {}).get("ships") or {}).get("list") or []]
+    ch = data.get("ch") or {}
+    rows = flown(ch.get("LIVE") or {}) or [c for x in ch.values() for c in flown(x)]
+    return list(dict.fromkeys(c.lower() for c in rows if c))
+
+
+def downloads_setup(folder):
+    """Both stores and what Settings > Downloads knows about them."""
+    return sc_downloads.setup(sc_assets.setup(folder, models_on), sc_show.setup(folder, models_on), folder,
+                              load=lambda: load_config().get("downloads"), save=lambda s: update_config(downloads=s) is not None,
+                              running=_sc_process_running, ships=lambda: _MY_SHIPS)
+
+
 def models_state():
-    return dict(sc_assets.store().state(), show=show_on())
+    return dict(sc_downloads.library().state(), on=models_on(), show=show_on())
+
+
+def models_post(what, body):
+    """POST /api/models/<what>. body: {"kind"} for start, stop and remove, the new choices for set."""
+    lib = sc_downloads.library()
+    try:
+        q = json.loads(body or "{}")
+    except ValueError:
+        q = None
+    if not isinstance(q, dict):
+        return {"ok": False}
+    if what in ("on", "off"):
+        got = {"ok": bool(models_switch(what == "on"))}
+    elif what in ("3d-on", "3d-off"):
+        got = {"ok": bool(show_switch(what == "3d-on"))}
+    elif what == "set":
+        got = lib.set({k: v for k, v in q.items() if k != "sure"}, q.get("sure") is True)
+    else:
+        kind = q.get("kind")
+        if kind not in sc_downloads.KINDS + (sc_downloads.MINE, "all"):
+            return {"ok": False}
+        got = {"start": lib.start, "stop": lambda k: {"ok": lib.stop(k)}, "remove": lambda k: dict(lib.remove(k), ok=True)}[what](kind)
+    return dict(got, models=models_state())
 
 
 def _json_safe(o):
@@ -8466,8 +8509,8 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
             .replace("<!--__ICON__-->", sc_csr_steel.ICON)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -8885,8 +8928,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .pastehint{font-size:12px}
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
-#olWhen,#mdlWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
-#mdlWhen{color:var(--dim);font-variant-numeric:tabular-nums}#mdlBar{margin-top:12px}#mdlBar .tlmchk{display:flex;gap:8px;align-items:center;margin-top:8px}
+#olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
@@ -8934,7 +8976,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .set-l{padding:16px 10px 8px;border-right:0;border-bottom:1px solid var(--glass-line)}
   .set-l .mh{margin:0 0 10px;padding:0 8px}
   .set-n{display:none}
-  .set-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+  .set-tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
   .set-tabs button{flex-direction:column;justify-content:center;gap:5px;height:54px;padding:0;font-size:11.5px;white-space:nowrap}
   .set-r{padding:16px 18px 18px}
   .set-p>h3{display:none}
@@ -9092,6 +9134,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <button type="button" role="tab" id="setTab-updates" data-set="updates" data-ic="refresh" aria-controls="set-updates">Updates</button>
       <button type="button" role="tab" id="setTab-transfer" data-set="transfer" data-ic="transfer" aria-controls="set-transfer">Transfer</button>
       <button type="button" role="tab" id="setTab-online" data-set="online" data-ic="satellite" aria-controls="set-online">Online Data</button>
+      <button type="button" role="tab" id="setTab-downloads" data-set="downloads" data-ic="export" aria-controls="set-downloads">Downloads</button>
       <button type="button" role="tab" id="setTab-telemetry" data-set="telemetry" data-ic="pulse" aria-controls="set-telemetry">Telemetry</button>
       <button type="button" role="tab" id="setTab-kestrel" data-set="kestrel" data-ic="tablet" aria-controls="set-kestrel">Kestrel</button>
     </div>
@@ -9145,14 +9188,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
       <button class="mbtn ghost" id="olBtn">Update Now</button>
     </div>
-    <div class="onlinebar" id="mdlBar">
-      <div>
-        <div class="ol-s"><b>3D Models and Pictures.</b> Downloaded from GitHub the first time they're needed, then kept on this PC.</div>
-        <label class="tlmchk"><input type="checkbox" id="mdlOn"> <span>Download when needed</span></label>
-        <label class="tlmchk"><input type="checkbox" id="mdl3d"> <span>3D ships</span></label>
-        <div id="mdlWhen"></div>
+  </section>
+  <section class="set-p" id="set-downloads" role="tabpanel" aria-labelledby="setTab-downloads" hidden>
+    <h3>Downloads</h3>
+    <div class="dl">
+      <div class="bx"><div class="dl-top"><span><b id="dlUsed">—</b> <span class="m" id="dlOf"></span></span><span class="m" id="dlFree"></span></div>
+        <div class="dl-bar" id="dlBar" aria-hidden="true"></div><div class="dl-lg" id="dlLegend"></div></div>
+      <div class="bx"><table><tbody id="dlRows"><tr><th scope="col">Models and Pictures</th><th scope="col" class="r">On This PC</th><th scope="col" class="r">All</th><th class="b"></th><th class="b"></th></tr></tbody></table>
+        <div class="dl-msg" id="dlMsg" role="status"></div></div>
+      <div class="bx dl-set">
+        <label for="mdlOn">Download When Needed</label><input type="checkbox" class="sw" id="mdlOn">
+        <label for="mdl3d">3D Models</label><input type="checkbox" class="sw" id="mdl3d">
+        <label for="dlLimit">Size Limit</label><span class="selwrap"><select id="dlLimit"><option value="">No Limit</option><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option><option value="3000">3 GB</option></select></span>
+        <label for="dlDays">Remove If Unused For</label><span class="selwrap"><select id="dlDays"><option value="">Never</option><option value="30">30 Days</option><option value="90">90 Days</option><option value="180">180 Days</option></select></span>
+        <div class="dl-ask" id="dlAsk" role="alert" hidden><span id="dlAskT"></span><button type="button" class="s-btn s y" id="dlYes">Remove</button><button type="button" class="s-btn s" id="dlNo">Cancel</button></div>
+        <label for="dlPause">Pause While the Game Runs</label><input type="checkbox" class="sw" id="dlPause">
       </div>
-      <button class="mbtn ghost" id="mdlBtn">Download All</button>
+      <div class="dl-ft" id="dlAll"><button type="button" class="s-btn s">Remove All</button><button type="button" class="s-btn s">Download All</button></div>
     </div>
   </section>
   <section class="set-p" id="set-telemetry" role="tabpanel" aria-labelledby="setTab-telemetry" hidden>
@@ -10266,22 +10318,6 @@ $('#olBtn').onclick=()=>{
     CSRTerm.fail('CSR is not running. Start it again.'); });
 };
 
-// ---- 3D models and pictures from GitHub ----
-let MDL=null, mdlT=0;
-function mdlShow(m){
-  if(m) MDL=m; if(!MDL||!$('#mdlBar')) return;
-  const mb=n=>fmt(Math.round(n/1e6))+' MB', full=MDL.have>=MDL.total, b=$('#mdlBtn');
-  $('#mdlBar').hidden=!MDL.total; $('#mdlOn').checked=MDL.on; $('#mdl3d').checked=MDL.show;
-  $('#mdlWhen').textContent=full?`All on this PC, ${mb(MDL.of)}`:`${mb(MDL.bytes)} of ${mb(MDL.of)} on this PC`+(MDL.error&&!MDL.running?'. No connection to GitHub, try again later.':'');
-  b.textContent=MDL.running?'Stop':'Download All'; b.disabled=full||(!MDL.on&&!MDL.running);
-  clearTimeout(mdlT); if(MDL.running&&$('#set-online').offsetParent) mdlT=setTimeout(mdlLoad,1000);
-}
-function mdlLoad(){ fetch('/api/models').then(r=>r.json()).then(mdlShow).catch(()=>{}); }
-function mdlPost(w){ fetch('/api/models/'+w,{method:'POST'}).then(r=>r.json()).then(r=>mdlShow(r.models)).catch(()=>{}); }
-$('#mdlBtn').onclick=()=>mdlPost(MDL&&MDL.running?'cancel':'all');
-$('#mdlOn').onchange=e=>mdlPost(e.target.checked?'on':'off');
-$('#mdl3d').onchange=e=>fetch('/api/models/3d-'+(e.target.checked?'on':'off'),{method:'POST'}).then(r=>r.json()).then(r=>{ mdlShow(r.models); shSwitched(); }).catch(()=>{});
-
 // ---- settings window ----
 // setOpen('telemetry') opens one section. Without a name it's Updates while one is waiting,
 // otherwise the section that was open last.
@@ -10292,13 +10328,13 @@ function setShow(name){
   setLast=name;
   setTabs.forEach(b=>{ const on=b.dataset.set===name; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1;
     $('#set-'+b.dataset.set).hidden=!on; });
-  $('.set-r').scrollTop=0;
+  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad();
 }
 function setOpen(name){
   if(!SERVED){ modal('offlineModal',true); return; }
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
-  $('#dmMsg').textContent=''; olWhen(); mdlLoad(); setShow(name||(waiting?'updates':setLast));
+  $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
   modal('dataModal',true); tlmOpen(true); $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
@@ -11079,6 +11115,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 state["error"] = state["error"] or "No logs in this folder. Start the game once, or pick another folder."
                 return False
             state["who"] = sc_csr_first.accounts(data)
+            _MY_SHIPS[:] = my_ships(data)
             state["html"] = open(out_path, encoding="utf-8").read()
             _PLAN_NOW.clear()                     # the new page has them built in
             state["configured"] = True
@@ -11148,13 +11185,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     # and the page rebuild after a recording closes run on tlm_worker, never on the
     # recorder thread or a request thread.
     tlm_root = sc_tlm_stats.tlm_dir(app_dir())
-    sc_assets.setup(os.path.join(app_dir(), "models"), models_on)
-    sc_show.setup(os.path.join(app_dir(), "models"), models_on)
+    downloads_setup(os.path.join(app_dir(), "models"))
 
     def models_tidy():
         n, size = sc_assets.tidy(os.path.join(app_dir(), "models"), [sc_assets.store().m, sc_show.store().m])
         if n:
             clog(f"{n} old model files removed, {size / 1e6:.0f} MB", _CY)
+        sc_downloads.library().watch(lambda text: clog(text, _CY))
     late = threading.Timer(120, models_tidy)       # not while the page opens
     late.daemon = True
     late.start()
@@ -11622,14 +11659,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # reply first, then bring the process down from a side thread so the
                 # browser actually receives the response
                 threading.Thread(target=_power_down, args=(False,), daemon=True).start()
-            elif p in ("/api/models/all", "/api/models/cancel", "/api/models/on", "/api/models/off",
-                       "/api/models/3d-on", "/api/models/3d-off"):
-                self._body()
-                st = sc_assets.store()
-                ok = {"all": st.start_all, "cancel": st.cancel_all, "on": lambda: models_switch(True),
-                      "off": lambda: models_switch(False), "3d-on": lambda: show_switch(True),
-                      "3d-off": lambda: show_switch(False)}[p.rsplit("/", 1)[1]]()
-                self._send(200, json.dumps({"ok": bool(ok), "models": models_state()}))
+            elif p in ("/api/models/start", "/api/models/stop", "/api/models/remove", "/api/models/set",
+                       "/api/models/on", "/api/models/off", "/api/models/3d-on", "/api/models/3d-off"):
+                self._send(200, json.dumps(models_post(p.rsplit("/", 1)[1], self._body())))
             elif p in ("/api/update/start", "/api/update/cancel", "/api/update/seen", "/api/update/check",
                        "/api/update/settings"):
                 u, what, ok = _UPDATER["u"], p.rsplit("/", 1)[1], False

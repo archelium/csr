@@ -5,7 +5,7 @@ One view at a time (SH). A page that draws itself anew calls shPlace() again and
 It starts by itself unless you chose Picture or the game runs, then it waits for the 3D button. When its page is gone the
 graphics memory is freed within two seconds.
 Your own ship's page asks for it with wait: the picture stays until you press 3D there, and that choice is not kept.
-A PC that draws the first frames too slowly loses the reflection on the ground first and goes back to the picture once, by itself. Settings > Online Data turns it all off."""
+A PC that draws the first frames too slowly loses the reflection on the ground first and goes back to the picture once, by itself. Settings > Downloads > 3D Models turns it all off."""
 
 SHOW_CSS = r"""
 .sh-on .s-pic,.sh-on .s-dim,.s-one .pic.sh-on::before{opacity:0}.sh-cv{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none;opacity:0;transition:opacity .25s}.sh-cv.in{opacity:1}.sh-cv:active{cursor:grabbing}

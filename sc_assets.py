@@ -3,6 +3,7 @@
 They sit in a few pack files on a release of their own (tag models-N, no version number, the updater
 skips it). sc_assets.json lists every piece: pack, place in the pack, size, SHA-256. One piece is
 fetched with a Range request, checked and kept in CSR-data\\models. After that it's read from there.
+sc_downloads.py counts, limits and removes what is in that folder.
 
 sc_assets.json: {"tag", "packs": {name: {"file", "size"}}, "items": {name: {key lower: n}},
                  "blobs": [[pack, offset, length, sha256], ...]}"""
@@ -21,8 +22,9 @@ import sc_update
 
 FILE = "sc_assets.json"
 MAX_BLOB = 40 * 1000 * 1000
-RUN_MAX = 4 * 1000 * 1000        # Download All fetches neighbours together, up to this much
+RUN_MAX = 4 * 1000 * 1000        # a download of many fetches neighbours together, up to this much
 WAIT_S = 25                      # how long a page's request waits for a download
+TOUCH_S = 24 * 3600              # the date of a file says when it was last used, to the day
 REST_S = 20                      # no new try this long after a failed one
 LINK_S = 240                     # GitHub's signed address of a pack is good for a few minutes
 
@@ -36,6 +38,10 @@ class Offline(Exception):
     """The piece exists and can't be fetched right now."""
 
 
+class Stopped(Exception):
+    """The download was stopped by its button."""
+
+
 class Store:
     def __init__(self, manifest, folder, opener=None, enabled=lambda: True, now=time.monotonic):
         self.m, self.dir, self.enabled, self.now = manifest or {}, folder, enabled, now
@@ -45,9 +51,7 @@ class Store:
         self.slots = threading.BoundedSemaphore(4)
         self.rest = 0.0
         self.links = {}
-        self.all = {"running": False, "error": None}
-        self.stop = threading.Event()
-        self._have = None
+        self.saved = self.used = lambda n: None      # sc_downloads.py listens here
 
     # --- looking up
     def find(self, name, key):
@@ -75,12 +79,21 @@ class Store:
         except OSError:
             return None
         if self._ok(n, b):
+            self._touch(n)
             return b
         try:
             os.remove(self.path(n))
         except OSError:
             pass
         return None
+
+    def _touch(self, n):
+        self.used(n)
+        try:
+            if time.time() - os.stat(self.path(n)).st_mtime > TOUCH_S:
+                os.utime(self.path(n))
+        except OSError:
+            pass
 
     def _ok(self, n, b):
         _, _, size, sha = self.m["blobs"][n]
@@ -118,8 +131,8 @@ class Store:
                 return b
 
     # --- network
-    def _fetch(self, run):
-        """Neighbouring pieces of one pack in one request: {number: bytes}, all of them saved."""
+    def _fetch(self, run, stop=None):
+        """Neighbouring pieces of one pack in one request: {number: bytes}, all of them saved. stop() ends it with Stopped."""
         blobs = self.m["blobs"]
         pack, first = blobs[run[0]][0], blobs[run[0]][1]
         size = blobs[run[-1]][1] + blobs[run[-1]][2] - first
@@ -127,7 +140,7 @@ class Store:
             raise Offline()
         for last in (False, True):           # one hiccup is not offline: a second try with a fresh address
             try:
-                data = self._range(pack, first, size)
+                data = self._range(pack, first, size, stop) if stop else self._range(pack, first, size)
                 out = {n: data[blobs[n][1] - first:blobs[n][1] - first + blobs[n][2]] for n in run}
                 if not all(self._ok(n, b) for n, b in out.items()):
                     raise ValueError("wrong content")
@@ -143,7 +156,7 @@ class Store:
             self._save(n, b)
         return out
 
-    def _range(self, pack, first, size):
+    def _range(self, pack, first, size, stop=None):
         link, until = self.links.get(pack, (None, 0))
         url = link if self.now() < until else (
             f"{sc_update.DOWNLOAD_PREFIX}{self.m['tag']}/{self.m['packs'][pack]['file']}")
@@ -154,6 +167,8 @@ class Store:
                 self.links[pack] = (r.geturl(), self.now() + LINK_S)
             parts, got = [], 0
             while got < size:
+                if stop and stop():
+                    raise Stopped()
                 b = r.read(min(256 * 1024, size - got))
                 if not b:
                     raise ValueError("connection ended early")
@@ -172,35 +187,13 @@ class Store:
         except OSError:
             sc_update._remove(tmp)           # disk full or read-only: the piece still gets used
             return
-        with self.lock:
-            if self._have is not None:
-                self._have.add(n)
+        self.saved(n)
 
-    # --- everything at once
-    def _on_disk(self):
-        if self._have is None:
-            have = set()
-            for n, b in enumerate(self.m.get("blobs") or []):
-                try:
-                    if os.path.getsize(self.path(n)) == b[2]:
-                        have.add(n)
-                except OSError:
-                    pass
-            with self.lock:
-                self._have = have
-        with self.lock:
-            return set(self._have)
-
-    def state(self):
-        """For the settings window: pieces and bytes here, pieces and bytes in all."""
-        blobs, have = self.m.get("blobs") or [], self._on_disk()
-        return {"have": len(have), "total": len(blobs), "bytes": sum(blobs[n][2] for n in have),
-                "of": sum(b[2] for b in blobs), "on": bool(self.enabled()), **self.all}
-
-    def runs(self):
-        """What's missing, cut into requests of neighbours."""
-        blobs, have, out = self.m.get("blobs") or [], self._on_disk(), []
-        for n in sorted(set(range(len(blobs))) - have, key=lambda i: (blobs[i][0], blobs[i][1])):
+    # --- many at once
+    def runs(self, want):
+        """These pieces, cut into requests of neighbours."""
+        blobs, out = self.m.get("blobs") or [], []
+        for n in sorted(want, key=lambda i: (blobs[i][0], blobs[i][1])):
             b, last = blobs[n], blobs[out[-1][-1]] if out else None
             if last and last[0] == b[0] and last[1] + last[2] == b[1] and b[1] + b[2] - blobs[out[-1][0]][1] <= RUN_MAX:
                 out[-1].append(n)
@@ -208,37 +201,51 @@ class Store:
                 out.append([n])
         return out
 
-    def start_all(self):
-        with self.lock:
-            if self.all["running"] or not self.enabled():
-                return False
-            self.all = {"running": True, "error": None}
-            self.stop.clear()
-        threading.Thread(target=self._all, name="models", daemon=True).start()
-        return True
 
-    def cancel_all(self):
-        self.stop.set()
-        return True
+def linked(st):
+    """A link or junction, from its lstat. Python 3.11 sees a junction as a plain folder."""
+    return stat.S_ISLNK(st.st_mode) or bool(getattr(st, "st_file_attributes", 0) & 0x400)
 
-    def _all(self):
-        err = None
+
+def listing(folder):
+    """{sha256: (size, last used)} of the pieces in the folder. Only names this store gives, links are left out."""
+    out = {}
+    for d in range(256):
+        sub = os.path.join(folder, f"{d:02x}")
         try:
-            for run in self.runs():
-                for left in (2, 1, 0):
-                    if self.stop.is_set():
-                        return
-                    try:
-                        with self.slots:
-                            self._fetch(run)
-                        break
-                    except Offline:
-                        if not left:
-                            err = "offline"
-                            return
-                        self.stop.wait(3)
-        finally:
-            self.all = {"running": False, "error": err}
+            if linked(os.lstat(sub)):
+                continue
+            with os.scandir(sub) as rows:
+                for e in rows:
+                    m = re.fullmatch(r"([0-9a-f]{64})\.bin", e.name)
+                    if m and e.name[:2] == f"{d:02x}":
+                        st = e.stat(follow_symlinks=False)
+                        if stat.S_ISREG(st.st_mode) and not linked(st):
+                            out[m[1]] = (st.st_size, st.st_mtime)
+        except OSError:
+            continue
+    return out
+
+
+def remove(folder, sha):
+    """Deletes one piece: its bytes, 0 when it was gone already, None when it stays: in use, no plain file, or a name that is no
+    SHA-256. Never through a link or junction."""
+    if not re.fullmatch(r"[0-9a-f]{64}", str(sha)):
+        return None
+    sub = os.path.join(folder, sha[:2])
+    p = os.path.join(sub, sha + ".bin")
+    try:
+        if linked(os.lstat(sub)):
+            return None
+        st = os.lstat(p)
+        if not stat.S_ISREG(st.st_mode) or linked(st):
+            return None
+        os.remove(p)
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        return None
+    return st.st_size
 
 
 def tidy(folder, manifests, now=None, age=24 * 3600):
@@ -252,7 +259,7 @@ def tidy(folder, manifests, now=None, age=24 * 3600):
     for d in range(256):
         sub = os.path.join(folder, f"{d:02x}")
         try:
-            names = os.listdir(sub)
+            names = [] if linked(os.lstat(sub)) else os.listdir(sub)
         except OSError:
             continue
         for name in names:
