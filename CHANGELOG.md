@@ -165,6 +165,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Shot Colors:** Bolts and beams in the colors of the game. Laser repeaters are red.
 - **Ship Guns:** One look on every ship. The S10 guns of the Idris follow its paint.
 - **Special Editions:** Best in Show, Pirate and Valiant editions open in their own paint.
+- **Shimmering Paints:** Lightning on Shocking Blue, colors that change with the view on Electric Blue and others.
 - **3D Armor:** Missing patterns, visors and the mohawk of the Deadhead helmets.
 - **FPS Weapons:** Missing camo patterns, shimmering skins and scopes.
 - **Components and Ship Guns:** Missing colors and markings, black Sion compensators.
