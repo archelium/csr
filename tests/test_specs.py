@@ -282,12 +282,27 @@ class Real(unittest.TestCase):
         self.assertEqual(d["also"]["rsi_aurora_gs_mr"], "rsi_aurora_mr")
         self.assertTrue(all(v in d["ships"] and k not in d["ships"] for k, v in d["also"].items()))
 
-    def test_unfinished_and_carrier_parts_are_not_listed(self):
+    def test_unfinished_parts_are_not_listed(self):
         shown = {r[0] for r in sc_specs.catalog(REAL)}
-        for c in ("radr_default", "cool_iasi_s01_name", "powr_s01_iasi_namea_scitem", "powr_rsi_s04_bengal_scitem", "behr_javelinballisticcannon_s7", "mrck_s12_aegs_javelin"):
+        for c in ("radr_default", "cool_iasi_s01_name", "powr_s01_iasi_namea_scitem", "powr_rsi_s04_bengal_scitem", "vncl_gen2_tachyonbeam_s10"):
             self.assertIsNotNone(REAL.of(c), c)
             self.assertNotIn(c, shown)
-        self.assertLessEqual({"qdrv_wetk_s04_idris_temp", "misl_s02_cs_fski_tempest", "radr_wlop_s01_capston"} & set(REAL.d["of"]), shown)
+
+    def test_what_a_player_can_mount_is_listed(self):
+        """Every choice of a slot, and what an own ship comes with unless it is made for that ship alone."""
+        rows = sc_specs.catalog(REAL)
+        shown, names = {c for r in rows for c in [r[0]] + [s[0] for s in r[6]]}, {n for r in rows for n in [r[1]] + [s[1] for s in r[6]]}
+        nobody = {"vncl_mauler"}
+        choice = {c for s in REAL.d["ships"].values() for p in s["load"] if len(p) > 6 for c in p[6] or ()}
+        self.assertLessEqual({"hrst_laserbeam_bespoke", "klwe_massdriver_s10", "mrck_s10_aegs_idris_nose_s12_torpedo"}, choice)
+        self.assertEqual(sorted(choice - shown), [])
+        lost = set()
+        for ship, s in REAL.d["ships"].items():
+            for p in s["load"] if ship not in nobody else ():
+                x, r = REAL.of(p[1]), REAL.d["of"].get(p[1])
+                if x and x["k"] != "mount" and not x.get("own") and r and len(r) > 1 and r[1] and p[1] not in shown and r[1] not in names:
+                    lost.add(p[1])
+        self.assertEqual(lost, {"radr_default", "radr_s02_fake"})         # stand-ins without a name of their own, "Radar"
 
     def test_the_atls(self):
         """A suit that walks: a record of its own kind, no flight data."""

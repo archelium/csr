@@ -4757,6 +4757,10 @@ def spec_ships():
                 name = rest
         if name:
             out[cls] = (name, maker or game.get("man") or "")
+    others = {n for c, (n, _) in out.items() if not c.startswith("vncl_")}
+    for cls, (name, _) in out.items():              # the Vanduul's own beside Esperia's copy of it
+        if cls.startswith("vncl_") and name in others:
+            out[cls] = ("Vanduul " + name, "Vanduul")
     return out
 
 

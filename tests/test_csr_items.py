@@ -178,6 +178,26 @@ class Concepts(unittest.TestCase):
         self.assertEqual(got[3], "vgl_backpack_heavy_01_01_01")
         self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
 
+    def test_no_two_ships_with_one_name(self):
+        """Editions stand on the page of their ship, all others need a name of their own."""
+        with mock.patch.object(sc_stats, "SHIPS", sc_stats.sc_names.ShipIndex(cache=os.path.join(ROOT, "sc_ship_matrix.json"))):
+            self.assertTrue(sc_stats.SHIPS.load(allow_fetch=False))
+            got = sc_stats.spec_ships()
+        other, seen = {e[0] for L in sc_csr_items.SPECS.d["editions"].values() for e in L[1:]}, {}
+        for c, (n, _) in got.items():
+            if c not in other:
+                seen.setdefault(n, []).append(c)
+        self.assertEqual({n: L for n, L in seen.items() if len(L) > 1}, {})
+        self.assertEqual([got[c][0] for c in ("orig_600i", "orig_600i_touring", "vncl_glaive", "espr_glaive")], ["600i Explorer", "600i Touring", "Vanduul Glaive", "Glaive"])
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_the_nose_guns_of_an_idris(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; IT.sel=null; IT.kind='gun'; secItems(); itTable(); const a=El('#itT').innerHTML; const other=IT.d.list.filter(r=>r.x.own).map(r=>r.c).sort(), s={kind:'gun',lo:10,hi:10}; return [a,other,loFits(s,IT.d.by.klwe_massdriver_s10.x),itUnit('1','segments'),itUnit('2','segments'),itUnit(1,'m')];")
+        self.assertIn('data-item="klwe_massdriver_s10"', got[0])
+        self.assertEqual(got[1], ["hrst_laserbeam_bespoke", "klwe_massdriver_s10", "mrck_s10_aegs_idris_nose_s12_torpedo"])
+        self.assertEqual(got[2:], [False, "segment", "segments", "m"])          # no other slot of that size offers them
+
     @unittest.skipUnless(NODE, "needs node")
     def test_a_suit_with_fixed_tools(self):
         import test_csr_loadouts as L

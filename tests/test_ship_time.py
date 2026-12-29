@@ -385,6 +385,7 @@ class MatchDisplayTests(unittest.TestCase):
         self.assertEqual(self.name("Corsair PYAM Exec"), "Corsair")
 
     def test_same_name_as_the_class_route(self):
+        self.assertEqual(self.name("Origin 600i Touring"), "600i Touring")
         for cls, chan in (("ORIG_600i", "Origin 600i"), ("DRAK_Dragonfly", "Drake Dragonfly")):
             self.assertEqual(self.ix.display(cls)[0], self.name(chan))
 

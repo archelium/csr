@@ -162,8 +162,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Position:** Fixed the display info not being read on 1080p screens and in windows.
 - **Last Death:** Fixed the missing direction arrow on the button on phones.
-- **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer and Khartu-al.
-- **Catalog:** Added mining lasers and tractor beams to Stock Parts. Removed unfinished parts and parts of capital ships.
+- **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer, 600i Explorer and Khartu-al.
+- **Catalog:** Added mining lasers and tractor beams to Stock Parts, and the nose guns of the Idris to the lists. Removed unfinished parts and parts of the Vanduul Mauler.
 - **Kestrel on Phones:** Fixed the empty area under the map on NAV.
 - **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
 - **Kestrel's Star Map:** Fixed your place's name cut off at the edge of the small map.
