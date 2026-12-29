@@ -151,6 +151,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Fixed
 - **Model-K2:** Light gray front and battery on the pictures in the Catalog.
+- **Model-K2 Metallic Gray:** Front in matte metal, darker than the body.
 
 ## [2.0.0-beta.43] — 2026-12-29
 
