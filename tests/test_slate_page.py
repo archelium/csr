@@ -110,7 +110,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("AP_MAX=600000", js)              # off after 10 min
         self.assertIn("seat!=='pilot'", js)             # pilot seat only
         import sc_slate_main
-        self.assertIn("'auto','x-clock','AUTO'", sc_slate_main.MAIN_JS)
+        self.assertIn("'auto','x-clock','REPEAT'", sc_slate_main.MAIN_JS)
 
     def test_no_mock_hooks(self):
         self.assertNotIn("(mock)", self.html.lower())

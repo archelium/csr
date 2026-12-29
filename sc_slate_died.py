@@ -7,14 +7,14 @@ The card and the squad's order stand in one stack, #cds: whatever holds the map'
 
 DIED_CSS = r"""
 #dcd .od::before{background:#ff8a94;box-shadow:0 0 5px #ff8a9470}#dcd .od.on::before{background:var(--am);box-shadow:0 0 5px #ffb34770}#dcd .od>.ic{width:30px;height:30px;flex:none;color:#ff8a94}#dcd .od.on>.ic{color:var(--am)}
-#dcd .od .ds:nth-last-child(2){padding-right:6px}#dcd .cap{padding-top:0}#dcd .cap.go{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}#dcd .cap.x{min-width:44px;width:44px;padding:0;display:grid;place-items:center}#dcd .cap.x .ic{width:17px;height:17px}
+#dcd .od .ds:nth-last-child(2){padding-right:6px}#dcd .cap{padding-top:0}#dcd .od b u{text-decoration:none;font-size:14px;font-weight:600;color:var(--t2);margin-left:9px}#dcd .cap.go{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}#dcd .cap.x{min-width:44px;width:44px;padding:0;display:grid;place-items:center}#dcd .cap.x .ic{width:17px;height:17px}
 """
 
 DIED_MODEL_JS = r"""
 /* ---- where you died ----
    o: {last: {id, t, name, sys, body, level} the latest death, spot: its row with a position or null, now, shut: the id you closed,
        km: over the ground when it is on this body, gm: through space otherwise, sys: the system you are in, on: the way there is set}
-   -> null or {id, place, far: 'km', 'gm', 'sys' or '', key: '' without a way there, there: you have arrived} */
+   -> null or {id, place, ago, far: 'km', 'gm', 'sys' or '', key: '' without a way there, there: you have arrived} */
 const DIED = {S: 7200, THERE: .03};
 const diedAgo = s => { const m = Math.max(0, Math.round(s / 60)); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') + ' ago'; };
 const diedName = n => String(n || '').replace(/\s+(?=\w*\d)(?=\w*[A-Z])[A-Z0-9]{5,6}\b/, '');
@@ -25,7 +25,7 @@ function diedCard(o) {
   const n = diedName(d.name), b = d.body && d.body !== n && o.km == null ? d.body : '';
   /* exact: the name is the place next to it. A region or the last place you were seen at is only near it */
   const place = !n ? 'Place Unknown' : q && !q.r || d.level === 'place' || n === d.body ? n : 'Near ' + n;
-  return {id: d.id, there: false, place: [place, b].filter(Boolean).join(', ') + ', ' + diedAgo(o.now - d.t), rough: !!(q && q.r),
+  return {id: d.id, there: false, place: [b, place].filter(Boolean).join(', '), ago: diedAgo(o.now - d.t), rough: !!(q && q.r),
     far: !q ? '' : o.km != null ? 'km' : q.sys !== o.sys ? 'sys' : o.gm != null ? 'gm' : '', key: !q ? '' : o.on ? 'CLEAR' : q.r ? 'TO SITE' : 'SET'};
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {DIED, diedAgo, diedCard});
@@ -45,6 +45,6 @@ function diedLine(){const d=MODEL.live&&S.life==='ok'&&!(S.br&&phone)?diedNow3()
  /* a hit or a missile: the ship is what counts, the card waits */
  const show=c&&!c.there&&!(!foot&&(CV.on||mbDanger()));DC.card=c&&!c.there?c:null;if(!show){put(e,'');return}
  const far=c.far==='km'?`${mbArr(d.m[2]-(S.foot?mr3():A.hd||0))}${c.rough?'\u2248 ':''}${kmT(d.m[1])}`:c.far==='gm'?gmT(d.gm):c.far==='sys'?esc(SYSN[d.s.sys]||''):'',w=phone||RTC.contains('tall')||Q('#cds').clientWidth<500;
- put(e,`<div class="od ${d.on?'on':''}">${spotIc('d')}<div><b>${w?'YOU DIED':'WHERE YOU DIED'}</b><small>${esc(c.place)}</small></div><div class="ds">${far}</div>${c.key?`<button class="cap ${d.on?'':'go'}" data-a="died:go">${c.key==='CLEAR'?w?'CLEAR':'CLEAR ROUTE':c.key==='TO SITE'?w?'ROUTE':'ROUTE TO SITE':w?'ROUTE':'SET ROUTE'}</button>`:''}<button class="cap x" data-a="died:x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`)}
+ put(e,`<div class="od ${d.on?'on':''}">${spotIc('d')}<div><b>${w?'YOU DIED':'WHERE YOU DIED'}<u>${w?c.ago.replace(' ago',''):c.ago}</u></b><small>${esc(c.place)}</small></div><div class="ds">${far}</div>${c.key?`<button class="cap ${d.on?'':'go'}" data-a="died:go">${c.key==='CLEAR'?w?'CLEAR':'CLEAR ROUTE':c.key==='TO SITE'?w?'ROUTE':'ROUTE TO SITE':w?'ROUTE':'SET ROUTE'}</button>`:''}<button class="cap x" data-a="died:x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`)}
 function diedAct(v){const d=diedNow3();if(!d)return;if(v==='x'){diedShut(d.l.id);if(d.on)routeOff();return}if(!d.s)return;if(d.on){routeOff();return}if(SPOTS.route)spotSend({do:'clear'});S.sel=null;spotGo(d.s.id,1)}
 """

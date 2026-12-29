@@ -503,7 +503,7 @@ function mapShow(){const on=!!S.br&&!D3();hide(MAP,!on);if(!on)return;S.br={sys:
 function dispHint(M){return M.live&&((M.log||{}).server||{}).display===false?`<p class="dsp">${ic('x-pin')}<span>DISPLAY INFO OFF<br>ENTER <b>r_displayinfo 4</b></span></p>`:''}
 function browse(k){S.sel=null;if(!D3())return flatMap(k==='system'?'system':'surf');if(k==='system'){S.sys=HERE.sys;S.sc=[0,0];S.sz=1}if(k==='surf'&&S.nopos)k='globe';if(k==='surf'){S.pan=[0,0];S.byaw=0;S.bz=S.route?Math.max(2,tgt().km/4):7}
  if(k==='globe'){const h=[S.me&&S.me.body,HERE.name,S.body,surfBody(HERE.sys)].find(n=>n&&BODN[n]);S.body=h;S.gz=1;lookAt(h);bodyLoad(h,()=>lookAt(h))}S.br=k;SC.wake(4)}
-function back(){S.br=null;if(phone)Q('#mn').scrollTop=0;S.sel=null;if(SC)SC.wake(4);mapShow()}
+function back(){S.br=null;/* the flat map follows you again */if(!HOLD.on)MAPF.manual=false;if(phone)Q('#mn').scrollTop=0;S.sel=null;if(SC)SC.wake(4);mapShow()}
 function openBody(n){S.body=n;S.sel=null;S.gz=1;lookAt(n);bodyLoad(n,()=>lookAt(n));S.br='globe';SC.wake(4)}
 function pick(p){if(!p){S.sel=null;return}S.sel=p.t==='sys'?{n:p.r[0],t:p.r[1],r:p.r}:{n:spotKey(p.q),t:'poi',q:p.q,body:S.br==='globe'?S.body:PL.body}}
 function jumpTo(r){const h=hereRow();if(!h||S.sys!==HERE.sys)return null;const d=gm(h,r),D=nvDrive();return{gm:d,s:D?nvTime(D,d):null,f:D?nvFuel(D,d):null}}
@@ -540,7 +540,7 @@ function deck(){const J=foot?null:jbChoice(),e=Q('#deck');if(J&&!JBP.h)JBP.h=e.o
  cls(Q('#deck'),'gk',false);const pm=k=>PEND[k]&&PEND[k].ph!=='ok'?(pendSub(k)||'').toLowerCase():'';
  if(D.master)L.push({sg:[['press:mm-nav','i-nav','NAV',pm('mm-nav')||'travel',STATE.master==='nav'],['press:mm-scm','i-scm','SCM',pm('mm-scm')||'combat',STATE.master==='scm']]});
  if(D.ops.length)L.push({sg:D.ops.map(q=>{const o=jbOp(q,STATE.master);return['op:'+o,SEG[o],o,pm('op-'+o)||'mode',MODEL.opMode===OPACT[o][1]]})});
- for(const b of D.list)L.push(jbKey(b)||(b.id==='ping'?{sg:[['press:ping','ping','PING',(PEND.ping?pendSub('ping')||'':'radar').toLowerCase(),HITK.ping>performance.now()],['auto','x-clock','AUTO',AP.on?AP.every/1000+' s':'off',AP.on]]}:keyOf3(b)));
+ for(const b of D.list)L.push(jbKey(b)||(b.id==='ping'?{sg:[['press:ping','ping','PING',(PEND.ping?pendSub('ping')||'':'radar').toLowerCase(),HITK.ping>performance.now()],['auto','x-clock','REPEAT',AP.on?AP.every/1000+' s':'off',AP.on]]}:keyOf3(b)));
  const rows=phone?0:+getComputedStyle(Q('#deck')).getPropertyValue('--rows')||2,cols=phone?3:Math.max(3,Math.ceil(L.length/rows));keys(pingUnder(L,cols),cols)}
 /* folding guns are out in SCM, stowed in NAV and with the ship off. A seat without a master mode goes by its own mode */
 /* they fold when their power or the ship's is switched off. NAV alone doesn't fold them */function gunsOut(sent,power){const p=power||{};return !sent||p.powerplants===true&&p.weapons===true}
