@@ -108,7 +108,7 @@ def catalog(specs):
         if g is None:
             g = [cls, row[1], row[2] if len(row) > 2 else -1, row[3] if len(row) > 3 else "", row[4] if len(row) > 4 else "", row[0], []]
             base.setdefault(row[0], []).append(cls)
-        else:
+        elif kind == "armor" or row[1] not in [g[1]] + [s[1] for s in g[6]]:      # event and reward copies of a weapon carry the same name
             g[6].append([cls, row[1]])
         groups[key] = groups[same] = g
     return list({id(g): g for g in groups.values()}.values())
