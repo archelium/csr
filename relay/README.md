@@ -15,7 +15,15 @@ Reach SSH only through your provider's console, a VPN or your own address.
 
 ## Install
 
-Copy `csr_relay.py` to the VM, then run these as root in the folder with the file.
+Copy `csr_relay.py` and `install.sh` to the VM, then run this in the folder with the two files, with your own subdomain:
+
+```bash
+sudo bash install.sh relay.example.com
+```
+
+It installs everything below, waits for the certificate and says what is missing. Run it again for a new version, the key stays.
+
+**The same by hand:** run these as root in the folder with `csr_relay.py`.
 
 **1. Python, the web server and updates**
 
@@ -169,13 +177,13 @@ The link is the address and the key together:
 https://relay.example.com#THE-KEY
 ```
 
-`cat /etc/csr-relay/relay.key` shows the key. Send the link to your group only, never to a public channel. Each member enters it once in CSR.
+`sudo csr-relay-link` shows it on the VM (installed by hand: `cat /etc/csr-relay/relay.key` shows the key). Send the link to your group only, never to a public channel. Each member enters it once in CSR.
 
 ## Upkeep
 
 | Task | How |
 |---|---|
-| New version | Repeat step 2, then `systemctl restart csr-relay` |
+| New version | Copy the new files, run `install.sh` again |
 | New key | Repeat step 3, then `systemctl restart csr-relay`. Everyone needs the new link |
 | Turn it off | `systemctl disable --now csr-relay caddy` |
 | Look for errors | `journalctl -u csr-relay -u caddy` |

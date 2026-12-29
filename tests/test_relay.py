@@ -128,5 +128,17 @@ class HttpTests(unittest.TestCase):
             cr.Server(("127.0.0.1", 0), "short")
 
 
+class InstallTests(unittest.TestCase):
+    def test_the_script_and_the_guide_write_the_same_files(self):
+        here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "relay")
+        with open(os.path.join(here, "install.sh"), encoding="utf-8", newline="") as f:
+            sh = f.read()
+        with open(os.path.join(here, "README.md"), encoding="utf-8") as f:
+            guide = f.read()
+        self.assertNotIn("\r", sh)
+        self.assertIn(sh.split("<<'UNIT'\n")[1].split("UNIT\n")[0], guide)
+        self.assertIn(sh.split("<<CADDY\n")[1].split("CADDY\n")[0].split("\n", 1)[1].replace("$host", "relay.example.com"), guide)
+
+
 if __name__ == "__main__":
     unittest.main()
