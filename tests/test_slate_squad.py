@@ -173,5 +173,52 @@ class PageTests(unittest.TestCase):
             self.assertLess(abs(s[-1]), 400)
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class SurfaceMapTests(unittest.TestCase):
+    """The planet map shows everybody on that body, not only ships."""
+    CODE = N.SQUAD_NAV_JS[N.SQUAD_NAV_JS.index("/* the ships somebody of the squad"):N.SQUAD_NAV_JS.index("/* the arrow of a member's view: degrees from north")]
+    WORLD = ("const window={},esc=x=>x,mmss=a=>a+'s',kmT=k=>Math.round(k)+' km',SQA={fly:new Map()},SQW=()=>G,sqAir=m=>m,sqLen=()=>30,seat='';window.K7SHIP={own:()=>null,mark:()=>'<ship/>'};const K7SHIP=window.K7SHIP;"
+             "let G={x:600,y:0,z:0,body:'Nyx I',age:1};const SQ=()=>({members:L}),sqM=q=>q.members.map(m=>sqMember(m,G,mmss));")
+
+    def draw(self, members, body="Nyx I", you="[100,100]"):
+        base = {"body": "Nyx I", "x": 1, "y": 1, "z": 0, "age": 1, "link": "live", "shard": "same", "look": None, "place": None}
+        rows = [{**base, "n": i, "id": str(i), "name": "M%d" % i, "status": {"st": "up", "hp": 100, "injuries": {}}, **m} for i, m in enumerate(members, 1)]
+        # x and y are pixels here, z 1 is outside the drawing
+        return node(f"return K7SQAIR({json.dumps(body)},p=>p[2]?null:[p[0],p[1]],{you},[],p=>[p[0],p[1],321])",
+                    Q.SQUAD_MODEL_JS + f"const L={json.dumps(rows)};" + self.WORLD + self.CODE.replace("window.K7SQAIR=", "const K7SQAIR=window.K7SQAIR="))
+
+    def test_on_foot_with_number_name_and_view(self):
+        h = self.draw([{"x": 200, "y": 50, "look": 90}])
+        for part in ("translate(200.0 50.0)", ">1</text>", "M1", "rotate(90)"):
+            self.assertIn(part, h)
+        self.assertNotIn(' opacity=".5"', h)
+
+    def test_an_old_position_is_dim_with_its_age(self):
+        h = self.draw([{"x": 200, "y": 50, "link": "stale", "age": 90}])
+        self.assertIn('opacity=".5"', h)
+        self.assertIn("90s", h)
+
+    def test_outside_the_drawing_they_are_on_the_rim_with_the_distance(self):
+        h = self.draw([{"x": 200, "y": 50, "z": 1}])
+        self.assertIn("321 km", h)
+        self.assertNotIn("M1", h)
+
+    def test_beside_you_only_the_number(self):
+        h = self.draw([{"x": 105, "y": 100}])
+        self.assertIn(">1</text>", h)
+        self.assertNotIn("M1", h)
+
+    def test_two_at_one_place_are_one_mark(self):
+        self.assertIn("M1, M2", self.draw([{"x": 200, "y": 50}, {"x": 205, "y": 52}]))
+
+    def test_who_is_not_on_this_body_or_server_is_not_there(self):
+        self.assertEqual(self.draw([{"body": "Nyx II"}, {"shard": "other"}, {"x": None, "y": None, "z": None, "body": None}, {"link": "lost", "age": 700}]), "")
+
+    def test_another_body_you_look_at(self):
+        self.assertIn("M1", self.draw([{"body": "microTech", "x": 200, "y": 50}], "microTech", "null"))
+        ship = {"st": "up", "hp": 100, "injuries": {}, "seat": "seat", "ship": "AEGS_Gladius", "role": "pilot"}
+        self.assertIn("<ship/>", self.draw([{"body": "microTech", "x": 200, "y": 50, "status": ship}], "microTech", "null"))
+
+
 if __name__ == "__main__":
     unittest.main()
