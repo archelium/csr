@@ -9,7 +9,7 @@ One file, Python 3.10 or later, no packages. Measured with 160 members in 20 squ
 
 - A Linux VM of its own, Debian 13 or Ubuntu 24.04. 1 CPU core, 512 MB of memory and 5 GB of disk are enough.
 - A subdomain with an A record on the VM's address. The guide uses `relay.example.com`. Add an AAAA record only if the VM has IPv6.
-- Port **443 TCP** open to the internet. No other port.
+- Port **443 TCP** open to the internet. No other port. Outgoing 80 and 443 TCP, DNS and time stay open, for packages and the certificate.
 
 Reach SSH only through your provider's console, a VPN or your own address.
 
