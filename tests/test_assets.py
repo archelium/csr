@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 
@@ -121,7 +122,6 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(self.s.get("mesh", "x"), PIECES[1])
         with self.assertRaises(sc_assets.Offline):
             self.s.get("mesh", "y")
-        self.assertFalse(self.s.start_all())
         self.assertEqual(len(self.calls), 1)
 
     def test_ten_pages_one_download(self):
@@ -135,20 +135,25 @@ class AssetTests(unittest.TestCase):
         self.assertEqual(got, [PIECES[3]] * 10)
         self.assertEqual(len(self.calls), 1)
 
-    def test_download_all_joins_neighbours(self):
-        self.s.get("mesh", "x")
-        self.assertEqual(self.s.runs(), [[0], [2, 3]])
-        self.calls.clear()
-        self.assertEqual(self.s.state()["have"], 1)
-        self.s._all()
-        self.assertEqual([c[1:] for c in self.calls], [(0, 49), (130, 226)])
-        st = self.s.state()
-        self.assertEqual((st["have"], st["total"], st["bytes"], st["of"], st["running"]), (4, 4, 227, 227, False))
+    def test_many_at_once_join_neighbours(self):
+        self.assertEqual(self.s.runs({3, 0, 2}), [[0], [2, 3]])
+        self.s._fetch([2, 3])
+        self.assertEqual([c[1:] for c in self.calls], [(130, 226)])
+        self.assertEqual(set(sc_assets.listing(self.tmp.name)), {self.m["blobs"][n][3] for n in (2, 3)})
 
-    def test_download_all_says_offline(self):
-        self.fail, self.s.stop.wait = urllib.error.URLError("no net"), lambda s=None: False
-        self.s._all()
-        self.assertEqual(self.s.state()["error"], "offline")
+    def test_a_stopped_download_is_not_offline(self):
+        with self.assertRaises(sc_assets.Stopped):
+            self.s._fetch([0], lambda: True)
+        self.assertEqual((self.s.rest, len(self.calls), os.path.exists(self.s.path(0))), (0.0, 1, False))
+
+    def test_the_date_says_the_day_of_the_last_use(self):
+        self.s.get("mesh", "x")
+        p = self.s.path(1)
+        for hours, new in ((2, False), (30, True)):
+            old = time.time() - hours * 3600
+            os.utime(p, (old, old))
+            self.s.get("mesh", "x")
+            self.assertEqual(os.stat(p).st_mtime - old > 60, new)
 
     def test_the_updater_ignores_the_models_release(self):
         import sc_update

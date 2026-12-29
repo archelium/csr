@@ -151,10 +151,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Tour:** Six steps through CSR. Also in the menu behind your name.
 - **Ship Modules:** Swap modules in Loadouts, with their cargo, missiles, guns and medical beds. Listed in the Catalog too.
 - **Hornet Turrets:** Nose and center turrets to swap, with the guns in them.
+- **Downloads:** 3D models and pictures by kind in the settings, with download, remove, size limit and cleanup.
 
 ### Improved
 - **Logo:** CSR in copper and steel, Kestrel stays blue-green.
-
 
 ## [2.0.0-beta.42] — 2026-12-29
 
