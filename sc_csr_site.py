@@ -63,7 +63,7 @@ function siteDraw(){
 }
 const siteBox=d=>`${-d.p[0]/2} ${-d.p[1]/2} ${d.p[0]} ${d.p[1]}`;
 // the pictures of the pieces, each where it stands: big ones first, the small ones lie on them
-const siteImg=(name,box,x,y,a)=>`<image href="${picSrc(name.startsWith('in-')?'inside':'slice',name,1)}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" transform="translate(${x} ${-y}) rotate(${-a})"/>`;
+const siteImg=(name,box,x,y,a)=>`<image href="${picSrc(name.startsWith('in-')?'inside':name.startsWith('o-')?'outpost':'slice',name,1)}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}" transform="translate(${x} ${-y}) rotate(${-a})"/>`;
 const siteTiles=d=>d.x.filter(q=>d.tiles[q[0]]).map(q=>[d.tiles[q[0]],q]).sort((a,b)=>b[0][2]*b[0][3]-a[0][2]*a[0][3]).map(([b,q])=>siteImg(q[0],b,q[1],q[2],q[4])).join('');
 // the height of the floor on screen over the site's zero, null for the whole site
 const siteH=()=>{ const f=SITE.fl, b=f&&SITE.d.in[f[0]]; return f?b.h+SITE.d.floors[b.t][f[1]].z:null; };
@@ -92,7 +92,7 @@ function siteMarks(d){
   const at=(x,y,s,a='')=>`<g transform="translate(${x} ${-y})" ${a}><g class="k">${s}</g></g>`, g=(k,s)=>SITE.off.has(k)?'':`<g>${s}</g>`;
   const L=(k,f)=>g(k,siteOn(d,k).map(([q,i])=>f(q,i)).join('')), sq='x="-5" y="-5" width="10" height="10"';
   return `<svg id="siM" viewBox="${siteBox(d)}" class="${d.hostile?'':'calm'}">`+(SITE.fl?'':d.in.map((b,i)=>`<rect class="bu" data-in="${i}" transform="translate(${b.mid[0]} ${-b.mid[1]}) rotate(${-b.a%90})" x="${-b.w/2}" y="${-b.l/2}" width="${b.w}" height="${b.l}" rx=".6"><title>${esc(b.name)}</title></rect>`).join(''))+
-    L('l',([x,y,s])=>at(x,y,`<text class="pd">Landing Pad, ${s} m</text>`))+L('a',([x,y])=>at(x,y,'<rect class="la" x="-4" y="-4" width="8" height="8"/>'))+L('k',([x,y])=>at(x,y,`<rect class="kd" ${sq} rx="2"/>`))+
+    L('l',([x,y,s])=>at(x,y,`<text class="pd">Landing Pad${s?`, ${s} m`:''}</text>`))+L('a',([x,y])=>at(x,y,'<rect class="la" x="-4" y="-4" width="8" height="8"/>'))+L('k',([x,y])=>at(x,y,`<rect class="kd" ${sq} rx="2"/>`))+
     (SITE.fl?L('d',([x,y])=>at(x,y,'<circle class="do" r="4.5"/>'))+L('m',([x,y])=>at(x,y,'<path class="te" d="M0-7L7 5H-7z"/>'))+L('g',([x,y])=>at(x,y,'<path class="sa" d="M0-7L7 0 0 7-7 0z"/>'))+L('e',([x,y])=>at(x,y,'<path class="el" d="M-8-8H8V8H-8zM-4-1L0-5 4-1M-4 1.5L0 5.5 4 1.5"/>')):'')+
     (SITE.fl?L('r',([x,y])=>at(x,y,`<rect class="fd" ${sq} rx="2"/>`))+L('u',([x,y])=>at(x,y,'<circle class="fu" r="3.5"/>')):'')+
     L('s',([x,y],i)=>at(x,y,`<circle r="14" fill="transparent"/><circle class="sp" r="7"/>`,`data-sp="${i}" class="${SITE.sp===i?'on':''}"`))+L('t',([s,x,y])=>at(x,y,`<rect class="tu" x="-14" y="-11" width="28" height="22" rx="3"/><text class="tt" y="4.5">${s?'S'+s:'T'}</text>`))+

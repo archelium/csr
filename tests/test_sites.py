@@ -76,7 +76,7 @@ class Sites(unittest.TestCase):
         names = set(lib["tiles"]) | {f"{b}-{i}" for b, v in lib["floors"].items() for i in range(len(v["f"]))}
         self.assertEqual({n.lower() for n in names}, pics)
         self.assertTrue(all(len(p) == 4 and p[2] > 0 and p[3] > 0 for p in list(lib["tiles"].values()) + [f["p"] for v in lib["floors"].values() for f in v["f"]]))
-        self.assertIn("picSrc(name.startsWith('in-')?'inside':'slice',name,1)", sc_csr_site.SITE_JS)
+        self.assertIn("picSrc(name.startsWith('in-')?'inside':name.startsWith('o-')?'outpost':'slice',name,1)", sc_csr_site.SITE_JS)
 
     def test_floor_plans_of_illyana(self):
         _, s = self.ask(self.ill)
