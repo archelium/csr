@@ -1,4 +1,4 @@
-"""Without a relay link nothing of the squad is on Kestrel: no tab, no panel, no key, no sound, no request."""
+"""Without an uplink Kestrel has the SQUAD tab and nothing else of it: no row, no key, no sound, no grid, no request."""
 import json
 import os
 import re
@@ -40,14 +40,14 @@ class PageTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-900:])
         return json.loads(r.stdout)
 
-    def test_nothing_shows_sounds_or_asks_without_a_relay(self):
-        self.assertEqual(self.page(), {"log": {"fetch": 0, "made": 0, "shadow": 0, "toast": 0}, "label": "PPL", "tab": False, "nav": False, "cue": None,
-                                       "foot": False, "seat": False, "keys": 0, "pick": None, "errors": []})
+    def test_only_the_tab_without_an_uplink(self):
+        r = self.page("MODEL.squad={on:false,full:true,uplink:false};MADE['#spr']=node();")
+        self.assertEqual({k: r[k] for k in r if k != "log"}, {"label": "SQUAD", "tab": True, "nav": False, "cue": None, "foot": False, "seat": False, "keys": 0, "pick": None, "errors": []})
+        self.assertEqual((r["log"]["fetch"], r["log"]["toast"], r["log"]["shadow"]), (0, 0, 1))
 
-    def test_the_tab_comes_with_one(self):
-        r = self.page("MODEL.squad={on:false,full:true};MADE['#spr']=node();")
-        self.assertEqual((r["label"], r["tab"], r["nav"], r["keys"], r["log"]["fetch"], r["errors"]), ("SQUAD", True, False, 0, 0, []))
-        self.assertEqual(r["log"]["shadow"], 1)
+    def test_an_older_csr_that_knows_no_squad(self):
+        r = self.page()
+        self.assertEqual((r["label"], r["tab"], r["log"]), ("PPL", False, {"fetch": 0, "made": 0, "shadow": 0, "toast": 0}))
 
     def test_the_grid_only_comes_with_a_squad_or_your_own_ship(self):
         """[squad, distance of your parked ship]. Your ship's grid asks nobody anything"""
@@ -65,8 +65,8 @@ class PcTests(unittest.TestCase):
         k = sc_squad_live.Keeper(lambda: None, dict, lambda: {"me": "Sable"}, lambda: None, lambda: True, lambda: True, lambda on: None, clip, clip, make=lambda *a: made.append(a))
         with mock.patch("socket.socket", side_effect=AssertionError("asked an address")), mock.patch("socket.create_connection", side_effect=AssertionError("asked an address")):
             for _ in range(3):
-                self.assertIsNone(k.state())
-            for body in ({"do": "create"}, {"do": "join", "code": sc_squad.new_code()}, {"do": "mark", "kind": "go"}, {"do": "copy"}, {"do": "leave"}, {}):
+                self.assertEqual(k.state(), {"on": False, "full": True, "uplink": False})
+            for body in ({"do": "create"}, {"do": "join", "code": sc_squad.new_code()}, {"do": "mark", "kind": "go"}, {"do": "copy"}, {"do": "leave"}, {"do": "accept", "ask": "x"}, {}):
                 self.assertFalse(k.do(body)["ok"])
             k.close()
         self.assertEqual((made, clip.call_count, k.classes(), k.squad), ([], 0, set(), None))

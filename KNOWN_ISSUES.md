@@ -28,7 +28,7 @@ Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
 | Issue | Workaround |
 |---|---|
-| **Uplink.** SQUAD only shows with a Squad Uplink link in Settings > Kestrel. | Get the link from your group. |
+| **Uplink.** A squad needs the server of your group. | Ask for an invite, or add your own under Settings > Kestrel. |
 | **Positions.** Every member needs the display info for their own position. | Enter `r_displayinfo 4` in the game's console. |
 | **Tested With.** One player and a simulated member. Several players on different connections are untested. | Report what you see. |
 
