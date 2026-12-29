@@ -1,0 +1,302 @@
+"""Your rank with every faction, read off mobiGlas > Rep (Delphi) while you open the pages. The game sends no reputation and logs none.
+
+One look: the text of the picture (Windows' own recognition, sc_screen.Ocr) says whose page it is and where the rank names stand.
+Four cards a row, in the order of the ladder. Over each name is its bar: bright as far as you are, the ranks before are full.
+Everything is measured in heights of the text, so the size of the picture doesn't matter. Nothing here saves or sends anything.
+Reader looks twice a second while the button on the Reputation page is on and the game is in front. A rank counts when two looks agree."""
+import difflib
+import re
+import threading
+import time
+
+NOISE = re.compile(r"payment|bonus|^\W*\d+\s*[%*S]|^.{0,1}$", re.I)
+NAV = {"home", "health", "comms", "contracts", "maps", "journal", "assets", "wallet", "landing", "vehicles"}
+SURE = .72                      # how alike a read name and a known one have to be
+LINE = .3                       # of a card's edge, elsewhere it is 0. The next card can see it too, it is this one's right edge
+NEAR = .95                      # a bar this far counts as full, its ends are soft in a small picture
+
+
+def _norm(s):
+    return re.sub(r"[^a-z0-9]", "", s.lower().replace("|", "i"))
+
+
+def alike(a, b):
+    return difflib.SequenceMatcher(None, _norm(a), _norm(b)).ratio()
+
+
+def named(rank, text):
+    """How much a card's text starts like a rank's name. Some cards have a line about their reward under it."""
+    n, t = _norm(rank), _norm(text)
+    return max(alike(n, t), alike(n, t[:len(n)]))
+
+
+def base(faction):
+    return re.sub(r"\s*\(.*\)$", "", faction)
+
+
+def page(lines):
+    """{"title", "tracks": [{"name", "cells": [(text, x, y, h)]}]} of a Delphi page, None for any other picture."""
+    tabs = [r for t, r in lines if _norm(t) in ("dossier", "careerdossier")]
+    if not tabs:
+        return None
+    tx, ty, tw, th = tabs[0]
+    head = [(t, r) for t, r in lines if ty + 3 * th < r[1] < ty + 9 * th and r[3] > 1.6 * th and r[0] > tx - 14 * th]
+    if not head:
+        return None
+    title = " ".join(t for t, r in sorted(head, key=lambda q: q[1][0]))
+    x0, y1 = min(r[0] for _, r in head), max(r[1] + r[3] for _, r in head)
+    nav = [r[1] for t, r in lines if _norm(t) in NAV]           # the row of apps under the page
+    low = min((v for v in nav if sum(abs(v - q) < th for q in nav) > 2), default=1e9) - 2 * th
+    body = [(t, r) for t, r in lines if r[0] > x0 - 3 * th and y1 + 4 * th < r[1] < low and r[3] < 1.7 * th and not NOISE.search(t)]
+    mid = sorted(r[3] for _, r in body)[len(body) // 2] if body else th      # a card's name, a heading is taller
+    heads = [(t, r) for t, r in body if r[3] > 1.25 * mid and abs(r[0] - x0) < 3 * th and len(_norm(t)) > 5]
+    tracks = [{"name": t.title(), "y": r[1], "cells": []} for t, r in sorted(heads, key=lambda q: q[1][1])]
+    tracks = tracks or [{"name": "", "y": 0, "cells": []}]
+    for t, (x, y, w, h) in sorted(body, key=lambda q: q[1][1]):
+        if any(r[1] == y and r[0] == x for _, r in heads):
+            continue
+        tr = next((q for q in reversed(tracks) if q["y"] < y), None)
+        if tr is None:
+            continue
+        near = next((c for c in tr["cells"] if abs(c["x"] - x) < 3 * h and 0 < y - c["end"] < 2.4 * h), None)
+        if near:
+            near.update(text=near["text"] + " " + t, end=y)
+        else:
+            tr["cells"].append({"text": t, "x": x, "y": y, "end": y, "h": h})
+    return {"title": title, "unit": th, "tracks": [t for t in tracks if t["cells"]]}
+
+
+def grid(cells):
+    """Cells in reading order as [(row, column, cell)]. A name whose first line wasn't read sits a line too low, it still is in its row."""
+    if not cells:
+        return []
+    h = sorted(c["h"] for c in cells)[len(cells) // 2]
+    rows = []
+    for c in sorted(cells, key=lambda c: c["y"]):
+        if rows and c["y"] - rows[-1][0]["y"] < 6 * h:
+            rows[-1].append(c)
+        else:
+            rows.append([c])
+    left, slot = min(c["x"] for c in cells), {}
+    for i, r in enumerate(rows):
+        for c in sorted(r, key=lambda c: (c["y"] > r[0]["y"] + .9 * h, c["x"])):       # one name a card, its other pieces go behind it
+            k = (i, round((c["x"] - left) / (23 * h)))
+            if k in slot:
+                slot[k] = dict(slot[k], text=slot[k]["text"] + " " + c["text"])
+            else:
+                slot[k] = c
+    return [(*k, c) for k, c in sorted(slot.items(), key=lambda q: q[0])]
+
+
+def title_of(read, ladders):
+    """The faction's own name for what was read, else what was read."""
+    who = max((base(f) for f in ladders), key=lambda n: alike(n, read), default="")
+    return who if alike(who, read) >= SURE else read.title()
+
+
+def ladder_of(title, cells, ladders):
+    """(faction, how sure) whose ladder these cards are: the name on the page, then the ladder with the most ranks in their places."""
+    names = {base(f) for f in ladders}
+    who = max(names, key=lambda n: alike(n, title), default=None)
+    if who is None or alike(who, title) < SURE:
+        return None, 0.0
+    best = (None, 0.0)
+    for f, steps in ladders.items():
+        if base(f) == who:
+            fit = [named(steps[4 * r + c][0], q["text"]) if 4 * r + c < len(steps) else 0 for r, c, q in cells]
+            best = max(best, (f, sum(fit) / max(1, len(fit))), key=lambda q: q[1])
+    return best if best[1] >= SURE else (None, best[1])
+
+
+def bar(px, w, h_all, x, y, th):
+    """How far the bar over a name at x, y is filled, 0 to 1, None when there is none. px: BGRX bytes. A pixel is compared with the
+    card a little above it, so brightness, HDR and the light behind the glass don't matter."""
+    def at(i, j):
+        o = 4 * (j * w + i)
+        return px[o], px[o + 1], px[o + 2]
+    best, up, gap = None, max(3, round(.75 * th)), max(2, round(.35 * th))
+    left, right = max(0, int(x - 1.0 * th)), min(w, int(x + 15 * th))
+    for j in range(max(up, int(y - 2.6 * th)), min(h_all, int(y - .3 * th))):
+        marks = []                              # 0 card, 1 empty bar, 2 filled bar
+        for i in range(left, right):
+            (b, g, r), (b0, g0, r0) = at(i, j), at(i, j - up)
+            marks.append(2 if g - g0 > 60 and g - g0 > 1.15 * (r - r0) else 1 if b - b0 > 12 and g - g0 > 7 and b - b0 > r - r0 else 0)
+        on = next((k for k, m in enumerate(marks) if m), None)
+        if on is None or abs(left + on - x) > 1.0 * th:
+            continue
+        end, k = on, on
+        while k < len(marks) and k - end <= gap:
+            end = k if marks[k] else end
+            k += 1
+        n = end - on + 1
+        if 10 * th < n < 14.5 * th:
+            lit = max((k for k in range(on, end + 1) if marks[k] == 2), default=on - 1) - on + 1
+            full = (sum(m == 2 for m in marks[on:end + 1]), sum(m > 0 for m in marks[on:end + 1]))     # the brightest row, its edges are dim
+            if best is None or full > best[1]:
+                best = (lit / n, full)
+    return None if best is None else best[0]
+
+
+def outlined(px, w, h_all, x, y, th):
+    """How much of a green line runs down the left edge of the card of the name at x, y, 0 to 1. The rank you are in has one."""
+    rows, hit = range(max(0, int(y - 10 * th)), min(h_all, int(y + 4 * th)), max(1, int(th / 5))), 0
+    side = max(2, round(.4 * th))
+    for j in rows:
+        for i in range(max(side, int(x - 5.9 * th)), max(side, int(x - 3.2 * th))):
+            o, p, q = 4 * (j * w + i), 4 * (j * w + i - side), 4 * (j * w + i + side)
+            up = [px[o + k] - max(px[p + k], px[q + k]) for k in (0, 1, 2)]
+            if up[1] > 28 and up[1] > 1.6 * up[2] and up[1] >= up[0]:
+                hit += 1
+                break
+    return hit / len(rows)
+
+
+def standing(fills, lines, steps):
+    """(rank number, progress in it): the card with the line around it, the ones before it full, the ones after it empty. Without a
+    line every bar has to be full, that is the top. None when the picture says anything else."""
+    real = [i for i, s in enumerate(steps) if s[1] >= 0]
+    if any(fills.get(i) is None for i in real):
+        return None
+    now = [i for i in real if i in lines]
+    if not now:
+        return (real[-1], 1.0) if all(fills[i] > NEAR for i in real) else None
+    if now[1:] not in ([], [now[0] + 1]) or any(fills[i] < NEAR for i in real if i < now[0]) or any(fills[i] > 1 - NEAR for i in real if i > now[0]):
+        return None
+    return now[0], fills[now[0]]
+
+
+def rep_of(steps, rank, part):
+    """Rep at `part` of the way through a rank, the top rank is its step."""
+    a = steps[rank][1]
+    return a if rank + 1 >= len(steps) else round(a + part * (steps[rank + 1][1] - a))
+
+
+def read(text, px, w, h, ladders):
+    """[{"faction", "title", "track", "rank", "part", "rep"} or {"title", "track", "why"}] of one picture. [] when it isn't the page."""
+    p = page(text)
+    out = []
+    for t in (p or {}).get("tracks", ()):
+        cells = grid(t["cells"])
+        who, sure = ladder_of(p["title"], cells, ladders)
+        row = {"title": title_of(p["title"], ladders), "track": re.sub(r"^(?:\W+|[Il1]\s+)+", "", t["name"])}
+        if who is None:
+            if len(cells) < 4:                  # the Dossier tab, or a page still coming up
+                continue
+            out.append(dict(row, why="unknown"))
+            continue
+        steps, fills, lines = ladders[who], {}, set()
+        for r, c, q in cells:
+            top = min(k["y"] for rr, _, k in cells if rr == r)
+            fills[4 * r + c] = next((v for v in (bar(px, w, h, q["x"], y, q["h"]) for y in (min(q["y"], top + .6 * q["h"]), top)) if v is not None), None)
+            if outlined(px, w, h, q["x"], q["y"], q["h"]) > LINE:
+                lines.add(4 * r + c)
+        got = standing(fills, lines, steps)
+        if got is None:
+            out.append(dict(row, faction=who, why="part"))
+            continue
+        out.append(dict(row, faction=who, rank=steps[got[0]][0], part=round(got[1], 3), rep=rep_of(steps, *got), span=rep_of(steps, got[0], 1) - steps[got[0]][1]))
+    return out
+
+
+LOOK_S = .5                     # between looks
+LEASE_S = 150                   # without a page asking for this long the reading ends. A browser behind the game asks once a minute
+LONG_S = 1800
+TALL = 1440                     # larger pictures are taken in this height
+
+
+class Reader:
+    """Reads while it is on. rows: what was read, by faction track. Pictures stay in memory for one look."""
+
+    def __init__(self, ladders, ocr=None, window=None, shot=None, sleep=time.sleep, now=time.monotonic):
+        import sc_screen
+        self.ladders, self.ocr = ladders, ocr or sc_screen.Ocr
+        self.window, self.shot, self.sleep, self.now = window or sc_screen.game_window, shot or sc_screen.grab, sleep, now
+        self.lock, self.on, self.rows, self.wait = threading.Lock(), False, {}, {}
+        self.state, self.last, self.asked, self.run_no = "off", None, 0.0, 0
+
+    def start(self, keep=False):
+        """keep: go on with what was read, for the pages that are still missing."""
+        with self.lock:
+            if not keep:
+                self.rows, self.last = {}, None
+            self.on, self.wait, self.state = True, {}, "away"
+            self.asked, self.run_no = self.now(), self.run_no + 1
+            n = self.run_no
+        threading.Thread(target=self.run, args=(n,), name="ranks", daemon=True).start()
+
+    def stop(self):
+        with self.lock:
+            self.on, self.state = False, "off"
+
+    def answer(self):
+        """What the page shows, and its sign of life."""
+        with self.lock:
+            self.asked = self.now()
+            return {"on": self.on, "state": self.state, "last": self.last,
+                    "rows": sorted(self.rows.values(), key=lambda r: (r.get("faction") or r["title"], r["track"]))}
+
+    def take(self, seen):
+        """The rows of one look. A rank counts at its second look alike, a page that can't be read at its fourth."""
+        with self.lock:
+            for r in seen:
+                k = r.get("faction") or (r["title"], r["track"])        # scrolled, a section can be without its heading
+                old = self.wait.get(k)
+                same = old and old[0].get("rank") == r.get("rank") and abs((old[0].get("part") or 0) - (r.get("part") or 0)) < .02
+                n = old[1] + 1 if same else 1
+                self.wait[k] = (r, n)
+                mine = {q: v for q, v in self.rows.items() if v["title"] == r["title"] and (v["track"] == r["track"] or "" in (r["track"], v["track"]))}
+                if "rep" in r and n >= 2:
+                    for q in [q for q, v in mine.items() if "rep" not in v]:        # half a page while it was scrolled
+                        del self.rows[q]
+                elif "rep" in r or n < 4 or any("rep" in v for v in mine.values()):
+                    continue
+                self.rows[k] = dict(r, track=r["track"] or self.rows.get(k, {}).get("track", ""))
+                self.last = r["title"]
+
+    def look(self, eye):
+        """"away" (the game isn't in front), "other" (not the page) or "page"."""
+        win = self.window()
+        if win is None:
+            return "away"
+        x, y, w, h = win
+        th = min(h, TALL)
+        tw = max(1, w * th // h)
+        px = self.shot(x, y, w, h, tw, th)
+        seen = read(eye.read(tw, th, px), px, tw, th, self.ladders)
+        self.take(seen)
+        return "page" if seen else "other"
+
+    def run(self, n):
+        eye, bad, begin = None, 0, self.now()
+        try:
+            while True:
+                with self.lock:
+                    if not self.on or n != self.run_no:
+                        return
+                    if self.now() - self.asked > LEASE_S or self.now() - begin > LONG_S:
+                        self.on, self.state = False, "late"
+                        return
+                try:
+                    if eye is None:
+                        eye = self.ocr()
+                        if not eye.ready:
+                            with self.lock:
+                                self.on, self.state = False, "none"
+                            return
+                    st, bad = self.look(eye), 0
+                except (OSError, ValueError):
+                    bad += 1
+                    if eye is not None:
+                        eye.close()
+                    eye, st = None, "other"
+                    if bad > 3:
+                        with self.lock:
+                            self.on, self.state = False, "none"
+                        return
+                with self.lock:
+                    if self.on and n == self.run_no:
+                        self.state = st
+                self.sleep(LOOK_S)
+        finally:
+            if eye is not None:
+                eye.close()
