@@ -407,7 +407,7 @@ class BlueprintIndex:
                 json.dump({"version": ver, "fetched": datetime.date.today().isoformat(), "rows": rows},
                           open(self.cache_path, "w", encoding="utf-8"))
         except Exception as e:
-            print(f"[sc_names] blueprint catalogue fetch failed: {e}")
+            print(f"[sc_names] blueprint catalog fetch failed: {e}")
 
     @staticmethod
     def _fill_unlocks(rows):

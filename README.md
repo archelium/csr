@@ -30,11 +30,11 @@ workarounds are in [Known Issues](KNOWN_ISSUES.md).
 ### Blueprints
 
 Every crafting blueprint the game has handed you, and every one it hasn't, out of 1,709.
-Tracked ones are on top. Armour is shown as **sets**, closest to complete first, ship weapons
+Tracked ones are on top. Armor is shown as **sets**, closest to complete first, ship weapons
 by **size**, components by **type and size**. Click one for the contract to run now, the rep it
 needs, what else is in the pool and the recipe.
 
-![Blueprints — armour sets, ship-weapon ladders and the component grid](docs/img/blueprints.png)
+![Blueprints — armor sets, ship-weapon ladders and the component grid](docs/img/blueprints.png)
 
 ### Stability
 
@@ -124,7 +124,7 @@ Nothing is downloaded or installed while Star Citizen runs. In *Program Files* W
 
 **By hand,** needed for v2.0.0-beta.27 and older:
 
-1. Close CSR — **Quit CSR** from the tray icon, or **Shut down** in the status light.
+1. Close CSR — **Quit CSR** from the tray icon, or in CSR's menu behind your name.
 2. Put the new `CSR.exe` **over the old one**, in the same folder.
 3. Start it. Your settings, cached artwork and career history live in the `CSR-data` folder
    beside the exe and are picked up automatically.
@@ -204,7 +204,7 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
   Commander toggle) — the only builds that still logged combat client-side
 - **Missions** — outcomes, completion rate, mission types, contracts by name (4.5+), and cargo hauling: SCU delivered by commodity and destination. **Paid** shows what each contract paid, per run and per hour (needs telemetry)
 - **Economy** — **real aUEC spent**, top items bought, what you buy, and a trade log: profit per trade, goods not sold yet, goods bought for your own use
-- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalogue; tracked ones on top, armour as sets (closest to complete first), ship weapons by size, components by type and size, with filters for owned, missing and open now. Click any blueprint for the contract to run now, the standing it needs, its pool, all contracts and the recipe. Mark the ones you got before your logs with **I Have It** or **Mark Owned**, or paste a list with **Import List**. Each one shows its recipe, and **To Gather** on What's Next adds up the materials of the ones you track, to tick off here or on Kestrel
+- **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalog; tracked ones on top, armor as sets (closest to complete first), ship weapons by size, components by type and size, with filters for owned, missing and open now. Click any blueprint for the contract to run now, the standing it needs, its pool, all contracts and the recipe. Mark the ones you got before your logs with **I Have It** or **Mark Owned**, or paste a list with **Import List**. Each one shows its recipe, and **To Gather** on What's Next adds up the materials of the ones you track, to tick off here or on Kestrel
 - **Activity** — playtime by month, where your hours go (starting up, loading screens,
   main menu, aboard a ship, on foot), weekday×hour heatmap, session-length mix, streaks
 - **Your Machine** — the rig you played on (CPU, GPU + VRAM, memory, driver, renderer,
@@ -226,7 +226,7 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
   - **Back to the main menu** — the "it just booted me for no reason" moment, counted
     for the first time. Star Citizen logs it as *you* asking to disconnect, which is why
     nothing has ever counted it. Since the 2026 builds a deliberate *Exit to menu* looks
-    identical in the log, so the figure includes both, is labelled that way, and is
+    identical in the log, so the figure includes both, is labeled that way, and is
     reported as a rate per 10 hours played with a by-month trend
   - How your sessions **ended**, per patch
   - **Servers** — your main region, joins by region, distinct servers joined, and server

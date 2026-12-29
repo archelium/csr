@@ -124,6 +124,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - CSR keeps running with no dashboard open. It used to quit after 15 minutes.
 - `CSR.exe` carries its name, version and publisher in Windows file details.
 
+### Improved
+- **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
+- **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
+
 ### Fixed
 - **5.0 Game.log changes.**
   - Your handle comes from the connection line. 5.0 dropped the login line.

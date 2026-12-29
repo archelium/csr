@@ -81,7 +81,7 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
 
     def test_all_groups_show_their_best(self):
         html = self.js("return show({})")
-        self.assertEqual(self.js("return heads(show({}))"), ["Armour", "Ship Components", "FPS Weapons", "Ship Weapons", "Magazines &amp; Gear"])
+        self.assertEqual(self.js("return heads(show({}))"), ["Armor", "Ship Components", "FPS Weapons", "Ship Weapons", "Magazines &amp; Gear"])
         self.assertEqual(html.count(">Show All<"), 5)
         self.assertIn("All 12", html)
 
@@ -116,7 +116,7 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
 
     def test_a_search_outside_the_group_says_where_it_is(self):
         html = self.js("return show({q:'frost',grp:'armour'})")
-        self.assertIn("Nothing in Armour", html)
+        self.assertIn("Nothing in Armor", html)
         self.assertIn("All Groups, 1 Found", html)
         self.assertIn("Nothing Matches", self.js("return show({q:'zzz'})"))
 

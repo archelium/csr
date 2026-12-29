@@ -101,33 +101,24 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .s-nav hr{border:0;height:1px;margin:.55rem 1.4rem;flex:none;background:var(--cut);box-shadow:0 1px 0 var(--hi2)}
 #nav{display:flex;flex-direction:column;flex:none}#subs{display:flex;flex-direction:column}#subs[hidden]{display:none}
 .navn{margin-left:auto;margin-right:.9rem;font-style:normal;font-size:.84rem;color:var(--accent-text)}.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
-.s-foot{margin-top:auto;padding:.8rem 1.2rem 0;display:flex;flex-direction:column;gap:.6rem;flex:none}
-.s-tools{display:flex;justify-content:space-between;gap:2px;padding:3px;border-radius:.45rem;background:var(--wellbg);box-shadow:var(--well)}
-.iconbtn,.statusbtn{all:unset;box-sizing:border-box;flex:1;height:2rem;display:grid;place-items:center;border-radius:.3rem;color:var(--lb);cursor:pointer;position:relative}
-.iconbtn:hover,.statusbtn:hover,.iconbtn[aria-expanded="true"]{background:var(--btn);box-shadow:var(--btns);color:var(--tx)}
-.iconbtn:focus-visible,.statusbtn:focus-visible{outline:2px solid var(--tx)}
-.iconbtn .csr-ic{width:1.15rem;height:1.15rem;stroke-width:1.7}.bellwrap,.statuswrap{display:flex;flex:1}.st-tx{display:none}
-.bellwrap.has .iconbtn{color:var(--bad)}
-.bbadge{display:none;position:absolute;top:0;right:.1rem;min-width:1rem;height:1rem;padding:0 .2rem;border-radius:.5rem;background:var(--bad);color:#14060a;font-size:.72rem;font-weight:var(--w-strong);line-height:1rem;text-align:center}
-.bbadge.on{display:block}
+.s-foot{margin-top:auto;padding:.6rem 0 .1rem;display:flex;flex-direction:column;flex:none}.s-foot>#updBox:not(:empty){margin:0 1rem .5rem}.bellwrap{display:flex;flex-direction:column}.s-foot .s-i{width:100%;margin:0}.s-foot .s-i>i:first-child:not(.dot){display:contents}.s-foot .s-i .csr-ic{width:.95rem;height:.95rem;flex:none;stroke-width:1.6}
+.s-kes{display:flex;align-items:center;gap:.7rem;margin:0 1rem .5rem;padding:.5rem .55rem;border-radius:2px;text-decoration:none;color:var(--tx);box-shadow:inset 0 0 0 1px var(--accent-hi);background:linear-gradient(90deg,var(--accent-dim),transparent 85%)}.s-kes:hover{background:var(--accent-dim)}.s-kes:focus-visible{outline:2px solid var(--tx);outline-offset:1px}.s-kes i{display:contents}.s-kes .csr-ic{width:1.5rem;height:1.5rem;flex:none;color:var(--accent-text);stroke-width:1.6}.s-kes b{display:block;font-weight:var(--w-strong);font-size:.93rem;line-height:1.25}.s-kes small{display:block;color:var(--lb);font-size:.8rem;line-height:1.25;white-space:nowrap}
+.s-me.s-me{color:var(--tx);height:2.1rem;gap:.42rem}.s-me .dot{flex:none;margin:0 .5rem 0 .225rem}.s-me .sp-acct{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s-me .sp-chan{color:var(--lb);font-size:.86rem;white-space:nowrap}.s-me .chev{width:.6rem;flex:none;margin:0 .85rem 0 auto;color:var(--lb)}.s-me[aria-expanded="true"]{background:var(--sel)}
+.am-h,.am-g{color:var(--lb);font-size:.8rem;padding:.35rem 1rem .25rem;line-height:1.4}.am-s{padding:.3rem 1rem .4rem;font-size:.86rem;color:var(--lb);line-height:1.4}.am-s b{color:var(--tx);font-weight:var(--w-strong)}
+.am{all:unset;box-sizing:border-box;display:grid;grid-template-columns:.95rem minmax(0,1fr) auto;gap:.7rem;align-items:center;width:100%;min-height:1.95rem;padding:0 1rem;cursor:pointer;color:var(--tx);font-size:.93rem}.am:hover{background:var(--hover-tint)}.am:focus-visible{outline:2px solid var(--tx);outline-offset:-2px}.am i{display:contents}.am .csr-ic{width:.95rem;height:.95rem;color:var(--lb);stroke-width:1.6}.am>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.am small{color:var(--lb);font-size:.84rem;font-variant-numeric:tabular-nums}.am.on{background:var(--sel)}.am.on .csr-ic{color:var(--accent-text)}.am-r{display:flex}.am-r .am{flex:1;min-width:0}.am-star{all:unset;cursor:pointer;display:grid;place-items:center;width:2.2rem;color:var(--lb)}.am-star.on{color:var(--accent-text)}.am-star .csr-ic{width:.95rem;height:.95rem}.am-star:focus-visible{outline:2px solid var(--tx);outline-offset:-2px}.s-nav .scopemenu hr{border:0;border-top:1px solid var(--l2);background:none;margin:.35rem 0;width:100%;height:0}.am-s[hidden]{display:none}
+.s-moved{position:fixed;left:12.6rem;bottom:1.2rem;z-index:71;width:20rem;padding:1rem 1.1rem;background:var(--plate);border-radius:3px;box-shadow:0 0 0 1px var(--accent-hi),var(--menu-shadow)}.s-moved p{margin:.2rem 0 .8rem;color:var(--lb);font-size:.92rem;line-height:1.45}.s-moved b{font-weight:var(--w-strong)}
 .dot{width:.6rem;height:.6rem;border-radius:50%;background:radial-gradient(circle at 35% 30%,#a9b4c0,#4d5762 60%,#2a3037);box-shadow:0 0 0 2px var(--cut);animation:none!important}
 .online .dot{background:radial-gradient(circle at 35% 30%,#c9ffe0,#5be69a 45%,#1d7a48)}.busy .dot{background:radial-gradient(circle at 35% 30%,#ffe9c4,#ffb84d 45%,#96621a)}
-.scopepill{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:.4rem;min-width:0;height:2rem;padding:0 .6rem;border-radius:.3rem;font-size:.86rem;color:var(--lb);cursor:pointer}
-.scopepill:hover,.scopepill[aria-expanded="true"]{background:var(--hover-tint);color:var(--tx)}.scopepill:focus-visible{outline:2px solid var(--tx)}
-.scopepill .sp-acct{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--tx)}
 .sp-att{display:none;width:.5rem;height:.5rem;border-radius:50%;background:var(--accent-hi);flex:none}.sp-att.on{display:block}
 /* windows that open beside the menu */
-.scopemenu,.bellmenu,.statusmenu{display:none;position:fixed;left:13rem;right:auto;top:auto;bottom:1.2rem;z-index:70;width:22rem;max-height:calc(100vh - 2.4rem);overflow:auto;border:0;border-radius:.5rem;
+.scopemenu,.bellmenu{display:none;position:fixed;left:13rem;right:auto;top:auto;bottom:1.2rem;z-index:70;width:22rem;max-height:calc(100vh - 2.4rem);overflow:auto;border:0;border-radius:.5rem;
   background:var(--plate);box-shadow:var(--edge),var(--menu-shadow);text-align:left}
-.scopemenu.on{display:flex;flex-direction:column;gap:.9rem;padding:1rem}.bellmenu.on{display:block}.statusmenu.on{display:block;padding:1rem}
+.scopemenu.on{display:block;padding:.4rem 0;width:17rem}.scopemenu .coach.on{padding:.5rem 1rem .8rem}.bellmenu.on{display:block}
 .selwrap{display:flex;flex-direction:column;gap:.3rem}.selwrap>span{font-size:.84rem;color:var(--lb)}
 .selwrap select{font:inherit;color:var(--tx);appearance:none;height:2.35rem;padding:0 2rem 0 .8rem;border:0;border-radius:.3rem;box-shadow:var(--well);cursor:pointer;
   background:var(--chev) no-repeat right .8rem center,var(--wellbg)}
 .selwrap select option,.s-seg select option{background:var(--panel);color:var(--tx)}
 :root{--chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2396a0ab' stroke-width='1.6'/%3E%3C/svg%3E")}
-.acctnav{display:flex;gap:.5rem;align-items:flex-end}.acctnav .selwrap{flex:1;min-width:0}
-.stepbtn{all:unset;box-sizing:border-box;display:grid;place-items:center;width:2.35rem;height:2.35rem;border-radius:.3rem;background:var(--btn);box-shadow:var(--btns);cursor:pointer;color:var(--lb)}
-.stepbtn .csr-ic{width:1.1rem;height:1.1rem}.stepbtn.on{color:var(--tx)}.stepbtn:focus-visible{outline:2px solid var(--tx)}
 .coach{display:none}.coach.on{display:block}.coach-t{font-weight:var(--w-strong);margin-bottom:.3rem}.coach-b{color:var(--lb);font-size:.9rem;line-height:1.45}.coach-b b{color:var(--tx)}.coach-a{display:flex;gap:.5rem;margin-top:.7rem}
 .bm-head{display:flex;justify-content:space-between;align-items:center;height:2.3rem;padding:0 1rem;font-weight:var(--w-strong);background:var(--hd);box-shadow:var(--hds);position:sticky;top:0;z-index:1}
 .bm-clear{all:unset;cursor:pointer;color:var(--lb);font-weight:var(--w-text);font-size:.86rem}.bm-clear:hover{color:var(--tx)}
@@ -135,8 +126,6 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .bm-ev .bi,.bm-ev .bi svg{width:1.15rem;height:1.15rem;color:var(--warn);flex:none}.bm-ev.bad .bi,.bm-ev.bad .bi svg{color:var(--bad)}
 .bm-ev .bt{font-weight:var(--w-strong)}.bm-ev .bd,.bm-ev .bw{color:var(--lb);margin-top:.15rem;line-height:1.4}.bm-ev .bw{font-size:.82rem}.bm-ev .bw a{color:var(--tx);cursor:pointer;margin-left:.6rem}
 .bm-empty{padding:1.6rem 1rem;text-align:center;color:var(--lb)}
-.sm-head{display:flex;align-items:center;gap:.6rem;font-weight:var(--w-strong);margin-bottom:.3rem}.sm-body{color:var(--lb);font-size:.9rem;line-height:1.4}
-.sm-acts{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.8rem}.sm-acts #smAuto,.sm-acts .dmnote{grid-column:1/-1}
 /* ==== pages ==== */
 main{display:block;margin-left:12.5rem;min-height:100vh;min-width:0;position:relative;background:var(--top)}
 .content{padding:0;max-width:none}
@@ -208,8 +197,6 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .modal .mh,.set-p>h3{font-weight:var(--w-strong);letter-spacing:0}
 .mbtn{background:var(--btn);border:0;box-shadow:var(--btns);color:var(--tx);border-radius:.32rem;font-family:inherit;font-weight:var(--w-strong)}.mbtn:hover{background:var(--btnh);border:0;color:var(--tx)}
 .mbtn.go{background:var(--go);box-shadow:var(--gos);color:var(--on)}.mbtn.go:hover{background:var(--goh);color:var(--on);filter:none}
-.sm-acts .mbtn:not(.danger),.sm-acts .mbtn:not(.danger):hover{background:var(--btn)}.mbtn.danger,.sm-acts .mbtn.danger,.tlmcard .mbtn.danger{color:var(--bad);background:var(--btn);border:0}
-.mbtn.danger:hover,.sm-acts .mbtn.danger:hover,.tlmcard .mbtn.danger:hover{background:var(--btnh);color:var(--bad)}.sm-acts .mbtn.on{color:var(--ok)}
 .dcard,.tlmcard,.onlinebar,.uset{background:var(--raise);border:0;box-shadow:inset 0 1px 0 var(--hi),0 0 0 1px var(--cut);border-radius:.42rem}
 .dct .csr-ic,.foot-link .csr-ic{color:var(--lb)}
 .set-l{background:var(--hd);border-right:1px solid var(--cut)}.set-tabs button{border-radius:.3rem;font-family:inherit}.set-tabs button[aria-selected="true"]{background:var(--go);color:var(--on);box-shadow:var(--gos)}
@@ -230,9 +217,9 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .gt,.card h3 .u{letter-spacing:0;text-transform:none}
 .foot-link,.act{border-radius:.32rem;background:var(--btn);border:0;box-shadow:var(--btns);color:var(--tx)}
 @media(max-width:900px){
-  html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,#updBox,#scopeWrap{display:none}
-  .navn{position:absolute;right:.15rem;top:.1rem;margin:0;font-size:.72rem}.s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-tools{flex-direction:column}.iconbtn,.statusbtn{height:2.4rem;width:100%}#navKestrel{font-size:0;padding:0}#navKestrel::before{content:"K-7";font-size:.86rem}
-  .scopemenu,.bellmenu,.statusmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
+  html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,#updBox,.s-kes span{display:none}
+  .navn{position:absolute;right:.15rem;top:.1rem;margin:0;font-size:.72rem}.s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-foot .s-i{padding:0}.s-foot .s-i .csr-ic{width:1.3rem;height:1.3rem}.s-kes{justify-content:center;margin:0 .5rem .4rem;padding:.4rem 0}.s-moved{left:4rem;width:min(20rem,calc(100vw - 6rem))}
+  .scopemenu,.bellmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
 }
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
 """
@@ -260,40 +247,36 @@ FRAME_HTML = DEFS + r"""
     <nav id="nav" aria-label="Pages"></nav>
     <div class="s-foot">
       <div id="updBox"></div>
+      <a class="s-kes" id="navKestrel" href="#kestrel" style="display:none"><i data-ic="tablet"></i><span><b>Kestrel K-7</b><small>On Your Tablet</small></span></a>
+      <div class="bellwrap" id="bellWrap" style="display:none">
+        <button class="s-i" id="bellBtn" type="button" title="Alerts"><i data-ic="bell"></i><span>Alerts</span><b class="navn" id="bellBadge"></b></button>
+        <div class="bellmenu" id="bellMenu"><div class="bm-head"><span>Alerts</span><button class="bm-clear" id="bellClear" type="button">Clear All</button></div><div class="bm-list" id="bellList"></div></div>
+      </div>
+      <button class="s-i" id="dataBtn" type="button" title="Settings" style="display:none"><i data-ic="tools"></i><span>Settings</span></button>
+      <hr>
       <div id="scopeWrap">
-        <button class="scopepill" id="scopeBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="scopeMenu" title="Channel and Account">
-          <span class="sp-acct" id="spAcct"></span><span id="spChan">LIVE</span><i class="sp-att" id="spAtt" title="Check your main account"></i></button>
-        <div class="scopemenu" id="scopeMenu" role="dialog" aria-label="Channel and Account">
+        <button class="s-i s-me" id="scopeBtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="scopeMenu">
+          <i class="dot"></i><span class="sp-acct" id="spAcct"></span><span class="sp-chan" id="spChan">LIVE</span><i class="sp-att" id="spAtt" title="Check your main account"></i><svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 6l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+        <div class="scopemenu" id="scopeMenu" role="dialog" aria-label="Account and CSR">
           <div class="coach" id="mainHint" role="note">
             <div class="coach-t">More Than One Account</div>
             <div class="coach-b">CSR opened <b id="hintWho">this one</b>, it has the most sessions. Pick another below if it isn&rsquo;t your main.</div>
             <div class="coach-a"><button class="mbtn go" id="hintSet">Keep as Main</button><button class="mbtn" id="hintNo">Not Now</button></div>
           </div>
-          <label class="selwrap" id="chanWrap" style="display:none"><span>Channel</span><select id="chanSel"></select></label>
-          <div class="acctnav" id="acctWrap">
-            <label class="selwrap"><span>Account</span><select id="acctSel"></select></label>
-            <button class="stepbtn" id="mainBtn" type="button" title="Set as Main Account" aria-label="Set as Main Account"></button>
-          </div>
+          <div class="am-h">Account</div>
+          <div id="acctList" role="group" aria-label="Account"></div>
+          <hr>
+          <button class="am" id="refreshBtn" type="button" style="display:none"><i data-ic="refresh"></i><span>Refresh Data</span></button>
+          <button class="am" id="themeBtn" type="button"><i id="themeIc"></i><span>Appearance</span><small id="themeTx">Dark</small></button>
+          <hr>
+          <a class="am" id="issuesLnk" href="https://github.com/archelium/csr/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener"><i data-ic="warning"></i><span>Known Issues</span></a>
+          <button class="am" id="aboutBtn" type="button"><i data-ic="info"></i><span>About &amp; Legal</span><small id="aboutVer"></small></button>
+          <hr>
+          <div class="am-s"><b id="smState">Checking</b><div id="smBody"></div></div>
+          <div id="smActs"></div>
+          <div class="am-g" id="gen"></div>
         </div>
       </div>
-      <div class="s-tools">
-        <button class="iconbtn" id="refreshBtn" type="button" title="Refresh Data" aria-label="Refresh Data" style="display:none"></button>
-        <div class="bellwrap" id="bellWrap" style="display:none">
-          <button class="iconbtn bell" id="bellBtn" type="button" title="Alerts" aria-label="Alerts"><span class="bbadge" id="bellBadge"></span></button>
-          <div class="bellmenu" id="bellMenu"><div class="bm-head"><span>Alerts</span><button class="bm-clear" id="bellClear" type="button">Clear All</button></div><div class="bm-list" id="bellList"></div></div>
-        </div>
-        <button class="iconbtn" id="dataBtn" type="button" title="Settings" aria-label="Settings" style="display:none"></button>
-        <button class="iconbtn" id="themeBtn" type="button" title="Light or Dark" aria-label="Light or Dark"></button>
-        <div class="statuswrap">
-          <button class="statusbtn" id="statusBtn" type="button" aria-label="CSR status"><span class="dot"></span><span class="st-tx" id="statusTx">CSR</span></button>
-          <div class="statusmenu" id="statusMenu">
-            <div class="sm-head"><span class="dot"></span><span id="smState">Checking</span></div>
-            <div class="sm-body" id="smBody"></div><div class="sm-acts" id="smActs"></div>
-            <div class="sm-body" id="gen" style="margin-top:.9rem"></div><button class="bm-clear" id="aboutBtn" type="button" style="margin-top:.5rem">About &amp; Legal</button><a class="bm-clear" id="issuesLnk" href="https://github.com/archelium/csr/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener" style="margin:.5rem 0 0 1.2rem">Known Issues</a>
-          </div>
-        </div>
-      </div>
-      <a class="s-btn" id="navKestrel" href="#kestrel" style="display:none">Open Kestrel</a>
     </div>
   </aside>
   <main>
