@@ -146,6 +146,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Fixed
+- **Updates:** Fixed the update notice in the sidebar running over its edge, and its icon in the narrow sidebar.
+
 ## [2.0.0-beta.43] — 2026-12-29
 
 ### New in CSR
