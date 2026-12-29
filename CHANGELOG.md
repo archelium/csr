@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-one 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-two 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -146,9 +146,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
-### New on Kestrel
-- **Squad (Beta):** Live position, health, injuries, weapon and ammo of your squad on MAIN, NAV and the SQUAD tab.
-- **Squad Markers:** Orders, loot and warnings placed on the map for the whole squad.
+## [2.0.0-beta.43] — 2026-12-29
 
 ### New in CSR
 - **Squad Invites:** One line to paste, with the squad code and your group's server.
@@ -160,13 +158,17 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **About:** Version, links and legal notices as a page in the settings, with the logo in 3D.
 - **Downloads:** 3D models and pictures by kind in the settings, with download, remove, size limit and cleanup.
 
+### New in Kestrel
+- **Squad (Beta):** Live position, health, injuries, weapon and ammo of your squad on MAIN, NAV and the SQUAD tab.
+- **Squad Markers:** Orders, loot and warnings placed on the map for the whole squad.
+
 ### Improved
 - **Loadouts:** Ship search with large pictures, remove and reset on every part, undo, and a progress bar for 3D models.
 - **Loading Page:** 3D logo, a random ship, your hours, version and support links.
 - **Logo:** CSR in copper and steel, Kestrel stays blue-green.
 - **Quit:** Confirmation before CSR closes, in the menu and the tray icon.
 
-### Fixed in CSR
+### Fixed
 - **Model-K2:** Light gray front on Dark Matter, Dark Gray and Metallic Gray, light gray battery.
 - **Armor Colors:** Wrong shine and tint on many sets, among them Delta Camo, Epoque, Balefire and Heartthrob. Aril backpacks in their own colors.
 - **Blueprints:** What's Next no longer covers the Picture and 3D switch in narrow windows.
