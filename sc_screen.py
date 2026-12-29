@@ -530,6 +530,8 @@ def look_pop(ocr, strip, near=(), window=game_window, shot=grab, now=time.time):
             mem = top[0][0]
     pos, seen = pos_in(lines), []
     exact = sc_zonetext.read(raw, cw, ch, (w, h), near)[0]
+    if not exact and sc_zonetext.find(raw, cw, ch, (w, h)):        # there is text, of a size nobody expected
+        exact = sc_zonetext.read(raw, cw, ch, (w, h), near)[0]
     if exact:
         return "text", [g for g in got if g], None, mem, [], exact
     # Windows' recognition: the zone lines larger, until two readings of this picture agree
