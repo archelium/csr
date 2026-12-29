@@ -148,6 +148,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Fixed
 - **Blueprints:** Fixed a blurry picture of the selected blueprint.
+- **Kestrel:** Fixed an issue where SCAN couldn't be left in NAV mode. GUNS is QT there.
 
 ## [2.0.0-beta.41] — 2026-12-29
 

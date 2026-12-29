@@ -1310,7 +1310,7 @@ const BTN={
  emotes:{icon:'i-party',l:'EMOTES',kind:'menu',s:'pick one'},
 };
 /* SET MODE keys: action and the operator mode that confirms it */
-const OPACT={GUNS:['v_set_guns_mode','combat'],SCAN:['v_set_scan_mode','scanning'],MINING:['v_set_mining_mode','mining'],SALVAGE:['v_set_salvage_mode','salvage']};
+const OPACT={GUNS:['v_set_guns_mode','combat'],QT:['v_set_quantum_mode','quantum_navigation'],SCAN:['v_set_scan_mode','scanning'],MINING:['v_set_mining_mode','mining'],SALVAGE:['v_set_salvage_mode','salvage']};
 const EMOTES=['wave','salute','point','agree','disagree','greet','cheer','clap','laugh','bow','come','wait','sit','dance','flex','taunt','threaten','rude','angry','cry','gasp','gloat','flirt','bored','sleep','whistle','atease','attention','launch','failure','chicken','blah','burp','smell'];
 const ACTS_OFF='Turn on Game Telemetry Actions in Options > Comms, FOIP, VR & Head Tracking.';
 const CAPS=()=>SH().caps||{};

@@ -1132,7 +1132,7 @@ SLATE_ACTIONS = frozenset({
     "v_invoke_ping", "v_toggle_all_doors", "v_toggle_all_doorlocks", "v_lights", "v_atc_request",
     "v_target_hail", "v_ifcs_vector_decoupling_toggle", "v_power_toggle", "v_light_amplification_toggle",
     "v_master_mode_set_nav", "v_master_mode_set_scm",
-    "v_set_guns_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
+    "v_set_guns_mode", "v_set_quantum_mode", "v_set_scan_mode", "v_set_mining_mode", "v_set_salvage_mode",
     # WEAPONS page and the GIMBALS key: explicit on and off, a tap on the state that is on sends nothing
     "v_weapon_gimbals_state_set_locked", "v_weapon_gimbals_state_set_unlocked",
     "v_weapon_staggered_fire_on", "v_weapon_staggered_fire_off",
