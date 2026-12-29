@@ -4,6 +4,7 @@ import re
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 import sc_stats
 import sc_update_ui
@@ -13,14 +14,15 @@ STUB = """
 let shut=[], doc={}, on='rkModal';
 const el=n=>({n,disabled:false,tabIndex:0,isConnected:true,getClientRects:()=>[1],focus(){ document.activeElement=this; }});
 const A=el('a'),B=el('b'),C=el('c'),OUT=el('out');
-const cl={rkModal:new Set(),ownModal:new Set()};
+const cl={rkModal:new Set(),ownModal:new Set(),refreshModal:new Set(),sup:new Set()};
 const box=id=>({id,contains:x=>[A,B,C].includes(x),querySelectorAll:()=>[A,B,C],
   classList:{contains:()=>cl[id].has('on'),toggle:(c,v)=>v?cl[id].add('on'):cl[id].delete('on')}});
-const M={rkModal:box('rkModal'),ownModal:box('ownModal')};
+const M={rkModal:box('rkModal'),ownModal:box('ownModal'),refreshModal:box('refreshModal'),sup:box('sup')};
+const MENU=el('menu'), SUPC={click(){ shut.push('sup'); }};
 const document={activeElement:null,body:{},addEventListener(){}};
 const getComputedStyle=()=>({visibility:'visible'});
 const hgShut=()=>{ shut.push('hg'); };
-const $=s=>{ if(s==='.hg-o') return M.hg||null; const m=/^#(\\w+)(\\.on)?$/.exec(s); if(!m||!M[m[1]]) return null; return m[2]&&!cl[m[1]].has('on')?null:M[m[1]]; };
+const $=s=>{ if(s==='.hg-o') return M.hg||null; if(s==='#scopeBtn') return MENU; if(s==='#supC') return SUPC; const m=/^#(\\w+)(\\.on)?$/.exec(s); if(!m||!M[m[1]]) return null; return m[2]&&!cl[m[1]].has('on')?null:M[m[1]]; };
 const rkClose=()=>{ shut.push('rk'); modal('rkModal',false); };
 const key=(k,s)=>{ let p=0; popKey({key:k,shiftKey:!!s,preventDefault(){ p=1; },stopPropagation(){}}); return [p,document.activeElement.n]; };
 """
@@ -50,8 +52,20 @@ class PopupKeys(unittest.TestCase):
         self.assertEqual(self.run_js("M.hg={...box('rkModal'),id:'',className:'hg-o'}; document.activeElement=OUT; return [key('Escape'),shut];"),
                          [[1, "out"], ["hg"]])
 
+    def test_refresh_data_and_the_support_file(self):
+        self.assertEqual(self.run_js("""OUT.getClientRects=()=>[]; OUT.focus(); modal('refreshModal',true); document.activeElement=document.body;
+          const r=[key('Tab')]; r.push(key('Escape'),cl.refreshModal.size); return r;"""), [[1, "a"], [1, "menu"], 0])
+        self.assertEqual(self.run_js("cl.sup.add('on'); document.activeElement=OUT; return [key('Escape'),shut];"), [[1, "out"], ["sup"]])
+
     def test_nothing_happens_without_a_popup(self):
         self.assertEqual(self.run_js("OUT.focus(); return [key('Tab'),key('Escape')];"), [[0, "out"], [0, "out"]])
+
+
+class NoName(unittest.TestCase):
+    def test_none_is_no_player(self):
+        with mock.patch.multiple(sc_stats, _KNOWN_HANDLES={"none", "unknown", "halden"}, archive_path=lambda: "nowhere",
+                                 load_prefs=lambda: {"main": {}}, _sc_process_running=lambda: True, _CHANNEL_DIRS={}):
+            self.assertEqual(sc_stats.support_info({}, {})["names"] & {"none", "unknown", "halden"}, {"halden"})
 
 
 class Wired(unittest.TestCase):

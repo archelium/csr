@@ -1312,6 +1312,7 @@ def support_info(state, recorder):
         secrets += codes
     except Exception as e:
         cwarn(f"support file, party: {e!r}")
+    names = {n for n in names if n.strip().lower() not in ("none", "unknown")}      # no players: "Scan error: None" became [Player]
     game = _sc_process_running()
     return {"version": CSR_VERSION, "folder": app_dir(), "channels": dirs, "scan": state.get("generated"), "error": state.get("error"),
             "config": {**cfg, "tlm": tlm, "updates": cfg.get("updates")},
@@ -10167,14 +10168,14 @@ $('#themeBtn').onclick=()=>{
 function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
 // The import list, Read Ranks, the update window and the boxes of Loadouts: Tab stays inside, Escape closes from anywhere,
 // the focus goes back to the button that opened it.
-const POPS={ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
+const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
 function popFocus(id,on){
   if(on){ popFrom[id]=document.activeElement; return; }
-  const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected) b.focus({preventScroll:true});
+  const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected&&b.getClientRects().length) b.focus({preventScroll:true}); else if(id==='refreshModal') $('#scopeBtn').focus();   // its button is in a menu that is closed by now
 }
 function popKey(e){
-  if((e.key!=='Tab'&&e.key!=='Escape')||$('#sup.on,#csrTerm.on')) return;
-  const m=$('.uback.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
+  if((e.key!=='Tab'&&e.key!=='Escape')||$('#csrTerm.on')) return;
+  const m=$('#sup.on')||$('.uback.on')||$('#offlineModal.on')||$('#refreshModal.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
   if(e.key==='Escape'){ const shut=m.id?POPS[m.id]:m.className==='hg-o'&&hgShut; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
   const f=[...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
   if(!f.length){ e.preventDefault(); return; }
@@ -10266,7 +10267,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
 // The polling interval is started further down, immediately after POLL_MS and
 // pollStatus are declared — calling setPollRate() from here would hit the temporal
 // dead zone on POLL_MS and abort the rest of this script.
-$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); };
+$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); $('#rfGo').focus(); };
 /*__UPDATE_JS__*/
 $('#rfCancel').onclick=()=>modal('refreshModal',false);
 function runRefresh(full){
@@ -10279,7 +10280,7 @@ function runRefresh(full){
       if(res.ok){ CSRTerm.finish(()=>location.reload()); }
       else{ CSRTerm.fail('The refresh failed. Try again.'); }
     }).catch(()=>{ CSRTerm.fail('CSR is not running. Start it again.'); });
-  }).catch(()=>modal('offlineModal',true));
+  }).catch(()=>{ modal('offlineModal',true); $('#offClose').focus(); });
 }
 $('#rfGo').onclick=()=>runRefresh(false);
 $('#rfFull').onclick=()=>runRefresh(true);
@@ -10533,7 +10534,7 @@ function setShow(name){
   $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true);
 }
 function setOpen(name){
-  if(!SERVED&&name!=='about'){ modal('offlineModal',true); return; }
+  if(!SERVED&&name!=='about'){ modal('offlineModal',true); $('#offClose').focus(); return; }
   setTabs.forEach(b=>{ b.style.display=SERVED||b.dataset.set==='about'?'':'none'; });      // a page opened as a file has only About
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
