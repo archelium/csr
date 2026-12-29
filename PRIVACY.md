@@ -1,7 +1,7 @@
 # CSR — Privacy
 
-**Short version: CSR runs entirely on your computer and collects nothing.** The optional Squad shares your position with
-the people you play with, only after you start or join one.
+**Short version: CSR runs entirely on your computer and collects nothing.** One exception, only if you
+turn it on: a squad shares your position and status with its members, encrypted.
 
 CSR (Citizen Service Record) is a local desktop tool. It reads your own Star
 Citizen log files and shows you statistics from them. It is not a web service and
@@ -86,8 +86,8 @@ each, with the servers you were on and how they ran, also after a recording is d
 recordings** removes them.
 
 ## Squad
-Off by default. When you start or join a squad, CSR sends data to the other members once a second, through the relay server you entered.
-You choose how much:
+Off by default. Without a relay link in **Settings > Kestrel > Squad Relay** no part of it runs and no relay is contacted. With a link, nothing is
+sent until you start or join a squad. Then CSR sends data to the other members once a second, through that relay. You choose how much:
 
 - **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
@@ -96,12 +96,12 @@ You choose how much:
 Markers and orders you put on the map, and your answers to them, go to the squad with either choice. Nothing else is sent.
 
 - It is encrypted on your PC. Only members with the squad code can read it. The relay can't.
-- The relay sees your IP address, when your squad is active and how many are in it. It writes no positions to disk
-  and forgets them after 15 seconds. It belongs to whoever gave you the link.
+- The relay sees your IP address, when your squad is active and how many are in it. It writes nothing of that to disk and forgets the
+  encrypted messages after 15 seconds. It belongs to whoever gave you the link. A service in front of it, such as Cloudflare, sees the same.
 - **PASTE FROM PC** on Kestrel reads your clipboard once, at that tap, and uses only a squad code in it. **COPY TO PC** puts the code there.
 - Other members see your last position and status for up to 10 minutes after you lose the connection.
 - It ends when you press LEAVE, leave the party, close CSR, or when the game was closed for 5 minutes, and after 12 hours at the latest.
-- The relay's link is kept in `csr_config.json`. The squad code and what other members send are never saved.
+- The relay's link is kept in `csr_config.json`. CSR never saves the squad code or what other members send.
 
 ## Tablet & phone access
 Off by default. When you turn it on, CSR listens on your local network on one port
