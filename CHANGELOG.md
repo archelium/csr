@@ -173,6 +173,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Squad Uplink:** A squad invite pasted into Settings now says where it belongs.
 - **Squad:** Cut names and overlapping text in the row of a member who is down.
 - **Kestrel:** Fixed the bell cut off on an upright Xeneon Edge while you're not on a server.
+- **Carried Weapons:** Guns on the back, the backpack and the leg hung the wrong way round on the 3D figure.
 
 ## [2.0.0-beta.44] — 2026-12-29
 
