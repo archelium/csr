@@ -50,7 +50,7 @@ WEATHER_CSS = r"""
 .s-wx .now{font-size:1.75rem;line-height:1.2;color:var(--accent-hi);font-weight:var(--w-strong)}.s-wx .now small{display:inline;font-size:.86rem;color:var(--lb);font-weight:400;margin-left:.35rem}
 .s-wx svg{display:block;width:100%;height:6.2rem;margin-top:.2rem;font-variant-numeric:tabular-nums}
 /* a low screen: a flatter picture, every row stays in sight */
-@media(max-height:800px) and (min-width:1000px){.s-page .s-pld:has(.s-wx)>.s-slot{aspect-ratio:2.2}}
+@media(max-height:800px) and (min-width:1000px){.s-page .s-pld:has(.s-wx)>.s-slot{aspect-ratio:3.15}}
 """
 
 WEATHER_JS = r"""
