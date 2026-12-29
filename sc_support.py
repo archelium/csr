@@ -11,7 +11,6 @@ import os
 import platform
 import re
 import shutil
-import socket
 import sys
 import threading
 import time
@@ -138,19 +137,12 @@ def windows():
         return platform.platform()
 
 
-def port_state(port, connected=False):
-    """Can the game have its port? Windows can reserve it for WSL, Docker or Hyper-V."""
-    if connected:
+def port_state(live, game, why, look):
+    """The game's port in words. why: what the recorder saw. look() takes the port for an instant, so only with the game closed."""
+    if live:
         return "In use, CSR is connected"
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    try:
-        s.bind(("127.0.0.1", port))
-        return "Free"
-    except OSError as e:
-        code = getattr(e, "winerror", None) or e.errno
-        return {10048: "In use", 98: "In use", 10013: "Reserved by Windows"}.get(code, f"Error {code}")
-    finally:
-        s.close()
+    why = why or (look() if game is False else None)
+    return {"reserved": "Reserved by Windows", "used": "In use", "free": "Free", None: "Not checked, the game is running"}.get(why, "Not known")
 
 
 def game_build(folder):

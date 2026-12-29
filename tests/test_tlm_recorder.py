@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import socket
 import sys
 import tempfile
 import threading
@@ -147,6 +148,80 @@ class RecorderTests(unittest.TestCase):
         self.assertGreaterEqual(len(attempts), 2)
         self.assertLessEqual(len(attempts), 25)
         self.assertEqual(out.getvalue() + err.getvalue(), "")
+
+    def refuse(self, look, times=(0.02, 0.05, 0.08), off_after=0.3):
+        """A recorder whose port refuses, port_look() answers `look`. (recorder, rig, the looks)"""
+        rig, looks = Rig(self), []
+
+        def seen(port, host):
+            looks.append(time.monotonic())
+            return look
+
+        for name, v in (("GrpcStream", mock.Mock(side_effect=ConnectionRefusedError("refused"))), ("port_look", seen), ("PORT_LOOKS_S", times), ("RETRY_S", 0.01),
+                        ("OFF_AFTER_S", off_after)):
+            p = mock.patch.object(tlm, name, v)
+            p.start()
+            self.addCleanup(p.stop)
+        rec = rig.make(free_port())
+        rec.start()
+        return rec, rig, looks
+
+    def test_a_reserved_port_is_told_at_once(self):
+        rec, _rig, _looks = self.refuse("reserved", off_after=60)
+        self.assertTrue(wait_for(lambda: rec.status()["state"] == "off", 5))
+        self.assertEqual((rec.status()["reason"], rec.status()["why"], rec.live()["why"]), ("port", "reserved", "reserved"))
+
+    def test_a_free_or_used_port_waits_as_before(self):
+        for look in ("free", "used"):
+            rec, _rig, looks = self.refuse(look, off_after=0.4)
+            self.assertTrue(wait_for(lambda: looks, 5))
+            self.assertEqual(rec.status()["state"], "waiting", look)
+            self.assertTrue(wait_for(lambda: rec.status()["state"] == "off", 5))
+            self.assertEqual((rec.status()["reason"], rec.status()["why"]), ("port", look))
+            rec.stop()
+
+    def test_only_a_few_looks_and_none_early(self):
+        t0 = time.monotonic()
+        rec, rig, looks = self.refuse("free", times=(0.15, 0.2, 0.25))
+        self.assertTrue(wait_for(lambda: len(looks) == 3, 5))
+        self.assertGreaterEqual(looks[0] - t0, 0.15)
+        time.sleep(0.3)
+        self.assertEqual(len(looks), 3)
+        rig.running = False                 # the next start of the game is looked at anew
+        self.assertTrue(wait_for(lambda: rec.status()["state"] == "idle" and rec.status()["why"] == "", 5))
+        rig.running = True
+        self.assertTrue(wait_for(lambda: len(looks) == 6, 5))
+
+    def test_the_real_times_leave_the_start_alone(self):
+        self.assertGreaterEqual(tlm.PORT_LOOKS_S[0], 60)
+        self.assertEqual(list(tlm.PORT_LOOKS_S), sorted(tlm.PORT_LOOKS_S))
+        self.assertLessEqual(len(tlm.PORT_LOOKS_S), 6)
+
+    def test_port_look(self):
+        port = free_port()
+        self.assertEqual(tlm.port_look(port), "free")
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", port))     # given back at once
+            s.listen(1)
+            self.assertEqual(tlm.port_look(port), "used")
+
+        class Kept:
+            def __init__(self, *a):
+                pass
+
+            setsockopt = close = lambda self, *a: None
+
+            def bind(self, addr):
+                e = PermissionError(13, "An attempt was made to access a socket in a way forbidden by its access permissions")
+                e.winerror = 10013
+                raise e
+
+        with mock.patch.object(tlm.socket, "socket", Kept):
+            self.assertEqual(tlm.port_look(port), "reserved")
+
+    def test_the_command_is_the_one_of_the_known_issues(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "KNOWN_ISSUES.md"), encoding="utf-8") as fh:
+            self.assertIn(tlm.PORT_FIX, fh.read())
 
     def test_refused_passphrase_is_off_pass(self):
         rig = Rig(self)

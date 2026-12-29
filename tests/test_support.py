@@ -126,6 +126,15 @@ class File(unittest.TestCase):
         self.assertIn("Browser: Edge 143", self.texts({"ua": ua + " Edg/143.0.0.0"})["pc"])
         self.assertIn("Screen: 0 x 0", self.texts({"sw": "<b>", "ua": 5})["pc"])
 
+    def test_port_is_never_taken_from_a_running_game(self):
+        def look():
+            self.fail("looked while the game runs")
+        self.assertEqual(S.port_state(False, True, "", look), "Not checked, the game is running")
+        self.assertEqual(S.port_state(False, None, "", look), "Not checked, the game is running")
+        self.assertEqual(S.port_state(False, True, "reserved", look), "Reserved by Windows")
+        self.assertEqual(S.port_state(True, True, "", look), "In use, CSR is connected")
+        self.assertEqual(S.port_state(False, False, "", lambda: "free"), "Free")
+
     def test_long_log_keeps_its_end(self):
         with open(os.path.join(self.d.name, "csr.log"), "w", encoding="utf-8") as fh:
             fh.write("first\n" + "x y\n" * 200_000 + "last")

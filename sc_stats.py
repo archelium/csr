@@ -1224,10 +1224,10 @@ def support_info(state, recorder):
         pass
     secrets = [tlm.get("phone_key"), tlm.get("relay"), str(tlm.get("relay") or "").partition("#")[2]]
     secrets += [sc_telemetry.read_passphrase(d) for d in dirs.values()]
-    game, connected = _sc_process_running(), recorder.get("state") == "live"
+    game = _sc_process_running()
     return {"version": CSR_VERSION, "folder": app_dir(), "channels": dirs, "scan": state.get("generated"), "error": state.get("error"),
             "config": {**cfg, "tlm": tlm, "updates": cfg.get("updates")},
-            "telemetry": {**recorder, "game": game, "port": sc_support.port_state(sc_telemetry.PORT, connected)},
+            "telemetry": {**recorder, "game": game, "port": sc_support.port_state(recorder.get("state") == "live", game, recorder.get("why"), sc_telemetry.port_look)},
             "options": {c: {**user_cfg_state(d), "actions": sc_telemetry.read_profile(d)["actions"]} for c, d in dirs.items()},
             "names": names, "secrets": secrets, "users": [os.environ.get("USERNAME"), os.environ.get("COMPUTERNAME")]}
 
@@ -8548,6 +8548,7 @@ def render_html(data):
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
+            .replace("__PORT_CMD__", sc_telemetry.PORT_FIX)
             .replace("/*__DATA__*/", payload))
 
 
@@ -8998,6 +8999,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:var(--w-strong);line-height:1.3}
 .set-p .mb{margin:14px 0 0;min-height:18px}
 .setw .tlmrow.tlmhint{display:block}
+.tlmport>div{display:flex;gap:10px;align-items:flex-start;margin-top:6px}.tlmport code{flex:1;min-width:0;overflow-wrap:anywhere;user-select:all}
 .setw .tlmrow:has(+ .tlmerr){border-bottom:0}
 @media(any-pointer:fine){ .set-r{scrollbar-gutter:stable;padding-right:16px} }
 @media(max-width:760px){
@@ -9250,6 +9252,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="tlmcard" id="tlmCard">
       <div id="tlmChannels"></div>
       <div class="tlmrow"><span class="tlml">Recorder</span><span id="tlmRec">—</span></div>
+      <div class="tlmrow tlmhint tlmport" id="tlmPort" style="display:none">Run this in PowerShell as administrator, then restart the game.<div><code id="tlmPortCmd">__PORT_CMD__</code><button class="mbtn ghost tlmbtn" id="tlmPortCopy" type="button">Copy</button></div></div>
       <div class="tlmrow"><label for="tlmRecord">Record Telemetry</label>
         <input type="checkbox" id="tlmRecord"></div>
       <div class="tlmrow"><label for="tlmDetail">Detail</label>
@@ -9792,7 +9795,7 @@ function tlmLine(t){
   if(t.state==='live') return t.file?'recording':(t.reason==='write'?"can't write the file":'live, not recording');
   if(t.state==='waiting') return 'waiting for the game';
   if(t.state==='off') return t.reason==='schema'?'no schema':(t.reason==='other'?'recording in another CSR window'
-    :t.reason==='pass'?'game refused the connection':'off in the game');
+    :t.reason==='pass'?'game refused the connection':t.why==='reserved'?'port 2942 reserved by Windows':t.why==='used'?'port 2942 in use':'off in the game');
   return '';
 }
 var LAST_WATCH=null;
@@ -10390,11 +10393,13 @@ function tlmRecText(r,chs){
     return r.reason==='write' ? "Live. Recording stopped, can't write the file." : 'Live, not recording';
   }
   if(r.state==='waiting') return 'Waiting for the game';
+  if(r.state==='off'&&r.reason==='port'&&r.why==='reserved') return 'Windows has reserved port 2942. The game can\'t open it.';
+  if(r.state==='off'&&r.reason==='port'&&r.why==='used') return 'Port 2942 is in use, not by the game\'s telemetry.';
   if(r.state==='off'&&r.reason==='port'&&ch.service===false) return 'This game build started no telemetry service';
   if(r.state==='off') return r.reason==='schema' ? 'No telemetry schema for this game build.'
     : r.reason==='other' ? 'Recording in another CSR window.'
     : r.reason==='pass' ? 'Game refused the connection. Turn on Game Telemetry in Options > Comms, FOIP, VR & Head Tracking.'
-    : 'Telemetry off in the game';
+    : r.why==='free' ? 'Telemetry is off in the game, or the game is still loading.' : 'Telemetry off in the game';
   return 'Game not running';
 }
 function tlmErr(t){ $('#tlmErr').textContent=$('#kesErr').textContent=t||''; }
@@ -10472,6 +10477,7 @@ function tlmRender(st){
 // the parts that change while the game runs
 function tlmLive(st){
   $('#tlmRec').textContent=tlmRecText(st.recorder,st.channels);
+  $('#tlmPort').style.display=(st.recorder||{}).state==='off'&&(st.recorder||{}).why==='reserved'?'':'none';
   const cap=st.settings&&st.settings.max_mb;
   $('#tlmDisk').textContent='Recordings use '+tlmMB(st.disk||0)+(cap?' of '+(cap>=1000?cap/1000+' GB':cap+' MB'):'')+'.';
   $('#dmExportTlmLbl').textContent='Include telemetry ('+tlmMB(st.disk||0)+')';
@@ -10483,6 +10489,7 @@ function tlmLive(st){
       names.slice(0,10).join(', ')+(names.length>10?' +'+(names.length-10)+' more':'');
   }else box.style.display='none';
 }
+$('#tlmPortCopy').onclick=()=>copyText($('#tlmPortCmd').textContent,ok=>{ const b=$('#tlmPortCopy'); b.textContent=ok?'Copied':'Not Copied'; setTimeout(()=>{ b.textContent='Copy'; },2200); });
 function tlmLoad(){
   return fetch('/api/telemetry/status',{cache:'no-store'}).then(r=>r.json()).then(st=>{
     if(st&&st.settings) tlmRender(st);

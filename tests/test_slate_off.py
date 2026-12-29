@@ -42,6 +42,8 @@ class ModelTests(unittest.TestCase):
                                 ["JOINING", "gggw-"], ["ON SERVER", "ggggg"], ["CONNECTION LOST", "gga--"]])
         self.assertEqual(self.js("[offTitle({st:'lost',failed:true,cause:'Timed Out'}),offTitle({st:'nodata',reason:'pass'})[2]]"),
                          [["JOIN FAILED", "a", ["CAUSE", "TIMED OUT"]], ["CAUSE", "TELEMETRY OFF"]])
+        self.assertEqual(self.js("['reserved','used','free',null].map(why=>offTitle({st:'nodata',reason:'port',why})[2][1])"),
+                         ["PORT RESERVED", "PORT IN USE", "TELEMETRY OFF", "TELEMETRY OFF"])
         self.assertEqual(self.js("[offSeq({st:'join',shard:null})[2],offSeq({st:'join',shard:'%s'},true).slice(2)]" % A),
                          [["JOINING", "w"], [["EUW1B 140", "g"], ["LOADED", "g"], ["SPAWNING", "w"]]])
 
