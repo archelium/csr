@@ -6,9 +6,9 @@ sunSpot decides which place counts, it is pure (tests/test_slate_sun.py)."""
 
 SUN_CSS = r"""
 #msn{display:flex;align-items:center;gap:9px;height:38px;flex:none;margin:0 5px 5px;padding:0 13px;border-radius:6px;background:#07090b;box-shadow:var(--well);color:var(--tx);font-size:18px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}#msn[hidden]{display:none}
-#msn .ic{width:23px;height:23px;flex:none;color:#b9cbe6}#msn.d .ic{color:#ffd27a}#msn span{margin-left:auto;font-weight:600}.kb:not(.k2) #mm #msn{margin-right:calc(var(--rc) + 19px)}.kb #msn{font-size:19px}.fgt:not(.kb) #msn{display:none}
+#msn .ic{width:23px;height:23px;flex:none;color:#b9cbe6}#msn.dy .ic{color:#ffd27a}#msn span{margin-left:auto;font-weight:600}.kb:not(.k2) #mm #msn{margin-right:calc(var(--rc) + 19px)}.kb #msn{font-size:19px}.fgt:not(.kb) #msn{display:none}
 .kc #mm.sn{height:295px}.kc #mm.sn.dd{height:339px}
-#pin .sna{display:flex;align-items:center;gap:8px;height:28px;margin-top:auto;border-top:1px solid #ffffff14;font-size:16px;font-weight:700;color:var(--tx);white-space:nowrap;font-variant-numeric:tabular-nums}#pin .sna .ic{width:19px;height:19px;flex:none;color:#b9cbe6}#pin .sna.d .ic{color:#ffd27a}#pin .snb{float:right;display:flex;align-items:center;gap:5px;margin-left:10px;font-style:normal;font-size:14px;font-weight:700}#pin .snb .ic{width:17px;height:17px;color:#b9cbe6}#pin .snb.d .ic{color:#ffd27a}#pin .sna span{margin-left:auto;color:var(--lb);font-weight:600}
+#pin .sna{display:flex;align-items:center;gap:8px;height:28px;margin-top:auto;border-top:1px solid #ffffff14;font-size:16px;font-weight:700;color:var(--tx);white-space:nowrap;font-variant-numeric:tabular-nums}#pin .sna .ic{width:19px;height:19px;flex:none;color:#b9cbe6}#pin .sna.dy .ic{color:#ffd27a}#pin .snb{float:right;display:flex;align-items:center;gap:5px;margin-left:10px;font-style:normal;font-size:14px;font-weight:700}#pin .snb .ic{width:17px;height:17px;color:#b9cbe6}#pin .snb.dy .ic{color:#ffd27a}#pin .sna span{margin-left:auto;color:var(--lb);font-weight:600}
 """
 
 SUN_MODEL_JS = r"""
@@ -38,7 +38,7 @@ function sunStop(){const r=routeOf(),s=r&&r.stops.find(x=>x.body&&x.xyz),g=S.goa
 function sunPart(){const e=Q('#msn'),L=(MODEL.log||{}).server||{},p=L.pos,t=surfNow(),f=MODEL.flight||{},h=S.foot?0:f.radarAlt!=null?f.radarAlt:f.alt,
  c=MODEL.live&&S.life==='ok'&&!MB.fight&&HERE?sunSpot({foot:S.foot&&!S.eva,ok:!S.nopos&&PL.u&&PL.body?{body:PL.body,u:PL.u}:null,h,sky:p&&p.x!=null&&p.t?{gm:p,t:p.t}:null,sys:HERE.sys,jump:(f.quantum||{}).state==='traveling',stop:sunStop(),t}):null,
  a=c&&sunAhead(c.q),l=sunLine(a,c&&c.where,c?c.q.gm?t-c.q.t:-(c.q.eta||0):0);
- hide(e,!l);cls(mmE,'sn',!!l);if(l){cls(e,'d',l.day);put(e,ic(l.day?'x-sun':'x-moon')+`<b>${l.word}</b><span>${l.next}</span>`)}}
+ hide(e,!l);cls(mmE,'sn',!!l);if(l){cls(e,'dy',l.day);put(e,ic(l.day?'x-sun':'x-moon')+`<b>${l.word}</b><span>${l.next}</span>`)}}
 /* the next stop's panel: what it is when you arrive. The flight down from orbit isn't in the time */
-function sunArrive(brief){const s=sunStop();if(!s||!s.first||S.foot&&!s.eta)return'';const a=sunAhead({body:s.body,u:s.u,t:surfNow(),eta:s.eta}),l=sunLine(a,'');return!l?'':brief?`<em class="snb ${l.day?'d':''}">${ic(l.day?'x-sun':'x-moon')}${l.word}</em>`:`<div class="sna ${l.day?'d':''}">${ic(l.day?'x-sun':'x-moon')}<b>${l.word} AT ARRIVAL</b><span>${l.day?'Night':'Day'} ${tpClock(a.at-surfNow()+Date.now()/1000)}</span></div>`}
+function sunArrive(brief){const s=sunStop();if(!s||!s.first||S.foot&&!s.eta)return'';const a=sunAhead({body:s.body,u:s.u,t:surfNow(),eta:s.eta}),l=sunLine(a,'');return!l?'':brief?`<em class="snb ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}${l.word}</em>`:`<div class="sna ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}<b>${l.word} AT ARRIVAL</b><span>${l.day?'Night':'Day'} ${tpClock(a.at-surfNow()+Date.now()/1000)}</span></div>`}
 """
