@@ -33,7 +33,7 @@ LEAN_CSS = r"""
 .s-i.on{background:var(--sel);box-shadow:none}.s-i.on::before{display:none}
 .s-nav hr{margin:.5rem 1.35rem;background:var(--l2);box-shadow:none}.s-foot .dot{width:.5rem;height:.5rem;box-shadow:none}
 /* the update notice: sizes in rem like the menu, its longest title fits */
-.s-foot>#updBox:not(:empty){margin:0 .6rem .5rem}.uentry{height:2.7rem;padding:0 .6rem;gap:.6rem}.uentry .ue-i,.uentry .ue-i svg{width:1.15rem;height:1.15rem}.uentry>span:nth-child(2){flex:1;min-width:0}.uentry b,.uentry small{overflow:hidden;text-overflow:ellipsis}.uentry b{font-size:.86rem}.uentry small{font-size:.74rem;margin-top:.1rem}.uentry .ue-c{display:none}.uentry .ue-p{left:.6rem;right:.6rem}
+.s-foot>#updBox:not(:empty){margin:0 1rem .5rem}.uentry{height:2.7rem;padding:0 .5rem;gap:.5rem}.uentry .ue-i,.uentry .ue-i svg{width:1.15rem;height:1.15rem}.uentry>span:nth-child(2){flex:1;min-width:0}.uentry b,.uentry small{overflow:hidden;text-overflow:ellipsis}.uentry b{font-size:.86rem}.uentry small{font-size:.74rem;margin-top:.1rem}.uentry .ue-c{display:none}.uentry .ue-p{left:.5rem;right:.5rem}
 .scopemenu,.bellmenu,.kpop{left:12rem}.kpop{left:12rem!important}
 /* the windows */
 .set-tabs button[aria-selected="true"]{background:var(--sel);color:var(--tx);box-shadow:none}.useg button.on{background:var(--selt);color:var(--tx);box-shadow:none}.uopt.on{background:var(--sel);box-shadow:var(--btns)}
@@ -142,7 +142,7 @@ LEAN_CSS = r"""
 @media(min-height:1250px){.s-page .s-st{padding-top:.42rem;padding-bottom:.42rem}}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}
-  #uRail{width:100%;height:2.2rem;margin:0 0 .5rem;border-radius:2px}#uRail svg{width:1.3rem;height:1.3rem}.s-kes{margin:0 0 .4rem}
+  #uRail{width:100%;height:2.2rem;margin:0 0 .5rem;border-radius:2px;border-color:var(--l2)}#uRail svg{width:1.3rem;height:1.3rem}.s-kes{margin:0 0 .4rem}
   .scopemenu,.bellmenu{left:4rem}.kpop:not(.sheet){left:4rem!important}
   .s-page{--in:.75rem;padding:.8rem;.s-need,.s-need.paid{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-st{grid-template-columns:1.2rem minmax(0,1fr) 3.4rem 4.4rem minmax(3rem,.6fr) 1.8rem;gap:.5rem}.pay-r{grid-template-columns:minmax(0,1fr) 5.9rem 4.4rem}.s-rh,.s-hero{grid-template-columns:minmax(0,1fr)}.s-rh>.s-coin{width:5rem}.s-facs{grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr))}.s-facs .s-ring .s-coin{width:4rem}}
 }

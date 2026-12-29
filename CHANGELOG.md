@@ -146,6 +146,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Fixed
+- **Squad:** Cut names and overlapping text in the row of a member who is down.
+
 ## [2.0.0-beta.44] — 2026-12-29
 
 ### New in CSR
