@@ -14,6 +14,16 @@ Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 | **Power Pips, MAX.** *Game.* MAX can take pips from the other groups. Kestrel doesn't show that. | Check the ship's own display. |
 | **Power Pips, Other Windows.** Pips are sent as key presses and only reach the game while its window is in front. | Keep the game in front when using a tablet or phone. |
 
+## Kestrel: No Live Data
+
+| Issue | Workaround |
+|---|---|
+| **Port 2942.** *Windows.* With WSL, Docker or Hyper-V, Windows can reserve the port the game uses for live data. The game's log then says "Service Startup Failed". | Run the command below as administrator, then restart the game. |
+
+```powershell
+net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=2942 numberofports=1 store=persistent; net start winnat
+```
+
 ## Kestrel: Position and Maps
 
 | Issue | Workaround |
