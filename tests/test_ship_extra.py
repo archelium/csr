@@ -35,6 +35,11 @@ class ShipExtraTests(unittest.TestCase):
         self.assertEqual((rec["code"], rec["type"], rec["focus"]),
                          ("GAMA", "Industrial", "Mining / Salvage"))
 
+    def test_the_atls_suits_are_told_apart(self):
+        idx = index()
+        self.assertEqual([idx.display("ARGO_ATLS" + c)[0] for c in ("", "_GEO", "_IKTI", "_GEO_IKTI", "_GEO_IKTI_NTLS", "_IKTI_ARGOS")],
+                         ["ATLS", "ATLS GEO", "ATLS IKTI", "ATLS GEO IKTI", "ATLS IKTI Akuma", "ATLS IKTI Rad"])
+
     def test_crew_channel_name(self):
         for n in ("Gatac Hyun", "Gatac Hyūn"):
             self.assertEqual(index().match_display(n)["name"], "Hyūn", n)

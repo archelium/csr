@@ -164,7 +164,7 @@ function itSoonFacts(x){ const d=x.dim||[], c=x.crew||[]; return [['Status',x.st
 function itShipFacts(s,specOf){
   const L=s.load.map(p=>specOf(p[1])).filter(Boolean), sum=k=>L.reduce((a,x)=>a+(x[k]||0),0), A=[], add=(t,R)=>{ R=R.filter(r=>r[1]!==''&&r[1]!=null); if(R.length) A.push([t,R]); }, G=L.filter(x=>x.k==='gun'&&itFires(x)), open=G.filter(x=>itDps(x)==null).length, dps=G.reduce((a,x)=>a+(itDps(x)||0),0);
   const bub=L.filter(x=>x.k==='shield');
-  add('Flight',[['SCM Speed',s.scm&&itN(s.scm),'m/s'],['Boost',s.boost&&itN(s.boost),'m/s'],['Top Speed',s.max&&itN(s.max),'m/s'],['Pitch',s.turn&&itNum(s.turn[0]),'\u00b0/s'],['Yaw',s.turn&&itNum(s.turn[1]),'\u00b0/s'],['Roll',s.turn&&itNum(s.turn[2]),'\u00b0/s'],['Mass',s.kg&&itN(s.kg/1000,1),'t']]);
+  add('Flight',[['SCM Speed',s.scm&&itN(s.scm),'m/s'],['Boost',s.boost&&itN(s.boost),'m/s'],['Top Speed',s.max&&itN(s.max),'m/s'],['Pitch',s.turn&&itNum(s.turn[0]),'\u00b0/s'],['Yaw',s.turn&&itNum(s.turn[1]),'\u00b0/s'],['Roll',s.turn&&itNum(s.turn[2]),'\u00b0/s'],['Mass',s.kg&&itN(s.kg/1000,1),'t']]); if(s.walk) add('On Foot',[['Walking',itNum(s.walk[0]),'m/s'],['Running',itNum(s.walk[1]),'m/s']]);
   add('Defense',[['Shield',bub.length?itN(sum('shield')):'','HP'],['Armor',s.armor&&itN(s.armor),'HP'],['Hull, '+itPart((s.hull||[])[0]),s.hull&&itN(s.hull[1]),'HP']]);
   add('Firepower, All Guns',[['Peak Damage per Second',dps?itN(dps):''],['Guns Not Counted',open||'']]);
   add('Power',[['Power Made',itN(sum('make')||null),'segments'],['Parts at Full Use',itN(sum('use')||null),'segments'],['Coolant Made',itN(sum('cool')||null),'/s']]);

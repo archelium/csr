@@ -9,7 +9,7 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   t what else decides where a part goes: torpedo, bomb, ground, mining, Small, Medium, Gadget
   weapon: fit {o optic, b barrel, u underbarrel: [smallest, largest, ammo]}. attachment: at o b u, ammo b e
   armor: hold {p primary, s secondary, a sidearm, b backpack: [smallest, largest]}
-  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none
+  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none, walk [walking, running] m/s of a suit
   load: [[slot, stock class or "", smallest size, largest size, 1 when locked, unknown or kept for this ship's own part, kind of part when the stock class can't say it, [the only classes that fit]]]
   module: scu cargo, open 1 when it holds cargo and the files don't say how much, beds [number, tier]
   ship with module slots: scu cargo without its modules, mods [[slot, stock class or "", [classes that fit], 1 when it can stay empty]]
@@ -22,7 +22,7 @@ import os
 import re
 
 NAME = "sc_specs.json"
-HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|^vlk_|_atls|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default_")
+HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|^vlk_|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default_")
 KINDS = ("gun", "utility", "missile", "rack", "mount", "shield", "power", "cooler", "quantum", "radar", "life", "module", "weapon", "attachment", "magazine", "armor")
 
 

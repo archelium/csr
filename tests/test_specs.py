@@ -261,6 +261,17 @@ class Real(unittest.TestCase):
         self.assertEqual(d["also"]["rsi_aurora_gs_mr"], "rsi_aurora_mr")
         self.assertTrue(all(v in d["ships"] and k not in d["ships"] for k, v in d["also"].items()))
 
+    def test_the_atls(self):
+        """A suit that walks: a record of its own kind, no flight data."""
+        d = REAL.d
+        guns = lambda c: [p[1] for p in d["ships"][c]["load"] if "Weapon" in p[0]]
+        self.assertEqual({c: guns(c) for c in ("argo_atls", "argo_atls_geo", "argo_atls_ikti", "argo_atls_geo_ikti_ntls")},
+                         {"argo_atls": ["argo_atls_tractorbeam_s1"], "argo_atls_geo": ["mining_laser_shin_klein_s0"], "argo_atls_ikti": ["klwe_laserrepeater_s1_atls"] * 2,
+                          "argo_atls_geo_ikti_ntls": ["klwe_laserrepeater_s1_atls_ntls"] * 2})
+        self.assertEqual((d["ships"]["argo_atls"]["walk"], "scm" in d["ships"]["argo_atls"]), ([1.99, 2.88], False))
+        self.assertEqual([e[1] for e in d["editions"]["argo_atls_geo"]], ["Standard", "Wikelo, Cool Metal", "Wikelo, Orange Line", "Wikelo, Snowland"])
+        self.assertTrue(all(REAL.of(c)["own"] for c in ("argo_atls_tractorbeam_s1", "klwe_laserrepeater_s1_atls")))       # no other ship takes them
+
     def test_nothing_from_a_carrier_among_the_guns(self):
         """The Bengal's cannon says size 5. No gun of a size is far above the rest."""
         by = {}
