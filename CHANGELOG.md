@@ -146,6 +146,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P.
+
 ## [2.0.0-beta.45] — 2026-12-30
 
 ### New in CSR
