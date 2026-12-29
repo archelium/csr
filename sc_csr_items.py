@@ -143,6 +143,8 @@ function itEdParts(a,b,specOf){ const A=new Map(a.load.map(p=>[p[0],p[1]])), B=n
 // the values of a ship's page that differ from the standard one's: {"section|label": the standard's value, "" when it has none}
 function itEdMoved(A,B){ const W=new Map(A.flatMap(([t,L])=>L.map(r=>[t+'|'+r[0],r[1]]))), M={}; for(const [t,L] of B) for(const r of L){ const k=t+'|'+r[0]; if(W.get(k)!==r[1]) M[k]=W.has(k)?W.get(k):''; } return M; }
 // the edition a search means: the first one that has all words when the ship itself hasn't. null: the ship
+// what a search shows of a row. "warden backpack" means all of it: the row. "first legion" means some of its looks: each of them, as a row of its own
+const itFound=(r,q,more='')=>{ const has=n=>q.every(w=>(n+' '+r.m+' '+r.cl+' '+more).toLowerCase().includes(w)); if(!q.length) return [r]; const own=has(r.n), L=r.sk.filter(s=>has(s[1])); return own&&2*L.length>=r.sk.length?[r]:(own?[r]:[]).concat(L.map(([c,n])=>({...r,c,n:n.replace(/\\n/g,' ').trim(),sk:[],of:r}))); };
 const itEdHit=(r,q)=>{ const has=t=>q.every(w=>t.toLowerCase().includes(w)); return !r.ed||!q.length||has(r.n+' '+r.m)?null:(r.ed.find(e=>has(r.n+' '+r.m+' '+e[1]+' '+e[2]+' '+(e[3]||'')))||[null])[0]; };
 // what is announced about a ship that isn't in the game
 function itSoonFacts(x){ const d=x.dim||[], c=x.crew||[]; return [['Status',x.state],['Role',x.role],['Size',x.size],['Length',itN(d[0]),'m'],['Width',itN(d[1]),'m'],['Height',itN(d[2]),'m'],['Crew',c.length?c.map(n=>itN(n)).join(' to '):''],['Cargo',itN(x.scu),'SCU']].filter(r=>r[1]); }
@@ -189,7 +191,7 @@ function secItems(){
   const c=IT.sel&&itCls(IT.sel); if(c) itPage(IT.d.by[c],c); else { IT.sel=null; itList(); }
 }
 const itWords=()=>IT.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-function itRows(){ const q=itWords(); return IT.d.list.filter(r=>q.length?q.every(w=>(r.n+' '+r.m+' '+r.cl).toLowerCase().includes(w)||r.sk.some(s=>s[1].toLowerCase().includes(w)))||itEdHit(r,q):r.k===IT.kind); }
+function itRows(){ const q=itWords(); return q.length?IT.d.list.flatMap(r=>itEdHit(r,q)?[r]:itFound(r,q)):IT.d.list.filter(r=>r.k===IT.kind); }
 function itList(){
   const D=IT.d, num={}; D.list.forEach(r=>{ num[r.k]=(num[r.k]||0)+1; }); let g='';
   const side=IT_KINDS.filter(k=>num[k[0]]).map(([k,t,h])=>`${h!==g?(g=h,`<h2>${h}</h2>`):''}<button type="button" data-itk="${k}" class="${k===IT.kind&&!IT.q?'s-sel':''}" aria-pressed="${k===IT.kind&&!IT.q}"><span>${t}</span><small>${fmt(num[k])}</small></button>`).join('');

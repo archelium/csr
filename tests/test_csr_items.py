@@ -141,6 +141,22 @@ class Concepts(unittest.TestCase):
         self.assertEqual(got[2:], ["ksar_smg_energy_01", False, True])
 
     @unittest.skipUnless(NODE, "needs node")
+    def test_search_shows_the_look(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; IT.sel=null; const find=q=>{ IT.q=q; secItems(); itTable(); return El('#itT').innerHTML; }; return [find('warden keystone'),find('warden backpack'),find('battalion first legion tyrant'),IT.d.by.vgl_combat_heavy_backpack_01_03_01.c,find('first legion').match(/<tr data-item/g).length]")
+        self.assertRegex(got[0], r'data-item="vgl_combat_heavy_backpack_01_03_01".*?title="Warden Backpack Keystone">Warden Backpack Keystone')
+        self.assertRegex(got[1], r'data-item="vgl_backpack_heavy_01_01_01".*?>Warden Backpack ')
+        self.assertIn("Battalion Core First Legion Tyrant", got[2])
+        self.assertEqual(got[2].count("data-item"), 3)              # core, arms and legs, each once
+        self.assertEqual(got[3], "vgl_backpack_heavy_01_01_01")
+        self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_every_piece_is_found_by_its_name(self):
+        lost = node("(()=>{ const L=D.rows.map(([c,n,m,cl,g,i,sk])=>({c,n,m:D.makers[m]||'',cl,sk})); return L.flatMap(r=>[[r.c,r.n],...r.sk].filter(([c,n])=>{ const q=n.trim().toLowerCase().split(/\\s+/), F=itFound(r,q); return !F.some(f=>f===r?q.every(w=>(r.n+' '+r.m+' '+r.cl).toLowerCase().includes(w)):f.c===c); })); })()")
+        self.assertEqual(lost, [])
+
+    @unittest.skipUnless(NODE, "needs node")
     def test_page_and_list(self):
         import test_csr_loadouts as L
         got = L.page("section='items'; IT.sel='anvl_odin'; secItems(); const a=html(); IT.d.by.anvl_odin.m=EVIL; IT.d.by.anvl_odin.x={...IT.d.by.anvl_odin.x,url:'javascript:alert(1)',role:EVIL}; secItems(); const b=html(); IT.sel=null; IT.kind='soon'; secItems(); const c=El('#itT').innerHTML; return [a,b,c,itRows().length,IT.d.list.filter(r=>r.k==='ship').some(r=>r.c==='anvl_odin')];")
