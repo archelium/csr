@@ -414,6 +414,11 @@ class Page(unittest.TestCase):
         self.assertEqual(node(self.ACT + two % "A")[1], 2)                              # Automatically: all of them
         self.assertGreater(node(self.ACT + two % "L")[1], 2)                            # Looping: as long as it is held
 
+    def test_bullet_and_laser_in_turn(self):
+        """The Killshot fires both, each with its own ammo."""
+        two = "arm([{...base,sm:'L',seq:[[.1,'muzzle_flash',1,{s:600,c:[1,.5,0]}],[.1,'muzzle_flash',1,{s:900,c:[1,0,0]}]]}]);V.fire(true);run(.2);return V.bolts.slice(0,2).map(b=>[b.c,b.v>0])"
+        self.assertEqual(node(self.ACT + two), [[[1, .5, 0], True], [[1, 0, 0], True]])
+
     def test_hot_gun_changes_over_and_opens(self):
         hot = "const m={...base,k:'rapid',rpm:600,ht:10,heat:.4,hot:{...base,k:'beam',hs:50}};arm([m]);V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:25};V.obj[0].act.g.over={l:[[['open',0,0]]]};const A=[];V.fire(true);run(.7);A.push(O.act.hot);run(1.5);A.push(V.trig,O.act.shut>T/1000);return A"
         self.assertEqual(node(self.ACT + hot), [True, False, True])
