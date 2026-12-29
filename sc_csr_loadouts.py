@@ -44,10 +44,10 @@ function loSlots(D,L){
   const I=L.items||{}, cur=(id,stock)=>I[id]?I[id].c:stock, out=[], add=s=>{ const x=s.cur&&D.spec(s.cur); s.bad=!!s.cur&&s.cur!==s.stock&&(!x||!loFits(s,x)); out.push(s); return s; };
   if(L.kind==='ship'){
     const load=D.ships[L.of][2].load, kind=new Map(), swapped=new Set(), sets=new Map(), missile=(up,id,stock,lo,hi,t,shut)=>{ const k=[up,stock,lo,hi,t,shut].join('|'), h=sets.get(k); if(h&&h.cur===cur(id,stock)) h.ids.push(id); else sets.set(k,add({id,ids:[id],kind:'missile',group:'missile',n:loLabel(up||id),stock,cur:cur(id,stock),lo,hi,t,shut})); };
-    for(const [id,stock,lo,hi,shut] of load){
-      const x=D.spec(stock), up=id.includes('/')?id.slice(0,id.lastIndexOf('/')):''; kind.set(id,x&&x.k); if(!x||!LO_SHIP.some(k=>k[0]===x.k)) continue;
+    for(const [id,stock,lo,hi,shut,open,only] of load){
+      const x=D.spec(stock)||(open?{k:open}:null), up=id.includes('/')?id.slice(0,id.lastIndexOf('/')):''; kind.set(id,x&&x.k); if(!x||!LO_SHIP.some(k=>k[0]===x.k)) continue;
       if(x.k==='missile'){ if(kind.get(up)==='missile'||swapped.has(up)) continue; const p=(D.racks[(load.find(q=>q[0]===up)||[])[1]]||[]).find(q=>q[0].toLowerCase()===id.slice(up.length+1).toLowerCase()); missile(up,id,stock,lo,hi,p?p[3]:x.t||'',!!shut); continue; }
-      const s=add({id,ids:[id],kind:x.k,group:x.k,n:loLabel(id),stock,cur:cur(id,stock),lo,hi,t:x.t||'',shut:!!shut||!!x.own});
+      const s=add({id,ids:[id],kind:x.k,group:x.k,n:loLabel(id),stock,cur:cur(id,stock),lo,hi,t:x.t||'',shut:!!shut||!!x.own&&!only,...(only?{only,fit:only.map(c=>D.spec(c))}:{})});
       if(x.k==='rack'&&s.cur!==stock){ swapped.add(id); if(!s.bad) for(const [p,a,b,t] of D.racks[s.cur]||[]) missile(id,id+'/'+p,'',a,b,t,false); }
     }
     return out;
@@ -60,11 +60,11 @@ function loSlots(D,L){
   }
   return out;
 }
-function loFits(s,x){ if(s.shut||x.own) return false; const k=s.kind, size=s.lo<=x.s&&x.s<=s.hi;
+function loFits(s,x){ if(s.fit) return s.fit.includes(x); if(s.shut||x.own) return false; const k=s.kind, size=s.lo<=x.s&&x.s<=s.hi;
   if(k==='armor') return x.k==='armor'&&x.slot===s.t&&(s.t!=='backpack'||size&&(!s.w||!x.cores||x.cores.includes(s.w)));
   if(k==='attachment') return x.k==='attachment'&&x.at===s.t&&size&&(!s.ammo||(x.ammo||'').includes(s.ammo));
   return x.k===k&&size&&s.t.split('|').includes(x.t||''); }
-const loAlike=(S,s)=>S.filter(q=>!q.shut&&q.kind===s.kind&&q.lo===s.lo&&q.hi===s.hi&&q.t===s.t&&q.ammo===s.ammo&&(s.kind!=='weapon'&&s.kind!=='attachment'));
+const loAlike=(S,s)=>S.filter(q=>!q.shut&&q.kind===s.kind&&q.lo===s.lo&&q.hi===s.hi&&q.t===s.t&&q.ammo===s.ammo&&!q.only===!s.only&&(s.kind!=='weapon'&&s.kind!=='attachment'));
 // a part goes into slots: the loadout after it. Back to stock is no entry, a new rack or weapon starts with its own
 function loPut(D,L,slots,c){ const I={...L.items};
   for(const s of slots) for(const id of s.ids){ if(s.kind==='rack'||s.kind==='weapon') if(s.cur!==c) for(const k in I) if(k.startsWith(id+'/')) delete I[k]; if(c===s.stock) delete I[id]; else I[id]=c===s.cur&&I[id]?I[id]:{c}; }
@@ -129,7 +129,7 @@ const loRack=(D,c)=>{ const M=new Map(); for(const p of D.racks[c]||[]) M.set(p[
 // the kind its choices are compared as: tools have no damage
 const loCol=s=>s.kind==='armor'?s.t:s.kind;
 // what fits a slot, best first by the kind's first column: [catalog rows]
-function loChoices(D,s){ const R=D.list.filter(r=>loFits(s,r.x)); for(const c of [s.stock,s.cur]){ const r=c&&D.by[c]; if(r&&r.n&&!R.includes(r)&&!s.bad) R.push(r); } if(['rack','utility','attachment'].includes(s.kind)) return itSort(R,null,true); const k=loCol(s), C=itCols(k)[0]; return itSort(R,C,itLow(k,C[0])); }
+function loChoices(D,s){ const R=s.only?s.only.map(c=>D.by[c]).filter(r=>r&&r.n):D.list.filter(r=>loFits(s,r.x)); for(const c of [s.stock,s.cur]){ const r=c&&D.by[c]; if(r&&r.n&&!R.includes(r)&&!s.bad) R.push(r); } if(['rack','utility','attachment'].includes(s.kind)) return itSort(R,null,true); const k=loCol(s), C=itCols(k)[0]; return itSort(R,C,itLow(k,C[0])); }
 const loChanged=(D,L)=>loSlots(D,L).filter(s=>s.cur!==s.stock).length;
 // ---- the ship page: what stands around the ship. One tag a slot, on a ship with many the same ones share a tag: [{s, S: all of them, m: missile slots of a rack}]
 const LO_OUT=['gun','utility','rack','missile'];

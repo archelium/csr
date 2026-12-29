@@ -150,6 +150,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Docked Ships:** Merlin, Archimedes, Skylark and Command Module on the 3D ships that carry them.
 - **Turret Bays:** Turrets come out of the hull on the Constellations and 35 other ships.
 - **Refueling Arm:** Folds in and out on the Starfarer and Gemini.
+- **Empty Slots:** Guns and torpedoes for slots a ship is sold without, on the Idris-P, Eclipse, Gladiator, RAFT, Mustang, Aurora and Nox Kue.
+- **Idris Nose Gun:** Railgun or laser on the Idris-M and Idris-P.
 - **Paints:** Shock Wave and Stormfire for the F8C Lightning, Yellowjacket for the Dragonfly, Fortuna for the Ursa.
 
 ### Improved

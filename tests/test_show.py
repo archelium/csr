@@ -345,6 +345,18 @@ class Page(unittest.TestCase):
         self.assertNotIn("green", {hue(c) for c, v in g.items() if "f" in v})
         self.assertNotIn("col*col", sc_csr_show_gl.SHOW_GL)
 
+    def test_empty_missile_slots_have_a_place(self):
+        """nothing hangs there until a loadout puts something in"""
+        with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        with open(os.path.join(ROOT, "sc_specs.json"), encoding="utf-8") as f:
+            ships = json.load(f)["ships"]
+        for c in ("aegs_eclipse", "anvl_gladiator"):
+            for slot in [p[0] for p in ships[c]["load"] if not p[1] and p[5] == "missile"]:
+                self.assertEqual(d["ships"][c][slot][0], -1, slot)
+        got = node("const D={classes:['a'],ships:{x:{'r/1':[-1,0,0,0,0,0,0,1,-1,0]}}}; return [shHang(D,'x',null).length,shHang(D,'x',{'r/1':''}).length,shHang(D,'x',{'r/1':'b'}).map(r=>r[1])]")
+        self.assertEqual(got, [0, 0, ["b"]])
+
     def test_docked_ships_are_listed(self):
         """tools rewrite sc_missiles.json, the docked ships in it must stay"""
         with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as f:
