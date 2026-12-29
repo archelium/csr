@@ -59,6 +59,12 @@ class PageTests(unittest.TestCase):
 
 
 class PcTests(unittest.TestCase):
+    def test_an_invite_in_the_uplink_field(self):
+        import sc_stats
+        ok, text = sc_stats.validate_tlm_settings({"relay": "CSR Squad AAAA2-BBBB3 host.example#key.ab12"})
+        self.assertEqual((ok, text), (False, "That's a squad invite. Paste it on Kestrel's SQUAD tab."))
+        self.assertIn("https://host#key", sc_stats.validate_tlm_settings({"relay": "host.example"})[1])
+
     def test_no_connection_and_no_clipboard_without_a_relay(self):
         """whatever the page sends: no squad is made, no address is asked, the clipboard is only read for PASTE"""
         made, clip = [], mock.Mock(return_value=None)

@@ -161,6 +161,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Loadouts:** 3D view over the full width, every gun changeable on its own, with its place on the ship. Built-in guns with their name.
 
 ### Fixed
+- **Squad Uplink:** A squad invite pasted into Settings now says where it belongs.
 - **Squad:** Cut names and overlapping text in the row of a member who is down.
 - **Kestrel:** Fixed the bell cut off on an upright Xeneon Edge while you're not on a server.
 

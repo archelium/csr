@@ -735,6 +735,8 @@ def validate_tlm_settings(body):
     if "relay" in body:
         v = body["relay"]
         if v is not None and not (isinstance(v, str) and (not v.strip() or sc_squad.parse_link(v))):
+            if isinstance(v, str) and "csr squad" in v.lower():
+                return False, "That's a squad invite. Paste it on Kestrel's SQUAD tab."
             return False, "That's not a Squad Uplink link. It looks like https://host#key."
         out["relay"] = (v or "").strip() or None
     if "detail" in body:
