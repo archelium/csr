@@ -102,11 +102,19 @@ class ModuleSlots(unittest.TestCase):
         self.assertEqual(B.swaps({"m": (self.slot(kind="Door"), "a")}, two), [])
         self.assertEqual(B.swaps({"m": (self.slot(), "")}, {"a": self.part()}), [])             # one part is no choice
 
+    def test_turret_slots(self):
+        def slot(kind="Turret", sub="CanardTurret"):
+            return B.port(ET.fromstring(f'<SItemPortDef Name="n" MinSize="3" MaxSize="3" Flags="$editable"><Types><SItemPortDefTypes Type="{kind}"><SubTypes><Enum value="{sub}"/></SubTypes></SItemPortDefTypes></Types></SItemPortDef>'))
+        nose = {"a": dict(self.part(s=3, kind="Turret"), sub="CanardTurret")}
+        self.assertEqual(B.swaps({"n": (slot(), "")}, nose), [["n", "", ["a"], 1]])            # sold without one
+        self.assertEqual(B.swaps({"n": (slot(), "a")}, nose), [])
+        self.assertEqual(B.swaps({"n": (slot(sub="GunTurret"), "")}, nose), [])
+
     def test_the_shipped_list(self):
         d, seen = REAL.d, {}
         for c, s in d["ships"].items():
             for slot, stock, fit, *empty in s.get("mods", ()):
-                self.assertGreater(len(fit), 1, c)
+                self.assertTrue(set(fit) - {stock}, c)
                 self.assertTrue(stock or empty, c)
                 for m in fit:
                     self.assertTrue(d["of"][m][1], m)

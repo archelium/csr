@@ -98,7 +98,7 @@ function listNote(){
 }
 
 // ---- blueprints: groups, names, silhouettes, what you own and track
-const BP_GROUPS=[['armour','Armour',['Armor','Flight suits']],['comp','Ship Components',['Ship components']],['fps','FPS Weapons',['FPS weapons']],['sw','Ship Weapons',['Ship weapons']],['gear','Magazines & Gear',null]];
+const BP_GROUPS=[['armour','Armor',['Armor','Flight suits']],['comp','Ship Components',['Ship components']],['fps','FPS Weapons',['FPS weapons']],['sw','Ship Weapons',['Ship weapons']],['gear','Magazines & Gear',null]];
 const bpGroup=cat=>BP_GROUPS.find(g=>g[2]&&g[2].includes(cat))||BP_GROUPS[4];
 const bpAll=()=>(DATA.bp_catalog||{}).rows||[];
 let bpIndex=null, bpPools=null;
@@ -109,7 +109,7 @@ const bpSize=r=>{ const m=/\bS(\d+)\b/.exec(r[4]||''); return m?+m[1]:null; };
 const bpType=r=>(r[4]||'').split(' \u00b7 ')[0];
 function bpKind(r){
   const g=bpGroup(r[3])[0], z=bpSize(r);
-  if(g==='armour') return r[3]==='Flight suits'?'Flight Suit':'Armour';
+  if(g==='armour') return r[3]==='Flight suits'?'Flight Suit':'Armor';
   if(g==='fps') return 'FPS Weapon';
   return (g==='sw'?'Ship Weapon':capWords(bpType(r)||r[3]))+(z!=null?`, Size ${z}`:'');
 }

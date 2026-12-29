@@ -24,6 +24,7 @@ KIND = {"WeaponGun": "gun", "WeaponMining": "utility", "TractorBeam": "utility",
         "MissileLauncher": "rack", "GroundVehicleMissileLauncher": "rack", "BombLauncher": "rack", "Turret": "mount", "TurretBase": "mount", "UtilityTurret": "mount",
         "Shield": "shield", "PowerPlant": "power", "Cooler": "cooler", "QuantumDrive": "quantum", "Radar": "radar", "LifeSupportGenerator": "life",
         "WeaponPersonal": "weapon", "WeaponAttachment": "attachment"}
+ROUND = {"BallTurret", "CanardTurret", "NoseMounted"}        # turrets that are swapped as a whole
 OPEN = ("WeaponGun", "MissileLauncher", "Shield", "PowerPlant", "Cooler", "QuantumDrive", "Radar")      # an empty slot of a module is for the first of these it takes
 SLOT = {"Char_Armor_Helmet": "helmet", "Char_Armor_Torso": "core", "Char_Armor_Arms": "arms", "Char_Armor_Legs": "legs", "Char_Armor_Undersuit": "undersuit",
         "Char_Armor_Backpack": "backpack"}
@@ -349,6 +350,41 @@ def closed(flags, tags):
     return 1 if tags or "uneditable" in (flags or "").split() else 0
 
 
+def holds(types):
+    """The kind of part an open slot is for, only the ones a player hangs on a ship."""
+    return "gun" if "WeaponGun" in types else "missile" if types & {"Missile", "Bomb"} else None
+
+
+def free(flags):
+    """Does the game say outright that a player can change this slot?"""
+    w = set((flags or "").split())
+    return bool({"editable", "$editable"} & w) and not w & {"uneditable", "invisible"}
+
+
+def vehicle_open(r):
+    """Slots of a vehicle file a player can change: {slot: (name, smallest, largest, tags, kind)}."""
+    off = {x for p in r.iter("Part") if p.get("skipPart") in ("1", "true") for x in p.iter("Part")}      # this variant has them switched off
+    out = {}
+    for p in r.iter("Part"):
+        q = p.find("ItemPort")
+        if q is not None and p not in off:
+            a = {k.lower(): v for k, v in q.attrib.items()}
+            k = holds({t.get("type") for t in q.iter("Type")})
+            if k and free(a.get("flags")) and num(a.get("maxsize")):
+                out[p.get("name").lower()] = (p.get("name"), num(a.get("minsize")) or 0, num(a.get("maxsize")), a.get("requiredtags") or "", k)
+    return out
+
+
+def entity_open(c):
+    """The same out of a record."""
+    out = {}
+    for p in c.iter("SItemPortDef"):
+        k = holds({t.get("Type") for t in p.iter("SItemPortDefTypes")})
+        if k and free(p.get("Flags")) and num(p.get("MaxSize")):
+            out[(p.get("Name") or "").lower()] = (p.get("Name"), num(p.get("MinSize")) or 0, num(p.get("MaxSize")), p.get("RequiredPortTags") or "", k)
+    return out
+
+
 def vehicle(r):
     """Mass, the strongest hull part and slot sizes out of a vehicle file."""
     parts = [(p.get("name"), num(p.get("damageMax"))) for p in r.iter("Part") if num(p.get("damageMax"))]
@@ -397,14 +433,16 @@ def shelf(rec, loc):
 
 
 def swaps(slots, items):
-    """The module slots a player can change, of {slot: (port, stock)}: [[slot, stock, [what fits], 1 when it can stay empty]].
-    A slot that only swaps and holds nothing is out of reach, one with a single part for it is no choice."""
+    """The module and turret slots a player can change, of {slot: (port, stock)}: [[slot, stock, [what fits], 1 when it can stay empty]].
+    A slot that only swaps and holds nothing is out of reach, a module slot with a single part for it is no choice. A turret slot
+    counts when something else than its stock turret goes in."""
     out = []
     for n, (p, stock) in sorted(slots.items()):
-        if "editable" not in p["flags"] or not any(t == "Module" for t, _ in p["types"]) or "swaponly" in p["flags"] and not stock:
+        module, turret = any(t == "Module" for t, _ in p["types"]), any(t == "Turret" and set(sub) & ROUND for t, sub in p["types"]) and not any(t == "WeaponGun" for t, _ in p["types"])
+        if "editable" not in p["flags"] or not (module or turret) or "swaponly" in p["flags"] and not stock:
             continue
         fit = [c for c, i in items.items() if i["name"] and fits(p, i)]
-        if len(fit) > 1:
+        if len(fit) > 1 if module else set(fit) - {stock}:
             out.append([n, stock, fit] + [1] * ("swaponly" not in p["flags"]))
     return out
 
@@ -434,7 +472,7 @@ def brings(rec, f, items):
     return out
 
 
-def ship(rec, f, vxml):
+def ship(rec, f, vxml, by_tag=lambda tags: []):
     c = rec.parse(f)
     v = c.find("VehicleComponentParams")
     m = re.search(r"([^/\\]+\.xml)$", (v.get("vehicleDefinition") if v is not None else "") or "")
@@ -446,18 +484,28 @@ def ship(rec, f, vxml):
         with open(f_, "rb") as fh:
             return cryxml(fh.read())
     r = load_file(m[1]) if m else None
-    o, slots = vehicle(variant(r, v.get("modification"), lambda n: load_file(n + ".xml"))) if r is not None else ({}, {})
+    r = variant(r, v.get("modification"), lambda n: load_file(n + ".xml")) if r is not None else None
+    o, slots = vehicle(r) if r is not None else ({}, {})
+    can = {**(vehicle_open(r) if r is not None else {}), **entity_open(c)}
     for n, *size in entity_ports(c):                 # newer slots stand in the ship's record
         if n and not slots.get(n, (0, 0))[1]:
             slots[n] = tuple(size)
     first = {(e.get("itemPortName") or "").lower(): e for e in entries(c)}
     doors = {p.get("name"): port(p.find("ItemPort")) for p in r.iter("Part") if p.find("ItemPort") is not None} if r is not None else {}
     doors.update({p.get("Name"): port(p) for p in c.iter("SItemPortDef") if p.get("Name") and not doors.get(p.get("Name"), {}).get("hi")})
+    own = tags(attach(c).get("Tags") if attach(c) is not None else "") | tags(r.get("itemPortTags") if r is not None else "")
+    for p in doors.values():                         # a part's own tag can be answered by the slot, what the slot asks for, or the ship
+        p["has"] = p["has"] | p["need"] | own
     held = {n: rec.of(first[n.lower()]) if n.lower() in first else None for n in doors}
     o["slots"] = {first[n.lower()].get("itemPortName") if n.lower() in first else n: (p, cls(held[n]) if held[n] else "") for n, p in doors.items()}
-    load, fuel = [], {"FuelTank": 0, "QuantumFuelTank": 0}
+    load, empty, fuel = [], [], {"FuelTank": 0, "QuantumFuelTank": 0}
 
-    def walk(es, path, sizes, deep):
+    def walk(es, path, sizes, deep, can):
+        used = {(e.get("itemPortName") or "").lower() for e in es if rec.of(e)}
+        for k, (n, lo, hi, tags, kind) in can.items():       # empty when you buy the ship
+            only = by_tag(tags) if tags else None
+            if k not in used and (not tags or only):
+                empty.append([f"{path}/{n}" if path else n, "", lo, hi, 0, kind] + ([only] if only else []))
         for e in es:
             port, g = e.get("itemPortName") or "", rec.of(e)
             here = f"{path}/{port}" if path else port
@@ -466,7 +514,8 @@ def ship(rec, f, vxml):
             if g and t in KIND:
                 lo, hi, shut = sizes.get(port.lower(), (0, 0, 1))
                 shut = shut or 1 * (not hi and bool(num(a.get("Size"))))        # 0 to 0 is a real slot on bikes and rovers, elsewhere it was never filled in
-                load.append([here, cls(g), lo, hi] + [1] * shut)
+                only = by_tag(can[port.lower()][3]) if can.get(port.lower(), ("",) * 5)[4] == KIND[t] else []
+                load.append([here, cls(g), lo, hi] + ([0, KIND[t], only] if len(only) > 1 and cls(g) in only else [1] * shut))
             elif g and t in fuel:
                 fuel[t] += val(rec.parse(g), ".//SStandardCargoUnit", "standardCargoUnits") or 0
             elif g and t == "FlightController":
@@ -482,9 +531,10 @@ def ship(rec, f, vxml):
             if deep < 5 and KIND.get(t) not in ("gun", "utility"):            # what sits in a gun belongs to it, nobody picks it
                 own = e.find("loadout/SItemPortLoadoutManualParams/entries")
                 inner = list(own) if own is not None and len(own) else entries(rec.parse(g)) if g else []
-                walk(inner, here, {n: size for n, *size in entity_ports(rec.parse(g))} if g and inner else {}, deep + 1)
+                walk(inner, here, {n: size for n, *size in entity_ports(rec.parse(g))} if g and inner else {}, deep + 1, entity_open(rec.parse(g)) if g else {})
 
-    walk(entries(c), "", slots, 0)
+    walk(entries(c), "", slots, 0, can)
+    load += empty
     o.update(fuel=[num(fuel["FuelTank"]), num(fuel["QuantumFuelTank"])] if any(fuel.values()) else None)
     return dict(keep(o), load=load)
 
@@ -564,10 +614,23 @@ def build(rec, loc, ships, vxml):
         for f in sorted(glob.glob(os.path.join(rec.root, "entities/scitem", folder, "**/*.xml"), recursive=True)):
             if "template" not in f.lower() and words(rec.parse(f), loc)[0]:
                 put(f)
+    tagged, once = {}, {}
+
+    def by_tag(tags):
+        """Named parts made for a slot that asks for a tag, one per name."""
+        if not tags.startswith("$") or " " in tags:
+            return []
+        if not tagged:
+            for k in list(of):
+                a = attach(rec.parse(rec.by_name[k])) if specs[of[k][0]]["k"] == "gun" and not re.search("_lowpoly|_tsg$", k) else None
+                for w in (a.get("RequiredTags") or "").split() if a is not None else ():
+                    if once.setdefault((w, of[k][1]), k) == k:
+                        tagged.setdefault(w.lstrip("$").lower(), []).append(k)
+        return tagged.get(tags[1:].lower(), [])
     out = {}
     files, also, names = fleet(rec, loc, ships)
     for k in sorted(files):
-        o = ship(rec, files[k], vxml)
+        o = ship(rec, files[k], vxml, by_tag)
         mods = swaps(o.pop("slots"), items)
         if not o["load"]:                       # a module or a probe
             continue
@@ -584,7 +647,7 @@ def build(rec, loc, ships, vxml):
         if k in names:
             out[k]["name"] = names[k]
         for p in out[k]["load"]:                # parts without a name of their own that a ship still carries
-            if p[1] not in of:
+            if p[1] and p[1] not in of:
                 put(rec.by_name[p[1]])
     return specs, dict(sorted(of.items())), makers, out, dict(sorted(worn.items())), racks, also, {k: v for k, v in sorted(more.items()) if v}
 

@@ -36,7 +36,7 @@ window.CSRTerm=(function(){
   var done=true,cb=null,boot=false,prog=0,target=6,raf=0,pollT=0,feedT=0,clockT=0,t0=0;
   // [label, from, to] of the whole way
   var STEPS=[['Game Data',0,.08],['Logs',.08,.85],['Your Record',.85,.93],['Pages',.93,1]];
-  var PHASE={'linking to fleet registry':'Loading Game Data','locating log files':'Finding Logs','parsing flight telemetry':'Reading Logs','merging into archive':'Saving Sessions',
+  var PHASE={'linking to fleet registry':'Loading Game Data','locating log files':'Finding Logs','parsing flight telemetry':'Reading Logs','merging into archive':'Saving Sessions','loading profiles':'Loading Profiles',
     'compiling service record':'Building Your Record','embedding hull & armament imagery':'Building the Pages','complete':'Done'};
   function $(id){return document.getElementById(id);}
   function rnd(n){return Math.floor(Math.random()*n);}
@@ -180,7 +180,7 @@ BOOT_HTML = (r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 ONBOARD_HTML = (r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>CSR Setup</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">""" + THEME_JS + r"""
+""" + sc_csr_steel.ICON + THEME_JS + r"""
 <style>/*__SCROLL_CSS__*/*{box-sizing:border-box}""" + sc_csr_steel.STEEL_CSS + r"""
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;background:var(--hall),var(--bg)}
 .box{width:min(38rem,100%);background:var(--plate);box-shadow:var(--edge),var(--menu-shadow);border-radius:.5rem;overflow:hidden}

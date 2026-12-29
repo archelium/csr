@@ -75,6 +75,16 @@ class Ship(unittest.TestCase):
         self.assertEqual(node("return ['hardpoint_shieldgenerator_frontleft','hardpoint_turret_backtopright/hardpoint_class_2','hardpoint_gun_left_wing','hardpoint_remoteturret_rear/turret_left','hardpoint_shield_generator_l','hardpoint_Generator02','hardpoint_quantumdrive'].map(loLabel);"),
                          ["Front Left", "Turret Back Top Right", "Left Wing", "Remote Turret Rear, Turret Left", "Left", "02", ""])
 
+    def test_slots_that_come_empty(self):
+        """A slot the ship is sold without can be filled. The nose of the Idris takes its two S10 guns and nothing else of that size."""
+        got = node("""const id='hardpoint_nose_railgun', L=ship('aegs_idris_p'), s=slot(L,id), M=slot(ship('aegs_idris_m'),id), names=q=>loChoices(D,q).map(r=>r.c).sort(), put=loPut(D,L,[s],'hrst_laserbeam_bespoke');
+          return [s.cur,s.shut,names(s),names(M),loFits(s,D.spec('behr_laserrepeater_s10')),slot(put,id).bad,loPut(D,put,[slot(put,id)],'').items];""")
+        two = ["hrst_laserbeam_bespoke", "klwe_massdriver_s10"]
+        self.assertEqual(got, ["", False, two, two, False, False, {}])
+        got = node("""return ['rsi_aurora_mr','argo_raft','cnou_mustang_alpha','xian_nox_kue','aegs_eclipse','anvl_gladiator'].map(c=>loSlots(D,ship(c)).filter(s=>!s.stock&&!s.shut).map(s=>[s.kind,s.ids.length,s.hi,loChoices(D,s).length>2]));""")
+        gun = [["gun", 1, 1, True]] * 2
+        self.assertEqual(got, [gun, gun, gun, gun, [["missile", 3, 9, True]], [["missile", 4, 5, True]]])
+
     def test_all_alike(self):
         self.assertEqual(node(f"const S=loSlots(D,ship('aegs_gladius')); return loAlike(S,S.find(s=>s.id==='{NOSE}')).length;"), 3)
 
@@ -115,6 +125,11 @@ class Modules(unittest.TestCase):
         got = node(self.PUT + """const A=ship('anvl_hornet_f7cm_mk2'), T='hardpoint_weapon_center', C=put(A,T,'umnt_anvl_s5_cap_mk2'), G=loHung(D,C), B=put(A,T,'anvl_hornet_f7a_ball_turret'), g=T+'/hardpoint_weapon_S3_left', H=put(B,g,'klwe_laserrepeater_s3');
           return [kinds(C).filter(k=>k[0].startsWith(T+'/')).length,st(C).burst<st(A).burst,st(C).kg<st(A).kg-2,G[T],Object.entries(G).filter(([k,v])=>k.startsWith(T+'/')&&v).length,slot(B,g).cur,st(H).burst>st(B).burst,loHung(D,H)[g],loTags(loSlots(D,B)).length>0,slot(B,g).n];""")
         self.assertEqual(got, [0, True, True, "umnt_anvl_s5_cap_mk2", 0, "", True, "klwe_laserrepeater_s3", True, "S3 Left"])
+
+    def test_the_nose_of_the_hornets(self):
+        got = node(self.PUT + """const T=(c,n)=>loSlots(D,ship(c)).filter(s=>s.opts&&s.n===n).map(s=>[s.word,s.cur,s.opts.length,s.empty])[0], A=ship('anvl_hornet_f7c_mk2'), N='hardpoint_weapon_nose', L=put(A,N,'anvl_hornet_f7c_mk2_nose_turret'), g=N+'/hardpoint_weapon_S1_left', M=put(L,g,'klwe_laserrepeater_s2');
+          return [T('anvl_hornet_f7c','Nose'),T('anvl_hornet_f7c_mk2','Nose'),T('anvl_hornet_f7a_mk2','Nose'),T('anvl_hornet_f7a_mk2','Center')[0],T('anvl_hornet_f7cm','Center'),kinds(L).filter(k=>k[0].startsWith(N)).length,st(M).burst>st(A).burst,loHung(D,M)[g]];""")
+        self.assertEqual(got, [["Turret", "", 1, True], ["Turret", "", 1, True], ["Turret", "anvl_hornet_f7a_nose_turret", 2, True], "Module", ["Turret", "anvl_hornet_f7c_ball_turret", 2, True], 2, True, "klwe_laserrepeater_s2"])
 
     def test_torpedoes_go_into_an_ordnance_module(self):
         self.assertEqual(node(self.PUT + """const L=put(ship('aegs_retaliator'),'hardpoint_front_module','aegs_retaliator_module_front_bomber'), s=loSlots(D,L).find(q=>q.kind==='missile'&&q.id.startsWith('hardpoint_front_module/')), R=loChoices(D,s), M=put(L,s.id,R[0].c); return [s.ids.length,s.cur,R.every(r=>r.x.s===9),st(M).carried-st(L).carried,loSlots(D,M).some(q=>q.bad)];"""), [4, "", True, 4, False])

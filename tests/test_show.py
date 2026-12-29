@@ -176,6 +176,37 @@ def node(js, data=None):
     return json.loads(r.stdout)
 
 
+@unittest.skipUnless(NODE, "needs node")
+class HullKeepsItsLight(unittest.TestCase):
+    """A light on a ship adds its own light where it reaches. It never changes the light of the scene, that made the whole hull darker once."""
+
+    JS = """
+    const seen={},P=new Proxy({},{get:(t,k)=>typeof k==='string'?k:undefined}),g=new Proxy({},{get:(t,k)=>typeof k!=='string'?undefined:/^uniform/.test(k)?(n,...v)=>{seen[n]=JSON.stringify(v.map(x=>x&&x.length?[...x]:x))}:k===k.toUpperCase()?1:k==='getUniformLocation'?(p,n)=>n:()=>null});
+    const run=set=>{for(const k in seen)delete seen[k];const v=Object.create(Show3D.prototype),mats=['layer','illum','decal','glass'].map(t=>({t,name:t==='illum'?'engine_glow':'hull',diff:[1,1,1],spec:[1,1,1],em:[1,.2,0],gl:.5,op:1,at:0,do:1,so:1,sc:[[1,1,1],[1,1,1],[1,1,1]],B:t==='layer'?[{tint:[1,1,1],spec:[1,1,1],diff:[1,1,1],gl:1,gm:1,uv:1,til:1}]:[],W:[]}));
+      const O={J:{mats,draws:mats.map((m,i)=>[i,0,3,0,3,[1,1,0,0]]),lo:[0,0,0],sc:[1,1,1],joints:[],clips:[]},m:Show3D.M4.id(),W:[],two:new Set(),pose:{},pal:null,var:null,key:'x',eng:[{p:[0,0,9],d:[0,0,1],r:1,j:-1,c:[1,.4,0]}]};
+      Object.assign(v,{g,obj:[O],tx:new Map(),sc:{n:0,key:[0,1,0],kc:[4,4,4],rim:[0,0,1],rc:[2,2,2]},dg:30,Ln:[0,1,0],lvp:Show3D.M4.id(),push:0,lit:{},t0:0,lamps:[...'hnlebc'].map(k=>[k,-1,[0,0,0],[0,0,-1],.9,[1,1,1],1,9,0]),prog:()=>({p:{},u:P})},set);
+      v.act=v.now().A;v.draw(Show3D.M4.id(),[0,0,-50],false,false);return{...seen}};"""
+
+    def test_nothing_of_the_scene_depends_on_a_light(self):
+        """Every number the hull is drawn with is the same with lights off, with each light, with all of them and while guns fire. Only the lamps' own numbers differ."""
+        got = node(self.JS + """
+        const off=run({}),own=new Set(['la[0]','lb[0]','ld[0]','ln','gk','en','ea','ed']),out={};
+        for(const [n,set] of [...'hnlebcg'].map(k=>[k,{lit:{[k]:1}}]).concat([['all',{lit:{h:1,n:1,l:1,e:1,b:1,c:1,g:1}}],['fire',{trig:true,hot:1e12,air0:1e12}]])){const on=run(set);out[n]=Object.keys(on).filter(k=>on[k]!==off[k]&&!own.has(k))}
+        return {out,has:['Lc','Lc2','amb','mf','L','L2'].filter(k=>k in off),lamps:run({lit:{h:1}}).ln,none:off.ln}""")
+        self.assertEqual(got["has"], ["Lc", "Lc2", "amb", "mf", "L", "L2"])
+        self.assertEqual((got["none"], got["lamps"]), ("[0]", "[1]"))
+        self.assertEqual({k: v for k, v in got["out"].items() if v}, {})
+
+    def test_light_in_the_picture_only_adds(self):
+        src = sc_csr_show_gl.SHOW_GL
+        self.assertNotRegex(src, r"this\.dim|dusk\(")
+        halos = src[src.index("\nhalos("):src.index("/* what the guns need")]
+        self.assertEqual(halos.count("g.blendFuncSeparate("), 1)
+        self.assertIn("g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA)", halos)
+        fin = src[src.index("this.prog('fin'"):]
+        self.assertRegex(fin[:200], r"uniform sampler2D t;uniform float n;vec3 tone\(vec3 c\)")      # one point of the picture, no brightness of the whole
+
+
 def piece(V, X, head):
     """V: [(p3, j, n2, u2, c4, u2)], X: one list of indexes for each draw, packed the way the bake scripts do it."""
     def zig(d, bits):
@@ -304,12 +335,64 @@ class Page(unittest.TestCase):
             for axis, way, low, high, speed in joints.values():
                 self.assertTrue(len(axis) == len(way) == 3 and low <= high and speed > 0, ship)
 
+    def test_shot_colors(self):
+        """a bolt has the core and the shell of its material, linear. The light around it in the game is another color"""
+        g = json.loads(sc_show.answer("/api/3d?k=fire")[1])["guns"]
+        self.assertEqual([c for c, v in g.items() if not v.get("rk") and "f" not in v], [])
+        hue = lambda c: ["red", "green", "blue"][max(range(3), key=lambda i: g[c]["f"][i])]
+        self.assertEqual({c: hue(c) for c in ("glsn_laserrepeater_s2", "klwe_laserrepeater_s3", "asad_distortionrepeater_s1", "mxox_neutroncannon_s1")},
+                         {"glsn_laserrepeater_s2": "red", "klwe_laserrepeater_s3": "red", "asad_distortionrepeater_s1": "blue", "mxox_neutroncannon_s1": "blue"})
+        self.assertNotIn("green", {hue(c) for c, v in g.items() if "f" in v})
+        self.assertNotIn("col*col", sc_csr_show_gl.SHOW_GL)
+
+    def test_empty_missile_slots_have_a_place(self):
+        """nothing hangs there until a loadout puts something in"""
+        with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as f:
+            d = json.load(f)
+        with open(os.path.join(ROOT, "sc_specs.json"), encoding="utf-8") as f:
+            ships = json.load(f)["ships"]
+        for c in ("aegs_eclipse", "anvl_gladiator"):
+            for slot in [p[0] for p in ships[c]["load"] if not p[1] and p[5] == "missile"]:
+                self.assertEqual(d["ships"][c][slot][0], -1, slot)
+        got = node("const D={classes:['a'],ships:{x:{'r/1':[-1,0,0,0,0,0,0,1,-1,0]}}}; return [shHang(D,'x',null).length,shHang(D,'x',{'r/1':''}).length,shHang(D,'x',{'r/1':'b'}).map(r=>r[1])]")
+        self.assertEqual(got, [0, 0, ["b"]])
+
+    def test_docked_ships_are_listed(self):
+        """tools rewrite sc_missiles.json, the docked ships in it must stay"""
+        with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as f:
+            self.assertTrue(json.load(f).get("dock"))
+
+    def test_medivac_white_triage_red(self):
+        """the Apollo Medivac starts in its own white paint, the Triage in the red one, each with its own pictures. Only the Medivac Ursa is drawn as one"""
+        m = sc_show._manifest()
+        with open(os.path.join(ROOT, "sc_assets.json"), encoding="utf-8") as f:
+            pics = json.load(f)["items"]
+        self.assertEqual(m["look"].get("rsi_apollo_triage", "Default"), "Default")
+        for c in ("rsi_apollo_medivac", *("rsi_apollo_medivac_tier_%d" % i for i in (1, 2, 3))):
+            self.assertEqual(m["look"].get(c, "").lower(), "own_rsi_apollo_medivac" if not c[-1].isdigit() else "own_" + c, c)
+        for size in ("ship-480", "ship-1600"):
+            self.assertNotEqual(pics[size]["rsi_apollo_medivac"], pics[size]["rsi_apollo_triage"])
+        for c in ("rsi_ursa_rover", "rsi_ursa_rover_emerald", "rsi_ursa_rover_prison", "rsi_ursa_rover_survey"):
+            self.assertEqual(m["base"].get(c, c), "rsi_ursa_rover", c)
+            self.assertNotEqual(m["items"]["ship"][c], m["items"]["ship"]["rsi_ursa_medivac"], c)
+            self.assertNotEqual(pics["ship-480"][c], pics["ship-480"]["rsi_ursa_medivac"], c)
+
+    def test_guns_that_wear_the_ships_paint(self):
+        """a gun that has the paint of the ship puts it on, any other keeps its one look"""
+        got = node("const f=Show3D.prototype.dockPaint, A={J:{paints:[{tag:'Default'},{tag:'Red'}]}}, B={J:{paints:[{tag:'Default'}]}}; return [f(A,{tag:'Red'}).tag,f(A,{tag:'Blue'}).tag,f(B,{tag:'Red'}).tag,f(A,null).tag]")
+        self.assertEqual(got, ["Red", "Default", "Default", "Default"])
+
+    def test_turrets_come_out(self):
+        """both turrets of the Constellation have a button of their own, folded in on the ship's page and out in Loadouts"""
+        got = node("const C=[{kind:'weapon',label:'gunbaydoortop'},{kind:'weapon',label:'gunbay_base_upper'},{kind:'weapon',label:'missiletop'},{kind:'other',label:'refuel_arm'}]; return [shParts(C,{}),shRest(C,{},false),shRest(C,{},true)]")
+        self.assertEqual(got, [[["Turret Bays", [0, 1], False], ["Missile Bays", [2], False], ["Refueling Arm", [3], False]], {}, {"0": 1, "1": 1, "2": 1}])
+
     def test_camera(self):
         """Right button, middle button, Shift or Move shift the model, the left one turns it. It can't leave the view, and its home has no shift."""
         got = node("return [[{button:0},0],[{button:2},0],[{button:1},0],[{button:0,shiftKey:true},0],[{button:0},true]].map(([e,p])=>shDrag(e,p))")
         self.assertEqual(got, ["turn", "pan", "pan", "pan", "pan"])
-        got = node("const V=Object.create(Show3D.prototype); Object.assign(V,{dg:20,v:{zoom:1},wake(){},cv:{clientHeight:500},cam:{ty:10}}); V.pan(50,-25); const a={...V.v}; V.pan(1e5,1e5); return [a.px,a.py,V.v.px,V.v.py,shZoom(8,2),shZoom(1,.1)]")
-        self.assertEqual(got, [-2, -1, -12, 12, 9, .6])
+        got = node("const V=Object.create(Show3D.prototype); Object.assign(V,{dg:20,v:{zoom:1},wake(){},cv:{clientHeight:500},base:10,cam:{ty:10}}); V.pan(50,-25); const a={...V.v}; V.pan(1e5,1e5); return [a.px,a.py,V.v.px,V.v.py,shZoom(8,2),shZoom(1,.1)]")
+        self.assertEqual(got, [-2, -1, -14, 14, 9, .6])
         self.assertIn("cx=(s.a[0]+s.b[0])/2", sc_csr_show_gl.SHOW_GL)
         self.assertRegex(sc_csr_show_gl.SHOW_GL, r"\+\(v\.px\|\|0\).{0,40}\+\(v\.py\|\|0\)")
 
