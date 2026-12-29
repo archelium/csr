@@ -54,8 +54,8 @@ def paid(sessions, name=str, also=()):
 
 
 SHOPS_CSS = r"""
-.wg .s-bd{max-height:19rem;overflow:auto;scrollbar-width:thin}.it-r.wg-r{grid-template-columns:minmax(0,1fr) auto;cursor:default;min-height:2.1rem}.it-r.wg-r:hover{background:none}button.it-r.wg-r{cursor:pointer}button.it-r.wg-r:hover{background:var(--hover-tint)}
-.wg-r .v b{color:var(--tx);font-weight:var(--w-text)}.wg-f{display:block;padding-top:.4rem;border-top:1px solid var(--l2);color:var(--dm);font-size:.84rem}
+.wg .s-bd>*{flex:none}.wg .s-bd{max-height:19rem;overflow:auto;scrollbar-width:thin}.it-r.wg-r{grid-template-columns:minmax(0,1fr) auto;cursor:default;min-height:2.1rem}.it-r.wg-r:hover{background:none}button.it-r.wg-r{cursor:pointer}button.it-r.wg-r:hover{background:var(--hover-tint)}
+.wg-r .v b{color:var(--tx);font-weight:var(--w-text)}.it-r.wg-m{display:block;color:var(--lb);min-height:0;padding:.4rem 0}.wg-f{display:block;padding-top:.4rem;border-top:1px solid var(--l2);color:var(--dm);font-size:.84rem}
 """
 
 SHOPS_JS = r"""
@@ -78,11 +78,15 @@ function wgRows(c,bps=[],from=''){
   return wgOf(c).map(([n,p,old])=>['shop',d.shops[n][0],`${d.shops[n][1]}, ${d.shops[n][2]}`,p,old]).concat(WG.paid[c]?[['paid','You Paid',WG.paid[c][2],WG.paid[c][1],WG.paid[c][0]]]:[]).concat(bps.filter(b=>(b[2]||'').toLowerCase()===c).map(b=>['bp','Blueprint',b[1],bpHas(b)?'Owned':'Missing',b[0]]),
     G.map(w=>['give',w==='Contract'?'Contract':w,w==='Contract'||w==='Wikelo'?'Reward':'','']),WG.loot.has(c)?[['loot','Loot','','Possible']]:[]);
 }
-function wgHtml(c,bps,from,own){
+const WG_SOME=5;
+function wgHtml(c,bps,from,own,all){
   const R=wgRows(c,bps,from), d=WG.d; if(!R) return ''; if(!R.length&&own) return '';
   const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
-  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',R.map(row).join('')+(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}</small>`:'')||'<div class="s-empty">Not Known</div>','','wg');
+  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))+(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}</small>`:'')||'<div class="s-empty">Not Known</div>','','wg');
 }
+// the shops that were left out
+const WG_ARGS={};
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-wgall]'); if(!b) return; const c=b.dataset.wgall, s=b.closest('.wg'), a=WG_ARGS[c]; if(!s||!a) return; const y=s.querySelector('.s-bd').scrollTop; s.outerHTML=wgHtml(c,...a,true); const n=document.querySelector('.wg .s-bd'); if(n){ n.tabIndex=-1; n.focus({preventScroll:true}); n.scrollTop=y; } });
 // the card's place on the page. It fills when the data is there
-const wgCard=(c,bps,from,own)=>{ const ok=WG.d&&WG.who===currentChannel+'|'+currentAccount; if(!ok) Promise.all([wgLoad(),wgPaid()]).then(([d])=>{ const e=d&&document.querySelector(`[data-wg="${CSS.escape(c)}"]`); if(e) e.outerHTML=wgHtml(c,bps,from,own); }); return ok?wgHtml(c,bps,from,own):`<div data-wg="${attrEsc(c)}" hidden></div>`; };
+const wgCard=(c,bps,from,own)=>{ WG_ARGS[c]=[bps,from,own]; const ok=WG.d&&WG.who===currentChannel+'|'+currentAccount; if(!ok) Promise.all([wgLoad(),wgPaid()]).then(([d])=>{ const e=d&&document.querySelector(`[data-wg="${CSS.escape(c)}"]`); if(e) e.outerHTML=wgHtml(c,bps,from,own); }); return ok?wgHtml(c,bps,from,own):`<div data-wg="${attrEsc(c)}" hidden></div>`; };
 """

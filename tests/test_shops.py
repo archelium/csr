@@ -110,6 +110,13 @@ class Card(unittest.TestCase):
         self.assertEqual(own, "")                       # a part of one ship nothing is found for
         self.assertNotIn("Only", a + b + c + d + n)
 
+    def test_many_shops(self):
+        some, all_ = self.run_js("WG.d.items.m=Array.from({length:9},(_,i)=>[i%2,100+i,0]); WG.paid={m:['2030-01-05',77,'']}; return [wgHtml('m',[],'',0),wgHtml('m',[],'',0,true)];")
+        self.assertRegex(some, r"<b>104</b>.*4 More Shop.*You Paid")             # five of them, the rest behind a button
+        self.assertNotIn("<b>105</b>", some)
+        self.assertRegex(all_, r"<b>108</b>.*You Paid")
+        self.assertNotIn("More Shop", all_)
+
     def test_you_paid(self):
         a, b = self.run_js("WG.paid={x:['2030-01-05',77,''],a:['2030-01-06',41,'Guns']}; return [wgHtml('x',[],''),wgHtml('a',[],'')];")
         self.assertRegex(a, r"You Paid.*<b>77</b> aUEC.*Jan 5, 2030")
