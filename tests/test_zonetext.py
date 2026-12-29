@@ -96,6 +96,28 @@ class ReadTests(unittest.TestCase):
         # the same size on a small screen
         self.assertEqual(z.read(*draw(corner(SPOT), noisy(0, 60)), (1920, 1080), ("Nyx I",))[1], 1.)
 
+    def test_a_1080p_screen(self):
+        """13 px a line is the size without any enlargement, 19.5 px at 2160. In full screen and in a window."""
+        for screen in ((1920, 1080), (1920, 1017), (1600, 900)):
+            for size in (2 / 3, 5 / 6, 1.):
+                with self.subTest(screen=screen, size=size):
+                    e, got = z.read(*draw(corner(SPOT), noisy(0, 60), size, w=round(1000 * size), h=round(230 * size)), screen, ("Nyx I",))
+                    self.right(e)
+                    self.assertAlmostEqual(got, size, delta=.001)
+
+    def test_a_size_nobody_expects_is_measured_once(self):
+        pic, screen = draw(corner(SPOT), noisy(0, 60), .72, w=720, h=200), (1920, 1079)
+        self.addCleanup(z._FOUND.clear)
+        self.addCleanup(z._TRIED.clear)
+        self.assertIsNone(z.read(*pic, screen, ("Nyx I",))[0])
+        self.assertAlmostEqual(z.find(*pic, screen), .72, delta=.002)
+        self.right(z.read(*pic, screen, ("Nyx I",))[0])
+        self.assertIsNone(z.find(*pic, screen))
+        empty = draw([], w=720, h=200)
+        for _ in range(4):
+            self.assertIsNone(z.find(*empty, (1000, 700)))
+        self.assertEqual(z._TRIED[1000, 700], 3)
+
     def test_two_pictures_on_top_of_each_other_cut_the_number(self):
         a, b = (-702.5613, -147.0843, -701.4838), (-702.5688, -147.0792, -701.4871)
         e = self.read(draw(corner(a), second=corner(b)))
