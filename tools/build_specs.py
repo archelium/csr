@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "tools"))
 sys.path.insert(0, HERE)
 import build_cargo  # noqa: E402
+import build_item_names_game  # noqa: E402
 import sc_specs  # noqa: E402
 DAMAGE = {"DamagePhysical": "p", "DamageEnergy": "e", "DamageDistortion": "d", "DamageThermal": "t", "DamageBiochemical": "b", "DamageStun": "s"}
 RESIST = {"PhysicalResistance": "p", "EnergyResistance": "e", "DistortionResistance": "d", "ThermalResistance": "t", "BiochemicalResistance": "b", "StunResistance": "s"}
@@ -651,6 +652,39 @@ def label(text, key):
     return m[1].strip() if m else ""
 
 
+# makers without a named record of their own, the texts name them: {code: name}
+MAKERS = {"QRT": "Quirinus Tech"}
+
+
+def line_of(name):
+    """The product line of a piece of armor: "Dust Devil" of "Dust Devil Armor Arms Dragoon". "" when the name has no word for the piece."""
+    m = re.match(r"(.+?)\s+(?:Armor\s+)?(?:Helmet|Core|Arms|Legs|Backpack|Undersuit)\b", name)
+    return m[1] if m else ""
+
+
+def armor_makers(items, names):
+    """{class: maker} of the armor the game has a maker for. items: [(class, name, text, (code, name) its record points to or None)],
+    names: {code: name}. The record counts. A few point to another maker than the class and the texts of the line, those two win then.
+    Without a record: the maker whose code the class begins with, else the one all other pieces of the line have. NVS is a shop."""
+    own = {i[0]: names.get(i[0].split("_")[0].upper(), "") if not i[0].startswith("nvs_") else "" for i in items}
+    said = {(line_of(name), own[cls]) for cls, name, text, _ in items if own[cls] and own[cls] in text and line_of(name)}
+    out, lines = {}, {}
+    for cls, name, text, record in items:
+        if record and record[0] in names:
+            maker, line = names[record[0]], line_of(name)
+            if own[cls] and own[cls] != maker and maker not in text and ((line, own[cls]) in said or own[cls] in text):
+                maker = own[cls]
+            out[cls] = maker
+            lines.setdefault(line, set()).add(maker)
+    for cls, name, _, record in items:
+        if cls not in out:
+            known = lines.get(line_of(name), set()) if line_of(name) else set()
+            maker = own[cls] or (next(iter(known)) if len(known) == 1 else "")
+            if maker:
+                out[cls] = maker
+    return out
+
+
 def texts(path):
     out = {}
     with open(path, encoding="utf-8-sig", errors="replace") as fh:
@@ -661,6 +695,7 @@ def texts(path):
 
 
 def build(rec, loc, ships, vxml):
+    known, armor = build_item_names_game.build_makers(os.path.normpath(os.path.join(rec.root, "../../..")), loc), []
     specs, seen, of, makers, worn, racks, items, more = [], {}, {}, [], {}, {}, shelf(rec, loc), {}
 
     def put(f, module=False):
@@ -674,6 +709,8 @@ def build(rec, loc, ships, vxml):
                 seen[k] = len(specs)
                 specs.append(o)
             m = label(text, "Manufacturer")
+            if o["k"] == "armor":
+                armor.append((cls(f), name, text, known.get(attach(rec.parse(f)).get("Manufacturer"))))
             if m and m not in makers:
                 makers.append(m)
             row = [seen[k], name, makers.index(m) if m else -1, label(text, "Class"), label(text, "Grade")]
@@ -690,6 +727,10 @@ def build(rec, loc, ships, vxml):
         for f in sorted(glob.glob(os.path.join(rec.root, "entities/scitem", folder, "**/*.xml"), recursive=True)):
             if "template" not in f.lower() and words(rec.parse(f), loc)[0]:
                 put(f)
+    for c, m in armor_makers(armor, {**{c: n for c, n in known.values() if n}, **MAKERS}).items():
+        if m not in makers:
+            makers.append(m)
+        of[c] = of[c][:2] + [makers.index(m)] + of[c][3:]
     tagged, once = {}, {}
 
     def by_tag(tags):

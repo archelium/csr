@@ -149,6 +149,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### New in CSR
 - **ATLS:** The power suit and its versions in the Catalog: ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad.
 
+### Improved
+- **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
+
 ## [2.0.0-beta.45] — 2026-12-30
 
 ### New in CSR

@@ -231,6 +231,27 @@ class Sums(unittest.TestCase):
         self.assertIsNone(sc_specs.Specs(lambda: "nope.json").of("g"))
 
 
+class ArmorMakers(unittest.TestCase):
+    N = {"AAA": "Acme Arms", "BBB": "Bolt Works", "NVS": "Navy Surplus"}
+
+    def made(self, *items):
+        return B.armor_makers([(c, n, t, r and (r, self.N[r])) for c, n, t, r in items], self.N)
+
+    def test_the_record_counts(self):
+        self.assertEqual(self.made(("aaa_core", "Rock Core", "", "BBB"), ("xyz_core", "Sand Core", "", "AAA")), {"aaa_core": "Bolt Works", "xyz_core": "Acme Arms"})
+
+    def test_a_wrong_record(self):
+        self.assertEqual(self.made(("aaa_arms", "Rock Arms", "By Acme Arms.", None), ("aaa_core", "Rock Core Red", "", "BBB"))["aaa_core"], "Acme Arms")
+        self.assertEqual(self.made(("aaa_core", "Rock Core", "Acme Arms and Bolt Works", "BBB"))["aaa_core"], "Bolt Works")
+
+    def test_without_a_record(self):
+        got = self.made(("aaa_core", "Rock Core", "", None), ("old_arms", "Sand Armor Arms Red", "", "BBB"), ("old_core", "Sand Core", "Worn under Acme Arms gear", None), ("old_legs", "Mud Legs", "", None), ("nvs_suit", "Sea Suit", "", None))
+        self.assertEqual(got, {"aaa_core": "Acme Arms", "old_arms": "Bolt Works", "old_core": "Bolt Works"})           # nothing is guessed for the last two
+
+    def test_two_makers_in_one_line(self):
+        self.assertNotIn("old_core", self.made(("x_arms", "Sand Arms", "", "AAA"), ("x_legs", "Sand Legs", "", "BBB"), ("old_core", "Sand Core", "", None)))
+
+
 class Real(unittest.TestCase):
     """the shipped list, read off the records of 5.0.205 by hand"""
 
@@ -293,6 +314,14 @@ class Real(unittest.TestCase):
         warden = [r for r in rows if r[1].startswith("Warden Backpack")]
         self.assertEqual([(r[0], r[1]) for r in warden], [("vgl_backpack_heavy_01_01_01", "Warden Backpack")])
         self.assertIn(["vgl_combat_heavy_backpack_01_03_01", "Warden Backpack Keystone"], warden[0][6])
+
+    def test_makers_of_armor(self):
+        m = lambda c: (lambda r: REAL.d["makers"][r[2]] if len(r) > 2 and r[2] >= 0 else "")(REAL.d["of"][c])
+        self.assertEqual({c: m(c) for c in ("basl_combat_heavy_core_01_04_01", "vgl_backpack_heavy_01_01_01", "qrt_combat_medium_backpack_02_01_01", "clda_env_heavy_backpack_01_02_01", "srvl_combat_medium_arms_01_01_01")},
+                         {"basl_combat_heavy_core_01_04_01": "Basilisk", "vgl_backpack_heavy_01_01_01": "Virgil", "qrt_combat_medium_backpack_02_01_01": "Quirinus Tech",
+                          "clda_env_heavy_backpack_01_02_01": "Caldera", "srvl_combat_medium_arms_01_01_01": ""})
+        armor = [c for c, r in REAL.d["of"].items() if REAL.d["specs"][r[0]]["k"] == "armor"]
+        self.assertGreater(sum(m(c) != "" for c in armor) / len(armor), .9)
 
     def test_no_weapon_of_a_creature(self):
         self.assertEqual([r[0] for r in sc_specs.catalog(REAL) if r[0].startswith("vlk_") or any(s[0].startswith("vlk_") for s in r[6])], [])
