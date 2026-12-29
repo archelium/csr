@@ -659,7 +659,8 @@ class KnownRep(dict):
 
 def rep_have(faction, counted, own=None):
     """(rep, source) to reckon with: the highest of the counted rep, the proven standing (KnownRep)
-    and the player's own entry plus what was counted since. source: counted, proven or entry."""
+    and the player's own entry plus what was counted since. source: counted, proven or entry.
+    An entry read off mobiGlas is what the game itself says, also when CSR had more."""
     low = (counted or {}).get(faction, 0)
     best = (low, "counted")
     p = getattr(counted, "proven", {}).get(faction)
@@ -668,7 +669,7 @@ def rep_have(faction, counted, own=None):
     e = (own or {}).get(faction)
     if e:
         mine = e["rep"] + max(0, low - e.get("counted", 0))
-        if mine >= best[0]:
+        if mine >= best[0] or e.get("read") and not (p and p["rep"] > mine and p.get("at", "") > (e.get("at") or "")):
             best = (mine, "entry")
     return best
 
@@ -739,12 +740,12 @@ REP_KEY = "rep_own"
 
 
 def own_rep(cfg, account):
-    """{faction: {rep, counted, at}} saved for an account. Damaged entries are skipped."""
+    """{faction: {rep, counted, at}} saved for an account, with read: True when it came off mobiGlas. Damaged entries are skipped."""
     top = (cfg or {}).get(REP_KEY)
     mine = top.get(account) if isinstance(top, dict) else None
     whole = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0
     return {f: {"rep": e["rep"], "counted": e["counted"] if whole(e.get("counted")) else 0,
-                "at": e.get("at") if isinstance(e.get("at"), str) else None}
+                "at": e.get("at") if isinstance(e.get("at"), str) else None, **({"read": True} if e.get("read") is True else {})}
             for f, e in (mine.items() if isinstance(mine, dict) else ())
             if isinstance(e, dict) and whole(e.get("rep"))}
 
@@ -772,9 +773,10 @@ def validate_own_rep(body, factions):
     return True, (fac, rep)
 
 
-def with_own_rep(cfg, account, faction, rep, counted=0, now=None):
+def with_own_rep(cfg, account, faction, rep, counted=0, now=None, read=False):
     """The new value for the config's rep_own with this entry set, or removed when rep is None.
-    `counted` is the counted minimum at this moment, later runs are added on top."""
+    `counted` is the counted minimum at this moment, later runs are added on top.
+    read: it came off mobiGlas."""
     top = (cfg or {}).get(REP_KEY)
     top = {a: dict(v) for a, v in top.items() if isinstance(v, dict)} if isinstance(top, dict) else {}
     mine = top.setdefault(account, {})
@@ -782,7 +784,7 @@ def with_own_rep(cfg, account, faction, rep, counted=0, now=None):
         mine.pop(faction, None)
     else:
         mine[faction] = {"rep": int(rep), "counted": int(counted or 0),
-                         "at": (now or datetime.now()).isoformat(timespec="seconds")}
+                         "at": (now or datetime.now()).isoformat(timespec="seconds"), **({"read": True} if read else {})}
     if not mine:
         del top[account]
     return top

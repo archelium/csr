@@ -147,6 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Read Ranks From mobiGlas:** Reads your rank and progress with every faction off the game's Rep page. You check the list before it's saved.
 - **Support File:** Versions, settings, CSR's log, Kestrel keys and page errors in one file for a bug report, under Settings > About.
 - **Port 2942:** CSR and Kestrel show when Windows has reserved the game's port for live data, with the command to free it.
 - **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
