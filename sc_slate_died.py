@@ -40,11 +40,13 @@ function cardsLay(){const e=Q('#cds'),n=e?[...e.children].filter(c=>c.firstChild
 function diedNow3(){const L=SPOTS.list,q=diedNow(L,surfNow()),l=SPOTS.died||q&&{id:q.id,t:q.t,name:q.name,sys:q.sys,body:q.body,level:q.r?'region':'exact'};if(!l||!L)return null;
  const s=L.find(x=>x.last&&Math.abs(x.t-l.t)<2)||null,m=s&&!S.nopos&&(S.mkn||[]).find(x=>x[3][5].id===s.id),h=hereRow(),r=s&&s.sys===HERE.sys?s.body?ent(s.sys,s.body)||BODN[s.body]&&ent(s.sys,BODN[s.body][1]):['','','',...s.xyz.map(v=>v/1e9)]:null,on=!!s&&(m?routeKey()===m[0]:S.goal===s.id);
  return{l,s,m,on,gm:!m&&h&&r?gm(h,r):null}}
+/* the squad's arrow. An <s> is the timer bar in this kind of card */
+const diedArr=a=>`<svg class="arw" viewBox="-12 -12 24 24" aria-hidden="true"><path transform="rotate(${Math.round(a/4)*4})" d="M0-10L8 8L0 4L-8 8z" fill="#f4f8fc"/></svg>`;
 function diedLine(){const d=MODEL.live&&S.life==='ok'&&!(S.br&&phone)?diedNow3():null,c=d&&diedCard({last:d.l,spot:d.s,now:surfNow(),shut:DC.shut,km:d.m?d.m[1]:null,gm:d.gm,sys:HERE.sys,on:d.on}),e=cards().firstChild;
  if(c&&c.there){diedShut(c.id);if(d.on)routeOff()}
  /* a hit or a missile: the ship is what counts, the card waits */
- const show=c&&!c.there&&!(!foot&&(CV.on||mbDanger()));DC.card=c&&!c.there?c:null;if(!show){put(e,'');return}
- const far=c.far==='km'?`${mbArr(d.m[2]-(S.foot?mr3():A.hd||0))}${c.rough?'\u2248 ':''}${kmT(d.m[1])}`:c.far==='gm'?gmT(d.gm):c.far==='sys'?esc(SYSN[d.s.sys]||''):'',w=phone||RTC.contains('tall')||Q('#cds').clientWidth<500;
+ const show=c&&!c.there&&!(!foot&&(CV.on||mbDanger()));DC.card=c&&!c.there?c:null;DC.on=!!(show&&d.on);if(!show){put(e,'');return}
+ const far=c.far==='km'?`${diedArr(d.m[2]-(S.foot?mr3():A.hd||0))}${c.rough?'\u2248 ':''}${kmT(d.m[1])}`:c.far==='gm'?gmT(d.gm):c.far==='sys'?esc(SYSN[d.s.sys]||''):'',w=phone||RTC.contains('tall')||Q('#cds').clientWidth<500;
  put(e,`<div class="od ${d.on?'on':''}">${spotIc('d')}<div><b>${w?'YOU DIED':'WHERE YOU DIED'}<u>${w?c.ago.replace(' ago',''):c.ago}</u></b><small>${esc(c.place)}</small></div><div class="ds">${far}</div>${c.key?`<button class="cap ${d.on?'':'go'}" data-a="died:go">${c.key==='CLEAR'?w?'CLEAR':'CLEAR ROUTE':c.key==='TO SITE'?w?'ROUTE':'ROUTE TO SITE':w?'ROUTE':'SET ROUTE'}</button>`:''}<button class="cap x" data-a="died:x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`)}
 function diedAct(v){const d=diedNow3();if(!d)return;if(v==='x'){diedShut(d.l.id);if(d.on)routeOff();return}if(!d.s)return;if(d.on){routeOff();return}if(SPOTS.route)spotSend({do:'clear'});S.sel=null;spotGo(d.s.id,1)}
 """

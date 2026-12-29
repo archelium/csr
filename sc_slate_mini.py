@@ -272,7 +272,7 @@ function mbBlocks(small){const q=SQ(),W=SQW(),mr=small?S.foot?mr3():A.hd||0:0,P=
  weapons.forEach(w=>{const k=w[0]+' '+w[1];(G[k]=G[k]||[0,0,true])[0]++;if(w[2]&&w[3])G[k][1]++;if(!w[2])G[k][2]=false});const guns=Object.entries(G),ss=spotState(),X=S.foot?suitState():null,
   fuel=d=>{const u=D?nvFuel(D,d):null,no=u!=null&&fq!=null&&u>fq;return`<b class="${no?'r':''}">${u==null?'\u2014':no?'NO':u<1?'<1 %':Math.round(u)+' %'}</b>`};
  return{tabs:[1,()=>`<div class="tb"><button data-a="side:now" class="${MB.tab==='places'?'':'on'}">NOW</button><button data-a="side:places" class="${MB.tab==='places'?'on':''}">PLACES</button></div>`],
- clear:[S.route&&!(S.sel&&routeKey()===S.sel.n)?1:0,()=>'<button class="key" data-a="clear">CLEAR ROUTE</button>'],
+ clear:[S.route&&!DC.on&&!(S.sel&&routeKey()===S.sel.n)?1:0,()=>'<button class="key" data-a="clear">CLEAR ROUTE</button>'],
  suit:[X?2:0,()=>{const t=outT==null||MODEL.env.temp==null?null:outT,R=X.X;return mbRow(ic('x-alt'),'Outside',t==null?'\u2014':k2tn(t)+' \u00b0C',{b:X.T.ok||MODEL.env.cabin?'':'r'})+mbRow(ic('x-warn'),'Radiation',R.rate>0?R.rate.toFixed(1)+' REM/s':'none',{b:R.lv==='bad'?'r':R.lv==='warn'?'a':''})}],
  ship:[sh||s0?1:0,()=>sh?mbRow(ic('x-ship'),sh[3][0]||SH().short||'Your Ship',mbArr(sh[2]-mr)+kmT(sh[1]),{a:'to:'+encodeURIComponent(sh[0]),c:(small?routeKey()===sh[0]:S.sel&&S.sel.n===sh[0])?'on':''}):(()=>{const e=s0.e-A.U[0],n=s0.n-A.U[1];return mbRow(ic('x-ship'),SH().short||'Your Ship',mbArr(Math.atan2(e,n)/R2-mr)+kmT(Math.hypot(e,n)),{a:'toship',c:S.route&&S.route.ship?'on':''})})()],
  /* not while its card is up */
