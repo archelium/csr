@@ -76,6 +76,7 @@ import sc_csr_weather
 import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
+import sc_csr_tour
 import sc_font
 import sc_csr_trades
 import sc_pay
@@ -8465,8 +8466,8 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
             .replace("<!--__ICON__-->", sc_csr_steel.ICON)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9394,6 +9395,7 @@ const ICON = {
   hall:_SVG('<path d="M3.5 20.5h17"/><path d="M5 20.5V9.5l7-4 7 4v11"/><path d="M8.5 20.5v-6h7v6"/><path d="M5 9.5h14"/>'),
   members:_SVG('<circle cx="8.4" cy="9" r="2.6"/><circle cx="15.6" cy="9" r="2.6"/><path d="M4 18.6c.5-2.7 2.2-4.1 4.4-4.1 1.3 0 2.4.5 3.1 1.4"/><path d="M12.5 15.9c.7-.9 1.8-1.4 3.1-1.4 2.2 0 3.9 1.4 4.4 4.1"/>'),
   npc:_SVG('<rect x="5" y="8" width="14" height="11" rx="2.6"/><path d="M12 4.6v3.4"/><circle cx="12" cy="4" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.6" cy="13" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13" r="1.15" fill="currentColor" stroke="none"/><path d="M9.8 16h4.4"/><path d="M5 11.6H3.4M20.6 11.6H19"/>'),
+  compass:_SVG('<circle cx="12" cy="12" r="8.6"/><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8z"/>'),
   warning:_SVG('<path d="M12 4l8.5 15.2H3.5z"/><path d="M12 9.8v4.2"/><circle cx="12" cy="16.7" r="1" fill="currentColor" stroke="none"/>'),
   yes:_SVG('<circle cx="12" cy="12" r="8.4"/><path d="M8.3 12.2l2.6 2.6 4.8-5.6"/>'),
   medical:_SVG('<rect x="4" y="6" width="16" height="13" rx="2"/><path d="M12 9.5v6M9 12.5h6"/><path d="M9 6V4.5h6V6"/>'),
@@ -9869,7 +9871,8 @@ function maybeShowHint(tries){
   const el=$('#mainHint'); if(!el) return;
   // only when it's genuinely useful: several accounts, none pinned yet, not yet answered
   const many=(C().accounts||[]).length>1;
-  if(!many || savedMain(currentChannel) || hintSeen()){ hideHint(); return; }
+  // the first page has asked already
+  if(!many || savedMain(currentChannel) || hintSeen() || (FIRST_RUN&&FIRST_RUN.first)){ hideHint(); return; }
   // The scan terminal sits at z-index 9000 and covers the whole page. On a first run
   // it is up for the entire scan, so showing the hint underneath it means the user
   // never sees it — and it only ever fires once per load. Wait for the terminal to go.
@@ -9892,7 +9895,7 @@ function updateScopePill(){
   $('#spChan').textContent = CHAN_LABEL[currentChannel]||currentChannel;
   ac.textContent = currentAccount||'Citizen';
   // the first-run question about the main account is still open
-  $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen());
+  $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen() && !(FIRST_RUN&&FIRST_RUN.first));
 }
 // scope popover. While the coach mark is up it is the question being asked, so a
 // stray outside click doesn't close it (same rule as before: only an answer is final).
@@ -10238,7 +10241,7 @@ function menuMoved(on){
   el.innerHTML='<b>The Menu Has Changed</b><p>Alerts and Settings have their own rows. Refresh Data, Appearance and Quit are behind your name.</p><button class="mbtn go" type="button">Got It</button>';
   el.querySelector('button').onclick=()=>menuMoved(false); document.body.append(el);
 }
-(function wait(n){ const busy=document.querySelector('#csrTerm.on,.modal-back.on,#mainHint.on,#scopeMenu.on')||document.hidden; if(!busy&&SERVED) menuMoved(true); else if(n<900) setTimeout(()=>wait(n+1),1000); })(0);
+(function wait(n){ const busy=document.querySelector('#csrTerm.on,.modal-back.on,#mainHint.on,#scopeMenu.on,.tour')||document.hidden; if(!busy&&SERVED) menuMoved(true); else if(n<900) setTimeout(()=>wait(n+1),1000); })(0);
 
 // ---- online data: fetched once and kept, with an explicit way to update ----
 let ONLINE={};
@@ -11257,7 +11260,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(200, FIRST_HTML(), "text/html; charset=utf-8")
                 elif state["configured"] and state["html"]:
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
-                    html = html.replace("null/*__TOUR__*/", json.dumps(load_config().get("tour")), 1)
+                    html = html.replace("null/*__TOUR__*/", json.dumps({k: load_config().get(k) for k in ("tour", "first")}), 1)
                     html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
                     self._send(200, html, "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:

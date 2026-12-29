@@ -277,6 +277,7 @@ FRAME_HTML = DEFS + r"""
           <button class="am" id="themeBtn" type="button"><i id="themeIc"></i><span>Appearance</span><small id="themeTx">Dark</small></button>
           <hr>
           <a class="am" id="issuesLnk" href="https://github.com/archelium/csr/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener"><i data-ic="warning"></i><span>Known Issues</span></a>
+          <button class="am" id="tourBtn" type="button"><i data-ic="compass"></i><span>Take the Tour</span></button>
           <button class="am" id="aboutBtn" type="button"><i data-ic="info"></i><span>About &amp; Legal</span><small id="aboutVer"></small></button>
           <hr>
           <div class="am-s"><b id="smState">Checking</b><div id="smBody"></div></div>
