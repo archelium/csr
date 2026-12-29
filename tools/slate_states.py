@@ -18,7 +18,7 @@ PLAN = sc_sites.live(SITE)
 T0 = time.time()
 UP = 39.7                                   # metres of the fourth floor
 FOOT = ("in", "alone", "old", "lost", "out", "open", "many", "down", "dead")
-NAMES = ("in", "alone", "old", "lost", "out", "open", "many", "down", "dead", "back", "backsite", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
+NAMES = ("in", "alone", "old", "lost", "out", "open", "many", "down", "dead", "back", "backsite", "climb", "dive", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
          "card", "cardfly", "cardrain", "cardnone", "hand", "logistics", "checkmate")
 #: moments with the map open and a place picked: (the moment under it, planet, place). slate_fit picks it with CARD_JS
 CARD = {"card": ("open", "Nyx I", "Liberated Stronghold Illyana"), "cardfly": ("landed", "Nyx I", "Liberated Stronghold Illyana"),
@@ -128,6 +128,11 @@ def state(k):
         spot = lambda i, e, n, **q: dict({"id": "l%d" % i, "k": "d", "name": "Liberated Stronghold Illyana", "sys": "nyx", "body": "Nyx I", "xyz": at(e, n), "r": 0, "err": .03, "t": T0 - 90000 * i, "n": 1}, **q)
         out["spots"]["list"] += [spot(i, 40 * i, 60) for i in range(2, 7)] + [spot(1, 900, -400, t=T0 - 240, last=1)]
         out["spots"]["rev"] = "back"
+        return out
+    if k in ("climb", "dive"):                  # 80 degrees up and down, high enough for no warning
+        out = state("over")
+        out["snapshot"]["vehicle"]["state"]["flight"]["instruments"].update(speed=200.0, vertical_speed_indicator=197.0 if k == "climb" else -197.0, radar_altitude=14200.0,
+                                                                            altitude=14200.0, sea_level_altitude=14200.0)
         return out
     t, k = time.time(), CARD.get(k, (k,))[0]
     if _N.get("last") != k:
