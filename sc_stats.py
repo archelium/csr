@@ -57,6 +57,7 @@ import sc_names
 import sc_csr_data
 import sc_csr_items
 import sc_csr_loadouts
+import sc_csr_shiplog
 import sc_csr_show
 import sc_csr_lean
 import sc_csr_first
@@ -66,6 +67,7 @@ import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
+import sc_csr_ranks
 import sc_csr_space
 import sc_csr_hold
 import sc_csr_bp
@@ -78,6 +80,7 @@ import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
 import sc_csr_about
+import sc_csr_where
 import sc_csr_tour
 import sc_csr_downloads
 import sc_font
@@ -104,6 +107,8 @@ import sc_slate_icon
 import sc_slate_ships
 import sc_squad
 import sc_squad_live
+import sc_support
+import sc_csr_support
 import sc_assets
 import sc_downloads
 import sc_rep
@@ -111,6 +116,7 @@ import sc_slate_meshes
 import sc_screen
 import sc_where
 import sc_ship_log
+import sc_ship_parts
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
@@ -120,12 +126,13 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.44"
+RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
+CSR_VERSION = "2.0.0-beta.45"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 37
+PARSER_VERSION = 38
 
 
 # --------------------------------------------------------------------------- #
@@ -732,6 +739,8 @@ def validate_tlm_settings(body):
     if "relay" in body:
         v = body["relay"]
         if v is not None and not (isinstance(v, str) and (not v.strip() or sc_squad.parse_link(v))):
+            if isinstance(v, str) and "csr squad" in v.lower():
+                return False, "That's a squad invite. Paste it on Kestrel's SQUAD tab."
             return False, "That's not a Squad Uplink link. It looks like https://host#key."
         out["relay"] = (v or "").strip() or None
     if "detail" in body:
@@ -797,6 +806,61 @@ def save_own_rep(body, sessions=None):
         cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, key, *got, counted=counted)})
     if not cfg:
         return {"ok": False, "error": "Not saved."}
+    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
+    _PLAN_NOW[f"{channel}|{account}"] = plan
+    return {"ok": True, "plan": plan}
+
+
+_RANKS = None               # sc_delphi.Reader once "Read Ranks From mobiGlas" was pressed
+
+
+def ranks_state():
+    return _RANKS.answer() if _RANKS else {"on": False, "state": "off", "last": None, "rows": []}
+
+
+def ranks_do(body):
+    """The page's rank reader. {"do": "start"}, {"do": "stop"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...]},
+    which goes where typed rep goes, all in one write."""
+    global _RANKS
+    body = body if isinstance(body, dict) else {}
+    do = body.get("do")
+    if do == "start":
+        if not MIS.ok:
+            return {"ok": False, "error": "No rank lists."}
+        import sc_delphi
+        _RANKS = _RANKS or sc_delphi.Reader({})
+        _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
+        _RANKS.start(bool(body.get("keep")))
+        return dict(ranks_state(), ok=True)
+    if do == "stop":
+        if _RANKS:
+            _RANKS.stop()
+        return dict(ranks_state(), ok=True)
+    if do != "save" or not isinstance(body.get("ranks"), list) or not 0 < len(body["ranks"]) <= 200:
+        return {"ok": False, "error": "Bad request."}
+    who = _owned_account(body)
+    if who is None:
+        return {"ok": False, "error": "No account."}
+    channel, account, key, sessions = who
+    got = []
+    for r in body["ranks"]:
+        ok, v = sc_plan.validate_own_rep({"faction": r[0], "rep": r[1]} if isinstance(r, list) and len(r) == 2 else None, MIS.factions if MIS.ok else {})
+        if not ok or v[1] is None:
+            return {"ok": False, "error": v if not ok else "Bad request."}
+        got.append(v)
+    counted = known_rep(sessions)
+    with _CONFIG_LOCK:
+        cfg = _config_for_update()
+        if cfg is None:
+            return {"ok": False, "error": "The settings file can't be read."}
+        mine = dict(cfg)
+        for fac, rep in got:
+            mine[sc_plan.REP_KEY] = sc_plan.with_own_rep(mine, key, fac, rep, counted=counted.get(fac, 0), read=True)
+        cfg = update_config(**{sc_plan.REP_KEY: mine[sc_plan.REP_KEY]})
+    if not cfg:
+        return {"ok": False, "error": "Not saved."}
+    if _RANKS:
+        _RANKS.stop()
     plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
     _PLAN_NOW[f"{channel}|{account}"] = plan
     return {"ok": True, "plan": plan}
@@ -899,7 +963,14 @@ def lan_ip():
     return ip if ip and ip != "0.0.0.0" else "127.0.0.1"
 
 
-class _PhoneServer(http.server.ThreadingHTTPServer):
+class _Server(http.server.ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        """A page that was closed before its answer came is no error, everything else goes to csr.log."""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
+class _PhoneServer(_Server):
     # Windows lets SO_REUSEADDR bind a port another server already holds. Take it
     # exclusively so a busy port falls through to the next one.
     allow_reuse_address = False
@@ -1004,7 +1075,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -1016,7 +1087,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
                                    else refinery_press(body) if parts.path.endswith("/refinery")
-                                   else squad_press(body) if parts.path.endswith("/squad") else slate_action(body)))
+                                   else squad_press(body) if parts.path.endswith("/squad")
+                                   else {"ok": sc_support.note_error(body)} if parts.path.endswith("/error") else slate_action(body)))
 
     do_PUT = do_DELETE = do_PATCH = do_HEAD = do_OPTIONS = _not_found
 
@@ -1178,6 +1250,14 @@ _ACTION_LOCK = threading.Lock()
 
 
 def slate_action(body):
+    """Send one deck key to the game and note its answer for the support file, see _slate_action."""
+    r = _slate_action(body)
+    if r["status"] != "NOT_ALLOWED":
+        sc_support.note_key(body["action"], r["status"], r.get("message"))
+    return r
+
+
+def _slate_action(body):
     """Send one deck key to the game. {"ok", "status", "message"}. status is the game's
     (OK, FILTERED...) or NOT_ALLOWED, RATE_LIMITED, NO_GAME, REFUSED, OFFLINE, ERROR."""
     name = (body or {}).get("action") if isinstance(body, dict) else None
@@ -1198,6 +1278,44 @@ def slate_action(body):
     if r.get("status") != "OK" or "ping" not in name.lower():        # AUTO sends a ping again and again
         print(f"[CSR] > {time.strftime('%H:%M:%S')} Kestrel key {name}: {str(r.get('status'))[:40]}")
     return {"ok": r.get("status") == "OK", **r}
+
+
+def support_people(log, squad):
+    """(names, codes) of the people around you now: party, invites, who shot whom, squad. They can stand in an error's text."""
+    log, squad = log or {}, squad or {}
+    party = log.get("party") or {}
+    names = [log.get("me"), party.get("leader"), *(party.get("members") or [])]
+    names += [a.get("who") for a in log.get("asks") or []] + [k.get("killer") for k in log.get("kills") or []]
+    names += [m.get("name") for m in squad.get("members") or []]
+    code = squad.get("code")
+    return [n for n in names if isinstance(n, str)], [code, code.replace("-", "")] if isinstance(code, str) else []
+
+
+def support_info(state, recorder):
+    """What CSR knows for the support file. sc_support takes only the parts it names out of this and cleans them."""
+    dirs = dict(_CHANNEL_DIRS)
+    cfg, tlm = load_config(), tlm_settings()
+    names = set(_KNOWN_HANDLES)
+    names.update(v for v in load_prefs()["main"].values() if isinstance(v, str))
+    try:                                    # a scan that failed: the accounts of the earlier ones
+        with open(archive_path(), encoding="utf-8") as fh:
+            names.update(json.loads('"%s"' % h) for h in set(re.findall(r'"handle": ?"((?:[^"\\]|\\.)*)"', fh.read())))
+    except (OSError, ValueError):
+        pass
+    secrets = [tlm.get("phone_key"), tlm.get("relay"), str(tlm.get("relay") or "").partition("#")[2]]
+    secrets += [sc_telemetry.read_passphrase(d) for d in dirs.values()]
+    try:
+        people, codes = support_people(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]), _SQUAD.state() if _SQUAD else None)
+        names.update(people)
+        secrets += codes
+    except Exception as e:
+        cwarn(f"support file, party: {e!r}")
+    game = _sc_process_running()
+    return {"version": CSR_VERSION, "folder": app_dir(), "channels": dirs, "scan": state.get("generated"), "error": state.get("error"),
+            "config": {**cfg, "tlm": tlm, "updates": cfg.get("updates")},
+            "telemetry": {**recorder, "game": game, "port": sc_support.port_state(recorder.get("state") == "live", game, recorder.get("why"), sc_telemetry.port_look)},
+            "options": {c: {**user_cfg_state(d), "actions": sc_telemetry.read_profile(d)["actions"]} for c, d in dirs.items()},
+            "names": names, "secrets": secrets, "users": [os.environ.get("USERNAME"), os.environ.get("COMPUTERNAME")]}
 
 
 def _read_action_body(handler):
@@ -1475,10 +1593,53 @@ def loadouts_act(b):
     return _LOADOUTS.act(b)
 
 
+class _ShipParts:
+    """What the logs know about the parts of your ships, worked out when the Loadouts page asks for it first."""
+
+    def __init__(self):
+        self.lock, self.src, self.got, self.at = threading.Lock(), {}, None, None
+
+    def take(self, sessions):
+        src = {}
+        for s in sessions:
+            if s.get("parts") and s.get("handle"):
+                src.setdefault(sc_csr_data.rep_key(s.get("channel") or "LIVE", s["handle"]), []).append(s["parts"])
+        with self.lock:
+            self.src, self.got = src, None
+
+    def known(self):
+        """{account key: [ship, ...]}, see sc_ship_parts.Ships.read()."""
+        try:
+            at = os.stat(os.path.join(sc_tlm_stats.tlm_dir(app_dir()), sc_tlm_stats.INDEX_NAME)).st_mtime_ns
+        except OSError:
+            at = None
+        with self.lock:
+            if self.got is None or self.at != at:           # a recording was read since
+                self.at = at
+                idx = sc_tlm_stats.load_index(sc_tlm_stats.tlm_dir(app_dir())).values()
+                ships = sc_ship_parts.Ships(sc_csr_items.SPECS.d)
+                self.got = {}
+                for key, parts in self.src.items():
+                    chan = key.split("/")[0] if "/" in key else "LIVE"
+                    L = ships.read([{"parts": p} for p in parts], [e for e in idx if CHANNEL_ALIAS.get(e.get("channel"), e.get("channel") or "LIVE") == chan])
+                    if L:
+                        self.got[key] = L
+            return self.got
+
+
+_PARTS = _ShipParts()
+
+
 def loadouts_page():
-    """/api/loadouts: the saved ones and what you wear now."""
+    """/api/loadouts: the saved ones, what you wear now, what the logs know about your ships and the names you gave them."""
     log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
-    return {"loadouts": _LOADOUTS.data()["loadouts"], "worn": sc_loadouts.worn(log.get("loadout"))}
+    try:
+        known = _PARTS.known()
+    except Exception as e:
+        cwarn(f"ship parts: {e!r}")
+        known = {}
+    d = _LOADOUTS.data()
+    return {"loadouts": d["loadouts"], "ships": d.get("ships", []), "known": known, "worn": sc_loadouts.worn(log.get("loadout"))}
 
 
 _AFK = None                 # sc_afk.Keeper once CSR serves
@@ -5323,6 +5484,7 @@ def scan_log(path):
     pay_log = sc_pay.EndLog()           # when contracts were open and ended, for what they paid
     death_log = sc_deaths.DeathLog()
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
+    parts_log = sc_ship_parts.PartsLog()   # what is fitted on your own ships
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
     boot_pending = None                # a drop awaiting its front-end confirmation
@@ -5357,6 +5519,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_ship_parts.MARKS):
+                    parts_log.feed(line, p)
                 if any(k in line for k in sc_trades.MARKS):
                     trade_log.feed(line, p)
                 if any(k in line for k in sc_pay.MARKS):
@@ -6012,6 +6176,7 @@ def scan_log(path):
     # contracts COMPLETED by class — `contracts` above counts markers, i.e. contracts
     # taken; this one is what a reputation estimate can be built on
     contracts_cls = Counter(c for mid, c in contract_cls.items() if missions.get(mid) == "Complete")
+    ship_parts = parts_log.result()
     return {
         "patch": patch, "build": build, "start": dt0, "dur": dur, "srv": srv,
         "ships": ships, "ship_events": ship_events, "missions": missions, "weapons": weapons,
@@ -6060,6 +6225,7 @@ def scan_log(path):
         # the channel this session ACTUALLY ran on (from its Executable: path),
         # so attribution survives logs being copied between channel folders.
         "channel": channel,
+        **({"parts": ship_parts} if ship_parts else {}),     # see sc_ship_parts
         # session fingerprint for cross-folder dedup: two byte-identical copies of
         # the same session (e.g. a LIVE log copied into the PTU folder) share the
         # same start/end timestamp and line count, so they collapse to one.
@@ -7703,6 +7869,7 @@ def build_from_sessions(sessions, fresh_profile=False):
     datasets. Sessions come from the archive (accumulated) + this run's scan."""
     global _TLM_UNMATCHED, _SURFACE
     _SURFACE = surface_by_channel(sessions)
+    _PARTS.take(sessions)
     _OFF.seed(sessions, PU_DESTS)
     # copies carry `_tlm`, the archive's own dicts stay as they are. Telemetry never
     # fails the page: a bad index leaves the cards out.
@@ -8510,12 +8677,13 @@ def render_html(data):
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
-            .replace("<!--__ICON__-->", sc_csr_steel.ICON)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS)
-            .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
+            .replace("<!--__ICON__-->", sc_csr_steel.ICON + sc_csr_support.errors("csr"))
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
+            .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
+            .replace("__PORT_CMD__", sc_telemetry.PORT_FIX)
             .replace("/*__DATA__*/", payload))
 
 
@@ -8527,7 +8695,7 @@ def render_html(data):
 # --------------------------------------------------------------------------- #
 def FIRST_HTML():
     """The page of a first start, from the folder to the tour: sc_csr_first.py."""
-    return sc_csr_first.page(SCROLL_CSS, sc_csr_lean.LEAN_CSS, sc_csr_steel.ICON)
+    return sc_csr_first.page(SCROLL_CSS, sc_csr_lean.LEAN_CSS, sc_csr_steel.ICON).replace("__CSR_CONTACT__", CSR_CONTACT)
 
 
 def BOOT_HTML():
@@ -8966,6 +9134,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:var(--w-strong);line-height:1.3}
 .set-p .mb{margin:14px 0 0;min-height:18px}
 .setw .tlmrow.tlmhint{display:block}
+.tlmport>div{display:flex;gap:10px;align-items:flex-start;margin-top:6px}.tlmport code{flex:1;min-width:0;overflow-wrap:anywhere;user-select:all}
 .setw .tlmrow:has(+ .tlmerr){border-bottom:0}
 @media(any-pointer:fine){ .set-r{scrollbar-gutter:stable;padding-right:16px} }
 @media(max-width:760px){
@@ -9218,6 +9387,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="tlmcard" id="tlmCard">
       <div id="tlmChannels"></div>
       <div class="tlmrow"><span class="tlml">Recorder</span><span id="tlmRec">—</span></div>
+      <div class="tlmrow tlmhint tlmport" id="tlmPort" style="display:none">Run this in PowerShell as administrator, then restart the game.<div><code id="tlmPortCmd">__PORT_CMD__</code><button class="mbtn ghost tlmbtn" id="tlmPortCopy" type="button">Copy</button></div></div>
       <div class="tlmrow"><label for="tlmRecord">Record Telemetry</label>
         <input type="checkbox" id="tlmRecord"></div>
       <div class="tlmrow"><label for="tlmDetail">Detail</label>
@@ -9760,7 +9930,7 @@ function tlmLine(t){
   if(t.state==='live') return t.file?'recording':(t.reason==='write'?"can't write the file":'live, not recording');
   if(t.state==='waiting') return 'waiting for the game';
   if(t.state==='off') return t.reason==='schema'?'no schema':(t.reason==='other'?'recording in another CSR window'
-    :t.reason==='pass'?'game refused the connection':'off in the game');
+    :t.reason==='pass'?'game refused the connection':t.why==='reserved'?'port 2942 reserved by Windows':t.why==='used'?'port 2942 in use':'off in the game');
   return '';
 }
 var LAST_WATCH=null;
@@ -10024,7 +10194,7 @@ function kestrelRender(st){
     tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) $('#kErr').textContent=res.error||'Could not save.'; kestrelLoad(); })
       .catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); });
 }
-$('#kClose').onclick=()=>{ modal('kModal', false); if(location.hash==='#kestrel') history.replaceState(null,'',location.pathname+location.search); };
+$('#kClose').onclick=()=>{ modal('kModal', false); if(location.hash==='#kestrel') history.replaceState(history.state,'',location.pathname+location.search); };
 document.addEventListener('mousedown', e=>{ const pop=$('#kModal');
   if(pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#navKestrel')) $('#kClose').click(); });
 addEventListener('resize', kestrelPlace);
@@ -10337,7 +10507,7 @@ $('#setTabs').onkeydown=e=>{
 };
 // Escape closes the top window only, Tab stays inside. Capture: runs before the update dialog closes itself
 document.addEventListener('keydown',e=>{
-  if(!$('#dataModal').classList.contains('on')||document.querySelector('.uback.on,#csrTerm.on')) return;
+  if(!$('#dataModal').classList.contains('on')||document.querySelector('.uback.on,#csrTerm.on,#sup.on')) return;
   if(e.key==='Escape'){ e.stopPropagation(); setClose(); return; }
   if(e.key!=='Tab') return;
   const f=[...document.querySelectorAll('#dataModal :is(button,input,select,a[href])')].filter(x=>x.tabIndex>=0&&!x.disabled&&x.getClientRects().length),
@@ -10358,11 +10528,13 @@ function tlmRecText(r,chs){
     return r.reason==='write' ? "Live. Recording stopped, can't write the file." : 'Live, not recording';
   }
   if(r.state==='waiting') return 'Waiting for the game';
+  if(r.state==='off'&&r.reason==='port'&&r.why==='reserved') return 'Windows has reserved port 2942. The game can\'t open it.';
+  if(r.state==='off'&&r.reason==='port'&&r.why==='used') return 'Port 2942 is in use, not by the game\'s telemetry.';
   if(r.state==='off'&&r.reason==='port'&&ch.service===false) return 'This game build started no telemetry service';
   if(r.state==='off') return r.reason==='schema' ? 'No telemetry schema for this game build.'
     : r.reason==='other' ? 'Recording in another CSR window.'
     : r.reason==='pass' ? 'Game refused the connection. Turn on Game Telemetry in Options > Comms, FOIP, VR & Head Tracking.'
-    : 'Telemetry off in the game';
+    : r.why==='free' ? 'Telemetry is off in the game, or the game is still loading.' : 'Telemetry off in the game';
   return 'Game not running';
 }
 function tlmErr(t){ $('#tlmErr').textContent=$('#kesErr').textContent=t||''; }
@@ -10440,6 +10612,7 @@ function tlmRender(st){
 // the parts that change while the game runs
 function tlmLive(st){
   $('#tlmRec').textContent=tlmRecText(st.recorder,st.channels);
+  $('#tlmPort').style.display=(st.recorder||{}).state==='off'&&(st.recorder||{}).why==='reserved'?'':'none';
   const cap=st.settings&&st.settings.max_mb;
   $('#tlmDisk').textContent='Recordings use '+tlmMB(st.disk||0)+(cap?' of '+(cap>=1000?cap/1000+' GB':cap+' MB'):'')+'.';
   $('#dmExportTlmLbl').textContent='Include telemetry ('+tlmMB(st.disk||0)+')';
@@ -10451,6 +10624,7 @@ function tlmLive(st){
       names.slice(0,10).join(', ')+(names.length>10?' +'+(names.length-10)+' more':'');
   }else box.style.display='none';
 }
+$('#tlmPortCopy').onclick=()=>copyText($('#tlmPortCmd').textContent,ok=>{ const b=$('#tlmPortCopy'); b.textContent=ok?'Copied':'Not Copied'; setTimeout(()=>{ b.textContent='Copy'; },2200); });
 function tlmLoad(){
   return fetch('/api/telemetry/status',{cache:'no-store'}).then(r=>r.json()).then(st=>{
     if(st&&st.settings) tlmRender(st);
@@ -10622,7 +10796,7 @@ def ONBOARD_HTML():
 
 def LIVE_HTML():
     """The Kestrel K-7 slate (sc_slate)."""
-    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION)
+    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION).replace("</title>", "</title>" + sc_csr_support.errors("kestrel"), 1)
 
 
 _RESOLVERS_LOADED = False
@@ -11297,7 +11471,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(200, FIRST_HTML(), "text/html; charset=utf-8")
                 elif state["configured"] and state["html"]:
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
-                    html = html.replace("null/*__TOUR__*/", json.dumps({k: load_config().get(k) for k in ("tour", "first")}), 1)
+                    html = html.replace("null/*__TOUR__*/", json.dumps(dict({k: load_config().get(k) for k in ("tour", "first")}, run=RUN)), 1)
                     html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
                     self._send(200, html, "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:
@@ -11330,6 +11504,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/first":
                 state["seen"] = time.time()
                 self._send(200, json.dumps(first_status()))
+            elif p == "/api/ranks":
+                self._send(200, json.dumps(ranks_state()))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
@@ -11512,6 +11688,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     on = False
                 ok = set_autostart(on)
                 self._send(200, json.dumps({"ok": ok, "autostart": autostart_state()}))
+            elif p == "/api/ranks":                # ranks read off mobiGlas
+                try:
+                    res = ranks_do(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/rep":                  # the player's own rep with a faction
                 try:
                     res = save_own_rep(json.loads(self._body() or "{}"))
@@ -11824,6 +12006,22 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 ok, msg = enable_user_cfg(cdir)
                 self._send(200, json.dumps({"ok": ok, "msg": msg,
                                             "state": user_cfg_state(cdir)}))
+            elif p == "/api/support/error":
+                self._send(200, json.dumps({"ok": sc_support.note_error(_read_action_body(self))}))
+            elif p == "/api/support/preview":      # the parts of the support file, shown before anything is saved
+                page = _read_action_body(self)
+                try:
+                    code, out = 200, json.dumps(sc_support.preview(support_info(state, recorder.status()), page))
+                except Exception as e:
+                    cwarn(f"support file: {e!r}")
+                    code, out = 500, "{}"
+                self._send(code, out)
+            elif p == "/api/support/save":
+                try:
+                    data = sc_support.save(json.loads(self._body() or "{}"))
+                except ValueError:
+                    data = None
+                self._send(200, data, "application/zip") if data else self._send(409, "{}")
             elif p == "/api/telemetry/delete-all":
                 n = sc_tlm_stats.delete_all_recordings(tlm_root, skip=tlm_skip())
                 self._send(200, json.dumps({"ok": True, "deleted": n,
@@ -11837,7 +12035,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     srv = None
     for p in range(port, port + 12):
         try:
-            srv = http.server.ThreadingHTTPServer(("127.0.0.1", p), H)
+            srv = _Server(("127.0.0.1", p), H)
             port = p
             break
         except OSError:

@@ -9,7 +9,9 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests"), os.path.join(ROOT, "tools")]
+import build_concepts  # noqa: E402
+import build_facets  # noqa: E402
 import sc_csr_items  # noqa: E402
 import sc_specs  # noqa: E402
 import sc_stats  # noqa: E402
@@ -27,8 +29,26 @@ def node(js):
 
 
 class Answer(unittest.TestCase):
-    def test_editions_with_the_same_numbers_share_a_row(self):
-        self.assertEqual(list(P["ships"]), ["aegs_gladius", "drak_corsair"])
+    def test_classes_with_the_same_numbers_share_a_row(self):
+        got = sc_csr_items.payload({"orig_890jump": ("890", ""), "orig_890jump_hijacked": ("890", ""), "aegs_gladius": ("Gladius", ""), "aegs_gladius_pir": ("Gladius", "")})
+        self.assertEqual(sorted(got["ships"]), ["aegs_gladius", "aegs_gladius_pir", "orig_890jump"])       # an edition stays, for the choice
+        self.assertEqual((got["edOf"]["aegs_gladius_pir"], [e[1] for e in got["eds"]["aegs_gladius"]]), ("aegs_gladius", ["Standard", "Pirate"]))
+        self.assertNotIn("drak_corsair", got["eds"])
+
+    def test_editions(self):
+        d = sc_csr_items.SPECS.d
+        E = {e[0]: (b, e) for b, L in d["editions"].items() for e in L[1:]}
+        self.assertEqual(len(E), sum(len(L) - 1 for L in d["editions"].values()))                          # each belongs to one ship
+        for c, (b, e) in E.items():
+            self.assertIn(c, d["ships"])
+            self.assertNotIn(b, E)
+            self.assertTrue(e[1] and e[1] != "Standard", c)
+            A, B = ({p[0] for p in d["ships"][x]["load"]} for x in (b, c))
+            self.assertGreater(len(A & B) / len(A | B), .3, c)                                              # really the same ship
+        for L in d["editions"].values():
+            self.assertEqual((L[0][1:], len({e[1] for e in L})), (["Standard", ""], len(L)))
+        self.assertEqual(sorted(e[1] for e in d["editions"]["drak_corsair"]), ["Executive Hangar, Military", "Executive Hangar, Stealth", "Standard"])
+        self.assertFalse([c for c in E if any(w in c for w in ("_ai", "hijacked", "test", "unmanned", "dead"))])
 
     def test_rows(self):
         by = {r[0]: r for r in P["rows"]}
@@ -63,6 +83,118 @@ class Answer(unittest.TestCase):
             got = sc_stats.spec_ships()
         self.assertEqual({k: got.get(k) for k in ("aegs_redeemer", "drak_corsair", "aegs_sabre")}, {"aegs_redeemer": ("Redeemer", "Aegis Dynamics"), "drak_corsair": ("Corsair", "Drake"), "aegs_sabre": None})
         self.assertEqual(got["aegs_sabre_firebird_collector_milt"], ("Sabre Firebird Wikelo War Special", "Aegis Dynamics"))        # in the game's files only
+
+
+class Facets(unittest.TestCase):
+    """The words to filter by."""
+    def test_words_of_the_texts(self):
+        f = build_facets.facet
+        self.assertEqual(f("gun", "", r"Item Type: Ballistic Gatling Turret\nSize: 2", ""), {"t": "Gatling", "d": "Ballistic"})
+        self.assertEqual(f("gun", "'WRATH' Cannon", "Item Type: Plasma Canon", ""), {"t": "Cannon", "d": "Plasma"})
+        self.assertEqual(f("gun", "Snapper S2 Repeater", "", ""), {"t": "Repeater"})
+        self.assertEqual([f("weapon", "", rf"Item Type: SMG\nClass: {c}", "").get("d") for c in ("Energy\xa0(Laser)", "Laser", "Ballistic", "Gadget")], ["Laser", "Laser", "Ballistic", None])
+        self.assertEqual(f("attachment", "", r"Type: Telescopic\nMagnification: 1.5x - 4x", "IronSight"), {"t": "Telescopic", "m": [1.5, 4]})
+        self.assertEqual([f("armor", "", t, "Heavy").get("t") for t in ("Item Type: Super Heavy Armor", "Item Type: Light Backpack", "Item Type: Racing Flight Suit", "")], ["Super Heavy", "Light", "Racing Flight Suit", "Heavy"])
+        self.assertEqual(f("armor", "", "", "UNDEFINED"), {})
+
+    def test_the_shipped_list(self):
+        d = sc_csr_items.SPECS.d
+        got = sc_csr_items.facets(d, d["ships"])
+        self.assertEqual(set(got["about"]), set(d["ships"]))
+        self.assertTrue(all(s["size"] and s["role"] for s in got["about"].values()))
+        w = [c for c, r in d["of"].items() if d["specs"][r[0]]["k"] == "weapon" and len(r) > 1]
+        self.assertGreater(sum("t" in got["facets"][got["facet"][c]] for c in w if c in got["facet"]), .97 * len(w))
+        self.assertLess(len({got["facets"][got["facet"][c]].get("t") for c in w if c in got["facet"]}), 25)
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_in_the_page(self):
+        self.assertEqual(node("[itFacet(D,'behr_rifle_ballistic_01'),itFacet(D,'aegs_gladius'),itFacet(D,'nothing'),itFacet({},'x')]"), [{"t": "Assault Rifle", "d": "Ballistic"}, {"size": 2, "role": "Light Fighter", "career": "Combat"}, {}, {}])
+
+
+class Concepts(unittest.TestCase):
+    """Ships that are announced and not in the game."""
+    def test_the_list(self):
+        d, ships = sc_csr_items.concepts(), sc_csr_items.SPECS.d["ships"]
+        self.assertRegex(d["fetched"], r"^20\d\d-\d\d-\d\d$")
+        self.assertGreater(len(d["ships"]), 20)
+        for k, x in d["ships"].items():
+            self.assertNotIn(k, ships)
+            self.assertIn(x["state"], ("In Concept", "In Production"), k)
+            self.assertTrue(x["maker"] and x["role"] and x["url"].startswith("https://robertsspaceindustries.com/"), k)
+            self.assertEqual([c for c in x.get("loaner", []) if c not in ships], [], k)
+            self.assertFalse(set(x) - {"name", "maker", "role", "size", "dim", "crew", "scu", "state", "loaner", "url"}, k)      # no combat numbers
+        self.assertEqual(d["ships"]["anvl_odin"]["loaner"], ["aegs_idris_p"])
+
+    def test_every_one_has_a_picture(self):
+        with open(os.path.join(ROOT, "sc_assets.json"), encoding="utf-8") as fh:
+            items = json.load(fh)["items"]
+        for size in ("concept-480", "concept-1600"):
+            self.assertEqual(set(items[size]), set(sc_csr_items.concepts()["ships"]))
+
+    def test_one_that_came_into_the_game_has_no_page_left(self):
+        self.assertNotIn("anvl_odin", sc_csr_items.concepts(ships={"anvl_odin": 1})["ships"])
+        self.assertEqual(sc_csr_items.concepts("nope.json"), {"fetched": "", "ships": {}})
+
+    def test_the_builder(self):
+        x = {"name": " Odin ", "manufacturer": {"name": "Anvil Aerospace", "code": "ANVL"}, "focus": "Medium Repair / Medium Refuel", "size": "capital", "length": "752", "beam": 222, "height": None,
+             "min_crew": 33, "max_crew": 65, "cargocapacity": 0, "url": "/pledge/ships/odin/Odin"}
+        got = build_concepts.ship(x, "| productionstate = Active production\n", ["Idris-P", "Nowhere"], {})
+        self.assertEqual(got, {"name": "Odin", "maker": "Anvil Aerospace", "role": "Medium Repair, Medium Refuel", "size": "Capital", "crew": [33, 65], "state": "In Production", "loaner": ["aegs_idris_p"], "url": "https://robertsspaceindustries.com/pledge/ships/odin/Odin"})
+        self.assertEqual([build_concepts.state(t) for t in (None, "| productionstate = Active for Squadron 42", "| productionstate = Long term production")], ["In Concept"] * 3)
+        self.assertEqual(build_concepts.key("RSI", "Zeus Mk II MR"), "rsi_zeus_mk_ii_mr")
+        self.assertTrue(build_concepts.in_game("Javelin", "AEGS", {"aegs_javelin": 1}, {}))
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_edition_page(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; const a=go('drak_corsair'), b=go('drak_corsair_pyam_exec'), t=go('rsi_constellation_taurus_collector_military'), g=go('drak_golem_ox'); IT.sel=null; IT.kind='ship'; secItems(); const all=itRows(), l=El('#itT').innerHTML; IT.q='wikelo corsair'; const none=itRows().length; IT.q='corsair exec'; itTable(); const h=El('#itT').innerHTML; IT.q='corsair'; itTable(); return [a,b,t,g,all.filter(r=>/corsair/.test(r.c)).map(r=>r.c),none,h,El('#itT').innerHTML,IT.d.by.drak_corsair_pyam_exec.k];")
+        self.assertIn('value="drak_corsair" selected', got[0])
+        self.assertNotIn("Other Than Standard", got[0])
+        self.assertIn('value="drak_corsair_pyam_exec" selected', got[1])
+        self.assertIn("Other Than Standard", got[1])
+        self.assertIn("k=ship&c=drak_corsair_pyam_exec", got[1])
+        self.assertRegex(got[2], r'<span>Hydrogen</span><b class="it-mv"><small>19 \u2192</small> 33')
+        self.assertNotIn("itEd", got[3])
+        self.assertEqual(got[4:6], [["drak_corsair"], 0])
+        self.assertRegex(got[6], r'data-item="drak_corsair_(pyam_exec|exec_stealthindustrial)"')
+        self.assertIn('data-item="drak_corsair"', got[7])
+        self.assertEqual(got[8], "ship")
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_looks_with_another_model(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; return [go('behr_rifle_ballistic_02_civilian'),go('ksar_smg_energy_01_cc17'),IT.d.by.ksar_smg_energy_01_cc17.c,itSameModel(IT.d,'ksar_smg_energy_01','ksar_smg_energy_01_cc17'),itSameModel(IT.d,'gmni_rifle_ballistic_01','gmni_rifle_ballistic_01_collector01')];")
+        self.assertIn("Same Specs, Other Model", got[1])
+        self.assertEqual(got[2:], ["ksar_smg_energy_01", False, True])
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_search_shows_the_look(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; IT.sel=null; const find=q=>{ IT.q=q; secItems(); itTable(); return El('#itT').innerHTML; }; return [find('warden keystone'),find('warden backpack'),find('battalion first legion tyrant'),IT.d.by.vgl_combat_heavy_backpack_01_03_01.c,find('first legion').match(/<tr data-item/g).length]")
+        self.assertRegex(got[0], r'data-item="vgl_combat_heavy_backpack_01_03_01".*?title="Warden Backpack Keystone">Warden Backpack Keystone')
+        self.assertRegex(got[1], r'data-item="vgl_backpack_heavy_01_01_01".*?>Warden Backpack ')
+        self.assertIn("Battalion Core First Legion Tyrant", got[2])
+        self.assertEqual(got[2].count("data-item"), 3)              # core, arms and legs, each once
+        self.assertEqual(got[3], "vgl_backpack_heavy_01_01_01")
+        self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_every_piece_is_found_by_its_name(self):
+        lost = node("(()=>{ const L=D.rows.map(([c,n,m,cl,g,i,sk])=>({c,n,m:D.makers[m]||'',cl,sk})); return L.flatMap(r=>[[r.c,r.n],...r.sk].filter(([c,n])=>{ const q=n.trim().toLowerCase().split(/\\s+/), F=itFound(r,q); return !F.some(f=>f===r?q.every(w=>(r.n+' '+r.m+' '+r.cl).toLowerCase().includes(w)):f.c===c); })); })()")
+        self.assertEqual(lost, [])
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_page_and_list(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; IT.sel='anvl_odin'; secItems(); const a=html(); IT.d.by.anvl_odin.m=EVIL; IT.d.by.anvl_odin.x={...IT.d.by.anvl_odin.x,url:'javascript:alert(1)',role:EVIL}; secItems(); const b=html(); IT.sel=null; IT.kind='soon'; secItems(); const c=El('#itT').innerHTML; return [a,b,c,itRows().length,IT.d.list.filter(r=>r.k==='ship').some(r=>r.c==='anvl_odin')];")
+        self.assertIn("k=concept&c=anvl_odin&s=1600", got[0])
+        self.assertIn('data-item="aegs_idris_p"', got[0])
+        self.assertNotIn("Build Loadout", got[0])
+        for h in got[1:3]:
+            self.assertNotIn("<img src=x", h)
+            self.assertNotIn("javascript:", h)
+        self.assertIn("In Production", got[2])
+        self.assertEqual(got[3:], [len(sc_csr_items.concepts()["ships"]), False])
 
 
 @unittest.skipUnless(NODE, "needs node")
@@ -100,8 +232,19 @@ class Page(unittest.TestCase):
         self.assertEqual(node("itWear({},'undersuit','u','x')"), ["u"])
         self.assertEqual(node("itWear({},'helmet','h','Odd Helmet')"), ["cds_undersuit_01_01_01", "h"])
 
+    def test_parts_of_an_edition(self):
+        a = "{load:[['g1','a'],['g2','a'],['old','b'],['e','']]}"
+        b = "{load:[['g1','c'],['g2','c'],['new','b'],['e','d']]}"
+        self.assertEqual(node(f"itEdParts({a},{b},c=>({{k:c==='b'?'shield':'gun'}}))"), [["a", "c", 2], ["", "d", 1]])        # a renamed slot is no difference
+        self.assertEqual(node("itEdMoved([['Fuel',[['H','19'],['Q','7']]]],[['Fuel',[['H','33'],['Q','7'],['X','1']]]])"), {"Fuel|H": "19", "Fuel|X": ""})
+
     def test_slots(self):
         self.assertEqual(node("itFits(D.ships,of('behr_lasercannon_s3'),of)").pop(0), ["aegs_gladius", 3])
+
+    def test_an_announced_ship(self):
+        x = sc_csr_items.concepts()["ships"]["anvl_odin"]
+        self.assertEqual(node(f"itSoonFacts({json.dumps(x)}).map(r=>r.slice(0,2))"), [["Status", "In Concept"], ["Role", "Battlecruiser"], ["Size", "Capital"], ["Length", "752"], ["Width", "222"], ["Height", "213"], ["Crew", "33 to 65"], ["Cargo", "6,000"]])
+        self.assertEqual(node("itSoonFacts({state:'In Concept',crew:[1]}).map(r=>r[1])"), ["In Concept", "1"])         # nothing announced, no line
 
     def test_sorting_puts_missing_values_last(self):
         rows = "[{n:'b',x:{v:2}},{n:'a',x:{}},{n:'c',x:{v:9}}]"

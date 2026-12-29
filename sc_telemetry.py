@@ -8,6 +8,7 @@ every call sends the passphrase from the game profile as `authorization: Bearer 
 Field names come from the FileDescriptorProtos compiled into StarCitizen.exe, so a patch
 that adds or renumbers fields needs no code change here.
 """
+import errno
 import glob
 import gzip
 import hashlib
@@ -843,6 +844,7 @@ def iter_states(rows):
 
 RETRY_S = 5.0          # between connect attempts while the game runs
 OFF_AFTER_S = 180.0    # refused this long in a row -> state "off"
+PORT_LOOKS_S = (60.0, 120.0, 180.0, 480.0, 1080.0)     # refused this long: look who has the port, no other times
 POLL_S = 1.0           # how often the game and the record flag are re-checked while live
 IDLE_S = 1.0           # re-check interval while the game is not running
 ERROR_BACKOFF_S = 5.0  # after an unexpected error
@@ -896,6 +898,27 @@ class ProcessLock:
         os.close(fd)
 
 
+# gives the port back to the game, in PowerShell as administrator. CSR only shows it. The same line is in KNOWN_ISSUES.md
+PORT_FIX = ("net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=%d numberofports=1 "
+            "store=persistent; net start winnat" % PORT)
+
+
+def port_look(port=PORT, host=HOST):
+    """Why nothing answers on the port: "reserved" (Windows keeps it for WSL, Docker or Hyper-V, the game can't open it),
+    "used" (a program has it), "free" (nobody opened it), "" (something else). Takes the port for an instant and gives it
+    back, so never call it while the game is starting."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):      # else Windows lets two programs share a port
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        s.bind((host, port))
+        return "free"
+    except OSError as e:
+        return {10013: "reserved", 10048: "used", errno.EADDRINUSE: "used"}.get(getattr(e, "winerror", None) or e.errno, "")
+    finally:
+        s.close()
+
+
 class Recorder:
     """Background thread: connects to the game's telemetry port while the game runs and
     writes one recording file per connected stretch.
@@ -905,7 +928,8 @@ class Recorder:
     lock in root), "channel" (state waiting, pick_channel found nothing), "error" (state
     waiting, unexpected error in the loop), "write" (state live, record on, the file write
     failed). Empty otherwise. status()["file"] is the open recording, "" when none.
-    status()["streamed"]: frames came in since the game started.
+    status()["streamed"]: frames came in since the game started. status()["why"]: port_look() while the port refuses,
+    "" before the first look.
 
     Locking: `_lock` guards status and live data (`_st`, `_live`, `_events`, `_stream`,
     `_writer`). Only the recorder thread uses the writer. stop() sets `_stop` and closes the
@@ -928,7 +952,8 @@ class Recorder:
         self._schema_try = None   # (key, schema or None)
         self._plock = ProcessLock(os.path.join(root, LOCK_NAME))
         self._st = {"state": "idle", "reason": "", "channel": "", "file": "", "bytes": 0,
-                    "since": time.time(), "frames": 0, "streamed": False}
+                    "since": time.time(), "frames": 0, "streamed": False, "why": ""}
+        self._looks = 0           # how often port_look ran since the port refuses
         self._live = {"t": 0.0, "snapshot": {}}
         self._events = deque(maxlen=EVENT_KEEP)
         self._stays = sc_servers.Stays()
@@ -978,6 +1003,7 @@ class Recorder:
             out["state"] = self._st["state"]
             out["channel"] = self._st["channel"]
             out["reason"] = self._st["reason"]
+            out["why"] = self._st["why"]
             out["streamed"] = self._st["streamed"]
             out["events"] = list(self._events)
             out["stay"] = self._stays.live()
@@ -1038,6 +1064,7 @@ class Recorder:
             return RETRY_S
         if self.game_running() is False:
             refused[0] = None
+            self._answered()
             with self._lock:
                 self._stays = sc_servers.Stays()    # the next start of the game counts its own
             self._set("idle", "", file="", frames=0, streamed=False)
@@ -1065,12 +1092,17 @@ class Recorder:
             now = time.monotonic()
             if refused[0] is None:
                 refused[0] = now
-            if now - refused[0] >= OFF_AFTER_S:
+            gone = now - refused[0]
+            if self._looks < len(PORT_LOOKS_S) and gone >= PORT_LOOKS_S[self._looks]:
+                self._looks = sum(gone >= t for t in PORT_LOOKS_S)
+                self._set(why=port_look(self.port, self.host))
+            if gone >= OFF_AFTER_S or self._st["why"] == "reserved":        # waiting doesn't help then
                 self._set("off", "port")
             else:
                 self._set("waiting", "")
             return RETRY_S
         refused[0] = None
+        self._answered()
         with self._lock:
             self._stream = stream
             self._st["frames"] = 0
@@ -1100,6 +1132,11 @@ class Recorder:
             return RETRY_S
         self._set("waiting", "")
         return RETRY_S
+
+    def _answered(self):
+        """The port answers or the game is closed: the next refusal is looked at anew."""
+        self._looks = 0
+        self._set(why="")
 
     def _close_file(self):
         with self._lock:

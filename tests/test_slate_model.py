@@ -161,6 +161,14 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(m["threat"])
         self.assertEqual(m["ann"]["misl"], "maj")
 
+    def test_no_missile_warning_in_a_jump(self):
+        # 2026-12-29: a missile warning went on after quantum travelling away
+        for state, misl, threat in (("TRAVELING", "off", False), ("ALIGNING", "maj", True), ("COOLDOWN", "maj", True), ("IDLE", "maj", True), (None, "maj", True)):
+            snap = {"vehicle": {"state": {"class_name": "AEGS_Gladius", "annunciators": {"misl": "MAJOR_FLASHING", "hit": "NOMINAL"}, "quantum_travel": {"state": state}}},
+                    "actor": {"state": {"locomotion": "SEATED", "crew_role": "PILOT"}}}
+            m = self.run_model(payload(snap))["model"]
+            self.assertEqual((m["ann"]["misl"], m["threat"]), (misl, threat), state)
+
     def test_5_0_shields_and_hull(self):
         snap = {"vehicle": {"state": {"class_name": "AEGS_Gladius", "health": 0.62,
                                       "shields": {"level": 0.8, "faces": [0.18, 0.84, 0.62, 0.79]},

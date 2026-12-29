@@ -232,7 +232,7 @@ class SquadListTests(unittest.TestCase):
 
 class SideTests(unittest.TestCase):
     """The list beside the map: what stands in it, and that it fits"""
-    N = {"tabs": 1, "clear": 0, "suit": 2, "ship": 1, "marks": 0, "doors": 6, "near": 20, "spots": 3, "save": 1, "squad": 0, "guns": 2, "cm": 1, "route": 0, "svc": 1, "svl": 0,
+    N = {"tabs": 1, "clear": 0, "suit": 2, "ship": 1, "marks": 0, "doors": 6, "near": 20, "spots": 3, "died": 0, "save": 1, "squad": 0, "guns": 2, "cm": 1, "route": 0, "svc": 1, "svl": 0,
          "jump": 12, "planets": 0, "where": 2, "stops": 5}
 
     def side(self, room, v="A", n=None, **s):
@@ -249,6 +249,26 @@ class SideTests(unittest.TestCase):
         rows, order = self.side(238, n={"squad": 3, "marks": 1}, sq=True)
         self.assertEqual(order, ["ship", "marks", "doors"])                # the squad's own rows stand over it
         self.assertGreaterEqual(rows["doors"], 3)
+
+    def test_a_fresh_death_stands_in_every_list(self):
+        """2026-12-29: a tester's death was in CSR but not on Kestrel. At a site the list had no spots at all, elsewhere older ones nearby took its place"""
+        for m in ("site", "grid", "surf", "sys", "loc"):
+            for small in (True, False):
+                for foot in (True, False):
+                    for room in (124, 238, 460):
+                        self.assertIn("died", self.side(room, map=m, small=small, foot=foot, n={"died": 1, "spots": 9, "marks": 3, "route": 5})[1], (m, small, foot, room))
+        self.assertEqual(self.side(124, small=True, n={"died": 1})[1], ["died", "ship", "doors"])
+        self.assertNotIn("died", self.side(177, foot=False, combat=True, n={"died": 1})[1])
+        for m in ("site", "grid", "surf", "sys"):
+            for foot in (True, False):
+                self.assertEqual(self.side(460, map=m, foot=foot, n={"died": 1})[1][0], "died", (m, foot))       # before the suit and the services
+
+    def test_only_the_latest_death_for_two_hours(self):
+        import sc_slate_surf
+        src = re.search(r"const DIED_S=.*", sc_slate_surf.SURF_JS).group(0)
+        js = src + "const L=[{id:'a',t:100},{id:'b',t:200,last:1}];process.stdout.write(JSON.stringify([diedNow(L,300),diedNow(L,7399),diedNow(L,7400),diedNow([{id:'a',t:1}],2),diedNow(null,1)].map(q=>q&&q.id)))"
+        got = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(json.loads(got.stdout), ["b", "b", None, None, None], got.stderr[-300:])
 
     def test_without_a_position_no_nearest(self):
         self.assertEqual(self.side(460, n={"doors": 0})[1], ["suit", "ship"])
@@ -319,6 +339,12 @@ class PageTests(unittest.TestCase):
         r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         self.assertEqual(json.loads(r.stdout), ["ship", True])
+
+    def test_a_phone_has_the_fresh_death_on_its_map_card(self):
+        """its lists stand two screens further down"""
+        self.assertIn("function mbHead(){mbDied();", M.MINI_JS)
+        self.assertIn("if(!e.target.closest('#mdd'))go('nav')", M.MINI_JS)          # a tap on it doesn't open NAV
+        self.assertIn('<button id="mdd" type="button">', M.MINI_JS)
 
     def test_reduced_motion_jumps(self):
         self.assertIn("prefers-reduced-motion:reduce", M.MINI_JS)

@@ -51,7 +51,7 @@ class PageTests(unittest.TestCase):
 
     def test_the_grid_only_comes_with_a_squad_or_your_own_ship(self):
         """[squad, distance of your parked ship]. Your ship's grid asks nobody anything"""
-        src = WORLD + "let away=null;const K7SHIP=new Proxy({near:()=>away},{get:(o,k)=>o[k]||(()=>null)});" + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS.replace("function planShow(){", "function planShow(){return;") \
+        src = WORLD + "let foot=false,away=null;const K7SHIP=new Proxy({near:()=>away},{get:(o,k)=>o[k]||(()=>null)});" + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS.replace("function planShow(){", "function planShow(){return;") \
             + "process.stdout.write(JSON.stringify([[null,null],[{on:false},null],[{on:true},null],[null,.24]].map(([q,d])=>{away=d;MODEL.squad=q;LP.at=LP.d=null;planPoll();return LP.at&&!!LP.at.grid}).concat([log.fetch])))"
         r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-900:])
@@ -59,6 +59,12 @@ class PageTests(unittest.TestCase):
 
 
 class PcTests(unittest.TestCase):
+    def test_an_invite_in_the_uplink_field(self):
+        import sc_stats
+        ok, text = sc_stats.validate_tlm_settings({"relay": "CSR Squad AAAA2-BBBB3 host.example#key.ab12"})
+        self.assertEqual((ok, text), (False, "That's a squad invite. Paste it on Kestrel's SQUAD tab."))
+        self.assertIn("https://host#key", sc_stats.validate_tlm_settings({"relay": "host.example"})[1])
+
     def test_no_connection_and_no_clipboard_without_a_relay(self):
         """whatever the page sends: no squad is made, no address is asked, the clipboard is only read for PASTE"""
         made, clip = [], mock.Mock(return_value=None)

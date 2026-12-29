@@ -17,7 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(HERE, "tools"))
+sys.path.insert(0, HERE)
 import build_cargo  # noqa: E402
+import sc_specs  # noqa: E402
 DAMAGE = {"DamagePhysical": "p", "DamageEnergy": "e", "DamageDistortion": "d", "DamageThermal": "t", "DamageBiochemical": "b", "DamageStun": "s"}
 RESIST = {"PhysicalResistance": "p", "EnergyResistance": "e", "DistortionResistance": "d", "ThermalResistance": "t", "BiochemicalResistance": "b", "StunResistance": "s"}
 KIND = {"WeaponGun": "gun", "WeaponMining": "utility", "TractorBeam": "utility", "SalvageHead": "utility", "Missile": "missile", "Bomb": "missile", "Torpedo": "missile",
@@ -558,7 +560,60 @@ def fleet(rec, loc, ships):
                 also[L[0]] = k
         elif k not in ships and not any(c in files for c in L):
             files[L[0]], names[L[0]] = rec.by_name[L[0]], re.sub(r"\s+", " ", loc[word]).strip()
+        for c in L:                             # the executive hangars have two of a ship under one name
+            if re.search(r"_exec_", c) and rec.by_name[c] not in files.values():
+                files[c], names[c] = rec.by_name[c], re.sub(r"\s+", " ", loc[word]).strip()
     return files, also, names
+
+
+# editions that come as a family: class ending, label (None: what the ship's name ends with), where from. The files say it: the texts of
+# the ships ("Wikelo here", "Teach's Ship Shop has outfitted"), PYAM-EXHANG on the walls of the executive hangars, Battaglia's jobs
+FAMILY = ((r"_collector_\w+$|_stealth$", None, "Wikelo"), (r"_exec_(\w+)$|_pyam_exec$", "Executive Hangar", "Executive Hangar"), (r"_teach$", "Teach's Special", "Teach's Ship Shop"),
+          (r"_battaglia$", "Alliance", "People's Alliance"))
+# and the single ones: {class: (standard, label)}
+SINGLE = {"aegs_avenger_titan_renegade": ("aegs_avenger_titan", "Renegade"), "aegs_gladius_dunlevy": ("aegs_gladius", "Dunlevy"), "aegs_gladius_pir": ("aegs_gladius", "Pirate"),
+          "aegs_gladius_valiant": ("aegs_gladius", "Valiant"), "aegs_sabre_comet": ("aegs_sabre", "Comet"), "anvl_carrack_expedition": ("anvl_carrack", "Expedition"),
+          "anvl_hornet_f7c_wildfire": ("anvl_hornet_f7c", "Wildfire"), "anvl_hornet_f7cm_heartseeker": ("anvl_hornet_f7cm", "Heartseeker"),
+          "anvl_hornet_f7cm_heartseeker_mk2": ("anvl_hornet_f7cm_mk2", "Heartseeker"), "anvl_lightning_f8c_exec": ("anvl_lightning_f8c", "Executive Edition"),
+          "anvl_valkyrie_citizencon": ("anvl_valkyrie", "Liberator"), "cnou_mustang_alpha_citizencon2018": ("cnou_mustang_alpha", "CitizenCon 2948"),
+          "drak_caterpillar_pirate": ("drak_caterpillar", "Pirate"), "drak_dragonfly_pink": ("drak_dragonfly", "Star Kitten"), "drak_dragonfly_yellow": ("drak_dragonfly", "Yellowjacket"),
+          "krig_p72_archimedes_emerald": ("krig_p72_archimedes", "Emerald"), "orig_600i_executive": ("orig_600i_touring", "Executive Edition"), "rsi_ursa_rover_emerald": ("rsi_ursa_rover", "Fortuna")}
+BASE = {"crus_spirit_c1": "crus_c1_spirit", "anvl_hornet_f7_mk2": "anvl_hornet_f7cm_mk2"}        # standard ships with another class than their edition's
+
+
+def editions(ships, title):
+    """{standard class: [[class, label, where from]]}, Standard first. ships: the classes, title: {class: name in the game}."""
+    out = {}
+    for c in sorted(ships):
+        base, label, source = (*SINGLE[c], "") if c in SINGLE else (None, None, "")
+        for end, word, who in FAMILY if not base else ():
+            m = re.search(end, c)
+            if m:
+                base, source = BASE.get(c[:m.start()], c[:m.start()]), who
+                name = title.get(c, "")
+                if who == "Wikelo":
+                    label = name[name.index("Wikelo"):] if "Wikelo" in name else "Executive Hangar" if "PYAM" in name else None
+                    source = "Executive Hangar" if label == "Executive Hangar" else who
+                else:
+                    label = word
+                break
+        if base in ships and label and base != c:
+            out.setdefault(base, []).append([c, label, source])
+    for base, L in out.items():
+        same = {x[1] for x in L if sum(y[1] == x[1] for y in L) > 1}
+        for x in L:                                 # two of a kind: what they are built for stands in the record's name
+            if x[1] in same:
+                kind = "Stealth" if "stealth" in title.get(x[0] + " record", x[0]) else "Military"
+                x[1] = f"{x[1]}, {kind}"
+        L.sort(key=lambda x: (x[2] == "", x[2], x[1]))
+        L.insert(0, [base, "Standard", ""])
+    return dict(sorted(out.items()))
+
+
+def shape(c):
+    """The main model file of a weapon or a piece of armor."""
+    g = c.find("SGeometryResourceParams//Geometry[@path]") if c is not None else None
+    return g.get("path").lower() if g is not None else ""
 
 
 def words(c, loc):
@@ -649,7 +704,23 @@ def build(rec, loc, ships, vxml):
         for p in out[k]["load"]:                # parts without a name of their own that a ship still carries
             if p[1] and p[1] not in of:
                 put(rec.by_name[p[1]])
-    return specs, dict(sorted(of.items())), makers, out, dict(sorted(worn.items())), racks, also, {k: v for k, v in sorted(more.items()) if v}
+    title = {}
+    for k in out:
+        v = rec.parse(files[k]).find("VehicleComponentParams")
+        title[k], title[k + " record"] = loc.get((v.get("vehicleName") or "").lstrip("@").lower(), "") if v is not None else "", cls(files[k])
+    eds = editions(out, title)
+    rows = sc_specs.catalog(argparse.Namespace(d={"of": of, "specs": specs}))
+    other = {}
+    for r in rows:
+        if specs[r[5]]["k"] in ("weapon", "armor"):
+            seen_ = []
+            for c in [r[0]] + [s[0] for s in r[6]]:
+                g = shape(rec.parse(rec.by_name[c]))
+                if g not in seen_:
+                    seen_.append(g)
+                if seen_.index(g):
+                    other[c] = seen_.index(g)
+    return specs, dict(sorted(of.items())), makers, out, dict(sorted(worn.items())), racks, also, {k: v for k, v in sorted(more.items()) if v}, eds, other
 
 
 def main():
@@ -662,9 +733,9 @@ def main():
     def read(name, key):
         with open(os.path.join(HERE, name), encoding="utf-8") as fh:
             return json.load(fh)[key]
-    specs, of, makers, ships, worn, racks, also, more = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
+    specs, of, makers, ships, worn, racks, also, more, eds, other = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
     with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "brings": more, "also": also, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "brings": more, "also": also, "editions": eds, "model": other, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
     kinds = {}
     for n, *_ in of.values():
         kinds[specs[n]["k"]] = kinds.get(specs[n]["k"], 0) + 1

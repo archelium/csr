@@ -29,7 +29,7 @@ ABOUT_HTML = r"""<section class="set-p" id="set-about" role="tabpanel" aria-labe
       <div class="ab-m" id="abMark" aria-hidden="true"><canvas></canvas><canvas class="gl"></canvas>""" + sc_csr_steel.LOGO + r"""</div>
       <div><h3>Citizen<br>Service Record</h3><div class="ab-v">Version __VERSION__</div>
         <div class="ab-l"><a href="https://archelium.com" target="_blank" rel="noopener">archelium.com</a><a href="https://github.com/archelium/csr" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/archelium/csr/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener">Known Issues</a><a href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></div>
-        <div class="ab-b"><button class="mbtn" id="bugBtn" type="button">Report a Bug</button><button class="mbtn" id="abTour" type="button">Take the Tour</button></div></div>
+        <div class="ab-b"><button class="mbtn" id="bugBtn" type="button">Report a Bug</button><button class="mbtn" id="supBtn" type="button">Save Support File</button><button class="mbtn" id="abTour" type="button">Take the Tour</button></div></div>
     </div>
     <div class="ab-t">
       <h4>Disclaimer</h4>
@@ -50,7 +50,8 @@ ABOUT_HTML = r"""<section class="set-p" id="set-about" role="tabpanel" aria-labe
          Typeface: Hanken Grotesk, &copy; 2021 The Hanken Grotesk Project Authors,
          <a href="https://openfontlicense.org" target="_blank" rel="noopener">SIL Open Font License 1.1</a>.</p>
       <h4>Bugs and Feedback</h4>
-      <p>Report a Bug opens your email app with a short template. Nothing is sent by itself.</p>
+      <p>Report a Bug opens your email app with a short template. Save Support File makes a file for your report: versions,
+         settings, CSR's log, Kestrel keys and page errors. You see the contents first. Nothing is sent by itself.</p>
       <h4>Warranty</h4>
       <p>Provided “as is”, without warranty of any kind. Some figures are read from log text and
          may be approximate.</p>
@@ -72,6 +73,7 @@ function abGo(fresh){ if(!abSeen()) return; const box=$('#abMark'), calm=matchMe
   requestAnimationFrame(function step(t){ if(!abSeen()||!ABM.gl){ ABM.on=false; return; } requestAnimationFrame(step); if(t-ABM.last<32) return; const dt=ABM.last?Math.min(.1,(t-ABM.last)/1000):.033; ABM.last=t; ABM.p=Math.min(1,ABM.p+dt/1.1); ABM.y+=dt*6.2832/14; abDraw(); }); }
 document.addEventListener('visibilitychange',()=>abGo());
 addEventListener('resize',()=>{ if(!ABM.on&&ABM.gl&&abSeen()) abDraw(); });
+$('#supBtn').onclick=()=>CSRSupport.open();
 $('#abTour').onclick=()=>{ setClose(); tourOpen(); };
 """
 

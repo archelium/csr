@@ -3,6 +3,7 @@ finish, fail), the page that waits for the first scan, and the setup page. Same 
 styles come from sc_csr_steel.py."""
 import sc_csr_first
 import sc_csr_steel
+import sc_csr_support
 
 THEME_JS = "<script>try{if(localStorage.getItem('sc_theme')==='light')document.documentElement.setAttribute('data-theme','light');}catch(e){}</script>"
 
@@ -32,7 +33,7 @@ TERMINAL_HTML = r"""
 #csrTerm .ct-n b{display:block;font-size:1.35rem;font-weight:var(--w-strong);font-variant-numeric:tabular-nums;line-height:1.2}#csrTerm .ct-n span{color:var(--lb);font-size:.86rem}
 #csrTerm .ct-f{height:7.2rem;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:.6rem .9rem;border-radius:.3rem;background:var(--wellbg);box-shadow:var(--well);font-size:.9rem;line-height:1.6;color:var(--lb)}
 #csrTerm .ct-f div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}#csrTerm .ct-f div:last-child{color:var(--tx)}#csrTerm .ct-f b{font-weight:var(--w-strong)}
-#csrTerm .ct-e{display:flex;visibility:hidden;align-items:center;gap:1rem;color:var(--bad)}#csrTerm .ct-e .s-btn{margin-left:auto}#csrTerm.failed .ct-e{visibility:visible}#csrTerm.failed .ct-p{color:var(--bad)}
+#csrTerm .ct-e{display:flex;visibility:hidden;align-items:center;gap:1rem;color:var(--bad)}#csrTerm .ct-e .s-btn{flex:none}#csrTerm .ct-e span{margin-right:auto}#csrTerm.failed .ct-e{visibility:visible}#csrTerm.failed .ct-p{color:var(--bad)}
 </style>
 <div id="csrTerm" role="dialog" aria-label="Progress"><div class="lp-p" id="ctShip" aria-hidden="true"></div>
   <div class="lp-m" id="ctMark" aria-hidden="true"><canvas></canvas><canvas class="gl"></canvas>""" + sc_csr_steel.LOGO + r"""</div>
@@ -43,7 +44,7 @@ TERMINAL_HTML = r"""
     <div class="ct-s" id="ctSteps"></div>
     <div class="ct-n"><div><b id="ctFiles">0</b><span>Logs</span></div><div><b id="ctSess">0</b><span>Sessions</span></div><div><b id="ctTime">0 s</b><span>Time</span></div></div>
     <div class="ct-f" id="ctFeed" aria-hidden="true"></div>
-    <div class="ct-e"><span id="ctErr" role="alert"></span><button class="s-btn" id="ctExit" type="button">Close</button></div>
+    <div class="ct-e"><span id="ctErr" role="alert"></span><button class="s-btn" id="ctSup" type="button">Save Support File</button><button class="s-btn" id="ctExit" type="button">Close</button></div>
   </div></div>
   <div class="lp-n" id="ctRec"></div>
   <div class="lp-f"><b>Archelium Studios</b><span>CSR __CSR_VERSION__</span><span class="o">Your logs stay on this PC</span><a href="https://github.com/archelium/csr/releases" target="_blank" rel="noopener">What's New</a><a href="https://github.com/archelium/csr/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener">Known Issues</a><a href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></div>
@@ -198,8 +199,8 @@ window.CSRTerm=(function(){
   function close(){stop();cancelAnimationFrame(raf);$('csrTerm').classList.remove('on','failed');done=true;}
   function fail(m){done=true;stop();cancelAnimationFrame(raf);$('ctPhase').textContent='Not Finished';$('ctErr').textContent=m||'The scan failed.';$('ctExit').textContent=boot?'Reload':'Close';$('csrTerm').classList.add('on','failed');$('ctExit').focus();}
   function exit(){if(boot)location.reload();else close();}
-  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('csrTerm').classList.contains('failed'))exit();});
-  $('ctExit').onclick=exit;
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('csrTerm').classList.contains('failed')&&!$('sup').classList.contains('on'))exit();});
+  $('ctExit').onclick=exit;$('ctSup').onclick=function(){CSRSupport.open();};
   return {start:start,finish:finish,fail:fail,close:close};
 })();
 </script>
@@ -207,7 +208,7 @@ window.CSRTerm=(function(){
 
 BOOT_HTML = (r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>CSR</title>""" + sc_csr_steel.ICON + THEME_JS + r"""
-<style>/*__SCROLL_CSS__*//*FONT*/*{box-sizing:border-box}""" + sc_csr_steel.STEEL_CSS + r"""/*LEAN*/html,body{margin:0;height:100%}</style></head><body>""" + sc_csr_steel.DEFS + MARK + TERMINAL_HTML + r"""
+<style>/*__SCROLL_CSS__*//*FONT*/*{box-sizing:border-box}""" + sc_csr_steel.STEEL_CSS + r"""/*LEAN*/html,body{margin:0;height:100%}</style></head><body>""" + sc_csr_steel.DEFS + MARK + TERMINAL_HTML + sc_csr_support.WINDOW_HTML + r"""
 <script>window.addEventListener('load',function(){
   // a start that reuses every log is often done before this page is
   fetch('/api/status',{cache:'no-store'}).then(function(r){return r.json();}).then(function(s){
@@ -250,4 +251,4 @@ $('#pick').onclick=()=>{ busy(true); say('The folder window is open. It can be b
 $('#usePath').onclick=()=>{ const path=$('#pathIn').value.trim(); if(!path){ $('#pathIn').focus(); return; } busy(true); say('Checking the folder'); post('/api/set-folder',{path}).then(j=>{ if(!j.ok) say(j.error||'No Star Citizen logs in that folder.',true); else { say(''); scan(); } }).catch(()=>say('CSR is not running. Start it again.',true)).finally(()=>busy(false)); };
 $('#pathIn').addEventListener('keydown',e=>{ if(e.key==='Enter') $('#usePath').click(); });
 })();
-</script>""" + MARK + TERMINAL_HTML + "\n</body></html>")
+</script>""" + MARK + TERMINAL_HTML + sc_csr_support.WINDOW_HTML + "\n</body></html>")

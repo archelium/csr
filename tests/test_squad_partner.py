@@ -32,6 +32,24 @@ class PartnerTests(unittest.TestCase):
         self.assertGreater(max(math.dist(seen[0], s) for s in seen) * 1000, 15)
         self.assertLess(max(math.dist(a, b) for a, b in zip(seen, seen[1:])) * 1000, 5.5)
 
+    def test_a_round_in_a_ship(self):
+        p, t = self.partner({"n": 1, "body": "Nyx I", "at": YOU, "shard": "x"})
+        p.about()
+        p.me.update(seat="seat", ship=sp.SHIP, role="pilot")
+        far, up, spots, ages = 0, 0, [], []
+        for _ in range(int(sp.FLY_S) + 4):
+            t[0] += 1
+            m = p.about()
+            at = (m["x"], m["y"], m["z"])
+            far, up = max(far, math.dist(at, YOU) * 1000), max(up, (math.hypot(*at) - math.hypot(*YOU)) * 1000)
+            spots.append(at)
+            ages.append(m["age"])
+        self.assertTrue(150 < far < 260 and 100 < up < 130, (far, up))
+        self.assertLess(math.dist(spots[-1], YOU) * 1000, sp.RADIUS_M + 2)
+        self.assertLess(len(set(spots)), len(spots) / 2)                # jumps like real readings
+        self.assertLess(max(ages), sp.READ_S + 1)
+        self.assertLess(max(math.dist(a, b) for a, b in zip(spots, spots[1:])) * 1000, 160)
+
     def test_without_your_place_only_its_status(self):
         p, t = self.partner(None)
         t[0] += 1
