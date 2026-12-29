@@ -176,6 +176,37 @@ def node(js, data=None):
     return json.loads(r.stdout)
 
 
+@unittest.skipUnless(NODE, "needs node")
+class HullKeepsItsLight(unittest.TestCase):
+    """A light on a ship adds its own light where it reaches. It never changes the light of the scene, that made the whole hull darker once."""
+
+    JS = """
+    const seen={},P=new Proxy({},{get:(t,k)=>typeof k==='string'?k:undefined}),g=new Proxy({},{get:(t,k)=>typeof k!=='string'?undefined:/^uniform/.test(k)?(n,...v)=>{seen[n]=JSON.stringify(v.map(x=>x&&x.length?[...x]:x))}:k===k.toUpperCase()?1:k==='getUniformLocation'?(p,n)=>n:()=>null});
+    const run=set=>{for(const k in seen)delete seen[k];const v=Object.create(Show3D.prototype),mats=['layer','illum','decal','glass'].map(t=>({t,name:t==='illum'?'engine_glow':'hull',diff:[1,1,1],spec:[1,1,1],em:[1,.2,0],gl:.5,op:1,at:0,do:1,so:1,sc:[[1,1,1],[1,1,1],[1,1,1]],B:t==='layer'?[{tint:[1,1,1],spec:[1,1,1],diff:[1,1,1],gl:1,gm:1,uv:1,til:1}]:[],W:[]}));
+      const O={J:{mats,draws:mats.map((m,i)=>[i,0,3,0,3,[1,1,0,0]]),lo:[0,0,0],sc:[1,1,1],joints:[],clips:[]},m:Show3D.M4.id(),W:[],two:new Set(),pose:{},pal:null,var:null,key:'x',eng:[{p:[0,0,9],d:[0,0,1],r:1,j:-1,c:[1,.4,0]}]};
+      Object.assign(v,{g,obj:[O],tx:new Map(),sc:{n:0,key:[0,1,0],kc:[4,4,4],rim:[0,0,1],rc:[2,2,2]},dg:30,Ln:[0,1,0],lvp:Show3D.M4.id(),push:0,lit:{},t0:0,lamps:[...'hnlebc'].map(k=>[k,-1,[0,0,0],[0,0,-1],.9,[1,1,1],1,9,0]),prog:()=>({p:{},u:P})},set);
+      v.act=v.now().A;v.draw(Show3D.M4.id(),[0,0,-50],false,false);return{...seen}};"""
+
+    def test_nothing_of_the_scene_depends_on_a_light(self):
+        """Every number the hull is drawn with is the same with lights off, with each light, with all of them and while guns fire. Only the lamps' own numbers differ."""
+        got = node(self.JS + """
+        const off=run({}),own=new Set(['la[0]','lb[0]','ld[0]','ln','gk','en','ea','ed']),out={};
+        for(const [n,set] of [...'hnlebcg'].map(k=>[k,{lit:{[k]:1}}]).concat([['all',{lit:{h:1,n:1,l:1,e:1,b:1,c:1,g:1}}],['fire',{trig:true,hot:1e12,air0:1e12}]])){const on=run(set);out[n]=Object.keys(on).filter(k=>on[k]!==off[k]&&!own.has(k))}
+        return {out,has:['Lc','Lc2','amb','mf','L','L2'].filter(k=>k in off),lamps:run({lit:{h:1}}).ln,none:off.ln}""")
+        self.assertEqual(got["has"], ["Lc", "Lc2", "amb", "mf", "L", "L2"])
+        self.assertEqual((got["none"], got["lamps"]), ("[0]", "[1]"))
+        self.assertEqual({k: v for k, v in got["out"].items() if v}, {})
+
+    def test_light_in_the_picture_only_adds(self):
+        src = sc_csr_show_gl.SHOW_GL
+        self.assertNotRegex(src, r"this\.dim|dusk\(")
+        halos = src[src.index("\nhalos("):src.index("/* what the guns need")]
+        self.assertEqual(halos.count("g.blendFuncSeparate("), 1)
+        self.assertIn("g.blendFuncSeparate(g.ONE,g.ONE_MINUS_SRC_COLOR,g.ONE,g.ONE_MINUS_SRC_ALPHA)", halos)
+        fin = src[src.index("this.prog('fin'"):]
+        self.assertRegex(fin[:200], r"uniform sampler2D t;uniform float n;vec3 tone\(vec3 c\)")      # one point of the picture, no brightness of the whole
+
+
 def piece(V, X, head):
     """V: [(p3, j, n2, u2, c4, u2)], X: one list of indexes for each draw, packed the way the bake scripts do it."""
     def zig(d, bits):
