@@ -69,7 +69,7 @@ def public(tls, host, port):
         got = ask(tls, host, port, "POST", "/v1/squad", "x" * 6000, head)[0]
     except OSError:
         got = 413       # closed while we were still sending
-    say(got in (403, 413), "a large request is refused")
+    say(got in (403, 413, 502), "a large request is refused")       # Caddy 2.6 cuts it off and says 502
 
 
 def direct(ip):
