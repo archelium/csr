@@ -4,6 +4,7 @@ the logs are read, lets you pick your main account and offers the tour. After th
 The mark turns while the logs are read and its layers close up with them. It is drawn with WebGL2 at half the screen's frames, small
 and only while the page is in front: the scan has the PC. Without WebGL2, or when it fails, the drawn mark stands there."""
 import sc_csr_steel
+import sc_csr_support
 import sc_font
 
 LABEL = {"TP": "Tech Preview", "HOTFIX": "Hotfix"}
@@ -122,7 +123,7 @@ function folder(msg){show('folder',H+`<div class="st" role="status"><b>Star Citi
  $('#paste').onclick=()=>{if($('#path')){$('#path').focus();return}$('#pa').innerHTML='<div class="pa"><input id="path" type="text" spellcheck="false" aria-label="Path of the StarCitizen folder" placeholder="C:\\Program Files\\Roberts Space Industries\\StarCitizen"><button type="button" id="use">Use</button></div>';const go=()=>{const path=$('#path').value.trim();if(!path)return $('#path').focus();busy(true);note('Checking the folder');post('/api/set-folder',{path}).then(j=>j.ok?scan():bad(j.error||'No Star Citizen logs in that folder.')).catch(gone).finally(()=>busy(false))};$('#use').onclick=go;$('#path').onkeydown=e=>{if(e.key==='Enter')go()};$('#path').focus()}}
 const busy=on=>document.querySelectorAll('#v button').forEach(b=>b.disabled=on),note=t=>{const e=$('.st');e.innerHTML='<b>'+(t?esc(t):'Star Citizen Folder Not Found')+'</b>'},bad=t=>{const e=$('.st');if(e)e.innerHTML='<b>Star Citizen Folder Not Found</b><span class="bad">'+esc(t)+'</span>'},gone=()=>failed('CSR is not running. Start it again.',true);
 function scan(){D={progress:{}};M.want=0;WAIT=Date.now()+4000;reading();post('/api/refresh').catch(()=>{});poll()}
-function failed(t,off){show('fail',H+`<div class="st" role="alert"><b>${off?'No Connection':'Logs Not Read'}</b><span class="bad">${esc(t)}</span></div><div class="bt"><button class="p" type="button" id="again" data-f>Try Again</button>${off?'':'<button class="s" type="button" id="other">Pick Another Folder</button>'}</div>`);$('#again').onclick=()=>off?location.reload():scan();if($('#other'))$('#other').onclick=()=>folder()}
+function failed(t,off){show('fail',H+`<div class="st" role="alert"><b>${off?'No Connection':'Logs Not Read'}</b><span class="bad">${esc(t)}</span></div><div class="bt"><button class="p" type="button" id="again" data-f>Try Again</button>${off?'':'<button class="s" type="button" id="other">Pick Another Folder</button><button class="s" type="button" id="supb">Save Support File</button>'}</div>`);if($('#supb'))$('#supb').onclick=()=>CSRSupport.open();$('#again').onclick=()=>off?location.reload():scan();if($('#other'))$('#other').onclick=()=>folder()}
 /* everything is read. The words change when the mark is whole and faces you, at once when it stands */
 function say(){const w=D.who||{},A=w.accounts||[];A.length>1&&!D.main?who(w):ready()}
 function who(w){const A=w.accounts;let at=0;show('who',`<h1>Main Account</h1><div class="st"><span>${A.length} Accounts on ${esc(D.label||w.channel)}</span></div><ul class="ac ${A.length>6?'mo':''}" role="listbox" aria-label="Main Account" tabindex="0" data-f>${A.map(([a,k],i)=>`<li role="option" id="a${i}" data-i="${i}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.200l2.700 5.600 6.100.800-4.500 4.200 1.100 6.100L12 17l-5.400 2.900 1.100-6.100L3.200 9.600l6.100-.8z"/></svg><b>${esc(a)}</b><span>${n(k)} ${k===1?'Session':'Sessions'}</span></li>`).join('')}</ul><div class="bt"><button class="p" type="button" id="cont">Continue</button></div>`);
@@ -143,7 +144,7 @@ HTML = (r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta nam
 <style>/*__SCROLL_CSS__*/*{box-sizing:border-box}/*FONT*/""" + sc_csr_steel.STEEL_CSS + "/*LEAN*/" + CSS + r"""</style></head><body>""" + sc_csr_steel.DEFS + r"""
 <div class="sky"></div><div id="lg" aria-hidden="true"><canvas id="gl"></canvas><canvas id="bl"></canvas>""" + sc_csr_steel.LOGO + r"""</div>
 <div class="tx" role="main"><div id="v"></div></div>
-<script>""" + MARK_JS + PAGE_JS + r"""</script></body></html>""")
+""" + sc_csr_support.WINDOW_HTML + r"""<script>""" + MARK_JS + PAGE_JS + r"""</script></body></html>""")
 
 
 def page(scroll_css, lean_css, icon):

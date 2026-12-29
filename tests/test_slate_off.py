@@ -42,8 +42,16 @@ class ModelTests(unittest.TestCase):
                                 ["JOINING", "gggw-"], ["ON SERVER", "ggggg"], ["CONNECTION LOST", "gga--"]])
         self.assertEqual(self.js("[offTitle({st:'lost',failed:true,cause:'Timed Out'}),offTitle({st:'nodata',reason:'pass'})[2]]"),
                          [["JOIN FAILED", "a", ["CAUSE", "TIMED OUT"]], ["CAUSE", "TELEMETRY OFF"]])
+        self.assertEqual(self.js("['reserved','used','free',null].map(why=>offTitle({st:'nodata',reason:'port',why})[2][1])"),
+                         ["PORT RESERVED", "PORT IN USE", "TELEMETRY OFF", "TELEMETRY OFF"])
         self.assertEqual(self.js("[offSeq({st:'join',shard:null})[2],offSeq({st:'join',shard:'%s'},true).slice(2)]" % A),
                          [["JOINING", "w"], [["EUW1B 140", "g"], ["LOADED", "g"], ["SPAWNING", "w"]]])
+
+    def test_the_bell_stays_on_the_upright_edge(self):
+        # 2026-12-29: off a server the empty place of the AIR band pushed the bell out of the top bar
+        import sc_slate_steel
+        self.assertIn("#app.tall.offs #airMk{width:0}", sc_slate_steel.STEEL_CSS)
+        self.assertIn("app.classList.toggle('offs',on)", O.OFF_JS)
 
     def ring(self, o, s="0"):
         return self.js("offRing(%s,%s)" % (o, s))

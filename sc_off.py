@@ -164,7 +164,7 @@ class Keeper:
             last = dict(last, name=(names or {}).get(last.get("shard")), t1=last["t1"] or last.get("seen") or written,
                         cause=self.cause(last.get("code")))
         return {"st": st, "age": round(max(0, now - (at or self.since)), 1), "cause": self.cause(end.get("code")) if st == "lost" else None,
-                "failed": bool(st == "lost" and end.get("join")), "reason": (tlm or {}).get("reason") or None,
+                "failed": bool(st == "lost" and end.get("join")), "reason": (tlm or {}).get("reason") or None, "why": (tlm or {}).get("why") or None,
                 "shard": shard, "name": (names or {}).get(shard), "last": last, "load": typical((self.older + [s for _, s in self.d["loads"]])[-MAX_LOADS:])}
 
     @staticmethod

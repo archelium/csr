@@ -85,6 +85,19 @@ each, with the servers you were on and how they ran, also after a recording is d
 **Space limit** and **Keep recordings** settings delete old ones. **Delete all
 recordings** removes them.
 
+## Support file
+**Settings > About > Save Support File** makes a zip on your PC for a bug report. CSR sends it nowhere, you send it yourself.
+You see every part before saving and can leave parts out.
+
+- **In it:** CSR, Windows and game version, screen size, graphics card, browser, free disk space, CSR's settings, the state of the
+  telemetry, `csr.log` of the last two runs, the last 50 Kestrel keys with the game's answer, the last 50 errors of CSR's pages, and
+  what you type under **What Happened?**.
+- **Taken out:** your accounts, other players in CSR's log, your Windows user and PC name, IP addresses, private links, squad codes, keys and the
+  game's passphrase.
+- **Never in it:** your wallet, your position, your archive, recordings and `Game.log`.
+
+Kestrel keys and page errors for this file are kept in memory only, until CSR closes. A tablet tells CSR about errors of its page.
+
 ## Squad
 Off until you start or join a squad. Before that nothing is sent and no server is contacted. In a squad, CSR sends data to the other members
 once a second, through an uplink, the relay server of your group. CSR has none of its own. The uplink comes from **Settings > Kestrel** or out of an
@@ -92,7 +105,7 @@ invite, and CSR asks you before it uses or replaces one from an invite. You choo
 
 - **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
-  throwables, and whether you are on foot, in EVA or seated, with ship and role.
+  throwables, and whether you are on foot, in EVA or seated, with ship, its direction and role.
 
 Markers and orders you put on the map, and your answers to them, go to the squad with either choice. Nothing else is sent.
 

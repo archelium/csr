@@ -56,7 +56,7 @@ function offSpan(s) {
 const offHours = s => s == null ? '—' : s >= 3600 ? Math.floor(s / 3600) + ' h ' + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ' min' : Math.floor(s / 60) + ' min';
 /* what it says at the top: [title, class, [label, value]] */
 function offTitle(o) {
-  const why = {port: 'Telemetry Off', pass: 'Telemetry Off', schema: 'Unknown Build', other: 'Second CSR'}[o.reason];
+  const why = {port: {reserved: 'Port Reserved', used: 'Port In Use'}[o.why] || 'Telemetry Off', pass: 'Telemetry Off', schema: 'Unknown Build', other: 'Second CSR'}[o.reason];
   return {closed: ['GAME CLOSED', ''], csr: ['NO CSR LINK', 'a'], nodata: ['NO TELEMETRY', 'a', why && ['CAUSE', why.toUpperCase()]], menu: ['MAIN MENU', ''], join: ['JOINING', ''], in: ['ON SERVER', ''],
           lost: [o.failed ? 'JOIN FAILED' : 'CONNECTION LOST', 'a', o.cause && ['CAUSE', o.cause.toUpperCase()]]}[o.st];
 }
