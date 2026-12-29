@@ -124,9 +124,6 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - CSR keeps running with no dashboard open. It used to quit after 15 minutes.
 - `CSR.exe` carries its name, version and publisher in Windows file details.
 
-### New in Kestrel
-- **Squad in Ships:** Members in a ship as a ship with their number on all maps, with ship and role in the list.
-
 ### Improved
 - **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
 - **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
@@ -150,11 +147,15 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Read Ranks From mobiGlas:** Reads your rank and progress with every faction off the game's Rep page. You check the list before it's saved.
 - **Support File:** Versions, settings, CSR's log, Kestrel keys and page errors in one file for a bug report, under Settings > About.
 - **Port 2942:** CSR and Kestrel show when Windows has reserved the game's port for live data, with the command to free it.
 - **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
 - **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
 - **Weapons and Armor:** Looks with another model in a list of their own.
+
+### New in Kestrel
+- **Squad in Ships:** Members in a ship as a ship with their number on all maps, with ship and role in the list.
 
 ### Improved
 - **Armor Looks:** One entry per piece in the Catalog and Loadouts, such as Warden Backpack, with all its looks. Search shows the look by name, for example First Legion.

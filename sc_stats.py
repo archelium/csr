@@ -66,6 +66,7 @@ import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
+import sc_csr_ranks
 import sc_csr_space
 import sc_csr_hold
 import sc_csr_bp
@@ -799,6 +800,61 @@ def save_own_rep(body, sessions=None):
         cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, key, *got, counted=counted)})
     if not cfg:
         return {"ok": False, "error": "Not saved."}
+    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
+    _PLAN_NOW[f"{channel}|{account}"] = plan
+    return {"ok": True, "plan": plan}
+
+
+_RANKS = None               # sc_delphi.Reader once "Read Ranks From mobiGlas" was pressed
+
+
+def ranks_state():
+    return _RANKS.answer() if _RANKS else {"on": False, "state": "off", "last": None, "rows": []}
+
+
+def ranks_do(body):
+    """The page's rank reader. {"do": "start"}, {"do": "stop"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...]},
+    which goes where typed rep goes, all in one write."""
+    global _RANKS
+    body = body if isinstance(body, dict) else {}
+    do = body.get("do")
+    if do == "start":
+        if not MIS.ok:
+            return {"ok": False, "error": "No rank lists."}
+        import sc_delphi
+        _RANKS = _RANKS or sc_delphi.Reader({})
+        _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
+        _RANKS.start(bool(body.get("keep")))
+        return dict(ranks_state(), ok=True)
+    if do == "stop":
+        if _RANKS:
+            _RANKS.stop()
+        return dict(ranks_state(), ok=True)
+    if do != "save" or not isinstance(body.get("ranks"), list) or not 0 < len(body["ranks"]) <= 200:
+        return {"ok": False, "error": "Bad request."}
+    who = _owned_account(body)
+    if who is None:
+        return {"ok": False, "error": "No account."}
+    channel, account, key, sessions = who
+    got = []
+    for r in body["ranks"]:
+        ok, v = sc_plan.validate_own_rep({"faction": r[0], "rep": r[1]} if isinstance(r, list) and len(r) == 2 else None, MIS.factions if MIS.ok else {})
+        if not ok or v[1] is None:
+            return {"ok": False, "error": v if not ok else "Bad request."}
+        got.append(v)
+    counted = known_rep(sessions)
+    with _CONFIG_LOCK:
+        cfg = _config_for_update()
+        if cfg is None:
+            return {"ok": False, "error": "The settings file can't be read."}
+        mine = dict(cfg)
+        for fac, rep in got:
+            mine[sc_plan.REP_KEY] = sc_plan.with_own_rep(mine, key, fac, rep, counted=counted.get(fac, 0), read=True)
+        cfg = update_config(**{sc_plan.REP_KEY: mine[sc_plan.REP_KEY]})
+    if not cfg:
+        return {"ok": False, "error": "Not saved."}
+    if _RANKS:
+        _RANKS.stop()
     plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
     _PLAN_NOW[f"{channel}|{account}"] = plan
     return {"ok": True, "plan": plan}
@@ -8567,8 +8623,8 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON + sc_csr_support.errors("csr"))
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -11393,6 +11449,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/first":
                 state["seen"] = time.time()
                 self._send(200, json.dumps(first_status()))
+            elif p == "/api/ranks":
+                self._send(200, json.dumps(ranks_state()))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
@@ -11575,6 +11633,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     on = False
                 ok = set_autostart(on)
                 self._send(200, json.dumps({"ok": ok, "autostart": autostart_state()}))
+            elif p == "/api/ranks":                # ranks read off mobiGlas
+                try:
+                    res = ranks_do(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/rep":                  # the player's own rep with a faction
                 try:
                     res = save_own_rep(json.loads(self._body() or "{}"))

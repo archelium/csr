@@ -35,6 +35,8 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 KINDS = ("Contract", "CareerContract", "ContractLegacy")
 SYSTEMS = ("Stanton", "Pyro", "Nyx")
+#: faction track and its scope: mobiGlas shows them, sc_delphi reads them, no contract counts for them
+SHOWN = (("Civilian Defense Force", "Emergency"), ("Foxwell Enforcement (Security)", "Security"))
 REF = re.compile(r'__ref="([0-9a-f-]{36})"')
 
 
@@ -283,6 +285,12 @@ def missions(g, urls, keep=()):
         steps, top = g.ladder(scope)
         steps = [[n, v] for _, n, v in steps if n]
         if steps:
+            facs[who] = {"c": top, "l": steps}
+    for who, scope in SHOWN:                    # tracks mobiGlas shows that no contract counts for
+        r = next((r for r in g.scopes.values() if r.get("scopeName") == scope), None)
+        steps, top = g.ladder(r.get("__ref")) if r is not None else ([], 0)
+        steps = [[n, v] for _, n, v in steps if n]
+        if steps and who not in facs:
             facs[who] = {"c": top, "l": steps}
     rows.sort(key=lambda r: (r[1].lower(), r[0].lower()))
     return rows, dict(sorted(facs.items())), unlock, index, left_out
