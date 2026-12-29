@@ -2,6 +2,7 @@
 import os
 import sys
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -268,6 +269,33 @@ class Real(unittest.TestCase):
             if x["k"] == "gun" and not x.get("own") and REAL.dps(x):
                 by.setdefault(x["s"], []).append(REAL.dps(x))
         self.assertEqual([s for s, v in by.items() if len(v) > 2 and max(v) > 2.5 * sorted(v)[len(v) // 2]], [])
+
+    def test_one_row_for_a_name_and_its_looks(self):
+        """No two rows of a slot with the same numbers where one name begins with the other."""
+        rows = [r for r in sc_specs.catalog(REAL) if REAL.d["specs"][r[5]]["k"] in ("armor", "weapon", "magazine")]
+        by, bad = {}, []
+        for r in rows:
+            by.setdefault(r[5], []).append(sc_specs.plain(r[1]))
+        for names in by.values():
+            bad += [(a, b) for i, a in enumerate(names) for j, b in enumerate(names) if i != j and (b + " ").startswith(a + " ")]
+        self.assertEqual(bad, [])
+        warden = [r for r in rows if r[1].startswith("Warden Backpack")]
+        self.assertEqual([(r[0], r[1]) for r in warden], [("vgl_backpack_heavy_01_01_01", "Warden Backpack")])
+        self.assertIn(["vgl_combat_heavy_backpack_01_03_01", "Warden Backpack Keystone"], warden[0][6])
+
+    def test_no_piece_of_armor_is_lost_or_there_twice(self):
+        got = [c for r in sc_specs.catalog(REAL) for c in [r[0]] + [s[0] for s in r[6]] if REAL.of(c)["k"] == "armor"]
+        self.assertEqual(len(got), len(set(got)))
+        self.assertEqual(set(got), {c for c, r in REAL.d["of"].items() if len(r) > 1 and REAL.of(c)["k"] == "armor" and not sc_specs.HIDDEN.search(c)})
+
+    def test_other_numbers_stay_apart(self):
+        x = {"k": "armor", "slot": "core"}
+        rows = lambda *q: sc_specs.catalog(mock.Mock(d={"specs": [x, dict(x, hp=1), {"k": "cooler"}], "of": {c: [n, name] for c, n, name in q}}))
+        names = lambda R: sorted((r[1], [s[1] for s in r[6]]) for r in R)
+        self.assertEqual(names(rows(("b_core_02_01", 0, "Core X"), ("a_01_01", 0, "Core X Red"))), [("Core X", ["Core X Red"])])
+        self.assertEqual(len(rows(("b_core_02_01", 0, "Core X"), ("a_01_01", 1, "Core X Red"))), 2)
+        self.assertEqual(len(rows(("b_core_02_01", 0, "Core X"), ("a_01_01", 0, "Core Xtra"))), 2)      # whole words only
+        self.assertEqual(len(rows(("cool_a", 2, "Snow"), ("cool_b", 2, "Snow Pack"))), 2)               # two parts of a ship
 
     def test_every_loadout_part_is_known(self):
         bad = [(c, p[1]) for c, s in REAL.d["ships"].items() for p in s["load"] if p[1] and not REAL.of(p[1])]

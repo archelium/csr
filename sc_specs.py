@@ -115,7 +115,30 @@ def catalog(specs):
         elif kind == "armor" or row[1] not in [g[1]] + [s[1] for s in g[6]]:      # event and reward copies of a weapon carry the same name
             g[6].append([cls, row[1]])
         groups[key] = groups[same] = g
-    return list({id(g): g for g in groups.values()}.values())
+    return _joined(list({id(g): g for g in groups.values()}.values()), d["specs"])
+
+
+def plain(name):
+    """A name as the player reads it, without the line breaks some have in the game's text."""
+    return " ".join(str(name).replace("\\n", " ").split())
+
+
+def _joined(rows, specs):
+    """Rows of armor or weapons with the same numbers become one when a name begins with the whole name of another: "Warden Backpack"
+    and "Warden Backpack Keystone", whose classes have nothing in common. The plain name stands for the row."""
+    by, gone = {}, set()
+    for r in sorted(rows, key=lambda r: (len(plain(r[1])), len(r[0]), r[0])):
+        kind = specs[r[5]]["k"]
+        if kind not in ("armor", "weapon", "magazine"):
+            continue
+        top = next((t for t in by.setdefault(r[5], []) if (plain(r[1]) + " ").startswith(plain(t[1]) + " ")), None)
+        if top is None:
+            by[r[5]].append(r)
+            continue
+        have = {n for _, n in [top[:2]] + top[6]}
+        top[6] += [[c, n] for c, n in [r[:2]] + r[6] if kind == "armor" or n not in have]
+        gone.add(id(r))
+    return [r for r in rows if id(r) not in gone]
 
 
 def default_path(folder):
