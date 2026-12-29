@@ -33,6 +33,21 @@ globalThis.K7SHIP={own:()=>null,you(){},plan(){}};
 
 
 @unittest.skipUnless(NODE, "node not installed")
+class MissingPicture(unittest.TestCase):
+    """The browser stretched its broken-picture sign over the plan"""
+    def test_hidden_and_asked_for_again_a_few_times(self):
+        src = sc_slate_plan.PLAN_JS
+        fn = src[src.index("const miss=e=>"):src.index("function paintSite(")]
+        r = subprocess.run([NODE, "-"], input=fn + """const L=[],W=[];globalThis.setTimeout=(f,n)=>{W.push(n);f()};
+const e={style:{},dataset:{},isConnected:true,h:'/api/pic?c=a&s=1',getAttribute(){return this.h},setAttribute(k,v){this.h=v;L.push(v)}};
+for(let i=0;i<9;i++)miss(e);process.stdout.write(JSON.stringify([e.style.visibility,L.length,L[0],L[5],W]))""",
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertEqual(json.loads(r.stdout), ["hidden", 6, "/api/pic?c=a&s=1&r=1", "/api/pic?c=a&s=1&r=6", [4000, 8000, 16000, 32000, 64000, 128000]])
+        self.assertIn('onerror="K7PLAN.miss(this)"', src)
+
+
+@unittest.skipUnless(NODE, "node not installed")
 class SiteInFlight(unittest.TestCase):
     """2026-12-29: flying over places on Nyx I the map was on SITE most of the time"""
     def js(self, body):
