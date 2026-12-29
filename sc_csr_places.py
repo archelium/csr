@@ -320,7 +320,7 @@ const inTime=s=>{ const m=Math.max(1,Math.round(s/60)); return m<60?`${m} min`:`
 // is this place alone the route on Kestrel? A route from the Mission Plan has no ids
 const plSent=(plan,i)=>{ const L=plan.sent&&plan.sent.ids; return !!L&&L.length===1&&L[0]===pKey(i); };
 // what a suit and a loadout are picked by: [label, text], nothing for a place in orbit
-const plAir=i=>{ const b=pBody(i), a=b&&(PLC.air||{})[b[0]]; return a&&Math.hypot(...pXyz(i))/1000-b[3]<10?[['Gravity',`${a[0]} g`],['Air',`${a[1]} atm${a[2]==null?'':a[2]?`, ${a[2]}% Oxygen`:', No Oxygen'}`]]:[]; };
+const plAir=i=>{ const b=pBody(i), a=b&&(PLC.air||{})[b[0]]; return a&&Math.hypot(...pXyz(i))/1000-b[3]<10?[['Gravity and Air',`${a[0]} g, ${a[1]} atm${a[2]==null?'':a[2]?`, ${a[2]}% Oxygen`:', No Oxygen'}`]]:[]; };
 function placesDetail(){
   const i=PL.i, p=plcP(i), b=pBody(i), x=pXyz(i), ll=b&&llOf(x), n=v=>v||'<span class="s-m">\u2013</span>', un='<span class="s-m">Unknown</span>', s=seenOf(i), sun=sunAt(i), same=PL.from===i, plan=PLN||{}, stops=(plan.stops||[]).filter(q=>q.i===i), mis=stops.reduce((a,q)=>a+q.mis,0), own=stops.find(q=>q.own), sent=plSent(plan,i), up=b&&Math.round(Math.hypot(...x)-b[3]*1000);
   const F=[['Body',b?`${esc(b[0])}, ${PLC.s[b[1]][1]}`:`In Space, ${PLC.s[pSys(i)][1]}`],['Region',n(esc(PLC.g[p[7]]))],[b?'Area':'Near',n(esc(pArea(i)))],...(b?[['Biome',PLC.m[i]?`${esc(PLC.e[PLC.m[i][0]])}${PLC.m[i][1]?'<span class="s-m">, Near Border</span>':''}`:un]]:[]),...(wxKind(i)?[['Possible Weather',wxKind(i)]]:[]),...plAir(i),['Position',b?`${deg(ll[0],'N','S')}, ${deg(ll[1],'E','W')}`:n()],
