@@ -48,6 +48,7 @@ class Model(unittest.TestCase):
         self.assertEqual(run("[sunLine({day:true,s:900},'',0),sunLine({day:false,s:900},'THERE',-300),sunLine({day:false,s:4000},'BELOW',400),sunLine({day:true,s:20},'',0)]"),
                          [{"day": True, "word": "DAY", "next": "Night in 15 min"}, {"day": False, "word": "NIGHT THERE", "next": "Day in 20 min"},
                           {"day": False, "word": "NIGHT BELOW", "next": "Day in 1 h"}, {"day": True, "word": "DAY", "next": "Night now"}])
+        self.assertEqual(run("[4000,900].map(s=>sunLine({day:false,s},'BELOW',0,true).next)"), ["Day in 1:07 h", "Day in 15 min"])      # a narrow panel
         self.assertEqual(run("[sunLine(null,'',0),sunLine({pole:true,day:null},'',0)]"), [None, None])
 
 
