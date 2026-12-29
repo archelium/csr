@@ -151,10 +151,13 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Improved
 - **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
+- **Position From /showlocation:** Stays on Kestrel's maps with its age until the next one.
 
 ### Fixed
-- **Ship Names:** Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer and Khartu-al had the name of another ship or none.
-- **Catalog:** Mining lasers and tractor beams under Stock Parts. Unfinished parts and parts of capital ships that can't be bought removed.
+- **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer and Khartu-al.
+- **Catalog:** Added mining lasers and tractor beams to Stock Parts. Removed unfinished parts and parts of capital ships that can't be bought.
+- **Position:** Fixed the display info not being read on 1080p screens and in windows.
+- **Last Death:** Fixed the missing direction arrow on the button on phones.
 
 ## [2.0.0-beta.45] — 2026-12-30
 

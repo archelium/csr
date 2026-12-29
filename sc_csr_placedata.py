@@ -206,7 +206,7 @@ def seen(core, sessions, cat=None):
 def here(reader, server, cat, now=None):
     """Your position as a place, read off the screen or from /showlocation, None without a fresh one."""
     p, now = getattr(reader, "ground", None), time.time() if now is None else now
-    if not p or p["body"] not in cat.bodies or now - p["t"] >= HERE_S or server and p.get("id") != server.get("shard"):
+    if not p or p["body"] not in cat.bodies or now - p["t"] >= HERE_S and p["t"] != getattr(reader, "kept", None) or server and p.get("id") != server.get("shard"):
         return None
     return {"name": "Your Position", "group": "you", "type": "", "xyz": [p[k] * 1000 for k in "xyz"], "area": "", "region": "",
             "body": p["body"], "sys": cat.bodies[p["body"]]["sys"]}

@@ -199,9 +199,9 @@ class Hold:
     def drop(self):
         self.at, self.out, self.flown = None, 0, 0
 
-    def step(self, now, shard, foot, speed, exact=None, rough=None, dead=None):
+    def step(self, now, shard, foot, speed, exact=None, rough=None, dead=None, keep=False):
         """foot: on foot, speed: m/s in a seat, None when it isn't sent. exact, rough: {"x", "y", "z" in km, "body", "t", "err"} of this
-        server or None. dead: when you last died. Returns ({"i", "n"} or None, close())."""
+        server or None. dead: when you last died. keep: exact was typed and still holds (sc_where.Kept), it has no time limit. Returns ({"i", "n"} or None, close())."""
         if shard != self.key:
             self.drop()
             self.key, self.seen, self.spot = shard, None, None
@@ -209,7 +209,7 @@ class Hold:
         if not foot and speed:
             self.flown += speed * dt
         for r, room in ((exact, 0), (rough, rough and min(self.ROUGH, 1500 * (rough.get("err") or 1)))):
-            if not r or self.seen is not None and r["t"] <= self.seen or now - r["t"] > self.SEAT_S:
+            if not r or self.seen is not None and r["t"] <= self.seen or now - r["t"] > self.SEAT_S and not (keep and r is exact):
                 continue
             self.seen, at = r["t"], (r["x"], r["y"], r["z"])
             self.spot, self.flown = (r["body"], at, room), 0
@@ -223,9 +223,9 @@ class Hold:
                     self.drop()
         if self.at and self.seen is not None:
             quiet = now - self.seen
-            if quiet > (self.FOOT_S if foot else self.SEAT_S) or not foot and self.flown > 2500 or dead and self.seen < dead < now - 20:
+            if quiet > (self.FOOT_S if foot else self.SEAT_S) and not keep or not foot and self.flown > 2500 or dead and self.seen < dead < now - 20:
                 self.drop()
-        return self.at, close(self.spot[0], *self.spot[1], self.spot[2]) if self.spot and now - self.seen < self.FOOT_S and self.flown < 20000 else []
+        return self.at, close(self.spot[0], *self.spot[1], self.spot[2]) if self.spot and (keep or now - self.seen < self.FOOT_S) and self.flown < 20000 else []
 
 
 #: numbers of the places with a plan of their insides start here

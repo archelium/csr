@@ -340,7 +340,7 @@ function placeOrg(B,pn,u){const L=surfList(SURF_SUN[pn].sys,u).filter(p=>p.ok&&p
 const SPK={d:'Death',s:'Saved Spot',h:'Your Ship'},spotKey=q=>q[1]==='mk'?'@'+q[5].id:q[0],routeKey=()=>S.route?S.route.id?'@'+S.route.id:S.route.n0:null;
 function spotsLay(){if(PL.sp===SPOTS.list)return;PL.sp=SPOTS.list;S.mk=PL.org?spotsOn(PL.body,PL.org).map(m=>[spotName(m.q),'mk',m.km*Math.sin(m.b*R2),m.km*Math.cos(m.b*R2),SPK[m.q.k],m.q]):[];if(S.sel&&S.sel.q&&S.sel.q[1]==='mk'&&!spotOf(S.sel.n))S.sel=null;if(S.route&&S.route.id&&!spotOf(routeKey()))S.route=null;PL.at=0;if(SC)SC.wake(3)}
 function place(now){const pn=surfBody(HERE.sys),B=SURF_SUN[pn],Y=MODEL.live&&S.view==='ground'&&pn?surfYou(HERE.sys):null;
- if(!Y||!Y.u||Y.age>1800){S.nopos=true;S.me=null;PL.u=null;PL.age=null;if(S.route&&!S.route.ship){if(S.route.id)S.goal=S.route.id;S.route=null}return}
+ if(!Y||!Y.u||Y.age>1800&&!Y.keep){S.nopos=true;S.me=null;PL.u=null;PL.age=null;if(S.route&&!S.route.ship){if(S.route.id)S.goal=S.route.id;S.route=null}return}
  const nm=surfMarks(pn);if(PL.body!==pn||!PL.org||PL.nm!==nm||surfTo(B,PL.org,Y.u).km>120){PL.nm=nm;placeOrg(B,pn,Y.u)}
  const d=surfTo(B,PL.org,Y.u),g=[d.km*Math.sin(d.b*R2),d.km*Math.cos(d.b*R2)],was=S.nopos;S.nopos=false;PL.u=Y.u;PL.age=Y.age;PL.Y=Y;PL.B=B;S.me={body:pn,u:Y.u};S.org=PL.org;S.orgN=pn;S.body=S.body||pn;
  if(was||Math.hypot(g[0]-A.U[0],g[1]-A.U[1])>25||!SC)A.U=g;else A.goal=g;
