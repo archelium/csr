@@ -143,7 +143,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Blueprints:** 3D view of the selected blueprint.
 - **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
+
+### Fixed
+- **Blueprints:** Fixed a blurry picture of the selected blueprint.
 
 ## [2.0.0-beta.41] — 2026-12-29
 
