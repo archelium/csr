@@ -68,6 +68,7 @@ import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
 import sc_csr_ranks
+import sc_csr_shops
 import sc_csr_space
 import sc_csr_hold
 import sc_csr_bp
@@ -8699,8 +8700,8 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON + sc_csr_support.errors("csr"))
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_shops.SHOPS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -11558,6 +11559,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/3d":
                 self._send(*sc_show.answer(self.path, sc_is_running, show_on))
+            elif p == "/api/shops":
+                self._send(*sc_csr_shops.answer(self.headers.get("If-None-Match")))
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match"), "ptu" if "v=ptu" in self.path else ""))
             elif p == "/api/site":

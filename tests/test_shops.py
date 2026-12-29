@@ -1,0 +1,111 @@
+"""Where to get an item: tools/build_shops.py, /api/shops and the card on the page of an item."""
+import datetime
+import gzip
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests"), os.path.join(ROOT, "tools")]
+import build_shops as B  # noqa: E402
+import sc_csr_shops as S  # noqa: E402
+import test_csr_loadouts as L  # noqa: E402
+
+DAY = datetime.date(2030, 1, 20)
+SPECS = {"specs": [{"k": "gun"}], "of": {"gun_a": [0, "Gun A"], "gun_b": [0, "Gun B"]}, "ships": {"acme_one": {}, "acme_one_gold": {}}, "also": {}, "editions": {"acme_one": [["acme_one", "Standard", ""], ["acme_one_gold", "Gold", ""]]}}
+
+
+def stamp(day):
+    return int(datetime.datetime(2030, 1, day, 12).timestamp())
+
+
+def uex(**kw):
+    end = lambda i, name, **k: dict({"id": i, "name": name, "is_available_live": 1, "is_player_owned": 0, "star_system_name": "Pyro", "space_station_name": "Rest (Pyro)"}, **k)
+    price = lambda i, p, uuid="", name="", day=20: {"id_terminal": i, "price_buy": p, "item_uuid": uuid, "item_name": name, "date_modified": stamp(day)}
+    return dict({"terminals_item": [end(1, "Guns - Rest"), end(2, "Guns - Rest"), end(3, "Closed - Rest", is_available_live=0), end(4, "Arms - City", city_name="City")], "terminals_vehicle_buy": [end(9, "Cars - Rest")],
+                 "items_prices_all": [price(1, 50, "id-a"), price(2, 40, "id-a", day=10), price(3, 1, "id-a"), price(4, 45, "id-a"), price(4, 7, "", "gun b"), price(1, 9, "id-other", "Gun B"), price(1, 0, "id-a")],
+                 "vehicles": [{"id": 5, "uuid": "", "name": "One"}, {"id": 6, "uuid": "", "name": "Nobody's"}],
+                 "vehicles_purchases_prices_all": [{"id_vehicle": 5, "id_terminal": 9, "price_buy": 900, "date_modified": stamp(19)}, {"id_vehicle": 6, "id_terminal": 9, "price_buy": 1, "date_modified": stamp(19)}],
+                 "game_versions": {"live": "9.9"}}, **kw)
+
+
+class Build(unittest.TestCase):
+    def test_shops(self):
+        d = B.shops(uex(), DAY, SPECS, {"id-a": "gun_a", "id-other": "something"}, {"acme_one": "One", "acme_one_gold": "One"})
+        shop = lambda c: [(d["shops"][n], p, old) for n, p, old in d["items"][c]]
+        self.assertEqual(shop("gun_a"), [(["Guns", "Rest", "Pyro"], 40, 10), (["Arms", "City", "Pyro"], 45, 0)])        # cheapest first, a shop once, no closed one
+        self.assertEqual(shop("gun_b"), [(["Arms", "City", "Pyro"], 7, 0)])                                             # by name only without an id
+        self.assertEqual(shop("acme_one"), [(["Cars", "Rest", "Pyro"], 900, 1)])
+        self.assertEqual((sorted(d["items"]), d["patch"], d["date"], d["from"]), (["acme_one", "gun_a", "gun_b"], "9.9", "2030-01-20", "UEX"))
+
+    def test_a_contract_gives_and_does_not_ask(self):
+        with tempfile.TemporaryDirectory() as t:
+            os.makedirs(os.path.join(t, "contracts"))
+            for name, tag, i in (("thecollector", "ItemAwardEntityClass", "1"), ("thecollector_x", "HaulingOrder_EntityClass", "2"), ("other", "ContractResult_Item", "1")):
+                with open(os.path.join(t, "contracts", name + ".xml"), "w", encoding="utf-8") as fh:
+                    fh.write(f'<R><{tag} entityClass="{i}"/></R>')
+            self.assertEqual(B.rewards(t, {"1": "gun_a", "2": "gun_b"}), {"gun_a": ["Contract", "Wikelo"]})
+
+    def test_the_mark_for_loot(self):
+        with tempfile.TemporaryDirectory() as t:
+            f = os.path.join(t, "Gun_A.xml")
+            for tags, want in ((B.LOOT, True), ("00000000-0000-0000-0000-000000000000", False)):
+                with open(f, "w", encoding="utf-8") as fh:
+                    fh.write(f'<E __ref="11111111-1111-1111-1111-111111111111"><tags><Reference value="{tags}"/></tags><Components></Components></E>')
+                self.assertEqual(B.head(f), ("gun_a", "11111111-1111-1111-1111-111111111111", want))
+
+
+class Shipped(unittest.TestCase):
+    def test_files(self):
+        with open(os.path.join(ROOT, "sc_specs.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        p, known = S.payload(), set(d["of"]) | set(d["ships"])
+        self.assertLessEqual(set(p["loot"]) | set(p["gives"]) | set(p["items"]), known)
+        self.assertGreater(len(p["loot"]), 2000)
+        self.assertEqual(p["gives"]["argo_atls_ikti"], ["Wikelo"])
+        for rows in p["items"].values():
+            self.assertEqual([r[1] for r in rows], sorted(r[1] for r in rows))
+            self.assertTrue(all(0 <= r[0] < len(p["shops"]) and r[1] > 0 and r[2] >= 0 for r in rows))
+
+    def answer(self, *files):
+        read = S._read
+        with mock.patch.object(S, "_GZ", {}), mock.patch.object(S, "_read", lambda n, *k: {} if n in files else read(n, *k)):
+            code, body, _, head = S.answer()
+            self.assertEqual((code, S.answer(head["ETag"])[0]), (200, 304))
+            return json.loads(gzip.decompress(body))
+
+    def test_without_the_prices(self):
+        d = self.answer("sc_shops.json")
+        self.assertEqual((d["items"], d["shops"], d["from"]), ({}, [], ""))
+        self.assertTrue(d["loot"])
+        self.assertEqual(self.answer("sc_shops.json", "sc_sources.json")["loot"], [])
+
+
+@unittest.skipUnless(L.NODE, "needs node")
+class Card(unittest.TestCase):
+    DATA = {"loot": ["b"], "gives": {"c": ["Wikelo"], "d": ["Contract"]}, "shops": [["Guns", "Rest", "Pyro"], ["<b>", "City", "Nyx"]], "items": {"a": [[0, 40, 10], [1, 50, 0]], "a2": [[1, 30, 0]]}, "from": "UEX", "date": "2030-01-20"}
+
+    def run_js(self, body, data=None):
+        return L.page("globalThis.dayShort=s=>['Jan'][s.slice(5,7)-1]+' '+(+s.slice(8,10)); globalThis.bpHas=b=>b[0]==='K'; globalThis.dayLong=s=>dayShort(s)+', '+s.slice(0,4); WG.d=%s; WG.loot=new Set(WG.d.loot); %s" % (json.dumps(data or self.DATA), body))
+
+    def test_four_cases(self):
+        a, b, c, d, n, own = self.run_js("const bp=[['K','Gun Print','E']]; return [wgHtml('a',[],''),wgHtml('b',[],''),wgHtml('c',[],''),wgHtml('e',bp,''),wgHtml('x',[],''),wgHtml('x',[],'',1)];")
+        self.assertRegex(a, r"Guns.*Rest, Pyro.*<b>40</b> aUEC.*Jan 10.*Prices From UEX, Jan 20, 2030")
+        self.assertIn("&lt;b&gt;", a)
+        self.assertRegex(b, r"Loot.*Possible")
+        self.assertNotIn("Prices From", b)
+        self.assertIn("Wikelo", c)
+        self.assertRegex(d, r'data-bp="K".*Blueprint.*Gun Print')
+        self.assertIn("Not Known", n)
+        self.assertEqual(own, "")                       # a part of one ship nothing is found for
+        self.assertNotIn("Only", a + b + c + d + n)
+
+    def test_lowest_price_of_a_row(self):
+        self.assertEqual(self.run_js("return [shopLow({c:'a',sk:[['a2','x']]}),shopLow({c:'b',sk:[]}),shopHas({c:'a'}),shopHas({c:'b'}),(WG.d=null,shopLow({c:'a'}))];"), [30, None, True, False, None])
+
+
+if __name__ == "__main__":
+    unittest.main()
