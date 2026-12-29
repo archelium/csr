@@ -1,6 +1,6 @@
 # Known Issues
 
-Last updated: 2026-12-29 · CSR v2.0.0-beta.43
+Last updated: 2026-12-29 · CSR v2.0.0-beta.44
 
 Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
@@ -40,7 +40,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 |---|---|
 | **Uplink.** A squad needs the server of your group. | Ask for an invite, or add your own under Settings > Kestrel. |
 | **Positions.** Every member needs the display info for their own position. | Enter `r_displayinfo 4` in the game's console. |
-| **Tested With.** One player and a simulated member. Several players on different connections are untested. | Report what you see. |
+| **Tested With.** One player and a simulated member, in the game on Nyx I. Several players and invites between them are untested. | Report what you see. |
 
 ## Kestrel: Vehicles
 
@@ -62,7 +62,6 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | **FPS Kills, K/D and Accuracy.** *Game.* No longer in the game's logs. | None. |
 | **Choose Log Folder.** The Windows dialog can open behind the browser. | Check the taskbar, or paste the folder path. |
 | **3D Ships, Other Parts.** Racks of another kind and tractor beams don't change on the 3D ship. The Ballista can't launch. | The list of parts shows them. |
-| **Model-K2, Pictures.** The Catalog's pictures still show a light front. | Open the rifle in 3D. |
 | **3D Ships, VTOL.** No VTOL button on the Cutlass Black and Steel, Prowler, Fury and a few others. | None. |
 | **3D Ships, Javelin.** *Game.* Engines and side turrets missing, the game files have no models for them. | None. |
 | **3D Ships.** Not tested on PCs without a dedicated graphics card. | Settings > Downloads > 3D Models. |

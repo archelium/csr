@@ -151,7 +151,7 @@ class Game:
 
     def __init__(self, path):
         self.t, self.hp, self.gone, self.ev, self.pos, self.ship, self.speed, self.read = 1000.0, 100, False, [], (0.0, 0.0), None, 0, True
-        self.head = None
+        self.head = self.loco = None
         self.log = {"me": ME, "server": {"shard": SHARD}, "joining": None, "kills": [], "deaths": []}
         self.reader = types.SimpleNamespace(ground=None, pos=None)
         self.store = sc_myspots.Store(lambda: path)
@@ -159,7 +159,7 @@ class Game:
 
     def live(self):
         vit = {} if self.gone else {"health": {"max": 100, **({"current": self.hp} if self.hp else {})}}
-        snap = {"actor": {"vitals": vit, "state": {"crew_role": "PILOT" if self.ship else "CREW"}}}
+        snap = {"actor": {"vitals": vit, "state": {"crew_role": "PILOT" if self.ship else "CREW", "locomotion": self.loco}}}
         if self.ship:
             snap["vehicle"] = {"state": {"class_name": self.ship, "flight": {"instruments": {"speed": self.speed, "heading": self.head}}}}
         return {"state": "live", "snapshot": snap, "events": self.ev[-50:]}
@@ -304,6 +304,21 @@ class Keeping(unittest.TestCase):
         g.ship = "RSI_Zeus_ES"
         g.run(1)
         self.assertIsNone(g.store.acct("me").get("ship"))
+
+    def test_the_ship_you_left_without_a_word(self):
+        """No ACTOR_LEAVE_SEAT, only ON_FOOT and no ship any more."""
+        g = self.g
+        g.ship = "ANVL_Hornet_F7CM_Mk2"
+        g.run(10).ship = None
+        g.run(1)
+        self.assertIsNone(self.ship())              # a loading screen or a gap in the stream says nothing
+        g.loco = "ON_FOOT"
+        g.run(1)
+        spot = self.ship()
+        self.assertEqual(spot["cls"], "ANVL_Hornet_F7CM_Mk2")
+        g.pos = (.2, 0)
+        g.event("ACTOR_LEAVE_SEAT").run(5)          # the event comes late after all
+        self.assertEqual(self.ship()["xyz"], spot["xyz"])
 
     def park(self, head=123.44):
         g = self.g

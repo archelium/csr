@@ -33,6 +33,30 @@ def top_rules(css):
     return out, depth
 
 
+class UpdateNotice(unittest.TestCase):
+    """2026-12-29: "Update Available" ran over the edge of its box, the icon of the narrow menu was wider than the menu's keys"""
+    def rem(self, sel, prop, css=CSS):
+        return float(re.search(re.escape(sel) + r"\{[^}]*?\b" + prop + r":(?:0 )?([\d.]+)rem", css).group(1))
+
+    def test_the_longest_titles_fit(self):
+        try:
+            import io
+            from PIL import ImageFont
+        except ImportError:
+            self.skipTest("no Pillow")
+        font = ImageFont.truetype(io.BytesIO(base64.b64decode(re.search(r"base64,([^)\"']+)", sc_font.FACE).group(1))), 100)
+        font.set_variation_by_axes([700])
+        room = self.rem(".s-nav", "width") - 2 * self.rem("#updBox:not(:empty)", "margin") - 2 * self.rem(".uentry", "padding") \
+            - self.rem(".uentry .ue-i svg", "width") - self.rem(".uentry", "gap") - .15       # its line and the menu's
+        for text in ("Update Available", "Windows Prompt", "Ready To Install", "After You Play"):
+            self.assertLess(font.getlength(text) / 100 * self.rem(".uentry b", "font-size"), room, text)
+
+    def test_the_icon_keeps_to_the_narrow_menu(self):
+        css = CSS[CSS.index("html{font-size:15px}"):]
+        self.assertIn("width:100%", re.search(r"#uRail\{[^}]*\}", css).group(0))
+        self.assertGreater(float(re.search(r"#uRail\{[^}]*margin:0 0 ([\d.]+)rem", css).group(1)), 0)
+
+
 class Look(unittest.TestCase):
     def test_braces_close(self):
         self.assertEqual(top_rules(CSS)[1], 0)

@@ -225,6 +225,9 @@ class Keeper:
                 for e in new:
                     if "LEAVE_SEAT" in str(e.get("type") or ""):
                         self._left(e["t"], key, shard)
+                # the game doesn't always say so: seen 2026-12-29, out of a Hornet without a word
+                if self.veh and actor.get("locomotion") == "ON_FOOT" and not snap.get("vehicle"):
+                    self._left(self.now(), key, shard)
             cls = ((snap.get("vehicle") or {}).get("state") or {}).get("class_name")
             if cls and actor.get("crew_role") == "PILOT":
                 self.veh = (cls, v, self._head(snap))

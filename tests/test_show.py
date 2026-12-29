@@ -386,6 +386,21 @@ class Page(unittest.TestCase):
         for c, part in (("anvl_hornet_f7cm_mk2_ball_turret", True), ("AEGS_Retaliator_Module_Front_Cargo", True), ("ANVL_Hornet_F7CM_Mk2", False), ("AEGS_Gladius", False), ("RSI_Constellation_Phoenix_Emerald", False)):
             self.assertIs(sc_show._part(c), part, c)
 
+    def test_modules_have_models_of_their_own(self):
+        """They hang on the ship like guns. The page of a module shows the module, not its ship."""
+        with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
+            m = json.load(fh)
+        s = sc_show.Store(m, tempfile.gettempdir())
+        L = [f"grey_shiv_cosmetic_{p}_{k}" for p in ("front", "back", "rearleft", "rearright") for k in "abc"]
+        L += ["argo_mpuv_module_" + k for k in ("1c_cargopod", "1p_passengerpod", "1t_cargogrid")] + ["rsi_aurora_mk2_module_cargo", "rsi_aurora_mk2_module_missile"]
+        self.assertEqual([c for c in L if (s.hand(c) or {}).get("hand") != "gun"], [])
+        self.assertEqual(m["items"]["ship"]["argo_mpuv_base"], m["items"]["ship"]["argo_mpuv_1t"])
+
+    def test_matte_metal_only_where_a_skin_asks(self):
+        """The front of the K2 Metallic Gray is matte and darker than its body in the game. As a rule for every skin like it gold turned brown."""
+        self.assertIn("q&&q.m?-1:0", sc_csr_show_gl.SHOW_GL)
+        self.assertIn("if(bp.z<-.5)mq_=", sc_csr_show_gl.SHOW_GL)
+
     def test_a_palette_leaves_the_shine_of_paint_alone(self):
         """Seen in the game: a palette tints the shine of bare metal only, painted layers keep their own. Delta Camo was pink without this"""
         self.assertIn("q&&l.mode!==1?q.s", sc_csr_show_gl.SHOW_GL)
@@ -517,7 +532,7 @@ class Page(unittest.TestCase):
     def test_metal_of_a_livery(self):
         """a livery's own metal keeps its reflection, its diffuse color is black there"""
         gl = sc_csr_show_gl.SHOW_GL
-        for part in ("b.mode===2?q?2:1:0", "w.mode===2?pe(w.pal)?2:1:0", "F=bp.z>1.5?bs:bt*bs", "s=wp.z>1.5?ws:ws*wt"):
+        for part in ("b.mode===2?q?2:1:q&&q.m?-1:0", "w.mode===2?pe(w.pal)?2:1:0", "F=bp.z>1.5?bs:bt*bs", "s=wp.z>1.5?ws:ws*wt"):
             self.assertEqual(gl.count(part), 1, part)
 
     def test_paint_names(self):
