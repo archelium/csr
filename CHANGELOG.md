@@ -149,6 +149,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Last Death:** Fixed the missing direction arrow on the button on phones.
 - **Kestrel on Phones:** Fixed the empty area under the map on NAV. Missions, planets and markers are back.
+- **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
 
 ## [2.0.0-beta.45] — 2026-12-30
 
