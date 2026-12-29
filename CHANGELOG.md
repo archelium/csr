@@ -166,6 +166,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
 - **Kestrel's Star Map:** Fixed your place's name cut off at the edge of the small map.
 - **What's Next:** Fixed the blueprints under Open to You Now not opening.
+- **Keyboard:** Fixed Tab leaving the import list, Read Ranks and the update window. Escape closes the alerts.
 
 ## [2.0.0-beta.45] — 2026-12-30
 

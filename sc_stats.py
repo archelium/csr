@@ -10156,7 +10156,24 @@ $('#themeBtn').onclick=()=>{
 };
 
 // ---- local-app mode: in-page Refresh (only when served by the CSR app) ----
-function modal(id,on){ const m=$('#'+id); if(m) m.classList.toggle('on', on); }
+function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
+// The import list, Read Ranks and the update window: Tab stays inside, Escape closes from anywhere,
+// the focus goes back to the button that opened it.
+const POPS={ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
+function popFocus(id,on){
+  if(on){ popFrom[id]=document.activeElement; return; }
+  const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected) b.focus({preventScroll:true});
+}
+function popKey(e){
+  if((e.key!=='Tab'&&e.key!=='Escape')||$('#sup.on,#csrTerm.on')) return;
+  const m=$('.uback.on')||$('#ownModal.on')||$('#rkModal.on'); if(!m) return;
+  if(e.key==='Escape'){ const shut=POPS[m.id]; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
+  const f=[...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
+  if(!f.length){ e.preventDefault(); return; }
+  const i=f.indexOf(document.activeElement), out=!m.contains(document.activeElement);
+  if(out||(e.shiftKey?i===0:i===f.length-1)){ e.preventDefault(); f[e.shiftKey?f.length-1:0].focus(); }
+}
+document.addEventListener('keydown',popKey,true);
 // ---- Kestrel K-7: made for a tablet. Opening it shows a code to scan on a device on the
 // same network, with the PC as the fallback.
 function kestrelPlace(){
@@ -10427,6 +10444,7 @@ pollStatus();
     NOTIF.forEach(v=>fetch('/api/events-ack',{method:'POST',body:JSON.stringify({id:v.id})}).catch(()=>{}));
     NOTIF.length=0; notifUnread=0; renderBell(); };
   document.addEventListener('click',e=>{ if(!e.target.closest('.bellwrap')) bellMenu(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#bellMenu').classList.contains('on')){ bellMenu(false); bb.focus(); } });
 }
 renderBell();
 function quitAsk(){ openScope(false); modal('quitModal',true); $('#quitNo').focus(); }
