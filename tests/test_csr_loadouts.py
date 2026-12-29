@@ -12,6 +12,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT]
 import sc_csr_editions  # noqa: E402
+import sc_csr_filters  # noqa: E402
 import sc_csr_items  # noqa: E402
 import sc_csr_loadouts  # noqa: E402
 
@@ -29,7 +30,7 @@ NOSE = "hardpoint_gun_nose/hardpoint_class_2"
 
 
 def node(js):
-    code = sc_csr_items.ITEMS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + sc_csr_editions.EDITIONS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
+    code = sc_csr_items.ITEMS_MODEL_JS + sc_csr_filters.FILTERS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + sc_csr_editions.EDITIONS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
     with tempfile.TemporaryDirectory() as d:            # too long for a command line
         p = os.path.join(d, "m.js")
         with open(p, "w", encoding="utf-8") as fh:
@@ -352,7 +353,7 @@ def page(js):
     st = sc_csr_steel.STEEL_JS
     pick += [re.search(p, st, re.M | re.S)[0] for p in (r"^const SIL=\{.*?\};$", r"^const PIC_V=.*?^function slotHtml", r"^const secBox=.*?$", r"^const findBox=.*?$", r"^const headBox=.*?$")]
     pick[3] = pick[3].rsplit("function slotHtml", 1)[0]
-    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_items.script() + sc_csr_show.script() + sc_csr_loadouts.script()
+    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_items.script() + sc_csr_filters.script() + sc_csr_show.script() + sc_csr_loadouts.script()
     run = code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#loBody').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "p.js")

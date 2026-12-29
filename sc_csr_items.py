@@ -93,7 +93,7 @@ ITEMS_MODEL_JS = r"""
 const IT_DMG={p:'Physical',e:'Energy',d:'Distortion',t:'Thermal',b:'Biochemical',s:'Stun'}, itSum=o=>Object.values(o||{}).reduce((a,b)=>a+b,0);
 // the kinds of the list: [key, title, group]
 const IT_KINDS=[['ship','Ships','Vehicles'],['soon','Unreleased Ships','Vehicles'],['gun','Ship Guns','Vehicles'],['util','Mining & Utility','Vehicles'],['missile','Missiles & Bombs','Vehicles'],['rack','Missile Racks','Vehicles'],['shield','Shields','Components'],['power','Power Plants','Components'],['cooler','Coolers','Components'],['quantum','Quantum Drives','Components'],['radar','Radars','Components'],['life','Life Support','Components'],['module','Ship Modules','Components'],
-  ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
+  ['weapon','Weapons','Personal'],['tool','Tools & Melee','Personal'],['attachment','Attachments','Personal'],['magazine','Magazines','Personal'],['armor','All Armor','Armor'],['helmet','Helmets','Armor'],['core','Cores','Armor'],['arms','Arms','Armor'],['legs','Legs','Armor'],['undersuit','Undersuits','Armor'],['backpack','Backpacks','Armor']];
 const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
 // the armor of one set: pieces with the same name apart from the word for the piece. {name: {slot: class}}
 const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms|Legs|Pants|Helmet|Backpack|Undersuit|Suit|Flight|Racing|Exploration|Base)\b/g,' ').replace(/\s+/g,' ').trim(), IT_WORN=['undersuit','legs','arms','core','helmet','backpack'];
@@ -182,7 +182,7 @@ if(typeof module!=='undefined') module.exports={itFacet,itKind,itDps,itFacts,itS
 
 ITEMS_JS = r"""
 // ==== catalog ====
-const IT={d:null,err:'',wait:null,kind:'ship',q:'',size:'',sort:null,up:false,sel:null,back:null};
+const IT={d:null,err:'',wait:null,kind:'ship',q:'',sort:null,up:false,sel:null,back:null};
 const itRead=d=>{ const by=d.by={}, of=d.of; d.list=[];
     for(const [c,n,m,cl,g,i,sk] of d.rows){ const r={c,n,m:(d.makers[m]||'').replace(/^Unknown$/i,''),cl,g,x:d.specs[i],sk,k:itKind(d.specs[i])}; d.list.push(r); by[c]=r; sk.forEach(s=>{ by[s[0]]=r; }); if(r.x.own) d.list.pop(); }
     for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};
@@ -203,24 +203,26 @@ function secItems(){
   const c=IT.sel&&itCls(IT.sel); if(c) itPage(IT.d.by[c],c); else { IT.sel=null; itList(); }
 }
 const itWords=()=>IT.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-function itRows(){ const q=itWords(); return q.length?IT.d.list.flatMap(r=>itEdHit(r,q)?[r]:itFound(r,q)):IT.d.list.filter(r=>r.k===IT.kind); }
+// a search goes through everything, with a filter set it stays in the kind
+const itOf=k=>k==='armor'?r=>!!FL_PIECE[r.k]:r=>r.k===k, itAll=()=>!!itWords().length&&!flAny('items '+IT.kind);
+function itRows(){ const q=itWords(), L=itAll()?IT.d.list:IT.d.list.filter(itOf(IT.kind)); return q.length?L.flatMap(r=>itEdHit(r,q)?[r]:itFound(r,q)):L; }
 function itList(){
-  const D=IT.d, num={}; D.list.forEach(r=>{ num[r.k]=(num[r.k]||0)+1; }); let g='';
-  const side=IT_KINDS.filter(k=>num[k[0]]).map(([k,t,h])=>`${h!==g?(g=h,`<h2>${h}</h2>`):''}<button type="button" data-itk="${k}" class="${k===IT.kind&&!IT.q?'s-sel':''}" aria-pressed="${k===IT.kind&&!IT.q}"><span>${t}</span><small>${fmt(num[k])}</small></button>`).join('');
-  $('#content').innerHTML=`<div class="s-page it-list"><div class="s-head"><h1>Catalog</h1><div class="rt" style="gap:1.4rem"><span id="itSize"></span>${findBox('itFind','Search Everything',IT.q,'width:20rem')}</div></div><div class="it-g"><div class="it-k">${side}</div><div class="it-w" id="itT"></div></div></div>`;
-  $('#itFind').oninput=e=>{ IT.q=e.target.value; itTable(); document.querySelectorAll('[data-itk]').forEach(b=>{ const on=!IT.q&&b.dataset.itk===IT.kind; b.classList.toggle('s-sel',on); b.setAttribute('aria-pressed',on); }); }; itTable();
+  const D=IT.d, num={}; D.list.forEach(r=>{ num[r.k]=(num[r.k]||0)+1; if(FL_PIECE[r.k]) num.armor=(num.armor||0)+1; }); let g='';
+  const side=IT_KINDS.filter(k=>num[k[0]]).map(([k,t,h])=>`${h!==g?(g=h,`<h2>${h}</h2>`):''}<button type="button" data-itk="${k}" class="${k===IT.kind&&!itAll()?'s-sel':''}" aria-pressed="${k===IT.kind&&!itAll()}"><span>${t}</span><small>${fmt(num[k])}</small></button>`).join('');
+  $('#content').innerHTML=`<div class="s-page it-list"><div class="s-head"><h1>Catalog</h1><div class="rt">${findBox('itFind','Search Everything',IT.q,'width:20rem')}</div></div><div class="it-g"><div class="it-k">${side}</div><div class="fl-c"><div id="itF"></div><div class="it-w" id="itT"></div></div></div></div>`;
+  $('#itFind').oninput=e=>{ IT.q=e.target.value; itTable(); }; itTable();
 }
 function itTable(){
-  const D=IT.d, box=$('#itT'); if(!box) return; let R=itRows(); const mixed=!!IT.q&&new Set(R.map(r=>r.k)).size!==1, kind=mixed?null:IT.q?(R[0]||{}).k:IT.kind;
-  const S=[...new Set(R.map(r=>r.x.s))].filter(s=>s!=null).sort((a,b)=>a-b), sized=!mixed&&['gun','util','missile','rack','shield','power','cooler','quantum','radar'].includes(kind)&&S.length>1; if(!sized||!S.includes(IT.size)) IT.size='';
-  $('#itSize').innerHTML=sized?`<div class="s-seg s" role="group" aria-label="Size"><button type="button" data-its="" class="${IT.size===''?'on':''}">All Sizes</button>${S.map(s=>`<button type="button" data-its="${s}" class="${IT.size===s?'on':''}">S${s}</button>`).join('')}</div>`:'';
-  if(IT.size!=='') R=R.filter(r=>r.x.s===IT.size);
-  const C=mixed||!kind?[]:itCols(kind), w=IT.sort==null?(kind==='ship'||kind==='soon'||mixed||sized&&IT.size===''?-1:0):IT.sort      // guns of all sizes are not ranked against each other
+  const D=IT.d, box=$('#itT'); if(!box) return; let R=itRows(); const all=itAll(), mixed=all&&new Set(R.map(r=>r.k)).size!==1, kind=mixed?null:all?R[0].k:IT.kind, pl='items '+kind;
+  const S=[...new Set(R.map(r=>r.x.s))].filter(s=>s!=null).sort((a,b)=>a-b), sized=!mixed&&['gun','util','missile','rack','shield','power','cooler','quantum','radar'].includes(kind)&&S.length>1;
+  if(kind) R=flShow($('#itF'),pl,kind,R,()=>{ if(IT.kind!==kind){ IT.kind=kind; IT.sort=null; } itTable(); }); else $('#itF').innerHTML='';
+  const one=((FL.s[pl]||{}).size||[]).length, f=$('#itFind'), here=!itAll(); if(f) f.placeholder=flAny('items '+IT.kind)?'Search in '+IT_KINDS.find(k=>k[0]===IT.kind)[1]:'Search Everything'; document.querySelectorAll('[data-itk]').forEach(b=>{ const on=here&&b.dataset.itk===IT.kind; b.classList.toggle('s-sel',on); b.setAttribute('aria-pressed',on); });
+  const C=mixed||!kind?[]:itCols(kind), w=IT.sort==null?(kind==='ship'||kind==='soon'||mixed||sized&&one!==1?-1:0):IT.sort      // guns of all sizes are not ranked against each other
   , up=IT.sort==null?w<0||itLow(kind,(C[w]||[])[0]):IT.up; R=itSort(R,w<0?null:C[w],up);
-  const arrow=i=>i===w?` aria-sort="${up?'ascending':'descending'}"`:'', word=IT_KINDS.reduce((o,k)=>(o[k[0]]=k[1],o),{}), sizes=!mixed&&sized&&IT.size==='', cls=!mixed&&R.some(r=>r.g), soon=!mixed&&kind==='soon';
+  const arrow=i=>i===w?` aria-sort="${up?'ascending':'descending'}"`:'', word=IT_KINDS.reduce((o,k)=>(o[k[0]]=k[1],o),{}), sizes=!mixed&&sized&&one!==1, kinds=mixed||kind==='armor', made=R.some(r=>r.m), cls=!mixed&&R.some(r=>r.g), soon=!mixed&&kind==='soon';
   const W=itWords(), hit=r=>{ const c=W.length&&itEdHit(r,W); return c?{c,n:r.ed.find(e=>e[0]===c)[1]}:null; };
-  box.innerHTML=!R.length?'<div class="s-empty">Nothing Found</div>':`<table class="it-t"><thead><tr><th></th><th class="${w<0?'on':''}"${arrow(-1)}><button type="button" data-itc="-1">Name</button></th>${mixed?'<th><button type="button" disabled>Kind</button></th>':''}${sizes?'<th><button type="button" disabled>Size</button></th>':''}<th><button type="button" disabled>Maker</button></th>${cls?'<th><button type="button" disabled>Class</button></th>':''}${soon?'<th><button type="button" disabled>Role</button></th><th><button type="button" disabled>Status</button></th>':''}${C.map((c,i)=>`<th class="r ${i===w?'on':''}"${arrow(i)}><button type="button" data-itc="${i}">${c[0]}</button></th>`).join('')}</tr></thead><tbody>`+
-    R.slice(0,400).map(r=>{ const e=hit(r); return `<tr data-item="${attrEsc(e?e.c:r.c)}" tabindex="0"><td class="p">${itSlot(e?D.by[e.c]:r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${e?` <small>${esc(e.n)}</small>`:r.ed?` <small>+${r.ed.length-1}</small>`:''}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${mixed?`<td><small>${word[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}<td><small>${esc(r.m)}</small></td>${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${soon?`<td><small>${esc(r.x.role||'')}</small></td><td><small>${esc(r.x.state)}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`; }).join('')+'</tbody></table>'; box.scrollTop=0;
+  box.innerHTML=!R.length?'<div class="s-empty">Nothing Found</div>':`<table class="it-t"><thead><tr><th></th><th class="${w<0?'on':''}"${arrow(-1)}><button type="button" data-itc="-1">Name</button></th>${kinds?`<th><button type="button" disabled>${mixed?'Kind':'Piece'}</button></th>`:''}${sizes?'<th><button type="button" disabled>Size</button></th>':''}${made?'<th><button type="button" disabled>Maker</button></th>':''}${cls?'<th><button type="button" disabled>Class</button></th>':''}${soon?'<th><button type="button" disabled>Role</button></th><th><button type="button" disabled>Status</button></th>':''}${C.map((c,i)=>`<th class="r ${i===w?'on':''}"${arrow(i)}><button type="button" data-itc="${i}">${c[0]}</button></th>`).join('')}</tr></thead><tbody>`+
+    R.slice(0,400).map(r=>{ const e=hit(r); return `<tr data-item="${attrEsc(e?e.c:r.c)}" tabindex="0"><td class="p">${itSlot(e?D.by[e.c]:r)}</td><td class="it-n" title="${attrEsc(r.n)}">${esc(r.n)}${e?` <small>${esc(e.n)}</small>`:r.ed?` <small>+${r.ed.length-1}</small>`:''}${r.sk.length?` <small>+${r.sk.length}</small>`:''}</td>${kinds?`<td><small>${mixed?word[r.k]:FL_PIECE[r.k]}</small></td>`:''}${sizes?`<td><small>S${r.x.s}</small></td>`:''}${made?`<td><small>${esc(r.m)}</small></td>`:''}${cls?`<td><small>${esc([r.cl,r.g].filter(Boolean).join(' '))}</small></td>`:''}${soon?`<td><small>${esc(r.x.role||'')}</small></td><td><small>${esc(r.x.state)}</small></td>`:''}${C.map(c=>{ const v=c[1](r.x); return `<td class="r">${v==null||v===0||Number.isNaN(v)?'<small>\u2013</small>':itNum(v)}</td>`; }).join('')}</tr>`; }).join('')+'</tbody></table>'; box.scrollTop=0;
 }
 // was: values of the standard ship where this edition has others
 const itBox=(t,L,was={})=>secBox(t,'',`<div class="it-f">${L.map(([k,v,u])=>{ const w=was[t+'|'+k]; return `<span>${k}</span><b ${w!=null?'class="it-mv"':''}>${w?`<small>${esc(String(w))} \u2192</small> `:''}${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`; }).join('')}</div>`);
@@ -256,9 +258,8 @@ function itPage(r,cls){
   const on=$('.it-r.s-sel'); if(on) on.closest('.s-bd').scrollTop=on.offsetTop-on.closest('.s-bd').offsetTop-90;
 }
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;
-  if(b=t('itk')){ Object.assign(IT,{kind:b.dataset.itk,q:'',sort:null,size:''}); itList(); const n=$(`[data-itk="${IT.kind}"]`); if(n) n.focus({preventScroll:true}); }
-  else if(b=t('its')){ IT.size=b.dataset.its===''?'':+b.dataset.its; itTable(); }
-  else if(b=t('itc')){ const i=+b.dataset.itc, k=IT.q?null:IT.kind, first=i<0||itLow(k,(itCols(k||'ship')[i]||[])[0]), was=b.closest('th').getAttribute('aria-sort'); IT.up=was?was!=='ascending':first; IT.sort=i; itTable(); const n=$(`[data-itc="${i}"]`); if(n) n.focus({preventScroll:true}); }
+  if(b=t('itk')){ Object.assign(IT,{kind:b.dataset.itk,q:'',sort:null}); FL.open=''; itList(); const n=$(`[data-itk="${IT.kind}"]`); if(n) n.focus({preventScroll:true}); }
+  else if(b=t('itc')){ const i=+b.dataset.itc, k=itAll()?null:IT.kind, first=i<0||itLow(k,(itCols(k||'ship')[i]||[])[0]), was=b.closest('th').getAttribute('aria-sort'); IT.up=was?was!=='ascending':first; IT.sort=i; itTable(); const n=$(`[data-itc="${i}"]`); if(n) n.focus({preventScroll:true}); }
   else if(b=t('itback')){ e.preventDefault(); IT.sel=null; const s=b.dataset.itback; IT.back=null; gotoSec(s); }
   else if(b=t('item')){ e.preventDefault(); e.stopPropagation(); itOpen(b.dataset.item); }
 });
