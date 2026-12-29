@@ -15,6 +15,7 @@ import socket
 import ssl
 import statistics
 import sys
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -114,16 +115,22 @@ def squad(link, a):
         got = [json_post(tls, host, port, key) for _ in range(10)]
         say(429 in got and 200 in got, "a member that asks too often is slowed down", " ".join(map(str, got)))
         if a.restart:
+            # a restart takes less than a second, often nobody is asking just then. So: how long was anyone without the others
+            t0, worst, since, done = time.monotonic(), 0, None, threading.Event()
             print("     Restart the relay now: sudo systemctl restart csr-relay", flush=True)
-            end, gone = time.monotonic() + 120, None
+            threading.Thread(target=lambda: (input("     Then press Enter here. "), done.set()), daemon=True).start()
+            end = t0 + 300
             while time.monotonic() < end:
-                off = any(q.error for q in qs)
-                if off and gone is None:
-                    gone = time.monotonic()
-                if gone and not off and all(len(q.state()["members"]) == 2 for q in qs):
-                    break
+                if done.is_set() and end > time.monotonic() + 8:
+                    end = time.monotonic() + 8
+                t = time.monotonic()
+                if any(q.error for q in qs) or not all(len(q.state()["members"]) == 2 for q in qs):
+                    since = since or t
+                    worst = max(worst, t - since)
+                else:
+                    since = None
                 time.sleep(.05)
-            say(gone is not None and time.monotonic() < end, "back by itself after the restart", f"{time.monotonic() - gone:.1f} s" if gone else "no break seen")
+            say(done.is_set() and since is None, "back by itself after the restart", f"{worst:.1f} s without the others" if worst else "nobody noticed it")
         qs[0].leave(wait=3)
         time.sleep(2.5)
         say(all(len(q.state()["members"]) == 1 for q in qs[1:]), "who leaves is gone at once")
