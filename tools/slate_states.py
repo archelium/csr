@@ -17,8 +17,8 @@ SITE = sc_sites.near("Nyx I", -765.087, 124.076, 636.478)["i"]
 PLAN = sc_sites.live(SITE)
 T0 = time.time()
 UP = 39.7                                   # metres of the fourth floor
-FOOT = ("in", "alone", "old", "lost", "out", "open", "many", "down", "dead")
-NAMES = ("in", "alone", "old", "lost", "out", "open", "many", "down", "dead", "back", "backsite", "climb", "dive", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
+FOOT = ("in", "alone", "old", "lost", "typed", "typedopen", "out", "open", "many", "down", "dead")
+NAMES = ("in", "alone", "old", "lost", "typed", "typedopen", "out", "open", "many", "down", "dead", "back", "backsite", "climb", "dive", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
          "card", "cardfly", "cardrain", "cardnone", "hand", "logistics", "checkmate")
 #: moments with the map open and a place picked: (the moment under it, planet, place). slate_fit picks it with CARD_JS
 CARD = {"card": ("open", "Nyx I", "Liberated Stronghold Illyana"), "cardfly": ("landed", "Nyx I", "Liberated Stronghold Illyana"),
@@ -128,6 +128,12 @@ def state(k):
         spot = lambda i, e, n, **q: dict({"id": "l%d" % i, "k": "d", "name": "Liberated Stronghold Illyana", "sys": "nyx", "body": "Nyx I", "xyz": at(e, n), "r": 0, "err": .03, "t": T0 - 90000 * i, "n": 1}, **q)
         out["spots"]["list"] += [spot(i, 40 * i, 60) for i in range(2, 7)] + [spot(1, 900, -400, t=T0 - 240, last=1)]
         out["spots"]["rev"] = "back"
+        return out
+    if k in ("typed", "typedopen"):             # twelve minutes after /showlocation, at the site and on open ground
+        out = state("alone" if k == "typed" else "open")
+        srv = out["log"]["server"]
+        srv["ground"].update(t=time.time() - 720, age=720, src="showlocation", err=.036, keep=True)
+        srv.pop("look")
         return out
     if k in ("climb", "dive"):                  # 80 degrees up and down, high enough for no warning
         out = state("over")
