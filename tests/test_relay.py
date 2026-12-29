@@ -1,6 +1,7 @@
 """The squad relay's limits: size, rate, squads, and that it forgets."""
 import base64
 import http.client
+import ipaddress
 import json
 import os
 import socket
@@ -126,6 +127,29 @@ class HttpTests(unittest.TestCase):
     def test_short_key_is_refused(self):
         with self.assertRaises(ValueError):
             cr.Server(("127.0.0.1", 0), "short")
+
+
+class InstallTests(unittest.TestCase):
+    def test_the_script_and_the_guide_write_the_same_files(self):
+        here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "relay")
+        with open(os.path.join(here, "install.sh"), encoding="utf-8", newline="") as f:
+            sh = f.read()
+        with open(os.path.join(here, "README.md"), encoding="utf-8") as f:
+            guide = f.read()
+        self.assertNotIn("\r", sh)
+        self.assertIn(sh.split("<<'UNIT'\n")[1].split("UNIT\n")[0], guide)
+        self.assertIn(sh.split("<<CADDY\n")[1].split("CADDY\n")[0].split("\n", 1)[1].replace("$host", "relay.example.com"), guide)
+
+    def test_behind_cloudflare_only_it_gets_in_and_names_the_player(self):
+        here = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "relay")
+        with open(os.path.join(here, "install.sh"), encoding="utf-8") as f:
+            conf = f.read().split("<<CADDYCF\n")[1].split("CADDYCF\n")[0]
+        only = next(line for line in conf.splitlines() if "not remote_ip" in line)
+        self.assertEqual(len(only.split("remote_ip ")[1].split()), 17)         # Cloudflare's 15 and this VM itself
+        for part in only.split("remote_ip ")[1].split():
+            ipaddress.ip_network(part)
+        self.assertIn("abort @stranger", conf)
+        self.assertIn("header_up X-Forwarded-For {header.CF-Connecting-IP}", conf)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # CSR — Privacy
 
-**Short version: CSR runs entirely on your computer and collects nothing.** The optional Squad shares your position with
-the people you play with, only after you start or join one.
+**Short version: CSR runs entirely on your computer and collects nothing.** One exception, only if you
+turn it on: a squad shares your position and status with its members, encrypted.
 
 CSR (Citizen Service Record) is a local desktop tool. It reads your own Star
 Citizen log files and shows you statistics from them. It is not a web service and
@@ -53,8 +53,8 @@ While it is **building the dashboard**, CSR contacts:
   **Update** or have updates on **Automatic**. GitHub counts downloads. **Settings >
   Updates > Off** stops the check and the downloads.
 - **github.com** / **release-assets.githubusercontent.com** — 3D models and pictures, the first time Kestrel or a page needs
-  one. GitHub sees your IP address and which part of a file is loaded, for example a ship model. **Settings > Online Data >
-  Download when needed** turns it off. What's already on your PC keeps working.
+  one. GitHub sees your IP address and which part of a file is loaded, for example a ship model. **Settings > Downloads >
+  Download When Needed** turns that off. A **Download** button there still loads what you choose. What's already on your PC keeps working.
 
 While you **view the dashboard**, its pictures come from CSR on your PC. Offline, the page
 shows silhouettes for the ones not downloaded yet.
@@ -74,7 +74,8 @@ did on its last two runs) and `update.log` (the last update). Delete that folder
 `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. Turning it off
 removes it.
 
-Downloaded 3D models and pictures are kept in a `models` folder there, up to about 300 MB, plus up to 2.6 GB for the 3D models and paints you open.
+Downloaded 3D models and pictures are kept in a `models` folder there, up to about 2.9 GB. **Settings > Downloads** shows them, removes them
+and sets a size limit. CSR notes there when a file was last used, to the day.
 
 Updates are kept in an `update` folder there while they run, and a copy of your archive, settings and pins
 from before the last update in `before-update`. The version before stays beside `CSR.exe` as `CSR-previous.exe`.
@@ -85,8 +86,9 @@ each, with the servers you were on and how they ran, also after a recording is d
 recordings** removes them.
 
 ## Squad
-Off by default. When you start or join a squad, CSR sends data to the other members once a second, through the relay server you entered.
-You choose how much:
+Off until you start or join a squad. Before that nothing is sent and no server is contacted. In a squad, CSR sends data to the other members
+once a second, through an uplink, the relay server of your group. CSR has none of its own. The uplink comes from **Settings > Kestrel** or out of an
+invite, and CSR asks you before it uses or replaces one from an invite. You choose how much is sent:
 
 - **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
@@ -95,12 +97,13 @@ You choose how much:
 Markers and orders you put on the map, and your answers to them, go to the squad with either choice. Nothing else is sent.
 
 - It is encrypted on your PC. Only members with the squad code can read it. The relay can't.
-- The relay sees your IP address, when your squad is active and how many are in it. It writes no positions to disk
-  and forgets them after 15 seconds. It belongs to whoever gave you the link.
-- **PASTE FROM PC** on Kestrel reads your clipboard once, at that tap, and uses only a squad code in it. **COPY TO PC** puts the code there.
+- The relay sees your IP address, when your squad is active and how many are in it. It writes nothing of that to disk and forgets the
+  encrypted messages after 15 seconds. It belongs to whoever gave you the link. A service in front of it, such as Cloudflare, sees the same.
+- **PASTE FROM PC** on Kestrel reads your clipboard once, at that tap, and uses only an invite or a squad code in it. **COPY TO PC** puts your
+  invite there: the squad code and the uplink with its key. Whoever has it can join the squad, and use the uplink until its owner changes the key.
 - Other members see your last position and status for up to 10 minutes after you lose the connection.
 - It ends when you press LEAVE, leave the party, close CSR, or when the game was closed for 5 minutes, and after 12 hours at the latest.
-- The relay's link is kept in `csr_config.json`. The squad code and what other members send are never saved.
+- The uplink is kept in `csr_config.json`. CSR never saves the squad code or what other members send.
 
 ## Tablet & phone access
 Off by default. When you turn it on, CSR listens on your local network on one port
@@ -117,4 +120,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-29 · CSR v2.0.0-beta.42_
+_Last updated: 2026-12-29 · CSR v2.0.0-beta.43_

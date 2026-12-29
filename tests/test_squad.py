@@ -245,11 +245,11 @@ class SquadTests(unittest.TestCase):
     def test_errors_say_what_is_wrong(self):
         a = self.join(key="wrong-relay-key-000000000")
         self.go(a)
-        self.assertEqual(a.error, "Relay key is wrong.")
+        self.assertEqual(a.error, "Uplink key is wrong.")
         a = self.join()
         a.link = (False, "127.0.0.1", 9, KEY)
         self.go(a)
-        self.assertEqual(a.error, "No connection to the relay.")
+        self.assertEqual(a.error, "No connection to the uplink.")
         with self.assertRaises(ValueError):
             sq.Squad("nope", CODE, dict)
         with self.assertRaises(ValueError):
@@ -325,6 +325,16 @@ class SquadTests(unittest.TestCase):
         self.assertFalse(a.state()["on"])
         self.go(b)
         self.assertEqual(b.state()["members"], [])
+
+
+class BlockedTests(unittest.TestCase):
+    def test_a_refusal_of_the_relay_is_told_from_one_on_the_way(self):
+        q = sq.Squad("http://127.0.0.1:9#" + "k" * 24, sq.new_code(), dict)
+        for raw, said in ((b"{}", "Uplink key is wrong."), (b"error code: 1010", "Blocked on the way to the uplink.")):
+            q._post = lambda sealed: (403, raw)
+            q.step()
+            self.assertEqual(q.error, said)
+        q.aes.close()
 
 
 if __name__ == "__main__":

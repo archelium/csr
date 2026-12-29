@@ -20,9 +20,9 @@ builds, so expect gaps or misparsed figures outside that range — and please
 [report them](https://github.com/archelium/csr/issues) if you hit any. Known limits and
 workarounds are in [Known Issues](KNOWN_ISSUES.md).
 
-![CSR](https://img.shields.io/badge/Star%20Citizen-Career%20Stats-5bd1e6)
+![CSR](https://img.shields.io/badge/Star%20Citizen-Career%20Stats-d57a42)
 
-![Overview — profile, career snapshot and playtime by patch](docs/img/overview.png)
+![Overview — hours played, most flown ships, standing and blueprints](docs/img/overview.png)
 
 <details>
 <summary><b>More screenshots</b> — Blueprints, Stability, Your Machine, Flight &amp; Travel</summary>
@@ -34,7 +34,7 @@ Tracked ones are on top. Armor is shown as **sets**, closest to complete first, 
 by **size**, components by **type and size**. Click one for the contract to run now, the rep it
 needs, what else is in the pool and the recipe.
 
-![Blueprints — armor sets, ship-weapon ladders and the component grid](docs/img/blueprints.png)
+![Blueprints — armor sets, components and weapons, with what is open now](docs/img/blueprints.png)
 
 ### Stability
 
@@ -48,7 +48,7 @@ servers you joined: region, distinct servers, and hops between them. And your **
 inventory**: how full it is against its 5,000 SCU cap, sorts that fail, and inventory
 requests that grow past what the game will send.
 
-![Stability — crash analysis, returns to the main menu and the home inventory check](docs/img/stability.png)
+![Stability — how sessions ended, the last crash and rough sessions by patch](docs/img/stability.png)
 
 ### Your Machine
 
@@ -56,7 +56,7 @@ The rig the game saw, your graphics settings in the menu's own wording, a
 configuration check that flags what is measurably wrong, and how long your loading
 screens take, by destination and by patch.
 
-![Your Machine — hardware, graphics settings, configuration check and loading screens](docs/img/machine.png)
+![Your Machine — hardware, changes over time and graphics drivers](docs/img/machine.png)
 
 ### Flight &amp; Travel
 
@@ -64,7 +64,7 @@ Ships flown, time aboard and in the pilot seat, hull-size mix, roles, quantum tr
 and the places you've been: stations, cities, rest stops and outposts, most visited
 first.
 
-![Flight and Travel — ships, hulls, quantum travel and places visited](docs/img/flight.png)
+![Flight and Travel — ships, hull sizes and roles](docs/img/flight.png)
 
 </details>
 
@@ -98,8 +98,8 @@ Pick whichever fits you. To record the game's live telemetry, see
   art in a **`CSR-data` folder right next to the exe** — delete that folder to wipe
   everything, or run the whole thing from a USB stick with no trace left on your
   PC. (If you put the exe somewhere read-only like *Program Files*, it falls back
-  to `%LOCALAPPDATA%\CSR`.) **Nothing leaves your PC** except fetching ship/weapon
-  artwork and your public RSI profile.
+  to `%LOCALAPPDATA%\CSR`.) **None of your data leaves your PC**, unless you
+  join a squad on Kestrel. CSR downloads artwork and your public RSI profile.
 
 > Run it from a normal folder you extracted it to (Desktop, Downloads, a folder
 > you made) — not from *inside* the zip, or its data won't stick.
@@ -136,7 +136,7 @@ Nothing is downloaded or installed while Star Citizen runs. In *Program Files* W
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
 belt-and-braces backup first, open CSR and use **Settings > Transfer > Download archive**.
 
-What happens on your first run of v2.0.0-beta.42, depending on where you're coming from:
+What happens on your first run of v2.0.0-beta.43, depending on where you're coming from:
 
 | Coming from | What to expect |
 |---|---|

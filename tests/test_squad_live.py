@@ -2,7 +2,10 @@
 import os
 import sys
 import threading
+import json
+import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -88,10 +91,11 @@ class Case(unittest.TestCase):
 
     def csr(self, name, clip="", link=True):
         import types
-        box = types.SimpleNamespace(log=dict(LOG, me=name, party={"in": False}), clip=clip, full=True, now=1000.0, runs=True, link=self.link if link else None,
+        box = types.SimpleNamespace(log=dict(LOG, me=name, party={"in": False}), clip=clip, full=True, now=1000.0, runs=True, saves=True, link=self.link if link else None,
                                     reader=types.SimpleNamespace(ground=dict(GROUND), facing=None))
         k = sl.Keeper(lambda: box.link, lambda: {"snapshot": SNAP, "events": []}, lambda: box.log, lambda: box.reader, lambda: box.runs, lambda: box.full,
-                      lambda on: setattr(box, "full", on), lambda: box.clip, lambda t: setattr(box, "clip", t) or True, now=lambda: box.now)
+                      lambda on: setattr(box, "full", on), lambda: box.clip, lambda t: setattr(box, "clip", t) or True, now=lambda: box.now,
+                      set_link=lambda v: setattr(box, "link", v) if box.saves else None)
         k.box = box
         self.addCleanup(k.close)
         return k
@@ -107,16 +111,16 @@ class Case(unittest.TestCase):
 class KeeperTests(Case):
     def test_nothing_without_a_relay(self):
         k = self.csr("A", link=False)
-        self.assertIsNone(k.state())
+        self.assertEqual(k.state(), {"on": False, "full": True, "uplink": False})
         self.assertEqual(k.do({"do": "create"})["status"], "NO_RELAY")
 
     def test_two_csrs_over_the_clipboard(self):
         a, b = self.csr("Pilot_A"), self.csr("Pilot_B")
-        self.assertEqual(a.state(), {"on": False, "full": True})
+        self.assertEqual(a.state(), {"on": False, "full": True, "uplink": True})
         self.assertTrue(a.do({"do": "create"})["ok"])
         self.assertEqual(a.do({"do": "create"})["status"], "ON")
         self.assertTrue(a.do({"do": "copy"})["ok"])
-        self.assertRegex(a.box.clip, r"^CSR Squad \w{5}-\w{5}$")
+        self.assertRegex(a.box.clip, r"^CSR Squad \w{5}-\w{5} http://127\.0\.0\.1:\d+#" + KEY + r"\.[0-9a-f]{4}$")
         b.box.clip = a.box.clip                                     # over their chat
         code = b.do({"do": "paste"})["code"]
         self.assertTrue(b.do({"do": "join", "code": code})["ok"])
@@ -130,7 +134,7 @@ class KeeperTests(Case):
         self.assertTrue(b.do({"do": "share", "full": False})["ok"])
         self.assertTrue(self.wait(lambda: a.state()["members"][0]["status"] is None))
         self.assertTrue(b.do({"do": "leave"})["ok"])
-        self.assertEqual(b.state(), {"on": False, "full": False})
+        self.assertEqual(b.state(), {"on": False, "full": False, "uplink": True})
         self.assertTrue(self.wait(lambda: not a.state()["members"]))
 
     def test_paste_gives_nothing_but_a_code(self):
@@ -190,6 +194,114 @@ class KeeperTests(Case):
         k.box.now += sl.CLOSED_S + 1
         k.me()
         self.assertFalse(k.state()["on"])
+
+
+class InviteTests(Case):
+    """An invite brings the uplink along. It is saved, and its server asked anything, only after a yes on Kestrel"""
+    OTHER = "https://uplink.example.com#" + "k" * 32
+
+    def invite(self):
+        a = self.csr("Pilot_A")
+        a.do({"do": "create"})
+        a.do({"do": "copy"})
+        return a, a.box.clip
+
+    def quiet(self, k, body):
+        """The answer, and that nobody was connected to for it."""
+        with mock.patch("socket.socket.connect", side_effect=AssertionError("asked a server")), mock.patch("socket.create_connection", side_effect=AssertionError("asked a server")):
+            return k.do(body)
+
+    def test_a_friend_without_an_uplink_says_yes(self):
+        a, line = self.invite()
+        b = self.csr("Pilot_B", clip="join here: " + line + " cu", link=False)
+        ask = self.quiet(b, {"do": "paste"})
+        self.assertEqual({k: ask[k] for k in ("status", "host", "replaces")}, {"status": "ASK", "host": self.link[7:].split("#")[0], "replaces": None})
+        self.assertNotIn(KEY, json.dumps(ask))
+        self.assertIsNone(b.box.link)
+        self.assertIsNone(b.squad)
+        r = b.do({"do": "accept", "ask": ask["ask"]})
+        self.assertTrue(r["ok"])
+        self.assertNotIn(KEY, json.dumps([r, b.state()]))
+        self.assertEqual(b.box.link, self.link)
+        self.assertTrue(self.wait(lambda: a.state()["members"] and b.state()["members"]))
+        # the next time the short code is enough, the old short line too
+        code = b.squad.code
+        b.do({"do": "leave"})
+        for text in (code, "CSR Squad " + code, line):
+            b.box.clip = text
+            self.assertEqual(self.quiet(b, {"do": "paste"}), {"ok": True, "status": "OK", "code": code})
+
+    def test_no_means_no(self):
+        _, line = self.invite()
+        b = self.csr("Pilot_B", clip=line, link=False)
+        ask = self.quiet(b, {"do": "paste"})["ask"]
+        self.assertTrue(self.quiet(b, {"do": "decline", "ask": ask})["ok"])
+        self.assertEqual(self.quiet(b, {"do": "accept", "ask": ask})["status"], "LATE")
+        self.assertEqual((b.box.link, b.squad, b.state()["uplink"]), (None, None, False))
+
+    def test_only_the_question_on_the_page_can_be_answered(self):
+        _, line = self.invite()
+        b = self.csr("Pilot_B", clip=line, link=False)
+        first = self.quiet(b, {"do": "paste"})["ask"]
+        for body in ({"do": "accept"}, {"do": "accept", "ask": None}):
+            self.assertEqual(self.quiet(b, body)["status"], "LATE")
+        self.assertEqual(self.quiet(b, {"do": "accept", "ask": first})["status"], "LATE")       # a wrong answer ends the question
+        ask = self.quiet(b, {"do": "paste"})["ask"]
+        self.assertNotEqual(ask, first)
+        b.box.now += sl.ASK_S + 1
+        self.assertEqual(self.quiet(b, {"do": "accept", "ask": ask})["status"], "LATE")
+        self.assertIsNone(b.box.link)
+
+    def test_another_uplink_is_asked_about_again(self):
+        b = self.csr("Pilot_B", clip=sl.sc_squad.invite("7K3QF-9XW2M", self.OTHER))
+        ask = self.quiet(b, {"do": "paste"})
+        self.assertEqual((ask["status"], ask["host"], ask["replaces"]), ("ASK", "uplink.example.com", self.link[7:].split("#")[0]))
+        self.quiet(b, {"do": "decline", "ask": ask["ask"]})
+        self.assertEqual(b.box.link, self.link)
+        # the same host with a new key is another one too: that is how a changed key gets around
+        new = self.link + "x"
+        b.box.clip = sl.sc_squad.invite("7K3QF-9XW2M", new)
+        ask = self.quiet(b, {"do": "paste"})
+        self.assertEqual((ask["status"], ask["host"]), ("ASK", ask["replaces"]))
+
+    def test_a_short_code_needs_an_uplink(self):
+        b = self.csr("Pilot_B", clip="CSR Squad 7K3QF-9XW2M", link=False)
+        self.assertEqual(self.quiet(b, {"do": "paste"})["status"], "NO_UPLINK")
+        self.assertEqual(self.quiet(b, {"do": "create"})["status"], "NO_RELAY")
+
+    def test_broken_and_foreign_texts(self):
+        good = sl.sc_squad.invite("7K3QF-9XW2M", self.OTHER)
+        head, key = good.split("#")
+        said = {
+            good[:-1]: "BROKEN", good[:-9]: "BROKEN", good.replace("kkk", "kk", 1): "BROKEN", head + "#" + key.rpartition(".")[0]: "BROKEN",
+            good.replace("uplink.example", "evil.example"): "BROKEN",
+            "CSR Squad 7K3QF-9XW2M user:pw@uplink.example.com#" + key: "BROKEN", "CSR Squad 7K3QF-9XW2M uplink.example.com/x?y#" + key: "BROKEN",
+            "CSR Squad 7K3QF-9XW2M javascript:alert(1)#" + key: "BROKEN",
+            "": "NO_CODE", "hello": "NO_CODE", self.OTHER: "NO_CODE", "7K3QF-9XW2M": "NO_UPLINK", "CSR Squad 7K3QF-9XW2M see #general": "NO_UPLINK"}
+        b = self.csr("Pilot_B", link=False)
+        for text, status in said.items():
+            b.box.clip = text
+            r = self.quiet(b, {"do": "paste"})
+            self.assertEqual(r["status"], status, text)
+            self.assertFalse("k" * 8 in json.dumps(r) or "7K3QF" in json.dumps(r))
+        for bad in ("http://uplink.example.com#" + "k" * 32, "https://a@uplink.example.com#" + "k" * 32, "https://uplink.example.com:99999#" + "k" * 32,
+                    "https://uplink..example.com#" + "k" * 32, "https://uplink.example.com#short", "https://uplink.example.com#" + "k" * 129, "https://upl\u0456nk.example.com#" + "k" * 32,
+                    "https://uplink.exa\nmple.com#" + "k" * 32, "https://-uplink.example.com#" + "k" * 32, None, 5):
+            self.assertIsNone(sl.sc_squad.parse_link(bad), bad)
+        self.assertEqual(sl.sc_squad.link_host("https://Uplink.Example.com:8443/#" + "k" * 32), "uplink.example.com:8443")
+
+    def test_saved_but_not_on_a_server_yet(self):
+        _, line = self.invite()
+        b = self.csr(None, clip=line, link=False)
+        r = b.do({"do": "accept", "ask": self.quiet(b, {"do": "paste"})["ask"]})
+        self.assertEqual((r["ok"], r["status"], r["squad"]["uplink"]), (False, "NO_NAME", True))
+        self.assertEqual(r["code"], sl.find_code(line))
+
+    def test_a_config_that_cannot_be_saved(self):
+        _, line = self.invite()
+        b = self.csr("Pilot_B", clip=line, link=False)
+        b.box.saves = False
+        self.assertEqual(self.quiet(b, {"do": "accept", "ask": self.quiet(b, {"do": "paste"})["ask"]})["status"], "NOT_SAVED")
 
 
 class GoodbyeTests(Case):
@@ -254,6 +366,23 @@ class SettingsTests(unittest.TestCase):
             self.assertEqual(sc_stats.validate_tlm_settings({"relay": off}), (True, {"relay": None}))
         for bad in ("nope", 5, f"http://relay.example.com#{KEY}", ["x"]):
             self.assertFalse(sc_stats.validate_tlm_settings({"relay": bad})[0], bad)
+
+    def test_an_uplink_out_of_an_invite_is_still_there_after_a_restart(self):
+        import sc_stats
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(sc_stats, "config_path", lambda: os.path.join(tmp, "csr_config.json")):
+            link = "https://uplink.example.com#" + "k" * 32
+            text = sl.sc_squad.invite("7K3QF-9XW2M", link)
+
+            def csr():          # as start_squad() makes it
+                return sl.Keeper(lambda: sc_stats.tlm_settings().get("relay"), dict, dict, lambda: None, lambda: None, lambda: True, lambda on: None, lambda: text, lambda t: True,
+                                 set_link=lambda v: sc_stats.save_tlm_settings({"relay": v}))
+            k = csr()
+            self.assertFalse(k.state()["uplink"])
+            k.do({"do": "accept", "ask": k.do({"do": "paste"})["ask"]})
+            k = csr()
+            self.assertTrue(k.state()["uplink"])
+            self.assertEqual(k.do({"do": "paste"}), {"ok": True, "status": "OK", "code": "7K3QF-9XW2M"})
+            self.assertEqual(sc_stats.tlm_public(sc_stats.tlm_settings())["relay_host"], "uplink.example.com")
 
     def test_no_key_leaves_with_the_settings(self):
         out = sc_stats.tlm_public({"relay": f"https://relay.example.com#{KEY}", "phone_key": "secret", "record": True})

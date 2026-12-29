@@ -1,5 +1,7 @@
 # Squad Relay
 
+The server behind **Squad Uplink** in CSR's settings.
+
 Passes sealed positions between the members of a squad. It can't read them: the key stays on the members' PCs.
 Nothing is written to disk. A position is forgotten after 15 seconds.
 
@@ -9,13 +11,21 @@ One file, Python 3.10 or later, no packages. Measured with 160 members in 20 squ
 
 - A Linux VM of its own, Debian 13 or Ubuntu 24.04. 1 CPU core, 512 MB of memory and 5 GB of disk are enough.
 - A subdomain with an A record on the VM's address. The guide uses `relay.example.com`. Add an AAAA record only if the VM has IPv6.
-- Port **443 TCP** open to the internet. No other port.
+- Port **443 TCP** open to the internet. No other port. Outgoing 80 and 443 TCP, DNS and time stay open, for packages and the certificate.
 
 Reach SSH only through your provider's console, a VPN or your own address.
 
 ## Install
 
-Copy `csr_relay.py` to the VM, then run these as root in the folder with the file.
+Copy `csr_relay.py` and `install.sh` to the VM, then run this in the folder with the two files, with your own subdomain:
+
+```bash
+sudo bash install.sh relay.example.com
+```
+
+It installs everything below, waits for the certificate and says what is missing. Run it again for a new version, the key stays.
+
+**The same by hand:** run these as root in the folder with `csr_relay.py`.
 
 **1. Python, the web server and updates**
 
@@ -32,7 +42,7 @@ install -D -m 644 csr_relay.py /opt/csr-relay/csr_relay.py
 **3. The relay key**
 
 ```bash
-install -d -m 700 /etc/csr-relay && (umask 077; python3 -c "import secrets; print(secrets.token_urlsafe(24))" > /etc/csr-relay/relay.key)
+install -d -m 700 /etc/csr-relay && (umask 077; python3 -c "import secrets; print(secrets.token_hex(20))" > /etc/csr-relay/relay.key)
 ```
 
 **4. The service.** Create `/etc/systemd/system/csr-relay.service`:
@@ -106,6 +116,33 @@ requests with their IP address to the system log.
 
 **6. The firewall.** Open 443 TCP in your provider's firewall and close the rest.
 
+## Behind Cloudflare
+
+Cloudflare's proxy hides the VM's address and takes attacks. It decrypts the connection, so it sees the relay key and the players' addresses.
+Names and positions stay sealed.
+
+**On the VM:**
+
+```bash
+sudo bash install.sh --cloudflare relay.example.com
+```
+
+The script shows a certificate request. Cloudflare signs it under SSL/TLS > Origin Server > Create Certificate > Use my private key and CSR.
+Paste the certificate back. The web server then answers only Cloudflare and gives the relay the address in `CF-Connecting-IP`.
+
+**In Cloudflare:**
+
+| Where | Set |
+|---|---|
+| DNS | A record to the VM, **Proxied** |
+| Rules > Configuration Rules, for this hostname | SSL: **Full (strict)**. Browser Integrity Check: **Off** |
+| Bot Fight Mode | **Off**. It can't be turned off for one hostname, and it can block CSR |
+| Managed Transforms | "Remove visitor IP headers" stays off |
+
+**In the VM's firewall:** 443 TCP only from [Cloudflare's addresses](https://www.cloudflare.com/ips-v4).
+
+Check from another network that the VM answers nobody else: `python tools/squad_check.py --direct <the VM's address>`.
+
 ## Behind a Load Balancer
 
 Skip this when the VM has a public address of its own. The relay counts members and requests per address. Behind a load balancer it sees one
@@ -169,16 +206,32 @@ The link is the address and the key together:
 https://relay.example.com#THE-KEY
 ```
 
-`cat /etc/csr-relay/relay.key` shows the key. Send the link to your group only, never to a public channel. Each member enters it once in CSR.
+`sudo csr-relay-link` shows it on the VM (installed by hand: `cat /etc/csr-relay/relay.key` shows the key). Enter it once in your own CSR under Settings > Kestrel > Squad Uplink.
+
+Your friends don't need the link: **COPY TO PC** on Kestrel's SQUAD tab makes an invite with the uplink in it. They tap PASTE FROM PC, their CSR
+asks once and keeps it. Send invites to your group only, never to a public channel.
 
 ## Upkeep
 
 | Task | How |
 |---|---|
-| New version | Repeat step 2, then `systemctl restart csr-relay` |
-| New key | Repeat step 3, then `systemctl restart csr-relay`. Everyone needs the new link |
+| New version | Copy the new files, run `install.sh` again |
+| New key, when an invite got around | `sudo csr-relay-newkey`, see below |
 | Turn it off | `systemctl disable --now csr-relay caddy` |
 | Look for errors | `journalctl -u csr-relay -u caddy` |
+
+## Lock People Out
+
+```bash
+sudo csr-relay-newkey
+```
+
+Everyone with the old key is out at once, running squads end. Then:
+
+1. Enter the new link in your own CSR. `sudo csr-relay-link` shows it.
+2. Create a squad and send the invite. Your friends' CSR asks whether to replace the uplink, one tap, nothing in Settings.
+
+An old invite can use the server until then. It shows nobody's position: every squad has a new code.
 
 ## Limits
 

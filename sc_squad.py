@@ -15,7 +15,6 @@ import re
 import ssl
 import threading
 import time
-import urllib.parse
 
 import sc_poi_data
 import sc_squad_marks
@@ -228,22 +227,53 @@ def unpack(raw):
 
 # ---- the relay's address -------------------------------------------------------
 
+LINK_RE = re.compile(r"(https?)://([a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?)(?::([0-9]{1,5}))?/?#([A-Za-z0-9_-]{20,128})", re.I)
+
+
 def parse_link(link):
-    """(https?, host, port, relay key) out of https://host#key. None when it isn't one. Without https only on this PC."""
-    try:
-        u = urllib.parse.urlsplit((link or "").strip())
-        port = u.port
-    except (ValueError, AttributeError):
+    """(https?, host, port, relay key) out of https://host#key. None when it isn't one. Without https only on this PC. Nothing but
+    host, port and key: no user, path or query."""
+    m = LINK_RE.fullmatch(link.strip()) if isinstance(link, str) and len(link) < 500 else None
+    if not m:
         return None
-    local = u.scheme == "http" and u.hostname in ("127.0.0.1", "localhost")
-    if not (u.scheme == "https" or local) or not u.hostname or u.path not in ("", "/") or u.query or u.username:
+    tls, host, port = m.group(1).lower() == "https", m.group(2).lower(), m.group(3) and int(m.group(3))
+    if ".." in host or not (tls or host in ("127.0.0.1", "localhost")) or port is not None and not 0 < port < 65536:
         return None
-    if not re.fullmatch(r"[A-Za-z0-9_-]{20,128}", u.fragment):
-        return None
-    return u.scheme == "https", u.hostname, port, u.fragment
+    return tls, host, port, m.group(4)
 
 
-ERRORS = {403: "Relay key is wrong.", 409: "Squad is full.", 429: "Relay is busy.", 503: "Relay is full."}
+def link_host(link):
+    """The part of a link that may be shown: the host, with a port of its own."""
+    at = parse_link(link)
+    return at and at[1] + (f":{at[2]}" if at[2] else "")
+
+
+def _check(at):
+    """Four signs after the key. A chat that swallowed a sign of it is noticed before anything is saved."""
+    return hashlib.sha256(f"{at[1]}|{at[2] or ''}|{at[3]}".encode()).hexdigest()[:4]
+
+
+def invite(code, link):
+    """One line for a chat with the uplink and the code. Without https:// no chat makes a preview of it."""
+    at = parse_link(link)
+    return f"CSR Squad {code} {'' if at[0] else 'http://'}{link_host(link)}#{at[3]}.{_check(at)}"
+
+
+INVITE_RE = re.compile(r"^[ \t]+`?((?:https?://)?[^\s#`]{3,300}#[^\s`]{1,200})", re.I)
+
+
+def invite_link(rest):
+    """The link out of what follows the code in a text: (link, True), (None, False) for a broken one, (None, True) without any."""
+    m = INVITE_RE.match(rest)
+    if not m:
+        return None, True
+    text, _, check = m.group(1).rpartition(".")
+    link = text if "://" in text else "https://" + text
+    at = parse_link(link) if "#" in text else None
+    return (link, True) if at and check.lower() == _check(at) else (None, False)
+
+
+ERRORS = {403: "Uplink key is wrong.", 409: "Squad is full.", 429: "Uplink is busy.", 503: "Uplink is full."}
 
 
 class Squad:
@@ -252,7 +282,7 @@ class Squad:
     def __init__(self, link, code, me_fn, now=time.monotonic, ctx=None):
         self.link, self.code = parse_link(link), clean_code(code)
         if not self.link:
-            raise ValueError("Relay link is wrong.")
+            raise ValueError("Uplink link is wrong.")
         if not self.code:
             raise ValueError("Squad code is wrong.")
         self.me_fn, self.now, self.ctx = me_fn, now, ctx or ssl.create_default_context()
@@ -291,7 +321,7 @@ class Squad:
                 self.conn = (http.client.HTTPSConnection(host, port, timeout=5, context=self.ctx)
                              if tls else http.client.HTTPConnection(host, port, timeout=5))
             try:
-                self.conn.request("POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json"})
+                self.conn.request("POST", "/v1/squad", body, {"Authorization": "Bearer " + key, "Content-Type": "application/json", "User-Agent": "CSR-Squad"})
                 r = self.conn.getresponse()
                 raw = r.read(ANSWER_MAX + 1)
                 if r.status != 200 or len(raw) > ANSWER_MAX or r.will_close:
@@ -320,9 +350,10 @@ class Squad:
                 self.take(json.loads(raw)["m"], self.now())
                 self.error = None
             else:
-                self.error = ERRORS.get(status, "Relay doesn't work.")
+                # a proxy in front answers for itself too. The relay's own refusal is an empty object
+                self.error = "Blocked on the way to the uplink." if status == 403 and raw != b"{}" else ERRORS.get(status, "Uplink doesn't work.")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):
-            self.error = "No connection to the relay."
+            self.error = "No connection to the uplink."
         self.trip = self.now() - t
         return self.error is None
 

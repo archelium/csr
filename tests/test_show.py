@@ -127,6 +127,34 @@ class Answers(unittest.TestCase):
         with mock.patch.object(self.s, "get", side_effect=sc_assets.Offline()):
             self.assertEqual(sc_show.answer("/api/3d?k=ship&c=aegs_gladius")[0], 503)
 
+    def test_why_and_again(self):
+        with mock.patch.object(self.s, "get", side_effect=sc_assets.Offline()):
+            self.assertEqual(json.loads(sc_show.answer("/api/3d?k=ship&c=aegs_gladius")[1]), {"why": ""})
+            with mock.patch.object(self.s, "enabled", lambda: False):
+                self.assertEqual(json.loads(sc_show.answer("/api/3d?k=ship&c=aegs_gladius")[1]), {"why": "off"})
+            self.s.rest = 1e12
+            sc_show.answer("/api/3d?k=ship&c=aegs_gladius")
+            self.assertEqual(self.s.rest, 1e12)
+            sc_show.answer("/api/3d?k=ship&c=aegs_gladius&again=1")          # Retry doesn't wait out the pause
+            self.assertEqual(self.s.rest, 0)
+
+    def test_how_much_is_here(self):
+        seen = []
+
+        class Answer:
+            status, headers = 206, {"Content-Range": "bytes 0-599999/9"}
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def geturl(self): return "x"
+            def read(me, n):
+                seen.append(json.loads(sc_show.answer("/api/3d?k=far")[1])["far"])
+                return b"x" * n
+        s = sc_show.Store({"tag": "t", "packs": {"0": {"file": "f"}}}, self.dir.name, opener=lambda *a: Answer())
+        with mock.patch.object(sc_show, "_STORE", s):
+            self.assertEqual(len(s._range("0", 0, 600000)), 600000)
+            self.assertEqual(json.loads(sc_show.answer("/api/3d?k=far")[1]), {"far": None})
+        self.assertEqual(seen, [0, .437, .874])
+
     def test_without_the_list(self):
         for bad in ({}, {"items": []}):
             with mock.patch.object(sc_show, "_manifest", lambda: bad if isinstance(bad.get("items"), dict) else {}):
@@ -244,6 +272,14 @@ def piece(V, X, head):
 
 @unittest.skipUnless(NODE, "needs node")
 class Page(unittest.TestCase):
+    def test_how_far_a_load_is(self):
+        a = node("""const W={ask:1,got:0}, R=[shFar(W)]; W.file=.5; R.push(shFar(W)); W.got=1; W.file=null; R.push(shFar(W)); W.pct=.5; W.ask=9; W.got=4; R.push(shFar(W)); W.pct=1; W.a0=9; W.g0=9; W.got=9; R.push(shFar(W)); W.ask=19; W.got=14; R.push(shFar(W)); W.got=19; R.push(shFar(W));
+          const P={part:true,ask:1,got:0}; R.push(shFar(P)); P.file=.8; R.push(shFar(P)); P.ask=8; P.got=2; R.push(shFar(P)); P.got=6; R.push(shFar(P)); return R.map(x=>x==null?x:+x.toFixed(3));""")
+        self.assertEqual(a, [None, .2, .4, .6, .8, .9, 1, None, .4, .4, .75])        # never backwards
+
+    def test_what_is_new_on_a_ship(self):
+        self.assertEqual(node("return [shNews({a:'x',b:'y'},{a:'x',b:'',c:'z'}),shNews(null,{a:'x'})]"), [[["b", ""], ["c", "z"]], []])
+
     def test_unpack(self):
         V = [((0, 65535, 7), (0,), (-127, 127), (9, 65000), (1, 2, 3, 255), (0, 700)), ((65535, 0, 300), (3,), (127, -5), (0, 1), (9, 8, 7, 6), (65535, 1)), ((5, 5, 5), (2,), (0, 0), (40000, 2), (0, 0, 0, 0), (3, 4)), ((6, 5, 4), (4095,), (1, -1), (1, 1), (255, 255, 255, 255), (0, 0))]
         head = {"nv": 4, "ni": 6, "draws": [[0, 0, 3, 0, 3, []], [1, 3, 3, 3, 1, []]]}
@@ -344,6 +380,16 @@ class Page(unittest.TestCase):
                          {"glsn_laserrepeater_s2": "red", "klwe_laserrepeater_s3": "red", "asad_distortionrepeater_s1": "blue", "mxox_neutroncannon_s1": "blue"})
         self.assertNotIn("green", {hue(c) for c, v in g.items() if "f" in v})
         self.assertNotIn("col*col", sc_csr_show_gl.SHOW_GL)
+
+    def test_a_turret_or_module_is_not_its_ship(self):
+        """The page of the Hornet's ball turret showed the whole Hornet."""
+        for c, part in (("anvl_hornet_f7cm_mk2_ball_turret", True), ("AEGS_Retaliator_Module_Front_Cargo", True), ("ANVL_Hornet_F7CM_Mk2", False), ("AEGS_Gladius", False), ("RSI_Constellation_Phoenix_Emerald", False)):
+            self.assertIs(sc_show._part(c), part, c)
+
+    def test_a_palette_leaves_the_shine_of_paint_alone(self):
+        """Seen in the game: a palette tints the shine of bare metal only, painted layers keep their own. Delta Camo was pink without this"""
+        self.assertIn("q&&l.mode!==1?q.s", sc_csr_show_gl.SHOW_GL)
+        self.assertIn("pe(l.pal)?pe(l.pal).s", sc_csr_show_gl.SHOW_GL)
 
     def test_empty_missile_slots_have_a_place(self):
         """nothing hangs there until a loadout puts something in"""

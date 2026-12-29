@@ -1,7 +1,7 @@
 """The 3D ships, FPS weapons and armor of the Catalog and the Loadouts: what /api/3d sends. Desktop only.
 
-The pieces are in packs of their own on GitHub, listed in sc_show.json like sc_assets.json lists its own, so Download All in the
-settings leaves them alone: they are fetched ship by ship, checked and kept in CSR-data\\models like the pictures.
+The pieces are in packs of their own on GitHub, listed in sc_show.json like sc_assets.json lists its own, fetched one by one,
+checked and kept in CSR-data\\models like the pictures. Settings > Downloads fetches many at once (sc_downloads.py).
 
 sc_show.json: tag, packs, items {ship, gun: {class: n}, tex: {hash: n}}, blobs, and for the ships with a model of their own
   paints {class: [[tag, name in the game]]}, the first one is the factory paint. rest {class: {clip: 1}} moving parts that are out in flight.
@@ -120,6 +120,13 @@ def _text(name):
         return "{}"
 
 
+def _part(cls):
+    """A turret or module carries its ship's name in front. It has no model of its own and is not the ship."""
+    import sc_csr_items
+    d, k = sc_csr_items.SPECS.d, str(cls or "").lower()
+    return k in d["of"] and k not in d["ships"]
+
+
 def _lamps():
     try:
         with open(os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), LAMPS), encoding="utf-8") as fh:
@@ -181,17 +188,21 @@ def answer(path, running=lambda: False, on=lambda: True):
         import sc_csr_show_gl
         return 200, sc_csr_show_gl.SHOW_GL, "text/javascript; charset=utf-8", {"Cache-Control": "no-cache"}
     if kind == "info":
-        s = (_STORE.hand(key) or _STORE.armor(key) or _STORE.ship(key)) if _STORE else None
+        s = (_STORE.hand(key) or _STORE.armor(key) or (None if _part(key) else _STORE.ship(key))) if _STORE else None
         return 200, json.dumps(dict(s, game=bool(running())) if s else {}, ensure_ascii=False), "application/json", None
+    if kind == "far":
+        return 200, json.dumps({"far": _STORE.far() if _STORE else None}), "application/json", {"Cache-Control": "no-store"}
     if kind in DATA:
         return 200, _text(DATA[kind]), "application/json", None
     if kind == "wear":
         return 200, json.dumps(_STORE.wear(str(key or "").split(",")) if _STORE else {}), "application/json", None
     if kind in KINDS and _STORE:
+        if q.get("again"):                    # Retry was pressed: don't wait out the pause after a failed download
+            _STORE.rest = 0
         try:
             b = _STORE.get(kind, key)
         except sc_assets.Offline:
-            return 503, "{}", "application/json", {"Retry-After": str(sc_assets.REST_S)}
+            return 503, json.dumps({"why": "" if _STORE.enabled() else "off"}), "application/json", {"Retry-After": str(sc_assets.REST_S)}
         if b:
             head = {"Cache-Control": "private, max-age=86400"} if kind == "tex" else {"Content-Encoding": "gzip", "Cache-Control": "no-cache"}
             return 200, b, KINDS[kind], head

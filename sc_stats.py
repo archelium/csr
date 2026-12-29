@@ -59,7 +59,9 @@ import sc_csr_items
 import sc_csr_loadouts
 import sc_csr_show
 import sc_csr_lean
+import sc_csr_first
 import sc_csr_load
+import sc_loadscene
 import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
@@ -75,6 +77,9 @@ import sc_csr_weather
 import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
+import sc_csr_about
+import sc_csr_tour
+import sc_csr_downloads
 import sc_font
 import sc_csr_trades
 import sc_pay
@@ -100,6 +105,7 @@ import sc_slate_ships
 import sc_squad
 import sc_squad_live
 import sc_assets
+import sc_downloads
 import sc_rep
 import sc_slate_meshes
 import sc_screen
@@ -114,7 +120,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.42"
+CSR_VERSION = "2.0.0-beta.43"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -518,6 +524,8 @@ def show_console(visible):
 
 def set_progress(frac, phase, done=0, total=0):
     _PROGRESS.update(frac=max(0.0, min(1.0, frac)), phase=phase, done=done, total=total)
+    if total and phase.startswith("parsing"):
+        _PROGRESS["logs"] = total            # stays, for the first page
 
 
 # --------------------------------------------------------------------------- #
@@ -693,8 +701,7 @@ def tlm_settings():
 
 def tlm_public(s):
     """Settings for a page: no keys. Of the relay link only the host, its key opens the relay."""
-    link = sc_squad.parse_link(s.get("relay"))
-    return {**{k: v for k, v in s.items() if k not in ("phone_key", "relay")}, "relay_host": link[1] if link else None}
+    return {**{k: v for k, v in s.items() if k not in ("phone_key", "relay")}, "relay_host": sc_squad.link_host(s.get("relay"))}
 
 
 def save_tlm_settings(changes):
@@ -725,7 +732,7 @@ def validate_tlm_settings(body):
     if "relay" in body:
         v = body["relay"]
         if v is not None and not (isinstance(v, str) and (not v.strip() or sc_squad.parse_link(v))):
-            return False, "That's not a relay link. It looks like https://host#key."
+            return False, "That's not a Squad Uplink link. It looks like https://host#key."
         out["relay"] = (v or "").strip() or None
     if "detail" in body:
         if body["detail"] not in sc_telemetry.DETAIL_SECONDS:
@@ -1372,7 +1379,8 @@ def start_squad(live):
     if _SQUAD is None:
         _SQUAD = sc_squad_live.Keeper(lambda: tlm_settings().get("relay"), live, lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
                                       lambda: _SHARD_READER, _sc_process_running, lambda: tlm_settings().get("squad_full") is not False,
-                                      lambda on: save_tlm_settings({"squad_full": on}), sc_where.clip_text, sc_where.clip_set)
+                                      lambda on: save_tlm_settings({"squad_full": on}), lambda: sc_where.clip_text(1000), sc_where.clip_set,
+                                      set_link=lambda link: save_tlm_settings({"relay": link}))
         atexit.register(_SQUAD.close)
 
 
@@ -1923,12 +1931,11 @@ def models_switch(on):
         cfg.pop("models", None)
         if not on:
             cfg["models"] = False
-            sc_assets.store().cancel_all()
         return save_config(cfg)
 
 
 def show_on():
-    """Settings > Online Data > 3D ships in the Catalog, in Loadouts and on your ships' pages."""
+    """Settings > Downloads > 3D Models in the Catalog, in Loadouts and on your ships' pages."""
     return load_config().get("show3d") is not False
 
 
@@ -1941,8 +1948,50 @@ def show_switch(on):
         return save_config(cfg)
 
 
+_MY_SHIPS = []              # class of every ship the player flew, from the last scan
+
+
+def my_ships(data):
+    """The classes on the Ships page, of every account. LIVE's, or those of the test servers when there is nothing on LIVE."""
+    def flown(ch):
+        return [s.get("c") for a in (ch.get("acct") or {}).values() for s in ((a.get("csr") or {}).get("ships") or {}).get("list") or []]
+    ch = data.get("ch") or {}
+    rows = flown(ch.get("LIVE") or {}) or [c for x in ch.values() for c in flown(x)]
+    return list(dict.fromkeys(c.lower() for c in rows if c))
+
+
+def downloads_setup(folder):
+    """Both stores and what Settings > Downloads knows about them."""
+    return sc_downloads.setup(sc_assets.setup(folder, models_on), sc_show.setup(folder, models_on), folder,
+                              load=lambda: load_config().get("downloads"), save=lambda s: update_config(downloads=s) is not None,
+                              running=_sc_process_running, ships=lambda: _MY_SHIPS)
+
+
 def models_state():
-    return dict(sc_assets.store().state(), show=show_on())
+    return dict(sc_downloads.library().state(), on=models_on(), show=show_on())
+
+
+def models_post(what, body):
+    """POST /api/models/<what>. body: {"kind"} for start, stop and remove, the new choices for set."""
+    lib = sc_downloads.library()
+    try:
+        q = json.loads(body or "{}")
+    except ValueError:
+        q = None
+    if not isinstance(q, dict):
+        return {"ok": False}
+    if what in ("on", "off"):
+        got = {"ok": bool(models_switch(what == "on"))}
+    elif what in ("3d-on", "3d-off"):
+        got = {"ok": bool(show_switch(what == "3d-on"))}
+    elif what == "set":
+        got = lib.set({k: v for k, v in q.items() if k != "sure"}, q.get("sure") is True)
+    else:
+        kind = q.get("kind")
+        if kind not in sc_downloads.KINDS + (sc_downloads.MINE, "all"):
+            return {"ok": False}
+        got = {"start": lib.start, "stop": lambda k: {"ok": lib.stop(k)}, "remove": lambda k: dict(lib.remove(k), ok=True)}[what](kind)
+    return dict(got, models=models_state())
 
 
 def _json_safe(o):
@@ -7670,11 +7719,12 @@ def build_from_sessions(sessions, fresh_profile=False):
         return None
     pr = {label: idx for idx, (_, label) in enumerate(SC_CHANNELS)}
     order = sorted(buckets, key=lambda c: (pr.get(c, 99), c))   # LIVE first
+    profiles_ahead((h for c in order for h in split_accounts(buckets[c])[1]), force=fresh_profile)
     ch, total = {}, 0
     for c in order:
         n = len(buckets[c])
         cstep(f"{_paint(c, _WHT)} channel — {n:,} flight records on file")
-        ch[c] = build_channel(buckets[c], fresh_profile, c)
+        ch[c] = build_channel(buckets[c], False, c)
         ch[c]["settings"] = _SETTINGS_CACHE.get(c)
         total += n
     return {
@@ -8355,6 +8405,36 @@ def save_profile_cache(cache):
 _PROFILE_CACHE = None
 
 
+_PROFILE_LOCK = threading.Lock()
+PROFILES_AT_ONCE = 4
+
+
+def profile_fresh(handle):
+    """True when this handle's profile was looked up within the last day."""
+    global _PROFILE_CACHE
+    if _PROFILE_CACHE is None:
+        _PROFILE_CACHE = load_profile_cache()
+    try:
+        at = datetime.fromisoformat(_PROFILE_CACHE[(handle or "").lower()]["at"])
+        return (datetime.now() - at).total_seconds() < PROFILE_TTL_D * 86400
+    except Exception:
+        return False
+
+
+def profiles_ahead(handles, force=False):
+    """Look up the profiles a page needs before it is built, a few at once. One takes seconds, and a first start with ten accounts
+    needs ten. fetch_profile_cached() finds them afterwards."""
+    todo = [h for h in dict.fromkeys(handles) if h and (force or not profile_fresh(h))]
+    if not todo:
+        return
+    import concurrent.futures as cf
+    set_progress(0.88, "loading profiles", 0, len(todo))
+    with cf.ThreadPoolExecutor(max_workers=PROFILES_AT_ONCE) as ex:
+        for n, _ in enumerate(ex.map(lambda h: fetch_profile_cached(h, force=force), todo), 1):
+            set_progress(0.88 + 0.06 * n / len(todo), "loading profiles", n, len(todo))
+    set_progress(0.94, "compiling service record")
+
+
 def fetch_profile_cached(handle, force=False):
     """(profile, orgs) for a handle, re-scraped at most once a day.
 
@@ -8379,9 +8459,10 @@ def fetch_profile_cached(handle, force=False):
         if ent:                       # offline: stale data beats no data
             return ent.get("profile"), ent.get("orgs")
         return None, []
-    _PROFILE_CACHE[key] = {"at": datetime.now().isoformat(), "profile": prof, "orgs": orgs}
-    save_profile_cache(_PROFILE_CACHE)
-    stamp_online("profile")
+    with _PROFILE_LOCK:
+        _PROFILE_CACHE[key] = {"at": datetime.now().isoformat(), "profile": prof, "orgs": orgs}
+        save_profile_cache(_PROFILE_CACHE)
+        stamp_online("profile")
     return prof, orgs
 
 
@@ -8428,9 +8509,10 @@ def render_html(data):
             .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
-            .replace("<!--__LOGO__-->", sc_csr_steel.LOGO)
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script())
+            .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
+            .replace("<!--__ICON__-->", sc_csr_steel.ICON)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS)
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -8443,11 +8525,23 @@ def render_html(data):
 #  Injected into both the dashboard and the onboarding page via <!--__TERMINAL__-->.
 #  Exposes window.CSRTerm.start() / .finish(cb).
 # --------------------------------------------------------------------------- #
+def FIRST_HTML():
+    """The page of a first start, from the folder to the tour: sc_csr_first.py."""
+    return sc_csr_first.page(SCROLL_CSS, sc_csr_lean.LEAN_CSS, sc_csr_steel.ICON)
+
+
 def BOOT_HTML():
     """The page of the first start: the progress window while the scan runs, then the dashboard."""
-    return (sc_csr_load.BOOT_HTML
+    return _load_page(sc_csr_load.BOOT_HTML)
+
+
+def _load_page(html):
+    return (html
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
-            .replace("__CSR_VERSION__", CSR_VERSION))
+            .replace("/*FONT*/", sc_font.FACE)
+            .replace("/*LEAN*/", sc_csr_lean.LEAN_CSS)
+            .replace("__CSR_VERSION__", CSR_VERSION)
+            .replace("__CSR_CONTACT__", CSR_CONTACT))
 
 
 # One scrollbar for every box that scrolls, on the dashboard and the setup page. Don't set
@@ -8475,7 +8569,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>CSR · Citizen Service Record</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 110'><polygon points='45,4 86,58 68,58 45,30 22,58 4,58' fill='%235bd1e6'/><polygon points='45,44 70,78 52,78 45,68 38,78 20,78' fill='%23e7edf2' opacity='0.85'/><line x1='45' y1='90' x2='45' y2='104' stroke='%235bd1e6' stroke-width='3' stroke-linecap='round'/></svg>">
+<!--__ICON__-->
 <style>
   :root{
     --bg:#070b11; --bg2:#0b1119; --panel:#111a26; --panel2:#0d1622;
@@ -8719,16 +8813,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .dcard .mbtn{width:100%;padding:10px 12px;font-size:12.5px;box-sizing:border-box;margin-top:auto}
   @media(max-width:520px){.datarow{flex-direction:column}}
   @media(max-width:820px){.datarow.three{flex-wrap:wrap}.datarow.three .dcard{flex:1 1 45%}}
-  /* about / legal modal */
-  .modal.about{max-width:560px;text-align:left;max-height:86vh;overflow:auto;padding:26px 28px 22px}
-  .about-head{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:6px}
-  .about-name{font-family:var(--font-display);font-weight:var(--w-strong);font-size:17px;letter-spacing:.5px}
-  .about-ver{font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:.04em;margin-top:3px}
-  .about-body p{color:var(--muted);font-size:12.8px;line-height:1.65;margin:9px 0}
-  .about-body b{color:var(--txt);font-weight:var(--w-strong)}
-  .ab-sec{font-family:var(--font-mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.14em;
-    color:var(--cyan);margin:18px 0 2px}
-  .ab-warranty{font-size:11.5px;color:var(--dim);border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
   .foot-link{font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;cursor:pointer;color:var(--muted);
     background:transparent;border:1px solid var(--line);border-radius:7px;padding:6px 10px;transition:.13s;width:100%}
   .foot-link:hover{color:var(--cyan);border-color:var(--hover-line)}
@@ -8822,7 +8906,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 /* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
 .modal,.kpop,.upanel{--sb-inset:12px}
 @media(any-pointer:fine){
-  .modal.about{scrollbar-gutter:stable;padding-right:16px}
 }
 .mx{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:24px;line-height:1;
   cursor:pointer;padding:4px 8px;border-radius:8px}
@@ -8843,8 +8926,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .pastehint{font-size:12px}
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
-#olWhen,#mdlWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
-#mdlWhen{color:var(--dim);font-variant-numeric:tabular-nums}#mdlBar{margin-top:12px}#mdlBar .tlmchk{display:flex;gap:8px;align-items:center;margin-top:8px}
+#olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
@@ -8892,7 +8974,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .set-l{padding:16px 10px 8px;border-right:0;border-bottom:1px solid var(--glass-line)}
   .set-l .mh{margin:0 0 10px;padding:0 8px}
   .set-n{display:none}
-  .set-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+  .set-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
   .set-tabs button{flex-direction:column;justify-content:center;gap:5px;height:54px;padding:0;font-size:11.5px;white-space:nowrap}
   .set-r{padding:16px 18px 18px}
   .set-p>h3{display:none}
@@ -9011,6 +9093,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 </head>
 <body>
 <!--__FRAME__-->
+<div class="modal-back" id="quitModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="quitT">
+    <div class="mh" id="quitT">Quit CSR?</div>
+    <div class="mb">Kestrel disconnects and alerts stop.</div>
+    <div class="mactions"><button class="mbtn ghost" id="quitNo" type="button">Cancel</button><button class="mbtn go" id="quitGo" type="button">Quit CSR</button></div>
+  </div>
+</div>
 <div class="modal-back" id="refreshModal">
   <div class="modal rfm">
     <div class="mh">Refresh Data</div>
@@ -9050,8 +9139,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <button type="button" role="tab" id="setTab-updates" data-set="updates" data-ic="refresh" aria-controls="set-updates">Updates</button>
       <button type="button" role="tab" id="setTab-transfer" data-set="transfer" data-ic="transfer" aria-controls="set-transfer">Transfer</button>
       <button type="button" role="tab" id="setTab-online" data-set="online" data-ic="satellite" aria-controls="set-online">Online Data</button>
+      <button type="button" role="tab" id="setTab-downloads" data-set="downloads" data-ic="export" aria-controls="set-downloads">Downloads</button>
       <button type="button" role="tab" id="setTab-telemetry" data-set="telemetry" data-ic="pulse" aria-controls="set-telemetry">Telemetry</button>
       <button type="button" role="tab" id="setTab-kestrel" data-set="kestrel" data-ic="tablet" aria-controls="set-kestrel">Kestrel</button>
+      <button type="button" role="tab" id="setTab-about" data-set="about" data-ic="info" aria-controls="set-about">About</button>
     </div>
     <p class="set-n"><span id="dmCount">—</span> in the archive. Sessions stay here after Star Citizen deletes old logs.</p>
   </div>
@@ -9103,14 +9194,23 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
       <button class="mbtn ghost" id="olBtn">Update Now</button>
     </div>
-    <div class="onlinebar" id="mdlBar">
-      <div>
-        <div class="ol-s"><b>3D Models and Pictures.</b> Downloaded from GitHub the first time they're needed, then kept on this PC.</div>
-        <label class="tlmchk"><input type="checkbox" id="mdlOn"> <span>Download when needed</span></label>
-        <label class="tlmchk"><input type="checkbox" id="mdl3d"> <span>3D ships</span></label>
-        <div id="mdlWhen"></div>
+  </section>
+  <section class="set-p" id="set-downloads" role="tabpanel" aria-labelledby="setTab-downloads" hidden>
+    <h3>Downloads</h3>
+    <div class="dl">
+      <div class="bx"><div class="dl-top"><span><b id="dlUsed">—</b> <span class="m" id="dlOf"></span></span><span class="m" id="dlFree"></span></div>
+        <div class="dl-bar" id="dlBar" aria-hidden="true"></div><div class="dl-lg" id="dlLegend"></div></div>
+      <div class="bx"><table><tbody id="dlRows"><tr><th scope="col">Models and Pictures</th><th scope="col" class="r">On This PC</th><th scope="col" class="r">All</th><th class="b"></th><th class="b"></th></tr></tbody></table>
+        <div class="dl-msg" id="dlMsg" role="status"></div></div>
+      <div class="bx dl-set">
+        <label for="mdlOn">Download When Needed</label><input type="checkbox" class="sw" id="mdlOn">
+        <label for="mdl3d">3D Models</label><input type="checkbox" class="sw" id="mdl3d">
+        <label for="dlLimit">Size Limit</label><span class="selwrap"><select id="dlLimit"><option value="">No Limit</option><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option><option value="3000">3 GB</option></select></span>
+        <label for="dlDays">Remove If Unused For</label><span class="selwrap"><select id="dlDays"><option value="">Never</option><option value="30">30 Days</option><option value="90">90 Days</option><option value="180">180 Days</option></select></span>
+        <div class="dl-ask" id="dlAsk" role="alert" hidden><span id="dlAskT"></span><button type="button" class="s-btn s y" id="dlYes">Remove</button><button type="button" class="s-btn s" id="dlNo">Cancel</button></div>
+        <label for="dlPause">Pause While the Game Runs</label><input type="checkbox" class="sw" id="dlPause">
       </div>
-      <button class="mbtn ghost" id="mdlBtn">Download All</button>
+      <div class="dl-ft" id="dlAll"><button type="button" class="s-btn s">Remove All</button><button type="button" class="s-btn s">Download All</button></div>
     </div>
   </section>
   <section class="set-p" id="set-telemetry" role="tabpanel" aria-labelledby="setTab-telemetry" hidden>
@@ -9171,13 +9271,14 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
-      <div class="tlmrow"><label for="tlmRelay">Squad Relay <b class="tlmbeta">BETA</b></label>
+      <div class="tlmrow"><label for="tlmRelay">Squad Uplink <b class="tlmbeta">BETA</b></label>
         <span id="tlmRelayOn" style="display:none"><b id="tlmRelayHost"></b> <button class="mbtn ghost tlmbtn" id="tlmRelayOff" type="button">Remove</button></span>
         <span id="tlmRelayIn"><input type="password" id="tlmRelay" placeholder="https://host#key" autocomplete="off" spellcheck="false"> <button class="mbtn ghost tlmbtn" id="tlmRelaySave" type="button">Save</button></span></div>
-      <div class="tlmrow tlmhint">Paste the link of your group's relay. Kestrel then has a SQUAD tab. Nothing is sent before you create or join a squad.</div>
+      <div class="tlmrow tlmhint" id="tlmRelayHint">Only for the owner of a group's server. Everyone else pastes an invite on Kestrel's SQUAD tab. Nothing is sent before you create or join a squad.</div>
       <div class="tlmerr" id="kesErr"></div>
     </div>
   </section>
+  <!--__ABOUT__-->
   </div>
   <button class="mx" id="dmX" type="button" title="Close" aria-label="Close">×</button>
   </div>
@@ -9193,44 +9294,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   <div class="kacts">
     <button class="mbtn ghost kbtn" id="kSettings" type="button"><i data-ic="tools"></i>Kestrel Settings</button>
     <a class="mbtn ghost kbtn" id="kPc" href="/live" target="_blank" rel="noopener"><i data-ic="display"></i>Open on this PC</a></div>
-</div>
-
-<div class="modal-back" id="aboutModal">
-  <div class="modal about">
-    <div class="about-head"><!--__LOGO__-->
-      <div><div class="about-name">CSR, Citizen Service Record</div>
-        <div class="about-ver">Version __CSR_VERSION__</div></div>
-    </div>
-    <div class="about-body">
-      <p>Made by <b>archelium</b>, <a class="lk" href="https://archelium.com" target="_blank" rel="noopener">archelium.com</a><br>
-         Contact <a class="lk" href="mailto:__CSR_CONTACT__">__CSR_CONTACT__</a></p>
-
-      <div class="ab-sec">Disclaimer</div>
-      <p>CSR is an <b>unofficial, fan-made tool</b>. It is <b>not affiliated with, endorsed, sponsored, or approved by
-         Cloud Imperium Games (CIG) or Roberts Space Industries (RSI)</b>. “Star Citizen”, “Squadron 42”, and related
-         names, logos and imagery are trademarks of Cloud Imperium Rights LLC. All ship names, artwork and game data
-         belong to their respective owners and are shown here for informational, non-commercial use.</p>
-
-      <div class="ab-sec">Privacy</div>
-      <p>CSR runs <b>on your computer</b>. It reads your Star Citizen logs and your public RSI profile.
-         <b>No analytics, no tracking, none of your data is sent anywhere</b>. Your profile, pictures, 3D models and new
-         versions are downloaded.</p>
-
-      <div class="ab-sec">Data Sources</div>
-      <p>Ships, places, contracts and blueprints: the game files. Pictures: the game files and the Star
-         Citizen Wiki. Profile and orgs: your public RSI pages.<br>
-         Typeface: Hanken Grotesk, &copy; 2021 The Hanken Grotesk Project Authors,
-         <a class="lk" href="https://openfontlicense.org" target="_blank" rel="noopener">SIL Open Font License 1.1</a>.</p>
-
-      <div class="ab-sec">Bugs and Feedback</div>
-      <p>The button below opens your email app with a short template. Nothing is sent by itself.</p>
-
-      <p class="ab-warranty">Provided “as is”, without warranty of any kind. Some figures are read from log text and
-         may be approximate.</p>
-    </div>
-    <div class="mactions"><button class="mbtn ghost" id="bugBtn">Report a Bug</button>
-      <button class="mbtn go" id="aboutClose">Close</button></div>
-  </div>
 </div>
 
 <script>
@@ -9353,7 +9416,14 @@ const ICON = {
   hall:_SVG('<path d="M3.5 20.5h17"/><path d="M5 20.5V9.5l7-4 7 4v11"/><path d="M8.5 20.5v-6h7v6"/><path d="M5 9.5h14"/>'),
   members:_SVG('<circle cx="8.4" cy="9" r="2.6"/><circle cx="15.6" cy="9" r="2.6"/><path d="M4 18.6c.5-2.7 2.2-4.1 4.4-4.1 1.3 0 2.4.5 3.1 1.4"/><path d="M12.5 15.9c.7-.9 1.8-1.4 3.1-1.4 2.2 0 3.9 1.4 4.4 4.1"/>'),
   npc:_SVG('<rect x="5" y="8" width="14" height="11" rx="2.6"/><path d="M12 4.6v3.4"/><circle cx="12" cy="4" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.6" cy="13" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13" r="1.15" fill="currentColor" stroke="none"/><path d="M9.8 16h4.4"/><path d="M5 11.6H3.4M20.6 11.6H19"/>'),
+  compass:_SVG('<circle cx="12" cy="12" r="8.6"/><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8z"/>'),
   warning:_SVG('<path d="M12 4l8.5 15.2H3.5z"/><path d="M12 9.8v4.2"/><circle cx="12" cy="16.7" r="1" fill="currentColor" stroke="none"/>'),
+  undo:_SVG('<path d="M8.5 5L4.5 9l4 4"/><path d="M4.5 9h9.2a5.3 5.3 0 010 10.600H9"/>'),
+  copy:_SVG('<rect x="8.500" y="8.500" width="11.500" height="11.500" rx="1.800"/><path d="M15.500 8.500V5.800A1.800 1.800 0 0013.700 4H5.800A1.800 1.800 0 004 5.800v7.900a1.800 1.800 0 001.800 1.800h2.700"/>'),
+  trash:_SVG('<path d="M4.500 6.800h15M9.500 6.800V4.600a1 1 0 011-1h3a1 1 0 011 1v2.200"/><path d="M6.500 6.800l.8 12.200a1.400 1.400 0 001.400 1.300h6.600a1.400 1.400 0 001.400-1.300l.8-12.200"/><path d="M10.200 10.800v5.600M13.800 10.800v5.600"/>'),
+  share:_SVG('<circle cx="17.500" cy="5.800" r="2.300"/><circle cx="6.500" cy="12" r="2.300"/><circle cx="17.500" cy="18.200" r="2.300"/><path d="M8.600 10.900l6.800-3.900M8.600 13.100l6.800 3.900"/>'),
+  close:_SVG('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  lock:_SVG('<rect x="5.500" y="10.500" width="13" height="9.500" rx="1.800"/><path d="M8.500 10.500V8a3.500 3.500 0 017 0v2.500"/>'),
   yes:_SVG('<circle cx="12" cy="12" r="8.4"/><path d="M8.3 12.2l2.6 2.6 4.8-5.6"/>'),
   medical:_SVG('<rect x="4" y="6" width="16" height="13" rx="2"/><path d="M12 9.5v6M9 12.5h6"/><path d="M9 6V4.5h6V6"/>'),
   no:_SVG('<circle cx="12" cy="12" r="8.4"/><path d="M9 9l6 6M15 9l-6 6"/>'),
@@ -9828,7 +9898,8 @@ function maybeShowHint(tries){
   const el=$('#mainHint'); if(!el) return;
   // only when it's genuinely useful: several accounts, none pinned yet, not yet answered
   const many=(C().accounts||[]).length>1;
-  if(!many || savedMain(currentChannel) || hintSeen()){ hideHint(); return; }
+  // the first page has asked already
+  if(!many || savedMain(currentChannel) || hintSeen() || (FIRST_RUN&&FIRST_RUN.first)){ hideHint(); return; }
   // The scan terminal sits at z-index 9000 and covers the whole page. On a first run
   // it is up for the entire scan, so showing the hint underneath it means the user
   // never sees it — and it only ever fires once per load. Wait for the terminal to go.
@@ -9851,7 +9922,7 @@ function updateScopePill(){
   $('#spChan').textContent = CHAN_LABEL[currentChannel]||currentChannel;
   ac.textContent = currentAccount||'Citizen';
   // the first-run question about the main account is still open
-  $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen());
+  $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen() && !(FIRST_RUN&&FIRST_RUN.first));
 }
 // scope popover. While the coach mark is up it is the question being asked, so a
 // stray outside click doesn't close it (same rule as before: only an answer is final).
@@ -10039,7 +10110,7 @@ function setStatus(st, note){
       }).catch(()=>{});
   };
   if(rb) rb.onclick=csrRestart;
-  if(sb) sb.onclick=csrShutdown;
+  if(sb) sb.onclick=quitAsk;
   if(cb) cb.onclick=()=>{
     fetch('/api/console',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({show:CSR_CONSOLE.hidden})}).then(r=>r.json()).then(r=>{
@@ -10167,6 +10238,16 @@ pollStatus();
   document.addEventListener('click',e=>{ if(!e.target.closest('.bellwrap')) bellMenu(false); });
 }
 renderBell();
+function quitAsk(){ openScope(false); modal('quitModal',true); $('#quitNo').focus(); }
+function quitShut(){ modal('quitModal',false); $('#scopeBtn').focus(); }
+$('#quitNo').onclick=quitShut;
+$('#quitGo').onclick=()=>{ quitShut(); csrShutdown(); };
+$('#quitModal').onclick=e=>{ if(e.target.id==='quitModal') quitShut(); };
+document.addEventListener('keydown',e=>{
+  if(!$('#quitModal').classList.contains('on')) return;
+  if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); quitShut(); }
+  else if(e.key==='Tab'){ e.preventDefault(); $(document.activeElement.id==='quitNo'?'#quitGo':'#quitNo').focus(); }
+},true);
 function csrShutdown(){
   setStatus(CSR_STATE,'Shutting down…');
   fetch('/api/shutdown',{method:'POST'}).catch(()=>{});
@@ -10197,7 +10278,7 @@ function menuMoved(on){
   el.innerHTML='<b>The Menu Has Changed</b><p>Alerts and Settings have their own rows. Refresh Data, Appearance and Quit are behind your name.</p><button class="mbtn go" type="button">Got It</button>';
   el.querySelector('button').onclick=()=>menuMoved(false); document.body.append(el);
 }
-(function wait(n){ const busy=document.querySelector('#csrTerm.on,.modal-back.on,#mainHint.on,#scopeMenu.on')||document.hidden; if(!busy&&SERVED) menuMoved(true); else if(n<900) setTimeout(()=>wait(n+1),1000); })(0);
+(function wait(n){ const busy=document.querySelector('#csrTerm.on,.modal-back.on,#mainHint.on,#scopeMenu.on,.tour')||document.hidden; if(!busy&&SERVED) menuMoved(true); else if(n<900) setTimeout(()=>wait(n+1),1000); })(0);
 
 // ---- online data: fetched once and kept, with an explicit way to update ----
 let ONLINE={};
@@ -10222,22 +10303,6 @@ $('#olBtn').onclick=()=>{
     CSRTerm.fail('CSR is not running. Start it again.'); });
 };
 
-// ---- 3D models and pictures from GitHub ----
-let MDL=null, mdlT=0;
-function mdlShow(m){
-  if(m) MDL=m; if(!MDL||!$('#mdlBar')) return;
-  const mb=n=>fmt(Math.round(n/1e6))+' MB', full=MDL.have>=MDL.total, b=$('#mdlBtn');
-  $('#mdlBar').hidden=!MDL.total; $('#mdlOn').checked=MDL.on; $('#mdl3d').checked=MDL.show;
-  $('#mdlWhen').textContent=full?`All on this PC, ${mb(MDL.of)}`:`${mb(MDL.bytes)} of ${mb(MDL.of)} on this PC`+(MDL.error&&!MDL.running?'. No connection to GitHub, try again later.':'');
-  b.textContent=MDL.running?'Stop':'Download All'; b.disabled=full||(!MDL.on&&!MDL.running);
-  clearTimeout(mdlT); if(MDL.running&&$('#set-online').offsetParent) mdlT=setTimeout(mdlLoad,1000);
-}
-function mdlLoad(){ fetch('/api/models').then(r=>r.json()).then(mdlShow).catch(()=>{}); }
-function mdlPost(w){ fetch('/api/models/'+w,{method:'POST'}).then(r=>r.json()).then(r=>mdlShow(r.models)).catch(()=>{}); }
-$('#mdlBtn').onclick=()=>mdlPost(MDL&&MDL.running?'cancel':'all');
-$('#mdlOn').onchange=e=>mdlPost(e.target.checked?'on':'off');
-$('#mdl3d').onchange=e=>fetch('/api/models/3d-'+(e.target.checked?'on':'off'),{method:'POST'}).then(r=>r.json()).then(r=>{ mdlShow(r.models); shSwitched(); }).catch(()=>{});
-
 // ---- settings window ----
 // setOpen('telemetry') opens one section. Without a name it's Updates while one is waiting,
 // otherwise the section that was open last.
@@ -10248,14 +10313,15 @@ function setShow(name){
   setLast=name;
   setTabs.forEach(b=>{ const on=b.dataset.set===name; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1;
     $('#set-'+b.dataset.set).hidden=!on; });
-  $('.set-r').scrollTop=0;
+  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true);
 }
 function setOpen(name){
-  if(!SERVED){ modal('offlineModal',true); return; }
+  if(!SERVED&&name!=='about'){ modal('offlineModal',true); return; }
+  setTabs.forEach(b=>{ b.style.display=SERVED||b.dataset.set==='about'?'':'none'; });      // a page opened as a file has only About
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
-  $('#dmMsg').textContent=''; olWhen(); mdlLoad(); setShow(name||(waiting?'updates':setLast));
-  modal('dataModal',true); tlmOpen(true); $('#setTab-'+setLast).focus({preventScroll:true});
+  $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
+  modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true); $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
   modal('dataModal',false); tlmOpen(false);
@@ -10361,6 +10427,7 @@ function tlmRender(st){
   $('#tlmPowerKeys').checked=!!s.power_keys;
   $('#tlmRelayOn').style.display=s.relay_host?'':'none'; $('#tlmRelayIn').style.display=s.relay_host?'none':'';
   $('#tlmRelayHost').textContent=s.relay_host||'';
+  $('#tlmRelayHint').textContent=(s.relay_host?'':"Only for the owner of a group's server. Everyone else pastes an invite on Kestrel's SQUAD tab. ")+'Nothing is sent before you create or join a squad.';
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';
@@ -10514,8 +10581,7 @@ $('#dmLogsBtn').onclick=()=>{
 
 // about / legal modal
 const CSR_VER='__CSR_VERSION__', CSR_MAIL='__CSR_CONTACT__';
-$('#aboutBtn').onclick=()=>{ openScope(false); modal('aboutModal',true); };
-$('#aboutClose').onclick=()=>modal('aboutModal',false);
+$('#aboutBtn').onclick=()=>{ openScope(false); setOpen('about'); };
 $('#bugBtn').onclick=()=>{
   const body='What happened:\n\n\nWhat I expected:\n\n\nSteps to reproduce:\n\n\n'+
     '— — —\nCSR v'+CSR_VER+'\nData generated: '+DATA.generated+'\nBrowser: '+navigator.userAgent;
@@ -10551,10 +10617,7 @@ else window.addEventListener('load',()=>setTimeout(maybeShowHint,1200));
 # --------------------------------------------------------------------------- #
 
 def ONBOARD_HTML():
-    return (sc_csr_load.ONBOARD_HTML
-            .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
-            .replace("__CSR_VERSION__", CSR_VERSION)
-            .replace("__CSR_CONTACT__", CSR_CONTACT))
+    return _load_page(sc_csr_load.ONBOARD_HTML)
 
 
 def LIVE_HTML():
@@ -10856,6 +10919,10 @@ def start_tray(url, refresh, quit_):
         else:
             os.startfile(app_dir())
 
+    def quit_asked():
+        if m.ask("CSR", "Quit CSR?\n\nKestrel disconnects and alerts stop."):
+            quit_()
+
     def toggle_autostart():
         m.set_autostart(not m.autostart_enabled())
 
@@ -10867,7 +10934,7 @@ def start_tray(url, refresh, quit_):
              ("Open log", open_log),
              ("Open data folder", lambda: os.startfile(app_dir())),
              None,
-             ("Quit CSR", quit_)]
+             ("Quit CSR", quit_asked)]
     ico = os.path.join(SCRIPT_DIR, "csr.ico")
     t = m.Tray("CSR \u00b7 watching your logs", items, ico_path=ico)
     if not t.start():
@@ -10938,7 +11005,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     state = {"html": None, "configured": False, "generated": None,
              "log_count": 0, "live_path": cfg.get("live_path"),
              "explicit": explicit_logs, "busy": False, "sessions": len(load_archive()),
-             "has_work": False, "seen": time.time()}
+             "has_work": False, "seen": time.time(), "error": None, "who": None}
+    state["first"] = sc_csr_first.wanted(load_config(), state["sessions"])
+    if state["first"]:
+        update_config(first="open")          # closed half way it goes on next time
     gen_lock = threading.Lock()
     pick_req, pick_res = queue.Queue(), queue.Queue()
 
@@ -11016,20 +11086,24 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
 
     def do_generate(quick=False):
         with gen_lock:
-            state["busy"] = True
+            state["busy"], state["error"] = True, None
             tray_tip("CSR \u00b7 scanning your logs")
             try:
                 data = generate(out_path, state["explicit"], state["live_path"],
                                 quick=quick)
             except Exception as e:
                 cerr(f"refresh error: {e}")
-                data = None
+                data, state["error"] = None, f"The logs could not be read. {e}"
             finally:
                 state["busy"] = False
                 tray_tip()
             if not data:
                 state["configured"] = False
+                state["error"] = state["error"] or "No logs in this folder. Start the game once, or pick another folder."
                 return False
+            state["who"] = sc_csr_first.accounts(data)
+            _MY_SHIPS[:] = my_ships(data)
+            sc_loadscene.save(app_dir(), sc_loadscene.record(data, spec_ships()))
             state["html"] = open(out_path, encoding="utf-8").read()
             _PLAN_NOW.clear()                     # the new page has them built in
             state["configured"] = True
@@ -11037,6 +11111,47 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             state["log_count"] = data["log_count"]
             state["sessions"] = data["log_count"]
             return True
+
+    scene_seen = {"c": None, "more": False}
+
+    def load_scene():
+        """What the loading page shows beside the progress."""
+        rec, st = sc_loadscene.load(app_dir()), sc_assets.store()
+        out = sc_loadscene.scene(rec, load_prefs()["main"], st, scene_seen["c"])
+        scene_seen["c"] = (out["ship"] or {}).get("c")
+        if st and rec and not scene_seen["more"]:
+            scene_seen["more"] = True
+            sc_loadscene.more(rec, st, ok=lambda: models_on() and not _sc_process_running())
+        return out
+
+    def first_status():
+        """What the first page asks for twice a second while the logs are read."""
+        who = state["who"] or {}
+        main = load_prefs()["main"].get(who.get("channel")) if state["configured"] else None
+        return {"finished": not state["first"], "work": state["has_work"], "busy": state["busy"], "error": state["error"],
+                "ready": bool(state["configured"] and state["html"]) and not state["busy"], "progress": _PROGRESS, "logs": _PROGRESS.get("logs"),
+                "sessions": state["sessions"], "who": who, "label": sc_csr_first.LABEL.get(who.get("channel"), who.get("channel")),
+                "main": main if any(h == main for h, _n in who.get("accounts") or []) else None}
+
+    def first_answer(req):
+        """{"main": {channel: handle}} saves the main account, {"done": true, "tour": bool} ends the first page."""
+        if not isinstance(req, dict):
+            return False
+        if isinstance(req.get("main"), dict):
+            who = state["who"] or {}
+            ch, h = who.get("channel"), req["main"].get(who.get("channel"))
+            if not any(h == a for a, _n in who.get("accounts") or []):
+                return False
+            with _PREFS_LOCK:
+                cur = load_prefs()
+                cur["main"][ch] = h
+                return bool(save_prefs(cur))
+        if req.get("done") is True:
+            if update_config(first="done", tour="open" if req.get("tour") else "done") is None:
+                cwarn("the first page comes again next time, csr_config.json could not be saved")
+            state["first"] = False
+            return True
+        return False
 
     class UpdateHost:
         """What the updater may use of CSR."""
@@ -11070,13 +11185,13 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     # and the page rebuild after a recording closes run on tlm_worker, never on the
     # recorder thread or a request thread.
     tlm_root = sc_tlm_stats.tlm_dir(app_dir())
-    sc_assets.setup(os.path.join(app_dir(), "models"), models_on)
-    sc_show.setup(os.path.join(app_dir(), "models"), models_on)
+    downloads_setup(os.path.join(app_dir(), "models"))
 
     def models_tidy():
         n, size = sc_assets.tidy(os.path.join(app_dir(), "models"), [sc_assets.store().m, sc_show.store().m])
         if n:
             clog(f"{n} old model files removed, {size / 1e6:.0f} MB", _CY)
+        sc_downloads.library().watch(lambda text: clog(text, _CY))
     late = threading.Timer(120, models_tidy)       # not while the page opens
     late.daemon = True
     late.start()
@@ -11178,8 +11293,11 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 return
             p = self.path.split("?")[0]
             if p in ("/", "/index.html", "/CSR.html", "/sc_stats.html"):
-                if state["configured"] and state["html"]:
+                if state["first"]:
+                    self._send(200, FIRST_HTML(), "text/html; charset=utf-8")
+                elif state["configured"] and state["html"]:
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
+                    html = html.replace("null/*__TOUR__*/", json.dumps({k: load_config().get(k) for k in ("tour", "first")}), 1)
                     html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
                     self._send(200, html, "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:
@@ -11207,6 +11325,11 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "watch": watch_status(),
                     "tlm": recorder.status(),
                     "updates": updates_state()}))
+            elif p == "/api/scene":
+                self._send(200, json.dumps(load_scene()))
+            elif p == "/api/first":
+                state["seen"] = time.time()
+                self._send(200, json.dumps(first_status()))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
@@ -11298,7 +11421,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps({"ok": False, "error":
                     f"Could not save {config_path()}. Folder not saved."}))
                 return
-            state["live_path"] = path
+            state["live_path"], state["error"] = path, None
             self._send(200, json.dumps({"ok": True, "path": path}))
 
         def _send_zip(self):
@@ -11433,6 +11556,19 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 except ValueError:
                     res = {"ok": False, "error": "Bad request."}
                 self._send(200, json.dumps(res))
+            elif p == "/api/first":                # the first page: your main account, then done
+                try:
+                    req = json.loads(self._body() or "{}")
+                except ValueError:
+                    req = None
+                self._send(200, json.dumps({"ok": first_answer(req)}))
+            elif p == "/api/tour":                 # shown, skipped or finished: every browser knows
+                try:
+                    st = json.loads(self._body() or "{}").get("state")
+                except (ValueError, AttributeError):
+                    st = None
+                ok = st in ("open", "done") and update_config(tour=st) is not None
+                self._send(200, json.dumps({"ok": ok}))
             elif p == "/api/prefs":                # pins / main account from the page
                 try:
                     inc = json.loads(self._body() or "{}")
@@ -11525,14 +11661,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # reply first, then bring the process down from a side thread so the
                 # browser actually receives the response
                 threading.Thread(target=_power_down, args=(False,), daemon=True).start()
-            elif p in ("/api/models/all", "/api/models/cancel", "/api/models/on", "/api/models/off",
-                       "/api/models/3d-on", "/api/models/3d-off"):
-                self._body()
-                st = sc_assets.store()
-                ok = {"all": st.start_all, "cancel": st.cancel_all, "on": lambda: models_switch(True),
-                      "off": lambda: models_switch(False), "3d-on": lambda: show_switch(True),
-                      "3d-off": lambda: show_switch(False)}[p.rsplit("/", 1)[1]]()
-                self._send(200, json.dumps({"ok": bool(ok), "models": models_state()}))
+            elif p in ("/api/models/start", "/api/models/stop", "/api/models/remove", "/api/models/set",
+                       "/api/models/on", "/api/models/off", "/api/models/3d-on", "/api/models/3d-off"):
+                self._send(200, json.dumps(models_post(p.rsplit("/", 1)[1], self._body())))
             elif p in ("/api/update/start", "/api/update/cancel", "/api/update/seen", "/api/update/check",
                        "/api/update/settings"):
                 u, what, ok = _UPDATER["u"], p.rsplit("/", 1)[1], False
