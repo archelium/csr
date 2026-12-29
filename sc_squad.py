@@ -24,6 +24,8 @@ ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"       # no I, L, O, U
 CODE_LEN = 10                                       # 50 bits, every guess costs a scrypt run
 SEND_S = 1.0
 RETRY_MAX_S = 15.0
+RETRY_SOON_S = 120.0        # a lost connection is tried again quickly this long, then less and less often
+RETRY_SOON = (1.0, 2.5)     # each member at its own moment, and never more often than SEND_S
 STALE_S = 8.0               # older than this is a last known position
 LOST_S = 60.0               # and older than this no signal
 DROP_S = 600.0              # then the member leaves the list
@@ -302,6 +304,7 @@ class Squad:
         self.wake = threading.Event()
         self.members = {}           # id: {"n", "m": message, "t": when the reading was made, "seen"}
         self.error, self.trip = None, None
+        self.refused = False        # the last try got an answer that asks to stay away
         self.lock = threading.Lock()
         self.conn = None
         self.stop = threading.Event()
@@ -347,7 +350,7 @@ class Squad:
 
     def step(self):
         """One exchange. True when it worked."""
-        t = self.now()
+        t, self.refused = self.now(), False
         try:
             me = self.me_fn() or {}
             self.shard = shard_mark(me.get("shard"))
@@ -358,6 +361,7 @@ class Squad:
                 self.take(json.loads(raw)["m"], self.now())
                 self.error = None
             else:
+                self.refused = status in ERRORS
                 # a proxy in front answers for itself too. The relay's own refusal is an empty object
                 self.error = "Blocked on the way to the uplink." if status == 403 and raw != b"{}" else ERRORS.get(status, "Uplink doesn't work.")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):
@@ -451,10 +455,15 @@ class Squad:
         return self
 
     def _run(self):
-        wait = SEND_S
+        wait, good = SEND_S, self.now()
         while not self.stop.is_set() and self.now() - self.t0 < LONGEST_S:
             t = self.now()
-            wait = SEND_S if self.step() else min(RETRY_MAX_S, wait * 2) * random.uniform(.8, 1.2)
+            if self.step():
+                wait, good = SEND_S, self.now()
+            elif not self.refused and self.now() - good < RETRY_SOON_S:
+                wait = random.uniform(*RETRY_SOON)
+            else:
+                wait = min(RETRY_MAX_S, wait * 2) * random.uniform(.8, 1.2)
             self.wake.wait(max(.05, wait - (self.now() - t)))
             if self.wake.is_set():
                 self.wake.clear()
