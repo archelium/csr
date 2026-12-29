@@ -327,5 +327,15 @@ class SquadTests(unittest.TestCase):
         self.assertEqual(b.state()["members"], [])
 
 
+class BlockedTests(unittest.TestCase):
+    def test_a_refusal_of_the_relay_is_told_from_one_on_the_way(self):
+        q = sq.Squad("http://127.0.0.1:9#" + "k" * 24, sq.new_code(), dict)
+        for raw, said in ((b"{}", "Relay key is wrong."), (b"error code: 1010", "Blocked on the way to the relay.")):
+            q._post = lambda sealed: (403, raw)
+            q.step()
+            self.assertEqual(q.error, said)
+        q.aes.close()
+
+
 if __name__ == "__main__":
     unittest.main()
