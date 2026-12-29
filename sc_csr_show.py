@@ -40,11 +40,12 @@ function shPieces(L,M,cls,body,figure){ const own=M[cls], g=own&&own.slot!=='bac
   const P=L.filter(c=>M[c]).map(c=>{ const m=M[c]; return m.slot==='backpack'?[m.id+'~'+(m.g.includes(g)?g:m.g[0]),c,b]:m.g.includes(g)?[m.id+'~'+g,c,null]:null; }).filter(Boolean);
   return figure&&P.length&&!P.some(p=>M[p[1]].slot==='helmet')?[...P,['head~'+g,'head',null]]:P; }
 // the weapons on a figure: the same kind of list. A: [{slot p, s or a, model, skin, own: attachment slots it comes with, att: [{slot o, b or u, model, skin}]}], hold: the slot
-// that is in the hands. Primary and secondary hang on the backpack where it has places, else on the core, the sidearm on the leg. A weapon without a place is left out
+// that is in the hands. Primary and secondary hang on the backpack where it has places, else on the core, the sidearm on the leg. The game names the side of the weapon that
+// meets the body for each place: left for primary and sidearm, right for the secondary. A weapon without a place is left out
 function shCarry(P,M,G,A,g,hold,M4){ const T=f=>M4.trs(f.slice(0,3),f.slice(3)), R=[], piece=s=>P.find(p=>(M[p[1]]||{}).slot===s), back=m=>{ const o=M4.id(); for(let r=0;r<3;r++){ for(let c=0;c<3;c++) o[c*4+r]=m[r*4+c]; o[12+r]=-(m[r*4]*m[12]+m[r*4+1]*m[13]+m[r*4+2]*m[14]); } return o; };
   for(const w of A){ const W=G.weapons[w.model]; if(!W) continue; let m=null; const c=M4.trs(W.c);
     if(w.slot===hold){ const h=G.hand[w.slot==='a'?'p':'r'][g]; m=M4.mul(T(h),c); }
-    else{ const off=W[w.slot==='s'?'l':'r']; if(!off) continue; for(const s of w.slot==='a'?['legs','undersuit']:['backpack','core','undersuit']){ const p=piece(s), f=p&&(G.armor[p[0]]||{})[w.slot]; if(!f) continue; m=T(f); if(p[2]) m=M4.mul(M4.trs(p[2][0],p[2][1]),m); m=M4.mul(M4.mul(m,back(T(off))),c); break; } }
+    else{ const off=W[w.slot==='s'?'r':'l']; if(!off) continue; for(const s of w.slot==='a'?['legs','undersuit']:['backpack','core','undersuit']){ const p=piece(s), f=p&&(G.armor[p[0]]||{})[w.slot]; if(!f) continue; m=T(f); if(p[2]) m=M4.mul(M4.trs(p[2][0],p[2][1]),m); m=M4.mul(M4.mul(m,back(T(off))),c); break; } }
     if(!m) continue; const at=shFit(W,w,G); R.push([w.model,w.skin,null,{kind:'hand',slot:w.slot,m,hide:at.hide}]); for(const [k,md,sk,f] of at.on) R.push([md,sk,null,{kind:'hand',slot:w.slot+'/'+k,on:[w.slot,f]}]); }
   return R; }
 // the attachments of a weapon: {on: [[slot, model, skin, place from the weapon's middle]], hide: own ones that are off}

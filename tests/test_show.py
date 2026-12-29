@@ -482,10 +482,21 @@ class Page(unittest.TestCase):
 
     ID = [0, 0, 0, 0, 0, 0, 1]
 
+    def test_carried_guns_face_the_way_the_game_hangs_them(self):
+        """The game names the side of a weapon that meets the body: left for primary and sidearm, right for the secondary. Swapped, rifles and the medical gun hung the wrong way round."""
+        got = node("""const G=JSON.parse(require('fs').readFileSync('sc_gear.json','utf8')), R={p:[],s:[],a:[]}, W=['behr_rifle_ballistic_01','klwe_sniper_energy_01','volt_smg_energy_01','behr_pistol_ballistic_01','crlf_medgun_01'];
+          const tr=(p,q)=>{ q=q||[0,0,0,1]; const [x,y,z,w]=q; return [1-2*(y*y+z*z),2*(x*y+z*w),2*(x*z-y*w),0,2*(x*y-z*w),1-2*(x*x+z*z),2*(y*z+x*w),0,2*(x*z+y*w),2*(y*z-x*w),1-2*(x*x+y*y),0,...p,1]; };
+          const mul=(a,b)=>{ const o=Array(16).fill(0); for(let c=0;c<4;c++) for(let r=0;r<4;r++) for(let k=0;k<4;k++) o[c*4+r]+=a[k*4+r]*b[c*4+k]; return o; }, M4={trs:tr,mul,id:()=>tr([0,0,0])};
+          for(const [id,f] of Object.entries(G.armor)) for(const s in f) if(s==='a'||f[s][2]>0) for(const w of W) for(const c of shCarry([[id,'x',null]],{x:{slot:s==='a'?'legs':'core'}},G,[{slot:s,model:w,skin:w}],id.slice(-1),'',M4)) R[s].push(c[3].m[6]);
+          return Object.values(R).map(L=>[L.length,Math.min(...L),Math.max(...L)]);""")
+        for name, (count, low, high) in zip(("primary", "secondary", "sidearm"), got):      # z of the weapon's top: below 0 is to the front. A place in front of the body's middle belongs to a backpack that is turned later
+            self.assertGreater(count, 500, name)
+            self.assertLess(high, .1 if name != "sidearm" else -.5, name)
+
     def test_weapons_on_a_figure(self):
         """the primary hangs on the backpack when that has a place, a held one is in the hand, one without a place is left out"""
         G = {"armor": {"C~m": {"p": [1, 0, 0] + self.ID[3:]}, "B~m": {"p": [5, 0, 0] + self.ID[3:]}}, "hand": {"r": {"m": [9, 0, 0] + self.ID[3:]}},
-             "weapons": {"W": {"c": [0, 0, 2], "r": [0, 1, 0] + self.ID[3:], "l": self.ID, "o": [0, 3, 0] + self.ID[3:], "j": "o"}, "S": {"c": [0, 0, 1]}}}
+             "weapons": {"W": {"c": [0, 0, 2], "l": [0, 1, 0] + self.ID[3:], "r": self.ID, "o": [0, 3, 0] + self.ID[3:], "j": "o"}, "S": {"c": [0, 0, 1]}}}
         M = {"c": {"slot": "core"}, "b": {"slot": "backpack"}}
         run = lambda pieces, hold: node(f"return shCarry({json.dumps(pieces)},{json.dumps(M)},{json.dumps(G)},[{{slot:'p',model:'W',skin:'w',att:[{{slot:'o',model:'S',skin:'s'}}],own:{{o:'x'}}}},{{slot:'s',model:'W',skin:'w'}}],'m','{hold}',Show3D.M4).map(e=>[e[0],e[3].slot,e[3].m?[...e[3].m].slice(12,15):e[3].on,e[3].hide||null])")
         core, pack = ["C~m", "c", None], ["B~m", "b", [[0, 10, 0], [0, 0, 0, 1]]]
