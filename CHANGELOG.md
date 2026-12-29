@@ -146,6 +146,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Improved
+- **Squad:** Back within seconds after a lost connection, before up to 18.
+
 ### Fixed
 - **Last Death:** Fixed the missing direction arrow on the button on phones.
 
