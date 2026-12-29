@@ -246,15 +246,15 @@ def main():
         snap, evs = fr[i]
         return {"state": "live", "reason": "", "snapshot": snap, "events": [{"t": time.time(), "type": e} for e in evs]}
 
-    clip, share, last = {"text": a.clip}, {"full": True}, {}
+    clip, share, last, up = {"text": a.clip}, {"full": True}, {}, {"link": a.relay}
 
     def spot():
         g = ((last.get("log") or {}).get("server") or {}).get("ground")
         g = g and dict(g, id=last["log"]["server"].get("shard"), t=time.time())
         look = ((last.get("log") or {}).get("server") or {}).get("look")
         return types.SimpleNamespace(ground=g, facing=g and look and dict(look, id=g["id"], body=g["body"], t=time.time()))
-    squad = sc_squad_live.Keeper(lambda: a.relay, live, lambda: dict(last.get("log") or {}, me=a.me), spot, lambda: True, lambda: share["full"],
-                                 lambda on: share.update(full=on), lambda: clip["text"], lambda t: clip.update(text=t) or True)
+    squad = sc_squad_live.Keeper(lambda: up["link"], live, lambda: dict(last.get("log") or {}, me=a.me), spot, lambda: True, lambda: share["full"],
+                                 lambda on: share.update(full=on), lambda: clip["text"], lambda t: clip.update(text=t) or True, set_link=lambda v: up.update(link=v))
 
     class H(http.server.BaseHTTPRequestHandler):
         def _send(self, code, body, ctype="application/json; charset=utf-8", extra=None):

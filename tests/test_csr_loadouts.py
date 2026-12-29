@@ -286,9 +286,9 @@ class Hangar(unittest.TestCase):
 
 EVIL = '<img src=x onerror=alert(1)>" onfocus=evil() x="\'><b>'
 PAGE = r"""
-const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{setProperty(){}},dataset:{},setAttribute(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
-globalThis.document={addEventListener(){},querySelectorAll:()=>[],querySelector:El,createElement:()=>El('new'+Math.random()),activeElement:null,hidden:false}; globalThis.addEventListener=()=>{}; globalThis.location={protocol:'http:'}; globalThis.localStorage={getItem:()=>null,setItem(){}}; globalThis.CSS={escape:s=>s};
-const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, fetch=()=>new Promise(()=>{});
+const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{setProperty(){}},dataset:{},setAttribute(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},remove(){},insertAdjacentHTML(){},closest:()=>null,getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
+globalThis.document={addEventListener(){},querySelectorAll:()=>[],querySelector:El,createElement:()=>El('new'+Math.random()),activeElement:null,hidden:false}; globalThis.addEventListener=()=>{}; globalThis.setInterval=()=>0; globalThis.location={protocol:'http:'}; globalThis.localStorage={getItem:()=>null,setItem(){}}; globalThis.CSS={escape:s=>s};
+const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, icon=k=>`<svg data-i="${k}"></svg>`, fetch=()=>new Promise(()=>{});
 """
 
 
@@ -314,7 +314,7 @@ def page(js):
     pick += [re.search(p, st, re.M | re.S)[0] for p in (r"^const SIL=\{.*?\};$", r"^const PIC_V=.*?^function slotHtml", r"^const secBox=.*?$", r"^const findBox=.*?$", r"^const headBox=.*?$")]
     pick[3] = pick[3].rsplit("function slotHtml", 1)[0]
     code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_items.script() + sc_csr_show.script() + sc_csr_loadouts.script()
-    run = code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
+    run = code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#loBody').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "p.js")
         with open(p, "w", encoding="utf-8") as fh:
@@ -349,9 +349,39 @@ class Markup(unittest.TestCase):
         got = page("LO.cur={id:'mod00001',name:'M',kind:'ship',of:'rsi_aurora_mk2',game:'5.0',changed:1,look:{},items:{hardpoint_module:{c:'rsi_aurora_mk2_module_missile'}}}; LO.view='one'; HG.paints.rsi_aurora_mk2={}; HG.pick='hardpoint_module'; loPage(); const a=html(); HG.pick='hardpoint_module/missile_01_rack'; loPage(); const b=html(); LO.cur={...LO.cur,of:'rsi_galaxy',items:{}}; HG.paints.rsi_galaxy={}; HG.pick='hardpoint_module'; loPage(); return [a,b,html()];")
         self.assertIn("Aurora Mk II TS Module", got[0])
         self.assertIn("8x S2 Missile, 1x S1 Shield", got[0])
-        self.assertIn('data-hgc=""', got[0])
+        self.assertIn('data-looff=""', got[0])
         self.assertIn("S2 Missile Racks", got[1])
-        self.assertNotIn('data-hgc=""', got[2])             # the Galaxy only swaps
+        self.assertNotIn('data-looff=""', got[2])           # the Galaxy only swaps
+
+    SHIP = "HG.paints.orig_m80={}; LO.cur={id:'a',name:'M80',kind:'ship',of:'orig_m80',game:'5.0',changed:1,look:{},items:{}}; LO.list=[LO.cur]; LO.view='one'; const G='hardpoint_weapon_frontleft/hardpoint_class_2', at=id=>(LO.cur.items[id]||{}).c; "
+
+    def test_remove_and_undo(self):
+        a = page(self.SHIP + "loOut(G,true); const off=LO.cur.items, said=LO.say.text, h=html(); loUndo(); return [off,said,h,LO.cur.items,LO.hist.length];")
+        self.assertTrue(a[0] and all(v == {"c": ""} for v in a[0].values()))
+        self.assertTrue(a[1].endswith(" Removed"))
+        self.assertIn("Empty Slot", a[2])
+        self.assertIn('data-lo="undone"', a[2])
+        self.assertEqual(a[3:], [{}, 0])
+
+    def test_one_part_back_to_stock(self):
+        a = page(self.SHIP + "const c=loChoices(IT.d,loSlots(IT.d,LO.cur).find(s=>s.id===G)).find(r=>r.c!==loSlots(IT.d,LO.cur).find(s=>s.id===G).stock).c; HG.pick=G; HG.who=''; hgPut(c); const one=at(G); loOut(G,false); return [c,one,LO.cur.items,LO.hist.length];")
+        self.assertEqual(a[0], a[1])
+        self.assertEqual(a[2:], [{}, 2])
+
+    def test_what_must_stay_has_no_x(self):
+        h = page(self.SHIP + "loPage(); return [html()];")[0]
+        for box in h.split('<div class="hx ')[1:]:
+            self.assertFalse(re.search(r"Power Plant|Cooler|Quantum Drive|Radar|Life Support", box) and "data-looff" in box, box[:300])
+        cut = page("HG.paints.drak_cutlass_black={}; LO.cur={id:'a',name:'C',kind:'ship',of:'drak_cutlass_black',game:'5.0',look:{},items:{}}; LO.view='one'; loPage(); return html();")
+        self.assertRegex(cut, r'<div class="hx fx[^>]*><button[^>]*disabled>.*?data-i="lock"')
+
+    def test_the_start_page(self):
+        a = page("LO.list=[{id:'a',name:'Night Run',kind:'ship',of:'orig_m80',items:{}}]; const go=()=>{ loBody(); return El('#loBody').innerHTML; }; LO.find='night'; const n=go(); LO.find='m80'; const m=go(); LO.find='zzz'; return [n,m,go()];")
+        self.assertIn("Night Run", a[0])
+        self.assertNotIn("data-loship", a[0])
+        self.assertIn('data-loship="orig_m80"', a[1])
+        self.assertIn("Night Run", a[1])                    # a saved one is found by its ship too
+        self.assertIn("Nothing Found", a[2])
 
     def test_list_and_compare(self):
         self.clean("loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")

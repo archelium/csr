@@ -86,8 +86,9 @@ each, with the servers you were on and how they ran, also after a recording is d
 recordings** removes them.
 
 ## Squad
-Off by default. Without a link in **Settings > Kestrel > Squad Uplink** no part of it runs and no server is contacted. With a link, nothing is
-sent until you start or join a squad. Then CSR sends data to the other members once a second, through that uplink, a relay server. You choose how much:
+Off until you start or join a squad. Before that nothing is sent and no server is contacted. In a squad, CSR sends data to the other members
+once a second, through an uplink, the relay server of your group. CSR has none of its own. The uplink comes from **Settings > Kestrel** or out of an
+invite, and CSR asks you before it uses or replaces one from an invite. You choose how much is sent:
 
 - **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
@@ -98,10 +99,11 @@ Markers and orders you put on the map, and your answers to them, go to the squad
 - It is encrypted on your PC. Only members with the squad code can read it. The relay can't.
 - The relay sees your IP address, when your squad is active and how many are in it. It writes nothing of that to disk and forgets the
   encrypted messages after 15 seconds. It belongs to whoever gave you the link. A service in front of it, such as Cloudflare, sees the same.
-- **PASTE FROM PC** on Kestrel reads your clipboard once, at that tap, and uses only a squad code in it. **COPY TO PC** puts the code there.
+- **PASTE FROM PC** on Kestrel reads your clipboard once, at that tap, and uses only an invite or a squad code in it. **COPY TO PC** puts your
+  invite there: the squad code and the uplink with its key. Whoever has it can join the squad, and use the uplink until its owner changes the key.
 - Other members see your last position and status for up to 10 minutes after you lose the connection.
 - It ends when you press LEAVE, leave the party, close CSR, or when the game was closed for 5 minutes, and after 12 hours at the latest.
-- The relay's link is kept in `csr_config.json`. CSR never saves the squad code or what other members send.
+- The uplink is kept in `csr_config.json`. CSR never saves the squad code or what other members send.
 
 ## Tablet & phone access
 Off by default. When you turn it on, CSR listens on your local network on one port
@@ -118,4 +120,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-29 · CSR v2.0.0-beta.42_
+_Last updated: 2026-12-29 · CSR v2.0.0-beta.43_

@@ -120,7 +120,7 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.42"
+CSR_VERSION = "2.0.0-beta.43"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -701,8 +701,7 @@ def tlm_settings():
 
 def tlm_public(s):
     """Settings for a page: no keys. Of the relay link only the host, its key opens the relay."""
-    link = sc_squad.parse_link(s.get("relay"))
-    return {**{k: v for k, v in s.items() if k not in ("phone_key", "relay")}, "relay_host": link[1] if link else None}
+    return {**{k: v for k, v in s.items() if k not in ("phone_key", "relay")}, "relay_host": sc_squad.link_host(s.get("relay"))}
 
 
 def save_tlm_settings(changes):
@@ -1380,7 +1379,8 @@ def start_squad(live):
     if _SQUAD is None:
         _SQUAD = sc_squad_live.Keeper(lambda: tlm_settings().get("relay"), live, lambda: sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]),
                                       lambda: _SHARD_READER, _sc_process_running, lambda: tlm_settings().get("squad_full") is not False,
-                                      lambda on: save_tlm_settings({"squad_full": on}), sc_where.clip_text, sc_where.clip_set)
+                                      lambda on: save_tlm_settings({"squad_full": on}), lambda: sc_where.clip_text(1000), sc_where.clip_set,
+                                      set_link=lambda link: save_tlm_settings({"relay": link}))
         atexit.register(_SQUAD.close)
 
 
@@ -9274,7 +9274,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmrow"><label for="tlmRelay">Squad Uplink <b class="tlmbeta">BETA</b></label>
         <span id="tlmRelayOn" style="display:none"><b id="tlmRelayHost"></b> <button class="mbtn ghost tlmbtn" id="tlmRelayOff" type="button">Remove</button></span>
         <span id="tlmRelayIn"><input type="password" id="tlmRelay" placeholder="https://host#key" autocomplete="off" spellcheck="false"> <button class="mbtn ghost tlmbtn" id="tlmRelaySave" type="button">Save</button></span></div>
-      <div class="tlmrow tlmhint" id="tlmRelayHint">Paste the link of your group's uplink. Kestrel then has a SQUAD tab. Nothing is sent before you create or join a squad.</div>
+      <div class="tlmrow tlmhint" id="tlmRelayHint">Only for the owner of a group's server. Everyone else pastes an invite on Kestrel's SQUAD tab. Nothing is sent before you create or join a squad.</div>
       <div class="tlmerr" id="kesErr"></div>
     </div>
   </section>
@@ -9418,6 +9418,12 @@ const ICON = {
   npc:_SVG('<rect x="5" y="8" width="14" height="11" rx="2.6"/><path d="M12 4.6v3.4"/><circle cx="12" cy="4" r="1.2" fill="currentColor" stroke="none"/><circle cx="9.6" cy="13" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.4" cy="13" r="1.15" fill="currentColor" stroke="none"/><path d="M9.8 16h4.4"/><path d="M5 11.6H3.4M20.6 11.6H19"/>'),
   compass:_SVG('<circle cx="12" cy="12" r="8.6"/><path d="M15.4 8.6l-2 4.8-4.8 2 2-4.8z"/>'),
   warning:_SVG('<path d="M12 4l8.5 15.2H3.5z"/><path d="M12 9.8v4.2"/><circle cx="12" cy="16.7" r="1" fill="currentColor" stroke="none"/>'),
+  undo:_SVG('<path d="M8.5 5L4.5 9l4 4"/><path d="M4.5 9h9.2a5.3 5.3 0 010 10.600H9"/>'),
+  copy:_SVG('<rect x="8.500" y="8.500" width="11.500" height="11.500" rx="1.800"/><path d="M15.500 8.500V5.800A1.800 1.800 0 0013.700 4H5.800A1.800 1.800 0 004 5.800v7.900a1.800 1.800 0 001.800 1.800h2.700"/>'),
+  trash:_SVG('<path d="M4.500 6.800h15M9.500 6.800V4.600a1 1 0 011-1h3a1 1 0 011 1v2.200"/><path d="M6.500 6.800l.8 12.200a1.400 1.400 0 001.400 1.300h6.600a1.400 1.400 0 001.400-1.300l.8-12.200"/><path d="M10.200 10.800v5.600M13.800 10.800v5.600"/>'),
+  share:_SVG('<circle cx="17.500" cy="5.800" r="2.300"/><circle cx="6.500" cy="12" r="2.300"/><circle cx="17.500" cy="18.200" r="2.300"/><path d="M8.600 10.900l6.800-3.900M8.600 13.100l6.800 3.900"/>'),
+  close:_SVG('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  lock:_SVG('<rect x="5.500" y="10.500" width="13" height="9.500" rx="1.800"/><path d="M8.500 10.500V8a3.500 3.500 0 017 0v2.500"/>'),
   yes:_SVG('<circle cx="12" cy="12" r="8.4"/><path d="M8.3 12.2l2.6 2.6 4.8-5.6"/>'),
   medical:_SVG('<rect x="4" y="6" width="16" height="13" rx="2"/><path d="M12 9.5v6M9 12.5h6"/><path d="M9 6V4.5h6V6"/>'),
   no:_SVG('<circle cx="12" cy="12" r="8.4"/><path d="M9 9l6 6M15 9l-6 6"/>'),
@@ -10421,7 +10427,7 @@ function tlmRender(st){
   $('#tlmPowerKeys').checked=!!s.power_keys;
   $('#tlmRelayOn').style.display=s.relay_host?'':'none'; $('#tlmRelayIn').style.display=s.relay_host?'none':'';
   $('#tlmRelayHost').textContent=s.relay_host||'';
-  $('#tlmRelayHint').textContent=(s.relay_host?'':"Paste the link of your group's uplink. Kestrel then has a SQUAD tab. ")+'Nothing is sent before you create or join a squad.';
+  $('#tlmRelayHint').textContent=(s.relay_host?'':"Only for the owner of a group's server. Everyone else pastes an invite on Kestrel's SQUAD tab. ")+'Nothing is sent before you create or join a squad.';
   const ph=st.phone||{};
   $('#tlmPhoneBox').style.display=(s.phone&&ph.url)?'':'none';
   $('#tlmQr').innerHTML=ph.qr_svg||'';
