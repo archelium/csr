@@ -146,6 +146,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Site Plan:** People by mission difficulty, time to the next spawn, floors, free landing area with the largest ship for it, and cover.
+- **Places:** Gravity and air of every planet and moon.
+- **Site Plan:** Biome, temperature, possible weather, gravity and air.
+
 ### Fixed
 - **Last Death:** Fixed the missing direction arrow on the button on phones.
 
