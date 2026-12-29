@@ -212,7 +212,7 @@ function bpBack(){
 }
 function bpPick(k){ const w=$('.s-board .s-wall'), had=BP.key!=null; if(w) Object.assign(BP,{top:w.scrollTop,page:scrollY}); Object.assign(BP,{key:k,had:null,tab:'',way:null}); redraw(); scrollTo(0,0); const b=!had&&$('[data-bpback]'); if(b) b.focus({preventScroll:true}); }
 document.addEventListener('click',e=>{   // the menu and the links to all blueprints open the collection
-  const x=e.target.closest('[data-sec="blueprints"],[data-goto="blueprints"]'); if(!x) return; BP.key=null; if(x.dataset.goto) bpReset();
+  const x=e.target.closest('[data-sec="blueprints"],[data-goto="blueprints"]'); if(!x) return; if(section==='blueprints'||x.dataset.goto) BP.key=null; if(x.dataset.goto) bpReset();
 },true);
 document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.bpsel; if(!k) return; BP[k]=e.target.value; BP.top=0; $('#bpBoard').innerHTML=bpBoard(); const s=$(`[data-bpsel="${k}"]`); if(s) s.focus({preventScroll:true}); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented&&section==='blueprints'&&BP.key!=null&&!document.querySelector('.modal-back.on,.modal-back.open')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'')) bpBack(); });
