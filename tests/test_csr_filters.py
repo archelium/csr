@@ -29,12 +29,13 @@ class Model(unittest.TestCase):
         self.assertEqual(list(t["zoom"]), ["1x", "2x", "3x", "4x", "8x", "16x"])
         self.assertTrue({"Cannon", "Repeater", "Gatling", "Scattergun"} <= set(g["type"]))
         self.assertEqual(list(m["size"])[:3] + list(m["size"])[-1:], ["S1", "S2", "S3", "S12"])      # by number
+        self.assertEqual(list(g["size"]), [f"S{n}" for n in range(1, 11)])          # one gun of S8 and of S9, still a choice
         self.assertEqual(list(s["size"]), ["Small", "Medium", "Large", "Capital"])
         self.assertEqual(list(s["kind"]), ["Ship", "Snub", "Ground Vehicle"])
         self.assertTrue({"Pistol", "SMG", "LMG", "Shotgun", "Sniper Rifle"} <= set(w["type"]))
 
     def test_a_single_hit_has_no_button(self):
-        bad = node("return Object.keys(FL_GROUPS).flatMap(k=>Object.entries(opts(k)).flatMap(([g,O])=>Object.entries(O).filter(([w,n])=>n<2&&w!=='Super Heavy').map(q=>[k,g,...q])))")
+        bad = node("return Object.keys(FL_GROUPS).flatMap(k=>Object.entries(opts(k)).flatMap(([g,O])=>Object.entries(O).filter(([w,n])=>n<2&&!['Super Heavy','S8','S9'].includes(w)).map(q=>[k,g,...q])))")
         self.assertEqual(bad, [])
         self.assertEqual(node("return opts('helmet').weight['Super Heavy']"), 1)
 

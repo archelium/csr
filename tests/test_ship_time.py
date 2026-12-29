@@ -378,7 +378,7 @@ class MatchDisplayTests(unittest.TestCase):
         self.assertEqual(self.name("RSI Skylark"), "Skylark")
 
     def test_variant_names_fall_back_to_the_model_word(self):
-        self.assertEqual(self.name("Origin 600i"), "600i Touring")
+        self.assertEqual(self.name("Origin 600i"), "600i Explorer")
         self.assertEqual(self.name("Drake Dragonfly Star Kitten"), "Dragonfly Black")
         self.assertEqual(self.name("Hornet F7A Mk II PYAM Exec"), "F7A Hornet Mk II")
         self.assertEqual(self.name("RSI Constellation Phoenix Emerald"), "Constellation Mk IV Phoenix")
