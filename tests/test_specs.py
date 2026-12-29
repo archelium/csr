@@ -72,6 +72,55 @@ class Ammo(unittest.TestCase):
         self.assertEqual(a, {"dmg": {"p": 12}, "boom": {"e": 7}, "drop": [40, .05, 10], "v": 550, "range": 1100})
 
 
+class ModuleSlots(unittest.TestCase):
+    """Which slots are for modules and what goes in, on small records."""
+    @staticmethod
+    def slot(flags="$editable", kind="Module", need="", has="", lo=1, hi=3):
+        return B.port(ET.fromstring(f'<SItemPortDef Name="m" MinSize="{lo}" MaxSize="{hi}" Flags="{flags}" RequiredPortTags="{need}" PortTags="{has}"><Types><SItemPortDefTypes Type="{kind}"><SubTypes><Enum value="UNDEFINED"/></SubTypes></SItemPortDefTypes></Types></SItemPortDef>'))
+
+    @staticmethod
+    def part(name="A", tags="", need="", s=1, kind="Module"):
+        return {"type": kind, "sub": "UNDEFINED", "s": s, "tags": B.tags(tags), "need": B.tags(need), "name": name}
+
+    def test_both_kinds_of_files_say_the_same(self):
+        v = B.port(ET.fromstring('<ItemPort minSize="1" maxsize="3" flags="$editable" requiredTags="$Fits"><Types><Type type="Module" subtypes="UNDEFINED"/></Types></ItemPort>'))
+        self.assertEqual({k: v[k] for k in ("types", "lo", "hi", "flags", "need")}, {k: self.slot(need="$Fits")[k] for k in ("types", "lo", "hi", "flags", "need")})
+
+    def test_tags_count_both_ways(self):
+        self.assertTrue(B.fits(self.slot(need="$ship", has="own"), self.part(tags="Ship other", need="$Own")))
+        self.assertFalse(B.fits(self.slot(need="ship"), self.part()))
+        self.assertFalse(B.fits(self.slot(), self.part(need="own")))
+        self.assertFalse(B.fits(self.slot(), self.part(s=4)))
+        self.assertFalse(B.fits(self.slot(), self.part(kind="Door")))
+
+    def test_what_a_player_can_swap(self):
+        two = {"a": self.part(), "b": self.part("B"), "c": self.part("")}
+        self.assertEqual(B.swaps({"m": (self.slot(), "")}, two), [["m", "", ["a", "b"], 1]])
+        self.assertEqual(B.swaps({"m": (self.slot("$editable swaponly"), "a")}, two), [["m", "a", ["a", "b"]]])
+        self.assertEqual(B.swaps({"m": (self.slot("$editable swaponly"), "")}, two), [])        # never anything in it
+        self.assertEqual(B.swaps({"m": (self.slot("$uneditable"), "a")}, two), [])
+        self.assertEqual(B.swaps({"m": (self.slot(kind="Door"), "a")}, two), [])
+        self.assertEqual(B.swaps({"m": (self.slot(), "")}, {"a": self.part()}), [])             # one part is no choice
+
+    def test_the_shipped_list(self):
+        d, seen = REAL.d, {}
+        for c, s in d["ships"].items():
+            for slot, stock, fit, *empty in s.get("mods", ()):
+                self.assertGreater(len(fit), 1, c)
+                self.assertTrue(stock or empty, c)
+                for m in fit:
+                    self.assertTrue(d["of"][m][1], m)
+                    self.assertIn(d["specs"][d["of"][m][0]]["k"], ("module", "mount"))
+                    seen[m] = 1
+                    for b in d["brings"].get(m, ()):
+                        self.assertTrue(not b[1] or b[1] in d["of"], b)
+        self.assertEqual(sum(m.startswith("grey_shiv_") for m in seen), 12)
+        self.assertEqual({m: REAL.of(m).get("scu") for m in seen if REAL.of(m).get("scu")}, {
+            "argo_mpuv_module_1c_cargopod": 4, "argo_mpuv_module_1t_cargogrid": 16, "rsi_aurora_mk2_module_cargo": 6, "aegs_retaliator_module_front_cargo": 36,
+            "aegs_retaliator_module_rear_cargo": 36, "rsi_galaxy_module_cargo": 512, "rsi_galaxy_module_medical": 4})
+        self.assertFalse([c for c in d["ships"] if c.startswith("glsn_shiv_temp")])               # the kits are no ships
+
+
 class Agreed(unittest.TestCase):
     TEXT = r"Item Type: Heavy Armor\nDamage Reduction: 40%\nTemp. Rating: -75 / 105 \nRadiation Protection: 52,800 REM\nRadiation Scrub Rate: 145.8 REM/s"
 

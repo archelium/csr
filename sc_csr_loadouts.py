@@ -34,21 +34,31 @@ LOADOUTS_CSS = r"""
 """
 
 LOADOUTS_MODEL_JS = r"""
-const LO_SHIP=[['gun','Guns'],['utility','Utility'],['rack','Missile Racks'],['missile','Missiles & Bombs'],['shield','Shields'],['power','Power Plants'],['cooler','Coolers'],['quantum','Quantum Drives'],['radar','Radars'],['life','Life Support']];
+const LO_SHIP=[['module','Modules'],['gun','Guns'],['utility','Utility'],['rack','Missile Racks'],['missile','Missiles & Bombs'],['shield','Shields'],['power','Power Plants'],['cooler','Coolers'],['quantum','Quantum Drives'],['radar','Radars'],['life','Life Support']];
 const LO_BODY=[['helmet','Helmet'],['core','Core'],['arms','Arms'],['legs','Legs'],['undersuit','Undersuit'],['backpack','Backpack']], LO_ARMS=[['p','Primary'],['s','Secondary'],['a','Sidearm']], LO_ATT=[['o','Optic'],['b','Barrel'],['u','Underbarrel']];
 // where the slot is, the mount's name for the gun in it. What kind it is stands above it
 const LO_WAY='front|rear|back|top|bottom|upper|lower|left|right|side|center', LO_SPLIT=new RegExp(`(${LO_WAY}|remote|manned|missile|shield|bomb|mounted|torpedo|tractor|quantum|generator)(?=${LO_WAY}|turret|cannon|mount|rack|launcher|generator|gun|bay|beam|drive|\\d)`,'gi');
 const loLabel=id=>{ const S=id.split('/').map(p=>itPart(p.replace(LO_SPLIT,'$1 ')).replace(/\bAttach$/,'').trim()).filter(p=>!/^(Class|Item ?port)/i.test(p)).map(p=>p.replace(/\b(Weapons?|Guns?|Missile ?racks?|Missile Launcher|Shield( Generator)?|Power ?plant|Power Plant|Coolers?|Radar|Quantum Drive|Life ?support|Life Support|Pylon|Torpedo rack|Tractor Beam|Generator)\b/gi,'').replace(/\bL\b/,'Left').replace(/\bR\b/,'Right').replace(/ +/g,' ').trim()).filter(Boolean); return S.join(', '); };
+// the module slots of a ship and the ones their modules add. {slots, rest: the ship's own list without what a taken out module had}
+function loMods(D,L){ const I=L.items||{}, ship=D.ships[L.of][2], M=(ship.mods||[]).map(([id,stock,fit,empty])=>{ const cur=I[id]?I[id].c:stock, n=loLabel(id).replace(/\b(Modular Room|Addon|Module)\b/g,'').trim()||'Center'; return {id,ids:[id],kind:'module',group:'module',n:/^hardpoint_module$/.test(id)?'':n,stock,cur,lo:0,hi:0,t:'',opts:stock&&!fit.includes(stock)?[stock,...fit]:fit,empty:!!empty,shut:false}; });
+  const own=new Set(M.map(m=>m.id)), off=M.filter(m=>m.cur!==m.stock).map(m=>m.id+'/');
+  return {M,rest:ship.load.filter(p=>!own.has(p[0])&&!off.some(o=>p[0].startsWith(o))),add:M.filter(m=>m.cur&&m.cur!==m.stock&&m.opts.includes(m.cur)).flatMap(m=>((D.brings||{})[m.cur]||[]).map(([p,c,lo,hi,shut,k,t])=>({id:m.id+'/'+p,stock:c,lo,hi,shut:!!shut,k,t})))}; }
+// what hangs in or on a ship and is no slot of its own: mounts. They use power and have a mass too
+const loRest=(D,L)=>{ const q=loMods(D,L); return [...q.rest.map(p=>p[1]),...q.add.map(a=>a.stock)].map(c=>c&&D.spec(c)).filter(x=>x&&!LO_SHIP.some(k=>k[0]===x.k)); };
+// {place: class} for the 3D view, modules and what they bring included
+const loHung=(D,L)=>{ const I=L.items||{}, q=loMods(D,L), G={}; for(const p of D.ships[L.of][2].load) G[p[0]]=''; for(const p of q.rest) G[p[0]]=I[p[0]]?I[p[0]].c:p[1]; for(const a of q.add) G[a.id]=I[a.id]?I[a.id].c:a.stock; for(const m of q.M) G[m.id]=m.cur; return G; };
 // every slot of a loadout: {id, ids (missiles of a rack go together), kind, group, n, stock, cur, lo, hi, t, shut, bad}
 function loSlots(D,L){
-  const I=L.items||{}, cur=(id,stock)=>I[id]?I[id].c:stock, out=[], add=s=>{ const x=s.cur&&D.spec(s.cur); s.bad=!!s.cur&&s.cur!==s.stock&&(!x||!loFits(s,x)); out.push(s); return s; };
+  const I=L.items||{}, cur=(id,stock)=>I[id]?I[id].c:stock, out=[], add=s=>{ const x=s.cur&&D.spec(s.cur); s.bad=s.opts?s.cur!==s.stock&&(s.cur?!x||!s.opts.includes(s.cur):!s.empty):!!s.cur&&s.cur!==s.stock&&(!x||!loFits(s,x)); out.push(s); return s; };
   if(L.kind==='ship'){
-    const load=D.ships[L.of][2].load, kind=new Map(), swapped=new Set(), sets=new Map(), missile=(up,id,stock,lo,hi,t,shut)=>{ const k=[up,stock,lo,hi,t,shut].join('|'), h=sets.get(k); if(h&&h.cur===cur(id,stock)) h.ids.push(id); else sets.set(k,add({id,ids:[id],kind:'missile',group:'missile',n:loLabel(up||id),stock,cur:cur(id,stock),lo,hi,t,shut})); };
-    for(const [id,stock,lo,hi,shut] of load){
-      const x=D.spec(stock), up=id.includes('/')?id.slice(0,id.lastIndexOf('/')):''; kind.set(id,x&&x.k); if(!x||!LO_SHIP.some(k=>k[0]===x.k)) continue;
+    const {M,rest,add:more}=loMods(D,L), load=[...rest,...more.map(a=>[a.id,a.stock,a.lo,a.hi,a.shut?1:0,a])], kind=new Map(), swapped=new Set(), sets=new Map(), missile=(up,id,stock,lo,hi,t,shut)=>{ const k=[up,stock,lo,hi,t,shut].join('|'), h=sets.get(k); if(h&&h.cur===cur(id,stock)) h.ids.push(id); else sets.set(k,add({id,ids:[id],kind:'missile',group:'missile',n:loLabel(up||id),stock,cur:cur(id,stock),lo,hi,t,shut})); };
+    M.forEach(add);
+    for(const [id,stock,lo,hi,shut,a] of load){
+      const x=stock?D.spec(stock):a&&{k:a.k,t:a.t}, up=id.includes('/')?id.slice(0,id.lastIndexOf('/')):''; kind.set(id,x&&x.k); if(!x||!LO_SHIP.some(k=>k[0]===x.k)) continue;
       if(x.k==='missile'){ if(kind.get(up)==='missile'||swapped.has(up)) continue; const p=(D.racks[(load.find(q=>q[0]===up)||[])[1]]||[]).find(q=>q[0].toLowerCase()===id.slice(up.length+1).toLowerCase()); missile(up,id,stock,lo,hi,p?p[3]:x.t||'',!!shut); continue; }
-      const s=add({id,ids:[id],kind:x.k,group:x.k,n:loLabel(id),stock,cur:cur(id,stock),lo,hi,t:x.t||'',shut:!!shut||!!x.own});
-      if(x.k==='rack'&&s.cur!==stock){ swapped.add(id); if(!s.bad) for(const [p,a,b,t] of D.racks[s.cur]||[]) missile(id,id+'/'+p,'',a,b,t,false); }
+      const s=add({id,ids:[id],kind:x.k,group:x.k,n:a?loLabel(id.slice(M.find(m=>id.startsWith(m.id+'/')).id.length+1)):loLabel(id),stock,cur:cur(id,stock),lo,hi,t:x.t||'',shut:!!shut||!!x.own});
+      const bare=a&&s.cur&&!load.some(q=>q[0].startsWith(id+'/'));      // a rack a module brings, without missiles
+      if(x.k==='rack'&&(s.cur!==stock||bare)){ swapped.add(id); if(!s.bad) for(const [p,a,b,t] of D.racks[s.cur]||[]) missile(id,id+'/'+p,'',a,b,t,false); }
     }
     return out;
   }
@@ -60,21 +70,21 @@ function loSlots(D,L){
   }
   return out;
 }
-function loFits(s,x){ if(s.shut||x.own) return false; const k=s.kind, size=s.lo<=x.s&&x.s<=s.hi;
+function loFits(s,x){ if(s.shut||x.own||s.opts) return false; const k=s.kind, size=s.lo<=x.s&&x.s<=s.hi;
   if(k==='armor') return x.k==='armor'&&x.slot===s.t&&(s.t!=='backpack'||size&&(!s.w||!x.cores||x.cores.includes(s.w)));
   if(k==='attachment') return x.k==='attachment'&&x.at===s.t&&size&&(!s.ammo||(x.ammo||'').includes(s.ammo));
   return x.k===k&&size&&s.t.split('|').includes(x.t||''); }
-const loAlike=(S,s)=>S.filter(q=>!q.shut&&q.kind===s.kind&&q.lo===s.lo&&q.hi===s.hi&&q.t===s.t&&q.ammo===s.ammo&&(s.kind!=='weapon'&&s.kind!=='attachment'));
+const loAlike=(S,s)=>s.opts?[s]:S.filter(q=>!q.shut&&q.kind===s.kind&&q.lo===s.lo&&q.hi===s.hi&&q.t===s.t&&q.ammo===s.ammo&&(s.kind!=='weapon'&&s.kind!=='attachment'));
 // a part goes into slots: the loadout after it. Back to stock is no entry, a new rack or weapon starts with its own
 function loPut(D,L,slots,c){ const I={...L.items};
-  for(const s of slots) for(const id of s.ids){ if(s.kind==='rack'||s.kind==='weapon') if(s.cur!==c) for(const k in I) if(k.startsWith(id+'/')) delete I[k]; if(c===s.stock) delete I[id]; else I[id]=c===s.cur&&I[id]?I[id]:{c}; }
+  for(const s of slots) for(const id of s.ids){ if(['rack','weapon','module'].includes(s.kind)) if(s.cur!==c) for(const k in I) if(k.startsWith(id+'/')) delete I[k]; if(c===s.stock) delete I[id]; else I[id]=c===s.cur&&I[id]?I[id]:{c}; }
   return {...L,items:I}; }
 // what it adds up to: [[title, [[label, value, unit, 1 when less is better, 0 when neither]]]]
 function loSums(D,L){
   const S=loSlots(D,L), X=[], A=[], add=(t,R)=>{ R=R.filter(r=>r[1]!=null); if(R.length) A.push([t,R]); }; S.forEach(s=>{ const x=s.cur&&!s.bad&&D.spec(s.cur); if(x) for(let i=0;i<s.ids.length;i++) X.push(x); });
   const of=k=>X.filter(x=>x.k===k), sum=(R,f)=>R.reduce((a,x)=>a+(f(x)||0),0);
   if(L.kind==='ship'){
-    for(const p of D.ships[L.of][2].load){ const x=D.spec(p[1]); if(x&&!LO_SHIP.some(k=>k[0]===x.k)) X.push(x); }       // mounts use power too
+    X.push(...loRest(D,L));
     const G=of('gun').filter(itFires), M=of('missile'), q=of('quantum')[0], had=k=>S.some(s=>s.kind===k), open=G.filter(x=>itDps(x)==null).length;
     add('Firepower, All Guns',had('gun')?[['Peak Damage per Second',sum(G,itDps)],['Guns Not Counted',open||null,'',0]]:[]);
     add('Missiles & Bombs',had('missile')||had('rack')?[['Carried',M.length],['Damage, All Together',sum(M,x=>itSum(x.boom))]]:[]);
@@ -102,7 +112,7 @@ const LO_FUEL={1:.00498,2:.02038,3:.02832}, LO_JUMP=50;      // SCU per Gm by dr
 function loStats(D,L){
   const S=loSlots(D,L), ship=D.ships[L.of][2], X=[], R=[], sum=(A,f)=>A.reduce((a,x)=>a+(f(x)||0),0), has=(...K)=>S.some(s=>K.includes(s.kind)), add=(g,k,n,v,u,o={})=>{ if(v!=null&&!Number.isNaN(v)) R.push({g,k,n,v,u:u||'',...o}); };
   S.forEach(s=>{ const x=s.cur&&!s.bad&&D.spec(s.cur); if(x) for(let i=0;i<s.ids.length;i++) X.push(x); });
-  for(const p of ship.load){ const x=D.spec(p[1]); if(x&&!LO_SHIP.some(k=>k[0]===x.k)) X.push(x); }
+  X.push(...loRest(D,L));
   const of=k=>X.filter(x=>x.k===k), F=of('gun').filter(itFires), G=F.map(loGun), M=of('missile'), sh=of('shield'), q=of('quantum')[0], sig=ship.sig||[];
   if(has('gun')){ add('Firepower','burst','Burst Damage',sum(G,g=>g&&g.burst),'/s'); add('Firepower','steady','Sustained Damage',sum(G,g=>g&&g.steady),'/s',{calc:1}); add('Firepower','open','Guns Not Counted',G.filter(g=>!g).length||null,'',{low:0}); }
   if(has('missile','rack')){ add('Missiles & Bombs','carried','Carried',M.length); add('Missiles & Bombs','boom','Damage, All Together',sum(M,x=>itSum(x.boom))); }
@@ -111,6 +121,9 @@ function loStats(D,L){
   if(sig[1]) add('Signature','em','EM, All Parts On',sum(X,x=>x.em)*sig[1],'',{low:1,calc:1}); if(sig[0]) add('Signature','ir','IR, All Parts On',sum(X,x=>x.ir)*sig[0],'',{low:1,calc:1});
   if(q){ const v=q.speed/1e6, a=q.acc&&q.acc[1]/1e6; add('Quantum Travel','speed','Speed',v,'Mm/s'); add('Quantum Travel','spool','Spool Up',q.spool,'s',{low:1}); add('Quantum Travel','wait','Cooldown',q.wait,'s',{low:1});
     if(a) add('Quantum Travel','jump',`Jump of ${LO_JUMP} Gm`,LO_JUMP*1000>v*v/a?LO_JUMP*1000/v+v/a:2*Math.sqrt(LO_JUMP*1000/a),'s',{low:1,calc:1}); if(LO_FUEL[q.s]&&(ship.fuel||[])[1]) add('Quantum Travel','range','Range',ship.fuel[1]/LO_FUEL[q.s],'Gm',{calc:1}); }
+  const mods=S.filter(s=>s.opts), on=mods.map(s=>s.cur&&!s.bad&&D.spec(s.cur)).filter(Boolean), some=f=>mods.some(s=>s.opts.some(c=>f(D.spec(c)||{})));
+  if(some(x=>x.scu)&&!some(x=>x.open)) add('Mass','scu','Cargo',(ship.scu||0)+sum(on,x=>x.scu),'SCU');
+  for(const t of [1,2,3]) if(some(x=>x.beds&&x.beds[1]===t)) add('Mass','bed'+t,`Medical Beds, Tier ${t}`,sum(on,x=>x.beds&&x.beds[1]===t?x.beds[0]:0));
   add('Mass','kg','Ship and Parts',(ship.kg+sum(X,x=>x.kg))/1000,'t',{low:1,calc:1});
   return R; }
 // two results side by side: {id: {v, was, d}} of what moved
@@ -120,36 +133,39 @@ const loGood=m=>m.low===0?0:(m.low?m.d<0:m.d>0)?1:-1;
 function loTry(D,L,slots,c){ const now=loStats(D,L), then=loStats(D,loPut(D,L,slots,c)); return {then,now:loMoved(now,then),stock:loMoved(loStats(D,{...L,items:{}}),then)}; }
 // a loadout in another version of the game. was, D: the two lists. {gone: parts it no longer has, moved: parts with other numbers, stock: slots the ship now fills differently, slots: no longer there}
 function loVersion(was,D,L){
-  const out={gone:[],moved:[],stock:[],slots:[]}, A=was.ships[L.of], B=D.ships[L.of]; if(!B) return {...out,ship:true}; const seen=new Map(), T=new Map(B[2].load.map(p=>[p[0],p[1]]));
+  const out={gone:[],moved:[],stock:[],slots:[]}, A=was.ships[L.of], B=D.ships[L.of]; if(!B) return {...out,ship:true}; const seen=new Map(), T=new Map([...B[2].load,...(B[2].mods||[])].map(p=>[p[0],p[1]])); for(const a of loMods(D,L).add) T.set(a.id,a.stock);
   for(const s of loSlots(was,L)){ const n=s.ids.length; if(!s.id.includes('/')&&!T.has(s.id)||L.items[s.id]&&!T.has(s.id)&&!L.items[s.id.slice(0,s.id.lastIndexOf('/'))]) out.slots.push(s);
     const fresh=L.items[s.id]?s.cur:T.get(s.id); if(!L.items[s.id]&&fresh!=null&&fresh!==s.cur) out.stock.push({s,was:s.cur,c:fresh}); const c=s.cur; if(!c||!L.items[s.id]&&fresh!==s.cur) continue;
     const a=was.spec(c), b=D.spec(c); if(!b){ out.gone.push({s,c}); continue; } const F=[...new Set([...Object.keys(a||{}),...Object.keys(b)])].filter(k=>JSON.stringify((a||{})[k])!==JSON.stringify(b[k])); if(F.length){ const h=seen.get(c); if(h) h.n+=n; else { const m={s,c,n,fields:F,was:a,now:b}; seen.set(c,m); out.moved.push(m); } } }
   return out; }
+// what a module adds: "8x S1 Missile Rack, 1x S1 Shield"
+const LO_ONE={gun:'Gun',rack:'Missile Rack',missile:'Missile',shield:'Shield',utility:'Tool',power:'Power Plant',cooler:'Cooler',quantum:'Quantum Drive',radar:'Radar'};
+const loBrings=(D,c)=>{ const M=new Map(), put=(n,k=1)=>M.set(n,(M.get(n)||0)+k); for(const [,p,lo,hi,,k,t] of (D.brings||{})[c]||[]){ if(!LO_ONE[k]||k==='missile') continue; const x=p&&D.spec(p)||{}, size=x.s||hi, R=k==='rack'&&D.racks[p]; if(R) R.forEach(q=>put(`S${q[2]} ${/Torpedo/.test(q[3])?'Torpedo':'Missile'}`)); else put(k==='utility'&&t==='tractor'?`S${size} Tractor Beam`:`S${size} ${LO_ONE[k]}`); } return [...M].map(([n,k])=>`${k}x ${n}`).join(', '); };
 const loRack=(D,c)=>{ const M=new Map(); for(const p of D.racks[c]||[]) M.set(p[2],(M.get(p[2])||0)+1); return [...M].map(([s,n])=>`${n}x S${s}`).join(', '); };
 // the kind its choices are compared as: tools have no damage
 const loCol=s=>s.kind==='armor'?s.t:s.kind;
 // what fits a slot, best first by the kind's first column: [catalog rows]
-function loChoices(D,s){ const R=D.list.filter(r=>loFits(s,r.x)); for(const c of [s.stock,s.cur]){ const r=c&&D.by[c]; if(r&&r.n&&!R.includes(r)&&!s.bad) R.push(r); } if(['rack','utility','attachment'].includes(s.kind)) return itSort(R,null,true); const k=loCol(s), C=itCols(k)[0]; return itSort(R,C,itLow(k,C[0])); }
+function loChoices(D,s){ if(s.opts) return s.opts.map(c=>D.by[c]&&{...D.by[c],c,x:D.spec(c)}).filter(Boolean); const R=D.list.filter(r=>loFits(s,r.x)); for(const c of [s.stock,s.cur]){ const r=c&&D.by[c]; if(r&&r.n&&!R.includes(r)&&!s.bad) R.push(r); } if(['rack','utility','attachment'].includes(s.kind)) return itSort(R,null,true); const k=loCol(s), C=itCols(k)[0]; return itSort(R,C,itLow(k,C[0])); }
 const loChanged=(D,L)=>loSlots(D,L).filter(s=>s.cur!==s.stock).length;
 // ---- the ship page: what stands around the ship. One tag a slot, on a ship with many the same ones share a tag: [{s, S: all of them, m: missile slots of a rack}]
 const LO_OUT=['gun','utility','rack','missile'];
 function loTags(S){ const R=S.filter(s=>s.kind==='rack'), up=s=>s.kind==='missile'&&R.find(r=>s.id.startsWith(r.id+'/')), T=S.filter(s=>!up(s)), many=k=>T.filter(s=>LO_OUT.includes(s.kind)===k).length>(k?10:6), M=new Map();
-  for(const s of T){ const k=many(LO_OUT.includes(s.kind))&&!s.bad?[s.kind,s.cur,s.lo,s.hi,s.t,s.shut,s.cur===s.stock].join('|'):s.id, h=M.get(k), m=S.filter(q=>up(q)===s); if(h){ h.S.push(s); h.m.push(...m); } else M.set(k,{s,S:[s],m}); } return [...M.values()]; }
+  for(const s of T){ const k=many(LO_OUT.includes(s.kind))&&!s.bad&&!s.opts?[s.kind,s.cur,s.lo,s.hi,s.t,s.shut,s.cur===s.stock].join('|'):s.id, h=M.get(k), m=S.filter(q=>up(q)===s); if(h){ h.S.push(s); h.m.push(...m); } else M.set(k,{s,S:[s],m}); } return [...M.values()]; }
 // left or right of the ship, by the name of the slot, else in turns
 function loSides(T){ const L=[], R=[]; for(const t of T){ const n=t.S.length>1?'':t.s.n; (/left/i.test(n)?L:/right/i.test(n)?R:L.length<=R.length?L:R).push(t); } return [L,R]; }
 // parts the 3D model doesn't show as they are: [text]. at: the places for guns on the model, lost: those whose gun has no model
-function loUnseen(S,at,lost,name){ const A=new Set(at.map(p=>p.toLowerCase())), X=new Set(lost.map(p=>p.toLowerCase())), M=new Map(); for(const s of S){ if(s.kind==='missile'&&s.cur===s.stock||!LO_OUT.includes(s.kind)) continue; const id=s.id.toLowerCase(), no=A.has(id)?X.has(id):s.kind==='gun'?s.cur||s.stock:s.cur!==s.stock; if(no){ const n=s.cur?name(s.cur):'Empty Slot'; M.set(n,(M.get(n)||0)+s.ids.length); } } return [...M].map(([n,k])=>k>1?k+'x '+n:n); }
+function loUnseen(S,at,lost,name){ const A=new Set(at.map(p=>p.toLowerCase())), X=new Set(lost.map(p=>p.toLowerCase())), M=new Map(); for(const s of S){ if(s.kind==='missile'&&s.cur===s.stock||!LO_OUT.includes(s.kind)&&(!s.opts||s.cur===s.stock)) continue; const id=s.id.toLowerCase(), no=A.has(id)?X.has(id):s.kind==='gun'?s.cur||s.stock:s.cur!==s.stock; if(no){ const n=s.cur?name(s.cur):'Empty Slot'; M.set(n,(M.get(n)||0)+s.ids.length); } } return [...M].map(([n,k])=>k>1?k+'x '+n:n); }
 // the columns of the table to choose from: [title, value of a part, its difference counts for what, less is better]
 function loCols(k){ const g=x=>loGun(x)||{}; if(k==='gun') return [['Burst, /s',x=>g(x).burst,1],['Sustained, /s',x=>g(x).steady,1,0,1],['Fires For, s',x=>g(x).on],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v],['EM',x=>x.em||0,0,1]];
   const C=itCols(k==='utility'?'util':k).map(([t,f],i)=>[t,f,i===0?1:0,itLow(k,t)?1:0]); if(k==='quantum') C.splice(2,0,['Spool Up, s',x=>x.spool,1,1]); if(!C.some(c=>/^Mass/.test(c[0]))) C.push(['Mass, kg',x=>x.kg,0,1]); return C; }
-const LO_FIRST={gun:'Firepower',utility:'Power & Cooling',rack:'Missiles & Bombs',missile:'Missiles & Bombs',shield:'Shields',power:'Power & Cooling',cooler:'Power & Cooling',quantum:'Quantum Travel',radar:'Signature & Mass',life:'Power & Cooling'};
+const LO_FIRST={module:'Signature & Mass',gun:'Firepower',utility:'Power & Cooling',rack:'Missiles & Bombs',missile:'Missiles & Bombs',shield:'Shields',power:'Power & Cooling',cooler:'Power & Cooling',quantum:'Quantum Travel',radar:'Signature & Mass',life:'Power & Cooling'};
 // the value cards: [[title, rows]]. first: the kind of part you look at, its card comes first
 function loCards(R,first){ const O=['Firepower','Shields','Power & Cooling','Missiles & Bombs','Signature & Mass','Quantum Travel'], G=new Map(); for(const r of R){ const t=/^(Signature|Mass)$/.test(r.g)?'Signature & Mass':r.g; if(!G.has(t)) G.set(t,[]); G.get(t).push(r); } const f=LO_FIRST[first]; return [...G].sort((a,b)=>(b[0]===f)-(a[0]===f)||O.indexOf(a[0])-O.indexOf(b[0])); }
 const LO_FIELD={dmg:'Damage',boom:'Explosion',modes:'Rate of Fire',mag:'Rounds',cap:'Shots Held',regen:'Recharge',heat:'Heat Limit',v:'Shot Speed',range:'Range',shield:'Shield',down:'Delay After Going Down',hurt:'Delay After a Hit',hp:'Health',kg:'Mass',em:'EM',ir:'IR',make:'Power Made',use:'Power Use',cool:'Coolant Made',speed:'Speed',spool:'Spool Up',wait:'Cooldown',aim:'Aim Assist',locktime:'Lock Time',arm:'Arms After'};
 const loField=(k,v)=>v==null?'\u2013':k==='modes'?itNum((v[0]||{}).rpm||0):k==='heat'?itNum(v[1]/v[0]):k==='speed'?itNum(v/1e6):k==='v'||typeof v==='number'?itNum(v):itNum(itSum(v));
 // what another version changes about a build: [[part, what, before, after]]
 function loNews(V,name){ const R=[]; V.gone.forEach(g=>R.push([name(g.c),'Not in This Version','',''])); V.slots.forEach(s=>R.push([s.n||'Slot','Not in This Version','',''])); V.stock.forEach(g=>R.push([g.s.n,'Stock Part',g.was?name(g.was):'Empty',g.c?name(g.c):'Empty'])); V.moved.forEach(m=>m.fields.filter(k=>LO_FIELD[k]).forEach((k,i)=>{ const a=loField(k,m.was[k]), b=loField(k,m.now[k]); if(a!==b) R.push([(m.n>1?m.n+'x ':'')+name(m.c),LO_FIELD[k],a,b]); })); return R; }
-if(typeof module!=='undefined') Object.assign(module.exports,{loUnseen,loTags,loSides,loCols,loCards,loNews,loSlots,loFits,loPut,loSums,loChoices,loAlike,loRack,loLabel,loChanged,loGun,loStats,loMoved,loGood,loTry,loVersion});
+if(typeof module!=='undefined') Object.assign(module.exports,{loUnseen,loTags,loSides,loCols,loCards,loNews,loSlots,loFits,loPut,loSums,loChoices,loAlike,loRack,loLabel,loChanged,loGun,loStats,loMoved,loGood,loTry,loVersion,loMods,loRest,loHung,loBrings});
 """
 
 LOADOUTS_JS = r"""
@@ -192,7 +208,7 @@ function loPick(){
 const loRow=(attr,c,n,sub,v,o={})=>`<button type="button" class="it-r ${o.on?'s-sel':''}" ${attr} ${o.on!=null?`aria-pressed="${!!o.on}"`:''} ${o.off?'disabled':''}>${loPicOf(c)}<span style="min-width:0"><span class="s-cutoff ${c?'':'s-m'}" style="display:block">${esc(n)}</span>${sub?`<small class="s-cutoff ${o.bad?'s-bad':''}">${sub}</small>`:''}${o.bar||''}</span><span class="v">${v||''}</span></button>`;
 const LO_WORD={L:'Light',M:'Medium',H:'Heavy'}, loText=r=>(r.n+' '+r.m+' '+r.cl+' '+(LO_WORD[r.x.w]||'')).toLowerCase();
 const loMain=(r,s)=>{ if(s.kind==='life') return ''; if(s.kind==='rack') return loRack(IT.d,r.c); if(['attachment','utility'].includes(s.kind)||r.k==='tool') return ''; const v=(itCols(r.k)[0]||[0,()=>null])[1](r.x); return v?itNum(v)+(s.kind==='armor'?' %':''):''; };
-const loMods=x=>(itFacts(x).find(f=>f[0]==='Changes')||[0,[]])[1].slice(0,3).map(r=>`${r[0]} ${r[1]}`).join(', ');
+const loAttText=x=>(itFacts(x).find(f=>f[0]==='Changes')||[0,[]])[1].slice(0,3).map(r=>`${r[0]} ${r[1]}`).join(', ');
 const loSize=s=>['gun','utility','rack','missile','shield','power','cooler','quantum','radar','life'].includes(s.kind)?(s.lo===s.hi||s.shut?`S${s.shut?(loD().spec(s.stock)||{}).s??s.hi:s.hi}`:`S${s.lo} to S${s.hi}`):'';
 const loDelta=(v,b,low)=>{ const d=v-(b||0); if(b==null||Math.abs(d)<.005) return ''; return `<small class="${low===0?'':(low?d<0:d>0)?'s-ok':'s-bad'}">${d>0?'+':'\u2212'}${itNum(Math.abs(d))}</small> `; };
 function loPage(){
@@ -214,7 +230,7 @@ function loFigure(L){
 }
 function loRows(s){ const D=IT.d, w=LO.q.trim().toLowerCase().split(/\s+/).filter(Boolean), all=loChoices(D,s), R=all.filter(r=>w.every(q=>loText(r).includes(q)||r.sk.some(k=>k[1].toLowerCase().includes(q)))), num=r=>['rack','attachment','utility','life'].includes(s.kind)||r.k==='tool'?0:(itCols(r.k)[0]||[0,()=>0])[1](r.x)||0, max=Math.max(0,...all.map(num)), cur=s.cur&&D.by[s.cur], stock=s.stock&&D.by[s.stock];
   const none=!w.length&&['gun','rack','missile','armor','weapon','attachment','utility'].includes(s.kind)?loRow('data-loput=""','','Empty','','',{on:!s.cur}):'', size=s.lo!==s.hi&&loSize(s);
-  $('#loK').innerHTML=none+R.map(r=>loRow(`data-loput="${attrEsc(r===cur?s.cur:r===stock?s.stock:r.c)}"`,r.c,r.n,[esc(r.m),size?'S'+r.x.s:'',s.kind==='attachment'?loMods(r.x):esc([r.cl,r.g,LO_WORD[r.x.w]].filter(Boolean).join(' ')),r===stock?'Stock':''].filter(Boolean).join(', '),loMain(r,s),{on:r===cur,bar:num(r)?`<span class="s-scale"><i style="width:${(100*num(r)/max).toFixed(1)}%"></i></span>`:''})).join('')+(R.length?'':'<div class="s-empty">Nothing Found</div>'); }
+  $('#loK').innerHTML=none+R.map(r=>loRow(`data-loput="${attrEsc(r===cur?s.cur:r===stock?s.stock:r.c)}"`,r.c,r.n,[esc(r.m),size?'S'+r.x.s:'',s.kind==='attachment'?loAttText(r.x):esc([r.cl,r.g,LO_WORD[r.x.w]].filter(Boolean).join(' ')),r===stock?'Stock':''].filter(Boolean).join(', '),loMain(r,s),{on:r===cur,bar:num(r)?`<span class="s-scale"><i style="width:${(100*num(r)/max).toFixed(1)}%"></i></span>`:''})).join('')+(R.length?'':'<div class="s-empty">Nothing Found</div>'); }
 function loCompare(){
   const D=IT.d, P=LO.cmp.map(id=>loKnown([...LO.list,LO.extra].find(x=>x&&x.id===id))), A=P.map(L=>L.kind==='ship'?loCards(loStats(D,L)).map(([t,R])=>[t,R.map(r=>[r.n,r.v,r.u,r.low,r.calc])]):loSums(D,L)), keys=[], val=P.map(()=>new Map()); A.map((s,i)=>[s,i]).sort((a,b)=>b[0].flatMap(g=>g[1]).length-a[0].flatMap(g=>g[1]).length).forEach(([s,i])=>s.forEach(([t,R])=>R.forEach(([k,v,u,low,calc])=>{ const id=t+'|'+k; if(!keys.some(q=>q[0]===id)) keys.push([id,t,k,u,low,calc]); val[i].set(id,v); }))); const order=[...new Set(keys.map(k=>k[1]))];
   const cell=(k,i)=>{ const v=val[i].get(k[0]), o=val[1-i].get(k[0]), better=v!=null&&o!=null&&k[4]!==0&&Math.abs(v-o)>=.005&&(k[4]?v<o:v>o); return `<td class="r ${better?'s-ok':''}">${v==null?'<small>\u2013</small>':(k[5]?'\u2248 ':'')+itNum(v)+(k[3]?` <small>${k[3]}</small>`:'')}</td>`; };
@@ -246,11 +262,11 @@ function loHangar(L){
   const h=hgHost(D,L), {T,s}=h; if(HG.pick&&HG.pick!=='paint'&&!s) HG.pick='';
   const paints=loPaints(L), [left,right]=loSides(T.filter(t=>LO_OUT.includes(t.s.kind))), kind=s=>((LO_SHIP.find(k=>k[0]===s.kind)||[])[1]||'').replace(/ies$/,'y').replace(/s$/,'');
   const tag=(t,out)=>{ const s=t.s, n=t.S.length, on=t===h.t, all=t.S.concat(t.m), bad=all.some(q=>q.bad), chg=all.some(q=>q.cur!==q.stock), M=new Map(); t.m.forEach(q=>M.set(q.cur,(M.get(q.cur)||0)+q.ids.length)); const load=[...M].filter(q=>q[0]).map(([c,k])=>`${k}x ${loTitle(c)}`).join(', ');
-    return `<button type="button" class="hg-p ${on?'on':''}" data-hg="${attrEsc(s.id)}" data-hgn="${n}" ${n>1?`data-hgi="${attrEsc(t.S.map(q=>q.id).join('|'))}"`:''} aria-pressed="${on}" ${s.shut&&!t.m.some(q=>!q.shut)?'disabled':''}>${loPicOf(s.cur)}<span style="min-width:0"><span class="s-cutoff" style="display:block" title="${attrEsc(s.cur?loTitle(s.cur):'')}">${n*s.ids.length>1?n*s.ids.length+'x ':''}${esc(s.cur?loTitle(s.cur):'Empty')}</span><small class="s-cutoff" title="${attrEsc(load)}">${bad?`<b class="s-bad">${all.some(q=>q.bad&&!D.spec(q.cur))?'Not in This Version':'Does Not Fit'}</b> `:chg?'<b>Changed</b> ':''}${esc(load||[out&&n===1?s.n:kind(s),loSize(s)].filter(Boolean).join(', '))}</small></span></button>`; };
+    return `<button type="button" class="hg-p ${on?'on':''}" data-hg="${attrEsc(s.id)}" data-hgn="${n}" ${n>1?`data-hgi="${attrEsc(t.S.map(q=>q.id).join('|'))}"`:''} aria-pressed="${on}" ${s.shut&&!t.m.some(q=>!q.shut)?'disabled':''}>${loPicOf(s.cur)}<span style="min-width:0"><span class="s-cutoff" style="display:block" title="${attrEsc(s.cur?loTitle(s.cur):'')}">${n*s.ids.length>1?n*s.ids.length+'x ':''}${esc(s.cur?loTitle(s.cur):'Empty')}</span><small class="s-cutoff" title="${attrEsc(load)}">${bad?`<b class="s-bad">${all.some(q=>q.bad&&!D.spec(q.cur))?'Not in This Version':'Does Not Fit'}</b> `:chg?'<b>Changed</b> ':''}${esc(load||[s.opts?`${s.n} Module`.trim():out&&n===1?s.n:kind(s),loSize(s)].filter(Boolean).join(', '))}</small></span></button>`; };
   const pt=paints.length||loPainted(L)?`<button type="button" class="hg-p ${HG.pick==='paint'?'on':''}" data-hg="paint" title="${attrEsc(loPaintName(L))}" aria-pressed="${HG.pick==='paint'}"><span class="s-slot">${loPaintPic(L)}</span><span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(loPaintName(L))}</span><small class="s-cutoff">${loPainted(L)?'<b>Changed</b> ':''}Paint</small></span></button>`:'';
   $('#content').innerHTML=`<div class="s-page hg">${head}<div class="hg-b ${HG.pick||HG.v?'pk':''}"><div class="hg-s"><div class="it-pic">${loShipPic(L,{now:1,s:1600})}</div><small class="hg-q" role="status">Stock Guns Shown</small><svg class="ln" aria-hidden="true"></svg><div class="hg-t l" data-keep="hl">${left.map(t=>tag(t,1)).join('')}</div><div class="hg-t r" data-keep="hr">${right.map(t=>tag(t,1)).join('')}</div><div class="hg-i">${pt}${T.filter(t=>!LO_OUT.includes(t.s.kind)).map(t=>tag(t)).join('')}</div></div><div class="hg-z" role="separator" aria-orientation="horizontal" aria-label="3D View Size" tabindex="0"></div><div id="hgLow" style="min-height:0;display:grid"></div></div></div>`;
   hgLow(D,L,h); hgName(); document.querySelectorAll('.hg-t').forEach(e=>{ e.onscroll=hgLines; const at=p=>{ if(p!==HG.over){ HG.over=p; hgLines(); } }; e.onmouseover=v=>at(v.target.closest('.hg-p')); e.onmouseleave=()=>at(null); });
-  shPlace($('.hg-s .it-pic'),L.of,IT.d.by[L.of].n,shGuns(here[2].load,L.items),{tag:loLook(L)||undefined,own:true,only:true,move:v=>{ hgLines(); hgShown(v); }});
+  shPlace($('.hg-s .it-pic'),L.of,IT.d.by[L.of].n,loHung(D,L),{tag:loLook(L)||undefined,own:true,only:true,move:v=>{ hgLines(); hgShown(v); }});
 }
 // the edge under the 3D view: drag it, arrow keys, double click for the usual size. Kept on this PC, apart for a picked part
 const hgKey=b=>'csrHgSize'+(b.classList.contains('pk')?'Pick':''), hgPart=x=>Math.max(.25,Math.min(.88,x));
@@ -276,7 +292,7 @@ function hgLow(D,L,h){
   if(HG.pick==='paint'){ const t=loLook(L), P=loPaints(L); low.innerHTML=`<div class="hg-2 one">${secBox('Paint',`<div class="hg-r"><span class="s-m">${fmt(P.length)}</span>${done}</div>`,`<div class="hg-l" role="group" aria-label="Paint">${P.map(([k,n])=>`<button type="button" data-hgp="${attrEsc(k)}" class="${k===t?'on':''}" aria-pressed="${k===t}"><span class="im">${loPaintPic({of:L.of,look:{paint:k}})}</span><span class="s-cutoff" style="display:block" title="${attrEsc(n)}">${esc(n)}</span></button>`).join('')}</div>`,'','fill')}</div>`; return; }
   const {t,s,S}=h, A=loAlike(S,s), mine=[...t.S].filter(q=>q.kind===s.kind||s.kind==='missile'), M=t.m.filter((q,i)=>t.S.length===1||t.m.findIndex(z=>z.lo===q.lo&&z.hi===q.hi&&z.t===q.t)===i), title=((LO_SHIP.find(k=>k[0]===s.kind)||[])[1]);
   const who=A.length>1&&!s.shut?`<span class="selwrap"><select id="hgWho" aria-label="Change">${t.S.length>1&&t.S.length<A.length?`<option value="tag" ${HG.who==='tag'?'selected':''}>These ${t.S.length}</option>`:''}<option value="all" ${HG.who==='all'?'selected':''}>All ${A.length}</option>${A.map((q,i)=>`<option value="${attrEsc(q.id)}" ${!HG.who&&q===s?'selected':''}>${esc((q.ids.length>1?q.ids.length+'x ':'')+(q.n||'Slot '+(i+1)))}</option>`).join('')}</select></span>`:`<span class="s-m">${esc(s.n)}</span>`;
-  const swap=M.length&&t.s.kind==='rack'?`<div class="s-seg s" role="group" aria-label="Rack or Missiles"><button type="button" data-hgs="${attrEsc(t.s.id)}" class="${s.kind==='rack'?'on':''}">Rack</button>${M.map((q,i)=>`<button type="button" data-hgs="${attrEsc(q.id)}" class="${q===s?'on':''}">${M.length>1?'S'+q.hi+' ':''}Missiles</button>`).join('')}</div>`:'', r=s.cur&&D.by[s.cur], sk=r&&r.sk.length&&!s.shut?`<span class="selwrap"><select id="hgLook" aria-label="Look">${[[r.c,r.n],...r.sk].map(([c,n])=>`<option value="${attrEsc(c)}" ${c===s.cur?'selected':''}>${esc(n)}</option>`).join('')}</select></span>`:'';
+  const swap=M.length&&t.s.kind==='rack'?`<div class="s-seg s" role="group" aria-label="Rack or Missiles"><button type="button" data-hgs="${attrEsc(t.s.id)}" class="${s.kind==='rack'?'on':''}">Rack</button>${M.map((q,i)=>`<button type="button" data-hgs="${attrEsc(q.id)}" class="${q===s?'on':''}">${M.length>1?'S'+q.hi+' ':''}Missiles</button>`).join('')}</div>`:'', r=s.cur&&D.by[s.cur], sk=r&&r.sk.length&&!s.shut&&!s.opts?`<span class="selwrap"><select id="hgLook" aria-label="Look">${[[r.c,r.n],...r.sk].map(([c,n])=>`<option value="${attrEsc(c)}" ${c===s.cur?'selected':''}>${esc(n)}</option>`).join('')}</select></span>`:'';
   low.innerHTML=`<div class="hg-2">${secBox(`${loSize(s)} ${title}`,`<div class="hg-r">${swap}${who}${sk}${r&&r.n?`<button type="button" class="s-btn s" data-lospec="${attrEsc(s.cur)}">Specs</button>`:''}${s.shut?'':findBox('hgQ','Find',LO.q)}${done}</div>`,s.shut?'<div class="s-empty">This part stays in the ship.</div>':`<table class="it-t"><thead id="hgH"></thead><tbody id="hgT"></tbody></table>`,'','fill')}${hgCol(rest())}</div>`; hgMore();
   const w=$('#hgWho'); if(w) w.onchange=()=>{ const v=w.value; if(v==='all'||v==='tag') HG.who=v; else { HG.who=''; HG.pick=v; } HG.hover=null; loDraw(); const n=$('#hgWho'); if(n) n.focus({preventScroll:true}); };
   const k=$('#hgLook'); if(k) k.onchange=()=>hgPut(k.value); if(s.shut) return; $('#hgQ').oninput=e=>{ LO.q=e.target.value; hgRows(D,L,h); }; hgRows(D,L,h);
@@ -285,9 +301,9 @@ function hgLow(D,L,h){
   T.onmouseover=T.onfocusin=e=>{ const r=e.target.closest('tr[data-hgc]'); if(r) show(r.dataset.hgc); }; T.onmouseleave=()=>show(null); T.onfocusout=e=>{ if(!T.contains(e.relatedTarget)) show(null); };
 }
 function hgRows(D,L,h){
-  const s=h.s, C=loCols(s.kind), w=LO.q.trim().toLowerCase().split(/\s+/).filter(Boolean), all=loChoices(D,s).filter(r=>w.every(q=>loText(r).includes(q)||r.sk.some(k=>k[1].toLowerCase().includes(q)))), i=Math.min(HG.sort,C.length-1), up=HG.up==null?i<0||!!C[i][3]&&s.kind!=='radar':HG.up, R=itSort(all,i<0||s.kind==='rack'&&HG.up==null?null:C[i],i>=0&&s.kind==='rack'&&HG.up==null?true:up), x=s.cur&&D.spec(s.cur)||{}, none=!w.length&&['gun','rack','missile','utility'].includes(s.kind), sized=s.lo!==s.hi;
-  $('#hgH').innerHTML=`<tr><th></th><th class="${i<0?'on':''}"><button type="button" data-hgo="-1">Name</button></th>${s.kind==='rack'?'<th><button type="button" disabled>Carries</button></th>':''}${C.map((c,j)=>`<th class="r ${i===j?'on':''}" ${i===j?`aria-sort="${up?'ascending':'descending'}"`:''}><button type="button" data-hgo="${j}">${c[0]}</button></th>`).join('')}</tr>`;
-  const row=r=>{ const c=r===D.by[s.cur]?s.cur:r===D.by[s.stock]?s.stock:r.c, on=c===s.cur; return `<tr data-hgc="${attrEsc(c)}" tabindex="0" class="${on?'on':''}" ${on?'aria-current="true"':''}><td class="p">${loPicOf(c)}</td><td>${esc(loTitle(c))} <small>${[on?'In the Slot':'',c===s.stock?'Stock':'',on||c===s.stock?'':esc(r.m),sized?'S'+r.x.s:''].filter(Boolean).join(', ')}</small></td>${s.kind==='rack'?`<td>${esc(loRack(D,r.c))}</td>`:''}${C.map(([,f,d,low,calc])=>{ const v=f(r.x), b=f(x), ok=v!=null&&v!==''&&!Number.isNaN(v), e=d&&ok&&b!=null&&!on&&Math.abs(v-b)>=.005?v-b:0; return `<td class="r">${ok?(calc?'\u2248 ':'')+itNum(v):'<small>\u2013</small>'}${e?`<i class="${(low?e<0:e>0)?'s-ok':'s-bad'}">${hgNum(e,1)}</i>`:''}</td>`; }).join('')}</tr>`; };
+  const s=h.s, C=loCols(s.kind), w=LO.q.trim().toLowerCase().split(/\s+/).filter(Boolean), all=loChoices(D,s).filter(r=>w.every(q=>loText(r).includes(q)||r.sk.some(k=>k[1].toLowerCase().includes(q)))), i=Math.min(HG.sort,C.length-1), up=HG.up==null?i<0||!!C[i][3]&&s.kind!=='radar':HG.up, R=itSort(all,i<0||s.kind==='rack'&&HG.up==null?null:C[i],i>=0&&s.kind==='rack'&&HG.up==null?true:up), x=s.cur&&D.spec(s.cur)||{}, none=!w.length&&(s.opts?s.empty:['gun','rack','missile','utility'].includes(s.kind)), text=s.kind==='rack'?['Carries',r=>loRack(D,r.c)]:s.opts?['Brings',r=>loBrings(D,r.c)]:null, sized=s.lo!==s.hi;
+  $('#hgH').innerHTML=`<tr><th></th><th class="${i<0?'on':''}"><button type="button" data-hgo="-1">Name</button></th>${text?`<th><button type="button" disabled>${text[0]}</button></th>`:''}${C.map((c,j)=>`<th class="r ${i===j?'on':''}" ${i===j?`aria-sort="${up?'ascending':'descending'}"`:''}><button type="button" data-hgo="${j}">${c[0]}</button></th>`).join('')}</tr>`;
+  const row=r=>{ const c=r===D.by[s.cur]?s.cur:r===D.by[s.stock]?s.stock:r.c, on=c===s.cur; return `<tr data-hgc="${attrEsc(c)}" tabindex="0" class="${on?'on':''}" ${on?'aria-current="true"':''}><td class="p">${loPicOf(c)}</td><td>${esc(loTitle(c))} <small>${[on?'In the Slot':'',c===s.stock?'Stock':'',on||c===s.stock?'':esc(r.m),sized?'S'+r.x.s:''].filter(Boolean).join(', ')}</small></td>${text?`<td>${esc(text[1](r))}</td>`:''}${C.map(([,f,d,low,calc])=>{ const v=f(r.x), b=f(x), ok=v!=null&&v!==''&&!Number.isNaN(v), e=d&&ok&&b!=null&&!on&&Math.abs(v-b)>=.005?v-b:0; return `<td class="r">${ok?(calc?'\u2248 ':'')+itNum(v):'<small>\u2013</small>'}${e?`<i class="${(low?e<0:e>0)?'s-ok':'s-bad'}">${hgNum(e,1)}</i>`:''}</td>`; }).join('')}</tr>`; };
   $('#hgT').innerHTML=(none?`<tr data-hgc="" tabindex="0" class="${s.cur?'':'on'}"><td class="p">${loPicOf('')}</td><td class="s-m" colspan="${C.length+2}">Empty</td></tr>`:'')+(R.map(row).join('')||'<tr><td colspan="12"><div class="s-empty">Nothing Found</div></td></tr>');
 }
 function hgPut(c){ const D=loD(), L=loKnown(LO.cur), h=hgHost(D,L); if(!h.s) return; const I=hgInto(h); if(I.every(s=>s.cur===c)) return; HG.was={id:LO.cur.id,items:LO.cur.items}; LO.cur={...loPut(D,L,I,c),of:LO.cur.of}; LO.sure=false; loSave(); loDraw(); const n=document.querySelector(`#hgT [data-hgc="${CSS.escape(c)}"]`); if(n) n.focus({preventScroll:true}); }

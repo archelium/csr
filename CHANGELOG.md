@@ -146,6 +146,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Blueprints:** 3D view of the selected blueprint.
 - **3D Camera:** Move with the right mouse button, buttons for zoom, view, reset and full window.
 - **Loadouts:** Adjustable height of the 3D view.
+- **Ship Modules:** Swap modules in Loadouts, with their cargo, missiles, guns and medical beds. Listed in the Catalog too.
 - **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
 
 ### Fixed
