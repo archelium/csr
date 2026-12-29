@@ -145,6 +145,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### New in CSR
 - **Blueprints:** 3D view of the selected blueprint.
 - **What's New:** Changelog of the last update under Settings > Updates, skipped versions included.
+- **Docked Ships:** Merlin, Archimedes, Skylark and Command Module on the 3D ships that carry them.
 
 ### Improved
 - **Ship Lights:** Headlight beams, small nav lights and engines with the glow of the game.
@@ -154,6 +155,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **3D Ships:** Missing flare housings, fuel ports, noses and winglets on 76 ships.
 - **3D Ships:** Lights and firing no longer darken the ship.
 - **3D Ships:** Gray plates over the engines of the Apollo and other ships.
+- **3D Ships:** Panels floating above the Origin 100 series, landing gear of the Scythe in flight.
+- **3D Armor:** Missing patterns, visors and the mohawk of the Deadhead helmets.
+- **FPS Weapons:** Missing camo patterns, shimmering skins and scopes.
+- **Components and Ship Guns:** Missing colors and markings, black Sion compensators.
 - **Blueprints:** Fixed a blurry picture of the selected blueprint.
 
 ## [2.0.0-beta.41] — 2026-12-29
