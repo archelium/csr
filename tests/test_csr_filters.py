@@ -1,0 +1,99 @@
+"""The filters of the Catalog and of Loadouts, run in Node on the real list."""
+import os
+import sys
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+import test_csr_loadouts as L  # noqa: E402
+
+# the rows of a kind, what they say, and the choices as {group: {word: hits}}
+OF = """for(const r of D.list) r.m=D.makers[r.m]||''; for(const c in D.ships){ const [n,m,x]=D.ships[c]; if(!D.edOf[c]||D.edOf[c]===c) D.list.push({c,n,m,x,sk:[],k:'ship'}); }
+const rows=k=>D.list.filter(r=>k==='armor'?FL_PIECE[r.k]:r.k===k), read=k=>rows(k).map(r=>flRead(D,k,r)), left=(k,c)=>rows(k).filter(r=>flPass(flRead(D,k,r),c));
+const opts=(k,c)=>Object.fromEntries(flOptions(k,read(k),c).map(([g,O])=>[g[0],Object.fromEntries(O.map(q=>[q[0],q[1]]))]));
+"""
+
+
+def node(js):
+    return L.node(OF + js)
+
+
+@unittest.skipUnless(L.NODE, "needs node")
+class Model(unittest.TestCase):
+    def test_what_the_user_asked_for(self):
+        a, t, g, s, w = node("return ['armor','attachment','gun','ship','weapon'].map(k=>opts(k))")
+        self.assertEqual(list(a["weight"])[:4], ["Light", "Medium", "Heavy", "Super Heavy"])
+        self.assertEqual(list(a["piece"]), ["Helmet", "Core", "Arms", "Legs", "Undersuit", "Backpack"])
+        self.assertEqual(list(t["size"]), ["S1", "S2", "S3"])
+        self.assertEqual(list(t["slot"]), ["Optic", "Barrel", "Underbarrel"])
+        self.assertEqual(list(t["zoom"]), ["1x", "2x", "3x", "4x", "8x", "16x"])
+        self.assertTrue({"Cannon", "Repeater", "Gatling", "Scattergun"} <= set(g["type"]))
+        self.assertEqual(list(g["size"])[:3] + list(g["size"])[-1:], ["S1", "S2", "S3", "S10"])      # by number
+        self.assertEqual(list(s["size"]), ["Small", "Medium", "Large", "Capital"])
+        self.assertEqual(list(s["kind"]), ["Ship", "Snub", "Ground Vehicle"])
+        self.assertTrue({"Pistol", "SMG", "LMG", "Shotgun", "Sniper Rifle"} <= set(w["type"]))
+
+    def test_a_single_hit_has_no_button(self):
+        bad = node("return Object.keys(FL_GROUPS).flatMap(k=>Object.entries(opts(k)).flatMap(([g,O])=>Object.entries(O).filter(([w,n])=>n<2&&w!=='Super Heavy').map(q=>[k,g,...q])))")
+        self.assertEqual(bad, [])
+        self.assertEqual(node("return opts('helmet').weight['Super Heavy']"), 1)
+
+    def test_the_number_is_what_a_click_leaves(self):
+        """with a filter set, every number on a button is the length of the list after it alone is chosen in its group"""
+        bad = node("""const B=[]; for(const [k,c] of [['gun',{size:['S3'],type:['Cannon']}],['armor',{weight:['Heavy']}],['attachment',{slot:['Optic'],size:['S1','S2']}],['ship',{size:['Medium']}]])
+          for(const [g,O] of Object.entries(opts(k,c))) for(const [w,n] of Object.entries(O)){ const m=left(k,{...c,[g]:[w]}).length; if(m!==n) B.push([k,g,w,n,m]); } return B""")
+        self.assertEqual(bad, [])
+
+    def test_words_add_up_and_groups_narrow(self):
+        a, b, both, two = node("return [{size:['S3']},{size:['S4']},{size:['S3','S4']},{size:['S3','S4'],type:['Cannon']}].map(c=>left('gun',c).length)")
+        self.assertEqual(both, a + b)
+        self.assertTrue(0 < two < both)
+
+    def test_a_chosen_word_stays_when_nothing_is_left(self):
+        got = node("return opts('attachment',{slot:['Barrel'],zoom:['4x']})")
+        self.assertEqual(got["zoom"]["4x"], 0)
+
+    def test_only_types_of_the_slot(self):
+        got = node("return opts('attachment',{slot:['Underbarrel']})")
+        self.assertEqual(set(got["type"]), {"Flashlight", "Laser Pointer"})
+        self.assertNotIn("zoom", got)
+
+    def test_vehicles_have_no_size(self):
+        self.assertEqual(node("return left('ship',{kind:['Ground Vehicle'],size:['Small','Medium','Large','Capital']}).length"), 0)
+
+    def test_nothing_known_nothing_shown(self):
+        self.assertEqual(node("return [flOptions('gun',[]),flOptions('nothing',[]),flPass({},{size:['S1']}),flSet({size:[]})]"), [[], [], True, False])
+
+
+@unittest.skipUnless(L.NODE, "needs node")
+class Page(unittest.TestCase):
+    SETUP = "section='items'; IT.sel=null; globalThis.shipsOf=()=>({list:[]}); const n=()=>(El('#itT').innerHTML.match(/<tr data-item/g)||[]).length, bar=()=>El('#itF').innerHTML; "
+
+    def test_catalog(self):
+        got = L.page(self.SETUP + "IT.kind='gun'; secItems(); const a=[n(),bar()]; FL.s['items gun']={size:['S3'],type:['Cannon']}; itTable(); const b=[n(),bar()]; IT.q='m5a'; itTable(); const c=[n(),bar(),El('#itFind').placeholder]; FL.s={}; itTable(); const d=n(); IT.q='shield'; itTable(); return [a,b,c,d,bar()]")
+        (n0, b0), (n1, b1), (n2, b2, hint), n3, mixed = got
+        self.assertNotIn("Reset", b0)
+        self.assertIn(f"{n1} of {n0}", b1)
+        self.assertIn('data-flw="S3" aria-pressed="true"', b1)
+        self.assertEqual((n2, hint), (1, "Search in Ship Guns"))
+        self.assertGreaterEqual(n3, n2)
+        self.assertEqual(mixed, "")              # several kinds, nothing to filter by
+
+    def test_all_armor(self):
+        got = L.page(self.SETUP + "IT.kind='armor'; FL.s['items armor']={weight:['Super Heavy']}; secItems(); return [n(),El('#itT').innerHTML]")
+        self.assertEqual(got[0], 2)              # BUL-H4: the helmet, and the suit with its other look
+        self.assertIn(">Piece<", got[1])
+        self.assertIn("<small>Helmet</small>", got[1])
+
+    def test_a_name_stays_text(self):
+        got = L.page(self.SETUP + "IT.kind='gun'; for(const r of IT.d.list) if(r.k==='gun') r.m=EVIL; FL.open='maker'; FL.s['items gun']={maker:[EVIL]}; secItems(); return bar()")
+        self.assertIn("&lt;img src=x", got)
+        self.assertNotIn("<img src=x", got)
+
+    def test_places_are_kept_apart(self):
+        got = L.page("FL.s={'items gun':{size:['S3']},'lo ship':{size:['Small']},'items ship':{size:[]}}; const a=flKept('items'); flPut('items',{'items armor':{weight:['Light']}}); return [a,FL.s]")
+        self.assertEqual(got, [{"items gun": {"size": ["S3"]}}, {"lo ship": {"size": ["Small"]}, "items armor": {"weight": ["Light"]}}])
+
+
+if __name__ == "__main__":
+    unittest.main()
