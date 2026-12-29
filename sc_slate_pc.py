@@ -7,9 +7,10 @@ readable() rewrites the sizes in the CSS, font-size:9px becomes font-size:max(9p
 import re
 
 FLOOR = 12
+LIFT = 14                   # sizes under this get the limit: at 86 % it is 13.1 px
 
 PC_CSS = r"""
-#app.win{--tf:%dpx}html.pcw{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#39424b #0b0d10}html.pcw body{overflow:visible;height:auto}#app.win:not(.phone){position:absolute}
+#app.win{--tf:%dpx}html.pcw{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#39424b #0b0d10}html.pcw body{position:static;overflow:visible;height:auto}#app.win:not(.phone){position:absolute}
 """ % FLOOR
 
 PC_MODEL_JS = r"""
@@ -25,7 +26,7 @@ if (typeof module !== 'undefined') Object.assign(module.exports, {pcWindow});
 
 
 def readable(css):
-    """Every font size under FLOOR gets the lower limit --tf."""
-    lift = lambda m: m[0] if float(m[2]) >= FLOOR else f"{m[1]}max({m[2]}px,var(--tf,0px))"
+    """Every font size under LIFT gets the lower limit --tf."""
+    lift = lambda m: m[0] if float(m[2]) >= LIFT else f"{m[1]}max({m[2]}px,var(--tf,0px))"
     css = re.sub(r"(font-size:\s*)(\d*\.?\d+)px", lift, css)
     return re.sub(r"(font:(?:[\w.]+\s+)*?)(\d*\.?\d+)px(?=[/\s])", lift, css)
