@@ -161,9 +161,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Downloads:** 3D models and pictures by kind in the settings, with download, remove, size limit and cleanup.
 
 ### Improved
+- **Loadouts:** Ship search with large pictures, remove and reset on every part, undo, and a progress bar for 3D models.
 - **Loading Page:** 3D logo, a random ship, your hours, version and support links.
 - **Logo:** CSR in copper and steel, Kestrel stays blue-green.
 - **Quit:** Confirmation before CSR closes, in the menu and the tray icon.
+
+### Fixed in CSR
+- **Armor Colors:** Wrong shine and tint on many sets, among them Delta Camo, Epoque, Balefire and Heartthrob. Aril backpacks in their own colors.
+- **Blueprints:** What's Next no longer covers the Picture and 3D switch in narrow windows.
 
 ## [2.0.0-beta.42] — 2026-12-29
 
