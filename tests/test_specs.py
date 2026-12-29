@@ -2,6 +2,7 @@
 import os
 import sys
 import unittest
+from unittest import mock
 import xml.etree.ElementTree as ET
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -230,6 +231,27 @@ class Sums(unittest.TestCase):
         self.assertIsNone(sc_specs.Specs(lambda: "nope.json").of("g"))
 
 
+class ArmorMakers(unittest.TestCase):
+    N = {"AAA": "Acme Arms", "BBB": "Bolt Works", "NVS": "Navy Surplus"}
+
+    def made(self, *items):
+        return B.armor_makers([(c, n, t, r and (r, self.N[r])) for c, n, t, r in items], self.N)
+
+    def test_the_record_counts(self):
+        self.assertEqual(self.made(("aaa_core", "Rock Core", "", "BBB"), ("xyz_core", "Sand Core", "", "AAA")), {"aaa_core": "Bolt Works", "xyz_core": "Acme Arms"})
+
+    def test_a_wrong_record(self):
+        self.assertEqual(self.made(("aaa_arms", "Rock Arms", "By Acme Arms.", None), ("aaa_core", "Rock Core Red", "", "BBB"))["aaa_core"], "Acme Arms")
+        self.assertEqual(self.made(("aaa_core", "Rock Core", "Acme Arms and Bolt Works", "BBB"))["aaa_core"], "Bolt Works")
+
+    def test_without_a_record(self):
+        got = self.made(("aaa_core", "Rock Core", "", None), ("old_arms", "Sand Armor Arms Red", "", "BBB"), ("old_core", "Sand Core", "Worn under Acme Arms gear", None), ("old_legs", "Mud Legs", "", None), ("nvs_suit", "Sea Suit", "", None))
+        self.assertEqual(got, {"aaa_core": "Acme Arms", "old_arms": "Bolt Works", "old_core": "Bolt Works"})           # nothing is guessed for the last two
+
+    def test_two_makers_in_one_line(self):
+        self.assertNotIn("old_core", self.made(("x_arms", "Sand Arms", "", "AAA"), ("x_legs", "Sand Legs", "", "BBB"), ("old_core", "Sand Core", "", None)))
+
+
 class Real(unittest.TestCase):
     """the shipped list, read off the records of 5.0.205 by hand"""
 
@@ -260,6 +282,24 @@ class Real(unittest.TestCase):
         self.assertEqual(d["also"]["rsi_aurora_gs_mr"], "rsi_aurora_mr")
         self.assertTrue(all(v in d["ships"] and k not in d["ships"] for k, v in d["also"].items()))
 
+    def test_unfinished_and_carrier_parts_are_not_listed(self):
+        shown = {r[0] for r in sc_specs.catalog(REAL)}
+        for c in ("radr_default", "cool_iasi_s01_name", "powr_s01_iasi_namea_scitem", "powr_rsi_s04_bengal_scitem", "behr_javelinballisticcannon_s7", "mrck_s12_aegs_javelin"):
+            self.assertIsNotNone(REAL.of(c), c)
+            self.assertNotIn(c, shown)
+        self.assertLessEqual({"qdrv_wetk_s04_idris_temp", "misl_s02_cs_fski_tempest", "radr_wlop_s01_capston"} & set(REAL.d["of"]), shown)
+
+    def test_the_atls(self):
+        """A suit that walks: a record of its own kind, no flight data."""
+        d = REAL.d
+        guns = lambda c: [p[1] for p in d["ships"][c]["load"] if "Weapon" in p[0]]
+        self.assertEqual({c: guns(c) for c in ("argo_atls", "argo_atls_geo", "argo_atls_ikti", "argo_atls_geo_ikti_ntls")},
+                         {"argo_atls": ["argo_atls_tractorbeam_s1"], "argo_atls_geo": ["mining_laser_shin_klein_s0"], "argo_atls_ikti": ["klwe_laserrepeater_s1_atls"] * 2,
+                          "argo_atls_geo_ikti_ntls": ["klwe_laserrepeater_s1_atls_ntls"] * 2})
+        self.assertEqual((d["ships"]["argo_atls"]["walk"], "scm" in d["ships"]["argo_atls"]), ([1.99, 2.88], False))
+        self.assertEqual([e[1] for e in d["editions"]["argo_atls_geo"]], ["Standard", "Wikelo, Cool Metal", "Wikelo, Orange Line", "Wikelo, Snowland"])
+        self.assertTrue(all(REAL.of(c)["own"] for c in ("argo_atls_tractorbeam_s1", "klwe_laserrepeater_s1_atls")))       # no other ship takes them
+
     def test_nothing_from_a_carrier_among_the_guns(self):
         """The Bengal's cannon says size 5. No gun of a size is far above the rest."""
         by = {}
@@ -268,6 +308,45 @@ class Real(unittest.TestCase):
             if x["k"] == "gun" and not x.get("own") and REAL.dps(x):
                 by.setdefault(x["s"], []).append(REAL.dps(x))
         self.assertEqual([s for s, v in by.items() if len(v) > 2 and max(v) > 2.5 * sorted(v)[len(v) // 2]], [])
+
+    def test_one_row_for_a_name_and_its_looks(self):
+        """No two rows of a slot with the same numbers where one name begins with the other."""
+        rows = [r for r in sc_specs.catalog(REAL) if REAL.d["specs"][r[5]]["k"] in ("armor", "weapon", "magazine")]
+        by, bad = {}, []
+        for r in rows:
+            by.setdefault(r[5], []).append(sc_specs.plain(r[1]))
+        for names in by.values():
+            bad += [(a, b) for i, a in enumerate(names) for j, b in enumerate(names) if i != j and (b + " ").startswith(a + " ")]
+        self.assertEqual(bad, [])
+        warden = [r for r in rows if r[1].startswith("Warden Backpack")]
+        self.assertEqual([(r[0], r[1]) for r in warden], [("vgl_backpack_heavy_01_01_01", "Warden Backpack")])
+        self.assertIn(["vgl_combat_heavy_backpack_01_03_01", "Warden Backpack Keystone"], warden[0][6])
+
+    def test_makers_of_armor(self):
+        m = lambda c: (lambda r: REAL.d["makers"][r[2]] if len(r) > 2 and r[2] >= 0 else "")(REAL.d["of"][c])
+        self.assertEqual({c: m(c) for c in ("basl_combat_heavy_core_01_04_01", "vgl_backpack_heavy_01_01_01", "qrt_combat_medium_backpack_02_01_01", "clda_env_heavy_backpack_01_02_01", "srvl_combat_medium_arms_01_01_01")},
+                         {"basl_combat_heavy_core_01_04_01": "Basilisk", "vgl_backpack_heavy_01_01_01": "Virgil", "qrt_combat_medium_backpack_02_01_01": "Quirinus Tech",
+                          "clda_env_heavy_backpack_01_02_01": "Caldera", "srvl_combat_medium_arms_01_01_01": ""})
+        armor = [c for c, r in REAL.d["of"].items() if REAL.d["specs"][r[0]]["k"] == "armor"]
+        self.assertGreater(sum(m(c) != "" for c in armor) / len(armor), .9)
+
+    def test_no_weapon_of_a_creature(self):
+        self.assertEqual([r[0] for r in sc_specs.catalog(REAL) if r[0].startswith("vlk_") or any(s[0].startswith("vlk_") for s in r[6])], [])
+        self.assertEqual([r[0] for r in sc_specs.catalog(REAL) if r[1] == "BR-2 Shotgun"], ["behr_shotgun_ballistic_01"])
+
+    def test_no_piece_of_armor_is_lost_or_there_twice(self):
+        got = [c for r in sc_specs.catalog(REAL) for c in [r[0]] + [s[0] for s in r[6]] if REAL.of(c)["k"] == "armor"]
+        self.assertEqual(len(got), len(set(got)))
+        self.assertEqual(set(got), {c for c, r in REAL.d["of"].items() if len(r) > 1 and REAL.of(c)["k"] == "armor" and not sc_specs.HIDDEN.search(c)})
+
+    def test_other_numbers_stay_apart(self):
+        x = {"k": "armor", "slot": "core"}
+        rows = lambda *q: sc_specs.catalog(mock.Mock(d={"specs": [x, dict(x, hp=1), {"k": "cooler"}], "of": {c: [n, name] for c, n, name in q}}))
+        names = lambda R: sorted((r[1], [s[1] for s in r[6]]) for r in R)
+        self.assertEqual(names(rows(("b_core_02_01", 0, "Core X"), ("a_01_01", 0, "Core X Red"))), [("Core X", ["Core X Red"])])
+        self.assertEqual(len(rows(("b_core_02_01", 0, "Core X"), ("a_01_01", 1, "Core X Red"))), 2)
+        self.assertEqual(len(rows(("b_core_02_01", 0, "Core X"), ("a_01_01", 0, "Core Xtra"))), 2)      # whole words only
+        self.assertEqual(len(rows(("cool_a", 2, "Snow"), ("cool_b", 2, "Snow Pack"))), 2)               # two parts of a ship
 
     def test_every_loadout_part_is_known(self):
         bad = [(c, p[1]) for c, s in REAL.d["ships"].items() for p in s["load"] if p[1] and not REAL.of(p[1])]

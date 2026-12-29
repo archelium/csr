@@ -55,8 +55,10 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_filters
 import sc_csr_items
 import sc_csr_loadouts
+import sc_csr_shiplog
 import sc_csr_show
 import sc_csr_lean
 import sc_csr_first
@@ -66,6 +68,8 @@ import sc_csr_mine
 import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
+import sc_csr_ranks
+import sc_csr_shops
 import sc_csr_space
 import sc_csr_hold
 import sc_csr_bp
@@ -78,6 +82,7 @@ import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
 import sc_csr_about
+import sc_csr_where
 import sc_csr_tour
 import sc_csr_downloads
 import sc_font
@@ -113,6 +118,7 @@ import sc_slate_meshes
 import sc_screen
 import sc_where
 import sc_ship_log
+import sc_ship_parts
 import sc_sound
 import sc_telemetry
 import sc_tlm_stats
@@ -122,12 +128,13 @@ import sc_update_ui
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
-CSR_VERSION = "2.0.0-beta.44"
+RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
+CSR_VERSION = "2.0.0-beta.45"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 37
+PARSER_VERSION = 38
 
 
 # --------------------------------------------------------------------------- #
@@ -734,6 +741,8 @@ def validate_tlm_settings(body):
     if "relay" in body:
         v = body["relay"]
         if v is not None and not (isinstance(v, str) and (not v.strip() or sc_squad.parse_link(v))):
+            if isinstance(v, str) and "csr squad" in v.lower():
+                return False, "That's a squad invite. Paste it on Kestrel's SQUAD tab."
             return False, "That's not a Squad Uplink link. It looks like https://host#key."
         out["relay"] = (v or "").strip() or None
     if "detail" in body:
@@ -799,6 +808,61 @@ def save_own_rep(body, sessions=None):
         cfg = update_config(**{sc_plan.REP_KEY: sc_plan.with_own_rep(cfg, key, *got, counted=counted)})
     if not cfg:
         return {"ok": False, "error": "Not saved."}
+    plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
+    _PLAN_NOW[f"{channel}|{account}"] = plan
+    return {"ok": True, "plan": plan}
+
+
+_RANKS = None               # sc_delphi.Reader once "Read Ranks From mobiGlas" was pressed
+
+
+def ranks_state():
+    return _RANKS.answer() if _RANKS else {"on": False, "state": "off", "last": None, "rows": []}
+
+
+def ranks_do(body):
+    """The page's rank reader. {"do": "start"}, {"do": "stop"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...]},
+    which goes where typed rep goes, all in one write."""
+    global _RANKS
+    body = body if isinstance(body, dict) else {}
+    do = body.get("do")
+    if do == "start":
+        if not MIS.ok:
+            return {"ok": False, "error": "No rank lists."}
+        import sc_delphi
+        _RANKS = _RANKS or sc_delphi.Reader({})
+        _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
+        _RANKS.start(bool(body.get("keep")))
+        return dict(ranks_state(), ok=True)
+    if do == "stop":
+        if _RANKS:
+            _RANKS.stop()
+        return dict(ranks_state(), ok=True)
+    if do != "save" or not isinstance(body.get("ranks"), list) or not 0 < len(body["ranks"]) <= 200:
+        return {"ok": False, "error": "Bad request."}
+    who = _owned_account(body)
+    if who is None:
+        return {"ok": False, "error": "No account."}
+    channel, account, key, sessions = who
+    got = []
+    for r in body["ranks"]:
+        ok, v = sc_plan.validate_own_rep({"faction": r[0], "rep": r[1]} if isinstance(r, list) and len(r) == 2 else None, MIS.factions if MIS.ok else {})
+        if not ok or v[1] is None:
+            return {"ok": False, "error": v if not ok else "Bad request."}
+        got.append(v)
+    counted = known_rep(sessions)
+    with _CONFIG_LOCK:
+        cfg = _config_for_update()
+        if cfg is None:
+            return {"ok": False, "error": "The settings file can't be read."}
+        mine = dict(cfg)
+        for fac, rep in got:
+            mine[sc_plan.REP_KEY] = sc_plan.with_own_rep(mine, key, fac, rep, counted=counted.get(fac, 0), read=True)
+        cfg = update_config(**{sc_plan.REP_KEY: mine[sc_plan.REP_KEY]})
+    if not cfg:
+        return {"ok": False, "error": "Not saved."}
+    if _RANKS:
+        _RANKS.stop()
     plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
     _PLAN_NOW[f"{channel}|{account}"] = plan
     return {"ok": True, "plan": plan}
@@ -1531,10 +1595,53 @@ def loadouts_act(b):
     return _LOADOUTS.act(b)
 
 
+class _ShipParts:
+    """What the logs know about the parts of your ships, worked out when the Loadouts page asks for it first."""
+
+    def __init__(self):
+        self.lock, self.src, self.got, self.at = threading.Lock(), {}, None, None
+
+    def take(self, sessions):
+        src = {}
+        for s in sessions:
+            if s.get("parts") and s.get("handle"):
+                src.setdefault(sc_csr_data.rep_key(s.get("channel") or "LIVE", s["handle"]), []).append(s["parts"])
+        with self.lock:
+            self.src, self.got = src, None
+
+    def known(self):
+        """{account key: [ship, ...]}, see sc_ship_parts.Ships.read()."""
+        try:
+            at = os.stat(os.path.join(sc_tlm_stats.tlm_dir(app_dir()), sc_tlm_stats.INDEX_NAME)).st_mtime_ns
+        except OSError:
+            at = None
+        with self.lock:
+            if self.got is None or self.at != at:           # a recording was read since
+                self.at = at
+                idx = sc_tlm_stats.load_index(sc_tlm_stats.tlm_dir(app_dir())).values()
+                ships = sc_ship_parts.Ships(sc_csr_items.SPECS.d)
+                self.got = {}
+                for key, parts in self.src.items():
+                    chan = key.split("/")[0] if "/" in key else "LIVE"
+                    L = ships.read([{"parts": p} for p in parts], [e for e in idx if CHANNEL_ALIAS.get(e.get("channel"), e.get("channel") or "LIVE") == chan])
+                    if L:
+                        self.got[key] = L
+            return self.got
+
+
+_PARTS = _ShipParts()
+
+
 def loadouts_page():
-    """/api/loadouts: the saved ones and what you wear now."""
+    """/api/loadouts: the saved ones, what you wear now, what the logs know about your ships and the names you gave them."""
     log = sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0])
-    return {"loadouts": _LOADOUTS.data()["loadouts"], "worn": sc_loadouts.worn(log.get("loadout"))}
+    try:
+        known = _PARTS.known()
+    except Exception as e:
+        cwarn(f"ship parts: {e!r}")
+        known = {}
+    d = _LOADOUTS.data()
+    return {"loadouts": d["loadouts"], "ships": d.get("ships", []), "known": known, "worn": sc_loadouts.worn(log.get("loadout"))}
 
 
 _AFK = None                 # sc_afk.Keeper once CSR serves
@@ -1589,6 +1696,28 @@ def _revs(query):
 
 _FEED_AT = sc_feed.Places()
 _SITE_HOLD, _SITE_LOCK = sc_sites.Hold(), threading.Lock()
+_KEPT = sc_where.Kept()
+
+
+def _on_foot(snap):
+    state = ((snap or {}).get("actor") or {}).get("state") or {}
+    return state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True     # nothing sent: you can't have left
+
+
+def _keep_typed(data, srv):
+    """Mark the position in srv with "keep" while a /showlocation still holds."""
+    R, snap = _SHARD_READER, data.get("snapshot") or {}
+    if not R:
+        return
+    p = R.ground if "ground" in srv else R.pos if "pos" in srv else None
+    where = ((snap.get("actor") or {}).get("state") or {}).get("location") or {}
+    names = [h.get("display_name") for h in where.get("hierarchy") or [] if isinstance(h, dict)]
+    on = _KEPT.step(time.time(), p, srv.get("shard"), names, _on_foot(snap), _ship_speed(snap), data["log"].get("dead_at"))
+    R.kept = p["t"] if on else None
+    if on:
+        for k in ("ground", "pos"):
+            if k in srv and srv[k]["src"] == "showlocation":
+                srv[k]["keep"] = True
 
 
 def _site_now(data, srv):
@@ -1597,12 +1726,10 @@ def _site_now(data, srv):
     if not R or not srv.get("shard"):
         return {}
     snap = data.get("snapshot") or {}
-    state = (snap.get("actor") or {}).get("state") or {}
-    foot = state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True      # nothing sent: you can't have left
-    v = _ship_speed(snap)
+    foot, v = _on_foot(snap), _ship_speed(snap)
     with _SITE_LOCK:
         at, more = _SITE_HOLD.step(time.time(), srv["shard"], foot, v, own(R.ground), own(getattr(R, "rough", None)),
-                                   data["log"].get("dead_at"))
+                                   data["log"].get("dead_at"), bool((srv.get("ground") or {}).get("keep")))
     return {k: q for k, q in (("site", at), ("close", more)) if q}
 
 
@@ -1610,9 +1737,9 @@ def _inside_now(data, srv):
     """The station or facility you are at, when it has a plan of its insides: one more to pick by hand. From your place on the ground or in
     the system, without one from the log's last place."""
     g, p = srv.get("ground"), srv.get("pos")
-    if g and g["age"] < 120:
+    if g and (g["age"] < 120 or g.get("keep")):
         return sc_sites.near_inside(g["body"], [g[k] for k in "xyz"])
-    if p and p["age"] < 120:
+    if p and (p["age"] < 120 or p.get("keep")):
         return sc_sites.near_inside(at=[p[k] * 1e6 for k in "xyz"])
     return sc_sites.near_inside(name=data["log"].get("place")) if srv.get("shard") else None
 
@@ -1644,6 +1771,7 @@ def live_payload(live, sv=None, sp=None):
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
+            _keep_typed(data, srv)
             srv.update(_site_now(data, srv))
             inn = None if srv.get("site") else _inside_now(data, srv)
             if inn:
@@ -4663,6 +4791,12 @@ def _bp_catalog_payload():
             "nospec": [r[0] for r in rows if not sc_csr_items.SPECS.of(r[2])]}
 
 
+def _paid_shop(name):
+    """Brand and place of a shop where both are certain, "" for the many whose code says little."""
+    low = (name or "").lower()
+    return _pretty_shop(name).replace(" \u00b7 ", ", ") if any(k in low for k, _ in _SHOP_BRANDS) else ""
+
+
 def _pretty_shop(name, cats=None):
     low = (name or "").lower()
     brand = next((v for k, v in _SHOP_BRANDS if k in low), None)
@@ -5379,6 +5513,7 @@ def scan_log(path):
     pay_log = sc_pay.EndLog()           # when contracts were open and ended, for what they paid
     death_log = sc_deaths.DeathLog()
     ship_log = sc_ship_log.ShipLog()   # destroyed ships and the numbers of the places you were at
+    parts_log = sc_ship_parts.PartsLog()   # what is fitted on your own ships
     load_t = LoadScreens()             # loading screens, launch to login, time on the menu
     boots = []                         # dropped back to the main menu, mid-session
     boot_pending = None                # a drop awaiting its front-end confirmation
@@ -5413,6 +5548,8 @@ def scan_log(path):
                 ship_time.feed(line, p)
                 if any(k in line for k in sc_ship_log.MARKS):
                     ship_log.feed(line, p)
+                if any(k in line for k in sc_ship_parts.MARKS):
+                    parts_log.feed(line, p)
                 if any(k in line for k in sc_trades.MARKS):
                     trade_log.feed(line, p)
                 if any(k in line for k in sc_pay.MARKS):
@@ -6068,6 +6205,7 @@ def scan_log(path):
     # contracts COMPLETED by class — `contracts` above counts markers, i.e. contracts
     # taken; this one is what a reputation estimate can be built on
     contracts_cls = Counter(c for mid, c in contract_cls.items() if missions.get(mid) == "Complete")
+    ship_parts = parts_log.result()
     return {
         "patch": patch, "build": build, "start": dt0, "dur": dur, "srv": srv,
         "ships": ships, "ship_events": ship_events, "missions": missions, "weapons": weapons,
@@ -6116,6 +6254,7 @@ def scan_log(path):
         # the channel this session ACTUALLY ran on (from its Executable: path),
         # so attribution survives logs being copied between channel folders.
         "channel": channel,
+        **({"parts": ship_parts} if ship_parts else {}),     # see sc_ship_parts
         # session fingerprint for cross-folder dedup: two byte-identical copies of
         # the same session (e.g. a LIVE log copied into the PTU folder) share the
         # same start/end timestamp and line count, so they collapse to one.
@@ -7759,6 +7898,7 @@ def build_from_sessions(sessions, fresh_profile=False):
     datasets. Sessions come from the archive (accumulated) + this run's scan."""
     global _TLM_UNMATCHED, _SURFACE
     _SURFACE = surface_by_channel(sessions)
+    _PARTS.take(sessions)
     _OFF.seed(sessions, PU_DESTS)
     # copies carry `_tlm`, the archive's own dicts stay as they are. Telemetry never
     # fails the page: a bad index leaves the cards out.
@@ -8567,8 +8707,8 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON + sc_csr_support.errors("csr"))
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS)
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_shops.SHOPS_CSS + sc_csr_filters.FILTERS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -10083,7 +10223,7 @@ function kestrelRender(st){
     tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) $('#kErr').textContent=res.error||'Could not save.'; kestrelLoad(); })
       .catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); });
 }
-$('#kClose').onclick=()=>{ modal('kModal', false); if(location.hash==='#kestrel') history.replaceState(null,'',location.pathname+location.search); };
+$('#kClose').onclick=()=>{ modal('kModal', false); if(location.hash==='#kestrel') history.replaceState(history.state,'',location.pathname+location.search); };
 document.addEventListener('mousedown', e=>{ const pop=$('#kModal');
   if(pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#navKestrel')) $('#kClose').click(); });
 addEventListener('resize', kestrelPlace);
@@ -11360,7 +11500,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(200, FIRST_HTML(), "text/html; charset=utf-8")
                 elif state["configured"] and state["html"]:
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
-                    html = html.replace("null/*__TOUR__*/", json.dumps({k: load_config().get(k) for k in ("tour", "first")}), 1)
+                    html = html.replace("null/*__TOUR__*/", json.dumps(dict({k: load_config().get(k) for k in ("tour", "first")}, run=RUN)), 1)
                     html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
                     self._send(200, html, "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:
@@ -11393,6 +11533,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/first":
                 state["seen"] = time.time()
                 self._send(200, json.dumps(first_status()))
+            elif p == "/api/ranks":
+                self._send(200, json.dumps(ranks_state()))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
@@ -11424,6 +11566,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/3d":
                 self._send(*sc_show.answer(self.path, sc_is_running, show_on))
+            elif p == "/api/shops":
+                self._send(*sc_csr_shops.answer(self.headers.get("If-None-Match")))
+            elif p == "/api/paid":
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                who = _owned_account(q)
+                self._send(200, json.dumps(sc_csr_shops.paid(who[3], _paid_shop, sc_csr_items.SPECS.d.get("also", {})) if who else {}))
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match"), "ptu" if "v=ptu" in self.path else ""))
             elif p == "/api/site":
@@ -11575,6 +11723,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     on = False
                 ok = set_autostart(on)
                 self._send(200, json.dumps({"ok": ok, "autostart": autostart_state()}))
+            elif p == "/api/ranks":                # ranks read off mobiGlas
+                try:
+                    res = ranks_do(json.loads(self._body() or "{}"))
+                except ValueError:
+                    res = {"ok": False, "error": "Bad request."}
+                self._send(200, json.dumps(res))
             elif p == "/api/rep":                  # the player's own rep with a faction
                 try:
                     res = save_own_rep(json.loads(self._body() or "{}"))

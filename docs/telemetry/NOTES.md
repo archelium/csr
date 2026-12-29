@@ -84,8 +84,9 @@ Not tested in the game yet:
 - The zone lines have your position from the star (Root and SolarSystem) and from the middle of the planet, to 0.1 m.
 - `sc_zonetext.py` reads them without Windows' text recognition: fixed letters, fixed places, compared with the picture behind.
   Two frames on top of each other blur the last decimals. The number stops there and `err` says how exact it is (`pos_err` for
-  the star's numbers). Windows' recognition is asked when no line is found. Measured at 3840 x 2160, other sizes are assumed
-  to be as high as the picture or always the same: 11.25 px a letter, 19.5 px a line at 2160.
+  the star's numbers). Windows' recognition is asked when no line is found. Measured at 3840 x 2160 only: 11.25 px a letter,
+  19.5 px a line, which is 1.5 times 13. For other screens it tries as high as the picture, 13 px, 19.5 px and steps of Windows'
+  scaling. When Windows sees the text and no size fits, the size is measured, three times at most for a screen.
 - Windows reads 0 as e or o and 5 as S. A number counts as a whole or not at all. Two passes over the same picture have to
   agree, or the planet's line has to match the star's: same z, same distance from the middle.
 - Both lines at once give the planet's turn. Kept in `csr_planet_turns.json`, a changed one replaces it. Only Nyx I ships with CSR.

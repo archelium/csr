@@ -67,6 +67,13 @@ class Logic(unittest.TestCase):
         self.assertEqual(page("[coinHtml('Dead Saints (Hauling)').includes('>DS<'),picSrc('faction',facBase('Dead Saints (Hauling)'))]"),
                          [True, "/api/pic?k=faction&c=Dead%20Saints&s=480&v=" + sc_assets.mark(sc_show._manifest()["packs"])])
 
+    def test_a_new_player_reads_the_right_words(self):
+        """2026-12-30, seen with one session on 5.0: "Logged From 4.10.3" where there was just nothing yet"""
+        combat = lambda k: page("p2CombatShips(%s)" % json.dumps(dict(VIEW, ship_kills=k, deaths=0, death_ships=[])))
+        self.assertIn("No Ship Kills in This Period", combat({"empty": True}))
+        self.assertNotIn("Logged From", combat({"empty": True}))
+        self.assertIn("Kills Are Logged From 4.10.3", combat(None))             # an older patch: the game didn't log it
+
     def test_no_code_name_is_shown(self):
         names = page("['EXCEPTION_ACCESS_VIOLATION','EXCEPTION_BREAKPOINT','STATUS_CRYENGINE_GPU_CRASH','STATUS_CRYENGINE_NEW_ONE',null].map(e=>p2Fault(e).n)")
         self.assertEqual(names[0], "Memory Error")

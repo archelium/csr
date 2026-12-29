@@ -61,6 +61,26 @@ class There(unittest.TestCase):
         self.assertEqual(C.unpack(OLD)["items"], {k: v["c"] for k, v in ONE["items"].items()})
 
 
+# written by 2.0.0-beta.44: an Aurora Mk II with a module and an Idris-P with a gun in the nose, all open slots changed
+B44_AURORA = ("CSR1-"
+             "vjwewZVVW3KDMAy8So4QKG3z3VP0z6PaTsPwMPWjSaaTu1eWgfAwhPxir1itV9q_fkTAaaWBVUXa2vxDWthl2W52ODN_8pId3g5pOhqCz24KqG3gqqI2flzOC_p0byjuURQ8KOaMJejpKrTichUZXH"
+             "x_qzRMeJK-gvez8J_GwM6O3rDsS1mLRLv_t8-b-OelhQBaq_M2fMT8w4qyCi5qclVLqZ-tGZ2dEQwnqPXyHDTUh1bj0ekrEw7KxzzuCg_EoVYq0IWpoN5YI7odVppZEGAiqj3xmlkwxVFpLp-"
+             "mMiz73WtE7RlE4ZV1A3VER7S4CcvBNKjQBvCzyizJORuDbL_PmeJWEa3yAZX-pccbgFVKOLzHfWxOStCJh4Sd1g29cfWxBC2jkztILY-kvWmh3Yby0kiR29wvrAh2HFGeKgjNziWyJ-"
+             "GhMXZqyBBeeJf2a3havPtuIPqLeGx3cCN5EPMkL9vgvaqAbsCZMYbII4mJr9o8Go5_NJViKx8fSe-TtXorMUeSCAwXpb3wbV78-oyJU-x9u1xumDwPKi0yu93-AQ")
+B44_IDRIS = ("CSR1-3e8ieK1WW27CMBC8CjeoShPEd0_Rv8ioLo3qYMsOQlXF3btsDGL9ijfwHXt2vDszmz-0CFqhhzm7zniRv8tRrJpmFXyKhP_61mw32_WaGODj6gBhhE1QbTqlT0arX-"
+             "qQL6u9rL0MXrwaMtODkeyVO6QKVAIXhp3qZBIWMaoJ4xxuhMksaoALhDHn5Ci1DWm3KXSPu8QpVsJUr0YVvaoGAZaoc6JDFrvc-yN6R2PkjWRAZ5Ykhj_kqBtEhiVqSWHePtDIe0U-_T5T2613-cB-"
+             "aKHQt3XjVGgnxQC56Yz-kbTCJcRho_QKEh11LD5tt7cHg1FrpdPqSG9M6weO4n6OQy1UKmATJcyaNBdbDPBCU2gEVKNPiLPc8XclQvedZ1bhP6JNwZeSYpmhw1scsPtUZWRC2jPJPVYbQIX2orKjNd"
+             "HO1cn0pSbTsS2LEo34PLt1agpwIytVgY19Pv8D")
+
+
+class Beta44(unittest.TestCase):
+    def test_codes_of_the_version_before_editions(self):
+        for code, ship, slot in ((B44_AURORA, "rsi_aurora_mk2", "hardpoint_module"), (B44_IDRIS, "aegs_idris_p", "hardpoint_nose_railgun")):
+            d, out = C.read(code, SPECS, lambda s: None)
+            self.assertEqual((d["of"], out, len(d["items"]), d["look"]), (ship, [], len(C.unpack(code)["items"]), {"paint": "Paint_X"}))
+            self.assertTrue(d["items"][slot]["c"])
+
+
 class Left(unittest.TestCase):
     """What a code may name that isn't here."""
     def test_unknown_part_and_slot(self):

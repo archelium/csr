@@ -27,6 +27,10 @@ has no account, login, server, database, analytics, or telemetry.
   corner every 2 seconds. Pictures stay in memory and are never saved or sent. Turn it off in Settings > Kestrel. Only the server
   name is kept, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
   in `csr_planet_turns.json`, not the position itself.
+- **Your ranks in mobiGlas,** only after you press **Read Ranks From mobiGlas** on the Reputation page, until you press Done or Cancel, and
+  only while the game is in front. It ends at most 3 minutes after the page is closed. CSR takes a picture of the game's window about
+  twice a second and reads faction, rank and progress with Windows' own text recognition on your PC.
+  Pictures stay in memory and are never saved or sent. The ranks you confirm are kept in `csr_config.json`.
 - **Where you died, the spots you save and where you left your ship.** From your logs, and from your position when CSR has it. Kept in
   `csr_archive.json` and `csr_spots.json`, also after the game deletes a log.
 - **Your clipboard,** only with "Position From /showlocation" on, or after you press SAVE SPOT in Kestrel, until the spot is saved or 90 seconds are over. CSR reads it when something is copied while the game is
@@ -103,9 +107,10 @@ Off until you start or join a squad. Before that nothing is sent and no server i
 once a second, through an uplink, the relay server of your group. CSR has none of its own. The uplink comes from **Settings > Kestrel** or out of an
 invite, and CSR asks you before it uses or replaces one from an invite. You choose how much is sent:
 
-- **Position Only:** your name in the game, planet or moon, position, where you look, and a mark for the game server you are on.
+- **Position Only:** your name in the game, position on a planet, on a moon or in space, the name of the place you are at, where you look,
+  and a mark for the game server you are on. Place names come from CSR's own star map, such as "microTech, New Babbage".
 - **Full Status:** also whether you are up, down or dead, health, oxygen, heart rate, injuries, your guns, spare magazines, pens and
-  throwables, and whether you are on foot, in EVA or seated, with ship and role.
+  throwables, and whether you are on foot, in EVA or seated, with ship, its direction and role.
 
 Markers and orders you put on the map, and your answers to them, go to the squad with either choice. Nothing else is sent.
 
@@ -133,4 +138,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-29 · CSR v2.0.0-beta.44_
+_Last updated: 2026-12-30 · CSR v2.0.0-beta.45_

@@ -1,11 +1,12 @@
 """Builds sc_concepts.json: the ships RSI has announced that are not in the game, for their pages in the Catalog.
 
-    python tools/build_concepts.py [--pics OUT] [--matrix FILE]
+    python tools/build_concepts.py [--pics OUT] [--cut DIR] [--matrix FILE]
 
 Needs the network. Name, maker, role, size, crew, cargo and the picture are RSI's ship matrix, the state of production is the
 one starcitizen.tools gives, the loaner is api.star-citizen.wiki's (RSI's loaner list). What RSI leaves empty or at 0 is left out.
 A ship that sc_specs.json has is in the game files and gets no page here, so run this again after tools/build_specs.py.
 --pics: also writes the pictures and their index.json, for tools/build_assets.py OUT --add --pics OUT.
+--cut: a folder with KEY.png, ships cut out on a transparent background. They replace RSI's picture.
 
 sc_concepts.json: {"fetched", "ships": {key: {name, maker, role, size, dim [length, width, height] m, crew [least, most], scu,
 state "In Concept" or "In Production", loaner [ship class], url}}}. key: maker's code and name, like a class of the game."""
@@ -87,6 +88,7 @@ def in_game(name, code, ships, names):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pics")
+    ap.add_argument("--cut")
     ap.add_argument("--matrix")
     a = ap.parse_args()
 
@@ -114,7 +116,9 @@ def main():
         except urllib.error.HTTPError:
             loan = []
         k = key(x["manufacturer"]["code"], n)
-        return n, k, loan, picture(x["media"][0]["source_url"], a.pics, k) if a.pics and x.get("media") else None
+        cut = os.path.join(a.cut, k + ".png") if a.cut else ""
+        src = cut if os.path.isfile(cut) else x["media"][0]["source_url"] if x.get("media") else None
+        return n, k, loan, picture(src, a.pics, k) if a.pics and src else None
     with ThreadPoolExecutor(4) as pool:
         got = list(pool.map(more, want))
     for x, (n, k, loan, pic) in zip(want, got):
@@ -136,9 +140,10 @@ def main():
     print(len(out), "ships")
 
 
-def picture(url, folder, k):
+def picture(src, folder, k):
+    """Both sizes of one picture. src: RSI's address, or a file with a cut-out, which stays transparent."""
     from PIL import Image
-    im = Image.open(io.BytesIO(fetch(url))).convert("RGB")
+    im = Image.open(src).convert("RGBA") if os.path.isfile(src) else Image.open(io.BytesIO(fetch(src))).convert("RGB")
     os.makedirs(folder, exist_ok=True)
     out = {}
     for size in (480, 1600):

@@ -672,6 +672,7 @@ SHIP_ALIAS_NAME = {"f7 hornet mk wikelo": "F7C-M Super Hornet Mk II"}
 # Used only while the loaded matrix has no ship of that name, so a later matrix wins with no
 # code change. Source: api.star-citizen.wiki /vehicles (maker); starcitizen.tools (Hyūn name,
 # career, role: its infobox disagrees with the API, the page wins).
+# exact: goes before a like name of the matrix.
 # size, url and images stay empty: the wiki gives a numeric size class and no art.
 SHIP_EXTRA = {
     "DRAK_Marauder": {"name": "Marauder", "man": "Drake Interplanetary", "code": "DRAK",
@@ -680,6 +681,16 @@ SHIP_EXTRA = {
     "GAMA_Hyun": {"name": "Hyūn", "man": "Gatac Manufacture", "code": "GAMA",
                   "url": "", "size": "", "type": "Industrial", "focus": "Mining / Salvage",
                   "img_small": "", "img_large": ""},
+    # RSI lists the Akuma only, it is another suit with other guns
+    "ARGO_ATLS_IKTI": {"name": "ATLS IKTI", "man": "Argo Astronautics", "code": "ARGO",
+                       "url": "", "size": "", "type": "Combat", "focus": "Combat", "exact": True,
+                       "img_small": "", "img_large": ""},
+    "ARGO_ATLS_GEO_IKTI": {"name": "ATLS GEO IKTI", "man": "Argo Astronautics", "code": "ARGO",
+                       "url": "", "size": "", "type": "Combat", "focus": "Combat", "exact": True,
+                       "img_small": "", "img_large": ""},
+    "ARGO_ATLS_IKTI_ARGOS": {"name": "ATLS IKTI Rad", "man": "Argo Astronautics", "code": "ARGO",
+                       "url": "", "size": "", "type": "Combat", "focus": "Combat", "exact": True,
+                       "img_small": "", "img_large": ""},
 }
 
 def _load_game_ships():
@@ -888,9 +899,18 @@ class ShipIndex:
             self._resolved[cls] = self.by_name[alias]
             return self.by_name[alias]
         base = SHIP_VARIANT.sub("", cls)
+        # the game's own name of this very class, when RSI lists a ship of that name: "drak_cutlass_blue" is no Cutlass Red
+        named = {_norm(n): r for n, r in self.by_name.items() if n not in {x["name"] for x in self.extra.values()}}
+        for c in (cls, base):
+            rec = named.get(_norm((self.game.get(c.lower()) or {}).get("name") or ""))
+            if rec:
+                self._resolved[cls] = rec
+                return rec
         parts = base.split("_")
         code, tokens = parts[0], [p for p in parts[1:] if p]
-        rec = self._best(self.by_code.get(code, []), tokens)
+        rec = next((r for c, r in self.extra.items() if r.get("exact") and c.lower() == base.lower()), None)
+        if rec is None:
+            rec = self._best(self.by_code.get(code, []), tokens)
         if rec is None:
             # game manufacturer code differs from the matrix (Fury MISC->MRAI,
             # Nox XIAN->XNAA, Stinger VNCL->ESPR): match the model across all ships

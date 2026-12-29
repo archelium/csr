@@ -66,9 +66,15 @@ class MeTests(unittest.TestCase):
                          ("up", 62, 94, 141, {"la": "sev"}, [5, 2], 2, 0, 1, "foot", None))
         self.assertEqual((s["hand"], s["sidearm"], s["secondary"]), ("behr_rifle_ballistic_01", "klwe_pistol_energy_01", None))
 
+    def test_in_a_ship_the_way_it_points(self):
+        snap = {"actor": {"state": {"locomotion": "SEATED", "crew_role": "CREW"}}, "vehicle": {"state": {"class_name": "DRAK_Cutlass_Black", "flight": {"instruments": {"heading": 218.6}}}}}
+        me = sl.about_me(snap, LOG, dict(GROUND), dict(GROUND, head=10), "up", True, GROUND["t"] + 1)
+        self.assertEqual((me["ship"], me["role"], me["look"]), ("DRAK_Cutlass_Black", "crew", 218.6))
+        self.assertNotIn("ship", sl.about_me(snap, LOG, dict(GROUND), dict(GROUND, head=10), "up", False, GROUND["t"] + 1))
+
     def test_position_only(self):
         me = sl.about_me(SNAP, LOG, GROUND, None, "down", False, 1000)
-        self.assertEqual(set(me), {"name", "shard", "full", "body", "x", "y", "z", "age"})
+        self.assertEqual(set(me), {"name", "shard", "full", "body", "x", "y", "z", "age", "place"})
         self.assertIsNone(sc_squad.unpack(sc_squad.pack(1, me))["status"])
 
     def test_a_position_of_another_server_or_an_old_one_stays_here(self):

@@ -9,7 +9,7 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   t what else decides where a part goes: torpedo, bomb, ground, mining, Small, Medium, Gadget
   weapon: fit {o optic, b barrel, u underbarrel: [smallest, largest, ammo]}. attachment: at o b u, ammo b e
   armor: hold {p primary, s secondary, a sidearm, b backpack: [smallest, largest]}
-  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none
+  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none, walk [walking, running] m/s of a suit
   load: [[slot, stock class or "", smallest size, largest size, 1 when locked, unknown or kept for this ship's own part, kind of part when the stock class can't say it, [the only classes that fit]]]
   module: scu cargo, open 1 when it holds cargo and the files don't say how much, beds [number, tier]
   ship with module slots: scu cargo without its modules, mods [[slot, stock class or "", [classes that fit], 1 when it can stay empty]]
@@ -22,7 +22,7 @@ import os
 import re
 
 NAME = "sc_specs.json"
-HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|_atls|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default_")
+HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|^vlk_|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default(_|$)|_placeholder|_name$|_namea?_scitem|_temp_bomb|_bengal_|_aegs_javelin|^behr_javelin|^behr_massdriver_s12|^behr_laserrepeater_s10|^vncl_gen2_|_vncl_cleaver")
 KINDS = ("gun", "utility", "missile", "rack", "mount", "shield", "power", "cooler", "quantum", "radar", "life", "module", "weapon", "attachment", "magazine", "armor")
 
 
@@ -115,7 +115,30 @@ def catalog(specs):
         elif kind == "armor" or row[1] not in [g[1]] + [s[1] for s in g[6]]:      # event and reward copies of a weapon carry the same name
             g[6].append([cls, row[1]])
         groups[key] = groups[same] = g
-    return list({id(g): g for g in groups.values()}.values())
+    return _joined(list({id(g): g for g in groups.values()}.values()), d["specs"])
+
+
+def plain(name):
+    """A name as the player reads it, without the line breaks some have in the game's text."""
+    return " ".join(str(name).replace("\\n", " ").split())
+
+
+def _joined(rows, specs):
+    """Rows of armor or weapons with the same numbers become one when a name begins with the whole name of another: "Warden Backpack"
+    and "Warden Backpack Keystone", whose classes have nothing in common. The plain name stands for the row."""
+    by, gone = {}, set()
+    for r in sorted(rows, key=lambda r: (len(plain(r[1])), len(r[0]), r[0])):
+        kind = specs[r[5]]["k"]
+        if kind not in ("armor", "weapon", "magazine"):
+            continue
+        top = next((t for t in by.setdefault(r[5], []) if (plain(r[1]) + " ").startswith(plain(t[1]) + " ")), None)
+        if top is None:
+            by[r[5]].append(r)
+            continue
+        have = {n for _, n in [top[:2]] + top[6]}
+        top[6] += [[c, n] for c, n in [r[:2]] + r[6] if kind == "armor" or n not in have]
+        gone.add(id(r))
+    return [r for r in rows if id(r) not in gone]
 
 
 def default_path(folder):

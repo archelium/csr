@@ -18,11 +18,14 @@ import time
 
 import sc_poi_data
 import sc_squad_marks
+import sc_squad_where
 
 ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"       # no I, L, O, U
 CODE_LEN = 10                                       # 50 bits, every guess costs a scrypt run
 SEND_S = 1.0
 RETRY_MAX_S = 15.0
+RETRY_SOON_S = 120.0        # a lost connection is tried again quickly this long, then less and less often
+RETRY_SOON = (1.0, 2.5)     # each member at its own moment, and never more often than SEND_S
 STALE_S = 8.0               # older than this is a last known position
 LOST_S = 60.0               # and older than this no signal
 DROP_S = 600.0              # then the member leaves the list
@@ -152,7 +155,7 @@ def _status(me):
 
 
 def pack(seq, me, bye=False, marks=None):
-    """`me`: {"name", "body", "x", "y", "z" (km, the planet's turning frame), "age", "look" (degrees from north, optional), "shard"} and, with "full", what
+    """`me`: {"name", "body", "x", "y", "z" (km, the planet's turning frame), "age", "look" (degrees from north, optional), "shard", "place", "space" (sc_squad_where)} and, with "full", what
     _status() takes. `marks`: sc_squad_marks.Marks.out(). Nothing else goes out."""
     at = me.get("body") and [round(me[k], 4) for k in "xyz"]
     msg = {"v": VERSION, "q": seq, "n": (me.get("name") or "").encode()[:60].decode(errors="ignore"), "s": shard_mark(me.get("shard"))}
@@ -162,13 +165,17 @@ def pack(seq, me, bye=False, marks=None):
         msg.update(b=me["body"], p=at, a=round(me.get("age") or 0, 1))
         if me.get("look") is not None:
             msg["d"] = round(me["look"]) % 360
+    if me.get("space") and not bye:
+        msg["w"] = sc_squad_where.write_space(me["space"])
+    if me.get("place") and not bye:
+        msg["l"] = me["place"]
     if me.get("full") and not bye:
         msg["f"] = _status(me)
     if marks and not bye:
         msg.update({k: marks[k] for k in ("kb", "k", "r") if k in marks})
     # too long names cost the least important part, never the position
-    for drop in (None, "note", "g2", "g1", "g3", "sh", "r", "g"):
-        msg.get("f", {}).pop(drop, None)
+    for drop in (None, "note", "g2", "g1", "g3", "sh", "r", "g", "l", "w"):
+        (msg if drop in ("l", "w") else msg.get("f", {})).pop(drop, None)
         if drop == "note" and "k" in msg:
             msg["k"] = [r[:8] for r in msg["k"]]
         raw = json.dumps(msg, ensure_ascii=False, separators=(",", ":")).encode()
@@ -217,11 +224,14 @@ def unpack(raw):
     out = {"seq": q["q"], "name": re.sub(r"[^\w .-]", "", name)[:40] or "UNKNOWN",
            "status": read_status(q.get("f")),
            "shard": q["s"] if isinstance(q.get("s"), str) and re.fullmatch(r"[0-9a-f]{8}", q["s"]) else None,
-           "body": None, "at": None, "look": None, "age": 0.0, "bye": q.get("x") == 1, **sc_squad_marks.read_marks(q)}
+           "place": sc_squad_where.read_place(q.get("l")), "space": None, "body": None, "at": None, "look": None, "age": 0.0, "bye": q.get("x") == 1, **sc_squad_marks.read_marks(q)}
     b, p, a = q.get("b"), q.get("p"), q.get("a")
     if isinstance(b, str) and b in sc_poi_data.BODIES and isinstance(p, list) and len(p) == 3 and _num(a, 1e6) and a >= 0 \
             and all(_num(v, 3 * sc_poi_data.BODIES[b]["r"]) for v in p):
         out.update(body=b, at=tuple(float(v) for v in p), age=float(a), look=_whole(q.get("d"), 359))
+    far = sc_squad_where.read_space(q.get("w"))
+    if far and (out["at"] is None or far["age"] < out["age"]):      # they left the body, its reading is only for an older CSR
+        out.update(space=far, age=far["age"], body=None, at=None, look=None)
     return out
 
 
@@ -294,6 +304,7 @@ class Squad:
         self.wake = threading.Event()
         self.members = {}           # id: {"n", "m": message, "t": when the reading was made, "seen"}
         self.error, self.trip = None, None
+        self.refused = False        # the last try got an answer that asks to stay away
         self.lock = threading.Lock()
         self.conn = None
         self.stop = threading.Event()
@@ -339,7 +350,7 @@ class Squad:
 
     def step(self):
         """One exchange. True when it worked."""
-        t = self.now()
+        t, self.refused = self.now(), False
         try:
             me = self.me_fn() or {}
             self.shard = shard_mark(me.get("shard"))
@@ -350,6 +361,7 @@ class Squad:
                 self.take(json.loads(raw)["m"], self.now())
                 self.error = None
             else:
+                self.refused = status in ERRORS
                 # a proxy in front answers for itself too. The relay's own refusal is an empty object
                 self.error = "Blocked on the way to the uplink." if status == 403 and raw != b"{}" else ERRORS.get(status, "Uplink doesn't work.")
         except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):
@@ -402,9 +414,10 @@ class Squad:
                 m, quiet = o["m"], t - o["seen"]
                 if o["n"] is None:
                     continue
-                age = t - o["t"] if m["at"] else quiet
+                age = t - o["t"] if m["at"] or m["space"] else quiet
                 x, y, z = m["at"] or (None, None, None)
-                out.append({"id": mid, "n": o["n"], "name": m["name"], "status": m["status"], "body": m["body"], "x": x, "y": y, "z": z, "look": m["look"],
+                far = m["space"] and {"sys": m["space"]["sys"], **dict(zip("xyz", m["space"]["at"]))}
+                out.append({"id": mid, "n": o["n"], "name": m["name"], "status": m["status"], "place": m["place"], "space": far, "body": m["body"], "x": x, "y": y, "z": z, "look": m["look"],
                             "age": round(age, 1), "link": "live" if age <= STALE_S else "stale" if quiet <= LOST_S else "lost",
                             "shard": None if not (m["shard"] and self.shard) else "same" if m["shard"] == self.shard else "other"})
             marks = self.marks.state(t, {k[:6]: o["n"] for k, o in self.members.items() if o["n"]})
@@ -442,10 +455,15 @@ class Squad:
         return self
 
     def _run(self):
-        wait = SEND_S
+        wait, good = SEND_S, self.now()
         while not self.stop.is_set() and self.now() - self.t0 < LONGEST_S:
             t = self.now()
-            wait = SEND_S if self.step() else min(RETRY_MAX_S, wait * 2) * random.uniform(.8, 1.2)
+            if self.step():
+                wait, good = SEND_S, self.now()
+            elif not self.refused and self.now() - good < RETRY_SOON_S:
+                wait = random.uniform(*RETRY_SOON)
+            else:
+                wait = min(RETRY_MAX_S, wait * 2) * random.uniform(.8, 1.2)
             self.wake.wait(max(.05, wait - (self.now() - t)))
             if self.wake.is_set():
                 self.wake.clear()

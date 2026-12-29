@@ -15,7 +15,7 @@ function loEdition(D,L,c,tags){
   for(const n of [...new Set(all.map(deep))].sort((a,b)=>a-b)){         // from the outside in: a rack or module decides what is below it
     const at=new Map(loSlots(D,N).flatMap(s=>s.ids.map(id=>[id,s])));
     for(const id of all.filter(k=>deep(k)===n)){
-      const v=L.items[id], s=at.get(id), x=v.c&&D.spec(v.c), fits=s&&!s.shut&&(s.opts?v.c?s.opts.includes(v.c):s.empty:!v.c||!!x&&loFits(s,x));
+      const v=L.items[id], s=at.get(id), x=v.c&&D.spec(v.c), fits=s&&!s.shut&&(s.opts?v.c?s.opts.includes(v.c):s.empty:!v.c||!!x&&(s.only?s.only.includes(v.c):loFits(s,x)));
       if(!fits||v.c===s.stock||gone.some(g=>id.startsWith(g))) gone.push(id+'/'); else items[id]={...v}; } }
   if(tags&&(L.look||{}).paint&&!tags.includes(L.look.paint)){ const {paint,...look}=L.look; N.look=look; }
   return N; }

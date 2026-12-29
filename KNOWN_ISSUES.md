@@ -1,6 +1,6 @@
 # Known Issues
 
-Last updated: 2026-12-29 · CSR v2.0.0-beta.44
+Last updated: 2026-12-30 · CSR v2.0.0-beta.45
 
 Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
@@ -39,8 +39,8 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | Issue | Workaround |
 |---|---|
 | **Uplink.** A squad needs the server of your group. | Ask for an invite, or add your own under Settings > Kestrel. |
-| **Positions.** Every member needs the display info for their own position. | Enter `r_displayinfo 4` in the game's console. |
-| **Tested With.** One player and a simulated member, in the game on Nyx I. Several players and invites between them are untested. | Report what you see. |
+| **Positions.** Distance, direction and the exact spot on the maps need the display info of every member. Without it: the place name, and the member at that place on the star map. | Enter `r_displayinfo 4` in the game's console. |
+| **Tested With.** Two players joined by invite, health and weapons arrive. Positions so far only with a simulated member on Nyx I. | Report what you see. |
 
 ## Kestrel: Vehicles
 

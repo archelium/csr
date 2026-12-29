@@ -11,6 +11,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests"), os.path.join(ROOT, "tools")]
 import build_concepts  # noqa: E402
+import build_facets  # noqa: E402
 import sc_csr_items  # noqa: E402
 import sc_specs  # noqa: E402
 import sc_stats  # noqa: E402
@@ -84,6 +85,32 @@ class Answer(unittest.TestCase):
         self.assertEqual(got["aegs_sabre_firebird_collector_milt"], ("Sabre Firebird Wikelo War Special", "Aegis Dynamics"))        # in the game's files only
 
 
+class Facets(unittest.TestCase):
+    """The words to filter by."""
+    def test_words_of_the_texts(self):
+        f = build_facets.facet
+        self.assertEqual(f("gun", "", r"Item Type: Ballistic Gatling Turret\nSize: 2", ""), {"t": "Gatling", "d": "Ballistic"})
+        self.assertEqual(f("gun", "'WRATH' Cannon", "Item Type: Plasma Canon", ""), {"t": "Cannon", "d": "Plasma"})
+        self.assertEqual(f("gun", "Snapper S2 Repeater", "", ""), {"t": "Repeater"})
+        self.assertEqual([f("weapon", "", rf"Item Type: SMG\nClass: {c}", "").get("d") for c in ("Energy\xa0(Laser)", "Laser", "Ballistic", "Gadget")], ["Laser", "Laser", "Ballistic", None])
+        self.assertEqual(f("attachment", "", r"Type: Telescopic\nMagnification: 1.5x - 4x", "IronSight"), {"t": "Telescopic", "m": [1.5, 4]})
+        self.assertEqual([f("armor", "", t, "Heavy").get("t") for t in ("Item Type: Super Heavy Armor", "Item Type: Light Backpack", "Item Type: Racing Flight Suit", "")], ["Super Heavy", "Light", "Racing Flight Suit", "Heavy"])
+        self.assertEqual(f("armor", "", "", "UNDEFINED"), {})
+
+    def test_the_shipped_list(self):
+        d = sc_csr_items.SPECS.d
+        got = sc_csr_items.facets(d, d["ships"])
+        self.assertEqual(set(got["about"]), set(d["ships"]))
+        self.assertTrue(all(s["size"] and s["role"] for s in got["about"].values()))
+        w = [c for c, r in d["of"].items() if d["specs"][r[0]]["k"] == "weapon" and len(r) > 1]
+        self.assertGreater(sum("t" in got["facets"][got["facet"][c]] for c in w if c in got["facet"]), .97 * len(w))
+        self.assertLess(len({got["facets"][got["facet"][c]].get("t") for c in w if c in got["facet"]}), 25)
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_in_the_page(self):
+        self.assertEqual(node("[itFacet(D,'behr_rifle_ballistic_01'),itFacet(D,'aegs_gladius'),itFacet(D,'nothing'),itFacet({},'x')]"), [{"t": "Assault Rifle", "d": "Ballistic"}, {"size": 2, "role": "Light Fighter", "career": "Combat"}, {}, {}])
+
+
 class Concepts(unittest.TestCase):
     """Ships that are announced and not in the game."""
     def test_the_list(self):
@@ -139,6 +166,31 @@ class Concepts(unittest.TestCase):
         got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; return [go('behr_rifle_ballistic_02_civilian'),go('ksar_smg_energy_01_cc17'),IT.d.by.ksar_smg_energy_01_cc17.c,itSameModel(IT.d,'ksar_smg_energy_01','ksar_smg_energy_01_cc17'),itSameModel(IT.d,'gmni_rifle_ballistic_01','gmni_rifle_ballistic_01_collector01')];")
         self.assertIn("Same Specs, Other Model", got[1])
         self.assertEqual(got[2:], ["ksar_smg_energy_01", False, True])
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_search_shows_the_look(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; IT.sel=null; const find=q=>{ IT.q=q; secItems(); itTable(); return El('#itT').innerHTML; }; return [find('warden keystone'),find('warden backpack'),find('battalion first legion tyrant'),IT.d.by.vgl_combat_heavy_backpack_01_03_01.c,find('first legion').match(/<tr data-item/g).length]")
+        self.assertRegex(got[0], r'data-item="vgl_combat_heavy_backpack_01_03_01".*?title="Warden Backpack Keystone">Warden Backpack Keystone')
+        self.assertRegex(got[1], r'data-item="vgl_backpack_heavy_01_01_01".*?>Warden Backpack ')
+        self.assertIn("Battalion Core First Legion Tyrant", got[2])
+        self.assertEqual(got[2].count("data-item"), 3)              # core, arms and legs, each once
+        self.assertEqual(got[3], "vgl_backpack_heavy_01_01_01")
+        self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_a_suit_with_fixed_tools(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; return [go('argo_atls_geo'),go('aegs_gladius')]")
+        self.assertIn("Lawson Mining Laser", got[0])
+        self.assertIn("Running", got[0])
+        self.assertNotIn("Build Loadout", got[0])               # nothing on it can be changed
+        self.assertIn("Build Loadout", got[1])
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_every_piece_is_found_by_its_name(self):
+        lost = node("(()=>{ const L=D.rows.map(([c,n,m,cl,g,i,sk])=>({c,n,m:D.makers[m]||'',cl,sk})); return L.flatMap(r=>[[r.c,r.n],...r.sk].filter(([c,n])=>{ const q=n.trim().toLowerCase().split(/\\s+/), F=itFound(r,q); return !F.some(f=>f===r?q.every(w=>(r.n+' '+r.m+' '+r.cl).toLowerCase().includes(w)):f.c===c); })); })()")
+        self.assertEqual(lost, [])
 
     @unittest.skipUnless(NODE, "needs node")
     def test_page_and_list(self):

@@ -73,6 +73,8 @@ function slateModel(payload, ship){
   ['pwr','wpn','thr','shld','cool','qdrv','radr','prox','hit','misl'].forEach(k => {
     ann[k] = annunciatorLevel(veh && veh.annunciators ? veh.annunciators[k] : null);
   });
+  // nothing reaches a ship in a jump, the game can leave its missile light on there. Before and after it counts as it is sent
+  if (ann.misl === 'maj' && veh.quantum_travel && String(veh.quantum_travel.state || '').toUpperCase() === 'TRAVELING') ann.misl = 'off';
   const big = v => { v = num(v); return v == null || v >= 1e38 ? null : v; };
   const dep = v => v == null ? null : String(v).toUpperCase();
   const mm = veh && veh.master_mode ? String(veh.master_mode.mode || '').toUpperCase() : '';
@@ -629,13 +631,13 @@ main{overflow-x:hidden}
 .mapp .mapwrap{overflow:hidden}
 .dhandle{display:none}
 .mapp .mapwrap.narrow svg{width:100%!important}
-.mapp .mapwrap.narrow .dist{transform:translateX(calc(100% + 2px));transition:transform .25s ease;background:rgba(4,18,26,.97)!important;border-left:1px solid var(--c2)!important;box-shadow:-10px 0 24px rgba(0,0,0,.7);padding:6px 8px 6px 12px!important;z-index:4}
-.mapp .mapwrap.narrow.open .dist{transform:none}
+.mapp:not(.navmapp) .mapwrap.narrow .dist{transform:translateX(calc(100% + 2px));transition:transform .25s ease;background:rgba(4,18,26,.97)!important;border-left:1px solid var(--c2)!important;box-shadow:-10px 0 24px rgba(0,0,0,.7);padding:6px 8px 6px 12px!important;z-index:4}
+.mapp:not(.navmapp) .mapwrap.narrow.open .dist{transform:none}
 .mapp .mapwrap.narrow .dhandle{display:flex;position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:5;writing-mode:vertical-rl;align-items:center;gap:6px;padding:10px 4px;font:inherit;font-size:9px;letter-spacing:.2em;color:var(--c);cursor:pointer;
  border:1px solid var(--c2);border-right:0;border-radius:4px 0 0 4px;background:linear-gradient(90deg,#123744,#0a2129);box-shadow:-3px 0 8px rgba(0,0,0,.5);transition:right .25s ease}
 .mapp .mapwrap.narrow .dhandle::after{content:"";position:absolute;inset:-6px -4px -6px -10px}
 .mapp .mapwrap.narrow.open .dhandle{right:156px}
-@media (prefers-reduced-motion:reduce){.mapp .mapwrap.narrow .dist,.mapp .mapwrap.narrow .dhandle{transition:none}}
+@media (prefers-reduced-motion:reduce){.mapp:not(.navmapp) .mapwrap.narrow .dist,.mapp .mapwrap.narrow .dhandle{transition:none}}
 #app.feedpage,#app:not(.phone){grid-template-columns:58px 1fr}
 #app.portrait,#app.portrait.feedpage{grid-template-columns:1fr}
 #app:not(.phone) .btn:not(.split):not(.opm){padding-top:12px!important}
@@ -1702,8 +1704,10 @@ const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/'/g,'
 /* the point distances measure from, as a starmap row: the QT estimate, else your named place */
 function hereRow(){const q=qtHere(QT,HERE.sys);return q?['','pt','',q.x,q.y,q.z]:ent(HERE.sys,HERE.name)}
 function objDist(){const a=hereRow(),b=ent(OBJ.sys,OBJ.name);return a&&b&&HERE.sys===OBJ.sys?Math.round(gm(a,b)):null}
-function youMark(x,y,lab,dy){const pn=partyNear(), pd=Array.from({length:pn},(_,i)=>{const a=-Math.PI/2+i*0.9;return `<circle cx="${(Math.cos(a)*13).toFixed(1)}" cy="${(Math.sin(a)*13).toFixed(1)}" r="2.6" fill="#5be69a" stroke="#06121a"/>`}).join('');
- return `<g transform="translate(${x} ${y})">${pd}</g>`+(pn?`<text x="${x+16}" y="${y-10}" font-size="10" fill="#5be69a">+${pn} party</text>`:'')+`<g transform="translate(${x} ${y})"><circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".35"><animate attributeName="r" values="8;20;8" dur="2.4s" repeatCount="indefinite"/></circle><circle r="7" fill="none" stroke="#5bd1e6" stroke-width="2"/><circle r="3" fill="#5bd1e6"/></g><text x="${x}" y="${y+(dy||24)}" font-size="12" fill="#eafcff" text-anchor="middle">${esc(lab)}</text>`}
+/* a name under a mark stays inside the map (80 to 520), the small one writes larger */
+function labX(x,t,small){const w=t.length*(small?4.6:3.5);return Math.max(84+w,Math.min(516-w,x))}
+function youMark(x,y,lab,dy){const pn=window.K7SQSYS&&MODEL.squad&&MODEL.squad.on?0:partyNear(), pd=Array.from({length:pn},(_,i)=>{const a=-Math.PI/2+i*0.9;return `<circle cx="${(Math.cos(a)*13).toFixed(1)}" cy="${(Math.sin(a)*13).toFixed(1)}" r="2.6" fill="#5be69a" stroke="#06121a"/>`}).join('');
+ return `<g transform="translate(${x} ${y})">${pd}</g>`+(pn?`<text x="${x+16}" y="${y-10}" font-size="10" fill="#5be69a">+${pn} party</text>`:'')+`<g transform="translate(${x} ${y})"><circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".35"><animate attributeName="r" values="8;20;8" dur="2.4s" repeatCount="indefinite"/></circle><circle r="7" fill="none" stroke="#5bd1e6" stroke-width="2"/><circle r="3" fill="#5bd1e6"/></g><text x="${labX(x,lab,window.K7MAP&&K7MAP.small()).toFixed(1)}" y="${y+(dy||24)}" font-size="12" fill="#eafcff" text-anchor="middle">${esc(lab)}</text>`}
 function objMark(x,y,lab){return `<g transform="translate(${x} ${y})"><path d="M0 -9 L9 0 L0 9 L-9 0Z" fill="none" stroke="#ffb347" stroke-width="2"/><circle r="2.5" fill="#ffb347"/></g><text x="${x}" y="${y-14}" font-size="12" fill="#ffb347" text-anchor="middle">${esc(lab)}</text>`}
 function drawSystem(s){
  const E=STARMAP[s]||[], cx=300, cy=210;
@@ -1757,6 +1761,8 @@ function drawSystem(s){
  else if(QC){const[x,y]=QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y);
   o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="8" fill="none" stroke="#ffb347" stroke-width="2" stroke-dasharray="3 2"/><circle r="2" fill="#ffb347"/></g><text x="${x.toFixed(1)}" y="${(y-14).toFixed(1)}" font-size="12" fill="#ffb347" text-anchor="middle" paint-order="stroke" stroke="#06121a" stroke-width="3"><title>Estimated from the jump: ${Math.round(QC.p*100)}% of the way${QC.to?' to '+esc(QC.to):''}</title>≈ YOU</text>`}
  else if(a){const[x,y]=P(a),near=E.some(r=>r[1]==='planet'&&Math.hypot(P(r)[0]-x,P(r)[1]-y)<40);o+=youMark(x,y,'YOU'+(HERE.name?' · '+stLab(HERE.name):''),a[1]==='gate'?-18:near?38:24)}
+ /* the squad, sc_slate_squad_nav.py */
+ if(window.K7SQSYS)o+=K7SQSYS(s,g=>{const r=g.row&&ent(s,g.row);return r?P(r):PP(g.p[0],g.p[1])},QR?QP(QR.a,QR.b,QR.p):QC?!QC.exact&&QC.a&&QC.b?QP(QC.a,QC.b,QC.p):PP(QC.x,QC.y):a?P(a):null);
  return o;
 }
 let localAnchor=null;
@@ -1813,6 +1819,9 @@ function drawLocal(s){
   else off.unshift({a:Math.atan2(h[4]-pl[4],h[3]-pl[3]),t:`YOU ${HERE.name}`,c:'#5bd1e6'})}
  if(off.length){let x=88;o+=`<line x1="84" y1="392" x2="516" y2="392" stroke="#163a48"/><text x="88" y="406" font-size="9" fill="#5f8a96" letter-spacing=".12em">ELSEWHERE</text>`;x=150;
   o+=off.map(f=>{const w=f.t.length*5.4+22, g=`<g ${f.pin?`class="mpin" data-pin="${f.pin}" style="cursor:pointer"`:''}><g transform="translate(${x+5} 403) rotate(${(-f.a*180/Math.PI).toFixed(1)})"><path d="M-4 -4 L3 0 L-4 4" fill="none" stroke="${f.c}" stroke-width="1.8"/></g><text x="${x+14}" y="407" font-size="10" fill="${f.c}">${esc(f.t)}</text></g>`;x+=w;return g}).join('')}
+ /* the squad: at the planet, its moons and stations, in space as far as the map reaches */
+ if(window.K7SQSYS){const at=r=>{if(!r)return null;if(r[0]===pn)return[cx,cy];if(lps.includes(r))return PL(r);const par=ent(s,r[2]);return par&&par[1]==='moon'&&par[2]===pn?P(par).map((v,i)=>i?v+12:v):kids.includes(r)?P(r):null};
+  o+=K7SQSYS(s,g=>{if(g.row)return at(ent(s,g.row));const r=['','pt','',...g.p],d=gm(r,pl);return d<=dmax?P(r):null},at(h))}
  return o;
 }
 /* ---- surface map: 5.0 Game.log starts tracking a place as you near it, with its position in metres from the planet centre.

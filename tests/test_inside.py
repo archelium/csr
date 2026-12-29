@@ -112,7 +112,7 @@ class OnKestrel(unittest.TestCase):
         i = next(q for q in sc_sites.inner_spots() if len(sc_sites.inside_of(q[2] or q[3], q[4])) > 1)[0]
         js = sc_slate_plan.PLAN_JS
         pick = js[js.index("function planPick("):js.index("function planPoll(")]
-        src = ("let polls=0;const LP={at:null,pick:null,view:null,on:false},planPoll=()=>{const V=MODEL.log.server;LP.at=planPick(V);LP.on=!!LP.at&&LP.view!==false;polls++};"
+        src = ("let polls=0;const foot=true,LP={at:null,pick:null,view:null,on:false,slow:{on:true}},planPoll=()=>{const V=MODEL.log.server;LP.at=planPick(V);LP.on=!!LP.at&&LP.view!==false;polls++};"
                "let MODEL={log:{server:{shard:'a',close:[{i:%d,n:'Station'},{i:5,n:'Outpost'}]}}};" % i + pick +
                "const out=[];planPoll();out.push(LP.on);for(let k=0;k<3;k++){planNext();out.push(LP.at.i)}"
                "MODEL.log.server.shard='b';planPoll();out.push(LP.at);planNext();MODEL.log.server.site={i:7};planPoll();out.push(LP.at.i,planNext());process.stdout.write(JSON.stringify(out))")

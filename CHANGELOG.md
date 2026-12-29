@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-three 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-four 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -147,23 +147,64 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
-- **Support File:** Versions, settings, CSR's log, Kestrel keys and page errors in one file for a bug report, under Settings > About.
-- **Port 2942:** CSR and Kestrel show when Windows has reserved the game's port for live data, with the command to free it.
-- **Unreleased Ships:** 26 announced ships in the Catalog, such as the Odin, with picture, size, crew, cargo and loaner.
-- **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions as a choice on the ship's page, with what differs from the standard ship.
-- **FPS Weapons in 3D:** Fire modes, shots, recoil, empty cases, overheating and reload with the game's own animations. Flashlight and laser switch on.
+- **FPS Weapons in 3D:** Fire modes, shots, recoil, overheating and reload with the game's animations. Flashlight and laser.
 - **Figure in 3D:** Male and female with face and hair, in a relaxed stance. Without gear in underwear.
 - **Armor in 3D:** A piece on the figure, with its full set, or alone.
 - **Modules in 3D:** Turrets, cargo boxes and caps of the Hornets, bays of the Retaliator and modules of the Galaxy change with the loadout. Guns sit on the turret you picked.
-- **Weapons and Armor:** Looks with another model in a list of their own.
+- **ATLS:** The power suit and its versions in the Catalog: ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad.
+- **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P in Loadouts.
+- **Places:** People by difficulty, floors, landing room, cover, biome, gravity and air on the page of a site.
+- **Filters:** Size, type, role, maker and more above the lists in Catalog and Loadouts, with counts. Menus instead of buttons in small windows.
+- **Where to Get It:** Blueprint, contract rewards, possible loot and your own last purchase on the page of every item and ship.
 
 ### Improved
-- **Loadouts:** 3D view over the full width, every gun changeable on its own, with its place on the ship. Built-in guns with their name.
+- **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
+- **Position From /showlocation:** Stays on Kestrel's maps with its age until the next one.
+- **Squad:** Back within seconds after a lost connection.
 
 ### Fixed
-- **Squad:** Cut names and overlapping text in the row of a member who is down.
-- **Kestrel:** Fixed the bell cut off on an upright Xeneon Edge while you're not on a server.
-- **Carried Weapons:** Guns on the back, the backpack and the leg hung the wrong way round on the 3D figure.
+- **Position:** Fixed the display info not being read on 1080p screens and in windows.
+- **Last Death:** Fixed the missing direction arrow on the button on phones.
+- **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer and Khartu-al.
+- **Catalog:** Added mining lasers and tractor beams to Stock Parts. Removed unfinished parts and parts of capital ships.
+- **Kestrel on Phones:** Fixed the empty area under the map on NAV.
+- **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
+- **Kestrel's Star Map:** Fixed your place's name cut off at the edge of the small map.
+- **What's Next:** Fixed the blueprints under Open to You Now not opening.
+
+## [2.0.0-beta.45] — 2026-12-30
+
+### New in CSR
+- **Read Ranks From mobiGlas:** Rank and progress with every faction, read from the game's Rep page. A list to check before saving.
+- **Loadouts From Your Game Log:** The parts of your own ships, with date and parts not known.
+- **Several of the Same Ship:** Own names and a Loaner mark.
+- **Unreleased Ships:** 26 announced ships in the Catalog, with picture, size, crew, cargo and loaner.
+- **Ship Editions:** Wikelo, Executive Hangar, Teach's and other editions on the ship's page, with the differences from the standard ship.
+- **Weapons and Armor:** Separate list for looks with another model.
+- **Support File:** Versions, settings and logs in one file for bug reports, under Settings > About.
+
+### New in Kestrel
+- **Squad in Ships:** Members in a ship shown as a ship on all maps, with ship and role in the list.
+- **Squad Locations:** Place name of every member in the list, also on other planets, in stations and in space.
+- **Squad on the Maps:** All members on the planet map and the star map, at any distance.
+
+### Improved
+- **Search:** Armor looks listed by their own name and picture, such as First Legion.
+- **Catalog:** One entry per item with all its looks.
+- **Lists:** Search, sorting and position kept when you return to a list.
+- **Loadouts:** 3D view over the full width. Every gun changeable on its own.
+- **Kestrel's Map:** Opens a site when you are on foot or fly slowly near it. A map chosen in flight stays until you get out or tap SITE.
+- **Last Death:** First in every list on Kestrel for two hours. On phones a button on the map card.
+- **Live Data:** Notice in CSR and Kestrel when Windows has reserved port 2942, with the command to free it.
+- **Squad Uplink:** Added a message for a squad invite pasted into Settings.
+
+### Fixed
+- **Horizon:** Fixed the scale stopping at 60° in steep climbs and dives.
+- **Missile Warning:** Fixed the warning staying on during a quantum jump.
+- **Last Death:** Fixed an issue where your last death was missing in Kestrel's lists.
+- **Squad:** Fixed cut names and overlapping text in the row of a member who is down.
+- **3D View:** Fixed weapons on the back and the leg facing the wrong way.
+- **Kestrel:** Fixed the bell being cut off on an upright Xeneon Edge.
 
 ## [2.0.0-beta.44] — 2026-12-29
 

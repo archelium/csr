@@ -204,16 +204,18 @@ function surfName(pn,xyz){surfMarks(pn);const g=SFGOAL[pn];return g&&g.by.get(xy
 function surfLoad(pn){if(!pn||SFM[pn]||SURF_MARKS.m[pn])return;SFM[pn]=1;fetch(api('/live/places?b='+encodeURIComponent(pn)+'&v='+((window.K7ATLAS||{}).v||'t'+Date.now())),{credentials:'same-origin'}).then(r=>r.ok?r.json():Promise.reject()).then(L=>{SFM[pn]=L.filter(m=>m[6]).map(m=>[m[0],m[3]*1e3,m[4]*1e3,m[5]*1e3,m[1]])}).catch(()=>{SFM[pn]=1;setTimeout(()=>{delete SFM[pn]},20000)})}
 /* var and function: the page draws once before this block has run */
 /* SFU: the middle of a globe you turned, null = you. SFD: the drag */
+/* the latest death, for two hours: your gear lies there. It stands before everything else in the lists */
+const DIED_S=7200,diedNow=(L,now)=>(L||[]).find(q=>q.last&&now-q.t<DIED_S)||null;
 const spotName=q=>q.last?'Last Death':String(q.name||'').replace(/\s+(?=\w*\d)(?=\w*[A-Z])[A-Z0-9]{5,6}\b/,''),SPOT_D={d:'M5 11a7 7 0 0 1 14 0v4l-2 1v3H7v-3l-2-1z',s:'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',h:'M12 2l4 6v8l5 4v2h-6l-3-2-3 2H3v-2l5-4V8z'},SPOT_C={d:'#ff8a94',s:'#e6ebf0',h:'#e6ebf0'};
 /* the ones on a body around u, nearest first: {q, v, km, b} */
 function spotsOn(pn,u){const B=SURF_SUN[pn];return!B||!u?[]:(SPOTS.list||[]).filter(q=>q.body===pn).map(q=>{const v=surfUnit(q.xyz);return Object.assign({q,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
 var SFV='near',SFU=null,SFD=null,SFOFF=null,SFZ={near:1,globe:1},SFZR={near:[.25,25],globe:[1,8]};
-function surfBody(s){const g=((MODEL.log||{}).server||{}).ground,on=!!HERE&&HERE.sys===s;return surfWhich(s,on?MODEL.placePath:null,on&&g&&g.age<600?g.body:null)}
+function surfBody(s){const g=((MODEL.log||{}).server||{}).ground,on=!!HERE&&HERE.sys===s;return surfWhich(s,on?MODEL.placePath:null,on&&g&&(g.keep||g.age<600)?g.body:null)}
 /* the PC's clock, the reading's time is the PC's too */
 function surfNow(){return Date.now()/1000+(SFOFF||0)}
 /* your last reading, and where you moved since. A jump or a death takes you elsewhere */
 function surfYou(s){const pn=surfBody(s),L=MODEL.log||{},n=(L.server||{}).ground;if(!pn||!n||n.body!==pn||HERE.sys!==s||n.t<(surfYou.J||0)||n.t<(L.dead_at||0)&&LIFE.st!=='dead')return null;
- if(n!==surfYou.q){surfYou.q=n;SFOFF=n.t+n.age-Date.now()/1000}const f=surfGround(SURF_SUN[pn],n);if(!f)return f;const T=surfYou.T,on=T&&T.ok&&T.u&&T.fix&&T.fix.t===n.t&&T.pn===pn;if(on)f.u=T.u;return Object.assign(f,{age:Math.max(0,surfNow()-n.t),err:on&&T.err!=null?T.err:n.err,est:!!on&&T.err!=null})}
+ if(n!==surfYou.q){surfYou.q=n;SFOFF=n.t+n.age-Date.now()/1000}const f=surfGround(SURF_SUN[pn],n);if(!f)return f;const T=surfYou.T,on=T&&T.ok&&T.u&&T.fix&&T.fix.t===n.t&&T.pn===pn;if(on)f.u=T.u;return Object.assign(f,{age:Math.max(0,surfNow()-n.t),err:on&&T.err!=null?T.err:n.err,est:!!on&&T.err!=null,keep:!!n.keep})}
 /* between two readings the ship's speed and heading move you. The ground under a high ship goes slower */
 function surfDrive(){const s=HERE&&HERE.sys,pn=s&&surfBody(s),F=MODEL.flight||{},jump=(F.quantum||{}).state==='traveling';if(MODEL.live&&pn)surfLoad(pn);if(jump&&MODEL.live)surfYou.J=surfNow();
  if(!pn||!MODEL.live||seat!=='pilot'||F.speed==null||F.heading==null||jump){surfYou.T=null;return}
@@ -222,7 +224,7 @@ function surfDrive(){const s=HERE&&HERE.sys,pn=s&&surfBody(s),F=MODEL.flight||{}
 setInterval(surfDrive,500);
 function surfOK(s){const pn=surfBody(s);return !!pn&&(surfMarks(pn).length>0||surfPts(pn).some(p=>p[5]))}
 /* follow to SURFACE when you arrive, orbit or land */
-function surfFollow(s,path){if(!surfOK(s))return false;const y=surfYou(s),q=((MODEL.log||{}).server||{}).pos,young=!!(y||q)&&(y?y.age:surfNow()-q.t)<120;return surfNear(surfBody(s),path,!!MODEL.ship,(MODEL.flight||{}).alt,!!y&&young,!y&&young)}
+function surfFollow(s,path){if(!surfOK(s))return false;const y=surfYou(s),q=((MODEL.log||{}).server||{}).pos,young=!!(y||q)&&(y?y.keep?0:y.age:q.keep?0:surfNow()-q.t)<120;return surfNear(surfBody(s),path,!!MODEL.ship,(MODEL.flight||{}).alt,!!y&&young,!y&&young)}
 function surfList(s,u){const pn=surfBody(s),B=SURF_SUN[pn];const M=surfMarks(pn),A=M.length>0;
  /* with markers the logged places are only the areas around them */
  return surfPts(pn).filter(p=>!A||p[5]).map(p=>[p[0],p[1],p[2],p[3],p[4],p[5],A&&p[4]!=='sector']).concat(M.map(m=>[...m,1,false])).map((p,i)=>{const v=surfUnit([p[1],p[2],p[3]]);return Object.assign({n:p[0],k:p[4],ok:p[5],area:p[6],i,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
@@ -266,6 +268,7 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
  o+=pl.map(([p,x,y,m])=>m?numMark(+x.toFixed(1),+y.toFixed(1),m.n):`<path d="M${x.toFixed(1)} ${(y-r0).toFixed(1)}l${r0} ${r0}l${-r0} ${r0}l${-r0} ${-r0}Z" fill="${sfCol(p.k)}" fill-opacity=".25" stroke="${sfCol(p.k)}" stroke-width="1.4"><title>${esc(p.n)}</title></path>`).join('');
  pl.unshift(...mb.map(([x,y,m])=>[{n:spotName(m.q),km:m.km,q:m.q},x,y,null,0]));
  o+=mb.map(([x,y,m])=>m.q.k==='h'&&m.q.cls&&window.K7SHIP?`<g data-ship="1" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="18" fill="transparent"/>${K7SHIP.mark({head:m.q.head,size:28})}</g>`:`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9" fill="${SPOT_C[m.q.k]}" stroke="#0b0d10" stroke-width="2"/><g transform="translate(-6.6 -6.6) scale(.55)"><path d="${SPOT_D[m.q.k]}" fill="#0b0d10"/>${m.q.k==='d'?`<circle cx="9" cy="12" r="1.8" fill="${SPOT_C.d}"/><circle cx="15" cy="12" r="1.8" fill="${SPOT_C.d}"/>`:''}</g></g>`).join('');
+ /* the squad, sc_slate_squad_nav.py */if(window.K7SQAIR)o+=K7SQAIR(pn,xyz=>{const v=surfUnit(xyz),q=Object.assign({v},surfTo(B,u,v)),p=at(q);return(near?q.km<SFR:surfDot(v,u)>.06)&&inR(...p)?p:null},you?[yx,yy]:null,bx,xyz=>{const q=surfTo(B,u,surfUnit(xyz)),a=q.b*SRAD;return[cx+Math.sin(a)*(R-20),cy-Math.cos(a)*(R-20),Y?surfTo(B,Y.u,surfUnit(xyz)).km:q.km]});
  o+=pl.map(([p,x,y,m,c])=>{const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
   for(const[dx,dy,an] of [[10,3,'start'],[-10,3,'end'],[0,-10-(k?10:0),'middle'],[0,18,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-9,x0+w,y+dy+h-8];
    if(b[0]<82||b[2]>518||b[1]<22||b[3]>398||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);

@@ -32,6 +32,45 @@ globalThis.K7SHIP={own:()=>null,you(){},plan(){}};
 """ + sc_slate_walk.WALK_JS
 
 
+@unittest.skipUnless(NODE, "node not installed")
+class SiteInFlight(unittest.TestCase):
+    """2026-12-29: flying over places on Nyx I the map was on SITE most of the time"""
+    def js(self, body):
+        src = sc_slate_plan.PLAN_JS
+        fn = src[src.index("function planPick("):src.index("function planPoll(")]
+        r = subprocess.run([NODE, "-"], input="let foot=false;const LP={at:null,pick:null,view:null,slow:{on:null,at:null}},MODEL={log:{}},planPoll=()=>0;" + fn + body, capture_output=True, text=True, encoding="utf-8", timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        return json.loads(r.stdout)
+
+    def fly(self, steps):
+        """[(seconds, on foot, m/s)] -> is the site map open after each"""
+        return self.js("const S={on:null,at:null};process.stdout.write(JSON.stringify(%s.map(([t,f,v])=>planSlow(S,f,v,t*1000))))" % json.dumps(steps))
+
+    def test_passing_over_doesnt_open_it(self):
+        self.assertEqual(self.fly([(t, False, 180) for t in range(5)]), [False] * 5)
+        self.assertEqual(self.fly([(0, False, 180), (1, False, 30), (2, False, 180), (3, False, 180)]), [False] * 4)      # slow for a moment only
+
+    def test_landing_opens_it_and_leaving_closes_it(self):
+        self.assertEqual(self.fly([(0, False, 180), (1, False, 70), (3, False, 60), (4, False, 95), (9, False, 110), (10, False, 130), (12, False, 180)]),
+                         [False, False, True, True, True, True, False])
+
+    def test_on_foot_and_without_a_speed_at_once(self):
+        self.assertEqual(self.fly([(0, False, 180), (1, True, None)]), [False, True])
+        self.assertEqual(self.fly([(0, False, None)]), [True])          # a rover sends no speed
+
+    def test_slow_near_a_site_it_opens_before_you_are_there(self):
+        self.assertEqual(self.js("""const out=[],V={shard:'a',ground:{age:1},close:[{i:100007,m:50},{i:7,m:900}]},step=()=>{LP.at=planPick(V);out.push(LP.at?LP.at.i:0)};
+LP.slow.on=false;step();LP.slow.on=true;step();V.close[1].m=1400;step();V.close[1].m=1600;step();V.close[1].m=1400;step();V.close[1].m=900;foot=true;step();foot=false;V.ground.age=60;step();process.stdout.write(JSON.stringify(out))"""),
+                         [0, 7, 7, 0, 0, 0, 0])      # fast, slow, still, too far, not near enough again, on foot, no reading
+
+    def test_a_picked_site_goes_when_you_are_far_from_it(self):
+        self.assertEqual(self.js("""const out=[],V={shard:'a',close:[{i:7}],ground:{age:1}};LP.pick={i:7,sh:'a'};const step=()=>out.push((planPick(V)||{}).i||0);step();V.close=[{i:9}];V.ground.age=60;step();
+V.ground.age=1;step();process.stdout.write(JSON.stringify(out))"""), [7, 7, 0])
+
+    def test_the_page_uses_it(self):
+        self.assertIn("LP.view==null?slow||!own:LP.view", sc_slate_plan.PLAN_JS)
+
+
 class Site(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -165,6 +204,12 @@ class Plan(unittest.TestCase):
         """the VIP Room is on the fourth floor of the Command Building, the entrance of the warehouse on the ground"""
         got = self.js("['VIP Room','Warehouse Entrance'].map(n=>{const r=D.n.find(q=>q[0]===n),w=K7PLAN.worldAt(r[1],-r[2],r[3]),p=K7PLAN.planAt(w.x,w.y,w.z);return[p.inside,p.floor!=null&&K7PLAN.plan.floors[p.floor].name]})")
         self.assertEqual(got, [[True, "Fourth"], [True, "Ground"]])
+
+    def test_a_typed_position_stays(self):
+        """from /showlocation: the marker stays, dimmed and with its age, as long as the PC says so"""
+        got = self.js("""(()=>{const w=K7PLAN.worldAt(1,2,0);K7PLAN.feed({...w,t:1});const at=n=>K7PLAN.tick(n).lost;
+          const a=[at(50),at(900)];K7PLAN.S.keep=true;const b=[at(900),K7PLAN.gone(899),K7PLAN.gone(null)];K7PLAN.S.keep=false;return[a,b,at(900),[9,99,130,3000,7200].map(K7PLAN.ageText)]})()""")
+        self.assertEqual(got, [[False, True], [False, False, True], True, ["9 S OLD", "99 S OLD", "2 MIN OLD", "50 MIN OLD", "2 H OLD"]])
 
     def test_the_floor_follows_you(self):
         got = self.js("""(()=>{const r=D.n.find(q=>q[0]==='VIP Room'),at=(x,y,h,t,head)=>{const w=K7PLAN.worldAt(x,y,h);K7PLAN.feed({x:w.x,y:w.y,z:w.z,t,head});const f=K7PLAN.planFloor();return f==null?null:K7PLAN.plan.floors[f].name};
