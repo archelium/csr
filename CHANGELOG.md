@@ -170,6 +170,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Special Editions:** Best in Show, Pirate and Valiant editions open in their own paint.
 - **Shimmering Paints:** Lightning on Shocking Blue, colors that change with the view on Electric Blue and others.
 - **3D Armor:** Missing patterns, visors and the mohawk of the Deadhead helmets.
+- **Armor Colors:** Wrong shine and tint on many sets, among them Delta Camo, Epoque, Balefire and Heartthrob. Aril backpacks in their own colors.
 - **FPS Weapons:** Missing camo patterns, shimmering skins and scopes.
 - **FPS Weapon Skins:** Wrong colors on 33 skins, among them the Pyro RYT of Crusader, ArcCorp, Hurston and microTech.
 - **Metal:** Black grilles and pipes on components, matte look of bare metal.

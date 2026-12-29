@@ -345,6 +345,11 @@ class Page(unittest.TestCase):
         self.assertNotIn("green", {hue(c) for c, v in g.items() if "f" in v})
         self.assertNotIn("col*col", sc_csr_show_gl.SHOW_GL)
 
+    def test_a_palette_leaves_the_shine_of_paint_alone(self):
+        """Seen in the game: a palette tints the shine of bare metal only, painted layers keep their own. Delta Camo was pink without this"""
+        self.assertIn("q&&l.mode!==1?q.s", sc_csr_show_gl.SHOW_GL)
+        self.assertIn("pe(l.pal)?pe(l.pal).s", sc_csr_show_gl.SHOW_GL)
+
     def test_empty_missile_slots_have_a_place(self):
         """nothing hangs there until a loadout puts something in"""
         with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as f:
