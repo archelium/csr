@@ -23,8 +23,11 @@ FILTERS_MODEL_JS = r"""
 // what a kind is filtered by: [id, title, how to read a row (r row, f its words, own a ship you flew), {ord: the order, num: the most frequent first, menu: always a menu, keep: has a button even for one hit, of: only the choices that are left, bare: no title}]
 const FL_PIECE={helmet:'Helmet',core:'Core',arms:'Arms',legs:'Legs',undersuit:'Undersuit',backpack:'Backpack'}, FL_ZOOM=[1,2,3,4,8,16];
 const FL_WORN={'Flight Helmet':'Flight Suit','Armored Flight Suit':'Flight Suit','Racing Helmet':'Racing Suit','Racing Flight Suit':'Racing Suit',Undersuit:'',Worksuit:'','Worksuit Helmet':'','Ammo Carrier':''};
+// makers the game's texts spell in more than one way, and a part by two makers counts for both
+const FL_MADE={RSI:'Roberts Space Industries','Robert Space Industries':'Roberts Space Industries',Aegis:'Aegis Dynamics','FireStorm Kinetics':'Firestorm Kinetics','Lighting Power Ltd.':'Lightning Power Ltd.','Lightning Bolt Company':'Lightning Bolt Co.','Nav-E7':'Nav-E7 Gadgets',GNP:'Groupe Nouveau Paradigme','Wen/Cassel':'Wen/Cassel Propulsion',YORM:'Yorm',VOLT:'Verified Offworld Laser Technologies'};
+const flMaker=m=>(m||'').split(' / ').filter(Boolean).map(w=>FL_MADE[w]||w);
 const FL_GROUPS=(()=>{
-  const size=['size','Size',r=>r.x.s==null?'':'S'+r.x.s,{}], maker=['maker','Maker',r=>r.m,{menu:1}], type=['type','Type',(r,f)=>f.t,{num:1}], dmg=['dmg','Damage',(r,f)=>f.d,{num:1}];
+  const size=['size','Size',r=>r.x.s==null?'':'S'+r.x.s,{}], maker=['maker','Maker',r=>flMaker(r.m),{menu:1}], type=['type','Type',(r,f)=>f.t,{num:1}], dmg=['dmg','Damage',(r,f)=>f.d,{num:1}];
   const part=[size,['class','Class',r=>r.cl,{num:1}],['grade','Grade',r=>r.g,{}],maker], weight=['weight','Weight',(r,f)=>f.t in FL_WORN?FL_WORN[f.t]:f.t,{ord:['Light','Medium','Heavy','Super Heavy','Flight Suit','Racing Suit','Heavy Utility'],keep:['Super Heavy']}];
   const G={
     // RSI's words for the game's numbers. On a ground vehicle the number means little

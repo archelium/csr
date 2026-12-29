@@ -58,6 +58,18 @@ class Model(unittest.TestCase):
         self.assertEqual(set(got["type"]), {"Flashlight", "Laser Pointer"})
         self.assertNotIn("zoom", got)
 
+    def test_one_choice_per_maker(self):
+        """other spellings of a maker are the same choice, a part by two makers is found under both"""
+        got, made, both = node("return [Object.keys(FL_GROUPS).flatMap(k=>Object.keys(opts(k).maker||{})),D.makers,flMaker('Vanduul / Esperia')]")
+        self.assertEqual(both, ["Vanduul", "Esperia"])
+        old, new = node("return [Object.keys(FL_MADE),Object.values(FL_MADE)]")
+        self.assertEqual(set(got) & set(old), set())
+        self.assertEqual((set(old) | set(new)) - set(made), set())        # every spelling is one the game has
+        self.assertEqual(len({m.lower() for m in got}), len(set(got)))
+        rsi = node("return ['RSI','Roberts Space Industries'].map(m=>rows('gun').concat(rows('quantum'),rows('power')).filter(r=>r.m===m).length).concat(['gun','quantum','power'].map(k=>left(k,{maker:['Roberts Space Industries']}).length).reduce((a,b)=>a+b))")
+        self.assertGreaterEqual(rsi[2], rsi[0] + rsi[1])
+        self.assertGreater(rsi[0], 0)
+
     def test_vehicles_have_no_size(self):
         self.assertEqual(node("return left('ship',{kind:['Ground Vehicle'],size:['Small','Medium','Large','Capital']}).length"), 0)
 
