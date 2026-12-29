@@ -345,6 +345,26 @@ class Page(unittest.TestCase):
         self.assertNotIn("green", {hue(c) for c, v in g.items() if "f" in v})
         self.assertNotIn("col*col", sc_csr_show_gl.SHOW_GL)
 
+    def test_docked_ships_are_listed(self):
+        """tools rewrite sc_missiles.json, the docked ships in it must stay"""
+        with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as f:
+            self.assertTrue(json.load(f).get("dock"))
+
+    def test_medivac_white_triage_red(self):
+        """the Apollo Medivac starts in its own white paint, the Triage in the red one, each with its own pictures. Only the Medivac Ursa is drawn as one"""
+        m = sc_show._manifest()
+        with open(os.path.join(ROOT, "sc_assets.json"), encoding="utf-8") as f:
+            pics = json.load(f)["items"]
+        self.assertEqual(m["look"].get("rsi_apollo_triage", "Default"), "Default")
+        for c in ("rsi_apollo_medivac", *("rsi_apollo_medivac_tier_%d" % i for i in (1, 2, 3))):
+            self.assertEqual(m["look"].get(c, "").lower(), "own_rsi_apollo_medivac" if not c[-1].isdigit() else "own_" + c, c)
+        for size in ("ship-480", "ship-1600"):
+            self.assertNotEqual(pics[size]["rsi_apollo_medivac"], pics[size]["rsi_apollo_triage"])
+        for c in ("rsi_ursa_rover", "rsi_ursa_rover_emerald", "rsi_ursa_rover_prison", "rsi_ursa_rover_survey"):
+            self.assertEqual(m["base"].get(c, c), "rsi_ursa_rover", c)
+            self.assertNotEqual(m["items"]["ship"][c], m["items"]["ship"]["rsi_ursa_medivac"], c)
+            self.assertNotEqual(pics["ship-480"][c], pics["ship-480"]["rsi_ursa_medivac"], c)
+
     def test_guns_that_wear_the_ships_paint(self):
         """a gun that has the paint of the ship puts it on, any other keeps its one look"""
         got = node("const f=Show3D.prototype.dockPaint, A={J:{paints:[{tag:'Default'},{tag:'Red'}]}}, B={J:{paints:[{tag:'Default'}]}}; return [f(A,{tag:'Red'}).tag,f(A,{tag:'Blue'}).tag,f(B,{tag:'Red'}).tag,f(A,null).tag]")

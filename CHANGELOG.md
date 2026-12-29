@@ -162,6 +162,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **3D Ships:** Gray plates over the engines of the Apollo and other ships.
 - **3D Ships:** Panels floating above the Origin 100 series, landing gear of the Scythe in flight.
 - **3D Ships:** Missing turret rings on the Railen and Tyilui.
+- **Ursa and Ursa Fortuna:** Medivac doors, lettering and cross on the hull.
 - **Shot Colors:** Bolts and beams in the colors of the game. Laser repeaters are red.
 - **Ship Guns:** One look on every ship. The S10 guns of the Idris follow its paint.
 - **Special Editions:** Best in Show, Pirate and Valiant editions open in their own paint.
