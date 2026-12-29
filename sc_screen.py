@@ -647,6 +647,7 @@ class Reader:
         self.grounds = []
         self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
         self.rough = None           # the same, a reading too coarse or too odd for the marker. It still tells roughly where you are
+        self.kept = None            # the time of a /showlocation that still holds (sc_where.Kept), it doesn't get too old
         self.facing = None          # {"head": degrees from north, "down", "t", "id", "body"}, only while the camera is level
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None

@@ -210,12 +210,12 @@ const spotName=q=>q.last?'Last Death':String(q.name||'').replace(/\s+(?=\w*\d)(?
 /* the ones on a body around u, nearest first: {q, v, km, b} */
 function spotsOn(pn,u){const B=SURF_SUN[pn];return!B||!u?[]:(SPOTS.list||[]).filter(q=>q.body===pn).map(q=>{const v=surfUnit(q.xyz);return Object.assign({q,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
 var SFV='near',SFU=null,SFD=null,SFOFF=null,SFZ={near:1,globe:1},SFZR={near:[.25,25],globe:[1,8]};
-function surfBody(s){const g=((MODEL.log||{}).server||{}).ground,on=!!HERE&&HERE.sys===s;return surfWhich(s,on?MODEL.placePath:null,on&&g&&g.age<600?g.body:null)}
+function surfBody(s){const g=((MODEL.log||{}).server||{}).ground,on=!!HERE&&HERE.sys===s;return surfWhich(s,on?MODEL.placePath:null,on&&g&&(g.keep||g.age<600)?g.body:null)}
 /* the PC's clock, the reading's time is the PC's too */
 function surfNow(){return Date.now()/1000+(SFOFF||0)}
 /* your last reading, and where you moved since. A jump or a death takes you elsewhere */
 function surfYou(s){const pn=surfBody(s),L=MODEL.log||{},n=(L.server||{}).ground;if(!pn||!n||n.body!==pn||HERE.sys!==s||n.t<(surfYou.J||0)||n.t<(L.dead_at||0)&&LIFE.st!=='dead')return null;
- if(n!==surfYou.q){surfYou.q=n;SFOFF=n.t+n.age-Date.now()/1000}const f=surfGround(SURF_SUN[pn],n);if(!f)return f;const T=surfYou.T,on=T&&T.ok&&T.u&&T.fix&&T.fix.t===n.t&&T.pn===pn;if(on)f.u=T.u;return Object.assign(f,{age:Math.max(0,surfNow()-n.t),err:on&&T.err!=null?T.err:n.err,est:!!on&&T.err!=null})}
+ if(n!==surfYou.q){surfYou.q=n;SFOFF=n.t+n.age-Date.now()/1000}const f=surfGround(SURF_SUN[pn],n);if(!f)return f;const T=surfYou.T,on=T&&T.ok&&T.u&&T.fix&&T.fix.t===n.t&&T.pn===pn;if(on)f.u=T.u;return Object.assign(f,{age:Math.max(0,surfNow()-n.t),err:on&&T.err!=null?T.err:n.err,est:!!on&&T.err!=null,keep:!!n.keep})}
 /* between two readings the ship's speed and heading move you. The ground under a high ship goes slower */
 function surfDrive(){const s=HERE&&HERE.sys,pn=s&&surfBody(s),F=MODEL.flight||{},jump=(F.quantum||{}).state==='traveling';if(MODEL.live&&pn)surfLoad(pn);if(jump&&MODEL.live)surfYou.J=surfNow();
  if(!pn||!MODEL.live||seat!=='pilot'||F.speed==null||F.heading==null||jump){surfYou.T=null;return}
@@ -224,7 +224,7 @@ function surfDrive(){const s=HERE&&HERE.sys,pn=s&&surfBody(s),F=MODEL.flight||{}
 setInterval(surfDrive,500);
 function surfOK(s){const pn=surfBody(s);return !!pn&&(surfMarks(pn).length>0||surfPts(pn).some(p=>p[5]))}
 /* follow to SURFACE when you arrive, orbit or land */
-function surfFollow(s,path){if(!surfOK(s))return false;const y=surfYou(s),q=((MODEL.log||{}).server||{}).pos,young=!!(y||q)&&(y?y.age:surfNow()-q.t)<120;return surfNear(surfBody(s),path,!!MODEL.ship,(MODEL.flight||{}).alt,!!y&&young,!y&&young)}
+function surfFollow(s,path){if(!surfOK(s))return false;const y=surfYou(s),q=((MODEL.log||{}).server||{}).pos,young=!!(y||q)&&(y?y.keep?0:y.age:q.keep?0:surfNow()-q.t)<120;return surfNear(surfBody(s),path,!!MODEL.ship,(MODEL.flight||{}).alt,!!y&&young,!y&&young)}
 function surfList(s,u){const pn=surfBody(s),B=SURF_SUN[pn];const M=surfMarks(pn),A=M.length>0;
  /* with markers the logged places are only the areas around them */
  return surfPts(pn).filter(p=>!A||p[5]).map(p=>[p[0],p[1],p[2],p[3],p[4],p[5],A&&p[4]!=='sector']).concat(M.map(m=>[...m,1,false])).map((p,i)=>{const v=surfUnit([p[1],p[2],p[3]]);return Object.assign({n:p[0],k:p[4],ok:p[5],area:p[6],i,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}

@@ -205,6 +205,12 @@ class Plan(unittest.TestCase):
         got = self.js("['VIP Room','Warehouse Entrance'].map(n=>{const r=D.n.find(q=>q[0]===n),w=K7PLAN.worldAt(r[1],-r[2],r[3]),p=K7PLAN.planAt(w.x,w.y,w.z);return[p.inside,p.floor!=null&&K7PLAN.plan.floors[p.floor].name]})")
         self.assertEqual(got, [[True, "Fourth"], [True, "Ground"]])
 
+    def test_a_typed_position_stays(self):
+        """from /showlocation: the marker stays, dimmed and with its age, as long as the PC says so"""
+        got = self.js("""(()=>{const w=K7PLAN.worldAt(1,2,0);K7PLAN.feed({...w,t:1});const at=n=>K7PLAN.tick(n).lost;
+          const a=[at(50),at(900)];K7PLAN.S.keep=true;const b=[at(900),K7PLAN.gone(899),K7PLAN.gone(null)];K7PLAN.S.keep=false;return[a,b,at(900),[9,99,130,3000,7200].map(K7PLAN.ageText)]})()""")
+        self.assertEqual(got, [[False, True], [False, False, True], True, ["9 S OLD", "99 S OLD", "2 MIN OLD", "50 MIN OLD", "2 H OLD"]])
+
     def test_the_floor_follows_you(self):
         got = self.js("""(()=>{const r=D.n.find(q=>q[0]==='VIP Room'),at=(x,y,h,t,head)=>{const w=K7PLAN.worldAt(x,y,h);K7PLAN.feed({x:w.x,y:w.y,z:w.z,t,head});const f=K7PLAN.planFloor();return f==null?null:K7PLAN.plan.floors[f].name};
           return[at(r[1],-r[2],r[3],1),at(r[1],-r[2],20,3),at(-250,-150,1,5),K7PLAN.tick(6).lost,K7PLAN.tick(200).lost]})()""")

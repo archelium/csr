@@ -9,6 +9,7 @@ import json
 import math
 import os
 import re
+import threading
 import time
 
 import sc_poi_data
@@ -218,6 +219,40 @@ def _clip_fill(u, k, raw):
         return False
     finally:
         u.CloseClipboard()
+
+
+class Kept:
+    """A position from /showlocation stays until the next one, a player types it once and walks on. It ends when you can't be near it any
+    longer: another server or body, a ship that flew off, a vehicle that doesn't tell its speed, a death. Ended is ended."""
+
+    AWAY_S = 15             # the game's place names flicker
+    FAR_M = 1000            # flown since then
+    BLIND_S = 60            # in a vehicle without speed
+
+    def __init__(self):
+        self.lock, self.t = threading.Lock(), None
+        self.over, self.last, self.off, self.blind, self.flown = False, None, None, 0., 0.
+
+    def step(self, now, read, shard, names, foot, speed, died):
+        """Does the reading still hold? read: {"t", "id", "body", "src"} or None. names: the places the game says you're at, outermost first,
+        empty when it doesn't. foot: on foot, speed: the vehicle's in m/s or None. died: when you last died or None."""
+        if not read or read["src"] != "showlocation":
+            return False
+        with self.lock:
+            if read["t"] != self.t:
+                self.t, self.over, self.last, self.off, self.blind, self.flown = read["t"], False, None, None, 0., 0.
+            dt, self.last = min(30, max(0, now - (now if self.last is None else self.last))), now
+            self.off = None if not read.get("body") or not names or read["body"] in names else self.off or now
+            if foot:
+                self.blind = 0.
+            elif speed is None:
+                self.blind += dt
+            else:
+                self.flown += speed * dt
+            if read["id"] != shard or died and died > read["t"] or self.off and now - self.off >= self.AWAY_S \
+                    or self.flown > self.FAR_M or self.blind > self.BLIND_S:
+                self.over = True
+            return not self.over
 
 
 class Clip:

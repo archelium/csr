@@ -1694,6 +1694,28 @@ def _revs(query):
 
 _FEED_AT = sc_feed.Places()
 _SITE_HOLD, _SITE_LOCK = sc_sites.Hold(), threading.Lock()
+_KEPT = sc_where.Kept()
+
+
+def _on_foot(snap):
+    state = ((snap or {}).get("actor") or {}).get("state") or {}
+    return state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True     # nothing sent: you can't have left
+
+
+def _keep_typed(data, srv):
+    """Mark the position in srv with "keep" while a /showlocation still holds."""
+    R, snap = _SHARD_READER, data.get("snapshot") or {}
+    if not R:
+        return
+    p = R.ground if "ground" in srv else R.pos if "pos" in srv else None
+    where = ((snap.get("actor") or {}).get("state") or {}).get("location") or {}
+    names = [h.get("display_name") for h in where.get("hierarchy") or [] if isinstance(h, dict)]
+    on = _KEPT.step(time.time(), p, srv.get("shard"), names, _on_foot(snap), _ship_speed(snap), data["log"].get("dead_at"))
+    R.kept = p["t"] if on else None
+    if on:
+        for k in ("ground", "pos"):
+            if k in srv and srv[k]["src"] == "showlocation":
+                srv[k]["keep"] = True
 
 
 def _site_now(data, srv):
@@ -1702,12 +1724,10 @@ def _site_now(data, srv):
     if not R or not srv.get("shard"):
         return {}
     snap = data.get("snapshot") or {}
-    state = (snap.get("actor") or {}).get("state") or {}
-    foot = state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True      # nothing sent: you can't have left
-    v = _ship_speed(snap)
+    foot, v = _on_foot(snap), _ship_speed(snap)
     with _SITE_LOCK:
         at, more = _SITE_HOLD.step(time.time(), srv["shard"], foot, v, own(R.ground), own(getattr(R, "rough", None)),
-                                   data["log"].get("dead_at"))
+                                   data["log"].get("dead_at"), bool((srv.get("ground") or {}).get("keep")))
     return {k: q for k, q in (("site", at), ("close", more)) if q}
 
 
@@ -1715,9 +1735,9 @@ def _inside_now(data, srv):
     """The station or facility you are at, when it has a plan of its insides: one more to pick by hand. From your place on the ground or in
     the system, without one from the log's last place."""
     g, p = srv.get("ground"), srv.get("pos")
-    if g and g["age"] < 120:
+    if g and (g["age"] < 120 or g.get("keep")):
         return sc_sites.near_inside(g["body"], [g[k] for k in "xyz"])
-    if p and p["age"] < 120:
+    if p and (p["age"] < 120 or p.get("keep")):
         return sc_sites.near_inside(at=[p[k] * 1e6 for k in "xyz"])
     return sc_sites.near_inside(name=data["log"].get("place")) if srv.get("shard") else None
 
@@ -1749,6 +1769,7 @@ def live_payload(live, sv=None, sp=None):
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
+            _keep_typed(data, srv)
             srv.update(_site_now(data, srv))
             inn = None if srv.get("site") else _inside_now(data, srv)
             if inn:
