@@ -959,7 +959,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-you">
    <div class="youtop">
     <div class="panel cut doll">
-     <div class="ph">LOADOUT · BODY<span class="r">SOURCE · GAME LOG, HUD</span></div>
+     <div class="ph">LOADOUT · BODY<span class="r"><span id="yclk"></span> · SOURCE · GAME LOG, HUD</span></div>
      <div class="dollgrid">
       <div class="slots left" id="slotsL"></div>
       <div class="dollfig" id="dollFig"></div>
@@ -969,7 +969,7 @@ SLATE_BODY = r"""
     </div>
     <div class="youside">
      <div class="panel cut">
-      <div class="ph">VITALS<span class="r" id="yclk"></span></div>
+      <div class="ph">VITALS</div>
       <div class="rings big" data-rings="full"></div>
       <span id="hr" style="display:none"></span><span id="hrb" style="display:none"></span>
      </div>
