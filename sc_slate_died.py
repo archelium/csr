@@ -7,7 +7,7 @@ The card and the squad's order stand in one stack, #cds: whatever holds the map'
 
 DIED_CSS = r"""
 #dcd .od::before{background:#ff8a94;box-shadow:0 0 5px #ff8a9470}#dcd .od.on::before{background:var(--am);box-shadow:0 0 5px #ffb34770}#dcd .od>.ic{width:30px;height:30px;flex:none;color:#ff8a94}#dcd .od.on>.ic{color:var(--am)}
-#dcd .od .ds:nth-last-child(2){padding-right:6px}#dcd .od>div:not(.ds){flex:0 1 auto}#dcd .od b{overflow:hidden;text-overflow:ellipsis}#dcd .cap{padding-top:0}#dcd .od b u{text-decoration:none;font-size:14px;font-weight:600;color:var(--t2);margin-left:9px}#dcd .cap.go{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}#dcd .cap.x{min-width:44px;width:44px;padding:0;display:grid;place-items:center}#dcd .cap.x .ic{width:17px;height:17px}
+#dcd .od .ds:nth-last-child(2){padding-right:6px}#dcd .od>div:not(.ds){flex:0 1 auto}#dcd .od b{overflow:hidden;text-overflow:ellipsis}#dcd .cap{padding-top:0}#dcd .cap.go{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}#dcd .cap.x{min-width:44px;width:44px;padding:0;display:grid;place-items:center}#dcd .cap.x .ic{width:17px;height:17px}
 """
 
 DIED_MODEL_JS = r"""
@@ -47,6 +47,6 @@ function diedLine(){const d=MODEL.live&&S.life==='ok'&&!(S.br&&phone)?diedNow3()
  /* a hit or a missile: the ship is what counts, the card waits */
  const show=c&&!c.there&&!(!foot&&(CV.on||mbDanger()));DC.card=c&&!c.there?c:null;DC.on=!!(show&&d.on);if(!show){put(e,'');return}
  const far=c.far==='km'?`${diedArr(d.m[2]-(S.foot?mr3():A.hd||0))}${c.rough?'\u2248 ':''}${kmT(d.m[1])}`:c.far==='gm'?gmT(d.gm):c.far==='sys'?esc(SYSN[d.s.sys]||''):'',w=phone||RTC.contains('tall')||Q('#cds').clientWidth<500;
- put(e,`<div class="od ${d.on?'on':''}">${spotIc('d')}<div><b>${w?'YOU DIED':'WHERE YOU DIED'}<u>${w?c.ago.replace(' ago',''):c.ago}</u></b><small>${esc(c.place)}</small></div><div class="ds">${far}</div>${c.key?`<button class="cap ${d.on?'':'go'}" data-a="died:go">${c.key==='CLEAR'?'CLEAR':c.key==='TO SITE'?w?'ROUTE':'ROUTE TO SITE':w?'ROUTE':'SET ROUTE'}</button>`:''}<button class="cap x" data-a="died:x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`)}
+ put(e,`<div class="od ${d.on?'on':''}">${spotIc('d')}<div><b>${w?'YOU DIED':'WHERE YOU DIED'}</b><small>${esc(c.ago.charAt(0).toUpperCase()+c.ago.slice(1)+', '+c.place)}</small></div><div class="ds">${far}</div>${c.key?`<button class="cap ${d.on?'':'go'}" data-a="died:go">${c.key==='CLEAR'?'CLEAR':c.key==='TO SITE'?w?'ROUTE':'ROUTE TO SITE':w?'ROUTE':'SET ROUTE'}</button>`:''}<button class="cap x" data-a="died:x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`)}
 function diedAct(v){const d=diedNow3();if(!d)return;if(v==='x'){diedShut(d.l.id);if(d.on)routeOff();return}if(!d.s)return;if(d.on){routeOff();return}if(SPOTS.route)spotSend({do:'clear'});S.sel=null;spotGo(d.s.id,1)}
 """

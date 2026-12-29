@@ -1,6 +1,8 @@
 /* What tools/slate_fit.py runs in the page. fitInstall() before the page's own scripts: it notes every text drawn into a canvas.
    fitCheck(moving) lists texts and keys that leave their panel, are cut, or lie under or on another one. */
 function fitInstall() {
+  /* every moment starts in AUTO, a tap of the one before would hold */
+  try { localStorage.removeItem('k7.hold'); localStorage.removeItem('k7.died'); } catch (e) {}
   const P = CanvasRenderingContext2D.prototype, L = window.FITC = new Map(), S = new WeakMap(), st = g => { let s = S.get(g); if (!s) S.set(g, s = { clip: null, rect: null, stack: [] }); return s };
   const wrap = (n, f) => { const o = P[n]; P[n] = function (...a) { f(this, a); return o.apply(this, a) } };
   const box = (g, x0, y0, x1, y1) => { const m = g.getTransform(), k = g.canvas.width / (g.canvas.clientWidth || 1), q = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]].map(([x, y]) => [(m.a * x + m.c * y + m.e) / k, (m.b * x + m.d * y + m.f) / k]); return [Math.min(...q.map(p => p[0])), Math.min(...q.map(p => p[1])), Math.max(...q.map(p => p[0])), Math.max(...q.map(p => p[1]))] };

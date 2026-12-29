@@ -501,7 +501,7 @@ function flatMap(k){S.br=k;MAPF.manual=true;mapMode=k==='system'?'sys':k==='loca
 function mapShow(){const on=!!S.br&&!D3();hide(MAP,!on);if(!on)return;S.br={sys:'system',loc:'local',surf:'surf'}[mapMode];const e=$({loc:'#mapLoc',surf:'#mapSurf'}[mapMode]||'#mapSys');if(!e)return;const h=mapCopy(e.outerHTML,'p').replace(/ id="map(Sys|Loc|Surf)"/,'').replace(/ style="[^"]*"/,'');if(MAP._h!==h){MAP._h=h;MAP.innerHTML=h}}
 /* position and player count come off the game's own display */
 function dispHint(M){return M.live&&((M.log||{}).server||{}).display===false?`<p class="dsp">${ic('x-pin')}<span>DISPLAY INFO OFF<br>ENTER <b>r_displayinfo 4</b></span></p>`:''}
-function browse(k){S.sel=null;if(!D3())return flatMap(k==='system'?'system':'surf');if(k==='system'){S.sys=HERE.sys;S.sc=[0,0];S.sz=1}if(k==='surf'&&S.nopos)k='globe';if(k==='surf'){S.pan=[0,0];S.byaw=0;S.bz=S.route?Math.max(2,tgt().km/4):7}
+function browse(k){/* the 3D map needs the large picture */if(mbBig())mbHand(false);S.sel=null;if(!D3())return flatMap(k==='system'?'system':'surf');if(k==='system'){S.sys=HERE.sys;S.sc=[0,0];S.sz=1}if(k==='surf'&&S.nopos)k='globe';if(k==='surf'){S.pan=[0,0];S.byaw=0;S.bz=S.route?Math.max(2,tgt().km/4):7}
  if(k==='globe'){const h=[S.me&&S.me.body,HERE.name,S.body,surfBody(HERE.sys)].find(n=>n&&BODN[n]);S.body=h;S.gz=1;lookAt(h);bodyLoad(h,()=>lookAt(h))}S.br=k;SC.wake(4)}
 function back(){S.br=null;/* the flat map follows you again */if(!HOLD.on)MAPF.manual=false;if(phone)Q('#mn').scrollTop=0;S.sel=null;if(SC)SC.wake(4);mapShow()}
 function openBody(n){S.body=n;S.sel=null;S.gz=1;lookAt(n);bodyLoad(n,()=>lookAt(n));S.br='globe';SC.wake(4)}
