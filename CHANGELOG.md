@@ -140,42 +140,36 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.41] — 2026-12-29
 
 ### New in CSR
-- **Plans of Stations and Facilities:** Level plans with rooms, doors, elevators and spawns for contested zones, Onyx Facilities, QV Breaker and Logistics Stations, Distribution Centers and bunkers. Keycards, compboards and fuses included.
-- **Armor:** 3D view on a male or female figure, as a full set or alone, with a skin menu.
-- **Scenes:** Hangar and Space for 3D ships.
-- **Lights:** Headlights, landing, nav, hull and emergency lights to switch on 3D ships.
+- **Gear Loadouts:** 3D figure, male or female, with armor, weapons, attachments and skins.
+- **Armor, Ship Guns, Missiles and Components:** 3D view in the Catalog.
+- **Ship Lights:** Headlights, landing, nav, hull and emergency lights on 3D ships.
 - **Moving Parts:** Ramps, turrets, elevators, missile bays and more on 3D ships.
-- **Firing Guns:** Fire button for the guns of 3D ships, with turrets that follow the mouse.
-- **Ship Guns, Missiles and Components:** 3D view in the Catalog.
-- **Firing Guns:** A Fire button for 3D ships and ship guns, with turrets that follow the mouse.
-- **Launching Missiles:** Missiles and bombs on their racks, and a Launch button on 3D ships.
-- **Gear Loadouts:** A 3D figure with your armor, weapons and attachments, and share codes.
-- **Weapon Attachments:** Optics, barrels and underbarrels to choose in the 3D view.
+- **Fire and Launch:** Guns, missiles, bombs and rocket pods on 3D ships.
+- **Scenes:** Hangar and Space for 3D ships.
+- **Weapon Attachments:** Optics, barrels and underbarrels in the 3D view.
+- **Station Plans:** Contested zones, Onyx Facilities, QV Breaker and Logistics Stations, Distribution Centers and bunkers, with doors, elevators, keycards and fuses.
 
 ### New in Kestrel
-- **Plans of Stations and Facilities:** The same plans under SITE, by area and level. Without your live position for now.
+- **Station Plans:** The same plans under SITE, by area and level.
 - **Site Map by Hand:** SITE opens the plan of a nearby site and steps through the next ones.
+- **Sunrise and Sunset:** Countdown in the map's header on foot.
 
 ### Improved
-- **Pictures:** New pictures for all ship guns, missiles, components and armor.
-- **Site Map:** Stays open at a site while your position can't be read.
-- **Position:** More reliable reading on bright backgrounds and with ReShade.
-- **Position:** Steadier marker on foot.
-
-### Fixed
-- **3D Models:** Fixed wrong material layers on some FPS weapons and ships.
-- **Hornet F7CM:** Fixed a white plate on the wing with Fleet Week paints.
-- **Kestrel:** Fixed an empty NAV page after the game started while it was open.
-
-## [2.0.0-beta.40] — 2026-12-29
+- **Position:** More reliable reading on bright backgrounds and with ReShade, steadier marker on foot.
+- **Site Map:** Stays open at a site while the position can't be read.
+- **List Beside the Map:** Only what is useful at the moment, without scrolling.
+- **Pictures:** New pictures for ship guns, missiles, components and armor.
+- **Storage:** Old 3D files are removed automatically.
 
 ### Fixed
 - **Catalog:** Fixed an empty Ship Guns list.
 - **Loadouts:** Fixed columns cut off in the parts list on narrow windows.
-- **Kestrel:** Fixed a height of four or more digits running into its label.
+- **3D Models:** Fixed wrong material layers on some FPS weapons and ships, and a white plate on the Hornet F7CM.
+- **Kestrel:** Fixed large heights running into their label.
+- **Kestrel:** Fixed an empty NAV page after the game started.
 
 ## [2.0.0-beta.39] — 2026-12-29
 
