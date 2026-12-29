@@ -51,7 +51,11 @@ const WG={d:null,p:null,loot:null};
 const wgLoad=()=>WG.p=WG.p||fetch('/api/shops').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ WG.d=d; WG.loot=new Set(d.loot); return d; }).catch(()=>{ WG.p=null; return null; });
 const wgOf=c=>((WG.d||{}).items||{})[c]||[];
 // the lowest price of a row with all its looks, null when none is for sale
-const shopLow=r=>{ let low=null; for(const c of [r.c,...(r.sk||[]).map(s=>s[0])]){ const p=wgOf(c)[0]; if(p&&(low==null||p[1]<low)) low=p[1]; } return low; }, shopHas=r=>shopLow(r)!=null;
+const shopLow=r=>{ if(!WG.d) return null; let low=null; for(const c of [r.c,...(r.sk||[]).map(s=>s[0])]){ const p=wgOf(c)[0]; if(p&&(low==null||p[1]<low)) low=p[1]; } return low; }, shopHas=r=>shopLow(r)!=null;
+// the last column of a list, only where something is for sale
+const IT_PRICE=['Price, aUEC',(x,r)=>shopLow(r)];
+// a list that is open when the data arrives is drawn again where it stands
+const wgNeed=()=>{ if(WG.d||WG.p) return; wgLoad().then(d=>{ if(!d||!IT.d) return; const box=document.querySelector('#itT'); if(section==='items'&&box&&!IT.sel){ const y=box.scrollTop; itTable(); box.scrollTop=y; } else if(section==='loadouts'&&LO.list) loDraw(); }); };
 const wgDay=(date,old)=>{ const t=new Date(date+'T12:00:00'); t.setDate(t.getDate()-old); return dayShort(`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`); };
 // [kind, name, small text, value] of one look: shops, blueprint, contracts, the edition's source, loot
 function wgRows(c,bps=[],from=''){

@@ -149,6 +149,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### New in CSR
 - **ATLS:** The power suit and its versions in the Catalog: ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad.
 - **Where to Get It:** Blueprint, contract rewards and possible loot on the page of every item and ship.
+- **Filters:** Size, type, role, maker and more above the lists in Catalog and Loadouts, with counts. Menus instead of buttons in small windows.
+- **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P.
 
 ### Improved
 - **Armor Makers:** Maker of the armor in the Catalog and Loadouts.

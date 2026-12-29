@@ -106,6 +106,23 @@ class Card(unittest.TestCase):
     def test_lowest_price_of_a_row(self):
         self.assertEqual(self.run_js("return [shopLow({c:'a',sk:[['a2','x']]}),shopLow({c:'b',sk:[]}),shopHas({c:'a'}),shopHas({c:'b'}),(WG.d=null,shopLow({c:'a'}))];"), [30, None, True, False, None])
 
+    LIST = """section='items'; IT.sel=null; IT.kind='gun'; const A=IT.d.list.filter(r=>r.k==='gun'), one=A[0], two=A[1]; WG.d.items={[one.c]:[[0,900,0]],[two.c]:[[0,200,0],[1,300,0]]};
+      const list=()=>{ secItems(); itTable(); return El('#itT').innerHTML; }; """
+
+    def test_price_in_the_list(self):
+        with_, sort, low, none, waits = self.run_js(self.LIST + """const a=list(); IT.sort=IT.cols.length-1; IT.up=true; const b=itSort(A,IT.cols[IT.sort],true).slice(0,3).map(r=>shopLow(r));
+          const c=itLow('gun',IT.cols[IT.sort][0]); IT.sort=null; WG.d.items={}; const d=list(); WG.d=null; return [a,b,c,d,list()];""")
+        self.assertIn("Price, aUEC", with_)
+        self.assertIn(">900<", with_)
+        self.assertEqual((sort, low), ([200, 900, None], True))         # cheapest first, no shop last
+        self.assertNotIn("Price, aUEC", none + waits)
+
+    def test_filter_for_sale(self):
+        some, none, waits, soon = self.run_js(self.LIST + """const f=()=>flOptions('gun',A.map(r=>flRead(IT.d,'gun',r,0))).filter(q=>q[0][0]==='sale').flatMap(q=>q[1].map(w=>w.slice(0,2))), n=A.length;
+          const a=f().map(([w,k])=>[w,w==='For Sale'?k:n-k]); WG.d.items={}; const b=f(); WG.d=null; return [a,b,f(),flGroups('soon').some(g=>g[0]==='sale')];""")
+        self.assertEqual(some, [["For Sale", 2], ["No Shop Known", 2]])
+        self.assertEqual((none, waits, soon), ([], [], False))          # no choice where there is only one
+
 
 if __name__ == "__main__":
     unittest.main()

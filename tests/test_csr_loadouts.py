@@ -12,6 +12,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT]
 import sc_csr_editions  # noqa: E402
+import sc_csr_filters  # noqa: E402
 import sc_csr_items  # noqa: E402
 import sc_csr_loadouts  # noqa: E402
 
@@ -29,7 +30,7 @@ NOSE = "hardpoint_gun_nose/hardpoint_class_2"
 
 
 def node(js):
-    code = sc_csr_items.ITEMS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + sc_csr_editions.EDITIONS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
+    code = sc_csr_items.ITEMS_MODEL_JS + sc_csr_filters.FILTERS_MODEL_JS + sc_csr_loadouts.LOADOUTS_MODEL_JS + sc_csr_editions.EDITIONS_MODEL_JS + SETUP + "process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
     with tempfile.TemporaryDirectory() as d:            # too long for a command line
         p = os.path.join(d, "m.js")
         with open(p, "w", encoding="utf-8") as fh:
@@ -77,14 +78,21 @@ class Ship(unittest.TestCase):
                          ["Front Left", "Turret Back Top Right", "Left Wing", "Remote Turret Rear, Turret Left", "Left", "02", ""])
 
     def test_slots_that_come_empty(self):
-        """A slot the ship is sold without can be filled. The nose of the Idris takes its two S10 guns and nothing else of that size."""
+        """A slot the ship is sold without can be filled. The nose of the Idris takes its two S10 guns, the torpedo launcher and nothing else of that size."""
         got = node("""const id='hardpoint_nose_railgun', L=ship('aegs_idris_p'), s=slot(L,id), M=slot(ship('aegs_idris_m'),id), names=q=>loChoices(D,q).map(r=>r.c).sort(), put=loPut(D,L,[s],'hrst_laserbeam_bespoke');
           return [s.cur,s.shut,names(s),names(M),loFits(s,D.spec('behr_laserrepeater_s10')),slot(put,id).bad,loPut(D,put,[slot(put,id)],'').items];""")
-        two = ["hrst_laserbeam_bespoke", "klwe_massdriver_s10"]
+        two = ["hrst_laserbeam_bespoke", "klwe_massdriver_s10", "mrck_s10_aegs_idris_nose_s12_torpedo"]
         self.assertEqual(got, ["", False, two, two, False, False, {}])
         got = node("""return ['rsi_aurora_mr','argo_raft','cnou_mustang_alpha','xian_nox_kue','aegs_eclipse','anvl_gladiator'].map(c=>loSlots(D,ship(c)).filter(s=>!s.stock&&!s.shut).map(s=>[s.kind,s.ids.length,s.hi,loChoices(D,s).length>2]));""")
         gun = [["gun", 1, 1, True]] * 2
         self.assertEqual(got, [gun, gun, gun, gun, [["missile", 3, 9, True]], [["missile", 4, 5, True]]])
+
+    def test_the_torpedo_launcher_in_the_nose_of_the_idris(self):
+        got = node("""const id='hardpoint_nose_railgun', T='mrck_s10_aegs_idris_nose_s12_torpedo', st=L=>Object.fromEntries(loStats(D,L).map(r=>[r.k,r.v])), R=[]; for(const c of ['aegs_idris_p','aegs_idris_m']){ const A=ship(c), L=loPut(D,A,[slot(A,id)],T), m=loSlots(D,L).filter(s=>s.id.startsWith(id+'/')), F=loPut(D,L,m,'misl_s12_ir_behr_executor'), B=loMounts(loSlots(D,F)).find(g=>g.L.some(l=>l.s.id===id)).L[0];
+            R.push([slot(L,id).bad,m.map(s=>[s.kind,s.ids.length,s.lo,s.cur]),loChoices(D,m[0]).length,st(F).carried-st(L).carried,st(L).burst<=st(A).burst,B.m.length,loSlots(D,F).some(s=>s.bad),Object.keys(loPut(D,F,[slot(F,id)],'klwe_massdriver_s10').items).length,...[A,L].map(q=>loMounts(loSlots(D,q)).find(g=>g.L.some(l=>l.s.id===id)).n)]); }
+          const L=ship('aegs_idris_p',{[id]:{c:'mrck_s10_rsi_polaris_torpedo'}}); return [R,slot(L,id).bad,D.by[T].n];""")
+        one = [False, [["missile", 20, 12, ""]], 6, 20, True, 1, False]
+        self.assertEqual(got, [[one + [1, "Nose Guns", "Nose Torpedoes"], one + [0, "Nose Guns", "Nose Torpedoes"]], True, 'HMF-T12 "Hammerfall" Torpedo Launcher'])        # another launcher of that size stays out
 
     def test_all_alike(self):
         self.assertEqual(node(f"const S=loSlots(D,ship('aegs_gladius')); return loAlike(S,S.find(s=>s.id==='{NOSE}')).length;"), 3)
@@ -346,7 +354,7 @@ def page(js):
     st = sc_csr_steel.STEEL_JS
     pick += [re.search(p, st, re.M | re.S)[0] for p in (r"^const SIL=\{.*?\};$", r"^const PIC_V=.*?^function slotHtml", r"^const secBox=.*?$", r"^const findBox=.*?$", r"^const headBox=.*?$")]
     pick[3] = pick[3].rsplit("function slotHtml", 1)[0]
-    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_show.script() + sc_csr_loadouts.script()
+    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_show.script() + sc_csr_loadouts.script()
     run = code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#loBody').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "p.js")
@@ -450,6 +458,9 @@ class Markup(unittest.TestCase):
         a = page("HG.paints.aegs_idris_p={}; LO.cur={id:'a',name:'I',kind:'ship',of:'aegs_idris_p',game:'5.0',look:{},items:{}}; LO.view='one'; loPage(); const shut=html(); HG.open=loMounts(loSlots(IT.d,LO.cur)).find(g=>g.n==='Front Turret').key; loPage(); return [shut,html()];")
         self.assertEqual(a[0].count("data-at=") - a[0].count("data-loopen="), 2)        # the railgun and the point defense stand alone
         self.assertEqual(a[1].count('class="gl '), a[0].count('class="gl ') + 2)
+
+    def test_large_numbers_stay_in_their_column(self):
+        self.assertEqual(page("return [hgNum(8448000),hgNum(60270000,1),hgNum(-60270000,1),hgNum(9.5,1)]"), ["8,448,000", "+60.3 M", "\u221260.3 M", "+9.5"])
 
     def test_what_must_stay_has_no_x(self):
         h = page(self.SHIP + "loPage(); return [html()];")[0]
