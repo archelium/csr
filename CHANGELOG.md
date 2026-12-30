@@ -174,6 +174,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Position:** Fixed the display info not being read on 1080p screens and in windows.
 - **Place Pictures:** Fixed walls and floors turned the wrong way in pictures and plans of bunkers, outposts and stations.
+- **Armor Colors:** Fixed armor shown too dark or in the wrong color, such as the Pembroke suit, the Berserker helmet and the Testudo set.
 - **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer, 600i Explorer and Khartu-al.
 - **Catalog:** Fixed missing mining lasers and tractor beams under Stock Parts, and rifles such as the Parallax listed under Tools. Removed unfinished parts.
 - **What's Next:** Fixed the blueprints under Open to You Now not opening.
