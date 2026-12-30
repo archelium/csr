@@ -9297,13 +9297,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 </head>
 <body>
 <!--__FRAME__-->
-<div class="modal-back" id="quitModal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="quitT">
-    <div class="mh" id="quitT">Quit CSR?</div>
-    <div class="mb">Kestrel disconnects and alerts stop.</div>
-    <div class="mactions"><button class="mbtn ghost" id="quitNo" type="button">Cancel</button><button class="mbtn go" id="quitGo" type="button">Quit CSR</button></div>
-  </div>
-</div>
 <div class="modal-back" id="refreshModal">
   <div class="modal rfm">
     <div class="mh">Refresh Data</div>
@@ -10461,16 +10454,7 @@ pollStatus();
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#bellMenu').classList.contains('on')){ bellMenu(false); bb.focus(); } });
 }
 renderBell();
-function quitAsk(){ openScope(false); modal('quitModal',true); $('#quitNo').focus(); }
-function quitShut(){ modal('quitModal',false); $('#scopeBtn').focus(); }
-$('#quitNo').onclick=quitShut;
-$('#quitGo').onclick=()=>{ quitShut(); csrShutdown(); };
-$('#quitModal').onclick=e=>{ if(e.target.id==='quitModal') quitShut(); };
-document.addEventListener('keydown',e=>{
-  if(!$('#quitModal').classList.contains('on')) return;
-  if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); quitShut(); }
-  else if(e.key==='Tab'){ e.preventDefault(); $(document.activeElement.id==='quitNo'?'#quitGo':'#quitNo').focus(); }
-},true);
+function quitAsk(){ openScope(false); sureAsk({at:$('#scopeBtn'),t:'Quit CSR?',b:'Kestrel disconnects and alerts stop.',go:'Quit CSR'},csrShutdown); }
 function csrShutdown(){
   setStatus(CSR_STATE,'Shutting down…');
   fetch('/api/shutdown',{method:'POST'}).catch(()=>{});
@@ -10690,7 +10674,7 @@ $('#tlmRecord').onchange=e=>tlmSave({record:e.target.checked});
 $('#tlmDetail').onchange=e=>tlmSave({detail:e.target.value});
 // a shorter time or a smaller limit deletes recordings right away
 const tlmLess=(e,key,over)=>{ const v=e.target.value===''?null:+e.target.value, was=tlmHas[key], go=()=>tlmSave({[key]:v}), t=e.target.selectedOptions[0].textContent;
-  if(v!=null&&(was==null||v<was)&&over(v)) sureAsk({t:'Delete Older Recordings?',n:key==='max_mb'?`Over ${t}`:`Older Than ${capWords(t)}`,b:'Career stats stay.',lost:1,go:'Delete'},go,tlmLoad); else go(); };
+  if(v!=null&&(was==null||v<was)&&over(v)) sureAsk({at:e.target,t:'Delete Older Recordings?',n:key==='max_mb'?`Over ${t}`:`Older Than ${capWords(t)}`,b:'Career stats stay.',lost:1,go:'Delete'},go,tlmLoad); else go(); };
 $('#tlmKeep').onchange=e=>tlmLess(e,'keep_days',()=>tlmHas.disk>0);
 $('#tlmMax').onchange=e=>tlmLess(e,'max_mb',v=>tlmHas.disk>v*1e6);
 $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});

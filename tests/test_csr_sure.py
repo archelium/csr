@@ -16,14 +16,17 @@ STUB = r"""
 const L={}, IDS={}; let CLOCK=1000; Date.now=()=>CLOCK;
 globalThis.addEventListener=(k,f)=>{ (L[k]=L[k]||[]).push(f); };
 const timers=[]; globalThis.setTimeout=(f)=>{ timers.push(f); return timers.length; }; globalThis.clearTimeout=i=>{ if(i) timers[i-1]=null; };
-class E{ constructor(id){ this.id=id; this.c=new Set(); this.h=''; this.a={}; this.l={}; this.isConnected=true; const c=this.c; this.classList={add:x=>c.add(x),remove:x=>c.delete(x),contains:x=>c.has(x)}; }
+class E{ constructor(id){ this.id=id; this.c=new Set(); this.h=''; this.a={}; this.l={}; this.isConnected=true; const c=this.c; this.classList={add:x=>c.add(x),remove:x=>c.delete(x),contains:x=>c.has(x),toggle:(x,v)=>v?c.add(x):c.delete(x)}; this.style={}; this.rect=null; this.parentElement=null; this.css={position:'static',overflowX:'visible',overflowY:'visible'}; this.offsetWidth=200; this.offsetHeight=110; this.offsetLeft=130; }
+  getBoundingClientRect(){ const [left,top,w,h]=this.rect||[0,0,0,0]; return {left,top,right:left+w,bottom:top+h}; } getClientRects(){ return this.rect?[1]:[]; } querySelector(){ return this.box=this.box||new E('box'); }
   set innerHTML(v){ this.h=v; for(const m of v.matchAll(/id="(\w+)"/g)) IDS[m[1]]=new E(m[1]); } get innerHTML(){ return this.h; }
   set textContent(v){ this.h=v; } get textContent(){ return this.h; }
   addEventListener(k,f){ this.l[k]=f; } focus(){ document.activeElement=this; for(const f of L.focusin||[]) f({target:this}); }
   getAttribute(k){ return this.a[k]??null; } setAttribute(k,v){ this.a[k]=v; } removeAttribute(k){ delete this.a[k]; } contains(x){ return x===this; } closest(q){ return q==='#'+this.id?this:null; } }
-globalThis.document={activeElement:null,createElement:()=>new E(''),body:{append(m){ IDS[m.id]=m; }}};
+globalThis.innerWidth=1366; globalThis.innerHeight=768; globalThis.getComputedStyle=e=>e.css; globalThis.setInterval=()=>1; globalThis.clearInterval=()=>{}; globalThis.section='loadouts';
+globalThis.document={querySelector:()=>null,activeElement:null,createElement:()=>new E(''),body:{append(m){ IDS[m.id]=m; }}};
 const $=q=>IDS[q.slice(1)]||null, esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const key=(k,o={})=>{ const r={key:k,...o,p:0,s:0,preventDefault(){ this.p=1; },stopImmediatePropagation(){ this.s=1; }}; for(const f of L.keydown) f(r); return [r.p,r.s]; };
+const fire=(k,t)=>{ const r={target:t,p:0,s:0,preventDefault(){ this.p=1; },stopImmediatePropagation(){ this.s=1; }}; for(const f of L[k]||[]){ f(r); if(r.s) break; } return [r.p,r.s]; };
 const press=id=>IDS.sureModal.l.click({target:IDS[id],stopPropagation(){}}), up=()=>IDS.sureModal.c.has('on'), at=()=>document.activeElement.id;
 const B=new E('b'); B.h='<svg></svg>'; B.a['aria-label']='Remove Gun'; const done=[]; B.focus();
 const ask=o=>sureAsk({t:'Delete Loadout?',n:'Mine',go:'Delete',...o},()=>done.push('yes'),()=>done.push('no'));
@@ -66,9 +69,49 @@ class Window(unittest.TestCase):
 
     def test_anything_else_cancels_it(self):
         go = "const O=new E('o'), T=()=>timers.filter(Boolean).pop()(), go=()=>{ B.focus(); sureTwice(B,'Remove?',()=>done.push('off')); CLOCK+=900; };"
-        for what in ("L.pointerdown[0]({target:O})", "O.focus()", "key('Escape')", "key('a')", "T()"):
+        for what in ("fire('pointerdown',O)", "O.focus()", "key('Escape')", "key('a')", "T()"):
             self.assertEqual(self.js(go + f"go(); {what}; const h=B.h; go(); return [h,B.h,done];"), ["<svg></svg>", "Remove?", []], what)
         self.assertEqual(self.js(go + "go(); const k=key('Delete',{repeat:true}); return [k,done,B.h];"), [[1, 1], [], "Remove?"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class Popup(unittest.TestCase):
+    """It stands at the button of the click."""
+    js = Window.js
+    # a click on X, which asks. at: where the popup stands, null for the window in the middle
+    GO = "const X=new E('x'); X.rect=[600,300,80,30]; X.closest=()=>X; IDS.x=X; const hit=o=>{ X.focus(); fire('click',X); ask(o); return where(); }, where=()=>IDS.sureModal.c.has('at')?[IDS.sureModal.box.style.left,IDS.sureModal.box.style.top]:null; "
+
+    def test_places(self):
+        """never over the button and never out of the window, wherever the button is"""
+        bad = self.js("""const bad=[]; for(const [W,H] of [[1920,1080],[1366,768],[760,1000],[390,844],[844,390]]) for(const [w,h] of [[200,110],[330,150]]) for(let l=0;l<=W-20;l+=Math.max(9,W/37)) for(let t=0;t<=H-20;t+=Math.max(9,H/29)) for(const [bw,bh] of [[20,20],[90,30]]){
+            const a={l,t,r:Math.min(W,l+bw),b:Math.min(H,t+bh)}, q=surePlace(a,w,h,w-50,W,H); if(q.x<8||q.y<8||q.x+w>W-8||q.y+h>H-8) bad.push(['out',W,H,a,q]); if(q.x<a.r&&q.x+w>a.l&&q.y<a.b&&q.y+h>a.t) bad.push(['over',W,H,a,q]); } return bad.slice(0,4);""")
+        self.assertEqual(bad, [])
+
+    def test_below_above_and_beside(self):
+        self.assertEqual(self.js("const p=(l,t,H=768)=>{ const q=surePlace({l,t,r:l+80,b:t+30},200,110,150,1366,H); return [q.x,q.y]; }; return [p(600,300),p(0,300),p(1280,300),p(600,730),p(600,60,170)];"),
+                         [[490, 338], [8, 338], [1158, 338], [490, 612], [688, 20]])
+
+    def test_at_the_clicked_button(self):
+        self.assertEqual(self.js(self.GO + "const a=hit(); return [a,at()];"), [["410px", "338px"], "sureNo"])
+        self.assertIsNone(self.js(self.GO + "hit(); press('sureNo'); fire('click',X); timers.filter(Boolean).pop()(); ask(); return where();"))       # later, without a click
+        self.assertIsNone(self.js(self.GO + "return hit({at:null});"))
+        self.assertEqual(self.js(self.GO + "const Y=new E('y'); Y.rect=[100,100,80,30]; ask({at:Y}); return where();"), ["8px", "138px"])
+
+    def test_a_closed_menu_and_its_button(self):
+        self.assertEqual(self.js(self.GO + "const M=new E('menu'), B2=new E('open'); B2.rect=[100,40,60,30]; document.querySelector=q=>q==='[aria-controls=\"menu\"]'?B2:null; X.rect=null; X.closest=q=>q==='[id]'?M:X; return hit();"), ["8px", "78px"])
+        self.assertIsNone(self.js(self.GO + "X.rect=null; return hit();"))
+
+    def test_a_click_beside_it_is_a_no_and_nothing_else(self):
+        self.assertEqual(self.js(self.GO + "const O=new E('o'); hit(); CLOCK+=900; const r=[fire('pointerdown',O),fire('mousedown',O),fire('click',O)]; return [r,done,up(),at(),fire('click',O)];"), [[[1, 1]] * 3, ["no"], False, "x", [0, 0]])
+
+    def test_a_double_click_answers_nothing(self):
+        self.assertEqual(self.js(self.GO + "hit(); CLOCK+=150; fire('pointerdown',X); fire('click',X); const a=[up(),done.length]; CLOCK+=900; fire('pointerdown',X); fire('click',X); return [a,up(),done];"), [[True, 0], False, ["no"]])
+
+    def test_scrolled_away_or_another_page(self):
+        self.assertEqual(self.js(self.GO + "hit(); X.rect=[600,200,80,30]; fire('scroll',X); const a=[where(),up()]; X.rect=[600,-40,80,30]; fire('scroll',X); return [a,up(),done];"), [[["410px", "238px"], True], False, ["no"]])
+        self.assertEqual(self.js(self.GO + "const P=new E('list'); P.rect=[0,0,1366,250]; P.css.overflowY='auto'; hit(); X.parentElement=P; fire('scroll',P); return [up(),done];"), [False, ["no"]])      # below the end of its list
+        self.assertEqual(self.js(self.GO + "hit(); section='places'; sureMove(); return [up(),done];"), [False, ["no"]])
+        self.assertEqual(self.js(self.GO + "hit(); X.isConnected=false; sureMove(); return [up(),where()];"), [True, ["410px", "338px"]])            # drawn anew
 
 
 class Everywhere(unittest.TestCase):

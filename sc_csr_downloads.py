@@ -82,8 +82,8 @@ function dlDo(k,what){
 $('#dlRows').onclick=e=>{ const b=e.target.closest('button'); if(b) dlDo(b.closest('tr').dataset.k,b.dataset.do); };
 $('#dlAll').onclick=e=>{ const b=e.target.closest('button'); if(b) dlDo('all',b.dataset.do); };
 /* a smaller limit or fewer days take something right away: asks once */
-function dlSet(c,sure){ dlPost('set',sure?{...c,sure:true}:c).then(r=>{ if(r.ask) sureAsk({t:'Remove Downloads?',n:dlSize(r.ask),go:'Remove'},()=>dlSet(c,true)); }); }
-for(const [k,id] of [['limit','#dlLimit'],['days','#dlDays']]) $(id).onchange=e=>{ dlSet({[k]:+e.target.value||null}); };
+function dlSet(c,sure,at){ dlPost('set',sure?{...c,sure:true}:c).then(r=>{ if(r.ask) sureAsk({at,t:'Remove Downloads?',n:dlSize(r.ask),go:'Remove'},()=>dlSet(c,true)); }); }
+for(const [k,id] of [['limit','#dlLimit'],['days','#dlDays']]) $(id).onchange=e=>{ dlSet({[k]:+e.target.value||null},false,e.target); };
 $('#dlPause').onchange=e=>dlPost('set',{pause:e.target.checked});
 $('#mdlOn').onchange=e=>dlPost(e.target.checked?'on':'off');
 $('#mdl3d').onchange=e=>dlPost(e.target.checked?'3d-on':'3d-off').then(()=>shSwitched());
