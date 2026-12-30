@@ -535,6 +535,20 @@ class Page(unittest.TestCase):
         self.assertEqual(num(re.search(r"DIST=\[([^]]+)", gl)[1]), num(re.search(r"Z\[5\]=float\[\]\(([^)]+)", gl)[1]))
         self.assertEqual(num(re.search(r",TX=\[([^]]+)", gl)[1]), num(re.search(r"X\[5\]=float\[\]\(([^)]+)", gl)[1]))
 
+    def test_a_sight_a_weapon_comes_with_can_be_swapped(self):
+        """It is a part of the model, so the list of places has to say that it can be taken off. Otherwise Aim looks through the old one."""
+        with open(os.path.join(ROOT, "sc_gear.json"), encoding="utf-8") as fh:
+            W = json.load(fh)["weapons"]
+        own = [k for k, v in sc_optics.OPTICS.items() if isinstance(v, str)]
+        self.assertGreater(len(own), 15)
+        self.assertEqual([k for k in own if "o" not in W.get(k, {}).get("j", "")], [])
+
+    def test_nearer_and_farther(self):
+        """+ goes to the higher zoom, also where the second step is the lower one (Myers: 4x, then 1.5x)"""
+        with open(sc_csr_show.__file__, encoding="utf-8") as fh:
+            step = re.search(r"^const shStep=.*$", fh.read(), re.M)[0]
+        self.assertEqual(node(step + "return [[2,3],[4,1.5],[8]].map(z=>[shStep(z,true),shStep(z,false)])"), [[1, 0], [0, 1], [0, 0]])
+
     def test_labels_of_armor(self):
         """Where a label sits is in the color bytes of the older files: the star on the forehead of the G-2. A triangle parked on one spot of the sheet shows none. Bare metal without a tint is not black."""
         js = "const n=6,b=new ArrayBuffer(n*24),B=new Uint8Array(b),D=new DataView(b);[[227,165,160,255],[227,165,160,255],[227,165,160,255],[140,210,221,255],[16,3,215,255],[6,82,207,255]].forEach((c,i)=>{B.set(c,i*24+16);D.setUint16(i*24,i%3*600,true);D.setUint16(i*24+2,i%3===1?900:0,true)});const J=Show3D.labels({nv:n,sc:[5e-5,5e-5,5e-5],draws:[[0,0,6,0,6,[1,1,0,0]]],mats:[{B:[{mode:2,pal:0,tint:[0,0,0]},{mode:2,pal:1,tint:[0,0,0]},{mode:0,pal:0,tint:[0,0,0]}]},0]},b,[0,1,2,3,4,5]),s=J.draws[0][5],at=i=>[0,1].map(k=>{const v=D.getUint16(i*24+20+k*2,true)/65535*s[4+k]+s[6+k];return +(((v%1)+1)%1).toFixed(3)});return [s.length,at(0),at(3),at(4),[0,1,2,3,4,5].map(i=>B[i*24+19]),B[16],J.mats[0].B.map(l=>l.tint[0]),J.l2]"

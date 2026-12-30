@@ -147,7 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
-- **Sights in 3D:** Real glass and the reticle on every sight. Aim looks through it at a range with targets from 10 to 200 m, by day or night, with its zoom steps and night vision.
+- **Sights in 3D:** Real glass and the reticle on every sight and the binoculars. Aim looks through it at a range with targets from 10 to 200 m, by day or night, with its zoom steps and night vision.
 
 ### Improved
 - **PULL UP and SINK RATE:** Set by the size of the ship, fewer false warnings. New in this beta, keep an eye on your height.
