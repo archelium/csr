@@ -125,10 +125,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - `CSR.exe` carries its name, version and publisher in Windows file details.
 
 ### Improved
+- **HOLD:** Only its own key turns it on. Hits on your shields still show the ship.
+- **No Live Data:** Kestrel says what to do.
+- **Kestrel on Phones:** The map comes first, more room for the keys.
 - **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
 - **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
 
 ### Fixed
+- **Site Maps:** Fixed floors without walls after a slow start.
 - **5.0 Game.log changes.**
   - Your handle comes from the connection line. 5.0 dropped the login line.
   - Deaths are counted from telemetry. 5.0 no longer logs them. Deaths need telemetry on.
@@ -152,6 +156,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Version Number:** At the bottom of the menu, on every page. A click opens What's New.
 
 ### New in Kestrel
+- **Large Map:** The map is the large card on MAIN. The ship takes over when you are hit, locked or down.
+- **Where You Died on the Map:** Mark with the floor on site maps. The card stays until you stand there.
+- **Missing Position:** The map says what turns the live position on.
 - **Reading Ranks:** Shows how many factions are read and which are missing.
 
 ### Improved
