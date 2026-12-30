@@ -348,7 +348,7 @@ class Reader:
         return {"name": title, "have": section(have[0], self.ladders) if have else "", "miss": section(miss[0], self.ladders) if len(miss) == 1 else ""}
 
     def progress(self):
-        """{n, of: factions with a section that was read and all that are known, n never goes down, here: the one on the screen that goes on below, half: all of those, seen: opened and not read,
+        """{n, of: factions with a section that was read and all that are known, n never goes down, here: the one on the screen that goes on below, half: all of those, seen: opened, left and not read,
         left: not opened, now: {name, ok: this section is read} of the page on the screen, one
         that is read stays until the next is opened, help: see _help()}"""
         with self.lock:
@@ -358,7 +358,7 @@ class Reader:
             help_, end = self._help(), bool(self.here) and not ok and self.bar[1] is False         # scrolled to the end, and that section isn't read
             return {"help": help_, "n": len(got), "of": len({*self.want, *got, *half, *seen}),
                     "here": self._half(self.here, got) if self.here in half and not end else None, "half": [self._half(t, got) for t in half],
-                    "seen": seen, "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half and not help_) else None,
+                    "seen": [t for t in seen if t != self.here], "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half and not help_) else None,
                     "left": [t for t in self.want if t not in got and t not in half and t not in seen]}
 
     def answer(self):

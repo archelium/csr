@@ -209,6 +209,8 @@ class Scroll(unittest.TestCase):
         self.look("Covalex", bad=True, n=2)
         self.assertEqual((self.r.progress()["now"], self.r.progress()["left"]), ({"name": "Covalex", "ok": False}, ["Covalex", "Headhunters"]))
         self.look("Covalex", bad=True, n=2)
+        self.assertEqual((self.r.progress()["seen"], self.r.progress()["left"], self.r.progress()["of"]), ([], ["Headhunters"], 2))      # still open
+        self.r.take([])
         self.assertEqual((self.r.progress()["seen"], self.r.progress()["left"], self.r.progress()["n"]), (["Covalex"], ["Headhunters"], 0))
         self.look("Covalex", n=2)
         p = self.r.progress()
@@ -243,6 +245,7 @@ class Scroll(unittest.TestCase):
         p = self.r.progress()
         self.assertEqual((p["n"], p["of"], p["left"], self.said), (1, 2, ["Covalex"], ["read"]))
         self.look("Vaughn", bad=True, n=5)
+        self.r.take([])
         self.assertEqual((self.r.progress()["n"], self.r.progress()["of"], self.r.progress()["seen"]), (1, 3, ["Vaughn"]))
 
     def test_both_sections_read(self):
