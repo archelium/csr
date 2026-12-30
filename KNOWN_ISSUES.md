@@ -48,7 +48,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 
 | Issue | Workaround |
 |---|---|
-| **PULL UP and SINK RATE.** Set by a ship's mass, not measured for every ship. A full cargo hold, places without air and moons are untested. | Keep more height there. |
+| **PULL UP and SINK RATE.** Set by a ship's mass, not measured for every ship. A full cargo hold, places without air and moons are untested. A hold full of construction material is heavier than counted. | Keep more height there. |
 | **Ground Vehicles.** *Game.* Wheeled vehicles send no speed, hull or power. Tested: Cyclone, Greycat MFC, UTV, Ursa Rover and HM6 Spartan. | None. |
 
 ## Temperature

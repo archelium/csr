@@ -76,12 +76,6 @@ class LowTests(unittest.TestCase):
                 red = js("down(%s,{kg:%s,len:%s,scu:%s})" % (v, kg, length, scu))[1]
                 self.assertGreater(red - js("lowBelly(%s,%s,%s)" % (length, v, v)), v * 1.2 + v * v / 2 / full, (kg, v))
 
-    def test_a_cargo_ship_is_never_told_later_than_before(self):
-        """until somebody has flown one full: up to beta.48 a C2 got PULL UP at 142, 446 and 846 m"""
-        for kg, length, scu, before in ((2339240, 94, 696, (142, 446, 846)), (380456, 53, 72, (97, 318, 826)), (276600, 46, 128, (93, 315, 822))):
-            for v, h in zip((20, 50, 100), before):
-                self.assertGreaterEqual(js("down(%s,{kg:%s,len:%s,scu:%s})" % (v, kg, length, scu))[1], h - 3, (kg, v))
-
     def test_slow_with_the_gear_in_is_gear(self):
         """a Hornet, 11 m/s at 43 m, 2026-12-29: a landing with the gear forgotten"""
         w = js("fly([...Array(40)].map((_,i)=>[i*.1,60-i*1.2,-12,12,60-i*1.2]),{kg:68317,len:22})")

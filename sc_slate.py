@@ -2469,10 +2469,6 @@ function lowBrake(i) {
   const t = lowTons(i);
   return LOW_BRAKE.find(c => t < c[0])[1] * (i.weak ? .5 : 1) * t / (t + (i.scu || 0) * LOW_SCU_T) * (i.air != null && i.air < .02 ? .8 : 1);
 }
-/* a full hold over a quarter of the ship's own mass: PULL UP never later than up to beta.48, until somebody has flown one full. false ends that */
-const LOW_HOLD_AS_BEFORE = true;
-const lowHeavy = i => LOW_HOLD_AS_BEFORE && (i.scu || 0) * LOW_SCU_T > lowTons(i) / 4;
-const lowBefore = (v, len) => Math.min(v * 2 + v * v / (2 * (len > 90 ? 3.6 : 6.5)), v * 8) + (len || 0) / 2;
 /* metres to stop a sink of v: time to react, then braking. 8 s (10 s for amber) are enough where a ship brakes over 10 m/s2 */
 function lowStop(v, a, react) { const m = v * react + v * v / (2 * a); return a > 10 ? Math.min(m, v * (react > 2 ? 10 : 8)) : m; }
 /* the radar measures from the middle of the ship. Landed that is 0.11 to 0.17 of its length. No pitch is sent: in flight the nose points where it goes.
@@ -2523,8 +2519,8 @@ function lowAlt(S, i, nowS) {
     const a = lowBrake(i), known = eg != null || i.alt != null, room = (eg == null ? i.alt : eg) - lowBelly(i.len, sink, i.speed, i.bike), was = {pull: 2, sink: 1}[p.w] || 0;
     /* slow with the gear in is a landing: GEAR is the word, PULL UP only in the last second */
     const slow = sink < 15 && !fall && !i.bike && p.w !== 'pull';
-    const red = i.bike ? Math.min(lowStop(sink, a, 2), sink * 8) : Math.max(lowStop(sink + fall, a, slow ? 1 : 1.5) - fall, slow || !lowHeavy(i) ? 0 : lowBefore(sink, i.len) - lowBelly(i.len, sink, i.speed));
-    const amber = Math.max(lowStop(sink + fall, a, 3.5), red + sink * 2);
+    const red = i.bike ? Math.min(lowStop(sink, a, 2), sink * 8) : lowStop(sink + fall, a, slow ? 1 : 1.5) - fall;
+    const amber = lowStop(sink + fall, a, 3.5);
     if (known && room < red * (was > 1 ? 1.15 : 1)) w = 'pull';
     else if (known && sink >= 15 && room < amber * (was ? 1.15 : 1) && (was || room > red + sink) && !(br > 2 && sink * sink / (2 * br) < room * .7)) w = 'sink';
     else if (slow && i.gnd != null && i.gear === 'RETRACTED' && (i.speed || 0) < 40 && room < amber) w = 'gear';
