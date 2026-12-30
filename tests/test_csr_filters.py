@@ -87,13 +87,16 @@ class Page(unittest.TestCase):
     SETUP = "section='items'; IT.sel=null; globalThis.shipsOf=()=>({list:[]}); const n=()=>(El('#itT').innerHTML.match(/<tr data-item/g)||[]).length, bar=()=>El('#itF').innerHTML; "
 
     def test_catalog(self):
-        got = L.page(self.SETUP + "IT.kind='gun'; secItems(); const a=[n(),bar()]; FL.s['items gun']={size:['S3'],type:['Cannon']}; itTable(); const b=[n(),bar()]; IT.q='m5a'; itTable(); const c=[n(),bar(),El('#itFind').placeholder]; FL.s={}; itTable(); const d=n(); IT.q='shield'; itTable(); return [a,b,c,d,bar()]")
-        (n0, b0), (n1, b1), (n2, b2, hint), n3, mixed = got
+        got = L.page(self.SETUP + "IT.kind='gun'; secItems(); const a=[n(),bar()]; FL.s['items gun']={size:['S3'],type:['Cannon']}; itTable(); const b=[n(),bar()]; IT.q='m5a'; itTable(); const c=[n(),bar(),El('#itFind').placeholder]; FL.s={}; itTable(); const d=n(); IT.q='shield'; itTable(); const e=[n(),bar()]; IT.q='a'; itTable(); return [a,b,c,d,e,n(),bar()]")
+        (n0, b0), (n1, b1), (n2, b2, hint), n3, (n4, b4), n5, mixed = got
         self.assertNotIn("Reset", b0)
         self.assertIn(f"{n1} of {n0}", b1)
         self.assertIn('data-flw="S3" aria-pressed="true"', b1)
         self.assertEqual((n2, hint), (1, "Search in Ship Guns"))
         self.assertGreaterEqual(n3, n2)
+        self.assertGreater(n4, 0)                # the title of a kind finds its things, with their filters
+        self.assertIn("data-fl", b4)
+        self.assertGreater(n5, n4)
         self.assertEqual(mixed, "")              # several kinds, nothing to filter by
 
     def test_menus_have_the_same_choices(self):

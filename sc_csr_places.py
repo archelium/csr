@@ -268,7 +268,7 @@ function secPlaces(){
   if(SITE.i!=null&&PLC){ siteDraw(); return; }
   if(!PLC||!PLN){ $('#content').innerHTML=`<div class="s-page s-places">${headBox('Places')}${waitBox('Loading')}</div>`; Promise.resolve(PLN||plnLoad(true)).then(()=>plcLoad(()=>{ if(!PLN) PLN={stops:[],other:[],open:[],start:null}; if(section==='places') secPlaces(); })); return; }
   if(PL.pick) PL.mine=false; if(PL.i==null||!plcP(PL.i)) PL.i=placesFirst(); if(PL.map){ PL.map.end(); PL.map=null; }
-  $('#content').innerHTML=`<div class="s-page s-places">${pageHead({back:PL.pick?backLink('Mission Plan','data-plx'):PL.back&&SECTIONS[PL.back]?backLink(SECTIONS[PL.back].title,'data-plback'):'',h:PL.pick?'Set Place':'Places',find:findBox('plQ','Name, Type or Region',PL.q),st:'<span id="plHead"></span>'})}<div class="s-plg"><div class="s-col">
+  $('#content').innerHTML=`<div class="s-page s-places">${pageHead({back:PL.pick?backLink('Mission Plan','data-plx'):fsBack()?fsBack():PL.back&&SECTIONS[PL.back]?backLink(SECTIONS[PL.back].title,'data-plback'):'',h:PL.pick?'Set Place':'Places',find:findBox('plQ','Search in Places',PL.q),st:'<span id="plHead"></span>'})}<div class="s-plg"><div class="s-col">
     <div class="s-plate s-plq"><div class="s-seg" id="plSys" role="group" aria-label="System"></div><div class="s-seg" id="plBody" role="group" aria-label="Body"></div><div class="s-plk" id="plPlan"></div></div>
     <section class="s-sec"><div class="s-hd s-plshow"><h2>Show</h2><div class="s-seg s" role="group" aria-label="Show">${[['Type','type'],['Service','svc'],['Your Spots','mine']].slice(0,PL.pick?2:3).map(([t,v])=>{ const on=(PL.mine?'mine':PL.by)===v; return `<button type="button" data-plm="${v}" class="${on?'on':''}" aria-pressed="${on}">${t}</button>`; }).join('')}</div></div><div class="s-bd" id="plTyp"></div></section>
     <section class="s-sec s-fill"><div class="s-hd"><h2 id="plLt" class="s-cutoff"></h2><span id="plLu">km</span></div><div class="s-bd"><div id="plSel"></div><div class="s-plist" id="plList"></div></div></section></div>
@@ -321,7 +321,7 @@ function placesList(){
   else { const c=Q?one[0]:ref; L=[]; PLC.p.forEach((p,i)=>{ if(i!==c&&p[1]===plcP(c)[1]&&inGrp(i)) L.push([i,pKm(c,i)]); }); L.sort((a,b)=>a[1]-b[1]); t=Q?'1 Found, Nearest to It':`Nearest to ${plcP(c)[0]}`; }
   const max=Q?250:80, extra=L.length-max; PL.list=L.slice(0,max); $('#plLt').textContent=t; $('#plLt').title=t; $('#plLu').textContent=Q&&one.length!==1&&one.length?`km From ${plcP(ref)[0]}`.slice(0,34):'km';
   const top=Q&&one.length===1?one[0]:!Q?ref:null; $('#plSel').innerHTML=top==null?'':`<button type="button" class="s-row s-plon ${top===PL.i?'s-sel':''}" style="width:100%;box-sizing:border-box" data-pl="${top}">${pSlot(top)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(plcP(top)[0])} ${planTag(top)}</b><small class="s-cutoff">${esc([pType(top)[0],pArea(top)||pWhere(top)].join(', '))}</small></span><span style="font-size:.86rem;align-self:start">${seenOf(top)?`Seen in ${fmt(seenOf(top)[0])}`:''}</span></button>`;
-  $('#plList').innerHTML=PL.list.map(([i,d])=>`<button type="button" class="s-row s-pl ${i===PL.i?'s-sel':''}" data-pl="${i}">${signSvg(pType(i)[1])}<span class="s-cutoff">${esc(plcP(i)[0])}<i>${esc(Q&&one.length!==1?[plHint(i),pBody(i)?pArea(i):'',pWhere(i)].filter(Boolean).join(', '):[plHint(i,Q?one[0]:ref),pArea(i)].filter(Boolean).join(', '))}</i></span><span class="s-n">${planTag(i)}${kmText(d)}</span></button>`).join('')+(Q&&extra>0?`<div class="s-m" style="padding:.4rem 0">${fmt(extra)} More</div>`:'')||`<div class="s-empty" style="flex-direction:column;gap:.7rem">No Place Found${plSet()?'<button type="button" class="s-btn s" data-plr>Clear Filters</button>':''}</div>`;
+  $('#plList').innerHTML=PL.list.map(([i,d])=>`<button type="button" class="s-row s-pl ${i===PL.i?'s-sel':''}" data-pl="${i}">${signSvg(pType(i)[1])}<span class="s-cutoff">${esc(plcP(i)[0])}<i>${esc(Q&&one.length!==1?[plHint(i),pBody(i)?pArea(i):'',pWhere(i)].filter(Boolean).join(', '):[plHint(i,Q?one[0]:ref),pArea(i)].filter(Boolean).join(', '))}</i></span><span class="s-n">${planTag(i)}${kmText(d)}</span></button>`).join('')+(Q&&extra>0?`<div class="s-m" style="padding:.4rem 0">${fmt(extra)} More</div>`:'')||`<div class="s-empty" style="flex-direction:column;gap:.7rem">No Place Found${plSet()?'<button type="button" class="s-btn s" data-plr>Clear Filters</button>':''}${Q?fsBtn(Q):''}</div>`;
   $('#plList').scrollTop=0; placesHead();
 }
 // the filter for places with a site plan, with their number everywhere. On, the list has all of them, planet by planet
@@ -407,12 +407,12 @@ function placesBody(b){ if(PL.mine){ yoursBody(b); return; } if(PL.q.trim()){ PL
 const PLV={order:false,look:null,view:{la:0,lo:0,z:1},on:null,map:null,rows:'',err:''};
 // What's Next sends you here for one contract: its stops stand out, and a line says so when there is nothing yet
 document.addEventListener('click',e=>{ if(e.target.closest('[data-sec="plan"],[data-goto="plan"]')) PLV.look=null; },true);
-function planFor(i){ PLV.look=i; gotoSec('plan'); }
+function planFor(i){ PLV.look=i; PLV.back=section==='plan'?'next':section; gotoSec('plan'); }
 function planLook(d){
   if(PLV.look==null||!DATA.missions) return null; const m=mrow(PLV.look), t=m[MR.TITLE], M=Object.keys(d.names||{}).filter(k=>String((d.cls||{})[k]||'').toLowerCase()===String(m[0]).toLowerCase()), L=M.length?M:Object.keys(d.names||{}).filter(k=>d.names[k]===t), at=d.stops.map((s,k)=>s.mids&&s.mids.some(x=>L.includes(x))?k:-1).filter(k=>k>=0);
   return {t,at,ids:L,s:!L.length?'Not Accepted Yet':at.length?(at.length>1?'Stops ':'Stop ')+at.map(k=>k+1).join(', '):'No Known Place'};
 }
-const planBack=()=>PLV.look==null?'':backLink('What\u2019s Next','data-goto="next"');
+const planBack=()=>PLV.look==null?'':backLink((SECTIONS[PLV.back]||SECTIONS.next).title,`data-goto="${SECTIONS[PLV.back]?PLV.back:'next'}"`);
 const planLine=d=>{ const q=planLook(d); return q?`<div class="s-plate s-look"><b>${esc(q.t)}</b><span class="${q.at.length?'s-ok':'s-m'}">${q.s}</span><span class="bt"><button type="button" class="s-btn" data-pnlook>Close</button></span></div>`:''; };
 const lockSvg='<svg viewBox="0 0 12 13" aria-hidden="true"><path d="M2 6V4.5a4 4 0 0 1 8 0V6M1 6h10v6H1z"/></svg>';
 const waitHtml=w=>w.length?`<span class="s-wait" title="Waits for ${attrEsc(w.join(', '))}">${lockSvg}<span class="s-cutoff">Waits for ${esc(w[0])}${w.length>1?` +${w.length-1}`:''}</span></span>`:'';

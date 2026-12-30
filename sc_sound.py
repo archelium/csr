@@ -13,14 +13,16 @@ import zlib
 
 RATE = 22050
 PACK = "sc_sounds.bin"
+MADE = ("rk_read", "rk_scroll", "rk_all", "joined")     # made here, the others come from the pack. rk_: while ranks are read off mobiGlas
 CUES = ("pull", "sink", "gear", "misl", "misl2", "c_hull", "c_o2", "c_helm", "shields", "ready", "arrive", "share", "party", "launch", "w_power",
-        "w_thrust", "w_hull", "h100", "h50", "h30", "h20", "h10", "order", "find")
-RANK_CUES = ("rk_read", "rk_scroll", "rk_all")     # only on the PC, while ranks are read off mobiGlas
+        "w_thrust", "w_hull", "h100", "h50", "h30", "h20", "h10", "order", "find") + MADE
 VERSION = "12"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
+LEAD_S = 6.0                # two Kestrels open: the one that played last goes on, the other is heard after so long without it
 _LOCK = threading.Lock()
 _PLAY_LOCK = threading.Lock()
 _LAST = [-1e9]
+_LEAD = [None, -1e9]         # the page that plays, and when it last did
 
 
 def tone(f0, f1, secs, vol=0.8):
@@ -76,6 +78,8 @@ def tones(cue):
         return bell(((262, 0, 0.8), (220, 0.3, 1.0)), 0.36)
     if cue == "rk_all":
         return bell(((392, 0, 0.8), (523, 0.35, 1.2)), 0.32)
+    if cue == "joined":     # somebody new in the party: three soft notes up
+        return bell(((330, 0, 0.7), (392, 0.24, 0.7), (494, 0.48, 1.1)), 0.28)
     if cue == "find":
         return bell(((440, 0, 0.7), (330, 0.02, 0.7)), 0.3)
     if cue in ("launch", "arrive"):
@@ -118,7 +122,7 @@ def _packed(cue):
 
 def cue_file(cue, folder):
     """Path of a cue's WAV, written on the first call. None for an unknown cue. Without the pack plain tones, tried again next time."""
-    if cue not in CUES + RANK_CUES:
+    if cue not in CUES:
         return None
     with _LOCK:
         d = os.path.join(folder, "sounds")
@@ -126,7 +130,7 @@ def cue_file(cue, folder):
         if os.path.exists(path):
             return path
         os.makedirs(d, exist_ok=True)
-        blob = wav(tones(cue)) if cue in RANK_CUES else _packed(cue)
+        blob = wav(tones(cue)) if cue in MADE else _packed(cue)
         if blob is None:
             blob, path = wav(tones(cue)), os.path.join(d, "%s-tone.wav" % cue)
         tmp = path + ".part"
@@ -169,27 +173,35 @@ def cue_bytes(cue, folder):
 
 
 def play(body, folder):
-    """Play a cue on the PC: {"cue": name, "vol": 10-100}, "stop" ends the one playing. {"ok", "status"}."""
+    """Play a cue on the PC: {"cue": name, "vol": 10-100}, "stop" ends the one playing. {"ok", "status", "secs"}.
+    by: the page that asks. Several Kestrels see the same and would all ask, only one of them is heard."""
     cue = body.get("cue") if isinstance(body, dict) else None
-    if cue != "stop" and cue not in CUES + RANK_CUES:
+    if cue != "stop" and cue not in CUES:
         return {"ok": False, "status": "NOT_ALLOWED"}
     try:
         import winsound
     except ImportError:
         return {"ok": False, "status": "NO_SOUND"}
     with _PLAY_LOCK:
+        by, now = body.get("by"), time.monotonic()
+        if isinstance(by, str):
+            if by != _LEAD[0] and now - _LEAD[1] < LEAD_S:
+                return {"ok": True, "status": "OTHER"}
+            _LEAD[:] = by, now
         try:
             if cue == "stop":
                 winsound.PlaySound(None, 0)
                 return {"ok": True, "status": "OK"}
-            now = time.monotonic()
             if now - _LAST[0] < PLAY_GAP_S:
                 return {"ok": False, "status": "RATE_LIMITED"}
             _LAST[0] = now
             vol = body.get("vol")
             vol = max(10, min(100, vol)) if isinstance(vol, int) and not isinstance(vol, bool) else 100
             winsound.PlaySound(None, 0)     # the file may be playing, Windows keeps it open
-            winsound.PlaySound(volume_file(cue, folder, vol), winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            path = volume_file(cue, folder, vol)
+            with wave.open(path, "rb") as w:
+                secs = round(w.getnframes() / w.getframerate(), 2)
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
         except (RuntimeError, OSError):
             return {"ok": False, "status": "NO_SOUND"}
-    return {"ok": True, "status": "OK"}
+    return {"ok": True, "status": "OK", "secs": secs}

@@ -249,6 +249,7 @@ FRAME_HTML = DEFS + r"""
 <div class="app">
   <aside class="s-nav" id="side">
     <button class="s-brand" id="homeBtn" type="button" title="Overview">""" + LOGO + r"""<div><b>CSR</b><span>Citizen Service Record</span></div></button>
+    <button class="s-fs" id="fsBtn" type="button" title="Search Everything" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2l5.3 5.3"/></svg><span>Search</span><small id="fsKey">Ctrl K</small></button>
     <nav id="nav" aria-label="Pages"></nav>
     <div class="s-foot">
       <a class="s-kes" id="navKestrel" href="#kestrel" style="display:none"><i data-ic="tablet"></i><span><b>Kestrel K-7</b><small>On Your Tablet</small></span></a>
@@ -360,16 +361,18 @@ function slotHtml(kind,key,o={}){ return `<span class="s-slot ${o.c||''}" style=
 const secBox=(t,r,body,st,cls)=>`<section class="s-sec ${cls||''}" style="${st||''}"><div class="s-hd"><h2>${t}</h2>${r&&r[0]==='<'?r:`<span>${r||''}</span>`}</div><div class="s-bd">${body}</div></section>`;
 // a search field with its clear button. Escape clears it too
 const findBox=(id,hint,q,style)=>`<div class="s-find" style="${style||''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2l5.3 5.3"/></svg><input class="s-inp" id="${id}" type="search" placeholder="${hint}" aria-label="${hint}" value="${attrEsc(q)}" autocomplete="off" spellcheck="false"><button type="button" class="s-clr" aria-label="Clear Search"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>`;
+// beside Clear Filters where a page found nothing: the same word everywhere
+const fsBtn=q=>`<button type="button" class="s-btn" data-fs="${attrEsc(q||'')}">Search Everything</button>`;
 const findClear=i=>{ i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); };
 document.addEventListener('click',e=>{ const b=e.target.closest('.s-clr'); if(b) findClear(b.previousElementSibling); });
-// "/" puts the cursor into the page's search (R16)
+// "/" puts the cursor into the page's search (R16), on a page without one into the search over everything
 document.addEventListener('keydown',e=>{ if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'')||document.querySelector('.modal-back.on,.hg-o,.tour,#csrTerm.on')) return;
-  const f=[...document.querySelectorAll('#content .s-find input')].find(x=>x.getClientRects().length); if(f){ e.preventDefault(); f.focus(); f.select(); } });
+  const f=[...document.querySelectorAll('#content .s-find input')].find(x=>x.getClientRects().length); if(f){ e.preventDefault(); f.focus(); f.select(); } else if(typeof fsOpen==='function'&&fsOpen()) e.preventDefault(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.matches('.s-find input')&&e.target.value){ e.preventDefault(); findClear(e.target); } });
 // the head of a page. back: the way back, always the small link above the title. h: the title, small: behind it, tabs: beside it. At the right st: how things are, find: the search, rt: what can be done, the main button last
 const backLink=(t,attr)=>`<a href="#" class="s-back" ${attr}>\u2039 ${t}</a>`;
 document.addEventListener('click',e=>{ if(e.target.closest('.s-back')) e.preventDefault(); });
-const pageHead=o=>`<div class="s-head ${o.cls||''}"><div class="s-hl">${o.back||''}<div class="s-ht">${o.own||`<h1 class="s-cutoff">${o.h}${o.small?`<small>${o.small}</small>`:''}</h1>`}${o.tabs||''}</div></div><div class="rt">${o.st||''}${o.find||''}${o.rt||''}</div></div>`;
+const pageHead=o=>`<div class="s-head ${o.cls||''}"><div class="s-hl">${o.back||(typeof fsBack==='function'?fsBack():'')}<div class="s-ht">${o.own||`<h1 class="s-cutoff">${o.h}${o.small?`<small>${o.small}</small>`:''}</h1>`}${o.tabs||''}</div></div><div class="rt">${o.st||''}${o.find||''}${o.rt||''}</div></div>`;
 const headBox=(t,rt)=>pageHead({h:t,rt});
 // a page with nothing on it: what is missing, a line, the way on
 const noneBox=(t,s,bt)=>`<div class="s-plate s-none"><b>${t}</b>${s?`<span class="s-m">${s}</span>`:''}${bt?`<div class="bt">${bt}</div>`:''}</div>`;

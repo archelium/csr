@@ -18,6 +18,7 @@ sys.path.insert(0, ROOT)
 import sc_slate  # noqa: E402
 import sc_slate_snd  # noqa: E402
 import sc_sound  # noqa: E402
+import sc_sounds  # noqa: E402
 
 NODE = shutil.which("node")
 
@@ -79,6 +80,18 @@ class SoundFileTests(unittest.TestCase):
         self.assertEqual(ws.PlaySound.call_count, 3)     # what plays is stopped first, then the cue, then stop
         self.assertEqual(ws.PlaySound.call_args[0], (None, 0))
 
+
+    def test_two_kestrels_are_heard_once(self):
+        ws = types.SimpleNamespace(PlaySound=mock.Mock(), SND_FILENAME=1, SND_ASYNC=2, SND_NODEFAULT=4)
+        now = [100.0]
+        sc_sound._LAST[0], sc_sound._LEAD[:] = -1e9, (None, -1e9)
+        self.addCleanup(lambda: (sc_sound._LEAD.__setitem__(slice(None), (None, -1e9)), sc_sound._LAST.__setitem__(0, -1e9)))
+        with mock.patch.dict(sys.modules, winsound=ws), mock.patch.object(sc_sound.time, "monotonic", lambda: now[0]):
+            got = []
+            for t, by, cue in ((0, "a", "pull"), (.4, "b", "pull"), (1.6, "a", "pull"), (2, "b", "stop"), (3, None, "gear"), (12, "b", "misl"), (12.4, "a", "misl")):
+                now[0] = 100 + t
+                got.append(sc_sound.play({"cue": cue, **({"by": by} if by else {})}, self.dir)["status"])
+        self.assertEqual(got, ["OK", "OTHER", "OK", "OTHER", "OK", "OK", "OTHER"])
 
     def test_volume_on_the_pc(self):
         peak = lambda p: max(map(abs, array.array("h", wave.open(p).readframes(10 ** 7))))
@@ -194,8 +207,7 @@ class HeightTests(unittest.TestCase):
         self.assertEqual(self.said([60, 55, 50, 49, 48], sink=True), ["sink"])
 
     def test_off_by_default(self):
-        self.assertIn("hgt:false", sc_slate_snd.SND_JS)
-        self.assertIn("SND.hgt=v.hgt===true", sc_slate_snd.SND_JS)
+        self.assertIn("h50", sc_sounds.public(sc_sounds.clean({}))["off"])
 
 
 if __name__ == "__main__":
