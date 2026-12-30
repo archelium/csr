@@ -55,7 +55,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_controls_are_in_their_section(self):
         for name, ids in {"transfer": "dmExport dmExportTlm dmLogsBtn dmHint dmPasteToggle dmPastePath dmPasteGo dmImportBtn dmFile dmMsg",
-                          "online": "olWhen olBtn",
+                          "online": "olWhen olBtn olPrices olAgain",
                           "downloads": "dlUsed dlFree dlBar dlRows dlMsg mdlOn mdl3d dlLimit dlDays dlPause dlAll",
                           "telemetry": "tlmChannels tlmRec tlmRecord tlmDetail tlmKeep tlmMax tlmGroups tlmDisk tlmDeleteAll tlmUnmatched tlmErr",
                           "kestrel": "tlmPhone tlmPhoneBox tlmQr tlmUrl tlmNewLink tlmReadName tlmReadClip tlmPowerKeys kesErr"}.items():

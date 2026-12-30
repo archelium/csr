@@ -8608,6 +8608,12 @@ def refresh_online_data():
     return prices
 
 
+def prices_state():
+    """The prices in use for the page, with the reason when Update Now got no newer ones."""
+    u, s = _UPDATER["u"], sc_csr_shops.PRICES.state()
+    return dict(s or {}, failed=u.p_error) if u and u.p_error else s
+
+
 def _profile_cache_path():
     return os.path.join(app_dir(), "sc_profile.json")
 
@@ -9152,6 +9158,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
 #olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
+#olPrices{display:flex;align-items:center;gap:12px;margin-top:10px}#olPrices[hidden]{display:none}#olPrices b{color:var(--amber);font-size:12.5px;font-weight:var(--w-strong)}#olAgain{min-width:8.6rem}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
@@ -9410,6 +9417,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           item, mission and blueprint catalogs. Update after a patch or when art is missing.
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
+        <div id="olPrices" hidden><b role="alert"></b><button class="mbtn ghost" id="olAgain" type="button">Try Again</button></div>
       </div>
       <button class="mbtn ghost" id="olBtn">Update Now</button>
     </div>
@@ -10281,6 +10289,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
   if(s) renderUpdates(s.updates);
   if(s&&s.sessions!=null) $('#dmCount').textContent=fmt(s.sessions)+' sessions';
   if(s&&s.online){ ONLINE=s.online; olWhen(); }
+  try{ const o=sessionStorage.getItem('csr_open'); sessionStorage.removeItem('csr_open'); if(o) setOpen(o); }catch(e){}      // back in the window Update Now was clicked in
   if(s){ CSR_CONSOLE={hidden:!!s.console_hidden,supported:!!s.console_supported,log:!!s.log_file,autostart:s.autostart}; }
   setStatus(s&&s.busy?'busy':'online');
   // the System tab hides its apply buttons until it knows CSR is app-hosted
@@ -10525,14 +10534,20 @@ function olWhen(){
   if(ONLINE.prices) s += ` · Prices: ${dayLong(ONLINE.prices.date)}${wgPatch(ONLINE.prices.patch)}`;
   if(c.stale) s += `<b class="olstale">A catalog is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
   el.innerHTML=s;
+  const why=(ONLINE.prices||{}).failed, t=why?`Shop Prices Not Updated, ${why==='damaged'?'File Damaged':'No Connection'}`:'', b=$('#olPrices b');
+  $('#olPrices').hidden=!why; if(b.textContent!==t) b.textContent=t;
 }
+// only the prices, the rest of Update Now went through
+$('#olAgain').onclick=()=>{
+  const b=$('#olAgain'); b.disabled=true; b.textContent='Checking…';
+  fetch('/api/prices',{method:'POST'}).then(r=>r.json()).then(p=>{ ONLINE.prices=p; wgNews(p); }).catch(()=>{}).then(()=>{ const had=document.activeElement===b||document.activeElement===document.body; b.disabled=false; b.textContent='Try Again'; olWhen(); if(had) (b.getClientRects().length?b:$('#olBtn')).focus(); });
+};
 $('#olBtn').onclick=()=>{
   const b=$('#olBtn'), was=b.textContent;
   b.disabled=true; b.textContent='Updating…';
   modal('dataModal',false); CSRTerm.start();
   fetch('/api/refresh-online',{method:'POST'}).then(r=>r.json()).then(res=>{
-    if(res.ok&&res.prices!=='failed'){ CSRTerm.finish(()=>location.reload()); }
-    else if(res.ok){ b.disabled=false; b.textContent=was; CSRTerm.fail('Prices not updated. Try again later.'); }
+    if(res.ok){ CSRTerm.finish(()=>{ if(res.prices==='failed') try{ sessionStorage.setItem('csr_open','online'); }catch(e){} location.reload(); }); }
     else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'The update failed.'); }
   }).catch(()=>{ b.disabled=false; b.textContent=was;
     CSRTerm.fail('CSR is not running. Start it again.'); });
@@ -11557,7 +11572,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "configured": state["configured"], "live_path": state["live_path"],
                     "generated": state["generated"], "log_count": state["log_count"],
                     "sessions": state["sessions"], "busy": state["busy"],
-                    "online": {**online_meta(), "catalogues": catalogue_ages(), "prices": sc_csr_shops.PRICES.state()},
+                    "online": {**online_meta(), "catalogues": catalogue_ages(), "prices": prices_state()},
                     "console_hidden": _CONSOLE_HIDDEN,
                     "log_file": bool(_LOG["path"]),
                     "autostart": autostart_state(),
@@ -11939,6 +11954,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/restart":
                 self._send(200, json.dumps({"ok": True, "port": port}))
                 threading.Thread(target=_power_down, args=(True,), daemon=True).start()
+            elif p == "/api/prices":              # Try Again after Update Now got none
+                if _UPDATER["u"]:
+                    _UPDATER["u"].prices(sc_csr_shops.PRICES, force=True)
+                self._send(200, json.dumps(prices_state()))
             elif p == "/api/refresh-online":
                 # re-pull everything that comes from the network, then rebuild the
                 # page. quick=True: logs haven't changed, only the online data has.
