@@ -146,6 +146,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### Improved
+- **Shop Prices:** Updated without a new version, with the date and the patch if it isn't yours.
+
 ### Fixed
 - **Reputation:** Contracts done in a party count with your share of the rep.
 - **Ranks From mobiGlas:** Contracts finished after the reading are added correctly.
