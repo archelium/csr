@@ -91,7 +91,7 @@ class Ship(unittest.TestCase):
         got = node("""const id='hardpoint_nose_railgun', T='mrck_s10_aegs_idris_nose_s12_torpedo', st=L=>Object.fromEntries(loStats(D,L).map(r=>[r.k,r.v])), R=[]; for(const c of ['aegs_idris_p','aegs_idris_m']){ const A=ship(c), L=loPut(D,A,[slot(A,id)],T), m=loSlots(D,L).filter(s=>s.id.startsWith(id+'/')), F=loPut(D,L,m,'misl_s12_ir_behr_executor'), B=loMounts(loSlots(D,F)).find(g=>g.L.some(l=>l.s.id===id)).L[0];
             R.push([slot(L,id).bad,m.map(s=>[s.kind,s.ids.length,s.lo,s.cur]),loChoices(D,m[0]).length,st(F).carried-st(L).carried,st(L).burst<=st(A).burst,B.m.length,loSlots(D,F).some(s=>s.bad),Object.keys(loPut(D,F,[slot(F,id)],'klwe_massdriver_s10').items).length,...[A,L].map(q=>loMounts(loSlots(D,q)).find(g=>g.L.some(l=>l.s.id===id)).n)]); }
           const L=ship('aegs_idris_p',{[id]:{c:'mrck_s10_rsi_polaris_torpedo'}}); return [R,slot(L,id).bad,D.by[T].n];""")
-        one = [False, [["missile", 20, 12, ""]], 6, 20, True, 1, False]
+        one = [False, [["missile", 20, 12, "misl_s12_cs_taln_calamity"]], 6, 0, True, 1, False]          # it comes loaded, another kind is as many
         self.assertEqual(got, [[one + [1, "Nose Guns", "Nose Torpedoes"], one + [0, "Nose Guns", "Nose Torpedoes"]], True, 'HMF-T12 "Hammerfall" Torpedo Launcher'])        # another launcher of that size stays out
 
     def test_all_alike(self):
@@ -133,8 +133,15 @@ class Modules(unittest.TestCase):
     def test_torpedoes_of_a_launcher_the_ship_is_not_sold_with(self):
         """they reach the 3D view too, and leave with the launcher"""
         got = node(self.PUT + """const N='hardpoint_nose_railgun', A=ship('aegs_idris_p'), B=put(A,N,'mrck_s10_aegs_idris_nose_s12_torpedo'), C=put(B,N+'/missile_01_attach','misl_s12_cs_behr_executor'), hung=L=>Object.entries(loHung(D,L)).filter(([k,v])=>k.startsWith(N)&&v), E=put(C,N,'klwe_massdriver_s10');
-          return [hung(A).length,hung(B).length,hung(C).length,hung(E)];""")
-        self.assertEqual(got, [0, 1, 21, [["hardpoint_nose_railgun", "klwe_massdriver_s10"]]])
+          return [hung(A).length,hung(B).length,hung(C).length,hung(E),hung(C).filter(q=>q[1]==='misl_s12_cs_behr_executor').length];""")
+        self.assertEqual(got, [0, 21, 21, [["hardpoint_nose_railgun", "klwe_massdriver_s10"]], 20])
+
+    def test_the_launcher_of_the_idris_comes_loaded(self):
+        """20 torpedoes as in the game's record, counted with everything else the ship carries, gone with the launcher"""
+        got = node(self.PUT + """const N='hardpoint_nose_railgun', boom=c=>itSum(D.spec(c).boom), R=[]; for(const c of ['aegs_idris_p','aegs_idris_m']){ const A=ship(c), B=put(A,N,'mrck_s10_aegs_idris_nose_s12_torpedo'), T=loSlots(D,B).filter(s=>s.kind==='missile'&&s.id.startsWith(N+'/')), v=(L,k)=>(loStats(D,L).find(r=>r.k===k)||{}).v||0,
+            sum=L=>loSlots(D,L).filter(s=>s.kind==='missile'&&s.cur).reduce((a,s)=>a+s.ids.length*boom(s.cur),0), E=loPut(D,B,T,''), F=put(B,N,'');
+            R.push([T.length,T[0].ids.length,T[0].cur,v(B,'carried')-v(A,'carried'),sum(B)-sum(A)===20*boom(T[0].cur),v(E,'carried')-v(A,'carried'),v(F,'carried')-v(A,'carried'),Object.keys(B.items).length,loSlots(D,B).some(s=>s.bad)]); } return R;""")
+        self.assertEqual(got, [[1, 20, "misl_s12_cs_taln_calamity", 20, True, 0, 0, 1, False]] * 2)
 
     def test_a_removed_turret_takes_its_guns_along(self):
         got = node(self.PUT + """const A=ship('anvl_hornet_f7cm_mk2'), T='hardpoint_weapon_center', C=put(A,T,'umnt_anvl_s5_cap_mk2'), G=loHung(D,C), B=put(A,T,'anvl_hornet_f7a_ball_turret'), g=T+'/hardpoint_weapon_S3_left', H=put(B,g,'klwe_laserrepeater_s3');
@@ -334,7 +341,7 @@ EVIL = '<img src=x onerror=alert(1)>" onfocus=evil() x="\'><b>'
 PAGE = r"""
 const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{setProperty(){}},dataset:{},setAttribute(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},remove(){},insertAdjacentHTML(){},closest:()=>null,getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
 globalThis.document={addEventListener(){},querySelectorAll:()=>[],querySelector:El,createElement:()=>El('new'+Math.random()),activeElement:null,hidden:false}; globalThis.addEventListener=()=>{}; globalThis.setInterval=()=>0; globalThis.location={protocol:'http:'}; globalThis.localStorage={getItem:()=>null,setItem(){}}; globalThis.CSS={escape:s=>s};
-const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, ownKey=()=>'archie', shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, icon=k=>`<svg data-i="${k}"></svg>`, fetch=()=>new Promise(()=>{});
+const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, ownKey=()=>'archie', shipsOf=()=>({list:globalThis.FLOWN||[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, icon=k=>`<svg data-i="${k}"></svg>`, fetch=(...a)=>globalThis.FETCH?globalThis.FETCH(...a):new Promise(()=>{});
 """
 
 
@@ -351,6 +358,7 @@ class Handlers(html.parser.HTMLParser):
 
 def page(js):
     """The page's own functions on a stand-in for the browser: what they write into it."""
+    import sc_csr_cards
     import sc_csr_shops
     import sc_csr_show
     import sc_csr_steel
@@ -361,7 +369,7 @@ def page(js):
     st = sc_csr_steel.STEEL_JS
     pick += [re.search(p, st, re.M | re.S)[0] for p in (r"^const SIL=\{.*?\};$", r"^const PIC_V=.*?^function slotHtml", r"^const secBox=.*?$", r"^const findBox=.*?$", r"^const headBox=.*?$")]
     pick[3] = pick[3].rsplit("function slotHtml", 1)[0]
-    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_sure.SURE_JS + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_show.script() + sc_csr_loadouts.script()
+    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_sure.SURE_JS + sc_csr_items.script() + sc_csr_cards.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_show.script() + sc_csr_loadouts.script()
     run = "globalThis.currentChannel='LIVE'; globalThis.currentAccount='Pilot';\n" + code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#loBody').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "p.js")
@@ -481,11 +489,11 @@ class Markup(unittest.TestCase):
         self.assertIn("Night Run", a[0])
         self.assertNotIn("data-loship", a[0])
         self.assertIn('data-loship="orig_m80"', a[1])
-        self.assertIn("Night Run", a[1])                    # a saved one is found by its ship too
+        self.assertIn("1 Loadout", a[1])                    # behind its ship
         self.assertIn("Nothing Found", a[2])
 
     def test_list_and_compare(self):
-        self.clean("loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")
+        self.clean("LO.pop='orig_m80'; loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")
 
     def test_gear_list_shows_the_look_and_keeps_a_saved_one(self):
         got = page("globalThis.requestAnimationFrame=()=>{}; LO.cur={id:'a',name:'A',kind:'person',of:'',items:{core:{c:'basl_combat_heavy_core_01_01_01'},backpack:{c:'vgl_combat_heavy_backpack_01_03_01'}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const s=loSlots(IT.d,LO.cur).find(q=>q.id==='backpack'), find=q=>{ LO.q=q; loRows(s); return El('#loK').innerHTML; }; return [loTitle(s.cur),find('warden backpack'),find('first legion tyrant'),s.bad||null];")
@@ -502,7 +510,7 @@ class Markup(unittest.TestCase):
         self.clean("HG.alt=itRead(JSON.parse(JSON.stringify(RAW))); HG.v='ptu'; IT.d.other='5-'+EVIL; HG.alt.version='5-'+EVIL; LO.view='one'; loPage(); return [html()];")
 
     def test_gear(self):
-        self.clean("LO.cur={...B,kind:'person',of:'',items:{core:{c:EVIL}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const a=html(); loList(); return [a,html()];")
+        self.clean("LO.cur={...B,kind:'person',of:'',items:{core:{c:EVIL}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const a=html(); LO.pop='gear'; loList(); return [a,html()];")
 
 
 if __name__ == "__main__":

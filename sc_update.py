@@ -33,6 +33,7 @@ ASSET = "CSR.exe"
 MAX_SIZE = 300 * 1000 * 1000
 NOTES_MAX = 40000                 # characters of release notes kept per version
 CHECK_S = 3600
+RETRY_S = 300                     # after a failed check, twice as long each time up to CHECK_S. GitHub allows 60 requests an hour from one address
 START_S = 300                     # CSR just started: checks again when the last one is older than this
 QUIET_S = 600                     # after the game closed, and without an open page
 HEALTH_S = 90                     # how long the new version gets to answer
@@ -537,6 +538,7 @@ class Updater:
         self.last_file = os.path.join(self.dir, "last.json")         # which versions the last update went over, for What's New
         self.releases, self.checked, self.check_error = None, 0.0, False
         self.started = False                 # this run has checked once
+        self.failed, self.wait = 0.0, 0      # when a check last failed, and how long to leave GitHub alone after it
         self.lock = threading.RLock()
         self.cancel_flag = threading.Event()
         self.thread = None
@@ -598,18 +600,26 @@ class Updater:
 
     def check(self, force=False):
         """Refresh the list when it's older than CHECK_S, at the start than START_S. The last good one stays on any failure."""
-        if self.mode() == "off" and not force:
+        if (self.mode() == "off" or os.environ.get("CSR_NO_UPDATE_CHECK")) and not force:      # the variable is for test copies
             return False
         if not force and 0 <= self.now() - self.checked < (CHECK_S if self.started else START_S):
             self.started = True
             return True
+        if not force and 0 <= self.now() - self.failed < self.wait:
+            return False
         try:
             rel = fetch_releases()
         except Exception as e:
-            self.check_error = True
+            self.check_error, self.failed, self.wait = True, self.now(), min(CHECK_S, max(RETRY_S, self.wait * 2))
+            try:                                    # over the limit: GitHub says when it counts from zero again
+                h = e.headers if getattr(e, "code", 0) in (403, 429) else {}
+                if h.get("X-RateLimit-Remaining") == "0":
+                    self.wait = min(CHECK_S, max(RETRY_S, int(h.get("X-RateLimit-Reset")) - time.time() + 5))
+            except (AttributeError, TypeError, ValueError):
+                pass
             self.host.log(f"update check failed: {e}")
             return False
-        self.releases, self.checked, self.check_error = rel, self.now(), False
+        self.releases, self.checked, self.check_error, self.wait = rel, self.now(), False, 0
         self.started = True
         try:
             with open(self.cache + ".tmp", "w", encoding="utf-8") as fh:

@@ -153,7 +153,7 @@ class OnKestrel(unittest.TestCase):
 
     def test_both_pages_ask_for_the_right_pictures(self):
         for js in (sc_csr_site.SITE_JS, sc_slate_plan.PLAN_JS):
-            self.assertIn("startsWith('in-')?'inside':'slice'", js)
+            self.assertIn("startsWith('in-')?'inside':", js)
 
 
 if __name__ == "__main__":

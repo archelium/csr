@@ -54,8 +54,9 @@ def paid(sessions, name=str, also=()):
 
 
 SHOPS_CSS = r"""
-.wg .s-bd>*{flex:none}.wg .s-bd{max-height:19rem;overflow:auto;scrollbar-width:thin}.it-r.wg-r{grid-template-columns:minmax(0,1fr) auto;cursor:default;min-height:2.1rem}.it-r.wg-r:hover{background:none}button.it-r.wg-r{cursor:pointer}button.it-r.wg-r:hover{background:var(--hover-tint)}
-.wg-r .v b{color:var(--tx);font-weight:var(--w-text)}.it-r.wg-m{display:block;color:var(--lb);min-height:0;padding:.4rem 0}.wg-f{display:block;padding-top:.4rem;border-top:1px solid var(--l2);color:var(--dm);font-size:.84rem}
+/* the card gives way when the column is short: its list scrolls, title and source stay */
+.it-3 .s-sec.wg{flex:0 1 auto;min-height:11rem;display:flex;flex-direction:column}.wg>.s-hd,.wg>.wg-f{flex:none}.wg .s-bd>*{flex:none}.wg .s-bd{flex:0 1 auto;min-height:0;max-height:19rem;overflow:auto;scrollbar-width:thin}.it-r.wg-r{grid-template-columns:minmax(0,1fr) auto;cursor:default;min-height:2.1rem}.it-r.wg-r:hover{background:none}button.it-r.wg-r{cursor:pointer}button.it-r.wg-r:hover{background:var(--hover-tint)}
+.wg-r .v b{color:var(--tx);font-weight:var(--w-text)}.it-r.wg-m{display:block;color:var(--lb);min-height:0;padding:.4rem 0}.wg-f{display:block;padding:.4rem var(--in,1rem);border-top:1px solid var(--l2);color:var(--dm);font-size:.84rem}
 """
 
 SHOPS_JS = r"""
@@ -81,8 +82,8 @@ function wgRows(c,bps=[],from=''){
 const WG_SOME=5;
 function wgHtml(c,bps,from,own,all){
   const R=wgRows(c,bps,from), d=WG.d; if(!R) return ''; if(!R.length&&own) return '';
-  const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
-  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))+(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}</small>`:'')||'<div class="s-empty">Not Known</div>','','wg');
+  const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):x==null?'':wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
+  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))||'<div class="s-empty">Not Known</div>','','wg').replace(/<\/section>$/,()=>(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}</small>`:'')+'</section>');
 }
 // the shops that were left out
 const WG_ARGS={};

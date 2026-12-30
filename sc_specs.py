@@ -4,7 +4,7 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   specs: [{...}], each one once. of: {class lowercased: [number, name, maker, class, grade]}, short when the end is empty. makers: [name]. ships: {class lowercased: {...}}
   k kind (KINDS), s size, hp, kg, use power segments, em, ir, own 1 for a gun or mount made for one ship
   gun, utility, weapon: dmg and boom by type, drop [metres without loss, loss a metre, least], v m/s, range m, modes, mag rounds, cap shots, regen shots/s
-  modes: m name, rpm, x hits a shot, n shots a burst, wait s, charge s, full damage factor when charged, dps for beams
+  modes: m name, rpm, x hits a shot, n shots a burst, wait s, charge s, full damage factor when charged, dps for beams, dmg when it fires the magazine's second kind of shot, hot % of heat where it takes over
   armor: slot, w weight, cut % taken off by type, temp [low, high], rad REM, scrub REM/s, cores that a backpack fits
   t what else decides where a part goes: torpedo, bomb, ground, mining, Small, Medium, Gadget
   weapon: fit {o optic, b barrel, u underbarrel: [smallest, largest, ammo]}. attachment: at o b u, ammo b e
@@ -14,8 +14,9 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   module: scu cargo, open 1 when it holds cargo and the files don't say how much, beds [number, tier]
   ship with module slots: scu cargo without its modules, mods [[slot, stock class or "", [classes that fit], 1 when it can stay empty]]
 brings: {module class: [[slot, stock class or "", smallest, largest, 1 when closed, kind, t]]}, the slots it adds below its own
+was: {class of an old variant: [ship, {slot: module}, old name]}, variants that became one ship with modules. Their own entries in ships stay, for logs
 editions: {standard ship: [[class, label, where from]]}, Standard first. model: {weapon or armor: number of its model in its row}, without the ones that have the first
-with: {weapon class: {o, b, u: attachment it comes with}}. racks: {rack class: [[slot, smallest, largest, the t it takes, "" plain, a bar between two]]}. also: {the game's class: ship} where the two differ
+with: {weapon class: {o, b, u: attachment it comes with}}. racks: {rack class: [[slot, smallest, largest, the t it takes, "" plain, a bar between two, the missile in it when it comes loaded]]}. also: {the game's class: ship} where the two differ
 Damage types: p physical, e energy, d distortion, t thermal, b biochemical, s stun."""
 import json
 import os

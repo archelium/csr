@@ -60,6 +60,26 @@ class Modes(unittest.TestCase):
     def test_unknown_mode_has_no_number(self):
         self.assertEqual(modes("<SWeaponActionParallelParams/>"), [])
 
+    def test_barrels_at_once(self):
+        self.assertEqual(modes(f"<SWeaponActionParallelParams><weaponActions>{shot(60, 3) * 3}</weaponActions></SWeaponActionParallelParams>"), [{"m": "single", "rpm": 60, "x": 9}])
+
+    def test_burst_or_single_shot_wrapped_in_a_sequence(self):
+        x = '<SWeaponActionFireBurstParams fireRate="700" shotCount="3" cooldownTime="0.15"><launchParams><SProjectileLauncher pelletCount="1"/></launchParams></SWeaponActionFireBurstParams>'
+        self.assertEqual(modes(seq(step(625, "RPM", x))), [{"m": "burst", "rpm": 700, "x": 1, "n": 3, "wait": .15}])
+        self.assertEqual(modes(seq(step(0, "Seconds", shot(60)))), [{"m": "single", "rpm": 60, "x": 1}])
+
+    def test_all_barrels_with_one_pull_have_no_pace(self):
+        x = seq(step(1.2, "Seconds", shot(600)), step(0, "Seconds", shot(600))).replace("<SWeaponActionSequenceParams>", '<SWeaponActionSequenceParams mode="Automatically">')
+        self.assertEqual(modes(x + shot(40)), [{"m": "single", "rpm": 40, "x": 1}, {"m": "burst", "x": 1, "n": 2}])
+
+    def test_mode_that_takes_over_with_heat(self):
+        hot = shot(200).replace("<SProjectileLauncher", '<SProjectileLauncher projectileType="Secondary"')
+        x = f"""<fireActions><SWeaponActionDynamicConditionParams><conditionalWeaponActions><SConditionalWeaponAction><condition><SWeaponConditionHeatLevel><comparer mode="GreaterOrEqual" value="0.4"/>
+            </SWeaponConditionHeatLevel></condition><weaponAction>{hot}</weaponAction></SConditionalWeaponAction></conditionalWeaponActions><defaultWeaponAction>{shot(385, 8)}</defaultWeaponAction></SWeaponActionDynamicConditionParams></fireActions>"""
+        cold = {"m": "single", "rpm": 385, "x": 8}
+        self.assertEqual(B.modes(ET.fromstring(x), {"e": 50}), [cold, {"m": "single", "rpm": 200, "x": 1, "dmg": {"e": 50}, "hot": 40}])
+        self.assertEqual(B.modes(ET.fromstring(x)), [cold])         # its damage isn't known
+
 
 class Ammo(unittest.TestCase):
     def test_hit_and_explosion_stay_apart(self):
@@ -263,6 +283,26 @@ class Real(unittest.TestCase):
         self.assertEqual((d.get("dmg"), d["boom"], REAL.dps(d)), (None, {"d": 182.52}, None))
         self.assertEqual(REAL.of("behr_rifle_ballistic_01")["dmg"], {"p": 12})
         self.assertEqual(REAL.of("behr_rifle_ballistic_01")["mag"], 40)
+
+    def test_a_docked_craft_keeps_its_values_to_itself(self):
+        for ship, want in {"rsi_constellation_phoenix": (185, 385, 995, 50025), "rsi_constellation_andromeda": (190, 390, 1000, 46368), "drak_caterpillar": (130, 300, 900, 67320), "drak_ironclad": (110, 290, 900, 104040)}.items():
+            s = REAL.ship(ship)
+            self.assertEqual(tuple(s[k] for k in ("scm", "boost", "max", "armor")), want, ship)
+        self.assertEqual([k for k, s in REAL.d["ships"].items() for p in s["load"] if "itemport_vehicle_attach/" in p[0]], [])
+
+    def test_personal_weapons_all_have_damage(self):
+        have = {c: REAL.of(c) for c in ("volt_rifle_energy_01", "volt_shotgun_energy_01", "volt_lmg_energy_01", "klwe_smg_energy_01", "none_shotgun_ballistic_01", "none_pistol_ballistic_01", "apar_hmg_ballistic_01")}
+        self.assertEqual({c: REAL.shot(x) for c, x in have.items()}, {"volt_rifle_energy_01": 21, "volt_shotgun_energy_01": 46, "volt_lmg_energy_01": 9, "klwe_smg_energy_01": 21, "none_shotgun_ballistic_01": 72, "none_pistol_ballistic_01": 108, "apar_hmg_ballistic_01": 18.5})
+        self.assertEqual(have["volt_rifle_energy_01"]["modes"][1], {"m": "beam", "dps": {"e": 210, "d": 50}, "range": [65, 65], "hot": 40})
+        k = REAL.of("none_rifle_multi_01")                  # its first mode fires the second kind of shot
+        self.assertEqual((REAL.shot(k), round(REAL.dps(k), 1)), (19, 169.4))
+
+    def test_no_stand_in_numbers(self):
+        self.assertEqual(sum(REAL.of("bomb_s03_fski_thunderball")["boom"].values()), 27000)
+        for c in REAL.d["of"]:
+            x = REAL.of(c)
+            self.assertGreater((x.get("lock") or [0, 1])[1], 0, c)
+            self.assertTrue(any(x.get("temp") or [1]), c)
 
     def test_gladius(self):
         self.assertEqual([p[2:] for p in REAL.ship("AEGS_Gladius")["load"] if p[0].startswith("hardpoint_gun") and "/" not in p[0]], [[3, 3]] * 3)

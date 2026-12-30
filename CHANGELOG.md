@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-five 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-six 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -144,7 +144,31 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.47] — 2026-12-30
+
+### New in CSR
+- **Shops and Prices:** Shops and prices of items and ships in the Catalog, the lowest price in the lists, and a filter For Sale. Prices from Cornerstone's Universal Item Finder.
+- **Loadouts:** Every ship once, its loadouts in a popup with Rename and Delete. Ship page with Save, Discard and bars against stock.
+- **Gear Step by Step:** Armor, undersuit, weapons and attachments in steps. Whole armor sets with one click.
+- **Randomize:** Random parts for a ship or your gear, one maker or any, with a lock for every part.
+- **Catalog Cards:** Large cards beside the list, with Sort By for both.
+- **Outpost Plans:** Site and floor plans of 227 outposts in Stanton and Pyro.
+- **Beams and Smoke in 3D:** Lightning with stray arcs, smoke from barrels and vents as in the game.
+
+### New in Kestrel
+- **Outpost Plans:** Plans of outposts under SITE, with your live position.
+
+### Improved
+- **Changing a Part:** Larger choice between one gun, its mount or all of them, and more room for the list.
+- **MPUV:** One ship with its cargo, passenger and tractor modules. Loadouts and hours of the old variants are kept.
+
+### Fixed
+- **Idris Nose:** Fixed the torpedo launcher counting no torpedoes. It comes with 20 S12.
+- **Ship Values:** Caterpillar, Ironclad and Constellation showed the speed and armor of the craft docked to them.
+- **Weapon Damage:** Added for Parallax, Prism, Fresnel, Lumin V, Deadrig, Tripledown, Vendetta, WAR Cannon, bombs and rocket pods. Corrected for the Killshot.
+- **Updates:** Fixed CSR asking GitHub every 30 seconds after a failed check.
+- **Armor Colors:** Fixed missing cloth layers on 125 armor models.
+- **Dark Armor in 3D:** Fixed dark parts losing their shape, such as on the Kiba helmets.
 
 ## [2.0.0-beta.46] — 2026-12-30
 

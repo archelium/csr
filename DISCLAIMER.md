@@ -39,6 +39,7 @@ here under the terms noted.
 ## Third-party data & assets
 - **RSI Ship Matrix** — ship names, specifications, and artwork (© Cloud Imperium).
 - **Star Citizen Wiki** (star-citizen.wiki / starcitizen.tools) — item and weapon names/images (CC BY-SA / CC BY-NC-SA where applicable).
+- **Cornerstone Universal Item Finder** (finder.cstone.space, made by Meepowski) — shops and prices, reported by players.
 - **Hanken Grotesk**: the typeface of the dashboard. Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk), SIL Open Font License 1.1. The licence text is in `HankenGrotesk-OFL.txt`, which is also packed into CSR.exe.
 
 ## Author

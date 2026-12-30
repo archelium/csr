@@ -47,7 +47,7 @@ class Sites(unittest.TestCase):
             if s.get("inn"):
                 continue
             self.assertIsNotNone(s["north"], self.cat.rows[i]["name"])
-            self.assertEqual(self.cat.rows[i]["body"], "Nyx I")
+            self.assertEqual(self.cat.rows[i]["body"] == "Nyx I", s["key"][1:] in sc_sites.load()["sites"], self.cat.rows[i]["name"])
             self.assertTrue(all(s["guns"][str(t[0])] for t in s["t"]))
 
     def test_the_frame_puts_a_known_door_on_its_floor(self):
@@ -76,7 +76,7 @@ class Sites(unittest.TestCase):
         names = set(lib["tiles"]) | {f"{b}-{i}" for b, v in lib["floors"].items() for i in range(len(v["f"]))}
         self.assertEqual({n.lower() for n in names}, pics)
         self.assertTrue(all(len(p) == 4 and p[2] > 0 and p[3] > 0 for p in list(lib["tiles"].values()) + [f["p"] for v in lib["floors"].values() for f in v["f"]]))
-        self.assertIn("picSrc(name.startsWith('in-')?'inside':'slice',name,1)", sc_csr_site.SITE_JS)
+        self.assertIn("picSrc(name.startsWith('in-')?'inside':name.startsWith('o-')?'outpost':'slice',name,1)", sc_csr_site.SITE_JS)
 
     def test_floor_plans_of_illyana(self):
         _, s = self.ask(self.ill)
@@ -109,7 +109,7 @@ class Sites(unittest.TestCase):
         got = {}
         for i in self.d["d"]:
             _, s = self.ask(i)
-            if not s.get("inn"):
+            if self.cat.rows[i]["body"] == "Nyx I":
                 got.setdefault(s["faction"], set()).add(s["hostile"])
         self.assertEqual({f for f, h in got.items() if h == {True}}, {"First Legion", "Outlaws", "Moraine", "Shattered Blade"})
         self.assertTrue(all(len(h) == 1 for h in got.values()))

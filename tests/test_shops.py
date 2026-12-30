@@ -41,6 +41,17 @@ class Build(unittest.TestCase):
         self.assertEqual(shop("acme_one"), [(["Cars", "Rest", "Pyro"], 900, 1)])
         self.assertEqual((sorted(d["items"]), d["patch"], d["date"], d["from"]), (["acme_one", "gun_a", "gun_b"], "9.9", "2030-01-20", "UEX"))
 
+    def test_cornerstone(self):
+        row = lambda i, p, n="x": {"ItemId": i, "name": n, "price": p}
+        rows = [{"location": "Stanton - ArcCorp - Area18 - Plaza - Centermass", "rows": [row("id-a", 100), row("id-other", 5), row("id-s", 900.0, "One (Buy)")]},
+                {"location": "Stanton - CRU-L5 - Galleria - Guns", "rows": [row("id-a", 90)]}, {"location": "Pyro > Nyx Jump Point - Nyx Gateway - Shops - SHOP", "rows": [row("id-a", 7)]},
+                {"location": "Pyro - Rest - Vantage Rentals", "rows": [row("id-s", 20)]}, {"location": "Pyro - Rest - Bar", "rows": None}]
+        d = B.cstone(rows, DAY, "9.9", SPECS, {"id-a": "gun_a", "id-s": "acme_one"})
+        shop = lambda c: [(d["shops"][n], p, old) for n, p, old in d["items"][c]]
+        self.assertEqual(shop("gun_a"), [(["Guns", "CRU-L5", "Stanton"], 90, None), (["Centermass", "Area18", "Stanton"], 100, None)])      # 7 is left from an old version
+        self.assertEqual((shop("acme_one"), d["from"]), ([(["Centermass", "Area18", "Stanton"], 900, None)], "Cornerstone"))               # not the rent
+        self.assertEqual(B.spot("Nyx - Nyx I - People's Station - Central Hub- shelf"), ["Shelf", "People's Station", "Nyx"])
+
     def test_a_contract_gives_and_does_not_ask(self):
         with tempfile.TemporaryDirectory() as t:
             os.makedirs(os.path.join(t, "contracts"))
@@ -68,7 +79,7 @@ class Shipped(unittest.TestCase):
         self.assertEqual(p["gives"]["argo_atls_ikti"], ["Wikelo"])
         for rows in p["items"].values():
             self.assertEqual([r[1] for r in rows], sorted(r[1] for r in rows))
-            self.assertTrue(all(0 <= r[0] < len(p["shops"]) and r[1] > 0 and r[2] >= 0 for r in rows))
+            self.assertTrue(all(0 <= r[0] < len(p["shops"]) and r[1] > 0 and (r[2] is None or r[2] >= 0) for r in rows))
 
     def answer(self, *files):
         read = S._read
@@ -103,6 +114,7 @@ class Card(unittest.TestCase):
         self.assertRegex(a, r"Guns.*Rest, Pyro.*<b>40</b> aUEC.*Jan 10.*Prices From UEX, Jan 20, 2030")
         self.assertIn("&lt;b&gt;", a)
         self.assertRegex(b, r"Loot.*Possible")
+        self.assertRegex(a, r"</div><small class=.wg-f.>Prices From [^<]*</small></section>$")          # below the list, not in what scrolls
         self.assertNotIn("Prices From", b)
         self.assertIn("Wikelo", c)
         self.assertRegex(d, r'data-bp="K".*Blueprint.*Gun Print')
@@ -122,6 +134,10 @@ class Card(unittest.TestCase):
         self.assertRegex(a, r"You Paid.*<b>77</b> aUEC.*Jan 5, 2030")
         self.assertNotIn("Not Known", a)
         self.assertRegex(b, r"<b>40</b>.*You Paid.*Guns.*<b>41</b>")
+
+    def test_a_price_without_a_day(self):
+        h = self.run_js("WG.d.items.n=[[0,40,null]]; return wgHtml('n',[],'');")
+        self.assertRegex(h, r"<b>40</b> aUEC<small class=.s-r.></small>.*Prices From UEX, Jan 20, 2030")
 
     def test_lowest_price_of_a_row(self):
         self.assertEqual(self.run_js("return [shopLow({c:'a',sk:[['a2','x']]}),shopLow({c:'b',sk:[]}),shopHas({c:'a'}),shopHas({c:'b'}),(WG.d=null,shopLow({c:'a'}))];"), [30, None, True, False, None])
