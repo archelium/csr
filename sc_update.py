@@ -574,6 +574,7 @@ class Updater:
         self.last_file = os.path.join(self.dir, "last.json")         # which versions the last update went over, for What's New
         self.releases, self.checked, self.check_error = None, 0.0, False
         self.asked, self.asking = None, threading.Lock()     # when GitHub was asked last, one question at a time
+        self.by_hand = False                 # checks are off, but the player looked: what was found can be installed
         self.started = False                 # this run has checked once
         self.failed, self.wait = 0.0, 0      # when a check last failed, and how long to leave GitHub alone after it
         self.p_failed, self.p_wait = 0.0, 0  # the same for the price file
@@ -619,6 +620,8 @@ class Updater:
         with self.lock:
             if not self._save(**req):
                 return False
+            if "mode" in req:
+                self.by_hand = False
             if req.get("mode") == "off":
                 self.cancel()
             if self.st["phase"] in ("queued", "ready", "failed") and (
@@ -651,6 +654,11 @@ class Updater:
             if force and self._asked_since(GAP_S):
                 return not self.check_error
             return self._ask()
+
+    def check_now(self):
+        """The button: also while checks are off, they stay off."""
+        self.by_hand = True
+        return self.check(force=True)
 
     def _asked_since(self, seconds):
         return self.asked is not None and 0 <= self.now() - self.asked < seconds
@@ -694,7 +702,7 @@ class Updater:
 
     def _freshen(self):
         """Update was pressed: is there a newer one by now? No answer in a second, or none at all, changes nothing."""
-        if (self.mode() == "off" or os.environ.get("CSR_NO_UPDATE_CHECK") or self.st["phase"] == "ready"
+        if (self.target() is None or os.environ.get("CSR_NO_UPDATE_CHECK") or self.st["phase"] == "ready"
                 or 0 <= self.now() - self.checked < FRESH_S or 0 <= self.now() - self.failed < self.wait
                 or self.thread and self.thread.is_alive() or not self.asking.acquire(timeout=FRESH_WAIT_S)):
             return
@@ -742,8 +750,8 @@ class Updater:
         return "new" if got == "new" else "same"
 
     def target(self):
-        """The release to offer, None when up to date or updates are off."""
-        return None if self.mode() == "off" else pick_target(self.releases, self.version, self.betas())
+        """The release to offer, None when up to date, or when updates are off and nobody looked by hand."""
+        return None if self.mode() == "off" and not self.by_hand else pick_target(self.releases, self.version, self.betas())
 
     def _changed_target(self):
         t = self.target()

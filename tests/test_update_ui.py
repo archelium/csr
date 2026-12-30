@@ -108,7 +108,9 @@ class StateTests(unittest.TestCase):
             self.assertNotIn("No Newer", a[1] + a[2])
         self.assertRegex(click({"target": T})[2], r"^No Newer Version Found, ")
         self.assertNotIn("No Newer", click({"target": T}, target=dict(T, version="2.0.0-beta.49"))[2])
-        self.assertIn("beta.48 Is Out", click({"off": True, "mode": "off"}, beta={"version": "2.0.0-beta.48"})[1])      # off: found, never offered
+        off = {"off": True, "mode": "off"}
+        self.assertEqual(click(off, target=T)[::3], ["Update Available", "Update"])         # off: CSR doesn't look by itself, the player may
+        self.assertRegex(click(off)[1], "No Newer Version Found")
 
     def test_check_again(self):
         """beside the last check while an update is known and nothing runs. The big button stays Update"""

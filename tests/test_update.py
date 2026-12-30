@@ -539,6 +539,26 @@ class UpdaterTests(Base):
         self.assertEqual(self.installs, ["2.0.0-beta.27"] * 2)
         self.assertFalse(self.u.state()["check_error"])
 
+    def test_checks_off_and_looked_by_hand(self):
+        self.u.set_settings({"mode": "off"})
+        self.assertIsNone(self.u.state()["target"])
+        self.assertFalse(self.u.start())
+        self.clock += U.GAP_S
+        self.u.check(force=True)                        # Update Now of the shop prices
+        self.assertIsNone(self.u.state()["target"])
+        self.assertTrue(self.u.check_now())
+        s = self.u.state()
+        self.assertEqual((s["mode"], s["off"], s["target"]["version"]), ("off", True, "2.0.0-beta.27"))
+        self.clock += 9 * U.QUIET_S
+        with mock.patch.object(U, "fetch_releases") as get:
+            self.u.tick()
+        self.assertEqual((get.call_count, self.installs), (0, []))      # still nothing by itself
+        self.assertTrue(self.u.start())
+        self.done()
+        self.assertEqual((self.installs, self.u.mode()), (["2.0.0-beta.27"], "off"))
+        self.u.set_settings({"mode": "off"})
+        self.assertIsNone(self.u.state()["target"])
+
     def test_a_failure_belongs_to_its_version(self):
         """27 did not start on this PC, then 28 came out: the page must not say that of 28"""
         self.u._phase("failed", target="2.0.0-beta.27", error="selftest")

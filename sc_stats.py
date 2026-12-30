@@ -12104,7 +12104,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                         ok = False
                 elif u:
                     ok = {"start": u.start, "cancel": u.cancel, "seen": lambda: (u.seen(), True)[1],
-                          "check": lambda: u.check(force=True)}[what]()
+                          "check": u.check_now}[what]()
                 self._send(200, json.dumps({"ok": bool(ok), "updates": updates_state()}))
             elif p == "/api/restart":
                 self._send(200, json.dumps({"ok": True, "port": port}))

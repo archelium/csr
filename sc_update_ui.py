@@ -41,10 +41,8 @@ const post=(p,b)=>fetch('/api/update/'+p,{method:'POST',headers:{'Content-Type':
 const base=v=>v.split('-')[0], beta=v=>v.includes('-'), short=v=>beta(v)?v.slice(base(v).length+1):v;
 const mb=n=>(n/1e6).toFixed(1);
 const day=d=>{ const a=(d||'').split('-'); return a.length===3?+a[2]+' '+MON[a[1]-1]+' '+a[0]:''; };
-function checked(){ if(chk) return chk; const c=up.checked?new Date(up.checked*1000):null, two=n=>String(n).padStart(2,'0'); if(none&&c) return found()||'No Newer Version Found, '+two(c.getHours())+':'+two(c.getMinutes()); return c?'Last Check '+(c.toDateString()===new Date().toDateString()?'Today':c.getDate()+' '+MON[c.getMonth()])+', '+two(c.getHours())+':'+two(c.getMinutes()):'Not Checked Yet'; }
+function checked(){ if(chk) return chk; const c=up.checked?new Date(up.checked*1000):null, two=n=>String(n).padStart(2,'0'); if(none&&c) return 'No Newer Version Found, '+two(c.getHours())+':'+two(c.getMinutes()); return c?'Last Check '+(c.toDateString()===new Date().toDateString()?'Today':c.getDate()+' '+MON[c.getMonth()])+', '+two(c.getHours())+':'+two(c.getMinutes()):'Not Checked Yet'; }
 
-// checks are off, one by hand found something: it is said, not offered
-function found(){ const n=up.off&&(up.betas&&up.beta||up.stable); return n?short(n.version)+' Is Out':''; }
 // what the last update did, as long as no other version than that one is there to install
 const result=()=>up.result&&!(up.target&&up.target.version!==up.result.to)?up.result:null;
 
