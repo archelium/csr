@@ -165,6 +165,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Fixed
 - **Weapons in 3D:** Scourge stays open while firing, charge and shot can be seen. Hellion and GP-33 show their grenades. Laser pointer follows the barrel of the GP-33. White night vision on the HG-3 Jaeger.
+- **ParaMed in 3D:** The vial comes out on a reload.
+- **Ships in 3D:** Clipper lowers its lift with Elevators. No loose part under the nose of the Ironclad.
 - **Fire Extinguisher:** Listed once in the Catalog.
 - **Reticles:** Binoculars, Myers, FocalWave, Jaeger and Basara show all parts in their place.
 - **Kestrel:** Shows data right after opening, about 2 seconds sooner.
