@@ -241,7 +241,8 @@ const loFree=s=>s.opts?s.empty:!s.shut&&['gun','rack','missile','utility','armor
 const loTimes=(n,c)=>`${n>1?n+'x ':''}${c?loTitle(c):n>1?'Empty Slots':'Empty Slot'}`;
 const loBtn=(ic,t,attr,cls='')=>`<button type="button" class="s-btn ${cls}" ${attr}>${icon(ic)}${t}</button>`;
 const loSeek=(id,hint,q,cls)=>`<div class="lo-f ${cls||''}">${icon('search')}${findBox(id,hint,q)}</div>`;
-// deletes at once, Undo saves it again
+const loGone=id=>{ const L=LO.cur&&LO.cur.id===id?LO.cur:LO.list.find(x=>x.id===id); if(L) sureAsk({t:'Delete Loadout?',n:L.name,go:'Delete'},()=>loDrop(id)); };
+// Undo saves it again
 function loDrop(id){ const L=LO.list.find(x=>x.id===id); clearTimeout(LO.t); LO.t=0; const gone=()=>{ LO.list=LO.list.filter(x=>x.id!==id); if(LO.view==='one') Object.assign(LO,{view:'',cur:null}); loDraw(); }; if(!L){ gone(); return; }
   loPost({do:'remove',id}).then(r=>{ if(!r.ok){ LO.err=r.error||'Not deleted.'; loDraw(); return; } LO.err=''; loSay(`${L.name} Deleted`,()=>{ loSay(''); loPost({do:'save',loadout:L}).then(q=>{ LO.err=q.ok?'':q.error||'Not saved.'; if(q.ok&&!LO.list.some(x=>x.id===id)) LO.list=[L,...LO.list]; loDraw(); }); }); gone(); }); }
 const loOpen=id=>{ const L=(LO.list||[]).find(x=>x.id===id)||(LO.extra&&LO.extra.id===id?LO.extra:null); if(L){ LO.cur=L; loShow(); } };
@@ -425,7 +426,8 @@ function hgRows(D,L,h){
 function hgPut(c){ const D=loD(), L=loKnown(LO.cur), h=hgHost(D,L); if(!h.s) return; const I=hgInto(h); if(I.every(s=>s.cur===c)) return; loStep(loPut(D,L,I,c)); const n=document.querySelector(`#hgT [data-hgc="${CSS.escape(c)}"]`); if(n) n.focus({preventScroll:true}); }
 
 // the same loadout on another edition of the ship. What doesn't fit there is said, Undo brings it back
-async function hgEdition(c){ const id=LO.cur.id, p=await loPaintOf(c); if(!LO.cur||LO.cur.id!==id||LO.view!=='one') return; const D=loD(), L=loKnown(LO.cur), N=loEdition(D,L,c,p.paints?p.paints.map(q=>q[0]):null), is=new Map(loSlots(D,N).flatMap(s=>s.ids.map(i=>[i,s.cur]))), n=Object.keys(L.items).filter(i=>is.get(i)!==L.items[i].c).length; loStep(N,n?`${plural(n,'Part')} Not on This Edition`:'',c); const e=$('#hgEd'); if(e) e.focus({preventScroll:true}); }
+async function hgEdition(c){ const id=LO.cur.id, p=await loPaintOf(c); if(!LO.cur||LO.cur.id!==id||LO.view!=='one') return; const D=loD(), L=loKnown(LO.cur), N=loEdition(D,L,c,p.paints?p.paints.map(q=>q[0]):null), is=new Map(loSlots(D,N).flatMap(s=>s.ids.map(i=>[i,s.cur]))), n=Object.keys(L.items).filter(i=>is.get(i)!==L.items[i].c).length, go=()=>{ loStep(N,n?`${plural(n,'Part')} Not on This Edition`:'',c); const e=$('#hgEd'); if(e) e.focus({preventScroll:true}); };
+  if(n) sureAsk({at:$('#hgEd'),t:'Change Edition?',n:LO.cur.name,b:`${plural(n,'Part')} not on this edition.`,go:'Change'},go,loDraw); else go(); }
 // takes a part out, or puts the stock one back. id: a slot of the part's box, without one the picked part. The focus stays with the part
 function loOut(id,off){ const D=LO.cur.kind==='ship'?loD():IT.d, L=loKnown(LO.cur); let S, all, key=id;
   if(id==='paint'){ const look={...(L.look||{})}; delete look.paint; loStep({...LO.cur,look},'Factory Paint'); return; }
@@ -467,9 +469,9 @@ addEventListener('resize',()=>{ if($('.hg-s')) requestAnimationFrame(()=>{ hgRow
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;
   if(b=t('lonew')){ e.preventDefault(); const c=b.dataset.lonew; (LO.list?Promise.resolve():loGet()).then(()=>loNew('ship',c)); }
   else if(b=t('loship')) loNew('ship',b.dataset.loship);
-  else if(b=t('lodel')) loDrop(b.dataset.lodel);
-  else if(b=t('looff')) loOut(b.dataset.looff,true);
-  else if(b=t('lostock')) loOut(b.dataset.lostock,false);
+  else if(b=t('lodel')) loGone(b.dataset.lodel);
+  else if(b=t('looff')){ const id=b.dataset.looff; sureTwice(b,'Remove?',()=>loOut(id,true)); }
+  else if(b=t('lostock')){ const id=b.dataset.lostock; sureTwice(b,id==='paint'?'Factory Paint?':'Back to Stock?',()=>loOut(id,false)); }
   else if(b=t('loc')){ const id=b.dataset.loc; if(LO.cmp&&LO.view!=='cmp'){ LO.cmp=LO.cmp.includes(id)?LO.cmp.filter(x=>x!==id):[...LO.cmp,id]; if(LO.cmp.length===2) LO.view='cmp'; loDraw(); } else loOpen(id); }
   else if(b=t('los')){ LO.slot=LO.slot===b.dataset.los?null:b.dataset.los; pkLoad(); loDraw(); const n=document.querySelector(`[data-los="${CSS.escape(LO.slot||b.dataset.los)}"]`); if(n) n.focus({preventScroll:true}); }
   else if(b=t('loput')){ const L=loKnown(LO.cur), S=loSlots(IT.d,L), s=S.find(q=>q.id===LO.slot), c=b.dataset.loput; if(s&&c!==s.cur) { loStep(loPut(IT.d,L,[s],c)); const n=document.querySelector(`#loK [data-loput="${CSS.escape(c)}"]`); if(n) n.focus({preventScroll:true}); } }
@@ -477,9 +479,9 @@ document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`
   else if(b=t('lo')){ e.preventDefault(); const a=b.dataset.lo;
     if(a==='list'){ Object.assign(LO,{view:'',cmp:null,say:null}); loNow().then(()=>loDraw()); } else if(a==='every'){ LO.every=!LO.every; LO.find=''; loDraw(); const n=$('[data-lo="every"]'); if(n) n.focus(); } else if(a==='gear') loNew('person'); else if(a==='worn'){ const I={}; for(const k in LO.worn) if(IT.d.by[LO.worn[k].c]) I[k]={c:LO.worn[k].c}; loNew('person','',I); loSave(); loDraw(); }
     else if(a==='cmp'||a==='nocmp'){ LO.cmp=a==='cmp'?[]:null; loDraw(); } else if(a==='undo') loUndo(); else if(a==='undone'){ const f=LO.say&&LO.say.undo; if(f) f(); }
-    else if(a==='stock'){ const look={...(LO.cur.look||{})}; delete look.paint; const {log,...bare}=LO.cur; loStep({...bare,items:{},look},LO.cur.kind==='ship'?'All Parts Back to Stock':'Everything Removed'); }
+    else if(a==='stock'){ const ship=LO.cur.kind==='ship'; sureAsk({t:ship?'All Parts Back to Stock?':'Remove Everything?',n:LO.cur.name,go:ship?'All to Stock':'Remove All'},()=>{ const look={...(LO.cur.look||{})}; delete look.paint; const {log,...bare}=LO.cur; loStep({...bare,items:{},look},ship?'All Parts Back to Stock':'Everything Removed'); }); }
     else if(a==='copy'){ loNow().then(()=>{ LO.cur={...LO.cur,id:hgId(),name:loName(LO.cur.name.replace(/ \d+$/,''))}; LO.hist=[]; loSay(''); loSave(); loDraw(); }); }
-    else if(a==='gone') loDrop(LO.cur.id); }
+    else if(a==='gone') loGone(LO.cur.id); }
 });
 addEventListener('pagehide',()=>{ if(LO.t){ clearTimeout(LO.t); LO.t=0; navigator.sendBeacon('/api/loadouts',new Blob([JSON.stringify({do:'save',loadout:LO.cur})],{type:'application/json'})); } });
 """

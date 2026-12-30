@@ -66,9 +66,9 @@ async function slFillIn(i){ const L=loKnown(LO.cur), g=slOf(L.of).ships[i], k=g&
   const own=g.ship&&g.ship.name!==IT.d.by[L.of].n&&LO.cur.name.replace(/ \d+$/,'')===IT.d.by[L.of].n?loName(g.ship.name):LO.cur.name; if(g.ship) N.ship=g.ship.id; loStep({...N,name:own},'Filled In From Your Game Log'); }
 const slTag=L=>{ const s=L.ship&&slOne(L.ship); return s&&s.loaner?'Loaner':''; };
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-sl]'); if(!b) return; const a=b.dataset.sl, row=b.closest('.sl-s'), s=row&&slOne(row.dataset.slid);
-  if(a==='open') slShow(); else if(a==='fill') slFillIn(+b.dataset.sli); else if(a==='hide'){ const L={...LO.cur}; delete L.log; loStep(L); }
+  if(a==='open') slShow(); else if(a==='fill'){ const i=+b.dataset.sli, go=()=>slFillIn(i); if(Object.keys(LO.cur.items).length||loPainted(loKnown(LO.cur))) sureAsk({t:'Replace Parts?',n:LO.cur.name,go:'Fill In'},go); else go(); } else if(a==='hide'){ const L={...LO.cur}; delete L.log; loStep(L); }
   else if(a==='loan') slSave({...(s||slNew()),loaner:!(s&&s.loaner)});
-  else if(a==='less'&&s) loPost({do:'unship',id:s.id}).then(r=>{ if(r.ok) LO.ships=r.ships; else LO.err=r.error||'Not saved.'; slShow(); });
+  else if(a==='less'&&s) sureAsk({t:'Remove Ship?',n:s.name,lost:1,go:'Remove'},()=>loPost({do:'unship',id:s.id}).then(r=>{ if(r.ok) LO.ships=r.ships; else LO.err=r.error||'Not saved.'; slShow(); }));
   else if(a==='more'){ const g=slOf(loKnown(LO.cur).of), n=slNew(), first=g.ships.length===1&&!g.ships[0].ship?slNew():null; if(first) n.id=hgId()+'b'; n.name=`${n.name} ${g.ships.length+1}`; slSave(...(first?[first,n]:[n])); }
 });
 """

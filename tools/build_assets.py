@@ -114,8 +114,10 @@ def renew(out, kind, pics, over):
                 blobs.append([pack, len(body), len(b), sha])
                 body += b
             here[key.lower()] = where[sha]
-        if set(here) != set(man["items"][f"{kind}-{size}"]):
-            raise SystemExit(f"{pack}: other keys than before")
+        old = set(man["items"][f"{kind}-{size}"])
+        if old - set(here):
+            raise SystemExit(f"{pack}: without {sorted(old - set(here))[:5]}")
+        print(f"{pack}: new {sorted(set(here) - old)}")
         items[f"{kind}-{size}"] = here
         f = f"{pack}-{hashlib.sha256(body).hexdigest()[:10]}.bin"
         man["packs"][pack] = {"file": f, "size": len(body)}
