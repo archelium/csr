@@ -248,6 +248,11 @@ class Kestrel(unittest.TestCase):
         self.assertEqual(self.js("sndSync(P({off:['w_power']}));LOUD=true;WA.S.on='power';K2.lv={hull:2};tick();return plays()"), ["c_hull"])
         self.assertEqual(self.js("sndSync(P({}));K2.lw='pull';K2.lv={hull:2};tick();return plays()"), ["pull"])
 
+    def test_sink_rate_only_when_it_is_to_be_said(self):
+        run = "K2.lw='sink';for(let k=0;k<9;k++)tick();const a=plays();K2.lwSay=true;for(let k=0;k<9;k++)tick();return [a,plays()]"
+        self.assertEqual(self.js("sndSync(P({off:['share']}));" + run), [[], ["sink"]])
+        self.assertEqual(self.js("sndSync(P({off:['share','sink']}));" + run), [[], []])
+
     def test_the_speaker_shows_why(self):
         """waves: it plays, none: waits for the first tap, crossed: muted"""
         fn = re.search(r"const sndIc=.*;", sc_slate_snd.SND_JS).group(0)
