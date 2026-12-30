@@ -71,6 +71,21 @@ def render(size, supersample=8):
     return img.resize((size, size), Image.LANCZOS)
 
 
+def render_test(size):
+    """A test copy's icon: the mark with a white T on magenta, the color of sc_test_mark.COLOR."""
+    img = render(size)
+    d, n = ImageDraw.Draw(img), size
+    a = n - round(n * .58)
+    d.rectangle([a, a, n - 1, n - 1], fill="#d4009a")
+    w = n - a                               # whole pixels, or the T is a blur at 16
+    bar, m = max(2, round(w * .2)), max(1, round(w * .16))
+    d.rectangle([a + m, a + m, n - 1 - m, a + m + bar - 1], fill="white")
+    stem = bar + (w - bar) % 2
+    x = a + (w - stem) // 2
+    d.rectangle([x, a + m, x + stem - 1, n - 1 - m], fill="white")
+    return img
+
+
 def main():
     # Always write to the repo root, not the working directory — this script lives in
     # tools/ but csr.spec expects csr.ico beside the source.
@@ -82,6 +97,8 @@ def main():
     # write every distinct-size render into the ICO (base + appended)
     imgs[0].save(ico, format="ICO", append_images=imgs[1:],
                  sizes=[(s, s) for s in sizes])
+    test = [render_test(s) for s in sizes]
+    test[0].save(os.path.join(root, "csr_test.ico"), format="ICO", append_images=test[1:], sizes=[(s, s) for s in sizes])
     render(256).save(png, format="PNG")
     print("wrote %s + %s (sizes: %s)" % (ico, png, sizes))
 
