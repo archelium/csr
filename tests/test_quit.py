@@ -1,5 +1,6 @@
 """Quitting CSR asks first, in the menu and from the tray icon."""
 import os
+import re
 import unittest
 from unittest import mock
 
@@ -11,8 +12,8 @@ class Page(unittest.TestCase):
         with open(sc_stats.__file__, encoding="utf-8") as fh:
             src = fh.read()
         self.assertIn("sb.onclick=quitAsk", src)
-        self.assertEqual(src.count("csrShutdown()"), 2)       # the function and the dialog's button
-        self.assertIn("$('#quitGo').onclick=()=>{ quitShut(); csrShutdown(); }", src)
+        self.assertEqual(len(re.findall(r"\bcsrShutdown\b", src)), 2)       # the function and the answer
+        self.assertRegex(src, r"function quitAsk\(\)\{[^\n]*sureAsk\(\{at:\$\('#scopeBtn'\),t:'Quit CSR\?'[^\n]*\},csrShutdown\); \}")
 
 
 @unittest.skipUnless(os.name == "nt", "Windows only")
