@@ -9158,7 +9158,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
 #olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
-.onlinebar{flex-wrap:wrap}.onlinebar>div:first-child{flex:1 1 0;min-width:0}.onlinebar .mbtn{min-width:8.6rem}#olPrices{flex:1 0 100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--l1)}#olPrices[hidden]{display:none}#olPrices i{flex:none;width:20px;height:20px;color:var(--amber)}#olPrices i svg{width:100%;height:100%}#olPrices p{flex:1;min-width:0;margin:0;line-height:1.35}#olPrices b{display:block;color:var(--tx);font-size:13.5px;font-weight:var(--w-strong)}#olPrices small{color:var(--lb);font-size:12px}
+.onlinebar{flex-wrap:wrap}.onlinebar>div:first-child{flex:1 1 0;min-width:0}.onlinebar .mbtn{min-width:8.9rem}#olPrices{flex:1 0 100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--l1)}#olPrices[hidden]{display:none}#olPrices i{flex:none;width:20px;height:20px;color:var(--amber)}#olPrices i svg{width:100%;height:100%}#olPrices p{flex:1;min-width:0;margin:0;line-height:1.35}#olPrices b{display:block;color:var(--tx);font-size:13.5px;font-weight:var(--w-strong)}#olPrices small{color:var(--lb);font-size:12px}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
