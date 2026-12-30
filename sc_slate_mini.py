@@ -351,6 +351,6 @@ function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView
  addEventListener('click',e=>{if(performance.now()-end<400){end=-1e9;eat(e)}},true)}
 /* a tap on the small one makes it large, both ways */
 mmE.addEventListener('click',e=>{if(MB.kind==='card'){if(!e.target.closest('button'))go('nav');return}if(!mbBig()&&!e.target.closest('button'))mbTap(true)});
-{let d=null;const sc=Q('#sc');sc.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY]},true);sc.addEventListener('pointerup',e=>{const q=d;d=null;if(!q||!mbBig()||Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)return;e.stopPropagation();mbTap(false)},true)}
+{let d=null;const sc=Q('#sc');sc.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY]},true);sc.addEventListener('pointerup',e=>{const q=d;d=null;if(!q||!mbBig()||e.target.closest('#num [data-a]')||Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)return;e.stopPropagation();mbTap(false)},true)}
 document.addEventListener('click',e=>{if(!e.target.closest('#bezel .osb[data-p="nav"]'))return;/* a phone: the map goes back to its page before that opens */if(MB.kind==='card'){mbDock(null);mbShow();return}if(!MB.on)return;e.stopImmediatePropagation();e.preventDefault();if(!document.querySelector('#page-ship.on'))document.querySelector('#bezel .osb[data-p="ship"]').click();/* NAV is the map, a tap on the small ship brings the ship */if(!mbBig())mbTap(true)},true);
 """

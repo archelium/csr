@@ -182,12 +182,12 @@ function pgClose(){K2.pg=null;pgDraw()}
 /* one writer: the page's html only changes when its text does */
 function pgDraw(){let el=$('#k2pg');const k=K2.pg;
  if(!el){document.body.insertAdjacentHTML('beforeend','<div id="k2pg" class="k2"></div>');el=$('#k2pg');
-  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(b.dataset.x)return pgClose();if(b.dataset.fr)return PGC.s&&press('fr');if(b.dataset.k)pgTap(b.dataset.k,+b.dataset.i)})}
+  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;e.stopPropagation();if(b.dataset.x)return pgClose();if(b.dataset.sys){pgClose();return tabTo('sys')}if(b.dataset.fr)return PGC.s&&press('fr');if(b.dataset.k)pgTap(b.dataset.k,+b.dataset.i)})}
  el.classList.toggle('on',!!k);if(!k){K2.pgh='';return}
  /* tablet: over MAIN's scene. Phone: the whole page between the top bar and the tabs */
  if(phone){const A=$('#threat').getBoundingClientRect(),D=$('#bezel').getBoundingClientRect();overBox(el,8,A.bottom+6,innerWidth-16,D.top-A.bottom-12)}else if(window.KMAIN){const b=KMAIN.box();overBox(el,b.left,b.top,b.width,b.height)}
  el.classList.toggle('w',k==='w');el.classList.toggle('p',k==='p');el.classList.toggle('m',!!phone);
- const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':phone?'POWER':'POWER MANAGEMENT'} · ${esc((SH().short||'').toUpperCase())}</span><button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
+ const h=`<div class="ph"><span class="pt">${k==='w'?'WEAPONS':phone?'POWER':'POWER MANAGEMENT'} · ${esc((SH().short||'').toUpperCase())}</span>${k==='p'?'<button class="px" data-sys="1">SYSTEMS ›</button>':''}<button class="px" data-x="1">✕ CLOSE</button></div><div class="pb">${k==='w'?pgWeapons():pgPower()}</div>`;
  if(K2.pgh!==h){K2.pgh=h;el.innerHTML=h}}
 /* K2.dk: a finger is on the keys, K2.dkAt: when it was last (MAIN sets both). FLIGHT READY takes the QUANTUM key while the ship is cold.
    A hold on GUNS for 0.4 s opens the WEAPONS page */
