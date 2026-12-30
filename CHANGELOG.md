@@ -149,11 +149,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [2.0.0-beta.46] — 2026-12-30
 
 ### New in CSR
-- **FPS Weapons in 3D:** Fire modes, shots, recoil, overheating and reload with the game's animations. Flashlight and laser.
+- **FPS Weapons in 3D:** Ready and stowed, fire modes, muzzle flash, recoil, overheating and reload as in the game. Flashlight and laser.
 - **Figure in 3D:** Male and female with face and hair, in a relaxed stance. Without gear in underwear.
 - **Modules in 3D:** Hornet, Retaliator and Galaxy modules on the ship in Loadouts.
 - **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P.
-- **ATLS:** ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad in the Catalog.
+- **ATLS:** ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad in the Catalog, in 3D with their paints.
 - **Filters:** Size, type, role, maker and more above the lists in Catalog and Loadouts.
 - **Where to Get It:** Blueprint, contract rewards, possible loot and your last purchase on the page of every item and ship.
 - **Places:** People by difficulty, floors, landing room, cover, biome, gravity and air on the page of a site.
@@ -164,11 +164,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Day and Night:** Large line on every map, also over a planet, in space and for the next stop.
 
 ### Improved
-- **Confirmation:** Question before anything is deleted, cleared or replaced. Parts in a slot take a second click.
 - **Map Keys:** Larger keys for SITE, SURFACE and SPACE, also on the small map.
 - **Kestrel in a PC Window:** Larger text and scrolling in small windows.
 - **Position From /showlocation:** Kept on Kestrel's maps with its age until the next one.
 - **Squad:** Reduced the time to reconnect after a lost connection.
+- **Confirmation:** Before everything that deletes, removes or resets something.
 - **Armor:** Maker in the Catalog and Loadouts. In 3D a single piece on the figure, with its full set, or alone.
 
 ### Fixed
