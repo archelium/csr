@@ -147,6 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Search Everything:** One search for ships, items, blueprints, places, contracts, pages and settings. Ctrl+K on every page.
 - **Sounds:** Every sound on or off, by group or one by one. Volume, tablet or PC, and a button to hear each one.
 
 ### New in Kestrel
