@@ -59,6 +59,7 @@ import sc_csr_filters
 import sc_csr_sure
 import sc_csr_cards
 import sc_csr_random
+import sc_hold
 import sc_csr_items
 import sc_csr_loadouts
 import sc_csr_loadfind
@@ -2101,7 +2102,9 @@ def tlm_api_get(path, live, status, on_seen):
     if parts.path.endswith("/ship"):
         cls = urllib.parse.parse_qs(parts.query).get("c", [None])[0]
         ship = sc_slate_ships.ship_payload(cls)
-        return None if ship is None else json.dumps(ship)
+        # the mass decides how hard it brakes a sink. None: the page takes a slow ship
+        return None if ship is None else json.dumps({**ship, "kg": (sc_csr_items.SPECS.ship(cls) or sc_csr_items.SPECS.ship(ship.get("class")) or {}).get("kg"),
+                                                       "scu": (sc_hold.hold_of(cls) or {}).get("scu")})
     if parts.path.endswith("/live"):
         on_seen()
         data = live_payload(live, *_revs(parts.query))
