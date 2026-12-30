@@ -10138,7 +10138,7 @@ $('#hintNo').onclick=answerHint;
 function updateScopePill(){
   const ac=$('#spAcct'); if(!ac) return;
   const many=(C().accounts||[]).length>1;
-  $('#spChan').textContent = CHAN_LABEL[currentChannel]||currentChannel;
+  $('#spChan').textContent = (DATA.channels||[]).length>1||currentChannel!=='LIVE' ? CHAN_LABEL[currentChannel]||currentChannel : '';     // one channel: the name gets the room
   ac.textContent = currentAccount||'Citizen';
   // the first-run question about the main account is still open
   $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen() && !(FIRST_RUN&&FIRST_RUN.first));

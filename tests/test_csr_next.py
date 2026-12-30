@@ -34,7 +34,7 @@ class Steps(unittest.TestCase):
         code = data + STUB.replace("version:'5.0'}};", "version:'5.0',recipes:%s}};" % json.dumps(RECIPES)).replace("title:'Blueprints'}};", "title:'Blueprints'},next:{fn:()=>secNext(),title:'Next'},plan:{fn:()=>{},title:'Plan'}};") + """
 const setInterval=()=>0,sessionStorage={getItem:k=>EL['ss'+k]||null,setItem:(k,v)=>{EL['ss'+k]=v}},mineShort=()=>'Clio, 3 More',mineHead=()=>'',mineAmt=t=>amtText(t.v,t.piece),mineBtn=r=>'<button type="button" class="s-btn s-minego" data-mine="'+r[0]+'">Where to Mine</button>';
 const mineRecipe=r=>{ const c=recipeOf(r); return c?c[1].map(([m,v])=>({n:RCP().m[m][0],piece:0,v})):[]; }; const PLV={look:null}; let planned=null; const planFor=i=>{planned=i;};
-""" + steel[steel.index("const SIL="):] + "\nfunction navCount(){ EL.nav=bpPins().length; }\n" + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + plan + """
+""" + steel[steel.index("const SIL="):] + "\n" + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + plan + """
 MISN=%s; const text=h=>h.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(), steps=k=>nxPlan(bpRow(k)).map(s=>[s.h,s.ok,!!s.now,text(s.t),text(s.m||''),text(s.b||'')]);
 const click=d=>{ const t={dataset:d,closest:q=>{ const k=q.split(',').map(x=>/\\[data-([a-z]+)(?:="([^"]*)")?\\]/.exec(x)).find(m=>m&&m[1] in d&&(m[2]==null||m[2]===d[m[1]])); return k?t:null; }}; (EV.click||[]).forEach(f=>f({target:t,preventDefault(){}})); };
 console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "})()));process.exit(0);"
@@ -85,8 +85,8 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
         self.assertIsNone(self.js("return nxLead()"))
 
     def test_crafted_and_undo(self):
-        got = self.js("section='next'; const o=[]; click({craft:'H'}); o.push(bpPins().slice(),EL.nav,steps('H').every(s=>s[1]),steps('H').pop()[5],nxShown()[0]); click({uncraft:''}); o.push(bpPins().slice(),steps('H').pop()[3]); return o", pins=["C", "H", "K1"])
-        self.assertEqual(got, [["C", "K1"], 2, True, "Undo Next Blueprint", "H", ["C", "H", "K1"], "Item Fabricator"])
+        got = self.js("section='next'; const o=[]; click({craft:'H'}); o.push(bpPins().slice(),steps('H').every(s=>s[1]),steps('H').pop()[5],nxShown()[0]); click({uncraft:''}); o.push(bpPins().slice(),steps('H').pop()[3]); return o", pins=["C", "H", "K1"])
+        self.assertEqual(got, [["C", "K1"], True, "Undo Next Blueprint", "H", ["C", "H", "K1"], "Item Fabricator"])
         self.assertEqual(self.js("section='next'; click({craft:'H'}); return steps('H').pop()[5]", pins=["H"]), "Undo Add Blueprint")
 
     def test_undo_keeps_what_was_tracked_since(self):
@@ -94,7 +94,7 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
 
     def test_nothing_tracked_still_helps(self):
         html = self.js("secNext(); return EL['#content'].innerHTML")
-        for s in ('id="nxQ"', "Open to You Now", 'data-track="C"', 'data-bpgrp="comp"', "Accepted Missions", "Closest to the Next Standing"):
+        for s in ('id="nxQ"', ">Available<", 'data-track="C"', 'data-bpgrp="comp"', "Accepted Missions", "Closest to the Next Standing"):
             self.assertIn(s, html)
         self.assertEqual(self.js("nxFind('cooler'); return [section,BP.q,BP.key]"), ["blueprints", "cooler", None])
 

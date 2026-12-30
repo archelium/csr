@@ -11,7 +11,7 @@ BP_CSS = r"""
 .s-picked .s-slot,.s-picked.s-cell .s-slot{outline:2px solid var(--accent-hi);outline-offset:-1px}
 /* the strip on top */
 .s-rail{display:grid;grid-template-columns:10.5rem minmax(0,1fr);gap:.9rem;padding:.55rem .8rem .5rem .6rem;flex:none}.s-railt{display:flex;flex-direction:column;gap:.3rem}
-.s-railt button{all:unset;box-sizing:border-box;flex:1;padding:0 .8rem;border-radius:.3rem;display:flex;justify-content:space-between;align-items:center;color:var(--lb);cursor:pointer}.s-railt button:hover{color:var(--tx)}.s-railt button:focus-visible{outline:2px solid var(--tx)}
+.s-railt>:is(button,span){all:unset;box-sizing:border-box;flex:1;padding:0 .8rem;border-radius:.3rem;display:flex;justify-content:space-between;align-items:center;color:var(--lb)}.s-railt button{cursor:pointer}.s-railt>span{color:var(--tx)}.s-railt button:hover{color:var(--tx)}.s-railt button:focus-visible{outline:2px solid var(--tx)}
 .s-railt [aria-pressed="true"]{background:var(--raise);box-shadow:inset 0 1px 0 var(--hi),inset .26rem 0 0 var(--accent),0 0 0 1px var(--cut);color:var(--tx)}
 .s-railr{display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 4.2rem)/7);gap:.7rem;overflow:auto hidden;padding:2px;margin:-2px;scrollbar-width:thin;min-height:6.35rem}.s-railr .s-tile .s-slot{height:3.9rem}.s-railr .s-tile .s-nm{display:block;height:auto;white-space:nowrap;text-overflow:ellipsis;font-size:.82rem}
 .s-railr .s-empty{grid-column:1/8}
@@ -51,7 +51,7 @@ BP_CSS = r"""
 BP_JS = r"""
 // ==== blueprints ====
 // key: the blueprint you opened, null the collection. The filters stay while you look at one
-const BP={key:null,grp:null,mode:'all',type:'',size:'',q:'',had:null,strip:'',tab:'',top:0,page:0,way:null};
+const BP={key:null,grp:null,mode:'all',type:'',size:'',q:'',had:null,tab:'',top:0,page:0,way:null};
 // how wide the ruler's box is, in 1/16 rem: half the page beside the menu, all of it in a narrow window
 const bpRulW=()=>{ const w=innerWidth/parseFloat(getComputedStyle(document.documentElement).fontSize); return Math.max(400,Math.round(16*(innerWidth<=900?w-5.6:(w-17.7)/2.12))); };
 const bpWords=()=>BP.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -62,7 +62,7 @@ function bpAt(r){ const p=planOf().path[r[0]]; return bpHas(r)||r[5]?'own':!p?'n
 const bpIds=r=>(r[7]||[]).filter(x=>typeof x[0]==='number'&&x[1]>0).map(x=>x[0]);
 function bpStatus(r,long){
   const k=bpAt(r), p=planOf().path[r[0]], d=bpDay(r);
-  return k==='own'?['s-ok',r[5]&&!bpHas(r)?(long?'Yours From the Start':'From the Start'):'Owned'+(!long?'':d?', '+dayShort(d):bpProven(r)?'':', Marked')]:k==='open'?['s-ok','Open Now']:k==='rep'?['',`${fmt(p[1])} Rep to Go`]:['',k==='off'?OFF_NOW:'No Known Source'];
+  return k==='own'?['s-ok',r[5]&&!bpHas(r)?(long?'Yours From the Start':'From the Start'):'Owned'+(!long?'':d?', '+dayShort(d):bpProven(r)?'':', Marked')]:k==='open'?['s-ok','Available']:k==='rep'?['',`${fmt(p[1])} Rep to Go`]:['',k==='off'?OFF_NOW:'No Known Source'];
 }
 // on the board every tile has its bookmark. The line under a tracked one leads to What's Next
 function bpMarkTile(r){
@@ -127,21 +127,21 @@ function bpBoard(){
   else if(BP.grp){ const [U,rest]=bpUnits(BP.grp); out=cards(bpUnitSort(U.filter(u=>u[1].some(has)),was),BP.grp)+rest.map(([t,l])=>{ const k=l.filter(has); return k.length?h(t,`${fmt(l.filter(r=>bpAt(r)==='own').length)} of ${fmt(l.length)}`)+tiles(k):''; }).join(''); }
   else out=BP_GROUPS.map(([g,t])=>{      // all groups: the best of each
     const [U,rest]=bpUnits(g), C=bpUnitSort(U.filter(u=>u[1].some(has)),was).slice(0,g==='armour'?4:3), run=r=>(planOf().path[r[0]]||[])[6]||1e9;
-    const l=C.length?[]:rest.flatMap(x=>x[1]).filter(has).map((r,i)=>[r,!was(r)&&bpOpen(r)?0:was(r)?2:1,i]).sort((a,b)=>a[1]-b[1]||(a[1]?0:run(a[0])-run(b[0]))||a[2]-b[2]).slice(0,9), sub=C.length?'Closest to Complete':l.length&&!l[0][1]?'Open Now':'';
+    const l=C.length?[]:rest.flatMap(x=>x[1]).filter(has).map((r,i)=>[r,!was(r)&&bpOpen(r)?0:was(r)?2:1,i]).sort((a,b)=>a[1]-b[1]||(a[1]?0:run(a[0])-run(b[0]))||a[2]-b[2]).slice(0,9), sub=C.length?'Closest to Complete':l.length&&!l[0][1]?'Available':'';
     return C.length||l.length?`<h3>${esc(t)}<span>${sub}</span><button type="button" data-grp="${g}">Show All</button></h3>`+(cards(C,g)||tiles(l.map(x=>x[0]),'s-w9')):''; }).join('');
   if(!out){ const more=BP.grp&&words.length&&found.length&&!L.length; out=`<div class="s-empty" style="height:100%;box-sizing:border-box;flex-direction:column;gap:.9rem">${more?`Nothing in ${esc(BP_GROUPS.find(g=>g[0]===BP.grp)[1])}<button type="button" class="s-btn" data-grp="">All Groups, ${fmt(found.length)} Found</button>`:'Nothing Matches'}</div>`; }
-  const seg=[['all','All'],['owned','Owned'],['missing','Missing'],['open','Open Now']].map(([k,t])=>`<button type="button" data-mode="${k}" class="${BP.mode===k?'on':''}" aria-pressed="${BP.mode===k}">${t} ${fmt(n[k])}</button>`).join('');
+  const seg=[['all','All'],['owned','Owned'],['missing','Missing'],['open','Available']].map(([k,t])=>`<button type="button" data-mode="${k}" class="${BP.mode===k?'on':''}" aria-pressed="${BP.mode===k}">${t} ${fmt(n[k])}</button>`).join('');
   const sel=(k,l,a,f)=>BP.grp&&(l.length>1||BP[k])?`<div class="s-seg s"><select data-bpsel="${k}" aria-label="${a}"><option value="">${a}</option>${l.map(x=>`<option value="${attrEsc(String(x))}" ${String(x)===String(BP[k])?'selected':''}>${esc(f?f(x):x)}</option>`).join('')}</select></div>`:'';
-  return `<div class="s-hd"><h2>${words.length?'Found':esc((BP_GROUPS.find(g=>g[0]===BP.grp)||[0,'Collection'])[1])}</h2><div>${sel('type',types,'All Types')}${sel('size',sizes,'All Sizes',z=>'Size '+z)}<div class="s-seg s">${seg}</div>${PREFS?`<button type="button" class="s-btn s ${w?'p':''}" data-marking aria-pressed="${w}" style="width:8.2rem">${w?'Marking Owned':'Mark Owned'}</button>`:''}<button type="button" class="s-btn s" data-bpreset ${bpFiltered()?'':'disabled'}>Reset</button></div></div><div class="s-bd"><div class="s-wall" data-keep="wall">${out}</div></div>`;
+  return `<div class="s-hd"><h2>${words.length?'Found':esc((BP_GROUPS.find(g=>g[0]===BP.grp)||[0,'Collection'])[1])}</h2><div>${sel('type',types,'All Types')}${sel('size',sizes,'All Sizes',z=>'Size '+z)}<div class="s-seg s">${seg}</div>${PREFS?`<button type="button" class="s-btn s ${w?'p':''}" data-marking aria-pressed="${w}" style="width:8.2rem">${w?'Marking Owned':'Mark Owned'}</button>`:''}${bpFiltered()?'<button type="button" class="s-btn s" data-bpreset>Clear Filters</button>':''}</div></div><div class="s-bd"><div class="s-wall" data-keep="wall">${out}</div></div>`;
 }
 function bpTabs(){
   const F=bpFound(), one=(g,t,L,pic)=>{ const n=L.filter(bpHas).length; return `<button type="button" class="${pic?'':'s-gall'}" data-grp="${g}" aria-pressed="${(BP.grp||'')===g}">${pic}<span style="min-width:0"><b>${esc(t)}</b><span class="q">${scaleBar(n,L.length)}<span class="s-n"><b>${fmt(n)}</b> <span class="s-m">of ${fmt(L.length)}</span></span></span></span></button>`; };
   return one('','All Blueprints',F,'')+BP_GROUPS.map(g=>{ const A=bpAll().filter(r=>bpGroup(r[3])===g), typ=r=>g[0]==='armour'?/Core/.test(r[4]):g[0]!=='gear'||r[3]==='Magazines & batteries', r=A.find(r=>bpHas(r)&&typ(r))||A.find(typ)||A[0]; return r?one(g[0],g[1],F.filter(r=>bpGroup(r[3])===g),bpPicOf(r)):''; }).join('');
 }
-// your tracked ones, or some of what is open now
+// your tracked ones. What is available is a filter of the collection
 function bpRail(){
-  const T=bpTodo().map(x=>x[0]).concat(bpPins().map(bpRow).filter(r=>r&&bpHas(r))), on=BP.strip||(T.length?'track':'open'), n=bpAll().filter(r=>bpAt(r)==='open').length, L=on==='track'?T:bpOpenNow(21).map(x=>x[0]);
-  return `<div class="s-plate s-rail"><div class="s-railt">${[['track','Tracked',T.length],['open','Open Now',n]].map(([k,t,c])=>`<button type="button" data-strip="${k}" aria-pressed="${on===k}"><span>${t}</span><b class="s-n">${fmt(c)}</b></button>`).join('')}</div><div class="s-railr" data-keep="rail">${L.map(r=>bpTile(r,0,1)).join('')||`<div class="s-empty">${on==='track'?'Nothing Tracked Yet':'Nothing Open Now'}</div>`}</div></div>`;
+  const T=bpTodo().map(x=>x[0]).concat(bpPins().map(bpRow).filter(r=>r&&bpHas(r))); if(!T.length) return '';
+  return `<div class="s-plate s-rail"><div class="s-railt"><span><span>Tracked</span><b class="s-n">${fmt(T.length)}</b></span></div><div class="s-railr" data-keep="rail">${T.map(r=>bpTile(r,0,1)).join('')}</div></div>`;
 }
 
 // ---- one blueprint
@@ -178,7 +178,7 @@ function bpDetail(){
   const what=[esc(capWords(armour?(r[4]||r[3]).split(' \u00b7 ').reverse().join(', '):bpType(r)||r[3])),bpSize(r)!=null&&`Size ${bpSize(r)}`,maker&&esc(maker)].filter(Boolean).join(', ');
   const steps=fam?(fam[2]?`<div class="s-ladd">${fam[1].map(x=>`<button type="button" class="${bpAt(x)==='own'?'s-ok':bpGone(x)?'s-none':''}" data-pick="${attrEsc(x[0])}" ${x===r?'aria-current="true"':''} title="${attrEsc(x[1])}">${esc(fam[2](x))}</button>`).join('')}</div>`:`<span class="s-m">${esc(fam[0])}, <b style="color:var(--tx)">${fmt(fam[1].filter(x=>bpAt(x)==='own').length)}</b> of ${fmt(fam[1].length)} Owned</span>`):'<span></span>';
   const stage=`<div class="s-bstage"><div class="hd"><div><div class="nm ${r[1].length>26?'long':''}">${esc(r[1])}</div><span class="s-m">${what}</span></div><div class="bt">${SECTIONS.items&&r[2]&&!((DATA.bp_catalog||{}).nospec||[]).includes(r[0])?`<button type="button" class="s-btn s" data-item="${attrEsc(r[2])}">Specs</button>`:''}${trackBtn(r[0])}${PREFS&&!r[5]&&!bpProven(r)?`<button type="button" class="s-btn s" data-have="${attrEsc(r[0])}" aria-pressed="${own}">${own?'<span class="s-ok">Marked</span>':'I Have It'}</button>`:''}<span class="s-nslot">${bpGone(r)?`<b class="s-m">${bpAt(r)==='off'?OFF_NOW:'No Known Contract'}</b>`:bpPins().includes(r[0])?`<button type="button" class="s-btn p" data-next="${attrEsc(r[0])}">What\u2019s Next&ensp;\u203a</button>`:''}</span></div></div><div class="s-b3">${picHtml('item',r[2],{sil:bpSil(r[3],r[4]),now:1,s:960})}</div><div class="ft">${steps}<b class="${st[0]}">${st[1]}</b></div></div>`;
-  const list=`<div class="s-scroll" data-keep="list" style="flex:1">${C.map(x=>`<button type="button" class="s-row s-ctr ${x===c&&C.length>1?'s-sel':''}" data-way="${x.i}" data-waykey="${attrEsc(r[0])}" aria-pressed="${x===c}">${x.f?coinHtml(x.f,undefined):'<span></span>'}<div style="min-width:0"><b>${esc(x.t)}</b><small>${[x.f&&esc(facShort(x.f)),bpSys(x.sys),x.G.length&&esc(x.G.map(g=>g[1]).join(' and '))].filter(Boolean).join(', ')}</small></div><div><b class="${x.off?'s-m':x.gap?'':'s-ok'}">${x.off?OFF_NOW:x.gap?`${fmt(x.gap)} Rep to Go`:'Open Now'}</b><small>${(payOf(x.i)||[])[0]?`${fmt(payOf(x.i)[0])} aUEC, `:''}${x.miss.length?`${fmt(x.miss.length)} of ${fmt(x.pool.length)} New`:'Pool Complete'}</small></div></button>`).join('')}</div>`;
+  const list=`<div class="s-scroll" data-keep="list" style="flex:1">${C.map(x=>`<button type="button" class="s-row s-ctr ${x===c&&C.length>1?'s-sel':''}" data-way="${x.i}" data-waykey="${attrEsc(r[0])}" aria-pressed="${x===c}">${x.f?coinHtml(x.f,undefined):'<span></span>'}<div style="min-width:0"><b>${esc(x.t)}</b><small>${[x.f&&esc(facShort(x.f)),bpSys(x.sys),x.G.length&&esc(x.G.map(g=>g[1]).join(' and '))].filter(Boolean).join(', ')}</small></div><div><b class="${x.off?'s-m':x.gap?'':'s-ok'}">${x.off?OFF_NOW:x.gap?`${fmt(x.gap)} Rep to Go`:'Available'}</b><small>${(payOf(x.i)||[])[0]?`${fmt(payOf(x.i)[0])} aUEC, `:''}${x.miss.length?`${fmt(x.miss.length)} of ${fmt(x.pool.length)} New`:'Pool Complete'}</small></div></button>`).join('')}</div>`;
   const same=()=>bpAll().filter(x=>x!==r&&x[3]===r[3]&&(armour?x[4]===r[4]:bpType(x)===bpType(r))&&bpAt(x)!=='none').map((x,i)=>[x,['open','rep','off','own'].indexOf(bpAt(x)),bpSize(x)===bpSize(r)?0:1,i]).sort((a,b)=>a[2]-b[2]||a[1]-b[1]||a[3]-b[3]).slice(0,9).map(x=>x[0]);
   if(own){
     const F=fam?fam[1].slice(0,12):same(), miss=c?c.miss:[], tab=BP.tab||(miss.length?'miss':'list');
@@ -221,7 +221,6 @@ document.addEventListener('click',e=>{
   if(d=t('[data-pick]')) bpPick(d.pick);
   else if(d=t('[data-grp]')){ Object.assign(BP,{grp:d.grp||null,type:'',size:'',top:0}); again(`#bpTabs [data-grp="${d.grp}"]`); }
   else if(d=t('[data-mode]')){ BP.mode=d.mode; BP.top=0; again(`[data-mode="${d.mode}"]`); }
-  else if(d=t('[data-strip]')){ BP.strip=d.strip; redraw(); const b=$(`[data-strip="${d.strip}"]`); if(b) b.focus({preventScroll:true}); }
   else if(d=t('[data-bptab]')){ BP.tab=d.bptab; redraw(); const b=$(`[data-bptab="${d.bptab}"]`); if(b) b.focus({preventScroll:true}); }
   else if(t('[data-bpback]')) bpBack();
   else if(t('[data-bpreset]')){ bpReset(); $('#bpQ').value=''; again('#bpQ'); }

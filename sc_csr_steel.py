@@ -304,13 +304,11 @@ function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next'
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
   const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;
-  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':k==='next'?'<i class="navn" id="navNext"></i>':''}</button>`:'';
+  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':''}</button>`:'';
   $('#nav').innerHTML=NAV.map(k=>k?li(k):'<hr>').join('')+
     `<button type="button" class="s-i" id="navMore" aria-expanded="${navOpen}" title="More">${navIcon('more')}<span>More</span><svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><div id="subs" ${navOpen?'':'hidden'}>${NAV_MORE.map(k=>li(k,'sub')).join('')}</div>`;
-  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH); navCount();
+  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH);
 }
-// how many blueprints you track, beside What's Next
-function navCount(){ const e=$('#navNext'); if(e) e.textContent=bpPins().length||''; }
 $('#nav').onclick=e=>{
   const s=e.target.closest('[data-sec]'); if(s){ gotoSec(s.dataset.sec); return; }
   if(e.target.closest('#navMore')){ navOpen=!navOpen; renderNav(); if(navOpen) $('#subs').scrollIntoView({block:'nearest'}); $('#navMore').focus({preventScroll:true}); } };
