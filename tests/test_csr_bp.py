@@ -179,7 +179,27 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         none, off = self.js("return [show({key:'H2'}),show({key:'G2'})]")
         self.assertIn("No Contract Gives This", none)
         self.assertIn("No Known Source", none)
+        self.assertNotIn("No Known Contract", none)
+        self.assertNotIn("data-next=", none)
         self.assertGreaterEqual(off.count("Not in Game Now"), 2)
+
+    def test_the_tracked_strip_is_only_on_the_collection(self):
+        # tracking one must not push its own page down
+        one, all_ = self.js("BP.key='C';secBlueprints();const a=EL['#content'].innerHTML;BP.key=null;secBlueprints();return [a,EL['#content'].innerHTML]", pins=["C"])
+        self.assertNotIn("s-rail", one)
+        self.assertIn("s-rail", all_)
+
+    def test_a_group_without_a_hit_shows_one_zero(self):
+        t = self.js("BP.q='frost';return bpTabs().split('</button>').map(x=>[/s-nil/.test(x),text(x).trim()])")
+        self.assertIn([True, "Armor 0"], [[a, b] for a, b in t])
+        self.assertTrue(any(not a and b.endswith("0 of 1") for a, b in t))
+        self.assertFalse(any("of 0" in b for _, b in t))
+
+    def test_marking_says_what_to_click(self):
+        on, off = self.js("return [text(show({had:new Set()})),text(show({}))]")
+        self.assertIn("Click What You Own", on)
+        self.assertNotIn("Collection", on)
+        self.assertNotIn("Click What You Own", off)
 
     def test_the_same_contract_stands_once_with_both_systems(self):
         got = self.js("return bpWays(bpRow('G1')).map(c=>[c.t,c.sys,c.gap])")

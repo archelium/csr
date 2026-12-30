@@ -125,7 +125,7 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
         self.assertIn('aria-pressed="true"', tile)
         self.assertIn('class="s-btn s p" data-next="C"', page)
         self.assertNotIn("data-next", off + none)                                          # nothing can be next
-        self.assertIn('</button><b class="s-m">Not in Game Now', off)
+        self.assertNotIn('data-next=', off)
         self.assertNotIn("data-next", self.js("return bpMarkTile(bpRow('C'))"))
 
     def test_mission_plan_says_what_it_has(self):

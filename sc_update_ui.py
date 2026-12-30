@@ -72,7 +72,7 @@ function view(){
   else if(up.phase==='verify') run('Checking the Download','done now todo todo',up.waiting==='scan'?'Waits for the Log Scan':'Checksum and Test Start','spin');
   else if(up.phase==='prompt'){ run('Waiting for Your Answer','done done wait todo','Answer the Windows Prompt','spin','Windows Prompt'); v.st[1]=v.l[2]='warn'; v.why=['Prompt Hidden?','Look in the taskbar.']; }
   else if(up.phase==='install'){ run('Installing','done done now todo','Replacing CSR.exe','spin'); v.b=null; }
-  else if(up.phase==='queued') Object.assign(v,{st:['Waiting for the Game to Close','warn'],m:['Installs 10 Minutes After You Quit'],s:'wait todo todo todo',b:['Cancel',0,'cancel'],l:['Updates After You Play',big,'warn']});
+  else if(up.phase==='queued') Object.assign(v,{st:['Waiting for the Game to Close','warn'],m:['Installs 10 Minutes After You Quit'],s:'wait todo todo todo',b:['Cancel',0,'cancel'],l:['After You Play',big,'warn']});
   else if(up.phase==='ready') Object.assign(v,{st:['Ready to Install','ok'],m:[t.admin?'Windows Asks for Admin Rights':'Or When All CSR Pages Are Closed'],s:'done done wait todo',b:[t.admin?'Install':'Restart Now',1,'start'],l:['Ready to Install',big,'on']});
   else{ v.st=['Update Available','']; if(!t.can){ v.name='manual'; v.b=['Download From GitHub',1,'github']; } else if(up.game){ v.name='game'; v.st=['Update Available, Game Running','warn']; v.b=['Update After Playing',1,'start']; } else{ v.name='available'; v.b=['Update',1,'start']; if(t.admin) v.m.push('Windows Asks for Admin Rights'); } }
   return v;

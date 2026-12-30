@@ -9185,7 +9185,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .set-tabs button:hover{background:var(--hover-tint);color:var(--txt)}
 .set-tabs button[aria-selected="true"]{background:var(--tint-cyan);color:var(--cyan)}
 .set-tabs .csr-ic{width:19px;height:19px;margin:0;flex:none}
-.setw :is(button,input,select,a):focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.setw :is(button,input,select,a):focus-visible{outline:2px solid var(--tx);outline-offset:2px}
 .set-n{margin:auto 0 0;padding:16px 12px 0;font-size:12px;line-height:1.5;color:var(--muted)}
 .set-r{min-height:0;overflow-y:auto;padding:26px 28px 24px}
 .set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:var(--w-strong);line-height:1.3}
@@ -10396,7 +10396,7 @@ function renderBell(){
     `<div style="flex:1"><div class="bt">${esc(e.title)}</div>`+
     `<div class="bd">${esc(e.detail||'')}</div>`+
     `<div class="bw">${esc(notifTime(e.ts))}${e.test?' · simulated':''}`+
-    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">See crash history →</a>`:'')+(e.kind==='update'?`<a onclick="bellMenu(false);setOpen('updates')">What’s New →</a>`:'')+
+    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">See crash history →</a>`:'')+(e.kind==='update'?`<a onclick="bellMenu(false);setOpen('updates')">What’s New ›</a>`:'')+
     `</div></div></div>`).join('')
     : `<div class="bm-empty">No alerts since this page opened.</div>`;
 }

@@ -52,7 +52,7 @@ class VersionLine(unittest.TestCase):
         size, menu = self.rem(".upl", "font-size", self.CSS), self.rem(".s-nav", "width", CSS)
         room = menu - 2 * self.rem(".upl.on", "margin", self.CSS) - 2 * self.rem(".upl.on", "padding", self.CSS) - .1
         dot = .42 + self.rem(".upl", "gap", self.CSS)
-        for text, more in (("Updates After You Play", 0), ("Update to beta.148", dot), ("Update to 2.10.12", dot), ("CSR Does Not Answer", dot), ("Downloading100 %", .5), ("Ready to Install", dot), ("Windows Prompt", 0)):
+        for text, more in (("After You Play", 0), ("Update to beta.148", dot), ("Update to 2.10.12", dot), ("CSR Does Not Answer", dot), ("Downloading100 %", .5), ("Ready to Install", dot), ("Windows Prompt", 0)):
             self.assertLess(font.getlength(text) / 100 * size + more, room, text)
         self.assertLess(font.getlength("CSR 2.0.0-beta.148") / 100 * size, menu - 2 * 1.35)
         self.assertLess(font.getlength("beta.148") / 100 * .72, 3.6)

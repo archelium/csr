@@ -82,7 +82,7 @@ class StateTests(unittest.TestCase):
     def test_it_runs(self):
         for phase, line, st, button in (("download", "Downloading 62 %", "Downloading", "Cancel"), ("verify", "Updating", "Checking the Download", "Cancel"),
                                         ("prompt", "Windows Prompt", "Waiting for Your Answer", "Cancel"), ("install", "Updating", "Installing", ""),
-                                        ("restart", "Restarting", "Restarting", ""), ("queued", "Updates After You Play", "Waiting for the Game to Close", "Cancel"),
+                                        ("restart", "Restarting", "Restarting", ""), ("queued", "After You Play", "Waiting for the Game to Close", "Cancel"),
                                         ("ready", "Ready to Install", "Ready to Install", "Restart Now")):
             a = self.show(target=T, phase=phase, got=8300000, speed=4100000)
             self.assertEqual(a[:3] + a[5:], [line, st, button, [], 0], phase)
