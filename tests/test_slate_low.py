@@ -78,9 +78,9 @@ class LowTests(unittest.TestCase):
 
     def test_sink_rate_is_spoken_once_a_descent(self):
         say = lambda L: js("(()=>{let S=null,n=0,was=false;return %s.map(r=>{S=M.lowAlt(S,{gnd:r[1],vsi:r[2],speed:60,alt:r[1],gear:'RETRACTED',landed:false,kg:380456,len:53},r[0]);const k=S.say&&!was;was=S.say;return k?S.w:0}).filter(Boolean)})()" % json.dumps(L))
-        level = lambda t0, n, v: [[t0 + i * .1, 240, -v] for i in range(n)]
+        level = lambda t0, n, v, h=240: [[t0 + i * .1, h, -v] for i in range(n)]
         self.assertEqual(say(level(0, 120, 45)), ["sink"])                                          # twelve seconds, said once
-        self.assertEqual(say(level(0, 60, 40) + level(6, 60, 60)), ["sink", "sink"])                # clearly worse
+        self.assertEqual(say(level(0, 60, 30, 150) + level(6, 60, 42, 200)), ["sink", "sink"])                # clearly worse
         self.assertEqual(say(level(0, 60, 45) + level(6, 20, -5) + level(8, 60, 45)), ["sink", "sink"])       # after a climb
 
     def test_bikes_stay_as_they_were(self):
