@@ -114,6 +114,7 @@ class Card(unittest.TestCase):
         self.assertRegex(a, r"Guns.*Rest, Pyro.*<b>40</b> aUEC.*Jan 10.*Prices From UEX, Jan 20, 2030")
         self.assertIn("&lt;b&gt;", a)
         self.assertRegex(b, r"Loot.*Possible")
+        self.assertRegex(a, r"</div><small class=.wg-f.>Prices From [^<]*</small></section>$")          # below the list, not in what scrolls
         self.assertNotIn("Prices From", b)
         self.assertIn("Wikelo", c)
         self.assertRegex(d, r'data-bp="K".*Blueprint.*Gun Print')

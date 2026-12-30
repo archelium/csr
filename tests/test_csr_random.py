@@ -96,9 +96,14 @@ class Page(unittest.TestCase):
         got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const h=low(), S=loSlots(loD(),LO.cur), n=(h.match(/data-lospec=/g)||[]).length, G=rnGot(loD(),LO.cur,rnO(loD(),LO.cur)); return [/What You Got/.test(h),n===G.length,G.reduce((a,q)=>a+q.n,0)===S.filter(s=>rnTurns(s,['guns','components'])&&s.cur).length,G.some(q=>q.n>1),Object.keys(LO.cur.items).length>0,loDirty(),LO.list.length,/Roll Again/.test(h),/Style/.test(h),/<small>Paint</.test(h)]")
         self.assertEqual(got, [True, True, True, True, True, True, 0, True, False, True])
 
-    def test_what_leads_further(self):
-        got = L.page(self.HEAD + "WG.loot=new Set(['a_loot']); IT.d.by.a_loot={c:'a_loot',n:'A',sk:[]}; globalThis.itBp=0; const c=Object.keys(IT.d.by).find(k=>k!=='a_loot'); return [rnMore('a_loot'),rnMore(c)]".replace("globalThis.itBp=0; ", ""))
-        self.assertEqual(got, ["Where to Get It", "Details"])
+    def test_the_quickest_way(self):
+        got = L.page(self.HEAD + """WG.d={loot:[],gives:{give:['Wikelo','Contract'],wik:['Wikelo'],all:['Contract']},shops:[['S','T','P']],items:{all:[[0,75145,null],[0,80000,null]]}}; WG.loot=new Set(['all','give','loot']);
+          for(const c of ['all','give','wik','loot','none','bp']) IT.d.by[c]={c,n:c,sk:[]}; const bp=['all','bp','give'].map(c=>['k','Print',c]); return ['all','bp','give','wik','loot','none'].map(c=>rnWay(c,1,c==='give'?[]:bp)).concat(rnWay('all',3))""")
+        self.assertEqual(got, ["From 75145 aUEC", "Blueprint", "Contract", "Wikelo", "Loot Possible", "Details", "From 75145 aUEC Each"])
+
+    def test_what_it_costs(self):
+        got = L.page(self.HEAD + "WG.d.items={a:[[0,400000,null]],b:[[0,1000,null]]}; const G=[{c:'a',n:3},{c:'b',n:1},{c:'x',n:2}]; return [rnSum(G),rnSum(G.slice(1)),rnSum(G.slice(2)),rnSum([])]")
+        self.assertEqual(got, ["For Sale: 4 of 6 Part, 1.2M aUEC", "For Sale: 1 of 3 Part, 1000 aUEC", "2 Part", ""])         # the stand-in page has no plural and no commas
 
     def test_gear(self):
         got = L.page(self.HEAD + "await open('person'); const h=El('#content').innerHTML, at=k=>(LO.cur.items[k]||{}).c, m=[RN.rolls[0].maker]; for(let i=0;i<12;i++){ rnRoll(); m.push(RN.rolls[RN.rolls.length-1].maker); } RN.lock.add('core'); const c=at('core'); for(let i=0;i<4;i++) rnRoll(); const l=El('#content').innerHTML; return [m.every((x,i)=>!i||x!==m[i-1]),/Style/.test(h),/One Maker/.test(h),/What You Got/.test(h),at('core')===c,(l.match(/>Locked</g)||[]).length]")
