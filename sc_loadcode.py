@@ -106,6 +106,9 @@ def read(text, specs, paints=lambda ship: None):
     d = unpack(text)
     ships, of, also = specs["ships"], d["of"].lower(), specs.get("also") or {}
     of = also.get(of, of)
+    was = (specs.get("was") or {}).get(of) if d["kind"] == "ship" else None
+    if was:                                          # a variant that is one ship with modules now
+        of, d["items"] = was[0], {**was[1], **d["items"]}
     if d["kind"] == "ship" and of not in ships:
         raise Bad("This ship is not in your Catalog.")
     have = {p[0]: p[1] for p in ships[of]["load"]} if d["kind"] == "ship" else dict.fromkeys(GEAR)

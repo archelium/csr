@@ -160,6 +160,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Improved
 - **Changing a Part:** Larger choice between one gun, its mount or all of them, and more room for the list.
+- **MPUV:** One ship with its cargo, passenger and tractor modules. Loadouts and hours of the old variants are kept.
 
 ### Fixed
 - **Idris Nose:** Fixed the torpedo launcher counting no torpedoes. It comes with 20 S12.
