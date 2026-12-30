@@ -16,6 +16,7 @@ NOISE = re.compile(r"payment|bonus|^\W*\d+\s*[%*S]|^.{0,1}$", re.I)
 NAV = {"home", "health", "comms", "contracts", "maps", "journal", "assets", "wallet", "landing", "vehicles"}
 SURE = .72                      # how alike a read name and a known one have to be
 LINE = .3                       # of a card's edge, elsewhere it is 0. The next card can see it too, it is this one's right edge
+COLUMNS = (-1.24, 2.03, 5.3, 8.56)      # where the names of the cards begin, from the word "Dossier" in its widths
 NEAR = .95                      # a bar this far counts as full, its ends are soft in a small picture
 
 
@@ -51,6 +52,8 @@ def page(lines):
     nav = [r[1] for t, r in lines if _norm(t) in NAV]           # the row of apps under the page
     low = min((v for v in nav if sum(abs(v - q) < th for q in nav) > 2), default=1e9) - 2 * th
     body = [(t, r) for t, r in lines if r[0] > x0 - 3 * th and y1 + 4 * th < r[1] < low and r[3] < 1.7 * th and not NOISE.search(t)]
+    if tw < 9 * th:                             # what stands beside the four columns is the game's display info. Wider: "Career Dossier" in one
+        body = [(t, r) for t, r in body if any(abs((r[0] - tx) / tw - k) < .7 for k in COLUMNS)]
     mid = sorted(r[3] for _, r in body)[len(body) // 2] if body else th      # a card's name, a heading is taller
     heads = [(t, r) for t, r in body if r[3] > 1.25 * mid and abs(r[0] - x0) < 3 * th and len(_norm(t)) > 5]
     tracks = [{"name": t.title(), "y": r[1], "cells": []} for t, r in sorted(heads, key=lambda q: q[1][1])]
@@ -168,6 +171,8 @@ def bar(px, w, h_all, x, y, th):
         n = end - on + 1
         if 10 * th < n < 14.5 * th:
             lit = max((k for k in range(on, end + 1) if marks[k] == 2), default=on - 1) - on + 1
+            if 3 < lit < n - 3 and at(left + on + lit - 3, j)[1] - at(left + on + lit + 2, j)[1] < 30:
+                continue                        # it goes on just as bright: the light behind it hides where it ends
             full = (sum(m == 2 for m in marks[on:end + 1]), sum(m > 0 for m in marks[on:end + 1]))     # the brightest row, its edges are dim
             if best is None or full > best[1]:
                 best = (lit / n, full)

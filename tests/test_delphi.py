@@ -123,7 +123,7 @@ class Pages(unittest.TestCase):
                     px[4 * w * y:4 * w * (y + 1)] = px[4 * w * y:4 * w * (y + 1)].translate(bytes(min(255, int(v * k + haze)) for v in range(256)))
                 self.assertEqual([q.get("rank") for q in d.read(text(n), px, w, h, LADDERS)], [rank], (n, a, b, haze))
 
-    def drawn(self, faction, at, part, tilt=0.0):
+    def drawn(self, faction, at, part, tilt=0.0, info=False):
         """A page in the colours of the game in a dark cockpit, where a full bar is nearly white: (what the recognition says, picture)"""
         w, h, card = 1600, 900, (67, 52, 15)
         px, steps, text = bytearray((*card, 0) * (w * h)), LADDERS[faction], [("DOSSIER", (690, 92, 62, 12)), (d.base(faction).upper(), (590, 160, 300, 23)), ("STANDING", (603, 262, 95, 13))]
@@ -139,6 +139,7 @@ class Pages(unittest.TestCase):
             if i == at and part < 1:
                 box(x - 45, x - 44, y - 90, y + 40, (110, 170, 60))
         text.append(("4.", (1300, 525, 12, 10)))                                # a speck
+        text += [("Shard pub_test_000 Server FPS 29.8", (1340 + 20 * (k % 3), 5 + 13 * k, 210, 11)) for k in range(30 if info else 0)]        # r_displayinfo
         if tilt:                                                            # what Windows says when it takes the page for tilted
             a = math.radians(tilt)
             for k, (t, (x, y, bw, bh)) in enumerate(text):
@@ -148,10 +149,10 @@ class Pages(unittest.TestCase):
         return text, px, w, h
 
     def test_the_pages_beta_51_could_not_read(self):
-        """full bars that are nearly white, a page that is taken for tilted, a speck between the cards"""
+        """full bars that are nearly white, a page that is taken for tilted, a speck between the cards, display info over the page"""
         for faction, at, part in (("Covalex", 7, 1), ("Headhunters", 3, .06), ("United Wayfarers Club", 6, 1), ("Bounty Hunters Guild", 3, .96), ("Bit Zeros", 0, .3)):
-            for tilt in (0, 3.2, -2):
-                t, px, w, h = self.drawn(faction, at, part, tilt)
+            for tilt, info in ((0, False), (3.2, False), (-2, False), (0, True)):
+                t, px, w, h = self.drawn(faction, at, part, tilt, info)
                 got = d.read(sc_screen.level(t, w, h, tilt), px, w, h, LADDERS)
                 self.assertEqual([(q["faction"], q.get("rank")) for q in got], [(faction, LADDERS[faction][at][0])], tilt)
                 self.assertAlmostEqual(got[0]["part"], part, delta=.02)
