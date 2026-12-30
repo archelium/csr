@@ -420,6 +420,16 @@ class Real(unittest.TestCase):
     def test_size(self):
         self.assertLess(os.path.getsize(sc_specs.default_path(HERE)), 1_500_000)
 
+    def test_attachments_with_a_model_of_their_own_have_a_row(self):
+        """The Tracers and the FieldLites have the same numbers, but each color is another model."""
+        rows = {r[0]: r for r in sc_specs.catalog(REAL) if "_ubarrel_" in r[0]}
+        for cls, name in (("klwe_ubarrel_lasr_s1", "Tracer Laser Pointer Orange"), ("klwe_ubarrel_lasr_s1_02", "Tracer Laser Pointer Green"),
+                          ("nvtc_ubarrel_lasr_s1", "250-E Laser Pointer"), ("nvtc_ubarrel_flsh_s1_02", "FieldLite Flashlight Blue"),
+                          ("nvtc_ubarrel_flsh_s1_03", "FieldLite Flashlight Yellow"), ("nvtc_ubarrel_flsh_s1_04", "FieldLite Flashlight Red")):
+            self.assertEqual((rows[cls][1], rows[cls][6]), (name, []))
+        self.assertEqual([n for _, n in rows["nvtc_ubarrel_flsh_s1"][6]], ['FieldLite "Scorched" Flashlight'])      # the same model in another color
+        self.assertLessEqual(sc_specs.OWN_ROW, set(REAL.d["of"]))
+
 
 if __name__ == "__main__":
     unittest.main()
