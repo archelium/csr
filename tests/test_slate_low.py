@@ -133,6 +133,11 @@ class LowTests(unittest.TestCase):
         self.assertEqual(w(60), "pull")
         self.assertGreater(60 - 19.6 - 19.6 ** 2 / 2 / 18, 28)
 
+    def test_the_voice_asks_for_it(self):
+        import sc_slate_snd
+        self.assertIn("sink:live&&K2.lwSay", sc_slate_snd.SND_JS)
+        self.assertIn("K2.lwSay=w==='sink'&&!!K2.low.say", sc_slate_k2.K2_JS)
+
     def test_the_blind_warning_is_said_once_a_descent(self):
         w = js("fly([...Array(300)].map((_,i)=>[i*.1,null,-120,130,6400-i*12]),{kg:48552,len:21})")
         self.assertTrue(30 <= w.count("sink") <= 60, w.count("sink"))
