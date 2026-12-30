@@ -9,6 +9,11 @@ HEAD = ("<script>window.CSR_TEST=1</script><style>#verLine::after{content:'TEST'
         + COLOR + ";color:#fff;font-size:.7rem;font-weight:700;line-height:1.15rem}"
         "@media(max-width:900px){#verLine#verLine{height:2.7rem;flex-direction:column;gap:.1rem}#verLine::after{padding:0 .25rem}}</style>")
 
+# Kestrel's name plate: TEST in the place of K-7. Where the plate has no room for it, the T on the logo's corner.
+PLATE = ("<style>#app .brand i.tst{width:max-content;padding:0 .4em 0 .5em;border-radius:2px;background:" + COLOR + ";color:#fff;font-weight:700}"
+         "#app:is(.phone,.tall) .brand::after{content:'T';position:absolute;left:23px;bottom:3px;width:13px;height:13px;background:" + COLOR
+         + ";color:#fff;font:700 11px/13px sans-serif;text-align:center}</style>")
+
 
 def on():
     return os.environ.get("CSR_TEST") == "1"
@@ -32,6 +37,8 @@ def page(html):
     if not on():
         return html
     html = html.replace("<title>", "<title>TEST \u00b7 ", 1).replace("</title>", "</title>" + HEAD, 1)
+    if "<i>K-7</i>" in html:
+        html = html.replace("<i>K-7</i>", '<i class="tst">TEST</i>', 1).replace("</head>", PLATE + "</head>", 1)
     a = html.find('<link rel="icon"')
     b = html.find("</svg>", a)
     if a < 0 or b < 0:

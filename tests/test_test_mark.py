@@ -17,6 +17,7 @@ class Pages(unittest.TestCase):
             for p in PAGES:
                 self.assertNotIn("<title>TEST", p())
                 self.assertNotIn(T.HEAD, p())
+                self.assertNotIn(T.PLATE, p())
             self.assertEqual(T.page("<title>CSR</title>"), "<title>CSR</title>")
 
     def test_test_copy(self):
@@ -27,6 +28,12 @@ class Pages(unittest.TestCase):
         self.assertIn("window.CSR_TEST=1", h)
         self.assertIn("%23d4009a", h)
         self.assertEqual(h.count("</svg>"), 1)
+
+    def test_kestrels_name_plate(self):
+        with mock.patch.dict(os.environ, CSR_TEST="1"):
+            h = sc_stats.LIVE_HTML()
+        self.assertIn('<b>KESTREL</b><i class="tst">TEST</i>', h)
+        self.assertIn(T.PLATE + "</head>", h)
 
     def test_a_page_without_an_icon(self):
         with mock.patch.dict(os.environ, CSR_TEST="1"):
