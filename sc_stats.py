@@ -141,7 +141,7 @@ import sc_test_mark
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.53"
+CSR_VERSION = "2.0.0-beta.54"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -838,6 +838,8 @@ _RANKS = None               # sc_delphi.Reader once "Read Ranks From mobiGlas" w
 
 
 _RANKS_BACK = {}            # {"key": account key, "was": {faction: its entry before the reading, None without one}} for Undo
+_RANKS_FOR = {}             # {"channel", "account", "key"} the reading was started for, only that account gets it
+_RANKS_MARK = {"id": 0, "what": "", "held": [], "out": []}     # the last save or undo, for the screen that didn't press it
 _KESTREL_AT = [-1e9]        # when a Kestrel last asked
 
 
@@ -849,18 +851,45 @@ def _sounds():
 
 def ranks_state():
     s = _sounds()
-    more = {"tone": s["on"] and sc_sounds.group_on(s, "ranks"), "sounds": s["on"], "kestrel": time.monotonic() - _KESTREL_AT[0] < 15}
+    more = {"unsaved": len(_RANKS.unsaved()) if _RANKS else 0, "account": _RANKS_FOR.get("account"), "mark": dict(_RANKS_MARK), "tone": s["on"] and sc_sounds.group_on(s, "ranks"), "sounds": s["on"], "kestrel": time.monotonic() - _KESTREL_AT[0] < 15}
     return dict(_RANKS.answer(), progress=_RANKS.progress(), **more) if _RANKS else {"on": False, "state": "off", "last": None, "rows": [], "progress": None, **more}
 
 
 def ranks_live():
-    """What Kestrel shows while ranks are read, None otherwise."""
-    return dict(_RANKS.progress(), state=_RANKS.state) if _RANKS and _RANKS.on else None
+    """What Kestrel shows while ranks are read and while some that were read aren't saved, None otherwise."""
+    new = len(_RANKS.unsaved()) if _RANKS else 0
+    return dict(_RANKS.progress(), state=_RANKS.state, on=_RANKS.on, new=new, save=bool(_RANKS_FOR)) if new or _RANKS and _RANKS.on else None
 
 
 def ranks_press(body=None):
     """The key Read Now, on Kestrel and in the guide. It looks at the screen, nothing goes to the game."""
     return {"ok": bool(_RANKS and _RANKS.press())}
+
+
+def ranks_tablet(body):
+    """The keys on Kestrel: Read Now, {"do": "save"} for all that was read, {"do": "anyway"} for what was held back, {"do": "undo"}.
+    Goes to the account the reading was started for, with the checks of ranks_do()."""
+    do = body.get("do") if isinstance(body, dict) else None
+    if not do:
+        return ranks_press()
+    if not _RANKS or not _RANKS_FOR:
+        return {"ok": False, "error": "Save it in CSR."}
+    who = {"channel": _RANKS_FOR["channel"], "account": _RANKS_FOR["account"]}
+    if do == "undo":
+        got = ranks_do(dict(who, do="undo"))
+    elif do in ("save", "anyway"):
+        _RANKS.stop()
+        held = {h["faction"] for h in _RANKS_MARK["held"]}
+        ranks = [[f, n] for f, n in _RANKS.good() if do == "save" or f in held]
+        got = ranks_do(dict(who, do="save", ranks=ranks, anyway=do == "anyway"))
+    else:
+        return {"ok": False, "error": "Bad request."}
+    if not got["ok"]:
+        return {"ok": False, "error": got["error"]}
+    base = lambda f: re.sub(r"\s*\(.*\)$", "", f)
+    return {"ok": True, "did": _RANKS_MARK["what"], "n": len({base(f) for f in set(_RANKS.sent) - {q["faction"] for q in _RANKS_MARK["out"]}}),
+            "held": [{"name": base(h["faction"]), "needs": h["standing"]} for h in _RANKS_MARK["held"]],
+            "out": [{"name": base(q["faction"]), "why": q["why"]} for q in _RANKS_MARK["out"]]}
 
 
 def _rank_note(c):
@@ -922,9 +951,15 @@ def ranks_do(body):
         import sc_delphi
         _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone, note=_rank_note)
         _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
+        want, who = body.get("want") if isinstance(body.get("want"), list) else [], _owned_account(body)
+        if _RANKS.unsaved() and _RANKS_FOR and who and who[2] != _RANKS_FOR["key"]:      # what was read for another account isn't thrown away
+            return dict(ranks_state(), ok=False, other=True, error="Rep of another account isn't saved.")
+        _RANKS_FOR.clear()
+        if who:
+            _RANKS_FOR.update(channel=who[0], account=who[1], key=who[2])
+        _RANKS_MARK.update(held=[], out=[])
         if not body.get("keep"):
             _RANKS_BACK.clear()
-        want = body.get("want") if isinstance(body.get("want"), list) else []
         _RANKS.start(bool(body.get("keep")), [f for f in want if isinstance(f, str) and f in _RANKS.ladders])
         return dict(ranks_state(), ok=True)
     if do == "stop":
@@ -940,18 +975,26 @@ def ranks_do(body):
         return dict(ranks_state(), ok=True)
     if do == "undo":
         return _ranks_undo(body)
+    if do == "plan":                            # after a key on Kestrel
+        who = _owned_account(body)
+        return _ranks_plan(load_config(), *who) if who else {"ok": False, "error": "No account."}
     if do != "save" or not isinstance(body.get("ranks"), list) or not 0 < len(body["ranks"]) <= 200:
         return {"ok": False, "error": "Bad request."}
     who = _owned_account(body)
     if who is None:
         return {"ok": False, "error": "No account."}
     channel, account, key, sessions = who
-    got = []
+    got, out = [], []                           # out: what can't be stored, it never stops the others
     for r in body["ranks"]:
         ok, v = sc_plan.validate_own_rep({"faction": r[0], "rep": r[1]} if isinstance(r, list) and len(r) == 2 else None, MIS.factions if MIS.ok else {})
-        if not ok or v[1] is None:
-            return {"ok": False, "error": v if not ok else "Bad request."}
-        got.append(v)
+        if not (isinstance(r, list) and len(r) == 2 and isinstance(r[0], str) and type(r[1]) is int):
+            return {"ok": False, "error": "Bad request."}
+        if ok:
+            got.append(v)
+        else:
+            out.append({"faction": r[0], "rep": r[1], "why": "CSR can't save rep below 0." if r[1] < 0 else v})
+    if out and not got and body.get("anyway") is True:      # typed
+        return {"ok": False, "error": out[0]["why"]}
     counted, held, seen = known_rep(sessions), [], {}
     for r in (_RANKS.answer()["rows"] if _RANKS else ()):
         if r.get("at") and "rep" in r:
@@ -980,7 +1023,11 @@ def ranks_do(body):
         _RANKS_BACK["was"].setdefault(fac, was.get(fac))
     if _RANKS:
         _RANKS.stop(True)
-    return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held)
+        _RANKS.saved(got + [(q["faction"], q["rep"]) for q in out])
+    names = {f for f, _ in got} | {h["faction"] for h in held + out}
+    _RANKS_MARK.update(id=_RANKS_MARK["id"] + 1, what="saved", held=[h for h in _RANKS_MARK["held"] if h["faction"] not in names] + held,
+                       out=[q for q in _RANKS_MARK["out"] if q["faction"] not in names] + out)
+    return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held, out=out, mark=dict(_RANKS_MARK))
 
 
 def _ranks_undo(body):
@@ -1006,7 +1053,10 @@ def _ranks_undo(body):
     if not cfg:
         return {"ok": False, "error": "Not saved."}
     _RANKS_BACK.clear()
-    return _ranks_plan(cfg, channel, account, key, sessions)
+    if _RANKS:
+        _RANKS.saved(None)
+    _RANKS_MARK.update(id=_RANKS_MARK["id"] + 1, what="undone", held=[], out=[])
+    return dict(_ranks_plan(cfg, channel, account, key, sessions), mark=dict(_RANKS_MARK))
 
 
 def _ranks_plan(cfg, channel, account, key, sessions):
@@ -1241,7 +1291,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
                                    else refinery_press(body) if parts.path.endswith("/refinery")
-                                   else ranks_press() if parts.path.endswith("/rep")
+                                   else ranks_tablet(body) if parts.path.endswith("/rep")
                                    else squad_press(body) if parts.path.endswith("/squad")
                                    else {"ok": sc_support.note_error(body)} if parts.path.endswith("/error") else slate_action(body)))
 
@@ -9355,7 +9405,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 }
 /* ==== settings window: sections on the left, one on the right, always the same size ==== */
 .modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1180px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
-.set-l{display:flex;flex-direction:column;min-height:0;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
+.set-l{display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
   background:linear-gradient(180deg,rgba(91,209,230,.05),transparent 55%)}
 .set-l .mh{margin:0 0 18px;padding:0 12px}
 .set-tabs{display:flex;flex-direction:column;gap:4px}
@@ -12104,7 +12154,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                         ok = False
                 elif u:
                     ok = {"start": u.start, "cancel": u.cancel, "seen": lambda: (u.seen(), True)[1],
-                          "check": lambda: u.check(force=True)}[what]()
+                          "check": u.check_now}[what]()
                 self._send(200, json.dumps({"ok": bool(ok), "updates": updates_state()}))
             elif p == "/api/restart":
                 self._send(200, json.dumps({"ok": True, "port": port}))
@@ -12241,8 +12291,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
             elif p == "/api/telemetry/rep":
-                _read_action_body(self)
-                self._send(200, json.dumps(ranks_press()))
+                self._send(200, json.dumps(ranks_tablet(_read_action_body(self))))
             elif p == "/api/telemetry/refinery":
                 self._send(200, json.dumps(refinery_press(_read_action_body(self))))
             elif p == "/api/telemetry/gather":

@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the fifty-two 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the fifty-three 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -143,6 +143,22 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.54] — 2026-12-30
+
+### New in Kestrel
+- **Reading Rep:** SAVE and UNDO on the tablet, no need to go back to the PC.
+
+### Improved
+- **Updates:** Check Again beside the last check while an update is waiting. Update installs the newest version.
+- **Updates:** Check Now says when no newer version was found, and offers updates while checks are off.
+- **Reputation:** Sort By stands right above the factions, one click instead of a menu.
+
+### Fixed
+- **Reading Rep:** The button to save was cut off with many factions. It is called Save now.
+- **Reading Rep:** One faction that can't be saved no longer stops the others.
+- **Updates:** A new version shows right after an update.
+- **Small Windows:** The tablet window, Settings and the first page scroll instead of being cut off.
 
 ## [2.0.0-beta.53] — 2026-12-30
 
