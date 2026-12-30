@@ -76,6 +76,20 @@ class LowTests(unittest.TestCase):
                 red = js("down(%s,{kg:%s,len:%s,scu:%s})" % (v, kg, length, scu))[1]
                 self.assertGreater(red - js("lowBelly(%s,%s,%s)" % (length, v, v)), v * 1.2 + v * v / 2 / full, (kg, v))
 
+    def test_a_cargo_ship_is_never_told_later_than_before(self):
+        """until somebody has flown one full: up to beta.48 a C2 got PULL UP at 142, 446 and 846 m"""
+        for kg, length, scu, before in ((2339240, 94, 696, (142, 446, 846)), (380456, 53, 72, (97, 318, 826)), (276600, 46, 128, (93, 315, 822))):
+            for v, h in zip((20, 50, 100), before):
+                self.assertGreaterEqual(js("down(%s,{kg:%s,len:%s,scu:%s})" % (v, kg, length, scu))[1], h - 3, (kg, v))
+
+    def test_slow_with_the_gear_in_is_gear(self):
+        """a Hornet, 11 m/s at 43 m, 2026-12-29: a landing with the gear forgotten"""
+        w = js("fly([...Array(40)].map((_,i)=>[i*.1,60-i*1.2,-12,12,60-i*1.2]),{kg:68317,len:22})")
+        self.assertIn("gear", w)
+        self.assertIn("pull", w[w.index("gear"):])                                                   # nobody reacts: the last second is PULL UP
+        self.assertGreater(60 - w.index("pull") * 1.2, 12 + 12 ** 2 / 2 / 25 + 4)                    # and there is that second
+        self.assertNotIn("sink", w)
+
     def test_sink_rate_is_spoken_once_a_descent(self):
         say = lambda L: js("(()=>{let S=null,n=0,was=false;return %s.map(r=>{S=M.lowAlt(S,{gnd:r[1],vsi:r[2],speed:60,alt:r[1],gear:'RETRACTED',landed:false,kg:380456,len:53},r[0]);const k=S.say&&!was;was=S.say;return k?S.w:0}).filter(Boolean)})()" % json.dumps(L))
         level = lambda t0, n, v, h=240: [[t0 + i * .1, h, -v] for i in range(n)]

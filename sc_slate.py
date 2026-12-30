@@ -2451,9 +2451,9 @@ function findPlace(path, order, has) {
   return null;
 }
 /* Low altitude warning, stepped with every fast frame. Measured on 28 recordings (Dec 2026), see tests/test_slate_low.py.
-   pull: gear up, sinking over 12 m/s, and with 1.5 s to react and hard braking the ship just makes it. sink: the same 2 s earlier, amber. Not when
+   pull: gear up, sinking over 10 m/s, and with 1.5 s to react and hard braking the ship just makes it. sink: the same 2 s earlier, amber. Not when
    red would follow within a second, and not while the ship already brakes hard enough. Also gear down, over 14 m/s, under 1.5 s.
-   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed, len, kg, scu, air, weak: thrusters damaged or without power, bike, alt}.
+   gear: gear still up while settling below 25 m, or sinking under 15 m/s where a faster ship would get amber. i: {gnd (radar height or null), vsi, speed, gear, landed, len, kg, scu, air, weak: thrusters damaged or without power, bike, alt}.
    pull also when the ground comes up at the ship: gear up, over 40 m/s, radar height falling over 20 m/s and
    under 2.5 s to zero, for 0.4 s (radar jumps over cliffs and buildings).
    Once on it stays until there is 15 % more room than needed, and ends at once in a climb. A banked frame without radar is bridged for 0.7 s.
@@ -2469,6 +2469,10 @@ function lowBrake(i) {
   const t = lowTons(i);
   return LOW_BRAKE.find(c => t < c[0])[1] * (i.weak ? .5 : 1) * t / (t + (i.scu || 0) * LOW_SCU_T) * (i.air != null && i.air < .02 ? .8 : 1);
 }
+/* a full hold over a quarter of the ship's own mass: PULL UP never later than up to beta.48, until somebody has flown one full. false ends that */
+const LOW_HOLD_AS_BEFORE = true;
+const lowHeavy = i => LOW_HOLD_AS_BEFORE && (i.scu || 0) * LOW_SCU_T > lowTons(i) / 4;
+const lowBefore = (v, len) => Math.min(v * 2 + v * v / (2 * (len > 90 ? 3.6 : 6.5)), v * 8) + (len || 0) / 2;
 /* metres to stop a sink of v: time to react, then braking. 8 s (10 s for amber) are enough where a ship brakes over 10 m/s2 */
 function lowStop(v, a, react) { const m = v * react + v * v / (2 * a); return a > 10 ? Math.min(m, v * (react > 2 ? 10 : 8)) : m; }
 /* the radar measures from the middle of the ship. Landed that is 0.11 to 0.17 of its length. No pitch is sent: in flight the nose points where it goes.
@@ -2515,11 +2519,15 @@ function lowAlt(S, i, nowS) {
   if (sink < 40 || eg != null) ng = null;
   /* let go from a hover it falls faster every moment, straight down: what it does a second from now counts */
   const fall = !i.bike && br < -8.5 && sink < 30 && sink > .8 * (i.speed || 0) ? Math.min(10, -br) : 0;
-  if (up && !i.landed && w !== 'pull' && (sink > (i.bike ? 10 : 12) || sink > 6 && (p.w === 'pull' || fall))) {
+  if (up && !i.landed && w !== 'pull' && (sink > 10 || sink > 6 && (p.w === 'pull' || fall))) {
     const a = lowBrake(i), known = eg != null || i.alt != null, room = (eg == null ? i.alt : eg) - lowBelly(i.len, sink, i.speed, i.bike), was = {pull: 2, sink: 1}[p.w] || 0;
-    const red = i.bike ? Math.min(lowStop(sink, a, 2), sink * 8) : lowStop(sink + fall, a, 1.5) - fall, amber = lowStop(sink + fall, a, 3.5);
+    /* slow with the gear in is a landing: GEAR is the word, PULL UP only in the last second */
+    const slow = sink < 15 && !fall && !i.bike && p.w !== 'pull';
+    const red = i.bike ? Math.min(lowStop(sink, a, 2), sink * 8) : Math.max(lowStop(sink + fall, a, slow ? 1 : 1.5) - fall, slow || !lowHeavy(i) ? 0 : lowBefore(sink, i.len) - lowBelly(i.len, sink, i.speed));
+    const amber = Math.max(lowStop(sink + fall, a, 3.5), red + sink * 2);
     if (known && room < red * (was > 1 ? 1.15 : 1)) w = 'pull';
-    else if (known && sink > 14 && room < amber * (was ? 1.15 : 1) && (was || room > red + sink) && !(br > 2 && sink * sink / (2 * br) < room * .7)) w = 'sink';
+    else if (known && sink >= 15 && room < amber * (was ? 1.15 : 1) && (was || room > red + sink) && !(br > 2 && sink * sink / (2 * br) < room * .7)) w = 'sink';
+    else if (slow && i.gnd != null && i.gear === 'RETRACTED' && (i.speed || 0) < 40 && room < amber) w = 'gear';
     /* ground never seen on the way down: at least sea level is there, and too fast for the radar's 500 m. A mountain on Nyx I is 5.6 km high. Said once a
        descent, it stood there for up to 42 s */
     else if (eg == null && known && i.alt < 6500 && sink > (a > 15 ? 105 : 95) && br < 4) { if (ng == null) ng = nowS; if (nowS - ng < 5) w = 'sink'; }
