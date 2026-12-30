@@ -82,6 +82,52 @@ class Ship(unittest.TestCase):
         got = node(self.SHIP + "const a=JSON.stringify(S), x=JSON.stringify(roll(S,{change:all},9)), y=JSON.stringify(roll(S,{change:all},9)), z=JSON.stringify(roll(S,{change:all},10)); return [JSON.stringify(S)===a,x===y,x!==z]")
         self.assertEqual(got, [True, True, True])
 
+    def test_a_later_lock_goes_into_every_suggestion(self):
+        got = node(self.SHIP + """const R=roll(S,{change:all},4), g=loSlots(D,S).find(s=>s.kind==='gun').id, L=R[0].L, o={lock:[g,'paint']}, N=rnWith(D,L,R[1].L,o); return [at(N,g)===at(L,g),(N.look||{}).paint===(L.look||{}).paint,at(R[1].L,g)!==at(L,g),rnWith(D,L,R[1].L,{lock:[]})===R[1].L]""")
+        self.assertEqual(got, [True, True, True, True])
+        bad = node("""const F=roll(GEAR,{style:'any',change:both},3), bad=[]; for(let i=0;i<30;i++){ const R=roll(GEAR,{style:'any',change:both},i); for(const lock of [['backpack'],['p'],['core']]){ const N=rnWith(D,R[0].L,R[1].L,{lock}); if(N) for(const s of loSlots(D,N)) if(s.cur&&(s.bad||s.shut)) bad.push([i,lock,s.id]); } } return bad.slice(0,3)""")
+        self.assertEqual(bad, [])
+
+    def test_what_a_ship_offers(self):
+        self.assertEqual(node(self.SHIP + "return [rnParts(D,S,3).map(p=>p[0]),rnParts(D,S,1).map(p=>p[0]),rnParts(D,GEAR,0).map(p=>p[0])]"), [["guns", "components", "paint"], ["guns", "components"], ["armor", "weapons"]])
+
+
+@unittest.skipUnless(L.NODE, "needs node")
+class Page(unittest.TestCase):
+    """The panel, on the page's own functions."""
+    HEAD = f"""globalThis.CSS={{escape:s=>s}}; WG.d={{loot:[],gives:{{}},items:{{}}}}; WG.p=Promise.resolve(WG.d); RN.known=rnKnown(IT.d,{json.dumps(W)},{json.dumps(PRINTS)}); RN.of=WG.d; section='loadouts';
+      const low=()=>El('#hgLow').innerHTML, open=async(kind,of)=>{{ LO.list=[]; loUse({{id:'abcdef01',name:'Mine',kind,of:of||'',items:{{}}}}); LO.view='one'; if(of) HG.paints[of]={{look:'Default',paints:[['Default','Default'],['Red','Red Livery'],['Blue','Blue Livery']],pics:[]}}; await rnOpen(); }}; """
+
+    def test_a_ship(self):
+        got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const h=low(), n=(h.match(/data-rnw=/g)||[]).length, shown=(h.match(/>Shown</g)||[]).length, items=Object.keys(LO.cur.items).length, dirty=loDirty(), saved=LO.list.length; await 0; return [n,shown,items>0,dirty,saved,/Roll Again/.test(h),/Style/.test(h),/Paint</.test(h)]")
+        self.assertEqual(got, [3, 1, True, True, 0, True, False, True])
+
+    def test_back_one_and_undo(self):
+        got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const a=JSON.stringify(LO.cur.items); rnRoll(); const b=JSON.stringify(LO.cur.items); rnBack(); const c=JSON.stringify(LO.cur.items); rnBack(); const d=Object.keys(LO.cur.items).length; loUndo(); return [a!==b,a===c,d,JSON.stringify(LO.cur.items)===a,RN.rolls.length]")
+        self.assertEqual(got, [True, True, 0, True, 0])
+
+    def test_gear(self):
+        got = L.page(self.HEAD + "await open('person'); const h=El('#content').innerHTML, m=RN.rolls[0].three.map(t=>t.maker), at=k=>(LO.cur.items[k]||{}).c; RN.lock.add('core'); const c=at('core'); for(let i=0;i<4;i++) rnRoll(); return [new Set(m).size,/Style/.test(h),/One Maker/.test(h),h.includes(esc(m[0])),at('core')===c]")
+        self.assertEqual(got, [3, True, True, True, True])
+
+    def test_another_loadout_starts_without_it(self):
+        got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const a=rnOn(); loUse({id:'abcdef02',name:'Other',kind:'ship',of:'aegs_gladius',items:{}}); const b=rnOn(); loDraw(); return [a,b,/Roll Again/.test(low())]")
+        self.assertEqual(got, [True, False, False])
+
+    def test_names_stay_text(self):
+        h = L.page(self.HEAD + "for(const r of IT.d.list){ r.n=EVIL; r.m=EVIL; r.sk=r.sk.map(q=>[q[0],EVIL]); } HG.paints.aegs_gladius=null; await open('ship','aegs_gladius'); HG.paints.aegs_gladius.paints=[['Default',''],[EVIL,EVIL]]; rnRoll(); const a=low(); await open('person'); return a+El('#content').innerHTML")
+        self.assertIn("Roll Again", h)
+        p = L.Handlers()
+        p.feed(h)
+        self.assertLessEqual(p.on, {"picOk(this)", "this.remove()"})
+
+
+class Shipped(unittest.TestCase):
+    def test_in_the_exe_and_without_colors_of_its_own(self):
+        with open(os.path.join(ROOT, "csr.spec"), encoding="utf-8") as fh:
+            self.assertIn('"sc_csr_random"', fh.read())
+        self.assertNotRegex(sc_csr_random.RANDOM_CSS, r"#[0-9a-fA-F]{3,8}\b")
+
 
 if __name__ == "__main__":
     unittest.main()
