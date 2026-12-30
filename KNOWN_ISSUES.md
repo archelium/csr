@@ -31,7 +31,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | **Position.** *Game.* The exact position is only available from the game's display info. | Enter `r_displayinfo 4` in the game's console. |
 | **Position, Delay.** A new position arrives about every 3 seconds. At a run the marker is about 5 m off. | None. |
 | **Position, Other Windows.** No new position while another window is in front of the game. | Return to the game. |
-| **Site and Floor Plans.** Your live position on Nyx I only. Stations and facilities have plans without it. | None. |
+| **Site and Floor Plans.** Your live position on Nyx I and at outposts only. Stations and facilities have plans without it. Derelict sites, Farro and Lazarus have no plan yet. | None. |
 | **Parked Ship.** Shown where you left the seat. Direction unknown in space. | REMOVE on the ship's card. |
 
 ## Kestrel: Squad (Beta)

@@ -155,6 +155,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Where to Get It:** Blueprint, contract rewards, possible loot and your own last purchase on the page of every item and ship.
 - **Figure in 3D:** Male and female with face and hair, in a relaxed stance. Without gear in underwear.
 - **Modules in 3D:** Hornet, Retaliator and Galaxy modules change with the loadout.
+- **Outpost Plans:** Site and floor plans of 227 outposts in Stanton and Pyro: mining and research facilities, farms, shelters, trading posts, scrapyards, drug labs.
+
+### New in Kestrel
+- **Outpost Plans:** The same plans under SITE, with your live position.
 
 ### Improved
 - **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
