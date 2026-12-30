@@ -159,14 +159,18 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Improved
 - **Changing a Part:** Larger choice between one gun, its mount or all of them, and more room for the list.
+- **FPS Weapons in 3D:** Smoke from barrels and vents. Lightning with arcs and sparks from the Parallax and Quartz.
+- **Ship Lasers in 3D:** Electric arcs around the beams of the largest guns.
 
 ### Fixed
 - **Updates:** Fixed CSR asking GitHub every 30 seconds after a failed check.
+- **Armor Colors:** Fixed wrong colors on many sets, among them Palatino, Geist, Testudo and Markanda.
+- **Dark Armor in 3D:** Fixed dark parts shown as black holes, such as on the Kiba helmets.
 
 ## [2.0.0-beta.46] — 2026-12-30
 
 ### New in CSR
-- **FPS Weapons in 3D:** Ready and stowed, fire modes, muzzle flash, smoke, recoil, reload and red hot parts as in the game. Flashlight and laser.
+- **FPS Weapons in 3D:** Ready and stowed, fire modes, muzzle flash, recoil, reload and red hot parts as in the game. Flashlight and laser.
 - **Figure in 3D:** Male and female with face and hair, in a relaxed stance. Without gear in underwear.
 - **Modules in 3D:** Hornet, Retaliator and Galaxy modules on the ship in Loadouts.
 - **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P.
