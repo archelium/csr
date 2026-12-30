@@ -147,7 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
-- **FPS Weapons in 3D:** Fire modes, shots, recoil, overheating and reload with the game's animations. Flashlight and laser.
+- **FPS Weapons in 3D:** Fire modes, shots, muzzle flash, recoil, overheating and reload with the game's animations. Stowed and ready, flashlight and laser.
 - **ATLS:** The power suit and its versions in the Catalog and in 3D: ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad, with 16 liveries and the opening cage.
 - **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P in Loadouts and in 3D.
 - **Places:** People by difficulty, floors, landing room, cover, biome, gravity and air on the page of a site.
