@@ -199,11 +199,11 @@ def answer(path, running=lambda: False, on=lambda: True):
         return 200, json.dumps(_STORE.wear(str(key or "").split(",")) if _STORE else {}), "application/json", None
     if kind in KINDS and _STORE:
         if q.get("again"):                    # Retry was pressed: don't wait out the pause after a failed download
-            _STORE.rest = 0
+            _STORE.wake()
         try:
             b = _STORE.get(kind, key)
-        except sc_assets.Offline:
-            return 503, json.dumps({"why": "" if _STORE.enabled() else "off"}), "application/json", {"Retry-After": str(sc_assets.REST_S)}
+        except sc_assets.Offline as e:
+            return 503, json.dumps({"why": "off" if not _STORE.enabled() else "gone" if isinstance(e, sc_assets.Missing) else ""}), "application/json", {"Retry-After": str(sc_assets.REST_S)}
         if b:
             head = {"Cache-Control": "private, max-age=86400"} if kind == "tex" else {"Content-Encoding": "gzip", "Cache-Control": "no-cache"}
             return 200, b, KINDS[kind], head

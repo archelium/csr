@@ -12,6 +12,7 @@ from unittest import mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import sc_csr_about
+import sc_csr_sounds  # noqa: E402
 import sc_stats  # noqa: E402
 import sc_update  # noqa: E402
 import sc_update_ui as UI  # noqa: E402
@@ -67,6 +68,9 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.show(off=True, mode="off")[:2], ["CSR 2.0.0-beta.47", "Checks Are Off"])
         self.assertEqual(self.show(check_error=True)[1], "GitHub Did Not Answer")
         self.assertEqual(self.show(checked=None)[1], "Not Checked Yet")
+        code = STUB + UI.UPDATE_JS + "\nwindow.renderUpdates(" + json.dumps(dict(BASE, checked=None)) + "); process.stdout.write(JSON.stringify([E['sec .up-s span'].textContent,E['sec .up-m'].innerHTML]));"
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.stdout.count("Not Checked Yet"), 1, r.stdout + r.stderr[-600:])
         self.assertEqual(self.show(current="2.0.0")[::3][:2], ["CSR 2.0.0", "2.0.0"])
 
     def test_one_waits(self):
@@ -122,7 +126,7 @@ class NewVersionTests(unittest.TestCase):
 
 class SettingsTests(unittest.TestCase):
     """The Settings window: every section has its tab, every control is still there."""
-    PAGE = sc_stats.HTML_TEMPLATE.replace("<!--__ABOUT__-->", sc_csr_about.html("2.0.0"))
+    PAGE = sc_stats.HTML_TEMPLATE.replace("<!--__SOUNDS__-->", sc_csr_sounds.SOUNDS_HTML).replace("<!--__ABOUT__-->", sc_csr_about.html("2.0.0"))
     WINDOW = PAGE[PAGE.index('<div class="modal-back" id="dataModal">'):PAGE.index('<div class="kpop" id="kModal"')]
 
     def section(self, name):
@@ -130,7 +134,7 @@ class SettingsTests(unittest.TestCase):
 
     def test_a_section_for_every_tab(self):
         tabs = re.findall(r'data-set="(\w+)"', self.WINDOW)
-        self.assertEqual(tabs, ["updates", "transfer", "online", "downloads", "telemetry", "kestrel", "about"])
+        self.assertEqual(tabs, ["updates", "transfer", "online", "downloads", "telemetry", "kestrel", "sounds", "about"])
         self.assertEqual(re.findall(r'<section class="set-p" id="set-(\w+)"', self.WINDOW), tabs)
 
     def test_controls_are_in_their_section(self):

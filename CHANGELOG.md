@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-seven 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-eight 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -143,6 +143,27 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.49] — 2026-12-30
+
+### New in CSR
+- **Sights in 3D:** Real glass and the reticle on every sight and the binoculars. Aim looks through it at a range with targets from 10 to 200 m, by day or night, with its zoom steps and night vision.
+- **Search Everything:** One search for ships, items, blueprints, places, contracts, pages and settings. Ctrl+K on every page.
+- **Sounds:** Every sound on or off, by group or one by one. Volume, tablet or PC, and a button to hear each one.
+
+### New in Kestrel
+- **Sounds:** The speaker key opens the groups, with MUTE ALL on top.
+- **Party Joined:** A sound when somebody new joins your party. Off to start with.
+
+### Improved
+- **PULL UP and SINK RATE:** Set by the size of the ship, fewer false warnings. New in this beta, keep an eye on your height.
+- **Connecting a Tablet:** One list with three steps, says what is missing and when a tablet is connected.
+- **Iron Sights:** Fold down when a sight is on the weapon.
+
+### Fixed
+- **Ship Scenes:** Fixed buttons that could not be read over Hangar and Space in the light theme.
+- **Downloads:** Fixed one missing file stopping all other downloads.
+- **Updates:** Fixed "Not Checked Yet" showing twice.
 
 ## [2.0.0-beta.48] — 2026-12-30
 

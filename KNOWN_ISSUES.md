@@ -1,6 +1,6 @@
 # Known Issues
 
-Last updated: 2026-12-30 · CSR v2.0.0-beta.48
+Last updated: 2026-12-30 · CSR v2.0.0-beta.49
 
 Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
@@ -48,6 +48,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 
 | Issue | Workaround |
 |---|---|
+| **PULL UP and SINK RATE.** Set by a ship's mass, not measured for every ship. A full cargo hold, places without air and moons are untested. A hold full of construction material is heavier than counted. | Keep more height there. |
 | **Ground Vehicles.** *Game.* Wheeled vehicles send no speed, hull or power. Tested: Cyclone, Greycat MFC, UTV, Ursa Rover and HM6 Spartan. | None. |
 
 ## Temperature
