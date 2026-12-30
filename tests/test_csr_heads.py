@@ -144,7 +144,7 @@ class Words(unittest.TestCase):
 
 class SmallText(unittest.TestCase):
     def test_nothing_below_what_can_be_read(self):
-        self.assertEqual(sc_csr_lean.readable("a{font-size:.7rem}b{font-size:.9rem}c{font-size:0}"), "a{font-size:max(11.5px,.7rem)}b{font-size:.9rem}c{font-size:0}")
+        self.assertEqual(sc_csr_lean.readable("a{font-size:.7rem}b{font-size:.9rem}c{font-size:0}d{font-size:calc(.68rem)}"), "a{font-size:max(11.5px,.7rem)}b{font-size:.9rem}c{font-size:0}d{font-size:calc(.68rem)}")
 
 
 if __name__ == "__main__":

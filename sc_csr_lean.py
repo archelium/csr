@@ -9,7 +9,8 @@ import re
 
 
 def readable(css):
-    """The style sheet with no text under 11.5 pixels. A small size in rem falls below that in small windows."""
+    """The style sheet with no text under 11.5 pixels. A small size in rem falls below that in small windows.
+    One written as calc() stays as it is: the line in the logo."""
     return re.sub(r"font-size:(0?\.\d+)rem", lambda m: m[0] if float(m[1]) > .83 else f"font-size:max(11.5px,{m[1]}rem)", css)
 
 
@@ -36,7 +37,7 @@ LEAN_CSS = r"""
 }
 /* ==== the menu, the same on every page ==== */
 .s-nav{width:11.5rem;padding-top:1rem;background:var(--menu);border-right:1px solid var(--l1);box-shadow:none}main{margin-left:11.5rem}
-.s-brand{padding:0 .8rem 1rem 1.2rem;gap:.65rem}.s-brand svg{height:2.6rem;width:2.1rem;filter:none}.s-brand b{font-size:1.3rem}.s-brand span{font-size:.68rem}
+.s-brand{padding:0 .8rem 1rem 1.2rem;gap:.65rem}.s-brand svg{height:2.6rem;width:2.1rem;filter:none}.s-brand b{font-size:1.3rem}.s-brand span{font-size:calc(.68rem)}
 .s-i{height:1.8rem;margin:0;padding-left:1.35rem;border-radius:0;font-size:.93rem}.s-i.sub{height:1.65rem;margin:0;padding-left:2.2rem}.s-i>svg:first-child{width:.95rem;height:.95rem;stroke-width:1.25}
 .s-i.on{background:var(--sel);box-shadow:none}.s-i.on::before{display:none}
 .s-nav hr{margin:.5rem 1.35rem;background:var(--l2);box-shadow:none}.s-foot .dot{width:.5rem;height:.5rem;box-shadow:none}
