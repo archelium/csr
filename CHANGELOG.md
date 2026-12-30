@@ -150,6 +150,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Menu:** Three groups, Play, Ships and Gear, and Record. Statistics fold under Career, Stability and Your Machine under Game and PC.
 - **Screenshot:** A button on the 3D view saves the picture without the buttons, up to 3840 pixels.
 - **Repair in 3D:** The Cambio SRT and the Multi-Tool switch to Repair, with its own beam. The Cambio changes its shape.
+- **Places:** Pictures of 260 more places: outposts, Distribution Centers, bunkers, abandoned FOBs, shelters, stations and gateways. The ground matches the biome.
 
 ### New in Kestrel
 - **SURFACE Map:** Marks the destination of your route, with name and distance.
