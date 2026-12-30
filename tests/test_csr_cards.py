@@ -35,7 +35,8 @@ class Cards(unittest.TestCase):
 
     def test_pictures_wait_until_they_are_near(self):
         a, s = L.page(self.SETUP + "both('armor'); const a=seen(); both('ship'); return [a,seen()]")
-        self.assertEqual(a.count("<img"), a.count('loading="lazy"'))
+        self.assertGreater(a.count("<img"), 400)
+        self.assertEqual((a.count("data-src="), a.count(" src=")), (a.count("<img"), 0))       # cdNear() asks for them
         self.assertIn("&s=960", a)
         self.assertNotIn("&s=960", s)              # ships don't have that size
 
