@@ -464,8 +464,8 @@ main{overflow-x:hidden}
 .mbar{display:inline-block;height:5px;background:#0f2a33;position:relative;width:100%}.mbar i{position:absolute;inset:0 auto 0 0;background:#5bd1e6}.mdrop.done .mbar i{background:var(--g)}
 .mstat{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--dim)}.mstat b{font-size:20px;color:var(--hi)}
 .mrow .mmet{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;color:var(--hi);white-space:nowrap;min-width:70px}.mrow .mmet .mbar{width:70px}
-.mrow{grid-template-columns:auto minmax(0,1fr) auto auto auto!important}
-#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto auto!important}#app.phone .mrow .mwh{display:none}
+.mrow{grid-template-columns:auto minmax(0,1fr) auto auto!important}.mrow .mwl{font-style:normal}#app.phone .mrow .mwl{display:none}
+#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto auto!important}
 .mrow .mtx b svg.ic{width:12px;height:12px;vertical-align:-2px}
 /* feed per notification type */
 .ev{border-left:2px solid transparent;padding-left:6px}
@@ -555,9 +555,8 @@ main{overflow-x:hidden}
 .mrow.on{border-color:#c8913f;background:rgba(200,145,63,.08)}.mrow.on .mnum{background:#c8913f;color:#06121a}
 .mrow .mtx{display:flex;flex-direction:column;min-width:0}.mrow .mtx b{color:var(--hi);font-weight:600;font-size:13px}
 .mrow .mtx span{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mrow .mwh{font-size:11px;color:var(--dim);white-space:nowrap}
 .mrow .mpinb{font-size:9px;letter-spacing:.14em;padding:3px 8px;border:1px solid var(--line);color:var(--dim)}.mrow.on .mpinb{color:#ffcf8a;border-color:#c8913f}
-#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto}#app.phone .mrow .mwh{display:none}
+#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto}
 /* you card + figure */
 .figtxt{font-size:10px;color:#ffd39a;line-height:1.35;max-width:90px}
 .rings.small .ring svg.g{width:46px;height:46px}
@@ -1973,7 +1972,7 @@ function msnRender(){gatherRender();
    <div class="mdet"><div>${m.obj.map(objHtml).join('')}</div>${progHtml(m)}</div>
    `;
  const ml=$('#msnList'); if(ml){ml.innerHTML=`<div class="ph">ACTIVE CONTRACTS · ${MISSIONS.length}</div>`+
-   MISSIONS.map(x=>{const mt=mMetric(x);return `<button class="mrow ${x.n===pinned?'on':''}" data-pin="${x.n}"><span class="mnum">${x.n}</span><span class="mtx"><b>${ic(MTYPE[x.type][1],'ic sm')} ${esc(x.title)}</b><span>${esc(curObj(x)[0])}</span></span><span class="mmet">${mt[1]!=null?`<span class="mbar"><i style="width:${Math.round(100*mt[1])}%"></i></span>`:''}${mt[0]}</span><span class="mwh">${esc(mWhere(x))}</span><span class="mpinb">${x.n===pinned?'PINNED':'PIN'}</span></button>`}).join('');}
+   MISSIONS.map(x=>{const mt=mMetric(x);return `<button class="mrow ${x.n===pinned?'on':''}" data-pin="${x.n}"><span class="mnum">${x.n}</span><span class="mtx"><b>${ic(MTYPE[x.type][1],'ic sm')} ${esc(x.title)}</b><span>${esc(curObj(x)[0])}<i class="mwl"> · ${esc(mWhere(x))}</i></span></span><span class="mmet">${mt[1]!=null?`<span class="mbar"><i style="width:${Math.round(100*mt[1])}%"></i></span>`:''}${mt[0]}</span><span class="mpinb">${x.n===pinned?'PINNED':'PIN'}</span></button>`}).join('');}
  }
  const mh=$('#msnHist'); if(mh)mh.innerHTML=`<div class="ph">THIS SESSION</div>`+
    MHIST.map(([t,ty,res,pay,rep])=>`<div class="row"><span class="dot ${res==='Complete'?'':res==='Failed'?'r':'m'}"></span>${ic(MTYPE[ty][1],'ic sm')} ${esc(t)}<span class="r">${res==='Complete'?(pay?'+'+pay.toLocaleString()+' aUEC':'complete'):res.toLowerCase()}${rep?` · ${rep>0?'+':''}${rep} rep`:''}</span></div>`).join('')+(MHIST.length?'':'<div class="row unit">NO CONTRACTS FINISHED</div>');
