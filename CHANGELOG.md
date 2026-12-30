@@ -125,14 +125,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - `CSR.exe` carries its name, version and publisher in Windows file details.
 
 ### Improved
-- **HOLD:** Only its own key turns it on. Hits on your shields still show the ship.
-- **No Live Data:** Kestrel says what to do.
-- **Kestrel on Phones:** The map comes first, more room for the keys.
 - **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
 - **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
 
 ### Fixed
-- **Site Maps:** Fixed floors without walls after a slow start.
 - **5.0 Game.log changes.**
   - Your handle comes from the connection line. 5.0 dropped the login line.
   - Deaths are counted from telemetry. 5.0 no longer logs them. Deaths need telemetry on.
@@ -164,6 +160,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Reading Ranks:** Shows how many factions are read and which are missing.
 
 ### Improved
+- **HOLD:** Only its own key turns it on. Hits on your shields still show the ship.
+- **No Live Data:** Kestrel says what to do.
+- **Kestrel on Phones:** The map comes first, more room for the keys.
 - **Updates:** One page with one button for every step, What's New beside it, older versions included.
 - **Way Back:** At the top left on every page. It leads to where you came from.
 - **Places:** Site Plan is the main button, a click on the picture opens it too. Places with the same name show their direction or position.
@@ -176,6 +175,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Shop Prices:** Updated without a new version, with the date and the patch if it isn't yours.
 
 ### Fixed
+- **Site Maps:** Fixed floors without walls after a slow start.
 - **Armor in 3D:** Labels, emblems, stripes and patterns are in their place. New pictures of all armor.
 - **Reputation:** Contracts done in a party count with your share of the rep.
 - **Ranks From mobiGlas:** Contracts finished after the reading are added correctly.
