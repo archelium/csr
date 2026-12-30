@@ -675,10 +675,9 @@ class Page(unittest.TestCase):
 
     def test_buttons(self):
         r = "{have:9,of:10,frees:310e6,full:false}"
-        self.assertEqual(self.js(f"return dlButtons('ships',{r},{{queue:[]}},null).map(b=>b[0])"), ["Download", "Remove"])
-        self.assertEqual(self.js(f"return dlButtons('ships',{r},{{queue:['ships']}},null)[0]"), ["Stop", "stop"])
-        self.assertEqual(self.js("return dlButtons('ships',{full:true,frees:0,of:1},{queue:[]},null)"), [["Complete", ""], ["Remove", "ask", True]])
-        self.assertEqual(self.js(f"return dlButtons('ships',{r},{{queue:[]}},'ships').map(b=>b.slice(0,2))"), [["Remove 310 MB?", "remove"], ["Cancel", "no"]])
+        self.assertEqual(self.js(f"return dlButtons('ships',{r},{{queue:[]}}).map(b=>b[0])"), ["Download", "Remove"])
+        self.assertEqual(self.js(f"return dlButtons('ships',{r},{{queue:['ships']}})[0]"), ["Stop", "stop"])
+        self.assertEqual(self.js("return dlButtons('ships',{full:true,frees:0,of:1},{queue:[]})"), [["Complete", ""], ["Remove", "ask", True]])
 
     def test_messages(self):
         self.assertEqual(self.js("return [{paused:true,error:{why:'offline'}},{error:{why:'limit',need:1386e6},limit:500},{error:{why:'space',need:5e6},drive:'C:'},{error:{why:'space'}},{error:{why:'offline'}},{error:null}].map(m=>dlText(m,''))"),

@@ -202,7 +202,8 @@ async function repSave(f,v){
 }
 const repForm=(f,btn)=>{ const e=repOf(f).entry; return `<form data-repform="${attrEsc(f)}" style="display:flex;gap:.5rem;margin:.25rem 0 .2rem"><input class="s-inp" name="rep" inputmode="numeric" autocomplete="off" placeholder="Rep" aria-label="Your Rep With ${attrEsc(f)}" value="${e?fmt(e.rep):''}">${btn?'<button class="s-btn" type="submit">Save</button>':''}</form>`; };
 document.addEventListener('submit',e=>{ const f=e.target.closest('[data-repform]'); if(!f) return; e.preventDefault();
-  repSave(f.dataset.repform,f.rep.value.trim()).then(err=>{ const n=$('#repErr'); if(err&&n){ n.textContent=err; n.className='s-err'; } }); });
+  const k=f.dataset.repform, v=f.rep.value.trim(), had=repOf(k).entry, go=()=>repSave(k,v).then(err=>{ const n=$('#repErr'); if(err&&n){ n.textContent=err; n.className='s-err'; } });
+  if(!v&&had) sureAsk({t:'Remove Your Rep?',n:`${facName(k)}, ${fmt(had.rep)}`,lost:1,go:'Remove'},go,()=>{ f.rep.value=fmt(had.rep); }); else go(); });
 const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;

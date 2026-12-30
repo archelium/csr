@@ -56,6 +56,7 @@ import sc_afk
 import sc_names
 import sc_csr_data
 import sc_csr_filters
+import sc_csr_sure
 import sc_csr_items
 import sc_csr_loadouts
 import sc_csr_shiplog
@@ -8712,8 +8713,8 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON + sc_csr_support.errors("csr"))
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_shops.SHOPS_CSS + sc_csr_filters.FILTERS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_sure.SURE_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_shops.SHOPS_CSS + sc_csr_filters.FILTERS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_sure.SURE_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9410,7 +9411,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <label for="mdl3d">3D Models</label><input type="checkbox" class="sw" id="mdl3d">
         <label for="dlLimit">Size Limit</label><span class="selwrap"><select id="dlLimit"><option value="">No Limit</option><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option><option value="3000">3 GB</option></select></span>
         <label for="dlDays">Remove If Unused For</label><span class="selwrap"><select id="dlDays"><option value="">Never</option><option value="30">30 Days</option><option value="90">90 Days</option><option value="180">180 Days</option></select></span>
-        <div class="dl-ask" id="dlAsk" role="alert" hidden><span id="dlAskT"></span><button type="button" class="s-btn s y" id="dlYes">Remove</button><button type="button" class="s-btn s" id="dlNo">Cancel</button></div>
         <label for="dlPause">Pause While the Game Runs</label><input type="checkbox" class="sw" id="dlPause">
       </div>
       <div class="dl-ft" id="dlAll"><button type="button" class="s-btn s">Remove All</button><button type="button" class="s-btn s">Download All</button></div>
@@ -10241,7 +10241,7 @@ function kestrelRender(st){
     <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>${rec}`;
   $('#kCopy').onclick=()=>copyText(ph.url, ok=>{ $('#kCopy').textContent=ok?'Copied':'Copy failed';
     setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
-  $('#kNew').onclick=()=>confirmBtn($('#kNew'),'Confirm. Old links stop working.',()=>{
+  $('#kNew').onclick=()=>sureAsk(NEW_LINK,()=>{
     tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) $('#kErr').textContent=res.error||'Could not save.'; kestrelLoad(); })
       .catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); });
 }
@@ -10452,10 +10452,11 @@ pollStatus();
 { const bb=$('#bellBtn'), bc=$('#bellClear');
   if(bb) bb.onclick=e=>{ e.stopPropagation();
     bellMenu(!$('#bellMenu').classList.contains('on')); };
-  if(bc) bc.onclick=e=>{ e.stopPropagation();
-    // ack every one so the server stops re-sending them to this or any other tab
-    NOTIF.forEach(v=>fetch('/api/events-ack',{method:'POST',body:JSON.stringify({id:v.id})}).catch(()=>{}));
-    NOTIF.length=0; notifUnread=0; renderBell(); };
+  if(bc) bc.onclick=e=>{ e.stopPropagation(); if(!NOTIF.length) return;
+    sureAsk({t:'Clear All Alerts?',n:plural(NOTIF.length,'Alert'),lost:1,go:'Clear All'},()=>{
+      // ack every one so the server stops re-sending them to this or any other tab
+      NOTIF.forEach(v=>fetch('/api/events-ack',{method:'POST',body:JSON.stringify({id:v.id})}).catch(()=>{}));
+      NOTIF.length=0; notifUnread=0; renderBell(); }); };
   document.addEventListener('click',e=>{ if(!e.target.closest('.bellwrap')) bellMenu(false); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#bellMenu').classList.contains('on')){ bellMenu(false); bb.focus(); } });
 }
@@ -10589,6 +10590,7 @@ function tlmRecText(r,chs){
     : r.why==='free' ? 'Telemetry is off in the game, or the game is still loading.' : 'Telemetry off in the game';
   return 'Game not running';
 }
+const NEW_LINK={t:'Make a New Link?',b:'Old links and devices stop working.',lost:1,go:'New Link'};
 function tlmErr(t){ $('#tlmErr').textContent=$('#kesErr').textContent=t||''; }
 function tlmPost(path,body){
   return fetch(path,{method:'POST',body:JSON.stringify(body||{})}).then(r=>r.json());
@@ -10629,7 +10631,7 @@ function tlmRenderChannels(chs){
   });
 }
 function tlmRender(st){
-  const s=st.settings||{};
+  const s=st.settings||{}; tlmHas.keep_days=s.keep_days??null; tlmHas.max_mb=s.max_mb??null;
   tlmRenderChannels(st.channels);
   $('#tlmRecord').checked=!!s.record;
   $('#tlmDetail').value=s.detail||'normal';
@@ -10662,7 +10664,9 @@ function tlmRender(st){
   tlmLive(st);
 }
 // the parts that change while the game runs
+const tlmHas={disk:0,keep_days:null,max_mb:null};
 function tlmLive(st){
+  tlmHas.disk=st.disk||0;
   $('#tlmRec').textContent=tlmRecText(st.recorder,st.channels);
   $('#tlmPort').style.display=(st.recorder||{}).state==='off'&&(st.recorder||{}).why==='reserved'?'':'none';
   const cap=st.settings&&st.settings.max_mb;
@@ -10684,21 +10688,24 @@ function tlmLoad(){
 }
 $('#tlmRecord').onchange=e=>tlmSave({record:e.target.checked});
 $('#tlmDetail').onchange=e=>tlmSave({detail:e.target.value});
-$('#tlmKeep').onchange=e=>tlmSave({keep_days:e.target.value===''?null:+e.target.value});
-$('#tlmMax').onchange=e=>tlmSave({max_mb:e.target.value===''?null:+e.target.value});
+// a shorter time or a smaller limit deletes recordings right away
+const tlmLess=(e,key,over)=>{ const v=e.target.value===''?null:+e.target.value, was=tlmHas[key], go=()=>tlmSave({[key]:v}), t=e.target.selectedOptions[0].textContent;
+  if(v!=null&&(was==null||v<was)&&over(v)) sureAsk({t:'Delete Older Recordings?',n:key==='max_mb'?`Over ${t}`:`Older Than ${t}`,b:'Career stats stay.',lost:1,go:'Delete'},go,tlmLoad); else go(); };
+$('#tlmKeep').onchange=e=>tlmLess(e,'keep_days',()=>tlmHas.disk>0);
+$('#tlmMax').onchange=e=>tlmLess(e,'max_mb',v=>tlmHas.disk>v*1e6);
 $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});
 $('#tlmReadName').onchange=e=>tlmSave({read_name:e.target.checked});
 $('#tlmReadClip').onchange=e=>tlmSave({read_clip:e.target.checked});
 $('#tlmPowerKeys').onchange=e=>tlmSave({power_keys:e.target.checked});
 $('#tlmRelaySave').onclick=()=>{ const i=$('#tlmRelay'),v=i.value.trim(); if(v){ i.value=''; tlmSave({relay:v}); } };
 $('#tlmRelay').onkeydown=e=>{ if(e.key==='Enter') $('#tlmRelaySave').click(); };
-$('#tlmRelayOff').onclick=()=>tlmSave({relay:null});
-$('#tlmNewLink').onclick=()=>{
+$('#tlmRelayOff').onclick=()=>sureAsk({t:'Remove Server?',n:$('#tlmRelayHost').textContent,lost:1,go:'Remove'},()=>tlmSave({relay:null}));
+$('#tlmNewLink').onclick=()=>sureAsk(NEW_LINK,()=>{
   tlmErr('');
   tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not save.'); tlmLoad(); })
     .catch(()=>tlmErr('CSR is not running. Start it again.'));
-};
-$('#tlmDeleteAll').onclick=()=>confirmBtn($('#tlmDeleteAll'),'Confirm. Deletes every recording. Career stats stay.',()=>{
+});
+$('#tlmDeleteAll').onclick=()=>sureAsk({t:'Delete All Recordings?',n:tlmMB(tlmHas.disk),b:'Career stats stay.',lost:1,go:'Delete'},()=>{
   tlmErr('');
   tlmPost('/api/telemetry/delete-all').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not delete.'); tlmLoad(); })
     .catch(()=>tlmErr('CSR is not running. Start it again.'));
