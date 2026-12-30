@@ -890,7 +890,8 @@ def ranks_do(body):
     if body.get("anyway") is not True:          # a contract you accepted needs more than what was read: the reading is wrong
         for fac, rep in got:
             p, at = counted.proven.get(fac), seen.get((fac, rep)) or datetime.now()
-            if p and p["rep"] > rep and p["at"] <= at.isoformat():
+            rank = sc_plan.standing_at(MIS.factions[fac].get("l"), rep)[0]
+            if p and p["rep"] > rep and p["standing"] != rank and p["at"] <= at.isoformat():
                 held.append({"faction": fac, "rep": rep, "standing": p["standing"]})
         got = [q for q in got if q[0] not in {h["faction"] for h in held}]
     with _CONFIG_LOCK:
@@ -10261,7 +10262,7 @@ $('#themeBtn').onclick=()=>{
 function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
 // The import list, Read Ranks, the update window and the boxes of Loadouts: Tab stays inside, Escape closes from anywhere,
 // the focus goes back to the button that opened it.
-const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
+const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkCancel()}, popFrom={};
 function popFocus(id,on){
   if(on){ popFrom[id]=document.activeElement; return; }
   const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected&&b.getClientRects().length) b.focus({preventScroll:true}); else if(id==='refreshModal') $('#scopeBtn').focus();   // its button is in a menu that is closed by now

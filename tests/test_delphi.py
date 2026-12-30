@@ -309,6 +309,9 @@ class Saving(unittest.TestCase):
             got = self.save(["Acme", 200])
             self.assertEqual((got["ok"], got["held"], self.own()), (True, [{"faction": "Acme", "rep": 200, "standing": "Junior"}], {}))
             self.assertEqual(self.save(["Acme", 500])["held"], [])
+            known.proven["Acme"]["rep"] = 520                                # the same rank is no contradiction, whatever the numbers say
+            self.assertEqual(self.save(["Acme", 510])["held"], [])
+            known.proven["Acme"]["rep"] = 500
             self.assertEqual((self.save(["Acme", 200], anyway=True)["held"], self.own()["Acme"]["rep"]), ([], 200))
             known.proven["Acme"]["at"] = "2999-01-01T00:00:00"               # accepted after the reading
             self.assertEqual(self.save(["Acme", 210])["held"], [])
@@ -367,8 +370,8 @@ class Window(unittest.TestCase):
         part = lambda s, a, b: s[s.index(a):s.index(b, s.index(a))]
         code = """
 const POST=[],EL={},currentChannel='LIVE',currentAccount='Pilot',PIC_OFF=false,OWN_CHK='x',PLAN={rep:%s},DATA={missions:{factions:%s}},ACC={csr:{plan:PLAN}},A=()=>ACC,planOf=()=>ACC.csr.plan;
-const ROWS=%s; let drawn=0, state='page', fail=null, box=null, rows=ROWS, held=[], prog={n:4,of:4,here:null,half:[],left:[]}; const dayLong=d=>d, OWN=f=>PLAN.rep[f]; const redraw=()=>{drawn++;}, modal=(id,on)=>{ box.on=on; }, setInterval=()=>1, clearInterval=()=>{}, addEventListener=()=>{};
-const esc=s=>String(s).replace(/&/g,'&amp;'), attrEsc=esc, fmt=n=>n.toLocaleString('en-US'), plural=(n,w)=>fmt(n)+' '+w+(n===1?'':'s'), coinOf=f=>'<svg></svg>', FAC_SHORT={}, CSS={escape:s=>s};
+const ROWS=%s; let yes=false, drawn=0, state='page', fail=null, box=null, rows=ROWS, held=[], prog={n:4,of:4,here:null,half:[],left:[]}; const dayLong=d=>d, OWN=f=>PLAN.rep[f]; const redraw=()=>{drawn++;}, modal=(id,on)=>{ box.on=on; }, setInterval=()=>1, clearInterval=()=>{}, addEventListener=()=>{};
+const esc=s=>String(s).replace(/&/g,'&amp;'), attrEsc=esc, fmt=n=>n.toLocaleString('en-US'), plural=(n,w)=>fmt(n)+' '+w+(n===1?'':'s'), coinOf=f=>'<svg></svg>', icon=k=>'', ASK=[], sureOn=()=>null, sureAsk=(o,run)=>{ ASK.push([o.t,o.go,!!o.red]); if(yes) run(); }, FAC_SHORT={}, CSS={escape:s=>s};
 const document={activeElement:null,addEventListener(){},body:{append(m){ box=m; }},createElement:()=>({on:false,innerHTML:'',addEventListener(){},contains:()=>false,querySelector:q=>({focus(){},select(){},scrollTop:0})})};
 const $=q=>q==='#rkModal'?box:null;
 const fetch=async(u,o)=>{ const b=o&&o.body?JSON.parse(o.body):null; if(b) POST.push(b); return {json:async()=>b&&b.do==='save'?(fail?{ok:false,error:fail}:{ok:true,held,plan:{rep:{...planOf().rep,...Object.fromEntries(b.ranks.filter(r=>!held.some(h=>h.faction===r[0])).map(([f,n])=>[f,{...OWN(f),have:n,now:'Junior'}]))}}}):b&&b.do==='undo'?{ok:true,plan:PLAN}:{ok:true,on:true,state,last:'Acme',rows,progress:prog,tone:true}}; };
@@ -382,7 +385,7 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
     def test_the_first_step_moves_on_by_itself(self):
         a, b, c, post = self.js("rows=[]; state='away'; await rkOpen(); const a=text(); state='glas'; await rkPoll(); const b=text(); state='page'; await rkPoll(); const c=text(); await click({rk:'close'}); return [a,b,c,POST]")
         self.assertIn("Open mobiGlas, Then Rep F1 in the game Game Not in Front", a)
-        self.assertIn("mobiGlas Open, Rep Is Not", b)
+        self.assertIn("mobiGlas Open, Click Rep", b)
         self.assertIn("Click Every Faction On the left, one after the other Reading", c)
         self.assertEqual(post, [{"do": "start", "keep": False, "want": ["Acme", "Bolt", "Dune", "Fir"]}, {"do": "stop"}])      # Gum and Cord have no rep
 
@@ -421,7 +424,7 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
 
     def test_a_failed_save_can_be_tried_again(self):
         t, on, u = self.js("await rkOpen(); await rkPoll(); fail='Not saved.'; await click({rk:'done'}); const t=text(), o=[box.on,drawn]; fail=null; await click({rk:'save'}); return [t,o,text()]")
-        self.assertRegex(t, r"Ranks Not Saved Settings File Could Not Be Written What was read is still here\. Try Again Cancel$")
+        self.assertRegex(t, r"Ranks Not Saved Settings File Could Not Be Written What was read is still here\. Try Again Faction Rank Rep Before Acme Standing Junior 1,250 300 Bolt Hauling Junior 650 1,900 .* Cancel$")
         self.assertEqual(on, [True, 0])
         self.assertIn("4 Ranks Saved", u)
 
@@ -431,8 +434,17 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
             self.assertIn(words + " Try Again", t)
             self.assertEqual(t.count("Try Again"), 1)
 
+    def test_what_was_read_is_not_thrown_away_unasked(self):
+        a, b, c, d_, e = self.js("""rows=[]; await rkOpen(); await click({rk:'close'}); const a=[ASK.length,box.on]; rows=ROWS; await rkOpen(); await rkPoll(); await click({rk:'close'}); const b=[ASK.slice(),box.on]; rkCancel(); const c=[ASK.length,box.on];
+          yes=true; await click({rk:'close'}); const d=[ASK.length,box.on,POST.at(-1).do]; ASK.length=0; await rkOpen(); await rkPoll(); await click({rk:'done'}); await click({rk:'more'}); await click({rk:'close'}); return [a,b,c,d,[ASK.length,box.on]]""")
+        self.assertEqual(a, [0, False])                             # nothing read
+        self.assertEqual(b, [[["Discard 4 Ranks?", "Discard", True]], True])
+        self.assertEqual(c, [2, True])                              # Escape
+        self.assertEqual(d_, [3, False, "stop"])
+        self.assertEqual(e, [0, False])                             # all of them are saved already
+
     def test_nothing_saved_without_done(self):
-        self.assertEqual([p["do"] for p in self.js("await rkOpen(); await rkPoll(); await click({rk:'close'}); return POST")], ["start", "stop"])
+        self.assertEqual([p["do"] for p in self.js("yes=true; await rkOpen(); await rkPoll(); await click({rk:'close'}); return POST")], ["start", "stop"])
 
 
 if __name__ == "__main__":
