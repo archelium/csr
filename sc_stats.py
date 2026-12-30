@@ -9186,6 +9186,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .set-tabs button[aria-selected="true"]{background:var(--tint-cyan);color:var(--cyan)}
 .set-tabs .csr-ic{width:19px;height:19px;margin:0;flex:none}
 .setw :is(button,input,select,a):focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.setw.ptr [role="tab"]:focus-visible{outline:none}
 .set-n{margin:auto 0 0;padding:16px 12px 0;font-size:12px;line-height:1.5;color:var(--muted)}
 .set-r{min-height:0;overflow-y:auto;padding:26px 28px 24px}
 .set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:var(--w-strong);line-height:1.3}
@@ -10558,7 +10559,8 @@ function setOpen(name){
   setFrom=document.activeElement;
   $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
   modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true);
-  if(setFrom&&setFrom.blur) setFrom.blur();      // without it a click keeps the keyboard's frame
+  // the browser frames the tab after a click too when a key was used before
+  const w=$('.setw'), ev=window.event; w.classList.toggle('ptr',!!(ev&&ev.type==='click'&&ev.detail)); w.onkeydown=()=>w.classList.remove('ptr');
   $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
