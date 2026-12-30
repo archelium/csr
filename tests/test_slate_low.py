@@ -63,8 +63,25 @@ class LowTests(unittest.TestCase):
         got = [round(js("down(50,{kg:%s,len:%s})" % q)[1]) for q in ((48552, 21), (380456, 53), (2339240, 94))]
         self.assertTrue(got[0] < 170 and got[1] < 200 and got[2] < 310, got)
 
-    def test_what_isnt_known_counts_as_slow(self):
-        self.assertEqual(js("[[48552,21],[null,21],[null,82.5],[null,243],[null,null],[48552,21,true]].map(q=>lowBrake(...q))"), [17, 14, 7, 5, 7, 8.5])
+    def test_what_isnt_known_counts_as_worse(self):
+        q = [{"kg": 48552, "len": 21}, {"len": 21}, {"len": 82.5}, {"len": 243}, {}, {"kg": 48552, "weak": True}, {"kg": 48552, "air": 0}, {"kg": 48552, "air": .7}]
+        self.assertEqual(js("%s.map(q=>Math.round(lowBrake(q)*10)/10)" % json.dumps(q)), [17, 14, 7, 5, 7, 8.5, 13.6, 17])     # no mass: never the lightest
+
+    def test_a_ship_made_for_cargo_brakes_worse(self):
+        """the hold isn't sent. A Zeus CL and an ES have the same mass, the CL holds four times as much"""
+        self.assertAlmostEqual(js("lowBrake({kg:276600,len:46,scu:128})"), 11.2)
+        self.assertEqual(js("lowBrake({kg:276600,len:46,scu:32})"), 14)
+
+    def test_bikes_stay_as_they_were(self):
+        w = js("[125,75,70].map(h=>fly([[0,h,-19.6,40,h]],{kg:5600,len:4,bike:true})[0])")
+        self.assertEqual(w[2], "pull")                      # 2 s and 6.5 m/s2: 69 m, and half its length
+        self.assertEqual([x == "pull" for x in w], [False, False, True])          # the page shows a bike PULL UP only
+
+    def test_let_go_from_a_hover(self):
+        """it falls faster every moment. The Hornet hit after 3.5 s, told 1.7 s before without this and 2.0 s before with the old rule"""
+        self.assertGreaterEqual(self.hit("hornet_drop", len=22, kg=68317)[1], 1.7)
+        hop = [[i * .1, 60 - i * i * .02, -i * .4, i * .4, 60 - i * i * .02] for i in range(20)]
+        self.assertEqual(set(js("fly(%s,{kg:68317,len:22})" % json.dumps(hop))), {None})                  # a gentle start of a landing is none
 
     def test_a_landing_is_quiet(self):
         for o in ({"gear": "DEPLOYED"}, {"gear": "DEPLOYING"}):
@@ -102,9 +119,10 @@ class LowTests(unittest.TestCase):
         self.assertEqual(w, [None] * 20)
 
     def test_the_page_gets_the_mass(self):
-        kg = lambda c: json.loads(sc_stats.tlm_api_get("/api/telemetry/ship?c=" + c, None, None, None))["kg"]
-        self.assertEqual(kg("AEGS_Gladius"), 48552)
-        self.assertIn("kg:SKG[shipK],weak:", sc_slate_k2.K2_JS)
+        get = lambda c: json.loads(sc_stats.tlm_api_get("/api/telemetry/ship?c=" + c, None, None, None))
+        self.assertEqual(get("AEGS_Gladius")["kg"], 48552)
+        self.assertEqual((get("RSI_Zeus_CL")["kg"], get("RSI_Zeus_CL")["scu"]), (276600, 128))
+        self.assertIn("scu:(SKG[shipK]||[])[1],air:f.density,bike:bk,weak:", sc_slate_k2.K2_JS)
 
 
 if __name__ == "__main__":

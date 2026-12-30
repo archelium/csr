@@ -2018,14 +2018,14 @@ function fmtEta(s){s=Math.max(0,Math.round(s));return s>=60?Math.floor(s/60)+'m 
 function fmtDist(m){return m>=1e9?(m/1e9).toFixed(1)+' Gm':m>=1e6?(m/1e6).toFixed(1)+' Mm':m>=1e3?(m/1e3).toFixed(1)+' km':Math.round(m)+' m'}
 function agoMin(t){const m=Math.max(0,Math.round((Date.now()/1000-t)/60));return m<1?'now':m+' min'}
 function registerShip(p){const c=Object.assign({},p,{pilotGunList:p.pilotGuns||[]});
- SHIPS[p.class]=fromCaps(c);if(p.comp)WA.comp[p.class.toLowerCase()]=p.comp;if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;if(p.kg)SKG[p.class]=p.kg;if(!p.speeds&&p.topSpeed)p.speeds=[p.topSpeed,p.topSpeed,p.topSpeed];if(p.speeds)SPEEDS[p.class]=p.speeds;
+ SHIPS[p.class]=fromCaps(c);if(p.comp)WA.comp[p.class.toLowerCase()]=p.comp;if(p.shape)SHAPE[p.class]=p.shape;if(p.dims)SDIM[p.class]=p.dims;SKG[p.class]=[p.kg,p.scu];if(!p.speeds&&p.topSpeed)p.speeds=[p.topSpeed,p.topSpeed,p.topSpeed];if(p.speeds)SPEEDS[p.class]=p.speeds;
  if(!ALLSHIPS.some(x=>x.class===p.class))ALLSHIPS.push(c)}
 /* one request per class, kept for the page's life; a class asked under another spelling is aliased */
 const SHIPPEND=new Set();
 async function loadShip(cls){if(!cls||SHIPS[cls]||SHIPPEND.has(cls)||SHIPFAIL[cls])return;SHIPPEND.add(cls);
  try{const r=await fetch(api('/api/telemetry/ship?c='+encodeURIComponent(cls)),{credentials:'same-origin'});
   if(r.ok){const p=await r.json();registerShip(p);
-   if(p.class!==cls){SHIPS[cls]=SHIPS[p.class];if(p.comp)WA.comp[cls.toLowerCase()]=p.comp;if(p.shape)SHAPE[cls]=p.shape;if(p.dims)SDIM[cls]=p.dims;if(p.kg)SKG[cls]=p.kg;if(p.speeds)SPEEDS[cls]=p.speeds}
+   if(p.class!==cls){SHIPS[cls]=SHIPS[p.class];if(p.comp)WA.comp[cls.toLowerCase()]=p.comp;if(p.shape)SHAPE[cls]=p.shape;if(p.dims)SDIM[cls]=p.dims;SKG[cls]=[p.kg,p.scu];if(p.speeds)SPEEDS[cls]=p.speeds}
    render()}else SHIPFAIL[cls]=1}catch(e){}finally{SHIPPEND.delete(cls)}}
 const GICON={alert:'i-skull',msn:'i-obj',money:'i-pay',people:'i-party',ship:'i-land',zone:'i-zone',tip:'i-bell',bp:'i-bp'};
 function applyModel(){const M=MODEL,f=M.flight;
@@ -2453,23 +2453,27 @@ function findPlace(path, order, has) {
 /* Low altitude warning, stepped with every fast frame. Measured on 28 recordings (Dec 2026), see tests/test_slate_low.py.
    pull: gear up, sinking over 12 m/s, and with 1.5 s to react and hard braking the ship just makes it. sink: the same 2 s earlier, amber. Not when
    red would follow within a second, and not while the ship already brakes hard enough. Also gear down, over 14 m/s, under 1.5 s.
-   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed, len, kg, weak: thrusters damaged or without power, alt}.
+   gear: gear still up while settling below 25 m. i: {gnd (radar height or null), vsi, speed, gear, landed, len, kg, scu, air, weak: thrusters damaged or without power, bike, alt}.
    pull also when the ground comes up at the ship: gear up, over 40 m/s, radar height falling over 20 m/s and
    under 2.5 s to zero, for 0.4 s (radar jumps over cliffs and buildings).
    Once on it stays until there is 15 % more room than needed, and ends at once in a climb. A banked frame without radar is bridged for 0.7 s.
    Returns the new state, .w is the warning. */
 /* m/s2 a ship brakes a sink with, by its mass in t. The best 5 % of what was flown is 22 to 29, 18 to 25, 8 to 13 and 6 to 9. The game files have the
-   thrust, not which thrusters point down. A ship without a mass counts as a slow one of its length, damaged thrusters bring half */
+   thrust, not which thrusters point down. What isn't known counts as worse: no mass as a slow ship of its length, never the lightest. Damaged thrusters bring
+   half. A ship made for cargo four fifths: the hold isn't sent, a Zeus CL braked worse than an ES of the same mass. No air four fifths, only a few readings.
+   Less gravity only helps. Bikes keep their old limit */
 const LOW_BRAKE = [[120, 17], [1000, 14], [10000, 7], [Infinity, 5]];
-function lowBrake(kg, len, weak) {
-  const t = kg > 0 ? kg / 1000 : len > 150 ? 20000 : len > 0 && len <= 60 ? 500 : 5000;
-  return LOW_BRAKE.find(c => t < c[0])[1] * (weak ? .5 : 1);
+function lowBrake(i) {
+  if (i.bike) return 6.5;
+  const t = i.kg > 0 ? i.kg / 1000 : i.len > 150 ? 20000 : i.len > 0 && i.len <= 60 ? 500 : 5000;
+  return LOW_BRAKE.find(c => t < c[0])[1] * (i.weak ? .5 : 1) * (i.scu > 0 && i.scu >= t * .15 ? .8 : 1) * (i.air != null && i.air < .02 ? .8 : 1);
 }
 /* metres to stop a sink of v: time to react, then braking. 8 s (10 s for amber) are enough where a ship brakes over 10 m/s2 */
 function lowStop(v, a, react) { const m = v * react + v * v / (2 * a); return a > 10 ? Math.min(m, v * (react > 2 ? 10 : 8)) : m; }
 /* the radar measures from the middle of the ship. Landed that is 0.11 to 0.17 of its length. No pitch is sent: in flight the nose points where it goes.
    A slow sink is mostly flat, but a Zeus nose down touched at 28 m: half of that counts, and never more than for a ship of 46 m */
-function lowBelly(len, sink, speed) {
+function lowBelly(len, sink, speed, bike) {
+  if (bike) return (len || 0) / 2;
   const n = (len || 0) / 2, v = Math.max(speed || 0, sink, 1), f = Math.max(0, Math.min(1, (v - 40) / 20));
   return Math.max(4, .15 * (len || 0)) + Math.min(1, sink / v) * (n * f + Math.min(n, 23) / 2 * (1 - f));
 }
@@ -2508,9 +2512,11 @@ function lowAlt(S, i, nowS) {
     else if (i.gear === 'RETRACTED' && i.gnd < 25 && (i.speed || 0) < 15 && sink > 1) w = 'gear';
   }
   if (sink < 40 || eg != null) ng = null;
-  if (up && !i.landed && w !== 'pull' && (sink > 12 || sink > 6 && p.w === 'pull')) {
-    const a = lowBrake(i.kg, i.len, i.weak), known = eg != null || i.alt != null, room = (eg == null ? i.alt : eg) - lowBelly(i.len, sink, i.speed), was = {pull: 2, sink: 1}[p.w] || 0;
-    const red = lowStop(sink, a, 1.5), amber = lowStop(sink, a, 3.5);
+  /* let go from a hover it falls faster every moment, straight down: what it does a second from now counts */
+  const fall = !i.bike && br < -8.5 && sink < 30 && sink > .8 * (i.speed || 0) ? Math.min(10, -br) : 0;
+  if (up && !i.landed && w !== 'pull' && (sink > (i.bike ? 10 : 12) || sink > 6 && (p.w === 'pull' || fall))) {
+    const a = lowBrake(i), known = eg != null || i.alt != null, room = (eg == null ? i.alt : eg) - lowBelly(i.len, sink, i.speed, i.bike), was = {pull: 2, sink: 1}[p.w] || 0;
+    const red = i.bike ? Math.min(lowStop(sink, a, 2), sink * 8) : lowStop(sink + fall, a, 1.5) - fall, amber = lowStop(sink + fall, a, 3.5);
     if (known && room < red * (was > 1 ? 1.15 : 1)) w = 'pull';
     else if (known && sink > 14 && room < amber * (was ? 1.15 : 1) && (was || room > red + sink) && !(br > 2 && sink * sink / (2 * br) < room * .7)) w = 'sink';
     /* ground never seen on the way down: at least sea level is there, and too fast for the radar's 500 m. A mountain on Nyx I is 5.6 km high. Said once a
