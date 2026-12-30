@@ -14,6 +14,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_update as U  # noqa: E402
 
+os.environ.pop("CSR_NO_UPDATE_CHECK", None)      # set for test copies of CSR, these tests are about the check itself
+
 EXE = bytes(range(256)) * 4096                 # 1 MB
 SHA = hashlib.sha256(EXE).hexdigest()
 

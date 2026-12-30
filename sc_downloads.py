@@ -36,7 +36,7 @@ SPARE = .95                                      # the limit takes a bit more th
 MB = 1000 * 1000
 MODELS = {"ship": "ships", "armor": "armor", "gun": "guns"}
 TEXTURES = (("armor-", "armor"), ("hand-", "fps"), ("parts-", "guns"),
-            ("textures-i", "fps"), ("textures-k", "fps"))      # by the name of the pack, the rest are the ships'. i and k: muzzle flashes and heat
+            ("textures-i", "fps"), ("textures-k", "fps"), ("textures-l", "fps"))      # by the name of the pack, the rest are the ships'. i, k and l: muzzle flashes, heat and smoke
 
 
 def uses():

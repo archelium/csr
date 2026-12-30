@@ -4,7 +4,7 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   specs: [{...}], each one once. of: {class lowercased: [number, name, maker, class, grade]}, short when the end is empty. makers: [name]. ships: {class lowercased: {...}}
   k kind (KINDS), s size, hp, kg, use power segments, em, ir, own 1 for a gun or mount made for one ship
   gun, utility, weapon: dmg and boom by type, drop [metres without loss, loss a metre, least], v m/s, range m, modes, mag rounds, cap shots, regen shots/s
-  modes: m name, rpm, x hits a shot, n shots a burst, wait s, charge s, full damage factor when charged, dps for beams
+  modes: m name, rpm, x hits a shot, n shots a burst, wait s, charge s, full damage factor when charged, dps for beams, dmg when it fires the magazine's second kind of shot, hot % of heat where it takes over
   armor: slot, w weight, cut % taken off by type, temp [low, high], rad REM, scrub REM/s, cores that a backpack fits
   t what else decides where a part goes: torpedo, bomb, ground, mining, Small, Medium, Gadget
   weapon: fit {o optic, b barrel, u underbarrel: [smallest, largest, ammo]}. attachment: at o b u, ammo b e
