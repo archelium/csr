@@ -15,9 +15,6 @@ LOADSAVE_CSS = r"""
 .lo-bar{height:1rem;margin:.3rem 0 .2rem;position:relative;background:var(--wellbg);box-shadow:inset 0 0 0 1px var(--l1)}.lo-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,var(--accent-hi),var(--accent))}.lo-bar u{position:absolute;top:-.22rem;bottom:-.22rem;width:2px;margin-left:-1px;background:var(--tx)}
 .lo-mo{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.5rem;height:1.9rem;color:var(--lb)}.lo-mo:hover{color:var(--tx)}.lo-mo:focus-visible{outline:1px solid var(--accent-hi);outline-offset:-1px}.lo-mo svg{width:.8rem}.lo-mo[aria-expanded=true] svg{transform:rotate(180deg)}
 #hgLow.all{overflow:auto;scrollbar-width:thin;align-content:start}.hg-b:not(.pk,.sz)>#hgLow.all{height:46vh}
-/* the loadouts of a ship, over its picture */
-.lo-c.up{z-index:5}.lo-c .hx-a svg{filter:drop-shadow(0 0 3px var(--bg))}.lo-pop{position:absolute;left:.6rem;right:.6rem;top:.6rem;z-index:6;max-height:17rem;overflow:auto;scrollbar-width:thin;background:var(--menu-bg);box-shadow:var(--menu-shadow),inset 0 0 0 1px var(--l1);border-radius:.3rem}.lo-pop button{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.7rem;align-items:center;min-height:2.45rem;padding:0 .9rem}.lo-pop button+button{border-top:1px solid var(--l2)}.lo-pop button:is(:hover,:focus-visible){background:var(--selt)}.lo-pop small{color:var(--lb)}.lo-pop .new{color:var(--accent-text);position:sticky;bottom:0;background:var(--menu-bg)}
-.lo-c .lo-st{font-weight:var(--w-text)}
 /* changing a part: the choice of what is changed is large, the row of parts makes room for the list */
 .hg-b.pp .hg-i{display:none}.hg-b.pp:not(.sz){grid-template-rows:minmax(0,.62fr) var(--gp) minmax(0,1fr)}
 .lo-who{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;padding:.6rem var(--in,1rem) .1rem;flex:none}.lo-who>span:first-child{color:var(--lb);margin-right:.35rem}.lo-who button{all:unset;box-sizing:border-box;cursor:pointer;height:2.1rem;padding:0 1.05rem;display:flex;align-items:center;border-radius:.2rem;box-shadow:inset 0 0 0 1px var(--l1)}.lo-who button:hover{box-shadow:inset 0 0 0 1px var(--l3)}.lo-who button.on{background:var(--selt);box-shadow:inset 0 0 0 1px var(--accent-hi),0 0 .7rem var(--accent-dim)}.lo-who button:focus-visible{outline:1px solid var(--accent-hi);outline-offset:2px}
@@ -69,8 +66,8 @@ function loSaveGo(then,no){ const go=()=>loSave().then(ok=>{ if(ok&&then) then()
 // back to what is saved. A new one is gone then, the list is next
 function loDiscard(){ const id=LO.cur.id, s=loSaved(id); loForget(id); LO.err=''; loSay(''); HG.was=null; if(s) loUse(s); else Object.assign(LO,{view:'',cur:null,base:'',hist:[],slot:null}); if(!s) HG.pick=''; }
 // something wants to leave this loadout. True: it has changes and asks, go() comes after Save or Discard, no() after Cancel
-function loHold(go,no){ if(section!=='loadouts'||LO.view!=='one'||!loDirty()) return false;
-  sureAsk({t:'Save Changes?',n:LO.cur.name,go:'Save',alt:'Discard'},()=>loSaveGo(go,no),no,()=>{ loDiscard(); go(); }); return true; }
+function loHold(go,no,at){ if(section!=='loadouts'||LO.view!=='one'||!loDirty()) return false;
+  sureAsk({t:'Save Changes?',n:LO.cur.name,go:'Save',mid:'Discard',...(at!==undefined?{at}:{})},()=>loSaveGo(go,no),no,()=>{ loDiscard(); go(); }); return true; }
 // the menu, the logo and the way back to the list, before anybody else hears the click
 addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-sec],#homeBtn,[data-lo="list"]'); if(!b||!loHold(()=>b.isConnected?b.click():gotoSec('loadouts'))) return; e.preventDefault(); e.stopImmediatePropagation(); },true);
 // CSR's own reload keeps everything and asks nothing
@@ -80,13 +77,6 @@ document.addEventListener('keydown',e=>{ if(section==='loadouts'&&LO.view==='one
 // a new name for a loadout in the list, saved at once
 function loRename(id){ const s=loSaved(id), k=loKept()[id], L=k||s; if(!L) return; loAskName('Rename',L.name,async n=>{ if(k){ const d=loKept(); d[id]={...k,name:n}; loKeepAll(d); } if(s){ const N={...s,name:n}, r=await loPost({do:'save',loadout:N}); LO.err=r.ok?'':r.error||'Not saved.'; if(r.ok){ LO.list=LO.list.map(x=>x.id===id?N:x); if(k&&loKey(loKept()[id])===loKey(N)) loForget(id); } } loDraw(); }); }
 
-// ==== a ship you have loadouts for: which one, or a new one ====
-const loHave=c=>{ const f=loFamily(c), k=loKept(), own=L=>L.kind==='ship'&&loFamily(L.of)===f; return [...Object.values(k).filter(L=>own(L)&&!loSaved(L.id)),...(LO.list||[]).filter(own).map(L=>k[L.id]||L)]; };
-const loSub=L=>{ if(loKept()[L.id]) return '<b class="lo-st">Not Saved</b>'; const K=loKnown(L), n=K?loChanged(IT.d,K)+((K.look||{}).paint?1:0):0; return !K?'':n?plural(n,'Change'):'Stock'; };
-const loMenu=(c,H)=>`<div class="lo-pop" role="menu" aria-label="Your Loadouts">${H.map(L=>`<button type="button" role="menuitem" data-loc="${attrEsc(L.id)}"><span class="s-cutoff">${esc(L.name)}</span><small>${loSub(L)}</small></button>`).join('')}<button type="button" role="menuitem" class="new" data-lofresh="${attrEsc(c)}">New Loadout</button></div>`;
-function loPop(c){ const was=LO.pop; LO.pop=c; loBody(); const e=c?$('.lo-pop button'):document.querySelector(`[data-loship="${CSS.escape(was)}"]`); if(e) e.focus({preventScroll:true}); const m=$('.lo-pop'); if(m) m.scrollIntoView({block:'nearest'}); }
-addEventListener('pointerdown',e=>{ if(LO.pop&&section==='loadouts'&&!e.target.closest('.lo-pop,[data-loship]')){ LO.pop=''; if($('.lo-pop')) loBody(); } });
-document.addEventListener('keydown',e=>{ const m=e.target.closest&&e.target.closest('.lo-pop'); if(!m) return; const B=[...m.querySelectorAll('button')], i=B.indexOf(e.target), n={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:B.length-1}[e.key]; if(e.key==='Escape'){ e.preventDefault(); loPop(''); } else if(n!=null){ e.preventDefault(); B[(n+B.length)%B.length].focus(); } });
 const loIco=(ic,t,attr,cls='')=>`<button type="button" class="s-btn ic ${cls}" title="${t}" aria-label="${t}" ${attr}>${icon(ic)}</button>`;
 
 // ==== the values as bars, the stock ship as a line in them ====

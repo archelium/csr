@@ -7,6 +7,7 @@ slots and slots of unknown size keep their stock part. The sums are the ones a s
 game can answer has no number: damage over time with heat and ammo, the signature in flight, how several pieces of armor add up."""
 
 import sc_csr_editions
+import sc_csr_loadfind
 import sc_csr_loadgear
 import sc_csr_loadsave
 import sc_csr_shiplog
@@ -221,13 +222,13 @@ if(typeof module!=='undefined') Object.assign(module.exports,{loUnseen,loTags,lo
 
 LOADOUTS_JS = r"""
 // ==== loadouts ====
-const LO={list:null,worn:{},at:0,cur:null,view:'',slot:null,all:false,q:'',cmp:null,err:'',base:'',auto:'',pop:'',pure:null,more:false,reload:false,hist:[],say:null,st:0,find:'',every:false};
+const LO={list:null,worn:{},at:0,cur:null,view:'',slot:null,all:false,q:'',cmp:null,err:'',base:'',auto:'',pop:'',popm:'',pure:null,more:false,reload:false,hist:[],say:null,st:0,find:'',every:false};
 const loGet=()=>{ LO.at=Date.now(); return fetch('/api/loadouts').then(r=>r.json()).then(d=>{ LO.list=d.loadouts||[]; LO.worn=d.worn||{}; LO.ships=d.ships||[]; LO.known=d.known||{}; }).catch(()=>{ LO.err='Loadouts could not be loaded.'; LO.list=LO.list||[]; }); };
 const loPost=b=>fetch('/api/loadouts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,error:'Not saved. CSR does not answer.'}));
 const loName=n=>{ const T=new Set((LO.list||[]).map(x=>x.name)); let i=2, m=n; while(T.has(m)) m=`${n} ${i++}`; return m; };
 // a new one starts as it is, that is no change. dirty: it brings something with it that isn't saved anywhere
 const loNew=(kind,of,items,dirty)=>{ const L={id:hgId(),name:loName(kind==='ship'?IT.d.by[of].n:'Gear'),kind,of:of||'',items:items||{}}; loUse(L,dirty?'':loKey(L)); LO.auto=L.name; LO.pure=L; loShow(); };
-const loShow=()=>{ Object.assign(HG,{open:'',pick:'',who:'',was:null,sort:0,up:null}); if(LO.cur&&LO.cur.kind==='ship'){ const p=/PTU|EPTU/i.test(LO.cur.game||'')&&IT.d&&IT.d.other; if(!p) HG.v=''; else if(!HG.v) setTimeout(()=>hgVersion('ptu')); } Object.assign(LO,{view:'one',slot:null,all:false,q:'',hist:[],say:null,cmp:null}); GSV.at=''; gotoSec('loadouts'); };
+const loShow=()=>{ Object.assign(HG,{open:'',pick:'',who:'',was:null,sort:0,up:null}); if(LO.cur&&LO.cur.kind==='ship'){ const p=/PTU|EPTU/i.test(LO.cur.game||'')&&IT.d&&IT.d.other; if(!p) HG.v=''; else if(!HG.v) setTimeout(()=>hgVersion('ptu')); } Object.assign(LO,{view:'one',slot:null,all:false,q:'',hist:[],say:null,cmp:null,pop:'',popm:''}); GSV.at=''; gotoSec('loadouts'); };
 // ---- a step: what it was before is kept for Undo, and said in a line at the bottom when something went away
 const loSay=(text,undo)=>{ clearTimeout(LO.st); LO.say=text?{text,undo}:null; if(text) LO.st=setTimeout(()=>{ LO.say=null; const e=$('.hg-u'); if(e) e.remove(); },9000); };
 const loSaid=()=>LO.say?`<div class="hg-u" role="status"><span class="s-cutoff">${esc(LO.say.text)}</span><button type="button" class="s-btn s p" data-lo="undone">Undo</button></div>`:'';
@@ -245,7 +246,7 @@ const loGone=id=>{ const L=LO.cur&&LO.cur.id===id?LO.cur:loFind(id); if(L) sureA
 // Undo saves it again
 function loDrop(id){ const L=loSaved(id); const gone=()=>{ loForget(id); LO.list=LO.list.filter(x=>x.id!==id); if(LO.view==='one') Object.assign(LO,{view:'',cur:null}); loDraw(); }; if(!L){ gone(); return; }
   loPost({do:'remove',id}).then(r=>{ if(!r.ok){ LO.err=r.error||'Not deleted.'; loDraw(); return; } LO.err=''; loSay(`${L.name} Deleted`,()=>{ loSay(''); loPost({do:'save',loadout:L}).then(q=>{ LO.err=q.ok?'':q.error||'Not saved.'; if(q.ok&&!LO.list.some(x=>x.id===id)) LO.list=[L,...LO.list]; loDraw(); }); }); gone(); }); }
-const loOpen=id=>{ LO.pop=''; const L=loFind(id)||(LO.extra&&LO.extra.id===id?LO.extra:null); if(L){ loUse(L); loShow(); } };
+const loOpen=id=>{ const L=loFind(id)||(LO.extra&&LO.extra.id===id?LO.extra:null); if(L){ loUse(L); loShow(); } };
 const loKnown=L=>{ if(L.kind!=='ship') return L; const c=itCls(L.of); return c&&IT.d.ships[c]?{...L,of:c}:null; };
 const loItem=c=>loD().by[c]||IT.d.by[c]||{c,n:c,m:'',k:'gone',x:{},sk:[]}, loTitle=c=>{ const r=loItem(c), s=r.sk.find(q=>q[0]===c); return s?s[1]:r.k==='gone'&&loD().spec(c)?'Built In':r.n||'Built In'; };
 const loPicOf=c=>`<span class="s-slot">${c?itPic({...loItem(c),c}):''}</span>`;
@@ -260,25 +261,11 @@ const loBack=(to,t)=>`<a href="#" class="s-m" data-lo="${to}">\u2039 ${t}</a>`, 
 // ---- the start page: one search over ships and saved loadouts, large pictures, one click to a new one
 function loList(){
   if(Date.now()-LO.at>5000) loGet().then(()=>{ if(section==='loadouts'&&LO.view!=='one'&&LO.view!=='cmp'){ if($('#loBody')&&!LO.cmp) loBody(); else loList(); } });
-  const D=IT.d, C=LO.cmp, worn=Object.keys(LO.worn).filter(k=>D.by[LO.worn[k].c]).length;
-  $('#content').innerHTML=`<div class="s-page lo-b"><div class="s-head"><h1>${C?'Compare Two':'Loadouts'}</h1><div class="rt"><span id="loErr">${loErr()}</span>${C?loBtn('close','Cancel','data-lo="nocmp"'):LO.list.length>1?loBtn('scales','Compare Two','data-lo="cmp"'):''}</div></div>${C?'':loSeek('loFind',LO.list.length?'Find a Ship or a Saved Loadout':'Find a Ship',LO.find,'big')+`<div class="lo-bt">${loBtn('helmet','New Gear Loadout','data-lo="gear"')}${worn?loBtn('profile','From What You Wear','data-lo="worn"'):''}${loBtn('import','Load a Code','data-lo="load"')}${loBtn('ship','All Ships',`data-lo="every" aria-pressed="${LO.every}"`)}</div>`}<div id="loF"></div><div id="loBody"></div>${loSaid()}</div>`;
-  loBody(); const f=$('#loFind'); if(f&&!C){ f.oninput=e=>{ LO.find=e.target.value; loBody(); }; f.onkeydown=e=>{ if(e.key==='Enter'){ const b=$('#loBody [data-loc],#loBody [data-loship]'); if(b&&LO.find.trim()) b.click(); } }; }
+  const D=IT.d, C=LO.cmp;
+  $('#content').innerHTML=`<div class="s-page lo-b"><div class="s-head"><h1>${C?'Compare Two':'Loadouts'}</h1><div class="rt"><span id="loErr">${loErr()}</span>${C?loBtn('close','Cancel','data-lo="nocmp"'):LO.list.length>1?loBtn('scales','Compare Two','data-lo="cmp"'):''}</div></div>${C?`<div class="lo-pk">${C.length?`<span>First</span>${loBtn('close',esc((loSaved(C[0])||{}).name||''),`data-loc="${attrEsc(C[0])}" title="Take Out"`)}`:'<span>Pick the First One</span>'}</div>`:loSeek('loFind',LO.list.length?'Find a Ship or a Saved Loadout':'Find a Ship',LO.find,'big')+`<div class="lo-bt">${loBtn('import','Load a Code','data-lo="load"')}${loBtn('ship','All Ships',`data-lo="every" aria-pressed="${LO.every}"`)}</div>`}<div id="loF"></div><div id="loBody"></div>${loSaid()}</div>`;
+  loBody(); const f=$('#loFind'); if(f&&!C){ f.oninput=e=>{ LO.find=e.target.value; LO.pop=''; loBody(); }; f.onkeydown=e=>{ if(e.key==='Enter'){ const b=$('#loBody [data-loc],#loBody [data-loship]'); if(b&&LO.find.trim()) b.click(); } }; }
 }
 const loEdName=c=>{ const k=itCls(c)||c, e=((IT.d.eds||{})[(IT.d.edOf||{})[k]]||[]).find(e=>e[0]===k); return e?e[1]:''; };
-function loBody(){
-  const D=IT.d, C=LO.cmp, q=C?'':LO.find.trim().toLowerCase(), has=t=>q.split(/\s+/).every(w=>t.toLowerCase().includes(w)), first=C&&C[0]&&LO.list.find(x=>x.id===C[0]);
-  const kept=C?{}:loKept(), card=L=>{ const open=!!kept[L.id], K=loKnown(L), n=K?(K.kind==='ship'?loChanged(D,K)+((K.look||{}).paint?1:0):loSlots(D,K).filter(s=>s.cur).length):0, on=C&&C.includes(L.id), W=K&&K.kind==='person'?['helmet','core','legs','p','s','a'].map(k=>loPicOf((L.items[k]||{}).c)).join(''):'', V=K&&K.kind==='ship'?loStats(D,K):[], v=k=>{ const r=V.find(z=>z.k===k); return r&&r.v?itNum(r.v)+' '+r.u:''; };
-    return `<div class="lo-c"><button type="button" class="s-ship ${on?'s-sel':''}" data-loc="${attrEsc(L.id)}" ${C?`aria-pressed="${!!on}"`:''} ${C&&(!K||first&&first.kind!==L.kind)?'disabled':''}><span class="im">${W?`<span class="lo-w">${W}</span>`:(L.look||{}).paint?picHtml('paint',(K||L).of+'~'+L.look.paint,{sil:'ship'}):picHtml('ship',L.of,{s:480,sil:'ship'})}</span><span class="cp"><span class="l1"><span class="s-cutoff">${esc(L.name)}</span></span><small class="l2"><span class="s-cutoff">${open?'<b class="lo-st">Not Saved</b> ':''}${!K?'Not in the Catalog':K.kind==='ship'?[L.name.startsWith(D.by[loFamily(K.of)].n)||L.name.startsWith(D.by[K.of].n)?'':esc(D.by[loFamily(K.of)].n),K.of===loFamily(K.of)?'':esc(loEdName(K.of)),slTag(L),n?plural(n,'Change'):'Stock'].filter(Boolean).join(', '):plural(n,'Item')}</span><span>${[v('burst'),v('shield')].filter(Boolean).join(', ')}</span></small></span></button>${C?'':`<span class="hx-a"><button type="button" data-loname="${attrEsc(L.id)}" title="Rename" aria-label="Rename ${attrEsc(L.name)}">${icon('edit')}</button><button type="button" class="x" data-lodel="${attrEsc(L.id)}" title="Delete" aria-label="Delete ${attrEsc(L.name)}">${icon('close')}</button></span>`}</div>`; };
-  const ship=([r,f,e])=>{ const c=e||r.c, H=LO.pop===c?loHave(c):[]; return `<div class="lo-c ${H.length?'up':''}"><button type="button" class="s-ship ${H.length?'s-sel':''}" data-loship="${attrEsc(c)}" ${loHave(c).length?`aria-haspopup="menu" aria-expanded="${H.length>0}"`:''}><span class="im">${picHtml('ship',e||r.c,{s:480,sil:'ship'})}</span><span class="cp"><span class="l1"><span class="s-cutoff">${esc(r.n)}</span></span><small class="l2"><span class="s-cutoff">${esc(e?loEdName(e):r.m)}</span><span>${f?hrs(f.h)+' h':''}</span></small></span></button>${H.length?loMenu(c,H):''}</div>`; }, grid=(t,n,L)=>secBox(t,n,`<div class="s-ships">${L.join('')}</div>`,'','lo-g');
-  // the hours on all editions of a ship together
-  const flown=r=>{ const F=(r.ed||[[r.c]]).map(e=>itFlown(e[0])).filter(Boolean); return F.length?{h:F.reduce((a,f)=>a+f.h,0)}:null; };
-  const mine=[...Object.values(kept).filter(L=>!loSaved(L.id)),...LO.list.map(L=>kept[L.id]||L)].filter(L=>!q||has(L.name+' '+(L.kind==='ship'?((D.by[itCls(L.of)]||{}).n||'')+' '+((D.by[loFamily(L.of)]||{}).n||'')+' '+loEdName(L.of):'gear'))), A=C?[]:D.list.filter(r=>r.k==='ship'&&r.x.load.length&&(!q||has(r.n+' '+r.m)||itEdHit(r,q.split(/\s+/)))), S=(!C&&LO.every&&A.length?flShow($('#loF'),'lo ship','ship',A,loBody):(($('#loF')||{}).innerHTML='',A)).map(r=>[r,flown(r),q?itEdHit(r,q.split(/\s+/)):null]).sort((a,b)=>(b[1]?b[1].h+1:0)-(a[1]?a[1].h+1:0)||a[0].n.localeCompare(b[0].n)), F=S.filter(x=>x[1]);
-  const ships=!S.length&&LO.every&&!C?'<div class="s-empty">Nothing Found</div>':q?S.length?grid('Ships',fmt(S.length),S.map(ship)):'':C?'':LO.every?(F.length?grid('Your Ships','Hours Flown',F.map(ship)):'')+grid('All Ships',fmt(S.length),[...S].sort((a,b)=>a[0].n.localeCompare(b[0].n)).map(ship)):F.length?grid('Your Ships','Hours Flown',F.slice(0,LO.list.length?10:15).map(ship)):grid('All Ships',fmt(S.length),S.map(ship));
-  const saved=mine.length?grid('Saved',fmt(mine.length),mine.map(card)):'';
-  $('#loBody').innerHTML=(LO.every&&!C?ships+saved:saved+ships)||      // the filters are for the ships right below them
-    '<div class="s-empty">Nothing Found</div>';
-}
-
 const loRow=(attr,c,n,sub,v,o={})=>`<button type="button" class="it-r ${o.on?'s-sel':''}" ${attr} ${o.on!=null?`aria-pressed="${!!o.on}"`:''} ${o.off?'disabled':''}>${loPicOf(c)}<span style="min-width:0"><span class="s-cutoff ${c?'':'s-m'}" style="display:block">${esc(n)}</span>${sub?`<small class="s-cutoff ${o.bad?'s-bad':''}">${sub}</small>`:''}${o.bar||''}</span><span class="v">${v||''}</span></button>`;
 const LO_WORD={L:'Light',M:'Medium',H:'Heavy'}, loText=r=>(r.n+' '+r.m+' '+r.cl+' '+(LO_WORD[r.x.w]||'')).toLowerCase();
 const loMain=(r,s)=>{ if(s.kind==='life') return ''; if(s.kind==='rack') return loRack(IT.d,r.c); if(['attachment','utility'].includes(s.kind)||r.k==='tool') return ''; const v=(itCols(r.k)[0]||[0,()=>null])[1](r.x); return v?itNum(v)+(s.kind==='armor'?' %':''):''; };
@@ -469,19 +456,16 @@ document.addEventListener('keydown',e=>{ if(section!=='loadouts'||HG.box) return
 addEventListener('resize',()=>{ if($('.hg-s')) requestAnimationFrame(()=>{ hgRow(); hgRoom(SH.v); hgLines(); hgMore(); }); });
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;
   if(b=t('lonew')){ e.preventDefault(); const c=b.dataset.lonew; (LO.list?Promise.resolve():loGet()).then(()=>loNew('ship',c)); }
-  else if(b=t('loship')){ const c=b.dataset.loship; if(!loHave(c).length) loNew('ship',c); else loPop(LO.pop===c?'':c); }
-  else if(b=t('lofresh')){ LO.pop=''; loNew('ship',b.dataset.lofresh); }
-  else if(b=t('loname')) loRename(b.dataset.loname);
-  else if(b=t('lodel')) loGone(b.dataset.lodel);
+    else if(b=t('lodel')) loGone(b.dataset.lodel);
   else if(b=t('looff')){ const id=b.dataset.looff; sureTwice(b,'Remove?',()=>loOut(id,true)); }
   else if(b=t('lostock')){ const id=b.dataset.lostock; sureTwice(b,id==='paint'?'Factory Paint?':'Back to Stock?',()=>loOut(id,false)); }
-  else if(b=t('loc')){ const id=b.dataset.loc; if(LO.cmp&&LO.view!=='cmp'){ LO.cmp=LO.cmp.includes(id)?LO.cmp.filter(x=>x!==id):[...LO.cmp,id]; if(LO.cmp.length===2) LO.view='cmp'; loDraw(); } else loOpen(id); }
+  else if(b=t('loc')){ const id=b.dataset.loc; if(LO.cmp&&LO.view!=='cmp'){ LO.cmp=LO.cmp.includes(id)?LO.cmp.filter(x=>x!==id):[...LO.cmp,id]; if(LO.cmp.length===2) LO.view='cmp'; LO.pop=''; loDraw(); } else loOpen(id); }
   else if(b=t('los')){ const S=loSlots(IT.d,loKnown(LO.cur)), was=S.find(q=>q.id===LO.slot), id=b.dataset.los, q=S.find(q=>q.id===id), want=q&&q.shut&&!q.cur?GS_FIRST[id]:id, off=!want||LO.slot===want&&want===id; GSV.at=off?gsOf(was)==='armor'?'armor':'sum':''; LO.slot=off?null:want; pkLoad(); loDraw(); const n=document.querySelector(`${b.hasAttribute('data-gsc')?'[data-gsc]':''}[data-los="${CSS.escape(LO.slot||id||(was||{}).id||'')}"]`); if(n) n.focus({preventScroll:true}); }
   else if(b=t('loput')){ const L=loKnown(LO.cur), S=loSlots(IT.d,L), s=S.find(q=>q.id===LO.slot), c=b.dataset.loput; if(s&&c!==s.cur) { loStep(loPut(IT.d,L,[s],c)); const n=document.querySelector(`#loK [data-loput="${CSS.escape(c)}"]`); if(n) n.focus({preventScroll:true}); } }
   else if(b=t('lospec')){ LO.pass=true; itOpen(b.dataset.lospec,'loadouts'); LO.pass=false; }      // there and back, nothing is asked
   else if(b=t('lo')){ e.preventDefault(); const a=b.dataset.lo;
-    if(a==='list'){ Object.assign(LO,{view:'',cmp:null,say:null}); loDraw(); } else if(a==='save') loSaveGo(()=>loDraw()); else if(a==='discard') sureAsk({t:'Discard Changes?',n:LO.cur.name,lost:1,go:'Discard'},()=>{ loDiscard(); loDraw(); }); else if(a==='name'){ const i=$('#loName'); i.focus(); i.select(); } else if(a==='every'){ LO.every=!LO.every; LO.find=''; loDraw(); const n=$('[data-lo="every"]'); if(n) n.focus(); } else if(a==='gear') loNew('person'); else if(a==='worn'){ const I={}; for(const k in LO.worn) if(IT.d.by[LO.worn[k].c]) I[k]={c:LO.worn[k].c}; loNew('person','',I,true); loKeep(); }
-    else if(a==='cmp'||a==='nocmp'){ LO.cmp=a==='cmp'?[]:null; loDraw(); } else if(a==='undo') loUndo(); else if(a==='undone'){ const f=LO.say&&LO.say.undo; if(f) f(); }
+    if(a==='list'){ Object.assign(LO,{view:'',cmp:null,say:null}); loDraw(); } else if(a==='save') loSaveGo(()=>loDraw()); else if(a==='discard') sureAsk({t:'Discard Changes?',n:LO.cur.name,lost:1,go:'Discard'},()=>{ loDiscard(); loDraw(); }); else if(a==='name'){ const i=$('#loName'); i.focus(); i.select(); } else if(a==='every'){ LO.every=!LO.every; LO.find=LO.pop=''; loDraw(); const n=$('[data-lo="every"]'); if(n) n.focus(); } else if(a==='worn'){ const I={}; for(const k in LO.worn) if(IT.d.by[LO.worn[k].c]) I[k]={c:LO.worn[k].c}; loNew('person','',I,true); loKeep(); }
+    else if(a==='cmp'||a==='nocmp'){ LO.cmp=a==='cmp'?[]:null; LO.pop=''; loDraw(); } else if(a==='undo') loUndo(); else if(a==='undone'){ const f=LO.say&&LO.say.undo; if(f) f(); }
     else if(a==='stock'){ const ship=LO.cur.kind==='ship'; sureAsk({t:ship?'All Parts Back to Stock?':'Remove Everything?',n:LO.cur.name,go:ship?'All to Stock':'Remove All'},()=>{ const look={...(LO.cur.look||{})}; delete look.paint; const {log,...bare}=LO.cur; loStep({...bare,items:{},look},ship?'All Parts Back to Stock':'Everything Removed'); }); }
     else if(a==='copy'){ const L={...LO.cur,id:hgId(),name:loName(LO.cur.name.replace(/ \d+$/,''))}; loForget(LO.cur.id); loUse(L,''); LO.auto=L.name; loSay(''); loTouch(); loDraw(); }
     else if(a==='gone') loGone(LO.cur.id); }
@@ -490,4 +474,4 @@ document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`
 
 
 def script():
-    return LOADOUTS_MODEL_JS + sc_csr_loadsave.LOADSAVE_MODEL_JS + sc_csr_loadgear.LOADGEAR_MODEL_JS + sc_csr_editions.script() + LOADOUTS_JS + sc_csr_loadsave.LOADSAVE_JS + sc_csr_loadgear.LOADGEAR_JS + sc_csr_shiplog.script()
+    return LOADOUTS_MODEL_JS + sc_csr_loadsave.LOADSAVE_MODEL_JS + sc_csr_loadgear.LOADGEAR_MODEL_JS + sc_csr_editions.script() + LOADOUTS_JS + sc_csr_loadsave.LOADSAVE_JS + sc_csr_loadgear.LOADGEAR_JS + sc_csr_loadfind.LOADFIND_JS + sc_csr_shiplog.script()

@@ -50,7 +50,7 @@ class Saving(unittest.TestCase):
         self.assertEqual(page("LO.list=[OLD]; loOpen('savedone'); gun(0); const p=loSave(); gun(1); await p; return [loDirty(),!!loKept().savedone,LO.list[0].items[G].c===LO.cur.items[G].c];"), [True, True, False])
 
     def test_leaving_asks_save_discard_or_cancel(self):
-        a = page("LO.list=[OLD]; let went=0, no=0; const go=()=>went++; loOpen('savedone'); gun(); const h=loHold(go,()=>no++), q=ASKED[0]; q.no(); const c=[went,no,loDirty()]; q.alt(); const d=[went,loDirty(),Object.keys(loKept()).length,LO.cur.items]; gun(); loHold(go); ASKED[1].run(); await later(); return [h,q.o.t,q.o.n,q.o.go,q.o.alt,c,d,[went,loDirty(),SENT.length]];")
+        a = page("LO.list=[OLD]; let went=0, no=0; const go=()=>went++; loOpen('savedone'); gun(); const h=loHold(go,()=>no++), q=ASKED[0]; q.no(); const c=[went,no,loDirty()]; q.alt(); const d=[went,loDirty(),Object.keys(loKept()).length,LO.cur.items]; gun(); loHold(go); ASKED[1].run(); await later(); return [h,q.o.t,q.o.n,q.o.go,q.o.mid,c,d,[went,loDirty(),SENT.length]];")
         self.assertEqual(a, [True, "Save Changes?", "Night Run", "Save", "Discard", [0, 1, True], [1, False, 0, {}], [2, False, 1]])
 
     def test_a_new_one_is_gone_after_discard(self):
@@ -82,20 +82,60 @@ class Saving(unittest.TestCase):
 
 @unittest.skipUnless(T.NODE, "needs node")
 class Start(unittest.TestCase):
-    def test_a_ship_with_loadouts_asks_which(self):
-        a = page("LO.list=[OLD,{...OLD,id:'savedtwo',name:'Two'}]; LO.find='asgard'; LO.pop='anvl_asgard'; loBody(); const h=El('#loBody').innerHTML; LO.pop=''; loBody(); return [h,El('#loBody').innerHTML,loHave('anvl_asgard').length,loHave('orig_m80').length];")
-        menu = a[0].split('class="lo-pop"')[1]
-        self.assertIn('data-loc="savedone"', menu)
-        self.assertIn('data-loc="savedtwo"', menu)
+    TWO = "LO.list=[OLD,{...OLD,id:'savedtwo',name:'Two',changed:9},{id:'gearsone',name:'Suit',kind:'person',of:'',items:{},changed:3}]; const go=()=>{ loBody(); return El('#loBody').innerHTML; }; "
+
+    def test_every_ship_stands_there_once(self):
+        a = page(self.TWO + "const h=go(); LO.every=true; return [h,go()];")
+        for h in a:
+            self.assertEqual(h.count('data-loship="anvl_asgard"'), 1)
+            self.assertNotIn("data-loc=", h)                # no card per loadout
+        self.assertIn("2 Loadout", a[0])
+        self.assertEqual(a[0].count('data-loship="gear"'), 1)
+        self.assertLess(a[0].index('data-loship="anvl_asgard"'), a[0].index('data-loship="gear"'))
+
+    def test_the_popup_has_the_newest_first(self):
+        h = page(self.TWO + "LO.pop='anvl_asgard'; const h=go(); LO.popm='savedone'; return [h,go()];")
+        menu = h[0].split('class="lo-pop"')[1]
+        self.assertLess(menu.index('data-loc="savedtwo"'), menu.index('data-loc="savedone"'))
         self.assertIn('data-lofresh="anvl_asgard"', menu)
-        self.assertNotIn("lo-pop", a[1])
-        self.assertIn('aria-haspopup="menu" aria-expanded="false"', a[1])
-        self.assertEqual(a[2:], [2, 0])
+        self.assertNotIn("data-lodel", menu)
+        self.assertIn('data-lodel="savedone"', h[1])
+        self.assertIn('data-loname="savedone"', h[1])
+        self.assertNotIn('data-lodel="savedtwo"', h[1])
+
+    def test_the_gear_works_the_same_way(self):
+        a = page(self.TWO + "LO.pop='gear'; const h=go(); LO.worn={core:{c:Object.keys(IT.d.by).find(c=>IT.d.by[c].k==='armor')}}; return [h,go()];")
+        self.assertIn('data-loc="gearsone"', a[0])
+        self.assertIn('data-lofresh="gear"', a[0])
+        self.assertNotIn('data-lo="worn"', a[0])
+        self.assertIn('data-lo="worn"', a[1])
+
+    def test_a_name_is_found_and_opens_directly(self):
+        a = page(self.TWO + "LO.list.push({...OLD,id:'plainone',name:IT.d.by.anvl_asgard.n+' 2'}); LO.find='night'; const n=go(); LO.find=IT.d.by.anvl_asgard.n.toLowerCase(); const s=go(); LO.find='zzz'; return [n,s,go()];")
+        self.assertIn('data-loc="savedone"', a[0])
+        self.assertNotIn("data-loship", a[0])
+        self.assertIn('data-loship="anvl_asgard"', a[1])
+        self.assertNotIn('data-loc="plainone"', a[1])       # it only has the ship's name, it is behind the ship
+        self.assertIn("Nothing Found", a[2])
+
+    def test_compare_two_with_the_same_popup(self):
+        a = page(self.TWO + "LO.cmp=[]; const all=go(); LO.pop='anvl_asgard'; LO.cmp=['savedone']; return [all,go()];")
+        self.assertIn('data-loship="gear"', a[0])
+        self.assertNotIn('data-loship="gear"', a[1])        # a ship was picked first
+        self.assertIn('aria-pressed="true"', a[1])
+        self.assertNotIn("data-lofresh", a[1])
+        self.assertNotIn("data-lomenu", a[1])
+
+    def test_a_ship_that_is_gone_keeps_its_card(self):
+        h = page("LO.list=[{...OLD,of:'xxxx_gone',name:'Old Friend'}]; loBody(); return El('#loBody').innerHTML;")
+        self.assertIn('data-loship="xxxx_gone"', h)
+        self.assertIn("Old Friend", h)
 
     def test_names_stay_text(self):
-        h = page("LO.list=[{...OLD,name:EVIL}]; LO.pop='anvl_asgard'; LO.find='asgard'; loBody(); return El('#loBody').innerHTML;")
-        self.assertIn("&lt;img src=x", h.split('class="lo-pop"')[1])
-        self.assertNotIn("<img src=x", h)
+        h = page("LO.list=[{...OLD,name:EVIL}]; LO.pop='anvl_asgard'; LO.popm='savedone'; loBody(); const a=El('#loBody').innerHTML; LO.pop=''; LO.find='onerror'; loBody(); return [a,El('#loBody').innerHTML];")
+        for x in h:
+            self.assertIn("&lt;img src=x", x)
+            self.assertNotIn("<img src=x", x)
 
 
 @unittest.skipUnless(T.NODE, "needs node")

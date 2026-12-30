@@ -60,7 +60,7 @@ function whTo(w,load){ const P=WH_PAGES[w.sec]; WH.off=true; try{ if(P&&P.put) P
 addEventListener('popstate',e=>{ const w=e.state&&e.state.wh; if(WH.skip){ WH.skip=false; try{ history.replaceState(whState(whNow()),''); }catch(x){} return; } if(!w) return;
   const go=()=>{ document.querySelectorAll('.modal-back.on').forEach(m=>m.classList.remove('on')); if(typeof SH!=='undefined'&&SH.big) shBig(false); WH.i=w.i; WH.pop=true; whTo(w); whLook(); };
   // a loadout with changes asks first. Cancel: forward again to where it is
-  if(!loHold(go,()=>{ if(WH.i===w.i) return; WH.skip=true; setTimeout(()=>{ WH.skip=false; },800); history.go(WH.i-w.i); })) go(); });
+  if(!loHold(go,()=>{ if(WH.i===w.i) return; WH.skip=true; setTimeout(()=>{ WH.skip=false; },800); history.go(WH.i-w.i); },null)) go(); });
 addEventListener('scroll',e=>{ const t=e.target; if(!WH.on||WH.off||Date.now()-WH.quiet<60) return; if(t!==document&&!(t.closest&&t.closest('#content'))) return; const el=t===document?document.scrollingElement:t, k=whKey(t); if(Date.now()<WH.until&&WH.on.at[k]&&WH.made.get(el)!==WH.name+WH.on.look) return; WH.made.set(el,WH.name+WH.on.look); if(el.scrollTop||el.scrollLeft) WH.on.at[k]=[Math.round(el.scrollTop),Math.round(el.scrollLeft)]; else delete WH.on.at[k]; whSave(); },true);
 // your own hand on a list ends the waiting for it
 ['wheel','touchmove','pointerdown','keydown'].forEach(k=>addEventListener(k,()=>{ WH.until=0; },{passive:true,capture:true}));
