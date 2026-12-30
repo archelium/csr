@@ -134,6 +134,7 @@ LEAN_CSS = r"""
   .s-hero{grid-template-columns:24rem minmax(0,1fr)}.s-misg{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.s-gatl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2rem;align-content:start}
 }}
 @media(min-width:901px) and (max-width:1899px){.s-page{.s-rep{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}.s-facs{gap:.1rem}.s-facs .s-ring{font-size:.8rem}.s-facs .s-ring small{font-size:.74rem}}}
+@media(max-width:1500px){.s-page{.s-bstage .nm{font-size:1.65rem}.s-bstage .nm.long{font-size:1.3rem}}}
 @media(min-width:1900px) and (max-width:2300px){.s-page{.s-facs{gap:.1rem}.s-facs .s-ring{font-size:.85rem}}}
 @media(min-width:1700px){.s-page .s-m3.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* a low window: the pictures of the next standing need the room */
