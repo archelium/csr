@@ -10,6 +10,9 @@ or more the player says once for each number which ship it is."""
 SHIPLOG_CSS = r"""
 .sl-b{flex:none;display:flex;gap:1.2rem;align-items:center;min-height:1.9rem;padding:0 .7rem;margin-bottom:var(--gp,.6rem);background:var(--card);box-shadow:inset 0 0 0 1px var(--l1);border-radius:2px;color:var(--lb)}.sl-b b{color:var(--tx)}.sl-b .s-cutoff{flex:1;min-width:0}
 .hx.sl-n .s-slot,.hx.sl-n .nm,.hx.sl-n .hg-p>span:last-child>.s-cutoff:first-child{opacity:.45}.sl-d{color:var(--lb);font-style:normal}.gl:has(>.sl-d){grid-template-columns:2.5rem 4.7rem minmax(0,1fr) auto}.one .gl:has(>.sl-d){grid-template-columns:2.5rem minmax(0,1fr) auto}.gl .sl-d{font-size:.8rem;white-space:nowrap}.sl-s [aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--accent-hi);color:var(--accent-text)}
+/* the head of a loadout is one row: the name and what stands beside it give way, then the two long buttons their words */
+@media(min-width:901px){.hg .it-head{flex-wrap:nowrap}.hg .it-head>div:first-child{flex:1 1 0}.hg .it-head .rt{flex:none;flex-wrap:nowrap}.hg-n .lo-name{flex:0 1 auto;min-width:7rem}.hg-n .hg-of{flex:0 1 auto;min-width:0}}
+@media(min-width:901px) and (max-width:1700px){.hg .it-head .rt{gap:.6rem}.lo-gl{width:2.35rem;padding:0!important;justify-content:center}.lo-gl .csr-ic{margin:0}.lo-gl span{display:none}}
 @media(max-width:1450px){.hg .it-head .rt{gap:.35rem}.hg .it-head .rt .s-btn{padding-left:.5rem;padding-right:.5rem;font-size:.86rem}}
 .sl-m{display:grid;gap:.9rem}.sl-s{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:.5rem .7rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--l2)}.sl-s:first-child{border:0;padding-top:0}.sl-s small{grid-column:1/-1;color:var(--lb)}.sl-s .s-inp{width:100%;box-sizing:border-box}.sl-q{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.2rem .8rem;align-items:center;padding:.45rem 0;border-top:1px solid var(--l2)}.sl-q small{display:block;color:var(--lb)}
 """
@@ -43,7 +46,7 @@ if(typeof module!=='undefined') Object.assign(module.exports,{slDay,slShips,slKn
 SHIPLOG_JS = r"""
 // ==== from your game log ====
 const slOf=c=>slShips((LO.known||{})[ownKey()],(LO.ships||[]).filter(s=>s.acct===ownKey()),c), slAny=c=>{ const g=slOf(c); return g.ask.length>0||g.ships.some(x=>slKnown(x.L)); };
-const slBtn=L=>L.kind==='ship'&&!HG.v&&(slAny(L.of)||slOf(L.of).ships.some(x=>x.ship))?loBtn('import','From Your Game Log','data-sl="open"'):'';
+const slBtn=L=>L.kind==='ship'&&!HG.v&&(slAny(L.of)||slOf(L.of).ships.some(x=>x.ship))?loBtn('import','<span>From Your Game Log</span>','data-sl="open" title="From Your Game Log" aria-label="From Your Game Log"','lo-gl'):'';
 const slSay=m=>!m?'':m.none===m.n?'Not Known':m.none?`${m.n-m.none} of ${m.n} Known`:slDay(m.day);
 const slShort=m=>slSay(m).replace(/ \d{4}$/,'');
 const slParts=P=>P.map(([c,n])=>(n>1?n+'x ':'')+loTitle(c)).join(', ');
