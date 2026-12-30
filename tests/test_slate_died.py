@@ -53,6 +53,14 @@ class Card(unittest.TestCase):
         self.assertTrue(card(km=.008)["there"])
         self.assertFalse(card(km=.02)["there"])             # twenty metres off you are still looking
 
+    def test_a_death_without_a_place_or_floor_ends_too(self):
+        """no position to stand at: by its X or after two hours"""
+        for o in ({"spot": None}, {"up": None, "km": 5}, {"spot": None, "last": {"id": "l1", "t": 1000, "name": "", "sys": None, "body": None, "level": "none"}}):
+            self.assertFalse(card(**o)["there"])
+            self.assertIsNone(card(shut="l1", **o))
+            self.assertIsNone(card(now=1000 + 7200, **o))
+        self.assertIn('data-a="died:x"', sc_slate_died.DIED_JS)
+
     def test_over_it_is_not_there(self):
         """2026-12-30: flying over the spot closed the card and took the route off"""
         self.assertFalse(card(km=.002, foot=False, up=-300)["there"])
