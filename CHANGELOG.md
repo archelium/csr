@@ -149,6 +149,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### New in CSR
 - **Shops and Prices:** Shops and prices of items and ships in the Catalog, the lowest price in the lists, and a filter For Sale. Prices from Cornerstone's Universal Item Finder.
 
+### Fixed
+- **Updates:** Fixed CSR asking GitHub every 30 seconds after a failed check.
+
 ## [2.0.0-beta.46] — 2026-12-30
 
 ### New in CSR
