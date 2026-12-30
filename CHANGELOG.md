@@ -147,6 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Sights in 3D:** Real glass and the reticle on every sight and the binoculars. Aim looks through it at a range with targets from 10 to 200 m, by day or night, with its zoom steps and night vision.
 - **Search Everything:** One search for ships, items, blueprints, places, contracts, pages and settings. Ctrl+K on every page.
 - **Sounds:** Every sound on or off, by group or one by one. Volume, tablet or PC, and a button to hear each one.
 
@@ -157,6 +158,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Improved
 - **PULL UP and SINK RATE:** Set by the size of the ship, fewer false warnings. New in this beta, keep an eye on your height.
 - **Connecting a Tablet:** One list with three steps, says what is missing and when a tablet is connected.
+- **Iron Sights:** Fold down when a sight is on the weapon.
 
 ### Fixed
 - **Downloads:** Fixed one missing file stopping all other downloads.

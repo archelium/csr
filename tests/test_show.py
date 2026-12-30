@@ -2,6 +2,7 @@
 import gzip
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -15,6 +16,7 @@ sys.path[:0] = [ROOT]
 import sc_assets  # noqa: E402
 import sc_csr_show  # noqa: E402
 import sc_csr_show_gl  # noqa: E402
+import sc_optics  # noqa: E402
 import sc_show  # noqa: E402
 
 NODE = shutil.which("node")
@@ -328,7 +330,6 @@ class Page(unittest.TestCase):
         self.assertEqual(node(f"return [shRest({clips},{{2:1}},true),shRest({clips},{{2:1}},false),shRest(undefined,undefined,true)]"), [{"1": 1, "2": 1, "3": 1}, {"2": 1}, {}])
 
     def test_hovers_until_the_gear_is_out(self):
-        import re
         import sc_csr_show_gl
         air = re.search(r"^(air\(\)\{.*\})\s*$", sc_csr_show_gl.SHOW_GL, re.M)[1]
         js = "const V={" + air + "},at=(clips,pose)=>{V.obj=[{J:{clips},pose}];return V.air()},G={kind:'gear'},D={kind:'door'};"
@@ -507,6 +508,47 @@ class Page(unittest.TestCase):
         js = "arm([{...base,k:'beam',hs:1,fx:{...base.fx,fl:[['x',1,1,0,0,.1,.1,.1,1,0,[1,1,1]]]},bm:[[[.1,.2,1],.01,1,30,20,5,.25],[[.1,.2,1],.02,1,30,20,3,.25]]}]);" + self.HEAT + "const a=O.act,S=[];const draw=()=>{S.length=0;V.bolt(a.g.m[0].bm,[0,0,0],Show3D.M4.id(),4,1,(p,q)=>S.push([...p,...q]))};draw();const first=JSON.stringify(S),off=z=>Math.max(...S.filter(s=>-s[2]>=z&&-s[2]<z+.5).map(s=>Math.hypot(s[0],s[1])));const A=[S.length>380,S.length<900,Math.hypot(...S[0].slice(0,3))<.01,off(0)<off(3)];run(.3);draw();A.push(JSON.stringify(S)!==first);V.fire(true);run(.5);A.push(a.fl.length>0,V.trig);return A"
         self.assertEqual(node(self.ACT + js), [True] * 7)
 
+    def test_sights(self):
+        """The lens of a sight: its place from the model, the reticle from the list, the mask is not drawn. A weapon takes the sight it comes with."""
+        r = node("""const vb=new ArrayBuffer(24*8),q=new Uint16Array(vb);[[0,0],[65535,0],[0,65535],[65535,65535]].forEach((p,i)=>{q[(i+4)*12]=p[0];q[(i+4)*12+1]=p[1];q[(i+4)*12+3]=3});
+          const J=()=>({nv:8,lo:[-1,0,2],sc:[2/65535,1/65535,1],mats:[{t:'layer',name:'body'},{t:'illum',name:'scope_pbr',sh:'scopepbr'},{t:'illum',name:'scope_mask',sh:'scopepbr'}],draws:[[0,0,3,0,4,[1,1,0,0]],[1,3,6,4,4,[1,1,0,0]],[2,9,6,4,4,[1,1,0,0]]]});
+          const a=Show3D.sight(J(),'nvtc_optics_tsco_x8_s3',vb),b=Show3D.sight(J(),'lbco_sniper_energy_01',vb),c=Show3D.sight(J(),'behr_rifle_ballistic_01',vb);
+          const g=J();g.mats.push({t:'glass',name:'scope_glass',sh:'glasspbr'});Show3D.sight(g,'behr_optics_holo_x1_s1',vb);
+          return {t:a.mats.map(m=>m.t),ret:a.mats[1].ret,c:a.sight.c,j:a.sight.j,tube:a.sight.tube,z:a.sight.z.nvtc_optics_tsco_x8_s3_lamp,w:b.sight.z[''],none:c.sight||0,plain:c.mats[1].t,holo:g.sight.tube,film:g.mats[3].film}""")
+        self.assertEqual(r["t"], ["layer", "lens", "none"])
+        self.assertEqual(r["ret"], sc_optics.OPTICS["nvtc_optics_tsco_x8_s3"]["t"])
+        self.assertEqual([round(x, 3) for x in r["c"]], [0, .5, 2])
+        self.assertEqual((r["j"], r["tube"], r["z"], r["w"], r["none"], r["plain"], r["holo"], r["film"]), (2, True, [6, 0, 1], [16, 0, 0], 0, "illum", False, 1))
+
+    def test_list_of_sights(self):
+        """Every sight that can be bought has its reticle and zoom, and every picture is in the list of files. The range stands where the first aim looks."""
+        with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
+            M = json.load(fh)
+        for k, L in M["hand"].items():
+            if "optics" in k and not k.startswith("weaponmount"):
+                self.assertEqual(set(sc_optics.OPTICS[k]["z"]), {c for c, _ in L}, k)
+        for k in sc_optics.OPTICS:
+            self.assertIn(k, M["hand"])
+            self.assertEqual(sc_optics.pictures(k) - set(M["items"]["tex"]), set(), k)
+        gl = sc_csr_show_gl.SHOW_GL
+        num = lambda t: [float(x) for x in t.split(",")]
+        self.assertEqual(num(re.search(r"DIST=\[([^]]+)", gl)[1]), num(re.search(r"Z\[5\]=float\[\]\(([^)]+)", gl)[1]))
+        self.assertEqual(num(re.search(r",TX=\[([^]]+)", gl)[1]), num(re.search(r"X\[5\]=float\[\]\(([^)]+)", gl)[1]))
+
+    def test_a_sight_a_weapon_comes_with_can_be_swapped(self):
+        """It is a part of the model, so the list of places has to say that it can be taken off. Otherwise Aim looks through the old one."""
+        with open(os.path.join(ROOT, "sc_gear.json"), encoding="utf-8") as fh:
+            W = json.load(fh)["weapons"]
+        own = [k for k, v in sc_optics.OPTICS.items() if isinstance(v, str)]
+        self.assertGreater(len(own), 15)
+        self.assertEqual([k for k in own if "o" not in W.get(k, {}).get("j", "")], [])
+
+    def test_nearer_and_farther(self):
+        """+ goes to the higher zoom, also where the second step is the lower one (Myers: 4x, then 1.5x)"""
+        with open(sc_csr_show.__file__, encoding="utf-8") as fh:
+            step = re.search(r"^const shStep=.*$", fh.read(), re.M)[0]
+        self.assertEqual(node(step + "return [[2,3],[4,1.5],[8]].map(z=>[shStep(z,true),shStep(z,false)])"), [[1, 0], [0, 1], [0, 0]])
+
     def test_labels_of_armor(self):
         """Where a label sits is in the color bytes of the older files: the star on the forehead of the G-2. A triangle parked on one spot of the sheet shows none. Bare metal without a tint is not black."""
         js = "const n=6,b=new ArrayBuffer(n*24),B=new Uint8Array(b),D=new DataView(b);[[227,165,160,255],[227,165,160,255],[227,165,160,255],[140,210,221,255],[16,3,215,255],[6,82,207,255]].forEach((c,i)=>{B.set(c,i*24+16);D.setUint16(i*24,i%3*600,true);D.setUint16(i*24+2,i%3===1?900:0,true)});const J=Show3D.labels({nv:n,sc:[5e-5,5e-5,5e-5],draws:[[0,0,6,0,6,[1,1,0,0]]],mats:[{B:[{mode:2,pal:0,tint:[0,0,0]},{mode:2,pal:1,tint:[0,0,0]},{mode:0,pal:0,tint:[0,0,0]}]},0]},b,[0,1,2,3,4,5]),s=J.draws[0][5],at=i=>[0,1].map(k=>{const v=D.getUint16(i*24+20+k*2,true)/65535*s[4+k]+s[6+k];return +(((v%1)+1)%1).toFixed(3)});return [s.length,at(0),at(3),at(4),[0,1,2,3,4,5].map(i=>B[i*24+19]),B[16],J.mats[0].B.map(l=>l.tint[0]),J.l2]"
@@ -578,7 +620,7 @@ class Page(unittest.TestCase):
         self.assertEqual(got, ["turn", "pan", "pan", "pan", "pan"])
         got = node("const V=Object.create(Show3D.prototype); Object.assign(V,{dg:20,v:{zoom:1},wake(){},cv:{clientHeight:500},base:10,cam:{ty:10}}); V.pan(50,-25); const a={...V.v}; V.pan(1e5,1e5); return [a.px,a.py,V.v.px,V.v.py,shZoom(8,2),shZoom(1,.1)]")
         self.assertEqual(got, [-2, -1, -14, 14, 9, .6])
-        self.assertIn("cx=(s.a[0]+s.b[0])/2", sc_csr_show_gl.SHOW_GL)
+        self.assertIn("cx=A?0:(s.a[0]+s.b[0])/2", sc_csr_show_gl.SHOW_GL)
         self.assertRegex(sc_csr_show_gl.SHOW_GL, r"\+\(v\.px\|\|0\).{0,40}\+\(v\.py\|\|0\)")
 
     FIRE = "const V=Object.create(Show3D.prototype), I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]; Object.assign(V,{dg:20,v:{},wake(){},pose(O){ O.W=O.J.joints.map(()=>I); },obj:[{key:'S',J:{joints:[{parent:-1,pivot:[0,0,0],clip:0,q:[[0,0,0,1],[0,0,0,1]]}],clips:[{kind:'turret'}]},W:[I],pose:{},m:I},{key:'G',J:{joints:[]},W:[],pose:{},m:I}]});"
