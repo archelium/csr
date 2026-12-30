@@ -144,6 +144,12 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **Reputation:** Contracts done in a party count with your share of the rep.
+- **Ranks From mobiGlas:** Contracts finished after the reading are added correctly.
+
 ## [2.0.0-beta.47] — 2026-12-30
 
 ### New in CSR

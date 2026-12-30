@@ -140,6 +140,9 @@ def plan(core, sessions, own=None, marks=()):
     for fac, n in old.items():
         if n:
             into[fac][None] = [f"Before {sc_rep.SCALE}", giver[fac], None, None, n]
+    people = defaultdict(list)
+    for _, cls, k in core.rep_finished(sessions):
+        people[cls].append(k)
     for cls, n in now.items():
         i = core._rep_match(cls)
         if i is None:
@@ -152,7 +155,7 @@ def plan(core, sessions, own=None, marks=()):
             title = sc_plan.title_of(rows[i]) or "Other Contracts"
             e = into[fac].setdefault((title, lo, hi), [title, 0, lo, hi, 0])
             e[1] += n
-            e[4] += n * lo
+            e[4] += sum(int(lo / k) for k in people[cls])
     rep = {}
     for fac in list(facs) + [f for f in counted if f not in facs]:
         r, best = sc_plan.rep_runs(fac, rows, facs, counted, own), {}
