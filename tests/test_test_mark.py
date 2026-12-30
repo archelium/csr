@@ -1,5 +1,6 @@
 """A test copy of CSR shows that it is one, the installed one never does."""
 import os
+import sys
 import unittest
 from unittest import mock
 
@@ -55,6 +56,7 @@ class Tray(unittest.TestCase):
     def test_normal(self):
         c, tip = self.tray()
         self.assertTrue(c[0][1][0][0].startswith("!Open"))
+        self.assertIn("Start with Windows", [i[0] for i in c[0][1] if i])
         self.assertTrue(c[1]["ico_path"].endswith("csr.ico"))
         self.assertEqual((c[1]["own"], tip), (False, "CSR \u00b7 scanning your logs"))
 
@@ -62,7 +64,22 @@ class Tray(unittest.TestCase):
         c, tip = self.tray(CSR_TEST="1")
         want = "CSR TEST, port 7881, " + T.folder()
         self.assertEqual((c[0][0], c[0][1][0][0], tip), (want, want, want))
+        self.assertNotIn("Start with Windows", [i[0] for i in c[0][1] if i])
         self.assertTrue(c[1]["own"] and os.path.isfile(c[1]["ico_path"]))
+
+    def test_the_autostart_entry_is_the_installed_ones(self):
+        """the registry is a stand-in here, this never touches the real entry"""
+        reg = mock.MagicMock()
+        reg.QueryValueEx.return_value = ("other", 1)
+        with mock.patch.dict(sys.modules, winreg=reg), mock.patch.dict(os.environ, CSR_TEST="1"):
+            self.assertIsNone(sc_stats.autostart_state())       # None: Settings has no switch
+            self.assertFalse(sc_stats.set_autostart(True))
+            self.assertFalse(sc_stats.set_autostart(False))
+            self.assertEqual(reg.mock_calls, [])
+            os.environ.pop("CSR_TEST")
+            self.assertIs(sc_stats.autostart_state(), False)
+            self.assertTrue(sc_stats.set_autostart(True))
+            reg.SetValueEx.assert_called_once()
 
 
 if __name__ == "__main__":

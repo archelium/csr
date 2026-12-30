@@ -11341,7 +11341,7 @@ def start_tray(url, refresh, quit_):
     if sc_test_mark.on():
         ico, tip = os.path.join(SCRIPT_DIR, "csr_test.ico"), sc_test_mark.label(url.rstrip("/").rsplit(":", 1)[-1])
         test = tip
-        items[:0] = [(tip, open_dash), None]
+        items = [(tip, open_dash), None] + [i for i in items if not i or i[0] != "Start with Windows"]
     TRAY["test"] = test
     t = m.Tray(tip, items, ico_path=ico, own=bool(test))
     if not t.start():

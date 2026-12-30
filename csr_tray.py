@@ -12,6 +12,8 @@ import sys
 import threading
 from ctypes import wintypes as wt
 
+import sc_test_mark
+
 if os.name != "nt":                                   # nothing to do off Windows
     raise ImportError("the tray icon is Windows only")
 
@@ -128,6 +130,9 @@ def autostart_command():
 
 
 def autostart_enabled():
+    """True/False, None for a test copy: the entry belongs to the installed CSR."""
+    if sc_test_mark.on():
+        return None
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY) as k:
@@ -138,6 +143,8 @@ def autostart_enabled():
 
 
 def set_autostart(on):
+    if sc_test_mark.on():
+        return False
     import winreg
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
