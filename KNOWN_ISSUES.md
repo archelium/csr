@@ -31,7 +31,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | **Position.** *Game.* The exact position is only available from the game's display info. | Enter `r_displayinfo 4` in the game's console. Without the text on screen: switch on Settings > Kestrel > Position From /showlocation and type `/showlocation` in the chat. |
 | **Position, Delay.** A new position arrives about every 3 seconds. At a run the marker is about 5 m off. | None. |
 | **Position, Other Windows.** No new position while another window is in front of the game. | Return to the game. |
-| **Site and Floor Plans.** Your live position on Nyx I only. Stations and facilities have plans without it. | None. |
+| **Site and Floor Plans.** Your live position on Nyx I and at outposts only. Stations and facilities have plans without it. Derelict sites, Farro and Lazarus have no plan yet. | None. |
 | **Where You Died.** The place of the death. Whether your body is still there is not known. | None. |
 | **Day and Night.** *Pyro.* On the ground only after CSR has read the planet's display info once. Not available on Fuego. | Enter `r_displayinfo 4` on the planet. |
 | **Parked Ship.** Shown where you left the seat. Direction unknown in space. | REMOVE on the ship's card. |
@@ -64,6 +64,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | **FPS Kills, K/D and Accuracy.** *Game.* No longer in the game's logs. | None. |
 | **Choose Log Folder.** The Windows dialog can open behind the browser. | Check the taskbar, or paste the folder path. |
 | **3D Ships, Other Parts.** Racks of another kind and tractor beams don't change on the 3D ship. The Ballista can't launch. | The list of parts shows them. |
+| **3D Weapons.** No smoke, and no stray lightning around beams such as the Parallax. Damage of some energy weapons is not known. | None. |
 | **3D Ships, VTOL.** No VTOL button on the Cutlass Black and Steel, Prowler, Fury and a few others. | None. |
 | **3D Ships, Javelin.** *Game.* Engines and side turrets missing, the game files have no models for them. | None. |
 | **3D Ships.** Not tested on PCs without a dedicated graphics card. | Settings > Downloads > 3D Models. |

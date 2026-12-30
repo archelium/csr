@@ -20,6 +20,9 @@ sc_inside.json.gz, written by tools/build_inside.py: the same for stations, cont
 whole. {"places": {body or system: {"x,y,z": [area]}}, "areas": {area: {name, hostile, all: where the picture of all levels lies, f: its
 levels like the floors above, lowest first, o: the one to open with, and the lists of a site}}}. More lists: r fuse doors, u fuses, v [[name, x, y, h]] keycards and
 compboards. Which way they lie is not proven, so there is no north and no position of yours on them.
+
+sc_outposts.json.gz, written by tools/build_outposts.py: outposts on the planets and moons of Stanton and Pyro in the shape of the first two files. {"sites":
+{body: {"x,y,z": site with its north and at}}, "tiles", "floors"}. Their pictures are a kind of their own, "outpost". hostile: people shoot at you there.
 """
 import gzip
 import json
@@ -31,6 +34,7 @@ import threading
 FILE = "sc_sites.json.gz"
 PLANS = "sc_site_plans.json.gz"
 INSIDE = "sc_inside.json.gz"
+OUTPOSTS = "sc_outposts.json.gz"
 #: factions whose sites the game fills with fighters. At all the others guards and workers appear
 HOSTILE = frozenset(("FirstLegion", "Criminal", "Moraine", "ShatteredBlade"))
 NAMES = {"FirstLegion": "First Legion", "ShatteredBlade": "Shattered Blade", "PeoplesAlliance": "People's Alliance", "Criminal": "Outlaws",
@@ -41,7 +45,8 @@ KIND = {"command": "Command Building", "logistics": "Logistics", "generic": "Sid
 _DATA = {}
 _LIB = {}
 _IN = {}
-#: the only body whose sites are in the file
+_OUT = {}
+#: the only body whose sites are in the first file
 BODY = "Nyx I"
 _LOCK = threading.Lock()
 
@@ -67,6 +72,25 @@ def plans():
 
 def insides():
     return _read(_IN, INSIDE, {"areas": {}, "places": {}})
+
+
+def outposts():
+    return _read(_OUT, OUTPOSTS, {"sites": {}, "tiles": {}, "floors": {}})
+
+
+def outpost_of(body, xyz):
+    """The outpost at xyz (metres) on a body, None without a plan."""
+    return outposts()["sites"].get(body, {}).get(",".join(str(round(v)) for v in xyz))
+
+
+def outpost(body, xyz):
+    """The plan of an outpost in the shape of site(), None without one."""
+    s = outpost_of(body, xyz)
+    if s is None:
+        return None
+    return dict(s, c={**s.get("c", {}), **({} if not s["d"] else {"auto": len(s["d"])}), **({} if not s["a"] else {"ladder": len(s["a"])}), **({} if not s["m"] else {"term": len(s["m"])}),
+                      **({} if not s["g"] else {"safe": len(s["g"])}), **({} if not s["k"] else {"chip": len(s["k"])})},
+                key="", faction="", hostile=bool(s.get("hostile")), guns={str(t[0]): load()["guns"].get(str(t[0])) for t in s["t"]}, **_drawn(s, outposts()))
 
 
 def inside_of(where, xyz):
@@ -164,11 +188,31 @@ def spots():
     return _SPOTS
 
 
+#: numbers of the outposts start here
+OUTER = 50000
+_OUTER = {}
+
+
+def _around(body):
+    """spots() of any body"""
+    if body == BODY:
+        return spots()
+    if not _OUTER:
+        import sc_poi_data
+        n = OUTER
+        for b, rows in sc_poi_data.PLACES.items():
+            got = _OUTER[b] = []
+            for r in rows:
+                n += 1
+                s = outpost_of(b, r[3:6])
+                if s:
+                    got.append((n, r[0], "", tuple(r[3:6]), min(1400, math.hypot(*s["p"][:2]) / 2 + math.hypot(*s["p"][3:5]) + AROUND)))
+    return _OUTER.get(body, ())
+
+
 def near(body, x, y, z):
     """The site you are at, {"i", "n"}, from a position in km from the planet's middle. None away from all of them."""
-    if body != BODY:
-        return None
-    got = min(((math.dist(p, (x * 1000, y * 1000, z * 1000)) - far, i, n) for i, n, _, p, far in spots()), default=(1, 0, ""))
+    got = min(((math.dist(p, (x * 1000, y * 1000, z * 1000)) - far, i, n) for i, n, _, p, far in _around(body)), default=(1, 0, ""))
     return {"i": got[1], "n": got[2]} if got[0] <= 0 else None
 
 
@@ -177,9 +221,7 @@ CLOSE_M = 5000              # sites offered by hand
 
 def close(body, x, y, z, room=0):
     """[{"i", "n", "m": metres to its edge}] of the sites round a place, nearest first, three at most. room: metres the place can be off."""
-    if body != BODY:
-        return []
-    got = sorted((max(0, math.dist(p, (x * 1000, y * 1000, z * 1000)) - far), i, n) for i, n, _, p, far in spots())
+    got = sorted((max(0, math.dist(p, (x * 1000, y * 1000, z * 1000)) - far), i, n) for i, n, _, p, far in _around(body))
     return [{"i": i, "n": n, "m": round(m)} for m, i, n in got[:3] if m <= CLOSE_M + room]
 
 
@@ -265,12 +307,16 @@ def live(i):
         s = next((q for q in inner_spots() if q[0] == i), None)
         d = inside(s[2] or s[3], s[4]) if s else None
         return d and {**{k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in", "q", "d2", "pads")}, "name": s[1], "areas": [b["name"] for b in d["in"]], "first": [b["m"] for b in d["in"]]}
-    s = next((q for q in spots() if q[0] == i), None)
+    body = BODY
+    if i >= OUTER:
+        _around("")
+        body = next((b for b, L in _OUTER.items() if any(q[0] == i for q in L)), "")
+    s = next((q for q in _around(body) if q[0] == i), None)
     if s is None:
         return None
-    d = site(s[2], s[3])
-    floors = plans()["floors"]
-    d.update(name=s[1], floors={t: floors[t]["f"] for t in d["floors"]})
+    d = site(s[2], s[3]) if body == BODY else outpost(body, s[3])
+    floors = (plans() if body == BODY else outposts())["floors"]
+    d.update(name=s[1], body=body, floors={t: floors[t]["f"] for t in d["floors"]})
     return {k: v for k, v in d.items() if k not in ("w", "c", "guns", "key", "in", "q", "d2", "pads")}
 
 
@@ -287,12 +333,12 @@ def site(key, xyz):
                 guns={str(t[0]): d["guns"].get(str(t[0])) for t in s["t"]}, **_drawn(s))
 
 
-def _drawn(s):
-    lib = plans()
+def _drawn(s, lib=None):
+    lib = lib or plans()
     inside = buildings(s, lib["floors"])
     pads = {}
     for q in s["x"]:
-        if q[0] in lib["pads"]:
+        if q[0] in lib.get("pads", ()):
             pads[tuple(lib["pads"][q[0]])] = pads.get(tuple(lib["pads"][q[0]]), 0) + 1
     return {"in": inside, "pads": [[*map(round, p), n] for p, n in sorted(pads.items(), reverse=True)], "tiles": {q[0]: lib["tiles"][q[0]] for q in s["x"] if q[0] in lib["tiles"]},
             "floors": {b["t"]: [{k: v for k, v in f.items() if k != "f"} for f in lib["floors"][b["t"]]["f"]] for b in inside}}

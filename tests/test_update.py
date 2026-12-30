@@ -14,6 +14,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sc_update as U  # noqa: E402
 
+os.environ.pop("CSR_NO_UPDATE_CHECK", None)      # set for test copies of CSR, these tests are about the check itself
+
 EXE = bytes(range(256)) * 4096                 # 1 MB
 SHA = hashlib.sha256(EXE).hexdigest()
 
@@ -492,6 +494,39 @@ class UpdaterTests(Base):
             self.assertEqual(get.call_count, 2)
             new().check()                         # the next start asks
             self.assertEqual(get.call_count, 3)
+
+    def test_a_failed_check_waits(self):
+        """the tick comes every 30 s: 5 minutes after the first failure, then twice as long, up to an hour"""
+        u = U.Updater(self.host, "2.0.0-beta.26", self.data, self.exe, now=lambda: self.clock)
+        self.clock += U.CHECK_S
+        with mock.patch.object(U, "fetch_releases", side_effect=OSError("down")) as get:
+            at = []
+            for i in range(4 * 120):
+                n = get.call_count
+                u.check()
+                at += [i * 30] if get.call_count > n else []
+                self.clock += 30
+            self.assertFalse(u.check(force=True))       # by hand at any time
+            self.assertEqual(get.call_count, len(at) + 1)
+        self.assertEqual(at[:5], [0, 300, 900, 2100, 4500])
+        self.assertTrue(all(b - a == 3600 for a, b in zip(at[4:], at[5:])))
+
+    def test_over_githubs_limit(self):
+        e = U.urllib.error.HTTPError("x", 403, "rate limit exceeded", {"X-RateLimit-Remaining": "0", "X-RateLimit-Reset": str(int(time.time()) + 1200)}, None)
+        u = U.Updater(self.host, "2.0.0-beta.26", self.data, self.exe, now=lambda: self.clock)
+        self.clock += U.CHECK_S
+        with mock.patch.object(U, "fetch_releases", side_effect=e) as get:
+            u.check()
+            for step, calls in ((1100, 1), (150, 2)):
+                self.clock += step
+                u.check()
+                self.assertEqual(get.call_count, calls)
+
+    def test_test_copies_do_not_ask(self):
+        u = U.Updater(self.host, "2.0.0-beta.26", self.data, self.exe, now=lambda: self.clock)
+        with mock.patch.object(U, "fetch_releases", return_value=[]) as get, mock.patch.dict(os.environ, {"CSR_NO_UPDATE_CHECK": "1"}):
+            u.check()
+            self.assertEqual(get.call_count, 0)
 
     def test_failed_check_keeps_the_last_list(self):
         with mock.patch.object(U, "fetch_releases", side_effect=OSError("down")):
