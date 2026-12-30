@@ -134,6 +134,14 @@ class Asking(unittest.TestCase):
         self.assertEqual(got, [True, True, True, False, False])
 
 
+class Kestrel(unittest.TestCase):
+    def test_it_is_the_main_button_only_once_it_was_used(self):
+        """R2: what needs a tablet isn't in front for players without one"""
+        for attr in ("data-pnk=", "data-plk="):
+            cls = re.search(r'class="([^"]*)" ' + attr, CODE["sc_csr_places.py"])[1]
+            self.assertRegex(cls, r"^s-btn \$\{\w+\.used", attr)
+
+
 class Words(unittest.TestCase):
     """R6: one word per action, on the pages that are not Draft's"""
 
