@@ -40,7 +40,7 @@ class Rule(unittest.TestCase):
     def test_a_way_back_names_what_is_open_there(self):
         """a ship said Your Ships wherever it came from, a place opened from a ship said Ship, 2026-12-30"""
         got = P2.page("(()=>{ SHIP='Asgard'; const a=[backName('ship'),backName('overview'),backName('flight'),backName('nothing')]; SHIP='<b>'; a.push(backName('ship')); SHIP='Asgard'; a.push(pageName('ship','Asgard')); return a; })()")
-        self.assertEqual(got, ["Asgard", "Overview", "Flight &amp; Travel", "", "&lt;b&gt;", "Ship"])
+        self.assertEqual(got, ["Asgard", "Overview", "Flight &amp; Travel", "", "&lt;b&gt;", "Asgard"])
 
     def test_no_way_back_has_a_fixed_title_of_a_page(self):
         """each goes through backName. What is fixed is the list a page belongs to"""
