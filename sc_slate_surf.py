@@ -94,6 +94,28 @@ function surfSun(B, u, t) {
   const day = d > 0, left = day ? 90 - f : ((270 - f) % 360 + 360) % 360;
   return {elev: Math.asin(Math.max(-1, Math.min(1, d))) / SRAD, az: surfTo(B, u, S).b, day: day, next: day ? 'sunset' : 'sunrise', s: left / 360 * B.h * 3600};
 }
+/* Day or night at a place, and the next change. q, times in seconds:
+   u    a place on `body`, its direction or its position from the middle in the planet's own frame. Needs the body's turn
+   gm   or a star-system position {x, y, z} in Gm, on the ground, in the air or in orbit. The ground straight below counts: it is where
+        you would land, and unlike the ship it has a sunrise. Star and spot are both known there, so no turn is needed
+   body its name. With gm it can be left out: the nearest in `sys` with you less than SUN_NEAR radii from its middle
+   t    unix time, for gm the moment of the position. eta: from t until you are there, 0 without
+   Returns null when nothing is known: no body, a body that stands still, a place on one whose turn is unknown. Else
+   {body, day, next: 'sunset' | 'sunrise', s: from the arrival until then, at: unix time of it, elev: the sun over the horizon in degrees, pole}.
+   pole: less than SUN_POLE degrees from a pole. The sun runs along the horizon there and a hill decides, day, next, s and at are null */
+const SUN_POLE = 5, SUN_NEAR = 2;
+function sunAhead(q) {
+  const from = n => { const c = SURF_SUN[n].c; return [(q.gm.x - c[0]) * 1e6, (q.gm.y - c[1]) * 1e6, (q.gm.z - c[2]) * 1e6]; };
+  const off = n => Math.hypot(...from(n)) / SURF_SUN[n].r, sky = !q.u && q.gm && q.gm.x != null;
+  const n = q.body || (sky ? Object.keys(SURF_SUN).filter(k => SURF_SUN[k].sys === q.sys).sort((a, b) => off(a) - off(b))[0] : null), B = SURF_SUN[n];
+  if (!B || !B.h || !(q.t > 0) || !(q.u || sky) || (sky ? !(off(n) > .9 && off(n) < SUN_NEAR) : !surfLit(B))) return null;
+  const v = surfUnit(sky ? from(n) : q.u), eta = Math.max(0, q.eta || 0), S = sky ? [-B.c[0], -B.c[1]] : surfSunDir(B, q.t);
+  const f = (((Math.atan2(v[1], v[0]) - Math.atan2(S[1], S[0])) / SRAD + eta / (B.h * 3600) * 360) % 360 + 540) % 360 - 180;       /* degrees past noon */
+  const flat = Math.hypot(v[0], v[1]), elev = Math.asin(Math.max(-1, Math.min(1, flat * Math.cos(f * SRAD)))) / SRAD;
+  if (flat < Math.sin(SUN_POLE * SRAD)) return {body: n, day: null, next: null, s: null, at: null, elev, pole: true};
+  const day = Math.abs(f) < 90, s = (day ? 90 - f : ((270 - f) % 360 + 360) % 360) / 360 * B.h * 3600;
+  return {body: n, day, next: day ? 'sunset' : 'sunrise', s, at: q.t + eta + s, elev, pole: false};
+}
 const surfIn2 = s => { const m = Math.round(s / 60); return m < 1 ? 'NOW' : m < 60 ? 'IN ' + m + ' MIN' : 'IN ' + Math.floor(m / 60) + ' H ' + (m % 60) + ' MIN'; };
 /* at the planet, in orbit too: the stream's path names it and a ship gets an altitude (it stays named for minutes after a
    jump to PSS Delta, without one). at: a reading there is under two minutes old. off: one that young says somewhere else */
@@ -187,7 +209,7 @@ function surfNight(u, S, x, y, R) {
   for (let i = 0; i <= 24; i++) { const q = (-90 + i * 7.5) * SRAD; at(-sz * Math.cos(q), Math.sin(q)); }
   return 'M' + P.join('L') + 'Z';
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin, surfNear, surfGround, surfRings, surfGlide, surfTrack, surfJoin, surfTurns, surfWhich, surfErr});
+if (typeof module !== 'undefined') Object.assign(module.exports, {SURF_SUN, surfAngle, surfFix, surfTo, surfSun, surfUnit, surfIn2, surfNight, surfSpin, surfNear, surfGround, surfRings, surfGlide, surfTrack, surfJoin, surfTurns, surfWhich, surfErr, sunAhead});
 """.replace("__SUN_T__", str(sc_where.SUN_T)).replace("__BODIES__", json.dumps(_BODIES, ensure_ascii=False, separators=(",", ":")))
 
 SURF_JS = "\nvar SURF_MARKS=" + json.dumps(_PACKED, ensure_ascii=False, separators=(",", ":")) + ";" + r"""
@@ -296,7 +318,9 @@ function surfSide(s){const pn=surfBody(s),B=SURF_SUN[pn],Y=surfYou(s);if(!Y){/* 
   +'<div class="dh"'+(ms.length?' style="margin-top:8px"':'')+'>NEAREST '+(surfMarks(pn).length?'MARKERS':'PLACES')+'</div>'+(surfMarks(pn).length?pn1.slice(0,Math.max(2,5-ms.length)).map(p=>row(p).replace('dr sfr','dr sfm')):pn1.slice(0,8-ms.length*2).map(row)).join('')
   +(reg?`<div class="dh" style="margin-top:8px">REGION</div><div class="dr">${esc(reg.n)}</div>`:'')
   +(!sun?'':`<div class="sfsun"><svg viewBox="-10 -10 20 20">${sun.day?'<circle r="4.5" fill="#ffd27a"/><circle r="8" fill="none" stroke="#ffd27a" stroke-width="2" stroke-dasharray="2 4.28"/>':'<path d="M3 -8A8 8 0 1 0 8 3A6.5 6.5 0 0 1 3 -8Z" fill="#9fb8d6"/>'}</svg><span class="t">${sun.next.toUpperCase()}</span><b>${surfIn2(sun.s)}<small>${hh}</small></b></div>`)+`<div class="sfage${surfOld(Y)?' old':''}"${sun?'':' style="margin-top:auto"'}>POSITION ${surfSays(Y)}</div>`}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-sfv]');if(!b)return;const v=b.dataset.sfv;if(v==='in'||v==='out'){surfZoom(v==='in'?1.6:1/1.6);return}SFT=performance.now();if(v==='far')SFU=SFV0?SFV0.u.map(x=>-x):null;else{if(v!=='mid')SFV=v;SFU=null}SFG=null;MAPF.manual=true;drawMap();mainView()});
+/* near, globe, far, mid, in and out: how the planet is shown */
+function surfView(v){if(v==='in'||v==='out'){surfZoom(v==='in'?1.6:1/1.6);return}SFT=performance.now();if(v==='far')SFU=SFV0?SFV0.u.map(x=>-x):null;else{if(v!=='mid')SFV=v;SFU=null}SFG=null;MAPF.manual=true;if(HOLD.on)K7HOLD.save();drawMap();mainView()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sfv]');if(b)surfView(b.dataset.sfv)});
 /* turning the globe: drag, it runs on a little when let go. Only the map is redrawn, once a frame */
 var SFG=null,SFQ=false,SFEND=0,SFT=0,SFP=new Map();
 document.addEventListener('click',e=>{if(performance.now()-SFEND<60){e.stopPropagation();e.preventDefault()}},true);

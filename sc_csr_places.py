@@ -360,7 +360,7 @@ document.addEventListener('click',e=>{
   else if(t('plf')){ PL.from=PL.from==null?PL.i:null; placesList(); placesDetail(); }
   else if(t('plx')){ PL.pick=null; gotoSec('plan'); }
   else if(t('plset')) plnDo({do:'set',mission:PL.pick.mission,i:PL.i}).then(r=>{ if(r) fail(r); else { PL.pick=null; gotoSec('plan'); } });
-  else if(b=t('pla')) plnDo(b.dataset.pla==='1'?{do:'add',i:PL.i}:{do:'remove',id:pKey(PL.i)}).then(fail);
+  else if(b=t('pla')){ const i=PL.i; if(b.dataset.pla==='1') plnDo({do:'add',i}).then(fail); else sureAsk({t:'Remove From Plan?',n:plcP(i)[0],go:'Remove'},()=>plnDo({do:'remove',id:pKey(i)}).then(fail)); }
   else if(b=t('plk')) plnDo(b.dataset.plk==='1'?{do:'kestrel',i:PL.i}:{do:'kestrel_off'}).then(fail);
 });
 document.addEventListener('change',e=>{ if(e.target.matches('[data-plbs]')&&e.target.value!=='') placesBody(+e.target.value); });
@@ -443,11 +443,11 @@ document.addEventListener('click',e=>{
   if(section!=='plan'||!PLN) return; const t=k=>e.target.closest(`[data-${k}]`), done=r=>{ PLV.err=r; if(r) planDraw(); }; let b;
   if(b=t('pnp')){ e.preventDefault(); if(b.dataset.pnp!=='null') openPlace(+b.dataset.pnp); }
   else if(b=t('pnset')){ const m=PLN.open.find(x=>x.mission===b.dataset.pnset); PL.pick={mission:m.mission,title:m.title}; gotoSec('places'); const q=$('#plQ'); if(q) q.focus(); }
-  else if(b=t('pnrm')) plnDo({do:'remove',id:b.dataset.pnrm}).then(done);
-  else if(b=t('pnun')) plnDo({do:'unset',mission:b.dataset.pnun}).then(done);
+  else if(b=t('pnrm')){ const id=b.dataset.pnrm; sureAsk({t:'Remove From Plan?',n:b.closest('.s-ct').querySelector('[data-pnp]').title,go:'Remove'},()=>plnDo({do:'remove',id}).then(done)); }
+  else if(b=t('pnun')){ const mission=b.dataset.pnun; sureAsk({t:'Clear Place?',n:b.closest('.s-ct').querySelector('[data-pnp]').title,go:'Clear'},()=>plnDo({do:'unset',mission}).then(done)); }
   else if(t('pnlook')){ PLV.look=null; PLV.shape=''; planDraw(); }
   else if(t('pnorder')){ PLV.order=!PLV.order; planDraw(); const q=$('[data-pnorder]'); if(q) q.focus(); }
-  else if(t('pnshort')) plnDo({do:'shortest'}).then(done);
+  else if(t('pnshort')) sureAsk({t:'Use the Shortest Order?',b:'Your own order is replaced.',lost:1,go:'Shortest'},()=>plnDo({do:'shortest'}).then(done));
   else if(b=t('pnmv')){ const k=+b.dataset.pnmv, n=k+ +b.dataset.d, ids=PLN.stops.map(s=>s.id); [ids[k],ids[n]]=[ids[n],ids[k]]; plnDo({do:'order',ids}).then(r=>{ done(r); const q=$(`[data-pnmv="${n}"][data-d="${b.dataset.d}"]`); if(q) (q.disabled?q.parentNode.querySelector('button:not([disabled])')||q:q).focus(); }); }
   else if(b=t('pnk')) plnDo({do:b.dataset.pnk==='1'?'kestrel':'kestrel_off'}).then(done);
   else if(b=t('pnz')){ if(PLV.map) PLV.map.zoom(+b.dataset.pnz); }

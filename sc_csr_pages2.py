@@ -513,13 +513,12 @@ function p2Settings(v){
     now=p2Facts(txt.concat(lev),2,'fill'); }
   return `<div class="s-grid s-fill" style="grid-template-columns:minmax(0,1fr) minmax(0,1.7fr)"><div class="s-col">${check}${edit}</div>${secBox('Current Graphics Settings','From Your Profile',now)}</div>`;
 }
-// every write asks once more on its own button. The server keeps an undo copy
+// every write asks first. The server keeps an undo copy
 function p2SetWire(){
   const msg=(t,bad)=>{ const e=$('#setMsg'); if(e){ e.textContent=t; e.className=bad?'s-bad':'s-m'; } };
   const send=(b,url,body,busy)=>{ b.disabled=true; msg(busy); fetch(url,{method:'POST',body:JSON.stringify(Object.assign({channel:currentChannel},body))}).then(r=>r.json()).then(j=>{ msg(j.ok?`${j.msg||'Done'}. Restart Star Citizen to see it.`.replace('..','.'):j.error||j.msg||'Not changed.',!j.ok); if(j.ok) setTimeout(()=>location.reload(),1500); else b.disabled=false; }).catch(()=>{ msg('CSR is not running.',true); b.disabled=false; }); };
-  const arm=(b,run)=>{ const t=b.textContent, w=b.offsetWidth; b.onclick=()=>{ if(b.dataset.armed){ run(b); return; } b.dataset.armed='1'; b.textContent='Confirm'; b.style.minWidth=w+'px'; b.classList.add('p'); setTimeout(()=>{ delete b.dataset.armed; b.textContent=t; b.classList.remove('p'); },5000); }; };
-  $('#content').querySelectorAll('[data-p2act]').forEach(b=>arm(b,x=>send(x,'/api/settings-apply',{changes:{[x.dataset.p2act]:+x.dataset.v}},'Changing')));
-  $('#content').querySelectorAll('[data-p2undo]').forEach(b=>arm(b,x=>send(x,'/api/settings-revert',{which:x.dataset.p2undo},'Restoring')));
+  $('#content').querySelectorAll('[data-p2act]').forEach(b=>b.onclick=()=>sureAsk({t:'Change Game Settings?',n:`${p2SetName(b.dataset.p2act)}: ${b.textContent}`,go:'Change'},()=>send(b,'/api/settings-apply',{changes:{[b.dataset.p2act]:+b.dataset.v}},'Changing')));
+  $('#content').querySelectorAll('[data-p2undo]').forEach(b=>b.onclick=()=>sureAsk({t:b.textContent+'?',n:(b.closest('div').querySelector('.s-m')||b).textContent,b:'The current settings are replaced.',go:b.dataset.p2undo==='prev'?'Undo':'Restore'},()=>send(b,'/api/settings-revert',{which:b.dataset.p2undo},'Restoring')));
 }
 
 // ==== orgs & profile ====

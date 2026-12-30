@@ -188,7 +188,7 @@ class Shipped(unittest.TestCase):
             ships = json.load(fh)["ships"]
         with mock.patch.object(sc_show, "_manifest", lambda: self.D):
             st = sc_show.setup("nowhere")
-        self.assertEqual([c for c in ships if not st.ship(c) and not c.startswith("argo_atls")], [])        # the ATLS has pictures, no model for the 3D view yet
+        self.assertEqual([c for c in ships if not st.ship(c)], [])
         sc_show._STORE = None
 
     def test_every_ship_starts_in_a_paint_it_has(self):
@@ -439,7 +439,7 @@ class Page(unittest.TestCase):
 
     ACT = """const N=()=>{},g=new Proxy({},{get:()=>N}),V=Object.create(Show3D.prototype);let T=5000;performance.now=()=>T;
       const J=[{name:'root',parent:-1},{name:'bolt',parent:0},{name:'muzzle_flash',parent:0},{name:'muzzle_flash_L',parent:0}];
-      const O={J:{joints:J,mats:[],draws:[]},pts:[],m:Show3D.M4.id(),pose:{},key:'w',jt:0};Object.assign(V,{g,obj:[O],dg:1,wake:N,fit:N});
+      const O={J:{joints:J,mats:[],draws:[]},pts:[],m:Show3D.M4.id(),pose:{},key:'w',jt:0};Object.assign(V,{g,obj:[O],dg:1,wake:N,fit:N,tex:N});
       const I=[0,0,0,1],C={bolt:{f:10,e:10,t:{1:[[0],[I],[0,5,10],[[0,1,0],[0,1,.5],[0,1,0]]]}},open:{f:10,e:5,t:{1:[[],[],[0,5],[[0,1,0],[0,3,0]]]}}};
       const arm=m=>{V.acts({o:[0,1,0],j:[[-1,[0,0,0,...I]],[0,[0,1,0,...I]],[0,[0,1,-1,...I]],[0,[.5,1,-1,...I]]],c:C});V.arm2({m,st:{}})},base={n:'Semi',k:'single',rpm:60,pel:1,fx:{},fire:{l:[[['bolt',0,0]]]}};
       const run=s=>{for(let i=0;i<s*20;i++){T+=50;const t=T/1000;V.hands(t,.05);V.acting(t);V.shoot(t,.05)}},bolt=()=>[...O.W[1]].slice(12,15).map(x=>+x.toFixed(2));"""
@@ -447,6 +447,17 @@ class Page(unittest.TestCase):
     def test_a_clip_moves_its_part_and_gives_it_back(self):
         got = node(self.ACT + "arm([base]);const A=[bolt()];V.play('bolt');run(.5);A.push(bolt());run(1);A.push(bolt());V.play('open',{slot:'mode'});run(3);A.push(bolt());return A")
         self.assertEqual(got, [[0, 0, 0], [0, 0, .5], [0, 0, 0], [0, 2, 0]])
+
+    def test_stowed_and_ready(self):
+        """A weapon starts ready. Stowed it neither fires nor reloads nor switches, and it comes back to the shape it had."""
+        got = node(self.ACT + """C.shut={f:30,e:1,t:{1:[[],[],[0],[[0,1,0]]]}};C.long={f:30,e:1,t:{1:[[],[],[0],[[0,1,2]]]}};C.re={f:10,e:10,t:{2:[[],[],[0,10],[[0,1,-1],[0,1,-1]]]}};
+          V.acts({o:[0,1,0],j:[[-1,[0,0,0,...I]],[0,[0,1,0,...I]],[0,[0,1,-1,...I]],[0,[.5,1,-1,...I]]],c:C});V.arm2({m:[base,{...base,n:'B'}],st:{idle:[[['long',0,0]]],stow:[[['shut',0,0]]]},empty:{l:[[['re',0,0]]]}});
+          const A=[bolt()];run(1);A.push(V.stow(true)>0,V.stow(true));run(1);A.push(bolt());V.fire(true);run(1);A.push(!!V.trig,V.gun?1:0,V.reload(),V.switch(1));V.stow(false);run(1);A.push(bolt());V.fire(true);A.push(!!V.trig);V.fire(false);A.push(V.reload()>0);run(2);A.push(bolt());return A""")
+        self.assertEqual(got, [[0, 0, 2], True, 0, [0, 0, 0], False, 0, 0, 0, [0, 0, 2], True, True, [0, 0, 2]])
+
+    def test_a_shot_brings_the_flash_of_its_mode(self):
+        got = node(self.ACT + "arm([{...base,fx:{fl:[['muz',5,5,1,0,.4,.4,.07,1,0,[1,1,1]]],sp:[10,3,20,.2,[1,.5,0]]}}]);V.tex=N;V.fire(true);run(.05);const A=[O.act.fl.length,O.act.fl[0].x.fl[0][0]];V.fire(false);run(1);A.push(O.act.fl.length);return A")
+        self.assertEqual(got, [1, "muz", 0])
 
     def test_one_pull_one_shot_and_every_barrel_in_turn(self):
         self.assertEqual(node(self.ACT + "arm([base]);V.fire(true);run(3);const n=V.gun?[...V.gun.values()][0].n:0;V.fire(false);return n"), 1)
@@ -463,6 +474,19 @@ class Page(unittest.TestCase):
     def test_hot_gun_changes_over_and_opens(self):
         hot = "const m={...base,k:'rapid',rpm:600,ht:10,heat:.4,hot:{...base,k:'beam',hs:50}};arm([m]);V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:25};V.obj[0].act.g.over={l:[[['open',0,0]]]};const A=[];V.fire(true);run(.7);A.push(O.act.hot);run(1.5);A.push(V.trig,O.act.shut>T/1000);return A"
         self.assertEqual(node(self.ACT + hot), [True, False, True])
+
+    HEAT = "V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:10,timeTillCoolingStarts:.5,glow:[500,4],slow:[.8,.2]};"
+
+    def test_a_mode_that_spends_heat(self):
+        """Model-K2: a Semi shot costs 40 heat. Auto heats it up, at 40 it is ready, after the shot the view is back in Auto."""
+        k2 = "arm([{...base,k:'rapid',rpm:600,ht:5},{...base,k:'single',rpm:200,hc:40}]);" + self.HEAT + "const a=O.act,A=[V.needs(1),V.ready(1),V.ready(0)];V.switch(1);V.fire(true);A.push(!!V.trig,a.h);V.switch(0);V.fire(true);run(.95);V.fire(false);A.push(a.h>=40,V.ready(1));V.switch(1);const h=a.h;V.fire(true);run(.1);V.fire(false);A.push(h-a.h);run(.5);A.push(a.mode);return A"
+        self.assertEqual(node(self.ACT + k2), [.4, False, True, False, 0, True, True, 40, 0])
+
+    def test_heat_glow_rises_and_fades(self):
+        glow = "arm([{...base,k:'rapid',rpm:600,ht:5}]);" + self.HEAT + "const a=O.act,A=[a.glow];V.fire(true);run(.5);A.push(a.glow);run(.5);A.push(a.glow);V.fire(false);run(1);A.push(a.glow);run(9);A.push(a.glow,a.h);return A"
+        a = node(self.ACT + glow)
+        self.assertEqual((a[0], a[4], a[5]), (0, 0, 0))
+        self.assertTrue(0 < a[1] < a[2] and 0 < a[3] < a[2], a)
 
     def test_what_every_weapon_does_is_complete(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:

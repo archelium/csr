@@ -1,6 +1,7 @@
 """The podium of the Overview: gaps and sizes for every kind of ship, names, missing pictures."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -149,6 +150,13 @@ class Drawing(unittest.TestCase):
         self.assertIn("${esc(n)}", PODIUM)
         self.assertIn("esc(up)", PODIUM)
         self.assertIn('data-ship="${attrEsc(g.s.n)}"', PODIUM)
+
+    def test_on_a_phone_the_names_do_not_meet(self):
+        """the two at the sides end above the line of the first one"""
+        r = self.draw([("Galaxy", 18), ("Corsair", 9.8), ("Zeus Mk II ES", 9)], w=290, h=290, rem=16)
+        ys = {m[1]: float(m[0]) for m in re.findall(r'y="([\d.]+)" text-anchor="middle"[^>]*>([^<]+)', r)}
+        first = next(y for n, y in ys.items() if n.startswith("Galaxy"))
+        self.assertLess(max(y for n, y in ys.items() if n.endswith(" h") or n.startswith(("Corsair", "Zeus"))), first - 16)
 
 
 if __name__ == "__main__":
