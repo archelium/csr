@@ -98,7 +98,7 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
 
     def test_the_ones_everyone_starts_with_are_not_counted(self):
         t = self.js("return [text(show({})),text(bpTabs()),bpGot()]")
-        self.assertIn("Owned 1 Missing 10 Available 3", t[0])
+        self.assertIn("Unlocked 1 Missing 10 Contract Available 3", t[0])
         self.assertIn("All Blueprints 1 of 12", t[1])
         self.assertEqual(t[2], 1)
 
@@ -178,7 +178,7 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
     def test_an_owned_one_has_no_path(self):
         html = self.js("return show({key:'H'})")
         self.assertNotIn("How to Get It", html)
-        self.assertIn("Owned, May 1", html)
+        self.assertIn("Unlocked, May 1", html)
         self.assertIn("Still Missing in Its Pool", html)
         self.assertEqual(self.js("return keys(bpDetail(Object.assign(BP,{key:'H'})))").count("H"), 2)     # ladder and set, not in the pool
 
@@ -204,9 +204,9 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
 
     def test_marking_says_what_to_click(self):
         on, off = self.js("return [text(show({had:new Set()})),text(show({}))]")
-        self.assertIn("Click What You Own", on)
+        self.assertIn("Click What You Have Unlocked", on)
         self.assertNotIn("Collection", on)
-        self.assertNotIn("Click What You Own", off)
+        self.assertNotIn("Click What You Have Unlocked", off)
 
     def test_the_same_contract_stands_once_with_both_systems(self):
         got = self.js("return bpWays(bpRow('G1')).map(c=>[c.t,c.sys,c.gap])")
@@ -217,10 +217,17 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         self.assertIn("Junior , Acme", t)
         self.assertIn("Member , Guild", t)
 
+    def test_one_word_for_each_state_and_green_only_for_yours(self):
+        # "Available" alone was read as ready to craft
+        got = self.js("return ['H','C','B','H2','G2','S'].map(k=>bpStatus(bpRow(k)))")
+        self.assertEqual(got, [["s-ok", "Unlocked"], ["s-key", "Contract Available"], ["", "400 Rep to Go"], ["", "No Known Source"], ["", "Not in Game Now"], ["s-ok", "Unlocked"]])
+        for js in (sc_csr_bp.BP_JS, sc_csr_pages.PAGES_JS):
+            self.assertNotRegex(js, r"Owned['<`]|I Have It")
+
     def test_from_the_start(self):
         t = self.js("return text(show({key:'S'}))")
-        self.assertIn("Yours From the Start", t)
-        self.assertNotIn("I Have It", t)
+        self.assertIn("Unlocked From the Start", t)
+        self.assertNotIn("Mark Unlocked", t)
 
 
 class Markup(unittest.TestCase):

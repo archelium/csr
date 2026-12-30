@@ -119,7 +119,7 @@ class Card(unittest.TestCase):
     DATA = {"loot": ["b"], "gives": {"c": ["Wikelo"], "d": ["Contract"]}, "shops": [["Guns", "Rest", "Pyro"], ["<b>", "City", "Nyx"]], "items": {"a": [[0, 40, 10], [1, 50, 0]], "a2": [[1, 30, 0]]}, "from": "UEX", "date": "2030-01-20"}
 
     def run_js(self, body, data=None):
-        return L.page("globalThis.A=()=>({career:{}}); globalThis.currentChannel='LIVE'; globalThis.currentAccount='Pilot'; globalThis.dayShort=s=>['Jan'][s.slice(5,7)-1]+' '+(+s.slice(8,10)); globalThis.bpHas=b=>b[0]==='K'; globalThis.dayLong=s=>dayShort(s)+', '+s.slice(0,4); WG.who=currentChannel+'|'+currentAccount; WG.d=%s; WG.loot=new Set(WG.d.loot); %s" % (json.dumps(data or self.DATA), body))
+        return L.page("globalThis.A=()=>({career:{}}); globalThis.currentChannel='LIVE'; globalThis.currentAccount='Pilot'; globalThis.dayShort=s=>['Jan'][s.slice(5,7)-1]+' '+(+s.slice(8,10)); globalThis.bpHas=b=>b[0]==='K'; globalThis.bpStatus=b=>bpHas(b)?['s-ok','Unlocked']:['s-key','Contract Available']; globalThis.dayLong=s=>dayShort(s)+', '+s.slice(0,4); WG.who=currentChannel+'|'+currentAccount; WG.d=%s; WG.loot=new Set(WG.d.loot); %s" % (json.dumps(data or self.DATA), body))
 
     def test_four_cases(self):
         a, b, c, d, n, own = self.run_js("const bp=[['K','Gun Print','E']]; return [wgHtml('a',[],''),wgHtml('b',[],''),wgHtml('c',[],''),wgHtml('e',bp,''),wgHtml('x',[],''),wgHtml('x',[],'',1)];")

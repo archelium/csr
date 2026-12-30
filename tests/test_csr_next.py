@@ -94,7 +94,7 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
 
     def test_nothing_tracked_still_helps(self):
         html = self.js("secNext(); return EL['#content'].innerHTML")
-        for s in ('id="nxQ"', ">Available<", 'data-track="C"', 'data-bpgrp="comp"', "Accepted Missions", "Closest to the Next Standing"):
+        for s in ('id="nxQ"', ">Contract Available<", 'data-track="C"', 'data-bpgrp="comp"', "Accepted Missions", "Closest to the Next Standing"):
             self.assertIn(s, html)
         self.assertEqual(self.js("nxFind('cooler'); return [section,BP.q,BP.key]"), ["blueprints", "cooler", None])
 
