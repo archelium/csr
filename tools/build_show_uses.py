@@ -14,6 +14,8 @@ import zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODELS = ("ship", "gun", "hand", "armor")
+sys.path.insert(0, ROOT)
+import sc_optics  # noqa: E402
 
 
 def head(blob):
@@ -48,12 +50,14 @@ def build(m, blob):
     known = m["items"]["tex"]
     of, look = {}, {}
     for kind in MODELS:
-        for n in m["items"].get(kind, {}).values():
+        for key, n in m["items"].get(kind, {}).items():
             sha = m["blobs"][n][3][:16]
             if sha not in of:
                 J = head(blob(n))
                 paints = J.get("paints") or [None]
                 of[sha] = set().union(*(need(J, p) for p in paints))
+                if kind == "hand":
+                    of[sha] |= sc_optics.pictures(key)
                 if kind == "ship":
                     look[sha] = {(p or {}).get("tag") or "Default": need(J, p) for p in paints}
     wear = {}
