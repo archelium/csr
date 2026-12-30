@@ -12,6 +12,7 @@ sys.path.insert(0, ROOT)
 import sc_csr_search  # noqa: E402
 import sc_slate  # noqa: E402
 import sc_slate_hold  # noqa: E402
+import sc_slate_k2 as K2  # noqa: E402
 import sc_slate_main  # noqa: E402
 import sc_slate_mini as M  # noqa: E402
 import sc_slate_surf  # noqa: E402
@@ -83,6 +84,42 @@ class Tap(unittest.TestCase):
 
     def test_beside_it_is_nothing(self):
         self.assertIsNone(self.at(300, 300))
+
+
+@unittest.skipUnless(NODE, "node not installed")
+class Alert(unittest.TestCase):
+    """at 288 and 333 pixels the words have 158 and 203"""
+    TEXTS = """(()=>{const G=Object.keys(K2_GROUPS),L=[];for(const a of G)for(const b of G)for(const c of G)for(const x of[{sec:120},{sec:120,hit:1},{sec:9,fall:1}]){const q=k2Broke([a,b,c],x);if(q)L.push(alShort(q.text))}
+for(const[k,v,r]of[['hull',30,-9.5],['shields',80,-12.5],['hp',50,-2.5],['water',9,-.001],['side',5,0],['helm',1,0]])L.push(alShort(k2CardText(k,v,r)));return[...new Set(L)]})()"""
+
+    def texts(self):
+        return run(K2.K2_MODEL_JS.replace("module.exports", "globalThis.M1") + M.MINI_MODEL_JS, self.TEXTS) + [
+            "99.9 REM/s \u00b7 suit limit in ~59m 59s", "120 REM/s \u00b7 helmet required", "0.5 REM/s \u00b7 suit rating unknown", "RATED \u2212225 TO \u2212100 \u00b0C", "AIR NOT BREATHABLE",
+            "Magda MIN \u2212118 \u00b0C \u00b7 SUIT LIMIT \u2212100 \u00b0C", "microTech MIN \u2212225 \u00b0C \u00b7 SUIT LIMIT \u2212100 \u00b0C"]
+
+    def test_what_is_left_out(self):
+        ask = "[alShort('SHIELDS, WEAPONS FAILURE \u00b7 POSSIBLE DISTORTION \u00b7 12 s'),alShort('\u22129.5 %/s \u00b7 FAILURE IN 3 s'),alShort(null)]"
+        self.assertEqual(run(M.MINI_MODEL_JS, ask), ["SHIELDS, WEAPONS \u00b7 POSSIBLE DISTORTION", "\u22129.5 %/s \u00b7 FAILURE IN 3 s", ""])
+
+    def test_two_lines_at_most(self):
+        try:
+            from PIL import ImageFont
+            font = lambda px, w: (lambda f: (f.set_variation_by_axes([w, 100]), f)[1])(ImageFont.truetype("C:/Windows/Fonts/bahnschrift.ttf", px * 4))
+            small, head = font(12, 600), font(14, 700)
+        except (ImportError, OSError):
+            self.skipTest("no Pillow or no Bahnschrift")
+        for room in (158, 203):
+            for t in self.texts():
+                n, line = 1, ""
+                for word in t.split(" "):
+                    q = (line + " " + word).strip()
+                    if small.getlength(q) / 4 > room:
+                        n, line = n + 1, word
+                    else:
+                        line = q
+                self.assertLessEqual(n, 2, f"{room}: {t}")
+        for t in ("POWER PLANT FAILURE", "THRUSTERS FAILURE"):        # with a key under it the head has one line
+            self.assertLess(head.getlength(t) / 4, 158, t)
 
 
 class Words(unittest.TestCase):

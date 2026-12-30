@@ -44,6 +44,8 @@ function mbExtra(kind, S, P, other) {
   const e = Math.round(P[1] + P[3] - S[1] - S[3]), w = Math.round(S[0] + S[2] - P[0] - 247);
   return e > 40 && w >= MINI.PIN ? {e, w} : null;
 }
+/* the alert in the narrow contract: two lines at most. The head says FAILURE already, the seconds since then go */
+const alShort = t => String(t || '').replace(/ FAILURE(?= \u00b7)/, '').replace(/ \u00b7 \d+ s$/, '');
 /* a size chosen by hand is kept. In a fight only until it is over */
 function miniHand(m, big) { m.big = m.hand = !!big; m.own = m.danger || m.calm > 0; if (!m.own && m.place !== null) m.keep[m.place === 'seat' ? 'seat' : 'foot'] = m.hand; }
 /* being hit: a shield side fell under the game's HIT light, or the light stays on or comes again. One short light alone is a scrape (0.9 s in the
@@ -150,7 +152,7 @@ function sideFit(L, N, room) {
 }
 /* time to the next sunrise or sunset */
 function sunText(sec) { const m = Math.max(0, Math.round(sec / 60)); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
-if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniBase, miniStep, miniHand, miniSelf, mbExtra, hitReal, mapYields, stayOver, miniRects, stopMarks, wholeBody, fightOn, fightSvg, sidePlan, sideFit, sunText};
+if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniBase, miniStep, miniHand, miniSelf, mbExtra, alShort, hitReal, mapYields, stayOver, miniRects, stopMarks, wholeBody, fightOn, fightSvg, sidePlan, sideFit, sunText};
 """
 
 # in MAIN's shadow root. kd: MAIN has the map, kb: it is large
@@ -189,8 +191,8 @@ MINI_CSS = r"""
 .rmy .xs dl{gap:8px 8px;font-size:13.5px}.rmy .xs .key{height:42px;font-size:13px}
 /* what stands in the contract's place, at its width */
 .xc #pin h3>span{min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xc #pin h3>span>svg,.xc #pin h3>span>span>svg{vertical-align:-3px;margin-right:6px}.xc #pin h3 em{flex:none;white-space:nowrap}.xcn #pin .pcw{display:none}.xc #pin .pay b{font-size:25px}.xc #pin .pay span{margin-right:8px}.xcn #pin .pay b{font-size:21px}
-.xc #pin .al{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:4px 12px;padding:6px 10px}.xc .al .tm{min-width:64px}.xc .al .tm b{font-size:34px;line-height:34px}.xc .al>div:nth-child(2){padding-right:34px}.xc .al span{font-size:15.5px;line-height:17px}.xc .al em{font-size:12px;line-height:14px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.xc .al .t2{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border:0;padding:2px 2px 0;box-shadow:0 -1px 0 #ffffff30}.xc .al .t2 b{font-size:18px;line-height:20px}.xc .al button.go{grid-column:1/-1;width:100%;max-width:none;height:40px;grid-template-columns:28px auto minmax(0,1fr);grid-template-rows:1fr}.xc .al button.go .wl{grid-row:1;width:28px;height:28px}.xc .al button.go span{align-self:center}.xc .al button.go small{align-self:center;text-align:right}
+.xc #pin .al{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:4px 12px;padding:6px 10px}.xc .al .tm{min-width:64px}.xc .al .tm b{font-size:34px;line-height:34px}.xc .al>div:nth-child(2){padding-right:34px}.xcn .al>div:nth-child(2) span{font-size:14px}.xc .al span{font-size:15.5px;line-height:17px}.xc .al em{font-size:12px;line-height:14px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.xc .al .t2{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border:0;padding:2px 2px 0;box-shadow:0 -1px 0 #ffffff30}.xc .al .t2 b{font-size:18px;line-height:20px}.xc .al button.go{grid-column:1/-1;width:100%;max-width:none;height:36px;grid-template-columns:28px auto minmax(0,1fr);grid-template-rows:1fr}.xc .al button.go .wl{grid-row:1;width:28px;height:28px}.xc .al button.go span{align-self:center}.xc .al button.go small{align-self:center;text-align:right}
 /* Kestrel changed the pictures by itself */
 .hdlt #mtb .sw.on{animation:hdl 2s ease-out}@keyframes hdl{0%,70%{box-shadow:0 0 0 2px #fff,0 0 16px 5px #dcebf8}100%{box-shadow:0 0 0 0 #fff0,0 0 0 0 #dcebf800}}
 /* the order line lies on the map or the ship, never under the lists */
