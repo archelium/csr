@@ -180,7 +180,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Keyboard:** Fixed Tab and Escape in CSR's windows.
 - **Kestrel on Phones:** Fixed the empty area under the map on NAV and the missing arrow to your last death.
 - **Kestrel's Star Map:** Fixed your place's name being cut off on the small map.
-- **Places on Phones:** Fixed the legend being cut off.
+- **CSR on Phones:** Fixed cut buttons in the 3D view, overlapping names and rings on Overview and a cut legend in Places.
 
 ## [2.0.0-beta.45] — 2026-12-30
 
