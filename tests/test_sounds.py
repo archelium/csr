@@ -248,6 +248,12 @@ class Kestrel(unittest.TestCase):
         self.assertEqual(self.js("sndSync(P({off:['w_power']}));LOUD=true;WA.S.on='power';K2.lv={hull:2};tick();return plays()"), ["c_hull"])
         self.assertEqual(self.js("sndSync(P({}));K2.lw='pull';K2.lv={hull:2};tick();return plays()"), ["pull"])
 
+    def test_the_speaker_shows_why(self):
+        """waves: it plays, none: waits for the first tap, crossed: muted"""
+        fn = re.search(r"const sndIc=.*;", sc_slate_snd.SND_JS).group(0)
+        r = subprocess.run([NODE, "-e", fn + "console.log(JSON.stringify([[true,false],[true,true],[false,false]].map(q=>sndIc(...q).split('<path').length-1)))"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(r.stdout), [3, 1, 2])
+
     def test_party_and_rank_tones(self):
         self.assertEqual(self.js("MODEL.log={party:{new:{t:5,age:1}}};sndSync(P({off:['share']}));for(let k=0;k<30;k++)tick();return plays()"), ["joined"])
         self.assertEqual(self.js("MODEL.log={party:{new:{t:5,age:900}}};sndSync(P({off:['share']}));tick();return plays()"), [])

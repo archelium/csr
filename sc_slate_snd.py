@@ -10,7 +10,9 @@ SND_CSS = r"""
 #k2sndpop .gp{display:grid;gap:7px}#k2sndpop .gp button{display:grid;grid-template-columns:1fr auto 22px;gap:10px;align-items:center;text-align:left}#k2sndpop .gp small{font-size:13px}#k2sndpop .gp i{height:6px;border-radius:2px;background:#050607;box-shadow:inset 0 0 0 1px #3a424b}#k2sndpop .gp .lit i{background:#fff;box-shadow:0 0 8px #ffffff90}#k2sndpop .gp button:not(.lit){color:#98a3ae!important}
 #k2sndpop .sr{display:grid;grid-template-columns:62px 1fr 62px;gap:7px;align-items:center;margin-top:9px}#k2sndpop .sr.o{grid-template-columns:repeat(3,1fr)}#k2sndpop .sr button{text-align:center;font-size:14px}#k2sndpop .sv button{font-size:22px}#k2sndpop .sv button:disabled{color:#5b656f}#k2sndpop .sv span{text-align:center;font-size:13px;letter-spacing:.06em;color:#98a3ae}#k2sndpop .sv b{margin-left:10px;font-size:24px;color:#fff;font-variant-numeric:tabular-nums}#k2sndpop .o button:not(.on){color:#98a3ae}#k2sndpop .o .on{background:linear-gradient(#f3f6f9,#c4ced8);color:#0b0d10}
 #k2sndpop.mu :is(.gp,.sr){opacity:.5}#k2sndpop .sn{font-size:14px;line-height:1.3;margin:9px 2px 0;color:#ffb347}#k2sndpop .sn:empty{display:none}
-#app .threat #sndBtn.off{color:#ffb347!important}#app .threat #sndBtn.fl::after{content:"";position:absolute;right:4px;top:4px;width:9px;height:9px;border-radius:50%;background:#ffb347;box-shadow:0 0 0 2px #1b2025}
+#app .threat #sndBtn:is(.off,.lock){color:#ffb347!important}
+@media(max-height:640px){#k2sndpop .ma{margin-bottom:8px}#k2sndpop .gp{gap:5px}#k2sndpop .gp button{height:44px}}
+#app .threat #sndBtn.fl::after{content:"";position:absolute;right:4px;top:4px;width:9px;height:9px;border-radius:50%;background:#ffb347;box-shadow:0 0 0 2px #1b2025}
 """
 
 SND_MODEL_JS = r"""
@@ -123,9 +125,10 @@ setInterval(sndTick,100);
 ['pointerup','touchend','keydown'].forEach(n=>document.addEventListener(n,sndWake,true));
 function sndBtn(){const th=$('#threat');if(!th||phone)return;let b=$('#sndBtn');if(!b||b.parentNode!==th){if(b)b.remove();b=document.createElement('button');b.type='button';b.id='sndBtn';b.title='Sound';th.insertBefore(b,$('#bellBtn'));
   b.onclick=e=>{e.stopPropagation();SND.open=!SND.open;if(SND.open&&K2.net){K2.net=false;k2NetPop()}sndPop()}}
- const lk=sndLocked(),fl=SND.groups.flight,c='bell '+(sndMute()?'off':(lk?'lock ':'')+(fl&&(!fl[0]||!fl[1])?'fl':'')),h=sndIc(!sndMute());
+ const lk=sndLocked(),fl=SND.groups.flight,c='bell '+(sndMute()?'off':(lk?'lock ':'')+(fl&&(!fl[0]||!fl[1])?'fl':'')),h=sndIc(!sndMute(),lk);
  if(b.className!==c)b.className=c;if(b.dataset.h!==h){b.dataset.h=h;b.innerHTML=h}}
-const sndIc=on=>`<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${on?'<path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>':'<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>'}</svg>`;
+/* waves: it plays. None: the page waits for its first tap. Crossed: muted */
+const sndIc=(on,wait)=>`<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${on?wait?'':'<path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a8 8 0 0 1 0 11"/>':'<path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>'}</svg>`;
 function sndPop(){let p=$('#k2sndpop');sndBtn();if(!SND.open){if(p)p.remove();return}
  if(!p){document.body.insertAdjacentHTML('beforeend','<div id="k2sndpop" class="k2" role="group" aria-label="Sound"></div>');p=$('#k2sndpop');p.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button'),d=b&&b.dataset;if(!b)return;
    if(d.all){const on=!SND.on;if(!on)sndPlay('stop');sndSet({on},()=>{SND.on=on})}

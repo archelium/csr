@@ -23,7 +23,7 @@ GROUPS = (
     ("heights", "Landing Heights", False, tuple(
         ("h%d" % m, "%d m" % m, "Gear out, coming down", ("h%d" % m,), True) for m in (100, 50, 30, 20, 10))),
     ("squad", "Mission and Squad", True, (
-        ("share", "Contract Shared", "Somebody shares one with you", ("share",), True),
+        ("share", "Contract Shared", "Shared with you", ("share",), True),
         ("party", "Party Invite", "You are invited", ("party",), True),
         ("launch", "Party Launch", "The leader starts", ("launch",), True),
         ("joined", "Party Joined", "Somebody new in your party", ("joined",), False),
