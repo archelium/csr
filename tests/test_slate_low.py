@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import unittest
+import unittest.mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT]
@@ -75,6 +76,16 @@ class LowTests(unittest.TestCase):
             for v in (20, 50, 100):
                 red = js("down(%s,{kg:%s,len:%s,scu:%s})" % (v, kg, length, scu))[1]
                 self.assertGreater(red - js("lowBelly(%s,%s,%s)" % (length, v, v)), v * 1.2 + v * v / 2 / full, (kg, v))
+
+    def test_the_switch_for_full_holds(self):
+        """off. On, a C2 is told at the heights of beta.48 again: 446 m at 50 m/s"""
+        model = sc_slate.SLATE_MAP_MODEL_JS
+        self.assertIn("const LOW_HOLD_AS_BEFORE = false;", model)
+        c2 = "down(50,{kg:2339240,len:94,scu:696})[1]"
+        self.assertLess(js(c2), 420)
+        with unittest.mock.patch.object(sc_slate, "SLATE_MAP_MODEL_JS", model.replace("LOW_HOLD_AS_BEFORE = false", "LOW_HOLD_AS_BEFORE = true")):
+            self.assertAlmostEqual(js(c2), 446, delta=3)
+            self.assertLess(js("down(50,{kg:48552,len:21})[1]"), 170)              # no hold, no change
 
     def test_slow_with_the_gear_in_is_gear(self):
         """a Hornet, 11 m/s at 43 m, 2026-12-29: a landing with the gear forgotten"""
