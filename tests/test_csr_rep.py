@@ -7,6 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import sc_csr_pages  # noqa: E402
 import test_csr_bp  # noqa: E402
 
 FACS = {"Fox": ["Applicant", "Junior", 500], "Fox (Security)": ["Applicant", "Trainee", 1], "Wind": ["Trainee", "Rookie", 200], "Wind (Standing)": ["Applicant", "Junior", 350], "Solo": ["Neutral", "Friend", 100]}
@@ -69,8 +70,8 @@ class Rep(unittest.TestCase):
     def test_the_line_on_top(self):
         self.assertIn("<b>Minimum Rep</b>, Counted From Your Logs", self.page({"Fox": 370}))
         h = self.page({"Fox": 370}, entry={"Fox": {"read": True}})
-        self.assertIn("<b>Your Ranks</b>, Read From mobiGlas on 2026-12-30", h)
-        self.assertIn("Read Again", h)
+        self.assertIn("<b>Your Ranks</b>, Read From mobiGlas on Dec 30, 2026", h)
+        self.assertIn("go(read?'Read Again':'Read Ranks')", sc_csr_pages.PAGES_JS)      # a page opened as a file has no button
         self.assertNotIn("Your Ranks", self.page({"Fox": 370}, entry={"Fox": {}}))      # typed by hand, not read
 
     def test_typing_belongs_to_one_kind(self):

@@ -80,7 +80,7 @@ LEAN_CSS = r"""
   .s-cols .bs i,.s-cols .bs .on i{width:.4rem;background:var(--g4);box-shadow:none}.s-cols .bs .on i{background:var(--accent-hi)}
   /* reputation */
   .s-rh{grid-template-columns:5.2rem minmax(0,1fr);padding:.7rem var(--in) .5rem}.s-rh .big{font-size:1.8rem}
-  .s-facs{gap:.3rem}.s-facs.few{flex:none;grid-auto-rows:max-content;align-content:start;row-gap:1.1rem;padding-top:.5rem}.s-facs .s-ring{align-content:center;font-size:.92rem}.s-facs .s-ring .s-coin{width:min(6.4rem,8.6vh)}.s-facs .s-sel{background:radial-gradient(circle closest-side at 50% 44%,var(--shine) 45%,var(--shine2) 76%,transparent)!important}.s-facs .s-sel .s-coin{filter:drop-shadow(0 0 .45rem var(--accent))}
+  .s-facs{gap:.3rem}.s-facs.few{flex:none;grid-auto-rows:max-content;align-content:start;row-gap:1.1rem;padding-top:.5rem}.s-facs .s-ring{display:flex;flex-direction:column;justify-content:flex-start;font-size:.92rem}.s-facs .s-ring .s-coin{width:min(6.4rem,8.6vh)}.s-facs .s-sel{background:radial-gradient(circle closest-side at 50% 44%,var(--shine) 45%,var(--shine2) 76%,transparent)!important}.s-facs .s-sel .s-coin{filter:drop-shadow(0 0 .45rem var(--accent))}
   /* the scale takes the free width, so a value stays by its name */
   .s-st{grid-template-columns:1.2rem minmax(0,11rem) 4rem 4.6rem minmax(5rem,1fr) 2.2rem;gap:.8rem;margin:0 -.5rem;padding-left:.5rem;padding-right:.5rem}
   .s-opn{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));grid-template-rows:minmax(7rem,15rem);grid-auto-rows:0;gap:0 .6rem;overflow:hidden}.s-opn .s-tile>span:last-child{font-size:.88rem}
@@ -147,7 +147,7 @@ LEAN_CSS = r"""
 @media(min-width:1900px) and (max-width:2300px){.s-page{.s-facs{gap:.1rem}.s-facs .s-ring{font-size:.85rem}}}
 @media(min-width:1700px){.s-page .s-m3.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* a low window: the pictures of the next standing need the room */
-@media(min-width:901px) and (max-height:860px){.s-page{.s-rep{--gp:.5rem}.s-st{padding-top:.08rem;padding-bottom:.08rem}.s-opn{grid-template-rows:minmax(4.6rem,15rem)}.s-opn .s-tile .s-slot{min-height:2.6rem!important}}}
+@media(min-width:901px) and (max-height:860px){.s-page{.s-rep{--gp:.5rem}.rp-l{min-height:2.2rem;padding-top:.15rem;padding-bottom:.15rem}.rp-b{min-height:2.3rem;line-height:1.2}.rp-n{height:1.9rem}.s-rh.rp-h{padding-top:.4rem;padding-bottom:.4rem}.s-st{padding-top:.08rem;padding-bottom:.08rem}.s-opn{grid-template-rows:minmax(4.6rem,15rem)}.s-opn .s-tile .s-slot{min-height:2.6rem!important}}}
 /* both groups of the menu open in a low window */
 @media(min-width:901px) and (max-height:820px){#nav{.s-i{height:1.6rem}.s-i.sub{height:1.45rem}.s-mgn{height:1.55rem}}.s-brand{padding-bottom:.7rem}.s-fs{margin-bottom:.4rem}}
 @media(min-height:1250px){.s-page .s-st{padding-top:.42rem;padding-bottom:.42rem}}
@@ -155,7 +155,7 @@ LEAN_CSS = r"""
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}
   .s-kes{margin:0 0 .4rem}
   .scopemenu,.bellmenu{left:4rem}.kpop:not(.sheet){left:4rem!important}
-  .s-page{--in:.75rem;padding:.8rem;.s-board>.s-hd{height:auto}.s-need,.s-need.paid{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-st{grid-template-columns:1.2rem minmax(0,1fr) 3.4rem 4.4rem minmax(3rem,.6fr) 1.8rem;gap:.5rem}.pay-r{grid-template-columns:minmax(0,1fr) 5.9rem 4.4rem}.s-rh,.s-hero{grid-template-columns:minmax(0,1fr)}.s-rh>.s-coin{width:5rem}.s-facs{grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr))}.s-facs .s-ring .s-coin{width:4rem}}
+  .s-page{--in:.75rem;padding:.8rem;.s-board>.s-hd{height:auto}.s-need,.s-need.paid{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-st{grid-template-columns:1.2rem minmax(0,1fr) 3.9rem 3.7rem 3.7rem;gap:.4rem}.s-st:not(.s-ch)>:nth-child(5),.s-st.s-ch>:nth-child(6){display:none}.s-st.s-ch>:nth-child(5){text-align:right}.s-rh.rp-h{grid-template-columns:4.2rem minmax(0,1fr)}.rp-h>.s-r{grid-column:2;text-align:left;display:flex;gap:.6rem;align-items:baseline}.rp-k{grid-template-columns:minmax(0,1fr) 5.4rem}.rp-b{grid-template-columns:6.6rem minmax(0,1fr)}.rp-b>:last-child{display:none}.rp-k.ed{grid-template-columns:minmax(0,1fr)}.pay-r{grid-template-columns:minmax(0,1fr) 5.9rem 4.4rem}.s-rh,.s-hero{grid-template-columns:minmax(0,1fr)}.s-rh>.s-coin{width:5rem}.s-facs{grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr))}.s-facs .s-ring .s-coin{width:4rem}}
 }
 /* ==== the Overview: the ships over the full width, four cards below ==== */
 .s-page.s-over{
