@@ -300,11 +300,11 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
  if(rt){const Yk=Y?surfTo(B,Y.u,rt.v).km:rt.km,k=Yk<10?Yk.toFixed(1):String(Math.round(Yk)),w=Math.max(rt.n.length*6.4,40)+4,box=(x,y,an)=>{const l=an==='start'?x:an==='end'?x-w:x-w/2;return[l,y-10,l+w,y+14]};let c;
   if(rin){if(you)o+=`<path class="rt" clip-path="url(#sfd)" d="M${yx.toFixed(1)} ${yy.toFixed(1)}L${rx.toFixed(1)} ${ry.toFixed(1)}" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="6 5" fill="none"/>`;
    o+=`<g class="rt" transform="translate(${rx.toFixed(1)} ${ry.toFixed(1)})"><circle r="9.5" fill="none" stroke="#ffb347" stroke-width="2.2"/>${pm.get(rt.p)||!rt.p?'':'<circle r="4" fill="#ffb347"/>'}</g>`;
-   c=[[14,1,'start'],[-14,1,'end'],[0,-26,'middle'],[0,24,'middle'],[0,-40,'middle'],[0,46,'middle']].map(([x,y,an])=>[rx+x,ry+y,an])}
+   c=[[14,1,'start'],[-14,1,'end'],[0,-26,'middle'],[0,24,'middle'],[-8,24,'start'],[8,24,'end'],[-8,-26,'start'],[8,-26,'end'],[0,-44,'middle'],[0,44,'middle']].map(([x,y,an])=>[rx+x,ry+y,an])}
   else{const a=rt.b*SRAD,r=R-13,x=cx+Math.sin(a)*r,y=cy-Math.cos(a)*r,q=Math.sin(a)>.35?-1:Math.sin(a)<-.35?1:0,v=Math.cos(a)>0?1:-1;
    o+=`<path class="rt" d="M0 -10L7.5 5L-7.5 5Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rt.b.toFixed(0)})" fill="#ffb347" stroke="#0b0d10" stroke-width="1.5"/>`;bx.push([x-9,y-9,x+9,y+9]);
    c=q?[0,18,-18,34,-34].map(d=>[x+q*14,y+d,q>0?'start':'end']):[24,38,52].map(d=>[x,y+v*d-(v<0?10:0),'middle'])}
-  const free=([x,y,an])=>{const b=box(x,y,an);return b[0]>82&&b[2]<518&&b[1]>22&&b[3]<398&&!bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1])},[tx,ty,an]=c.find(free)||c[2];bx.push(box(tx,ty,an));
+  /* the fewest things under it, never you */const bad=([x,y,an])=>{const b=box(x,y,an),hit=q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1];return(b[0]<82||b[2]>518||b[1]<22||b[3]>398?20:0)+(you&&hit(bx[0])?9:0)+bx.filter(hit).length},[tx,ty,an]=c.reduce((a,q)=>bad(q)<bad(a)?q:a);bx.push(box(tx,ty,an));
   o+=`<text class="rt" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11.5" font-weight="700" fill="#ffb347" text-anchor="${an}" paint-order="stroke" stroke="#0b0d10" stroke-width="3.5">${esc(rt.n)}<tspan x="${tx.toFixed(1)}" dy="11" font-size="10">${k} km</tspan></text>`}
  o+=pl.map(([p,x,y,m,c])=>{if(rin&&p===rt.p)return '';const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
   for(const[dx,dy,an] of [[10,3,'start'],[-10,3,'end'],[0,-10-(k?10:0),'middle'],[0,18,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-9,x0+w,y+dy+h-8];
