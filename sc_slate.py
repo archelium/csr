@@ -1097,7 +1097,7 @@ function sys(){settings();
  const hasGuns=S.pilot.length||S.turrets.some(t=>t.kind!=='p')||(S.missiles||0)>0;
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
  $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<div class="plm ${PGON[id]?'gn':''}">${ic(g.i)}<span>${g.l}</span><b>${PGON[id]==null?'—':PGON[id]?'ON':'OFF'}</b></div>`}).join('');
- $('#pgNote').textContent='LIVE';
+ $('#pgNote').textContent=MODEL.live&&!MODEL.ship?'NO DATA':'LIVE';
 
  // countermeasures: only the launcher types this ship carries
  const cm=$('#cmPanel'); if(cm){
