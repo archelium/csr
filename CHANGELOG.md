@@ -164,6 +164,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Fixed
 - **Updates:** Fixed CSR asking GitHub every 30 seconds after a failed check.
 - **Armor Colors:** Fixed missing cloth layers on 125 armor models.
+- **Dark Armor in 3D:** Fixed dark parts losing their shape, such as on the Kiba helmets.
 
 ## [2.0.0-beta.46] — 2026-12-30
 
