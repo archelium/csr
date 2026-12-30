@@ -495,6 +495,28 @@ class Fetching(Case):
         self.assertTrue(self.bring("ships")["ok"])
         self.assertIsNone(self.lib.state()["error"])
 
+    def test_a_missing_pack_stops_only_itself(self):
+        real = self.open
+
+        def some(url, *a, **k):
+            if url.endswith("/ships-a.bin"):
+                raise urllib.error.HTTPError(url, 404, "no", {}, None)
+            return real(url, *a, **k)
+        for st in self.lib.stores:
+            st.open = some
+        self.lib.start("ships")
+        self.bring("armor")
+        s = self.lib.state()
+        self.assertEqual((s["error"], s["queue"]), ({"why": "missing"}, []))
+        self.assertFalse(self.there("ship", "aegs_a"))
+        self.assertTrue(self.there("tex", "t_b"))            # the rest of the ships
+        self.assertTrue(self.rows()["armor"]["full"])
+        for st in self.lib.stores:
+            st.open = real
+            st.wake()
+        self.bring("ships")
+        self.assertEqual((self.lib.state()["error"], self.rows()["ships"]["full"]), (None, True))
+
     def test_it_waits_while_the_game_runs(self):
         self.game = True
         self.lib.start("armor")
@@ -680,8 +702,8 @@ class Page(unittest.TestCase):
         self.assertEqual(self.js("return dlButtons('ships',{full:true,frees:0,of:1},{queue:[]})"), [["Complete", ""], ["Remove", "ask", True]])
 
     def test_messages(self):
-        self.assertEqual(self.js("return [{paused:true,error:{why:'offline'}},{error:{why:'limit',need:1386e6},limit:500},{error:{why:'space',need:5e6},drive:'C:'},{error:{why:'space'}},{error:{why:'offline'}},{error:null}].map(m=>dlText(m,''))"),
-                         ["Paused, game is running", "Size limit is 500 MB, 1.4 GB needed.", "Not enough space on C:, 5 MB needed.", "Not enough space on the drive.", "No connection to GitHub, try again later.", ""])
+        self.assertEqual(self.js("return [{paused:true,error:{why:'offline'}},{error:{why:'limit',need:1386e6},limit:500},{error:{why:'space',need:5e6},drive:'C:'},{error:{why:'space'}},{error:{why:'offline'}},{error:{why:'missing'}},{error:null}].map(m=>dlText(m,''))"),
+                         ["Paused, game is running", "Size limit is 500 MB, 1.4 GB needed.", "Not enough space on C:, 5 MB needed.", "Not enough space on the drive.", "No connection to GitHub, try again later.", "Some files were not found on GitHub, try again later.", ""])
 
     def test_asks_once_a_second_at_most_and_only_in_view(self):
         self.assertIn("if(DL&&DL.queue.length&&dlOpen()) dlT=setTimeout(dlLoad,1000)", sc_csr_downloads.DOWNLOADS_JS)

@@ -143,6 +143,15 @@ class Answers(unittest.TestCase):
             sc_show.answer("/api/3d?k=ship&c=aegs_gladius&again=1")          # Retry doesn't wait out the pause
             self.assertEqual(self.s.rest, 0)
 
+    def test_a_file_that_is_not_there(self):
+        with mock.patch.object(self.s, "_range", side_effect=sc_assets.Wrong("no partial answer")) as ask:
+            for more, tries in (("", 2), ("", 2), ("&again=1", 4)):
+                a = sc_show.answer("/api/3d?k=ship&c=aegs_gladius" + more)
+                self.assertEqual((a[0], json.loads(a[1]), ask.call_count), (503, {"why": "gone"}, tries))
+            with mock.patch.object(self.s, "enabled", lambda: False):
+                self.assertEqual(json.loads(sc_show.answer("/api/3d?k=ship&c=aegs_gladius")[1]), {"why": "off"})
+        self.assertIn("W.why==='gone'?'File Not Found':'No Connection'", sc_csr_show.SHOW_JS)
+
     def test_how_much_is_here(self):
         seen = []
 

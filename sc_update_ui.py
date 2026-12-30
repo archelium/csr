@@ -65,7 +65,7 @@ function view(){
   if(res&&res.ok) return Object.assign(v,{name:'done',st:['Updated','ok'],m:['From '+old,checked()]});
   if(res){ fail(res.error||'nostart'); return v; }
   if(up.phase==='failed'){ fail(up.error); return v; }
-  if(!t){ if(up.off) v.st=['Checks Are Off','warn']; else if(up.check_error) v.st=['GitHub Did Not Answer','warn']; else if(!up.checked) v.st=['Not Checked Yet','warn']; return v; }
+  if(!t){ if(up.off) v.st=['Checks Are Off','warn']; else if(up.check_error) v.st=['GitHub Did Not Answer','warn']; else if(!up.checked){ v.st=['Not Checked Yet','warn']; v.m=[v.m[0],chk]; } return v; }
   Object.assign(v,{name:up.phase,v:big,m:news(),l:['Update to '+big,big,'on']});
   const run=(st,s,sub,bar,l)=>Object.assign(v,{st:[st,''],s,sub,bar,b:['Cancel',0,'cancel'],l:[l||'Updating',big,'on']});
   if(up.phase==='download'){ const pc=Math.min(1,up.got/(t.size||1)); run('Downloading','now todo todo todo','',pc,'Downloading'); v.bt=[mb(up.got)+' of '+mb(t.size||0)+' MB',up.speed?(up.speed/1e6).toFixed(1)+' MB/s':'']; v.l=['Downloading',Math.round(pc*100)+' %','on',pc]; }
