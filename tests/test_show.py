@@ -439,7 +439,7 @@ class Page(unittest.TestCase):
 
     ACT = """const N=()=>{},g=new Proxy({},{get:()=>N}),V=Object.create(Show3D.prototype);let T=5000;performance.now=()=>T;
       const J=[{name:'root',parent:-1},{name:'bolt',parent:0},{name:'muzzle_flash',parent:0},{name:'muzzle_flash_L',parent:0}];
-      const O={J:{joints:J,mats:[],draws:[]},pts:[],m:Show3D.M4.id(),pose:{},key:'w',jt:0};Object.assign(V,{g,obj:[O],dg:1,wake:N,fit:N});
+      const O={J:{joints:J,mats:[],draws:[]},pts:[],m:Show3D.M4.id(),pose:{},key:'w',jt:0};Object.assign(V,{g,obj:[O],dg:1,wake:N,fit:N,tex:N});
       const I=[0,0,0,1],C={bolt:{f:10,e:10,t:{1:[[0],[I],[0,5,10],[[0,1,0],[0,1,.5],[0,1,0]]]}},open:{f:10,e:5,t:{1:[[],[],[0,5],[[0,1,0],[0,3,0]]]}}};
       const arm=m=>{V.acts({o:[0,1,0],j:[[-1,[0,0,0,...I]],[0,[0,1,0,...I]],[0,[0,1,-1,...I]],[0,[.5,1,-1,...I]]],c:C});V.arm2({m,st:{}})},base={n:'Semi',k:'single',rpm:60,pel:1,fx:{},fire:{l:[[['bolt',0,0]]]}};
       const run=s=>{for(let i=0;i<s*20;i++){T+=50;const t=T/1000;V.hands(t,.05);V.acting(t);V.shoot(t,.05)}},bolt=()=>[...O.W[1]].slice(12,15).map(x=>+x.toFixed(2));"""
@@ -447,6 +447,17 @@ class Page(unittest.TestCase):
     def test_a_clip_moves_its_part_and_gives_it_back(self):
         got = node(self.ACT + "arm([base]);const A=[bolt()];V.play('bolt');run(.5);A.push(bolt());run(1);A.push(bolt());V.play('open',{slot:'mode'});run(3);A.push(bolt());return A")
         self.assertEqual(got, [[0, 0, 0], [0, 0, .5], [0, 0, 0], [0, 2, 0]])
+
+    def test_stowed_and_ready(self):
+        """A weapon starts ready. Stowed it neither fires nor reloads nor switches, and it comes back to the shape it had."""
+        got = node(self.ACT + """C.shut={f:30,e:1,t:{1:[[],[],[0],[[0,1,0]]]}};C.long={f:30,e:1,t:{1:[[],[],[0],[[0,1,2]]]}};C.re={f:10,e:10,t:{2:[[],[],[0,10],[[0,1,-1],[0,1,-1]]]}};
+          V.acts({o:[0,1,0],j:[[-1,[0,0,0,...I]],[0,[0,1,0,...I]],[0,[0,1,-1,...I]],[0,[.5,1,-1,...I]]],c:C});V.arm2({m:[base,{...base,n:'B'}],st:{idle:[[['long',0,0]]],stow:[[['shut',0,0]]]},empty:{l:[[['re',0,0]]]}});
+          const A=[bolt()];run(1);A.push(V.stow(true)>0,V.stow(true));run(1);A.push(bolt());V.fire(true);run(1);A.push(!!V.trig,V.gun?1:0,V.reload(),V.switch(1));V.stow(false);run(1);A.push(bolt());V.fire(true);A.push(!!V.trig);V.fire(false);A.push(V.reload()>0);run(2);A.push(bolt());return A""")
+        self.assertEqual(got, [[0, 0, 2], True, 0, [0, 0, 0], False, 0, 0, 0, [0, 0, 2], True, True, [0, 0, 2]])
+
+    def test_a_shot_brings_the_flash_of_its_mode(self):
+        got = node(self.ACT + "arm([{...base,fx:{fl:[['muz',5,5,1,0,.4,.4,.07,1,0,[1,1,1]]],sp:[10,3,20,.2,[1,.5,0]]}}]);V.tex=N;V.fire(true);run(.05);const A=[O.act.fl.length,O.act.fl[0].x.fl[0][0]];V.fire(false);run(1);A.push(O.act.fl.length);return A")
+        self.assertEqual(got, [1, "muz", 0])
 
     def test_one_pull_one_shot_and_every_barrel_in_turn(self):
         self.assertEqual(node(self.ACT + "arm([base]);V.fire(true);run(3);const n=V.gun?[...V.gun.values()][0].n:0;V.fire(false);return n"), 1)
