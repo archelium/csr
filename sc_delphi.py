@@ -154,8 +154,8 @@ def bar(px, w, h_all, x, y, th):
         marks = []                              # 0 card, 1 empty bar, 2 filled bar
         for i in range(left, right):
             (b, g, r), (b0, g0, r0) = at(i, j), at(i, j - up)
-            # full is mint, white in bright light. Empty is a little bluer than the card, by a share of its brightness
-            marks.append(2 if g - g0 > 60 and g - g0 > .9 * (b - b0) else 1 if b - b0 > max(5, .15 * b0) and g - g0 > max(3, .1 * g0) and b - b0 > r - r0 else 0)
+            # full is mint, white in bright light, and haze leaves less room above the card. Empty is a little bluer than the card, by a share of its brightness
+            marks.append(2 if g - g0 > max(25, min(60, .4 * (255 - g0))) and g - g0 > b - b0 else 1 if b - b0 > max(5, min(12, .15 * b0)) and g - g0 > max(3, min(7, .1 * g0)) and b - b0 > r - r0 else 0)
         on = next((k for k, m in enumerate(marks) if m), None)
         if on is None or abs(left + on - x) > 1.0 * th:
             continue
@@ -248,15 +248,17 @@ TALL = 1440                     # larger pictures are taken in this height
 
 class Reader:
     """Reads while it is on. rows: what was read, by faction track. Pictures stay in memory for one look.
-    want: the factions CSR knows rep of. said("read", "scroll" or "all"): something for the ear."""
+    want: the factions CSR knows rep of. said("read", "scroll" or "all"): something for the ear.
+    note(counts): what a reading was like, when it ends. No ranks and no names, see _count()."""
 
-    def __init__(self, ladders, ocr=None, window=None, shot=None, sleep=time.sleep, now=time.monotonic, said=None, clock=time.time):
+    def __init__(self, ladders, ocr=None, window=None, shot=None, sleep=time.sleep, now=time.monotonic, said=None, clock=time.time, note=None):
         import sc_screen
         self.ladders, self.ocr = ladders, ocr or sc_screen.Ocr
         self.window, self.shot, self.sleep, self.now = window or sc_screen.game_window, shot or sc_screen.grab, sleep, now
         self.lock, self.on, self.rows, self.wait = threading.Lock(), False, {}, {}
         self.state, self.last, self.asked, self.run_no = "off", None, 0.0, 0
         self.said, self.clock, self.want, self.two, self.told, self.here, self.full = said or (lambda kind: None), clock, [], set(), set(), None, False
+        self.note, self.sum, self.cur = note or (lambda counts: None), Counter(), None
         self.bar, self.loose = (None, None, 0), 0.0       # the scroll bar on the page that is open: (title, below(), looks). When something was read last
 
     def start(self, keep=False, want=()):
@@ -264,6 +266,7 @@ class Reader:
         with self.lock:
             if not keep and not (self.loose and self.clock() - self.loose < KEEP_S):
                 self.rows, self.last, self.two = {}, None, set()
+            self.sum, self.cur = Counter(), None
             self.want, self.told, self.here, self.full = sorted({base(f) for f in want}), set(), None, False
             self.on, self.wait, self.state = True, {}, "away"
             self.asked, self.run_no = self.now(), self.run_no + 1
@@ -292,12 +295,15 @@ class Reader:
         return {"name": title, "have": section(have[0], self.ladders) if have else "", "miss": section(miss[0], self.ladders) if len(miss) == 1 else ""}
 
     def progress(self):
-        """{n, of: factions read and known, here: the one on the screen that goes on below, half: all of those, left: not opened}"""
+        """{n, of: factions read and known, here: the one on the screen that goes on below, half: all of those, seen: opened and not read,
+        left: not opened, now: {name, ok: this section is read} of the page on the screen}"""
         with self.lock:
             got, half = self._done()
+            seen = sorted({r["title"] for r in self.rows.values()} - set(got))
             return {"n": len([t for t in got if t not in half]), "of": len(set(self.want) | set(got) | set(half)),
                     "here": self._half(self.here, got) if self.here in half else None, "half": [self._half(t, got) for t in half],
-                    "left": [t for t in self.want if t not in got and t not in half]}
+                    "seen": seen, "now": {"name": self.here, "ok": "rep" in self.rows.get(self.cur, {})} if self.here and self.state == "page" else None,
+                    "left": [t for t in self.want if t not in got and t not in half and t not in seen]}
 
     def answer(self):
         """What the page shows, and its sign of life."""
@@ -329,7 +335,7 @@ class Reader:
                 if "rep" in r:
                     self.loose = self.clock()
             title = seen[0]["title"] if seen else None
-            self.here = title
+            self.here, self.cur = title, (seen[0].get("faction") or (title, seen[0]["track"])) if seen else None
             self.bar = (title, more, self.bar[2] + 1 if self.bar[:2] == (title, more) else 1)
             if title and self.bar[2] > 1 and more is not False:
                 (self.two.add if more else self.two.discard)(title)
@@ -344,8 +350,9 @@ class Reader:
 
     def look(self, eye):
         """"away" (the game isn't in front), "other" (no mobiGlas), "glas" (another app of it) or "page"."""
-        win = self.window()
+        win, begin = self.window(), self.now()
         if win is None:
+            self.sum["away"] += 1
             return "away"
         x, y, w, h = win
         th = min(h, TALL)
@@ -354,7 +361,13 @@ class Reader:
         lines = eye.read(tw, th, px)
         seen = read(lines, px, tw, th, self.ladders)
         self.take(seen, below(px, tw, th, lines) if seen else None)
+        self._count(seen, self.now() - begin, page(lines))
         return "page" if seen else "glas" if in_glas(lines) else "other"
+
+    def _count(self, seen, secs, there):
+        """looks: pictures looked at, secs: spent on them, page: with ranks on them, bars and names: of these the ones whose bars or
+        whose cards weren't recognized, half: a Rep page without its cards"""
+        self.sum.update(looks=1, secs=secs, page=bool(seen), half=bool(there and not seen), bars=any(r.get("why") == "part" for r in seen), names=any(r.get("why") == "unknown" for r in seen))
 
     def run(self, n):
         eye, bad, begin = None, 0, self.now()
@@ -390,3 +403,6 @@ class Reader:
         finally:
             if eye is not None:
                 eye.close()
+            if self.sum["looks"] and n == self.run_no:
+                p = self.progress()
+                self.note(dict(self.sum, read=p["n"], seen=len(p["seen"]), left=len(p["left"])))

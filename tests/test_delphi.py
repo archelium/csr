@@ -113,7 +113,7 @@ class Pages(unittest.TestCase):
 
     def test_bars_in_any_light(self):
         """brighter light turns a full bar white, less of it hides an empty one. Light from above changes over the page"""
-        for a, b, haze in ((1.35, 1, 0), (1.5, 1, 0), (1.5, 1.2, 0), (2, 2, 0), (1, 1, 60), (.5, .5, 0)):
+        for a, b, haze in ((1.35, 1, 0), (1.5, 1, 0), (1.5, 1.2, 0), (2, 2, 0), (1, 1, 60), (1, 1, 110), (.5, .5, 0)):
             for n, rank in (("covalex_top", "Master"), ("foxwell_security", "Jr. Security Contractor"), ("red_wind_hauling", "Senior")):
                 px, w, h = pixels(n)
                 for y in range(h):
@@ -160,6 +160,18 @@ class Scroll(unittest.TestCase):
         self.look("Red Wind Linehaul (Standing)", True, 6, bad=True)
         p = self.r.progress()
         self.assertEqual((p["n"], p["half"], p["here"]), (0, [], None))
+
+    def test_opened_and_not_read_is_not_called_not_opened(self):
+        self.r.want, self.r.state = ["Covalex", "Headhunters"], "page"
+        self.look("Covalex", bad=True, n=2)
+        self.assertEqual((self.r.progress()["now"], self.r.progress()["left"]), ({"name": "Covalex", "ok": False}, ["Covalex", "Headhunters"]))
+        self.look("Covalex", bad=True, n=2)
+        self.assertEqual((self.r.progress()["seen"], self.r.progress()["left"], self.r.progress()["n"]), (["Covalex"], ["Headhunters"], 0))
+        self.look("Covalex", n=2)
+        p = self.r.progress()
+        self.assertEqual((p["seen"], p["now"], p["n"], p["of"]), ([], {"name": "Covalex", "ok": True}, 1, 2))
+        self.look("Red Wind Linehaul (Standing)", True)             # read, though a second section follows
+        self.assertEqual(self.r.progress()["now"], {"name": "Red Wind Linehaul", "ok": True})
 
     def test_a_false_look_corrects_itself(self):
         self.look("Eckhart Security", None)
@@ -223,17 +235,18 @@ class Looks(unittest.TestCase):
         said, two = [], {"Acme": 1, "Acme (Standing)": 1, "Bolt": 1}
         q = d.Reader({"Acme": [["Rookie", 0]], "Acme (Standing)": [["Applicant", 0]], "Bolt": [["Applicant", 0]], "Cord": [["Applicant", 0]]}, ocr=mock.Mock, window=lambda: None, shot=None, said=said.append, clock=lambda: 77.0)
         q.want = ["Acme", "Bolt"]
-        self.assertEqual(q.progress(), {"n": 0, "of": 2, "here": None, "half": [], "left": ["Acme", "Bolt"]})
+        now = lambda: {k: v for k, v in q.progress().items() if k not in ("seen", "now")}
+        self.assertEqual(now(), {"n": 0, "of": 2, "here": None, "half": [], "left": ["Acme", "Bolt"]})
         look = lambda f, title, more=False: [q.take([self.row(faction=f, title=title, track="")], more) for _ in range(3)]
         look("Acme (Standing)", "Acme", True)
         half = {"name": "Acme", "have": "Standing", "miss": "Hauling"}
-        self.assertEqual((said, q.progress()), (["scroll"], {"n": 0, "of": 2, "here": half, "half": [half], "left": ["Bolt"]}))
+        self.assertEqual((said, now()), (["scroll"], {"n": 0, "of": 2, "here": half, "half": [half], "left": ["Bolt"]}))
         look("Bolt", "Bolt")
-        self.assertEqual((said, q.progress()), (["scroll", "read"], {"n": 1, "of": 2, "here": None, "half": [half], "left": []}))
+        self.assertEqual((said, now()), (["scroll", "read"], {"n": 1, "of": 2, "here": None, "half": [half], "left": []}))
         look("Acme (Standing)", "Acme", True)                       # back on it: it is on the screen again, one tone was enough
         self.assertEqual((said, q.progress()["here"]), (["scroll", "read"], half))
         look("Acme", "Acme")
-        self.assertEqual((said, q.progress()), (["scroll", "read", "all"], {"n": 2, "of": 2, "here": None, "half": [], "left": []}))
+        self.assertEqual((said, now()), (["scroll", "read", "all"], {"n": 2, "of": 2, "here": None, "half": [], "left": []}))
         look("Cord", "Cord")                                        # one more than CSR knew of
         self.assertEqual((said[-1], q.progress()["of"], q.answer()["rows"][0]["at"]), ("read", 3, 77.0))
 
@@ -268,7 +281,7 @@ class Running(unittest.TestCase):
     """The loop with a made-up window, screen and clock."""
 
     def run_it(self, windows, eye=None, lease=None):
-        t, seen, name = [0.0], [], "foxwell_security"
+        t, seen, noted, name = [0.0], [], [], "foxwell_security"
         px, w, h = pixels(name)
         made = []
 
@@ -294,10 +307,11 @@ class Running(unittest.TestCase):
             seen.append(r.state)
             if not left and lease is None:
                 r.stop()
-        r = d.Reader(LADDERS, ocr=Eye, window=window, shot=lambda *a: px, sleep=sleep, now=lambda: t[0])
+        r = d.Reader(LADDERS, ocr=Eye, window=window, shot=lambda *a: px, sleep=sleep, now=lambda: t[0], note=lambda c: noted.append(c))
         with mock.patch.object(d.threading, "Thread"):
             r.start()
         r.run(r.run_no)
+        r.noted = noted
         return r, seen, made
 
     def test_states_and_rows(self):
@@ -305,6 +319,7 @@ class Running(unittest.TestCase):
         self.assertEqual(seen, ["away", "other", "page", "page"])
         self.assertEqual([q["rank"] for q in r.answer()["rows"]], ["Jr. Security Contractor"])
         self.assertTrue(all(e.closed for e in made))
+        self.assertEqual({k: v for k, v in r.noted[0].items() if k != "secs"}, {"looks": 3, "page": 2, "half": 0, "bars": 0, "names": 0, "away": 1, "read": 1, "seen": 0, "left": 0})
         with mock.patch.object(d.threading, "Thread"):
             r.start(keep=True)
             self.assertEqual(len(r.answer()["rows"]), 1)
@@ -424,7 +439,7 @@ class Saving(unittest.TestCase):
         self.assertIsNone(sc_stats.ranks_live())
         with mock.patch.object(d.threading, "Thread"):
             sc_stats.ranks_do({"do": "start", "want": ["Acme", "Nobody", 5]})
-            self.assertEqual(sc_stats.ranks_live(), {"n": 0, "of": 1, "here": None, "half": [], "left": ["Acme"], "state": "away"})
+            self.assertEqual(sc_stats.ranks_live(), {"n": 0, "of": 1, "here": None, "half": [], "seen": [], "now": None, "left": ["Acme"], "state": "away"})
             sc_stats.ranks_do({"do": "stop"})
         self.assertIsNone(sc_stats.ranks_live())
 

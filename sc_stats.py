@@ -857,6 +857,13 @@ def ranks_live():
     return dict(_RANKS.progress(), state=_RANKS.state) if _RANKS and _RANKS.on else None
 
 
+def _rank_note(c):
+    """One line in csr.log for a reading: how it went, without ranks or names."""
+    g = lambda k: c.get(k, 0)
+    cstep(f"rep reading: {g('looks')} looks, {g('secs') / max(1, g('looks')):.2f} s each, {g('page')} on a page, bars not read {g('bars')}, cards not read {g('names')}, "
+          f"page without cards {g('half')}, game not in front {g('away')}. Factions: {g('read')} read, {g('seen')} opened and not read, {g('left')} not opened")
+
+
 def _rank_tone(kind):
     """On the tablet when that is chosen and one is there that can play, else on the PC."""
     s, cue, now = _sounds(), "rk_" + kind, time.monotonic()
@@ -907,7 +914,7 @@ def ranks_do(body):
         if not MIS.ok:
             return {"ok": False, "error": "No rank lists."}
         import sc_delphi
-        _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone)
+        _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone, note=_rank_note)
         _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
         if not body.get("keep"):
             _RANKS_BACK.clear()
