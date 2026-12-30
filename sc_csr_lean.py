@@ -5,6 +5,14 @@ every card, --gp the gap between them, --sel and --selt the glow of a row and of
 
 The tokens at the top are for everything, the menu and the windows too. The rules inside .s-page are for the pages."""
 
+import re
+
+
+def readable(css):
+    """The style sheet with no text under 11.5 pixels. A small size in rem falls below that in small windows."""
+    return re.sub(r"font-size:(0?\.\d+)rem", lambda m: m[0] if float(m[1]) > .83 else f"font-size:max(11.5px,{m[1]}rem)", css)
+
+
 LEAN_CSS = r"""
 /* ==== flat cards: tokens. --l1 outlines, --l2 lines between rows, --l3 the strong line ==== */
 :root{

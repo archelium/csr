@@ -17,7 +17,7 @@ SITE_CSS = r"""
 .s-sitev>.s-mapbtn{left:auto;top:.6rem;right:.6rem;transform:none}.s-sitef{display:flex;align-items:center;gap:.8rem;padding-top:.6rem;min-height:2.6rem;flex-wrap:wrap}.s-sitef .s-seg{flex:0 1 auto;flex-wrap:wrap;row-gap:.2rem;min-width:0;max-width:100%}.s-sitef .s-seg>button{gap:.45rem;padding:0 .8rem}.s-sitef .s-seg i{width:.7rem;height:.7rem;border-radius:.15rem;background:var(--c)}.s-sitef .s-seg i.o{border-radius:50%;background:none;box-shadow:inset 0 0 0 .16rem var(--c)}
 .s-sitef p{margin:0;color:var(--lb);font-size:.94rem}.s-sitef p b{color:var(--tx)}
 .s-sitek{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.4rem,1fr));gap:.6rem;flex:none}.s-sitek div{padding:.5rem .8rem;border-radius:.35rem;background:var(--wellbg);box-shadow:var(--well)}.s-sitek b{display:block;font-size:1.5rem;line-height:1.2}.s-sitek span{color:var(--lb);font-size:.86rem}
-.s-siter{width:100%;display:block;border-radius:.3rem;background:#0d1013}.s-siter circle.r{fill:none;stroke:#333a42}.s-siter text{fill:#98a2ad;font-size:11px;text-anchor:middle}.s-siter .tu{fill:#ff8a94}.s-siter .tt{fill:#200808;font-weight:700}.s-siter .wt{fill:#c9d3de}
+.s-siter{width:100%;display:block;border-radius:.3rem;background:#0d1013}.s-siter circle.r{fill:none;stroke:#333a42}.s-siter text{fill:#98a2ad;font-size:12px;text-anchor:middle}.s-siter .tu{fill:#ff8a94}.s-siter .tt{fill:#200808;font-weight:700}.s-siter .wt{fill:#c9d3de}
 .s-who{display:grid;grid-template-columns:6.4rem minmax(0,1fr) 3rem 4rem;gap:.6rem;align-items:center;min-height:1.65rem}.s-who small{color:var(--lb)}.s-siten{color:var(--lb);font-size:.86rem;margin:.5rem 0 0}
 .s-site .s-tb td,.s-site .s-tb th{padding-left:.2rem;padding-right:.2rem}
 @media(max-width:900px){.s-site{height:auto}.s-siteg{grid-template-columns:minmax(0,1fr)}.s-sitev{min-height:24rem}}
@@ -26,26 +26,29 @@ SITE_CSS = r"""
 SITE_JS = r"""
 // ==== site page ====
 // fl: the floor on screen [building, floor] or null for the whole site. Each of the two has its own switched off marks
-const SITE={i:null,d:null,v:{z:1,x:0,y:0},fl:null,offs:[new Set(['a','k']),new Set()],get off(){ return this.offs[this.fl?1:0]; },sp:null,err:''};
+const SITE={i:null,d:null,v:{z:1,x:0,y:0},fl:null,offs:[new Set(['a','k']),new Set()],get off(){ return this.offs[this.fl?1:0]; },sp:null,err:'',from:'places',busy:false};
 const SITE_FL={Ground:['Ground Floor','G'],Second:['Second Floor','2'],Third:['Third Floor','3'],Fourth:['Fourth Floor','4'],Fifth:['Fifth Floor','5'],Main:['Main Floor','1']};
 // a level of a station has its own name: its number or first word is its key
 const siteFl=n=>SITE_FL[n]||[n,(n.match(/\d+$/)||[n.split(' ')[0]])[0]];
-const siteHas=i=>!PIC_OFF&&((PLC.dset=PLC.dset||new Set(PLC.d||[])).has(i));
 // who the spawn lists name: [word, armor]
 const SITE_WHO={combatant_medium_rifle:['Rifle','Medium'],combatant_light_smg:['SMG','Light'],combatant_medium_shotgun:['Shotgun','Medium'],combatant_light_sniper:['Sniper Rifle','Light'],combatant_heavy_lmg:['LMG','Heavy'],combatant_clothing_pistol:['Pistol','None'],labworker:['Lab Worker',''],admin:['Office Staff',''],logistics:['Hauler',''],farming:['Farmer',''],mining:['Miner','']};
 const siteWho=k=>SITE_WHO[k]||[k.replace(/^combatant_/,'').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase()),''];
 const SITE_IN=[['Getting In',[['chip','Keycard Doors'],['auto','Other Doors'],['vent','Vents to Cut Open'],['ladder','Ladders'],['elev','Elevators'],['cover','Cover Groups Outside']]],['Inside',[['safe','Safes With a Keypad'],['lock','Lockers'],['loot','Loot Stacks'],['term','Data Terminals'],['serv','Server Racks'],['drop','Drop-Off Lockers'],['bed','Medical Beds'],['board','Contract Boards']]],['Explosive',[['deto','Detatrine Containers'],['muni','Munitions Caches'],['gen','Generators'],['fuel','Fuel Tanks']]]];
-function siteOpen(i){ Object.assign(SITE,{i,d:null,v:{z:1,x:0,y:0},fl:null,sp:null,err:''}); siteDraw(); fetch(`/api/site?i=${i}&rev=${PLC.rev}`).then(r=>r.ok?r.json():Promise.reject()).then(d=>{ if(SITE.i===i){ SITE.d=d; siteDraw(); if(d.inn) siteFloor([0,d.in[0].m]); } }).catch(()=>{ if(SITE.i===i){ SITE.err='The Site Did Not Load'; siteDraw(); } }); }
-function siteClose(){ SITE.i=SITE.d=null; secPlaces(); }
+// i: the place or null, from: the page the way back leads to
+function siteSet(i,from){ if(SITE.i===i&&i!=null) return; Object.assign(SITE,{i,from:from||'places',d:null,v:{z:1,x:0,y:0},fl:null,sp:null,err:'',busy:false}); }
+function siteOpen(i,from){ siteSet(null); siteSet(i,from); PL.i=i; if(section==='places') siteDraw(); else gotoSec('places'); }
+function siteLoad(){ const i=SITE.i; if(SITE.busy||SITE.d||SITE.err) return; SITE.busy=true; fetch(`/api/site?i=${i}&rev=${PLC.rev}`).then(r=>r.ok?r.json():Promise.reject()).then(d=>{ if(SITE.i===i){ SITE.busy=false; SITE.d=d; siteDraw(); if(d.inn&&section==='places') siteFloor([0,d.in[0].m]); } }).catch(()=>{ if(SITE.i===i){ SITE.busy=false; SITE.err='The Plan Did Not Load'; siteDraw(); } }); }
+function siteClose(){ const to=SITE.from; SITE.i=SITE.d=null; if(to!=='places'&&SECTIONS[to]) gotoSec(to); else secPlaces(); }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-siteat]'), from=section; if(b) plcLoad(()=>siteOpen(+b.dataset.siteat,from)); });
 // what to dress for: the place card's own rows
 const siteAir=i=>[['Biome',PLC.m[i]?esc(PLC.e[PLC.m[i][0]]):''],['Temperature',wxHas(i)?`${wxN(wxT(PLC.w[i],sunHour(i)[0]))} \u00b0C, ${wxN(PLC.w[i][0]-PLC.w[i][1])} to ${wxN(PLC.w[i][0]+PLC.w[i][1])}`:''],['Possible Weather',wxKind(i)],...plAir(i)].filter(x=>x[1]);
 // a freight elevator has a floor plan too, but it is no building
 const siteHouses=d=>d.in.filter(b=>!b.name.startsWith('Freight Elevator'));
 const siteSpawn=d=>d.hostile?'Enemy Spawn':'Spawn';
 function siteDraw(){
-  if(section!=='places') return; const i=SITE.i, d=SITE.d, p=plcP(i), sub=[pType(i)[0],d&&d.faction,(pBody(i)||['In Space'])[0],PLC.g[p[7]],pArea(i)].filter(Boolean).join(', ');
+  if(section!=='places') return; siteLoad(); const i=SITE.i, d=SITE.d, p=plcP(i), sub=[pType(i)[0],d&&d.faction,(pBody(i)||['In Space'])[0],PLC.g[p[7]],pArea(i)].filter(Boolean).join(', ');
   if(PL.map){ PL.map.end(); PL.map=null; }
-  const head=`<div class="s-head"><h1 class="s-cutoff">${esc(p[0])}</h1><div class="rt"><button type="button" class="s-btn" data-siteback>Back to Places</button></div></div>`;
+  const head=`${pageHead({back:backLink(SECTIONS[SITE.from].title,'data-siteback'),h:esc(p[0]),small:esc(sub)})}`;
   if(!d){ $('#content').innerHTML=`<div class="s-page s-site">${head}<div class="s-empty">${SITE.err||'Loading'}</div></div>`; return; }
   const n=a=>d[a].length, K=[[n('t'),'Defense Turrets'],[n('w'),'Watchtowers'],[n('l'),'Landing Pads'],[d.inn?(n('b')<2?0:n('b')):d.b.filter(b=>b[0]!=='Freight Elevator').length,d.inn?'Areas':'Buildings'],[d.inn?0:siteHouses(d).reduce((a,b)=>a+d.floors[b.t].length,0),'Floors'],[n('s'),d.hostile?'Enemy Spawns':'Spawns'],[n('k'),'Keycard Doors'],...(d.inn?[[d.in.reduce((a,b)=>a+d.floors[b.t].length,0),'Levels'],[n('e'),'Elevators']]:[])].filter(x=>x[0]);
   let keys=0; d.s.forEach(s=>{ keys+=s[4]; }); const Q=['Easy','Medium','Hard','Social'].filter(k=>d.q&&d.q[k]).map(k=>[k,d.q[k]]), tot=Q.map(([,w])=>Object.values(w).reduce((a,v)=>a+v,0)), span=L=>{ const a=Math.min(...L), b=Math.max(...L); return a===b?fmt(a):`${fmt(a)}\u2013${fmt(b)}`; };
@@ -59,7 +62,7 @@ function siteDraw(){
     ...(d.inn?[['Getting In',[['d','Doors'],['k','Keycard Doors'],['r','Fuse Doors'],['e','Elevators'],['a','Ladders']]],['Inside',[['m','Terminals'],['g','Safes'],['u','Fuses'],['v','Keycards and Compboards']]]].map(([t,L])=>{ const R=L.filter(x=>n(x[0])); return R.length?secBox(t,'',`<div class="s-facts">${R.map(([k,w])=>`<div><span>${w}</span><b>${fmt(n(k))}</b></div>`).join('')}</div>`):''; }):[]),
     ...SITE_IN.map(([t,L])=>{ const R=L.filter(x=>d.c[x[0]]); return R.length?secBox(t,'',`<div class="s-facts">${R.map(([k,w])=>`<div><span>${w}</span><b>${fmt(d.c[k])}</b></div>`).join('')}</div>`):''; })].join('');
   $('#content').innerHTML=`<div class="s-page s-site">${head}<div class="s-siteg"><div class="s-col"><div class="s-sitek">${K.map(([v,t])=>`<div><b>${fmt(v)}</b><span>${t}</span></div>`).join('')}</div>`+
-    `<section class="s-sec" style="flex:1"><div class="s-hd"><h2>Site Plan</h2><span id="siH"></span></div><div class="s-bd"><div class="s-sitev" id="siV" tabindex="0" role="img" aria-label="Site Plan"><div id="siI"><svg class="s-sitep" id="siP" viewBox="${siteBox(d)}"></svg><svg id="siM"></svg></div><div class="s-siteo" id="siO"></div><div class="s-mapbtn"><button type="button" class="s-btn s" data-siz="0.625" aria-label="Zoom Out">\u2212</button><button type="button" class="s-btn s" data-siz="1.6" aria-label="Zoom In">+</button></div></div>`+
+    `<section class="s-sec" style="flex:1"><div class="s-hd"><h2>${PLAN_T[d.inn?'floor':'site']}</h2><span id="siH"></span></div><div class="s-bd"><div class="s-sitev" id="siV" tabindex="0" role="img" aria-label="${PLAN_T[d.inn?'floor':'site']}"><div id="siI"><svg class="s-sitep" id="siP" viewBox="${siteBox(d)}"></svg><svg id="siM"></svg></div><div class="s-siteo" id="siO"></div><div class="s-mapbtn"><button type="button" class="s-btn s" data-siz="0.625" aria-label="Zoom Out">\u2212</button><button type="button" class="s-btn s" data-siz="1.6" aria-label="Zoom In">+</button></div></div>`+
     `<div class="s-sitef"><div class="s-seg" role="group" aria-label="Show" id="siL"></div><p id="siT"></p></div></div></section></div><div class="s-col s-side">${side}</div></div></div>`;
   siteBar(); siteWire(); siteRe();
 }

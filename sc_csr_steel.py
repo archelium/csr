@@ -133,7 +133,9 @@ main{display:block;margin-left:12.5rem;min-height:100vh;min-width:0;position:rel
 .s-page h1,.s-page h2,.s-page p,.s-head h1{margin:0;font-weight:var(--w-strong);letter-spacing:0}.s-page h1,.s-head h1{font-weight:var(--w-title)}
 b,strong,h1,h2,h3,th{font-weight:var(--w-strong)}
 .s-head{display:flex;justify-content:space-between;align-items:center;gap:1.5rem;min-height:2.4rem}.s-head h1{font-size:1.9rem;line-height:1.1;white-space:nowrap}
-.s-head .rt{display:flex;gap:1rem;align-items:center;color:var(--lb);font-size:.88rem;min-width:0;text-align:right}
+.s-hl{min-width:0}.s-ht{display:flex;align-items:center;gap:1.4rem;min-width:0}.s-ht>h1{min-width:0}.s-ht>h1 small{font-size:1rem;font-weight:var(--w-text);color:var(--lb);margin-left:.9rem}.s-ht>.s-seg{flex:none}.s-ht>.s-find{flex:0 1 19rem;width:19rem;min-width:9rem}
+.s-back{display:block;width:max-content;max-width:100%;color:var(--lb);font-size:.88rem;line-height:1.35}.s-back:hover{color:var(--tx);text-decoration:underline;text-underline-offset:.2rem}
+.s-head .rt{margin-left:auto;display:flex;gap:1rem;align-items:center;color:var(--lb);font-size:.88rem;min-width:0;text-align:right}
 .s-hd h2,.s-page h2{font-size:1.05rem;line-height:1.2;font-weight:var(--w-strong);margin:0}
 .s-key{color:var(--accent-text)}.s-m{color:var(--lb)}.s-r{text-align:right}.s-n{font-variant-numeric:tabular-nums}.s-ok{color:var(--ok)}.s-bad{color:var(--bad)}.s-page b{font-weight:var(--w-strong)}.s-cutoff{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .s-page a{color:inherit;text-decoration:none}.s-page a.s-m{color:var(--lb)}.s-page a.s-m:hover{color:var(--tx)}
@@ -367,7 +369,11 @@ const findBox=(id,hint,q,style)=>`<div class="s-find" style="${style||''}"><inpu
 const findClear=i=>{ i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); };
 document.addEventListener('click',e=>{ const b=e.target.closest('.s-clr'); if(b) findClear(b.previousElementSibling); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.matches('.s-find input')&&e.target.value){ e.preventDefault(); findClear(e.target); } });
-const headBox=(t,rt)=>`<div class="s-head"><h1>${t}</h1><div class="rt">${rt||''}</div></div>`;
+// the head of a page. back: the way back, always the small link above the title. h: the title, small: behind it, mid: search or tabs beside it, rt: what can be done, the main button last
+const backLink=(t,attr)=>`<a href="#" class="s-back" ${attr}>\u2039 ${t}</a>`;
+document.addEventListener('click',e=>{ if(e.target.closest('.s-back')) e.preventDefault(); });
+const pageHead=o=>`<div class="s-head ${o.cls||''}"><div class="s-hl">${o.back||''}<div class="s-ht">${o.own||`<h1 class="s-cutoff">${o.h}${o.small?`<small>${o.small}</small>`:''}</h1>`}${o.mid||''}</div></div><div class="rt">${o.rt||''}</div></div>`;
+const headBox=(t,rt)=>pageHead({h:t,rt});
 const scaleBar=(a,b,c,st)=>`<span class="s-scale" style="${st||''}"><i class="${c||''}" style="width:${Math.max(0,Math.min(100,b?a/b*100:0)).toFixed(1)}%"></i>${c==='est'?`<s style="left:calc(${Math.min(100,b?a/b*100:0).toFixed(1)}% + 2px)"></s>`:''}</span>`;
 const discHtml=(s,c)=>`<em class="s-disc ${c||''}">${s}</em>`;
 const niceScale=(mx,k=4)=>{ const r=(mx||1)/k,e=10**Math.floor(Math.log10(r)),s=[1,2,2.5,5,10].map(q=>q*e).find(q=>q*k>=mx*.999&&q>=r*.999)||10*e,n=Math.max(1,Math.ceil(mx/s-1e-9)); return {s,n,max:s*n}; };

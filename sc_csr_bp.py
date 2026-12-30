@@ -2,7 +2,7 @@
 sc_csr_pages.py, which has what other pages use too: names, pictures, what you own, paths, recipes and the rep scale."""
 
 BP_CSS = r"""
-.s-bpp{height:100vh;min-height:47rem;box-sizing:border-box;gap:.75rem}.s-bpp .s-head{flex:none}.s-bpp .s-find{width:19rem;margin-left:.6rem;flex:none}.s-bpp .s-head .rt{margin-left:auto}
+.s-bpp{height:100vh;min-height:47rem;box-sizing:border-box;gap:.75rem}.s-bpp .s-head{flex:none}
 .s-bpt .s-tile{width:100%}.s-bpt .s-tile .s-nm{font-size:.84rem;line-height:1.2;height:2.4em;margin-top:.25rem;padding:0;text-align:center;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .s-bpt .s-tile small{display:block;text-align:center;font-size:.82rem;line-height:1.15;color:var(--lb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.s-bpt .s-tile small.s-ok{color:var(--ok)}
 .s-gone .s-pic{filter:grayscale(1);opacity:.42}.s-bpt .s-gonet .s-nm{color:var(--lb)}
@@ -199,7 +199,7 @@ function secBlueprints(){
   if(!DATA.bp_catalog||!DATA.missions){ $('#content').innerHTML=`<div class="s-page">${headBox('Blueprints')}${NO_DATA}</div>`; return; }
   if(!bpRow(BP.key)) BP.key=null;
   const one=BP.key!=null, sig=one?BP.key:'all', keep={}; if(sig===bpSig) document.querySelectorAll('#content [data-keep]').forEach(e=>{ keep[e.dataset.keep]=[e.scrollTop,e.scrollLeft]; }); else { const e=$('#content [data-keep="rail"]'); if(e) keep.rail=[0,e.scrollLeft]; } bpSig=sig;
-  $('#content').innerHTML=`<div class="s-page s-bpt s-bpp"><div class="s-head"><h1>Blueprints</h1>${findBox('bpQ','Name or Contract',BP.q)}${one?`<button type="button" class="s-btn" data-bpback>\u2039&ensp;${bpWords().length?'Back to Search':'Back to Collection'}</button>`:''}<div class="rt">${ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote()}${PREFS?'<button type="button" class="s-btn" data-ownlist>Import List</button>':''}</div></div>${bpRail()}`+
+  $('#content').innerHTML=`<div class="s-page s-bpt s-bpp">${pageHead({back:one?backLink(bpWords().length?'Search Results':'All Blueprints','data-bpback'):'',h:'Blueprints',mid:findBox('bpQ','Name or Contract',BP.q),rt:(ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote())+(PREFS?'<button type="button" class="s-btn" data-ownlist>Import List</button>':'')})}${bpRail()}`+
     (one?bpDetail():`<div class="s-gtabs" id="bpTabs">${bpTabs()}</div><section class="s-sec s-board" id="bpBoard">${bpBoard()}</section>`)+'</div>';
   document.querySelectorAll('#content [data-keep]').forEach(e=>{ const k=keep[e.dataset.keep]; if(k){ e.scrollTop=k[0]; e.scrollLeft=k[1]; } });
   if(one) bp3d(bpRow(BP.key));

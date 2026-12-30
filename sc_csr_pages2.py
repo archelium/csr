@@ -99,7 +99,7 @@ def pics(core, data):
 
 
 PAGES2_CSS = r"""
-.p2-pg{padding-bottom:1.1rem;height:100vh;min-height:54rem}.p2-pg>.s-grid,.p2-pg .s-grid>.s-col{min-height:0}.p2-pg .s-head .s-seg{margin-right:auto}.p2-pg .s-head .rt .s-seg{margin:0}.p2-lead{padding:.95rem 1.3rem}
+.p2-pg{padding-bottom:1.1rem;height:100vh;min-height:54rem}.p2-pg>.s-grid,.p2-pg .s-grid>.s-col{min-height:0}.p2-lead{padding:.95rem 1.3rem}
 .p2-kp{display:flex;gap:1rem 0;min-width:0}.p2-kp>div{padding:0 1.35rem;border-left:1px solid var(--rule);box-shadow:inset 1px 0 0 var(--hi2);min-width:0;white-space:nowrap}
 .p2-kp:not(.g)>div:first-child{padding-left:0;border:0;box-shadow:none}.p2-kp b{display:block;font-size:1.85rem;line-height:1.15}.p2-kp span{display:block;font-size:.92rem}.p2-kp i{display:block;font-style:normal;font-size:.82rem;color:var(--lb);overflow:hidden;text-overflow:ellipsis}
 .p2-kp.big b{font-size:3.1rem;line-height:1.05}.p2-kp.big>div:first-child b{color:var(--accent-text)}.p2-kp.big span{font-size:1.02rem;margin-top:.2rem}.p2-kp.sm b{font-size:1.4rem}.p2-kp.sm>div{padding:0 .85rem}
@@ -165,7 +165,7 @@ function p2SetTab(sec,k){ p2TabOf[sec]=k; try{ localStorage.setItem('csr_page_ta
 function p2Page(sec,title,tabs,o={}){
   const many=Array.isArray(tabs), at=many?tabs.find(t=>t[0]===p2TabOf[sec])||tabs[0]:null, body=many?at[2]():tabs;
   const seg=many?`<div class="s-seg" role="tablist" aria-label="${title}">${tabs.map(t=>`<button type="button" role="tab" data-p2tab="${t[0]}" aria-selected="${t===at}" class="${t===at?'on':''}">${t[1]}</button>`).join('')}</div>`:'';
-  $('#content').innerHTML=`<div class="s-page p2-pg ${o.cls||''}"><div class="s-head"><h1>${title}</h1>${seg}<div class="rt">${o.rt||''}${o.noScope||!(A().order||[]).length?'':scopeSeg()}</div></div>${body}</div>`;
+  $('#content').innerHTML=`<div class="s-page p2-pg ${o.cls||''}">${pageHead({h:title,mid:seg,rt:(o.rt||'')+(o.noScope||!(A().order||[]).length?'':scopeSeg())})}${body}</div>`;
   if(o.done) o.done(at&&at[0]);
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-p2tab]'); if(b&&p2TabOf[section]!==b.dataset.p2tab){ p2SetTab(section,b.dataset.p2tab); redraw(); scrollTo(0,0); const n=$(`[data-p2tab="${b.dataset.p2tab}"]`); if(n) n.focus({preventScroll:true}); } });
@@ -248,8 +248,11 @@ function secMissions(v){
       p2Kp([[h.scu,'SCU Delivered'],[h.runs,'Contracts'],[h.runs?Math.round(h.scu/h.runs):0,'SCU per Contract'],[h.max,'Biggest, SCU'],[h.lost,'Not Delivered, SCU']],'sm g'),'flex:none')+
       secBox('By Commodity','SCU',p2Bars((h.com||[]).map(([n,x])=>p2ItemRow(n,x,null,{href:null})),{w:'11rem'}),'flex:1')+secBox('By Destination','SCU',p2Bars((h.dest||[]).map(([n,x])=>({n,v:x,p:p2Place(n),...(/\bSystem$/.test(n)?{}:{place:n,href:wikiURL(n)})})),{w:'11rem'}),'flex:1')
     :secBox('Cargo Hauling','',p2Empty('Cargo Shows After the First Hauling Contract'),'flex:1');
-  p2Page('missions','Missions',[['all','Accepted',()=>`${lead}<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.68fr) minmax(0,1fr)"><div class="s-col">${contracts}${types}</div><div class="s-col">${cargo}</div></div>`],['paid','Paid',()=>payPage(v)]]);
+  p2Page('missions','Missions',[['all','Accepted',()=>`<div id="misOpen" style="display:contents">${misOpenHtml()}</div>${lead}<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.68fr) minmax(0,1fr)"><div class="s-col">${contracts}${types}</div><div class="s-col">${cargo}</div></div>`],['paid','Paid',()=>payPage(v)]]); misLoad();
 }
+// the missions you have accepted, above the numbers of the past
+const misOpenHtml=()=>{ const d=MISN; return !d||!d.n||!SECTIONS.plan?'':`<div class="s-plate s-look"><b>${fmt(d.n)} ${d.live?'Open Now':'Open, Last Known'}</b><span class="s-m s-cutoff">${(d.acc||[]).map(a=>esc(a[1])).join(', ')}</span><span class="bt">${goLink('plan','Mission Plan','s-btn')}</span></div>`; };
+function misOpenDraw(){ const e=$('#misOpen'); if(e) e.innerHTML=misOpenHtml(); }
 
 // ==== combat ====
 const P2_CAUSE={ShipItemCritical:'Critical Damage',SelfDestruct:'Self-Destruct'};
@@ -343,10 +346,12 @@ function p2FlightTravel(v){
     secBox('Most Seen Places','Sessions',p2Bars(R.slice(0,12).map(([n,sy,k,s,f])=>({n,v:s,p:p2Place(n),t:[sy,capWords(k),f?'First Seen '+dayLong(f):''].filter(Boolean).join(', '),place:n,href:wikiURL(n)})),{w:'11rem',none:'Places Show After the First Landing'}))+
     secBox('Whose Space','Sessions, Entries',p2Bars(jur,{w:'9.5rem',none:hud?'Nothing Here in This Period':na}))+'</div>';
 }
+// more than any ship pulls by itself
+const P2_MAXG=30;
 function p2FlightRec(v){
   const st=tlmStats(v), x=k=>(st[k]||{}).v; if(!tlmOn(v)) return p2TlmOff('Record Telemetry to See Flight Records');
   const km=m=>m>=1e5?fmt(Math.round(m/1000)):(m/1000).toFixed(1), tank=k=>st[k]&&capWords(tlmTanks(x(k))), row=(l,k,f)=>st[k]&&[l,f?f(x(k)):fmt(x(k))], cover=Math.max(0,...Object.values(st).map(s=>s.n||0));
-  const lead=`<div class="s-plate p2-lead">${p2Kp([st.top_speed&&[fmt(Math.round(x('top_speed')))+' m/s','Top Speed'],st.max_g&&[x('max_g').toFixed(1)+' G','Highest G'],st.dist_m&&[km(x('dist_m'))+' km','Flown']],'big wide')}</div>`;
+  const lead=`<div class="s-plate p2-lead">${p2Kp([st.top_speed&&[fmt(Math.round(x('top_speed')))+' m/s','Top Speed'],st.max_g&&[x('max_g').toFixed(1)+' G','Highest G',x('max_g')>P2_MAXG?'In a Crash':''],st.dist_m&&[km(x('dist_m'))+' km','Flown']],'big wide')}</div>`;
   const T=x('t_ifcs')||{}, den=x('t_flying_ifcs')||0, u=((x('t_nav')||0)+(x('t_scm')||0))>=7200?[3600,' h']:[60,' min'], part=(n,k)=>[n,x(k)||0,((x(k)||0)/u[0]).toFixed((x(k)||0)/u[0]>=10?0:1)+u[1]];
   const pr=Object.entries(x('presets')||{}).sort((a,b)=>b[1]-a[1]).slice(0,8), as=IFCS_SHOWN.filter(([k])=>T[k]>0).map(([k,n])=>{ const p=den?Math.min(100,Math.round(100*T[k]/den)):0; return {n:n==='G-safe'?'G-Safe':capWords(n),v:p,d:p+' %',t:p2Dur(T[k])}; });
   return lead+`<div class="s-grid s-fill" style="grid-template-columns:repeat(3,minmax(0,1fr))">${secBox('Counts',p2Tlm,p2Facts([row('Take-offs','takeoffs'),row('Landings','landings'),row('Gear Cycles','gear_cycles'),row('Boost Time','t_boost',p2Dur),row('Boost Ran Out','n_boost_critical'),st.h2_used&&['Hydrogen Used',tank('h2_used')],st.qt_used&&['Quantum Fuel Used',tank('qt_used')],['Recorded Sessions',`${fmt(cover)} of ${fmt(v.tlm.n_sessions)}`]],1,'fill'))}<div class="s-col">${secBox('NAV and SCM','Time Flying',p2Split([part('SCM','t_scm'),part('NAV','t_nav').concat('p2-c2')]),'flex:none')}`+
@@ -367,11 +372,13 @@ function p2Play(v){
     secBox('Where the Hours Go',h?p2Hours(h.total/3600):'',p2Bars(h?P2_HOURS.filter(([k])=>h[k]>0).map(([k,n])=>({n,v:h[k]/3600,d:p2Hours(h[k]/3600)})).sort((a,b)=>b.v-a.v):[],{w:'12.5rem'}).replace('p2-bars','p2-bars p2-tall'))+'</div>'+
     `<div class="s-grid s-dn" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);flex:1">${secBox('When You Play','Sessions Started',W.length?heat:p2Empty('Shows After the First Session'))}${secBox('Session Length','Sessions',p2Bars((v.session_dist||[]).map(([n,c])=>({n:P2_LEN[n]||n,v:c})),{w:'8rem'}).replace('p2-bars','p2-bars p2-tall'))}</div>`;
 }
+// out of air is on Combat, Injuries, from the longer record. Health 0 and the cold of space say nothing about you
+const P2_SPACE=-200;
 function p2Foot(v){
   const st=tlmStats(v), x=k=>(st[k]||{}).v; if(!tlmOn(v)) return p2TlmOff('Record Telemetry to See Your Time on Foot');
   const time=ks=>{ const s=ks.reduce((a,[k])=>a+(x(k)||0),0), u=s>=7200?[3600,' h']:[60,' min']; return p2Split(ks.map(([k,n,c])=>[n,x(k)||0,((x(k)||0)/u[0]).toFixed((x(k)||0)/u[0]>=10?0:1)+u[1],c])); }, temp=t=>`${Math.round(t)} \u00b0C`.replace('-','\u2212');
-  const big=[['n_downed','Times Downed',fmt],['n_dead','Deaths',fmt],['t_no_air','Out of Air',p2Dur],['min_health','Lowest Health',n=>fmt(Math.round(n))],['t_starving','Starving',p2Dur],['t_dehydrated','Dehydrated',p2Dur]].filter(r=>st[r[0]]).map(([k,l,f])=>[f(x(k)),l]);
-  const rest=[['max_radiation','Peak Radiation',tlmNum],['max_intox','Peak Intoxication',tlmNum],['max_ext_temp','Hottest Surroundings',temp],['min_ext_temp','Coldest Surroundings',temp]].filter(r=>st[r[0]]).map(([k,l,f])=>[l,f(x(k))]);
+  const big=[['n_downed','Times Downed',fmt],['n_dead','Deaths',fmt],['min_health','Lowest Health',n=>fmt(Math.round(n))],['t_starving','Starving',p2Dur],['t_dehydrated','Dehydrated',p2Dur]].filter(r=>st[r[0]]&&!(r[0]==='min_health'&&Math.round(x(r[0]))<=0)).map(([k,l,f])=>[f(x(k)),l]);
+  const rest=[['max_radiation','Peak Radiation',tlmNum],['max_intox','Peak Intoxication',tlmNum],['max_ext_temp','Hottest Surroundings',temp],['min_ext_temp','Coldest Surroundings',temp]].filter(r=>st[r[0]]&&!(r[0]==='min_ext_temp'&&x(r[0])<P2_SPACE)).map(([k,l,f])=>[l,f(x(k))]);
   return `<div class="s-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">${secBox('How You Move',p2Tlm,time([['t_seated','Seated'],['t_on_foot','On Foot','p2-c1'],['t_eva','EVA','p2-c3']]))}${secBox('Your Seat',p2Tlm,time([['t_pilot','Pilot'],['t_crew','Crew','p2-c1'],['t_gunner','Gunner','p2-c3']]))}</div>`+
     secBox('Survival',`${fmt((v.tlm||{}).n_tlm)} Recorded ${v.tlm.n_tlm===1?'Session':'Sessions'}`,(big.length?p2Kp(big,'big wide','padding:.6rem 0 1.1rem'):'')+(rest.length?p2Facts(rest,2):'')||p2Empty('Nothing Recorded Yet'));
 }
@@ -532,7 +539,7 @@ function p2SetWire(){
 // ==== orgs & profile ====
 function secOrgs(v){
   const p=A().profile, O=A().orgs||[], acc=C().accounts||[], main=O.filter(o=>o.kind==='main').length, clean=s=>String(s||'').replace(/\s+/g,' ').replace(/\s+,/g,',').trim(), T=A().career||{};
-  const when=s=>{ const m=/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(clean(s)); return m?`${m[1]} ${m[2]}, ${+m[3]+930}`:clean(s); };
+  const when=s=>{ const m=/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})$/.exec(clean(s)); return m?`${m[1]} ${m[2]}, ${m[3]}`:clean(s); };
   const lead=p?`<div class="s-plate p2-lead" style="display:grid;grid-template-columns:12rem minmax(0,1fr);gap:2rem;align-items:center"><span class="s-slot" style="height:12rem">${p.avatar?`<img src="${p.avatar}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`:picHtml('item','',{sil:'helmet'})}</span><div style="min-width:0"><div style="display:flex;justify-content:space-between;align-items:center;gap:1rem"><div class="s-cutoff" style="font-size:2.7rem;line-height:1.15;font-weight:var(--w-strong)">${esc(p.handle)}</div><a class="s-btn" target="_blank" rel="noopener" href="${citizenURL(p.handle)}">Profile on RSI</a></div>`+
       `<div class="s-m" style="font-size:1.05rem;margin-bottom:.8rem">${p.org_name?`${esc(p.org_name)}${p.org_rank?', '+esc(p.org_rank):''}`:'No Main Org'}</div>${p2Facts([['Citizen Record',esc(p.record||'Not Public')],['Rank',esc(clean(p.rank)||'Not Public')],['Enlisted',esc(when(p.enlisted)||'Not Public')],['Fluency',esc(clean(p.fluency)||'Not Public')],['Location',esc(clean(p.location)||'Not Shared')],['Orgs',O.length]],2)}</div></div>`
     :`<div class="s-plate p2-lead" style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:2rem;font-weight:var(--w-strong)">${esc(currentAccount||'')}</div><span class="s-m">No RSI Profile Loaded Yet</span></div><a class="s-btn" target="_blank" rel="noopener" href="${citizenURL(currentAccount)}">Profile on RSI</a></div>`;
