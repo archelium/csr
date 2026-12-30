@@ -824,13 +824,29 @@ def save_own_rep(body, sessions=None):
 _RANKS = None               # sc_delphi.Reader once "Read Ranks From mobiGlas" was pressed
 
 
+_RANKS_BACK = {}            # {"key": account key, "was": {faction: its entry before the reading, None without one}} for Undo
+_KESTREL_AT = [-1e9]        # when a Kestrel last asked
+
+
 def ranks_state():
-    return _RANKS.answer() if _RANKS else {"on": False, "state": "off", "last": None, "rows": []}
+    more = {"tone": load_config().get("rank_tone") is not False, "kestrel": time.monotonic() - _KESTREL_AT[0] < 15}
+    return dict(_RANKS.answer(), progress=_RANKS.progress(), **more) if _RANKS else {"on": False, "state": "off", "last": None, "rows": [], "progress": None, **more}
+
+
+def ranks_live():
+    """What Kestrel shows while ranks are read, None otherwise."""
+    return dict(_RANKS.progress(), state=_RANKS.state) if _RANKS and _RANKS.on else None
+
+
+def _rank_tone(kind):
+    if load_config().get("rank_tone") is not False:
+        sc_sound.play({"cue": "rk_" + kind, "vol": 70}, app_dir())
 
 
 def ranks_do(body):
-    """The page's rank reader. {"do": "start"}, {"do": "stop"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...]},
-    which goes where typed rep goes, all in one write."""
+    """The page's rank reader. {"do": "start", "keep", "want": [factions CSR knows rep of]}, {"do": "stop"}, {"do": "tone", "on"},
+    {"do": "undo", "channel", "account"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...], "anyway"}. Saving goes where
+    typed rep goes, all in one write. held: what can't be right and wasn't saved, "anyway" saves it too."""
     global _RANKS
     body = body if isinstance(body, dict) else {}
     do = body.get("do")
@@ -838,14 +854,23 @@ def ranks_do(body):
         if not MIS.ok:
             return {"ok": False, "error": "No rank lists."}
         import sc_delphi
-        _RANKS = _RANKS or sc_delphi.Reader({})
+        _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone)
         _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
-        _RANKS.start(bool(body.get("keep")))
+        if not body.get("keep"):
+            _RANKS_BACK.clear()
+        want = body.get("want") if isinstance(body.get("want"), list) else []
+        _RANKS.start(bool(body.get("keep")), [f for f in want if isinstance(f, str) and f in _RANKS.ladders])
         return dict(ranks_state(), ok=True)
     if do == "stop":
         if _RANKS:
             _RANKS.stop()
         return dict(ranks_state(), ok=True)
+    if do == "tone":
+        if not isinstance(body.get("on"), bool) or not update_config(rank_tone=body["on"]):
+            return {"ok": False, "error": "Not saved."}
+        return dict(ranks_state(), ok=True)
+    if do == "undo":
+        return _ranks_undo(body)
     if do != "save" or not isinstance(body.get("ranks"), list) or not 0 < len(body["ranks"]) <= 200:
         return {"ok": False, "error": "Bad request."}
     who = _owned_account(body)
@@ -858,19 +883,64 @@ def ranks_do(body):
         if not ok or v[1] is None:
             return {"ok": False, "error": v if not ok else "Bad request."}
         got.append(v)
-    counted = known_rep(sessions)
+    counted, held, seen = known_rep(sessions), [], {}
+    for r in (_RANKS.answer()["rows"] if _RANKS else ()):
+        if r.get("at") and "rep" in r:
+            seen[r["faction"], r["rep"]] = datetime.fromtimestamp(r["at"])
+    if body.get("anyway") is not True:          # a contract you accepted needs more than what was read: the reading is wrong
+        for fac, rep in got:
+            p, at = counted.proven.get(fac), seen.get((fac, rep)) or datetime.now()
+            rank = sc_plan.standing_at(MIS.factions[fac].get("l"), rep)[0]
+            if p and p["rep"] > rep and p["standing"] != rank and p["at"] <= at.isoformat():
+                held.append({"faction": fac, "rep": rep, "standing": p["standing"]})
+        got = [q for q in got if q[0] not in {h["faction"] for h in held}]
     with _CONFIG_LOCK:
         cfg = _config_for_update()
         if cfg is None:
             return {"ok": False, "error": "The settings file can't be read."}
-        mine = dict(cfg)
-        for fac, rep in got:
-            mine[sc_plan.REP_KEY] = sc_plan.with_own_rep(mine, key, fac, rep, counted=counted.get(fac, 0), read=True)
-        cfg = update_config(**{sc_plan.REP_KEY: mine[sc_plan.REP_KEY]})
-    if not cfg:
+        mine, was = dict(cfg), sc_plan.own_rep(cfg, key)
+        for fac, rep in got:            # from the time it was read on, contracts are added on top
+            mine[sc_plan.REP_KEY] = sc_plan.with_own_rep(mine, key, fac, rep, counted=counted.get(fac, 0), read=True, now=seen.get((fac, rep)))
+        cfg = update_config(**{sc_plan.REP_KEY: mine[sc_plan.REP_KEY]}) if got else cfg
+    if got and not cfg:
         return {"ok": False, "error": "Not saved."}
+    if _RANKS_BACK.get("key") != key:
+        _RANKS_BACK.clear()
+        _RANKS_BACK.update(key=key, was={})
+    for fac, _ in got:
+        _RANKS_BACK["was"].setdefault(fac, was.get(fac))
     if _RANKS:
         _RANKS.stop()
+    return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held)
+
+
+def _ranks_undo(body):
+    """Everything saved since the reading began is as before: typed entries are back, the others count again."""
+    who = _owned_account(body)
+    if who is None or _RANKS_BACK.get("key") != who[2] or not _RANKS_BACK["was"]:
+        return {"ok": False, "error": "Nothing to undo."}
+    channel, account, key, sessions = who
+    with _CONFIG_LOCK:
+        cfg = _config_for_update()
+        if cfg is None:
+            return {"ok": False, "error": "The settings file can't be read."}
+        top = {a: dict(v) for a, v in (cfg.get(sc_plan.REP_KEY) or {}).items() if isinstance(v, dict)}
+        mine = top.setdefault(key, {})
+        for fac, e in _RANKS_BACK["was"].items():
+            if e:
+                mine[fac] = e
+            else:
+                mine.pop(fac, None)
+        if not mine:
+            del top[key]
+        cfg = update_config(**{sc_plan.REP_KEY: top})
+    if not cfg:
+        return {"ok": False, "error": "Not saved."}
+    _RANKS_BACK.clear()
+    return _ranks_plan(cfg, channel, account, key, sessions)
+
+
+def _ranks_plan(cfg, channel, account, key, sessions):
     plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
     _PLAN_NOW[f"{channel}|{account}"] = plan
     return {"ok": True, "plan": plan}
@@ -1757,6 +1827,7 @@ def live_payload(live, sv=None, sp=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
     (`sv`: the surface revision the page has, see surface_payload, `sp`: the one of your spots)."""
+    _KESTREL_AT[0] = time.monotonic()
     data = dict(live())
     try:
         data["log"] = sc_livelog.share_ages(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]))
@@ -1833,6 +1904,7 @@ def live_payload(live, sv=None, sp=None):
     except Exception:
         data["mining"] = None
     (data["log"] or {}).pop("refined", None)
+    data["ranks"] = ranks_live()
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -10199,7 +10271,7 @@ $('#themeBtn').onclick=()=>{
 function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
 // The import list, Read Ranks, the update window and the boxes of Loadouts: Tab stays inside, Escape closes from anywhere,
 // the focus goes back to the button that opened it.
-const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
+const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkCancel()}, popFrom={};
 function popFocus(id,on){
   if(on){ popFrom[id]=document.activeElement; return; }
   const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected&&b.getClientRects().length) b.focus({preventScroll:true}); else if(id==='refreshModal') $('#scopeBtn').focus();   // its button is in a menu that is closed by now
@@ -11628,6 +11700,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/3d":
                 self._send(*sc_show.answer(self.path, sc_is_running, show_on))
+            elif p == "/ranks-guide.webp":
+                try:
+                    with open(os.path.join(SCRIPT_DIR, "sc_ranks_guide.webp"), "rb") as fh:
+                        self._send(200, fh.read(), "image/webp", {"Cache-Control": "max-age=86400"})
+                except OSError:
+                    self._send(404, "")
             elif p == "/api/shops":
                 self._send(*sc_csr_shops.answer(self.headers.get("If-None-Match")))
             elif p == "/api/paid":
