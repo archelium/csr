@@ -37,7 +37,9 @@ LEAN_CSS = r"""
 }
 /* ==== the menu, the same on every page ==== */
 .s-nav{width:11.5rem;padding-top:1rem;background:var(--menu);border-right:1px solid var(--l1);box-shadow:none}main{margin-left:11.5rem}
-.s-brand{padding:0 .8rem 1rem 1.2rem;gap:.65rem}.s-brand svg{height:2.6rem;width:2.1rem;filter:none}.s-brand b{font-size:1.3rem}.s-brand span{font-size:calc(.68rem)}
+.s-brand{padding:0 .8rem 1rem 1.2rem;gap:.65rem}.s-brand svg{height:2.6rem;width:2.1rem;filter:none}.s-brand b{font-size:1.3rem}.s-brand span{font-size:max(11.5px,.8rem)}
+/* the line stands under logo and name, beside them it has no room at this size */
+@media(min-width:901px){.s-brand{display:grid;grid-template-columns:auto minmax(0,1fr);row-gap:.15rem;padding-bottom:.8rem}.s-brand div{display:contents}.s-brand span{grid-column:1/-1}.s-brand svg{height:2.1rem;width:1.7rem}}
 .s-i{height:1.8rem;margin:0;padding-left:1.35rem;border-radius:0;font-size:.93rem}.s-i.sub{height:1.65rem;margin:0;padding-left:2.2rem}.s-i>svg:first-child{width:.95rem;height:.95rem;stroke-width:1.25}
 .s-i.on{background:var(--sel);box-shadow:none}.s-i.on::before{display:none}
 .s-nav hr{margin:.5rem 1.35rem;background:var(--l2);box-shadow:none}.s-foot .dot{width:.5rem;height:.5rem;box-shadow:none}
@@ -149,7 +151,7 @@ LEAN_CSS = r"""
 /* a low window: the pictures of the next standing need the room */
 @media(min-width:901px) and (max-height:860px){.s-page{.s-rep{--gp:.5rem}.rp-l{min-height:2.2rem;padding-top:.15rem;padding-bottom:.15rem}.rp-b{min-height:2.3rem;line-height:1.2}.rp-n{height:1.9rem}.s-rh.rp-h{padding-top:.4rem;padding-bottom:.4rem}.s-st{padding-top:.08rem;padding-bottom:.08rem}.s-opn{grid-template-rows:minmax(4.6rem,15rem)}.s-opn .s-tile .s-slot{min-height:2.6rem!important}}}
 /* both groups of the menu open in a low window */
-@media(min-width:901px) and (max-height:820px){#nav{.s-i{height:1.6rem}.s-i.sub{height:1.45rem}.s-mgn{height:1.55rem}}.s-brand{padding-bottom:.7rem}.s-fs{margin-bottom:.4rem}}
+@media(min-width:901px) and (max-height:820px){#nav{.s-i{height:1.6rem}.s-i.sub{height:1.45rem}.s-mgn{height:1.55rem}}.s-brand{padding-bottom:.35rem}.s-fs{margin-bottom:.4rem}}
 @media(min-height:1250px){.s-page .s-st{padding-top:.42rem;padding-bottom:.42rem}}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}
