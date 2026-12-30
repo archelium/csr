@@ -244,6 +244,8 @@ LEASE_S = 150                   # without a page asking for this long the readin
 LONG_S = 1800
 KEEP_S = 1800                   # what was read and neither saved nor discarded is still there when the page comes back this soon
 TALL = 1440                     # larger pictures are taken in this height
+LATE_S = 5                      # a page that isn't read by then gets the key Read Now
+BURST = 6                       # looks after the key, every second one in the full size of the screen
 
 
 class Reader:
@@ -259,6 +261,7 @@ class Reader:
         self.state, self.last, self.asked, self.run_no = "off", None, 0.0, 0
         self.said, self.clock, self.want, self.two, self.told, self.here, self.full = said or (lambda kind: None), clock, [], set(), set(), None, False
         self.note, self.sum, self.cur = note or (lambda counts: None), Counter(), None
+        self._fresh()
         self.bar, self.loose = (None, None, 0), 0.0       # the scroll bar on the page that is open: (title, below(), looks). When something was read last
 
     def start(self, keep=False, want=()):
@@ -267,6 +270,7 @@ class Reader:
             if not keep and not (self.loose and self.clock() - self.loose < KEEP_S):
                 self.rows, self.last, self.two = {}, None, set()
             self.sum, self.cur = Counter(), None
+            self._fresh()
             self.want, self.told, self.here, self.full = sorted({base(f) for f in want}), set(), None, False
             self.on, self.wait, self.state = True, {}, "away"
             self.asked, self.run_no = self.now(), self.run_no + 1
@@ -279,6 +283,48 @@ class Reader:
             if over:
                 self.loose = 0.0
             self.on, self.state = False, "off"
+
+    def _fresh(self):
+        """page: what the clock runs for, a section or "" when no faction is seen, since when. why: what is missing on it. left: looks of the
+        key that are still to come, None without it. tried: what they saw, failed: "none" or "unsure" when they didn't help"""
+        self.page, self.since, self.why, self.left, self.tried, self.failed = None, 0.0, "", None, set(), ""
+
+    def press(self):
+        """The key: several looks right away at the page that is open. Only the screen is read, the checks are the same."""
+        with self.lock:
+            ok = self.on and self.page is not None
+            if ok and self.left is None:
+                self.left, self.tried, self.failed = BURST, set(), ""
+        return ok
+
+    def _clock(self, state, seen, more):
+        """After every look: is the page that is open still not read, and why?"""
+        with self.lock:
+            blind = not seen and state == "glas"
+            page = self.cur[1] if seen else "" if blind else None
+            if page is not None and "rep" in self.rows.get(page, {}):
+                self._fresh()
+                return
+            if page != self.page and not (page is None and self.left is not None):
+                self._fresh()
+                self.page, self.since = page, self.now()
+            if page is None:
+                return
+            r = next((r for r in seen if (r.get("faction") or (r["title"], r["track"])) == page), {})
+            if "rep" in r:
+                self.tried.add((r["rank"], round(r["part"], 1)))
+            self.why = "faction" if blind else {"unknown": "ranks", "part": "bars" if more is None else "scroll"}.get(r.get("why"), self.why)
+            if self.left is not None:
+                self.left -= 1
+                if self.left <= 0:
+                    self.left, self.failed = None, "unsure" if len(self.tried) > 1 else "none"
+
+    def _help(self):
+        """None or {busy} while the key works, {why, failed} when a page has been open for LATE_S and isn't read"""
+        if self.left is not None:
+            return {"busy": True}
+        late = self.page is not None and (self.failed or self.now() - self.since >= LATE_S)
+        return {"busy": False, "why": self.why or "ranks", "failed": self.failed} if late else None
 
     def _done(self):
         """({faction: its read sections}, [factions with a second section in the rank lists that is missing])"""
@@ -297,14 +343,15 @@ class Reader:
     def progress(self):
         """{n, of: factions with a section that was read and all that are known, n never goes down, here: the one on the screen that goes on below, half: all of those, seen: opened and not read,
         left: not opened, now: {name, ok: this section is read} of the page on the screen, one
-        that is read stays until the next is opened}"""
+        that is read stays until the next is opened, help: see _help()}"""
         with self.lock:
             got, half = self._done()
             ok = bool(self.cur) and "rep" in self.rows.get(self.cur[1], {})
             seen = sorted({r["title"] for r in self.rows.values()} - set(got))
-            return {"n": len(got), "of": len(set(self.want) | set(got) | set(half)),
-                    "here": self._half(self.here, got) if self.here in half else None, "half": [self._half(t, got) for t in half],
-                    "seen": seen, "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half) else None,
+            help_, end = self._help(), bool(self.here) and not ok and self.bar[1] is False         # scrolled to the end, and that section isn't read
+            return {"help": help_, "n": len(got), "of": len(set(self.want) | set(got) | set(half)),
+                    "here": self._half(self.here, got) if self.here in half and not end else None, "half": [self._half(t, got) for t in half],
+                    "seen": seen, "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half and not help_) else None,
                     "left": [t for t in self.want if t not in got and t not in half and t not in seen]}
 
     def answer(self):
@@ -360,14 +407,17 @@ class Reader:
             self.sum["away"] += 1
             return "away"
         x, y, w, h = win
-        th = min(h, TALL)
+        th = min(h, TALL if (self.left or 1) % 2 else 2 * TALL)
         tw = max(1, w * th // h)
         px = self.shot(x, y, w, h, tw, th)
         lines = eye.read(tw, th, px)
         seen = read(lines, px, tw, th, self.ladders)
-        self.take(seen, below(px, tw, th, lines) if seen else None)
-        self._count(seen, self.now() - begin, page(lines))
-        return "page" if seen else "glas" if in_glas(lines) else "other"
+        more, there = below(px, tw, th, lines) if seen else None, page(lines)
+        self.take(seen, more)
+        self._count(seen, self.now() - begin, there)
+        state = "page" if seen else "glas" if there or in_glas(lines) else "other"
+        self._clock(state, seen, more)
+        return state
 
     def _count(self, seen, secs, there):
         """looks: pictures looked at, secs: spent on them, page: with ranks on them, bars and names: of these the ones whose bars or
@@ -404,7 +454,7 @@ class Reader:
                 with self.lock:
                     if self.on and n == self.run_no:
                         self.state = st
-                self.sleep(LOOK_S)
+                self.sleep(LOOK_S if self.left is None else .05)
         finally:
             if eye is not None:
                 eye.close()

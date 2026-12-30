@@ -33,7 +33,14 @@ const rkTrack=r=>r.track.replace(/^\W+/,'').replace(/^Barter .*Trade$/,'Barter &
 const rkWant=()=>Object.keys(planOf().rep).filter(f=>repOn(repOf(f))&&ladder(f).length);
 const rkGood=()=>((RK.d||{}).rows||[]).filter(r=>r.rep!=null), rkBad=()=>((RK.d||{}).rows||[]).filter(r=>r.rep==null), rkHeld=f=>RK.held.find(h=>h.faction===f);
 const rkKeyOf=n=>{ const K=Object.keys(planOf().rep); return K.find(f=>f===n)||K.find(f=>facBase(f)===n)||n; };
-const rkProg=()=>(RK.d||{}).progress||{n:0,of:0,here:null,half:[],left:[],seen:[],now:null};
+const rkProg=()=>(RK.d||{}).progress||{n:0,of:0,here:null,half:[],left:[],seen:[],now:null,help:null};
+// the box for the page that is open: [icon, color, title, line, the key: '' none, 1, 0 while it works]
+const RK_WHY={faction:'Open one in Rep.',ranks:'Ranks not seen.',bars:'Bars not seen.',scroll:'Scroll to the bars.'};
+function rkOpenPage(P){ const h=P.help, n=P.now?P.now.name:'';
+  if(h&&h.busy) return [RK_HOLD,'hold',(n?n+': ':'')+'Reading, Keep Open','',0];
+  if(h) return h.failed==='unsure'?[RK_WARN,'',(n?n+': ':'')+'Not Sure','Type the rep on the Reputation page.',1]:h.why==='faction'?[RK_WARN,h.failed?'':'hold','No Faction Seen',RK_WHY.faction,1]:[h.failed?RK_WARN:RK_HOLD,h.failed?'':'hold',(n?n+': ':'')+(h.failed?'Not Read':'Keep Open'),RK_WHY[h.why]+(h.failed?' Or type the rep on the Reputation page.':''),1];
+  if(P.here) return [RK_DOWN,'',P.here.name+': Scroll Down',P.here.have?`${P.here.have} is read${P.here.miss?`, ${P.here.miss} is missing`:', a second section is missing'}.`:'A second section is missing.',''];
+  return P.now?P.now.ok?[RK_DONE,'done',n+': Read','Open the next one.','']:[RK_HOLD,'hold',n+': Keep Open','CSR is reading.','']:null; }
 // what is missing and why: [how many, the reasons]
 function rkMissing(P,bad){ const L=P.half.map(h=>`${h.name}: scroll down${h.miss?' for '+h.miss:''}`), un=k=>[...new Set(bad.filter(r=>(r.why==='unknown')===k).map(r=>r.title))].filter(t=>!P.half.some(h=>h.name===t)), a=un(false), b=un(true);
   if(P.left.length) L.push('Not opened: '+P.left.map(f=>facName(rkKeyOf(f))).join(', ')); if(a.length) L.push('Not readable: '+a.join(', ')); if(b.length) L.push("Not in CSR's list: "+b.join(', ')); return [P.half.length+P.left.length+a.length+b.length,L.join('. ')]; }
@@ -66,8 +73,8 @@ function rkDraw(){
   const m=rkBox(), d=RK.d||{rows:[],state:'off'}, P=rkProg(), L=rkGood(), bad=rkBad(); let b; if(!m||!RK.step) return;
   const no=RK_BAD[d.state], st=[d.state==='page'?'g':d.state==='off'?'':'w',RK_ST[d.state]||''], go=rkB('done','Done',L.length?'p':'',L.length&&!RK.busy?'':'disabled'), bad1=no?`<div class="rg-n big" role="alert">${RK_WARN}<span><b>${no[0]}</b><small>${no[1]}</small></span><span class="bt">${rkB('more','Try Again')}</span></div>`:'';
   if(RK.step==='open') b=rkHead('Open mobiGlas, Then Rep','F1 in the game',...st)+bad1+rkPic('',rkMark(67.4,87.2,6.2,10,'Rep'),'mobiGlas with the button Rep at the bottom')+rkFoot(rkB('close','Cancel'),go);
-  else if(RK.step==='click'){ const got=[...new Set(L.map(r=>facBase(r.faction)))].filter(t=>!P.half.some(h=>h.name===t)), h=P.here, coin=(t,c,s)=>{ const f=rkKeyOf(t); return `<div class="${c}" title="${attrEsc(t)}">${coinOf(f)}<span class="s-cutoff">${esc(facName(f))}</span>${s?`<small>${s}</small>`:''}</div>`; };
-    b=rkHead('Click Every Faction',d.tone===false?'Keep each one open for about 2 seconds':'Keep each one open until the tone, about 2 seconds',...st)+(no?bad1:h?`<div class="rg-n big" role="status">${RK_DOWN}<span><b>${esc(h.name)}: Scroll Down</b><small>${h.have?`${esc(h.have)} is read${h.miss?`, ${esc(h.miss)} is missing`:', a second section is missing'}.`:'A second section is missing.'}</small></span></div>`:P.now?`<div class="rg-n big ${P.now.ok?'done':'hold'}" role="status">${P.now.ok?RK_DONE:RK_HOLD}<span><b>${esc(P.now.name)}: ${P.now.ok?'Read':'Keep Open'}</b><small>${P.now.ok?'Open the next one.':'CSR is reading.'}</small></span></div>`:'')+
+  else if(RK.step==='click'){ const got=[...new Set(L.map(r=>facBase(r.faction)))].filter(t=>!P.half.some(h=>h.name===t)), h=rkOpenPage(P), coin=(t,c,s)=>{ const f=rkKeyOf(t); return `<div class="${c}" title="${attrEsc(t)}">${coinOf(f)}<span class="s-cutoff">${esc(facName(f))}</span>${s?`<small>${s}</small>`:''}</div>`; };
+    b=rkHead('Click Every Faction',d.tone===false?'Keep each one open for about 2 seconds':'Keep each one open until the tone, about 2 seconds',...st)+(no?bad1:h?`<div class="rg-n big ${h[1]}" role="status">${h[0]}<span><b>${esc(h[2])}</b><small>${esc(h[3])||'&nbsp;'}</small></span>${h[4]===''?'':`<span class="bt">${rkB('press','Read Now','',h[4]?'':'disabled')}</span>`}</div>`:'')+
       rkPic('top',rkMark(5.6,13.8,26.5,66,'Click Each One','in')+rkMark(89.2,31,4.5,50,'Scroll Down','lf'),'The factions are on the left, the scroll bar is on the right')+
       `<div class="rg-c">${got.map(t=>coin(t,'')).join('')}${P.half.map(q=>coin(q.name,'hf','1 of 2')).join('')}${(P.seen||[]).map(t=>coin(t,'hf','Open Again')).join('')}${P.left.map(t=>coin(t,'no')).join('')}</div>`+rkFoot(rkB('close','Cancel'),go); }
   else if(RK.step==='undone') b=rkHead('Not Saved','','','')+'<div class="rg-e">Your rep is as it was before.</div>'+rkFoot(rkB('save','Save Again'),rkB('close','Close','p'));
@@ -93,6 +100,7 @@ async function rkClick(e){
   const r=e.target.closest('[data-rkrow]'), b=e.target.closest('[data-rk]'), k=b&&b.dataset.rk, all=()=>rkGood().map(r=>[r.faction,r.rep]);
   if(r) rkEdit(r.dataset.rkrow); else if(k==='close'){ RK.edit=''; rkCancel(); } else if(k==='more') rkOpen(true); else if(k==='save') await rkSave(all());
   else if(k==='anyway'){ const q=rkGood().find(r=>r.faction===b.dataset.f); if(q) await rkSave([[q.faction,q.rep]],true); }
+  else if(k==='press'){ b.disabled=true; const d=await rkDo({do:'press'}); if(d.rows) RK.d=d; rkDraw(); }
   else if(k==='tone'){ const d=await rkDo({do:'tone',on:b.getAttribute('aria-checked')!=='true'}); if(d.ok) RK.d={...(RK.d||{}),tone:d.tone}; else RK.err=d.error; rkDraw(); }
   else if(k==='done'){ b.disabled=true; clearInterval(RK.t); const d=await rkDo({do:'stop'}); if(d.ok) RK.d=d; RK.step='save'; await rkSave(all()); }
   else if(k==='undo'){ const d=await rkDo({do:'undo',channel:currentChannel,account:currentAccount}); if(!d.ok){ RK.err=d.error; rkDraw(); return; } A().csr.plan=d.plan; Object.assign(RK,{step:'undone',held:[],before:null,sent:{},err:'',edit:''}); redraw(); rkDraw(); }

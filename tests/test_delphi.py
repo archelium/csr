@@ -251,6 +251,103 @@ class Scroll(unittest.TestCase):
             self.assertEqual(self.r.progress()["n"], 0)             # another evening
 
 
+class ReadNow(unittest.TestCase):
+    """The key for a page that isn't read. Nothing is saved that two looks don't agree on"""
+
+    def setUp(self):
+        self.t, self.r = 0.0, d.Reader(LADDERS, ocr=mock.Mock, window=lambda: None, shot=None, now=lambda: self.t)
+        self.r.on, self.r.want = True, ["Covalex"]
+
+    def look(self, n=1, more=None, state="page", secs=.7, **k):
+        """k: why, or rank and part. Without a faction: faction=None"""
+        for _ in range(n):
+            row = dict({"title": "Covalex", "track": "Hauling", "faction": "Covalex"}, **k)
+            if "rank" in k:
+                row.update(rep=int(1000 * k["part"]), span=1000)
+            seen = [row] if state == "page" else []
+            self.r.take(seen, more)
+            self.r._clock(state, seen, more)
+            self.t += secs
+
+    def help(self):
+        return self.r.progress()["help"]
+
+    def test_from_five_seconds_on_with_what_is_missing(self):
+        for why, more, word in (("unknown", None, "ranks"), ("part", None, "bars"), ("part", True, "scroll")):
+            self.setUp()
+            self.look(5, more, why=why)
+            self.assertIsNone(self.help())
+            self.look(3, more, why=why)
+            self.assertEqual(self.help(), {"busy": False, "why": word, "failed": ""})
+
+    def test_no_faction_seen(self):
+        self.look(2, rank="Member", part=.5)
+        self.look(4, state="glas")
+        self.assertEqual((self.help(), self.r.progress()["now"]["ok"]), (None, True))       # the last one still stands there
+        self.look(4, state="glas")
+        self.assertEqual((self.help()["why"], self.r.progress()["now"]), ("faction", None))
+        self.look(1, state="other")                                 # mobiGlas is closed
+        self.assertIsNone(self.help())
+
+    def test_the_clock_begins_anew_on_another_page(self):
+        self.look(6, why="part")
+        self.look(3, title="Headhunters", faction="Headhunters", why="part")
+        self.assertIsNone(self.help())
+
+    def test_read(self):
+        self.look(8, why="part")
+        self.assertTrue(self.r.press())
+        self.assertEqual(self.help(), {"busy": True})
+        self.look(2, rank="Member", part=.5)
+        self.assertEqual((self.help(), self.r.progress()["now"]), (None, {"name": "Covalex", "ok": True}))
+
+    def test_not_read_and_not_sure(self):
+        self.look(8, why="part")
+        self.r.press()
+        self.look(d.BURST, why="part")
+        self.assertEqual(self.help(), {"busy": False, "why": "bars", "failed": "none"})
+        self.r.press()
+        for k in range(d.BURST):
+            self.look(rank="Member", part=.2 + .5 * (k % 2))
+        self.assertEqual((self.help()["failed"], self.r.answer()["rows"][0].get("rep")), ("unsure", None))
+
+    def test_only_while_a_page_is_open(self):
+        self.assertFalse(self.r.press())
+        self.look(1, state="other")
+        self.assertFalse(self.r.press())
+        self.r.on = False
+        self.look(1, why="part")
+        self.assertFalse(self.r.press())
+
+    def test_the_second_section_at_the_end_of_the_page(self):
+        """Scroll Down would be wrong there, that section is the one that isn't read"""
+        self.look(3, True, title="Red Wind Linehaul", faction="Red Wind Linehaul (Standing)", rank="Applicant", part=.5)
+        self.assertTrue(self.r.progress()["here"])
+        self.look(9, False, title="Red Wind Linehaul", faction="Red Wind Linehaul", why="part")
+        p = self.r.progress()
+        self.assertEqual((p["here"], p["now"], p["help"]["why"]), (None, {"name": "Red Wind Linehaul", "ok": False}, "scroll"))
+
+    def test_the_looks_come_at_once_and_in_two_sizes(self):
+        sizes, slept, t = [], [], [0.0]
+        r = d.Reader(LADDERS, ocr=mock.Mock, window=lambda: (0, 0, 3840, 2160), shot=lambda x, y, w, h, tw, th: sizes.append(th) or b"", now=lambda: t[0])
+        r.ocr = lambda: mock.Mock(ready=True, read=lambda *a: [(n, (50 * i, 900, 40, 10)) for i, n in enumerate(("HOME", "HEALTH", "COMMS", "MAPS"))])
+
+        def sleep(s):
+            slept.append(s)
+            t[0] += s
+            if len(slept) == 1:
+                r.press()
+            if len(slept) == 9:
+                r.stop()
+        r.sleep = sleep
+        with mock.patch.object(d.threading, "Thread"):
+            r.start()
+        r.run(r.run_no)
+        self.assertEqual(sizes[0], d.TALL)
+        self.assertEqual(sorted(sizes[1:7]), [d.TALL] * 3 + [2160] * 3)
+        self.assertEqual((slept[0], slept[8], max(slept[1:6])), (d.LOOK_S, d.LOOK_S, .05))
+
+
 class Standing(unittest.TestCase):
     STEPS = [["Not Eligible", -100], ["A", 0], ["B", 100], ["C", 300]]
 
@@ -280,7 +377,7 @@ class Looks(unittest.TestCase):
         said, two = [], {"Acme": 1, "Acme (Standing)": 1, "Bolt": 1}
         q = d.Reader({"Acme": [["Rookie", 0]], "Acme (Standing)": [["Applicant", 0]], "Bolt": [["Applicant", 0]], "Cord": [["Applicant", 0]]}, ocr=mock.Mock, window=lambda: None, shot=None, said=said.append, clock=lambda: 77.0)
         q.want = ["Acme", "Bolt"]
-        now = lambda: {k: v for k, v in q.progress().items() if k not in ("seen", "now")}
+        now = lambda: {k: v for k, v in q.progress().items() if k not in ("seen", "now", "help")}
         self.assertEqual(now(), {"n": 0, "of": 2, "here": None, "half": [], "left": ["Acme", "Bolt"]})
         look = lambda f, title, more=False: [q.take([self.row(faction=f, title=title, track="")], more) for _ in range(3)]
         look("Acme (Standing)", "Acme", True)
@@ -464,6 +561,14 @@ class Saving(unittest.TestCase):
             self.save(["Acme", 1650])
         self.assertEqual(self.own()["Acme"]["at"], sc_stats.datetime.fromtimestamp(1780000000).isoformat(timespec="seconds"))
 
+    def test_the_key_from_kestrel_and_the_guide(self):
+        self.assertEqual(sc_stats.ranks_press(), {"ok": False})
+        with mock.patch.object(d.threading, "Thread"):
+            sc_stats.ranks_do({"do": "start"})
+        sc_stats._RANKS._clock("glas", [], None)
+        self.assertEqual(sc_stats.ranks_press({}), {"ok": True})
+        self.assertEqual(sc_stats.ranks_do({"do": "press"})["progress"]["help"], {"busy": True})
+
     def test_the_tone_switch(self):
         with mock.patch.object(sc_stats.sc_sound, "play") as p:
             sc_stats._rank_tone("read")
@@ -484,7 +589,7 @@ class Saving(unittest.TestCase):
         self.assertIsNone(sc_stats.ranks_live())
         with mock.patch.object(d.threading, "Thread"):
             sc_stats.ranks_do({"do": "start", "want": ["Acme", "Nobody", 5]})
-            self.assertEqual(sc_stats.ranks_live(), {"n": 0, "of": 1, "here": None, "half": [], "seen": [], "now": None, "left": ["Acme"], "state": "away"})
+            self.assertEqual(sc_stats.ranks_live(), {"n": 0, "of": 1, "here": None, "half": [], "seen": [], "now": None, "help": None, "left": ["Acme"], "state": "away"})
             sc_stats.ranks_do({"do": "stop"})
         self.assertIsNone(sc_stats.ranks_live())
 
@@ -543,6 +648,14 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
         self.assertRegex(a, r"Fir Open Again Gum")
         self.assertIn("Acme: Read Open the next one.", b)
         self.assertIn("Keep each one open for about 2 seconds", c)
+
+    def test_read_now_in_the_guide(self):
+        a, b, c, post = self.js("""prog={n:1,of:4,here:null,half:[],left:[],seen:[],now:{name:'Fir',ok:false},help:{busy:false,why:'bars',failed:''}}; await rkOpen(); await rkPoll(); const a=text(); prog.help={busy:true}; await click({rk:'press'}); const b=text(), p=POST.at(-1);
+          prog.help={busy:false,why:'faction',failed:'none'}; prog.now=null; await rkPoll(); return [a,b,text(),p]""")
+        self.assertIn("Fir: Keep Open Bars not seen. Read Now", a)
+        self.assertIn("Fir: Reading, Keep Open", b)
+        self.assertIn("No Faction Seen Open one in Rep. Read Now", c)
+        self.assertEqual(post, {"do": "press"})
 
     def test_done_saves_everything_also_what_is_lower(self):
         t, post, on = self.js("prog={n:3,of:6,here:null,half:[{name:'Bolt',have:'Standing',miss:'Hauling'}],left:['Gum']}; await rkOpen(); await rkPoll(); await click({rk:'done'}); return [text(),POST.at(-1),[box.on,drawn]]")
