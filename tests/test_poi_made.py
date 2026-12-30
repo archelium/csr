@@ -48,7 +48,7 @@ class PoiMade(unittest.TestCase):
 
     def test_no_picture_for_regions_caves_and_meteorites(self):
         for (_, r), k in zip(rows(), self.keys):
-            if r[2] in ("Cave", "Meteorite", "Lagrange Point", "Jump Point", "Transit Point"):
+            if r[2] in ("Cave", "Meteorite", "Lagrange Point", "Transit Point"):
                 self.assertEqual(k, "", r[0])
 
     def test_by_name_only_when_one_place_has_it(self):

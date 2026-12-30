@@ -146,6 +146,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Places:** Pictures of 260 more places: outposts, Distribution Centers, bunkers, abandoned FOBs, shelters, stations and gateways. The ground matches the biome.
+
 ### Improved
 - **Shops:** A click on a shop opens its place.
 - **Way Back:** Names the ship, item or loadout it leads to.
