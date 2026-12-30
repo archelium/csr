@@ -60,6 +60,15 @@ class Pages(unittest.TestCase):
     def test_your_ships(self):
         got = P2.page("(()=>{ SHIP_Q=''; secShips(); return document.querySelector('#content').innerHTML; })()")
         self.assertIn("Your Ships", got)
+        self.assertIn("No Ships Yet", got)
+
+    def test_an_empty_page_has_one_look(self):
+        """R10: large in the middle, with the way on"""
+        for n in ("sc_csr_places.py", "sc_csr_pages.py", "sc_csr_mine.py"):
+            self.assertIn("noneBox(", CODE[n], n)
+        got = P2.page("noneBox('Nothing Found','x','<button>Clear Filters</button>')")
+        self.assertIn('class="s-plate s-none"', got)
+        self.assertLess(got.index("Nothing Found"), got.index("Clear Filters"))
 
     def test_numbers_that_say_something(self):
         def rec(st, fn):
