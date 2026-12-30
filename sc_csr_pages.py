@@ -208,7 +208,7 @@ document.addEventListener('submit',e=>{ const f=e.target.closest('[data-repform]
 const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
-  if(v=at('track')) bpToggle(v);
+  if(v=at('track')){ bpToggle(v); if(!document.activeElement||document.activeElement===document.body){ const b=document.querySelector(`.s-tgl[data-track="${CSS.escape(v)}"],[data-track="${CSS.escape(v)}"]`); if(b) b.focus({preventScroll:true}); } }      // the page was drawn anew, the keyboard stays there
   else if(v=at('next')){ nxFront(v); gotoSec('next'); }
   else if(v=at('bp')){ Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
   else if(v=at('bpgrp')){ bpReset(); Object.assign(BP,{key:null,grp:v}); gotoSec('blueprints'); }
@@ -341,7 +341,7 @@ function gatherBox(){
 }
 function recipeBox(r){
   const c=recipeOf(r); if(!c) return ''; const R=RCP(), pin=bpPins().includes(r[0]), on=pin?Object.fromEntries(gatherOf().map(t=>[t.n,t.on])):{};
-  return `<section class="s-sec" id="rcpSec" style="flex:none"><div class="s-hd"><h2>Recipe</h2><span>Craft Time ${craftText(c[0])}${mineBtn(r)}</span></div><div class="s-bd"><div class="s-rcp">${c[1].map(([m,v,part,q])=>{ const [n,piece]=R.m[m], t=[part,q?`Quality ${q}+`:''].filter(Boolean).join(', '), body=`<span class="s-gn"><b class="s-cutoff" title="${attrEsc(n)}">${esc(n)}</b><small class="s-cutoff">${esc(t)||'&nbsp;'}</small></span><b class="s-n">${amtText(v,piece)}</b>`; return pin?`<button type="button" class="${on[n]?'s-got':''}" data-gat="${attrEsc(n)}" aria-pressed="${!!on[n]}">${gatBox(on[n])}${body}</button>`:`<div>${body}</div>`; }).join('')}</div></div></section>`;
+  return `<section class="s-sec" id="rcpSec" style="flex:none"><div class="s-hd"><h2>Recipe</h2><span>Craft Time ${craftText(c[0])}${mineBtn(r)}</span></div><div class="s-bd">${pin?'<small class="s-have">Have It</small>':''}<div class="s-rcp">${c[1].map(([m,v,part,q])=>{ const [n,piece]=R.m[m], t=[part,q?`Quality ${q}+`:''].filter(Boolean).join(', '), body=`<span class="s-gn"><b class="s-cutoff" title="${attrEsc(n)}">${esc(n)}</b><small class="s-cutoff">${esc(t)||'&nbsp;'}</small></span><b class="s-n">${amtText(v,piece)}</b>`; return pin?`<button type="button" class="${on[n]?'s-got':''}" data-gat="${attrEsc(n)}" aria-pressed="${!!on[n]}">${gatBox(on[n])}${body}</button>`:`<div>${body}</div>`; }).join('')}</div></div></section>`;
 }
 function gatherDraw(){
   const y=$('.s-gatl'), top=y?y.scrollTop:0, a=document.activeElement, was=a&&a.dataset?a.dataset.gat:null; let e=$('#gatSec'); if(e){ e.outerHTML=gatherBox(); if($('.s-gatl')) $('.s-gatl').scrollTop=top; }
