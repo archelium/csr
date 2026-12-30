@@ -259,7 +259,7 @@ function itSoon(r){ const D=IT.d, x=r.x, L=(x.loaner||[]).map(c=>D.by[c]).filter
   $('#content').innerHTML=`<div class="s-page it-one">${pageHead({cls:'it-head',back:backLink(back[1],`data-itback="${back[0]}"`),h:esc(r.n),small:esc([r.m,x.state].filter(Boolean).join(', ')),rt:`<a class="s-btn" href="${wikiURL(r.n)}" target="_blank" rel="noopener">Wiki</a>${url?`<a class="s-btn" href="${attrEsc(url)}" target="_blank" rel="noopener">RSI Page</a>`:''}`})}<div class="it-3"><div>${secBox('Announced',`RSI, ${esc(D.soon.fetched)}`,`<div class="it-f">${itSoonFacts(x).map(([k,v,u])=>`<span>${k}</span><b>${esc(String(v))}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`)}</div><div><div class="it-pic">${itPic(r,{now:1,s:1600})}</div></div><div>${L.length?secBox('Loaner',fmt(L.length),L.map(q=>itRow(q,esc(q.m),itFlown(q.c)?'Flown':'')).join('')):''}</div></div></div>`; }
 function itPage(r,cls){
   if(r.k==='soon'){ itSoon(r); return; }
-  const D=IT.d, x=r.x, ship=r.k==='ship', F=ship?itShipFacts(x,D.spec):itFacts(x), one=r.sk.find(s=>s[0]===cls), top=ship&&D.edOf[r.c]?D.by[D.edOf[r.c]]:null, ed=top&&top.ed.find(e=>e[0]===r.c), other=ed&&top!==r?top:null, was=other?itEdMoved(itShipFacts(other.x,D.spec),F):{}, name=one?one[1]:top?top.n:r.n, back=itBackTo(name);
+  const D=IT.d, x=r.x.k==='armor'&&D.spec(cls)||r.x, ship=r.k==='ship', F=ship?itShipFacts(x,D.spec):itFacts(x), one=r.sk.find(s=>s[0]===cls), top=ship&&D.edOf[r.c]?D.by[D.edOf[r.c]]:null, ed=top&&top.ed.find(e=>e[0]===r.c), other=ed&&top!==r?top:null, was=other?itEdMoved(itShipFacts(other.x,D.spec),F):{}, name=one?one[1]:top?top.n:r.n, back=itBackTo(name);
   let right='';
   if(ship){
     const L=itStock(x,D.spec).filter(([c])=>D.by[c]&&D.by[c].n), f=itFlown(r.c);

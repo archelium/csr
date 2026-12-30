@@ -176,7 +176,7 @@ class Concepts(unittest.TestCase):
         self.assertIn("Battalion Core First Legion Tyrant", got[2])
         self.assertEqual(got[2].count("data-item"), 3)              # core, arms and legs, each once
         self.assertEqual(got[3], "vgl_backpack_heavy_01_01_01")
-        self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
+        self.assertEqual(got[4], sum(1 if "First Legion" in r[1] and 2 * n >= len(r[6]) else n + ("First Legion" in r[1]) for r in P["rows"] for n in [sum("First Legion" in s[1] for s in r[6])]))     # each look, one row where most of it is that
 
     def test_no_two_ships_with_one_name(self):
         """Editions stand on the page of their ship, all others need a name of their own."""

@@ -438,6 +438,20 @@ class Real(unittest.TestCase):
         self.assertEqual([light[1]] + [n for _, n in light[6]], ["One Light Undersuit Red", "One Light Undersuit Teal", "One Light Undersuit Blue"])
         self.assertFalse([n for r in rows.values() if r[1] == "Beacon Undersuit" for _, n in r[6] if "Beacon" not in n])
 
+    def test_a_family_of_armor_is_one_row(self):
+        """The same piece, whatever its colors are called and whatever climate a version stands. Only a backpack for other cores is another one."""
+        rows = [r for r in sc_specs.catalog(REAL) if REAL.d["specs"][r[5]]["k"] == "armor" and sc_specs.family(r[1])]
+        seen = [sc_specs.family(r[1]) for r in rows]
+        self.assertEqual({k for k in seen if seen.count(k) > 1 and not k.endswith("Backpack")}, set())
+        for name in ("Fortifier Helmet", "FBL-8a Helmet", "Monde Helmet", "Morningstar Helmet", "Morozov-SH Helmet", "Morozov-SH-I Helmet", "Morozov-SH-C Helmet", "Morozov-SH-I Core"):
+            self.assertEqual(seen.count(name), 1, name)
+        whole = {r[1]: len(r[6]) for r in sc_specs.catalog(REAL)}
+        self.assertEqual([n in whole for n in ("Novikov Helmet", 'Novikov "Ascension" Helmet', "Atzkav Sniper Rifle", 'Atzkav "Deadeye" Sniper Rifle', 'Cambio "Heartthrob" SRT')], [True, False, True, False, False])
+        self.assertTrue({"OT4-RF (4x Telescopic)", 'OT4-RF "Scorched" (4x Telescopic)', "Njakte Knife", "Zogo Knife"} <= set(whole))      # another zoom, another knife
+        for r in rows:                                  # one armor class and one amount of protection in a row, where the game says one
+            self.assertEqual({(REAL.of(c)["slot"], REAL.of(c).get("w")) for c in [r[0]] + [s[0] for s in r[6]]}, {(REAL.of(r[0])["slot"], REAL.of(r[0]).get("w"))}, r[1])
+        self.assertEqual([sc_specs.family(n) for n in ("Geist Armor Arms Epoque II", "Fieldsbury Dark Bear Helmet Lime", "PH", "Core X")], ["Geist Armor Arms", "Fieldsbury Dark Bear Helmet", "", ""])
+
     def test_nothing_is_lost_or_twice(self):
         """Every class stands in one row, whichever rows there are. A saved loadout finds its item by the class."""
         seen = [c for r in sc_specs.catalog(REAL) for c in [r[0]] + [s[0] for s in r[6]]]
