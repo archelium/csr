@@ -351,6 +351,7 @@ class Handlers(html.parser.HTMLParser):
 
 def page(js):
     """The page's own functions on a stand-in for the browser: what they write into it."""
+    import sc_csr_cards
     import sc_csr_shops
     import sc_csr_show
     import sc_csr_steel
@@ -361,7 +362,7 @@ def page(js):
     st = sc_csr_steel.STEEL_JS
     pick += [re.search(p, st, re.M | re.S)[0] for p in (r"^const SIL=\{.*?\};$", r"^const PIC_V=.*?^function slotHtml", r"^const secBox=.*?$", r"^const findBox=.*?$", r"^const headBox=.*?$")]
     pick[3] = pick[3].rsplit("function slotHtml", 1)[0]
-    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_sure.SURE_JS + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_show.script() + sc_csr_loadouts.script()
+    code = PAGE + "\n".join(pick) + "\nconst plural=(n,w)=>n+' '+w;\n" + sc_csr_sure.SURE_JS + sc_csr_items.script() + sc_csr_cards.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_show.script() + sc_csr_loadouts.script()
     run = "globalThis.currentChannel='LIVE'; globalThis.currentAccount='Pilot';\n" + code + "\nconst RAW=JSON.parse(require('fs').readFileSync(0,'utf8'));(async()=>{ IT.d=itRead(RAW); LO.list=[]; const EVIL=" + json.dumps(EVIL) + "; const html=()=>El('#content').innerHTML+El('#loBody').innerHTML+El('#hgLow').innerHTML+El('#hgT').innerHTML+El('#hgGot').innerHTML; " + js + "})().then(r=>process.stdout.write(JSON.stringify(r)),e=>{ console.error(e.stack); process.exit(1); });"
     with tempfile.TemporaryDirectory() as d:
         p = os.path.join(d, "p.js")

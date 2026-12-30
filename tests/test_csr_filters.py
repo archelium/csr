@@ -94,7 +94,7 @@ class Page(unittest.TestCase):
         self.assertIn('data-flw="S3" aria-pressed="true"', b1)
         self.assertEqual((n2, hint), (1, "Search in Ship Guns"))
         self.assertGreaterEqual(n3, n2)
-        self.assertEqual(mixed, "")              # several kinds, nothing to filter by
+        self.assertNotIn("data-fl=", mixed)              # several kinds, nothing to filter by
 
     def test_menus_have_the_same_choices(self):
         got = L.page(self.SETUP + "IT.kind='gun'; FL.s['items gun']={size:['S3'],type:['Cannon']}; El('#itF').id='itF'; secItems(); const on=FL.on.itF, words=h=>[...h.matchAll(/data-fl=\"(\\w+)\" data-flw=\"([^\"]+)\" aria-pressed=\"(\\w+)\"[^>]*>(?:<u><.u><span class=.s-cutoff.>)?[^<]*(?:<.span>)?<small>(\\d+)/g)].map(m=>m.slice(1).join()); FL.open='maker'; const a=words(flHtml(on.L,on.n,on.all,true,false)), b=on.L.flatMap(([g])=>{ FL.open=g[0]; return words(flHtml(on.L,on.n,on.all,true,true)); }); FL.open=''; return [a,b,flHtml(on.L,on.n,on.all,true,true)]")
