@@ -78,6 +78,38 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.show(target=T, game=True)[2], "Update After Playing")
         self.assertEqual(self.show(target=dict(T, can=False))[2], "Download From GitHub")
 
+    OK52 = {"ok": True, "from": "2.0.0-beta.45", "to": "2.0.0-beta.47"}
+
+    def test_a_result_does_not_hide_the_next_update(self):
+        """2026-12-30: "Updated" stood there with Check Now while the next version was found already"""
+        a = self.show(target=T, result=self.OK52)
+        self.assertEqual(a[:4] + a[5:], ["Update to beta.48", "Update Available", "Update", "beta.48", ["update-2.0.0-beta.48"], 1])
+        bad = {"ok": False, "from": "2.0.0-beta.47", "to": "2.0.0-beta.47.1", "error": "nostart"}
+        a = self.show(target=T, result=bad)                 # that one failed, this one is another
+        self.assertEqual(a[:4] + a[5:], ["Update to beta.48", "Update Available", "Update", "beta.48", ["update-2.0.0-beta.48"], 1])
+        a = self.show(target=T, result=dict(bad, to=T["version"]))
+        self.assertEqual((a[1], a[5]), ("Update Failed", []))
+
+    def test_check_now_says_what_it_found(self):
+        """answer: what CSR says after the click"""
+        def click(now, **after):
+            u = dict(BASE, **now)
+            code = STUB.replace("fetch=()=>new Promise(()=>{})", "fetch=()=>({then:f=>{ const v=f({json:()=>ANSWER}); return {then:g=>{ const w=g(v); return {then:h=>{ h(w); return {catch(){}}; },catch(){}}; }}; }})") + \
+                "const ANSWER=" + json.dumps({"ok": True, "updates": dict(u, **after)}) + ";" + UI.UPDATE_JS + "\nwindow.renderUpdates(" + json.dumps(u) + ");" + \
+                "(E['sec .up-c'].hidden?E['sec .up-go']:E['sec .up-c button']).onclick();" + \
+                "process.stdout.write(JSON.stringify([E['sec .up-s span'].textContent,E['sec .up-m'].innerHTML,(E['sec .up-c span']||{}).textContent,E['sec .up-go'].textContent]));"
+            r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stderr[-900:])
+            return json.loads(r.stdout)
+        for now in ({}, {"result": self.OK52}):
+            self.assertRegex(click(now)[1], r"No Newer Version Found, \d\d:\d\d$")
+            a = click(now, target=T)
+            self.assertEqual((a[0], a[3]), ("Update Available", "Update"))
+            self.assertNotIn("No Newer", a[1] + a[2])
+        self.assertRegex(click({"target": T})[2], r"^No Newer Version Found, ")
+        self.assertNotIn("No Newer", click({"target": T}, target=dict(T, version="2.0.0-beta.49"))[2])
+        self.assertIn("beta.48 Is Out", click({"off": True, "mode": "off"}, beta={"version": "2.0.0-beta.48"})[1])      # off: found, never offered
+
     def test_check_again(self):
         """beside the last check while an update is known and nothing runs. The big button stays Update"""
         def again(js="", **u):

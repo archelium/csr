@@ -688,6 +688,8 @@ class Updater:
             os.replace(self.cache + ".tmp", self.cache)
         except OSError:
             pass
+        if self.st["phase"] == "failed" and self._changed_target():     # what failed was another version
+            self._phase("idle")
         return True
 
     def _freshen(self):

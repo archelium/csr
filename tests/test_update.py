@@ -539,6 +539,17 @@ class UpdaterTests(Base):
         self.assertEqual(self.installs, ["2.0.0-beta.27"] * 2)
         self.assertFalse(self.u.state()["check_error"])
 
+    def test_a_failure_belongs_to_its_version(self):
+        """27 did not start on this PC, then 28 came out: the page must not say that of 28"""
+        self.u._phase("failed", target="2.0.0-beta.27", error="selftest")
+        self.clock += U.GAP_S
+        self.u.check(force=True)
+        self.assertEqual(self.u.st["phase"], "failed")
+        self.clock += U.GAP_S
+        self.rel.insert(0, gh("v2.0.0-beta.28"))
+        self.u.check(force=True)
+        self.assertEqual((self.u.st["phase"], self.u.state()["target"]["version"]), ("idle", "2.0.0-beta.28"))
+
     def test_restart_now_asks_nothing(self):
         self.clock += U.FRESH_S
         self.u._phase("ready", target="2.0.0-beta.27")

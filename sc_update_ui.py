@@ -36,12 +36,17 @@ UPDATE_JS = r"""
 const OK=_SVG('<path d="M5.5 12.6l4.2 4.2 8.8-9.600"/>'), NO=_SVG('<path d="M7 7l10 10M17 7L7 17"/>');
 const STEPS=['Download','Check','Install','Restart'], KINDS=['New in CSR','New in Kestrel','New','Improved','Fixed'], KTAB={'New in CSR':'CSR','New in Kestrel':'Kestrel'};
 const AWAY_MAX=240000, TOLD='csr_update_told';
-let up=null, kind='All', log=null, logFor='', opened=new Set(), away=0, lost=false, fast=null, shown=false, chk='', going=false;
+let up=null, kind='All', log=null, logFor='', opened=new Set(), away=0, lost=false, fast=null, shown=false, chk='', none=false, going=false;
 const post=(p,b)=>fetch('/api/update/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(r=>{ if(r.updates) render(r.updates); return r; });
 const base=v=>v.split('-')[0], beta=v=>v.includes('-'), short=v=>beta(v)?v.slice(base(v).length+1):v;
 const mb=n=>(n/1e6).toFixed(1);
 const day=d=>{ const a=(d||'').split('-'); return a.length===3?+a[2]+' '+MON[a[1]-1]+' '+a[0]:''; };
-function checked(){ if(chk) return chk; const c=up.checked?new Date(up.checked*1000):null, two=n=>String(n).padStart(2,'0'); return c?'Last Check '+(c.toDateString()===new Date().toDateString()?'Today':c.getDate()+' '+MON[c.getMonth()])+', '+two(c.getHours())+':'+two(c.getMinutes()):'Not Checked Yet'; }
+function checked(){ if(chk) return chk; const c=up.checked?new Date(up.checked*1000):null, two=n=>String(n).padStart(2,'0'); if(none&&c) return found()||'No Newer Version Found, '+two(c.getHours())+':'+two(c.getMinutes()); return c?'Last Check '+(c.toDateString()===new Date().toDateString()?'Today':c.getDate()+' '+MON[c.getMonth()])+', '+two(c.getHours())+':'+two(c.getMinutes()):'Not Checked Yet'; }
+
+// checks are off, one by hand found something: it is said, not offered
+function found(){ const n=up.off&&(up.betas&&up.beta||up.stable); return n?short(n.version)+' Is Out':''; }
+// what the last update did, as long as no other version than that one is there to install
+const result=()=>up.result&&!(up.target&&up.target.version!==up.result.to)?up.result:null;
 
 // what can go wrong: the steps, what stands at the one that failed, what happened, what helps
 const FAIL={
@@ -57,7 +62,7 @@ const FAIL={
 // one entry per state: status [text, color], version, lines, steps, text at the open step, bar, why, button [text, main, action, disabled], link [text, action],
 // line of the menu [text, short, color, percent]
 function view(){
-  const r=up.result, t=up.target, res=r&&up.phase==='idle'?r:null, cur=up.current, to=res?res.to:t?t.version:cur, from=res?res.from:cur, big=short(to), old=short(from);
+  const r=result(), t=up.target, res=r&&up.phase==='idle'?r:null, cur=up.current, to=res?res.to:t?t.version:cur, from=res?res.from:cur, big=short(to), old=short(from);
   const v={name:'none',st:['Up to Date','ok'],v:short(cur),m:[beta(cur)?'CSR '+base(cur):'',checked()],s:'',sub:'',bar:null,b:['Check Now',0,'check'],k:null,l:['CSR '+cur,short(cur),'']};
   const news=()=>['From '+old+(t&&t.count>1?', '+plural(t.count,'Version'):''),t?[t.size?mb(t.size)+' MB':'',day(t.date)].filter(Boolean).join(', '):''];
   const fail=e=>{ const f=FAIL[e]||FAIL.files; Object.assign(v,{name:'failed',st:['Update Failed','bad'],v:old,m:[e==='nostart'?'The Old Version Is Back':'Still Running, Nothing Changed'],s:f[0],sub:e==='offline'&&up.got?'Stopped at '+mb(up.got)+' MB':f[1],why:[f[2].replace(/\bbeta\b/,big),f[3]],b:t?['Try Again',1,'start']:['Check Now',0,'check'],k:['Download From GitHub','github'],l:['Update Failed','Failed','bad']}); };
@@ -86,7 +91,7 @@ sec.innerHTML=`<div class="up-l"><div class="up-s" role="status"><i></i><span></
 <div class="up-r"><div class="up-h"><h4>What\u2019s New</h4><div class="s-seg s" role="group" aria-label="Show"></div></div><div class="up-n"></div></div>`;
 document.querySelector('#set-updates').append(sec);
 const q=s=>sec.querySelector(s), put=(e,t)=>{ if(e.textContent!==t) e.textContent=t; };
-const set=b=>{ chk=''; post('settings',b).then(r=>{ if(!r.ok){ chk='Could Not Save'; paint(); } }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); };
+const set=b=>{ chk=''; none=false; post('settings',b).then(r=>{ if(!r.ok){ chk='Could Not Save'; paint(); } }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); };
 $('#uMode').onchange=e=>set({mode:e.target.value}); $('#uBeta').onclick=()=>set({betas:!up.betas});
 q('.up-c button').onclick=()=>{ if(chk!=='Checking') act('check'); };
 q('.up-k').onclick=e=>{ e.preventDefault(); act('github'); };
@@ -123,13 +128,13 @@ function paint(){
 function act(a){
   if(a==='start'){ if(up.result) up.result=null; going=true; paint(); post('start').then(r=>{ going=false; paint(); if(!r.ok) post('check'); }).catch(()=>{ going=false; paint(); }); }
   else if(a==='cancel') post('cancel').catch(()=>{});
-  else if(a==='check'){ chk='Checking'; paint(); post('check').then(r=>{ chk=r.ok?'':'GitHub Did Not Answer'; paint(); }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); }
+  else if(a==='check'){ const had=up.target&&up.target.version; none=false; chk='Checking'; paint(); post('check').then(r=>{ chk=r.ok?'':'GitHub Did Not Answer'; none=!!r.ok&&(up.target&&up.target.version)===had; paint(); }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); }
   else if(a==='github') window.open(up.target?up.target.url:'https://github.com/archelium/csr/releases','_blank','noopener');
   else if(a==='reconnect'){ lost=false; away=Date.now(); watch(); paint(); }
 }
 // the tab is opened, and the window is closed: what an update did is told once
 window.updShow=()=>{ told(); loadLog(); paint(); };
-window.updShut=()=>{ chk=''; if(up&&up.result&&!away&&!$('#set-updates').hidden){ up.result=null; post('seen').catch(()=>{}); paint(); } };
+window.updShut=()=>{ chk=''; none=false; if(up&&up.result&&!away&&!$('#set-updates').hidden){ up.result=null; post('seen').catch(()=>{}); paint(); } };
 
 // while something runs, ask often. No answer after "restart" means CSR is away.
 function watch(){
@@ -146,7 +151,7 @@ function watch(){
   },700);
 }
 function render(u){
-  up=u; window.CSR_UPDATES=u;
+  if(up&&(up.target||{}).version!==(u.target||{}).version) none=false; up=u; window.CSR_UPDATES=u;
   const busy=/download|verify|prompt|install|restart/.test(u.phase)||away||lost;
   if(busy) watch(); else if(fast){ clearInterval(fast); fast=null; }
   paint(); alert_();
@@ -159,7 +164,7 @@ const known=()=>{ try{ return localStorage.getItem(TOLD); }catch(e){ return null
 function told(){ if(up&&up.target) try{ localStorage.setItem(TOLD,up.target.version); }catch(e){}
   const i=NOTIF.findIndex(e=>e.kind==='update'); if(i>=0&&i<notifUnread){ const [e]=NOTIF.splice(i,1); NOTIF.splice(--notifUnread,0,e); renderBell(); } }       // read, the others stay new
 window.updTold=told;
-function alert_(){ const t=up.target; if(t&&seen()) told(); else if(t&&up.phase==='idle'&&!up.result&&known()!==t.version) notifAdd({id:'update-'+t.version,kind:'update',title:'Update Available',detail:'CSR '+t.version,ts:Date.now()/1000}); }
+function alert_(){ const t=up.target; if(t&&seen()) told(); else if(t&&up.phase==='idle'&&!result()&&known()!==t.version) notifAdd({id:'update-'+t.version,kind:'update',title:'Update Available',detail:'CSR '+t.version,ts:Date.now()/1000}); }
 
 // ---- the menu's last line
 const ln=$('#verLine');
