@@ -151,6 +151,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Site Plans:** With Site Plan in Places shows all 1,595 places with a plan, planet by planet. A button at every stop of the Mission Plan and on What's Next.
+- **Your Ships:** New name for Ships in the menu, with a search field.
 - **Reading Ranks:** A guide in three steps with pictures. Done saves everything, with Undo. Click a rank to type the rep.
 - **Tones While Reading:** A soft tone for every faction read, another one for Scroll Down.
 - **Version Number:** At the bottom of the menu, on every page. A click opens What's New.
@@ -163,8 +165,12 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Improved
 - **Updates:** One page with one button for every step, What's New beside it, older versions included.
+- **Way Back:** At the top left on every page. It leads to where you came from.
+- **Places:** Site Plan is the main button, a click on the picture opens it too. Places with the same name show their direction or position.
+- **Loadouts:** Share and Randomize have words, rare actions are under "…".
+- **Missions:** Shows how many missions are open now.
+- **Deleting:** The button that deletes has a red outline.
 - **Search:** The same field on every page. Press / to jump to it.
-- **Your Ships:** New name in the menu.
 - **What's Next:** One click from a tracked blueprint, clearer steps.
 - **Reputation:** Factions without rep are folded.
 - **Shop Prices:** Updated without a new version, with the date and the patch if it isn't yours.
@@ -173,6 +179,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Armor in 3D:** Labels, emblems, stripes and patterns are in their place. New pictures of all armor.
 - **Reputation:** Contracts done in a party count with your share of the rep.
 - **Ranks From mobiGlas:** Contracts finished after the reading are added correctly.
+- **Flight & Travel:** Places open in CSR instead of the wiki. Highest G says when it comes from a crash.
+- **Your Ships:** Loadouts opens the ones you have instead of a new one.
+- **CSR on Phones:** Fixed unreadable names in the tables of Missions, Combat and Your Machine.
 
 ## [2.0.0-beta.47] — 2026-12-30
 
