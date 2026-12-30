@@ -10,7 +10,8 @@ TABS_CSS = r"""
 #ovb button{height:48px;min-width:112px;padding:0 18px;border:0;border-radius:6px;font:700 15px var(--ff);letter-spacing:.05em;color:var(--txt);background:var(--cap);box-shadow:var(--caps);cursor:pointer}
 #ovb button.on{color:#0b0d10;background:var(--lit)}#ovb button[data-b]{margin-right:auto;min-width:132px}#ovb button:active{filter:brightness(.82)}
 #app.phone #ovb button{min-width:0;padding:0 14px;flex:1}#app.phone #ovb button[data-b]{margin-right:8px}
-#app:not(.phone) .tb4{left:50%;bottom:24px;transform:translateX(-50%);width:440px}
+/* over the map: no key of the ship is covered */
+#app:not(.phone) .tb4{left:128px;right:auto;top:176px;bottom:auto;width:420px}#app.portrait:not(.phone) .tb4{left:60px}
 .tb4{position:absolute;left:10px;right:10px;bottom:64px;z-index:30;box-sizing:border-box;padding:16px 18px;border-radius:8px;background:#1b2128;box-shadow:0 0 0 1px #000,0 0 0 2px #56616c,0 14px 34px #000c;color:#f6f8fa;font:600 15px/1.3 var(--ff)}.tb4 b{display:block;font-size:17px;letter-spacing:.05em;margin-bottom:10px}
 .tb4 p{display:grid;grid-template-columns:58px 1fr;margin:0;line-height:27px}.tb4 p i{font-style:normal;color:#98a3ae}.tb4 button{margin-top:14px;width:100%;height:46px;border:0;border-radius:6px;font:700 15px var(--ff);letter-spacing:.05em;color:#0b0d10;background:var(--lit);cursor:pointer}
 /* JOBS: the route in the second column under the pinned contract */
