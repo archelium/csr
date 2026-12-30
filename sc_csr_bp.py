@@ -55,7 +55,7 @@ BP_JS = r"""
 const BP={key:null,grp:null,mode:'all',type:'',size:'',q:'',had:null,tab:'',top:0,page:0,rail:0,way:null,from:''};
 // from: the page a blueprint was opened from, '' for the collection. The way back leads there
 const bpFrom=()=>{ if(section!=='blueprints') BP.from=section; };
-const bpBackTo=()=>!BP.from||!SECTIONS[BP.from]?bpWords().length?'Search Results':'All Blueprints':BP.from==='items'&&IT.sel&&IT.d&&IT.d.by[IT.sel]?esc(IT.d.by[IT.sel].n):SECTIONS[BP.from].title;
+const bpBackTo=()=>!BP.from||!SECTIONS[BP.from]?bpWords().length?'Search Results':'All Blueprints':backName(BP.from,'Blueprints');
 // how wide the ruler's box is, in 1/16 rem: half the page beside the menu, all of it in a narrow window
 const bpRulW=()=>{ const w=innerWidth/parseFloat(getComputedStyle(document.documentElement).fontSize); return Math.max(400,Math.round(16*(innerWidth<=900?w-5.6:(w-17.7)/2.12))); };
 const bpWords=()=>BP.q.trim().toLowerCase().split(/\s+/).filter(Boolean);

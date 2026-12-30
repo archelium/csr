@@ -140,7 +140,7 @@ import sc_update_ui
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.49"
+CSR_VERSION = "2.0.0-beta.50"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -9897,7 +9897,7 @@ const SECTIONS = {
   ship:{title:'Ship', fn:secShip},
   flight:{title:'Flight & Travel', fn:secFlight},
   combat:{title:'Combat', fn:secCombat},
-  legacy:{title:'Legacy Combat', fn:secLegacy},
+  legacy:{title:'Legacy Combat', fn:secCombat, alias:'combat'},      // a tab of Combat, see gotoSec
   missions:{title:'Missions', fn:secMissions},
   // Travel merged into Flight (it only had 2 stats; fuel/distance/POI aren't logged).
   // Kept as an alias so an existing bookmark or in-page link still resolves.
@@ -10225,10 +10225,15 @@ function scrollToY(y){
   if(Math.abs(window.scrollY-y)>2) document.documentElement.scrollTop=y;   // last resort
 }
 let scopeBack=null;
+// the old kills are all from before 4.4: that tab opens on All Time when the scope has none, and gives the scope back on the way out
+function oldScope(on){
+  if(!on){ if(scopeBack&&current==='all') current=scopeBack; scopeBack=null; return; }
+  const L=(((A().eras||{})[current]||(A().patches||{})[current]||A().career||{}).legacy)||{};
+  if(current!=='all'&&![L.pu,L.ac].some(x=>x&&x.has_data)){ scopeBack=current; current='all'; }
+}
 function gotoSec(sec){
-  // the old kills are all from before 4.4: open that page on All Time when the scope has none
-  if(sec==='legacy'){ const L=(((A().eras||{})[current]||(A().patches||{})[current]||A().career||{}).legacy)||{}; if(![L.pu,L.ac].some(x=>x&&x.has_data)){ scopeBack=current; current='all'; } }
-  else if(scopeBack){ if(current==='all') current=scopeBack; scopeBack=null; }      // and put it back on the way out
+  if(sec==='legacy'&&typeof p2SetTab==='function') p2SetTab('combat','legacy');
+  oldScope(sec==='legacy'||sec==='combat'&&typeof p2TabOf!=='undefined'&&p2TabOf.combat==='legacy');
   const s=SECTIONS[sec]; if(!s) return;
   if(sec!=='loadouts'&&typeof loHold==='function'&&!LO.pass&&loHold(()=>gotoSec(sec))) return;      // a loadout with changes asks first
   section=s.alias||sec; render(); scrollToY(0);      // a page starts at its top
@@ -10625,15 +10630,17 @@ function csrRestart(){
     }).catch(()=>{ if(tries>40){ clearInterval(wait); setStatus('offline'); } });
   }, 500);
 }
-// ---- the bottom of the menu moved in beta.42: one hint, once, for people who knew the old one
+// ---- the menu got groups in beta.50, its bottom moved in beta.42: one hint, once, for people who knew the old one
 function menuMoved(on){
-  const K='csr.menu.42'; let el=$('#menuMoved');
-  if(!on){ if(el) el.remove(); try{ localStorage.setItem(K,'1'); }catch(e){} return; }
-  let seen=true; try{ seen=!!localStorage.getItem(K); }catch(e){}
+  const K='csr.menu.50', OLD='csr.menu.42'; let el=$('#menuMoved');
+  if(!on){ if(el) el.remove(); try{ localStorage.setItem(K,'1'); localStorage.setItem(OLD,'1'); }catch(e){} return; }
+  let seen=true, foot=false; try{ seen=!!localStorage.getItem(K); foot=!localStorage.getItem(OLD); }catch(e){}
   if(seen||el) return; if(!USED_BEFORE){ menuMoved(false); return; }
   el=document.createElement('div'); el.id='menuMoved'; el.className='s-moved'; el.setAttribute('role','note');
-  el.innerHTML='<b>The Menu Has Changed</b><p>Alerts and Settings have their own rows. Refresh Data, Appearance and Quit are behind your name.</p><button class="mbtn go" type="button">Got It</button>';
+  el.innerHTML='<b>The Menu Has Changed</b><p>Your statistics are under Career. Stability and Your Machine are under Game and PC. Legacy Combat is a tab of Combat.</p>'+(foot?'<p>Refresh Data, Appearance and Quit are behind your name.</p>':'')+'<button class="mbtn go" type="button">Got It</button>';
   el.querySelector('button').onclick=()=>menuMoved(false); document.body.append(el);
+  // beside the two groups
+  const g=$('#nav [data-fold="career"]'), r=g&&g.getBoundingClientRect(); if(r&&r.height) Object.assign(el.style,{bottom:'auto',top:Math.round(Math.max(12,Math.min(r.top-10,innerHeight-el.offsetHeight-12)))+'px'});
 }
 (function wait(n){ const busy=document.querySelector('#csrTerm.on,.modal-back.on,#mainHint.on,#scopeMenu.on,.tour')||document.hidden; if(!busy&&SERVED) menuMoved(true); else if(n<900) setTimeout(()=>wait(n+1),1000); })(0);
 

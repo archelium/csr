@@ -133,6 +133,15 @@ class Still(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "needs node")
+class Ahead(unittest.TestCase):
+    def test_only_while_the_page_rests_and_the_game_is_closed(self):
+        """hurston typed at once had armor on top, the places came later, 2026-12-30"""
+        ok = "{served:true,hidden:false,on:false,game:false,now:9000,touched:5000}"
+        got = node(S.SEARCH_MODEL_JS + f"const ok={ok}; process.stdout.write(JSON.stringify([{{}},{{served:false}},{{hidden:true}},{{on:true}},{{game:true}},{{game:null}},{{game:undefined}},{{touched:5001}}].map(o=>fsMay({{...ok,...o}}))));")
+        self.assertEqual(got, [True] + [False] * 7)
+
+
+@unittest.skipUnless(NODE, "needs node")
 class Marks(unittest.TestCase):
     ESC = "const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');"
 
@@ -170,7 +179,8 @@ class Page(unittest.TestCase):
 
     def test_every_page_and_tab_can_be_found(self):
         import sc_csr_steel
-        nav = re.findall(r"'(\w+)'", re.search(r"const NAV=\[(.*?)\]", sc_csr_steel.STEEL_JS)[1] + re.search(r"const NAV_MORE=\[(.*?)\]", sc_csr_steel.STEEL_JS)[1])
+        nav = [k for k in re.findall(r"'([a-z]+)'", re.search(r"const NAV=(.*?);\n", sc_csr_steel.STEEL_JS)[1] + re.search(r"const NAV_FOLD=(.*?);\n", sc_csr_steel.STEEL_JS)[1]) if k not in ("career", "pc")] + ["legacy"]
+        self.assertEqual(len(nav), 18)
         words = re.search(r"const FS_PAGE=\{(.*?)\};", S.SEARCH_JS)[1]
         for k in nav:
             self.assertRegex(words, r"\b%s:'" % k)

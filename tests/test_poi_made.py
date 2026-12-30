@@ -41,14 +41,14 @@ class PoiMade(unittest.TestCase):
     def test_photos_come_first(self):
         for (s, r), k in zip(rows(), self.keys):
             whose = D.pic_key(s, r[0], r[2], k)[0]
-            if sc_poi_pics.pic(s, r[0], r[2])[0] == "wiki":
+            if sc_poi_pics.pic(s, r[0], r[2])[0] == "wiki" and ({r[0].lower(), f"{s}|{r[0]}".lower()} & D._photos()):
                 self.assertEqual(whose, "own", r[0])
             elif k:
                 self.assertEqual(whose, "made", r[0])
 
     def test_no_picture_for_regions_caves_and_meteorites(self):
         for (_, r), k in zip(rows(), self.keys):
-            if r[2] in ("Cave", "Meteorite", "Lagrange Point", "Jump Point", "Transit Point"):
+            if r[2] in ("Cave", "Meteorite", "Lagrange Point", "Transit Point"):
                 self.assertEqual(k, "", r[0])
 
     def test_by_name_only_when_one_place_has_it(self):

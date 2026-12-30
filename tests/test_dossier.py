@@ -98,6 +98,11 @@ class PageTests(unittest.TestCase):
         for t in ("'Landing Pads','By Model Size'", "secBox('Buildings'", "Mission Difficulty ${k}", "Next Spawn After", "Cover Groups Outside", "siteAir(i)"):
             self.assertIn(t, sc_csr_site.SITE_JS)
 
+    def test_no_empty_card(self):
+        """no picture and nothing to say about the ground: no card, and no picture slot without a picture"""
+        self.assertIn("const side=[d.key||p[PR.PIC]||siteAir(i).length?secBox(", sc_csr_site.SITE_JS)
+        self.assertIn("${d.key||p[PR.PIC]?`<span class=\"s-slot\"", sc_csr_site.SITE_JS)
+
     def test_kestrel_does_not_load_them(self):
         i = next(q[0] for q in sc_sites.spots() if q[1] == "Liberated Stronghold Illyana")
         self.assertFalse({"q", "d2", "pads"} & set(sc_sites.live(i)))

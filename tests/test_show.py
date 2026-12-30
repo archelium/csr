@@ -549,6 +549,28 @@ class Page(unittest.TestCase):
             step = re.search(r"^const shStep=.*$", fh.read(), re.M)[0]
         self.assertEqual(node(step + "return [[2,3],[4,1.5],[8]].map(z=>[shStep(z,true),shStep(z,false)])"), [[1, 0], [0, 1], [0, 0]])
 
+    def test_a_mode_can_bring_its_own_way_to_switch(self):
+        """The Cambio folds differently on the way to Repair and back. The others have one movement for all modes, or none."""
+        got = node("""const V=Object.create(Show3D.prototype),run=(m,sw)=>{const L=[];Object.assign(V,{obj:[{act:{mode:0,g:{m,sw}}}],fire(){},pose1(){},seq(l){L.push(l);return 1.5}});return [V.switch(1),L]};
+          return [run([{sw:'a'},{sw:'b'}],{l:'x'}),run([{},{}],{l:'x'}),run([{},{}],null)]""")
+        self.assertEqual(got, [[1.5, ["b"]], [.7, ["x"]], [.7, []]])
+
+    def test_one_picture_at_a_time(self):
+        """A movement that starts inside a picture asks for the next one itself. Two requests once doubled with every picture: 2,000 a second while reloading.
+        And a fast screen gets about 60 a second."""
+        got = node("""let q=[],clock=1000;globalThis.requestAnimationFrame=f=>{q.push(f);return q.length};performance.now=()=>clock;let drawn=0;const V=Object.create(Show3D.prototype);
+          Object.assign(V,{obj:[{J:{},pose:{},act:1}],still:0,hands(){},acting(){this.raf||(this.raf=requestAnimationFrame(()=>this.tick()));return true},shoot(){},fly(){},now:()=>({sig:'',next:1e9}),sig:'',frame(){drawn++},hot:0,air0:0});
+          V.tick();const ask=[];for(let i=0;i<240;i++){clock+=1000/240;const now=q;q=[];now.forEach(f=>f());ask.push(q.length)}return [Math.max(...ask),drawn]""")
+        self.assertEqual(got[0], 1)
+        self.assertTrue(55 <= got[1] <= 65, got)
+
+    def test_magazine_leaves_and_ready_stays(self):
+        """A reload whose clip holds the magazine still lets it slide out. A state that loops, like the open Scourge, stays until the next state."""
+        got = node("""globalThis.requestAnimationFrame=()=>1;const V=Object.create(Show3D.prototype),C=v=>({f:30,e:60,t:{0:[[0],[[0,0,0,1]],[0,60],v]}}),run=(v,key)=>{const a={L:[],D:{c:{r:C(v)}},g:{empty:{l:[[['r',0,0]]]},m:[]},b:n=>n==='magattach'?0:-1};Object.assign(V,{obj:[{key,act:a}],fire(){},wake(){}});V.reload();return !!a.mag};
+          const a={L:[],D:{c:{i:C([[0,0,0]])}}};Object.assign(V,{obj:[{key:'x',act:a}],wake(){}});V.seq([[['i',0,0,1]]],{slot:'idle'});const stays=!a.L[0].off;a.L=[];V.seq([[['i',0,0,1]]]);
+          return [run([[0,0,0],[0,0,0]],'p8'),run([[0,0,0],[0,-.2,0]],'p4'),stays,!!a.L[0].off]""")
+        self.assertEqual(got, [True, False, True, True])
+
     def test_labels_of_armor(self):
         """Where a label sits is in the color bytes of the older files: the star on the forehead of the G-2. A triangle parked on one spot of the sheet shows none. Bare metal without a tint is not black."""
         js = "const n=6,b=new ArrayBuffer(n*24),B=new Uint8Array(b),D=new DataView(b);[[227,165,160,255],[227,165,160,255],[227,165,160,255],[140,210,221,255],[16,3,215,255],[6,82,207,255]].forEach((c,i)=>{B.set(c,i*24+16);D.setUint16(i*24,i%3*600,true);D.setUint16(i*24+2,i%3===1?900:0,true)});const J=Show3D.labels({nv:n,sc:[5e-5,5e-5,5e-5],draws:[[0,0,6,0,6,[1,1,0,0]]],mats:[{B:[{mode:2,pal:0,tint:[0,0,0]},{mode:2,pal:1,tint:[0,0,0]},{mode:0,pal:0,tint:[0,0,0]}]},0]},b,[0,1,2,3,4,5]),s=J.draws[0][5],at=i=>[0,1].map(k=>{const v=D.getUint16(i*24+20+k*2,true)/65535*s[4+k]+s[6+k];return +(((v%1)+1)%1).toFixed(3)});return [s.length,at(0),at(3),at(4),[0,1,2,3,4,5].map(i=>B[i*24+19]),B[16],J.mats[0].B.map(l=>l.tint[0]),J.l2]"

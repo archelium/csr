@@ -89,6 +89,17 @@ class Shipped(unittest.TestCase):
             self.assertEqual((code, S.answer(head["ETag"])[0]), (200, 304))
             return json.loads(gzip.decompress(body))
 
+    def test_a_shop_has_its_place(self):
+        import sc_csr_placedata
+        p = S.payload()
+        rows = sc_csr_placedata._FILE["rows"]
+        at = {(s[1], s[2]): rows[i]["name"] if i >= 0 else None for s, i in zip(p["shops"], p["at"])}
+        self.assertEqual(len(p["at"]), len(p["shops"]))
+        self.assertLess(sum(v is None for v in at.values()), len(at) * .05)
+        self.assertRegex(at["ARC-L1", "Stanton"], r"^ARC-L1 .*Station$")        # the station, not the point in space
+        self.assertEqual(S.spots([["Shop", "Nowhere at All", "Stanton"], ["Shop", "Levski", "Stanton"], ["Shop", "Levski", "Nyx"]])[:2], [-1, -1])
+        self.assertEqual(rows[S.spots([["Shop", "Levski", "Nyx"]])[0]]["name"], "Levski")
+
     def test_without_the_prices(self):
         d = self.answer("sc_shops.json")
         self.assertEqual((d["items"], d["shops"], d["from"]), ({}, [], ""))
