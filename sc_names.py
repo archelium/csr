@@ -666,6 +666,8 @@ SHIP_VARIANT = re.compile(
 # class prefix, and by crew-channel name.
 SHIP_ALIAS_CLS = {"ANVL_Hornet_F7_Mk2_Collector": "F7C-M Super Hornet Mk II",  # Wikelo F7
                   "ANVL_Lightning_F8C": "F8C Lightning"}   # PYAM Exec and Executive Edition too
+# the game has a shorter name than RSI, and another ship is nearer to it: its text says Expedition, that is the Explorer
+SHIP_SAME = {"orig_600i": "600i Explorer", "origin 600i": "600i Explorer"}
 SHIP_ALIAS_NAME = {"f7 hornet mk wikelo": "F7C-M Super Hornet Mk II"}
 
 # Hulls flown in game that the RSI matrix does not list yet, keyed by the exact game class.
@@ -902,7 +904,7 @@ class ShipIndex:
         # the game's own name of this very class, when RSI lists a ship of that name: "drak_cutlass_blue" is no Cutlass Red
         named = {_norm(n): r for n, r in self.by_name.items() if n not in {x["name"] for x in self.extra.values()}}
         for c in (cls, base):
-            rec = named.get(_norm((self.game.get(c.lower()) or {}).get("name") or ""))
+            rec = named.get(_norm(SHIP_SAME.get(c.lower()) or (self.game.get(c.lower()) or {}).get("name") or ""))
             if rec:
                 self._resolved[cls] = rec
                 return rec
@@ -930,7 +932,7 @@ class ShipIndex:
         if key in self._resolved:
             return self._resolved[key]
         low, best = " " + re.sub(r"\s+", " ", _fold(name).lower()) + " ", None
-        alias = next((n for ph, n in SHIP_ALIAS_NAME.items() if ph in low), None)
+        alias = SHIP_SAME.get(low.strip()) or next((n for ph, n in SHIP_ALIAS_NAME.items() if ph in low), None)
         if alias in self.by_name:
             self._resolved[key] = self.by_name[alias]
             return self.by_name[alias]

@@ -34,7 +34,7 @@ const FL_GROUPS=(()=>{
     ship:[['size','Size',(r,f)=>f.ground||!f.size?'':f.size<3?'Small':f.size<4?'Medium':f.size<6?'Large':'Capital',{ord:['Small','Medium','Large','Capital']}],['kind','Kind',(r,f)=>f.ground?'Ground Vehicle':/Snub Fighter/.test(f.role||'')?'Snub':'Ship',{ord:['Ship','Snub','Ground Vehicle']}],
       ['career','Role',(r,f)=>({Transport:'Transporter',Ground:''})[f.career]??f.career,{num:1}],['role','Type',(r,f)=>f.role,{menu:1,of:1}],['own','Flown',(r,f,own)=>own?'Flown':'Not Flown',{ord:['Flown','Not Flown'],bare:1}],maker],
     soon:[['size','Size',r=>r.x.size,{num:1}],['state','Status',r=>r.x.state,{num:1}],maker],
-    gun:[size,type,dmg,maker], util:[size,maker], rack:[size,maker], missile:[size,['type','Type',r=>({bomb:'Bomb',Torpedo:'Torpedo',Rocket:'Rocket'})[r.x.t]||'Missile',{num:1}],['seek','Seeker',r=>r.x.seek==='CrossSection'?'Cross Section':r.x.seek,{num:1}],maker],
+    gun:[['size','Size',size[2],{keep:['S8','S9','S10']}],type,dmg,maker], util:[size,maker], rack:[size,maker], missile:[size,['type','Type',r=>({bomb:'Bomb',Torpedo:'Torpedo',Rocket:'Rocket'})[r.x.t]||'Missile',{num:1}],['seek','Seeker',r=>r.x.seek==='CrossSection'?'Cross Section':r.x.seek,{num:1}],maker],
     weapon:[type,dmg,maker], tool:[type], armor:[['piece','Piece',r=>FL_PIECE[r.k],{ord:Object.values(FL_PIECE)}],weight,maker],
     attachment:[['slot','Slot',r=>({o:'Optic',b:'Barrel',u:'Underbarrel'})[r.x.at],{ord:['Optic','Barrel','Underbarrel']}],size,['type','Type',(r,f)=>(f.t||'').replace('Ballistic Compensator','Compensator').replace(' Attachment',''),{num:1,of:1}],
       // a variable optic is found under every step it has
