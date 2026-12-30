@@ -45,7 +45,7 @@ function loBody(){
     const hit=L=>{ const K=loKnown(L), i=L.items||{}, r=K&&K.kind==='ship'?D.by[loFamily(K.of)]:null; return `<div class="lo-c"><button type="button" class="s-ship" data-loc="${attrEsc(L.id)}"><span class="im">${L.kind==='person'?`<span class="lo-w">${['helmet','core','legs','p','s','a'].map(k=>loPicOf((i[k]||{}).c)).join('')}</span>`:pic(L.of,L)}</span><span class="cp"><span class="l1"><span class="s-cutoff">${esc(L.name)}</span></span><small class="l2"><span class="s-cutoff">${[L.kind==='person'?'Your Gear':r?esc(r.n):'',loSub(L,kept)].filter(Boolean).join(', ')}</span></small></span></button></div>`; };
     h=(N.length?grid('Your Loadouts',fmt(N.length),N.map(hit)):'')+(S.length||has('your gear')?grid('Ships',fmt(S.length),[...S.filter(mine),...S.filter(x=>!mine(x))].map(ship).concat(has('your gear')?[gear()]:[])):''); }
   else if(LO.every) h=S.length?grid('All Ships',fmt(S.length),[...S].sort((a,b)=>a[0].n.localeCompare(b[0].n)).map(ship)):'';
-  else{ const L=[...own.map(ship),gear(),...F.slice(0,Math.max(5,14-own.length)).map(ship)]; h=grid('Your Ships and Gear',F.length||own.some(x=>x[1])?'Hours Flown':'',L)+(own.length||F.length?'':grid('All Ships',fmt(S.length),S.map(ship))); }
+  else{ const L=[...own.map(ship),gear(),...F.slice(0,Math.max(5,14-own.length)).map(ship)]; h=grid('Your Ships and Gear',F.length||own.some(x=>x[1])?'Hours Flown':'',L)+(F.length?'':(R=>grid('All Ships',fmt(R.length),R.map(ship)))(S.filter(x=>!mine(x)))); }
   $('#loBody').innerHTML=h||'<div class="s-empty">Nothing Found</div>';
 }
 // a click outside closes the popup, one in the question or the name that belongs to it doesn't
