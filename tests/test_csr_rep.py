@@ -95,9 +95,9 @@ class Rep(unittest.TestCase):
     def test_the_line_on_top(self):
         self.assertIn("<b>Minimum Rep</b>, Counted From Your Logs", self.page({"Fox": 370}))
         h = self.page({"Fox": 370}, entry={"Fox": {"read": True}})
-        self.assertIn("<b>Your Ranks</b>, Read From mobiGlas on Dec 30, 2026", h)
-        self.assertIn("'<span>Read Ranks<span class=\"rp-w\"> From mobiGlas</span></span>'", sc_csr_pages.PAGES_JS)      # a page opened as a file has no button
-        self.assertNotIn("Your Ranks", self.page({"Fox": 370}, entry={"Fox": {}}))      # typed by hand, not read
+        self.assertIn("<b>Your Rep</b>, Read From mobiGlas on Dec 30, 2026", h)
+        self.assertIn("'<span>Read Rep<span class=\"rp-w\"> From mobiGlas</span></span>'", sc_csr_pages.PAGES_JS)      # a page opened as a file has no button
+        self.assertNotIn("Your Rep</b>, Read", self.page({"Fox": 370}, entry={"Fox": {}}))      # typed by hand, not read
 
     def test_typing_belongs_to_one_kind(self):
         h = self.page({"Fox": 370}, "REP.edit='Fox (Security)';return draw()", f="Fox")

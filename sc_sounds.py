@@ -32,7 +32,7 @@ GROUPS = (
     ("quantum", "Quantum", True, (
         ("ready", "Jump Ready", "Until you jump", ("ready",), True),
         ("arrive", "Arrived", "At the target", ("arrive",), True))),
-    ("ranks", "Reading Ranks", True, (
+    ("ranks", "Reading Rep", True, (
         ("rk_read", "Faction Read", "The next one can be opened", ("rk_read",), True),
         ("rk_scroll", "Scroll Down", "A second section follows", ("rk_scroll",), True),
         ("rk_all", "All Read", "Every faction is in", ("rk_all",), True))),

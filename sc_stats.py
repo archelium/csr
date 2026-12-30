@@ -857,6 +857,18 @@ def ranks_live():
     return dict(_RANKS.progress(), state=_RANKS.state) if _RANKS and _RANKS.on else None
 
 
+def ranks_press(body=None):
+    """The key Read Now, on Kestrel and in the guide. It looks at the screen, nothing goes to the game."""
+    return {"ok": bool(_RANKS and _RANKS.press())}
+
+
+def _rank_note(c):
+    """One line in csr.log for a reading: how it went, without ranks or names."""
+    g = lambda k: c.get(k, 0)
+    cstep(f"rep reading: {g('looks')} looks, {g('secs') / max(1, g('looks')):.2f} s each, {g('page')} on a page, bars not read {g('bars')}, cards not read {g('names')}, "
+          f"page without cards {g('half')}, game not in front {g('away')}. Factions: {g('read')} read, {g('seen')} opened and not read, {g('left')} not opened")
+
+
 def _rank_tone(kind):
     """On the tablet when that is chosen and one is there that can play, else on the PC."""
     s, cue, now = _sounds(), "rk_" + kind, time.monotonic()
@@ -897,7 +909,7 @@ def sounds_do(body):
 
 
 def ranks_do(body):
-    """The page's rank reader. {"do": "start", "keep", "want": [factions CSR knows rep of]}, {"do": "stop"}, {"do": "tone", "on"},
+    """The page's rank reader. {"do": "start", "keep", "want": [factions CSR knows rep of]}, {"do": "stop", "over": True when it was discarded}, {"do": "press"} for Read Now, {"do": "tone", "on"},
     {"do": "undo", "channel", "account"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...], "anyway"}. Saving goes where
     typed rep goes, all in one write. held: what can't be right and wasn't saved, "anyway" saves it too."""
     global _RANKS
@@ -905,9 +917,9 @@ def ranks_do(body):
     do = body.get("do")
     if do == "start":
         if not MIS.ok:
-            return {"ok": False, "error": "No rank lists."}
+            return {"ok": False, "error": "No reputation data."}
         import sc_delphi
-        _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone)
+        _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone, note=_rank_note)
         _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
         if not body.get("keep"):
             _RANKS_BACK.clear()
@@ -916,8 +928,10 @@ def ranks_do(body):
         return dict(ranks_state(), ok=True)
     if do == "stop":
         if _RANKS:
-            _RANKS.stop()
+            _RANKS.stop(body.get("over") is True)
         return dict(ranks_state(), ok=True)
+    if do == "press":
+        return dict(ranks_state(), **ranks_press())
     if do == "tone":
         res = sounds_do({"group": "ranks", "on": body.get("on")})
         if not res["ok"]:
@@ -964,7 +978,7 @@ def ranks_do(body):
     for fac, _ in got:
         _RANKS_BACK["was"].setdefault(fac, was.get(fac))
     if _RANKS:
-        _RANKS.stop()
+        _RANKS.stop(True)
     return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held)
 
 
@@ -1212,7 +1226,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/sounds", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/sounds", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/rep", "/api/telemetry/squad", "/api/support/error"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -1226,6 +1240,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
                                    else refinery_press(body) if parts.path.endswith("/refinery")
+                                   else ranks_press() if parts.path.endswith("/rep")
                                    else squad_press(body) if parts.path.endswith("/squad")
                                    else {"ok": sc_support.note_error(body)} if parts.path.endswith("/error") else slate_action(body)))
 
@@ -12218,6 +12233,9 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(set_read_clip(_read_action_body(self))))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
+            elif p == "/api/telemetry/rep":
+                _read_action_body(self)
+                self._send(200, json.dumps(ranks_press()))
             elif p == "/api/telemetry/refinery":
                 self._send(200, json.dumps(refinery_press(_read_action_body(self))))
             elif p == "/api/telemetry/gather":
