@@ -912,7 +912,7 @@ def ranks_do(body):
     do = body.get("do")
     if do == "start":
         if not MIS.ok:
-            return {"ok": False, "error": "No rank lists."}
+            return {"ok": False, "error": "No reputation data."}
         import sc_delphi
         _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone, note=_rank_note)
         _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}

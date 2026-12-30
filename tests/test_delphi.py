@@ -173,6 +173,16 @@ class Scroll(unittest.TestCase):
         self.look("Red Wind Linehaul (Standing)", True)             # read, though a second section follows
         self.assertEqual(self.r.progress()["now"], {"name": "Red Wind Linehaul", "ok": True})
 
+    def test_read_stays_until_the_next_page(self):
+        self.r.want = ["Covalex", "Headhunters"]
+        self.look("Covalex")
+        self.r.take([])                                             # a menu, another app, the desktop
+        self.assertEqual(self.r.progress()["now"], {"name": "Covalex", "ok": True})
+        self.look("Headhunters", n=1)
+        self.assertEqual(self.r.progress()["now"], {"name": "Headhunters", "ok": False})
+        self.r.take([])
+        self.assertIsNone(self.r.progress()["now"])                 # nothing to keep open any more
+
     def test_a_false_look_corrects_itself(self):
         self.look("Eckhart Security", None)
         self.look("Eckhart Security", True, 1)
@@ -517,7 +527,7 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
         a, b, c, post = self.js("rows=[]; state='away'; await rkOpen(); const a=text(); state='glas'; await rkPoll(); const b=text(); state='page'; await rkPoll(); const c=text(); await click({rk:'close'}); return [a,b,c,POST]")
         self.assertIn("Open mobiGlas, Then Rep F1 in the game Game Not in Front", a)
         self.assertIn("mobiGlas Open, Click Rep", b)
-        self.assertIn("Click Every Faction On the left, one after the other Reading", c)
+        self.assertIn("Click Every Faction Keep each one open until the tone, about 2 seconds Reading", c)
         self.assertEqual(post, [{"do": "start", "keep": False, "want": ["Acme", "Bolt", "Dune", "Fir"]}, {"do": "stop"}])      # Gum and Cord have no rep
 
     def test_scroll_down_and_what_is_left(self):
@@ -526,10 +536,18 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
         self.assertIn("3 of 6 Factions", t)
         self.assertRegex(t, r"Acme Cord Dune Bolt 1 of 2 Fir")
 
+    def test_a_sign_to_go_on_for_the_open_page(self):
+        a, b, c = self.js("""prog={n:1,of:4,here:null,half:[],left:['Gum'],seen:['Fir'],now:{name:'Fir',ok:false}}; await rkOpen(); await rkPoll(); const a=text(); prog.now={name:'Acme',ok:true}; await rkPoll(); const b=text();
+          RK.d.tone=false; rkDraw(); return [a,b,text()]""")
+        self.assertIn("Fir: Keep Open", a)
+        self.assertRegex(a, r"Fir Open Again Gum")
+        self.assertIn("Acme: Read Open the next one.", b)
+        self.assertIn("Keep each one open for about 2 seconds", c)
+
     def test_done_saves_everything_also_what_is_lower(self):
         t, post, on = self.js("prog={n:3,of:6,here:null,half:[{name:'Bolt',have:'Standing',miss:'Hauling'}],left:['Gum']}; await rkOpen(); await rkPoll(); await click({rk:'done'}); return [text(),POST.at(-1),[box.on,drawn]]")
         self.assertEqual(post, {"do": "save", "channel": "LIVE", "account": "Pilot", "ranks": [["Acme", 1250], ["Bolt", 650], ["Cord", 2000], ["Dune", 1250]]})
-        self.assertIn("4 Ranks Saved Saved", t)
+        self.assertIn("4 Factions Saved Saved", t)
         self.assertIn("Bolt Hauling Junior 650 1,900", t)
         self.assertIn("Cord Barter & Trade Junior 2,000 \u2013", t.replace("&amp;", "&"))
         self.assertIn("4 Not Read Bolt: scroll down for Hauling. Not opened: Gum. Not readable: Fir. Not in CSR's list: Elm Read These", t)
@@ -538,9 +556,9 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
 
     def test_held_back_and_saved_anyway(self):
         a, b, post = self.js("held=[{faction:'Bolt',rep:650,standing:'Senior'}]; await rkOpen(); await rkPoll(); await click({rk:'done'}); const a=text(); held=[]; await click({rk:'anyway',f:'Bolt'}); return [a,text(),POST.at(-1)]")
-        self.assertIn("3 Ranks Saved", a)
+        self.assertIn("3 Factions Saved", a)
         self.assertIn("Bolt Not Saved Read as Junior. A contract you accepted needs Senior. Read Again Save Anyway", a)
-        self.assertIn("4 Ranks Saved", b)
+        self.assertIn("4 Factions Saved", b)
         self.assertEqual((post["ranks"], post["anyway"]), ([["Bolt", 650]], True))
 
     def test_typing_the_rep_and_undo(self):
@@ -550,14 +568,14 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
         self.assertIn("Rep must be a whole number.", bad)
         self.assertEqual((post["ranks"], post["anyway"]), ([["Acme", 1300]], True))
         self.assertIn("Acme Standing Junior 1,300 300", end)                # what was there before the first save
-        self.assertIn("Your ranks are as they were before.", last[0])
+        self.assertIn("Your rep is as it was before.", last[0])
         self.assertEqual(last[1], {"do": "undo", "channel": "LIVE", "account": "Pilot"})
 
     def test_a_failed_save_can_be_tried_again(self):
         t, on, u = self.js("await rkOpen(); await rkPoll(); fail='Not saved.'; await click({rk:'done'}); const t=text(), o=[box.on,drawn]; fail=null; await click({rk:'save'}); return [t,o,text()]")
-        self.assertRegex(t, r"Ranks Not Saved Settings File Could Not Be Written What was read is still here\. Try Again Faction Rank Rep Before Acme Standing Junior 1,250 300 Bolt Hauling Junior 650 1,900 .* Cancel$")
+        self.assertRegex(t, r"Rep Not Saved Settings File Could Not Be Written What was read is still here\. Try Again Faction Rank Rep Before Acme Standing Junior 1,250 300 Bolt Hauling Junior 650 1,900 .* Cancel$")
         self.assertEqual(on, [True, 0])
-        self.assertIn("4 Ranks Saved", u)
+        self.assertIn("4 Factions Saved", u)
 
     def test_a_failure_says_what_to_do_and_has_one_button(self):
         got = self.js("rows=[]; await rkOpen(); const out=[]; for(const s of ['none','fail','late']){ state=s; RK.step='open'; await rkPoll(); out.push(text()); } return out")
@@ -569,7 +587,7 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
         a, b, c, d_, e = self.js("""rows=[]; await rkOpen(); await click({rk:'close'}); const a=[ASK.length,box.on]; rows=ROWS; await rkOpen(); await rkPoll(); await click({rk:'close'}); const b=[ASK.slice(),box.on]; rkCancel(); const c=[ASK.length,box.on];
           yes=true; await click({rk:'close'}); const d=[ASK.length,box.on,POST.at(-1)]; ASK.length=0; await rkOpen(); await rkPoll(); await click({rk:'done'}); await click({rk:'more'}); await click({rk:'close'}); return [a,b,c,d,[ASK.length,box.on]]""")
         self.assertEqual(a, [0, False])                             # nothing read
-        self.assertEqual(b, [[["Discard 4 Ranks?", "Discard", True]], True])
+        self.assertEqual(b, [[["Discard Rep of 4 Factions?", "Discard", True]], True])
         self.assertEqual(c, [2, True])                              # Escape
         self.assertEqual(d_, [3, False, {"do": "stop", "over": True}])
         self.assertEqual(e, [0, False])                             # all of them are saved already

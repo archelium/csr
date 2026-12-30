@@ -296,13 +296,15 @@ class Reader:
 
     def progress(self):
         """{n, of: factions with a section that was read and all that are known, n never goes down, here: the one on the screen that goes on below, half: all of those, seen: opened and not read,
-        left: not opened, now: {name, ok: this section is read} of the page on the screen}"""
+        left: not opened, now: {name, ok: this section is read} of the page on the screen, one
+        that is read stays until the next is opened}"""
         with self.lock:
             got, half = self._done()
+            ok = bool(self.cur) and "rep" in self.rows.get(self.cur[1], {})
             seen = sorted({r["title"] for r in self.rows.values()} - set(got))
             return {"n": len(got), "of": len(set(self.want) | set(got) | set(half)),
                     "here": self._half(self.here, got) if self.here in half else None, "half": [self._half(t, got) for t in half],
-                    "seen": seen, "now": {"name": self.here, "ok": "rep" in self.rows.get(self.cur, {})} if self.here and self.state == "page" else None,
+                    "seen": seen, "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half) else None,
                     "left": [t for t in self.want if t not in got and t not in half and t not in seen]}
 
     def answer(self):
@@ -336,7 +338,9 @@ class Reader:
                 if "rep" in r:
                     self.loose = self.clock()
             title = seen[0]["title"] if seen else None
-            self.here, self.cur = title, (seen[0].get("faction") or (title, seen[0]["track"])) if seen else None
+            self.here = title
+            if seen:                            # two sections can be on it, one that isn't read goes first
+                self.cur = title, min((r.get("faction") or (title, r["track"]) for r in seen), key=lambda k: "rep" in self.rows.get(k, {}))
             self.bar = (title, more, self.bar[2] + 1 if self.bar[:2] == (title, more) else 1)
             if title and self.bar[2] > 1 and more is not False:
                 (self.two.add if more else self.two.discard)(title)

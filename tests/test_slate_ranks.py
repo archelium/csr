@@ -22,7 +22,11 @@ class View(unittest.TestCase):
 
     def test_progress_and_what_is_missing(self):
         v = self.js("return ranksView({state:'page',n:15,of:18,here:{name:'Red Wind',have:'Standing',miss:'Hauling'},half:[{name:'Red Wind'},{name:'Foxwell'}],left:['Rayari','Vaughn']},0,0)")
-        self.assertEqual(v, {"n": 15, "of": 18, "st": "READING", "w": False, "here": {"name": "RED WIND", "miss": "HAULING"}, "half": ["FOXWELL"], "left": ["RAYARI", "VAUGHN"], "all": False})
+        self.assertEqual(v, {"n": 15, "of": 18, "st": "READING", "w": False, "here": {"name": "RED WIND", "miss": "HAULING"}, "half": ["FOXWELL"], "now": None, "seen": [], "left": ["RAYARI", "VAUGHN"], "all": False})
+
+    def test_a_sign_to_go_on_for_every_page(self):
+        got = self.js("const r=(now,x)=>ranksView({state:'page',n:2,of:3,half:[],left:[],seen:['Shubin'],now,...x},0,0); return [r({name:'Covalex',ok:false}).now,r({name:'Covalex',ok:true}).now,r({name:'Red Wind',ok:true},{here:{name:'Red Wind',miss:'Hauling'}}).now,r(null).seen]")
+        self.assertEqual(got, [{"name": "COVALEX", "ok": False}, {"name": "COVALEX", "ok": True}, None, ["SHUBIN"]])
 
     def test_only_while_mobiglas_is_up(self):
         got = self.js("const r=s=>({state:s,n:2,of:2,half:[],left:[]}); return [ranksView(null,0,0),ranksView(r('away'),9000,0),ranksView(r('away'),5000,0).st,ranksView(r('glas'),9e9,0).st,ranksView(r('page'),9e9,0).all]")
