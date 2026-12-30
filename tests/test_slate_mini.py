@@ -17,82 +17,104 @@ import sc_slate_squad_nav  # noqa: E402
 
 NODE = shutil.which("node")
 RUN = r"""
-/* L: [milliseconds, what changes]. big: a hand sets the size. Ten steps a second, like the page */
-function play(auto,L,end){const m=miniNew(auto),s={foot:false,site:false,danger:false,held:false},out=[];let i=0,n=0;for(let now=1000;now<=end+1000;now+=100){while(i<L.length&&L[i][0]<=now-1000){const c={...L[i++][1]};if('big' in c)miniHand(m,c.big);delete c.big;Object.assign(s,c)}const b=m.big;miniStep(m,{...s,now});if(m.big!==b)out.push([now-1000,m.big])}return{out,big:m.big}}
+/* L: [milliseconds, what changes]. big: a hand sets the size. Ten steps a second, like the page. hit, lock, stay: the page's own way to danger */
+function play(L,end){const m=miniNew(),s={foot:false,site:false,danger:false,held:false,hold:null},o={},out=[];let i=0,r=null;for(let now=1000;now<=end+1000;now+=100){while(i<L.length&&L[i][0]<=now-1000){const c={...L[i++][1]};if('big' in c)miniHand(m,c.big);delete c.big;for(const k of['hit','lock','stay','warn'])if(k in c){o[k]=c[k];delete c[k]}Object.assign(s,c)}
+ r=hitReal(r,o.hit,now);const y=mapYields({hold:s.hold!=null,stay:o.stay,hits:o.hit&&r.real,lock:o.lock,warn:o.warn,down:s.down,was:m.danger}),b=out.length?out[out.length-1][1]:true;miniStep(m,{...s,danger:s.danger||y.danger,now});if(m.big!==b)out.push([now-1000,m.big])}return{out,big:m.big}}
 """
 
 
 @unittest.skipUnless(NODE, "node not installed")
 class SizeTests(unittest.TestCase):
-    def play(self, steps, end=30000, auto=True):
-        src = M.MINI_MODEL_JS + RUN + f"process.stdout.write(JSON.stringify(play({json.dumps(auto)},{json.dumps(steps)},{end})))"
+    def play(self, steps, end=30000):
+        src = M.MINI_MODEL_JS + RUN + f"process.stdout.write(JSON.stringify(play({json.dumps(steps)},{end})))"
         r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         return json.loads(r.stdout)
 
-    def test_large_on_foot_at_a_site_small_in_flight(self):
-        r = self.play([[0, {}], [2000, {"foot": True, "site": True}], [9000, {"foot": False}]])
-        self.assertEqual([b for _, b in r["out"]], [True, False])
-        self.assertLess(r["out"][0][0], 4000)
-        self.assertLess(r["out"][1][0], 10000)
+    def test_the_map_is_the_large_picture_everywhere(self):
+        r = self.play([[0, {}], [4000, {"foot": True}], [9000, {"site": True}], [16000, {"foot": False}]])
+        self.assertEqual(r, {"out": [], "big": True})
 
-    def test_opened_at_a_site_it_is_large_at_once(self):
-        self.assertEqual(self.play([[0, {"foot": True, "site": True}]], 500)["out"], [[0, True]])
+    def test_the_ship_by_hand_holds_until_you_are_somewhere_else(self):
+        r = self.play([[2000, {"big": False}], [20000, {"foot": True}]])
+        self.assertEqual([b for _, b in r["out"]], [False, True])
+        self.assertGreaterEqual(r["out"][1][0], 20000)
 
-    def test_flying_over_a_site_changes_nothing(self):
-        self.assertEqual(self.play([[1000, {"site": True}], [9000, {"site": False}]])["out"], [])
-
-    def test_the_edge_of_a_site_does_not_flicker(self):
+    def test_the_edge_of_a_site_does_not_end_it(self):
         edge = [[3000 + 900 * i, {"site": bool(i % 2)}] for i in range(20)]
-        r = self.play([[0, {"foot": True, "site": True}]] + edge, 24000)
-        self.assertEqual(r["out"], [[0, True]])
-        r = self.play([[0, {"foot": True, "site": True}], [3000, {"site": False}]], 20000)
-        self.assertEqual(len(r["out"]), 2)
-        self.assertGreaterEqual(r["out"][1][0], 8000)
-
-    def test_a_size_by_hand_holds_until_you_are_somewhere_else(self):
-        r = self.play([[0, {"foot": True, "site": True}], [2000, {"big": False}], [20000, {"foot": False}], [23000, {"foot": True}]])
-        self.assertFalse(any(b for t, b in r["out"] if 2000 <= t < 23000))
-        self.assertTrue(r["big"])
-        self.assertTrue(self.play([[1000, {"big": True}]])["big"])       # in the seat too
+        r = self.play([[0, {"foot": True, "site": True}], [1000, {"big": False}]] + edge, 24000)
+        self.assertEqual(r["out"], [[1000, False]])
 
     def test_a_tap_before_the_first_reading_counts(self):
-        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + "const m=miniNew(true);miniHand(m,false);miniStep(m,{now:1,foot:true,site:true});process.stdout.write(String(m.big))", capture_output=True, text=True, timeout=30)
+        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + "const m=miniNew();miniHand(m,false);miniStep(m,{now:1,foot:true,site:true});process.stdout.write(String(m.big))", capture_output=True, text=True, timeout=30)
         self.assertEqual(r.stdout, "false")
 
-    def test_auto_grow_off(self):
-        self.assertEqual(self.play([[0, {"foot": True, "site": True}], [9000, {"foot": False}]], auto=False)["out"], [])
-
-    def test_danger_brings_the_ship_back_and_the_map_returns_after_ten_calm_seconds(self):
-        r = self.play([[0, {"foot": True, "site": True}], [3000, {"danger": True}], [5000, {"danger": False}]])
-        self.assertEqual(r["out"][1], [3000, False])
-        self.assertEqual(r["out"][2], [15000, True])
+    def test_danger_brings_the_ship_and_the_map_returns_after_ten_calm_seconds(self):
+        self.assertEqual(self.play([[3000, {"danger": True}], [5000, {"danger": False}]])["out"], [[3000, False], [15000, True]])
 
     def test_a_second_hit_starts_the_quiet_time_again(self):
-        r = self.play([[0, {"foot": True, "site": True}], [3000, {"danger": True}], [5000, {"danger": False}], [12000, {"danger": True}], [13000, {"danger": False}]])
-        self.assertEqual([t for t, _ in r["out"]], [0, 3000, 23000])
+        r = self.play([[3000, {"danger": True}], [5000, {"danger": False}], [12000, {"danger": True}], [13000, {"danger": False}]])
+        self.assertEqual([t for t, _ in r["out"]], [3000, 23000])
 
     def test_what_a_hand_does_in_a_fight_stays(self):
-        r = self.play([[0, {"foot": True, "site": True}], [3000, {"danger": True}], [4000, {"big": True}], [6000, {"danger": False}]])
-        self.assertTrue(r["big"])
-        self.assertEqual([t for t, _ in r["out"]], [0, 3000])
-        r = self.play([[0, {"foot": True, "site": True}], [3000, {"danger": True}], [5000, {"danger": False}], [7000, {"big": False}]])
+        r = self.play([[3000, {"danger": True}], [4000, {"big": True}], [6000, {"danger": False}]])
+        self.assertEqual(r, {"out": [[3000, False], [4000, True]], "big": True})
+        r = self.play([[3000, {"danger": True}], [5000, {"danger": False}], [7000, {"big": False}]])
         self.assertFalse(r["big"])                                        # and it doesn't come back afterwards
 
-    def test_small_before_the_fight_is_small_after_it(self):
-        self.assertEqual(self.play([[2000, {"danger": True}], [4000, {"danger": False}]])["out"], [])
-
-    def test_into_the_ship_during_the_quiet_time(self):
-        r = self.play([[0, {"foot": True, "site": True}], [3000, {"danger": True}], [5000, {"danger": False}], [7000, {"foot": False}]])
-        self.assertFalse(r["big"])
+    def test_the_ship_before_the_fight_is_the_ship_after_it(self):
+        self.assertEqual(self.play([[1000, {"big": False}], [2000, {"danger": True}], [4000, {"danger": False}]])["out"], [[1000, False]])
 
     def test_nothing_moves_under_a_finger(self):
-        r = self.play([[1000, {"held": True}], [2000, {"foot": True, "site": True}], [9000, {"held": False}]])
-        self.assertGreaterEqual(r["out"][0][0], 9000)
-        r = self.play([[0, {"foot": True, "site": True}], [2500, {"held": True}], [3000, {"danger": True}], [6000, {"held": False}]], 7000)
-        self.assertEqual(r["out"][1], [6000, False])
-        r = self.play([[0, {"foot": True, "site": True}], [3000, {"danger": True}], [5000, {"danger": False}], [14000, {"held": True}], [20000, {"held": False}]])
-        self.assertGreaterEqual(r["out"][2][0], 20000)
+        r = self.play([[2500, {"held": True}], [3000, {"danger": True}], [6000, {"held": False}]], 7000)
+        self.assertEqual(r["out"], [[6000, False]])
+        r = self.play([[3000, {"danger": True}], [5000, {"danger": False}], [14000, {"held": True}], [20000, {"held": False}]])
+        self.assertGreaterEqual(r["out"][1][0], 20000)
+
+    def test_a_3d_map_or_combat_view_has_the_large_picture_while_it_is_open(self):
+        for hold in (None, True):
+            self.assertEqual(self.play([[0, {"hold": hold}], [2000, {"peek": True}], [9000, {"peek": False}]])["out"], [[2000, False], [9000, True]])
+
+    # ---- being hit ----
+    def test_a_scrape_is_no_fight(self):
+        self.assertEqual(self.play([[3000, {"hit": True}], [3900, {"hit": False}]])["out"], [])
+        self.assertEqual(self.play([[3000, {"hit": True}], [3900, {"hit": False}], [16000, {"hit": True}], [16900, {"hit": False}]])["out"], [])
+
+    def test_under_fire_the_light_stays_on_or_comes_again(self):
+        r = self.play([[3000, {"hit": True}], [8000, {"hit": False}]])
+        self.assertEqual(r["out"], [[4500, False], [18000, True]])
+        r = self.play([[3000, {"hit": True}], [3900, {"hit": False}], [6000, {"hit": True}], [6900, {"hit": False}]])
+        self.assertEqual(r["out"], [[6000, False], [16900, True]])
+
+    def test_a_missile_lock_does_not_wait(self):
+        self.assertEqual(self.play([[3000, {"lock": True}], [6000, {"lock": False}]])["out"], [[3000, False], [16000, True]])
+
+    # ---- HOLD ----
+    def test_a_held_map_stays_and_only_hits_take_it(self):
+        hold = [[0, {"hold": True}]]
+        self.assertEqual(self.play(hold + [[2000, {"foot": True}], [9000, {"foot": False}], [12000, {"lock": True}], [15000, {"lock": False, "warn": True}]])["out"], [])
+        self.assertEqual(self.play(hold + [[3000, {"hit": True}], [8000, {"hit": False}]])["out"], [[4500, False], [18000, True]])
+
+    def test_a_lock_keeps_the_ship_up_once_hits_brought_it(self):
+        r = self.play([[0, {"hold": True}], [3000, {"hit": True, "lock": True}], [8000, {"hit": False}], [12000, {"lock": False}]])
+        self.assertEqual(r["out"], [[4500, False], [22000, True]])
+
+    def test_back_to_the_map_in_a_fight_holds_for_the_session(self):
+        fight = [[0, {"hold": True}], [3000, {"hit": True}], [6000, {"big": True, "stay": "s1"}], [9000, {"hit": False}], [22000, {"hit": True}], [27000, {"hit": False}]]
+        self.assertEqual(self.play(fight, 40000)["out"], [[4500, False], [6000, True]])
+        again = fight + [[41000, {"stay": None}], [42000, {"hit": True}], [47000, {"hit": False}]]
+        self.assertEqual(self.play(again, 60000)["out"][2:], [[43500, False], [57000, True]])
+
+    def test_a_held_ship_stays_large(self):
+        self.assertEqual(self.play([[0, {"hold": False}], [3000, {"hit": True}], [8000, {"hit": False}]])["out"], [[0, False]])
+
+    def test_your_body_comes_through_a_hold(self):
+        self.assertEqual(self.play([[0, {"hold": True, "foot": True}], [3000, {"down": True}], [9000, {"down": False}]])["out"], [[3000, False], [9000, True]])
+
+    def test_the_session_ends_with_the_server(self):
+        js = "[['s1',null,'s1'],['s1',null,null],['s1','csr',null],['s1','nodata','s1'],['?',null,'s1'],['s1','menu','s1'],['s1','lost',null],['s1',null,'s2'],[null,'menu','s2']].map(a=>stayOver(...a))"
+        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + f"process.stdout.write(JSON.stringify({js}))", capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(r.stdout), [False, False, False, False, False, True, True, True, False])
 
     def test_the_one_that_grows_leaves_no_hole(self):
         src = M.MINI_MODEL_JS + """const S=[0,0,800,535],M=[820,99,316,480],o=[];for(let p=0;p<=1.001;p+=.05)for(const up of [true,false]){const[s,m]=miniRects(S,M,Math.min(1,p),up);o.push([up,s,m])}
@@ -333,12 +355,23 @@ class PageTests(unittest.TestCase):
         step = M.MINI_JS[M.MINI_JS.index("function mbStep("):]
         step = step[:step.index("if(k==='card')")] + "}"
         self.assertIn("go('ship')", step)
-        src = ("const did=[],MB={kind:null,on:false,m:{big:false}},Q=()=>null,ovrE={},lay=()=>0,mbShow=()=>0,mbMeasure=()=>1,mbPlace=()=>0;let page='nav',kind=null;"
+        src = ("const did=[],MB={kind:null,on:false,m:{big:false}},mbWhy=()=>false,Q=()=>null,ovrE={},lay=()=>0,mbShow=()=>0,mbMeasure=()=>1,mbPlace=()=>0;let page='nav',kind=null;"
                "const mbKind=()=>kind,mbDock=k=>{MB.kind=k;MB.on=!!k&&k!=='card'},go=p=>{page=p;did.push(p)},mbHand=b=>did.push(b),document={querySelector:q=>q==='#page-'+page+'.on'?{}:null};" + step +
                "mbStep();kind='col';mbStep();mbStep();kind=null;mbStep();page='sys';kind='col';mbStep();kind=null;page='nav';mbStep();kind='card';mbStep();process.stdout.write(JSON.stringify(did))")
         r = subprocess.run([NODE, "-"], input=src, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         self.assertEqual(json.loads(r.stdout), ["ship", True])
+
+    def test_a_tap_on_its_way_never_presses_what_came_under_it(self):
+        self.assertIn("performance.now()-w.t<MINI.TURN&&on(e)", M.MINI_JS)
+        self.assertIn("if(n==='pointerup'&&big)mbTap(true)", M.MINI_JS)
+
+    def test_a_scrape_never_reaches_the_page_as_danger(self):
+        self.assertNotRegex(M.MINI_JS, r"mbDanger=\(\)=>[^;]*a\.hit")
+
+    def test_the_small_ship_shows_its_guns(self):
+        self.assertIn(".kb #num>#ng{grid-row:3", M.MINI_CSS)
+        self.assertNotIn(".kb #ng,", M.MINI_CSS)
 
     def test_a_phone_has_the_fresh_death_on_its_map_card(self):
         """its lists stand two screens further down"""

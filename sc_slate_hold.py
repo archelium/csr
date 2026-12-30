@@ -1,12 +1,13 @@
 """AUTO and HOLD: who decides what Kestrel shows. One switch for all of it, in the top bar, on a phone and a bar standing up beside the maps' keys.
 
 AUTO: Kestrel picks the map (SITE, SURFACE, SPACE), how the planet is shown, the size of the map and the shields in a fight.
-HOLD: all of that stays as it is. Picking another map or swapping the map with the ship by hand switches to HOLD.
-What comes through a HOLD: every alert and warning, and your body on MAIN while you are down or dead. The map still follows you, and
+HOLD: all of that stays as it is, on every server, until you change it. Picking another map or swapping the map with the ship by hand switches to HOLD.
+What comes through a HOLD: every alert and warning, your body on MAIN while you are down or dead, and the ship while its shields are hit.
+Go back to the map then and it stays until you leave the server (stay). The map still follows you, and
 inside a site the floor does too, that has its own keys.
 
-A held map that can't be shown here gives way to the next wider one and comes back. holdMap, holdSite and holdBig are the only places
-that decide it, they are pure (tests/test_slate_hold.py). Kept on the tablet, also over a restart (localStorage k7.hold)."""
+A held map that can't be shown here gives way to the next wider one and comes back. holdMap and holdSite are the only places that decide it,
+miniStep and mapYields decide the size (sc_slate_mini.py). All are pure. Kept on the tablet, also over a restart (localStorage k7.hold)."""
 
 HOLD_CSS = r"""
 #app .threat>.hds{display:inline-flex;gap:3px;flex:none;margin:0 2px 0 10px;padding:3px;border-radius:8px;background:#07090b;box-shadow:inset 0 1px 3px #000c,inset 0 0 0 1px #000,0 1px 0 #ffffff0f}#app .threat .hds button{position:relative;border:0;width:62px;height:31px;border-radius:5px;font:700 13px var(--ff,inherit);letter-spacing:.05em;color:#dfe7ee!important;background:linear-gradient(180deg,#2a3037 0,#21272d 45%,#1b2025 100%);box-shadow:inset 0 1px 0 #ffffff20,inset 0 -1px 0 #0006,0 0 0 1px #000}
@@ -36,12 +37,10 @@ function holdMap(H, o) {
 }
 /* does the site's map (or the grid round you) lie over it. can: there is one. auto: what AUTO would do */
 const holdSite = (H, can, auto) => can && (H.on ? H.map === 'site' : auto);
-/* the size of the map on MAIN, null in AUTO. Down or dead your body is the large picture whatever is held */
-const holdBig = (H, ok) => H.on ? !!H.big && !!ok : null;
 /* a key over the map: 'on' and 'see' (it is shown), 'am' (held), 'no' (not here). k: its map, now: the one shown, can: it can be opened */
 const holdKey = (H, k, now, can) => H.on && H.map === k ? 'am' : k === now ? H.on ? 'see' : 'on' : can ? '' : 'no';
-function holdLoad(t) { let q = null; try { q = JSON.parse(t); } catch (e) {} return q && q.on && ['site', 'surf', 'sys'].includes(q.map) ? {on: true, map: q.map, sys: ['stanton', 'pyro', 'nyx'].includes(q.sys) ? q.sys : null, far: !!q.far, big: !!q.big, glob: !!q.glob} : {on: false, map: 'sys', sys: null, far: false, big: false, glob: false}; }
-if (typeof module !== 'undefined') Object.assign(module.exports, {holdMap, holdSite, holdBig, holdKey, holdLoad});
+function holdLoad(t) { let q = null; try { q = JSON.parse(t); } catch (e) {} return q && q.on && ['site', 'surf', 'sys'].includes(q.map) ? {on: true, map: q.map, sys: ['stanton', 'pyro', 'nyx'].includes(q.sys) ? q.sys : null, far: !!q.far, big: !!q.big, glob: !!q.glob, stay: typeof q.stay === 'string' ? q.stay : null} : {on: false, map: 'sys', sys: null, far: false, big: false, glob: false, stay: null}; }
+if (typeof module !== 'undefined') Object.assign(module.exports, {holdMap, holdSite, holdKey, holdLoad});
 """
 
 # before everything else on the page: the first picture asks for it already
@@ -54,12 +53,12 @@ HOLD_JS = r"""
 window.K7HOLD={
  H:HOLD,now:()=>window.PLON?'site':mapMode==='surf'?'surf':'sys',
  can:k=>k==='sys'||(k==='surf'?surfOK(mapView):!$('#plTab').hidden),
- save(){HOLD.glob=SFV==='globe';try{localStorage.setItem('k7.hold',JSON.stringify({on:HOLD.on,map:HOLD.map,sys:HOLD.sys,far:HOLD.far,big:HOLD.big,glob:HOLD.glob}))}catch(e){}this.say()},
- /* what is on screen stays */
- on(){if(HOLD.on)return;const h=typeof HERE!=='undefined'&&HERE;Object.assign(HOLD,{on:true,map:this.now(),sys:h&&mapView!==h.sys?mapView:null,far:!HOLD.near,big:!!(window.K7MAP&&K7MAP.big())});this.save()},
- off(){if(!HOLD.on)return;HOLD.on=false;MAPF.manual=false;MAPF.key='';LP.view=null;LP.no=false;SFU=null;this.save();planShow();if(window.K7MAP)K7MAP.auto()},
+ save(){HOLD.glob=SFV==='globe';try{localStorage.setItem('k7.hold',JSON.stringify({on:HOLD.on,map:HOLD.map,sys:HOLD.sys,far:HOLD.far,big:HOLD.big,glob:HOLD.glob,stay:HOLD.stay}))}catch(e){}this.say()},
+ /* what is on screen stays. In a fight the size from before it, the ship is up until it is over */
+ on(){if(HOLD.on)return;const h=typeof HERE!=='undefined'&&HERE;Object.assign(HOLD,{on:true,map:this.now(),sys:h&&mapView!==h.sys?mapView:null,far:!HOLD.near,big:!window.K7MAP||K7MAP.base()});this.save()},
+ off(){if(!HOLD.on)return;HOLD.on=false;HOLD.stay=null;MAPF.manual=false;MAPF.key='';LP.view=null;LP.no=false;SFU=null;this.save();planShow();if(window.K7MAP)K7MAP.auto()},
  /* one of the three keys, or a system */
- pick(k,sys){if(k==='surf'&&!this.can(k))return;this.on();Object.assign(HOLD,{map:k,sys:k==='sys'?sys||null:null,far:k==='surf'?!HOLD.near:HOLD.far});if(k==='site')planTab();else{LP.view=false;planShow();mapMode=k;if(k==='sys')mapView=sys||HERE.sys;localAnchor=null;drawMap()}this.save()},
+ pick(k,sys){if(k==='surf'&&!this.can(k))return;this.on();Object.assign(HOLD,{map:k,sys:k==='sys'?sys||null:null,far:k==='surf'?!HOLD.near:HOLD.far});if(k==='site')planTab();else{LP.view=false;planShow();mapMode=k;if(k==='sys')mapView=sys||HERE.sys;localAnchor=null;drawMap()}this.save();if(window.K7MAP)K7MAP.want()},
  big(b){this.on();HOLD.big=!!b;this.save()},
  /* the switch in the top bar and on a phone's NAV page */
  say(){$$('.hds button').forEach(b=>{const h=b.dataset.hd==='1';b.className=h===HOLD.on?h?'am':'on':'';b.setAttribute('aria-pressed',h===HOLD.on)});const k=$('.hdk');if(k){k.textContent=HOLD.on?'HOLD':'AUTO';k.classList.toggle('on',!HOLD.on);k.classList.toggle('am',HOLD.on)}

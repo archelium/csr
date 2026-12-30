@@ -3,36 +3,55 @@
 There is one map. NAV's own panel and its lists move into MAIN (slots "nmap" and "nside" of #m3) and back to #page-nav where MAIN has
 no room for them. One set of plan pictures, one camera, one squad layer.
 
-miniStep decides the size: large on foot at a site, small in flight, by hand at any time. Danger brings the ship or the body back,
-the map returns after ten calm seconds. Nothing changes while a finger is on the screen."""
+miniStep decides the size: the map is large, the ship or the body takes its place in danger and by hand at any time. The map returns
+after ten calm seconds. Nothing changes while a finger is on the screen."""
 
 # pure, tests/test_slate_mini.py runs it in Node
 MINI_MODEL_JS = r"""
-/* CALM: quiet time before the map returns. IN, OUT, SEAT: how long a new situation has to hold, the edge of a site flickers */
-const MINI = {CALM: 10000, IN: 1200, OUT: 5000, SEAT: 600, LIFT: 500};
-function miniNew(auto) { return {big: false, auto: auto !== false, place: null, hand: false, next: null, since: 0, danger: false, back: null, calm: 0}; }
-/* s: {now, foot, site, danger, held}. held: a finger is down or was a moment ago. Returns true when the size changed */
+/* CALM: quiet time before the map returns. IN, OUT, SEAT: how long a new situation has to hold, the edge of a site flickers.
+   LIT, AGAIN: being hit is a light that stays on or comes again. TURN: a finger was on its way to the old picture */
+const MINI = {CALM: 10000, IN: 1200, OUT: 5000, SEAT: 600, LIFT: 500, LIT: 1500, AGAIN: 10000, TURN: 600};
+/* hand: the size you chose here, null: the map */
+function miniNew() { return {big: true, place: null, hand: null, next: null, since: 0, danger: false, own: false, calm: 0}; }
+const miniBase = m => m.hand !== false;
+/* s: {now, foot, site, danger, held, hold, down, peek}. held: a finger is down or was a moment ago. hold: the size HOLD keeps, null in AUTO.
+   down: down or dead, your body shows. peek: a 3D map or COMBAT VIEW is open, both need the large picture.
+   Returns true when the size changed */
 function miniStep(m, s) {
   const was = m.big, place = s.foot ? (s.site ? 'site' : 'open') : 'seat';
-  /* the first reading counts at once */
-  if (m.place === null) { m.place = place; if (m.auto && !m.hand) { if (s.danger) m.back = place === 'site'; else m.big = place === 'site'; } }
+  if (m.place === null) m.place = place;
   if (place === m.place) m.next = null;
   else if (place !== m.next) { m.next = place; m.since = s.now; }
-  if (s.held) { if (m.calm && !s.danger) m.calm = Math.max(m.calm, s.now - MINI.CALM + 1); return m.big !== was; }
-  if (s.danger) { if (!m.danger) { m.danger = true; if (m.back === null) m.back = m.big; m.big = false; } m.calm = 0; }
+  if (s.held) { if (m.calm && !s.danger) m.calm = Math.max(m.calm, s.now - MINI.CALM + 1); return false; }
+  if (s.danger) { m.danger = true; m.calm = 0; }
   else if (m.danger) { m.danger = false; m.calm = s.now; }
   if (m.next !== null) {
     const need = m.next === 'site' ? MINI.IN : m.next === 'seat' || m.place === 'seat' ? MINI.SEAT : MINI.OUT;
-    if (s.now - m.since >= need) {
-      m.place = m.next; m.next = null;
-      if (m.auto) { const b = m.place === 'site'; if (m.back !== null) m.back = b; else if (m.danger) m.back = b; else m.big = b; }
-    }
+    if (s.now - m.since >= need) { m.place = m.next; m.next = null; m.hand = null; }
   }
-  if (!m.danger && m.calm && s.now - m.calm >= MINI.CALM) { m.calm = 0; if (m.back !== null) m.big = m.back; m.back = null; }
+  if (!m.danger && (!m.calm || s.now - m.calm >= MINI.CALM)) { m.calm = 0; m.own = false; }
+  const base = s.hold == null ? miniBase(m) : !!s.hold;
+  m.big = base && !s.peek && !(s.hold != null && s.down) && !((m.danger || m.calm) && !m.own);
   return m.big !== was;
 }
-/* a size chosen by hand holds until you are somewhere else. In a fight it ends the way back too */
-function miniHand(m, big) { m.big = !!big; m.hand = true; m.back = null; m.calm = 0; }
+/* a size chosen by hand holds until you are somewhere else. In a fight it stays through the fight too */
+function miniHand(m, big) { m.big = m.hand = !!big; m.own = m.danger || m.calm > 0; }
+/* the game's HIT light, once for a scrape (0.9 s in the recordings), 2 s and more or again and again under fire. r: null or what it gave before */
+function hitReal(r, lit, now) {
+  r = r || {lit: false, at: 0, last: -1e12, n: 0, real: false};
+  const gone = now - r.last > MINI.AGAIN, n = Object.assign({}, r, gone ? {n: 0, real: false} : {});
+  if (lit) { if (!r.lit) { n.n++; n.at = now; } n.last = now; if (n.n > 1 || now - n.at >= MINI.LIT) n.real = true; }
+  n.lit = !!lit;
+  return n;
+}
+/* what takes the large picture from the map. o: {hold, stay: you went back to the map in a fight on this server, hits, lock, warn, down, was: it is taken already}.
+   HOLD only gives way to hits. {fight, danger} */
+function mapYields(o) {
+  const fight = !o.stay && !!(o.hits || o.lock && (!o.hold || o.was));
+  return {fight, danger: fight || !o.hold && !!(o.warn || o.down)};
+}
+/* going back to the map in a fight counts until you leave the server. st: the page for no server, sh: the server now */
+const stayOver = (stay, st, sh) => !!stay && (['closed', 'menu', 'join', 'lost'].includes(st) || !!sh && stay !== '?' && sh !== stay);
 /* the two panels between small (0) and large (1). up: true growing, false shrinking. The one that grows is there first */
 function miniRects(S, M, p, up) {
   const e = t => t * t * (3 - 2 * t), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -119,7 +138,7 @@ function sideFit(L, N, room) {
 }
 /* time to the next sunrise or sunset */
 function sunText(sec) { const m = Math.max(0, Math.round(sec / 60)); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
-if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniStep, miniHand, miniRects, stopMarks, wholeBody, fightOn, fightSvg, sidePlan, sideFit, sunText};
+if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniBase, miniStep, miniHand, hitReal, mapYields, stayOver, miniRects, stopMarks, wholeBody, fightOn, fightSvg, sidePlan, sideFit, sunText};
 """
 
 # in MAIN's shadow root. kd: MAIN has the map, kb: it is large
@@ -151,7 +170,7 @@ MINI_CSS = r"""
 /* the order line lies on the map or the ship, never under the lists */
 #ovr #cds{width:min(560px,calc(100% - var(--rc) - 38px))}
 /* the small ship or body */
-.kb #sc #num{display:grid;grid-template-columns:auto auto auto;column-gap:16px;width:auto;left:12px;right:8px;top:8px;justify-content:start}.kb #ng,.kb #flt,.kb #cap,.kb #ban{display:none!important}.kb #nf{grid-row:1/3;grid-column:3;align-self:end;display:none;grid-template-columns:repeat(2,31px);gap:2px;height:auto}.kb.sbx #nf{display:grid}.kb #nf span{padding:1px 0;display:flex;justify-content:space-between;align-items:center;padding:0 3px;height:17px}.kb #nf span b{font-size:11.5px}.kb.sbx #num{column-gap:9px}.kb #num>*{margin:0!important}.kb #num>i{grid-row:1;letter-spacing:.06em}.kb #num>b{grid-row:2;font-size:30px!important;line-height:34px!important}
+.kb #sc #num{display:grid;grid-template-columns:auto auto auto;column-gap:16px;width:auto;left:12px;right:8px;top:8px;justify-content:start}.kb.foot #ng,.kb #flt,.kb #cap,.kb #ban{display:none!important}.kb #nf{grid-row:1/3;grid-column:3;align-self:end;display:none;grid-template-columns:repeat(2,31px);gap:2px;height:auto}.kb.sbx #nf{display:grid}.kb #nf span{padding:1px 0;display:flex;justify-content:space-between;align-items:center;padding:0 3px;height:17px}.kb #nf span b{font-size:11.5px}.kb.sbx #num{column-gap:9px}.kb #num>*{margin:0!important}.kb #num>i{grid-row:1;letter-spacing:.06em}.kb #num>#ng{grid-row:3;grid-column:1/-1;justify-self:start;height:18px}.kb #num>b{grid-row:2;font-size:30px!important;line-height:34px!important}
 .kb #view::before,.kb #view::after{display:none}.kb slot[name=pips]{display:none}
 .kd #fl>:not(#phS){position:relative;z-index:7;background:#14181c}#fl>#phS{padding:0;background:none;min-height:0}
 /* upright: the 3D view is wide and low, the map stands beside the numbers */
@@ -160,7 +179,7 @@ MINI_CSS = r"""
 /* standing up: the lists go under the large map, the order line over the whole width */
 .k2.kb :is(#mm,#ovr){--rc:172px}.k2.kb #mm .bd{margin-right:5px;margin-bottom:calc(var(--lbh) + 12px)}.k2.kb #nls{left:9px;right:9px;width:auto;top:auto!important;height:var(--lbh)}.k2.kb.nmo #nls{height:calc(var(--lbh) - 31px)}.k2 #ovr #cds{width:calc(100% - 24px)}.kb.flk #ovr #cds{left:80px;width:min(500px,calc(100% - var(--rc) - 106px))}.k2.kb.flk #ovr #cds{width:calc(100% - 92px)}.k2.kb #ovr #cds{bottom:calc(var(--lbh) + 18px)}.k2.ord:not(.kb) #ovr #zoom{bottom:76px}.k2.ord2:not(.kb) #ovr #zoom{bottom:138px}
 /* phone: a card under the ship, a tap opens NAV */
-.kc #mm{order:1;height:252px;border-radius:7px}.kc.br #mm{display:none}.kc #mm.dd{height:296px}#mm:not(.dd) #mdd{display:none}#mdd{display:flex;align-items:center;gap:10px;flex:none;height:40px;margin:0 5px 4px;padding:0 12px;border-radius:5px;font-size:15px;font-weight:600;color:var(--tx);background:var(--cap);box-shadow:var(--caps)}#mdd .ic{width:20px;height:20px;flex:none}#mdd span{flex:1;text-align:left}#mdd.on{background:linear-gradient(180deg,#b5c0cb,#dfe7ee 30%,#eef3f7);color:#0b0d10}#mdd.on .ic{color:#b3202c}#mdd s{width:0;height:0;border:4.5px solid transparent;border-bottom:10px solid var(--lb);border-top:0;flex:none;display:inline-block;margin-right:9px;vertical-align:1px}#mdd.on s{border-bottom-color:#0b0d10}.kc #mm .bd{margin:0 5px 5px}
+.kc #mm{order:1;height:252px;border-radius:7px}.kc.br #mm{display:none}/* the map first, the ship in danger */.kc.mpf:not(.br) #mm{order:-1;height:340px}.kc #mm.dd{height:296px}#mm:not(.dd) #mdd{display:none}#mdd{display:flex;align-items:center;gap:10px;flex:none;height:40px;margin:0 5px 4px;padding:0 12px;border-radius:5px;font-size:15px;font-weight:600;color:var(--tx);background:var(--cap);box-shadow:var(--caps)}#mdd .ic{width:20px;height:20px;flex:none}#mdd span{flex:1;text-align:left}#mdd.on{background:linear-gradient(180deg,#b5c0cb,#dfe7ee 30%,#eef3f7);color:#0b0d10}#mdd.on .ic{color:#b3202c}#mdd s{width:0;height:0;border:4.5px solid transparent;border-bottom:10px solid var(--lb);border-top:0;flex:none;display:inline-block;margin-right:9px;vertical-align:1px}#mdd.on s{border-bottom-color:#0b0d10}.kc #mm .bd{margin:0 5px 5px}
 /* the warning says it, the row over it said the same */
 :is(.port,.edge) #env:has(>em.a,>em.r)>:is(i,span):nth-of-type(2){display:none}
 @media (prefers-reduced-motion:reduce){#mm *{transition:none!important}}
@@ -183,7 +202,7 @@ MINI_PAGE_CSS = r"""
 
 MINI_JS = r"""
 /* ---------- the map on MAIN ---------- */
-const MB={on:false,kind:null,m:miniNew(true),p:0,an:0,down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
+const MB={on:false,kind:null,m:miniNew(),p:1,an:0,hr:null,hot:false,sw:null,down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
 const mbDiv=(id,h)=>{const e=document.createElement('div');e.id=id;if(h)e.innerHTML=h;return e},mbBox=(e,r)=>{st(e,'left',r[0]+'px');st(e,'top',r[1]+'px');st(e,'width',Math.max(0,r[2])+'px');st(e,'height',Math.max(0,r[3])+'px')};
 const mbCalm=matchMedia('(prefers-reduced-motion:reduce)');
 const mmE=document.createElement('section'),ovrE=mbDiv('ovr','<div id="nls"><div id="mc"></div><div id="ml"></div><slot name="nside"></slot></div><button id="nmo" type="button" data-a="nmore" aria-label="More"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>'),phS=mbDiv('phS'),scP=mbDiv('scP'),DOCK=['nmap','nside'].map(n=>{const e=document.createElement('div');e.slot=n;e.className='navdock';return e});
@@ -192,7 +211,8 @@ Q('#mn').append(scP,mmE,ovrE);
 const NAVM=document.querySelector('#page-nav .navmapp'),NAVL=document.querySelector('#page-nav .navside'),NAVG=NAVM&&NAVM.parentNode;
 /* the map is on screen: on its own page or in MAIN */
 window.K7MAP={on:()=>!!document.querySelector(MB.kind?'#page-ship.on':'#page-nav.on'),cls:(c,on)=>{for(const e of[document.getElementById('page-nav'),...DOCK])e.classList.toggle(c,!!on)},small:()=>!!MB.kind&&!mbBig(),docked:()=>MB.on,big:()=>mbBig(),
- /* AUTO again: the size that fits where you are, at once */auto:()=>{const b=MB.m.big;MB.m=miniNew(true);MB.m.big=b;L4=VT=0;if(MB.on)mbStep()}};
+ /* the size without a fight, a 3D map or COMBAT VIEW: what HOLD keeps. A phone's map is its first card */base:()=>phone||miniBase(MB.m),/* a map's key in a fight: you want the map */want:()=>{if(MB.on&&MB.fight0&&!mbBig())mbTap(true)},
+ /* AUTO again: the size that fits where you are, at once */auto:()=>{const b=MB.m.big;MB.m=miniNew();MB.m.big=b;L4=VT=0;if(MB.on)mbStep(true)}};
 const mbBig=()=>MB.on&&MB.m.big;
 /* how MAIN shows it. col: the map in the flight column, its picture (horizon, suit) at the edge of the 3D view, the two trade places.
    two: a bar standing up has room for both, one over the other. card: a phone has a small card, a tap opens NAV */
@@ -215,7 +235,7 @@ function mbThaw(){if(!MB.fz)return;MB.fz=null;Object.assign(Q('#view').style,{in
 function mbPlace(up){const[s,m]=miniRects(MB.S,MB.M,MB.p,up),sc=Q('#sc'),big=MB.m.big;mbBox(sc,s);mbBox(mmE,m);if(MB.fz){const k=Math.max(s[2]/MB.fz[0],s[3]/MB.fz[1]);Q('#view').style.transform=`translate(${(s[2]-MB.fz[0]*k)/2}px,${(s[3]-MB.fz[1]*k)/2}px) scale(${k})`}
  st(sc,'zIndex',up==null?(big?5:2):up?5:2);st(mmE,'zIndex',up==null?(big?2:4):up?2:5);if(window.PLON)K7PLAN.view();else if(mapMode==='surf'&&typeof surfPic==='function')/* the planet's picture lies where the map is, it goes along */surfPic()}
 /* SC_PADS asks: the small picture has its numbers over it and nothing beside it */
-const mbPads=()=>mbBig()?[8,8,foot?54:60,12]:MB.on&&S.port?[44,246,foot?12:14,foot?10:6]:null;
+const mbPads=()=>mbBig()?[8,8,foot?54:78,12]:MB.on&&S.port?[44,246,foot?12:14,foot?10:6]:null;
 function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggle('small',!big);if(SC)SC.small=big;if(big){S.br=null;if(SC)SC.home&&SC.home()}
  /* the pulse round you would paint the whole small map again with every picture */for(const e of NAVM?NAVM.querySelectorAll('.mapwrap svg'):[])if(MB.kind&&!big||mbCalm.matches){e.pauseAnimations();e.setCurrentTime(.6)}else e.unpauseAnimations();
  /* metres over the height of the large map, over the width of the small one */
@@ -223,9 +243,10 @@ function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggl
 function mbGo(){if(!MB.on)return;const to=MB.m.big?1:0,from=MB.p,n=++MB.an;if(to===from){mbShow();mbMeasure();mbPlace();return}
  const old=miniRects(MB.S,MB.M,from)[0];mbMeasure();if(mbCalm.matches){MB.p=to;mbShow();mbMeasure();mbPlace();return}
  mbFreeze(old);mbShow();mbMeasure();const t0=performance.now(),up=to>from,f=t=>{if(n!==MB.an)return;const q=Math.max(0,Math.min(1,(t-t0)/300));MB.p=from+(to-from)*q*q*(3-2*q);if(q<1){mbPlace(Math.abs(to-from)>.9?up:null);requestAnimationFrame(f)}else{MB.p=to;mbThaw();mbPlace()}};requestAnimationFrame(f)}
-function mbHand(big){miniHand(MB.m,big);if(HOLD.on){HOLD.big=!!big;K7HOLD.save()}mbGo()}
+function mbHand(big){if(big&&CV.manual)CV.on=CV.manual=false;miniHand(MB.m,big);if(HOLD.on){HOLD.big=!!big;K7HOLD.save()}mbGo()}
 /* you swapped the map with the ship: that holds */
-function mbTap(big){K7HOLD.big(big);mbHand(big)}
+function mbTap(big){/* back to the map in a fight: it stays for this server */if(big&&MB.fight0)HOLD.stay=mbShard()||'?';K7HOLD.big(big);mbHand(big)}
+const mbShard=()=>((MODEL.log||{}).server||{}).shard||null;
 /* ---- the Mission Plan's stops on every map. A dashed way leads to the next one ---- */
 window.K7STOPS=(()=>{const L=()=>{const r=routeOf();return r?r.stops:[]},
  small=()=>K7MAP.small()?1.35:1,badge=(x,y,m,z=small())=>{const w=Math.max(20,8+m.t.length*8);return`<g class="stp" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${z})"><rect x="${-w/2}" y="-10" width="${w}" height="20" rx="10" fill="${m.i?'#2a323b':'#ffb347'}" stroke="${m.i?'#cfd9e2':'#0b0d10'}" stroke-width="1.6"/><text y="4.600" text-anchor="middle" style="font-size:13px;font-weight:700;stroke:none;fill:${m.i?'#f6f8fa':'#0b0d10'}">${m.t}</text></g>`},
@@ -243,9 +264,14 @@ window.K7STOPS=(()=>{const L=()=>{const r=routeOf();return r?r.stops:[]},
 /* ---- when ---- */
 for(const[n,d]of[['pointerdown',1],['pointerup',0],['pointercancel',0]])addEventListener(n,e=>{d?MB.down.add(e.pointerId):MB.down.delete(e.pointerId);MB.up=performance.now()},true);
 addEventListener('blur',()=>MB.down.clear());
-const mbHeld=()=>MB.down.size>0||performance.now()-MB.up<MINI.LIFT,mbDanger=()=>{const a=MODEL.ann||{};return S.life!=='ok'||!foot&&(a.hit==='maj'||a.misl==='maj')||waOn()};
-function mbStep(){{const o=Q('#cds');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const k=mbKind();if(k!==MB.kind){/* NAV was open while the game was closed: its map is in MAIN now, large */const nav=!!k&&k!=='card'&&!!document.querySelector('#page-nav.on');mbDock(k);MB.sig='';if(nav)go('ship');if(MB.on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay();if(nav)mbHand(true)}if(k==='card'){mbHead();return}if(!MB.on||!MODEL.live||!seat)return;
- const hb=holdBig(HOLD,S.life==='ok');if(hb!=null){if(MB.m.big!==hb&&!mbHeld()){MB.m.big=hb;mbGo()}}else if(miniStep(MB.m,{now:performance.now(),foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger:mbDanger(),held:mbHeld()}))mbGo();
+const mbHeld=()=>MB.down.size>0||performance.now()-MB.up<MINI.LIFT,mbDanger=()=>S.life!=='ok'||MB.hot||waOn();
+/* hits, a missile lock, a Master Warning, down or dead: does the ship or the body take the large picture */
+function mbWhy(now){const a=MODEL.ann||{},lit=!foot&&!!MODEL.live&&a.hit==='maj',lock=!foot&&a.misl==='maj';MB.hr=hitReal(MB.hr,lit,now);const hits=lit&&MB.hr.real;MB.hot=hits||lock;
+ if(stayOver(HOLD.stay,OFF.o&&OFF.o.st,mbShard())){HOLD.stay=null;K7HOLD.save()}
+ const y=mapYields({hold:HOLD.on,stay:HOLD.stay,hits,lock,warn:waOn(),down:S.life!=='ok',was:MB.m.danger});if(y.fight)MB.fight0=true;else if(!MB.m.danger&&!MB.m.calm)MB.fight0=false;return y.danger}
+const mbSize=(danger,force)=>{const now=performance.now(),b=miniStep(MB.m,{now,foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger,held:!force&&mbHeld(),hold:HOLD.on?phone||HOLD.big:null,down:S.life!=='ok',peek:!!S.br||!foot&&CV.on&&CV.manual});if(b&&!force)MB.sw={t:now,big:MB.m.big};return b};
+function mbStep(force){const danger=mbWhy(performance.now());{const o=Q('#cds');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const k=mbKind();if(k!==MB.kind){/* NAV was open while the game was closed: its map is in MAIN now, large */const nav=!!k&&k!=='card'&&!!document.querySelector('#page-nav.on');mbDock(k);MB.sig='';if(nav)go('ship');if(MB.on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay();if(nav)mbHand(true)}if(k==='card'){if(MODEL.live&&seat)mbSize(danger,force);RTC.toggle('mpf',MB.m.big);mbHead();return}if(!MB.on||!MODEL.live||!seat)return;
+ if(mbSize(danger,force))mbGo();
  const sg=[Q('#mn').clientWidth,Q('#mn').clientHeight,LAYK,scP.offsetHeight,RTC.contains('cv'),RTC.contains('sqf'),foot,S.life,RT.querySelectorAll('#ovr>#sq>:is(button,.dn)').length,phS.offsetHeight].join();if(sg!==MB.sig&&!MB.fz){MB.sig=sg;if(mbMeasure())mbPlace();if(SC)SC.fit()}
  /* high over a planet: all of it, unless you chose */if(mapMode==='surf'&&!HOLD.on&&!MAPF.manual&&!S.foot&&!window.PLON){const w=wholeBody(SFV==='globe',(MODEL.flight||{}).alt);if(w!==(SFV==='globe')){SFV=w?'globe':'near';SFU=null;drawMap()}}
  RTC.toggle('flk',!!window.PLON&&document.querySelectorAll('#plK>*').length>3);{const e=Q('#nls'),more=mbBig()&&e.scrollHeight-e.clientHeight-e.scrollTop>6;if(MB.more!==more){MB.more=more;RTC.toggle('nmo',more)}}
@@ -304,9 +330,14 @@ function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView
  if(!mbBig())return false;const n=()=>decodeURIComponent(v);
  if(k==='to'){const x=n(),q=spotOf(x);S.sel=S.sel&&S.sel.n===x||!q?null:{n:x,t:'poi',q,body:PL.body};return true}
  if(k==='jsel'){const r=ent(HERE.sys,n());if(r){MAPF.manual=true;mapView=HERE.sys;mapMode='sys';LP.view=false;planShow();drawMap();S.sys=HERE.sys;S.sel={n:r[0],t:r[1],r}}return true}
- if(k==='open'&&S.sel){const b=S.sel.n;mbHand(false);openBody(b);return true}
- if(k==='cv'&&!foot){mbHand(false);return false}
+ if(k==='open'&&S.sel){openBody(S.sel.n);return true}
+ /* on already by itself: now you want to see it */if(k==='cv'&&!foot&&CV.on&&!CV.manual){CV.manual=true;mbStep(true);return true}
  return false}
+/* the pictures changed places under a finger on its way: it meant the old one. Aimed at the map it brings the map back, else nothing happens */
+{let id=null,big=false,end=-1e9;const eat=e=>{e.stopImmediatePropagation();e.preventDefault()},on=e=>e.composedPath().find(x=>x===mmE||x===ovrE||x.id==='sc');
+ addEventListener('pointerdown',e=>{const w=MB.sw,p=w&&MB.on&&performance.now()-w.t<MINI.TURN&&on(e);if(!p)return;id=e.pointerId;big=!w.big&&p!==mmE;eat(e)},true);
+ for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId!==id)return;id=null;end=performance.now();eat(e);if(n==='pointerup'&&big)mbTap(true)},true);
+ addEventListener('click',e=>{if(performance.now()-end<400){end=-1e9;eat(e)}},true)}
 /* a tap on the small one makes it large, both ways */
 mmE.addEventListener('click',e=>{if(MB.kind==='card'){if(!e.target.closest('button'))go('nav');return}if(!mbBig()&&!e.target.closest('button'))mbTap(true)});
 {let d=null;const sc=Q('#sc');sc.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY]},true);sc.addEventListener('pointerup',e=>{const q=d;d=null;if(!q||!mbBig()||Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)return;e.stopPropagation();mbTap(false)},true)}
