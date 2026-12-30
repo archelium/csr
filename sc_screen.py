@@ -60,16 +60,29 @@ while($true){
  $r=Aw ($en.RecognizeAsync($sb)) ([Windows.Media.Ocr.OcrResult]);$sb.Dispose();$ras.Dispose()
  $l=@($r.Lines|%{$x0=1e9;$y0=1e9;$x1=0;$y1=0;foreach($q in $_.Words){$z=$q.BoundingRect;$x0=[Math]::Min($x0,$z.X);$y0=[Math]::Min($y0,$z.Y);$x1=[Math]::Max($x1,$z.X+$z.Width);$y1=[Math]::Max($y1,$z.Y+$z.Height)}
   @{t=$_.Text;r=@([int]($x0/$k),[int]($y0/$k),[int](($x1-$x0)/$k),[int](($y1-$y0)/$k))}})
- [Console]::Out.WriteLine((ConvertTo-Json @{l=$l} -Compress -Depth 4));[Console]::Out.Flush()
+ [Console]::Out.WriteLine((ConvertTo-Json @{l=$l;a=$(if($r.TextAngle -eq $null){0}else{[double]$r.TextAngle})} -Compress -Depth 4));[Console]::Out.Flush()
 }
 """
 
 
-def lines_of(raw):
+def level(lines, w, h, angle):
+    """The lines where they are in the picture. When Windows thinks the text is tilted it turns the picture by `angle` degrees round its
+    middle and gives every box in the turned one: 3 degrees are 40 pixels at the edge of a page (2026-12-30)."""
+    a = math.radians(angle)
+    s, c, out = math.sin(a), math.cos(a), []
+    for t, (x, y, bw, bh) in lines:
+        dx, dy = x + bw / 2 - w / 2, y + bh / 2 - h / 2
+        flat = max(1, (bh - bw * abs(s)) / c)       # a turned line of text needs a higher box
+        out.append((t, [round(w / 2 + dx * c - dy * s - bw / 2), round(h / 2 + dx * s + dy * c - flat / 2), bw, round(flat)]))
+    return out
+
+
+def lines_of(raw, size=None):
     """The reader's answer as [(text, [x, y, w, h]), ...]. PowerShell 5 leaves control characters in its JSON as
-    they are, strict parsing stopped the trial on its first real join (2026-12-25)."""
+    they are, strict parsing stopped the trial on its first real join (2026-12-25). size: put tilted text back, see level()."""
     d = json.loads(raw.decode("utf-8", "replace"), strict=False)
-    return [(re.sub(r"[\x00-\x1f\x7f]+", " ", x.get("t") or ""), x.get("r") or [0, 0, 0, 0]) for x in d.get("l") or []]
+    out = [(re.sub(r"[\x00-\x1f\x7f]+", " ", x.get("t") or ""), x.get("r") or [0, 0, 0, 0]) for x in d.get("l") or []]
+    return level(out, *size, d["a"]) if size and d.get("a") else out
 
 
 class Ocr:
@@ -92,14 +105,14 @@ class Ocr:
         finally:
             t.cancel()
 
-    def read(self, w, h, raw, grow=1):
-        """[(text, [x, y, w, h]), ...] of a BGRX picture, top row first."""
+    def read(self, w, h, raw, grow=1, straight=False):
+        """[(text, [x, y, w, h]), ...] of a BGRX picture, top row first. straight: the boxes are where the text is, also when it was taken for tilted."""
         self.p.stdin.write(struct.pack("<iii", w, h, grow) + raw)
         self.p.stdin.flush()
         line = self._line(10)
         if not line:
             raise OSError("text reader ended")
-        return lines_of(line)
+        return lines_of(line, (w, h) if straight else None)
 
     def close(self):
         try:

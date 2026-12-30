@@ -1,5 +1,6 @@
 """Ranks read off mobiGlas: real pages cut to the cards (no name, no balance), the reader's looks, and what is saved."""
 import json
+import math
 import os
 import subprocess
 import sys
@@ -15,6 +16,7 @@ import sc_csr_ranks  # noqa: E402
 import sc_csr_steel  # noqa: E402
 import sc_delphi as d  # noqa: E402
 import sc_plan  # noqa: E402
+import sc_screen  # noqa: E402
 import sc_stats  # noqa: E402
 from tests.test_csr_bp import NODE  # noqa: E402
 from tests.test_csr_pages import catalogs, ses  # noqa: E402
@@ -121,6 +123,46 @@ class Pages(unittest.TestCase):
                     px[4 * w * y:4 * w * (y + 1)] = px[4 * w * y:4 * w * (y + 1)].translate(bytes(min(255, int(v * k + haze)) for v in range(256)))
                 self.assertEqual([q.get("rank") for q in d.read(text(n), px, w, h, LADDERS)], [rank], (n, a, b, haze))
 
+    def drawn(self, faction, at, part, tilt=0.0):
+        """A page in the colours of the game in a dark cockpit, where a full bar is nearly white: (what the recognition says, picture)"""
+        w, h, card = 1600, 900, (67, 52, 15)
+        px, steps, text = bytearray((*card, 0) * (w * h)), LADDERS[faction], [("DOSSIER", (690, 92, 62, 12)), (d.base(faction).upper(), (590, 160, 300, 23)), ("STANDING", (603, 262, 95, 13))]
+
+        def box(x0, x1, y0, y1, c):
+            for y in range(y0, y1):
+                px[4 * (y * w + x0):4 * (y * w + x1)] = bytes((*c, 0)) * (x1 - x0)
+        for i, (name, _) in enumerate(steps):
+            x, y = 611 + 203 * (i % 4), 415 + 207 * (i // 4)
+            box(x - 2, x + 107, y - 18, y - 15, (110, 80, 30))
+            box(x - 2, x - 2 + round(109 * (1 if i < at else part if i == at else 0)), y - 18, y - 15, (236, 255, 214))
+            text += [(t.upper(), (x, y + 13 * k, 9 * len(t), 9)) for k, t in enumerate(name.split(" ", 1))]
+            if i == at and part < 1:
+                box(x - 45, x - 44, y - 90, y + 40, (110, 170, 60))
+        text.append(("4.", (1300, 525, 12, 10)))                                # a speck
+        if tilt:                                                            # what Windows says when it takes the page for tilted
+            a = math.radians(tilt)
+            for k, (t, (x, y, bw, bh)) in enumerate(text):
+                dx, dy = x + bw / 2 - w / 2, y + bh / 2 - h / 2
+                hh = bh * math.cos(a) + bw * abs(math.sin(a))
+                text[k] = (t, [round(w / 2 + dx * math.cos(a) + dy * math.sin(a) - bw / 2), round(h / 2 - dx * math.sin(a) + dy * math.cos(a) - hh / 2), bw, round(hh)])
+        return text, px, w, h
+
+    def test_the_pages_beta_51_could_not_read(self):
+        """full bars that are nearly white, a page that is taken for tilted, a speck between the cards"""
+        for faction, at, part in (("Covalex", 7, 1), ("Headhunters", 3, .06), ("United Wayfarers Club", 6, 1), ("Bounty Hunters Guild", 3, .96), ("Bit Zeros", 0, .3)):
+            for tilt in (0, 3.2, -2):
+                t, px, w, h = self.drawn(faction, at, part, tilt)
+                got = d.read(sc_screen.level(t, w, h, tilt), px, w, h, LADDERS)
+                self.assertEqual([(q["faction"], q.get("rank")) for q in got], [(faction, LADDERS[faction][at][0])], tilt)
+                self.assertAlmostEqual(got[0]["part"], part, delta=.02)
+
+    def test_tilted_text_goes_back(self):
+        raw = json.dumps({"l": [{"t": "A", "r": [976, 680, 116, 20]}, {"t": "B", "r": [1943, 626, 34, 15]}], "a": 3.2}).encode()
+        got = sc_screen.lines_of(raw, (2560, 1440))
+        self.assertLess(abs(got[0][1][1] - got[1][1][1]), 8)               # one row of cards again
+        self.assertEqual([r for _, r in sc_screen.lines_of(raw)], [[976, 680, 116, 20], [1943, 626, 34, 15]])        # the other readers get what they always got
+        self.assertEqual(sc_screen.lines_of(b'{"l":[{"t":"A","r":[1,2,3,4]}],"a":0}', (100, 100)), [("A", [1, 2, 3, 4])])
+
     def test_mobiglas_with_another_app(self):
         row = [(t, (50 * i, 600 + i % 3, 40, 10)) for i, t in enumerate(("HOME", "HEALTH", "COMMS", "MAPS", "ASSETS"))]
         self.assertTrue(d.in_glas(row))
@@ -193,6 +235,14 @@ class Scroll(unittest.TestCase):
         self.assertEqual(len(self.r.progress()["half"]), 1)
         self.look("Eckhart Security", None, 3)
         self.assertEqual((self.r.progress()["half"], self.r.progress()["n"]), ([], 1))
+
+    def test_a_faction_csr_knew_nothing_of(self):
+        self.r.want = ["Covalex"]
+        self.look("Bit Zeros")
+        p = self.r.progress()
+        self.assertEqual((p["n"], p["of"], p["left"], self.said), (1, 2, ["Covalex"], ["read"]))
+        self.look("Vaughn", bad=True, n=5)
+        self.assertEqual((self.r.progress()["n"], self.r.progress()["of"], self.r.progress()["seen"]), (1, 3, ["Vaughn"]))
 
     def test_both_sections_read(self):
         self.look("Red Wind Linehaul (Standing)", True)
@@ -507,6 +557,13 @@ class Saving(unittest.TestCase):
         self.assertEqual(got["plan"]["rep"]["Acme"]["have"], 1650)
         self.assertEqual((self.own()["Acme"]["rep"], self.own()["Acme"]["counted"]), (1650, 300))
         self.assertEqual(sc_stats.load_config()["other"], 1)
+
+    def test_a_faction_without_a_contract_is_saved(self):
+        fac = "Bit Zeros"
+        with mock.patch.dict(sc_stats.MIS.factions, {fac: {"l": LADDERS[fac], "c": 21151}}):
+            before = sc_stats.save_own_rep({"channel": "LIVE", "account": "Pilot", "faction": fac, "rep": ""})["plan"]["rep"][fac]
+            got = self.save([fac, 105])
+            self.assertEqual((before["done"], before["entry"], got["ok"], got["plan"]["rep"][fac]["have"], self.own()[fac]["read"]), (0, None, True, 105, True))
 
     def test_a_lower_rank_that_was_ticked_holds(self):
         self.assertEqual(self.save(["Acme", 200])["plan"]["rep"]["Acme"]["have"], 200)
