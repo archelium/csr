@@ -52,7 +52,7 @@ BP_CSS = r"""
 BP_JS = r"""
 // ==== blueprints ====
 // key: the blueprint you opened, null the collection. The filters stay while you look at one
-const BP={key:null,grp:null,mode:'all',type:'',size:'',q:'',had:null,tab:'',top:0,page:0,rail:0,way:null,from:''};
+const BP={key:null,grp:null,mode:'all',type:'',size:'',q:'',had:null,tab:'',top:0,page:0,rail:0,way:null,from:'',cq:'',by:'new'};
 // from: the page a blueprint was opened from, '' for the collection. The way back leads there
 const bpFrom=()=>{ if(section!=='blueprints') BP.from=section; };
 const bpBackTo=()=>!BP.from||!SECTIONS[BP.from]?bpWords().length?'Search Results':'All Blueprints':backName(BP.from,'Blueprints');
@@ -124,10 +124,10 @@ function bpBoard(){
     const byName=L.filter(r=>has(r)&&words.every(x=>bpHay(r)[0].includes(x))).sort((a,b)=>{ const f=r=>words.every(x=>r[1].toLowerCase().includes(x)); return f(b)-f(a); }), C={}, seen=new Set(byName.map(r=>r[0]));
     L.filter(has).forEach(r=>(r[7]||[]).forEach(([i])=>{ const t=typeof i==='number'?mrow(i)[MR.TITLE]:''; if(t&&words.every(x=>t.toLowerCase().includes(x))){ (C[t]=C[t]||new Set()).add(r); seen.add(r[0]); } }));
     const mixed=L.filter(r=>has(r)&&!seen.has(r[0])), names=Object.keys(C).sort((a,b)=>a.localeCompare(b));
-    if(byName.length||mixed.length) out+=(names.length?h('By Name',fmt(byName.length+mixed.length)):'')+tiles(byName.concat(mixed).slice(0,200));
-    out+=names.slice(0,20).map(t=>h(t,'Contract')+tiles([...C[t]])).join('');
+    const all=byName.length+mixed.length; if(all) out+=(names.length||all>200?h('By Name',all>200?`First 200 of ${fmt(all)}`:fmt(all)):'')+tiles(byName.concat(mixed).slice(0,200));
+    out+=names.slice(0,20).map(t=>h(t,'Contract')+tiles([...C[t]])).join('')+(names.length>20?h(`First 20 of ${fmt(names.length)} Contracts`):'');
   }
-  else if(BP.mode==='owned') out=tiles(L.filter(has).sort((a,b)=>String(bpDay(b)||'').localeCompare(String(bpDay(a)||''))));       // the newest first
+  else if(BP.mode==='owned') out=tiles(L.filter(has).sort((a,b)=>BP.by==='name'?a[1].localeCompare(b[1],'en',{numeric:true}):String(bpDay(b)||'').localeCompare(String(bpDay(a)||''))));       // the newest first
   else if(BP.grp){ const [U,rest]=bpUnits(BP.grp); out=cards(bpUnitSort(U.filter(u=>u[1].some(has)),was),BP.grp)+rest.map(([t,l])=>{ const k=l.filter(has); return k.length?h(t,`${fmt(l.filter(r=>bpAt(r)==='own').length)} of ${fmt(l.length)}`)+tiles(k):''; }).join(''); }
   else out=BP_GROUPS.map(([g,t])=>{      // all groups: the best of each
     const [U,rest]=bpUnits(g), C=bpUnitSort(U.filter(u=>u[1].some(has)),was).slice(0,g==='armour'?4:3), run=r=>(planOf().path[r[0]]||[])[6]||1e9;
@@ -136,7 +136,7 @@ function bpBoard(){
   if(!out){ const more=BP.grp&&words.length&&found.length&&!L.length; out=`<div class="s-empty" style="height:100%;box-sizing:border-box;flex-direction:column;gap:.9rem">${more?`Nothing in ${esc(BP_GROUPS.find(g=>g[0]===BP.grp)[1])}<button type="button" class="s-btn" data-grp="">All Groups, ${fmt(found.length)} Found</button>`:`Nothing Matches${words.length?fsBtn(BP.q.trim()):''}`}</div>`; }
   const seg=[['all','All'],['owned','Unlocked'],['missing','Missing'],['open','Contract Available']].map(([k,t])=>`<button type="button" data-mode="${k}" class="${BP.mode===k?'on':''}" aria-pressed="${BP.mode===k}">${t} ${fmt(n[k])}</button>`).join('');
   const sel=(k,l,a,f)=>BP.grp&&(l.length>1||BP[k])?`<div class="s-seg s"><select data-bpsel="${k}" aria-label="${a}"><option value="">${a}</option>${l.map(x=>`<option value="${attrEsc(String(x))}" ${String(x)===String(BP[k])?'selected':''}>${esc(f?f(x):x)}</option>`).join('')}</select></div>`:'';
-  return `<div class="s-hd"><h2>${w?'Click What You Have Unlocked':words.length?'Found':esc((BP_GROUPS.find(g=>g[0]===BP.grp)||[0,'Collection'])[1])}</h2><div>${sel('type',types,'All Types')}${sel('size',sizes,'All Sizes',z=>'Size '+z)}<div class="s-seg s">${seg}</div>${PREFS?`<button type="button" class="s-btn s ${w?'p':''}" data-marking aria-pressed="${w}" style="width:8.2rem">${w?'Done':'Mark Unlocked'}</button>`:''}${bpFiltered()?'<button type="button" class="s-btn s" data-bpreset>Clear Filters</button>':''}</div></div><div class="s-bd"><div class="s-wall" data-keep="wall">${out}</div></div>`;
+  return `<div class="s-hd"><h2>${w?'Click What You Have Unlocked':words.length?'Found':esc((BP_GROUPS.find(g=>g[0]===BP.grp)||[0,'Collection'])[1])}</h2><div>${sel('type',types,'All Types')}${sel('size',sizes,'All Sizes',z=>'Size '+z)}${BP.mode==='owned'&&!words.length&&S.size>15?`<div class="s-seg s" role="group" aria-label="Sort By">${[['new','Newest'],['name','Name']].map(([k,t])=>`<button type="button" data-bpby="${k}" class="${BP.by===k?'on':''}" aria-pressed="${BP.by===k}">${t}</button>`).join('')}</div>`:''}<div class="s-seg s">${seg}</div>${PREFS?`<button type="button" class="s-btn s ${w?'p':''}" data-marking aria-pressed="${w}" style="width:8.2rem">${w?'Done':'Mark Unlocked'}</button>`:''}${bpFiltered()?'<button type="button" class="s-btn s" data-bpreset>Clear Filters</button>':''}</div></div><div class="s-bd"><div class="s-wall" data-keep="wall">${out}</div></div>`;
 }
 function bpTabs(){
   const F=bpFound(), one=(g,t,L,pic)=>{ const n=L.filter(bpHas).length, no=!L.length; return `<button type="button" class="${pic?'':'s-gall'} ${no?'s-nil':''}" data-grp="${g}" aria-pressed="${(BP.grp||'')===g}">${pic}<span style="min-width:0"><b>${esc(t)}</b><span class="q">${scaleBar(n,L.length)}<span class="s-n"><b>${fmt(n)}</b>${no?'':` <span class="s-m">of ${fmt(L.length)}</span>`}</span></span></span></button>`; };
@@ -177,26 +177,31 @@ function bpGet(r,c){
   const gate=c.G.length===1&&c.gap&&ladder(c.G[0][0]).length?rulerSvg(c.G[0][0],c.G[0][2],bpRulW(),5):bpGates(c.G);
   return secBox('How to Get It',c.off?OFF_NOW:bpSys(c.sys),`<div class="s-get" data-keep="get"><div style="display:grid;gap:.6rem">${steps}</div><div class="s-gfact">${facts.map(([a,b])=>`<div><span>${a}</span><b class="s-n">${b}</b></div>`).join('')}</div><div style="display:grid;gap:.4rem">${gate}</div></div>`);
 }
+const bpCount=n=>fmt(n)+(n>15?', Open First':'');
+// the rows that fit the words, by contract, faction, system or standing. Runs after every drawing of the page
+function bpSift(){ const f=$('#bpC'); if(!f) return; const W=BP.cq.trim().toLowerCase().split(/\s+/).filter(Boolean), R=[...document.querySelectorAll('.s-ctr[data-way]')]; let n=0; R.forEach(r=>{ const on=W.every(w=>r.textContent.toLowerCase().includes(w)); r.style.display=on?'':'none'; n+=on; }); const c=$('#bpCn'), box=R[0]&&R[0].parentNode; if(c) c.textContent=W.length?`${fmt(n)} of ${fmt(R.length)}`:bpCount(R.length); if(box){ let e=box.querySelector('.s-empty'); if(!n&&!e) box.insertAdjacentHTML('beforeend','<div class="s-empty">Nothing Found</div>'); else if(n&&e) e.remove(); } }
+document.addEventListener('input',e=>{ if(e.target.id==='bpC'){ BP.cq=e.target.value; bpSift(); } });
 function bpDetail(){
   const r=bpRow(BP.key), C=bpWays(r), c=C.find(x=>x.i===BP.way)||C[0], own=bpAt(r)==='own', fam=bpFamily(r), st=bpStatus(r,1), maker=((DATA.bp_catalog.meta||{})[r[0]]||[])[2], armour=bpGroup(r[3])[0]==='armour';
   const what=[esc(capWords(armour?(r[4]||r[3]).split(' \u00b7 ').reverse().join(', '):bpType(r)||r[3])),bpSize(r)!=null&&`Size ${bpSize(r)}`,maker&&esc(maker)].filter(Boolean).join(', ');
   const steps=fam?(fam[2]?`<div class="s-ladd">${fam[1].map(x=>`<button type="button" class="${bpAt(x)==='own'?'s-ok':bpGone(x)?'s-none':''}" data-pick="${attrEsc(x[0])}" ${x===r?'aria-current="true"':''} title="${attrEsc(x[1])}">${esc(fam[2](x))}</button>`).join('')}</div>`:`<span class="s-m">${esc(fam[0])}, <b style="color:var(--tx)">${fmt(fam[1].filter(x=>bpAt(x)==='own').length)}</b> of ${fmt(fam[1].length)} Unlocked</span>`):'<span></span>';
   const stage=`<div class="s-bstage"><div class="hd"><div><div class="nm ${r[1].length>26?'long':''}">${esc(r[1])}</div><span class="s-m">${what}</span></div><div class="bt">${SECTIONS.items&&r[2]&&!((DATA.bp_catalog||{}).nospec||[]).includes(r[0])?`<button type="button" class="s-btn s" data-item="${attrEsc(r[2])}">Specs</button>`:''}${PREFS&&!r[5]&&!bpProven(r)?`<button type="button" class="s-btn s" data-have="${attrEsc(r[0])}" aria-pressed="${own}">${own?'<span class="s-ok">Marked</span>':'Mark Unlocked'}</button>`:''}<span class="s-nslot">${trackBtn(r[0])}${bpGone(r)?'':(on=>`<button type="button" class="s-btn s ${on?'p':''}" data-next="${attrEsc(r[0])}" ${on?'':'disabled title="Track It First"'}>What\u2019s Next&ensp;\u203a</button>`)(bpPins().includes(r[0]))}</span></div></div><div class="s-b3">${picHtml('item',r[2],{sil:bpSil(r[3],r[4]),now:1,s:960})}</div><div class="ft">${steps}<b class="${st[0]}">${st[1]}</b></div></div>`;
-  const list=`<div class="s-scroll" data-keep="list" style="flex:1">${C.map(x=>`<button type="button" class="s-row s-ctr ${x===c&&C.length>1?'s-sel':''}" data-way="${x.i}" data-waykey="${attrEsc(r[0])}" aria-pressed="${x===c}">${x.f?coinHtml(x.f,undefined):'<span></span>'}<div style="min-width:0"><b>${esc(x.t)}</b><small>${[x.f&&esc(facShort(x.f)),bpSys(x.sys),x.G.length&&esc(x.G.map(g=>g[1]).join(' and '))].filter(Boolean).join(', ')}</small></div><div><b class="${x.off?'s-m':x.gap?'':'s-key'}">${x.off?OFF_NOW:x.gap?`${fmt(x.gap)} Rep to Go`:'Available'}</b><small>${(payOf(x.i)||[])[0]?`${fmt(payOf(x.i)[0])} aUEC, `:''}${x.miss.length?`${fmt(x.miss.length)} of ${fmt(x.pool.length)} New`:'Pool Complete'}</small></div></button>`).join('')}</div>`;
+  // many contracts: a search over them
+  const list=(C.length<30?'':`<div style="flex:none;padding:.1rem 0 .45rem">${findBox('bpC','Search in Contracts',BP.cq)}</div>`)+`<div class="s-scroll" data-keep="list" style="flex:1">${C.map(x=>`<button type="button" class="s-row s-ctr ${x===c&&C.length>1?'s-sel':''}" data-way="${x.i}" data-waykey="${attrEsc(r[0])}" aria-pressed="${x===c}">${x.f?coinHtml(x.f,undefined):'<span></span>'}<div style="min-width:0"><b>${esc(x.t)}</b><small>${[x.f&&esc(facShort(x.f)),bpSys(x.sys),x.G.length&&esc(x.G.map(g=>g[1]).join(' and '))].filter(Boolean).join(', ')}</small></div><div><b class="${x.off?'s-m':x.gap?'':'s-key'}">${x.off?OFF_NOW:x.gap?`${fmt(x.gap)} Rep to Go`:'Available'}</b><small>${(payOf(x.i)||[])[0]?`${fmt(payOf(x.i)[0])} aUEC, `:''}${x.miss.length?`${fmt(x.miss.length)} of ${fmt(x.pool.length)} New`:'Pool Complete'}</small></div></button>`).join('')}</div>`;
   const same=()=>bpAll().filter(x=>x!==r&&x[3]===r[3]&&(armour?x[4]===r[4]:bpType(x)===bpType(r))&&bpAt(x)!=='none').map((x,i)=>[x,['open','rep','off','own'].indexOf(bpAt(x)),bpSize(x)===bpSize(r)?0:1,i]).sort((a,b)=>a[2]-b[2]||a[1]-b[1]||a[3]-b[3]).slice(0,9).map(x=>x[0]);
   if(own){
     const F=fam?fam[1].slice(0,12):same(), miss=c?c.miss:[], tab=BP.tab||(miss.length?'miss':'list');
-    const pool=C.length?`<section class="s-sec"><div class="s-hd"><h2>${tab==='miss'?'Still Missing in Its Pool':'Contracts'}</h2><div class="s-seg s"><button type="button" data-bptab="miss" class="${tab==='miss'?'on':''}">Pool ${fmt(miss.length)}</button><button type="button" data-bptab="list" class="${tab==='miss'?'':'on'}">Contracts ${fmt(C.length)}</button></div></div><div class="s-bd">${tab==='miss'?(miss.length?bpGrid(miss,miss.length<5?2:miss.length<7?3:miss.length<13?4:6,1):'<div class="s-empty">Pool Complete</div>'):list}</div></section>`:'';
+    const pool=C.length?`<section class="s-sec"><div class="s-hd"><h2>${tab==='miss'?'Still Missing in Its Pool':'Contracts'}${tab!=='miss'&&C.length>15?', Open First':''}</h2><div class="s-seg s"><button type="button" data-bptab="miss" class="${tab==='miss'?'on':''}">Pool ${fmt(miss.length)}</button><button type="button" data-bptab="list" class="${tab==='miss'?'':'on'}">Contracts ${fmt(C.length)}</button></div></div><div class="s-bd">${tab==='miss'?(miss.length?bpGrid(miss,miss.length<5?2:miss.length<7?3:miss.length<13?4:6,1):'<div class="s-empty">Pool Complete</div>'):list}</div></section>`:'';
     return `<div class="s-one1 s-own2">${stage}${recipeBox(r)||secBox('Recipe','','<div class="s-empty">No Recipe</div>')}</div><div class="s-low2 ${pool&&F.length?'':'s-solo'}">${F.length?secBox(fam?esc(fam[0]):'Same Type',fam?`${fmt(fam[1].filter(x=>bpAt(x)==='own').length)} of ${fmt(fam[1].length)} Unlocked`:'',bpGrid(F,!pool?Math.min(6,Math.max(4,F.length)):F.length<5?2:F.length<7?3:4,1)):''}${pool}</div>`;
   }
   const P=c?c.pool.slice().sort((a,b)=>(b===r)-(a===r)||(bpAt(a)==='own')-(bpAt(b)==='own')||a[1].localeCompare(b[1])):[], n=P.length, S=c?[]:same(), solo=C.length<2;
-  const low=c?secBox('In the Same Pool',`${fmt(c.miss.length)} of ${fmt(n)} New`,bpGrid(P,solo?Math.max(5,Math.min(9,n)):n<7?3:n<13?6:7))+(solo?'':secBox('All Contracts for It',fmt(C.length),list)):S.length?secBox('Same Type','',bpGrid(S,Math.max(6,S.length),1)):'';
+  const low=c?secBox('In the Same Pool',`${fmt(c.miss.length)} of ${fmt(n)} New`,bpGrid(P,solo?Math.max(5,Math.min(9,n)):n<7?3:n<13?6:7))+(solo?'':secBox('All Contracts for It',`<span id="bpCn">${bpCount(C.length)}</span>`,list)):S.length?secBox('Same Type','',bpGrid(S,Math.max(6,S.length),1)):'';
   return `<div class="s-one1">${stage}${bpGet(r,c)}</div><div class="s-low2 ${solo?'s-solo':''}">${low}</div>${recipeBox(r)}`;
 }
 
 // its model in the stage, where the Catalog has one. Armor starts as the picture: on the figure one piece is small
 function bp3d(r){ const box=$('.s-b3'); if(!box||!r||!r[2]||typeof shPlace!=='function'||location.protocol==='file:') return;
-  itLoad().then(()=>{ if(!IT.d||!box.isConnected) return; const cls=String(r[2]).toLowerCase(), q=IT.d.by[cls]; if(!q||q.k==='ship') return; shPlace(box,q.x.k==='armor'?q.c:cls,r[1],{},{tag:cls,own:true,...(q.x.k==='armor'?{wait:true,whole:q.x.slot==='undersuit',wear:solo=>solo?[cls]:itWear(IT.d.sets=IT.d.sets||itSets(IT.d.list),q.x.slot,cls,r[1])}:{skins:[[q.c,q.n],...q.sk]})}); }).catch(()=>{}); }
+  itLoad().then(()=>{ if(!IT.d||!box.isConnected) return; const cls=String(r[2]).toLowerCase(), q=IT.d.by[cls]; if(!q||q.k==='ship') return; shPlace(box,q.x.k==='armor'?q.c:cls,r[1],{},{tag:cls,own:true,...(q.x.k==='armor'?{wait:true,whole:q.x.slot==='undersuit',set:itSetWord(IT.d.sets=IT.d.sets||itSets(IT.d.list),q.x.slot,cls,r[1]),wear:solo=>solo?[cls]:itWear(IT.d.sets,q.x.slot,cls,r[1])}:{skins:[[q.c,q.n],...q.sk]})}); }).catch(()=>{}); }
 // ---- the page
 let bpSig='';
 function secBlueprints(){
@@ -206,7 +211,7 @@ function secBlueprints(){
   $('#content').innerHTML=`<div class="s-page s-bpt s-bpp">${pageHead({back:one?backLink(bpBackTo(),'data-bpback'):'',h:'Blueprints',st:ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote(),find:findBox('bpQ','Search in Blueprints',BP.q),rt:(PREFS?'<button type="button" class="s-btn" data-ownlist>Import List</button>':'')})}${one?'':bpRail()}`+
     (one?bpDetail():`<div class="s-gtabs" id="bpTabs">${bpTabs()}</div><section class="s-sec s-board" id="bpBoard">${bpBoard()}</section>`)+'</div>';
   document.querySelectorAll('#content [data-keep]').forEach(e=>{ const k=keep[e.dataset.keep]; if(k){ e.scrollTop=k[0]; e.scrollLeft=k[1]; } });
-  if(one) bp3d(bpRow(BP.key));
+  if(one){ bpSift(); bp3d(bpRow(BP.key)); }
   $('#bpQ').oninput=e=>{ BP.q=e.target.value; BP.top=0;
     if(BP.key!=null){ const at=e.target.selectionStart; BP.key=null; redraw(); const q=$('#bpQ'); q.focus({preventScroll:true}); try{ q.setSelectionRange(at,at); }catch(x){} } else bpDraw(); };
 }
@@ -215,7 +220,7 @@ function bpBack(){
   if(BP.from&&SECTIONS[BP.from]){ const to=BP.from; BP.from=''; gotoSec(to); return; }
   const k=BP.key; BP.key=null; redraw(); scrollTo(0,BP.page); const w=$('.s-board .s-wall'); if(w) w.scrollTop=BP.top; const b=$(`.s-board [data-pick="${CSS.escape(k)}"]`)||$('#bpQ'); if(b) b.focus({preventScroll:true});
 }
-function bpPick(k){ const w=$('.s-board .s-wall'), had=BP.key!=null; if(!had) BP.from=''; if(w) Object.assign(BP,{top:w.scrollTop,page:scrollY,rail:($('#content [data-keep="rail"]')||{}).scrollLeft||0}); Object.assign(BP,{key:k,had:null,tab:'',way:null}); redraw(); scrollTo(0,0); const b=!had&&$('[data-bpback]'); if(b) b.focus({preventScroll:true}); }
+function bpPick(k){ const w=$('.s-board .s-wall'), had=BP.key!=null; if(!had) BP.from=''; if(w) Object.assign(BP,{top:w.scrollTop,page:scrollY,rail:($('#content [data-keep="rail"]')||{}).scrollLeft||0}); Object.assign(BP,{key:k,had:null,tab:'',way:null,cq:''}); redraw(); scrollTo(0,0); const b=!had&&$('[data-bpback]'); if(b) b.focus({preventScroll:true}); }
 document.addEventListener('click',e=>{   // the menu and the links to all blueprints open the collection
   const x=e.target.closest('[data-sec="blueprints"],[data-goto="blueprints"]'); if(!x) return; BP.from=''; if(section==='blueprints'||x.dataset.goto) BP.key=null; if(x.dataset.goto) bpReset();
 },true);
@@ -226,6 +231,7 @@ document.addEventListener('click',e=>{
   if(d=t('[data-pick]')) bpPick(d.pick);
   else if(d=t('[data-grp]')){ Object.assign(BP,{grp:d.grp||null,type:'',size:'',top:0}); again(`#bpTabs [data-grp="${d.grp}"]`); }
   else if(d=t('[data-mode]')){ BP.mode=d.mode; BP.top=0; again(`[data-mode="${d.mode}"]`); }
+  else if(d=t('[data-bpby]')){ BP.by=d.bpby; BP.top=0; again(`[data-bpby="${d.bpby}"]`); }
   else if(d=t('[data-bptab]')){ BP.tab=d.bptab; redraw(); const b=$(`[data-bptab="${d.bptab}"]`); if(b) b.focus({preventScroll:true}); }
   else if(t('[data-bpback]')) bpBack();
   else if(t('[data-bpreset]')){ bpReset(); $('#bpQ').value=''; again('#bpQ'); }

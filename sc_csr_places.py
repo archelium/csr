@@ -23,6 +23,8 @@ PLACES_CSS = r"""
 .s-plq .s-seg>select{padding:0 1.4rem 0 .5rem;max-width:none;text-align:center;background-position:right .5rem center}
 .s-typ{grid-template-columns:1.3rem minmax(0,1fr) 7rem 2.8rem;gap:.7rem;padding:.12rem .4rem;margin:0 -.4rem;width:calc(100% + .8rem);box-sizing:border-box;border-radius:.2rem;min-height:1.5rem}.s-typ .s-scale{height:.5rem}.s-typ.s-no{opacity:.45}
 .s-typ[aria-pressed="true"]{background:var(--accent-dim)}
+/* where the distances start: a second line when the head is full */
+.s-hd.pl-far{height:auto;min-height:2.1rem;flex-wrap:wrap;gap:0 1rem;padding-block:.25rem;box-sizing:border-box}.s-hd.pl-far>*{max-width:100%}.s-hd.pl-far>span{white-space:normal}
 .s-plist{overflow:hidden auto;flex:1;min-height:0;margin:-.2rem -.6rem -.3rem;padding:.2rem .6rem .3rem}
 .s-pl{grid-template-columns:1.3rem minmax(0,1fr) auto;gap:.6rem;min-height:1.75rem;width:100%;box-sizing:border-box;padding:.1rem .4rem .1rem 0}.s-pl i{font-style:normal;color:var(--lb);font-size:.84rem;margin-left:.45rem}
 .s-plon{display:grid;grid-template-columns:3.8rem minmax(0,1fr) auto;gap:.7rem;align-items:center;padding:.4rem .5rem;margin:0 0 .3rem;flex:none}.s-plon .s-slot{height:2.5rem}.s-plon small{display:block;font-size:.84rem;color:var(--lb)}
@@ -91,6 +93,9 @@ const PIC_CAP={2:'Similar Place',3:'Made From the Game Files'};
 const pPic=(i,o)=>{ const p=plcP(i), g=pType(i)[1]; return picHtml(p[PR.PIC]===3?'made':'place',p[PR.PIC]?(p[PR.KEY]>=0?PLC.k[p[PR.KEY]]:pFull(i)):'',Object.assign({sil:g==='outpost'?'outpost':g==='space'?'body':g==='other'?'unknown':'place'},o)); };
 const pSlot=(i,o)=>`<span class="s-slot">${pPic(i,o)}</span>`;
 // km between two places: over the ground on one body, straight through space else. A station in orbit adds its height. null: other system
+// your own position, last known: {n name, b body or space, x, km(j) to a place}, null when nothing says where you are. A place in another system has no distance
+function plMe(){ const s=PLN&&PLN.start; if(!s||!PLC) return null; const at=s.body?PLC.b.findIndex(b=>b[0]===s.body):-1-PLC.s.findIndex(q=>q[0]===s.sys); if(s.i==null&&!s.xyz) return null;
+  return {n:s.i!=null?plcP(s.i)[0]:s.name,i:s.i,sys:pSysOf(at),km:j=>s.i!=null?pKm(s.i,j):pSys(j)!==pSysOf(at)?null:posKm(s.xyz,at>=0?PLC.b[at]:null,pXyz(j),pBody(j))}; }
 function pKm(i,j){
   return i===j?0:pSys(i)!==pSys(j)?null:posKm(pXyz(i),pBody(i),pXyz(j),pBody(j));
 }
@@ -319,12 +324,14 @@ function placesList(){
   if(PL.by==='svc'&&PL.sv&&!Q){ svcList(pSysOf(PL.at)); $('#plList').scrollTop=0; placesHead(); return; }
   if(PL.pl&&!Q){ planList(); placesHead(); return; }
   // the list: what the search finds, else the nearest to the chosen place or to the one you measure from
-  let L,t; const ref=PL.from!=null&&(Q||plcP(PL.from)[1]===PL.at)?PL.from:PL.i, one=Q?placesFound():null;
-  if(Q&&one.length!==1){ const W=placesWords(), rank=i=>{ const n=pFull(i).toLowerCase(); return n.startsWith(W[0])?0:W.every(w=>n.includes(w))?1:2; }; L=one.map(i=>[rank(i),pFull(i),i,pKm(ref,i)]).sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1])||(a[3]??1e12)-(b[3]??1e12)||a[2]-b[2]).map(x=>[x[2],x[3]]); t=`${fmt(L.length)} Found`; }
+  let L,t,near=false,far=''; const ref=PL.from!=null&&(Q||plcP(PL.from)[1]===PL.at)?PL.from:PL.i, one=Q?placesFound():null;
+  if(Q&&one.length!==1){ const W=placesWords(), rank=i=>{ const n=pFull(i).toLowerCase(); return n.startsWith(W[0])?0:W.every(w=>n.includes(w))?1:2; }; me=PL.from==null?plMe():null, km=i=>me?me.km(i):pKm(ref,i); L=one.map(i=>[rank(i),plcP(i)[0],i,km(i)]).sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1],'en',{numeric:true})||(a[3]??1e12)-(b[3]??1e12)||pWhere(a[2]).localeCompare(pWhere(b[2]))||a[2]-b[2]);
+    // many places with one name: what counts is how far they are
+    near=L.length>1&&L.every(x=>x[1]===L[0][1]); far=me?me.n:plcP(ref)[0]; t=`${fmt(L.length)} Found${L.length<2?'':near?L[0][3]==null?', By Planet':', Nearest First':', By Name'}`; L=L.map(x=>[x[2],x[3]]); }
   else { const c=Q?one[0]:ref; L=[]; PLC.p.forEach((p,i)=>{ if(i!==c&&p[1]===plcP(c)[1]&&inGrp(i)) L.push([i,pKm(c,i)]); }); L.sort((a,b)=>a[1]-b[1]); t=Q?'1 Found, Nearest to It':`Nearest to ${plcP(c)[0]}`; }
-  const max=Q?250:80, extra=L.length-max; PL.list=L.slice(0,max); $('#plLt').textContent=t; $('#plLt').title=t; $('#plLu').textContent=Q&&one.length!==1&&one.length?`km From ${plcP(ref)[0]}`.slice(0,34):'km';
+  const max=Q?250:80, extra=L.length-max; PL.list=L.slice(0,max); $('#plLt').textContent=t; $('#plLt').title=t; const from=!!far&&L.length>0; $('#plLt').parentNode.classList.toggle('pl-far',from); $('#plLu').textContent=from?`From ${far}`:'km';
   const top=Q&&one.length===1?one[0]:!Q?ref:null; $('#plSel').innerHTML=top==null?'':`<button type="button" class="s-row s-plon ${top===PL.i?'s-sel':''}" style="width:100%;box-sizing:border-box" data-pl="${top}">${pSlot(top)}<span style="min-width:0"><b class="s-cutoff" style="display:block">${esc(plcP(top)[0])} ${planTag(top)}</b><small class="s-cutoff">${esc([plType(top),pArea(top)||pWhere(top)].filter(Boolean).join(', '))}</small></span><span style="font-size:.86rem;align-self:start">${seenOf(top)?`Seen in ${fmt(seenOf(top)[0])}`:''}</span></button>`;
-  $('#plList').innerHTML=PL.list.map(([i,d])=>`<button type="button" class="s-row s-pl ${i===PL.i?'s-sel':''}" data-pl="${i}">${signSvg(pType(i)[1])}<span class="s-cutoff">${esc(plcP(i)[0])}<i>${esc(Q&&one.length!==1?[plHint(i),pBody(i)?pArea(i):'',pWhere(i)].filter(Boolean).join(', '):[plHint(i,Q?one[0]:ref),pArea(i)].filter(Boolean).join(', '))}</i></span><span class="s-n">${planTag(i)}${kmText(d)}</span></button>`).join('')+(Q&&extra>0?`<div class="s-m" style="padding:.4rem 0">${fmt(extra)} More</div>`:'')||`<div class="s-empty" style="flex-direction:column;gap:.7rem">No Place Found${plSet()?'<button type="button" class="s-btn s" data-plr>Clear Filters</button>':''}${Q?fsBtn(Q):''}</div>`;
+  $('#plList').innerHTML=PL.list.map(([i,d])=>`<button type="button" class="s-row s-pl ${i===PL.i?'s-sel':''}" data-pl="${i}">${signSvg(pType(i)[1])}<span class="s-cutoff">${esc(plcP(i)[0])}<i>${esc(Q&&one.length!==1?[plHint(i),pBody(i)?pArea(i):'',pWhere(i)].filter(Boolean).join(', '):[plHint(i,Q?one[0]:ref),pArea(i)].filter(Boolean).join(', '))}</i></span><span class="s-n">${planTag(i)}${kmText(d,from)}</span></button>`).join('')+(Q&&extra>0?`<div class="s-m" style="padding:.4rem 0">First ${max} of ${fmt(L.length)}</div>`:'')||`<div class="s-empty" style="flex-direction:column;gap:.7rem">No Place Found${plSet()?'<button type="button" class="s-btn s" data-plr>Clear Filters</button>':''}${Q?fsBtn(Q):''}</div>`;
   $('#plList').scrollTop=0; placesHead();
 }
 // the filter for places with a site plan, with their number everywhere. On, the list has all of them, planet by planet

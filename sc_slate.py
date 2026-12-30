@@ -568,7 +568,7 @@ main{overflow-x:hidden}
 .sys .top .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app.phone .sys .top{flex-wrap:wrap;row-gap:3px}#app.phone .sys .top .nm{flex:1 1 calc(100% - 22px)}#app.phone .sys .top .st{margin-left:0}
 .sys .st{flex-shrink:0;margin-left:auto;font-size:9px;letter-spacing:.1em;padding:1px 6px;border:1px solid}
-.sys .st.ok{color:var(--g);border-color:#1d5a3b}.sys .st.on{color:var(--txt);border-color:var(--line)}.sys .st.min{color:#000;background:var(--a);border-color:var(--a)}.sys .st.maj{color:#fff;background:var(--r);border-color:var(--r)}.sys .st.off{color:var(--mute);border-color:var(--line)}
+.sys .st.ok{color:var(--g);border-color:#1d5a3b}.sys .st.min{color:#000;background:var(--a);border-color:var(--a)}.sys .st.maj{color:#fff;background:var(--r);border-color:var(--r)}.sys .st.off{color:var(--mute);border-color:var(--line)}
 .sys .part{font-size:10px;color:var(--dim)}
 .sys.warnmaj{border-color:var(--r);box-shadow:inset 0 0 10px rgba(255,84,104,.25)}
 .sys.warnmin{border-color:var(--a)}
@@ -1105,7 +1105,7 @@ function sys(){settings();
    (S.pilot.length&&FIREGROUP?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
  // systems from the ship's own parts; warning light + on/off live
- const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'||A[k]==='on'?A[k]:A[k]===''&&MODEL.live?'off':'ok';
+ const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'?A[k]:A[k]===''&&MODEL.live?'off':'ok';
  const turretGuns=S.turrets.filter(t=>t.kind!=='p').reduce((a,t)=>a+t.mounts,0);
  const T=[
   ['i-power','POWER PLANT',true,w('PWR'),partTxt(Y.power),'PWR'],
@@ -1123,7 +1123,7 @@ function sys(){settings();
   ...(Y.tractorBeam&&Y.tractorBeam.length?[['i-scan','TRACTOR BEAM',true,'nd',partTxt(Y.tractorBeam),'']]:[]),
  ];
  $('#sysHead').innerHTML=`SYSTEMS · ${esc(S.short)}`;
- $('#sysgrid').innerHTML=T.map(s=>{const st=s[2]?s[3]:'off',lab={ok:'OK',on:'ON',min:'WARNING',maj:'CRITICAL',off:'OFF',nd:'NO DATA'}[st];
+ $('#sysgrid').innerHTML=T.map(s=>{const st=s[2]?s[3]:'off',lab={ok:'OK',min:'WARNING',maj:'CRITICAL',off:'OFF',nd:'NO DATA'}[st];
   return `<div class="sys cut st-${st} ${st==='maj'?'warnmaj':st==='min'?'warnmin':''}" data-sys="${s[5]}"><div class="top">${ic(s[0],'ic sm')}<span class="nm">${s[1]}</span><span class="st ${st}">${lab}</span></div><div class="part" title="${esc(s[4])}">${esc(s[4])}</div></div>`}).join('');
  const none=[!(Y.qd&&Y.qd.length)?'quantum drive':'',!(Y.shield&&Y.shield.length)?'shields':'',!hasGuns?'guns':'',!(Y.decoy||Y.noise)?'countermeasures':''].filter(Boolean);
  $('#sysNote').textContent=none.length?'No '+none.join(', ')+' on this ship.':'';
@@ -1179,7 +1179,7 @@ function threat(){
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${mineChip()}${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span class="hds" role="group" aria-label="Display"><button type="button" data-hd="0">AUTO</button><button type="button" data-hd="1">HOLD</button></span><span id="airMk"></span>${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${mineChip()}${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span class="hdl long" aria-hidden="true">LAYOUT</span><span class="hds" role="group" aria-label="Layout"><button type="button" data-hd="0">AUTO</button><button type="button" data-hd="1">MANUAL</button></span><span id="airMk"></span>${scrHtml()}${bellHtml()}`}
  else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
  else{el.className='threat cut';el.innerHTML=`${O?'':vitalChips()||mineChip()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());

@@ -116,7 +116,54 @@ class ReaderTests(unittest.TestCase):
     def test_broken_file(self):
         with open(self.path, "w") as fh:
             fh.write("[1")
-        self.assertEqual(s.Names(self.path).map, {})
+        n = s.Names(self.path)
+        self.assertEqual(n.map, {})
+        n.put("a", "x_y", 0)
+        self.assertEqual(s.Names(self.path).map, {"a": "x_y"})
+        with open(self.path + ".damaged-0") as fh:
+            self.assertEqual(fh.read(), "[1")       # put aside, not overwritten
+
+    def test_one_odd_entry(self):
+        with open(self.path, "w") as fh:
+            fh.write('{"a": "x_y", "b": 5}')
+        n = s.Names(self.path)
+        self.assertEqual(n.map, {"a": "x_y"})
+        n.put("c", "z_z", 0)
+        self.assertEqual(s.Names(self.path).map, {"a": "x_y", "c": "z_z"})
+        self.assertTrue(os.path.exists(self.path + ".damaged-0"))
+
+    def test_names_have_a_history(self):
+        n = s.Names(self.path)
+        for t, name in ((0, "x_y"), (60, "x_y"), (120, "new_name")):
+            n.put("a", name, t)
+        n = s.Names(self.path)
+        self.assertEqual(n.map, {"a": "new_name"})
+        self.assertEqual(n.log["a"], [
+            {"name": "x_y", "first": "1970-01-01T00:00:00Z", "last": "1970-01-01T00:01:00Z", "n": 2},
+            {"name": "new_name", "first": "1970-01-01T00:02:00Z", "last": "1970-01-01T00:02:00Z", "n": 1}])
+        n.put("a", "x_y", 180)                      # back again: it is the current one, both stay
+        n = s.Names(self.path)
+        self.assertEqual((n.map["a"], [(q["name"], q["n"]) for q in n.log["a"]]), ("x_y", [("new_name", 1), ("x_y", 3)]))
+
+    def test_old_file(self):
+        with open(self.path, "w") as fh:
+            fh.write('{"a": "x_y", "b": "z_z"}')
+        n = s.Names(self.path)
+        self.assertEqual(n.map, {"a": "x_y", "b": "z_z"})
+        self.assertIsNone(n.log["a"][0]["first"])
+        n.put("a", "x_y", 0)
+        n.put("b", "other_name", 0)
+        n = s.Names(self.path)
+        self.assertEqual(n.log["a"], [{"name": "x_y", "first": "1970-01-01T00:00:00Z", "last": "1970-01-01T00:00:00Z", "n": 2}])
+        self.assertEqual(n.log["b"][0], {"name": "z_z", "first": None, "last": None, "n": 1})
+        self.assertEqual(n.map["b"], "other_name")
+
+    def test_the_longest_unseen_go_first(self):
+        n = s.Names(self.path)
+        n.KEEP = 2
+        for k in "abac":
+            n.put(k, "x_y", 0)
+        self.assertEqual(list(s.Names(self.path).map), ["a", "c"])
 
 
 class PopTests(unittest.TestCase):

@@ -24,7 +24,7 @@ class LampTests(unittest.TestCase):
         return json.loads(r.stdout)
 
     def test_the_games_minor_alone_is_no_warning(self):
-        self.assertEqual(self.run_js("return one({wpn:'min',shld:'min',radr:'min',cool:'off'})"), {"wpn": "ok", "shld": "ok", "radr": "on", "cool": "ok"})
+        self.assertEqual(self.run_js("return one({wpn:'min',shld:'min',radr:'min',cool:'off'})"), {"wpn": "ok", "shld": "ok", "radr": "ok", "cool": "ok"})
 
     def test_a_damaged_hull_keeps_every_amber(self):
         self.assertEqual(self.run_js("return one({wpn:'min',shld:'min',radr:'min'},{hull:99})"), {"wpn": "min", "shld": "min", "radr": "min"})
@@ -43,8 +43,8 @@ class LampTests(unittest.TestCase):
                          ["off off", "off maj", "off maj", "maj maj", "ok ok", "maj maj"])
 
     def test_events_stay_dark(self):
-        self.assertEqual(self.run_js("return ['misl','hit','prox','pwr'].map(k=>lampLook(k,'ok')).concat(lampLook('hit','maj'),lampLook('prox','min'),lampLook('radr','on'),lampLook('shld','off'))"),
-                         ["", "", "", "ok", "rd", "am", "", ""])
+        self.assertEqual(self.run_js("return ['misl','hit','prox','pwr'].map(k=>lampLook(k,'ok')).concat(lampLook('hit','maj'),lampLook('prox','min'),lampLook('shld','off'))"),
+                         ["", "", "", "ok", "rd", "am", ""])
 
     def test_the_styles_reach_main(self):
         self.assertIn(".ann i.ok{", sc_live_files._main())

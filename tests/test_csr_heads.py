@@ -146,6 +146,14 @@ class Plans(unittest.TestCase):
         got = P2.page("(()=>{ globalThis.MutationObserver=class{ observe(){} };const $=()=>({dataset:{pl:'7'}});" + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + js + "return ['Lorville','cave','xyzzy'].map(q=>{ PL.q=q; const i=placesEnter(); return i==null?null:i===7?'first':PLC.p[i][0]; }); })()")
         self.assertEqual(got, ["Lorville", "first", None])
 
+    def test_where_you_are(self):
+        js = "const d=" + json.dumps({k: self.d[k] for k in ("p", "t", "b", "s", "f", "a", "d")}) + ";PLC=d;"
+        got = P2.page("(()=>{ globalThis.MutationObserver=class{ observe(){} };" + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + js + """
+          const L=PLC.p.findIndex(p=>p[0]==='Lorville'), N=PLC.p.findIndex(p=>p[0]==='Levski'), M=PLC.p.findIndex(p=>p[0]==='New Babbage'); PLN={}; const none=plMe();
+          PLN={start:{i:L,body:'Hurston',sys:'stanton'}}; const a=plMe(); PLN={start:{i:null,name:'Your Position',body:'Hurston',sys:'stanton',xyz:pXyz(L)}}; const b=plMe();
+          return [none,a.n,a.km(L),a.km(N),b.n,Math.round(b.km(L)),b.km(N),Math.abs(a.km(M)-b.km(M))<1]; })()""")
+        self.assertEqual(got, [None, "Lorville", 0, None, "Your Position", 0, None, True])
+
     def test_the_search_finds_them(self):
         """1,595 places have a plan, the words found 91 construction sites, 2026-12-30"""
         src = sc_csr_places.PLACES_JS

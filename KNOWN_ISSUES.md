@@ -1,6 +1,6 @@
 # Known Issues
 
-Last updated: 2026-12-30 · CSR v2.0.0-beta.51
+Last updated: 2026-12-30 · CSR v2.0.0-beta.52
 
 Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
@@ -63,7 +63,7 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | Issue | Workaround |
 |---|---|
 | **FPS Kills, K/D and Accuracy.** *Game.* No longer in the game's logs. | None. |
-| **Reading Ranks.** Not tested at 720p, 4K, on ultrawide screens and with HDR. | Click a rank in the list to type the rep. |
+| **Reading Rep.** Not tested on ultrawide screens and with HDR. Strong colors behind mobiGlas can keep a page from being read. | Click a rank in the list to type the rep. |
 | **Choose Log Folder.** The Windows dialog can open behind the browser. | Check the taskbar, or paste the folder path. |
 | **3D Ships, Other Parts.** Racks of another kind and tractor beams don't change on the 3D ship. The Ballista can't launch. | The list of parts shows them. |
 | **Badger Repeater.** *Game.* No damage shown, its ammunition is missing in the game files. | None. |
