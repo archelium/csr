@@ -149,6 +149,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ### Improved
 - **Updates:** Check Again beside the last check while an update is waiting. Update installs the newest version.
 - **Updates:** Check Now says when no newer version was found, and offers updates while checks are off.
+- **Reputation:** Sort By stands right above the factions, one click instead of a menu.
 
 ### Fixed
 - **Reading Rep:** The button to save was cut off with many factions. It is called Save now.
