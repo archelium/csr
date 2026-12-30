@@ -420,6 +420,30 @@ class Real(unittest.TestCase):
     def test_size(self):
         self.assertLess(os.path.getsize(sc_specs.default_path(HERE)), 1_500_000)
 
+    def test_attachments_with_a_model_of_their_own_have_a_row(self):
+        """The Tracers and the FieldLites have the same numbers, but each color is another model."""
+        rows = {r[0]: r for r in sc_specs.catalog(REAL) if "_ubarrel_" in r[0]}
+        for cls, name in (("klwe_ubarrel_lasr_s1", "Tracer Laser Pointer Orange"), ("klwe_ubarrel_lasr_s1_02", "Tracer Laser Pointer Green"),
+                          ("nvtc_ubarrel_lasr_s1", "250-E Laser Pointer"), ("nvtc_ubarrel_flsh_s1_02", "FieldLite Flashlight Blue"),
+                          ("nvtc_ubarrel_flsh_s1_03", "FieldLite Flashlight Yellow"), ("nvtc_ubarrel_flsh_s1_04", "FieldLite Flashlight Red")):
+            self.assertEqual((rows[cls][1], rows[cls][6]), (name, []))
+        self.assertEqual([n for _, n in rows["nvtc_ubarrel_flsh_s1"][6]], ['FieldLite "Scorched" Flashlight'])      # the same model in another color
+        self.assertLessEqual(set(sc_specs.OWN_ROW), set(REAL.d["of"]))
+
+    def test_a_body_and_a_name_of_its_own_make_a_row(self):
+        rows = {r[0]: r for r in sc_specs.catalog(REAL)}
+        for cls, name in (("banu_melee_01", "Njakte Knife"), ("banu_melee_01_red01", "Myuda Knife"), ("banu_melee_01_blue01", "Pambada Knife"), ("banu_melee_01_green01", "Zogo Knife")):
+            self.assertEqual((rows[cls][1], rows[cls][6]), (name, []))
+        light = rows["rsi_deckcrew_undersuit_01_lum01_01"]
+        self.assertEqual([light[1]] + [n for _, n in light[6]], ["One Light Undersuit Red", "One Light Undersuit Teal", "One Light Undersuit Blue"])
+        self.assertFalse([n for r in rows.values() if r[1] == "Beacon Undersuit" for _, n in r[6] if "Beacon" not in n])
+
+    def test_nothing_is_lost_or_twice(self):
+        """Every class stands in one row, whichever rows there are. A saved loadout finds its item by the class."""
+        seen = [c for r in sc_specs.catalog(REAL) for c in [r[0]] + [s[0] for s in r[6]]]
+        self.assertEqual(len(seen), len(set(seen)))
+        self.assertLessEqual(set(sc_specs.OWN_ROW), set(seen))
+
 
 if __name__ == "__main__":
     unittest.main()
