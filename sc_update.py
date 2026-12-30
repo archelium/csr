@@ -38,6 +38,9 @@ NOTES_MAX = 40000                 # characters of release notes kept per version
 HISTORY = 40                      # versions before the running one in What's New
 CHECK_S = 3600
 RETRY_S = 300                     # after a failed check, twice as long each time up to CHECK_S. GitHub allows 60 requests an hour from one address
+GAP_S = 10                        # by hand: no second question within this after GitHub answered
+FRESH_S = 60                      # Update asks for the newest version when the last check is older than this
+FRESH_WAIT_S = 1.0                # and starts with the one it knows when GitHub takes longer
 START_S = 300                     # CSR just started: checks again when the last one is older than this
 QUIET_S = 600                     # after the game closed, and without an open page
 HEALTH_S = 90                     # how long the new version gets to answer
@@ -570,6 +573,7 @@ class Updater:
         self.result_file = os.path.join(self.dir, "result.json")
         self.last_file = os.path.join(self.dir, "last.json")         # which versions the last update went over, for What's New
         self.releases, self.checked, self.check_error = None, 0.0, False
+        self.asked, self.asking = None, threading.Lock()     # when GitHub was asked last, one question at a time
         self.started = False                 # this run has checked once
         self.failed, self.wait = 0.0, 0      # when a check last failed, and how long to leave GitHub alone after it
         self.p_failed, self.p_wait = 0.0, 0  # the same for the price file
@@ -643,9 +647,25 @@ class Updater:
             return True
         if not force and 0 <= self.now() - self.failed < self.wait:
             return False
+        with self.asking:
+            if force and self._asked_since(GAP_S):
+                return not self.check_error
+            return self._ask()
+
+    def _asked_since(self, seconds):
+        return self.asked is not None and 0 <= self.now() - self.asked < seconds
+
+    def _unasked(self, e):
+        """No connection: GitHub never heard it, the next click may ask at once."""
+        if not getattr(e, "code", 0):
+            self.asked = None
+
+    def _ask(self):
+        self.asked = self.now()
         try:
             rel = fetch_releases()
         except Exception as e:
+            self._unasked(e)
             self.check_error, self.failed, self.wait = True, self.now(), min(CHECK_S, max(RETRY_S, self.wait * 2))
             try:                                    # over the limit: GitHub says when it counts from zero again
                 h = e.headers if getattr(e, "code", 0) in (403, 429) else {}
@@ -655,6 +675,11 @@ class Updater:
                 pass
             self.host.log(f"update check failed: {e}")
             return False
+        if self.thread and self.thread.is_alive():      # an update began meanwhile, the page stays with its version
+            return True
+        return self._took(rel)
+
+    def _took(self, rel):
         self.releases, self.checked, self.check_error, self.wait = rel, self.now(), False, 0
         self.started = True
         try:
@@ -664,6 +689,30 @@ class Updater:
         except OSError:
             pass
         return True
+
+    def _freshen(self):
+        """Update was pressed: is there a newer one by now? No answer in a second, or none at all, changes nothing."""
+        if (self.mode() == "off" or os.environ.get("CSR_NO_UPDATE_CHECK") or self.st["phase"] == "ready"
+                or 0 <= self.now() - self.checked < FRESH_S or 0 <= self.now() - self.failed < self.wait
+                or self.thread and self.thread.is_alive() or not self.asking.acquire(timeout=FRESH_WAIT_S)):
+            return
+        try:
+            if self._asked_since(FRESH_S):              # a second click waited for the first
+                return
+            got, self.asked = [], self.now()
+
+            def ask():
+                try:
+                    got.append(fetch_releases())
+                except Exception as e:
+                    self._unasked(e)
+            t = threading.Thread(target=ask, name="update-fresh", daemon=True)
+            t.start()
+            t.join(FRESH_WAIT_S)
+            if got:
+                self._took(got[0])
+        finally:
+            self.asking.release()
 
     def prices(self, store, force=False):
         """Loads newer shop prices into `store` (sc_prices.Prices). The list of releases says whether there are any, so nothing is asked for
@@ -810,6 +859,8 @@ class Updater:
     # -- buttons --
     def start(self, auto=False):
         """Update, Try Again or Restart Now. False when there is nothing to start."""
+        if not auto:
+            self._freshen()
         with self.lock:
             if self.thread and self.thread.is_alive():
                 return False

@@ -78,6 +78,24 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.show(target=T, game=True)[2], "Update After Playing")
         self.assertEqual(self.show(target=dict(T, can=False))[2], "Download From GitHub")
 
+    def test_check_again(self):
+        """beside the last check while an update is known and nothing runs. The big button stays Update"""
+        def again(js="", **u):
+            code = STUB + UI.UPDATE_JS + "\nwindow.renderUpdates(" + json.dumps(dict(BASE, **u)) + ");" + js + \
+                "process.stdout.write(JSON.stringify([!E['sec .up-c'].hidden,(E['sec .up-c span']||{}).textContent,E['sec .up-go'].textContent,!!E['sec .up-go'].disabled]));"
+            r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stderr[-900:])
+            return json.loads(r.stdout)
+        a = again(target=T)
+        self.assertTrue(a[0] and a[1].startswith("Last Check "), a)
+        self.assertEqual(a[2:], ["Update", False])
+        self.assertEqual(again("E['sec .up-c button'].onclick();", target=T)[1:], ["Checking", "Update", False])
+        self.assertEqual(again("E['sec .up-go'].onclick();", target=T)[2:], ["Update", True])        # one click is enough
+        for u in (dict(target=T, game=True), dict(target=dict(T, can=False)), dict(target=T, phase="failed", error="offline")):
+            self.assertTrue(again(**u)[0], u)
+        for u in ({}, *(dict(target=T, phase=p) for p in ("download", "verify", "prompt", "install", "restart", "queued", "ready"))):
+            self.assertFalse(again(**u)[0], u)
+
     def test_the_alert_is_read_with_the_page(self):
         code = STUB + UI.UPDATE_JS + "\nwindow.renderUpdates(" + json.dumps(dict(BASE, target=T)) + "); notifAdd({id:'crash',kind:'crash'}); const a=notifUnread; window.updShow(); process.stdout.write(JSON.stringify([a,notifUnread,NOTIF.map(e=>e.kind)]));"
         r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
