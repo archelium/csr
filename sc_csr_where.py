@@ -30,7 +30,7 @@ const WH_PAGES={
     put:s=>{ Object.assign(PK_MEM,s.mem||{}); flPut('lo',s.fl); LO.find=s.find||''; LO.every=!!s.every; const L=s.view==='one'?LO.cur&&LO.cur.id===s.id?LO.cur:loFind(s.id):null; Object.assign(LO,{view:L?'one':'',cmp:null,say:null,slot:s.slot||null}); if(L){ if(L!==LO.cur) loUse(L); Object.assign(HG,{pick:s.pick||'',who:s.who||'',open:s.open||''}); GSV.at=s.step||''; pkLoad(); } LO.want=s.view==='one'&&!L?s:null; }},
   blueprints:{at:()=>({key:BP.key,grp:BP.grp,mode:BP.mode,type:BP.type,size:BP.size,q:BP.q,tab:BP.tab,way:BP.way,from:BP.from}), put:s=>Object.assign(BP,s), on:s=>s.key==null?'':String(s.key), look:s=>s.key==null?[s.grp,s.mode,s.type,s.size,s.q]:[], detail:s=>s.key!=null},
   ships:{at:()=>({sort:SHIP_SORT,q:SHIP_Q}), put:s=>{ SHIP_SORT=s.sort; SHIP_Q=s.q||''; }, look:s=>[s.sort,s.q]},
-  ship:{at:()=>({n:SHIP}), put:s=>{ SHIP=s.n; }, on:s=>s.n||'', detail:()=>true},
+  ship:{at:()=>({n:SHIP,from:SHIP_FROM}), put:s=>{ SHIP=s.n; SHIP_FROM=s.from||'ships'; }, on:s=>s.n||'', detail:()=>true},
   reputation:{at:()=>({f:REP.f,all:REP.all}), put:s=>{ REP.f=s.f; REP.all=!!s.all; }},
   places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,pl:PL.pl,back:PL.back,mine:!!PL.mine,site:SITE.i,from:SITE.from}), put:({site,from,...s})=>{ Object.assign(PL,s,{grp:new Set(s.grp||[])}); siteSet(site??null,from); }, on:s=>s.site!=null?'site '+s.site:s.back?'from '+s.back:'', look:s=>s.site==null?[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.pl,s.mine]:[], detail:s=>s.site!=null},
 };
