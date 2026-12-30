@@ -151,6 +151,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **JOBS:** Contracts and the route with all stops, time and fuel.
 
 ### Improved
+- **Reputation:** Each faction once, its kinds of rep beside it. Sort By Name, Next Rank or Rep.
+- **Blueprints:** Unlocked for the ones you have, Contract Available for the ones you can get now. Green only for unlocked ones.
 - **Squad on MAIN:** Room for long distances with five others.
 
 ## [2.0.0-beta.50] — 2026-12-30
