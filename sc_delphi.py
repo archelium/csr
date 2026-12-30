@@ -3,7 +3,9 @@
 One look: the text of the picture (Windows' own recognition, sc_screen.Ocr) says whose page it is and where the rank names stand.
 Four cards a row, in the order of the ladder. Over each name is its bar: bright as far as you are, the ranks before are full.
 Everything is measured in heights of the text, so the size of the picture doesn't matter. Nothing here saves or sends anything.
-Reader looks twice a second while the button on the Reputation page is on and the game is in front. A rank counts when two looks agree."""
+Reader looks twice a second while the button on the Reputation page is on and the game is in front. A rank counts when two looks agree.
+A faction with a second section has a bright scroll bar, so CSR can say "Scroll Down". Two factions had one on 18 real pages, the
+rank lists have eight with two ladders: only the picture tells."""
 import difflib
 import re
 import threading
@@ -64,6 +66,35 @@ def page(lines):
         else:
             tr["cells"].append({"text": t, "x": x, "y": y, "end": y, "h": h})
     return {"title": title, "unit": th, "tracks": [t for t in tracks if t["cells"]]}
+
+
+def in_glas(lines):
+    """Is mobiGlas open, on whatever app? Its row of apps stands at the bottom."""
+    nav = [r[1] for t, r in lines if _norm(t) in NAV]
+    return any(sum(abs(v - q) < 20 for q in nav) > 3 for v in nav)
+
+
+def below(px, w, h_all, lines):
+    """Is there more under what the page shows? A page with a second section has a bright scroll bar at its right edge: white where
+    you are, blue for the rest. The others have a thin gray line there. Measured in widths of the word "Dossier"."""
+    x, y, u, _ = next(r for t, r in lines if _norm(t) in ("dossier", "careerdossier"))
+    side, white, blue = max(3, round(.09 * u)), [], []
+    rows = range(int(y + 3.4 * u), min(h_all, int(y + 10.1 * u)), max(1, round(.04 * u)))
+    for j in rows:
+        hit = 0
+        for i in range(int(x + 11.6 * u), min(w - side, int(x + 13.2 * u))):
+            o, p, q = 4 * (j * w + i), 4 * (j * w + i - side), 4 * (j * w + i + side)
+            red, more = px[o + 2] - max(px[p + 2], px[q + 2]), px[o] - max(px[p], px[q])
+            if red > 60 and red > .7 * more:
+                hit = 2
+                break
+            if more > 45:
+                hit = 1
+        if hit:
+            (white if hit == 2 else blue).append(j)
+    if len(white) < .2 * len(rows) or len(blue) < .15 * len(rows) or len(white) + len(blue) < .7 * len(rows):
+        return False
+    return sum(white) / len(white) < sum(blue) / len(blue)
 
 
 def grid(cells):
@@ -165,6 +196,12 @@ def standing(fills, lines, steps):
     return now[0], fills[now[0]]
 
 
+def section(faction, ladders):
+    """The name of a ladder's section in mobiGlas: "Red Wind Linehaul (Standing)" says it, of the others the ranks do."""
+    m = re.search(r"\((.*)\)$", faction)
+    return m[1] if m else "Hauling" if any(s[0] == "Rookie" for s in ladders.get(faction) or ()) else "Standing"
+
+
 def rep_of(steps, rank, part):
     """Rep at `part` of the way through a rank, the top rank is its step."""
     a = steps[rank][1]
@@ -205,20 +242,23 @@ TALL = 1440                     # larger pictures are taken in this height
 
 
 class Reader:
-    """Reads while it is on. rows: what was read, by faction track. Pictures stay in memory for one look."""
+    """Reads while it is on. rows: what was read, by faction track. Pictures stay in memory for one look.
+    want: the factions CSR knows rep of. said("read", "scroll" or "all"): something for the ear."""
 
-    def __init__(self, ladders, ocr=None, window=None, shot=None, sleep=time.sleep, now=time.monotonic):
+    def __init__(self, ladders, ocr=None, window=None, shot=None, sleep=time.sleep, now=time.monotonic, said=None, clock=time.time):
         import sc_screen
         self.ladders, self.ocr = ladders, ocr or sc_screen.Ocr
         self.window, self.shot, self.sleep, self.now = window or sc_screen.game_window, shot or sc_screen.grab, sleep, now
         self.lock, self.on, self.rows, self.wait = threading.Lock(), False, {}, {}
         self.state, self.last, self.asked, self.run_no = "off", None, 0.0, 0
+        self.said, self.clock, self.want, self.two, self.told, self.here, self.full = said or (lambda kind: None), clock, [], set(), set(), None, False
 
-    def start(self, keep=False):
+    def start(self, keep=False, want=()):
         """keep: go on with what was read, for the pages that are still missing."""
         with self.lock:
             if not keep:
-                self.rows, self.last = {}, None
+                self.rows, self.last, self.two = {}, None, set()
+            self.want, self.told, self.here, self.full = sorted({base(f) for f in want}), set(), None, False
             self.on, self.wait, self.state = True, {}, "away"
             self.asked, self.run_no = self.now(), self.run_no + 1
             n = self.run_no
@@ -228,6 +268,27 @@ class Reader:
         with self.lock:
             self.on, self.state = False, "off"
 
+    def _done(self):
+        """({faction: its read sections}, [factions with a second section that is missing])"""
+        got = {}
+        for r in self.rows.values():
+            if "rep" in r:
+                got.setdefault(r["title"], []).append(r["faction"])
+        return got, sorted(t for t in self.two if len(got.get(t, ())) < 2)
+
+    def _half(self, title, got):
+        have = got.get(title, [])
+        miss = [f for f in self.ladders if base(f) == title and f not in have]
+        return {"name": title, "have": section(have[0], self.ladders) if have else "", "miss": section(miss[0], self.ladders) if len(miss) == 1 else ""}
+
+    def progress(self):
+        """{n, of: factions read and known, here: the one on the screen that goes on below, half: all of those, left: not opened}"""
+        with self.lock:
+            got, half = self._done()
+            return {"n": len([t for t in got if t not in half]), "of": len(set(self.want) | set(got) | set(half)),
+                    "here": self._half(self.here, got) if self.here in half else None, "half": [self._half(t, got) for t in half],
+                    "left": [t for t in self.want if t not in got and t not in half]}
+
     def answer(self):
         """What the page shows, and its sign of life."""
         with self.lock:
@@ -235,8 +296,10 @@ class Reader:
             return {"on": self.on, "state": self.state, "last": self.last,
                     "rows": sorted(self.rows.values(), key=lambda r: (r.get("faction") or r["title"], r["track"]))}
 
-    def take(self, seen):
-        """The rows of one look. A rank counts at its second look alike, a page that can't be read at its fourth."""
+    def take(self, seen, more=False):
+        """The rows of one look. A rank counts at its second look alike, a page that can't be read at its fourth.
+        more: the page goes on below."""
+        new = False
         with self.lock:
             for r in seen:
                 k = r.get("faction") or (r["title"], r["track"])        # scrolled, a section can be without its heading
@@ -250,11 +313,24 @@ class Reader:
                         del self.rows[q]
                 elif "rep" in r or n < 4 or any("rep" in v for v in mine.values()):
                     continue
-                self.rows[k] = dict(r, track=r["track"] or self.rows.get(k, {}).get("track", ""))
+                new = new or "rep" in r and "rep" not in self.rows.get(k, {})
+                self.rows[k] = dict(r, track=r["track"] or self.rows.get(k, {}).get("track", ""), at=self.clock())
                 self.last = r["title"]
+            title = seen[0]["title"] if seen else None
+            self.here = title
+            if title and more and title == self.last:
+                self.two.add(title)
+            got, half = self._done()
+            kind = "scroll" if title in half and more and title not in self.told else "read" if new else None
+            if kind == "scroll":
+                self.told.add(title)
+            if got and not half and not self.full and all(t in got for t in self.want):
+                self.full, kind = True, "all" if new else kind
+        if kind:
+            self.said(kind)
 
     def look(self, eye):
-        """"away" (the game isn't in front), "other" (not the page) or "page"."""
+        """"away" (the game isn't in front), "other" (no mobiGlas), "glas" (another app of it) or "page"."""
         win = self.window()
         if win is None:
             return "away"
@@ -262,9 +338,10 @@ class Reader:
         th = min(h, TALL)
         tw = max(1, w * th // h)
         px = self.shot(x, y, w, h, tw, th)
-        seen = read(eye.read(tw, th, px), px, tw, th, self.ladders)
-        self.take(seen)
-        return "page" if seen else "other"
+        lines = eye.read(tw, th, px)
+        seen = read(lines, px, tw, th, self.ladders)
+        self.take(seen, bool(seen) and below(px, tw, th, lines))
+        return "page" if seen else "glas" if in_glas(lines) else "other"
 
     def run(self, n):
         eye, bad, begin = None, 0, self.now()

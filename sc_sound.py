@@ -15,6 +15,7 @@ RATE = 22050
 PACK = "sc_sounds.bin"
 CUES = ("pull", "sink", "gear", "misl", "misl2", "c_hull", "c_o2", "c_helm", "shields", "ready", "arrive", "share", "party", "launch", "w_power",
         "w_thrust", "w_hull", "h100", "h50", "h30", "h20", "h10", "order", "find")
+RANK_CUES = ("rk_read", "rk_scroll", "rk_all")     # only on the PC, while ranks are read off mobiGlas
 VERSION = "12"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 _LOCK = threading.Lock()
@@ -69,6 +70,12 @@ def tones(cue):
         return swell((294, 440, 587), 1.0, 0.45) + quiet(2.0) + swell((294, 440, 587), 1.0, 0.45)
     if cue == "order":      # the squad: two notes up for an order, one low pair for a find
         return bell(((392, 0, 0.55), (523, 0.26, 0.8)))
+    if cue == "rk_read":    # ranks: one soft note, a low pair for "scroll down", two rising ones when all are read
+        return bell(((392, 0, 0.6),), 0.3)
+    if cue == "rk_scroll":
+        return bell(((262, 0, 0.8), (220, 0.3, 1.0)), 0.36)
+    if cue == "rk_all":
+        return bell(((392, 0, 0.8), (523, 0.35, 1.2)), 0.32)
     if cue == "find":
         return bell(((440, 0, 0.7), (330, 0.02, 0.7)), 0.3)
     if cue in ("launch", "arrive"):
@@ -111,7 +118,7 @@ def _packed(cue):
 
 def cue_file(cue, folder):
     """Path of a cue's WAV, written on the first call. None for an unknown cue. Without the pack plain tones, tried again next time."""
-    if cue not in CUES:
+    if cue not in CUES + RANK_CUES:
         return None
     with _LOCK:
         d = os.path.join(folder, "sounds")
@@ -119,7 +126,7 @@ def cue_file(cue, folder):
         if os.path.exists(path):
             return path
         os.makedirs(d, exist_ok=True)
-        blob = _packed(cue)
+        blob = wav(tones(cue)) if cue in RANK_CUES else _packed(cue)
         if blob is None:
             blob, path = wav(tones(cue)), os.path.join(d, "%s-tone.wav" % cue)
         tmp = path + ".part"
@@ -164,7 +171,7 @@ def cue_bytes(cue, folder):
 def play(body, folder):
     """Play a cue on the PC: {"cue": name, "vol": 10-100}, "stop" ends the one playing. {"ok", "status"}."""
     cue = body.get("cue") if isinstance(body, dict) else None
-    if cue != "stop" and cue not in CUES:
+    if cue != "stop" and cue not in CUES + RANK_CUES:
         return {"ok": False, "status": "NOT_ALLOWED"}
     try:
         import winsound

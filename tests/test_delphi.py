@@ -88,6 +88,32 @@ class Pages(unittest.TestCase):
         self.assertIn("Foxwell Enforcement (Security)", LADDERS)
 
 
+    def scroll(self, y0, y1, white=(230, 240, 250), blue=(150, 110, 60)):
+        """a page of 1200 x 700 with a bar at its right edge, white from y0 to y1, blue for the rest"""
+        w, h, u = 1200, 700, 47
+        px = bytearray((40, 36, 32, 0) * (w * h))
+        for y in range(218, 540):
+            c = white if y0 <= y < y1 else blue
+            for x in range(1096, 1101):
+                px[4 * (y * w + x):4 * (y * w + x) + 3] = bytes(c)
+        return px, w, h, [("DOSSIER", (519, 64, u, 9))]
+
+    def test_scroll_down(self):
+        self.assertTrue(d.below(*self.scroll(218, 375)))
+        self.assertFalse(d.below(*self.scroll(380, 540)))                       # at its end
+        self.assertFalse(d.below(*self.scroll(218, 540)))
+        self.assertFalse(d.below(*self.scroll(0, 0, blue=(70, 66, 62))))        # the thin gray line of a page with one section
+
+    def test_mobiglas_with_another_app(self):
+        row = [(t, (50 * i, 600 + i % 3, 40, 10)) for i, t in enumerate(("HOME", "HEALTH", "COMMS", "MAPS", "ASSETS"))]
+        self.assertTrue(d.in_glas(row))
+        self.assertFalse(d.in_glas(row[:3]))
+        self.assertFalse(d.in_glas([(t, (x, 90 * i, w, h)) for i, (t, (x, _, w, h)) in enumerate(row)]))
+
+    def test_sections(self):
+        self.assertEqual([d.section(f, LADDERS) for f in ("Red Wind Linehaul", "Red Wind Linehaul (Standing)", "Foxwell Enforcement", "Foxwell Enforcement (Security)")], ["Hauling", "Standing", "Standing", "Security"])
+
+
 class Standing(unittest.TestCase):
     STEPS = [["Not Eligible", -100], ["A", 0], ["B", 100], ["C", 300]]
 
@@ -111,7 +137,25 @@ class Looks(unittest.TestCase):
     bad = staticmethod(lambda track="Hauling", **k: dict({"title": "Acme", "track": track, "why": "unknown"}, **k))
 
     def rows(self):
-        return self.r.answer()["rows"]
+        return [{k: v for k, v in r.items() if k != "at"} for r in self.r.answer()["rows"]]
+
+    def test_what_is_missing_and_what_is_heard(self):
+        said, two = [], {"Acme": 1, "Acme (Standing)": 1, "Bolt": 1}
+        q = d.Reader({"Acme": [["Rookie", 0]], "Acme (Standing)": [["Applicant", 0]], "Bolt": [["Applicant", 0]], "Cord": [["Applicant", 0]]}, ocr=mock.Mock, window=lambda: None, shot=None, said=said.append, clock=lambda: 77.0)
+        q.want = ["Acme", "Bolt"]
+        self.assertEqual(q.progress(), {"n": 0, "of": 2, "here": None, "half": [], "left": ["Acme", "Bolt"]})
+        look = lambda f, title, more=False: [q.take([self.row(faction=f, title=title, track="")], more) for _ in range(3)]
+        look("Acme (Standing)", "Acme", True)
+        half = {"name": "Acme", "have": "Standing", "miss": "Hauling"}
+        self.assertEqual((said, q.progress()), (["scroll"], {"n": 0, "of": 2, "here": half, "half": [half], "left": ["Bolt"]}))
+        look("Bolt", "Bolt")
+        self.assertEqual((said, q.progress()), (["scroll", "read"], {"n": 1, "of": 2, "here": None, "half": [half], "left": []}))
+        look("Acme (Standing)", "Acme", True)                       # back on it: it is on the screen again, one tone was enough
+        self.assertEqual((said, q.progress()["here"]), (["scroll", "read"], half))
+        look("Acme", "Acme")
+        self.assertEqual((said, q.progress()), (["scroll", "read", "all"], {"n": 2, "of": 2, "here": None, "half": [], "left": []}))
+        look("Cord", "Cord")                                        # one more than CSR knew of
+        self.assertEqual((said[-1], q.progress()["of"], q.answer()["rows"][0]["at"]), ("read", 3, 77.0))
 
     def test_two_alike(self):
         self.r.take([self.row(.5)])
@@ -243,6 +287,63 @@ class Saving(unittest.TestCase):
         self.assertFalse(sc_stats.ranks_do([1])["ok"])
         self.assertEqual(self.own(), {})
 
+    def test_undo_brings_back_counted_and_typed(self):
+        page = {"channel": "LIVE", "account": "Pilot"}
+        sc_stats.save_own_rep(dict(page, faction="Acme", rep=700))
+        typed = self.own()["Acme"]
+        self.save(["Acme", 1650])
+        self.save(["Acme", 900], anyway=True)
+        self.assertEqual(self.own()["Acme"]["rep"], 900)
+        got = sc_stats.ranks_do(dict(page, do="undo"))
+        self.assertEqual((got["ok"], self.own()["Acme"], got["plan"]["rep"]["Acme"]["have"]), (True, typed, 700))
+        self.assertFalse(sc_stats.ranks_do(dict(page, do="undo"))["ok"])        # once
+        sc_stats.save_own_rep(dict(page, faction="Acme", rep=""))
+        self.save(["Acme", 200])
+        got = sc_stats.ranks_do(dict(page, do="undo"))
+        self.assertEqual((self.own(), got["plan"]["rep"]["Acme"]["have"]), ({}, 300))
+        self.assertFalse(sc_stats.ranks_do({"do": "undo", "channel": "LIVE", "account": "Nobody"})["ok"])
+
+    def test_a_reading_below_a_proven_rank_is_held_back(self):
+        known = sc_plan.KnownRep({"Acme": 300}, {"Acme": {"rep": 500, "standing": "Junior", "at": "2026-05-05T10:00:00", "reason": ""}})
+        with mock.patch.object(sc_stats, "known_rep", lambda s: known):
+            got = self.save(["Acme", 200])
+            self.assertEqual((got["ok"], got["held"], self.own()), (True, [{"faction": "Acme", "rep": 200, "standing": "Junior"}], {}))
+            self.assertEqual(self.save(["Acme", 500])["held"], [])
+            self.assertEqual((self.save(["Acme", 200], anyway=True)["held"], self.own()["Acme"]["rep"]), ([], 200))
+            known.proven["Acme"]["at"] = "2999-01-01T00:00:00"               # accepted after the reading
+            self.assertEqual(self.save(["Acme", 210])["held"], [])
+
+    def test_counts_from_the_reading_not_from_done(self):
+        r = d.Reader(LADDERS, ocr=mock.Mock, window=lambda: None, shot=None)
+        r.rows["Acme"] = {"faction": "Acme", "title": "Acme", "track": "", "rank": "B", "rep": 1650, "at": 1780000000.0}
+        with mock.patch.object(sc_stats, "_RANKS", r):
+            self.save(["Acme", 1650])
+        self.assertEqual(self.own()["Acme"]["at"], sc_stats.datetime.fromtimestamp(1780000000).isoformat(timespec="seconds"))
+
+    def test_the_tone_switch(self):
+        with mock.patch.object(sc_stats.sc_sound, "play") as p:
+            sc_stats._rank_tone("read")
+            self.assertFalse(sc_stats.ranks_do({"do": "tone", "on": False})["tone"])
+            sc_stats._rank_tone("all")
+            self.assertFalse(sc_stats.ranks_do({"do": "tone", "on": "x"})["ok"])
+        self.assertEqual([c.args[0]["cue"] for c in p.call_args_list], ["rk_read"])
+
+    def test_tones_are_soft_and_low(self):
+        """slow notes under 700 Hz, no click at either end"""
+        for c in sc_stats.sc_sound.RANK_CUES:
+            a, rate = sc_stats.sc_sound.tones(c), sc_stats.sc_sound.RATE
+            hz = sum(x < 0 <= y for x, y in zip(a, a[1:])) / (len(a) / rate)
+            self.assertTrue(180 < hz < 700 and .5 < len(a) / rate < 2 and max(map(abs, a)) < 16000 and max(map(abs, a[:40])) < 700 and abs(a[-1]) < 300, (c, hz))
+        self.assertTrue(sc_stats.sc_sound.cue_file("rk_read", self.dir.name).endswith(".wav"))
+
+    def test_kestrel_gets_it_only_while_reading(self):
+        self.assertIsNone(sc_stats.ranks_live())
+        with mock.patch.object(d.threading, "Thread"):
+            sc_stats.ranks_do({"do": "start", "want": ["Acme", "Nobody", 5]})
+            self.assertEqual(sc_stats.ranks_live(), {"n": 0, "of": 1, "here": None, "half": [], "left": ["Acme"], "state": "away"})
+            sc_stats.ranks_do({"do": "stop"})
+        self.assertIsNone(sc_stats.ranks_live())
+
     def test_start_and_stop_save_nothing(self):
         with mock.patch.object(d.threading, "Thread"):
             self.assertTrue(sc_stats.ranks_do({"do": "start"})["on"])
@@ -266,48 +367,66 @@ class Window(unittest.TestCase):
         part = lambda s, a, b: s[s.index(a):s.index(b, s.index(a))]
         code = """
 const POST=[],EL={},currentChannel='LIVE',currentAccount='Pilot',PIC_OFF=false,OWN_CHK='x',PLAN={rep:%s},DATA={missions:{factions:%s}},ACC={csr:{plan:PLAN}},A=()=>ACC,planOf=()=>ACC.csr.plan;
-const ROWS=%s; let drawn=0, state='page', fail=null, box=null; const redraw=()=>{drawn++;}, modal=(id,on)=>{ box.on=on; }, setInterval=()=>1, clearInterval=()=>{}, addEventListener=()=>{};
+const ROWS=%s; let drawn=0, state='page', fail=null, box=null, rows=ROWS, held=[], prog={n:4,of:4,here:null,half:[],left:[]}; const dayLong=d=>d, OWN=f=>PLAN.rep[f]; const redraw=()=>{drawn++;}, modal=(id,on)=>{ box.on=on; }, setInterval=()=>1, clearInterval=()=>{}, addEventListener=()=>{};
 const esc=s=>String(s).replace(/&/g,'&amp;'), attrEsc=esc, fmt=n=>n.toLocaleString('en-US'), plural=(n,w)=>fmt(n)+' '+w+(n===1?'':'s'), coinOf=f=>'<svg></svg>', FAC_SHORT={}, CSS={escape:s=>s};
-const document={activeElement:null,addEventListener(){},body:{append(m){ box=m; }},createElement:()=>({on:false,innerHTML:'',addEventListener(){},contains:()=>false,querySelector:q=>({focus(){},scrollTop:0})})};
+const document={activeElement:null,addEventListener(){},body:{append(m){ box=m; }},createElement:()=>({on:false,innerHTML:'',addEventListener(){},contains:()=>false,querySelector:q=>({focus(){},select(){},scrollTop:0})})};
 const $=q=>q==='#rkModal'?box:null;
-const fetch=async(u,o)=>{ const b=o&&o.body?JSON.parse(o.body):null; if(b) POST.push(b); return {json:async()=>b&&b.do==='save'?(fail?{ok:false,error:fail}:{ok:true,plan:{rep:{}}}):{ok:true,on:true,state,last:'Acme',rows:ROWS}}; };
+const fetch=async(u,o)=>{ const b=o&&o.body?JSON.parse(o.body):null; if(b) POST.push(b); return {json:async()=>b&&b.do==='save'?(fail?{ok:false,error:fail}:{ok:true,held,plan:{rep:{...planOf().rep,...Object.fromEntries(b.ranks.filter(r=>!held.some(h=>h.faction===r[0])).map(([f,n])=>[f,{...OWN(f),have:n,now:'Junior'}]))}}}):b&&b.do==='undo'?{ok:true,plan:PLAN}:{ok:true,on:true,state,last:'Acme',rows,progress:prog,tone:true}}; };
 """ % (json.dumps(rep), json.dumps({f: {"l": L} for f in rep}), json.dumps(self.ROWS)) + part(steel, "const facBase=", "\n") + "\n" + part(steel, "const facName=", "\n") + "\n" + part(pages, "const repOf=", "// the way from") + sc_csr_ranks.RANKS_JS + """
-const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(), click=async d=>{ await rkClick({target:{closest:q=>q==='[data-rkrow]'?(d.row?{dataset:{rkrow:d.row}}:null):(d.rk?{dataset:{rk:d.rk}}:null)}}); };
-const ticks=()=>[...box.innerHTML.matchAll(/aria-checked="(\\w+)" data-rkrow="([^"]*)"/g)].map(m=>[m[2],m[1]==='true']);
+const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(), click=async d=>{ await rkClick({target:{closest:q=>q==='[data-rkrow]'?(d.row?{dataset:{rkrow:d.row}}:null):(d.rk?{dataset:{rk:d.rk,f:d.f}}:null)}}); };
 (async()=>{ const out=await (async()=>{""" + body + "})(); console.log(JSON.stringify(out)); process.exit(0); })();"
         r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-900:])
         return json.loads(r.stdout)
 
-    def test_while_reading(self):
-        a, b, c = self.js("await rkOpen(); const a=text(); state='away'; await rkPoll(); const b=text(); await click({rk:'close'}); return [a,b,[box.on,POST]]")
-        self.assertIn("The game has to be in front while CSR reads.", a)
-        self.assertIn("4 Read 2 Not Read", a)
-        self.assertRegex(a, r"Dune Junior Fir Cancel")             # counted, its page not read yet. Gum has no rep and isn't there
-        self.assertIn("Game Not in Front", b)
-        self.assertEqual(c, [False, [{"do": "start", "keep": False}, {"do": "stop"}]])
+    def test_the_first_step_moves_on_by_itself(self):
+        a, b, c, post = self.js("rows=[]; state='away'; await rkOpen(); const a=text(); state='glas'; await rkPoll(); const b=text(); state='page'; await rkPoll(); const c=text(); await click({rk:'close'}); return [a,b,c,POST]")
+        self.assertIn("Open mobiGlas, Then Rep F1 in the game Game Not in Front", a)
+        self.assertIn("mobiGlas Open, Rep Is Not", b)
+        self.assertIn("Click Every Faction On the left, one after the other Reading", c)
+        self.assertEqual(post, [{"do": "start", "keep": False, "want": ["Acme", "Bolt", "Dune", "Fir"]}, {"do": "stop"}])      # Gum and Cord have no rep
 
-    def test_lower_is_marked_and_not_ticked(self):
-        t, ticks, post = self.js("await rkOpen(); await click({rk:'check'}); const t=text(), k=ticks(); await click({rk:'save'}); return [t,k,POST.at(-1)]")
-        self.assertEqual(ticks, [["Acme", True], ["Bolt", False], ["Cord", True], ["Dune", True]])
-        self.assertIn("1 Below CSR's Count", t)
-        self.assertIn("Cord Barter & Trade Senior Top 2,000", t.replace("&amp;", "&"))
-        self.assertIn("Elm, Security Not in CSR's List Fir, Standing Not Read", t)
-        self.assertEqual(post, {"do": "save", "channel": "LIVE", "account": "Pilot", "ranks": [["Acme", 1250], ["Cord", 2000], ["Dune", 1270]]})      # Dune: the bar is good to 2 %
+    def test_scroll_down_and_what_is_left(self):
+        t = self.js("prog={n:3,of:6,here:{name:'Bolt',have:'Standing',miss:'Hauling'},half:[{name:'Bolt',have:'Standing',miss:'Hauling'}],left:['Fir']}; await rkOpen(); await rkPoll(); return text()")
+        self.assertIn("Bolt: Scroll Down Standing is read, Hauling is missing.", t)
+        self.assertIn("3 of 6 Factions", t)
+        self.assertRegex(t, r"Acme Cord Dune Bolt 1 of 2 Fir")
 
-    def test_your_ticks_stay_when_reading_more(self):
-        k, post, end = self.js("await rkOpen(); await click({rk:'check'}); await click({row:'Bolt'}); await click({row:'Acme'}); await click({rk:'more'}); await click({rk:'check'}); const k=ticks(); await click({rk:'save'}); return [k,POST.at(-1).ranks,[box.on,drawn]]")
-        self.assertEqual(k, [["Acme", False], ["Bolt", True], ["Cord", True], ["Dune", True]])
-        self.assertEqual([r[0] for r in post], ["Bolt", "Cord", "Dune"])
-        self.assertEqual(end, [False, 1])
+    def test_done_saves_everything_also_what_is_lower(self):
+        t, post, on = self.js("prog={n:3,of:6,here:null,half:[{name:'Bolt',have:'Standing',miss:'Hauling'}],left:['Gum']}; await rkOpen(); await rkPoll(); await click({rk:'done'}); return [text(),POST.at(-1),[box.on,drawn]]")
+        self.assertEqual(post, {"do": "save", "channel": "LIVE", "account": "Pilot", "ranks": [["Acme", 1250], ["Bolt", 650], ["Cord", 2000], ["Dune", 1250]]})
+        self.assertIn("4 Ranks Saved Saved", t)
+        self.assertIn("Bolt Hauling Junior 650 1,900", t)
+        self.assertIn("Cord Barter & Trade Junior 2,000 \u2013", t.replace("&amp;", "&"))
+        self.assertIn("4 Not Read Bolt: scroll down for Hauling. Not opened: Gum. Not readable: Fir. Not in CSR's list: Elm Read These", t)
+        self.assertNotRegex(t, "Below|Count")
+        self.assertEqual(on, [True, 1])
 
-    def test_a_failed_save_keeps_the_list(self):
-        t, on = self.js("await rkOpen(); await click({rk:'check'}); fail='Not saved.'; await rkClick({target:{closest:q=>q==='[data-rk]'?{dataset:{rk:'save'}}:null}}); return [text(),[box.on,drawn]]")
-        self.assertIn("Not saved.", t)
+    def test_held_back_and_saved_anyway(self):
+        a, b, post = self.js("held=[{faction:'Bolt',rep:650,standing:'Senior'}]; await rkOpen(); await rkPoll(); await click({rk:'done'}); const a=text(); held=[]; await click({rk:'anyway',f:'Bolt'}); return [a,text(),POST.at(-1)]")
+        self.assertIn("3 Ranks Saved", a)
+        self.assertIn("Bolt Not Saved Read as Junior. A contract you accepted needs Senior. Read Again Save Anyway", a)
+        self.assertIn("4 Ranks Saved", b)
+        self.assertEqual((post["ranks"], post["anyway"]), ([["Bolt", 650]], True))
+
+    def test_typing_the_rep_and_undo(self):
+        t, bad, post, end, last = self.js("""await rkOpen(); await rkPoll(); await click({rk:'done'}); await click({row:'Acme'}); const t=box.innerHTML.includes('data-rkform="Acme"');
+          const type=v=>rkType({preventDefault(){},target:{closest:()=>({dataset:{rkform:'Acme'},rep:{value:v}})}}); type('abc'); const bad=text(); type('1,300'); await 0; await new Promise(r=>setTimeout(r,5)); const p=POST.at(-1), end=text(); await click({rk:'undo'}); return [t,bad,p,end,[text(),POST.at(-1)]]""")
+        self.assertTrue(t)
+        self.assertIn("Rep must be a whole number.", bad)
+        self.assertEqual((post["ranks"], post["anyway"]), ([["Acme", 1300]], True))
+        self.assertIn("Acme Standing Junior 1,300 300", end)                # what was there before the first save
+        self.assertIn("Your ranks are as they were before.", last[0])
+        self.assertEqual(last[1], {"do": "undo", "channel": "LIVE", "account": "Pilot"})
+
+    def test_a_failed_save_can_be_tried_again(self):
+        t, on, u = self.js("await rkOpen(); await rkPoll(); fail='Not saved.'; await click({rk:'done'}); const t=text(), o=[box.on,drawn]; fail=null; await click({rk:'save'}); return [t,o,text()]")
+        self.assertRegex(t, r"Not saved\. Try Again")
         self.assertEqual(on, [True, 0])
+        self.assertIn("4 Ranks Saved", u)
 
-    def test_nothing_saved_before_the_list(self):
-        self.assertEqual([p["do"] for p in self.js("await rkOpen(); await rkPoll(); await click({rk:'check'}); await click({rk:'close'}); return POST")], ["start", "stop"])
+    def test_nothing_saved_without_done(self):
+        self.assertEqual([p["do"] for p in self.js("await rkOpen(); await rkPoll(); await click({rk:'close'}); return POST")], ["start", "stop"])
 
 
 if __name__ == "__main__":
