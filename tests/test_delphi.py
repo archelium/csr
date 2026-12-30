@@ -823,6 +823,13 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
         self.assertEqual(d_, [3, False, {"do": "stop", "over": True}])
         self.assertEqual(e, [0, False])                             # all of them are saved already
 
+    def test_the_list_gives_way_and_not_the_foot(self):
+        """20 factions pushed Cancel and Done out of the guide. Measured in the browser with 1 to 28 factions, this holds the rule"""
+        css = sc_csr_ranks.RANKS_CSS
+        self.assertRegex(css, r"\.rg-c\{[^}]*overflow:auto[^}]*flex:0 1 auto!important;min-height:0\}")
+        self.assertIn(".rg-r>*{flex:none}", css)
+        self.assertIn("max-height:25vh", css)
+
     def test_nothing_saved_without_done(self):
         self.assertEqual([p["do"] for p in self.js("yes=true; await rkOpen(); await rkPoll(); await click({rk:'close'}); return POST")], ["start", "stop"])
 
