@@ -875,9 +875,8 @@ SLATE_BODY = r"""
   <section class="page" id="page-sys">
    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <div class="panel cut">
-     <div class="ph">POWER<span class="r" id="pgNote">TAP · ON / OFF</span></div>
-     <div class="deck" id="pgroups"></div>
-     <div class="unit" style="margin-top:10px">ON / OFF PER GROUP · NO PIP DATA</div>
+     <div class="ph">POWER<span class="r" id="pgNote"></span></div>
+     <div id="pgroups"></div>
     </div>
     <div class="panel cut" id="cmPanel"></div>
    </div>
@@ -907,7 +906,7 @@ SLATE_BODY = r"""
   <!-- FEED -->
   <section class="page" id="page-feed">
    <div class="panel cut">
-    <div class="ph">ANSWER IN GAME<span class="r">CLEARS ON RESPONSE</span></div>
+    <div class="ph">ANSWER IN GAME</div>
     <div id="needFull"></div>
    </div>
    <div class="panel cut scrolls" style="flex:1;min-height:0;overflow:auto">
@@ -921,8 +920,8 @@ SLATE_BODY = r"""
   <section class="page" id="page-nav">
    <div class="navgrid">
     <div class="panel cut mapp navmapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button><button id="plTab" hidden>SITE</button><button type="button" class="hdk" data-hd="x">AUTO</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
-     <div id="plH" hidden></div><div id="navPlan" hidden><svg id="plV" role="img" aria-label="Site plan with your position"></svg><div id="plK"></div><div id="plS" hidden></div><svg id="plC" viewBox="-22 -22 44 44"></svg><div id="plZ"><button class="pkey" id="plF0">FOLLOW</button><button class="pkey" id="plOut" aria-label="Zoom out">&minus;</button><button class="pkey" id="plIn" aria-label="Zoom in">+</button></div></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX</button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button><button id="plTab" hidden>SITE</button><button type="button" class="hdk" data-hd="x">AUTO</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
+     <div id="plH" hidden></div><div id="navPlan" hidden><svg id="plV" role="img" aria-label="Site plan with your position"></svg><div id="plK"></div><div id="plS" hidden></div><div id="plW" role="status" hidden></div><svg id="plC" viewBox="-22 -22 44 44"></svg><div id="plZ"><button class="pkey" id="plF0">FOLLOW</button><button class="pkey" id="plOut" aria-label="Zoom out">&minus;</button><button class="pkey" id="plIn" aria-label="Zoom in">+</button></div></div>
      <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
     </div>
     <div class="navside">
@@ -951,7 +950,7 @@ SLATE_BODY = r"""
    </div>
    <div class="panel cut list pplships scrolls" id="pplShips"></div>
    <div class="panel cut list">
-    <div class="ph">THIS SESSION<span class="r">SOURCE · GAME LOG</span></div>
+    <div class="ph">THIS SESSION</div>
     <div class="stiles pplsess"><div class="stile"><span class="sti"><svg class="ic"><use href="#i-kill"/></svg></span><span class="stl">SHIPS YOU DESTROYED</span><b id="pDst">—</b></div><div class="stile"><span class="sti"><svg class="ic"><use href="#i-skull"/></svg></span><span class="stl">LAST KILLED BY</span><b id="pDead">—</b></div><div class="stile"><span class="sti"><svg class="ic"><use href="#i-downed"/></svg></span><span class="stl">INCAPACITATED</span><b id="pDown">—</b></div></div>
    </div>
   </section>
@@ -960,7 +959,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-you">
    <div class="youtop">
     <div class="panel cut doll">
-     <div class="ph">LOADOUT · BODY<span class="r"><span id="yclk"></span> · SOURCE · GAME LOG, HUD</span></div>
+     <div class="ph">LOADOUT · BODY<span class="r"><span id="yclk"></span></span></div>
      <div class="dollgrid">
       <div class="slots left" id="slotsL"></div>
       <div class="dollfig" id="dollFig"></div>
@@ -1093,15 +1092,14 @@ function sys(){settings();
  const S=SH(), C=S.caps, Y=C.sys||{}, pilotSeat=seat==='pilot';
  const hasGuns=S.pilot.length||S.turrets.some(t=>t.kind!=='p')||(S.missiles||0)>0;
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
- $('#pgroups').style.gridTemplateColumns=`repeat(${ids.length},1fr)`;
- $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<button class="btn cut ${PGON[id]?'lit':''} ${pilotSeat?'':'ro'}" data-g="${id}">${ic(g.i)}${g.l}<small>${PGON[id]==null?'—':PGON[id]?'on':'off'}</small></button>`}).join('');
+ $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<div class="plm ${PGON[id]?'gn':''}">${ic(g.i)}<span>${g.l}</span><b>${PGON[id]==null?'—':PGON[id]?'ON':'OFF'}</b></div>`}).join('');
  $('#pgNote').textContent='LIVE';
 
  // countermeasures: only the launcher types this ship carries
  const cm=$('#cmPanel'); if(cm){
-  cm.innerHTML=(Y.decoy||Y.noise)?`<div class="ph">COUNTERMEASURES<span class="r">counts live</span></div>`+
+  cm.innerHTML=(Y.decoy||Y.noise)?`<div class="ph">COUNTERMEASURES</div>`+
    `<div class="cmrow">${Y.decoy?`<div class="cmx"><span>DECOY</span><b class="${CM.decoy!=null&&CM.decoy<10?'lo':''}">${CM.decoy??'—'}</b></div>`:''}${Y.noise?`<div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<10?'lo':''}">${CM.noise??'—'}</b></div>`:''}</div>`+
-   (S.pilot.length?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
+   (S.pilot.length&&FIREGROUP?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
  // systems from the ship's own parts; warning light + on/off live
  const A=window.AS||{}, w=k=>(A[k]==='min'||A[k]==='maj')?A[k]:'ok';
@@ -1121,17 +1119,17 @@ function sys(){settings();
   ...(Y.salvHead&&Y.salvHead.length?[['i-salv','SALVAGE HEADS',true,'nd',partTxt(Y.salvHead),'']]:[]),
   ...(Y.tractorBeam&&Y.tractorBeam.length?[['i-scan','TRACTOR BEAM',true,'nd',partTxt(Y.tractorBeam),'']]:[]),
  ];
- $('#sysHead').innerHTML=`SYSTEMS · ${esc(S.short)}<span class="r">state and warnings live · parts from ship data</span>`;
+ $('#sysHead').innerHTML=`SYSTEMS · ${esc(S.short)}`;
  $('#sysgrid').innerHTML=T.map(s=>{const st=s[2]?s[3]:'off',lab={ok:'OK',min:'WARNING',maj:'CRITICAL',off:'OFF',nd:'NO DATA'}[st];
   return `<div class="sys cut st-${st} ${st==='maj'?'warnmaj':st==='min'?'warnmin':''}" data-sys="${s[5]}"><div class="top">${ic(s[0],'ic sm')}<span class="nm">${s[1]}</span><span class="st ${st}">${lab}</span></div><div class="part" title="${esc(s[4])}">${esc(s[4])}</div></div>`}).join('');
  const none=[!(Y.qd&&Y.qd.length)?'quantum drive':'',!(Y.shield&&Y.shield.length)?'shields':'',!hasGuns?'guns':'',!(Y.decoy||Y.noise)?'countermeasures':''].filter(Boolean);
- $('#sysNote').textContent=(none.length?'No '+none.join(', ')+' on this ship. ':'')+'SUBSYSTEM HP · NO DATA';
- const SS=SH(), wph=$('#wlist').previousElementSibling; if(wph)wph.innerHTML=bigShip?`WEAPONS · ${SS.short}<span class="r">your seat live · rest from ship data</span>`:`WEAPONS · ${SS.short}<span class="r">LIVE</span>`;
+ $('#sysNote').textContent=none.length?'No '+none.join(', ')+' on this ship.':'';
+ const SS=SH(), wph=$('#wlist').previousElementSibling; if(wph)wph.innerHTML=bigShip?`WEAPONS · ${SS.short}`:`WEAPONS · ${SS.short}<span class="r">LIVE</span>`;
  const live=w=>`<div class="row sub"><span class="dot ${w[2]?(w[3]?'':'a'):'m'}"></span>${w[0]} <span class="tag">${w[1]}</span><span class="r">${w[2]?(w[3]?'ready':'not ready'):'unpowered'}</span></div>`;
  if(bigShip){const mt=myTurret(), pilotMe=!mt&&seat==='pilot';
   const pilotRow=SS.pilot.length?`<div class="row tgrp ${pilotMe?'me':''}"><span class="dot ${pilotMe?'':'m'}"></span>${pilotMe?'<b>Pilot guns</b>':'Pilot guns'} <span class="tag">${SS.pilot.length} × ${SS.pilot[0][0].replace(KW,'')} ${SS.pilot[0][1]}</span><span class="r">${pilotMe?'YOUR SEAT · LIVE':'NO DATA'}</span></div>`+(pilotMe?SS.pilot.map(live).join(''):'')
    :`<div class="row tgrp"><span class="dot m"></span>Pilot seat <span class="tag">${SS.turrets.some(pilotTur)?'fires the slaved turret':'no guns'}</span><span class="r">${pilotMe?'your seat':''}</span></div>`;
-  $('#wlist').innerHTML=pilotRow+(SS.missiles?`<div class="row tgrp"><span class="dot m"></span>Missiles <span class="tag">${SS.missiles} · ship data</span><span class="r">NO DATA</span></div>`:'')+
+  $('#wlist').innerHTML=pilotRow+(SS.missiles?`<div class="row tgrp"><span class="dot m"></span>Missiles <span class="tag">${SS.missiles}</span><span class="r">NO DATA</span></div>`:'')+
    SS.turrets.map(t=>t.id===mt||(pilotMe&&pilotTur(t))?`<div class="row tgrp me"><span class="dot"></span><b>${t.n}</b> <span class="tag">${t.id===mt?'your seat':'slaved to you'}</span><span class="r">live</span></div>`+(t.id===mt?weapons:tg(t)).map(live).join('')
     :`<div class="row tgrp"><span class="dot m"></span>${t.n} <span class="tag">${t.kind==='r'?(t.ctl==='both'?'remote · pilot-slaved · ':t.ctl==='pilot'?'remote · pilot · ':'remote · '):t.kind==='x'?'missile · ':''}${t.kind==='x'?t.mounts+' × '+gunLabel(t):tLabel(t)}</span><span class="r">not live</span></div>`).join('')+
    (SS.pdc?`<div class="row tgrp"><span class="dot m"></span>Point defense <span class="tag">${SS.pdc} × automatic</span><span class="r">NO DATA</span></div>`:'');
@@ -1513,7 +1511,7 @@ function toast(icon,grp,txt,ans){if(!phone){tickerFlash({icon,grp,txt,ans});retu
 function needHtml(n){const T=NTYPE[n.type];return `<div class="need cut ${n.done?'done':''}" data-n="${n.id}" title="closes when the log shows: ${T[3]}">${ic(T[0],'ic sm')}<div><div>${T[1]}${n.what?` <span class="nwhat">· ${esc(n.what)}</span>`:''}</div><div class="who">${n.done?'✓ '+n.done:esc(n.who)}</div></div><span class="t">${n.done?'':n.t}</span></div>`}
 function needs_(){
  const open=needs.filter(n=>!n.done).length, list=[...needs].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
- $('#needFull').innerHTML=list.map(needHtml).join('')+`<div class="unit" style="margin-top:6px">RESPOND IN GAME · TAP TO DISMISS</div>`;
+ $('#needFull').innerHTML=list.length?list.map(needHtml).join('')+'<div class="unit" style="margin-top:6px">TAP TO DISMISS</div>':'<div class="unit">NOTHING OPEN</div>';
  $('#bdg').textContent=open;$('#bdg').style.display=open?'':'none';threatBell();
  $$('.need').forEach(el=>el.onclick=()=>{const n=needs.find(x=>x.id==el.dataset.n);n.done=n.done?'':'dismissed';n.done?DISMISS.add(n.id):DISMISS.delete(n.id);needs_()});
 }
@@ -1874,15 +1872,14 @@ function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.l
  PARTY=M.map(x=>({n:x,lead:x===ld}));PARTYNEAR=P.near||0;const more=Math.max(0,PARTYNEAR-M.length);
  const meLead=ld&&me&&ld.toLowerCase()===me.toLowerCase();
  const head=`<div class="ph">PARTY${M.length?' · '+(M.length+1+more)+(more?'+':''):''}<span class="r" style="color:var(--g)">${PARTYNEAR?PARTYNEAR+' near you':''}</span></div>`;
- const body=M.length||meLead||P.in?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+(more||!M.length&&!meLead?`<div class="row"><span class="dot c"></span>${more?more+' more':'Members'}<span class="r">name not logged</span></div>`:'')+
-  `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div><div class="row unit">Who is near isn't logged, only how many.</div>`:'<div class="row unit">NO PARTY</div>';
+ const body=M.length||meLead||P.in?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+(more||!M.length&&!meLead?`<div class="row"><span class="dot c"></span>${more?more+' more':'Members'}<span class="r">Unknown</span></div>`:'')+
+  `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div>`:'<div class="row unit">NO PARTY</div>';
  for(const id of ['pplParty','navParty']){const x=$('#'+id);if(x)x.innerHTML=head+body}}
 /* other players' names: only the log's Vehicle Destroyed lines name them */
 function namesSeen(){const e=$('#pplNames');if(!e)return;const seen=new Map();
  ((MODEL.log||{}).kills||[]).slice().reverse().forEach(k=>{const x=k.killer;if(!x||k.by_me||k.npc||isShipId(x)||/^(unknown|PU_)/i.test(x)||seen.has(x))return;seen.set(x,k)});
  e.innerHTML='<div class="ph">NAMES SEEN NEARBY<span class="r">from ships destroyed near you</span></div>'+
-  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed ${esc(anS(shipNameOf(baseCls(k.cls))))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')+
-  '<div class="row unit">Other players only show up here when a ship near you is destroyed.</div>'}
+  ([...seen.values()].slice(0,8).map(k=>`<div class="row"><span class="dot a"></span>${esc(k.killer)}<span class="r">destroyed ${esc(anS(shipNameOf(baseCls(k.cls))))} · ${agoMin(k.t)}</span></div>`).join('')||'<div class="row unit">NO PLAYERS LOGGED</div>')}
 /* a copy of a map needs its own gradients: those of a hidden map don't draw */
 function mapCopy(h,k){return h.replace(/(id="|url\(#)(sun|sf[gcd])\b/g,'$1'+k+'$2')}
 function drawMap(){
@@ -1943,9 +1940,9 @@ const objHtml=o=>`<div class="obj ${o[1]===2?'done':o[1]===1?'cur':''} ${o[3]?'o
 /* the type-specific block: only what the log gives for that type */
 function progHtml(m){if(m.live&&!m.drops&&m.type!=='bounty'&&m.type!=='combat')return '';
  if(m.drops){const by={};m.drops.forEach(x=>(by[x[3]]=by[x[3]]||[]).push(x));
-  return `<div class="mprog"><div class="mph">CARGO · from the log's delivery lines</div>`+Object.entries(by).map(([to,xs])=>`<div class="mdest">${ic('i-obj','ic sm')}${esc(to)}</div>`+xs.map(([c,a,b])=>`<div class="mdrop ${a>=b?'done':''}"><span>${esc(c)}</span><span class="mbar"><i style="width:${Math.round(100*a/b)}%"></i></span><b>${a}/${b} SCU</b></div>`).join('')).join('')+`</div>`}
+  return `<div class="mprog"><div class="mph">CARGO</div>`+Object.entries(by).map(([to,xs])=>`<div class="mdest">${ic('i-obj','ic sm')}${esc(to)}</div>`+xs.map(([c,a,b])=>`<div class="mdrop ${a>=b?'done':''}"><span>${esc(c)}</span><span class="mbar"><i style="width:${Math.round(100*a/b)}%"></i></span><b>${a}/${b} SCU</b></div>`).join('')).join('')+`</div>`}
  if(m.type==='delivery')return `<div class="mprog"><div class="mph">PACKAGES</div><div class="mdrop"><span>Delivered</span><span class="mbar"><i style="width:${Math.round(100*m.boxes[0]/m.boxes[1])}%"></i></span><b>${m.boxes[0]}/${m.boxes[1]}</b></div></div>`;
- if(m.type==='bounty'||m.type==='combat')return `<div class="mprog"><div class="mph">FIGHT</div><div class="mstat"><b>${m.kills}</b><span>ships you destroyed since accepting</span></div>${m.waves?`<div class="mstat"><b>${m.waves}</b><span>wave notices</span></div>`:''}<div class="unit">REMAINING COUNT · NO DATA</div></div>`;
+ if(m.type==='bounty'||m.type==='combat')return `<div class="mprog"><div class="mph">FIGHT</div><div class="mstat"><b>${m.kills}</b><span>ships you destroyed since accepting</span></div>${m.waves?`<div class="mstat"><b>${m.waves}</b><span>wave notices</span></div>`:''}</div>`;
  if(m.type==='fps')return `<div class="mprog"><div class="mph">GROUND</div><div class="mstat"><b>${m.kills}</b><span>GROUND KILLS SINCE ACCEPTED</span></div></div>`;
  return ''}
 function chips(m){const T=MTYPE[m.type];return `<span class="mtype">${ic(T[1],'ic sm')}${T[0]}</span>${m.diff?`<span class="mchip">${m.diff}</span>`:''}${m.rank?`<span class="mchip">${esc(m.rank)}</span>`:''}${m.rep?`<span class="mchip rep">+${m.rep} rep</span>`:''}${m.bp?'<span class="mchip bp">BLUEPRINT</span>':''}`}
@@ -1970,7 +1967,7 @@ function msnRender(){gatherRender();
    <div class="unit" style="margin:4px 0 10px">${m.live?(m.giver?esc(m.giver)+' · ':'')+(m.time==='now'?'accepted just now':'accepted '+m.time+' ago')+(m.place?' · '+esc(mWhere(m)):''):esc(m.giver)+' · '+esc(mWhere(m))}</div>
    <div class="mdet"><div>${m.obj.map(objHtml).join('')}</div>${progHtml(m)}</div>
    `;
- const ml=$('#msnList'); if(ml){ml.innerHTML=`<div class="ph">ACTIVE CONTRACTS · ${MISSIONS.length}<span class="r">tap to pin · in-game tracking isn't logged</span></div>`+
+ const ml=$('#msnList'); if(ml){ml.innerHTML=`<div class="ph">ACTIVE CONTRACTS · ${MISSIONS.length}</div>`+
    MISSIONS.map(x=>{const mt=mMetric(x);return `<button class="mrow ${x.n===pinned?'on':''}" data-pin="${x.n}"><span class="mnum">${x.n}</span><span class="mtx"><b>${ic(MTYPE[x.type][1],'ic sm')} ${esc(x.title)}</b><span>${esc(curObj(x)[0])}</span></span><span class="mmet">${mt[1]!=null?`<span class="mbar"><i style="width:${Math.round(100*mt[1])}%"></i></span>`:''}${mt[0]}</span><span class="mwh">${esc(mWhere(x))}</span><span class="mpinb">${x.n===pinned?'PINNED':'PIN'}</span></button>`}).join('');}
  }
  const mh=$('#msnHist'); if(mh)mh.innerHTML=`<div class="ph">THIS SESSION</div>`+
@@ -2074,9 +2071,9 @@ function applyModel(){const M=MODEL,f=M.flight;
    const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
     atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody:onBody||near,near,surf:near,
     local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
-   const held=holdMap(HOLD,{sys:sy,near,surf:surfOK(sy)});
+   const held=window.K7MAP&&K7MAP.d3()?null:holdMap(HOLD,{sys:sy,near,surf:surfOK(sy)});
    if(held){MAPF.key=want.key;if(mapView!==held.sys||mapMode!==held.mode&&!(held.mode==='sys'&&mapMode==='loc')){mapView=held.sys;mapMode=held.mode;localAnchor=null;MAPF.dirty=true}}
-   const r=held?{}:mapFollow(MAPF.key,want,MAPF.manual);if(!held){MAPF.key=r.key;MAPF.manual=r.manual}
+   const r=held?{}:mapFollow(MAPF.key,want,MAPF.manual);if(!held){const over=MAPF.manual&&!r.manual;MAPF.key=r.key;MAPF.manual=r.manual;/* a site's map comes back with it */if(over&&typeof LP!=='undefined'&&LP.view===false){LP.view=null;LP.no=false;planShow()}}
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
  const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">NO PLACES LOGGED</div>';
@@ -2386,9 +2383,10 @@ function mapWant(s) {
   /* station and gateway hangars have air and a floor too: SURFACE needs a planet or moon under you */
   else if (s.surf && s.onBody && (s.near || s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
   else if (s.deep > 0 && s.local) mode = 'loc';
-  return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
+  /* the situation, not the place: another system, down to a planet or up from it, out of the seat or into it */
+  return {sys: s.sys, mode: mode, key: s.sys + '|' + (mode === 'surf' ? 'surf' : 'sys') + '|' + (s.foot ? 'foot' : 'seat')};
 }
-/* follow the player unless they tapped since the situation last changed */
+/* follow the player unless they chose a map since the situation last changed */
 function mapFollow(prevKey, want, manual) {
   if (!want) return {apply: false, key: prevKey, manual: manual};
   if (want.key !== prevKey) return {apply: true, key: want.key, manual: false};

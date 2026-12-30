@@ -125,10 +125,14 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - `CSR.exe` carries its name, version and publisher in Windows file details.
 
 ### Improved
+- **HOLD:** Only its own key turns it on. Hits on your shields still show the ship.
+- **No Live Data:** Kestrel says what to do.
+- **Kestrel on Phones:** The map comes first, more room for the keys.
 - **Menu:** Kestrel, Alerts and Settings with names. Account, Refresh Data, Appearance and Quit in one menu.
 - **3D View:** Moving parts in a row of their own, Fire and Launch apart. VTOL instead of Engines.
 
 ### Fixed
+- **Site Maps:** Fixed floors without walls after a slow start.
 - **5.0 Game.log changes.**
   - Your handle comes from the connection line. 5.0 dropped the login line.
   - Deaths are counted from telemetry. 5.0 no longer logs them. Deaths need telemetry on.
@@ -146,10 +150,27 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Reading Ranks:** A guide in three steps with pictures. Done saves everything, with Undo. Click a rank to type the rep.
+- **Tones While Reading:** A soft tone for every faction read, another one for Scroll Down.
+- **Version Number:** At the bottom of the menu, on every page. A click opens What's New.
+
+### New in Kestrel
+- **Large Map:** The map is the large card on MAIN. The ship takes over when you are hit, locked or down.
+- **Where You Died on the Map:** Mark with the floor on site maps. The card stays until you stand there.
+- **Missing Position:** The map says what turns the live position on.
+- **Reading Ranks:** Shows how many factions are read and which are missing.
+
 ### Improved
+- **Updates:** One page with one button for every step, What's New beside it, older versions included.
+- **Search:** The same field on every page. Press / to jump to it.
+- **Your Ships:** New name in the menu.
+- **What's Next:** One click from a tracked blueprint, clearer steps.
+- **Reputation:** Factions without rep are folded.
 - **Shop Prices:** Updated without a new version, with the date and the patch if it isn't yours.
 
 ### Fixed
+- **Armor in 3D:** Labels, emblems, stripes and patterns are in their place. New pictures of all armor.
 - **Reputation:** Contracts done in a party count with your share of the rep.
 - **Ranks From mobiGlas:** Contracts finished after the reading are added correctly.
 

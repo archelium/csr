@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -40,7 +41,7 @@ class Steps(unittest.TestCase):
         self.assertEqual(self.look(phone=True, devices=1), (["done", "done", "done"], [None, None, "more"], False))
 
     def test_access_on_but_game_data_off(self):
-        self.assertEqual(self.look(ch=OFF, phone=True), (["now", "done", "now"], ["data", None, None], True))
+        self.assertEqual(self.look(ch=OFF, phone=True), (["now", "done", "todo"], ["data", None, None], True))      # the code is there, its number isn't lit
 
     def test_a_second_tablet(self):
         d = self.steps(phone=True, devices=1, more=True)
@@ -57,6 +58,19 @@ class Steps(unittest.TestCase):
         self.assertIn("sends none", one(ch=dict(ON, service=False), rec=off)["s"])
         # none of them holds up the tablet
         self.assertEqual(self.look(ch=dict(ON, applied=False), rec=off), (["wait", "now", "todo"], [None, "tablet", None], False))
+
+    def test_the_lines_in_user_cfg(self):
+        """the question names what enable_user_cfg() adds"""
+        self.assertEqual((self.steps(ch=OFF)["lines"], self.steps(ch=dict(OFF, line=True))["lines"]), (2, 1))
+        for have, n in (("", 2), (sc_stats.TLM_CFG_LINE + "\n", 1)):
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, "user.cfg"), "w") as fh:
+                    fh.write("r_x = 1\n" + have)
+                self.assertTrue(sc_stats.enable_user_cfg(d)[0])
+                with open(os.path.join(d, "user.cfg")) as fh:
+                    self.assertEqual(len([x for x in fh.read().split("\n") if x.strip()]), 1 + bool(have) + n)
+                self.assertTrue(os.path.isfile(os.path.join(d, "user.cfg.csr-bak")))
+        self.assertIn("sureAsk({t:'Change user.cfg?'", K.CONNECT_JS)
 
     def test_the_port(self):
         rec = {"state": "off", "reason": "port", "why": "reserved"}

@@ -47,6 +47,12 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(self.js("[offSeq({st:'join',shard:null})[2],offSeq({st:'join',shard:'%s'},true).slice(2)]" % A),
                          [["JOINING", "w"], [["EUW1B 140", "g"], ["LOADED", "g"], ["SPAWNING", "w"]]])
 
+    def test_what_to_do_when_no_data_comes(self):
+        got = self.js("[{st:'csr'},{st:'nodata',reason:'pass'},{st:'nodata',reason:'port',why:'reserved'},{st:'nodata',reason:'other'},{st:'nodata',reason:'schema'}].map(o=>offHelp(o)[0])")
+        self.assertEqual(got, ["Start CSR on the PC", "Turn On Game Telemetry", "See CSR on the PC", "Close the Other CSR", "Update CSR"])
+        self.assertEqual(self.js("['menu','join','in','lost','closed'].map(st=>offHelp({st}))"), [None] * 5)
+        self.assertIn("still loading", self.js("offHelp({st:'nodata',reason:'port',why:'free'})[1]"))       # every start of the game looks like this
+
     def test_the_bell_stays_on_the_upright_edge(self):
         # 2026-12-29: off a server the empty place of the AIR band pushed the bell out of the top bar
         import sc_slate_steel

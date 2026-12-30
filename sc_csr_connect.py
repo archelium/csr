@@ -22,7 +22,7 @@ function kcSteps(st,chan,more){
   if(R.state==='live') put(one,'done','On, Connected');
   else if(R.reason==='other') put(one,'done','Connected in Another CSR Window');
   else if(no) put(one,'bad','Star Citizen was not found on this PC.');
-  else if(!on) put(one,'now','Star Citizen sends it after a restart of the game.',['Turn On','data',1]);
+  else if(!on) put(one,'now','Needs a restart of the game.',['Turn On','data',1]);
   else if(R.why==='reserved'){ put(one,'bad','Windows has reserved port 2942. Run this in PowerShell as administrator, then restart the game.',['Copy Command','copy']); one.cmd=true; }
   else if(R.why==='used') put(one,'bad','Another program uses port 2942. Close it, then restart the game.');
   else if(runs&&R.reason==='pass') put(one,'bad','Turn on Game Telemetry in the game: Options, Comms, FOIP, VR & Head Tracking.');
@@ -31,13 +31,15 @@ function kcSteps(st,chan,more){
   else if(runs) put(one,'wait','On. The game is still loading, or needs a restart.');
   else put(one,'done','On. Comes with the next start of the game.');
   if(!S.phone) put(two,one.st==='now'?'todo':'now','Works in your own Wi-Fi only.',['Turn On','tablet',1]);
-  else if(!P.url) put(two,'bad',P.why==='ports'?'Ports 7890 to 7899 are in use.':P.why==='config'?'The link could not be saved.':'It did not start.',['Try Again','tablet']);
+  else if(!P.url) put(two,'bad',P.why==='ports'?'Ports 7890 to 7899 are in use. Close the program that uses them.':P.why==='config'?'The link could not be saved.':'It did not start.',['Try Again','tablet']);
   else if(/^http:\/\/127\./.test(P.url)) put(two,'wait','No network. Connect this PC to your Wi-Fi or router.',['Try Again','again']);
   else put(two,'done','On');
   const n=P.devices||0, ok=two.st==='done';
   if(ok) put(three,n&&!more?'done':'now',n&&!more?`${n} ${n===1?'Device':'Devices'} Connected`:'Camera of the tablet, same Wi-Fi as this PC.',n&&!more?['Connect Another','more']:null);
+  // the code stays in sight for another tablet, but the number is only lit when it is this step's turn
+  if(three.st==='now'&&!more&&(one.st==='now'||one.st==='bad')) three.st='todo';
   let main=false; const steps=[one,two,three]; for(const x of steps) if(x.b&&x.b[2]){ if(main) x.b=null; main=true; }
-  return {lab,steps,code:ok&&(!n||!!more),devices:n};
+  return {lab,lines:c.line?1:2,steps,code:ok&&(!n||!!more),devices:n};
 }
 """
 
@@ -49,8 +51,8 @@ function kestrelRender(st){
   KC.st=st; const v=kcSteps(st,currentChannel,KC.more), P=(st&&st.phone)||{}, btn=b=>`<button class="mbtn ${b[2]?'go':'ghost'}" type="button" data-kc="${b[1]}" ${KC.busy?'disabled':''}>${KC.busy===b[1]?'Turning On\u2026':b[0]}</button>`;
   const h=`<ol class="kc">${v.steps.map((x,i)=>`<li class="${x.st}" ${x.st==='now'?'aria-current="step"':''}><span class="n">${KC_SIGN[x.st]||i+1}</span><span><b>${x.t}</b>${x.s?`<small>${esc(x.s)}</small>`:''}</span>${x.b&&!x.cmd?btn(x.b):'<span></span>'}`+
     (x.cmd?`<div class="in"><code>${esc($('#tlmPortCmd').textContent)}</code><div class="bt">${btn(x.b)}</div></div>`:'')+
-    (i===2&&v.code?`<div class="in"><div class="qr">${P.qr_svg||''}</div><div class="bt"><button class="mbtn ghost" type="button" data-kc="link">Copy Link</button><button class="mbtn ghost" type="button" data-kc="new">New Link</button></div><small>Page does not open? Allow CSR in the Windows Firewall for private networks.</small></div>`:'')+
-    (i===2&&v.devices&&!KC.more?'<div class="in"><small>Add it to the home screen for the full screen. Tap Kestrel once, then an iPad stays on.</small></div>':'')+'</li>').join('')}</ol>`;
+    (i===2&&v.code?`<div class="in"><div class="qr">${P.qr_svg||''}</div><div class="bt"><button class="mbtn ghost" type="button" data-kc="link">Copy Link</button><button class="mbtn ghost" type="button" data-kc="new">New Link</button></div><small>Page doesn\u2019t open? Allow CSR in the Windows Firewall, set the PC\u2019s network to Private, turn off a VPN or guest Wi-Fi on the tablet.</small></div>`:'')+
+    (i===2&&v.devices&&!KC.more?'<div class="in"><small>Add it to the home screen for the full screen. On an iPad, tap Kestrel once to keep the screen on.</small></div>':'')+'</li>').join('')}</ol>`;
   if(h===KC.html&&$('#kBody .kc')) return; KC.html=h; const had=(document.activeElement.dataset||{}).kc||(KC.next&&!KC.busy?'next':''); if(!KC.busy) KC.next=false; $('#kBody').innerHTML=h;      // after a click the keyboard goes on with the next step
   if(had){ const b=$(`#kBody [data-kc="${had}"]`)||$('#kBody .mbtn.go')||$('#kBody [data-kc]'); if(b) b.focus({preventScroll:true}); }
 }
@@ -63,7 +65,7 @@ function kestrelWatch(){ clearInterval(KC.t); KC.more=false; KC.t=setInterval(()
 $('#kBody').addEventListener('click',e=>{
   const b=e.target.closest('[data-kc]'); if(!b) return; const a=b.dataset.kc, say=t=>{ $('#kErr').textContent=t; }, back=t=>{ const was=b.textContent; b.textContent=t; setTimeout(()=>{ if(b.isConnected) b.textContent=was; },1600); };
   const run=(url,body,bad)=>{ say(''); KC.busy=a; KC.next=true; kestrelRender(KC.st); tlmPost(url,body).then(r=>{ if(!r.ok) say(r.msg||r.error||bad); }).catch(()=>say('CSR is not running. Start it again.')).then(()=>{ KC.busy=''; kestrelLoad(); }); };
-  if(a==='data') run('/api/telemetry/enable',{channel:kcSteps(KC.st,currentChannel).lab},'Could not change user.cfg.');
+  if(a==='data'){ const v=kcSteps(KC.st,currentChannel); sureAsk({t:'Change user.cfg?',b:`CSR adds ${v.lines===1?'one line':'two lines'} for the game data. A copy of the file is kept.`,go:'Turn On'},()=>run('/api/telemetry/enable',{channel:v.lab},'Could not change user.cfg.')); }
   else if(a==='tablet') run('/api/telemetry/settings',{phone:true},'Could not turn it on.');
   else if(a==='again') kestrelLoad();
   else if(a==='more'){ KC.more=true; kestrelRender(KC.st); kestrelPlace(); }
