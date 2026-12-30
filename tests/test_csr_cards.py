@@ -15,7 +15,7 @@ class Cards(unittest.TestCase):
       const both=(k,f)=>{ IT.kind=k; IT.sort=null; IT.q=''; if(f) f(); CD.on={}; secItems(); const a=rows(); CD.on={[k]:1,all:1}; itTable(); return [a,rows()]; }; """
 
     def test_the_same_rows_in_the_same_order(self):
-        for kind, n in (("ship", 200), ("armor", 430), ("gun", 100), ("weapon", 40), ("soon", 20), ("life", 5)):
+        for kind, n in (("ship", 200), ("armor", 300), ("gun", 100), ("weapon", 40), ("soon", 20), ("life", 5)):
             a, b = L.page(self.SETUP + f"return both('{kind}')")
             self.assertEqual(a, b, kind)
             self.assertGreater(len(a), n, kind)
@@ -47,7 +47,7 @@ class Cards(unittest.TestCase):
 
     def test_pictures_wait_until_they_are_near(self):
         a, s = L.page(self.SETUP + "both('armor'); const a=seen(); both('ship'); return [a,seen()]")
-        self.assertGreater(a.count("<img"), 400)
+        self.assertGreater(a.count("<img"), 300)
         self.assertEqual((a.count("data-src="), a.count(" src=")), (a.count("<img"), 0))       # cdNear() asks for them
         self.assertIn("&s=960", a)
         self.assertNotIn("&s=960", s)              # ships don't have that size

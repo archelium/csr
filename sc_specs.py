@@ -131,16 +131,35 @@ def plain(name):
     return " ".join(str(name).replace("\\n", " ").split())
 
 
+FAMILY = re.compile(r"(\S.*?\s(?:Helmet|Core|Arms|Legs|Backpack|Undersuit|Jacket|Pants))\b")
+SUIT = re.compile(r"(\S.*?\s(?:Suit|Worksuit))\b")
+QUOTED = re.compile(r'\s*"[^"]*"')
+
+
+def family(name):
+    """"Fortifier Helmet" of "Fortifier Helmet Icefall". Empty for a name without the word for the piece. A look in quotes doesn't count:
+    "Novikov Helmet" of 'Novikov "Ascension" Helmet'."""
+    name = QUOTED.sub("", plain(name)).strip()
+    m = FAMILY.match(name) or SUIT.match(name)          # "Field Recon Suit Helmet" is a helmet
+    return m[1] if m else ""
+
+
 def _joined(rows, specs):
     """Rows of armor or weapons with the same numbers become one when a name begins with the whole name of another: "Warden Backpack"
-    and "Warden Backpack Keystone", whose classes have nothing in common. The plain name stands for the row."""
-    by, gone = {}, set()
+    and "Warden Backpack Keystone", whose classes have nothing in common. The plain name stands for the row. Armor of one family does too:
+    "Fortifier Helmet Base", "... Icefall", "... Maroon". Its versions differ in the climate they stand at most, the page shows the picked one's."""
+    by, gone, fam = {}, set(), {}
     for r in sorted(rows, key=lambda r: (len(plain(r[1])), len(r[0]), r[0])):
         kind = specs[r[5]]["k"]
         if kind not in ("armor", "weapon", "magazine"):
             continue
-        top = next((t for t in by.setdefault(r[5], []) if (plain(r[1]) + " ").startswith(plain(t[1]) + " ")), None)
-        if top is None:
+        x = specs[r[5]]
+        own = (kind == "armor" and family(r[1]) and (family(r[1]), x.get("slot"), x.get("w"), x.get("cores"))      # what it goes on counts
+               or kind == "weapon" and (QUOTED.sub("", plain(r[1])).strip(), json.dumps(dict(x, kg=0), sort_keys=True)))      # a look weighs a little more
+        top = next((t for t in by.setdefault(r[5], []) if (plain(r[1]) + " ").startswith(plain(t[1]) + " ")), None) or own and fam.get(own)
+        if not top:
+            if own:
+                fam[own] = r
             by[r[5]].append(r)
             continue
         have = {n for _, n in [top[:2]] + top[6]}

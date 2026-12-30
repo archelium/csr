@@ -136,11 +136,12 @@ import sc_tlm_stats
 import sc_trades
 import sc_update
 import sc_update_ui
+import sc_test_mark
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.52"
+CSR_VERSION = "2.0.0-beta.53"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -8929,12 +8930,12 @@ def render_html(data):
 # --------------------------------------------------------------------------- #
 def FIRST_HTML():
     """The page of a first start, from the folder to the tour: sc_csr_first.py."""
-    return sc_csr_first.page(SCROLL_CSS, sc_csr_lean.LEAN_CSS, sc_csr_steel.ICON).replace("__CSR_CONTACT__", CSR_CONTACT)
+    return sc_test_mark.page(sc_csr_first.page(SCROLL_CSS, sc_csr_lean.LEAN_CSS, sc_csr_steel.ICON).replace("__CSR_CONTACT__", CSR_CONTACT))
 
 
 def BOOT_HTML():
     """The page of the first start: the progress window while the scan runs, then the dashboard."""
-    return _load_page(sc_csr_load.BOOT_HTML)
+    return sc_test_mark.page(_load_page(sc_csr_load.BOOT_HTML))
 
 
 def _load_page(html):
@@ -10207,7 +10208,7 @@ function view(){ return current==='all' ? A().career : ((A().eras||{})[current] 
 function render(){
   const S=SECTIONS[section];
   updateScopePill(); renderNav();
-  document.title=S.title+' \u00b7 CSR';
+  document.title=(window.CSR_TEST?'TEST \u00b7 ':'')+S.title+' \u00b7 CSR';
   S.fn(view());
 }
 function stepPatch(d){
@@ -11017,12 +11018,13 @@ else window.addEventListener('load',()=>setTimeout(maybeShowHint,1200));
 # --------------------------------------------------------------------------- #
 
 def ONBOARD_HTML():
-    return _load_page(sc_csr_load.ONBOARD_HTML)
+    return sc_test_mark.page(_load_page(sc_csr_load.ONBOARD_HTML))
 
 
 def LIVE_HTML():
     """The Kestrel K-7 slate (sc_slate)."""
-    return sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION).replace("</title>", "</title>" + sc_csr_support.errors("kestrel"), 1)
+    return sc_test_mark.page(sc_slate.slate_html().replace("/*__APP__*/", CSR_VERSION)
+                             .replace("</title>", "</title>" + sc_csr_support.errors("kestrel"), 1))
 
 
 _RESOLVERS_LOADED = False
@@ -11300,7 +11302,7 @@ def set_autostart(on):
 
 def tray_tip(text=None):
     if TRAY["t"]:
-        TRAY["t"].set_tip(text or "CSR \u00b7 watching your logs")
+        TRAY["t"].set_tip(TRAY.get("test") or text or "CSR \u00b7 watching your logs")
 
 
 def start_tray(url, refresh, quit_):
@@ -11335,8 +11337,13 @@ def start_tray(url, refresh, quit_):
              ("Open data folder", lambda: os.startfile(app_dir())),
              None,
              ("Quit CSR", quit_asked)]
-    ico = os.path.join(SCRIPT_DIR, "csr.ico")
-    t = m.Tray("CSR \u00b7 watching your logs", items, ico_path=ico)
+    ico, tip, test = os.path.join(SCRIPT_DIR, "csr.ico"), "CSR \u00b7 watching your logs", None
+    if sc_test_mark.on():
+        ico, tip = os.path.join(SCRIPT_DIR, "csr_test.ico"), sc_test_mark.label(url.rstrip("/").rsplit(":", 1)[-1])
+        test = tip
+        items = [(tip, open_dash), None] + [i for i in items if not i or i[0] != "Start with Windows"]
+    TRAY["test"] = test
+    t = m.Tray(tip, items, ico_path=ico, own=bool(test))
     if not t.start():
         return None
     TRAY["t"] = t
@@ -11699,7 +11706,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     html = state["html"].replace("null/*__PREFS__*/", prefs_script(load_prefs()), 1)
                     html = html.replace("null/*__TOUR__*/", json.dumps(dict({k: load_config().get(k) for k in ("tour", "first")}, run=RUN)), 1)
                     html = html.replace("null/*__PLAN_NOW__*/", prefs_script(_PLAN_NOW), 1)
-                    self._send(200, html, "text/html; charset=utf-8")
+                    self._send(200, sc_test_mark.page(html), "text/html; charset=utf-8")
                 elif state["busy"] or state["has_work"]:
                     self._send(200, BOOT_HTML(), "text/html; charset=utf-8")   # scanning → terminal
                 else:
@@ -12406,6 +12413,8 @@ def main():
         if other and not args.no_browser:
             webbrowser.open(other)
         return
+    if args.allow_second:
+        sc_test_mark.start()
     route_output(want_console=args.console)
 
     out_path = args.out or os.path.join(app_dir(), "CSR.html")

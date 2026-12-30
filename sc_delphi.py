@@ -133,6 +133,21 @@ def title_of(read, ladders):
     return who if alike(who, read) >= SURE else read.title()
 
 
+def listed(lines, ladders):
+    """[(faction, y)] from top to bottom of the list on the left of a Delphi page, only the known ones."""
+    tab = next((r for t, r in lines if _norm(t) in ("dossier", "careerdossier")), None)
+    if not tab:
+        return []
+    x, y, h = tab[0], tab[1], tab[3]
+    names, out = {base(f) for f in ladders}, []
+    for t, r in sorted(lines, key=lambda q: q[1][1]):
+        if r[0] < x - 15 * h and y + h < r[1] < y + 70 * h and len(_norm(t)) > 3:
+            who = max(names, key=lambda n: named(n, t), default=None)
+            if who and named(who, t) >= SURE and who not in [n for n, _ in out]:       # a logo can have the name in it too
+                out.append((who, r[1]))
+    return out
+
+
 def ladder_of(title, cells, ladders):
     """(faction, how sure) whose ladder these cards are: the name on the page, then the ladder with the most ranks in their places."""
     names = {base(f) for f in ladders}
@@ -268,6 +283,7 @@ class Reader:
         self.state, self.last, self.asked, self.run_no = "off", None, 0.0, 0
         self.said, self.clock, self.want, self.two, self.told, self.here, self.full = said or (lambda kind: None), clock, [], set(), set(), None, False
         self.note, self.sum, self.cur = note or (lambda counts: None), Counter(), None
+        self.names, self.gone, self.mixed = Counter(), Counter(), 0      # the list on the left: looks a name was on it, looks it was missing, looks out of order
         self._fresh()
         self.bar, self.loose = (None, None, 0), 0.0       # the scroll bar on the page that is open: (title, below(), looks). When something was read last
 
@@ -276,6 +292,7 @@ class Reader:
         with self.lock:
             if not keep and not (self.loose and self.clock() - self.loose < KEEP_S):
                 self.rows, self.last, self.two = {}, None, set()
+                self.names, self.gone, self.mixed = Counter(), Counter(), 0
             self.sum, self.cur = Counter(), None
             self._fresh()
             self.want, self.told, self.here, self.full = sorted({base(f) for f in want}), set(), None, False
@@ -303,6 +320,25 @@ class Reader:
             if ok and self.left is None:
                 self.left, self.tried, self.failed = BURST, set(), ""
         return ok
+
+    def listing(self, rows):
+        """listed() of one look. A name counts at its second look. The list goes by the alphabet: a faction that belongs between two rows
+        that follow each other isn't on it. With favorites on top it doesn't, then nothing is left out."""
+        names = [n for n, _ in rows]
+        gaps = [b[1] - a[1] for a, b in zip(rows, rows[1:])]
+        with self.lock:
+            self.names.update(names)
+            if names != sorted(names):
+                self.mixed += 1
+            elif len(rows) > 3:
+                self.gone.update({n for (a, _), (b, _), g in zip(rows, rows[1:], gaps) if g < 1.3 * min(gaps)
+                                  for n in {base(f) for f in self.ladders} if a < n < b})
+
+    def wanted(self):
+        """What CSR knows rep of and what stands in the list, without what isn't on it"""
+        on = {n for n, k in self.names.items() if k > 1}
+        off = {n for n, k in self.gone.items() if k > 1} if self.mixed < 2 else set()
+        return sorted({*self.want, *on} - (off - on))
 
     def _clock(self, state, seen, more):
         """After every look: is the page that is open still not read, and why?"""
@@ -348,18 +384,18 @@ class Reader:
         return {"name": title, "have": section(have[0], self.ladders) if have else "", "miss": section(miss[0], self.ladders) if len(miss) == 1 else ""}
 
     def progress(self):
-        """{n, of: factions with a section that was read and all that are known, n never goes down, here: the one on the screen that goes on below, half: all of those, seen: opened and not read,
+        """{n, of: factions with a section that was read and all that are known, n never goes down, here: the one on the screen that goes on below, half: all of those, seen: opened, left and not read,
         left: not opened, now: {name, ok: this section is read} of the page on the screen, one
         that is read stays until the next is opened, help: see _help()}"""
         with self.lock:
-            got, half = self._done()
+            (got, half), want = self._done(), self.wanted()
             ok = bool(self.cur) and "rep" in self.rows.get(self.cur[1], {})
             seen = sorted({r["title"] for r in self.rows.values()} - set(got))
             help_, end = self._help(), bool(self.here) and not ok and self.bar[1] is False         # scrolled to the end, and that section isn't read
-            return {"help": help_, "n": len(got), "of": len({*self.want, *got, *half, *seen}),
+            return {"help": help_, "n": len(got), "of": len({*want, *got, *half, *seen}),
                     "here": self._half(self.here, got) if self.here in half and not end else None, "half": [self._half(t, got) for t in half],
-                    "seen": seen, "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half and not help_) else None,
-                    "left": [t for t in self.want if t not in got and t not in half and t not in seen]}
+                    "seen": [t for t in seen if t != self.here], "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half and not help_) else None,
+                    "left": [t for t in want if t not in got and t not in half and t not in seen]}
 
     def answer(self):
         """What the page shows, and its sign of life."""
@@ -402,7 +438,7 @@ class Reader:
             kind = "scroll" if title in half and more and title not in self.told else "read" if new else None
             if kind == "scroll":
                 self.told.add(title)
-            if got and not half and not self.full and all(t in got for t in self.want):
+            if got and not half and not self.full and all(t in got for t in self.wanted()):
                 self.full, kind = True, "all" if new else kind
         if kind:
             self.said(kind)
@@ -420,6 +456,7 @@ class Reader:
         lines = eye.read(tw, th, px, 1, True)
         seen = read(lines, px, tw, th, self.ladders)
         more, there = below(px, tw, th, lines) if seen else None, page(lines)
+        self.listing(listed(lines, self.ladders))
         self.take(seen, more)
         self._count(seen, self.now() - begin, there)
         state = "page" if seen else "glas" if there or in_glas(lines) else "other"

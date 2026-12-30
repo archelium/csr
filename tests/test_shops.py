@@ -141,6 +141,15 @@ class Card(unittest.TestCase):
         self.assertRegex(all_, r"<b>108</b>.*You Paid")
         self.assertNotIn("More Shop", all_)
 
+    def test_nearest_or_by_price(self):
+        """148 shops for one item: the one in your system could be number 90"""
+        at = """SECTIONS.places={}; globalThis.kmText=d=>d+' km'; globalThis.PLC={}; WG.d.at=[0,1]; WG.d.items.m=Array.from({length:9},(_,i)=>[i%2,100+i,0]); WG_BY.near=true; const km=[null,7]; """
+        near, unknown, few = self.run_js(at + "globalThis.plMe=()=>({n:'Levski',km:i=>km[i]}); const a=wgHtml('m',[],''); globalThis.plMe=()=>null; const b=wgHtml('m',[],''); return [a,b,wgHtml('a',[],'')];")
+        self.assertRegex(near, r"From Levski.*City, Nyx, 7 km.*<b>101</b>.*<b>103</b>.*Rest, Pyro, Other System")
+        self.assertRegex(near, r'data-wgby="near" class="on"')
+        self.assertRegex(unknown, r'data-wgby="price" class="on".*Your Position Is Not Known.*<b>100</b>.*<b>101</b>')
+        self.assertNotIn("data-wgby", few)              # two shops need no order
+
     def test_you_paid(self):
         a, b = self.run_js("WG.paid={x:['2030-01-05',77,''],a:['2030-01-06',41,'Guns']}; return [wgHtml('x',[],''),wgHtml('a',[],'')];")
         self.assertRegex(a, r"You Paid.*<b>77</b> aUEC.*Jan 5, 2030")

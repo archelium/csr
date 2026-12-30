@@ -262,7 +262,10 @@ function surfList(s,u){const pn=surfBody(s),B=SURF_SUN[pn];const M=surfMarks(pn)
  return surfPts(pn).filter(p=>!A||p[5]).map(p=>[p[0],p[1],p[2],p[3],p[4],p[5],A&&p[4]!=='sector']).concat(M.map(m=>[...m,1,false])).map((p,i)=>{const v=surfUnit([p[1],p[2],p[3]]);return Object.assign({n:p[0],k:p[4],ok:p[5],area:p[6],i,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
 function surfMsn(pn,n){return MISSIONS.find(m=>m.surf&&m.surf.pn===pn&&m.surf.name===n)}
 function sfCol(k){return (SKIND[k]||['#7a8a96'])[0]}
-function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))return '';
+/* what a finger can meet: [name for spotOf, x, y, the box of its name or null] in the map's units */
+var SFHIT=[];
+function surfHit(L,x,y,r){let b=null,m=r;for(const q of L){const d=q[3]&&x>=q[3][0]&&x<=q[3][2]&&y>=q[3][1]&&y<=q[3][3]?0:Math.hypot(q[1]-x,q[2]-y);if(d<m){m=d;b=q}}return b&&b[0]}
+function drawSurface(s){SFPIC=null;SFHIT=[];const pn=surfBody(s);if(!pn||!surfOK(s))return '';
  const B=SURF_SUN[pn],Y=surfYou(s),near=!!Y&&SFV==='near',cx=300,cy=212,R=178,t=surfNow(),z=SFZ[near?'near':'globe'],SFR=250/z,RZ=near?R:R*z,inR=(x,y)=>Math.hypot(x-cx,y-cy)<R-5;
  let u=Y?Y.u:surfUnit((surfMarks(pn)[0]||surfPts(pn).find(p=>p[5]&&p[4]!=='sector')).slice(1,4));const u0=u;if(!near&&SFU)u=SFU;
  const A=surfAxes(u),L=surfList(s,u),S=surfLit(B)?surfSunDir(B,t):null,mid=!!Y&&(near||!SFU),you=!!Y&&(mid||surfDot(Y.u,u)>.06&&inR(cx+surfDot(Y.u,A.e)*RZ,cy-surfDot(Y.u,A.n)*RZ)),fast=!!SFD;
@@ -312,11 +315,11 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
    o+=`<path class="sf-rt" d="M0 -10L7.5 5L-7.5 5Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rt.b.toFixed(0)})" fill="#ffb347" stroke="#0b0d10" stroke-width="1.5"/>`;bx.push([x-9,y-9,x+9,y+9]);
    /* beside it towards the middle, over or under it, then the other side */const S1=[0,18,-18,34,-34,-50,-66],si=(k,l)=>l.map(d=>[x+k*14,y+d,k>0?'start':'end']);
    c=q?[...si(q,S1),...si(-q,S1)]:[...[24,38,52].map(d=>[x,y+v*d-(v<0?10:0),'middle']),...si(1,S1),...si(-1,S1)]}
-  /* the fewest things under it, never you */const bad=([x,y,an])=>{const b=box(x,y,an),hit=q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1];return(b[0]<82||b[2]>518||b[1]<22||b[3]>398||surfOn(KB,b)?20:0)+(you&&hit(bx[0])?9:0)+bx.filter(hit).length},[tx,ty,an]=c.reduce((a,q)=>bad(q)<bad(a)?q:a);bx.push(box(tx,ty,an));
+  /* the fewest things under it, never you */const bad=([x,y,an])=>{const b=box(x,y,an),hit=q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1];return(b[0]<82||b[2]>518||b[1]<22||b[3]>398||surfOn(KB,b)?20:0)+(you&&hit(bx[0])?9:0)+bx.filter(hit).length},[tx,ty,an]=c.reduce((a,q)=>bad(q)<bad(a)?q:a);bx.push(box(tx,ty,an));SFHIT.push([rt.id?'@'+rt.id:rt.n,rin?rx:tx,rin?ry:ty,box(tx,ty,an)]);
   o+=`<text class="sf-rt" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="13.5" font-weight="700" fill="#ffb347" text-anchor="${an}" paint-order="stroke" stroke="#0b0d10" stroke-width="3.5">${esc(rt.n)}<tspan x="${tx.toFixed(1)}" dy="12.5" font-size="11.5">${k} km</tspan></text>`}
- o+=pl.map(([p,x,y,m,c])=>{if(rin&&p===rt.p)return '';const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
+ o+=pl.map(([p,x,y,m,c])=>{if(rin&&p===rt.p)return '';const hit=[p.q?'@'+p.q.id:p.n,x,y,null];SFHIT.push(hit);const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
   for(const[dx,dy,an] of [[10,3,'start'],[-10,3,'end'],[0,-10-(k?10:0),'middle'],[0,18,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-9,x0+w,y+dy+h-8];
-   if(b[0]<82||b[2]>518||b[1]<22||b[3]>398||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);
+   if(b[0]<82||b[2]>518||b[1]<22||b[3]>398||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);hit[3]=b;
    return `<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" font-size="10.5" fill="${m?'#ffb347':'#d6eef4'}" text-anchor="${an}" paint-order="stroke" stroke="#0a1b23" stroke-width="3">${esc(p.n)}${c?`<tspan fill="#7aa3ae">${pl1}</tspan>`:''}${k?`<tspan x="${(x+dx).toFixed(1)}" dy="10" font-size="9" fill="#7aa3ae">${k}</tspan>`:''}</text>`}return ''}).join('');
  /* close up: the area's name, where there is room */
  if(near&&SFR<=80)o+=vis.filter(p=>p.area&&!pm.get(p)).map(p=>{const[x,y]=at(p),w=p.n.length*7+4,b=[x-w/2,y-9,x+w/2,y+3];if(b[0]<130||b[2]>470||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))return '';bx.push(b);return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="10" letter-spacing=".12em" fill="#5f97a6" text-anchor="middle">${esc(p.n.toUpperCase())}</text>`}).join('');
@@ -359,6 +362,7 @@ setInterval(()=>{if(!SFU||SFD||SFG||SFP.size||mapMode!=='surf'||performance.now(
  const run=now=>{if(SFG!==g)return;const f=Math.min(1,(now-t0)/700),e=f*f*(3-2*f);if(f>=1){SFU=null;SFG=null;surfDraw();return}SFU=surfGlide(a,y.u,e);surfDraw();requestAnimationFrame(run)};requestAnimationFrame(run)},500);
 const surfAt=e=>{const s=e.target.closest&&e.target.closest('#mapSurf,#navSurf,.phsvg svg');return s&&mapMode==='surf'&&surfOK(mapView)?s:null};
 document.addEventListener('wheel',e=>{if(!surfAt(e))return;e.preventDefault();surfZoom(Math.exp(-e.deltaY*.0015))},{passive:false});
+document.addEventListener('click',e=>{const s=surfAt(e);if(!s||!window.K7MAP||!K7MAP.big()||e.target.closest('[data-sfv],[data-pin]'))return;const m=s.getScreenCTM();if(!m||!m.a)return;const n=surfHit(SFHIT,(e.clientX-m.e)/m.a,(e.clientY-m.f)/m.d,26/m.a);if(n)KMAIN.act('card:'+encodeURIComponent(n))});
 /* two fingers: the zoom follows their distance */
 document.addEventListener('pointerdown',e=>{const s=surfAt(e);if(!s||e.target.closest('[data-sfv]'))return;SFP.set(e.pointerId,[e.clientX,e.clientY]);if(SFP.size===2){SFD=null;SFG=null;const[a,b]=[...SFP.values()];SFP.d=Math.hypot(a[0]-b[0],a[1]-b[1]);for(const id of SFP.keys())try{s.setPointerCapture(id)}catch(_){}}},true);
 document.addEventListener('pointermove',e=>{if(!SFP.has(e.pointerId))return;SFP.set(e.pointerId,[e.clientX,e.clientY]);if(SFP.size!==2)return;const[a,b]=[...SFP.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(SFP.d>10&&d>10)surfZoom(d/SFP.d);SFP.d=d},true);
