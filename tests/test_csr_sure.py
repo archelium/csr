@@ -119,6 +119,14 @@ class Popup(unittest.TestCase):
         self.assertEqual(self.js(self.GO + "hit(); X.isConnected=false; sureMove(); return [up(),where()];"), [True, ["410px", "338px"]])            # drawn anew
 
 
+class Closed(unittest.TestCase):
+    def test_a_closed_popup_is_gone(self):
+        """only .on shows it: closing takes .on away and leaves the rest"""
+        for sel, rule in re.findall(r"([^{}]*#sureModal[^{}]*)\{([^}]*)\}", sc_csr_sure.SURE_CSS):
+            if re.search(r"(^|;)display:(?!none)", rule) and sel.strip().endswith(("#sureModal", "#sureModal.at")):
+                self.fail(sel)
+
+
 class Everywhere(unittest.TestCase):
     """every request that takes something away stands behind a question"""
     PLACES = {"sc_csr_places.py": ["do:'remove'", "do:'unset'", "do:'shortest'"], "sc_csr_spots.py": ["do:'remove'"], "sc_csr_shiplog.py": ["do:'unship'"],

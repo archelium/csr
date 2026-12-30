@@ -116,7 +116,7 @@ class Page(unittest.TestCase):
     def test_ships_of_loadouts(self):
         got = L.page("section='loadouts'; globalThis.shipsOf=()=>({list:[]}); LO.at=Date.now(); LO.cmp=null; LO.list=[{id:'a1',name:'Mine',kind:'ship',of:'aegs_gladius',items:{}}]; FL.s['lo ship']={size:['Capital']}; const n=()=>{ loBody(); const h=El('#loBody').innerHTML; return [(h.match(/data-loship/g)||[]).length,h.indexOf('data-loc')>h.indexOf('data-loship'),!!El('#loF').innerHTML]; }; LO.every=true; const a=n(); LO.every=false; return [a,n()]")
         self.assertTrue(0 < got[0][0] < 12)
-        self.assertEqual(got[0][1:], [True, True])               # the ships first, right below their filters
+        self.assertEqual(got[0][1:], [False, True])              # the filters, and no card per loadout below the ships
         self.assertGreater(got[1][0], 100)                       # without All Ships there are no filters
         self.assertEqual(got[1][1:], [False, False])
 

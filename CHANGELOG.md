@@ -148,6 +148,13 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in CSR
 - **Catalog Cards:** Large cards beside the list, with picture, maker and the value it is sorted by. Remembered for every kind of item.
+- **Loadouts, Save and Discard:** Changes wait for Save. Unsaved changes are kept after a crash and marked in the list.
+- **Loadouts, Gear Step by Step:** Armor, undersuit, weapons and attachments in steps. Whole armor sets with one click.
+
+### Improved
+- **Loadouts, Start:** Every ship once with a large picture. A click shows its loadouts, with Rename and Delete.
+- **Loadouts, Ship Page:** Damage, shield and power as bars against stock. All other values under More Numbers.
+- **Loadouts, Changing a Part:** Large buttons for one gun, its mount or all of them. More room for the list.
 
 ## [2.0.0-beta.46] — 2026-12-30
 

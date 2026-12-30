@@ -334,7 +334,7 @@ EVIL = '<img src=x onerror=alert(1)>" onfocus=evil() x="\'><b>'
 PAGE = r"""
 const box={}, El=k=>box[k]=box[k]||{innerHTML:'',style:{setProperty(){}},dataset:{},setAttribute(){},classList:{add(){},remove(){},toggle(){},contains:()=>false},append(o){ El('#content').innerHTML+=o.innerHTML; },querySelector:q=>El(q),querySelectorAll:()=>[],addEventListener(){},focus(){},remove(){},insertAdjacentHTML(){},closest:()=>null,getBoundingClientRect:()=>({left:0,right:0,top:0,bottom:0,width:0,height:0})};
 globalThis.document={addEventListener(){},querySelectorAll:()=>[],querySelector:El,createElement:()=>El('new'+Math.random()),activeElement:null,hidden:false}; globalThis.addEventListener=()=>{}; globalThis.setInterval=()=>0; globalThis.location={protocol:'http:'}; globalThis.localStorage={getItem:()=>null,setItem(){}}; globalThis.CSS={escape:s=>s};
-const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, ownKey=()=>'archie', shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, icon=k=>`<svg data-i="${k}"></svg>`, fetch=()=>new Promise(()=>{});
+const $=El, NAV={}, SECTIONS={loadouts:{title:'Loadouts'}}; let section='loadouts'; const redraw=()=>{}, render=()=>{}, gotoSec=()=>{}, scrollToY=()=>{}, copyText=()=>{}, ownKey=()=>'archie', shipsOf=()=>({list:[]}), bpAll=()=>[], hrs=String, fmt=String, wikiURL=String, icon=k=>`<svg data-i="${k}"></svg>`, fetch=(...a)=>globalThis.FETCH?globalThis.FETCH(...a):new Promise(()=>{});
 """
 
 
@@ -482,11 +482,11 @@ class Markup(unittest.TestCase):
         self.assertIn("Night Run", a[0])
         self.assertNotIn("data-loship", a[0])
         self.assertIn('data-loship="orig_m80"', a[1])
-        self.assertIn("Night Run", a[1])                    # a saved one is found by its ship too
+        self.assertIn("1 Loadout", a[1])                    # behind its ship
         self.assertIn("Nothing Found", a[2])
 
     def test_list_and_compare(self):
-        self.clean("loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")
+        self.clean("LO.pop='orig_m80'; loList(); const a=html(); LO.cmp=['evil0001','evil0002']; loCompare(); return [a,html()];")
 
     def test_gear_list_shows_the_look_and_keeps_a_saved_one(self):
         got = page("globalThis.requestAnimationFrame=()=>{}; LO.cur={id:'a',name:'A',kind:'person',of:'',items:{core:{c:'basl_combat_heavy_core_01_01_01'},backpack:{c:'vgl_combat_heavy_backpack_01_03_01'}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const s=loSlots(IT.d,LO.cur).find(q=>q.id==='backpack'), find=q=>{ LO.q=q; loRows(s); return El('#loK').innerHTML; }; return [loTitle(s.cur),find('warden backpack'),find('first legion tyrant'),s.bad||null];")
@@ -503,7 +503,7 @@ class Markup(unittest.TestCase):
         self.clean("HG.alt=itRead(JSON.parse(JSON.stringify(RAW))); HG.v='ptu'; IT.d.other='5-'+EVIL; HG.alt.version='5-'+EVIL; LO.view='one'; loPage(); return [html()];")
 
     def test_gear(self):
-        self.clean("LO.cur={...B,kind:'person',of:'',items:{core:{c:EVIL}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const a=html(); loList(); return [a,html()];")
+        self.clean("LO.cur={...B,kind:'person',of:'',items:{core:{c:EVIL}}}; LO.list=[LO.cur]; LO.view='one'; loPage(); const a=html(); LO.pop='gear'; loList(); return [a,html()];")
 
 
 if __name__ == "__main__":
