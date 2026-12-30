@@ -164,5 +164,5 @@ LEAN_CSS = r"""
 @media(min-width:901px) and (max-height:960px){.s-page.s-over{.s-overg{grid-template-rows:minmax(0,1fr) 7.6rem 9.8rem}.s-tile .s-slot{height:3.5rem}}}
 @media(max-width:900px){.s-page.s-over{height:auto;min-height:0;.s-head,.s-head .rt{flex-wrap:wrap;gap:.6rem 1.2rem}
   .s-overg{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.scene{flex:none;aspect-ratio:1240/700}.s-cols{min-height:7rem}.nx .s-slot{height:6rem}}}
-@media(max-width:600px){.s-page.s-over .scene{aspect-ratio:1}}
+@media(max-width:600px){.s-page.s-over{.scene{aspect-ratio:1}.s-ring .s-coin{width:3.3rem}.s-cols .xa{font-size:.76rem}}}
 """
