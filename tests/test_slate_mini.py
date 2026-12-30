@@ -202,11 +202,15 @@ class FightTests(unittest.TestCase):
 
     HITS = [{"k": "L", "d": 34, "t": 98000}, {"k": "R", "d": 18.4, "t": 91000}, {"k": "H", "d": 4, "t": 86000}, {"k": "F", "d": 9, "t": 20000}, {"k": "B", "d": 7, "t": 10000}]
 
-    def test_only_in_space_combat(self):
-        on = {"space": True, "foot": False, "travel": False, "plan": False, "big": False, "combat": True}
+    def test_on_the_small_ship_while_the_map_is_large(self):
+        on = {"foot": False, "travel": False, "big": True, "warn": False, "combat": True}
         self.assertTrue(self.js(f"fightOn({json.dumps(on)})"))
-        for k in on:                                    # near a planet, on foot, in a jump, at a site, large, and when it is over
+        for k in on:                                    # on foot, in a jump, the ship large, a Master Warning, and when it is over
             self.assertFalse(self.js(f"fightOn({json.dumps(dict(on, **{k: not on[k]}))})"), k)
+        self.assertNotIn("slot[name=nmap]{display:none}", M.MINI_CSS)     # the map is never taken away for it
+
+    def test_no_name_twice(self):
+        self.assertIn("if(String(s).toUpperCase()===String(b).toUpperCase())s='';", M.MINI_JS)
 
     def test_four_sides_with_their_colors(self):
         svg = self.draw({"F": 91, "R": 46, "B": 100, "L": 12}, hits=self.HITS)
@@ -233,7 +237,7 @@ class FightTests(unittest.TestCase):
 
     def test_everything_stays_inside_at_every_size(self):
         """numbers at their widest, 100% on both sides. A letter is at most .62 of its height wide in this font"""
-        for w, h in ((306, 265), (306, 210), (290, 180), (232, 420), (240, 300), (360, 208), (480, 330)):
+        for w, h in ((306, 265), (314, 222), (306, 210), (290, 180), (232, 420), (240, 300), (360, 208), (480, 330)):
             svg = self.draw({"F": 100, "R": 100, "B": 100, "L": 100}, w, h, [dict(q, d=100) for q in self.HITS])
             for x, y, z, a, t in re.findall(r'<text x="([-\d.]+)" y="([-\d.]+)" font-size="(\d+)"[^>]*text-anchor="(\w+)">([^<]*)<', svg):
                 x, y, z, n = float(x), float(y), int(z), len(t) * int(z) * .62

@@ -55,7 +55,6 @@ class Page(unittest.TestCase):
     def test_every_place_that_decides_asks(self):
         self.assertIn("holdSite(HOLD,can,", sc_slate_plan.PLAN_JS)
         self.assertIn("hold:HOLD.on?phone||HOLD.big:null", sc_slate_mini.MINI_JS)
-        self.assertIn("!HOLD.on&&fightOn(", sc_slate_mini.MINI_JS)              # the map isn't swapped for the shields
         self.assertIn("mapMode==='surf'&&!HOLD.on&&", sc_slate_mini.MINI_JS)    # nor the planet's view
         html = sc_slate.slate_html()
         self.assertIn("holdMap(HOLD,", html)
