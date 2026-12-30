@@ -57,7 +57,7 @@ class Saving(unittest.TestCase):
         self.assertEqual(page("loNew('ship','anvl_asgard'); gun(); loDiscard(); return [LO.view,LO.cur,Object.keys(loKept()).length,LO.list.length];"), ["", None, 0, 0])
 
     def test_after_a_crash_it_is_still_there(self):
-        a = page("LO.list=[OLD]; loOpen('savedone'); gun(); const c=LO.cur.items[G].c; loNew('ship','anvl_asgard'); gun(1); const id=LO.cur.id; Object.assign(LO,{cur:null,view:''}); loBody(); const h=El('#loBody').innerHTML; loOpen('savedone'); const s=[LO.cur.items[G].c===c,text()]; loOpen(id); return [h.split('Not Saved').length-1,s,text(),loDirty(),h.includes('data-loc=\"'+id)];")
+        a = page("LO.list=[OLD]; loOpen('savedone'); gun(); const c=LO.cur.items[G].c; loNew('ship','anvl_asgard'); gun(1); const id=LO.cur.id; Object.assign(LO,{cur:null,view:''}); LO.pop='anvl_asgard'; loBody(); const h=El('#loBody').innerHTML.split('lo-pop')[1]; loOpen('savedone'); const s=[LO.cur.items[G].c===c,text()]; loOpen(id); return [h.split('Not Saved').length-1,s,text(),loDirty(),h.includes('data-loc=\"'+id)];")
         self.assertEqual(a, [2, [True, "1 Change Not Saved"], "Not Saved", True, True])
 
     def test_an_old_loadout_is_not_a_change(self):
@@ -104,7 +104,7 @@ class Start(unittest.TestCase):
         self.assertNotIn('data-lodel="savedtwo"', h[1])
 
     def test_the_gear_works_the_same_way(self):
-        a = page(self.TWO + "LO.pop='gear'; const h=go(); LO.worn={core:{c:Object.keys(IT.d.by).find(c=>IT.d.by[c].k==='armor')}}; return [h,go()];")
+        a = page(self.TWO + "LO.pop='gear'; const h=go(); LO.worn={core:{c:Object.keys(IT.d.by).find(c=>IT.d.by[c].x&&IT.d.by[c].x.k==='armor')}}; return [h,go()];")
         self.assertIn('data-loc="gearsone"', a[0])
         self.assertIn('data-lofresh="gear"', a[0])
         self.assertNotIn('data-lo="worn"', a[0])
