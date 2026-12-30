@@ -148,6 +148,17 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in CSR
 - **Shops and Prices:** Shops and prices of items and ships in the Catalog, the lowest price in the lists, and a filter For Sale. Prices from Cornerstone's Universal Item Finder.
+- **Loadouts:** Every ship once, its loadouts in a popup with Rename and Delete. Ship page with Save, Discard and bars against stock.
+- **Gear Step by Step:** Armor, undersuit, weapons and attachments in steps. Whole armor sets with one click.
+- **Randomize:** Random parts for a ship or your gear, one maker or any, with a lock for every part.
+- **Catalog Cards:** Large cards beside the list, with Sort By for both.
+- **Outpost Plans:** Site and floor plans of 227 outposts in Stanton and Pyro.
+
+### New in Kestrel
+- **Outpost Plans:** Plans of outposts under SITE, with your live position.
+
+### Improved
+- **Changing a Part:** Larger choice between one gun, its mount or all of them, and more room for the list.
 
 ### Fixed
 - **Updates:** Fixed CSR asking GitHub every 30 seconds after a failed check.
