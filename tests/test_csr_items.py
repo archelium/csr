@@ -247,6 +247,8 @@ class Page(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_every_kind_has_a_place(self):
+        self.assertEqual(node("['volt_rifle_energy_01','klwe_smg_energy_01','none_shotgun_ballistic_01','apar_hmg_ballistic_01','grin_tractor_01','kegr_fire_extinguisher_01','banu_melee_01','behr_gren_frag_01'].map(c=>itKind(of(c),c))"),
+                         ["weapon"] * 4 + ["tool"] * 4)          # no damage in the files doesn't make a rifle a tool
         self.assertEqual(node("[...new Set(D.rows.map(r=>itKind(D.specs[r[5]])))].filter(k=>!IT_KINDS.some(q=>q[0]===k))"), [])
         self.assertEqual(node("['rpod_s1_hrst_6x_s1','rpod_s3_fski_9x_s3','rsi_constellation_taurus_tractor_beam'].map(c=>itKind(of(c)))"), ["gun", "gun", "util"])
 
