@@ -18,8 +18,8 @@ import sc_slate_squad_nav  # noqa: E402
 NODE = shutil.which("node")
 RUN = r"""
 /* L: [milliseconds, what changes]. big: a hand sets the size. Ten steps a second, like the page. hit, lock, stay: the page's own way to danger */
-function play(L,end){const m=miniNew(),s={foot:false,site:false,danger:false,held:false,hold:null},o={},out=[];let i=0,r=null;for(let now=1000;now<=end+1000;now+=100){while(i<L.length&&L[i][0]<=now-1000){const c={...L[i++][1]};if('big' in c)miniHand(m,c.big);delete c.big;for(const k of['hit','lock','stay','warn'])if(k in c){o[k]=c[k];delete c[k]}Object.assign(s,c)}
- r=hitReal(r,o.hit,now);const y=mapYields({hold:s.hold!=null,stay:o.stay,hits:o.hit&&r.real,lock:o.lock,warn:o.warn,down:s.down,was:m.danger}),b=out.length?out[out.length-1][1]:true;miniStep(m,{...s,danger:s.danger||y.danger,now});if(m.big!==b)out.push([now-1000,m.big])}return{out,big:m.big}}
+function play(L,end){const m=miniNew(),s={foot:false,site:false,danger:false,held:false,hold:null},o={},out=[];let i=0,r=null;for(let now=1000;now<=end+1000;now+=100){while(i<L.length&&L[i][0]<=now-1000){const c={...L[i++][1]};if('big' in c)miniHand(m,c.big);delete c.big;for(const k of['hit','fell','lock','stay','warn'])if(k in c){o[k]=c[k];delete c[k]}Object.assign(s,c)}
+ r=hitReal(r,o.hit,now,o.fell);const y=mapYields({hold:s.hold!=null,stay:o.stay,hits:(o.hit||o.fell)&&r.real,lock:o.lock,warn:o.warn,down:s.down,was:m.danger}),b=out.length?out[out.length-1][1]:true;miniStep(m,{...s,danger:s.danger||y.danger,now});if(m.big!==b)out.push([now-1000,m.big])}return{out,big:m.big}}
 """
 
 
@@ -85,6 +85,11 @@ class SizeTests(unittest.TestCase):
         self.assertEqual(r["out"], [[4500, False], [18000, True]])
         r = self.play([[3000, {"hit": True}], [3900, {"hit": False}], [6000, {"hit": True}], [6900, {"hit": False}]])
         self.assertEqual(r["out"], [[6000, False], [16900, True]])
+
+    def test_falling_shields_do_not_wait_for_the_light(self):
+        r = self.play([[0, {"hold": True}], [3000, {"hit": True}], [3300, {"fell": True}], [3900, {"hit": False}], [4300, {"fell": False}]])
+        self.assertEqual(r["out"], [[3300, False], [14300, True]])
+        self.assertIn("x.k!=='H'", M.MINI_JS)                             # the hull alone can be a bump
 
     def test_a_missile_lock_does_not_wait(self):
         self.assertEqual(self.play([[3000, {"lock": True}], [6000, {"lock": False}]])["out"], [[3000, False], [16000, True]])

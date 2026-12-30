@@ -36,11 +36,13 @@ function miniStep(m, s) {
 }
 /* a size chosen by hand holds until you are somewhere else. In a fight it stays through the fight too */
 function miniHand(m, big) { m.big = m.hand = !!big; m.own = m.danger || m.calm > 0; }
-/* the game's HIT light, once for a scrape (0.9 s in the recordings), 2 s and more or again and again under fire. r: null or what it gave before */
-function hitReal(r, lit, now) {
+/* being hit: a shield side fell under the game's HIT light, or the light stays on or comes again. One short light alone is a scrape (0.9 s in the
+   recordings, 2 s and more under fire). r: null or what it gave before */
+function hitReal(r, lit, now, fell) {
   r = r || {lit: false, at: 0, last: -1e12, n: 0, real: false};
   const gone = now - r.last > MINI.AGAIN, n = Object.assign({}, r, gone ? {n: 0, real: false} : {});
   if (lit) { if (!r.lit) { n.n++; n.at = now; } n.last = now; if (n.n > 1 || now - n.at >= MINI.LIT) n.real = true; }
+  if (fell) { n.last = now; n.real = true; }
   n.lit = !!lit;
   return n;
 }
@@ -266,7 +268,7 @@ for(const[n,d]of[['pointerdown',1],['pointerup',0],['pointercancel',0]])addEvent
 addEventListener('blur',()=>MB.down.clear());
 const mbHeld=()=>MB.down.size>0||performance.now()-MB.up<MINI.LIFT,mbDanger=()=>S.life!=='ok'||MB.hot||waOn();
 /* hits, a missile lock, a Master Warning, down or dead: does the ship or the body take the large picture */
-function mbWhy(now){const a=MODEL.ann||{},lit=!foot&&!!MODEL.live&&a.hit==='maj',lock=!foot&&a.misl==='maj';MB.hr=hitReal(MB.hr,lit,now);const hits=lit&&MB.hr.real;MB.hot=hits||lock;
+function mbWhy(now){const a=MODEL.ann||{},lit=!foot&&!!MODEL.live&&a.hit==='maj',lock=!foot&&a.misl==='maj';/* hitTick counts a side only under the HIT light and not while shields run down by themselves */const fell=!foot&&!!HITT&&HITT.list.some(x=>x.k!=='H'&&Date.now()-x.t<1000);MB.hr=hitReal(MB.hr,lit,now,fell);const hits=(lit||fell)&&MB.hr.real;MB.hot=hits||lock;
  if(stayOver(HOLD.stay,OFF.o&&OFF.o.st,mbShard())){HOLD.stay=null;K7HOLD.save()}
  const y=mapYields({hold:HOLD.on,stay:HOLD.stay,hits,lock,warn:waOn(),down:S.life!=='ok',was:MB.m.danger});if(y.fight)MB.fight0=true;else if(!MB.m.danger&&!MB.m.calm)MB.fight0=false;return y.danger}
 const mbSize=(danger,force)=>{const now=performance.now(),b=miniStep(MB.m,{now,foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger,held:!force&&mbHeld(),hold:HOLD.on?phone||HOLD.big:null,down:S.life!=='ok',peek:!!S.br||!foot&&CV.on&&CV.manual});if(b&&!force)MB.sw={t:now,big:MB.m.big};return b};
@@ -334,8 +336,8 @@ function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView
  /* on already by itself: now you want to see it */if(k==='cv'&&!foot&&CV.on&&!CV.manual){CV.manual=true;mbStep(true);return true}
  return false}
 /* the pictures changed places under a finger on its way: it meant the old one. Aimed at the map it brings the map back, else nothing happens */
-{let id=null,big=false,end=-1e9;const eat=e=>{e.stopImmediatePropagation();e.preventDefault()},on=e=>e.composedPath().find(x=>x===mmE||x===ovrE||x.id==='sc');
- addEventListener('pointerdown',e=>{const w=MB.sw,p=w&&MB.on&&performance.now()-w.t<MINI.TURN&&on(e);if(!p)return;id=e.pointerId;big=!w.big&&p!==mmE;eat(e)},true);
+{let id=null,big=false,end=-1e9;const eat=e=>{e.stopImmediatePropagation();e.preventDefault()},/* where the large and the small picture are, a listener out here doesn't see what is inside */on=e=>{if(!e.composedPath().includes(HOST))return'';const a=Q('#mn').getBoundingClientRect(),z=a.width/Q('#mn').clientWidth||1,x=(e.clientX-a.left)/z,y=(e.clientY-a.top)/z,h=q=>x>=q[0]&&x<=q[0]+q[2]&&y>=q[1]&&y<=q[1]+q[3];return h(MB.S)?'S':h(MB.M)?'M':''};
+ addEventListener('pointerdown',e=>{const w=MB.sw,p=w&&MB.on&&performance.now()-w.t<MINI.TURN&&on(e);if(!p)return;id=e.pointerId;big=!w.big&&p==='S';eat(e)},true);
  for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(e.pointerId!==id)return;id=null;end=performance.now();eat(e);if(n==='pointerup'&&big)mbTap(true)},true);
  addEventListener('click',e=>{if(performance.now()-end<400){end=-1e9;eat(e)}},true)}
 /* a tap on the small one makes it large, both ways */
