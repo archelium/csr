@@ -146,10 +146,15 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Menu:** Three groups, Play, Ships and Gear, and Record. Statistics fold under Career, Stability and Your Machine under Game and PC.
+
 ### New in Kestrel
 - **SURFACE Map:** Marks the destination of your route, with name and distance.
 
 ### Improved
+- **Tab Keys:** Kestrel's keys fill the whole left side, FEED counts what is new.
+- **Combat:** Legacy Combat is now a tab here.
 - **Shops:** A click on a shop opens its place.
 - **Way Back:** Names the ship, item or loadout it leads to.
 - **Loadouts:** The only loadout of a ship opens at once. New Loadout stands under "…".
