@@ -54,7 +54,7 @@ class View(unittest.TestCase):
 
     def test_after_a_key(self):
         got = self.js("""return [{ok:true,did:'saved',n:20,held:[]},{ok:true,did:'saved',n:0,held:[{name:'Bolt',needs:'Senior'}]},{ok:true,did:'undone',n:0,held:[]},{ok:false,error:'Not saved.'},{ok:false}].map(a=>{ const d=ranksDone(a,'save'); return [d.n,d.t,d.small,d.held,d.keys.map(k=>k.slice(0,2).join(':'))]; })""")
-        self.assertEqual(got, [[20, "FACTIONS SAVED", "", [], ["UNDO:undo", "CLOSE:"]], [0, "FACTIONS SAVED", "", [["BOLT NOT SAVED", "A CONTRACT NEEDS SENIOR"]], ["SAVE ANYWAY:anyway", "CLOSE:"]],
+        self.assertEqual(got, [[20, "FACTIONS SAVED", "", [], ["UNDO:undo", "CLOSE:"]], [0, "FACTIONS SAVED", "1 NOT SAVED", [["BOLT NOT SAVED", "A CONTRACT NEEDS SENIOR"]], ["SAVE ANYWAY:anyway", "CLOSE:"]],
                                [None, "NOT SAVED", "REP IS AS BEFORE", [], ["SAVE AGAIN:save", "CLOSE:"]], [None, "NOT SAVED", "THE SETTINGS FILE COULD NOT BE WRITTEN", [], ["CLOSE:", "TRY AGAIN:save"]],
                                [None, "NOT SAVED", "CSR DOES NOT ANSWER", [], ["CLOSE:", "TRY AGAIN:save"]]])
 
