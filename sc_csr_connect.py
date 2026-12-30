@@ -43,16 +43,16 @@ function kcSteps(st,chan,more){
 
 CONNECT_JS = r"""
 // ==== Kestrel K-7: a tablet in three steps ====
-const KC={st:null,html:'',t:0,more:false,err:'',busy:''};
+const KC={st:null,html:'',t:0,more:false,busy:'',next:false};
 const KC_SIGN={done:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.4l3 3 6-6.6" fill="none" stroke="currentColor" stroke-width="2"/></svg>',bad:'!',wait:'!'};
 function kestrelRender(st){
   KC.st=st; const v=kcSteps(st,currentChannel,KC.more), P=(st&&st.phone)||{}, btn=b=>`<button class="mbtn ${b[2]?'go':'ghost'}" type="button" data-kc="${b[1]}" ${KC.busy?'disabled':''}>${KC.busy===b[1]?'Turning On\u2026':b[0]}</button>`;
-  const h=`<ol class="kc">${v.steps.map((x,i)=>`<li class="${x.st}" ${x.st==='now'?'aria-current="step"':''}><span class="n">${KC_SIGN[x.st]||i+1}</span><span><b>${x.t}</b>${x.s?`<small>${esc(x.s)}</small>`:''}</span>${x.b?btn(x.b):'<span></span>'}`+
-    (x.cmd?`<div class="in"><code>${esc($('#tlmPortCmd').textContent)}</code></div>`:'')+
+  const h=`<ol class="kc">${v.steps.map((x,i)=>`<li class="${x.st}" ${x.st==='now'?'aria-current="step"':''}><span class="n">${KC_SIGN[x.st]||i+1}</span><span><b>${x.t}</b>${x.s?`<small>${esc(x.s)}</small>`:''}</span>${x.b&&!x.cmd?btn(x.b):'<span></span>'}`+
+    (x.cmd?`<div class="in"><code>${esc($('#tlmPortCmd').textContent)}</code><div class="bt">${btn(x.b)}</div></div>`:'')+
     (i===2&&v.code?`<div class="in"><div class="qr">${P.qr_svg||''}</div><div class="bt"><button class="mbtn ghost" type="button" data-kc="link">Copy Link</button><button class="mbtn ghost" type="button" data-kc="new">New Link</button></div><small>Page does not open? Allow CSR in the Windows Firewall for private networks.</small></div>`:'')+
     (i===2&&v.devices&&!KC.more?'<div class="in"><small>Add it to the home screen for the full screen. Tap Kestrel once, then an iPad stays on.</small></div>':'')+'</li>').join('')}</ol>`;
-  if(h===KC.html&&$('#kBody .kc')) return; KC.html=h; const had=(document.activeElement.dataset||{}).kc; $('#kBody').innerHTML=h;
-  if(had){ const b=$(`#kBody [data-kc="${had}"]`)||$('#kBody [data-kc]'); if(b) b.focus({preventScroll:true}); }
+  if(h===KC.html&&$('#kBody .kc')) return; KC.html=h; const had=(document.activeElement.dataset||{}).kc||(KC.next&&!KC.busy?'next':''); if(!KC.busy) KC.next=false; $('#kBody').innerHTML=h;      // after a click the keyboard goes on with the next step
+  if(had){ const b=$(`#kBody [data-kc="${had}"]`)||$('#kBody .mbtn.go')||$('#kBody [data-kc]'); if(b) b.focus({preventScroll:true}); }
 }
 function kestrelLoad(){
   return fetch('/api/telemetry/status',{cache:'no-store'}).then(r=>r.json()).then(st=>{ if(!KC.busy) kestrelRender(st); kestrelPlace(); })
@@ -62,7 +62,7 @@ function kestrelLoad(){
 function kestrelWatch(){ clearInterval(KC.t); KC.more=false; KC.t=setInterval(()=>{ if(!$('#kModal').classList.contains('on')){ clearInterval(KC.t); return; } if(!document.hidden) kestrelLoad(); },2000); }
 $('#kBody').addEventListener('click',e=>{
   const b=e.target.closest('[data-kc]'); if(!b) return; const a=b.dataset.kc, say=t=>{ $('#kErr').textContent=t; }, back=t=>{ const was=b.textContent; b.textContent=t; setTimeout(()=>{ if(b.isConnected) b.textContent=was; },1600); };
-  const run=(url,body,bad)=>{ say(''); KC.busy=a; kestrelRender(KC.st); tlmPost(url,body).then(r=>{ if(!r.ok) say(r.msg||r.error||bad); }).catch(()=>say('CSR is not running. Start it again.')).then(()=>{ KC.busy=''; kestrelLoad(); }); };
+  const run=(url,body,bad)=>{ say(''); KC.busy=a; KC.next=true; kestrelRender(KC.st); tlmPost(url,body).then(r=>{ if(!r.ok) say(r.msg||r.error||bad); }).catch(()=>say('CSR is not running. Start it again.')).then(()=>{ KC.busy=''; kestrelLoad(); }); };
   if(a==='data') run('/api/telemetry/enable',{channel:kcSteps(KC.st,currentChannel).lab},'Could not change user.cfg.');
   else if(a==='tablet') run('/api/telemetry/settings',{phone:true},'Could not turn it on.');
   else if(a==='again') kestrelLoad();
