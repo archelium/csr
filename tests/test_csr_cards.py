@@ -25,13 +25,25 @@ class Cards(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertTrue(a)
 
-    def test_the_value_is_the_one_it_is_sorted_by(self):
-        got = L.page(self.SETUP + "both('weapon'); const a=seen(); IT.sort=3; IT.up=false; itTable(); const b=seen(); IT.sort=-1; itTable(); return [a,b,seen()]")
-        self.assertIn("<small>Peak Damage</small>", got[0])
-        self.assertIn("<small>Magazine</small>", got[1])
-        self.assertIn("<small>Peak Damage</small>", got[2])
-        self.assertIn('data-cds="descending"><button type="button" data-itc="3"', got[1])
-        self.assertIn("width:100.0%", got[1])
+    def test_the_value_has_its_name(self):
+        got = L.page(self.SETUP + "both('weapon'); const a=seen(); IT.sort=3; IT.up=false; itTable(); const b=seen(); IT.sort=-1; IT.up=true; itTable(); return [a,b,seen(),El('#itS').innerHTML]")
+        self.assertIn('<span class="cd-v"><span>Peak Damage</span><b>419 <small>/s</small></b>', got[0])
+        self.assertIn('<span class="cd-v"><span>Magazine</span><b>', got[1])
+        self.assertNotIn("cd-v", got[2])                    # by name: picture, name and maker
+        self.assertIn('<option value="-1" selected>Name</option>', got[3])
+        self.assertIn(">A to Z</button>", got[3])
+
+    def test_how_a_kind_starts(self):
+        got = L.page(self.SETUP + "return ['ship','armor','helmet','gun','weapon','attachment','shield'].map(k=>{ both(k); return seen().includes('cd-v'); }).concat((()=>{ FL.s['items gun']={size:['S3']}; both('gun'); return [seen().includes('Peak Damage')]; })())")
+        self.assertEqual(got, [False, False, False, False, True, False, False, True])       # guns of one size by their damage
+
+    def test_every_value_has_a_name_of_its_own(self):
+        got = L.page("return Object.keys(IT_COLS).map(k=>[k,IT_COLS[k].map(c=>cdName(k,c[0]))])")
+        for kind, names in got:
+            self.assertEqual(len(set(names)), len(names), kind)
+            self.assertFalse(set(names) & {"SCM", "Boost", "EM", "IR", "Pitch", "Power", "Shots"}, kind)
+        self.assertEqual(dict(got)["suit"], ["Damage Reduction", "Lowest Temperature", "Highest Temperature", "Radiation Protection", "Weight"])
+        self.assertEqual(L.page("return [cdHead('Boost, m/s'),cdHead('Magazine')]"), [["Boost", "m/s"], ["Magazine", ""]])
 
     def test_pictures_wait_until_they_are_near(self):
         a, s = L.page(self.SETUP + "both('armor'); const a=seen(); both('ship'); return [a,seen()]")
@@ -50,11 +62,6 @@ class Cards(unittest.TestCase):
         p = L.Handlers()
         p.feed(h)
         self.assertLessEqual(p.on, {"picOk(this)", "this.remove()"})
-
-    def test_bars(self):
-        self.assertEqual(L.page("return [cdBar(5,[5,10,0]),cdBar(-90,[-90,-45,10],1),cdBar(10,[-90,-45,10],1),cdBar(0,[-50,50]),cdBar(null,[1]),cdBar(10,[-10,0,10]),cdHead('Boost, m/s'),cdHead('Magazine')]"),
-                         [.5, 1, 0, 0, 0, 1, ["Boost", "m/s"], ["Magazine", ""]])
-
 
 class Shipped(unittest.TestCase):
     def test_in_the_exe_and_without_colors_of_its_own(self):

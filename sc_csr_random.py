@@ -2,16 +2,16 @@
 
 What is shown goes through loStep(), so Undo, Save and Discard work as for every other change and a saved loadout stays as it is.
 
-rnThree() gives up to three different loadouts out of one. A part is only taken when it fits the slot (loChoices) and a player can get it: a
+rnSome() gives loadouts out of one, none like another or like the one it started from. A part is only taken when it fits the slot (loChoices) and a player can get it: a
 shop, a blueprint, a contract or loot has it, or a ship in the Catalog comes with it. Everything else is left out, also what is only in the
 files. A locked slot stays, and nothing is taken that a locked part doesn't fit with. The loadout that goes in is never changed."""
 
 RANDOM_CSS = r"""
 .rn{display:grid;gap:var(--gp);min-width:0}.rn-b{display:flex;flex-wrap:wrap;gap:.5rem 1.4rem;align-items:center;padding:.6rem var(--in,1rem);background:var(--card);box-shadow:inset 0 0 0 1px var(--accent-hi)}.rn-b>span{display:flex;gap:.4rem;align-items:center}.rn-b>span>small{color:var(--lb);font-size:.94rem;margin-right:.2rem}.rn-b .e{margin-left:auto}.rn-b [aria-pressed=true]{background:var(--selt);box-shadow:inset 0 0 0 1px var(--accent-hi)}
-.rn-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gp)}.rn-c.on{box-shadow:inset 0 0 0 1px var(--accent-hi),0 0 1.1rem var(--accent-dim)}.rn-c .im{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.3rem;height:clamp(4.5rem,14vh,9rem)}.rn-c .im>.s-slot{width:auto;height:auto;background:none;border:0;box-shadow:none}.rn-c .im>.w{grid-column:span 2}.rn-c .im .s-pic,.rn-c .im .s-pic>img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
-.rn-f{display:flex;gap:.8rem;align-items:center;justify-content:space-between;padding-top:.45rem}.rn-f small{color:var(--lb)}.rn-f .s-btn{flex:none;min-width:5rem;justify-content:center}.rn .s-empty{min-height:6rem}
+.rn-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:.5rem}.rn-i{display:grid;grid-template-columns:4.6rem minmax(0,1fr) auto;gap:.75rem;align-items:center;min-height:3.1rem;padding:.25rem .8rem .25rem .25rem;box-shadow:inset 0 0 0 1px var(--l1)}.rn-i .s-slot{width:4.6rem;height:2.6rem}.rn-i b,.rn-i small{display:block}.rn-i b{font-weight:var(--w-text)}.rn-i small{color:var(--lb);font-size:.88rem}
+button.rn-i{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:4.6rem minmax(0,1fr) auto;gap:.75rem;align-items:center;min-height:3.1rem;padding:.25rem .8rem .25rem .25rem;box-shadow:inset 0 0 0 1px var(--l1)}button.rn-i:hover{background:var(--hover-tint);box-shadow:inset 0 0 0 1px var(--l3)}button.rn-i:focus-visible{outline:2px solid var(--accent-hi);outline-offset:-2px}.rn-i em{font-style:normal;color:var(--accent-text);font-size:.9rem;white-space:nowrap}.rn-i em.k{color:var(--lb);display:flex}.rn-i em.k .csr-ic,.rn-i em.k svg{width:1rem;height:1rem;color:var(--accent-hi)}.rn .s-empty{min-height:6rem}
 .hg-b.rn-on:not(.sz,.pk){grid-template-rows:minmax(0,1fr) var(--gp) auto}.hg-b.rn-on:not(.pk)>#hgLow{overflow:auto;scrollbar-width:thin;align-content:start}.hx-a button.rn-l.on{color:var(--accent-hi)}.lo-rn .csr-ic{margin-right:.4rem}.lo-rn[aria-pressed=true]{background:var(--selt);box-shadow:inset 0 0 0 1px var(--accent-hi)}
-@media(max-width:1500px){.lo-rn{width:2.35rem;padding:0;justify-content:center}.lo-rn .csr-ic{margin:0}.lo-rn span{display:none}}@media(max-width:900px){.rn-3{grid-template-columns:minmax(0,1fr)}.rn-b .e{margin-left:0;flex-wrap:wrap}}
+@media(max-width:1500px){.lo-rn{width:2.35rem;padding:0;justify-content:center}.lo-rn .csr-ic{margin:0}.lo-rn span{display:none}.rn-g{grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))}}@media(max-width:900px){.rn-b .e{margin-left:0;flex-wrap:wrap}}
 """
 
 RANDOM_MODEL_JS = r"""
@@ -48,25 +48,22 @@ function rnShip(D,L,o,dice){
   if(o.change.includes('paint')&&!rnHeld(o,'paint')){ const now=(L.look||{}).paint||o.base||'', P=(o.paints||[]).map(p=>p[0]).filter(k=>k!==now); if(P.length){ const k=P[dice(P.length)], look={...(L.look||{})}; if(k===(o.base||'')) delete look.paint; else look.paint=k; L={...L,look}; } }
   return {L,maker:''}; }
 const rnSame=(a,b)=>JSON.stringify([Object.entries(a.items||{}).map(([k,v])=>[k,v.c]).sort(),(a.look||{}).paint||''])===JSON.stringify([Object.entries(b.items||{}).map(([k,v])=>[k,v.c]).sort(),(b.look||{}).paint||'']);
-// up to three suggestions, none like another or like the loadout itself. o: {style 'maker' or 'any', change ['armor','weapons'] or ['guns','components','paint'],
-// lock [slot, 'paint'], known: rnKnown(), paints [[key, name]], base: the factory paint}. Three makers where there are three
-function rnThree(D,L,o,dice){
+// n suggestions, less when there aren't as many. o: {style 'maker' or 'any', change ['armor','weapons'] or ['guns','components','paint'],
+// lock [slot, 'paint'], known: rnKnown(), paints [[key, name]], base: the factory paint}. Another maker each time while there are some
+function rnSome(D,L,o,dice,n=1){
   const out=[], one=L.kind==='person'&&o.style==='maker'&&o.change.includes('armor'); let M=one?rnMix(rnMakers(D,L,o),dice):[], i=0; if(one&&!M.length) return out;
-  for(let t=0;t<30&&out.length<3;t++){ const g=L.kind==='person'?rnGear(D,L,o,dice,one?M[i++%M.length]:''):rnShip(D,L,o,dice); if(g&&!rnSame(g.L,L)&&!out.some(q=>rnSame(q.L,g.L))) out.push(g); }
+  for(let t=0;t<30&&out.length<n;t++){ const g=L.kind==='person'?rnGear(D,L,o,dice,one?M[i++%M.length]:''):rnShip(D,L,o,dice); if(g&&!rnSame(g.L,L)&&!out.some(q=>rnSame(q.L,g.L))) out.push(g); }
   return out; }
-// a suggestion with what is locked by now out of the loadout. null when the two don't go together
-function rnWith(D,L,g,o){ if(!(o.lock||[]).length) return g; const I={}; for(const k in g.items||{}) if(!rnHeld(o,k)) I[k]=g.items[k]; for(const k in L.items||{}) if(rnHeld(o,k)) I[k]=L.items[k]; const N={...g,items:I};
-  if(rnHeld(o,'paint')){ const look={...(g.look||{})}; if((L.look||{}).paint) look.paint=L.look.paint; else delete look.paint; N.look=look; } return loSlots(D,N).some(s=>s.cur&&(s.bad||L.kind==='person'&&s.shut))?null:N; }
 // what there is to change on this ship: [[key, name]]
 const rnParts=(D,L,paints)=>{ if(L.kind==='person') return [['armor','Armor'],['weapons','Weapons']]; const S=loSlots(D,L).filter(s=>!s.shut&&!s.only&&!s.opts); return [S.some(s=>s.kind==='gun')&&['guns','Guns'],S.some(s=>RN_PARTS.includes(s.kind))&&['components','Components'],paints>1&&['paint','Paint']].filter(Boolean); };
 // can Randomize change this slot?
 const rnTurns=(s,change)=>!s.shut&&!s.only&&!s.opts&&(s.kind==='armor'?change.includes('armor'):s.kind==='weapon'?change.includes('weapons'):s.kind==='gun'?change.includes('guns'):RN_PARTS.includes(s.kind)&&change.includes('components'));
-if(typeof module!=='undefined') Object.assign(module.exports,{rnDice,rnMix,rnKnown,rnMakers,rnThree,rnSame,rnWith,rnParts,rnTurns});
+if(typeof module!=='undefined') Object.assign(module.exports,{rnDice,rnMix,rnKnown,rnMakers,rnSome,rnSame,rnParts,rnTurns});
 """
 
 RANDOM_JS = r"""
 // ==== randomize ====
-// rolls: [{three, before: the loadout it was rolled from}], the last one is on show
+// rolls: [{got: true when something came up, maker, before: the loadout it was rolled from}], the last one is on show
 const RN={id:null,style:'maker',off:new Set(),lock:new Set(),rolls:[],known:null,of:null,wait:false};
 const rnOn=()=>!!RN.id&&!!LO.cur&&RN.id===LO.cur.id&&!HG.v;
 const rnChange=(D,L)=>{ const P=rnParts(D,L,loPaints(L).length).map(p=>p[0]), C=P.filter(p=>!RN.off.has(p)); return C.length?C:P.slice(0,1); };
@@ -78,19 +75,19 @@ const rnPutOn=N=>{ const {log,...bare}=LO.cur; HG.pick=''; LO.slot=null; loStep(
 const rnFocus=q=>{ const b=document.querySelector(q); if(b) b.focus({preventScroll:true}); };
 async function rnOpen(){ if(rnOn()){ RN.id=null; loDraw(); rnFocus('[data-rn="open"]'); return; } const id=LO.cur.id, L=loKnown(LO.cur); if(!L||RN.wait) return; RN.wait=true; await rnLoad(L); RN.wait=false; if(section!=='loadouts'||LO.view!=='one'||!LO.cur||LO.cur.id!==id) return;
   Object.assign(RN,{id,lock:new Set(),rolls:[]}); rnRoll(); }
-// three new ones. The first is put on right away
-function rnRoll(){ const D=rnD(), L=loKnown(LO.cur), three=rnThree(D,L,rnO(D,L),rnDice(Math.random()*4294967296)); RN.rolls.push({three,before:LO.cur}); if(RN.rolls.length>30) RN.rolls.shift(); HG.pick=''; LO.slot=null; if(three.length) rnPutOn(three[0].L); else loDraw(); rnFocus('[data-rn="roll"]'); }
+function rnRoll(){ const D=rnD(), L=loKnown(LO.cur), o=rnO(D,L), dice=rnDice(Math.random()*4294967296), last=(RN.rolls[RN.rolls.length-1]||{}).maker, R=rnSome(D,L,o,dice,o.style==='maker'?2:1), g=R.find(q=>q.maker!==last)||R[0]; RN.rolls.push({got:!!g,maker:g&&g.maker,before:LO.cur}); if(RN.rolls.length>30) RN.rolls.shift(); HG.pick=''; LO.slot=null; if(g) rnPutOn(g.L); else loDraw(); rnFocus('[data-rn="roll"]'); }
 // the roll before, with the loadout as it was then
 function rnBack(){ const r=RN.rolls.pop(); if(!r) return; rnPutOn(r.before); rnFocus(RN.rolls.length?'[data-rn="back"]':'[data-rn="roll"]'); }
-// one suggestion in words and pictures: {t title, r right of it, pics, sub}. The title is something that is not the same on all three
-function rnSay(D,N,maker,o){ const S=loSlots(D,N), at=id=>(S.find(s=>s.id===id)||{}).cur||'', of=k=>(S.find(s=>s.kind===k&&s.cur)||{}).cur||'', free=id=>!!id&&!rnHeld(o,id), names=(L,t)=>[...new Set(L.filter(Boolean).map(loTitle))].filter(n=>n!==t).join(', ');
-  if(N.kind==='person'){ const n=S.filter(s=>s.cur&&s.kind!=='attachment').length; const t=maker||loTitle(at((o.change.includes('armor')?['core','helmet','legs','arms']:['p','s','a']).find(k=>at(k)&&free(k))||'core')||at('p')); return {t,r:plural(n,'Part'),pics:['helmet','core','legs','p'].map(at),sub:names([at('core'),at('p')],t)}; }
-  const v=(loStats(D,N).find(r=>r.k==='burst')||{}).v, G=S.filter(s=>s.kind==='gun'&&s.cur), g=(G.find(s=>free(s.id))||G[0]||{}).cur||'', known=G.every(s=>{ const x=D.spec(s.cur); return x&&itDps(x)!=null; }), part=[o.change.includes('guns')&&G.some(s=>free(s.id))&&g,of('shield'),of('power')].find(Boolean), t=o.change.includes('paint')&&free('paint')||!part?loPaintName(N):loTitle(part); return {t,r:!G.length?'':v&&known?`${itNum(v)} /s`:'Damage Not Known',ship:1,pics:[g,of('shield')||of('power')],sub:names([g,of('shield'),of('power')],t)}; }
+// every part Randomize can change, the same ones once: [{c, n, w: what it is, held}]
+function rnGot(D,L,o){ const M=new Map(), word=s=>s.kind==='armor'||s.kind==='weapon'?s.n:s.kind==='gun'?'Gun':((LO_SHIP.find(k=>k[0]===s.kind)||[])[1]||'').replace(/s$/,''); for(const s of loSlots(D,L)) if(s.cur&&rnTurns(s,o.change)){ const held=s.ids.every(i=>RN.lock.has(i)), k=s.kind+'|'+s.cur+'|'+held, h=M.get(k); if(h) h.n+=s.ids.length; else M.set(k,{c:s.cur,n:s.ids.length,w:word(s),held}); } return [...M.values()]; }
+// what leads further on the page of a part
+const rnMore=c=>{ const R=wgRows(c,itBp(IT.d.by[c]||{c,sk:[]}))||[]; return R.some(r=>r[0]==='bp')?'Blueprint':R.length?'Where to Get It':'Details'; };
 function rnLow(D,L){ const o=rnO(D,L), P=rnParts(D,L,loPaints(L).length), R=RN.rolls[RN.rolls.length-1], pick=(k,t,on,attr,off)=>`<button type="button" class="s-btn s" ${attr}="${k}" aria-pressed="${on}" ${off?'disabled':''}>${t}</button>`;
   const bar=`<div class="rn-b">${L.kind==='person'&&o.change.includes('armor')?`<span role="group" aria-label="Style"><small>Style</small>${[['maker','One Maker'],['any','Any']].map(([k,t])=>pick(k,t,RN.style===k,'data-rns')).join('')}</span>`:''}${P.length>1?`<span role="group" aria-label="Change"><small>Change</small>${P.map(([k,t])=>pick(k,t,o.change.includes(k),'data-rnc',o.change.length===1&&o.change[0]===k)).join('')}</span>`:''}<span class="e"><small role="status">${RN.lock.size?`${fmt(RN.lock.size)} Locked`:''}</small>${loBtn('undo','Back One',`data-rn="back" ${RN.rolls.length?'':'disabled'}`,'s')}${loBtn('dice','Roll Again','data-rn="roll"','s p')}<button type="button" class="s-btn s" data-rn="close">Close</button></span></div>`;
-  const card=(g,i)=>{ const N=rnWith(D,L,g.L,o), on=!!N&&rnSame(N,L), q=rnSay(D,N||g.L,g.maker,o); return `<section class="s-sec rn-c ${on?'on':''}"><div class="s-hd"><h2 class="s-cutoff" title="${attrEsc(q.t)}">${esc(q.t)}</h2><span>${q.r}</span></div><div class="s-bd"><div class="im">${q.ship?`<span class="s-slot w">${loPaintPic(N||g.L)}</span>`:''}${q.pics.map(c=>c?loPicOf(c):'<span></span>').join('')}</div><div class="rn-f"><small class="s-cutoff" title="${attrEsc(q.sub)}">${esc(q.sub)}</small><button type="button" class="s-btn s ${on?'p':''}" data-rnw="${i}" aria-pressed="${on}" ${N?'':'disabled'}>${on?'Shown':N?'Show':'Locked'}</button></div></div></section>`; };
-  const none=RN.lock.size?'Nothing Fits With These Locks':L.kind==='person'&&!o.change.includes('armor')?'Weapons Need Armor First':'Nothing Fits';
-  return `<div class="rn">${bar}${R?R.three.length?`<div class="rn-3">${R.three.map(card).join('')}</div>`:`<div class="s-empty">${none}</div>`:''}</div>`; }
+  const held=`<em class="k" title="Locked">${icon('lock')}</em>`, item=q=>{ const r=loItem(q.c), t=loTimes(q.n,q.c), sub=[q.w,r.m].filter(Boolean).join(', '), in_=`${loPicOf(q.c)}<span style="min-width:0"><b class="s-cutoff" title="${attrEsc(t)}">${esc(t)}</b><small class="s-cutoff" title="${attrEsc(sub)}">${esc(sub)}</small></span>`; return IT.d.by[q.c]?`<button type="button" class="rn-i" data-lospec="${attrEsc(q.c)}">${in_}${q.held?held:`<em>${rnMore(q.c)} \u203a</em>`}</button>`:`<div class="rn-i">${in_}${q.held?held:''}</div>`; };
+  const G=rnGot(D,L,o), paint=o.change.includes('paint')?`<div class="rn-i"><span class="s-slot">${loPaintPic(L)}</span><span style="min-width:0"><b class="s-cutoff">${esc(loPaintName(L))}</b><small>Paint</small></span>${RN.lock.has('paint')?held:''}</div>`:'';
+  const none=RN.lock.size?'Nothing Fits With These Locks':L.kind==='person'&&!o.change.includes('armor')?'Weapons Need Armor First':'Nothing Fits', n=G.reduce((a,q)=>a+q.n,0)+(paint?1:0);
+  return `<div class="rn">${bar}${R?R.got?secBox('What You Got',plural(n,'Part'),`<div class="rn-g">${paint}${G.map(item).join('')}</div>`):`<div class="s-empty">${none}</div>`:''}</div>`; }
 const RN_OPEN='<svg class="csr-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.500" y="10.500" width="13" height="9.500" rx="1.800"/><path d="M8.500 10.500V8a3.500 3.500 0 016.800-1.200"/></svg>';
 // while it is open the boxes of the parts it can change have a lock in place of remove and back to stock
 function rnLocks(D,L){ if(!rnOn()) return; const C=rnChange(D,L), S=loSlots(D,L), put=(box,ids,name)=>{ let a=box.querySelector('.hx-a'); if(!a){ a=document.createElement('span'); a.className='hx-a'; box.append(a); } box.classList.remove('a0','a2'); box.classList.add('a1'); const on=ids.every(i=>RN.lock.has(i)), t=`${on?'Unlock':'Lock'} ${name}`; a.innerHTML=`<button type="button" class="rn-l ${on?'on':''}" data-rnl="${attrEsc(ids.join('|'))}" aria-pressed="${on}" title="${on?'Unlock':'Lock'}" aria-label="${attrEsc(t)}">${on?icon('lock'):RN_OPEN}</button>`; };
@@ -100,8 +97,7 @@ document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`
   if(b=t('rn')){ const a=b.dataset.rn; if(a==='open'||a==='close') rnOpen(); else if(a==='roll') rnRoll(); else if(a==='back') rnBack(); }
   else if(b=t('rns')){ RN.style=b.dataset.rns; loDraw(); rnFocus(`[data-rns="${RN.style}"]`); }
   else if(b=t('rnc')){ const k=b.dataset.rnc; RN.off.has(k)?RN.off.delete(k):RN.off.add(k); loDraw(); rnFocus(`[data-rnc="${k}"]`); }
-  else if(b=t('rnl')){ const ids=b.dataset.rnl.split('|'), on=ids.every(i=>RN.lock.has(i)); ids.forEach(i=>on?RN.lock.delete(i):RN.lock.add(i)); loDraw(); rnFocus(`[data-rnl="${CSS.escape(b.dataset.rnl)}"]`); }
-  else if(b=t('rnw')){ const i=+b.dataset.rnw, R=RN.rolls[RN.rolls.length-1], D=rnD(), L=loKnown(LO.cur), N=R&&R.three[i]&&rnWith(D,L,R.three[i].L,rnO(D,L)); if(N&&!rnSame(N,L)) rnPutOn(N); rnFocus(`[data-rnw="${i}"]`); } });
+  else if(b=t('rnl')){ const ids=b.dataset.rnl.split('|'), on=ids.every(i=>RN.lock.has(i)); ids.forEach(i=>on?RN.lock.delete(i):RN.lock.add(i)); loDraw(); rnFocus(`[data-rnl="${CSS.escape(b.dataset.rnl)}"]`); } });
 """
 
 

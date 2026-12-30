@@ -1,4 +1,4 @@
-"""Randomize: three suggestions out of the real list, run in Node."""
+"""Randomize on the real list, run in Node."""
 import json
 import os
 import sys
@@ -16,7 +16,7 @@ W = {k: v for k, v in sc_csr_shops.payload().items() if k in ("loot", "gives", "
 HEAD = sc_csr_random.RANDOM_MODEL_JS + f"""
 for(const r of D.list) if(typeof r.m==='number') r.m=D.makers[r.m]||'';
 const K=rnKnown(D,{json.dumps(W)},{json.dumps(PRINTS)}), GEAR={{kind:'person',of:'',items:{{}}}}, both=['armor','weapons'], all=['guns','components','paint'], P=[['Default','Factory Paint'],['Red','Red'],['Blue','Blue']];
-const roll=(L,o,seed)=>rnThree(D,L,{{known:K,lock:[],paints:P,base:'Default',...o}},rnDice(seed)), at=(L,id)=>(loSlots(D,L).find(s=>s.id===id)||{{}}).cur||'', made=c=>flMaker((D.by[c]||{{}}).m);
+const roll=(L,o,seed)=>rnSome(D,L,{{known:K,lock:[],paints:P,base:'Default',...o}},rnDice(seed),3), at=(L,id)=>(loSlots(D,L).find(s=>s.id===id)||{{}}).cur||'', made=c=>flMaker((D.by[c]||{{}}).m);
 """
 
 
@@ -82,12 +82,6 @@ class Ship(unittest.TestCase):
         got = node(self.SHIP + "const a=JSON.stringify(S), x=JSON.stringify(roll(S,{change:all},9)), y=JSON.stringify(roll(S,{change:all},9)), z=JSON.stringify(roll(S,{change:all},10)); return [JSON.stringify(S)===a,x===y,x!==z]")
         self.assertEqual(got, [True, True, True])
 
-    def test_a_later_lock_goes_into_every_suggestion(self):
-        got = node(self.SHIP + """const R=roll(S,{change:all},4), g=loSlots(D,S).find(s=>s.kind==='gun').id, L=R[0].L, o={lock:[g,'paint']}, N=rnWith(D,L,R[1].L,o); return [at(N,g)===at(L,g),(N.look||{}).paint===(L.look||{}).paint,at(R[1].L,g)!==at(L,g),rnWith(D,L,R[1].L,{lock:[]})===R[1].L]""")
-        self.assertEqual(got, [True, True, True, True])
-        bad = node("""const F=roll(GEAR,{style:'any',change:both},3), bad=[]; for(let i=0;i<30;i++){ const R=roll(GEAR,{style:'any',change:both},i); for(const lock of [['backpack'],['p'],['core']]){ const N=rnWith(D,R[0].L,R[1].L,{lock}); if(N) for(const s of loSlots(D,N)) if(s.cur&&(s.bad||s.shut)) bad.push([i,lock,s.id]); } } return bad.slice(0,3)""")
-        self.assertEqual(bad, [])
-
     def test_what_a_ship_offers(self):
         self.assertEqual(node(self.SHIP + "return [rnParts(D,S,3).map(p=>p[0]),rnParts(D,S,1).map(p=>p[0]),rnParts(D,GEAR,0).map(p=>p[0])]"), [["guns", "components", "paint"], ["guns", "components"], ["armor", "weapons"]])
 
@@ -95,31 +89,27 @@ class Ship(unittest.TestCase):
 @unittest.skipUnless(L.NODE, "needs node")
 class Page(unittest.TestCase):
     """The panel, on the page's own functions."""
-    HEAD = f"""globalThis.CSS={{escape:s=>s}}; WG.d={{loot:[],gives:{{}},items:{{}}}}; WG.p=Promise.resolve(WG.d); RN.known=rnKnown(IT.d,{json.dumps(W)},{json.dumps(PRINTS)}); RN.of=WG.d; section='loadouts';
+    HEAD = f"""globalThis.CSS={{escape:s=>s}}; WG.d={{loot:[],gives:{{}},items:{{}}}}; WG.p=Promise.resolve(WG.d); WG.loot=new Set(); RN.known=rnKnown(IT.d,{json.dumps(W)},{json.dumps(PRINTS)}); RN.of=WG.d; section='loadouts';
       const low=()=>El('#hgLow').innerHTML, open=async(kind,of)=>{{ LO.list=[]; loUse({{id:'abcdef01',name:'Mine',kind,of:of||'',items:{{}}}}); LO.view='one'; if(of) HG.paints[of]={{look:'Default',paints:[['Default','Default'],['Red','Red Livery'],['Blue','Blue Livery']],pics:[]}}; await rnOpen(); }}; """
 
     def test_a_ship(self):
-        got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const h=low(), n=(h.match(/data-rnw=/g)||[]).length, shown=(h.match(/>Shown</g)||[]).length, items=Object.keys(LO.cur.items).length, dirty=loDirty(), saved=LO.list.length; await 0; return [n,shown,items>0,dirty,saved,/Roll Again/.test(h),/Style/.test(h),/Paint</.test(h)]")
-        self.assertEqual(got, [3, 1, True, True, 0, True, False, True])
+        got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const h=low(), S=loSlots(loD(),LO.cur), n=(h.match(/data-lospec=/g)||[]).length, G=rnGot(loD(),LO.cur,rnO(loD(),LO.cur)); return [/What You Got/.test(h),n===G.length,G.reduce((a,q)=>a+q.n,0)===S.filter(s=>rnTurns(s,['guns','components'])&&s.cur).length,G.some(q=>q.n>1),Object.keys(LO.cur.items).length>0,loDirty(),LO.list.length,/Roll Again/.test(h),/Style/.test(h),/<small>Paint</.test(h)]")
+        self.assertEqual(got, [True, True, True, True, True, True, 0, True, False, True])
+
+    def test_what_leads_further(self):
+        got = L.page(self.HEAD + "WG.loot=new Set(['a_loot']); IT.d.by.a_loot={c:'a_loot',n:'A',sk:[]}; globalThis.itBp=0; const c=Object.keys(IT.d.by).find(k=>k!=='a_loot'); return [rnMore('a_loot'),rnMore(c)]".replace("globalThis.itBp=0; ", ""))
+        self.assertEqual(got, ["Where to Get It", "Details"])
+
+    def test_gear(self):
+        got = L.page(self.HEAD + "await open('person'); const h=El('#content').innerHTML, at=k=>(LO.cur.items[k]||{}).c, m=[RN.rolls[0].maker]; for(let i=0;i<12;i++){ rnRoll(); m.push(RN.rolls[RN.rolls.length-1].maker); } RN.lock.add('core'); const c=at('core'); for(let i=0;i<4;i++) rnRoll(); const l=El('#content').innerHTML; return [m.every((x,i)=>!i||x!==m[i-1]),/Style/.test(h),/One Maker/.test(h),/What You Got/.test(h),at('core')===c,(l.match(/title=.Locked./g)||[]).length]")
+        self.assertEqual(got, [True, True, True, True, True, 1])         # another maker every time
+
+    def test_nothing_fits(self):
+        self.assertIn("Weapons Need Armor First", L.page(self.HEAD + "RN.off.add('armor'); await open('person'); return El('#content').innerHTML"))
 
     def test_back_one_and_undo(self):
         got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const a=JSON.stringify(LO.cur.items); rnRoll(); const b=JSON.stringify(LO.cur.items); rnBack(); const c=JSON.stringify(LO.cur.items); rnBack(); const d=Object.keys(LO.cur.items).length; loUndo(); return [a!==b,a===c,d,JSON.stringify(LO.cur.items)===a,RN.rolls.length]")
         self.assertEqual(got, [True, True, 0, True, 0])
-
-    def test_gear(self):
-        got = L.page(self.HEAD + "await open('person'); const h=El('#content').innerHTML, m=RN.rolls[0].three.map(t=>t.maker), at=k=>(LO.cur.items[k]||{}).c; RN.lock.add('core'); const c=at('core'); for(let i=0;i<4;i++) rnRoll(); return [new Set(m).size,/Style/.test(h),/One Maker/.test(h),h.includes(esc(m[0])),at('core')===c]")
-        self.assertEqual(got, [3, True, True, True, True])
-
-    def test_titles_tell_them_apart(self):
-        head = self.HEAD + "const T=()=>[...El('#hgLow').innerHTML.matchAll(/<h2 class=.s-cutoff. title=\"([^\"]*)/g)].map(m=>m[1]), G=()=>[...El('#content').innerHTML.matchAll(/<h2 class=.s-cutoff. title=\"([^\"]*)/g)].map(m=>m[1]); "
-        got = L.page(head + "await open('ship','aegs_gladius'); RN.lock.add('paint'); const n=[]; for(let i=0;i<12;i++){ rnRoll(); n.push(new Set(T()).size); } return [Math.min(...n)>1,T().includes('Factory Paint')]")
-        self.assertEqual(got, [True, False])
-        got = L.page(head + "await open('person'); RN.style='any'; const n=[]; for(let i=0;i<12;i++){ rnRoll(); n.push(new Set(G()).size); } RN.lock.add('core'); for(let i=0;i<12;i++){ rnRoll(); n.push(new Set(G()).size); } return Math.min(...n)>1")
-        self.assertTrue(got)
-
-    def test_no_half_sum_of_damage(self):
-        got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const D=loD(), bad=[]; let no=0; for(let i=0;i<40;i++){ rnRoll(); for(const g of RN.rolls[RN.rolls.length-1].three){ const q=rnSay(D,g.L,'',rnO(D,g.L)), all=loSlots(D,g.L).filter(s=>s.kind==='gun'&&s.cur).every(s=>itDps(D.spec(s.cur))!=null); if(!all) no++; if(all!==/\\/s$/.test(q.r)) bad.push(q.r); } } return [bad.length,no>0]")
-        self.assertEqual(got, [0, True])
 
     def test_another_loadout_starts_without_it(self):
         got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const a=rnOn(); loUse({id:'abcdef02',name:'Other',kind:'ship',of:'aegs_gladius',items:{}}); const b=rnOn(); loDraw(); return [a,b,/Roll Again/.test(low())]")
