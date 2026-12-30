@@ -144,6 +144,12 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Fixed
+- **ParaMed in 3D:** The vial comes out on a reload.
+- **Ships in 3D:** Clipper lowers its lift with Elevators. No loose part under the nose of the Ironclad and Ironclad Assault.
+
 ## [2.0.0-beta.50] — 2026-12-30
 
 ### New in CSR
