@@ -305,6 +305,63 @@ class Scroll(unittest.TestCase):
             self.assertEqual(self.r.progress()["n"], 0)             # another evening
 
 
+class FactionList(unittest.TestCase):
+    """The list on the left of the page is the player's own: what is on it counts, what would stand between two rows and doesn't is not asked for"""
+    KNOWN = ("Adagio Holdings", "Bit Zeros", "Bounty Hunters Guild", "Cornerstone Developments", "Covalex", "Eckhart Security", "Headhunters")
+
+    def setUp(self):
+        self.said = []
+        self.r = d.Reader({f: [["Applicant", 0]] for f in self.KNOWN}, ocr=mock.Mock, window=lambda: None, shot=None, said=self.said.append)
+
+    @staticmethod
+    def lines(names, step=150):
+        return [("DOSSIER", (1000, 100, 90, 14))] + [(n.upper(), (560, 200 + step * i, 260, 16)) for i, n in enumerate(names)]
+
+    def see(self, *names, n=2):
+        for _ in range(n):
+            self.r.listing(d.listed(self.lines(names), self.r.ladders))
+
+    def test_rows(self):
+        got = d.listed(self.lines(["Adagio Holdings", "Somebody Else", "Covalex Independent Contractors", "Headhunters"]) + [("HEADHUNTERS", (400, 655, 60, 16)), ("COVALEX", (1500, 300, 90, 16))], self.r.ladders)
+        self.assertEqual([n for n, _ in got], ["Adagio Holdings", "Covalex", "Headhunters"])
+        self.assertEqual(d.listed([("COVALEX", (560, 200, 90, 16))], self.r.ladders), [])
+
+    def test_one_more_and_one_less(self):
+        self.r.want = ["Adagio Holdings", "Bit Zeros", "Bounty Hunters Guild", "Headhunters"]
+        four = ("Adagio Holdings", "Bounty Hunters Guild", "Cornerstone Developments", "Covalex")
+        self.see(*four, n=1)
+        self.assertEqual(self.r.progress()["of"], 4)                # one look is none
+        self.see(*four)
+        p = self.r.progress()
+        self.assertEqual((p["of"], p["left"]), (5, ["Adagio Holdings", "Bounty Hunters Guild", "Cornerstone Developments", "Covalex", "Headhunters"]))
+
+    def test_seen_later_it_is_back(self):
+        self.r.want = ["Bit Zeros"]
+        self.see("Adagio Holdings", "Bounty Hunters Guild", "Cornerstone Developments", "Covalex")
+        self.assertNotIn("Bit Zeros", self.r.progress()["left"])
+        self.see("Adagio Holdings", "Bit Zeros", "Bounty Hunters Guild", "Cornerstone Developments")
+        self.assertIn("Bit Zeros", self.r.progress()["left"])
+
+    def test_a_row_that_was_not_recognized_is_no_gap(self):
+        self.r.want = ["Bit Zeros"]
+        self.see("Adagio Holdings", "B1? ?ER0", "Bounty Hunters Guild", "Cornerstone Developments", "Covalex")
+        self.assertIn("Bit Zeros", self.r.progress()["left"])
+
+    def test_favorites_stand_first_and_say_nothing(self):
+        self.r.want = ["Bit Zeros"]
+        self.see("Adagio Holdings", "Bounty Hunters Guild", "Covalex", "Headhunters")
+        self.see("Covalex", "Headhunters", "Adagio Holdings", "Bounty Hunters Guild")
+        self.assertIn("Bit Zeros", self.r.progress()["left"])
+
+    def test_all_needs_what_is_on_the_list(self):
+        self.r.want = ["Covalex"]
+        self.see("Bounty Hunters Guild", "Cornerstone Developments", "Covalex", "Eckhart Security")
+        row = {"title": "Covalex", "track": "", "faction": "Covalex", "rank": "Applicant", "part": .5, "rep": 1, "span": 2}
+        for _ in range(2):
+            self.r.take([row])
+        self.assertEqual((self.said, self.r.progress()["n"], self.r.progress()["of"]), (["read"], 1, 4))
+
+
 class ReadNow(unittest.TestCase):
     """The key for a page that isn't read. Nothing is saved that two looks don't agree on"""
 
