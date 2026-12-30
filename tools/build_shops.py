@@ -1,23 +1,28 @@
 """Builds where to get an item, two files kept apart:
 
   sc_sources.json  from the game files: what the game may roll as loot, what contracts give
-  sc_shops.json    from UEX (uexcorp.space), reported by players: shops and prices. CSR works without it
+  sc_shops.json    shops and prices reported by players, from Cornerstone (finder.cstone.space) or UEX (uexcorp.space). CSR works without it
 
     python tools/build_shops.py --dcb <folder with libs/> --uex <folder for the answers> [--fetch] [--only game|uex]
+    python tools/build_shops.py --dcb <folder with libs/> --cstone <folder for the answers> [--fetch]
 
 Run it after tools/build_specs.py and before a release. --fetch asks UEX once, five calls with two seconds between, and keeps the answers
-under <folder>/<today>. Without it the newest folder there is read. No key, no account, nothing about the player is sent.
+under <folder>/<today>. Cornerstone is asked for every location, about 600 calls, one a second, and it stops at the first refusal. Without it the newest folder there is read. No key, no account, nothing about the player is sent.
 
 sc_sources.json: {"version", "loot": [class], "gives": {class: ["Wikelo" | "Contract"]}}
-sc_shops.json: {"from": "UEX", "patch", "date", "shops": [[shop, place, system]], "items": {class: [[shop number, aUEC, days before date]]}}, cheapest first"""
+sc_shops.json: {"from": "UEX", "patch", "date", "shops": [[shop, place, system]], "items": {class: [[shop number, aUEC, days before date or null]]}}, cheapest first"""
 import argparse
 import datetime
 import glob
+import html
+import http.client
 import json
 import os
 import re
+import statistics
 import sys
 import time
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ProcessPoolExecutor
@@ -141,6 +146,63 @@ def shops(U, day, specs, of_id, names):
     return {"from": "UEX", "patch": U["game_versions"].get("live") or "", "date": day.isoformat(), "shops": order, "items": items}
 
 
+CSTONE = "finder.cstone.space"
+BODIES = {"Hurston", "ArcCorp", "Crusader", "microTech", "Nyx I", "Pyro I", "Monox", "Bloom", "Pyro IV", "Pyro V", "Terminus", "Arial", "Aberdeen", "Magda", "Ita", "Lyria", "Wala", "Cellin", "Daymar", "Yela",
+          "Calliope", "Clio", "Euterpe", "Ignis", "Vatra", "Adir", "Fairo", "Fuego", "Vuur", "PYR1", "PYR2", "PYR3", "PYR4", "PYR5", "PYR6"}
+
+
+def fetch_cstone(folder):
+    """Every location of the finder with its items, one question a second over one connection."""
+    os.makedirs(os.path.join(folder, "loc"), exist_ok=True)
+    con = http.client.HTTPSConnection(CSTONE, timeout=60)
+
+    def get(path):
+        con.request("GET", path, headers={"User-Agent": "Mozilla/5.0 (compatible; data build)"})
+        r = con.getresponse()
+        body = r.read()
+        time.sleep(1.1)
+        if r.status != 200:
+            raise SystemExit(f"Cornerstone answers {r.status}, stopped")
+        return body.decode("utf-8", "replace")
+    names = [html.unescape(x).strip() for x in re.findall(r"<option>(.*?)</option>", get("/"), re.S)]
+    for i, name in enumerate(names):
+        path = os.path.join(folder, "loc", f"{i:03}.json")
+        if not os.path.isfile(path):
+            rows = json.loads(get("/GetLocation/" + urllib.parse.quote(name, safe="")))
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump({"location": name, "rows": rows}, fh, ensure_ascii=False)
+
+
+def spot(name):
+    """[shop, place, system] of a location: "Stanton - ArcCorp - Area18 - Plaza - IO-North tower - Centermass"."""
+    part = [x.strip() for x in re.sub(r"(?<=\w)- ", " - ", name).split(" - ")]
+    system, way = part[0].split(" > ")[0], part[1:]
+    while len(way) > 2 and (way[0] in BODIES or re.fullmatch(r"PYR\d-L\d", way[0])):
+        way = way[1:]
+    shop = {"medical_shop": "Clinic", "shop_terminal": "Shop Terminal"}.get(way[-1], way[-1])
+    shop = shop.title() if shop.isupper() else shop
+    return [shop[:1].upper() + shop[1:], way[0] if len(way) > 1 else "", system]
+
+
+def cstone(rows, day, patch, specs, of_id):
+    """sc_shops.json out of Cornerstone's locations. rows: [{"location", "rows": [{"ItemId", "name", "price"}]}]. What is for rent is left out,
+    and a price under a third of what the item costs in its other shops: those are leftovers of old versions."""
+    got, order, seen = {}, [], {}
+    for loc in rows:
+        k = tuple(spot(loc["location"]))
+        for r in loc["rows"] or ():
+            c = of_id.get(r["ItemId"])
+            if not c or not r["price"] or "(Rent)" in r["name"] or (c in specs["ships"] and "rental" in loc["location"].lower()):
+                continue
+            if k not in seen:
+                seen[k] = len(order)
+                order.append(list(k))
+            price = round(float(r["price"]))
+            got.setdefault(c, {})[seen[k]] = min(price, got.get(c, {}).get(seen[k], price))
+    items = {c: sorted(([n, p, None] for n, p in v.items() if 3 * p >= statistics.median(v.values())), key=lambda r: (r[1], r[0])) for c, v in sorted(got.items())}
+    return {"from": "Cornerstone", "patch": patch, "date": day.isoformat(), "shops": order, "items": items}
+
+
 def write(name, data):
     path = os.path.join(HERE, name)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
@@ -151,17 +213,30 @@ def write(name, data):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--dcb", required=True)
-    ap.add_argument("--uex", required=True)
+    ap.add_argument("--uex")
+    ap.add_argument("--cstone")
     ap.add_argument("--fetch", action="store_true")
     ap.add_argument("--only", choices=("game", "uex"))
     a = ap.parse_args()
     with open(os.path.join(HERE, "sc_specs.json"), encoding="utf-8") as fh:
         specs = json.load(fh)
     data, of_id = game(a.dcb, specs)
+    if a.cstone:
+        if a.fetch:
+            fetch_cstone(os.path.join(a.cstone, datetime.date.today().isoformat()))
+        day = max(d for d in os.listdir(a.cstone) if re.fullmatch(r"\d{4}-\d\d-\d\d", d))
+        rows = []
+        for f in sorted(glob.glob(os.path.join(a.cstone, day, "loc", "*.json"))):
+            with open(f, encoding="utf-8") as fh:
+                rows.append(json.load(fh))
+        out = cstone(rows, datetime.date.fromisoformat(day), specs["version"], specs, of_id)
+        write("sc_shops.json", out)
+        print(len(out["items"]), "for sale,", sum(map(len, out["items"].values())), "prices,", len(out["shops"]), "shops,", sum(c in specs["ships"] for c in out["items"]), "ships")
+        return
     if a.only != "uex":
         write("sc_sources.json", data)
         print(len(data["loot"]), "may be loot,", len(data["gives"]), "from contracts")
-    if a.only != "game":
+    if a.only != "game" and a.uex:
         if a.fetch:
             fetch(os.path.join(a.uex, datetime.date.today().isoformat()))
         days = sorted(d for d in os.listdir(a.uex) if re.fullmatch(r"\d{4}-\d\d-\d\d", d))
