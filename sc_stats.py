@@ -76,6 +76,7 @@ import sc_csr_placedata
 import sc_csr_places
 import sc_csr_ranks
 import sc_csr_shops
+import sc_csr_sounds
 import sc_csr_space
 import sc_csr_hold
 import sc_csr_bp
@@ -127,6 +128,7 @@ import sc_where
 import sc_ship_log
 import sc_ship_parts
 import sc_sound
+import sc_sounds
 import sc_telemetry
 import sc_tlm_stats
 import sc_trades
@@ -830,7 +832,8 @@ _KESTREL_AT = [-1e9]        # when a Kestrel last asked
 
 
 def ranks_state():
-    more = {"tone": load_config().get("rank_tone") is not False, "kestrel": time.monotonic() - _KESTREL_AT[0] < 15}
+    s = sc_sounds.clean(load_config())
+    more = {"tone": s["on"] and sc_sounds.group_on(s, "ranks"), "sounds": s["on"], "kestrel": time.monotonic() - _KESTREL_AT[0] < 15}
     return dict(_RANKS.answer(), progress=_RANKS.progress(), **more) if _RANKS else {"on": False, "state": "off", "last": None, "rows": [], "progress": None, **more}
 
 
@@ -840,8 +843,42 @@ def ranks_live():
 
 
 def _rank_tone(kind):
-    if load_config().get("rank_tone") is not False:
-        sc_sound.play({"cue": "rk_" + kind, "vol": 70}, app_dir())
+    """On the tablet when that is chosen and one is there that can play, else on the PC."""
+    s, cue, now = sc_sounds.clean(load_config()), "rk_" + kind, time.monotonic()
+    if not sc_sounds.plays(s, cue):
+        return
+    tab = s["out"] != "pc" and now - _HEARS_AT[0] < 5
+    if tab:
+        _TONE.update(key=_TONE["key"] + 1, cue=cue, t=now)
+    if s["out"] != "tab" or not tab:
+        sc_sound.play({"cue": cue, "vol": s["vol"]}, app_dir())
+
+
+_HEARS_AT = [-1e9]          # when a Kestrel last asked whose tablet plays sounds
+_TONE = {"key": 0, "cue": None, "t": -1e9}      # the last tone for the tablet
+
+
+def sounds_live():
+    """What every Kestrel plays, and a tone of the rank reader for the tablet."""
+    out = sc_sounds.public(sc_sounds.clean(load_config()))
+    del out["set"]
+    if time.monotonic() - _TONE["t"] < 3:
+        out["tone"] = {"key": _TONE["key"], "cue": _TONE["cue"]}
+    return out
+
+
+def sounds_do(body):
+    """A switch in Settings > Sounds or on Kestrel, see sc_sounds.change()."""
+    with _CONFIG_LOCK:
+        cfg = _config_for_update()
+        if cfg is None:
+            return {"ok": False, "error": "The settings file can't be read."}
+        new, err = sc_sounds.change(cfg, body)
+        if err:
+            return {"ok": False, "error": err}
+        if new and not update_config(**{sc_sounds.KEY: new}):
+            return {"ok": False, "error": "Not saved."}
+    return {"ok": True, "sounds": sc_sounds.public(sc_sounds.clean(load_config()))}
 
 
 def ranks_do(body):
@@ -867,8 +904,9 @@ def ranks_do(body):
             _RANKS.stop()
         return dict(ranks_state(), ok=True)
     if do == "tone":
-        if not isinstance(body.get("on"), bool) or not update_config(rank_tone=body["on"]):
-            return {"ok": False, "error": "Not saved."}
+        res = sounds_do({"group": "ranks", "on": body.get("on")})
+        if not res["ok"]:
+            return res
         return dict(ranks_state(), ok=True)
     if do == "undo":
         return _ranks_undo(body)
@@ -1159,13 +1197,14 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/sounds", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
             self._send(403, json.dumps({"ok": False, "status": "FORBIDDEN", "message": ""}))
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
+                                   else sounds_do(body) if parts.path.endswith("/sounds")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
                                    else set_read_clip(body) if parts.path.endswith("/clip")
                                    else _PIPS.do(body, _same_pc(self)) if parts.path.endswith("/pips")
@@ -1792,7 +1831,7 @@ _OFF = sc_off.Keeper(lambda: os.path.join(_APP_DIR, sc_off.FILE) if _APP_DIR els
 
 def _revs(query):
     q = urllib.parse.parse_qs(query)
-    return q.get("sv", [None])[0], q.get("sp", [None])[0]
+    return q.get("sv", [None])[0], q.get("sp", [None])[0], q.get("snd", [None])[0]
 
 
 _FEED_AT = sc_feed.Places()
@@ -1845,11 +1884,13 @@ def _inside_now(data, srv):
     return sc_sites.near_inside(name=data["log"].get("place")) if srv.get("shard") else None
 
 
-def live_payload(live, sv=None, sp=None):
+def live_payload(live, sv=None, sp=None, hears=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
     (`sv`: the surface revision the page has, see surface_payload, `sp`: the one of your spots)."""
     _KESTREL_AT[0] = time.monotonic()
+    if hears:                           # its tablet can play a sound
+        _HEARS_AT[0] = _KESTREL_AT[0]
     data = dict(live())
     try:
         data["log"] = sc_livelog.share_ages(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]))
@@ -1928,6 +1969,7 @@ def live_payload(live, sv=None, sp=None):
         data["mining"] = None
     (data["log"] or {}).pop("refined", None)
     data["ranks"] = ranks_live()
+    data["sounds"] = sounds_live()
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -8835,10 +8877,11 @@ def render_html(data):
             .replace("/*__CONNECT_JS__*/", sc_csr_connect.script())
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
+            .replace("<!--__SOUNDS__-->", sc_csr_sounds.SOUNDS_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON + sc_csr_support.errors("csr"))
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_lean.readable(sc_csr_steel.STEEL_CSS + sc_csr_sure.SURE_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_cards.CARDS_CSS + sc_csr_shops.SHOPS_CSS + sc_csr_filters.FILTERS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_loadsave.LOADSAVE_CSS + sc_csr_loadgear.LOADGEAR_CSS + sc_csr_random.RANDOM_CSS + sc_csr_loadfind.LOADFIND_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS))
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_sure.SURE_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_cards.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_lean.readable(sc_csr_steel.STEEL_CSS + sc_csr_sure.SURE_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_cards.CARDS_CSS + sc_csr_shops.SHOPS_CSS + sc_csr_filters.FILTERS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_loadsave.LOADSAVE_CSS + sc_csr_loadgear.LOADGEAR_CSS + sc_csr_random.RANDOM_CSS + sc_csr_loadfind.LOADFIND_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_sounds.SOUNDS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS))
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_sure.SURE_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_cards.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_sounds.script() + sc_csr_about.ABOUT_JS + sc_csr_where.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9455,6 +9498,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <button type="button" role="tab" id="setTab-downloads" data-set="downloads" data-ic="export" aria-controls="set-downloads">Downloads</button>
       <button type="button" role="tab" id="setTab-telemetry" data-set="telemetry" data-ic="pulse" aria-controls="set-telemetry">Telemetry</button>
       <button type="button" role="tab" id="setTab-kestrel" data-set="kestrel" data-ic="tablet" aria-controls="set-kestrel">Kestrel</button>
+      <button type="button" role="tab" id="setTab-sounds" data-set="sounds" data-ic="speaker" aria-controls="set-sounds">Sounds</button>
       <button type="button" role="tab" id="setTab-about" data-set="about" data-ic="info" aria-controls="set-about">About</button>
     </div>
     <p class="set-n"><span id="dmCount">—</span> in the archive. Sessions stay here after Star Citizen deletes old logs.</p>
@@ -9592,6 +9636,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       <div class="tlmerr" id="kesErr"></div>
     </div>
   </section>
+  <!--__SOUNDS__-->
   <!--__ABOUT__-->
   </div>
   <button class="mx" id="dmX" type="button" title="Close" aria-label="Close">×</button>
@@ -9754,6 +9799,7 @@ const ICON = {
   prev:_SVG('<path d="M14.5 5.5L8 12l6.5 6.5"/>'),
   next:_SVG('<path d="M9.5 5.5L16 12l-6.5 6.5"/>'),
   stability:_SVG('<rect x="2.8" y="4.4" width="18.4" height="12.8" rx="2.2"/><path d="M6 11.4h2.4l1.5-3.2 2.4 6.4 1.6-3.2H18"/><path d="M8.8 20.4h6.4"/><path d="M12 17.2v3.2"/>'),
+  speaker:_SVG('<path d="M4.500 9.500v5h3.300l4.200 3.400V6.100L7.800 9.500z"/><path d="M15.200 9.300a3.800 3.800 0 010 5.400"/><path d="M17.600 6.900a7.200 7.200 0 010 10.200"/>'),
   bell:_SVG('<path d="M18 16.4H6l1.5-2.3V10a4.5 4.5 0 019 0v4.1z"/><path d="M10.2 19a1.9 1.9 0 003.6 0"/><path d="M12 5.5V3.6"/>'),
   star:_SVG('<path d="M12 3.4l2.6 5.7 6.2.7-4.6 4.2 1.3 6.1L12 17l-5.5 3.1 1.3-6.1L3.2 9.8l6.2-.7z"/>'),
   starOn:_SVG('<path d="M12 3.4l2.6 5.7 6.2.7-4.6 4.2 1.3 6.1L12 17l-5.5 3.1 1.3-6.1L3.2 9.8l6.2-.7z" fill="currentColor"/>'),
@@ -10615,7 +10661,7 @@ function setShow(name){
   setLast=name;
   setTabs.forEach(b=>{ const on=b.dataset.set===name; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1;
     $('#set-'+b.dataset.set).hidden=!on; });
-  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true); if(name==='updates'&&window.updShow) updShow();
+  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='sounds') snLoad(); if(name==='about') abGo(true); if(name==='updates'&&window.updShow) updShow();
 }
 function setOpen(name){
   if(!SERVED&&name!=='about'){ modal('offlineModal',true); $('#offClose').focus(); return; }
@@ -11647,6 +11693,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(first_status()))
             elif p == "/api/ranks":
                 self._send(200, json.dumps(ranks_state()))
+            elif p == "/api/telemetry/sounds":
+                self._send(200, json.dumps({"ok": True, "sounds": sc_sounds.public(sc_sounds.clean(load_config()))}))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
@@ -12138,6 +12186,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     return
                 self._send(200, json.dumps(_json_safe({"ok": True, **tlm_status()}),
                                            default=str))
+            elif p == "/api/telemetry/sounds":     # Settings > Sounds, and Kestrel on this PC
+                self._send(200, json.dumps(sounds_do(_read_action_body(self))))
             elif p == "/api/telemetry/sound":
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
             elif p == "/api/telemetry/clip":
