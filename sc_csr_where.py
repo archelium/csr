@@ -27,7 +27,7 @@ WHERE_JS = r"""
 const WH_PAGES={
   items:{at:()=>({kind:IT.kind,q:IT.q,sort:IT.sort,up:IT.up,sel:IT.sel,back:IT.back,fl:flKept('items')}), put:({fl,...s})=>{ Object.assign(IT,s); flPut('items',fl); }, on:s=>s.sel||'', look:s=>[s.kind,s.q,s.fl['items '+s.kind],s.sort,s.up], detail:s=>!!s.sel},
   loadouts:{at:()=>LO.want||({view:LO.view,id:LO.view==='one'&&LO.cur?LO.cur.id:null,find:LO.find,every:LO.every,pick:HG.pick,who:HG.who,open:HG.open,slot:LO.slot,mem:PK_MEM,fl:flKept('lo')}), on:s=>s.view==='one'?'='+s.id:s.view||'', look:s=>s.view==='one'?[]:[s.find,s.every,(s.fl||{})['lo ship']], detail:s=>s.view==='one',
-    put:s=>{ Object.assign(PK_MEM,s.mem||{}); flPut('lo',s.fl); LO.find=s.find||''; LO.every=!!s.every; const L=s.view==='one'?LO.cur&&LO.cur.id===s.id?LO.cur:(LO.list||[]).find(x=>x.id===s.id):null; if(L&&L!==LO.cur) loNow(); Object.assign(LO,{view:L?'one':'',cmp:null,say:null,slot:s.slot||null}); if(L){ if(L!==LO.cur) LO.hist=[]; LO.cur=L; Object.assign(HG,{pick:s.pick||'',who:s.who||'',open:s.open||''}); pkLoad(); } LO.want=s.view==='one'&&!L?s:null; }},
+    put:s=>{ Object.assign(PK_MEM,s.mem||{}); flPut('lo',s.fl); LO.find=s.find||''; LO.every=!!s.every; const L=s.view==='one'?LO.cur&&LO.cur.id===s.id?LO.cur:loFind(s.id):null; Object.assign(LO,{view:L?'one':'',cmp:null,say:null,slot:s.slot||null}); if(L){ if(L!==LO.cur) loUse(L); Object.assign(HG,{pick:s.pick||'',who:s.who||'',open:s.open||''}); pkLoad(); } LO.want=s.view==='one'&&!L?s:null; }},
   blueprints:{at:()=>({key:BP.key,grp:BP.grp,mode:BP.mode,type:BP.type,size:BP.size,q:BP.q,strip:BP.strip,tab:BP.tab,way:BP.way}), put:s=>Object.assign(BP,s), on:s=>s.key==null?'':String(s.key), look:s=>s.key==null?[s.grp,s.mode,s.type,s.size,s.q]:[], detail:s=>s.key!=null},
   ships:{at:()=>({sort:SHIP_SORT}), put:s=>{ SHIP_SORT=s.sort; }, look:s=>[s.sort]},
   ship:{at:()=>({n:SHIP}), put:s=>{ SHIP=s.n; }, on:s=>s.n||'', detail:()=>true},
@@ -57,14 +57,17 @@ function whLook(){ if(WH.off) return; const n=whNow(), pop=WH.pop; WH.pop=false;
 const whState=n=>({wh:{i:WH.i,sec:section,s:JSON.parse(JSON.stringify(n.s)),scope:current,run:whRun()}});
 // a step of the browser: the page as it was
 function whTo(w,load){ const P=WH_PAGES[w.sec]; WH.off=true; try{ if(P&&P.put) P.put(w.s||{}); if(load&&w.scope&&(w.scope==='all'||(A().eras||{})[w.scope]||(A().patches||{})[w.scope])) current=w.scope; if(SECTIONS[w.sec]){ section=w.sec; render(); } } finally{ WH.off=false; } }
-addEventListener('popstate',e=>{ const w=e.state&&e.state.wh; if(WH.skip){ WH.skip=false; try{ history.replaceState(whState(whNow()),''); }catch(x){} return; } if(!w) return; document.querySelectorAll('.modal-back.on').forEach(m=>m.classList.remove('on')); if(typeof SH!=='undefined'&&SH.big) shBig(false); WH.i=w.i; WH.pop=true; whTo(w); whLook(); });
+addEventListener('popstate',e=>{ const w=e.state&&e.state.wh; if(WH.skip){ WH.skip=false; try{ history.replaceState(whState(whNow()),''); }catch(x){} return; } if(!w) return;
+  const go=()=>{ document.querySelectorAll('.modal-back.on').forEach(m=>m.classList.remove('on')); if(typeof SH!=='undefined'&&SH.big) shBig(false); WH.i=w.i; WH.pop=true; whTo(w); whLook(); };
+  // a loadout with changes asks first. Cancel: forward again to where it is
+  if(!loHold(go,()=>{ if(WH.i===w.i) return; WH.skip=true; setTimeout(()=>{ WH.skip=false; },800); history.go(WH.i-w.i); })) go(); });
 addEventListener('scroll',e=>{ const t=e.target; if(!WH.on||WH.off||Date.now()-WH.quiet<60) return; if(t!==document&&!(t.closest&&t.closest('#content'))) return; const el=t===document?document.scrollingElement:t, k=whKey(t); if(Date.now()<WH.until&&WH.on.at[k]&&WH.made.get(el)!==WH.name+WH.on.look) return; WH.made.set(el,WH.name+WH.on.look); if(el.scrollTop||el.scrollLeft) WH.on.at[k]=[Math.round(el.scrollTop),Math.round(el.scrollLeft)]; else delete WH.on.at[k]; whSave(); },true);
 // your own hand on a list ends the waiting for it
 ['wheel','touchmove','pointerdown','keydown'].forEach(k=>addEventListener(k,()=>{ WH.until=0; },{passive:true,capture:true}));
 document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('#content'); document.querySelectorAll('#content .wh-was').forEach(x=>x.classList.remove('wh-was'));
   if(c){ const r=e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } return; }
   // the menu entry of the page you are on: from an item back to its list, from the list to its top
-  const m=e.target.closest&&e.target.closest('[data-sec]'); if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ loNow(); Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
+  const m=e.target.closest&&e.target.closest('[data-sec]'); if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
 document.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const r=e.target.closest&&e.target.closest('#content')&&e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } },true);
 addEventListener('pagehide',whWrite);
 // the start: a reload finds its way back, a new start of CSR begins anew
