@@ -38,8 +38,16 @@ class Offline(Exception):
     """The piece exists and can't be fetched right now."""
 
 
+class Missing(Offline):
+    """GitHub answers, but this pack isn't there or isn't the right one. The others are not affected."""
+
+
 class Stopped(Exception):
     """The download was stopped by its button."""
+
+
+class Wrong(ValueError):
+    """An answer, but not the bytes that were asked for."""
 
 
 class Store:
@@ -49,10 +57,16 @@ class Store:
         self.lock = threading.Lock()
         self.busy = {}                       # blob number -> Event while someone fetches it
         self.slots = threading.BoundedSemaphore(4)
-        self.rest = 0.0
+        self.rest = 0.0                      # no connection: nothing is asked for until then
+        self.gone = {}                       # pack -> the same for this pack alone
         self.links = {}
         self.coming = {}                     # (pack, first byte) -> (bytes here, bytes in all) while it comes
         self.saved = self.used = lambda n: None      # sc_downloads.py listens here
+
+    def wake(self):
+        """Try Again was pressed: don't wait out the pauses."""
+        self.rest = 0
+        self.gone.clear()
 
     # --- looking up
     def find(self, name, key):
@@ -116,6 +130,8 @@ class Store:
                 if mine:
                     if not self.enabled() or self.now() < self.rest:
                         raise Offline()
+                    if self.now() < self.gone.get(self.m["blobs"][n][0], 0):
+                        raise Missing()
                     ev = self.busy[n] = threading.Event()
             if mine:
                 try:
@@ -144,13 +160,17 @@ class Store:
                 data = self._range(pack, first, size, stop) if stop else self._range(pack, first, size)
                 out = {n: data[blobs[n][1] - first:blobs[n][1] - first + blobs[n][2]] for n in run}
                 if not all(self._ok(n, b) for n, b in out.items()):
-                    raise ValueError("wrong content")
+                    raise Wrong("wrong content")
                 break
             except (OSError, ValueError, http.client.HTTPException, sc_update.UpdateError) as e:
                 self.links.pop(pack, None)
                 why = f"{type(e).__name__} {getattr(e, 'code', None) or getattr(e, 'reason', None) or e}"[:160]
                 print(f"[CSR] ! download from pack {pack} failed{' again' if last else ', trying again'}: {why}")
                 if last:
+                    code = getattr(e, "code", None)      # a number from GitHub, a word from sc_update
+                    if isinstance(e, Wrong) or isinstance(code, int) and 400 <= code < 500 and code not in (408, 429):
+                        self.gone[pack] = self.now() + REST_S
+                        raise Missing(str(e))
                     self.rest = self.now() + REST_S
                     raise Offline(str(e))
         for n, b in out.items():
@@ -163,7 +183,7 @@ class Store:
             f"{sc_update.DOWNLOAD_PREFIX}{self.m['tag']}/{self.m['packs'][pack]['file']}")
         with self.open(url, {"Range": f"bytes={first}-{first + size - 1}"}) as r:
             if r.status != 206 or not str(r.headers.get("Content-Range") or "").startswith(f"bytes {first}-"):
-                raise ValueError("no partial answer")
+                raise Wrong("no partial answer")
             if url is not link:
                 self.links[pack] = (r.geturl(), self.now() + LINK_S)
             parts, got = [], 0
