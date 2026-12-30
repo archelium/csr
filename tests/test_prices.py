@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -272,7 +273,47 @@ class Page(Case):
             self.assertEqual(sc_stats.refresh_online_data(), "new")
             self.rel, self.clock = None, self.clock + 100
             self.assertEqual(sc_stats.refresh_online_data(), "failed")
-        self.assertIn("CSRTerm.fail('Prices not updated. Try again later.')", sc_stats.HTML_TEMPLATE)
+
+    def test_only_the_prices_failed(self):
+        with mock.patch.object(S, "PRICES", self.store), mock.patch.dict(sc_stats._UPDATER, u=self.u):
+            self.upload(doc("2030-01-20", 200))
+            good, self.rel = self.rel, None
+            self.assertEqual(self.tick(), "same")
+            self.assertNotIn("failed", sc_stats.prices_state())                    # by itself it stays silent
+            self.assertEqual(self.u.prices(self.store, force=True), "failed")
+            self.assertEqual((sc_stats.prices_state()["failed"], sc_stats.prices_state()["date"]), ("offline", "2030-01-10"))
+            self.rel, Server.blob = good, b"<html>"
+            self.assertEqual(self.u.prices(self.store, force=True), "failed")
+            self.assertEqual(sc_stats.prices_state()["failed"], "damaged")
+            self.upload(doc("2030-01-20", 200))
+            self.assertEqual(self.tick(3700), "new")                               # solved by the hourly check
+            self.assertNotIn("failed", sc_stats.prices_state())
+
+    def test_the_note_goes_when_there_is_nothing_newer(self):
+        self.rel = None
+        self.u.prices(self.store, force=True)
+        for _ in range(4):                                      # still no internet: the old list doesn't take the note away
+            self.tick(30)
+            self.assertEqual(self.u.p_error, "offline")
+        self.rel = []
+        self.tick(3700)
+        self.assertIsNone(self.u.p_error)
+
+    @unittest.skipUnless(L.NODE, "needs node")
+    def test_the_window_finishes(self):
+        """R9: only a failure of the whole update looks like one"""
+        t = sc_stats.HTML_TEMPLATE
+        code = t[t.index("$('#olBtn').onclick="):t.index("// ---- settings window ----")]
+        def run(answer):
+            js = ("const E={}, $=k=>E[k]=E[k]||{}, out=[], modal=()=>{}, location={reload:()=>out.push('reload')}, sessionStorage={setItem:(k,v)=>out.push(k+' '+v)};"
+                  "const CSRTerm={start(){},finish:f=>{ out.push('finish'); f(); },fail:m=>out.push('fail '+m)}, fetch=async()=>({json:async()=>(" + answer + ")});\n"
+                  + code + "\n$('#olBtn').onclick(); setTimeout(()=>process.stdout.write(JSON.stringify(out)),20);")
+            r = subprocess.run([L.NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8", timeout=30)
+            self.assertEqual(r.returncode, 0, r.stderr[-600:])
+            return json.loads(r.stdout)
+        self.assertEqual(run("{ok:true,prices:'failed'}"), ["finish", "csr_open online", "reload"])
+        self.assertEqual(run("{ok:true,prices:'new'}"), ["finish", "reload"])
+        self.assertEqual(run("{ok:false}"), ["fail The update failed."])
 
     @unittest.skipUnless(L.NODE, "needs node")
     def test_date_and_patch(self):
