@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the fifty-one 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the fifty-two 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -143,6 +143,29 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.53] — 2026-12-30
+
+### New in CSR
+- **Shops:** Sort by Lowest Price or Nearest, with the distance from where you are.
+
+### New in Kestrel
+- **Location Card:** Reaches down to the buttons on a large tablet held sideways and shows everything about a place. × closes it, the route stays.
+- **Map:** Tap a place on the large map to open its card.
+- **Lamps on MAIN:** Green when a system is all right, gray when it is off or sends no data.
+
+### Improved
+- **LAYOUT:** AUTO and HOLD are now LAYOUT, AUTO and MANUAL. AUTO lights up when Kestrel changes the layout by itself.
+- **Reading Rep:** The number of factions comes from your own list in mobiGlas.
+- **Missions:** Click a column to sort the contracts.
+- **Blueprints:** Sort your own by Newest or Name. Long lists of contracts have a search.
+- **Places:** Places with the same name stand nearest first.
+- **Catalog:** One entry per type of armor, with the numbers of the picked version.
+
+### Fixed
+- **Kestrel, Lamps:** WPN, SHLD and RADR turned amber with nothing wrong.
+- **Loadouts, Full Set:** Brings the other parts of the set, also when their names differ.
+- **Reading Rep:** The open faction was listed under Open Again. The last row was cut off on small screens.
 
 ## [2.0.0-beta.52] — 2026-12-30
 
