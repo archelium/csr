@@ -92,23 +92,7 @@ def places(cat, raw=None):
             "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
             "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN,
             "e": list(kinds), "m": biome, "air": sc_air.AIR, "w": {i: w for i, w in enumerate(warm) if w},
-            **_plans(cat, made)}
-
-
-def _plans(cat, made):
-    """{"d": rows with a site plan, "fp": those that have floors to go through}. The others are only seen from above."""
-    both, floors = [], []
-    for i, k in enumerate(made):
-        p = cat.rows[i]
-        s, lib = sc_sites.load()["sites"].get(k[1:]) if sc_sites.has(k) else None, sc_sites.plans
-        if s is None:
-            s, lib = sc_sites.outpost_of(p["body"], p["xyz"]), sc_sites.outposts
-        inner = s is None and bool(sc_sites.inside_of(p["body"] or p["sys"], p["xyz"]))
-        if s is not None or inner:
-            both.append(i)
-            if inner or any(h[0] in lib()["floors"] for h in s["h"]):
-                floors.append(i)
-    return {"d": both, "fp": floors}
+            "d": [i for i, k in enumerate(made) if sc_sites.has(k) or sc_sites.outpost_of(cat.rows[i]["body"], cat.rows[i]["xyz"]) or sc_sites.inside_of(cat.rows[i]["body"] or cat.rows[i]["sys"], cat.rows[i]["xyz"])]}
 
 
 _FILE = {}
@@ -126,16 +110,14 @@ def places_gz():
             d = places(cat, sc_poi_data)
             text = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
             rev = "%08x" % zlib.crc32(text.encode("utf-8"))
-            _FILE.update(rows=cat.rows, site=set(d["d"]) - set(d["fp"]), floor=set(d["fp"]), rev=rev, gz=gzip.compress(('{"rev":"%s",' % rev + text[1:]).encode("utf-8"), 6, mtime=0))
+            _FILE.update(rows=cat.rows, plans=set(d["d"]), rev=rev, gz=gzip.compress(('{"rev":"%s",' % rev + text[1:]).encode("utf-8"), 6, mtime=0))
         return _FILE["rev"], _FILE["gz"]
 
 
-def plan_of(p):
-    """What CSR has of this place of the list: "floor" a site plan with floors, "site" one from above, else ''."""
+def has_plan(p):
+    """Whether CSR has a site plan of this place of the list."""
     i = p.get("i")
-    if i is None or not places_gz()[0] or not 0 <= i < len(_FILE["rows"]) or list(_FILE["rows"][i]["xyz"]) != list(p.get("xyz") or ()):
-        return ""
-    return "site" if i in _FILE["site"] else "floor" if i in _FILE["floor"] else ""
+    return i is not None and bool(places_gz()[0]) and i in _FILE["plans"] and list(_FILE["rows"][i]["xyz"]) == list(p.get("xyz") or ())
 
 
 def places_answer(etag=None):
@@ -443,7 +425,7 @@ def accepted(p, match=None):
 
 def brief(p, cat=None, match=None):
     """plan() for the small box on What's Next: the same stops in the same order. {"n", "placed", "live", "at", "s", "less" (seconds
-    shorter than as accepted, None when that can't be flown), "systems", "start", "stops": [{name, s, task, more, with a plan: i its row, plan "site" or "floor"}], "body": the first
+    shorter than as accepted, None when that can't be flown), "systems", "start", "stops": [{name, s, task, more, with a site plan: i its row, plan 1}], "body": the first
     stop's, "acc": [[row of the mission list or None, title]] of every accepted one, "route": unit vectors of the stops there, "globe": [unit vectors], "open": [titles without a place]}"""
     cat = sc_csr_data.catalog() if cat is None else cat
     unit = lambda v: [round(x / (math.hypot(*v) or 1) * 1000) for x in v]
@@ -452,7 +434,7 @@ def brief(p, cat=None, match=None):
            "stops": [], "open": [m["title"] for m in p["open"]]}
     for s in p["stops"]:
         what = s["tasks"] if s["un"] or s["lo"] or not s["titles"] else s["titles"]
-        out["stops"].append({"name": s["name"], "s": s["s"], "task": what[0] if what else "", "more": max(0, len(what) - 1), **({"i": s["i"], "plan": has} if (has := plan_of(s)) else {})})
+        out["stops"].append({"name": s["name"], "s": s["s"], "task": what[0] if what else "", "more": max(0, len(what) - 1), **({"i": s["i"], "plan": 1} if has_plan(s) else {})})
     if p["body"] and cat:
         out["route"] = [unit(s["xyz"]) for s in ([p["start"]] if p["start"] else []) + p["stops"] if s["body"] == p["body"]]
         pts = [r["xyz"] for r in cat.rows if r["body"] == p["body"]]

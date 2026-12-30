@@ -51,8 +51,8 @@ class Pages(unittest.TestCase):
         head = h[:h.index('class="hg-b')]
         self.assertLess(head.index('data-lo="list"'), head.index('id="loName"'))
         acts = re.findall(r'data-(?:lo|rn)="(\w+)"', head[head.index('class="rt"'):])
-        self.assertEqual(acts, ["undo", "copy", "stock", "gone", "share", "open", "discard", "save"])
-        menu = head[head.index('id="loMenu"'):head.index('data-lo="share"')]
+        self.assertEqual(acts, ["undo", "share", "open", "copy", "stock", "gone", "discard", "save"])
+        menu = head[head.index('id="loMenu"'):head.index('id="loState"')]
         self.assertIn('data-lo="gone"', menu)
         for w in ("Share", "Randomize"):
             self.assertIn(f"<span>{w}</span>", head)
@@ -88,33 +88,29 @@ class Plans(unittest.TestCase):
     def setUpClass(cls):
         import gzip
         cls.d = json.loads(gzip.decompress(D.places_gz()[1]))
-        cls.floor = set(cls.d["fp"])
-        cls.site = set(cls.d["d"]) - cls.floor
+        cls.plans = set(cls.d["d"])
 
-    def test_a_plan_with_floors_is_told_apart(self):
-        self.assertTrue(self.floor < set(self.d["d"]))
-        self.assertGreater(len(self.site), 300)
-        self.assertGreater(len(self.floor), 1000)
-        self.assertGreater(len([i for i in self.floor if self.d["p"][i][1] < 0]), 50)          # stations
-        for i in (min(self.site), max(self.site), min(self.floor), max(self.floor)):
-            code, body = D.site_answer({"i": str(i), "rev": self.d["rev"]})
-            self.assertEqual((code, bool(json.loads(body)["in"])), (200, i in self.floor))
+    def test_all_kinds_of_places_have_some(self):
+        self.assertGreater(len(self.plans), 1500)
+        self.assertGreater(len([i for i in self.plans if self.d["p"][i][1] < 0]), 50)          # stations
+        for i in (min(self.plans), max(self.plans)):
+            self.assertEqual(D.site_answer({"i": str(i), "rev": self.d["rev"]})[0], 200)
 
     def test_a_stop_says_it(self):
-        rows = D._FILE["rows"]
-        i, j = min(self.site), min(self.floor)
-        self.assertEqual([D.plan_of(dict(rows[k], i=k)) for k in (i, j)], ["site", "floor"])
-        self.assertEqual(D.plan_of(dict(rows[i], i=i, xyz=[1, 2, 3])), "")
-        self.assertEqual(D.plan_of({"i": None}), "")
+        rows, i = D._FILE["rows"], min(self.plans)
+        no = next(k for k in range(len(rows)) if k not in self.plans)
+        self.assertEqual([D.has_plan(dict(rows[k], i=k)) for k in (i, no)], [True, False])
+        self.assertFalse(D.has_plan(dict(rows[i], i=i, xyz=[1, 2, 3])))
+        self.assertFalse(D.has_plan({"i": None}))
 
     @unittest.skipUnless(shutil.which("node"), "no node")
     def test_marks_filter_and_names(self):
-        js = "const d=" + json.dumps({k: self.d[k] for k in ("p", "t", "b", "s", "f", "a", "d", "fp")}) + ";PLC=d;"
+        js = "const d=" + json.dumps({k: self.d[k] for k in ("p", "t", "b", "s", "f", "a", "d")}) + ";PLC=d;"
         got = P2.page("(()=>{ globalThis.MutationObserver=class{ observe(){} };" + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + js + """
           const two=PLC.p.map((_,i)=>i).filter(i=>plTwin(i)), cave=two.find(i=>plcP(i)[0]==='Cave'), other=two.find(i=>i!==cave&&plcP(i)[1]===plcP(cave)[1]);
-          return [plKind(d.d[0]),two.length,plHint(cave),plHint(cave,other),plHint(PLC.p.findIndex(p=>p[0]==='New Babbage'))];
+          return [hasPlan(d.d[0]),two.length,plHint(cave),plHint(cave,other),plHint(PLC.p.findIndex(p=>p[0]==='New Babbage'))];
         })()""")
-        self.assertEqual(got[0], "")                # a saved copy of the page has nobody to ask
+        self.assertFalse(got[0])                # a saved copy of the page has nobody to ask
         self.assertGreater(got[1], 2000)
         self.assertRegex(got[2], r"^\d+\.\d\u00b0 [NS], \d+\.\d\u00b0 [EW]$")
         self.assertRegex(got[3], r"^(North|South|East|West)")
@@ -123,8 +119,8 @@ class Plans(unittest.TestCase):
     def test_the_search_finds_them(self):
         """1,595 places have a plan, the words found 91 construction sites, 2026-12-30"""
         src = sc_csr_places.PLACES_JS
-        take = src[src.index("const F=new Set(d.fp||[])"):src.index("; PLC=d; }))")]
-        js = "const d=" + json.dumps({k: self.d[k] for k in ("p", "t", "b", "s", "f", "a", "g", "e", "m", "d", "fp")}) + ";" + take + ";const hit=d.hay.filter(h=>'site plan'.split(' ').every(w=>h.includes(w)));"
+        take = src[src.index("const H=new Set(d.d||[])"):src.index("; PLC=d; }))")]
+        js = "const d=" + json.dumps({k: self.d[k] for k in ("p", "t", "b", "s", "f", "a", "g", "e", "m", "d")}) + ";" + take + ";const hit=d.hay.filter(h=>'site plan'.split(' ').every(w=>h.includes(w)));"
         got = P2.page("(()=>{" + js + "return [hit.length,d.d.every(i=>d.hay[i].includes('site plan')),d.hay.filter(h=>h.includes('site plan')).length]; })()")
         self.assertTrue(got[1])
         self.assertEqual(got[2], len(self.d["d"]))
