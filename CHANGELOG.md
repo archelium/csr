@@ -161,6 +161,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Iron Sights:** Fold down when a sight is on the weapon.
 
 ### Fixed
+- **Ship Scenes:** Fixed buttons that could not be read over Hangar and Space in the light theme.
 - **Downloads:** Fixed one missing file stopping all other downloads.
 - **Updates:** Fixed "Not Checked Yet" showing twice.
 
