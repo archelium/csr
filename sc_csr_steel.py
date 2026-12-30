@@ -161,7 +161,8 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .s-sel{background:var(--raise)!important;box-shadow:inset 0 1px 0 var(--hi),inset .26rem 0 0 var(--accent),0 0 0 1px var(--cut)!important;border-radius:.3rem;border-color:transparent}
 .s-inp{display:block;box-sizing:border-box;width:100%;height:2.35rem;padding:0 .8rem;border:0;border-radius:.3rem;background:var(--wellbg);box-shadow:var(--well);color:var(--tx);font:inherit}
 .s-inp::placeholder{color:var(--lb);opacity:1}.s-inp:focus-visible{outline:2px solid var(--ac);outline-offset:1px}.s-inp::-webkit-search-cancel-button{display:none}
-.s-find{position:relative;min-width:0}.s-find .s-inp{padding-right:2.4rem}.s-clr{all:unset;position:absolute;right:.25rem;top:.25rem;width:1.85rem;height:1.85rem;display:grid;place-items:center;border-radius:.25rem;color:var(--lb);cursor:pointer}
+/* one look for every search: a frame, the magnifier, the x (R12) */
+.s-find{position:relative;min-width:0}.s-find>svg{position:absolute;z-index:1;left:.7rem;top:50%;width:1rem;height:1rem;margin-top:-.5rem;color:var(--accent-hi);pointer-events:none}.s-find .s-inp{padding:0 2.2rem 0 2.2rem}.s-clr{all:unset;position:absolute;right:.25rem;top:.25rem;width:1.85rem;height:1.85rem;display:grid;place-items:center;border-radius:.25rem;color:var(--lb);cursor:pointer}
 .s-clr svg{width:.8rem;height:.8rem}.s-clr:hover{color:var(--tx);background:var(--hover-tint)}.s-clr:focus-visible{outline:2px solid var(--tx)}.s-inp:placeholder-shown+.s-clr{visibility:hidden}
 .s-empty{border-radius:.3rem;color:var(--lb);display:flex;align-items:center;justify-content:center;text-align:center;font-size:1rem;background:var(--wellbg);box-shadow:var(--well);padding:.6rem 1rem;flex:1}
 /* a picture in its slot, a plain silhouette until it is there or when there is none */
@@ -220,7 +221,7 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,#updBox,.s-kes span{display:none}
   .navn{position:absolute;right:.15rem;top:.1rem;margin:0;font-size:.72rem}.s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-foot .s-i{padding:0}.s-foot .s-i .csr-ic{width:1.3rem;height:1.3rem}.s-kes{justify-content:center;margin:0 .5rem .4rem;padding:.4rem 0}.s-moved{left:4rem;width:min(20rem,calc(100vw - 6rem))}
-  .scopemenu,.bellmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap}.kpop:not(.sheet){left:4rem!important}
+  .scopemenu,.bellmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap;gap:.5rem 1rem}.s-head .rt{flex-wrap:wrap;gap:.5rem .7rem;margin-left:0;text-align:left}.s-head .rt .s-find{flex:1 1 100%;width:100%}.s-ht{flex-wrap:wrap;gap:.3rem 1rem}.kpop:not(.sheet){left:4rem!important}
 }
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
 """
@@ -365,9 +366,12 @@ function slotHtml(kind,key,o={}){ return `<span class="s-slot ${o.c||''}" style=
 // ---- parts
 const secBox=(t,r,body,st,cls)=>`<section class="s-sec ${cls||''}" style="${st||''}"><div class="s-hd"><h2>${t}</h2>${r&&r[0]==='<'?r:`<span>${r||''}</span>`}</div><div class="s-bd">${body}</div></section>`;
 // a search field with its clear button. Escape clears it too
-const findBox=(id,hint,q,style)=>`<div class="s-find" style="${style||''}"><input class="s-inp" id="${id}" type="search" placeholder="${hint}" aria-label="${hint}" value="${attrEsc(q)}" autocomplete="off" spellcheck="false"><button type="button" class="s-clr" aria-label="Clear Search"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>`;
+const findBox=(id,hint,q,style)=>`<div class="s-find" style="${style||''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.2"/><path d="M15.2 15.2l5.3 5.3"/></svg><input class="s-inp" id="${id}" type="search" placeholder="${hint}" aria-label="${hint}" value="${attrEsc(q)}" autocomplete="off" spellcheck="false"><button type="button" class="s-clr" aria-label="Clear Search"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button></div>`;
 const findClear=i=>{ i.value=''; i.dispatchEvent(new Event('input',{bubbles:true})); i.focus(); };
 document.addEventListener('click',e=>{ const b=e.target.closest('.s-clr'); if(b) findClear(b.previousElementSibling); });
+// "/" puts the cursor into the page's search (R16)
+document.addEventListener('keydown',e=>{ if(e.key!=='/'||e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'')||document.querySelector('.modal-back.on,.hg-o,.tour,#csrTerm.on')) return;
+  const f=[...document.querySelectorAll('#content .s-find input')].find(x=>x.getClientRects().length); if(f){ e.preventDefault(); f.focus(); f.select(); } });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.matches('.s-find input')&&e.target.value){ e.preventDefault(); findClear(e.target); } });
 // the head of a page. back: the way back, always the small link above the title. h: the title, small: behind it, tabs: beside it. At the right st: how things are, find: the search, rt: what can be done, the main button last
 const backLink=(t,attr)=>`<a href="#" class="s-back" ${attr}>\u2039 ${t}</a>`;

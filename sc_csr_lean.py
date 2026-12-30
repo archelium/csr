@@ -62,7 +62,7 @@ LEAN_CSS = r"""
   .s-btn{height:1.8rem;padding:0 .9rem;border-radius:2px;font-size:.88rem}.s-btn.s{height:1.5rem;padding:0 .6rem;font-size:.82rem}
   .s-btn.p,a.s-btn.p{background:none;box-shadow:inset 0 0 0 1px var(--accent-hi);color:var(--accent-text)}.s-btn.p:hover{background:var(--accent-dim)}
   .s-inp{height:1.9rem;padding:0 2rem 0 .1rem;border-radius:0;background:none;box-shadow:inset 0 -1px 0 var(--l3)}
-  .s-find .s-inp{padding-right:2rem}.s-clr{top:.12rem;right:0;width:1.65rem;height:1.65rem;border-radius:2px}
+  .s-find .s-inp{height:2rem;padding:0 2.1rem 0 2.2rem;border-radius:2px;background:var(--wellbg);box-shadow:inset 0 0 0 1px var(--l3)}.s-find .s-inp:focus{box-shadow:inset 0 0 0 1px var(--accent-hi);outline:0}.s-clr{top:.18rem;right:.2rem;width:1.65rem;height:1.65rem;border-radius:2px}
   .s-seg{padding:0;gap:0;border-radius:0;border-bottom:1px solid var(--l1);background:none;box-shadow:none}.s-seg>*{height:1.7rem;padding:0 .8rem;border-radius:0;font-size:.88rem}
   .s-seg>.on{background:var(--selt);color:var(--tx);box-shadow:inset 0 -1px 0 var(--accent-hi)}.s-seg>select{padding-right:1.7rem}.s-seg>select.on{background:var(--chev) no-repeat right .6rem center,var(--selt)}
   .s-seg.s>*{height:1.45rem;padding:0 .7rem;font-size:.82rem}.s-hd .s-seg{border:0;margin-right:0}

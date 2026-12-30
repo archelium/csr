@@ -67,7 +67,7 @@ addEventListener('scroll',e=>{ const t=e.target; if(!WH.on||WH.off||Date.now()-W
 document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('#content'); document.querySelectorAll('#content .wh-was').forEach(x=>x.classList.remove('wh-was'));
   if(c){ const r=e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } return; }
   // the menu entry of the page you are on: from an item back to its list, from the list to its top
-  const m=e.target.closest&&e.target.closest('[data-sec]'); if(m&&m.dataset.sec==='places') SITE.i=null; if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
+  const m=e.target.closest&&e.target.closest('[data-sec]'); if(e.target.closest&&e.target.closest('[data-sec="places"],[data-goto="places"]')) SITE.i=null; if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
 document.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const r=e.target.closest&&e.target.closest('#content')&&e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } },true);
 addEventListener('pagehide',whWrite);
 // the start: a reload finds its way back, a new start of CSR begins anew

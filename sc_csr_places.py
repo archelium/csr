@@ -36,7 +36,7 @@ PLACES_CSS = r"""
 .s-lnk{all:unset;cursor:pointer;color:var(--lb);font-size:.82rem;text-decoration:underline;text-underline-offset:.15em;flex:none}.s-lnk:hover{color:var(--tx)}.s-lnk:focus-visible{outline:2px solid var(--tx);outline-offset:2px}
 .s-pld .s-facts>.s-svc{display:block}.s-svc p{margin:.35rem 0 .1rem;display:flex;flex-wrap:wrap;gap:.3rem}.s-svc i{font-style:normal;padding:.12rem .5rem;border-radius:.25rem;background:var(--btn);box-shadow:var(--btns);font-size:.82rem;color:var(--tx)}
 .s-pk{width:1rem;height:1rem;flex:none;vertical-align:-.15em;fill:none;stroke:var(--accent-text);stroke-width:1.4;stroke-linejoin:round}.s-pl .s-n .s-pk{margin-right:.5rem}
-.s-plk{margin-top:.55rem}.s-plk:empty{display:none}.s-plk>button{width:100%;height:1.9rem}.s-plk>button small{margin-left:auto}
+.s-places #plHead{display:flex;gap:.9rem;align-items:center}.s-plk{margin-top:.55rem}.s-plk:empty{display:none}.s-plk>button{width:100%;height:1.9rem}.s-plk>button small{margin-left:auto}
 .s-plg2{grid-template-columns:minmax(0,1fr) auto;gap:.6rem;width:100%;box-sizing:border-box;min-height:1.9rem;padding:.1rem .4rem}.s-plg2 i{font-style:normal;font-weight:var(--w-text);color:var(--lb);font-size:.86rem;margin-left:.5rem}.s-plg2.on{background:var(--l2)}
 .s-pld .s-plgo{flex:none;width:100%;height:2.3rem;margin-top:.5rem;justify-content:center;gap:.5rem;color:var(--tx)}.s-plgo .s-pk{width:1.15rem;height:1.15rem}
 /* ==== mission plan ==== */
