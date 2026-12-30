@@ -394,6 +394,10 @@ class PageTests(unittest.TestCase):
         self.assertIn(".ord #sfk{bottom:calc(var(--cdh,56px) + 16px)}", sc_slate_hold.TABS_CSS)
         self.assertIn("setProperty('--cdh',h+'px')", sc_slate_died.DIED_JS)
 
+    def test_the_small_map_goes_along_with_the_3d_map(self):
+        self.assertIn("mapMode=k==='surf'&&surfOK(mapView)?'surf':'sys'", M.MINI_JS)
+        self.assertIn("K7MAP.d3()?null:holdMap(HOLD,", sc_slate.slate_html())
+
     def test_power_groups_are_lamps(self):
         html = sc_slate.slate_html()
         self.assertIn('<div class="plm ', html)

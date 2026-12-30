@@ -919,8 +919,8 @@ SLATE_BODY = r"""
   <section class="page" id="page-nav">
    <div class="navgrid">
     <div class="panel cut mapp navmapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button><button id="plTab" hidden>SITE</button><button type="button" class="hdk" data-hd="x">AUTO</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
-     <div id="plH" hidden></div><div id="navPlan" hidden><svg id="plV" role="img" aria-label="Site plan with your position"></svg><div id="plK"></div><div id="plS" hidden></div><svg id="plC" viewBox="-22 -22 44 44"></svg><div id="plZ"><button class="pkey" id="plF0">FOLLOW</button><button class="pkey" id="plOut" aria-label="Zoom out">&minus;</button><button class="pkey" id="plIn" aria-label="Zoom in">+</button></div></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX</button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button><button id="plTab" hidden>SITE</button><button type="button" class="hdk" data-hd="x">AUTO</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
+     <div id="plH" hidden></div><div id="navPlan" hidden><svg id="plV" role="img" aria-label="Site plan with your position"></svg><div id="plK"></div><div id="plS" hidden></div><div id="plW" role="status" hidden></div><svg id="plC" viewBox="-22 -22 44 44"></svg><div id="plZ"><button class="pkey" id="plF0">FOLLOW</button><button class="pkey" id="plOut" aria-label="Zoom out">&minus;</button><button class="pkey" id="plIn" aria-label="Zoom in">+</button></div></div>
      <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
     </div>
     <div class="navside">
@@ -1098,7 +1098,7 @@ function sys(){settings();
  const cm=$('#cmPanel'); if(cm){
   cm.innerHTML=(Y.decoy||Y.noise)?`<div class="ph">COUNTERMEASURES</div>`+
    `<div class="cmrow">${Y.decoy?`<div class="cmx"><span>DECOY</span><b class="${CM.decoy!=null&&CM.decoy<10?'lo':''}">${CM.decoy??'—'}</b></div>`:''}${Y.noise?`<div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<10?'lo':''}">${CM.noise??'—'}</b></div>`:''}</div>`+
-   (S.pilot.length?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
+   (S.pilot.length&&FIREGROUP?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
  // systems from the ship's own parts; warning light + on/off live
  const A=window.AS||{}, w=k=>(A[k]==='min'||A[k]==='maj')?A[k]:'ok';
@@ -2070,7 +2070,7 @@ function applyModel(){const M=MODEL,f=M.flight;
    const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
     atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody:onBody||near,near,surf:near,
     local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
-   const held=holdMap(HOLD,{sys:sy,near,surf:surfOK(sy)});
+   const held=window.K7MAP&&K7MAP.d3()?null:holdMap(HOLD,{sys:sy,near,surf:surfOK(sy)});
    if(held){MAPF.key=want.key;if(mapView!==held.sys||mapMode!==held.mode&&!(held.mode==='sys'&&mapMode==='loc')){mapView=held.sys;mapMode=held.mode;localAnchor=null;MAPF.dirty=true}}
    const r=held?{}:mapFollow(MAPF.key,want,MAPF.manual);if(!held){const over=MAPF.manual&&!r.manual;MAPF.key=r.key;MAPF.manual=r.manual;/* a site's map comes back with it */if(over&&typeof LP!=='undefined'&&LP.view===false){LP.view=null;LP.no=false;planShow()}}
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}

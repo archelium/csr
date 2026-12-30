@@ -205,7 +205,7 @@ MINI_PAGE_CSS = r"""
 
 MINI_JS = r"""
 /* ---------- the map on MAIN ---------- */
-const MB={on:false,kind:null,m:miniNew((()=>{try{return JSON.parse(localStorage.getItem('k7.big'))}catch(e){return null}})()),p:1,an:0,hr:null,hot:false,sw:null,down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
+const MB={on:false,kind:null,m:miniNew((()=>{try{return JSON.parse(localStorage.getItem('k7.big'))}catch(e){return null}})()),p:1,an:0,hr:null,hot:false,sw:null,d3k:'',down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
 const mbDiv=(id,h)=>{const e=document.createElement('div');e.id=id;if(h)e.innerHTML=h;return e},mbBox=(e,r)=>{st(e,'left',r[0]+'px');st(e,'top',r[1]+'px');st(e,'width',Math.max(0,r[2])+'px');st(e,'height',Math.max(0,r[3])+'px')};
 const mbCalm=matchMedia('(prefers-reduced-motion:reduce)');
 const mmE=document.createElement('section'),ovrE=mbDiv('ovr','<div id="nls"><div id="mc"></div><div id="ml"></div><slot name="nside"></slot></div><button id="nmo" type="button" data-a="nmore" aria-label="More"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>'),phS=mbDiv('phS'),scP=mbDiv('scP'),DOCK=['nmap','nside'].map(n=>{const e=document.createElement('div');e.slot=n;e.className='navdock';return e});
@@ -213,7 +213,7 @@ mmE.id='mm';mmE.innerHTML=`<div id="mtb"></div><header><b></b><span></span></hea
 Q('#mn').append(scP,mmE,ovrE);Q('#sc').insertAdjacentHTML('beforeend','<svg id="fgt" role="img" aria-label="Shields and hits"></svg>');
 const NAVM=document.querySelector('#page-nav .navmapp'),NAVL=document.querySelector('#page-nav .navside'),NAVG=NAVM&&NAVM.parentNode;
 /* the map is on screen: on its own page or in MAIN */
-window.K7MAP={on:()=>!!document.querySelector(MB.kind?'#page-ship.on':'#page-nav.on'),cls:(c,on)=>{for(const e of[document.getElementById('page-nav'),...DOCK])e.classList.toggle(c,!!on)},small:()=>!!MB.kind&&!mbBig(),docked:()=>MB.on,big:()=>mbBig(),
+window.K7MAP={on:()=>!!document.querySelector(MB.kind?'#page-ship.on':'#page-nav.on'),cls:(c,on)=>{for(const e of[document.getElementById('page-nav'),...DOCK])e.classList.toggle(c,!!on)},small:()=>!!MB.kind&&!mbBig(),/* a 3D map is the large picture */d3:()=>!!mb3D(),docked:()=>MB.on,big:()=>mbBig(),
  /* the size without a fight, a 3D map or COMBAT VIEW: what HOLD keeps. A phone's map is its first card */base:()=>phone||miniBase(MB.m),/* a map's key in a fight: you want the map */want:()=>{if(MB.on&&MB.fight0&&!mbBig())mbTap(true)},
  /* AUTO again: the size that fits where you are, at once */auto:()=>{const b=MB.m.big;MB.m=miniNew();MB.m.big=b;mbKeep();L4=VT=0;if(MB.on)mbStep(true)}};
 const mbBig=()=>MB.on&&MB.m.big;
@@ -274,8 +274,10 @@ function mbWhy(now){const a=MODEL.ann||{},lit=!foot&&!!MODEL.live&&a.hit==='maj'
  if(stayOver(HOLD.stay,OFF.o&&OFF.o.st,mbShard())){HOLD.stay=null;K7HOLD.save()}
  const y=mapYields({hold:HOLD.on,stay:HOLD.stay,hits,lock,warn:waOn(),down:S.life!=='ok',was:MB.m.danger});if(y.fight)MB.fight0=true;else if(!MB.m.danger&&!MB.m.calm)MB.fight0=false;return y.danger}
 const mbSize=(danger,force)=>{const now=performance.now(),b=miniStep(MB.m,{now,foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger,held:!force&&mbHeld(),hold:HOLD.on?phone||HOLD.big:null,down:S.life!=='ok',peek:!!S.br||!foot&&CV.on&&CV.manual});if(b&&!force)MB.sw={t:now,big:MB.m.big};return b};
+/* the small map shows what the large 3D map does, the lit key belongs to both. The ship is drawn in the same scene as that map, it can't stand beside it */
+function mb3Step(){const k=mb3D(),q=k&&k+S.sys;if(MB.d3k===q)return;MB.d3k=q;if(q){MAPF.manual=true;mapView=k==='sys'?S.sys:HERE.sys;mapMode=k==='surf'&&surfOK(mapView)?'surf':'sys';localAnchor=null}planShow();if(q)drawMap()}
 function mbStep(force){const danger=mbWhy(performance.now());{const o=Q('#cds');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const k=mbKind();if(k!==MB.kind){/* NAV was open while the game was closed: its map is in MAIN now, large */const nav=!!k&&k!=='card'&&!!document.querySelector('#page-nav.on');mbDock(k);MB.sig='';if(nav)go('ship');if(MB.on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay();if(nav)mbHand(true)}if(k==='card'){if(MODEL.live&&seat)mbSize(danger,force);RTC.toggle('mpf',MB.m.big);mbHead();return}if(!MB.on||!MODEL.live||!seat)return;
- if(mbSize(danger,force))mbGo();
+ if(mbSize(danger,force))mbGo();mb3Step();
  const sg=[Q('#mn').clientWidth,Q('#mn').clientHeight,LAYK,scP.offsetHeight,RTC.contains('cv'),RTC.contains('sqf'),foot,S.life,RT.querySelectorAll('#ovr>#sq>:is(button,.dn)').length,phS.offsetHeight].join();if(sg!==MB.sig&&!MB.fz){MB.sig=sg;if(mbMeasure())mbPlace();if(SC)SC.fit()}
  /* high over a planet: all of it, unless you chose */if(mapMode==='surf'&&!HOLD.on&&!MAPF.manual&&!S.foot&&!window.PLON){const w=wholeBody(SFV==='globe',(MODEL.flight||{}).alt);if(w!==(SFV==='globe')){SFV=w?'globe':'near';SFU=null;drawMap()}}
  RTC.toggle('flk',!!window.PLON&&document.querySelectorAll('#plK>*').length>3);{const e=Q('#nls'),more=mbBig()&&e.scrollHeight-e.clientHeight-e.scrollTop>6;if(MB.more!==more){MB.more=more;RTC.toggle('nmo',more)}}
