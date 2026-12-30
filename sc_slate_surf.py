@@ -229,6 +229,9 @@ function surfLoad(pn){if(!pn||SFM[pn]||SURF_MARKS.m[pn])return;SFM[pn]=1;fetch(a
 /* the latest death, for two hours: your gear lies there. It stands before everything else in the lists */
 const DIED_S=7200,diedNow=(L,now)=>(L||[]).find(q=>q.last&&now-q.t<DIED_S)||null;
 const spotName=q=>q.last?'Last Death':String(q.name||'').replace(/\s+(?=\w*\d)(?=\w*[A-Z])[A-Z0-9]{5,6}\b/,''),SPOT_D={d:'M5 11a7 7 0 0 1 14 0v4l-2 1v3H7v-3l-2-1z',s:'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',h:'M12 2l4 6v8l5 4v2h-6l-3-2-3 2H3v-2l5-4V8z'},SPOT_C={d:'#ff8a94',s:'#e6ebf0',h:'#e6ebf0'};
+/* where your route leads on this map: {n, v, km, b}, p the marker it is. null without one, or when it is on another body */
+function surfDest(d,pn,L,spots,B,u){if(!d||d.body!==pn)return null;if(!d.id){const p=L.find(q=>q.n===d.n&&q.k!=='sector');return p?{n:p.n,v:p.v,km:p.km,b:p.b,p}:null}
+ const q=(spots||[]).find(x=>x.id===d.id&&x.body===pn);if(!q)return null;const v=surfUnit(q.xyz);return Object.assign({n:spotName(q),id:q.id,v,p:null},surfTo(B,u,v))}
 /* the ones on a body around u, nearest first: {q, v, km, b} */
 function spotsOn(pn,u){const B=SURF_SUN[pn];return!B||!u?[]:(SPOTS.list||[]).filter(q=>q.body===pn).map(q=>{const v=surfUnit(q.xyz);return Object.assign({q,v},surfTo(B,u,v))}).sort((a,b)=>a.km-b.km)}
 var SFV='near',SFU=null,SFD=null,SFOFF=null,SFZ={near:1,globe:1},SFZR={near:[.25,25],globe:[1,8]};
@@ -283,15 +286,25 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
  if((mid||!near)&&sun&&sun.day){const[x,y]=rim(sun.az,R+8);o+=`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="4.5" fill="#ffd27a"/><circle r="7.5" fill="none" stroke="#ffd27a" stroke-dasharray="2 2.7" stroke-width="2"/></g>`}
  const mk=(Y?spotsOn(pn,u):(SPOTS.list||[]).filter(q=>q.body===pn).map(q=>{const v=surfUnit(q.xyz);return Object.assign({q,v},surfTo(B,u,v))})).filter(m=>(near?m.km<SFR:surfDot(m.v,u)>.06)&&inR(...at(m))).slice(0,12),mb=[];
  if(near)o+=mk.filter(m=>m.q.r).map(m=>{const[x,y]=at(m);return `<circle clip-path="url(#sfd)" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(m.q.r/SFR*R).toFixed(1)}" fill="none" stroke="${SPOT_C.d}" stroke-dasharray="5 5"/>`}).join('');
- const pm=new Map(vis.filter(p=>p.ok&&p.k!=='sector').map(p=>[p,surfMsn(pn,p.n)])),pj=surfJoin([...pm.keys()].filter(p=>!p.area||pm.get(p)).sort((a,b)=>!!pm.get(b)-!!pm.get(a)||a.i-b.i).map(p=>[p,...at(p),!!pm.get(p)]),near?9:7);
+ const rt=surfDest(window.K7ROUTE&&K7ROUTE.dest?K7ROUTE.dest():null,pn,L,SPOTS.list,B,u),rin=!!rt&&(near?rt.km<SFR:surfDot(rt.v,u)>.06)&&inR(...at(rt));
+ const pm=new Map(vis.filter(p=>p.ok&&p.k!=='sector').map(p=>[p,surfMsn(pn,p.n)])),pj=surfJoin([...pm.keys()].filter(p=>!(rin&&p===rt.p&&!pm.get(p))&&(!p.area||pm.get(p))).sort((a,b)=>!!pm.get(b)-!!pm.get(a)||a.i-b.i).map(p=>[p,...at(p),!!pm.get(p)]),near?9:7);
  const pl=pj.sort((a,b)=>!!pm.get(b[0])-!!pm.get(a[0])||a[0].km-b[0].km).map(([p,x,y,c])=>[p,x,y,pm.get(p),c]),bx=you?[[yx-26,yy-14,yx+26,yy+30]]:[],r0=near?5.5:3.6;
  mk.forEach(m=>{const[x,y]=at(m);if(mb.some(q=>Math.hypot(q[0]-x,q[1]-y)<14))return;mb.push([x,y,m]);bx.push([x-9,y-9,x+9,y+9])});
  pl.forEach(([,x,y])=>bx.push([x-6,y-6,x+6,y+6]));
+ /* the destination: amber as in the ship view, its name first. Out of the picture an arrow at the edge */
+ if(rt){const Yk=Y?surfTo(B,Y.u,rt.v).km:rt.km,k=Yk<10?Yk.toFixed(1):String(Math.round(Yk));let x,y,an,tx,ty;
+  if(rin){[x,y]=at(rt);const w=Math.max(rt.n.length*6.4,40)+4;an=x>cx?'start':'end';if(an==='start'?x+14+w>512:x-14-w<88)an=an==='start'?'end':'start';tx=x+(an==='start'?14:-14);ty=y+1;
+   if(you)o+=`<path class="rt" clip-path="url(#sfd)" d="M${yx.toFixed(1)} ${yy.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="6 5" fill="none"/>`;
+   o+=`<g class="rt" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9.5" fill="none" stroke="#ffb347" stroke-width="2.2"/>${pm.get(rt.p)||!rt.p?'':'<circle r="4" fill="#ffb347"/>'}</g>`}
+  else{const a=rt.b*SRAD,r=R-13;x=cx+Math.sin(a)*r;y=cy-Math.cos(a)*r;an=Math.sin(a)>.35?'end':Math.sin(a)<-.35?'start':'middle';tx=x+(an==='end'?-14:an==='start'?14:0);ty=y+(an==='middle'?(Math.cos(a)>0?22:-20):0);
+   o+=`<path class="rt" d="M0 -10L7.5 5L-7.5 5Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rt.b.toFixed(0)})" fill="#ffb347" stroke="#0b0d10" stroke-width="1.5"/>`}
+  const w=Math.max(rt.n.length*6.4,40)+4,x0=an==='start'?tx:an==='end'?tx-w:tx-w/2;bx.unshift([x-11,y-11,x+11,y+11],[x0,ty-10,x0+w,ty+14]);
+  o+=`<text class="rt" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11.5" font-weight="700" fill="#ffb347" text-anchor="${an}" paint-order="stroke" stroke="#0b0d10" stroke-width="3.5">${esc(rt.n)}<tspan x="${tx.toFixed(1)}" dy="11" font-size="10">${k} km</tspan></text>`}
  o+=pl.map(([p,x,y,m])=>m?numMark(+x.toFixed(1),+y.toFixed(1),m.n):`<path d="M${x.toFixed(1)} ${(y-r0).toFixed(1)}l${r0} ${r0}l${-r0} ${r0}l${-r0} ${-r0}Z" fill="${sfCol(p.k)}" fill-opacity=".25" stroke="${sfCol(p.k)}" stroke-width="1.4"><title>${esc(p.n)}</title></path>`).join('');
- pl.unshift(...mb.map(([x,y,m])=>[{n:spotName(m.q),km:m.km,q:m.q},x,y,null,0]));
+ pl.unshift(...mb.filter(q=>!(rin&&q[2].q.id===rt.id)).map(([x,y,m])=>[{n:spotName(m.q),km:m.km,q:m.q},x,y,null,0]));
  o+=mb.map(([x,y,m])=>m.q.k==='h'&&m.q.cls&&window.K7SHIP?`<g data-ship="1" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="18" fill="transparent"/>${K7SHIP.mark({head:m.q.head,size:28})}</g>`:`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9" fill="${SPOT_C[m.q.k]}" stroke="#0b0d10" stroke-width="2"/><g transform="translate(-6.6 -6.6) scale(.55)"><path d="${SPOT_D[m.q.k]}" fill="#0b0d10"/>${m.q.k==='d'?`<circle cx="9" cy="12" r="1.8" fill="${SPOT_C.d}"/><circle cx="15" cy="12" r="1.8" fill="${SPOT_C.d}"/>`:''}</g></g>`).join('');
  /* the squad, sc_slate_squad_nav.py */if(window.K7SQAIR)o+=K7SQAIR(pn,xyz=>{const v=surfUnit(xyz),q=Object.assign({v},surfTo(B,u,v)),p=at(q);return(near?q.km<SFR:surfDot(v,u)>.06)&&inR(...p)?p:null},you?[yx,yy]:null,bx,xyz=>{const q=surfTo(B,u,surfUnit(xyz)),a=q.b*SRAD;return[cx+Math.sin(a)*(R-20),cy-Math.cos(a)*(R-20),Y?surfTo(B,Y.u,surfUnit(xyz)).km:q.km]});
- o+=pl.map(([p,x,y,m,c])=>{const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
+ o+=pl.map(([p,x,y,m,c])=>{if(rin&&p===rt.p)return '';const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
   for(const[dx,dy,an] of [[10,3,'start'],[-10,3,'end'],[0,-10-(k?10:0),'middle'],[0,18,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-9,x0+w,y+dy+h-8];
    if(b[0]<82||b[2]>518||b[1]<22||b[3]>398||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);
    return `<text x="${(x+dx).toFixed(1)}" y="${(y+dy).toFixed(1)}" font-size="10.5" fill="${m?'#ffb347':'#d6eef4'}" text-anchor="${an}" paint-order="stroke" stroke="#0a1b23" stroke-width="3">${esc(p.n)}${c?`<tspan fill="#7aa3ae">${pl1}</tspan>`:''}${k?`<tspan x="${(x+dx).toFixed(1)}" dy="10" font-size="9" fill="#7aa3ae">${k}</tspan>`:''}</text>`}return ''}).join('');

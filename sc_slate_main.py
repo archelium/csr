@@ -356,7 +356,7 @@ let SPR=null;try{SPR=localStorage.getItem('k7.spotroute')}catch(e){}
 function spotRoute(){const r=SPOTS.route,k=r?r.rev:'';if(!SPOTS.list||k===SPR)return;const had=SPR;SPR=k;try{localStorage.setItem('k7.spotroute',k)}catch(e){}if(r){if(!had&&Math.abs(surfNow()-r.t)>3600)return;spotGo(r.id,1)}else if(had&&S.route&&S.route.id)S.route=null}
 const spotSend=b=>fetch(api('/api/telemetry/spots'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'}));
 /* for the maps on the page itself (sc_slate_ship.py): the way to one of your spots */
-window.K7ROUTE={id:()=>S.route&&S.route.id||S.goal||null,go:id=>{if(SPOTS.route)spotSend({do:'clear'});spotGo(id,1)},off:()=>routeOff()};
+window.K7ROUTE={dest:()=>S.route&&!S.route.ship&&PL.body?{n:S.route.n0,id:S.route.id||null,body:PL.body}:null,id:()=>S.route&&S.route.id||S.goal||null,go:id=>{if(SPOTS.route)spotSend({do:'clear'});spotGo(id,1)},off:()=>routeOff()};
 function routeOff(){S.route=null;S.goal=null;if(SPOTS.route)spotSend({do:'clear'})}
 /* on this body: the way to it. Elsewhere it becomes the route when you are there, the map shows where that is */
 function spotGo(id,quiet){const q=(SPOTS.list||[]).find(x=>x.id===id);if(!q)return;if(spotOf('@'+id)&&!S.nopos){setRoute('@'+id);return}S.route=null;S.goal=id;if(quiet)return;const n=q.body||q.name,r=ent(q.sys,n)||[spotName(q),'spot','',...q.xyz.map(v=>v/1e9)];browse('system');if(D3()){S.sys=q.sys;S.sel={n:r[0],t:r[1],r};S.sz=2.8;S.sc=SC.sysO(r)}}

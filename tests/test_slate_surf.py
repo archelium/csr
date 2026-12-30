@@ -288,6 +288,27 @@ class PageTests(unittest.TestCase):
         self.assertEqual(h.count("function surfOK("), 1)
         self.assertIn("surfBody(mapView)===localAnchor?'surf':'loc'", h)
 
+    def test_the_first_question_waits_for_the_whole_page(self):
+        """poll() needs the sounds and the ranks. They come after the block that starts it, a const can't be used before its line"""
+        h = sc_slate.slate_html()
+        self.assertRegex(h, r"layout\(\);render\(\);\s*(/\*[^*]*\*/\s*)?setTimeout\(\(\)=>\{poll\(\);fastOpen\(\)\},0\)")
+        self.assertEqual(len(re.findall(r"(?<![\w.])poll\(\)", h)), 2)       # its own line and this one
+        self.assertLess(h.index("async function poll("), h.index("const RKS="))
+
+
+@unittest.skipUnless(shutil.which("node"), "needs node")
+class DestinationTests(unittest.TestCase):
+    def test_where_the_route_leads(self):
+        src = sc_slate_surf.SURF_JS
+        fn = src[src.index("function surfDest("):src.index("/* the ones on a body around u")]
+        code = """const surfUnit=p=>{const l=Math.hypot(...p);return p.map(x=>x/l)},surfTo=(B,u,v)=>({km:B.r*Math.acos(u[0]*v[0]+u[1]*v[1]+u[2]*v[2]),b:90}),spotName=q=>q.last?'Last Death':q.name;
+          %s
+          const u=[1,0,0],B={r:1000},L=[{n:'Post',k:'security',v:[0,1,0],km:1570,b:90},{n:'Field',k:'sector',v:[0,1,0],km:1,b:0}],S=[{id:'a',body:'Nyx I',name:'Rock',xyz:[0,5,0]},{id:'b',body:'Nyx II',name:'X',xyz:[0,5,0]}],d=(n,id,body='Nyx I')=>{const r=surfDest({n,id,body},'Nyx I',L,S,B,u);return r&&[r.n,Math.round(r.km),!!r.p,r.id||null]};
+          process.stdout.write(JSON.stringify([d('Post'),d('Rock','a'),d('X','b'),d('Post',null,'Nyx II'),d('Gone'),d('Field'),surfDest(null,'Nyx I',L,S,B,u)]))""" % fn
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[-600:])
+        self.assertEqual(json.loads(r.stdout), [["Post", 1570, True, None], ["Rock", 1571, False, "a"], None, None, None, None, None])
+
 
 
 class MarkTests(unittest.TestCase):
