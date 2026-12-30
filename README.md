@@ -136,7 +136,7 @@ Nothing is downloaded or installed while Star Citizen runs. In *Program Files* W
 keeps sessions Star Citizen has since deleted from your log folder. If you want a
 belt-and-braces backup first, open CSR and use **Settings > Transfer > Download archive**.
 
-What happens on your first run of v2.0.0-beta.48, depending on where you're coming from:
+What happens on your first run of v2.0.0-beta.49, depending on where you're coming from:
 
 | Coming from | What to expect |
 |---|---|
