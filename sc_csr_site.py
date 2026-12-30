@@ -46,9 +46,9 @@ const siteAir=i=>[['Biome',PLC.m[i]?esc(PLC.e[PLC.m[i][0]]):''],['Temperature',w
 const siteHouses=d=>d.in.filter(b=>!b.name.startsWith('Freight Elevator'));
 const siteSpawn=d=>d.hostile?'Enemy Spawn':'Spawn';
 function siteDraw(){
-  if(section!=='places') return; siteLoad(); const i=SITE.i, d=SITE.d, p=plcP(i), sub=[pType(i)[0],d&&d.faction,(pBody(i)||['In Space'])[0],PLC.g[p[7]],pArea(i)].filter(Boolean).join(', ');
+  if(section!=='places') return; siteLoad(); const i=SITE.i, d=SITE.d, p=plcP(i), sub=[plType(i),d&&d.faction,(pBody(i)||['In Space'])[0],PLC.g[p[7]],pArea(i)].filter(Boolean).join(', ');
   if(PL.map){ PL.map.end(); PL.map=null; }
-  const head=`${pageHead({back:backLink(SECTIONS[SITE.from].title,'data-siteback'),h:esc(p[0]),small:esc(sub)})}`;
+  const head=`${pageHead({back:backLink(backName(SITE.from),'data-siteback'),h:esc(p[0]),small:esc(sub)})}`;
   if(!d){ $('#content').innerHTML=`<div class="s-page s-site">${head}<div class="s-empty" style="gap:1rem">${SITE.err?`${SITE.err}<button type="button" class="s-btn p" data-siteagain>Try Again</button>`:'Loading'}</div></div>`; return; }
   const n=a=>d[a].length, K=[[n('t'),'Defense Turrets'],[n('w'),'Watchtowers'],[n('l'),'Landing Pads'],[d.inn?(n('b')<2?0:n('b')):d.b.filter(b=>b[0]!=='Freight Elevator').length,d.inn?'Areas':'Buildings'],[d.inn?0:siteHouses(d).reduce((a,b)=>a+d.floors[b.t].length,0),'Floors'],[n('s'),d.hostile?'Enemy Spawns':'Spawns'],[n('k'),'Keycard Doors'],...(d.inn?[[d.in.reduce((a,b)=>a+d.floors[b.t].length,0),'Levels'],[n('e'),'Elevators']]:[])].filter(x=>x[0]);
   let keys=0; d.s.forEach(s=>{ keys+=s[4]; }); const Q=['Easy','Medium','Hard','Social'].filter(k=>d.q&&d.q[k]).map(k=>[k,d.q[k]]), tot=Q.map(([,w])=>Object.values(w).reduce((a,v)=>a+v,0)), span=L=>{ const a=Math.min(...L), b=Math.max(...L); return a===b?fmt(a):`${fmt(a)}\u2013${fmt(b)}`; };

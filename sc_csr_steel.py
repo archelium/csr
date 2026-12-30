@@ -386,6 +386,9 @@ document.addEventListener('keydown',e=>{ if(e.key!=='/'||e.ctrlKey||e.altKey||e.
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&e.target.matches('.s-find input')&&e.target.value){ e.preventDefault(); findClear(e.target); } });
 // the head of a page. back: the way back, always the small link above the title. h: the title, small: behind it, tabs: beside it. At the right st: how things are, find: the search, rt: what can be done, the main button last
 const backLink=(t,attr)=>`<a href="#" class="s-back" ${attr}>\u2039 ${t}</a>`;
+// a page by what is open on it: the ship, the item, the loadout. A way back names that, unless it is the name of the page it stands on (here). A ship is always named, "Ship" says nothing
+const pageName=(k,here)=>{ const n=k==='ship'?SHIP:k==='items'?IT.sel&&IT.d&&(IT.d.by[IT.sel]||{}).n:k==='blueprints'?BP.key!=null&&(bpRow(BP.key)||[])[1]:k==='loadouts'?LO.view==='one'&&LO.cur&&LO.cur.name:'', t=(SECTIONS[k]||{}).title||''; return n&&(n!==here||k==='ship')?n:t; };
+const backName=(k,here)=>esc(pageName(k,here));
 document.addEventListener('click',e=>{ if(e.target.closest('.s-back')) e.preventDefault(); });
 const pageHead=o=>`<div class="s-head ${o.cls||''}"><div class="s-hl">${o.back||(typeof fsBack==='function'?fsBack():'')}<div class="s-ht">${o.own||`<h1 class="s-cutoff">${o.h}${o.small?`<small>${o.small}</small>`:''}</h1>`}${o.tabs||''}</div></div><div class="rt">${o.st||''}${o.find||''}${o.rt||''}</div></div>`;
 const headBox=(t,rt)=>pageHead({h:t,rt});

@@ -205,7 +205,8 @@ const repForm=(f,btn)=>{ const e=repOf(f).entry; return `<form data-repform="${a
 document.addEventListener('submit',e=>{ const f=e.target.closest('[data-repform]'); if(!f) return; e.preventDefault();
   const k=f.dataset.repform, v=f.rep.value.trim(), had=repOf(k).entry, go=()=>repSave(k,v).then(err=>{ const n=$('#repErr'); if(err&&n){ n.textContent=err; n.className='s-err'; } });
   if(!v&&had) sureAsk({at:f.rep,t:'Remove Your Rep?',n:`${facName(k)}, ${fmt(had.rep)}`,lost:1,go:'Remove'},go,()=>{ f.rep.value=fmt(had.rep); }); else go(); });
-const openShip=n=>{ SHIP=n; gotoSec('ship'); };
+// from: the page a ship was opened from, from one ship to the next it stays
+const openShip=n=>{ if(section!=='ship') SHIP_FROM=section; SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
   if(v=at('track')){ bpToggle(v); if(!document.activeElement||document.activeElement===document.body){ const b=document.querySelector(`.s-tgl[data-track="${CSS.escape(v)}"],[data-track="${CSS.escape(v)}"]`); if(b) b.focus({preventScroll:true}); } }      // the page was drawn anew, the keyboard stays there
@@ -213,6 +214,7 @@ document.addEventListener('click',e=>{
   else if(v=at('bp')){ bpFrom(); Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
   else if(v=at('bpgrp')){ bpReset(); Object.assign(BP,{key:null,grp:v}); gotoSec('blueprints'); }
   else if(v=at('fac')){ REP.f=v; gotoSec('reputation'); }
+  else if(e.target.closest('[data-shipback]')) gotoSec(SECTIONS[SHIP_FROM]?SHIP_FROM:'ships');
   else if(v=at('ship')) openShip(v);
   else if(v=at('goto')){ e.preventDefault(); gotoSec(v); }
 });
@@ -474,7 +476,7 @@ function secReputation(){
 }
 
 // ==== ships ====
-let SHIP=null, SHIP_SORT='most', SHIP_Q='';
+let SHIP=null, SHIP_FROM='ships', SHIP_SORT='most', SHIP_Q='';
 function secShips(){
   const L=shipsOf().list.slice(), top=L.length?L[0].h:1, year=L.reduce((a,s)=>s.last>a?s.last:a,'').slice(0,4);
   if(SHIP_SORT==='last') L.sort((a,b)=>b.last.localeCompare(a.last)||b.h-a.h); if(SHIP_SORT==='name') L.sort((a,b)=>a.n.localeCompare(b.n));
@@ -495,7 +497,7 @@ function secShip(){
   const facts=[...(s.size?[['Length',s.size[0].toFixed(1)+' m'],['Width',s.size[1].toFixed(1)+' m'],['Height',s.size[2].toFixed(1)+' m']]:[]),['First Flown',s.p0?esc(pLabel(s.p0)):dayLong(s.first)],['Last Flown',dayLong(s.last)]];
   const fl=s.flights.map(([at,sec,a,b])=>{ const x=spot(a), y=spot(b); return `<div class="s-row s-fl"><span class="s-m">${dayShort(at)}</span>${x[1]}<span class="s-cutoff">${x[0]}</span><span class="s-m">\u2192</span>${y[1]}<span class="s-cutoff">${y[0]}</span><span>${sec==null?'':sec<60?'<1 min':fmt(Math.round(sec/60))+' min'}</span></div>`; }).join('');
   const ls=lost.map((x,i)=>`<div class="s-row s-ls">${red(i+1)}<span class="s-m">${dayLong(x[0])}</span><span class="${x[4]?'s-cutoff':'s-m'}">${x[4]?esc(x[4][0])+(x[4][1]&&x[4][1]!==x[4][0]?', '+esc(x[4][1]):''):'Unknown'}</span><span>${p2Cause(x[2])}</span></div>`).reverse().join('');
-  $('#content').innerHTML=`<div class="s-page">${pageHead({back:backLink('Your Ships','data-goto="ships"'),h:esc(s.n),small:esc(s.man),rt:SECTIONS.items&&s.c?`<button type="button" class="s-btn" data-item="${attrEsc(s.c)}">Specs</button>${SECTIONS.loadouts?`<button type="button" class="s-btn p" data-lonew="${attrEsc(s.c)}">Loadouts</button>`:''}`:''})}<div class="s-plate s-one"><div style="display:flex;flex-direction:column"><div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
+  $('#content').innerHTML=`<div class="s-page">${pageHead({back:backLink(backName(SECTIONS[SHIP_FROM]?SHIP_FROM:'ships',s.n),'data-shipback'),h:esc(s.n),small:esc(s.man),rt:SECTIONS.items&&s.c?`<button type="button" class="s-btn" data-item="${attrEsc(s.c)}">Specs</button>${SECTIONS.loadouts?`<button type="button" class="s-btn p" data-lonew="${attrEsc(s.c)}">Loadouts</button>`:''}`:''})}<div class="s-plate s-one"><div style="display:flex;flex-direction:column"><div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
     `<div class="s-k3">${kp.map(([v,t,k])=>`<div><b>${v}</b>${t}<i>${k}</i></div>`).join('')}</div></div><div class="pic">${picHtml('ship',s.c,{s:1600,now:1})}${s.size?`<div class="s-dim">${s.size[0].toFixed(1)} m</div>`:''}</div>`+
     `<div style="display:flex;flex-direction:column;gap:.8rem"><div class="s-facts">${facts.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`+
     (L.length>1?`<div style="margin-top:auto"><span class="s-m" style="font-size:.88rem">Other Ships</span><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.4rem">${L.filter(x=>x!==s).slice(0,2).map(x=>`<button type="button" class="s-tile" data-ship="${attrEsc(x.n)}" title="${attrEsc(x.n)}">${slotHtml('ship',x.c,{st:'height:4.4rem'})}<span style="text-align:left">${esc(x.n)} <span class="s-m">${hrs(x.h)} h</span></span></button>`).join('')}</div></div>`:'')+'</div></div>'+
