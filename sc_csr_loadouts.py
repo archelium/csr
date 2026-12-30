@@ -415,7 +415,7 @@ function hgPut(c){ const D=loD(), L=loKnown(LO.cur), h=hgHost(D,L); if(!h.s) ret
 
 // the same loadout on another edition of the ship. What doesn't fit there is said, Undo brings it back
 async function hgEdition(c){ const id=LO.cur.id, p=await loPaintOf(c); if(!LO.cur||LO.cur.id!==id||LO.view!=='one') return; const D=loD(), L=loKnown(LO.cur), N=loEdition(D,L,c,p.paints?p.paints.map(q=>q[0]):null), is=new Map(loSlots(D,N).flatMap(s=>s.ids.map(i=>[i,s.cur]))), n=Object.keys(L.items).filter(i=>is.get(i)!==L.items[i].c).length, go=()=>{ loStep(N,n?`${plural(n,'Part')} Not on This Edition`:'',c); const e=$('#hgEd'); if(e) e.focus({preventScroll:true}); };
-  if(n) sureAsk({t:'Change Edition?',n:LO.cur.name,b:`${plural(n,'Part')} not on this edition.`,go:'Change'},go,loDraw); else go(); }
+  if(n) sureAsk({at:$('#hgEd'),t:'Change Edition?',n:LO.cur.name,b:`${plural(n,'Part')} not on this edition.`,go:'Change'},go,loDraw); else go(); }
 // takes a part out, or puts the stock one back. id: a slot of the part's box, without one the picked part. The focus stays with the part
 function loOut(id,off){ const D=LO.cur.kind==='ship'?loD():IT.d, L=loKnown(LO.cur); let S, all, key=id;
   if(id==='paint'){ const look={...(L.look||{})}; delete look.paint; loStep({...LO.cur,look},'Factory Paint'); return; }
