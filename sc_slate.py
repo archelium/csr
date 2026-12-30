@@ -29,6 +29,7 @@ import sc_slate_pc
 import sc_slate_pips
 import sc_slate_paid
 import sc_slate_ranks
+import sc_slate_tabs
 import sc_slate_route
 import sc_slate_share
 import sc_slate_surf
@@ -463,8 +464,8 @@ main{overflow-x:hidden}
 .mbar{display:inline-block;height:5px;background:#0f2a33;position:relative;width:100%}.mbar i{position:absolute;inset:0 auto 0 0;background:#5bd1e6}.mdrop.done .mbar i{background:var(--g)}
 .mstat{display:flex;align-items:baseline;gap:8px;font-size:11px;color:var(--dim)}.mstat b{font-size:20px;color:var(--hi)}
 .mrow .mmet{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-size:11px;color:var(--hi);white-space:nowrap;min-width:70px}.mrow .mmet .mbar{width:70px}
-.mrow{grid-template-columns:auto minmax(0,1fr) auto auto auto!important}
-#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto auto!important}#app.phone .mrow .mwh{display:none}
+.mrow{grid-template-columns:auto minmax(0,1fr) auto auto!important}.mrow .mwl{font-style:normal}#app.phone .mrow .mwl{display:none}
+#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto auto!important}
 .mrow .mtx b svg.ic{width:12px;height:12px;vertical-align:-2px}
 /* feed per notification type */
 .ev{border-left:2px solid transparent;padding-left:6px}
@@ -554,9 +555,8 @@ main{overflow-x:hidden}
 .mrow.on{border-color:#c8913f;background:rgba(200,145,63,.08)}.mrow.on .mnum{background:#c8913f;color:#06121a}
 .mrow .mtx{display:flex;flex-direction:column;min-width:0}.mrow .mtx b{color:var(--hi);font-weight:600;font-size:13px}
 .mrow .mtx span{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mrow .mwh{font-size:11px;color:var(--dim);white-space:nowrap}
 .mrow .mpinb{font-size:9px;letter-spacing:.14em;padding:3px 8px;border:1px solid var(--line);color:var(--dim)}.mrow.on .mpinb{color:#ffcf8a;border-color:#c8913f}
-#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto}#app.phone .mrow .mwh{display:none}
+#app.phone .mrow{grid-template-columns:auto minmax(0,1fr) auto}
 /* you card + figure */
 .figtxt{font-size:10px;color:#ffd39a;line-height:1.35;max-width:90px}
 .rings.small .ring svg.g{width:46px;height:46px}
@@ -856,15 +856,16 @@ SLATE_BODY = r"""
 
  <nav class="bezel" id="bezel">
   <button class="osb cut on" data-p="ship"><svg class="ic"><use href="#t-ship"/></svg>MAIN</button>
-  <button class="osb cut" data-p="sys"><svg class="ic"><use href="#i-power"/></svg>SYS</button>
-  <button class="osb cut" data-p="msn"><svg class="ic"><use href="#t-msn"/></svg>MSN</button>
+  <button class="osb cut" data-p="msn"><svg class="ic"><use href="#t-msn"/></svg>JOBS</button>
   <button class="osb cut" data-p="feed"><svg class="ic"><use href="#t-feed"/></svg>FEED<span class="bdg" id="bdg"></span></button>
-  <button class="osb cut" data-p="nav"><svg class="ic"><use href="#t-nav"/></svg>NAV</button>
+  <button class="osb cut" data-p="nav"><svg class="ic"><use href="#t-nav"/></svg>MAP</button>
   <button class="osb cut" data-p="ppl"><svg class="ic"><use href="#t-ppl"/></svg>PPL</button>
+  <button class="osb cut" data-p="sys"><svg class="ic"><use href="#i-power"/></svg>SYS</button>
   <button class="osb cut" data-p="you"><svg class="ic"><use href="#t-you"/></svg>YOU</button>
  </nav>
 
  <main>
+  <div id="ovb"></div>
   <!-- SHIP -->
   <section class="page on" id="page-ship">
    <div id="m3"></div>
@@ -898,6 +899,7 @@ SLATE_BODY = r"""
 
   <section class="page" id="page-msn">
    <div class="panel cut" id="msnPinned"></div>
+   <div class="panel cut list" id="msnRoute" hidden></div>
    <div class="panel cut list" id="msnGather" hidden></div>
    <div class="panel cut list" id="msnList"></div>
    <div class="panel cut list" id="msnHist"></div>
@@ -1541,7 +1543,7 @@ function trimDist(){mapFit();document.querySelectorAll('.mapwrap .dist').forEach
 
 /* ---- pages ---- */
 $$('#bezel .osb').forEach(b=>b.onclick=()=>{
- $$('#bezel .osb').forEach(x=>x.classList.toggle('on',x===b));
+ const over=subPage(b.dataset.p);$$('#bezel .osb').forEach(x=>x.classList.toggle('on',x===b||over&&x.dataset.p==='ship'));
  $$('.page').forEach(p=>p.classList.toggle('on',p.id==='page-'+b.dataset.p));
  app.classList.toggle('feedpage',b.dataset.p==='feed');if(b.dataset.p==='feed'){unread=feedNew=0;feedBadge();threatBell()}closeBell();
  trimDist();fitThreat();placeTicker();if(b.dataset.p==='ship')mainView();
@@ -1970,7 +1972,7 @@ function msnRender(){gatherRender();
    <div class="mdet"><div>${m.obj.map(objHtml).join('')}</div>${progHtml(m)}</div>
    `;
  const ml=$('#msnList'); if(ml){ml.innerHTML=`<div class="ph">ACTIVE CONTRACTS · ${MISSIONS.length}</div>`+
-   MISSIONS.map(x=>{const mt=mMetric(x);return `<button class="mrow ${x.n===pinned?'on':''}" data-pin="${x.n}"><span class="mnum">${x.n}</span><span class="mtx"><b>${ic(MTYPE[x.type][1],'ic sm')} ${esc(x.title)}</b><span>${esc(curObj(x)[0])}</span></span><span class="mmet">${mt[1]!=null?`<span class="mbar"><i style="width:${Math.round(100*mt[1])}%"></i></span>`:''}${mt[0]}</span><span class="mwh">${esc(mWhere(x))}</span><span class="mpinb">${x.n===pinned?'PINNED':'PIN'}</span></button>`}).join('');}
+   MISSIONS.map(x=>{const mt=mMetric(x);return `<button class="mrow ${x.n===pinned?'on':''}" data-pin="${x.n}"><span class="mnum">${x.n}</span><span class="mtx"><b>${ic(MTYPE[x.type][1],'ic sm')} ${esc(x.title)}</b><span>${esc(curObj(x)[0])}<i class="mwl"> · ${esc(mWhere(x))}</i></span></span><span class="mmet">${mt[1]!=null?`<span class="mbar"><i style="width:${Math.round(100*mt[1])}%"></i></span>`:''}${mt[0]}</span><span class="mpinb">${x.n===pinned?'PINNED':'PIN'}</span></button>`}).join('');}
  }
  const mh=$('#msnHist'); if(mh)mh.innerHTML=`<div class="ph">THIS SESSION</div>`+
    MHIST.map(([t,ty,res,pay,rep])=>`<div class="row"><span class="dot ${res==='Complete'?'':res==='Failed'?'r':'m'}"></span>${ic(MTYPE[ty][1],'ic sm')} ${esc(t)}<span class="r">${res==='Complete'?(pay?'+'+pay.toLocaleString()+' aUEC':'complete'):res.toLowerCase()}${rep?` · ${rep>0?'+':''}${rep} rep`:''}</span></div>`).join('')+(MHIST.length?'':'<div class="row unit">NO CONTRACTS FINISHED</div>');
@@ -2624,12 +2626,12 @@ def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
     css = sc_slate_pc.readable(sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS + sc_slate_hold.HOLD_CSS) + steel.STEEL_CSS + sc_slate_ranks.RANKS_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS + sc_slate_pc.PC_CSS))
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS + sc_slate_hold.HOLD_CSS) + steel.STEEL_CSS + sc_slate_ranks.RANKS_CSS + sc_slate_tabs.TABS_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS + sc_slate_pc.PC_CSS))
     model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + sc_slate_pc.PC_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
-             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_hold.HOLD_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + sc_slate_ranks.RANKS_MODEL_JS + SLATE_MAP_MODEL_JS)
+             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_hold.HOLD_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + sc_slate_ranks.RANKS_MODEL_JS + sc_slate_tabs.TABS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + sc_slate_hold.HOLD_FIRST_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
             + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
-            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_ship.SHIP_JS + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS + sc_slate_hold.HOLD_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS + sc_slate_ranks.RANKS_JS)
+            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_ship.SHIP_JS + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS + sc_slate_hold.HOLD_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS + sc_slate_ranks.RANKS_JS + sc_slate_tabs.TABS_JS)
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'

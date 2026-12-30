@@ -113,7 +113,7 @@ const fsStart=()=>['page next','page blueprints','page items','plans','tablet'].
 // ---- opening a thing
 function fsBp(key,way){ bpFrom(); Object.assign(BP,{key,way:way==null?null:way,had:null,tab:way==null?'':'list'}); gotoSec('blueprints'); if(way!=null){ const b=$('.s-ctr.s-sel'); if(b) b.scrollIntoView({block:'nearest'}); } }
 function fsContract(e){ const R=e.rows, acc=((MISN&&MISN.acc)||[]).find(([r,t])=>r!=null?R.includes(r):t===e.n); if(acc&&SECTIONS.plan){ planFor(acc[0]!=null?acc[0]:R[0]); return; }
-  const L=bpAll().filter(r=>bpIds(r).some(i=>R.includes(i))), r=L.find(r=>!bpHas(r))||L[0]; if(r) fsBp(r[0],bpIds(r).find(i=>R.includes(i))); else{ if(planOf().rep[e.f_]) REP.f=e.f_; gotoSec('reputation'); } }
+  const L=bpAll().filter(r=>bpIds(r).some(i=>R.includes(i))), r=L.find(r=>!bpHas(r))||L[0]; if(r) fsBp(r[0],bpIds(r).find(i=>R.includes(i))); else{ if(planOf().rep[e.f_]) REP.f=repWay(R[0],e.f_); gotoSec('reputation'); } }
 function fsPage(id){ const [w,k]=id.split(' ');
   if(w==='page'){ if(k==='items') IT.sel=null; if(k==='blueprints'){ BP.key=null; BP.from=''; } if(k==='places'){ SITE.i=null; PL.back=''; } if(k==='loadouts') Object.assign(LO,{view:'',cmp:null}); if(k==='mine') MW.from=null; if(k==='plan') PLV.look=null; gotoSec(k); }
   else if(w==='plans') plcLoad(()=>{ plFrom(); SITE.i=null; Object.assign(PL,{mine:false,q:'',sys:null,body:null,sv:null,pl:1,by:'type'}); PL.grp.clear(); PL.at=null; if(PL.i==null||!hasPlan(PL.i)) PL.i=placesBest(hasPlan); gotoSec('places'); });

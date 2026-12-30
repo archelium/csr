@@ -89,7 +89,7 @@ class Ship(unittest.TestCase):
 @unittest.skipUnless(L.NODE, "needs node")
 class Page(unittest.TestCase):
     """The panel, on the page's own functions."""
-    HEAD = f"""globalThis.CSS={{escape:s=>s}}; WG.d={{loot:[],gives:{{}},items:{{}}}}; WG.p=Promise.resolve(WG.d); WG.loot=new Set(); RN.known=rnKnown(IT.d,{json.dumps(W)},{json.dumps(PRINTS)}); RN.of=WG.d; section='loadouts';
+    HEAD = f"""globalThis.CSS={{escape:s=>s}}; globalThis.bpStatus=b=>bpHas(b)?['s-ok','Unlocked']:['s-c','Contract Available']; WG.d={{loot:[],gives:{{}},items:{{}}}}; WG.p=Promise.resolve(WG.d); WG.loot=new Set(); RN.known=rnKnown(IT.d,{json.dumps(W)},{json.dumps(PRINTS)}); RN.of=WG.d; section='loadouts';
       const low=()=>El('#hgLow').innerHTML, open=async(kind,of)=>{{ LO.list=[]; loUse({{id:'abcdef01',name:'Mine',kind,of:of||'',items:{{}}}}); LO.view='one'; if(of) HG.paints[of]={{look:'Default',paints:[['Default','Default'],['Red','Red Livery'],['Blue','Blue Livery']],pics:[]}}; await rnOpen(); }}; """
 
     def test_a_ship(self):

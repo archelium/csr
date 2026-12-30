@@ -22,7 +22,7 @@ TOUR_JS = r"""
 const FIRST_RUN=null/*__TOUR__*/;
 const TOUR=[
   ['next','What\u2019s Next','The blueprints you track, and the missions that bring you closer to them.',['[data-sec=next]']],
-  ['blueprints','Blueprints','Every blueprint, what it needs and which mission gives it. Track one to see it in What\u2019s Next.',['[data-sec=blueprints]']],
+  ['blueprints','Blueprints','Unlocked ones you can craft. Contract Available means you can earn it now.',['[data-sec=blueprints]']],
   ['plan','Mission Plan','Your accepted missions in the best order, with stops and cargo. The route can be shown on Kestrel.',['[data-sec=plan]']],
   ['loadouts','Loadouts','Put components and guns on a ship and compare the stats. Share a loadout by code.',['[data-sec=loadouts]']],
   ['overview','Record','What you have done so far is in Career. Crashes and your PC are in Game and PC.',['[data-fold=career]','#nav-career','[data-fold=pc]','#nav-pc']],
