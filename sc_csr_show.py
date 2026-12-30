@@ -16,6 +16,8 @@ SHOW_CSS = r"""
 .sh-ld{position:absolute;left:50%;bottom:3.2rem;transform:translateX(-50%);z-index:5;box-sizing:border-box;width:min(23rem,86%);padding:.55rem .85rem .65rem;background:color-mix(in srgb,var(--card) 93%,transparent);border-radius:2px;box-shadow:inset 0 0 0 1px var(--l1),0 .5rem 1.6rem rgba(0,0,0,.35);animation:shld .15s .15s both}.sh-ld>div{display:flex;justify-content:space-between;align-items:center;gap:1rem;font-size:.92rem}.sh-ld span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sh-ld b{font-weight:var(--w-text);font-variant-numeric:tabular-nums}.sh-ld small{display:block;color:var(--lb)}
 .sh-ld i{display:block;height:3px;margin-top:.5rem;background:var(--l2);overflow:hidden}.sh-ld i::after{content:"";display:block;height:100%;width:var(--p,30%);background:var(--accent-hi);transition:width .2s}.sh-ld i.go::after{animation:shgo 1.3s ease-in-out infinite}.sh-ld.bad{animation:none;box-shadow:inset 0 0 0 1px var(--bad),0 .5rem 1.6rem rgba(0,0,0,.35)}.sh-ld.bad span{white-space:normal}.sh-ld .s-btn{flex:none}
 .sh-wt .s-pic{opacity:.25;transition:opacity .15s .15s}@keyframes shld{from{opacity:0}}@keyframes shgo{from{transform:translateX(-100%)}to{transform:translateX(334%)}}@media(prefers-reduced-motion:reduce){.sh-ld i.go::after{animation:none;width:100%;opacity:.5}}
+/* a phone: two rows over the picture, and a taller box so that the choices under the model don't lie on it */
+@media(max-width:700px){.it-one .it-pic{flex:none;height:30rem}.it-one .sh-t{flex-wrap:wrap;row-gap:.35rem}.it-one .sh-t .s-seg{order:-1;margin-left:auto}.it-one .sh-c{flex:1 0 100%;margin:0;justify-content:space-between}.it-one .sh-c select{width:7rem}.it-one .sh-l{top:4.9rem}}
 """
 
 SHOW_MODEL_JS = r"""
