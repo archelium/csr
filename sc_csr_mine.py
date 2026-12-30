@@ -75,7 +75,7 @@ function minePics(){
 const MINE_ROW={nyx_glaciemring:'Transit Point Glaciem Alpha'}, mineRow=c=>{ const n=MINE_ROW[c]||(/_l\d$/.test(c)?minePl(c)[1].replace('-L',' L'):null); return n&&PLC?PLC.p.findIndex(p=>p[0]===n&&p[1]<0):-1; };
 function mineGo(c,btn){
   const err=t=>{ const e=$('#mineErr'); if(e) e.textContent=t||''; }; plcLoad(()=>{ const i=mineRow(c); if(i>=0){ plnDo({do:'add',i}).then(t=>{ err(t); if(!t){ btn.textContent='In the Plan'; btn.disabled=true; } }); return; }
-    const b=PLC.b.findIndex(q=>q[0]===minePl(c)[1]), j=PLC.p.findIndex(p=>p[1]===b); if(b>=0&&j>=0) openPlace(j); });
+    const b=PLC.b.findIndex(q=>q[0]===minePl(c)[1]), j=b>=0?placesBest(i=>plcP(i)[1]===b):-1; if(j>=0) openPlace(j); });
 }
 const mineCan=c=>location.protocol==='file:'?'':/_l\d$/.test(c)||MINE_ROW[c]?'Add to Plan':/^(Planet|Moon)/.test(mineKind(ORES,c))?'Show on Map':'';
 function secMine(){

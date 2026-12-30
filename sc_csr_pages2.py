@@ -111,7 +111,7 @@ PAGES2_CSS = r"""
 .p2-bars.p{grid-template-columns:3.9rem fit-content(var(--w,12rem)) minmax(2rem,1fr) auto;max-height:calc(var(--rows)*3.4rem + 1.1rem)}
 .p2-bars>*{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2);min-height:0;color:inherit}.p2-bars>*:first-child{border-top:0;box-shadow:none}
 .p2-bars .s-slot{width:3.9rem;height:calc(100% - .3rem)}.p2-bars .s-coin{width:auto;height:calc(100% - .2rem);max-height:2.5rem;margin:auto}.p2-bars a:hover,.p2-bars button:hover{background:var(--hover-tint)}
-.p2-bars button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2)}.p2-bars button:first-child{border:0;box-shadow:none}.p2-bars button:focus-visible,.p2-bars a:focus-visible{outline:2px solid var(--tx);outline-offset:-2px}
+.p2-out{color:var(--dm);font-size:.8em}.p2-bars button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2)}.p2-bars button:first-child{border:0;box-shadow:none}.p2-bars button:focus-visible,.p2-bars a:focus-visible{outline:2px solid var(--tx);outline-offset:-2px}
 .p2-bars u{height:.68rem;border-radius:2px;text-decoration:none;display:block;position:relative;background:var(--wellbg);box-shadow:var(--well);overflow:hidden}.p2-bars u i{display:block;height:100%;background:var(--fill)}
 .p2-bars u::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(100%/var(--n) - 1px),var(--ln) calc(100%/var(--n) - 1px) calc(100%/var(--n)))}
 .p2-bars .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.p2-bars .v small{color:var(--lb);font-size:.84rem}
@@ -186,14 +186,19 @@ function p2Split(a){
   return `<div class="p2-split" role="img" aria-label="${attrEsc(a.map(x=>x[0]+' '+pc(x[1])+' %').join(', '))}">${a.map((x,i)=>`<i class="${col[i]}" style="flex:${x[1]} 1 0" title="${attrEsc(x[0])}"></i>`).join('')}</div><div class="p2-pct"><span>0</span><span>50</span><span>100 %</span></div><div class="p2-leg">${a.map((x,i)=>`<div><i class="${col[i]}"></i>${x[0]}<b>${x[2]??fmt(x[1])} <small>${pc(x[1])} %</small></b></div>`).join('')}</div>`;
 }
 const p2Short=v=>v>=1e9?+(v/1e9).toFixed(1)+'B':v>=1e6?+(v/1e6).toFixed(1)+'M':v>=1e4?+(v/1e3).toFixed(1)+'k':fmt(v);
-// rows: {n name, v value, d text, p picture, t tooltip, ship: opens its page, item: class of a page in the Catalog, href}
+// rows: {n name, v value, d text, p picture, t tooltip, ship: opens its page, item: class of a page in the Catalog, place: a name for Places, href}
 function p2Bars(rows,o={}){
   if(!rows.length) return p2Empty(o.none||'Nothing Here in This Period');
   const q=niceScale(o.max||Math.max(...rows.map(r=>r.v))||1,o.k||4), pic=rows.some(r=>r.p);
   const row=r=>{ const t=r.t?`title="${attrEsc(r.t)}"`:'', in_=`${pic?r.p||'<span></span>':''}<span class="s-cutoff">${esc(r.n)}</span><u><i style="width:${Math.min(100,r.v/q.max*100).toFixed(1)}%"></i></u><span class="v">${r.d??fmt(r.v)}</span>`;
-    return r.ship?`<button type="button" data-ship="${attrEsc(r.ship)}" ${t}>${in_}</button>`:r.item?`<button type="button" data-item="${attrEsc(r.item)}" ${t}>${in_}</button>`:r.href?`<a href="${r.href}" target="_blank" rel="noopener" ${t}>${in_}</a>`:`<div ${t}>${in_}</div>`; };
+    return r.ship?`<button type="button" data-ship="${attrEsc(r.ship)}" ${t}>${in_}</button>`:r.item?`<button type="button" data-item="${attrEsc(r.item)}" ${t}>${in_}</button>`:r.place&&SECTIONS.places?`<button type="button" data-place="${attrEsc(r.place)}" ${t}>${in_}</button>`:r.href?`<a href="${r.href}" target="_blank" rel="noopener" ${t}>${in_.replace('</span>','<small class="p2-out" aria-label="Opens a Website"> \u2197</small></span>')}</a>`:`<div ${t}>${in_}</div>`; };
   return `<div class="p2-bars ${pic?'p':''}" style="--w:${o.w||'12rem'};--n:${q.n};--rows:${rows.length}">${rows.map(row).join('')}<div class="ax"><div class="p2-ax">${[...Array(q.n+1)].map((_,i)=>`<s class="${i&&i<q.n?'mid':''}" style="left:${i/q.n*100}%">${i===0||i===q.n||i*2===q.n?p2Short(+(i*q.s).toFixed(4)):''}</s>`).join('')}</div></div></div>`;
 }
+// a place out of a list: its card in Places, a planet or moon at its best known place, a name many places have as a search. The wiki for one
+// CSR has no position of. "Stanton Gateway (Nyx)" is the one in Nyx
+function p2PlaceAt(n){ const w=(p2PlaceKey(n)||n).toLowerCase(), sys=(/\((\w+)\)$/.exec(n)||[])[1], b=PLC.b.findIndex(q=>q[0].toLowerCase()===w); if(b>=0) return [placesBest(i=>plcP(i)[1]===b)].filter(i=>i>=0);
+  const L=PLC.p.map((p,i)=>i).filter(i=>plcP(i)[0].toLowerCase()===w||(PLC.f[i]||'').toLowerCase()===w), S=sys?L.filter(i=>PLC.s[pSys(i)][1]===sys):L; return S.length?S:L; }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-place]'); if(!b) return; const n=b.dataset.place; plcLoad(()=>{ const L=p2PlaceAt(n); if(!L.length){ open(wikiURL(n),'_blank','noopener'); return; } if(L.length===1){ openPlace(L[0]); return; } SITE.i=null; Object.assign(PL,{mine:false,i:L[0],q:p2PlaceKey(n)||n,sys:null,body:null,grp:new Set(),err:''}); PL.at=null; gotoSec('places'); }); });
 // table: heads [text, width, right?], rows of cells
 const p2Table=(h,rows,st)=>`<table class="s-tb p2-tb" style="${st||''}"><colgroup>${h.map(x=>`<col ${x[1]?`style="width:${x[1]}"`:''}>`).join('')}</colgroup><tr>${h.map(x=>`<th class="${x[2]?'s-r':''}">${x[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][2]?'s-r s-n':''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
 
@@ -238,7 +243,7 @@ function secMissions(v){
   const best=(h.dest||[]).find(x=>!/\bSystem$/.test(x[0]))||(h.dest||[])[0];
   const cargo=h.scu?secBox('Cargo Hauling',plural(h.sessions,'Session'),(best?`<div class="p2-photo" style="height:5.4rem;margin-bottom:.7rem;flex:none">${picHtml('place',p2PlaceKey(best[0]),{sil:'place'})}<p><span>Top Destination<br><b>${esc(best[0])}</b></span><b style="font-size:1.1rem">${fmt(best[1])} SCU</b></p></div>`:'')+
       p2Kp([[h.scu,'SCU Delivered'],[h.runs,'Contracts'],[h.runs?Math.round(h.scu/h.runs):0,'SCU per Contract'],[h.max,'Biggest, SCU'],[h.lost,'Not Delivered, SCU']],'sm g'),'flex:none')+
-      secBox('By Commodity','SCU',p2Bars((h.com||[]).map(([n,x])=>p2ItemRow(n,x,null,{href:null})),{w:'11rem'}),'flex:1')+secBox('By Destination','SCU',p2Bars((h.dest||[]).map(([n,x])=>({n,v:x,p:p2Place(n),href:/\bSystem$/.test(n)?null:wikiURL(n)})),{w:'11rem'}),'flex:1')
+      secBox('By Commodity','SCU',p2Bars((h.com||[]).map(([n,x])=>p2ItemRow(n,x,null,{href:null})),{w:'11rem'}),'flex:1')+secBox('By Destination','SCU',p2Bars((h.dest||[]).map(([n,x])=>({n,v:x,p:p2Place(n),...(/\bSystem$/.test(n)?{}:{place:n,href:wikiURL(n)})})),{w:'11rem'}),'flex:1')
     :secBox('Cargo Hauling','',p2Empty('Cargo Shows After the First Hauling Contract'),'flex:1');
   p2Page('missions','Missions',[['all','Accepted',()=>`${lead}<div class="s-grid s-fill s-dn" style="grid-template-columns:minmax(0,1.68fr) minmax(0,1fr)"><div class="s-col">${contracts}${types}</div><div class="s-col">${cargo}</div></div>`],['paid','Paid',()=>payPage(v)]]);
 }
@@ -316,7 +321,7 @@ const p2Span=(a,b)=>{ const y=s=>s.slice(0,4), now=(A().career.last||'').slice(0
 function secFlight(v){ p2Page('flight','Flight &amp; Travel',[['ships','Ships',()=>p2FlightShips(v)],['travel','Travel',()=>p2FlightTravel(v)],['records','Records',()=>p2FlightRec(v)]]); }
 function p2FlightShips(v){
   const L=v.ships_top||[], time=v.ships_rank==='time', s=L[0], S=shipsOf(), to=S.since?Object.entries(S.takeoffs||{}).reduce((a,[p,k])=>a+(inScope(p)?k:0),0):(tlmStats(v).takeoffs||{}).v??null, fleet=v.fleet_max||A().career.fleet_max, n=S.list.length;
-  if(!s) return p2Empty('Ships Show After the First Flight');
+  if(!s) return S.list.length?p2Empty('No Flight in This Period','flex-direction:column;gap:1.1rem').replace('</div>','<button type="button" class="s-btn" data-scope="all">All Time</button></div>'):p2Empty('Ships Show After the First Flight');
   const lead=`<div class="s-plate p2-ship"><div style="min-width:0"><span class="s-m">${time?'Most Time Aboard':'Most Flown'}</span><div class="nm s-cutoff">${esc(s[0])}</div><span class="s-m">${[time&&s[5]?p2Hours(s[5]):'',p2Sess(s[1])].filter(Boolean).join(', ')}</span>`+
     p2Kp([[v.aboard_hours?p2Hours(v.aboard_hours):null,'Aboard Ships',v.aboard_hours?(v.crew_hours?`${p2Hours(v.crew_hours)} in Other Players\u2019 Ships`:'Since Dec 2025'):'Logged From Dec 2025'],[v.ships_unique,'Different Ships'],[v.ships_flown_total,'Ship Boardings','Sessions x Ship'],[to,'Take-offs',p2Tlm],[fleet||null,'Fleet Size',fleet?'Ships at ASOP, All Time':'Logged From 4.8']],'','margin-top:1.5rem')+
     `</div><button type="button" class="im" ${p2Flown(s[0])?`data-ship="${attrEsc(s[0])}"`:''} aria-label="${attrEsc(s[0])}">${picHtml('ship',p2Pics().ship[s[0]]||'',{s:1600,now:1})}</button></div>`;
@@ -332,7 +337,7 @@ function p2FlightTravel(v){
   const jur=(v.juris||[]).map(([n,s,e])=>({n,v:s,d:`${fmt(s)} <small>${fmt(e)}</small>`,p:coinHtml(/^Klescher/.test(n)?'Klescher Rehabilitation Facilities':n)}));
   return (R.length?`<div class="s-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">${R.slice(0,3).map(photo).join('')}</div>`:'')+kp+`<div class="s-grid s-fill s-dn" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="s-col">`+
     secBox('Systems','Sessions',p2Bars((v.systems||[]).map(([n,s])=>({n,v:s,href:wikiURL(n+' System')})),{w:'6rem'}),'flex:none')+secBox('Pilots You Flew With','Sessions, Jumps',p2Bars((v.crew_pilots||[]).map(([n,s,j])=>({n,v:s,d:`${fmt(s)} <small>${plural(j,'Jump')}</small>`,href:citizenURL(n)})),{w:'10rem',none:hud?'Every Jump Was Your Own':na}),'flex:1')+'</div>'+
-    secBox('Most Seen Places','Sessions',p2Bars(R.slice(0,12).map(([n,sy,k,s,f])=>({n,v:s,p:p2Place(n),t:[sy,capWords(k),f?'First Seen '+dayLong(f):''].filter(Boolean).join(', '),href:wikiURL(n)})),{w:'11rem',none:'Places Show After the First Landing'}))+
+    secBox('Most Seen Places','Sessions',p2Bars(R.slice(0,12).map(([n,sy,k,s,f])=>({n,v:s,p:p2Place(n),t:[sy,capWords(k),f?'First Seen '+dayLong(f):''].filter(Boolean).join(', '),place:n,href:wikiURL(n)})),{w:'11rem',none:'Places Show After the First Landing'}))+
     secBox('Whose Space','Sessions, Entries',p2Bars(jur,{w:'9.5rem',none:hud?'Nothing Here in This Period':na}))+'</div>';
 }
 function p2FlightRec(v){
@@ -465,7 +470,7 @@ function p2Inv(v){
 const p2Cpu=s=>(s||'').replace(/\((R|TM)\)/g,'').replace(/^(AMD|Intel)\s+/,'').replace(/\s+(\d+-Core )?Processor$/,'').replace(/\s+w\/.*$/,''), p2Gpu=s=>(s||'').replace(/^(NVIDIA|AMD)\s+/,'').replace(/\((R|TM)\)/g,'');
 // Windows writes NVIDIA's 621.47 as 32.00.16.2147
 function p2Drv(d,gpu){ const m=/^\d\d\.\d+\.\d+\.\d+$/.test(d||'')&&/NVIDIA|GeForce/i.test(gpu||'')?d.split('.').slice(2).join('').slice(-5):null; return m?`${+m.slice(0,3)}.${m.slice(3)}`:(d||'').replace(/(\.0)+$/,''); }
-function secSystem(v){ p2Page('system','Your Machine',[['machine','Machine',()=>p2Machine(v)],['speed','Performance',()=>p2Speed(v)],['settings','Settings',()=>p2Settings(v)]],{done(k){ if(k==='settings') p2SetWire(); const b=$('#shareCopy'); if(b) b.onclick=()=>copyText($('#shareTxt').value,ok=>{ b.textContent=ok?'Copied':'Not Copied'; setTimeout(()=>{ b.textContent='Copy'; },2000); }); }}); }
+function secSystem(v){ p2Page('system','Your Machine',[['machine','Machine',()=>p2Machine(v)],['speed','Performance',()=>p2Speed(v)],['settings','Game Settings',()=>p2Settings(v)]],{done(k){ if(k==='settings') p2SetWire(); const b=$('#shareCopy'); if(b) b.onclick=()=>copyText($('#shareTxt').value,ok=>{ b.textContent=ok?'Copied':'Not Copied'; setTimeout(()=>{ b.textContent='Copy'; },2000); }); }}); }
 function p2Machine(v){
   const r=v.rig||{}, R=Object.entries(v.renderer||{}).sort((a,b)=>b[1]-a[1]), rt=R.reduce((a,x)=>a+x[1],0), none='<span class="s-m">Not Recorded</span>', pi=v.perf_index;
   const big=(t,n,s)=>`<div style="min-width:0"><span class="s-m">${t}</span><div class="s-cutoff" style="font-size:1.6rem;line-height:1.3;font-weight:var(--w-strong)" title="${attrEsc(n||'')}">${n?esc(n):none}</div><span class="s-m">${s||'&nbsp;'}</span></div>`;

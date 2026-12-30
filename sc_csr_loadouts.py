@@ -227,6 +227,8 @@ const LO={list:null,worn:{},at:0,cur:null,view:'',slot:null,all:false,q:'',cmp:n
 const loGet=()=>{ LO.at=Date.now(); return fetch('/api/loadouts').then(r=>r.json()).then(d=>{ LO.list=d.loadouts||[]; LO.worn=d.worn||{}; LO.ships=d.ships||[]; LO.known=d.known||{}; }).catch(()=>{ LO.err='Loadouts could not be loaded.'; LO.list=LO.list||[]; }); };
 const loPost=b=>fetch('/api/loadouts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,error:'Not saved. CSR does not answer.'}));
 const loName=n=>{ const T=new Set((LO.list||[]).map(x=>x.name)); let i=2, m=n; while(T.has(m)) m=`${n} ${i++}`; return m; };
+// a ship from another page: a new loadout, with loadouts of it the start page and their popup. One without slots shows its specs
+const loShip=c=>Promise.all([LO.list?0:loGet(),itLoad()]).then(()=>{ const k=IT.d&&itCls(c); if(!k||!IT.d.ships[k]||!IT.d.by[k]||!IT.d.by[k].x.load.length){ itOpen(c); return; } if(!loHave(k).length){ loNew('ship',k); return; } Object.assign(LO,{view:'',cmp:null,find:'',every:false}); gotoSec('loadouts'); loPop(loFamily(k)); });
 // a new one starts as it is, that is no change. dirty: it brings something with it that isn't saved anywhere
 const loNew=(kind,of,items,dirty)=>{ const L={id:hgId(),name:loName(kind==='ship'?IT.d.by[of].n:'Gear'),kind,of:of||'',items:items||{}}; loUse(L,dirty?'':loKey(L)); LO.auto=L.name; LO.pure=L; loShow(); };
 const loShow=()=>{ Object.assign(HG,{open:'',pick:'',who:'',was:null,sort:0,up:null}); if(LO.cur&&LO.cur.kind==='ship'){ const p=/PTU|EPTU/i.test(LO.cur.game||'')&&IT.d&&IT.d.other; if(!p) HG.v=''; else if(!HG.v) setTimeout(()=>hgVersion('ptu')); } Object.assign(LO,{view:'one',slot:null,all:false,q:'',hist:[],say:null,cmp:null,pop:'',popm:''}); GSV.at=''; gotoSec('loadouts'); };
@@ -457,7 +459,7 @@ document.addEventListener('keydown',e=>{ if(section!=='loadouts'||HG.box) return
   if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('tr[data-hgc]')){ e.preventDefault(); hgPut(e.target.dataset.hgc); } else if(e.key==='ArrowDown'||e.key==='ArrowUp'){ const r=e.target.closest&&e.target.closest('tr[data-hgc]'), n=r&&(e.key==='ArrowDown'?r.nextElementSibling:r.previousElementSibling); if(n){ e.preventDefault(); n.focus(); } } else if(e.key==='Escape'&&HG.pick&&!e.defaultPrevented&&LO.view==='one'){ HG.pick=''; loDraw(); } });
 addEventListener('resize',()=>{ if($('.hg-s')) requestAnimationFrame(()=>{ hgRow(); hgRoom(SH.v); hgLines(); hgMore(); }); });
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;
-  if(b=t('lonew')){ e.preventDefault(); const c=b.dataset.lonew; (LO.list?Promise.resolve():loGet()).then(()=>loNew('ship',c)); }
+  if(b=t('lonew')){ e.preventDefault(); loShip(b.dataset.lonew); }
     else if(b=t('lodel')) loGone(b.dataset.lodel);
   else if(b=t('looff')){ const id=b.dataset.looff; sureTwice(b,'Remove?',()=>loOut(id,true)); }
   else if(b=t('lostock')){ const id=b.dataset.lostock; sureTwice(b,id==='paint'?'Factory Paint?':'Back to Stock?',()=>loOut(id,false)); }
