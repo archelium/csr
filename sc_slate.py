@@ -1106,7 +1106,7 @@ function sys(){settings();
    (S.pilot.length&&FIREGROUP?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
  // systems from the ship's own parts; warning light + on/off live
- const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'?A[k]:A[k]===''&&MODEL.live?'off':'ok';
+ const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'?A[k]:A[k]===''&&MODEL.live?MODEL.ship?'off':'nd':'ok';
  const turretGuns=S.turrets.filter(t=>t.kind!=='p').reduce((a,t)=>a+t.mounts,0);
  const T=[
   ['i-power','POWER PLANT',true,w('PWR'),partTxt(Y.power),'PWR'],
