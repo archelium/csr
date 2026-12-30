@@ -57,7 +57,7 @@ class Rep(unittest.TestCase):
         self.assertEqual(order("next", all=1), ["Wind (Standing)", "Fox", "Solo"])
         self.assertEqual(order("broken"), ["Fox", "Wind (Standing)"])
         h = self.page(have)
-        self.assertEqual(re.findall(r'<option value="(\w+)" (\w*)>([^<]+)', h), [("name", "selected", "Name"), ("next", "", "Next Rank"), ("rep", "", "Rep")])
+        self.assertEqual(re.findall(r'data-repby="(\w+)" class="(\w*)" aria-pressed="\w+">([^<]+)', h[h.index("<h2>Factions"):]), [("name", "on", "Name"), ("next", "", "Next Rank"), ("rep", "", "Rep")])      # in the box it sorts
         self.assertNotIn("Nearest to the Next Standing", h)
         self.assertEqual(self.page({"Wind": 20}, "secReputation();return REP.f"), "Wind")      # opens on one with rep, whatever the order
 
