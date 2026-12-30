@@ -41,7 +41,7 @@ class PoiMade(unittest.TestCase):
     def test_photos_come_first(self):
         for (s, r), k in zip(rows(), self.keys):
             whose = D.pic_key(s, r[0], r[2], k)[0]
-            if sc_poi_pics.pic(s, r[0], r[2])[0] == "wiki":
+            if sc_poi_pics.pic(s, r[0], r[2])[0] == "wiki" and ({r[0].lower(), f"{s}|{r[0]}".lower()} & D._photos()):
                 self.assertEqual(whose, "own", r[0])
             elif k:
                 self.assertEqual(whose, "made", r[0])

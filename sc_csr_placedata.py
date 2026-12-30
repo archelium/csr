@@ -20,6 +20,7 @@ import zlib
 from collections import Counter
 
 import sc_air
+import sc_assets
 import sc_biomes
 import sc_bodies
 import sc_csr_data
@@ -45,17 +46,31 @@ TURN = {n: {"c": b["c"], "h": b["h"], "a0": a, "t0": t} for n, b in sc_where.BOD
 
 
 # ---- every place -------------------------------------------------------------------------
+_PHOTOS = []
+
+
+def _photos():
+    """The photos the packs really have, in small letters. The list of sc_poi_pics.py names far more than were packed."""
+    if not _PHOTOS:
+        _PHOTOS.append({k.lower() for k in sc_assets._manifest().get("items", {}).get("place-480", ())})
+    return _PHOTOS[0]
+
+
 def pic_key(system, name, kind="", made=""):
     """(whose, key) of a place's picture at /api/pic. whose is "own", "made", "similar" or "". The key is the one
     sc_poi_pics.py lists the photo under (k=place), for "made" the picture's number (k=made, sc_poi_made.py)."""
     src, _ = sc_poi_pics.pic(system, name, kind)
     if src == "wiki":
         both = f"{system}|{name}"
-        return "own", both if both in sc_poi_pics.EXACT else name
+        for key in (both, name) if both in sc_poi_pics.EXACT else (name,):
+            if key.lower() in _photos():
+                return "own", key
     if made:
         return "made", made
     if src == "type":
-        return "similar", next((s for s, _ in sc_poi_pics.SERIES if name.startswith(s)), f"{kind}|{system}")
+        key = next((s for s, _ in sc_poi_pics.SERIES if name.startswith(s)), f"{kind}|{system}")
+        if key.lower() in _photos():
+            return "similar", key
     return "", ""
 
 

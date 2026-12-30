@@ -22,6 +22,7 @@ import sc_csr_space  # noqa: E402
 import sc_csr_steel  # noqa: E402
 import sc_plan  # noqa: E402
 import sc_poi_data as poi  # noqa: E402
+import sc_poi_made  # noqa: E402
 import sc_poi_pics  # noqa: E402
 import sc_slate_surf  # noqa: E402
 import sc_stats  # noqa: E402
@@ -82,13 +83,29 @@ class PlaceList(unittest.TestCase):
 
     def test_picture_keys(self):
         self.assertEqual(D.pic_key("stanton", "Aberdeen"), ("own", "Aberdeen"))
-        self.assertEqual(D.pic_key("nyx", "Pyro Gateway", "Gateway"), ("own", "nyx|Pyro Gateway"))
-        self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement"), ("similar", "Settlement|nyx"))
-        self.assertEqual(D.pic_key("nyx", "Moraine Base", "Outlaw Depot"), ("similar", "Moraine Base"))
         self.assertEqual(D.pic_key("nyx", "Meteorite", "Meteorite"), ("", ""))
         self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement", "m7"), ("made", "m7"))      # its own layout beats a similar place
         self.assertEqual(D.pic_key("stanton", "Aberdeen", "", "m7"), ("own", "Aberdeen"))         # and a photo beats both
-        known = {*sc_poi_pics.WIKI, *sc_poi_pics.EXACT, *sc_poi_pics.TYPES, *(s for s, _ in sc_poi_pics.SERIES)}
+        # the wiki has a photo of these, the packs don't: no promise of a picture that never comes
+        self.assertEqual(D.pic_key("pyro", "Ashland", "Trading Post"), ("", ""))
+        self.assertEqual(D.pic_key("pyro", "Ashland", "Trading Post", "m7"), ("made", "m7"))
+        self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement"), ("", ""))
+        with mock.patch.object(D, "_PHOTOS", [{"settlement|nyx", "nyx|pyro gateway"}]):
+            self.assertEqual(D.pic_key("nyx", "Some Farm", "Settlement"), ("similar", "Settlement|nyx"))
+            self.assertEqual(D.pic_key("nyx", "Pyro Gateway", "Gateway"), ("own", "nyx|Pyro Gateway"))
+
+    def test_every_promised_picture_is_in_the_packs(self):
+        with open(os.path.join(os.path.dirname(P.__file__), "sc_assets.json"), encoding="utf-8") as fh:
+            items = json.load(fh)["items"]
+        have = {"own": items["place-480"], "similar": items["place-480"], "made": items["made-480"]}
+        made = sc_poi_made.rows(poi)
+        for p, m in zip(self.cat.rows, made):
+            whose, key = D.pic_key(p["sys"], p["name"], p["type"], m)
+            if whose:
+                self.assertIn(key.lower(), {k.lower() for k in have[whose]} if whose != "made" else have[whose], p["name"])
+
+    def test_picture_names(self):
+        known = {*sc_poi_pics.WIKI, *sc_poi_pics.EXACT, *(k.split("|")[1] for k in sc_poi_pics.EXACT), *sc_poi_pics.TYPES, *(s for s, _ in sc_poi_pics.SERIES)}
         self.assertEqual({D.pic_key(p["sys"], p["name"], p["type"])[1] for p in self.cat.rows} - known, {""})
 
     def test_biomes(self):

@@ -144,6 +144,20 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### Improved
+- **Shops:** A click on a shop opens its place.
+- **Way Back:** Names the ship, item or loadout it leads to.
+- **Loadouts:** The only loadout of a ship opens at once. New Loadout stands under "…".
+- **Search:** Planets and places are there from the first letter.
+- **Catalog and Loadouts:** Without a hit they offer Clear Filters in the middle of the page.
+
+### Fixed
+- **Your Ships:** The way back leads to the page a ship was opened from.
+- **Places:** Long names stay inside the map. No doubled words such as "Bunker Bunker".
+- **Site Plan:** No empty picture card at places without a picture.
+
 ## [2.0.0-beta.49] — 2026-12-30
 
 ### New in CSR
