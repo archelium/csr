@@ -144,6 +144,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
+## [Unreleased]
+
+### New in CSR
+- **Repair in 3D:** The Cambio SRT and the Multi-Tool switch to Repair, with its own beam. The Cambio changes its shape.
+
 ## [2.0.0-beta.49] — 2026-12-30
 
 ### New in CSR
