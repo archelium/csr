@@ -101,7 +101,7 @@ class Page(unittest.TestCase):
         self.assertEqual(got, ["Where to Get It", "Details"])
 
     def test_gear(self):
-        got = L.page(self.HEAD + "await open('person'); const h=El('#content').innerHTML, at=k=>(LO.cur.items[k]||{}).c, m=[RN.rolls[0].maker]; for(let i=0;i<12;i++){ rnRoll(); m.push(RN.rolls[RN.rolls.length-1].maker); } RN.lock.add('core'); const c=at('core'); for(let i=0;i<4;i++) rnRoll(); const l=El('#content').innerHTML; return [m.every((x,i)=>!i||x!==m[i-1]),/Style/.test(h),/One Maker/.test(h),/What You Got/.test(h),at('core')===c,(l.match(/title=.Locked./g)||[]).length]")
+        got = L.page(self.HEAD + "await open('person'); const h=El('#content').innerHTML, at=k=>(LO.cur.items[k]||{}).c, m=[RN.rolls[0].maker]; for(let i=0;i<12;i++){ rnRoll(); m.push(RN.rolls[RN.rolls.length-1].maker); } RN.lock.add('core'); const c=at('core'); for(let i=0;i<4;i++) rnRoll(); const l=El('#content').innerHTML; return [m.every((x,i)=>!i||x!==m[i-1]),/Style/.test(h),/One Maker/.test(h),/What You Got/.test(h),at('core')===c,(l.match(/>Locked</g)||[]).length]")
         self.assertEqual(got, [True, True, True, True, True, 1])         # another maker every time
 
     def test_nothing_fits(self):

@@ -212,7 +212,7 @@ function itList(){
   const D=IT.d, num={}; D.list.forEach(r=>{ num[r.k]=(num[r.k]||0)+1; if(FL_PIECE[r.k]) num.armor=(num.armor||0)+1; }); let g='';
   const side=IT_KINDS.filter(k=>num[k[0]]).map(([k,t,h])=>`${h!==g?(g=h,`<h2>${h}</h2>`):''}<button type="button" data-itk="${k}" class="${k===IT.kind&&!itAll()?'s-sel':''}" aria-pressed="${k===IT.kind&&!itAll()}"><span>${t}</span><small>${fmt(num[k])}</small></button>`).join('');
   $('#content').innerHTML=`<div class="s-page it-list"><div class="s-head"><h1>Catalog</h1><div class="rt"><span class="it-sv" id="itS"></span>${findBox('itFind','Search Everything',IT.q,'width:20rem')}</div></div><div class="it-g"><div class="it-k">${side}</div><div class="fl-c"><div id="itF"></div><div class="it-w" id="itT"></div></div></div></div>`;
-  $('#itFind').oninput=e=>{ IT.q=e.target.value; itTable(); }; itTable();
+  $('#itFind').oninput=e=>{ IT.q=e.target.value; itTable(); }; itTable(); const k=$('.it-k'), n=k&&k.querySelector('.s-sel'); if(n&&k.scrollWidth>k.clientWidth) k.scrollLeft=n.offsetLeft-k.offsetLeft-k.clientWidth/2+n.offsetWidth/2;
 }
 function itTable(){
   const D=IT.d, box=$('#itT'); if(!box) return; let R=itRows(); const all=itAll(), mixed=all&&new Set(R.map(r=>r.k)).size!==1, kind=mixed?null:all?R[0].k:IT.kind, pl='items '+kind;
