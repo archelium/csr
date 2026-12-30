@@ -601,7 +601,7 @@ class Saving(unittest.TestCase):
         runs = [ses("5.0", 5, contracts_cls={"acme_easy": 5})]
         for p in (mock.patch.object(sc_stats, "_APP_DIR", self.dir.name), catalogs(), mock.patch.dict(sc_stats._PLAN_NOW, clear=True),
                   mock.patch.object(sc_stats, "load_archive", lambda *a, **k: runs), mock.patch.object(sc_stats, "_RANKS", None),
-                  mock.patch.object(sc_stats, "_RANKS_FOR", {}), mock.patch.object(sc_stats, "_RANKS_MARK", {"id": 0, "what": "", "held": []})):
+                  mock.patch.object(sc_stats, "_RANKS_FOR", {}), mock.patch.object(sc_stats, "_RANKS_MARK", {"id": 0, "what": "", "held": [], "out": []})):
             p.start()
             self.addCleanup(p.stop)
 
@@ -638,7 +638,7 @@ class Saving(unittest.TestCase):
         self.assertEqual(sc_plan.rep_have("Acme", rank("2026-05-09T12:00:00"), own)[0], 400)
 
     def test_refused_and_nothing_saved(self):
-        for ranks in ([], [["Acme", 5], ["Nobody", 5]], [["Acme", None]], [["Acme", -4]], [["Acme"]], ["Acme"], [["Acme", 10 ** 9]]):
+        for ranks in ([], [["Acme", None]], [["Acme"]], ["Acme"], [["Acme", "x"]]):
             self.assertFalse(self.save(*ranks)["ok"], ranks)
         self.assertFalse(self.save(["Acme", 5], account="Nobody")["ok"])
         self.assertFalse(sc_stats.ranks_do([1])["ok"])
@@ -726,9 +726,9 @@ class Saving(unittest.TestCase):
         self.assertFalse(sc_stats.ranks_tablet({"do": "save"})["ok"])
         self.reading(("Acme", 1650))
         self.assertEqual([sc_stats.ranks_live()[k] for k in ("on", "new", "save")], [True, 1, True])
-        self.assertEqual(sc_stats.ranks_tablet({"do": "save"}), {"ok": True, "did": "saved", "n": 1, "held": []})
+        self.assertEqual(sc_stats.ranks_tablet({"do": "save"}), {"ok": True, "did": "saved", "n": 1, "held": [], "out": []})
         self.assertEqual((self.own()["Acme"]["rep"], sc_stats.ranks_live(), sc_stats.ranks_state()["mark"]["what"]), (1650, None, "saved"))
-        self.assertEqual(sc_stats.ranks_tablet({"do": "undo"}), {"ok": True, "did": "undone", "n": 0, "held": []})
+        self.assertEqual(sc_stats.ranks_tablet({"do": "undo"}), {"ok": True, "did": "undone", "n": 0, "held": [], "out": []})
         self.assertEqual((self.own(), sc_stats.ranks_live(), sc_stats.ranks_state()["mark"]["id"]), ({}, None, 2))
         self.assertFalse(sc_stats.ranks_tablet({"do": "undo"})["ok"])
         self.assertEqual(sc_stats.ranks_tablet({"do": "save"})["n"], 1)                     # save again
@@ -738,10 +738,38 @@ class Saving(unittest.TestCase):
         known = sc_plan.KnownRep({"Acme": 300}, {"Acme": {"rep": 500, "standing": "Junior", "at": "2026-05-05T10:00:00", "reason": ""}})
         with mock.patch.object(sc_stats, "known_rep", lambda s: known):
             self.reading(("Acme", 200))
-            self.assertEqual(sc_stats.ranks_tablet({"do": "save"}), {"ok": True, "did": "saved", "n": 0, "held": [{"name": "Acme", "needs": "Junior"}]})
+            self.assertEqual(sc_stats.ranks_tablet({"do": "save"}), {"ok": True, "did": "saved", "n": 0, "held": [{"name": "Acme", "needs": "Junior"}], "out": []})
             self.assertEqual(self.own(), {})
-            self.assertEqual(sc_stats.ranks_tablet({"do": "anyway"}), {"ok": True, "did": "saved", "n": 1, "held": []})
+            self.assertEqual(sc_stats.ranks_tablet({"do": "anyway"}), {"ok": True, "did": "saved", "n": 1, "held": [], "out": []})
             self.assertEqual(self.own()["Acme"]["rep"], 200)
+
+    def test_one_row_that_cannot_be_stored_never_stops_the_others(self):
+        """20 factions, one of them Not Eligible: both ways save 19 and name the one with the reason"""
+        names = [f"Fac {i:02}" for i in range(20)]
+        more = {f: {"l": [["Not Eligible", -1000], ["Applicant", 0], ["Junior", 500]], "c": 16601} for f in names}
+        rows = [(f, -1000 if f == "Fac 07" else 200) for f in names]
+        out = [{"faction": "Fac 07", "rep": -1000, "why": "CSR can't save rep below 0."}]
+        with mock.patch.dict(sc_stats.MIS.factions, more):
+            for way in ("csr", "kestrel"):
+                self.reading(*rows)
+                p = sc_stats._RANKS.progress()
+                self.assertEqual((p["n"], p["half"], sc_stats.ranks_live()["new"]), (20, [], 20))       # it is read
+                if way == "csr":
+                    got = self.save(*map(list, rows))
+                    self.assertEqual((got["ok"], got["held"], got["out"], got["mark"]["out"]), (True, [], out, out))
+                else:
+                    self.assertEqual(sc_stats.ranks_tablet({"do": "save"}), {"ok": True, "did": "saved", "n": 19, "held": [], "out": [{"name": "Fac 07", "why": "CSR can't save rep below 0."}]})
+                self.assertEqual(sorted(self.own()), [f for f in names if f != "Fac 07"], way)
+                self.assertIsNone(sc_stats.ranks_live())                                            # nothing waits any more
+                self.assertTrue(sc_stats.ranks_do({"do": "undo", "channel": "LIVE", "account": "Pilot"})["ok"])
+                self.assertEqual((self.own(), sc_stats._RANKS_MARK["out"]), ({}, []))
+
+    def test_other_rows_that_are_refused(self):
+        got = self.save(["Acme", 5], ["Nobody", 5])
+        self.assertEqual((got["ok"], got["out"], self.own()["Acme"]["rep"]), (True, [{"faction": "Nobody", "rep": 5, "why": "Unknown faction."}], 5))
+        got = self.save(["Acme", -4])
+        self.assertEqual((got["ok"], [q["why"] for q in got["out"]], self.own()["Acme"]["rep"]), (True, ["CSR can't save rep below 0."], 5))
+        self.assertFalse(self.save(["Acme", 10 ** 9], anyway=True)["ok"])                           # typed: the field says what is wrong
 
     def test_only_for_the_account_it_was_started_for(self):
         self.reading(("Acme", 1650))
@@ -794,11 +822,11 @@ class Window(unittest.TestCase):
         part = lambda s, a, b: s[s.index(a):s.index(b, s.index(a))]
         code = """
 const POST=[],EL={},currentChannel='LIVE',currentAccount='Pilot',PIC_OFF=false,OWN_CHK='x',PLAN={rep:%s},DATA={missions:{factions:%s}},ACC={csr:{plan:PLAN}},A=()=>ACC,planOf=()=>ACC.csr.plan;
-const ROWS=%s; let yes=false, drawn=0, state='page', fail=null, box=null, rows=ROWS, held=[], mark=null, refuse=false, prog={n:4,of:4,here:null,half:[],left:[]}; const dayLong=d=>d, OWN=f=>PLAN.rep[f]; const redraw=()=>{drawn++;}, modal=(id,on)=>{ box.on=on; }, setInterval=()=>1, clearInterval=()=>{}, addEventListener=()=>{};
+const ROWS=%s; let yes=false, drawn=0, state='page', fail=null, box=null, rows=ROWS, held=[], gone=[], mark=null, refuse=false, prog={n:4,of:4,here:null,half:[],left:[]}; const dayLong=d=>d, OWN=f=>PLAN.rep[f]; const redraw=()=>{drawn++;}, modal=(id,on)=>{ box.on=on; }, setInterval=()=>1, clearInterval=()=>{}, addEventListener=()=>{};
 const esc=s=>String(s).replace(/&/g,'&amp;'), attrEsc=esc, fmt=n=>n.toLocaleString('en-US'), plural=(n,w)=>fmt(n)+' '+w+(n===1?'':'s'), coinOf=f=>'<svg></svg>', icon=k=>'', ASK=[], sureOn=()=>null, sureAsk=(o,run)=>{ ASK.push([o.t,o.go,!!o.red]); if(yes) run(); }, FAC_SHORT={}, CSS={escape:s=>s};
 const document={activeElement:null,addEventListener(){},body:{append(m){ box=m; }},createElement:()=>({on:false,innerHTML:'',addEventListener(){},contains:()=>false,querySelector:q=>({focus(){},select(){},scrollTop:0})})};
 const $=q=>q==='#rkModal'?box:null;
-const fetch=async(u,o)=>{ const b=o&&o.body?JSON.parse(o.body):null; if(b) POST.push(b); return {json:async()=>b&&b.do==='save'?(fail?{ok:false,error:fail}:{ok:true,held,plan:{rep:{...planOf().rep,...Object.fromEntries(b.ranks.filter(r=>!held.some(h=>h.faction===r[0])).map(([f,n])=>[f,{...OWN(f),have:n,now:'Junior'}]))}}}):b&&b.do==='start'&&refuse?{ok:false,other:true,error:'x',rows}:b&&b.do==='undo'?{ok:true,plan:PLAN}:{ok:true,on:true,state,last:'Acme',rows,progress:prog,tone:true,...(mark?{mark}:{}),...(b&&b.do==='plan'?{plan:PLAN}:{})}}; };
+const fetch=async(u,o)=>{ const b=o&&o.body?JSON.parse(o.body):null; if(b) POST.push(b); return {json:async()=>b&&b.do==='save'?(fail?{ok:false,error:fail}:{ok:true,held,out:gone,plan:{rep:{...planOf().rep,...Object.fromEntries(b.ranks.filter(r=>![...held,...gone].some(h=>h.faction===r[0])).map(([f,n])=>[f,{...OWN(f),have:n,now:'Junior'}]))}}}):b&&b.do==='start'&&refuse?{ok:false,other:true,error:'x',rows}:b&&b.do==='undo'?{ok:true,plan:PLAN}:{ok:true,on:true,state,last:'Acme',rows,progress:prog,tone:true,...(mark?{mark}:{}),...(b&&b.do==='plan'?{plan:PLAN}:{})}}; };
 """ % (json.dumps(rep), json.dumps({f: {"l": L} for f in rep}), json.dumps(self.ROWS)) + part(steel, "const facBase=", "\n") + "\n" + part(steel, "const facName=", "\n") + "\n" + part(pages, "const repOf=", "// the way from") + sc_csr_ranks.RANKS_JS + """
 const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(), click=async d=>{ await rkClick({target:{closest:q=>q==='[data-rkrow]'?(d.row?{dataset:{rkrow:d.row}}:null):(d.rk?{dataset:{rk:d.rk,f:d.f}}:null)}}); };
 (async()=>{ const out=await (async()=>{""" + body + "})(); console.log(JSON.stringify(out)); process.exit(0); })();"
@@ -851,6 +879,19 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
         self.assertIn("Bolt Not Saved Read as Junior. A contract you accepted needs Senior. Read Again Save Anyway", a)
         self.assertIn("4 Factions Saved", b)
         self.assertEqual((post["ranks"], post["anyway"]), ([["Bolt", 650]], True))
+
+    def test_a_row_that_cannot_be_stored_is_named(self):
+        for way in ("await click({rk:'done'});", "mark={id:3,what:'saved',held:[],out:gone}; await rkPoll();"):
+            t, loose = self.js("gone=[{faction:'Bolt',rep:-1000,why:\"CSR can't save rep below 0.\"}]; await rkOpen(); await rkPoll(); " + way + " return [text(),RK.sent.Bolt===650]")
+            self.assertIn("3 Factions Saved", t)
+            self.assertIn("Bolt Not Saved Read as Junior. CSR can't save rep below 0. Faction Rank", t)     # and no key that would fail
+            self.assertNotIn("Bolt Hauling", t)
+            self.assertTrue(loose)
+
+    def test_what_was_not_saved_scrolls_with_the_list(self):
+        """ten boxes would push the foot out again"""
+        h = self.js("gone=[{faction:'Bolt',rep:-1000,why:'x'}]; held=[{faction:'Acme',rep:1,standing:'Senior'}]; await rkOpen(); await rkPoll(); await click({rk:'done'}); return box.innerHTML")
+        self.assertTrue(h.index('class="rg-b"') < h.index("Acme Not Saved") < h.index("Bolt Not Saved") < h.index('class="rg-w h"') < h.index('class="rg-f"'))
 
     def test_typing_the_rep_and_undo(self):
         t, bad, post, end, last = self.js("""await rkOpen(); await rkPoll(); await click({rk:'done'}); await click({row:'Acme'}); const t=box.innerHTML.includes('data-rkform="Acme"');

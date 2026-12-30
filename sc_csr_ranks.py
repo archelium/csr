@@ -17,7 +17,7 @@ RANKS_CSS = r"""
 .rg-n{margin:0 1.6rem .9rem;padding:.7rem 1.1rem;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1rem;align-items:center;box-shadow:inset 0 0 0 1px var(--warn);border-radius:.2rem}.rg-n.done{box-shadow:inset 0 0 0 1px var(--ok)}.rg-n.done>svg,.rg-n.done b{color:var(--ok)}.rg-n.hold{box-shadow:inset 0 0 0 1px var(--l3)}.rg-n.hold>svg{color:var(--lb)}.rg-n.q{box-shadow:inset 0 0 0 1px var(--l3)}.rg-n b{display:block;font-weight:600}.rg-n small{color:var(--lb);display:block}.rg-n>svg{width:1.5rem;height:1.5rem;color:var(--warn)}.rg-n .s-coin{width:2.25rem;height:2.25rem;margin:0}.rg-n .bt{display:flex;gap:.5rem}.rg-n.big b{font-size:1.15rem}
 .rg-c{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.3rem,1fr));gap:.7rem .4rem;padding:.9rem 1.25rem;text-align:center;font-size:.84rem;max-height:18.5rem;overflow:auto;align-content:start;flex:0 1 auto!important;min-height:0}.rg-c.all{flex:1 1 0!important;max-height:none}.rg-c>div{min-width:0}.rg-c>div>:first-child{width:2.8rem;height:2.8rem;margin:0 auto .25rem}.rg-c .s-cutoff{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}.rg-c .no{opacity:.4}.rg-c .hf{color:var(--warn)}
 .rg-b{flex:1 1 0!important;min-height:0;overflow:auto;padding:0 1.6rem}.rg-w{display:grid;grid-template-columns:1.75rem minmax(0,1.6fr) minmax(0,1.2fr) 5.5rem 5.5rem;gap:.9rem;align-items:center;width:100%;min-height:2.12rem;box-sizing:border-box}.rg-w.h{color:var(--lb);font-size:.86rem;min-height:1.9rem;position:sticky;top:0;background:var(--menu-bg);z-index:1}.rg-w:not(.h){border:0;border-top:1px solid var(--l2);background:none;color:inherit;font:inherit;text-align:left;padding:0}button.rg-w{cursor:pointer}button.rg-w:hover{background:var(--raise)}.rg-w>:first-child{width:1.65rem;height:1.65rem;margin:0}.rg-w .n{text-align:right;font-variant-numeric:tabular-nums}.rg-w .n svg{display:inline-block;width:1rem;height:1rem;vertical-align:-.15rem;margin-right:.45rem;color:var(--accent-text);opacity:0}.rg-w:is(:hover,:focus-visible) .n svg{opacity:1}@media(pointer:coarse){.rg-w .n svg{opacity:1}}.rg-w small,.rg-w .n.d{color:var(--lb)}
-form.rg-w{grid-template-columns:1.75rem minmax(0,1.6fr) minmax(0,1fr)}.rg-w .ed{display:flex;gap:.5rem;justify-content:flex-end}.rg-w .ed input{width:7rem;text-align:right}.rg-b+.rg-n{margin-top:.75rem}
+.rg-b .rg-n{margin:0 0 .9rem}form.rg-w{grid-template-columns:1.75rem minmax(0,1.6fr) minmax(0,1fr)}.rg-w .ed{display:flex;gap:.5rem;justify-content:flex-end}.rg-w .ed input{width:7rem;text-align:right}.rg-b+.rg-n{margin-top:.75rem}
 .rg-f{display:flex;align-items:center;gap:.75rem;min-height:3.8rem;padding:0 1.6rem;border-top:1px solid var(--l1)}.rg-f .s-err{flex:1}.rg-e{flex:1 1 0!important;display:grid;place-items:center;color:var(--lb)}
 @media(max-height:800px){.rg-t{padding:.95rem 1.4rem .65rem}.rg-f{min-height:3.2rem}.rg-w{min-height:1.95rem}.rg-c{gap:.45rem .3rem;padding:.6rem 1.1rem;max-height:15rem}.rg-n{margin-bottom:.65rem;padding:.5rem 1rem}.rg-l{padding-top:1.1rem}}
 @media(max-width:860px){.rg{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);width:calc(100vw - 1rem);height:calc(100dvh - 1rem)}.rg-l{border:0;border-bottom:1px solid var(--l1);padding:.6rem .8rem;display:grid;grid-template-columns:repeat(3,auto) minmax(0,1fr);gap:.3rem .5rem;align-items:center}.rg-l h2,.rg-s small,.rg-o :is(.k,.d,em){display:none}.rg-s{padding:.3rem .5rem;grid-template-columns:1.6rem}.rg-s>span{display:none}.rg-s>b{width:1.6rem;height:1.6rem;font-size:.86rem}.rg-s.on{background:none;box-shadow:none}.rg-o{margin:0;padding:0;border:0;justify-self:end}.rg-o button{gap:.6rem}
@@ -26,7 +26,7 @@ form.rg-w{grid-template-columns:1.75rem minmax(0,1.6fr) minmax(0,1fr)}.rg-w .ed{
 
 RANKS_JS = r"""
 // ==== ranks read off mobiGlas ====
-const RK={d:null,step:'',mark:0,held:[],before:null,edit:'',err:'',t:0,html:'',busy:false,sent:{}}, rkBox=()=>$('#rkModal');
+const RK={d:null,step:'',mark:0,out:[],held:[],before:null,edit:'',err:'',t:0,html:'',busy:false,sent:{}}, rkBox=()=>$('#rkModal');
 const rkDo=b=>fetch('/api/ranks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,error:'CSR is not running.'})), rkWho=()=>({channel:currentChannel,account:currentAccount});
 const rkTrack=r=>r.track.replace(/^\W+/,'').replace(/^Barter .*Trade$/,'Barter & Trade');
 // factions CSR has rep of: the ones to open
@@ -47,14 +47,14 @@ function rkMissing(P,bad){ const L=P.half.map(h=>`${h.name}: scroll down${h.miss
 const rkRead1=()=>Object.values(planOf().rep).map(r=>r.entry).filter(e=>e&&e.read&&e.at).map(e=>e.at).sort().pop();
 function rkShow(){ let m=rkBox(); if(!m){ m=document.createElement('div'); m.id='rkModal'; m.className='modal-back'; m.addEventListener('click',rkClick); m.addEventListener('submit',rkType); m.addEventListener('keydown',e=>{ if(e.key==='Escape') rkCancel(); else if(e.key==='Enter'&&e.target.classList.contains('rg')){ const p=m.querySelector('.rg-f .s-btn.p:not([disabled])'); if(p){ e.preventDefault(); p.click(); } } }); document.body.append(m); } }
 async function rkOpen(keep){
-  RK.err=''; RK.html=''; RK.edit=''; if(!keep) Object.assign(RK,{held:[],before:null,d:null,sent:{}}); rkShow();
+  RK.err=''; RK.html=''; RK.edit=''; if(!keep) Object.assign(RK,{held:[],out:[],before:null,d:null,sent:{}}); rkShow();
   RK.step=keep?'click':'open'; rkDraw(); modal('rkModal',true); const d=await rkDo({do:'start',keep:!!keep,want:rkWant(),...rkWho()}); if(d.other){ RK.d={rows:[],state:'acct'}; rkDraw(); return; } if(d.ok){ RK.d=d; RK.mark=(d.mark||{}).id||0; } else RK.d={...(RK.d||{rows:[]}),state:/reputation data/.test(d.error)?'lists':'csr'}; rkDraw(); clearInterval(RK.t); RK.t=setInterval(rkPoll,1000);
 }
 const rkReading=()=>RK.step==='open'||RK.step==='click';
 // saved or taken back on Kestrel: the guide goes along
 async function rkFollow(d){ const k=d&&d.mark; if(!k||k.id<=RK.mark||RK.busy) return false; RK.mark=k.id; const old={}; for(const r of d.rows) if(r.rep!=null) old[r.faction]=repOn(repOf(r.faction))?repOf(r.faction).have:null;
   const p=await rkDo({do:'plan',...rkWho()}); if(p.ok) A().csr.plan=p.plan; RK.edit=''; RK.err='';
-  if(k.what==='saved'){ RK.d=d; RK.before=RK.before||old; RK.held=k.held; for(const r of rkGood()) if(!rkHeld(r.faction)) RK.sent[r.faction]=r.rep; RK.step='saved'; } else Object.assign(RK,{step:'undone',held:[],before:null,sent:{}});
+  if(k.what==='saved'){ RK.d=d; RK.before=RK.before||old; RK.held=k.held; RK.out=k.out||[]; for(const r of rkGood()) if(!rkHeld(r.faction)) RK.sent[r.faction]=r.rep; RK.step='saved'; } else Object.assign(RK,{step:'undone',held:[],out:[],before:null,sent:{}});
   redraw(); rkDraw(); return true; }
 async function rkPoll(){ const on=()=>rkReading()||RK.step==='saved'&&!RK.edit; if(!on()) return; const d=await fetch('/api/ranks',{cache:'no-store'}).then(r=>r.json()).catch(()=>null); if(!on()||await rkFollow(d)||!rkReading()) return; if(d){ RK.d=d; RK.err=''; if(RK.step==='open'&&(d.state==='page'||d.rows.length)) RK.step='click'; } else RK.d={...(RK.d||{rows:[]}),state:'csr'}; rkDraw(); }
 // what was read and isn't saved yet
@@ -84,11 +84,12 @@ function rkDraw(){
       (all?'':rkPic('top',rkMark(5.6,13.8,26.5,66,'Click Each One','in')+rkMark(89.2,31,4.5,50,'Scroll Down','lf'),'The factions are on the left, the scroll bar is on the right'))+
       `<div class="rg-c ${all?'all':''}">${got.map(t=>coin(t,'')).join('')}${P.half.map(q=>coin(q.name,'hf','1 of 2')).join('')}${(P.seen||[]).map(t=>coin(t,'hf','Open Again')).join('')}${P.left.map(t=>coin(t,'no')).join('')}</div>`+rkFoot(rkB('close','Cancel'),go); }
   else if(RK.step==='undone') b=rkHead('Not Saved','','','')+'<div class="rg-e">Your rep is as it was before.</div>'+rkFoot(rkB('save','Save Again'),rkB('close','Close','p'));
-  else { const R=L.filter(r=>!rkHeld(r.faction)), H=RK.held.map(h=>[h,L.find(r=>r.faction===h.faction)]).filter(q=>q[1]), [n,why]=rkMissing(P,bad), ok=RK.step==='saved';
+  else { const O=RK.out, R=L.filter(r=>!rkHeld(r.faction)&&!O.some(q=>q.faction===r.faction)), H=RK.held.map(h=>[h,L.find(r=>r.faction===h.faction)]).filter(q=>q[1]), [n,why]=rkMissing(P,bad), ok=RK.step==='saved';
     b=rkHead(ok?`${plural(new Set(R.map(r=>facBase(r.faction))).size,'Faction')} Saved`:RK.busy?'Saving':'Rep Not Saved','',ok?'g':'w',ok?'Saved':'')+
       (ok||RK.busy?'':`<div class="rg-n big" role="alert">${RK_WARN}<span><b>${esc(/^(Not saved\.)?$/.test(RK.err)?'Settings File Could Not Be Written':RK.err.replace(/\.$/,''))}</b><small>What was read is still here.</small></span><span class="bt">${rkB('save','Try Again')}</span></div>`)+
-      H.map(([h,r])=>`<div class="rg-n">${coinOf(h.faction)}<span><b>${esc(facBase(h.faction))} Not Saved</b><small>Read as ${esc(r.rank)}. A contract you accepted needs ${esc(h.standing)}.</small></span><span class="bt">${rkB('more','Read Again')}${rkB('anyway','Save Anyway','',`data-f="${attrEsc(h.faction)}"`)}</span></div>`).join('')+
-      `<div class="rg-b">${R.length?`<div class="rg-w h"><span></span><span>Faction</span><span>Rank</span><span class="n">Rep</span><span class="n">Before</span></div>${R.map(rkRow).join('')}`:''}</div>`+
+      `<div class="rg-b">`+H.map(([h,r])=>`<div class="rg-n">${coinOf(h.faction)}<span><b>${esc(facBase(h.faction))} Not Saved</b><small>Read as ${esc(r.rank)}. A contract you accepted needs ${esc(h.standing)}.</small></span><span class="bt">${rkB('more','Read Again')}${rkB('anyway','Save Anyway','',`data-f="${attrEsc(h.faction)}"`)}</span></div>`).join('')+
+      O.map(q=>[q,L.find(r=>r.faction===q.faction)]).filter(q=>q[1]).map(([q,r])=>`<div class="rg-n">${coinOf(q.faction)}<span><b>${esc(facBase(q.faction))} Not Saved</b><small>Read as ${esc(r.rank)}. ${esc(q.why)}</small></span></div>`).join('')+
+      `${R.length?`<div class="rg-w h"><span></span><span>Faction</span><span>Rank</span><span class="n">Rep</span><span class="n">Before</span></div>${R.map(rkRow).join('')}`:''}</div>`+
       (n&&ok?`<div class="rg-n q">${RK_DOWN}<span><b>${n} Not Read</b><small>${esc(why)}</small></span><span class="bt">${rkB('more','Read These')}</span></div>`:'')+
       rkFoot(ok&&R.length?rkB('undo','Undo'):ok?'':rkB('close','Cancel'),ok?rkB('close','Close','p'):''); }
   const n=n3||{open:1,click:2}[RK.step]||3, h=`<section class="rg" role="dialog" aria-modal="true" aria-label="Read Rep From mobiGlas" tabindex="-1">${rkRail(n,P)}<div class="rg-r">${b}</div></section>`;
@@ -100,7 +101,7 @@ function rkEdit(f){ const was=RK.edit; RK.edit=f; rkDraw(); if(!f){ const e=rkBo
 // saves these ranks. What was there before the first time is kept for the list
 async function rkSave(ranks,anyway){ if(RK.busy||!ranks.length) return false; RK.busy=true; RK.err=''; rkDraw(); const P=planOf(), old=RK.before||{}; for(const [f] of ranks) if(!(f in old)) old[f]=repOn(repOf(f))?repOf(f).have:null;
   const d=await rkDo({do:'save',channel:currentChannel,account:currentAccount,ranks,...(anyway?{anyway:true}:{})}); RK.busy=false; if(!d.ok){ RK.err=d.error||'Not saved.'; rkDraw(); return false; }
-  RK.mark=Math.max(RK.mark,(d.mark||{}).id||0); clearInterval(RK.t); RK.t=setInterval(rkPoll,1000); RK.before=old; for(const [f,n] of ranks) RK.sent[f]=n; A().csr.plan=d.plan; const F=new Set(ranks.map(r=>r[0])); RK.held=RK.held.filter(h=>!F.has(h.faction)).concat(d.held||[]); RK.step='saved'; RK.edit=''; redraw(); rkDraw(); return true; }
+  RK.mark=Math.max(RK.mark,(d.mark||{}).id||0); clearInterval(RK.t); RK.t=setInterval(rkPoll,1000); RK.before=old; for(const [f,n] of ranks) RK.sent[f]=n; A().csr.plan=d.plan; const F=new Set(ranks.map(r=>r[0])); RK.held=RK.held.filter(h=>!F.has(h.faction)).concat(d.held||[]); RK.out=RK.out.filter(q=>!F.has(q.faction)).concat(d.out||[]); RK.step='saved'; RK.edit=''; redraw(); rkDraw(); return true; }
 function rkType(e){ const f=e.target.closest('[data-rkform]'); if(!f) return; e.preventDefault(); const v=f.rep.value.replace(/[\s,]/g,''); if(!/^\d{1,9}$/.test(v)){ RK.err='Rep must be a whole number.'; rkDraw(); return; } rkSave([[f.dataset.rkform,+v]],true); }
 async function rkClick(e){
   const r=e.target.closest('[data-rkrow]'), b=e.target.closest('[data-rk]'), k=b&&b.dataset.rk, all=()=>rkGood().map(r=>[r.faction,r.rep]);
@@ -109,7 +110,7 @@ async function rkClick(e){
   else if(k==='press'){ b.disabled=true; const d=await rkDo({do:'press'}); if(d.rows) RK.d=d; rkDraw(); }
   else if(k==='tone'){ const d=await rkDo({do:'tone',on:b.getAttribute('aria-checked')!=='true'}); if(d.ok) RK.d={...(RK.d||{}),tone:d.tone}; else RK.err=d.error; rkDraw(); }
   else if(k==='done'){ b.disabled=true; clearInterval(RK.t); const d=await rkDo({do:'stop'}); if(d.ok) RK.d=d; RK.step='save'; await rkSave(all()); }
-  else if(k==='undo'){ const d=await rkDo({do:'undo',channel:currentChannel,account:currentAccount}); if(!d.ok){ RK.err=d.error; rkDraw(); return; } RK.mark=Math.max(RK.mark,(d.mark||{}).id||0); A().csr.plan=d.plan; Object.assign(RK,{step:'undone',held:[],before:null,sent:{},err:'',edit:''}); redraw(); rkDraw(); }
+  else if(k==='undo'){ const d=await rkDo({do:'undo',channel:currentChannel,account:currentAccount}); if(!d.ok){ RK.err=d.error; rkDraw(); return; } RK.mark=Math.max(RK.mark,(d.mark||{}).id||0); A().csr.plan=d.plan; Object.assign(RK,{step:'undone',held:[],out:[],before:null,sent:{},err:'',edit:''}); redraw(); rkDraw(); }
 }
 document.addEventListener('click',e=>{ if(e.target.closest('[data-rk="start"]')) rkOpen(false); });
 addEventListener('pagehide',()=>{ if(rkReading()) fetch('/api/ranks',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"do":"stop"}',keepalive:true}).catch(()=>{}); });

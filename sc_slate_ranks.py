@@ -52,8 +52,8 @@ function ranksCard(r, put) {
 function ranksDone(a, did) {
   if (!a.ok) return {n: null, t: 'NOT SAVED', small: /^Not saved/.test(a.error || '') ? 'THE SETTINGS FILE COULD NOT BE WRITTEN' : String(a.error || 'CSR DOES NOT ANSWER').replace(/\.$/, '').toUpperCase(), held: [], c: '', keys: [['CLOSE', '', 0], ['TRY AGAIN', did, 1]]};
   if (a.did === 'undone') return {n: null, t: 'NOT SAVED', small: 'REP IS AS BEFORE', held: [], c: 'h', keys: [['SAVE AGAIN', 'save', 0], ['CLOSE', '', 1]]};
-  const held = (a.held || []).map(h => [String(h.name).toUpperCase() + ' NOT SAVED', 'A CONTRACT NEEDS ' + String(h.needs).toUpperCase()]);
-  return {n: a.n, t: (a.n === 1 ? 'FACTION' : 'FACTIONS') + ' SAVED', small: '', held, c: 'g', keys: [...(a.n ? [['UNDO', 'undo', 0]] : []), ...(held.length ? [['SAVE ANYWAY', 'anyway', 0]] : []), ['CLOSE', '', 1]]};
+  const held = (a.held || []).map(h => [String(h.name).toUpperCase() + ' NOT SAVED', 'A CONTRACT NEEDS ' + String(h.needs).toUpperCase()]), out = (a.out || []).map(q => [String(q.name).toUpperCase() + ' NOT SAVED', String(q.why).replace(/\.$/, '').toUpperCase()]);
+  return {n: a.n, t: (a.n === 1 ? 'FACTION' : 'FACTIONS') + ' SAVED', small: '', held: [...held, ...out], c: 'g', keys: [...(a.n ? [['UNDO', 'undo', 0]] : []), ...(held.length ? [['SAVE ANYWAY', 'anyway', 0]] : []), ['CLOSE', '', 1]]};
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {ranksView, ranksBox, ranksCard, ranksDone});
 """
