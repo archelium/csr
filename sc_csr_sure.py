@@ -1,7 +1,7 @@
 """Asking before something is deleted, cleared or replaced. A small popup at the button that was clicked, for all pages of CSR, and a light form
 for a part in a slot.
 
-sureAsk({t: title, n: what goes, by name, b: a line, lost: it can't be undone, go: the button}, run, no, mid): run() after a yes, no() after Cancel.
+sureAsk({t: title, n: what goes, by name, b: a line, lost: it can't be undone, go: the button, red: it throws something away. Delete, Remove, Discard and what is lost are red by themselves}, run, no, mid): run() after a yes, no() after Cancel.
 With {mid: 'Discard'} a third button stands between Cancel and the yes, mid() after it: Save, Discard, Cancel.
 It stands at the button of the click it comes from. at: another element, for a menu that closes or an answer that comes later. at: null, or no
 click at all: a window in the middle.
@@ -15,7 +15,7 @@ SURE_CSS = r"""
 /* .mb is also a mount in Loadouts, a window's text has no box */
 .modal .mb{background:none;box-shadow:none;border-radius:0}#sureModal.at.on{display:block}#sureModal.at{padding:0;background:none;backdrop-filter:none;pointer-events:none}#sureModal.at .modal{position:absolute;box-sizing:border-box;pointer-events:auto;width:max-content;min-width:12rem;max-width:min(21rem,calc(100vw - 16px));padding:.8rem .9rem .85rem;text-align:left;box-shadow:inset 0 0 0 1px var(--l3),var(--menu-shadow)}
 #sureModal.at .mh{font-size:1rem;margin:0 0 .15rem}#sureModal.at .mb{font-size:.9rem;line-height:1.4;margin:0 0 .75rem}#sureModal.at .mb:empty{display:none}#sureModal.at .mb p+p{margin-top:.1rem}#sureModal.at .mactions{justify-content:flex-end;gap:.45rem}#sureModal.at .mbtn{padding:.4rem .85rem;font-size:.9rem}@media(pointer:coarse){#sureModal.at .mbtn{padding:.65rem 1.1rem}}
-#sureMid[hidden]{display:none}#sureModal .nm{color:var(--tx);font-weight:var(--w-strong);overflow-wrap:anywhere}#sureModal .mb p{margin:0}#sureModal .mb p+p{margin-top:.35rem}
+#sureGo.red{background:none;color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad);border-color:transparent}#sureGo.red:hover{background:var(--hover-tint)}#sureMid[hidden]{display:none}#sureModal .nm{color:var(--tx);font-weight:var(--w-strong);overflow-wrap:anywhere}#sureModal .mb p{margin:0}#sureModal .mb p+p{margin-top:.35rem}
 .hx-a button.sure,.gr .hx-a button.sure{width:auto;padding:0 .6rem;white-space:nowrap;font-size:.82rem;font-weight:var(--w-strong);color:var(--bad);background:var(--menu-bg);box-shadow:inset 0 0 0 1px var(--bad)}.s-btn.sure{color:var(--bad)}
 """
 
@@ -40,7 +40,7 @@ function sureAsk(o,run,no,mid){
     m.addEventListener('mousedown',e=>e.stopPropagation()); m.addEventListener('click',e=>{ e.stopPropagation(); if(e.target===m||e.target.closest('#sureNo')) sureShut(false); else if(e.target.closest('#sureMid')) sureShut('mid'); else if(e.target.closest('#sureGo')) sureShut(true); }); document.body.append(m); }
   // the button of the click. In a menu that is closed by now: the menu's own button
   let at=o.at===undefined?SURE.hit:o.at; if(at&&!sureSeen(at)){ const M=at.isConnected&&at.closest('[id]'), b=M&&document.querySelector(`[aria-controls="${M.id}"]`); at=sureSeen(b)?b:null; }
-  Object.assign(SURE,{at,open:Date.now(),sec:sureSec(),run,no:no||null,mid:mid||null,from:document.activeElement}); $('#sureT').textContent=o.t; $('#sureGo').textContent=o.go; $('#sureMid').textContent=o.mid||''; $('#sureMid').hidden=!o.mid;
+  Object.assign(SURE,{at,open:Date.now(),sec:sureSec(),run,no:no||null,mid:mid||null,from:document.activeElement}); $('#sureT').textContent=o.t; $('#sureGo').textContent=o.go; $('#sureGo').classList.toggle('red',!!o.red||!!o.lost||/^(Delete|Remove|Discard)/.test(o.go)); $('#sureMid').textContent=o.mid||''; $('#sureMid').hidden=!o.mid;
   $('#sureB').innerHTML=(o.n?`<p class="nm">${esc(o.n)}</p>`:'')+(o.b?`<p>${esc(o.b)}</p>`:'')+(o.lost?"<p>This can't be undone.</p>":''); m.classList.toggle('at',!!at); m.classList.add('on'); sureMove(); $('#sureNo').focus({preventScroll:true}); clearInterval(SURE.watch); if(at) SURE.watch=setInterval(sureMove,250);
 }
 const sureSec=()=>typeof section==='undefined'?'':section;

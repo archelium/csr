@@ -11,7 +11,7 @@ class Foot(unittest.TestCase):
 
     def test_everything_the_old_icons_did_is_there_once(self):
         for i in ("navKestrel", "bellBtn", "bellBadge", "dataBtn", "scopeBtn", "acctList", "refreshBtn", "themeBtn", "themeIc", "themeTx",
-                  "issuesLnk", "aboutBtn", "aboutVer", "smState", "smBody", "smActs", "gen", "mainHint", "hintSet", "hintNo"):
+                  "issuesLnk", "aboutBtn", "verLine", "smState", "smBody", "smActs", "gen", "mainHint", "hintSet", "hintNo"):
             self.assertEqual(self.PAGE.count(f'id="{i}"'), 1, i)
 
     def test_every_row_has_a_name(self):

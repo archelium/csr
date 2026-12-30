@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-six 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-seven 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -143,6 +143,46 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.48] — 2026-12-30
+
+### New in CSR
+- **Site Plans:** With Site Plan in Places shows all 1,595 places with a plan, planet by planet. A button at every stop of the Mission Plan and on What's Next.
+- **Your Ships:** New name for Ships in the menu, with a search field.
+- **Reading Ranks:** A guide in three steps with pictures. Done saves everything, with Undo. Click a rank to type the rep.
+- **Tones While Reading:** A soft tone for every faction read, another one for Scroll Down.
+- **Version Number:** At the bottom of the menu, on every page. A click opens What's New.
+
+### New in Kestrel
+- **Large Map:** The map is the large card on MAIN. The ship takes over when you are hit, locked or down.
+- **Where You Died on the Map:** Mark with the floor on site maps. The card stays until you stand there.
+- **Missing Position:** The map says what turns the live position on.
+- **Reading Ranks:** Shows how many factions are read and which are missing.
+
+### Improved
+- **HOLD:** Only its own key turns it on. Hits on your shields still show the ship.
+- **No Live Data:** Kestrel says what to do.
+- **Kestrel on Phones:** The map comes first, more room for the keys.
+- **Updates:** One page with one button for every step, What's New beside it, older versions included.
+- **Way Back:** At the top left on every page. It leads to where you came from.
+- **Places:** Site Plan is the main button, a click on the picture opens it too. Places with the same name show their direction or position.
+- **Loadouts:** Share and Randomize have words, rare actions are under "…".
+- **Missions:** Shows how many missions are open now.
+- **Deleting:** The button that deletes has a red outline.
+- **Search:** The same field on every page. Press / to jump to it.
+- **What's Next:** One click from a tracked blueprint, clearer steps.
+- **Reputation:** Factions without rep are folded.
+- **Shop Prices:** Updated without a new version, with the date and the patch if it isn't yours.
+
+### Fixed
+- **Site Maps:** Fixed floors without walls after a slow start.
+- **Armor in 3D:** Labels, emblems, stripes and patterns are in their place. New pictures of all armor.
+- **Reputation:** Contracts done in a party count with your share of the rep.
+- **Ranks From mobiGlas:** Contracts finished after the reading are added correctly.
+- **Flight & Travel:** Places open in CSR instead of the wiki. Highest G says when it comes from a crash.
+- **Places:** Enter in the search opens the place that was found, not its neighbor.
+- **Your Ships:** Loadouts opens the ones you have instead of a new one.
+- **CSR on Phones:** Fixed unreadable names in the tables of Missions, Combat and Your Machine.
 
 ## [2.0.0-beta.47] — 2026-12-30
 

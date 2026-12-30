@@ -1,15 +1,18 @@
 """Where to get an item: the card on its page in the Catalog, the lowest price for the lists.
 
-sc_sources.json is from the game files (loot, contract rewards), sc_shops.json from UEX. Both are made by tools/build_shops.py and come with
-CSR, no server is asked. Without sc_shops.json the prices are gone and the rest stays. An item nothing is found for is "Not Known"."""
+sc_sources.json is from the game files (loot, contract rewards), sc_shops.json from Cornerstone. Both are made by tools/build_shops.py and come
+with CSR. Newer prices come from CSR's GitHub (sc_prices.py). Without any the prices are gone and the rest stays. An item nothing is found for is "Not Known"."""
 import gzip
 import hashlib
 import json
 import os
 import threading
 
+import sc_prices
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 _LOCK, _GZ = threading.Lock(), {}
+PRICES = sc_prices.Prices(os.path.join(HERE, "sc_shops.json"))
 
 
 def _read(name, *keys):
@@ -22,18 +25,18 @@ def _read(name, *keys):
 
 
 def payload():
-    """{"loot": [class], "gives": {class: [who]}, "shops", "items", "from", "date"}, the last four empty without the prices."""
-    game, uex = _read("sc_sources.json", "loot", "gives"), _read("sc_shops.json", "shops", "items")
+    """{"loot": [class], "gives": {class: [who]}, "shops", "items", "from", "date", "patch", "rev"}, all but the first two empty without the prices."""
+    game, (uex, rev) = _read("sc_sources.json", "loot", "gives"), PRICES.current()
     return {"loot": game.get("loot", []), "gives": game.get("gives", {}), "shops": uex.get("shops", []), "items": uex.get("items", {}),
-            "from": uex.get("from", ""), "date": uex.get("date", "")}
+            "from": uex.get("from", ""), "date": uex.get("date", ""), "patch": uex.get("patch", ""), "rev": rev[:12]}
 
 
 def answer(etag=None):
     """(code, body, content type, headers) for /api/shops."""
     with _LOCK:
-        if not _GZ:
+        if _GZ.get("of") != (PRICES.state() or {}).get("rev", ""):
             b = json.dumps(payload(), ensure_ascii=False, separators=(",", ":")).encode()
-            _GZ.update(rev=hashlib.sha256(b).hexdigest()[:16], gz=gzip.compress(b, 6))
+            _GZ.update(of=(PRICES.state() or {}).get("rev", ""), rev=hashlib.sha256(b).hexdigest()[:16], gz=gzip.compress(b, 6))
     head = {"ETag": f'"{_GZ["rev"]}"', "Cache-Control": "no-cache"}
     if etag and _GZ["rev"] in etag:
         return 304, b"", "application/json", head
@@ -64,6 +67,8 @@ SHOPS_JS = r"""
 const WG={d:null,p:null,loot:null,paid:{},who:''};
 // your own last purchases, for the account on the page
 async function wgPaid(){ const k=currentChannel+'|'+currentAccount; if(WG.who===k) return; const d=await fetch('/api/paid?channel='+encodeURIComponent(currentChannel)+'&account='+encodeURIComponent(currentAccount)).then(r=>r.ok?r.json():{}).catch(()=>({})); WG.who=k; WG.paid=d; }
+// the patch of the prices where it isn't the one you play
+const wgPatch=(p,mine)=>{ const n=s=>(/^\d+\.\d+/.exec(s||'')||[''])[0], a=n(p), b=n(mine===undefined?((A()||{}).career||{}).build:mine); return a&&b&&a!==b?`, Patch\u00a0${a}`:''; };
 const wgLoad=()=>WG.p=WG.p||fetch('/api/shops').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ WG.d=d; WG.loot=new Set(d.loot); return d; }).catch(()=>{ WG.p=null; return null; });
 const wgOf=c=>((WG.d||{}).items||{})[c]||[];
 // the lowest price of a row with all its looks, null when none is for sale
@@ -71,7 +76,12 @@ const shopLow=r=>{ if(!WG.d) return null; let low=null; for(const c of [r.c,...(
 // the last column of a list, only where something is for sale
 const IT_PRICE=['Price, aUEC',(x,r)=>shopLow(r)];
 // a list that is open when the data arrives is drawn again where it stands
-const wgNeed=()=>{ if(WG.d||WG.p) return; wgLoad().then(d=>{ if(!d||!IT.d) return; const box=document.querySelector('#itT'); if(section==='items'&&box&&!IT.sel){ const y=box.scrollTop; itTable(); box.scrollTop=y; } else if(section==='loadouts'&&LO.list) loDraw(); }); };
+const wgLists=()=>{ if(!IT.d) return; const box=document.querySelector('#itT'); if(section==='items'&&box&&!IT.sel){ const y=box.scrollTop; itTable(); box.scrollTop=y; } else if(section==='loadouts'&&LO.list) loDraw(); };
+const wgNeed=()=>{ if(WG.d||WG.p) return; wgLoad().then(d=>{ if(d) wgLists(); }); };
+// CSR got newer prices: what is on the screen shows them, an open list of shops stays open
+function wgNews(p){ if(!p||!WG.d||WG.d.rev===p.rev||WG.busy) return; WG.busy=true; WG.p=null; wgLoad().then(d=>{ WG.busy=false; if(!d) return;
+  const s=document.querySelector('.wg[data-wgc]'), a=s&&WG_ARGS[s.dataset.wgc]; if(a){ const y=s.querySelector('.s-bd').scrollTop, had=s.contains(document.activeElement); s.outerHTML=wgHtml(s.dataset.wgc,...a,!!s.dataset.wgo); const n=document.querySelector('.wg .s-bd'); if(n){ n.scrollTop=y; if(had){ n.tabIndex=-1; n.focus({preventScroll:true}); } } }
+  else wgLists(); }); }
 const wgDay=(date,old)=>{ const t=new Date(date+'T12:00:00'); t.setDate(t.getDate()-old); return dayShort(`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`); };
 // [kind, name, small text, value] of one look: shops, blueprint, contracts, the edition's source, loot
 function wgRows(c,bps=[],from=''){
@@ -83,7 +93,7 @@ const WG_SOME=5;
 function wgHtml(c,bps,from,own,all){
   const R=wgRows(c,bps,from), d=WG.d; if(!R) return ''; if(!R.length&&own) return '';
   const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):x==null?'':wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
-  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))||'<div class="s-empty">Not Known</div>','','wg').replace(/<\/section>$/,()=>(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}</small>`:'')+'</section>');
+  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))||'<div class="s-empty">Not Known</div>','','wg').replace(/<\/section>$/,()=>(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}${wgPatch(d.patch)}</small>`:'')+'</section>').replace(/^<section/,()=>`<section data-wgc="${attrEsc(c)}"${all?' data-wgo="1"':''}`).replace('<div class="s-bd"','<div class="s-bd" data-keep="wg"');
 }
 // the shops that were left out
 const WG_ARGS={};

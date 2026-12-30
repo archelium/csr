@@ -5,6 +5,15 @@ every card, --gp the gap between them, --sel and --selt the glow of a row and of
 
 The tokens at the top are for everything, the menu and the windows too. The rules inside .s-page are for the pages."""
 
+import re
+
+
+def readable(css):
+    """The style sheet with no text under 11.5 pixels. A small size in rem falls below that in small windows.
+    One written as calc() stays as it is: the line in the logo."""
+    return re.sub(r"font-size:(0?\.\d+)rem", lambda m: m[0] if float(m[1]) > .83 else f"font-size:max(11.5px,{m[1]}rem)", css)
+
+
 LEAN_CSS = r"""
 /* ==== flat cards: tokens. --l1 outlines, --l2 lines between rows, --l3 the strong line ==== */
 :root{
@@ -28,15 +37,13 @@ LEAN_CSS = r"""
 }
 /* ==== the menu, the same on every page ==== */
 .s-nav{width:11.5rem;padding-top:1rem;background:var(--menu);border-right:1px solid var(--l1);box-shadow:none}main{margin-left:11.5rem}
-.s-brand{padding:0 .8rem 1rem 1.2rem;gap:.65rem}.s-brand svg{height:2.6rem;width:2.1rem;filter:none}.s-brand b{font-size:1.3rem}.s-brand span{font-size:.68rem}
+.s-brand{padding:0 .8rem 1rem 1.2rem;gap:.65rem}.s-brand svg{height:2.6rem;width:2.1rem;filter:none}.s-brand b{font-size:1.3rem}.s-brand span{font-size:calc(.68rem)}
 .s-i{height:1.8rem;margin:0;padding-left:1.35rem;border-radius:0;font-size:.93rem}.s-i.sub{height:1.65rem;margin:0;padding-left:2.2rem}.s-i>svg:first-child{width:.95rem;height:.95rem;stroke-width:1.25}
 .s-i.on{background:var(--sel);box-shadow:none}.s-i.on::before{display:none}
 .s-nav hr{margin:.5rem 1.35rem;background:var(--l2);box-shadow:none}.s-foot .dot{width:.5rem;height:.5rem;box-shadow:none}
-/* the update notice: sizes in rem like the menu, its longest title fits */
-.s-foot>#updBox:not(:empty){margin:0 1rem .5rem}.uentry{height:2.7rem;padding:0 .5rem;gap:.5rem}.uentry .ue-i,.uentry .ue-i svg{width:1.15rem;height:1.15rem}.uentry>span:nth-child(2){flex:1;min-width:0}.uentry b,.uentry small{overflow:hidden;text-overflow:ellipsis}.uentry b{font-size:.86rem}.uentry small{font-size:.74rem;margin-top:.1rem}.uentry .ue-c{display:none}.uentry .ue-p{left:.5rem;right:.5rem}
 .scopemenu,.bellmenu,.kpop{left:12rem}.kpop{left:12rem!important}
 /* the windows */
-.set-tabs button[aria-selected="true"]{background:var(--sel);color:var(--tx);box-shadow:none}.useg button.on{background:var(--selt);color:var(--tx);box-shadow:none}.uopt.on{background:var(--sel);box-shadow:var(--btns)}
+.set-tabs button[aria-selected="true"]{background:var(--sel);color:var(--tx);box-shadow:none}
 /* ==== the pages ==== */
 .s-page{
   --in:.9rem;--gp:.7rem;padding:.9rem 1.4rem 1.1rem;gap:var(--gp);
@@ -54,7 +61,8 @@ LEAN_CSS = r"""
   .s-btn{height:1.8rem;padding:0 .9rem;border-radius:2px;font-size:.88rem}.s-btn.s{height:1.5rem;padding:0 .6rem;font-size:.82rem}
   .s-btn.p,a.s-btn.p{background:none;box-shadow:inset 0 0 0 1px var(--accent-hi);color:var(--accent-text)}.s-btn.p:hover{background:var(--accent-dim)}
   .s-inp{height:1.9rem;padding:0 2rem 0 .1rem;border-radius:0;background:none;box-shadow:inset 0 -1px 0 var(--l3)}
-  .s-find .s-inp{padding-right:2rem}.s-clr{top:.12rem;right:0;width:1.65rem;height:1.65rem;border-radius:2px}
+  [data-repform] .s-inp{padding:0 .7rem;border-radius:2px;background:var(--wellbg);box-shadow:inset 0 0 0 1px var(--l3)}
+  .s-find .s-inp{height:2rem;padding:0 2.1rem 0 2.2rem;border-radius:2px;background:var(--wellbg);box-shadow:inset 0 0 0 1px var(--l3)}.s-find .s-inp:focus{box-shadow:inset 0 0 0 1px var(--accent-hi);outline:0}.s-clr{top:.18rem;right:.2rem;width:1.65rem;height:1.65rem;border-radius:2px}
   .s-seg{padding:0;gap:0;border-radius:0;border-bottom:1px solid var(--l1);background:none;box-shadow:none}.s-seg>*{height:1.7rem;padding:0 .8rem;border-radius:0;font-size:.88rem}
   .s-seg>.on{background:var(--selt);color:var(--tx);box-shadow:inset 0 -1px 0 var(--accent-hi)}.s-seg>select{padding-right:1.7rem}.s-seg>select.on{background:var(--chev) no-repeat right .6rem center,var(--selt)}
   .s-seg.s>*{height:1.45rem;padding:0 .7rem;font-size:.82rem}.s-hd .s-seg{border:0;margin-right:0}
@@ -72,7 +80,7 @@ LEAN_CSS = r"""
   .s-cols .bs i,.s-cols .bs .on i{width:.4rem;background:var(--g4);box-shadow:none}.s-cols .bs .on i{background:var(--accent-hi)}
   /* reputation */
   .s-rh{grid-template-columns:5.2rem minmax(0,1fr);padding:.7rem var(--in) .5rem}.s-rh .big{font-size:1.8rem}#repRul{grid-column:1/-1;min-width:0}
-  .s-facs{gap:.3rem}.s-facs .s-ring{align-content:center;font-size:.92rem}.s-facs .s-ring .s-coin{width:min(6.4rem,8.6vh)}.s-facs .s-sel{background:radial-gradient(circle closest-side at 50% 44%,var(--shine) 45%,var(--shine2) 76%,transparent)!important}.s-facs .s-sel .s-coin{filter:drop-shadow(0 0 .45rem var(--accent))}
+  .s-facs{gap:.3rem}.s-facs.few{flex:none;grid-auto-rows:max-content;align-content:start;row-gap:1.1rem;padding-top:.5rem}.s-facs .s-ring{align-content:center;font-size:.92rem}.s-facs .s-ring .s-coin{width:min(6.4rem,8.6vh)}.s-facs .s-sel{background:radial-gradient(circle closest-side at 50% 44%,var(--shine) 45%,var(--shine2) 76%,transparent)!important}.s-facs .s-sel .s-coin{filter:drop-shadow(0 0 .45rem var(--accent))}
   /* the scale takes the free width, so a value stays by its name */
   .s-st{grid-template-columns:1.2rem minmax(0,11rem) 4rem 4.6rem minmax(5rem,1fr) 2.2rem;gap:.8rem;margin:0 -.5rem;padding-left:.5rem;padding-right:.5rem}
   .s-opn{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));grid-template-rows:minmax(7rem,15rem);grid-auto-rows:0;gap:0 .6rem;overflow:hidden}.s-opn .s-tile>span:last-child{font-size:.88rem}
@@ -135,6 +143,7 @@ LEAN_CSS = r"""
   .s-hero{grid-template-columns:24rem minmax(0,1fr)}.s-misg{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}.s-gatl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2rem;align-content:start}
 }}
 @media(min-width:901px) and (max-width:1899px){.s-page{.s-rep{grid-template-columns:minmax(0,1.14fr) minmax(0,1fr)}.s-facs{gap:.1rem}.s-facs .s-ring{font-size:.8rem}.s-facs .s-ring small{font-size:.74rem}}}
+@media(max-width:1500px){.s-page{.s-bstage .nm{font-size:1.65rem}.s-bstage .nm.long{font-size:1.3rem}}}
 @media(min-width:1900px) and (max-width:2300px){.s-page{.s-facs{gap:.1rem}.s-facs .s-ring{font-size:.85rem}}}
 @media(min-width:1700px){.s-page .s-m3.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* a low window: the pictures of the next standing need the room */
@@ -142,9 +151,9 @@ LEAN_CSS = r"""
 @media(min-height:1250px){.s-page .s-st{padding-top:.42rem;padding-bottom:.42rem}}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}
-  #uRail{width:100%;height:2.2rem;margin:0 0 .5rem;border-radius:2px;border-color:var(--l2)}#uRail svg{width:1.3rem;height:1.3rem}.s-kes{margin:0 0 .4rem}
+  .s-kes{margin:0 0 .4rem}
   .scopemenu,.bellmenu{left:4rem}.kpop:not(.sheet){left:4rem!important}
-  .s-page{--in:.75rem;padding:.8rem;.s-need,.s-need.paid{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-st{grid-template-columns:1.2rem minmax(0,1fr) 3.4rem 4.4rem minmax(3rem,.6fr) 1.8rem;gap:.5rem}.pay-r{grid-template-columns:minmax(0,1fr) 5.9rem 4.4rem}.s-rh,.s-hero{grid-template-columns:minmax(0,1fr)}.s-rh>.s-coin{width:5rem}.s-facs{grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr))}.s-facs .s-ring .s-coin{width:4rem}}
+  .s-page{--in:.75rem;padding:.8rem;.s-board>.s-hd{height:auto}.s-need,.s-need.paid{grid-template-columns:2.4rem minmax(0,1fr) 4rem}.s-st{grid-template-columns:1.2rem minmax(0,1fr) 3.4rem 4.4rem minmax(3rem,.6fr) 1.8rem;gap:.5rem}.pay-r{grid-template-columns:minmax(0,1fr) 5.9rem 4.4rem}.s-rh,.s-hero{grid-template-columns:minmax(0,1fr)}.s-rh>.s-coin{width:5rem}.s-facs{grid-template-columns:repeat(auto-fill,minmax(7.6rem,1fr))}.s-facs .s-ring .s-coin{width:4rem}}
 }
 /* ==== the Overview: the ships over the full width, four cards below ==== */
 .s-page.s-over{

@@ -498,6 +498,11 @@ class Page(unittest.TestCase):
         js = "arm([{...base,k:'beam',hs:1,fx:{...base.fx,fl:[['x',1,1,0,0,.1,.1,.1,1,0,[1,1,1]]]},bm:[[[.1,.2,1],.01,1,30,20,5,.25],[[.1,.2,1],.02,1,30,20,3,.25]]}]);" + self.HEAT + "const a=O.act,S=[];const draw=()=>{S.length=0;V.bolt(a.g.m[0].bm,[0,0,0],Show3D.M4.id(),4,1,(p,q)=>S.push([...p,...q]))};draw();const first=JSON.stringify(S),off=z=>Math.max(...S.filter(s=>-s[2]>=z&&-s[2]<z+.5).map(s=>Math.hypot(s[0],s[1])));const A=[S.length>380,S.length<900,Math.hypot(...S[0].slice(0,3))<.01,off(0)<off(3)];run(.3);draw();A.push(JSON.stringify(S)!==first);V.fire(true);run(.5);A.push(a.fl.length>0,V.trig);return A"
         self.assertEqual(node(self.ACT + js), [True] * 7)
 
+    def test_labels_of_armor(self):
+        """Where a label sits is in the color bytes of the older files: the star on the forehead of the G-2. A triangle parked on one spot of the sheet shows none. Bare metal without a tint is not black."""
+        js = "const n=6,b=new ArrayBuffer(n*24),B=new Uint8Array(b),D=new DataView(b);[[227,165,160,255],[227,165,160,255],[227,165,160,255],[140,210,221,255],[16,3,215,255],[6,82,207,255]].forEach((c,i)=>{B.set(c,i*24+16);D.setUint16(i*24,i%3*600,true);D.setUint16(i*24+2,i%3===1?900:0,true)});const J=Show3D.labels({nv:n,sc:[5e-5,5e-5,5e-5],draws:[[0,0,6,0,6,[1,1,0,0]]],mats:[{B:[{mode:2,pal:0,tint:[0,0,0]},{mode:2,pal:1,tint:[0,0,0]},{mode:0,pal:0,tint:[0,0,0]}]},0]},b,[0,1,2,3,4,5]),s=J.draws[0][5],at=i=>[0,1].map(k=>{const v=D.getUint16(i*24+20+k*2,true)/65535*s[4+k]+s[6+k];return +(((v%1)+1)%1).toFixed(3)});return [s.length,at(0),at(3),at(4),[0,1,2,3,4,5].map(i=>B[i*24+19]),B[16],J.mats[0].B.map(l=>l.tint[0]),J.l2]"
+        self.assertEqual(node(js), [8, [.01, .972], [.966, .137], [.859, .266], [0, 0, 0, 255, 255, 255], 255, [1, 0, 0], 1])
+
     def test_what_every_weapon_does_is_complete(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
             m = json.load(fh)

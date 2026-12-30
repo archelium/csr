@@ -110,8 +110,14 @@ def places_gz():
             d = places(cat, sc_poi_data)
             text = json.dumps(d, ensure_ascii=False, separators=(",", ":"))
             rev = "%08x" % zlib.crc32(text.encode("utf-8"))
-            _FILE.update(rev=rev, gz=gzip.compress(('{"rev":"%s",' % rev + text[1:]).encode("utf-8"), 6, mtime=0))
+            _FILE.update(rows=cat.rows, plans=set(d["d"]), rev=rev, gz=gzip.compress(('{"rev":"%s",' % rev + text[1:]).encode("utf-8"), 6, mtime=0))
         return _FILE["rev"], _FILE["gz"]
+
+
+def has_plan(p):
+    """Whether CSR has a site plan of this place of the list."""
+    i = p.get("i")
+    return i is not None and bool(places_gz()[0]) and i in _FILE["plans"] and list(_FILE["rows"][i]["xyz"]) == list(p.get("xyz") or ())
 
 
 def places_answer(etag=None):
@@ -223,14 +229,14 @@ def _path(core):
 
 
 def load(core):
-    """{"set": {mission id: place key}, "own": [place keys], "order": [stop ids], "last": {...}, "kestrel": {...}}"""
+    """{"set": {mission id: place key}, "own": [place keys], "order": [stop ids], "last": {...}, "kestrel": {...}, "used": 1 once a route went to Kestrel}"""
     try:
         with open(_path(core), encoding="utf-8") as fh:
             d = json.load(fh)
     except (OSError, ValueError):
         d = {}
     d = d if isinstance(d, dict) else {}
-    want = {"set": dict, "own": list, "order": list, "last": dict, "kestrel": dict}
+    want = {"set": dict, "own": list, "order": list, "last": dict, "kestrel": dict, "used": int}
     return {k: d[k] if isinstance(d.get(k), t) else t() for k, t in want.items()}
 
 
@@ -419,7 +425,7 @@ def accepted(p, match=None):
 
 def brief(p, cat=None, match=None):
     """plan() for the small box on What's Next: the same stops in the same order. {"n", "placed", "live", "at", "s", "less" (seconds
-    shorter than as accepted, None when that can't be flown), "systems", "start", "stops": [{name, s, task, more}], "body": the first
+    shorter than as accepted, None when that can't be flown), "systems", "start", "stops": [{name, s, task, more, with a site plan: i its row, plan 1}], "body": the first
     stop's, "acc": [[row of the mission list or None, title]] of every accepted one, "route": unit vectors of the stops there, "globe": [unit vectors], "open": [titles without a place]}"""
     cat = sc_csr_data.catalog() if cat is None else cat
     unit = lambda v: [round(x / (math.hypot(*v) or 1) * 1000) for x in v]
@@ -428,7 +434,7 @@ def brief(p, cat=None, match=None):
            "stops": [], "open": [m["title"] for m in p["open"]]}
     for s in p["stops"]:
         what = s["tasks"] if s["un"] or s["lo"] or not s["titles"] else s["titles"]
-        out["stops"].append({"name": s["name"], "s": s["s"], "task": what[0] if what else "", "more": max(0, len(what) - 1)})
+        out["stops"].append({"name": s["name"], "s": s["s"], "task": what[0] if what else "", "more": max(0, len(what) - 1), **({"i": s["i"], "plan": 1} if has_plan(s) else {})})
     if p["body"] and cat:
         out["route"] = [unit(s["xyz"]) for s in ([p["start"]] if p["start"] else []) + p["stops"] if s["body"] == p["body"]]
         pts = [r["xyz"] for r in cat.rows if r["body"] == p["body"]]
@@ -505,7 +511,7 @@ def current(core, live, state=None, log=None):
             p["hold"]["ship"]["name"] = core.ship_namer()(last["ship"]) or p["ship"] or ""
         _HOLD["ids"] = [x["id"] for x in p["stops"]] if live and not p["manual"] else None
         return dict(p, live=live, at=None if live else last.get("at"),
-                    rev=places_gz()[0], kestrel=kestrel_shows(), sent=_sent(store["kestrel"]))
+                    rev=places_gz()[0], kestrel=kestrel_shows(), used=bool(store["used"] or store["kestrel"]), sent=_sent(store["kestrel"]))
 
 
 def _place(body, cat):
@@ -560,6 +566,7 @@ def act(core, body, now):
         elif do == "kestrel":
             if "i" not in body and not here_now["stops"]:
                 return {"ok": False, "error": "The plan is empty."}
+            s["used"] = 1
             s["kestrel"] = dict({"at": round(time.time())}, **({"stops": [_kestrel_stop(dict(cat.rows[_keys(cat)[k]]), cat)]} if "i" in body else {"plan": 1}))
         elif do == "kestrel_off":
             s["kestrel"] = {}

@@ -142,6 +142,23 @@ class Logic(unittest.TestCase):
         self.assertRegex(h, r"Sold Without Buying 90 aUEC")
 
 
+@unittest.skipUnless(NODE, "needs node")
+class WhereARowLeads(unittest.TestCase):
+    PLC = """(globalThis.PLC={p:[['Checkmate',1,0],['Grim HEX',0,0],['Levski',2,0],['Stanton Gateway',-2,0],['Stanton Gateway',-3,0],['Depot',0,0],['Depot',0,0],['Point',1,0]],b:[['Hurston',0],['Crusader',0],['Delamar',2]],s:[['stanton','Stanton'],['pyro','Pyro'],['nyx','Nyx']],f:{7:'Point A of Crusader'},t:[['','city']],a:[''],v:{}},globalThis.plcP=i=>PLC.p[i],globalThis.pSys=i=>PLC.p[i][1]>=0?PLC.b[PLC.p[i][1]][1]:-1-PLC.p[i][1],globalThis.placesBest=ok=>PLC.p.findIndex((p,i)=>ok(i)))"""
+
+    def test_a_place_opens_in_places(self):
+        got = page("(" + self.PLC + ",['Levski','Stanton Gateway (Nyx)','Stanton Gateway (Pyro)','Depot','Point A of Crusader','Teasa Spaceport','Hurston','Checkmate Station','GrimHEX','Depot 008'].map(p2PlaceAt))")
+        self.assertEqual(got, [[2], [4], [3], [5, 6], [7], [], [1], [0], [1], [5, 6]])
+
+    def test_a_name_has_room_on_a_phone(self):
+        self.assertIn("--tw:23.4rem", page("p2Table([['','4rem'],['Name',''],['A','5.6rem',1],['B','4.8rem',1]],[['a','b','c','d']])"))
+
+    def test_a_website_is_marked(self):
+        got = page("[p2Bars([{n:'A',v:1,href:'https://x'}]),p2Bars([{n:'B',v:1,item:'c'}])]")
+        self.assertIn("Opens a Website", got[0])
+        self.assertNotIn("Opens a Website", got[1])
+
+
 class Texts(unittest.TestCase):
     def test_every_scan_phase_has_a_name(self):
         with open(sc_stats.__file__, encoding="utf-8") as fh:

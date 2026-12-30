@@ -21,7 +21,7 @@ PAGES_CSS = r"""
 button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-slot{height:4.5rem}.s-trk b{font-size:1.1rem;display:block}.s-trk>div{min-width:0}.s-trk .s-coin{width:3rem}
 .s-mis{flex:1 1 auto;min-height:14.6rem}
 .s-route.t{grid-template-columns:minmax(0,1fr)}.s-route.t .s-stops{grid-template-columns:repeat(4,minmax(0,1fr))}.s-misg{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:.9rem;flex:1 1 14.6rem;min-height:14.6rem}.s-misg>*{min-height:0;min-width:0}.s-gat .s-bd{min-height:0;display:flex;flex-direction:column}.s-gatl{overflow:hidden auto;flex:1;min-height:0;margin:-.3rem -.6rem;padding:0 .6rem}
-.s-gr{grid-template-columns:1.25rem minmax(0,1fr) auto;gap:.75rem;min-height:2.6rem;width:100%;box-sizing:border-box;padding:.15rem .2rem}.s-gn{min-width:0;text-align:left}.s-gn b{display:block}.s-gn small{display:block;color:var(--lb);font-size:.82rem}.s-got b{color:var(--lb)}.s-minego{height:1.8rem;padding:0 .9rem;margin:-.4rem -.4rem -.4rem .9rem;font-size:.9rem}
+.s-gr{grid-template-columns:1.25rem minmax(0,1fr) auto;gap:.75rem;min-height:2.6rem;width:100%;box-sizing:border-box;padding:.15rem .2rem}.s-have{display:block;color:var(--lb);font-size:.84rem;padding:.1rem .2rem}.s-gn{min-width:0;text-align:left}.s-gn b{display:block}.s-gn small{display:block;color:var(--lb);font-size:.82rem}.s-got b{color:var(--lb)}.s-minego{height:1.8rem;padding:0 .9rem;margin:-.4rem -.4rem -.4rem .9rem;font-size:.9rem}
 .s-gbox{width:1.2rem;height:1.2rem;border-radius:.22rem;background:var(--wellbg);box-shadow:var(--well);display:inline-flex;align-items:center;justify-content:center;flex:none}.s-gbox svg{width:.8rem;height:.8rem;fill:none;stroke:var(--ok);stroke-width:2}
 .s-rcp{display:grid;grid-template-columns:repeat(auto-fit,minmax(13.5rem,1fr));gap:.6rem}.s-rcp>*{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.65rem;align-items:center;padding:.4rem .75rem;border-radius:.35rem;background:var(--wellbg);box-shadow:var(--well);min-width:0}.s-rcp>button{grid-template-columns:1.2rem minmax(0,1fr) auto;cursor:pointer}.s-rcp>button:hover b{color:var(--tx)}.s-rcp>button:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
 .s-rcp .s-gbox{background:var(--panel)}
@@ -43,6 +43,7 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 /* ==== reputation ==== */
 .s-rep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.04fr);gap:.7rem;flex:1}
 .s-facs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:1fr;gap:.2rem;flex:1}.s-facs .s-ring{padding:.2rem 0 .1rem}.s-facs .s-ring .s-coin{width:3.5rem;margin:0 auto}.s-facs .s-ring{line-height:1.2}.s-facs .off{font-weight:var(--w-text)!important;color:var(--lb)}
+.s-facm{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;flex:none;height:2.1rem;line-height:2.1rem;text-align:center;color:var(--lb);border-top:1px solid var(--l2)}.s-facm:hover{color:var(--tx)}.s-facm:focus-visible{outline:2px solid var(--tx);outline-offset:-2px}.s-facm:disabled{cursor:default;opacity:.5}
 .s-facs .s-sel{box-shadow:0 0 0 2px var(--accent-hi)!important}
 .s-rh{display:grid;grid-template-columns:6.6rem minmax(0,1fr);gap:1.2rem;padding:.9rem 1.1rem;align-items:center}.s-rh .big{font-size:2.2rem;font-weight:var(--w-strong);line-height:1.1}
 .s-st{grid-template-columns:1.3rem minmax(0,1fr) 5rem 3.5rem 7rem 2.2rem;gap:.7rem;padding:.22rem .7rem;margin:0 -.7rem}
@@ -159,11 +160,11 @@ function ownDraw(){
 const bpDay=r=>bpOwned().get(r[0])||bpOwned().get('n:'+r[1].toLowerCase());
 const bpTotal=()=>bpAll().length, bpGot=()=>bpAll().filter(bpHas).length;
 const bpPins=()=>prefGet('pins','csr_bp_pins')[currentAccount]||[];
-function bpPinsSet(l){ const m=prefGet('pins','csr_bp_pins'); m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); navCount(); }
+function bpPinsSet(l){ const m=prefGet('pins','csr_bp_pins'); m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); }
 function bpToggle(k){
   const m=prefGet('pins','csr_bp_pins'), had=m[currentAccount]||[], l=had.filter(x=>x!==k);
   if(l.length===had.length) l.unshift(k);
-  m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); if(l.length>had.length) nxFront(k); navCount(); redraw();
+  m[currentAccount]=l; prefSet('pins','csr_bp_pins',m); if(l.length>had.length) nxFront(k); redraw();
 }
 // tracked and still missing, the fewest runs first, the ones without a way last
 const runsOf=x=>x[1]?x[1][6]+(isOff(x[1][0])?1e6:0):1e9;
@@ -171,7 +172,7 @@ const bpTodo=()=>bpPins().map(bpRow).filter(r=>r&&!bpHas(r)).map((r,i)=>[r,planO
 const bpGives=n=>n===1?'1 New Blueprint':`1 to ${Math.min(3,n)} New Blueprints`;
 function bpState(r,p){
   if(r[5]) return ['s-ok','Yours From the Start']; if(!p) return ['','No Known Source'];
-  return isOff(p[0])?['',OFF_NOW]:p[1]?['',`Opens at ${esc(gateOf(p)[1])}`]:['s-ok','Open Now'];
+  return isOff(p[0])?['',OFF_NOW]:p[1]?['',`Opens at ${esc(gateOf(p)[1])}`]:['s-ok','Available'];
 }
 const PIN_SVG='<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M2 1h8v12L6 9.6 2 13z"/></svg>';       // a bookmark, filled while tracked
 const trackBtn=k=>{ const on=bpPins().includes(k); return `<button type="button" class="s-btn s s-tgl ${on?'on':''}" data-track="${esc(k)}">${PIN_SVG}${on?'Untrack':'Track'}</button>`; };
@@ -207,9 +208,9 @@ document.addEventListener('submit',e=>{ const f=e.target.closest('[data-repform]
 const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
-  if(v=at('track')) bpToggle(v);
+  if(v=at('track')){ bpToggle(v); if(!document.activeElement||document.activeElement===document.body){ const b=document.querySelector(`.s-tgl[data-track="${CSS.escape(v)}"],[data-track="${CSS.escape(v)}"]`); if(b) b.focus({preventScroll:true}); } }      // the page was drawn anew, the keyboard stays there
   else if(v=at('next')){ nxFront(v); gotoSec('next'); }
-  else if(v=at('bp')){ Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
+  else if(v=at('bp')){ bpFrom(); Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
   else if(v=at('bpgrp')){ bpReset(); Object.assign(BP,{key:null,grp:v}); gotoSec('blueprints'); }
   else if(v=at('fac')){ REP.f=v; gotoSec('reputation'); }
   else if(v=at('ship')) openShip(v);
@@ -229,10 +230,10 @@ function secOverview(v){
   const cols=none?'<div class="s-empty">Playtime Shows After the First Session</div>'
     :byDay?colsHtml(days.slice(-14).map(([d,h])=>[dayShort(d),h,1,hrs(h)]),{k:2,h:1.35})
     :colsHtml(ord.map(([k,h])=>[esc(pShort(k)),h,inScope(k),hrs(h),`data-col="${attrEsc(k)}" title="${attrEsc(pLabel(k))}"`]),{k:2,h:1.3,mk:cut?`<span class="mk" style="left:${(100*w/ord.length).toFixed(2)}%"></span>`:''});
-  const m=v.missions||{total:0,rate:0}, uee=p&&/(\d{4})$/.exec(p.enlisted||''), sub=p?[uee?`Enlisted ${+uee[1]+930}`:'',p.org_name?esc(p.org_name):''].filter(Boolean).join(', '):'';
+  const m=v.missions||{total:0,rate:0}, uee=p&&/(\d{4})$/.exec(p.enlisted||''), sub=p?[uee?`Enlisted ${uee[1]}`:'',p.org_name?esc(p.org_name):''].filter(Boolean).join(', '):'';
   const fs=Object.keys(planOf().rep).filter(f=>ladder(f).length).sort((a,b)=>repOf(b).done-repOf(a).done||repOf(b).have-repOf(a).have).slice(0,5);
   const got=((A().career||{}).blueprints||[]).slice(0,4), todo=(r=>r&&[r,planOf().path[r[0]]])(nxLead()), st=todo?bpStatus(todo[0]):[];
-  const rings=fs.map(f=>`<button type="button" class="s-ring" data-fac="${attrEsc(f)}">${coinOf(f)}${esc(facShort(f))}<small>${repOn(repOf(f))?esc(repOf(f).now||'Neutral'):'Not Counted'}</small></button>`).join('');
+  const rings=fs.map(f=>`<button type="button" class="s-ring" data-fac="${attrEsc(f)}">${coinOf(f)}${esc(facShort(f))}<small>${repOn(repOf(f))?esc(repOf(f).now||'Neutral'):'Unknown'}</small></button>`).join('');
   const tiles=got.map(r=>`<button type="button" class="s-tile" ${r[6]?`data-bp="${attrEsc(r[6])}"`:'data-goto="blueprints"'} title="${attrEsc(r[0])}">${slotHtml('item',r[8],{sil:bpSil(r[1],r[2])})}<span>${esc(r[0])}</span></button>`).join('');
   $('#content').innerHTML=`<div class="s-page s-over"><div class="s-head"><h1>Overview</h1><div class="rt"><div class="s-who"><div class="s-av">${p&&p.avatar?`<img src="${p.avatar}" alt="">`:icon('profile')}</div><b>${esc(handle)}</b>${goLink('orgs',sub||'Add Your RSI Profile','s-m')}</div>${none||(A().order||[]).length<2?'':scopeSeg('s')}</div></div>`+
     `<div class="s-overg"><section class="s-sec s-ovh"><div class="s-hd"><h2>${none?'Hours Played':`${txt} ${txt==='1'?'Hour':'Hours'} Played`}</h2>${m.total?goLink('missions',`${m.rate} % of ${fmt(m.total)} Missions Done`,'s-m'):''}</div><div class="s-bd"><div class="scene">${none?podStart():''}</div></div></section>`+
@@ -336,11 +337,11 @@ let gatErr='';
 const gatBox=on=>`<span class="s-gbox">${on?'<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6.5l3 3 6-7"/></svg>':''}</span>`;
 // the small line under the name says what it is for
 function gatherBox(){
-  const L=gatherOf(); return `<section class="s-sec s-gat" id="gatSec"><div class="s-hd"><h2>To Gather</h2><span>${gatErr?`<b class="s-err" role="alert">${esc(gatErr)}</b>`:`${L.filter(t=>t.on).length} of ${L.length}`}${mineHead()}</span></div><div class="s-bd"><div class="s-gatl">${L.map(t=>`<button type="button" class="s-row s-gr ${t.on?'s-got':''}" data-gat="${attrEsc(t.n)}" aria-pressed="${t.on}">${gatBox(t.on)}<span class="s-gn"><b class="s-cutoff">${esc(t.n)}</b><small class="s-cutoff" title="${attrEsc(t.f.map(r=>r[1]).join(', '))}">${esc((!t.on&&mineShort(t.n)||(t.f.length>1?`${t.f.length} Blueprints`:t.f[0][1]))+(t.q?`, Quality ${t.q} or Higher`:''))}</small></span><b class="s-n">${amtText(t.v,t.piece)}</b></button>`).join('')}</div></div></section>`;
+  const L=gatherOf(); return `<section class="s-sec s-gat" id="gatSec"><div class="s-hd"><h2>To Gather</h2><span>${gatErr?`<b class="s-err" role="alert">${esc(gatErr)}</b>`:`${L.filter(t=>t.on).length} of ${L.length}`}${mineHead()}</span></div><div class="s-bd"><small class="s-have">Have It</small><div class="s-gatl">${L.map(t=>`<button type="button" class="s-row s-gr ${t.on?'s-got':''}" data-gat="${attrEsc(t.n)}" aria-pressed="${t.on}">${gatBox(t.on)}<span class="s-gn"><b class="s-cutoff">${esc(t.n)}</b><small class="s-cutoff" title="${attrEsc(t.f.map(r=>r[1]).join(', '))}">${esc((!t.on&&mineShort(t.n)||(t.f.length>1?`${t.f.length} Blueprints`:t.f[0][1]))+(t.q?`, Quality ${t.q} or Higher`:''))}</small></span><b class="s-n">${amtText(t.v,t.piece)}</b></button>`).join('')}</div></div></section>`;
 }
 function recipeBox(r){
   const c=recipeOf(r); if(!c) return ''; const R=RCP(), pin=bpPins().includes(r[0]), on=pin?Object.fromEntries(gatherOf().map(t=>[t.n,t.on])):{};
-  return `<section class="s-sec" id="rcpSec" style="flex:none"><div class="s-hd"><h2>Recipe</h2><span>Craft Time ${craftText(c[0])}${mineBtn(r)}</span></div><div class="s-bd"><div class="s-rcp">${c[1].map(([m,v,part,q])=>{ const [n,piece]=R.m[m], t=[part,q?`Quality ${q}+`:''].filter(Boolean).join(', '), body=`<span class="s-gn"><b class="s-cutoff" title="${attrEsc(n)}">${esc(n)}</b><small class="s-cutoff">${esc(t)||'&nbsp;'}</small></span><b class="s-n">${amtText(v,piece)}</b>`; return pin?`<button type="button" class="${on[n]?'s-got':''}" data-gat="${attrEsc(n)}" aria-pressed="${!!on[n]}">${gatBox(on[n])}${body}</button>`:`<div>${body}</div>`; }).join('')}</div></div></section>`;
+  return `<section class="s-sec" id="rcpSec" style="flex:none"><div class="s-hd"><h2>Recipe</h2><span>Craft Time ${craftText(c[0])}${mineBtn(r)}</span></div><div class="s-bd"><small class="s-have" ${pin?'':'style="visibility:hidden"'}>Have It</small><div class="s-rcp">${c[1].map(([m,v,part,q])=>{ const [n,piece]=R.m[m], t=[part,q?`Quality ${q}+`:''].filter(Boolean).join(', '), body=`<span class="s-gn"><b class="s-cutoff" title="${attrEsc(n)}">${esc(n)}</b><small class="s-cutoff">${esc(t)||'&nbsp;'}</small></span><b class="s-n">${amtText(v,piece)}</b>`; return pin?`<button type="button" class="${on[n]?'s-got':''}" data-gat="${attrEsc(n)}" aria-pressed="${!!on[n]}">${gatBox(on[n])}${body}</button>`:`<div>${body}</div>`; }).join('')}</div></div></section>`;
 }
 function gatherDraw(){
   const y=$('.s-gatl'), top=y?y.scrollTop:0, a=document.activeElement, was=a&&a.dataset?a.dataset.gat:null; let e=$('#gatSec'); if(e){ e.outerHTML=gatherBox(); if($('.s-gatl')) $('.s-gatl').scrollTop=top; }
@@ -360,9 +361,9 @@ document.addEventListener('click',e=>{ const b=e.target.closest('[data-gat]'); i
 let MISN=null, misAt=0;                   // the accepted missions, asked for while the page is open
 function misLoad(){
   if(PIC_OFF||document.hidden||Date.now()-misAt<4000) return; misAt=Date.now();
-  fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next'){ misDraw(); nxSteps(); } }).catch(()=>{});
+  fetch('/api/missions',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{ if(!d||JSON.stringify(d)===JSON.stringify(MISN)) return; MISN=d; if(section==='next'){ misDraw(); nxSteps(); } else if(section==='missions') misOpenDraw(); }).catch(()=>{});
 }
-setInterval(()=>{ if(section==='next'){ misLoad(); gatherLoad(); } },5000);
+setInterval(()=>{ if(section==='next'){ misLoad(); gatherLoad(); } else if(section==='missions') misLoad(); },5000);
 function misDraw(){
   const box=$('#misBox'), d=MISN; if(!box) return;
   $('#misN').textContent=d&&d.n?[`${fmt(d.n)} Accepted`,d.placed?`${fmt(d.placed)} With a Place`:'',d.live?'':'Last Known'].filter(Boolean).join(', '):'';
@@ -370,7 +371,7 @@ function misDraw(){
   if(!d.stops.length){ box.innerHTML=`<div class="s-two" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 2rem">${d.open.map(t=>`<div style="padding:.5rem 0;border-bottom:1px solid var(--rule)" class="s-cutoff">${esc(t)}</div>`).join('')}</div>`; return; }
   // the order, the times and the numbers are Mission Plan's. Beside To Gather: no globe, fewer stops
   const S=(d.start?[{name:d.start,task:'Start',go:1}]:[]).concat(d.stops), off=d.start?0:1, less=Math.round((d.less||0)/60), tight=!!box.closest('.s-misg'), most=6;
-  const stop=(s,i)=>{ const n=i+off, nx=S[i+1]; return `<div>${nx&&i<most-1?`<div class="ln ${n===0?'a':''}"></div><span class="km">${nx.s==null?'':planMin(nx.s)}</span>`:''}${discHtml(s.go?'S':n,s.go?'g':n===1?'a':'')}<b title="${attrEsc(s.name)}">${esc(planName(s.name))}</b><small title="${attrEsc(s.task)}">${esc(s.task)}${s.more?` +${s.more}`:''}</small></div>`; };
+  const stop=(s,i)=>{ const n=i+off, nx=S[i+1]; return `<div>${nx&&i<most-1?`<div class="ln ${n===0?'a':''}"></div><span class="km">${nx.s==null?'':planMin(nx.s)}</span>`:''}${discHtml(s.go?'S':n,s.go?'g':n===1?'a':'')}<b title="${attrEsc(s.name)}">${esc(planName(s.name))}</b><small title="${attrEsc(s.task)}">${esc(s.task)}${s.more?` +${s.more}`:''}</small>${s.plan&&SECTIONS.places?planBtn(s.i):''}</div>`; };
   box.innerHTML=`<div class="s-route ${tight?'t':''}">${tight?'':'<div id="misGlobe" style="height:10.2rem"></div>'}<div style="min-width:0"><div style="display:flex;align-items:center;gap:1.5rem"><b class="s-key" style="font-size:2.1rem;line-height:1;white-space:nowrap">${planLong(d.s)}</b><div class="s-cutoff">${plural(d.stops.length,'Stop')}${d.systems>1?`, ${d.systems} Systems`:d.body?`, ${esc(d.body)} First`:''}<br><span class="s-m" style="font-size:.9rem">${[less>=1?`${fmt(less)} min Shorter Than as Accepted`:'',S.length>most?`First ${most} Shown`:''].filter(Boolean).slice(0,tight?1:2).join(', ')||'&nbsp;'}</span></div>${SECTIONS.plan?`<span style="margin-left:auto">${goLink('plan','Open Plan','s-btn')}</span>`:''}</div>`+
     `<div class="s-stops">${S.slice(0,most).map(stop).join('')}</div>`+
     (d.open.length?`<div style="display:flex;gap:1.2rem;align-items:center;margin-top:.7rem;padding-top:.6rem;border-top:1px solid var(--rule);min-width:0"><span class="s-m" style="flex:none">No Known Place</span>${d.open.map(t=>`<span class="s-cutoff" style="flex:0 1 auto">${esc(t)}</span>`).join('')}${SECTIONS.plan?`<span style="margin-left:auto">${goLink('plan','Set Places','s-btn s')}</span>`:''}</div>`:'')+'</div></div>';
@@ -446,7 +447,7 @@ function rulerSvg(f,target,W=880,y0=-14){
 }
 
 // ==== reputation ====
-const REP={f:null};
+const REP={f:null,all:false};
 const repRuler=()=>{ const b=$('#repRul'); if(b) b.innerHTML=rulerSvg(REP.f,0,Math.max(520,Math.round(b.clientWidth/parseFloat(getComputedStyle(document.documentElement).fontSize)*16))); };
 addEventListener('resize',()=>{ if(section==='reputation') repRuler(); });
 function secReputation(){
@@ -455,9 +456,10 @@ function secReputation(){
   const L=Object.keys(P.rep).sort((a,b)=>on1(b)-on1(a)||(on1(a)?part(b)-part(a):nb(b)-nb(a))||a.localeCompare(b));
   if(!P.rep[REP.f]) REP.f=L[0];
   const f=REP.f, r=repOf(f), S=stand[f]||[], on=repOn(r), at=S.reduce((a,x,i)=>r.have>=x[1]?i:a,0), nx=S[at+1], mb=Math.max(1,...S.map(x=>x[3].length)), own=r.source==='entry';
-  const facs=L.map(k=>{ const q=repOf(k), o=repOn(q); return `<button type="button" class="s-ring s-hov ${k===f?'s-sel':''} ${o?'':'off'}" data-facsel="${attrEsc(k)}" title="${attrEsc(k)}">${coinOf(k)}<span class="s-cutoff" style="display:block">${esc(facName(k))}</span><small class="s-cutoff" style="display:block">${facTrack(k)&&!o?esc(facTrack(k)):(facTrack(k)?esc(facTrack(k))+', ':'')+(!ladder(k).length?`${fmt(q.have)} Rep`:o?esc((q.now||'Neutral').replace(' Guild Member','').replace('Security Contractor','Security')):'Not Counted')}</small></button>`; }).join('');
+  // the ones without rep are folded, unless there are no others or you look at one
+  const some=L.filter(on1), rest=L.length-some.length, open=REP.all||!some.length||!on1(f), facs=(open?L:some).map(k=>{ const q=repOf(k), o=repOn(q); return `<button type="button" class="s-ring s-hov ${k===f?'s-sel':''} ${o?'':'off'}" data-facsel="${attrEsc(k)}" title="${attrEsc(k)}">${coinOf(k)}<span class="s-cutoff" style="display:block">${esc(facName(k))}</span><small class="s-cutoff" style="display:block">${facTrack(k)&&!o?esc(facTrack(k)):(facTrack(k)?esc(facTrack(k))+', ':'')+(!ladder(k).length?`${fmt(q.have)} Rep`:o?esc((q.now||'Neutral').replace(' Guild Member','').replace('Security Contractor','Security')):'Unknown')}</small></button>`; }).join('');
   const head=`<div class="s-plate s-rh">${coinOf(f)}<div style="min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem"><b class="s-cutoff" style="font-size:1.25rem">${esc(f)}</b><span class="s-m" style="font-size:.86rem;flex:none">${S.length?`${plural(S.reduce((a,x)=>a+x[2],0),'Contract')}, ${plural(nb(f),'Blueprint')}`:'No Standings'}</span></div>`+
-    `<div style="display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr) auto;gap:1.5rem;margin-top:.4rem;white-space:nowrap"><div><span class="s-m" style="font-size:.88rem">${own?'Your':'Minimum'} Rep</span><div class="big s-key">${on?fmt(r.have):'\u2013'}</div>${on?esc(r.now||(S.length?'Neutral':'')):'<span class="s-m">Not Counted Yet</span>'}</div><div style="min-width:0"><span class="s-m" style="font-size:.88rem">Enter Your Rep</span>${repForm(f)}<span class="s-m s-cutoff" style="font-size:.84rem;display:block" id="repErr">${r.source==='proven'?esc(r.proven.reason):r.entry?`${r.entry.read?'Read':'Entered'} ${dayLong(r.entry.at)}`:'None Yet'}</span></div>`+
+    `<div style="display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr) auto;gap:1.5rem;margin-top:.4rem;white-space:nowrap"><div><span class="s-m" style="font-size:.88rem">${own?'Your':'Minimum'} Rep</span><div class="big s-key">${on?fmt(r.have):'\u2013'}</div>${on?esc(r.now||(S.length?'Neutral':'')):'<span class="s-m">Unknown</span>'}</div><div style="min-width:0"><span class="s-m" style="font-size:.88rem">Enter Your Rep</span>${repForm(f)}<span class="s-m s-cutoff" style="font-size:.84rem;display:block" id="repErr">${r.source==='proven'?esc(r.proven.reason):r.entry?`${r.entry.read?'Read':'Entered'} ${dayLong(r.entry.at)}`:'None Yet'}</span></div>`+
     `<div class="s-r">${r.next?`<span class="s-m" style="font-size:.88rem">Rep to ${esc(r.next)}</span><div class="big">${fmt(r.gap)}</div>`:''}</div></div></div>${ladder(f).length?'<div id="repRul"></div>':''}</div>`;
   const steps=S.map(([n,th,c,b],i)=>{ const got=on&&i<=at, to=i===at+1, dim=got||to?'':'s-m'; return `<div class="s-row s-st ${to?'s-sel':''}"><svg viewBox="0 0 16 16" style="width:1rem"><circle cx="8" cy="8" r="7" style="fill:${got?'var(--accent)':'var(--track)'};stroke:${dim?'var(--g4)':'var(--accent-text)'}" stroke-width="1.5"/></svg><span class="s-cutoff ${dim}">${esc(n)}</span><span class="s-r s-m s-n">${fmt(th)}</span><span class="s-r s-n ${dim}">${fmt(c)}</span><span style="${dim?'opacity:.45':''}">${scaleBar(b.length,mb)}</span><b class="s-r s-n ${dim}">${fmt(b.length)}</b></div>`; }).join('');
   const paid=payAny()&&r.runs.some(c=>payOf(c[0]));
@@ -465,20 +467,22 @@ function secReputation(){
   let opens='';
   if(nx){ const kinds={}, miss=nx[3].map(bpRow).filter(x=>x&&!bpHas(x)), first=miss.filter(x=>{ const k=bpGroup(x[3])[0]+bpType(x); return kinds[k]?false:(kinds[k]=true); }), three=first.concat(miss.filter(x=>!first.includes(x))).slice(0,8);
     opens=secBox('Opens at '+esc(nx[0]),`${plural(nx[2],'Contract')}, ${plural(nx[3].length,'Blueprint')}`,three.length?`<div class="s-opn">${three.map(x=>`<button type="button" class="s-tile" data-bp="${attrEsc(x[0])}" title="${attrEsc(x[1])}">${bpPicOf(x,{st:'height:auto;flex:1;min-height:3.8rem'})}<span>${esc(x[1])}</span></button>`).join('')}</div>`:`<div class="s-empty" style="min-height:5rem">${nx[3].length?'You Own All of Them':'No New Blueprints at This Standing'}</div>`,'flex:1'); }
-  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',(P.counted[1]?`Counted From ${fmt(P.counted[0])} of ${fmt(P.counted[1])} Contracts${P.counted[0]<P.counted[1]?', the Rest Have No Known Rep':''}`:'No Contract Counted Yet')+(PIC_OFF?'':RK_OPEN))}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs">${facs}</div>`)}<div class="s-col" style="gap:.7rem">${head}`+
-    (S.length?secBox('What Each Standing Opens','',`<div class="s-row s-st s-ch"><span></span><span>Standing</span><span class="s-r">Rep</span><span class="s-r">Contracts</span><span>New Blueprints</span><span></span></div>${steps}`):'')+secBox('Most Rep per Run, Open Now','',runs?`<div class="s-row s-ch" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem"><span>Contract</span><span class="s-r">${paid?'Rep':'Rep per Run'}</span>${paid?'<span class="s-r">aUEC</span><span class="s-r">per Hour</span>':''}<span class="s-r">Runs</span></div>${runs}`:'<div class="s-empty" style="min-height:3.4rem">No Open Contract</div>',opens?'':'flex:1')+opens+'</div></div></div>';
-  repRuler(); $('#content').querySelectorAll('[data-facsel]').forEach(b=>b.onclick=()=>{ REP.f=b.dataset.facsel; redraw(); });
+  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',(P.counted[1]?`Counted From ${fmt(P.counted[0])} of ${fmt(P.counted[1])} Contracts${P.counted[0]<P.counted[1]?', the Rest Unknown':''}`:'No Contract Counted Yet')+(PIC_OFF?'':RK_OPEN))}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs ${open?'':'few'}">${facs}</div>${some.length&&rest?`<button type="button" class="s-facm" data-facall aria-expanded="${open}" ${on1(f)?'':'disabled'}>${open?'Hide Those Without Rep':`${fmt(rest)} More Without Rep`}</button>`:''}`)}<div class="s-col" style="gap:.7rem">${head}`+
+    (S.length?secBox('What Each Standing Opens','',`<div class="s-row s-st s-ch"><span></span><span>Standing</span><span class="s-r">Rep</span><span class="s-r">Contracts</span><span>New Blueprints</span><span></span></div>${steps}`):'')+secBox('Most Rep per Run, Available','',runs?`<div class="s-row s-ch" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem"><span>Contract</span><span class="s-r">${paid?'Rep':'Rep per Run'}</span>${paid?'<span class="s-r">aUEC</span><span class="s-r">per Hour</span>':''}<span class="s-r">Runs</span></div>${runs}`:'<div class="s-empty" style="min-height:3.4rem">No Open Contract</div>',opens?'':'flex:1')+opens+'</div></div></div>';
+  const more=$('#content [data-facall]'); if(more) more.onclick=()=>{ REP.all=!open; redraw(); const n=$('#content [data-facall]'); if(n) n.focus({preventScroll:true}); };
+  repRuler(); $('#content').querySelectorAll('[data-facsel]').forEach(b=>b.onclick=()=>{ REP.f=b.dataset.facsel; redraw(); if(innerWidth<=900) requestAnimationFrame(()=>{ const d=$('#content .s-rh'); if(d) d.scrollIntoView({block:'start'}); }); });      // the page is one column there, what you picked is below the coins
 }
 
 // ==== ships ====
-let SHIP=null, SHIP_SORT='most';
+let SHIP=null, SHIP_SORT='most', SHIP_Q='';
 function secShips(){
   const L=shipsOf().list.slice(), top=L.length?L[0].h:1, year=L.reduce((a,s)=>s.last>a?s.last:a,'').slice(0,4);
   if(SHIP_SORT==='last') L.sort((a,b)=>b.last.localeCompare(a.last)||b.h-a.h); if(SHIP_SORT==='name') L.sort((a,b)=>a.n.localeCompare(b.n));
   const card=(s,i)=>`<button type="button" class="s-ship ${i?'':'big'}" data-ship="${attrEsc(s.n)}"><span class="im">${picHtml('ship',s.c,{s:i?480:1600,now:i<9})}</span><span class="cp"><span class="l1"><span class="s-cutoff ${s.n.length>21?'s-lg':''}">${esc(s.n)}</span><b>${hrs(s.h)} <small>h</small></b></span><small class="l2"><span>${i?(s.last.slice(0,4)===year?dayShort:dayLong)(s.last):'Last Flown '+dayLong(s.last)}</span><span>${s.size?s.size[0].toFixed(1)+' m':''}</span></small>${scaleBar(s.h,top)}</span></button>`;
-  $('#content').innerHTML=`<div class="s-page"><div class="s-head"><h1>Ships <span class="s-m" style="font-size:1rem;margin-left:.8rem;font-weight:var(--w-text)">${L.length?`${fmt(L.length)} Flown`:''}</span></h1><div class="s-seg">${[['most','Most Flown'],['last','Last Flown'],['name','Name']].map(([k,t])=>`<button type="button" data-ssort="${k}" class="${SHIP_SORT===k?'on':''}">${t}</button>`).join('')}</div></div>`+
-    (L.length?`<div class="s-ships">${L.map(card).join('')}</div>`:'<div class="s-empty">Each ship shows here after its first flight</div>')+'</div>';
-  $('#content').querySelectorAll('[data-ssort]').forEach(b=>b.onclick=()=>{ SHIP_SORT=b.dataset.ssort; redraw(); });
+  const wall=()=>{ const W=SHIP_Q.toLowerCase().split(/\s+/).filter(Boolean), R=W.length?L.filter(s=>W.every(w=>`${s.n} ${s.man||''}`.toLowerCase().includes(w))):L; return R.length?`<div class="s-ships">${R.map((s,i)=>card(s,W.length?i+1:i)).join('')}</div>`:`<div class="s-ships0">${L.length?noneBox('Nothing Found',`“${esc(SHIP_Q)}”`,'<button type="button" class="s-btn p" data-shall>Clear Filters</button>'):noneBox('No Ships Yet','Each ship shows here after its first flight.')}</div>`; };
+  $('#content').innerHTML=`<div class="s-page">${pageHead({h:'Your Ships',small:L.length?`${fmt(L.length)} Flown, All Time`:'',find:L.length>1?findBox('shQ','Search in Your Ships',SHIP_Q):'',rt:L.length<2?'':`<div class="s-seg" role="group" aria-label="Sort By">${[['most','Most Flown'],['last','Last Flown'],['name','Name']].map(([k,t])=>`<button type="button" data-ssort="${k}" class="${SHIP_SORT===k?'on':''}" aria-pressed="${SHIP_SORT===k}">${t}</button>`).join('')}</div>`})}<div id="shWall" style="display:contents">${wall()}</div></div>`;
+  $('#content').querySelectorAll('[data-ssort]').forEach(b=>b.onclick=()=>{ SHIP_SORT=b.dataset.ssort; redraw(); const n=$(`[data-ssort="${SHIP_SORT}"]`); if(n) n.focus({preventScroll:true}); });
+  const q=$('#shQ'); if(q){ q.oninput=()=>{ SHIP_Q=q.value.trim(); $('#shWall').innerHTML=wall(); }; q.onkeydown=e=>{ if(e.key==='Enter'&&SHIP_Q){ const b=$('#shWall [data-ship]'); if(b) b.click(); } }; $('#shWall').onclick=e=>{ if(e.target.closest('[data-shall]')){ q.value=''; q.oninput(); q.focus(); } }; }
 }
 function secShip(){
   const D=shipsOf(), L=D.list, s=L.find(x=>x.n===SHIP)||L[0]; if(!s){ section='ships'; render(); return; }
@@ -491,7 +495,7 @@ function secShip(){
   const facts=[...(s.size?[['Length',s.size[0].toFixed(1)+' m'],['Width',s.size[1].toFixed(1)+' m'],['Height',s.size[2].toFixed(1)+' m']]:[]),['First Flown',s.p0?esc(pLabel(s.p0)):dayLong(s.first)],['Last Flown',dayLong(s.last)]];
   const fl=s.flights.map(([at,sec,a,b])=>{ const x=spot(a), y=spot(b); return `<div class="s-row s-fl"><span class="s-m">${dayShort(at)}</span>${x[1]}<span class="s-cutoff">${x[0]}</span><span class="s-m">\u2192</span>${y[1]}<span class="s-cutoff">${y[0]}</span><span>${sec==null?'':sec<60?'<1 min':fmt(Math.round(sec/60))+' min'}</span></div>`; }).join('');
   const ls=lost.map((x,i)=>`<div class="s-row s-ls">${red(i+1)}<span class="s-m">${dayLong(x[0])}</span><span class="${x[4]?'s-cutoff':'s-m'}">${x[4]?esc(x[4][0])+(x[4][1]&&x[4][1]!==x[4][0]?', '+esc(x[4][1]):''):'Unknown'}</span><span>${p2Cause(x[2])}</span></div>`).reverse().join('');
-  $('#content').innerHTML=`<div class="s-page"><div class="s-plate s-one"><div style="display:flex;flex-direction:column">${goLink('ships','\u2039 Ships','s-m')}<div class="nm ${s.n.length>14?'long':''}">${esc(s.n)}</div><span class="s-m">${esc(s.man)}</span>${SECTIONS.items&&s.c?`<button type="button" class="s-btn s" style="align-self:start;margin-top:.5rem" data-item="${attrEsc(s.c)}">Specs</button>`:''}<div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
+  $('#content').innerHTML=`<div class="s-page">${pageHead({back:backLink('Your Ships','data-goto="ships"'),h:esc(s.n),small:esc(s.man),rt:SECTIONS.items&&s.c?`<button type="button" class="s-btn" data-item="${attrEsc(s.c)}">Specs</button>${SECTIONS.loadouts?`<button type="button" class="s-btn p" data-lonew="${attrEsc(s.c)}">Loadouts</button>`:''}`:''})}<div class="s-plate s-one"><div style="display:flex;flex-direction:column"><div class="hh s-key">${hrs(s.h)} <span>h</span></div><span style="font-size:1.1rem">${rank?`No. ${fmt(rank+1)} of ${fmt(L.length)} Ships`:'Your Most Used Ship'}</span>`+
     `<div class="s-k3">${kp.map(([v,t,k])=>`<div><b>${v}</b>${t}<i>${k}</i></div>`).join('')}</div></div><div class="pic">${picHtml('ship',s.c,{s:1600,now:1})}${s.size?`<div class="s-dim">${s.size[0].toFixed(1)} m</div>`:''}</div>`+
     `<div style="display:flex;flex-direction:column;gap:.8rem"><div class="s-facts">${facts.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join('')}</div>`+
     (L.length>1?`<div style="margin-top:auto"><span class="s-m" style="font-size:.88rem">Other Ships</span><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin-top:.4rem">${L.filter(x=>x!==s).slice(0,2).map(x=>`<button type="button" class="s-tile" data-ship="${attrEsc(x.n)}" title="${attrEsc(x.n)}">${slotHtml('ship',x.c,{st:'height:4.4rem'})}<span style="text-align:left">${esc(x.n)} <span class="s-m">${hrs(x.h)} h</span></span></button>`).join('')}</div></div>`:'')+'</div></div>'+

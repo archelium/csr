@@ -82,6 +82,11 @@ class Saving(unittest.TestCase):
 
 @unittest.skipUnless(T.NODE, "needs node")
 class Start(unittest.TestCase):
+    def test_from_another_page_it_opens_what_you_have(self):
+        """Loadouts on a ship's page: a new one without any, else the popup with yours. An edition belongs to its ship"""
+        a = page("LO.list=[]; await loShip('anvl_asgard'); const n=[LO.view,(LO.cur||{}).of,LO.pop||'']; Object.assign(LO,{list:[OLD],view:'',cur:null}); await loShip(OLD.of); return [n,LO.view,LO.cur,LO.pop===loFamily(OLD.of),El('#loBody').innerHTML.includes('lo-pop')];")
+        self.assertEqual(a, [["one", "anvl_asgard", ""], "", None, True, True])
+
     TWO = "LO.list=[OLD,{...OLD,id:'savedtwo',name:'Two',changed:9},{id:'gearsone',name:'Suit',kind:'person',of:'',items:{},changed:3}]; const go=()=>{ loBody(); return El('#loBody').innerHTML; }; "
 
     def test_every_ship_stands_there_once(self):

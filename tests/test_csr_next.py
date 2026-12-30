@@ -34,7 +34,7 @@ class Steps(unittest.TestCase):
         code = data + STUB.replace("version:'5.0'}};", "version:'5.0',recipes:%s}};" % json.dumps(RECIPES)).replace("title:'Blueprints'}};", "title:'Blueprints'},next:{fn:()=>secNext(),title:'Next'},plan:{fn:()=>{},title:'Plan'}};") + """
 const setInterval=()=>0,sessionStorage={getItem:k=>EL['ss'+k]||null,setItem:(k,v)=>{EL['ss'+k]=v}},mineShort=()=>'Clio, 3 More',mineHead=()=>'',mineAmt=t=>amtText(t.v,t.piece),mineBtn=r=>'<button type="button" class="s-btn s-minego" data-mine="'+r[0]+'">Where to Mine</button>';
 const mineRecipe=r=>{ const c=recipeOf(r); return c?c[1].map(([m,v])=>({n:RCP().m[m][0],piece:0,v})):[]; }; const PLV={look:null}; let planned=null; const planFor=i=>{planned=i;};
-""" + steel[steel.index("const SIL="):] + "\nfunction navCount(){ EL.nav=bpPins().length; }\n" + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + plan + """
+""" + steel[steel.index("const SIL="):] + "\n" + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + plan + """
 MISN=%s; const text=h=>h.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(), steps=k=>nxPlan(bpRow(k)).map(s=>[s.h,s.ok,!!s.now,text(s.t),text(s.m||''),text(s.b||'')]);
 const click=d=>{ const t={dataset:d,closest:q=>{ const k=q.split(',').map(x=>/\\[data-([a-z]+)(?:="([^"]*)")?\\]/.exec(x)).find(m=>m&&m[1] in d&&(m[2]==null||m[2]===d[m[1]])); return k?t:null; }}; (EV.click||[]).forEach(f=>f({target:t,preventDefault(){}})); };
 console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "})()));process.exit(0);"
@@ -45,7 +45,7 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
     def test_open_contract(self):
         s = self.js("return steps('C')", pins=["C"])
         self.assertEqual([(x[0], x[1], x[2]) for x in s], [("Accept the Contract", False, True), ("Get the Blueprint", False, False), ("Gather Materials", False, False), ("Craft It", False, False)])
-        self.assertEqual(s[0][3:], ["Clear Out", "Nyx, Acme", "Contract Details"])          # no category known, so no path
+        self.assertEqual(s[0][3:], ["Clear Out", "Nyx, Acme", "Contract&ensp;\u203a"])          # no category known, so no path
         self.assertEqual(s[3][3:5], ["Item Fabricator", "Craft Time 11 min"])
         self.assertEqual(s[3][5], "")                                                       # nothing to craft before you own it
 
@@ -76,7 +76,7 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
     def test_no_source(self):
         self.assertEqual(self.js("return steps('H2')", pins=["H2"])[0][:4], ["Contract", False, True, "No Known Contract"])
         off = self.js("return steps('G2')", pins=["G2"])[0]
-        self.assertEqual((off[3], off[4], off[5]), ("Not in Game Now", "Old Job, Acme", "Contract Details"))
+        self.assertEqual((off[3], off[4], off[5]), ("Not in Game Now", "Old Job, Acme", "Contract&ensp;\u203a"))
 
     def test_the_one_you_tracked_is_in_front(self):
         self.assertEqual(self.js("const a=nxLead()[0]; bpToggle('B'); const b=nxLead()[0]; click({next:'C'}); return [a,b,nxLead()[0],section]", pins=["C", "K1"]), ["C", "B", "C", "next"])
@@ -85,8 +85,8 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
         self.assertIsNone(self.js("return nxLead()"))
 
     def test_crafted_and_undo(self):
-        got = self.js("section='next'; const o=[]; click({craft:'H'}); o.push(bpPins().slice(),EL.nav,steps('H').every(s=>s[1]),steps('H').pop()[5],nxShown()[0]); click({uncraft:''}); o.push(bpPins().slice(),steps('H').pop()[3]); return o", pins=["C", "H", "K1"])
-        self.assertEqual(got, [["C", "K1"], 2, True, "Undo Next Blueprint", "H", ["C", "H", "K1"], "Item Fabricator"])
+        got = self.js("section='next'; const o=[]; click({craft:'H'}); o.push(bpPins().slice(),steps('H').every(s=>s[1]),steps('H').pop()[5],nxShown()[0]); click({uncraft:''}); o.push(bpPins().slice(),steps('H').pop()[3]); return o", pins=["C", "H", "K1"])
+        self.assertEqual(got, [["C", "K1"], True, "Undo Next Blueprint", "H", ["C", "H", "K1"], "Item Fabricator"])
         self.assertEqual(self.js("section='next'; click({craft:'H'}); return steps('H').pop()[5]", pins=["H"]), "Undo Add Blueprint")
 
     def test_undo_keeps_what_was_tracked_since(self):
@@ -94,7 +94,7 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
 
     def test_nothing_tracked_still_helps(self):
         html = self.js("secNext(); return EL['#content'].innerHTML")
-        for s in ('id="nxQ"', "Open to You Now", 'data-track="C"', 'data-bpgrp="comp"', "Accepted Missions", "Closest to the Next Standing"):
+        for s in ('id="nxQ"', ">Available<", 'data-track="C"', 'data-bpgrp="comp"', "Accepted Missions", "Closest to the Next Standing"):
             self.assertIn(s, html)
         self.assertEqual(self.js("nxFind('cooler'); return [section,BP.q,BP.key]"), ["blueprints", "cooler", None])
 
@@ -110,14 +110,23 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
         self.assertEqual(got, ["blueprints", "K1", 1, True, True])
         self.assertEqual(self.js("click({planfor:'2'}); return planned"), 2)
 
+    def test_the_step_in_the_game_has_no_main_button(self):
+        b = self.js("return nxPlan(bpRow('C')).map(s=>[s.h,s.now,/s-btn p/.test(s.b||'')])")
+        self.assertEqual([x for x in b if x[0] == "Accept the Contract"], [["Accept the Contract", True, False]])
+
+    def test_whats_next_stands_beside_track_from_the_start(self):
+        off, on = self.js("PREFS.pins.me=[]; BP.key='C'; const a=bpDetail(); PREFS.pins.me=['C']; return [a,bpDetail()]")
+        self.assertRegex(off, r'data-next="C" disabled title="Track It First"')
+        self.assertRegex(on, r'class="s-btn s p" data-next="C" >')
+
     def test_track_leads_on(self):
         tile, page, off, none = self.js("return [bpMarkTile(bpRow('C')),(BP.key='C',bpDetail()),(BP.key='G2',bpDetail()),bpMarkTile(bpRow('G2'))]", pins=["C", "G2"])
         self.assertIn('data-next="C"', tile)
         self.assertIn('aria-pressed="true"', tile)
-        self.assertIn('class="s-btn p" data-next="C"', page)
+        self.assertIn('class="s-btn s p" data-next="C"', page)
         self.assertNotIn("data-next", off + none)                                          # nothing can be next
-        self.assertIn('s-nslot"><b class="s-m">Not in Game Now', off)
-        self.assertNotIn("data-next", self.js("return bpMarkTile(bpRow('C'))+(BP.key='C',bpDetail())"))
+        self.assertNotIn('data-next=', off)
+        self.assertNotIn("data-next", self.js("return bpMarkTile(bpRow('C'))"))
 
     def test_mission_plan_says_what_it_has(self):
         d = {"names": {"a": "Raid the Base", "b": "Clear Out"}, "cls": {"a": "hard"}, "stops": [{"mids": ["x"]}, {"mids": ["a", "x"]}, {"mids": ["a"]}]}

@@ -52,10 +52,13 @@ While it is **building the dashboard**, CSR contacts:
 - **api.star-citizen.wiki** / **starcitizen.tools** — item, mission and blueprint data.
 - **api.github.com** — the list of CSR releases, when CSR starts and once an hour while it runs, to show
   when a new version or beta is out. GitHub sees your IP address and the name "CSR-update-check".
-  Nothing about you is sent.
+  Nothing about you is sent. **Update Now** under **Settings > Online Data** asks for it too, also with updates off.
 - **github.com** / **release-assets.githubusercontent.com** — the new `CSR.exe`, when you click
   **Update** or have updates on **Automatic**. GitHub counts downloads. **Settings >
   Updates > Off** stops the check and the downloads.
+- **github.com** / **release-assets.githubusercontent.com** — a file with newer shop prices, when there is one. CSR loads it by
+  itself unless updates are **Off**, and with **Update Now** under **Settings > Online Data**. GitHub sees your IP address.
+  Nothing about you is sent.
 - **github.com** / **release-assets.githubusercontent.com** — 3D models and pictures, the first time Kestrel or a page needs
   one. GitHub sees your IP address and which part of a file is loaded, for example a ship model. **Settings > Downloads >
   Download When Needed** turns that off. A **Download** button there still loads what you choose. What's already on your PC keeps working.
@@ -138,4 +141,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-30 · CSR v2.0.0-beta.47_
+_Last updated: 2026-12-30 · CSR v2.0.0-beta.48_

@@ -23,7 +23,7 @@ const document={activeElement:null,body:{},addEventListener(){}};
 const getComputedStyle=()=>({visibility:'visible'});
 const hgShut=()=>{ shut.push('hg'); };
 const $=s=>{ if(s==='.hg-o') return M.hg||null; if(s==='#scopeBtn') return MENU; if(s==='#supC') return SUPC; const m=/^#(\\w+)(\\.on)?$/.exec(s); if(!m||!M[m[1]]) return null; return m[2]&&!cl[m[1]].has('on')?null:M[m[1]]; };
-const rkClose=()=>{ shut.push('rk'); modal('rkModal',false); };
+const rkCancel=()=>{ shut.push('rk'); modal('rkModal',false); };
 const key=(k,s)=>{ let p=0; popKey({key:k,shiftKey:!!s,preventDefault(){ p=1; },stopPropagation(){}}); return [p,document.activeElement.n]; };
 """
 
@@ -70,8 +70,7 @@ class NoName(unittest.TestCase):
 
 class Wired(unittest.TestCase):
     def test_update_window_and_alerts(self):
-        self.assertIn("popFocus('uBack',true)", sc_update_ui.UPDATE_JS)
-        self.assertIn("popFocus('uBack',false)", sc_update_ui.UPDATE_JS)
+        self.assertNotIn("uback", T + sc_update_ui.UPDATE_JS)              # no window of its own, it is a tab of Settings
         self.assertRegex(T, r"e\.key==='Escape'&&\$\('#bellMenu'\)\.classList\.contains\('on'\)")
 
 

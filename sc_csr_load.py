@@ -230,7 +230,7 @@ body{margin:0;min-height:100vh;display:grid;place-items:center;padding:1.5rem;ba
 .msg{min-height:1.3rem;font-size:.92rem;color:var(--lb)}.msg.err{color:var(--bad)}.foot{border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2);padding-top:.9rem;font-size:.86rem;color:var(--lb);line-height:1.5}.foot a{color:inherit}
 </style></head><body>""" + sc_csr_steel.DEFS + r"""
 <div class="box">
-  <div class="top">""" + sc_csr_steel.LOGO + r"""<div><h1>Welcome to CSR</h1><span>Citizen Service Record __CSR_VERSION__</span></div></div>
+  <div class="top">""" + sc_csr_steel.LOGO + r"""<div><h1>Welcome to CSR</h1><span>Citizen Service Record</span></div></div>
   <div class="in">
     <p>Pick your <b>StarCitizen</b> folder, the one with <b>LIVE</b> in it. CSR finds PTU and Tech Preview there too.</p>
     <button class="s-btn p" id="pick" type="button">Pick the StarCitizen Folder</button>
