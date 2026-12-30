@@ -10557,7 +10557,9 @@ function setOpen(name){
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
   $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
-  modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true); $('#setTab-'+setLast).focus({preventScroll:true});
+  modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true);
+  if(setFrom&&setFrom.blur) setFrom.blur();      // without it a click keeps the keyboard's frame
+  $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
   modal('dataModal',false); tlmOpen(false); if(window.updShut) updShut();
