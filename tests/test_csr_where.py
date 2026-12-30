@@ -38,6 +38,18 @@ class Steps(unittest.TestCase):
         self.assertEqual(a[3]["at"], {})
 
 
+@unittest.skipUnless(NODE, "needs node")
+class LateCard(unittest.TestCase):
+    def test_a_named_list_does_not_move_the_numbers(self):
+        """2026-12-30: the shops arrived after the page and got the place of the list below them"""
+        src = sc_csr_where.WHERE_JS
+        fns = "\n".join(re.search(r"^const %s=.*$" % n, src, re.M).group(0) for n in ("whSame", "whKey", "whFind"))
+        self.assertEqual(node("""const el=(c,keep)=>({classList:[c],dataset:keep?{keep}:{},id:''}); let P=[el('s-bd'),el('s-bd')]; const list=P[1];
+          const CSS={escape:s=>s}, document={querySelectorAll:()=>P,querySelector:q=>P.find(e=>e.dataset.keep&&q.includes('"'+e.dataset.keep+'"'))||null,getElementById:()=>null};
+          """ + fns + """; const was=whKey(list); P=[P[0],el('s-bd','wg'),list]; return [was,whKey(list),whFind(was)===list,whKey(P[1]),whFind('wg')===P[1]];"""),
+                         ["s-bd 1", "s-bd 1", True, "wg", True])
+
+
 class Built(unittest.TestCase):
     def test_every_page_it_names_exists(self):
         src = ""

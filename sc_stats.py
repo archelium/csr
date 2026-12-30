@@ -8593,16 +8593,19 @@ def stamp_online(key):
 
 
 def refresh_online_data():
-    """Fetch everything CSR pulls from the network again: the catalogues now, profiles and orgs at the
-    next build."""
+    """Fetch everything CSR pulls from the network again: shop prices and catalogues now, profiles and orgs
+    at the next build. Returns how the prices went: "new", "same" or "failed"."""
     global _PROFILE_CACHE
     _PROFILE_CACHE = {}
     try:
         os.remove(_profile_cache_path())
     except OSError:
         pass
+    cstep("loading the shop prices")
+    prices = _UPDATER["u"].prices(sc_csr_shops.PRICES, force=True) if _UPDATER["u"] else "same"
     reload_catalogues()
     stamp_online("forced")
+    return prices
 
 
 def _profile_cache_path():
@@ -10452,6 +10455,7 @@ function pollStatus(){
     .then(s=>{ if(s&&s.online){ONLINE=s.online; olWhen();}
                if(s){CSR_CONSOLE={hidden:!!s.console_hidden,supported:!!s.console_supported,log:!!s.log_file,autostart:s.autostart};}
                if(s&&s.events) s.events.forEach(showAlert);
+               if(s&&s.online) wgNews(s.online.prices);
                if(s) TLM_LINE=tlmLine(s.tlm);
                if(s&&s.watch) renderWatch(s.watch);
                if(s&&JSON.stringify(s.updates)!==JSON.stringify(window.CSR_UPDATES)) renderUpdates(s.updates);
@@ -10519,6 +10523,7 @@ function olWhen(){
   let s = ts ? 'Updated '+ago(ts) : 'Never updated';
   const cat=['ships','items','missions','blueprints'].filter(k=>c[k]).map(k=>`${k} ${ago(c[k])}`).join(', ');
   if(cat) s += ` · Catalogs: ${cat}`;
+  if(ONLINE.prices) s += ` · Prices: ${dayLong(ONLINE.prices.date)}${wgPatch(ONLINE.prices.patch)}`;
   if(c.stale) s += `<b class="olstale">A catalog is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
   el.innerHTML=s;
 }
@@ -10527,7 +10532,8 @@ $('#olBtn').onclick=()=>{
   b.disabled=true; b.textContent='Updating…';
   modal('dataModal',false); CSRTerm.start();
   fetch('/api/refresh-online',{method:'POST'}).then(r=>r.json()).then(res=>{
-    if(res.ok){ CSRTerm.finish(()=>location.reload()); }
+    if(res.ok&&res.prices!=='failed'){ CSRTerm.finish(()=>location.reload()); }
+    else if(res.ok){ b.disabled=false; b.textContent=was; CSRTerm.fail('Prices not updated. Try again later.'); }
     else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'The update failed.'); }
   }).catch(()=>{ b.disabled=false; b.textContent=was;
     CSRTerm.fail('CSR is not running. Start it again.'); });
@@ -11552,7 +11558,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "configured": state["configured"], "live_path": state["live_path"],
                     "generated": state["generated"], "log_count": state["log_count"],
                     "sessions": state["sessions"], "busy": state["busy"],
-                    "online": {**online_meta(), "catalogues": catalogue_ages()},
+                    "online": {**online_meta(), "catalogues": catalogue_ages(), "prices": sc_csr_shops.PRICES.state()},
                     "console_hidden": _CONSOLE_HIDDEN,
                     "log_file": bool(_LOG["path"]),
                     "autostart": autostart_state(),
@@ -11938,12 +11944,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # re-pull everything that comes from the network, then rebuild the
                 # page. quick=True: logs haven't changed, only the online data has.
                 try:
-                    refresh_online_data()
+                    prices = refresh_online_data()
                 except Exception as e:
                     self._send(200, json.dumps({"ok": False, "error": str(e)}))
                     return
                 ok = do_generate(quick=True)
-                self._send(200 if ok else 500, json.dumps({"ok": ok}))
+                self._send(200 if ok else 500, json.dumps({"ok": ok, "prices": prices}))
             elif p == "/api/pick-import-folder":
                 # Picking is its own request so the browser can wait for the native
                 # dialog BEFORE opening the loading terminal — otherwise the terminal
@@ -12131,6 +12137,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     threading.Thread(target=tlm_worker, name="tlm-index", daemon=True).start()
 
     UpdateHost.port = port                    # the one that was free
+    sc_csr_shops.PRICES.setup(app_dir())
     _UPDATER["u"] = updater = sc_update.Updater(UpdateHost, CSR_VERSION, app_dir(),
                                                 sys.executable if is_frozen() else None)
 
@@ -12141,6 +12148,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         while True:
             try:
                 updater.tick()
+                if updater.prices(sc_csr_shops.PRICES) == "new":
+                    clog(f"shop prices of {sc_csr_shops.PRICES.state()['date']} loaded", _CY)
             except Exception as e:
                 cwarn(f"updater: {e!r}")
             time.sleep(30)                # cheap: a real call only every hour
