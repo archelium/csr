@@ -364,7 +364,7 @@ function mbTrim(){const e=Q('#list');if(!MB.on||S.br||!e.clientHeight||e.querySe
 /* /showlocation is off until you want it: the first tap says what it does, the second switches it on */
 function clipOn(v){MB.clip=v==='ask';if(v!=='on')return;fetch(api('/api/telemetry/clip'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:true})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok)toast('i-bell','tip','/SHOWLOCATION NOT SWITCHED ON',true)})}
 /* taps: a place opens its card, a jump goal shows on the system map */
-function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView(v);return true}if(k==='map3'){if(mb3D()&&v!=='site')browse(v==='sys'?'system':'surf');else{if(mb3D())back();K7HOLD.pick(v)}return true}if(k==='hold'){HOLD.on?K7HOLD.off():K7HOLD.on();return true}if(k==='clip'){clipOn(v);return true}if(k==='grow'){mbTap(true);return true}
+function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView(v);return true}if(k==='map3'){if(mb3D()&&v!=='site')browse(v==='sys'?'system':'surf');else{if(mb3D())back();K7HOLD.pick(v)}return true}if(k==='hold'){HOLD.on?K7HOLD.off():K7HOLD.on();return true}if(k==='clip'){clipOn(v);return true}if(k==='dsp'){dspSend(+v);return true}if(k==='grow'){mbTap(true);return true}
  if(k==='side'){MB.tab=v;return true}if(k==='mk'){navDo(v);return true}
  if(k==='nmore'){const e=Q('#nls');e.scrollBy({top:e.clientHeight*.8,behavior:mbCalm.matches?'auto':'smooth'});return true}
  if(!mbBig())return false;const n=()=>decodeURIComponent(v);

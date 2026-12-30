@@ -32,11 +32,11 @@ function sunLine(a, where, late, brief) {
 /* no position on a planet: the line says so and what brings it. It waits, every start has a few seconds without one.
    o: {live, alive, nopos, near: you are at a planet, jump, shown: r_displayinfo is on (false: it is off, null: CSR doesn't read it), clip: CSR
        takes /showlocation, s: seconds without one}
-   cmd: what to type, null where typing brings nothing yet. more: /showlocation can be switched on */
+   dsp: the display info can be turned on from here. cmd: what to type, null where typing brings nothing yet. more: /showlocation can be switched on */
 const POS_WAIT_S = 8;
 function posLine(o) {
   if (!o.live || !o.alive || !o.nopos || !o.near || o.jump || o.s < POS_WAIT_S) return null;
-  return {word: 'NO POSITION', cmd: o.shown === false ? 'r_displayinfo 4' : o.clip ? '/showlocation' : null, more: !o.clip};
+  return {word: 'NO POSITION', dsp: o.shown === false, cmd: o.shown !== false && o.clip ? '/showlocation' : null, more: !o.clip};
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {sunSpot, sunLine, posLine});
 """
@@ -50,8 +50,8 @@ function sunPart(){const e=Q('#msn'),L=(MODEL.log||{}).server||{},p=L.pos,t=surf
  thin=mmE.clientWidth>0&&mmE.clientWidth<300,a=c&&sunAhead(c.q),l=sunLine(a,c&&c.where,c?c.q.gm?t-c.q.t:-(c.q.eta||0):0,thin);cls(e,'th',thin);
  if(!S.nopos||!MODEL.live)MB.npT=0;else if(!MB.npT)MB.npT=performance.now();
  const n=posLine({live:!!MODEL.live,alive:S.life==='ok',nopos:!!S.nopos,near:!!HOLD.near,jump:(f.quantum||{}).state==='traveling',shown:L.display==null?null:!!L.display,clip:!!L.clip,s:MB.npT?(performance.now()-MB.npT)/1000:0});MB.hint=!!n;if(!n||!n.more)MB.clip=false;
- hide(e,!l&&!n);cls(mmE,'sn',!!(l||n));cls(e,'np0',!!n);const W=e.clientWidth,slim=W>0&&W<440;cls(e,'ask',!!n&&n.more&&MB.clip);cls(e,'npk',!!n&&n.more&&(!thin&&!(W<360)||!n.cmd||MB.clip));if(n){if(n.more)cls(e,'th',thin||slim);cls(e,'dy',false);put(e,n.more&&MB.clip?`<b>CSR READS THE CLIPBOARD</b>${W<540?'':'<span>only while you play</span>'}<button type="button" class="on" data-a="clip:on">TURN ON</button><button type="button" class="x" data-a="clip:no" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`
-  :ic('x-pin')+`<b>${n.word}</b><span>${n.cmd?(thin||W<440?'':n.cmd[0]==='/'?'Chat: ':'Console: ')+`<code>${n.cmd}</code>`:''}</span>`+(n.more&&(!thin&&!(W<360)||!n.cmd)?`<button type="button" data-a="clip:ask">${n.cmd&&!thin&&!slim?'OR ':''}/showlocation</button>`:''))}else if(l){cls(e,'dy',l.day);put(e,ic(l.day?'x-sun':'x-moon')+`<b>${l.word}</b><span>${l.next}</span>`)}}
+ hide(e,!l&&!n);cls(mmE,'sn',!!(l||n));cls(e,'np0',!!n);const W=e.clientWidth,slim=W>0&&W<440;cls(e,'ask',!!n&&n.more&&MB.clip);cls(e,'npk',!!n&&(n.dsp||n.more&&(!thin&&!(W<360)||!n.cmd||MB.clip)));if(n){if(n.more||n.dsp)cls(e,'th',thin||slim);cls(e,'dy',false);put(e,n.more&&MB.clip?`<b>CSR READS THE CLIPBOARD</b>${W<540?'':'<span>only while you play</span>'}<button type="button" class="on" data-a="clip:on">TURN ON</button><button type="button" class="x" data-a="clip:no" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`
+  :ic('x-pin')+`<b>${n.word}</b><span>${n.cmd?(thin||W<440?'':n.cmd[0]==='/'?'Chat: ':'Console: ')+`<code>${n.cmd}</code>`:''}</span>`+(n.dsp?`<button type="button" class="on" data-a="dsp:1">${DSP.msg||(thin||slim?'DISPLAY INFO':'TURN ON DISPLAY INFO')}</button>`:'')+(n.more&&(!thin&&!(W<360)||!n.cmd&&!n.dsp)?`<button type="button" data-a="clip:ask">/showlocation</button>`:''))}else if(l){cls(e,'dy',l.day);put(e,ic(l.day?'x-sun':'x-moon')+`<b>${l.word}</b><span>${l.next}</span>`)}}
 /* the next stop's panel: what it is when you arrive. The flight down from orbit isn't in the time */
 function sunArrive(brief){const s=sunStop();if(!s||!s.first||S.foot&&!s.eta)return'';const a=sunAhead({body:s.body,u:s.u,t:surfNow(),eta:s.eta}),l=sunLine(a,'');return!l?'':brief?`<em class="snb ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}${l.word}</em>`:`<div class="sna ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}<b>${l.word} AT ARRIVAL</b><span>${l.day?'Night':'Day'} ${tpClock(a.at-surfNow()+Date.now()/1000)}</span></div>`}
 """

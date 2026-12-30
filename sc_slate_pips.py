@@ -66,7 +66,7 @@ function pipStep(v, op) {
   const i = PIP_V.indexOf(v), j = i + (op === 'up' ? 1 : -1);
   return PIP_V[Math.max(0, Math.min(PIP_V.length - 1, i < 0 ? 4 : j))];
 }
-const PIP_MSG = {OFF: 'TURNED OFF IN CSR', NOT_IN_FRONT: 'GAME NOT IN FRONT', NO_KEY: 'NO KEY SET', NO_GAME: 'NO GAME', BUSY: 'BUSY', NOT_SAVED: 'NOT SAVED', OFFLINE: 'NO CONNECTION'};
+const PIP_MSG = {OFF: 'TURNED OFF IN CSR', NOT_IN_FRONT: 'GAME NOT IN FRONT', NO_KEY: 'NO KEY SET', NO_GAME: 'NO GAME', BUSY: 'BUSY', NOT_SAVED: 'NOT SAVED', OFFLINE: 'NO CONNECTION', KEYS_HELD: 'LET GO OF THE KEYS', NO_EFFECT: "DIDN'T WORK"};
 const pipMsg = s => PIP_MSG[s] || 'NOT SENT';
 const pipName = s => String(s || '').toUpperCase().replace(/[^A-Z0-9 +-]/g, '').slice(0, 8);
 if (typeof module !== 'undefined') Object.assign(module.exports, {pipLv, pipBars, pipSays, pipStep, pipMsg, pipName});
@@ -113,6 +113,15 @@ function ppRun(){if(PP.busy||!PP.q.length)return;PP.busy=true;const [k,body,done
  fetch(api('/api/telemetry/pips'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{PP.busy=false;if(r.pips)MODEL.pips=r.pips;
   if(!r.ok){PP.q=[];ppSay(k,'err',body.to&&r.status!=='OFFLINE'?'NOT SAVED':pipMsg(r.status),4000);return}
   if(done)done();ppSay(k,'ok',body.to?'SAVED':'SENT',1200);ppRun()})}
+/* the game's display info: one tap, CSR types it into the console and says what Game.log answered */
+const DSP={busy:false,msg:'',t:0};
+function dspSay(m,ms){DSP.msg=m;const t=DSP.t=Date.now()+Math.random();if(ms)setTimeout(()=>{if(DSP.t===t){DSP.msg='';dspDraw()}},ms);dspDraw()}
+function dspDraw(){if(window.KMAIN)KMAIN.view();if($('#k2netpop'))k2NetPop()}
+function dspSend(level){if(DSP.busy)return;DSP.busy=true;dspSay('SENDING');fetch(api('/api/telemetry/display'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({level})}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{DSP.busy=false;dspSay(!r.ok?pipMsg(r.status):r.status==='SENT'?'SENT':level?'ON':'OFF',r.ok?6000:4000);if(r.open)toast('i-bell','tip','STOPPED · CLOSE THE CONSOLE IN THE GAME',true)})}
+/* in the popup of the top bar, under ANTI-AFK */
+function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:1}" class="${d?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':'OFF')}</button></div>`}
+afkRow=(o=>()=>o()+dspRow())(afkRow);
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#k2netpop [data-dsp]');if(!b)return;e.preventDefault();dspSend(+b.dataset.dsp)},true);
 function ppName(){const e=$('#ppName');if(!PP.ren)return;PP.ren=false;if(e&&PP.ed){const n=pipName(e.value).trim();if(n)PP.ed.rows[PP.ed.i].name=n;e.blur()}}
 function ppTap(id){const [a,b,op]=id.split(':'),E=PP.ed;ppName();
  if(a==='g'){if(E){const r=E.rows[E.i];r[b]=pipStep(r[b],op)}else ppSend(id,{group:b,op})}
