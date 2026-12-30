@@ -1,6 +1,6 @@
 # Known Issues
 
-Last updated: 2026-12-30 · CSR v2.0.0-beta.49
+Last updated: 2026-12-30 · CSR v2.0.0-beta.50
 
 Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
@@ -68,6 +68,9 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 | **3D Ships, Other Parts.** Racks of another kind and tractor beams don't change on the 3D ship. The Ballista can't launch. | The list of parts shows them. |
 | **Badger Repeater.** *Game.* No damage shown, its ammunition is missing in the game files. | None. |
 | **3D Ships, VTOL.** No VTOL button on the Cutlass Black and Steel, Prowler, Fury and a few others. | None. |
+| **3D Ships, Aurora Mk I SE.** Paint too dark. | None. |
+| **3D Weapons, Left Hand.** Doesn't fit every long weapon on the figure, such as the Boomtube. | None. |
+| **Aim, Mouse Look.** Not tested in every browser. | Drag to turn the view. |
 | **3D Ships, Javelin.** *Game.* Engines and side turrets missing, the game files have no models for them. | None. |
 | **3D Ships.** Not tested on PCs without a dedicated graphics card. | Settings > Downloads > 3D Models. |
 
