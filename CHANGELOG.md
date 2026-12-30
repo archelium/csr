@@ -147,6 +147,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Randomize:** Three random suggestions for a ship or your gear in Loadouts. One maker or any, with a lock for every part.
 - **Catalog Cards:** Large cards beside the list, with picture, maker and the value it is sorted by. Remembered for every kind of item.
 - **Loadouts, Save and Discard:** Changes wait for Save. Unsaved changes are kept after a crash and marked in the list.
 - **Loadouts, Gear Step by Step:** Armor, undersuit, weapons and attachments in steps. Whole armor sets with one click.

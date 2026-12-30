@@ -110,6 +110,17 @@ class Page(unittest.TestCase):
         got = L.page(self.HEAD + "await open('person'); const h=El('#content').innerHTML, m=RN.rolls[0].three.map(t=>t.maker), at=k=>(LO.cur.items[k]||{}).c; RN.lock.add('core'); const c=at('core'); for(let i=0;i<4;i++) rnRoll(); return [new Set(m).size,/Style/.test(h),/One Maker/.test(h),h.includes(esc(m[0])),at('core')===c]")
         self.assertEqual(got, [3, True, True, True, True])
 
+    def test_titles_tell_them_apart(self):
+        head = self.HEAD + "const T=()=>[...El('#hgLow').innerHTML.matchAll(/<h2 class=.s-cutoff. title=\"([^\"]*)/g)].map(m=>m[1]), G=()=>[...El('#content').innerHTML.matchAll(/<h2 class=.s-cutoff. title=\"([^\"]*)/g)].map(m=>m[1]); "
+        got = L.page(head + "await open('ship','aegs_gladius'); RN.lock.add('paint'); const n=[]; for(let i=0;i<12;i++){ rnRoll(); n.push(new Set(T()).size); } return [Math.min(...n)>1,T().includes('Factory Paint')]")
+        self.assertEqual(got, [True, False])
+        got = L.page(head + "await open('person'); RN.style='any'; const n=[]; for(let i=0;i<12;i++){ rnRoll(); n.push(new Set(G()).size); } RN.lock.add('core'); for(let i=0;i<12;i++){ rnRoll(); n.push(new Set(G()).size); } return Math.min(...n)>1")
+        self.assertTrue(got)
+
+    def test_no_half_sum_of_damage(self):
+        got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const D=loD(), bad=[]; let no=0; for(let i=0;i<40;i++){ rnRoll(); for(const g of RN.rolls[RN.rolls.length-1].three){ const q=rnSay(D,g.L,'',rnO(D,g.L)), all=loSlots(D,g.L).filter(s=>s.kind==='gun'&&s.cur).every(s=>itDps(D.spec(s.cur))!=null); if(!all) no++; if(all!==/\\/s$/.test(q.r)) bad.push(q.r); } } return [bad.length,no>0]")
+        self.assertEqual(got, [0, True])
+
     def test_another_loadout_starts_without_it(self):
         got = L.page(self.HEAD + "await open('ship','aegs_gladius'); const a=rnOn(); loUse({id:'abcdef02',name:'Other',kind:'ship',of:'aegs_gladius',items:{}}); const b=rnOn(); loDraw(); return [a,b,/Roll Again/.test(low())]")
         self.assertEqual(got, [True, False, False])
