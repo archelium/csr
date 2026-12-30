@@ -1412,6 +1412,8 @@ setInterval(()=>{if(!AP.on)return;const now=Date.now();
 /* ---- needs + feed ---- */
 /* notifications: bell in the threat strip, recent list behind it, toasts for new ones */
 let unread=0, bellOpen=false;
+/* what came in since FEED was open, on its tab. What waits for an answer is one of them and stays until it has one */
+let feedNew=0;function feedBadge(open){const e=$('#bdg'),n=Math.max(open==null?needs.filter(x=>!x.done).length:open,feedNew);e.textContent=n>99?'99+':n;e.style.display=n?'':'none'}
 function bellHtml(){const n=needs.filter(x=>!x.done).length+unread;return `<button class="bell ${bellOpen?'open':''}" id="bellBtn" title="notifications">${ic('i-bell')}${n?`<i class="bb">${n>99?'99+':n}</i>`:''}</button>`}
 /* SCREEN key: fullscreen where the browser allows it, and the screen stays on.
    Wake Lock only exists on HTTPS or localhost. On the plain HTTP link a video holds the screen: muted and looping
@@ -1512,7 +1514,7 @@ function needHtml(n){const T=NTYPE[n.type];return `<div class="need cut ${n.done
 function needs_(){
  const open=needs.filter(n=>!n.done).length, list=[...needs].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
  $('#needFull').innerHTML=list.length?list.map(needHtml).join('')+'<div class="unit" style="margin-top:6px">TAP TO DISMISS</div>':'<div class="unit">NOTHING OPEN</div>';
- $('#bdg').textContent=open;$('#bdg').style.display=open?'':'none';threatBell();
+ feedBadge(open);threatBell();
  $$('.need').forEach(el=>el.onclick=()=>{const n=needs.find(x=>x.id==el.dataset.n);n.done=n.done?'':'dismissed';n.done?DISMISS.add(n.id):DISMISS.delete(n.id);needs_()});
 }
 /* fold noise: merge back-to-back awards, collapse runs of zone changes, hide comms channels outside SHIP */
@@ -1541,7 +1543,7 @@ function trimDist(){mapFit();document.querySelectorAll('.mapwrap .dist').forEach
 $$('#bezel .osb').forEach(b=>b.onclick=()=>{
  $$('#bezel .osb').forEach(x=>x.classList.toggle('on',x===b));
  $$('.page').forEach(p=>p.classList.toggle('on',p.id==='page-'+b.dataset.p));
- app.classList.toggle('feedpage',b.dataset.p==='feed');if(b.dataset.p==='feed'){unread=0;threatBell()}closeBell();
+ app.classList.toggle('feedpage',b.dataset.p==='feed');if(b.dataset.p==='feed'){unread=feedNew=0;feedBadge();threatBell()}closeBell();
  trimDist();fitThreat();placeTicker();if(b.dataset.p==='ship')mainView();
 });
 
@@ -2159,7 +2161,7 @@ async function poll(){let wait=2000,p=null;
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
-  const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
+  const sq=G.seq||0;if(p&&p.log){if(SEQOK&&sq>LASTSEQ&&!app.classList.contains('feedpage')){feedNew+=sq-LASTSEQ;feedBadge()}if(SEQOK&&sq>LASTSEQ)G.notices.slice(-Math.min(3,sq-LASTSEQ,n)).forEach(x=>{unread++;toast(GICON[x.group]||'i-bell',x.group,x.text)});LASTSEQ=sq;SEQOK=true}
   wait=MODEL.live?250:2000;
   const wp=$('#waitPanel');if(wp){wp.hidden=MODEL.live||!!MODEL.off;wp.querySelector('b').textContent=MODEL.wait}
   const k=[MODEL.live,seat,shipK,combat,!!SHIPS[shipK],n,(G.contracts||[]).length,(G.kills||[]).length,placeNow(),(SURF||{}).rev,mapView,mapMode].join('|');

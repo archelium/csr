@@ -391,5 +391,21 @@ class RecolorTests(unittest.TestCase):
             self.assertEqual(sc_slate_steel.recolor(s), s)
 
 
+class TabKeyTests(unittest.TestCase):
+    def test_the_tabs_fill_the_side_and_a_phone_keeps_its_bar(self):
+        html = sc_slate.slate_html()
+        self.assertIn("#app:not(.phone) .osb.osb{flex:1 1 0!important", html)
+        self.assertIn("grid-template-columns:88px minmax(0,1fr)", html)
+        self.assertIn("#app:not(.phone) .osb.osb.on{color:#0b0d10!important;background:var(--lit)", html)
+
+    def test_feed_counts_what_is_new(self):
+        html = sc_slate.slate_html()
+        fn = re.search(r"let feedNew=0;function feedBadge\(open\)\{.*?\n", html).group(0)
+        r = subprocess.run([shutil.which("node") or "node", "-e", "const e={style:{}},$=()=>e,needs=[{done:''},{done:'x'}],o=[];" + fn +
+                            "for(const n of[0,4,140]){feedNew=n;feedBadge();o.push(e.textContent+'')}feedNew=0;feedBadge(0);o.push(e.style.display);process.stdout.write(JSON.stringify(o))"], capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(r.stdout), ["1", "4", "99+", "none"])
+        self.assertIn("unread=feedNew=0;feedBadge()", html)
+
+
 if __name__ == "__main__":
     unittest.main()
