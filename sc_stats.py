@@ -897,7 +897,7 @@ def sounds_do(body):
 
 
 def ranks_do(body):
-    """The page's rank reader. {"do": "start", "keep", "want": [factions CSR knows rep of]}, {"do": "stop"}, {"do": "tone", "on"},
+    """The page's rank reader. {"do": "start", "keep", "want": [factions CSR knows rep of]}, {"do": "stop", "over": True when it was discarded}, {"do": "tone", "on"},
     {"do": "undo", "channel", "account"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...], "anyway"}. Saving goes where
     typed rep goes, all in one write. held: what can't be right and wasn't saved, "anyway" saves it too."""
     global _RANKS
@@ -916,7 +916,7 @@ def ranks_do(body):
         return dict(ranks_state(), ok=True)
     if do == "stop":
         if _RANKS:
-            _RANKS.stop()
+            _RANKS.stop(body.get("over") is True)
         return dict(ranks_state(), ok=True)
     if do == "tone":
         res = sounds_do({"group": "ranks", "on": body.get("on")})
@@ -964,7 +964,7 @@ def ranks_do(body):
     for fac, _ in got:
         _RANKS_BACK["was"].setdefault(fac, was.get(fac))
     if _RANKS:
-        _RANKS.stop()
+        _RANKS.stop(True)
     return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held)
 
 

@@ -102,7 +102,24 @@ class Pages(unittest.TestCase):
         self.assertTrue(d.below(*self.scroll(218, 375)))
         self.assertFalse(d.below(*self.scroll(380, 540)))                       # at its end
         self.assertFalse(d.below(*self.scroll(218, 540)))
-        self.assertFalse(d.below(*self.scroll(0, 0, blue=(70, 66, 62))))        # the thin gray line of a page with one section
+        self.assertIsNone(d.below(*self.scroll(0, 0, blue=(70, 66, 62))))       # the thin gray line of a page with one section
+
+    def test_a_gray_line_is_no_scroll_bar_in_any_light(self):
+        """2026-12-30: seven pages asked for "Scroll Down". The line is about 45 brighter than its card, light from above made it 70 there"""
+        for up in range(45, 200, 15):
+            for low in range(20, 200, 15):
+                white, blue = tuple(c + up for c in (40, 36, 32)), tuple(c + low for c in (40, 36, 32))
+                self.assertIsNone(d.below(*self.scroll(218, 375, white, blue)), (up, low))
+
+    def test_bars_in_any_light(self):
+        """brighter light turns a full bar white, less of it hides an empty one. Light from above changes over the page"""
+        for a, b, haze in ((1.35, 1, 0), (1.5, 1, 0), (1.5, 1.2, 0), (2, 2, 0), (1, 1, 60), (.5, .5, 0)):
+            for n, rank in (("covalex_top", "Master"), ("foxwell_security", "Jr. Security Contractor"), ("red_wind_hauling", "Senior")):
+                px, w, h = pixels(n)
+                for y in range(h):
+                    k = a + (b - a) * y / h
+                    px[4 * w * y:4 * w * (y + 1)] = px[4 * w * y:4 * w * (y + 1)].translate(bytes(min(255, int(v * k + haze)) for v in range(256)))
+                self.assertEqual([q.get("rank") for q in d.read(text(n), px, w, h, LADDERS)], [rank], (n, a, b, haze))
 
     def test_mobiglas_with_another_app(self):
         row = [(t, (50 * i, 600 + i % 3, 40, 10)) for i, t in enumerate(("HOME", "HEALTH", "COMMS", "MAPS", "ASSETS"))]
@@ -112,6 +129,69 @@ class Pages(unittest.TestCase):
 
     def test_sections(self):
         self.assertEqual([d.section(f, LADDERS) for f in ("Red Wind Linehaul", "Red Wind Linehaul (Standing)", "Foxwell Enforcement", "Foxwell Enforcement (Security)")], ["Hauling", "Standing", "Standing", "Security"])
+
+
+class Scroll(unittest.TestCase):
+    """The user's reading of 2026-12-30, 20:54: seven factions asked for a second section, six of them have none"""
+    SEVEN = ("Cornerstone Developments", "Rayari Incorporated", "Shubin Interstellar", "United Resource Workers", "United Wayfarers Club", "Wikelo Emporium", "Red Wind Linehaul")
+
+    def setUp(self):
+        self.said, self.t = [], 1000.0
+        self.r = d.Reader(LADDERS, ocr=mock.Mock, window=lambda: None, shot=None, said=self.said.append, clock=lambda: self.t)
+
+    def look(self, faction, more=None, n=3, bad=False):
+        row = {"title": d.base(faction), "track": "Standing", "faction": faction}
+        for _ in range(n):
+            self.r.take([dict(row, why="part") if bad else dict(row, rank="Applicant", part=.5, rep=1, span=2)], more)
+
+    def test_only_where_a_second_section_is_known(self):
+        self.r.want = ["Covalex", *self.SEVEN]
+        for f in self.SEVEN[:-1]:
+            self.look(f, True)
+        self.look("Red Wind Linehaul (Standing)", True)
+        p = self.r.progress()
+        self.assertEqual(p["of"], 8)
+        self.assertEqual((p["n"], [(h["name"], h["miss"]) for h in p["half"]]), (6, [("Red Wind Linehaul", "Hauling")]))
+        self.assertEqual(self.said, ["read"] * 6 + ["scroll"])
+
+    def test_a_page_that_cannot_be_read_asks_for_nothing(self):
+        """United Wayfarers Club: unread and a false scroll bar gave "Standing is missing" without a word on what was read"""
+        self.look("United Wayfarers Club", True, 6, bad=True)
+        self.look("Red Wind Linehaul (Standing)", True, 6, bad=True)
+        p = self.r.progress()
+        self.assertEqual((p["n"], p["half"], p["here"]), (0, [], None))
+
+    def test_a_false_look_corrects_itself(self):
+        self.look("Eckhart Security", None)
+        self.look("Eckhart Security", True, 1)
+        self.assertEqual(self.r.progress()["half"], [])             # one look is none
+        self.look("Eckhart Security", True, 2)
+        self.assertEqual(len(self.r.progress()["half"]), 1)
+        self.look("Eckhart Security", False, 4)                     # scrolled to the end: there is a bar
+        self.assertEqual(len(self.r.progress()["half"]), 1)
+        self.look("Eckhart Security", None, 3)
+        self.assertEqual((self.r.progress()["half"], self.r.progress()["n"]), ([], 1))
+
+    def test_both_sections_read(self):
+        self.look("Red Wind Linehaul (Standing)", True)
+        self.look("Red Wind Linehaul", False)
+        self.assertEqual((self.r.progress()["n"], self.r.progress()["half"]), (1, []))
+
+    def test_a_reloaded_page_goes_on_where_it_was(self):
+        with mock.patch.object(d.threading, "Thread"):
+            self.r.start(want=["Covalex"])
+            self.look("Covalex")
+            self.r.stop()                                           # the page is gone, nobody pressed Discard
+            self.r.start(want=["Covalex"])
+            self.assertEqual(self.r.progress()["n"], 1)
+            self.r.stop(True)                                       # Discard, or saved
+            self.r.start(want=["Covalex"])
+            self.assertEqual(self.r.progress()["n"], 0)
+            self.look("Covalex")
+            self.r.stop()
+            self.t += d.KEEP_S + 1
+            self.r.start(want=["Covalex"])
+            self.assertEqual(self.r.progress()["n"], 0)             # another evening
 
 
 class Standing(unittest.TestCase):
@@ -228,6 +308,7 @@ class Running(unittest.TestCase):
         with mock.patch.object(d.threading, "Thread"):
             r.start(keep=True)
             self.assertEqual(len(r.answer()["rows"]), 1)
+            r.stop(True)
             r.start()
             self.assertEqual(r.answer()["rows"], [])
 
@@ -436,11 +517,11 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
 
     def test_what_was_read_is_not_thrown_away_unasked(self):
         a, b, c, d_, e = self.js("""rows=[]; await rkOpen(); await click({rk:'close'}); const a=[ASK.length,box.on]; rows=ROWS; await rkOpen(); await rkPoll(); await click({rk:'close'}); const b=[ASK.slice(),box.on]; rkCancel(); const c=[ASK.length,box.on];
-          yes=true; await click({rk:'close'}); const d=[ASK.length,box.on,POST.at(-1).do]; ASK.length=0; await rkOpen(); await rkPoll(); await click({rk:'done'}); await click({rk:'more'}); await click({rk:'close'}); return [a,b,c,d,[ASK.length,box.on]]""")
+          yes=true; await click({rk:'close'}); const d=[ASK.length,box.on,POST.at(-1)]; ASK.length=0; await rkOpen(); await rkPoll(); await click({rk:'done'}); await click({rk:'more'}); await click({rk:'close'}); return [a,b,c,d,[ASK.length,box.on]]""")
         self.assertEqual(a, [0, False])                             # nothing read
         self.assertEqual(b, [[["Discard 4 Ranks?", "Discard", True]], True])
         self.assertEqual(c, [2, True])                              # Escape
-        self.assertEqual(d_, [3, False, "stop"])
+        self.assertEqual(d_, [3, False, {"do": "stop", "over": True}])
         self.assertEqual(e, [0, False])                             # all of them are saved already
 
     def test_nothing_saved_without_done(self):

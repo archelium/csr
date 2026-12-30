@@ -10,6 +10,7 @@ import difflib
 import re
 import threading
 import time
+from collections import Counter
 
 NOISE = re.compile(r"payment|bonus|^\W*\d+\s*[%*S]|^.{0,1}$", re.I)
 NAV = {"home", "health", "comms", "contracts", "maps", "journal", "assets", "wallet", "landing", "vehicles"}
@@ -75,8 +76,10 @@ def in_glas(lines):
 
 
 def below(px, w, h_all, lines):
-    """Is there more under what the page shows? A page with a second section has a bright scroll bar at its right edge: white where
-    you are, blue for the rest. The others have a thin gray line there. Measured in widths of the word "Dossier"."""
+    """Is there more under what the page shows? True, False at the end of a page with a second section, None when it has only one.
+    A second section comes with a bright scroll bar at the right edge: white where you are, blue for the rest. The others have a thin
+    gray line there. Its brightness goes with the light behind the glass (45 above the card, 70 with light from above), its colour
+    doesn't: gray is never blue. Measured in widths of the word "Dossier"."""
     x, y, u, _ = next(r for t, r in lines if _norm(t) in ("dossier", "careerdossier"))
     side, white, blue = max(3, round(.09 * u)), [], []
     rows = range(int(y + 3.4 * u), min(h_all, int(y + 10.1 * u)), max(1, round(.04 * u)))
@@ -88,12 +91,12 @@ def below(px, w, h_all, lines):
             if red > 60 and red > .7 * more:
                 hit = 2
                 break
-            if more > 45:
+            if more > 45 and red < .6 * more:
                 hit = 1
         if hit:
             (white if hit == 2 else blue).append(j)
     if len(white) < .2 * len(rows) or len(blue) < .15 * len(rows) or len(white) + len(blue) < .7 * len(rows):
-        return False
+        return None
     return sum(white) / len(white) < sum(blue) / len(blue)
 
 
@@ -151,7 +154,8 @@ def bar(px, w, h_all, x, y, th):
         marks = []                              # 0 card, 1 empty bar, 2 filled bar
         for i in range(left, right):
             (b, g, r), (b0, g0, r0) = at(i, j), at(i, j - up)
-            marks.append(2 if g - g0 > 60 and g - g0 > 1.15 * (r - r0) else 1 if b - b0 > 12 and g - g0 > 7 and b - b0 > r - r0 else 0)
+            # full is mint, white in bright light. Empty is a little bluer than the card, by a share of its brightness
+            marks.append(2 if g - g0 > 60 and g - g0 > .9 * (b - b0) else 1 if b - b0 > max(5, .15 * b0) and g - g0 > max(3, .1 * g0) and b - b0 > r - r0 else 0)
         on = next((k for k, m in enumerate(marks) if m), None)
         if on is None or abs(left + on - x) > 1.0 * th:
             continue
@@ -238,6 +242,7 @@ def read(text, px, w, h, ladders):
 LOOK_S = .5                     # between looks
 LEASE_S = 150                   # without a page asking for this long the reading ends. A browser behind the game asks once a minute
 LONG_S = 1800
+KEEP_S = 1800                   # what was read and neither saved nor discarded is still there when the page comes back this soon
 TALL = 1440                     # larger pictures are taken in this height
 
 
@@ -252,11 +257,12 @@ class Reader:
         self.lock, self.on, self.rows, self.wait = threading.Lock(), False, {}, {}
         self.state, self.last, self.asked, self.run_no = "off", None, 0.0, 0
         self.said, self.clock, self.want, self.two, self.told, self.here, self.full = said or (lambda kind: None), clock, [], set(), set(), None, False
+        self.bar, self.loose = (None, None, 0), 0.0       # the scroll bar on the page that is open: (title, below(), looks). When something was read last
 
     def start(self, keep=False, want=()):
-        """keep: go on with what was read, for the pages that are still missing."""
+        """keep: go on with what was read, for the pages that are still missing. Also when the page was gone without saving or discarding."""
         with self.lock:
-            if not keep:
+            if not keep and not (self.loose and self.clock() - self.loose < KEEP_S):
                 self.rows, self.last, self.two = {}, None, set()
             self.want, self.told, self.here, self.full = sorted({base(f) for f in want}), set(), None, False
             self.on, self.wait, self.state = True, {}, "away"
@@ -264,17 +270,21 @@ class Reader:
             n = self.run_no
         threading.Thread(target=self.run, args=(n,), name="ranks", daemon=True).start()
 
-    def stop(self):
+    def stop(self, over=False):
+        """over: what was read is saved or thrown away, the next reading begins anew"""
         with self.lock:
+            if over:
+                self.loose = 0.0
             self.on, self.state = False, "off"
 
     def _done(self):
-        """({faction: its read sections}, [factions with a second section that is missing])"""
+        """({faction: its read sections}, [factions with a second section in the rank lists that is missing])"""
         got = {}
         for r in self.rows.values():
             if "rep" in r:
                 got.setdefault(r["title"], []).append(r["faction"])
-        return got, sorted(t for t in self.two if len(got.get(t, ())) < 2)
+        known = Counter(base(f) for f in self.ladders)
+        return got, sorted(t for t in self.two if 0 < len(got.get(t, ())) < known[t])
 
     def _half(self, title, got):
         have = got.get(title, [])
@@ -296,9 +306,9 @@ class Reader:
             return {"on": self.on, "state": self.state, "last": self.last,
                     "rows": sorted(self.rows.values(), key=lambda r: (r.get("faction") or r["title"], r["track"]))}
 
-    def take(self, seen, more=False):
+    def take(self, seen, more=None):
         """The rows of one look. A rank counts at its second look alike, a page that can't be read at its fourth.
-        more: the page goes on below."""
+        more: below(). Two looks have to agree, also to take it back."""
         new = False
         with self.lock:
             for r in seen:
@@ -316,10 +326,13 @@ class Reader:
                 new = new or "rep" in r and "rep" not in self.rows.get(k, {})
                 self.rows[k] = dict(r, track=r["track"] or self.rows.get(k, {}).get("track", ""), at=self.clock())
                 self.last = r["title"]
+                if "rep" in r:
+                    self.loose = self.clock()
             title = seen[0]["title"] if seen else None
             self.here = title
-            if title and more and title == self.last:
-                self.two.add(title)
+            self.bar = (title, more, self.bar[2] + 1 if self.bar[:2] == (title, more) else 1)
+            if title and self.bar[2] > 1 and more is not False:
+                (self.two.add if more else self.two.discard)(title)
             got, half = self._done()
             kind = "scroll" if title in half and more and title not in self.told else "read" if new else None
             if kind == "scroll":
@@ -340,7 +353,7 @@ class Reader:
         px = self.shot(x, y, w, h, tw, th)
         lines = eye.read(tw, th, px)
         seen = read(lines, px, tw, th, self.ladders)
-        self.take(seen, bool(seen) and below(px, tw, th, lines))
+        self.take(seen, below(px, tw, th, lines) if seen else None)
         return "page" if seen else "glas" if in_glas(lines) else "other"
 
     def run(self, n):

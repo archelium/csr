@@ -47,8 +47,8 @@ async function rkPoll(){ if(!rkReading()) return; const d=await fetch('/api/rank
 // what was read and isn't saved yet
 const rkLoose=()=>rkReading()||RK.step==='save'?rkGood().filter(r=>RK.sent[r.faction]!==r.rep).length:0;
 // Cancel and Escape: typing ends first, ranks that would be lost are asked for
-function rkCancel(){ if(RK.edit){ rkEdit(''); return; } const n=rkLoose(); if(!n){ rkClose(); return; } sureAsk({t:`Discard ${plural(n,'Rank')}?`,go:'Discard',red:1,at:rkBox().querySelector('[data-rk="close"]')},rkClose); }
-function rkClose(){ clearInterval(RK.t); if(rkReading()) rkDo({do:'stop'}); RK.step=''; modal('rkModal',false); }
+function rkCancel(){ if(RK.edit){ rkEdit(''); return; } const n=rkLoose(); if(!n){ rkClose(); return; } sureAsk({t:`Discard ${plural(n,'Rank')}?`,go:'Discard',red:1,at:rkBox().querySelector('[data-rk="close"]')},()=>rkClose(true)); }
+function rkClose(over){ clearInterval(RK.t); if(over===true) rkDo({do:'stop',over}); else if(rkReading()) rkDo({do:'stop'}); RK.step=''; modal('rkModal',false); }
 const RK_ST={page:'Reading',glas:'mobiGlas Open, Click Rep',other:'Rep Not Open',away:'Game Not in Front',late:'Not Reading',none:'Not Reading',fail:'Not Reading',csr:'Not Reading',lists:'Not Reading',off:'Starting'};
 // what went wrong and what to do about it
 const RK_BAD={late:['Reading Ended','What was read is still here.'],lists:['No Rank Lists','Update the online data in the settings.'],none:['Windows Has No Text Recognition','Add English in the Windows settings under Language.'],fail:['No Picture of the Game','Bring the game to the front.'],csr:['CSR Is Not Running','Start CSR.']};
