@@ -26,7 +26,7 @@ form.rg-w{grid-template-columns:1.75rem minmax(0,1.6fr) minmax(0,1fr)}.rg-w .ed{
 
 RANKS_JS = r"""
 // ==== ranks read off mobiGlas ====
-const RK={d:null,step:'',held:[],before:null,edit:'',err:'',t:0,html:'',busy:false,sent:{}}, rkBox=()=>$('#rkModal'), RK_OPEN='<button type="button" class="s-btn p" data-rk="start" style="margin-left:1.2rem">Read Ranks From mobiGlas</button>';
+const RK={d:null,step:'',held:[],before:null,edit:'',err:'',t:0,html:'',busy:false,sent:{}}, rkBox=()=>$('#rkModal');
 const rkDo=b=>fetch('/api/ranks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,error:'CSR is not running.'}));
 const rkTrack=r=>r.track.replace(/^\W+/,'').replace(/^Barter .*Trade$/,'Barter & Trade');
 // factions CSR has rep of: the ones to open
