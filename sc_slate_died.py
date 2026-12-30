@@ -3,7 +3,8 @@
 It says the place of the death, not that the body still lies there: the game doesn't send that. It comes when you are up again, stays
 two hours, and goes when you stand there or by its X. Then "Last Death" is back in the lists. A site's map marks the spot all that time. diedCard is pure (tests/test_slate_died.py).
 
-The card and the squad's order stand in one stack, #cds: whatever holds the map's keys clear of them asks for the class ord or ord2."""
+The card and the squad's order stand in one stack, #cds: the map's keys stand above it: class ord, and
+--cdh is how high it is."""
 
 DIED_CSS = r"""
 #dcd .od::before{background:#ff8a94;box-shadow:0 0 5px #ff8a9470}#dcd .od.on::before{background:var(--am);box-shadow:0 0 5px #ffb34770}#dcd .od>.ic{width:30px;height:30px;flex:none;color:#ff8a94}#dcd .od.on>.ic{color:var(--am)}
@@ -38,7 +39,7 @@ DIED_JS = r"""
 const DC={shut:(()=>{try{return localStorage.getItem('k7.died')||''}catch(e){return''}})(),card:null},diedShut=id=>{DC.shut=id;try{localStorage.setItem('k7.died',id)}catch(e){}};
 /* the stack of cards at the lower edge of the picture, what lies under it moves up */
 function cards(){let e=Q('#cds');if(!e){e=document.createElement('div');e.id='cds';e.innerHTML='<div id="dcd"></div><div id="sqo"></div>';Q('#sc').append(e)}return e}
-function cardsLay(){const e=Q('#cds'),n=e?[...e.children].filter(c=>c.firstChild).length:0;RTC.toggle('ord',n>0);RTC.toggle('ord2',n>1)}
+function cardsLay(){const e=Q('#cds'),n=e?[...e.children].filter(c=>c.firstChild).length:0;RTC.toggle('ord',n>0);RTC.toggle('ord2',n>1);const h=n?e.offsetHeight:0;if(h!==DC.h){DC.h=h;HOST.style.setProperty('--cdh',h+'px')}}
 function diedNow3(){const L=SPOTS.list,q=diedNow(L,surfNow()),l=SPOTS.died||q&&{id:q.id,t:q.t,name:q.name,sys:q.sys,body:q.body,level:q.r?'region':'exact'};if(!l||!L)return null;
  const s=L.find(x=>x.last&&Math.abs(x.t-l.t)<2)||null,m=s&&!S.nopos&&(S.mkn||[]).find(x=>x[3][5].id===s.id),h=hereRow(),r=s&&s.sys===HERE.sys?s.body?ent(s.sys,s.body)||BODN[s.body]&&ent(s.sys,BODN[s.body][1]):['','','',...s.xyz.map(v=>v/1e9)]:null,on=!!s&&(m?routeKey()===m[0]:S.goal===s.id);
  return{l,s,m,on,gm:!m&&h&&r?gm(h,r):null}}

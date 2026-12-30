@@ -383,6 +383,14 @@ class PageTests(unittest.TestCase):
     def test_a_phone_in_flight_has_the_speed_before_the_squad(self):
         self.assertIn(".ph.mpf.sqh #you{order:2}", M.MINI_CSS)            # the speed has 1
 
+    def test_the_map_keys_stand_above_any_card(self):
+        """at the lower edge there is one card or two, of any height"""
+        import sc_slate_died
+        import sc_slate_hold
+        self.assertIn(":is(#plZ,#plS){bottom:calc(var(--cdh,56px) + 18px)}", M.MINI_PAGE_CSS)
+        self.assertIn(".ord #sfk{bottom:calc(var(--cdh,56px) + 16px)}", sc_slate_hold.TABS_CSS)
+        self.assertIn("setProperty('--cdh',h+'px')", sc_slate_died.DIED_JS)
+
     def test_power_groups_are_lamps(self):
         html = sc_slate.slate_html()
         self.assertIn('<div class="plm ', html)

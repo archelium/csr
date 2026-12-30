@@ -49,6 +49,8 @@ function sqFly(M,id,r,now){let q=M.get(id);const at=q=>{const f=Math.min(1,Math.
 /* who sits together. L: [{n, cls, role, shard, t, r: [x, y, z] in km, v: km/s}], n 0 is you. len(cls): the ship's length in m, null: not known.
    Same class, same server, one pilot, and within a length of each other at the same moment. In doubt they fly apart */
 function sqCrews(L,len){const G=[];for(const m of[...L].sort((a,b)=>a.n-b.n)){const l=len(m.cls),g=l&&G.find(g=>g[0].cls===m.cls&&g.every(q=>q.shard!=='other'&&m.shard!=='other'&&!(q.role==='pilot'&&m.role==='pilot')&&(()=>{const T=Math.max(q.t,m.t);return Math.hypot(...[0,1,2].map(i=>q.r[i]+q.v[i]*(T-q.t)-m.r[i]-m.v[i]*(T-m.t)))*1000<=l})()));if(g)g.push(m);else G.push([m])}return G}
+/* is a mark of 18 px at x, y touching this box [left, top, width, height] */
+const sqUnder=(x,y,b)=>x>b[0]-18&&x<b[0]+b[2]+18&&y>b[1]-18&&y<b[1]+b[3]+18;
 /* who needs help first */
 function sqSort(L){const r=m=>m.down?0:m.dead?1:m.bad?2:3;return[...L].sort((a,b)=>r(a)-r(b)||a.n-b.n)}
 /* the one line on MAIN: what you just set, an order for you, what somebody just found. marks are newest first */

@@ -36,6 +36,10 @@ MAN = ("const man=(o,s)=>sqMember(Object.assign({n:1,name:'Morrow',body:'Nyx I',
 
 @unittest.skipUnless(NODE, "node not installed")
 class ModelTests(unittest.TestCase):
+    def test_the_map_keys_only_fade_for_somebody_right_under_them(self):
+        got = node("const b=[330,220,220,50];return [[440,245],[320,245],[900,245],[440,600],[100,100]].map(p=>sqUnder(...p,b))")
+        self.assertEqual(got, [True, True, False, False, False])          # far to the right and far below: outside the map
+
     def test_who_has_no_position(self):
         """no ROUTE in their row, the reason stands there. Not for one on another server or without a link"""
         got = node("const m=q=>sqMember({n:1,name:'A',link:'live',shard:'same',age:0,status:null,...q},null,String).lost;"
