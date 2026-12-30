@@ -10690,7 +10690,7 @@ $('#tlmRecord').onchange=e=>tlmSave({record:e.target.checked});
 $('#tlmDetail').onchange=e=>tlmSave({detail:e.target.value});
 // a shorter time or a smaller limit deletes recordings right away
 const tlmLess=(e,key,over)=>{ const v=e.target.value===''?null:+e.target.value, was=tlmHas[key], go=()=>tlmSave({[key]:v}), t=e.target.selectedOptions[0].textContent;
-  if(v!=null&&(was==null||v<was)&&over(v)) sureAsk({t:'Delete Older Recordings?',n:key==='max_mb'?`Over ${t}`:`Older Than ${t}`,b:'Career stats stay.',lost:1,go:'Delete'},go,tlmLoad); else go(); };
+  if(v!=null&&(was==null||v<was)&&over(v)) sureAsk({t:'Delete Older Recordings?',n:key==='max_mb'?`Over ${t}`:`Older Than ${capWords(t)}`,b:'Career stats stay.',lost:1,go:'Delete'},go,tlmLoad); else go(); };
 $('#tlmKeep').onchange=e=>tlmLess(e,'keep_days',()=>tlmHas.disk>0);
 $('#tlmMax').onchange=e=>tlmLess(e,'max_mb',v=>tlmHas.disk>v*1e6);
 $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});

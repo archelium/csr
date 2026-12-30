@@ -164,6 +164,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Day and Night:** Large line on every map, also over a planet, in space and for the next stop.
 
 ### Improved
+- **Confirmation:** Question before anything is deleted, cleared or replaced. Parts in a slot take a second click.
 - **Map Keys:** Larger keys for SITE, SURFACE and SPACE, also on the small map.
 - **Kestrel in a PC Window:** Larger text and scrolling in small windows.
 - **Position From /showlocation:** Kept on Kestrel's maps with its age until the next one.

@@ -7,7 +7,9 @@ What takes nothing away doesn't ask: closing, a search, a filter, a switch that 
 
 SURE_CSS = r"""
 /* ==== are you sure ==== */
-#sureModal{z-index:200}#sureModal .nm{color:var(--tx);font-weight:var(--w-strong);overflow-wrap:anywhere}#sureModal .mb p{margin:0}#sureModal .mb p+p{margin-top:.35rem}
+#sureModal{z-index:200}
+/* .mb is also a mount in Loadouts, a window's text has no box */
+.modal .mb{background:none;box-shadow:none;border-radius:0}#sureModal .nm{color:var(--tx);font-weight:var(--w-strong);overflow-wrap:anywhere}#sureModal .mb p{margin:0}#sureModal .mb p+p{margin-top:.35rem}
 .hx-a button.sure,.gr .hx-a button.sure{width:auto;padding:0 .6rem;white-space:nowrap;font-size:.82rem;font-weight:var(--w-strong);color:var(--bad);background:var(--menu-bg);box-shadow:inset 0 0 0 1px var(--bad)}.s-btn.sure{color:var(--bad)}
 """
 
