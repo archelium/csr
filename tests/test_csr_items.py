@@ -275,6 +275,13 @@ class Page(unittest.TestCase):
         self.assertGreater(few[0], 2000)
         self.assertLess(few[1], 300)          # 1,303 before: single helmets and jackets have no set in the game
 
+    def test_a_version_keeps_its_own_numbers(self):
+        """one row for the type, but its Redshift stands another climate than the plain one: the page gets both"""
+        n = {s[1]: (r, s[0]) for r in P["rows"] for s in [r[:2]] + r[6]}
+        a, b = n["Morozov-SH Helmet"], n["Morozov-SH Helmet Redshift"]
+        self.assertIs(a[0], b[0])
+        self.assertEqual((P["specs"][a[0][5]]["temp"], P["specs"][P["of"][b[1]][0]]["temp"]), ([-90, 115], [-97, 121]))
+
     def test_parts_of_an_edition(self):
         a = "{load:[['g1','a'],['g2','a'],['old','b'],['e','']]}"
         b = "{load:[['g1','c'],['g2','c'],['new','b'],['e','d']]}"
