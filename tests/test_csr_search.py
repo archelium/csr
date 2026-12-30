@@ -106,6 +106,10 @@ class Finds(unittest.TestCase):
         got = node(S.SEARCH_MODEL_JS + "process.stdout.write(JSON.stringify([['kanra','karna',1],['sarbe','sabre',1],['abcd','badc',1],['abcd','badc',2],['lorvile','lorville',1],['fort','port',1],['fort','part',1]].map(a=>fsNear(...a))))")
         self.assertEqual(got, [True, True, False, True, True, True, False])
 
+    def test_a_slip_means_the_whole_name_first(self):
+        got = node(S.SEARCH_MODEL_JS + "const R=[{g:'Blueprints',n:'Strata Legs Levski Edition',id:'b',mine:1},{g:'Places',n:'Levski',id:'p'}].map(fsEntry); process.stdout.write(JSON.stringify(fsFind(R,'levksi').best.e.id));")
+        self.assertEqual(got, "p")
+
     def test_nothing_is_guessed_before_every_list_is_there(self):
         got = node(MODEL + "const some=L.filter(o=>o.g!=='Places'); say([fsFind(some,'lorvile',true).n,fsFind(some,'gladius',true).n]);", NAMES)
         self.assertEqual(got, [0, 3])
