@@ -46,6 +46,12 @@ class Window(unittest.TestCase):
     def test_tab_stays_inside_and_other_keys_stay_out_of_the_page(self):
         self.assertEqual(self.js("ask(); const r=[]; for(let i=0;i<3;i++){ key('Tab'); r.push(at()); } return [r,key('Delete'),key('Enter',{repeat:true})];"), [["sureGo", "sureNo", "sureGo"], [0, 1], [1, 1]])
 
+    def test_three_buttons(self):
+        ask3 = "const ask3=()=>sureAsk({t:'Save Changes?',n:'Mine',go:'Save',mid:'Discard'},()=>done.push('save'),()=>done.push('stay'),()=>done.push('discard')); "
+        self.assertEqual(self.js(ask3 + "ask3(); const r=[at()]; for(let i=0;i<3;i++){ key('Tab'); r.push(at()); } key('Tab',{shiftKey:true}); r.push(at()); press('sureMid'); ask3(); press('sureGo'); ask3(); key('Escape'); return [r,done,at()];"),
+                         [["sureNo", "sureMid", "sureGo", "sureNo", "sureGo"], ["discard", "save", "stay"], "b"])
+        self.assertEqual(self.js(ask3 + "ask3(); press('sureNo'); ask(); const h=$('#sureMid').hidden; key('Tab'); return [h,at(),SURE.mid];"), [True, "sureGo", None])
+
     def test_what_it_says(self):
         self.assertEqual(self.js("ask({n:'<b>x',lost:1}); return [$('#sureT').h,$('#sureB').h,$('#sureGo').h];"),
                          ["Delete Loadout?", "<p class=\"nm\">&lt;b>x</p><p>This can't be undone.</p>", "Delete"])
