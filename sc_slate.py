@@ -2460,13 +2460,14 @@ function findPlace(path, order, has) {
    Returns the new state, .w is the warning. */
 /* m/s2 a ship brakes a sink with, by its mass in t. The best 5 % of what was flown is 22 to 29, 18 to 25, 8 to 13 and 6 to 9. The game files have the
    thrust, not which thrusters point down. What isn't known counts as worse: no mass as a slow ship of its length, never the lightest. Damaged thrusters bring
-   half. A ship made for cargo four fifths: the hold isn't sent, a Zeus CL braked worse than an ES of the same mass. No air four fifths, only a few readings.
-   Less gravity only helps. Bikes keep their old limit */
-const LOW_BRAKE = [[120, 17], [1000, 14], [10000, 7], [Infinity, 5]];
+   half, no air four fifths, only a few readings. Less gravity only helps. The hold isn't sent: it counts as full. Every traded good weighs the same in the
+   game files, 1.95 t a SCU, and its box .25. Bikes keep their old limit */
+const LOW_BRAKE = [[120, 17], [1000, 14], [10000, 7], [Infinity, 5]], LOW_SCU_T = 2.2;
+const lowTons = i => i.kg > 0 ? i.kg / 1000 : i.len > 150 ? 20000 : i.len > 0 && i.len <= 60 ? 500 : 5000;
 function lowBrake(i) {
   if (i.bike) return 6.5;
-  const t = i.kg > 0 ? i.kg / 1000 : i.len > 150 ? 20000 : i.len > 0 && i.len <= 60 ? 500 : 5000;
-  return LOW_BRAKE.find(c => t < c[0])[1] * (i.weak ? .5 : 1) * (i.scu > 0 && i.scu >= t * .15 ? .8 : 1) * (i.air != null && i.air < .02 ? .8 : 1);
+  const t = lowTons(i);
+  return LOW_BRAKE.find(c => t < c[0])[1] * (i.weak ? .5 : 1) * t / (t + (i.scu || 0) * LOW_SCU_T) * (i.air != null && i.air < .02 ? .8 : 1);
 }
 /* metres to stop a sink of v: time to react, then braking. 8 s (10 s for amber) are enough where a ship brakes over 10 m/s2 */
 function lowStop(v, a, react) { const m = v * react + v * v / (2 * a); return a > 10 ? Math.min(m, v * (react > 2 ? 10 : 8)) : m; }
@@ -2523,10 +2524,12 @@ function lowAlt(S, i, nowS) {
        descent, it stood there for up to 42 s */
     else if (eg == null && known && i.alt < 6500 && sink > (a > 15 ? 105 : 95) && br < 4) { if (ng == null) ng = nowS; if (nowS - ng < 5) w = 'sink'; }
   }
-  const K = {g, gt, cl, rs, br, ng, vs: sink, vt: nowS, odd: false, ...G};
-  if (w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7 || i.gnd != null && p.by !== 'rise')) return {w: w, t: nowS, by, ...K};
-  const hold = p.w && !i.landed && nowS - p.t <= .7 && (p.by === 'rise' || sink > 0 && (i.gnd == null || w));
-  return {w: hold ? p.w : null, t: p.t, by: p.by, ...K};
+  const K = {g, gt, cl, rs, br, ng, vs: sink, vt: nowS, odd: false, ...G}, keep = !(w && (!p.w || LOW_RANK[w] >= LOW_RANK[p.w] || nowS - p.t > .7 || i.gnd != null && p.by !== 'rise'));
+  const hold = keep && p.w && !i.landed && nowS - p.t <= .7 && (p.by === 'rise' || sink > 0 && (i.gnd == null || w)), out = keep ? hold ? p.w : null : w;
+  /* say: SINK RATE is spoken once a descent, again when it gets clearly worse or after a climb. The text stays. sy: the sink it was said at */
+  let sy = i.landed || sink < -2 ? null : p.sy == null ? null : p.sy, sa = p.sa;
+  if (out === 'sink' && (sy == null || sink > sy * 1.3 && sink > sy + 10)) { sy = sink; sa = nowS; }
+  return {w: out, t: keep ? p.t : nowS, by: keep ? p.by : by, sy, sa, say: out === 'sink' && nowS - sa < 2.5, ...K};
 }
 /* height above the ground, null out of the radar's 500 m range (the game repeats the altitude there) */
 function groundH(radar) { return radar != null && radar < 500 ? radar : null; }

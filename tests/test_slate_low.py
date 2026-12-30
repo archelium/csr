@@ -67,10 +67,21 @@ class LowTests(unittest.TestCase):
         q = [{"kg": 48552, "len": 21}, {"len": 21}, {"len": 82.5}, {"len": 243}, {}, {"kg": 48552, "weak": True}, {"kg": 48552, "air": 0}, {"kg": 48552, "air": .7}]
         self.assertEqual(js("%s.map(q=>Math.round(lowBrake(q)*10)/10)" % json.dumps(q)), [17, 14, 7, 5, 7, 8.5, 13.6, 17])     # no mass: never the lightest
 
-    def test_a_ship_made_for_cargo_brakes_worse(self):
-        """the hold isn't sent. A Zeus CL and an ES have the same mass, the CL holds four times as much"""
-        self.assertAlmostEqual(js("lowBrake({kg:276600,len:46,scu:128})"), 11.2)
-        self.assertEqual(js("lowBrake({kg:276600,len:46,scu:32})"), 14)
+    def test_a_hold_counts_as_full(self):
+        """it isn't sent. 1.95 t of goods and a box of .25 a SCU, from the game files"""
+        self.assertAlmostEqual(js("lowBrake({kg:276600,len:46,scu:128})"), 14 / (1 + 128 * 2.2 / 276.6), places=3)
+        for kg, length, scu, best in ((380456, 53, 72, 18), (2339240, 94, 696, 9), (276600, 46, 128, 18)):            # Corsair, Hercules C2, Zeus CL
+            full = best / (1 + scu * 2.2 / (kg / 1000))
+            for v in (20, 50, 100):
+                red = js("down(%s,{kg:%s,len:%s,scu:%s})" % (v, kg, length, scu))[1]
+                self.assertGreater(red - js("lowBelly(%s,%s,%s)" % (length, v, v)), v * 1.2 + v * v / 2 / full, (kg, v))
+
+    def test_sink_rate_is_spoken_once_a_descent(self):
+        say = lambda L: js("(()=>{let S=null,n=0,was=false;return %s.map(r=>{S=M.lowAlt(S,{gnd:r[1],vsi:r[2],speed:60,alt:r[1],gear:'RETRACTED',landed:false,kg:380456,len:53},r[0]);const k=S.say&&!was;was=S.say;return k?S.w:0}).filter(Boolean)})()" % json.dumps(L))
+        level = lambda t0, n, v: [[t0 + i * .1, 240, -v] for i in range(n)]
+        self.assertEqual(say(level(0, 120, 45)), ["sink"])                                          # twelve seconds, said once
+        self.assertEqual(say(level(0, 60, 40) + level(6, 60, 60)), ["sink", "sink"])                # clearly worse
+        self.assertEqual(say(level(0, 60, 45) + level(6, 20, -5) + level(8, 60, 45)), ["sink", "sink"])       # after a climb
 
     def test_bikes_stay_as_they_were(self):
         w = js("[125,75,70].map(h=>fly([[0,h,-19.6,40,h]],{kg:5600,len:4,bike:true})[0])")

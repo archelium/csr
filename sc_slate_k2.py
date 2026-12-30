@@ -487,7 +487,7 @@ function k2Low(){const f=MODEL.flight,q=(f.quantum||{}).state==='traveling';
  const bk=VK()==='gravlev',ride=bk&&VKE()==='gravlev';
  K2.low=lowAlt(K2.low,{gnd:groundH(f.radarAlt),vsi:f.vsi,speed:f.speed,gear:bk?'RETRACTED':f.gear,landed:f.landed,alt:f.alt,len:(SDIM[shipK]||[])[0],kg:(SKG[shipK]||[])[0],scu:(SKG[shipK]||[])[1],air:f.density,bike:bk,weak:MODEL.ann&&MODEL.ann.thr==='maj'||!!MODEL.pwrBlk&&(MODEL.power||{}).engines!==true},performance.now()/1000);
  /* hover bikes have no gear: PULL UP on a fast descent in flight only */
- const w0=seat==='pilot'&&!q&&!ride?K2.low.w:null,w=bk&&w0!=='pull'?null:w0;K2.lw=w;K2.lwc=w?' lw lw-'+K2LW[w][1]:'';K2.lwt=w?K2LW[w][0]:'';}
+ const w0=seat==='pilot'&&!q&&!ride?K2.low.w:null,w=bk&&w0!=='pull'?null:w0;K2.lw=w;/* SINK RATE aloud, see lowAlt */K2.lwSay=w==='sink'&&!!K2.low.say;K2.lwc=w?' lw lw-'+K2LW[w][1]:'';K2.lwt=w?K2LW[w][0]:'';}
 hud=function(){k2Low();k2Alerts()};
 if(window.visualViewport)visualViewport.addEventListener('resize',()=>{layout();render()});setTimeout(()=>{layout();render()},700);
 {const t0=threat;threat=function(){t0();k2NetBtn()}}
