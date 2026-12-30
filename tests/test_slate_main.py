@@ -394,7 +394,7 @@ class RecolorTests(unittest.TestCase):
 class TabKeyTests(unittest.TestCase):
     def test_the_tabs_fill_the_side_and_a_phone_keeps_its_bar(self):
         html = sc_slate.slate_html()
-        self.assertIn("#app:not(.phone) .osb.osb{flex:1 1 0!important", html)
+        self.assertIn("#app:not(.phone) .osb.osb{clip-path:none;flex:1 1 0!important", html)
         self.assertIn("grid-template-columns:88px minmax(0,1fr)", html)
         self.assertIn("#app:not(.phone) .osb.osb.on{color:#0b0d10!important;background:var(--lit)", html)
 
