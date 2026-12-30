@@ -29,6 +29,7 @@ import sc_slate_pc
 import sc_slate_pips
 import sc_slate_paid
 import sc_slate_ranks
+import sc_slate_lamps
 import sc_slate_tabs
 import sc_slate_route
 import sc_slate_share
@@ -567,7 +568,7 @@ main{overflow-x:hidden}
 .sys .top .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app.phone .sys .top{flex-wrap:wrap;row-gap:3px}#app.phone .sys .top .nm{flex:1 1 calc(100% - 22px)}#app.phone .sys .top .st{margin-left:0}
 .sys .st{flex-shrink:0;margin-left:auto;font-size:9px;letter-spacing:.1em;padding:1px 6px;border:1px solid}
-.sys .st.ok{color:var(--g);border-color:#1d5a3b}.sys .st.min{color:#000;background:var(--a);border-color:var(--a)}.sys .st.maj{color:#fff;background:var(--r);border-color:var(--r)}.sys .st.off{color:var(--mute);border-color:var(--line)}
+.sys .st.ok{color:var(--g);border-color:#1d5a3b}.sys .st.on{color:var(--txt);border-color:var(--line)}.sys .st.min{color:#000;background:var(--a);border-color:var(--a)}.sys .st.maj{color:#fff;background:var(--r);border-color:var(--r)}.sys .st.off{color:var(--mute);border-color:var(--line)}
 .sys .part{font-size:10px;color:var(--dim)}
 .sys.warnmaj{border-color:var(--r);box-shadow:inset 0 0 10px rgba(255,84,104,.25)}
 .sys.warnmin{border-color:var(--a)}
@@ -1104,7 +1105,7 @@ function sys(){settings();
    (S.pilot.length&&FIREGROUP?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
  // systems from the ship's own parts; warning light + on/off live
- const A=window.AS||{}, w=k=>(A[k]==='min'||A[k]==='maj')?A[k]:'ok';
+ const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'||A[k]==='on'?A[k]:A[k]===''&&MODEL.live?'off':'ok';
  const turretGuns=S.turrets.filter(t=>t.kind!=='p').reduce((a,t)=>a+t.mounts,0);
  const T=[
   ['i-power','POWER PLANT',true,w('PWR'),partTxt(Y.power),'PWR'],
@@ -1122,7 +1123,7 @@ function sys(){settings();
   ...(Y.tractorBeam&&Y.tractorBeam.length?[['i-scan','TRACTOR BEAM',true,'nd',partTxt(Y.tractorBeam),'']]:[]),
  ];
  $('#sysHead').innerHTML=`SYSTEMS · ${esc(S.short)}`;
- $('#sysgrid').innerHTML=T.map(s=>{const st=s[2]?s[3]:'off',lab={ok:'OK',min:'WARNING',maj:'CRITICAL',off:'OFF',nd:'NO DATA'}[st];
+ $('#sysgrid').innerHTML=T.map(s=>{const st=s[2]?s[3]:'off',lab={ok:'OK',on:'ON',min:'WARNING',maj:'CRITICAL',off:'OFF',nd:'NO DATA'}[st];
   return `<div class="sys cut st-${st} ${st==='maj'?'warnmaj':st==='min'?'warnmin':''}" data-sys="${s[5]}"><div class="top">${ic(s[0],'ic sm')}<span class="nm">${s[1]}</span><span class="st ${st}">${lab}</span></div><div class="part" title="${esc(s[4])}">${esc(s[4])}</div></div>`}).join('');
  const none=[!(Y.qd&&Y.qd.length)?'quantum drive':'',!(Y.shield&&Y.shield.length)?'shields':'',!hasGuns?'guns':'',!(Y.decoy||Y.noise)?'countermeasures':''].filter(Boolean);
  $('#sysNote').textContent=none.length?'No '+none.join(', ')+' on this ship.':'';
@@ -1157,7 +1158,7 @@ let filter='all';
 function mainView(){if(window.KMAIN)KMAIN.view()}
 function hud(){}
 /* the ship's warning lights, off reads as '' */
-function ann(){const s={};['pwr','wpn','thr','shld','cool','qdrv','radr','prox','hit','misl'].forEach(k=>{const v=MODEL.ann[k];s[k.toUpperCase()]=v==='off'?'':v});window.AS=s}
+function ann(){const s={};['pwr','wpn','thr','shld','cool','qdrv','radr','prox','hit','misl'].forEach(k=>{const v=(MODEL.lamp||MODEL.ann)[k];s[k.toUpperCase()]=v==='off'?'':v});window.AS=s}
 /* ---- threat strip ---- */
 const PART={h:'HEAD',t:'TORSO',la:'LEFT ARM',ra:'RIGHT ARM',ll:'LEFT LEG',rl:'RIGHT LEG'};
 /* vitalChips is sc_slate_k2's (top-bar chips from the alert model) */
@@ -2154,12 +2155,13 @@ document.addEventListener('visibilitychange',()=>document.hidden?fastClose():fas
 function fastTick(){const f=MODEL.flight;SNOW=f.speed==null?null:Math.round(f.speed);GNOW=f.g;if(f.heading!=null)HDG=f.heading;countHits();
  hud();mainView()}
 /* CSR's word for being off a server. CSR itself gone for ten seconds counts too, with what it said last */
+const LMP={};
 const CSRL={at:0,off:null,cur:null};
 function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;if(CSRL.cur&&!p.off)OFFEND=n+3000;return CSRL.cur=p.off?Object.assign(p.off,{got:n}):null}if(!CSRL.at)CSRL.at=n;const s=(n-CSRL.at)/1000;return s<10?CSRL.cur:Object.assign({last:null,load:null},CSRL.off,{st:'csr',age:s,shard:null,name:null,cause:null,failed:false,got:n})}
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);if(SPOTS.list)u.searchParams.set('sp',SPOTS.rev);if(sndHears()&&SND.on)u.searchParams.set('snd',1);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.paid=(p&&p.paid)||null;MODEL.route=(p&&p.route)||null;MODEL.pips=(p&&p.pips)||null;MODEL.mining=(p&&p.mining)||null;MODEL.gear=(p&&p.gear)||{};if(p)MODEL.gather=p.gather||null;MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)sndSync(p.sounds);if(p)countEvents(p.events);ranksTick(p&&p.ranks);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.lamp=lampStep(LMP,MODEL,Date.now());MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.paid=(p&&p.paid)||null;MODEL.route=(p&&p.route)||null;MODEL.pips=(p&&p.pips)||null;MODEL.mining=(p&&p.mining)||null;MODEL.gear=(p&&p.gear)||{};if(p)MODEL.gather=p.gather||null;MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)sndSync(p.sounds);if(p)countEvents(p.events);ranksTick(p&&p.ranks);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */
@@ -2628,7 +2630,7 @@ def slate_html():
     css = sc_slate_pc.readable(sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
                                            + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS + sc_slate_hold.HOLD_CSS) + steel.STEEL_CSS + sc_slate_ranks.RANKS_CSS + sc_slate_tabs.TABS_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS + sc_slate_pc.PC_CSS))
     model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + sc_slate_pc.PC_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
-             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_hold.HOLD_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + sc_slate_ranks.RANKS_MODEL_JS + sc_slate_tabs.TABS_MODEL_JS + SLATE_MAP_MODEL_JS)
+             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_hold.HOLD_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + sc_slate_ranks.RANKS_MODEL_JS + sc_slate_tabs.TABS_MODEL_JS + sc_slate_lamps.LAMPS_MODEL_JS + SLATE_MAP_MODEL_JS)
     page = (sc_slate_wake.WAKE_JS + sc_slate_hold.HOLD_FIRST_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
             + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
             + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_ship.SHIP_JS + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS + sc_slate_hold.HOLD_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS + sc_slate_ranks.RANKS_JS + sc_slate_tabs.TABS_JS)
