@@ -60,12 +60,13 @@ if (typeof module !== 'undefined') Object.assign(module.exports, {ranksView, ran
 
 RANKS_JS = r"""
 /* ---------- ranks read off mobiGlas ---------- */
-const RKS={at:-1e9,off:false,html:'',card:'',put:0,done:null,busy:false,r:null};
+const RKS={at:-1e9,off:false,html:'',card:'',put:0,done:null,busy:false,r:null,on:false};
 function ranksKey(did){if(RKS.busy)return;RKS.busy=true;ranksTick(RKS.r);
  fetch(api('/api/telemetry/rep'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(did?{do:did}:{})}).then(x=>x.json()).catch(()=>({ok:false})).then(a=>{RKS.busy=false;RKS.html='';if(did)RKS.done=ranksDone(a,did);ranksTick(RKS.r)})}
 function ranksTap(x){const b=x.target.closest('button');if(!b||b.disabled)return;const did=b.dataset.do;
  if(b.dataset.now!=null){b.disabled=true;ranksKey('')}else if(did)ranksKey(did);else if(RKS.done){RKS.done=null;RKS.off=true;ranksTick(RKS.r)}else if(b.dataset.put!=null){RKS.put=RKS.r?RKS.r.new:0;ranksTick(RKS.r)}else{RKS.off=true;ranksTick(RKS.r)}}
 function ranksTick(r){RKS.r=r||null;if(!r){RKS.off=false;RKS.put=0}else if(r.state==='page'||r.state==='glas')RKS.at=Date.now();
+ const on=!!(r&&r.on);if(on&&!RKS.on){RKS.done=null;RKS.off=false;RKS.put=0}RKS.on=on;      /* a new reading replaces the last result */
  const D=RKS.done,v=D||RKS.off?null:ranksView(r,Date.now(),RKS.at),c=D||v?null:ranksCard(r,RKS.put),p=t=>`<p>${esc(t)}</p>`,dis=RKS.busy?'disabled':'',box=(id,h,was,role)=>{let e=document.getElementById(id);if(!h){if(e)e.hidden=true;RKS[was]='';return}
   if(!e){e=document.createElement('div');e.id=id;e.setAttribute('role',role);e.addEventListener('click',ranksTap);document.body.append(e)}e.hidden=false;if(h!==RKS[was]){RKS[was]=h;e.innerHTML=h}};
  box('k2ru',c&&`<span>${c.t}${c.small?`<small>${c.small}</small>`:''}</span>${c.save?`<button type="button" data-do="save" ${dis}>SAVE</button>`:''}<button type="button" data-put aria-label="CLOSE">×</button>`,'card','status');

@@ -70,13 +70,15 @@ class View(unittest.TestCase):
           """ + sc_slate_ranks.RANKS_MODEL_JS + sc_slate_ranks.RANKS_JS + """
           const up=i=>EL[i]&&!EL[i].hidden?EL[i].innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim():null, tap=async(i,data)=>{ EL[i].tap({target:{closest:()=>({dataset:data})}}); await new Promise(r=>setTimeout(r,5)); };
           (async()=>{ const r={state:'away',on:true,n:20,of:20,new:20,save:true,half:[],left:[]}, out=[]; ranksTick(r); out.push(up('k2rk')); await tap('k2rk',{}); out.push(up('k2rk'),up('k2ru')); await tap('k2ru',{do:'save'}); ranksTick(null); out.push(up('k2rk'),up('k2ru'));
-            answer={ok:true,did:'undone',n:0,held:[]}; await tap('k2rk',{do:'undo'}); ranksTick(null); out.push(up('k2rk')); await tap('k2rk',{}); ranksTick(null); out.push(up('k2rk')); ranksTick({...r,on:false}); out.push(up('k2ru')); await tap('k2ru',{put:''}); out.push(up('k2ru')); console.log(JSON.stringify([out,SENT])); })();"""
+            answer={ok:true,did:'undone',n:0,held:[]}; await tap('k2rk',{do:'undo'}); ranksTick(null); out.push(up('k2rk')); await tap('k2rk',{}); ranksTick(null); out.push(up('k2rk')); ranksTick({...r,on:false}); out.push(up('k2ru')); await tap('k2ru',{put:''}); out.push(up('k2ru')); ranksTick({...r,state:'page'}); await tap('k2rk',{do:'save'}); ranksTick({...r,state:'page'}); out.push(up('k2rk')); ranksTick({...r,on:false}); ranksTick({...r,state:'page',n:3,new:3}); out.push(up('k2rk')); console.log(JSON.stringify([out,SENT])); })();"""
         r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr[-900:])
         out, sent = json.loads(r.stdout)
         self.assertEqual(out, ["REP HIDE 20 OF 20 ALL READ NOT SAVED YET SAVE", None, "REP OF 20 FACTIONS NOT SAVED SAVE ×", "REP 20 FACTIONS SAVED UNDO CLOSE", None,
-                               "REP NOT SAVED REP IS AS BEFORE SAVE AGAIN CLOSE", None, "REP OF 20 FACTIONS NOT SAVED SAVE ×", None])
-        self.assertEqual(sent, [["/api/telemetry/rep", {"do": "save"}], ["/api/telemetry/rep", {"do": "undo"}]])
+                               "REP NOT SAVED REP IS AS BEFORE SAVE AGAIN CLOSE", None, "REP OF 20 FACTIONS NOT SAVED SAVE ×", None,
+                               "REP NOT SAVED REP IS AS BEFORE SAVE AGAIN CLOSE",       # an answer from before the key takes nothing away
+                               "REP READING HIDE 3 OF 20 SAVE 3 FACTIONS"])             # a new reading replaces the old result
+        self.assertEqual(sent, [["/api/telemetry/rep", {"do": "save"}], ["/api/telemetry/rep", {"do": "undo"}], ["/api/telemetry/rep", {"do": "save"}]])
 
     def test_it_is_in_the_page_under_the_warnings(self):
         page = sc_slate.slate_html()
