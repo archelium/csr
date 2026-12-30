@@ -98,8 +98,10 @@ def _stem(cls, kind):
     return m[1] if m else ""
 
 
-# same numbers as another one, but a model of its own: the green Tracer, the blue, yellow and red FieldLite
-OWN_ROW = {"klwe_ubarrel_lasr_s1_02", "nvtc_ubarrel_flsh_s1_02", "nvtc_ubarrel_flsh_s1_03", "nvtc_ubarrel_flsh_s1_04"}
+# same numbers as another one, but a body and a name of its own: {class: the class its row begins with}. Another color on the same body is a skin
+OWN_ROW = {c: c for c in ("klwe_ubarrel_lasr_s1_02", "nvtc_ubarrel_flsh_s1_02", "nvtc_ubarrel_flsh_s1_03", "nvtc_ubarrel_flsh_s1_04",
+                          "banu_melee_01_red01", "banu_melee_01_blue01", "banu_melee_01_green01")}
+OWN_ROW.update({"rsi_deckcrew_undersuit_01_lum01_" + n: "rsi_deckcrew_undersuit_01_lum01_01" for n in ("01", "06", "07")})      # One Light, not Beacon
 
 
 def catalog(specs):
@@ -112,7 +114,7 @@ def catalog(specs):
         kind = d["specs"][row[0]]["k"]
         if kind == "mount" or kind == "rack" and d["specs"][row[0]].get("own") and cls not in chosen or len(row) < 2 or not row[1] or HIDDEN.search(cls):
             continue
-        key = (cls if cls in OWN_ROW else _stem(cls, kind) or next((a for a in base.get(row[0], ()) if cls.startswith(a + "_")), cls), row[0])
+        key = (OWN_ROW.get(cls) or _stem(cls, kind) or next((a for a in base.get(row[0], ()) if cls.startswith(a + "_")), cls), row[0])
         same = (row[1], row[0])
         g = groups.get(key) or groups.get(same)
         if g is None:
