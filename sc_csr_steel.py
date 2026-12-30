@@ -13,7 +13,7 @@ STEEL_CSS = r"""
 :root{
   --font-display:"Hanken Grotesk",Bahnschrift,Arial,sans-serif;--font-mono:var(--font-display);
   --w-title:500;--w-strong:500;--w-text:400;
-  --bg:#0b0d10;--side:#0e1013;--tx:#e6ebf0;--lb:#98a2ad;--dm:#7d8792;--ac:#c9d3de;--on:#1d0a02;--ln:#333a42;--tick:#6b7681;
+  --bg:#0b0d10;--side:#0e1013;--tx:#e6ebf0;--lb:#98a2ad;--lbs:#c9d0d8;--dm:#7d8792;--ac:#c9d3de;--on:#1d0a02;--ln:#333a42;--tick:#6b7681;
   /* the one accent: menu mark, selected rows and tabs, filled bars, patches in view, main button, key numbers.
      hi and lo are the ends of its gradients, dim its tint, text what small text and thin lines use (the
      plain accent is 4:1 on a plate). Copper, well away from the amber of a warning */
@@ -49,7 +49,7 @@ STEEL_CSS = r"""
   --topbar-bg:#171b20;--scan:transparent;--r-lg:.42rem;--r-md:.42rem;--r-sm:.32rem;--sel-chev:96a0ab;
 }
 :root[data-theme="light"]{
-  --bg:#d3d9df;--side:#dfe4e9;--tx:#12171c;--lb:#4b5661;--dm:#5b6671;--ac:#2f3842;--ln:#aab4be;--tick:#8b97a3;
+  --bg:#d3d9df;--side:#dfe4e9;--tx:#12171c;--lb:#4b5661;--lbs:#2f3840;--dm:#5b6671;--ac:#2f3842;--ln:#aab4be;--tick:#8b97a3;
   --accent-dim:rgba(185,98,47,.18);--accent-text:var(--accent-lo);
   --ok:#0f7a41;--warn:#925800;--bad:#b3202f;
   --hi:rgba(255,255,255,.95);--hi2:rgba(255,255,255,.7);--cut:#a3adb7;--rule:rgba(30,42,54,.16);--tsh:rgba(255,255,255,.75);

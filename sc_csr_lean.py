@@ -66,7 +66,7 @@ LEAN_CSS = r"""
   .s-seg{padding:0;gap:0;border-radius:0;border-bottom:1px solid var(--l1);background:none;box-shadow:none}.s-seg>*{height:1.7rem;padding:0 .8rem;border-radius:0;font-size:.88rem}
   .s-seg>.on{background:var(--selt);color:var(--tx);box-shadow:inset 0 -1px 0 var(--accent-hi)}.s-seg>select{padding-right:1.7rem}.s-seg>select.on{background:var(--chev) no-repeat right .6rem center,var(--selt)}
   .s-seg.s>*{height:1.45rem;padding:0 .7rem;font-size:.82rem}.s-hd .s-seg{border:0;margin-right:0}
-  .s-sel{border-radius:3px;background:var(--sel)!important;box-shadow:none!important}
+  .s-sel{--lb:var(--lbs);--dm:var(--lbs);border-radius:3px;background:var(--sel)!important;box-shadow:none!important}
   /* rows, scales, pictures */
   .s-row,.s-facts>div,.s-tb td,.p2-kp>div,.p2-bars>*,.p2-bars button,.p2-facts>div,.p2-inj .sd>div,.p2-chk,.s-f4>div,.s-k3>div{box-shadow:none}.p2-kp>div,.s-f4>div,.s-k3>div{border-color:var(--l1)}
   .s-scale{height:.42rem;border-radius:0;background:repeating-linear-gradient(90deg,var(--l1) 0 1px,transparent 1px 10%);box-shadow:none}.s-scale>i{top:auto;height:3px;background:var(--accent-hi);box-shadow:none}.s-scale>i.ok{background:var(--ok)}.s-scale>i.b{background:var(--g4)}
