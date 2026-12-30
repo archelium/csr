@@ -58,6 +58,10 @@ class View(unittest.TestCase):
                                [None, "NOT SAVED", "REP IS AS BEFORE", [], ["SAVE AGAIN:save", "CLOSE:"]], [None, "NOT SAVED", "THE SETTINGS FILE COULD NOT BE WRITTEN", [], ["CLOSE:", "TRY AGAIN:save"]],
                                [None, "NOT SAVED", "CSR DOES NOT ANSWER", [], ["CLOSE:", "TRY AGAIN:save"]]])
 
+    def test_a_row_that_cannot_be_stored_is_named(self):
+        d = self.js("return ranksDone({ok:true,did:'saved',n:19,held:[],out:[{name:'Covalex',why:\"CSR can't save rep below 0.\"}]},'save')")
+        self.assertEqual((d["n"], d["held"], [k[0] for k in d["keys"]]), (19, [["COVALEX NOT SAVED", "CSR CAN'T SAVE REP BELOW 0"]], ["UNDO", "CLOSE"]))
+
     def test_tapped_through(self):
         """the whole way on the tablet: all read, SAVE, UNDO, CLOSE, and the card once the panel is hidden"""
         code = """const EL={},SENT=[],esc=s=>String(s),api=u=>u; let answer={ok:true,did:'saved',n:20,held:[]};

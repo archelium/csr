@@ -839,7 +839,7 @@ _RANKS = None               # sc_delphi.Reader once "Read Ranks From mobiGlas" w
 
 _RANKS_BACK = {}            # {"key": account key, "was": {faction: its entry before the reading, None without one}} for Undo
 _RANKS_FOR = {}             # {"channel", "account", "key"} the reading was started for, only that account gets it
-_RANKS_MARK = {"id": 0, "what": "", "held": []}     # the last save or undo, for the screen that didn't press it
+_RANKS_MARK = {"id": 0, "what": "", "held": [], "out": []}     # the last save or undo, for the screen that didn't press it
 _KESTREL_AT = [-1e9]        # when a Kestrel last asked
 
 
@@ -887,8 +887,9 @@ def ranks_tablet(body):
     if not got["ok"]:
         return {"ok": False, "error": got["error"]}
     base = lambda f: re.sub(r"\s*\(.*\)$", "", f)
-    return {"ok": True, "did": _RANKS_MARK["what"], "n": len({base(f) for f in _RANKS.sent}),
-            "held": [{"name": base(h["faction"]), "needs": h["standing"]} for h in _RANKS_MARK["held"]]}
+    return {"ok": True, "did": _RANKS_MARK["what"], "n": len({base(f) for f in set(_RANKS.sent) - {q["faction"] for q in _RANKS_MARK["out"]}}),
+            "held": [{"name": base(h["faction"]), "needs": h["standing"]} for h in _RANKS_MARK["held"]],
+            "out": [{"name": base(q["faction"]), "why": q["why"]} for q in _RANKS_MARK["out"]]}
 
 
 def _rank_note(c):
@@ -956,7 +957,7 @@ def ranks_do(body):
         _RANKS_FOR.clear()
         if who:
             _RANKS_FOR.update(channel=who[0], account=who[1], key=who[2])
-        _RANKS_MARK["held"] = []
+        _RANKS_MARK.update(held=[], out=[])
         if not body.get("keep"):
             _RANKS_BACK.clear()
         _RANKS.start(bool(body.get("keep")), [f for f in want if isinstance(f, str) and f in _RANKS.ladders])
@@ -983,12 +984,17 @@ def ranks_do(body):
     if who is None:
         return {"ok": False, "error": "No account."}
     channel, account, key, sessions = who
-    got = []
+    got, out = [], []                           # out: what can't be stored, it never stops the others
     for r in body["ranks"]:
         ok, v = sc_plan.validate_own_rep({"faction": r[0], "rep": r[1]} if isinstance(r, list) and len(r) == 2 else None, MIS.factions if MIS.ok else {})
-        if not ok or v[1] is None:
-            return {"ok": False, "error": v if not ok else "Bad request."}
-        got.append(v)
+        if not (isinstance(r, list) and len(r) == 2 and isinstance(r[0], str) and type(r[1]) is int):
+            return {"ok": False, "error": "Bad request."}
+        if ok:
+            got.append(v)
+        else:
+            out.append({"faction": r[0], "rep": r[1], "why": "CSR can't save rep below 0." if r[1] < 0 else v})
+    if out and not got and body.get("anyway") is True:      # typed
+        return {"ok": False, "error": out[0]["why"]}
     counted, held, seen = known_rep(sessions), [], {}
     for r in (_RANKS.answer()["rows"] if _RANKS else ()):
         if r.get("at") and "rep" in r:
@@ -1017,10 +1023,11 @@ def ranks_do(body):
         _RANKS_BACK["was"].setdefault(fac, was.get(fac))
     if _RANKS:
         _RANKS.stop(True)
-        _RANKS.saved(got)
-    names = {f for f, _ in got} | {h["faction"] for h in held}
-    _RANKS_MARK.update(id=_RANKS_MARK["id"] + 1, what="saved", held=[h for h in _RANKS_MARK["held"] if h["faction"] not in names] + held)
-    return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held, mark=dict(_RANKS_MARK))
+        _RANKS.saved(got + [(q["faction"], q["rep"]) for q in out])
+    names = {f for f, _ in got} | {h["faction"] for h in held + out}
+    _RANKS_MARK.update(id=_RANKS_MARK["id"] + 1, what="saved", held=[h for h in _RANKS_MARK["held"] if h["faction"] not in names] + held,
+                       out=[q for q in _RANKS_MARK["out"] if q["faction"] not in names] + out)
+    return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held, out=out, mark=dict(_RANKS_MARK))
 
 
 def _ranks_undo(body):
@@ -1048,7 +1055,7 @@ def _ranks_undo(body):
     _RANKS_BACK.clear()
     if _RANKS:
         _RANKS.saved(None)
-    _RANKS_MARK.update(id=_RANKS_MARK["id"] + 1, what="undone", held=[])
+    _RANKS_MARK.update(id=_RANKS_MARK["id"] + 1, what="undone", held=[], out=[])
     return dict(_ranks_plan(cfg, channel, account, key, sessions), mark=dict(_RANKS_MARK))
 
 
