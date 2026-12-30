@@ -26,7 +26,7 @@ const TOUR=[
   ['plan','Mission Plan','Your accepted missions in the best order, with stops and cargo. The route can be shown on Kestrel.',['[data-sec=plan]']],
   ['loadouts','Loadouts','Put components and guns on a ship and compare the stats. Share a loadout by code.',['[data-sec=loadouts]']],
   ['overview','Kestrel K-7','Ship status, map and missions, live on a tablet or phone. Open it here and scan the code to connect.',['#navKestrel']],
-  ['overview','Alerts and Settings','Alerts and Settings have their own rows. Accounts, Refresh Data and this tour are behind your name.',['#bellWrap','#dataBtn','#scopeBtn']]];
+  ['overview','Alerts and Settings','Accounts and this tour are behind your name. The last line is the version, a click shows What\u2019s New.',['#bellWrap','#dataBtn','#scopeBtn','#verLine']]];
 let TOU=null;
 const trBox=s=>s.map(q=>$(q)).filter(Boolean).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);
 const trBusy=()=>!!document.querySelector('#csrTerm.on,.modal-back.on,.modal-back.open,#mainHint.on,.kpop.on');

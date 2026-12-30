@@ -130,7 +130,7 @@ class Plans(unittest.TestCase):
 @unittest.skipUnless(shutil.which("node"), "no node")
 class Asking(unittest.TestCase):
     def test_what_is_lost_has_a_red_yes(self):
-        got = L.page("const c={}; El('#sureGo').classList.toggle=(k,v)=>{ c[k]=v; }; const out=[]; for(const o of [{t:'Delete Loadout?',go:'Delete'},{t:'Discard?',go:'Discard',lost:1},{t:'Remove?',go:'Remove'},{t:'Save?',go:'Save'},{t:'Quit CSR?',go:'Quit CSR'}]){ sureAsk({...o,at:null},()=>{}); out.push(c.bad); } return out;")
+        got = L.page("const c={}; El('#sureGo').classList.toggle=(k,v)=>{ c[k]=v; }; const out=[]; for(const o of [{t:'Delete Loadout?',go:'Delete'},{t:'Discard?',go:'Discard',lost:1},{t:'Remove?',go:'Remove'},{t:'Save?',go:'Save'},{t:'Quit CSR?',go:'Quit CSR'}]){ sureAsk({...o,at:null},()=>{}); out.push(c.red); } return out;")
         self.assertEqual(got, [True, True, True, False, False])
 
 

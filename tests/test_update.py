@@ -9,6 +9,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -538,7 +539,7 @@ class UpdaterTests(Base):
         self.u._write_result(**{"from": "2.0.0-beta.26", "to": "2.0.0-beta.27", "auto": True})
         u = self.make("2.0.0-beta.27")
         self.assertTrue(u.state()["result"]["ok"])
-        self.assertEqual([n["version"] for n in u.notes()], ["2.0.0-beta.27"])
+        self.assertEqual([n["version"] for n in u.news()], ["2.0.0-beta.27"])
         self.assertEqual((u.take_news(), u.take_news()), ("2.0.0-beta.27", None))
         self.assertIsNone(self.make("2.0.0-beta.27").take_news())
         self.u.seen()
@@ -565,6 +566,26 @@ class UpdaterTests(Base):
         self.make("2.0.0-beta.42")              # the next one, put there by hand
         self.u.releases = rel
         self.assertEqual([n["version"] for n in self.u.news()], ["2.0.0-beta.42"])
+
+    def test_every_version_with_its_notes(self):
+        rel = [{"tag": "v" + v, "prerelease": "beta" in v, "draft": False, "body": "### Fixed\n- **X:** " + v} for v in
+               ("1.12.0", "2.0.0-beta.1", "2.0.0-beta.2", "2.0.0-beta.3", "2.0.0-beta.4")]
+        rel.append({"tag": "v2.0.0-beta.9", "prerelease": True, "draft": True, "body": ""})
+        h = U.history(rel, "2.0.0-beta.2", "2.0.0-beta.4")
+        self.assertEqual([(n["version"], n["state"], n["open"]) for n in h], [("2.0.0-beta.4", "new", True), ("2.0.0-beta.3", "new", True),
+                         ("2.0.0-beta.2", "installed", False), ("2.0.0-beta.1", "", False), ("1.12.0", "", False)])
+        self.assertEqual([(n["version"], n["open"]) for n in U.history(rel, "2.0.0-beta.4", None, {"2.0.0-beta.4", "2.0.0-beta.3"})][:3],
+                         [("2.0.0-beta.4", True), ("2.0.0-beta.3", True), ("2.0.0-beta.2", False)])      # what came with the last update
+        self.assertEqual([n["version"] for n in U.history(rel, "1.12.0")], ["1.12.0"])                   # no betas for who has none
+        self.assertEqual(U.history(None, "1.12.0"), [])
+        many = [{"tag": f"v2.0.0-beta.{i}", "prerelease": True, "body": ""} for i in range(1, 99)]
+        self.assertEqual(len(U.history(many, "2.0.0-beta.98")), U.HISTORY)
+
+    def test_the_versions_ask_github_for_nothing(self):
+        self.make("2.0.0-beta.41")
+        self.u.releases = [{"tag": "v2.0.0-beta.41", "prerelease": True, "body": "### Fixed\n- **X:** a"}]
+        with unittest.mock.patch.object(U, "fetch_releases", side_effect=AssertionError):
+            self.assertEqual([n["state"] for n in self.u.history()], ["installed"])
 
     def test_undone_result(self):
         self.u._write_result(**{"from": "2.0.0-beta.26", "to": "2.0.0-beta.27", "error": "nostart"})

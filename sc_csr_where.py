@@ -28,10 +28,10 @@ const WH_PAGES={
   items:{at:()=>({kind:IT.kind,q:IT.q,sort:IT.sort,up:IT.up,sel:IT.sel,back:IT.back,fl:flKept('items')}), put:({fl,...s})=>{ Object.assign(IT,s); flPut('items',fl); }, on:s=>s.sel||'', look:s=>[s.kind,s.q,s.fl['items '+s.kind],s.sort,s.up], detail:s=>!!s.sel},
   loadouts:{at:()=>LO.want||({view:LO.view,id:LO.view==='one'&&LO.cur?LO.cur.id:null,find:LO.find,every:LO.every,pick:HG.pick,who:HG.who,open:HG.open,slot:LO.slot,step:GSV.at,mem:PK_MEM,fl:flKept('lo')}), on:s=>s.view==='one'?'='+s.id:s.view||'', look:s=>s.view==='one'?[]:[s.find,s.every,(s.fl||{})['lo ship']], detail:s=>s.view==='one',
     put:s=>{ Object.assign(PK_MEM,s.mem||{}); flPut('lo',s.fl); LO.find=s.find||''; LO.every=!!s.every; const L=s.view==='one'?LO.cur&&LO.cur.id===s.id?LO.cur:loFind(s.id):null; Object.assign(LO,{view:L?'one':'',cmp:null,say:null,slot:s.slot||null}); if(L){ if(L!==LO.cur) loUse(L); Object.assign(HG,{pick:s.pick||'',who:s.who||'',open:s.open||''}); GSV.at=s.step||''; pkLoad(); } LO.want=s.view==='one'&&!L?s:null; }},
-  blueprints:{at:()=>({key:BP.key,grp:BP.grp,mode:BP.mode,type:BP.type,size:BP.size,q:BP.q,strip:BP.strip,tab:BP.tab,way:BP.way}), put:s=>Object.assign(BP,s), on:s=>s.key==null?'':String(s.key), look:s=>s.key==null?[s.grp,s.mode,s.type,s.size,s.q]:[], detail:s=>s.key!=null},
+  blueprints:{at:()=>({key:BP.key,grp:BP.grp,mode:BP.mode,type:BP.type,size:BP.size,q:BP.q,tab:BP.tab,way:BP.way}), put:s=>Object.assign(BP,s), on:s=>s.key==null?'':String(s.key), look:s=>s.key==null?[s.grp,s.mode,s.type,s.size,s.q]:[], detail:s=>s.key!=null},
   ships:{at:()=>({sort:SHIP_SORT,q:SHIP_Q}), put:s=>{ SHIP_SORT=s.sort; SHIP_Q=s.q||''; }, look:s=>[s.sort,s.q]},
   ship:{at:()=>({n:SHIP}), put:s=>{ SHIP=s.n; }, on:s=>s.n||'', detail:()=>true},
-  reputation:{at:()=>({f:REP.f}), put:s=>{ REP.f=s.f; }},
+  reputation:{at:()=>({f:REP.f,all:REP.all}), put:s=>{ REP.f=s.f; REP.all=!!s.all; }},
   places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,pl:PL.pl,back:PL.back,mine:!!PL.mine,site:SITE.i,from:SITE.from}), put:({site,from,...s})=>{ Object.assign(PL,s,{grp:new Set(s.grp||[])}); siteSet(site??null,from); }, on:s=>s.site!=null?'site '+s.site:s.back?'from '+s.back:'', look:s=>s.site==null?[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.pl,s.mine]:[], detail:s=>s.site!=null},
 };
 const WH_ROWS='[data-item],[data-ship],[data-loship],[data-loc],[data-pick],[data-bp],[data-pl],[data-facsel]';
@@ -41,8 +41,10 @@ const whSave=()=>{ clearTimeout(WH.t); WH.t=setTimeout(whWrite,250); };
 function whWrite(){ try{ const K=Object.keys(WH.all); if(K.length>120) K.slice(0,K.length-120).forEach(k=>{ if(!WH.L.includes(k)) delete WH.all[k]; }); sessionStorage.setItem('csr_where',JSON.stringify({run:whRun(),L:WH.L.slice(-60),i:WH.i-Math.max(0,WH.L.length-60),all:WH.all})); }catch(e){} }
 // where the page is now: {name of the screen, look, state}
 function whNow(){ const P=WH_PAGES[section]||{}; let s={}; try{ s=P.at?P.at():{}; }catch(e){} const tab=typeof p2TabOf!=='undefined'&&p2TabOf[section]||''; return {P,s,name:section+'|'+(P.on?P.on(s):''),look:JSON.stringify([tab,...(P.look?P.look(s):[])])}; }
-const whKey=e=>e===document||e===document.documentElement||e===document.body?'page':e.dataset.keep||e.id||`${e.classList[0]||e.tagName} ${[...document.querySelectorAll('#content .'+CSS.escape(e.classList[0]||'-'))].indexOf(e)}`;
-const whFind=k=>{ if(k==='page') return document.scrollingElement; const q=document.querySelector(`#content [data-keep="${CSS.escape(k)}"]`)||(/ /.test(k)?null:document.getElementById(k)); if(q) return q; const m=/^(\S+) (\d+)$/.exec(k); return m?document.querySelectorAll('#content .'+CSS.escape(m[1]))[+m[2]]||null:null; };
+// lists without a name go by their number. Named ones don't count, a card that arrives late would move the numbers
+const whSame=c=>[...document.querySelectorAll('#content .'+CSS.escape(c))].filter(e=>!e.dataset.keep&&!e.id);
+const whKey=e=>e===document||e===document.documentElement||e===document.body?'page':e.dataset.keep||e.id||`${e.classList[0]||e.tagName} ${whSame(e.classList[0]||'-').indexOf(e)}`;
+const whFind=k=>{ if(k==='page') return document.scrollingElement; const q=document.querySelector(`#content [data-keep="${CSS.escape(k)}"]`)||(/ /.test(k)?null:document.getElementById(k)); if(q) return q; const m=/^(\S+) (\d+)$/.exec(k); return m?whSame(m[1])[+m[2]]||null:null; };
 // puts the lists back. A list that was drawn anew starts at 0 again, one you have moved since is left alone
 function whBack(){ if(!WH.on) return; let more=false; for(const [k,[y,x]] of Object.entries(WH.on.at)){ const e=whFind(k); if(!e||WH.made.get(e)===WH.name+WH.on.look) continue; if(e.scrollHeight-e.clientHeight<y-2&&Date.now()<WH.until){ more=true; continue; } WH.quiet=Date.now(); e.scrollTop=y; if(x) e.scrollLeft=x; WH.made.set(e,WH.name+WH.on.look); }
   if(WH.mark&&WH.on.row){ const e=document.querySelector('#content '+WH.on.row); if(e){ e.classList.add('wh-was'); if(!more){ WH.mark=false; const r=e.getBoundingClientRect(); if(r.height&&(r.bottom<60||r.top>innerHeight-20)) e.scrollIntoView({block:'center'}); } } }

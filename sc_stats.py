@@ -824,13 +824,29 @@ def save_own_rep(body, sessions=None):
 _RANKS = None               # sc_delphi.Reader once "Read Ranks From mobiGlas" was pressed
 
 
+_RANKS_BACK = {}            # {"key": account key, "was": {faction: its entry before the reading, None without one}} for Undo
+_KESTREL_AT = [-1e9]        # when a Kestrel last asked
+
+
 def ranks_state():
-    return _RANKS.answer() if _RANKS else {"on": False, "state": "off", "last": None, "rows": []}
+    more = {"tone": load_config().get("rank_tone") is not False, "kestrel": time.monotonic() - _KESTREL_AT[0] < 15}
+    return dict(_RANKS.answer(), progress=_RANKS.progress(), **more) if _RANKS else {"on": False, "state": "off", "last": None, "rows": [], "progress": None, **more}
+
+
+def ranks_live():
+    """What Kestrel shows while ranks are read, None otherwise."""
+    return dict(_RANKS.progress(), state=_RANKS.state) if _RANKS and _RANKS.on else None
+
+
+def _rank_tone(kind):
+    if load_config().get("rank_tone") is not False:
+        sc_sound.play({"cue": "rk_" + kind, "vol": 70}, app_dir())
 
 
 def ranks_do(body):
-    """The page's rank reader. {"do": "start"}, {"do": "stop"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...]},
-    which goes where typed rep goes, all in one write."""
+    """The page's rank reader. {"do": "start", "keep", "want": [factions CSR knows rep of]}, {"do": "stop"}, {"do": "tone", "on"},
+    {"do": "undo", "channel", "account"} or {"do": "save", "channel", "account", "ranks": [[faction, rep], ...], "anyway"}. Saving goes where
+    typed rep goes, all in one write. held: what can't be right and wasn't saved, "anyway" saves it too."""
     global _RANKS
     body = body if isinstance(body, dict) else {}
     do = body.get("do")
@@ -838,14 +854,23 @@ def ranks_do(body):
         if not MIS.ok:
             return {"ok": False, "error": "No rank lists."}
         import sc_delphi
-        _RANKS = _RANKS or sc_delphi.Reader({})
+        _RANKS = _RANKS or sc_delphi.Reader({}, said=_rank_tone)
         _RANKS.ladders = {f: v.get("l") or [] for f, v in MIS.factions.items() if v.get("l")}
-        _RANKS.start(bool(body.get("keep")))
+        if not body.get("keep"):
+            _RANKS_BACK.clear()
+        want = body.get("want") if isinstance(body.get("want"), list) else []
+        _RANKS.start(bool(body.get("keep")), [f for f in want if isinstance(f, str) and f in _RANKS.ladders])
         return dict(ranks_state(), ok=True)
     if do == "stop":
         if _RANKS:
             _RANKS.stop()
         return dict(ranks_state(), ok=True)
+    if do == "tone":
+        if not isinstance(body.get("on"), bool) or not update_config(rank_tone=body["on"]):
+            return {"ok": False, "error": "Not saved."}
+        return dict(ranks_state(), ok=True)
+    if do == "undo":
+        return _ranks_undo(body)
     if do != "save" or not isinstance(body.get("ranks"), list) or not 0 < len(body["ranks"]) <= 200:
         return {"ok": False, "error": "Bad request."}
     who = _owned_account(body)
@@ -858,19 +883,64 @@ def ranks_do(body):
         if not ok or v[1] is None:
             return {"ok": False, "error": v if not ok else "Bad request."}
         got.append(v)
-    counted = known_rep(sessions)
+    counted, held, seen = known_rep(sessions), [], {}
+    for r in (_RANKS.answer()["rows"] if _RANKS else ()):
+        if r.get("at") and "rep" in r:
+            seen[r["faction"], r["rep"]] = datetime.fromtimestamp(r["at"])
+    if body.get("anyway") is not True:          # a contract you accepted needs more than what was read: the reading is wrong
+        for fac, rep in got:
+            p, at = counted.proven.get(fac), seen.get((fac, rep)) or datetime.now()
+            rank = sc_plan.standing_at(MIS.factions[fac].get("l"), rep)[0]
+            if p and p["rep"] > rep and p["standing"] != rank and p["at"] <= at.isoformat():
+                held.append({"faction": fac, "rep": rep, "standing": p["standing"]})
+        got = [q for q in got if q[0] not in {h["faction"] for h in held}]
     with _CONFIG_LOCK:
         cfg = _config_for_update()
         if cfg is None:
             return {"ok": False, "error": "The settings file can't be read."}
-        mine = dict(cfg)
-        for fac, rep in got:
-            mine[sc_plan.REP_KEY] = sc_plan.with_own_rep(mine, key, fac, rep, counted=counted.get(fac, 0), read=True)
-        cfg = update_config(**{sc_plan.REP_KEY: mine[sc_plan.REP_KEY]})
-    if not cfg:
+        mine, was = dict(cfg), sc_plan.own_rep(cfg, key)
+        for fac, rep in got:            # from the time it was read on, contracts are added on top
+            mine[sc_plan.REP_KEY] = sc_plan.with_own_rep(mine, key, fac, rep, counted=counted.get(fac, 0), read=True, now=seen.get((fac, rep)))
+        cfg = update_config(**{sc_plan.REP_KEY: mine[sc_plan.REP_KEY]}) if got else cfg
+    if got and not cfg:
         return {"ok": False, "error": "Not saved."}
+    if _RANKS_BACK.get("key") != key:
+        _RANKS_BACK.clear()
+        _RANKS_BACK.update(key=key, was={})
+    for fac, _ in got:
+        _RANKS_BACK["was"].setdefault(fac, was.get(fac))
     if _RANKS:
         _RANKS.stop()
+    return dict(_ranks_plan(cfg, channel, account, key, sessions), held=held)
+
+
+def _ranks_undo(body):
+    """Everything saved since the reading began is as before: typed entries are back, the others count again."""
+    who = _owned_account(body)
+    if who is None or _RANKS_BACK.get("key") != who[2] or not _RANKS_BACK["was"]:
+        return {"ok": False, "error": "Nothing to undo."}
+    channel, account, key, sessions = who
+    with _CONFIG_LOCK:
+        cfg = _config_for_update()
+        if cfg is None:
+            return {"ok": False, "error": "The settings file can't be read."}
+        top = {a: dict(v) for a, v in (cfg.get(sc_plan.REP_KEY) or {}).items() if isinstance(v, dict)}
+        mine = top.setdefault(key, {})
+        for fac, e in _RANKS_BACK["was"].items():
+            if e:
+                mine[fac] = e
+            else:
+                mine.pop(fac, None)
+        if not mine:
+            del top[key]
+        cfg = update_config(**{sc_plan.REP_KEY: top})
+    if not cfg:
+        return {"ok": False, "error": "Not saved."}
+    _RANKS_BACK.clear()
+    return _ranks_plan(cfg, channel, account, key, sessions)
+
+
+def _ranks_plan(cfg, channel, account, key, sessions):
     plan = sc_csr_data.plan(sys.modules[__name__], sessions, sc_plan.own_rep(cfg, key), load_prefs()["owned"].get(key))
     _PLAN_NOW[f"{channel}|{account}"] = plan
     return {"ok": True, "plan": plan}
@@ -1757,6 +1827,7 @@ def live_payload(live, sv=None, sp=None):
     """The live view's poll: telemetry state, display names for the guns in the frame, the
     live Game.log state (None when the log can't be read) and the known surface places
     (`sv`: the surface revision the page has, see surface_payload, `sp`: the one of your spots)."""
+    _KESTREL_AT[0] = time.monotonic()
     data = dict(live())
     try:
         data["log"] = sc_livelog.share_ages(sc_livelog.get_state(_slate_log_path, lambda code: place_name(code)[0]))
@@ -1833,6 +1904,7 @@ def live_payload(live, sv=None, sp=None):
     except Exception:
         data["mining"] = None
     (data["log"] or {}).pop("refined", None)
+    data["ranks"] = ranks_live()
     data["route"] = sc_csr_placedata.for_kestrel(sys.modules[__name__])      # handed over from CSR's Mission Plan and Places
     return data
 
@@ -8593,16 +8665,25 @@ def stamp_online(key):
 
 
 def refresh_online_data():
-    """Fetch everything CSR pulls from the network again: the catalogues now, profiles and orgs at the
-    next build."""
+    """Fetch everything CSR pulls from the network again: shop prices and catalogues now, profiles and orgs
+    at the next build. Returns how the prices went: "new", "same" or "failed"."""
     global _PROFILE_CACHE
     _PROFILE_CACHE = {}
     try:
         os.remove(_profile_cache_path())
     except OSError:
         pass
+    cstep("loading the shop prices")
+    prices = _UPDATER["u"].prices(sc_csr_shops.PRICES, force=True) if _UPDATER["u"] else "same"
     reload_catalogues()
     stamp_online("forced")
+    return prices
+
+
+def prices_state():
+    """The prices in use for the page, with the reason when Update Now got no newer ones."""
+    u, s = _UPDATER["u"], sc_csr_shops.PRICES.state()
+    return dict(s or {}, failed=u.p_error) if u and u.p_error else s
 
 
 def _profile_cache_path():
@@ -9126,7 +9207,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 /* ---- top-right menus: layout pass ---- */
 .modal{position:relative}
 /* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
-.modal,.kpop,.upanel{--sb-inset:12px}
+.modal,.kpop{--sb-inset:12px}
 @media(any-pointer:fine){
 }
 .mx{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:24px;line-height:1;
@@ -9149,6 +9230,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
 #olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
+.onlinebar{flex-wrap:wrap}.onlinebar>div:first-child{flex:1 1 0;min-width:0}.onlinebar .mbtn{min-width:8.9rem}#olPrices{flex:1 0 100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--l1)}#olPrices[hidden]{display:none}#olPrices i{flex:none;width:20px;height:20px;color:var(--amber)}#olPrices i svg{width:100%;height:100%}#olPrices p{flex:1;min-width:0;margin:0;line-height:1.35}#olPrices b{display:block;color:var(--tx);font-size:13.5px;font-weight:var(--w-strong)}#olPrices small{color:var(--lb);font-size:12px}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
@@ -9168,11 +9250,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 @media(max-width:640px){
   .tlmrow>label,.tlmrow>.tlml,#tlmDisk{min-width:0;flex:1 1 100%}
   .tlmrow.tlmhint{padding-left:0}
-  .onlinebar{flex-direction:column;align-items:stretch}
+  .onlinebar{flex-direction:column;align-items:stretch}.onlinebar>div:first-child{flex:none}
   .modal{padding:22px 18px 18px}
 }
 /* ==== settings window: sections on the left, one on the right, always the same size ==== */
-.modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1000px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
+.modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1180px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
 .set-l{display:flex;flex-direction:column;min-height:0;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
   background:linear-gradient(180deg,rgba(91,209,230,.05),transparent 55%)}
 .set-l .mh{margin:0 0 18px;padding:0 12px}
@@ -9182,7 +9264,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .set-tabs button:hover{background:var(--hover-tint);color:var(--txt)}
 .set-tabs button[aria-selected="true"]{background:var(--tint-cyan);color:var(--cyan)}
 .set-tabs .csr-ic{width:19px;height:19px;margin:0;flex:none}
-.setw :is(button,input,select,a):focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.setw :is(button,input,select,a):focus-visible{outline:2px solid var(--tx);outline-offset:2px}
+.setw.ptr [role="tab"]:focus-visible{outline:none}
 .set-n{margin:auto 0 0;padding:16px 12px 0;font-size:12px;line-height:1.5;color:var(--muted)}
 .set-r{min-height:0;overflow-y:auto;padding:26px 28px 24px}
 .set-p>h3{margin:0 40px 18px 0;font-size:19px;font-weight:var(--w-strong);line-height:1.3}
@@ -9409,6 +9492,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <div id="olWhen"></div>
       </div>
       <button class="mbtn ghost" id="olBtn">Update Now</button>
+      <div id="olPrices" hidden><i></i><p role="alert"><b></b><small></small></p><button class="mbtn ghost" id="olAgain" type="button">Try Again</button></div>
     </div>
   </section>
   <section class="set-p" id="set-downloads" role="tabpanel" aria-labelledby="setTab-downloads" hidden>
@@ -10138,7 +10222,7 @@ $('#hintNo').onclick=answerHint;
 function updateScopePill(){
   const ac=$('#spAcct'); if(!ac) return;
   const many=(C().accounts||[]).length>1;
-  $('#spChan').textContent = CHAN_LABEL[currentChannel]||currentChannel;
+  $('#spChan').textContent = (DATA.channels||[]).length>1||currentChannel!=='LIVE' ? CHAN_LABEL[currentChannel]||currentChannel : '';     // one channel: the name gets the room
   ac.textContent = currentAccount||'Citizen';
   // the first-run question about the main account is still open
   $('#spAtt').classList.toggle('on', many && !savedMain(currentChannel) && !hintSeen() && !(FIRST_RUN&&FIRST_RUN.first));
@@ -10187,14 +10271,14 @@ $('#themeBtn').onclick=()=>{
 function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
 // The import list, Read Ranks, the update window and the boxes of Loadouts: Tab stays inside, Escape closes from anywhere,
 // the focus goes back to the button that opened it.
-const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
+const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkCancel()}, popFrom={};
 function popFocus(id,on){
   if(on){ popFrom[id]=document.activeElement; return; }
   const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected&&b.getClientRects().length) b.focus({preventScroll:true}); else if(id==='refreshModal') $('#scopeBtn').focus();   // its button is in a menu that is closed by now
 }
 function popKey(e){
   if((e.key!=='Tab'&&e.key!=='Escape')||$('#csrTerm.on')) return;
-  const m=$('#sup.on')||$('.uback.on')||$('#offlineModal.on')||$('#refreshModal.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
+  const m=$('#sup.on')||$('#offlineModal.on')||$('#refreshModal.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
   if(e.key==='Escape'){ const shut=m.id?POPS[m.id]:m.className==='hg-o'&&hgShut; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
   const f=[...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
   if(!f.length){ e.preventDefault(); return; }
@@ -10278,6 +10362,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
   if(s) renderUpdates(s.updates);
   if(s&&s.sessions!=null) $('#dmCount').textContent=fmt(s.sessions)+' sessions';
   if(s&&s.online){ ONLINE=s.online; olWhen(); }
+  try{ const o=sessionStorage.getItem('csr_open'); sessionStorage.removeItem('csr_open'); if(o) setOpen(o); }catch(e){}      // back in the window Update Now was clicked in
   if(s){ CSR_CONSOLE={hidden:!!s.console_hidden,supported:!!s.console_supported,log:!!s.log_file,autostart:s.autostart}; }
   setStatus(s&&s.busy?'busy':'online');
   // the System tab hides its apply buttons until it knows CSR is app-hosted
@@ -10389,11 +10474,11 @@ function renderBell(){
   const list=$('#bellList'); if(!list) return;
   list.innerHTML = NOTIF.length ? NOTIF.map((e,i)=>
     `<div class="bm-ev ${e.severity==='bad'?'bad':''}${i<notifUnread?' new':''}">`+
-    `<span class="bi">${icon(e.severity==='bad'?'bug':'warning')}</span>`+
+    `<span class="bi">${icon(e.kind==='update'?'refresh':e.severity==='bad'?'bug':'warning')}</span>`+
     `<div style="flex:1"><div class="bt">${esc(e.title)}</div>`+
     `<div class="bd">${esc(e.detail||'')}</div>`+
     `<div class="bw">${esc(notifTime(e.ts))}${e.test?' · simulated':''}`+
-    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">See crash history →</a>`:'')+
+    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">See crash history →</a>`:'')+(e.kind==='update'?`<a onclick="bellMenu(false);setOpen('updates')">What’s New ›</a>`:'')+
     `</div></div></div>`).join('')
     : `<div class="bm-empty">No alerts since this page opened.</div>`;
 }
@@ -10407,6 +10492,7 @@ function bellMenu(on){
   const m=$('#bellMenu'); if(!m) return;
   m.classList.toggle('on',on);
   if(on) menuMoved(false);
+  if(on&&window.updTold) updTold();
   if(on&&notifUnread){ notifUnread=0; renderBell(); }   // opening it IS the read receipt
 }
 function crashExtra(e){
@@ -10451,6 +10537,7 @@ function pollStatus(){
     .then(s=>{ if(s&&s.online){ONLINE=s.online; olWhen();}
                if(s){CSR_CONSOLE={hidden:!!s.console_hidden,supported:!!s.console_supported,log:!!s.log_file,autostart:s.autostart};}
                if(s&&s.events) s.events.forEach(showAlert);
+               if(s&&s.online) wgNews(s.online.prices);
                if(s) TLM_LINE=tlmLine(s.tlm);
                if(s&&s.watch) renderWatch(s.watch);
                if(s&&JSON.stringify(s.updates)!==JSON.stringify(window.CSR_UPDATES)) renderUpdates(s.updates);
@@ -10518,15 +10605,23 @@ function olWhen(){
   let s = ts ? 'Updated '+ago(ts) : 'Never updated';
   const cat=['ships','items','missions','blueprints'].filter(k=>c[k]).map(k=>`${k} ${ago(c[k])}`).join(', ');
   if(cat) s += ` · Catalogs: ${cat}`;
+  if(ONLINE.prices) s += ` · Prices: ${dayLong(ONLINE.prices.date)}${wgPatch(ONLINE.prices.patch)}`;
   if(c.stale) s += `<b class="olstale">A catalog is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
   el.innerHTML=s;
+  const why=(ONLINE.prices||{}).failed, t=why?'Shop Prices Not Updated':'', b=$('#olPrices b');
+  $('#olPrices').hidden=!why; if(b.textContent!==t) b.textContent=t; $('#olPrices i').innerHTML=why?icon('warning'):''; $('#olPrices small').textContent=why?why==='damaged'?'File Damaged':'No Connection':'';
 }
+// only the prices, the rest of Update Now went through
+$('#olAgain').onclick=()=>{
+  const b=$('#olAgain'); b.disabled=true; b.textContent='Checking…';
+  fetch('/api/prices',{method:'POST'}).then(r=>r.json()).then(p=>{ ONLINE.prices=p; wgNews(p); }).catch(()=>{}).then(()=>{ const had=document.activeElement===b||document.activeElement===document.body; b.disabled=false; b.textContent='Try Again'; olWhen(); if(had) (b.getClientRects().length?b:$('#olBtn')).focus(); });
+};
 $('#olBtn').onclick=()=>{
   const b=$('#olBtn'), was=b.textContent;
   b.disabled=true; b.textContent='Updating…';
   modal('dataModal',false); CSRTerm.start();
   fetch('/api/refresh-online',{method:'POST'}).then(r=>r.json()).then(res=>{
-    if(res.ok){ CSRTerm.finish(()=>location.reload()); }
+    if(res.ok){ CSRTerm.finish(()=>{ if(res.prices==='failed') try{ sessionStorage.setItem('csr_open','online'); }catch(e){} location.reload(); }); }
     else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'The update failed.'); }
   }).catch(()=>{ b.disabled=false; b.textContent=was;
     CSRTerm.fail('CSR is not running. Start it again.'); });
@@ -10542,7 +10637,7 @@ function setShow(name){
   setLast=name;
   setTabs.forEach(b=>{ const on=b.dataset.set===name; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1;
     $('#set-'+b.dataset.set).hidden=!on; });
-  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true);
+  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true); if(name==='updates'&&window.updShow) updShow();
 }
 function setOpen(name){
   if(!SERVED&&name!=='about'){ modal('offlineModal',true); $('#offClose').focus(); return; }
@@ -10550,10 +10645,13 @@ function setOpen(name){
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
   $('#dmMsg').textContent=''; olWhen(); setShow(name||(waiting?'updates':setLast));
-  modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true); $('#setTab-'+setLast).focus({preventScroll:true});
+  modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true);
+  // the browser frames the tab after a click too when a key was used before
+  const w=$('.setw'), ev=window.event; w.classList.toggle('ptr',!!(ev&&ev.type==='click'&&ev.detail)); w.onkeydown=()=>w.classList.remove('ptr');
+  $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
-  modal('dataModal',false); tlmOpen(false);
+  modal('dataModal',false); tlmOpen(false); if(window.updShut) updShut();
   (setFrom&&setFrom.getClientRects().length?setFrom:$('#dataBtn')).focus({preventScroll:true});
 }
 $('#dataBtn').onclick=()=>setOpen();
@@ -10564,9 +10662,9 @@ $('#setTabs').onkeydown=e=>{
   if(i<0||to==null) return;
   e.preventDefault(); const b=setTabs[(to+n)%n]; setShow(b.dataset.set); b.focus();
 };
-// Escape closes the top window only, Tab stays inside. Capture: runs before the update dialog closes itself
+// Escape closes the top window only, Tab stays inside. Capture: runs before the page's own keys
 document.addEventListener('keydown',e=>{
-  if(!$('#dataModal').classList.contains('on')||document.querySelector('.uback.on,#csrTerm.on,#sup.on')) return;
+  if(!$('#dataModal').classList.contains('on')||document.querySelector('#csrTerm.on,#sup.on')) return;
   if(e.key==='Escape'){ e.stopPropagation(); setClose(); return; }
   if(e.key!=='Tab') return;
   const f=[...document.querySelectorAll('#dataModal :is(button,input,select,a[href])')].filter(x=>x.tabIndex>=0&&!x.disabled&&x.getClientRects().length),
@@ -10835,7 +10933,7 @@ function updateGen(){
   const multi=(DATA.channels||[]).length>1;
   const n = multi ? ((DATA.ch[currentChannel]||{}).log_count||0) : DATA.log_count;
   const tag = multi ? `${fmt(n)} ${CHAN_LABEL[currentChannel]||currentChannel} logs` : `${fmt(n)} logs`;
-  $('#gen').innerHTML = `${tag}<br>Built ${DATA.generated}`; $('#aboutVer').textContent='__CSR_VERSION__'.replace(/^.*-/,'');
+  $('#gen').innerHTML = `${tag}<br>Built ${DATA.generated}`;
 }
 renderChannels(); renderAccts(); render(); updateGen();
 // Show the coach mark once the page has actually settled — on a first run the
@@ -11551,7 +11649,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "configured": state["configured"], "live_path": state["live_path"],
                     "generated": state["generated"], "log_count": state["log_count"],
                     "sessions": state["sessions"], "busy": state["busy"],
-                    "online": {**online_meta(), "catalogues": catalogue_ages()},
+                    "online": {**online_meta(), "catalogues": catalogue_ages(), "prices": prices_state()},
                     "console_hidden": _CONSOLE_HIDDEN,
                     "log_file": bool(_LOG["path"]),
                     "autostart": autostart_state(),
@@ -11602,6 +11700,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/3d":
                 self._send(*sc_show.answer(self.path, sc_is_running, show_on))
+            elif p == "/ranks-guide.webp":
+                try:
+                    with open(os.path.join(SCRIPT_DIR, "sc_ranks_guide.webp"), "rb") as fh:
+                        self._send(200, fh.read(), "image/webp", {"Cache-Control": "max-age=86400"})
+                except OSError:
+                    self._send(404, "")
             elif p == "/api/shops":
                 self._send(*sc_csr_shops.answer(self.headers.get("If-None-Match")))
             elif p == "/api/paid":
@@ -11614,8 +11718,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._send(*sc_csr_placedata.site_answer({k: v[0] for k, v in q.items()}))
             elif p == "/api/update/notes":
-                u = _UPDATER["u"]           # installed=1: what came with the running version, also after the window was closed
-                self._send(200, json.dumps({"notes": (u.news() if "installed=1" in self.path else u.notes()) if u else []}))
+                u = _UPDATER["u"]
+                self._send(200, json.dumps({"versions": u.history() if u else []}))
             elif p in sc_live_files.SOURCES:
                 self._send(*sc_live_files.serve(self.path))
             elif p == "/api/telemetry/sound":
@@ -11933,16 +12037,20 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/restart":
                 self._send(200, json.dumps({"ok": True, "port": port}))
                 threading.Thread(target=_power_down, args=(True,), daemon=True).start()
+            elif p == "/api/prices":              # Try Again after Update Now got none
+                if _UPDATER["u"]:
+                    _UPDATER["u"].prices(sc_csr_shops.PRICES, force=True)
+                self._send(200, json.dumps(prices_state()))
             elif p == "/api/refresh-online":
                 # re-pull everything that comes from the network, then rebuild the
                 # page. quick=True: logs haven't changed, only the online data has.
                 try:
-                    refresh_online_data()
+                    prices = refresh_online_data()
                 except Exception as e:
                     self._send(200, json.dumps({"ok": False, "error": str(e)}))
                     return
                 ok = do_generate(quick=True)
-                self._send(200 if ok else 500, json.dumps({"ok": ok}))
+                self._send(200 if ok else 500, json.dumps({"ok": ok, "prices": prices}))
             elif p == "/api/pick-import-folder":
                 # Picking is its own request so the browser can wait for the native
                 # dialog BEFORE opening the loading terminal — otherwise the terminal
@@ -12130,6 +12238,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     threading.Thread(target=tlm_worker, name="tlm-index", daemon=True).start()
 
     UpdateHost.port = port                    # the one that was free
+    sc_csr_shops.PRICES.setup(app_dir())
     _UPDATER["u"] = updater = sc_update.Updater(UpdateHost, CSR_VERSION, app_dir(),
                                                 sys.executable if is_frozen() else None)
 
@@ -12140,6 +12249,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         while True:
             try:
                 updater.tick()
+                if updater.prices(sc_csr_shops.PRICES) == "new":
+                    clog(f"shop prices of {sc_csr_shops.PRICES.state()['date']} loaded", _CY)
             except Exception as e:
                 cwarn(f"updater: {e!r}")
             time.sleep(30)                # cheap: a real call only every hour

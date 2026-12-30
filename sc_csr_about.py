@@ -79,4 +79,4 @@ $('#abTour').onclick=()=>{ setClose(); tourOpen(); };
 
 
 def html(version):
-    return ABOUT_HTML.replace("__VERSION__", version + (", Beta" if "beta" in version else ""))
+    return ABOUT_HTML.replace("__VERSION__", version)

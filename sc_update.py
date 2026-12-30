@@ -22,6 +22,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import sc_prices
+
 RELEASES_API = "https://api.github.com/repos/archelium/csr/releases?per_page=100"
 RELEASES_PAGE = "https://github.com/archelium/csr/releases"
 DOWNLOAD_PREFIX = "https://github.com/archelium/csr/releases/download/"
@@ -30,8 +32,10 @@ HOSTS = frozenset({"api.github.com", "github.com", "objects.githubusercontent.co
                    "release-assets.githubusercontent.com"})
 SCHEME = "https"
 ASSET = "CSR.exe"
+PRICES = "CSR-prices.json"          # shop prices, in any release (sc_prices.py)
 MAX_SIZE = 300 * 1000 * 1000
 NOTES_MAX = 40000                 # characters of release notes kept per version
+HISTORY = 40                      # versions before the running one in What's New
 CHECK_S = 3600
 RETRY_S = 300                     # after a failed check, twice as long each time up to CHECK_S. GitHub allows 60 requests an hour from one address
 START_S = 300                     # CSR just started: checks again when the last one is older than this
@@ -116,24 +120,39 @@ def pick_target(releases, current, betas):
     return (n.get("beta") if betas else None) or n.get("stable")
 
 
-def _asset(r):
+def _asset(r, name=ASSET, most=MAX_SIZE):
     """{"url", "size", "sha256"} of the release's CSR.exe, None when anything about it is off."""
     for a in r.get("assets") or []:
-        if not isinstance(a, dict) or a.get("name") != ASSET or a.get("state") != "uploaded":
+        if not isinstance(a, dict) or a.get("name") != name or a.get("state") != "uploaded":
             continue
         m, size = _SHA_RE.match(str(a.get("digest") or "").lower()), a.get("size")
         url = a.get("browser_download_url")
-        if (m and isinstance(size, int) and 0 < size <= MAX_SIZE
-                and url == f"{DOWNLOAD_PREFIX}{r.get('tag_name')}/{ASSET}"):
-            return {"url": url, "size": size, "sha256": m.group(1)}
+        if (m and isinstance(size, int) and 0 < size <= most
+                and url == f"{DOWNLOAD_PREFIX}{r.get('tag_name')}/{name}"):
+            return dict({"url": url, "size": size, "sha256": m.group(1)}, **({"day": str(a.get("updated_at") or "")} if name == PRICES else {}))
     return None
+
+
+def prices_asset(releases):
+    """The price file uploaded last, whichever release it is in. {"url", "size", "sha256", "day"} or None."""
+    got = [r["prices"] for r in releases or [] if isinstance(r, dict) and isinstance(r.get("prices"), dict) and not r.get("draft")]
+    return max(got, key=lambda a: a["day"], default=None)
+
+
+def fetch_small(asset):
+    """The bytes of a small asset, never more than announced."""
+    with _open(asset["url"]) as r:
+        b = r.read(asset["size"] + 1)
+    if len(b) != asset["size"]:
+        raise ValueError("another size than announced")
+    return b
 
 
 def slim_releases(raw):
     """GitHub's answer cut down to what CSR keeps."""
     return [{"tag": r.get("tag_name"), "prerelease": bool(r.get("prerelease")), "draft": bool(r.get("draft")),
              "url": r.get("html_url"), "date": r.get("published_at"), "body": str(r.get("body") or "")[:NOTES_MAX],
-             "asset": _asset(r)} for r in raw if isinstance(r, dict)]
+             "asset": _asset(r), "prices": _asset(r, PRICES, sc_prices.MAX_BYTES)} for r in raw if isinstance(r, dict)]
 
 
 _INLINE_RE = re.compile(r"\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\([^)]*\)")
@@ -188,6 +207,20 @@ def notes_between(releases, old, new):
         if k and a < k <= b and not (r.get("prerelease") and not is_beta(new)):
             got.append((k, dict(_entry(r), notes=parse_notes(r.get("body")))))
     return [e for _k, e in sorted(got, key=lambda x: x[0], reverse=True)]
+
+
+def history(releases, current, target=None, fresh=()):
+    """Every version for What's New, the newest first: what waits, what runs, the ones before. Betas only for those who run one.
+    fresh: the versions that came with the last update, they are open like the new ones."""
+    cur = version_key(current)
+    new = notes_between(releases, current, target) if target else []
+    old = [(k, r) for k, r in ((version_key(r.get("tag")), r) for r in releases or [] if isinstance(r, dict) and not r.get("draft"))
+           if k and cur and k <= cur and (is_beta(current) or not r.get("prerelease"))]
+    out = [dict(n, state="new", open=True) for n in new]
+    for k, r in sorted(old, key=lambda x: x[0], reverse=True)[:HISTORY]:
+        e = _entry(r)
+        out.append(dict(e, notes=parse_notes(r.get("body")), state="installed" if k == cur else "", open=not new and (k == cur or e["version"] in fresh)))
+    return out
 
 
 # --- network -------------------------------------------------------------------------------
@@ -539,6 +572,9 @@ class Updater:
         self.releases, self.checked, self.check_error = None, 0.0, False
         self.started = False                 # this run has checked once
         self.failed, self.wait = 0.0, 0      # when a check last failed, and how long to leave GitHub alone after it
+        self.p_failed, self.p_wait = 0.0, 0  # the same for the price file
+        self.p_error = None                  # why Update Now got no prices, "offline" or "damaged". Stays until they are right again
+        self.p_at = 0.0                      # when that was
         self.lock = threading.RLock()
         self.cancel_flag = threading.Event()
         self.thread = None
@@ -593,7 +629,7 @@ class Updater:
                 d = json.load(fh)
             if isinstance(d, dict) and isinstance(d.get("releases"), list):
                 self.checked, self.releases = float(d.get("t") or 0), d["releases"]
-                if any(isinstance(r, dict) and "asset" not in r for r in self.releases):
+                if any(isinstance(r, dict) and not {"asset", "prices"} <= set(r) for r in self.releases):
                     self.checked = 0.0             # written by a CSR that kept less
         except (OSError, ValueError, TypeError):
             pass
@@ -628,6 +664,31 @@ class Updater:
         except OSError:
             pass
         return True
+
+    def prices(self, store, force=False):
+        """Loads newer shop prices into `store` (sc_prices.Prices). The list of releases says whether there are any, so nothing is asked for
+        here but the file itself. "new", "same" or "failed". force: the player clicked, the list is asked for again first."""
+        if force:
+            if not 0 <= self.now() - self.checked < 60 and not self.check(force=True):
+                self.p_error, self.p_at = "offline", self.now()
+                return "failed"
+        elif self.mode() == "off" or os.environ.get("CSR_NO_UPDATE_CHECK") or 0 <= self.now() - self.p_failed < self.p_wait:
+            return "same"
+        a = prices_asset(self.releases)
+        if not store.wanted(a, force):
+            if self.checked > self.p_at and not store.wanted(a, True):      # a list from before the failure proves nothing
+                self.p_error = None
+            return "same"
+        try:
+            got = store.take(fetch_small(a), a)
+        except Exception as e:
+            self.p_failed, self.p_wait = self.now(), min(CHECK_S, max(RETRY_S, self.p_wait * 2))
+            self.host.log(f"shop prices not loaded: {e}")
+            if force or self.p_error:
+                self.p_error, self.p_at = "offline" if isinstance(e, OSError) else "damaged", self.now()
+            return "failed"
+        self.p_wait, self.p_error = 0, None
+        return "new" if got == "new" else "same"
 
     def target(self):
         """The release to offer, None when up to date or updates are off."""
@@ -678,12 +739,10 @@ class Updater:
         return got or [dict(_entry(r), notes=parse_notes(r.get("body"))) for r in self.releases or []
                        if isinstance(r, dict) and mine and version_key(r.get("tag")) == mine and not r.get("draft")]
 
-    def notes(self):
-        r = self.result
-        if r and r.get("ok"):
-            return notes_between(self.releases, r["from"], r["to"])
+    def history(self):
+        """What's New, from the list that is there already. It asks GitHub for nothing."""
         t = self.target()
-        return notes_between(self.releases, self.version, _entry(t)["version"]) if t else []
+        return history(self.releases, self.version, _entry(t)["version"] if t else None, {n["version"] for n in self.news()})
 
     def _phase(self, phase, **kw):
         with self.lock:
