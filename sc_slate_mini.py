@@ -172,7 +172,7 @@ MINI_CSS = r"""
 /* the order line lies on the map or the ship, never under the lists */
 #ovr #cds{width:min(560px,calc(100% - var(--rc) - 38px))}
 /* the small ship or body */
-.kb #sc #num{display:grid;grid-template-columns:auto auto auto;column-gap:16px;width:auto;left:12px;right:8px;top:8px;justify-content:start}.kb.foot #ng,.kb #flt,.kb #cap,.kb #ban{display:none!important}.kb #nf{grid-row:1/3;grid-column:3;align-self:end;display:none;grid-template-columns:repeat(2,31px);gap:2px;height:auto}.kb.sbx #nf{display:grid}.kb #nf span{padding:1px 0;display:flex;justify-content:space-between;align-items:center;padding:0 3px;height:17px}.kb #nf span b{font-size:11.5px}.kb.sbx #num{column-gap:9px}.kb #num>*{margin:0!important}.kb #num>i{grid-row:1;letter-spacing:.06em}.kb #num>#ng{grid-row:3;grid-column:1/-1;justify-self:start;height:18px}.kb #num>b{grid-row:2;font-size:30px!important;line-height:34px!important}
+.kb #sc #num{display:grid;grid-template-columns:auto auto auto;column-gap:16px;width:auto;left:12px;right:8px;top:8px;justify-content:start}.kb.foot #ng,.kb #flt,.kb #cap,.kb #ban{display:none!important}.kb #nf{grid-row:1/3;grid-column:3;align-self:end;display:none;grid-template-columns:repeat(2,31px);gap:2px;height:auto}.kb.sbx #nf{display:grid}.kb #nf span{padding:1px 0;display:flex;justify-content:space-between;align-items:center;padding:0 3px;height:17px}.kb #nf span b{font-size:11.5px}.kb.sbx #num{column-gap:9px}.kb #num>*{margin:0!important}.kb #num>i{grid-row:1;letter-spacing:.06em}.kb #num>#ng{grid-row:3;grid-column:1/-1;justify-self:start;height:18px}.kb #num>b{grid-row:2;font-size:30px!important;line-height:34px!important;height:34px!important}
 .kb #view::before,.kb #view::after{display:none}.kb slot[name=pips]{display:none}
 .kd #fl>:not(#phS){position:relative;z-index:7;background:#14181c}#fl>#phS{padding:0;background:none;min-height:0}
 /* upright: the 3D view is wide and low, the map stands beside the numbers */
@@ -237,7 +237,7 @@ function mbThaw(){if(!MB.fz)return;MB.fz=null;Object.assign(Q('#view').style,{in
 function mbPlace(up){const[s,m]=miniRects(MB.S,MB.M,MB.p,up),sc=Q('#sc'),big=MB.m.big;mbBox(sc,s);mbBox(mmE,m);if(MB.fz){const k=Math.max(s[2]/MB.fz[0],s[3]/MB.fz[1]);Q('#view').style.transform=`translate(${(s[2]-MB.fz[0]*k)/2}px,${(s[3]-MB.fz[1]*k)/2}px) scale(${k})`}
  st(sc,'zIndex',up==null?(big?5:2):up?5:2);st(mmE,'zIndex',up==null?(big?2:4):up?2:5);if(window.PLON)K7PLAN.view();else if(mapMode==='surf'&&typeof surfPic==='function')/* the planet's picture lies where the map is, it goes along */surfPic()}
 /* SC_PADS asks: the small picture has its numbers over it and nothing beside it */
-const mbPads=()=>mbBig()?[8,8,foot?54:78,12]:MB.on&&S.port?[44,246,foot?12:14,foot?10:6]:null;
+const mbPads=()=>mbBig()?[8,8,foot?54:74,12]:MB.on&&S.port?[44,246,foot?12:14,foot?10:6]:null;
 function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggle('small',!big);if(SC)SC.small=big;if(big){S.br=null;if(SC)SC.home&&SC.home()}
  /* the pulse round you would paint the whole small map again with every picture */for(const e of NAVM?NAVM.querySelectorAll('.mapwrap svg'):[])if(MB.kind&&!big||mbCalm.matches){e.pauseAnimations();e.setCurrentTime(.6)}else e.unpauseAnimations();
  /* metres over the height of the large map, over the width of the small one */
