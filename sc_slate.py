@@ -1096,7 +1096,7 @@ function sys(){settings();
 
  // countermeasures: only the launcher types this ship carries
  const cm=$('#cmPanel'); if(cm){
-  cm.innerHTML=(Y.decoy||Y.noise)?`<div class="ph">COUNTERMEASURES<span class="r">counts live</span></div>`+
+  cm.innerHTML=(Y.decoy||Y.noise)?`<div class="ph">COUNTERMEASURES</div>`+
    `<div class="cmrow">${Y.decoy?`<div class="cmx"><span>DECOY</span><b class="${CM.decoy!=null&&CM.decoy<10?'lo':''}">${CM.decoy??'—'}</b></div>`:''}${Y.noise?`<div class="cmx"><span>NOISE</span><b class="${CM.noise!=null&&CM.noise<10?'lo':''}">${CM.noise??'—'}</b></div>`:''}</div>`+
    (S.pilot.length?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
@@ -1510,7 +1510,7 @@ function toast(icon,grp,txt,ans){if(!phone){tickerFlash({icon,grp,txt,ans});retu
 function needHtml(n){const T=NTYPE[n.type];return `<div class="need cut ${n.done?'done':''}" data-n="${n.id}" title="closes when the log shows: ${T[3]}">${ic(T[0],'ic sm')}<div><div>${T[1]}${n.what?` <span class="nwhat">· ${esc(n.what)}</span>`:''}</div><div class="who">${n.done?'✓ '+n.done:esc(n.who)}</div></div><span class="t">${n.done?'':n.t}</span></div>`}
 function needs_(){
  const open=needs.filter(n=>!n.done).length, list=[...needs].sort((a,b)=>(a.done?1:0)-(b.done?1:0));
- $('#needFull').innerHTML=list.map(needHtml).join('')+`<div class="unit" style="margin-top:6px">TAP TO DISMISS</div>`;
+ $('#needFull').innerHTML=list.length?list.map(needHtml).join('')+'<div class="unit" style="margin-top:6px">TAP TO DISMISS</div>':'<div class="unit">NOTHING OPEN</div>';
  $('#bdg').textContent=open;$('#bdg').style.display=open?'':'none';threatBell();
  $$('.need').forEach(el=>el.onclick=()=>{const n=needs.find(x=>x.id==el.dataset.n);n.done=n.done?'':'dismissed';n.done?DISMISS.add(n.id):DISMISS.delete(n.id);needs_()});
 }
