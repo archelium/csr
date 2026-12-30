@@ -9355,7 +9355,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 }
 /* ==== settings window: sections on the left, one on the right, always the same size ==== */
 .modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1180px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
-.set-l{display:flex;flex-direction:column;min-height:0;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
+.set-l{display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
   background:linear-gradient(180deg,rgba(91,209,230,.05),transparent 55%)}
 .set-l .mh{margin:0 0 18px;padding:0 12px}
 .set-tabs{display:flex;flex-direction:column;gap:4px}

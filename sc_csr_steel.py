@@ -208,7 +208,7 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 .mbtn .csr-ic{display:inline-block;width:1.1rem;height:1.1rem;vertical-align:-.2rem;margin-right:.4rem}
 .modal input[type=text],.modal select{background:var(--wellbg);border:0;box-shadow:var(--well);color:var(--tx);border-radius:.3rem}.modal select option{background:var(--panel);color:var(--tx)}
 .modal input[type=checkbox]{accent-color:var(--accent)}
-.kpop{left:13rem!important;top:auto!important;bottom:1.2rem}.kpop::before{display:none}.kpop.sheet{left:0!important;bottom:0}.kh{letter-spacing:0}.khead .kic,.kacts .kbtn i{color:var(--tx);background:none}
+.kpop{left:13rem!important;top:auto!important;bottom:1.2rem;max-height:calc(100vh - 2.4rem);overflow:auto}.kpop::before{display:none}.kpop.sheet{left:0!important;bottom:0}.kh{letter-spacing:0}.khead .kic,.kacts .kbtn i{color:var(--tx);background:none}
 .alert{background:var(--plate);border:0;box-shadow:inset .26rem 0 0 var(--warn),var(--edge),var(--menu-shadow);border-radius:.42rem;padding-left:1.1rem}.alert.bad{box-shadow:inset .26rem 0 0 var(--bad),var(--edge),var(--menu-shadow)}
 .alert .ai{color:var(--warn)}.alert.bad .ai{color:var(--bad)}
 .card,.profile{background:var(--plate);border:0;box-shadow:var(--edge),var(--drop);border-radius:.42rem;corner-shape:round;-webkit-backdrop-filter:none;backdrop-filter:none}
