@@ -16,7 +16,7 @@ PACK = "sc_sounds.bin"
 MADE = ("rk_read", "rk_scroll", "rk_all", "joined")     # made here, the others come from the pack. rk_: while ranks are read off mobiGlas
 CUES = ("pull", "sink", "gear", "misl", "misl2", "c_hull", "c_o2", "c_helm", "shields", "ready", "arrive", "share", "party", "launch", "w_power",
         "w_thrust", "w_hull", "h100", "h50", "h30", "h20", "h10", "order", "find") + MADE
-VERSION = "12"               # new sounds need a new number, the files are kept
+VERSION = "13"               # new sounds need a new number, the files are kept
 PLAY_GAP_S = 0.25           # one cue per 0.25 s, whatever a page sends
 LEAD_S = 6.0                # two Kestrels open: the one that played last goes on, the other is heard after so long without it
 _LOCK = threading.Lock()
@@ -78,8 +78,8 @@ def tones(cue):
         return bell(((262, 0, 0.8), (220, 0.3, 1.0)), 0.36)
     if cue == "rk_all":
         return bell(((392, 0, 0.8), (523, 0.35, 1.2)), 0.32)
-    if cue == "joined":     # somebody new in the party: three soft notes up
-        return bell(((330, 0, 0.7), (392, 0.24, 0.7), (494, 0.48, 1.1)), 0.28)
+    if cue == "joined":     # somebody new in the party: two soft notes up
+        return bell(((330, 0, 0.8), (440, 0.32, 1.3)), 0.32)
     if cue == "find":
         return bell(((440, 0, 0.7), (330, 0.02, 0.7)), 0.3)
     if cue in ("launch", "arrive"):
