@@ -127,6 +127,14 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
           section='blueprints'; BP.key=null; secBlueprints(); click({pick:'K1'}); const c=link(); return [a,b,went,c];""")
         self.assertEqual(got, ["Next", "Next", "next", "All Blueprints"])
 
+    def test_yours_by_day_or_by_name(self):
+        got = self.js("const f=by=>{ BP.by=by; return keys(show({mode:'owned'})); }; const a=f('new'),b=f('name'); BP.by='new'; return [a,b,[...b].sort((x,y)=>bpRow(x)[1].localeCompare(bpRow(y)[1]))]", owned=("H", "C", "K1"))
+        self.assertEqual(got[0], ["K1", "C", "H"])          # the last one first
+        self.assertEqual(got[1], got[2])
+
+    def test_a_long_list_of_contracts_says_its_order(self):
+        self.assertEqual(self.js("return [bpCount(4),bpCount(16),bpCount(125)]"), ["4", "16, Open First", "125, Open First"])
+
     def test_back_keeps_search_and_filters(self):
         got = self.js("Object.assign(BP,{q:'cooler',grp:'comp',mode:'missing',size:'1'}); secBlueprints(); click({pick:'K1'}); const a=[BP.key,EL['#content'].innerHTML.includes('Search Results')]; click({bpback:''}); return [a,BP.key,BP.q,BP.grp,BP.mode,BP.size]")
         self.assertEqual(got, [["K1", True], None, "cooler", "comp", "missing", "1"])
