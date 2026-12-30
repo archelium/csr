@@ -18,7 +18,7 @@ PLAN = sc_sites.live(SITE)
 T0 = time.time()
 UP = 39.7                                   # metres of the fourth floor
 FOOT = ("in", "alone", "old", "lost", "typed", "typedopen", "out", "open", "many", "down", "dead")
-NAMES = ("in", "alone", "old", "lost", "typed", "typedopen", "out", "open", "many", "down", "dead", "back", "backsite", "climb", "dive", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
+NAMES = ("in", "alone", "old", "lost", "typed", "typedopen", "out", "open", "many", "down", "dead", "back", "backsite", "respawn", "respawnlost", "climb", "dive", "over", "landed", "high", "orbit", "space", "jump", "fight", "fight1", "combat", "missile", "master",
          "card", "cardfly", "cardrain", "cardnone", "hand", "logistics", "checkmate")
 #: moments with the map open and a place picked: (the moment under it, planet, place). slate_fit picks it with CARD_JS
 CARD = {"card": ("open", "Nyx I", "Liberated Stronghold Illyana"), "cardfly": ("landed", "Nyx I", "Liberated Stronghold Illyana"),
@@ -134,6 +134,21 @@ def state(k):
         srv = out["log"]["server"]
         srv["ground"].update(t=time.time() - 720, age=720, src="showlocation", err=.036, keep=True)
         srv.pop("look")
+        return out
+    if k in ("respawn", "respawnlost"):         # up again in a station far away. Lost: only the name of the site is known
+        out = state("back")
+        out["squad"] = {"on": False, "full": False, "code": "", "error": "", "members": [], "marks": []}
+        for x in ("ground", "look", "site"):
+            out["log"]["server"].pop(x, None)
+        out.pop("route", None)
+        a = out["snapshot"]["actor"]
+        a["state"]["location"] = _loc("People's Service Station Theta")
+        a["environment"] = {"external_temperature": 21, "breathable_atmosphere": True}
+        L = [q for q in out["spots"]["list"] if q["k"] == "d"]
+        if k == "respawnlost":
+            L = [q for q in L if not q.get("last")]
+            out["spots"]["died"] = {"id": "l9", "t": T0 - 240, "name": "Liberated Stronghold Illyana", "sys": "nyx", "body": "Nyx I", "level": "last"}
+        out["spots"].update(list=L, rev=k)
         return out
     if k in ("climb", "dive"):                  # 80 degrees up and down, high enough for no warning
         out = state("over")

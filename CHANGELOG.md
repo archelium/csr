@@ -156,12 +156,18 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Figure in 3D:** Male and female with face and hair, in a relaxed stance. Without gear in underwear.
 - **Modules in 3D:** Hornet, Retaliator and Galaxy modules change with the loadout.
 
+### New in Kestrel
+- **Where You Died:** Card with place, distance and time after a respawn. One key sets the route.
+- **AUTO and HOLD:** HOLD keeps the map and its size until you switch back.
+- **Day and Night:** Large on every map, also over a planet, in space and for the next stop.
+
 ### Improved
 - **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
 - **Position From /showlocation:** Stays on Kestrel's maps with its age until the next one.
 - **Squad:** Back within seconds after a lost connection.
 - **Armor in 3D:** A piece on the figure, with its full set, or alone.
 - **Kestrel in a PC Window:** Larger text and scrolling in small windows.
+- **Map Keys:** SITE, SURFACE and SPACE larger, also on the small map.
 
 ### Fixed
 - **Position:** Fixed the display info not being read on 1080p screens and in windows.

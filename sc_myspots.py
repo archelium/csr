@@ -454,14 +454,22 @@ class Book:
                             **{"cls": s["cls"], "head": s.get("head")}))
         return out
 
+    def died(self, key, live=()):
+        """Your latest death with what is known of its place, also without a position: {id, t, name, sys, body, level}."""
+        rows = self.deaths(key, live)
+        if not rows:
+            return None
+        t, _, p = rows[-1]
+        return {"id": "l%d" % round(t), "t": round(t), "name": self._name(key, p) if p["level"] == "exact" else p["name"], "sys": p["sys"], "body": p["body"], "level": p["level"]}
+
     def for_kestrel(self, key, live, have=None):
         """{"rev", "list" unless the page has that rev, "route", "undo" while the ship you removed can come back}."""
         memo = (key, self.store.rev, id(self.accts.get(key)), tuple(d["sec"] for d in live))
         if self._memo.get("for") != memo:
             rows = self.spots(key, live)
-            self._memo = {"for": memo, "rows": rows, "rev": "%08x" % zlib.crc32(json.dumps(rows, sort_keys=True).encode("utf-8"))}
+            self._memo = {"for": memo, "rows": rows, "rev": "%08x" % zlib.crc32(json.dumps(rows, sort_keys=True).encode("utf-8")), "died": self.died(key, live)}
         m = self._memo
-        out = {"rev": m["rev"], "route": self.route}
+        out = {"rev": m["rev"], "route": self.route, "died": m["died"]}
         undo = self.undo(key)
         if undo:
             out["undo"] = undo

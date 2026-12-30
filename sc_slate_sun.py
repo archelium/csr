@@ -1,0 +1,45 @@
+"""Day or night on Kestrel, in one line over the map: what it is now, and how long until it changes. Readable at arm's length.
+
+On foot and landed it is the place you stand at, higher up and in orbit the ground below, in space the next stop of the route. The next
+stop's panel says what it is when you get there. The numbers come from sunAhead (sc_slate_surf.py). No line where they are unknown.
+sunSpot decides which place counts, it is pure (tests/test_slate_sun.py)."""
+
+SUN_CSS = r"""
+#msn{display:flex;align-items:center;gap:9px;height:38px;flex:none;margin:0 5px 5px;padding:0 13px;border-radius:6px;background:#07090b;box-shadow:var(--well);color:var(--tx);font-size:18px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}#msn[hidden]{display:none}
+#msn .ic{width:23px;height:23px;flex:none;color:#b9cbe6}#msn.dy .ic{color:#ffd27a}#msn span{margin-left:auto;font-weight:600}.kb:not(.k2) #mm #msn{margin-right:calc(var(--rc) + 19px)}.kb #msn{font-size:19px}.fgt:not(.kb) #msn{display:none}#msn.th{font-size:15px;gap:7px;padding:0 9px}#msn.th .ic{width:20px;height:20px}
+.kc #mm.sn{height:295px}.kc #mm.sn.dd{height:339px}
+#pin .sna{display:flex;align-items:center;gap:8px;height:28px;margin-top:auto;border-top:1px solid #ffffff14;font-size:16px;font-weight:700;color:var(--tx);white-space:nowrap;font-variant-numeric:tabular-nums}#pin .sna .ic{width:19px;height:19px;flex:none;color:#b9cbe6}#pin .sna.dy .ic{color:#ffd27a}#pin .snb{float:right;display:flex;align-items:center;gap:5px;margin-left:10px;font-style:normal;font-size:14px;font-weight:700}#pin .snb .ic{width:17px;height:17px;color:#b9cbe6}#pin .snb.dy .ic{color:#ffd27a}#pin .sna span{margin-left:auto;color:var(--lb);font-weight:600}
+"""
+
+SUN_MODEL_JS = r"""
+/* ---- day or night: which place counts ----
+   o: {foot, ok: a position on a body {body, u}, h: metres over the ground or null, sky: a position in space near one {gm, t}, sys, jump: in quantum travel,
+       stop: the next place of the route on a body {body, u, eta} or null, t} -> {q: what sunAhead takes, where: '', 'BELOW' or 'THERE'} or null */
+const SUN_LOW = 500, SUN_SKY_S = 180;
+function sunSpot(o) {
+  if (o.ok && !o.jump) return {q: {body: o.ok.body, u: o.ok.u, t: o.t}, where: o.foot || o.h != null && o.h < SUN_LOW ? '' : 'BELOW'};
+  if (o.stop) return {q: {body: o.stop.body, u: o.stop.u, t: o.t, eta: o.stop.eta || 0}, where: 'THERE'};
+  if (o.sky && !o.jump && !o.foot && o.t - o.sky.t < SUN_SKY_S) return {q: {sys: o.sys, gm: o.sky.gm, t: o.sky.t}, where: 'BELOW'};
+  return null;
+}
+/* the line: {day, word, next}. a.s counts from the moment that was asked for, late: how long ago that is, negative for an arrival */
+const sunShort = s => { const m = Math.round(s / 60); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0') + ' h'; };
+function sunLine(a, where, late, brief) {
+  if (!a || a.pole || a.day == null) return null;
+  const s = a.s - (late || 0);
+  return {day: a.day, word: (a.day ? 'DAY' : 'NIGHT') + (where ? ' ' + where : ''), next: (a.day ? 'Night' : 'Day') + (s < 30 ? ' now' : ' in ' + (brief && s >= 3570 ? sunShort(s) : sunText(s)))};
+}
+if (typeof module !== 'undefined') Object.assign(module.exports, {sunSpot, sunLine});
+"""
+
+SUN_JS = r"""
+/* ---------- day or night ---------- */
+function sunStop(){const r=routeOf(),s=r&&r.stops.find(x=>x.body&&x.xyz),g=S.goal&&(SPOTS.list||[]).find(x=>x.id===S.goal&&x.body),Q=MODEL.flight.quantum||{},eta=Q.state==='traveling'&&Q.eta!=null?Q.eta:s&&!g&&r.stops[0]===s?s.s||0:0;
+ return g?{body:g.body,u:g.xyz,eta:Q.state==='traveling'&&Q.eta!=null?Q.eta:0}:s?{body:s.body,u:s.xyz,eta,first:r.stops[0]===s}:null}
+function sunPart(){const e=Q('#msn'),L=(MODEL.log||{}).server||{},p=L.pos,t=surfNow(),f=MODEL.flight||{},h=S.foot?0:f.radarAlt!=null?f.radarAlt:f.alt,
+ c=MODEL.live&&S.life==='ok'&&!MB.fight&&HERE?sunSpot({foot:S.foot&&!S.eva,ok:!S.nopos&&PL.u&&PL.body?{body:PL.body,u:PL.u}:null,h,sky:p&&p.x!=null&&p.t?{gm:p,t:p.t}:null,sys:HERE.sys,jump:(f.quantum||{}).state==='traveling',stop:sunStop(),t}):null,
+ thin=mmE.clientWidth>0&&mmE.clientWidth<300,a=c&&sunAhead(c.q),l=sunLine(a,c&&c.where,c?c.q.gm?t-c.q.t:-(c.q.eta||0):0,thin);cls(e,'th',thin);
+ hide(e,!l);cls(mmE,'sn',!!l);if(l){cls(e,'dy',l.day);put(e,ic(l.day?'x-sun':'x-moon')+`<b>${l.word}</b><span>${l.next}</span>`)}}
+/* the next stop's panel: what it is when you arrive. The flight down from orbit isn't in the time */
+function sunArrive(brief){const s=sunStop();if(!s||!s.first||S.foot&&!s.eta)return'';const a=sunAhead({body:s.body,u:s.u,t:surfNow(),eta:s.eta}),l=sunLine(a,'');return!l?'':brief?`<em class="snb ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}${l.word}</em>`:`<div class="sna ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}<b>${l.word} AT ARRIVAL</b><span>${l.day?'Night':'Day'} ${tpClock(a.at-surfNow()+Date.now()/1000)}</span></div>`}
+"""
