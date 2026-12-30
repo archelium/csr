@@ -10,7 +10,7 @@ LOADFIND_CSS = r"""
 .lo-pop .new{width:100%;color:var(--accent-text)}.lo-pop .ft{position:sticky;bottom:0;background:var(--menu-bg)}
 .lo-pk{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;margin:.9rem 0 1.2rem;color:var(--lb)}
 @media(pointer:coarse){.lo-pop button{min-height:2.9rem}.lo-pr .mo{width:3rem}}
-@media(max-width:700px){.lo-pop{position:fixed;left:.5rem;right:.5rem;top:auto;bottom:.5rem;max-height:62vh;z-index:58}}
+@media(max-width:700px){.lo-pop{position:fixed;left:calc(var(--lo-x,0px) + .5rem);right:.5rem;top:auto;bottom:.5rem;max-height:62vh;z-index:58}}
 """
 
 LOADFIND_JS = r"""
@@ -24,7 +24,7 @@ const loWorn=()=>Object.keys(LO.worn||{}).some(k=>IT.d.by[LO.worn[k].c]);
 function loMenu(c,H){ const C=LO.cmp, kept=C?{}:loKept(), row=L=>{ const id=attrEsc(L.id), on=LO.popm===L.id, ed=L.kind==='ship'&&itCls(L.of)!==loFamily(L.of)?loEdName(L.of):''; return `<div class="lo-pr"><button type="button" data-loc="${id}" ${C?`class="${C.includes(L.id)?'on':''}" aria-pressed="${C.includes(L.id)}" ${loKnown(L)?'':'disabled'}`:''}><span class="s-cutoff" title="${attrEsc(L.name)}">${esc(L.name)}</span><small>${ed?esc(ed)+', ':''}${loSub(L,kept)}</small></button>${C?'<span></span>':`<button type="button" class="mo" data-lomenu="${id}" aria-expanded="${on}" title="Rename, Delete" aria-label="Rename or Delete ${attrEsc(L.name)}">${LO_DOTS}</button>`}${on&&!C?`<div class="ac"><button type="button" data-loname="${id}">${icon('edit')}Rename</button><button type="button" data-lodel="${id}">${icon('trash')}Delete</button></div>`:''}</div>`; };
   return `<div class="lo-pop" role="group" aria-label="Loadouts">${H.map(row).join('')}${C?'':`<div class="ft"><button type="button" class="new" data-lofresh="${attrEsc(c)}">New Loadout</button>${c==='gear'&&loWorn()?'<button type="button" class="new" data-lo="worn">From What You Wear</button>':''}</div>`}</div>`; }
 // opens the popup of a card, '' closes it. The keyboard goes along
-function loPop(c){ const was=LO.pop; LO.pop=c; LO.popm=''; loBody(); const e=c?$('.lo-pop button'):was&&document.querySelector(`[data-loship="${CSS.escape(was)}"]`); if(e) e.focus({preventScroll:true}); const m=$('.lo-pop'); if(m&&m.scrollIntoView) m.scrollIntoView({block:'nearest'}); }
+function loPop(c){ const was=LO.pop; LO.pop=c; LO.popm=''; loBody(); const e=c?$('.lo-pop button'):was&&document.querySelector(`[data-loship="${CSS.escape(was)}"]`); if(e) e.focus({preventScroll:true}); const m=$('.lo-pop'), box=$('#content'); if(m&&box) box.style.setProperty('--lo-x',Math.max(0,box.getBoundingClientRect().left)+'px'); if(m&&m.scrollIntoView) m.scrollIntoView({block:'nearest'}); }
 function loCard(c,title,left,right,pic,H){ const n=H.length, up=LO.pop===c; return `<div class="lo-c ${up?'up':''} ${c==='gear'?'gear':''}"><button type="button" class="s-ship ${up?'s-sel':''}" data-loship="${attrEsc(c)}" ${n||c==='gear'&&loWorn()?`aria-haspopup="true" aria-expanded="${up}"`:''}><span class="im">${pic}</span><span class="cp"><span class="l1"><span class="s-cutoff">${esc(title)}</span></span><small class="l2"><span class="s-cutoff">${left}</span><span>${right}</span></small></span></button>${up?loMenu(c,H):''}</div>`; }
 function loBody(){
   const D=IT.d, C=LO.cmp, q=C?'':LO.find.trim().toLowerCase(), W=q.split(/\s+/), has=t=>W.every(w=>t.toLowerCase().includes(w)), kept=C?{}:loKept(), first=C&&C[0]&&loSaved(C[0]);
