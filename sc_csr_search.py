@@ -41,7 +41,7 @@ const fsSort=new Intl.Collator('en',{numeric:true});
 // {best the one on top or null, G groups [{g, n hits, R rows}], n hits, typo only names that look like it, q}. some: not every list is there yet, then nothing is guessed
 function fsFind(L,text,some){
   const q=fsNorm(text), W=q.split(' ').filter(Boolean), j=q.replace(/ /g,''), none={best:null,G:[],n:0,typo:false,q}; if(!W.length) return none; let H=[], typo=false; for(const o of L){ const v=fsScore(o,q,W,j); if(v>0) H.push({o,v}); }
-  if(!H.length&&q.length>3&&!some){ typo=true; for(const o of L) if(W.every(w=>o.T.some(t=>fsNear(w,t,w.length>7?2:w.length>3?1:0)))) H.push({o,v:10+(o.mine?4:0)-o.N.length*.02}); }
+  if(!H.length&&q.length>3&&!some){ typo=true; for(const o of L) if(W.every(w=>o.T.some(t=>fsNear(w,t,w.length>7?2:w.length>3?1:0)))) H.push({o,v:10+(o.T.length===W.length?8:0)+(o.mine?4:0)-o.N.length*.02}); }      // the whole name before one word of it
   if(!H.length) return none; const at=g=>FS_G.indexOf(g); H.sort((a,b)=>b.v-a.v||at(a.o.g)-at(b.o.g)||fsSort.compare(a.o.n,b.o.n));
   const M=new Map(), rep=new Map(); for(const {o} of H) if(o.f&&o.rep&&!rep.has(o.g+o.f)) rep.set(o.g+o.f,o);
   for(const {o,v} of H){ let g=M.get(o.g); if(!g) M.set(o.g,g={g:o.g,v,n:0,R:[],seen:new Map()}); const had=o.f&&g.seen.get(o.f); if(!had||!o.look) g.n++; if(had){ had.more++; continue; } const r={e:o.f&&rep.get(o.g+o.f)||o,more:0}; if(o.f) g.seen.set(o.f,r); g.R.push(r); }
@@ -145,7 +145,7 @@ function fsBox(){ let o=$('#fsO'); if(o) return o; o=document.createElement('div
   // only a hand that moves chooses: a list that grows under a resting pointer doesn't
   o.addEventListener('mousemove',e=>{ if(e.screenX===FS.at[0]&&e.screenY===FS.at[1]) return; const first=FS.at[0]<0; FS.at=[e.screenX,e.screenY]; if(first) return; const r=e.target.closest('[data-fsi]'); if(r&&+r.dataset.fsi!==FS.K){ FS.K=+r.dataset.fsi; fsMarkRow(); } });
   return o; }
-const fsRow=(r,q,best)=>{ const e=r.e, i=FS.ROW.push(e)-1, s=fsText(e), icon=FS_ICON[e.g]?NAV_IC[FS_ICON[e.g]]:/^page /.test(e.id)&&NAV_IC[e.id.slice(5)]||FS_WINDOW; return `<div class="fs-r ${best?'best':''}" role="option" id="fsR${i}" data-fsi="${i}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg><b title="${attrEsc(e.n)}">${fsMark(e.n,q,esc)}${e.plan?planSvg():''}${r.more?`<small>+${fmt(r.more)} ${r.more>1?'Looks':'Look'}</small>`:''}</b><span title="${attrEsc(s)}">${esc(best&&FS_ONE[e.g]?[FS_ONE[e.g],s].filter(Boolean).join(', '):s)}</span></div>`; };
+const fsRow=(r,q,best)=>{ const e=r.e, i=FS.ROW.push(e)-1, s=fsText(e), icon=FS_ICON[e.g]?NAV_IC[FS_ICON[e.g]]:/^page /.test(e.id)&&NAV_IC[e.id.slice(5)]||FS_WINDOW; return `<div class="fs-r ${best?'best':''}" role="option" id="fsR${i}" data-fsi="${i}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${icon}"/></svg><b title="${attrEsc(e.n)}">${fsMark(e.n,q,esc)}${e.plan?planSvg():''}${r.more?`<small>+${fmt(r.more)} ${r.more>1?'Looks':'Look'}</small>`:''}</b><span title="${attrEsc(s)}">${esc(best&&FS_ONE[e.g]&&!(e.g==='Places'&&typeof e.id==='string')?[FS_ONE[e.g],s].filter(Boolean).join(', '):s)}</span></div>`; };
 const fsHead=(t,b)=>`<div class="fs-h" role="presentation"><span>${t}</span>${b||''}</div>`;
 function fsDraw(was){
   const l=$('#fsL'), t=FS.q; if(!l) return; const some=fsWait(); let h=''; FS.ROW=[];
