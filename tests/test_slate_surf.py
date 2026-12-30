@@ -300,7 +300,7 @@ class PageTests(unittest.TestCase):
 class DestinationTests(unittest.TestCase):
     def test_where_the_route_leads(self):
         src = sc_slate_surf.SURF_JS
-        fn = src[src.index("const SF_KEYS="):src.index("/* the ones on a body around u")]
+        fn = src[src.index("function surfDest("):src.index("/* the ones on a body around u")]
         code = """const surfUnit=p=>{const l=Math.hypot(...p);return p.map(x=>x/l)},surfTo=(B,u,v)=>({km:B.r*Math.acos(u[0]*v[0]+u[1]*v[1]+u[2]*v[2]),b:90}),spotName=q=>q.last?'Last Death':q.name;
           %s
           const u=[1,0,0],B={r:1000},L=[{n:'Post',k:'security',v:[0,1,0],km:1570,b:90},{n:'Field',k:'sector',v:[0,1,0],km:1,b:0}],S=[{id:'a',body:'Nyx I',name:'Rock',xyz:[0,5,0]},{id:'b',body:'Nyx II',name:'X',xyz:[0,5,0]}],d=(n,id,body='Nyx I')=>{const r=surfDest({n,id,body},'Nyx I',L,S,B,u);return r&&[r.n,Math.round(r.km),!!r.p,r.id||null]};
@@ -309,14 +309,16 @@ class DestinationTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-600:])
         self.assertEqual(json.loads(r.stdout), [["Post", 1570, True, None], ["Rock", 1571, False, "a"], None, None, None, None, None])
 
-    def test_the_arrow_stays_above_the_keys(self):
+    def test_the_arrow_stands_clear_of_the_keys(self):
         src = sc_slate_surf.SURF_JS
-        code = src[src.index("const SF_KEYS="):src.index("function surfDest(")] + "process.stdout.write(JSON.stringify(Array.from({length:72},(_,i)=>{const a=i*5*Math.PI/180,r=surfEdge(a,165,300,212);return [300+Math.sin(a)*r,212-Math.cos(a)*r,r]})))"
+        code = src[src.index("const surfOn="):src.index("function surfDest(")] + """const K=[[80,350,232,420],[80,300,520,345]],at=K=>Array.from({length:72},(_,i)=>{const a=i*5*Math.PI/180,r=surfEdge(a,165,300,212,K),x=300+Math.sin(a)*r,y=212-Math.cos(a)*r;return [surfOn(K,[x-11,y-11,x+11,y+11]),r]});
+          process.stdout.write(JSON.stringify([at([]),at(K.slice(0,1)),at(K)]))"""
         r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr[-600:])
-        for x, y, d in json.loads(r.stdout):
-            self.assertTrue(y <= 332.01 or x >= 350, (x, y))
-            self.assertTrue(119 < d <= 165)
+        free, one, two = json.loads(r.stdout)
+        self.assertEqual({d for _, d in free}, {165})
+        self.assertFalse(any(hit for hit, _ in one + two))
+        self.assertLess(min(d for _, d in two), 90)
 
 
 
