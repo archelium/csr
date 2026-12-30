@@ -32,7 +32,7 @@ const WH_PAGES={
   ships:{at:()=>({sort:SHIP_SORT,q:SHIP_Q}), put:s=>{ SHIP_SORT=s.sort; SHIP_Q=s.q||''; }, look:s=>[s.sort,s.q]},
   ship:{at:()=>({n:SHIP}), put:s=>{ SHIP=s.n; }, on:s=>s.n||'', detail:()=>true},
   reputation:{at:()=>({f:REP.f}), put:s=>{ REP.f=s.f; }},
-  places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,pl:PL.pl,back:PL.back,mine:!!PL.mine,site:SITE.i,from:SITE.from}), put:({site,from,...s})=>{ Object.assign(PL,s,{grp:new Set(s.grp||[])}); siteSet(site??null,from); }, on:s=>s.site==null?'':'site '+s.site, look:s=>s.site==null?[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.pl,s.mine]:[], detail:s=>s.site!=null},
+  places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,pl:PL.pl,back:PL.back,mine:!!PL.mine,site:SITE.i,from:SITE.from}), put:({site,from,...s})=>{ Object.assign(PL,s,{grp:new Set(s.grp||[])}); siteSet(site??null,from); }, on:s=>s.site!=null?'site '+s.site:s.back?'from '+s.back:'', look:s=>s.site==null?[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.pl,s.mine]:[], detail:s=>s.site!=null},
 };
 const WH_ROWS='[data-item],[data-ship],[data-loship],[data-loc],[data-pick],[data-bp],[data-pl],[data-facsel]';
 const WH={L:[],i:-1,all:{},on:null,name:'',last:null,seen:new Map(),until:0,quiet:0,off:false,made:new WeakMap()};
