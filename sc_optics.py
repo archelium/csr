@@ -1,7 +1,7 @@
 """The sights of the hand weapons in 3D, from the game files. Written by a script beside them, not by hand.
 
 By 3D model. t: picture of the reticle, l: middle of the glass and its width and height in m, u: SightUVScale and p: SightParallax of its
-material, s: size, g: glows strongly, at: look through this place, z: {item: [zoom, second zoom or 0, 1 with night vision]}. A weapon that comes with a sight names the item.
+material, s: size, g: glows strongly, at: look through this place, z: {item: [zoom, second zoom or 0, night vision: 1 green, 2 white]}. A weapon that comes with a sight names the item.
 TARGET: the picture on the targets of the range."""
 TARGET = "45d6db8b9b"
 OPTICS = {
@@ -25,7 +25,7 @@ OPTICS = {
     "klwe_optics_disp_x8_s3": {"t": "cee5711b22", "l": [0.00201, 0.00101, 0.09664, 0.03479, 0.02707], "u": 1.0, "p": 3.0, "s": 3, "z": {"klwe_optics_disp_x8_s3": [8.0, 0, 0]}},
     "klwe_optics_holo_x1_5_s1": {"t": "a6bd75f8ab", "l": [0.0, 0.01255, -0.00437, 0.02897, 0.02568], "u": 1.0, "p": 3.0, "s": 1, "z": {"klwe_optics_holo_x1_5_s1": [1.5, 3.0, 0]}},
     "klwe_optics_holo_x2_s1": {"t": "c0b997a329", "l": [0.0, 0.01332, -0.00417, 0.03513, 0.02215], "u": 1.0, "p": 3.0, "s": 1, "z": {"klwe_optics_holo_x2_s1": [2.0, 4.0, 0]}},
-    "klwe_optics_holo_x3_s1": {"t": "5c7e959b18", "l": [0.0, 0.01692, -0.00437, 0.02897, 0.02564], "u": 1.0, "p": 3.0, "s": 1, "z": {"klwe_optics_holo_x3_s1": [3.0, 0, 1]}},
+    "klwe_optics_holo_x3_s1": {"t": "5c7e959b18", "l": [0.0, 0.01692, -0.00437, 0.02897, 0.02564], "u": 1.0, "p": 3.0, "s": 1, "z": {"klwe_optics_holo_x3_s1": [3.0, 0, 2]}},
     "klwe_optics_rdot_x1_s1": {"t": "263fdb5299", "l": [-1e-05, 0.01092, -0.02661, 0.04183, 0.04034], "u": 1.0, "p": 3.0, "s": 1, "z": {"klwe_optics_rdot_x1_s1": [1.0, 3.0, 0]}},
     "klwe_optics_tsco_2_5x_s2": {"t": "e66965506a", "l": [0.00171, 0.00498, 0.05084, 0.03684, 0.02897], "u": 1.0, "p": 3.0, "s": 2, "z": {"klwe_optics_tsco_2_5x_s2": [2.0, 5.0, 0]}},
     "klwe_optics_tsco_3_5x_s2": {"t": "a4f4956361", "l": [0.0, 0.00285, 0.06483, 0.04057, 0.03088], "u": 1.0, "p": 3.0, "s": 2, "z": {"klwe_optics_tsco_3_5x_s2": [3.0, 5.5, 0]}},

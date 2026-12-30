@@ -188,6 +188,7 @@ ITEMS_JS = r"""
 // ==== catalog ====
 const IT={d:null,err:'',wait:null,kind:'ship',q:'',sort:null,up:false,sel:null,back:null};
 const itRead=d=>{ const by=d.by={}, of=d.of; d.list=[];
+    d.rows=d.rows.filter(r=>!/^kegr_fire_extinguisher_01_(igniter|mag)$/.test(r[0]));      // a second one with the same name and model, and a canister the game's files give a battery's model. Neither is sold
     const pick=new Set(Object.values(d.ships||{}).flatMap(s=>s[2].load.flatMap(p=>p[6]||[])));      // made for one ship, but there you choose it
     for(const [c,n,m,cl,g,i,sk] of d.rows){ const r={c,n,m:(d.makers[m]||'').replace(/^Unknown$/i,''),cl,g,x:d.specs[i],sk,k:itKind(d.specs[i],c)}; d.list.push(r); by[c]=r; sk.forEach(s=>{ by[s[0]]=r; }); if(r.x.own&&!pick.has(c)) d.list.pop(); }
     for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};

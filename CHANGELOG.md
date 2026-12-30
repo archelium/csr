@@ -151,9 +151,13 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Repair in 3D:** The Cambio SRT and the Multi-Tool switch to Repair, with its own beam. The Cambio changes its shape.
 
 ### Improved
+- **Aim:** Also over the iron sights. Click the view to look around with the mouse and fire with the left button.
+- **Reload in 3D:** The magazine comes out on 12 more guns, and a reload can be seen while aiming.
 - **3D View:** Needs much less of the processor while something moves, most of all on fast monitors.
 
 ### Fixed
+- **Weapons in 3D:** Scourge stays open while firing. Hellion and GP-33 show their grenades. Laser pointer follows the barrel of the GP-33. White night vision on the HG-3 Jaeger.
+- **Fire Extinguisher:** Listed once in the Catalog.
 - **Reticles:** Binoculars, Myers, FocalWave, Jaeger and Basara show all parts in their place.
 
 ## [2.0.0-beta.49] — 2026-12-30
