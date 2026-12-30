@@ -2169,7 +2169,9 @@ async function poll(){let wait=2000,p=null;
  setTimeout(poll,wait)}
 const _render=render;render=function(){_render();applyWeapons()};
 addEventListener('resize',()=>{layout();render()});
-layout();render();poll();fastOpen();
+layout();render();
+/* asks for the first time when the whole page is there: the sounds and the ranks come after this block */
+setTimeout(()=>{poll();fastOpen()},0);
 """
 
 SLATE_HOLO_MODEL_JS = r"""
