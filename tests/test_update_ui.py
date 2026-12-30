@@ -44,7 +44,8 @@ class PageTests(unittest.TestCase):
 STUB = r"""
 const E={}, mk=k=>E[k]=E[k]||{k,textContent:'',innerHTML:'',className:'',value:'',hidden:false,disabled:false,style:{},dataset:{},firstChild:{},scrollTop:0,classList:{toggle(){},contains:()=>false},setAttribute(a,v){ this['@'+a]=v; },querySelector:q=>mk(k+' '+q),querySelectorAll:()=>[mk(k+' 0'),mk(k+' 1')],append(){},focus(){}};
 const document={createElement:()=>mk('sec'),querySelector:mk}, window={}, $=mk, _SVG=x=>x, MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], SERVED=true, esc=x=>String(x), attrEsc=esc, plural=(n,w)=>n+' '+w+(n===1?'':'s');
-const localStorage={getItem:()=>null,setItem(){}}, setOpen=()=>OPENED.push(1), OPENED=[], ALERTS=[], notifAdd=e=>ALERTS.push(e.id), setStatus=()=>{}, setInterval=()=>1, clearInterval=()=>{}, fetch=()=>new Promise(()=>{}), CSS={escape:x=>x};
+let notifUnread=0;
+const localStorage={getItem:()=>null,setItem(){}}, setOpen=()=>OPENED.push(1), OPENED=[], ALERTS=[], NOTIF=[], renderBell=()=>{}, notifAdd=e=>{ ALERTS.push(e.id); NOTIF.unshift(e); notifUnread++; }, setStatus=()=>{}, setInterval=()=>1, clearInterval=()=>{}, fetch=()=>new Promise(()=>{}), CSS={escape:x=>x};
 """
 T = {"version": "2.0.0-beta.48", "date": "2026-12-31", "size": 13400000, "beta": True, "count": 2, "can": True, "admin": False, "url": "x"}
 BASE = {"current": "2.0.0-beta.47", "mode": "ask", "betas": True, "off": False, "checked": 1798600000, "check_error": False, "target": None, "phase": "idle",
@@ -72,6 +73,11 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.show(target=T), ["Update to beta.48", "Update Available", "Update", "beta.48", "", ["update-2.0.0-beta.48"], 0])
         self.assertEqual(self.show(target=T, game=True)[2], "Update After Playing")
         self.assertEqual(self.show(target=dict(T, can=False))[2], "Download From GitHub")
+
+    def test_the_alert_is_read_with_the_page(self):
+        code = STUB + UI.UPDATE_JS + "\nwindow.renderUpdates(" + json.dumps(dict(BASE, target=T)) + "); notifAdd({id:'crash',kind:'crash'}); const a=notifUnread; window.updShow(); process.stdout.write(JSON.stringify([a,notifUnread,NOTIF.map(e=>e.kind)]));"
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(json.loads(r.stdout or "0"), [2, 1, ["crash", "update"]], r.stderr[-600:])     # the crash stays new
 
     def test_it_runs(self):
         for phase, line, st, button in (("download", "Downloading 62 %", "Downloading", "Cancel"), ("verify", "Updating", "Checking the Download", "Cancel"),
