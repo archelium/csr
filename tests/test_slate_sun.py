@@ -59,5 +59,22 @@ class Files(unittest.TestCase):
             self.assertIn(x, js)
 
 
+@unittest.skipUnless(NODE, "needs node")
+class NoPosition(unittest.TestCase):
+    ON = {"live": True, "alive": True, "nopos": True, "near": True, "jump": False, "shown": False, "s": 20}
+
+    def line(self, **o):
+        return run("posLine(" + json.dumps(dict(self.ON, **o)) + ")")
+
+    def test_it_says_what_brings_one(self):
+        self.assertEqual(self.line(), {"word": "NO POSITION", "cmd": "r_displayinfo 4"})
+        for shown in (True, None):                      # it is on already, or CSR doesn't read the screen
+            self.assertEqual(self.line(shown=shown)["cmd"], "/showlocation")
+
+    def test_only_where_a_position_would_be(self):
+        for o in ({"live": False}, {"alive": False}, {"nopos": False}, {"near": False}, {"jump": True}, {"s": 3}):
+            self.assertIsNone(self.line(**o), o)
+
+
 if __name__ == "__main__":
     unittest.main()

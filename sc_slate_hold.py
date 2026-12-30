@@ -62,7 +62,7 @@ window.K7HOLD={
  big(b){this.on();HOLD.big=!!b;this.save()},
  /* the switch in the top bar and on a phone's NAV page */
  say(){$$('.hds button').forEach(b=>{const h=b.dataset.hd==='1';b.className=h===HOLD.on?h?'am':'on':'';b.setAttribute('aria-pressed',h===HOLD.on)});const k=$('.hdk');if(k){k.textContent=HOLD.on?'HOLD':'AUTO';k.classList.toggle('on',!HOLD.on);k.classList.toggle('am',HOLD.on)}
-  const n=this.now(),z=$('.navmapp .mapmodes [data-z="sys"]'),w=$('#app').classList.contains('phone')?'SPACE':'SYSTEM';if(z&&z.textContent!==w)z.textContent=w;$$('.navmapp .mapmodes button:not(.hdk)').forEach(b=>b.classList.toggle('am',HOLD.on&&HOLD.map===n&&b.classList.contains('on')))}};
+  const n=this.now(),z=$('.navmapp .mapmodes [data-z="sys"]'),w=window.K7MAP&&K7MAP.docked()?'WHOLE SYSTEM':'SPACE';if(z&&z.textContent!==w)z.textContent=w;$$('.navmapp .mapmodes button:not(.hdk)').forEach(b=>b.classList.toggle('am',HOLD.on&&HOLD.map===n&&b.classList.contains('on')))}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-hd]');if(!b)return;e.stopPropagation();const v=b.dataset.hd;if(v==='x'?!HOLD.on:v==='1')K7HOLD.on();else K7HOLD.off()},true);
 /* the old keys of the map's own page: the same three */
 document.addEventListener('click',e=>{const b=e.target.closest('.navmapp .mapmodes button:not(.hdk),.navmapp .sysbtn');if(!b)return;e.stopPropagation();if(b.dataset.sysn)K7HOLD.pick('sys',b.dataset.sysn);else if(b.id==='plTab')K7HOLD.pick('site');else if(b.dataset.z==='loc'){K7HOLD.pick('sys');mapMode='loc';drawMap()}else K7HOLD.pick(b.dataset.z)},true);

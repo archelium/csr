@@ -371,6 +371,20 @@ class PageTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         self.assertEqual(json.loads(r.stdout), ["ship", True])
 
+    def test_one_set_of_map_keys(self):
+        """SITE, SURFACE and SPACE over the map, also while a 3D map is the large picture. No SYSTEM for the same thing"""
+        import sc_slate_hold
+        import sc_slate_main
+        self.assertIn("(own?tb('map:surf'", sc_slate_main.MAIN_JS)
+        self.assertNotIn("+'SYSTEM'", sc_slate_main.MAIN_JS)
+        self.assertIn("if(mb3D()&&v!=='site')browse(v==='sys'?'system':'surf')", M.MINI_JS)
+        self.assertIn("'WHOLE SYSTEM':'SPACE'", sc_slate_hold.HOLD_JS)
+
+    def test_power_groups_are_lamps(self):
+        html = sc_slate.slate_html()
+        self.assertIn('<div class="plm ', html)
+        self.assertNotIn("data-g=", html)
+
     def test_a_tap_on_its_way_never_presses_what_came_under_it(self):
         self.assertIn("performance.now()-w.t<MINI.TURN&&on(e)", M.MINI_JS)
         self.assertIn("if(n==='pointerup'&&big)mbTap(true)", M.MINI_JS)

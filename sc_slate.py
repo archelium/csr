@@ -875,7 +875,7 @@ SLATE_BODY = r"""
    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <div class="panel cut">
      <div class="ph">POWER<span class="r" id="pgNote"></span></div>
-     <div class="deck" id="pgroups"></div>
+     <div id="pgroups"></div>
     </div>
     <div class="panel cut" id="cmPanel"></div>
    </div>
@@ -1091,8 +1091,7 @@ function sys(){settings();
  const S=SH(), C=S.caps, Y=C.sys||{}, pilotSeat=seat==='pilot';
  const hasGuns=S.pilot.length||S.turrets.some(t=>t.kind!=='p')||(S.missiles||0)>0;
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
- $('#pgroups').style.gridTemplateColumns=`repeat(${ids.length},1fr)`;
- $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<button class="btn cut ${PGON[id]?'lit':''} ${pilotSeat?'':'ro'}" data-g="${id}">${ic(g.i)}${g.l}<small>${PGON[id]==null?'—':PGON[id]?'on':'off'}</small></button>`}).join('');
+ $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<div class="plm ${PGON[id]?'gn':''}">${ic(g.i)}<span>${g.l}</span><b>${PGON[id]==null?'—':PGON[id]?'ON':'OFF'}</b></div>`}).join('');
  $('#pgNote').textContent='LIVE';
 
  // countermeasures: only the launcher types this ship carries

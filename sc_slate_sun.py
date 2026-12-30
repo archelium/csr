@@ -6,7 +6,7 @@ sunSpot decides which place counts, it is pure (tests/test_slate_sun.py)."""
 
 SUN_CSS = r"""
 #msn{display:flex;align-items:center;gap:9px;height:38px;flex:none;margin:0 5px 5px;padding:0 13px;border-radius:6px;background:#07090b;box-shadow:var(--well);color:var(--tx);font-size:18px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}#msn[hidden]{display:none}
-#msn .ic{width:23px;height:23px;flex:none;color:#b9cbe6}#msn.dy .ic{color:#ffd27a}#msn span{margin-left:auto;font-weight:600}.kb:not(.k2) #mm #msn{margin-right:calc(var(--rc) + 19px)}.kb #msn{font-size:19px}.fgt:not(.kb) #msn{display:none}#msn.th{font-size:15px;gap:7px;padding:0 9px}#msn.th .ic{width:20px;height:20px}
+#msn .ic{width:23px;height:23px;flex:none;color:#b9cbe6}#msn.dy .ic{color:#ffd27a}#msn span{margin-left:auto;font-weight:600}.kb:not(.k2) #mm #msn{margin-right:calc(var(--rc) + 19px)}.kb #msn{font-size:19px}#msn.np0 :is(.ic,b){color:var(--am)}#msn.np0 code{font:inherit;color:var(--tx)}#msn.th{font-size:15px;gap:7px;padding:0 9px}#msn.th .ic{width:20px;height:20px}
 .kc #mm.sn{height:295px}.kc #mm.sn.dd{height:339px}
 #pin .sna{display:flex;align-items:center;gap:8px;height:28px;margin-top:auto;border-top:1px solid #ffffff14;font-size:16px;font-weight:700;color:var(--tx);white-space:nowrap;font-variant-numeric:tabular-nums}#pin .sna .ic{width:19px;height:19px;flex:none;color:#b9cbe6}#pin .sna.dy .ic{color:#ffd27a}#pin .snb{float:right;display:flex;align-items:center;gap:5px;margin-left:10px;font-style:normal;font-size:14px;font-weight:700}#pin .snb .ic{width:17px;height:17px;color:#b9cbe6}#pin .snb.dy .ic{color:#ffd27a}#pin .sna span{margin-left:auto;color:var(--lb);font-weight:600}
 """
@@ -29,7 +29,11 @@ function sunLine(a, where, late, brief) {
   const s = a.s - (late || 0);
   return {day: a.day, word: (a.day ? 'DAY' : 'NIGHT') + (where ? ' ' + where : ''), next: (a.day ? 'Night' : 'Day') + (s < 30 ? ' now' : ' in ' + (brief && s >= 3570 ? sunShort(s) : sunText(s)))};
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {sunSpot, sunLine});
+/* no position on a planet: the line says so and what brings it. It waits, every start has a few seconds without one.
+   o: {live, alive, nopos, near: you are at a planet, jump, shown: r_displayinfo is on (false: it is off, null: CSR doesn't read it), s: seconds without one} */
+const POS_WAIT_S = 8;
+const posLine = o => !o.live || !o.alive || !o.nopos || !o.near || o.jump || o.s < POS_WAIT_S ? null : {word: 'NO POSITION', cmd: o.shown === false ? 'r_displayinfo 4' : '/showlocation'};
+if (typeof module !== 'undefined') Object.assign(module.exports, {sunSpot, sunLine, posLine});
 """
 
 SUN_JS = r"""
@@ -37,9 +41,11 @@ SUN_JS = r"""
 function sunStop(){const r=routeOf(),s=r&&r.stops.find(x=>x.body&&x.xyz),g=S.goal&&(SPOTS.list||[]).find(x=>x.id===S.goal&&x.body),Q=MODEL.flight.quantum||{},eta=Q.state==='traveling'&&Q.eta!=null?Q.eta:s&&!g&&r.stops[0]===s?s.s||0:0;
  return g?{body:g.body,u:g.xyz,eta:Q.state==='traveling'&&Q.eta!=null?Q.eta:0}:s?{body:s.body,u:s.xyz,eta,first:r.stops[0]===s}:null}
 function sunPart(){const e=Q('#msn'),L=(MODEL.log||{}).server||{},p=L.pos,t=surfNow(),f=MODEL.flight||{},h=S.foot?0:f.radarAlt!=null?f.radarAlt:f.alt,
- c=MODEL.live&&S.life==='ok'&&!MB.fight&&HERE?sunSpot({foot:S.foot&&!S.eva,ok:!S.nopos&&PL.u&&PL.body?{body:PL.body,u:PL.u}:null,h,sky:p&&p.x!=null&&p.t?{gm:p,t:p.t}:null,sys:HERE.sys,jump:(f.quantum||{}).state==='traveling',stop:sunStop(),t}):null,
+ c=MODEL.live&&S.life==='ok'&&HERE?sunSpot({foot:S.foot&&!S.eva,ok:!S.nopos&&PL.u&&PL.body?{body:PL.body,u:PL.u}:null,h,sky:p&&p.x!=null&&p.t?{gm:p,t:p.t}:null,sys:HERE.sys,jump:(f.quantum||{}).state==='traveling',stop:sunStop(),t}):null,
  thin=mmE.clientWidth>0&&mmE.clientWidth<300,a=c&&sunAhead(c.q),l=sunLine(a,c&&c.where,c?c.q.gm?t-c.q.t:-(c.q.eta||0):0,thin);cls(e,'th',thin);
- hide(e,!l);cls(mmE,'sn',!!l);if(l){cls(e,'dy',l.day);put(e,ic(l.day?'x-sun':'x-moon')+`<b>${l.word}</b><span>${l.next}</span>`)}}
+ if(!S.nopos||!MODEL.live)MB.npT=0;else if(!MB.npT)MB.npT=performance.now();
+ const n=posLine({live:!!MODEL.live,alive:S.life==='ok',nopos:!!S.nopos,near:!!HOLD.near,jump:(f.quantum||{}).state==='traveling',shown:L.display==null?null:!!L.display,s:MB.npT?(performance.now()-MB.npT)/1000:0});MB.hint=!!n;
+ hide(e,!l&&!n);cls(mmE,'sn',!!(l||n));cls(e,'np0',!!n);if(n){cls(e,'dy',false);put(e,ic('x-pin')+`<b>${n.word}</b><span>${thin||phone?'':'Type '}<code>${n.cmd}</code></span>`)}else if(l){cls(e,'dy',l.day);put(e,ic(l.day?'x-sun':'x-moon')+`<b>${l.word}</b><span>${l.next}</span>`)}}
 /* the next stop's panel: what it is when you arrive. The flight down from orbit isn't in the time */
 function sunArrive(brief){const s=sunStop();if(!s||!s.first||S.foot&&!s.eta)return'';const a=sunAhead({body:s.body,u:s.u,t:surfNow(),eta:s.eta}),l=sunLine(a,'');return!l?'':brief?`<em class="snb ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}${l.word}</em>`:`<div class="sna ${l.day?'dy':''}">${ic(l.day?'x-sun':'x-moon')}<b>${l.word} AT ARRIVAL</b><span>${l.day?'Night':'Day'} ${tpClock(a.at-surfNow()+Date.now()/1000)}</span></div>`}
 """
