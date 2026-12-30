@@ -146,6 +146,8 @@ class Markup(unittest.TestCase):
         for word in ("at least", "at most", "floors"):
             self.assertNotIn(word, re.sub(r"//.*", "", sc_csr_pages.PAGES_JS).lower())
         self.assertIn("Minimum Rep", sc_csr_pages.PAGES_JS)
+        self.assertIn("secBox('Standing',repLink(repWord(fs)),", sc_csr_pages.PAGES_JS)        # leads to Read Rep
+        self.assertIn('class="s-m" data-rk="start" title="Read Rep From mobiGlas">${w}</a>', sc_csr_pages.PAGES_JS)
 
     def test_every_picture_goes_through_the_helper(self):
         self.assertEqual(self.PAGE.count("/api/pic"), 1 + 1)      # picSrc() and the comment above it

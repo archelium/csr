@@ -886,10 +886,12 @@ def ranks_tablet(body):
         return {"ok": False, "error": "Bad request."}
     if not got["ok"]:
         return {"ok": False, "error": got["error"]}
-    base = lambda f: re.sub(r"\s*\(.*\)$", "", f)
+    import sc_delphi
+    base, ladders = sc_delphi.base, _RANKS.ladders
+    name = lambda f: f"{base(f)} {sc_delphi.section(f, ladders)}" if sum(base(q) == base(f) for q in MIS.factions if MIS.factions[q].get("l")) > 1 else base(f)
     return {"ok": True, "did": _RANKS_MARK["what"], "n": len({base(f) for f in set(_RANKS.sent) - {q["faction"] for q in _RANKS_MARK["out"]}}),
-            "held": [{"name": base(h["faction"]), "needs": h["standing"]} for h in _RANKS_MARK["held"]],
-            "out": [{"name": base(q["faction"]), "why": q["why"]} for q in _RANKS_MARK["out"]]}
+            "held": [{"name": name(h["faction"]), "needs": h["standing"]} for h in _RANKS_MARK["held"]],
+            "out": [{"name": name(q["faction"]), "why": q["why"]} for q in _RANKS_MARK["out"]]}
 
 
 def _rank_note(c):
