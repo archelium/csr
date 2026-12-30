@@ -148,6 +148,8 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### New in CSR
 - **Menu:** Three groups, Play, Ships and Gear, and Record. Statistics fold under Career, Stability and Your Machine under Game and PC.
+- **Screenshot:** A button on the 3D view saves the picture without the buttons, up to 3840 pixels.
+- **Repair in 3D:** The Cambio SRT and the Multi-Tool switch to Repair, with its own beam. The Cambio changes its shape.
 
 ### New in Kestrel
 - **SURFACE Map:** Marks the destination of your route, with name and distance.
@@ -160,12 +162,18 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Loadouts:** The only loadout of a ship opens at once. New Loadout stands under "…".
 - **Search:** Planets and places are there from the first letter.
 - **Catalog and Loadouts:** Without a hit they offer Clear Filters in the middle of the page.
+- **Aim:** Also over the iron sights. Click the view to look around with the mouse and fire with the left button.
+- **Reload in 3D:** The magazine comes out on 12 more guns, and a reload can be seen while aiming.
+- **3D View:** Needs much less of the processor while something moves, most of all on fast monitors.
 
 ### Fixed
 - **Kestrel:** Shows data right after opening, about 2 seconds sooner.
 - **Your Ships:** The way back leads to the page a ship was opened from.
 - **Places:** Long names stay inside the map. No doubled words such as "Bunker Bunker".
 - **Site Plan:** No empty picture card at places without a picture.
+- **Weapons in 3D:** Scourge stays open while firing, charge and shot can be seen. Hellion and GP-33 show their grenades. Laser pointer follows the barrel of the GP-33. White night vision on the HG-3 Jaeger.
+- **Fire Extinguisher:** Listed once in the Catalog.
+- **Reticles:** Binoculars, Myers, FocalWave, Jaeger and Basara show all parts in their place.
 
 ## [2.0.0-beta.49] — 2026-12-30
 
