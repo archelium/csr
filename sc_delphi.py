@@ -66,6 +66,8 @@ def page(lines):
             near.update(text=near["text"] + " " + t, end=y)
         else:
             tr["cells"].append({"text": t, "x": x, "y": y, "end": y, "h": h})
+    for t in tracks:                            # a speck that was read as "4." is no card
+        t["cells"] = [c for c in t["cells"] if len(_norm(c["text"])) > 2]
     return {"title": title, "unit": th, "tracks": [t for t in tracks if t["cells"]]}
 
 
@@ -349,7 +351,7 @@ class Reader:
             ok = bool(self.cur) and "rep" in self.rows.get(self.cur[1], {})
             seen = sorted({r["title"] for r in self.rows.values()} - set(got))
             help_, end = self._help(), bool(self.here) and not ok and self.bar[1] is False         # scrolled to the end, and that section isn't read
-            return {"help": help_, "n": len(got), "of": len(set(self.want) | set(got) | set(half)),
+            return {"help": help_, "n": len(got), "of": len({*self.want, *got, *half, *seen}),
                     "here": self._half(self.here, got) if self.here in half and not end else None, "half": [self._half(t, got) for t in half],
                     "seen": seen, "now": {"name": self.cur[0], "ok": ok} if self.cur and (self.here or ok and self.cur[0] not in half and not help_) else None,
                     "left": [t for t in self.want if t not in got and t not in half and t not in seen]}
@@ -410,7 +412,7 @@ class Reader:
         th = min(h, TALL if (self.left or 1) % 2 else 2 * TALL)
         tw = max(1, w * th // h)
         px = self.shot(x, y, w, h, tw, th)
-        lines = eye.read(tw, th, px)
+        lines = eye.read(tw, th, px, 1, True)
         seen = read(lines, px, tw, th, self.ladders)
         more, there = below(px, tw, th, lines) if seen else None, page(lines)
         self.take(seen, more)
