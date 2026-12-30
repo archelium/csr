@@ -168,7 +168,7 @@ function p2Page(sec,title,tabs,o={}){
   $('#content').innerHTML=`<div class="s-page p2-pg ${o.cls||''}">${pageHead({h:title,tabs:seg,rt:(o.rt||'')+(o.noScope||!(A().order||[]).length?'':scopeSeg())})}${body}</div>`;
   if(o.done) o.done(at&&at[0]);
 }
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-p2tab]'); if(b&&p2TabOf[section]!==b.dataset.p2tab){ p2SetTab(section,b.dataset.p2tab); redraw(); scrollTo(0,0); const n=$(`[data-p2tab="${b.dataset.p2tab}"]`); if(n) n.focus({preventScroll:true}); } });
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-p2tab]'); if(b&&p2TabOf[section]!==b.dataset.p2tab){ p2SetTab(section,b.dataset.p2tab); if(section==='combat') oldScope(b.dataset.p2tab==='legacy'); redraw(); scrollTo(0,0); const n=$(`[data-p2tab="${b.dataset.p2tab}"]`); if(n) n.focus({preventScroll:true}); } });
 const p2Dur=x=>loadSecs(x).replace(/(\d)([hms])\b/g,'$1 $2').replace(/ 0(\d)/g,' $1');
 const p2Num=x=>typeof x==='number'?fmt(x):x;
 const p2Sess=n=>plural(n,'Session');
@@ -264,7 +264,7 @@ function p2Killer(k,ship){
   if(/_NPC|^NPC|_Human|Pilots?_|^PU_|^AIModule/i.test(k)) return '<span class="s-m">NPC</span>';
   return `<a href="${citizenURL(k)}" target="_blank" rel="noopener"><b>${esc(k)}</b></a>`;
 }
-function secCombat(v){ p2Page('combat','Combat',[['ships','Ships',()=>p2CombatShips(v)],['gear','Gear',()=>p2CombatGear(v)],['injuries','Injuries',()=>p2CombatInj(v)]]); }
+function secCombat(v){ p2Page('combat','Combat',[['ships','Ships',()=>p2CombatShips(v)],['gear','Gear',()=>p2CombatGear(v)],['injuries','Injuries',()=>p2CombatInj(v)],['legacy','Legacy',()=>p2Legacy((v.legacy||{})[p2TabOf.legacy==='ac'?'ac':'pu'])]],{rt:p2TabOf.combat==='legacy'?p2Venue():''}); }
 function p2CombatShips(v){
   const dc=v.death_causes||{collision:0,other:0}, D=v.death_ships||[], k=v.ship_kills, st=tlmStats(v), w=(st.warn||{}).v, cm=(st.cm_used||{}).v||{};
   const lead=`<div class="s-plate p2-lead" style="display:grid;grid-template-columns:auto minmax(0,1fr) 19rem;gap:2.8rem;align-items:center;padding-block:.7rem">${p2Kp([[v.deaths||0,'Ships Lost']],'big')}<div>${v.deaths?p2Split([['Shot Down or Destroyed',dc.other],['Collision',dc.collision,null,'p2-c3']]):'<span class="s-m">No Ship Lost in This Period</span>'}</div>`+
@@ -554,7 +554,9 @@ function secOrgs(v){
 }
 
 // ==== legacy combat ====
-function secLegacy(v){ const L=v.legacy||{}; p2Page('legacy','Legacy Combat',[['pu','Persistent Universe',()=>p2Legacy(L.pu)],['ac','Arena Commander',()=>p2Legacy(L.ac)]]); }
+// a tab of Combat since beta.50, gotoSec('legacy') still leads there
+const p2Venue=()=>`<div class="s-seg" role="group" aria-label="Game Mode">${[['pu','Persistent Universe'],['ac','Arena Commander']].map(([k,t])=>{ const on=(p2TabOf.legacy==='ac'?'ac':'pu')===k; return `<button type="button" data-p2venue="${k}" aria-pressed="${on}" class="${on?'on':''}">${t}</button>`; }).join('')}</div>`;
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-p2venue]'); if(!b) return; const k=b.dataset.p2venue; p2SetTab('legacy',k); redraw(); const n=$(`[data-p2venue="${k}"]`); if(n) n.focus({preventScroll:true}); });
 function p2Legacy(L){
   if(!L||!L.has_data) return p2Empty('Kills Were Logged up to 4.3. Pick an Older Patch or All Time.');
   const s=L.ship, f=L.fps, box=(t,a)=>`<div style="min-width:0"><h2 style="margin-bottom:.7rem">${t}</h2>${p2Kp(a,'g')}</div>`, item=(n,x)=>p2ItemRow(n,x), who=(n,x)=>({n,v:x,href:citizenURL(n)}), none='None in This Period';

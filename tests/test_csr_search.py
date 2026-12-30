@@ -179,7 +179,8 @@ class Page(unittest.TestCase):
 
     def test_every_page_and_tab_can_be_found(self):
         import sc_csr_steel
-        nav = re.findall(r"'(\w+)'", re.search(r"const NAV=\[(.*?)\]", sc_csr_steel.STEEL_JS)[1] + re.search(r"const NAV_MORE=\[(.*?)\]", sc_csr_steel.STEEL_JS)[1])
+        nav = [k for k in re.findall(r"'([a-z]+)'", re.search(r"const NAV=(.*?);\n", sc_csr_steel.STEEL_JS)[1] + re.search(r"const NAV_FOLD=(.*?);\n", sc_csr_steel.STEEL_JS)[1]) if k not in ("career", "pc")] + ["legacy"]
+        self.assertEqual(len(nav), 18)
         words = re.search(r"const FS_PAGE=\{(.*?)\};", S.SEARCH_JS)[1]
         for k in nav:
             self.assertRegex(words, r"\b%s:'" % k)
