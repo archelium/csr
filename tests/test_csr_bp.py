@@ -61,7 +61,7 @@ class Page(unittest.TestCase):
         data = "const PINS=%s,OWNED=%s,PATH=%s,MIS=%s,ROWS=%s,SETS=%s,FAMS=%s;" % tuple(json.dumps(x) for x in (list(pins), own, PATH, MIS, ROWS, SETS, FAMS))
         code = data + STUB + sc_csr_steel.STEEL_JS[sc_csr_steel.STEEL_JS.index("const SIL="):] + sc_csr_pages.PAGES_JS + sc_csr_bp.BP_JS + """
 const keys=h=>[...h.matchAll(/data-(?:pick|mark)="([^"]+)"/g)].map(m=>m[1]), heads=h=>[...h.matchAll(/<h3>(.*?)<span>/g)].map(m=>m[1]), text=h=>h.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ');
-const show=o=>{ bpReset(); Object.assign(BP,{key:null,had:null,strip:'',tab:''},o); return BP.key?bpDetail():bpBoard(); };
+const show=o=>{ bpReset(); Object.assign(BP,{key:null,had:null,tab:''},o); return BP.key?bpDetail():bpBoard(); };
 const click=d=>{ const t={dataset:d,closest:q=>{ const k=q.split(',').map(x=>/\\[data-([a-z]+)(?:="([^"]*)")?\\]/.exec(x)).find(m=>m&&m[1] in d&&(m[2]==null||m[2]===d[m[1]])); return k?t:null; }}; (EV.click||[]).forEach(f=>f({target:t,preventDefault(){}})); };
 console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
@@ -98,7 +98,7 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
 
     def test_the_ones_everyone_starts_with_are_not_counted(self):
         t = self.js("return [text(show({})),text(bpTabs()),bpGot()]")
-        self.assertIn("Owned 1 Missing 10 Open Now 3", t[0])
+        self.assertIn("Owned 1 Missing 10 Available 3", t[0])
         self.assertIn("All Blueprints 1 of 12", t[1])
         self.assertEqual(t[2], 1)
 
@@ -125,7 +125,7 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         self.assertEqual(got, [["K1", True], None, "cooler", "comp", "missing", "1"])
 
     def test_reset(self):
-        got = self.js("Object.assign(BP,{q:'x',grp:'comp',mode:'open',type:'Cooler',size:'1'}); const a=bpFiltered(); click({bpreset:''}); return [a,bpFiltered(),/data-bpreset disabled/.test(bpBoard()),EL['#bpQ'].value]")
+        got = self.js("Object.assign(BP,{q:'x',grp:'comp',mode:'open',type:'Cooler',size:'1'}); const a=bpFiltered(); click({bpreset:''}); return [a,bpFiltered(),!bpBoard().includes('data-bpreset'),EL['#bpQ'].value]")
         self.assertEqual(got, [True, False, True, ""])
 
     def test_the_menu_leads_back_to_the_collection(self):
@@ -145,10 +145,15 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         self.assertRegex(html, r'aria-checked="true" disabled title="Ridge Helmet"')
 
     def test_strip(self):
-        track, none, open_ = self.js("const a=bpRail(); PREFS.pins.me=[]; const b=bpRail(); BP.strip='track'; return [a,b,bpRail()].map(h=>[keys(h),text(h)])", pins=["G2", "B", "C", "H"])
-        self.assertEqual(track[0], ["C", "B", "G2", "H"])                   # open, rep to go, not in game now, owned
-        self.assertEqual(none[0], ["C", "K1", "P0"])
-        self.assertIn("Nothing Tracked Yet", open_[1])
+        track, none = self.js("const a=bpRail(); PREFS.pins.me=[]; return [a,bpRail()].map(h=>[keys(h),text(h)])", pins=["G2", "B", "C", "H"])
+        self.assertEqual(track[0], ["C", "B", "G2", "H"])                   # available, rep to go, not in game now, owned
+        self.assertNotIn("Available 3", track[1])                           # that is a filter of the collection
+        self.assertEqual(none, [[], ""])                                    # nothing tracked, no strip
+
+    def test_one_word_for_what_you_can_get(self):
+        for name in ("sc_csr_bp.py", "sc_csr_next.py", "sc_csr_pages.py"):
+            with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), name), encoding="utf-8") as fh:
+                self.assertNotRegex(fh.read(), r"Open Now|Open to You", name)
 
     def test_a_missing_one(self):
         html = self.js("return show({key:'B'})")
@@ -174,7 +179,27 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         none, off = self.js("return [show({key:'H2'}),show({key:'G2'})]")
         self.assertIn("No Contract Gives This", none)
         self.assertIn("No Known Source", none)
+        self.assertNotIn("No Known Contract", none)
+        self.assertNotIn("data-next=", none)
         self.assertGreaterEqual(off.count("Not in Game Now"), 2)
+
+    def test_the_tracked_strip_is_only_on_the_collection(self):
+        # tracking one must not push its own page down
+        one, all_ = self.js("BP.key='C';secBlueprints();const a=EL['#content'].innerHTML;BP.key=null;secBlueprints();return [a,EL['#content'].innerHTML]", pins=["C"])
+        self.assertNotIn("s-rail", one)
+        self.assertIn("s-rail", all_)
+
+    def test_a_group_without_a_hit_shows_one_zero(self):
+        t = self.js("BP.q='frost';return bpTabs().split('</button>').map(x=>[/s-nil/.test(x),text(x).trim()])")
+        self.assertIn([True, "Armor 0"], [[a, b] for a, b in t])
+        self.assertTrue(any(not a and b.endswith("0 of 1") for a, b in t))
+        self.assertFalse(any("of 0" in b for _, b in t))
+
+    def test_marking_says_what_to_click(self):
+        on, off = self.js("return [text(show({had:new Set()})),text(show({}))]")
+        self.assertIn("Click What You Own", on)
+        self.assertNotIn("Collection", on)
+        self.assertNotIn("Click What You Own", off)
 
     def test_the_same_contract_stands_once_with_both_systems(self):
         got = self.js("return bpWays(bpRow('G1')).map(c=>[c.t,c.sys,c.gap])")

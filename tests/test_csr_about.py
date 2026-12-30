@@ -36,7 +36,7 @@ class About(unittest.TestCase):
         self.assertIn("setOpen('about')", page)
 
     def test_version_line(self):
-        self.assertIn("Version 2.0.0-beta.43, Beta<", sc_csr_about.html("2.0.0-beta.43"))
+        self.assertIn("Version 2.0.0-beta.43<", sc_csr_about.html("2.0.0-beta.43"))
         self.assertIn("Version 2.0.0<", sc_csr_about.html("2.0.0"))
 
     def test_links(self):

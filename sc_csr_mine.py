@@ -59,7 +59,7 @@ const MINE_WITH={ship:'Mining Ship',veh:'Ground Vehicle',hand:'Mining Tool, by H
 // the line under a material in To Gather: two places, those of the stops first
 function mineShort(mat){ const L=minePlaces(mat); if(!L.length) return ''; const S=mineStops(mineOpen().map(t=>t.n)), F=[...L.filter(p=>S.includes(p.c)),...L.filter(p=>!S.includes(p.c))]; return F.slice(0,2).map(p=>p.n).join(', ')+(F.length>2?`, ${F.length-2} More`:''); }
 // the button in To Gather's head
-function mineHead(){ const L=mineOpen().map(t=>t.n), K=L.filter(mineHas); if(!K.length) return ''; const n=mineStops(L).length; return `<button type="button" class="s-btn p s-minego" data-mine="">${K.length===L.length&&K.length>1?`${plural(n,'Stop')} for All ${L.length}`:'Where to Mine'}</button>`; }
+function mineHead(){ const L=mineOpen().map(t=>t.n), K=L.filter(mineHas); if(!K.length) return ''; const n=mineStops(L).length; return `<button type="button" class="s-btn s-minego" data-mine="">${K.length===L.length&&K.length>1?`${plural(n,'Stop')} for All ${L.length}`:'Where to Mine'}</button>`; }
 // a body turns up on the real globe, a belt or a Lagrange point as rocks
 function mineBelt(cv,seed){
   const b=cv.parentNode, D=Math.min(2,devicePixelRatio||1), W=cv.width=Math.round(b.clientWidth*D), H=cv.height=Math.round(b.clientHeight*D), g=cv.getContext('2d'); let s=seed; const rn=()=>(s=(s*16807)%2147483647)/2147483647, L=[]; for(let i=0;i<190;i++) L.push([rn(),rn()*W*1.1-W*.05,rn()]); L.sort((a,b)=>a[0]-b[0]);
