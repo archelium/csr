@@ -97,6 +97,6 @@ Not tested in the game yet:
 Not tested in the game yet:
 
 - The real font and motion blur, on foot and in flight.
-- Does `r_displayinfo 1` show the zone lines too. It would be less text.
+- `r_displayinfo 1` shows the zone lines and the player count (2026-12-30, one PC). Video memory was not read in nine minutes at level 1, at level 4 it is there. No screenshot of level 1 yet.
 - Do the planets keep their turn over a patch.
 - Position inside stations and aboard a moving ship.

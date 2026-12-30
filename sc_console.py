@@ -11,7 +11,7 @@ import time
 
 import sc_keys
 
-LEVELS = (0, 1)                             # 1 has the "Zone:" lines CSR reads, seen in the game on 2026-12-30
+LEVELS = (0, 1, 4)                          # 1 has the "Zone:" lines CSR reads, seen on one PC on 2026-12-30. 4 when none was read
 CONSOLE, ENTER = sc_keys.SCAN["tilde"], sc_keys.SCAN["enter"]
 TAP_S, OPEN_S, TEXT_S, DONE_S = .04, .12, .05, .06
 FREE_S, ECHO_S = 1.5, 3.0                   # how long to wait for held keys, and for the line in Game.log

@@ -60,8 +60,8 @@ class ConsoleTests(unittest.TestCase):
             self.assertEqual(Game(echo=echo).run(), {"ok": False, "status": "NO_EFFECT"})
         self.assertEqual(Game(log=False).run(), {"ok": True, "status": "SENT"})
 
-    def test_only_the_two_levels(self):
-        for bad in (2, 4, -1, "1", None, True, "1; quit", [1]):
+    def test_only_these_levels(self):
+        for bad in (2, 3, 5, -1, "1", None, True, "1; quit", [1]):
             g = Game()
             self.assertEqual(g.run(bad), {"ok": False, "status": "NOT_ALLOWED"})
             self.assertEqual(g.did, [])

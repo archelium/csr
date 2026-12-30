@@ -114,12 +114,15 @@ function ppRun(){if(PP.busy||!PP.q.length)return;PP.busy=true;const [k,body,done
   if(!r.ok){PP.q=[];ppSay(k,'err',body.to&&r.status!=='OFFLINE'?'NOT SAVED':pipMsg(r.status),4000);return}
   if(done)done();ppSay(k,'ok',body.to?'SAVED':'SENT',1200);ppRun()})}
 /* the game's display info: one tap, CSR types it into the console and says what Game.log answered */
-const DSP={busy:false,msg:'',t:0};
+const DSP={busy:false,msg:'',t:0,on1:0};
+/* the level a tap asks for: 1, and 4 when CSR read nothing 12 s after the game took the 1. The reader looks every 2 s, three empty looks count as off */
+const dspLevel=()=>DSP.on1&&Date.now()-DSP.on1>12000?4:1;
+setInterval(()=>{if(((MODEL.log||{}).server||{}).display)DSP.on1=0},1000);
 function dspSay(m,ms){DSP.msg=m;const t=DSP.t=Date.now()+Math.random();if(ms)setTimeout(()=>{if(DSP.t===t){DSP.msg='';dspDraw()}},ms);dspDraw()}
 function dspDraw(){if(window.KMAIN)KMAIN.view();if($('#k2netpop'))k2NetPop()}
-function dspSend(level){if(DSP.busy)return;DSP.busy=true;dspSay('SENDING');fetch(api('/api/telemetry/display'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({level})}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{DSP.busy=false;dspSay(!r.ok?pipMsg(r.status):r.status==='SENT'?'SENT':level?'ON':'OFF',r.ok?6000:4000);if(r.open)toast('i-bell','tip','STOPPED · CLOSE THE CONSOLE IN THE GAME',true)})}
+function dspSend(level){if(DSP.busy)return;DSP.busy=true;dspSay('SENDING');fetch(api('/api/telemetry/display'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({level})}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{DSP.busy=false;if(r.ok)DSP.on1=level===1?Date.now():0;dspSay(!r.ok?pipMsg(r.status):r.status==='SENT'?'SENT':level?'ON':'OFF',r.ok?level===1?12100:6000:4000);if(r.open)toast('i-bell','tip','STOPPED · CLOSE THE CONSOLE IN THE GAME',true)})}
 /* in the popup of the top bar, under ANTI-AFK */
-function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:1}" class="${d?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':'OFF')}</button></div>`}
+function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:dspLevel()}" class="${d?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':dspLevel()===4?'OFF · TRY LEVEL 4':'OFF')}</button></div>`}
 afkRow=(o=>()=>o()+dspRow())(afkRow);
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest('#k2netpop [data-dsp]');if(!b)return;e.preventDefault();dspSend(+b.dataset.dsp)},true);
 function ppName(){const e=$('#ppName');if(!PP.ren)return;PP.ren=false;if(e&&PP.ed){const n=pipName(e.value).trim();if(n)PP.ed.rows[PP.ed.i].name=n;e.blur()}}

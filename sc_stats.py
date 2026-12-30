@@ -142,7 +142,7 @@ import sc_test_mark
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.53"
+CSR_VERSION = "2.0.0-beta.54"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -9365,7 +9365,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 }
 /* ==== settings window: sections on the left, one on the right, always the same size ==== */
 .modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1180px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
-.set-l{display:flex;flex-direction:column;min-height:0;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
+.set-l{display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
   background:linear-gradient(180deg,rgba(91,209,230,.05),transparent 55%)}
 .set-l .mh{margin:0 0 18px;padding:0 12px}
 .set-tabs{display:flex;flex-direction:column;gap:4px}
@@ -9665,7 +9665,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmReadName"></div>
-      <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
+      <div class="tlmrow tlmhint">The name comes from the join popup. For the player count and your position, type <code>r_displayinfo 1</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 4</code> adds the video memory. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
       <div class="tlmrow"><label for="tlmReadClip">Position From /showlocation</label>
         <input type="checkbox" id="tlmReadClip"></div>
       <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. One position each time, without text on the screen. Other text is ignored.</div>
@@ -12114,7 +12114,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                         ok = False
                 elif u:
                     ok = {"start": u.start, "cancel": u.cancel, "seen": lambda: (u.seen(), True)[1],
-                          "check": lambda: u.check(force=True)}[what]()
+                          "check": u.check_now}[what]()
                 self._send(200, json.dumps({"ok": bool(ok), "updates": updates_state()}))
             elif p == "/api/restart":
                 self._send(200, json.dumps({"ok": True, "port": port}))

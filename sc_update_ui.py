@@ -15,6 +15,7 @@ UPDATE_CSS = r"""
 .up{display:grid;grid-template-columns:19rem minmax(0,1fr);height:100%;min-height:0;font-size:.95rem}.up-l{display:flex;flex-direction:column;min-height:0;overflow-y:auto;padding:1.6rem 1.4rem 1rem;border-right:1px solid var(--l1)}
 .up-s{display:flex;align-items:center;gap:.55rem;color:var(--lb)}.up-s i{flex:none;width:.55rem;height:.55rem;border-radius:50%;background:var(--accent-hi)}.up-s.ok i{background:var(--ok)}.up-s.warn i{background:var(--warn)}.up-s.bad i{background:var(--bad)}
 .up-v{font-size:2.7rem;line-height:1.1;font-weight:var(--w-strong);margin:.55rem 0 .35rem;overflow-wrap:anywhere}.up-v.long{font-size:1.8rem}.up-m{color:var(--lb);line-height:1.5;min-height:1.5em}.up-m:empty{display:none}
+.up-c{display:flex;flex-wrap:wrap;gap:0 .8rem;margin-top:.15rem;color:var(--lb);line-height:1.5}.up-c button{all:unset;cursor:pointer;color:var(--tx);text-decoration:underline;text-underline-offset:.2em;text-decoration-color:var(--l3)}.up-c[hidden]{display:none}.up-c button:hover{text-decoration-color:currentColor}.up-c button:focus-visible{outline:2px solid var(--accent-hi);outline-offset:2px}.up-c button[aria-disabled=true]{opacity:.5;cursor:default}@media(pointer:coarse){.up-c button{padding:.6rem 0}}
 .up-p{list-style:none;margin:1.2rem 0 0;padding:0}.up-p li{display:grid;grid-template-columns:1.65rem minmax(0,1fr);gap:.75rem;align-items:center;min-height:2.4rem;color:var(--lb)}.up-p b{width:1.65rem;height:1.65rem;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:var(--w-strong);box-shadow:inset 0 0 0 1px var(--l3)}.up-p b svg{width:1rem;height:1rem}.up-p small{display:block;color:var(--lb);line-height:1.3}
 .up-p .done b{background:var(--accent-hi);color:#0b0d10;box-shadow:none}.up-p .now{color:var(--tx)}.up-p .now b{box-shadow:inset 0 0 0 2px var(--accent-hi)}.up-p .wait{color:var(--tx)}.up-p .wait b{box-shadow:inset 0 0 0 2px var(--warn);color:var(--warn)}.up-p .fail{color:var(--bad)}.up-p .fail b{box-shadow:inset 0 0 0 2px var(--bad)}
 .up-b{margin-top:1rem}.up-b>div{height:.5rem;position:relative;overflow:hidden;background:var(--wellbg);box-shadow:inset 0 0 0 1px var(--l1)}.up-b>div i{position:absolute;inset:0 auto 0 0;background:var(--accent-hi)}.up-b.spin>div i{width:34%!important;animation:upspin 1.25s ease-in-out infinite}@keyframes upspin{from{left:-34%}to{left:100%}}.up-b p{display:flex;justify-content:space-between;margin:.4rem 0 0;color:var(--lb);font-size:.86rem;font-variant-numeric:tabular-nums}
@@ -35,12 +36,15 @@ UPDATE_JS = r"""
 const OK=_SVG('<path d="M5.5 12.6l4.2 4.2 8.8-9.600"/>'), NO=_SVG('<path d="M7 7l10 10M17 7L7 17"/>');
 const STEPS=['Download','Check','Install','Restart'], KINDS=['New in CSR','New in Kestrel','New','Improved','Fixed'], KTAB={'New in CSR':'CSR','New in Kestrel':'Kestrel'};
 const AWAY_MAX=240000, TOLD='csr_update_told';
-let up=null, kind='All', log=null, logFor='', opened=new Set(), away=0, lost=false, fast=null, shown=false, chk='';
+let up=null, kind='All', log=null, logFor='', opened=new Set(), away=0, lost=false, fast=null, shown=false, chk='', none=false, going=false;
 const post=(p,b)=>fetch('/api/update/'+p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json()).then(r=>{ if(r.updates) render(r.updates); return r; });
 const base=v=>v.split('-')[0], beta=v=>v.includes('-'), short=v=>beta(v)?v.slice(base(v).length+1):v;
 const mb=n=>(n/1e6).toFixed(1);
 const day=d=>{ const a=(d||'').split('-'); return a.length===3?+a[2]+' '+MON[a[1]-1]+' '+a[0]:''; };
-function checked(){ if(chk) return chk; const c=up.checked?new Date(up.checked*1000):null, two=n=>String(n).padStart(2,'0'); return c?'Last Check '+(c.toDateString()===new Date().toDateString()?'Today':c.getDate()+' '+MON[c.getMonth()])+', '+two(c.getHours())+':'+two(c.getMinutes()):'Not Checked Yet'; }
+function checked(){ if(chk) return chk; const c=up.checked?new Date(up.checked*1000):null, two=n=>String(n).padStart(2,'0'); if(none&&c) return 'No Newer Version Found, '+two(c.getHours())+':'+two(c.getMinutes()); return c?'Last Check '+(c.toDateString()===new Date().toDateString()?'Today':c.getDate()+' '+MON[c.getMonth()])+', '+two(c.getHours())+':'+two(c.getMinutes()):'Not Checked Yet'; }
+
+// what the last update did, as long as no other version than that one is there to install
+const result=()=>up.result&&!(up.target&&up.target.version!==up.result.to)?up.result:null;
 
 // what can go wrong: the steps, what stands at the one that failed, what happened, what helps
 const FAIL={
@@ -56,7 +60,7 @@ const FAIL={
 // one entry per state: status [text, color], version, lines, steps, text at the open step, bar, why, button [text, main, action, disabled], link [text, action],
 // line of the menu [text, short, color, percent]
 function view(){
-  const r=up.result, t=up.target, res=r&&up.phase==='idle'?r:null, cur=up.current, to=res?res.to:t?t.version:cur, from=res?res.from:cur, big=short(to), old=short(from);
+  const r=result(), t=up.target, res=r&&up.phase==='idle'?r:null, cur=up.current, to=res?res.to:t?t.version:cur, from=res?res.from:cur, big=short(to), old=short(from);
   const v={name:'none',st:['Up to Date','ok'],v:short(cur),m:[beta(cur)?'CSR '+base(cur):'',checked()],s:'',sub:'',bar:null,b:['Check Now',0,'check'],k:null,l:['CSR '+cur,short(cur),'']};
   const news=()=>['From '+old+(t&&t.count>1?', '+plural(t.count,'Version'):''),t?[t.size?mb(t.size)+' MB':'',day(t.date)].filter(Boolean).join(', '):''];
   const fail=e=>{ const f=FAIL[e]||FAIL.files; Object.assign(v,{name:'failed',st:['Update Failed','bad'],v:old,m:[e==='nostart'?'The Old Version Is Back':'Still Running, Nothing Changed'],s:f[0],sub:e==='offline'&&up.got?'Stopped at '+mb(up.got)+' MB':f[1],why:[f[2].replace(/\bbeta\b/,big),f[3]],b:t?['Try Again',1,'start']:['Check Now',0,'check'],k:['Download From GitHub','github'],l:['Update Failed','Failed','bad']}); };
@@ -80,13 +84,14 @@ function view(){
 
 // ---- Settings > Updates
 const sec=document.createElement('div'); sec.className='up';
-sec.innerHTML=`<div class="up-l"><div class="up-s" role="status"><i></i><span></span></div><div class="up-v"></div><div class="up-m"></div><ol class="up-p">${STEPS.map(s=>`<li><b></b><span>${s}<small></small></span></li>`).join('')}</ol><div class="up-b"><div><i></i></div><p><span></span><span></span></p></div><div class="up-w" role="alert"></div><button class="s-btn up-go" type="button"></button><a class="up-k" href="#"></a>
+sec.innerHTML=`<div class="up-l"><div class="up-s" role="status"><i></i><span></span></div><div class="up-v"></div><div class="up-m"></div><div class="up-c"><span role="status"></span><button type="button">Check Again</button></div><ol class="up-p">${STEPS.map(s=>`<li><b></b><span>${s}<small></small></span></li>`).join('')}</ol><div class="up-b"><div><i></i></div><p><span></span><span></span></p></div><div class="up-w" role="alert"></div><button class="s-btn up-go" type="button"></button><a class="up-k" href="#"></a>
 <div class="up-o"><div><label for="uMode">New Versions</label><span class="selwrap"><select id="uMode"><option value="ask">Ask First</option><option value="auto">Automatic</option><option value="off">Off</option></select></span></div><div><span id="uBl">Betas<small id="uBt"></small></span><button class="up-sw" id="uBeta" type="button" role="switch" aria-labelledby="uBl"></button></div></div></div>
 <div class="up-r"><div class="up-h"><h4>What\u2019s New</h4><div class="s-seg s" role="group" aria-label="Show"></div></div><div class="up-n"></div></div>`;
 document.querySelector('#set-updates').append(sec);
 const q=s=>sec.querySelector(s), put=(e,t)=>{ if(e.textContent!==t) e.textContent=t; };
-const set=b=>{ chk=''; post('settings',b).then(r=>{ if(!r.ok){ chk='Could Not Save'; paint(); } }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); };
+const set=b=>{ chk=''; none=false; post('settings',b).then(r=>{ if(!r.ok){ chk='Could Not Save'; paint(); } }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); };
 $('#uMode').onchange=e=>set({mode:e.target.value}); $('#uBeta').onclick=()=>set({betas:!up.betas});
+q('.up-c button').onclick=()=>{ if(chk!=='Checking') act('check'); };
 q('.up-k').onclick=e=>{ e.preventDefault(); act('github'); };
 q('.up-h .s-seg').onclick=e=>{ const b=e.target.closest('button'); if(b){ kind=b.dataset.k; list(); q(`.up-h [data-k="${kind}"]`).focus({preventScroll:true}); } };
 q('.up-n').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; const k=b.dataset.v; opened.has(k)?opened.delete(k):opened.add(k); list(); const n=q(`.up-n [data-v="${CSS.escape(k)}"]`); if(n) n.focus({preventScroll:true}); };
@@ -108,24 +113,26 @@ function paint(){
   if(!up) return; const v=view(); line(v);
   q('.up-s').className='up-s '+v.st[1]; put(q('.up-s span'),v.st[0]); put(q('.up-v'),v.v); q('.up-v').classList.toggle('long',v.v.length>9);
   const m=v.m.filter(Boolean).map(esc).join('<br>'); if(q('.up-m').innerHTML!==m) q('.up-m').innerHTML=m;
+  // an update is known and nothing runs: the big button is Update, so looking again stands here
+  const again=!!up.target&&!!v.b&&(v.b[2]==='start'||v.b[2]==='github')&&/^(idle|failed)$/.test(up.phase); q('.up-c').hidden=!again; if(again){ put(q('.up-c span'),checked()); q('.up-c button').setAttribute('aria-disabled',chk==='Checking'); }
   const S=v.s?v.s.split(' '):[]; q('.up-p').hidden=!S.length; sec.querySelectorAll('.up-p li').forEach((e,i)=>{ const s=S[i]||'todo'; if(e.dataset.s!==s){ e.dataset.s=s; e.className=s; e.firstChild.innerHTML=s==='done'?OK:s==='fail'?NO:i+1; e.setAttribute('aria-current',s==='now'||s==='wait'?'step':'false'); } put(e.querySelector('small'),/now|wait|fail/.test(s)?v.sub||'':''); });
   const b=q('.up-b'); b.hidden=v.bar==null; b.classList.toggle('spin',v.bar==='spin'); b.querySelector('i').style.width=(v.bar==='spin'?34:(v.bar||0)*100)+'%'; const p=b.querySelectorAll('p span'); put(p[0],(v.bt||[''])[0]); put(p[1],(v.bt||['',''])[1]);
   const w=v.why?`<b>${esc(v.why[0])}</b>${esc(v.why[1])}`:''; q('.up-w').hidden=!w; if(q('.up-w').innerHTML!==w) q('.up-w').innerHTML=w;
-  const g=q('.up-go'); g.hidden=!v.b; if(v.b){ put(g,v.b[0]); g.classList.toggle('p',!!v.b[1]); g.disabled=v.b[2]==='check'&&chk==='Checking'; g.onclick=()=>act(v.b[2]); }
+  const g=q('.up-go'); g.hidden=!v.b; if(v.b){ put(g,v.b[0]); g.classList.toggle('p',!!v.b[1]); g.disabled=v.b[2]==='check'&&chk==='Checking'||v.b[2]==='start'&&going; g.onclick=()=>act(v.b[2]); }
   q('.up-k').hidden=!v.k; put(q('.up-k'),v.k?v.k[0]:'');
   if($('#uMode').value!==up.mode) $('#uMode').value=up.mode; $('#uBeta').setAttribute('aria-checked',!!up.betas); put($('#uBt'),!up.betas&&beta(up.current)?'You stay on this one until '+base(up.current)+' is out':'');
   if(seen()) loadLog();
 }
 function act(a){
-  if(a==='start'){ if(up.result) up.result=null; post('start').then(r=>{ if(!r.ok) post('check'); }).catch(()=>{}); }
+  if(a==='start'){ if(up.result) up.result=null; going=true; paint(); post('start').then(r=>{ going=false; paint(); if(!r.ok) post('check'); }).catch(()=>{ going=false; paint(); }); }
   else if(a==='cancel') post('cancel').catch(()=>{});
-  else if(a==='check'){ chk='Checking'; paint(); post('check').then(r=>{ chk=r.ok?'':'GitHub Did Not Answer'; paint(); }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); }
+  else if(a==='check'){ const had=up.target&&up.target.version; none=false; chk='Checking'; paint(); post('check').then(r=>{ chk=r.ok?'':'GitHub Did Not Answer'; none=!!r.ok&&(up.target&&up.target.version)===had; paint(); }).catch(()=>{ chk='CSR Does Not Answer'; paint(); }); }
   else if(a==='github') window.open(up.target?up.target.url:'https://github.com/archelium/csr/releases','_blank','noopener');
   else if(a==='reconnect'){ lost=false; away=Date.now(); watch(); paint(); }
 }
 // the tab is opened, and the window is closed: what an update did is told once
 window.updShow=()=>{ told(); loadLog(); paint(); };
-window.updShut=()=>{ chk=''; if(up&&up.result&&!away&&!$('#set-updates').hidden){ up.result=null; post('seen').catch(()=>{}); paint(); } };
+window.updShut=()=>{ chk=''; none=false; if(up&&up.result&&!away&&!$('#set-updates').hidden){ up.result=null; post('seen').catch(()=>{}); paint(); } };
 
 // while something runs, ask often. No answer after "restart" means CSR is away.
 function watch(){
@@ -142,7 +149,7 @@ function watch(){
   },700);
 }
 function render(u){
-  up=u; window.CSR_UPDATES=u;
+  if(up&&(up.target||{}).version!==(u.target||{}).version) none=false; up=u; window.CSR_UPDATES=u;
   const busy=/download|verify|prompt|install|restart/.test(u.phase)||away||lost;
   if(busy) watch(); else if(fast){ clearInterval(fast); fast=null; }
   paint(); alert_();
@@ -155,7 +162,7 @@ const known=()=>{ try{ return localStorage.getItem(TOLD); }catch(e){ return null
 function told(){ if(up&&up.target) try{ localStorage.setItem(TOLD,up.target.version); }catch(e){}
   const i=NOTIF.findIndex(e=>e.kind==='update'); if(i>=0&&i<notifUnread){ const [e]=NOTIF.splice(i,1); NOTIF.splice(--notifUnread,0,e); renderBell(); } }       // read, the others stay new
 window.updTold=told;
-function alert_(){ const t=up.target; if(t&&seen()) told(); else if(t&&up.phase==='idle'&&!up.result&&known()!==t.version) notifAdd({id:'update-'+t.version,kind:'update',title:'Update Available',detail:'CSR '+t.version,ts:Date.now()/1000}); }
+function alert_(){ const t=up.target; if(t&&seen()) told(); else if(t&&up.phase==='idle'&&!result()&&known()!==t.version) notifAdd({id:'update-'+t.version,kind:'update',title:'Update Available',detail:'CSR '+t.version,ts:Date.now()/1000}); }
 
 // ---- the menu's last line
 const ln=$('#verLine');
