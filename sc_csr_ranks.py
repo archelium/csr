@@ -112,6 +112,6 @@ async function rkClick(e){
   else if(k==='done'){ b.disabled=true; clearInterval(RK.t); const d=await rkDo({do:'stop'}); if(d.ok) RK.d=d; RK.step='save'; await rkSave(all()); }
   else if(k==='undo'){ const d=await rkDo({do:'undo',channel:currentChannel,account:currentAccount}); if(!d.ok){ RK.err=d.error; rkDraw(); return; } RK.mark=Math.max(RK.mark,(d.mark||{}).id||0); A().csr.plan=d.plan; Object.assign(RK,{step:'undone',held:[],out:[],before:null,sent:{},err:'',edit:''}); redraw(); rkDraw(); }
 }
-document.addEventListener('click',e=>{ if(e.target.closest('[data-rk="start"]')) rkOpen(false); });
+document.addEventListener('click',e=>{ if(e.target.closest('[data-rk="start"]')){ e.preventDefault(); rkOpen(false); } });
 addEventListener('pagehide',()=>{ if(rkReading()) fetch('/api/ranks',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"do":"stop"}',keepalive:true}).catch(()=>{}); });
 """
