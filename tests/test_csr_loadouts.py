@@ -91,7 +91,7 @@ class Ship(unittest.TestCase):
         got = node("""const id='hardpoint_nose_railgun', T='mrck_s10_aegs_idris_nose_s12_torpedo', st=L=>Object.fromEntries(loStats(D,L).map(r=>[r.k,r.v])), R=[]; for(const c of ['aegs_idris_p','aegs_idris_m']){ const A=ship(c), L=loPut(D,A,[slot(A,id)],T), m=loSlots(D,L).filter(s=>s.id.startsWith(id+'/')), F=loPut(D,L,m,'misl_s12_ir_behr_executor'), B=loMounts(loSlots(D,F)).find(g=>g.L.some(l=>l.s.id===id)).L[0];
             R.push([slot(L,id).bad,m.map(s=>[s.kind,s.ids.length,s.lo,s.cur]),loChoices(D,m[0]).length,st(F).carried-st(L).carried,st(L).burst<=st(A).burst,B.m.length,loSlots(D,F).some(s=>s.bad),Object.keys(loPut(D,F,[slot(F,id)],'klwe_massdriver_s10').items).length,...[A,L].map(q=>loMounts(loSlots(D,q)).find(g=>g.L.some(l=>l.s.id===id)).n)]); }
           const L=ship('aegs_idris_p',{[id]:{c:'mrck_s10_rsi_polaris_torpedo'}}); return [R,slot(L,id).bad,D.by[T].n];""")
-        one = [False, [["missile", 20, 12, ""]], 6, 20, True, 1, False]
+        one = [False, [["missile", 20, 12, "misl_s12_cs_taln_calamity"]], 6, 0, True, 1, False]          # it comes loaded, another kind is as many
         self.assertEqual(got, [[one + [1, "Nose Guns", "Nose Torpedoes"], one + [0, "Nose Guns", "Nose Torpedoes"]], True, 'HMF-T12 "Hammerfall" Torpedo Launcher'])        # another launcher of that size stays out
 
     def test_all_alike(self):
@@ -133,8 +133,15 @@ class Modules(unittest.TestCase):
     def test_torpedoes_of_a_launcher_the_ship_is_not_sold_with(self):
         """they reach the 3D view too, and leave with the launcher"""
         got = node(self.PUT + """const N='hardpoint_nose_railgun', A=ship('aegs_idris_p'), B=put(A,N,'mrck_s10_aegs_idris_nose_s12_torpedo'), C=put(B,N+'/missile_01_attach','misl_s12_cs_behr_executor'), hung=L=>Object.entries(loHung(D,L)).filter(([k,v])=>k.startsWith(N)&&v), E=put(C,N,'klwe_massdriver_s10');
-          return [hung(A).length,hung(B).length,hung(C).length,hung(E)];""")
-        self.assertEqual(got, [0, 1, 21, [["hardpoint_nose_railgun", "klwe_massdriver_s10"]]])
+          return [hung(A).length,hung(B).length,hung(C).length,hung(E),hung(C).filter(q=>q[1]==='misl_s12_cs_behr_executor').length];""")
+        self.assertEqual(got, [0, 21, 21, [["hardpoint_nose_railgun", "klwe_massdriver_s10"]], 20])
+
+    def test_the_launcher_of_the_idris_comes_loaded(self):
+        """20 torpedoes as in the game's record, counted with everything else the ship carries, gone with the launcher"""
+        got = node(self.PUT + """const N='hardpoint_nose_railgun', boom=c=>itSum(D.spec(c).boom), R=[]; for(const c of ['aegs_idris_p','aegs_idris_m']){ const A=ship(c), B=put(A,N,'mrck_s10_aegs_idris_nose_s12_torpedo'), T=loSlots(D,B).filter(s=>s.kind==='missile'&&s.id.startsWith(N+'/')), v=(L,k)=>(loStats(D,L).find(r=>r.k===k)||{}).v||0,
+            sum=L=>loSlots(D,L).filter(s=>s.kind==='missile'&&s.cur).reduce((a,s)=>a+s.ids.length*boom(s.cur),0), E=loPut(D,B,T,''), F=put(B,N,'');
+            R.push([T.length,T[0].ids.length,T[0].cur,v(B,'carried')-v(A,'carried'),sum(B)-sum(A)===20*boom(T[0].cur),v(E,'carried')-v(A,'carried'),v(F,'carried')-v(A,'carried'),Object.keys(B.items).length,loSlots(D,B).some(s=>s.bad)]); } return R;""")
+        self.assertEqual(got, [[1, 20, "misl_s12_cs_taln_calamity", 20, True, 0, 0, 1, False]] * 2)
 
     def test_a_removed_turret_takes_its_guns_along(self):
         got = node(self.PUT + """const A=ship('anvl_hornet_f7cm_mk2'), T='hardpoint_weapon_center', C=put(A,T,'umnt_anvl_s5_cap_mk2'), G=loHung(D,C), B=put(A,T,'anvl_hornet_f7a_ball_turret'), g=T+'/hardpoint_weapon_S3_left', H=put(B,g,'klwe_laserrepeater_s3');

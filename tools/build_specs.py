@@ -766,7 +766,8 @@ def build(rec, loc, ships, vxml):
                 row.pop()
             of[cls(f)] = row
             if o["k"] == "rack":
-                racks[cls(f)] = [[n, lo, hi, kind] for (n, lo, hi, _), kind in zip(ports(rec.parse(f)), takes(rec.parse(f))) if hi]
+                full = {e.get("itemPortName"): cls(rec.of(e)) for e in entries(rec.parse(f)) if rec.of(e)}      # a few come loaded, the torpedo launcher of the Idris is one
+                racks[cls(f)] = [[n, lo, hi, kind] + ([full[n]] if n in full else []) for (n, lo, hi, _), kind in zip(ports(rec.parse(f)), takes(rec.parse(f))) if hi]
             on = {FIT[e.get("itemPortName")]: cls(rec.of(e)) for e in entries(rec.parse(f)) if e.get("itemPortName") in FIT and rec.of(e)} if o["k"] == "weapon" else None
             if on:
                 worn[cls(f)] = on

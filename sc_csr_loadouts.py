@@ -75,7 +75,7 @@ function loMods(D,L){ const I=L.items||{}, ship=D.ships[L.of][2], M=(ship.mods||
 // what hangs in or on a ship and is no slot of its own: mounts. They use power and have a mass too
 const loRest=(D,L)=>{ const q=loMods(D,L); return [...q.rest.map(p=>p[1]),...q.add.map(a=>a.stock)].map(c=>c&&D.spec(c)).filter(x=>x&&!LO_SHIP.some(k=>k[0]===x.k)); };
 // {place: class} for the 3D view, modules and what they bring included, and missiles in a launcher the ship isn't sold with
-const loHung=(D,L)=>{ const I=L.items||{}, q=loMods(D,L), G={}; for(const p of D.ships[L.of][2].load) G[p[0]]=''; for(const p of q.rest) G[p[0]]=I[p[0]]?I[p[0]].c:p[1]; for(const a of q.add) G[a.id]=I[a.id]?I[a.id].c:a.stock; for(const m of q.M) G[m.id]=m.cur; for(const k in I) if(!(k in G)&&G[k.slice(0,k.lastIndexOf('/'))]) G[k]=I[k].c; return G; };
+const loHung=(D,L)=>{ const I=L.items||{}, q=loMods(D,L), G={}; for(const p of D.ships[L.of][2].load) G[p[0]]=''; for(const p of q.rest) G[p[0]]=I[p[0]]?I[p[0]].c:p[1]; for(const a of q.add) G[a.id]=I[a.id]?I[a.id].c:a.stock; for(const m of q.M) G[m.id]=m.cur; for(const k in I) if(!(k in G)&&G[k.slice(0,k.lastIndexOf('/'))]) G[k]=I[k].c; for(const s of loSlots(D,L)) if(s.kind==='missile'&&s.cur) for(const i of s.ids) if(!(i in G)) G[i]=s.cur; return G; };
 // does a slot hold missiles now? Of the slots that take guns only the nose of the Idris also takes a launcher
 const loRk=s=>s.kind==='rack'||!!s.rack;
 // every slot of a loadout: {id, ids (missiles of a rack go together), kind, group, n, stock, cur, lo, hi, t, shut, bad}
@@ -90,7 +90,7 @@ function loSlots(D,L){
       const s=add({id,ids:[id],kind:x.k,group:x.k,n:a?loLabel(id.slice(M.find(m=>id.startsWith(m.id+'/')).id.length+1)):loLabel(id),stock,cur:cur(id,stock),lo,hi,t:x.t||'',shut:!!shut||!!x.own&&!only,...(only?{only,fit:only.map(c=>D.spec(c))}:{})});
       const bare=a&&s.cur&&!load.some(q=>q[0].startsWith(id+'/'));      // a rack a module brings, without missiles
       if(only&&s.cur&&(D.spec(s.cur)||{}).k==='rack') s.rack=true;
-      if(loRk(s)&&(s.cur!==stock||bare)){ swapped.add(id); if(!s.bad) for(const [p,a,b,t] of D.racks[s.cur]||[]) missile(id,id+'/'+p,'',a,b,t,false); }
+      if(loRk(s)&&(s.cur!==stock||bare)){ swapped.add(id); if(!s.bad) for(const [p,a,b,t,c] of D.racks[s.cur]||[]) missile(id,id+'/'+p,c||'',a,b,t,false); }
     }
     return out;
   }
