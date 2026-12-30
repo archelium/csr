@@ -85,10 +85,10 @@ function fightSvg(o) {
   let h = '';
   if (four && !o.state) {
     for (const [k, a] of [['F', 0], ['R', 90], ['B', 180], ['L', 270]]) h += `<path d="M${at(a - 38)}A${r} ${r} 0 0 1 ${at(a + 38)}" fill="none" stroke="var(--${c(v[k])})" stroke-width="9" stroke-linecap="round"${v[k] != null && v[k] < 1 ? ' stroke-dasharray="1 13"' : ''}/>`;
-    h += T(cx, cy - r - 14, pc(v.F), 19, tc(v.F)) + T(cx, cy + r + 27, pc(v.B), 19, tc(v.B)) + T(cx + r + 9, cy + 7, pc(v.R), 19, tc(v.R), 'start') + T(cx - r - 9, cy + 7, pc(v.L), 19, tc(v.L), 'end');
+    h += T(cx, cy - r - 14, pc(v.F), 20, tc(v.F)) + T(cx, cy + r + 27, pc(v.B), 20, tc(v.B)) + T(cx + r + 9, cy + 7, pc(v.R), 20, tc(v.R), 'start') + T(cx - r - 9, cy + 7, pc(v.L), 20, tc(v.L), 'end');
   } else {
     const n = 2 * Math.PI * r;
-    h += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#262c33" stroke-width="9"/>` + (val > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--${c(val)})" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(n * Math.min(100, val) / 100).toFixed(1)} ${n.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>` : '') + T(cx, cy + r + 27, o.state || pc(val), 19, o.state ? 'lb' : tc(val));
+    h += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#262c33" stroke-width="9"/>` + (val > 0 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--${c(val)})" stroke-width="9" stroke-linecap="round" stroke-dasharray="${(n * Math.min(100, val) / 100).toFixed(1)} ${n.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>` : '') + T(cx, cy + r + 27, o.state || pc(val), 20, o.state ? 'lb' : tc(val));
   }
   h += `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)})">${o.ship(Math.round(r * 1.1))}</g>`;
   const x = under ? 14 : W - col + 2, y0 = under ? cy + r + 58 : Math.max(24, H / 2 - 92), rows = Math.max(0, Math.floor((H - y0 - 8) / (under ? room : 44))), L = o.L.slice(0, Math.min(4, rows));

@@ -1872,7 +1872,7 @@ function partyCards(){const G=MODEL.log||{},P=G.party||{},M=P.members||[],ld=P.l
  PARTY=M.map(x=>({n:x,lead:x===ld}));PARTYNEAR=P.near||0;const more=Math.max(0,PARTYNEAR-M.length);
  const meLead=ld&&me&&ld.toLowerCase()===me.toLowerCase();
  const head=`<div class="ph">PARTY${M.length?' · '+(M.length+1+more)+(more?'+':''):''}<span class="r" style="color:var(--g)">${PARTYNEAR?PARTYNEAR+' near you':''}</span></div>`;
- const body=M.length||meLead||P.in?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+(more||!M.length&&!meLead?`<div class="row"><span class="dot c"></span>${more?more+' more':'Members'}<span class="r">name unknown</span></div>`:'')+
+ const body=M.length||meLead||P.in?M.map(x=>`<div class="row"><span class="dot c"></span>${esc(x)}${x===ld?' <span class="tag">leader</span>':''}</div>`).join('')+(more||!M.length&&!meLead?`<div class="row"><span class="dot c"></span>${more?more+' more':'Members'}<span class="r">Unknown</span></div>`:'')+
   `<div class="row"><span class="dot c"></span>You${meLead?' <span class="tag">leader</span>':''}</div>`:'<div class="row unit">NO PARTY</div>';
  for(const id of ['pplParty','navParty']){const x=$('#'+id);if(x)x.innerHTML=head+body}}
 /* other players' names: only the log's Vehicle Destroyed lines name them */
