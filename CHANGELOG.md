@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-nine 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the fifty 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -144,11 +144,16 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
+## [2.0.0-beta.51] — 2026-12-30
 
-### Fixed
-- **ParaMed in 3D:** The vial comes out on a reload.
-- **Ships in 3D:** Clipper lowers its lift with Elevators. No loose part under the nose of the Ironclad and Ironclad Assault.
+### New in Kestrel
+- **Four Tabs:** MAIN, JOBS, FEED and SQUAD. MAIN has the maps of NAV, SYS opens from POWER, YOU from HEALTH. Phones keep MAP.
+- **JOBS:** Contracts and the route with all stops, time and fuel.
+
+### Improved
+- **Reputation:** Each faction once, its kinds of rep beside it. Sort By Name, Next Rank or Rep.
+- **Blueprints:** Unlocked for the ones you have, Contract Available for the ones you can get now. Green only for unlocked ones.
+- **Squad on MAIN:** Room for long distances with five others.
 
 ## [2.0.0-beta.50] — 2026-12-30
 
@@ -181,6 +186,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Weapons in 3D:** Scourge stays open while firing, charge and shot can be seen. Hellion and GP-33 show their grenades. Laser pointer follows the barrel of the GP-33. White night vision on the HG-3 Jaeger.
 - **Fire Extinguisher:** Listed once in the Catalog.
 - **Reticles:** Binoculars, Myers, FocalWave, Jaeger and Basara show all parts in their place.
+- **Ships in 3D:** Clipper lowers its lift with Elevators. No loose part under the nose of the Ironclad and Ironclad Assault.
+- **ParaMed in 3D:** The vial comes out on a reload.
+- **Places:** Pictures of eight Pyro stations without white sheets, torn metal in its real color.
+- **Catalog and Loadouts:** Own rows for Tracer Laser Pointer Green, the blue, yellow and red FieldLite Flashlight, Myuda, Pambada and Zogo Knife, One Light Undersuit.
 
 ## [2.0.0-beta.49] — 2026-12-30
 

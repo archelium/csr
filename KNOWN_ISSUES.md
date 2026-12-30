@@ -1,6 +1,6 @@
 # Known Issues
 
-Last updated: 2026-12-30 · CSR v2.0.0-beta.50
+Last updated: 2026-12-30 · CSR v2.0.0-beta.51
 
 Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
