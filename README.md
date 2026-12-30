@@ -179,7 +179,8 @@ share. It shows silhouettes in place of pictures. (No server, so no in-page Refr
 
 ## What's in the dashboard
 
-A left sidebar of pages; a top bar with an **account** dropdown, a **scope** dropdown
+A left sidebar in three groups: **Play**, **Ships and Gear** and **Record**. The statistics
+fold under **Career**, Stability and Your Machine under **Game and PC**. A top bar with an **account** dropdown, a **scope** dropdown
 (*Since 4.8 wipe*, which CSR opens on, then *Career*, *Before 4.8 wipe* and every patch
 found in your logs), a light/dark toggle, and Refresh. Each page has a menu across the
 top: one tab per section, with its icon and headline number, and one section on screen
@@ -200,8 +201,8 @@ scope. On **Overview**, click any bar in *Playtime by Patch* to filter to that p
   often with no helmet on), *gear lost on death*
   (items and guns lost, what you lose most often), and *looting & inventory*
   (containers looted, items transferred, corpse loots)
-- **Legacy Combat** — real PvP/PvE kills & K/D from patches 4.1–4.3 (PU vs Arena
-  Commander toggle) — the only builds that still logged combat client-side
+  Its tab **Legacy** has the real PvP/PvE kills & K/D from patches 4.1–4.3 (PU vs Arena
+  Commander toggle), the only builds that still logged combat client-side
 - **Missions** — outcomes, completion rate, mission types, contracts by name (4.5+), and cargo hauling: SCU delivered by commodity and destination. **Paid** shows what each contract paid, per run and per hour (needs telemetry)
 - **Economy** — **real aUEC spent**, top items bought, what you buy, and a trade log: profit per trade, goods not sold yet, goods bought for your own use
 - **Blueprints** — every crafting blueprint the game has handed you (4.7+), searchable, plus what you're still missing against the full ~1,600-blueprint catalog; tracked ones on top, armor as sets (closest to complete first), ship weapons by size, components by type and size, with filters for owned, missing and open now. Click any blueprint for the contract to run now, the standing it needs, its pool, all contracts and the recipe. Mark the ones you got before your logs with **I Have It** or **Mark Owned**, or paste a list with **Import List**. Each one shows its recipe, and **To Gather** on What's Next adds up the materials of the ones you track, to tick off here or on Kestrel
