@@ -101,6 +101,11 @@ class Popup(unittest.TestCase):
         self.assertEqual(self.js(self.GO + "const M=new E('menu'), B2=new E('open'); B2.rect=[100,40,60,30]; document.querySelector=q=>q==='[aria-controls=\"menu\"]'?B2:null; X.rect=null; X.closest=q=>q==='[id]'?M:X; return hit();"), ["8px", "78px"])
         self.assertIsNone(self.js(self.GO + "X.rect=null; return hit();"))
 
+    def test_it_goes_with_the_answer(self):
+        """only an open one is drawn: sureShut takes .on away, no rule without it may show the window"""
+        shown = [r for r in re.findall(r"([^{}]+)\{([^{}]*)\}", sc_csr_sure.SURE_CSS) if "#sureModal" in r[0] and re.search(r"display:(?!none)", r[1]) and r[0].strip().split(",")[-1].split()[-1].startswith("#sureModal")]
+        self.assertEqual([r[0].strip() for r in shown], ["#sureModal.at.on"])
+
     def test_a_click_beside_it_is_a_no_and_nothing_else(self):
         self.assertEqual(self.js(self.GO + "const O=new E('o'); hit(); CLOCK+=900; const r=[fire('pointerdown',O),fire('mousedown',O),fire('click',O)]; return [r,done,up(),at(),fire('click',O)];"), [[[1, 1]] * 3, ["no"], False, "x", [0, 0]])
 
