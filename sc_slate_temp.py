@@ -27,8 +27,8 @@ const tpHour=(s,h)=>(s.day?90:270)-s.s/(h*3600)*360, tpAt=(w,s,h)=>w[0]+w[1]*TP.
 const tpN=v=>String(Math.round(v)).replace('-','\u2212'), tpClock=t=>{const d=new Date(t*1000);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 /* the row of /live/places a picked place belongs to. Names repeat: off(row) is how far a row is from the one picked, the nearest wins */
 const tpRow=(L,n,off)=>{let b=null,m=1/0;for(const q of L||[])if(q[0]===n){const d=off?off(q):0;if(d<m){m=d;b=q}}return b};
-function tpCurve(w,sun,h,now,W){
- const H=84,N=120,S=TP.hours*3600,P=[],b=H-15,X=u=>4+u*(W-8),Y=v=>18+(1-(v-w[0]+w[1])/(2*w[1]||1))*(b-37),t=(x,y,s,c)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" fill="var(--${c})" font-size="12" font-weight="${c==='tx'?700:400}">${s}</text>`;let a=0,o=`<rect width="${W}" height="${b}" rx="3" fill="#07090b"/>`;
+function tpCurve(w,sun,h,now,W,H=84){
+ const N=120,S=TP.hours*3600,P=[],b=H-15,X=u=>4+u*(W-8),Y=v=>18+(1-(v-w[0]+w[1])/(2*w[1]||1))*(b-37),t=(x,y,s,c)=>`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" fill="var(--${c})" font-size="12" font-weight="${c==='tx'?700:400}">${s}</text>`;let a=0,o=`<rect width="${W}" height="${b}" rx="3" fill="#07090b"/>`;
  for(let q=0;q<=N;q++){const at=now+q/N*S,s=sun(at);P.push([q/N,tpAt(w,s,h),s.day])}
  for(let q=1;q<=N;q++)if(q===N||P[q][2]!==P[a][2]){if(P[a][2])o+=`<rect x="${(a?X(P[a][0]):0).toFixed(1)}" width="${((q===N?W:X(P[q][0]))-(a?X(P[a][0]):0)).toFixed(1)}" height="${b}" fill="#cdd9e5" opacity=".15"/>`;a=q}
  o+=`<path d="${P.map((p,q)=>(q?'L':'M')+X(p[0]).toFixed(1)+' '+Y(p[1]).toFixed(1)).join('')}" fill="none" stroke="var(--ac)" stroke-width="2"/>`;
@@ -47,6 +47,6 @@ function tempCard(s,dd){
  /* a new picture every half minute, the card isn't rebuilt between */
  const u=surfUnit(r.slice(3,6)),w=[r[7],r[8]],now=Math.floor(Date.now()/3e4)*30,off=surfNow()-Date.now()/1000,sun=t=>surfSun(B,u,t+off),n=sun(now);if(!n)return['',fall];
  const W=Math.max(180,Math.min(560,(Q('#det').clientWidth||228)-24)),m=Math.round(n.s/60);
- return[`<div class="tpc"><p class="n"><b>${tpN(tpAt(w,n,B.h))}</b><u>°C ±${TP.spread}</u><i>CALCULATED</i></p>${tpCurve(w,sun,B.h,now,W)}</div>`,
+ return[`<div class="tpc"><p class="n"><b>${tpN(tpAt(w,n,B.h))}</b><u>°C ±${TP.spread}</u><i>CALCULATED</i></p>${tpCurve(w,sun,B.h,now,W,typeof mbCurve==='function'?mbCurve():84)}</div>`,
   dd('Low, High',`${tpN(w[0]-w[1])} to ${tpN(w[0]+w[1])} °C`)+fall+dd(n.day?'Sunset':'Sunrise',`${tpClock(now+n.s)}, ${m<1?'now':m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min'}`)]}
 """

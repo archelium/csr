@@ -10,7 +10,7 @@ after ten calm seconds. Nothing changes while a finger is on the screen."""
 MINI_MODEL_JS = r"""
 /* CALM: quiet time before the map returns. IN, OUT, SEAT: how long a new situation has to hold, the edge of a site flickers.
    LIT, AGAIN: being hit is a light that stays on or comes again. TURN: a finger was on its way to the old picture */
-const MINI = {CALM: 10000, IN: 1200, OUT: 5000, SEAT: 600, LIFT: 500, LIT: 1500, AGAIN: 10000, TURN: 600};
+const MINI = {CALM: 10000, IN: 1200, OUT: 5000, SEAT: 600, LIFT: 500, LIT: 1500, AGAIN: 10000, TURN: 600, PIN: 270, CARD: 300, ROOMY: 384};
 /* hand: the size you chose, null: the map. keep: the same for the seat and on foot, it outlasts a fight */
 function miniNew(keep) { return {big: true, place: null, hand: null, keep: Object.assign({seat: null, foot: null}, keep), next: null, since: 0, danger: false, own: false, calm: 0}; }
 const miniKeep = m => m.place === null ? null : m.keep[m.place === 'seat' ? 'seat' : 'foot'];
@@ -35,6 +35,17 @@ function miniStep(m, s) {
   m.big = base && !s.peek && !(s.hold != null && s.down) && !((m.danger || m.calm) && !m.own);
   return m.big !== was;
 }
+/* did Kestrel change the pictures by itself. o: {changed, force: something you tapped, known: it was running before, peek, was: a 3D map or COMBAT VIEW is open, was open} */
+const miniSelf = o => !!o.changed && !o.force && !!o.known && !!o.peek === !!o.was;
+/* the column beside the picture down to the keys: {e: how much further, w: how wide the contract is then}. null where the layout is another one or the contract would
+   get too narrow. S: the picture, P: the contract */
+function mbExtra(kind, S, P, other) {
+  if (kind !== 'col' || other) return null;
+  const e = Math.round(P[1] + P[3] - S[1] - S[3]), w = Math.round(S[0] + S[2] - P[0] - 247);
+  return e > 40 && w >= MINI.PIN ? {e, w} : null;
+}
+/* the alert in the narrow contract: two lines at most. The head says FAILURE already, the seconds since then go */
+const alShort = t => String(t || '').replace(/ FAILURE(?= \u00b7)/, '').replace(/ \u00b7 \d+ s$/, '');
 /* a size chosen by hand is kept. In a fight only until it is over */
 function miniHand(m, big) { m.big = m.hand = !!big; m.own = m.danger || m.calm > 0; if (!m.own && m.place !== null) m.keep[m.place === 'seat' ? 'seat' : 'foot'] = m.hand; }
 /* being hit: a shield side fell under the game's HIT light, or the light stays on or comes again. One short light alone is a scrape (0.9 s in the
@@ -141,7 +152,7 @@ function sideFit(L, N, room) {
 }
 /* time to the next sunrise or sunset */
 function sunText(sec) { const m = Math.max(0, Math.round(sec / 60)); return m < 1 ? 'now' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); }
-if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniBase, miniStep, miniHand, hitReal, mapYields, stayOver, miniRects, stopMarks, wholeBody, fightOn, fightSvg, sidePlan, sideFit, sunText};
+if (typeof module !== 'undefined') module.exports = {MINI, miniNew, miniBase, miniStep, miniHand, miniSelf, mbExtra, alShort, hitReal, mapYields, stayOver, miniRects, stopMarks, wholeBody, fightOn, fightSvg, sidePlan, sideFit, sunText};
 """
 
 # in MAIN's shadow root. kd: MAIN has the map, kb: it is large
@@ -170,6 +181,20 @@ MINI_CSS = r"""
 .sd .mb{display:flex;gap:5px;height:29px}.sd .mb button{flex:1;height:26px;border-radius:4px;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:var(--t2);background:var(--cap);box-shadow:var(--caps)}.sd .svr{height:44px;margin:0 0 6px}.sd .svr button{height:44px}.sd .cm2{height:30px}.sd>.key{display:flex;width:100%;height:32px;margin-bottom:6px}.sd #msv{height:36px!important;margin-top:9px}.sd .r3 b{width:44px;text-align:right}.sd .r3.hd{height:21px;font-size:11.5px;color:var(--lb)}.sd .r3.hd b{color:var(--lb);font-weight:600}.sd .r3.hd span{letter-spacing:.1em;font-weight:600}
 .sd .tb{display:grid;grid-template-columns:1fr 1fr;gap:5px;height:38px}.sd .tb button{height:32px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps)}.sd .tb .on{background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb);color:#0b0d10}
 .kb.nohz #ovr>#hz{display:none}#nls .ls{position:static;width:auto;max-height:none!important;overflow:visible!important}#nls .sel{padding:9px 12px 11px;margin-bottom:8px}#nls .svr button{font-size:9px;letter-spacing:0}#nls #msv{height:38px;width:100%;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:5px;font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--t2);background:var(--cap);box-shadow:var(--caps);margin-top:9px}#msv .ic{width:17px;height:17px}#msv.w{background:linear-gradient(180deg,#ffd08a,#ffb347 45%,#d98a1e)!important;color:#0b0d10!important;letter-spacing:0!important;line-height:13px}#msv.g{background:linear-gradient(180deg,#a6f5c8,#4fe08f 45%,#2fae69)!important;color:#0b0d10!important}
+/* xc, a tablet lying down with room for both: the column beside the picture goes down to the keys (--xe further), the pinned contract ends where the map ends.
+   xcn: the contract is under 310 wide */
+.xc #pin{margin-right:247px}.xc #ovr::before{content:"";position:absolute;right:0;bottom:0;width:242px;height:calc(var(--xe) + 9px);background:#0b0d10;border-radius:0 0 7px 7px;box-shadow:inset -1px -1px 0 #ffffff0a,0 1px 0 #000}.xc.kb #ovr::before{background:#14181c}
+.xc #ovr #cds{bottom:calc(11px + var(--xe))}.xc.insp:not(.kb) #ovr #list{bottom:calc(62px + var(--xe))}.xc.tps #ovr #zoom{bottom:calc(13px + var(--xe))}
+/* the card of a place has the whole column, its key at the lower end */
+.xc.kb #mc:not(:empty){flex:1 0 auto;display:flex}#nls .sel{position:relative;inset:auto}#nls .sel :is(b.h,small){padding-right:42px}#nls .xs{flex:1;min-width:0;display:flex;flex-direction:column;margin:0}.xs .key{margin-top:auto;flex:none}.xs b.h{font-size:15.5px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cx{position:absolute;right:5px;top:5px;width:44px;height:44px;border-radius:5px;display:grid;place-items:center;background:var(--cap);box-shadow:var(--caps);color:var(--t2)}.cx .ic{width:20px;height:20px}
+.rmy .xs dl{gap:8px 8px;font-size:13.5px}.rmy .xs .key{height:42px;font-size:13px}
+/* what stands in the contract's place, at its width */
+.xc #pin h3>span{min-width:0;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xc #pin h3>span>svg,.xc #pin h3>span>span>svg{vertical-align:-3px;margin-right:6px}.xc #pin h3 em{flex:none;white-space:nowrap}.xcn #pin .pcw{display:none}.xc #pin .pay b{font-size:25px}.xc #pin .pay span{margin-right:8px}.xcn #pin .pay b{font-size:21px}
+.xc #pin .al{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:4px 12px;padding:6px 10px}.xc .al .tm{min-width:64px}.xc .al .tm b{font-size:34px;line-height:34px}.xc .al>div:nth-child(2){padding-right:34px}.xcn .al>div:nth-child(2) span{font-size:14px}.xc .al span{font-size:15.5px;line-height:17px}.xc .al em{font-size:12px;line-height:14px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.xc .al .t2{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;border:0;padding:2px 2px 0;box-shadow:0 -1px 0 #ffffff30}.xc .al .t2 b{font-size:18px;line-height:20px}.xc .al button.go{grid-column:1/-1;width:100%;max-width:none;height:36px;grid-template-columns:28px auto minmax(0,1fr);grid-template-rows:1fr}.xc .al button.go .wl{grid-row:1;width:28px;height:28px}.xc .al button.go span{align-self:center}.xc .al button.go small{align-self:center;text-align:right}
+/* Kestrel changed the pictures by itself */
+.hdlt #mtb .sw.on{animation:hdl 2s ease-out}@keyframes hdl{0%,70%{box-shadow:0 0 0 2px #fff,0 0 16px 5px #dcebf8}100%{box-shadow:0 0 0 0 #fff0,0 0 0 0 #dcebf800}}
 /* the order line lies on the map or the ship, never under the lists */
 #ovr #cds{width:min(560px,calc(100% - var(--rc) - 38px))}
 /* the small ship or body */
@@ -221,7 +246,7 @@ const mbBig=()=>MB.on&&MB.m.big;
    two: a bar standing up has room for both, one over the other. card: a phone has a small card, a tap opens NAV */
 const mbKind=()=>OFF.on||!NAVM?null:phone?document.querySelector('#page-ship.on')?'card':null:RTC.contains('tall')?'two':'col';
 function mbDock(k){if(MB.kind===k)return;const was=MB.kind,home=()=>{NAVG.append(NAVM,NAVL);DOCK.forEach(d=>d.remove())},parts=()=>['#cvb','#list','#det','#zoom','#cds'].map(Q).filter(Boolean);
- if(was){home();if(was!=='card'&&!phone)Q('#sc').append(...parts());RTC.remove('kb');mbThaw();for(const e of[Q('#sc'),mmE,ovrE])for(const p of['left','top','width','height','zIndex'])st(e,p,'')}
+ if(was){home();if(was!=='card'&&!phone)Q('#sc').append(...parts());RTC.remove('kb','xc','xcn','rmy');mbThaw();for(const e of[Q('#sc'),mmE,ovrE])for(const p of['left','top','width','height','zIndex'])st(e,p,'')}
  MB.kind=k;MB.on=!!k&&k!=='card';RTC.toggle('kd',MB.on);RTC.toggle('kc',k==='card');RTC.toggle('k2',k==='two');
  if(k){const pn=document.getElementById('page-nav');for(const c of['plon','plgrid','plnopos','navsq'])for(const d of DOCK)d.classList.toggle(c,pn.classList.contains(c));DOCK[0].append(NAVM);HOST.append(DOCK[0]);if(k!=='card'){DOCK[1].append(NAVL);HOST.append(DOCK[1]);ovrE.append(...parts())}}
  K7PLAN.S.big=null;K7PLAN.S.scale=1;K7PLAN.S.drawn=null;Q('#fl')._h=null;LAYK='';mbColumn()}
@@ -229,9 +254,10 @@ function mbDock(k){if(MB.kind===k)return;const was=MB.kind,home=()=>{NAVG.append
 function mbColumn(){ovrE.querySelectorAll(':scope>#hz,:scope>#sq').forEach(e=>e.remove());if(MB.kind!=='col')return;const e=Q('#fl>#sq')||Q('#fl>#hz');if(e){e.replaceWith(phS);ovrE.append(e)}}
 function mbMeasure(){const mn=Q('#mn'),a=mn.getBoundingClientRect(),z=a.width/mn.clientWidth||1,at=e=>{const b=e.getBoundingClientRect();return[(b.left-a.left)/z,(b.top-a.top)/z,b.width/z,b.height/z]},g=5;let S=at(scP);if(S[2]<200||S[3]<120)return false;const col=MB.kind==='col';
  if(col){const m=at(phS);if(m[3]>20)MB.M=m}else if(S[2]>S[3]){const w=Math.round((S[2]-g)*.58);MB.M=[S[0]+w+g,S[1],S[2]-w-g,S[3]];S=[S[0],S[1],w,S[3]]}else{const h=Math.round((S[3]-g)*(MB.m.big?.66:.56)),lb=Math.round(h*.36)+'px';ovrE.style.setProperty('--lbh',lb);mmE.style.setProperty('--lbh',lb);MB.M=[S[0],S[1]+h+g,S[2],S[3]-h-g];S=[S[0],S[1],S[2],h]}
- MB.S=S;mbBox(ovrE,S);ovrE.style.setProperty('--mh',Math.round(MB.M[3])+'px');const h=S[3],cv=RTC.contains('cv')&&!foot,nohz=SIDE==='A'&&col&&MB.m.big&&foot&&!RTC.contains('sqf')&&LIFE.st==='ok',hz=nohz?-9:col?Math.max(150,Math.min(cv?236:282,h-(cv?263:232))):-9,n=RT.querySelectorAll('#ovr>#sq>:is(button,.dn)').length,big=MB.m.big,row=n>4||h<440?46:62,sqa=big?Math.max(120,h-58-170):h-120,/* whole rows only */sqm=26+Math.max(1,Math.floor((sqa-26)/(row+5)))*(row+5),sqh=Math.min(sqm,26+n*(row+5)),sq=col&&RTC.contains('sqf'),v={'--hz':hz+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};
- MB.lh=Math.max(0,sq?h-sqh-61-62:h-hz-67-62);v['--lh']=MB.lh+'px';for(const k in v)if(ovrE['_'+k]!==v[k]){ovrE['_'+k]=v[k];ovrE.style.setProperty(k,v[k])}
- RTC.toggle('nohz',nohz);{const t=sq?52+sqh+9:58+hz+9;st(Q('#nls'),'top',t+'px');MB.room=(MB.kind==='two'&&big?Math.round(h*.36):h-t-7)}return true}
+ const pb=at(Q('#pin')),X=mbExtra(MB.kind,S,pb,RTC.contains('port')||RTC.contains('edge')),xe=X?X.e:0;RTC.toggle('xc',!!X);RTC.toggle('xcn',!!X&&X.w<310);ovrE.style.setProperty('--xe',xe+'px');
+ MB.S=S;mbBox(ovrE,[S[0],S[1],S[2],S[3]+xe]);ovrE.style.setProperty('--mh',Math.round(MB.M[3])+'px');const h=S[3],hx=h+xe,cv=RTC.contains('cv')&&!foot,nohz=SIDE==='A'&&col&&MB.m.big&&foot&&!RTC.contains('sqf')&&LIFE.st==='ok',hz=nohz?-9:col?Math.max(150,Math.min(cv?236:282,h-(cv?263:232))):-9,n=RT.querySelectorAll('#ovr>#sq>:is(button,.dn)').length,big=MB.m.big,row=n>4||h<440?46:62,sqa=big?Math.max(120,h-58-170):h-120,/* whole rows only */sqm=26+Math.max(1,Math.floor((sqa-26)/(row+5)))*(row+5),sqh=Math.min(sqm,26+n*(row+5)),sq=col&&RTC.contains('sqf'),v={'--hz':hz+'px','--sqr':row+'px','--sqm':sqm+'px','--sqh':sqh+'px'};
+ MB.lh=Math.max(0,sq?hx-sqh-61-62:hx-hz-67-62);v['--lh']=MB.lh+'px';for(const k in v)if(ovrE['_'+k]!==v[k]){ovrE['_'+k]=v[k];ovrE.style.setProperty(k,v[k])}
+ RTC.toggle('nohz',nohz);{const t=sq?52+sqh+9:58+hz+9;st(Q('#nls'),'top',t+'px');MB.room=(MB.kind==='two'&&big?Math.round(h*.36):hx-t-7);RTC.toggle('rmy',xe>0&&MB.room>=MINI.ROOMY)}return true}
 /* the 3D view keeps its size while it moves and is only scaled. Its canvas is made new once, at the end */
 function mbFreeze(r){if(MB.fz)return;MB.fz=[r[2],r[3]];Object.assign(Q('#view').style,{inset:'auto',left:0,top:0,width:r[2]+'px',height:r[3]+'px',transformOrigin:'0 0'})}
 function mbThaw(){if(!MB.fz)return;MB.fz=null;Object.assign(Q('#view').style,{inset:'',left:'',top:'',width:'',height:'',transform:''});if(SC)SC.wake(20)}
@@ -273,7 +299,9 @@ const mbHeld=()=>MB.down.size>0||performance.now()-MB.up<MINI.LIFT,mbDanger=()=>
 function mbWhy(now){const a=MODEL.ann||{},lit=!foot&&!!MODEL.live&&a.hit==='maj',lock=!foot&&a.misl==='maj';/* hitTick counts a side only under the HIT light and not while shields run down by themselves */const fell=!foot&&!!HITT&&HITT.list.some(x=>x.k!=='H'&&Date.now()-x.t<1000);MB.hr=hitReal(MB.hr,lit,now,fell);const hits=(lit||fell)&&MB.hr.real;MB.hot=hits||lock;
  if(stayOver(HOLD.stay,OFF.o&&OFF.o.st,mbShard())){HOLD.stay=null;K7HOLD.save()}
  const y=mapYields({hold:HOLD.on,stay:HOLD.stay,hits,lock,warn:waOn(),down:S.life!=='ok',was:MB.m.danger});if(y.fight)MB.fight0=true;else if(!MB.m.danger&&!MB.m.calm)MB.fight0=false;return y.danger}
-const mbSize=(danger,force)=>{const now=performance.now(),b=miniStep(MB.m,{now,foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger,held:!force&&mbHeld(),hold:HOLD.on?phone||HOLD.big:null,down:S.life!=='ok',peek:!!S.br||!foot&&CV.on&&CV.manual});if(b&&!force)MB.sw={t:now,big:MB.m.big};return b};
+const mbSize=(danger,force)=>{const now=performance.now(),peek=!!S.br||!foot&&CV.on&&CV.manual,known=MB.m.place!==null,was=MB.peek,b=miniStep(MB.m,{now,foot:onFoot(),site:!!(LP.at&&!LP.at.grid),danger,held:!force&&mbHeld(),hold:HOLD.on?phone||HOLD.big:null,down:S.life!=='ok',peek});MB.peek=peek;if(b&&!force)MB.sw={t:now,big:MB.m.big};if(miniSelf({changed:b,force,known,peek,was}))mbLight();return b};
+/* AUTO lights up for two seconds: it was Kestrel, not you. In the top bar and over the map */
+function mbLight(){clearTimeout(MB.lit);for(const c of[RTC,app.classList])c.add('hdlt');MB.lit=setTimeout(()=>{for(const c of[RTC,app.classList])c.remove('hdlt')},2000)}
 /* the small map shows what the large 3D map does, the lit key belongs to both. The ship is drawn in the same scene as that map, it can't stand beside it */
 function mb3Step(){const k=mb3D(),q=k&&k+S.sys;if(MB.d3k===q)return;MB.d3k=q;if(q){MAPF.manual=true;mapView=k==='sys'?S.sys:HERE.sys;mapMode=k==='surf'&&surfOK(mapView)?'surf':'sys';localAnchor=null}planShow();if(q)drawMap()}
 function mbStep(force){const danger=mbWhy(performance.now());{const o=Q('#cds');if(o&&MB.on&&o.parentNode!==ovrE)ovrE.append(o)}const k=mbKind();if(k!==MB.kind){/* NAV was open while the game was closed: its map is in MAIN now, large */const nav=!!k&&k!=='card'&&!!document.querySelector('#page-nav.on');mbDock(k);MB.sig='';if(nav)go('ship');if(MB.on){MB.p=MB.m.big?1:0;mbShow();if(mbMeasure())mbPlace()}else mbShow();lay();if(nav)mbHand(true)}if(k==='card'){if(MODEL.live&&seat)mbSize(danger,force);RTC.toggle('mpf',MB.m.big);mbHead();return}if(!MB.on||!MODEL.live||!seat)return;
@@ -293,11 +321,11 @@ function mbHead(){mbDied();mbFight();sunPart();const h=mmE.querySelector('header
  /* "NYX I Nyx I" */if(String(s).toUpperCase()===String(b).toUpperCase())s='';
  const np=mmE.querySelector('.np'),small=!mbBig();hide(np,!old);if(old)put(np,esc(s));put(h.children[0],esc(b));put(h.children[1],old&&small?'':esc(s));h.children[1].className=old&&small?'':old;
  /* small: the lit key and the top bar say it already. A floor, a jump and a place inside a planet's local map have their line */RTC.toggle('nhd',small&&(!window.PLON||mmE.clientHeight<330&&!old)&&mapMode!=='loc'&&(MODEL.flight.quantum||{}).state!=='traveling');mbTabs()}
-/* the keys over the map. AUTO or HOLD is among them where the top bar has no room for the switch */
+/* the keys over the map. AUTO or MANUAL is among them where the top bar has no room for the switch */
 function mbSurf(){const e=Q('#sfk'),on=mbBig()&&mapMode==='surf'&&!window.PLON;hide(e,!on);if(!on)return;const g=!!SFV0,you=!!surfYou(mapView),k=(v,t,c)=>`<button type="button" data-a="sfv:${v}" class="${c||''}">${t}</button>`;put(e,(you?k('near','AROUND YOU',g?'':'on')+k('globe','WHOLE PLANET',g?'on':''):'')+(g?k(SFU?'mid':'far',SFU?you?'TO YOU':'RESET':'FAR SIDE'):'')+k('out','\u2212','z')+k('in','+','z'))}
 /* a 3D map is the large picture: the keys say which one it is and change it */
 const mb3D=()=>MB.on&&S.br&&D3()?S.br==='system'?'sys':'surf':'';
-function mbTabs(){mbSurf();const d3=mb3D(),H=d3?{on:false}:HOLD,n=d3||K7HOLD.now(),t=(k,l)=>`<button type="button" data-a="map3:${k}" class="${holdKey(H,k,n,K7HOLD.can(k))}" aria-pressed="${k===n}">${l}</button>`;put(Q('#mtb'),`<button type="button" data-a="hold" class="sw ${HOLD.on?'am':'on'}">${HOLD.on?'HOLD':'AUTO'}</button>`+t('site',window.PLON&&LP.d&&LP.d.grid?'GRID':'SITE')+t('surf','SURFACE')+t('sys','SPACE')+'<button type="button" class="xp" data-a="grow" aria-label="Large Map"><svg class="ic" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>')}
+function mbTabs(){mbSurf();const d3=mb3D(),H=d3?{on:false}:HOLD,n=d3||K7HOLD.now(),t=(k,l)=>`<button type="button" data-a="map3:${k}" class="${holdKey(H,k,n,K7HOLD.can(k))}" aria-pressed="${k===n}">${l}</button>`;put(Q('#mtb'),`<button type="button" data-a="hold" class="sw ${HOLD.on?'am':'on'}">${HOLD.on?'MANUAL':'AUTO'}</button>`+t('site',window.PLON&&LP.d&&LP.d.grid?'GRID':'SITE')+t('surf','SURFACE')+t('sys','SPACE')+'<button type="button" class="xp" data-a="grow" aria-label="Large Map"><svg class="ic" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7"/></svg></button>')}
 /* ---- what NAV and the 3D maps have beside the map: services, places, your spots, the card with its way there ---- */
 const mbRow=(i,t,b,o={})=>`<p class="${o.a?'t':''} ${o.c||''}"${o.a?` data-a="${o.a}"`:''}>${i}<span>${o.h||esc(t)}</span><b class="${o.b||''}">${b}</b></p>`,mbArr=d=>arrow(d);
 /* where every block takes its rows from: [how many there are, rows -> HTML] */
@@ -329,7 +357,8 @@ function mbBlocks(small){const q=SQ(),W=SQW(),mr=small?S.foot?mr3():A.hd||0:0,P=
 function mbSide(small,room){const B=mbBlocks(small),n={};for(const k in B)n[k]=B[k][0];const map=window.PLON?LP.d.grid?'grid':'site':mapMode,s={map,foot:S.foot,combat:!S.foot&&CV.on,small,sq:RTC.contains('sqf'),tab:MB.tab,svc:!!S.svc,n},L=sidePlan(SIDE,s),F=sideFit(L,n,room);return L.filter(b=>F[b[0]]).map(b=>B[b[0]][1](F[b[0]])).join('')}
 /* the small map on foot has the same list, shorter */
 const mbSmall=()=>MB.on&&!mbBig()&&!S.br&&S.life==='ok'&&seat!=='eva';
-function mbList(){const e=Q('#ml');if(!mbBig()){put(e,'');put(Q('#mc'),'');return}const b=S.br,c=Q('#mc');let h='',d='';MB.flat=true;S.br={sys:'system',loc:'local',surf:'surf'}[mapMode];try{d=S.sel?detail():'';put(c,d?`<div class="ls sel">${d}</div>`:'');if(MODEL.live)h=`<div class="ls sd">${mbSide(false,Math.max(60,(MB.room||150)-(d?c.offsetHeight+8:0)))}</div>`}finally{MB.flat=false;S.br=b}put(e,h)}
+function mbList(){const e=Q('#ml');if(!mbBig()){put(e,'');put(Q('#mc'),'');return}const b=S.br,c=Q('#mc');let h='',d='';MB.flat=true;S.br={sys:'system',loc:'local',surf:'surf'}[mapMode];try{d=S.sel?detail():'';const x=!!d&&RTC.contains('xc');put(c,d?`<div class="ls sel ${x?'xs':''}">${MB_X}${d}</div>`:'');/* it has the column for itself, × brings the lists back */if(MODEL.live&&!x)h=`<div class="ls sd">${mbSide(false,Math.max(60,(MB.room||150)-(d?c.offsetHeight+8:0)))}</div>`}finally{MB.flat=false;S.br=b}put(e,h)}
+const MB_X='<button class="cx" type="button" data-a="cx" aria-label="Close"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>',/* the curve is taller where the column has room */mbCurve=()=>RTC.contains('rmy')&&mbBig()?Math.min(118,Math.round(MB.room)-MINI.CARD):84;
 /* no half rows in the list under the horizon */
 function mbTrim(){const e=Q('#list');if(!MB.on||S.br||!e.clientHeight||e.querySelector('.sd'))return;const h=e.clientHeight,L=[...e.children];let off=true;/* a heading goes with its rows */for(const c of L.reverse()){const x=c.offsetTop+c.offsetHeight>h+1||off&&c.tagName==='H4';if(!x)off=false;st(c,'visibility',x?'hidden':'')}}
 /* /showlocation is off until you want it: the first tap says what it does, the second switches it on */
@@ -339,6 +368,8 @@ function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView
  if(k==='side'){MB.tab=v;return true}if(k==='mk'){navDo(v);return true}
  if(k==='nmore'){const e=Q('#nls');e.scrollBy({top:e.clientHeight*.8,behavior:mbCalm.matches?'auto':'smooth'});return true}
  if(!mbBig())return false;const n=()=>decodeURIComponent(v);
+ /* the card goes, the route stays */if(k==='cx'){S.sel=null;return true}
+ /* a tap on a place on the map */if(k==='card'){const x=n(),q=spotOf(x);if(q)S.sel={n:x,t:'poi',q,body:PL.body};return true}
  if(k==='to'){const x=n(),q=spotOf(x);S.sel=S.sel&&S.sel.n===x||!q?null:{n:x,t:'poi',q,body:PL.body};return true}
  if(k==='jsel'){const r=ent(HERE.sys,n());if(r){MAPF.manual=true;mapView=HERE.sys;mapMode='sys';LP.view=false;planShow();drawMap();S.sys=HERE.sys;S.sel={n:r[0],t:r[1],r}}return true}
  if(k==='open'&&S.sel){openBody(S.sel.n);return true}
