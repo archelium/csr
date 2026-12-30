@@ -151,7 +151,7 @@ class Scroll(unittest.TestCase):
         self.look("Red Wind Linehaul (Standing)", True)
         p = self.r.progress()
         self.assertEqual(p["of"], 8)
-        self.assertEqual((p["n"], [(h["name"], h["miss"]) for h in p["half"]]), (6, [("Red Wind Linehaul", "Hauling")]))
+        self.assertEqual((p["n"], [(h["name"], h["miss"]) for h in p["half"]]), (7, [("Red Wind Linehaul", "Hauling")]))
         self.assertEqual(self.said, ["read"] * 6 + ["scroll"])
 
     def test_a_page_that_cannot_be_read_asks_for_nothing(self):
@@ -188,6 +188,41 @@ class Scroll(unittest.TestCase):
         self.look("Red Wind Linehaul (Standing)", True)
         self.look("Red Wind Linehaul", False)
         self.assertEqual((self.r.progress()["n"], self.r.progress()["half"]), (1, []))
+
+    def test_scrolling_takes_nothing_back(self):
+        """The user, 2026-12-30: both sections were read, then the top one was missing again and the count went down"""
+        for top, low, names in (("Red Wind Linehaul (Standing)", "Red Wind Linehaul", ("Standing", "Hauling")), ("Foxwell Enforcement", "Foxwell Enforcement (Security)", ("Standing", "Security"))):
+            title, count = d.base(top), []
+            self.setUp()
+            self.look("Covalex")
+
+            def see(faction, track, good, more, n=6):
+                row = {"title": title, "track": track, **({"faction": faction} if faction else {})}
+                for _ in range(n):
+                    self.r.take([dict(row, rank="Applicant", part=.5, rep=7, span=2) if good else dict(row, why="part" if faction else "unknown")], more)
+                    count.append(self.r.progress()["n"])
+            see(top, names[0], True, True)
+            for track in (names[0], "", "Stand Ng"):                # halfway: the heading is cut, gone or misread
+                see(top, track, False, True)
+                see(None, track, False, False)
+                see(low, track, False, False)
+            see(low, names[1], True, False)
+            for track in (names[1], "", "Haul Ng"):                 # and back up
+                see(low, track, False, True)
+                see(None, track, False, True)
+                see(top, track, False, True)
+            p = self.r.progress()
+            self.assertEqual((p["n"], p["half"], p["here"], p["seen"]), (2, [], None, []), title)
+            self.assertEqual(count, sorted(count))
+            self.assertEqual({r["faction"] for r in self.r.answer()["rows"]}, {"Covalex", top, low})
+            self.assertEqual([r["rep"] for r in self.r.answer()["rows"] if r["title"] == title], [7, 7])
+
+    def test_a_newer_reading_counts(self):
+        self.look("Covalex")
+        self.r.take([{"title": "Covalex", "track": "Hauling", "faction": "Covalex", "rank": "Applicant", "part": .9, "rep": 9, "span": 2}] )
+        self.assertEqual(self.r.answer()["rows"][0]["rep"], 1)      # one look is none
+        self.r.take([{"title": "Covalex", "track": "Hauling", "faction": "Covalex", "rank": "Applicant", "part": .9, "rep": 9, "span": 2}] )
+        self.assertEqual([r["rep"] for r in self.r.answer()["rows"]], [9])
 
     def test_a_reloaded_page_goes_on_where_it_was(self):
         with mock.patch.object(d.threading, "Thread"):
@@ -240,9 +275,9 @@ class Looks(unittest.TestCase):
         look = lambda f, title, more=False: [q.take([self.row(faction=f, title=title, track="")], more) for _ in range(3)]
         look("Acme (Standing)", "Acme", True)
         half = {"name": "Acme", "have": "Standing", "miss": "Hauling"}
-        self.assertEqual((said, now()), (["scroll"], {"n": 0, "of": 2, "here": half, "half": [half], "left": ["Bolt"]}))
+        self.assertEqual((said, now()), (["scroll"], {"n": 1, "of": 2, "here": half, "half": [half], "left": ["Bolt"]}))
         look("Bolt", "Bolt")
-        self.assertEqual((said, now()), (["scroll", "read"], {"n": 1, "of": 2, "here": None, "half": [half], "left": []}))
+        self.assertEqual((said, now()), (["scroll", "read"], {"n": 2, "of": 2, "here": None, "half": [half], "left": []}))
         look("Acme (Standing)", "Acme", True)                       # back on it: it is on the screen again, one tone was enough
         self.assertEqual((said, q.progress()["here"]), (["scroll", "read"], half))
         look("Acme", "Acme")

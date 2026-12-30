@@ -295,12 +295,12 @@ class Reader:
         return {"name": title, "have": section(have[0], self.ladders) if have else "", "miss": section(miss[0], self.ladders) if len(miss) == 1 else ""}
 
     def progress(self):
-        """{n, of: factions read and known, here: the one on the screen that goes on below, half: all of those, seen: opened and not read,
+        """{n, of: factions with a section that was read and all that are known, n never goes down, here: the one on the screen that goes on below, half: all of those, seen: opened and not read,
         left: not opened, now: {name, ok: this section is read} of the page on the screen}"""
         with self.lock:
             got, half = self._done()
             seen = sorted({r["title"] for r in self.rows.values()} - set(got))
-            return {"n": len([t for t in got if t not in half]), "of": len(set(self.want) | set(got) | set(half)),
+            return {"n": len(got), "of": len(set(self.want) | set(got) | set(half)),
                     "here": self._half(self.here, got) if self.here in half else None, "half": [self._half(t, got) for t in half],
                     "seen": seen, "now": {"name": self.here, "ok": "rep" in self.rows.get(self.cur, {})} if self.here and self.state == "page" else None,
                     "left": [t for t in self.want if t not in got and t not in half and t not in seen]}
@@ -323,11 +323,12 @@ class Reader:
                 same = old and old[0].get("rank") == r.get("rank") and abs((old[0].get("part") or 0) - (r.get("part") or 0)) < .02
                 n = old[1] + 1 if same else 1
                 self.wait[k] = (r, n)
-                mine = {q: v for q, v in self.rows.items() if v["title"] == r["title"] and (v["track"] == r["track"] or "" in (r["track"], v["track"]))}
+                mine = {q: v for q, v in self.rows.items() if v["title"] == r["title"]}
                 if "rep" in r and n >= 2:
-                    for q in [q for q, v in mine.items() if "rep" not in v]:        # half a page while it was scrolled
+                    for q in [q for q, v in mine.items() if "rep" not in v and v.get("faction") in (None, r["faction"])]:    # half a page while it was scrolled
                         del self.rows[q]
-                elif "rep" in r or n < 4 or any("rep" in v for v in mine.values()):
+                # what was read stays read. A page that is being scrolled has cut and misread headings, so the name of the section says nothing here
+                elif "rep" in r or n < 4 or "rep" in self.rows.get(k, {}) or "faction" not in r and any("rep" in v for v in mine.values()):
                     continue
                 new = new or "rep" in r and "rep" not in self.rows.get(k, {})
                 self.rows[k] = dict(r, track=r["track"] or self.rows.get(k, {}).get("track", ""), at=self.clock())

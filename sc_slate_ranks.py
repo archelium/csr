@@ -16,7 +16,7 @@ function ranksView(r, now, seen) {
   if (!r || !(r.state === 'page' || r.state === 'glas' || now - seen < 8000)) return null;
   const up = s => String(s || '').toUpperCase(), rest = (r.half || []).filter(h => !r.here || h.name !== r.here.name);
   return {n: r.n, of: r.of, st: r.state === 'page' ? 'READING' : r.state === 'glas' ? 'OPEN REP' : 'GAME NOT IN FRONT', w: r.state !== 'page',
-    here: r.here ? {name: up(r.here.name), miss: up(r.here.miss)} : null, half: rest.map(h => up(h.name)), left: (r.left || []).map(up), all: r.of > 0 && r.n >= r.of};
+    here: r.here ? {name: up(r.here.name), miss: up(r.here.miss)} : null, half: rest.map(h => up(h.name)), left: (r.left || []).map(up), all: r.of > 0 && r.n >= r.of && !(r.half || []).length};
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {ranksView});
 """
