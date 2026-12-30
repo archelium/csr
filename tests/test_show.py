@@ -488,6 +488,11 @@ class Page(unittest.TestCase):
         self.assertEqual((a[0], a[4], a[5]), (0, 0, 0))
         self.assertTrue(0 < a[1] < a[2] and 0 < a[3] < a[2], a)
 
+    def test_smoke_with_the_heat_and_after_firing(self):
+        """A puff with every shot, more of it when hot, one from the vents at the end, and nothing left later."""
+        sm = "const L=(w,n)=>['x',5,5,w,0,0,4,.5,.1,.5,.2,.1,5,.5,.3,1,n,1];arm([{...base,k:'rapid',rpm:600,ht:5,fx:{...base.fx,sm:[L('muzzle_flash',1),L('muzzle_flash',[[0,0],[.4,0],[.5,1],[1,1]])],sm2:[L('open',1)]}}]);" + self.HEAT + "const a=O.act,n=q=>a.sm.filter(s=>s.l===q).length,S=a.g.m[0].fx,A=[];V.fire(true);run(.15);A.push(n(S.sm[0])>0,n(S.sm[1]),n(S.sm2[0]));run(1.2);A.push(n(S.sm[1])>0,a.sm.length<=90);V.fire(false);run(.2);A.push(n(S.sm2[0])>0);run(2);A.push(a.sm.length);return A"
+        self.assertEqual(node(self.ACT + sm), [True, 0, 0, True, True, True, 0])
+
     def test_what_every_weapon_does_is_complete(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
             m = json.load(fh)
