@@ -275,6 +275,15 @@ class Page(unittest.TestCase):
         self.assertGreater(few[0], 2000)
         self.assertLess(few[1], 300)          # 1,303 before: single helmets and jackets have no set in the game
 
+    def test_what_the_set_is_called(self):
+        S = "const L=itSets(D.rows.map(r=>({c:r[0],n:r[1],sk:r[6],x:D.specs[r[5]]}))),W={};for(const r of D.rows){const s=D.specs[r[5]].slot;if(D.specs[r[5]].k==='armor'&&s!=='undersuit')for(const [c,n] of [[r[0],r[1]],...r[6]])W[n]=itSetWord(L,s,c,n)}"
+        got = node("(()=>{" + S + """return ['Monde Core','Strata Helmet Onyx','ADP-mk4 Core Resolute','Deadhead Helmet','Fieldsbury Dark Bear Helmet','Carnifex Armor Core'].map(n=>W[n])})()""")
+        self.assertEqual(got[:5], ["Full Set", "Full Set, Mixed Looks", "Full Set, Mixed Looks", "", ""])
+        words = node("(()=>{" + S + """const T={};for(const n in W)T[W[n]]=(T[W[n]]||0)+1;return T})()""")
+        self.assertGreater(words["Full Set"], 1500)
+        self.assertIn("Set, 2 of 4 Parts", words)
+        self.assertNotIn("Set, 4 of 4 Parts", words)
+
     def test_a_version_keeps_its_own_numbers(self):
         """one row for the type, but its Redshift stands another climate than the plain one: the page gets both"""
         n = {s[1]: (r, s[0]) for r in P["rows"] for s in [r[:2]] + r[6]}
