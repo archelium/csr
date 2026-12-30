@@ -104,17 +104,17 @@ function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const 
 const itFacet=(D,c)=>(D.about||{})[c]||(D.facets||[])[(D.facet||{})[c]]||{};
 /* a rifle without damage in the files is a weapon all the same. c: its class */
 const itArm=c=>/_(rifle|smg|lmg|hmg|shotgun|sniper|pistol|crossbow|special)_/.test(c||'');
-const itKind=(x,c)=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!itFires(x)&&x.t!=='Rocket'?'util':x.k==='weapon'?(itArm(c)||itFires(x)&&!/extinguisher/.test(c||'')?'weapon':'tool'):x.k;
+const itKind=(x,c)=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!(x.modes||[]).length&&x.t!=='Rocket'?'util':x.k==='weapon'?(itArm(c)||itFires(x)&&!/extinguisher/.test(c||'')?'weapon':'tool'):x.k;
 // peak damage a second, only where it is a plain product. The same rule as sc_specs.py
 function itDps(x){ const m=(x.modes||[])[0]||{}; return m.m==='beam'?itSum(m.dps)||null:!['single','auto'].includes(m.m)||(m.x||1)!==1||!itSum(x.dmg)?null:itSum(x.dmg)*m.rpm/60; }
-const itShot=x=>(itSum(x.dmg)||itSum(x.boom))*(((x.modes||[])[0]||{}).x||1);
+const itShot=x=>(itSum(x.dmg)||itSum(x.boom))*(((x.modes||[])[0]||{}).x||1)||null;
 const itN=(v,d=0)=>v==null?'':(+v).toLocaleString('en-US',{maximumFractionDigits:d}), itNum=v=>itN(v,Math.abs(v)<10?2:Math.abs(v)<100?1:0);
 // the columns of a kind: [title, value of (specs, ship), text]. The first one is what a kind is compared by
 const IT_COLS={
   ship:[['SCM, m/s',s=>s.scm],['Boost, m/s',s=>s.boost],['Top Speed, m/s',s=>s.max],['Pitch, \u00b0/s',s=>(s.turn||[])[0]],['Roll, \u00b0/s',s=>(s.turn||[])[2]],['Armor, HP',s=>s.armor],['Mass, t',s=>s.kg&&s.kg/1000]],
   soon:[['Length, m',x=>(x.dim||[])[0]],['Crew',x=>(x.crew||[]).slice(-1)[0]],['Cargo, SCU',x=>x.scu]],
   gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>((x.modes||[])[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
-  missile:[['Damage',x=>itSum(x.boom)],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
+  missile:[['Damage',x=>itSum(x.boom)||null],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
   shield:[['Shield, HP',x=>x.shield],['Recharge, HP/s',x=>x.regen],['Back After Break, s',x=>x.down],['Power, Segments',x=>x.use],['EM',x=>x.em]],
   power:[['Power, Segments',x=>x.make],['EM',x=>x.em],['Health, HP',x=>x.hp]],cooler:[['Coolant, /s',x=>x.cool],['Power, Segments',x=>x.use],['IR',x=>x.ir],['EM',x=>x.em]],
   quantum:[['Speed, Mm/s',x=>x.speed&&x.speed/1e6],['Cooldown, s',x=>x.wait],['EM',x=>x.em]],radar:[['Aim Assist, m',x=>x.aim],['Power, Segments',x=>x.use],['EM',x=>x.em]],life:[['Power, Segments',x=>x.use],['Health, HP',x=>x.hp]],
@@ -128,9 +128,9 @@ const IT_LOW=new Set(['Back After Break, s','EM','IR','Lock Time, s','Cooldown, 
 function itFacts(x){
   const m=(x.modes||[])[0]||{}, A=[], add=(t,L)=>{ L=L.filter(r=>r[1]!==''&&r[1]!=null); if(L.length) A.push([t,L]); }, mix=o=>Object.entries(o||{}).map(([k,v])=>[IT_DMG[k],itNum(v)]), dps=itDps(x);
   if(itFires(x)&&x.k!=='utility'){
-    const D=mix(x.dmg);
-    add('Damage',[['Peak Damage per Second',dps&&itN(dps)],[(m.x||1)>1?'Per Pellet':'Per Shot',itSum(x.dmg)?itNum(itSum(x.dmg)):''],['Pellets',(m.x||1)>1?m.x:''],['Type',D.length===1?D[0][0]:''],...(D.length>1?D:[]),['Explosion',itSum(x.boom)?itNum(itSum(x.boom)):''],['Explosion Type',Object.keys(x.boom||{}).length===1?mix(x.boom)[0][0]:''],['Fully Charged',m.full&&'x '+itNum(m.full)]]);
-    add('Firing',[...(x.modes||[]).filter(q=>q.m!=='heal').map((q,i,a)=>[{single:a.length>1?'Single':'Rate of Fire',auto:a.length>1?'Automatic':'Rate of Fire',burst:`Burst of ${q.n}`,charge:'Charge Time',beam:'Beam Reach'}[q.m]+(a.filter(z=>z.m===q.m).length>1&&q.m!=='burst'?` ${i+1}`:''),q.m==='charge'?itNum(q.charge):q.m==='beam'?(q.range||[]).map(itNum).join(' to '):itN(q.rpm),q.m==='charge'?'s':q.m==='beam'?'m':'shots/min']),['Pause Between Bursts',m.m==='burst'?itNum(m.wait):'','s']]);
+    const D=mix(x.dmg), other=(x.modes||[]).slice(1).filter(q=>q.dmg||q.hot&&q.dps), hot=q=>q.hot?`, From ${q.hot}% Heat`:'';
+    add('Damage',[['Peak Damage per Second',dps&&itN(dps)],[(m.x||1)>1?'Per Pellet':'Per Shot',itSum(x.dmg)?itNum(itSum(x.dmg)):''],['Pellets',(m.x||1)>1?m.x:''],['Type',D.length===1?D[0][0]:''],...(D.length>1?D:[]),['Explosion',itSum(x.boom)?itNum(itSum(x.boom)):''],['Explosion Type',Object.keys(x.boom||{}).length===1?mix(x.boom)[0][0]:''],['Fully Charged',m.full&&'x '+itNum(m.full)],...other.map(q=>[(q.dps?'Beam':(q.x||1)>1?`${q.x} Pellets, Each`:q.hot?'Per Shot':'Second Mode')+hot(q),itNum(itSum(q.dmg||q.dps)),q.dps?'/s':''])]);
+    add('Firing',[...(x.modes||[]).filter(q=>q.m!=='heal').map((q,i,a)=>[{single:a.length>1?'Single':'Rate of Fire',auto:a.length>1?'Automatic':'Rate of Fire',burst:`Burst of ${q.n}`,charge:'Charge Time',beam:'Beam Reach'}[q.m]+(q.hot?hot(q):a.filter(z=>z.m===q.m&&!z.hot).length>1&&q.m!=='burst'?` ${i+1}`:''),q.m==='charge'?itNum(q.charge):q.m==='beam'?[...new Set(q.range||[])].map(itNum).join(' to '):q.rpm?itN(q.rpm):'One Pull',q.m==='charge'?'s':q.m==='beam'?'m':q.rpm?'shots/min':'']),['Pause Between Bursts',m.m==='burst'?itNum(m.wait):'','s']]);
     add('Reach',[['Range',itN(x.range),'m'],['Shot Speed',itN(x.v),'m/s'],['Full Damage Up To',x.drop&&itN(x.drop[0]),'m'],['Loss After That',x.drop&&itN(x.drop[1],3),'per m'],['Lowest Damage',x.drop&&itNum(x.drop[2])]]);
     add(x.cap?'Capacitor':'Ammo',x.cap?[['Shots Held',itN(x.cap)],['Recharge',itNum(x.regen),'shots/s'],['Recharge Delay',itNum(x.wait),'s']]:[['Rounds',x.mag&&itN(x.mag)]]);
   }
@@ -179,7 +179,7 @@ function itStock(s,specOf){ const M=new Map(), ord=['gun','utility','missile','r
 // ships with an open slot for something of this kind and size: [[ship class, slots]]
 function itFits(ships,x,specOf,cls){ const R=[]; if(x.k==='module'){ for(const c in ships){ const n=(ships[c][2].mods||[]).filter(m=>m[2].includes(cls)).length; if(n) R.push([c,n]); } return R; } if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
 function itSort(rows,col,up){ const v=r=>col?col[1](r.x,r):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
-if(typeof module!=='undefined') module.exports={itFacet,itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,itEdParts,itEdMoved,itEdHit,IT_KINDS};
+if(typeof module!=='undefined') module.exports={itFacet,itKind,itDps,itShot,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,itEdParts,itEdMoved,itEdHit,IT_KINDS};
 """
 
 ITEMS_JS = r"""
