@@ -6,8 +6,11 @@ import gzip
 import hashlib
 import json
 import os
+import re
 import threading
 
+import sc_csr_data
+import sc_plan
 import sc_prices
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,10 +27,31 @@ def _read(name, *keys):
         return {}
 
 
+def _plain(s):
+    return re.sub(r"[^a-z0-9]", "", s.lower())
+
+
+def spots(shops):
+    """[row of the place list or -1] of every shop [name, place, system]. The prices' names differ a little: GrimHEX, Checkmate Station.
+    ARC-L1 is the station there, "ARC-L1 Wide Forest Station", not the point in space."""
+    import sc_csr_placedata
+    if not shops or not sc_csr_placedata.places_gz()[0]:
+        return []
+    rows, by = sc_csr_placedata._FILE["rows"], {}
+    for i, r in enumerate(rows):
+        m = re.match(r"([A-Z]{3}-L\d) .*Station$", r["name"])
+        if m:
+            by[(_plain(m[1]), r["sys"])] = i
+        by.setdefault((_plain(r["name"]), r["sys"]), i)
+        by.setdefault((_plain(sc_csr_data.plain(r["name"])), r["sys"]), i)
+    codes = {v: k for k, v in sc_plan.SYSTEMS.items()}
+    return [next((by[k] for w in (p, re.sub(r" Station$", "", p), re.sub(r" \d+$", "", p)) if (k := (_plain(w), codes.get(s))) in by), -1) for _, p, s in shops]
+
+
 def payload():
     """{"loot": [class], "gives": {class: [who]}, "shops", "items", "from", "date", "patch", "rev"}, all but the first two empty without the prices."""
     game, (uex, rev) = _read("sc_sources.json", "loot", "gives"), PRICES.current()
-    return {"loot": game.get("loot", []), "gives": game.get("gives", {}), "shops": uex.get("shops", []), "items": uex.get("items", {}),
+    return {"loot": game.get("loot", []), "gives": game.get("gives", {}), "shops": uex.get("shops", []), "at": spots(uex.get("shops", [])), "items": uex.get("items", {}),
             "from": uex.get("from", ""), "date": uex.get("date", ""), "patch": uex.get("patch", ""), "rev": rev[:12]}
 
 
@@ -86,15 +110,17 @@ const wgDay=(date,old)=>{ const t=new Date(date+'T12:00:00'); t.setDate(t.getDat
 // [kind, name, small text, value] of one look: shops, blueprint, contracts, the edition's source, loot
 function wgRows(c,bps=[],from=''){
   const d=WG.d; if(!d) return null; const G=(d.gives[c]||[]).concat(from&&!(d.gives[c]||[]).includes(from)?[from]:[]);
-  return wgOf(c).map(([n,p,old])=>['shop',d.shops[n][0],`${d.shops[n][1]}, ${d.shops[n][2]}`,p,old]).concat(WG.paid[c]?[['paid','You Paid',WG.paid[c][2],WG.paid[c][1],WG.paid[c][0]]]:[]).concat(bps.filter(b=>(b[2]||'').toLowerCase()===c).map(b=>['bp','Blueprint',b[1],bpHas(b)?'Owned':'Missing',b[0]]),
+  return wgOf(c).map(([n,p,old])=>['shop',d.shops[n][0],`${d.shops[n][1]}, ${d.shops[n][2]}`,p,old,(d.at||[])[n]??-1]).concat(WG.paid[c]?[['paid','You Paid',WG.paid[c][2],WG.paid[c][1],WG.paid[c][0]]]:[]).concat(bps.filter(b=>(b[2]||'').toLowerCase()===c).map(b=>['bp','Blueprint',b[1],bpHas(b)?'Owned':'Missing',b[0]]),
     G.map(w=>['give',w==='Contract'?'Contract':w,w==='Contract'||w==='Wikelo'?'Reward':'','']),WG.loot.has(c)?[['loot','Loot','','Possible']]:[]);
 }
 const WG_SOME=5;
 function wgHtml(c,bps,from,own,all){
   const R=wgRows(c,bps,from), d=WG.d; if(!R) return ''; if(!R.length&&own) return '';
-  const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):x==null?'':wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
+  const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x,at])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):x==null?'':wgDay(d.date,x)}</small>`:v}</span>`; return k==='shop'&&at>=0&&SECTIONS.places?`<button type="button" class="it-r wg-r" data-shopat="${at}" title="Show on Map">${in_}</button>`:k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
   return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))||'<div class="s-empty">Not Known</div>','','wg').replace(/<\/section>$/,()=>(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}${wgPatch(d.patch)}</small>`:'')+'</section>').replace(/^<section/,()=>`<section data-wgc="${attrEsc(c)}"${all?' data-wgo="1"':''}`).replace('<div class="s-bd"','<div class="s-bd" data-keep="wg"');
 }
+// a shop leads to its place, the way back to what it sells
+document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-shopat]'); if(b) plcLoad(()=>openPlace(+b.dataset.shopat)); });
 // the shops that were left out
 const WG_ARGS={};
 document.addEventListener('click',e=>{ const b=e.target.closest&&e.target.closest('[data-wgall]'); if(!b) return; const c=b.dataset.wgall, s=b.closest('.wg'), a=WG_ARGS[c]; if(!s||!a) return; const y=s.querySelector('.s-bd').scrollTop; s.outerHTML=wgHtml(c,...a,true); const n=document.querySelector('.wg .s-bd'); if(n){ n.tabIndex=-1; n.focus({preventScroll:true}); n.scrollTop=y; } });

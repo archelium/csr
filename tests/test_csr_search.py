@@ -133,6 +133,15 @@ class Still(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "needs node")
+class Ahead(unittest.TestCase):
+    def test_only_while_the_page_rests_and_the_game_is_closed(self):
+        """hurston typed at once had armor on top, the places came later, 2026-12-30"""
+        ok = "{served:true,hidden:false,on:false,game:false,now:9000,touched:5000}"
+        got = node(S.SEARCH_MODEL_JS + f"const ok={ok}; process.stdout.write(JSON.stringify([{{}},{{served:false}},{{hidden:true}},{{on:true}},{{game:true}},{{game:null}},{{game:undefined}},{{touched:5001}}].map(o=>fsMay({{...ok,...o}}))));")
+        self.assertEqual(got, [True] + [False] * 7)
+
+
+@unittest.skipUnless(NODE, "needs node")
 class Marks(unittest.TestCase):
     ESC = "const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');"
 
