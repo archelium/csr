@@ -61,7 +61,7 @@ class Rep(unittest.TestCase):
         self.assertNotIn("Nearest to the Next Standing", h)
         self.assertEqual(self.page({"Wind": 20}, "secReputation();return REP.f"), "Wind")      # opens on one with rep, whatever the order
 
-    def test_both_kinds_with_the_names_of_the_game(self):
+    def test_the_kinds_have_names(self):
         got = self.page({"Fox": 370}, "secReputation();return [repKinds('Wind (Standing)').map(repKind),repKinds('Fox').map(repKind),repKinds('Solo').map(repKind)]")
         self.assertEqual(got, [["Hauling", "Standing"], ["Standing", "Security"], ["Standing"]])
 
@@ -70,6 +70,18 @@ class Rep(unittest.TestCase):
         self.assertEqual(self.kinds(h), [("Fox", "false"), ("Fox (Security)", "true")])
         self.assertIn("Rep to Trainee", h)
         self.assertIn("1 More Without Rep".replace("1", "2"), h)      # you look at one with rep: the others stay folded
+
+    def test_the_heads_name_the_kind_only_where_there_are_two(self):
+        head = lambda h, t: re.search(r"<h2>%s</h2><span>([^<]*)</span>" % t, h)
+        two, one = self.page({"Fox": 370}, f="Fox (Security)"), self.page({"Solo": 20})
+        for t in ("What Each Rank Opens", "Most Rep per Run, Available"):
+            self.assertEqual(head(two, t)[1], "Security", t)
+            self.assertFalse(head(one, t) and head(one, t)[1], t)
+
+    def test_a_step_is_a_rank(self):
+        t = re.sub(r"<[^>]+>", "|", self.page({"Solo": 20}))
+        self.assertIn("|Rank|", t)
+        self.assertEqual(t.count("Standing"), 1)      # only the name of the kind
 
     def test_one_without_rep_unfolds_the_others(self):
         self.assertEqual(len(self.coins(self.page({"Fox": 370}, f="Wind"))), 3)
@@ -84,7 +96,7 @@ class Rep(unittest.TestCase):
         self.assertIn("<b>Minimum Rep</b>, Counted From Your Logs", self.page({"Fox": 370}))
         h = self.page({"Fox": 370}, entry={"Fox": {"read": True}})
         self.assertIn("<b>Your Ranks</b>, Read From mobiGlas on Dec 30, 2026", h)
-        self.assertIn("go(read?'Read Again':'Read Ranks')", sc_csr_pages.PAGES_JS)      # a page opened as a file has no button
+        self.assertIn("'<span>Read Ranks<span class=\"rp-w\"> From mobiGlas</span></span>'", sc_csr_pages.PAGES_JS)      # a page opened as a file has no button
         self.assertNotIn("Your Ranks", self.page({"Fox": 370}, entry={"Fox": {}}))      # typed by hand, not read
 
     def test_typing_belongs_to_one_kind(self):
