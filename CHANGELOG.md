@@ -176,6 +176,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Place Pictures:** Fixed walls and floors turned the wrong way in pictures and plans of bunkers, outposts and stations.
 - **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer, 600i Explorer and Khartu-al.
 - **Catalog:** Fixed missing mining lasers and tractor beams under Stock Parts. Removed unfinished parts.
+- **Armor Colors:** Fixed painted metal shown black, such as the Pembroke backpack, and wrong colors of three Pembroke RSI backpacks and the Artimex Arms Wildwood.
 - **What's Next:** Fixed the blueprints under Open to You Now not opening.
 - **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
 - **Keyboard:** Fixed Tab and Escape in CSR's windows.
