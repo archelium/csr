@@ -236,7 +236,7 @@ function surfKeys(){const now=performance.now();if(now-SFK.t<500)return SFK.L;SF
  const M=V[0].getScreenCTM(),R=V[1];if(!M||!M.a||!M.d)return SFK.L;for(const b of D.flatMap(r=>[...r.querySelectorAll('button,.od')])){const c=b.getBoundingClientRect();if(c.width&&c.left<R.right&&c.right>R.left&&c.top<R.bottom&&c.bottom>R.top)SFK.L.push([(c.left-M.e)/M.a-3,(c.top-M.f)/M.d-3,(c.right-M.e)/M.a+3,(c.bottom-M.f)/M.d+3])}return SFK.L}
 const surfOn=(K,b)=>K.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]);
 /* how far from the middle an arrow at the edge stands, a: its direction. Further in where a key would cover it */
-function surfEdge(a,r,cx,cy,K){for(let d=r;d>60;d-=4){const x=cx+Math.sin(a)*d,y=cy-Math.cos(a)*d;if(!surfOn(K,[x-11,y-11,x+11,y+11]))return d}return r}
+function surfEdge(a,r,cx,cy,K){for(let d=r;d>=34;d-=3){const x=cx+Math.sin(a)*d,y=cy-Math.cos(a)*d;if(!surfOn(K,[x-11,y-11,x+11,y+11]))return d}return r}
 function surfDest(d,pn,L,spots,B,u){if(!d||d.body!==pn)return null;if(!d.id){const p=L.find(q=>q.n===d.n&&q.k!=='sector');return p?{n:p.n,v:p.v,km:p.km,b:p.b,p}:null}
  const q=(spots||[]).find(x=>x.id===d.id&&x.body===pn);if(!q)return null;const v=surfUnit(q.xyz);return Object.assign({n:spotName(q),id:q.id,v,p:null},surfTo(B,u,v))}
 /* the ones on a body around u, nearest first: {q, v, km, b} */
@@ -310,8 +310,8 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
    c=[[14,1,'start'],[-14,1,'end'],[0,-26,'middle'],[0,24,'middle'],[-8,24,'start'],[8,24,'end'],[-8,-26,'start'],[8,-26,'end'],[0,-44,'middle'],[0,44,'middle']].map(([x,y,an])=>[rx+x,ry+y,an])}
   else{const a=rt.b*SRAD,r=surfEdge(a,R-13,cx,cy,KB),x=cx+Math.sin(a)*r,y=cy-Math.cos(a)*r,q=Math.sin(a)>.35?-1:Math.sin(a)<-.35?1:0,v=Math.cos(a)>0?1:-1;
    o+=`<path class="sf-rt" d="M0 -10L7.5 5L-7.5 5Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rt.b.toFixed(0)})" fill="#ffb347" stroke="#0b0d10" stroke-width="1.5"/>`;bx.push([x-9,y-9,x+9,y+9]);
-   c=q?[0,18,-18,34,-34,-50].map(d=>[x+q*14,y+d,q>0?'start':'end']):[24,38,52]
-    .map(d=>[x,y+v*d-(v<0?10:0),'middle'])}
+   /* beside it towards the middle, over or under it, then the other side */const S1=[0,18,-18,34,-34,-50,-66],si=(k,l)=>l.map(d=>[x+k*14,y+d,k>0?'start':'end']);
+   c=q?[...si(q,S1),...si(-q,S1)]:[...[24,38,52].map(d=>[x,y+v*d-(v<0?10:0),'middle']),...si(1,S1),...si(-1,S1)]}
   /* the fewest things under it, never you */const bad=([x,y,an])=>{const b=box(x,y,an),hit=q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1];return(b[0]<82||b[2]>518||b[1]<22||b[3]>398||surfOn(KB,b)?20:0)+(you&&hit(bx[0])?9:0)+bx.filter(hit).length},[tx,ty,an]=c.reduce((a,q)=>bad(q)<bad(a)?q:a);bx.push(box(tx,ty,an));
   o+=`<text class="sf-rt" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="13.5" font-weight="700" fill="#ffb347" text-anchor="${an}" paint-order="stroke" stroke="#0b0d10" stroke-width="3.5">${esc(rt.n)}<tspan x="${tx.toFixed(1)}" dy="12.5" font-size="11.5">${k} km</tspan></text>`}
  o+=pl.map(([p,x,y,m,c])=>{if(rin&&p===rt.p)return '';const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
