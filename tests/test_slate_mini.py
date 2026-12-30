@@ -380,6 +380,9 @@ class PageTests(unittest.TestCase):
         self.assertIn("if(mb3D()&&v!=='site')browse(v==='sys'?'system':'surf')", M.MINI_JS)
         self.assertIn("'WHOLE SYSTEM':'SPACE'", sc_slate_hold.HOLD_JS)
 
+    def test_a_phone_in_flight_has_the_speed_before_the_squad(self):
+        self.assertIn(".ph.mpf.sqh #you{order:2}", M.MINI_CSS)            # the speed has 1
+
     def test_power_groups_are_lamps(self):
         html = sc_slate.slate_html()
         self.assertIn('<div class="plm ', html)
