@@ -9158,7 +9158,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .onlinebar{margin-top:0;padding:14px 16px;border-radius:12px;gap:18px}
 .onlinebar .ol-s{font-size:13px;margin-top:0;color:var(--muted)}
 #olWhen{display:block;margin-top:6px;font-size:11.5px;line-height:1.5}
-#olPrices{display:flex;align-items:center;gap:12px;margin-top:10px}#olPrices[hidden]{display:none}#olPrices b{color:var(--amber);font-size:12.5px;font-weight:var(--w-strong)}#olAgain{min-width:8.6rem}
+.onlinebar{flex-wrap:wrap}.onlinebar>div:first-child{flex:1 1 0;min-width:0}.onlinebar .mbtn{min-width:8.6rem}#olPrices{flex:1 0 100%;box-sizing:border-box;display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--l1)}#olPrices[hidden]{display:none}#olPrices i{flex:none;width:20px;height:20px;color:var(--amber)}#olPrices i svg{width:100%;height:100%}#olPrices p{flex:1;min-width:0;margin:0;line-height:1.35}#olPrices b{display:block;color:var(--tx);font-size:13.5px;font-weight:var(--w-strong)}#olPrices small{color:var(--lb);font-size:12px}
 #olWhen .olstale{display:block;color:var(--amber);font-family:inherit;font-size:12.5px;font-weight:var(--w-strong);margin-top:4px}
 .tlmcard{margin-top:0;padding:4px 16px 14px;border-radius:12px;background:var(--panel2)}
 .tlmrow{font-size:13.5px;margin:0;padding:9px 0;border-bottom:1px solid var(--line);min-height:36px;box-sizing:border-box}
@@ -9178,7 +9178,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 @media(max-width:640px){
   .tlmrow>label,.tlmrow>.tlml,#tlmDisk{min-width:0;flex:1 1 100%}
   .tlmrow.tlmhint{padding-left:0}
-  .onlinebar{flex-direction:column;align-items:stretch}
+  .onlinebar{flex-direction:column;align-items:stretch}.onlinebar>div:first-child{flex:none}
   .modal{padding:22px 18px 18px}
 }
 /* ==== settings window: sections on the left, one on the right, always the same size ==== */
@@ -9417,9 +9417,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
           item, mission and blueprint catalogs. Update after a patch or when art is missing.
           Takes about 2 minutes.</div>
         <div id="olWhen"></div>
-        <div id="olPrices" hidden><b role="alert"></b><button class="mbtn ghost" id="olAgain" type="button">Try Again</button></div>
       </div>
       <button class="mbtn ghost" id="olBtn">Update Now</button>
+      <div id="olPrices" hidden><i></i><p role="alert"><b></b><small></small></p><button class="mbtn ghost" id="olAgain" type="button">Try Again</button></div>
     </div>
   </section>
   <section class="set-p" id="set-downloads" role="tabpanel" aria-labelledby="setTab-downloads" hidden>
@@ -10534,8 +10534,8 @@ function olWhen(){
   if(ONLINE.prices) s += ` · Prices: ${dayLong(ONLINE.prices.date)}${wgPatch(ONLINE.prices.patch)}`;
   if(c.stale) s += `<b class="olstale">A catalog is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
   el.innerHTML=s;
-  const why=(ONLINE.prices||{}).failed, t=why?`Shop Prices Not Updated, ${why==='damaged'?'File Damaged':'No Connection'}`:'', b=$('#olPrices b');
-  $('#olPrices').hidden=!why; if(b.textContent!==t) b.textContent=t;
+  const why=(ONLINE.prices||{}).failed, t=why?'Shop Prices Not Updated':'', b=$('#olPrices b');
+  $('#olPrices').hidden=!why; if(b.textContent!==t) b.textContent=t; $('#olPrices i').innerHTML=why?icon('warning'):''; $('#olPrices small').textContent=why?why==='damaged'?'File Damaged':'No Connection':'';
 }
 // only the prices, the rest of Update Now went through
 $('#olAgain').onclick=()=>{
