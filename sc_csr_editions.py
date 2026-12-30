@@ -19,7 +19,11 @@ function loEdition(D,L,c,tags){
       if(!fits||v.c===s.stock||gone.some(g=>id.startsWith(g))) gone.push(id+'/'); else items[id]={...v}; } }
   if(tags&&(L.look||{}).paint&&!tags.includes(L.look.paint)){ const {paint,...look}=L.look; N.look=look; }
   return N; }
-if(typeof module!=='undefined') Object.assign(module.exports,{loEditions,loEdition});
+// a loadout of an old variant as one of the ship it is now, with the module that made the variant. The file keeps the old one until you save
+const loNowOf=(D,x)=>{ const w=(D.was||{})[String(x.of||'').toLowerCase()]; return w?{...x,of:w[0]}:x; };
+function loNow(D,L){ const w=L.kind==='ship'&&(D.was||{})[String(L.of||'').toLowerCase()]; if(!w) return L;
+  const N=loEdition(D,{...L,items:{...Object.fromEntries(Object.entries(w[1]).map(([s,c])=>[s,{c}])),...L.items}},w[0],null); return L.log?{...N,log:loNowOf(D,L.log)}:N; }
+if(typeof module!=='undefined') Object.assign(module.exports,{loEditions,loEdition,loNow});
 """
 
 

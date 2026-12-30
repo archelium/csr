@@ -650,6 +650,17 @@ SINGLE = {"aegs_avenger_titan_renegade": ("aegs_avenger_titan", "Renegade"), "ae
           **{f"argo_atls_geo_collector_grad0{n}": ("argo_atls_geo", w) for n, w in ((1, "Wikelo, Snowland"), (2, "Wikelo, Orange Line"), (3, "Wikelo, Cool Metal"))}}
 BASE = {"crus_spirit_c1": "crus_c1_spirit", "anvl_hornet_f7_mk2": "anvl_hornet_f7cm_mk2"}        # standard ships with another class than their edition's
 
+# variants the game made one ship with modules of. Their records are still in the files: {old class: (the ship, {slot: module})}
+WAS = {c: ("argo_mpuv_base", {"hardpoint_module": "argo_mpuv_module_" + m}) for c, m in
+       (("argo_mpuv", "1c_cargopod"), ("argo_mpuv_2951_bis", "1c_cargopod"), ("argo_mpuv_transport", "1p_passengerpod"), ("argo_mpuv_tractor", "1t_cargogrid"))}
+
+
+def was(ships, of, names):
+    """{old class: [the ship, {slot: module}, its old name]}, only where the ship has that slot and takes the module."""
+    def takes(ship, mods):
+        return ship in ships and all(any(m[0] == s and c in m[2] for m in ships[ship].get("mods", ())) and c in of for s, c in mods.items())
+    return {c: [b, m, (names.get(c) or {}).get("name") or ""] for c, (b, m) in WAS.items() if takes(b, m)}
+
 
 def editions(ships, title):
     """{standard class: [[class, label, where from]]}, Standard first. ships: the classes, title: {class: name in the game}."""
@@ -842,9 +853,10 @@ def main():
     def read(name, key):
         with open(os.path.join(HERE, name), encoding="utf-8") as fh:
             return json.load(fh)[key]
-    specs, of, makers, ships, worn, racks, also, more, eds, other = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
+    known = read("sc_ships_game.json", "ships")
+    specs, of, makers, ships, worn, racks, also, more, eds, other = build(Records(a.dcb), texts(a.loc), known, a.vxml)
     with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "brings": more, "also": also, "editions": eds, "model": other, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "brings": more, "also": also, "was": was(ships, of, known), "editions": eds, "model": other, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
     kinds = {}
     for n, *_ in of.values():
         kinds[specs[n]["k"]] = kinds.get(specs[n]["k"], 0) + 1

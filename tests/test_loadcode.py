@@ -46,6 +46,8 @@ class There(unittest.TestCase):
 
     def test_every_ship_with_everything_changed_fits(self):
         for k, s in SPECS["ships"].items():
+            if k in SPECS["was"]:                    # comes back as the ship it is now, tests/test_was.py
+                continue
             d = {"kind": "ship", "of": k, "name": "x", "game": SPECS["version"], "items": {p[0]: {"c": random.Random(p[0]).choice(list(SPECS["of"]))} for p in s["load"] if p[0] not in [m[0] for m in s.get("mods", ())]}}
             c = C.write(d)
             self.assertLessEqual(len(c), C.LONG, k)

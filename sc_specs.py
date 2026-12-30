@@ -14,6 +14,7 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   module: scu cargo, open 1 when it holds cargo and the files don't say how much, beds [number, tier]
   ship with module slots: scu cargo without its modules, mods [[slot, stock class or "", [classes that fit], 1 when it can stay empty]]
 brings: {module class: [[slot, stock class or "", smallest, largest, 1 when closed, kind, t]]}, the slots it adds below its own
+was: {class of an old variant: [ship, {slot: module}, old name]}, variants that became one ship with modules. Their own entries in ships stay, for logs
 editions: {standard ship: [[class, label, where from]]}, Standard first. model: {weapon or armor: number of its model in its row}, without the ones that have the first
 with: {weapon class: {o, b, u: attachment it comes with}}. racks: {rack class: [[slot, smallest, largest, the t it takes, "" plain, a bar between two]]}. also: {the game's class: ship} where the two differ
 Damage types: p physical, e energy, d distortion, t thermal, b biochemical, s stun."""

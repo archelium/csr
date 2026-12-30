@@ -41,7 +41,7 @@ if(typeof module!=='undefined') Object.assign(module.exports,{loKey,loDiff,loSan
 LOADSAVE_JS = r"""
 // ==== saved or not ====
 const LO_KEEP='csr_lo_open';
-const loKept=()=>{ try{ return loSane(JSON.parse(localStorage.getItem(LO_KEEP)||'{}')); }catch(e){ return {}; } };
+const loKept=()=>{ try{ return Object.fromEntries(Object.entries(loSane(JSON.parse(localStorage.getItem(LO_KEEP)||'{}'))).map(([k,L])=>[k,loNow(IT.d||{},L)])); }catch(e){ return {}; } };
 const loKeepAll=d=>{ try{ localStorage.setItem(LO_KEEP,JSON.stringify(d)); }catch(e){} };
 const loForget=id=>{ const d=loKept(); if(d[id]){ delete d[id]; loKeepAll(d); } };
 const loSaved=id=>(LO.list||[]).find(x=>x.id===id)||null;

@@ -224,7 +224,7 @@ if(typeof module!=='undefined') Object.assign(module.exports,{loUnseen,loTags,lo
 LOADOUTS_JS = r"""
 // ==== loadouts ====
 const LO={list:null,worn:{},at:0,cur:null,view:'',slot:null,all:false,q:'',cmp:null,err:'',base:'',auto:'',pop:'',popm:'',pure:null,more:false,reload:false,hist:[],say:null,st:0,find:'',every:false};
-const loGet=()=>{ LO.at=Date.now(); return fetch('/api/loadouts').then(r=>r.json()).then(d=>{ LO.list=d.loadouts||[]; LO.worn=d.worn||{}; LO.ships=d.ships||[]; LO.known=d.known||{}; }).catch(()=>{ LO.err='Loadouts could not be loaded.'; LO.list=LO.list||[]; }); };
+const loGet=()=>{ LO.at=Date.now(); return fetch('/api/loadouts').then(r=>r.json()).then(async d=>{ if(!IT.d) await itLoad(); const D=IT.d||{}, now=L=>L.map(x=>loNowOf(D,x)); LO.list=(d.loadouts||[]).map(L=>loNow(D,L)); LO.worn=d.worn||{}; LO.ships=now(d.ships||[]); LO.known=Object.fromEntries(Object.entries(d.known||{}).map(([k,L])=>[k,now(L)])); }).catch(()=>{ LO.err='Loadouts could not be loaded.'; LO.list=LO.list||[]; }); };
 const loPost=b=>fetch('/api/loadouts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,error:'Not saved. CSR does not answer.'}));
 const loName=n=>{ const T=new Set((LO.list||[]).map(x=>x.name)); let i=2, m=n; while(T.has(m)) m=`${n} ${i++}`; return m; };
 // a new one starts as it is, that is no change. dirty: it brings something with it that isn't saved anywhere
