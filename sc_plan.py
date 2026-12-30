@@ -576,6 +576,79 @@ class AcceptLog:
         return {"own": own, "shared": sorted(shared)}
 
 
+# ---- contracts done with others --------------------------------------------------------------
+# 5.0 divides the rep of a contract between everybody in it. Measured on 2026-12-30, 74 contracts since Dec 21, ranks and
+# bars read off mobiGlas: undivided the Mercenary Guild came to 8,700, divided to 4,793, mobiGlas showed 4,802.
+# - <PlayerJoined> names the others, not you and not who was in it before you. Then the owner of the share and the party
+#   around you count as well, and who left again: rather a few too many than too few, the count stays a minimum.
+SQUAD_MARKS = ("<PlayerJoined>", "<MissionShared>", " party marker id ", "<EndMission>")
+_SQ_JOIN = re.compile(r"<PlayerJoined> .*?mission_id ([0-9a-fA-F-]{36}) - player_id (\d+)")
+_SQ_SHARE = re.compile(r"<MissionShared> .*?ownerId\[(\d+)\] - missionId\[([0-9a-fA-F-]{36})\]")
+_SQ_NEAR = re.compile(r"(Streamed in|Streaming out) party marker id \d+\. TrackedEntityId: (\d+)")
+_SQ_END = re.compile(r"<EndMission> .*?MissionId\[([0-9a-fA-F-]{36})\].*? PlayerId\[(\d+)\] CompletionType\[(\w+)\]")
+
+
+class SquadLog:
+    """Reads one Game.log line by line for the session key "squad": {id: people in it}, only contracts with more than
+    you. One that is still open goes in too: after a rejoin its share is only in the older log. ids are the first 13
+    characters of the mission id."""
+
+    def __init__(self):
+        self.members, self.near, self.out, self.me = {}, set(), {}, None
+
+    def result(self):
+        return {**{i: 1 + len(who - {self.me}) for i, who in self.members.items() if who - {self.me}}, **self.out}
+
+    def feed(self, line):
+        if "<EndMission>" in line:
+            m = _SQ_END.search(line)
+            if m:
+                i, me = m.group(1)[:13], m.group(2)
+                self.me = me
+                others = self.members.pop(i, set()) - {me}
+                if others and m.group(3) == "Complete":
+                    self.out[i] = 1 + len(others | self.near - {me})
+        elif " party marker id " in line:
+            m = _SQ_NEAR.search(line)
+            if m:
+                (self.near.add if m.group(1) == "Streamed in" else self.near.discard)(m.group(2))
+        elif "<MissionShared>" in line:
+            m = _SQ_SHARE.search(line)
+            if m:
+                self.members.setdefault(m.group(2)[:13], set()).add(m.group(1))
+        else:
+            m = _SQ_JOIN.search(line)
+            if m:
+                self.members.setdefault(m.group(1)[:13], set()).add(m.group(2))
+
+
+def finished(sessions):
+    """[(time, contract class, people in it)] of every finished contract. One whose end isn't on file has its session's start."""
+    out, squad = [], {}
+    for s in sessions:
+        for i, n in (s.get("squad") or {}).items():
+            squad[i] = max(n, squad.get(i, 1))
+    for s in sessions:
+        left, pay = Counter(s.get("contracts_cls") or {}), s.get("pay") or {}
+        for i, (sec, ok) in (pay.get("end") or {}).items():
+            cls = re.sub(r"_\d+$", "", (pay.get("cls") or {}).get(i) or "")
+            if ok and left[cls] > 0 and s.get("start"):
+                left[cls] -= 1
+                out.append((s["start"] + timedelta(seconds=sec), cls, squad.get(i, 1)))
+        out += [(s.get("start"), cls, 1) for cls, n in left.items() for _ in range(n)]
+    return out
+
+
+def earned(done, rows, match):
+    """[(time, {faction: rep})]: what each of finished() gave at least, your part of it."""
+    out = []
+    for at, cls, people in done:
+        i = match(cls)
+        if i is not None:
+            out.append((at, {fac: int(low / people) for fac, (low, _) in rep_gains(rows[i]).items()}))
+    return out
+
+
 def generator_faction(gen, factions):
     """The faction behind a generator name ("RedWind_Hauling" -> Red Wind Linehaul), None when
     it isn't exactly one."""
@@ -649,12 +722,22 @@ def proven_rep(sessions, rows, factions, start=None):
 
 
 class KnownRep(dict):
-    """{faction: counted rep} with .proven beside it, see proven_rep(). Goes wherever `counted` does.
-    Kept apart, the player's own entry adds only what was counted after it."""
+    """{faction: counted rep} with .proven beside it, see proven_rep(), and .log, see earned(). Goes wherever `counted`
+    does. Kept apart, the player's own entry adds only what was earned after it."""
 
-    def __init__(self, counted=(), proven=None):
+    def __init__(self, counted=(), proven=None, log=None):
         super().__init__(counted or {})
-        self.proven = proven or {}
+        self.proven, self.log = proven or {}, log
+
+    def since(self, faction, at):
+        """Rep from contracts finished after `at`, None when that can't be told."""
+        if self.log is None or not at:
+            return None
+        try:
+            at = datetime.fromisoformat(at)
+            return sum(g.get(faction, 0) for t, g in self.log if t and t > at)
+        except (TypeError, ValueError):
+            return None
 
 
 def rep_have(faction, counted, own=None):
@@ -668,7 +751,8 @@ def rep_have(faction, counted, own=None):
         best = (p["rep"], "proven")
     e = (own or {}).get(faction)
     if e:
-        mine = e["rep"] + max(0, low - e.get("counted", 0))
+        later = counted.since(faction, e.get("at")) if isinstance(counted, KnownRep) else None
+        mine = e["rep"] + max(0, low - e.get("counted", 0) if later is None else later)
         if mine >= best[0] or e.get("read") and not (p and p["rep"] > mine and p.get("at", "") > (e.get("at") or "")):
             best = (mine, "entry")
     return best

@@ -1,7 +1,8 @@
 """Reputation from 4.8 to 4.10 on the 5.0 ranks. 5.0 kept everyone's rank and gave the ranks new, mostly
 lower steps (Contractor 2,200 -> 750). A contract finished before it counts with its old amount on the
 old steps, the rank that makes carries over with its new step. Progress inside a rank is left out: it's
-a minimum. sc_rep_410.json holds the last list before 5.0:
+a minimum. Where 5.0 has other ranks altogether (Northrock, FTL, the Civilian Defense Force) nothing carries over: two
+contracts of the old Northrock career made a Contractor of an Applicant. sc_rep_410.json holds the last list before 5.0:
 {"ladders": {faction: [[rank, rep]...]}, "rows": {contract class: [[faction, rep]...]}}."""
 import json
 import os
@@ -74,13 +75,12 @@ def gave(cls, givers=None):
 
 
 def convert(rep, old, new):
-    """The new step of the rank that `rep` makes on the old ladder. By name, else by its place."""
+    """The new step of the rank that `rep` makes on the old ladder, by its name. 0 when 5.0 has no such rank."""
     old, new = [s for s in old if s[1] >= 0], [s for s in new if s[1] >= 0]
     at = max((i for i, s in enumerate(old) if rep >= s[1]), default=None)
     if at is None or not new:
         return 0
-    by_name = {n: v for n, v in new}
-    return by_name.get(old[at][0], new[min(at, len(new) - 1)][1])
+    return dict(new).get(old[at][0], 0)
 
 
 def carried(done, factions, givers=None):
