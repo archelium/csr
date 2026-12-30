@@ -52,7 +52,10 @@ BP_CSS = r"""
 BP_JS = r"""
 // ==== blueprints ====
 // key: the blueprint you opened, null the collection. The filters stay while you look at one
-const BP={key:null,grp:null,mode:'all',type:'',size:'',q:'',had:null,tab:'',top:0,page:0,rail:0,way:null};
+const BP={key:null,grp:null,mode:'all',type:'',size:'',q:'',had:null,tab:'',top:0,page:0,rail:0,way:null,from:''};
+// from: the page a blueprint was opened from, '' for the collection. The way back leads there
+const bpFrom=()=>{ if(section!=='blueprints') BP.from=section; };
+const bpBackTo=()=>!BP.from||!SECTIONS[BP.from]?bpWords().length?'Search Results':'All Blueprints':BP.from==='items'&&IT.sel&&IT.d&&IT.d.by[IT.sel]?esc(IT.d.by[IT.sel].n):SECTIONS[BP.from].title;
 // how wide the ruler's box is, in 1/16 rem: half the page beside the menu, all of it in a narrow window
 const bpRulW=()=>{ const w=innerWidth/parseFloat(getComputedStyle(document.documentElement).fontSize); return Math.max(400,Math.round(16*(innerWidth<=900?w-5.6:(w-17.7)/2.12))); };
 const bpWords=()=>BP.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -200,7 +203,7 @@ function secBlueprints(){
   if(!DATA.bp_catalog||!DATA.missions){ $('#content').innerHTML=`<div class="s-page">${headBox('Blueprints')}${NO_DATA}</div>`; return; }
   if(!bpRow(BP.key)) BP.key=null;
   const one=BP.key!=null, sig=one?BP.key:'all', keep={}; if(sig===bpSig) document.querySelectorAll('#content [data-keep]').forEach(e=>{ keep[e.dataset.keep]=[e.scrollTop,e.scrollLeft]; }); else if(!one) keep.rail=[0,BP.rail]; bpSig=sig;
-  $('#content').innerHTML=`<div class="s-page s-bpt s-bpp">${pageHead({back:one?backLink(bpWords().length?'Search Results':'All Blueprints','data-bpback'):'',h:'Blueprints',st:ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote(),find:findBox('bpQ','Name or Contract',BP.q),rt:(PREFS?'<button type="button" class="s-btn" data-ownlist>Import List</button>':'')})}${one?'':bpRail()}`+
+  $('#content').innerHTML=`<div class="s-page s-bpt s-bpp">${pageHead({back:one?backLink(bpBackTo(),'data-bpback'):'',h:'Blueprints',st:ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote(),find:findBox('bpQ','Name or Contract',BP.q),rt:(PREFS?'<button type="button" class="s-btn" data-ownlist>Import List</button>':'')})}${one?'':bpRail()}`+
     (one?bpDetail():`<div class="s-gtabs" id="bpTabs">${bpTabs()}</div><section class="s-sec s-board" id="bpBoard">${bpBoard()}</section>`)+'</div>';
   document.querySelectorAll('#content [data-keep]').forEach(e=>{ const k=keep[e.dataset.keep]; if(k){ e.scrollTop=k[0]; e.scrollLeft=k[1]; } });
   if(one) bp3d(bpRow(BP.key));
@@ -209,11 +212,12 @@ function secBlueprints(){
 }
 function bpDraw(){ $('#bpTabs').innerHTML=bpTabs(); $('#bpBoard').innerHTML=bpBoard(); }
 function bpBack(){
+  if(BP.from&&SECTIONS[BP.from]){ const to=BP.from; BP.from=''; gotoSec(to); return; }
   const k=BP.key; BP.key=null; redraw(); scrollTo(0,BP.page); const w=$('.s-board .s-wall'); if(w) w.scrollTop=BP.top; const b=$(`.s-board [data-pick="${CSS.escape(k)}"]`)||$('#bpQ'); if(b) b.focus({preventScroll:true});
 }
-function bpPick(k){ const w=$('.s-board .s-wall'), had=BP.key!=null; if(w) Object.assign(BP,{top:w.scrollTop,page:scrollY,rail:($('#content [data-keep="rail"]')||{}).scrollLeft||0}); Object.assign(BP,{key:k,had:null,tab:'',way:null}); redraw(); scrollTo(0,0); const b=!had&&$('[data-bpback]'); if(b) b.focus({preventScroll:true}); }
+function bpPick(k){ const w=$('.s-board .s-wall'), had=BP.key!=null; if(!had) BP.from=''; if(w) Object.assign(BP,{top:w.scrollTop,page:scrollY,rail:($('#content [data-keep="rail"]')||{}).scrollLeft||0}); Object.assign(BP,{key:k,had:null,tab:'',way:null}); redraw(); scrollTo(0,0); const b=!had&&$('[data-bpback]'); if(b) b.focus({preventScroll:true}); }
 document.addEventListener('click',e=>{   // the menu and the links to all blueprints open the collection
-  const x=e.target.closest('[data-sec="blueprints"],[data-goto="blueprints"]'); if(!x) return; if(section==='blueprints'||x.dataset.goto) BP.key=null; if(x.dataset.goto) bpReset();
+  const x=e.target.closest('[data-sec="blueprints"],[data-goto="blueprints"]'); if(!x) return; BP.from=''; if(section==='blueprints'||x.dataset.goto) BP.key=null; if(x.dataset.goto) bpReset();
 },true);
 document.addEventListener('change',e=>{ const k=e.target.dataset&&e.target.dataset.bpsel; if(!k) return; BP[k]=e.target.value; BP.top=0; $('#bpBoard').innerHTML=bpBoard(); const s=$(`[data-bpsel="${k}"]`); if(s) s.focus({preventScroll:true}); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented&&section==='blueprints'&&BP.key!=null&&!document.querySelector('.modal-back.on,.modal-back.open')&&!/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName||'')) bpBack(); });
