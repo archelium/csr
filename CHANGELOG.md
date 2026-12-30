@@ -150,6 +150,9 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Screenshot:** A button on the 3D view saves the picture without the buttons, up to 3840 pixels.
 - **Repair in 3D:** The Cambio SRT and the Multi-Tool switch to Repair, with its own beam. The Cambio changes its shape.
 
+### New in Kestrel
+- **SURFACE Map:** Marks the destination of your route, with name and distance.
+
 ### Improved
 - **Aim:** Also over the iron sights. Click the view to look around with the mouse and fire with the left button.
 - **Reload in 3D:** The magazine comes out on 12 more guns, and a reload can be seen while aiming.
@@ -164,6 +167,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Weapons in 3D:** Scourge stays open while firing, charge and shot can be seen. Hellion and GP-33 show their grenades. Laser pointer follows the barrel of the GP-33. White night vision on the HG-3 Jaeger.
 - **Fire Extinguisher:** Listed once in the Catalog.
 - **Reticles:** Binoculars, Myers, FocalWave, Jaeger and Basara show all parts in their place.
+- **Kestrel:** Shows data right after opening, about 2 seconds sooner.
 - **Your Ships:** The way back leads to the page a ship was opened from.
 - **Places:** Long names stay inside the map. No doubled words such as "Bunker Bunker".
 - **Site Plan:** No empty picture card at places without a picture.
