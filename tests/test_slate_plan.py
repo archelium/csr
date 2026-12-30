@@ -83,7 +83,7 @@ LP.slow.on=false;step();LP.slow.on=true;step();V.close[1].m=1400;step();V.close[
 V.ground.age=1;step();process.stdout.write(JSON.stringify(out))"""), [7, 7, 0])
 
     def test_the_page_uses_it(self):
-        self.assertIn("LP.view==null?slow||!own:LP.view", sc_slate_plan.PLAN_JS)
+        self.assertIn("LP.view==null?(slow||!own)&&!MAPF.manual:LP.view", sc_slate_plan.PLAN_JS)
 
 
 class Site(unittest.TestCase):

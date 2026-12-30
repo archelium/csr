@@ -11,15 +11,16 @@ MINI_MODEL_JS = r"""
 /* CALM: quiet time before the map returns. IN, OUT, SEAT: how long a new situation has to hold, the edge of a site flickers.
    LIT, AGAIN: being hit is a light that stays on or comes again. TURN: a finger was on its way to the old picture */
 const MINI = {CALM: 10000, IN: 1200, OUT: 5000, SEAT: 600, LIFT: 500, LIT: 1500, AGAIN: 10000, TURN: 600};
-/* hand: the size you chose here, null: the map */
-function miniNew() { return {big: true, place: null, hand: null, next: null, since: 0, danger: false, own: false, calm: 0}; }
+/* hand: the size you chose, null: the map. keep: the same for the seat and on foot, it outlasts a fight */
+function miniNew(keep) { return {big: true, place: null, hand: null, keep: Object.assign({seat: null, foot: null}, keep), next: null, since: 0, danger: false, own: false, calm: 0}; }
+const miniKeep = m => m.place === null ? null : m.keep[m.place === 'seat' ? 'seat' : 'foot'];
 const miniBase = m => m.hand !== false;
 /* s: {now, foot, site, danger, held, hold, down, peek}. held: a finger is down or was a moment ago. hold: the size HOLD keeps, null in AUTO.
    down: down or dead, your body shows. peek: a 3D map or COMBAT VIEW is open, both need the large picture.
    Returns true when the size changed */
 function miniStep(m, s) {
   const was = m.big, place = s.foot ? (s.site ? 'site' : 'open') : 'seat';
-  if (m.place === null) m.place = place;
+  if (m.place === null) { m.place = place; if (m.hand === null) m.hand = miniKeep(m); else m.keep[place === 'seat' ? 'seat' : 'foot'] = m.hand; }
   if (place === m.place) m.next = null;
   else if (place !== m.next) { m.next = place; m.since = s.now; }
   if (s.held) { if (m.calm && !s.danger) m.calm = Math.max(m.calm, s.now - MINI.CALM + 1); return false; }
@@ -27,15 +28,15 @@ function miniStep(m, s) {
   else if (m.danger) { m.danger = false; m.calm = s.now; }
   if (m.next !== null) {
     const need = m.next === 'site' ? MINI.IN : m.next === 'seat' || m.place === 'seat' ? MINI.SEAT : MINI.OUT;
-    if (s.now - m.since >= need) { m.place = m.next; m.next = null; m.hand = null; }
+    if (s.now - m.since >= need) { const seat = m.place === 'seat'; m.place = m.next; m.next = null; if (seat !== (m.place === 'seat')) m.hand = miniKeep(m); }
   }
-  if (!m.danger && (!m.calm || s.now - m.calm >= MINI.CALM)) { m.calm = 0; m.own = false; }
+  if (!m.danger && (!m.calm || s.now - m.calm >= MINI.CALM)) { m.calm = 0; if (m.own) { m.own = false; m.hand = miniKeep(m); } }
   const base = s.hold == null ? miniBase(m) : !!s.hold;
   m.big = base && !s.peek && !(s.hold != null && s.down) && !((m.danger || m.calm) && !m.own);
   return m.big !== was;
 }
-/* a size chosen by hand holds until you are somewhere else. In a fight it stays through the fight too */
-function miniHand(m, big) { m.big = m.hand = !!big; m.own = m.danger || m.calm > 0; }
+/* a size chosen by hand is kept. In a fight only until it is over */
+function miniHand(m, big) { m.big = m.hand = !!big; m.own = m.danger || m.calm > 0; if (!m.own && m.place !== null) m.keep[m.place === 'seat' ? 'seat' : 'foot'] = m.hand; }
 /* being hit: a shield side fell under the game's HIT light, or the light stays on or comes again. One short light alone is a scrape (0.9 s in the
    recordings, 2 s and more under fire). r: null or what it gave before */
 function hitReal(r, lit, now, fell) {
@@ -204,7 +205,7 @@ MINI_PAGE_CSS = r"""
 
 MINI_JS = r"""
 /* ---------- the map on MAIN ---------- */
-const MB={on:false,kind:null,m:miniNew(),p:1,an:0,hr:null,hot:false,sw:null,down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
+const MB={on:false,kind:null,m:miniNew((()=>{try{return JSON.parse(localStorage.getItem('k7.big'))}catch(e){return null}})()),p:1,an:0,hr:null,hot:false,sw:null,down:new Set(),up:-1e9,flat:false,S:[0,0,1,1],M:[0,0,1,1],fz:null,sig:''};
 const mbDiv=(id,h)=>{const e=document.createElement('div');e.id=id;if(h)e.innerHTML=h;return e},mbBox=(e,r)=>{st(e,'left',r[0]+'px');st(e,'top',r[1]+'px');st(e,'width',Math.max(0,r[2])+'px');st(e,'height',Math.max(0,r[3])+'px')};
 const mbCalm=matchMedia('(prefers-reduced-motion:reduce)');
 const mmE=document.createElement('section'),ovrE=mbDiv('ovr','<div id="nls"><div id="mc"></div><div id="ml"></div><slot name="nside"></slot></div><button id="nmo" type="button" data-a="nmore" aria-label="More"><svg class="ic" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>'),phS=mbDiv('phS'),scP=mbDiv('scP'),DOCK=['nmap','nside'].map(n=>{const e=document.createElement('div');e.slot=n;e.className='navdock';return e});
@@ -214,7 +215,7 @@ const NAVM=document.querySelector('#page-nav .navmapp'),NAVL=document.querySelec
 /* the map is on screen: on its own page or in MAIN */
 window.K7MAP={on:()=>!!document.querySelector(MB.kind?'#page-ship.on':'#page-nav.on'),cls:(c,on)=>{for(const e of[document.getElementById('page-nav'),...DOCK])e.classList.toggle(c,!!on)},small:()=>!!MB.kind&&!mbBig(),docked:()=>MB.on,big:()=>mbBig(),
  /* the size without a fight, a 3D map or COMBAT VIEW: what HOLD keeps. A phone's map is its first card */base:()=>phone||miniBase(MB.m),/* a map's key in a fight: you want the map */want:()=>{if(MB.on&&MB.fight0&&!mbBig())mbTap(true)},
- /* AUTO again: the size that fits where you are, at once */auto:()=>{const b=MB.m.big;MB.m=miniNew();MB.m.big=b;L4=VT=0;if(MB.on)mbStep(true)}};
+ /* AUTO again: the size that fits where you are, at once */auto:()=>{const b=MB.m.big;MB.m=miniNew();MB.m.big=b;mbKeep();L4=VT=0;if(MB.on)mbStep(true)}};
 const mbBig=()=>MB.on&&MB.m.big;
 /* how MAIN shows it. col: the map in the flight column, its picture (horizon, suit) at the edge of the 3D view, the two trade places.
    two: a bar standing up has room for both, one over the other. card: a phone has a small card, a tap opens NAV */
@@ -245,8 +246,9 @@ function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggl
 function mbGo(){if(!MB.on)return;const to=MB.m.big?1:0,from=MB.p,n=++MB.an;if(to===from){mbShow();mbMeasure();mbPlace();return}
  const old=miniRects(MB.S,MB.M,from)[0];mbMeasure();if(mbCalm.matches){MB.p=to;mbShow();mbMeasure();mbPlace();return}
  mbFreeze(old);mbShow();mbMeasure();const t0=performance.now(),up=to>from,f=t=>{if(n!==MB.an)return;const q=Math.max(0,Math.min(1,(t-t0)/300));MB.p=from+(to-from)*q*q*(3-2*q);if(q<1){mbPlace(Math.abs(to-from)>.9?up:null);requestAnimationFrame(f)}else{MB.p=to;mbThaw();mbPlace()}};requestAnimationFrame(f)}
-function mbHand(big){if(big&&CV.manual)CV.on=CV.manual=false;miniHand(MB.m,big);if(HOLD.on){HOLD.big=!!big;K7HOLD.save()}mbGo()}
-/* you swapped the map with the ship: that holds */
+function mbHand(big){if(big&&CV.manual)CV.on=CV.manual=false;miniHand(MB.m,big);mbKeep();if(HOLD.on){HOLD.big=!!big;K7HOLD.save()}mbGo()}
+const mbKeep=()=>{try{localStorage.setItem('k7.big',JSON.stringify(MB.m.keep))}catch(e){}};
+/* you swapped the map with the ship */
 function mbTap(big){/* back to the map in a fight: it stays for this server */if(big&&MB.fight0)HOLD.stay=mbShard()||'?';K7HOLD.big(big);mbHand(big)}
 const mbShard=()=>((MODEL.log||{}).server||{}).shard||null;
 /* ---- the Mission Plan's stops on every map. A dashed way leads to the next one ---- */
@@ -328,8 +330,10 @@ const mbSmall=()=>MB.on&&!mbBig()&&!S.br&&S.life==='ok'&&seat!=='eva';
 function mbList(){const e=Q('#ml');if(!mbBig()){put(e,'');put(Q('#mc'),'');return}const b=S.br,c=Q('#mc');let h='',d='';MB.flat=true;S.br={sys:'system',loc:'local',surf:'surf'}[mapMode];try{d=S.sel?detail():'';put(c,d?`<div class="ls sel">${d}</div>`:'');if(MODEL.live)h=`<div class="ls sd">${mbSide(false,Math.max(60,(MB.room||150)-(d?c.offsetHeight+8:0)))}</div>`}finally{MB.flat=false;S.br=b}put(e,h)}
 /* no half rows in the list under the horizon */
 function mbTrim(){const e=Q('#list');if(!MB.on||S.br||!e.clientHeight||e.querySelector('.sd'))return;const h=e.clientHeight,L=[...e.children];let off=true;/* a heading goes with its rows */for(const c of L.reverse()){const x=c.offsetTop+c.offsetHeight>h+1||off&&c.tagName==='H4';if(!x)off=false;st(c,'visibility',x?'hidden':'')}}
+/* /showlocation is off until you want it: the first tap says what it does, the second switches it on */
+function clipOn(v){MB.clip=v==='ask';if(v!=='on')return;fetch(api('/api/telemetry/clip'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({on:true})}).then(r=>r.json()).catch(()=>({ok:false})).then(r=>{if(!r.ok)toast('i-bell','tip','/SHOWLOCATION NOT SWITCHED ON',true)})}
 /* taps: a place opens its card, a jump goal shows on the system map */
-function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView(v);return true}if(k==='map3'){if(mb3D()&&v!=='site')browse(v==='sys'?'system':'surf');else{if(mb3D())back();K7HOLD.pick(v)}return true}if(k==='hold'){HOLD.on?K7HOLD.off():K7HOLD.on();return true}if(k==='grow'){mbTap(true);return true}
+function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView(v);return true}if(k==='map3'){if(mb3D()&&v!=='site')browse(v==='sys'?'system':'surf');else{if(mb3D())back();K7HOLD.pick(v)}return true}if(k==='hold'){HOLD.on?K7HOLD.off():K7HOLD.on();return true}if(k==='clip'){clipOn(v);return true}if(k==='grow'){mbTap(true);return true}
  if(k==='side'){MB.tab=v;return true}if(k==='mk'){navDo(v);return true}
  if(k==='nmore'){const e=Q('#nls');e.scrollBy({top:e.clientHeight*.8,behavior:mbCalm.matches?'auto':'smooth'});return true}
  if(!mbBig())return false;const n=()=>decodeURIComponent(v);
@@ -346,5 +350,5 @@ function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView
 /* a tap on the small one makes it large, both ways */
 mmE.addEventListener('click',e=>{if(MB.kind==='card'){if(!e.target.closest('button'))go('nav');return}if(!mbBig()&&!e.target.closest('button'))mbTap(true)});
 {let d=null;const sc=Q('#sc');sc.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY]},true);sc.addEventListener('pointerup',e=>{const q=d;d=null;if(!q||!mbBig()||Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)return;e.stopPropagation();mbTap(false)},true)}
-document.addEventListener('click',e=>{if(!e.target.closest('#bezel .osb[data-p="nav"]'))return;/* a phone: the map goes back to its page before that opens */if(MB.kind==='card'){mbDock(null);mbShow();return}if(!MB.on)return;e.stopImmediatePropagation();e.preventDefault();if(!document.querySelector('#page-ship.on'))document.querySelector('#bezel .osb[data-p="ship"]').click(),mbTap(true);else mbTap(!MB.m.big)},true);
+document.addEventListener('click',e=>{if(!e.target.closest('#bezel .osb[data-p="nav"]'))return;/* a phone: the map goes back to its page before that opens */if(MB.kind==='card'){mbDock(null);mbShow();return}if(!MB.on)return;e.stopImmediatePropagation();e.preventDefault();if(!document.querySelector('#page-ship.on'))document.querySelector('#bezel .osb[data-p="ship"]').click();/* NAV is the map, a tap on the small ship brings the ship */if(!mbBig())mbTap(true)},true);
 """

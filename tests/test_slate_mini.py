@@ -35,10 +35,13 @@ class SizeTests(unittest.TestCase):
         r = self.play([[0, {}], [4000, {"foot": True}], [9000, {"site": True}], [16000, {"foot": False}]])
         self.assertEqual(r, {"out": [], "big": True})
 
-    def test_the_ship_by_hand_holds_until_you_are_somewhere_else(self):
-        r = self.play([[2000, {"big": False}], [20000, {"foot": True}]])
-        self.assertEqual([b for _, b in r["out"]], [False, True])
-        self.assertGreaterEqual(r["out"][1][0], 20000)
+    def test_the_ship_by_hand_is_kept_for_the_seat_and_on_foot(self):
+        r = self.play([[2000, {"big": False}], [9000, {"foot": True}], [20000, {"foot": False}]])
+        self.assertEqual([b for _, b in r["out"]], [False, True, False])          # on foot nothing was chosen: the map
+
+    def test_a_reload_keeps_it(self):
+        r = subprocess.run([NODE, "-"], input=M.MINI_MODEL_JS + "const o=k=>{const m=miniNew(k);miniStep(m,{now:1,foot:false});return m.big};process.stdout.write(JSON.stringify([o({seat:false}),o({foot:false}),o(null)]))", capture_output=True, text=True, timeout=30)
+        self.assertEqual(json.loads(r.stdout), [False, True, True])
 
     def test_the_edge_of_a_site_does_not_end_it(self):
         edge = [[3000 + 900 * i, {"site": bool(i % 2)}] for i in range(20)]
@@ -60,7 +63,7 @@ class SizeTests(unittest.TestCase):
         r = self.play([[3000, {"danger": True}], [4000, {"big": True}], [6000, {"danger": False}]])
         self.assertEqual(r, {"out": [[3000, False], [4000, True]], "big": True})
         r = self.play([[3000, {"danger": True}], [5000, {"danger": False}], [7000, {"big": False}]])
-        self.assertFalse(r["big"])                                        # and it doesn't come back afterwards
+        self.assertEqual(r["out"], [[3000, False], [15000, True]])        # the ship in a fight is no choice for later
 
     def test_the_ship_before_the_fight_is_the_ship_after_it(self):
         self.assertEqual(self.play([[1000, {"big": False}], [2000, {"danger": True}], [4000, {"danger": False}]])["out"], [[1000, False]])
@@ -399,6 +402,10 @@ class PageTests(unittest.TestCase):
     def test_a_tap_on_its_way_never_presses_what_came_under_it(self):
         self.assertIn("performance.now()-w.t<MINI.TURN&&on(e)", M.MINI_JS)
         self.assertIn("if(n==='pointerup'&&big)mbTap(true)", M.MINI_JS)
+
+    def test_nav_is_the_map(self):
+        self.assertIn("if(!mbBig())mbTap(true)},true);", M.MINI_JS)
+        self.assertNotIn("mbTap(!MB.m.big)", M.MINI_JS)
 
     def test_a_scrape_never_reaches_the_page_as_danger(self):
         self.assertNotRegex(M.MINI_JS, r"mbDanger=\(\)=>[^;]*a\.hit")

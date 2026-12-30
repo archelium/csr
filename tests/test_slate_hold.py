@@ -47,6 +47,7 @@ class Model(unittest.TestCase):
     def test_what_a_restart_brings_back(self):
         self.assertEqual(run("holdLoad(JSON.stringify({on:true,map:'site',sys:'x',far:0,big:1}))"), {"on": True, "map": "site", "sys": None, "far": False, "big": True, "glob": False, "stay": None})
         self.assertEqual(run("holdLoad(JSON.stringify({on:true,map:'sys',big:true,stay:'pub_x'})).stay"), "pub_x")
+        self.assertEqual(run("holdLoad(JSON.stringify({on:false,stay:'pub_x'}))")["stay"], "pub_x")       # in AUTO too
         for bad in ("null", "''", "'{'", "'[]'", "'{\"on\":true,\"map\":\"x\"}'"):
             self.assertFalse(run(f"holdLoad({bad})")["on"], bad)
 
@@ -64,6 +65,8 @@ class Page(unittest.TestCase):
         """no server, no new day: HOLD is on until AUTO is pressed"""
         js = sc_slate_hold.HOLD_JS + sc_slate_mini.MINI_JS + sc_slate_main.MAIN_JS
         self.assertEqual(len(re.findall(r"HOLD\.on=false", js)), 1)
+        self.assertEqual(len(re.findall(r"\bthis\.on\(\)", js)), 0)                # a map or a size you choose doesn't switch it on
+        self.assertEqual(len(re.findall(r"K7HOLD\.on\(\)", js)), 2)
         self.assertEqual(len(re.findall(r"K7HOLD\.off\(\)", js)), 2)         # the switch in the top bar and the one over the map
 
     def test_warnings_do_not_ask(self):

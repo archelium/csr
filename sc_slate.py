@@ -2072,7 +2072,7 @@ function applyModel(){const M=MODEL,f=M.flight;
     local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
    const held=holdMap(HOLD,{sys:sy,near,surf:surfOK(sy)});
    if(held){MAPF.key=want.key;if(mapView!==held.sys||mapMode!==held.mode&&!(held.mode==='sys'&&mapMode==='loc')){mapView=held.sys;mapMode=held.mode;localAnchor=null;MAPF.dirty=true}}
-   const r=held?{}:mapFollow(MAPF.key,want,MAPF.manual);if(!held){MAPF.key=r.key;MAPF.manual=r.manual}
+   const r=held?{}:mapFollow(MAPF.key,want,MAPF.manual);if(!held){const over=MAPF.manual&&!r.manual;MAPF.key=r.key;MAPF.manual=r.manual;/* a site's map comes back with it */if(over&&typeof LP!=='undefined'&&LP.view===false){LP.view=null;LP.no=false;planShow()}}
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
  const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">NO PLACES LOGGED</div>';
@@ -2382,9 +2382,10 @@ function mapWant(s) {
   /* station and gateway hangars have air and a floor too: SURFACE needs a planet or moon under you */
   else if (s.surf && s.onBody && (s.near || s.atmo || s.landed || (s.foot && !s.eva))) mode = 'surf';
   else if (s.deep > 0 && s.local) mode = 'loc';
-  return {sys: s.sys, mode: mode, key: s.sys + '|' + mode + '|' + (s.place || '')};
+  /* the situation, not the place: another system, down to a planet or up from it, out of the seat or into it */
+  return {sys: s.sys, mode: mode, key: s.sys + '|' + (mode === 'surf' ? 'surf' : 'sys') + '|' + (s.foot ? 'foot' : 'seat')};
 }
-/* follow the player unless they tapped since the situation last changed */
+/* follow the player unless they chose a map since the situation last changed */
 function mapFollow(prevKey, want, manual) {
   if (!want) return {apply: false, key: prevKey, manual: manual};
   if (want.key !== prevKey) return {apply: true, key: want.key, manual: false};

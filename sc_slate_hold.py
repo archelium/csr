@@ -1,7 +1,9 @@
 """AUTO and HOLD: who decides what Kestrel shows. One switch for all of it, in the top bar, on a phone and a bar standing up beside the maps' keys.
 
-AUTO: Kestrel picks the map (SITE, SURFACE, SPACE), how the planet is shown, the size of the map and the shields in a fight.
-HOLD: all of that stays as it is, on every server, until you change it. Picking another map or swapping the map with the ship by hand switches to HOLD.
+AUTO: Kestrel picks the map (SITE, SURFACE, SPACE), how the planet is shown, the size of the map and the shields in a fight. A map you choose
+stays until the situation changes: another system, down to a planet or up from it, out of the seat or into it (mapWant's key). AUTO brings
+everything back at once.
+HOLD: all of that stays as it is, on every server, until you change it. Only its own key switches it on.
 What comes through a HOLD: every alert and warning, your body on MAIN while you are down or dead, and the ship while its shields are hit.
 Go back to the map then and it stays until you leave the server (stay). The map still follows you, and
 inside a site the floor does too, that has its own keys.
@@ -39,7 +41,9 @@ function holdMap(H, o) {
 const holdSite = (H, can, auto) => can && (H.on ? H.map === 'site' : auto);
 /* a key over the map: 'on' and 'see' (it is shown), 'am' (held), 'no' (not here). k: its map, now: the one shown, can: it can be opened */
 const holdKey = (H, k, now, can) => H.on && H.map === k ? 'am' : k === now ? H.on ? 'see' : 'on' : can ? '' : 'no';
-function holdLoad(t) { let q = null; try { q = JSON.parse(t); } catch (e) {} return q && q.on && ['site', 'surf', 'sys'].includes(q.map) ? {on: true, map: q.map, sys: ['stanton', 'pyro', 'nyx'].includes(q.sys) ? q.sys : null, far: !!q.far, big: !!q.big, glob: !!q.glob, stay: typeof q.stay === 'string' ? q.stay : null} : {on: false, map: 'sys', sys: null, far: false, big: false, glob: false, stay: null}; }
+/* back to the map in a fight: the server it counts for, also in AUTO */
+const holdStay = q => q && typeof q.stay === 'string' ? q.stay : null;
+function holdLoad(t) { let q = null; try { q = JSON.parse(t); } catch (e) {} return q && q.on && ['site', 'surf', 'sys'].includes(q.map) ? {on: true, map: q.map, sys: ['stanton', 'pyro', 'nyx'].includes(q.sys) ? q.sys : null, far: !!q.far, big: !!q.big, glob: !!q.glob, stay: holdStay(q)} : {on: false, map: 'sys', sys: null, far: false, big: false, glob: false, stay: holdStay(q)}; }
 if (typeof module !== 'undefined') Object.assign(module.exports, {holdMap, holdSite, holdKey, holdLoad});
 """
 
@@ -56,10 +60,10 @@ window.K7HOLD={
  save(){HOLD.glob=SFV==='globe';try{localStorage.setItem('k7.hold',JSON.stringify({on:HOLD.on,map:HOLD.map,sys:HOLD.sys,far:HOLD.far,big:HOLD.big,glob:HOLD.glob,stay:HOLD.stay}))}catch(e){}this.say()},
  /* what is on screen stays. In a fight the size from before it, the ship is up until it is over */
  on(){if(HOLD.on)return;const h=typeof HERE!=='undefined'&&HERE;Object.assign(HOLD,{on:true,map:this.now(),sys:h&&mapView!==h.sys?mapView:null,far:!HOLD.near,big:!window.K7MAP||K7MAP.base()});this.save()},
- off(){if(!HOLD.on)return;HOLD.on=false;HOLD.stay=null;MAPF.manual=false;MAPF.key='';LP.view=null;LP.no=false;SFU=null;this.save();planShow();if(window.K7MAP)K7MAP.auto()},
+ /* AUTO, also pressed again: what you chose is over */off(){HOLD.on=false;HOLD.stay=null;MAPF.manual=false;MAPF.key='';LP.view=null;LP.no=false;SFU=null;this.save();planShow();if(window.K7MAP)K7MAP.auto()},
  /* one of the three keys, or a system */
- pick(k,sys){if(k==='surf'&&!this.can(k))return;this.on();Object.assign(HOLD,{map:k,sys:k==='sys'?sys||null:null,far:k==='surf'?!HOLD.near:HOLD.far});if(k==='site')planTab();else{LP.view=false;planShow();mapMode=k;if(k==='sys')mapView=sys||HERE.sys;localAnchor=null;drawMap()}this.save();if(window.K7MAP)K7MAP.want()},
- big(b){this.on();HOLD.big=!!b;this.save()},
+ pick(k,sys){if(k==='surf'&&!this.can(k))return;if(HOLD.on)Object.assign(HOLD,{map:k,sys:k==='sys'?sys||null:null,far:k==='surf'?!HOLD.near:HOLD.far});MAPF.manual=k!=='site';if(k==='site')planTab();else{LP.view=false;planShow();mapMode=k;if(k==='sys')mapView=sys||HERE.sys;localAnchor=null;drawMap()}this.save();if(window.K7MAP)K7MAP.want()},
+ big(b){if(HOLD.on)HOLD.big=!!b;this.save()},
  /* the switch in the top bar and on a phone's NAV page */
  say(){$$('.hds button').forEach(b=>{const h=b.dataset.hd==='1';b.className=h===HOLD.on?h?'am':'on':'';b.setAttribute('aria-pressed',h===HOLD.on)});const k=$('.hdk');if(k){k.textContent=HOLD.on?'HOLD':'AUTO';k.classList.toggle('on',!HOLD.on);k.classList.toggle('am',HOLD.on)}
   const n=this.now(),z=$('.navmapp .mapmodes [data-z="sys"]'),w=window.K7MAP&&K7MAP.docked()?'WHOLE SYSTEM':'SPACE';if(z&&z.textContent!==w)z.textContent=w;$$('.navmapp .mapmodes button:not(.hdk)').forEach(b=>b.classList.toggle('am',HOLD.on&&HOLD.map===n&&b.classList.contains('on')))}};

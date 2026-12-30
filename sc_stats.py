@@ -1085,7 +1085,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -1093,6 +1093,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
+                                   else set_read_clip(body) if parts.path.endswith("/clip")
                                    else _PIPS.do(body, _same_pc(self)) if parts.path.endswith("/pips")
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
@@ -1670,6 +1671,14 @@ def start_anti_afk(live):
     threading.Thread(target=_AFK.run, name="anti-afk", daemon=True).start()
 
 
+def set_read_clip(body):
+    """/showlocation on or off, from Kestrel's line for a missing position. Off by default, it reads the clipboard."""
+    on = body.get("on") if isinstance(body, dict) else None
+    if not isinstance(on, bool) or save_tlm_settings({"read_clip": on}) is None:
+        return {"ok": False}
+    return {"ok": True, "clip": on}
+
+
 def set_anti_afk(body):
     """{"on": bool} from Kestrel. {"ok", "afk"}."""
     on = body.get("on") if isinstance(body, dict) else None
@@ -1769,6 +1778,7 @@ def live_payload(live, sv=None, sp=None):
             mem = _SHARD_READER and _SHARD_READER.mem
             if mem:
                 srv["mem"] = {"used": mem["used"], "total": mem["total"], "age": round(time.time() - mem["t"])}
+            srv["clip"] = bool(tlm_settings().get("read_clip"))
             srv["display"] = _SHARD_READER.shown if _SHARD_READER and tlm_settings().get("read_name") else None
             pos = _SHARD_READER and _SHARD_READER.pos
             if pos and pos["id"] == srv.get("shard") and pos["t"] >= (srv.get("t") or 0):
@@ -12061,6 +12071,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                                            default=str))
             elif p == "/api/telemetry/sound":
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
+            elif p == "/api/telemetry/clip":
+                self._send(200, json.dumps(set_read_clip(_read_action_body(self))))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
             elif p == "/api/telemetry/refinery":

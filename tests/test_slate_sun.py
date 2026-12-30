@@ -67,9 +67,15 @@ class NoPosition(unittest.TestCase):
         return run("posLine(" + json.dumps(dict(self.ON, **o)) + ")")
 
     def test_it_says_what_brings_one(self):
-        self.assertEqual(self.line(), {"word": "NO POSITION", "cmd": "r_displayinfo 4"})
+        self.assertEqual(self.line(), {"word": "NO POSITION", "cmd": "r_displayinfo 4", "more": True})
+        self.assertEqual(self.line(clip=True), {"word": "NO POSITION", "cmd": "r_displayinfo 4", "more": False})
         for shown in (True, None):                      # it is on already, or CSR doesn't read the screen
-            self.assertEqual(self.line(shown=shown)["cmd"], "/showlocation")
+            self.assertEqual(self.line(shown=shown), {"word": "NO POSITION", "cmd": None, "more": True})          # typing /showlocation brings nothing yet
+            self.assertEqual(self.line(shown=shown, clip=True)["cmd"], "/showlocation")
+
+    def test_the_switch_says_that_it_reads_the_clipboard(self):
+        self.assertLess(sc_slate_sun.SUN_JS.index("READS THE CLIPBOARD"), sc_slate_sun.SUN_JS.index("TURN ON"))
+        self.assertIn("if(v!=='on')return;fetch(api('/api/telemetry/clip')", sc_slate_mini.MINI_JS)
 
     def test_only_where_a_position_would_be(self):
         for o in ({"live": False}, {"alive": False}, {"nopos": False}, {"near": False}, {"jump": True}, {"s": 3}):
