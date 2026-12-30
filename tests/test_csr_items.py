@@ -176,7 +176,7 @@ class Concepts(unittest.TestCase):
         self.assertIn("Battalion Core First Legion Tyrant", got[2])
         self.assertEqual(got[2].count("data-item"), 3)              # core, arms and legs, each once
         self.assertEqual(got[3], "vgl_backpack_heavy_01_01_01")
-        self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
+        self.assertEqual(got[4], sum(1 if "First Legion" in r[1] and 2 * n >= len(r[6]) else n + ("First Legion" in r[1]) for r in P["rows"] for n in [sum("First Legion" in s[1] for s in r[6])]))     # each look, one row where most of it is that
 
     def test_no_two_ships_with_one_name(self):
         """Editions stand on the page of their ship, all others need a name of their own."""
@@ -263,6 +263,33 @@ class Page(unittest.TestCase):
         self.assertEqual(got, ["cds_undersuit_01_01_01", "kap_combat_heavy_legs_01_01_01", "kap_combat_heavy_arms_01_01_01", "kap_combat_heavy_core_01_01_01", "kap_combat_heavy_helmet_01_01_01", "kap_combat_heavy_backpack_01_01_01"])
         self.assertEqual(node("itWear({},'undersuit','u','x')"), ["u"])
         self.assertEqual(node("itWear({},'helmet','h','Odd Helmet')"), ["cds_undersuit_01_01_01", "h"])
+
+    def test_a_set_is_filled(self):
+        """by the numbering where the helmet has another name, by the plain set where a color has no other parts"""
+        S = "const L=itSets(D.rows.map(r=>({c:r[0],n:r[1],sk:r[6],x:D.specs[r[5]]}))),N={};for(const r of D.rows)for(const [c,n] of [[r[0],r[1]],...r[6]])N[c]=n;"
+        got = node("(()=>{" + S + """return [['helmet','qrt_specialist_medium_helmet_01_05_01'],['core','kap_combat_heavy_core_01_01_01']].map(([s,c])=>itWear(L,s,c,N[c]).map(c=>N[c]))})()""")
+        self.assertEqual(got[0][1:5], ["Artimex Legs", "Artimex Arms", "Artimex Core", "Artimex Helmet Ultimatum"])
+        other = node("(()=>{" + S + """const c=Object.keys(N).find(c=>N[c]==='ORC-mkV Core Black');return itWear(L,'core',c,N[c]).map(c=>N[c])})()""")
+        self.assertIn("G-2 Helmet Black", other)
+        few = node("(()=>{" + S + """let all=0,few=0;for(const r of D.rows){const x=D.specs[r[5]];if(x.k!=='armor'||!['legs','arms','core','helmet'].includes(x.slot))continue;for(const [c,n] of [[r[0],r[1]],...r[6]]){all++;const q=itWear(L,x.slot,c,n);if(!q.includes(c))return 'lost '+c;if(q.filter(c=>c!=='cds_undersuit_01_01_01'&&!/backpack/.test(c)).length<4)few++}}return [all,few]})()""")
+        self.assertGreater(few[0], 2000)
+        self.assertLess(few[1], 300)          # 1,303 before: single helmets and jackets have no set in the game
+
+    def test_what_the_set_is_called(self):
+        S = "const L=itSets(D.rows.map(r=>({c:r[0],n:r[1],sk:r[6],x:D.specs[r[5]]}))),W={};for(const r of D.rows){const s=D.specs[r[5]].slot;if(D.specs[r[5]].k==='armor'&&s!=='undersuit')for(const [c,n] of [[r[0],r[1]],...r[6]])W[n]=itSetWord(L,s,c,n)}"
+        got = node("(()=>{" + S + """return ['Monde Core','Strata Helmet Onyx','ADP-mk4 Core Resolute','Deadhead Helmet','Fieldsbury Dark Bear Helmet','Carnifex Armor Core'].map(n=>W[n])})()""")
+        self.assertEqual(got[:5], ["Full Set", "Full Set, Mixed Looks", "Full Set, Mixed Looks", "", ""])
+        words = node("(()=>{" + S + """const T={};for(const n in W)T[W[n]]=(T[W[n]]||0)+1;return T})()""")
+        self.assertGreater(words["Full Set"], 1500)
+        self.assertIn("Set, 2 of 4 Parts", words)
+        self.assertNotIn("Set, 4 of 4 Parts", words)
+
+    def test_a_version_keeps_its_own_numbers(self):
+        """one row for the type, but its Redshift stands another climate than the plain one: the page gets both"""
+        n = {s[1]: (r, s[0]) for r in P["rows"] for s in [r[:2]] + r[6]}
+        a, b = n["Morozov-SH Helmet"], n["Morozov-SH Helmet Redshift"]
+        self.assertIs(a[0], b[0])
+        self.assertEqual((P["specs"][a[0][5]]["temp"], P["specs"][P["of"][b[1]][0]]["temp"]), ([-90, 115], [-97, 121]))
 
     def test_parts_of_an_edition(self):
         a = "{load:[['g1','a'],['g2','a'],['old','b'],['e','']]}"

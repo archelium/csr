@@ -201,7 +201,7 @@ function bpDetail(){
 
 // its model in the stage, where the Catalog has one. Armor starts as the picture: on the figure one piece is small
 function bp3d(r){ const box=$('.s-b3'); if(!box||!r||!r[2]||typeof shPlace!=='function'||location.protocol==='file:') return;
-  itLoad().then(()=>{ if(!IT.d||!box.isConnected) return; const cls=String(r[2]).toLowerCase(), q=IT.d.by[cls]; if(!q||q.k==='ship') return; shPlace(box,q.x.k==='armor'?q.c:cls,r[1],{},{tag:cls,own:true,...(q.x.k==='armor'?{wait:true,whole:q.x.slot==='undersuit',wear:solo=>solo?[cls]:itWear(IT.d.sets=IT.d.sets||itSets(IT.d.list),q.x.slot,cls,r[1])}:{skins:[[q.c,q.n],...q.sk]})}); }).catch(()=>{}); }
+  itLoad().then(()=>{ if(!IT.d||!box.isConnected) return; const cls=String(r[2]).toLowerCase(), q=IT.d.by[cls]; if(!q||q.k==='ship') return; shPlace(box,q.x.k==='armor'?q.c:cls,r[1],{},{tag:cls,own:true,...(q.x.k==='armor'?{wait:true,whole:q.x.slot==='undersuit',set:itSetWord(IT.d.sets=IT.d.sets||itSets(IT.d.list),q.x.slot,cls,r[1]),wear:solo=>solo?[cls]:itWear(IT.d.sets,q.x.slot,cls,r[1])}:{skins:[[q.c,q.n],...q.sk]})}); }).catch(()=>{}); }
 // ---- the page
 let bpSig='';
 function secBlueprints(){
