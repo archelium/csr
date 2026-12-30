@@ -147,7 +147,11 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### New in CSR
+- **Screenshot:** A button on the 3D view saves the picture without the buttons, up to 3840 pixels.
 - **Repair in 3D:** The Cambio SRT and the Multi-Tool switch to Repair, with its own beam. The Cambio changes its shape.
+
+### Improved
+- **3D View:** Needs much less of the processor while something moves, most of all on fast monitors.
 
 ### Fixed
 - **Reticles:** Binoculars, Myers, FocalWave, Jaeger and Basara show all parts in their place.
