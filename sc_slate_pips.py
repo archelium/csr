@@ -128,7 +128,7 @@ function dspSend(level){if(DSP.busy)return;DSP.busy=true;dspSay('SENDING');fetch
 /* stays until it is tapped away: the console may be open over the game */
 function dspStop(){let e=$('#dspn');if(e)return;e=document.createElement('div');e.id='dspn';e.className='tb4';e.setAttribute('role','alert');e.innerHTML='<b>STOPPED</b><div>Close the console in the game.</div><button type="button">OK</button>';e.addEventListener('click',x=>{if(x.target.closest('button'))e.remove()});app.append(e)}
 /* in the popup of the top bar, under ANTI-AFK */
-function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:dspLevel()}" class="${d?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':dspLevel()===4?'NOT READ · TRY LEVEL 4':'OFF')}</button></div>`}
+function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:dspLevel()}" class="${(DSP.msg==='OFF'?false:DSP.msg==='ON'||d)?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':dspLevel()===4?'NOT READ · TRY LEVEL 4':'OFF')}</button></div>`}
 afkRow=(o=>()=>o()+dspRow())(afkRow);
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(':is(#k2netpop,#dspSys) [data-dsp]');if(!b)return;e.preventDefault();dspSend(+b.dataset.dsp)},true);
 function ppName(){const e=$('#ppName');if(!PP.ren)return;PP.ren=false;if(e&&PP.ed){const n=pipName(e.value).trim();if(n)PP.ed.rows[PP.ed.i].name=n;e.blur()}}
