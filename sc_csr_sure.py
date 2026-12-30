@@ -13,7 +13,7 @@ SURE_CSS = r"""
 /* ==== are you sure ==== */
 #sureModal{z-index:200}
 /* .mb is also a mount in Loadouts, a window's text has no box */
-.modal .mb{background:none;box-shadow:none;border-radius:0}#sureModal.at{display:block;padding:0;background:none;backdrop-filter:none;pointer-events:none}#sureModal.at .modal{position:absolute;box-sizing:border-box;pointer-events:auto;width:max-content;min-width:12rem;max-width:min(21rem,calc(100vw - 16px));padding:.8rem .9rem .85rem;text-align:left;box-shadow:inset 0 0 0 1px var(--l3),var(--menu-shadow)}
+.modal .mb{background:none;box-shadow:none;border-radius:0}#sureModal.at.on{display:block}#sureModal.at{padding:0;background:none;backdrop-filter:none;pointer-events:none}#sureModal.at .modal{position:absolute;box-sizing:border-box;pointer-events:auto;width:max-content;min-width:12rem;max-width:min(21rem,calc(100vw - 16px));padding:.8rem .9rem .85rem;text-align:left;box-shadow:inset 0 0 0 1px var(--l3),var(--menu-shadow)}
 #sureModal.at .mh{font-size:1rem;margin:0 0 .15rem}#sureModal.at .mb{font-size:.9rem;line-height:1.4;margin:0 0 .75rem}#sureModal.at .mb:empty{display:none}#sureModal.at .mb p+p{margin-top:.1rem}#sureModal.at .mactions{justify-content:flex-end;gap:.45rem}#sureModal.at .mbtn{padding:.4rem .85rem;font-size:.9rem}@media(pointer:coarse){#sureModal.at .mbtn{padding:.65rem 1.1rem}}
 #sureMid[hidden]{display:none}#sureModal .nm{color:var(--tx);font-weight:var(--w-strong);overflow-wrap:anywhere}#sureModal .mb p{margin:0}#sureModal .mb p+p{margin-top:.35rem}
 .hx-a button.sure,.gr .hx-a button.sure{width:auto;padding:0 .6rem;white-space:nowrap;font-size:.82rem;font-weight:var(--w-strong);color:var(--bad);background:var(--menu-bg);box-shadow:inset 0 0 0 1px var(--bad)}.s-btn.sure{color:var(--bad)}

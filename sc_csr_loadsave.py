@@ -13,7 +13,7 @@ LOADSAVE_CSS = r"""
 .lo-v{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--gp)}.lo-v .s-bd{padding-top:.35rem;padding-bottom:.6rem}.lo-v .s-empty{padding:.6rem 0}
 .lo-w1{padding:.28rem 0}.lo-w1>div:first-child{display:flex;justify-content:space-between;gap:1rem}.lo-w1 b{font-weight:var(--w-strong);font-variant-numeric:tabular-nums}.lo-w1 b small,.lo-w1>small{color:var(--lb);font-weight:var(--w-text)}.lo-w1>small i{font-style:normal;margin-left:.6rem}.lo-w1 .w{color:var(--warn)}
 .lo-bar{height:1rem;margin:.3rem 0 .2rem;position:relative;background:var(--wellbg);box-shadow:inset 0 0 0 1px var(--l1)}.lo-bar i{position:absolute;inset:0 auto 0 0;background:linear-gradient(180deg,var(--accent-hi),var(--accent))}.lo-bar u{position:absolute;top:-.22rem;bottom:-.22rem;width:2px;margin-left:-1px;background:var(--tx)}
-.lo-mo{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.5rem;height:1.9rem;color:var(--lb)}.lo-mo:hover{color:var(--tx)}.lo-mo:focus-visible{outline:1px solid var(--accent-hi);outline-offset:-1px}.lo-mo svg{width:.8rem}.lo-mo[aria-expanded=true] svg{transform:rotate(180deg)}
+.lo-mo{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.5rem;height:1.9rem;color:var(--lb)}.lo-mo:hover{color:var(--tx)}.lo-mo:focus-visible{outline:1px solid var(--accent-hi);outline-offset:-1px}.lo-mo svg{width:.8rem}.lo-mo[aria-expanded=true] svg{transform:rotate(180deg)}
 #hgLow.all{overflow:auto;scrollbar-width:thin;align-content:start}.hg-b:not(.pk,.sz)>#hgLow.all{height:46vh}
 /* changing a part: the choice of what is changed is large, the row of parts makes room for the list */
 .hg-b.pp .hg-i{display:none}.hg-b.pp:not(.sz){grid-template-rows:minmax(0,.62fr) var(--gp) minmax(0,1fr)}
@@ -85,6 +85,8 @@ function loBars(now,stock){ const at=(R,k)=>R.find(r=>r.k===k), bar=(v,s,m)=>`<d
   const power=()=>{ const g=(R,k)=>(at(R,k)||{}).v, mk=g(now,'make'), us=g(now,'use'), l=g(now,'left'); if(mk==null||us==null||l==null) return ''; const p=loPower(l,g(stock,'left')), m=Math.max(mk,us)*1.05||1; return `<div class="lo-w1"><div><span>Power at Full Use</span><b class="${p.w?'w':''}">${p.t}</b></div>${bar(us,mk,m)}<small>Used ${itNum(us)}, Made ${itNum(mk)}</small></div>`; };
   const box=(t,b,no)=>secBox(t,'',b||`<div class="s-empty">${no}</div>`);
   return `<div class="lo-v">${box('Firepower',row('Burst Damage','burst')+row('Sustained Damage','steady'),'No Guns')}${box('Defense',row('Shield','shield')+row('Recharge','regen'),'No Shields')}${box('Power',power(),'Not Known')}</div>`; }
+// what the bars already say isn't repeated under More Numbers
+const LO_BARS=['burst','steady','shield','regen'];
 const loMoreBtn=()=>`<button type="button" class="lo-mo" data-lomore aria-expanded="${LO.more}">${LO.more?'Fewer Numbers':'More Numbers'}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>`;
 document.addEventListener('click',e=>{ if(!e.target.closest('[data-lomore]')) return; LO.more=!LO.more; try{ localStorage.setItem('csr_lo_more',LO.more?'1':''); }catch(x){} loDraw(); const b=$('[data-lomore]'); if(b) b.focus({preventScroll:true}); });
 try{ LO.more=localStorage.getItem('csr_lo_more')==='1'; }catch(e){}

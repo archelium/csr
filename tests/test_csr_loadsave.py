@@ -181,8 +181,12 @@ class Steps(unittest.TestCase):
         self.assertEqual(h.count("data-logs="), 7)          # five steps, Whole Set, the next one
         self.assertIn("Skip to Undersuit", h)
 
+    def test_a_step_stays_open_when_something_is_put_on(self):
+        a = page(self.ME + "low(); const b=GSV.at; loStep(gsPut(IT.d,LO.cur,gsSets(IT.d)[0])); return [b,GSV.at];")
+        self.assertEqual(a, ["armor", "armor"])
+
     def test_a_filled_loadout_opens_with_its_numbers(self):
-        a = page(self.ME + "LO.cur=gsPut(IT.d,LO.cur,gsSets(IT.d)[0]); const n=low(); GSV.at='armor'; return [n,low()];")
+        a = page(self.ME + "LO.cur=gsPut(IT.d,LO.cur,gsSets(IT.d)[0]); GSV.at=''; const n=low(); GSV.at='armor'; return [n,low()];")
         self.assertIn("Damage Reduction", a[0])
         self.assertIn("Next: Undersuit", a[1])
 
