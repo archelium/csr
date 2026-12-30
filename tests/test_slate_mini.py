@@ -398,6 +398,10 @@ class PageTests(unittest.TestCase):
         self.assertIn("mapMode=k==='surf'&&surfOK(mapView)?'surf':'sys'", M.MINI_JS)
         self.assertIn("K7MAP.d3()?null:holdMap(HOLD,", sc_slate.slate_html())
 
+    def test_on_an_upright_bar_the_cards_leave_the_map_free(self):
+        self.assertIn("bottom:calc(13px - var(--mh,0px))}", M.MINI_CSS)                        # below the map, over the ship or the body
+        self.assertIn("RTC.contains(c)&&!(MB.kind==='two'&&mbBig())", M.MINI_JS)               # FOLLOW stays at the map's edge
+
     def test_power_groups_are_lamps(self):
         html = sc_slate.slate_html()
         self.assertIn('<div class="plm ', html)
