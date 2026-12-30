@@ -135,7 +135,7 @@ import sc_update_ui
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.46"
+CSR_VERSION = "2.0.0-beta.47"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
