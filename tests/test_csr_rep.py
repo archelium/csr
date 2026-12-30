@@ -38,7 +38,7 @@ class Rep(unittest.TestCase):
 
     def test_every_faction_stands_once(self):
         h = self.page({"Fox": 370, "Wind (Standing)": 100, "Solo": 20})
-        self.assertEqual(self.coins(h), ["Fox", "Wind (Standing)", "Solo"])      # nearest to the next standing first
+        self.assertEqual(self.coins(h), ["Fox", "Solo", "Wind (Standing)"])      # by name
         t = re.sub(r"<[^>]+>", "|", h)
         self.assertIn("+ Security", t)
         self.assertIn("+ Hauling", t)
@@ -46,7 +46,20 @@ class Rep(unittest.TestCase):
 
     def test_the_coin_shows_the_kind_that_is_nearest(self):
         h = self.page({"Fox": 100, "Wind": 20, "Wind (Standing)": 300})
-        self.assertEqual(self.coins(h), ["Wind (Standing)", "Fox"])
+        self.assertEqual(self.coins(h), ["Fox", "Wind (Standing)"])
+
+    def test_sort_by(self):
+        have = {"Fox": 100, "Wind": 20, "Wind (Standing)": 300}
+        order = lambda by, **k: self.coins(self.page(have, "REP.by=%s;%sreturn draw()" % (json.dumps(by), "REP.all=true;" if k else "")))
+        self.assertEqual(order("next"), ["Wind (Standing)", "Fox"])
+        self.assertEqual(order("rep"), ["Wind (Standing)", "Fox"])
+        self.assertEqual(order("name", all=1), ["Fox", "Solo", "Wind (Standing)"])      # one alphabet, with and without rep
+        self.assertEqual(order("next", all=1), ["Wind (Standing)", "Fox", "Solo"])
+        self.assertEqual(order("broken"), ["Fox", "Wind (Standing)"])
+        h = self.page(have)
+        self.assertEqual(re.findall(r'<option value="(\w+)" (\w*)>([^<]+)', h), [("name", "selected", "Name"), ("next", "", "Next Rank"), ("rep", "", "Rep")])
+        self.assertNotIn("Nearest to the Next Standing", h)
+        self.assertEqual(self.page({"Wind": 20}, "secReputation();return REP.f"), "Wind")      # opens on one with rep, whatever the order
 
     def test_both_kinds_with_the_names_of_the_game(self):
         got = self.page({"Fox": 370}, "secReputation();return [repKinds('Wind (Standing)').map(repKind),repKinds('Fox').map(repKind),repKinds('Solo').map(repKind)]")

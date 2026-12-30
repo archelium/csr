@@ -456,7 +456,9 @@ function rulerSvg(f,target,W=880,y0=-14){
 
 // ==== reputation ====
 // a faction stands there once, with its one or two kinds of rep. f: the kind that is open, edit: the one you are typing the rep of
-const REP={f:null,all:false,edit:''};
+const REP={f:null,all:false,edit:'',by:(()=>{ try{ return localStorage.getItem('csr_rep_sort')||''; }catch(e){ return ''; } })()};
+// the order of the factions. The name is the one under the coin
+const REP_BY=[['name','Name'],['next','Next Rank'],['rep','Rep']], repBy=()=>REP_BY.some(x=>x[0]===REP.by)?REP.by:'name';
 // the kinds of a faction, named as in mobiGlas. The one without a name in the data is Hauling where the other one is Standing
 const repKinds=f=>Object.keys(planOf().rep).filter(k=>facBase(k)===facBase(f)).sort((a,b)=>a.length-b.length);
 const repKind=k=>facTrack(k)||(repKinds(k).some(x=>facTrack(x)==='Standing')?'Hauling':'Standing');
@@ -476,10 +478,10 @@ function repEdit(k){ const was=REP.edit; REP.edit=k; const e=repRedo(k?'.rp-e in
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&REP.edit&&e.target.closest&&e.target.closest('.rp-e')){ e.preventDefault(); e.stopPropagation(); repEdit(''); } },true);
 function secReputation(){
   if(!DATA.missions||!DATA.csr){ $('#content').innerHTML=`<div class="s-page">${headBox('Reputation')}${NO_DATA}</div>`; return; }
-  const P=planOf(), stand=DATA.csr.stand, nb=f=>(stand[f]||[]).reduce((a,x)=>a+x[3].length,0), on1=k=>repOn(repOf(k)), part=k=>repOf(k).need?repPart(k):-1, by={};
+  const P=planOf(), stand=DATA.csr.stand, nb=f=>(stand[f]||[]).reduce((a,x)=>a+x[3].length,0), on1=k=>repOn(repOf(k)), part=k=>repOf(k).need?repPart(k):-1, by={}, by1=repBy();
   Object.keys(P.rep).forEach(k=>(by[facBase(k)]=by[facBase(k)]||[]).push(k));
-  const L=Object.values(by).map(l=>{ const k=repBest(l.sort((a,b)=>a.length-b.length)); return {k,l,on:on1(k),nb:l.reduce((a,x)=>a+nb(x),0)}; }).sort((a,b)=>b.on-a.on||(a.on?part(b.k)-part(a.k):b.nb-a.nb)||a.k.localeCompare(b.k));
-  if(!P.rep[REP.f]) REP.f=L[0].k; if(REP.edit&&facBase(REP.edit)!==facBase(REP.f)) REP.edit='';
+  const L=Object.values(by).map(l=>{ const k=repBest(l.sort((a,b)=>a.length-b.length)); return {k,l,on:on1(k),n:facName(k)}; }).sort((a,b)=>(by1==='name'?0:b.on-a.on||(a.on?by1==='next'?part(b.k)-part(a.k):repOf(b.k).have-repOf(a.k).have:0))||a.n.localeCompare(b.n,'en',{sensitivity:'base'}));
+  if(!P.rep[REP.f]) REP.f=(L.find(x=>x.on)||L[0]).k; if(REP.edit&&facBase(REP.edit)!==facBase(REP.f)) REP.edit='';
   const f=REP.f, me=L.find(x=>x.l.includes(f)), r=repOf(f), S=stand[f]||[], on=repOn(r), at=S.reduce((a,x,i)=>r.have>=x[1]?i:a,0), nx=S[at+1], mb=Math.max(1,...S.map(x=>x[3].length));
   // the ones without rep are folded, unless there are no others or you look at one
   const some=L.filter(x=>x.on), rest=L.length-some.length, open=REP.all||!some.length||!me.on;
@@ -494,11 +496,12 @@ function secReputation(){
   let opens='';
   if(nx){ const kinds={}, miss=nx[3].map(bpRow).filter(x=>x&&!bpHas(x)), first=miss.filter(x=>{ const k=bpGroup(x[3])[0]+bpType(x); return kinds[k]?false:(kinds[k]=true); }), three=first.concat(miss.filter(x=>!first.includes(x))).slice(0,8);
     opens=secBox('Opens at '+esc(nx[0]),`${plural(nx[2],'Contract')}, ${plural(nx[3].length,'Blueprint')}`,three.length?`<div class="s-opn">${three.map(x=>`<button type="button" class="s-tile" data-bp="${attrEsc(x[0])}" title="${attrEsc(x[1])}">${bpPicOf(x,{st:'height:auto;flex:1;min-height:3.8rem'})}<span>${esc(x[1])}</span></button>`).join('')}</div>`:`<div class="s-empty" style="min-height:5rem">${nx[3].length?'You Own All of Them':'No New Blueprints at This Standing'}</div>`,'flex:1'); }
-  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation')}${line}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs ${open?'':'few'}">${facs}</div>${some.length&&rest?`<button type="button" class="s-facm" data-facall aria-expanded="${open}" ${me.on?'':'disabled'}>${open?'Hide Those Without Rep':`${fmt(rest)} More Without Rep`}</button>`:''}`)}<div class="s-col" style="gap:.7rem">${head}`+
+  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',`<span class="cd-s"><label for="repBy">Sort By</label><span class="selwrap"><select id="repBy">${REP_BY.map(([k,t])=>`<option value="${k}" ${k===by1?'selected':''}>${t}</option>`).join('')}</select></span></span>`)}${line}<div class="s-rep s-dn">${secBox('Factions','',`<div class="s-facs ${open?'':'few'}">${facs}</div>${some.length&&rest?`<button type="button" class="s-facm" data-facall aria-expanded="${open}" ${me.on?'':'disabled'}>${open?'Hide Those Without Rep':`${fmt(rest)} More Without Rep`}</button>`:''}`)}<div class="s-col" style="gap:.7rem">${head}`+
     (S.length?secBox('What Each Standing Opens','',`<div class="s-row s-st s-ch"><span></span><span>Standing</span><span class="s-r">Rep</span><span class="s-r">Contracts</span><span>New Blueprints</span><span></span></div>${steps}`):'')+secBox('Most Rep per Run, Available','',runs?`<div class="s-row s-ch" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem"><span>Contract</span><span class="s-r">${paid?'Rep':'Rep per Run'}</span>${paid?'<span class="s-r">aUEC</span><span class="s-r">per Hour</span>':''}<span class="s-r">Runs</span></div>${runs}`:'<div class="s-empty" style="min-height:3.4rem">No Open Contract</div>',opens?'':'flex:1')+opens+'</div></div></div>';
   const more=$('#content [data-facall]'); if(more) more.onclick=()=>{ REP.all=!open; redraw(); const n=$('#content [data-facall]'); if(n) n.focus({preventScroll:true}); };
   const C=$('#content'), each=(q,go)=>C.querySelectorAll(q).forEach(b=>b.onclick=()=>go(b));
   each('[data-facsel]',b=>{ const k=b.dataset.facsel; if(facBase(k)!==facBase(REP.f)) REP.f=k; REP.edit=''; repRedo(`[data-facsel="${CSS.escape(k)}"]`); if(innerWidth<=900) requestAnimationFrame(()=>{ const d=$('#content .s-rh'); if(d) d.scrollIntoView({block:'start'}); }); });      // the page is one column there, what you picked is below the coins
+  const sort=C.querySelector('#repBy'); if(sort) sort.onchange=()=>{ REP.by=sort.value; try{ localStorage.setItem('csr_rep_sort',REP.by); }catch(e){} repRedo('#repBy'); };
   each('[data-repkind]',b=>{ REP.f=b.dataset.repkind; REP.edit=''; repRedo(`[data-repkind="${CSS.escape(REP.f)}"]`); });
   each('[data-repedit]',b=>{ REP.f=b.dataset.repedit; repEdit(REP.f); });
 }
