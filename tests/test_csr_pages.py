@@ -158,7 +158,7 @@ class Markup(unittest.TestCase):
         css = re.sub(r"/\*.*?\*/", "", sc_csr_pages.PAGES_CSS, flags=re.S)
         for sel in re.findall(r"(?:^|\})\s*([^{}@]+)\{", css):
             for one in re.split(r",(?![^(]*\))", sel):
-                self.assertRegex(one.strip(), r"^(?:button|div)?\.s-", one)
+                self.assertRegex(one.strip(), r"^(?:button|div)?\.(?:s|rp)-", one)
 
     def test_attachments_are_no_ship_weapons(self):
         self.assertEqual(sc_stats._bp_classify("klwe_optics_rdot_x1_s1", "RD-1")[0], "Weapon attachments")
