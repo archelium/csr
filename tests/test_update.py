@@ -341,6 +341,7 @@ class UpdaterTests(Base):
 
     def test_no_asset_or_no_exe_can_not_start(self):
         self.rel = [gh("v2.0.0-beta.27", digest=None)]
+        self.clock += U.GAP_S
         self.u.check(force=True)
         self.assertFalse(self.u.state()["target"]["can"])
         self.assertFalse(self.u.start())
@@ -482,6 +483,7 @@ class UpdaterTests(Base):
     def test_checks_at_the_start_and_every_hour(self):
         new = lambda: U.Updater(self.host, "2.0.0-beta.26", self.data, self.exe, now=lambda: self.clock)      # noqa: E731, make() forces a check
         with mock.patch.object(U, "fetch_releases", return_value=[]) as get:
+            self.clock += U.GAP_S
             self.u.check(force=True)
             for wait, calls in ((U.CHECK_S - 1, 1), (1, 2), (60, 2)):
                 self.clock += wait
@@ -495,6 +497,94 @@ class UpdaterTests(Base):
             self.assertEqual(get.call_count, 2)
             new().check()                         # the next start asks
             self.assertEqual(get.call_count, 3)
+
+    def test_by_hand_not_twice_within_seconds(self):
+        with mock.patch.object(U, "fetch_releases", return_value=[]) as get:
+            for wait, calls in ((1, 0), (U.GAP_S - 1, 1), (1, 1), (U.GAP_S, 2)):
+                self.clock += wait
+                self.assertTrue(self.u.check(force=True))
+                self.assertEqual(get.call_count, calls)
+        self.clock += U.GAP_S
+        with mock.patch.object(U, "fetch_releases", side_effect=U.urllib.error.HTTPError("x", 403, "limit", {}, None)) as get:
+            self.assertEqual([self.u.check(force=True), self.u.check(force=True)], [False, False])     # no "all good" for the second
+            self.assertEqual(get.call_count, 1)
+        self.clock += U.GAP_S
+        with mock.patch.object(U, "fetch_releases", side_effect=OSError("down")):
+            self.assertFalse(self.u.check(force=True))
+        self.assertTrue(self.u.check(force=True))               # back online: no wait
+
+    def test_update_takes_the_newest(self):
+        """27 was found, 28 came out since: one click brings 28"""
+        self.rel.insert(0, gh("v2.0.0-beta.28"))
+        self.assertTrue(self.u.start())                 # checked a moment ago
+        self.done()
+        self.u._phase("idle")
+        self.clock += U.FRESH_S
+        self.assertTrue(self.u.start())
+        self.done()
+        self.assertEqual(self.installs, ["2.0.0-beta.27", "2.0.0-beta.28"])
+
+    def test_update_does_not_wait_for_github(self):
+        gate = threading.Event()
+        self.addCleanup(gate.set)
+        for how in (dict(side_effect=OSError("down")), dict(side_effect=lambda: gate.wait(20) and [])):
+            self.clock += U.FRESH_S
+            self.u._phase("idle")
+            with mock.patch.object(U, "fetch_releases", **how) as get, mock.patch.object(U, "FRESH_WAIT_S", .1):
+                t = time.monotonic()
+                self.assertTrue(self.u.start())
+                self.assertLess(time.monotonic() - t, 2)
+                self.assertEqual(get.call_count, 1)
+            self.done()
+        self.assertEqual(self.installs, ["2.0.0-beta.27"] * 2)
+        self.assertFalse(self.u.state()["check_error"])
+
+    def test_checks_off_and_looked_by_hand(self):
+        self.u.set_settings({"mode": "off"})
+        self.assertIsNone(self.u.state()["target"])
+        self.assertFalse(self.u.start())
+        self.clock += U.GAP_S
+        self.u.check(force=True)                        # Update Now of the shop prices
+        self.assertIsNone(self.u.state()["target"])
+        self.assertTrue(self.u.check_now())
+        s = self.u.state()
+        self.assertEqual((s["mode"], s["off"], s["target"]["version"]), ("off", True, "2.0.0-beta.27"))
+        self.clock += 9 * U.QUIET_S
+        with mock.patch.object(U, "fetch_releases") as get:
+            self.u.tick()
+        self.assertEqual((get.call_count, self.installs), (0, []))      # still nothing by itself
+        self.assertTrue(self.u.start())
+        self.done()
+        self.assertEqual((self.installs, self.u.mode()), (["2.0.0-beta.27"], "off"))
+        self.u.set_settings({"mode": "off"})
+        self.assertIsNone(self.u.state()["target"])
+
+    def test_a_failure_belongs_to_its_version(self):
+        """27 did not start on this PC, then 28 came out: the page must not say that of 28"""
+        self.u._phase("failed", target="2.0.0-beta.27", error="selftest")
+        self.clock += U.GAP_S
+        self.u.check(force=True)
+        self.assertEqual(self.u.st["phase"], "failed")
+        self.clock += U.GAP_S
+        self.rel.insert(0, gh("v2.0.0-beta.28"))
+        self.u.check(force=True)
+        self.assertEqual((self.u.st["phase"], self.u.state()["target"]["version"]), ("idle", "2.0.0-beta.28"))
+
+    def test_restart_now_asks_nothing(self):
+        self.clock += U.FRESH_S
+        self.u._phase("ready", target="2.0.0-beta.27")
+        with mock.patch.object(U, "fetch_releases") as get:
+            self.u.start()
+            self.done()
+        self.assertEqual(get.call_count, 0)
+
+    def test_a_list_that_comes_during_an_update_is_left(self):
+        """or the page would show 28 while 27 is loading"""
+        self.clock += U.GAP_S
+        self.rel.insert(0, gh("v2.0.0-beta.28"))
+        self.u.thread = mock.Mock(is_alive=lambda: True)
+        self.assertTrue(self.u.check(force=True))
+        self.assertEqual(self.u.state()["target"]["version"], "2.0.0-beta.27")
 
     def test_a_failed_check_waits(self):
         """the tick comes every 30 s: 5 minutes after the first failure, then twice as long, up to an hour"""
@@ -531,6 +621,7 @@ class UpdaterTests(Base):
 
     def test_failed_check_keeps_the_last_list(self):
         with mock.patch.object(U, "fetch_releases", side_effect=OSError("down")):
+            self.clock += U.GAP_S
             self.assertFalse(self.u.check(force=True))
         self.assertTrue(self.u.state()["check_error"])
         self.assertEqual(self.u.state()["target"]["version"], "2.0.0-beta.27")
