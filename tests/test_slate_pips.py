@@ -25,7 +25,7 @@ class DisplayInfoTests(unittest.TestCase):
         js = "const DSP={on1:0},o=[];" + fn + "o.push(dspLevel());DSP.on1=Date.now()-5000;o.push(dspLevel());DSP.on1=Date.now()-13000;o.push(dspLevel());process.stdout.write(JSON.stringify(o))"
         r = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=60)
         self.assertEqual(json.loads(r.stdout), [1, 1, 4])
-        self.assertIn("display)DSP.on1=0", P.PIPS_JS)       # read once: the next off starts at 1 again
+        self.assertIn("DSP.on1=0}const e=", P.PIPS_JS)       # read once: the next off starts at 1 again
 
 
 @unittest.skipUnless(NODE, "node not installed")

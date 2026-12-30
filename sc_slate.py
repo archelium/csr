@@ -891,6 +891,7 @@ SLATE_BODY = r"""
     <div class="sysgrid" id="sysgrid"></div>
     <div class="unit" id="sysNote" style="margin-top:8px"></div>
     <div id="netPanel"></div>
+    <div id="dspSys"></div>
    </div>
    <div class="panel cut pilotonly setpanel">
     <div class="ph">SETTINGS<span class="r">READ ONLY</span></div>

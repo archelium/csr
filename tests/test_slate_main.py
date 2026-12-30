@@ -202,7 +202,7 @@ console.log(JSON.stringify([off(n)<.05,off(g)<.05,navAt(.9,.9,{near:false,z:1,u,
 
     def test_the_display_reminder(self):
         src = re.search(r"function dispHint\(.*?\n", M.MAIN_JS).group(0)
-        code = "const DSP={msg:''},dspLevel=()=>1,ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('data-a=\"dsp:1\"');" \
+        code = "const DSP={msg:'',keep:0},dspLevel=()=>1,ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('data-a=\"dsp:1\"');" \
             "console.log(JSON.stringify([f(true,false),f(true,true),f(true,null),f(false,false),dispHint({live:true,log:null})]))"
         out = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out), [True, False, False, False, ""])
