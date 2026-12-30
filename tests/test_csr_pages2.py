@@ -111,9 +111,9 @@ class Logic(unittest.TestCase):
         self.assertEqual(got, [["Graphics Card", True], ["Memory", False], ["Video Memory", False], ["Upscaling", False]])
 
     def test_every_page_draws_with_and_without_data(self):
-        tabs = {"missions": [None], "combat": ["ships", "gear", "injuries"], "economy": ["money", "trades"], "flight": ["ships", "travel", "records"],
+        tabs = {"missions": [None], "combat": ["ships", "gear", "injuries", "legacy"], "economy": ["money", "trades"], "flight": ["ships", "travel", "records"],
                 "activity": ["play", "foot"], "stability": ["overview", "crashes", "connection", "inventory"],
-                "system": ["machine", "speed", "settings"], "orgs": [None], "legacy": ["pu", "ac"]}
+                "system": ["machine", "speed", "settings"], "orgs": [None]}
         got = page("(()=>{const out={};for(const [s,L] of Object.entries(%s)) for(const t of L) for(const v of [view(),{hours:0,sessions:0,avg_min:0,longest_h:0,active_days:0,streak:0}]){ section=s; if(t) p2TabOf[s]=t; "
                    "try{ SECTIONS[s].fn(v); out[s+t+(v===view())]=boxes.c.innerHTML; }catch(e){ out[s+t+(v===view())]='ERR '+e.stack; } } return out;})()" % json.dumps(tabs))
         for k, h in got.items():
@@ -189,7 +189,7 @@ class Texts(unittest.TestCase):
 @unittest.skipUnless(shutil.which("node"), "node not installed")
 class LegacyScopeTests(unittest.TestCase):
     def test_opens_on_all_time_and_gives_the_scope_back(self):
-        src = re.search(r"let scopeBack=null;\nfunction gotoSec\(sec\)\{.*?\n\}", sc_stats.HTML_TEMPLATE, re.S).group(0)
+        src = re.search(r"let scopeBack=null;\n.*?\nfunction gotoSec\(sec\)\{.*?\n\}", sc_stats.HTML_TEMPLATE, re.S).group(0)
         code = """let current='since-4.8',section='';const SECTIONS={legacy:{},combat:{}},render=()=>{},scrollToY=()=>{};
 let D={eras:{'since-4.8':{legacy:{pu:{has_data:false}}}},career:{legacy:{pu:{has_data:true}}},patches:{'4.3':{legacy:{pu:{has_data:true}}}}};const A=()=>D;
 """ + src + """;const o=[];const go=s=>{gotoSec(s);o.push(current)};
