@@ -79,7 +79,7 @@ def tones(cue):
     if cue == "rk_all":
         return bell(((392, 0, 0.8), (523, 0.35, 1.2)), 0.32)
     if cue == "joined":     # somebody new in the party: three soft notes up
-        return bell(((330, 0, 0.7), (392, 0.24, 0.7), (494, 0.48, 1.1)), 0.34)
+        return bell(((330, 0, 0.7), (392, 0.24, 0.7), (494, 0.48, 1.1)), 0.28)
     if cue == "find":
         return bell(((440, 0, 0.7), (330, 0.02, 0.7)), 0.3)
     if cue in ("launch", "arrive"):
