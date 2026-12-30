@@ -168,6 +168,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Kestrel in a PC Window:** Larger text and scrolling in small windows.
 - **Position From /showlocation:** Kept on Kestrel's maps with its age until the next one.
 - **Squad:** Reduced the time to reconnect after a lost connection.
+- **Confirmation:** Before everything that deletes, removes or resets something.
 - **Armor:** Maker in the Catalog and Loadouts. In 3D a single piece on the figure, with its full set, or alone.
 
 ### Fixed
