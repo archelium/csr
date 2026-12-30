@@ -37,6 +37,21 @@ class Rule(unittest.TestCase):
             self.assertNotRegex(t, r"Back to (Places|Search|Collection)", n)
             self.assertEqual(len(re.findall(r"\\u2039", t)), 1 if n == "sc_csr_steel.py" else 0, n)
 
+    def test_a_way_back_names_what_is_open_there(self):
+        """a ship said Your Ships wherever it came from, a place opened from a ship said Ship, 2026-12-30"""
+        got = P2.page("(()=>{ SHIP='Asgard'; const a=[backName('ship'),backName('overview'),backName('flight'),backName('nothing')]; SHIP='<b>'; a.push(backName('ship')); SHIP='Asgard'; a.push(pageName('ship','Asgard')); return a; })()")
+        self.assertEqual(got, ["Asgard", "Overview", "Flight &amp; Travel", "", "&lt;b&gt;", "Ship"])
+
+    def test_no_way_back_has_a_fixed_title_of_a_page(self):
+        """each goes through backName. What is fixed is the list a page belongs to"""
+        for n, t in CODE.items():
+            for a in re.findall(r"backLink\(([^,]*),", t):
+                self.assertNotIn(".title", a, n)
+
+    def test_a_ship_leads_back_to_where_it_was_opened(self):
+        got = P2.page("(()=>{ const r=[]; section='combat'; openShip('Asgard'); r.push(SHIP_FROM); section='ship'; openShip('M80'); r.push(SHIP_FROM); section='ships'; openShip('M80'); r.push(SHIP_FROM); return r; })()")
+        self.assertEqual(got, ["combat", "combat", "ships"])
+
     def test_order(self):
         got = P2.page("pageHead({back:backLink('Places','data-siteback'),h:'Hickes',small:'Research',find:findBox('q','Find',''),st:'<i>Fine</i>',rt:'<button>Last</button>'})")
         at = [got.index(x) for x in ("s-back", "<h1", "Hickes", "Research", 'class="rt"', "Fine", 'id="q"', "Last")]
@@ -51,7 +66,7 @@ class Pages(unittest.TestCase):
         head = h[:h.index('class="hg-b')]
         self.assertLess(head.index('data-lo="list"'), head.index('id="loName"'))
         acts = re.findall(r'data-(?:lo|rn)="(\w+)"', head[head.index('class="rt"'):])
-        self.assertEqual(acts, ["undo", "share", "open", "share", "open", "copy", "stock", "gone", "discard", "save"])
+        self.assertEqual(acts, ["undo", "share", "open", "share", "open", "fresh", "copy", "stock", "gone", "discard", "save"])
         menu = head[head.index('id="loMenu"'):head.index('id="loState"')]
         self.assertIn('data-lo="gone"', menu)
         for w in ("Share", "Randomize"):

@@ -87,7 +87,7 @@ const FS_ROWS={
     return D.list.flatMap(r=>{ const s=[FS_KIND[r.k]||'',r.m].filter(Boolean).join(', '), k=`${title[r.k]||''} ${r.cl||''}`, had=old[r.c]&&old[r.c].filter(n=>n!==r.n); return [{g:'Catalog',n:r.n,s:had&&had.length?`${s}, Was ${had[0]}`:s,k:k+' '+(had||[]).join(' '),id:r.c,f:r.c,old:had},...r.sk.map(([c,n])=>({g:'Catalog',n,s,k,id:c,f:r.c,look:r.c}))]; }); },
   // planets, moons and systems too, their id is a text: 'body Hurston', 'system nyx'
   Places:()=>{ const n={}, m=PLC.s.map(()=>0); PLC.p.forEach((p,i)=>{ n[p[1]]=(n[p[1]]||0)+1; m[pSys(i)]++; });
-   return [...PLC.b.map((b,i)=>({g:'Places',n:b[0],s:[b[2]?`Moon of ${b[2]}`:'Planet',PLC.s[b[1]][1],n[i]?plural(n[i],'Place'):''].filter(Boolean).join(', '),k:'body planet moon',id:'body '+b[0]})),...PLC.s.map((s,i)=>({g:'Places',n:s[1],s:`Star System, ${plural(m[i],'Place')}`,k:'star system',id:'system '+s[0]})),...PLC.p.map((p,i)=>({g:'Places',n:p[0],s:()=>[pType(i)[0],pBody(i)?pBody(i)[0]:`In Space, ${PLC.s[pSys(i)][1]}`,plHint(i)].filter(Boolean).join(', '),k:PLC.hay[i],id:i,plan:hasPlan(i)}))]; },
+   return [...PLC.b.map((b,i)=>({g:'Places',n:b[0],s:[b[2]?`Moon of ${b[2]}`:'Planet',PLC.s[b[1]][1],n[i]?plural(n[i],'Place'):''].filter(Boolean).join(', '),k:'body planet moon',id:'body '+b[0]})),...PLC.s.map((s,i)=>({g:'Places',n:s[1],s:`Star System, ${plural(m[i],'Place')}`,k:'star system',id:'system '+s[0]})),...PLC.p.map((p,i)=>({g:'Places',n:p[0],s:()=>[plType(i),pBody(i)?pBody(i)[0]:`In Space, ${PLC.s[pSys(i)][1]}`,plHint(i)].filter(Boolean).join(', '),k:PLC.hay[i],id:i,plan:hasPlan(i)}))]; },
   Loadouts:()=>{ const K=loKept(); return [...Object.values(K).filter(L=>!loSaved(L.id)),...LO.list.map(L=>K[L.id]||L)].map(L=>({g:'Loadouts',n:L.name,s:L.kind==='person'?'Gear':(loItem(L.of)||{}).n||'Ship',k:'loadout',id:L.id,mine:1})); }};
 const fsGot={Catalog:()=>!!IT.d,Places:()=>!!PLC,Loadouts:()=>!!LO.list&&!!IT.d};
 function fsTake(g){ FS.st[g]='ok'; FS.big[g]=FS_ROWS[g]().map(fsEntry); }
@@ -128,7 +128,7 @@ function fsPick(e){ if(!e) return;
 const FS_PAGES={'Your Ships':['ships',q=>{ SHIP_Q=q; }],Loadouts:['loadouts',q=>Object.assign(LO,{view:'',cmp:null,find:q,every:false,pop:''})],Catalog:['items',q=>{ delete FL.s['items '+IT.kind]; Object.assign(IT,{sel:null,q,sort:null}); }],Blueprints:['blueprints',q=>{ bpReset(); Object.assign(BP,{key:null,from:'',q}); }],
   Places:['places',q=>{ SITE.i=null; Object.assign(PL,{mine:false,q,sys:null,body:null,sv:null,pl:'',by:'type',back:'',pick:null}); PL.grp.clear(); if(PL.i==null) PL.i=placesFirst(); PL.at=null; }]};
 // the page you are on by its name, for the way back
-const fsHere=()=>section==='ship'&&SHIP?SHIP:section==='items'&&IT.sel&&IT.d&&IT.d.by[IT.sel]?IT.d.by[IT.sel].n:section==='blueprints'&&BP.key!=null&&bpRow(BP.key)?bpRow(BP.key)[1]:section==='loadouts'&&LO.view==='one'&&LO.cur?LO.cur.name:section==='places'&&SITE.i!=null&&PLC?plcP(SITE.i)[0]:(SECTIONS[section]||{}).title||'';
+const fsHere=()=>section==='places'&&SITE.i!=null&&PLC?plcP(SITE.i)[0]:pageName(section);
 function fsShow(g){ const P=FS_PAGES[g]; if(!P||!SECTIONS[P[0]]){ FS.all.add(g); fsDraw(); return; } const q=FS.q.trim(), t=fsHere(), w=whState(whNow()).wh; fsRun(()=>{ P[1](q); FS.ret={at:P[0],t,w}; gotoSec(P[0]); }); }
 // the way back on that page. pageHead asks for it
 const fsBack=()=>FS.ret&&FS.ret.at===section?backLink(esc(FS.ret.t),'data-fsback'):'';
