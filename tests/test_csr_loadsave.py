@@ -81,6 +81,24 @@ class Saving(unittest.TestCase):
 
 
 @unittest.skipUnless(T.NODE, "needs node")
+class Start(unittest.TestCase):
+    def test_a_ship_with_loadouts_asks_which(self):
+        a = page("LO.list=[OLD,{...OLD,id:'savedtwo',name:'Two'}]; LO.find='asgard'; LO.pop='anvl_asgard'; loBody(); const h=El('#loBody').innerHTML; LO.pop=''; loBody(); return [h,El('#loBody').innerHTML,loHave('anvl_asgard').length,loHave('orig_m80').length];")
+        menu = a[0].split('class="lo-pop"')[1]
+        self.assertIn('data-loc="savedone"', menu)
+        self.assertIn('data-loc="savedtwo"', menu)
+        self.assertIn('data-lofresh="anvl_asgard"', menu)
+        self.assertNotIn("lo-pop", a[1])
+        self.assertIn('aria-haspopup="menu" aria-expanded="false"', a[1])
+        self.assertEqual(a[2:], [2, 0])
+
+    def test_names_stay_text(self):
+        h = page("LO.list=[{...OLD,name:EVIL}]; LO.pop='anvl_asgard'; LO.find='asgard'; loBody(); return El('#loBody').innerHTML;")
+        self.assertIn("&lt;img src=x", h.split('class="lo-pop"')[1])
+        self.assertNotIn("<img src=x", h)
+
+
+@unittest.skipUnless(T.NODE, "needs node")
 class Bars(unittest.TestCase):
     def test_short_only_when_worse_than_stock(self):
         self.assertEqual(page("return [loPower(5,5),loPower(-1,5),loPower(-16,-16),loPower(-2,-4),loPower(-5,-4),loPower(0,3)].map(p=>[p.t,p.w]);"),
@@ -93,6 +111,40 @@ class Bars(unittest.TestCase):
     def test_every_number_is_still_there(self):
         a = page("LO.more=true; LO.cur={...OLD}; LO.base=loKey(LO.cur); LO.view='one'; HG.pick=''; loPage(); const h=El('#hgLow').innerHTML; return loStats(IT.d,LO.cur).map(r=>r.n).filter(n=>!h.includes(`>${n}</span>`)).concat(loCards(loStats(IT.d,LO.cur)).map(c=>c[0]).filter(t=>!h.includes(t.replace('&','&'))));")
         self.assertEqual(a, [])
+
+
+@unittest.skipUnless(T.NODE, "needs node")
+class Steps(unittest.TestCase):
+    ME = "LO.at=Date.now(); globalThis.requestAnimationFrame=()=>{}; loNew('person'); const S=()=>loSlots(IT.d,LO.cur), low=()=>{ LO.view='one'; loPage(); return El('#content').innerHTML; }; "
+
+    def test_where_each_step_starts(self):
+        a = page(self.ME + "const f=k=>gsFirst(S(),k), e=GS.map(g=>f(g[0])); LO.cur=gsPut(IT.d,LO.cur,gsSets(IT.d)[0]); return [e,GS.map(g=>f(g[0]))];")
+        self.assertEqual(a[0], [None, "undersuit", None, None, None])
+        self.assertEqual(a[1][:3], [None, "undersuit", "p"])
+
+    def test_every_set_goes_on_whole(self):
+        a = page(self.ME + "const R=gsSets(IT.d), E={kind:'person',of:'',items:{}}; return [R.length,R.filter(s=>{ const N=gsPut(IT.d,E,s); return !gsWorn(N,s)||loSlots(IT.d,N).some(q=>q.bad)||Object.keys(N.items).length!==Object.keys(s.p).length; }).map(s=>s.n),R.filter(s=>new Set(['helmet','core','arms','legs'].map(k=>IT.d.by[s.p[k]].m)).size>1).map(s=>s.n)];")
+        self.assertGreater(a[0], 200)
+        self.assertEqual(a[1], [])
+        self.assertEqual(a[2], [])                          # one maker for all four pieces
+
+    def test_a_set_keeps_what_it_does_not_bring(self):
+        a = page(self.ME + "const R=gsSets(IT.d), s=R.find(s=>!s.p.undersuit), u=loChoices(IT.d,S().find(q=>q.id==='undersuit'))[0].c; LO.cur=loPut(IT.d,LO.cur,[S().find(q=>q.id==='undersuit')],u); return gsPut(IT.d,LO.cur,s).items.undersuit.c===u;")
+        self.assertTrue(a)
+
+    def test_empty_slots_say_their_name_and_what_they_wait_for(self):
+        h = page(self.ME + "return low();")
+        for n in ("Helmet", "Core", "Primary", "Sidearm"):
+            self.assertIn(f'title="{n}">{n}</span>', h)
+        self.assertIn("Needs a Core or an Undersuit", h)
+        self.assertNotIn("Empty Slot", h)
+        self.assertEqual(h.count("data-logs="), 7)          # five steps, Whole Set, the next one
+        self.assertIn("Skip to Undersuit", h)
+
+    def test_a_filled_loadout_opens_with_its_numbers(self):
+        a = page(self.ME + "LO.cur=gsPut(IT.d,LO.cur,gsSets(IT.d)[0]); const n=low(); GSV.at='armor'; return [n,low()];")
+        self.assertIn("Damage Reduction", a[0])
+        self.assertIn("Next: Undersuit", a[1])
 
 
 if __name__ == "__main__":

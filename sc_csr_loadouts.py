@@ -7,6 +7,7 @@ slots and slots of unknown size keep their stock part. The sums are the ones a s
 game can answer has no number: damage over time with heat and ammo, the signature in flight, how several pieces of armor add up."""
 
 import sc_csr_editions
+import sc_csr_loadgear
 import sc_csr_loadsave
 import sc_csr_shiplog
 
@@ -226,7 +227,7 @@ const loPost=b=>fetch('/api/loadouts',{method:'POST',headers:{'Content-Type':'ap
 const loName=n=>{ const T=new Set((LO.list||[]).map(x=>x.name)); let i=2, m=n; while(T.has(m)) m=`${n} ${i++}`; return m; };
 // a new one starts as it is, that is no change. dirty: it brings something with it that isn't saved anywhere
 const loNew=(kind,of,items,dirty)=>{ const L={id:hgId(),name:loName(kind==='ship'?IT.d.by[of].n:'Gear'),kind,of:of||'',items:items||{}}; loUse(L,dirty?'':loKey(L)); LO.auto=L.name; LO.pure=L; loShow(); };
-const loShow=()=>{ Object.assign(HG,{open:'',pick:'',who:'',was:null,sort:0,up:null}); if(LO.cur&&LO.cur.kind==='ship'){ const p=/PTU|EPTU/i.test(LO.cur.game||'')&&IT.d&&IT.d.other; if(!p) HG.v=''; else if(!HG.v) setTimeout(()=>hgVersion('ptu')); } Object.assign(LO,{view:'one',slot:null,all:false,q:'',hist:[],say:null,cmp:null}); gotoSec('loadouts'); };
+const loShow=()=>{ Object.assign(HG,{open:'',pick:'',who:'',was:null,sort:0,up:null}); if(LO.cur&&LO.cur.kind==='ship'){ const p=/PTU|EPTU/i.test(LO.cur.game||'')&&IT.d&&IT.d.other; if(!p) HG.v=''; else if(!HG.v) setTimeout(()=>hgVersion('ptu')); } Object.assign(LO,{view:'one',slot:null,all:false,q:'',hist:[],say:null,cmp:null}); GSV.at=''; gotoSec('loadouts'); };
 // ---- a step: what it was before is kept for Undo, and said in a line at the bottom when something went away
 const loSay=(text,undo)=>{ clearTimeout(LO.st); LO.say=text?{text,undo}:null; if(text) LO.st=setTimeout(()=>{ LO.say=null; const e=$('.hg-u'); if(e) e.remove(); },9000); };
 const loSaid=()=>LO.say?`<div class="hg-u" role="status"><span class="s-cutoff">${esc(LO.say.text)}</span><button type="button" class="s-btn s p" data-lo="undone">Undo</button></div>`:'';
@@ -298,12 +299,13 @@ const loPicked=o=>`<section class="s-sec pk-b"><div class="pk-n">${loPicOf(o.cur
 function loFigure(L){
   const D=IT.d, S=loSlots(D,L), sums=loSums(D,L), s=S.find(q=>q.id===LO.slot&&!(q.shut&&!q.cur))||null; LO.slot=s?s.id:null;
   const head=loHead(L,'','',Object.keys(L.items).length);
-  const tag=q=>loPart({attr:`data-los="${attrEsc(q.id)}" data-hg3="${attrEsc(q.id)}"`,on:q===s,ids:q.ids,n:1,cur:q.cur,need:q.shut&&!q.cur?q.need||'Fixed':'',sub:q.kind==='attachment'?q.n.split(', ')[1]:q.n,chg:!!q.stock&&q.cur!==q.stock,bad:q.bad?D.spec(q.cur)?'Does Not Fit':'Not in the Catalog':'',fix:q.shut&&!q.cur,free:!!q.cur,cls:q.kind==='attachment'?'lo-at':''});
-  const cards=sums.map(([t,R])=>secBox(t,'',`<div class="it-f">${R.map(([k,v,u])=>`<span>${k}</span><b>${itNum(v)}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`)).join(''), show=S.find(q=>q.cur&&!q.bad); let low=`<div class="hg-v">${cards||'<div class="s-empty">Pick Your Gear</div>'}</div>`;
+  const tag=q=>loPart({attr:`data-los="${attrEsc(q.id)}" data-hg3="${attrEsc(q.id)}"`,on:q===s,ids:q.ids,n:1,cur:q.cur,need:q.cur?'':q.kind==='attachment'?q.n.split(', ')[1]:q.n,sub:q.cur?q.kind==='attachment'?q.n.split(', ')[1]:q.n:q.shut?q.need:'Empty',chg:!!q.stock&&q.cur!==q.stock,bad:q.bad?D.spec(q.cur)?'Does Not Fit':'Not in the Catalog':'',fix:false,free:!!q.cur,cls:q.kind==='attachment'?'lo-at':''});
+  const cards=sums.map(([t,R])=>secBox(t,'',`<div class="it-f">${R.map(([k,v,u])=>`<span>${k}</span><b>${itNum(v)}${u?` <small>${u}</small>`:''}</b>`).join('')}</div>`)).join(''), show=S.find(q=>q.cur&&!q.bad); let low='';
   if(s){ const cur=s.cur&&D.by[s.cur], title={armor:s.n,weapon:s.n,attachment:s.n.replace(', ',' ')}[s.kind], look=cur&&cur.sk.length&&!s.shut?`<span class="selwrap"><select id="loLook" aria-label="Look">${[[cur.c,cur.n],...cur.sk].map(([c,n])=>`<option value="${attrEsc(c)}" ${c===s.cur?'selected':''}>${esc(n)}</option>`).join('')}</select></span>`:'';
     low=`<div class="hg-2">${loPicked({cur:s.cur,n:1,sub:esc([title,s.stock&&s.cur!==s.stock?'Stock: '+loTitle(s.stock):''].filter(Boolean).join(', ')),look,find:'loQ',hint:s.shut?'':'Find '+(s.kind==='armor'?({helmet:'a Helmet',core:'a Core',arms:'Arms',legs:'Legs',undersuit:'an Undersuit',backpack:'a Backpack'}[s.t]):s.kind==='weapon'?'a Weapon':'an Attachment'),tools:['attachment'].includes(s.kind)||s.shut?'':`<small class="s-m">${itCols(loCol(s))[0][0]}</small>`,stock:!!s.stock&&s.cur!==s.stock,off:!!s.cur,back:'data-los=""',body:s.shut?`<div class="s-empty">${s.need}</div>`:`<div id="loF"></div><div class="pk-l lo-k2" id="loK" data-keep="part ${attrEsc([s.kind,s.t].join(' '))}"></div>`})}<div class="hg-c" data-keep="hc">${cards}</div></div>`; }
-  $('#content').innerHTML=`<div class="s-page hg">${head}<div class="hg-b ${s?'pk':''}"><div class="hg-s lo-fig"><div class="hg-vw"><div class="it-pic">${show?itPic({...loItem(show.cur),c:show.cur},{now:1,s:480}):''}</div><small class="hg-q" role="status"></small><svg class="ln" aria-hidden="true"></svg><div class="hg-t l" data-keep="hl">${S.filter(q=>q.group==='body').map(tag).join('')}</div><div class="hg-t r" data-keep="hr">${S.filter(q=>q.group==='arms').map(tag).join('')}</div></div></div><div class="hg-z" role="separator" aria-orientation="horizontal" aria-label="3D View Size" tabindex="0"></div><div id="hgLow" style="min-height:0;display:grid">${low}</div></div>${loSaid()}</div>`;
-  hgName(); if(s&&$('#loQ')){ $('#loQ').oninput=e=>{ LO.q=e.target.value; pkSave(); loRows(s); }; loRows(s); } const k=$('#loLook'); if(k) k.onchange=()=>{ const c=k.value; loStep(loPut(D,loKnown(LO.cur),[s],c)); const n=$('#loLook'); if(n) n.focus({preventScroll:true}); };
+  low=gsLow(L,S,s,low,cards);
+  $('#content').innerHTML=`<div class="s-page hg">${head}<div class="hg-b gst ${s?'pk pp':gsAt(L,s)==='sum'?'sum':''}"><div class="hg-s lo-fig"><div class="hg-vw"><div class="it-pic">${show?itPic({...loItem(show.cur),c:show.cur},{now:1,s:480}):''}</div><small class="hg-q" role="status"></small><svg class="ln" aria-hidden="true"></svg><div class="hg-t l" data-keep="hl">${S.filter(q=>q.group==='body').map(tag).join('')}</div><div class="hg-t r" data-keep="hr">${S.filter(q=>q.group==='arms').map(tag).join('')}</div></div></div><div class="hg-z" role="separator" aria-orientation="horizontal" aria-label="3D View Size" tabindex="0"></div><div id="hgLow" style="min-height:0;display:grid">${low}</div></div>${loSaid()}</div>`;
+  hgName(); gsWire(); if(s&&$('#loQ')){ $('#loQ').oninput=e=>{ LO.q=e.target.value; pkSave(); loRows(s); }; loRows(s); } const k=$('#loLook'); if(k) k.onchange=()=>{ const c=k.value; loStep(loPut(D,loKnown(LO.cur),[s],c)); const n=$('#loLook'); if(n) n.focus({preventScroll:true}); };
   hgPoint();
   const on=q=>q.cur&&!q.bad, base='cds_undersuit_01_01_01', worn=S.filter(q=>q.kind==='armor'&&on(q)).map(q=>q.cur);
   shPlace($('.lo-fig .it-pic'),base,'Your Gear',{},{tag:base,own:true,title:loTitle,busy:hgWait,has:Object.fromEntries(S.filter(on).map(q=>[q.id,q.cur])),only:true,whole:true,wear:()=>worn,carry:()=>S.filter(q=>q.kind==='weapon'&&on(q)).map(q=>({slot:q.id,c:q.cur,n:q.n,own:(D.with||{})[q.cur],att:S.filter(a=>a.id.startsWith(q.id+'/')&&on(a)).map(a=>[a.t,a.cur])})),move:v=>{ hgRoom(v); hgLines(); const q=$('.lo-fig .hg-q'); if(q){ const R=v&&SH.lost?SH.lost.map(loTitle):[]; q.textContent=R.length?'Not Shown in 3D: '+R.slice(0,3).join(', ')+(R.length>3?` and ${R.length-3} More`:''):''; } }});
@@ -474,7 +476,7 @@ document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`
   else if(b=t('looff')){ const id=b.dataset.looff; sureTwice(b,'Remove?',()=>loOut(id,true)); }
   else if(b=t('lostock')){ const id=b.dataset.lostock; sureTwice(b,id==='paint'?'Factory Paint?':'Back to Stock?',()=>loOut(id,false)); }
   else if(b=t('loc')){ const id=b.dataset.loc; if(LO.cmp&&LO.view!=='cmp'){ LO.cmp=LO.cmp.includes(id)?LO.cmp.filter(x=>x!==id):[...LO.cmp,id]; if(LO.cmp.length===2) LO.view='cmp'; loDraw(); } else loOpen(id); }
-  else if(b=t('los')){ LO.slot=LO.slot===b.dataset.los?null:b.dataset.los; pkLoad(); loDraw(); const n=document.querySelector(`[data-los="${CSS.escape(LO.slot||b.dataset.los)}"]`); if(n) n.focus({preventScroll:true}); }
+  else if(b=t('los')){ const S=loSlots(IT.d,loKnown(LO.cur)), was=S.find(q=>q.id===LO.slot), id=b.dataset.los, q=S.find(q=>q.id===id), want=q&&q.shut&&!q.cur?GS_FIRST[id]:id, off=!want||LO.slot===want&&want===id; GSV.at=off?gsOf(was)==='armor'?'armor':'sum':''; LO.slot=off?null:want; pkLoad(); loDraw(); const n=document.querySelector(`${b.hasAttribute('data-gsc')?'[data-gsc]':''}[data-los="${CSS.escape(LO.slot||id||(was||{}).id||'')}"]`); if(n) n.focus({preventScroll:true}); }
   else if(b=t('loput')){ const L=loKnown(LO.cur), S=loSlots(IT.d,L), s=S.find(q=>q.id===LO.slot), c=b.dataset.loput; if(s&&c!==s.cur) { loStep(loPut(IT.d,L,[s],c)); const n=document.querySelector(`#loK [data-loput="${CSS.escape(c)}"]`); if(n) n.focus({preventScroll:true}); } }
   else if(b=t('lospec')){ LO.pass=true; itOpen(b.dataset.lospec,'loadouts'); LO.pass=false; }      // there and back, nothing is asked
   else if(b=t('lo')){ e.preventDefault(); const a=b.dataset.lo;
@@ -488,4 +490,4 @@ document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`
 
 
 def script():
-    return LOADOUTS_MODEL_JS + sc_csr_loadsave.LOADSAVE_MODEL_JS + sc_csr_editions.script() + LOADOUTS_JS + sc_csr_loadsave.LOADSAVE_JS + sc_csr_shiplog.script()
+    return LOADOUTS_MODEL_JS + sc_csr_loadsave.LOADSAVE_MODEL_JS + sc_csr_loadgear.LOADGEAR_MODEL_JS + sc_csr_editions.script() + LOADOUTS_JS + sc_csr_loadsave.LOADSAVE_JS + sc_csr_loadgear.LOADGEAR_JS + sc_csr_shiplog.script()
