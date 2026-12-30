@@ -40,12 +40,12 @@ function nxAccepted(r,C){
 function nxPlan(r){
   const at=bpAt(r), own=at==='own', C=bpWays(r), acc=nxAccepted(r,C), c=acc||C[0], S=[], gone=!own&&(at==='off'||at==='none')&&!acc, R=mineRecipe(r), G=Object.fromEntries(gatherOf().map(t=>[t.n,t.on])), crafted=!!NX.was&&NX.key===r[0], left=R.filter(t=>!G[t.n]&&!crafted), key=attrEsc(r[0]);
   const btn=(a,t)=>`<button type="button" class="s-btn" ${a}>${t}</button>`, way=c?`data-way="${c.i}" data-waykey="${key}"`:'';
-  if(gone) S.push({ok:false,h:'Contract',t:at==='off'?OFF_NOW:'No Known Contract',m:c?`${esc(c.t)}, ${esc(c.f)}`:'',b:c?btn(way,'Contract Details'):''});
+  if(gone) S.push({ok:false,h:'Contract',t:at==='off'?OFF_NOW:'No Known Contract',m:c?`${esc(c.t)}, ${esc(c.f)}`:'',b:c?btn(way,'Contract&ensp;\u203a'):''});
   else if(c||!own){
     const ups=own||acc?[]:c.G.filter(x=>x[3]), g=c.G[0], line=x=>{ const u=repOf(x[0]).runs[0]; return `<b>${fmt(x[3])}</b> Rep to Go${u?`, <b>${plural(Math.ceil(x[3]/u[1]),'Run')}</b> of <b>${esc(mrow(u[0])[MR.TITLE])}</b>, ${nxWhere(u[0],mrow(u[0])[MR.SYS])}`:''}`; };
     const word=x=>`${esc(x[1])}, ${esc(facShort(x[0]))}`;
     if(g) S.push({ok:!ups.length,h:'Standing',t:(ups.length?ups:c.G).map(word).join(' and '),m:ups.map(line).join('<br>'),b:ups.length?btn(`data-fac="${attrEsc(ups[0][0])}"`,'Reputation'):''});
-    S.push({ok:own||!!acc,h:'Accept the Contract',t:esc(c.t),m:nxWhere(c.i,c.sys,c.f),b:btn(way,C.length>1?`All ${C.length} Contracts`:'Contract Details')});
+    S.push({ok:own||!!acc,game:1,h:'Accept the Contract',t:esc(c.t),m:nxWhere(c.i,c.sys,c.f),b:btn(way,`${C.length>1?`All ${C.length} Contracts`:'Contract'}&ensp;\u203a`)});
     const n=c.miss.length, ch=((r[7]||[]).find(x=>x[0]===c.i)||[0,1])[1]||1;
     S.push({ok:own,h:'Get the Blueprint',t:own?bpStatus(r,1)[1]:`${plural(Math.max(1,Math.ceil((n+1)/2/ch)),'Run')} on Average`,m:'',b:own||!SECTIONS.plan?'':btn(`data-planfor="${c.i}"`,'Mission Plan')});
   } else S.push({ok:true,h:'Get the Blueprint',t:bpStatus(r,1)[1]});
@@ -54,8 +54,9 @@ function nxPlan(r){
   const sec=recipeOf(r), next=crafted&&nxTracked()[0];
   S.push({ok:crafted,h:'Craft It',t:crafted?'Crafted':'Item Fabricator',m:!crafted&&sec?`Craft Time ${craftText(sec[0])}`:'',
     b:crafted?`<button type="button" class="s-btn" data-uncraft>Undo</button>${next?`<button type="button" class="s-btn p" data-next="${attrEsc(next[0])}">Next Blueprint</button>`:`<button type="button" class="s-btn p" data-nxadd>Add Blueprint</button>`}`:own?btn(`data-craft="${key}"`,'Crafted'):''});
+  // the contract is accepted in the game: no main button at that step (R2)
   const now=S.findIndex(s=>!s.ok);
-  return S.map((s,i)=>({...s,now:i===now,b:i===now&&s.b?s.b.replace('class="s-btn','class="s-btn p').replace('s-btn p p','s-btn p'):s.ok&&!s.has&&!(crafted&&i===S.length-1)?'':s.b}));
+  return S.map((s,i)=>({...s,now:i===now,b:i===now&&s.b&&!s.game?s.b.replace('class="s-btn','class="s-btn p').replace('s-btn p p','s-btn p'):s.ok&&!s.has&&!(crafted&&i===S.length-1)?'':s.b}));
 }
 const nxStepHtml=(s,i)=>`<div class="s-nstep ${s.ok?'s-done':s.now?'s-now':''} ">${discHtml(s.ok?'<svg viewBox="0 0 12 12" role="img" aria-label="Done"><path d="M1.5 6.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2"/></svg>':i+1,s.ok?'g':s.now?'a':'')}<div style="min-width:0"><h3>${s.h}</h3><b class="t">${s.t}</b>${s.m&&!s.ok?`<p>${s.m}</p>`:''}</div><div class="bt">${s.b||''}</div>${s.x||''}</div>`;
 // the steps again when a tick, the log or the rep changed, the button you are on stays
@@ -70,7 +71,7 @@ function secNext(){
   if(!DATA.missions||!DATA.bp_catalog){ $('#content').innerHTML=`<div class="s-page">${headBox('What\u2019s Next')}${NO_DATA}</div>`; return; }
   NX.html=''; const r=nxShown(), T=nxTracked(), gat=T.length>1&&gatherOf().length>0; let top;
   if(r){ const st=NX.was?['s-ok','Crafted']:bpStatus(r,1), maker=((DATA.bp_catalog.meta||{})[r[0]]||[])[2];
-    top=nxTop(T,r)+`<div class="s-nxt"><div class="s-plate s-nxp"><div class="nm ${r[1].length>24?'long':''}">${esc(r[1])}</div><span class="s-m">${[esc(bpKind(r)),maker&&esc(maker)].filter(Boolean).join(', ')}</span>${bpPicOf(r,{now:1})}<div class="ft"><b class="${st[0]}">${st[1]}</b><span><button type="button" class="s-btn s" data-bp="${attrEsc(r[0])}">Details</button>${NX.was?'':trackBtn(r[0])}</span></div></div><div class="s-plate s-nxs" id="nxSteps"></div></div>`; }
+    top=nxTop(T,r)+`<div class="s-nxt"><div class="s-plate s-nxp"><div class="nm ${r[1].length>24?'long':''}">${esc(r[1])}</div><span class="s-m">${[esc(bpKind(r)),maker&&esc(maker)].filter(Boolean).join(', ')}</span>${bpPicOf(r,{now:1})}<div class="ft"><b class="${st[0]}">${st[1]}</b><span><button type="button" class="s-btn s" data-bp="${attrEsc(r[0])}">Blueprint&ensp;\u203a</button>${NX.was?'':trackBtn(r[0])}</span></div></div><div class="s-plate s-nxs" id="nxSteps"></div></div>`; }
   else top=`<div class="s-plate s-nxe"><b>${bpGot()?'Track Your Next Blueprint':'Track Your First Blueprint'}</b>${findBox('nxQ','Name or Contract','')}<div class="s-kinds">${BP_GROUPS.map(g=>{ const L=bpAll().filter(x=>bpGroup(x[3])===g), x=L.find(x=>g[0]==='armour'?/Core/.test(x[4]):g[0]!=='gear'||x[3]==='Magazines & batteries')||L[0]; return x?`<button type="button" class="s-tile" data-bpgrp="${g[0]}">${bpPicOf(x)}<b>${esc(g[1])}</b><small>${fmt(L.length)} Blueprints</small></button>`:''; }).join('')}</div></div>`+
     (L=>L.length?secBox('Available','',`<div class="s-nxo">${L.map(x=>bpMarkTile(x[0]).replace('data-pick=','data-bp=')).join('')}</div>`,'flex:none'):'')(bpOpenNow(7));
   const near=r?'':nxNear();

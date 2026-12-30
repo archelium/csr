@@ -9735,7 +9735,7 @@ const SECTIONS = {
   reputation:{title:'Reputation', fn:secReputation},
   // a saved copy of the page has no CSR behind it to ask for the places
   ...(location.protocol==='file:'?{}:{plan:{title:'Mission Plan', fn:secPlan}, places:{title:'Places', fn:secPlaces}, items:{title:'Catalog', fn:secItems}, loadouts:{title:'Loadouts', fn:secLoadouts}}),
-  ships:{title:'Ships', fn:secShips},
+  ships:{title:'Your Ships', fn:secShips},
   ship:{title:'Ship', fn:secShip},
   flight:{title:'Flight & Travel', fn:secFlight},
   combat:{title:'Combat', fn:secCombat},
