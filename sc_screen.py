@@ -557,25 +557,62 @@ def agreed(looks):
 
 
 class Names:
-    """Shard id -> name, kept in a small file."""
+    """Shard id -> the names read for it, kept in a small file. map: shard -> its current name.
+    The file: {shard: [{"name", "first", "last" (UTC, None: unknown), "n": joins it was read at}]}, the last one read at the end.
+    Before 2.0.0-beta.52 it was {shard: name}."""
+    KEEP = 3000
 
     def __init__(self, path):
-        self.path, self.map = path, {}
-        try:
-            with open(path, encoding="utf-8") as fh:
-                d = json.load(fh)
-            self.map = {k: v for k, v in d.items() if isinstance(v, str)} if isinstance(d, dict) else {}
-        except (OSError, ValueError):
-            pass
+        self.path, self.map, self.log = path, {}, {}
+        self.load()
 
-    def put(self, shard, name):
-        self.map.pop(shard, None)
-        self.map[shard] = name
-        self.map = dict(list(self.map.items())[-200:])
+    def load(self):
+        """state: "ok", "damaged" (put aside before the next write) or "locked" (read again before the next write)"""
+        self.state = "ok"
         try:
+            with open(self.path, encoding="utf-8") as fh:
+                d = json.load(fh)
+        except FileNotFoundError:
+            return
+        except OSError:
+            self.state = "locked"
+            return
+        except ValueError:
+            d = None
+        for k, v in d.items() if isinstance(d, dict) else ():
+            v = [{"name": v, "first": None, "last": None, "n": 1}] if isinstance(v, str) else v
+            if isinstance(v, list) and v and all(isinstance(q, dict) and isinstance(q.get("name"), str)
+                                                 and isinstance(q.get("n"), int) for q in v):
+                self.log[k] = v
+            else:
+                self.state = "damaged"
+        if not isinstance(d, dict):
+            self.state = "damaged"
+        self.map = {k: v[-1]["name"] for k, v in self.log.items()}
+
+    def put(self, shard, name, t=None):
+        """One more reading. t: epoch seconds, now without it"""
+        t = time.time() if t is None else t
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+        if self.state == "locked":
+            mine, self.log = self.log, {}
+            self.load()
+            self.log.update(mine)
+        rows = self.log.pop(shard, [])
+        row = next((q for q in rows if q["name"] == name), None) or {"name": name, "first": None, "last": None, "n": 0}
+        row = dict(row, first=row.get("first") or at, last=at, n=row["n"] + 1)
+        self.log[shard] = [q for q in rows if q["name"] != name] + [row]
+        self.log = dict(list(self.log.items())[-self.KEEP:])
+        self.map = {k: v[-1]["name"] for k, v in self.log.items()}
+        if self.state == "locked":
+            return
+        try:
+            if self.state == "damaged":
+                os.replace(self.path, "%s.damaged-%d" % (self.path, t))
+                self.state = "ok"
             tmp = self.path + ".part"
             with open(tmp, "w", encoding="utf-8") as fh:
-                json.dump(self.map, fh, indent=1)
+                json.dump(self.log, fh, indent=1)
             os.replace(tmp, self.path)
         except OSError:
             pass
@@ -695,7 +732,7 @@ class Reader:
         if votes and shard.get("shard") and (shard.get("t") or 0) >= t0:
             name, n = votes.most_common(1)[0]
             before = self.names.map.get(shard["shard"])
-            self.names.put(shard["shard"], name)
+            self.names.put(shard["shard"], name, self.now())
             self.say("server name: %s is %s, %d of %d readings%s" % (
                 shard["shard"], name, n, sum(votes.values()), ", was %s" % before if before and before != name else ""))
         else:
