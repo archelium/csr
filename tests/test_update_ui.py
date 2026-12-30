@@ -67,6 +67,9 @@ class StateTests(unittest.TestCase):
         self.assertEqual(self.show(off=True, mode="off")[:2], ["CSR 2.0.0-beta.47", "Checks Are Off"])
         self.assertEqual(self.show(check_error=True)[1], "GitHub Did Not Answer")
         self.assertEqual(self.show(checked=None)[1], "Not Checked Yet")
+        code = STUB + UI.UPDATE_JS + "\nwindow.renderUpdates(" + json.dumps(dict(BASE, checked=None)) + "); process.stdout.write(JSON.stringify([E['sec .up-s span'].textContent,E['sec .up-m'].innerHTML]));"
+        r = subprocess.run(["node", "-"], input=code, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.stdout.count("Not Checked Yet"), 1, r.stdout + r.stderr[-600:])
         self.assertEqual(self.show(current="2.0.0")[::3][:2], ["CSR 2.0.0", "2.0.0"])
 
     def test_one_waits(self):

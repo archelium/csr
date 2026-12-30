@@ -89,6 +89,7 @@ import sc_csr_pages2
 import sc_csr_pay
 import sc_csr_steel
 import sc_csr_about
+import sc_csr_connect
 import sc_csr_where
 import sc_csr_tour
 import sc_csr_downloads
@@ -1025,7 +1026,8 @@ def csr_plan():
 PHONE_PORTS = range(7890, 7900)
 PHONE_COOKIE = "csrk"
 _PHONE = {"srv": None, "port": None, "key": None, "live": None, "on_seen": None,
-          "qr": (None, None)}
+          "qr": (None, None), "dev": {}}
+PHONE_HERE_S = 20           # a device that asked within this time counts as connected
 _PHONE_LOCK = threading.RLock()
 
 
@@ -1139,6 +1141,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             key, srv = _PHONE["key"], self.server       # a new link or switching access off ends the stream
             serve_fast(self, _PHONE["live"], lambda: _PHONE["key"] == key and _PHONE["srv"] is srv)
             return
+        if not _same_pc(self):
+            _PHONE["dev"][self.client_address[0]] = time.monotonic()
         on_seen = _PHONE["on_seen"]
         if on_seen:
             on_seen()
@@ -1267,6 +1271,15 @@ def phone_sync_error(port_range=PHONE_PORTS, **kw):
     return f"tablet & phone access: no free port in {port_range.start}-{port_range.stop - 1}."
 
 
+def phone_devices():
+    """How many tablets and phones show Kestrel right now."""
+    now = time.monotonic()
+    for ip, t in list(_PHONE["dev"].items()):
+        if now - t > PHONE_HERE_S:
+            _PHONE["dev"].pop(ip, None)
+    return len(_PHONE["dev"]) if _PHONE["srv"] is not None else 0
+
+
 def phone_status():
     """The "phone" block of /api/telemetry/status."""
     if not tlm_settings().get("phone"):
@@ -1281,7 +1294,7 @@ def phone_status():
             svg = sc_qr.qr_svg(url)
             _PHONE["qr"] = (url, svg)
     # why: "ports", "config" or "error" when it is on but not listening
-    return {"on": True, "url": url, "qr_svg": svg,
+    return {"on": True, "url": url, "qr_svg": svg, "devices": phone_devices(),
             "why": None if url else (_PHONE.get("why") or "error")}
 
 
@@ -8821,7 +8834,8 @@ def render_html(data):
     payload = json.dumps(_pack_images(data), separators=(",", ":")).replace("</", "<\\/")
     return (HTML_TEMPLATE
             .replace("/*__SCROLL_CSS__*/", SCROLL_CSS)
-            .replace("/*__UPDATE_CSS__*/", sc_update_ui.UPDATE_CSS)
+            .replace("/*__UPDATE_CSS__*/", sc_csr_connect.CONNECT_CSS + sc_update_ui.UPDATE_CSS)
+            .replace("/*__CONNECT_JS__*/", sc_csr_connect.script())
             .replace("/*__UPDATE_JS__*/", sc_update_ui.UPDATE_JS)
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
@@ -9309,8 +9323,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .kacts .kbtn i svg{width:17px;height:17px}
 .kacts .kbtn:hover{border-color:rgba(244,169,42,.55)}
 .kon{width:100%;min-height:42px}
-.kstat{display:flex;gap:10px;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--txt)}
-.kstat span{font-family:var(--font-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 /* ---- modals + limited-data banner ---- */
 .modal-back{background:rgba(4,8,13,.6);backdrop-filter:blur(6px)}
 :root[data-theme="light"] .modal-back{background:rgba(23,35,47,.25)}
@@ -9365,14 +9377,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 .khead .kic{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;color:var(--amber);background:rgba(244,169,42,.12);flex:none}
 .khead .kic svg{width:22px;height:22px}
 .ksub{font-size:13.5px;color:var(--muted);margin-top:2px}
-.kstep{font-size:14px;line-height:1.5;color:var(--txt);margin:0 0 14px}
-.kqr{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.kcode{background:#fff;border-radius:10px;padding:8px;width:168px;height:168px;flex:none;box-sizing:border-box}
-.kcode svg{width:100%;height:100%;display:block}
-.ksteps{margin:0;padding-left:18px;font-size:13px;line-height:1.55;color:var(--txt);flex:1;min-width:170px}
-.kurl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 8px}
-.kurl code{font-family:var(--font-mono);font-size:12px;color:var(--cyan);word-break:break-all;flex:1 1 100%}
-.kstat{margin-top:12px;font-family:var(--font-mono);font-size:12px;color:var(--muted)}
 .kerr{color:var(--red);font-size:13px;min-height:4px;margin-top:6px}
 /* the top menu: a page's sections as tabs, icon, name and headline number. Sticks under
    the top bar on wide screens, scrolls sideways when it doesn't fit */
@@ -9600,8 +9604,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <div class="kpop" id="kModal" role="dialog" aria-labelledby="kTitle">
   <button class="kx" id="kClose" title="Close" aria-label="Close">×</button>
   <div class="khead"><span class="kic" id="kIc"></span>
-    <div><div class="kh" id="kTitle">Kestrel K-7 Flight Slate</div>
-      <div class="ksub">Scan with a tablet or phone on the same Wi-Fi.</div></div></div>
+    <div><div class="kh" id="kTitle">Kestrel K-7</div>
+      <div class="ksub">Your ship on a tablet or phone</div></div></div>
   <div id="kBody"><div class="dmnote">Loading…</div></div>
   <div class="kerr" id="kErr"></div>
   <div class="kacts">
@@ -10318,46 +10322,9 @@ function kestrelOpen(){
   const ic=$('#kIc'); if(ic) ic.innerHTML=ICON.tablet;
   document.querySelectorAll('#kModal i[data-ic]').forEach(i=>{ if(!i.firstChild) i.innerHTML=ICON[i.dataset.ic]||''; });
   $('#kErr').textContent='';
-  kestrelLoad();
+  kestrelWatch(); kestrelLoad();
 }
-function kestrelLoad(){
-  return fetch('/api/telemetry/status',{cache:'no-store'}).then(r=>r.json()).then(st=>{ kestrelRender(st); kestrelPlace(); })
-    .catch(()=>{ $('#kBody').innerHTML='<div class="dmnote">CSR isn’t running. Start CSR.exe and try again.</div>'; });
-}
-function kestrelRender(st){
-  const s=(st&&st.settings)||{}, ph=(st&&st.phone)||{}, body=$('#kBody');
-  const rec=st&&st.recorder ? `<div class="kstat"><span>Recorder</span>${esc(tlmRecText(st.recorder,st.channels))}</div>` : '';
-  if(!s.phone){
-    body.innerHTML=`<div class="kstep"><b>Tablet &amp; phone access is off.</b> Turn it on to serve Kestrel on your
-      local network (ports 7890-7899). Only Kestrel is exposed. Nothing leaves your network.</div>
-      <button class="mbtn go kon" id="kOn">Turn On Tablet &amp; Phone Access</button>${rec}`;
-    $('#kOn').onclick=()=>{ $('#kOn').disabled=true;
-      tlmPost('/api/telemetry/settings',{phone:true}).then(res=>{
-        if(!res.ok) $('#kErr').textContent=res.error||'Could not turn it on.';
-        kestrelLoad(); }).catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); };
-    return;
-  }
-  if(!ph.url){
-    body.innerHTML=`<div class="kstep">${ph.why==='ports'?'Tablet &amp; phone access did not start. Ports 7890-7899 are in use.'
-      :ph.why==='config'?'Tablet &amp; phone access did not start. Cannot save the link key to csr_config.json.'
-      :'Tablet &amp; phone access did not start.'}</div>${rec}`;
-    return;
-  }
-  body.innerHTML=`<div class="kqr"><div class="kcode">${ph.qr_svg||''}</div>
-      <ol class="ksteps"><li>Connect your tablet or phone to the same Wi-Fi as this PC.</li>
-        <li>Scan the code with its camera, or open the link.</li>
-        <li>Add it to the home screen for a full-screen slate.</li>
-        <li>On an iPad or iPhone, tap Kestrel once. The screen then stays on.</li></ol></div>
-    <div class="kurl"><code id="kUrl">${esc(ph.url)}</code><button class="mbtn ghost tlmbtn" id="kCopy">Copy link</button>
-      <button class="mbtn ghost tlmbtn" id="kNew" title="Old links and devices stop working">New Link</button></div>
-    <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>
-    <div class="dmnote">Page doesn't open? Set the PC's network to Private in Windows, and turn off a VPN or guest Wi-Fi on the tablet.</div>${rec}`;
-  $('#kCopy').onclick=()=>copyText(ph.url, ok=>{ $('#kCopy').textContent=ok?'Copied':'Copy failed';
-    setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
-  $('#kNew').onclick=()=>sureAsk(NEW_LINK,()=>{
-    tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) $('#kErr').textContent=res.error||'Could not save.'; kestrelLoad(); })
-      .catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); });
-}
+/*__CONNECT_JS__*/
 $('#kClose').onclick=()=>{ modal('kModal', false); if(location.hash==='#kestrel') history.replaceState(history.state,'',location.pathname+location.search); };
 document.addEventListener('mousedown', e=>{ const pop=$('#kModal');
   if(pop.classList.contains('on') && !pop.contains(e.target) && !e.target.closest('#navKestrel')) $('#kClose').click(); });
@@ -10374,7 +10341,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
   if(location.hash==='#kestrel') kestrelOpen();
   renderBell();
   if(s) renderUpdates(s.updates);
-  if(s&&s.sessions!=null) $('#dmCount').textContent=fmt(s.sessions)+' sessions';
+  if(s&&s.sessions!=null) $('#dmCount').textContent=fmt(s.sessions)+(s.sessions===1?' session':' sessions');
   if(s&&s.online){ ONLINE=s.online; olWhen(); }
   try{ const o=sessionStorage.getItem('csr_open'); sessionStorage.removeItem('csr_open'); if(o) setOpen(o); }catch(e){}      // back in the window Update Now was clicked in
   if(s){ CSR_CONSOLE={hidden:!!s.console_hidden,supported:!!s.console_supported,log:!!s.log_file,autostart:s.autostart}; }

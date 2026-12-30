@@ -411,7 +411,11 @@ class Library:
                 err = "offline"
             with self.lock:
                 self.paused = False
-                if err:
+                if err == "missing":                 # the other kinds go on
+                    self.error = {"why": err}
+                    if kind in self.queue:
+                        self.queue.remove(kind)
+                elif err:
                     self.error, self.queue = {"why": err}, []
                 elif kind in self.queue:
                     self.queue.remove(kind)
@@ -419,11 +423,12 @@ class Library:
     def _bring(self, kind):
         off = lambda: kind not in self.queue
         x, have = self.x, self.here()
-        want = (self.mine()[1] if kind == MINE else x["need"][kind]) - have
+        want, gone = (self.mine()[1] if kind == MINE else x["need"][kind]) - have, set()
         for st in self.stores:
             for run in st.runs(x["src"][i][1] for i in want if x["src"][i][0] is st):
                 ids = [x["at"][st.m["blobs"][n][3]] for n in run]
-                if set(ids) <= self.here():
+                pack = (id(st), st.m["blobs"][run[0]][0])
+                if set(ids) <= self.here() or pack in gone:
                     continue
                 for left in (2, 1, 0):
                     self._pause(off)
@@ -435,13 +440,16 @@ class Library:
                         break
                     except sc_assets.Stopped:
                         return None
+                    except sc_assets.Missing:        # one pack isn't there: everything else still comes
+                        gone.add(pack)
+                        break
                     except sc_assets.Offline:
                         if not left:
                             return "offline"
                         self._rest(3)
-                if not set(ids) <= self.here():
+                if pack not in gone and not set(ids) <= self.here():
                     return "space"                   # fetched and not kept: the disk is full or read-only
-        return None
+        return "missing" if gone else None
 
     def _pause(self, off):
         while not off() and settings(self.load())["pause"] and self.running():

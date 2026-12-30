@@ -210,7 +210,7 @@ document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
   if(v=at('track')){ bpToggle(v); if(!document.activeElement||document.activeElement===document.body){ const b=document.querySelector(`.s-tgl[data-track="${CSS.escape(v)}"],[data-track="${CSS.escape(v)}"]`); if(b) b.focus({preventScroll:true}); } }      // the page was drawn anew, the keyboard stays there
   else if(v=at('next')){ nxFront(v); gotoSec('next'); }
-  else if(v=at('bp')){ Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
+  else if(v=at('bp')){ bpFrom(); Object.assign(BP,{key:v,had:null,tab:''}); gotoSec('blueprints'); }
   else if(v=at('bpgrp')){ bpReset(); Object.assign(BP,{key:null,grp:v}); gotoSec('blueprints'); }
   else if(v=at('fac')){ REP.f=v; gotoSec('reputation'); }
   else if(v=at('ship')) openShip(v);

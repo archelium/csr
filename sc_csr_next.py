@@ -88,7 +88,7 @@ function nxNear(){
   return secBox('Closest to the Next Standing',need?(pays?'Rep to Go, aUEC per Run, Runs':'Rep to Go, Runs'):'',need||'<div class="s-empty">Each faction appears with its first contract</div>');
 }
 document.addEventListener('click',e=>{ const t=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset; }; let d;
-  if(d=t('way')){ Object.assign(BP,{key:d.waykey,way:+d.way,had:null,tab:'list'}); if(section==='blueprints'){ redraw(); const b=$(`.s-ctr[data-way="${d.way}"]`); if(b) b.focus({preventScroll:true}); } else gotoSec('blueprints'); const b=$('.s-ctr.s-sel'); if(b) b.scrollIntoView({block:'nearest'}); }
+  if(d=t('way')){ bpFrom(); Object.assign(BP,{key:d.waykey,way:+d.way,had:null,tab:'list'}); if(section==='blueprints'){ redraw(); const b=$(`.s-ctr[data-way="${d.way}"]`); if(b) b.focus({preventScroll:true}); } else gotoSec('blueprints'); const b=$('.s-ctr.s-sel'); if(b) b.scrollIntoView({block:'nearest'}); }
   else if(t('nxadd')){ nxFind(''); }
   else if(d=t('planfor')) planFor(+d.planfor);
   else if(section!=='next') return;

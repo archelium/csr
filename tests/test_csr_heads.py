@@ -125,6 +125,12 @@ class Plans(unittest.TestCase):
         self.assertRegex(got[3], r"^(North|South|East|West)")
         self.assertEqual(got[4], "")
 
+    def test_enter_opens_the_place_that_was_found(self):
+        """Lorville, Enter: Race Track opened, the nearest one, 2026-12-30"""
+        js = "const d=" + json.dumps({k: self.d[k] for k in ("p", "t", "b", "s", "f", "a", "d")}) + ";PLC=d;d.hay=d.p.map(p=>p[0].toLowerCase());"
+        got = P2.page("(()=>{ globalThis.MutationObserver=class{ observe(){} };const $=()=>({dataset:{pl:'7'}});" + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + js + "return ['Lorville','cave','xyzzy'].map(q=>{ PL.q=q; const i=placesEnter(); return i==null?null:i===7?'first':PLC.p[i][0]; }); })()")
+        self.assertEqual(got, ["Lorville", "first", None])
+
     def test_the_search_finds_them(self):
         """1,595 places have a plan, the words found 91 construction sites, 2026-12-30"""
         src = sc_csr_places.PLACES_JS
