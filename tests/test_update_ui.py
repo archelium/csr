@@ -103,6 +103,15 @@ class StateTests(unittest.TestCase):
         self.assertEqual(a[:4] + a[6:], ["CSR 2.0.0-beta.47", "Updated", "Check Now", "beta.47", 1])
 
 
+class NewVersionTests(unittest.TestCase):
+    def test_a_version_that_arrives_stands_on_top(self):
+        """the window was open and scrolled: the list goes back to its top, to the notes of the new one"""
+        self.assertRegex(UI.UPDATE_JS, r"const came=log\.some\(n=>n\.state==='new'&&!had\.has\(n\.version\)\);.*if\(came\) q\('\.up-n'\)\.scrollTop=0;")
+        rel = [{"tag": "v2.0.0-beta.%d" % n, "prerelease": True, "body": "### Fixed\n- x\n"} for n in (47, 46, 48)]
+        got = [(v["version"], v["state"], v["open"]) for v in sc_update.history(rel, "2.0.0-beta.47", "2.0.0-beta.48")]
+        self.assertEqual(got, [("2.0.0-beta.48", "new", True), ("2.0.0-beta.47", "installed", False), ("2.0.0-beta.46", "", False)])
+
+
 class SettingsTests(unittest.TestCase):
     """The Settings window: every section has its tab, every control is still there."""
     PAGE = sc_stats.HTML_TEMPLATE.replace("<!--__ABOUT__-->", sc_csr_about.html("2.0.0"))

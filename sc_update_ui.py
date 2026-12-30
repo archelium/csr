@@ -101,7 +101,7 @@ function list(){
 }
 // the versions and their notes, from the list CSR has already. Asked again when another version runs or waits
 function loadLog(){ if(!up||away||lost) return; const key=[up.current,up.target?up.target.version:'',up.checked].join('>'); if(key===logFor) return; logFor=key;
-  fetch('/api/update/notes').then(r=>r.json()).then(r=>{ const first=!log; log=r.versions||[]; for(const n of log) if(n.open&&(first||n.state==='new')) opened.add(n.version); list(); }).catch(()=>{ logFor=''; }); }
+  fetch('/api/update/notes').then(r=>r.json()).then(r=>{ const first=!log, had=new Set((log||[]).filter(n=>n.state==='new').map(n=>n.version)); log=r.versions||[]; const came=log.some(n=>n.state==='new'&&!had.has(n.version)); for(const n of log) if(n.open&&(first||n.state==='new')) opened.add(n.version); if(came&&!first) kind='All'; list(); if(came) q('.up-n').scrollTop=0; }).catch(()=>{ logFor=''; }); }
 const seen=()=>$('#dataModal').classList.contains('on')&&!$('#set-updates').hidden;
 
 function paint(){
