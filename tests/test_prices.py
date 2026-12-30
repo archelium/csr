@@ -278,7 +278,7 @@ class Page(Case):
     def test_date_and_patch(self):
         js = "globalThis.dayShort=s=>s; globalThis.dayLong=s=>s; globalThis.bpHas=()=>0; WG.who=currentChannel+'|'+currentAccount; WG.loot=new Set(); WG.d=" + json.dumps(dict(doc(), loot=[], gives={}, rev="a")) + ";"
         got = L.page(js + "const f=b=>{ globalThis.A=()=>({career:{build:b}}); return wgHtml('gun_0',[],'').match(/Prices From [^<]*/)[0]; }; return [f('5.0.205.51942'),f('5.1.210.60000'),f('4.10.1.2'),f(null)];")
-        self.assertEqual(got, ["Prices From Cornerstone, 2030-01-10", "Prices From Cornerstone, 2030-01-10, Patch 5.0", "Prices From Cornerstone, 2030-01-10, Patch 5.0", "Prices From Cornerstone, 2030-01-10"])
+        self.assertEqual(got, ["Prices From Cornerstone, 2030-01-10", "Prices From Cornerstone, 2030-01-10, Patch\u00a05.0", "Prices From Cornerstone, 2030-01-10, Patch\u00a05.0", "Prices From Cornerstone, 2030-01-10"])
 
     @unittest.skipUnless(L.NODE, "needs node")
     def test_names_are_escaped(self):

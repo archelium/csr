@@ -68,7 +68,7 @@ const WG={d:null,p:null,loot:null,paid:{},who:''};
 // your own last purchases, for the account on the page
 async function wgPaid(){ const k=currentChannel+'|'+currentAccount; if(WG.who===k) return; const d=await fetch('/api/paid?channel='+encodeURIComponent(currentChannel)+'&account='+encodeURIComponent(currentAccount)).then(r=>r.ok?r.json():{}).catch(()=>({})); WG.who=k; WG.paid=d; }
 // the patch of the prices where it isn't the one you play
-const wgPatch=(p,mine)=>{ const n=s=>(/^\d+\.\d+/.exec(s||'')||[''])[0], a=n(p), b=n(mine===undefined?((A()||{}).career||{}).build:mine); return a&&b&&a!==b?`, Patch ${a}`:''; };
+const wgPatch=(p,mine)=>{ const n=s=>(/^\d+\.\d+/.exec(s||'')||[''])[0], a=n(p), b=n(mine===undefined?((A()||{}).career||{}).build:mine); return a&&b&&a!==b?`, Patch\u00a0${a}`:''; };
 const wgLoad=()=>WG.p=WG.p||fetch('/api/shops').then(r=>r.ok?r.json():Promise.reject()).then(d=>{ WG.d=d; WG.loot=new Set(d.loot); return d; }).catch(()=>{ WG.p=null; return null; });
 const wgOf=c=>((WG.d||{}).items||{})[c]||[];
 // the lowest price of a row with all its looks, null when none is for sale
@@ -93,7 +93,7 @@ const WG_SOME=5;
 function wgHtml(c,bps,from,own,all){
   const R=wgRows(c,bps,from), d=WG.d; if(!R) return ''; if(!R.length&&own) return '';
   const S=R.filter(r=>r[0]==='shop'), row=([k,n,t,v,x])=>{ const in_=`<span style="min-width:0"><span class="s-cutoff" style="display:block">${esc(n)}</span>${t?`<small class="s-cutoff">${esc(t)}</small>`:''}</span><span class="v ${v==='Owned'?'s-ok':''}">${k==='shop'||k==='paid'?`<b>${fmt(v)}</b> aUEC<small class="s-r">${k==='paid'?dayLong(x):x==null?'':wgDay(d.date,x)}</small>`:v}</span>`; return k==='bp'?`<button type="button" class="it-r wg-r" data-bp="${attrEsc(x)}">${in_}</button>`:`<div class="it-r wg-r">${in_}</div>`; };
-  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))||'<div class="s-empty">Not Known</div>','','wg').replace(/<\/section>$/,()=>(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}${wgPatch(d.patch)}</small>`:'')+'</section>').replace(/^<section/,()=>`<section data-wgc="${attrEsc(c)}"${all?' data-wgo="1"':''}`);
+  return secBox('Where to Get It',S.length?plural(S.length,'Shop'):'',(all||S.length<=WG_SOME+1?R.map(row).join(''):S.slice(0,WG_SOME).map(row).join('')+`<button type="button" class="it-r wg-m" data-wgall="${attrEsc(c)}">${plural(S.length-WG_SOME,'More Shop')}</button>`+R.slice(S.length).map(row).join(''))||'<div class="s-empty">Not Known</div>','','wg').replace(/<\/section>$/,()=>(S.length?`<small class="wg-f">Prices From ${esc(d.from)}, ${dayLong(d.date)}${wgPatch(d.patch)}</small>`:'')+'</section>').replace(/^<section/,()=>`<section data-wgc="${attrEsc(c)}"${all?' data-wgo="1"':''}`).replace('<div class="s-bd"','<div class="s-bd" data-keep="wg"');
 }
 // the shops that were left out
 const WG_ARGS={};
