@@ -120,6 +120,13 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         self.assertIn("All Groups, 1 Found", html)
         self.assertIn("Nothing Matches", self.js("return show({q:'zzz'})"))
 
+    def test_back_leads_to_the_page_it_was_opened_from(self):
+        """What's Next, All 8 Contracts: the way back said All Blueprints, 2026-12-30"""
+        got = self.js("""SECTIONS.next={title:'Next'}; const link=()=>/class="s-back"[^>]*>([^<]*)</.exec(EL['#content'].innerHTML)[1].slice(2);
+          section='next'; click({bp:'K1'}); const a=link(); click({pick:'C'}); const b=link(); click({bpback:''}); const went=section;
+          section='blueprints'; BP.key=null; secBlueprints(); click({pick:'K1'}); const c=link(); return [a,b,went,c];""")
+        self.assertEqual(got, ["Next", "Next", "next", "All Blueprints"])
+
     def test_back_keeps_search_and_filters(self):
         got = self.js("Object.assign(BP,{q:'cooler',grp:'comp',mode:'missing',size:'1'}); secBlueprints(); click({pick:'K1'}); const a=[BP.key,EL['#content'].innerHTML.includes('Search Results')]; click({bpback:''}); return [a,BP.key,BP.q,BP.grp,BP.mode,BP.size]")
         self.assertEqual(got, [["K1", True], None, "cooler", "comp", "missing", "1"])

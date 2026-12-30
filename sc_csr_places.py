@@ -276,7 +276,7 @@ function secPlaces(){
     <section class="s-sec" style="flex:1"><div class="s-hd"><h2>Around It</h2><span id="plAu">km</span></div><div class="s-bd"><div class="s-mapbox"><canvas class="s-map s-flat" id="plAround" role="img" aria-label="Places Around It"></canvas></div></div></section></div>
     <div class="s-plate s-pld" id="plDet"></div></div></div>`;
   $('#plQ').oninput=e=>{ if(PL.mine){ PL.q=e.target.value; PY.max=200; yoursList(); return; } const was=!!PL.q.trim(); PL.q=e.target.value; if(!was&&PL.q.trim()) PL.sys=PL.body=null; if(!PL.q.trim()) placesAt(PL.i); placesShown(); placesList(); if(PL.map) PL.map.reset(); };
-  $('#plQ').onkeydown=e=>{ if(e.key==='Enter'){ const b=$('#plList [data-pl]'); if(b&&PL.q.trim()) placesPick(+b.dataset.pl); const s=PL.mine&&$('#plList [data-spot]'); if(s) yoursPick(s.dataset.spot); } };
+  $('#plQ').onkeydown=e=>{ if(e.key==='Enter'){ const i=PL.q.trim()&&!PL.mine?placesEnter():null; if(i!=null) placesPick(i); const s=PL.mine&&$('#plList [data-spot]'); if(s) yoursPick(s.dataset.spot); } };
   new ResizeObserver((q,ro)=>{ if(!$('#plAround')) ro.disconnect(); else placesAround(); }).observe($('#plAround').parentNode); $('#plAround').onclick=e=>{ const r=e.target.getBoundingClientRect(), h=(PL.dots||[]).map(d=>[Math.hypot(d[0]-e.clientX+r.left,d[1]-e.clientY+r.top),d[2]]).sort((a,b)=>a[0]-b[0])[0]; if(h&&h[0]<12*remPx()&&!PL.mine) placesPick(h[1]); };
   if(PL.mine){ PL.at=null; yoursDraw(); spotLoad(); return; }
   placesAt(PL.i,true); placesList(); placesDetail();
@@ -333,6 +333,8 @@ function planList(){
   $('#plList').innerHTML=L.map(([b,I])=>`<button type="button" class="s-row s-plg2 ${b===PL.at?'on':''}" data-plb="${b}" aria-expanded="${b===PL.at}"><b class="s-cutoff">${esc(b>=0?PLC.b[b][0]:'In Space')}<i>${esc(PLC.s[pSysOf(b)][1])}</i></b><span class="s-n">${fmt(I.length)}</span></button>${b===PL.at?rows(I):''}`).join('')||'<div class="s-empty" style="flex-direction:column;gap:.7rem">No Place Found<button type="button" class="s-btn s" data-plr>Clear Filters</button></div>';
   const y=$('#plList'), on=y.querySelector('.s-plg2.on'), sel=y.querySelector('.s-pl.s-sel'); y.scrollTop=0; if(on) y.scrollTop=on.offsetTop-y.firstElementChild.offsetTop; if(sel&&sel.offsetTop+sel.offsetHeight>y.offsetTop+y.clientHeight+y.scrollTop) y.scrollTop=sel.offsetTop-y.offsetTop-y.clientHeight/2;
 }
+// Enter in the search: the one place found, else the first of the list. With one hit the list has the places around it
+function placesEnter(){ const F=placesFound(), b=F.length>1?$('#plList [data-pl]'):null; return F.length===1?F[0]:b?+b.dataset.pl:null; }
 const pSysOf=b=>b>=0?PLC.b[b][1]:-1-b;
 const placesHead=()=>{ $('#plHead').innerHTML=PL.pick?`<span class="s-cutoff">For <b>${esc(PL.pick.title)}</b></span>`:`${fmt(PLC.p.length)} From the Game Files`; plResetBtn(); };
 const plResetBtn=()=>$('#plHead').insertAdjacentHTML('afterbegin',plSet()?'<button type="button" class="s-btn" data-plr>Clear Filters</button>':'');

@@ -100,6 +100,56 @@ class AssetTests(unittest.TestCase):
         self.t += sc_assets.REST_S + 1
         self.assertEqual(self.s.get("mesh", "x"), PIECES[1])
 
+    def two_packs(self):
+        """x stays in ships, z sits in a pack of its own"""
+        self.m["packs"]["guns"] = {"file": "guns-x.bin", "size": 999}
+        self.m["blobs"][3][0] = "guns"
+        self.s = self.new()
+
+    def http(self, code):
+        return urllib.error.HTTPError("u", code, "no", {}, None)
+
+    def test_a_missing_pack_stops_only_itself(self):
+        for bad in (self.http(404), self.http(403), sc_assets.Wrong("no partial answer")):
+            self.two_packs()
+            self.calls.clear()
+            self.fail = bad
+            for _ in range(3):
+                with self.assertRaises(sc_assets.Missing):
+                    self.s.get("mesh", "z")
+            self.assertEqual(len(self.calls), 2, bad)      # two tries, then only this pack rests
+            self.fail = None
+            for n in range(3):
+                if os.path.exists(self.s.path(n)):
+                    os.remove(self.s.path(n))
+            self.assertEqual(self.s.get("mesh", "x"), PIECES[1])
+            with self.assertRaises(sc_assets.Missing):
+                self.s.get("mesh", "z")
+        self.t += sc_assets.REST_S + 1
+        self.assertEqual(self.s.get("mesh", "z"), PIECES[3])
+
+    def test_no_connection_stops_everything(self):
+        for bad in (urllib.error.URLError("no net"), TimeoutError(), self.http(500), self.http(429), self.http(408), sc_assets.sc_update.UpdateError("host")):
+            self.two_packs()
+            self.calls.clear()
+            self.fail = bad
+            for key in ("z", "x"):
+                with self.assertRaises(sc_assets.Offline) as c:
+                    self.s.get("mesh", key)
+                self.assertNotIsInstance(c.exception, sc_assets.Missing)
+            self.assertEqual(len(self.calls), 2, bad)
+
+    def test_try_again_waits_for_nothing(self):
+        for bad in (self.http(404), urllib.error.URLError("no net")):
+            self.two_packs()
+            self.fail = bad
+            with self.assertRaises(sc_assets.Offline):
+                self.s.get("mesh", "z")
+            self.fail = None
+            self.s.wake()
+            self.assertEqual(self.s.get("mesh", "z"), PIECES[3])
+            os.remove(self.s.path(3))
+
     def test_one_hiccup_is_not_offline(self):
         """tried again at once with a fresh address, and nothing else has to wait"""
         self.s.get("mesh", "x")
