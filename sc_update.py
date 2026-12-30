@@ -35,6 +35,7 @@ ASSET = "CSR.exe"
 PRICES = "CSR-prices.json"          # shop prices, in any release (sc_prices.py)
 MAX_SIZE = 300 * 1000 * 1000
 NOTES_MAX = 40000                 # characters of release notes kept per version
+HISTORY = 40                      # versions before the running one in What's New
 CHECK_S = 3600
 RETRY_S = 300                     # after a failed check, twice as long each time up to CHECK_S. GitHub allows 60 requests an hour from one address
 START_S = 300                     # CSR just started: checks again when the last one is older than this
@@ -206,6 +207,20 @@ def notes_between(releases, old, new):
         if k and a < k <= b and not (r.get("prerelease") and not is_beta(new)):
             got.append((k, dict(_entry(r), notes=parse_notes(r.get("body")))))
     return [e for _k, e in sorted(got, key=lambda x: x[0], reverse=True)]
+
+
+def history(releases, current, target=None, fresh=()):
+    """Every version for What's New, the newest first: what waits, what runs, the ones before. Betas only for those who run one.
+    fresh: the versions that came with the last update, they are open like the new ones."""
+    cur = version_key(current)
+    new = notes_between(releases, current, target) if target else []
+    old = [(k, r) for k, r in ((version_key(r.get("tag")), r) for r in releases or [] if isinstance(r, dict) and not r.get("draft"))
+           if k and cur and k <= cur and (is_beta(current) or not r.get("prerelease"))]
+    out = [dict(n, state="new", open=True) for n in new]
+    for k, r in sorted(old, key=lambda x: x[0], reverse=True)[:HISTORY]:
+        e = _entry(r)
+        out.append(dict(e, notes=parse_notes(r.get("body")), state="installed" if k == cur else "", open=not new and (k == cur or e["version"] in fresh)))
+    return out
 
 
 # --- network -------------------------------------------------------------------------------
@@ -724,12 +739,10 @@ class Updater:
         return got or [dict(_entry(r), notes=parse_notes(r.get("body"))) for r in self.releases or []
                        if isinstance(r, dict) and mine and version_key(r.get("tag")) == mine and not r.get("draft")]
 
-    def notes(self):
-        r = self.result
-        if r and r.get("ok"):
-            return notes_between(self.releases, r["from"], r["to"])
+    def history(self):
+        """What's New, from the list that is there already. It asks GitHub for nothing."""
         t = self.target()
-        return notes_between(self.releases, self.version, _entry(t)["version"]) if t else []
+        return history(self.releases, self.version, _entry(t)["version"] if t else None, {n["version"] for n in self.news()})
 
     def _phase(self, phase, **kw):
         with self.lock:

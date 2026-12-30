@@ -70,8 +70,7 @@ class NoName(unittest.TestCase):
 
 class Wired(unittest.TestCase):
     def test_update_window_and_alerts(self):
-        self.assertIn("popFocus('uBack',true)", sc_update_ui.UPDATE_JS)
-        self.assertIn("popFocus('uBack',false)", sc_update_ui.UPDATE_JS)
+        self.assertNotIn("uback", T + sc_update_ui.UPDATE_JS)              # no window of its own, it is a tab of Settings
         self.assertRegex(T, r"e\.key==='Escape'&&\$\('#bellMenu'\)\.classList\.contains\('on'\)")
 
 
