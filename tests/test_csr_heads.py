@@ -51,7 +51,7 @@ class Pages(unittest.TestCase):
         head = h[:h.index('class="hg-b')]
         self.assertLess(head.index('data-lo="list"'), head.index('id="loName"'))
         acts = re.findall(r'data-(?:lo|rn)="(\w+)"', head[head.index('class="rt"'):])
-        self.assertEqual(acts, ["undo", "share", "open", "copy", "stock", "gone", "discard", "save"])
+        self.assertEqual(acts, ["undo", "share", "open", "share", "open", "copy", "stock", "gone", "discard", "save"])
         menu = head[head.index('id="loMenu"'):head.index('id="loState"')]
         self.assertIn('data-lo="gone"', menu)
         for w in ("Share", "Randomize"):

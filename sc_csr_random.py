@@ -12,7 +12,7 @@ RANDOM_CSS = r"""
 button.rn-i{cursor:pointer}button.rn-i:hover{background:var(--hover-tint);box-shadow:inset 0 0 0 1px var(--l3)}button.rn-i:hover em:not(.k){text-decoration:underline}button.rn-i:focus-visible{outline:2px solid var(--accent-hi);outline-offset:-2px}
 .rn .s-empty{min-height:6rem}
 .hg-b.rn-on:not(.sz,.pk){grid-template-rows:minmax(0,1fr) var(--gp) auto}.hg-b.rn-on:not(.pk)>#hgLow{overflow:auto;scrollbar-width:thin;align-content:start}.hx-a button.rn-l.on{color:var(--accent-hi)}.lo-rn .csr-ic{margin-right:.4rem}.lo-rn[aria-pressed=true]{background:var(--selt);box-shadow:inset 0 0 0 1px var(--accent-hi)}
-@media(max-width:1180px){.lo-rn{width:2.35rem;padding:0;justify-content:center}.lo-rn .csr-ic{margin:0}.lo-rn span{display:none}}@media(max-width:900px){.rn-b .e{margin-left:0;flex-wrap:wrap}}
+@media(max-width:1180px){.lo-rn{display:none}}@media(max-width:900px){.rn-b .e{margin-left:0;flex-wrap:wrap}}
 """
 
 RANDOM_MODEL_JS = r"""
