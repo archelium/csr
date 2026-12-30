@@ -9126,7 +9126,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 /* ---- top-right menus: layout pass ---- */
 .modal{position:relative}
 /* scrollbars: clear of the rounded corners, and inside the right padding of the long modal */
-.modal,.kpop,.upanel{--sb-inset:12px}
+.modal,.kpop{--sb-inset:12px}
 @media(any-pointer:fine){
 }
 .mx{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--muted);font-size:24px;line-height:1;
@@ -9172,7 +9172,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   .modal{padding:22px 18px 18px}
 }
 /* ==== settings window: sections on the left, one on the right, always the same size ==== */
-.modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1000px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
+.modal.setw{display:grid;grid-template-columns:232px minmax(0,1fr);max-width:1180px;height:min(720px,calc(100vh - 48px));padding:0;text-align:left;overflow:hidden}
 .set-l{display:flex;flex-direction:column;min-height:0;padding:26px 14px 22px;border-right:1px solid var(--glass-line);
   background:linear-gradient(180deg,rgba(91,209,230,.05),transparent 55%)}
 .set-l .mh{margin:0 0 18px;padding:0 12px}
@@ -10194,7 +10194,7 @@ function popFocus(id,on){
 }
 function popKey(e){
   if((e.key!=='Tab'&&e.key!=='Escape')||$('#csrTerm.on')) return;
-  const m=$('#sup.on')||$('.uback.on')||$('#offlineModal.on')||$('#refreshModal.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
+  const m=$('#sup.on')||$('#offlineModal.on')||$('#refreshModal.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
   if(e.key==='Escape'){ const shut=m.id?POPS[m.id]:m.className==='hg-o'&&hgShut; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
   const f=[...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
   if(!f.length){ e.preventDefault(); return; }
@@ -10389,11 +10389,11 @@ function renderBell(){
   const list=$('#bellList'); if(!list) return;
   list.innerHTML = NOTIF.length ? NOTIF.map((e,i)=>
     `<div class="bm-ev ${e.severity==='bad'?'bad':''}${i<notifUnread?' new':''}">`+
-    `<span class="bi">${icon(e.severity==='bad'?'bug':'warning')}</span>`+
+    `<span class="bi">${icon(e.kind==='update'?'refresh':e.severity==='bad'?'bug':'warning')}</span>`+
     `<div style="flex:1"><div class="bt">${esc(e.title)}</div>`+
     `<div class="bd">${esc(e.detail||'')}</div>`+
     `<div class="bw">${esc(notifTime(e.ts))}${e.test?' · simulated':''}`+
-    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">See crash history →</a>`:'')+
+    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">See crash history →</a>`:'')+(e.kind==='update'?`<a onclick="bellMenu(false);setOpen('updates')">What’s New →</a>`:'')+
     `</div></div></div>`).join('')
     : `<div class="bm-empty">No alerts since this page opened.</div>`;
 }
@@ -10407,6 +10407,7 @@ function bellMenu(on){
   const m=$('#bellMenu'); if(!m) return;
   m.classList.toggle('on',on);
   if(on) menuMoved(false);
+  if(on&&window.updTold) updTold();
   if(on&&notifUnread){ notifUnread=0; renderBell(); }   // opening it IS the read receipt
 }
 function crashExtra(e){
@@ -10542,7 +10543,7 @@ function setShow(name){
   setLast=name;
   setTabs.forEach(b=>{ const on=b.dataset.set===name; b.setAttribute('aria-selected',on); b.tabIndex=on?0:-1;
     $('#set-'+b.dataset.set).hidden=!on; });
-  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true);
+  $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true); if(name==='updates'&&window.updShow) updShow();
 }
 function setOpen(name){
   if(!SERVED&&name!=='about'){ modal('offlineModal',true); $('#offClose').focus(); return; }
@@ -10553,7 +10554,7 @@ function setOpen(name){
   modal('dataModal',true); if(SERVED) tlmOpen(true); if(setLast==='about') abGo(true); $('#setTab-'+setLast).focus({preventScroll:true});
 }
 function setClose(){
-  modal('dataModal',false); tlmOpen(false);
+  modal('dataModal',false); tlmOpen(false); if(window.updShut) updShut();
   (setFrom&&setFrom.getClientRects().length?setFrom:$('#dataBtn')).focus({preventScroll:true});
 }
 $('#dataBtn').onclick=()=>setOpen();
@@ -10564,9 +10565,9 @@ $('#setTabs').onkeydown=e=>{
   if(i<0||to==null) return;
   e.preventDefault(); const b=setTabs[(to+n)%n]; setShow(b.dataset.set); b.focus();
 };
-// Escape closes the top window only, Tab stays inside. Capture: runs before the update dialog closes itself
+// Escape closes the top window only, Tab stays inside. Capture: runs before the page's own keys
 document.addEventListener('keydown',e=>{
-  if(!$('#dataModal').classList.contains('on')||document.querySelector('.uback.on,#csrTerm.on,#sup.on')) return;
+  if(!$('#dataModal').classList.contains('on')||document.querySelector('#csrTerm.on,#sup.on')) return;
   if(e.key==='Escape'){ e.stopPropagation(); setClose(); return; }
   if(e.key!=='Tab') return;
   const f=[...document.querySelectorAll('#dataModal :is(button,input,select,a[href])')].filter(x=>x.tabIndex>=0&&!x.disabled&&x.getClientRects().length),
@@ -10835,7 +10836,7 @@ function updateGen(){
   const multi=(DATA.channels||[]).length>1;
   const n = multi ? ((DATA.ch[currentChannel]||{}).log_count||0) : DATA.log_count;
   const tag = multi ? `${fmt(n)} ${CHAN_LABEL[currentChannel]||currentChannel} logs` : `${fmt(n)} logs`;
-  $('#gen').innerHTML = `${tag}<br>Built ${DATA.generated}`; $('#aboutVer').textContent='__CSR_VERSION__'.replace(/^.*-/,'');
+  $('#gen').innerHTML = `${tag}<br>Built ${DATA.generated}`;
 }
 renderChannels(); renderAccts(); render(); updateGen();
 // Show the coach mark once the page has actually settled — on a first run the
@@ -11614,8 +11615,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 q = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
                 self._send(*sc_csr_placedata.site_answer({k: v[0] for k, v in q.items()}))
             elif p == "/api/update/notes":
-                u = _UPDATER["u"]           # installed=1: what came with the running version, also after the window was closed
-                self._send(200, json.dumps({"notes": (u.news() if "installed=1" in self.path else u.notes()) if u else []}))
+                u = _UPDATER["u"]
+                self._send(200, json.dumps({"versions": u.history() if u else []}))
             elif p in sc_live_files.SOURCES:
                 self._send(*sc_live_files.serve(self.path))
             elif p == "/api/telemetry/sound":

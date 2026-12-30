@@ -11,6 +11,7 @@ import sc_csr_lean  # noqa: E402
 import sc_csr_pages  # noqa: E402
 import sc_csr_steel  # noqa: E402
 import sc_font  # noqa: E402
+import sc_update_ui  # noqa: E402
 import sc_csr_about
 import sc_stats  # noqa: E402
 
@@ -33,28 +34,28 @@ def top_rules(css):
     return out, depth
 
 
-class UpdateNotice(unittest.TestCase):
-    """2026-12-29: "Update Available" ran over the edge of its box, the icon of the narrow menu was wider than the menu's keys"""
-    def rem(self, sel, prop, css=CSS):
-        return float(re.search(re.escape(sel) + r"\{[^}]*?\b" + prop + r":(?:0 )?([\d.]+)rem", css).group(1))
+class VersionLine(unittest.TestCase):
+    """the last line of the menu: its longest text fits, in the narrow menu too"""
+    CSS = sc_update_ui.UPDATE_CSS
 
-    def test_the_longest_titles_fit(self):
+    def rem(self, sel, prop, css):
+        return float(re.search(re.escape(sel) + r"\{[^}]*?\b" + prop + r":(?:0 |[\d.]+rem )?([\d.]+)rem", css).group(1))
+
+    def test_the_texts_fit(self):
         try:
             import io
             from PIL import ImageFont
         except ImportError:
             self.skipTest("no Pillow")
         font = ImageFont.truetype(io.BytesIO(base64.b64decode(re.search(r"base64,([^)\"']+)", sc_font.FACE).group(1))), 100)
-        font.set_variation_by_axes([700])
-        room = self.rem(".s-nav", "width") - 2 * self.rem("#updBox:not(:empty)", "margin") - 2 * self.rem(".uentry", "padding") \
-            - self.rem(".uentry .ue-i svg", "width") - self.rem(".uentry", "gap") - .15       # its line and the menu's
-        for text in ("Update Available", "Windows Prompt", "Ready To Install", "After You Play"):
-            self.assertLess(font.getlength(text) / 100 * self.rem(".uentry b", "font-size"), room, text)
-
-    def test_the_icon_keeps_to_the_narrow_menu(self):
-        css = CSS[CSS.index("html{font-size:15px}"):]
-        self.assertIn("width:100%", re.search(r"#uRail\{[^}]*\}", css).group(0))
-        self.assertGreater(float(re.search(r"#uRail\{[^}]*margin:0 0 ([\d.]+)rem", css).group(1)), 0)
+        font.set_variation_by_axes([500])
+        size, menu = self.rem(".upl", "font-size", self.CSS), self.rem(".s-nav", "width", CSS)
+        room = menu - 2 * self.rem(".upl.on", "margin", self.CSS) - 2 * self.rem(".upl.on", "padding", self.CSS) - .1
+        dot = .42 + self.rem(".upl", "gap", self.CSS)
+        for text, more in (("Updates After You Play", 0), ("Update to beta.148", dot), ("Update to 2.10.12", dot), ("CSR Does Not Answer", dot), ("Downloading100 %", .5), ("Ready to Install", dot), ("Windows Prompt", 0)):
+            self.assertLess(font.getlength(text) / 100 * size + more, room, text)
+        self.assertLess(font.getlength("CSR 2.0.0-beta.148") / 100 * size, menu - 2 * 1.35)
+        self.assertLess(font.getlength("beta.148") / 100 * .72, 3.6)
 
 
 class Look(unittest.TestCase):
