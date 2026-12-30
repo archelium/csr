@@ -36,6 +36,18 @@ MAN = ("const man=(o,s)=>sqMember(Object.assign({n:1,name:'Morrow',body:'Nyx I',
 
 @unittest.skipUnless(NODE, "node not installed")
 class ModelTests(unittest.TestCase):
+    def test_the_map_keys_only_fade_for_somebody_right_under_them(self):
+        got = node("const b=[330,220,220,50];return [[440,245],[320,245],[900,245],[440,600],[100,100]].map(p=>sqUnder(...p,b))")
+        self.assertEqual(got, [True, True, False, False, False])          # far to the right and far below: outside the map
+
+    def test_who_has_no_position(self):
+        """no ROUTE in their row, the reason stands there. Not for one on another server or without a link"""
+        got = node("const m=q=>sqMember({n:1,name:'A',link:'live',shard:'same',age:0,status:null,...q},null,String).lost;"
+                   "return [m({}),m({body:'Nyx I',place:['nyx','Nyx I']}),m({x:1,y:2,z:3,body:'Nyx I'}),m({space:{sys:'nyx',x:1,y:1,z:0}}),m({shard:'other'}),m({link:'lost'})]")
+        self.assertEqual(got, [True, True, False, False, False, False])
+        self.assertIn("m.lost?'<div class=\"np1 rt1\">NO POSITION</div>'", Q.SQUAD_JS)
+        self.assertIn("L.length&&!sqMine()?", Q.SQUAD_JS)
+
     def test_way_over_ground_bearing_and_height(self):
         w = node("return ['0,.1,0','0,0,.1','0,-.1,0'].map(s=>{const d=s.split(',').map(Number);return sqWay([600,0,0],[600+d[0],d[1],d[2]])}).concat([sqWay([600,0,0],[600.012,0,0])])")
         self.assertEqual([round(x["b"]) for x in w[:3]], [90, 0, 270])         # east, north, west

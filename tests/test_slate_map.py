@@ -108,14 +108,17 @@ class MapFollowTests(_Node):
         self.assertEqual((w["sys"], w["mode"]), ("nyx", "sys"))
         self.assertIsNone(self.js("M.mapWant({sys:null})"))
 
-    def test_tap_sticks_until_situation_changes(self):
-        got = self.js("""(()=>{const w1=M.mapWant(%s),w2=M.mapWant(%s);
-          const a=M.mapFollow('',w1,false), b=M.mapFollow(a.key,w1,true), c=M.mapFollow(b.key,w1,false),
-                d=M.mapFollow(b.key,w2,true);
-          return [a.apply,a.manual,b.apply,b.manual,c.apply,d.apply,d.manual,d.key===w2.key]})()""" % (
-            json.dumps(dict(BASE, deep=2, place="Port Tressler")), json.dumps(dict(BASE, deep=2, place="Everus Harbor"))))
-        # first sight applies; after a tap the same situation holds; a new place applies and clears the tap
-        self.assertEqual(got, [True, False, False, True, True, True, False, True])
+    def test_a_chosen_map_stays_until_the_situation_changes(self):
+        seat = dict(BASE, sys="nyx", deep=2, place="Levski")
+        near = dict(seat, place="Nyx I", surf=True, onBody=True, near=True)
+        def after(a, b):
+            return self.js("(()=>{const a=M.mapWant(%s),b=M.mapWant(%s),r=M.mapFollow(a.key,b,true);return [r.apply,r.manual]})()" % (json.dumps(a), json.dumps(b)))
+        for a, b in ((seat, seat), (seat, dict(seat, place="Glaciem Alpha")), (seat, dict(seat, qt="traveling")), (near, dict(near, landed=True))):
+            self.assertEqual(after(a, b), [False, True], b)          # another place, a jump, landing: you are still looking at it
+        for a, b in ((seat, near), (near, seat), (near, dict(near, foot=True)), (seat, dict(seat, sys="pyro"))):
+            self.assertEqual(after(a, b), [True, False], b)
+        got = self.js("M.mapFollow('',M.mapWant(%s),false)" % json.dumps(seat))
+        self.assertTrue(got["apply"])
 
 
 @unittest.skipUnless(NODE, "node not installed")

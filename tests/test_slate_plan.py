@@ -35,15 +35,17 @@ globalThis.K7SHIP={own:()=>null,you(){},plan(){}};
 @unittest.skipUnless(NODE, "node not installed")
 class MissingPicture(unittest.TestCase):
     """The browser stretched its broken-picture sign over the plan"""
-    def test_hidden_and_asked_for_again_a_few_times(self):
+    def test_hidden_asked_for_again_and_said(self):
+        """a pack can take minutes to arrive: never given up, and the map says that its walls are missing"""
         src = sc_slate_plan.PLAN_JS
-        fn = src[src.index("const miss=e=>"):src.index("function paintSite(")]
-        r = subprocess.run([NODE, "-"], input=fn + """const L=[],W=[];globalThis.setTimeout=(f,n)=>{W.push(n);f()};
-const e={style:{},dataset:{},isConnected:true,h:'/api/pic?c=a&s=1',getAttribute(){return this.h},setAttribute(k,v){this.h=v;L.push(v)}};
-for(let i=0;i<9;i++)miss(e);process.stdout.write(JSON.stringify([e.style.visibility,L.length,L[0],L[5],W]))""",
+        fn = src[src.index("const missMs="):src.index("function paintSite(")]
+        r = subprocess.run([NODE, "-"], input="""const L=[],W=[],T=[];globalThis.setTimeout=(f,n)=>{if(n!==700)W.push(n);f()};
+const w={textContent:'',hidden:true},e={style:{},dataset:{},isConnected:true,h:'/api/pic?c=a&s=1',getAttribute(){return this.h},setAttribute(k,v){this.h=v;L.push(v)}},S={floor:1},$=q=>q==='#plW'?w:{querySelectorAll:()=>[e]};
+""" + fn + """for(let i=0;i<9;i++){miss(e);T.push(w.textContent)}came(e);process.stdout.write(JSON.stringify([L.length,L[0],L[8],W,T[0],T[8],w.textContent,w.hidden,e.style.visibility]))""",
                            capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stderr[-500:])
-        self.assertEqual(json.loads(r.stdout), ["hidden", 6, "/api/pic?c=a&s=1&r=1", "/api/pic?c=a&s=1&r=6", [4000, 8000, 16000, 32000, 64000, 128000]])
+        self.assertEqual(json.loads(r.stdout), [9, "/api/pic?c=a&s=1&r=1", "/api/pic?c=a&s=1&r=9", [4000, 8000, 16000, 32000, 60000, 60000, 60000, 60000, 60000],
+                                                "LOADING PLAN", "PLAN NOT LOADED, TRYING AGAIN", "", True, ""])
         self.assertIn('onerror="K7PLAN.miss(this)"', src)
 
 
@@ -83,7 +85,7 @@ LP.slow.on=false;step();LP.slow.on=true;step();V.close[1].m=1400;step();V.close[
 V.ground.age=1;step();process.stdout.write(JSON.stringify(out))"""), [7, 7, 0])
 
     def test_the_page_uses_it(self):
-        self.assertIn("LP.view==null?slow||!own:LP.view", sc_slate_plan.PLAN_JS)
+        self.assertIn("LP.view==null?(slow||!own)&&!MAPF.manual:LP.view", sc_slate_plan.PLAN_JS)
 
 
 class Site(unittest.TestCase):

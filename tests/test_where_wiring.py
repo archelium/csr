@@ -63,6 +63,14 @@ class SettingTests(unittest.TestCase):
         self.assertEqual(sc_stats.validate_tlm_settings({"read_clip": True}), (True, {"read_clip": True}))
         self.assertFalse(sc_stats.validate_tlm_settings({"read_clip": "yes"})[0])
 
+    def test_kestrel_can_switch_it_on(self):
+        with mock.patch.object(sc_stats, "save_tlm_settings", return_value={}) as save:
+            self.assertEqual(sc_stats.set_read_clip({"on": True}), {"ok": True, "clip": True})
+            save.assert_called_once_with({"read_clip": True})
+            for bad in (None, {}, {"on": "yes"}, {"on": 1}):
+                self.assertFalse(sc_stats.set_read_clip(bad)["ok"])
+            save.assert_called_once()
+
 
 class PlanTests(unittest.TestCase):
     def test_start_on_any_planet(self):

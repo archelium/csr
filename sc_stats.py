@@ -1155,7 +1155,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/squad", "/api/support/error"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -1163,6 +1163,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
             return
         self._send(200, json.dumps(sc_sound.play(body, app_dir()) if parts.path.endswith("/sound")
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
+                                   else set_read_clip(body) if parts.path.endswith("/clip")
                                    else _PIPS.do(body, _same_pc(self)) if parts.path.endswith("/pips")
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
@@ -1740,6 +1741,14 @@ def start_anti_afk(live):
     threading.Thread(target=_AFK.run, name="anti-afk", daemon=True).start()
 
 
+def set_read_clip(body):
+    """/showlocation on or off, from Kestrel's line for a missing position. Off by default, it reads the clipboard."""
+    on = body.get("on") if isinstance(body, dict) else None
+    if not isinstance(on, bool) or save_tlm_settings({"read_clip": on}) is None:
+        return {"ok": False}
+    return {"ok": True, "clip": on}
+
+
 def set_anti_afk(body):
     """{"on": bool} from Kestrel. {"ok", "afk"}."""
     on = body.get("on") if isinstance(body, dict) else None
@@ -1840,6 +1849,7 @@ def live_payload(live, sv=None, sp=None):
             mem = _SHARD_READER and _SHARD_READER.mem
             if mem:
                 srv["mem"] = {"used": mem["used"], "total": mem["total"], "age": round(time.time() - mem["t"])}
+            srv["clip"] = bool(tlm_settings().get("read_clip"))
             srv["display"] = _SHARD_READER.shown if _SHARD_READER and tlm_settings().get("read_name") else None
             pos = _SHARD_READER and _SHARD_READER.pos
             if pos and pos["id"] == srv.get("shard") and pos["t"] >= (srv.get("t") or 0):
@@ -9564,10 +9574,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmReadName"></div>
-      <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
+      <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
       <div class="tlmrow"><label for="tlmReadClip">Position From /showlocation</label>
         <input type="checkbox" id="tlmReadClip"></div>
-      <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. Other text is ignored.</div>
+      <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. One position each time, without text on the screen. Other text is ignored.</div>
       <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
@@ -10337,7 +10347,8 @@ function kestrelRender(st){
         <li>On an iPad or iPhone, tap Kestrel once. The screen then stays on.</li></ol></div>
     <div class="kurl"><code id="kUrl">${esc(ph.url)}</code><button class="mbtn ghost tlmbtn" id="kCopy">Copy link</button>
       <button class="mbtn ghost tlmbtn" id="kNew" title="Old links and devices stop working">New Link</button></div>
-    <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>${rec}`;
+    <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>
+    <div class="dmnote">Page doesn't open? Set the PC's network to Private in Windows, and turn off a VPN or guest Wi-Fi on the tablet.</div>${rec}`;
   $('#kCopy').onclick=()=>copyText(ph.url, ok=>{ $('#kCopy').textContent=ok?'Copied':'Copy failed';
     setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
   $('#kNew').onclick=()=>sureAsk(NEW_LINK,()=>{
@@ -12162,6 +12173,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                                            default=str))
             elif p == "/api/telemetry/sound":
                 self._send(200, json.dumps(sc_sound.play(_read_action_body(self), app_dir())))
+            elif p == "/api/telemetry/clip":
+                self._send(200, json.dumps(set_read_clip(_read_action_body(self))))
             elif p == "/api/telemetry/afk":
                 self._send(200, json.dumps(set_anti_afk(_read_action_body(self))))
             elif p == "/api/telemetry/refinery":

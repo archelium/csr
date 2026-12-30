@@ -28,7 +28,7 @@ def run(js):
 @unittest.skipUnless(NODE, "needs node")
 class Model(unittest.TestCase):
     def test_auto_leaves_everything_to_kestrel(self):
-        self.assertEqual(run("[holdMap(H({on:false}),{sys:'nyx',near:true,surf:true}),holdBig(H({on:false,big:true}),true),holdSite(H({on:false}),true,true),holdSite(H({on:false}),true,false)]"), [None, None, True, False])
+        self.assertEqual(run("[holdMap(H({on:false}),{sys:'nyx',near:true,surf:true}),holdSite(H({on:false}),true,true),holdSite(H({on:false}),true,false)]"), [None, True, False])
 
     def test_a_held_map_stays_whatever_auto_wants(self):
         self.assertEqual(run("[holdSite(H(),true,true),holdSite(H({map:'site'}),true,false),holdSite(H({map:'site'}),false,true)]"), [False, True, False])
@@ -40,15 +40,14 @@ class Model(unittest.TestCase):
         self.assertEqual(got, [["surf", "surf"], ["sys", "sys"], ["sys", "sys"]])
         self.assertEqual(run("holdMap(H({far:true}),{sys:'nyx',near:false,surf:true}).mode"), "surf")      # picked in space: that planet is what you want to see
 
-    def test_your_body_comes_through(self):
-        self.assertEqual(run("[holdBig(H({big:true}),true),holdBig(H({big:true}),false),holdBig(H({big:false}),true)]"), [True, False, False])
-
     def test_the_keys(self):
         self.assertEqual(run("['site','surf','sys'].map(k=>holdKey(H({map:'site'}),k,'surf',k!=='site'))"), ["am", "see", ""])       # held, shown instead, free
         self.assertEqual(run("['site','surf','sys'].map(k=>holdKey(H({on:false}),k,'surf',k!=='site'))"), ["no", "on", ""])
 
     def test_what_a_restart_brings_back(self):
-        self.assertEqual(run("holdLoad(JSON.stringify({on:true,map:'site',sys:'x',far:0,big:1}))"), {"on": True, "map": "site", "sys": None, "far": False, "big": True, "glob": False})
+        self.assertEqual(run("holdLoad(JSON.stringify({on:true,map:'site',sys:'x',far:0,big:1}))"), {"on": True, "map": "site", "sys": None, "far": False, "big": True, "glob": False, "stay": None})
+        self.assertEqual(run("holdLoad(JSON.stringify({on:true,map:'sys',big:true,stay:'pub_x'})).stay"), "pub_x")
+        self.assertEqual(run("holdLoad(JSON.stringify({on:false,stay:'pub_x'}))")["stay"], "pub_x")       # in AUTO too
         for bad in ("null", "''", "'{'", "'[]'", "'{\"on\":true,\"map\":\"x\"}'"):
             self.assertFalse(run(f"holdLoad({bad})")["on"], bad)
 
@@ -56,12 +55,19 @@ class Model(unittest.TestCase):
 class Page(unittest.TestCase):
     def test_every_place_that_decides_asks(self):
         self.assertIn("holdSite(HOLD,can,", sc_slate_plan.PLAN_JS)
-        self.assertIn("holdBig(HOLD,S.life==='ok')", sc_slate_mini.MINI_JS)
-        self.assertIn("!HOLD.on&&fightOn(", sc_slate_mini.MINI_JS)              # the map isn't swapped for the shields
+        self.assertIn("hold:HOLD.on?phone||HOLD.big:null", sc_slate_mini.MINI_JS)
         self.assertIn("mapMode==='surf'&&!HOLD.on&&", sc_slate_mini.MINI_JS)    # nor the planet's view
         html = sc_slate.slate_html()
         self.assertIn("holdMap(HOLD,", html)
         self.assertLess(html.index("var HOLD=holdLoad"), html.index("K7HOLD.say()"))
+
+    def test_only_a_hand_ends_it(self):
+        """no server, no new day: HOLD is on until AUTO is pressed"""
+        js = sc_slate_hold.HOLD_JS + sc_slate_mini.MINI_JS + sc_slate_main.MAIN_JS
+        self.assertEqual(len(re.findall(r"HOLD\.on=false", js)), 1)
+        self.assertEqual(len(re.findall(r"\bthis\.on\(\)", js)), 0)                # a map or a size you choose doesn't switch it on
+        self.assertEqual(len(re.findall(r"K7HOLD\.on\(\)", js)), 2)
+        self.assertEqual(len(re.findall(r"K7HOLD\.off\(\)", js)), 2)         # the switch in the top bar and the one over the map
 
     def test_warnings_do_not_ask(self):
         import sc_slate_warn
