@@ -29,7 +29,7 @@ let DL=null, dlT=0, dlNote='', dlBusy=false;
 function dlText(m,note){
   if(m.paused) return 'Paused, game is running';
   const e=m.error||{};
-  return note||{limit:`Size limit is ${dlSize((m.limit||0)*1e6)}, ${dlSize(e.need||0)} needed.`,space:`Not enough space on ${m.drive||'the drive'}${e.need?`, ${dlSize(e.need)} needed`:''}.`,offline:'No connection to GitHub, try again later.',missing:'Some files were not found on GitHub, try again later.'}[e.why]||'';
+  return note||{limit:`Size limit is ${dlSize((m.limit||0)*1e6)}, ${dlSize(e.need||0)} needed.`,space:`Not enough space on ${m.drive||'the drive'}${e.need?`, ${dlSize(e.need)} needed`:''}.`,offline:'No connection to GitHub, try again later.',missing:'Some Files Were Not Found. Try Again Later.'}[e.why]||'';
 }
 /* the two buttons of a row: [text, what it does or '' for plain text, disabled] */
 function dlButtons(k,r,m){

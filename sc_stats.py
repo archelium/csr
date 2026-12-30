@@ -10371,7 +10371,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
   if(location.hash==='#kestrel') kestrelOpen();
   renderBell();
   if(s) renderUpdates(s.updates);
-  if(s&&s.sessions!=null) $('#dmCount').textContent=fmt(s.sessions)+' sessions';
+  if(s&&s.sessions!=null) $('#dmCount').textContent=fmt(s.sessions)+(s.sessions===1?' session':' sessions');
   if(s&&s.online){ ONLINE=s.online; olWhen(); }
   try{ const o=sessionStorage.getItem('csr_open'); sessionStorage.removeItem('csr_open'); if(o) setOpen(o); }catch(e){}      // back in the window Update Now was clicked in
   if(s){ CSR_CONSOLE={hidden:!!s.console_hidden,supported:!!s.console_supported,log:!!s.log_file,autostart:s.autostart}; }

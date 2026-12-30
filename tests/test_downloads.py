@@ -703,7 +703,7 @@ class Page(unittest.TestCase):
 
     def test_messages(self):
         self.assertEqual(self.js("return [{paused:true,error:{why:'offline'}},{error:{why:'limit',need:1386e6},limit:500},{error:{why:'space',need:5e6},drive:'C:'},{error:{why:'space'}},{error:{why:'offline'}},{error:{why:'missing'}},{error:null}].map(m=>dlText(m,''))"),
-                         ["Paused, game is running", "Size limit is 500 MB, 1.4 GB needed.", "Not enough space on C:, 5 MB needed.", "Not enough space on the drive.", "No connection to GitHub, try again later.", "Some files were not found on GitHub, try again later.", ""])
+                         ["Paused, game is running", "Size limit is 500 MB, 1.4 GB needed.", "Not enough space on C:, 5 MB needed.", "Not enough space on the drive.", "No connection to GitHub, try again later.", "Some Files Were Not Found. Try Again Later.", ""])
 
     def test_asks_once_a_second_at_most_and_only_in_view(self):
         self.assertIn("if(DL&&DL.queue.length&&dlOpen()) dlT=setTimeout(dlLoad,1000)", sc_csr_downloads.DOWNLOADS_JS)
