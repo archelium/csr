@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the fifty 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the fifty-one 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -143,6 +143,17 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.52] — 2026-12-30
+
+### Improved
+- **Reading Rep:** Called Rep now, as in mobiGlas. Every page shows when it is read and the next one can be opened.
+- **Kestrel, Reading Rep:** Keep Open, Read, Next One and Open Again for the page that is open in the game.
+- **Read Now:** A key on Kestrel and in the guide for a page that isn't read after five seconds. It says what is missing.
+
+### Fixed
+- **Reading Rep:** No more Scroll Down on pages with one section. Pages are also read in bright, hazy and dark surroundings.
+- **Reading Rep:** The count no longer goes down. A section that was read stays read while you scroll.
 
 ## [2.0.0-beta.51] — 2026-12-30
 

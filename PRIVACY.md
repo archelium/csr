@@ -24,8 +24,8 @@ has no account, login, server, database, analytics, or telemetry.
   profile and presses them on this PC, only while the game is in front.
 - **The game's window on your screen,** with "Read server name, player count, position and video memory" on, the default, and only
   while the game is in front. The whole window from the menu until you join, then its top right
-  corner every 2 seconds. Pictures stay in memory and are never saved or sent. Turn it off in Settings > Kestrel. Only the server
-  name is kept, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
+  corner every 2 seconds. Pictures stay in memory and are never saved or sent. Turn it off in Settings > Kestrel. Only the server names
+  are kept, with the day each was first and last read and how often, in `csr_shard_names.json`. How far a planet has turned is worked out from your position and kept
   in `csr_planet_turns.json`, not the position itself.
 - **Your rep in mobiGlas,** only after you press **Read Rep From mobiGlas** on the Reputation page, until you press Done or Cancel, and
   only while the game is in front. It ends at most 3 minutes after the page is closed. CSR takes a picture of the game's window about
@@ -141,4 +141,4 @@ to private on the RSI website; CSR only reflects what RSI already makes public.
 ## Contact
 Questions: **support@archelium.com**
 
-_Last updated: 2026-12-30 · CSR v2.0.0-beta.51_
+_Last updated: 2026-12-30 · CSR v2.0.0-beta.52_
