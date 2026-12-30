@@ -156,6 +156,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Fixed
 - **Reading Rep:** The button to save was cut off with many factions. It is called Save now.
+- **Reading Rep:** One faction that can't be saved no longer stops the others.
 - **Updates:** A new version shows right after an update.
 - **Small Windows:** The tablet window, Settings and the first page scroll instead of being cut off.
 
