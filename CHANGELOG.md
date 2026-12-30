@@ -147,16 +147,12 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 ## [Unreleased]
 
 ### Improved
+- **PULL UP and SINK RATE:** Set by the size of the ship, fewer false warnings. New in this beta, keep an eye on your height.
 - **Connecting a Tablet:** One list with three steps, says what is missing and when a tablet is connected.
 
 ### Fixed
 - **Downloads:** Fixed one missing file stopping all other downloads.
 - **Updates:** Fixed "Not Checked Yet" showing twice.
-
-## [2.0.0-beta.49] — unreleased
-
-### Improved
-- **PULL UP and SINK RATE:** Set by the size of the ship, fewer false warnings. New in this beta, keep an eye on your height.
 
 ## [2.0.0-beta.48] — 2026-12-30
 
