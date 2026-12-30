@@ -79,7 +79,7 @@ LEAN_CSS = r"""
   .s-cols .pl{border-radius:0;border-bottom:1px solid var(--l3);background:none;box-shadow:none}.s-cols .pl>hr{background:var(--l2)}
   .s-cols .bs i,.s-cols .bs .on i{width:.4rem;background:var(--g4);box-shadow:none}.s-cols .bs .on i{background:var(--accent-hi)}
   /* reputation */
-  .s-rh{grid-template-columns:5.2rem minmax(0,1fr);padding:.7rem var(--in) .5rem}.s-rh .big{font-size:1.8rem}#repRul{grid-column:1/-1;min-width:0}
+  .s-rh{grid-template-columns:5.2rem minmax(0,1fr);padding:.7rem var(--in) .5rem}.s-rh .big{font-size:1.8rem}
   .s-facs{gap:.3rem}.s-facs.few{flex:none;grid-auto-rows:max-content;align-content:start;row-gap:1.1rem;padding-top:.5rem}.s-facs .s-ring{align-content:center;font-size:.92rem}.s-facs .s-ring .s-coin{width:min(6.4rem,8.6vh)}.s-facs .s-sel{background:radial-gradient(circle closest-side at 50% 44%,var(--shine) 45%,var(--shine2) 76%,transparent)!important}.s-facs .s-sel .s-coin{filter:drop-shadow(0 0 .45rem var(--accent))}
   /* the scale takes the free width, so a value stays by its name */
   .s-st{grid-template-columns:1.2rem minmax(0,11rem) 4rem 4.6rem minmax(5rem,1fr) 2.2rem;gap:.8rem;margin:0 -.5rem;padding-left:.5rem;padding-right:.5rem}

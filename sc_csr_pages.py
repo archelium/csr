@@ -46,7 +46,12 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 .s-facm{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;flex:none;height:2.1rem;line-height:2.1rem;text-align:center;color:var(--lb);border-top:1px solid var(--l2)}.s-facm:hover{color:var(--tx)}.s-facm:focus-visible{outline:2px solid var(--tx);outline-offset:-2px}.s-facm:disabled{cursor:default;opacity:.5}
 .s-facs .s-sel{box-shadow:0 0 0 2px var(--accent-hi)!important}
 .s-rh{display:grid;grid-template-columns:6.6rem minmax(0,1fr);gap:1.2rem;padding:.9rem 1.1rem;align-items:center}.s-rh .big{font-size:2.2rem;font-weight:var(--w-strong);line-height:1.1}
-.s-st{grid-template-columns:1.3rem minmax(0,1fr) 5rem 3.5rem 7rem 2.2rem;gap:.7rem;padding:.22rem .7rem;margin:0 -.7rem}
+.rp-l{display:flex;align-items:center;gap:.8rem;min-height:2.6rem;padding:.3rem 1.1rem;color:var(--lb);flex:none}.rp-l b{color:var(--tx)}.rp-l i{width:.55rem;height:.55rem;border-radius:50%;background:var(--warn);flex:none}.rp-l i.ok{background:var(--ok)}.rp-l .s-btn{margin-left:auto}
+.s-page .s-rh.rp-h{grid-template-columns:4.2rem minmax(0,1fr) auto}.s-page .rp-h>.s-coin{width:4.2rem}.rp-h b{display:block;font-size:1.35rem;line-height:1.25}.rp-h span{display:block;font-size:.88rem}
+.rp-k{display:grid;grid-template-columns:minmax(0,1fr) 7.4rem;align-items:center;gap:.8rem;margin:0 -.5rem;padding:0 .5rem;border-top:1px solid var(--l2)}.rp-k:first-child{border:0}.rp-k.ed{grid-template-columns:minmax(0,1fr) 13rem}
+.rp-b{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.3fr);gap:.8rem;align-items:center;min-height:2.6rem;min-width:0}button.rp-b{cursor:pointer}.rp-b small{display:block;color:var(--lb);font-size:.8rem}.rp-k.ed .rp-b>:last-child{display:none}
+.rp-n{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:flex-end;gap:.6rem;height:2.1rem}.rp-n b{font-size:1.1rem}.rp-n .csr-ic{width:.9rem;height:.9rem;color:var(--lb)}.rp-n:hover .csr-ic{color:var(--accent-text)}button.rp-b:focus-visible,.rp-n:focus-visible{outline:2px solid var(--tx);outline-offset:1px}
+.rp-e form{margin:.2rem 0!important}.rp-e small:empty{display:none}.s-st{grid-template-columns:1.3rem minmax(0,1fr) 5rem 3.5rem 7rem 2.2rem;gap:.7rem;padding:.22rem .7rem;margin:0 -.7rem}
 .s-err{color:var(--bad);font-size:.86rem;min-height:1.1rem}
 /* ==== ships ==== */
 .s-ships{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(12.6rem,1fr);gap:.8rem;flex:1}
@@ -199,12 +204,13 @@ const coinOf=f=>coinHtml(f,repPart(f),{own:repOf(f).source==='entry'});
 async function repSave(f,v){
   const r=await fetch('/api/rep',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({channel:currentChannel,account:currentAccount,faction:f,rep:v})}).then(r=>r.json()).catch(()=>({ok:false,error:'CSR is not running.'}));
   if(!r.ok) return r.error||'Not saved.';
-  A().csr.plan=r.plan; redraw(); return '';
+  A().csr.plan=r.plan; REP.edit=''; if(section==='reputation') repRedo(`[data-repedit="${CSS.escape(f)}"]`); else redraw(); return '';
 }
 const repForm=(f,btn)=>{ const e=repOf(f).entry; return `<form data-repform="${attrEsc(f)}" style="display:flex;gap:.5rem;margin:.25rem 0 .2rem"><input class="s-inp" name="rep" inputmode="numeric" autocomplete="off" placeholder="Rep" aria-label="Your Rep With ${attrEsc(f)}" value="${e?fmt(e.rep):''}">${btn?'<button class="s-btn" type="submit">Save</button>':''}</form>`; };
 document.addEventListener('submit',e=>{ const f=e.target.closest('[data-repform]'); if(!f) return; e.preventDefault();
   const k=f.dataset.repform, v=f.rep.value.trim(), had=repOf(k).entry, go=()=>repSave(k,v).then(err=>{ const n=$('#repErr'); if(err&&n){ n.textContent=err; n.className='s-err'; } });
-  if(!v&&had) sureAsk({at:f.rep,t:'Remove Your Rep?',n:`${facName(k)}, ${fmt(had.rep)}`,lost:1,go:'Remove'},go,()=>{ f.rep.value=fmt(had.rep); }); else go(); });
+  if(!v&&!had) repEdit('');
+  else if(!v) sureAsk({at:f.rep,t:'Remove Your Rep?',n:`${facName(k)}, ${fmt(had.rep)}`,lost:1,go:'Remove'},go,()=>{ f.rep.value=fmt(had.rep); }); else go(); });
 // from: the page a ship was opened from, from one ship to the next it stays
 const openShip=n=>{ if(section!=='ship') SHIP_FROM=section; SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
@@ -449,30 +455,52 @@ function rulerSvg(f,target,W=880,y0=-14){
 }
 
 // ==== reputation ====
-const REP={f:null,all:false};
-const repRuler=()=>{ const b=$('#repRul'); if(b) b.innerHTML=rulerSvg(REP.f,0,Math.max(520,Math.round(b.clientWidth/parseFloat(getComputedStyle(document.documentElement).fontSize)*16))); };
-addEventListener('resize',()=>{ if(section==='reputation') repRuler(); });
+// a faction stands there once, with its one or two kinds of rep. f: the kind that is open, edit: the one you are typing the rep of
+const REP={f:null,all:false,edit:''};
+// the kinds of a faction, named as in mobiGlas. The one without a name in the data is Hauling where the other one is Standing
+const repKinds=f=>Object.keys(planOf().rep).filter(k=>facBase(k)===facBase(f)).sort((a,b)=>a.length-b.length);
+const repKind=k=>facTrack(k)||(repKinds(k).some(x=>facTrack(x)==='Standing')?'Hauling':'Standing');
+// the one its coin shows: with rep and nearest to the next standing
+const repBest=L=>L.filter(k=>repOn(repOf(k))).sort((a,b)=>(repOf(b).need?repPart(b):-1)-(repOf(a).need?repPart(a):-1))[0]||L[0];
+// the kind of rep a contract asks for, else the one it pays
+const repWay=(i,f)=>{ const same=x=>!!x&&facBase(x)===facBase(f), G=gatesOf(i).filter(x=>same(x[0])), g=G.find(x=>x[3])||G[0], w=gainOf(i,f)[2]; return g?g[0]:same(w)?w:f; };
+const repFrom=r=>r.source==='proven'?r.proven.reason:r.entry?`${r.entry.read?'Read':'Entered'} ${dayLong(r.entry.at)}`:repOn(r)?'Minimum':'';
+function repRow(k,f,many){
+  const r=repOf(k), on=repOn(r), p=on?repPart(k):0, from=repFrom(r), top=on&&ladder(k).length&&!r.need;
+  const body=`<b class="s-cutoff">${esc(repKind(k))}</b><span style="min-width:0"><span class="s-cutoff" style="display:block">${on?esc(r.now||(ladder(k).length?'Neutral':'No Standings')):'No Rep Yet'}</span>${from?`<small class="s-cutoff" title="${attrEsc(from)}">${esc(from)}</small>`:''}</span><span>${ladder(k).length?scaleBar(top?1:p||0,1):''}</span>`;
+  const n=REP.edit===k?`<span class="rp-e">${repForm(k,1)}<small id="repErr" role="alert"></small></span>`:`<button type="button" class="rp-n s-n" data-repedit="${attrEsc(k)}" title="Type the Rep" aria-label="${attrEsc(repKind(k))}, ${on?fmt(r.have)+' Rep':'No Rep'}, Type the Rep">${icon('edit')}<b>${on?fmt(r.have):'\u2013'}</b></button>`;
+  return `<div class="rp-k ${many&&k===f?'s-sel':''} ${REP.edit===k?'ed':''}">${many?`<button type="button" class="rp-b" data-repkind="${attrEsc(k)}" aria-pressed="${k===f}">${body}</button>`:`<div class="rp-b">${body}</div>`}${n}</div>`;
+}
+const repRedo=q=>{ redraw(); const e=$('#content '+q); if(e) e.focus({preventScroll:true}); return e; };
+function repEdit(k){ const was=REP.edit; REP.edit=k; const e=repRedo(k?'.rp-e input':`[data-repedit="${CSS.escape(was)}"]`); if(k&&e) e.select(); }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&REP.edit&&e.target.closest&&e.target.closest('.rp-e')){ e.preventDefault(); e.stopPropagation(); repEdit(''); } },true);
 function secReputation(){
   if(!DATA.missions||!DATA.csr){ $('#content').innerHTML=`<div class="s-page">${headBox('Reputation')}${NO_DATA}</div>`; return; }
-  const P=planOf(), stand=DATA.csr.stand, nb=f=>(stand[f]||[]).reduce((a,x)=>a+x[3].length,0), on1=k=>repOn(repOf(k)), part=k=>repOf(k).need?repPart(k):-1;
-  const L=Object.keys(P.rep).sort((a,b)=>on1(b)-on1(a)||(on1(a)?part(b)-part(a):nb(b)-nb(a))||a.localeCompare(b));
-  if(!P.rep[REP.f]) REP.f=L[0];
-  const f=REP.f, r=repOf(f), S=stand[f]||[], on=repOn(r), at=S.reduce((a,x,i)=>r.have>=x[1]?i:a,0), nx=S[at+1], mb=Math.max(1,...S.map(x=>x[3].length)), own=r.source==='entry';
+  const P=planOf(), stand=DATA.csr.stand, nb=f=>(stand[f]||[]).reduce((a,x)=>a+x[3].length,0), on1=k=>repOn(repOf(k)), part=k=>repOf(k).need?repPart(k):-1, by={};
+  Object.keys(P.rep).forEach(k=>(by[facBase(k)]=by[facBase(k)]||[]).push(k));
+  const L=Object.values(by).map(l=>{ const k=repBest(l.sort((a,b)=>a.length-b.length)); return {k,l,on:on1(k),nb:l.reduce((a,x)=>a+nb(x),0)}; }).sort((a,b)=>b.on-a.on||(a.on?part(b.k)-part(a.k):b.nb-a.nb)||a.k.localeCompare(b.k));
+  if(!P.rep[REP.f]) REP.f=L[0].k; if(REP.edit&&facBase(REP.edit)!==facBase(REP.f)) REP.edit='';
+  const f=REP.f, me=L.find(x=>x.l.includes(f)), r=repOf(f), S=stand[f]||[], on=repOn(r), at=S.reduce((a,x,i)=>r.have>=x[1]?i:a,0), nx=S[at+1], mb=Math.max(1,...S.map(x=>x[3].length));
   // the ones without rep are folded, unless there are no others or you look at one
-  const some=L.filter(on1), rest=L.length-some.length, open=REP.all||!some.length||!on1(f), facs=(open?L:some).map(k=>{ const q=repOf(k), o=repOn(q); return `<button type="button" class="s-ring s-hov ${k===f?'s-sel':''} ${o?'':'off'}" data-facsel="${attrEsc(k)}" title="${attrEsc(k)}">${coinOf(k)}<span class="s-cutoff" style="display:block">${esc(facName(k))}</span><small class="s-cutoff" style="display:block">${facTrack(k)&&!o?esc(facTrack(k)):(facTrack(k)?esc(facTrack(k))+', ':'')+(!ladder(k).length?`${fmt(q.have)} Rep`:o?esc((q.now||'Neutral').replace(' Guild Member','').replace('Security Contractor','Security')):'Unknown')}</small></button>`; }).join('');
-  const head=`<div class="s-plate s-rh">${coinOf(f)}<div style="min-width:0"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:1rem"><b class="s-cutoff" style="font-size:1.25rem">${esc(f)}</b><span class="s-m" style="font-size:.86rem;flex:none">${S.length?`${plural(S.reduce((a,x)=>a+x[2],0),'Contract')}, ${plural(nb(f),'Blueprint')}`:'No Standings'}</span></div>`+
-    `<div style="display:grid;grid-template-columns:minmax(7rem,auto) minmax(0,1fr) auto;gap:1.5rem;margin-top:.4rem;white-space:nowrap"><div><span class="s-m" style="font-size:.88rem">${own?'Your':'Minimum'} Rep</span><div class="big s-key">${on?fmt(r.have):'\u2013'}</div>${on?esc(r.now||(S.length?'Neutral':'')):'<span class="s-m">Unknown</span>'}</div><div style="min-width:0"><span class="s-m" style="font-size:.88rem">Enter Your Rep</span>${repForm(f)}<span class="s-m s-cutoff" style="font-size:.84rem;display:block" id="repErr">${r.source==='proven'?esc(r.proven.reason):r.entry?`${r.entry.read?'Read':'Entered'} ${dayLong(r.entry.at)}`:'None Yet'}</span></div>`+
-    `<div class="s-r">${r.next?`<span class="s-m" style="font-size:.88rem">Rep to ${esc(r.next)}</span><div class="big">${fmt(r.gap)}</div>`:''}</div></div></div>${ladder(f).length?'<div id="repRul"></div>':''}</div>`;
+  const some=L.filter(x=>x.on), rest=L.length-some.length, open=REP.all||!some.length||!me.on;
+  const facs=(open?L:some).map(({k,l,on:o})=>{ const q=repOf(k), more=l.filter(x=>x!==k).map(repKind); return `<button type="button" class="s-ring s-hov ${l===me.l?'s-sel':''} ${o?'':'off'}" data-facsel="${attrEsc(k)}" aria-pressed="${l===me.l}" title="${attrEsc(facBase(k))}">${coinOf(k)}<span class="s-cutoff" style="display:block">${esc(facName(k))}</span><small class="s-cutoff" style="display:block">${!ladder(k).length?`${fmt(q.have)} Rep`:o?esc((q.now||'Neutral').replace(' Guild Member','').replace('Security Contractor','Security')):'No Rep Yet'}</small>${more.length?`<small class="s-cutoff" style="display:block">+ ${esc(more.join(', '))}</small>`:''}</button>`; }).join('');
+  const read=Object.values(P.rep).map(q=>q.entry).filter(e=>e&&e.read&&e.at).map(e=>e.at).sort().pop(), go=t=>PIC_OFF?'':`<button type="button" class="s-btn ${read?'':'p'}" data-rk="start">${t}</button>`;
+  const line=`<div class="s-plate rp-l"><i class="${read?'ok':''}"></i><span>${read?`<b>Your Ranks</b>, Read From mobiGlas on ${dayLong(read)}`:`<b>Minimum Rep</b>, ${P.counted[1]?'Counted From Your Logs':'No Contract Counted Yet'}`}</span>${go(read?'Read Again':'Read Ranks')}</div>`;
+  const head=`<div class="s-plate s-rh rp-h">${coinOf(f)}<div style="min-width:0"><b class="s-cutoff">${esc(facBase(f))}</b><span class="s-m s-cutoff">${S.length?`${plural(S.reduce((a,x)=>a+x[2],0),'Contract')}, ${plural(nb(f),'Blueprint')}`:'No Standings'}</span></div><div class="s-r">${r.next?`<span class="s-m">Rep to ${esc(r.next)}</span><b class="s-key">${fmt(r.gap)}</b>`:''}</div></div>`+
+    secBox(me.l.length>1?`${me.l.length===2?'Two':me.l.length} Kinds of Rep`:'Rep','',`<div class="rp-ks">${me.l.map(k=>repRow(k,f,me.l.length>1)).join('')}</div>`,'flex:none');
   const steps=S.map(([n,th,c,b],i)=>{ const got=on&&i<=at, to=i===at+1, dim=got||to?'':'s-m'; return `<div class="s-row s-st ${to?'s-sel':''}"><svg viewBox="0 0 16 16" style="width:1rem"><circle cx="8" cy="8" r="7" style="fill:${got?'var(--accent)':'var(--track)'};stroke:${dim?'var(--g4)':'var(--accent-text)'}" stroke-width="1.5"/></svg><span class="s-cutoff ${dim}">${esc(n)}</span><span class="s-r s-m s-n">${fmt(th)}</span><span class="s-r s-n ${dim}">${fmt(c)}</span><span style="${dim?'opacity:.45':''}">${scaleBar(b.length,mb)}</span><b class="s-r s-n ${dim}">${fmt(b.length)}</b></div>`; }).join('');
   const paid=payAny()&&r.runs.some(c=>payOf(c[0]));
   const runs=r.runs.map(c=>{ const pool=poolOf(c[0]), miss=pool.filter(x=>!bpHas(x)).length; return `<div class="s-row" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem;padding:.2rem 0"><div style="min-width:0"><div class="s-cutoff">${esc(mrow(c[0])[MR.TITLE])}</div><span class="s-m s-cutoff" style="font-size:.84rem;display:block">${[c[4].length>2?'All Three Systems':c[4].map(esc).join(' and '),!pool.length?'No Blueprints':miss?bpGives(miss):'Pool Complete'].filter(Boolean).join(', ')}</span></div><span class="s-r s-n">${upTo(c[1],c[2])}</span>${paid?[0,1].map(k=>`<span class="s-r s-n">${(payOf(c[0])||[])[k]?fmt(payOf(c[0])[k]):'\u2013'}</span>`).join(''):''}<b class="s-r s-n">${c[3]?fmt(c[3]):''}</b></div>`; }).join('');
   let opens='';
   if(nx){ const kinds={}, miss=nx[3].map(bpRow).filter(x=>x&&!bpHas(x)), first=miss.filter(x=>{ const k=bpGroup(x[3])[0]+bpType(x); return kinds[k]?false:(kinds[k]=true); }), three=first.concat(miss.filter(x=>!first.includes(x))).slice(0,8);
     opens=secBox('Opens at '+esc(nx[0]),`${plural(nx[2],'Contract')}, ${plural(nx[3].length,'Blueprint')}`,three.length?`<div class="s-opn">${three.map(x=>`<button type="button" class="s-tile" data-bp="${attrEsc(x[0])}" title="${attrEsc(x[1])}">${bpPicOf(x,{st:'height:auto;flex:1;min-height:3.8rem'})}<span>${esc(x[1])}</span></button>`).join('')}</div>`:`<div class="s-empty" style="min-height:5rem">${nx[3].length?'You Own All of Them':'No New Blueprints at This Standing'}</div>`,'flex:1'); }
-  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',(P.counted[1]?`Counted From ${fmt(P.counted[0])} of ${fmt(P.counted[1])} Contracts${P.counted[0]<P.counted[1]?', the Rest Unknown':''}`:'No Contract Counted Yet')+(PIC_OFF?'':RK_OPEN))}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs ${open?'':'few'}">${facs}</div>${some.length&&rest?`<button type="button" class="s-facm" data-facall aria-expanded="${open}" ${on1(f)?'':'disabled'}>${open?'Hide Those Without Rep':`${fmt(rest)} More Without Rep`}</button>`:''}`)}<div class="s-col" style="gap:.7rem">${head}`+
+  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation')}${line}<div class="s-rep s-dn">${secBox('Factions','Nearest to the Next Standing First',`<div class="s-facs ${open?'':'few'}">${facs}</div>${some.length&&rest?`<button type="button" class="s-facm" data-facall aria-expanded="${open}" ${me.on?'':'disabled'}>${open?'Hide Those Without Rep':`${fmt(rest)} More Without Rep`}</button>`:''}`)}<div class="s-col" style="gap:.7rem">${head}`+
     (S.length?secBox('What Each Standing Opens','',`<div class="s-row s-st s-ch"><span></span><span>Standing</span><span class="s-r">Rep</span><span class="s-r">Contracts</span><span>New Blueprints</span><span></span></div>${steps}`):'')+secBox('Most Rep per Run, Available','',runs?`<div class="s-row s-ch" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem"><span>Contract</span><span class="s-r">${paid?'Rep':'Rep per Run'}</span>${paid?'<span class="s-r">aUEC</span><span class="s-r">per Hour</span>':''}<span class="s-r">Runs</span></div>${runs}`:'<div class="s-empty" style="min-height:3.4rem">No Open Contract</div>',opens?'':'flex:1')+opens+'</div></div></div>';
   const more=$('#content [data-facall]'); if(more) more.onclick=()=>{ REP.all=!open; redraw(); const n=$('#content [data-facall]'); if(n) n.focus({preventScroll:true}); };
-  repRuler(); $('#content').querySelectorAll('[data-facsel]').forEach(b=>b.onclick=()=>{ REP.f=b.dataset.facsel; redraw(); if(innerWidth<=900) requestAnimationFrame(()=>{ const d=$('#content .s-rh'); if(d) d.scrollIntoView({block:'start'}); }); });      // the page is one column there, what you picked is below the coins
+  const C=$('#content'), each=(q,go)=>C.querySelectorAll(q).forEach(b=>b.onclick=()=>go(b));
+  each('[data-facsel]',b=>{ const k=b.dataset.facsel; if(facBase(k)!==facBase(REP.f)) REP.f=k; REP.edit=''; repRedo(`[data-facsel="${CSS.escape(k)}"]`); if(innerWidth<=900) requestAnimationFrame(()=>{ const d=$('#content .s-rh'); if(d) d.scrollIntoView({block:'start'}); }); });      // the page is one column there, what you picked is below the coins
+  each('[data-repkind]',b=>{ REP.f=b.dataset.repkind; REP.edit=''; repRedo(`[data-repkind="${CSS.escape(REP.f)}"]`); });
+  each('[data-repedit]',b=>{ REP.f=b.dataset.repedit; repEdit(REP.f); });
 }
 
 // ==== ships ====
