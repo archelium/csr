@@ -144,12 +144,6 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
 
-## [Unreleased]
-
-### Fixed
-- **ParaMed in 3D:** The vial comes out on a reload.
-- **Ships in 3D:** Clipper lowers its lift with Elevators. No loose part under the nose of the Ironclad and Ironclad Assault.
-
 ## [2.0.0-beta.50] — 2026-12-30
 
 ### New in CSR
@@ -181,6 +175,10 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Weapons in 3D:** Scourge stays open while firing, charge and shot can be seen. Hellion and GP-33 show their grenades. Laser pointer follows the barrel of the GP-33. White night vision on the HG-3 Jaeger.
 - **Fire Extinguisher:** Listed once in the Catalog.
 - **Reticles:** Binoculars, Myers, FocalWave, Jaeger and Basara show all parts in their place.
+- **Ships in 3D:** Clipper lowers its lift with Elevators. No loose part under the nose of the Ironclad and Ironclad Assault.
+- **ParaMed in 3D:** The vial comes out on a reload.
+- **Places:** Pictures of eight Pyro stations without white sheets, torn metal in its real color.
+- **Catalog and Loadouts:** Own rows for Tracer Laser Pointer Green, the blue, yellow and red FieldLite Flashlight, Myuda, Pambada and Zogo Knife, One Light Undersuit.
 
 ## [2.0.0-beta.49] — 2026-12-30
 
