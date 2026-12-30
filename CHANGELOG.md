@@ -180,6 +180,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Reputation:** Contracts done in a party count with your share of the rep.
 - **Ranks From mobiGlas:** Contracts finished after the reading are added correctly.
 - **Flight & Travel:** Places open in CSR instead of the wiki. Highest G says when it comes from a crash.
+- **Places:** Enter in the search opens the place that was found, not its neighbor.
 - **Your Ships:** Loadouts opens the ones you have instead of a new one.
 - **CSR on Phones:** Fixed unreadable names in the tables of Missions, Combat and Your Machine.
 
