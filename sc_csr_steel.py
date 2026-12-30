@@ -371,6 +371,8 @@ const backLink=(t,attr)=>`<a href="#" class="s-back" ${attr}>\u2039 ${t}</a>`;
 document.addEventListener('click',e=>{ if(e.target.closest('.s-back')) e.preventDefault(); });
 const pageHead=o=>`<div class="s-head ${o.cls||''}"><div class="s-hl">${o.back||''}<div class="s-ht">${o.own||`<h1 class="s-cutoff">${o.h}${o.small?`<small>${o.small}</small>`:''}</h1>`}${o.tabs||''}</div></div><div class="rt">${o.st||''}${o.find||''}${o.rt||''}</div></div>`;
 const headBox=(t,rt)=>pageHead({h:t,rt});
+// a page with nothing on it: what is missing, a line, the way on
+const noneBox=(t,s,bt)=>`<div class="s-plate s-none"><b>${t}</b>${s?`<span class="s-m">${s}</span>`:''}${bt?`<div class="bt">${bt}</div>`:''}</div>`;
 const scaleBar=(a,b,c,st)=>`<span class="s-scale" style="${st||''}"><i class="${c||''}" style="width:${Math.max(0,Math.min(100,b?a/b*100:0)).toFixed(1)}%"></i>${c==='est'?`<s style="left:calc(${Math.min(100,b?a/b*100:0).toFixed(1)}% + 2px)"></s>`:''}</span>`;
 const discHtml=(s,c)=>`<em class="s-disc ${c||''}">${s}</em>`;
 const niceScale=(mx,k=4)=>{ const r=(mx||1)/k,e=10**Math.floor(Math.log10(r)),s=[1,2,2.5,5,10].map(q=>q*e).find(q=>q*k>=mx*.999&&q>=r*.999)||10*e,n=Math.max(1,Math.ceil(mx/s-1e-9)); return {s,n,max:s*n}; };
