@@ -99,9 +99,14 @@ const IT_KINDS=[['ship','Ships','Vehicles'],['soon','Unreleased Ships','Vehicles
 const itFires=x=>(x.modes||[]).some(m=>['single','auto','burst','charge'].includes(m.m)||m.m==='beam'&&itSum(m.dps))&&(itSum(x.dmg)||itSum(x.boom)||(x.modes||[]).some(m=>itSum(m.dps)));
 // the armor of one set: pieces with the same name apart from the word for the piece. {name: {slot: class}}
 const itSetName=n=>String(n||'').replace(/\\n/g,' ').replace(/\b(Armor|Core|Arms|Legs|Pants|Helmet|Backpack|Undersuit|Suit|Flight|Racing|Exploration|Base)\b/g,' ').replace(/\s+/g,' ').trim(), IT_WORN=['undersuit','legs','arms','core','helmet','backpack'];
-function itSets(list){ const S={}; for(const r of list) if(r.x.k==='armor') for(const [c,n] of [[r.c,r.n],...r.sk]){ const q=S[itSetName(n)]=S[itSetName(n)]||{}; if(!q[r.x.slot]) q[r.x.slot]=c; } return S; }
+function itSets(list){ const S={}, all=new Set(); Object.defineProperty(S,'_',{value:all}); for(const r of list) if(r.x.k==='armor') for(const [c,n] of [[r.c,r.n],...r.sk]){ const q=S[itSetName(n)]=S[itSetName(n)]||{}; all.add(c); if(!q[r.x.slot]) q[r.x.slot]=c; } return S; }
 // what a figure wears to show one piece: the piece, the rest of its set and always an undersuit
-function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const q={undersuit:'cds_undersuit_01_01_01',...sets[itSetName(name)],[slot]:cls}; return IT_WORN.map(s=>q[s]).filter(Boolean); }
+// the parts to a piece. By its name first, then the game's own numbering: qrt_combat_medium_core_01_02_10 and ..._helmet_01_02_10 belong together,
+// whatever their names are. What a color doesn't have comes from the plain set
+function itSetOf(sets,slot,cls,name){ const q={...sets[itSetName(name)]}, all=sets._, m=all&&String(cls).match(new RegExp('^(.+)_'+slot+'_(\\d\\d)(.*)$')), w=itSetName(name).split(' ');
+  const num=ends=>{ if(m) for(const s of ['legs','arms','core','helmet']) if(s!==slot&&!q[s]) for(const e of ends){ const c=m[1]+'_'+s+'_'+e; if(all.has(c)){ q[s]=c; break; } } };
+  if(m) num([m[2]+m[3]]); for(let k=w.length-1;k>0;k--){ const s=sets[w.slice(0,k).join(' ')]; for(const p in s) if(p!=='undersuit'&&p!=='backpack'&&!q[p]) q[p]=s[p]; } if(m) num([m[2]+'_01_01','01_01_01']); return q; }
+function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const q={undersuit:'cds_undersuit_01_01_01',...itSetOf(sets,slot,cls,name),[slot]:cls}; return IT_WORN.map(s=>q[s]).filter(Boolean); }
 // the game's own words for a thing: {t type, d what it fires, m [smallest, largest] magnification}, of a ship {size, role, career, ground}. {} when it says nothing
 const itFacet=(D,c)=>(D.about||{})[c]||(D.facets||[])[(D.facet||{})[c]]||{};
 /* a rifle without damage in the files is a weapon all the same. c: its class */

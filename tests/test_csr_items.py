@@ -264,6 +264,17 @@ class Page(unittest.TestCase):
         self.assertEqual(node("itWear({},'undersuit','u','x')"), ["u"])
         self.assertEqual(node("itWear({},'helmet','h','Odd Helmet')"), ["cds_undersuit_01_01_01", "h"])
 
+    def test_a_set_is_filled(self):
+        """by the numbering where the helmet has another name, by the plain set where a color has no other parts"""
+        S = "const L=itSets(D.rows.map(r=>({c:r[0],n:r[1],sk:r[6],x:D.specs[r[5]]}))),N={};for(const r of D.rows)for(const [c,n] of [[r[0],r[1]],...r[6]])N[c]=n;"
+        got = node("(()=>{" + S + """return [['helmet','qrt_specialist_medium_helmet_01_05_01'],['core','kap_combat_heavy_core_01_01_01']].map(([s,c])=>itWear(L,s,c,N[c]).map(c=>N[c]))})()""")
+        self.assertEqual(got[0][1:5], ["Artimex Legs", "Artimex Arms", "Artimex Core", "Artimex Helmet Ultimatum"])
+        other = node("(()=>{" + S + """const c=Object.keys(N).find(c=>N[c]==='ORC-mkV Core Black');return itWear(L,'core',c,N[c]).map(c=>N[c])})()""")
+        self.assertIn("G-2 Helmet Black", other)
+        few = node("(()=>{" + S + """let all=0,few=0;for(const r of D.rows){const x=D.specs[r[5]];if(x.k!=='armor'||!['legs','arms','core','helmet'].includes(x.slot))continue;for(const [c,n] of [[r[0],r[1]],...r[6]]){all++;const q=itWear(L,x.slot,c,n);if(!q.includes(c))return 'lost '+c;if(q.filter(c=>c!=='cds_undersuit_01_01_01'&&!/backpack/.test(c)).length<4)few++}}return [all,few]})()""")
+        self.assertGreater(few[0], 2000)
+        self.assertLess(few[1], 300)          # 1,303 before: single helmets and jackets have no set in the game
+
     def test_parts_of_an_edition(self):
         a = "{load:[['g1','a'],['g2','a'],['old','b'],['e','']]}"
         b = "{load:[['g1','c'],['g2','c'],['new','b'],['e','d']]}"
