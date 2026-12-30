@@ -291,19 +291,21 @@ function drawSurface(s){SFPIC=null;const pn=surfBody(s);if(!pn||!surfOK(s))retur
  const pl=pj.sort((a,b)=>!!pm.get(b[0])-!!pm.get(a[0])||a[0].km-b[0].km).map(([p,x,y,c])=>[p,x,y,pm.get(p),c]),bx=you?[[yx-26,yy-14,yx+26,yy+30]]:[],r0=near?5.5:3.6;
  mk.forEach(m=>{const[x,y]=at(m);if(mb.some(q=>Math.hypot(q[0]-x,q[1]-y)<14))return;mb.push([x,y,m]);bx.push([x-9,y-9,x+9,y+9])});
  pl.forEach(([,x,y])=>bx.push([x-6,y-6,x+6,y+6]));
- /* the destination: amber as in the ship view, its name first. Out of the picture an arrow at the edge */
- if(rt){const Yk=Y?surfTo(B,Y.u,rt.v).km:rt.km,k=Yk<10?Yk.toFixed(1):String(Math.round(Yk));let x,y,an,tx,ty;
-  if(rin){[x,y]=at(rt);const w=Math.max(rt.n.length*6.4,40)+4;an=x>cx?'start':'end';if(an==='start'?x+14+w>512:x-14-w<88)an=an==='start'?'end':'start';tx=x+(an==='start'?14:-14);ty=y+1;
-   if(you)o+=`<path class="rt" clip-path="url(#sfd)" d="M${yx.toFixed(1)} ${yy.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="6 5" fill="none"/>`;
-   o+=`<g class="rt" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9.5" fill="none" stroke="#ffb347" stroke-width="2.2"/>${pm.get(rt.p)||!rt.p?'':'<circle r="4" fill="#ffb347"/>'}</g>`}
-  else{const a=rt.b*SRAD,r=R-13;x=cx+Math.sin(a)*r;y=cy-Math.cos(a)*r;an=Math.sin(a)>.35?'end':Math.sin(a)<-.35?'start':'middle';tx=x+(an==='end'?-14:an==='start'?14:0);ty=y+(an==='middle'?(Math.cos(a)>0?22:-20):0);
-   o+=`<path class="rt" d="M0 -10L7.5 5L-7.5 5Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rt.b.toFixed(0)})" fill="#ffb347" stroke="#0b0d10" stroke-width="1.5"/>`}
-  const w=Math.max(rt.n.length*6.4,40)+4,x0=an==='start'?tx:an==='end'?tx-w:tx-w/2;bx.unshift([x-11,y-11,x+11,y+11],[x0,ty-10,x0+w,ty+14]);
-  o+=`<text class="rt" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11.5" font-weight="700" fill="#ffb347" text-anchor="${an}" paint-order="stroke" stroke="#0b0d10" stroke-width="3.5">${esc(rt.n)}<tspan x="${tx.toFixed(1)}" dy="11" font-size="10">${k} km</tspan></text>`}
+ let rx=0,ry=0;if(rin){[rx,ry]=at(rt);bx.push([rx-11,ry-11,rx+11,ry+11])}
  o+=pl.map(([p,x,y,m])=>m?numMark(+x.toFixed(1),+y.toFixed(1),m.n):`<path d="M${x.toFixed(1)} ${(y-r0).toFixed(1)}l${r0} ${r0}l${-r0} ${r0}l${-r0} ${-r0}Z" fill="${sfCol(p.k)}" fill-opacity=".25" stroke="${sfCol(p.k)}" stroke-width="1.4"><title>${esc(p.n)}</title></path>`).join('');
  pl.unshift(...mb.filter(q=>!(rin&&q[2].q.id===rt.id)).map(([x,y,m])=>[{n:spotName(m.q),km:m.km,q:m.q},x,y,null,0]));
  o+=mb.map(([x,y,m])=>m.q.k==='h'&&m.q.cls&&window.K7SHIP?`<g data-ship="1" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="18" fill="transparent"/>${K7SHIP.mark({head:m.q.head,size:28})}</g>`:`<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle r="9" fill="${SPOT_C[m.q.k]}" stroke="#0b0d10" stroke-width="2"/><g transform="translate(-6.6 -6.6) scale(.55)"><path d="${SPOT_D[m.q.k]}" fill="#0b0d10"/>${m.q.k==='d'?`<circle cx="9" cy="12" r="1.8" fill="${SPOT_C.d}"/><circle cx="15" cy="12" r="1.8" fill="${SPOT_C.d}"/>`:''}</g></g>`).join('');
  /* the squad, sc_slate_squad_nav.py */if(window.K7SQAIR)o+=K7SQAIR(pn,xyz=>{const v=surfUnit(xyz),q=Object.assign({v},surfTo(B,u,v)),p=at(q);return(near?q.km<SFR:surfDot(v,u)>.06)&&inR(...p)?p:null},you?[yx,yy]:null,bx,xyz=>{const q=surfTo(B,u,surfUnit(xyz)),a=q.b*SRAD;return[cx+Math.sin(a)*(R-20),cy-Math.cos(a)*(R-20),Y?surfTo(B,Y.u,surfUnit(xyz)).km:q.km]});
+ /* the destination: amber as in the ship view, its name where there is room. Out of the picture an arrow at the edge */
+ if(rt){const Yk=Y?surfTo(B,Y.u,rt.v).km:rt.km,k=Yk<10?Yk.toFixed(1):String(Math.round(Yk)),w=Math.max(rt.n.length*6.4,40)+4,box=(x,y,an)=>{const l=an==='start'?x:an==='end'?x-w:x-w/2;return[l,y-10,l+w,y+14]};let c;
+  if(rin){if(you)o+=`<path class="rt" clip-path="url(#sfd)" d="M${yx.toFixed(1)} ${yy.toFixed(1)}L${rx.toFixed(1)} ${ry.toFixed(1)}" stroke="#ffb347" stroke-width="1.6" stroke-dasharray="6 5" fill="none"/>`;
+   o+=`<g class="rt" transform="translate(${rx.toFixed(1)} ${ry.toFixed(1)})"><circle r="9.5" fill="none" stroke="#ffb347" stroke-width="2.2"/>${pm.get(rt.p)||!rt.p?'':'<circle r="4" fill="#ffb347"/>'}</g>`;
+   c=[[14,1,'start'],[-14,1,'end'],[0,-26,'middle'],[0,24,'middle'],[0,-40,'middle'],[0,46,'middle']].map(([x,y,an])=>[rx+x,ry+y,an])}
+  else{const a=rt.b*SRAD,r=R-13,x=cx+Math.sin(a)*r,y=cy-Math.cos(a)*r,q=Math.sin(a)>.35?-1:Math.sin(a)<-.35?1:0,v=Math.cos(a)>0?1:-1;
+   o+=`<path class="rt" d="M0 -10L7.5 5L-7.5 5Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rt.b.toFixed(0)})" fill="#ffb347" stroke="#0b0d10" stroke-width="1.5"/>`;bx.push([x-9,y-9,x+9,y+9]);
+   c=q?[0,18,-18,34,-34].map(d=>[x+q*14,y+d,q>0?'start':'end']):[24,38,52].map(d=>[x,y+v*d-(v<0?10:0),'middle'])}
+  const free=([x,y,an])=>{const b=box(x,y,an);return b[0]>82&&b[2]<518&&b[1]>22&&b[3]<398&&!bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1])},[tx,ty,an]=c.find(free)||c[2];bx.push(box(tx,ty,an));
+  o+=`<text class="rt" x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" font-size="11.5" font-weight="700" fill="#ffb347" text-anchor="${an}" paint-order="stroke" stroke="#0b0d10" stroke-width="3.5">${esc(rt.n)}<tspan x="${tx.toFixed(1)}" dy="11" font-size="10">${k} km</tspan></text>`}
  o+=pl.map(([p,x,y,m,c])=>{if(rin&&p===rt.p)return '';const k=near?(p.q&&p.q.r?'\u2248 ':'')+(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km':'',pl1=c?' +'+c:'',w=Math.max((p.n+pl1).length*5.8,k.length*5)+4,h=k?20:10;
   for(const[dx,dy,an] of [[10,3,'start'],[-10,3,'end'],[0,-10-(k?10:0),'middle'],[0,18,'middle']]){const x0=an==='start'?x+dx:an==='end'?x+dx-w:x-w/2,b=[x0,y+dy-9,x0+w,y+dy+h-8];
    if(b[0]<82||b[2]>518||b[1]<22||b[3]>398||bx.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1]))continue;bx.push(b);
