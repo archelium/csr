@@ -29,10 +29,10 @@ const WH_PAGES={
   loadouts:{at:()=>LO.want||({view:LO.view,id:LO.view==='one'&&LO.cur?LO.cur.id:null,find:LO.find,every:LO.every,pick:HG.pick,who:HG.who,open:HG.open,slot:LO.slot,step:GSV.at,mem:PK_MEM,fl:flKept('lo')}), on:s=>s.view==='one'?'='+s.id:s.view||'', look:s=>s.view==='one'?[]:[s.find,s.every,(s.fl||{})['lo ship']], detail:s=>s.view==='one',
     put:s=>{ Object.assign(PK_MEM,s.mem||{}); flPut('lo',s.fl); LO.find=s.find||''; LO.every=!!s.every; const L=s.view==='one'?LO.cur&&LO.cur.id===s.id?LO.cur:loFind(s.id):null; Object.assign(LO,{view:L?'one':'',cmp:null,say:null,slot:s.slot||null}); if(L){ if(L!==LO.cur) loUse(L); Object.assign(HG,{pick:s.pick||'',who:s.who||'',open:s.open||''}); GSV.at=s.step||''; pkLoad(); } LO.want=s.view==='one'&&!L?s:null; }},
   blueprints:{at:()=>({key:BP.key,grp:BP.grp,mode:BP.mode,type:BP.type,size:BP.size,q:BP.q,tab:BP.tab,way:BP.way}), put:s=>Object.assign(BP,s), on:s=>s.key==null?'':String(s.key), look:s=>s.key==null?[s.grp,s.mode,s.type,s.size,s.q]:[], detail:s=>s.key!=null},
-  ships:{at:()=>({sort:SHIP_SORT}), put:s=>{ SHIP_SORT=s.sort; }, look:s=>[s.sort]},
+  ships:{at:()=>({sort:SHIP_SORT,q:SHIP_Q}), put:s=>{ SHIP_SORT=s.sort; SHIP_Q=s.q||''; }, look:s=>[s.sort,s.q]},
   ship:{at:()=>({n:SHIP}), put:s=>{ SHIP=s.n; }, on:s=>s.n||'', detail:()=>true},
   reputation:{at:()=>({f:REP.f,all:REP.all}), put:s=>{ REP.f=s.f; REP.all=!!s.all; }},
-  places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,mine:!!PL.mine}), put:s=>Object.assign(PL,s,{grp:new Set(s.grp||[])}), look:s=>[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.mine]},
+  places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,pl:PL.pl,back:PL.back,mine:!!PL.mine,site:SITE.i,from:SITE.from}), put:({site,from,...s})=>{ Object.assign(PL,s,{grp:new Set(s.grp||[])}); siteSet(site??null,from); }, on:s=>s.site!=null?'site '+s.site:s.back?'from '+s.back:'', look:s=>s.site==null?[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.pl,s.mine]:[], detail:s=>s.site!=null},
 };
 const WH_ROWS='[data-item],[data-ship],[data-loship],[data-loc],[data-pick],[data-bp],[data-pl],[data-facsel]';
 const WH={L:[],i:-1,all:{},on:null,name:'',last:null,seen:new Map(),until:0,quiet:0,off:false,made:new WeakMap()};
@@ -69,7 +69,7 @@ addEventListener('scroll',e=>{ const t=e.target; if(!WH.on||WH.off||Date.now()-W
 document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('#content'); document.querySelectorAll('#content .wh-was').forEach(x=>x.classList.remove('wh-was'));
   if(c){ const r=e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } return; }
   // the menu entry of the page you are on: from an item back to its list, from the list to its top
-  const m=e.target.closest&&e.target.closest('[data-sec]'); if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
+  const m=e.target.closest&&e.target.closest('[data-sec]'); if(e.target.closest&&e.target.closest('[data-sec="places"],[data-goto="places"]')){ SITE.i=null; PL.back=''; } if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
 document.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const r=e.target.closest&&e.target.closest('#content')&&e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } },true);
 addEventListener('pagehide',whWrite);
 // the start: a reload finds its way back, a new start of CSR begins anew

@@ -121,7 +121,7 @@ console.log(JSON.stringify((()=>{""" + body + "})()));process.exit(0);"
         self.assertIn("Nothing Matches", self.js("return show({q:'zzz'})"))
 
     def test_back_keeps_search_and_filters(self):
-        got = self.js("Object.assign(BP,{q:'cooler',grp:'comp',mode:'missing',size:'1'}); secBlueprints(); click({pick:'K1'}); const a=[BP.key,EL['#content'].innerHTML.includes('Back to Search')]; click({bpback:''}); return [a,BP.key,BP.q,BP.grp,BP.mode,BP.size]")
+        got = self.js("Object.assign(BP,{q:'cooler',grp:'comp',mode:'missing',size:'1'}); secBlueprints(); click({pick:'K1'}); const a=[BP.key,EL['#content'].innerHTML.includes('Search Results')]; click({bpback:''}); return [a,BP.key,BP.q,BP.grp,BP.mode,BP.size]")
         self.assertEqual(got, [["K1", True], None, "cooler", "comp", "missing", "1"])
 
     def test_reset(self):

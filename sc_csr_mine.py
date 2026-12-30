@@ -12,11 +12,11 @@ MINE_CSS = r"""
 #mineErr:empty{display:none}.s-mno{position:absolute;z-index:2;left:.8rem;top:.7rem;width:1.75rem;height:1.75rem;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--go);color:var(--on);font-weight:var(--w-strong)}
 .s-mnm{font-size:1.6rem;line-height:1.2;font-weight:var(--w-strong)}.s-mh,.s-mr{display:grid;grid-template-columns:minmax(0,1fr) 5.4rem 5.7rem 4.2rem;gap:.5rem;align-items:center}.s-mh{margin-top:.5rem;height:1.7rem;color:var(--lb);font-size:.82rem}.s-mh>*+*,.s-mr>*+*{text-align:right;white-space:nowrap}
 .s-mr{min-height:2.35rem;border-top:1px solid var(--cut);box-shadow:inset 0 1px 0 var(--hi2);font-variant-numeric:tabular-nums}.s-mr small{display:block;color:var(--lb);font-size:.8rem;line-height:1.1}.s-mf{display:flex;justify-content:space-between;align-items:center;gap:.6rem;margin-top:auto;padding-top:.75rem;min-height:2.4rem}
-.s-mo{display:grid;grid-template-columns:11rem 15rem minmax(0,1fr) auto;gap:1rem;min-height:2.7rem;align-items:center}.s-mtag{display:inline-block;padding:.14rem .5rem;margin-right:.3rem;border-radius:.25rem;background:var(--btn);box-shadow:var(--btns);font-size:.88rem;white-space:nowrap}
+.s-mo{display:grid;grid-template-columns:11rem 15rem minmax(0,1fr) auto 7.4rem;gap:1rem;min-height:2.7rem;align-items:center}.s-mtag{display:inline-block;padding:.14rem .5rem;margin-right:.3rem;border-radius:.25rem;background:var(--btn);box-shadow:var(--btns);font-size:.88rem;white-space:nowrap}
 .s-m2{display:grid;grid-template-columns:21rem minmax(0,1fr);gap:.9rem;flex:1;min-height:0}.s-m2>*{min-height:0}.s-m2>div{display:flex;flex-direction:column;gap:.9rem;min-width:0}.s-mm{grid-template-columns:minmax(0,1fr) auto;min-height:3.1rem;width:100%;box-sizing:border-box;padding:.15rem .7rem}
 .s-mhero .s-bd{display:grid;grid-template-columns:18rem minmax(0,1fr);gap:1.5rem;align-items:center}.s-mhero .s-mtop{height:12rem;margin:.3rem 0}.s-mfac{display:flex;flex-wrap:wrap;gap:.6rem 1.8rem;margin-top:.9rem;white-space:nowrap}.s-mfac span{display:block;color:var(--lb);font-size:.86rem}.s-mfac b{font-size:1.12rem}
 .s-mt{display:grid;grid-template-columns:minmax(0,1.1fr) .5fr 1.1fr 3.4rem 5.4rem minmax(0,1.25fr);gap:1rem;align-items:center;min-height:2.7rem;width:100%;box-sizing:border-box}.s-mt.h{min-height:1.9rem;color:var(--lb);font-size:.86rem}.s-mscroll{overflow:hidden auto;flex:1;min-height:0;margin:0 -.6rem;padding:0 .6rem}.s-mine .s-sec.fl{flex:1 1 9rem;min-height:9rem}.s-mine .s-sec.fl .s-bd{display:flex;flex-direction:column;min-height:0}
-@media(max-width:1100px){.s-mine{height:auto}.s-m3,.s-m3.n2{grid-template-columns:minmax(0,1fr)}.s-m2,.s-mhero .s-bd{grid-template-columns:minmax(0,1fr)}.s-mo{grid-template-columns:minmax(0,1fr) auto}.s-mo>:nth-child(2){text-align:right}.s-mo>:nth-child(4){display:none}.s-mt{grid-template-columns:minmax(0,1fr) 3.4rem 4.6rem}.s-mt>:nth-child(2),.s-mt>:nth-child(3),.s-mt>:nth-child(6){display:none}.s-mscroll{overflow:visible}}
+@media(max-width:1100px){.s-mine{height:auto}.s-m3,.s-m3.n2{grid-template-columns:minmax(0,1fr)}.s-m2,.s-mhero .s-bd{grid-template-columns:minmax(0,1fr)}.s-mo{grid-template-columns:minmax(0,1fr) auto}.s-mo>:nth-child(2){text-align:right}.s-mo>:nth-child(4){display:none}.s-mo>:nth-child(5){justify-self:end}.s-mt{grid-template-columns:minmax(0,1fr) 3.4rem 4.6rem}.s-mt>:nth-child(2),.s-mt>:nth-child(3),.s-mt>:nth-child(6){display:none}.s-mscroll{overflow:visible}}
 """
 
 MINE_MODEL_JS = r"""
@@ -47,7 +47,7 @@ if(typeof module!=='undefined') module.exports={minePlacesIn,mineKind,mineStopsI
 
 MINE_JS = r"""
 // ==== where to mine ====
-const MW={view:'stop',mat:null,from:null,maps:[]};      // from: a blueprint, its recipe instead of To Gather
+const MW={view:'stop',mat:null,from:null,back:'next',maps:[]};      // from: a blueprint, its recipe instead of To Gather
 const minePlaces=mat=>minePlacesIn(ORES,mat), mineHas=mat=>minePlaces(mat).length>0, mineOpen=()=>gatherOf().filter(t=>!t.on);
 function mineRecipe(r){ const c=recipeOf(r), T={}; if(c) c[1].forEach(([m,v])=>{ const [n,piece]=RCP().m[m], t=T[n]=T[n]||{n,piece,v:0,f:[r]}; t.v=+(t.v+v).toFixed(4); }); return Object.values(T); }
 const mineWant=()=>{ const r=MW.from&&bpRow(MW.from); return r?mineRecipe(r):mineOpen(); };
@@ -75,20 +75,20 @@ function minePics(){
 const MINE_ROW={nyx_glaciemring:'Transit Point Glaciem Alpha'}, mineRow=c=>{ const n=MINE_ROW[c]||(/_l\d$/.test(c)?minePl(c)[1].replace('-L',' L'):null); return n&&PLC?PLC.p.findIndex(p=>p[0]===n&&p[1]<0):-1; };
 function mineGo(c,btn){
   const err=t=>{ const e=$('#mineErr'); if(e) e.textContent=t||''; }; plcLoad(()=>{ const i=mineRow(c); if(i>=0){ plnDo({do:'add',i}).then(t=>{ err(t); if(!t){ btn.textContent='In the Plan'; btn.disabled=true; } }); return; }
-    const b=PLC.b.findIndex(q=>q[0]===minePl(c)[1]), j=PLC.p.findIndex(p=>p[1]===b); if(b>=0&&j>=0) openPlace(j); });
+    const b=PLC.b.findIndex(q=>q[0]===minePl(c)[1]), j=b>=0?placesBest(i=>plcP(i)[1]===b):-1; if(j>=0) openPlace(j); });
 }
 const mineCan=c=>location.protocol==='file:'?'':/_l\d$/.test(c)||MINE_ROW[c]?'Add to Plan':/^(Planet|Moon)/.test(mineKind(ORES,c))?'Show on Map':'';
 function secMine(){
   const T=mineWant(), from=MW.from&&bpRow(MW.from), seg=`<div class="s-seg">${[['stop','By Stop'],['mat','By Material']].map(([k,t])=>`<button type="button" class="${MW.view===k?'on':''}" data-mview="${k}" aria-pressed="${MW.view===k}">${t}</button>`).join('')}</div>`;
   const none=T.filter(t=>!mineHas(t.n));
-  $('#content').innerHTML=`<div class="s-page s-mine">${headBox('Where to Mine',`<span class="s-m" style="margin-right:1rem">${!T.length?'':from?`${esc(from[1])}, ${plural(T.length,'Material')}`:plural(T.length,'Material')+' Missing'}</span>${seg}`)}${!T.length?`<div class="s-plate" style="flex:1;display:flex"><div class="s-empty">${gatherOf().length?'Everything Is Ticked Off':'Track a Blueprint to See Its Materials'}</div></div>`:MW.view==='mat'||!T.some(t=>mineHas(t.n))?mineByMat(T):mineByStop(T,none)}</div>`; minePics();
+  $('#content').innerHTML=`<div class="s-page s-mine">${pageHead({back:backLink(SECTIONS[MW.back].title,'data-mback'),h:'Where to Mine',rt:`<span class="s-m" style="margin-right:1rem">${!T.length?'':from?`${esc(from[1])}, ${plural(T.length,'Material')}`:plural(T.length,'Material')+' Missing'}</span>${seg}`})}${!T.length?`<div class="s-plate" style="flex:1;display:flex"><div class="s-empty" style="gap:1rem">${gatherOf().length?'Everything Is Ticked Off':`Track a Blueprint to See Its Materials${goLink('blueprints','Blueprints','s-btn p')}`}</div></div>`:MW.view==='mat'||!T.some(t=>mineHas(t.n))?mineByMat(T):mineByStop(T,none)}</div>`; minePics();
 }
 function mineByStop(T,none){
   const S=mineStops(T.map(t=>t.n)), at=c=>T.map(t=>[t,minePlaces(t.n).find(p=>p.c===c)]).filter(x=>x[1]), kn=T.length-none.length;
   const cards=S.map((c,i)=>`<section class="s-sec" style="min-width:0"><div class="s-bd">${minePic(c,i+1)}<div class="s-mnm s-cutoff">${esc(minePl(c)[1])}</div><div class="s-m">${esc(mineWhere(c))}</div><div class="s-mh"><span>Mine Here</span><span>You Need</span><span>Of the Rocks</span><span>Scanner</span></div>${at(c).map(([t,p])=>`<div class="s-mr"><span class="s-cutoff"><b>${esc(t.n)}</b>${p.k!=='ship'?`<small>${MINE_WITH[p.k]}</small>`:''}</span><span>${mineAmt(t)}</span><span>${minePct(p.v)}</span><b>${mineNum(p.num)}</b></div>`).join('')}<div class="s-mf"><span class="s-cutoff">${at(c).some(x=>x[1].k==='ship')&&minePl(c)[6]?`<span class="s-m">Refinery</span>&nbsp; ${esc(minePl(c)[6])}`:''}</span>${mineCan(c)?`<button type="button" class="s-btn" data-mgo="${c}">${mineCan(c)}</button>`:''}</div></div></section>`).join('');
   const other=ORES.places.map(p=>[p[0],at(p[0])]).filter(([c,L])=>L.length&&!S.includes(c)).sort((a,b)=>b[1].length-a[1].length||b[1].reduce((s,x)=>s+(x[1].v||0),0)-a[1].reduce((s,x)=>s+(x[1].v||0),0));
   return `<div class="s-m3 n${S.length}">${cards}</div><div class="s-err" id="mineErr" role="alert" style="flex:none"></div>`+(none.length?`<div class="s-m" style="flex:none">No Place Known: ${none.map(t=>esc(t.n)).join(', ')}</div>`:'')+
-    secBox('Same Materials, Other Places',`${fmt(other.length)} Places`,`<div class="s-mscroll">${other.map(([c,L])=>`<div class="s-row s-mo"><b class="s-cutoff">${esc(minePl(c)[1])}</b><span class="s-m s-cutoff">${esc(mineWhere(c))}</span><span class="s-cutoff">${L.map(([t,p])=>`<span class="s-mtag">${esc(t.n)}${p.v==null?'':' '+p.v+'%'}</span>`).join('')}</span><span class="s-m">${L.length} of ${kn}</span></div>`).join('')||'<div class="s-empty">None</div>'}</div>`,'','fl');
+    secBox('Same Materials, Other Places',`${fmt(other.length)} Places`,`<div class="s-mscroll">${other.map(([c,L])=>`<div class="s-row s-mo"><b class="s-cutoff">${esc(minePl(c)[1])}</b><span class="s-m s-cutoff">${esc(mineWhere(c))}</span><span class="s-cutoff">${L.map(([t,p])=>`<span class="s-mtag">${esc(t.n)}${p.v==null?'':' '+p.v+'%'}</span>`).join('')}</span><span class="s-m">${L.length} of ${kn}</span>${mineCan(c)?`<button type="button" class="s-btn s" data-mgo="${c}">${mineCan(c)}</button>`:'<span></span>'}</div>`).join('')||'<div class="s-empty">None</div>'}</div>`,'','fl');
 }
 function mineByMat(A){
   const K=A.filter(t=>mineHas(t.n)), t=K.find(x=>x.n===MW.mat)||K[0], none=A.filter(x=>!mineHas(x.n)); if(!t) return `<div class="s-plate" style="flex:1;display:flex"><div class="s-empty">No Place Known: ${none.map(x=>esc(x.n)).join(', ')}</div></div>`; MW.mat=t.n;
@@ -99,7 +99,8 @@ function mineByMat(A){
     ${secBox(`Places With ${esc(t.n)}`,fmt(L.length),`<div class="s-mt h"><span>Place</span><span>System</span><span>Of the Rocks</span><span></span><span class="s-r">Scanner</span><span>You Also Need</span></div><div class="s-mscroll">${R.map(([q,a])=>`<div class="s-row s-mt"><b class="s-cutoff">${esc(q.n)}</b><span class="s-m">${MINE_SYS[q.s]}</span>${q.v==null?'<span class="s-m">Not Known</span>':scaleBar(q.v,50)}<span class="s-r">${q.v==null?'':q.v+'%'}</span><b class="s-r">${mineNum(q.num)}</b><span class="s-cutoff" title="${attrEsc(a.join(', '))}">${a.length?esc(a.join(', ')):'<span class="s-m">None</span>'}</span></div>`).join('')}</div>`,'','fl')}</div></div>`;
 }
 document.addEventListener('click',e=>{ const t=k=>e.target.closest(`[data-${k}]`); let b;
-  if(b=t('mine')){ e.preventDefault(); e.stopPropagation(); MW.from=b.dataset.mine||null; MW.mat=null; MW.view='stop'; gotoSec('mine'); }
+  if(t('mback')) gotoSec(MW.back);
+  else if(b=t('mine')){ e.preventDefault(); e.stopPropagation(); if(section!=='mine') MW.back=section==='blueprints'?'blueprints':'next'; MW.from=b.dataset.mine||null; MW.mat=null; MW.view='stop'; gotoSec('mine'); }
   else if(b=t('mview')){ MW.view=b.dataset.mview; secMine(); const n=$(`[data-mview="${MW.view}"]`); if(n) n.focus({preventScroll:true}); }
   else if(b=t('mmat')){ const y=$('.s-mscroll'), top=y?y.scrollTop:0; MW.mat=b.dataset.mmat; secMine(); $('.s-mscroll').scrollTop=top; const n=$(`[data-mmat="${CSS.escape(MW.mat)}"]`); if(n) n.focus({preventScroll:true}); }
   else if(b=t('mgo')) mineGo(b.dataset.mgo,b); });

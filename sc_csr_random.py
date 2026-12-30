@@ -12,7 +12,7 @@ RANDOM_CSS = r"""
 button.rn-i{cursor:pointer}button.rn-i:hover{background:var(--hover-tint);box-shadow:inset 0 0 0 1px var(--l3)}button.rn-i:hover em:not(.k){text-decoration:underline}button.rn-i:focus-visible{outline:2px solid var(--accent-hi);outline-offset:-2px}
 .rn .s-empty{min-height:6rem}
 .hg-b.rn-on:not(.sz,.pk){grid-template-rows:minmax(0,1fr) var(--gp) auto}.hg-b.rn-on:not(.pk)>#hgLow{overflow:auto;scrollbar-width:thin;align-content:start}.hx-a button.rn-l.on{color:var(--accent-hi)}.lo-rn .csr-ic{margin-right:.4rem}.lo-rn[aria-pressed=true]{background:var(--selt);box-shadow:inset 0 0 0 1px var(--accent-hi)}
-@media(max-width:1500px){.lo-rn{width:2.35rem;padding:0;justify-content:center}.lo-rn .csr-ic{margin:0}.lo-rn span{display:none}}@media(max-width:900px){.rn-b .e{margin-left:0;flex-wrap:wrap}}
+@media(max-width:1180px){.lo-rn{display:none}}@media(max-width:900px){.rn-b .e{margin-left:0;flex-wrap:wrap}}
 """
 
 RANDOM_MODEL_JS = r"""
@@ -82,7 +82,7 @@ function rnBack(){ const r=RN.rolls.pop(); if(!r) return; rnPutOn(r.before); rnF
 // every part Randomize can change, the same ones once: [{c, n, w: what it is, held}]
 function rnGot(D,L,o){ const M=new Map(), word=s=>s.kind==='armor'||s.kind==='weapon'?s.n:s.kind==='gun'?'Gun':((LO_SHIP.find(k=>k[0]===s.kind)||[])[1]||'').replace(/s$/,''); for(const s of loSlots(D,L)) if(s.cur&&rnTurns(s,o.change)){ const held=s.ids.every(i=>RN.lock.has(i)), k=s.kind+'|'+s.cur+'|'+held, h=M.get(k); if(h) h.n+=s.ids.length; else M.set(k,{c:s.cur,n:s.ids.length,w:word(s),held}); } return [...M.values()]; }
 // the quickest way to a part: its lowest price, else a blueprint, a contract, loot. The page of the part has all of them. n: how many of it
-const rnWay=(c,n=1,prints=itBp(IT.d.by[c]||{c,sk:[]}))=>{ const p=wgOf(c)[0]; if(p) return `From ${fmt(p[1])} aUEC${n>1?' Each':''}`; const R=wgRows(c,prints)||[], has=k=>R.find(r=>r[0]===k), g=has('give'); return has('bp')?'Blueprint':g?R.some(r=>r[1]==='Contract')?'Contract':g[1]:has('loot')?'Loot Possible':'Details'; };
+const rnWay=(c,n=1,prints=itBp(IT.d.by[c]||{c,sk:[]}))=>{ const p=wgOf(c)[0]; if(p) return `From ${fmt(p[1])} aUEC${n>1?' Each':''}`; const R=wgRows(c,prints)||[], has=k=>R.find(r=>r[0]===k), g=has('give'); return has('bp')?'Blueprint':g?R.some(r=>r[1]==='Contract')?'Contract':g[1]:has('loot')?'Loot Possible':'Specs'; };
 // what the parts that are for sale cost together
 const rnSum=G=>{ const n=G.reduce((a,q)=>a+q.n,0), S=G.filter(q=>wgOf(q.c)[0]), k=S.reduce((a,q)=>a+q.n,0), v=S.reduce((a,q)=>a+q.n*wgOf(q.c)[0][1],0); return !n?'':!k?plural(n,'Part'):`For Sale: ${fmt(k)} of ${plural(n,'Part')}, ${v>=1e6?(v/1e6).toFixed(1)+'M':fmt(v)} aUEC`; };
 function rnLow(D,L){ const o=rnO(D,L), P=rnParts(D,L,loPaints(L).length), R=RN.rolls[RN.rolls.length-1], pick=(k,t,on,attr,off)=>`<button type="button" class="s-btn s" ${attr}="${k}" aria-pressed="${on}" ${off?'disabled':''}>${t}</button>`;

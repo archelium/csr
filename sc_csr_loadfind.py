@@ -46,7 +46,7 @@ function loBody(){
     h=(N.length?grid('Your Loadouts',fmt(N.length),N.map(hit)):'')+(S.length||has('your gear')?grid('Ships',fmt(S.length),[...S.filter(mine),...S.filter(x=>!mine(x))].map(ship).concat(has('your gear')?[gear()]:[])):''); }
   else if(LO.every) h=S.length?grid('All Ships',fmt(S.length),[...S].sort((a,b)=>a[0].n.localeCompare(b[0].n)).map(ship)):'';
   else{ const L=[...own.map(ship),gear(),...F.slice(0,Math.max(5,14-own.length)).map(ship)]; h=grid('Your Ships and Gear',F.length||own.some(x=>x[1])?'Hours Flown':'',L)+(F.length?'':(R=>grid('All Ships',fmt(R.length),R.map(ship)))(S.filter(x=>!mine(x)))); }
-  $('#loBody').innerHTML=h||'<div class="s-empty">Nothing Found</div>';
+  $('#loBody').innerHTML=h||`<div class="s-empty" style="gap:1rem">Nothing Found${LO.find.trim()?` for “${esc(LO.find.trim())}”`:''}<button type="button" class="s-btn" data-lo="clear">Clear Filters</button></div>`;
 }
 // a click outside closes the popup, one in the question or the name that belongs to it doesn't
 addEventListener('pointerdown',e=>{ if(LO.pop&&section==='loadouts'&&LO.view!=='one'&&!HG.box&&!(typeof sureOn==='function'&&sureOn())&&!e.target.closest('.lo-pop,[data-loship]')){ LO.pop=LO.popm=''; if($('.lo-pop')) loBody(); } });
