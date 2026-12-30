@@ -98,7 +98,7 @@ class Page(unittest.TestCase):
 
     def test_the_quickest_way(self):
         got = L.page(self.HEAD + """WG.d={loot:[],gives:{give:['Wikelo','Contract'],wik:['Wikelo'],all:['Contract']},shops:[['S','T','P']],items:{all:[[0,75145,null],[0,80000,null]]}}; WG.loot=new Set(['all','give','loot']);
-          for(const c of ['all','give','wik','loot','none','bp']) IT.d.by[c]={c,n:c,sk:[]}; const bp=['all','bp','give'].map(c=>['k','Print',c]); return ['all','bp','give','wik','loot','none'].map(c=>rnWay(c,1,c==='give'?[]:bp)).concat(rnWay('all',3))""")
+          for(const c of ['all','give','wik','loot','none','bp']) IT.d.by[c]={c,n:c,sk:[]}; globalThis.bpHas=()=>false; const bp=['all','bp','give'].map(c=>['k','Print',c]); return ['all','bp','give','wik','loot','none'].map(c=>rnWay(c,1,c==='give'?[]:bp)).concat(rnWay('all',3))""")
         self.assertEqual(got, ["From 75145 aUEC", "Blueprint", "Contract", "Wikelo", "Loot Possible", "Details", "From 75145 aUEC Each"])
 
     def test_what_it_costs(self):
