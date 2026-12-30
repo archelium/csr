@@ -10478,7 +10478,7 @@ function renderBell(){
     `<div style="flex:1"><div class="bt">${esc(e.title)}</div>`+
     `<div class="bd">${esc(e.detail||'')}</div>`+
     `<div class="bw">${esc(notifTime(e.ts))}${e.test?' · simulated':''}`+
-    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">See crash history →</a>`:'')+(e.kind==='update'?`<a onclick="bellMenu(false);setOpen('updates')">What’s New ›</a>`:'')+
+    (e.kind==='crash'&&!e.test?`<a onclick="gotoCrashes()">Crash History ›</a>`:'')+(e.kind==='update'?`<a onclick="bellMenu(false);setOpen('updates')">What’s New ›</a>`:'')+
     `</div></div></div>`).join('')
     : `<div class="bm-empty">No alerts since this page opened.</div>`;
 }
@@ -10517,7 +10517,7 @@ function showAlert(e){
     // the last REAL crash and imply it was the one just fired.
     (e.kind!=='crash' ? ''
       : e.test ? `<div class="amore">Simulated — not saved to your crash history</div>`
-      : `<div class="amore"><a class="clink" onclick="gotoCrashes()">See crash history →</a></div>`)+
+      : `<div class="amore"><a class="clink" onclick="gotoCrashes()">Crash History ›</a></div>`)+
     `</div><button class="ax" title="Dismiss">×</button>`;
   d.querySelector('.ax').onclick=()=>{
     d.remove();
