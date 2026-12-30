@@ -153,6 +153,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Randomize:** Random parts for a ship or your gear, one maker or any, with a lock for every part.
 - **Catalog Cards:** Large cards beside the list, with Sort By for both.
 - **Outpost Plans:** Site and floor plans of 227 outposts in Stanton and Pyro.
+- **Beams and Smoke in 3D:** Lightning with stray arcs, smoke from barrels and vents as in the game.
 
 ### New in Kestrel
 - **Outpost Plans:** Plans of outposts under SITE, with your live position.
@@ -162,6 +163,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ### Fixed
 - **Updates:** Fixed CSR asking GitHub every 30 seconds after a failed check.
+- **Armor Colors:** Fixed missing cloth layers on 125 armor models.
 
 ## [2.0.0-beta.46] — 2026-12-30
 

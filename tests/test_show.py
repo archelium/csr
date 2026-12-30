@@ -488,6 +488,16 @@ class Page(unittest.TestCase):
         self.assertEqual((a[0], a[4], a[5]), (0, 0, 0))
         self.assertTrue(0 < a[1] < a[2] and 0 < a[3] < a[2], a)
 
+    def test_smoke_with_the_heat_and_after_firing(self):
+        """A puff with every shot, more of it when hot, one from the vents at the end, and nothing left later."""
+        sm = "const L=(w,n)=>['x',5,5,w,0,0,4,.5,.1,.5,.2,.1,5,.5,.3,1,n,1];arm([{...base,k:'rapid',rpm:600,ht:5,fx:{...base.fx,sm:[L('muzzle_flash',1),L('muzzle_flash',[[0,0],[.4,0],[.5,1],[1,1]])],sm2:[L('open',1)]}}]);" + self.HEAT + "const a=O.act,n=q=>a.sm.filter(s=>s.l===q).length,S=a.g.m[0].fx,A=[];V.fire(true);run(.15);A.push(n(S.sm[0])>0,n(S.sm[1]),n(S.sm2[0]));run(1.2);A.push(n(S.sm[1])>0,a.sm.length<=90);V.fire(false);run(.2);A.push(n(S.sm2[0])>0);run(2);A.push(a.sm.length);return A"
+        self.assertEqual(node(self.ACT + sm), [True, 0, 0, True, True, True, 0])
+
+    def test_a_beam_of_lightning(self):
+        """Parallax: two strands that start at the muzzle, stray more the further they go and jump about, with side arcs. The pictures at the muzzle come again while it fires."""
+        js = "arm([{...base,k:'beam',hs:1,fx:{...base.fx,fl:[['x',1,1,0,0,.1,.1,.1,1,0,[1,1,1]]]},bm:[[[.1,.2,1],.01,1,30,20,5,.25],[[.1,.2,1],.02,1,30,20,3,.25]]}]);" + self.HEAT + "const a=O.act,S=[];const draw=()=>{S.length=0;V.bolt(a.g.m[0].bm,[0,0,0],Show3D.M4.id(),4,1,(p,q)=>S.push([...p,...q]))};draw();const first=JSON.stringify(S),off=z=>Math.max(...S.filter(s=>-s[2]>=z&&-s[2]<z+.5).map(s=>Math.hypot(s[0],s[1])));const A=[S.length>380,S.length<900,Math.hypot(...S[0].slice(0,3))<.01,off(0)<off(3)];run(.3);draw();A.push(JSON.stringify(S)!==first);V.fire(true);run(.5);A.push(a.fl.length>0,V.trig);return A"
+        self.assertEqual(node(self.ACT + js), [True] * 7)
+
     def test_what_every_weapon_does_is_complete(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
             m = json.load(fh)
