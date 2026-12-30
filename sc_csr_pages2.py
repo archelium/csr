@@ -149,9 +149,10 @@ PAGES2_CSS = r"""
 .p2-thin .s-cols .bs,.p2-thin .s-cols .xa{gap:1px}.p2-thin .s-cols .xa>span{overflow:visible;text-align:left}
 .p2-chk{display:flex;gap:.8rem;border-top:1px solid var(--rule);box-shadow:inset 0 1px 0 var(--hi2);padding:.5rem 0}.p2-chk:first-child{border:0;box-shadow:none}.p2-chk svg{width:1.1rem;height:1.1rem;flex:none;margin-top:.1rem}
 .p2-lv{display:flex;gap:2px;width:4.7rem;padding:2px;background:var(--wellbg);box-shadow:var(--well);border-radius:2px;box-sizing:border-box}.p2-lv i{flex:1;height:.42rem;background:var(--ln)}.p2-lv i.o{background:var(--fill)}
-.p2-orgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(21rem,1fr));gap:.8rem;max-height:19rem;overflow:auto;padding:2px}.p2-org{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:.6rem 1.1rem;align-items:center;align-content:start;padding:.9rem 1.1rem}.p2-org .s-slot{width:6rem;height:6rem;display:grid;place-items:center;color:var(--lb);font-size:1.4rem}.p2-org .s-slot img{max-width:86%;max-height:86%}.p2-org .nm{display:block;font-size:1.3rem}.p2-org .nm a:hover{text-decoration:underline;text-underline-offset:.2rem}
+.p2-orgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(21rem,100%),1fr));gap:.8rem;max-height:19rem;overflow:auto;padding:2px}.p2-org{display:grid;grid-template-columns:6rem minmax(0,1fr);gap:.6rem 1.1rem;align-items:center;align-content:start;padding:.9rem 1.1rem}.p2-org .s-slot{width:6rem;height:6rem;display:grid;place-items:center;color:var(--lb);font-size:1.4rem}.p2-org .s-slot img{max-width:86%;max-height:86%}.p2-org .nm{display:block;font-size:1.3rem}.p2-org .nm a:hover{text-decoration:underline;text-underline-offset:.2rem}
 .p2-org .ft{grid-column:1/-1}.p2-org .ft p{font-size:.86rem;line-height:1.35;margin-top:.4rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 @media(max-width:900px){.p2-pg{height:auto}.p2-pg .p2-bars,.p2-pg .s-scroll{max-height:none}.p2-pg .s-cols{min-height:12rem}.p2-pg>.s-plate{grid-template-columns:minmax(0,1fr)!important}.p2-pg .s-grid{height:auto!important}.p2-pg .s-head .s-seg{overflow-x:auto;max-width:100%}.p2-pg .s-grid{grid-template-columns:minmax(0,1fr)!important}.p2-kp{flex-wrap:wrap}.p2-ship,.p2-inj{grid-template-columns:minmax(0,1fr)}.p2-inj .fg{height:24rem}.p2-facts{--c:1!important}}
+@media(max-width:700px){.p2-tb{min-width:var(--tw)}.p2-pg .s-bd:has(>.p2-tb),.p2-pg .s-scroll:has(>.p2-tb){overflow:auto!important}.p2-tb:has(.p2-two){min-width:calc(var(--tw) - 9.5rem)}.p2-tb:has(.p2-two) col:nth-child(3){width:0!important}.p2-tb:has(.p2-two) :is(th,td):nth-child(3){padding:0;overflow:hidden}.p2-live{flex-wrap:wrap;white-space:normal}.p2-live .ch{margin:0;flex-wrap:wrap;gap:.1rem 1.1rem}}
 """
 
 PAGES2_JS = r"""
@@ -196,11 +197,13 @@ function p2Bars(rows,o={}){
 }
 // a place out of a list: its card in Places, a planet or moon at its best known place, a name many places have as a search. The wiki for one
 // CSR has no position of. "Stanton Gateway (Nyx)" is the one in Nyx
-function p2PlaceAt(n){ const w=(p2PlaceKey(n)||n).toLowerCase(), sys=(/\((\w+)\)$/.exec(n)||[])[1], b=PLC.b.findIndex(q=>q[0].toLowerCase()===w); if(b>=0) return [placesBest(i=>plcP(i)[1]===b)].filter(i=>i>=0);
-  const L=PLC.p.map((p,i)=>i).filter(i=>plcP(i)[0].toLowerCase()===w||(PLC.f[i]||'').toLowerCase()===w), S=sys?L.filter(i=>PLC.s[pSys(i)][1]===sys):L; return S.length?S:L; }
-document.addEventListener('click',e=>{ const b=e.target.closest('[data-place]'); if(!b) return; const n=b.dataset.place; plcLoad(()=>{ const L=p2PlaceAt(n); if(!L.length){ open(wikiURL(n),'_blank','noopener'); return; } if(L.length===1){ openPlace(L[0]); return; } SITE.i=null; Object.assign(PL,{mine:false,i:L[0],q:p2PlaceKey(n)||n,sys:null,body:null,grp:new Set(),err:''}); PL.at=null; gotoSec('places'); }); });
+function p2PlaceAt(n){ const w=p2PlaceKey(n)||n, sys=(/\((\w+)\)$/.exec(n)||[])[1], b=PLC.b.findIndex(q=>q[0].toLowerCase()===w.toLowerCase()); if(b>=0) return [placesBest(i=>plcP(i)[1]===b)].filter(i=>i>=0);
+  // the log's names differ a little: GrimHEX, Checkmate Station, a number behind the name
+  const same=t=>t.toLowerCase().replace(/[^a-z0-9]/g,''), find=t=>{ const k=same(t); return PLC.p.map((p,i)=>i).filter(i=>same(plcP(i)[0])===k||same(PLC.f[i]||'')===k); }, L=[w,w.replace(/ Station$/,''),w.replace(/ \d+$/,'')].map(find).find(l=>l.length)||[], S=sys?L.filter(i=>PLC.s[pSys(i)][1]===sys):L; return S.length?S:L; }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-place]'); if(!b) return; const n=b.dataset.place; plcLoad(()=>{ const L=p2PlaceAt(n); if(!L.length){ open(wikiURL(n),'_blank','noopener'); return; } if(L.length===1){ openPlace(L[0]); return; } SITE.i=null; Object.assign(PL,{mine:false,i:L[0],q:plcP(L[0])[0],sys:null,body:null,grp:new Set(),err:''}); PL.at=null; gotoSec('places'); }); });
 // table: heads [text, width, right?], rows of cells
-const p2Table=(h,rows,st)=>`<table class="s-tb p2-tb" style="${st||''}"><colgroup>${h.map(x=>`<col ${x[1]?`style="width:${x[1]}"`:''}>`).join('')}</colgroup><tr>${h.map(x=>`<th class="${x[2]?'s-r':''}">${x[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][2]?'s-r s-n':''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+// --tw: what it needs so a column without a width, mostly the name, isn't squeezed away on a phone
+const p2Table=(h,rows,st)=>`<table class="s-tb p2-tb" style="--tw:${h.reduce((a,x)=>a+(parseFloat(x[1])||9),0)}rem;${st||''}"><colgroup>${h.map(x=>`<col ${x[1]?`style="width:${x[1]}"`:''}>`).join('')}</colgroup><tr>${h.map(x=>`<th class="${x[2]?'s-r':''}">${x[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][2]?'s-r s-n':''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
 
 // ---- pictures by name
 const p2Pics=()=>DATA.pics||{ship:{},item:{}};
