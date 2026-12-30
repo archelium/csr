@@ -29,6 +29,12 @@ class Names(unittest.TestCase):
         self.assertEqual(self.name("Shubin FOB QMY-383"), "Shubin FOB QMY-383")
         self.assertEqual(self.name("Liberated"), "Liberated")
 
+    def test_a_short_death_card_keeps_the_time(self):
+        import sc_slate_died
+        import sc_slate_main
+        self.assertIn(".fn.end{flex-wrap:wrap;align-content:flex-start}", sc_slate_main.MAIN_CSS)
+        self.assertRegex(sc_slate_died.DIED_JS, r'class="fn end"><i>\$\{esc\(c\.ago\)\}')
+
 
 if __name__ == "__main__":
     unittest.main()
