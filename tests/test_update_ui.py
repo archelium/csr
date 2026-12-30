@@ -103,6 +103,14 @@ class StateTests(unittest.TestCase):
         self.assertEqual(a[:4] + a[6:], ["CSR 2.0.0-beta.47", "Updated", "Check Now", "beta.47", 1])
 
 
+class HiddenButton(unittest.TestCase):
+    def test_a_hidden_button_is_gone(self):
+        """Cancel stood there while CSR.exe was being replaced: .s-btn sets its own display"""
+        import sc_csr_steel
+        self.assertIn(".s-btn[hidden]{display:none!important}", sc_csr_steel.STEEL_CSS)
+        self.assertIn("g.hidden=!v.b", UI.UPDATE_JS)
+
+
 class NewVersionTests(unittest.TestCase):
     def test_a_version_that_arrives_stands_on_top(self):
         """the window was open and scrolled: the list goes back to its top, to the notes of the new one"""
