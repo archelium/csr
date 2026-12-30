@@ -161,6 +161,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Changing a Part:** Larger choice between one gun, its mount or all of them, and more room for the list.
 
 ### Fixed
+- **Idris Nose:** Fixed the torpedo launcher counting no torpedoes. It comes with 20 S12.
 - **Updates:** Fixed CSR asking GitHub every 30 seconds after a failed check.
 
 ## [2.0.0-beta.46] — 2026-12-30
