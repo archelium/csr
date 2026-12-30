@@ -32,7 +32,7 @@ const WH_PAGES={
   ships:{at:()=>({sort:SHIP_SORT,q:SHIP_Q}), put:s=>{ SHIP_SORT=s.sort; SHIP_Q=s.q||''; }, look:s=>[s.sort,s.q]},
   ship:{at:()=>({n:SHIP}), put:s=>{ SHIP=s.n; }, on:s=>s.n||'', detail:()=>true},
   reputation:{at:()=>({f:REP.f}), put:s=>{ REP.f=s.f; }},
-  places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,pl:PL.pl,mine:!!PL.mine,site:SITE.i,from:SITE.from}), put:({site,from,...s})=>{ Object.assign(PL,s,{grp:new Set(s.grp||[])}); siteSet(site??null,from); }, on:s=>s.site==null?'':'site '+s.site, look:s=>s.site==null?[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.pl,s.mine]:[], detail:s=>s.site!=null},
+  places:{at:()=>({i:PL.i,q:PL.q,sys:PL.sys,body:PL.body,grp:[...PL.grp],by:PL.by,sv:PL.sv,pl:PL.pl,back:PL.back,mine:!!PL.mine,site:SITE.i,from:SITE.from}), put:({site,from,...s})=>{ Object.assign(PL,s,{grp:new Set(s.grp||[])}); siteSet(site??null,from); }, on:s=>s.site==null?'':'site '+s.site, look:s=>s.site==null?[s.q,s.sys,s.body,s.grp,s.by,s.sv,s.pl,s.mine]:[], detail:s=>s.site!=null},
 };
 const WH_ROWS='[data-item],[data-ship],[data-loship],[data-loc],[data-pick],[data-bp],[data-pl],[data-facsel]';
 const WH={L:[],i:-1,all:{},on:null,name:'',last:null,seen:new Map(),until:0,quiet:0,off:false,made:new WeakMap()};
@@ -67,7 +67,7 @@ addEventListener('scroll',e=>{ const t=e.target; if(!WH.on||WH.off||Date.now()-W
 document.addEventListener('click',e=>{ const c=e.target.closest&&e.target.closest('#content'); document.querySelectorAll('#content .wh-was').forEach(x=>x.classList.remove('wh-was'));
   if(c){ const r=e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } return; }
   // the menu entry of the page you are on: from an item back to its list, from the list to its top
-  const m=e.target.closest&&e.target.closest('[data-sec]'); if(e.target.closest&&e.target.closest('[data-sec="places"],[data-goto="places"]')) SITE.i=null; if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
+  const m=e.target.closest&&e.target.closest('[data-sec]'); if(e.target.closest&&e.target.closest('[data-sec="places"],[data-goto="places"]')){ SITE.i=null; PL.back=''; } if(m&&m.dataset.sec===navSec()&&WH.on){ if(section==='items') IT.sel=null; if(section==='loadouts'&&LO.view){ Object.assign(LO,{view:'',cmp:null,say:null}); } const n=whNow(); if(n.name===WH.name){ WH.on.at={}; WH.on.row=null; } } },true);
 document.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const r=e.target.closest&&e.target.closest('#content')&&e.target.closest(WH_ROWS); if(r){ const a=[...r.attributes].find(a=>WH_ROWS.includes('['+a.name+']')); WH.last={t:Date.now(),q:`[${a.name}="${CSS.escape(a.value)}"]`}; } },true);
 addEventListener('pagehide',whWrite);
 // the start: a reload finds its way back, a new start of CSR begins anew

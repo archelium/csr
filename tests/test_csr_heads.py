@@ -120,6 +120,16 @@ class Plans(unittest.TestCase):
         self.assertRegex(got[3], r"^(North|South|East|West)")
         self.assertEqual(got[4], "")
 
+    def test_the_search_finds_them(self):
+        """1,595 places have a plan, the words found 91 construction sites, 2026-12-30"""
+        src = sc_csr_places.PLACES_JS
+        take = src[src.index("const F=new Set(d.fp||[])"):src.index("; PLC=d; }))")]
+        js = "const d=" + json.dumps({k: self.d[k] for k in ("p", "t", "b", "s", "f", "a", "g", "e", "m", "d", "fp")}) + ";" + take + ";const hit=d.hay.filter(h=>'site plan'.split(' ').every(w=>h.includes(w)));"
+        got = P2.page("(()=>{" + js + "return [hit.length,d.d.every(i=>d.hay[i].includes('site plan')),d.hay.filter(h=>h.includes('site plan')).length]; })()")
+        self.assertTrue(got[1])
+        self.assertEqual(got[2], len(self.d["d"]))
+        self.assertLess(got[0] - got[2], 60)
+
 
 @unittest.skipUnless(shutil.which("node"), "no node")
 class Asking(unittest.TestCase):

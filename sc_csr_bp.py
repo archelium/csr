@@ -199,7 +199,7 @@ function secBlueprints(){
   if(!DATA.bp_catalog||!DATA.missions){ $('#content').innerHTML=`<div class="s-page">${headBox('Blueprints')}${NO_DATA}</div>`; return; }
   if(!bpRow(BP.key)) BP.key=null;
   const one=BP.key!=null, sig=one?BP.key:'all', keep={}; if(sig===bpSig) document.querySelectorAll('#content [data-keep]').forEach(e=>{ keep[e.dataset.keep]=[e.scrollTop,e.scrollLeft]; }); else { const e=$('#content [data-keep="rail"]'); if(e) keep.rail=[0,e.scrollLeft]; } bpSig=sig;
-  $('#content').innerHTML=`<div class="s-page s-bpt s-bpp">${pageHead({back:one?backLink(bpWords().length?'Search Results':'All Blueprints','data-bpback'):'',h:'Blueprints',st:ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote(),find:findBox('bpQ','Name or Contract',BP.q),rt:(PREFS?'<button type="button" class="s-btn" data-ownlist>Import List</button>':'')})}${bpRail()}`+
+  $('#content').innerHTML=`<div class="s-page s-bpt s-bpp">${pageHead({back:one?backLink(bpWords().length?'Search Results':'Blueprints','data-bpback'):'',h:'Blueprints',st:ownErr?`<span class="s-err" role="alert">${esc(ownErr)}</span>`:listNote(),find:findBox('bpQ','Name or Contract',BP.q),rt:(PREFS?'<button type="button" class="s-btn" data-ownlist>Import List</button>':'')})}${bpRail()}`+
     (one?bpDetail():`<div class="s-gtabs" id="bpTabs">${bpTabs()}</div><section class="s-sec s-board" id="bpBoard">${bpBoard()}</section>`)+'</div>';
   document.querySelectorAll('#content [data-keep]').forEach(e=>{ const k=keep[e.dataset.keep]; if(k){ e.scrollTop=k[0]; e.scrollLeft=k[1]; } });
   if(one) bp3d(bpRow(BP.key));
