@@ -1,7 +1,7 @@
 """Asking before something is deleted, cleared or replaced. A small popup at the button that was clicked, for all pages of CSR, and a light form
 for a part in a slot.
 
-sureAsk({t: title, n: what goes, by name, b: a line, lost: it can't be undone, go: the button. Copper means go ahead: what is lost or deleted has a yes in a red outline}, run, no, mid): run() after a yes, no() after Cancel.
+sureAsk({t: title, n: what goes, by name, b: a line, lost: it can't be undone, go: the button. Copper means go ahead: Delete, Remove, Discard and what is lost have a yes in a red outline}, run, no, mid): run() after a yes, no() after Cancel.
 With {mid: 'Discard'} a third button stands between Cancel and the yes, mid() after it: Save, Discard, Cancel.
 It stands at the button of the click it comes from. at: another element, for a menu that closes or an answer that comes later. at: null, or no
 click at all: a window in the middle.
@@ -40,7 +40,7 @@ function sureAsk(o,run,no,mid){
     m.addEventListener('mousedown',e=>e.stopPropagation()); m.addEventListener('click',e=>{ e.stopPropagation(); if(e.target===m||e.target.closest('#sureNo')) sureShut(false); else if(e.target.closest('#sureMid')) sureShut('mid'); else if(e.target.closest('#sureGo')) sureShut(true); }); document.body.append(m); }
   // the button of the click. In a menu that is closed by now: the menu's own button
   let at=o.at===undefined?SURE.hit:o.at; if(at&&!sureSeen(at)){ const M=at.isConnected&&at.closest('[id]'), b=M&&document.querySelector(`[aria-controls="${M.id}"]`); at=sureSeen(b)?b:null; }
-  Object.assign(SURE,{at,open:Date.now(),sec:sureSec(),run,no:no||null,mid:mid||null,from:document.activeElement}); $('#sureT').textContent=o.t; $('#sureGo').textContent=o.go; $('#sureGo').classList.toggle('bad',!!o.lost||/^Delete/.test(o.go)); $('#sureMid').textContent=o.mid||''; $('#sureMid').hidden=!o.mid;
+  Object.assign(SURE,{at,open:Date.now(),sec:sureSec(),run,no:no||null,mid:mid||null,from:document.activeElement}); $('#sureT').textContent=o.t; $('#sureGo').textContent=o.go; $('#sureGo').classList.toggle('bad',!!o.lost||/^(Delete|Remove|Discard)/.test(o.go)); $('#sureMid').textContent=o.mid||''; $('#sureMid').hidden=!o.mid;
   $('#sureB').innerHTML=(o.n?`<p class="nm">${esc(o.n)}</p>`:'')+(o.b?`<p>${esc(o.b)}</p>`:'')+(o.lost?"<p>This can't be undone.</p>":''); m.classList.toggle('at',!!at); m.classList.add('on'); sureMove(); $('#sureNo').focus({preventScroll:true}); clearInterval(SURE.watch); if(at) SURE.watch=setInterval(sureMove,250);
 }
 const sureSec=()=>typeof section==='undefined'?'':section;
