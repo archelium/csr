@@ -333,7 +333,7 @@ class Saving(unittest.TestCase):
 
     def test_tones_are_soft_and_low(self):
         """slow notes under 700 Hz, no click at either end"""
-        for c in sc_stats.sc_sound.RANK_CUES:
+        for c in sc_stats.sc_sound.MADE:
             a, rate = sc_stats.sc_sound.tones(c), sc_stats.sc_sound.RATE
             hz = sum(x < 0 <= y for x, y in zip(a, a[1:])) / (len(a) / rate)
             self.assertTrue(180 < hz < 700 and .5 < len(a) / rate < 2 and max(map(abs, a)) < 16000 and max(map(abs, a[:40])) < 700 and abs(a[-1]) < 300, (c, hz))

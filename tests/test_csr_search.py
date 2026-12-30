@@ -55,10 +55,19 @@ class Finds(unittest.TestCase):
         ("foxwell", "Factions: Foxwell Enforcement", {"Factions": 2, "Contracts": 63}),
         ("downloads", "Pages and Settings: Downloads", {"Pages and Settings": 1, "Contracts": 1}),
         ("levski", "Places: Levski", {"Places": 1, "Blueprints": 5}),
-        ("tablet", "Pages and Settings: Kestrel", {"Pages and Settings": 2}),
+        ("tablet", "Pages and Settings: Connect a Tablet", {"Pages and Settings": 2}),
         ("backup", "Pages and Settings: Backup and Import", {"Pages and Settings": 1, "Contracts": 3}),
         ("fort", "Your Ships: Fortune", {"Your Ships": 1, "Catalog": 10, "Blueprints": 3, "Places": 21, "Contracts": 2}),
         ("zzzz", None, {}),
+        ("hurston", "Places: Hurston", None),
+        ("microtech", "Places: microTech", None),
+        ("daymar", "Places: Daymar", None),
+        ("pyro", "Places: Pyro", None),
+        ("nyx i", "Places: Nyx I", None),
+        ("kanra", "Catalog: Karna Rifle", None),
+        ("galdius", "Your Ships: Gladius", None),
+        ("levksi", "Places: Levski", None),
+        ("sarbe", "Catalog: Sabre", None),
     ]
 
     @classmethod
@@ -69,10 +78,11 @@ class Finds(unittest.TestCase):
         for word, best, groups in self.EXAMPLES:
             with self.subTest(word):
                 self.assertEqual(self.got[word][0], best)
-                self.assertEqual(self.got[word][1], groups)
+                if groups is not None:
+                    self.assertEqual(self.got[word][1], groups)
 
     def test_only_a_slip_is_called_one(self):
-        self.assertEqual([w for w in self.got if self.got[w][2]], ["lorvile"])
+        self.assertEqual([w for w in self.got if self.got[w][2]], ["lorvile", "kanra", "galdius", "levksi", "sarbe"])
 
     def test_capitals_quotes_and_dashes_do_not_count(self):
         self.assertEqual(node(S.SEARCH_MODEL_JS + "process.stdout.write(JSON.stringify(['FR-76','fr 76','Karna \\u201cValor\\u201d Rifle','What\\u2019s Next',' Caf\\u00e9 ',null].map(fsNorm)))"),
@@ -91,6 +101,10 @@ class Finds(unittest.TestCase):
     def test_a_name_of_before(self):
         got = node(S.SEARCH_MODEL_JS + "const R=[{g:'Catalog',n:'MPUV',id:'m',old:['MPUV Cargo','MPUV Personnel']},{g:'Places',n:'Cargo Center MPUV Bay',id:'p'}].map(fsEntry); process.stdout.write(JSON.stringify(['mpuv cargo','MPUV-Personnel'].map(w=>fsFind(R,w).best.e.id)));")
         self.assertEqual(got, ["m", "m"])
+
+    def test_a_slip(self):
+        got = node(S.SEARCH_MODEL_JS + "process.stdout.write(JSON.stringify([['kanra','karna',1],['sarbe','sabre',1],['abcd','badc',1],['abcd','badc',2],['lorvile','lorville',1],['fort','port',1],['fort','part',1]].map(a=>fsNear(...a))))")
+        self.assertEqual(got, [True, True, False, True, True, True, False])
 
     def test_nothing_is_guessed_before_every_list_is_there(self):
         got = node(MODEL + "const some=L.filter(o=>o.g!=='Places'); say([fsFind(some,'lorvile',true).n,fsFind(some,'gladius',true).n]);", NAMES)

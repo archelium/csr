@@ -332,19 +332,16 @@ class QtPositionTests(_Node):
         self.assertIsNone(one(f(gnd=None, vsi=-90)))                         # over 500 m
         self.assertIsNone(one(f(gnd=20, vsi=-20, gear=None)))                # no landing gear
         self.assertIsNone(one(f(gnd=1, vsi=-20, landed=True)))
-        # the user's Zeus, nose down, 2026-12-25: braked at 48 m, touched at 28 m, no warning. The length counts now
-        self.assertEqual(one(f(gnd=71, vsi=-19.6, speed=20, len=46)), "pull")
-        # room to stop: twice the speed needs more than twice the height
-        self.assertEqual(one(f(gnd=350, vsi=-60, speed=60, len=46)), "pull")
-        self.assertIsNone(one(f(gnd=350, vsi=-40, speed=40, len=46)))
-        self.assertEqual(one(f(gnd=125, vsi=-19.6, speed=20, len=110)), "pull")  # long ships brake worse
-        self.assertEqual(one(f(gnd=100, vsi=-19.6, speed=20, len=46)), "sink")
-        self.assertIsNone(one(f(gnd=160, vsi=-19.6, speed=20, len=46)))
-        self.assertEqual(one(f(gnd=80, vsi=-19.6, speed=20)), "sink")
+        # more in tests/test_slate_low.py. Room to stop: twice the speed needs more than twice the height
+        self.assertEqual(one(f(gnd=200, vsi=-60, speed=60, len=46, kg=276600)), "pull")
+        self.assertIsNone(one(f(gnd=350, vsi=-40, speed=40, len=46, kg=276600)))
+        self.assertEqual(one(f(gnd=85, vsi=-19.6, speed=20, len=46, kg=276600)), "sink")
+        self.assertIsNone(one(f(gnd=160, vsi=-19.6, speed=20, len=46, kg=276600)))
+        self.assertEqual(one(f(gnd=80, vsi=-19.6, speed=20, len=110)), "pull")  # long ships brake worse
         # over 500 m the ground comes from the last level seen: here 3000 m, 4 s earlier
         up = [f(gnd=480, alt=3480, vsi=60)] + [f(alt=3600 + 100 * k, vsi=60) for k in range(4)]
         run = lambda q: self.js("(()=>{let S=null;return %s.map((i,k)=>(S=M.lowAlt(S,i,k)).w)})()" % json.dumps(q))
-        self.assertEqual(run(up + [f(alt=3800, vsi=-120, speed=130, len=46)])[-1], "pull")
+        self.assertEqual(run(up + [f(alt=3740, vsi=-120, speed=130, len=46)])[-1], "pull")
         self.assertIsNone(run(up + [f(alt=3800, vsi=-30, speed=130, len=46)])[-1])
         # ground never seen: amber when too fast for the radar's 500 m, nothing high up
         self.assertEqual(one(f(alt=6000, vsi=-120)), "sink")

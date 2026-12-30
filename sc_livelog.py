@@ -127,6 +127,7 @@ MEMBER_RE = {"New Member Joined": re.compile(r"^(.+) has joined the party\.$"),
              "Member Left": re.compile(r"^(.+) has left the party\.$"),
              "New Party Leader": re.compile(r"^(.+) is now party leader\.$"),
              "Party": re.compile(r"^(.+) connected\.$")}
+NEW_QUIET_S = 10        # after you join a server or a party nobody counts as new for so long
 PARTY_GONE = ("You have left the party.", "You have been kicked from the party.", "Party Disbanded")
 
 MAX_NOTICES = 40
@@ -287,6 +288,8 @@ class LogState:
         self._pend = None         # lines of a notice still waiting for its closing quote
         self._bare = None         # the last notice and its mission, a contract's end may come after it
         self._near = set()        # party markers streamed in
+        self._heard = set()       # who was in this party before, in lower case
+        self._quiet = None        # you joined a party then: who is named right after it was there before you
         self._qt_code = None      # raw quantum target, to pair the route line with it
         self._shard = None        # server shard you last joined
         self._drop = None         # disconnect code since then, None when none was logged
@@ -407,7 +410,7 @@ class LogState:
                 "loadout": dict(s["loadout"]), "mags": mags, "spare": spare_mags(mags, self._gun()), "blueprints": s["blueprints"], "bps": [dict(b) for b in s["bps"]], "seq": s["seq"],
                 "asks": [dict(a) for a in s["asks"]],
                 "party": {"members": [m for m in p["members"] if m.lower() != me], "leader": p["leader"],
-                          "near": len(self._near), "in": bool(p["in"] or p["members"] or self._near)},
+                          "near": len(self._near), "in": bool(p["in"] or p["members"] or self._near), **({"new": dict(p["new"])} if p.get("new") else {})},
                 "qt": dict(s["qt"]), "places": [dict(x) for x in s["places"]], "me": s["me"], "me_id": s["me_id"],
                 "deaths": [dict(d) for d in s["deaths"]], "dead_at": s["dead_at"],
                 "server": dict(s["server"]) if s["server"] else None, "joining": s["joining"],
@@ -743,11 +746,14 @@ class LogState:
         """Party notices: two lines, a title and the line naming who."""
         p = self._st["party"]
         if title in PARTY_GONE:
-            p.update(members=[], leader=None, **{"in": False})
+            p.update(members=[], leader=None, new=None, **{"in": False})
             self._near.clear()
+            self._heard.clear()
             return True
         if title in ("You have joined", "You have created") and body == "party":
-            p.update(members=[], leader=self._st["me"] if title == "You have created" else None, **{"in": True})
+            p.update(members=[], leader=self._st["me"] if title == "You have created" else None, new=None, **{"in": True})
+            self._heard.clear()
+            self._quiet = t if title == "You have joined" else None
             if title == "You have joined":
                 # the log names nobody who is already in it. Who invited you is, a minute ago at most
                 who = next((a["who"] for a in reversed(self._st["asks"]) if a["kind"] == "party"), None)
@@ -770,9 +776,18 @@ class LogState:
             return True
         if not known and name.lower() != (self._st["me"] or "").lower():
             p["members"].append(name)
+            if title == "New Member Joined" and name.lower() not in self._heard and self._settled(t) and not (
+                    p.get("new") and 0 <= t - p["new"]["t"] < 5):       # several at once are one sound
+                p["new"] = {"t": t, "who": name}
+        self._heard.add(name.lower())
         if title == "New Party Leader":
             p["leader"] = name
         return True
+
+    def _settled(self, t):
+        """On a server and in the party for a while: the names that come with joining aren't new."""
+        return (t is not None and self._phase[0] == "in" and self._phase[1] is not None and t - self._phase[1] >= NEW_QUIET_S
+                and not (self._quiet is not None and 0 <= t - self._quiet < NEW_QUIET_S))
 
     def _asks(self, txt, parts, t, raw=None):
         title, body = parts[0], (parts[1] if len(parts) > 1 else "")
@@ -956,6 +971,9 @@ def share_ages(log, now=None):
     for a in (log or {}).get("asks") or []:
         if "up" in a:
             a["age"] = {k: None if a.get(f) is None else round(now - a[f], 2) for k, f in (("added", "t"), ("up", "up"), ("gone", "gone"))}
+    new = ((log or {}).get("party") or {}).get("new")
+    if new:
+        new["age"] = round(now - new["t"], 2)
     return log
 
 

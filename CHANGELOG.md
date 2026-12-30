@@ -146,7 +146,15 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Sounds:** Every sound on or off, by group or one by one. Volume, tablet or PC, and a button to hear each one.
+
+### New in Kestrel
+- **Sounds:** The speaker key opens the groups, with MUTE ALL on top.
+- **Party Joined:** A sound when somebody new joins your party. Off to start with.
+
 ### Improved
+- **PULL UP and SINK RATE:** Set by the size of the ship, fewer false warnings. New in this beta, keep an eye on your height.
 - **Connecting a Tablet:** One list with three steps, says what is missing and when a tablet is connected.
 
 ### Fixed

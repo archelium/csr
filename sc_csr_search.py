@@ -22,21 +22,21 @@ SEARCH_CSS = r"""
 .fs-w{padding:.6rem 1.2rem;color:var(--dm);font-size:.86rem;display:flex;gap:1rem}.fs-e{padding:2.4rem 1.2rem 2.8rem;text-align:center;color:var(--lb)}.fs-e b{display:block;color:var(--tx);font-size:1.2rem;margin-bottom:.4rem;overflow-wrap:anywhere}
 .fs-f{flex:none;display:flex;gap:1.3rem;padding:.6rem 1.2rem;border-top:1px solid var(--l2);color:var(--lb);font-size:.84rem}
 @media(max-width:900px){.s-fs{margin:0 auto .7rem;width:2.4rem;padding:0;justify-content:center}.s-fs span,.s-fs small{display:none}}
-@media(max-width:700px){.fs{left:0;top:0;transform:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}.fs-f{display:none}.fs-r{min-height:48px}.fs-r>span{max-width:9.5rem}.fs-x{padding:.8rem}.fs-x span{display:none}.fs-x span+span{display:inline}}
+@media(max-width:700px){.fs{left:0;top:0;transform:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}.fs-f{display:none}.fs-r{min-height:48px}.fs-r>span{max-width:9.5rem}.fs-r.best{row-gap:0;padding-top:.6rem;padding-bottom:.6rem}.fs-r.best>span{grid-column:2/-1;max-width:none}.fs-x{padding:.8rem}.fs-x span{display:none}.fs-x span+span{display:inline}}
 """
 
 SEARCH_MODEL_JS = r"""
 const FS_G=['Your Ships','Loadouts','Catalog','Blueprints','Places','Factions','Contracts','Pages and Settings'];
 const fsNorm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f"\u201c\u201d'\u2019\u2018]/g,'').replace(/[-_/,.()]+/g,' ').replace(/\s+/g,' ').trim();
-// is b the word a with at most m letters wrong
-function fsNear(a,b,m){ if(Math.abs(a.length-b.length)>m) return false; let p=[...Array(b.length+1).keys()]; for(let i=1;i<=a.length;i++){ const r=[i]; let lo=i; for(let j=1;j<=b.length;j++){ r[j]=Math.min(p[j]+1,r[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); lo=Math.min(lo,r[j]); } if(lo>m) return false; p=r; } return p[b.length]<=m; }
+// is b the word a with at most m letters wrong. Two neighbors that changed places are one
+function fsNear(a,b,m){ if(Math.abs(a.length-b.length)>m) return false; let o=null, p=[...Array(b.length+1).keys()]; for(let i=1;i<=a.length;i++){ const r=[i]; let lo=i; for(let j=1;j<=b.length;j++){ r[j]=Math.min(p[j]+1,r[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); if(o&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]) r[j]=Math.min(r[j],o[j-2]+1); lo=Math.min(lo,r[j]); } if(lo>m) return false; o=p; p=r; } return p[b.length]<=m; }
 // a rifle in another look: "Karna "Valor" Rifle" is a Karna Rifle
 const fsBase=n=>n.replace(/\s*["\u201c][^"\u201d]*["\u201d]/g,'').replace(/\s+/g,' ').trim();
 // a row of the index. o {g group, n name, id, s the text at the right, a string or a function, k words nobody sees, mine, plan it has a site plan, old names it had before,
 // look the thing it is only another look of, f what it is folded by}. A page's words count more than those of a thing
 function fsEntry(o){ const N=fsNorm(o.n), fold=o.g==='Catalog'||o.g==='Blueprints', f=o.f||(fold?fsBase(o.n):''); return {...o,N,T:N.split(' '),J:N.replace(/ /g,''),X:[...new Set(fsNorm(`${o.n} ${typeof o.s==='string'?o.s:''} ${o.k||''}`).split(' '))],A:o.g==='Pages and Settings'?fsNorm(o.k).split(' '):null,O:(o.old||[]).map(fsNorm),f,rep:!f||(o.f?!o.look:o.n===f)}; }
-/* exact name 100, it starts so 80, a page's own word or a name of before 70, its words start so 60, somewhere in the name 40, in kind, planet or words 20. Your own things +8, a page +4, a longer name a little less */
-function fsScore(o,q,W,j){ const v=o.N===q?100:o.N.startsWith(q)||j.length>2&&o.J.startsWith(j)?80:o.A&&W.every(w=>o.A.includes(w))||o.O.length&&o.O.some(n=>n.startsWith(q))?70:W.every(w=>o.T.some(t=>t.startsWith(w)))?60:W.every(w=>o.N.includes(w))?40:W.every(w=>o.X.some(t=>t.startsWith(w)))?20:0; return v?v+(o.mine?8:0)+(o.A?4:0)-Math.min(6,(o.N.length-q.length)*.15):0; }
+/* exact name 100, it starts so 80, a page with the word in its name 75, a page's hidden word or a name of before 70, its words start so 60, somewhere in the name 40, in kind, planet or words 20. Your own things +8, a page +4, a longer name a little less */
+function fsScore(o,q,W,j){ const v=o.N===q?100:o.N.startsWith(q)||j.length>2&&o.J.startsWith(j)?80:o.A&&W.every(w=>o.T.some(t=>t.startsWith(w)))?75:o.A&&W.every(w=>o.A.includes(w))||o.O.length&&o.O.some(n=>n.startsWith(q))?70:W.every(w=>o.T.some(t=>t.startsWith(w)))?60:W.every(w=>o.N.includes(w))?40:W.every(w=>o.X.some(t=>t.startsWith(w)))?20:0; return v?v+(o.mine?8:0)+(o.A?4:0)-Math.min(6,(o.N.length-q.length)*.15):0; }
 const fsSort=new Intl.Collator('en',{numeric:true});
 // {best the one on top or null, G groups [{g, n hits, R rows}], n hits, typo only names that look like it, q}. some: not every list is there yet, then nothing is guessed
 function fsFind(L,text,some){
@@ -74,8 +74,9 @@ const fsPages=()=>{ const P=[], add=(n,s,k,id)=>P.push({g:'Pages and Settings',n
   const kes=$('#navKestrel'); if(SERVED&&kes&&kes.style.display!=='none') add('Connect a Tablet','Kestrel','tablet phone ipad qr code scan connect steps game data access wifi firewall','tablet');
   add('Known Issues','Website \u2197','bug fault workaround','issues'); add('Report a Bug','Settings, About','bug support mail help','set about');
   if(has('items')) IT_KINDS.forEach(([k,t])=>{ if(k!=='armor') add(t,()=>{ const n=IT.d?IT.d.list.filter(r=>r.k===k).length:0; return n?`Catalog, ${fmt(n)}`:'Catalog'; },k==='ship'?'':FS_KIND[k],'kind '+k); }); return P; };
-// contracts of one faction with the same name are one row
-function fsContracts(){ const M=new Map(); ((DATA.missions||{}).rows||[]).forEach((m,i)=>{ const n=m[MR.TITLE], f=m[MR.FAC]||gainOf(i,'')[2]||''; if(!n) return; const k=n+'|'+f, e=M.get(k); if(e) e.rows.push(i); else M.set(k,{g:'Contracts',n,s:f,k:'mission contract',id:k,rows:[i]}); }); return [...M.values()]; }
+// contracts of one faction with the same name are one row. One without a faction says its system
+function fsContracts(){ const M=new Map(); ((DATA.missions||{}).rows||[]).forEach((m,i)=>{ const n=m[MR.TITLE], f=m[MR.FAC]||gainOf(i,'')[2]||''; if(!n) return; const k=n+'|'+f, e=M.get(k); if(e) e.rows.push(i); else M.set(k,{g:'Contracts',n,f_:f,k:'mission contract',id:k,rows:[i]}); });
+  return [...M.values()].map(e=>({...e,s:e.f_||bpSys([...new Set(e.rows.flatMap(i=>DATA.missions.rows[i][MR.SYS]||[]))])})); }
 function fsOwn(){
   const S=shipsOf().list.map(s=>({g:'Your Ships',n:s.n,s:`${hrs(s.h)} h`,k:s.man||'',id:s.n,mine:1})), P=planOf();
   const B=DATA.missions?bpAll().map(r=>({g:'Blueprints',n:r[1],s:()=>`${bpKind(r)}, ${bpStatus(r)[1]}`,k:`${bpKind(r)} ${r[3]} ${r[4]||''}`,id:r[0],mine:bpHas(r)?1:0})):[];
@@ -84,7 +85,9 @@ function fsOwn(){
 const FS_ROWS={
   Catalog:()=>{ const D=IT.d, old={}; for(const c in D.was||{}){ const [b,,n]=D.was[c]; if(n) (old[b]=old[b]||[]).push(n); } const title=Object.fromEntries(IT_KINDS.map(k=>[k[0],k[1]]));
     return D.list.flatMap(r=>{ const s=[FS_KIND[r.k]||'',r.m].filter(Boolean).join(', '), k=`${title[r.k]||''} ${r.cl||''}`, had=old[r.c]&&old[r.c].filter(n=>n!==r.n); return [{g:'Catalog',n:r.n,s:had&&had.length?`${s}, Was ${had[0]}`:s,k:k+' '+(had||[]).join(' '),id:r.c,f:r.c,old:had},...r.sk.map(([c,n])=>({g:'Catalog',n,s,k,id:c,f:r.c,look:r.c}))]; }); },
-  Places:()=>PLC.p.map((p,i)=>({g:'Places',n:p[0],s:()=>[pType(i)[0],pBody(i)?pBody(i)[0]:`In Space, ${PLC.s[pSys(i)][1]}`,plHint(i)].filter(Boolean).join(', '),k:PLC.hay[i],id:i,plan:hasPlan(i)})),
+  // planets, moons and systems too, their id is a text: 'body Hurston', 'system nyx'
+  Places:()=>{ const n={}, m=PLC.s.map(()=>0); PLC.p.forEach((p,i)=>{ n[p[1]]=(n[p[1]]||0)+1; m[pSys(i)]++; });
+   return [...PLC.b.map((b,i)=>({g:'Places',n:b[0],s:[b[2]?`Moon of ${b[2]}`:'Planet',PLC.s[b[1]][1],n[i]?plural(n[i],'Place'):''].filter(Boolean).join(', '),k:'body planet moon',id:'body '+b[0]})),...PLC.s.map((s,i)=>({g:'Places',n:s[1],s:`Star System, ${plural(m[i],'Place')}`,k:'star system',id:'system '+s[0]})),...PLC.p.map((p,i)=>({g:'Places',n:p[0],s:()=>[pType(i)[0],pBody(i)?pBody(i)[0]:`In Space, ${PLC.s[pSys(i)][1]}`,plHint(i)].filter(Boolean).join(', '),k:PLC.hay[i],id:i,plan:hasPlan(i)}))]; },
   Loadouts:()=>{ const K=loKept(); return [...Object.values(K).filter(L=>!loSaved(L.id)),...LO.list.map(L=>K[L.id]||L)].map(L=>({g:'Loadouts',n:L.name,s:L.kind==='person'?'Gear':(loItem(L.of)||{}).n||'Ship',k:'loadout',id:L.id,mine:1})); }};
 const fsGot={Catalog:()=>!!IT.d,Places:()=>!!PLC,Loadouts:()=>!!LO.list&&!!IT.d};
 function fsTake(g){ FS.st[g]='ok'; FS.big[g]=FS_ROWS[g]().map(fsEntry); }
@@ -99,20 +102,23 @@ const fsAll=()=>[...FS.own,...FS_LOADED.flatMap(g=>FS.big[g]||[])], fsWait=()=>F
 const fsLast=()=>{ try{ const L=JSON.parse(localStorage.getItem(FS_KEY)); return Array.isArray(L)?L.filter(x=>x&&FS_G.includes(x.g)&&typeof x.n==='string'&&typeof x.id==='string').slice(0,5):[]; }catch(e){ return []; } };
 const fsStore=L=>{ try{ localStorage.setItem(FS_KEY,JSON.stringify(L.slice(0,5))); }catch(e){} };
 const fsText=e=>{ try{ return typeof e.s==='function'?e.s():e.s||''; }catch(x){ return ''; } };
-function fsKeepLast(e){ const id=e.g==='Places'?pKey(e.id):String(e.id); fsStore([{g:e.g,n:e.n,id,s:fsText(e)},...fsLast().filter(x=>x.g!==e.g||x.id!==id)]); }
+const fsKey=e=>e.g==='Places'&&typeof e.id==='number'?pKey(e.id):String(e.id);
+function fsKeepLast(e){ const id=fsKey(e); fsStore([{g:e.g,n:e.n,id,s:fsText(e)},...fsLast().filter(x=>x.g!==e.g||x.id!==id)]); }
 // an entry of that list as it is now. null: it is gone. While its list still loads, as it was
-function fsNow(x){ if(FS_LOADED.includes(x.g)&&FS.st[x.g]!=='ok') return {...x,old_:1}; const L=x.g==='Places'?FS.big.Places:FS_LOADED.includes(x.g)?FS.big[x.g]:FS.own; return (x.g==='Places'?L.find(e=>e.n===x.n&&pKey(e.id)===x.id):L.find(e=>e.g===x.g&&String(e.id)===x.id))||null; }
+function fsNow(x){ if(FS_LOADED.includes(x.g)&&FS.st[x.g]!=='ok') return {...x,old_:1}; const L=x.g==='Places'?FS.big.Places:FS_LOADED.includes(x.g)?FS.big[x.g]:FS.own; return L.find(e=>e.g===x.g&&(x.g!=='Places'||e.n===x.n)&&fsKey(e)===x.id)||null; }
 const fsStart=()=>['page next','page blueprints','page items','plans','tablet'].map(id=>FS.own.find(e=>e.g==='Pages and Settings'&&e.id===id)).filter(Boolean);
 // ---- opening a thing
 function fsBp(key,way){ bpFrom(); Object.assign(BP,{key,way:way==null?null:way,had:null,tab:way==null?'':'list'}); gotoSec('blueprints'); if(way!=null){ const b=$('.s-ctr.s-sel'); if(b) b.scrollIntoView({block:'nearest'}); } }
 function fsContract(e){ const R=e.rows, acc=((MISN&&MISN.acc)||[]).find(([r,t])=>r!=null?R.includes(r):t===e.n); if(acc&&SECTIONS.plan){ planFor(acc[0]!=null?acc[0]:R[0]); return; }
-  const L=bpAll().filter(r=>bpIds(r).some(i=>R.includes(i))), r=L.find(r=>!bpHas(r))||L[0]; if(r) fsBp(r[0],bpIds(r).find(i=>R.includes(i))); else{ if(planOf().rep[e.s]) REP.f=e.s; gotoSec('reputation'); } }
+  const L=bpAll().filter(r=>bpIds(r).some(i=>R.includes(i))), r=L.find(r=>!bpHas(r))||L[0]; if(r) fsBp(r[0],bpIds(r).find(i=>R.includes(i))); else{ if(planOf().rep[e.f_]) REP.f=e.f_; gotoSec('reputation'); } }
 function fsPage(id){ const [w,k]=id.split(' ');
   if(w==='page'){ if(k==='items') IT.sel=null; if(k==='blueprints'){ BP.key=null; BP.from=''; } if(k==='places'){ SITE.i=null; PL.back=''; } if(k==='loadouts') Object.assign(LO,{view:'',cmp:null}); if(k==='mine') MW.from=null; if(k==='plan') PLV.look=null; gotoSec(k); }
   else if(w==='plans') plcLoad(()=>{ plFrom(); SITE.i=null; Object.assign(PL,{mine:false,q:'',sys:null,body:null,sv:null,pl:1,by:'type'}); PL.grp.clear(); PL.at=null; if(PL.i==null||!hasPlan(PL.i)) PL.i=placesBest(hasPlan); gotoSec('places'); });
   else if(w==='kind'){ Object.assign(IT,{sel:null,kind:k,q:'',sort:null}); gotoSec('items'); } else if(w==='set') setOpen(k); else if(w==='tablet') kestrelOpen(); else if(w==='ranks') rkOpen(); else if(w==='issues') open($('#issuesLnk').href,'_blank','noopener');
   else if(w==='code') Promise.all([itLoad(),LO.list?0:loGet()]).then(()=>{ Object.assign(LO,{view:'',cmp:null}); gotoSec('loadouts'); hgLoad(); }); }
-const FS_GO={'Your Ships':e=>openShip(e.id),Loadouts:e=>loOpen(e.id),Catalog:e=>itOpen(e.id),Blueprints:e=>fsBp(e.id),Places:e=>openPlace(e.id),Factions:e=>{ REP.f=e.id; gotoSec('reputation'); },Contracts:fsContract,'Pages and Settings':e=>fsPage(e.id)};
+// Places on a planet, a moon or in the space of a system, at the place you know best there
+function fsBody(id){ const k=id.slice(id.indexOf(' ')+1), at=id[0]==='b'?PLC.b.findIndex(b=>b[0]===k):-1-PLC.s.findIndex(s=>s[0]===k), i=placesBest(i=>plcP(i)[1]===at), s=pSysOf(at); openPlace(i>=0?i:placesBest(i=>pSys(i)===s)); }
+const FS_GO={'Your Ships':e=>openShip(e.id),Loadouts:e=>loOpen(e.id),Catalog:e=>itOpen(e.id),Blueprints:e=>fsBp(e.id),Places:e=>typeof e.id==='number'?openPlace(e.id):fsBody(e.id),Factions:e=>{ REP.f=e.id; gotoSec('reputation'); },Contracts:fsContract,'Pages and Settings':e=>fsPage(e.id)};
 // leaves the search and runs it. A loadout with changes asks first, unless its page stays (here)
 function fsRun(run,here){ fsClose(true); if(typeof SH!=='undefined'&&SH.big) shBig(false); FS.ret=null; const go=()=>{ LO.pass=true; try{ run(); }finally{ LO.pass=false; } }; if(here||!loHold(go,null,null)) go(); }
 function fsPick(e){ if(!e) return;
@@ -151,7 +157,7 @@ function fsDraw(was){
   l.innerHTML=h; FS.K=Math.max(0,Math.min(FS.K,FS.ROW.length-1)); fsMarkRow(); }
 function fsMarkRow(see){ const l=$('#fsL'), q=$('#fsQ'); l.querySelectorAll('.fs-r').forEach((r,i)=>{ r.classList.toggle('on',i===FS.K); r.setAttribute('aria-selected',i===FS.K); }); const r=$('#fsR'+FS.K); if(r) q.setAttribute('aria-activedescendant',r.id); else q.removeAttribute('aria-activedescendant'); if(r&&see){ const h=FS.K?null:l.firstElementChild; (h||r).scrollIntoView({block:'nearest'}); r.scrollIntoView({block:'nearest'}); } }
 // a list came: the chosen row stays the same thing
-function fsJoin(){ const e=FS.ROW[FS.K], y=$('#fsL').scrollTop, then=FS.then; fsDraw(FS.F); if(e){ const i=FS.ROW.findIndex(x=>x.g===e.g&&String(x.id)===String(e.g==='Places'&&e.old_&&typeof x.id==='number'?(pKey(x.id)===e.id?x.id:'-'):e.id)); if(i>=0){ FS.K=i; fsMarkRow(); } } $('#fsL').scrollTop=y; if(then){ FS.then=null; then(); } }
+function fsJoin(){ const e=FS.ROW[FS.K], y=$('#fsL').scrollTop, then=FS.then; fsDraw(FS.F); if(e){ const i=FS.ROW.findIndex(x=>x.g===e.g&&fsKey(x)===(e.old_?e.id:fsKey(e))); if(i>=0){ FS.K=i; fsMarkRow(); } } $('#fsL').scrollTop=y; if(then){ FS.then=null; then(); } }
 function fsOpen(word){
   if(FS.on||fsBusy()) return false; if(typeof sureOff==='function') sureOff(); if(typeof openScope==='function') openScope(false); if(typeof bellMenu==='function') bellMenu(false);
   const o=fsBox(), q=$('#fsQ'); Object.assign(FS,{on:true,q:word||'',K:0,F:null,then:null,from:document.activeElement,at:[-1,-1]}); FS.all.clear(); FS.own=fsOwn(); FS_LOADED.forEach(g=>{ if(FS.st[g]==='ok'||FS.st[g]==='bad') FS.st[g]=''; fsAsk(g); }); if(typeof misLoad==='function') misLoad();
