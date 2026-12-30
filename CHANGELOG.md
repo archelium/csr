@@ -146,7 +146,20 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+### New in CSR
+- **Reading Ranks:** A guide in three steps with pictures. Done saves everything, with Undo. Click a rank to type the rep.
+- **Tones While Reading:** A soft tone for every faction read, another one for Scroll Down.
+- **Version Number:** At the bottom of the menu, on every page. A click opens What's New.
+
+### New in Kestrel
+- **Reading Ranks:** Shows how many factions are read and which are missing.
+
 ### Improved
+- **Updates:** One page with one button for every step, What's New beside it, older versions included.
+- **Search:** The same field on every page. Press / to jump to it.
+- **Your Ships:** New name in the menu.
+- **What's Next:** One click from a tracked blueprint, clearer steps.
+- **Reputation:** Factions without rep are folded.
 - **Shop Prices:** Updated without a new version, with the date and the patch if it isn't yours.
 
 ### Fixed
