@@ -118,16 +118,17 @@ function ppRun(){if(PP.busy||!PP.q.length)return;PP.busy=true;const [k,body,done
 const DSP={busy:false,msg:'',t:0,on1:0,keep:0,seen:null};
 /* the level a tap asks for: 1, and 4 when CSR read nothing 12 s after the game took the 1. The reader looks every 2 s, three empty looks count as off */
 const dspLevel=()=>DSP.on1&&Date.now()-DSP.on1>12000?4:1;
-/* after ON the line on MAIN stays five seconds and says where OFF is: a phone and an upright bar have no word PING in the top bar */
-const dspOff=()=>phone||app.classList.contains('portrait')?'OFF IS IN SYSTEMS':'OFF IS UNDER PING';
-setInterval(()=>{const d=((MODEL.log||{}).server||{}).display;if(d){if(DSP.on1)DSP.keep=Math.max(DSP.keep,Date.now()+5000);DSP.on1=0}const e=$('#dspSys'),h=dspRow();if(e&&e._h!==h){e._h=h;e.innerHTML=h}},500);
+/* after ON the line on MAIN stays five seconds and says what to tap for OFF. A phone and an upright screen have no word PING in the top bar:
+   there it is the key that opens SYSTEMS, on foot YOU comes first */
+const dspUp=()=>phone||app.classList.contains('portrait'),dspOff=()=>!dspUp()?'OFF IS UNDER PING':foot?'OFF: HEALTH ›, SYSTEMS':phone?'OFF: HULL ›':'OFF: POWER ›';
+setInterval(()=>{const d=((MODEL.log||{}).server||{}).display;if(d){if(DSP.on1)DSP.keep=Math.max(DSP.keep,Date.now()+5000);DSP.on1=0}const e=$('#dspSys'),h=dspRow(),up=dspUp();/* the first thing on SYSTEMS there, it would be far down */if(e&&(e.parentNode.id==='page-sys')!==up)up?$('#page-sys').prepend(e):$('#netPanel').after(e);if(e&&e._h!==h){e._h=h;e.innerHTML=h}},500);
 function dspSay(m,ms){DSP.msg=m;const t=DSP.t=Date.now()+Math.random();if(ms)setTimeout(()=>{if(DSP.t===t){DSP.msg='';dspDraw()}},ms);dspDraw()}
 function dspDraw(){if(window.KMAIN)KMAIN.view();if($('#k2netpop'))k2NetPop()}
 function dspSend(level){if(DSP.busy)return;DSP.busy=true;dspSay('SENDING');fetch(api('/api/telemetry/display'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({level})}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{DSP.busy=false;if(r.ok){DSP.on1=level===1?Date.now():0;DSP.keep=level?Date.now()+5000:0}dspSay(!r.ok?pipMsg(r.status):r.status==='SENT'?'SENT':level?'ON':'OFF',r.ok?level===1?12100:6000:4000);if(r.open)dspStop()})}
 /* stays until it is tapped away: the console may be open over the game */
 function dspStop(){let e=$('#dspn');if(e)return;e=document.createElement('div');e.id='dspn';e.className='tb4';e.setAttribute('role','alert');e.innerHTML='<b>STOPPED</b><div>Close the console in the game.</div><button type="button">OK</button>';e.addEventListener('click',x=>{if(x.target.closest('button'))e.remove()});app.append(e)}
 /* in the popup of the top bar, under ANTI-AFK */
-function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:dspLevel()}" class="${d?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':dspLevel()===4?'OFF · TRY LEVEL 4':'OFF')}</button></div>`}
+function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:dspLevel()}" class="${d?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':dspLevel()===4?'NOT READ · TRY LEVEL 4':'OFF')}</button></div>`}
 afkRow=(o=>()=>o()+dspRow())(afkRow);
 document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(':is(#k2netpop,#dspSys) [data-dsp]');if(!b)return;e.preventDefault();dspSend(+b.dataset.dsp)},true);
 function ppName(){const e=$('#ppName');if(!PP.ren)return;PP.ren=false;if(e&&PP.ed){const n=pipName(e.value).trim();if(n)PP.ed.rows[PP.ed.i].name=n;e.blur()}}
