@@ -292,6 +292,9 @@ class Page(Case):
     def test_the_note_goes_when_there_is_nothing_newer(self):
         self.rel = None
         self.u.prices(self.store, force=True)
+        for _ in range(4):                                      # still no internet: the old list doesn't take the note away
+            self.tick(30)
+            self.assertEqual(self.u.p_error, "offline")
         self.rel = []
         self.tick(3700)
         self.assertIsNone(self.u.p_error)
