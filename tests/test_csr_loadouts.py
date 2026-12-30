@@ -130,6 +130,12 @@ class Modules(unittest.TestCase):
     def test_medical_beds(self):
         self.assertEqual(node(self.PUT + "const A=ship('rsi_apollo_triage'), L=put(A,'hardpoint_modular_room_left','rsi_apollo_module_left_tier_1'), f=x=>[x.bed1,x.bed2,x.bed3]; return [f(st(A)),f(st(L))];"), [[0, 0, 6], [1, 0, 3]])
 
+    def test_torpedoes_of_a_launcher_the_ship_is_not_sold_with(self):
+        """they reach the 3D view too, and leave with the launcher"""
+        got = node(self.PUT + """const N='hardpoint_nose_railgun', A=ship('aegs_idris_p'), B=put(A,N,'mrck_s10_aegs_idris_nose_s12_torpedo'), C=put(B,N+'/missile_01_attach','misl_s12_cs_behr_executor'), hung=L=>Object.entries(loHung(D,L)).filter(([k,v])=>k.startsWith(N)&&v), E=put(C,N,'klwe_massdriver_s10');
+          return [hung(A).length,hung(B).length,hung(C).length,hung(E)];""")
+        self.assertEqual(got, [0, 1, 21, [["hardpoint_nose_railgun", "klwe_massdriver_s10"]]])
+
     def test_a_removed_turret_takes_its_guns_along(self):
         got = node(self.PUT + """const A=ship('anvl_hornet_f7cm_mk2'), T='hardpoint_weapon_center', C=put(A,T,'umnt_anvl_s5_cap_mk2'), G=loHung(D,C), B=put(A,T,'anvl_hornet_f7a_ball_turret'), g=T+'/hardpoint_weapon_S3_left', H=put(B,g,'klwe_laserrepeater_s3');
           return [kinds(C).filter(k=>k[0].startsWith(T+'/')).length,st(C).burst<st(A).burst,st(C).kg<st(A).kg-2,G[T],Object.entries(G).filter(([k,v])=>k.startsWith(T+'/')&&v).length,slot(B,g).cur,st(H).burst>st(B).burst,loHung(D,H)[g],loTags(loSlots(D,B)).length>0,slot(B,g).n];""")
