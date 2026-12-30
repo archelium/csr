@@ -71,7 +71,7 @@ const FS_NOTE='sound volume mute warning voice';
 const fsPages=()=>{ const P=[], add=(n,s,k,id)=>P.push({g:'Pages and Settings',n,s,k,id}), has=k=>!!SECTIONS[k];
   [...NAV_PAGES,'legacy','mine'].forEach(k=>{ if(has(k)) add(SECTIONS[k].title,k==='legacy'?SECTIONS.combat.title:(NAV_FOLD[navHome(k)]||['Page'])[0],FS_PAGE[k]||'','page '+k); });
   if(has('places')) add('Places With Site Plan',()=>PLC?`Places, ${fmt((PLC.d||[]).length)}`:'Places','map floor building station inside','plans');
-  if(DATA.csr&&!PIC_OFF) add('Read Ranks From mobiGlas','Reputation','rep rank delphi screen','ranks'); if(has('loadouts')){ add('Randomize','Loadouts','random dice','page loadouts'); add('Load a Code','Loadouts','share import csr1','code'); }
+  if(DATA.csr&&!PIC_OFF) add('Read Rep From mobiGlas','Reputation','rep rank ranks reputation delphi screen','ranks'); if(has('loadouts')){ add('Randomize','Loadouts','random dice','page loadouts'); add('Load a Code','Loadouts','share import csr1','code'); }
   const T=setTabs.filter(b=>SERVED||b.dataset.set==='about'), loud=T.some(b=>b.dataset.set==='sounds'); T.forEach(b=>{ const k=b.dataset.set, t=b.textContent.trim(); add(k==='transfer'?'Backup and Import':t,k==='transfer'?'Settings, '+t:'Settings',(FS_SET[k]||'')+(k==='kestrel'&&!loud?' '+FS_NOTE:''),'set '+k); });
   const kes=$('#navKestrel'); if(SERVED&&kes&&kes.style.display!=='none') add('Connect a Tablet','Kestrel','tablet phone ipad qr code scan connect steps game data access wifi firewall','tablet');
   add('Known Issues','Website \u2197','bug fault workaround','issues'); add('Report a Bug','Settings, About','bug support mail help','set about');
