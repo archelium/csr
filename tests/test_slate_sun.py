@@ -67,8 +67,8 @@ class NoPosition(unittest.TestCase):
         return run("posLine(" + json.dumps(dict(self.ON, **o)) + ")")
 
     def test_it_says_what_brings_one(self):
-        self.assertEqual(self.line(), {"word": "NO POSITION", "cmd": "r_displayinfo 4", "more": True})
-        self.assertEqual(self.line(clip=True), {"word": "NO POSITION", "cmd": "r_displayinfo 4", "more": False})
+        self.assertEqual(self.line(), {"word": "NO POSITION", "cmd": "r_displayinfo 1", "more": True})
+        self.assertEqual(self.line(clip=True), {"word": "NO POSITION", "cmd": "r_displayinfo 1", "more": False})
         for shown in (True, None):                      # it is on already, or CSR doesn't read the screen
             self.assertEqual(self.line(shown=shown), {"word": "NO POSITION", "cmd": None, "more": True})          # typing /showlocation brings nothing yet
             self.assertEqual(self.line(shown=shown, clip=True)["cmd"], "/showlocation")

@@ -36,7 +36,7 @@ function sunLine(a, where, late, brief) {
 const POS_WAIT_S = 8;
 function posLine(o) {
   if (!o.live || !o.alive || !o.nopos || !o.near || o.jump || o.s < POS_WAIT_S) return null;
-  return {word: 'NO POSITION', cmd: o.shown === false ? 'r_displayinfo 4' : o.clip ? '/showlocation' : null, more: !o.clip};
+  return {word: 'NO POSITION', cmd: o.shown === false ? 'r_displayinfo 1' : o.clip ? '/showlocation' : null, more: !o.clip};
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {sunSpot, sunLine, posLine});
 """

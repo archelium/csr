@@ -9655,7 +9655,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmReadName"></div>
-      <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
+      <div class="tlmrow tlmhint">The name comes from the join popup. For the player count and your position, type <code>r_displayinfo 1</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 4</code> adds the video memory. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
       <div class="tlmrow"><label for="tlmReadClip">Position From /showlocation</label>
         <input type="checkbox" id="tlmReadClip"></div>
       <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. One position each time, without text on the screen. Other text is ignored.</div>
