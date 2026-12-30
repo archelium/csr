@@ -203,7 +203,7 @@ function p2PlaceAt(n){ const w=p2PlaceKey(n)||n, sys=(/\((\w+)\)$/.exec(n)||[])[
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-place]'); if(!b) return; const n=b.dataset.place; plcLoad(()=>{ const L=p2PlaceAt(n); if(!L.length){ open(wikiURL(n),'_blank','noopener'); return; } if(L.length===1){ openPlace(L[0]); return; } SITE.i=null; Object.assign(PL,{mine:false,i:L[0],q:plcP(L[0])[0],sys:null,body:null,grp:new Set(),err:''}); PL.at=null; gotoSec('places'); }); });
 // table: heads [text, width, right?], rows of cells
 // --tw: what it needs so a column without a width, mostly the name, isn't squeezed away on a phone
-const p2Table=(h,rows,st)=>`<table class="s-tb p2-tb" style="--tw:${h.reduce((a,x)=>a+(parseFloat(x[1])||9),0)}rem;${st||''}"><colgroup>${h.map(x=>`<col ${x[1]?`style="width:${x[1]}"`:''}>`).join('')}</colgroup><tr>${h.map(x=>`<th class="${x[2]?'s-r':''}">${x[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][2]?'s-r s-n':''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
+const p2Table=(h,rows,st)=>`<table class="s-tb p2-tb" style="--tw:${+h.reduce((a,x)=>a+(parseFloat(x[1])||9),0).toFixed(1)}rem;${st||''}"><colgroup>${h.map(x=>`<col ${x[1]?`style="width:${x[1]}"`:''}>`).join('')}</colgroup><tr>${h.map(x=>`<th class="${x[2]?'s-r':''}">${x[0]}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${h[i][2]?'s-r s-n':''}">${c}</td>`).join('')}</tr>`).join('')}</table>`;
 
 // ---- pictures by name
 const p2Pics=()=>DATA.pics||{ship:{},item:{}};
