@@ -558,6 +558,8 @@ class Updater:
         self.started = False                 # this run has checked once
         self.failed, self.wait = 0.0, 0      # when a check last failed, and how long to leave GitHub alone after it
         self.p_failed, self.p_wait = 0.0, 0  # the same for the price file
+        self.p_error = None                  # why Update Now got no prices, "offline" or "damaged". Stays until they are right again
+        self.p_at = 0.0                      # when that was
         self.lock = threading.RLock()
         self.cancel_flag = threading.Event()
         self.thread = None
@@ -653,19 +655,24 @@ class Updater:
         here but the file itself. "new", "same" or "failed". force: the player clicked, the list is asked for again first."""
         if force:
             if not 0 <= self.now() - self.checked < 60 and not self.check(force=True):
+                self.p_error, self.p_at = "offline", self.now()
                 return "failed"
         elif self.mode() == "off" or os.environ.get("CSR_NO_UPDATE_CHECK") or 0 <= self.now() - self.p_failed < self.p_wait:
             return "same"
         a = prices_asset(self.releases)
         if not store.wanted(a, force):
+            if self.checked > self.p_at and not store.wanted(a, True):      # a list from before the failure proves nothing
+                self.p_error = None
             return "same"
         try:
             got = store.take(fetch_small(a), a)
         except Exception as e:
             self.p_failed, self.p_wait = self.now(), min(CHECK_S, max(RETRY_S, self.p_wait * 2))
             self.host.log(f"shop prices not loaded: {e}")
+            if force or self.p_error:
+                self.p_error, self.p_at = "offline" if isinstance(e, OSError) else "damaged", self.now()
             return "failed"
-        self.p_wait = 0
+        self.p_wait, self.p_error = 0, None
         return "new" if got == "new" else "same"
 
     def target(self):
