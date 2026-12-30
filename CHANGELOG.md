@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the forty-four 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the forty-five 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -146,41 +146,41 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [Unreleased]
 
+## [2.0.0-beta.46] — 2026-12-30
+
 ### New in CSR
 - **FPS Weapons in 3D:** Fire modes, shots, recoil, overheating and reload with the game's animations. Flashlight and laser.
-- **ATLS:** The power suit and its versions in the Catalog: ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad.
-- **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P in Loadouts and in 3D.
-- **Places:** People by difficulty, floors, landing room, cover, biome, gravity and air on the page of a site.
-- **Filters:** Size, type, role, maker and more above the lists in Catalog and Loadouts, with counts. Menus instead of buttons in small windows.
-- **Where to Get It:** Blueprint, contract rewards, possible loot and your own last purchase on the page of every item and ship.
 - **Figure in 3D:** Male and female with face and hair, in a relaxed stance. Without gear in underwear.
-- **Modules in 3D:** Hornet, Retaliator and Galaxy modules change with the loadout.
+- **Modules in 3D:** Hornet, Retaliator and Galaxy modules on the ship in Loadouts.
+- **Idris Nose:** Torpedo launcher with 20 S12 torpedoes for the Idris-M and Idris-P.
+- **ATLS:** ATLS, GEO, IKTI, GEO IKTI, Akuma and Rad in the Catalog.
+- **Filters:** Size, type, role, maker and more above the lists in Catalog and Loadouts.
+- **Where to Get It:** Blueprint, contract rewards, possible loot and your last purchase on the page of every item and ship.
+- **Places:** People by difficulty, floors, landing room, cover, biome, gravity and air on the page of a site.
 
 ### New in Kestrel
 - **Where You Died:** Card with place, distance and time after a respawn. One key sets the route.
-- **AUTO and HOLD:** HOLD keeps the map and its size until you switch back.
-- **Day and Night:** Large on every map, also over a planet, in space and for the next stop.
+- **AUTO and HOLD:** Switch for what the display shows. HOLD keeps the map and its size.
+- **Day and Night:** Large line on every map, also over a planet, in space and for the next stop.
 
 ### Improved
-- **Armor Makers:** Maker of the armor in the Catalog and Loadouts.
-- **Position From /showlocation:** Stays on Kestrel's maps with its age until the next one.
-- **Squad:** Back within seconds after a lost connection.
-- **Armor in 3D:** A piece on the figure, with its full set, or alone.
+- **Map Keys:** Larger keys for SITE, SURFACE and SPACE, also on the small map.
 - **Kestrel in a PC Window:** Larger text and scrolling in small windows.
-- **Map Keys:** SITE, SURFACE and SPACE larger, also on the small map.
+- **Position From /showlocation:** Kept on Kestrel's maps with its age until the next one.
+- **Squad:** Reduced the time to reconnect after a lost connection.
+- **Armor:** Maker in the Catalog and Loadouts. In 3D a single piece on the figure, with its full set, or alone.
 
 ### Fixed
 - **Position:** Fixed the display info not being read on 1080p screens and in windows.
-- **Last Death:** Fixed the missing direction arrow on the button on phones.
-- **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer, 600i Explorer and Khartu-al.
-- **Catalog:** Added mining lasers and tractor beams to Stock Parts and the nose guns of the Idris to the lists. Removed unfinished parts.
-- **Kestrel on Phones:** Fixed the empty area under the map on NAV.
-- **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
-- **Kestrel's Star Map:** Fixed your place's name cut off at the edge of the small map.
-- **What's Next:** Fixed the blueprints under Open to You Now not opening.
-- **Keyboard:** Fixed Tab and Escape in CSR's windows.
-- **Places on Phones:** Fixed the legend being cut off.
 - **Place Pictures:** Fixed walls and floors turned the wrong way in pictures and plans of bunkers, outposts and stations.
+- **Ship Names:** Fixed wrong or missing names of the Cutlass Blue, Vanguard Harbinger, Sabre Firebird, Reliant Kore, Redeemer, 600i Explorer and Khartu-al.
+- **Catalog:** Fixed missing mining lasers and tractor beams under Stock Parts. Removed unfinished parts.
+- **What's Next:** Fixed the blueprints under Open to You Now not opening.
+- **New Players:** Fixed wrong reasons on empty Combat and Missions pages.
+- **Keyboard:** Fixed Tab and Escape in CSR's windows.
+- **Kestrel on Phones:** Fixed the empty area under the map on NAV and the missing arrow to your last death.
+- **Kestrel's Star Map:** Fixed your place's name being cut off on the small map.
+- **Places on Phones:** Fixed the legend being cut off.
 
 ## [2.0.0-beta.45] — 2026-12-30
 

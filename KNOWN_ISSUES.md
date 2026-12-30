@@ -1,6 +1,6 @@
 # Known Issues
 
-Last updated: 2026-12-30 · CSR v2.0.0-beta.45
+Last updated: 2026-12-30 · CSR v2.0.0-beta.46
 
 Limits marked *Game* come from Star Citizen itself and can't be fixed in CSR.
 
@@ -28,10 +28,12 @@ net stop winnat; netsh int ipv4 add excludedportrange protocol=tcp startport=294
 
 | Issue | Workaround |
 |---|---|
-| **Position.** *Game.* The exact position is only available from the game's display info. | Enter `r_displayinfo 4` in the game's console. |
+| **Position.** *Game.* The exact position is only available from the game's display info. | Enter `r_displayinfo 4` in the game's console. Without the text on screen: switch on Settings > Kestrel > Position From /showlocation and type `/showlocation` in the chat. |
 | **Position, Delay.** A new position arrives about every 3 seconds. At a run the marker is about 5 m off. | None. |
 | **Position, Other Windows.** No new position while another window is in front of the game. | Return to the game. |
 | **Site and Floor Plans.** Your live position on Nyx I only. Stations and facilities have plans without it. | None. |
+| **Where You Died.** The place of the death. Whether your body is still there is not known. | None. |
+| **Day and Night.** *Pyro.* On the ground only after CSR has read the planet's display info once. Not available on Fuego. | Enter `r_displayinfo 4` on the planet. |
 | **Parked Ship.** Shown where you left the seat. Direction unknown in space. | REMOVE on the ship's card. |
 
 ## Kestrel: Squad (Beta)
