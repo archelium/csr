@@ -366,9 +366,9 @@ class Reader:
                     if eye is not None:
                         eye.close()
                     eye, st = None, "other"
-                    if bad > 3:
+                    if bad > 3:                 # no picture of the game, or the recognition ended
                         with self.lock:
-                            self.on, self.state = False, "none"
+                            self.on, self.state = False, "fail"
                         return
                 with self.lock:
                     if self.on and n == self.run_no:

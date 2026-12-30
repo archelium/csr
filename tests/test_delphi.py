@@ -421,9 +421,15 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
 
     def test_a_failed_save_can_be_tried_again(self):
         t, on, u = self.js("await rkOpen(); await rkPoll(); fail='Not saved.'; await click({rk:'done'}); const t=text(), o=[box.on,drawn]; fail=null; await click({rk:'save'}); return [t,o,text()]")
-        self.assertRegex(t, r"Not saved\. Try Again")
+        self.assertRegex(t, r"Ranks Not Saved Settings File Could Not Be Written What was read is still here\. Try Again Cancel$")
         self.assertEqual(on, [True, 0])
         self.assertIn("4 Ranks Saved", u)
+
+    def test_a_failure_says_what_to_do_and_has_one_button(self):
+        got = self.js("rows=[]; await rkOpen(); const out=[]; for(const s of ['none','fail','late']){ state=s; RK.step='open'; await rkPoll(); out.push(text()); } return out")
+        for t, words in zip(got, ("Windows Has No Text Recognition Add English in the Windows settings under Language.", "No Picture of the Game Bring the game to the front.", "Reading Ended What was read is still here.")):
+            self.assertIn(words + " Try Again", t)
+            self.assertEqual(t.count("Try Again"), 1)
 
     def test_nothing_saved_without_done(self):
         self.assertEqual([p["do"] for p in self.js("await rkOpen(); await rkPoll(); await click({rk:'close'}); return POST")], ["start", "stop"])
