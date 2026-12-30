@@ -15,19 +15,19 @@ STEPS = re.findall(r"\['(\w+)','([^']+)','([^']+)',\[([^\n]*?)\]\]", sc_csr_tour
 
 
 class Tour(unittest.TestCase):
-    def test_six_steps(self):
+    def test_seven_steps(self):
         self.assertEqual([s[1] for s in STEPS],
-                         ["What\\u2019s Next", "Blueprints", "Mission Plan", "Loadouts", "Kestrel K-7", "Alerts and Settings"])
+                         ["What\\u2019s Next", "Blueprints", "Mission Plan", "Loadouts", "Record", "Kestrel K-7", "Alerts and Settings"])
 
     def test_every_target_exists(self):
-        nav = re.search(r"const NAV=\[(.*?)\]", sc_csr_steel.STEEL_JS).group(1)
+        nav = re.search(r"const NAV=(.*?);\n", sc_csr_steel.STEEL_JS).group(1)
         for page, title, _text, targets in STEPS:
             self.assertIn("'%s'" % page, nav, title)
             for q in re.findall(r"'([^']+)'", targets):
                 if q.startswith("#"):
                     self.assertIn('id="%s"' % q[1:], sc_csr_steel.FRAME_HTML, title)
                 else:
-                    self.assertIn("'%s'" % re.search(r"data-sec=(\w+)", q).group(1), nav, title)
+                    self.assertIn("'%s'" % re.search(r"data-(?:sec|fold)=(\w+)", q).group(1), nav, title)
 
     def test_short(self):
         for _page, title, text, _targets in STEPS:

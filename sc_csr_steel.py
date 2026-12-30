@@ -99,7 +99,9 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .s-i.on::before{content:"";position:absolute;left:-.7rem;top:.25rem;bottom:.25rem;width:.26rem;background:var(--fill);border-radius:0 2px 2px 0}
 .s-i.sub{height:1.9rem;font-size:.9rem;margin-left:1.5rem}.s-i .chev{width:.6rem;margin-left:.2rem;transition:transform .15s}.s-i[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .s-nav hr{border:0;height:1px;margin:.55rem 1.4rem;flex:none;background:var(--cut);box-shadow:0 1px 0 var(--hi2)}
-#nav{display:flex;flex-direction:column;flex:none}#subs{display:flex;flex-direction:column}#subs[hidden]{display:none}
+/* the pages scroll alone when the window is too low, the search and the foot stay */
+#nav{display:flex;flex-direction:column;flex:0 1 auto;min-height:9rem;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--l3) transparent}.s-gr,.s-subs{display:flex;flex-direction:column;flex:none}.s-subs[hidden]{display:none}
+.s-gn{height:1.9rem;padding:.2rem 1.35rem 0;display:flex;align-items:center;flex:none;font-size:.8rem;color:var(--lb)}.s-i.in{color:var(--tx)}.s-i.in>svg:first-child{stroke:var(--accent-text)}
 .navn{margin-left:auto;margin-right:.9rem;font-style:normal;font-size:.84rem;color:var(--accent-text)}.navlive{display:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
 .s-foot{margin-top:auto;padding:.6rem 0 .1rem;display:flex;flex-direction:column;flex:none}.bellwrap{display:flex;flex-direction:column}.s-foot .s-i{width:100%;margin:0}.s-foot .s-i>i:first-child:not(.dot){display:contents}.s-foot .s-i .csr-ic{width:.95rem;height:.95rem;flex:none;stroke-width:1.6}
 .s-kes{display:flex;align-items:center;gap:.7rem;margin:0 1rem .5rem;padding:.5rem .55rem;border-radius:2px;text-decoration:none;color:var(--tx);box-shadow:inset 0 0 0 1px var(--accent-hi);background:linear-gradient(90deg,var(--accent-dim),transparent 85%)}.s-kes:hover{background:var(--accent-dim)}.s-kes:focus-visible{outline:2px solid var(--tx);outline-offset:1px}.s-kes i{display:contents}.s-kes .csr-ic{width:1.5rem;height:1.5rem;flex:none;color:var(--accent-text);stroke-width:1.6}.s-kes b{display:block;font-weight:var(--w-strong);font-size:.93rem;line-height:1.25}.s-kes small{display:block;color:var(--lb);font-size:.8rem;line-height:1.25;white-space:nowrap}
@@ -216,6 +218,8 @@ a.s-row:hover,button.s-row:hover,.s-hov:hover{background:var(--hover-tint)}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem;justify-content:center}.s-brand div,.s-i span,.s-i .chev,.s-kes span{display:none}
   .navn{position:absolute;right:.15rem;top:.1rem;margin:0;font-size:.72rem}.s-i,.s-i.sub{margin:0 .5rem;padding:0;justify-content:center;height:2.6rem}.s-i>svg:first-child{width:1.3rem;height:1.3rem}.s-foot{padding:.6rem .5rem 0}.s-foot .s-i{padding:0}.s-foot .s-i .csr-ic{width:1.3rem;height:1.3rem}.s-kes{justify-content:center;margin:0 .5rem .4rem;padding:.4rem 0}.s-moved{left:4rem;width:min(20rem,calc(100vw - 6rem))}
+  /* only icons: a line instead of the name, a ground under the open group */
+  #nav{scrollbar-width:none}.s-gn{height:1px;padding:0;margin:.4rem .8rem;background:var(--l2)}.s-gn span{display:none}.s-subs{background:var(--hover-tint)}.s-i[data-fold] .chev{display:block;position:absolute;right:.35rem;bottom:.3rem;width:.5rem;margin:0}
   .scopemenu,.bellmenu{left:4rem;width:min(22rem,calc(100vw - 4.6rem))}.s-page{padding-left:.9rem;padding-right:.9rem}.s-head{flex-wrap:wrap;gap:.5rem 1rem}.s-head .rt{flex-wrap:wrap;gap:.5rem .7rem;margin-left:0;text-align:left}.s-head .rt .s-find{flex:1 1 100%;width:100%}.s-ht{flex-wrap:wrap;gap:.3rem 1rem}.kpop:not(.sheet){left:4rem!important}
 }
 @media(prefers-reduced-motion:reduce){.s-i .chev{transition:none}}
@@ -296,26 +300,37 @@ STEEL_JS = r"""
 // the hours are measured, so they are drawn again once the typeface is there
 document.fonts.load('700 20px "Hanken Grotesk"','0').then(f=>{ if(f.length&&section==='overview') redraw(); }).catch(()=>{});
 
-// ---- the menu: a page shows up here once SECTIONS has it, 0 is a line
-const NAV=['overview','next','blueprints','reputation','plan','places',0,'missions','ships','items','loadouts','flight','combat','economy','activity',0];
-const NAV_MORE=['stability','system','orgs','legacy'];
+// ---- the menu, sorted by what you want to do: [name of the group, its pages]. A page shows up once SECTIONS has it, its name comes from there
+const NAV=[['',['overview']],['Play',['next','blueprints','reputation','plan','places']],['Ships and Gear',['ships','loadouts','items']],['Record',['career','pc']]];
+// these two fold
+const NAV_FOLD={career:['Career',['missions','flight','combat','economy','activity','orgs']],pc:['Game and PC',['stability','system']]};
+const navHome=k=>Object.keys(NAV_FOLD).find(f=>NAV_FOLD[f][1].includes(k))||'';
+const NAV_PAGES=NAV.flatMap(g=>g[1]).flatMap(k=>NAV_FOLD[k]?NAV_FOLD[k][1]:[k]);
 const NAV_IC={overview:'M2 13V7l6-4 6 4v6zM6 13V9h4v4',next:'M2 8h10M8 4l4 4-4 4M14.5 3v10',blueprints:'M2 2h12v12H2zM5 5h6v6H5zM8 2v3M8 11v3M2 8h3M11 8h3',reputation:'M8 1.5l5.5 2.2v4C13.5 11 11 13.5 8 14.5 5 13.5 2.5 11 2.5 7.7v-4zM5.5 7.5l2 2 3-3.5',
   plan:'M3.5 12.5a1.5 1.5 0 1 0 0-.01M12.5 3.5a1.5 1.5 0 1 0 0-.01M5 12.5h5a2.25 2.25 0 0 0 0-4.5H6a2.25 2.25 0 0 1 0-4.5h5',places:'M8 14.5S3 10 3 6.3a5 5 0 0 1 10 0C13 10 8 14.5 8 14.5zM8 8a1.7 1.7 0 1 0 0-.01',missions:'M4 2h8v12H4zM6 5.5h4M6 8h4M6 10.5h2.5',
   ships:'M8 1.5l1.5 6 5 3v1.5l-5-1v2l1.5 1.5H5l1.5-1.5v-2l-5 1V10.5l5-3z',flight:'M2 12c4 0 6-1.5 8-6M7.5 6.5L10.5 5l1.3 3M2 14.5h12',combat:'M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3M12.5 8a4.5 4.5 0 1 0 0 .01',economy:'M2 13.5h12M3.5 13v-4M6.5 13V6M9.5 13V8M12.5 13V3',
-  loadouts:'M2 4.5h7M13 4.5h1M9 2.5h4v4H9zM2 11.5h1M7 11.5h7M3 9.5h4v4H3z',items:'M2.5 3h11M2.5 6.5h11M2.5 10h11M2.5 13.5h11M6 3v10.5',activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',more:'M3 8h.01M8 8h.01M13 8h.01'};
-let navOpen=false;
+  loadouts:'M2 4.5h7M13 4.5h1M9 2.5h4v4H9zM2 11.5h1M7 11.5h7M3 9.5h4v4H3z',items:'M2.5 3h11M2.5 6.5h11M2.5 10h11M2.5 13.5h11M6 3v10.5',activity:'M8 4v4l3 2M14 8a6 6 0 1 0 0 .01',stability:'M1.5 8.5h3l2-5 3 9 2-4h3',system:'M2 3h12v8H2zM6 13.5h4M8 11v2.5',orgs:'M6 7a2.3 2.3 0 1 0 0-.01M2 13.5c0-3 8-3 8 0M11 7.5a2 2 0 1 0-.5-3.5M12 10c1.5.3 2.5 1.5 2.5 3',legacy:'M3 3l10 10M13 3L3 13M2 11l3 3M14 11l-3 3',career:'M8 1.5a4.1 4.1 0 1 0 0 8.2 4.1 4.1 0 0 0 0-8.2M5.6 9l-1.4 5.5L8 12.6l3.8 1.9L10.4 9',pc:'M1.5 3h8.5v7H1.5zM5.7 10v3.2M3.5 13.2h4.5M12.3 3h2.2v10.2h-2.2z'};
+// which ones are open, kept in the browser. navAt: the page the menu was drawn for last
+let navOpen=(()=>{ try{ return JSON.parse(localStorage.getItem('csr_menu'))||{}; }catch(e){ return {}; } })(), navAt='';
+function navFold(k,on){ if(!!navOpen[k]===on) return; navOpen[k]=on; try{ localStorage.setItem('csr_menu',JSON.stringify(navOpen)); }catch(e){} }
 function navSec(){ return section==='ship' ? 'ships' : section==='mine' ? 'next' : section; }
 function navIcon(k){ return `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${NAV_IC[k]}"/></svg>`; }
 function renderNav(){
-  const cur=navSec(), more=NAV_MORE.includes(cur); if(more) navOpen=true;
-  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'?'<i class="navlive" id="navLive"></i>':''}</button>`:'';
-  $('#nav').innerHTML=NAV.map(k=>k?li(k):'<hr>').join('')+
-    `<button type="button" class="s-i" id="navMore" aria-expanded="${navOpen}" title="More">${navIcon('more')}<span>More</span><svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><div id="subs" ${navOpen?'':'hidden'}>${NAV_MORE.map(k=>li(k,'sub')).join('')}</div>`;
+  // a page inside a closed group opens it, however you got there. Closing it again on that page is up to you
+  const cur=navSec(), home=navHome(cur), moved=navAt!==cur, el=$('#nav'), was=document.activeElement, key=was&&el.contains(was)?was.dataset.sec?`[data-sec="${was.dataset.sec}"]`:`[data-fold="${was.dataset.fold}"]`:'';
+  if(home&&moved) navFold(home,true); navAt=cur;
+  const live='<i class="navlive" id="navLive"></i>';
+  const li=(k,c)=>SECTIONS[k]?`<button type="button" class="s-i ${c||''} ${k===cur?'on':''}" data-sec="${k}" ${k===cur?'aria-current="page"':''} title="${esc(SECTIONS[k].title)}">${navIcon(k)}<span>${esc(SECTIONS[k].title)}</span>${k==='stability'&&navOpen.pc?live:''}</button>`:'';
+  const fold=k=>{ const [t,L]=NAV_FOLD[k], on=!!navOpen[k]; return `<button type="button" class="s-i ${!on&&home===k?'in':''}" data-fold="${k}" aria-expanded="${on}" aria-controls="nav-${k}" title="${t}">${navIcon(k)}<span>${t}</span>${k==='pc'&&!on?live:''}<svg class="chev" viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button><div class="s-subs" id="nav-${k}" role="group" aria-label="${t}" ${on?'':'hidden'}>${L.map(p=>li(p,'sub')).join('')}</div>`; };
+  el.innerHTML=NAV.map(([t,L])=>`<div class="s-gr" ${t?`role="group" aria-label="${t}"`:''}>${t?`<div class="s-gn" aria-hidden="true"><span>${t}</span></div>`:''}${L.map(k=>NAV_FOLD[k]?fold(k):li(k)).join('')}</div>`).join('');
+  if(key){ const b=el.querySelector(key); if(b) b.focus({preventScroll:true}); }
+  if(moved){ const b=el.querySelector('.s-i.on'); if(b) b.scrollIntoView({block:'nearest'}); }
   if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH);
 }
 $('#nav').onclick=e=>{
   const s=e.target.closest('[data-sec]'); if(s){ gotoSec(s.dataset.sec); return; }
-  if(e.target.closest('#navMore')){ navOpen=!navOpen; renderNav(); if(navOpen) $('#subs').scrollIntoView({block:'nearest'}); $('#navMore').focus({preventScroll:true}); } };
+  const f=e.target.closest('[data-fold]'); if(!f) return; const k=f.dataset.fold; navFold(k,!navOpen[k]); renderNav();
+  if(navOpen[k]){ $('#nav-'+k).scrollIntoView({block:'nearest'}); $(`#nav [data-fold="${k}"]`).scrollIntoView({block:'nearest'}); } };
 $('#navKestrel').onclick=e=>{ e.preventDefault(); kestrelOpen(); };
 
 // ---- the scope switch: All Time, since the wipe, one patch

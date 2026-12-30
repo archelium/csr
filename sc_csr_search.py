@@ -67,7 +67,7 @@ const FS_PAGE={overview:'home hours',next:'track next craft',blueprints:'craft r
 const FS_SET={updates:'version beta new update changelog',transfer:'export import backup transfer move',online:'prices catalogs refresh internet',downloads:'3d pictures disk space offline packs',telemetry:'game data recording port',kestrel:'tablet phone auto hold qr code squad',sounds:'sound volume mute warning voice alert loud quiet test',about:'license legal privacy support'};
 const FS_NOTE='sound volume mute warning voice';
 const fsPages=()=>{ const P=[], add=(n,s,k,id)=>P.push({g:'Pages and Settings',n,s,k,id}), has=k=>!!SECTIONS[k];
-  [...NAV.filter(Boolean),...NAV_MORE,'mine'].forEach(k=>{ if(has(k)) add(SECTIONS[k].title,'Page',FS_PAGE[k]||'','page '+k); });
+  [...NAV_PAGES,'legacy','mine'].forEach(k=>{ if(has(k)) add(SECTIONS[k].title,k==='legacy'?SECTIONS.combat.title:(NAV_FOLD[navHome(k)]||['Page'])[0],FS_PAGE[k]||'','page '+k); });
   if(has('places')) add('Places With Site Plan',()=>PLC?`Places, ${fmt((PLC.d||[]).length)}`:'Places','map floor building station inside','plans');
   if(DATA.csr&&!PIC_OFF) add('Read Ranks From mobiGlas','Reputation','rep rank delphi screen','ranks'); if(has('loadouts')){ add('Randomize','Loadouts','random dice','page loadouts'); add('Load a Code','Loadouts','share import csr1','code'); }
   const T=setTabs.filter(b=>SERVED||b.dataset.set==='about'), loud=T.some(b=>b.dataset.set==='sounds'); T.forEach(b=>{ const k=b.dataset.set, t=b.textContent.trim(); add(k==='transfer'?'Backup and Import':t,k==='transfer'?'Settings, '+t:'Settings',(FS_SET[k]||'')+(k==='kestrel'&&!loud?' '+FS_NOTE:''),'set '+k); });

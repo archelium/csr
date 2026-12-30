@@ -148,6 +148,8 @@ LEAN_CSS = r"""
 @media(min-width:1700px){.s-page .s-m3.n4{grid-template-columns:repeat(4,minmax(0,1fr))}}
 /* a low window: the pictures of the next standing need the room */
 @media(min-width:901px) and (max-height:860px){.s-page{.s-rep{--gp:.5rem}.s-st{padding-top:.08rem;padding-bottom:.08rem}.s-opn{grid-template-rows:minmax(4.6rem,15rem)}.s-opn .s-tile .s-slot{min-height:2.6rem!important}}}
+/* both groups of the menu open in a low window */
+@media(min-width:901px) and (max-height:820px){#nav{.s-i{height:1.6rem}.s-i.sub{height:1.45rem}.s-gn{height:1.5rem}}.s-brand{padding-bottom:.7rem}.s-fs{margin-bottom:.4rem}}
 @media(min-height:1250px){.s-page .s-st{padding-top:.42rem;padding-bottom:.42rem}}
 @media(max-width:900px){
   html{font-size:15px}.s-nav{width:3.6rem;padding:.8rem 0}main{margin-left:3.6rem}.s-brand{padding:0 0 .8rem}.s-i,.s-i.sub{margin:0;padding:0;height:2.2rem}

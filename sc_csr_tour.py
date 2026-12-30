@@ -1,4 +1,4 @@
-"""The tour: six short steps along the menu, a ring round the real element and a small window beside it.
+"""The tour: seven short steps along the menu, a ring round the real element and a small window beside it.
 
 It opens by itself after the first page's Start Tour, and from the menu behind the account name.
 csr_config.json keeps "tour": "open" until it is finished or skipped, then "done".
@@ -25,6 +25,7 @@ const TOUR=[
   ['blueprints','Blueprints','Every blueprint, what it needs and which mission gives it. Track one to see it in What\u2019s Next.',['[data-sec=blueprints]']],
   ['plan','Mission Plan','Your accepted missions in the best order, with stops and cargo. The route can be shown on Kestrel.',['[data-sec=plan]']],
   ['loadouts','Loadouts','Put components and guns on a ship and compare the stats. Share a loadout by code.',['[data-sec=loadouts]']],
+  ['overview','Record','What you have done so far is in Career. Crashes and your PC are in Game and PC.',['[data-fold=career]','[data-fold=pc]']],
   ['overview','Kestrel K-7','Ship status, map and missions, live on a tablet or phone. Open it here and scan the code to connect.',['#navKestrel']],
   ['overview','Alerts and Settings','Accounts and this tour are behind your name. The last line is the version, a click shows What\u2019s New.',['#bellWrap','#dataBtn','#scopeBtn','#verLine']]];
 let TOU=null;
