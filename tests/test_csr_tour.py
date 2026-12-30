@@ -24,7 +24,9 @@ class Tour(unittest.TestCase):
         for page, title, _text, targets in STEPS:
             self.assertIn("'%s'" % page, nav, title)
             for q in re.findall(r"'([^']+)'", targets):
-                if q.startswith("#"):
+                if q.startswith("#nav-"):
+                    self.assertIn("%s:[" % q[5:], sc_csr_steel.STEEL_JS, title)      # the open pages of a group
+                elif q.startswith("#"):
                     self.assertIn('id="%s"' % q[1:], sc_csr_steel.FRAME_HTML, title)
                 else:
                     self.assertIn("'%s'" % re.search(r"data-(?:sec|fold)=(\w+)", q).group(1), nav, title)

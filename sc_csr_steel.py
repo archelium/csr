@@ -100,7 +100,7 @@ body{font:var(--w-text) .9375rem/1.25 var(--font-display);letter-spacing:0;color
 .s-i.sub{height:1.9rem;font-size:.9rem;margin-left:1.5rem}.s-i .chev{width:.6rem;margin-left:.2rem;transition:transform .15s}.s-i[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .s-nav hr{border:0;height:1px;margin:.55rem 1.4rem;flex:none;background:var(--cut);box-shadow:0 1px 0 var(--hi2)}
 /* the pages scroll alone when the window is too low, the search and the foot stay */
-#nav{display:flex;flex-direction:column;flex:0 1 auto;min-height:9rem;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--l3) transparent}.s-mgr,.s-subs{display:flex;flex-direction:column;flex:none}.s-subs[hidden]{display:none}
+#nav{display:flex;flex-direction:column;flex:0 1 auto;min-height:9rem;overflow:hidden auto;scrollbar-width:thin;scrollbar-color:var(--l3) transparent}#nav.more{-webkit-mask-image:linear-gradient(#000 calc(100% - 2.6rem),transparent);mask-image:linear-gradient(#000 calc(100% - 2.6rem),transparent)}.s-mgr,.s-subs{display:flex;flex-direction:column;flex:none}.s-subs[hidden]{display:none}
 .s-mgn{height:1.9rem;padding:.2rem 1.35rem 0;display:flex;align-items:center;flex:none;font-size:.8rem;color:var(--lb)}.s-i[data-fold] .navlive{margin:0 -.1rem}.s-i[data-fold] .chev{margin-left:0;flex:none}.s-i.in{color:var(--tx)}.s-i.in>svg:first-child{stroke:var(--accent-text)}
 .navn{margin-left:auto;margin-right:.9rem;font-style:normal;font-size:.84rem;color:var(--accent-text)}.navlive{display:none;flex:none;width:.45rem;height:.45rem;border-radius:50%;background:var(--ok);margin-left:.1rem}.navlive.on{display:block}
 .s-foot{margin-top:auto;padding:.6rem 0 .1rem;display:flex;flex-direction:column;flex:none}.bellwrap{display:flex;flex-direction:column}.s-foot .s-i{width:100%;margin:0}.s-foot .s-i>i:first-child:not(.dot){display:contents}.s-foot .s-i .csr-ic{width:.95rem;height:.95rem;flex:none;stroke-width:1.6}
@@ -325,12 +325,16 @@ function renderNav(){
   el.innerHTML=NAV.map(([t,L])=>`<div class="s-mgr" ${t?`role="group" aria-label="${t}"`:''}>${t?`<div class="s-mgn" aria-hidden="true"><span>${t}</span></div>`:''}${L.map(k=>NAV_FOLD[k]?fold(k):li(k)).join('')}</div>`).join('');
   if(key){ const b=el.querySelector(key); if(b) b.focus({preventScroll:true}); }
   if(moved){ const b=el.querySelector('.s-i.on'); if(b) b.scrollIntoView({block:'nearest'}); }
-  if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH);
+  navMore(); if(typeof LAST_WATCH!=='undefined' && LAST_WATCH) navLive(LAST_WATCH);
 }
 $('#nav').onclick=e=>{
   const s=e.target.closest('[data-sec]'); if(s){ gotoSec(s.dataset.sec); return; }
   const f=e.target.closest('[data-fold]'); if(!f) return; const k=f.dataset.fold; navFold(k,!navOpen[k]); renderNav();
-  if(navOpen[k]){ $('#nav-'+k).scrollIntoView({block:'nearest'}); $(`#nav [data-fold="${k}"]`).scrollIntoView({block:'nearest'}); } };
+  // its last page is in view, above the fade
+  if(navOpen[k]){ const n=$('#nav'), low=$('#nav-'+k).getBoundingClientRect().bottom+3*parseFloat(getComputedStyle(document.documentElement).fontSize)-n.getBoundingClientRect().bottom; if(low>0) n.scrollTop+=low; } navMore(); };
+// the last row fades while more follows below
+function navMore(){ const n=$('#nav'); n.classList.toggle('more',n.scrollHeight-n.clientHeight-n.scrollTop>4); }
+$('#nav').addEventListener('scroll',navMore,{passive:true}); addEventListener('resize',navMore);
 $('#navKestrel').onclick=e=>{ e.preventDefault(); kestrelOpen(); };
 
 // ---- the scope switch: All Time, since the wipe, one patch

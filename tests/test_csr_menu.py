@@ -21,7 +21,7 @@ MENU = JS[JS.index("const NAV="):JS.index("$('#navKestrel').onclick")]
 TITLES = dict(re.findall(r"(\w+):\{title:'([^']+)'", sc_stats.HTML_TEMPLATE[sc_stats.HTML_TEMPLATE.index("const SECTIONS = {"):]))
 STUB = """
 const STORE=%s, localStorage={getItem:k=>k in STORE?STORE[k]:null,setItem:(k,v)=>{STORE[k]=v;}}, esc=s=>String(s).replace(/&/g,'&amp;');
-const box=()=>({innerHTML:'',contains:()=>false,querySelector:()=>null,scrollIntoView(){}}), EL={}, $=k=>EL[k]=EL[k]||box(), document={activeElement:null};
+const box=()=>({innerHTML:'',contains:()=>false,querySelector:()=>null,scrollIntoView(){},getBoundingClientRect:()=>({bottom:0}),classList:{toggle(){}},addEventListener(){}}), EL={}, $=k=>EL[k]=EL[k]||box(), document={activeElement:null,documentElement:{}}, addEventListener=()=>{}, getComputedStyle=()=>({fontSize:'16px'});
 const SECTIONS=Object.fromEntries(Object.entries(%s).map(([k,title])=>[k,{title}])); let section='overview'; const gotoSec=s=>{section=s;renderNav();}, navLive=()=>{};
 """
 TAIL = """

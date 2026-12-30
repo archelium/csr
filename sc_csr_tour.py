@@ -25,15 +25,16 @@ const TOUR=[
   ['blueprints','Blueprints','Every blueprint, what it needs and which mission gives it. Track one to see it in What\u2019s Next.',['[data-sec=blueprints]']],
   ['plan','Mission Plan','Your accepted missions in the best order, with stops and cargo. The route can be shown on Kestrel.',['[data-sec=plan]']],
   ['loadouts','Loadouts','Put components and guns on a ship and compare the stats. Share a loadout by code.',['[data-sec=loadouts]']],
-  ['overview','Record','What you have done so far is in Career. Crashes and your PC are in Game and PC.',['[data-fold=career]','[data-fold=pc]']],
+  ['overview','Record','What you have done so far is in Career. Crashes and your PC are in Game and PC.',['[data-fold=career]','#nav-career','[data-fold=pc]','#nav-pc']],
   ['overview','Kestrel K-7','Ship status, map and missions, live on a tablet or phone. Open it here and scan the code to connect.',['#navKestrel']],
   ['overview','Alerts and Settings','Accounts and this tour are behind your name. The last line is the version, a click shows What\u2019s New.',['#bellWrap','#dataBtn','#scopeBtn','#verLine']]];
 let TOU=null;
-const trBox=s=>s.map(q=>$(q)).filter(Boolean).map(e=>e.getBoundingClientRect()).filter(r=>r.width&&r.height);
+// only what is in view of a part of the menu that scrolls
+const trBox=s=>s.map(q=>$(q)).filter(Boolean).map(e=>{ const r=e.getBoundingClientRect(), n=e.closest('#nav'), v=n&&n.getBoundingClientRect(), top=v?Math.max(r.top,v.top):r.top, bottom=v?Math.min(r.bottom,v.bottom):r.bottom; return {left:r.left,right:r.right,width:r.width,top,bottom,height:Math.max(0,bottom-top)}; }).filter(r=>r.width&&r.height);
 const trBusy=()=>!!document.querySelector('#csrTerm.on,.modal-back.on,.modal-back.open,#mainHint.on,.kpop.on');
 function tourOpen(){
   if(TOU||trBusy()) return false;
-  const steps=TOUR.filter(s=>trBox(s[3]).length); if(!steps.length) return false;
+  const steps=TOUR.filter(s=>s[3].some(q=>{ const e=$(q); return e&&e.getClientRects().length; })); if(!steps.length) return false;
   openScope(false); if(typeof bellMenu==='function') bellMenu(false); menuMoved(false);
   const mk=c=>{ const d=document.createElement('div'); d.className=c; document.body.append(d); return d; };
   TOU={steps,i:0,from:section,focus:document.activeElement,back:mk('tour-b'),ring:mk('tour-r'),win:mk('tour')};
@@ -49,7 +50,7 @@ function tourShow(){
   if(s[0]&&SECTIONS[s[0]]&&section!==s[0]) gotoSec(s[0]);
   $('#trT').textContent=s[1]; $('#trP').textContent=innerWidth>900?s[2]:s[2].replace('behind your name','in the bottom row'); $('#trN').textContent=(TOU.i+1)+' of '+TOU.steps.length;
   $('#trNext').textContent=last?'Done':'Next'; $('#trSkip').hidden=last; $('#trSkip').style.display=last?'none':'';
-  const e=s[3].map(q=>$(q)).find(Boolean); if(e) e.scrollIntoView({block:'nearest'});
+  s[3].map(q=>$(q)).filter(Boolean).reverse().forEach(e=>e.scrollIntoView({block:'nearest'}));
   tourPlace(); $('#trNext').focus({preventScroll:true});
 }
 // the menu is drawn again with every page and with new alerts, the ring follows it
