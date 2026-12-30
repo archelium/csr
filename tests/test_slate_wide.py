@@ -49,7 +49,7 @@ class LayoutTests(unittest.TestCase):
                     "const innerWidth=%d,innerHeight=%d;let phone,tablet;const cls={};" % (w, h) +
                     "const L={toggle:(c,v)=>{cls[c]=!!v},remove(){},add(){}},st={setProperty(){},removeProperty(){}};"
                     "const app={classList:L,style:st,dataset:{},offsetWidth:innerWidth,offsetHeight:innerHeight};"
-                    "const document={body:{classList:L},querySelector:()=>null};" + body +
+                    "const document={body:{classList:L},documentElement:{classList:L,clientWidth:innerWidth},querySelector:()=>null},matchMedia=()=>({matches:false});" + body +
                     ";layout();const e={style:{}};overBox(e,10,20,300,150);"
                     "process.stdout.write(JSON.stringify({cls,z:pageZ,w:st.width||'',h:st.height||'',box:e.style}))")
 
