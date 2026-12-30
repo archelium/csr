@@ -214,8 +214,8 @@ function act(a){
   else if(a==='github') window.open(up.target?up.target.url:'https://github.com/archelium/csr/releases','_blank','noopener');
   else if(a==='reconnect'){ lost=false; away=Date.now(); watch(); paint(); }
 }
-function open(){ if(!up) return; if(!el) build(); el.classList.add('on'); paint(); el.querySelector('.ubtn').focus({preventScroll:true}); }
-function close(){ if(el) el.classList.remove('on'); if(news){ news=false; notesFor=''; paint(); return; } if(up&&up.result&&!away){ up.result=null; post('seen').catch(()=>{}); } }
+function open(){ if(!up) return; if(!el) build(); if(!el.classList.contains('on')) popFocus('uBack',true); el.classList.add('on'); paint(); el.querySelector('.ubtn').focus({preventScroll:true}); }
+function close(){ if(el&&el.classList.contains('on')){ el.classList.remove('on'); popFocus('uBack',false); } if(news){ news=false; notesFor=''; paint(); return; } if(up&&up.result&&!away){ up.result=null; post('seen').catch(()=>{}); } }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&el&&el.classList.contains('on')) close(); });
 
 // while something runs, ask often. No answer after "restart" means CSR is away.

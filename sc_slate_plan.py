@@ -71,7 +71,9 @@ function floors(){
   g.innerHTML=s;$('#plN').innerHTML=S.d.n.filter(n=>S.d.inn?onFloor(n[3],n[1],n[2]):Math.abs(n[3]-h-1.7)<1.9).map(n=>at(n[1],-n[2],/* under the elevator or door it names */S.d.inn&&/Elevator$|Exit$|Entrance$|Door \d$/.test(n[0])?`<g transform="translate(0 25)">${label(n[0])}</g>`:label(n[0]))).join('');
 }
 /* the slices of the game's own models, one picture a tile and a floor, each where it stands. Only the marks on top are drawn */
-const img=(name,p,x,y,a)=>`<image href="${API.src(name)}" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}" transform="translate(${x} ${y}) rotate(${a})"/>`;
+const img=(name,p,x,y,a)=>`<image href="${API.src(name)}" x="${p[0]}" y="${p[1]}" width="${p[2]}" height="${p[3]}" transform="translate(${x} ${y}) rotate(${a})" onload="this.style.visibility=''" onerror="K7PLAN.miss(this)"/>`;
+/* a picture that isn't there stays out of the plan, the browser would stretch its broken-picture sign over it. Asked for again a few times */
+const miss=e=>{e.style.visibility='hidden';const n=+(e.dataset.n||0)+1;if(n>6)return;e.dataset.n=n;const u=e.getAttribute('href').replace(/&r=\d+$/,'');setTimeout(()=>{if(e.isConnected)e.setAttribute('href',u+'&r='+n)},4000*2**(n-1))};
 function paintSite(){const T=S.lib.tiles;$('#plT').innerHTML=S.d.x.filter(q=>T[q[0]]).sort((a,b)=>T[b[0]][2]*T[b[0]][3]-T[a[0]][2]*T[a[0]][3]).map(q=>img(q[0],T[q[0]],q[1],-q[2],-q[4])).join('')}
 const at=(x,y,s,a='')=>`<g transform="translate(${x} ${y})" ${a}><g class="k">${s}</g></g>`;
 /* in a station a level can climb: its own range counts, and only what stands in the area on screen */
@@ -143,7 +145,7 @@ const zoom=f=>{S.follow=false;const c=S.want||S.cam;cam({...c,w:Math.max(14,Math
 const pan=(dx,dy)=>{const m=drawn()[1];S.follow=false;S.cam.x-=dx/m/S.k;S.cam.y-=dy/m/S.k;S.want={...S.cam};view()};
 /* a place however far it is, and the boxes of the keys in the plan's own pixels */
 const far=(x,y,z)=>planAt(x,y,z,true),keys=()=>KEYS,/* members and markers in the same pixels, once the squad has drawn them */busy=()=>{const v=$('#plV'),ox=v.clientWidth/2-S.cam.x*S.k,oy=v.clientHeight/2-S.cam.y*S.k;return(S.busy||[]).map(b=>[b[0]+ox,b[1]+oy,b[2]+ox,b[3]+oy])};
-const API={gone,ageText,far,keys,busy,gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=${n.startsWith('in-')?'inside':n.startsWith('o-')?'outpost':'slice'}&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
+const API={miss,gone,ageText,far,keys,busy,gridAt,GRID_MOVE,GRID_UP,src:n=>api(`/api/pic?kind=${n.startsWith('in-')?'inside':n.startsWith('o-')?'outpost':'slice'}&c=${encodeURIComponent(n)}&s=1`),S,KIND,pick,worldAt,toScreen,load,feed,tick,plan,planAt:planAtOut,planFloor:()=>S.floor?num(S.floor.b,S.floor.i):null,setFloor,zoom,pan,cam,view,asp,floors:()=>S.floor?S.floor.b.F:null};API.near=nearest;API.LOST=LOST;return API;
 })();
 window.K7PLAN=K7PLAN;
 /* LP.at: the site the PC named. view: null follows (the plan shows when it can), else what you chose until you leave the site */

@@ -25,7 +25,8 @@ sys.dont_write_bytecode = True
 import slate_states  # noqa: E402
 from shoot import EDGE, WS  # noqa: E402
 
-SIZES = ("1210x834", "1210x745", "834x1210", "2560x720", "720x2560", "390x844")
+# w before a size: a window with a mouse on a PC, the others are touched
+SIZES = ("1210x834", "1210x745", "834x1210", "2560x720", "720x2560", "390x844", "w1920x945", "w1366x640", "w1280x640")
 IDLE = 0x40
 READY = "typeof MODEL!=='undefined'&&MODEL.live&&!!(window.KMAIN&&KMAIN.root)&&(document.getElementById('app').classList.contains('phone')||!!(KMAIN.SC&&KMAIN.SC.on))"
 
@@ -45,9 +46,11 @@ def wait(ask, s=20):
 
 def free_port():
     """Windows keeps whole ranges of ports to itself, others after every start"""
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    while True:                                  # Edge refuses some low ones, 6668 among them (ERR_UNSAFE_PORT)
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            if s.getsockname()[1] > 11000:
+                return s.getsockname()[1]
 
 
 def main():
@@ -73,7 +76,7 @@ def main():
                 return os.replace(sf + ".new", sf)
             except OSError:
                 time.sleep(.02)
-    names, sizes = a.states.split(","), [tuple(map(int, s.split("x"))) for s in a.sizes.split(",")]
+    names, sizes = a.states.split(","), [(s[0] == "w", *map(int, s.lstrip("w").split("x"))) for s in a.sizes.split(",")]
     put(names[0])
     cmd = [sys.executable, "-B", os.path.join(HERE, "slate_dev.py"), "--frame", "eva", "--state-file", sf, "--port", str(a.port)]
     if a.packs:                                  # several folders as one, by hard link
@@ -123,8 +126,9 @@ def main():
                 os.makedirs(a.shots, exist_ok=True)
                 with open(os.path.join(a.shots, f"{k}-{how}-{size}.png"), "wb") as fh:
                     fh.write(base64.b64decode(ws.call("Page.captureScreenshot", format="png")["data"]))
-        for w, h in sizes:
-            size = f"{w}x{h}"
+        for win, w, h in sizes:
+            size = f"{'w' if win else ''}{w}x{h}"
+            ws.call("Emulation.setTouchEmulationEnabled", enabled=not win, maxTouchPoints=5)
             ws.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
             fresh = True
             for k in names:

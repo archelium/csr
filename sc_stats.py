@@ -1312,6 +1312,7 @@ def support_info(state, recorder):
         secrets += codes
     except Exception as e:
         cwarn(f"support file, party: {e!r}")
+    names = {n for n in names if n.strip().lower() not in ("none", "unknown")}      # no players: "Scan error: None" became [Player]
     game = _sc_process_running()
     return {"version": CSR_VERSION, "folder": app_dir(), "channels": dirs, "scan": state.get("generated"), "error": state.get("error"),
             "config": {**cfg, "tlm": tlm, "updates": cfg.get("updates")},
@@ -4757,6 +4758,10 @@ def spec_ships():
                 name = rest
         if name:
             out[cls] = (name, maker or game.get("man") or "")
+    others = {n for c, (n, _) in out.items() if not c.startswith("vncl_")}
+    for cls, (name, _) in out.items():              # the Vanduul's own beside Esperia's copy of it
+        if cls.startswith("vncl_") and name in others:
+            out[cls] = ("Vanduul " + name, "Vanduul")
     return out
 
 
@@ -10164,7 +10169,24 @@ $('#themeBtn').onclick=()=>{
 };
 
 // ---- local-app mode: in-page Refresh (only when served by the CSR app) ----
-function modal(id,on){ const m=$('#'+id); if(m) m.classList.toggle('on', on); }
+function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
+// The import list, Read Ranks, the update window and the boxes of Loadouts: Tab stays inside, Escape closes from anywhere,
+// the focus goes back to the button that opened it.
+const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
+function popFocus(id,on){
+  if(on){ popFrom[id]=document.activeElement; return; }
+  const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected&&b.getClientRects().length) b.focus({preventScroll:true}); else if(id==='refreshModal') $('#scopeBtn').focus();   // its button is in a menu that is closed by now
+}
+function popKey(e){
+  if((e.key!=='Tab'&&e.key!=='Escape')||$('#csrTerm.on')) return;
+  const m=$('#sup.on')||$('.uback.on')||$('#offlineModal.on')||$('#refreshModal.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
+  if(e.key==='Escape'){ const shut=m.id?POPS[m.id]:m.className==='hg-o'&&hgShut; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
+  const f=[...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
+  if(!f.length){ e.preventDefault(); return; }
+  const i=f.indexOf(document.activeElement), out=!m.contains(document.activeElement);
+  if(out||(e.shiftKey?i===0:i===f.length-1)){ e.preventDefault(); f[e.shiftKey?f.length-1:0].focus(); }
+}
+document.addEventListener('keydown',popKey,true);
 // ---- Kestrel K-7: made for a tablet. Opening it shows a code to scan on a device on the
 // same network, with the PC as the fallback.
 function kestrelPlace(){
@@ -10249,7 +10271,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
 // The polling interval is started further down, immediately after POLL_MS and
 // pollStatus are declared — calling setPollRate() from here would hit the temporal
 // dead zone on POLL_MS and abort the rest of this script.
-$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); };
+$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); $('#rfGo').focus(); };
 /*__UPDATE_JS__*/
 $('#rfCancel').onclick=()=>modal('refreshModal',false);
 function runRefresh(full){
@@ -10262,7 +10284,7 @@ function runRefresh(full){
       if(res.ok){ CSRTerm.finish(()=>location.reload()); }
       else{ CSRTerm.fail('The refresh failed. Try again.'); }
     }).catch(()=>{ CSRTerm.fail('CSR is not running. Start it again.'); });
-  }).catch(()=>modal('offlineModal',true));
+  }).catch(()=>{ modal('offlineModal',true); $('#offClose').focus(); });
 }
 $('#rfGo').onclick=()=>runRefresh(false);
 $('#rfFull').onclick=()=>runRefresh(true);
@@ -10435,6 +10457,7 @@ pollStatus();
     NOTIF.forEach(v=>fetch('/api/events-ack',{method:'POST',body:JSON.stringify({id:v.id})}).catch(()=>{}));
     NOTIF.length=0; notifUnread=0; renderBell(); };
   document.addEventListener('click',e=>{ if(!e.target.closest('.bellwrap')) bellMenu(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#bellMenu').classList.contains('on')){ bellMenu(false); bb.focus(); } });
 }
 renderBell();
 function quitAsk(){ openScope(false); modal('quitModal',true); $('#quitNo').focus(); }
@@ -10515,7 +10538,7 @@ function setShow(name){
   $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true);
 }
 function setOpen(name){
-  if(!SERVED&&name!=='about'){ modal('offlineModal',true); return; }
+  if(!SERVED&&name!=='about'){ modal('offlineModal',true); $('#offClose').focus(); return; }
   setTabs.forEach(b=>{ b.style.display=SERVED||b.dataset.set==='about'?'':'none'; });      // a page opened as a file has only About
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
