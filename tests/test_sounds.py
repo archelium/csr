@@ -3,6 +3,7 @@ import json
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from unittest import mock
@@ -123,6 +124,33 @@ class OnThePC(unittest.TestCase):
         self.assertEqual(sc_stats.load_config()["other"], 1)
         self.assertIn("pull", sc_stats.sounds_live()["off"])            # what the other tablet gets with its next poll
         self.assertFalse(sc_stats.sounds_do({"sound": "x", "on": False})["ok"])
+
+    def test_saved_while_kestrels_ask(self):
+        """2026-12-30: UNMUTE wasn't saved, a poll had the file open."""
+        stop, sc_stats_on = threading.Event(), []
+        T = [threading.Thread(target=lambda: [sc_stats.sounds_live() for _ in iter(stop.is_set, True)]) for _ in range(3)]
+        for t in T:
+            t.start()
+        try:
+            for k in range(60):
+                sc_stats_on.append(sc_stats.sounds_do({"on": bool(k % 2)}).get("sounds", {}).get("on"))
+        finally:
+            stop.set()
+            for t in T:
+                t.join()
+        self.assertEqual(sc_stats_on, [False, True] * 30)
+
+    def test_a_save_waits_for_a_reader(self):
+        real, n = sc_stats.os.replace, []
+
+        def busy(a, b):
+            n.append(1)
+            if len(n) < 3:
+                raise PermissionError(13, "busy")
+            real(a, b)
+        with mock.patch.object(sc_stats.os, "replace", busy):
+            self.assertTrue(sc_stats.save_config({"x": 1}))
+        self.assertEqual(sc_stats.load_config(), {"x": 1})
 
     def tone(self, *b, tablet=False):
         for x in b:

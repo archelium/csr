@@ -626,7 +626,14 @@ def save_config(cfg):
     try:
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(cfg, fh, indent=2)
-        os.replace(tmp, path)
+        for n in range(5):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:             # somebody reads it right now
+                if n == 4:
+                    raise
+                time.sleep(.03)
         return True
     except Exception as e:
         cerr(f"could not save config: {e}")
@@ -831,8 +838,14 @@ _RANKS_BACK = {}            # {"key": account key, "was": {faction: its entry be
 _KESTREL_AT = [-1e9]        # when a Kestrel last asked
 
 
+def _sounds():
+    """Read under the lock: every Kestrel asks four times a second, and Windows can't replace a file that is being read."""
+    with _CONFIG_LOCK:
+        return sc_sounds.clean(load_config())
+
+
 def ranks_state():
-    s = sc_sounds.clean(load_config())
+    s = _sounds()
     more = {"tone": s["on"] and sc_sounds.group_on(s, "ranks"), "sounds": s["on"], "kestrel": time.monotonic() - _KESTREL_AT[0] < 15}
     return dict(_RANKS.answer(), progress=_RANKS.progress(), **more) if _RANKS else {"on": False, "state": "off", "last": None, "rows": [], "progress": None, **more}
 
@@ -844,7 +857,7 @@ def ranks_live():
 
 def _rank_tone(kind):
     """On the tablet when that is chosen and one is there that can play, else on the PC."""
-    s, cue, now = sc_sounds.clean(load_config()), "rk_" + kind, time.monotonic()
+    s, cue, now = _sounds(), "rk_" + kind, time.monotonic()
     if not sc_sounds.plays(s, cue):
         return
     tab = s["out"] != "pc" and now - _HEARS_AT[0] < 5
@@ -860,7 +873,7 @@ _TONE = {"key": 0, "cue": None, "t": -1e9}      # the last tone for the tablet
 
 def sounds_live():
     """What every Kestrel plays, and a tone of the rank reader for the tablet."""
-    out = sc_sounds.public(sc_sounds.clean(load_config()))
+    out = sc_sounds.public(_sounds())
     del out["set"]
     if time.monotonic() - _TONE["t"] < 3:
         out["tone"] = {"key": _TONE["key"], "cue": _TONE["cue"]}
@@ -878,7 +891,7 @@ def sounds_do(body):
             return {"ok": False, "error": err}
         if new and not update_config(**{sc_sounds.KEY: new}):
             return {"ok": False, "error": "Not saved."}
-    return {"ok": True, "sounds": sc_sounds.public(sc_sounds.clean(load_config()))}
+    return {"ok": True, "sounds": sc_sounds.public(_sounds())}
 
 
 def ranks_do(body):
@@ -11694,7 +11707,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
             elif p == "/api/ranks":
                 self._send(200, json.dumps(ranks_state()))
             elif p == "/api/telemetry/sounds":
-                self._send(200, json.dumps({"ok": True, "sounds": sc_sounds.public(sc_sounds.clean(load_config()))}))
+                self._send(200, json.dumps({"ok": True, "sounds": sc_sounds.public(_sounds())}))
             elif p == "/api/missions":
                 try:
                     self._send(200, json.dumps(accepted_missions()))
