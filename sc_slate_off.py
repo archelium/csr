@@ -9,7 +9,7 @@ OFF_CSS = r"""
 #oyou{grid-area:you}#opin{grid-area:pin}#odk{grid-area:deck}.wmk{font-weight:700;letter-spacing:0;color:var(--t2)}
 #ost{position:absolute;z-index:3;left:16px;top:13px;pointer-events:none}#ost i{display:flex;align-items:center;gap:6px;font-weight:600;font-size:12px;line-height:16px;letter-spacing:.1em;color:var(--lb)}#ost i .ic{width:15px;height:15px}#ost>b{display:block;font-size:38px;line-height:42px;font-weight:700;letter-spacing:.01em;margin:2px 0 8px;white-space:nowrap}#ost>b.a,#ost .a{color:var(--am)}
 #ost>div{display:flex;gap:18px}#ost>div span{font-size:20px;line-height:24px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}#ost>div i{font-size:10.5px;line-height:14px;letter-spacing:.08em}#ost>div>span:first-child{min-width:62px}
-#onm{position:absolute;z-index:3;right:16px;top:14px;width:226px;pointer-events:none}#onm i{font-size:12px;line-height:16px;font-weight:600;letter-spacing:.1em;color:var(--lb);display:block}#onm b{display:block;font-size:22px;line-height:27px;margin:3px 0 4px;overflow:hidden;text-overflow:ellipsis}#onm small{display:block;font-size:13.5px;line-height:19px;font-weight:600;color:var(--lb)}
+#onm{position:absolute;z-index:3;right:16px;top:14px;width:226px;pointer-events:none}#onm i{font-size:12px;line-height:16px;font-weight:600;letter-spacing:.1em;color:var(--lb);display:block}#onm b{display:block;font-size:22px;line-height:27px;margin:3px 0 4px;overflow:hidden;text-overflow:ellipsis}#onm small{display:block;font-size:13.5px;line-height:19px;font-weight:600;color:var(--lb)}#onm.hlp b{white-space:normal;color:var(--am)}#onm.hlp small{color:var(--t2)}.ph #onm.hlp b{white-space:normal}
 /* the emblem as a picture, the ring drawn round its foot: phones and tablets without WebGL */
 #oph{display:none;position:absolute;inset:0;pointer-events:none}.off #oph.on{display:block}#oph canvas{position:absolute;inset:0;width:100%;height:100%}#oph img{position:absolute;transform:translateX(-50%);mix-blend-mode:lighten;transition:filter .8s}
 /* last session */
@@ -60,6 +60,15 @@ function offTitle(o) {
   return {closed: ['GAME CLOSED', ''], csr: ['NO CSR LINK', 'a'], nodata: ['NO TELEMETRY', 'a', why && ['CAUSE', why.toUpperCase()]], menu: ['MAIN MENU', ''], join: ['JOINING', ''], in: ['ON SERVER', ''],
           lost: [o.failed ? 'JOIN FAILED' : 'CONNECTION LOST', 'a', o.cause && ['CAUSE', o.cause.toUpperCase()]]}[o.st];
 }
+/* what helps when no data comes, in place of the last position: [heading, text] or null. o.why, o.reason: sc_off.py */
+function offHelp(o) {
+  if (o.st === 'csr') return ['Start CSR on the PC', 'The PC and this screen have to be on the same Wi-Fi.'];
+  if (o.st !== 'nodata') return null;
+  if (o.reason === 'other') return ['Close the Other CSR', 'Two are running on the PC.'];
+  if (o.reason === 'schema') return ['Update CSR', 'It doesn\'t know this game build yet.'];
+  if (o.why === 'reserved' || o.why === 'used') return ['See CSR on the PC', 'Settings > Telemetry shows how to free the port.'];
+  return ['Turn On Game Telemetry', (o.why === 'free' ? 'Not while the game is still loading. ' : '') + 'In the game: Options > Comms, FOIP, VR & Head Tracking.'];
+}
 /* the five lamps: [text, light]. g through, w working on it, a problem. actor: the player is there already */
 function offSeq(o, actor) {
   const s = o.st, sv = offShard(o.shard), run = ['RUNNING', 'g'], rec = ['RECEIVING', 'g'], no = ['—', ''];
@@ -103,7 +112,7 @@ function offSample(J, o, net, now) {
   if (net && /^pub_/.test(net.shard || '') && net.shard === o.shard && (!l || t - l.t >= .9)) J.L.push({t: t, p: net.ping, f: net.sfps});
   return J;
 }
-if (typeof module !== 'undefined') module.exports = {offShard, offName, offSpan, offHours, offTitle, offSeq, offRing, offTicks, offPick, offSample};
+if (typeof module !== 'undefined') module.exports = {offHelp, offShard, offName, offSpan, offHours, offTitle, offSeq, offRing, offTicks, offPick, offSample};
 """
 
 OFF_JS = r"""
@@ -129,7 +138,7 @@ function offFeed(o,s){const R=offRing(o,s);if(STILL.matches)R.move=false;const f
  if(!ft){S.view=viewOf(Date.now());S.hull=h==null?100:h;S.unk=h==null;S.landed=!!MODEL.flight.landed;if(D3()&&shipK&&S.ship!==shipK)SC.setShip(shipK)}/* in space the list beside the ship is wider */RTC.toggle('insp',!ft&&S.view==='space');return S.em}
 function offView(now){const o=OFF.o,T=offTitle(o),J=o.st==='join'||o.st==='in',s=((OFF.end||now)-OFF.at)/1000,L=o.last,b=Q('#ost>b'),R=offFeed(o,s);offTop();
  put(b,T[0]);b.className=T[1];put(Q('#oel'),offSpan(o.st==='closed'&&!o.age&&!L?null:s));cls(Q('#oel'),'a',R.late);put(Q('#owh'),J?`<i>TYPICAL</i>${o.load?o.load[0]+'–'+o.load[1]+' s':'—'}`:T[2]?`<i>${T[2][0]}</i>${esc(T[2][1])}`:'');
- const pl=L&&L.place;cls(Q('#onm'),'lo',T[0].length>10);put(Q('#onm'),J?`<i>SERVER</i><b>${esc(offName(o.name)||offShard(o.shard)||'—')}</b><small>${o.shard?(o.name?offShard(o.shard)+' · ':'')+(offName(netRegion(o.shard))||'').replace(/^Us /,'US '):'&nbsp;'}</small>`:`<i>LAST POSITION</i><b>${pl?esc(pl.n):'—'}</b><small>${pl?(SYSN[pl.sys]?offName(SYSN[pl.sys])+' · ':'')+oTime(pl.t):'&nbsp;'}</small>`);
+ const pl=L&&L.place,H=J?null:offHelp(o);cls(Q('#onm'),'hlp',!!H);cls(Q('#onm'),'lo',T[0].length>10);put(Q('#onm'),J?`<i>SERVER</i><b>${esc(offName(o.name)||offShard(o.shard)||'—')}</b><small>${o.shard?(o.name?offShard(o.shard)+' · ':'')+(offName(netRegion(o.shard))||'').replace(/^Us /,'US '):'&nbsp;'}</small>`:H?`<i>WHAT TO DO</i><b>${esc(H[0])}</b><small>${esc(H[1])}</small>`:`<i>LAST POSITION</i><b>${pl?esc(pl.n):'—'}</b><small>${pl?(SYSN[pl.sys]?offName(SYSN[pl.sys])+' · ':'')+oTime(pl.t):'&nbsp;'}</small>`);
  const q=offSeq(o,!!((LASTP||{}).snapshot||{}).actor);[...Q('.osq').children].forEach((e,i)=>{const c='osg '+q[i][1];if(e.className!==c)e.className=c;put(e.lastChild,esc(q[i][0]))});
  offShip();offContract(o);J?offServer(o):offSession(o);offPic(R)}
 function offContract(o){const L=o.last,C=(L&&L.open)||[],kept=L&&L.code&&L.cause,c=C[0];put(Q('#opin'),`<h3><em>${ic('i-contract')}${kept?'OPEN':'LAST'} CONTRACT${C.length>1?'S':''}</em><span class="wmk">${C.length>1?C.length:c&&kept?offShard(L.shard):c?oTime(c.t):''}</span></h3><div class="ti${c?'':' d'}">${c?esc(c.n):'None'}</div>${c&&c.o?`<div class="ob">${esc(c.o)}</div>`:''}`)}

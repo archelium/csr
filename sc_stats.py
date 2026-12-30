@@ -9466,10 +9466,10 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmReadName"></div>
-      <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console for a few seconds, then <code>r_displayinfo 0</code>. Pictures are never saved or sent.</div>
+      <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
       <div class="tlmrow"><label for="tlmReadClip">Position From /showlocation</label>
         <input type="checkbox" id="tlmReadClip"></div>
-      <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. Other text is ignored.</div>
+      <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. One position each time, without text on the screen. Other text is ignored.</div>
       <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
@@ -10239,7 +10239,8 @@ function kestrelRender(st){
         <li>On an iPad or iPhone, tap Kestrel once. The screen then stays on.</li></ol></div>
     <div class="kurl"><code id="kUrl">${esc(ph.url)}</code><button class="mbtn ghost tlmbtn" id="kCopy">Copy link</button>
       <button class="mbtn ghost tlmbtn" id="kNew" title="Old links and devices stop working">New Link</button></div>
-    <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>${rec}`;
+    <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>
+    <div class="dmnote">Page doesn't open? Set the PC's network to Private in Windows, and turn off a VPN or guest Wi-Fi on the tablet.</div>${rec}`;
   $('#kCopy').onclick=()=>copyText(ph.url, ok=>{ $('#kCopy').textContent=ok?'Copied':'Copy failed';
     setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
   $('#kNew').onclick=()=>sureAsk(NEW_LINK,()=>{

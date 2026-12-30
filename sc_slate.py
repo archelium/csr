@@ -874,9 +874,8 @@ SLATE_BODY = r"""
   <section class="page" id="page-sys">
    <div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
     <div class="panel cut">
-     <div class="ph">POWER<span class="r" id="pgNote">TAP · ON / OFF</span></div>
+     <div class="ph">POWER<span class="r" id="pgNote"></span></div>
      <div class="deck" id="pgroups"></div>
-     <div class="unit" style="margin-top:10px">ON / OFF PER GROUP · NO PIP DATA</div>
     </div>
     <div class="panel cut" id="cmPanel"></div>
    </div>
