@@ -33,6 +33,21 @@ globalThis.K7SHIP={own:()=>null,you(){},plan(){}};
 
 
 @unittest.skipUnless(NODE, "node not installed")
+class MissingPicture(unittest.TestCase):
+    """The browser stretched its broken-picture sign over the plan"""
+    def test_hidden_and_asked_for_again_a_few_times(self):
+        src = sc_slate_plan.PLAN_JS
+        fn = src[src.index("const miss=e=>"):src.index("function paintSite(")]
+        r = subprocess.run([NODE, "-"], input=fn + """const L=[],W=[];globalThis.setTimeout=(f,n)=>{W.push(n);f()};
+const e={style:{},dataset:{},isConnected:true,h:'/api/pic?c=a&s=1',getAttribute(){return this.h},setAttribute(k,v){this.h=v;L.push(v)}};
+for(let i=0;i<9;i++)miss(e);process.stdout.write(JSON.stringify([e.style.visibility,L.length,L[0],L[5],W]))""",
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertEqual(json.loads(r.stdout), ["hidden", 6, "/api/pic?c=a&s=1&r=1", "/api/pic?c=a&s=1&r=6", [4000, 8000, 16000, 32000, 64000, 128000]])
+        self.assertIn('onerror="K7PLAN.miss(this)"', src)
+
+
+@unittest.skipUnless(NODE, "node not installed")
 class SiteInFlight(unittest.TestCase):
     """2026-12-29: flying over places on Nyx I the map was on SITE most of the time"""
     def js(self, body):
@@ -204,6 +219,12 @@ class Plan(unittest.TestCase):
         """the VIP Room is on the fourth floor of the Command Building, the entrance of the warehouse on the ground"""
         got = self.js("['VIP Room','Warehouse Entrance'].map(n=>{const r=D.n.find(q=>q[0]===n),w=K7PLAN.worldAt(r[1],-r[2],r[3]),p=K7PLAN.planAt(w.x,w.y,w.z);return[p.inside,p.floor!=null&&K7PLAN.plan.floors[p.floor].name]})")
         self.assertEqual(got, [[True, "Fourth"], [True, "Ground"]])
+
+    def test_a_typed_position_stays(self):
+        """from /showlocation: the marker stays, dimmed and with its age, as long as the PC says so"""
+        got = self.js("""(()=>{const w=K7PLAN.worldAt(1,2,0);K7PLAN.feed({...w,t:1});const at=n=>K7PLAN.tick(n).lost;
+          const a=[at(50),at(900)];K7PLAN.S.keep=true;const b=[at(900),K7PLAN.gone(899),K7PLAN.gone(null)];K7PLAN.S.keep=false;return[a,b,at(900),[9,99,130,3000,7200].map(K7PLAN.ageText)]})()""")
+        self.assertEqual(got, [[False, True], [False, False, True], True, ["9 S OLD", "99 S OLD", "2 MIN OLD", "50 MIN OLD", "2 H OLD"]])
 
     def test_the_floor_follows_you(self):
         got = self.js("""(()=>{const r=D.n.find(q=>q[0]==='VIP Room'),at=(x,y,h,t,head)=>{const w=K7PLAN.worldAt(x,y,h);K7PLAN.feed({x:w.x,y:w.y,z:w.z,t,head});const f=K7PLAN.planFloor();return f==null?null:K7PLAN.plan.floors[f].name};

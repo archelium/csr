@@ -319,9 +319,11 @@ function sunAt(i){ const H=sunHour(i); if(!H) return null; const [f,h]=H, day=Ma
 const inTime=s=>{ const m=Math.max(1,Math.round(s/60)); return m<60?`${m} min`:`${Math.floor(m/60)} h ${m%60} min`; };
 // is this place alone the route on Kestrel? A route from the Mission Plan has no ids
 const plSent=(plan,i)=>{ const L=plan.sent&&plan.sent.ids; return !!L&&L.length===1&&L[0]===pKey(i); };
+// what a suit and a loadout are picked by: [label, text], nothing for a place in orbit
+const plAir=i=>{ const b=pBody(i), a=b&&(PLC.air||{})[b[0]]; return a&&Math.hypot(...pXyz(i))/1000-b[3]<10?[['Gravity and Air',`${a[0]} g, ${a[1]} atm${a[2]==null?'':a[2]?`, ${a[2]}% Oxygen`:', No Oxygen'}`]]:[]; };
 function placesDetail(){
   const i=PL.i, p=plcP(i), b=pBody(i), x=pXyz(i), ll=b&&llOf(x), n=v=>v||'<span class="s-m">\u2013</span>', un='<span class="s-m">Unknown</span>', s=seenOf(i), sun=sunAt(i), same=PL.from===i, plan=PLN||{}, stops=(plan.stops||[]).filter(q=>q.i===i), mis=stops.reduce((a,q)=>a+q.mis,0), own=stops.find(q=>q.own), sent=plSent(plan,i), up=b&&Math.round(Math.hypot(...x)-b[3]*1000);
-  const F=[['Body',b?`${esc(b[0])}, ${PLC.s[b[1]][1]}`:`In Space, ${PLC.s[pSys(i)][1]}`],['Region',n(esc(PLC.g[p[7]]))],[b?'Area':'Near',n(esc(pArea(i)))],...(b?[['Biome',PLC.m[i]?`${esc(PLC.e[PLC.m[i][0]])}${PLC.m[i][1]?'<span class="s-m">, Near Border</span>':''}`:un]]:[]),...(wxKind(i)?[['Possible Weather',wxKind(i)]]:[]),['Position',b?`${deg(ll[0],'N','S')}, ${deg(ll[1],'E','W')}`:n()],
+  const F=[['Body',b?`${esc(b[0])}, ${PLC.s[b[1]][1]}`:`In Space, ${PLC.s[pSys(i)][1]}`],['Region',n(esc(PLC.g[p[7]]))],[b?'Area':'Near',n(esc(pArea(i)))],...(b?[['Biome',PLC.m[i]?`${esc(PLC.e[PLC.m[i][0]])}${PLC.m[i][1]?'<span class="s-m">, Near Border</span>':''}`:un]]:[]),...(wxKind(i)?[['Possible Weather',wxKind(i)]]:[]),...plAir(i),['Position',b?`${deg(ll[0],'N','S')}, ${deg(ll[1],'E','W')}`:n()],
     b?['Height',Math.abs(up)>=1e5?`${fmt(Math.round(up/1000))} km`:`${fmt(up).replace('-','\u2212')} m`]:['From the Star',kmText(Math.hypot(...x)/1000,1)],...(p[8]&&pFull(i)===p[0]?[]:[['Marker Name',p[8]?`<span title="${attrEsc(pFull(i))}" style="color:inherit">${esc(pFull(i))}</span>`:'<span class="s-m">None</span>']]),['Quantum Travel',{1:'Yes',0:'No'}[p[9]]||un],
     ...(wxHas(i)?[]:[[sun?sun[0]:'Daylight',sun?`In ${inTime(sun[1])}`:b?un:n()]]),['Seen',s?`In ${plural(s[0],'Session')}${s[1]?`, First ${dayLong(s[1])}`:''}`:'<span class="s-m">Not Yet</span>'],['Accepted Missions',mis?fmt(mis):'<span class="s-m">None</span>'],
     ['Distance',`<span style="display:flex;gap:.7rem;align-items:center;min-width:0"><span class="s-cutoff" style="color:var(--tx)">${PL.from==null||same?'':pKm(PL.from,i)==null?'Other System':`${kmText(pKm(PL.from,i),1)} From ${esc(plcP(PL.from)[0])}`}</span><button type="button" class="s-btn mf" data-plf>${PL.from==null?'Measure From Here':'Clear'}</button></span>`]];
@@ -358,7 +360,7 @@ document.addEventListener('click',e=>{
   else if(t('plf')){ PL.from=PL.from==null?PL.i:null; placesList(); placesDetail(); }
   else if(t('plx')){ PL.pick=null; gotoSec('plan'); }
   else if(t('plset')) plnDo({do:'set',mission:PL.pick.mission,i:PL.i}).then(r=>{ if(r) fail(r); else { PL.pick=null; gotoSec('plan'); } });
-  else if(b=t('pla')) plnDo(b.dataset.pla==='1'?{do:'add',i:PL.i}:{do:'remove',id:pKey(PL.i)}).then(fail);
+  else if(b=t('pla')){ const i=PL.i; if(b.dataset.pla==='1') plnDo({do:'add',i}).then(fail); else sureAsk({t:'Remove From Plan?',n:plcP(i)[0],go:'Remove'},()=>plnDo({do:'remove',id:pKey(i)}).then(fail)); }
   else if(b=t('plk')) plnDo(b.dataset.plk==='1'?{do:'kestrel',i:PL.i}:{do:'kestrel_off'}).then(fail);
 });
 document.addEventListener('change',e=>{ if(e.target.matches('[data-plbs]')&&e.target.value!=='') placesBody(+e.target.value); });
@@ -441,11 +443,11 @@ document.addEventListener('click',e=>{
   if(section!=='plan'||!PLN) return; const t=k=>e.target.closest(`[data-${k}]`), done=r=>{ PLV.err=r; if(r) planDraw(); }; let b;
   if(b=t('pnp')){ e.preventDefault(); if(b.dataset.pnp!=='null') openPlace(+b.dataset.pnp); }
   else if(b=t('pnset')){ const m=PLN.open.find(x=>x.mission===b.dataset.pnset); PL.pick={mission:m.mission,title:m.title}; gotoSec('places'); const q=$('#plQ'); if(q) q.focus(); }
-  else if(b=t('pnrm')) plnDo({do:'remove',id:b.dataset.pnrm}).then(done);
-  else if(b=t('pnun')) plnDo({do:'unset',mission:b.dataset.pnun}).then(done);
+  else if(b=t('pnrm')){ const id=b.dataset.pnrm; sureAsk({t:'Remove From Plan?',n:b.closest('.s-ct').querySelector('[data-pnp]').title,go:'Remove'},()=>plnDo({do:'remove',id}).then(done)); }
+  else if(b=t('pnun')){ const mission=b.dataset.pnun; sureAsk({t:'Clear Place?',n:b.closest('.s-ct').querySelector('[data-pnp]').title,go:'Clear'},()=>plnDo({do:'unset',mission}).then(done)); }
   else if(t('pnlook')){ PLV.look=null; PLV.shape=''; planDraw(); }
   else if(t('pnorder')){ PLV.order=!PLV.order; planDraw(); const q=$('[data-pnorder]'); if(q) q.focus(); }
-  else if(t('pnshort')) plnDo({do:'shortest'}).then(done);
+  else if(t('pnshort')) sureAsk({t:'Use the Shortest Order?',b:'Your own order is replaced.',lost:1,go:'Shortest'},()=>plnDo({do:'shortest'}).then(done));
   else if(b=t('pnmv')){ const k=+b.dataset.pnmv, n=k+ +b.dataset.d, ids=PLN.stops.map(s=>s.id); [ids[k],ids[n]]=[ids[n],ids[k]]; plnDo({do:'order',ids}).then(r=>{ done(r); const q=$(`[data-pnmv="${n}"][data-d="${b.dataset.d}"]`); if(q) (q.disabled?q.parentNode.querySelector('button:not([disabled])')||q:q).focus(); }); }
   else if(b=t('pnk')) plnDo({do:b.dataset.pnk==='1'?'kestrel':'kestrel_off'}).then(done);
   else if(b=t('pnz')){ if(PLV.map) PLV.map.zoom(+b.dataset.pnz); }

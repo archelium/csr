@@ -1,5 +1,6 @@
 """SURFACE map: the spot on Nyx I from the star-system position, and its sunrise and sunset."""
 import json
+import math
 import os
 import re
 import shutil
@@ -130,6 +131,82 @@ class SurfTests(unittest.TestCase):
                       "s=surfSun(B,u,t),e=surfSun(B,u,t+s.s);return [Math.abs(e.elev)<.01,s.s>0&&s.s<=2.48*1800+1,"
                       "surfSun(B,u,t+s.s+30).day===!s.day]})")
         self.assertTrue(all(all(x) for x in got), got)
+
+    # ---- sunAhead: a place now, below a ship, at arrival
+    HUB = [-693671, -239756, -683592]       # Covalex Hub G7DD04, Nyx I
+
+    def test_sunrise_the_game_showed(self):
+        """2026-12-28, stood outside at G7DD04: it cooled until 11:59:26 UTC, then warmed. That turn is the sunrise"""
+        got = self.js("sunAhead({body:'Nyx I',u:%s,t:%d})" % (self.HUB, 1798459166 - 786))
+        self.assertEqual((got["day"], got["next"], got["pole"]), (False, "sunrise", False))
+        self.assertAlmostEqual(got["at"], 1798459166, delta=5)
+        self.assertAlmostEqual(got["s"], 786, delta=5)
+
+    def test_microtech_from_the_angle_read_in_the_game(self):
+        """New Babbage, the horizon worked out here from the angle alone. No sunset was watched there yet"""
+        a0, t0, h, c = 118.74694122607491, 1798369569.127, 4.12, sc_slate_surf._BODIES["microTech"]["c"]
+        x, y, z = 520723, 419364, 743655
+        star, spot = math.degrees(math.atan2(-c[1], -c[0])), math.degrees(math.atan2(y, x)) + a0       # both seen from outside at t0
+        past = (spot - star) % 360
+        want = ("sunset", (90 - past) % 360) if past < 90 or past > 270 else ("sunrise", 270 - past)
+        got = self.js("sunAhead({body:'microTech',u:%s,t:%r})" % ([x, y, z], t0))
+        self.assertEqual(got["next"], want[0])
+        self.assertAlmostEqual(got["s"], want[1] / 360 * h * 3600, delta=1)
+
+    def test_a_later_reading_of_nyx(self):
+        """Read by CSR in the game on 2026-12-29, 113 hours after the one in use"""
+        a, b = self.js("(()=>{const q={body:'Nyx I',u:%s,t:1798573212},a=sunAhead(q).at;surfTurns({'Nyx I':[139.16562434507037,1798573212.16]});return [a,sunAhead(q).at]})()" % self.HUB)
+        self.assertAlmostEqual(a, b, delta=5)
+
+    def test_agrees_with_todays_display(self):
+        got = self.js("(()=>{let n=0,far=0,off=[];for(const k in SURF_SUN)for(let i=0;i<60;i++){const B=SURF_SUN[k],la=(i*37%169-84)*SRAD,lo=i*2.4,u=[Math.cos(la)*Math.cos(lo),Math.cos(la)*Math.sin(lo),Math.sin(la)],"
+                      "t=1798198422+i*977,a=surfSun(B,u,t),b=sunAhead({body:k,u:u.map(v=>v*B.r*1e3),t});if(!a!==!b)off.push(k);if(!a||!b)continue;n++;far=Math.max(far,Math.abs(a.s-b.s),Math.abs(a.elev-b.elev));if(a.day!==b.day||a.next!==b.next)off.push(k)}return [n,far,off]})()")
+        self.assertEqual((got[0], got[2]), (17 * 60, []))
+        self.assertLess(got[1], .001)
+
+    def test_agrees_with_csrs_places(self):
+        import sc_csr_places
+        src = sc_csr_places.PLACES_JS
+        fn = src[src.index("function sunHour("):src.index("const inTime=")]
+        got = self.js("(()=>{const PLC={turn:{}},PLN={},pBody=i=>[i.b],pXyz=i=>i.x;for(const k in SURF_SUN){const L=surfLit(SURF_SUN[k]);PLC.turn[k]=L?{...L}:null}%s;"
+                      "return Object.keys(SURF_SUN).map((k,i)=>{const x=[3e5*Math.cos(i),3e5*Math.sin(i),2e5],a=sunAt({b:k,x}),b=sunAhead({body:k,u:x,t:Date.now()/1000});"
+                      "return !a||!b?!a===!b:a[0].toLowerCase()===b.next&&Math.abs(a[1]-b.s)<1})})()" % fn)
+        self.assertEqual(got, [True] * 29)
+
+    def test_a_position_in_space_needs_no_turn(self):
+        for t, gm, m in (AT_1703, AT_1833):
+            a, b = self.js("[sunAhead({body:'Nyx I',u:%s,t:%d}),sunAhead({sys:'nyx',gm:%s,t:%d})]" % (json.dumps(m), t, json.dumps(gm), t))
+            self.assertEqual((a["body"], a["next"]), (b["body"], b["next"]))
+            self.assertAlmostEqual(a["s"], b["s"], delta=5)
+        # 300 km up is the ground below. Monox has no known turn, its place doesn't know, the ship over it does
+        got = self.js("(()=>{const c=SURF_SUN.Monox.c,at=k=>({x:c[0]-c[0]/Math.hypot(...c)*k/1e6,y:c[1]-c[1]/Math.hypot(...c)*k/1e6,z:c[2]}),q=k=>sunAhead({sys:'pyro',gm:at(k),t:1798198422});"
+                      "return [q(530),q(830),q(1100),sunAhead({body:'Monox',u:[1,0,0],t:1798198422})]})()")
+        self.assertEqual([got[2], got[3]], [None, None])
+        for g in got[:2]:                                                    # the star straight above: noon, a quarter turn to go
+            self.assertEqual((g["body"], g["day"], g["next"]), ("Monox", True, "sunset"))
+            self.assertAlmostEqual(g["s"], 3.11 * 900, delta=1)
+
+    def test_at_arrival(self):
+        got = self.js("[0,1800,4000,9000].map(e=>{const q={body:'Nyx I',u:%s,t:1798458380},a=sunAhead({...q,eta:e}),b=sunAhead({...q,t:q.t+e});return [a.day===b.day,a.next===b.next,Math.abs(a.s-b.s)<.01,Math.abs(a.at-b.at)<.01,a.day]})" % self.HUB)
+        self.assertEqual([g[:4] for g in got], [[True] * 4] * 4)
+        self.assertEqual([g[4] for g in got][:2], [False, True])             # leaves at night, lands by day
+
+    def test_near_a_pole_no_time(self):
+        got = self.js("[90,-90,86,-86,84,-84].map(d=>sunAhead({body:'Nyx I',u:[Math.cos(d*SRAD),0,Math.sin(d*SRAD)],t:1798458380}))")
+        for g in got[:4]:
+            self.assertEqual((g["pole"], g["day"], g["next"], g["s"], g["at"]), (True, None, None, None, None))
+        for g in got[4:]:
+            self.assertFalse(g["pole"])
+            self.assertGreater(g["s"], 0)
+
+    def test_nothing_known(self):
+        got = self.js("[{},{body:'Nowhere',u:[1,0,0],t:9},{body:'Bloom',u:[1,0,0],t:9},{body:'Fuego',u:[1,0,0],t:9},{body:'Nyx I',t:9},{body:'Nyx I',u:[1,0,0]},{sys:'nyx',gm:{x:null},t:9},{sys:'nyx',gm:{x:1,y:1,z:0},t:9},{sys:'none',gm:{x:1,y:1,z:0},t:9}].map(sunAhead)")
+        self.assertEqual(got, [None] * 9)
+
+    def test_known_bodies(self):
+        got = self.js("Object.keys(SURF_SUN).filter(k=>sunAhead({body:k,u:[1,0,0],t:1798198422}))")
+        self.assertEqual({sc_slate_surf._BODIES[n]["sys"] for n in got}, {"nyx", "stanton"})
+        self.assertEqual(len(got), 17)
 
     def test_every_planet_and_moon(self):
         self.assertEqual(self.js("Object.keys(SURF_SUN).length"), 29)

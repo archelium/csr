@@ -79,7 +79,7 @@ LEAN_CSS = r"""
   /* places */
   .s-plq{padding:.6rem var(--in) .7rem}.s-plq .s-seg{margin-top:.35rem}.s-plq .s-seg>*{flex:1 1 auto;padding:0 .2rem;font-size:.86rem}.s-plq .s-seg>button{line-height:1.7rem}
   .s-typ{grid-template-columns:1.1rem minmax(0,1fr) 5.5rem 2.6rem;gap:.6rem;min-height:1.4rem;width:100%;margin:0;padding:.05rem .4rem;border-radius:3px}.s-typ[aria-pressed="true"]{background:var(--sel)}.s-typ .s-scale{height:.42rem}.s-sg{width:.85rem;height:.85rem}.s-spic{width:.95rem;height:.95rem}
-  .s-plist{margin:0;padding:0}.s-pl{min-height:1.5rem;padding:0 .4rem 0 .2rem}.s-plon{margin:0;padding:.3rem .4rem}.s-spot{min-height:2.3rem}.s-leg{font-size:.8rem}
+  .s-plist{margin:0;padding:0}.s-pl{min-height:1.5rem;padding:0 .4rem 0 .2rem}.s-plon{margin:0;padding:.3rem .4rem}.s-spot{min-height:2.3rem}.s-leg{font-size:.8rem;flex-wrap:wrap;row-gap:.2rem}
   .s-pld{padding:var(--in)}.s-pld>.s-slot{height:auto;aspect-ratio:16/9}.s-pld .cap{margin-top:.2rem}.s-pld .in{padding:.3rem 0 0}.s-pld .nm{font-size:1.35rem}.s-pld .nm.s-long{font-size:1.15rem}
   .s-pld .s-facts>div{padding:.2rem 0;min-height:1.2rem;font-size:.9rem}.s-pld .go .p{height:1.9rem}
   .s-svc p{gap:.15rem .7rem;margin:.1rem 0}.s-svc i{padding:0;background:none;box-shadow:none;font-size:.86rem}
@@ -164,4 +164,5 @@ LEAN_CSS = r"""
 @media(min-width:901px) and (max-height:960px){.s-page.s-over{.s-overg{grid-template-rows:minmax(0,1fr) 7.6rem 9.8rem}.s-tile .s-slot{height:3.5rem}}}
 @media(max-width:900px){.s-page.s-over{height:auto;min-height:0;.s-head,.s-head .rt{flex-wrap:wrap;gap:.6rem 1.2rem}
   .s-overg{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.scene{flex:none;aspect-ratio:1240/700}.s-cols{min-height:7rem}.nx .s-slot{height:6rem}}}
+@media(max-width:600px){.s-page.s-over{.scene{aspect-ratio:1}.s-ring .s-coin{width:3.3rem}.s-cols .xa{font-size:.76rem}}}
 """

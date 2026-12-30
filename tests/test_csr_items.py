@@ -178,6 +178,36 @@ class Concepts(unittest.TestCase):
         self.assertEqual(got[3], "vgl_backpack_heavy_01_01_01")
         self.assertEqual(got[4], sum("First Legion" in s[1] for r in P["rows"] for s in [r[:2]] + r[6]) - 1)     # each piece, Harapi Legs is one row with both looks
 
+    def test_no_two_ships_with_one_name(self):
+        """Editions stand on the page of their ship, all others need a name of their own."""
+        with mock.patch.object(sc_stats, "SHIPS", sc_stats.sc_names.ShipIndex(cache=os.path.join(ROOT, "sc_ship_matrix.json"))):
+            self.assertTrue(sc_stats.SHIPS.load(allow_fetch=False))
+            got = sc_stats.spec_ships()
+        other, seen = {e[0] for L in sc_csr_items.SPECS.d["editions"].values() for e in L[1:]}, {}
+        for c, (n, _) in got.items():
+            if c not in other:
+                seen.setdefault(n, []).append(c)
+        self.assertEqual({n: L for n, L in seen.items() if len(L) > 1}, {})
+        self.assertEqual([got[c][0] for c in ("orig_600i", "orig_600i_touring", "vncl_glaive", "espr_glaive")], ["600i Explorer", "600i Touring", "Vanduul Glaive", "Glaive"])
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_the_nose_guns_of_an_idris(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; IT.sel=null; IT.kind='gun'; secItems(); itTable(); const a=El('#itT').innerHTML; const other=IT.d.list.filter(r=>r.x.own).map(r=>r.c).sort(), s={kind:'gun',lo:10,hi:10}; return [a,other,loFits(s,IT.d.by.klwe_massdriver_s10.x),itUnit('1','segments'),itUnit('2','segments'),itUnit(1,'m'),flOptions('gun',itRows().map(r=>flRead(IT.d,'gun',r,0)))[0][1].map(w=>w[0])];")
+        self.assertIn('data-item="klwe_massdriver_s10"', got[0])
+        self.assertEqual(got[1], ["hrst_laserbeam_bespoke", "klwe_massdriver_s10", "mrck_s10_aegs_idris_nose_s12_torpedo"])
+        self.assertEqual(got[6], [f"S{n}" for n in range(1, 11)])
+        self.assertEqual(got[2:6], [False, "segment", "segments", "m"])          # no other slot of that size offers them
+
+    @unittest.skipUnless(NODE, "needs node")
+    def test_a_suit_with_fixed_tools(self):
+        import test_csr_loadouts as L
+        got = L.page("section='items'; El('.it-r.s-sel').closest=()=>({offsetTop:0}); const go=c=>{ IT.sel=c; secItems(); return html(); }; return [go('argo_atls_geo'),go('aegs_gladius')]")
+        self.assertIn("Lawson Mining Laser", got[0])
+        self.assertIn("Running", got[0])
+        self.assertNotIn("Build Loadout", got[0])               # nothing on it can be changed
+        self.assertIn("Build Loadout", got[1])
+
     @unittest.skipUnless(NODE, "needs node")
     def test_every_piece_is_found_by_its_name(self):
         lost = node("(()=>{ const L=D.rows.map(([c,n,m,cl,g,i,sk])=>({c,n,m:D.makers[m]||'',cl,sk})); return L.flatMap(r=>[[r.c,r.n],...r.sk].filter(([c,n])=>{ const q=n.trim().toLowerCase().split(/\\s+/), F=itFound(r,q); return !F.some(f=>f===r?q.every(w=>(r.n+' '+r.m+' '+r.cl).toLowerCase().includes(w)):f.c===c); })); })()")
@@ -217,6 +247,8 @@ class Page(unittest.TestCase):
         self.assertEqual(bad, [])
 
     def test_every_kind_has_a_place(self):
+        self.assertEqual(node("['volt_rifle_energy_01','klwe_smg_energy_01','none_shotgun_ballistic_01','apar_hmg_ballistic_01','grin_tractor_01','kegr_fire_extinguisher_01','banu_melee_01','behr_gren_frag_01'].map(c=>itKind(of(c),c))"),
+                         ["weapon"] * 4 + ["tool"] * 4)          # no damage in the files doesn't make a rifle a tool
         self.assertEqual(node("[...new Set(D.rows.map(r=>itKind(D.specs[r[5]])))].filter(k=>!IT_KINDS.some(q=>q[0]===k))"), [])
         self.assertEqual(node("['rpod_s1_hrst_6x_s1','rpod_s3_fski_9x_s3','rsi_constellation_taurus_tractor_beam'].map(c=>itKind(of(c)))"), ["gun", "gun", "util"])
 

@@ -75,6 +75,8 @@ def ship(c, loc):
         return clean(loc.get((v.get(k) or "").lstrip("@").lower(), "")) if v is not None else ""
     o = {"size": B.num(a.get("Size")) if a is not None else None, "role": word("vehicleRole"), "career": word("vehicleCareer"),
          "ground": 1 if a is not None and a.get("SubType") == "Vehicle_GroundVehicle" else 0}
+    if v is None and a is not None and a.get("SubType") == "Vehicle_PowerSuit":          # the ATLS: its text says what it is for
+        o.update(role=B.label(B.words(c, loc)[1], "Focus"), ground=1)
     return {k: x for k, x in o.items() if x}
 
 
@@ -103,6 +105,10 @@ def main():
             of[c] = seen[key]
     files = B.fleet(rec, loc, read("sc_ships_game.json")["ships"])[0]
     ships = {c: ship(rec.parse(files[c]), loc) for c in specs["ships"] if c in files}
+    for base, L in specs.get("editions", {}).items():           # an edition whose text says nothing is for the same as its standard ship
+        for c, *_ in L[1:]:
+            if c in ships and base in ships and not ships[c].get("role") and ships[base].get("role"):
+                ships[c]["role"] = ships[base]["role"]
     with open(os.path.join(HERE, "sc_facets.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"version": specs["version"], "facets": facets, "of": of, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
     print(len(of), "items,", len(facets), "different,", len(ships), "ships")

@@ -202,7 +202,8 @@ async function repSave(f,v){
 }
 const repForm=(f,btn)=>{ const e=repOf(f).entry; return `<form data-repform="${attrEsc(f)}" style="display:flex;gap:.5rem;margin:.25rem 0 .2rem"><input class="s-inp" name="rep" inputmode="numeric" autocomplete="off" placeholder="Rep" aria-label="Your Rep With ${attrEsc(f)}" value="${e?fmt(e.rep):''}">${btn?'<button class="s-btn" type="submit">Save</button>':''}</form>`; };
 document.addEventListener('submit',e=>{ const f=e.target.closest('[data-repform]'); if(!f) return; e.preventDefault();
-  repSave(f.dataset.repform,f.rep.value.trim()).then(err=>{ const n=$('#repErr'); if(err&&n){ n.textContent=err; n.className='s-err'; } }); });
+  const k=f.dataset.repform, v=f.rep.value.trim(), had=repOf(k).entry, go=()=>repSave(k,v).then(err=>{ const n=$('#repErr'); if(err&&n){ n.textContent=err; n.className='s-err'; } });
+  if(!v&&had) sureAsk({at:f.rep,t:'Remove Your Rep?',n:`${facName(k)}, ${fmt(had.rep)}`,lost:1,go:'Remove'},go,()=>{ f.rep.value=fmt(had.rep); }); else go(); });
 const openShip=n=>{ SHIP=n; gotoSec('ship'); };
 document.addEventListener('click',e=>{
   const at=k=>{ const x=e.target.closest(`[data-${k}]`); return x&&x.dataset[k]; }; let v;
@@ -262,8 +263,10 @@ function podMeasure(src,n=0){
 // Where everything stands. S: [{ar: width over height, t: the number}], size(t,z): [width, height, left] of a number.
 // The outermost ship or number keeps 5 % of the width from the edge, the ships 5.5 % from each other. The room comes
 // from the two at the sides first (down to 72 %), then from the first (down to 90 %), then from the sides again
+// a narrow one, a phone: the names at the sides take two lines and stand over the first one's, in rem
+const podLow=w=>w<480?2.2:0;
 function podPlan(w,h,rem,S,size){
-  const gap=w*.055, edge=w*.05, top=Math.max(20,h*.04), floor=h-3.45*rem, ground=h-4.45*rem, m=S.length-1, A=S[0], u=size(A.t,100);
+  const gap=w*.055, edge=w*.05, top=Math.max(20,h*.04), low=podLow(w)*rem, floor=h-3.45*rem-low, ground=h-4.45*rem-low, m=S.length-1, A=S[0], u=size(A.t,100);
   const z=100*Math.min(w*(m?.53:.7)/u[0],h*.76/u[1]), num=size(A.t,z), full=Math.min(floor-top-Math.max(num[1]*.24,h*.12),w*(m?.595:.66)/A.ar);
   let area=full*full*A.ar/3.4, f=1, q=1, cx=w/2;
   const side=S.slice(1).map((s,j)=>{ const u=size(s.t,100), z=100*Math.min(w*[.165,.125][j]/u[0],h*[.36,.27][j]/u[1]), sh=Math.min(h*[.38,.29][j],w*[.202,.142][j]/s.ar,Math.sqrt(area/s.ar)); area=sh*sh*s.ar*.56; return {...s,z,sh,nw:size(s.t,z)[0]}; });
@@ -298,7 +301,7 @@ function podSvg(w,h,rem,top,all){
   // how long the first one is, over its name
   const F=P.first, m=T[0].s.size, a=Math.max(F.w*.42,3.6*rem), y=h-2.65*rem, line=!m?'':`<path class="ln" d="M${(F.x-a).toFixed(1)} ${(y-.3*rem).toFixed(1)}v${(.6*rem).toFixed(1)}M${(F.x+a).toFixed(1)} ${(y-.3*rem).toFixed(1)}v${(.6*rem).toFixed(1)}M${(F.x-a).toFixed(1)} ${y.toFixed(1)}H${(F.x-2.4*rem).toFixed(1)}M${(F.x+2.4*rem).toFixed(1)} ${y.toFixed(1)}H${(F.x+a).toFixed(1)}"/><text x="${F.x.toFixed(1)}" y="${(y+.29*rem).toFixed(1)}" text-anchor="middle" font-size="${(.84*rem).toFixed(1)}">${m[0].toFixed(1)} m</text>`;
   const lim=[F.x-F.w/2-.8*rem,F.x+F.w/2+.8*rem], sides=two=>P.side.map((b,j)=>label(T[j+1],j+1,b.slot+P.gap*(two?.5:1.1),b.x,by,two));
-  let L=sides(0); if(L.some((l,j)=>l.cut||(j?l.l<lim[1]:l.r>lim[0])||l.r-l.l>P.side[j].slot+P.gap*.7)) L=sides(1);
+  let L=sides(0); if(podLow(w)||L.some((l,j)=>l.cut||(j?l.l<lim[1]:l.r>lim[0])||l.r-l.l>P.side[j].slot+P.gap*.7)) L=sides(1);
   return [num(T[0].t,F.z,F.nx,F.ny)+P.side.map((b,j)=>group(T[j+1],b,P.ground+.1*rem,[.75,.62][j],L[j],num(T[j+1].t,b.z,b.x,b.ny,' b'))).join('')+group(T[0],F,P.floor-.1*rem,1.25,label(T[0],0,w*.7,F.x,base),'',line),F.x,F.w*.6];
 }
 function podDraw(){

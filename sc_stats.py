@@ -55,6 +55,8 @@ from datetime import datetime, timedelta, timezone
 import sc_afk
 import sc_names
 import sc_csr_data
+import sc_csr_filters
+import sc_csr_sure
 import sc_csr_items
 import sc_csr_loadouts
 import sc_csr_shiplog
@@ -68,6 +70,7 @@ import sc_csr_pages
 import sc_csr_placedata
 import sc_csr_places
 import sc_csr_ranks
+import sc_csr_shops
 import sc_csr_space
 import sc_csr_hold
 import sc_csr_bp
@@ -127,7 +130,7 @@ import sc_update_ui
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.45"
+CSR_VERSION = "2.0.0-beta.46"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -1310,6 +1313,7 @@ def support_info(state, recorder):
         secrets += codes
     except Exception as e:
         cwarn(f"support file, party: {e!r}")
+    names = {n for n in names if n.strip().lower() not in ("none", "unknown")}      # no players: "Scan error: None" became [Player]
     game = _sc_process_running()
     return {"version": CSR_VERSION, "folder": app_dir(), "channels": dirs, "scan": state.get("generated"), "error": state.get("error"),
             "config": {**cfg, "tlm": tlm, "updates": cfg.get("updates")},
@@ -1694,6 +1698,28 @@ def _revs(query):
 
 _FEED_AT = sc_feed.Places()
 _SITE_HOLD, _SITE_LOCK = sc_sites.Hold(), threading.Lock()
+_KEPT = sc_where.Kept()
+
+
+def _on_foot(snap):
+    state = ((snap or {}).get("actor") or {}).get("state") or {}
+    return state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True     # nothing sent: you can't have left
+
+
+def _keep_typed(data, srv):
+    """Mark the position in srv with "keep" while a /showlocation still holds."""
+    R, snap = _SHARD_READER, data.get("snapshot") or {}
+    if not R:
+        return
+    p = R.ground if "ground" in srv else R.pos if "pos" in srv else None
+    where = ((snap.get("actor") or {}).get("state") or {}).get("location") or {}
+    names = [h.get("display_name") for h in where.get("hierarchy") or [] if isinstance(h, dict)]
+    on = _KEPT.step(time.time(), p, srv.get("shard"), names, _on_foot(snap), _ship_speed(snap), data["log"].get("dead_at"))
+    R.kept = p["t"] if on else None
+    if on:
+        for k in ("ground", "pos"):
+            if k in srv and srv[k]["src"] == "showlocation":
+                srv[k]["keep"] = True
 
 
 def _site_now(data, srv):
@@ -1702,12 +1728,10 @@ def _site_now(data, srv):
     if not R or not srv.get("shard"):
         return {}
     snap = data.get("snapshot") or {}
-    state = (snap.get("actor") or {}).get("state") or {}
-    foot = state.get("locomotion") == "ON_FOOT" and not state.get("seat_name") if state else True      # nothing sent: you can't have left
-    v = _ship_speed(snap)
+    foot, v = _on_foot(snap), _ship_speed(snap)
     with _SITE_LOCK:
         at, more = _SITE_HOLD.step(time.time(), srv["shard"], foot, v, own(R.ground), own(getattr(R, "rough", None)),
-                                   data["log"].get("dead_at"))
+                                   data["log"].get("dead_at"), bool((srv.get("ground") or {}).get("keep")))
     return {k: q for k, q in (("site", at), ("close", more)) if q}
 
 
@@ -1715,9 +1739,9 @@ def _inside_now(data, srv):
     """The station or facility you are at, when it has a plan of its insides: one more to pick by hand. From your place on the ground or in
     the system, without one from the log's last place."""
     g, p = srv.get("ground"), srv.get("pos")
-    if g and g["age"] < 120:
+    if g and (g["age"] < 120 or g.get("keep")):
         return sc_sites.near_inside(g["body"], [g[k] for k in "xyz"])
-    if p and p["age"] < 120:
+    if p and (p["age"] < 120 or p.get("keep")):
         return sc_sites.near_inside(at=[p[k] * 1e6 for k in "xyz"])
     return sc_sites.near_inside(name=data["log"].get("place")) if srv.get("shard") else None
 
@@ -1749,6 +1773,7 @@ def live_payload(live, sv=None, sp=None):
                 see = _SHARD_READER.facing
                 if see and see["id"] == gnd["id"] and see["body"] == gnd["body"]:
                     srv["look"] = {"head": see["head"], "down": see["down"], "t": round(see["t"], 3), "age": round(time.time() - see["t"], 2)}
+            _keep_typed(data, srv)
             srv.update(_site_now(data, srv))
             inn = None if srv.get("site") else _inside_now(data, srv)
             if inn:
@@ -4734,6 +4759,10 @@ def spec_ships():
                 name = rest
         if name:
             out[cls] = (name, maker or game.get("man") or "")
+    others = {n for c, (n, _) in out.items() if not c.startswith("vncl_")}
+    for cls, (name, _) in out.items():              # the Vanduul's own beside Esperia's copy of it
+        if cls.startswith("vncl_") and name in others:
+            out[cls] = ("Vanduul " + name, "Vanduul")
     return out
 
 
@@ -4766,6 +4795,12 @@ def _bp_catalog_payload():
     return {"version": BPS.version, "n": len(rows), "rows": rows,
             "sets": _bp_sets(rows), "fams": _bp_families(rows), "meta": meta, "recipes": _RECIPES.payload(),
             "nospec": [r[0] for r in rows if not sc_csr_items.SPECS.of(r[2])]}
+
+
+def _paid_shop(name):
+    """Brand and place of a shop where both are certain, "" for the many whose code says little."""
+    low = (name or "").lower()
+    return _pretty_shop(name).replace(" \u00b7 ", ", ") if any(k in low for k, _ in _SHOP_BRANDS) else ""
 
 
 def _pretty_shop(name, cats=None):
@@ -8678,8 +8713,8 @@ def render_html(data):
             .replace("<!--__FRAME__-->", sc_csr_steel.FRAME_HTML)
             .replace("<!--__ABOUT__-->", sc_csr_about.html(CSR_VERSION))
             .replace("<!--__ICON__-->", sc_csr_steel.ICON + sc_csr_support.errors("csr"))
-            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
-            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
+            .replace("/*__STEEL_CSS__*/", sc_font.FACE + sc_csr_steel.STEEL_CSS + sc_csr_sure.SURE_CSS + sc_csr_pages.PAGES_CSS + sc_csr_ranks.RANKS_CSS + sc_csr_bp.BP_CSS + sc_csr_next.NEXT_CSS + sc_csr_pages2.PAGES2_CSS + sc_csr_pay.PAY_CSS + sc_csr_places.PLACES_CSS + sc_csr_spots.SPOTS_CSS + sc_csr_site.SITE_CSS + sc_csr_weather.WEATHER_CSS + sc_csr_mine.MINE_CSS + sc_csr_hold.HOLD_CSS + sc_csr_trades.TRADES_CSS + sc_csr_items.ITEMS_CSS + sc_csr_shops.SHOPS_CSS + sc_csr_filters.FILTERS_CSS + sc_csr_loadouts.LOADOUTS_CSS + sc_csr_shiplog.SHIPLOG_CSS + sc_csr_show.SHOW_CSS + sc_csr_lean.LEAN_CSS + sc_csr_tour.TOUR_CSS + sc_csr_downloads.DOWNLOADS_CSS + sc_csr_about.ABOUT_CSS + sc_csr_where.WHERE_CSS)
+            .replace("/*__STEEL_JS__*/", sc_csr_steel.STEEL_JS + sc_csr_sure.SURE_JS + sc_csr_pages.PAGES_JS + sc_csr_ranks.RANKS_JS + sc_csr_bp.BP_JS + sc_csr_next.NEXT_JS + sc_csr_pages2.PAGES2_JS + sc_csr_pay.PAY_JS + sc_csr_space.SPACE_JS + sc_csr_places.PLACES_JS + sc_csr_spots.SPOTS_JS + sc_csr_site.SITE_JS + sc_csr_weather.WEATHER_JS + sc_csr_mine.script() + sc_csr_hold.HOLD_JS + sc_csr_trades.TRADES_JS + sc_csr_items.script() + sc_csr_shops.SHOPS_JS + sc_csr_filters.script() + sc_csr_loadouts.script() + sc_csr_show.script() + sc_csr_tour.TOUR_JS + sc_csr_downloads.DOWNLOADS_JS + sc_csr_about.ABOUT_JS + sc_csr_where.script())
             .replace("<!--__TERMINAL__-->", sc_csr_load.TERMINAL_HTML + sc_csr_support.WINDOW_HTML)
             .replace("__CSR_VERSION__", CSR_VERSION)
             .replace("__CSR_CONTACT__", CSR_CONTACT)
@@ -9262,13 +9297,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 </head>
 <body>
 <!--__FRAME__-->
-<div class="modal-back" id="quitModal">
-  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="quitT">
-    <div class="mh" id="quitT">Quit CSR?</div>
-    <div class="mb">Kestrel disconnects and alerts stop.</div>
-    <div class="mactions"><button class="mbtn ghost" id="quitNo" type="button">Cancel</button><button class="mbtn go" id="quitGo" type="button">Quit CSR</button></div>
-  </div>
-</div>
 <div class="modal-back" id="refreshModal">
   <div class="modal rfm">
     <div class="mh">Refresh Data</div>
@@ -9376,7 +9404,6 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
         <label for="mdl3d">3D Models</label><input type="checkbox" class="sw" id="mdl3d">
         <label for="dlLimit">Size Limit</label><span class="selwrap"><select id="dlLimit"><option value="">No Limit</option><option value="500">500 MB</option><option value="1000">1 GB</option><option value="2000">2 GB</option><option value="3000">3 GB</option></select></span>
         <label for="dlDays">Remove If Unused For</label><span class="selwrap"><select id="dlDays"><option value="">Never</option><option value="30">30 Days</option><option value="90">90 Days</option><option value="180">180 Days</option></select></span>
-        <div class="dl-ask" id="dlAsk" role="alert" hidden><span id="dlAskT"></span><button type="button" class="s-btn s y" id="dlYes">Remove</button><button type="button" class="s-btn s" id="dlNo">Cancel</button></div>
         <label for="dlPause">Pause While the Game Runs</label><input type="checkbox" class="sw" id="dlPause">
       </div>
       <div class="dl-ft" id="dlAll"><button type="button" class="s-btn s">Remove All</button><button type="button" class="s-btn s">Download All</button></div>
@@ -10135,7 +10162,24 @@ $('#themeBtn').onclick=()=>{
 };
 
 // ---- local-app mode: in-page Refresh (only when served by the CSR app) ----
-function modal(id,on){ const m=$('#'+id); if(m) m.classList.toggle('on', on); }
+function modal(id,on){ const m=$('#'+id); if(!m) return; const was=m.classList.contains('on'); m.classList.toggle('on', on); if(POPS[id]&&was!==!!on) popFocus(id,on); }
+// The import list, Read Ranks, the update window and the boxes of Loadouts: Tab stays inside, Escape closes from anywhere,
+// the focus goes back to the button that opened it.
+const POPS={sup:()=>$('#supC').click(), refreshModal:()=>modal('refreshModal',false), offlineModal:()=>modal('offlineModal',false), ownModal:()=>modal('ownModal',false), rkModal:()=>rkClose()}, popFrom={};
+function popFocus(id,on){
+  if(on){ popFrom[id]=document.activeElement; return; }
+  const b=popFrom[id]; popFrom[id]=null; if(b&&b!==document.body&&b.isConnected&&b.getClientRects().length) b.focus({preventScroll:true}); else if(id==='refreshModal') $('#scopeBtn').focus();   // its button is in a menu that is closed by now
+}
+function popKey(e){
+  if((e.key!=='Tab'&&e.key!=='Escape')||$('#csrTerm.on')) return;
+  const m=$('#sup.on')||$('.uback.on')||$('#offlineModal.on')||$('#refreshModal.on')||$('#ownModal.on')||$('#rkModal.on')||$('.hg-o'); if(!m) return;
+  if(e.key==='Escape'){ const shut=m.id?POPS[m.id]:m.className==='hg-o'&&hgShut; if(shut){ e.preventDefault(); e.stopPropagation(); shut(); } return; }   // the update window has its own
+  const f=[...m.querySelectorAll('button,a[href],input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&x.tabIndex>=0&&x.getClientRects().length&&getComputedStyle(x).visibility!=='hidden');
+  if(!f.length){ e.preventDefault(); return; }
+  const i=f.indexOf(document.activeElement), out=!m.contains(document.activeElement);
+  if(out||(e.shiftKey?i===0:i===f.length-1)){ e.preventDefault(); f[e.shiftKey?f.length-1:0].focus(); }
+}
+document.addEventListener('keydown',popKey,true);
 // ---- Kestrel K-7: made for a tablet. Opening it shows a code to scan on a device on the
 // same network, with the PC as the fallback.
 function kestrelPlace(){
@@ -10190,7 +10234,7 @@ function kestrelRender(st){
     <div class="dmnote">Windows asks to allow CSR on the network once. Allow private networks.</div>${rec}`;
   $('#kCopy').onclick=()=>copyText(ph.url, ok=>{ $('#kCopy').textContent=ok?'Copied':'Copy failed';
     setTimeout(()=>{ const b=$('#kCopy'); if(b) b.textContent='Copy link'; },1600); });
-  $('#kNew').onclick=()=>confirmBtn($('#kNew'),'Confirm. Old links stop working.',()=>{
+  $('#kNew').onclick=()=>sureAsk(NEW_LINK,()=>{
     tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) $('#kErr').textContent=res.error||'Could not save.'; kestrelLoad(); })
       .catch(()=>{ $('#kErr').textContent='CSR is not running. Start it again.'; }); });
 }
@@ -10220,7 +10264,7 @@ fetch('/api/status').then(r=>r.ok?r.json():Promise.reject()).then(s=>{
 // The polling interval is started further down, immediately after POLL_MS and
 // pollStatus are declared — calling setPollRate() from here would hit the temporal
 // dead zone on POLL_MS and abort the rest of this script.
-$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); };
+$('#refreshBtn').onclick=()=>{ openScope(false); modal('refreshModal',true); $('#rfGo').focus(); };
 /*__UPDATE_JS__*/
 $('#rfCancel').onclick=()=>modal('refreshModal',false);
 function runRefresh(full){
@@ -10233,7 +10277,7 @@ function runRefresh(full){
       if(res.ok){ CSRTerm.finish(()=>location.reload()); }
       else{ CSRTerm.fail('The refresh failed. Try again.'); }
     }).catch(()=>{ CSRTerm.fail('CSR is not running. Start it again.'); });
-  }).catch(()=>modal('offlineModal',true));
+  }).catch(()=>{ modal('offlineModal',true); $('#offClose').focus(); });
 }
 $('#rfGo').onclick=()=>runRefresh(false);
 $('#rfFull').onclick=()=>runRefresh(true);
@@ -10401,23 +10445,16 @@ pollStatus();
 { const bb=$('#bellBtn'), bc=$('#bellClear');
   if(bb) bb.onclick=e=>{ e.stopPropagation();
     bellMenu(!$('#bellMenu').classList.contains('on')); };
-  if(bc) bc.onclick=e=>{ e.stopPropagation();
-    // ack every one so the server stops re-sending them to this or any other tab
-    NOTIF.forEach(v=>fetch('/api/events-ack',{method:'POST',body:JSON.stringify({id:v.id})}).catch(()=>{}));
-    NOTIF.length=0; notifUnread=0; renderBell(); };
+  if(bc) bc.onclick=e=>{ e.stopPropagation(); if(!NOTIF.length) return;
+    sureAsk({t:'Clear All Alerts?',n:plural(NOTIF.length,'Alert'),lost:1,go:'Clear All'},()=>{
+      // ack every one so the server stops re-sending them to this or any other tab
+      NOTIF.forEach(v=>fetch('/api/events-ack',{method:'POST',body:JSON.stringify({id:v.id})}).catch(()=>{}));
+      NOTIF.length=0; notifUnread=0; renderBell(); }); };
   document.addEventListener('click',e=>{ if(!e.target.closest('.bellwrap')) bellMenu(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#bellMenu').classList.contains('on')){ bellMenu(false); bb.focus(); } });
 }
 renderBell();
-function quitAsk(){ openScope(false); modal('quitModal',true); $('#quitNo').focus(); }
-function quitShut(){ modal('quitModal',false); $('#scopeBtn').focus(); }
-$('#quitNo').onclick=quitShut;
-$('#quitGo').onclick=()=>{ quitShut(); csrShutdown(); };
-$('#quitModal').onclick=e=>{ if(e.target.id==='quitModal') quitShut(); };
-document.addEventListener('keydown',e=>{
-  if(!$('#quitModal').classList.contains('on')) return;
-  if(e.key==='Escape'){ e.preventDefault(); e.stopPropagation(); quitShut(); }
-  else if(e.key==='Tab'){ e.preventDefault(); $(document.activeElement.id==='quitNo'?'#quitGo':'#quitNo').focus(); }
-},true);
+function quitAsk(){ openScope(false); sureAsk({at:$('#scopeBtn'),t:'Quit CSR?',b:'Kestrel disconnects and alerts stop.',go:'Quit CSR'},csrShutdown); }
 function csrShutdown(){
   setStatus(CSR_STATE,'Shutting down…');
   fetch('/api/shutdown',{method:'POST'}).catch(()=>{});
@@ -10486,7 +10523,7 @@ function setShow(name){
   $('.set-r').scrollTop=0; if(name==='downloads') dlLoad(); if(name==='about') abGo(true);
 }
 function setOpen(name){
-  if(!SERVED&&name!=='about'){ modal('offlineModal',true); return; }
+  if(!SERVED&&name!=='about'){ modal('offlineModal',true); $('#offClose').focus(); return; }
   setTabs.forEach(b=>{ b.style.display=SERVED||b.dataset.set==='about'?'':'none'; });      // a page opened as a file has only About
   const u=window.CSR_UPDATES||{}, waiting=u.target||(u.phase&&u.phase!=='idle');
   setFrom=document.activeElement;
@@ -10537,6 +10574,7 @@ function tlmRecText(r,chs){
     : r.why==='free' ? 'Telemetry is off in the game, or the game is still loading.' : 'Telemetry off in the game';
   return 'Game not running';
 }
+const NEW_LINK={t:'Make a New Link?',b:'Old links and devices stop working.',lost:1,go:'New Link'};
 function tlmErr(t){ $('#tlmErr').textContent=$('#kesErr').textContent=t||''; }
 function tlmPost(path,body){
   return fetch(path,{method:'POST',body:JSON.stringify(body||{})}).then(r=>r.json());
@@ -10577,7 +10615,7 @@ function tlmRenderChannels(chs){
   });
 }
 function tlmRender(st){
-  const s=st.settings||{};
+  const s=st.settings||{}; tlmHas.keep_days=s.keep_days??null; tlmHas.max_mb=s.max_mb??null;
   tlmRenderChannels(st.channels);
   $('#tlmRecord').checked=!!s.record;
   $('#tlmDetail').value=s.detail||'normal';
@@ -10610,7 +10648,9 @@ function tlmRender(st){
   tlmLive(st);
 }
 // the parts that change while the game runs
+const tlmHas={disk:0,keep_days:null,max_mb:null};
 function tlmLive(st){
+  tlmHas.disk=st.disk||0;
   $('#tlmRec').textContent=tlmRecText(st.recorder,st.channels);
   $('#tlmPort').style.display=(st.recorder||{}).state==='off'&&(st.recorder||{}).why==='reserved'?'':'none';
   const cap=st.settings&&st.settings.max_mb;
@@ -10632,21 +10672,24 @@ function tlmLoad(){
 }
 $('#tlmRecord').onchange=e=>tlmSave({record:e.target.checked});
 $('#tlmDetail').onchange=e=>tlmSave({detail:e.target.value});
-$('#tlmKeep').onchange=e=>tlmSave({keep_days:e.target.value===''?null:+e.target.value});
-$('#tlmMax').onchange=e=>tlmSave({max_mb:e.target.value===''?null:+e.target.value});
+// a shorter time or a smaller limit deletes recordings right away
+const tlmLess=(e,key,over)=>{ const v=e.target.value===''?null:+e.target.value, was=tlmHas[key], go=()=>tlmSave({[key]:v}), t=e.target.selectedOptions[0].textContent;
+  if(v!=null&&(was==null||v<was)&&over(v)) sureAsk({at:e.target,t:'Delete Older Recordings?',n:key==='max_mb'?`Over ${t}`:`Older Than ${capWords(t)}`,b:'Career stats stay.',lost:1,go:'Delete'},go,tlmLoad); else go(); };
+$('#tlmKeep').onchange=e=>tlmLess(e,'keep_days',()=>tlmHas.disk>0);
+$('#tlmMax').onchange=e=>tlmLess(e,'max_mb',v=>tlmHas.disk>v*1e6);
 $('#tlmPhone').onchange=e=>tlmSave({phone:e.target.checked});
 $('#tlmReadName').onchange=e=>tlmSave({read_name:e.target.checked});
 $('#tlmReadClip').onchange=e=>tlmSave({read_clip:e.target.checked});
 $('#tlmPowerKeys').onchange=e=>tlmSave({power_keys:e.target.checked});
 $('#tlmRelaySave').onclick=()=>{ const i=$('#tlmRelay'),v=i.value.trim(); if(v){ i.value=''; tlmSave({relay:v}); } };
 $('#tlmRelay').onkeydown=e=>{ if(e.key==='Enter') $('#tlmRelaySave').click(); };
-$('#tlmRelayOff').onclick=()=>tlmSave({relay:null});
-$('#tlmNewLink').onclick=()=>{
+$('#tlmRelayOff').onclick=()=>sureAsk({t:'Remove Server?',n:$('#tlmRelayHost').textContent,lost:1,go:'Remove'},()=>tlmSave({relay:null}));
+$('#tlmNewLink').onclick=()=>sureAsk(NEW_LINK,()=>{
   tlmErr('');
   tlmPost('/api/telemetry/new-link').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not save.'); tlmLoad(); })
     .catch(()=>tlmErr('CSR is not running. Start it again.'));
-};
-$('#tlmDeleteAll').onclick=()=>confirmBtn($('#tlmDeleteAll'),'Confirm. Deletes every recording. Career stats stay.',()=>{
+});
+$('#tlmDeleteAll').onclick=()=>sureAsk({t:'Delete All Recordings?',n:tlmMB(tlmHas.disk),b:'Career stats stay.',lost:1,go:'Delete'},()=>{
   tlmErr('');
   tlmPost('/api/telemetry/delete-all').then(res=>{ if(!res.ok) tlmErr(res.error||'Could not delete.'); tlmLoad(); })
     .catch(()=>tlmErr('CSR is not running. Start it again.'));
@@ -11537,6 +11580,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     self._send(500, "{}")
             elif p == "/api/3d":
                 self._send(*sc_show.answer(self.path, sc_is_running, show_on))
+            elif p == "/api/shops":
+                self._send(*sc_csr_shops.answer(self.headers.get("If-None-Match")))
+            elif p == "/api/paid":
+                q = {k: v[0] for k, v in urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query).items()}
+                who = _owned_account(q)
+                self._send(200, json.dumps(sc_csr_shops.paid(who[3], _paid_shop, sc_csr_items.SPECS.d.get("also", {})) if who else {}))
             elif p == "/api/specs":
                 self._send(*sc_csr_items.answer(spec_ships, self.headers.get("If-None-Match"), "ptu" if "v=ptu" in self.path else ""))
             elif p == "/api/site":

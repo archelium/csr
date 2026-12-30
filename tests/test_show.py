@@ -88,12 +88,17 @@ class Answers(unittest.TestCase):
         self.assertEqual(call(["c", "h", "b", "gone"], "c", "m"), [["C~m", "c", None], ["H~m", "h", None], ["B~m", "b", ["on c"]]])
         self.assertEqual(call(["c", "h", "b"], "c", "f"), [["C~f", "c", None], ["B~m", "b", ["usual f"]]])      # no female helmet
         self.assertEqual(call(["c", "h"], "h", "f"), [["C~m", "c", None], ["H~m", "h", None]])                  # the page's own piece decides the body
-        self.assertEqual(node(f"return [['c','h'],['c'],['gone']].map(L=>shPieces(L,{json.dumps(m)},'c','m',true).map(p=>p[0]))"), [["C~m", "H~m"], ["C~m", "head~m"], []])
+        self.assertEqual(node(f"return [['c','h'],['c'],['gone']].map(L=>shPieces(L,{json.dumps(m)},'c','m',true).map(p=>p[0]))"), [["C~m", "H~m", "body~m", "face~m"], ["C~m", "body~m", "face~m", "hair~m"], []])
+        m["u"] = {"id": "U_heavy_suit", "slot": "undersuit", "g": "f", "back": None}
+        self.assertEqual(node(f"return [[],['u']].map(L=>shPieces(L,{json.dumps(m)},'x','f',true).map(p=>p[0]))"), [["body~f", "face~f", "hair~f"], ["U_heavy_suit~f", "face~f", "hair~f"]])      # no gear: underwear. An undersuit covers the body
+        m["q"] = {"id": "qrt_combat_heavy_helmet_03_01_01", "slot": "helmet", "g": "mf", "back": None}
+        self.assertEqual(node(f"return shPieces(['q'],{json.dumps(m)},'q','m',true).map(p=>p[0])")[1:], ["body~m", "neck~m"])
+        self.assertEqual(node("const w=(h,...k)=>shStance(h,k.map(x=>[x]));return [w('','a_light_core~m','a_heavy_helmet~m'),w('','a_heavy_arms~m'),w('p','a_heavy_arms~m'),w('a')]"), ["a", "w", "r", "p"])
 
     def test_every_listed_skin_has_a_model_and_both_pictures(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
             m = json.load(fh)
-        self.assertEqual(set(m["hand"]), set(m["items"]["hand"]))
+        self.assertEqual(set(m["hand"]), {k for k in m["items"]["hand"] if not k.startswith("case_")})
         skins = [c for v in m["hand"].values() for c, _ in v]
         self.assertEqual(len(skins), len(set(skins)))
         for size in ("480", "960"):
@@ -200,6 +205,15 @@ def node(js, data=None):
     code = "const matchMedia=()=>({matches:false});" + sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + "const DATA=" + json.dumps(data) + ";process.stdout.write(JSON.stringify((()=>{" + js + "})()))"
     r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)       # too long for a command line
     if r.returncode:
+        raise AssertionError(r.stderr[-1500:])
+    return json.loads(r.stdout)
+
+
+def node_later(js):
+    """node() for an answer that takes a moment"""
+    code = "const matchMedia=()=>({matches:false});" + sc_csr_show.SHOW_MODEL_JS + sc_csr_show_gl.SHOW_GL + ";(async()=>{" + js + "})().then(r=>process.stdout.write(JSON.stringify(r)))"
+    r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    if r.returncode or not r.stdout:
         raise AssertionError(r.stderr[-1500:])
     return json.loads(r.stdout)
 
@@ -386,6 +400,33 @@ class Page(unittest.TestCase):
         for c, part in (("anvl_hornet_f7cm_mk2_ball_turret", True), ("AEGS_Retaliator_Module_Front_Cargo", True), ("ANVL_Hornet_F7CM_Mk2", False), ("AEGS_Gladius", False), ("RSI_Constellation_Phoenix_Emerald", False)):
             self.assertIs(sc_show._part(c), part, c)
 
+    def test_torpedoes_in_the_nose_of_the_idris(self):
+        """The launcher is no stock part: its torpedoes hang there only when a loadout has them"""
+        with open(os.path.join(ROOT, "sc_missiles.json"), encoding="utf-8") as fh:
+            d = json.load(fh)
+        nose = "hardpoint_nose_railgun"
+        for ship in ("aegs_idris_p", "aegs_idris_m"):
+            self.assertEqual(len([p for p in d["ships"][ship] if p.startswith(nose + "/")]), 20)
+        got = node(f"return [null,{{}},{{'{nose}':'klwe_massdriver_s10'}},{{'{nose}':'mrck','{nose}/missile_01_attach':'misl_s12_cs_behr_executor','{nose}/missile_02_attach':''}}].map(G=>shHang(DATA,'aegs_idris_p',G).map(r=>[r[0],r[1]]))", d)
+        self.assertEqual(got, [[], [], [], [[nose + "/missile_01_attach", "misl_s12_cs_behr_executor"]]])
+
+    def test_fire_and_launch_come_with_what_is_hung(self):
+        src = sc_csr_show.SHOW_JS
+        line = next(l for l in src.splitlines() if l.startswith("const shFresh="))
+        r = subprocess.run([NODE, "-"], input=line + ";const v=(a,n)=>({armed:()=>a,loaded:()=>n}),h=(...k)=>x=>k.includes(x);process.stdout.write(JSON.stringify([shFresh(v(true,20),h('#shFire')),shFresh(v(true,20),h('#shFire','#shLaunch')),shFresh(v(false,0),h('#shFire')),shFresh(v(false,0),h())]))", capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(json.loads(r.stdout), [True, False, True, False])
+        self.assertRegex(src, r"async function shRacks.*shFresh")
+
+    def test_a_module_takes_the_place_of_the_stock_one(self):
+        """The stock turret is part of the hull. Another one hides it with its guns and brings places for its own."""
+        js = """const O={J:{joints:[{},{}],mounts:[{path:'wing',size:3,joint:-1,p:[0,0,0],q:[0,0,0,1]},{path:'top/l',size:3,joint:1,p:[0,0,0],q:[0,0,0,1]},{path:'top',size:0,stock:'Ball',off:[1],joint:-1,p:[0,1,0],q:[0,0,0,1]},{path:'bay',size:0,stock:'cap',joint:-1,p:[0,0,0],q:[0,0,0,1]}]},v:0};
+          const v={obj:[O],v:0,add:async(k,c)=>{if(c==='none')throw Error('none');return{key:c,J:{mounts:c==='pod'?[{path:'x/gun',size:2,joint:-1,p:[1,0,0],q:[0,0,0,1]}]:[]}}},dockPaint:()=>null,need:()=>[],paintOf(){},pose(){},fit(){},wake(){},drop(){}};
+          const say=()=>[v.obj.slice(1).map(o=>o.at.path+'='+o.key+(o.at.o===O?'':'^')).sort(),[...O.off||[]],v.lost],go=w=>Show3D.prototype.guns.call(v,w);
+          return (async()=>{const R=[];for(const w of [{wing:'a','top/l':'b'},{wing:'a','top/l':'b',top:'ball'},{wing:'a','top/l':'',top:'pod','top/x/gun':'b'},{wing:'a','top/l':'',top:'pod','top/x/gun':'c'},{wing:'a','top/l':'',top:'',bay:''},{wing:'a','top/l':'b',top:'none',bay:'none'},{wing:'a','top/l':'b'}]){await go(w);R.push(say());}return R;})()"""
+        stock = [["bay=cap", "top/l=b", "wing=a"], [], []]
+        self.assertEqual(node_later(js), [stock, stock, [["bay=cap", "top/x/gun=b^", "top=pod", "wing=a"], [1], []], [["bay=cap", "top/x/gun=c^", "top=pod", "wing=a"], [1], []],
+                                          [["wing=a"], [1], []], [["wing=a"], [1], [["top", "none"], ["bay", "none"]]], stock])
+
     def test_modules_have_models_of_their_own(self):
         """They hang on the ship like guns. The page of a module shows the module, not its ship."""
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
@@ -395,6 +436,65 @@ class Page(unittest.TestCase):
         L += ["argo_mpuv_module_" + k for k in ("1c_cargopod", "1p_passengerpod", "1t_cargogrid")] + ["rsi_aurora_mk2_module_cargo", "rsi_aurora_mk2_module_missile"]
         self.assertEqual([c for c in L if (s.hand(c) or {}).get("hand") != "gun"], [])
         self.assertEqual(m["items"]["ship"]["argo_mpuv_base"], m["items"]["ship"]["argo_mpuv_1t"])
+
+    ACT = """const N=()=>{},g=new Proxy({},{get:()=>N}),V=Object.create(Show3D.prototype);let T=5000;performance.now=()=>T;
+      const J=[{name:'root',parent:-1},{name:'bolt',parent:0},{name:'muzzle_flash',parent:0},{name:'muzzle_flash_L',parent:0}];
+      const O={J:{joints:J,mats:[],draws:[]},pts:[],m:Show3D.M4.id(),pose:{},key:'w',jt:0};Object.assign(V,{g,obj:[O],dg:1,wake:N,fit:N,tex:N});
+      const I=[0,0,0,1],C={bolt:{f:10,e:10,t:{1:[[0],[I],[0,5,10],[[0,1,0],[0,1,.5],[0,1,0]]]}},open:{f:10,e:5,t:{1:[[],[],[0,5],[[0,1,0],[0,3,0]]]}}};
+      const arm=m=>{V.acts({o:[0,1,0],j:[[-1,[0,0,0,...I]],[0,[0,1,0,...I]],[0,[0,1,-1,...I]],[0,[.5,1,-1,...I]]],c:C});V.arm2({m,st:{}})},base={n:'Semi',k:'single',rpm:60,pel:1,fx:{},fire:{l:[[['bolt',0,0]]]}};
+      const run=s=>{for(let i=0;i<s*20;i++){T+=50;const t=T/1000;V.hands(t,.05);V.acting(t);V.shoot(t,.05)}},bolt=()=>[...O.W[1]].slice(12,15).map(x=>+x.toFixed(2));"""
+
+    def test_a_clip_moves_its_part_and_gives_it_back(self):
+        got = node(self.ACT + "arm([base]);const A=[bolt()];V.play('bolt');run(.5);A.push(bolt());run(1);A.push(bolt());V.play('open',{slot:'mode'});run(3);A.push(bolt());return A")
+        self.assertEqual(got, [[0, 0, 0], [0, 0, .5], [0, 0, 0], [0, 2, 0]])
+
+    def test_stowed_and_ready(self):
+        """A weapon starts ready. Stowed it neither fires nor reloads nor switches, and it comes back to the shape it had."""
+        got = node(self.ACT + """C.shut={f:30,e:1,t:{1:[[],[],[0],[[0,1,0]]]}};C.long={f:30,e:1,t:{1:[[],[],[0],[[0,1,2]]]}};C.re={f:10,e:10,t:{2:[[],[],[0,10],[[0,1,-1],[0,1,-1]]]}};
+          V.acts({o:[0,1,0],j:[[-1,[0,0,0,...I]],[0,[0,1,0,...I]],[0,[0,1,-1,...I]],[0,[.5,1,-1,...I]]],c:C});V.arm2({m:[base,{...base,n:'B'}],st:{idle:[[['long',0,0]]],stow:[[['shut',0,0]]]},empty:{l:[[['re',0,0]]]}});
+          const A=[bolt()];run(1);A.push(V.stow(true)>0,V.stow(true));run(1);A.push(bolt());V.fire(true);run(1);A.push(!!V.trig,V.gun?1:0,V.reload(),V.switch(1));V.stow(false);run(1);A.push(bolt());V.fire(true);A.push(!!V.trig);V.fire(false);A.push(V.reload()>0);run(2);A.push(bolt());return A""")
+        self.assertEqual(got, [[0, 0, 2], True, 0, [0, 0, 0], False, 0, 0, 0, [0, 0, 2], True, True, [0, 0, 2]])
+
+    def test_a_shot_brings_the_flash_of_its_mode(self):
+        got = node(self.ACT + "arm([{...base,fx:{fl:[['muz',5,5,1,0,.4,.4,.07,1,0,[1,1,1]]],sp:[10,3,20,.2,[1,.5,0]]}}]);V.tex=N;V.fire(true);run(.05);const A=[O.act.fl.length,O.act.fl[0].x.fl[0][0]];V.fire(false);run(1);A.push(O.act.fl.length);return A")
+        self.assertEqual(got, [1, "muz", 0])
+
+    def test_one_pull_one_shot_and_every_barrel_in_turn(self):
+        self.assertEqual(node(self.ACT + "arm([base]);V.fire(true);run(3);const n=V.gun?[...V.gun.values()][0].n:0;V.fire(false);return n"), 1)
+        two = "const m={...base,sm:'%s',seq:[[.2,'muzzle_flash',8],[.2,'muzzle_flash_L',8]]};arm([m]);const A=[];for(let i=0;i<2;i++){V.bolts=[];V.fire(true);run(.05);A.push([V.bolts.length,+V.bolts[0].p[0].toFixed(1)]);run(.5);A.push([...V.gun.values()][0].n);V.fire(false);run(.5)}return A"
+        self.assertEqual(node(self.ACT + two % "I"), [[8, 0], 1, [8, .5], 1])          # Individually: one barrel a pull
+        self.assertEqual(node(self.ACT + two % "A")[1], 2)                              # Automatically: all of them
+        self.assertGreater(node(self.ACT + two % "L")[1], 2)                            # Looping: as long as it is held
+
+    def test_bullet_and_laser_in_turn(self):
+        """The Killshot fires both, each with its own ammo."""
+        two = "arm([{...base,sm:'L',seq:[[.1,'muzzle_flash',1,{s:600,c:[1,.5,0]}],[.1,'muzzle_flash',1,{s:900,c:[1,0,0]}]]}]);V.fire(true);run(.2);return V.bolts.slice(0,2).map(b=>[b.c,b.v>0])"
+        self.assertEqual(node(self.ACT + two), [[[1, .5, 0], True], [[1, 0, 0], True]])
+
+    def test_hot_gun_changes_over_and_opens(self):
+        hot = "const m={...base,k:'rapid',rpm:600,ht:10,heat:.4,hot:{...base,k:'beam',hs:50}};arm([m]);V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:25};V.obj[0].act.g.over={l:[[['open',0,0]]]};const A=[];V.fire(true);run(.7);A.push(O.act.hot);run(1.5);A.push(V.trig,O.act.shut>T/1000);return A"
+        self.assertEqual(node(self.ACT + hot), [True, False, True])
+
+    HEAT = "V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:10,timeTillCoolingStarts:.5,glow:[500,4],slow:[.8,.2]};"
+
+    def test_a_mode_that_spends_heat(self):
+        """Model-K2: a Semi shot costs 40 heat. Auto heats it up, at 40 it is ready, after the shot the view is back in Auto."""
+        k2 = "arm([{...base,k:'rapid',rpm:600,ht:5},{...base,k:'single',rpm:200,hc:40}]);" + self.HEAT + "const a=O.act,A=[V.needs(1),V.ready(1),V.ready(0)];V.switch(1);V.fire(true);A.push(!!V.trig,a.h);V.switch(0);V.fire(true);run(.95);V.fire(false);A.push(a.h>=40,V.ready(1));V.switch(1);const h=a.h;V.fire(true);run(.1);V.fire(false);A.push(h-a.h);run(.5);A.push(a.mode);return A"
+        self.assertEqual(node(self.ACT + k2), [.4, False, True, False, 0, True, True, 40, 0])
+
+    def test_heat_glow_rises_and_fades(self):
+        glow = "arm([{...base,k:'rapid',rpm:600,ht:5}]);" + self.HEAT + "const a=O.act,A=[a.glow];V.fire(true);run(.5);A.push(a.glow);run(.5);A.push(a.glow);V.fire(false);run(1);A.push(a.glow);run(9);A.push(a.glow,a.h);return A"
+        a = node(self.ACT + glow)
+        self.assertEqual((a[0], a[4], a[5]), (0, 0, 0))
+        self.assertTrue(0 < a[1] < a[2] and 0 < a[3] < a[2], a)
+
+    def test_what_every_weapon_does_is_complete(self):
+        with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
+            m = json.load(fh)
+        s = sc_show.Store(m, tempfile.gettempdir())
+        self.assertGreater(len(m["items"]["act"]), 80)
+        self.assertEqual([k for k in m["items"]["act"] if k not in m["items"]["hand"] or not s.hand(m["hand"][k][0][0])["act"]], [])
+        self.assertEqual(s.hand("klwe_ubarrel_flsh_s1")["act"], 0)
 
     def test_matte_metal_only_where_a_skin_asks(self):
         """The front of the K2 Metallic Gray is matte and darker than its body in the game. As a rule for every skin like it gold turned brown."""
@@ -478,7 +578,7 @@ class Page(unittest.TestCase):
         self.assertEqual([k for k in d["weapons"] if k not in m["hand"]], [])
         self.assertTrue(all(len(f) == 7 for v in d["armor"].values() for f in v.values()))
         self.assertTrue(all(len(v["c"]) == 3 and all(len(v[k]) == 7 for k in "lroub" if k in v) for v in d["weapons"].values()))
-        self.assertEqual({k: sorted(v) for k, v in d["poses"].items()}, {k: ["f", "m"] for k in "arp"})
+        self.assertEqual({k: sorted(v) for k, v in d["poses"].items()}, {k: ["f", "m"] for k in "aprw"})
 
     ID = [0, 0, 0, 0, 0, 0, 1]
 

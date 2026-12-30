@@ -530,6 +530,8 @@ def look_pop(ocr, strip, near=(), window=game_window, shot=grab, now=time.time):
             mem = top[0][0]
     pos, seen = pos_in(lines), []
     exact = sc_zonetext.read(raw, cw, ch, (w, h), near)[0]
+    if not exact and sc_zonetext.find(raw, cw, ch, (w, h)):        # there is text, of a size nobody expected
+        exact = sc_zonetext.read(raw, cw, ch, (w, h), near)[0]
     if exact:
         return "text", [g for g in got if g], None, mem, [], exact
     # Windows' recognition: the zone lines larger, until two readings of this picture agree
@@ -645,6 +647,7 @@ class Reader:
         self.grounds = []
         self.ground = None          # {"x", "y", "z" in km from the middle of "body", "t", "err", "src"}
         self.rough = None           # the same, a reading too coarse or too odd for the marker. It still tells roughly where you are
+        self.kept = None            # the time of a /showlocation that still holds (sc_where.Kept), it doesn't get too old
         self.facing = None          # {"head": degrees from north, "down", "t", "id", "body"}, only while the camera is level
         self.pop = None             # {"id": shard, "shard": players, "srv": players, "t": when}
         self.strip, self.seen, self.up = Strip(), [], None

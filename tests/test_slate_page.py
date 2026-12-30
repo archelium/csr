@@ -80,6 +80,11 @@ class PageTests(unittest.TestCase):
         self.assertNotIn("TriggerGameAction", self.html)
         self.assertNotIn(":2942", self.html)
 
+    def test_navs_list_stays_on_a_phone(self):
+        # 2026-12-30: an old drawer rule moved NAV's missions, planets and markers off the side of a phone, a black area stayed
+        self.assertIn(".mapp:not(.navmapp) .mapwrap.narrow .dist{transform:", self.html)
+        self.assertNotIn(".mapp .mapwrap.narrow .dist", self.html)
+
     def test_page_actions_are_allowed_by_csr(self):
         import sc_stats
         acts = set(re.findall(r"act:'([A-Za-z_]+)'", sc_slate.SLATE_JS))
@@ -110,7 +115,7 @@ class PageTests(unittest.TestCase):
         self.assertIn("AP_MAX=600000", js)              # off after 10 min
         self.assertIn("seat!=='pilot'", js)             # pilot seat only
         import sc_slate_main
-        self.assertIn("'auto','x-clock','AUTO'", sc_slate_main.MAIN_JS)
+        self.assertIn("'auto','x-clock','REPEAT'", sc_slate_main.MAIN_JS)
 
     def test_no_mock_hooks(self):
         self.assertNotIn("(mock)", self.html.lower())

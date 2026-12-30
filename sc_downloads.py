@@ -35,7 +35,8 @@ YOUNG_S = 600
 SPARE = .95                                      # the limit takes a bit more than it has to, or every piece would start it again
 MB = 1000 * 1000
 MODELS = {"ship": "ships", "armor": "armor", "gun": "guns"}
-TEXTURES = (("armor-", "armor"), ("hand-", "fps"), ("parts-", "guns"))      # by the name of the pack, the rest are the ships'
+TEXTURES = (("armor-", "armor"), ("hand-", "fps"), ("parts-", "guns"),
+            ("textures-i", "fps"), ("textures-k", "fps"))      # by the name of the pack, the rest are the ships'. i and k: muzzle flashes and heat
 
 
 def uses():
@@ -107,6 +108,8 @@ class Library:
                     tex.add(num(show, n))
                 elif name == "hand":
                     kind = "guns" if pack == "parts" else "fps"
+                elif name == "act":
+                    kind = "fps"
                 else:
                     kind = MODELS.get(name, "pictures")
                 home.setdefault(num(show, n), kind)

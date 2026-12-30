@@ -378,13 +378,14 @@ class MatchDisplayTests(unittest.TestCase):
         self.assertEqual(self.name("RSI Skylark"), "Skylark")
 
     def test_variant_names_fall_back_to_the_model_word(self):
-        self.assertEqual(self.name("Origin 600i"), "600i Touring")
+        self.assertEqual(self.name("Origin 600i"), "600i Explorer")
         self.assertEqual(self.name("Drake Dragonfly Star Kitten"), "Dragonfly Black")
         self.assertEqual(self.name("Hornet F7A Mk II PYAM Exec"), "F7A Hornet Mk II")
         self.assertEqual(self.name("RSI Constellation Phoenix Emerald"), "Constellation Mk IV Phoenix")
         self.assertEqual(self.name("Corsair PYAM Exec"), "Corsair")
 
     def test_same_name_as_the_class_route(self):
+        self.assertEqual(self.name("Origin 600i Touring"), "600i Touring")
         for cls, chan in (("ORIG_600i", "Origin 600i"), ("DRAK_Dragonfly", "Drake Dragonfly")):
             self.assertEqual(self.ix.display(cls)[0], self.name(chan))
 

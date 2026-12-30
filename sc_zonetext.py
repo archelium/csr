@@ -114,6 +114,7 @@ class Look:
         self.s, self.cell, self.pitch = scale, CELL * scale, PITCH * scale
         self.wide, self.high = math.ceil(self.cell) + 1, math.ceil(13.6 * scale) + 1      # a letter's window, from half a row over its capitals
         self.made, self.row = {}, {}
+        self.fine = 4 if scale > .7 else 8              # steps of a pixel a letter can stand at, small ones need more
 
     def ink(self, c, fx, fy):
         """How much of each pixel of the window a letter covers, 0 to 1, at a quarter of a pixel right and down."""
@@ -140,11 +141,11 @@ class Look:
         return out
 
     def letter(self, c, qx, qy):
-        """(white, dark, see-through) of each pixel, at qx and qy quarters of a pixel."""
+        """(white, dark, see-through) of each pixel, at qx and qy steps of a pixel."""
         key = (c, qx, qy)
         if key not in self.made:
-            a = self.ink(c, qx / 4, qy / 4)
-            b = self.ink(c, qx / 4 + SHADE * self.s, qy / 4 + SHADE * self.s)
+            a = self.ink(c, qx / self.fine, qy / self.fine)
+            b = self.ink(c, qx / self.fine + SHADE * self.s, qy / self.fine + SHADE * self.s)
             self.made[key] = a, [(1 - p) * q for p, q in zip(a, b)], [(1 - p) * (1 - q) for p, q in zip(a, b)]
         return self.made[key]
 
@@ -199,9 +200,9 @@ class Line:
         self.p, self.k, self.right, self.top, self.white, self.dark, self.seen = pic, look, right, top, white, dark, {}
 
     def place(self, n):
-        q = round((self.right - (n + 1) * self.k.cell) * 4)
-        t = round(self.top * 4)
-        return q >> 2, q & 3, t >> 2, t & 3
+        f = self.k.fine
+        q, t = round((self.right - (n + 1) * self.k.cell) * f), round(self.top * f)
+        return q // f, q % f, t // f, t % f
 
     def behind(self, n):
         """(brightness, spread) of the picture behind a letter, from the free rows over and under it."""
@@ -274,15 +275,24 @@ class Line:
                 seen[dx, dy] = sum(self.costs(n, c)[0][0] for n, c in enumerate(ends))
             return seen[dx, dy]
         best = min((cost(dx, dy), dx, dy) for dx in (-s, 0, s) for dy in (-.5, .5))
-        step = True
+        step, e = True, 1 / self.k.fine
         while step:
             step = False
-            for dx, dy in ((-.25, 0), (.25, 0), (0, -.5), (0, .5)):
+            for dx, dy in ((-e, 0), (e, 0), (0, -2 * e), (0, 2 * e)):
                 q = best[1] + dx, best[2] + dy
                 if max(map(abs, q)) <= reach and cost(*q) < best[0]:
                     best, step = (cost(*q),) + q, True
         self.right, self.top, self.seen = r0 + best[1], t0 + best[2], {}
         return sum(self.costs(n, " ")[0][0] for n in range(len(ends))) - best[0]
+
+    def follow(self, n):
+        """Move the grid sideways to the "m" at n: over a whole line a small error of the size adds up."""
+        r0, got = self.right, []
+        e = 1 / self.k.fine
+        for d in (0, -e, e, -2 * e, 2 * e):
+            self.right, self.seen = r0 + d, {}
+            got.append((self.costs(n, "m")[0][0], abs(d), d))
+        self.right, self.seen = r0 + min(got)[2], {}
 
     def light(self, text):
         """Learn how bright the letters and their shadows are, from a text known to stand at the end of the line."""
@@ -362,9 +372,69 @@ class Num:
 
 
 def scales(w, h):
-    """The sizes the text can have on a screen this large, the likeliest first: as high as the picture, or always the same."""
-    out = [h / 2160, 1., w / 3840]
+    """The sizes the text can have on a screen this large, the likeliest first. At 2160 a line is 19.5 px, one and a half times 13:
+    as high as the picture, 13 px, or 13 px times a step of Windows' scaling."""
+    out = [h / 2160, 2 / 3, 1., w / 3840, 5 / 6, 7 / 6, 4 / 3]
     return [s for i, s in enumerate(out) if .3 < s < 3 and not any(abs(s - q) < .004 for q in out[:i])]
+
+
+def measure(raw, w, h):
+    """The text's size when it is none of scales(), such as a picture the game enlarges to the screen. None without text. Every zone
+    line ends with an "m" at the same border: the size with which the first ones stand where they should. Takes a second or two."""
+    pic, best = Picture(raw, w, h, min(w, 60)), (0, None)
+    for k in range(120):
+        s = .42 * 1.0115 ** k
+        if (TOP + 3 * PITCH) * s > h:
+            break
+        look = Look(s)
+        fit = _end(pic, look, 2).lock()
+        if fit > 2 * SURE:
+            fit += _end(pic, look, 3).lock()
+            if fit > best[0]:
+                best = fit, s
+    if best[1] is None:
+        return None
+    # finer: how far down the lines really stand
+    look, up, down, good = Look(best[1]), 0, 0, []
+    for n in range(2, 9):
+        l = _end(pic, look, n)
+        fit = l.lock()
+        if fit > 2 * SURE:
+            up, down = up + (TOP + PITCH * n) * l.top, down + (TOP + PITCH * n) ** 2
+            good.append((fit, n))
+    if not good:
+        return None
+    # and how wide the letters are: with the right size the letters further left still fit
+    pic, fits = Picture(raw, w, h, min(w, 400)), []
+    for k in range(-6, 7):
+        s = up / down * (1 + k * .0015)
+        look, cost = Look(s), 0
+        for _, n in sorted(good)[-3:]:
+            l = _end(pic, look, n)
+            l.lock()
+            cost += sum(l.costs(i, DIGITS + "-. km")[0][0] for i in range(1, 18))
+        fits.append((cost, s))
+    return min(fits)[1]
+
+
+_FOUND, _TRIED = {}, {}
+
+
+def find(raw, w, h, screen):
+    """measure() for a screen on which there is text but read() found no line. Three times at most, then never again: it takes long.
+    What it finds read() knows from then on."""
+    if screen in _FOUND or _TRIED.get(screen, 0) >= 3 or read(raw, w, h, screen)[1]:
+        return None                             # the size is right, the picture was bad
+    _TRIED[screen] = _TRIED.get(screen, 0) + 1
+    s = measure(raw, w, h)
+    if s and zone_rows(Picture(raw, w, h, math.ceil(960 * s)), look_at(s))[1]:
+        _FOUND[screen] = s
+    return _FOUND.get(screen)
+
+
+def _end(pic, look, n):
+    s = look.s
+    return Line(pic, look, pic.w - EDGE * s, math.floor((TOP + PITCH * n) * s + .5))
 
 
 class Both(Line):
@@ -372,6 +442,10 @@ class Both(Line):
 
     def __init__(self, a, b):
         self.a, self.b = a, b
+
+    def follow(self, n):
+        self.a.follow(n)
+        self.b.follow(n)
 
     def costs(self, n, letters):
         c = [{c: q.costs(n, c)[0][0] for c in letters} for q in (self.a, self.b)]
@@ -398,6 +472,8 @@ def numbers(l):
     """[x, y, z] of Num off a zone line in km and the place before them, None when one of them isn't whole."""
     out, at = [], 0
     while len(out) < 3:
+        if out:
+            l.follow(at)
         z = l.number(at)
         if z is None or not out and z[3] != "km":
             return None
@@ -518,14 +594,15 @@ def read(raw, w, h, screen, near=(), scale=None):
     best = None
     if w < 40 or h < 40 or len(raw) < w * h * 4:
         return None, None
-    for s in ([scale] if scale else []) + [s for s in scales(*screen) if s != scale]:
+    known = [s for s in (scale, _FOUND.get(tuple(screen))) if s]
+    for s in known + [s for s in scales(*screen) if s not in known]:
         pic = Picture(raw, w, h, math.ceil(960 * s))
         seen, rows = zone_rows(pic, look_at(s))
         if seen and (best is None or (len(rows), seen) > best[0]):
             best = (len(rows), seen), s, pic, rows
-        if rows or scale and seen > 2:
+        if rows or s in known and seen > 2:
             break
-    if best is None:
+    if best is None or not best[3] and best[0][1] < 3:       # one line that happens to fit is no size
         return None, None
     got = place(best[3], near)
     if got:

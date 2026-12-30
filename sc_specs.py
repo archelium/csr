@@ -9,7 +9,7 @@ The data is sc_specs.json, made by tools/build_specs.py from the game's files.
   t what else decides where a part goes: torpedo, bomb, ground, mining, Small, Medium, Gadget
   weapon: fit {o optic, b barrel, u underbarrel: [smallest, largest, ammo]}. attachment: at o b u, ammo b e
   armor: hold {p primary, s secondary, a sidearm, b backpack: [smallest, largest]}
-  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none
+  ship: scm, boost, max m/s, turn [pitch, yaw, roll], kg, hull [part, HP], armor HP, take and stop by damage type, sig [ir, em, cross section], fuel, load, name when CSR has none, walk [walking, running] m/s of a suit
   load: [[slot, stock class or "", smallest size, largest size, 1 when locked, unknown or kept for this ship's own part, kind of part when the stock class can't say it, [the only classes that fit]]]
   module: scu cargo, open 1 when it holds cargo and the files don't say how much, beds [number, tier]
   ship with module slots: scu cargo without its modules, mods [[slot, stock class or "", [classes that fit], 1 when it can stay empty]]
@@ -22,7 +22,7 @@ import os
 import re
 
 NAME = "sc_specs.json"
-HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|^vlk_|_atls|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|_turret$|_default_")
+HIDDEN = re.compile(r"_lowpoly|_ai_|_dummy|_fake|_prop$|_test|template|_unmanned|_npc|_nointeract|_citcon|_ea_|_gungame|^bengal_|^vlk_|_pdc_|_aagun|_securitynetwork|_fps_balance|_turret_super|_mauler|(?<!_f7cm_mk2)_turret$|_default(_|$)|_banu_s01_placeholder|_name$|_namea?_scitem|_temp_bomb|_bengal_|^behr_massdriver_s12|^behr_laserrepeater_s10|^vncl_gen2_(?!plasmacannon_s5)|_vncl_cleaver")
 KINDS = ("gun", "utility", "missile", "rack", "mount", "shield", "power", "cooler", "quantum", "radar", "life", "module", "weapon", "attachment", "magazine", "armor")
 
 
@@ -101,10 +101,11 @@ def catalog(specs):
     """The things worth a row, skins with the same numbers together: [[class, name, maker, class word, grade, spec number, [[class, name] of its skins]]].
     The plainest class stands for the rest. Mounts and things without a name are left out."""
     d, groups, base = specs.d, {}, {}
+    chosen = {c for s in d.get("ships", {}).values() for p in s.get("load", ()) if len(p) > 6 for c in p[6] or ()}      # a slot for a few parts of its own, the nose of an Idris
     for cls in sorted(d["of"], key=lambda c: (len(c), c)):
         row = d["of"][cls]
         kind = d["specs"][row[0]]["k"]
-        if kind == "mount" or kind == "rack" and d["specs"][row[0]].get("own") or len(row) < 2 or not row[1] or HIDDEN.search(cls):
+        if kind == "mount" or kind == "rack" and d["specs"][row[0]].get("own") and cls not in chosen or len(row) < 2 or not row[1] or HIDDEN.search(cls):
             continue
         key = (_stem(cls, kind) or next((a for a in base.get(row[0], ()) if cls.startswith(a + "_")), cls), row[0])
         same = (row[1], row[0])

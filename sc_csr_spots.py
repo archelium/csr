@@ -11,7 +11,7 @@ SPOTS_CSS = r"""
 
 SPOTS_JS = r"""
 // ==== your deaths and spots on Places ====
-const PY={d:null,at:'',k:'d',lv:null,all:true,id:null,max:200,form:null,sure:false,err:''};
+const PY={d:null,at:'',k:'d',lv:null,all:true,id:null,max:200,form:null,err:''};
 const SPOT_SVG={d:'<path d="M5 11a7 7 0 0 1 14 0v4l-2 1v3H7v-3l-2-1z"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><path d="M11 19v-2M13 19v-2"/>',s:'<path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z"/>',h:'<path d="M12 2l4 6v8l5 4v2h-6l-3-2-3 2H3v-2l5-4V8z"/>'};
 const spotSvg=k=>`<svg class="s-spic" viewBox="0 0 24 24" aria-hidden="true">${SPOT_SVG[k]}</svg>`, SPOT_P={d:'M5 11a7 7 0 0 1 14 0v4l-2 1v3H7v-3l-2-1z',s:'M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.7 9.6 9z',h:'M12 2l4 6v8l5 4v2h-6l-3-2-3 2H3v-2l5-4V8z'};
 const SPOT_LV=[['exact','Exact'],['place','Place'],['region','Region'],['body','Body'],['space','Space'],['last','Last Known'],['none','Unknown']], lvWord=v=>(SPOT_LV.find(x=>x[0]===v)||['',''])[1], SPOT_K={d:['Death','Deaths'],s:['Saved Spot','Saved Spots'],h:['Your Ship','Your Ship']};
@@ -74,10 +74,10 @@ function yoursDetail(){
   const n=plainName(q.n), form=PY.form===q.id;
   box.innerHTML=`<div class="s-slot">${pi!=null?pPic(pi,{now:1,s:plcP(pi)[PR.PIC]===3?960:480}):picHtml('place','',{sil:q.at>=0?'body':'unknown'})}<div class="none"><b>${q.x?esc(pi!=null?pType(pi)[0]:''):'No Position'}</b><small>${q.x?'No Picture Yet':''}</small></div></div><div class="cap">${pi==null?'':own?PIC_CAP[plcP(pi)[PR.PIC]]||'Photo of This Place':`${esc(plcP(pi)[0])}, Nearest Place`}</div>
     <div class="in"><b class="nm s-cutoff ${n.length>22?'s-long':''}" title="${attrEsc(n)}">${esc(n)}</b><span class="s-m">${SPOT_K[q.k][0]}</span><div class="s-facts">${F.map(([a,c])=>`<div><span>${a}</span><b style="min-width:0">${c}</b></div>`).join('')}</div><div class="go">${form?`<form data-spform style="display:grid;gap:.5rem"><input class="s-inp" id="spName" maxlength="40" aria-label="Name" autocomplete="off" value="${attrEsc(q.n)}"><div class="two"><button class="s-btn p" style="height:auto">Save</button><button type="button" class="s-btn" data-spno>Cancel</button></div></form>`
-    :(q.x?`<button type="button" class="s-btn p" data-spr="${on?0:1}">${on?'Take Off Kestrel':'Set as Route on Kestrel'}</button>`:'')+(q.k==='s'?`<div class="two"><button type="button" class="s-btn" data-spn>Rename</button><button type="button" class="s-btn" data-spx>${PY.sure?'Confirm Remove':'Remove'}</button></div>`:'')}<div class="er" id="plEr" role="alert">${esc(PY.err)}</div></div></div>`;
+    :(q.x?`<button type="button" class="s-btn p" data-spr="${on?0:1}">${on?'Take Off Kestrel':'Set as Route on Kestrel'}</button>`:'')+(q.k==='s'?`<div class="two"><button type="button" class="s-btn" data-spn>Rename</button><button type="button" class="s-btn" data-spx>Remove</button></div>`:'')}<div class="er" id="plEr" role="alert">${esc(PY.err)}</div></div></div>`;
   if(form) $('#spName').focus();
 }
-function yoursPick(id){ const was=PL.at; Object.assign(PY,{id,form:null,sure:false,err:''}); const q=spotNow(); if(!q) return; yoursMap(q,false); if(was!==PL.at) yoursList(); $$1('#plList [data-spot]').forEach(b=>b.classList.toggle('s-sel',b.dataset.spot===id)); yoursDetail(); placesAround(); }
+function yoursPick(id){ const was=PL.at; Object.assign(PY,{id,form:null,err:''}); const q=spotNow(); if(!q) return; yoursMap(q,false); if(was!==PL.at) yoursList(); $$1('#plList [data-spot]').forEach(b=>b.classList.toggle('s-sel',b.dataset.spot===id)); yoursDetail(); placesAround(); }
 function yoursBody(b){ PY.all=false; PL.at=b; const q=spotShown(); PY.id=(q.find(x=>x.x)||q[0]||{}).id??null; PL.at=null; placesShow(b,null,true); yoursMap(spotNow(),true); yoursList(); yoursDetail(); placesAround(); }
 document.addEventListener('click',e=>{
   if(section!=='places'||!PLC) return; const t=k=>e.target.closest(`[data-${k}]`), act=b=>spotLoad(b).then(r=>{ PY.err=r; yoursDetail(); }); let b;
@@ -89,7 +89,7 @@ document.addEventListener('click',e=>{
   else if(t('spmore')){ PY.max+=400; const y=$('#plList').scrollTop; yoursList(); $('#plList').scrollTop=y; }
   else if(b=t('spr')) act(b.dataset.spr==='1'?{do:'route',id:PY.id}:{do:'route_off'});
   else if(t('spn')){ PY.form=PY.id; PY.err=''; yoursDetail(); } else if(t('spno')){ PY.form=null; PY.err=''; yoursDetail(); }
-  else if(t('spx')){ if(!PY.sure){ PY.sure=true; yoursDetail(); } else { PY.sure=false; act({do:'remove',id:PY.id}); } }
+  else if(t('spx')){ const id=PY.id; sureAsk({t:'Remove Place?',n:plainName((spotNow()||{}).n),lost:1,go:'Remove'},()=>act({do:'remove',id})); }
 });
 document.addEventListener('submit',e=>{ if(!e.target.matches('[data-spform]')) return; e.preventDefault(); const name=$('#spName').value; spotLoad({do:'rename',id:PY.id,name}).then(r=>{ PY.err=r; if(!r) PY.form=null; yoursDetail(); if(r) $('#spName').value=name; }); });
 """

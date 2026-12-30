@@ -23,7 +23,9 @@ import sc_slate_nav
 import sc_slate_plan
 import sc_slate_walk
 import sc_slate_ship
+import sc_slate_hold
 import sc_slate_mini
+import sc_slate_pc
 import sc_slate_pips
 import sc_slate_paid
 import sc_slate_route
@@ -423,7 +425,7 @@ main{overflow-x:hidden}
 .navmapp .mapwrap{display:flex;flex-direction:column}
 .navmapp .mapwrap svg{position:relative!important;inset:auto!important;width:100%!important;flex:1;min-height:0}
 .navmapp .mapwrap .dist{position:static!important;width:auto!important;border-left:0!important;border-top:1px solid var(--line)!important;padding:8px 2px 2px!important;display:block!important;column-count:2;column-gap:22px}
-.navmapp .mapwrap .dist .dr,.navmapp .mapwrap .dist .dh{break-inside:avoid}.navmapp .mapwrap .dist .dzone{margin-top:6px}
+.navmapp .mapwrap .dist .dr,.navmapp .mapwrap .dist .dh{break-inside:avoid}.navmapp .mapwrap .dist .dzone{margin-top:6px;display:block}
 #app.portrait .navgrid{grid-template-columns:1fr;grid-template-rows:minmax(0,1.3fr) auto}
 #app.portrait .navside{display:grid;grid-template-columns:1fr 1fr}
 #app.phone .navgrid{display:flex!important;flex-direction:column;height:auto;flex:none!important}
@@ -631,13 +633,13 @@ main{overflow-x:hidden}
 .mapp .mapwrap{overflow:hidden}
 .dhandle{display:none}
 .mapp .mapwrap.narrow svg{width:100%!important}
-.mapp .mapwrap.narrow .dist{transform:translateX(calc(100% + 2px));transition:transform .25s ease;background:rgba(4,18,26,.97)!important;border-left:1px solid var(--c2)!important;box-shadow:-10px 0 24px rgba(0,0,0,.7);padding:6px 8px 6px 12px!important;z-index:4}
-.mapp .mapwrap.narrow.open .dist{transform:none}
+.mapp:not(.navmapp) .mapwrap.narrow .dist{transform:translateX(calc(100% + 2px));transition:transform .25s ease;background:rgba(4,18,26,.97)!important;border-left:1px solid var(--c2)!important;box-shadow:-10px 0 24px rgba(0,0,0,.7);padding:6px 8px 6px 12px!important;z-index:4}
+.mapp:not(.navmapp) .mapwrap.narrow.open .dist{transform:none}
 .mapp .mapwrap.narrow .dhandle{display:flex;position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:5;writing-mode:vertical-rl;align-items:center;gap:6px;padding:10px 4px;font:inherit;font-size:9px;letter-spacing:.2em;color:var(--c);cursor:pointer;
  border:1px solid var(--c2);border-right:0;border-radius:4px 0 0 4px;background:linear-gradient(90deg,#123744,#0a2129);box-shadow:-3px 0 8px rgba(0,0,0,.5);transition:right .25s ease}
 .mapp .mapwrap.narrow .dhandle::after{content:"";position:absolute;inset:-6px -4px -6px -10px}
 .mapp .mapwrap.narrow.open .dhandle{right:156px}
-@media (prefers-reduced-motion:reduce){.mapp .mapwrap.narrow .dist,.mapp .mapwrap.narrow .dhandle{transition:none}}
+@media (prefers-reduced-motion:reduce){.mapp:not(.navmapp) .mapwrap.narrow .dist,.mapp .mapwrap.narrow .dhandle{transition:none}}
 #app.feedpage,#app:not(.phone){grid-template-columns:58px 1fr}
 #app.portrait,#app.portrait.feedpage{grid-template-columns:1fr}
 #app:not(.phone) .btn:not(.split):not(.opm){padding-top:12px!important}
@@ -918,7 +920,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-nav">
    <div class="navgrid">
     <div class="panel cut mapp navmapp">
-     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button><button id="plTab" hidden>SITE</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
+     <div class="ph"><span class="sysbtns"><button class="sysbtn on" data-sysn="stanton">STANTON</button><button class="sysbtn" data-sysn="pyro">PYRO</button><button class="sysbtn" data-sysn="nyx">NYX<i>5.0</i></button></span><span class="mapmodes"><button class="on" data-z="sys">SYSTEM</button><button data-z="loc">LOCAL</button><button data-z="surf" hidden>SURFACE</button><button id="plTab" hidden>SITE</button><button type="button" class="hdk" data-hd="x">AUTO</button></span><span class="r">SELECT PLANET FOR LOCAL</span></div>
      <div id="plH" hidden></div><div id="navPlan" hidden><svg id="plV" role="img" aria-label="Site plan with your position"></svg><div id="plK"></div><div id="plS" hidden></div><svg id="plC" viewBox="-22 -22 44 44"></svg><div id="plZ"><button class="pkey" id="plF0">FOLLOW</button><button class="pkey" id="plOut" aria-label="Zoom out">&minus;</button><button class="pkey" id="plIn" aria-label="Zoom in">+</button></div></div>
      <div class="mapwrap"><svg id="navSys" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet"></svg><svg id="navLoc" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><svg id="navSurf" viewBox="80 0 440 420" preserveAspectRatio="xMidYMid meet" style="display:none"></svg><div class="dist" id="navDist"></div></div>
     </div>
@@ -957,7 +959,7 @@ SLATE_BODY = r"""
   <section class="page" id="page-you">
    <div class="youtop">
     <div class="panel cut doll">
-     <div class="ph">LOADOUT · BODY<span class="r">SOURCE · GAME LOG, HUD</span></div>
+     <div class="ph">LOADOUT · BODY<span class="r"><span id="yclk"></span> · SOURCE · GAME LOG, HUD</span></div>
      <div class="dollgrid">
       <div class="slots left" id="slotsL"></div>
       <div class="dollfig" id="dollFig"></div>
@@ -1175,7 +1177,7 @@ function threat(){
  const nz=$('#navZone'); if(nz){nz.textContent=zone?zone.charAt(0)+zone.slice(1).toLowerCase():'—';nz.className=G.armistice?'zoneA':'zoneU'}
  if(!phone){
   el.className='threat cut'+(combat?' hot':'');
-  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${mineChip()}${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span id="airMk"></span>${scrHtml()}${bellHtml()}`}
+  el.innerHTML=(O?`<span class="loc ost ${O.c}">${O.t}</span>`:'')+(place?`<span class="loc">${ic('x-pin2')}${esc(place)}</span><span class="sep zsep">·</span>`:'')+(zone?`<span class="zn">${esc(zone)}</span><span class="sep">·</span>`:'')+`<span class="sct" id="clk"></span><span class="sep">·</span><span class="pct" title="PC time"><i>PC</i><b id="pclk"></b></span>${mineChip()}${combat&&foot&&!(typeof k2Down==='function'&&k2Down())?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':''}${vitalChips()}<span class="hds" role="group" aria-label="Display"><button type="button" data-hd="0">AUTO</button><button type="button" data-hd="1">HOLD</button></span><span id="airMk"></span>${scrHtml()}${bellHtml()}`}
  else if(combat&&!(typeof k2Down==='function'&&k2Down())){el.className='threat cut hot';el.innerHTML=`${foot?'<span class="chip r" data-short="DAMAGE">TAKING DAMAGE</span>':(MODEL.ann.misl==='maj'?'<span class="chip r" data-short="LOCK">MISSILE LOCK</span>':'')+(hitHot()?'<span class="chip a" data-short="HITS">TAKING HITS</span>':'')}${vitalChips()}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}${scrHtml()}${bellHtml()}`}
  else{el.className='threat cut';el.innerHTML=`${O?'':vitalChips()||mineChip()||'<span class="chip c">ALL CLEAR</span>'}${zone?`<span class="sep zsep">·</span><span class="zn">${esc(zone)}</span>`:''}<span class="clock" id="clk"></span>${scrHtml()}${bellHtml()}`}
  el.querySelectorAll('[data-vgo]').forEach(c=>c.onclick=()=>document.querySelector('#bezel .osb[data-p="you"]').click());
@@ -1560,14 +1562,17 @@ function layout(){
  app.classList.toggle('phone',phone);
  app.classList.remove('tablet');
  document.body.classList.toggle('tabletmode',phone);
- const port=innerHeight>innerWidth;
+ /* a window on a PC keeps its size and scrolls (sc_slate_pc) */
+ const mouse=!bar&&matchMedia('(pointer:fine)').matches,win=mouse&&!phone?pcWindow(document.documentElement.clientWidth,innerHeight,TMIN,[TMIN[1],TMIN[0]]):null,port=win?win.port:innerHeight>innerWidth;
+ app.classList.toggle('win',mouse);document.documentElement.classList.toggle('pcw',!!win);
  app.classList.toggle('portrait',port&&!phone);app.classList.toggle('phland',phone&&!port);app.classList.toggle('wide',bar&&!port);app.classList.toggle('tall',bar&&port);
  ['inset','width','height','transform','transformOrigin'].forEach(k=>app.style[k]='');
  if(phone){pageZ=1;delete app.dataset.ds;app.style.setProperty('--s','1');app.style.setProperty('--pw',innerWidth+'px');app.style.setProperty('--ph',innerHeight+'px');app.style.marginTop='0';
   app.classList.toggle('phshort',innerHeight/innerWidth<1.9);app.classList.toggle('phnarrow',innerWidth<=360);app.classList.toggle('phtall',innerHeight/innerWidth>=2.15)}
  else{delete app.dataset.ds;app.style.removeProperty('--s');app.style.marginTop='';
+  app.style.setProperty('--tf',win?win.tf+'px':'');if(!win)app.style.removeProperty('--tf');if(win){pageZ=win.ds;Object.assign(app.style,{inset:'0 auto auto 0',width:win.w+'px',height:win.h+'px',transformOrigin:'0 0',transform:win.ds===1?'':`scale(${win.ds})`});if(win.ds!==1)app.dataset.ds=win.ds.toFixed(3)}else{
   const W=app.offsetWidth,H=app.offsetHeight,B=port?BARH:BARW,ds=bar?Math.min(W/B[0],H/B[1]):Math.min(1,W/(port?TMIN[1]:TMIN[0]),H/(port?TMIN[0]:TMIN[1]));pageZ=ds;     // inside the frame
-  if(ds!==1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}
+  if(ds!==1){app.dataset.ds=ds.toFixed(3);Object.assign(app.style,{inset:'0 auto auto 0',width:Math.round(W/ds)+'px',height:Math.round(H/ds)+'px',transform:`scale(${ds})`,transformOrigin:'0 0'})}}}
  if(typeof trimDist==='function')trimDist();
  if(typeof fitThreat==='function')fitThreat();
  const tt=document.querySelector('#toasts');if(tt)tt.innerHTML='';
@@ -1672,13 +1677,13 @@ function doll(){
 }
 
 /* ---- phone MAIN ---- */
-$$('.mapmodes button').forEach(b=>b.onclick=()=>{$$('.mapmodes button').forEach(x=>x.classList.toggle('on',x===b));$('#mapSys').style.display=b.dataset.z==='sys'?'':'none';$('#mapLoc').style.display=b.dataset.z==='loc'?'':'none';$('#mapSurf').style.display=b.dataset.z==='surf'?'':'none'});
+$$('.mapmodes button:not(.hdk)').forEach(b=>b.onclick=()=>{$$('.mapmodes button:not(.hdk)').forEach(x=>x.classList.toggle('on',x===b));$('#mapSys').style.display=b.dataset.z==='sys'?'':'none';$('#mapLoc').style.display=b.dataset.z==='loc'?'':'none';$('#mapSurf').style.display=b.dataset.z==='surf'?'':'none'});
 addEventListener('resize',layout);
 
 /* ---- live tick ---- */
 /* SC time: UTC date and time, year +930, Standard Earth Time */
 function scTime(){const d=new Date(),z=n=>String(n).padStart(2,'0');return `${d.getUTCFullYear()+930}-${z(d.getUTCMonth()+1)}-${z(d.getUTCDate())} · ${z(d.getUTCHours())}:${z(d.getUTCMinutes())} SET`}
-function tick(){const pc=$('#pclk');if(pc)pc.textContent=new Date().toTimeString().slice(0,5);const c=$('#clk');if(!c)return;c.textContent=c.classList.contains('sct')?scTime():new Date().toTimeString().slice(0,8)}
+function tick(){const pc=$('#pclk');if(pc)pc.textContent=new Date().toTimeString().slice(0,5);const y=$('#yclk');if(y)y.textContent=scTime();const c=$('#clk');if(!c)return;c.textContent=c.classList.contains('sct')?scTime():new Date().toTimeString().slice(0,8)}
 function liveTick(){
  tick();
  hud();rings();
@@ -1704,8 +1709,10 @@ const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/'/g,'
 /* the point distances measure from, as a starmap row: the QT estimate, else your named place */
 function hereRow(){const q=qtHere(QT,HERE.sys);return q?['','pt','',q.x,q.y,q.z]:ent(HERE.sys,HERE.name)}
 function objDist(){const a=hereRow(),b=ent(OBJ.sys,OBJ.name);return a&&b&&HERE.sys===OBJ.sys?Math.round(gm(a,b)):null}
+/* a name under a mark stays inside the map (80 to 520), the small one writes larger */
+function labX(x,t,small){const w=t.length*(small?4.6:3.5);return Math.max(84+w,Math.min(516-w,x))}
 function youMark(x,y,lab,dy){const pn=window.K7SQSYS&&MODEL.squad&&MODEL.squad.on?0:partyNear(), pd=Array.from({length:pn},(_,i)=>{const a=-Math.PI/2+i*0.9;return `<circle cx="${(Math.cos(a)*13).toFixed(1)}" cy="${(Math.sin(a)*13).toFixed(1)}" r="2.6" fill="#5be69a" stroke="#06121a"/>`}).join('');
- return `<g transform="translate(${x} ${y})">${pd}</g>`+(pn?`<text x="${x+16}" y="${y-10}" font-size="10" fill="#5be69a">+${pn} party</text>`:'')+`<g transform="translate(${x} ${y})"><circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".35"><animate attributeName="r" values="8;20;8" dur="2.4s" repeatCount="indefinite"/></circle><circle r="7" fill="none" stroke="#5bd1e6" stroke-width="2"/><circle r="3" fill="#5bd1e6"/></g><text x="${x}" y="${y+(dy||24)}" font-size="12" fill="#eafcff" text-anchor="middle">${esc(lab)}</text>`}
+ return `<g transform="translate(${x} ${y})">${pd}</g>`+(pn?`<text x="${x+16}" y="${y-10}" font-size="10" fill="#5be69a">+${pn} party</text>`:'')+`<g transform="translate(${x} ${y})"><circle r="16" fill="none" stroke="#5bd1e6" stroke-opacity=".35"><animate attributeName="r" values="8;20;8" dur="2.4s" repeatCount="indefinite"/></circle><circle r="7" fill="none" stroke="#5bd1e6" stroke-width="2"/><circle r="3" fill="#5bd1e6"/></g><text x="${labX(x,lab,window.K7MAP&&K7MAP.small()).toFixed(1)}" y="${y+(dy||24)}" font-size="12" fill="#eafcff" text-anchor="middle">${esc(lab)}</text>`}
 function objMark(x,y,lab){return `<g transform="translate(${x} ${y})"><path d="M0 -9 L9 0 L0 9 L-9 0Z" fill="none" stroke="#ffb347" stroke-width="2"/><circle r="2.5" fill="#ffb347"/></g><text x="${x}" y="${y-14}" font-size="12" fill="#ffb347" text-anchor="middle">${esc(lab)}</text>`}
 function drawSystem(s){
  const E=STARMAP[s]||[], cx=300, cy=210;
@@ -1828,7 +1835,7 @@ let SURF=null;
 /* your deaths, saved spots and the ship you left. list: {id, k: d s h, name, sys, body, xyz in m, r in km, err, t, n, last}, wait: seconds SAVE SPOT still waits,
    saved: the spot saved just now, route: {rev, id} from CSR's page */
 var SPOTS={rev:null,list:null,wait:0,saved:null,route:null};
-function spotsTake(s){if(!s){SPOTS={rev:null,list:null,wait:0,saved:null,route:null};return}if(window.K7SHIP)K7SHIP.undo(s.undo);SPOTS={rev:s.rev,list:s.list||(s.rev===SPOTS.rev?SPOTS.list:null),wait:s.wait||0,saved:s.saved||null,route:s.route||null}}
+function spotsTake(s){if(!s){SPOTS={rev:null,list:null,wait:0,saved:null,route:null};return}if(window.K7SHIP)K7SHIP.undo(s.undo);SPOTS={rev:s.rev,list:s.list||(s.rev===SPOTS.rev?SPOTS.list:null),wait:s.wait||0,saved:s.saved||null,route:s.route||null,died:s.died||null}}
 const GRIDP={stanton1:'Hurston',stanton2:'Crusader',stanton3:'ArcCorp',stanton4:'microTech',pyro1:'Pyro I',pyro2:'Monox',pyro3:'Bloom',pyro4:'Pyro IV',pyro5:'Pyro V',pyro6:'Terminus',nyx1:'Nyx I',nyx2:'Nyx II',nyx3:'Nyx III'};
 const SKIND={habitation:['#5bd1e6','HABITATION'],science:['#b58cff','SCIENCE'],extraction:['#ffb347','EXTRACTION'],agriculture:['#5be69a','FARMING'],logistics:['#8cc9d6','LOGISTICS'],compound:['#ff8a94','COMPOUND'],surveyance:['#e6d25b','SURVEY'],xs:['#a9bcc4','SMALL SITE'],security:['#6f9bff','SECURITY'],construction:['#d9a066','CONSTRUCTION'],cache:['#c86f7c','SUPPLY CACHE'],city:['#eafcff','CITY'],outpost:['#5bd1e6','OUTPOST'],facility:['#8cc9d6','FACILITY'],outlaw:['#ff8a94','OUTLAW'],derelict:['#a9bcc4','DERELICT'],wreck:['#d9a066','WRECK'],other:['#7a8a96','OTHER']};
 function surfLL(x,y,z){const r=Math.hypot(x,y,z)||1;return [Math.atan2(y,x)*180/Math.PI,Math.asin(Math.max(-1,Math.min(1,z/r)))*180/Math.PI]}
@@ -1887,7 +1894,7 @@ function drawMap(){
  const ns=$('#navSys'), nl=$('#navLoc'), nu=$('#navSurf'); if(ns){/* on screen beside the ship: the same drawing isn't laid out again */const w=(e,h)=>{if(e._h!==h){e._h=h;e.innerHTML=h}};w(ns,mapCopy(sv.innerHTML,'n'));w(nl,lv.innerHTML);w(nu,mapCopy(uv.innerHTML,'n'));ns.style.display=sv.style.display;nl.style.display=lv.style.display;nu.style.display=uv.style.display;if(typeof surfPic==='function')surfPic()}
  pplShips();
  $$('.mapp .sysbtn').forEach(b=>b.classList.toggle('on',b.dataset.sysn===mapView));
- $$('.mapp .mapmodes button').forEach(b=>b.classList.toggle('on',window.PLON&&b.closest('.navmapp')?b.id==='plTab':b.dataset.z===mapMode));
+ $$('.mapp .mapmodes button:not(.hdk)').forEach(b=>b.classList.toggle('on',window.PLON&&b.closest('.navmapp')?b.id==='plTab':b.dataset.z===mapMode));if(window.K7HOLD)K7HOLD.say();
  const hereE=hereRow(), est=qtHere(QT,HERE.sys), d=$('.dist'); if(!d)return;
  let rows='';
  if(mapView===HERE.sys&&hereE){
@@ -2062,11 +2069,13 @@ function applyModel(){const M=MODEL,f=M.flight;
   if(sy&&M.live){const F=M.flight||{},kind=n=>{const e=ent(sy,n);return e?e[1]:null},last=path[path.length-1]||'';
    const deep=path.filter(n=>!/ System$/.test(n)&&kind(n)!=='star'&&n!==sy).length;
    const onBody=path.some(n=>MAP_BODY[kind(n)])&&!(kind(last)==='station'||kind(last)==='lstation'||kind(last)==='gate')||surfPts(surfPlanet(sy)).some(p=>p[0]===last);
-   const near=surfFollow(sy,path);
+   const near=HOLD.near=surfFollow(sy,path);
    const want=mapWant({sys:sy,place:nm||last,deep,qt:(F.quantum||{}).state,landed:!!F.landed,foot:M.seat==='foot'||M.seat==='eva',eva:M.seat==='eva',
     atmo:M.ship?(F.radarAlt!=null||(F.density!=null&&F.density>0.01)):false,onBody:onBody||near,near,surf:near,
     local:(lp=>!!lp&&localHas(sy,lp))(localPlanet(sy,path))});
-   const r=mapFollow(MAPF.key,want,MAPF.manual);MAPF.key=r.key;MAPF.manual=r.manual;
+   const held=holdMap(HOLD,{sys:sy,near,surf:surfOK(sy)});
+   if(held){MAPF.key=want.key;if(mapView!==held.sys||mapMode!==held.mode&&!(held.mode==='sys'&&mapMode==='loc')){mapView=held.sys;mapMode=held.mode;localAnchor=null;MAPF.dirty=true}}
+   const r=held?{}:mapFollow(MAPF.key,want,MAPF.manual);if(!held){MAPF.key=r.key;MAPF.manual=r.manual}
    if(r.apply&&(mapView!==want.sys||mapMode!==want.mode)){mapView=want.sys;mapMode=want.mode;localAnchor=null;MAPF.dirty=true}}
   if(P&&(!PLACES.length||PLACES[0].n!==P)){PLACES.unshift({n:P,t:Date.now()});PLACES.length=Math.min(PLACES.length,8)}}
  const PL=(G.places||[]).slice().reverse(),ns=$('#navStops');if(ns)ns.innerHTML=PL.length?PL.map((p,i)=>`<div class="row">${esc(p.name)}<span class="r">${!i&&p.name===placeNow()?'here':agoMin(p.t)+' ago'}</span></div>`).join(''):'<div class="row unit">NO PLACES LOGGED</div>';
@@ -2573,13 +2582,13 @@ SHOWS_ROUTE = True              # the Mission Plan and Places show their Kestrel
 def slate_html():
     """The whole page. MAIN itself comes from /live/main.js and /live/scene.js."""
     steel = sc_slate_steel
-    css = sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
-                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS)
-    model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
-             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
-    page = (sc_slate_wake.WAKE_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
+    css = sc_slate_pc.readable(sc_slate_k2.packed(steel.recolor(SLATE_CSS + SLATE_VITALS_CSS + sc_slate_k2.K2_CSS + sc_slate_k2p.K2P_CSS + sc_slate_snd.SND_CSS + sc_slate_share.SHARE_CSS
+                                           + sc_slate_pips.PIPS_CSS + sc_slate_surf.SURF_CSS + sc_slate_wide.WIDE_CSS + sc_slate_warn.WARN_CSS + sc_slate_plan.PLAN_CSS + sc_slate_ship.SHIP_CSS + sc_slate_mini.MINI_PAGE_CSS + sc_slate_hold.HOLD_CSS) + steel.STEEL_CSS + sc_slate_feed.FEED_CSS + sc_slate_squad.SQUAD_PAGE_CSS + sc_slate_squad_nav.SQUAD_NAV_PAGE_CSS + sc_slate_pc.PC_CSS))
+    model = (SLATE_MODEL_JS + sc_slate_wide.WIDE_MODEL_JS + sc_slate_pc.PC_MODEL_JS + SLATE_HOLO_MODEL_JS + SLATE_VITALS_MODEL_JS + sc_slate_k2.K2_MODEL_JS + sc_slate_k2p.K2P_MODEL_JS + sc_slate_snd.SND_MODEL_JS
+             + sc_slate_route.ROUTE_MODEL_JS + sc_slate_share.SHARE_MODEL_JS + sc_slate_hits.HITS_MODEL_JS + sc_slate_pips.PIPS_MODEL_JS + sc_slate_surf.SURF_MODEL_JS + sc_slate_hold.HOLD_MODEL_JS + sc_slate_nav.NAV_MODEL_JS + sc_slate_feed.FEED_MODEL_JS + sc_slate_warn.WARN_MODEL_JS + sc_slate_jobs.JOBS_MODEL_JS + SLATE_MAP_MODEL_JS)
+    page = (sc_slate_wake.WAKE_JS + sc_slate_hold.HOLD_FIRST_JS + SLATE_JS + SLATE_VITALS_JS + '\nconst K2S=' + json.dumps(sc_slate_k2.K2_SPRITE) + ';\n'
             + sc_slate_k2.K2_JS + sc_slate_k2.K2_YOU_JS + sc_slate_hand.HAND_JS + sc_slate_k2.K2_FIG_JS + sc_slate_k2p.K2P_JS + sc_slate_paid.PAID_JS + sc_slate_route.ROUTE_JS + sc_slate_share.SHARE_JS + sc_slate_hits.HITS_JS
-            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_ship.SHIP_JS + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
+            + sc_slate_pips.PIPS_JS + sc_slate_jobs.JOBS_JS + sc_slate_surf.SURF_JS + sc_slate_nav.NAV_JS + sc_slate_ship.SHIP_JS + sc_slate_walk.WALK_JS + sc_slate_plan.PLAN_JS + sc_slate_hold.HOLD_JS + sc_slate_feed.FEED_JS + sc_slate_warn.WARN_JS + sc_slate_snd.SND_JS)
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
             '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">'
