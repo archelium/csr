@@ -475,6 +475,19 @@ class Page(unittest.TestCase):
         hot = "const m={...base,k:'rapid',rpm:600,ht:10,heat:.4,hot:{...base,k:'beam',hs:50}};arm([m]);V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:25};V.obj[0].act.g.over={l:[[['open',0,0]]]};const A=[];V.fire(true);run(.7);A.push(O.act.hot);run(1.5);A.push(V.trig,O.act.shut>T/1000);return A"
         self.assertEqual(node(self.ACT + hot), [True, False, True])
 
+    HEAT = "V.obj[0].act.g.heat={overheatTemperature:100,coolingPerSecond:10,timeTillCoolingStarts:.5,glow:[500,4],slow:[.8,.2]};"
+
+    def test_a_mode_that_spends_heat(self):
+        """Model-K2: a Semi shot costs 40 heat. Auto heats it up, at 40 it is ready, after the shot the view is back in Auto."""
+        k2 = "arm([{...base,k:'rapid',rpm:600,ht:5},{...base,k:'single',rpm:200,hc:40}]);" + self.HEAT + "const a=O.act,A=[V.needs(1),V.ready(1),V.ready(0)];V.switch(1);V.fire(true);A.push(!!V.trig,a.h);V.switch(0);V.fire(true);run(.95);V.fire(false);A.push(a.h>=40,V.ready(1));V.switch(1);const h=a.h;V.fire(true);run(.1);V.fire(false);A.push(h-a.h);run(.5);A.push(a.mode);return A"
+        self.assertEqual(node(self.ACT + k2), [.4, False, True, False, 0, True, True, 40, 0])
+
+    def test_heat_glow_rises_and_fades(self):
+        glow = "arm([{...base,k:'rapid',rpm:600,ht:5}]);" + self.HEAT + "const a=O.act,A=[a.glow];V.fire(true);run(.5);A.push(a.glow);run(.5);A.push(a.glow);V.fire(false);run(1);A.push(a.glow);run(9);A.push(a.glow,a.h);return A"
+        a = node(self.ACT + glow)
+        self.assertEqual((a[0], a[4], a[5]), (0, 0, 0))
+        self.assertTrue(0 < a[1] < a[2] and 0 < a[3] < a[2], a)
+
     def test_what_every_weapon_does_is_complete(self):
         with open(os.path.join(ROOT, "sc_show.json"), encoding="utf-8") as fh:
             m = json.load(fh)
