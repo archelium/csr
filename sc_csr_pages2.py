@@ -165,7 +165,7 @@ function p2SetTab(sec,k){ p2TabOf[sec]=k; try{ localStorage.setItem('csr_page_ta
 function p2Page(sec,title,tabs,o={}){
   const many=Array.isArray(tabs), at=many?tabs.find(t=>t[0]===p2TabOf[sec])||tabs[0]:null, body=many?at[2]():tabs;
   const seg=many?`<div class="s-seg" role="tablist" aria-label="${title}">${tabs.map(t=>`<button type="button" role="tab" data-p2tab="${t[0]}" aria-selected="${t===at}" class="${t===at?'on':''}">${t[1]}</button>`).join('')}</div>`:'';
-  $('#content').innerHTML=`<div class="s-page p2-pg ${o.cls||''}">${pageHead({h:title,mid:seg,rt:(o.rt||'')+(o.noScope||!(A().order||[]).length?'':scopeSeg())})}${body}</div>`;
+  $('#content').innerHTML=`<div class="s-page p2-pg ${o.cls||''}">${pageHead({h:title,tabs:seg,rt:(o.rt||'')+(o.noScope||!(A().order||[]).length?'':scopeSeg())})}${body}</div>`;
   if(o.done) o.done(at&&at[0]);
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-p2tab]'); if(b&&p2TabOf[section]!==b.dataset.p2tab){ p2SetTab(section,b.dataset.p2tab); redraw(); scrollTo(0,0); const n=$(`[data-p2tab="${b.dataset.p2tab}"]`); if(n) n.focus({preventScroll:true}); } });

@@ -96,10 +96,19 @@ def places(cat, raw=None):
 
 
 def _plans(cat, made):
-    """{"d": rows with a plan, "fp": those whose plan is only of the inside, a floor plan. All others have the site from above}"""
-    site = {i for i, k in enumerate(made) if sc_sites.has(k) or sc_sites.outpost_of(cat.rows[i]["body"], cat.rows[i]["xyz"])}
-    floor = {i for i in range(len(made)) if i not in site and sc_sites.inside_of(cat.rows[i]["body"] or cat.rows[i]["sys"], cat.rows[i]["xyz"])}
-    return {"d": sorted(site | floor), "fp": sorted(floor)}
+    """{"d": rows with a site plan, "fp": those that have floors to go through}. The others are only seen from above."""
+    both, floors = [], []
+    for i, k in enumerate(made):
+        p = cat.rows[i]
+        s, lib = sc_sites.load()["sites"].get(k[1:]) if sc_sites.has(k) else None, sc_sites.plans
+        if s is None:
+            s, lib = sc_sites.outpost_of(p["body"], p["xyz"]), sc_sites.outposts
+        inner = s is None and bool(sc_sites.inside_of(p["body"] or p["sys"], p["xyz"]))
+        if s is not None or inner:
+            both.append(i)
+            if inner or any(h[0] in lib()["floors"] for h in s["h"]):
+                floors.append(i)
+    return {"d": both, "fp": floors}
 
 
 _FILE = {}
@@ -122,7 +131,7 @@ def places_gz():
 
 
 def plan_of(p):
-    """"site" or "floor" when CSR has a plan of this place of the list, else ''."""
+    """What CSR has of this place of the list: "floor" a site plan with floors, "site" one from above, else ''."""
     i = p.get("i")
     if i is None or not places_gz()[0] or not 0 <= i < len(_FILE["rows"]) or list(_FILE["rows"][i]["xyz"]) != list(p.get("xyz") or ()):
         return ""

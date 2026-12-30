@@ -1,4 +1,4 @@
-"""The head of every page: the way back at the top left, the search beside the title, what can be done at the right with the main button last."""
+"""The head of every page: the way back at the top left, at the right how things are, the search and what can be done, the main button last. RULES.md of the UX pass, R1 to R7."""
 import glob
 import json
 import os
@@ -38,8 +38,8 @@ class Rule(unittest.TestCase):
             self.assertEqual(len(re.findall(r"\\u2039", t)), 1 if n == "sc_csr_steel.py" else 0, n)
 
     def test_order(self):
-        got = P2.page("pageHead({back:backLink('Places','data-siteback'),h:'Hickes',small:'Research',mid:findBox('q','Find',''),rt:'<button>Last</button>'})")
-        at = [got.index(x) for x in ("s-back", "<h1", "Hickes", "Research", 'id="q"', 'class="rt"', "Last")]
+        got = P2.page("pageHead({back:backLink('Places','data-siteback'),h:'Hickes',small:'Research',find:findBox('q','Find',''),st:'<i>Fine</i>',rt:'<button>Last</button>'})")
+        at = [got.index(x) for x in ("s-back", "<h1", "Hickes", "Research", 'class="rt"', "Fine", 'id="q"', "Last")]
         self.assertEqual(at, sorted(at))
         self.assertIn("\u2039 Places", got)
 
@@ -91,15 +91,14 @@ class Plans(unittest.TestCase):
         cls.floor = set(cls.d["fp"])
         cls.site = set(cls.d["d"]) - cls.floor
 
-    def test_two_kinds(self):
+    def test_a_plan_with_floors_is_told_apart(self):
         self.assertTrue(self.floor < set(self.d["d"]))
-        self.assertGreater(len(self.site), 1000)
-        self.assertGreater(len(self.floor), 400)
-        stations = [i for i in self.floor if self.d["p"][i][1] < 0]
-        self.assertGreater(len(stations), 50)
-        for i in (min(self.site), min(self.floor)):
+        self.assertGreater(len(self.site), 300)
+        self.assertGreater(len(self.floor), 1000)
+        self.assertGreater(len([i for i in self.floor if self.d["p"][i][1] < 0]), 50)          # stations
+        for i in (min(self.site), max(self.site), min(self.floor), max(self.floor)):
             code, body = D.site_answer({"i": str(i), "rev": self.d["rev"]})
-            self.assertEqual((code, bool(json.loads(body).get("inn"))), (200, i in self.floor))
+            self.assertEqual((code, bool(json.loads(body)["in"])), (200, i in self.floor))
 
     def test_a_stop_says_it(self):
         rows = D._FILE["rows"]
@@ -120,6 +119,21 @@ class Plans(unittest.TestCase):
         self.assertRegex(got[2], r"^\d+\.\d\u00b0 [NS], \d+\.\d\u00b0 [EW]$")
         self.assertRegex(got[3], r"^(North|South|East|West)")
         self.assertEqual(got[4], "")
+
+
+@unittest.skipUnless(shutil.which("node"), "no node")
+class Asking(unittest.TestCase):
+    def test_what_is_lost_has_a_red_yes(self):
+        got = L.page("const c={}; El('#sureGo').classList.toggle=(k,v)=>{ c[k]=v; }; const out=[]; for(const o of [{t:'Delete Loadout?',go:'Delete'},{t:'Discard?',go:'Discard',lost:1},{t:'Save?',go:'Save'},{t:'Quit CSR?',go:'Quit CSR'}]){ sureAsk({...o,at:null},()=>{}); out.push(c.bad); } return out;")
+        self.assertEqual(got, [True, True, False, False])
+
+
+class Words(unittest.TestCase):
+    """R6: one word per action, on the pages that are not Draft's"""
+
+    def test_none_of_the_old_ones(self):
+        for n in ("sc_csr_places.py", "sc_csr_spots.py", "sc_csr_site.py", "sc_csr_filters.py", "sc_csr_loadouts.py", "sc_csr_loadgear.py", "sc_csr_show.py", "sc_csr_items.py", "sc_csr_loadfind.py"):
+            self.assertNotRegex(CODE[n], r">Reset<|>Retry<|>Details<|Set as Route|Show on Kestrel|Floor Plan|Clear Place", n)
 
 
 class SmallText(unittest.TestCase):

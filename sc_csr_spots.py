@@ -74,7 +74,7 @@ function yoursDetail(){
   const n=plainName(q.n), form=PY.form===q.id;
   box.innerHTML=`<div class="s-slot">${pi!=null?pPic(pi,{now:1,s:plcP(pi)[PR.PIC]===3?960:480}):picHtml('place','',{sil:q.at>=0?'body':'unknown'})}<div class="none"><b>${q.x?esc(pi!=null?pType(pi)[0]:''):'No Position'}</b><small>${q.x?'No Picture Yet':''}</small></div></div><div class="cap">${pi==null?'':own?PIC_CAP[plcP(pi)[PR.PIC]]||'Photo of This Place':`${esc(plcP(pi)[0])}, Nearest Place`}</div>
     <div class="in"><b class="nm s-cutoff ${n.length>22?'s-long':''}" title="${attrEsc(n)}">${esc(n)}</b><span class="s-m">${SPOT_K[q.k][0]}</span><div class="s-facts">${F.map(([a,c])=>`<div><span>${a}</span><b style="min-width:0">${c}</b></div>`).join('')}</div><div class="go">${form?`<form data-spform style="display:grid;gap:.5rem"><input class="s-inp" id="spName" maxlength="40" aria-label="Name" autocomplete="off" value="${attrEsc(q.n)}"><div class="two"><button class="s-btn p" style="height:auto">Save</button><button type="button" class="s-btn" data-spno>Cancel</button></div></form>`
-    :(q.x?`<button type="button" class="s-btn p" data-spr="${on?0:1}">${on?'Take Off Kestrel':'Set as Route on Kestrel'}</button>`:'')+(q.k==='s'?`<div class="two"><button type="button" class="s-btn" data-spn>Rename</button><button type="button" class="s-btn" data-spx>Remove</button></div>`:'')}<div class="er" id="plEr" role="alert">${esc(PY.err)}</div></div></div>`;
+    :(q.x?`<button type="button" class="s-btn p" data-spr="${on?0:1}">${on?'Take Off Kestrel':'Send to Kestrel'}</button>`:'')+(q.k==='s'?`<div class="two"><button type="button" class="s-btn" data-spn>Rename</button><button type="button" class="s-btn" data-spx>Delete</button></div>`:'')}<div class="er" id="plEr" role="alert">${esc(PY.err)}</div></div></div>`;
   if(form) $('#spName').focus();
 }
 function yoursPick(id){ const was=PL.at; Object.assign(PY,{id,form:null,err:''}); const q=spotNow(); if(!q) return; yoursMap(q,false); if(was!==PL.at) yoursList(); $$1('#plList [data-spot]').forEach(b=>b.classList.toggle('s-sel',b.dataset.spot===id)); yoursDetail(); placesAround(); }
@@ -89,7 +89,7 @@ document.addEventListener('click',e=>{
   else if(t('spmore')){ PY.max+=400; const y=$('#plList').scrollTop; yoursList(); $('#plList').scrollTop=y; }
   else if(b=t('spr')) act(b.dataset.spr==='1'?{do:'route',id:PY.id}:{do:'route_off'});
   else if(t('spn')){ PY.form=PY.id; PY.err=''; yoursDetail(); } else if(t('spno')){ PY.form=null; PY.err=''; yoursDetail(); }
-  else if(t('spx')){ const id=PY.id; sureAsk({t:'Remove Place?',n:plainName((spotNow()||{}).n),lost:1,go:'Remove'},()=>act({do:'remove',id})); }
+  else if(t('spx')){ const id=PY.id; sureAsk({t:'Delete Place?',n:plainName((spotNow()||{}).n),lost:1,go:'Delete'},()=>act({do:'remove',id})); }
 });
 document.addEventListener('submit',e=>{ if(!e.target.matches('[data-spform]')) return; e.preventDefault(); const name=$('#spName').value; spotLoad({do:'rename',id:PY.id,name}).then(r=>{ PY.err=r; if(!r) PY.form=null; yoursDetail(); if(r) $('#spName').value=name; }); });
 """
