@@ -92,7 +92,7 @@ def places(cat, raw=None):
             "b": [[b, systems.index(v["sys"]), v.get("parent") or "", v["r"], v.get("h") or 0, v.get("c") or [0, 0, 0], sc_bodies.sizes(b)] for b, v in cat.bodies.items()],
             "t": [list(t) for t in types], "a": list(areas), "g": list(regions), "k": list(pics), "p": rows, "f": full, "v": offers, "turn": TURN,
             "e": list(kinds), "m": biome, "air": sc_air.AIR, "w": {i: w for i, w in enumerate(warm) if w},
-            "d": [i for i, k in enumerate(made) if sc_sites.has(k) or sc_sites.inside_of(cat.rows[i]["body"] or cat.rows[i]["sys"], cat.rows[i]["xyz"])]}
+            "d": [i for i, k in enumerate(made) if sc_sites.has(k) or sc_sites.outpost_of(cat.rows[i]["body"], cat.rows[i]["xyz"]) or sc_sites.inside_of(cat.rows[i]["body"] or cat.rows[i]["sys"], cat.rows[i]["xyz"])]}
 
 
 _FILE = {}
@@ -138,7 +138,7 @@ def site_answer(q):
     if p:
         import sc_poi_data
         made = sc_poi_made.rows(sc_poi_data)
-        s = sc_sites.site(made[i] if made else "", p["xyz"]) or sc_sites.inside(p["body"] or p["sys"], p["xyz"])
+        s = sc_sites.site(made[i] if made else "", p["xyz"]) or sc_sites.outpost(p["body"], p["xyz"]) or sc_sites.inside(p["body"] or p["sys"], p["xyz"])
         if s:
             s["key"] = made[i] if made else ""
             s["pads"] = [[*q, sc_csr_data.fits(q[0], q[1])] for q in s.get("pads", ())]
