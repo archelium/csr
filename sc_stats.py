@@ -135,12 +135,14 @@ import sc_update_ui
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.46"
+CSR_VERSION = "2.0.0-beta.47"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
 # so improved parsing always re-reads old logs instead of silently keeping stale numbers.
-PARSER_VERSION = 38
+PARSER_VERSION = 39
+# what the last step added is only in logs from this game version on, older ones keep what the version before it read
+PARSER_STEP = (38, (5, 0))
 
 
 # --------------------------------------------------------------------------- #
@@ -3447,7 +3449,7 @@ NICK_RE = re.compile(r'nickname="([^"]+)"')
 # container owner. This is local-player-specific (CSCLocalPlayer… class), so it
 # won't pick up the OTHER players whose names also appear in the log.
 LOCAL_HANDLE_RE = re.compile(r"LocalPlayer\w*.*?owned by '([^']+)'")
-CONTRACT_RE = re.compile(r"contract \[([A-Za-z][A-Za-z0-9_]+?)(?:_\d+)?\]")
+CONTRACT_RE = re.compile(r"contract \[([A-Za-z][A-Za-z0-9_-]+?)(?:_\d+)?\]")      # "Eckhart_Locate-KillHVT_H" has a hyphen
 MARKER_MID_RE = re.compile(r"missionId \[([0-9a-f-]{36})\]")
 FLEET_RE = re.compile(r"Retrieved \d+ entitlements out of (\d+) vehic")
 # Crafting blueprints (4.7+) reach the log ONLY as HUD notifications, and not in one
@@ -5520,6 +5522,7 @@ def scan_log(path):
     ctx = CrashContext() if crash_tail else None   # phase / place / ship / errors
     ship_time = ShipTime()             # time aboard each ship and in its pilot seat
     accepts = sc_plan.AcceptLog()      # contracts you accepted yourself, and the shared ones
+    squad_log = sc_plan.SquadLog()     # how many people finished a contract with you
     trade_log = sc_trades.TradeLog()   # buys and sales at the commodity terminals
     pay_log = sc_pay.EndLog()           # when contracts were open and ended, for what they paid
     death_log = sc_deaths.DeathLog()
@@ -5569,6 +5572,8 @@ def scan_log(path):
                     death_log.feed(line, p, stamp_secs)
                 if any(k in line for k in sc_plan.ACCEPT_MARKS):
                     accepts.feed(line, p)
+                if any(k in line for k in sc_plan.SQUAD_MARKS):
+                    squad_log.feed(line)
                 if "Loading screen for " in line or (load_t.login_at is None and "<LoginCompleted>" in line):
                     load_t.feed(line, p)
                 if "<Vehicle Destroyed>" in line:
@@ -6240,7 +6245,7 @@ def scan_log(path):
         "party_acc": party_acc, "party_secs": round(party_secs), "crimestat": crimestat,
         "haul_scu": haul_scu, "haul_runs": haul_runs, "haul_lost": haul_lost, "haul_max": haul_max,
         "haul_com": dict(haul_com), "haul_dest": dict(haul_dest),
-        "contracts_cls": dict(contracts_cls),
+        "contracts_cls": dict(contracts_cls), "squad": squad_log.result(),
         "fleet_max": fleet_max, "purchases": purchases, "claims": claims,
         "blueprints": dict(blueprints),
         "shops": shops, "combat": combat,
@@ -7617,6 +7622,12 @@ def rep_done(sessions):
     return now, before
 
 
+def rep_finished(sessions):
+    """Every contract finished since 5.0, see sc_plan.finished()."""
+    since = split_by_wipe(sessions, WIPES[-1])[0] if WIPES else sessions
+    return sc_plan.finished(split_by_wipe(since, sc_rep.SCALE)[0])
+
+
 def rep_givers(sessions):
     """{contract class: faction} by the generator the log names with each accepted contract."""
     out = {}
@@ -7634,10 +7645,11 @@ def known_rep(sessions):
     everything else in the career keeps counting from the start."""
     if not MIS.ok:
         return sc_plan.KnownRep()
-    now, before = rep_done(sessions)
-    counted = Counter(sc_plan.counted_rep(now, MIS.rows, _rep_match))
+    before, log, counted = rep_done(sessions)[1], sc_plan.earned(rep_finished(sessions), MIS.rows, _rep_match), Counter()
+    for _, gains in log:
+        counted.update(gains)
     counted.update(sc_rep.carried(before, MIS.factions, rep_givers(sessions))[0])
-    return sc_plan.KnownRep(counted, sc_plan.proven_rep(sessions, MIS.rows, MIS.factions, WIPES[-1] if WIPES else None))
+    return sc_plan.KnownRep(counted, sc_plan.proven_rep(sessions, MIS.rows, MIS.factions, WIPES[-1] if WIPES else None), log)
 
 
 def build_eras(sessions):
@@ -7743,10 +7755,12 @@ def _file_key(name, mtime, size):
 
 def _reuse_map(sessions):
     """Archived sessions keyed by source file, for quick-refresh reuse. Only sessions
-    parsed by the CURRENT parser qualify; older ones are re-read so parser fixes land."""
-    out = {}
+    parsed by the CURRENT parser qualify; older ones are re-read so parser fixes land. PARSER_STEP spares
+    the logs the last fix has nothing in."""
+    out, (was, since) = {}, PARSER_STEP
     for s in sessions:
-        if s.get("_pv") == PARSER_VERSION and s.get("_src"):
+        v = _ver_tuple(s.get("patch")) if s.get("_pv") == was else ()
+        if (s.get("_pv") == PARSER_VERSION or v and v[0] and v < since) and s.get("_src"):
             out[_file_key(s["_src"], s.get("_mt"), s.get("_sz"))] = s
     return out
 
@@ -8579,16 +8593,19 @@ def stamp_online(key):
 
 
 def refresh_online_data():
-    """Fetch everything CSR pulls from the network again: the catalogues now, profiles and orgs at the
-    next build."""
+    """Fetch everything CSR pulls from the network again: shop prices and catalogues now, profiles and orgs
+    at the next build. Returns how the prices went: "new", "same" or "failed"."""
     global _PROFILE_CACHE
     _PROFILE_CACHE = {}
     try:
         os.remove(_profile_cache_path())
     except OSError:
         pass
+    cstep("loading the shop prices")
+    prices = _UPDATER["u"].prices(sc_csr_shops.PRICES, force=True) if _UPDATER["u"] else "same"
     reload_catalogues()
     stamp_online("forced")
+    return prices
 
 
 def _profile_cache_path():
@@ -10437,6 +10454,7 @@ function pollStatus(){
     .then(s=>{ if(s&&s.online){ONLINE=s.online; olWhen();}
                if(s){CSR_CONSOLE={hidden:!!s.console_hidden,supported:!!s.console_supported,log:!!s.log_file,autostart:s.autostart};}
                if(s&&s.events) s.events.forEach(showAlert);
+               if(s&&s.online) wgNews(s.online.prices);
                if(s) TLM_LINE=tlmLine(s.tlm);
                if(s&&s.watch) renderWatch(s.watch);
                if(s&&JSON.stringify(s.updates)!==JSON.stringify(window.CSR_UPDATES)) renderUpdates(s.updates);
@@ -10504,6 +10522,7 @@ function olWhen(){
   let s = ts ? 'Updated '+ago(ts) : 'Never updated';
   const cat=['ships','items','missions','blueprints'].filter(k=>c[k]).map(k=>`${k} ${ago(c[k])}`).join(', ');
   if(cat) s += ` · Catalogs: ${cat}`;
+  if(ONLINE.prices) s += ` · Prices: ${dayLong(ONLINE.prices.date)}${wgPatch(ONLINE.prices.patch)}`;
   if(c.stale) s += `<b class="olstale">A catalog is over ${c.max_days} days old. Update to get new ships, items, missions and blueprints.</b>`;
   el.innerHTML=s;
 }
@@ -10512,7 +10531,8 @@ $('#olBtn').onclick=()=>{
   b.disabled=true; b.textContent='Updating…';
   modal('dataModal',false); CSRTerm.start();
   fetch('/api/refresh-online',{method:'POST'}).then(r=>r.json()).then(res=>{
-    if(res.ok){ CSRTerm.finish(()=>location.reload()); }
+    if(res.ok&&res.prices!=='failed'){ CSRTerm.finish(()=>location.reload()); }
+    else if(res.ok){ b.disabled=false; b.textContent=was; CSRTerm.fail('Prices not updated. Try again later.'); }
     else{ b.disabled=false; b.textContent=was; CSRTerm.fail(res.error||'The update failed.'); }
   }).catch(()=>{ b.disabled=false; b.textContent=was;
     CSRTerm.fail('CSR is not running. Start it again.'); });
@@ -11537,7 +11557,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                     "configured": state["configured"], "live_path": state["live_path"],
                     "generated": state["generated"], "log_count": state["log_count"],
                     "sessions": state["sessions"], "busy": state["busy"],
-                    "online": {**online_meta(), "catalogues": catalogue_ages()},
+                    "online": {**online_meta(), "catalogues": catalogue_ages(), "prices": sc_csr_shops.PRICES.state()},
                     "console_hidden": _CONSOLE_HIDDEN,
                     "log_file": bool(_LOG["path"]),
                     "autostart": autostart_state(),
@@ -11923,12 +11943,12 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 # re-pull everything that comes from the network, then rebuild the
                 # page. quick=True: logs haven't changed, only the online data has.
                 try:
-                    refresh_online_data()
+                    prices = refresh_online_data()
                 except Exception as e:
                     self._send(200, json.dumps({"ok": False, "error": str(e)}))
                     return
                 ok = do_generate(quick=True)
-                self._send(200 if ok else 500, json.dumps({"ok": ok}))
+                self._send(200 if ok else 500, json.dumps({"ok": ok, "prices": prices}))
             elif p == "/api/pick-import-folder":
                 # Picking is its own request so the browser can wait for the native
                 # dialog BEFORE opening the loading terminal — otherwise the terminal
@@ -12116,6 +12136,7 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
     threading.Thread(target=tlm_worker, name="tlm-index", daemon=True).start()
 
     UpdateHost.port = port                    # the one that was free
+    sc_csr_shops.PRICES.setup(app_dir())
     _UPDATER["u"] = updater = sc_update.Updater(UpdateHost, CSR_VERSION, app_dir(),
                                                 sys.executable if is_frozen() else None)
 
@@ -12126,6 +12147,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
         while True:
             try:
                 updater.tick()
+                if updater.prices(sc_csr_shops.PRICES) == "new":
+                    clog(f"shop prices of {sc_csr_shops.PRICES.state()['date']} loaded", _CY)
             except Exception as e:
                 cwarn(f"updater: {e!r}")
             time.sleep(30)                # cheap: a real call only every hour

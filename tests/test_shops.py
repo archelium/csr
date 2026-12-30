@@ -83,7 +83,8 @@ class Shipped(unittest.TestCase):
 
     def answer(self, *files):
         read = S._read
-        with mock.patch.object(S, "_GZ", {}), mock.patch.object(S, "_read", lambda n, *k: {} if n in files else read(n, *k)):
+        with mock.patch.object(S, "_GZ", {}), mock.patch.object(S, "_read", lambda n, *k: {} if n in files else read(n, *k)), \
+                mock.patch.object(S, "PRICES", S.sc_prices.Prices("none" if "sc_shops.json" in files else S.PRICES.own)):
             code, body, _, head = S.answer()
             self.assertEqual((code, S.answer(head["ETag"])[0]), (200, 304))
             return json.loads(gzip.decompress(body))
@@ -107,13 +108,14 @@ class Card(unittest.TestCase):
     DATA = {"loot": ["b"], "gives": {"c": ["Wikelo"], "d": ["Contract"]}, "shops": [["Guns", "Rest", "Pyro"], ["<b>", "City", "Nyx"]], "items": {"a": [[0, 40, 10], [1, 50, 0]], "a2": [[1, 30, 0]]}, "from": "UEX", "date": "2030-01-20"}
 
     def run_js(self, body, data=None):
-        return L.page("globalThis.currentChannel='LIVE'; globalThis.currentAccount='Pilot'; globalThis.dayShort=s=>['Jan'][s.slice(5,7)-1]+' '+(+s.slice(8,10)); globalThis.bpHas=b=>b[0]==='K'; globalThis.dayLong=s=>dayShort(s)+', '+s.slice(0,4); WG.who=currentChannel+'|'+currentAccount; WG.d=%s; WG.loot=new Set(WG.d.loot); %s" % (json.dumps(data or self.DATA), body))
+        return L.page("globalThis.A=()=>({career:{}}); globalThis.currentChannel='LIVE'; globalThis.currentAccount='Pilot'; globalThis.dayShort=s=>['Jan'][s.slice(5,7)-1]+' '+(+s.slice(8,10)); globalThis.bpHas=b=>b[0]==='K'; globalThis.dayLong=s=>dayShort(s)+', '+s.slice(0,4); WG.who=currentChannel+'|'+currentAccount; WG.d=%s; WG.loot=new Set(WG.d.loot); %s" % (json.dumps(data or self.DATA), body))
 
     def test_four_cases(self):
         a, b, c, d, n, own = self.run_js("const bp=[['K','Gun Print','E']]; return [wgHtml('a',[],''),wgHtml('b',[],''),wgHtml('c',[],''),wgHtml('e',bp,''),wgHtml('x',[],''),wgHtml('x',[],'',1)];")
         self.assertRegex(a, r"Guns.*Rest, Pyro.*<b>40</b> aUEC.*Jan 10.*Prices From UEX, Jan 20, 2030")
         self.assertIn("&lt;b&gt;", a)
         self.assertRegex(b, r"Loot.*Possible")
+        self.assertRegex(a, r"</div><small class=.wg-f.>Prices From [^<]*</small></section>$")          # below the list, not in what scrolls
         self.assertNotIn("Prices From", b)
         self.assertIn("Wikelo", c)
         self.assertRegex(d, r'data-bp="K".*Blueprint.*Gun Print')

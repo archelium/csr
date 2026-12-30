@@ -31,6 +31,7 @@ ROUND = {"BallTurret", "CanardTurret", "NoseMounted"}        # turrets that are 
 OPEN = ("WeaponGun", "MissileLauncher", "Shield", "PowerPlant", "Cooler", "QuantumDrive", "Radar")      # an empty slot of a module is for the first of these it takes
 SLOT = {"Char_Armor_Helmet": "helmet", "Char_Armor_Torso": "core", "Char_Armor_Arms": "arms", "Char_Armor_Legs": "legs", "Char_Armor_Undersuit": "undersuit",
         "Char_Armor_Backpack": "backpack"}
+DOCKED = "NOITEM_Vehicle"
 TYPE = {"GroundVehicleMissileLauncher": "ground", "BombLauncher": "bomb", "Bomb": "bomb", "WeaponMining": "mining", "TractorBeam": "tractor", "SalvageHead": "salvage"}
 HOLD = {"wep_stocked_3": "p", "wep_stocked_2": "s", "wep_sidearm": "a", "backpack": "b"}
 FIT = {"optics_attach": "o", "barrel_attach": "b", "underbarrel_attach": "u"}
@@ -81,7 +82,20 @@ def mode(a):
     if t in ("SWeaponActionFireBeamParams", "SWeaponActionFireHealingBeamParams"):
         return keep({"m": "beam" if "Healing" not in t else "heal", "dps": damage(a.find("damagePerSecond/DamageInfo")),
                      "range": [r for r in (num(a.get("fullDamageRange")), num(a.get("zeroDamageRange"))) if r]})
+    if t == "SWeaponActionParallelParams":           # several barrels with one pull of the trigger
+        inner = [mode(x) for x in a.find("weaponActions") or ()]
+        if not inner or any(not m or m["m"] != "single" or m.get("rpm") != inner[0].get("rpm") for m in inner):
+            return None
+        return dict(inner[0], x=num(sum(m["x"] for m in inner)))
     if t == "SWeaponActionSequenceParams":
+        steps = [(q, [mode(x) for x in q.find("weaponAction") if x.tag.startswith("SWeaponAction")] if q.find("weaponAction") is not None else []) for q in a.iter("SWeaponSequenceEntryParams")]
+        if len(steps) == 1 and len(steps[0][1]) == 1 and steps[0][1][0]:
+            m = steps[0][1][0]
+            if m["m"] == "burst" or m["m"] == "single" and not float(steps[0][0].get("delay") or 0):       # no pace of its own, the shot's counts
+                return m
+        if a.get("mode") == "Automatically" and len(steps) > 1 and all(len(i) == 1 and i[0] and i[0]["m"] == "single" and i[0]["x"] == steps[0][1][0]["x"] for _, i in steps) \
+                and all(not float(q.get("delay") or 0) for q, _ in steps[1:]):
+            return {"m": "burst", "x": steps[0][1][0]["x"], "n": len(steps)}         # all with one pull, the files give no pace between them
         sec = shots = hit = 0
         for q in a.iter("SWeaponSequenceEntryParams"):
             inner = [mode(x) for x in q.find("weaponAction") if x.tag.startswith("SWeaponAction")] if q.find("weaponAction") is not None else []
@@ -95,13 +109,32 @@ def mode(a):
     return None
 
 
-def modes(actions):
+def modes(actions, second=None):
+    """The firing modes, the ones without a pace last. second: damage of the second kind of shot in the magazine.
+    hot: the mode takes over at this much heat, in %."""
     out = []
-    for a in actions if actions is not None else ():
+
+    def put(a, hot=None):
         m = mode(a)
-        if m and m not in out and (m.get("rpm") or m["m"] in ("charge", "beam", "heal")):
+        if m and any(p.get("projectileType") == "Secondary" for p in a.iter("SProjectileLauncher")):
+            m = dict(m, dmg=second) if second else None
+        if m and hot:
+            m = dict(m, hot=hot)
+        if m and m not in out and (m.get("rpm") or m.get("n") or m["m"] in ("charge", "beam", "heal")):
             out.append(m)
-    return out
+
+    for a in actions if actions is not None else ():
+        if a.tag != "SWeaponActionDynamicConditionParams":
+            put(a)
+            continue
+        for x in a.find("defaultWeaponAction") or ():
+            put(x)
+        for c in a.iter("SConditionalWeaponAction"):
+            h = c.find("condition/SWeaponConditionHeatLevel/comparer")
+            if h is not None and h.get("mode", "").startswith("Greater"):
+                for x in c.find("weaponAction") or ():
+                    put(x, num(100 * float(h.get("value"))))
+    return sorted(out, key=lambda m: m["m"] == "burst" and not m.get("rpm"))
 
 
 def heat(c):
@@ -253,10 +286,10 @@ def item(rec, f, text, module=False):
         o["em"], o["ir"] = val(res, ".//EMSignature", "nominalSignature"), val(res, ".//IRSignature", "nominalSignature")
     if kind in ("gun", "weapon", "utility"):
         w, box = c.find("SCItemWeaponComponentParams"), c.find("SAmmoContainerComponentParams")
-        o["modes"] = modes(w.find("fireActions") if w is not None else None)
-        mag = next((rec.of(e) for e in entries(c) if e.get("itemPortName") == "magazine_attach"), None)
+        mag = next((rec.of(e) for e in entries(c) if e.get("itemPortName") == "magazine_attach"), None) or (rec.by_ref.get(w.get("ammoContainerRecord")) if w is not None and box is None else None)
         if mag:
             box = rec.parse(mag).find("SAmmoContainerComponentParams")
+        o["modes"] = modes(w.find("fireActions") if w is not None else None, (rec.ammo.get(box.get("secondaryAmmoParamsRecord")) or {}).get("dmg") if box is not None else None)
         reg = c.find(".//SWeaponRegenConsumerParams")
         if reg is not None:
             o.update(cap=num(reg.get("maxAmmoLoad")), regen=num(reg.get("maxRegenPerSec")), wait=num(reg.get("regenerationCooldown")))
@@ -265,7 +298,10 @@ def item(rec, f, text, module=False):
         if kind == "gun":
             o["heat"] = heat(c)
         if box is not None and any(m["m"] in ("single", "auto", "burst", "charge") for m in o["modes"]):
-            o.update(rec.ammo.get(box.get("ammoParamsRecord")) or {})
+            shots = [rec.ammo.get(box.get(k)) or {} for k in ("ammoParamsRecord", "secondaryAmmoParamsRecord")]
+            if all("dmg" in m for m in o["modes"]):  # it never fires the first kind
+                o["modes"], shots = [{k: v for k, v in m.items() if k != "dmg"} for m in o["modes"]], shots[1:]
+            o.update(shots[0])
     elif kind == "magazine":
         box = c.find("SAmmoContainerComponentParams")
         o["mag"] = num(box.get("maxAmmoCount")) if box is not None else None
@@ -280,10 +316,13 @@ def item(rec, f, text, module=False):
                 o.setdefault("mod", {}).update(f_)
     elif kind == "missile":
         m = c.find("SCItemMissileParams")
+        m = c.find("SCItemBombParams") if m is None else m
         o.update(boom=damage(m.find(".//explosionParams/damage/DamageInfo")) if m is not None else None, v=val(m, ".//GCSParams", "linearSpeed"), arm=num(m.get("armTime")) if m is not None else None)
         t = m.find(".//targetingParams") if m is not None else None
         if t is not None:
-            o.update(seek=t.get("trackingSignalType"), lock=[num(t.get("lockRangeMin")), num(t.get("lockRangeMax"))], locktime=num(t.get("lockTime")))
+            far = num(t.get("lockRangeMax"))
+            if far and far > 0:                      # -1 on rockets: they don't lock
+                o.update(seek=t.get("trackingSignalType"), lock=[num(t.get("lockRangeMin")), far], locktime=num(t.get("lockTime")))
     elif kind == "shield":
         g = c.find("SCItemShieldGeneratorParams")
         if g is not None:
@@ -302,7 +341,7 @@ def item(rec, f, text, module=False):
         suit = c.find("SCItemSuitArmorParams")
         w = a.get("SubType")
         o.update(slot=slot, w=w[0] if w in ("Light", "Medium", "Heavy") else None, cut=rec.resist.get(suit.get("damageResistance")) if suit is not None else None,
-                 temp=[num(t.get("MinResistance")), num(t.get("MaxResistance"))] if t is not None else None, rad=val(c, ".//RadiationResistance", "MaximumRadiationCapacity"),
+                 temp=[num(t.get("MinResistance")), num(t.get("MaxResistance"))] if t is not None and (num(t.get("MinResistance")) or num(t.get("MaxResistance"))) else None, rad=val(c, ".//RadiationResistance", "MaximumRadiationCapacity"),
                  scrub=num(r.get("RadiationDissipationRate")) if r is not None else None)
         o = agreed(o, text)
         m = re.search(r"Core Compatibility: ([^\\]+)", text)
@@ -522,6 +561,8 @@ def ship(rec, f, vxml, by_tag=lambda tags, kinds: []):
             here = f"{path}/{port}" if path else port
             a = attach(rec.parse(g)) if g else None
             t = a.get("Type") if a is not None else None
+            if t == DOCKED:                          # a craft of its own, with its own speed, armor and guns
+                continue
             if g and t in KIND:
                 lo, hi, shut = sizes.get(port.lower(), (0, 0, 1))
                 shut = shut or 1 * (not hi and bool(num(a.get("Size"))))        # 0 to 0 is a real slot on bikes and rovers, elsewhere it was never filled in
@@ -608,6 +649,17 @@ SINGLE = {"aegs_avenger_titan_renegade": ("aegs_avenger_titan", "Renegade"), "ae
           "krig_p72_archimedes_emerald": ("krig_p72_archimedes", "Emerald"), "orig_600i_executive": ("orig_600i_touring", "Executive Edition"), "rsi_ursa_rover_emerald": ("rsi_ursa_rover", "Fortuna"),
           **{f"argo_atls_geo_collector_grad0{n}": ("argo_atls_geo", w) for n, w in ((1, "Wikelo, Snowland"), (2, "Wikelo, Orange Line"), (3, "Wikelo, Cool Metal"))}}
 BASE = {"crus_spirit_c1": "crus_c1_spirit", "anvl_hornet_f7_mk2": "anvl_hornet_f7cm_mk2"}        # standard ships with another class than their edition's
+
+# variants the game made one ship with modules of. Their records are still in the files: {old class: (the ship, {slot: module})}
+WAS = {c: ("argo_mpuv_base", {"hardpoint_module": "argo_mpuv_module_" + m}) for c, m in
+       (("argo_mpuv", "1c_cargopod"), ("argo_mpuv_2951_bis", "1c_cargopod"), ("argo_mpuv_transport", "1p_passengerpod"), ("argo_mpuv_tractor", "1t_cargogrid"))}
+
+
+def was(ships, of, names):
+    """{old class: [the ship, {slot: module}, its old name]}, only where the ship has that slot and takes the module."""
+    def takes(ship, mods):
+        return ship in ships and all(any(m[0] == s and c in m[2] for m in ships[ship].get("mods", ())) and c in of for s, c in mods.items())
+    return {c: [b, m, (names.get(c) or {}).get("name") or ""] for c, (b, m) in WAS.items() if takes(b, m)}
 
 
 def editions(ships, title):
@@ -725,7 +777,8 @@ def build(rec, loc, ships, vxml):
                 row.pop()
             of[cls(f)] = row
             if o["k"] == "rack":
-                racks[cls(f)] = [[n, lo, hi, kind] for (n, lo, hi, _), kind in zip(ports(rec.parse(f)), takes(rec.parse(f))) if hi]
+                full = {e.get("itemPortName"): cls(rec.of(e)) for e in entries(rec.parse(f)) if rec.of(e)}      # a few come loaded, the torpedo launcher of the Idris is one
+                racks[cls(f)] = [[n, lo, hi, kind] + ([full[n]] if n in full else []) for (n, lo, hi, _), kind in zip(ports(rec.parse(f)), takes(rec.parse(f))) if hi]
             on = {FIT[e.get("itemPortName")]: cls(rec.of(e)) for e in entries(rec.parse(f)) if e.get("itemPortName") in FIT and rec.of(e)} if o["k"] == "weapon" else None
             if on:
                 worn[cls(f)] = on
@@ -801,9 +854,10 @@ def main():
     def read(name, key):
         with open(os.path.join(HERE, name), encoding="utf-8") as fh:
             return json.load(fh)[key]
-    specs, of, makers, ships, worn, racks, also, more, eds, other = build(Records(a.dcb), texts(a.loc), read("sc_ships_game.json", "ships"), a.vxml)
+    known = read("sc_ships_game.json", "ships")
+    specs, of, makers, ships, worn, racks, also, more, eds, other = build(Records(a.dcb), texts(a.loc), known, a.vxml)
     with open(a.out, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "brings": more, "also": also, "editions": eds, "model": other, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"version": a.version, "fetched": datetime.date.today().isoformat(), "source": "game files", "specs": specs, "makers": makers, "of": of, "with": worn, "racks": racks, "brings": more, "also": also, "was": was(ships, of, known), "editions": eds, "model": other, "ships": ships}, fh, ensure_ascii=False, separators=(",", ":"))
     kinds = {}
     for n, *_ in of.values():
         kinds[specs[n]["k"]] = kinds.get(specs[n]["k"], 0) + 1

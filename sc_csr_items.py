@@ -39,13 +39,15 @@ def concepts(path=None, ships=()):
 
 
 def payload(ships, SPECS=SPECS, other=""):
-    """ships: {class: [name, maker]}. Classes with the same name and numbers share a row, editions of a ship stay for its page's choice."""
+    """ships: {class: [name, maker]}. Classes with the same name and numbers share a row, editions of a ship stay for its page's choice. Old variants of a ship with modules
+    have no row, "was" says which ship they are now."""
     d, seen, out = SPECS.d, {}, {}
+    was = {c: w for c, w in d.get("was", {}).items() if w[0] in d["ships"] and ships.get(w[0])}
     chosen = {e[0] for L in d.get("editions", {}).values() for e in L}
     for cls in sorted(d["ships"], key=lambda c: (len(c), c)):
         name, maker = ships.get(cls) or ("", "")
         k = json.dumps([name, {a: b for a, b in d["ships"][cls].items() if a != "load"}], sort_keys=True)
-        if name and (k not in seen or cls in chosen):
+        if name and cls not in was and (k not in seen or cls in chosen):
             seen.setdefault(k, cls)
             out[cls] = [name, maker, d["ships"][cls]]
     eds = {b: [e for e in L if e[0] in out] for b, L in d.get("editions", {}).items() if b in out}
@@ -53,7 +55,7 @@ def payload(ships, SPECS=SPECS, other=""):
     brings = d.get("brings", {})
     mods = {c for s in out.values() for m in s[2].get("mods", ()) for c in [m[1], *m[2]]}
     named = {c: d["of"][c] for c in dict.fromkeys([p[1] for s in out.values() for p in s[2]["load"]] + [c for s in out.values() for p in s[2]["load"] if len(p) > 6 for c in p[6]] + sorted(mods | {b[1] for c in mods for b in brings.get(c, ())})) if c in d["of"]}
-    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "eds": eds, "edOf": {e[0]: b for b, L in eds.items() for e in L}, "model": d.get("model", {}), **facets(d, out), "soon": concepts(ships=d["ships"]), "other": other}
+    return {"version": d.get("version", ""), "specs": d["specs"], "makers": d.get("makers", []), "rows": sc_specs.catalog(SPECS), "ships": out, "of": named, "with": d.get("with", {}), "racks": d.get("racks", {}), "brings": brings, "also": d.get("also", {}), "was": was, "eds": eds, "edOf": {e[0]: b for b, L in eds.items() for e in L}, "model": d.get("model", {}), **facets(d, out), "soon": concepts(ships=d["ships"]), "other": other}
 
 
 def answer(ships, etag=None, which=""):
@@ -104,17 +106,17 @@ function itWear(sets,slot,cls,name){ if(slot==='undersuit') return [cls]; const 
 const itFacet=(D,c)=>(D.about||{})[c]||(D.facets||[])[(D.facet||{})[c]]||{};
 /* a rifle without damage in the files is a weapon all the same. c: its class */
 const itArm=c=>/_(rifle|smg|lmg|hmg|shotgun|sniper|pistol|crossbow|special)_/.test(c||'');
-const itKind=(x,c)=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!itFires(x)&&x.t!=='Rocket'?'util':x.k==='weapon'?(itArm(c)||itFires(x)&&!/extinguisher/.test(c||'')?'weapon':'tool'):x.k;
+const itKind=(x,c)=>x.k==='armor'?x.slot:x.k==='utility'||x.k==='gun'&&!(x.modes||[]).length&&x.t!=='Rocket'?'util':x.k==='weapon'?(itArm(c)||itFires(x)&&!/extinguisher/.test(c||'')?'weapon':'tool'):x.k;
 // peak damage a second, only where it is a plain product. The same rule as sc_specs.py
 function itDps(x){ const m=(x.modes||[])[0]||{}; return m.m==='beam'?itSum(m.dps)||null:!['single','auto'].includes(m.m)||(m.x||1)!==1||!itSum(x.dmg)?null:itSum(x.dmg)*m.rpm/60; }
-const itShot=x=>(itSum(x.dmg)||itSum(x.boom))*(((x.modes||[])[0]||{}).x||1);
+const itShot=x=>(itSum(x.dmg)||itSum(x.boom))*(((x.modes||[])[0]||{}).x||1)||null;
 const itN=(v,d=0)=>v==null?'':(+v).toLocaleString('en-US',{maximumFractionDigits:d}), itNum=v=>itN(v,Math.abs(v)<10?2:Math.abs(v)<100?1:0);
 // the columns of a kind: [title, value of (specs, ship), text]. The first one is what a kind is compared by
 const IT_COLS={
   ship:[['SCM, m/s',s=>s.scm],['Boost, m/s',s=>s.boost],['Top Speed, m/s',s=>s.max],['Pitch, \u00b0/s',s=>(s.turn||[])[0]],['Roll, \u00b0/s',s=>(s.turn||[])[2]],['Armor, HP',s=>s.armor],['Mass, t',s=>s.kg&&s.kg/1000]],
   soon:[['Length, m',x=>(x.dim||[])[0]],['Crew',x=>(x.crew||[]).slice(-1)[0]],['Cargo, SCU',x=>x.scu]],
   gun:[['Peak Damage, /s',itDps],['Per Shot',itShot],['Shots, /min',x=>((x.modes||[])[0]||{}).rpm],['Range, m',x=>x.range],['Shot Speed, m/s',x=>x.v]],
-  missile:[['Damage',x=>itSum(x.boom)],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
+  missile:[['Damage',x=>itSum(x.boom)||null],['Speed, m/s',x=>x.v],['Lock Range, m',x=>(x.lock||[])[1]],['Lock Time, s',x=>x.locktime]],
   shield:[['Shield, HP',x=>x.shield],['Recharge, HP/s',x=>x.regen],['Back After Break, s',x=>x.down],['Power, Segments',x=>x.use],['EM',x=>x.em]],
   power:[['Power, Segments',x=>x.make],['EM',x=>x.em],['Health, HP',x=>x.hp]],cooler:[['Coolant, /s',x=>x.cool],['Power, Segments',x=>x.use],['IR',x=>x.ir],['EM',x=>x.em]],
   quantum:[['Speed, Mm/s',x=>x.speed&&x.speed/1e6],['Cooldown, s',x=>x.wait],['EM',x=>x.em]],radar:[['Aim Assist, m',x=>x.aim],['Power, Segments',x=>x.use],['EM',x=>x.em]],life:[['Power, Segments',x=>x.use],['Health, HP',x=>x.hp]],
@@ -128,9 +130,9 @@ const IT_LOW=new Set(['Back After Break, s','EM','IR','Lock Time, s','Cooldown, 
 function itFacts(x){
   const m=(x.modes||[])[0]||{}, A=[], add=(t,L)=>{ L=L.filter(r=>r[1]!==''&&r[1]!=null); if(L.length) A.push([t,L]); }, mix=o=>Object.entries(o||{}).map(([k,v])=>[IT_DMG[k],itNum(v)]), dps=itDps(x);
   if(itFires(x)&&x.k!=='utility'){
-    const D=mix(x.dmg);
-    add('Damage',[['Peak Damage per Second',dps&&itN(dps)],[(m.x||1)>1?'Per Pellet':'Per Shot',itSum(x.dmg)?itNum(itSum(x.dmg)):''],['Pellets',(m.x||1)>1?m.x:''],['Type',D.length===1?D[0][0]:''],...(D.length>1?D:[]),['Explosion',itSum(x.boom)?itNum(itSum(x.boom)):''],['Explosion Type',Object.keys(x.boom||{}).length===1?mix(x.boom)[0][0]:''],['Fully Charged',m.full&&'x '+itNum(m.full)]]);
-    add('Firing',[...(x.modes||[]).filter(q=>q.m!=='heal').map((q,i,a)=>[{single:a.length>1?'Single':'Rate of Fire',auto:a.length>1?'Automatic':'Rate of Fire',burst:`Burst of ${q.n}`,charge:'Charge Time',beam:'Beam Reach'}[q.m]+(a.filter(z=>z.m===q.m).length>1&&q.m!=='burst'?` ${i+1}`:''),q.m==='charge'?itNum(q.charge):q.m==='beam'?(q.range||[]).map(itNum).join(' to '):itN(q.rpm),q.m==='charge'?'s':q.m==='beam'?'m':'shots/min']),['Pause Between Bursts',m.m==='burst'?itNum(m.wait):'','s']]);
+    const D=mix(x.dmg), other=(x.modes||[]).slice(1).filter(q=>q.dmg||q.hot&&q.dps), hot=q=>q.hot?`, From ${q.hot}% Heat`:'';
+    add('Damage',[['Peak Damage per Second',dps&&itN(dps)],[(m.x||1)>1?'Per Pellet':'Per Shot',itSum(x.dmg)?itNum(itSum(x.dmg)):''],['Pellets',(m.x||1)>1?m.x:''],['Type',D.length===1?D[0][0]:''],...(D.length>1?D:[]),['Explosion',itSum(x.boom)?itNum(itSum(x.boom)):''],['Explosion Type',Object.keys(x.boom||{}).length===1?mix(x.boom)[0][0]:''],['Fully Charged',m.full&&'x '+itNum(m.full)],...other.map(q=>[(q.dps?'Beam':(q.x||1)>1?`${q.x} Pellets, Each`:q.hot?'Per Shot':'Second Mode')+hot(q),itNum(itSum(q.dmg||q.dps)),q.dps?'/s':''])]);
+    add('Firing',[...(x.modes||[]).filter(q=>q.m!=='heal').map((q,i,a)=>[{single:a.length>1?'Single':'Rate of Fire',auto:a.length>1?'Automatic':'Rate of Fire',burst:`Burst of ${q.n}`,charge:'Charge Time',beam:'Beam Reach'}[q.m]+(q.hot?hot(q):a.filter(z=>z.m===q.m&&!z.hot).length>1&&q.m!=='burst'?` ${i+1}`:''),q.m==='charge'?itNum(q.charge):q.m==='beam'?[...new Set(q.range||[])].map(itNum).join(' to '):q.rpm?itN(q.rpm):'One Pull',q.m==='charge'?'s':q.m==='beam'?'m':q.rpm?'shots/min':'']),['Pause Between Bursts',m.m==='burst'?itNum(m.wait):'','s']]);
     add('Reach',[['Range',itN(x.range),'m'],['Shot Speed',itN(x.v),'m/s'],['Full Damage Up To',x.drop&&itN(x.drop[0]),'m'],['Loss After That',x.drop&&itN(x.drop[1],3),'per m'],['Lowest Damage',x.drop&&itNum(x.drop[2])]]);
     add(x.cap?'Capacitor':'Ammo',x.cap?[['Shots Held',itN(x.cap)],['Recharge',itNum(x.regen),'shots/s'],['Recharge Delay',itNum(x.wait),'s']]:[['Rounds',x.mag&&itN(x.mag)]]);
   }
@@ -158,7 +160,7 @@ function itEdParts(a,b,specOf){ const A=new Map(a.load.map(p=>[p[0],p[1]])), B=n
 function itEdMoved(A,B){ const W=new Map(A.flatMap(([t,L])=>L.map(r=>[t+'|'+r[0],r[1]]))), M={}; for(const [t,L] of B) for(const r of L){ const k=t+'|'+r[0]; if(W.get(k)!==r[1]) M[k]=W.has(k)?W.get(k):''; } return M; }
 // the edition a search means: the first one that has all words when the ship itself hasn't. null: the ship
 // what a search shows of a row. "warden backpack" means all of it: the row. "first legion" means some of its looks: each of them, as a row of its own
-const itFound=(r,q,more='')=>{ const has=n=>q.every(w=>(n+' '+r.m+' '+r.cl+' '+more).toLowerCase().includes(w)); if(!q.length) return [r]; const own=has(r.n), L=r.sk.filter(s=>has(s[1])); return own&&2*L.length>=r.sk.length?[r]:(own?[r]:[]).concat(L.map(([c,n])=>({...r,c,n:n.replace(/\\n/g,' ').trim(),sk:[],of:r}))); };
+const itFound=(r,q,more='')=>{ const has=n=>q.every(w=>(n+' '+r.m+' '+r.cl+' '+(r.old||'')+' '+more).toLowerCase().includes(w)); if(!q.length) return [r]; const own=has(r.n), L=r.sk.filter(s=>has(s[1])); return own&&2*L.length>=r.sk.length?[r]:(own?[r]:[]).concat(L.map(([c,n])=>({...r,c,n:n.replace(/\\n/g,' ').trim(),sk:[],of:r}))); };
 const itEdHit=(r,q)=>{ const has=t=>q.every(w=>t.toLowerCase().includes(w)); return !r.ed||!q.length||has(r.n+' '+r.m)?null:(r.ed.find(e=>has(r.n+' '+r.m+' '+e[1]+' '+e[2]+' '+(e[3]||'')))||[null])[0]; };
 // what is announced about a ship that isn't in the game
 function itSoonFacts(x){ const d=x.dim||[], c=x.crew||[]; return [['Status',x.state],['Role',x.role],['Size',x.size],['Length',itN(d[0]),'m'],['Width',itN(d[1]),'m'],['Height',itN(d[2]),'m'],['Crew',c.length?c.map(n=>itN(n)).join(' to '):''],['Cargo',itN(x.scu),'SCU']].filter(r=>r[1]); }
@@ -179,7 +181,7 @@ function itStock(s,specOf){ const M=new Map(), ord=['gun','utility','missile','r
 // ships with an open slot for something of this kind and size: [[ship class, slots]]
 function itFits(ships,x,specOf,cls){ const R=[]; if(x.k==='module'){ for(const c in ships){ const n=(ships[c][2].mods||[]).filter(m=>m[2].includes(cls)).length; if(n) R.push([c,n]); } return R; } if(x.own||x.s==null) return R; for(const c in ships){ const n=ships[c][2].load.filter(p=>!p[4]&&p[2]<=x.s&&x.s<=p[3]&&(specOf(p[1])||{}).k===x.k).length; if(n) R.push([c,n]); } return R; }
 function itSort(rows,col,up){ const v=r=>col?col[1](r.x,r):r.n; return rows.slice().sort((a,b)=>{ const p=v(a), q=v(b); if(p==null||p==='') return q==null||q===''?a.n.localeCompare(b.n):1; if(q==null||q==='') return -1; return (typeof p==='string'?p.localeCompare(q):p-q)*(up?1:-1)||a.n.localeCompare(b.n); }); }
-if(typeof module!=='undefined') module.exports={itFacet,itKind,itDps,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,itEdParts,itEdMoved,itEdHit,IT_KINDS};
+if(typeof module!=='undefined') module.exports={itFacet,itKind,itDps,itShot,itFacts,itShipFacts,itStock,itFits,itSort,itCols,itSum,itSoonFacts,itEdParts,itEdMoved,itEdHit,IT_KINDS};
 """
 
 ITEMS_JS = r"""
@@ -190,17 +192,19 @@ const itRead=d=>{ const by=d.by={}, of=d.of; d.list=[];
     for(const [c,n,m,cl,g,i,sk] of d.rows){ const r={c,n,m:(d.makers[m]||'').replace(/^Unknown$/i,''),cl,g,x:d.specs[i],sk,k:itKind(d.specs[i],c)}; d.list.push(r); by[c]=r; sk.forEach(s=>{ by[s[0]]=r; }); if(r.x.own&&!pick.has(c)) d.list.pop(); }
     for(const c in of) if(!by[c]&&of[c][1]) by[c]={c,n:of[c][1],m:d.makers[of[c][2]]||'',cl:of[c][3]||'',g:of[c][4]||'',x:d.specs[of[c][0]],sk:[],k:itKind(d.specs[of[c][0]]),off:1};
     for(const c in d.ships){ const [n,m,x]=d.ships[c], r={c,n,m,cl:'',g:'',x,sk:[],k:'ship'}; if(!(d.edOf||{})[c]||d.edOf[c]===c) d.list.push(r); by[c]=r; }
+    for(const c in d.was||{}){ const [b,,n]=d.was[c]; if(by[b]) by[b].old=(by[b].old||'')+' '+n; }      // the names it had before, for the search
     for(const b in d.eds||{}) by[b].ed=d.eds[b].map(e=>[...e,by[e[0]].n]);
     for(const c in (d.soon||{}).ships||{}) if(!by[c]){ const x=d.soon.ships[c], r={c,n:x.name,m:x.maker||'',cl:'',g:'',x,sk:[],k:'soon'}; d.list.push(r); by[c]=r; }
     d.spec=c=>of[c]?d.specs[of[c][0]]:by[c]&&by[c].x; return d; };
 const itLoad=()=>IT.wait=IT.wait||fetch('/api/specs').then(r=>r.ok?r.json():Promise.reject()).then(d=>IT.d=itRead(d)).catch(()=>{ IT.wait=null; IT.err='Specs could not be loaded.'; });
-const itCls=c=>{ c=String(c||'').toLowerCase(); const d=IT.d; c=d.also[c]||c; if(d.by[c]) return c; for(let q=c;q.includes('_');){ q=q.slice(0,q.lastIndexOf('_')); if(d.ships[q]) return q; } return null; };
+const itCls=c=>{ c=String(c||'').toLowerCase(); const d=IT.d, now=q=>((d.was||{})[q]||[q])[0]; c=now(d.also[c]||c); if(d.by[c]) return c; for(let q=c;q.includes('_');){ q=now(q.slice(0,q.lastIndexOf('_'))); if(d.ships[q]) return q; } return null; };
 const itOpen=(c,back)=>{ IT.sel=String(c||'').toLowerCase()||null; IT.back=back===undefined?(section==='items'?IT.back:section):back; gotoSec('items'); };
 const itPic=(r,o={})=>r.k==='soon'?picHtml('concept',r.c,{sil:'ship',...o}):r.k==='ship'?picHtml('ship',r.c,{sil:'ship',...o}):picHtml('item',r.c,{sil:IT_SIL[r.k]||'item',...o});
 const IT_SIL={gun:'shipgun',util:'mining',missile:'shipgun',rack:'shipgun',shield:'shield',power:'power',cooler:'cooler',quantum:'drive',weapon:'rifle',tool:'item',attachment:'optic',magazine:'mag',helmet:'helmet',core:'core',arms:'arms',legs:'legs',undersuit:'suit',backpack:'backpack'};
 const itSlot=r=>`<span class="s-slot">${itPic(r)}</span>`, itBp=r=>{ const C=new Set([r.c,...r.sk.map(s=>s[0])]); return bpAll().filter(b=>C.has((b[2]||'').toLowerCase())); };
 const itSub=r=>[r.m,r.x.s!=null&&!['ship','module','weapon','tool','attachment','magazine'].includes(r.k)&&r.x.k!=='armor'?'Size '+r.x.s:'',r.cl,r.g?'Grade '+r.g:'',r.x.own?'Made for One Ship':''].filter(Boolean).join(', ');
-const itFlown=c=>shipsOf().list.find(s=>{ const k=String(s.c||'').toLowerCase(); return k===c||k&&itCls(k)===c; });
+// your record of a ship. One that was several ships before has the hours of all of them, all: each with its own
+const itFlown=c=>{ const mine=s=>{ const k=String(s.c||'').toLowerCase(); return k===c||k&&itCls(k)===c; }, L=shipsOf().list; if(!(IT.d.by[c]||{}).old) return L.find(mine); const A=L.filter(mine); return A.length>1?{...A[0],h:A.reduce((a,s)=>a+s.h,0),all:A}:A[0]; };
 function secItems(){
   wgNeed();
   if(!IT.d){ $('#content').innerHTML=`<div class="s-page">${headBox('Catalog')}<div class="s-empty">${IT.err||'Loading'}</div></div>`; if(!IT.err) itLoad().then(()=>{ if(section==='items') redraw(); }); IT.err=''; return; }
@@ -249,7 +253,7 @@ function itPage(r,cls){
   let right='';
   if(ship){
     const L=itStock(x,D.spec).filter(([c])=>D.by[c]&&D.by[c].n), f=itFlown(r.c);
-    right=wgCard(r.c,[],ed&&['Executive Hangar',"Teach's Ship Shop",'Wikelo'].includes(ed[2])?ed[2]:'')+(f?secBox('Your Record',`${hrs(f.h)} h`,`<button type="button" class="s-btn" data-ship="${attrEsc(f.n)}">Your Flights</button>`):'')+(other?itEdBox(itEdParts(other.x,x,D.spec)):'')+secBox('Stock Parts',plural(L.reduce((a,p)=>a+p[1],0),'Part'),L.map(([c,n,q])=>itRow(D.by[c],`${(IT_KINDS.find(k=>k[0]===itKind(q,c))||[])[1]||''}${q.s!=null?`, Size ${q.s}`:''}`,n>1?n+'x':'')).join('')||'<div class="s-empty">None</div>','','fill');
+    right=wgCard(r.c,[],ed&&['Executive Hangar',"Teach's Ship Shop",'Wikelo'].includes(ed[2])?ed[2]:'')+(f?secBox('Your Record',`${hrs(f.h)} h`,(f.all||[f]).map(s=>`<button type="button" class="s-btn" data-ship="${attrEsc(s.n)}">${f.all?`${esc(s.n)}, ${hrs(s.h)} h`:'Your Flights'}</button>`).join('')):'')+(other?itEdBox(itEdParts(other.x,x,D.spec)):'')+secBox('Stock Parts',plural(L.reduce((a,p)=>a+p[1],0),'Part'),L.map(([c,n,q])=>itRow(D.by[c],`${(IT_KINDS.find(k=>k[0]===itKind(q,c))||[])[1]||''}${q.s!=null?`, Size ${q.s}`:''}`,n>1?n+'x':'')).join('')||'<div class="s-empty">None</div>','','fill');
   }else{
     const C=itCols(r.k), col=C[0], val=q=>col[1](q.x), P=(D.list.includes(r)?[]:[r]).concat(D.list).filter(q=>q.k===r.k&&(q.x.s===x.s||['module','weapon','tool','attachment','magazine'].includes(r.k)||x.k==='armor')&&val(q)), max=Math.max(...P.map(val),0), low=itLow(r.k,col[0]), S=itSort(P,col,low), bps=itBp(r), fits=itFits(D.ships,x,D.spec,cls).filter(([c])=>!D.edOf[c]||D.edOf[c]===c).map(([c,n])=>[D.by[c],n,itFlown(c)]).sort((a,b)=>!!b[2]-!!a[2]||a[0].n.localeCompare(b[0].n));
     const sized=x.k!=='armor'&&!['module','weapon','tool','attachment','magazine'].includes(r.k), title=(IT_KINDS.find(k=>k[0]===r.k)||[])[1];
