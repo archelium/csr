@@ -426,6 +426,37 @@ class Fetching(Case):
         self.bring("armor")
         self.assertEqual(self.calls, [])
 
+    def test_progress(self):
+        """the run of 4 MB that is under way counts, a shared piece once"""
+        self.assertIsNone(self.lib.state()["run"])
+        need = lambda k: self.lib.x["need"][k]
+        self.lib.queue, self.lib.batch = ["armor", "guns"], ["armor", "guns"]
+        p = self.lib.state()["run"]
+        self.assertEqual((p["kind"], p["got"], p["speed"], p["left"]), ("armor", 0, None, None))
+        self.assertEqual(p["of"], self.lib.bytes(need("armor") | need("guns")))
+        self.assertLess(p["of"], p["kinds"]["armor"]["of"] + p["kinds"]["guns"]["of"])
+        st = self.lib.stores[1]
+        self.lib.at, st.coming["armor", 0] = (st, "armor", 0), (100, 300)
+        self.lib.flow.append((time.monotonic() - 10, 0))
+        p = self.lib.state()["run"]
+        self.assertEqual((p["got"], p["kinds"]["armor"]["got"], p["kinds"]["guns"]["got"]), (100, 100, 0))
+        self.assertAlmostEqual(p["speed"], 10, delta=1)
+        self.assertAlmostEqual(p["left"], (p["of"] - 100) / 10, delta=5)
+        self.assertIsNone(p["kinds"]["guns"]["left"])
+        self.lib.paused = True
+        self.assertIsNone(self.lib.state()["run"]["speed"])
+        self.lib.queue = []
+
+    def test_progress_of_a_real_one(self):
+        seen, tick = [], self.lib._tick
+        self.lib._tick = lambda: (tick(), seen.append(self.lib.state()["run"]))[0]
+        self.bring("all")
+        got = [p["got"] for p in seen if p]
+        self.assertEqual(got, sorted(got))                      # never back
+        self.assertEqual(len({p["of"] for p in seen if p}), 1)  # a kind that is done stays in the whole
+        self.assertEqual(self.lib.brought, self.lib.state()["used"])
+        self.assertIsNone(self.lib.state()["run"])
+
     def test_it_goes_on_where_it_stopped(self):
         self.fetch(("ship", "aegs_b"))
         self.calls.clear()
@@ -700,6 +731,13 @@ class Page(unittest.TestCase):
         self.assertEqual(self.js(f"return dlButtons('ships',{r},{{queue:[]}}).map(b=>b[0])"), ["Download", "Remove"])
         self.assertEqual(self.js(f"return dlButtons('ships',{r},{{queue:['ships']}})[0]"), ["Stop", "stop"])
         self.assertEqual(self.js("return dlButtons('ships',{full:true,frees:0,of:1},{queue:[]})"), [["Complete", ""], ["Remove", "ask", True]])
+
+    def test_progress(self):
+        self.assertEqual(self.js("return [null,2,51,60,250,3600,7500].map(dlLeft)"), ["", "5 s Left", "55 s Left", "1 min Left", "4 min Left", "1 h Left", "2 h 5 min Left"])
+        self.assertEqual(self.js("return [null,512e3,12.44e6].map(dlSpeed)"), ["", "512 KB/s", "12.4 MB/s"])
+        m = "{paused:%s,run:{kind:'mine',speed:12.4e6,kinds:{mine:{got:187e6,of:821e6,left:51},armor:{got:0,of:9,left:null}}}}"
+        self.assertEqual(self.js(f"return ['mine','armor','fps'].map(k=>dlRow(k,{m % 'false'}))"), ["22 %, 12.4 MB/s, 55 s Left", "Waiting", ""])
+        self.assertEqual(self.js("return dlRow('mine',{paused:true,run:{kind:'mine',speed:null,kinds:{mine:{got:1,of:2,left:null}}}})"), "50 %, Paused")
 
     def test_messages(self):
         self.assertEqual(self.js("return [{paused:true,error:{why:'offline'}},{error:{why:'limit',need:1386e6},limit:500},{error:{why:'space',need:5e6},drive:'C:'},{error:{why:'space'}},{error:{why:'offline'}},{error:{why:'missing'}},{error:null}].map(m=>dlText(m,''))"),

@@ -16,6 +16,7 @@ A stopped download is not on purpose.
                in the last YOUNG_S. A download that can't fit is refused before it starts.
   Unused for   takes what wasn't used for so many days, never what is there on purpose.
 The date of a file is its last use, written at most once a day. No limit and no days is what everybody starts with."""
+import collections
 import gzip
 import json
 import os
@@ -31,6 +32,7 @@ KINDS = ("ships", "armor", "fps", "guns", "pictures", "kestrel")
 MINE = "mine"
 LIMITS = (None, 500, 1000, 2000, 3000)           # MB
 DAYS = (None, 30, 90, 180)
+FLOW_S = 12                      # the speed is the mean of this long
 YOUNG_S = 600
 SPARE = .95                                      # the limit takes a bit more than it has to, or every piece would start it again
 MB = 1000 * 1000
@@ -71,6 +73,8 @@ class Library:
         self.scanned = 0.0
         self.young = {}                              # sha256 -> last used or fetched while CSR runs
         self.queue, self.thread, self.error, self.paused = [], None, None, False
+        self.batch = []                              # what was asked for since the queue was last empty: the bar for all of it
+        self.at, self.brought, self.flow = None, 0, collections.deque()     # (store, pack, first byte) under way, bytes since the start, (when, bytes)
         self._made, self._sums = None, (None, None)
         for st in self.stores:
             st.saved = lambda n, st=st: self._saved(st, n)
@@ -381,7 +385,13 @@ class Library:
                 self.error = {"why": "space", "need": self.bytes(full - have)}
                 return {"ok": False}
             self.error = None
+            if not self.queue:
+                self.batch = []
+            if self.thread is None:
+                self.brought = 0
+                self.flow.clear()
             self.queue += [k for k in kinds if k not in self.queue]
+            self.batch += [k for k in kinds if k not in self.batch]
             self._keep([k for k in KINDS + (MINE,) if k in s["kept"] or k in kinds])
             if self.thread is None:
                 self.thread = threading.Thread(target=self._work, name="models", daemon=True)
@@ -391,7 +401,7 @@ class Library:
     def stop(self, kind="all"):
         with self.lock:
             out = [k for k in self.queue if kind in ("all", k)]
-            self.queue = [k for k in self.queue if k not in out]
+            self.queue, self.batch = [k for k in self.queue if k not in out], [k for k in self.batch if k not in out]
             if out:
                 self._keep([k for k in settings(self.load())["kept"] if k not in out])
             self.wake.set()
@@ -421,7 +431,7 @@ class Library:
                     self.queue.remove(kind)
 
     def _bring(self, kind):
-        off = lambda: kind not in self.queue
+        off = lambda: self._tick() or kind not in self.queue
         x, have = self.x, self.here()
         want, gone = (self.mine()[1] if kind == MINE else x["need"][kind]) - have, set()
         for st in self.stores:
@@ -434,9 +444,12 @@ class Library:
                     self._pause(off)
                     if off():
                         return None
+                    first = st.m["blobs"][run[0]][1]
+                    self.at = st, pack[1], first
                     try:
                         with st.slots:
                             st._fetch(run, off)
+                        self.brought += st.m["blobs"][run[-1]][1] + st.m["blobs"][run[-1]][2] - first
                         break
                     except sc_assets.Stopped:
                         return None
@@ -447,6 +460,8 @@ class Library:
                         if not left:
                             return "offline"
                         self._rest(3)
+                    finally:
+                        self.at = None
                 if pack not in gone and not set(ids) <= self.here():
                     return "space"                   # fetched and not kept: the disk is full or read-only
         return "missing" if gone else None
@@ -454,6 +469,7 @@ class Library:
     def _pause(self, off):
         while not off() and settings(self.load())["pause"] and self.running():
             self.paused = True
+            self.flow.clear()                        # the break is no slow download
             self._rest(3)
         self.paused = False
 
@@ -461,7 +477,37 @@ class Library:
         self.wake.wait(seconds)
         self.wake.clear()
 
+    def _under_way(self):
+        """Bytes of the request that runs now."""
+        at = self.at
+        return at[0].coming.get(at[1:], (0, 0))[0] if at else 0
+
+    def _tick(self):
+        t = time.monotonic()
+        if not self.flow or t - self.flow[-1][0] >= .4:
+            self.flow.append((t, self.brought + self._under_way()))
+        while len(self.flow) > 2 and t - self.flow[1][0] > FLOW_S:
+            self.flow.popleft()
+
     # --- for the page
+    def progress(self, have, need, queue):
+        """{"kind", "got", "of", "speed": bytes a second, "left": seconds, "kinds": {kind: {"got", "of", "left"}}} while something is fetched,
+        got and of over everything asked for, a shared piece once. speed and left are None until they are known."""
+        if not queue:
+            return None
+        now, flow, more = time.monotonic(), list(self.flow), self._under_way()
+        span = now - flow[0][0] if flow else 0
+        speed = max(0, self.brought + more - flow[0][1]) / span if span >= 1.5 and not self.paused else None
+
+        def row(want, extra):
+            of = self.bytes(want)
+            got = min(of, self.bytes(want & have) + extra)
+            return {"got": got, "of": of, "left": round((of - got) / speed) if speed else None}
+        kinds = {k: row(need(k), more if k == queue[0] else 0) for k in queue}
+        for k in queue[1:]:
+            kinds[k]["left"] = None
+        return dict(row(frozenset().union(*(need(k) for k in {*self.batch, *queue})), more), kind=queue[0], speed=speed and round(speed), kinds=kinds)
+
     def space(self):
         """(free bytes, drive)"""
         p = os.path.abspath(self.dir)
@@ -494,7 +540,7 @@ class Library:
             self._sums = key, {"rows": rows, "bar": bar, "used": self.bytes(have), "of": self.bytes(frozenset().union(*x["need"].values())),
                                "full": all(rows[k]["full"] or not rows[k]["of"] for k in KINDS)}
         free, drive = self.space()
-        return dict(self._sums[1], ships=mine[0], queue=queue, error=self.error, paused=self.paused, limit=s["limit"], days=s["days"],
+        return dict(self._sums[1], ships=mine[0], queue=queue, run=self.progress(have, lambda k: mine[1] if k == MINE else x["need"][k], queue), error=self.error, paused=self.paused, limit=s["limit"], days=s["days"],
                     pause=s["pause"], free=None if free == float("inf") else free, drive=drive)
 
 
