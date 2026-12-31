@@ -150,7 +150,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Overview:** Minimum Rep opens Read Rep.
 
 ### New in Kestrel
-- **New MAIN:** One row of large keys that fits the moment, a larger map, speed with a boost arc. On tablets held sideways.
+- **New MAIN:** One row of large keys that fits the moment, a larger map, speed with a boost arc. On tablets held sideways and phones held upright.
 - **In a Fight:** Your ship as a hologram with shields per side, hull and what is damaged. Hits light up on the side they come from.
 - **Decoy and Noise:** Launch them from Kestrel. Hold DECOY to set how many a tap launches.
 - **Display Info:** Turn it on and off with one tap. Level 1 is enough for your position.
