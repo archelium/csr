@@ -108,6 +108,7 @@ import sc_mining
 import sc_plan
 import sc_poi_made
 import sc_qr
+import sc_decoys
 import sc_keys
 import sc_livelog
 import sc_live_files
@@ -713,7 +714,7 @@ def self_test(out):
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
                 "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": True, "read_clip": False, "anti_afk": False,
-                "power_keys": True, "pip_presets": None, "relay": None, "squad_full": True}
+                "power_keys": True, "pip_presets": None, "decoys": None, "relay": None, "squad_full": True}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
 TLM_GROUP_NAMES = [g for g, _ in sc_telemetry.GROUPS] + ["other"]
@@ -1279,7 +1280,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/sounds", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/rep", "/api/telemetry/squad", "/api/support/error"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/sounds", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/decoys", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/rep", "/api/telemetry/squad", "/api/support/error"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -1290,6 +1291,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
                                    else set_read_clip(body) if parts.path.endswith("/clip")
                                    else _PIPS.do(body, _same_pc(self)) if parts.path.endswith("/pips")
+                                   else _DECOYS.do(body, _same_pc(self)) if parts.path.endswith("/decoys")
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
                                    else refinery_press(body) if parts.path.endswith("/refinery")
@@ -1902,6 +1904,9 @@ def _same_pc(handler):
 
 
 _PIPS = sc_keys.Pips(lambda: tlm_settings(), lambda ch: save_tlm_settings(ch), lambda: tlm_channel_now())
+_LIVE_NOW = [None]           # the telemetry's frame for the counters, set by every poll of Kestrel
+_DECOYS = sc_decoys.Decoys(lambda: tlm_settings(), lambda ch: save_tlm_settings(ch), lambda: tlm_channel_now(), _PIPS.keys,
+                           lambda: ((_LIVE_NOW[0]() if _LIVE_NOW[0] else None) or {}).get("snapshot"))
 
 
 def _reading(p):
@@ -2024,6 +2029,8 @@ def live_payload(live, sv=None, sp=None, hears=None):
     data["afk"] = _AFK.status() if _AFK else None
     data["app"] = CSR_VERSION            # an open page is older after an update: it offers to reload
     data["pips"] = _PIPS.state(data.get("snapshot"))
+    _LIVE_NOW[0] = live
+    data["decoys"] = _DECOYS.state()
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["off"] = _OFF.step(data, data["log"], sc_livelog.last_written(), _SHARD_NAMES.map if _SHARD_NAMES else None)
     (data["log"] or {}).pop("play", None)
@@ -12302,6 +12309,8 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(spots_press(_read_action_body(self))))
             elif p == "/api/telemetry/squad":
                 self._send(200, json.dumps(squad_press(_read_action_body(self))))
+            elif p == "/api/telemetry/decoys":
+                self._send(200, json.dumps(_DECOYS.do(_read_action_body(self), _same_pc(self))))
             elif p == "/api/telemetry/pips":
                 self._send(200, json.dumps(_PIPS.do(_read_action_body(self), _same_pc(self))))
             elif p == "/api/telemetry/action":

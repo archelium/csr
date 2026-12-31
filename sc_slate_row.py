@@ -6,7 +6,7 @@ ROW_MODEL_JS = r"""
 /* The four keys of a moment, in this order. The one place to change them. Left out where a ship lacks one, the next in ROW_NEXT moves up */
 const ROW_FOUR = {
   flight: ['press:qt', 'press:gear', 'press:ping', 'press:atc'],
-  fight: ['press:qt', 'press:coupled', 'pg:p', 'press:ping'],
+  fight: ['cm:decoy', 'cm:noise', 'pg:p', 'press:coupled'],
   landed: ['press:doors', 'press:gear', 'press:locks', 'press:atc']
 };
 const ROW_NEXT = ['press:power', 'press:lights', 'press:doors', 'press:locks', 'press:coupled', 'pg:p', 'press:gear', 'press:ping', 'auto', 'press:wings', 'press:vtol', 'press:atc', 'press:hail'];
@@ -29,7 +29,11 @@ function rowMoment(S, want, down, t) {
 }
 /* MORE after a tap on one of its keys: open until the second tap for a key with a cover */
 const rowStays = (a, open) => a === 'guard:destr' && open;
-if (typeof module !== 'undefined') Object.assign(module.exports, {rowSplit, rowMoment, rowStays, ROW_FOUR, ROW_NEXT});
+/* DECOY's and NOISE's second line. left: how many the ship has, n: per tap, null for noise */
+const cmLine = (left, n) => (n == null ? '' : 'x' + n + ' \u00b7 ') + (left == null ? '\u2014' : left + ' left');
+/* what a launch brought. r: the answer {ok, want, launched}, launched null: not counted */
+const cmSays = r => r.launched == null ? 'launched' : !r.launched ? 'none launched' : r.launched === r.want ? r.launched + ' launched' : r.launched < r.want ? r.launched + ' of ' + r.want : r.launched + ', set ' + r.want;
+if (typeof module !== 'undefined') Object.assign(module.exports, {cmLine, cmSays, rowSplit, rowMoment, rowStays, ROW_FOUR, ROW_NEXT});
 """
 
 ROW_CSS = r"""
@@ -39,6 +43,7 @@ ROW_CSS = r"""
 .rwx #deck .ml{background:linear-gradient(180deg,#b5c0cb,#dfe7ee 30%,#eef3f7);box-shadow:inset 0 2px 3px #5b6570,0 0 10px #cfdce870}.rwx #deck .ml>span{color:#0b0d10}.rwx #deck .ml small{color:#39424b!important}.rwx #deck .ml .wl{color:#fff;background:radial-gradient(circle at 50% 40%,#39424b,#12161a 72%)}.rwx #deck .ml .lp{background:#f4f8fc;box-shadow:0 0 6px 2px #fff}
 .rwx #deck .gd,#rmt .gd{padding-top:10px;grid-template-rows:32px 19px 16px}.rwx #deck .gd .wl,#rmt .gd .wl{width:31px;height:31px}.rwx #deck .gd .wl .ic,#rmt .gd .wl .ic{width:22px;height:22px}#rmt .gd>span{font-size:14px;letter-spacing:0}.rwx #deck .kh.none{border-radius:6px;background:#0a0c0e;box-shadow:var(--well)}
 #rmt{position:absolute;right:321px;bottom:109px;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,112px);max-width:calc(100% - 321px);height:104px;border-radius:8px;background:linear-gradient(180deg,#0b0e11,#12161a);box-shadow:0 0 0 1px #000,0 0 0 2px #56616c,0 10px 34px 8px #000c}#rmt[hidden]{display:none}
+#cmp{position:absolute;z-index:22;width:268px;padding:12px;border-radius:9px;background:linear-gradient(180deg,#1a2026,#12161a);box-shadow:0 0 0 1px #000,0 0 0 2px #56616c,0 12px 28px #000c}#cmp .h{display:block;font-size:12px;letter-spacing:.08em;color:var(--lb);text-align:center;margin-bottom:9px}#cmp .nm{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;text-align:center}#cmp .nm>b{color:var(--tx);font-size:42px;line-height:56px;font-variant-numeric:tabular-nums}#cmp button{height:56px;border-radius:6px;font-size:24px;font-weight:700;color:var(--tx);background:var(--cap);box-shadow:var(--caps)}#cmp button:active{filter:brightness(.8)}#cmp .no{opacity:.35}#cmp .q{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}#cmp .q button{height:50px;font-size:19px}#cmp .on{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}
 .rws #mn{grid-template-columns:340px minmax(0,1fr) 300px}.rws #rmt{right:305px;max-width:calc(100% - 305px);grid-auto-columns:minmax(0,72px)}.rws #deck .k>span{font-size:13px;letter-spacing:0}.rws #deck .k small{font-size:12px}.rws #rmt .k>span{font-size:12px}.rws #rmt .k small{font-size:12px}.rws #rmt .gd>span{font-size:10px}
 """
 
@@ -61,5 +66,22 @@ function rowTray(L){if(RWO&&(performance.now()-RWO>8000&&!SD||!L.length))RWO=0;h
 /* true: the tap goes no further */
 function rowAct(a){if(!rowOn())return false;const t=performance.now();if(a==='row:more'){RWO=RWO?0:t;L4=VT=0;soon();return true}if(t<RWS.free&&RWF.includes(a))return true;
  if(RWO){const inside=RWK.split(',').includes(a);if(!inside){RWO=0;return false}clearTimeout(RWT);if(rowStays(a,COVER.id!=='destr'&&!SD)){RWO=t;return false}RWT=setTimeout(()=>{RWO=0;VT=0},180)}return false}
-function rowStep(){const on=rowOn()&&!(S.life!=='ok');RTC.toggle('rwx',on);RTC.toggle('rws',on&&rowSmall());if(!on&&RWO){RWO=0;hide(RWM,true)}return on}
+/* ---------- DECOY and NOISE: a tap launches, DECOY held opens the number ---------- */
+const CMR={decoy:{},noise:{}},CMP={el:null,n:null,t:0};
+const cmSet=()=>CMP.n!=null?CMP.n:(MODEL.decoys||{}).n||1;
+function cmPost(b){return fetch(api('/api/telemetry/decoys'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'}))}
+function cmSay(k,m,bad,ms){const R=CMR[k],id=R.id=(R.id||0)+1;R.m=m;R.bad=bad;if(ms)setTimeout(()=>{if(R.id===id){R.m=null;soon();VT=0}},ms);VT=0;soon()}
+function cmTap(k){if(GH0.x){GH0.x=0;return}if(CMP.el)return cmClose();if(!CMR[k])return;HITK[k]=performance.now()+900;cmSay(k,'launching',false,0);const q=CMR[k].id;
+ cmPost({[k]:1}).then(r=>{/* a later tap has the line */if(CMR[k].id===q)cmSay(k,r.ok?cmSays(r):pipMsg(r.status).toLowerCase(),!r.ok||r.launched!=null&&r.launched!==r.want,3000)})}
+/* the keys for the row, only for launchers the ship has */
+function cmKeys(){const c=MODEL.cm||{},key=(k,l,n)=>c[k]==null?[]:[[k,'cm:'+k,'x-'+k,l,CMR[k].m||cmLine(c[k],n),(CMR[k].bad||!c[k]?'w':'')+(k==='decoy'&&CMP.el?' on':''),'']];return[...key('decoy','DECOY',cmSet()),...key('noise','NOISE',null)]}
+function cmSend(){clearTimeout(CMP.t);CMP.t=0;const n=CMP.n;if(n==null)return;cmPost({set:n}).then(r=>{if(!r.ok)cmSay('decoy',pipMsg(r.status).toLowerCase(),true,3000);else if(MODEL.decoys)MODEL.decoys.n=n;if(CMP.n===n)CMP.n=null})}
+function cmClose(){if(!CMP.el)return;CMP.el.remove();CMP.el=null;if(CMP.t)cmSend();VT=0;soon()}
+function cmDraw(){const n=cmSet(),M=(MODEL.decoys||{}).most||10,b=(v,t,c)=>`<button type="button" data-a="cn:${v}" class="${c||''}">${t}</button>`;CMP.el.innerHTML=`<b class="h">DECOYS PER TAP</b><div class="nm">${b('-','\u2212',n<=1?'no':'')}<b>${n}</b>${b('+','+',n>=M?'no':'')}</div><div class="q">${[1,2,3,5,M].map(v=>b(v,v,v===n?'on':'')).join('')}</div>`}
+function cmOpen(){const k=[...RT.querySelectorAll('[data-a="cm:decoy"]')].find(e=>e.getClientRects().length);if(!k)return;CMP.el=document.createElement('div');CMP.el.id='cmp';const m=Q('#mn'),a=m.getBoundingClientRect(),r=k.getBoundingClientRect(),z=a.width/m.clientWidth||1;m.append(CMP.el);cmDraw();
+ const w=CMP.el.offsetWidth,x=(r.left+r.width/2-a.left)/z-w/2;CMP.el.style.left=Math.max(6,Math.min(m.clientWidth-w-6,x))+'px';CMP.el.style.bottom=(a.bottom-r.top)/z+8+'px';VT=0;soon()}
+/* minus and plus stay open, a quick pick closes. Sent when you stop */
+function cmPick(v){if(!CMP.el)return;const M=(MODEL.decoys||{}).most||10,n=v==='-'?cmSet()-1:v==='+'?cmSet()+1:+v;CMP.n=Math.max(1,Math.min(M,n));clearTimeout(CMP.t);if(v==='-'||v==='+'){CMP.t=setTimeout(cmSend,900);cmDraw();VT=0;soon()}else{CMP.t=1;cmClose()}}
+addEventListener('pointerdown',e=>{if(CMP.el&&!e.composedPath().some(x=>x===CMP.el||x.dataset&&x.dataset.a==='cm:decoy'))cmClose()},true);
+function rowStep(){if(CMP.el&&(!rowOn()||!MODEL.live))cmClose();const on=rowOn()&&!(S.life!=='ok');RTC.toggle('rwx',on);RTC.toggle('rws',on&&rowSmall());if(!on&&RWO){RWO=0;hide(RWM,true)}return on}
 """

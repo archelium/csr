@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import body_dev  # noqa: E402
 import sc_assets  # noqa: E402
+import sc_decoys  # noqa: E402
 import sc_feed  # noqa: E402
 import sc_keys  # noqa: E402
 import sc_live_files  # noqa: E402
@@ -231,6 +232,23 @@ def main():
         fake.run = lambda body, d: {"ok": False, "status": "NO_KEY"}
     pips = sc_keys.Pips(lambda: pcfg, lambda ch: pcfg.update(ch) or pcfg, lambda: ("LIVE", ""), fake)
 
+    # a made-up ship for DECOY and NOISE: set to 1, every launch takes that many off what is left
+    cms = {"burst": 1, "DECOY": 48, "NOISE": 5, "down": set()}
+
+    def cm_send(c, up):
+        down, scan = cms["down"], sc_keys.SCAN
+        (down.discard if up else down.add)(c)
+        if not up and c == scan["h"] and scan["ralt"] in down:
+            cms["burst"] += 1
+        elif not up and c == scan["h"] and scan["lalt"] in down:
+            cms["burst"] = max(1, cms["burst"] - 1)
+        elif not up and c in (scan["h"], scan["j"]):
+            k, n = ("DECOY", cms["burst"]) if c == scan["h"] else ("NOISE", 1)
+            threading.Timer(.3, lambda: cms.update({k: max(0, cms[k] - n)})).start()
+        return True
+    decoys = sc_decoys.Decoys(lambda: pcfg, lambda ch: pcfg.update(ch) or pcfg, lambda: ("LIVE", ""), sc_keys.Keys(front=lambda: a.pips != "away", send=cm_send, bring=lambda: False),
+                              lambda: {"vehicle": {"state": {"class_name": "dev"}}, "weapons": {"countermeasures": [{"type": k, "amount": cms[k]} for k in ("DECOY", "NOISE")]}})
+
     def live():
         if held["name"]:
             with open(a.frames_file, encoding="utf-8") as fh:
@@ -287,6 +305,7 @@ def main():
                 data["seatShip"] = sc_stats._slate_seat_ship(data.get("snapshot"), data["log"].get("channels"))
                 data["afk"] = afk
                 data["pips"] = pips.state(data.get("snapshot"))
+                data["decoys"] = decoys.state()
                 data["mining"] = sc_mining.live(refinery, "dev", data.get("snapshot"), data["log"], gather["list"])
                 sv = urllib.parse.parse_qs(p.query).get("sv", [None])[0]
                 data["surface"] = sc_stats.surface_payload(data["log"].pop("surface", None), sv)
@@ -382,6 +401,12 @@ def main():
                 n = int(self.headers.get("Content-Length") or 0)
                 r = dict(refinery.act("dev", json.loads(self.rfile.read(min(n, 1024)) or b"{}")), ok=True)
                 print("refinery", r["status"], flush=True)
+                self._send(200, json.dumps(r))
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/decoys":    # the real run in a made-up ship, no key goes out
+                n = int(self.headers.get("Content-Length") or 0)
+                r = decoys.do(json.loads(self.rfile.read(min(n, 1024)) or b"{}"))
+                print("decoys", r, flush=True)
                 self._send(200, json.dumps(r))
                 return
             if urllib.parse.urlsplit(self.path).path == "/api/telemetry/pips":    # a sender that presses nothing

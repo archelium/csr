@@ -17,6 +17,8 @@ DEFAULTS = {"v_engineering_assignment_reset": "f8"}
 for _g, _k in zip(GROUPS, ("f5", "f6", "f7")):
     DEFAULTS["v_engineering_assignment_%s_increase" % _g] = DEFAULTS["v_engineering_assignment_%s_max" % _g] = _k
     DEFAULTS["v_engineering_assignment_%s_decrease" % _g] = DEFAULTS["v_engineering_assignment_%s_min" % _g] = "lalt+" + _k
+DEFAULTS.update({"v_weapon_countermeasure_decoy_launch": "h", "v_weapon_countermeasure_decoy_burst_increase": "ralt+h",
+                 "v_weapon_countermeasure_decoy_burst_decrease": "lalt+h", "v_weapon_countermeasure_noise_launch": "j"})      # sc_decoys
 TAP_S, HOLD_S, GAP_S = .05, .6, .07         # max and min are the same keys, held
 MAX_TAPS = 12
 
