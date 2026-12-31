@@ -574,7 +574,7 @@ function view(now){const M=MODEL,f=M.flight,ft=S.foot,gun=seat==='gunner'&&!ft,l
   put(Q('#md'),k2NoData()?'NO DATA':f.landed?ic('i-land')+'LANDED':!f.master?'—':(f.master==='nav'?ic('i-nav'):ic('i-scm'))+String(f.master).toUpperCase());cls(Q('#md'),'gn',f.landed);
   if(gun)gunner();else pilot();systems();put(Q('#env'),envRows());picture(now);vitals();flView()}
  if(ft)vitals();const mis=S.mis,bt=mis?'MISSILE LOCK':S.br&&!ft?K2.lw==='sink'?'SINK RATE':hitHot()?'TAKING HITS':'':'',bn=Q('#ban');hide(bn,!bt);if(bt)put(bn,bt);cls(bn,'x',mis);
- put(Q('#alc'),S.mis&&ftOn()?ftMis():(life?'':alarm())||(life?'':share()));ftView();if(!D3()){if(S.br){hide(Q('#flat'),true);FK=''}else ft?flatFoot():flat()}deck()}
+ put(Q('#alc'),S.mis&&ftOn()?ftMis():(life?'':alarm())||(life?'':share()));ftView();phStep();if(!D3()){if(S.br){hide(Q('#flat'),true);FK=''}else ft?flatFoot():flat()}deck()}
 function pilot(){const f=MODEL.flight,gv=f.gear,g=Q('#gear'),L=K2.lv||{};speed();const gm=f.gMax||5,gl=f.g>gm*.8?2:f.g>gm*.6?1:0;bar('g',f.g==null?0:f.g/gm*100,gl);put(Q('#ng2'),`<span class="${LC[gl]}">${f.g==null?'—':f.g.toFixed(1)}</span><u>/ ${pct(gm)}</u>`);
  if(!g.firstChild)g.innerHTML=`<span class="chip gr">${ic('gear')}<span></span></span>`;const c=g.firstChild,dn=STATE.gear,mv=/ING$/.test(gv||'');cls(c,'on',dn);cls(c,'gn',dn&&!mv);put(c.lastChild,VK()!=='space'?'NO GEAR':dn==null?'GEAR —':mv?'MOVING':dn?'GEAR DOWN':'GEAR UP');
  bar('h2',f.h2,L.h2);put(Q('#nh2'),f.h2==null?'—':Math.round(f.h2)+'%');if(Q('#bqt')){bar('qt',f.qt,L.qt);put(Q('#nqt'),f.qt==null?'—':Math.round(f.qt)+'%')}const b=f.boost||{};if(Q('#bbs')){bar('bs',b.reserves,b.critical?1:0);put(Q('#nbs'),b.reserves==null?'—':Math.round(b.reserves)+'%')}
@@ -610,6 +610,7 @@ function flatFoot(){const L=S.life,F=flatC(['f',Math.round(S.hp),S.inj.join(''),
 /*__FIGHT__*/
 /*__ROW__*/
 /*__FLIGHT__*/
+/*__PHONE__*/
 /*__MINI__*/
 /* ---------- touch ---------- */
 function act(a){if(rowAct(a))return;const i=a.indexOf(':'),k=i<0?a:a.slice(0,i),v=i<0?'':a.slice(i+1),n=()=>decodeURIComponent(v);if(mbAct(k,v)){L4=VT=0;soon();return}switch(k){
