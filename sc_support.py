@@ -172,7 +172,7 @@ _YES = {True: "On", False: "Off", None: "Not known"}
 # [name in the file, where it is in csr_config.json]. A new setting stays out until it stands here
 SETTINGS = [("Record telemetry", "tlm", "record"), ("Detail", "tlm", "detail"), ("Keep, days", "tlm", "keep_days"), ("Space limit, MB", "tlm", "max_mb"),
             ("Groups", "tlm", "groups"), ("Tablet and phone access", "tlm", "phone"), ("Read off the screen", "tlm", "read_name"),
-            ("Position from /showlocation", "tlm", "read_clip"), ("Anti-AFK", "tlm", "anti_afk"), ("Power pips", "tlm", "power_keys"),
+            ("Position from /showlocation", "tlm", "read_clip"), ("Anti-AFK", "tlm", "anti_afk"), ("Power, decoys and display info", "tlm", "power_keys"),
             ("Squad, full status", "tlm", "squad_full"), ("Updates", "updates", "mode"), ("Betas", "updates", "betas")]
 
 

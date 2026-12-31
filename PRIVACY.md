@@ -20,7 +20,7 @@ has no account, login, server, database, analytics, or telemetry.
 - **Kestrel K-7 keys** go from the page to CSR, and CSR passes them to the game on
   `127.0.0.1`. Only the deck's own keys are accepted. With Tablet & phone access on,
   anyone on your network with the private link can press them.
-- **Your power, decoy and noise keys,** with Power Pips and Display Info From Kestrel on, the default. Turn it off in Settings > Kestrel. CSR reads their bindings from the game's
+- **Your power, decoy and noise keys,** with Power, Decoys and Display Info From Kestrel on, the default. Turn it off in Settings > Kestrel. CSR reads their bindings from the game's
   profile and presses them on this PC, only while the game is in front.
 - **The display info key,** only when you tap Turn On or Off for it on Kestrel, and only while the game is in front. CSR opens the game's console,
   types `r_displayinfo 1`, `4` or `0`, presses Enter and closes the console. It then reads the game's answer in `Game.log`.

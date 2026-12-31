@@ -891,6 +891,7 @@ SLATE_BODY = r"""
     <div class="sysgrid" id="sysgrid"></div>
     <div class="unit" id="sysNote" style="margin-top:8px"></div>
     <div id="netPanel"></div>
+    <div id="dspSys"></div>
    </div>
    <div class="panel cut pilotonly setpanel">
     <div class="ph">SETTINGS<span class="r">READ ONLY</span></div>
@@ -1096,7 +1097,7 @@ function sys(){settings();
  const hasGuns=S.pilot.length||S.turrets.some(t=>t.kind!=='p')||(S.missiles||0)>0;
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
  $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<div class="plm ${PGON[id]?'gn':''}">${ic(g.i)}<span>${g.l}</span><b>${PGON[id]==null?'—':PGON[id]?'ON':'OFF'}</b></div>`}).join('');
- $('#pgNote').textContent='LIVE';
+ $('#pgNote').textContent=MODEL.live&&!MODEL.ship?'NO DATA':'LIVE';
 
  // countermeasures: only the launcher types this ship carries
  const cm=$('#cmPanel'); if(cm){
@@ -1105,7 +1106,7 @@ function sys(){settings();
    (S.pilot.length&&FIREGROUP?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
  // systems from the ship's own parts; warning light + on/off live
- const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'?A[k]:A[k]===''&&MODEL.live?'off':'ok';
+ const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'?A[k]:A[k]===''&&MODEL.live?MODEL.ship?'off':'nd':'ok';
  const turretGuns=S.turrets.filter(t=>t.kind!=='p').reduce((a,t)=>a+t.mounts,0);
  const T=[
   ['i-power','POWER PLANT',true,w('PWR'),partTxt(Y.power),'PWR'],

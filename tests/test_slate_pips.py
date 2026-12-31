@@ -19,6 +19,16 @@ NODE = shutil.which("node")
 
 
 @unittest.skipUnless(NODE, "node not installed")
+class DisplayInfoTests(unittest.TestCase):
+    def test_level_four_only_after_a_one_that_brought_nothing(self):
+        fn = next(ln for ln in P.PIPS_JS.splitlines() if ln.startswith("const dspLevel="))
+        js = "const DSP={on1:0},o=[];" + fn + "o.push(dspLevel());DSP.on1=Date.now()-5000;o.push(dspLevel());DSP.on1=Date.now()-13000;o.push(dspLevel());process.stdout.write(JSON.stringify(o))"
+        r = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(json.loads(r.stdout), [1, 1, 4])
+        self.assertIn("DSP.on1=0}const e=", P.PIPS_JS)       # read once: the next off starts at 1 again
+
+
+@unittest.skipUnless(NODE, "node not installed")
 class ModelTests(unittest.TestCase):
     def js(self, expr):
         src = "const module={exports:{}};" + P.PIPS_MODEL_JS + "process.stdout.write(JSON.stringify(%s))" % expr

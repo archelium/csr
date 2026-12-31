@@ -196,7 +196,7 @@ def main():
             if now != was and time.monotonic() - told > 3:
                 was, told = now, time.monotonic()
                 print({"nobody": "Connected. Nobody else is in this squad yet: is the code right, and is your squad still on?",
-                       "blind": "Your squad is found. Your position isn't there yet: type r_displayinfo 4 in the game.",
+                       "blind": "Your squad is found. Your position isn't there yet: type r_displayinfo 1 in the game.",
                        "near": "Your squad is found, with your position."}.get(now, now), flush=True)
             if s["members"]:
                 p.tick()

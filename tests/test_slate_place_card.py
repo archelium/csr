@@ -137,7 +137,7 @@ class Page(unittest.TestCase):
     def test_the_close_key(self):
         self.assertRegex(M.MINI_CSS, r"\.cx\{[^}]*width:44px;height:44px")
         self.assertIn("if(k==='cx'){S.sel=null;return true}", M.MINI_JS)  # nothing about the route
-        self.assertIn("if(MODEL.live&&!x)h=", M.MINI_JS)                  # the lists are there again without the card
+        self.assertIn("if(MODEL.live&&!x){", M.MINI_JS)                  # the lists are there again without the card
 
     def test_the_menus_stay_over_the_picture(self):
         self.assertIn("(MB.on?scP:Q('#sc')).getBoundingClientRect()", sc_slate_main.MAIN_JS)

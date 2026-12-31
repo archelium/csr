@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import body_dev  # noqa: E402
 import sc_assets  # noqa: E402
+import sc_console  # noqa: E402
 import sc_decoys  # noqa: E402
 import sc_feed  # noqa: E402
 import sc_keys  # noqa: E402
@@ -122,6 +123,32 @@ def started(path):
     """When a recording began, unix seconds."""
     head = json.loads(zlib.decompressobj(31).decompress(open(path, "rb").read(), 4096).decode("utf-8", "replace").splitlines()[0])
     return datetime.datetime.fromisoformat(head["started_utc"]).replace(tzinfo=datetime.timezone.utc).timestamp()
+
+
+def fake_console(state_file):
+    """sc_console with a stand-in for the keyboard and for Game.log. A file <state file>.game says how the game behaves:
+    away (another window), leaves (it goes away after the text), held (a key is down), mute (no answer), else it takes the command."""
+    log = (state_file or os.path.join(tempfile.gettempdir(), "slate_dev")) + ".gamelog"
+    open(log, "a").close()
+    did = []
+
+    def how():
+        try:
+            with open((state_file or "") + ".game", encoding="utf-8") as fh:
+                return fh.read().strip()
+        except OSError:
+            return ""
+
+    def send(code, up):
+        did.append(code)
+        if code == sc_console.ENTER and up and how() != "mute":
+            with open(log, "a") as fh:
+                fh.write("<t>     r_DisplayInfo = %s []\n" % did[-3].split()[-1])
+        return True
+
+    def front():
+        return how() != "away" and not (how() == "leaves" and did and isinstance(did[-1], str))
+    return sc_console.Console(front, threading.Lock(), lambda: log, send, lambda t: did.append(t) or True, lambda: how() == "held")
 
 
 def main():
@@ -230,6 +257,7 @@ def main():
     fake = sc_keys.Keys(front=lambda: a.pips != "away", send=lambda c, up: True)
     if a.pips == "nokey":
         fake.run = lambda body, d: {"ok": False, "status": "NO_KEY"}
+    display = fake_console(a.state_file)
     pips = sc_keys.Pips(lambda: pcfg, lambda ch: pcfg.update(ch) or pcfg, lambda: ("LIVE", ""), fake)
 
     # a made-up ship for DECOY and NOISE: set to 1, every launch takes that many off what is left
@@ -401,6 +429,12 @@ def main():
                 n = int(self.headers.get("Content-Length") or 0)
                 r = dict(refinery.act("dev", json.loads(self.rfile.read(min(n, 1024)) or b"{}")), ok=True)
                 print("refinery", r["status"], flush=True)
+                self._send(200, json.dumps(r))
+                return
+            if urllib.parse.urlsplit(self.path).path == "/api/telemetry/display":    # the real run with stand-ins, no key goes out
+                n = int(self.headers.get("Content-Length") or 0)
+                r = display.run((json.loads(self.rfile.read(min(n, 1024)) or b"{}")).get("level"))
+                print("display", r, flush=True)
                 self._send(200, json.dumps(r))
                 return
             if urllib.parse.urlsplit(self.path).path == "/api/telemetry/decoys":    # the real run in a made-up ship, no key goes out
