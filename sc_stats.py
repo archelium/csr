@@ -2420,7 +2420,7 @@ def models_post(what, body):
         got = lib.set({k: v for k, v in q.items() if k != "sure"}, q.get("sure") is True)
     else:
         kind = q.get("kind")
-        if kind not in sc_downloads.KINDS + (sc_downloads.MINE, "all"):
+        if kind not in sc_downloads.KINDS + (sc_downloads.MINE, "all") + (("again",) if what == "start" else ()):
             return {"ok": False}
         got = {"start": lib.start, "stop": lambda k: {"ok": lib.stop(k)}, "remove": lambda k: dict(lib.remove(k), ok=True)}[what](kind)
     return dict(got, models=models_state())
@@ -9660,6 +9660,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     <div class="dl">
       <div class="bx"><div class="dl-top"><span><b id="dlUsed">—</b> <span class="m" id="dlOf"></span></span><span class="m" id="dlFree"></span></div>
         <div class="dl-bar" id="dlBar" aria-hidden="true"></div><div class="dl-lg" id="dlLegend"></div></div>
+      <div class="bx dl-run" id="dlRun" hidden><div class="dl-top"><b></b><span class="m"></span><button type="button" class="dl-x" aria-label="Close" title="Close" hidden>×</button></div><div class="dl-pb" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="All Downloads"><i></i></div><div class="dl-nf"><span></span><span></span></div><button type="button" class="s-btn s dl-go" hidden>Try Again</button></div>
       <div class="bx"><table><tbody id="dlRows"><tr><th scope="col">Models and Pictures</th><th scope="col" class="r">On This PC</th><th scope="col" class="r">All</th><th class="b"></th><th class="b"></th></tr></tbody></table>
         <div class="dl-msg" id="dlMsg" role="status"></div></div>
       <div class="bx dl-set">
