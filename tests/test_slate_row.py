@@ -59,6 +59,16 @@ class Row(unittest.TestCase):
     def test_self_destruct_keeps_more_open_until_the_second_tap(self):
         self.assertEqual(self.js("[rowStays('guard:destr',true),rowStays('guard:destr',false),rowStays('press:lights',true)]"), [True, False, False])
 
+    def test_ten_keys_on_every_ipad_but_the_smallest(self):
+        """The glass, how it is drawn (frame at least 1180 x 740, 101 for the tabs and the edges) and what the row makes of it."""
+        for w, h, want in ((1210, 834, "mid"), (1210, 740, "mid"), (1180, 820, "mid"), (1194, 834, "mid"), (1080, 810, "mid"), (1366, 1024, "full"), (1408, 937, "full"),
+                           (1366, 620, "full"), (1024, 768, "small"), (1024, 690, "small")):
+            z = min(1, w / 1180, h / 740)
+            mn = round(w / z) - 101
+            self.assertEqual(self.js("rowFit(%d,%f)" % (mn, z)), want, (w, h))
+            if want != "small":
+                self.assertGreaterEqual((mn - 321 - 12 - 9 * 5) / 10 * z, 44, (w, h))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,10 +15,10 @@ PC_CSS = r"""
 
 PC_MODEL_JS = r"""
 /* a window with a mouse, w x h: upright or not, the page's size, how large it is drawn, and the lower limit of its fonts. Down to PC_LOW it
-   may shrink to fit, its fonts grow by as much. Below that it stays as it is and the window scrolls */
-const PC_LOW = .86, PC_READ = 11.2;
+   in width and PC_FLAT in height (a browser on 1366 x 768 leaves 620) it may shrink to fit, its fonts grow by as much. Below that it stays as it is and the window scrolls */
+const PC_LOW = .86, PC_FLAT = .83, PC_READ = 11.2;
 function pcWindow(w, h, land, tall) {
-  const port = w < land[0] * PC_LOW, min = port ? tall : land, wide = Math.min(1, w / min[0]), ds = Math.min(wide, Math.max(PC_LOW, Math.min(1, h / min[1])));
+  const port = w < land[0] * PC_LOW, min = port ? tall : land, wide = Math.min(1, w / min[0]), ds = Math.min(wide, Math.max(PC_FLAT, Math.min(1, h / min[1])));
   return {port, w: Math.round(w / ds), h: Math.max(Math.round(h / ds), min[1]), ds, tf: Math.max(__FLOOR__, Math.ceil(PC_READ / ds * 10) / 10)};
 }
 if (typeof module !== 'undefined') Object.assign(module.exports, {pcWindow});
