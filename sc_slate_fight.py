@@ -34,7 +34,9 @@ function ftHits(L, was, now) {
   for (const k in at) if (at[k] > (was[k] || 0)) { was[k] = at[k]; if (now - at[k] < 1000) go.push(k); }
   return go;
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {ftSides, ftDamage, ftHits});
+/* what the still picture depends on. Asked on every look at the page: it is drawn again when this changes, also when only the ship's model has arrived */
+const ftKey = (p, sd, dm) => [p.ship, p.w, p.h, p.d, p.model, p.outline, sd.sides.map(s => s.k + (s.v === 0 ? 3 : s.c)).join(''), sd.off, dm.map(q => q.g + q.c).join()].join();
+if (typeof module !== 'undefined') Object.assign(module.exports, {ftSides, ftDamage, ftHits, ftKey});
 """
 
 FIGHT_CSS = r"""
@@ -72,7 +74,7 @@ function ftShip(raw,W,H,V,col){const G=ftGl();if(!G)return null;const gl=G.gl,U=
  gl.drawElements(gl.TRIANGLES,raw.idx.length,raw.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);return c}
 function ftBox(m){if(m.bx)return m.bx;const lo=[65535,65535,65535],hi=[0,0,0];for(let i=0;i<m.pos.length;i++){const a=i%3,c=m.pos[i];if(c<lo[a])lo[a]=c;if(c>hi[a])hi[a]=c}return m.bx=[0,1,2].map(a=>[lo[a]*m.q[a]+m.o[a],hi[a]*m.q[a]+m.o[a]])}
 /* everything that stands still: floor, ring, shell, ship, marks. sd: ftSides, dm: ftDamage */
-function ftDraw(sd,dm){const bx=FQ('#fts'),w=bx.clientWidth,h=bx.clientHeight;if(!w||!h)return;const d=Math.min(2,(devicePixelRatio||1)*(SCALE_||1)),raw=waMesh(shipK),key=[shipK,w,h,d,!!raw,!!SHAPE[shipK],sd.sides.map(s=>s.k+(s.v===0?3:s.c)).join(''),sd.off,dm.map(q=>q.g+q.c).join()].join();if(key===FTK)return;FTK=key;
+function ftDraw(sd,dm){const bx=FQ('#fts'),w=bx.clientWidth,h=bx.clientHeight;if(!w||!h)return;const d=Math.min(2,(devicePixelRatio||1)*(SCALE_||1)),raw=waMesh(shipK),key=ftKey({ship:shipK,w,h,d,model:!!raw,outline:!!SHAPE[shipK]},sd,dm);if(key===FTK)return;FTK=key;
  /* the column goes down beside the alert, as wide as what the alert leaves */{const p=Q('#pin'),k=Q('#deck'),o=k.offsetLeft+k.offsetWidth-p.offsetLeft-p.offsetWidth-5;st(FTE,'gridTemplateColumns',`minmax(0,1fr) ${o>180&&o<330?o:262}px`);st(FQ('#ftd'),'marginBottom',o>180&&o<330?`-${p.offsetHeight+5}px`:'0')}
  const A2=Math.PI/180,ol=raw?null:SHAPE[shipK],B=raw?ftBox(raw):ol?[[-ol[1]/2,ol[1]/2],[-1,1],[-ol[0]/2,ol[0]/2]]:[[-8,8],[-3,3],[-12,12]],mid=B.map(q=>(q[0]+q[1])/2),R=Math.max((B[2][1]-B[2][0])*.62,(B[0][1]-B[0][0])*.66,6),px=Math.min(w<600?w*.27:w*.318,h*.335)/R,V={c:mid,dist:R*4,k:px*R*4*d,x:w/2*d,y:h*.43*d,cs:Math.cos(.9),sn:Math.sin(.9)},y0=-R*.3;
  const P=(x,y,z)=>{const y2=y*V.cs+z*V.sn,zz=-y*V.sn+z*V.cs+V.dist;return[(V.x+x*V.k/zz)/d,(V.y-y2*V.k/zz)/d]},F=(x,z)=>P(x,y0,z),can=(e,f)=>{e.width=Math.round(w*d);e.height=Math.round(h*d);const x=e.getContext('2d');x.scale(d,d);x.globalCompositeOperation='lighter';f(x);return x};

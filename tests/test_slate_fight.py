@@ -55,6 +55,11 @@ class Fight(unittest.TestCase):
     def test_an_old_hit_stays_dark_when_the_page_opens(self):
         self.assertEqual(self.js("ftHits([{k:'L',t:1000}],{},60000)"), [])
 
+    def test_the_picture_is_drawn_again_when_the_model_arrives_and_not_for_a_new_number(self):
+        got = self.js("(()=>{const p={ship:'X',w:700,h:700,d:2,model:false,outline:true},s=v=>ftSides({v:{S:v}}),a=ftKey(p,s(90),[]);"
+                      "return [a===ftKey({...p},s(90),[]),a===ftKey({...p,model:true},s(90),[]),a===ftKey(p,s(80),[]),a===ftKey(p,s(40),[])]})()")
+        self.assertEqual(got, [True, False, True, False])
+
 
 if __name__ == "__main__":
     unittest.main()
