@@ -272,7 +272,7 @@ function mbShow(){const big=mbBig();RTC.toggle('kb',big);DOCK[0].classList.toggl
 function mbGo(){if(!MB.on)return;const to=MB.m.big?1:0,from=MB.p,n=++MB.an;if(to===from){mbShow();mbMeasure();mbPlace();return}
  const old=miniRects(MB.S,MB.M,from)[0];mbMeasure();if(mbCalm.matches){MB.p=to;mbShow();mbMeasure();mbPlace();return}
  mbFreeze(old);mbShow();mbMeasure();const t0=performance.now(),up=to>from,f=t=>{if(n!==MB.an)return;const q=Math.max(0,Math.min(1,(t-t0)/300));MB.p=from+(to-from)*q*q*(3-2*q);if(q<1){mbPlace(Math.abs(to-from)>.9?up:null);requestAnimationFrame(f)}else{MB.p=to;mbThaw();mbPlace()}};requestAnimationFrame(f)}
-function mbHand(big){if(big&&CV.manual)CV.on=CV.manual=false;miniHand(MB.m,big);mbKeep();if(HOLD.on){HOLD.big=!!big;K7HOLD.save()}mbGo()}
+function mbHand(big){/* to the map: the combat view goes, also one that came by itself, until the next fight */if(big&&CV.on){CV.on=CV.manual=false;CV.sup=true}miniHand(MB.m,big);mbKeep();if(HOLD.on){HOLD.big=!!big;K7HOLD.save()}mbGo()}
 const mbKeep=()=>{try{localStorage.setItem('k7.big',JSON.stringify(MB.m.keep))}catch(e){}};
 /* you swapped the map with the ship */
 function mbTap(big){/* back to the map in a fight: it stays for this server */if(big&&MB.fight0)HOLD.stay=mbShard()||'?';K7HOLD.big(big);mbHand(big)}
@@ -373,7 +373,7 @@ function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView
  if(k==='to'){const x=n(),q=spotOf(x);S.sel=S.sel&&S.sel.n===x||!q?null:{n:x,t:'poi',q,body:PL.body};return true}
  if(k==='jsel'){const r=ent(HERE.sys,n());if(r){MAPF.manual=true;mapView=HERE.sys;mapMode='sys';LP.view=false;planShow();drawMap();S.sys=HERE.sys;S.sel={n:r[0],t:r[1],r}}return true}
  if(k==='open'&&S.sel){openBody(S.sel.n);return true}
- /* on already by itself: now you want to see it */if(k==='cv'&&!foot&&CV.on&&!CV.manual){CV.manual=true;mbStep(true);return true}
+ /* on already by itself: now you want to see it */if(k==='cv'&&!foot&&CV.on&&!CV.manual&&!ftOn()){CV.manual=true;mbStep(true);return true}
  return false}
 /* the pictures changed places under a finger on its way: it meant the old one. Aimed at the map it brings the map back, else nothing happens */
 {let id=null,big=false,end=-1e9;const eat=e=>{e.stopImmediatePropagation();e.preventDefault()},/* where the large and the small picture are, a listener out here doesn't see what is inside */on=e=>{if(!e.composedPath().includes(HOST))return'';const a=Q('#mn').getBoundingClientRect(),z=a.width/Q('#mn').clientWidth||1,x=(e.clientX-a.left)/z,y=(e.clientY-a.top)/z,h=q=>x>=q[0]&&x<=q[0]+q[2]&&y>=q[1]&&y<=q[1]+q[3];return h(MB.S)?'S':h(MB.M)?'M':''};
@@ -383,5 +383,5 @@ function mbAct(k,v){if(k==='died'){diedAct(v);return true}if(k==='sfv'){surfView
 /* a tap on the small one makes it large, both ways */
 mmE.addEventListener('click',e=>{if(MB.kind==='card'){if(!e.target.closest('button'))go('nav');return}if(!mbBig()&&!e.target.closest('button'))mbTap(true)});
 {let d=null;const sc=Q('#sc');sc.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY]},true);sc.addEventListener('pointerup',e=>{const q=d;d=null;if(!q||!mbBig()||e.target.closest('#num [data-a]')||Math.hypot(e.clientX-q[0],e.clientY-q[1])>9)return;e.stopPropagation();mbTap(false)},true)}
-document.addEventListener('click',e=>{if(!e.target.closest('#bezel .osb[data-p="nav"]'))return;/* a phone: the map goes back to its page before that opens */if(MB.kind==='card'){mbDock(null);mbShow();return}if(!MB.on)return;e.stopImmediatePropagation();e.preventDefault();if(!document.querySelector('#page-ship.on'))document.querySelector('#bezel .osb[data-p="ship"]').click();/* NAV is the map, a tap on the small ship brings the ship */if(!mbBig())mbTap(true)},true);
+document.addEventListener('click',e=>{if(!e.target.closest('#bezel .osb[data-p="nav"]'))return;/* a phone: the map goes back to its page before that opens */if(MB.kind==='card'){mbDock(null);mbShow();return}if(!MB.on)return;e.stopImmediatePropagation();e.preventDefault();if(!document.querySelector('#page-ship.on'))document.querySelector('#bezel .osb[data-p="ship"]').click();/* NAV is the map, a tap on the small ship brings the ship */if(!mbBig()||CV.on)mbTap(true)},true);
 """
