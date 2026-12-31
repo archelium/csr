@@ -388,7 +388,7 @@ function feed(now){const M=MODEL,f=M.flight,k=shipK,s=SH(),sf=shieldVals(),no=NO
  const w=[K2.lw==='pull'?'pull':'',S.mis?'mis':'',waOn()?'ma':'',...((K2.r&&K2.r.cards)||[]).filter(x=>K2.lv[x]===2)].filter(Boolean),fresh=m3Fresh(CRITW,w);CRITW=w;if(fresh){if(S.br&&!S.foot)back();if(SC)SC.home()}}
 /* light where a shield side or the hull just lost charge */
 const HF={};
-function hitFx(){const L=HITT?HITT.list:[],seen={};for(const h of L){seen[h.k]=h.d;const was=HF[h.k]||0;if(h.d>was+.9&&!S.foot)SC.hit({F:0,R:1,B:2,L:3}[h.k],h.k==='H')}for(const k in HF)delete HF[k];Object.assign(HF,seen)}
+function hitFx(){if(ftOn()){ftHit();return}const L=HITT?HITT.list:[],seen={};for(const h of L){seen[h.k]=h.d;const was=HF[h.k]||0;if(h.d>was+.9&&!S.foot)SC.hit({F:0,R:1,B:2,L:3}[h.k],h.k==='H')}for(const k in HF)delete HF[k];Object.assign(HF,seen)}
 /* the pieces you wear and hold as one mesh. Once they rest: an item comes into the hand over half a second */
 function figure(now){if(!S.foot||!D3()||now-FIGN<240)return;FIGN=now;const ms=handMeshes(figMeshes());if(!ms.length)return;const k=ms.map(m=>m.w||'h').join('+')+'|'+(HAND.cur?HAND.cur.id+(HAND.t>=1?'':'~'):'');if(k.endsWith('~'))return;if(k!==FWAIT){FWAIT=k;return}S.fig=k;if(SC.hasFig(k))return;const m=figMerge(ms);if(m){SC.figAdd(k,m.cen,m);FIGK=k}}
 /* ---------- which picture the flight column shows ---------- */
@@ -573,7 +573,7 @@ function view(now){const M=MODEL,f=M.flight,ft=S.foot,gun=seat==='gunner'&&!ft,l
   put(Q('#md'),k2NoData()?'NO DATA':f.landed?ic('i-land')+'LANDED':!f.master?'—':(f.master==='nav'?ic('i-nav'):ic('i-scm'))+String(f.master).toUpperCase());cls(Q('#md'),'gn',f.landed);
   if(gun)gunner();else pilot();systems();put(Q('#env'),envRows());picture(now);vitals()}
  if(ft)vitals();const mis=S.mis,bt=mis?'MISSILE LOCK':S.br&&!ft?K2.lw==='sink'?'SINK RATE':hitHot()?'TAKING HITS':'':'',bn=Q('#ban');hide(bn,!bt);if(bt)put(bn,bt);cls(bn,'x',mis);
- put(Q('#alc'),(life?'':alarm())||(life?'':share()));if(!D3()){if(S.br){hide(Q('#flat'),true);FK=''}else ft?flatFoot():flat()}deck()}
+ put(Q('#alc'),S.mis&&ftOn()?ftMis():(life?'':alarm())||(life?'':share()));ftView();if(!D3()){if(S.br){hide(Q('#flat'),true);FK=''}else ft?flatFoot():flat()}deck()}
 function pilot(){const f=MODEL.flight,gv=f.gear,g=Q('#gear'),L=K2.lv||{};speed();const gm=f.gMax||5,gl=f.g>gm*.8?2:f.g>gm*.6?1:0;bar('g',f.g==null?0:f.g/gm*100,gl);put(Q('#ng2'),`<span class="${LC[gl]}">${f.g==null?'—':f.g.toFixed(1)}</span><u>/ ${pct(gm)}</u>`);
  if(!g.firstChild)g.innerHTML=`<span class="chip gr">${ic('gear')}<span></span></span>`;const c=g.firstChild,dn=STATE.gear,mv=/ING$/.test(gv||'');cls(c,'on',dn);cls(c,'gn',dn&&!mv);put(c.lastChild,VK()!=='space'?'NO GEAR':dn==null?'GEAR —':mv?'MOVING':dn?'GEAR DOWN':'GEAR UP');
  bar('h2',f.h2,L.h2);put(Q('#nh2'),f.h2==null?'—':Math.round(f.h2)+'%');if(Q('#bqt')){bar('qt',f.qt,L.qt);put(Q('#nqt'),f.qt==null?'—':Math.round(f.qt)+'%')}const b=f.boost||{};if(Q('#bbs')){bar('bs',b.reserves,b.critical?1:0);put(Q('#nbs'),b.reserves==null?'—':Math.round(b.reserves)+'%')}
@@ -606,6 +606,7 @@ function flatFoot(){const L=S.life,F=flatC(['f',Math.round(S.hp),S.inj.join(''),
 /*__OFF__*/
 /*__MINE__*/
 /*__SQUAD__*/
+/*__FIGHT__*/
 /*__MINI__*/
 /* ---------- touch ---------- */
 function act(a){const i=a.indexOf(':'),k=i<0?a:a.slice(0,i),v=i<0?'':a.slice(i+1),n=()=>decodeURIComponent(v);if(mbAct(k,v)){L4=VT=0;soon();return}switch(k){
@@ -632,7 +633,7 @@ function lay(){const c=app.classList,p=c.contains('portrait'),t=c.contains('tall
 let LAST=0,LF=0,ASKED=false,NOGL=false;const soon=()=>{if(!ASKED){ASKED=true}};
 function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-LAST)/1000||.016);LAST=now;const t=Date.now();/* also under a Master Warning */if(!document.hidden&&now-(MB.t||0)>100){MB.t=now;mbStep()}if(!visible()){/* another page is open: the top bar still says when you leave a server */if(!document.hidden&&now-VT>400){VT=now;offStep(t);offTop()}return}if(OFF.fit){OFF.fit=false;lay()}
  try{if(now-VT>(OFF.on?200:MODEL.live?62:400)||ASKED){ASKED=false;VT=now;if(offStep(t))offView(t);else{feed(t);if(now-L4>240){L4=now;lists();mbList();mbTrim()}view(t)}}
-  if(D3()){/* 60 pictures a second are enough, a fast screen gets no more than 80 */if(now-LF>=(OFF.on&&OFF.o.st!=='in'?30:12)){SC.frame(now,Math.min(.05,(now-LF)/1000));LF=now}}else if(S.hd!=null)A.hd=((A.hd+wr(S.hd-A.hd)*Math.min(1,dt*6))%360+360)%360;if(S.foot&&!OFF.on)ecg(now)}catch(x){if(!loop.e){loop.e=1;console.error(x)}(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push('main '+String(x&&x.stack||x).slice(0,300))}}
+  if(D3()&&!ftOn()){/* 60 pictures a second are enough, a fast screen gets no more than 80 */if(now-LF>=(OFF.on&&OFF.o.st!=='in'?30:12)){SC.frame(now,Math.min(.05,(now-LF)/1000));LF=now}}else if(S.hd!=null)A.hd=((A.hd+wr(S.hd-A.hd)*Math.min(1,dt*6))%360+360)%360;if(S.foot&&!OFF.on)ecg(now)}catch(x){if(!loop.e){loop.e=1;console.error(x)}(window.SLATE_ERRORS=window.SLATE_ERRORS||[]).push('main '+String(x&&x.stack||x).slice(0,300))}}
 function start3(){const X=window.K7SC;if(!X||SC)return;const G=window.K7ATLAS;BODN=G.BOD;PLCN=G.PLC;X.pads=SC_PADS;X.keep=(w,h)=>{const k=[[0,0,150,S.br?215:0]],v=Q('#view').getBoundingClientRect(),z=SCALE_;for(const e of[Q('#det'),RTC.contains('tall')&&S.br?Q('#list'):null]){if(!e||e.hidden||!e.firstChild)continue;const r=e.getBoundingClientRect();k.push([(r.left-v.left)/z-6,(r.top-v.top)/z-6,(r.right-v.left)/z+6,(r.bottom-v.top)/z+6])}return k};
  const g=[.50,.57,.65],m=[.62,.70,.78],d=[.42,.47,.53];for(const k in X.KC)X.KC[k]=m;Object.assign(X.KC,{city:[.95,.97,1],facility:m,outpost:g,derelict:d,wreck:d,cave:d,other:g,outlaw:[.80,.42,.42]});
  if(phone)return;const was=S;try{X.start({gl:Q('#gl'),ov:Q('#ov'),api:p=>api(p),stars:STARMAP,tap:()=>act('cv'),pick:x=>{pick(x);L4=VT=0}})}catch(e){NOGL=true;console.warn('no 3D',e);return}SC=X;const keep={br:null,cv:was.cv};S=X.S;A=X.A;Object.assign(S,keep,{nopos:true,route:null,all:[],places:[]});PL.org=PL.body=null;HD.ik='';hide(Q('#flat'),true);X.onLost=()=>{FK=''};lay()}
