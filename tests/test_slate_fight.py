@@ -46,8 +46,14 @@ class Fight(unittest.TestCase):
         self.assertEqual([q["n"] for q in self.js("ftDamage({lamp:{pwr:'maj',prox:'min'},mis:true})")], ["MISSILE", "POWER PLANT", "PROXIMITY"])
 
     def test_a_hit_lights_once_and_again_when_it_grows(self):
-        self.assertEqual(self.js("(()=>{const w={};return [ftHits([{k:'R',d:4}],w),ftHits([{k:'R',d:4}],w),ftHits([{k:'R',d:9},{k:'H',d:2}],w),ftHits([],w),ftHits([{k:'R',d:3}],w)]})()"),
-                         [["R"], [], ["R", "H"], [], ["R"]])
+        self.assertEqual(self.js("(()=>{const w={};return [ftHits([{k:'R',t:1000}],w,1010),ftHits([{k:'R',t:1000}],w,1070),ftHits([{k:'R',t:1200},{k:'H',t:1200}],w,1210),ftHits([],w,1300)]})()"),
+                         [["R"], [], ["R", "H"], []])
+
+    def test_two_hits_on_one_side_do_not_light_for_ever(self):
+        self.assertEqual(self.js("(()=>{const w={},L=[{k:'S',d:46,t:9000},{k:'S',d:3,t:2000}];return [ftHits(L,w,9010),ftHits(L,w,9070),ftHits(L,w,9130)]})()"), [["S"], [], []])
+
+    def test_an_old_hit_stays_dark_when_the_page_opens(self):
+        self.assertEqual(self.js("ftHits([{k:'L',t:1000}],{},60000)"), [])
 
 
 if __name__ == "__main__":
