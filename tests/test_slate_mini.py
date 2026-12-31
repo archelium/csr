@@ -411,8 +411,30 @@ class PageTests(unittest.TestCase):
         self.assertIn("performance.now()-w.t<MINI.TURN&&on(e)", M.MINI_JS)
         self.assertIn("if(n==='pointerup'&&big)mbTap(true)", M.MINI_JS)
 
+    @unittest.skipUnless(NODE, "node not installed")
+    def test_map_leaves_a_combat_view_that_came_by_itself(self):
+        """2026-12-31: hit, the fight page opened, 10 s later the map was large again underneath it. MAP did nothing until COMBAT VIEW was pressed"""
+        cut = lambda js, a, b: js[js.index(a):js.index(b, js.index(a))]
+        view = cut(sc_slate.SLATE_JS, "const CV={", "setInterval(()=>{const was=CV.on")
+        hand = cut(M.MINI_JS, "function mbHand(", "const mbKeep")
+        key = re.search(r"/\* NAV is the map.*?\*/(if\([^\n]*?\)mbTap\(true\))\}", M.MINI_JS).group(1)
+        cv = re.search(r"if\(k==='cv'&&[^\n]*?return true\}", M.MINI_JS).group(0)
+        js = ("let foot=false,combat=true,fight=true;const window={AS:{HIT:'maj'}},HOLD={},K7HOLD={big(){}},mbShard=()=>'s',MB={m:{big:true},fight0:false},ftOn=()=>fight&&CV.on,"
+              "miniHand=(m,b)=>{m.big=b},mbKeep=()=>{},mbGo=()=>{},mbBig=()=>MB.m.big,mbStep=()=>{};" + view + hand +
+              "function mbTap(b){mbHand(b)}const MAP=()=>{" + key + "},COMBAT=()=>{const k='cv';" + cv + "return false},out=[];"
+              "const hit=()=>{CV.on=CV.manual=CV.sup=false;MB.m.big=true;window.AS.HIT='maj';cviewSync();out.push(CV.on)};"
+              "hit();window.AS.HIT='';cviewSync();MAP();out.push(CV.on,MB.m.big);"          # after the hits: the map on the first press
+              "hit();MAP();cviewSync();out.push(CV.on);"                                     # still under fire: it doesn't come back a second later
+              "window.AS.HIT='';cviewSync();window.AS.HIT='maj';cviewSync();out.push(CV.on);"  # the next fight shows it again
+              "hit();out.push(COMBAT(),CV.manual);"                                          # COMBAT VIEW is on the screen: the key leaves it, see act()
+              "fight=false;hit();out.push(COMBAT(),CV.manual);"                              # no fight page here, the map is large: the key brings the ship
+              "process.stdout.write(JSON.stringify(out))")
+        r = subprocess.run([NODE, "-"], input=js, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[-900:])
+        self.assertEqual(json.loads(r.stdout), [True, False, True, True, False, True, True, False, False, True, True, True])
+
     def test_nav_is_the_map(self):
-        self.assertIn("if(!mbBig())mbTap(true)},true);", M.MINI_JS)
+        self.assertIn("if(!mbBig()||CV.on)mbTap(true)},true);", M.MINI_JS)
         self.assertNotIn("mbTap(!MB.m.big)", M.MINI_JS)
 
     def test_a_scrape_never_reaches_the_page_as_danger(self):
