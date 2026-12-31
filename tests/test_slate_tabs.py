@@ -27,7 +27,9 @@ class TabsTests(unittest.TestCase):
         html = sc_slate.slate_html()
         nav = html[html.index('id="bezel"'):html.index("</nav>")]
         self.assertEqual(re.findall(r'data-p="(\w+)"', nav), ["ship", "msn", "feed", "nav", "ppl", "sys", "you"])
-        self.assertIn("JOBS<", nav)
+        self.assertIn("CONTRACTS<", nav)        # the name of the app in mobiGlas
+        self.assertNotIn("JOBS<", nav)
+        self.assertIn("#t-main", nav)
         self.assertIn("MAP<", nav)
         for gone in ("NAV<", "MSN<"):
             self.assertNotIn(gone, nav)
