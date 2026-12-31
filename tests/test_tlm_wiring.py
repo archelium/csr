@@ -407,6 +407,7 @@ class RouteTests(unittest.TestCase):
         body = json.loads(body)
         self.assertEqual(body.pop("surface")["grids"], {})
         self.assertEqual(sorted(body.pop("pips")), ["last", "on", "preset", "presets"])
+        self.assertEqual(sorted(body.pop("decoys")), ["most", "n"])
         self.assertEqual(body.pop("mining"), {"at": None, "ref": None, "orders": [], "need": {}})
         self.assertEqual(sorted(body.pop("sounds")), ["groups", "off", "on", "out", "vol"])
         self.assertEqual(body, {"state": "live", "x": None, "names": {}, "turns": {}, "log": {"place": None}, "people": [], "bps": [], "squad": None, "route": None, "spots": None, "ranks": None, "gather": None,

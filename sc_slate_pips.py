@@ -67,7 +67,7 @@ function pipStep(v, op) {
   const i = PIP_V.indexOf(v), j = i + (op === 'up' ? 1 : -1);
   return PIP_V[Math.max(0, Math.min(PIP_V.length - 1, i < 0 ? 4 : j))];
 }
-const PIP_MSG = {OFF: 'TURNED OFF IN CSR', NOT_IN_FRONT: 'GAME NOT IN FRONT', NO_KEY: 'NO KEY SET', NO_GAME: 'NO GAME', BUSY: 'BUSY', NOT_SAVED: 'NOT SAVED', OFFLINE: 'NO CONNECTION', KEYS_HELD: 'LET GO OF THE KEYS', NO_EFFECT: 'NO ANSWER, TRY AGAIN'};
+const PIP_MSG = {OFF: 'TURNED OFF IN CSR', NOT_IN_FRONT: 'GAME NOT IN FRONT', NO_KEY: 'NO KEY SET', NO_GAME: 'NO GAME', BUSY: 'BUSY', NOT_SAVED: 'NOT SAVED', OFFLINE: 'NO CONNECTION', NONE_LEFT: 'NONE LEFT', KEYS_HELD: 'LET GO OF THE KEYS', NO_EFFECT: 'NO ANSWER, TRY AGAIN'};
 const pipMsg = s => PIP_MSG[s] || 'NOT SENT';
 const pipName = s => String(s || '').toUpperCase().replace(/[^A-Z0-9 +-]/g, '').slice(0, 8);
 if (typeof module !== 'undefined') Object.assign(module.exports, {pipLv, pipBars, pipSays, pipStep, pipMsg, pipName});

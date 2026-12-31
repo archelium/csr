@@ -26,15 +26,17 @@ function ftDamage(x) {
   if (x.mis) out.unshift({k: 'misl', n: 'MISSILE', i: 'x-warn', g: '', t: 'LOCK', c: 2});
   return out;
 }
-/* L: the hits in the air [{k, d}], was: {k: d} from the last call. The effects to start: one per side, a new hit starts it over at full light */
-function ftHits(L, was) {
-  const go = [];
-  for (const h of L || []) if (h.d > (was[h.k] || 0) + .9) go.push(h.k);
-  for (const k in was) delete was[k];
-  for (const h of L || []) was[h.k] = h.d;
+/* L: the last hits [{k, t: when it last grew}], several per place. was: {k: t} from the last call. The places to light up: each once per hit, a new one
+   starts it over at full light, one from before the page was open stays dark */
+function ftHits(L, was, now) {
+  const at = {}, go = [];
+  for (const h of L || []) at[h.k] = Math.max(at[h.k] || 0, h.t);
+  for (const k in at) if (at[k] > (was[k] || 0)) { was[k] = at[k]; if (now - at[k] < 1000) go.push(k); }
   return go;
 }
-if (typeof module !== 'undefined') Object.assign(module.exports, {ftSides, ftDamage, ftHits});
+/* what the still picture depends on. Asked on every look at the page: it is drawn again when this changes, also when only the ship's model has arrived */
+const ftKey = (p, sd, dm) => [p.ship, p.w, p.h, p.d, p.model, p.outline, sd.sides.map(s => s.k + (s.v === 0 ? 3 : s.c)).join(''), sd.off, dm.map(q => q.g + q.c).join()].join();
+if (typeof module !== 'undefined') Object.assign(module.exports, {ftSides, ftDamage, ftHits, ftKey});
 """
 
 FIGHT_CSS = r"""
@@ -44,7 +46,7 @@ FIGHT_CSS = r"""
 #fts::after{content:'';position:absolute;inset:0;border-radius:7px;pointer-events:none;box-shadow:inset 0 0 0 1px #000,inset 0 0 0 2px #56616c55,inset 0 5px 14px #000,inset 0 -1px 0 2px #8b98a430}
 .fsd{position:absolute;width:170px;text-align:center;line-height:1;font-variant-numeric:tabular-nums}.fsd b{display:block;font-size:72px;line-height:66px;color:var(--tx);text-shadow:0 0 18px #bcdcff70,0 2px 4px #000}.fsd i{font-size:15px;font-weight:600;letter-spacing:.08em;color:#a9b4bf;text-shadow:0 1px 3px #000}
 .fsd.c1 b{color:var(--am);text-shadow:0 0 20px #ffb34770,0 2px 4px #000}.fsd.c2 b,.fsd.c3 b{font-size:112px;line-height:98px;color:var(--rd);text-shadow:0 0 26px #ff4d5ca0,0 2px 4px #000}.fsd.c2 i,.fsd.c3 i{color:#ff8a94}.fsd.of b{font-size:46px;color:var(--lb);text-shadow:none}
-.fsd.F{left:50%;top:18px;margin-left:-85px}.fsd.B{left:50%;bottom:12px;margin-left:-85px}.fsd.L{left:-14px;top:38%}.fsd.R{right:-10px;top:38%}.fsd.S{left:50%;top:18px;margin-left:-85px}.fsd.L.c2,.fsd.L.c3,.fsd.R.c2,.fsd.R.c3{top:35%}
+.fsd.F{left:50%;top:18px;margin-left:-85px}.fsd.B{left:50%;bottom:12px;margin-left:-85px}.fsd.L{left:-14px;top:38%}.fsd.R{right:-10px;top:38%}.fsd.S{left:50%;top:18px;margin-left:-85px}.fsd:is(.F,.S):is(.c2,.c3) b{font-size:88px;line-height:70px}.fsd.L.c2,.fsd.L.c3,.fsd.R.c2,.fsd.R.c3{top:35%}
 .fcd{position:relative;background:linear-gradient(180deg,#050608,#0c1014 70%,#12171c);border-radius:7px;box-shadow:inset 0 4px 9px #000,inset 0 -1px 0 #ffffff1c,0 0 0 2px #1b2127,0 0 0 3px #4a555f,0 1px 0 3px #7a868f66,0 4px 10px 2px #000a}
 .fcd>u{position:absolute;width:7px;height:7px;border-radius:50%;background:linear-gradient(45deg,transparent 42%,#0a0c0e 42% 58%,transparent 58%),radial-gradient(circle at 35% 30%,#b9c4ce,#4c565f 70%);box-shadow:0 0 0 1px #000}.fcd>u:nth-of-type(1){left:4px;top:4px}.fcd>u:nth-of-type(2){right:4px;top:4px}.fcd>u:nth-of-type(3){left:4px;bottom:4px}.fcd>u:nth-of-type(4){right:4px;bottom:4px}
 #fhu{position:absolute;left:14px;top:14px;width:184px;padding:14px 22px 24px}#fhu>i,#ftd>h3{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:600;letter-spacing:.08em;color:var(--lb);margin:0}#fhu>b{display:block;font-size:60px;line-height:58px;text-shadow:0 0 16px #bcdcff66;font-variant-numeric:tabular-nums}#fhu>b u{text-decoration:none;font-size:24px;color:var(--lb);margin-left:3px}#fhu .bar{height:16px}
@@ -72,30 +74,33 @@ function ftShip(raw,W,H,V,col){const G=ftGl();if(!G)return null;const gl=G.gl,U=
  gl.drawElements(gl.TRIANGLES,raw.idx.length,raw.idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT,0);return c}
 function ftBox(m){if(m.bx)return m.bx;const lo=[65535,65535,65535],hi=[0,0,0];for(let i=0;i<m.pos.length;i++){const a=i%3,c=m.pos[i];if(c<lo[a])lo[a]=c;if(c>hi[a])hi[a]=c}return m.bx=[0,1,2].map(a=>[lo[a]*m.q[a]+m.o[a],hi[a]*m.q[a]+m.o[a]])}
 /* everything that stands still: floor, ring, shell, ship, marks. sd: ftSides, dm: ftDamage */
-function ftDraw(sd,dm){const bx=FQ('#fts'),w=bx.clientWidth,h=bx.clientHeight;if(!w||!h)return;const d=Math.min(2,(devicePixelRatio||1)*(SCALE_||1)),raw=waMesh(shipK),key=[shipK,w,h,d,!!raw,!!SHAPE[shipK],sd.sides.map(s=>s.k+(s.v===0?3:s.c)).join(''),sd.off,dm.map(q=>q.g+q.c).join()].join();if(key===FTK)return;FTK=key;
+function ftDraw(sd,dm){const bx=FQ('#fts'),w=bx.clientWidth,h=bx.clientHeight;if(!w||!h)return;const d=Math.min(2,(devicePixelRatio||1)*(SCALE_||1)),raw=waMesh(shipK),key=ftKey({ship:shipK,w,h,d,model:!!raw,outline:!!SHAPE[shipK]},sd,dm);if(key===FTK)return;FTK=key;
  /* the column goes down beside the alert, as wide as what the alert leaves */{const p=Q('#pin'),k=Q('#deck'),o=k.offsetLeft+k.offsetWidth-p.offsetLeft-p.offsetWidth-5;st(FTE,'gridTemplateColumns',`minmax(0,1fr) ${o>180&&o<330?o:262}px`);st(FQ('#ftd'),'marginBottom',o>180&&o<330?`-${p.offsetHeight+5}px`:'0')}
- const A2=Math.PI/180,ol=raw?null:SHAPE[shipK],B=raw?ftBox(raw):ol?[[-ol[1]/2,ol[1]/2],[-1,1],[-ol[0]/2,ol[0]/2]]:[[-8,8],[-3,3],[-12,12]],mid=B.map(q=>(q[0]+q[1])/2),R=Math.max((B[2][1]-B[2][0])*.62,(B[0][1]-B[0][0])*.66,6),px=Math.min(w<600?w*.27:w*.318,h*.335)/R,V={c:mid,dist:R*4,k:px*R*4*d,x:w/2*d,y:h*.43*d,cs:Math.cos(.9),sn:Math.sin(.9)},y0=B[1][0]-mid[1]-R*.04;
+ const A2=Math.PI/180,ol=raw?null:SHAPE[shipK],B=raw?ftBox(raw):ol?[[-ol[1]/2,ol[1]/2],[-1,1],[-ol[0]/2,ol[0]/2]]:[[-8,8],[-3,3],[-12,12]],mid=B.map(q=>(q[0]+q[1])/2),R=Math.max((B[2][1]-B[2][0])*.62,(B[0][1]-B[0][0])*.66,6),px=Math.min(w<600?w*.27:w*.318,h*.335)/R,V={c:mid,dist:R*4,k:px*R*4*d,x:w/2*d,y:h*.43*d,cs:Math.cos(.9),sn:Math.sin(.9)},y0=-R*.3;
  const P=(x,y,z)=>{const y2=y*V.cs+z*V.sn,zz=-y*V.sn+z*V.cs+V.dist;return[(V.x+x*V.k/zz)/d,(V.y-y2*V.k/zz)/d]},F=(x,z)=>P(x,y0,z),can=(e,f)=>{e.width=Math.round(w*d);e.height=Math.round(h*d);const x=e.getContext('2d');x.scale(d,d);x.globalCompositeOperation='lighter';f(x);return x};
  const sp=(az,el)=>{const q=R*Math.cos(el);return P(q*Math.sin(az),y0+R*Math.sin(el),q*Math.cos(az))},hx=R*.103,HH=hx*Math.sqrt(3),RGB=['90,160,255','255,179,71','255,77,92','255,77,92'];
- const shell=(x,a0,half,c,lit)=>{const f=half*A2,eM=(lit?44:36)*A2,col=a=>`rgba(${lit?'150,200,255':RGB[c]},${a.toFixed(3)})`,mm=Math.ceil(f*R/hx/1.5);if(c<3||lit)for(let m=-mm;m<=mm;m++)for(let n=0;n<14;n++){const u=m*hx*1.5,v=n*HH+(m&1?HH/2:0),ce=v/R,ca=u/R;if(ce>eM||Math.abs(ca)>f)continue;const k=(1-ce/eM*.85)*(half>90?1:1-Math.pow(Math.abs(ca)/f,4)*.6);x.beginPath();for(let q=0;q<6;q++){const p=sp(a0*A2+Math.max(-f,Math.min(f,(u+hx*Math.cos(q*60*A2))/R)),Math.max(0,Math.min(eM,(v+hx*Math.sin(q*60*A2))/R)));q?x.lineTo(...p):x.moveTo(...p)}x.closePath();x.fillStyle=lit?`rgba(50,130,255,${(.6*k).toFixed(3)})`:col(.035*k);x.fill();x.strokeStyle=col(lit?.95*k:.2*k);x.lineWidth=lit?1.8:1;x.stroke()}
-  x.strokeStyle=col(lit||c>1?1:.6);x.lineWidth=lit||c===3?5:3;if(c===3&&!lit)x.setLineDash([20,8]);x.shadowColor=col(1);x.shadowBlur=(lit?24:11)*d;x.beginPath();for(let q=-half;q<=half;q+=3){const p=sp((a0+q)*A2,0);q>-half?x.lineTo(...p):x.moveTo(...p)}x.stroke();x.setLineDash([]);x.shadowBlur=0};
+ const foot=(x,a,b,c,lit)=>{const col=k=>`rgba(${lit?'150,200,255':RGB[c]},${k})`;x.strokeStyle=col(lit||c>1?1:.6);x.lineWidth=lit||c===3?5:3;if(c===3&&!lit)x.setLineDash([20,8]);x.shadowColor=col(1);x.shadowBlur=(lit?24:11)*d;x.beginPath();for(let q=a;q<=b;q+=3){const p=sp(q*A2,0);q>a?x.lineTo(...p):x.moveTo(...p)}x.stroke();x.setLineDash([]);x.shadowBlur=0};
+ const shell=(x,a0,half,c,lit)=>{const f=half*A2,eM=(lit?44:36)*A2,col=a=>`rgba(${lit?'150,200,255':RGB[c]},${a.toFixed(3)})`,mm=Math.ceil(f*R/hx/1.5);if(c<3||lit)for(let m=-mm;m<=mm;m++)for(let n=0;n<14;n++){const u=m*hx*1.5,v=n*HH+(m&1?HH/2:0),ce=v/R,ca=u/R;if(ce>eM||Math.abs(ca)>f)continue;const k=(1-ce/eM*.85)*(1-Math.pow(Math.abs(ca)/f,4)*.6);x.beginPath();for(let q=0;q<6;q++){const p=sp(a0*A2+Math.max(-f,Math.min(f,(u+hx*Math.cos(q*60*A2))/R)),Math.max(0,Math.min(eM,(v+hx*Math.sin(q*60*A2))/R)));q?x.lineTo(...p):x.moveTo(...p)}x.closePath();x.fillStyle=lit?`rgba(50,130,255,${(.6*k).toFixed(3)})`:col(.035*k);x.fill();x.strokeStyle=col(lit?.95*k:.2*k);x.lineWidth=lit?1.8:1;x.stroke()}
+  foot(x,a0-half,a0+half,c,lit)};
+ /* one shield: the same four sides in its one color, lines between them close the circle. Down is one dashed circle */
+ const whole=(x,c,lit)=>{if(c===3&&!lit)return foot(x,0,360,3,false);for(const q of FT_SIDES){shell(x,q[2],33,c,lit);foot(x,q[2]+33,q[2]+57,c,lit)}};
  can(FQ('.bg'),x=>{const o=F(0,0),g=x.createRadialGradient(o[0],o[1],20,o[0],o[1],w*.66);g.addColorStop(0,'#1a2834');g.addColorStop(.45,'#101820');g.addColorStop(1,'#06080a');x.fillStyle=g;x.fillRect(0,0,w,h);const G=R*2.6,s=R/5,seg=(p,q,c,l)=>{x.strokeStyle=c;x.lineWidth=l;x.beginPath();x.moveTo(...p);x.lineTo(...q);x.stroke()};
   for(let i=-G;i<=G+.01;i+=s)for(let t=-G;t<G-.01;t+=s){const a=.3*Math.max(0,1-Math.hypot(i,t+s/2)/G);if(a<.01)continue;const c=`rgba(120,170,205,${a.toFixed(3)})`;seg(F(i,t),F(i,t+s),c,1);seg(F(t,i),F(t+s,i),c,1)}
   const r=R*px*.94;x.save();x.translate(o[0],o[1]);x.scale(1,V.sn);const l=x.createRadialGradient(0,0,0,0,0,r);l.addColorStop(0,'rgba(110,190,235,.42)');l.addColorStop(.5,'rgba(70,135,185,.17)');l.addColorStop(1,'rgba(40,90,130,0)');x.fillStyle=l;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.restore();
   for(const[q,c]of[[.87,'rgba(190,215,235,.5)'],[.43,'rgba(150,190,220,.22)']]){x.strokeStyle=c;x.lineWidth=1.2;x.beginPath();for(let a=0;a<=360;a+=3){const p=F(R*q*Math.sin(a*A2),R*q*Math.cos(a*A2));a?x.lineTo(...p):x.moveTo(...p)}x.stroke()}
   for(let a=0;a<360;a+=10){const q=R*(a%30?.9:.94),n=Math.sin(a*A2),c=Math.cos(a*A2);seg(F(R*.87*n,R*.87*c),F(q*n,q*c),'rgba(200,222,240,.55)',a%30?1:1.6)}
-  if(!sd.off)for(const q of sd.sides)shell(x,q.a||0,q.a==null?180:33,q.v===0?3:q.c,false);
-  const im=raw&&ftShip(raw,Math.round(w*d),Math.round(h*d),V,[.72,.95,1.08]);if(im)x.drawImage(im,0,0,w,h);x.globalCompositeOperation='source-over';/* no model yet: the outline */if(!raw&&ol){x.beginPath();ol[2].forEach(([a,b],i)=>{const p=P(a,0,b);i?x.lineTo(...p):x.moveTo(...p)});x.closePath();x.fillStyle='rgba(120,190,225,.16)';x.fill();x.strokeStyle='#d5e6f2';x.lineWidth=1.8;x.stroke()}
+  if(!sd.off){if(sd.one)whole(x,sd.sides[0].v===0?3:sd.sides[0].c,false);else for(const q of sd.sides)shell(x,q.a,33,q.v===0?3:q.c,false)}
+  const im=raw&&ftShip(raw,Math.round(w*d),Math.round(h*d),V,[.72,.95,1.08]);if(im)x.drawImage(im,0,0,w,h);x.globalCompositeOperation='source-over';/* no model yet: the outline */if(!raw&&ol){x.beginPath();ol[2].forEach(([a,b],i)=>{const p=P(a,0,b);i?x.lineTo(...p):x.moveTo(...p)});x.closePath();x.fillStyle='rgba(120,200,240,.26)';x.fill();x.strokeStyle='#c4ecff';x.lineWidth=1.8;x.shadowColor='#7fd0ff';x.shadowBlur=14*d;x.stroke();x.shadowBlur=0}
   /* a broken group at its mounts, all of them: the game doesn't say which one */
   const C=waComp()||{};for(const q of dm){const u=q.g&&C[q.g];if(!raw||!u)continue;const c=q.c>1?'#ff4d5c':'#ffb347',L=u.at.map(a=>P(a[0]-mid[0],a[1]-mid[1],a[2]-mid[2]));x.fillStyle=x.shadowColor=c;x.shadowBlur=9*d;for(const p of L){x.beginPath();x.arc(p[0],p[1],5.5,0,7);x.fill()}x.shadowBlur=0;x.strokeStyle=c;x.lineWidth=2.4;
    for(const H of[L.filter(p=>p[0]<w/2),L.filter(p=>p[0]>=w/2)]){if(!H.length)continue;const a=Math.min(...H.map(p=>p[0]))-15,b=Math.max(...H.map(p=>p[0]))+15,t=Math.min(...H.map(p=>p[1]))-15,v=Math.max(...H.map(p=>p[1]))+15;x.beginPath();for(const[X,Y,sx,sy]of[[a,t,1,1],[b,t,-1,1],[b,v,-1,-1],[a,v,1,-1]]){x.moveTo(X+sx*9,Y);x.lineTo(X,Y);x.lineTo(X,Y+sy*9)}x.stroke()}}});
  /* the light of a hit waits in its own picture at opacity 0. Drawn once per ship and size */
- const fk=[shipK,w,h,d,!!raw,sd.one].join();if(fk!==FTS){FTS=fk;FTE.querySelectorAll('canvas.fx').forEach(e=>{const k=e.dataset.k,q=FT_SIDES.find(y=>y[0]===k),use=k==='H'?!!raw:sd.one?k==='S':k!=='S';if(!use){e.width=e.height=1;return}can(e,x=>{if(k==='H'){const im=ftShip(raw,Math.round(w*d),Math.round(h*d),V,[2.6,1.25,.55]);if(im){x.drawImage(im,0,0,w,h)}}else shell(x,q?q[2]:0,q?33:180,0,true)})})}}
+ const fk=[shipK,w,h,d,!!raw,sd.one].join();if(fk!==FTS){FTS=fk;FTE.querySelectorAll('canvas.fx').forEach(e=>{const k=e.dataset.k,q=FT_SIDES.find(y=>y[0]===k),use=k==='H'?!!raw:sd.one?k==='S':k!=='S';if(!use){e.width=e.height=1;return}can(e,x=>{if(k==='H'){const im=ftShip(raw,Math.round(w*d),Math.round(h*d),V,[2.6,1.25,.55]);if(im){x.drawImage(im,0,0,w,h)}}else if(q)shell(x,q[2],33,0,true);else whole(x,0,true)})})}}
 /* before every other alert */
 const ftMis=()=>`<div class="al" role="alert"><div class="tm"><b>!</b></div><div><span>MISSILE</span><em>LOCKED ON YOU</em></div></div>`;
 /* one effect per place. Another hit lights it up again from where it is, so fast fire glows and doesn't flicker */
 function ftLight(k){const e=FQ(`canvas.fx[data-k="${k}"]`);if(!e||e.width<2)return;if(e._an)e._an.cancel();e._an=e.animate([{opacity:1},{opacity:.85,offset:.2},{opacity:0}],{duration:800,easing:'ease-out'});e._an.onfinish=()=>{e._an=null}}
-function ftHit(){for(const k of ftHits(HITT?HITT.list:[],FTW))ftLight(k)}
+function ftHit(){for(const k of ftHits(HITT?HITT.list:[],FTW,Date.now()))ftLight(k)}
 function ftStep(){const on=ftWant();if(on!==FTO){FTO=on;RTC.toggle('rwf',on);FTK='';if(on)for(const k in FTW)delete FTW[k];if(!on)RTC.remove('rwfa')}return on}
 function ftView(){if(!ftStep())return false;const M=MODEL,sd=ftSides({v:shieldVals(),off:S.off,none:NOSH()}),dm=ftDamage({lamp:M.lamp||M.ann,groups:(K2.sysRes||{}).groups,mis:S.mis}),h=M.hull,E=envData(),V=envVerdict(E)||['',''],w=weapons,rd=w.filter(x=>x[2]&&x[3]).length,np=w.some(x=>!x[2]),cm=M.cm||{};
  put(FQ('#fhu>b'),h==null?'—':`<span class="${LC[lv(h,70,35)]}">${Math.round(h)}</span><u>%</u>`);{const b=FQ('#fhu .bar');st(b.firstChild,'width',cl2(h||0,0,100).toFixed(1)+'%');cls(b,'a',lv(h,70,35)===1);cls(b,'r',lv(h,70,35)===2)}
