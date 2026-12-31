@@ -74,6 +74,8 @@ class Library:
         self.young = {}                              # sha256 -> last used or fetched while CSR runs
         self.queue, self.thread, self.error, self.paused = [], None, None, False
         self.batch = []                              # what was asked for since the queue was last empty: the bar for all of it
+        self.broke = None                            # the kind an error ended, its bar stays with Try Again
+        self.began = 0.0
         self.at, self.brought, self.flow = None, 0, collections.deque()     # (store, pack, first byte) under way, bytes since the start, (when, bytes)
         self._made, self._sums = None, (None, None)
         for st in self.stores:
@@ -266,6 +268,8 @@ class Library:
         if kind not in KINDS + (MINE, "all"):
             return None
         self.stop(kind)
+        with self.lock:
+            self.broke = None
         with self.deleting:
             self.scan()
             kept = settings(self.load())["kept"]
@@ -368,8 +372,10 @@ class Library:
     # --- fetching
     def start(self, kind):
         """{"ok"}, or {"error": "limit" or "space", "need": bytes}: said before anything is fetched."""
-        kinds = list(KINDS) if kind == "all" else [kind]
-        if kind not in KINDS + (MINE, "all"):
+        with self.lock:
+            again = list(self.batch) if self.broke else []
+        kinds = list(KINDS) if kind == "all" else again if kind == "again" else [kind]
+        if kind not in KINDS + (MINE, "all", "again") or not kinds:
             return {"ok": False}
         x, s, mine = self.x, settings(self.load()), self.mine()[1]
         need = lambda k: mine if k == MINE else x["need"][k]
@@ -386,7 +392,8 @@ class Library:
                 return {"ok": False}
             self.error = None
             if not self.queue:
-                self.batch = []
+                self.batch, self.began = [], time.monotonic()
+            self.broke = None
             if self.thread is None:
                 self.brought = 0
                 self.flow.clear()
@@ -426,6 +433,8 @@ class Library:
                     if kind in self.queue:
                         self.queue.remove(kind)
                 elif err:
+                    if self.queue:
+                        self.broke, self.batch = self.queue[0], [k for k in self.batch if k in self.queue]
                     self.error, self.queue = {"why": err}, []
                 elif kind in self.queue:
                     self.queue.remove(kind)
@@ -492,12 +501,15 @@ class Library:
     # --- for the page
     def progress(self, have, need, queue):
         """{"kind", "got", "of", "speed": bytes a second, "left": seconds, "kinds": {kind: {"got", "of", "left"}}} while something is fetched,
-        got and of over everything asked for, a shared piece once. speed and left are None until they are known."""
+        broke: it ended with an error. got and of over everything asked for, a shared piece once. speed and left are None until they are known."""
+        broke = None if queue else self.broke
+        if broke:
+            queue = [broke]
         if not queue:
             return None
         now, flow, more = time.monotonic(), list(self.flow), self._under_way()
         span = now - flow[0][0] if flow else 0
-        speed = max(0, self.brought + more - flow[0][1]) / span if span >= 1.5 and not self.paused else None
+        speed = max(0, self.brought + more - flow[0][1]) / span if span >= 1.5 and not self.paused and not broke else None
 
         def row(want, extra):
             of = self.bytes(want)
@@ -506,7 +518,7 @@ class Library:
         kinds = {k: row(need(k), more if k == queue[0] else 0) for k in queue}
         for k in queue[1:]:
             kinds[k]["left"] = None
-        return dict(row(frozenset().union(*(need(k) for k in {*self.batch, *queue})), more), kind=queue[0], speed=speed and round(speed), kinds=kinds)
+        return dict(row(frozenset().union(*(need(k) for k in {*self.batch, *queue})), more), kind=queue[0], broke=bool(broke), age=round(now - self.began, 1), speed=speed and round(speed), kinds=kinds)
 
     def space(self):
         """(free bytes, drive)"""

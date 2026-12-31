@@ -10,7 +10,7 @@ DOWNLOADS_CSS = r"""
 .dl table{width:100%;border-collapse:collapse;font-size:.94rem}.dl td,.dl th{padding:.5rem .4rem;border-top:1px solid var(--l1);text-align:left;font-weight:var(--w-text)}.dl th{padding-top:0;border:0;color:var(--lb);font-size:.84rem}
 .dl .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.dl .s-btn{margin:0;min-width:6.4rem;padding:0 .6rem;white-space:nowrap}.dl td.b{width:7rem}
 .dl-run .dl-top{margin-bottom:.45rem}.dl-run .dl-top b{font-size:1.05rem}.dl-pb{position:relative;overflow:hidden;height:.5rem;border-radius:2px;background:var(--wellbg);box-shadow:inset 0 0 0 1px var(--l1)}.dl-pb i{position:absolute;inset:0 auto 0 0;background:var(--accent-hi);transition:width 1s linear}
-.dl-nf{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 1rem;margin-top:.4rem;color:var(--lb);font-size:.86rem;font-variant-numeric:tabular-nums}.dl td .dl-pb{height:.3rem;margin-top:.35rem;max-width:18rem}.dl td small{display:block;margin-top:.2rem;color:var(--lb);font-size:.82rem;font-variant-numeric:tabular-nums}@media(prefers-reduced-motion:reduce){.dl-pb i{transition:none}}
+.dl-nf{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 1rem;margin-top:.4rem;color:var(--lb);font-size:.86rem;font-variant-numeric:tabular-nums}.dl-run .s-btn{margin-top:.6rem}.dl td .dl-pb{height:.3rem;margin-top:.35rem;max-width:18rem}.dl td small{display:block;margin-top:.2rem;color:var(--lb);font-size:.82rem;font-variant-numeric:tabular-nums}@media(prefers-reduced-motion:reduce){.dl-pb i{transition:none}}
 .dl-msg{padding-top:.6rem;border-top:1px solid var(--l1)}.dl-msg:empty{display:none}
 .dl-set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.65rem 1rem;align-items:center}.dl-set select{height:1.9rem;width:9.5rem;font-size:.94rem;background:var(--chev) no-repeat right .8rem center,var(--wellbg)}
 .dl .sw{appearance:none;justify-self:end;position:relative;flex:none;margin:0;width:2.1rem;height:1.1rem;border-radius:1rem;background:var(--l3);cursor:pointer}.dl .sw::after{content:"";position:absolute;left:.15rem;top:.15rem;width:.8rem;height:.8rem;border-radius:50%;background:#fff;transition:left .12s}
@@ -26,14 +26,20 @@ DOWNLOADS_JS = r"""
 // ---- Settings > Downloads ----
 const DL_KINDS=[['ships','3D Ships and Paints'],['armor','3D Armor'],['fps','3D FPS Weapons'],['guns','3D Ship Guns and Components'],['pictures','Pictures'],['kestrel','Kestrel Models']];
 const dlMB=n=>fmt(n>0?Math.max(1,Math.round(n/1e6)):0)+' MB', dlSize=n=>n<999.5e6?dlMB(n):(n/1e9).toFixed(1).replace(/\.0$/,'')+' GB';
-const dlLeft=s=>s==null?'':s<60?Math.max(5,Math.ceil(s/5)*5)+' s Left':s<3570?Math.round(s/60)+' min Left':Math.floor(Math.round(s/60)/60)+' h'+(Math.round(s/60)%60?' '+Math.round(s/60)%60+' min':'')+' Left';
-const dlSpeed=v=>v==null?'':v<1e6?Math.round(v/1e3)+' KB/s':(v/1e6).toFixed(1)+' MB/s', dlPct=r=>Math.floor(r.of?100*r.got/r.of:0);
+const dlLeft=s=>s==null?'':s<60?Math.max(5,Math.ceil(s/5)*5)+'\u00a0s\u00a0Left':s<3570?Math.round(s/60)+'\u00a0min\u00a0Left':Math.floor(Math.round(s/60)/60)+'\u00a0h'+(Math.round(s/60)%60?'\u00a0'+Math.round(s/60)%60+'\u00a0min':'')+'\u00a0Left';
+const dlSpeed=v=>v==null?'':v<1e6?Math.round(v/1e3)+'\u00a0KB/s':(v/1e6).toFixed(1)+'\u00a0MB/s', dlPct=r=>Math.floor(r.of?100*r.got/r.of:0);
+/* the bars. Not for one that takes a second, the page would jump */
+const dlRun=m=>m.run&&(m.run.broke||m.run.age>=1.5)?m.run:null, dlName=k=>k==='mine'?'Flown Ships':DL_KINDS.find(x=>x[0]===k)[1];
+/* the first line of the box */
+const dlHead=m=>{ const u=m.run, nm=dlName(u.kind), n=m.queue.length-1;
+  if(u.broke) return `${nm} Stopped, `+((m.error||{}).why==='offline'?'No Connection to GitHub':m.free>5e7?`Can\u2019t Save on ${m.drive||'the Drive'}`:`No Space on ${m.drive||'the Drive'}`);
+  return m.paused?nm+' Paused, Game Is Running':'Downloading '+nm+(n?`, ${n} Waiting`:''); };
 /* what stands under the name of a kind that is asked for */
-const dlRow=(k,m)=>{ const p=m.run&&m.run.kinds[k]; return !p?'':m.run.kind!==k?'Waiting':[dlPct(p)+' %',m.paused?'Paused':dlSpeed(m.run.speed),dlLeft(p.left)].filter(Boolean).join(', '); };
+const dlRow=(k,m)=>{ const p=dlRun(m)&&m.run.kinds[k]; return !p?'':m.run.broke?dlPct(p)+' %, Stopped':m.run.kind!==k?'Waiting':[dlPct(p)+' %',m.paused?'Paused':dlSpeed(m.run.speed),dlLeft(p.left)].filter(Boolean).join(', '); };
 let DL=null, dlT=0, dlNote='', dlBusy=false;
 /* the line under the table */
 function dlText(m,note){
-  if(m.paused) return 'Paused, game is running';
+  if(m.paused||m.run&&m.run.broke) return note;           // the box above says it
   const e=m.error||{};
   return note||{limit:`Size limit is ${dlSize((m.limit||0)*1e6)}, ${dlSize(e.need||0)} needed.`,space:`Not enough space on ${m.drive||'the drive'}${e.need?`, ${dlSize(e.need)} needed`:''}.`,offline:'No connection to GitHub, try again later.',missing:'Some Files Were Not Found. Try Again Later.'}[e.why]||'';
 }
@@ -60,15 +66,15 @@ function dlShow(m){
   for(const i of $('#dlBar').children){ const b=m.bar[i.dataset.k]; i.hidden=!b; i.style.width=b/all*100+'%'; }
   $('#dlRows').querySelectorAll('tr[data-k]').forEach(tr=>{
     const k=tr.dataset.k, r=m.rows[k], c=tr.children; tr.hidden=k==='mine'&&!m.ships;
-    const [nm,pb,sm]=c[0].children, p=m.run&&m.run.kinds[k]; pb.hidden=!p; if(p) pb.firstChild.style.width=dlPct(p)+'%'; put(sm,dlRow(k,m)); sm.hidden=!p;
+    const [nm,pb,sm]=c[0].children, p=dlRun(m)&&m.run.kinds[k]; pb.hidden=!p; if(p) pb.firstChild.style.width=dlPct(p)+'%'; put(sm,dlRow(k,m)); sm.hidden=!p;
     if(k==='mine') put(nm,`Flown Ships, ${fmt(m.ships)}`);
     put(c[1],dlMB(r.have)); put(c[2],dlMB(r.of));
     dlButtons(k,r,m).forEach(([t,act,off],n)=>{ const [b,s]=c[3+n].children; b.hidden=!act; s.hidden=!!act; put(act?b:s,t); b.dataset.do=act; b.disabled=!!off||dlBusy; b.setAttribute('aria-label',`${t}, ${nm.textContent}`); });
   });
-  const R=$('#dlRun'), u=m.run; R.hidden=!u;
-  if(u){ const [top,pb,nf]=R.children, nm=u.kind==='mine'?'Flown Ships':DL_KINDS.find(x=>x[0]===u.kind)[1], n=m.queue.length-1;
-    put(top.children[0],(m.paused?'Paused':'Downloading '+nm)+(n&&!m.paused?`, ${n} Waiting`:'')); put(top.children[1],dlPct(u)+' %'); pb.firstChild.style.width=dlPct(u)+'%'; pb.setAttribute('aria-valuenow',dlPct(u));
-    put(nf.children[0],`${dlSize(u.got)} of ${dlSize(u.of)}`); put(nf.children[1],[dlSpeed(u.speed),dlLeft(u.left)].filter(Boolean).join(', ')); }
+  const R=$('#dlRun'), u=dlRun(m); R.hidden=!u;
+  if(u){ const [top,pb,nf,go]=R.children;
+    put(top.children[0],dlHead(m)); put(top.children[1],dlPct(u)+' %'); pb.firstChild.style.width=dlPct(u)+'%'; pb.setAttribute('aria-valuenow',dlPct(u));
+    put(nf.children[0],`${dlSize(u.got)} of ${dlSize(u.of)}`); put(nf.children[1],[dlSpeed(u.speed),dlLeft(u.left)].filter(Boolean).join(', ')); go.hidden=!u.broke; go.disabled=dlBusy; }
   put($('#dlMsg'),dlText(m,dlNote));
   $('#mdlOn').checked=m.on; $('#mdl3d').checked=m.show; $('#dlPause').checked=m.pause; $('#dlLimit').value=m.limit||''; $('#dlDays').value=m.days||'';
   const [a,b]=$('#dlAll').children, q=m.queue.length;
@@ -91,6 +97,7 @@ function dlDo(k,what){
   sureAsk({t:all?'Remove All Downloads?':'Remove Downloads?',n:all?dlSize(DL.used):`${name}, ${dlMB(DL.rows[k].frees)}`,go:'Remove'},()=>dlPost('remove',{kind:k}));
 }
 $('#dlRows').onclick=e=>{ const b=e.target.closest('button'); if(b) dlDo(b.closest('tr').dataset.k,b.dataset.do); };
+$('#dlRun button').onclick=()=>dlPost('start',{kind:'again'});
 $('#dlAll').onclick=e=>{ const b=e.target.closest('button'); if(b) dlDo('all',b.dataset.do); };
 /* a smaller limit or fewer days take something right away: asks once */
 function dlSet(c,sure,at){ dlPost('set',sure?{...c,sure:true}:c).then(r=>{ if(r.ask) sureAsk({at,t:'Remove Downloads?',n:dlSize(r.ask),go:'Remove'},()=>dlSet(c,true)); }); }

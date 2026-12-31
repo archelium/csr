@@ -457,6 +457,38 @@ class Fetching(Case):
         self.assertEqual(self.lib.brought, self.lib.state()["used"])
         self.assertIsNone(self.lib.state()["run"])
 
+    def test_an_error_keeps_the_bar_and_try_again_goes_on(self):
+        self.fetch(("armor", "core~m"))
+        self.down = urllib.error.URLError("no net")
+        for st in self.lib.stores:
+            st.links = type("No", (dict,), {"__setitem__": lambda *a: None})()
+        self.lib.start("armor")
+        self.lib.start("guns")
+        self.wait()
+        p = self.lib.state()
+        self.assertEqual((p["queue"], p["error"], p["run"]["kind"], p["run"]["broke"], p["run"]["speed"]), ([], {"why": "offline"}, "armor", True, None))
+        self.assertGreaterEqual(p["run"]["got"], 300)
+        self.down = None
+        for st in self.lib.stores:
+            st.failed = {} if isinstance(getattr(st, "failed", None), dict) else getattr(st, "failed", None)
+        self.assertTrue(self.bring("again")["ok"])
+        rows = self.rows()
+        self.assertEqual((rows["armor"]["full"], rows["guns"]["full"], self.lib.state()["run"]), (True, True, None))      # the one that waited too
+        self.assertFalse(self.lib.start("again")["ok"])
+        self.lib.broke = "armor"
+        self.lib.remove("armor")
+        self.assertIsNone(self.lib.state()["run"])
+
+    def test_stop_the_first_of_two(self):
+        """all together counts what is left, the other one goes on"""
+        self.lib._work = lambda: None
+        self.lib.start("armor")
+        self.lib.start("guns")
+        self.lib.stop("armor")
+        p = self.lib.state()["run"]
+        self.assertEqual((p["kind"], list(p["kinds"]), p["of"]), ("guns", ["guns"], self.lib.bytes(self.lib.x["need"]["guns"])))
+        self.lib.stop()
+
     def test_it_goes_on_where_it_stopped(self):
         self.fetch(("ship", "aegs_b"))
         self.calls.clear()
@@ -733,15 +765,21 @@ class Page(unittest.TestCase):
         self.assertEqual(self.js("return dlButtons('ships',{full:true,frees:0,of:1},{queue:[]})"), [["Complete", ""], ["Remove", "ask", True]])
 
     def test_progress(self):
-        self.assertEqual(self.js("return [null,2,51,60,250,3600,7500].map(dlLeft)"), ["", "5 s Left", "55 s Left", "1 min Left", "4 min Left", "1 h Left", "2 h 5 min Left"])
-        self.assertEqual(self.js("return [null,512e3,12.44e6].map(dlSpeed)"), ["", "512 KB/s", "12.4 MB/s"])
-        m = "{paused:%s,run:{kind:'mine',speed:12.4e6,kinds:{mine:{got:187e6,of:821e6,left:51},armor:{got:0,of:9,left:null}}}}"
-        self.assertEqual(self.js(f"return ['mine','armor','fps'].map(k=>dlRow(k,{m % 'false'}))"), ["22 %, 12.4 MB/s, 55 s Left", "Waiting", ""])
-        self.assertEqual(self.js("return dlRow('mine',{paused:true,run:{kind:'mine',speed:null,kinds:{mine:{got:1,of:2,left:null}}}})"), "50 %, Paused")
+        self.assertEqual(self.js("return [null,2,51,60,250,3600,7500].map(dlLeft)"), ["", "5\u00a0s\u00a0Left", "55\u00a0s\u00a0Left", "1\u00a0min\u00a0Left", "4\u00a0min\u00a0Left", "1\u00a0h\u00a0Left", "2\u00a0h\u00a05\u00a0min\u00a0Left"])
+        self.assertEqual(self.js("return [null,512e3,12.44e6].map(dlSpeed)"), ["", "512\u00a0KB/s", "12.4\u00a0MB/s"])
+        m = "{paused:%s,run:{age:9,kind:'mine',speed:12.4e6,kinds:{mine:{got:187e6,of:821e6,left:51},armor:{got:0,of:9,left:null}}}}"
+        self.assertEqual(self.js(f"return ['mine','armor','fps'].map(k=>dlRow(k,{m % 'false'}))"), ["22 %, 12.4\u00a0MB/s, 55\u00a0s\u00a0Left", "Waiting", ""])
+        self.assertEqual(self.js("return dlRow('mine',{paused:true,run:{age:9,kind:'mine',speed:null,kinds:{mine:{got:1,of:2,left:null}}}})"), "50 %, Paused")
+        u = "{age:%s,broke:%s,kind:'mine',speed:null,kinds:{mine:{got:1,of:2,left:null}}}"
+        head = lambda **k: self.js("return dlHead({queue:['mine','fps'],paused:%s,drive:'C:',free:%s,error:%s,run:%s})" % (k.get("paused", "false"), k.get("free", "9e9"), k.get("error", "null"), u % (9, k.get("broke", "false"))))
+        self.assertEqual([head(), head(paused="true"), head(broke="true", error="{why:'offline'}"), head(broke="true", error="{why:'space'}"), head(broke="true", error="{why:'space'}", free="0")],
+                         ["Downloading Flown Ships, 1 Waiting", "Flown Ships Paused, Game Is Running", "Flown Ships Stopped, No Connection to GitHub", "Flown Ships Stopped, Can\u2019t Save on C:", "Flown Ships Stopped, No Space on C:"])
+        self.assertEqual(self.js("const m={queue:['mine'],run:%s};return [!!dlRun(m),dlRow('mine',m)]" % (u % (1, "false"))), [False, ""])       # a second: the page doesn't jump
+        self.assertEqual(self.js("return dlRow('mine',{queue:[],run:%s})" % (u % (1, "true"))), "50 %, Stopped")
 
     def test_messages(self):
         self.assertEqual(self.js("return [{paused:true,error:{why:'offline'}},{error:{why:'limit',need:1386e6},limit:500},{error:{why:'space',need:5e6},drive:'C:'},{error:{why:'space'}},{error:{why:'offline'}},{error:{why:'missing'}},{error:null}].map(m=>dlText(m,''))"),
-                         ["Paused, game is running", "Size limit is 500 MB, 1.4 GB needed.", "Not enough space on C:, 5 MB needed.", "Not enough space on the drive.", "No connection to GitHub, try again later.", "Some Files Were Not Found. Try Again Later.", ""])
+                         ["", "Size limit is 500 MB, 1.4 GB needed.", "Not enough space on C:, 5 MB needed.", "Not enough space on the drive.", "No connection to GitHub, try again later.", "Some Files Were Not Found. Try Again Later.", ""])
 
     def test_asks_once_a_second_at_most_and_only_in_view(self):
         self.assertIn("if(DL&&DL.queue.length&&dlOpen()) dlT=setTimeout(dlLoad,1000)", sc_csr_downloads.DOWNLOADS_JS)
