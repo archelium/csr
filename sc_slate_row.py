@@ -27,13 +27,16 @@ function rowMoment(S, want, down, t) {
   if (want !== S.m && !down && t - (S.up || 0) >= ROW_LOCK) { S.m = want; S.free = t + ROW_LOCK; }
   return S.m;
 }
+/* w: MAIN's width in the page's own pixels, z: how far the page is scaled. A 1024 x 768 page is drawn 1180 wide and made smaller, so w alone says
+   nothing about the glass. small: nine keys. mid: the full page with narrower keys, an iPad of 1080 to 1340 */
+const rowFit = (w, z) => w * z < 960 ? 'small' : w < 1250 ? 'mid' : 'full';
 /* MORE after a tap on one of its keys: open until the second tap for a key with a cover */
 const rowStays = (a, open) => a === 'guard:destr' && open;
 /* DECOY's and NOISE's second line. left: how many the ship has, n: per tap, null for noise */
 const cmLine = (left, n) => (n == null ? '' : 'x' + n + ' \u00b7 ') + (left == null ? '\u2014' : left + ' left');
 /* what a launch brought. r: the answer {ok, want, launched}, launched null: not counted */
 const cmSays = r => r.launched == null ? 'launched' : !r.launched ? 'none launched' : r.launched === r.want ? r.launched + ' launched' : r.launched < r.want ? r.launched + ' of ' + r.want : r.launched + ', set ' + r.want;
-if (typeof module !== 'undefined') Object.assign(module.exports, {cmLine, cmSays, rowSplit, rowMoment, rowStays, ROW_FOUR, ROW_NEXT});
+if (typeof module !== 'undefined') Object.assign(module.exports, {rowFit, cmLine, cmSays, rowSplit, rowMoment, rowStays, ROW_FOUR, ROW_NEXT});
 """
 
 ROW_CSS = r"""
@@ -44,6 +47,7 @@ ROW_CSS = r"""
 .rwx #deck .gd,#rmt .gd{padding-top:10px;grid-template-rows:32px 19px 16px}.rwx #deck .gd .wl,#rmt .gd .wl{width:31px;height:31px}.rwx #deck .gd .wl .ic,#rmt .gd .wl .ic{width:22px;height:22px}#rmt .gd>span{font-size:14px;letter-spacing:0}.rwx #deck .kh.none{border-radius:6px;background:#0a0c0e;box-shadow:var(--well)}
 #rmt{position:absolute;right:321px;bottom:109px;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,112px);max-width:calc(100% - 321px);height:104px;border-radius:8px;background:linear-gradient(180deg,#0b0e11,#12161a);box-shadow:0 0 0 1px #000,0 0 0 2px #56616c,0 10px 34px 8px #000c}#rmt[hidden]{display:none}
 #cmp{position:absolute;z-index:22;width:268px;padding:12px;border-radius:9px;background:linear-gradient(180deg,#1a2026,#12161a);box-shadow:0 0 0 1px #000,0 0 0 2px #56616c,0 12px 28px #000c}#cmp .h{display:block;font-size:12px;letter-spacing:.08em;color:var(--lb);text-align:center;margin-bottom:9px}#cmp .nm{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;text-align:center}#cmp .nm>b{color:var(--tx);font-size:42px;line-height:56px;font-variant-numeric:tabular-nums}#cmp button{height:56px;border-radius:6px;font-size:24px;font-weight:700;color:var(--tx);background:var(--cap);box-shadow:var(--caps)}#cmp button:active{filter:brightness(.8)}#cmp .no{opacity:.35}#cmp .q{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}#cmp .q button{height:50px;font-size:19px}#cmp .on{color:#0b0d10;background:linear-gradient(180deg,#f3f7fa,#cdd7e0 40%,#b5c0cb)}
+.rwm #deck{gap:5px;padding:7px 6px}.rwm #deck .k>span{font-size:14px;letter-spacing:-.01em}.rwm #deck .k small{font-size:12.5px;letter-spacing:-.01em}
 .rws #mn{grid-template-columns:340px minmax(0,1fr) 300px}.rws #rmt{right:305px;max-width:calc(100% - 305px);grid-auto-columns:minmax(0,72px)}.rws #deck .k>span{font-size:13px;letter-spacing:0}.rws #deck .k small{font-size:12px}.rws #rmt .k>span{font-size:12px}.rws #rmt .k small{font-size:12px}.rws #rmt .gd>span{font-size:10px}
 """
 
@@ -55,7 +59,7 @@ def key_css(main_css):
 ROW_JS = r"""
 /* ---------- the keys in one row ---------- */
 const RWS={m:null,up:0,free:0},RWM=document.createElement('div');let RWO=0,RWT=null,RWK='',RWF=[];RWM.id='rmt';RWM.hidden=true;Q('#mn').append(RWM);
-const rowOn=()=>!phone&&!S.port&&!RTC.contains('edge')&&!RTC.contains('tall')&&seat==='pilot'&&!foot,/* the page is scaled down on a small tablet: 1024 wide counts 1079 */rowSmall=()=>{const m=Q('#mn');return m.clientWidth<1150},rowN=()=>rowSmall()?9:10;
+const rowOn=()=>!phone&&!S.port&&!RTC.contains('edge')&&!RTC.contains('tall')&&seat==='pilot'&&!foot,rowSize=()=>rowFit(Q('#mn').clientWidth,SCALE_||1),rowSmall=()=>rowSize()==='small',rowN=()=>rowSmall()?9:10;
 /* halves of a pair become keys of their own */
 const rowFlat=L=>L.flatMap(q=>q.sg?q.sg.map(b=>{const lit=/^press:mm-|^op:/.test(b[0])&&b[4];return[b[0],b[1],b[0]==='pick:more'?'OTHER':b[2],b[3],(lit?'ml':b[4]?'on':'')+(b[5]?' w':''),'',b[4]]}):q.html!=null?[]:[[q[1],q[2],q[3],q[4],q[5],q[6],/\bon\b/.test(q[5]||''),q[7],q[8],q[0]]]);
 const rowKey=q=>[q[9]||q[0],...q.slice(0,6),q[7],q[8]];
@@ -83,5 +87,5 @@ function cmOpen(){const k=[...RT.querySelectorAll('[data-a="cm:decoy"]')].find(e
 /* minus and plus stay open, a quick pick closes. Sent when you stop */
 function cmPick(v){if(!CMP.el)return;const M=(MODEL.decoys||{}).most||10,n=v==='-'?cmSet()-1:v==='+'?cmSet()+1:+v;CMP.n=Math.max(1,Math.min(M,n));clearTimeout(CMP.t);if(v==='-'||v==='+'){CMP.t=setTimeout(cmSend,900);cmDraw();VT=0;soon()}else{CMP.t=1;cmClose()}}
 addEventListener('pointerdown',e=>{if(CMP.el&&!e.composedPath().some(x=>x===CMP.el||x.dataset&&x.dataset.a==='cm:decoy'))cmClose()},true);
-function rowStep(){if(CMP.el&&(!rowOn()||!MODEL.live))cmClose();const on=rowOn()&&!(S.life!=='ok');RTC.toggle('rwx',on);RTC.toggle('rws',on&&rowSmall());if(!on&&RWO){RWO=0;hide(RWM,true)}return on}
+function rowStep(){if(CMP.el&&(!rowOn()||!MODEL.live))cmClose();const on=rowOn()&&!(S.life!=='ok');RTC.toggle('rwx',on);{const z=rowSize();RTC.toggle('rws',on&&z==='small');RTC.toggle('rwm',on&&z==='mid')}if(!on&&RWO){RWO=0;hide(RWM,true)}return on}
 """

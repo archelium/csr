@@ -31,6 +31,9 @@ class Window(unittest.TestCase):
         self.assertLess(max(g["tf"] for g in got if g["ds"] >= .86), P.LIFT)
         self.assertEqual((got[0]["ds"], got[0]["tf"]), (1, 12))
         self.assertLessEqual(got[1]["h"] * got[1]["ds"], 641)                                 # 1366 x 640 needs no scrolling
+        flat = json.loads(subprocess.run([NODE, "-e", P.PC_MODEL_JS + "process.stdout.write(JSON.stringify(pcWindow(1366,620,[1180,740],[740,1180])))"], capture_output=True, text=True, timeout=30, check=True).stdout)
+        self.assertLessEqual(flat["h"] * flat["ds"], 620.5)                                   # nor does 1366 x 620, the key row is whole
+        self.assertLess(flat["tf"], P.LIFT)
 
 
 class Css(unittest.TestCase):
