@@ -38,6 +38,11 @@ class Flight(unittest.TestCase):
         for i in ("sl", "sn", "su", "sg", "lim", "gear", "md", "hz", "jump", "bg", "ng2", "sys", "env"):
             self.assertIn('id="%s"' % i, sc_slate_flight.FLIGHT_JS)
 
+    def test_the_lamps_and_the_place_of_g_stay_in_a_fight(self):
+        css = sc_slate_flight.FLIGHT_CSS
+        self.assertNotRegex(css, r"\.rwf[^{}]*#ann[^{}]*\{display:none")
+        self.assertIn(".rwl .gg{visibility:hidden}", css)        # hidden, not gone: nothing below it moves
+
 
 if __name__ == "__main__":
     unittest.main()
