@@ -540,7 +540,7 @@ function keyOf3(b){const id=b.id,P=PEND[id],ps=pendSub(id),pc=P?' p-'+P.ph:'',su
  if(b.kind==='guard'){const sd=id==='destr'&&SD,o=COVER.id===id&&Date.now()<COVER.until;return[id,'guard:'+id,i,sd?'CANCEL':o?'CONFIRM':KSP[b.l]||b.l,sd?sdLeft()+' s left':ps?sub(''):o?'tap to confirm':id==='destr'?((CAPS().sys||{}).selfDestruct||60)+' s timer':'cover','gd'+(o||sd?' op':'')+pc]}
  if(b.kind==='tog'){const on=STATE[b.st],m=mv(b.st);return[id,'press:'+id,i,KSP[b.l]||b.l,ps&&P.ph!=='ok'?sub(''):m?'moving':on==null?'—':on?b.on:b.off,(on?'on':'')+pc,on?m?'a':id==='gear'?'g':id==='doors'&&MODEL.flight.landed===false?'a':'':'']}
  return[id,'press:'+id,i,KSP[b.l]||b.l,sub((b.s||'').replace(' · ',', ')),(HITK[id]>performance.now()?'on':'')+pc]}
-function deck(){const J=foot?null:jbChoice(),e=Q('#deck');if(J&&!JBP.h)JBP.h=e.offsetHeight;if(!J)JBP.h=0;st(e,'minHeight',J?JBP.h+'px':'');cls(e,'pk',!!J);if(J){cls(e,'gk',false);return keys(J,phone||RTC.contains('edge')?2:J.length)}if(foot||S.life!=='ok'&&!MODEL.ship)return footDeck();const D=buildDeck(12),L=[],gun=seat==='gunner';
+function deck(){const RW=rowStep(),J=foot?null:jbChoice(),e=Q('#deck');if(J&&!JBP.h)JBP.h=e.offsetHeight;if(!J)JBP.h=0;st(e,'minHeight',J?JBP.h+'px':'');cls(e,'pk',!!J);if(J){cls(e,'gk',false);return keys(J,phone||RTC.contains('edge')?2:J.length)}if(foot||S.life!=='ok'&&!MODEL.ship)return footDeck();const D=buildDeck(12),L=[],gun=seat==='gunner';
  if(gun){const K=D.list.map(keyOf3),P=MODEL.power||{},F=(K2.sysRes||{}).groups||[],nm=[['powerplants','i-power','POWER PLANT'],['engines','i-thr','THRUSTERS'],['shield_generators','i-shield','SHIELDS'],['weapons','i-cross','WEAPONS'],['coolers','v-temp','COOLERS'],['sensors','i-scan','SENSORS'],['life_support','v-air','LIFE SUPPORT'],['gravity_generators','x-g','GRAVITY']];
   /* the keys on the left, the ship's power groups beside them */
   keys(K.concat([{html:nm.map(([k,i,l])=>{const x=!MODEL.pwrBlk?'':F.includes(k)?'rd':P[k]===true?'gn':holoNavOff()&&k==='shield_generators'?'nv':'of';return KIT.lamp(l,!MODEL.pwrBlk?'—':x==='rd'?'FAILURE':x==='gn'?'ON':x==='nv'?'NAV':'OFF',x,i)}).join(''),c:'gs'}]),phone||RTC.contains('edge')?2:Math.max(4,K.length+(K.length%2)));cls(Q('#deck'),'gk',true);return}
@@ -548,6 +548,7 @@ function deck(){const J=foot?null:jbChoice(),e=Q('#deck');if(J&&!JBP.h)JBP.h=e.o
  if(D.master)L.push({sg:[['press:mm-nav','i-nav','NAV',pm('mm-nav')||'travel',STATE.master==='nav'],['press:mm-scm','i-scm','SCM',pm('mm-scm')||'combat',STATE.master==='scm']]});
  if(D.ops.length)L.push({sg:D.ops.map(q=>{const o=jbOp(q,STATE.master);return['op:'+o,SEG[o],o,pm('op-'+o)||'mode',MODEL.opMode===OPACT[o][1]]})});
  for(const b of D.list)L.push(jbKey(b)||(b.id==='ping'?{sg:[['press:ping','ping','PING',(PEND.ping?pendSub('ping')||'':'radar').toLowerCase(),HITK.ping>performance.now()],['auto','x-clock','REPEAT',AP.on?AP.every/1000+' s':'off',AP.on]]}:keyOf3(b)));
+ if(RW)return rowDeck(L);
  const rows=phone?0:+getComputedStyle(Q('#deck')).getPropertyValue('--rows')||2,cols=phone?3:Math.max(3,Math.ceil(L.length/rows));keys(pingUnder(L,cols),cols)}
 /* folding guns are out in SCM, stowed in NAV and with the ship off. A seat without a master mode goes by its own mode */
 /* they fold when their power or the ship's is switched off. NAV alone doesn't fold them */function gunsOut(sent,power){const p=power||{};return !sent||p.powerplants===true&&p.weapons===true}
@@ -607,9 +608,10 @@ function flatFoot(){const L=S.life,F=flatC(['f',Math.round(S.hp),S.inj.join(''),
 /*__MINE__*/
 /*__SQUAD__*/
 /*__FIGHT__*/
+/*__ROW__*/
 /*__MINI__*/
 /* ---------- touch ---------- */
-function act(a){const i=a.indexOf(':'),k=i<0?a:a.slice(0,i),v=i<0?'':a.slice(i+1),n=()=>decodeURIComponent(v);if(mbAct(k,v)){L4=VT=0;soon();return}switch(k){
+function act(a){if(rowAct(a))return;const i=a.indexOf(':'),k=i<0?a:a.slice(0,i),v=i<0?'':a.slice(i+1),n=()=>decodeURIComponent(v);if(mbAct(k,v)){L4=VT=0;soon();return}switch(k){
  case'press':HITK[v]=performance.now()+900;if(v==='qt'&&(MODEL.flight.quantum||{}).state==='traveling')break;press(v);break;case'guard':guardTap(v);break;case'auto':autoPingStep();break;case'jump':press('jump');break;case'more':EMP++;break;case'pick':jbPick(v);break;
  case'op':if(GH0.x)GH0.x=0;else press('op-'+v);break;case'pg':K2.pg===v?pgClose():pgOpen(v);break;case'go':go(v);break;case'share':shareHide();break;case'dis':k2Dismiss(K2.S,v,K2.val[v]);K2.at=0;k2Alerts();break;case'lifeok':LIFE.tap=true;k2LifeStep();break;
  case'sq':squadTap(v);break;case'cv':if(S.br)back();else if(foot)S.cv=S.cv?0:1;else if(CV.on){CV.on=false;CV.sup=true;CV.manual=false}else{CV.on=true;CV.manual=true;CV.sup=false;CV.last=Date.now()}mbStep(true);break;
