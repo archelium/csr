@@ -511,10 +511,12 @@ class Library:
         span = now - flow[0][0] if flow else 0
         speed = max(0, self.brought + more - flow[0][1]) / span if span >= 1.5 and not self.paused and not broke else None
 
+        sure = speed and (span >= 8 or self.brought + more - flow[0][1] >= sc_assets.RUN_MAX)      # the first seconds would say hours
+
         def row(want, extra):
             of = self.bytes(want)
             got = min(of, self.bytes(want & have) + extra)
-            return {"got": got, "of": of, "left": round((of - got) / speed) if speed else None}
+            return {"got": got, "of": of, "left": round((of - got) / speed) if sure else None}
         kinds = {k: row(need(k), more if k == queue[0] else 0) for k in queue}
         for k in queue[1:]:
             kinds[k]["left"] = None

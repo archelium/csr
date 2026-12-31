@@ -443,6 +443,9 @@ class Fetching(Case):
         self.assertAlmostEqual(p["speed"], 10, delta=1)
         self.assertAlmostEqual(p["left"], (p["of"] - 100) / 10, delta=5)
         self.assertIsNone(p["kinds"]["guns"]["left"])
+        self.lib.flow[0] = (time.monotonic() - 3, 0)
+        p = self.lib.state()["run"]
+        self.assertEqual((p["speed"] > 0, p["left"]), (True, None))         # too early to tell
         self.lib.paused = True
         self.assertIsNone(self.lib.state()["run"]["speed"])
         self.lib.queue = []
