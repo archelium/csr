@@ -33,18 +33,24 @@ if (typeof module !== 'undefined') Object.assign(module.exports, {rowSplit, rowM
 """
 
 ROW_CSS = r"""
-.nr #mn{grid-template-rows:minmax(0,1fr) 112px 104px}
-.nr #deck,#rmt{gap:6px;padding:7px}.nr #deck{grid-auto-rows:minmax(0,1fr)}.nr #deck .k,#rmt .k{grid-template-columns:1fr;grid-template-rows:38px 19px 17px;justify-items:center;align-content:center;column-gap:0;padding:3px 2px 2px;text-align:center}
-.nr #deck .k .wl,#rmt .k .wl{grid-row:1;width:37px;height:37px;margin:0}.nr #deck .k .wl .ic,#rmt .k .wl .ic{width:26px;height:26px}.nr #deck .k>span,#rmt .k>span{font-size:16px;line-height:18px;align-self:center;white-space:nowrap;max-width:100%}.nr #deck .k small,#rmt .k small{font-size:14px;line-height:16px;align-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis}.nr #deck .k .lp,#rmt .k .lp{right:8px;top:7px;width:16px;height:5px}
-.nr #deck .ml{background:linear-gradient(180deg,#b5c0cb,#dfe7ee 30%,#eef3f7);box-shadow:inset 0 2px 3px #5b6570,0 0 10px #cfdce870}.nr #deck .ml>span{color:#0b0d10}.nr #deck .ml small{color:#39424b!important}.nr #deck .ml .wl{color:#fff;background:radial-gradient(circle at 50% 40%,#39424b,#12161a 72%)}.nr #deck .ml .lp{background:#f4f8fc;box-shadow:0 0 6px 2px #fff}
-.nr #deck .gd,#rmt .gd{padding-top:10px;grid-template-rows:32px 19px 16px}.nr #deck .gd .wl,#rmt .gd .wl{width:31px;height:31px}.nr #deck .gd .wl .ic,#rmt .gd .wl .ic{width:22px;height:22px}#rmt .gd>span{font-size:14px;letter-spacing:0}.nr #deck .kh.none{border-radius:6px;background:#0a0c0e;box-shadow:var(--well)}
-#rmt{position:absolute;right:321px;bottom:109px;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:112px;height:104px;border-radius:8px;background:linear-gradient(180deg,#0b0e11,#12161a);box-shadow:0 0 0 1px #000,0 0 0 2px #56616c,0 10px 34px 8px #000c}#rmt[hidden]{display:none}
+.rwx #mn{grid-template-rows:minmax(0,1fr) 112px 104px}
+.rwx #deck,#rmt{gap:6px;padding:7px}.rwx #deck{grid-auto-rows:minmax(0,1fr)}.rwx #deck .k,#rmt .k{grid-template-columns:1fr;grid-template-rows:38px 19px 17px;justify-items:center;align-content:center;column-gap:0;padding:3px 2px 2px;text-align:center}
+.rwx #deck .k .wl,#rmt .k .wl{grid-row:1;width:37px;height:37px;margin:0}.rwx #deck .k .wl .ic,#rmt .k .wl .ic{width:26px;height:26px}.rwx #deck .k>span,#rmt .k>span{font-size:16px;line-height:18px;align-self:center;white-space:nowrap;max-width:100%}.rwx #deck .k small,#rmt .k small{font-size:14px;line-height:16px;align-self:center;max-width:100%;overflow:hidden;text-overflow:ellipsis}.rwx #deck .k .lp,#rmt .k .lp{right:8px;top:7px;width:16px;height:5px}
+.rwx #deck .ml{background:linear-gradient(180deg,#b5c0cb,#dfe7ee 30%,#eef3f7);box-shadow:inset 0 2px 3px #5b6570,0 0 10px #cfdce870}.rwx #deck .ml>span{color:#0b0d10}.rwx #deck .ml small{color:#39424b!important}.rwx #deck .ml .wl{color:#fff;background:radial-gradient(circle at 50% 40%,#39424b,#12161a 72%)}.rwx #deck .ml .lp{background:#f4f8fc;box-shadow:0 0 6px 2px #fff}
+.rwx #deck .gd,#rmt .gd{padding-top:10px;grid-template-rows:32px 19px 16px}.rwx #deck .gd .wl,#rmt .gd .wl{width:31px;height:31px}.rwx #deck .gd .wl .ic,#rmt .gd .wl .ic{width:22px;height:22px}#rmt .gd>span{font-size:14px;letter-spacing:0}.rwx #deck .kh.none{border-radius:6px;background:#0a0c0e;box-shadow:var(--well)}
+#rmt{position:absolute;right:321px;bottom:109px;z-index:20;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,112px);max-width:calc(100% - 321px);height:104px;border-radius:8px;background:linear-gradient(180deg,#0b0e11,#12161a);box-shadow:0 0 0 1px #000,0 0 0 2px #56616c,0 10px 34px 8px #000c}#rmt[hidden]{display:none}
+.rws #mn{grid-template-columns:340px minmax(0,1fr) 300px}.rws #rmt{right:305px;max-width:calc(100% - 305px);grid-auto-columns:minmax(0,72px)}.rws #deck .k>span{font-size:13px;letter-spacing:0}.rws #deck .k small{font-size:12px}.rws #rmt .k>span{font-size:12px}.rws #rmt .k small{font-size:12px}.rws #rmt .gd>span{font-size:10px}
 """
+
+def key_css(main_css):
+    """The deck's key styles once more for the keys behind MORE."""
+    return "\n".join(x.replace("#deck", "#rmt") for x in main_css.splitlines() if x.startswith("#deck .k")) + "\n"
+
 
 ROW_JS = r"""
 /* ---------- the keys in one row ---------- */
 const RWS={m:null,up:0,free:0},RWM=document.createElement('div');let RWO=0,RWT=null,RWK='',RWF=[];RWM.id='rmt';RWM.hidden=true;Q('#mn').append(RWM);
-const rowOn=()=>!phone&&!S.port&&!RTC.contains('edge')&&!RTC.contains('tall')&&seat==='pilot'&&!foot,rowN=()=>10;
+const rowOn=()=>!phone&&!S.port&&!RTC.contains('edge')&&!RTC.contains('tall')&&seat==='pilot'&&!foot,/* the page is scaled down on a small tablet: 1024 wide counts 1079 */rowSmall=()=>{const m=Q('#mn');return m.clientWidth<1150},rowN=()=>rowSmall()?9:10;
 /* halves of a pair become keys of their own */
 const rowFlat=L=>L.flatMap(q=>q.sg?q.sg.map(b=>{const lit=/^press:mm-|^op:/.test(b[0])&&b[4];return[b[0],b[1],b[0]==='pick:more'?'OTHER':b[2],b[3],(lit?'ml':b[4]?'on':'')+(b[5]?' w':''),'',b[4]]}):q.html!=null?[]:[[q[1],q[2],q[3],q[4],q[5],q[6],/\bon\b/.test(q[5]||''),q[7],q[8],q[0]]]);
 const rowKey=q=>[q[9]||q[0],...q.slice(0,6),q[7],q[8]];
@@ -55,5 +61,5 @@ function rowTray(L){if(RWO&&(performance.now()-RWO>8000&&!SD||!L.length))RWO=0;h
 /* true: the tap goes no further */
 function rowAct(a){if(!rowOn())return false;const t=performance.now();if(a==='row:more'){RWO=RWO?0:t;L4=VT=0;soon();return true}if(t<RWS.free&&RWF.includes(a))return true;
  if(RWO){const inside=RWK.split(',').includes(a);if(!inside){RWO=0;return false}clearTimeout(RWT);if(rowStays(a,COVER.id!=='destr'&&!SD)){RWO=t;return false}RWT=setTimeout(()=>{RWO=0;VT=0},180)}return false}
-function rowStep(){const on=rowOn()&&!(S.life!=='ok');RTC.toggle('nr',on);if(!on&&RWO){RWO=0;hide(RWM,true)}return on}
+function rowStep(){const on=rowOn()&&!(S.life!=='ok');RTC.toggle('rwx',on);RTC.toggle('rws',on&&rowSmall());if(!on&&RWO){RWO=0;hide(RWM,true)}return on}
 """
