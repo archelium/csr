@@ -407,6 +407,8 @@ class Library:
 
     def stop(self, kind="all"):
         with self.lock:
+            if self.broke and kind in ("all", self.broke):      # the × of a stopped one: nothing more to say
+                self.broke = self.error = None
             out = [k for k in self.queue if kind in ("all", k)]
             self.queue, self.batch = [k for k in self.queue if k not in out], [k for k in self.batch if k not in out]
             if out:

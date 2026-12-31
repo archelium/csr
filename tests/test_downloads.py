@@ -478,6 +478,11 @@ class Fetching(Case):
         rows = self.rows()
         self.assertEqual((rows["armor"]["full"], rows["guns"]["full"], self.lib.state()["run"]), (True, True, None))      # the one that waited too
         self.assertFalse(self.lib.start("again")["ok"])
+        used = self.lib.state()["used"]
+        self.lib.broke, self.lib.error = "armor", {"why": "offline"}
+        self.lib.stop("all")                                    # the ×: put away, what is here stays
+        p = self.lib.state()
+        self.assertEqual((p["run"], p["error"], p["used"]), (None, None, used))
         self.lib.broke = "armor"
         self.lib.remove("armor")
         self.assertIsNone(self.lib.state()["run"])
