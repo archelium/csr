@@ -8,7 +8,7 @@ uses [Semantic Versioning](https://semver.org/) (MAJOR.MINOR.PATCH).
 ## [2.0.0] — unreleased
 
 Telemetry and the Kestrel K-7 Flight Slate. Built and tested on Star Citizen 5.0 LIVE.
-4.10 logs and recordings still work. This rolls up the fifty-three 2.0 betas below.
+4.10 logs and recordings still work. This rolls up the fifty-four 2.0 betas below.
 
 **Updating from 1.x:** replace `CSR.exe`, keep the `CSR-data` folder. The first start
 re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor and gun models are downloaded when needed.
@@ -143,6 +143,28 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - Tech Preview places read their name, like Green Dale, not the raw code.
 - Refresh Data cards were titled Export backup and Import / merge.
 - The alert bell's link to a crash opens Stability's Crashes page again.
+
+## [2.0.0-beta.55] — 2026-12-31
+
+### New in CSR
+- **Overview:** Minimum Rep opens Read Rep.
+
+### New in Kestrel
+- **New MAIN:** One row of large keys that fits the moment, a larger map, speed with a boost arc. On tablets held sideways and phones held upright.
+- **In a Fight:** Your ship as a hologram with shields per side, hull and what is damaged. Hits light up on the side they come from.
+- **Decoy and Noise:** Launch them from Kestrel. Hold DECOY to set how many a tap launches.
+- **Display Info:** Turn it on and off with one tap. Level 1 is enough for your position.
+
+### Improved
+- **Tabs:** JOBS is now CONTRACTS, as in mobiGlas. MAIN has the Kestrel mark.
+- **Reading Rep:** Says which kind of rep wasn't saved, and how many.
+- **Contrast and Text Size:** Selected rows, the red NO AIR and the Catalog's lists are easier to read.
+- **Blueprints:** What's Next shows once a blueprint is tracked.
+
+### Fixed
+- **Kestrel, Reading Rep:** The last result stayed up during a new reading.
+- **Kestrel, SQUAD:** Injuries stay in their column on a small tablet.
+- **Kestrel, SYSTEMS:** NO DATA instead of OFF or LIVE when the game sends nothing.
 
 ## [2.0.0-beta.54] — 2026-12-30
 

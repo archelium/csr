@@ -335,7 +335,7 @@ function surfAge(a){return a<20?'JUST NOW':a<90?Math.round(a)+' S AGO':a<5400?Ma
 function surfSide(s){const pn=surfBody(s),B=SURF_SUN[pn],Y=surfYou(s);if(!Y){/* only looking: what is there by kind. On the planet without a reading: what it takes */
   const on=HERE.sys===s&&HERE.name===pn,M=surfMarks(pn),P=M.length?M:surfPts(pn).filter(p=>p[5]&&p[4]!=='sector'),n={};P.forEach(p=>n[p[4]]=(n[p[4]]||0)+1);
   return `<div class="dh">${esc(pn.toUpperCase())} · ${P.length} ${M.length?'MARKERS':'PLACES'}</div>`+Object.keys(n).sort((a,b)=>n[b]-n[a]).map(k=>`<div class="dr"><span class="sw" style="background:${sfCol(k)}"></span>${esc((SKIND[k]||[0,k.toUpperCase()])[1])}<b>${n[k]}</b></div>`).join('')
-   +(on?'<div class="sfage old" style="margin-top:auto">NO POSITION</div><div class="sfage">NEEDS r_displayinfo 4 OR /showlocation</div>':`<div class="sfage" style="margin-top:auto">YOU ARE NOT ON ${esc(pn.toUpperCase())}</div>`)}
+   +(on?'<div class="sfage old" style="margin-top:auto">NO POSITION</div><div class="sfage">NEEDS r_displayinfo 1 OR /showlocation</div>':`<div class="sfage" style="margin-top:auto">YOU ARE NOT ON ${esc(pn.toUpperCase())}</div>`)}
  const L=surfList(s,Y.u).filter(p=>p.ok),pc=L.filter(p=>p.k!=='sector'),pn1=pc.filter(p=>!p.area),reg=L.find(p=>p.k==='sector'),ms=MISSIONS.filter(m=>m.surf&&m.surf.pn===pn).slice(0,3);
  const arr=p=>`<i class="sfa" style="background:${sfCol(p.k)};transform:rotate(${(p.b-(HDG||0)).toFixed(0)}deg)"></i>`,km=p=>(p.km<10?p.km.toFixed(1):Math.round(p.km))+' km';
  const row=p=>`<div class="dr sfr">${arr(p)}<span>${esc(p.n)}</span><b>${km(p)}</b></div>`;

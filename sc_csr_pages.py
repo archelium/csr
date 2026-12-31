@@ -195,6 +195,7 @@ function repPart(f){
   const at=l.reduce((a,x)=>r.have>=x[1]?x[1]:a,0); return (r.have-at)/(r.need-at);
 }
 // the label of a list of standings: what they rest on
+const repLink=w=>w!=='Minimum Rep'||PIC_OFF?w:`<a href="#" class="s-m" data-rk="start" title="Read Rep From mobiGlas">${w}</a>`;
 const repWord=fs=>{ const on=fs.map(repOf).filter(repOn); return !on.length?'':on.every(r=>r.source==='entry')?'Your Rep':'Minimum Rep'; };
 const coinOf=f=>coinHtml(f,repPart(f),{own:repOf(f).source==='entry'});
 async function repSave(f,v){
@@ -243,7 +244,7 @@ function secOverview(v){
     `<div class="s-overg"><section class="s-sec s-ovh"><div class="s-hd"><h2>${none?'Hours Played':`${txt} ${txt==='1'?'Hour':'Hours'} Played`}</h2>${m.total?goLink('missions',`${m.rate} % of ${fmt(m.total)} Missions Done`,'s-m'):''}</div><div class="s-bd"><div class="scene">${none?podStart():''}</div></div></section>`+
     secBox(byDay?'Hours per Day':'Hours per Patch',cut?`Rep Wiped With ${esc(era.slice(6))}`:'',cols)+
     secBox('Next Blueprint','',`<div class="nx">${todo?bpPicOf(todo[0]):slotHtml('item','')}<div><b class="s-cutoff">${todo?esc(todo[0][1]):'Pick a Blueprint'}</b><div class="${st[0]||'s-m'}">${st[1]||'&nbsp;'}</div>${goLink('next','What\u2019s Next','s-btn p')}</div></div>`)+
-    secBox('Standing',repWord(fs),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')+
+    secBox('Standing',repLink(repWord(fs)),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')+
     secBox(got.length>3?'Latest Blueprints':'Your Blueprints',goLink('blueprints',bpTotal()?`${fmt(bpGot())} of ${fmt(bpTotal())}`:fmt((A().career||{}).bp_unique||0),'s-m'),tiles?`<div class="s-tiles">${tiles}</div>`:'<div class="s-empty">Contracts Give 1 to 3 per Run</div>')+'</div></div>';
   if(!none) podium(top,v.hours);
   $('#content').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setScope(current===b.dataset.col?defaultScope():b.dataset.col));

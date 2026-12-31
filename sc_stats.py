@@ -108,6 +108,8 @@ import sc_mining
 import sc_plan
 import sc_poi_made
 import sc_qr
+import sc_decoys
+import sc_console
 import sc_keys
 import sc_livelog
 import sc_live_files
@@ -141,7 +143,7 @@ import sc_test_mark
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 RUN = "%x" % int(time.time() * 1000)         # this start of CSR, a page opened by another one starts anew
-CSR_VERSION = "2.0.0-beta.54"
+CSR_VERSION = "2.0.0-beta.55"
 CSR_CONTACT = "support@archelium.com"      # publisher/contact (archelium.com)
 # Bump whenever scan_log() learns to extract something new or fixes an extraction bug.
 # A quick refresh reuses archived sessions only when they were parsed by THIS version,
@@ -713,7 +715,7 @@ def self_test(out):
 
 TLM_DEFAULTS = {"record": True, "detail": "normal", "keep_days": None, "max_mb": 1000,
                 "groups": sc_telemetry.DEFAULT_GROUPS, "phone": False, "phone_key": None, "read_name": True, "read_clip": False, "anti_afk": False,
-                "power_keys": True, "pip_presets": None, "relay": None, "squad_full": True}
+                "power_keys": True, "pip_presets": None, "decoys": None, "relay": None, "squad_full": True}
 TLM_KEEP_DAYS = (None, 365, 90, 30)
 TLM_MAX_MB = (None, 5000, 2000, 1000, 500, 250)
 TLM_GROUP_NAMES = [g for g, _ in sc_telemetry.GROUPS] + ["other"]
@@ -886,10 +888,12 @@ def ranks_tablet(body):
         return {"ok": False, "error": "Bad request."}
     if not got["ok"]:
         return {"ok": False, "error": got["error"]}
-    base = lambda f: re.sub(r"\s*\(.*\)$", "", f)
+    import sc_delphi
+    base, ladders = sc_delphi.base, _RANKS.ladders
+    name = lambda f: f"{base(f)} {sc_delphi.section(f, ladders)}" if sum(base(q) == base(f) for q in MIS.factions if MIS.factions[q].get("l")) > 1 else base(f)
     return {"ok": True, "did": _RANKS_MARK["what"], "n": len({base(f) for f in set(_RANKS.sent) - {q["faction"] for q in _RANKS_MARK["out"]}}),
-            "held": [{"name": base(h["faction"]), "needs": h["standing"]} for h in _RANKS_MARK["held"]],
-            "out": [{"name": base(q["faction"]), "why": q["why"]} for q in _RANKS_MARK["out"]]}
+            "held": [{"name": name(h["faction"]), "needs": h["standing"]} for h in _RANKS_MARK["held"]],
+            "out": [{"name": name(q["faction"]), "why": q["why"]} for q in _RANKS_MARK["out"]]}
 
 
 def _rank_note(c):
@@ -1277,7 +1281,7 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
         """Deck keys and sounds on the PC, with the same key as the live page."""
         parts = urllib.parse.urlsplit(self.path)
         body = _read_action_body(self)      # read before any refusal, else Windows can cut the answer off
-        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/sounds", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/rep", "/api/telemetry/squad", "/api/support/error"):
+        if parts.path not in ("/api/telemetry/action", "/api/telemetry/sound", "/api/telemetry/sounds", "/api/telemetry/afk", "/api/telemetry/clip", "/api/telemetry/pips", "/api/telemetry/decoys", "/api/telemetry/display", "/api/telemetry/spots", "/api/telemetry/gather", "/api/telemetry/refinery", "/api/telemetry/rep", "/api/telemetry/squad", "/api/support/error"):
             self._not_found()
             return
         if not self._key_ok(urllib.parse.parse_qs(parts.query)):
@@ -1288,6 +1292,8 @@ class _PhoneHandler(http.server.BaseHTTPRequestHandler):
                                    else set_anti_afk(body) if parts.path.endswith("/afk")
                                    else set_read_clip(body) if parts.path.endswith("/clip")
                                    else _PIPS.do(body, _same_pc(self)) if parts.path.endswith("/pips")
+                                   else _DECOYS.do(body, _same_pc(self)) if parts.path.endswith("/decoys")
+                                   else display_press(body) if parts.path.endswith("/display")
                                    else spots_press(body) if parts.path.endswith("/spots")
                                    else gather_press(body) if parts.path.endswith("/gather")
                                    else refinery_press(body) if parts.path.endswith("/refinery")
@@ -1900,6 +1906,17 @@ def _same_pc(handler):
 
 
 _PIPS = sc_keys.Pips(lambda: tlm_settings(), lambda ch: save_tlm_settings(ch), lambda: tlm_channel_now())
+_LIVE_NOW = [None]           # the telemetry's frame for the counters, set by every poll of Kestrel
+_DECOYS = sc_decoys.Decoys(lambda: tlm_settings(), lambda ch: save_tlm_settings(ch), lambda: tlm_channel_now(), _PIPS.keys,
+                           lambda: ((_LIVE_NOW[0]() if _LIVE_NOW[0] else None) or {}).get("snapshot"))
+_CONSOLE = sc_console.Console(lambda: sc_screen.game_window() is not None, _PIPS.keys.busy, lambda: _slate_log_path())
+
+
+def display_press(body):
+    """Kestrel's TURN ON and TURN OFF for the game's display info: {"level": 0 or 1}. The switch of the power keys counts here too."""
+    if not tlm_settings().get("power_keys"):
+        return {"ok": False, "status": "OFF"}
+    return _CONSOLE.run(body.get("level") if isinstance(body, dict) else None)
 
 
 def _reading(p):
@@ -2022,6 +2039,8 @@ def live_payload(live, sv=None, sp=None, hears=None):
     data["afk"] = _AFK.status() if _AFK else None
     data["app"] = CSR_VERSION            # an open page is older after an update: it offers to reload
     data["pips"] = _PIPS.state(data.get("snapshot"))
+    _LIVE_NOW[0] = live
+    data["decoys"] = _DECOYS.state()
     data["lastShip"] = _slate_last_ship(data.get("snapshot"))
     data["off"] = _OFF.step(data, data["log"], sc_livelog.last_written(), _SHARD_NAMES.map if _SHARD_NAMES else None)
     (data["log"] or {}).pop("play", None)
@@ -9705,11 +9724,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
       </div>
       <div class="tlmrow"><label for="tlmReadName">Read server name, player count, position and video memory off the screen <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmReadName"></div>
-      <div class="tlmrow tlmhint">The name comes from the join popup. For the rest, type <code>r_displayinfo 4</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
+      <div class="tlmrow tlmhint">The name comes from the join popup. For the player count and your position, type <code>r_displayinfo 1</code> in the game's console. Keep it on for a live position on Kestrel's maps. <code>r_displayinfo 4</code> adds the video memory. <code>r_displayinfo 0</code> turns it off. Pictures are never saved or sent.</div>
       <div class="tlmrow"><label for="tlmReadClip">Position From /showlocation</label>
         <input type="checkbox" id="tlmReadClip"></div>
       <div class="tlmrow tlmhint">Type <code>/showlocation</code> in the game's chat. The game copies your position, CSR picks it up from the clipboard. One position each time, without text on the screen. Other text is ignored.</div>
-      <div class="tlmrow"><label for="tlmPowerKeys">Power Pips From Kestrel <b class="tlmbeta">BETA</b></label>
+      <div class="tlmrow"><label for="tlmPowerKeys">Power, Decoys and Display Info From Kestrel <b class="tlmbeta">BETA</b></label>
         <input type="checkbox" id="tlmPowerKeys"></div>
       <div class="tlmrow tlmhint">Kestrel's pip keys press your own power keys on this PC, F5 to F8 unless you changed them. Only while the game is in front.</div>
       <div class="tlmrow"><label for="tlmRelay">Squad Uplink <b class="tlmbeta">BETA</b></label>
@@ -12300,6 +12319,10 @@ def serve(out_path, port=7878, explicit_logs=None, open_browser=True,
                 self._send(200, json.dumps(spots_press(_read_action_body(self))))
             elif p == "/api/telemetry/squad":
                 self._send(200, json.dumps(squad_press(_read_action_body(self))))
+            elif p == "/api/telemetry/decoys":
+                self._send(200, json.dumps(_DECOYS.do(_read_action_body(self), _same_pc(self))))
+            elif p == "/api/telemetry/display":
+                self._send(200, json.dumps(display_press(_read_action_body(self))))
             elif p == "/api/telemetry/pips":
                 self._send(200, json.dumps(_PIPS.do(_read_action_body(self), _same_pc(self))))
             elif p == "/api/telemetry/action":

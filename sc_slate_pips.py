@@ -4,6 +4,7 @@ The game doesn't send its pips, and every ship has other columns. Shown are the 
 (sc_keys.Pips): bars up or down from the reset's mark and +1, -2, MAX or MIN. Empty until a preset or RESET."""
 
 PIPS_CSS = r"""
+#k2netpop .af [data-dsp],#dspSys .af button{width:auto;min-width:112px;padding:0 14px;min-height:44px}#dspSys .af{margin-top:10px}#dspSys .af button{font:700 13px var(--ff);letter-spacing:.05em;border:0;border-radius:6px;color:var(--txt);background:var(--cap);box-shadow:var(--caps);cursor:pointer}#dspSys .af button.on{color:#0b0d10;background:var(--lit)}
 /* the page in the cockpit's metal: frame and screws like the panels, keys like the deck */
 #k2pg{--scr:radial-gradient(circle,#9aa4a9 0 1.2px,#3a4449 1.8px,transparent 2.3px);border:1px solid #000;border-radius:3px;padding:14px 18px;
  background:var(--scr) 5px 5px/8px 8px no-repeat,var(--scr) calc(100% - 5px) 5px/8px 8px no-repeat,var(--scr) 5px calc(100% - 5px)/8px 8px no-repeat,var(--scr) calc(100% - 5px) calc(100% - 5px)/8px 8px no-repeat,linear-gradient(#071821,#030b10);
@@ -66,7 +67,7 @@ function pipStep(v, op) {
   const i = PIP_V.indexOf(v), j = i + (op === 'up' ? 1 : -1);
   return PIP_V[Math.max(0, Math.min(PIP_V.length - 1, i < 0 ? 4 : j))];
 }
-const PIP_MSG = {OFF: 'TURNED OFF IN CSR', NOT_IN_FRONT: 'GAME NOT IN FRONT', NO_KEY: 'NO KEY SET', NO_GAME: 'NO GAME', BUSY: 'BUSY', NOT_SAVED: 'NOT SAVED', OFFLINE: 'NO CONNECTION'};
+const PIP_MSG = {OFF: 'TURNED OFF IN CSR', NOT_IN_FRONT: 'GAME NOT IN FRONT', NO_KEY: 'NO KEY SET', NO_GAME: 'NO GAME', BUSY: 'BUSY', NOT_SAVED: 'NOT SAVED', OFFLINE: 'NO CONNECTION', NONE_LEFT: 'NONE LEFT', KEYS_HELD: 'LET GO OF THE KEYS', NO_EFFECT: 'NO ANSWER, TRY AGAIN'};
 const pipMsg = s => PIP_MSG[s] || 'NOT SENT';
 const pipName = s => String(s || '').toUpperCase().replace(/[^A-Z0-9 +-]/g, '').slice(0, 8);
 if (typeof module !== 'undefined') Object.assign(module.exports, {pipLv, pipBars, pipSays, pipStep, pipMsg, pipName});
@@ -113,6 +114,23 @@ function ppRun(){if(PP.busy||!PP.q.length)return;PP.busy=true;const [k,body,done
  fetch(api('/api/telemetry/pips'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{PP.busy=false;if(r.pips)MODEL.pips=r.pips;
   if(!r.ok){PP.q=[];ppSay(k,'err',body.to&&r.status!=='OFFLINE'?'NOT SAVED':pipMsg(r.status),4000);return}
   if(done)done();ppSay(k,'ok',body.to?'SAVED':'SENT',1200);ppRun()})}
+/* the game's display info: one tap, CSR types it into the console and says what Game.log answered */
+const DSP={busy:false,msg:'',t:0,on1:0,keep:0,seen:null};
+/* the level a tap asks for: 1, and 4 when CSR read nothing 12 s after the game took the 1. The reader looks every 2 s, three empty looks count as off */
+const dspLevel=()=>DSP.on1&&Date.now()-DSP.on1>12000?4:1;
+/* after ON the line on MAIN stays five seconds and says what to tap for OFF. A phone and an upright screen have no word PING in the top bar:
+   there it is the key that opens SYSTEMS, on foot YOU comes first */
+const dspUp=()=>phone||app.classList.contains('portrait'),dspOff=()=>!dspUp()?'OFF IS UNDER PING':foot?'OFF: HEALTH ›, SYSTEMS':phone?'OFF: HULL ›':'OFF: POWER ›';
+setInterval(()=>{const d=((MODEL.log||{}).server||{}).display;if(d){if(DSP.on1)DSP.keep=Math.max(DSP.keep,Date.now()+5000);DSP.on1=0}const e=$('#dspSys'),h=dspRow(),up=dspUp();/* the first thing on SYSTEMS there, it would be far down */if(e&&(e.parentNode.id==='page-sys')!==up)up?$('#page-sys').prepend(e):$('#netPanel').after(e);if(e&&e._h!==h){e._h=h;e.innerHTML=h}},500);
+function dspSay(m,ms){DSP.msg=m;const t=DSP.t=Date.now()+Math.random();if(ms)setTimeout(()=>{if(DSP.t===t){DSP.msg='';dspDraw()}},ms);dspDraw()}
+function dspDraw(){if(window.KMAIN)KMAIN.view();if($('#k2netpop'))k2NetPop()}
+function dspSend(level){if(DSP.busy)return;DSP.busy=true;dspSay('SENDING');fetch(api('/api/telemetry/display'),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({level})}).then(r=>r.json()).catch(()=>({ok:false,status:'OFFLINE'})).then(r=>{DSP.busy=false;if(r.ok){DSP.on1=level===1?Date.now():0;DSP.keep=level?Date.now()+5000:0}dspSay(!r.ok?pipMsg(r.status):r.status==='SENT'?'SENT':level?'ON':'OFF',r.ok?level===1?12100:6000:4000);if(r.open)dspStop()})}
+/* stays until it is tapped away: the console may be open over the game */
+function dspStop(){let e=$('#dspn');if(e)return;e=document.createElement('div');e.id='dspn';e.className='tb4';e.setAttribute('role','alert');e.innerHTML='<b>STOPPED</b><div>Close the console in the game.</div><button type="button">OK</button>';e.addEventListener('click',x=>{if(x.target.closest('button'))e.remove()});app.append(e)}
+/* in the popup of the top bar, under ANTI-AFK */
+function dspRow(){const d=((MODEL.log||{}).server||{}).display;return !MODEL.live||d==null?'':`<div class="af"><button type="button" data-dsp="${d?0:dspLevel()}" class="${(DSP.msg==='OFF'?false:DSP.msg==='ON'||d)?'on':''}">DISPLAY INFO ${DSP.msg||(d?'ON':dspLevel()===4?'NOT READ · TRY LEVEL 4':'OFF')}</button></div>`}
+afkRow=(o=>()=>o()+dspRow())(afkRow);
+document.addEventListener('pointerdown',e=>{const b=e.target.closest&&e.target.closest(':is(#k2netpop,#dspSys) [data-dsp]');if(!b)return;e.preventDefault();dspSend(+b.dataset.dsp)},true);
 function ppName(){const e=$('#ppName');if(!PP.ren)return;PP.ren=false;if(e&&PP.ed){const n=pipName(e.value).trim();if(n)PP.ed.rows[PP.ed.i].name=n;e.blur()}}
 function ppTap(id){const [a,b,op]=id.split(':'),E=PP.ed;ppName();
  if(a==='g'){if(E){const r=E.rows[E.i];r[b]=pipStep(r[b],op)}else ppSend(id,{group:b,op})}

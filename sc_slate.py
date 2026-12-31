@@ -824,6 +824,7 @@ SLATE_BODY = r"""
   <symbol id="i-zone" viewBox="0 0 24 24"><path d="M12 2l9 4v6c0 5-4 8.5-9 10-5-1.5-9-5-9-10V6z"/><path d="M8 12h8"/></symbol>
   <symbol id="i-pay" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15 9h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9M12 6v2M12 17v1"/></symbol>
   <symbol id="i-bank" viewBox="0 0 24 24"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></symbol><symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h6"/></symbol><symbol id="i-bp" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h7M9 12v4"/></symbol><symbol id="i-downed" viewBox="0 0 24 24"><circle cx="6" cy="14" r="2"/><path d="M9 15h11M9 15l3-3h5M3 19h18"/></symbol><symbol id="i-respawn" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/><circle cx="12" cy="12" r="2"/></symbol><symbol id="i-seat" viewBox="0 0 24 24"><path d="M7 4v9a2 2 0 0 0 2 2h7l2 5M7 15l-1 5M9 10h6"/></symbol><symbol id="i-kill" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle cx="12" cy="12" r="1.5"/></symbol><symbol id="i-screen" viewBox="0 0 24 24"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/><rect x="8.5" y="9.5" width="7" height="5" rx="1"/></symbol><symbol id="i-skull" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0v4l-2 1v3H7v-3l-2-1z"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><path d="M11 19v-2M13 19v-2"/></symbol>
+  <symbol id="t-main" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 1.400L21 13h-4.100L12 6.900 7.100 13H3zM12 9.400l5.700 7.600h-4L12 14.700 10.300 17h-4z"/><path stroke-width="2" d="M12 19.300v2.800"/></symbol>
   <symbol id="t-ship" viewBox="0 0 24 24"><path d="M12 2l3 9 6 4-6 1-1 5h-4l-1-5-6-1 6-4z"/></symbol>
   <symbol id="t-msn" viewBox="0 0 24 24"><path d="M12 3l9 9-9 9-9-9z"/><circle cx="12" cy="12" r="2"/></symbol>
   <symbol id="t-feed" viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h10M4 20h7"/></symbol>
@@ -856,8 +857,8 @@ SLATE_BODY = r"""
  <div class="threat cut" id="threat"></div>
 
  <nav class="bezel" id="bezel">
-  <button class="osb cut on" data-p="ship"><svg class="ic"><use href="#t-ship"/></svg>MAIN</button>
-  <button class="osb cut" data-p="msn"><svg class="ic"><use href="#t-msn"/></svg>JOBS</button>
+  <button class="osb cut on" data-p="ship"><svg class="ic"><use href="#t-main"/></svg>MAIN</button>
+  <button class="osb cut" data-p="msn"><svg class="ic"><use href="#t-msn"/></svg>CONTRACTS</button>
   <button class="osb cut" data-p="feed"><svg class="ic"><use href="#t-feed"/></svg>FEED<span class="bdg" id="bdg"></span></button>
   <button class="osb cut" data-p="nav"><svg class="ic"><use href="#t-nav"/></svg>MAP</button>
   <button class="osb cut" data-p="ppl"><svg class="ic"><use href="#t-ppl"/></svg>PPL</button>
@@ -891,6 +892,7 @@ SLATE_BODY = r"""
     <div class="sysgrid" id="sysgrid"></div>
     <div class="unit" id="sysNote" style="margin-top:8px"></div>
     <div id="netPanel"></div>
+    <div id="dspSys"></div>
    </div>
    <div class="panel cut pilotonly setpanel">
     <div class="ph">SETTINGS<span class="r">READ ONLY</span></div>
@@ -1096,7 +1098,7 @@ function sys(){settings();
  const hasGuns=S.pilot.length||S.turrets.some(t=>t.kind!=='p')||(S.missiles||0)>0;
  const ids=['pw','en',...(Y.shield&&Y.shield.length?['sh']:[]),...(hasGuns?['wp']:[])];
  $('#pgroups').innerHTML=ids.map(id=>{const g=PG[id];return `<div class="plm ${PGON[id]?'gn':''}">${ic(g.i)}<span>${g.l}</span><b>${PGON[id]==null?'—':PGON[id]?'ON':'OFF'}</b></div>`}).join('');
- $('#pgNote').textContent='LIVE';
+ $('#pgNote').textContent=MODEL.live&&!MODEL.ship?'NO DATA':'LIVE';
 
  // countermeasures: only the launcher types this ship carries
  const cm=$('#cmPanel'); if(cm){
@@ -1105,7 +1107,7 @@ function sys(){settings();
    (S.pilot.length&&FIREGROUP?`<div class="kv">FIRE GROUP <b>${FIREGROUP}</b></div>`:'')
    :`<div class="ph">COUNTERMEASURES</div><div class="unit">No countermeasure launchers on this ship.</div>`}
  // systems from the ship's own parts; warning light + on/off live
- const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'?A[k]:A[k]===''&&MODEL.live?'off':'ok';
+ const A=window.AS||{}, w=k=>A[k]==='min'||A[k]==='maj'?A[k]:A[k]===''&&MODEL.live?MODEL.ship?'off':'nd':'ok';
  const turretGuns=S.turrets.filter(t=>t.kind!=='p').reduce((a,t)=>a+t.mounts,0);
  const T=[
   ['i-power','POWER PLANT',true,w('PWR'),partTxt(Y.power),'PWR'],
@@ -2161,7 +2163,7 @@ function offLink(p){const n=Date.now();if(p){CSRL.at=n;if(p.off)CSRL.off=p.off;i
 async function poll(){let wait=2000,p=null;
  try{const u=api('/api/telemetry/live');if(SURF)u.searchParams.set('sv',SURF.rev);if(SPOTS.list)u.searchParams.set('sp',SPOTS.rev);if(sndHears()&&SND.on)u.searchParams.set('snd',1);const r=await fetch(u,{credentials:'same-origin',cache:'no-store'});if(r.ok)p=await r.json()}catch(e){}
  LASTP=p;if(p&&FASTM)fastInto(p,FASTM);
- try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.lamp=lampStep(LMP,MODEL,Date.now());MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.paid=(p&&p.paid)||null;MODEL.route=(p&&p.route)||null;MODEL.pips=(p&&p.pips)||null;MODEL.mining=(p&&p.mining)||null;MODEL.gear=(p&&p.gear)||{};if(p)MODEL.gather=p.gather||null;MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)sndSync(p.sounds);if(p)countEvents(p.events);ranksTick(p&&p.ranks);
+ try{MODEL=slateModel(p||{},SHIPS[shipK]?SH().caps:null);MODEL.lamp=lampStep(LMP,MODEL,Date.now());MODEL.names=(p&&p.names)||{};surfTurns(p&&p.turns);MODEL.afk=(p&&p.afk)||null;MODEL.paid=(p&&p.paid)||null;MODEL.route=(p&&p.route)||null;MODEL.pips=(p&&p.pips)||null;MODEL.decoys=(p&&p.decoys)||null;MODEL.mining=(p&&p.mining)||null;MODEL.gear=(p&&p.gear)||{};if(p)MODEL.gather=p.gather||null;MODEL.lastShip=(p&&p.lastShip)||null;MODEL.off=offLink(p);if(p&&p.surface&&p.surface.grids)SURF=p.surface;if(p)spotsTake(p.spots);if(p)sndSync(p.sounds);if(p)countEvents(p.events);ranksTick(p&&p.ranks);
   const G=MODEL.log||{},n=(G.notices||[]).length;
   applyModel();applyWeapons();countHits();hitTick();lossAlerts();settle();radTick();crimeTick();endsTick();netTick();netPanel();
   /* the log keeps the last 40 notices; seq counts every one, so new ones are seq - LASTSEQ (first poll is history) */

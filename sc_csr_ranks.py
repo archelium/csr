@@ -84,11 +84,11 @@ function rkDraw(){
       (all?'':rkPic('top',rkMark(5.6,13.8,26.5,66,'Click Each One','in')+rkMark(89.2,31,4.5,50,'Scroll Down','lf'),'The factions are on the left, the scroll bar is on the right'))+
       `<div class="rg-c ${all?'all':''}">${got.map(t=>coin(t,'')).join('')}${P.half.map(q=>coin(q.name,'hf','1 of 2')).join('')}${(P.seen||[]).map(t=>coin(t,'hf','Open Again')).join('')}${P.left.map(t=>coin(t,'no')).join('')}</div>`+rkFoot(rkB('close','Cancel'),go); }
   else if(RK.step==='undone') b=rkHead('Not Saved','','','')+'<div class="rg-e">Your rep is as it was before.</div>'+rkFoot(rkB('save','Save Again'),rkB('close','Close','p'));
-  else { const O=RK.out, R=L.filter(r=>!rkHeld(r.faction)&&!O.some(q=>q.faction===r.faction)), H=RK.held.map(h=>[h,L.find(r=>r.faction===h.faction)]).filter(q=>q[1]), [n,why]=rkMissing(P,bad), ok=RK.step==='saved';
-    b=rkHead(ok?`${plural(new Set(R.map(r=>facBase(r.faction))).size,'Faction')} Saved`:RK.busy?'Saving':'Rep Not Saved','',ok?'g':'w',ok?'Saved':'')+
+  else { const O=RK.out, R=L.filter(r=>!rkHeld(r.faction)&&!O.some(q=>q.faction===r.faction)), H=RK.held.map(h=>[h,L.find(r=>r.faction===h.faction)]).filter(q=>q[1]), no2=H.length+O.filter(q=>L.some(r=>r.faction===q.faction)).length, kind=f=>facBase(f)+(repKinds(f).length>1?' '+repKind(f):''), [n,why]=rkMissing(P,bad), ok=RK.step==='saved';
+    b=rkHead(ok?`${plural(new Set(R.map(r=>facBase(r.faction))).size,'Faction')} Saved${no2?`, ${no2} Not Saved`:''}`:RK.busy?'Saving':'Rep Not Saved','',ok?'g':'w',ok?'Saved':'')+
       (ok||RK.busy?'':`<div class="rg-n big" role="alert">${RK_WARN}<span><b>${esc(/^(Not saved\.)?$/.test(RK.err)?'Settings File Could Not Be Written':RK.err.replace(/\.$/,''))}</b><small>What was read is still here.</small></span><span class="bt">${rkB('save','Try Again')}</span></div>`)+
-      `<div class="rg-b">`+H.map(([h,r])=>`<div class="rg-n">${coinOf(h.faction)}<span><b>${esc(facBase(h.faction))} Not Saved</b><small>Read as ${esc(r.rank)}. A contract you accepted needs ${esc(h.standing)}.</small></span><span class="bt">${rkB('more','Read Again')}${rkB('anyway','Save Anyway','',`data-f="${attrEsc(h.faction)}"`)}</span></div>`).join('')+
-      O.map(q=>[q,L.find(r=>r.faction===q.faction)]).filter(q=>q[1]).map(([q,r])=>`<div class="rg-n">${coinOf(q.faction)}<span><b>${esc(facBase(q.faction))} Not Saved</b><small>Read as ${esc(r.rank)}. ${esc(q.why)}</small></span></div>`).join('')+
+      `<div class="rg-b">`+H.map(([h,r])=>`<div class="rg-n">${coinOf(h.faction)}<span><b>${esc(kind(h.faction))} Not Saved</b><small>Read as ${esc(r.rank)}. A contract you accepted needs ${esc(h.standing)}.</small></span><span class="bt">${rkB('more','Read Again')}${rkB('anyway','Save Anyway','',`data-f="${attrEsc(h.faction)}"`)}</span></div>`).join('')+
+      O.map(q=>[q,L.find(r=>r.faction===q.faction)]).filter(q=>q[1]).map(([q,r])=>`<div class="rg-n">${coinOf(q.faction)}<span><b>${esc(kind(q.faction))} Not Saved</b><small>Read as ${esc(r.rank)}. ${esc(q.why)}</small></span></div>`).join('')+
       `${R.length?`<div class="rg-w h"><span></span><span>Faction</span><span>Rank</span><span class="n">Rep</span><span class="n">Before</span></div>${R.map(rkRow).join('')}`:''}</div>`+
       (n&&ok?`<div class="rg-n q">${RK_DOWN}<span><b>${n} Not Read</b><small>${esc(why)}</small></span><span class="bt">${rkB('more','Read These')}</span></div>`:'')+
       rkFoot(ok&&R.length?rkB('undo','Undo'):ok?'':rkB('close','Cancel'),ok?rkB('close','Close','p'):''); }
@@ -112,6 +112,6 @@ async function rkClick(e){
   else if(k==='done'){ b.disabled=true; clearInterval(RK.t); const d=await rkDo({do:'stop'}); if(d.ok) RK.d=d; RK.step='save'; await rkSave(all()); }
   else if(k==='undo'){ const d=await rkDo({do:'undo',channel:currentChannel,account:currentAccount}); if(!d.ok){ RK.err=d.error; rkDraw(); return; } RK.mark=Math.max(RK.mark,(d.mark||{}).id||0); A().csr.plan=d.plan; Object.assign(RK,{step:'undone',held:[],out:[],before:null,sent:{},err:'',edit:''}); redraw(); rkDraw(); }
 }
-document.addEventListener('click',e=>{ if(e.target.closest('[data-rk="start"]')) rkOpen(false); });
+document.addEventListener('click',e=>{ if(e.target.closest('[data-rk="start"]')){ e.preventDefault(); rkOpen(false); } });
 addEventListener('pagehide',()=>{ if(rkReading()) fetch('/api/ranks',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"do":"stop"}',keepalive:true}).catch(()=>{}); });
 """

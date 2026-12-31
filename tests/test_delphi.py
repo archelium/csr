@@ -764,6 +764,13 @@ class Saving(unittest.TestCase):
                 self.assertTrue(sc_stats.ranks_do({"do": "undo", "channel": "LIVE", "account": "Pilot"})["ok"])
                 self.assertEqual((self.own(), sc_stats._RANKS_MARK["out"]), ({}, []))
 
+    def test_kestrel_names_the_kind_of_rep(self):
+        low = [["Not Eligible", -1000], ["Rookie", 0]]
+        with mock.patch.dict(sc_stats.MIS.factions, {"Cov": {"l": low, "c": 9}, "Cov (Standing)": {"l": [["Applicant", 0]], "c": 9}}):
+            self.reading(("Cov", -1000), ("Cov (Standing)", 5), ("Acme", 1650))
+            got = sc_stats.ranks_tablet({"do": "save"})
+        self.assertEqual((got["n"], [q["name"] for q in got["out"]]), (2, ["Cov Hauling"]))
+
     def test_other_rows_that_are_refused(self):
         got = self.save(["Acme", 5], ["Nobody", 5])
         self.assertEqual((got["ok"], got["out"], self.own()["Acme"]["rep"]), (True, [{"faction": "Nobody", "rep": 5, "why": "Unknown faction."}], 5))
@@ -827,7 +834,7 @@ const esc=s=>String(s).replace(/&/g,'&amp;'), attrEsc=esc, fmt=n=>n.toLocaleStri
 const document={activeElement:null,addEventListener(){},body:{append(m){ box=m; }},createElement:()=>({on:false,innerHTML:'',addEventListener(){},contains:()=>false,querySelector:q=>({focus(){},select(){},scrollTop:0})})};
 const $=q=>q==='#rkModal'?box:null;
 const fetch=async(u,o)=>{ const b=o&&o.body?JSON.parse(o.body):null; if(b) POST.push(b); return {json:async()=>b&&b.do==='save'?(fail?{ok:false,error:fail}:{ok:true,held,out:gone,plan:{rep:{...planOf().rep,...Object.fromEntries(b.ranks.filter(r=>![...held,...gone].some(h=>h.faction===r[0])).map(([f,n])=>[f,{...OWN(f),have:n,now:'Junior'}]))}}}):b&&b.do==='start'&&refuse?{ok:false,other:true,error:'x',rows}:b&&b.do==='undo'?{ok:true,plan:PLAN}:{ok:true,on:true,state,last:'Acme',rows,progress:prog,tone:true,...(mark?{mark}:{}),...(b&&b.do==='plan'?{plan:PLAN}:{})}}; };
-""" % (json.dumps(rep), json.dumps({f: {"l": L} for f in rep}), json.dumps(self.ROWS)) + part(steel, "const facBase=", "\n") + "\n" + part(steel, "const facName=", "\n") + "\n" + part(pages, "const repOf=", "// the way from") + sc_csr_ranks.RANKS_JS + """
+""" % (json.dumps(rep), json.dumps({f: {"l": L} for f in rep}), json.dumps(self.ROWS)) + part(steel, "const facBase=", "\n") + "\n" + part(steel, "const facName=", "\n") + "\n" + part(pages, "const repOf=", "// the way from") + "\n" + part(pages, "const repKinds=", "\n") + "\n" + part(pages, "const repKind=", "\n") + sc_csr_ranks.RANKS_JS + """
 const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim(), click=async d=>{ await rkClick({target:{closest:q=>q==='[data-rkrow]'?(d.row?{dataset:{rkrow:d.row}}:null):(d.rk?{dataset:{rk:d.rk,f:d.f}}:null)}}); };
 (async()=>{ const out=await (async()=>{""" + body + "})(); console.log(JSON.stringify(out)); process.exit(0); })();"
         r = subprocess.run([NODE, "-"], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
@@ -875,18 +882,25 @@ const text=()=>box.innerHTML.replace(/<[^>]+>/g,' ').replace(/\\s+/g,' ').trim()
 
     def test_held_back_and_saved_anyway(self):
         a, b, post = self.js("held=[{faction:'Bolt',rep:650,standing:'Senior'}]; await rkOpen(); await rkPoll(); await click({rk:'done'}); const a=text(); held=[]; await click({rk:'anyway',f:'Bolt'}); return [a,text(),POST.at(-1)]")
-        self.assertIn("3 Factions Saved", a)
+        self.assertIn("3 Factions Saved, 1 Not Saved", a)
         self.assertIn("Bolt Not Saved Read as Junior. A contract you accepted needs Senior. Read Again Save Anyway", a)
-        self.assertIn("4 Factions Saved", b)
+        self.assertIn("4 Factions Saved Saved", b)
         self.assertEqual((post["ranks"], post["anyway"]), ([["Bolt", 650]], True))
 
     def test_a_row_that_cannot_be_stored_is_named(self):
         for way in ("await click({rk:'done'});", "mark={id:3,what:'saved',held:[],out:gone}; await rkPoll();"):
             t, loose = self.js("gone=[{faction:'Bolt',rep:-1000,why:\"CSR can't save rep below 0.\"}]; await rkOpen(); await rkPoll(); " + way + " return [text(),RK.sent.Bolt===650]")
-            self.assertIn("3 Factions Saved", t)
+            self.assertIn("3 Factions Saved, 1 Not Saved", t)
             self.assertIn("Bolt Not Saved Read as Junior. CSR can't save rep below 0. Faction Rank", t)     # and no key that would fail
             self.assertNotIn("Bolt Hauling", t)
             self.assertTrue(loose)
+
+    def test_not_saved_names_the_kind_of_rep(self):
+        """Covalex has two kinds: its Standing was saved, the Hauling wasn't"""
+        t = self.js("PLAN.rep['Bolt (Standing)']=OWN('Bolt'); gone=[{faction:'Bolt',rep:-1,why:'x'}]; held=[{faction:'Acme',rep:1,standing:'Senior'}]; await rkOpen(); await rkPoll(); await click({rk:'done'}); return text()")
+        self.assertIn("2 Factions Saved, 2 Not Saved", t)
+        self.assertIn("Acme Not Saved Read", t)
+        self.assertIn("Bolt Hauling Not Saved Read", t)
 
     def test_what_was_not_saved_scrolls_with_the_list(self):
         """ten boxes would push the foot out again"""

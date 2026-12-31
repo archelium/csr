@@ -48,7 +48,7 @@ class FileTests(unittest.TestCase):
     def test_page_and_files_stay_under_the_limit(self):
         self.assertLess(len(sc_slate.slate_html()), 700_000)
         for path, (_, txt, _) in F.built().items():
-            self.assertLess(len(txt), 376_000, path)       # main.js went over 345 kB with the card for where you died, over 360 with the large map in flight and HOLD's rules, over 370 with the place card down to the keys
+            self.assertLess(len(txt), 428_000, path)       # main.js went over 345 kB with the card for where you died, over 360 with the large map in flight and HOLD's rules, over 370 with the place card down to the keys, over 389 with the fight page, over 414 with MAIN on a phone
 
     def test_places_of_one_body(self):
         code, body, _, extra = F.serve("/live/places?b=Nyx%20I&v=1")
@@ -202,7 +202,7 @@ console.log(JSON.stringify([off(n)<.05,off(g)<.05,navAt(.9,.9,{near:false,z:1,u,
 
     def test_the_display_reminder(self):
         src = re.search(r"function dispHint\(.*?\n", M.MAIN_JS).group(0)
-        code = "const ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('r_displayinfo 4');" \
+        code = "const DSP={msg:'',keep:0},dspLevel=()=>1,ic=k=>'';" + src + "const f=(live,display)=>dispHint({live,log:{server:{display}}}).includes('data-a=\"dsp:1\"');" \
             "console.log(JSON.stringify([f(true,false),f(true,true),f(true,null),f(false,false),dispHint({live:true,log:null})]))"
         out = subprocess.run([shutil.which("node"), "-e", code], capture_output=True, text=True).stdout
         self.assertEqual(json.loads(out), [True, False, False, False, ""])
