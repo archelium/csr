@@ -156,6 +156,7 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 - **Display Info:** Turn it on and off with one tap. Level 1 is enough for your position.
 
 ### Improved
+- **Tabs:** JOBS is now CONTRACTS, as in mobiGlas. MAIN has the Kestrel mark.
 - **Reading Rep:** Says which kind of rep wasn't saved, and how many.
 - **Contrast and Text Size:** Selected rows, the red NO AIR and the Catalog's lists are easier to read.
 - **Blueprints:** What's Next shows once a blueprint is tracked.
