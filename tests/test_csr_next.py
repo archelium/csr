@@ -116,8 +116,8 @@ console.log(JSON.stringify((()=>{""" % json.dumps({"acc": acc or []}) + body + "
 
     def test_whats_next_stands_beside_track_from_the_start(self):
         off, on = self.js("PREFS.pins.me=[]; BP.key='C'; const a=bpDetail(); PREFS.pins.me=['C']; return [a,bpDetail()]")
-        self.assertRegex(off, r'data-next="C" disabled title="Track It First"')
-        self.assertRegex(on, r'class="s-btn s p" data-next="C" >')
+        self.assertNotIn("data-next", off)                                                    # no key that does nothing
+        self.assertRegex(on, r'class="s-btn s p" data-next="C">.*data-track="C"')               # before Track, that one stays where it was
 
     def test_track_leads_on(self):
         tile, page, off, none = self.js("return [bpMarkTile(bpRow('C')),(BP.key='C',bpDetail()),(BP.key='G2',bpDetail()),bpMarkTile(bpRow('G2'))]", pins=["C", "G2"])

@@ -264,7 +264,7 @@ def read(text, px, w, h, ladders):
 LOOK_S = .5                     # between looks
 LEASE_S = 150                   # without a page asking for this long the reading ends. A browser behind the game asks once a minute
 LONG_S = 1800
-KEEP_S = 1800                   # what was read and neither saved nor discarded is still there when the page comes back this soon
+KEEP_S = 43200                  # what was read and neither saved nor discarded is still there when the page comes back this soon
 TALL = 1440                     # larger pictures are taken in this height
 LATE_S = 5                      # a page that isn't read by then gets the key Read Now
 BURST = 6                       # looks after the key, every second one in the full size of the screen
@@ -285,13 +285,14 @@ class Reader:
         self.note, self.sum, self.cur = note or (lambda counts: None), Counter(), None
         self.names, self.gone, self.mixed = Counter(), Counter(), 0      # the list on the left: looks a name was on it, looks it was missing, looks out of order
         self._fresh()
+        self.sent = {}              # {faction: rep} that is saved
         self.bar, self.loose = (None, None, 0), 0.0       # the scroll bar on the page that is open: (title, below(), looks). When something was read last
 
     def start(self, keep=False, want=()):
         """keep: go on with what was read, for the pages that are still missing. Also when the page was gone without saving or discarding."""
         with self.lock:
             if not keep and not (self.loose and self.clock() - self.loose < KEEP_S):
-                self.rows, self.last, self.two = {}, None, set()
+                self.rows, self.last, self.two, self.sent = {}, None, set(), {}
                 self.names, self.gone, self.mixed = Counter(), Counter(), 0
             self.sum, self.cur = Counter(), None
             self._fresh()
@@ -307,6 +308,22 @@ class Reader:
             if over:
                 self.loose = 0.0
             self.on, self.state = False, "off"
+
+    def good(self):
+        """[(faction, rep)] of all that was read"""
+        with self.lock:
+            return [(r["faction"], r["rep"]) for r in self.rows.values() if "rep" in r]
+
+    def saved(self, ranks):
+        """ranks: [(faction, rep)] that are saved now, None when that was taken back. Either way nothing waits any more."""
+        with self.lock:
+            self.sent = {**self.sent, **dict(ranks)} if ranks is not None else {}
+            self.loose = 0.0
+
+    def unsaved(self):
+        """Factions whose rep was read and neither saved nor discarded"""
+        with self.lock:
+            return sorted({r["title"] for r in self.rows.values() if "rep" in r and self.sent.get(r["faction"]) != r["rep"]}) if self.loose else []
 
     def _fresh(self):
         """page: what the clock runs for, a section or "" when no faction is seen, since when. why: what is missing on it. left: looks of the
@@ -456,6 +473,8 @@ class Reader:
         lines = eye.read(tw, th, px, 1, True)
         seen = read(lines, px, tw, th, self.ladders)
         more, there = below(px, tw, th, lines) if seen else None, page(lines)
+        if not self.on:                         # ended while this look was at it: saved or discarded stays so
+            return "off"
         self.listing(listed(lines, self.ladders))
         self.take(seen, more)
         self._count(seen, self.now() - begin, there)

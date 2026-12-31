@@ -47,7 +47,7 @@ button.s-trk{cursor:pointer}button.s-trk:hover{filter:brightness(1.1)}.s-trk .s-
 .s-facs .s-sel{box-shadow:0 0 0 2px var(--accent-hi)!important}
 .s-rh{display:grid;grid-template-columns:6.6rem minmax(0,1fr);gap:1.2rem;padding:.9rem 1.1rem;align-items:center}.s-rh .big{font-size:2.2rem;font-weight:var(--w-strong);line-height:1.1}
 .rp-l{display:flex;align-items:center;gap:.8rem;min-height:2.6rem;padding:.3rem 1.1rem;color:var(--lb);flex:none}.rp-l b{color:var(--tx)}.rp-l i{width:.55rem;height:.55rem;border-radius:50%;background:var(--warn);flex:none}.rp-l i.ok{background:var(--ok)}.rp-l .s-btn{margin-left:auto;flex:none}@media(max-width:900px){.rp-w{display:none}}
-.s-page .s-rh.rp-h{grid-template-columns:4.2rem minmax(0,1fr) auto}.s-page .rp-h>.s-coin{width:4.2rem}.rp-h b{display:block;font-size:1.35rem;line-height:1.25}.rp-h span{display:block;font-size:.88rem}
+.rp-by{display:flex;align-items:center;gap:.6rem;color:var(--lb)}.rp-by small{font-size:.82rem}.s-page .s-rh.rp-h{grid-template-columns:4.2rem minmax(0,1fr) auto}.s-page .rp-h>.s-coin{width:4.2rem}.rp-h b{display:block;font-size:1.35rem;line-height:1.25}.rp-h span{display:block;font-size:.88rem}
 .rp-k{display:grid;grid-template-columns:minmax(0,1fr) 7.4rem;align-items:center;gap:.8rem;margin:0 -.5rem;padding:0 .5rem;border-top:1px solid var(--l2)}.rp-k:first-child{border:0}.rp-k.ed{grid-template-columns:minmax(0,1fr) 13rem}
 .rp-b{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) minmax(0,1.3fr);gap:.8rem;align-items:center;min-height:2.6rem;min-width:0}button.rp-b{cursor:pointer}.rp-b small{display:block;color:var(--lb);font-size:.8rem}.rp-k.ed .rp-b>:last-child{display:none}
 .rp-n{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:flex-end;gap:.6rem;height:2.1rem}.rp-n b{font-size:1.1rem}.rp-n .csr-ic{width:.9rem;height:.9rem;color:var(--lb)}.rp-n:hover .csr-ic{color:var(--accent-text)}button.rp-b:focus-visible,.rp-n:focus-visible{outline:2px solid var(--tx);outline-offset:1px}
@@ -195,6 +195,7 @@ function repPart(f){
   const at=l.reduce((a,x)=>r.have>=x[1]?x[1]:a,0); return (r.have-at)/(r.need-at);
 }
 // the label of a list of standings: what they rest on
+const repLink=w=>w!=='Minimum Rep'||PIC_OFF?w:`<a href="#" class="s-m" data-rk="start" title="Read Rep From mobiGlas">${w}</a>`;
 const repWord=fs=>{ const on=fs.map(repOf).filter(repOn); return !on.length?'':on.every(r=>r.source==='entry')?'Your Rep':'Minimum Rep'; };
 const coinOf=f=>coinHtml(f,repPart(f),{own:repOf(f).source==='entry'});
 async function repSave(f,v){
@@ -243,7 +244,7 @@ function secOverview(v){
     `<div class="s-overg"><section class="s-sec s-ovh"><div class="s-hd"><h2>${none?'Hours Played':`${txt} ${txt==='1'?'Hour':'Hours'} Played`}</h2>${m.total?goLink('missions',`${m.rate} % of ${fmt(m.total)} Missions Done`,'s-m'):''}</div><div class="s-bd"><div class="scene">${none?podStart():''}</div></div></section>`+
     secBox(byDay?'Hours per Day':'Hours per Patch',cut?`Rep Wiped With ${esc(era.slice(6))}`:'',cols)+
     secBox('Next Blueprint','',`<div class="nx">${todo?bpPicOf(todo[0]):slotHtml('item','')}<div><b class="s-cutoff">${todo?esc(todo[0][1]):'Pick a Blueprint'}</b><div class="${st[0]||'s-m'}">${st[1]||'&nbsp;'}</div>${goLink('next','What\u2019s Next','s-btn p')}</div></div>`)+
-    secBox('Standing',repWord(fs),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')+
+    secBox('Standing',repLink(repWord(fs)),rings?`<div class="s-rings">${rings}</div>`:'<div class="s-empty">Shows With the Mission Data</div>')+
     secBox(got.length>3?'Latest Blueprints':'Your Blueprints',goLink('blueprints',bpTotal()?`${fmt(bpGot())} of ${fmt(bpTotal())}`:fmt((A().career||{}).bp_unique||0),'s-m'),tiles?`<div class="s-tiles">${tiles}</div>`:'<div class="s-empty">Contracts Give 1 to 3 per Run</div>')+'</div></div>';
   if(!none) podium(top,v.hours);
   $('#content').querySelectorAll('[data-col]').forEach(b=>b.onclick=()=>setScope(current===b.dataset.col?defaultScope():b.dataset.col));
@@ -492,12 +493,12 @@ function secReputation(){
   let opens='';
   if(nx){ const kinds={}, miss=nx[3].map(bpRow).filter(x=>x&&!bpHas(x)), first=miss.filter(x=>{ const k=bpGroup(x[3])[0]+bpType(x); return kinds[k]?false:(kinds[k]=true); }), three=first.concat(miss.filter(x=>!first.includes(x))).slice(0,8);
     opens=secBox('Opens at '+esc(nx[0]),`${plural(nx[2],'Contract')}, ${plural(nx[3].length,'Blueprint')}`,three.length?`<div class="s-opn">${three.map(x=>`<button type="button" class="s-tile" data-bp="${attrEsc(x[0])}" title="${attrEsc(x[1])}">${bpPicOf(x,{st:'height:auto;flex:1;min-height:3.8rem'})}<span>${esc(x[1])}</span></button>`).join('')}</div>`:`<div class="s-empty" style="min-height:5rem">${nx[3].length?'All of Them Unlocked':'No New Blueprints at This Rank'}</div>`,'flex:1'); }
-  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation',`<span class="cd-s"><label for="repBy">Sort By</label><span class="selwrap"><select id="repBy">${REP_BY.map(([k,t])=>`<option value="${k}" ${k===by1?'selected':''}>${t}</option>`).join('')}</select></span></span>`)}${line}<div class="s-rep s-dn">${secBox('Factions','',`<div class="s-facs ${open?'':'few'}">${facs}</div>${some.length&&rest?`<button type="button" class="s-facm" data-facall aria-expanded="${open}" ${me.on?'':'disabled'}>${open?'Hide Those Without Rep':`${fmt(rest)} More Without Rep`}</button>`:''}`)}<div class="s-col" style="gap:.7rem">${head}`+
+  $('#content').innerHTML=`<div class="s-page">${headBox('Reputation','')}${line}<div class="s-rep s-dn">${secBox('Factions',`<div class="rp-by"><small>Sort By</small><div class="s-seg s" role="group" aria-label="Sort By">${REP_BY.map(([k,t])=>`<button type="button" data-repby="${k}" class="${k===by1?'on':''}" aria-pressed="${k===by1}">${t}</button>`).join('')}</div></div>`,`<div class="s-facs ${open?'':'few'}">${facs}</div>${some.length&&rest?`<button type="button" class="s-facm" data-facall aria-expanded="${open}" ${me.on?'':'disabled'}>${open?'Hide Those Without Rep':`${fmt(rest)} More Without Rep`}</button>`:''}`)}<div class="s-col" style="gap:.7rem">${head}`+
     (S.length?secBox('What Each Rank Opens',kind,`<div class="s-row s-st s-ch"><span></span><span>Rank</span><span class="s-r">Rep</span><span class="s-r">Contracts</span><span>New Blueprints</span><span></span></div>${steps}`):'')+secBox('Most Rep per Run, Available',kind,runs?`<div class="s-row s-ch" style="grid-template-columns:minmax(0,1fr) ${paid?'4.6rem 4.8rem 4.8rem 2.6rem':'7rem 3rem'};gap:.8rem"><span>Contract</span><span class="s-r">${paid?'Rep':'Rep per Run'}</span>${paid?'<span class="s-r">aUEC</span><span class="s-r">per Hour</span>':''}<span class="s-r">Runs</span></div>${runs}`:'<div class="s-empty" style="min-height:3.4rem">None Available</div>',opens?'':'flex:1')+opens+'</div></div></div>';
   const more=$('#content [data-facall]'); if(more) more.onclick=()=>{ REP.all=!open; redraw(); const n=$('#content [data-facall]'); if(n) n.focus({preventScroll:true}); };
   const C=$('#content'), each=(q,go)=>C.querySelectorAll(q).forEach(b=>b.onclick=()=>go(b));
   each('[data-facsel]',b=>{ const k=b.dataset.facsel; if(facBase(k)!==facBase(REP.f)) REP.f=k; REP.edit=''; repRedo(`[data-facsel="${CSS.escape(k)}"]`); if(innerWidth<=900) requestAnimationFrame(()=>{ const d=$('#content .s-rh'); if(d) d.scrollIntoView({block:'start'}); }); });      // the page is one column there, what you picked is below the coins
-  const sort=C.querySelector('#repBy'); if(sort) sort.onchange=()=>{ REP.by=sort.value; try{ localStorage.setItem('csr_rep_sort',REP.by); }catch(e){} repRedo('#repBy'); };
+  C.querySelectorAll('[data-repby]').forEach(b=>b.onclick=()=>{ REP.by=b.dataset.repby; try{ localStorage.setItem('csr_rep_sort',REP.by); }catch(e){} repRedo(`[data-repby="${REP.by}"]`); });
   each('[data-repkind]',b=>{ REP.f=b.dataset.repkind; REP.edit=''; repRedo(`[data-repkind="${CSS.escape(REP.f)}"]`); });
   each('[data-repedit]',b=>{ REP.f=b.dataset.repedit; repEdit(REP.f); });
 }

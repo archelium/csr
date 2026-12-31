@@ -146,12 +146,17 @@ re-reads every log once (a minute or so). The exe is about 13 MB. Ship, armor an
 
 ## [2.0.0-beta.54] — 2026-12-30
 
+### New in Kestrel
+- **Reading Rep:** SAVE and UNDO on the tablet, no need to go back to the PC.
+
 ### Improved
 - **Updates:** Check Again beside the last check while an update is waiting. Update installs the newest version.
 - **Updates:** Check Now says when no newer version was found, and offers updates while checks are off.
+- **Reputation:** Sort By stands right above the factions, one click instead of a menu.
 
 ### Fixed
 - **Reading Rep:** The button to save was cut off with many factions. It is called Save now.
+- **Reading Rep:** One faction that can't be saved no longer stops the others.
 - **Updates:** A new version shows right after an update.
 - **Small Windows:** The tablet window, Settings and the first page scroll instead of being cut off.
 
